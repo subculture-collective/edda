@@ -12,20 +12,23 @@ import (
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 )
 
-// UnnamedCharacter returns the campaign's first character with a blank name, or
-// nil when every character has one. Earlier versions of the TUI's guided
-// character form saved blank names.
+// UnnamedCharacter returns the campaign's current character if its name is
+// blank, or nil. The current character is the newest, as for turns and the web
+// character sheet. Earlier versions of the TUI's guided character form saved
+// blank names.
 func UnnamedCharacter(ctx context.Context, queries statedb.Querier, campaignID pgtype.UUID) (*statedb.PlayerCharacter, error) {
 	characters, err := queries.GetPlayerCharacterByCampaign(ctx, campaignID)
 	if err != nil {
 		return nil, fmt.Errorf("list campaign characters: %w", err)
 	}
-	for _, character := range characters {
-		if domain.ValidateCharacterName(character.Name) != nil {
-			return &character, nil
-		}
+	if len(characters) == 0 {
+		return nil, nil
 	}
-	return nil, nil
+	current := characters[len(characters)-1]
+	if !domain.CharacterNameBlank(current.Name) {
+		return nil, nil
+	}
+	return &current, nil
 }
 
 // ErrCharacterNotFound refuses a rename of a character that is not in the

@@ -39,8 +39,8 @@ audit before that deploy.
 Rows are flagged, not rewritten. Nothing in the database holds what the player
 chose, so a bulk update could only guess.
 
-- **Name:** when the TUI loads a campaign that has a blank-named character, it
-  asks the player to name it before play. Escape returns to the campaign list.
+- **Name:** when the TUI loads a campaign whose current (newest) character has a
+  blank name, it asks the player to name it before play. Escape returns to the campaign list.
   The web app asks the campaign's owner when the play page loads, for the
   character that page shows. "Not now" or Escape skips it until the next load.
   It asks only when `GET /campaigns/{id}/character` returns `needs_name`, and
@@ -54,7 +54,10 @@ chose, so a bulk update could only guess.
 
 ## No database constraint yet
 
-The server now refuses a blank name before it creates anything. There is no
+The server now refuses a blank name before it creates anything. It also counts a
+name made only of invisible characters, such as U+200B, as blank, and refuses a
+new name over 64 characters. Query 1 matches only white space, so it does not
+find invisible-only names; widen it before relying on it. There is no
 `CHECK` constraint on `player_characters.name`:
 
 - A validated constraint fails to apply to a database that still has a blank

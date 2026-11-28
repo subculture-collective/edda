@@ -1,5 +1,10 @@
 # Deepen Edda Architecture Implementation Plan
 
+> **Historical (cookie auth).** The WebSocket cookie authentication this plan keeps
+> and tests for has been removed. The server no longer sets or reads a session
+> cookie, and a browser opens a WebSocket with a one-use ticket bound to one
+> campaign. See [the API handoff](../../ios-api-handoff.md#websocket-ticket).
+
 > **For agentic workers:** Execute this plan task-by-task. Recommended path:
 > dispatch a fresh subagent per task, review each result with `review-quality`,
 > then continue. For complex multi-agent splits, use

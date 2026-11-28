@@ -5,6 +5,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/charmbracelet/log"
@@ -15,7 +16,13 @@ import (
 
 func TestBuildWorld_BlankCharacterNameReturnsBadRequest(t *testing.T) {
 	for _, version := range []string{"", "legacy", "srd-5.2.1"} {
-		for _, name := range []string{"", "   ", "\t\n"} {
+		for name, want := range map[string]string{
+			"":                      "character name is required",
+			"   ":                   "character name is required",
+			"\t\n":                  "character name is required",
+			"\u200b\u2060":          "character name is required",
+			strings.Repeat("a", 65): "character name must be 64 characters or fewer",
+		} {
 			queries := &startupStubQuerier{createCampaignFn: func(context.Context, statedb.CreateCampaignParams) (statedb.Campaign, error) {
 				t.Error("a campaign was created")
 				return statedb.Campaign{}, nil
@@ -33,7 +40,7 @@ func TestBuildWorld_BlankCharacterNameReturnsBadRequest(t *testing.T) {
 				t.Errorf("rules %q, name %q: status = %d, body = %s", version, name, rec.Code, rec.Body.String())
 				continue
 			}
-			if got := decodeStartupJSON[map[string]any](t, rec)["error"]; got != "character name is required" {
+			if got := decodeStartupJSON[map[string]any](t, rec)["error"]; got != want {
 				t.Errorf("rules %q, name %q: error = %v", version, name, got)
 			}
 		}

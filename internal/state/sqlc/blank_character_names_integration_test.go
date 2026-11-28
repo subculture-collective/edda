@@ -106,9 +106,24 @@ func TestIntegrationBlankCharacterNameAudit(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// The TUI's repair finds the character, refuses another campaign's ID and
-	// saves the trimmed name.
+	// The TUI's repair looks only at the current character: the newest, as for
+	// turns and the web sheet. One transaction gives every row the same
+	// created_at, so set the order.
+	age := func(hours int) {
+		if _, err := tx.Exec(ctx, "UPDATE player_characters SET created_at = now() - make_interval(hours => $2) WHERE id = $1", blank.ID, hours); err != nil {
+			t.Fatal(err)
+		}
+	}
+	age(1)
 	unnamed, err := world.UnnamedCharacter(ctx, q, kept.ID)
+	if err != nil || unnamed != nil {
+		t.Fatalf("with a newer named character: unnamed = %+v, error = %v", unnamed, err)
+	}
+
+	// With the blank one current, the repair finds it, refuses another
+	// campaign's ID and saves the trimmed name.
+	age(-1)
+	unnamed, err = world.UnnamedCharacter(ctx, q, kept.ID)
 	if err != nil || unnamed == nil || unnamed.ID != blank.ID {
 		t.Fatalf("unnamed character = %+v, error = %v", unnamed, err)
 	}

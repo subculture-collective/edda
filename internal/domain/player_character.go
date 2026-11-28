@@ -3,8 +3,11 @@ package domain
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 )
@@ -30,11 +33,32 @@ type PlayerCharacter struct {
 // ErrCharacterNameRequired refuses a player character with a blank name.
 var ErrCharacterNameRequired = errors.New("character name is required")
 
-// ValidateCharacterName is the rule for a player character's name: it must hold
-// something other than white space.
+// MaxCharacterNameRunes is the longest name a player character can be given,
+// not counting surrounding white space.
+const MaxCharacterNameRunes = 64
+
+// ErrCharacterNameTooLong refuses a name over MaxCharacterNameRunes.
+var ErrCharacterNameTooLong = fmt.Errorf("character name must be %d characters or fewer", MaxCharacterNameRunes)
+
+// CharacterNameBlank reports whether a name shows nothing: it is empty or holds
+// only white space, controls, format characters such as U+200B, and other code
+// points that are not drawn.
+func CharacterNameBlank(name string) bool {
+	return !strings.ContainsFunc(name, func(r rune) bool {
+		return !unicode.IsSpace(r) && !unicode.IsControl(r) &&
+			!unicode.In(r, unicode.Cf, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector)
+	})
+}
+
+// ValidateCharacterName is the rule for a name given to a player character: it
+// must show something and fit within MaxCharacterNameRunes. Names saved before
+// the limit stay valid, so use CharacterNameBlank to check a saved name.
 func ValidateCharacterName(name string) error {
-	if strings.TrimSpace(name) == "" {
+	if CharacterNameBlank(name) {
 		return ErrCharacterNameRequired
+	}
+	if utf8.RuneCountInString(strings.TrimSpace(name)) > MaxCharacterNameRunes {
+		return ErrCharacterNameTooLong
 	}
 	return nil
 }

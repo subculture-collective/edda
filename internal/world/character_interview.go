@@ -3,6 +3,7 @@ package world
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -194,6 +195,12 @@ func (ci *CharacterInterviewer) Step(ctx context.Context, playerInput string) (*
 			continue
 		}
 		profile, parseErr := parseCharacterProfile(tc.Arguments)
+		// The player can fix a long name, so ask instead of failing the turn.
+		if parseErr == nil && errors.Is(domain.ValidateCharacterName(profile.Name), domain.ErrCharacterNameTooLong) {
+			message := fmt.Sprintf("That name is too long: %s. Tell me a shorter one to continue; no character has been created.", domain.ErrCharacterNameTooLong)
+			ci.history = append(ci.history, llm.Message{Role: llm.RoleAssistant, Content: message})
+			return &CharacterInterviewResult{Message: message}, nil
+		}
 		if ci.rulesVersion == domain.RulesVersionSRD521 {
 			issue := ""
 			if parseErr != nil || profile == nil || !profile.Complete() {

@@ -112,13 +112,15 @@ Success `200`:
 
 `POST /api/v1/auth/ws-ticket` with `Authorization: Bearer <token>`.
 
+Body: `{ "campaign_id": "uuid" }`, the campaign whose WebSocket the ticket will open. A body that is not valid JSON, or a `campaign_id` that is not a UUID, gets `400`. A request without a body is still accepted for web builds from before tickets named a campaign; its ticket is not tied to one campaign. New clients must send `campaign_id`.
+
 Success `200`:
 
 ```json
 { "ticket": "opaque string", "expires_in": 30 }
 ```
 
-The ticket opens one WebSocket within 30 seconds, for the user and token that asked for it. A used, expired or unknown ticket, or one whose token has since signed out, gets `401` at the upgrade. Ask for a new ticket for every connection and reconnection. Do not log the ticket URL.
+The ticket opens one WebSocket, `GET /api/v1/campaigns/{campaign_id}/ws`, within 30 seconds, for the user and token that asked for it. It authenticates no other request, and the upgrade still checks that the user owns the campaign. A ticket for another campaign, or a used, expired or unknown ticket, or one whose token has since signed out, gets `401` at the upgrade. Ask for a new ticket for every connection and reconnection. Do not log the ticket URL.
 
 #### Logout
 
@@ -448,7 +450,7 @@ Recommended UX:
 | Method | Path | Response |
 |---|---|---|
 | GET | `/campaigns/{id}/character` | `CharacterResponse` |
-| PUT | `/campaigns/{id}/character/name` | Body `character_id`, `name`; 204. Offer it only when `CharacterResponse.needs_name` is true or the server is known to have it |
+| PUT | `/campaigns/{id}/character/name` | Body `character_id`, `name`; 204. A name that shows nothing (spaces, controls, invisible characters) or is over 64 Unicode code points after trimming gets `400` with `error`; world build applies the same rule to `character_profile.name`. Offer it only when `CharacterResponse.needs_name` is true or the server is known to have it |
 | GET | `/campaigns/{id}/character/inventory` | `ItemResponse[]` |
 | GET | `/campaigns/{id}/character/abilities` | `CharacterAbility[]` |
 | GET | `/campaigns/{id}/character/feats` | `FeatResponse[]` |

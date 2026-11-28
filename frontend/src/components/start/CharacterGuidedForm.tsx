@@ -30,6 +30,9 @@ interface SelectFieldConfig {
   readonly options: readonly string[];
 }
 
+// The server's limit, counted in code points as the server counts it.
+const MAX_CHARACTER_NAME_LENGTH = 64;
+
 const CHARACTER_RACE_OPTIONS = [
   'Human',
   'Elf',
@@ -117,6 +120,8 @@ function validateGuidedCharacter(value: CharacterGuidedFormData, requiresSupport
 
   if (value.name.trim().length === 0) {
     errors.name = 'Required';
+  } else if ([...value.name.trim()].length > MAX_CHARACTER_NAME_LENGTH) {
+    errors.name = `Use ${MAX_CHARACTER_NAME_LENGTH} characters or fewer`;
   }
 
   if (requiresSupportedBuild && (value.race !== 'Human' || !((value.class === 'Fighter' && value.background === 'Soldier') || (value.class === 'Cleric' && value.background === 'Acolyte')))) {

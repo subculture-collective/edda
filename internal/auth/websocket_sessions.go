@@ -4,7 +4,11 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -28,9 +32,22 @@ type WebSocketSessions struct {
 }
 
 type webSocketTicket struct {
-	userID  uuid.UUID
-	jti     string
-	expires time.Time
+	userID uuid.UUID
+	jti    string
+	// campaignID is the one campaign the ticket opens, or uuid.Nil for a ticket
+	// requested without one.
+	campaignID uuid.UUID
+	expires    time.Time
+}
+
+// opens reports whether the ticket may authenticate r. A ticket opens only a
+// campaign's WebSocket, and a bound one only its own campaign's.
+func (t webSocketTicket) opens(r *http.Request) bool {
+	rest, hasPrefix := strings.CutPrefix(r.URL.Path, "/api/v1/campaigns/")
+	id, hasSuffix := strings.CutSuffix(rest, "/ws")
+	campaignID, err := uuid.Parse(id)
+	return r.Method == http.MethodGet && hasPrefix && hasSuffix && err == nil &&
+		(t.campaignID == uuid.Nil || t.campaignID == campaignID)
 }
 
 // NewWebSocketSessions creates an empty ticket store and socket registry.
@@ -44,7 +61,10 @@ func NewWebSocketSessions() *WebSocketSessions {
 
 // IssueTicket handles POST /api/v1/auth/ws-ticket. It must run behind
 // JWTMiddleware. The ticket is bound to the user and the token that asked for
-// it, and opens one WebSocket within WebSocketTicketTTL.
+// it, and opens one WebSocket within WebSocketTicketTTL. A body of
+// {"campaign_id": "..."} binds it to that campaign. A request without a body,
+// as web builds from before the binding send, gets a ticket for any campaign.
+// Campaign ownership is checked at the upgrade either way.
 func (s *WebSocketSessions) IssueTicket(w http.ResponseWriter, r *http.Request) {
 	userID, ok := UserFromContext(r.Context())
 	jti := tokenIDFromContext(r.Context())
@@ -52,7 +72,14 @@ func (s *WebSocketSessions) IssueTicket(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
-	ticket, err := s.issue(userID, jti)
+	var req struct {
+		CampaignID uuid.UUID `json:"campaign_id"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	ticket, err := s.issue(userID, jti, req.CampaignID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to issue ticket")
 		return
@@ -60,7 +87,7 @@ func (s *WebSocketSessions) IssueTicket(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, map[string]any{"ticket": ticket, "expires_in": int(WebSocketTicketTTL.Seconds())})
 }
 
-func (s *WebSocketSessions) issue(userID uuid.UUID, jti string) (string, error) {
+func (s *WebSocketSessions) issue(userID uuid.UUID, jti string, campaignID uuid.UUID) (string, error) {
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {
 		return "", err
@@ -74,20 +101,20 @@ func (s *WebSocketSessions) issue(userID uuid.UUID, jti string) (string, error) 
 			delete(s.tickets, k)
 		}
 	}
-	s.tickets[ticket] = webSocketTicket{userID: userID, jti: jti, expires: now.Add(WebSocketTicketTTL)}
+	s.tickets[ticket] = webSocketTicket{userID: userID, jti: jti, campaignID: campaignID, expires: now.Add(WebSocketTicketTTL)}
 	return ticket, nil
 }
 
 // redeem consumes a ticket. A ticket works once, and not after it expires.
-func (s *WebSocketSessions) redeem(ticket string) (uuid.UUID, string, bool) {
+func (s *WebSocketSessions) redeem(ticket string) (webSocketTicket, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	t, ok := s.tickets[ticket]
 	delete(s.tickets, ticket)
 	if !ok || !s.now().Before(t.expires) {
-		return uuid.Nil, "", false
+		return webSocketTicket{}, false
 	}
-	return t.userID, t.jti, true
+	return t, true
 }
 
 // track registers an open socket for jti. The returned channel closes when

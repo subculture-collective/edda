@@ -167,7 +167,7 @@ func (l Launcher) failure(what string, err error, keyvals ...any) string {
 func (l Launcher) renameFailure(c statedb.Campaign, err error) string {
 	const what = "Rename character failed"
 	text := l.failure(what, err, "campaign_id", dbutil.FromPgtype(c.ID))
-	for _, refusal := range []error{domain.ErrCharacterNameRequired, world.ErrCharacterNotFound} {
+	for _, refusal := range []error{domain.ErrCharacterNameRequired, domain.ErrCharacterNameTooLong, world.ErrCharacterNotFound} {
 		if errors.Is(err, refusal) {
 			return what + ": " + refusal.Error()
 		}
@@ -412,7 +412,6 @@ func (l Launcher) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.err != nil {
 			return l.reloadPicker(l.renameFailure(msg.c, msg.err))
 		}
-		// Loading again finds any other unnamed character.
 		return l, l.runLoadCampaign(msg.c)
 	}
 

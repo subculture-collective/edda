@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -32,12 +33,29 @@ func newTicketFixture(t *testing.T) *ticketFixture {
 	return f
 }
 
-func (f *ticketFixture) ticket(t *testing.T, token string) string {
-	t.Helper()
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/ws-ticket", nil)
+var ticketCampaign = uuid.MustParse("11111111-1111-4111-8111-111111111111")
+
+func campaignSocket(campaignID uuid.UUID) string {
+	return "/api/v1/campaigns/" + campaignID.String() + "/ws"
+}
+
+func (f *ticketFixture) request(token, body string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/ws-ticket", strings.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+token)
 	rec := httptest.NewRecorder()
 	f.issue.ServeHTTP(rec, req)
+	return rec
+}
+
+// ticket asks for a ticket bound to ticketCampaign.
+func (f *ticketFixture) ticket(t *testing.T, token string) string {
+	t.Helper()
+	return f.ticketFor(t, token, `{"campaign_id":"`+ticketCampaign.String()+`"}`)
+}
+
+func (f *ticketFixture) ticketFor(t *testing.T, token, requestBody string) string {
+	t.Helper()
+	rec := f.request(token, requestBody)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("issue ticket = %d %s", rec.Code, rec.Body.String())
 	}
@@ -52,7 +70,11 @@ func (f *ticketFixture) ticket(t *testing.T, token string) string {
 }
 
 func (f *ticketFixture) upgrade(ticket string) int {
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/campaigns/x/ws?ticket="+ticket, nil)
+	return f.upgradeRequest(http.MethodGet, campaignSocket(ticketCampaign), ticket)
+}
+
+func (f *ticketFixture) upgradeRequest(method, path, ticket string) int {
+	req := httptest.NewRequest(method, path+"?ticket="+ticket, nil)
 	req.Header.Set("Upgrade", "websocket")
 	rec := httptest.NewRecorder()
 	f.protected.ServeHTTP(rec, req)
@@ -106,6 +128,66 @@ func TestWebSocketTicketOnlyOpensAnUpgrade(t *testing.T) {
 	f.protected.ServeHTTP(rec, req)
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("ticket on a plain request: status %d, want 401", rec.Code)
+	}
+}
+
+func TestWebSocketTicketIsBoundToItsCampaign(t *testing.T) {
+	f := newTicketFixture(t)
+	token := mustToken(t, uuid.New())
+	other := campaignSocket(uuid.New())
+
+	ticket := f.ticket(t, token)
+	if got := f.upgradeRequest(http.MethodGet, other, ticket); got != http.StatusUnauthorized {
+		t.Fatalf("another campaign's socket: status %d, want 401", got)
+	}
+	// The refusal used the ticket up.
+	if got := f.upgrade(ticket); got != http.StatusUnauthorized {
+		t.Fatalf("ticket after a refusal: status %d, want 401", got)
+	}
+}
+
+// An Upgrade header on another route must not turn a ticket into a credential
+// for it, which would get around the campaign binding.
+func TestWebSocketTicketOpensOnlyACampaignSocket(t *testing.T) {
+	f := newTicketFixture(t)
+	token := mustToken(t, uuid.New())
+	own, other := "/api/v1/campaigns/"+ticketCampaign.String(), "/api/v1/campaigns/"+uuid.NewString()
+	for name, body := range map[string]string{"bound": `{"campaign_id":"` + ticketCampaign.String() + `"}`, "unbound": ""} {
+		for _, tc := range []struct{ method, path string }{
+			{http.MethodGet, own},
+			{http.MethodGet, other + "/history"},
+			{http.MethodGet, "/api/v1/campaigns/"},
+			{http.MethodGet, "/api/v1/auth/me"},
+			{http.MethodGet, other + "/saves/" + ticketCampaign.String() + "/ws"},
+			{http.MethodDelete, own + "/ws"},
+			{http.MethodPost, "/api/v1/auth/ws-ticket"},
+		} {
+			if got := f.upgradeRequest(tc.method, tc.path, f.ticketFor(t, token, body)); got != http.StatusUnauthorized {
+				t.Errorf("%s ticket, %s %s: status %d, want 401", name, tc.method, tc.path, got)
+			}
+		}
+	}
+}
+
+// Web builds from before the binding ask without a body.
+func TestWebSocketTicketWithoutACampaignOpensAnyCampaignSocket(t *testing.T) {
+	f := newTicketFixture(t)
+	user := uuid.New()
+	for _, body := range []string{"", "{}"} {
+		ticket := f.ticketFor(t, mustToken(t, user), body)
+		if got := f.upgradeRequest(http.MethodGet, campaignSocket(uuid.New()), ticket); got != http.StatusNoContent || f.seen != user {
+			t.Fatalf("body %q: status %d user %s, want 204 %s", body, got, f.seen, user)
+		}
+	}
+}
+
+func TestWebSocketTicketRefusesABadRequestBody(t *testing.T) {
+	f := newTicketFixture(t)
+	token := mustToken(t, uuid.New())
+	for _, body := range []string{"{", `{"campaign_id":"alpha"}`, `{"campaign_id":""}`, `{"campaign_id":7}`, `{"campaign_id":"` + strings.Repeat("a", 2000) + `"}`} {
+		if rec := f.request(token, body); rec.Code != http.StatusBadRequest {
+			t.Errorf("body %.40q: status %d %s, want 400", body, rec.Code, rec.Body.String())
+		}
 	}
 }
 

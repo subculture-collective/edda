@@ -63,7 +63,8 @@ func TestIntegrationLogoutRevokesToken(t *testing.T) {
 	// Sockets opened with a ticket before the logout.
 	openWithTicket := func(tok string) *websocket.Conn {
 		t.Helper()
-		req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v1/auth/ws-ticket", nil)
+		req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v1/auth/ws-ticket",
+			strings.NewReader(`{"campaign_id":"`+db.FromPgUUID(campaign.ID).String()+`"}`))
 		req.Header.Set("Authorization", "Bearer "+tok)
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {

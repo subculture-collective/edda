@@ -69,11 +69,12 @@ func (m *JWTMiddleware) Authenticate(next http.Handler) http.Handler {
 		var userID uuid.UUID
 		var jti string
 		if ticket := webSocketTicketFromRequest(r); ticket != "" {
-			var ok bool
-			if userID, jti, ok = m.sessions.redeem(ticket); !ok {
+			redeemed, ok := m.sessions.redeem(ticket)
+			if !ok || !redeemed.opens(r) {
 				http.Error(w, `{"error":"invalid or expired ticket"}`, http.StatusUnauthorized)
 				return
 			}
+			userID, jti = redeemed.userID, redeemed.jti
 		} else {
 			token, err := TokenFromRequest(r)
 			if err != nil {

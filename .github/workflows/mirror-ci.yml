@@ -47,6 +47,13 @@ jobs:
           printf '%s\n' "$files"
           all=false; grep -q '^\.github/' <<<"$files" && all=true
           go=$all; grep -qvE '^(frontend/|docs/|[^/]*\.md$)' <<<"$files" && go=true
+          # The Go tests job also checks the Cleric scope, which reads and
+          # hashes files under docs/ and frontend/.
+          scope=docs/investigations/issue-323-cleric-scope.json
+          if grep -q '^docs/investigations/issue-323-' <<<"$files" ||
+            grep -qxFf <(jq -r '(.evidence_hashes, .catalogues) | keys[]' "$scope") <<<"$files"; then
+            go=true
+          fi
           frontend=$all; grep -q '^frontend/' <<<"$files" && frontend=true
           echo "go=$go" >> "$GITHUB_OUTPUT"
           echo "frontend=$frontend" >> "$GITHUB_OUTPUT"
@@ -89,6 +96,14 @@ jobs:
           go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.29.0 generate
           git add --intent-to-add internal/state/sqlc
           git diff --exit-code internal/state/sqlc
+
+      # Same commands as `task verify:cleric-scope`. On "evidence drift <path>",
+      # check that the change leaves the manifest's claims true, then put the
+      # file's new sha256sum in its evidence_hashes.
+      - name: Check the Cleric scope evidence
+        run: |
+          python3 scripts/verify_cleric_scope.py
+          python3 scripts/test_verify_cleric_scope.py
 
       # Same command as `task test`, which the Gitea PR check ran.
       - name: Run tests

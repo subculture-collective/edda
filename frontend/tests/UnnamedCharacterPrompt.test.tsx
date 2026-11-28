@@ -89,6 +89,18 @@ it('keeps the typed name after another failure and lets the player skip', async 
   expect(dialog()).toBeNull();
 });
 
+it.each([
+  ['a name over the limit', 'a'.repeat(65), 'character name must be 64 characters or fewer'],
+  ['an invisible name', '\u200b', 'character name is required'],
+])('shows why the server refused %s', async (_, name, error) => {
+  request.mockResolvedValue(Response.json({ error }, { status: 400 }));
+  mount();
+  await save(name);
+  expect(await screen.findByRole('alert')).toHaveTextContent(error);
+  expect(request).toHaveBeenCalledOnce();
+  expect(dialog()).toBeVisible();
+});
+
 it('says which choices the broken guided form replaced', () => {
   const note = /also replaced your race, class, background and alignment/;
   const other = mount();

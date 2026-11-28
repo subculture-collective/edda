@@ -63,6 +63,9 @@ func TestRenameCharacter(t *testing.T) {
 		{name: "saves the trimmed name", body: body(characterID.String(), " \tIona \n"), rows: 1, status: http.StatusNoContent, saved: "Iona"},
 		{name: "empty name", body: body(characterID.String(), ""), status: http.StatusBadRequest, message: "character name is required"},
 		{name: "blank name", body: body(characterID.String(), " \t　"), status: http.StatusBadRequest, message: "character name is required"},
+		{name: "zero-width name", body: body(characterID.String(), "\u200b\u200d"), status: http.StatusBadRequest, message: "character name is required"},
+		{name: "longest name", body: body(characterID.String(), " "+strings.Repeat("é", 64)+" "), rows: 1, status: http.StatusNoContent, saved: strings.Repeat("é", 64)},
+		{name: "too long name", body: body(characterID.String(), strings.Repeat("é", 65)), status: http.StatusBadRequest, message: "character name must be 64 characters or fewer"},
 		{name: "invalid character id", body: body("nobody", "Iona"), status: http.StatusBadRequest, message: "invalid character id"},
 		{name: "invalid body", body: "{", status: http.StatusBadRequest, message: "invalid request body"},
 		{name: "not in this campaign", body: body(characterID.String(), "Iona"), status: http.StatusNotFound, message: "character not found", saved: "Iona"},
@@ -97,7 +100,8 @@ func TestRenameCharacter(t *testing.T) {
 // needs_name tells the web client both that the name is blank and that this API
 // can save a new one. An API without the rename route never sends it.
 func TestGetCharacterFlagsABlankName(t *testing.T) {
-	for name, want := range map[string]bool{"": true, " \t\n": true, "Mara": false} {
+	// A name saved before the length limit is long, not blank.
+	for name, want := range map[string]bool{"": true, " \t\n": true, "\u200b": true, "Mara": false, strings.Repeat("a", 65): false} {
 		rec := httptest.NewRecorder()
 		characterRouter(&renameQuerier{name: name}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/campaigns/"+uuid.NewString()+"/character", nil))
 		if rec.Code != http.StatusOK {
