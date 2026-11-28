@@ -68,8 +68,10 @@ func NewRouterWithProviders(logger logging.Logger, gameEngine engine.GameEngine,
 
 func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.CampaignHandlers, charH *handlers.CharacterHandlers, worldH *handlers.WorldHandlers, actionH *handlers.ActionHandlers, startupH *handlers.StartupHandlers, pool *pgxpool.Pool, defaultUserID uuid.UUID, cfg config.Config, saveStore *saves.Store, provider llm.Provider) {
 	var authMW auth.AuthMiddleware
+	// One instance per server: tickets and open sockets are tracked in memory.
+	wsSessions := auth.NewWebSocketSessions()
 	if cfg.Server.JWTSecret != "" {
-		authMW = auth.NewJWTMiddleware(cfg.Server.JWTSecret, campaignH.Queries)
+		authMW = auth.NewJWTMiddleware(cfg.Server.JWTSecret, campaignH.Queries, wsSessions)
 	} else {
 		authMW = auth.NewNoOpMiddleware(defaultUserID)
 	}
@@ -82,7 +84,7 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 		r.Route("/v1", func(r chi.Router) {
 			if cfg.Server.JWTSecret != "" {
 				r.Route("/auth", func(r chi.Router) {
-					authH := auth.NewAuthHandlers(auth.NewDBAuthQuerier(pool), campaignH.Queries, cfg.Server.JWTSecret)
+					authH := auth.NewAuthHandlers(auth.NewDBAuthQuerier(pool), campaignH.Queries, wsSessions, cfg.Server.JWTSecret)
 					if cfg.Server.AllowRegistration {
 						r.Post("/register", authH.Register)
 					} else {
@@ -97,8 +99,9 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 			r.Group(func(r chi.Router) {
 				r.Use(authMW.Authenticate)
 				if cfg.Server.JWTSecret != "" {
-					authH := auth.NewAuthHandlers(auth.NewDBAuthQuerier(pool), campaignH.Queries, cfg.Server.JWTSecret)
+					authH := auth.NewAuthHandlers(auth.NewDBAuthQuerier(pool), campaignH.Queries, wsSessions, cfg.Server.JWTSecret)
 					r.Get("/auth/me", authH.Me)
+					r.Post("/auth/ws-ticket", wsSessions.IssueTicket)
 				}
 				r.Route("/campaigns", func(r chi.Router) {
 					r.Get("/", campaignH.ListCampaigns)
