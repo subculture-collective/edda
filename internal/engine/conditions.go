@@ -26,9 +26,10 @@ var ErrConditionActor = errors.New("condition actor is not in this campaign")
 // conditions live on it and the caller persists the encounter; otherwise they
 // are saved in stats.srd521_conditions. Becoming Incapacitated ends
 // Concentration through ApplyConcentrationEvents. Becoming Unconscious also
-// drops held objects: equipped weapons and a Shield, which also leaves the
-// build. Any other equipped item that is not worn armor, unknown condition
-// state, and a foreign actor fail closed with no change.
+// drops held objects: equipped weapons and a Shield. The build's Shield, which
+// the sheet's AC comes from, goes even when no item record holds it. Any other
+// equipped item that is not worn armor, unknown condition state, and a foreign
+// actor fail closed with no change.
 func ApplyConditionChange(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, encounter *combat.Encounter, change srd521.ConditionChange, dice srd521.Dice) (*srd521.ConditionReceipt, error) {
 	var hp int
 	var stats []byte
@@ -80,16 +81,15 @@ func ApplyConditionChange(ctx context.Context, tx pgx.Tx, campaignID, actorID uu
 	return receipt, saveConditions(ctx, tx, campaignID, actorID, receipt.After)
 }
 
-// dropHeldObjects unequips the actor's held items and returns their IDs. An
-// equipped item that is neither a weapon, a Shield nor worn armor is not known
-// to be held or worn, so the change fails closed.
+// dropHeldObjects unequips the actor's held items, returns their IDs and takes
+// a Shield out of the build. An equipped item that is neither a weapon, a Shield
+// nor worn armor is not known to be held or worn, so the change fails closed.
 func dropHeldObjects(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID) ([]string, error) {
 	rows, err := tx.Query(ctx, `SELECT id,item_type,COALESCE(properties->>'srd521_id','') FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND equipped ORDER BY id FOR UPDATE`, campaignID, actorID)
 	if err != nil {
 		return nil, err
 	}
 	dropped := []string{}
-	shield := false
 	for rows.Next() {
 		var id uuid.UUID
 		var kind, key string
@@ -98,9 +98,7 @@ func dropHeldObjects(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UU
 			return nil, err
 		}
 		switch {
-		case kind == "weapon":
-		case kind == "armor" && key == "shield":
-			shield = true
+		case kind == "weapon", kind == "armor" && key == "shield":
 		case kind == "armor":
 			continue
 		default:
@@ -113,17 +111,16 @@ func dropHeldObjects(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UU
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	// The sheet derives the Shield's AC from the build, so a build Shield goes
+	// with or without an item record. Other build state stays.
+	if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,shield}','false'::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND stats#>'{srd521,shield}'='true'::jsonb`, actorID, campaignID); err != nil {
+		return nil, err
+	}
 	if len(dropped) == 0 {
 		return nil, nil
 	}
 	if _, err := tx.Exec(ctx, `UPDATE items SET equipped=false,updated_at=clock_timestamp() WHERE campaign_id=$1 AND player_character_id=$2 AND id::text=ANY($3)`, campaignID, actorID, dropped); err != nil {
 		return nil, err
-	}
-	if shield {
-		// Only the authoritative shield field changes; other build state stays.
-		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,shield}','false'::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND stats ? 'srd521'`, actorID, campaignID); err != nil {
-			return nil, err
-		}
 	}
 	return dropped, nil
 }

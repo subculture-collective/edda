@@ -6,16 +6,39 @@ import (
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
+// playerArmorClass derives the player character's current Armor Class from what
+// the transaction has saved, including Shield of Faith.
+func playerArmorClass(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID) (int, error) {
+	var level, hp, maxHP, xp int
+	var stats []byte
+	if err := tx.QueryRow(ctx, `SELECT stats,level,hp,max_hp,experience FROM player_characters WHERE id=$1 AND campaign_id=$2`, actorID, campaignID).Scan(&stats, &level, &hp, &maxHP, &xp); err != nil {
+		return 0, err
+	}
+	sheet, err := srd521.Project(stats, level, hp, maxHP, xp)
+	if err != nil {
+		return 0, err
+	}
+	now, err := game.ReadSpellClock(ctx, tx, campaignID)
+	if err != nil {
+		return 0, err
+	}
+	if err := game.ApplyFaithAC(ctx, tx, campaignID, actorID, now, sheet); err != nil {
+		return 0, err
+	}
+	return sheet.Defenses["armor-class"].Value, nil
+}
+
 // resolveEncounterNPC runs the fixture's NPC turn under the confirmation
 // transaction. Both HP effects and dice receipts commit with the turn cursor.
 // It appends to effectsAfter, for each effect it returns, the number (from 1)
 // of the attack that caused it.
-func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, sheet *srd521.CharacterSheet, dice srd521.Dice, effectsAfter *[]int) ([]*srd521.AttackReceipt, []*srd521.EffectReceipt, error) {
+func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, dice srd521.Dice, effectsAfter *[]int) ([]*srd521.AttackReceipt, []*srd521.EffectReceipt, error) {
 	receipts := []*srd521.AttackReceipt{}
 	effects := []*srd521.EffectReceipt{}
 	if encounter.Status != "active" || encounter.Active().Player || encounter.Reaction.Pending != nil {
@@ -75,7 +98,6 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	if player == nil {
 		return nil, nil, ErrActionRefresh
 	}
-	ac := sheet.Defenses["armor-class"].Value + encounter.Space.CoverBonus()
 	attacks := []string{""}
 	if encounter.Beast != nil {
 		_, actions, err := encounter.Beast.Record()
@@ -92,12 +114,18 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		if encounter.Status != "active" {
 			break
 		}
-		// The player's conditions are read again for each attack: an earlier
-		// Multiattack hit may have dropped it to 0 HP and Unconscious.
+		// The player's conditions and AC are read again for each attack: an
+		// earlier Multiattack hit may have dropped it to 0 HP and Unconscious,
+		// with its Shield, or ended Shield of Faith.
 		target, err := encounter.IncomingAttack()
 		if err != nil {
 			return nil, nil, ErrActionRefresh
 		}
+		ac, err := playerArmorClass(ctx, tx, campaignID, player.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		ac += encounter.Space.CoverBonus()
 		var attack *srd521.AttackReceipt
 		switch {
 		case encounter.Bandit != nil:
