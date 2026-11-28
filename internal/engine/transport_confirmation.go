@@ -35,13 +35,13 @@ func confirmTransport(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, prep
 	return &receipt, nil
 }
 
-// PreviewTransportAction prepares one load, hitch or unload of the campaign
-// owner's character for the TUI. Preparation never writes.
+// PreviewTransportAction prepares one load, hitch or unload of the acting
+// character for the TUI. Preparation never writes.
 func (e *Engine) PreviewTransportAction(ctx context.Context, campaignID uuid.UUID, intent game.ActionIntent) (*game.ActionPreview, error) {
 	if e.baseDB == nil || !srd521.IsTransport(intent.Kind) {
 		return nil, ErrActionRefresh
 	}
-	c, pc, err := e.ownerSnapshot(ctx, campaignID)
+	c, pc, err := e.actingSnapshot(ctx, campaignID)
 	if err != nil {
 		return nil, err
 	}
@@ -53,13 +53,13 @@ func (e *Engine) PreviewTransportAction(ctx context.Context, campaignID uuid.UUI
 	return prepared.Preview, nil
 }
 
-// TransportState reads the campaign owner's character's animals, drawn
-// vehicles and vessels for the TUI. It is nil when there are none.
+// TransportState reads the acting character's animals, drawn vehicles and
+// vessels for the TUI. It is nil when there are none.
 func (e *Engine) TransportState(ctx context.Context, campaignID uuid.UUID) (*srd521.SheetTransports, error) {
 	if e.baseDB == nil {
 		return nil, ErrActionRefresh
 	}
-	_, pc, err := e.ownerSnapshot(ctx, campaignID)
+	_, pc, err := e.actingSnapshot(ctx, campaignID)
 	if err != nil {
 		return nil, err
 	}

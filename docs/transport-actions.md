@@ -114,7 +114,8 @@ concentration that ends during that time is removed.
 
 - **Web.** The Character tab lists animals, drawn vehicles and vessels. The
   action menu loads, hitches and repairs.
-- **TUI.** `/mounts` numbers everything. `/load 1 2 3` loads gear 2 and 3 on
+- **TUI.** Commands act as the current character, or as the one
+  [`/as`](tui-characters.md) names. `/mounts` numbers everything. `/load 1 2 3` loads gear 2 and 3 on
   animal 1. `/hitch 1 team 1 2 cargo 3` hitches vehicle 1. Confirm with
   `/confirm-load` or `/cancel-load`. `/repair 1 15 300gp` is confirmed with
   `/confirm-coins`.
