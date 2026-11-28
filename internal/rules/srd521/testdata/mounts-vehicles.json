@@ -1,0 +1,2054 @@
+{
+  "schema_version": 1,
+  "rules_version": "srd-5.2.1",
+  "batch": "data-mounts-vehicles",
+  "catalogue_issue": 2074,
+  "source": {
+    "version": "5.2.1",
+    "language": "en",
+    "landing_url": "https://www.dndbeyond.com/srd",
+    "artifact_url": "https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf",
+    "sha256": "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87",
+    "bytes": 6031375,
+    "pages": 364,
+    "retrieved_at": "2026-11-28",
+    "license": "CC-BY-4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/legalcode",
+    "attribution": "This work includes material from the System Reference Document 5.2.1 (\u201cSRD 5.2.1\u201d) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.",
+    "changes": "SRD 5.2.1 pp. 100-101 Mounts and Other Animals, Tack, Harness, and Drawn Vehicles, and Airborne and Waterborne Vehicles tables adapted into versioned mundane item records with carrying capacities, weights, exact-fraction vehicle statistics, listed prices, saddle part keys, opaque stat-block source keys, mechanic keys and two usual passenger price notes. Names and numeric values are adapted; no rules prose is copied as text. A dash is recorded as an absent value. Catalogue data grants no purchase, inventory, creature, travel or gameplay permissions; every record is unavailable."
+  },
+  "families": [
+    {
+      "id": "srd-5.2.1:content/items/camel",
+      "name": "Camel",
+      "kind": "mundane",
+      "category": "mount",
+      "base": {
+        "options": [],
+        "excluded": []
+      },
+      "presentations": [
+        {
+          "id": "srd-5.2.1:content/mounts-and-other-animals/camel",
+          "pages": [
+            100,
+            100
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "srd-5.2.1:content/items/camel/variant/standard",
+          "name": "Camel",
+          "rarity": "none",
+          "attunement": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "charges": {
+            "mode": "none",
+            "maximum": 0,
+            "per_use": 0,
+            "recharge": "none"
+          },
+          "equip": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "use": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "cost": {
+            "kind": "listed",
+            "amount": 50,
+            "currency": "gp",
+            "source_pages": [
+              100,
+              100
+            ]
+          },
+          "required_mechanic_keys": [
+            "animal.table-carrying-capacity",
+            "vehicle.drawn-pull",
+            "barding.armor-derivation"
+          ],
+          "details": {
+            "mount": {
+              "carrying_capacity": {
+                "listed": true,
+                "numerator": 450,
+                "denominator": 1,
+                "unit": "pound"
+              },
+              "stat_block_source_key": "srd-5.2.1:content/animals/camel",
+              "source_pages": [
+                100,
+                100
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd-5.2.1:content/items/elephant",
+      "name": "Elephant",
+      "kind": "mundane",
+      "category": "mount",
+      "base": {
+        "options": [],
+        "excluded": []
+      },
+      "presentations": [
+        {
+          "id": "srd-5.2.1:content/mounts-and-other-animals/elephant",
+          "pages": [
+            100,
+            100
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "srd-5.2.1:content/items/elephant/variant/standard",
+          "name": "Elephant",
+          "rarity": "none",
+          "attunement": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "charges": {
+            "mode": "none",
+            "maximum": 0,
+            "per_use": 0,
+            "recharge": "none"
+          },
+          "equip": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "use": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "cost": {
+            "kind": "listed",
+            "amount": 200,
+            "currency": "gp",
+            "source_pages": [
+              100,
+              100
+            ]
+          },
+          "required_mechanic_keys": [
+            "animal.table-carrying-capacity",
+            "vehicle.drawn-pull",
+            "barding.armor-derivation"
+          ],
+          "details": {
+            "mount": {
+              "carrying_capacity": {
+                "listed": true,
+                "numerator": 1320,
+                "denominator": 1,
+                "unit": "pound"
+              },
+              "stat_block_source_key": "srd-5.2.1:content/animals/elephant",
+              "source_pages": [
+                100,
+                100
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd-5.2.1:content/items/horse-draft",
+      "name": "Horse, Draft",
+      "kind": "mundane",
+      "category": "mount",
+      "base": {
+        "options": [],
+        "excluded": []
+      },
+      "presentations": [
+        {
+          "id": "srd-5.2.1:content/mounts-and-other-animals/horse-draft",
+          "pages": [
+            100,
+            100
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "srd-5.2.1:content/items/horse-draft/variant/standard",
+          "name": "Horse, Draft",
+          "rarity": "none",
+          "attunement": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "charges": {
+            "mode": "none",
+            "maximum": 0,
+            "per_use": 0,
+            "recharge": "none"
+          },
+          "equip": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "use": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "cost": {
+            "kind": "listed",
+            "amount": 50,
+            "currency": "gp",
+            "source_pages": [
+              100,
+              100
+            ]
+          },
+          "required_mechanic_keys": [
+            "animal.table-carrying-capacity",
+            "vehicle.drawn-pull",
+            "barding.armor-derivation"
+          ],
+          "details": {
+            "mount": {
+              "carrying_capacity": {
+                "listed": true,
+                "numerator": 540,
+                "denominator": 1,
+                "unit": "pound"
+              },
+              "stat_block_source_key": "srd-5.2.1:content/animals/draft-horse",
+              "source_pages": [
+                100,
+                100
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd-5.2.1:content/items/horse-riding",
+      "name": "Horse, Riding",
+      "kind": "mundane",
+      "category": "mount",
+      "base": {
+        "options": [],
+        "excluded": []
+      },
+      "presentations": [
+        {
+          "id": "srd-5.2.1:content/mounts-and-other-animals/horse-riding",
+          "pages": [
+            100,
+            100
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "srd-5.2.1:content/items/horse-riding/variant/standard",
+          "name": "Horse, Riding",
+          "rarity": "none",
+          "attunement": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "charges": {
+            "mode": "none",
+            "maximum": 0,
+            "per_use": 0,
+            "recharge": "none"
+          },
+          "equip": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "use": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "cost": {
+            "kind": "listed",
+            "amount": 75,
+            "currency": "gp",
+            "source_pages": [
+              100,
+              100
+            ]
+          },
+          "required_mechanic_keys": [
+            "animal.table-carrying-capacity",
+            "vehicle.drawn-pull",
+            "barding.armor-derivation"
+          ],
+          "details": {
+            "mount": {
+              "carrying_capacity": {
+                "listed": true,
+                "numerator": 480,
+                "denominator": 1,
+                "unit": "pound"
+              },
+              "stat_block_source_key": "srd-5.2.1:content/animals/riding-horse",
+              "source_pages": [
+                100,
+                100
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd-5.2.1:content/items/mastiff",
+      "name": "Mastiff",
+      "kind": "mundane",
+      "category": "mount",
+      "base": {
+        "options": [],
+        "excluded": []
+      },
+      "presentations": [
+        {
+          "id": "srd-5.2.1:content/mounts-and-other-animals/mastiff",
+          "pages": [
+            100,
+            100
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "srd-5.2.1:content/items/mastiff/variant/standard",
+          "name": "Mastiff",
+          "rarity": "none",
+          "attunement": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "charges": {
+            "mode": "none",
+            "maximum": 0,
+            "per_use": 0,
+            "recharge": "none"
+          },
+          "equip": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "use": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "cost": {
+            "kind": "listed",
+            "amount": 25,
+            "currency": "gp",
+            "source_pages": [
+              100,
+              100
+            ]
+          },
+          "required_mechanic_keys": [
+            "animal.table-carrying-capacity",
+            "vehicle.drawn-pull",
+            "barding.armor-derivation"
+          ],
+          "details": {
+            "mount": {
+              "carrying_capacity": {
+                "listed": true,
+                "numerator": 195,
+                "denominator": 1,
+                "unit": "pound"
+              },
+              "stat_block_source_key": "srd-5.2.1:content/animals/mastiff",
+              "source_pages": [
+                100,
+                100
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd-5.2.1:content/items/mule",
+      "name": "Mule",
+      "kind": "mundane",
+      "category": "mount",
+      "base": {
+        "options": [],
+        "excluded": []
+      },
+      "presentations": [
+        {
+          "id": "srd-5.2.1:content/mounts-and-other-animals/mule",
+          "pages": [
+            100,
+            100
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "srd-5.2.1:content/items/mule/variant/standard",
+          "name": "Mule",
+          "rarity": "none",
+          "attunement": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "charges": {
+            "mode": "none",
+            "maximum": 0,
+            "per_use": 0,
+            "recharge": "none"
+          },
+          "equip": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "use": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "cost": {
+            "kind": "listed",
+            "amount": 8,
+            "currency": "gp",
+            "source_pages": [
+              100,
+              100
+            ]
+          },
+          "required_mechanic_keys": [
+            "animal.table-carrying-capacity",
+            "vehicle.drawn-pull",
+            "barding.armor-derivation"
+          ],
+          "details": {
+            "mount": {
+              "carrying_capacity": {
+                "listed": true,
+                "numerator": 420,
+                "denominator": 1,
+                "unit": "pound"
+              },
+              "stat_block_source_key": "srd-5.2.1:content/animals/mule",
+              "source_pages": [
+                100,
+                100
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd-5.2.1:content/items/pony",
+      "name": "Pony",
+      "kind": "mundane",
+      "category": "mount",
+      "base": {
+        "options": [],
+        "excluded": []
+      },
+      "presentations": [
+        {
+          "id": "srd-5.2.1:content/mounts-and-other-animals/pony",
+          "pages": [
+            100,
+            100
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "srd-5.2.1:content/items/pony/variant/standard",
+          "name": "Pony",
+          "rarity": "none",
+          "attunement": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "charges": {
+            "mode": "none",
+            "maximum": 0,
+            "per_use": 0,
+            "recharge": "none"
+          },
+          "equip": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "use": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "cost": {
+            "kind": "listed",
+            "amount": 30,
+            "currency": "gp",
+            "source_pages": [
+              100,
+              100
+            ]
+          },
+          "required_mechanic_keys": [
+            "animal.table-carrying-capacity",
+            "vehicle.drawn-pull",
+            "barding.armor-derivation"
+          ],
+          "details": {
+            "mount": {
+              "carrying_capacity": {
+                "listed": true,
+                "numerator": 225,
+                "denominator": 1,
+                "unit": "pound"
+              },
+              "stat_block_source_key": "srd-5.2.1:content/animals/pony",
+              "source_pages": [
+                100,
+                100
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd-5.2.1:content/items/warhorse",
+      "name": "Warhorse",
+      "kind": "mundane",
+      "category": "mount",
+      "base": {
+        "options": [],
+        "excluded": []
+      },
+      "presentations": [
+        {
+          "id": "srd-5.2.1:content/mounts-and-other-animals/warhorse",
+          "pages": [
+            100,
+            100
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "srd-5.2.1:content/items/warhorse/variant/standard",
+          "name": "Warhorse",
+          "rarity": "none",
+          "attunement": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "charges": {
+            "mode": "none",
+            "maximum": 0,
+            "per_use": 0,
+            "recharge": "none"
+          },
+          "equip": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "use": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "cost": {
+            "kind": "listed",
+            "amount": 400,
+            "currency": "gp",
+            "source_pages": [
+              100,
+              100
+            ]
+          },
+          "required_mechanic_keys": [
+            "animal.table-carrying-capacity",
+            "vehicle.drawn-pull",
+            "barding.armor-derivation"
+          ],
+          "details": {
+            "mount": {
+              "carrying_capacity": {
+                "listed": true,
+                "numerator": 540,
+                "denominator": 1,
+                "unit": "pound"
+              },
+              "stat_block_source_key": "srd-5.2.1:content/animals/warhorse",
+              "source_pages": [
+                100,
+                100
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd-5.2.1:content/items/carriage",
+      "name": "Carriage",
+      "kind": "mundane",
+      "category": "tack-harness-drawn-vehicle",
+      "base": {
+        "options": [],
+        "excluded": []
+      },
+      "presentations": [
+        {
+          "id": "srd-5.2.1:content/tack-harness-and-drawn-vehicles/carriage",
+          "pages": [
+            100,
+            100
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "srd-5.2.1:content/items/carriage/variant/standard",
+          "name": "Carriage",
+          "rarity": "none",
+          "attunement": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "charges": {
+            "mode": "none",
+            "maximum": 0,
+            "per_use": 0,
+            "recharge": "none"
+          },
+          "equip": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "use": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "cost": {
+            "kind": "listed",
+            "amount": 100,
+            "currency": "gp",
+            "source_pages": [
+              100,
+              100
+            ]
+          },
+          "required_mechanic_keys": [
+            "vehicle.drawn-pull"
+          ],
+          "details": {
+            "tack": {
+              "weight": {
+                "listed": true,
+                "numerator": 600,
+                "denominator": 1,
+                "unit": "pound"
+              },
+              "includes": [],
+              "source_pages": [
+                100,
+                100
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd-5.2.1:content/items/cart",
+      "name": "Cart",
+      "kind": "mundane",
+      "category": "tack-harness-drawn-vehicle",
+      "base": {
+        "options": [],
+        "excluded": []
+      },
+      "presentations": [
+        {
+          "id": "srd-5.2.1:content/tack-harness-and-drawn-vehicles/cart",
+          "pages": [
+            100,
+            100
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "srd-5.2.1:content/items/cart/variant/standard",
+          "name": "Cart",
+          "rarity": "none",
+          "attunement": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "charges": {
+            "mode": "none",
+            "maximum": 0,
+            "per_use": 0,
+            "recharge": "none"
+          },
+          "equip": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "use": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "cost": {
+            "kind": "listed",
+            "amount": 15,
+            "currency": "gp",
+            "source_pages": [
+              100,
+              100
+            ]
+          },
+          "required_mechanic_keys": [
+            "vehicle.drawn-pull"
+          ],
+          "details": {
+            "tack": {
+              "weight": {
+                "listed": true,
+                "numerator": 200,
+                "denominator": 1,
+                "unit": "pound"
+              },
+              "includes": [],
+              "source_pages": [
+                100,
+                100
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd-5.2.1:content/items/chariot",
+      "name": "Chariot",
+      "kind": "mundane",
+      "category": "tack-harness-drawn-vehicle",
+      "base": {
+        "options": [],
+        "excluded": []
+      },
+      "presentations": [
+        {
+          "id": "srd-5.2.1:content/tack-harness-and-drawn-vehicles/chariot",
+          "pages": [
+            100,
+            100
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "srd-5.2.1:content/items/chariot/variant/standard",
+          "name": "Chariot",
+          "rarity": "none",
+          "attunement": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "charges": {
+            "mode": "none",
+            "maximum": 0,
+            "per_use": 0,
+            "recharge": "none"
+          },
+          "equip": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "use": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "cost": {
+            "kind": "listed",
+            "amount": 250,
+            "currency": "gp",
+            "source_pages": [
+              100,
+              100
+            ]
+          },
+          "required_mechanic_keys": [
+            "vehicle.drawn-pull"
+          ],
+          "details": {
+            "tack": {
+              "weight": {
+                "listed": true,
+                "numerator": 100,
+                "denominator": 1,
+                "unit": "pound"
+              },
+              "includes": [],
+              "source_pages": [
+                100,
+                100
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd-5.2.1:content/items/feed-per-day",
+      "name": "Feed per day",
+      "kind": "mundane",
+      "category": "tack-harness-drawn-vehicle",
+      "base": {
+        "options": [],
+        "excluded": []
+      },
+      "presentations": [
+        {
+          "id": "srd-5.2.1:content/tack-harness-and-drawn-vehicles/feed-per-day",
+          "pages": [
+            100,
+            100
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "srd-5.2.1:content/items/feed-per-day/variant/standard",
+          "name": "Feed per day",
+          "rarity": "none",
+          "attunement": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "charges": {
+            "mode": "none",
+            "maximum": 0,
+            "per_use": 0,
+            "recharge": "none"
+          },
+          "equip": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "use": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "cost": {
+            "kind": "listed",
+            "amount": 5,
+            "currency": "cp",
+            "source_pages": [
+              100,
+              100
+            ]
+          },
+          "required_mechanic_keys": [],
+          "details": {
+            "tack": {
+              "weight": {
+                "listed": true,
+                "numerator": 10,
+                "denominator": 1,
+                "unit": "pound"
+              },
+              "includes": [],
+              "source_pages": [
+                100,
+                100
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd-5.2.1:content/items/saddle",
+      "name": "Saddle",
+      "kind": "mundane",
+      "category": "tack-harness-drawn-vehicle",
+      "base": {
+        "options": [],
+        "excluded": []
+      },
+      "presentations": [
+        {
+          "id": "srd-5.2.1:content/tack-harness-and-drawn-vehicles/saddle",
+          "pages": [
+            100,
+            100
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "srd-5.2.1:content/items/saddle/variant/exotic",
+          "name": "Saddle, Exotic",
+          "rarity": "none",
+          "attunement": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "charges": {
+            "mode": "none",
+            "maximum": 0,
+            "per_use": 0,
+            "recharge": "none"
+          },
+          "equip": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "use": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "cost": {
+            "kind": "listed",
+            "amount": 60,
+            "currency": "gp",
+            "source_pages": [
+              100,
+              100
+            ]
+          },
+          "required_mechanic_keys": [
+            "saddle.exotic-mount-requirement"
+          ],
+          "details": {
+            "tack": {
+              "weight": {
+                "listed": true,
+                "numerator": 40,
+                "denominator": 1,
+                "unit": "pound"
+              },
+              "includes": [
+                "bit",
+                "bridle",
+                "reins",
+                "other-equipment-needed-to-use-the-saddle"
+              ],
+              "source_pages": [
+                100,
+                100
+              ]
+            }
+          }
+        },
+        {
+          "id": "srd-5.2.1:content/items/saddle/variant/military",
+          "name": "Saddle, Military",
+          "rarity": "none",
+          "attunement": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "charges": {
+            "mode": "none",
+            "maximum": 0,
+            "per_use": 0,
+            "recharge": "none"
+          },
+          "equip": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "use": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "cost": {
+            "kind": "listed",
+            "amount": 20,
+            "currency": "gp",
+            "source_pages": [
+              100,
+              100
+            ]
+          },
+          "required_mechanic_keys": [
+            "saddle.military-remain-mounted-benefit"
+          ],
+          "details": {
+            "tack": {
+              "weight": {
+                "listed": true,
+                "numerator": 30,
+                "denominator": 1,
+                "unit": "pound"
+              },
+              "includes": [
+                "bit",
+                "bridle",
+                "reins",
+                "other-equipment-needed-to-use-the-saddle"
+              ],
+              "source_pages": [
+                100,
+                100
+              ]
+            }
+          }
+        },
+        {
+          "id": "srd-5.2.1:content/items/saddle/variant/riding",
+          "name": "Saddle, Riding",
+          "rarity": "none",
+          "attunement": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "charges": {
+            "mode": "none",
+            "maximum": 0,
+            "per_use": 0,
+            "recharge": "none"
+          },
+          "equip": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "use": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "cost": {
+            "kind": "listed",
+            "amount": 10,
+            "currency": "gp",
+            "source_pages": [
+              100,
+              100
+            ]
+          },
+          "required_mechanic_keys": [],
+          "details": {
+            "tack": {
+              "weight": {
+                "listed": true,
+                "numerator": 25,
+                "denominator": 1,
+                "unit": "pound"
+              },
+              "includes": [
+                "bit",
+                "bridle",
+                "reins",
+                "other-equipment-needed-to-use-the-saddle"
+              ],
+              "source_pages": [
+                100,
+                100
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd-5.2.1:content/items/sled",
+      "name": "Sled",
+      "kind": "mundane",
+      "category": "tack-harness-drawn-vehicle",
+      "base": {
+        "options": [],
+        "excluded": []
+      },
+      "presentations": [
+        {
+          "id": "srd-5.2.1:content/tack-harness-and-drawn-vehicles/sled",
+          "pages": [
+            100,
+            100
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "srd-5.2.1:content/items/sled/variant/standard",
+          "name": "Sled",
+          "rarity": "none",
+          "attunement": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "charges": {
+            "mode": "none",
+            "maximum": 0,
+            "per_use": 0,
+            "recharge": "none"
+          },
+          "equip": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "use": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "cost": {
+            "kind": "listed",
+            "amount": 20,
+            "currency": "gp",
+            "source_pages": [
+              100,
+              100
+            ]
+          },
+          "required_mechanic_keys": [
+            "vehicle.drawn-pull"
+          ],
+          "details": {
+            "tack": {
+              "weight": {
+                "listed": true,
+                "numerator": 300,
+                "denominator": 1,
+                "unit": "pound"
+              },
+              "includes": [],
+              "source_pages": [
+                100,
+                100
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd-5.2.1:content/items/stabling-per-day",
+      "name": "Stabling per day",
+      "kind": "mundane",
+      "category": "tack-harness-drawn-vehicle",
+      "base": {
+        "options": [],
+        "excluded": []
+      },
+      "presentations": [
+        {
+          "id": "srd-5.2.1:content/tack-harness-and-drawn-vehicles/stabling-per-day",
+          "pages": [
+            100,
+            100
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "srd-5.2.1:content/items/stabling-per-day/variant/standard",
+          "name": "Stabling per day",
+          "rarity": "none",
+          "attunement": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "charges": {
+            "mode": "none",
+            "maximum": 0,
+            "per_use": 0,
+            "recharge": "none"
+          },
+          "equip": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "use": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "cost": {
+            "kind": "listed",
+            "amount": 5,
+            "currency": "sp",
+            "source_pages": [
+              100,
+              100
+            ]
+          },
+          "required_mechanic_keys": [],
+          "details": {
+            "tack": {
+              "weight": {
+                "listed": false,
+                "numerator": 0,
+                "denominator": 1,
+                "unit": "pound"
+              },
+              "includes": [],
+              "source_pages": [
+                100,
+                100
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd-5.2.1:content/items/wagon",
+      "name": "Wagon",
+      "kind": "mundane",
+      "category": "tack-harness-drawn-vehicle",
+      "base": {
+        "options": [],
+        "excluded": []
+      },
+      "presentations": [
+        {
+          "id": "srd-5.2.1:content/tack-harness-and-drawn-vehicles/wagon",
+          "pages": [
+            100,
+            100
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "srd-5.2.1:content/items/wagon/variant/standard",
+          "name": "Wagon",
+          "rarity": "none",
+          "attunement": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "charges": {
+            "mode": "none",
+            "maximum": 0,
+            "per_use": 0,
+            "recharge": "none"
+          },
+          "equip": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "use": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "cost": {
+            "kind": "listed",
+            "amount": 35,
+            "currency": "gp",
+            "source_pages": [
+              100,
+              100
+            ]
+          },
+          "required_mechanic_keys": [
+            "vehicle.drawn-pull"
+          ],
+          "details": {
+            "tack": {
+              "weight": {
+                "listed": true,
+                "numerator": 400,
+                "denominator": 1,
+                "unit": "pound"
+              },
+              "includes": [],
+              "source_pages": [
+                100,
+                100
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd-5.2.1:content/items/airship",
+      "name": "Airship",
+      "kind": "mundane",
+      "category": "large-vehicle",
+      "base": {
+        "options": [],
+        "excluded": []
+      },
+      "presentations": [
+        {
+          "id": "srd-5.2.1:content/airborne-and-waterborne-vehicles/airship",
+          "pages": [
+            101,
+            101
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "srd-5.2.1:content/items/airship/variant/standard",
+          "name": "Airship",
+          "rarity": "none",
+          "attunement": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "charges": {
+            "mode": "none",
+            "maximum": 0,
+            "per_use": 0,
+            "recharge": "none"
+          },
+          "equip": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "use": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "cost": {
+            "kind": "listed",
+            "amount": 40000,
+            "currency": "gp",
+            "source_pages": [
+              101,
+              101
+            ]
+          },
+          "required_mechanic_keys": [
+            "vessel.speed",
+            "vessel.crew",
+            "vessel.passengers",
+            "vessel.cargo",
+            "vessel.ship-repair"
+          ],
+          "details": {
+            "large_vehicle": {
+              "speed": {
+                "listed": true,
+                "numerator": 8,
+                "denominator": 1,
+                "unit": "mile-per-hour"
+              },
+              "crew": {
+                "listed": true,
+                "numerator": 10,
+                "denominator": 1,
+                "unit": "crew-member"
+              },
+              "passengers": {
+                "listed": true,
+                "numerator": 20,
+                "denominator": 1,
+                "unit": "passenger"
+              },
+              "cargo": {
+                "listed": true,
+                "numerator": 1,
+                "denominator": 1,
+                "unit": "ton"
+              },
+              "armor_class": 13,
+              "hit_points": 300,
+              "damage_threshold": {
+                "listed": false,
+                "numerator": 0,
+                "denominator": 1,
+                "unit": "damage"
+              },
+              "carried_weight": {
+                "listed": false,
+                "numerator": 0,
+                "denominator": 1,
+                "unit": "pound"
+              },
+              "source_pages": [
+                101,
+                101
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd-5.2.1:content/items/galley",
+      "name": "Galley",
+      "kind": "mundane",
+      "category": "large-vehicle",
+      "base": {
+        "options": [],
+        "excluded": []
+      },
+      "presentations": [
+        {
+          "id": "srd-5.2.1:content/airborne-and-waterborne-vehicles/galley",
+          "pages": [
+            101,
+            101
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "srd-5.2.1:content/items/galley/variant/standard",
+          "name": "Galley",
+          "rarity": "none",
+          "attunement": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "charges": {
+            "mode": "none",
+            "maximum": 0,
+            "per_use": 0,
+            "recharge": "none"
+          },
+          "equip": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "use": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "cost": {
+            "kind": "listed",
+            "amount": 30000,
+            "currency": "gp",
+            "source_pages": [
+              101,
+              101
+            ]
+          },
+          "required_mechanic_keys": [
+            "vessel.speed",
+            "vessel.crew",
+            "vessel.cargo",
+            "vessel.damage-threshold",
+            "vessel.ship-repair"
+          ],
+          "details": {
+            "large_vehicle": {
+              "speed": {
+                "listed": true,
+                "numerator": 4,
+                "denominator": 1,
+                "unit": "mile-per-hour"
+              },
+              "crew": {
+                "listed": true,
+                "numerator": 80,
+                "denominator": 1,
+                "unit": "crew-member"
+              },
+              "passengers": {
+                "listed": false,
+                "numerator": 0,
+                "denominator": 1,
+                "unit": "passenger"
+              },
+              "cargo": {
+                "listed": true,
+                "numerator": 150,
+                "denominator": 1,
+                "unit": "ton"
+              },
+              "armor_class": 15,
+              "hit_points": 500,
+              "damage_threshold": {
+                "listed": true,
+                "numerator": 20,
+                "denominator": 1,
+                "unit": "damage"
+              },
+              "carried_weight": {
+                "listed": false,
+                "numerator": 0,
+                "denominator": 1,
+                "unit": "pound"
+              },
+              "source_pages": [
+                101,
+                101
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd-5.2.1:content/items/keelboat",
+      "name": "Keelboat",
+      "kind": "mundane",
+      "category": "large-vehicle",
+      "base": {
+        "options": [],
+        "excluded": []
+      },
+      "presentations": [
+        {
+          "id": "srd-5.2.1:content/airborne-and-waterborne-vehicles/keelboat",
+          "pages": [
+            101,
+            101
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "srd-5.2.1:content/items/keelboat/variant/standard",
+          "name": "Keelboat",
+          "rarity": "none",
+          "attunement": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "charges": {
+            "mode": "none",
+            "maximum": 0,
+            "per_use": 0,
+            "recharge": "none"
+          },
+          "equip": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "use": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "cost": {
+            "kind": "listed",
+            "amount": 3000,
+            "currency": "gp",
+            "source_pages": [
+              101,
+              101
+            ]
+          },
+          "required_mechanic_keys": [
+            "vessel.speed",
+            "vessel.crew",
+            "vessel.passengers",
+            "vessel.cargo",
+            "vessel.damage-threshold",
+            "vessel.ship-repair"
+          ],
+          "details": {
+            "large_vehicle": {
+              "speed": {
+                "listed": true,
+                "numerator": 1,
+                "denominator": 1,
+                "unit": "mile-per-hour"
+              },
+              "crew": {
+                "listed": true,
+                "numerator": 1,
+                "denominator": 1,
+                "unit": "crew-member"
+              },
+              "passengers": {
+                "listed": true,
+                "numerator": 6,
+                "denominator": 1,
+                "unit": "passenger"
+              },
+              "cargo": {
+                "listed": true,
+                "numerator": 1,
+                "denominator": 2,
+                "unit": "ton"
+              },
+              "armor_class": 15,
+              "hit_points": 100,
+              "damage_threshold": {
+                "listed": true,
+                "numerator": 10,
+                "denominator": 1,
+                "unit": "damage"
+              },
+              "carried_weight": {
+                "listed": false,
+                "numerator": 0,
+                "denominator": 1,
+                "unit": "pound"
+              },
+              "source_pages": [
+                101,
+                101
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd-5.2.1:content/items/longship",
+      "name": "Longship",
+      "kind": "mundane",
+      "category": "large-vehicle",
+      "base": {
+        "options": [],
+        "excluded": []
+      },
+      "presentations": [
+        {
+          "id": "srd-5.2.1:content/airborne-and-waterborne-vehicles/longship",
+          "pages": [
+            101,
+            101
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "srd-5.2.1:content/items/longship/variant/standard",
+          "name": "Longship",
+          "rarity": "none",
+          "attunement": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "charges": {
+            "mode": "none",
+            "maximum": 0,
+            "per_use": 0,
+            "recharge": "none"
+          },
+          "equip": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "use": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "cost": {
+            "kind": "listed",
+            "amount": 10000,
+            "currency": "gp",
+            "source_pages": [
+              101,
+              101
+            ]
+          },
+          "required_mechanic_keys": [
+            "vessel.speed",
+            "vessel.crew",
+            "vessel.passengers",
+            "vessel.cargo",
+            "vessel.damage-threshold",
+            "vessel.ship-repair"
+          ],
+          "details": {
+            "large_vehicle": {
+              "speed": {
+                "listed": true,
+                "numerator": 3,
+                "denominator": 1,
+                "unit": "mile-per-hour"
+              },
+              "crew": {
+                "listed": true,
+                "numerator": 40,
+                "denominator": 1,
+                "unit": "crew-member"
+              },
+              "passengers": {
+                "listed": true,
+                "numerator": 150,
+                "denominator": 1,
+                "unit": "passenger"
+              },
+              "cargo": {
+                "listed": true,
+                "numerator": 10,
+                "denominator": 1,
+                "unit": "ton"
+              },
+              "armor_class": 15,
+              "hit_points": 300,
+              "damage_threshold": {
+                "listed": true,
+                "numerator": 15,
+                "denominator": 1,
+                "unit": "damage"
+              },
+              "carried_weight": {
+                "listed": false,
+                "numerator": 0,
+                "denominator": 1,
+                "unit": "pound"
+              },
+              "source_pages": [
+                101,
+                101
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd-5.2.1:content/items/rowboat",
+      "name": "Rowboat",
+      "kind": "mundane",
+      "category": "large-vehicle",
+      "base": {
+        "options": [],
+        "excluded": []
+      },
+      "presentations": [
+        {
+          "id": "srd-5.2.1:content/airborne-and-waterborne-vehicles/rowboat",
+          "pages": [
+            101,
+            101
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "srd-5.2.1:content/items/rowboat/variant/standard",
+          "name": "Rowboat",
+          "rarity": "none",
+          "attunement": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "charges": {
+            "mode": "none",
+            "maximum": 0,
+            "per_use": 0,
+            "recharge": "none"
+          },
+          "equip": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "use": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "cost": {
+            "kind": "listed",
+            "amount": 50,
+            "currency": "gp",
+            "source_pages": [
+              101,
+              101
+            ]
+          },
+          "required_mechanic_keys": [
+            "vessel.speed",
+            "vessel.crew",
+            "vessel.passengers",
+            "vessel.ship-repair"
+          ],
+          "details": {
+            "large_vehicle": {
+              "speed": {
+                "listed": true,
+                "numerator": 3,
+                "denominator": 2,
+                "unit": "mile-per-hour"
+              },
+              "crew": {
+                "listed": true,
+                "numerator": 1,
+                "denominator": 1,
+                "unit": "crew-member"
+              },
+              "passengers": {
+                "listed": true,
+                "numerator": 3,
+                "denominator": 1,
+                "unit": "passenger"
+              },
+              "cargo": {
+                "listed": false,
+                "numerator": 0,
+                "denominator": 1,
+                "unit": "ton"
+              },
+              "armor_class": 11,
+              "hit_points": 50,
+              "damage_threshold": {
+                "listed": false,
+                "numerator": 0,
+                "denominator": 1,
+                "unit": "damage"
+              },
+              "carried_weight": {
+                "listed": true,
+                "numerator": 100,
+                "denominator": 1,
+                "unit": "pound"
+              },
+              "source_pages": [
+                100,
+                101
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd-5.2.1:content/items/sailing-ship",
+      "name": "Sailing Ship",
+      "kind": "mundane",
+      "category": "large-vehicle",
+      "base": {
+        "options": [],
+        "excluded": []
+      },
+      "presentations": [
+        {
+          "id": "srd-5.2.1:content/airborne-and-waterborne-vehicles/sailing-ship",
+          "pages": [
+            101,
+            101
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "srd-5.2.1:content/items/sailing-ship/variant/standard",
+          "name": "Sailing Ship",
+          "rarity": "none",
+          "attunement": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "charges": {
+            "mode": "none",
+            "maximum": 0,
+            "per_use": 0,
+            "recharge": "none"
+          },
+          "equip": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "use": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "cost": {
+            "kind": "listed",
+            "amount": 10000,
+            "currency": "gp",
+            "source_pages": [
+              101,
+              101
+            ]
+          },
+          "required_mechanic_keys": [
+            "vessel.speed",
+            "vessel.crew",
+            "vessel.passengers",
+            "vessel.cargo",
+            "vessel.damage-threshold",
+            "vessel.ship-repair"
+          ],
+          "details": {
+            "large_vehicle": {
+              "speed": {
+                "listed": true,
+                "numerator": 2,
+                "denominator": 1,
+                "unit": "mile-per-hour"
+              },
+              "crew": {
+                "listed": true,
+                "numerator": 20,
+                "denominator": 1,
+                "unit": "crew-member"
+              },
+              "passengers": {
+                "listed": true,
+                "numerator": 20,
+                "denominator": 1,
+                "unit": "passenger"
+              },
+              "cargo": {
+                "listed": true,
+                "numerator": 100,
+                "denominator": 1,
+                "unit": "ton"
+              },
+              "armor_class": 15,
+              "hit_points": 300,
+              "damage_threshold": {
+                "listed": true,
+                "numerator": 15,
+                "denominator": 1,
+                "unit": "damage"
+              },
+              "carried_weight": {
+                "listed": false,
+                "numerator": 0,
+                "denominator": 1,
+                "unit": "pound"
+              },
+              "source_pages": [
+                101,
+                101
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd-5.2.1:content/items/warship",
+      "name": "Warship",
+      "kind": "mundane",
+      "category": "large-vehicle",
+      "base": {
+        "options": [],
+        "excluded": []
+      },
+      "presentations": [
+        {
+          "id": "srd-5.2.1:content/airborne-and-waterborne-vehicles/warship",
+          "pages": [
+            101,
+            101
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "srd-5.2.1:content/items/warship/variant/standard",
+          "name": "Warship",
+          "rarity": "none",
+          "attunement": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "charges": {
+            "mode": "none",
+            "maximum": 0,
+            "per_use": 0,
+            "recharge": "none"
+          },
+          "equip": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "use": {
+            "mode": "none",
+            "restrictions": []
+          },
+          "cost": {
+            "kind": "listed",
+            "amount": 25000,
+            "currency": "gp",
+            "source_pages": [
+              101,
+              101
+            ]
+          },
+          "required_mechanic_keys": [
+            "vessel.speed",
+            "vessel.crew",
+            "vessel.passengers",
+            "vessel.cargo",
+            "vessel.damage-threshold",
+            "vessel.ship-repair"
+          ],
+          "details": {
+            "large_vehicle": {
+              "speed": {
+                "listed": true,
+                "numerator": 5,
+                "denominator": 2,
+                "unit": "mile-per-hour"
+              },
+              "crew": {
+                "listed": true,
+                "numerator": 60,
+                "denominator": 1,
+                "unit": "crew-member"
+              },
+              "passengers": {
+                "listed": true,
+                "numerator": 60,
+                "denominator": 1,
+                "unit": "passenger"
+              },
+              "cargo": {
+                "listed": true,
+                "numerator": 200,
+                "denominator": 1,
+                "unit": "ton"
+              },
+              "armor_class": 15,
+              "hit_points": 500,
+              "damage_threshold": {
+                "listed": true,
+                "numerator": 20,
+                "denominator": 1,
+                "unit": "damage"
+              },
+              "carried_weight": {
+                "listed": false,
+                "numerator": 0,
+                "denominator": 1,
+                "unit": "pound"
+              },
+              "source_pages": [
+                101,
+                101
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "passenger_fare_notes": [
+    {
+      "id": "srd-5.2.1:content/large-vehicle-notes/passenger-hammock",
+      "accommodation": "hammock",
+      "usual_amount": 5,
+      "currency": "sp",
+      "per": "day",
+      "qualifier": "usual-and-variable",
+      "source_pages": [
+        101,
+        101
+      ]
+    },
+    {
+      "id": "srd-5.2.1:content/large-vehicle-notes/passenger-small-private-cabin",
+      "accommodation": "small-private-cabin",
+      "usual_amount": 2,
+      "currency": "gp",
+      "per": "day",
+      "qualifier": "usual-and-variable",
+      "source_pages": [
+        101,
+        101
+      ]
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 import { apiFetch, apiFetchVoid } from './client';
 import { buildCampaignPath } from './routes';
+import { coinParameter } from '../lib/coins';
 import type { ActionIntent, ActionPreview, CharacterAbility, CharacterRenameRequest, CharacterResponse, FeatResponse, ItemResponse, SkillResponse } from './types';
 
 function buildCharacterPath(campaignId: string, suffix?: 'inventory' | 'abilities' | 'feats' | 'skills'): string {
@@ -32,7 +33,13 @@ export function getCampaignCharacterSkills(campaignId: string): Promise<SkillRes
 
 export function previewCharacterAction(campaignId: string, intent: ActionIntent): Promise<ActionPreview> {
   const params = new URLSearchParams();
-  Object.entries(intent).forEach(([key, value]) => { if (value) params.set(key, String(value)); });
+  const { coins, ...fields } = intent;
+  Object.entries(fields).forEach(([key, value]) => { if (value) params.set(key, String(value)); });
+  // Coins travel as "2pp,5gp" per part. A tender that names none still marks itself present.
+  if (coins) for (const part of ['paid', 'change', 'received'] as const) {
+    const value = coinParameter(coins[part]);
+    if (value) params.set(part, value);
+  }
   return apiFetch<ActionPreview>(`${buildCampaignPath(campaignId, 'character', 'action-preview')}?${params}`);
 }
 

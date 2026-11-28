@@ -6,6 +6,8 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"net/url"
+	"slices"
 	"strconv"
 
 	"github.com/google/uuid"
@@ -13,9 +15,29 @@ import (
 
 	"git.subcult.tv/subculture-collective/edda/internal/auth"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 )
 
 const athleticsTextPreview = "Make an Athletics check"
+
+var previewParameters = []string{"actor_id", "kind", "ability", "skill", "entry_id", "slot_level", "quantity", "paid", "change", "received"}
+
+// previewCoins reads the coins a coin action names, each parameter written as
+// "2pp,5gp". With none of the three present the intent names no coins.
+func previewCoins(values url.Values) (*srd521.CoinTender, error) {
+	if !values.Has("paid") && !values.Has("change") && !values.Has("received") {
+		return nil, nil
+	}
+	var tender srd521.CoinTender
+	for name, into := range map[string]*srd521.Coins{"paid": &tender.Paid, "change": &tender.Change, "received": &tender.Received} {
+		coins, err := srd521.ParseCoins(values.Get(name))
+		if err != nil {
+			return nil, err
+		}
+		*into = coins
+	}
+	return &tender, nil
+}
 
 type textActionPreviewRequest struct {
 	ActorID string `json:"actor_id"`
@@ -37,7 +59,7 @@ func (h *CharacterHandlers) PreviewAction(w http.ResponseWriter, r *http.Request
 	}
 	values := r.URL.Query()
 	for name, entries := range values {
-		if len(entries) != 1 || (name != "actor_id" && name != "kind" && name != "ability" && name != "skill" && name != "entry_id" && name != "slot_level") {
+		if len(entries) != 1 || !slices.Contains(previewParameters, name) {
 			writeError(w, http.StatusBadRequest, "invalid action preview parameters")
 			return
 		}
@@ -50,6 +72,20 @@ func (h *CharacterHandlers) PreviewAction(w http.ResponseWriter, r *http.Request
 			writeError(w, http.StatusBadRequest, "invalid slot level")
 			return
 		}
+	}
+	quantity := 0
+	if raw := values.Get("quantity"); raw != "" {
+		var err error
+		quantity, err = strconv.Atoi(raw)
+		if err != nil || quantity < 1 || quantity > srd521.MaxProvisionQuantity {
+			writeError(w, http.StatusBadRequest, "invalid quantity")
+			return
+		}
+	}
+	coins, err := previewCoins(values)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid coins")
+		return
 	}
 	actorID, err := uuid.Parse(values.Get("actor_id"))
 	if err != nil {
@@ -70,7 +106,7 @@ func (h *CharacterHandlers) PreviewAction(w http.ResponseWriter, r *http.Request
 		writeError(w, http.StatusInternalServerError, "failed to prepare action preview")
 		return
 	}
-	prepared, err := game.PrepareStoredAction(r.Context(), h.Pool, campaign, pc, game.ActionIntent{ActorID: actorID, Kind: values.Get("kind"), Ability: values.Get("ability"), Skill: values.Get("skill"), EntryID: values.Get("entry_id"), SlotLevel: slotLevel}, false)
+	prepared, err := game.PrepareStoredAction(r.Context(), h.Pool, campaign, pc, game.ActionIntent{ActorID: actorID, Kind: values.Get("kind"), Ability: values.Get("ability"), Skill: values.Get("skill"), EntryID: values.Get("entry_id"), SlotLevel: slotLevel, Quantity: quantity, Coins: coins}, false)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to prepare action preview")
 		return

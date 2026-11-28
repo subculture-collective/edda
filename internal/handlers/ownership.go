@@ -50,7 +50,9 @@ func (h *CampaignHandlers) RequireOwnership(next http.Handler) http.Handler {
 		// legacy campaigns itself.
 		parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
 		rulingRequest := (r.Method == http.MethodPut && len(parts) >= 4 && parts[len(parts)-4] == "locations" && parts[len(parts)-2] == "routes") ||
-			(r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/character/fall"))
+			(r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/character/fall")) ||
+			(r.Method == http.MethodPost && len(parts) >= 4 && parts[len(parts)-4] == "campaigns" && parts[len(parts)-2] == "economy") ||
+			(r.Method == http.MethodDelete && len(parts) >= 5 && parts[len(parts)-5] == "campaigns" && parts[len(parts)-3] == "economy" && parts[len(parts)-2] == "records")
 		// The socket permits typed confirmations. Free-form turns still enforce
 		// the legacy rule guard inside the shared engine gather stage.
 		// A name has no rules effect, and either rules version may need one.

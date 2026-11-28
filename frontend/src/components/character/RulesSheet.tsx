@@ -3,6 +3,7 @@ import { formatCampaignSeconds } from '../../lib/campaignTime';
 import { concentrationName } from '../../lib/concentrationName';
 import { ActionPreviewPanel } from './ActionPreviewPanel';
 import { CheckReceipt } from './CheckReceipt';
+import { CoinSection } from './CoinSection';
 import { deathSaveText } from './deathSaveText';
 
 // What each supported concentration spell does; other spells show only their name.
@@ -54,6 +55,7 @@ export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialP
       <p>A known route with declared facts leads from here.</p>
       <p className="text-sm text-pewter">Choose a pace in the action menu, then a destination from the preview. Each preview covers at most one hour.</p>
     </section>}
+    {sheet.economy && <CoinSection economy={sheet.economy} />}
     {sheet.spellcasting && <section aria-label="Spellcasting" className="space-y-2">
       <h3 className="font-heading text-gold">Spellcasting</h3>
       <p>Casting ability: {sheet.spellcasting.ability} ({sheet.spellcasting.modifier.value >= 0 ? '+' : ''}{sheet.spellcasting.modifier.value})</p>

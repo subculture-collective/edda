@@ -118,6 +118,7 @@ type App struct {
 	faithRequest *engine.PreparedAction
 	lightRequest *engine.PreparedAction
 	fallRequest  *engine.PreparedAction
+	coinRequest  *engine.PreparedAction
 	// doorRequest, travelRequest and standRequest are the previewed exploration
 	// actions awaiting confirmation.
 	doorRequest   *engine.PreparedAction
@@ -190,7 +191,7 @@ func NewAppWithEngine(cfg config.Config, campaign statedb.Campaign, ctx context.
 	// Seed the narrative log with a welcome message for the selected campaign.
 	nv.AddEntry(narrative.Entry{
 		Kind: narrative.KindSystem,
-		Text: fmt.Sprintf("Welcome to Edda  ·  Provider: %s · /action-surge: preview level-two Fighter encounter feature · /easy-athletics: Edda Easy Athletics DC 10 fixture · /light: Light cantrip · /detect-magic: Magic Initiate Detect Magic · /fall: resolve a declared fall · /death-save: Death Saving Throw at 0 HP", cfg.LLM.Provider),
+		Text: fmt.Sprintf("Welcome to Edda  ·  Provider: %s · /action-surge: preview level-two Fighter encounter feature · /easy-athletics: Edda Easy Athletics DC 10 fixture · /light: Light cantrip · /detect-magic: Magic Initiate Detect Magic · /fall: resolve a declared fall · /death-save: Death Saving Throw at 0 HP · /coins: coins, charges and trades", cfg.LLM.Provider),
 	})
 	if campaign.Name != "" {
 		nv.AddEntry(narrative.Entry{
@@ -298,6 +299,9 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, cmd
 	}
 	if cmd, handled := a.updateDetectMagic(msg); handled {
+		return a, cmd
+	}
+	if cmd, handled := a.updateCoins(msg); handled {
 		return a, cmd
 	}
 	switch msg := msg.(type) {

@@ -365,6 +365,27 @@ type SkillDefinition struct {
 	CreatedAt   pgtype.Timestamptz
 }
 
+type Srd521CoinReceipt struct {
+	ActionID    pgtype.UUID
+	CampaignID  pgtype.UUID
+	CharacterID pgtype.UUID
+	Kind        string
+	Operands    []byte
+	CreatedAt   pgtype.Timestamptz
+}
+
+type Srd521EconomyRecord struct {
+	ID          pgtype.UUID
+	CampaignID  pgtype.UUID
+	CharacterID pgtype.UUID
+	Kind        string
+	Status      string
+	Subject     string
+	Facts       []byte
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+}
+
 type TacticalMindWindow struct {
 	ActorID         pgtype.UUID
 	OwnerID         pgtype.UUID

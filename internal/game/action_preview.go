@@ -22,6 +22,11 @@ type ActionIntent struct {
 	Skill     string    `json:"skill,omitempty"`
 	EntryID   string    `json:"entry_id,omitempty"`
 	SlotLevel int       `json:"slot_level,omitempty"`
+	// Quantity counts a food, drink or lodging purchase.
+	Quantity int `json:"quantity,omitempty"`
+	// Coins names the exact coins of a coin action. It states no price: the
+	// server takes every price from its own record or table.
+	Coins *srd521.CoinTender `json:"coins,omitempty"`
 }
 
 // ActionTarget is an explicitly player-known target option.

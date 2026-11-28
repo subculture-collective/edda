@@ -2009,3 +2009,49 @@ The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 Internation
 License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
 Names, numeric values and summarizing keys are adapted into Edda's structured
 item records; the software license does not replace this source license.
+
+## Mounts and vehicles (#2074), pp. 100–101
+
+The planning inventory's 753 families leave out the three tables under "Mounts
+and Vehicles". This catalogue holds their rows with the same item record
+contract. Files: `mount_vehicle_catalogue.go`, `testdata/mounts-vehicles.json`,
+`mount_vehicle_catalogue_test.go` and `scripts/verify_srd_mounts_vehicles.py`.
+
+| Table | Page | Families | Variants |
+| --- | --- | --- | --- |
+| Mounts and Other Animals | 100 | 8 | 8 |
+| Tack, Harness, and Drawn Vehicles | 100 | 8 | 10 (Saddle has Exotic, Military and Riding) |
+| Airborne and Waterborne Vehicles | 101 | 7 | 7 |
+
+- Each mount row records the table's carrying capacity and an opaque stat-block
+  source key (`srd-5.2.1:content/animals/<slug>`). No statistic is copied, and
+  no capacity is computed from one.
+- Speeds and cargo are exact fractions with their units (a Rowboat's 1½ mph is
+  3/2). A dash is `listed: false`, never zero. Cargo stays in tons.
+- Only the Rowboat records a carried weight, 100 pounds from p. 100.
+- A saddle includes its bit, bridle, reins and other needed equipment. These
+  parts have no records of their own.
+- Prices keep the printed coin.
+- The p. 101 hammock (5 SP a day) and small private cabin (2 GP a day) prices
+  are notes marked `usual-and-variable`, not listed costs.
+- Mechanic keys name what later tasks own: table carrying capacity, drawn-vehicle
+  pull, barding derivation, the Military and Exotic saddle rules, and vessel
+  speed, crew, passengers, cargo, damage threshold and ship repair. A vessel
+  lists a passenger, cargo or damage-threshold key only where its cell has a
+  value. Feed, Stabling and the Riding Saddle name no mechanic.
+
+Every record is unavailable. The loader compares the data with reviewed rows
+held in code, so an unknown field, unit or mechanic key fails. Composing these
+records with the Healing contract fixture and batches #225 to #262 yields no
+shared identity. The coverage register is unchanged.
+
+```sh
+rtk proxy python3 -I scripts/verify_srd_mounts_vehicles.py /path/to/SRD_CC_v5.2.1.pdf
+```
+
+This work includes material from the System Reference Document 5.2.1 (“SRD
+5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd.
+The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International
+License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
+Names, numeric values and summarizing keys are adapted into Edda's structured
+item records; the software license does not replace this source license.

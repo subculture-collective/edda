@@ -88,6 +88,10 @@ export interface DetectMagicReceipt {
 }
 export interface PendingFall { id: string; height_feet?: number; landing?: 'solid' | 'water' }
 export interface SheetDoor { id: string; name: string; state?: 'open' | 'closed' }
+export interface CoinReceipt {
+  rules_version: string; kind: string; reason: string; item?: string; quantity?: number;
+  included?: boolean; period_id?: string; mark_id?: string; source_ids: string[];
+}
 export interface DoorReceipt {
  rules_version: string; kind: string; door_id: string; door: string; before: 'open' | 'closed'; after: 'open' | 'closed';
  distance_feet: number; reach_feet: number; reason: string; source_ids: string[];
@@ -158,6 +162,7 @@ export interface CharacterSheetProjection {
   light?: LightEffect;
   light_item?: string;
   fall?: PendingFall;
+  economy?: SheetEconomy;
   death_saves?: DeathSaves;
   prone?: boolean;
   doors?: SheetDoor[];
@@ -619,6 +624,22 @@ export interface CampaignTimeResponse {
   minute: number;
 }
 
+export type CoinDenomination = 'pp' | 'gp' | 'ep' | 'sp' | 'cp';
+export type Coins = Record<CoinDenomination, number>;
+export interface CoinTender { paid: Coins; change: Coins; received: Coins }
+export interface CoinPurse { coins: Coins; value_cp: number; count: number; weight_pounds_numerator: number; weight_pounds_denominator: number }
+export interface PendingCharge { id: string; label: string; price_cp: number }
+export interface SheetOffer { id: string; direction: 'sells' | 'buys'; name: string; price_cp?: number; unavailable?: string }
+export interface Provision { id: string; name: string; price_cp: number; inclusion?: boolean }
+export interface SheetLifestyle {
+  period_id: string; unit: 'week' | 'month'; days: number; choice?: string;
+  options: { id: string; name: string; daily_price_cp: number; period_price_cp?: number }[];
+  included_rows?: string[];
+}
+export interface SheetEconomy {
+  purse?: CoinPurse; purse_unavailable?: string; charge?: PendingCharge;
+  offers?: SheetOffer[]; lifestyle?: SheetLifestyle; provisions?: Provision[];
+}
 export interface ActionIntent {
   actor_id: string;
   kind: string;
@@ -626,6 +647,8 @@ export interface ActionIntent {
   skill?: string;
   entry_id?: string;
   slot_level?: number;
+  quantity?: number;
+  coins?: CoinTender;
 }
 export interface ActionPreview {
   encounter?: Encounter;
@@ -638,7 +661,7 @@ export interface ActionPreview {
   targets: { id: string; label: string; distance_feet?: number; reach_feet?: number; unavailable_reason?: string }[];
   options: string[];
   costs: { resource_id: string; amount: number }[];
-  cost_status: 'requires-adjudication' | 'fixture-only' | 'encounter';
+  cost_status: 'requires-adjudication' | 'fixture-only' | 'encounter' | 'coins';
   source_ids: string[];
 }
 
