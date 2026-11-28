@@ -297,11 +297,12 @@ func TestIntegrationLightOnCarriedObject(t *testing.T) {
 		t.Fatalf("uncovered Light stayed dark: %+v", p)
 	}
 
-	// The TUI preview selects the owner's active character and is inert.
+	// The TUI preview of a named character is inert. TestIntegrationTUIActors
+	// covers which character a preview selects.
 	_, err = testPool.Exec(ctx, `UPDATE player_characters SET status='inactive' WHERE id=$1`, dbutil.FromPgtype(other.ID))
 	must(err)
 	count = attempts()
-	tui, err := newEngine().PreviewLight(ctx, campaign, game.ActionIntent{Kind: srd521.DismissLight})
+	tui, err := newEngine().PreviewLight(engine.WithActor(ctx, actor), campaign, game.ActionIntent{Kind: srd521.DismissLight})
 	must(err)
 	if !tui.Preview.Available || tui.Preview.Intent.ActorID != actor || tui.Light == nil || *tui.Light != want || tui.LightItem != "Torch" || attempts() != count {
 		t.Fatalf("TUI preview: %+v", tui)

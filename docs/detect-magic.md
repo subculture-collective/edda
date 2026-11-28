@@ -19,8 +19,9 @@ concentration, damage saves, expiry and rests reuse the #77 lifecycle.
 
 ## TUI
 
-The commands act for the campaign owner's first active character, through the
-same preview and confirm flow as the web client.
+The commands act for your current character, or for the one
+[`/as` names](tui-characters.md), through the same preview and confirm flow as
+the web client.
 
 | Command | Effect |
 | --- | --- |

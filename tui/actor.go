@@ -1,0 +1,117 @@
+package tui
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/google/uuid"
+
+	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
+	"git.subcult.tv/subculture-collective/edda/internal/engine"
+	"git.subcult.tv/subculture-collective/edda/tui/narrative"
+)
+
+// Action commands act as the current (newest) character. "/as <name>" in front
+// of one acts as another for that command only.
+
+type actorEngine interface {
+	FindActor(context.Context, uuid.UUID, string) (engine.Actor, error)
+}
+
+// actorFoundMsg answers "/as <name> <command>". name is what the player typed.
+type actorFoundMsg struct {
+	actor         engine.Actor
+	name, command string
+	err           error
+}
+
+const actorUsage = "Action commands act as your current (newest) character. Put /as and a name or ID in front of one to act as another, such as /as Mira /fall. Confirm and cancel commands keep the previewed character, and /faith and /end-concentration name their own caster, so they take no /as."
+
+// actorCommands are the commands that act as a chosen character. Those mapped
+// to true take no arguments: with any, the text would reach the model as a turn.
+var actorCommands = map[string]bool{
+	"/spirit-guardians": false, "/guardians": false,
+	"/acid-arrow": false, "/bless": false, "/counterspell": false, "/death-save": false,
+	"/detect-magic": false, "/study-detect-magic": false, "/door": false, "/travel": false, "/stand": false,
+	"/fall": false, "/light": false, "/cover-light": false, "/uncover-light": false, "/dismiss-light": false,
+	"/coins": false, "/pay": false, "/lifestyle": false, "/provision": false, "/buy": false, "/sell": false,
+	"/action-surge": true, "/easy-athletics": true, "/tactical-mind": true, "/decline-tactical-mind": true,
+}
+
+// parseActorCommand splits "/as <name> <command>". The name runs to the first
+// word that starts with "/", so it may hold spaces.
+func parseActorCommand(words []string) (name, command string) {
+	i := slices.IndexFunc(words, func(word string) bool { return strings.HasPrefix(word, "/") })
+	if i < 0 {
+		return strings.Join(words, " "), ""
+	}
+	return strings.Join(words[:i], " "), strings.Join(words[i:], " ")
+}
+
+// updateActor handles the /as prefix: it finds the named character, then runs
+// the command as that character. It reports whether the message belonged to it.
+func (a App) updateActor(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
+	switch msg := msg.(type) {
+	case actorFoundMsg:
+		a.turnBusy = false
+		if msg.err != nil {
+			var refused engine.ActorError
+			if errors.As(msg.err, &refused) {
+				a.systemSay(refused.Reason)
+				return a, nil, true
+			}
+			a.logActionError("character choice failed", msg.err)
+			a.systemSay("Choosing a character is unavailable.")
+			return a, nil, true
+		}
+		// A list's follow-up hint, such as "/light red 2", leaves /as out.
+		a.systemSay(fmt.Sprintf("Acting as %s for this command only. Start a follow-up preview with /as %s too.", msg.actor.Name, msg.name))
+		// The preview commands capture this context, so only this command acts
+		// as the chosen character.
+		scoped := a
+		scoped.ctx = engine.WithActor(a.ctx, msg.actor.ID)
+		model, cmd := scoped.update(narrative.SubmitMsg{Input: msg.command})
+		if next, ok := model.(App); ok {
+			next.ctx = a.ctx
+			model = next
+		}
+		return model, cmd, true
+	case narrative.SubmitMsg:
+		fields := strings.Fields(msg.Input)
+		if len(fields) == 0 || fields[0] != "/as" {
+			return a, nil, false
+		}
+		if a.turnBusy {
+			return a, nil, true
+		}
+		se, ok := a.engine.(actorEngine)
+		if !ok {
+			a.systemSay("Choosing a character is unavailable.")
+			return a, nil, true
+		}
+		name, command := parseActorCommand(fields[1:])
+		if command != "" {
+			words := strings.Fields(command)
+			noArguments, known := actorCommands[words[0]]
+			if !known || (noArguments && len(words) > 1) || name == "" {
+				a.systemSay(actorUsage)
+				return a, nil, true
+			}
+		} else {
+			// With no command, list the characters.
+			a.systemSay(actorUsage)
+			name = ""
+		}
+		a.turnBusy = true
+		ctx, campaign := a.ctx, dbutil.FromPgtype(a.campaign.ID)
+		return a, func() tea.Msg {
+			actor, err := se.FindActor(ctx, campaign, name)
+			return actorFoundMsg{actor, name, command, err}
+		}, true
+	}
+	return a, nil, false
+}

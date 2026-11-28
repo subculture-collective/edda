@@ -367,29 +367,51 @@ func (r *emanationRun) narrative(turnEnd bool) string {
 	return " " + strings.Join(parts, " ")
 }
 
-// PreviewSpiritGuardians prepares, for the trusted TUI, the campaign owner's
-// one isolated Spirit Guardians fixture: its cast, or its movement and turn
-// end in the active encounter. With none or several it refuses rather than
-// choosing one. Designation stays a separate explicit selection.
+// PreviewSpiritGuardians prepares, for the trusted TUI, the acting
+// character's Spirit Guardians cast, or its movement and turn end in the active
+// encounter. Only an explicitly entitled caster has them. Designation stays a
+// separate explicit selection.
 func (e *Engine) PreviewSpiritGuardians(ctx context.Context, campaignID uuid.UUID, intent game.ActionIntent) (*game.ActionPreview, error) {
 	if e.baseDB == nil {
 		return nil, ErrActionRefresh
 	}
-	var casters []uuid.UUID
-	if err := e.baseDB.QueryRow(ctx, `SELECT ARRAY(SELECT p.id FROM player_characters p JOIN campaigns c ON c.id=p.campaign_id WHERE c.id=$1 AND p.user_id=c.created_by AND p.status='active' AND p.stats#>'{srd521,casting,spirit_guardians,isolated_entitlement}'='true'::jsonb ORDER BY p.id)`, campaignID).Scan(&casters); err != nil {
-		return nil, err
-	}
-	if len(casters) != 1 {
-		return &game.ActionPreview{Reason: "Spirit Guardians is not available: this campaign needs exactly one explicitly entitled caster."}, nil
-	}
-	c, pc, err := game.ReadActionSnapshot(ctx, e.baseDB, campaignID, casters[0], uuid.Nil, false)
+	const entitled = `p.stats#>'{srd521,casting,spirit_guardians,isolated_entitlement}'='true'::jsonb`
+	casters, _, err := e.ownerActors(ctx, campaignID, entitled)
 	if err != nil {
 		return nil, err
 	}
-	intent.ActorID = pc.ID
-	prepared, err := game.PrepareStoredAction(ctx, e.baseDB, c, pc, intent, false)
+	refused := &game.ActionPreview{Reason: "Spirit Guardians is not available: it needs an explicitly entitled caster."}
+	if len(casters) == 0 {
+		return refused, nil
+	}
+	_, pc, err := e.actingSnapshot(ctx, campaignID)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.ContainsFunc(casters, func(a Actor) bool { return a.ID == pc.ID }) {
+		hint, err := e.otherActorHint(ctx, campaignID, pc.ID, entitled, guardiansCommand(intent))
+		if err != nil {
+			return nil, err
+		}
+		refused.Reason += hint
+		return refused, nil
+	}
+	prepared, err := e.previewActorAction(ctx, campaignID, intent)
 	if err != nil {
 		return nil, err
 	}
 	return prepared.Preview, nil
+}
+
+// guardiansCommand is the TUI command that previews intent.
+func guardiansCommand(intent game.ActionIntent) string {
+	switch {
+	case intent.EntryID == srd521.SpiritGuardiansIncludeCaster:
+		return "/spirit-guardians include-self"
+	case intent.Kind == srd521.SpellCast:
+		return fmt.Sprintf("/spirit-guardians %d", intent.SlotLevel)
+	case intent.Kind == combat.EncounterDecline:
+		return "/guardians decline"
+	}
+	return "/guardians " + strings.TrimPrefix(intent.Kind, "combat-")
 }

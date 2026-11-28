@@ -922,7 +922,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 }
 
 // PreviewActionSurge exposes the same read-only preparation to the trusted TUI.
+// It needs the acting character's own encounter turn.
 func (e *Engine) PreviewActionSurge(ctx context.Context, campaignID uuid.UUID) (*game.ActionPreview, error) {
+	if e.baseDB == nil {
+		return nil, ErrActionRefresh
+	}
 	encounter, err := game.ReadEncounter(ctx, e.baseDB, campaignID)
 	if err != nil {
 		return nil, err
@@ -930,45 +934,64 @@ func (e *Engine) PreviewActionSurge(ctx context.Context, campaignID uuid.UUID) (
 	if encounter == nil || encounter.Status != "active" || !encounter.Active().Player {
 		return nil, ErrActionRefresh
 	}
-	c, pc, err := game.ReadActionSnapshot(ctx, e.baseDB, campaignID, encounter.Active().ID, uuid.Nil, false)
+	_, pc, err := e.actingSnapshot(ctx, campaignID)
 	if err != nil {
 		return nil, err
 	}
-	prepared, err := game.PrepareStoredAction(ctx, e.baseDB, c, pc, game.ActionIntent{ActorID: pc.ID, Kind: srd521.ActionSurge}, false)
+	if turn := encounter.Active().ID; pc.ID != turn {
+		// turn is a UUID, so it is safe inside the condition.
+		hint, err := e.otherActorHint(ctx, campaignID, pc.ID, "p.id='"+turn.String()+"'", "/action-surge")
+		if err != nil {
+			return nil, err
+		}
+		return &game.ActionPreview{Reason: "It is not this character's encounter turn." + hint}, nil
+	}
+	prepared, err := e.previewActorAction(ctx, campaignID, game.ActionIntent{Kind: srd521.ActionSurge})
 	if err != nil {
 		return nil, err
 	}
 	return prepared.Preview, nil
 }
 
-// PreviewTacticalMind restores only the saved owned window for the trusted TUI.
+// PreviewTacticalMind restores only the acting character's saved window for the
+// trusted TUI.
 func (e *Engine) PreviewTacticalMind(ctx context.Context, campaignID uuid.UUID, choice string) (*game.ActionPreview, error) {
-	var actorID uuid.UUID
-	if err := e.baseDB.QueryRow(ctx, `SELECT actor_id FROM tactical_mind_windows WHERE campaign_id=$1 AND NOT resolved ORDER BY actor_id LIMIT 1`, campaignID).Scan(&actorID); err != nil {
+	if e.baseDB == nil {
 		return nil, ErrActionRefresh
 	}
-	c, pc, err := game.ReadActionSnapshot(ctx, e.baseDB, campaignID, actorID, uuid.Nil, false)
+	_, pc, err := e.actingSnapshot(ctx, campaignID)
 	if err != nil {
 		return nil, err
 	}
-	prepared, err := game.PrepareStoredAction(ctx, e.baseDB, c, pc, game.ActionIntent{ActorID: actorID, Kind: srd521.TacticalMind, EntryID: choice}, false)
+	var open bool
+	if err := e.baseDB.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM tactical_mind_windows WHERE campaign_id=$1 AND actor_id=$2 AND NOT resolved)`, campaignID, pc.ID).Scan(&open); err != nil {
+		return nil, err
+	}
+	if !open {
+		command := "/tactical-mind"
+		if choice == "decline" {
+			command = "/decline-tactical-mind"
+		}
+		hint, err := e.otherActorHint(ctx, campaignID, pc.ID, `EXISTS(SELECT 1 FROM tactical_mind_windows w WHERE w.campaign_id=c.id AND w.actor_id=p.id AND NOT w.resolved)`, command)
+		if err != nil {
+			return nil, err
+		}
+		if hint == "" {
+			return nil, ErrActionRefresh
+		}
+		return &game.ActionPreview{Reason: "This character has no open Tactical Mind choice." + hint}, nil
+	}
+	prepared, err := e.previewActorAction(ctx, campaignID, game.ActionIntent{Kind: srd521.TacticalMind, EntryID: choice})
 	if err != nil {
 		return nil, err
 	}
 	return prepared.Preview, nil
 }
 
-// PreviewEasyAthletics prepares Edda's fixed DC 10 fixture for the trusted TUI.
+// PreviewEasyAthletics prepares Edda's fixed DC 10 fixture for the acting
+// character for the trusted TUI.
 func (e *Engine) PreviewEasyAthletics(ctx context.Context, campaignID uuid.UUID) (*game.ActionPreview, error) {
-	var actorID uuid.UUID
-	if err := e.baseDB.QueryRow(ctx, `SELECT p.id FROM player_characters p JOIN campaigns c ON c.id=p.campaign_id WHERE c.id=$1 AND p.user_id=c.created_by AND p.status='active' ORDER BY p.id LIMIT 1`, campaignID).Scan(&actorID); err != nil {
-		return nil, err
-	}
-	c, pc, err := game.ReadActionSnapshot(ctx, e.baseDB, campaignID, actorID, uuid.Nil, false)
-	if err != nil {
-		return nil, err
-	}
-	prepared, err := game.PrepareStoredAction(ctx, e.baseDB, c, pc, game.ActionIntent{ActorID: actorID, Kind: srd521.AbilityCheck, EntryID: game.EasyAthleticsEntry}, false)
+	prepared, err := e.previewActorAction(ctx, campaignID, game.ActionIntent{Kind: srd521.AbilityCheck, EntryID: game.EasyAthleticsEntry})
 	if err != nil {
 		return nil, err
 	}

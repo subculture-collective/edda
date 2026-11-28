@@ -1,8 +1,10 @@
 -- Read-only audit for the creation-form bug fixed in PR #2242.
 -- See blank-character-names.md before acting on the results.
 
--- 1. Characters with a blank name. guided_form_defaults is true when the rest
---    of the row is what the broken TUI guided form saved.
+-- 1. Characters with a blank name: nothing but white space, controls, format
+--    characters such as U+200B and other code points that are not drawn. The
+--    pattern is the one in migration 00052's CHECK. guided_form_defaults is true
+--    when the rest of the row is what the broken TUI guided form saved.
 SELECT
   p.id AS character_id,
   p.campaign_id,
@@ -20,7 +22,7 @@ SELECT
 FROM player_characters p
 JOIN campaigns c ON c.id = p.campaign_id
 LEFT JOIN users u ON u.id = c.created_by
-WHERE p.name !~ '[^[:space:]]'
+WHERE p.name !~ '[^\u0001- \u007F- ­͏؀-؅؜۝܏࢐࢑࣢ᅟᅠ ឴឵᠋-᠏ -‏ -  -⁯　ㅤ︀-️﻿ﾠ￰-￻\U000110BD\U000110CD\U00013430-\U0001343F\U0001BCA0-\U0001BCA3\U0001D173-\U0001D17A\U000E0000-\U000E0FFF]'
 ORDER BY p.created_at, p.id;
 
 -- 2. Candidates only: campaigns of the TUI's local user whose saved genre and

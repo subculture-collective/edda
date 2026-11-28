@@ -63,44 +63,34 @@ func saveLight(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, light 
 	return err
 }
 
-// PreviewLight prepares one Light intent for the campaign owner's character for
-// the TUI. The stored action also carries the active Light and its object name.
+// PreviewLight prepares one Light intent for the acting character for the TUI. The stored action also carries the active Light and its object name.
 func (e *Engine) PreviewLight(ctx context.Context, campaignID uuid.UUID, intent game.ActionIntent) (*game.StoredAction, error) {
 	if !game.IsLightIntent(intent) {
 		return nil, ErrActionRefresh
 	}
-	return e.previewOwnerAction(ctx, campaignID, intent)
+	return e.previewActorAction(ctx, campaignID, intent)
 }
 
 // PreviewDetectMagic prepares the Detect Magic free-use cast or its study for
-// the campaign owner's character for the TUI. A study preview also carries any
+// the acting character for the TUI. A study preview also carries any
 // live concentration.
 func (e *Engine) PreviewDetectMagic(ctx context.Context, campaignID uuid.UUID, intent game.ActionIntent) (*game.StoredAction, error) {
 	if intent.Kind != srd521.DetectMagicStudy && (intent.Kind != srd521.SpellCast || intent.EntryID != srd521.DetectMagicID) {
 		return nil, ErrActionRefresh
 	}
-	return e.previewOwnerAction(ctx, campaignID, intent)
+	return e.previewActorAction(ctx, campaignID, intent)
 }
 
-// previewOwnerAction prepares an intent, without writing, for the campaign
-// owner's first active character.
-func (e *Engine) previewOwnerAction(ctx context.Context, campaignID uuid.UUID, intent game.ActionIntent) (*game.StoredAction, error) {
+// previewActorAction prepares an intent, without writing, for the acting
+// character.
+func (e *Engine) previewActorAction(ctx context.Context, campaignID uuid.UUID, intent game.ActionIntent) (*game.StoredAction, error) {
 	if e.baseDB == nil {
 		return nil, ErrActionRefresh
 	}
-	c, pc, err := e.ownerSnapshot(ctx, campaignID)
+	c, pc, err := e.actingSnapshot(ctx, campaignID)
 	if err != nil {
 		return nil, err
 	}
 	intent.ActorID = pc.ID
 	return game.PrepareStoredAction(ctx, e.baseDB, c, pc, intent, false)
-}
-
-// ownerSnapshot reads the campaign owner's first active character.
-func (e *Engine) ownerSnapshot(ctx context.Context, campaignID uuid.UUID) (domain.Campaign, domain.PlayerCharacter, error) {
-	var actorID uuid.UUID
-	if err := e.baseDB.QueryRow(ctx, `SELECT p.id FROM player_characters p JOIN campaigns c ON c.id=p.campaign_id WHERE c.id=$1 AND p.user_id=c.created_by AND p.status='active' ORDER BY p.id LIMIT 1`, campaignID).Scan(&actorID); err != nil {
-		return domain.Campaign{}, domain.PlayerCharacter{}, err
-	}
-	return game.ReadActionSnapshot(ctx, e.baseDB, campaignID, actorID, uuid.Nil, false)
 }

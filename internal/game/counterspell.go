@@ -137,6 +137,12 @@ func pendingCastGate(ctx context.Context, database statedb.DBTX, campaign, actor
 	return "", nil
 }
 
+// PendingCastReason says why a free-text turn must wait: a casting attempt
+// needs its Counterspell decision first. It returns "" when none is pending.
+func PendingCastReason(ctx context.Context, database statedb.DBTX, campaignID uuid.UUID) (string, error) {
+	return pendingCastGate(ctx, database, campaignID, uuid.Nil, "")
+}
+
 // prepareCounterspell previews one decision on the saved attempt. The intent
 // names the attempt, so a decision never applies to a later one. Declining
 // stays open when the reactor is no longer eligible.

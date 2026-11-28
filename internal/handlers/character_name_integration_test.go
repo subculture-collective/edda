@@ -93,12 +93,9 @@ func TestIntegrationCharacterNames(t *testing.T) {
 				t.Fatalf("created name = %q, needs_name = %v", created.Name, created.NeedsName)
 			}
 
-			// Blank the name as the broken form did.
-			if _, err := testPool.Exec(ctx, `UPDATE player_characters SET name = '' WHERE id = $1`, created.ID); err != nil {
-				t.Fatal(err)
-			}
-			if !character().NeedsName {
-				t.Fatal("a blank-named character is not flagged")
+			// The database refuses to blank the name, as the broken form did.
+			if _, err := testPool.Exec(ctx, `UPDATE player_characters SET name = '' WHERE id = $1`, created.ID); err == nil {
+				t.Fatal("the database accepted a blank name")
 			}
 			rename := api.CharacterRenameRequest{CharacterID: created.ID, Name: "  Iona  "}
 			request(stranger, http.MethodPut, base+"/character/name", rename, http.StatusNotFound)
@@ -109,7 +106,7 @@ func TestIntegrationCharacterNames(t *testing.T) {
 			}
 			request(owner, http.MethodPut, "/"+db.FromPgUUID(other.ID).String()+"/character/name", rename, http.StatusNotFound)
 			request(owner, http.MethodPut, base+"/character/name", api.CharacterRenameRequest{CharacterID: created.ID, Name: " \n"}, http.StatusBadRequest)
-			if got := character(); got.Name != "" {
+			if got := character(); got.Name != "Mara" {
 				t.Fatalf("refused renames changed the name to %q", got.Name)
 			}
 			request(owner, http.MethodPut, base+"/character/name", rename, http.StatusNoContent)

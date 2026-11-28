@@ -24,27 +24,27 @@ func rollBlessCast(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID
 	return game.BlessCastID(ctx, tx, campaignID, actorID, now)
 }
 
-// PreviewBless prepares the campaign owner's one explicitly entitled Bless
-// caster for the TUI. Recipients stay a separate explicit selection. With no
-// or several entitled characters it refuses rather than choosing one.
+// PreviewBless prepares Bless for the acting character for the TUI.
+// Recipients stay a separate explicit selection.
 func (e *Engine) PreviewBless(ctx context.Context, campaignID uuid.UUID) (*game.ActionPreview, error) {
-	if e.baseDB == nil {
-		return nil, ErrActionRefresh
-	}
-	var casters []uuid.UUID
-	if err := e.baseDB.QueryRow(ctx, `SELECT ARRAY(SELECT p.id FROM player_characters p JOIN campaigns c ON c.id=p.campaign_id WHERE c.id=$1 AND p.user_id=c.created_by AND p.status='active' AND p.stats#>'{srd521,casting,isolated_bless}'='true'::jsonb ORDER BY p.id)`, campaignID).Scan(&casters); err != nil {
-		return nil, err
-	}
-	if len(casters) != 1 {
-		return &game.ActionPreview{Reason: "Bless is not available: this campaign needs exactly one explicitly entitled caster."}, nil
-	}
-	c, pc, err := game.ReadActionSnapshot(ctx, e.baseDB, campaignID, casters[0], uuid.Nil, false)
+	return e.previewSpellFixture(ctx, campaignID, game.ActionIntent{Kind: srd521.SpellCast, EntryID: srd521.BlessSpell, SlotLevel: 1},
+		`p.stats#>'{srd521,casting,isolated_bless}'='true'::jsonb`, "/bless")
+}
+
+// previewSpellFixture prepares a spell that only some characters have. A
+// refusal names another character who has it, as holds says.
+func (e *Engine) previewSpellFixture(ctx context.Context, campaignID uuid.UUID, intent game.ActionIntent, holds, command string) (*game.ActionPreview, error) {
+	prepared, err := e.previewActorAction(ctx, campaignID, intent)
 	if err != nil {
 		return nil, err
 	}
-	prepared, err := game.PrepareStoredAction(ctx, e.baseDB, c, pc, game.ActionIntent{ActorID: pc.ID, Kind: srd521.SpellCast, EntryID: srd521.BlessSpell, SlotLevel: 1}, false)
-	if err != nil {
-		return nil, err
+	preview := prepared.Preview
+	if !preview.Available {
+		hint, err := e.otherActorHint(ctx, campaignID, preview.Intent.ActorID, holds, command)
+		if err != nil {
+			return nil, err
+		}
+		preview.Reason += hint
 	}
-	return prepared.Preview, nil
+	return preview, nil
 }

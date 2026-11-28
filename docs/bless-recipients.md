@@ -68,8 +68,8 @@ rolls the d4. Each receipt records the cast ID and the die.
   confirm. A lost response keeps the same request for retry and reload.
 - **TUI.** `/bless` lists the offered creatures, `/bless <number> [<number>]
   [<number>]` previews, `/confirm-bless` commits and retries with the same
-  action ID, and `/cancel-bless` drops it. The campaign must have exactly one
-  entitled character.
+  action ID, and `/cancel-bless` drops it. The caster is your current
+  character, or the one [`/as` names](tui-characters.md).
 
 ## Verification
 

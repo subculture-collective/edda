@@ -83,6 +83,10 @@ Or play in the terminal. The TUI needs `EDDA_LLM_PROVIDER` set to `ollama` or
 task dev:tui
 ```
 
+Action commands such as `/light` act as your newest character. See
+[which character a TUI command acts as](docs/tui-characters.md) to choose
+another.
+
 Other useful tasks (`task --list` shows all of them):
 
 ```bash

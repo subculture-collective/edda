@@ -9,14 +9,14 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// PreviewDoor lists the doors the campaign owner's character knows and, for a
+// PreviewDoor lists the doors the acting character knows and, for a
 // 1-based number from that list, previews opening that door for the TUI. The
 // preview is nil when number names no listed door.
 func (e *Engine) PreviewDoor(ctx context.Context, campaignID uuid.UUID, number int) ([]srd521.SheetDoor, *game.ActionPreview, error) {
 	if e.baseDB == nil {
 		return nil, nil, ErrActionRefresh
 	}
-	c, pc, err := e.ownerSnapshot(ctx, campaignID)
+	c, pc, err := e.actingSnapshot(ctx, campaignID)
 	if err != nil {
 		return nil, nil, err
 	}

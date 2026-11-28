@@ -222,14 +222,14 @@ func (e *Engine) WithdrawEconomyRecord(ctx context.Context, campaignID, ownerID,
 	return recordRuling(ctx, tx, campaignID, "gm_economy", map[string]string{"kind": kind, "change": "withdrawn"}, text)
 }
 
-// PreviewCoinAction prepares one coin action of the campaign owner's character
-// for the TUI. A coin payment with no entry names the open charge. Preparation
+// PreviewCoinAction prepares one coin action of the acting character for the
+// TUI. A coin payment with no entry names the open charge. Preparation
 // never writes.
 func (e *Engine) PreviewCoinAction(ctx context.Context, campaignID uuid.UUID, intent game.ActionIntent) (*game.ActionPreview, error) {
 	if e.baseDB == nil || !srd521.IsEconomy(intent.Kind) {
 		return nil, ErrActionRefresh
 	}
-	c, pc, err := e.ownerSnapshot(ctx, campaignID)
+	c, pc, err := e.actingSnapshot(ctx, campaignID)
 	if err != nil {
 		return nil, err
 	}
@@ -250,12 +250,12 @@ func (e *Engine) PreviewCoinAction(ctx context.Context, campaignID uuid.UUID, in
 	return prepared.Preview, nil
 }
 
-// CoinState reads the campaign owner's character's coin state for the TUI.
+// CoinState reads the acting character's coin state for the TUI.
 func (e *Engine) CoinState(ctx context.Context, campaignID uuid.UUID) (*srd521.SheetEconomy, error) {
 	if e.baseDB == nil {
 		return nil, ErrActionRefresh
 	}
-	_, pc, err := e.ownerSnapshot(ctx, campaignID)
+	_, pc, err := e.actingSnapshot(ctx, campaignID)
 	if err != nil {
 		return nil, err
 	}

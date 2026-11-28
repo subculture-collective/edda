@@ -140,7 +140,8 @@ the saved receipt without rolling.
   cannot be included. `/guardians approach|retreat|move|end-turn|decline`
   previews an encounter action. `/confirm-spirit-guardians` commits and retries
   with the same action ID, and `/cancel-spirit-guardians` drops the preview. The
-  campaign must have exactly one entitled caster.
+  caster is your current character, or the one
+  [`/as` names](tui-characters.md), and needs the entitlement.
 
 ## Verification
 

@@ -17,6 +17,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/config"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/handlers"
@@ -251,8 +252,39 @@ func TestIntegrationCounterspellWindow(t *testing.T) {
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "casts Counterspell") || strings.Contains(rec.Body.String(), "14") && strings.Contains(rec.Body.String(), "DC") {
 		t.Fatalf("HTTP preview: %d %s", rec.Code, rec.Body.String())
 	}
-	if p, err := newEngine().PreviewCounterspell(ctx, campaign, "react"); err != nil || !p.Available || p.Intent.EntryID != begin.ActionID.String() || dice.calls != 0 {
+	// The TUI acts as the current character, Iona, who has nothing pending, and
+	// says how to decide for Mira.
+	if p, err := newEngine().PreviewCounterspell(ctx, campaign, "react"); err != nil || p.Available || !strings.HasSuffix(p.Reason, "/as Mira /counterspell react") {
+		t.Fatalf("TUI preparation for the current character: %+v %v", p, err)
+	}
+	if p, err := newEngine().PreviewCounterspell(engine.WithActor(ctx, mira), campaign, "react"); err != nil || !p.Available || p.Intent.EntryID != begin.ActionID.String() || dice.calls != 0 {
 		t.Fatalf("TUI preparation: %+v %v", p, err)
+	}
+	// A free-text turn waits for the decision, over both turn paths, and saves
+	// nothing.
+	held := campaignSnapshot(t, campaign)
+	waits := func(err error) {
+		t.Helper()
+		var refused engine.PlayerCannotActError
+		if !errors.As(err, &refused) || !strings.Contains(refused.Reason, "waiting for a Counterspell decision") {
+			t.Fatalf("free-text turn while pending: %v", err)
+		}
+	}
+	_, turnErr := newEngine().ProcessTurn(ctx, campaign, "I open the door.")
+	waits(turnErr)
+	events, err := newEngine().ProcessTurnStream(ctx, campaign, "I open the door.")
+	must(err)
+	var streamErr error
+	for event := range events {
+		if event.Type == "error" {
+			streamErr = event.Err
+		}
+	}
+	waits(streamErr)
+	var turns int
+	must(testPool.QueryRow(ctx, `SELECT count(*) FROM turn_attempts WHERE campaign_id=$1 AND player_input='I open the door.'`, campaign).Scan(&turns))
+	if turns != 0 || campaignSnapshot(t, campaign) != held {
+		t.Fatalf("a held turn wrote state: %d attempts", turns)
 	}
 	forged := request(react, adept)
 	if _, err := newEngine().ConfirmAction(ctx, campaign, forged); !errors.Is(err, engine.ErrActionRefresh) {
@@ -345,6 +377,12 @@ func TestIntegrationCounterspellWindow(t *testing.T) {
 	hp, slots, pending, reaction, reactorSlots = state()
 	if declined.Status != srd521.CounterspellResolved || declined.Reacted || declined.Check != nil || hp != 7 || slots != 1 || pending != "" || reaction != "true" || reactorSlots != 1 || dice.calls != 2 {
 		t.Fatalf("declined: %+v hp=%d slots=%d", declined, hp, slots)
+	}
+
+	// With the attempt resolved, an SRD campaign's free-text turn gets the
+	// refusal it always has.
+	if _, err := newEngine().ProcessTurn(ctx, campaign, "I open the door."); !errors.Is(err, domain.ErrLegacyRulesMutation) || errors.Is(err, engine.ErrPlayerCannotAct) {
+		t.Fatalf("free-text turn after the decision: %v", err)
 	}
 
 	// A caster at 0 HP holds nothing, and closing the attempt spends nothing.
