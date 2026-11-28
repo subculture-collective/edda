@@ -13,11 +13,12 @@ const (
 	LifestyleChoose = "lifestyle-choose"
 	ProvisionBuy    = "provision-buy"
 	ShipRepair      = "ship-repair"
+	// CraftStart (crafting.go) pays a project's cost once.
 )
 
 // IsEconomy reports whether kind moves or records coins.
 func IsEconomy(kind string) bool {
-	return slices.Contains([]string{CoinPayment, TradeBuy, TradeSell, LifestyleChoose, ProvisionBuy, ShipRepair}, kind)
+	return slices.Contains([]string{CoinPayment, TradeBuy, TradeSell, LifestyleChoose, ProvisionBuy, ShipRepair, CraftStart}, kind)
 }
 
 // CoinCostStatus marks a preview whose only cost is the coins it names.

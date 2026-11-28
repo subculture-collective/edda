@@ -33,7 +33,7 @@ export function getCampaignCharacterSkills(campaignId: string): Promise<SkillRes
 
 export function previewCharacterAction(campaignId: string, intent: ActionIntent): Promise<ActionPreview> {
   const params = new URLSearchParams();
-  const { coins, load, ...fields } = intent;
+  const { coins, load, craft, ...fields } = intent;
   Object.entries(fields).forEach(([key, value]) => { if (value) params.set(key, String(value)); });
   // Coins travel as "2pp,5gp" per part. A tender that names none still marks itself present.
   if (coins) for (const part of ['paid', 'change', 'received'] as const) {
@@ -45,6 +45,9 @@ export function previewCharacterAction(campaignId: string, intent: ActionIntent)
     params.set('items', load.items.join(','));
     params.set('animals', load.animals.join(','));
   }
+  if (craft?.assistants?.length) params.set('assistants', craft.assistants.join(','));
+  if (craft?.day) params.set('day', String(craft.day));
+  if (craft?.hours) params.set('hours', String(craft.hours));
   return apiFetch<ActionPreview>(`${buildCampaignPath(campaignId, 'character', 'action-preview')}?${params}`);
 }
 

@@ -1,8 +1,9 @@
 # Coin actions (#2083, #2084, #2086, #2085)
 
-A character has one coin holding. Six confirmed actions use it: paying a GM
+A character has one coin holding. Seven confirmed actions use it: paying a GM
 charge, buying, selling, choosing a lifestyle, buying food, drink or lodging,
-and [repairing a ship](transport-actions.md#ship-repair). Source: SRD 5.2.1
+[repairing a ship](transport-actions.md#ship-repair) and
+[starting a crafting project](crafting-actions.md). Source: SRD 5.2.1
 p. 89 (Coins, Selling Equipment), pp. 101–102 (Lifestyle Expenses; Food,
 Drink, and Lodging; Ship Repair) and pp. 205–206 (Magic Item Values by
 Rarity).
@@ -35,6 +36,7 @@ the same three parts as `paid=2pp`, `change=5gp` and `received=7gp,5sp`, plus
 | `trade-buy` | a `sells` offer | the listed Equipment cost, or a magic item's GM price | `paid`, `change` |
 | `trade-sell`, with a target item | a `buys` offer | half the listed cost, the recorded value, or a magic item's GM price | `received` |
 | `ship-repair`, `quantity` 1–500 | a vessel | 20 GP a Hit Point, or 10 GP where labor is abundant | `paid`, `change` |
+| `craft-start` | a [crafting product](crafting-actions.md#products) | the procedure's cost | `paid`, `change` |
 | `lifestyle-choose` | a lifestyle | the daily price × the period's day count | `paid`, `change`; none for Wretched |
 | `provision-buy`, `quantity` 1–100 | a table row | the row price × quantity, or nothing when marked included | `paid`, `change`; none when included |
 
@@ -140,7 +142,7 @@ without the amount.
 
 ## Not supported
 
-Default magic-item prices, magic-item effects, crafting and scribing, services,
+Default magic-item prices, magic-item effects, scribing, services,
 mount and vehicle purchases, banking, debt, refunds, coin exchange and character
 carrying capacity. Only a ship repair advances campaign time. No clock opens or
 closes a lifestyle period.

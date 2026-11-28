@@ -87,6 +87,10 @@ func newCoinFixture(t *testing.T, stats []byte, pouch string) *coinFixture {
 			campaignRoutes.Post("/transport/vessels/{vessel}/berth", handlers.AnyRulesWrite, actions.SetVesselBerth)
 			campaignRoutes.Post("/transport/vessels/{vessel}/damage", handlers.AnyRulesWrite, actions.DamageVessel)
 			campaignRoutes.Delete("/transport/records/{record}", handlers.AnyRulesWrite, actions.WithdrawTransport)
+			campaignRoutes.Get("/crafting/rulings", actions.ListCraftRulings)
+			campaignRoutes.Post("/crafting/rulings", handlers.AnyRulesWrite, actions.RecordCraftRuling)
+			campaignRoutes.Post("/crafting/rulings/{ruling}/disclose", handlers.AnyRulesWrite, actions.DiscloseCraftRuling)
+			campaignRoutes.Delete("/crafting/rulings/{ruling}", handlers.AnyRulesWrite, actions.WithdrawCraftRuling)
 		})
 		return router
 	}
@@ -175,7 +179,10 @@ func (f *coinFixture) snapshot() string {
  (SELECT string_agg(concat_ws('|',id,status,revision,state),';' ORDER BY id) FROM srd521_transports WHERE campaign_id=$1),
  (SELECT count(*) FROM srd521_vessel_damage WHERE campaign_id=$1),
  (SELECT concat_ws('|',day,hour,minute,second) FROM campaign_time WHERE campaign_id=$1),
- (SELECT string_agg(concat_ws('|',id,hp,stats,updated_at),';' ORDER BY id) FROM player_characters WHERE campaign_id=$1))`, f.campaign).Scan(&s))
+ (SELECT string_agg(concat_ws('|',id,hp,stats,updated_at),';' ORDER BY id) FROM player_characters WHERE campaign_id=$1),
+ (SELECT string_agg(concat_ws('|',id,status,revision,item_id,updated_at),';' ORDER BY id) FROM srd521_crafting_projects WHERE campaign_id=$1),
+ (SELECT string_agg(concat_ws('|',project_id,character_id,day,hours,action_id),';' ORDER BY project_id,day,character_id) FROM srd521_crafting_workdays WHERE campaign_id=$1),
+ (SELECT string_agg(concat_ws('|',id,status,disclosed,project_id,value,updated_at),';' ORDER BY id) FROM srd521_crafting_rulings WHERE campaign_id=$1))`, f.campaign).Scan(&s))
 	return s
 }
 

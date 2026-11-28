@@ -1,0 +1,94 @@
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+
+	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+// confirmCraftStart opens the project a paid start prepared, saves its fixed
+// descriptor and attaches the rulings it relied on, in the transaction of the
+// payment.
+func confirmCraftStart(ctx context.Context, tx pgx.Tx, campaignID, characterID uuid.UUID, plan *game.CraftStartPlan) (uuid.UUID, error) {
+	descriptor, err := json.Marshal(plan.Descriptor)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	var projectID uuid.UUID
+	if err := tx.QueryRow(ctx, `INSERT INTO srd521_crafting_projects(campaign_id,character_id,procedure,product,descriptor,required_days,started_day) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+		campaignID, characterID, plan.Descriptor.Procedure, plan.Descriptor.Product.Identity, descriptor, plan.Descriptor.Days, plan.StartedDay).Scan(&projectID); err != nil {
+		return uuid.Nil, fmt.Errorf("open crafting project: %w", err)
+	}
+	for _, ruling := range plan.Rulings {
+		tag, err := tx.Exec(ctx, `UPDATE srd521_crafting_rulings SET status='used',project_id=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND status='open' AND disclosed=$4`, projectID, ruling.ID, campaignID, ruling.Disclosed)
+		if err != nil {
+			return uuid.Nil, err
+		}
+		if tag.RowsAffected() != 1 {
+			return uuid.Nil, ErrActionRefresh
+		}
+	}
+	return projectID, nil
+}
+
+// confirmCraftWorkday records one workday for every participant and, on the
+// last one, creates the project's one item. The caller then writes the public
+// history. The campaign clock is not advanced.
+func confirmCraftWorkday(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, prepared *game.StoredAction, request PreparedAction) (*srd521.CraftReceipt, error) {
+	plan := prepared.Work
+	if plan == nil {
+		return nil, ErrActionRefresh
+	}
+	project := plan.Project
+	for _, participant := range plan.Participants {
+		if _, err := tx.Exec(ctx, `INSERT INTO srd521_crafting_workdays(project_id,campaign_id,character_id,day,hours,action_id) VALUES($1,$2,$3,$4,$5,$6)`, project.ID, campaignID, participant, plan.Day, plan.Hours, request.ActionID); err != nil {
+			return nil, fmt.Errorf("record workday: %w", err)
+		}
+	}
+	var itemID, completion *uuid.UUID
+	status := "open"
+	if plan.Completes {
+		id, err := createCraftedItem(ctx, tx, campaignID, project, request.ActionID)
+		if err != nil {
+			return nil, err
+		}
+		itemID, completion, status = &id, &request.ActionID, "completed"
+	}
+	tag, err := tx.Exec(ctx, `UPDATE srd521_crafting_projects SET status=$1,item_id=$2,completion_action=$3,revision=revision+1,updated_at=clock_timestamp() WHERE id=$4 AND campaign_id=$5 AND status='open' AND revision=$6`, status, itemID, completion, project.ID, campaignID, project.Revision)
+	if err != nil {
+		return nil, err
+	}
+	if tag.RowsAffected() != 1 {
+		return nil, ErrActionRefresh
+	}
+	receipt := plan.Receipt
+	return &receipt, nil
+}
+
+// createCraftedItem creates the product once, unequipped and unused. Its
+// acquisition record names the completion, so the sale rule can tell it apart.
+// Only a procedure whose product has an existing resolver sets srd521_id.
+func createCraftedItem(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, project game.CraftProject, actionID uuid.UUID) (uuid.UUID, error) {
+	product := project.Descriptor.Product
+	members := map[string]any{
+		"srd521_item":        product.Identity,
+		"srd521_acquisition": map[string]any{"kind": "crafting", "crafting_receipt": actionID, "project": project.ID},
+	}
+	if product.Slug != "" {
+		members["srd521_id"] = product.Slug
+	}
+	properties, err := json.Marshal(members)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	var id uuid.UUID
+	if err := tx.QueryRow(ctx, `INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,equipped,quantity,properties) VALUES($1,$2,$3,$4,'common',false,1,$5) RETURNING id`, campaignID, project.CharacterID, product.Name, product.ItemType, properties).Scan(&id); err != nil {
+		return uuid.Nil, fmt.Errorf("create crafted item: %w", err)
+	}
+	return id, nil
+}

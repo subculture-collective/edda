@@ -106,6 +106,8 @@ type CharacterSheet struct {
 	// Transports is the owner-only state of owned animals, drawn vehicles and
 	// vessels (game.ReadSheetTransports).
 	Transports *SheetTransports `json:"transports,omitempty"`
+	// Crafting is the owner-only crafting state (game.ReadSheetCrafting).
+	Crafting *SheetCrafting `json:"crafting,omitempty"`
 	// DeathSaves is the 0-HP state, set while the character has 0 HP or is dead.
 	DeathSaves *DeathSaves `json:"death_saves,omitempty"`
 	// Prone is the Prone condition saved outside encounters; an active

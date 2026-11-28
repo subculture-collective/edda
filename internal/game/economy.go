@@ -46,6 +46,8 @@ type EconomyPlan struct {
 	Sales []EconomySale
 	// Repair is the vessel a paid repair restores.
 	Repair *RepairPlan
+	// Craft is the project a paid start opens.
+	Craft *CraftStartPlan
 	// Receipt and Narrative are the public history.
 	Receipt   srd521.EconomyReceipt
 	Narrative string
@@ -216,7 +218,7 @@ func prepareEconomy(ctx context.Context, database statedb.DBTX, campaign domain.
 		return result, e.refuse("Coin actions require an SRD 5.2.1 campaign.")
 	case campaign.Status != domain.CampaignStatusActive || pc.Status != "active" || pc.HP <= 0:
 		return result, e.refuse("This character cannot prepare actions in its current state.")
-	case intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || intent.Load != nil || intent.Quantity != 0 && intent.Kind != srd521.ProvisionBuy && intent.Kind != srd521.ShipRepair:
+	case intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || intent.Load != nil || intent.Craft != nil && intent.Kind != srd521.CraftStart || intent.Quantity != 0 && intent.Kind != srd521.ProvisionBuy && intent.Kind != srd521.ShipRepair:
 		return result, e.refuse("Choose a supported coin action.")
 	}
 	encounter, err := ReadEncounter(ctx, database, campaign.ID)
@@ -239,6 +241,8 @@ func prepareEconomy(ctx context.Context, database statedb.DBTX, campaign domain.
 		err = e.sale(ctx)
 	case srd521.ShipRepair:
 		err = e.repair(ctx)
+	case srd521.CraftStart:
+		err = e.craftStart(ctx)
 	default:
 		return result, e.refuse("Choose a supported coin action.")
 	}

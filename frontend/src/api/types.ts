@@ -98,6 +98,21 @@ export interface CoinReceipt {
   rules_version: string; kind: string; reason: string; item?: string; quantity?: number;
   included?: boolean; period_id?: string; mark_id?: string; repair?: VesselRepair; source_ids: string[];
 }
+export interface CraftReceipt {
+  rules_version: string; kind: string; reason: string; item: string; day: number; hours: number;
+  participants: string[]; completed: boolean; source_ids: string[];
+}
+export interface SheetCraftOption { product: string; name: string; unavailable?: string; cost_cp?: number; days?: number; assistants?: boolean }
+export interface SheetCraftProject {
+  id: string; name: string; procedure: string; participants: string[]; started_day: number; workdays: number[];
+  required_days?: number; completed: boolean;
+}
+export interface SheetCraftAssistant { id: string; name: string }
+export interface SheetCrafting {
+  day: number; options: SheetCraftOption[]; projects: SheetCraftProject[];
+  assistants?: SheetCraftAssistant[]; rulings?: { product: string; text: string }[];
+}
+export interface CraftSelection { assistants?: string[]; day?: number; hours?: number }
 export interface TransportReceipt { rules_version: string; kind: string; reason: string; row: string; animals?: string[]; source_ids: string[] }
 export interface SheetCargo { item_id: string; name: string; quantity: number; weight: string }
 export interface SheetCarrier {
@@ -183,6 +198,7 @@ export interface CharacterSheetProjection {
   fall?: PendingFall;
   economy?: SheetEconomy;
   transports?: SheetTransports;
+  crafting?: SheetCrafting;
   death_saves?: DeathSaves;
   prone?: boolean;
   doors?: SheetDoor[];
@@ -710,6 +726,7 @@ export interface ActionIntent {
   quantity?: number;
   coins?: CoinTender;
   load?: LoadSelection;
+  craft?: CraftSelection;
 }
 export interface ActionPreview {
   encounter?: Encounter;

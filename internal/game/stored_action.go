@@ -61,6 +61,7 @@ type StoredAction struct {
 	SelfName string
 	Economy  *EconomyPlan
 	Load     *LoadPlan
+	Work     *CraftWorkPlan
 
 	// encounterMembers are the encounter's currently legal creatures.
 	encounterMembers []MartialTarget
