@@ -321,18 +321,25 @@ func TestRedactReplyCutPasswords(t *testing.T) {
 		{"host without a dot, with a port and a path", "x http://ollama:11434/api/chat refused", "x http://xxxxx refused"},
 		{"complete url in single quotes", "cannot reach 'http://h.example'", "cannot reach 'http://xxxxx'"},
 
+		// Accepted over-redaction: at the end of a reply, or before a quote, a
+		// host, port and path has the shape of a dotted or localhost user name
+		// and a password that starts with digits.
+		{"port and path at the end", "get http://h.example:65535/v1/models", "get http://xxxxx"},
+		{"localhost, port and query at the end", "get http://localhost:11434?page=2", "get http://xxxxx"},
+		{"port in single quotes with a path", "get 'http://h.example:8080/'", "get 'http://xxxxx'"},
+		{"port before an escaped slash, then a quote or the end", `{"d":"http://h.example:8080\/x"} http://h.example:8080\/x`, `{"d":"http://xxxxx"} http://xxxxx`},
+
 		// Ordinary complete URLs do not change.
 		{"path", "get https://h.example/a/b?page=2#top refused", "get https://h.example/a/b?page=2#top refused"},
 		{"port and path", "get http://h.example:8080/v1/models refused", "get http://h.example:8080/v1/models refused"},
-		{"port and path at the end", "get http://h.example:65535/v1/models", "get http://h.example:65535/v1/models"},
+		{"largest port and path", "get http://h.example:65535/v1/models refused", "get http://h.example:65535/v1/models refused"},
 		{"ip address, port and path", `{"d":"get http://127.0.0.1:11434/api/chat"}`, `{"d":"get http://127.0.0.1:11434/api/chat"}`},
-		{"localhost, port and query", "get http://localhost:11434?page=2", "get http://localhost:11434?page=2"},
+		{"localhost, port and query", "get http://localhost:11434?page=2 refused", "get http://localhost:11434?page=2 refused"},
 		{"ipv6, port and path", "get http://[::1]:11434/api/chat", "get http://[::1]:11434/api/chat"},
 		{"ipv6 and path", "get http://[2001:db8::1]/api", "get http://[2001:db8::1]/api"},
 		{"port before text", "http://h.example:8080 refused", "http://h.example:8080 refused"},
 		{"port before punctuation", "dial (http://h.example:8080), http://localhost:11434: refused", "dial (http://h.example:8080), http://localhost:11434: refused"},
-		{"port in single quotes with a path", "get 'http://h.example:8080/'", "get 'http://h.example:8080/'"},
-		{"port before an escaped slash", `{"d":"http://h.example:8080\/x"} http://h.example:8080\/x`, `{"d":"http://h.example:8080\/x"} http://h.example:8080\/x`},
+		{"port before an escaped slash", `see http:\/\/h.example:8080\/x and http://h.example:8080\/x now`, `see http:\/\/h.example:8080\/x and http://h.example:8080\/x now`},
 		{"colon in a path", "see https://h.example/wiki/Help:Contents now", "see https://h.example/wiki/Help:Contents now"},
 		{"colon in a path, host without a dot", "see http://ollama/library/llama3:8b now", "see http://ollama/library/llama3:8b now"},
 	}
@@ -342,5 +349,118 @@ func TestRedactReplyCutPasswords(t *testing.T) {
 				t.Errorf("RedactReply(%q) = %q, want %q", tt.in, got, tt.want)
 			}
 		})
+	}
+}
+
+// The cases left after #2249. Redact is what the log handler applies;
+// RedactReply is for text that a server sent. An empty want leaves that one out.
+func TestRedactCutAndSplitPasswords(t *testing.T) {
+	tests := []struct {
+		name, in, redact, reply string
+	}{
+		// A dotted or localhost user name and a password that starts with digits.
+		{"dotted user, cut at the end", "x http://fake.user:12/fake", "x http://xxxxx", "x http://xxxxx"},
+		{"localhost user, cut at the end", "x http://localhost:12/fake", "x http://xxxxx", "x http://xxxxx"},
+		{"dotted user, cut with a newline", "x http://fake.user:12/fake\n", "x http://xxxxx\n", "x http://xxxxx\n"},
+		{"dotted user, cut with an ellipsis", "x http://fake.user:12/fake… (truncated)", "x http://xxxxx… (truncated)", "x http://xxxxx… (truncated)"},
+		{"dotted user, ellipsis, no path", "x http://fake.user:12... more", "x http://xxxxx... more", "x http://xxxxx... more"},
+		{"dotted user, ellipsis and a quote", `embedding failed for text "x http://fake.user:12/fa…": refused`, `embedding failed for text "x http://xxxxx…": refused`, `embedding failed for text "x http://xxxxx…": refused`},
+		{"dotted user, cut in json", `{"d":"x http://fake.user:12/fake"}`, "", `{"d":"x http://xxxxx"}`},
+		{"dotted user, cut after a question mark", "x http://fake.user:12?fake", "x http://xxxxx", "x http://xxxxx"},
+		{"dotted database user, cut after a hash", "open postgres://fake.user:2024#fake", "open postgres://xxxxx", "open postgres://xxxxx"},
+
+		// A token or user name with nothing after it.
+		{"token cut with an ellipsis", "x http://fake-tok... more", "x http://xxxxx... more", "x http://xxxxx... more"},
+		{"token cut at the end", "x http://fake-tok", "x http://xxxxx", "x http://xxxxx"},
+		{"user and password cut anywhere", "x http://fake-user:fake-pa refused", "x http://xxxxx refused", "x http://xxxxx refused"},
+
+		// A password that ends the URL early.
+		{"space in a password", "x http://fake-user:fake pass@h.example/api refused", "x http://h.example/api refused", "x http://h.example/api refused"},
+		{"spaces in a password", "x http://fake-user:fake pa fake@h.example", "x http://xxxxx", "x http://xxxxx"},
+		{"single quote in a password", "x http://fake-user:fa'fake@h.example refused", "x http://h.example refused", "x http://h.example refused"},
+		{"backtick in a password", "x http://fake-user:fa`fake@h.example refused", "x http://h.example refused", "x http://h.example refused"},
+		{"less than in a password", "x http://fake-user:fa<fake@h.example refused", "x http://h.example refused", "x http://h.example refused"},
+		{"greater than in a password", "x http://fake-user:fa>fake@h.example refused", "x http://h.example refused", "x http://h.example refused"},
+		{"double quote in a password", `x http://fake-user:fa"fake@h.example refused`, "x http://xxxxx", "x http://xxxxx"},
+		{"escaped double quote in json", `{"d":"x http://fake-user:fa\"fake@h.example"}`, `{"d":"x http://xxxxx`, `{"d":"x http://xxxxx`},
+		{"encoded single quote before the at sign", `{"d":"x http://fake-user:fa\u0027fake@h.example"}`, "", `{"d":"x http://xxxxx"}`},
+		{"password that starts with a quote", "x http://fake-user:'fake@h.example refused", "x http://h.example refused", "x http://h.example refused"},
+		{"dotted user, digits then a space", "x http://fake.user:12 fake@h.example refused", "x http://h.example refused", "x http://h.example refused"},
+		{"at sign, then a space", "x http://fake-user:fa@fake more@h.example refused", "x http://h.example refused", "x http://h.example refused"},
+		{"at sign, then a quote", "x http://fake-user:fa@fake'more@h.example refused", "x http://h.example refused", "x http://h.example refused"},
+		{"slash, then a space", "x http://fake-user:fa/ke fake@h.example refused", "x http://h.example refused", "x http://h.example refused"},
+		{"database password with a space", "open postgres://edda:fake pass@db.example/edda failed", "open postgres://xxxxx@db.example/edda failed", "open postgres://xxxxx@db.example/edda failed"},
+		{"query secret after a split password", "x http://fake-user:fake pass@h.example/x?token=fake&b=2 refused", "x http://h.example/x?b=2 refused", "x http://h.example/x?b=2 refused"},
+		{"key/value password on the same line", "password='fake http://fake-user:fa fake@h.example' more", "password=xxxxx more", "password=xxxxx more"},
+		{"key/value password after a split password", "x http://fake-user:fa fake@h.example/db?password=fake refused", "x http://xxxxx@h.example/db?password=xxxxx refused", ""},
+		{"second line is kept", "x http://fake-user:fa\"fake@h.example\nnext line", "x http://xxxxx\nnext line", "x http://xxxxx\nnext line"},
+
+		// A cut URL inside another URL.
+		{"nested, cut after a slash", "x http://h.example/r?u=http://fake-user:fa/ke refused", "x http://h.example/r?u=http://xxxxx refused", "x http://h.example/r?u=http://xxxxx refused"},
+		{"nested, cut at the end", "x http://h.example/r/http://fake.user:12/fake", "x http://h.example/r/http://xxxxx", "x http://h.example/r/http://xxxxx"},
+		{"nested behind userinfo", "x http://u:fake1@h.example/r?u=http://fake-user:fa refused", "x http://h.example/r?u=http://xxxxx refused", "x http://h.example/r?u=http://xxxxx refused"},
+		{"nested, split by a space", "x http://h.example/r?u=http://fake-user:fake pass@b.example refused", "x http://xxxxx refused", "x http://xxxxx refused"},
+
+		// A slash in the user name.
+		{"slash in the user name, cut at the end", "x http://fake/us:fake", "x http://xxxxx", "x http://xxxxx"},
+		{"slash in the user name, cut with an ellipsis", "x http://fake/us:fake... more", "x http://xxxxx... more", "x http://xxxxx... more"},
+		{"slash in the user name, split by a space", "x http://fake/us:fake pa@h.example refused", "x http://h.example refused", "x http://h.example refused"},
+
+		// Redact has no cut here: the text is only a URL, or goes on after it.
+		{"endpoint value", "http://localhost:11434", "http://localhost:11434", ""},
+		{"endpoint value with a path", "http://h.example:8080/v1", "http://h.example:8080/v1", ""},
+		{"url followed by text", "get http://h.example:8080/v1 refused", "get http://h.example:8080/v1 refused", "get http://h.example:8080/v1 refused"},
+		{"quoted url in a client error", `Post "http://localhost:11434/api/chat": refused`, `Post "http://localhost:11434/api/chat": refused`, ""},
+		{"ip address at the end", "listening on http://127.0.0.1:8080", "listening on http://127.0.0.1:8080", ""},
+		{"ip address and path at the end", "get http://[::1]:11434/api", "get http://[::1]:11434/api", "get http://[::1]:11434/api"},
+		{"ip address before an email", "get http://127.0.0.1:8080 for a@b.example", "get http://127.0.0.1:8080 for a@b.example", "get http://127.0.0.1:8080 for a@b.example"},
+		{"host without a port before an email", "see http://h.example/docs or mail a@b.example now", "see http://h.example/docs or mail a@b.example now", "see http://h.example/docs or mail a@b.example now"},
+		{"userinfo before an email", "get http://u:fake@h.example for a@b.example now", "get http://h.example for a@b.example now", "get http://h.example for a@b.example now"},
+
+		// Accepted over-redaction.
+		{"sentence ending in a host", "cannot reach http://h.example", "cannot reach http://xxxxx", "cannot reach http://xxxxx"},
+		{"host without a dot, with a port", "x http://ollama:11434/api refused", "x http://xxxxx refused", "x http://xxxxx refused"},
+		{"port before an email", "get http://h.example:8080 for a@b.example now", "get http://b.example now", "get http://b.example now"},
+		// An existing choice (#2248): the same shape as a dotted user name.
+		{"at sign in a path after a port", "get http://h.example:8080/users/a@b.example now", "get http://b.example now", "get http://b.example now"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for _, f := range []struct {
+				name   string
+				redact func(string) string
+				want   string
+			}{{"Redact", Redact, tt.redact}, {"RedactReply", RedactReply, tt.reply}} {
+				if f.want == "" {
+					continue
+				}
+				got := f.redact(tt.in)
+				if got != f.want {
+					t.Errorf("%s(%q) = %q, want %q", f.name, tt.in, got, f.want)
+				}
+				// The handler redacts again what a caller has redacted.
+				if again := Redact(got); strings.Contains(tt.in, "fake") && strings.Contains(again, "fake") {
+					t.Errorf("%s(%q) = %q still holds a credential", f.name, tt.in, again)
+				}
+			}
+		})
+	}
+}
+
+func TestHandlerMasksCutPasswords(t *testing.T) {
+	var file bytes.Buffer
+	logger := slog.New(NewHandler(HandlerOptions{Stderr: io.Discard, File: &file}))
+
+	logger.Error("cannot reach http://fake.user:12/fake",
+		"error", "dial http://fake-user:fa'fake@h.example: refused",
+		"endpoint", "http://localhost:11434",
+	)
+
+	out := file.String()
+	if strings.Contains(out, "fake") {
+		t.Errorf("output holds a credential: %s", out)
+	}
+	if !strings.Contains(out, "http://localhost:11434") {
+		t.Errorf("output lost the endpoint value: %s", out)
 	}
 }

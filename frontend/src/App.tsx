@@ -1,26 +1,38 @@
+import { lazy, Suspense, type ComponentType } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 
+import { PageLoading } from './components/layout/PageLoading';
 import { useAuth } from './context/auth';
-import { CampaignCreatePage } from './pages/CampaignCreatePage';
-import { CampaignListPage } from './pages/CampaignListPage';
-import { CampaignPlayPage } from './pages/CampaignPlayPage';
-import { LoginPage } from './pages/LoginPage';
-import { RegisterPage } from './pages/RegisterPage';
-import { ReplayPage } from './pages/ReplayPage';
-import { SettingsPage } from './pages/SettingsPage';
+
+// Each page is its own chunk, fetched when its route is first shown. A fetch
+// that fails, as for a chunk that a newer deploy removed, reaches
+// AppErrorBoundary, which asks for a reload.
+const CampaignCreatePage = lazyPage(async () => (await import('./pages/CampaignCreatePage')).CampaignCreatePage);
+const CampaignListPage = lazyPage(async () => (await import('./pages/CampaignListPage')).CampaignListPage);
+const CampaignPlayPage = lazyPage(async () => (await import('./pages/CampaignPlayPage')).CampaignPlayPage);
+const LoginPage = lazyPage(async () => (await import('./pages/LoginPage')).LoginPage);
+const RegisterPage = lazyPage(async () => (await import('./pages/RegisterPage')).RegisterPage);
+const ReplayPage = lazyPage(async () => (await import('./pages/ReplayPage')).ReplayPage);
+const SettingsPage = lazyPage(async () => (await import('./pages/SettingsPage')).SettingsPage);
+
+function lazyPage(load: () => Promise<ComponentType>) {
+  const Page = lazy(async () => ({ default: await load() }));
+
+  // Each page has its own boundary. The router changes routes in a transition,
+  // so a shared one would keep showing the old page while the next one loads.
+  return function LazyPage() {
+    return (
+      <Suspense fallback={<PageLoading />}>
+        <Page />
+      </Suspense>
+    );
+  };
+}
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth();
 
-  if (isLoading) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-obsidian text-champagne">
-        <p className="font-heading text-sm uppercase tracking-[0.2em] text-gold animate-pulse">
-          Loading…
-        </p>
-      </main>
-    );
-  }
+  if (isLoading) return <PageLoading />;
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;

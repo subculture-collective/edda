@@ -46,6 +46,9 @@ var (
 	// host: a bracketed IPv6 address, localhost or a dotted name, then a port or
 	// nothing, then any punctuation around the URL. The first group is the port.
 	plainHostPortPattern = regexp.MustCompile(`^(?:\[[0-9a-fA-F]*:[0-9a-fA-F:.]*(?:%[^\]]*)?\]|localhost|[^:\[\]]*\.[^:\[\]]*)(?::([0-9]*))?[.,;:!)\]}…]*$`)
+	// ipAuthorityPattern matches an authority that is an IP address, with a port
+	// or without. No user name looks like one.
+	ipAuthorityPattern = regexp.MustCompile(`^(?:\[[0-9a-fA-F]*:[0-9a-fA-F:.]*(?:%[^\]]*)?\]|(?:[0-9]{1,3}\.){3}[0-9]{1,3})(?::[0-9]*)?[.,;:!)\]}…]*$`)
 	// jsonStringPattern matches a JSON string literal.
 	jsonStringPattern = regexp.MustCompile(`"(?:[^"\\]|\\.)*"`)
 )
@@ -256,67 +259,140 @@ func RedactReply(text string) string {
 	// maskCutURLs runs on the finished result, so it can only mask more. Inside
 	// redactReply, a string that it changed would be encoded again, and the pass
 	// over the whole text could no longer mask across that string's escapes.
-	return maskReplyCutURLs(redactReply(text))
+	return maskReplyCutURLs(redactReply(maskSplitPasswordsFirst(text)))
 }
 
 // redactReply is RedactReply without maskCutURLs.
 func redactReply(text string) string {
 	text = replaceJSONStrings(text, redactReply)
 	// The text as a whole covers what is not in a whole string literal.
-	return Redact(openAuthorityPattern.ReplaceAllString(text, "${1}"+redactedPassword+"${2}"))
+	return redactValues(openAuthorityPattern.ReplaceAllString(text, "${1}"+redactedPassword+"${2}"))
 }
 
-// maskReplyCutURLs applies maskCutURLs to the quoted strings in text, decoded,
-// and then to text as a whole.
+// maskReplyCutURLs applies maskSplitPasswords and maskCutURLs to the quoted
+// strings in text, decoded, and then to text as a whole. A JSON escape can hide
+// what splits a password, so the split ones are looked for again here.
 func maskReplyCutURLs(text string) string {
-	return maskCutURLs(replaceJSONStrings(text, maskReplyCutURLs))
+	return maskCutURLs(maskSplitPasswords(replaceJSONStrings(text, maskReplyCutURLs)))
 }
 
-// maskCutURLs masks everything after the "://" of each URL in text that may
-// hold the start of a password: one with no @ whose authority has a colon and is
-// not plainly a host and port (see mayHoldCutPassword), and one with nothing
-// after its authority that a single quote, escaped or not, ends.
+// maskCutURLs applies maskCutURL to each URL in text, a server's. Such a URL is
+// cut off when the text or a quote, escaped or not, ends it. One with nothing
+// after its authority that a single quote ends is masked even with an @.
 func maskCutURLs(text string) string {
+	return replaceURLs(text, func(start, end int, text string) string {
+		token, after := text[start:end], text[end:]
+		singleQuoted := strings.HasPrefix(after, "'")
+		if singleQuoted {
+			scheme, rest, _ := strings.Cut(token, "://")
+			// Backslashes that end it may escape the quote after it.
+			body, suffix := splitCutSuffix(rest)
+			if body != "" && !strings.ContainsAny(strings.TrimRight(rest, `\`), "/?#") {
+				return scheme + "://" + redactedPassword + suffix
+			}
+		}
+		cut := singleQuoted || strings.TrimSpace(after) == "" || strings.HasPrefix(after, `"`)
+		return maskCutURL(token, cut, true)
+	})
+}
+
+// replaceURLs returns text with each URL in it replaced by what replace returns
+// for the URL at text[start:end].
+func replaceURLs(text string, replace func(start, end int, text string) string) string {
+	if !strings.Contains(text, "://") {
+		return text
+	}
 	var out strings.Builder
 	done := 0 // the end of what has been written
 	for _, span := range urlPattern.FindAllStringIndex(text, -1) {
-		start, end := span[0], span[1]
-		scheme, rest, _ := strings.Cut(text[start:end], "://")
-		// Backslashes that end it may escape the quote after it.
-		body := strings.TrimRight(rest, `\`)
-		quoted := body != "" && !strings.ContainsAny(body, "/?#") && strings.HasPrefix(text[end:], "'")
-		if !quoted && !mayHoldCutPassword(rest) {
-			continue
-		}
-		// Those backslashes stay, as does an ellipsis that the sender added.
-		suffix := rest[len(body):]
-		for _, mark := range []string{"...", "…"} {
-			if strings.HasSuffix(body, mark) {
-				suffix = mark + suffix
-				break
-			}
-		}
-		out.WriteString(text[done:start])
-		out.WriteString(scheme + "://" + redactedPassword + suffix)
-		done = end
+		out.WriteString(text[done:span[0]])
+		out.WriteString(replace(span[0], span[1], text))
+		done = span[1]
 	}
 	out.WriteString(text[done:])
 	return out.String()
 }
 
+// splitCutSuffix splits off the end of rest, a URL after its "://", the
+// backslashes that may escape what follows it and an ellipsis that the sender
+// added. Both stay when the URL is masked.
+func splitCutSuffix(rest string) (body, suffix string) {
+	body = strings.TrimRight(rest, `\`)
+	for _, mark := range []string{"...", "…"} {
+		if strings.HasSuffix(body, mark) {
+			body = strings.TrimSuffix(body, mark)
+			break
+		}
+	}
+	return body, rest[len(body):]
+}
+
+// maskCutURL masks everything after the first "://" in token whose URL may hold
+// the start of a password (see mayBeCutPassword). A token can hold more than one
+// URL, as in "http://h.example/r?u=http://user:pa". cut reports that the token
+// may have been cut off; an ellipsis that ends it shows that too.
+func maskCutURL(token string, cut, reply bool) string {
+	for from := 0; ; {
+		i := strings.Index(token[from:], "://")
+		if i < 0 {
+			return token
+		}
+		from += i + len("://")
+		body, suffix := splitCutSuffix(token[from:])
+		ellipsis := strings.Trim(suffix, `\`) != ""
+		if body != "" && mayBeCutPassword(body, cut || ellipsis, reply) {
+			return token[:from] + redactedPassword + suffix
+		}
+	}
+}
+
+// mayBeCutPassword reports whether body, a URL after its "://", may be the start
+// of userinfo. It never is with an @. It may be anywhere when mayHoldCutPassword
+// matches. When the URL may be cut off, it also may be if:
+//   - nothing ends its host, which may be a user name or token. In our own text
+//     an IP address is let through.
+//   - its authority has a colon and is not an IP address: "fake.user:12/pa" has
+//     the shape of a host, port and path.
+//   - a / may be in the user name (see colonAfterOddHost).
+func mayBeCutPassword(body string, cut, reply bool) bool {
+	if strings.Contains(body, "@") {
+		return false
+	}
+	if mayHoldCutPassword(body) {
+		return true
+	}
+	if !cut {
+		return false
+	}
+	authority := authorityOf(body)
+	isIP := ipAuthorityPattern.MatchString(authority)
+	if !strings.ContainsAny(body, "/?#") {
+		return reply || !isIP
+	}
+	if isIP {
+		return false
+	}
+	return strings.Contains(authority, ":") || colonAfterOddHost(body)
+}
+
+// authorityOf returns rest, a URL after its "://", up to the end of its
+// authority. A backslash ends it too, because in JSON it starts an escape.
+func authorityOf(rest string) string {
+	if i := strings.IndexAny(rest, `/?#\`); i >= 0 {
+		return rest[:i]
+	}
+	return rest
+}
+
 // mayHoldCutPassword reports whether rest, a URL after its "://", may be
 // "user:password" cut off before the @: it has no @, and its authority has a
 // colon and is not plainly a host with a valid port (see hidesUserinfo for what
-// is plainly a host). A backslash ends the authority too, because in JSON it
-// starts an escape.
+// is plainly a host).
 func mayHoldCutPassword(rest string) bool {
 	if strings.Contains(rest, "@") {
 		return false
 	}
-	authority := rest
-	if i := strings.IndexAny(rest, `/?#\`); i >= 0 {
-		authority = rest[:i]
-	}
+	authority := authorityOf(rest)
 	if !strings.Contains(authority, ":") {
 		return false
 	}
@@ -329,6 +405,102 @@ func mayHoldCutPassword(rest string) bool {
 	}
 	_, err := strconv.ParseUint(match[1], 10, 16)
 	return err != nil
+}
+
+// maskSplitPasswords handles a password that holds a space, quote, backtick, <
+// or >, which ends the URL pattern early. When a URL may be "user:password" (see
+// maySplitPassword) and an @ follows it, everything from its "://" to the last
+// such @ is masked, so that what is left is read as userinfo and a host. The
+// search stops at a line break or the next URL. The rest of the line is dropped
+// instead when the masked text would hold a double quote, which may end a JSON
+// string, or when another URL is attached to what follows the @.
+func maskSplitPasswords(text string) string {
+	if !strings.Contains(text, "://") || !strings.Contains(text, "@") {
+		return text
+	}
+	var out strings.Builder
+	done := 0 // the end of what has been written
+	for _, span := range urlPattern.FindAllStringIndex(text, -1) {
+		start, end := span[0], span[1]
+		if start < done {
+			continue
+		}
+		after := text[end:]
+		limit := len(after)
+		if i := strings.IndexAny(after, "\r\n"); i >= 0 {
+			limit = i
+		}
+		next := strings.Index(after[:limit], "://")
+		if next >= 0 {
+			limit = next
+		}
+		at := strings.LastIndex(after[:limit], "@")
+		if at < 0 {
+			continue
+		}
+		for from := start; ; {
+			i := strings.Index(text[from:end], "://")
+			if i < 0 {
+				break
+			}
+			from += i + len("://")
+			if !maySplitPassword(text[from:end]) {
+				continue
+			}
+			stop := end + at
+			// Masking would also run the next URL into this one.
+			joins := next >= 0 && !strings.ContainsAny(after[at:limit], " \t\"'`<>")
+			if joins || strings.Contains(text[from:stop], `"`) {
+				stop = len(text)
+				if i := strings.IndexAny(text[from:], "\r\n"); i >= 0 {
+					stop = from + i
+				}
+			}
+			out.WriteString(text[done:from])
+			out.WriteString(redactedPassword)
+			done = stop
+			break
+		}
+	}
+	out.WriteString(text[done:])
+	return out.String()
+}
+
+// maskSplitPasswordsFirst is maskSplitPasswords for text that is yet to be
+// redacted, where the quotes and userinfo that show a split password are still
+// there. It leaves a text with a key/value password alone, because masking could
+// remove the quote that ends that password's value. Every caller runs
+// maskSplitPasswords again on its result.
+func maskSplitPasswordsFirst(text string) string {
+	if strings.Contains(strings.ToLower(text), "password=") {
+		return text
+	}
+	return maskSplitPasswords(text)
+}
+
+// maySplitPassword reports whether rest, a URL after its "://" that something
+// ended, may be only the start of "user:password@host". Without an @, its
+// authority has a colon and is not an IP address, or a / may be in the user name
+// (see colonAfterOddHost). With an @, which the password itself may hold, a colon
+// comes before it and what follows is not plainly a host.
+func maySplitPassword(rest string) bool {
+	if at := strings.LastIndex(rest, "@"); at >= 0 {
+		return strings.Contains(rest[:at], ":") && !plainHostPortPattern.MatchString(authorityOf(rest[at+1:]))
+	}
+	authority := authorityOf(rest)
+	if strings.Contains(authority, ":") {
+		return !ipAuthorityPattern.MatchString(authority)
+	}
+	return colonAfterOddHost(rest)
+}
+
+// colonAfterOddHost reports whether rest, a URL after its "://", has a host that
+// is not plainly one and a colon after it, which may be a / in a user name, as in
+// "domain/user:password".
+func colonAfterOddHost(rest string) bool {
+	authority := authorityOf(rest)
+	return !strings.Contains(authority, ":") && !plainHostPortPattern.MatchString(authority) &&
+		strings.Contains(rest[len(authority):], ":")
 }
 
 // replaceJSONStrings returns text with redact applied to what each JSON string
@@ -361,11 +533,27 @@ func redactJSONString(literal string, redact func(string) string) string {
 }
 
 // Redact returns text with RedactURL applied to every URL in it and the
-// password of any key/value DSN and any provider API key (sk-…) masked. The
-// log handler applies it to every message and field value, so an error that
-// quotes a configured endpoint, database URL or API key does not reach a log
-// destination with its credentials.
+// password of any key/value DSN and any provider API key (sk-…) masked. It also
+// masks what may be a password that RedactURL cannot see: one that a space or
+// quote splits (see maskSplitPasswords), and one cut off before its @ (see
+// mayBeCutPassword). Here a URL may be cut off when an ellipsis ends it, or when
+// it ends a text that holds more than the URL. A text that is only a URL is
+// taken to be a whole value, such as a configured endpoint; text that a server
+// sent goes through RedactReply. The log handler applies Redact to every message
+// and field value, so an error that quotes a configured endpoint, database URL
+// or API key does not reach a log destination with its credentials.
 func Redact(text string) string {
+	text = maskSplitPasswords(redactValues(maskSplitPasswordsFirst(text)))
+	// The cut-off rules run on the finished result, so they can only mask more.
+	return replaceURLs(text, func(start, end int, text string) string {
+		cut := strings.TrimSpace(text[end:]) == "" && strings.TrimSpace(text[:start]) != ""
+		return maskCutURL(text[start:end], cut, false)
+	})
+}
+
+// redactValues is Redact for what shows in whole: URLs, key/value passwords and
+// API keys.
+func redactValues(text string) string {
 	if strings.Contains(text, "sk-") {
 		text = apiKeyPattern.ReplaceAllString(text, "${1}sk-"+redactedPassword)
 	}
