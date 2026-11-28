@@ -601,6 +601,8 @@ func ReadSheetEconomy(ctx context.Context, database statedb.DBTX, campaignID uui
 		out.PurseUnavailable = reason
 	} else if out.Purse, err = srd521.NewCoinPurse(holding.Coins); err != nil {
 		return nil, err
+	} else {
+		out.Provisions = srd521.Provisions()
 	}
 	charges, err := openRecords(ctx, database, campaignID, RecordCharge, false)
 	if err != nil {

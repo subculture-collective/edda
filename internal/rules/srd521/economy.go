@@ -76,4 +76,7 @@ type SheetEconomy struct {
 	Charge           *PendingCharge  `json:"charge,omitempty"`
 	Offers           []SheetOffer    `json:"offers,omitempty"`
 	Lifestyle        *SheetLifestyle `json:"lifestyle,omitempty"`
+	// Provisions is the Food, Drink, and Lodging table, listed when the
+	// character has a coin holding.
+	Provisions []Provision `json:"provisions,omitempty"`
 }
