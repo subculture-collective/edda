@@ -144,8 +144,16 @@ export interface SpellReceipt {
  hp_after: number;
  source_ids: string[];
 }
+// A casting attempt waiting for a Counterspell decision.
+export interface PendingCast { id: string; spell: string; slot_level: number; target_id: string; reactor_id: string; reactor: string; started_at: number }
+export interface CounterspellReceipt {
+  rules_version: string; status: 'pending' | 'resolved' | 'countered' | 'abandoned'; reason: string; attempt_id: string;
+  reactor_id: string; reactor: string; reacted: boolean; slot_level: number; slots_before: number; slots_after: number;
+  check?: CheckReceipt; spell?: SpellReceipt; source_ids: string[];
+}
 export interface CharacterSheetProjection {
   coverage: RulesCoverage;
+  pending_cast?: PendingCast;
  concentration?: Concentration;
   light?: LightEffect;
   light_item?: string;

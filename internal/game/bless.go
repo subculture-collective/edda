@@ -66,6 +66,8 @@ func applyBlessNote(ctx context.Context, database statedb.DBTX, campaign, actor 
 		rolls = "this saving throw"
 	case srd521.DeathSave:
 		rolls = "this Death Saving Throw"
+	case srd521.CounterspellReact:
+		rolls = "this Constitution saving throw"
 	case srd521.MartialAttack, combat.EncounterReact:
 		rolls = "this attack roll"
 	case combat.EncounterEndTurn:

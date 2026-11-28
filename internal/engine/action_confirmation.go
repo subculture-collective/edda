@@ -158,7 +158,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	tool := "srd_check"
 	narrative := ""
 	encounter := prepared.Encounter
-	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != srd521.EndConcentration {
+	// A Counterspell decision spends nothing new: the casting time was spent
+	// when the attempt started.
+	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != srd521.EndConcentration && !srd521.IsCounterspell(request.Intent.Kind) {
 		var spendErr error
 		if request.Intent.Kind == srd521.SpellCast {
 			spendErr = encounter.SpendSpell(pc.ID, request.Intent.EntryID == "shield-of-faith")
@@ -553,6 +555,20 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		label = request.Intent.Kind
 		narrative = effect.Reason
 		narrative += fmt.Sprintf(" Time advanced %d seconds; HP %d to %d; slots %d to %d; Hit Dice %d to %d.", effect.TimeAfter-effect.TimeBefore, effect.HPBefore, effect.HPAfter, effect.SlotsBefore, effect.SlotsAfter, effect.HitDiceBefore, effect.HitDiceAfter)
+	} else if srd521.IsCounterspell(request.Intent.Kind) {
+		attempt, err := resolvePendingCast(ctx, tx, campaignID, pc, prepared, sheet, encounter, request.Intent.Kind, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = attempt, "srd_counterspell", "Counterspell"
+		narrative = attempt.Reason
+	} else if request.Intent.Kind == srd521.SpellCast && prepared.Counterspell != nil && request.TargetID == pc.ID {
+		attempt, err := beginPendingCast(ctx, tx, campaignID, pc, prepared, sheet, encounter, request)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = attempt, "srd_counterspell", "Cure Wounds"
+		narrative = attempt.Reason
 	} else if request.Intent.Kind == srd521.SpellCast {
 		target := prepared.HealingTarget(request.TargetID)
 		hp, maxHP, targetName := pc.HP, pc.MaxHP, pc.Name

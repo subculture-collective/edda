@@ -59,6 +59,14 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		result.Preview.Available = false
 		result.Preview.Reason = reason
 	}
+	held, err := pendingCastGate(ctx, database, campaign.ID, pc.ID, intent.Kind)
+	if err != nil {
+		return nil, err
+	}
+	if held != "" {
+		result.Preview.Available = false
+		result.Preview.Reason = held
+	}
 	if result.Preview.Available {
 		if err := applyBlessNote(ctx, database, campaign.ID, pc.ID, result.Preview); err != nil {
 			return nil, err
@@ -96,8 +104,9 @@ func conditionReason(stats []byte, hp int, encounter *combat.Encounter, intent A
 		return "", err
 	}
 	switch intent.Kind {
-	case combat.EncounterEndTurn, combat.EncounterDecline, srd521.DeathSave, srd521.AllyAid:
-		// An ally's aid is the ally's action, not the player's.
+	case combat.EncounterEndTurn, combat.EncounterDecline, srd521.DeathSave, srd521.AllyAid, srd521.CounterspellDecline:
+		// An ally's aid is the ally's action, not the player's. Declining
+		// always closes a pending cast, even one its caster cannot finish.
 		return "", nil
 	}
 	if hp == 0 && !conditions.Unconscious {
@@ -135,6 +144,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	}
 	if intent.Kind == srd521.DeathSave {
 		return prepareDeathSave(ctx, database, campaign, pc, intent)
+	}
+	if srd521.IsCounterspell(intent.Kind) {
+		return prepareCounterspell(ctx, database, campaign, pc, intent, lock)
 	}
 	if intent.Kind == srd521.AllyAid {
 		return prepareAllyAid(ctx, database, campaign, pc, intent, lock)

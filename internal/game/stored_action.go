@@ -47,6 +47,9 @@ type StoredAction struct {
 	Door           *KnownDoor
 	Fall           *DeclaredFall
 	Travel         []TravelOption
+	// Counterspell is the eligible reactor: of a Cure Wounds self cast it will
+	// suspend, or of the pending attempt a decision closes.
+	Counterspell *CounterspellReactor
 	// HolySymbol reports the owned priced Material component of a Bless cast.
 	HolySymbol bool
 	// SelfName names the caster when it is one of its own spell's recipients.

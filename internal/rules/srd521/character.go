@@ -78,6 +78,9 @@ type CharacterSheet struct {
 	Progression   Progression        `json:"progression"`
 	Spellcasting  *Spellcasting      `json:"spellcasting,omitempty"`
 
+	// PendingCast is the casting attempt waiting for a Counterspell decision.
+	PendingCast *PendingCast `json:"pending_cast,omitempty"`
+
 	// Light is the caster's saved Light; game.ApplyLight drops an ended one and
 	// names the object, which is empty once it is no longer carried.
 	Light     *LightEffect `json:"light,omitempty"`
@@ -251,6 +254,12 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 			return nil, fmt.Errorf("invalid saved Light effect")
 		}
 		sheet.Light = b.Casting.Light
+		if pending := b.Casting.PendingCast; pending != nil {
+			if err := pending.Validate(); err != nil {
+				return nil, err
+			}
+			sheet.PendingCast = pending
+		}
 		if c := b.Casting.Concentration; c != nil {
 			if !validConcentration(c, b.Casting) {
 				return nil, fmt.Errorf("invalid saved concentration")

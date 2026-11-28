@@ -72,7 +72,22 @@ func prepareStoredSpell(ctx context.Context, database statedb.DBTX, campaign dom
 	if err := appendHealingTargets(ctx, database, campaign, pc, result, "cure-wounds-ally-v1", lock); err != nil {
 		return nil, err
 	}
-	encoded, err := json.Marshal([]any{result.Preview.ExpectedRevision, result.HealingTargets})
+	// A reactor can suspend only the self cast; it may always let others
+	// resolve. The preview never says that a creature could react.
+	reactor, unclear, err := readCounterspellReactor(ctx, database, campaign, pc, lock)
+	if err != nil {
+		return nil, err
+	}
+	if unclear {
+		result.Preview.Available, result.Preview.Reason = false, reactorUnclearReason
+		return result, nil
+	}
+	result.Counterspell = reactor
+	fingerprint := []any{result.Preview.ExpectedRevision, result.HealingTargets}
+	if reactor != nil {
+		fingerprint = append(fingerprint, reactor)
+	}
+	encoded, err := json.Marshal(fingerprint)
 	if err != nil {
 		return nil, err
 	}

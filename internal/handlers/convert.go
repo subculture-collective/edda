@@ -222,6 +222,13 @@ func engineResolutionEventsToAPI(applied []engine.AppliedToolCall) []api.Resolut
 			if json.Unmarshal(call.Result, &result) == nil && result.Receipt != nil && result.Receipt.RulesVersion == "srd-5.2.1" && result.Receipt.Kind == srd521.SpellCast {
 				out = append(out, api.ResolutionEvent{Type: "srd_spell", Label: "Cure Wounds", Outcome: "healed", Details: map[string]any{"receipt": result.Receipt}})
 			}
+		case "srd_counterspell":
+			var result struct {
+				Receipt *srd521.CounterspellReceipt `json:"receipt"`
+			}
+			if json.Unmarshal(call.Result, &result) == nil && result.Receipt != nil && result.Receipt.RulesVersion == "srd-5.2.1" && slices.Contains([]string{srd521.CounterspellPending, srd521.CounterspellResolved, srd521.CounterspellCountered, srd521.CounterspellAbandoned}, result.Receipt.Status) {
+				out = append(out, api.ResolutionEvent{Type: "srd_counterspell", Label: "Counterspell", Outcome: result.Receipt.Status, Details: map[string]any{"receipt": result.Receipt}})
+			}
 		case "srd_detect_magic":
 			var result struct {
 				Receipt *srd521.DetectMagicReceipt `json:"receipt"`
