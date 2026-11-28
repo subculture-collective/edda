@@ -10,6 +10,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	"git.subcult.tv/subculture-collective/edda/internal/bootstrap"
 )
 
 // AuthQuerier defines the database methods required by auth handlers.
@@ -43,6 +45,15 @@ type AuthHandlers struct {
 	revocations RevocationQuerier
 	sessions    *WebSocketSessions
 	jwtSecret   string
+	reserved    []string
+}
+
+// WithReservedEmails refuses registration for these emails, in any letter
+// case. The server reserves its owner emails, so an owner email that has no
+// account yet cannot be claimed by someone else.
+func (h *AuthHandlers) WithReservedEmails(emails []string) *AuthHandlers {
+	h.reserved = emails
+	return h
 }
 
 // NewAuthHandlers creates a new AuthHandlers. Logout lists signed-out tokens
@@ -87,6 +98,16 @@ func (h *AuthHandlers) Register(w http.ResponseWriter, r *http.Request) {
 	if req.Name == "" || req.Email == "" || req.Password == "" {
 		writeError(w, http.StatusBadRequest, "name, email, and password are required")
 		return
+	}
+	if strings.EqualFold(req.Name, bootstrap.DefaultUserName) {
+		writeError(w, http.StatusBadRequest, "that name is reserved; choose another")
+		return
+	}
+	for _, reserved := range h.reserved {
+		if strings.EqualFold(req.Email, strings.TrimSpace(reserved)) {
+			writeError(w, http.StatusForbidden, "this email cannot register here")
+			return
+		}
 	}
 
 	hash, err := HashPassword(req.Password)

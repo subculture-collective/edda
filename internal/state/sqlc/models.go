@@ -404,6 +404,17 @@ type User struct {
 	PasswordHash pgtype.Text
 }
 
+type UserLlmProvider struct {
+	UserID    pgtype.UUID
+	Provider  string
+	Model     string
+	KeyID     string
+	Secret    []byte
+	KeyHint   string
+	CreatedAt pgtype.Timestamptz
+	UpdatedAt pgtype.Timestamptz
+}
+
 type WorldFact struct {
 	ID           pgtype.UUID
 	CampaignID   pgtype.UUID

@@ -48,6 +48,11 @@ func run(args []string) int {
 		logger.Error("load config", "error", err)
 		return 1
 	}
+	if err := checkTUIProvider(cfg); err != nil {
+		logger.Error("choose a model provider", "error", err)
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
 	if _, err := llm.NewLLMProvider(cfg); err != nil {
 		logger.Error("initialize llm provider", "error", err)
 		return 1
@@ -162,6 +167,21 @@ func parseConfigPath(args []string, defaultPath string) (string, error) {
 		return "", err
 	}
 	return configPath, nil
+}
+
+// checkTUIProvider refuses the default provider "none" with a message naming
+// the setting. The TUI is single-player and has no per-account providers, so
+// it needs a server provider; a silent local default would hide which model
+// it calls.
+func checkTUIProvider(cfg config.Config) error {
+	switch cfg.LLM.Provider {
+	case "claude", "ollama":
+		return nil
+	case config.ProviderNone, "":
+		return errors.New("the TUI needs a model provider: set EDDA_LLM_PROVIDER to ollama (local) or claude (with EDDA_LLM_CLAUDE_APIKEY)")
+	default:
+		return fmt.Errorf("the TUI supports EDDA_LLM_PROVIDER=ollama or claude, not %q", cfg.LLM.Provider)
+	}
 }
 
 func newLLMProvider(cfg config.Config) (llm.Provider, error) {

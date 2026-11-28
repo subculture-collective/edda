@@ -41,7 +41,12 @@ type Roster struct {
 }
 
 // NewRoster constructs all configured LLM provider profiles and their routes.
+// With llm.provider set to none it holds no providers, and Provider returns nil
+// for every flow.
 func NewRoster(cfg config.Config) (*Roster, error) {
+	if cfg.LLM.Provider == config.ProviderNone {
+		return &Roster{routes: map[Flow]RoutedProvider{}}, nil
+	}
 	defaultProvider, err := NewLLMProvider(cfg)
 	if err != nil {
 		return nil, err

@@ -223,6 +223,10 @@ func (n *noopQuerier) GetUserByID(ctx context.Context, id pgtype.UUID) (statedb.
 	return statedb.User{}, nil
 }
 
+func (n *noopQuerier) GetBootstrapUser(ctx context.Context, name string) (statedb.User, error) {
+	return statedb.User{}, nil
+}
+
 func (n *noopQuerier) GetUserByName(ctx context.Context, name string) (statedb.User, error) {
 	return statedb.User{}, nil
 }
@@ -1254,3 +1258,7 @@ type testErr string
 
 func errForTest(s string) error { return testErr(s) }
 func (e testErr) Error() string { return string(e) }
+
+func (n *noopQuerier) ListUserIDsByEmailFold(context.Context, string) ([]pgtype.UUID, error) {
+	return nil, nil
+}

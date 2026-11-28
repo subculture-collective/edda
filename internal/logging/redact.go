@@ -14,6 +14,12 @@ import (
 // redactedPassword replaces a masked password.
 const redactedPassword = "xxxxx"
 
+// apiKeyPattern matches a provider API key: Anthropic (sk-ant-), OpenRouter
+// (sk-or-) and OpenAI (sk-, sk-proj-) keys all start with "sk-". A provider
+// error can quote part of one. A key the provider already masked with
+// asterisks is too short to match.
+var apiKeyPattern = regexp.MustCompile(`(^|[^A-Za-z0-9_-])sk-[A-Za-z0-9_-]{8,}`)
+
 // A query or fragment parameter is secret, and dropped from logged URLs, when
 // its name ends in one of secretQuerySuffixes or is one of secretQueryParams.
 // Both are compared without regard to case. The suffixes cover names such as
@@ -355,10 +361,14 @@ func redactJSONString(literal string, redact func(string) string) string {
 }
 
 // Redact returns text with RedactURL applied to every URL in it and the
-// password of any key/value DSN masked. The log handler applies it to every
-// message and field value, so an error that quotes a configured endpoint or
-// database URL does not reach a log destination with its credentials.
+// password of any key/value DSN and any provider API key (sk-…) masked. The
+// log handler applies it to every message and field value, so an error that
+// quotes a configured endpoint, database URL or API key does not reach a log
+// destination with its credentials.
 func Redact(text string) string {
+	if strings.Contains(text, "sk-") {
+		text = apiKeyPattern.ReplaceAllString(text, "${1}sk-"+redactedPassword)
+	}
 	if strings.Contains(text, "://") {
 		text = urlPattern.ReplaceAllStringFunc(text, RedactURL)
 	}

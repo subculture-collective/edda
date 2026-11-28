@@ -18,7 +18,7 @@ func TestLoadUsesDefaultsWhenFileIsMissing(t *testing.T) {
 	if cfg.DB.URL != "postgres://edda:edda@localhost:5432/edda?sslmode=disable" {
 		t.Fatalf("unexpected default db url: %q", cfg.DB.URL)
 	}
-	if cfg.LLM.Provider != "ollama" {
+	if cfg.LLM.Provider != ProviderNone {
 		t.Fatalf("unexpected default provider: %q", cfg.LLM.Provider)
 	}
 	if cfg.LLM.Ollama.Endpoint != "http://localhost:11434" {
@@ -456,5 +456,40 @@ func TestValidateChatGPTNeedsCredentialsFile(t *testing.T) {
 	cfg := Config{LLM: LLMConfig{Provider: "openrouter", FallbackProvider: "chatgpt", OpenRouter: OpenRouterConfig{APIKey: "sk-or-test"}}}
 	if err := cfg.Validate(); err == nil || !strings.Contains(err.Error(), "credentials file") {
 		t.Fatalf("Validate() = %v, want credentials-file error", err)
+	}
+}
+
+func TestLoadOwnerAndSecretKeySettings(t *testing.T) {
+	key := "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=" // fake: bytes 0..31
+	t.Setenv("EDDA_SERVER_OWNEREMAILS", "owner@example.test, second@example.test")
+	t.Setenv("EDDA_SERVER_OWNERUSERIDS", "6f1c1a7e-3c39-4d55-8d1e-0d6c4c0f6e11")
+	t.Setenv("EDDA_SERVER_SECRETKEY", key)
+	cfg, err := Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Server.OwnerEmails) != 2 || cfg.Server.OwnerEmails[1] != "second@example.test" {
+		t.Fatalf("owner emails = %q", cfg.Server.OwnerEmails)
+	}
+	if len(cfg.Server.OwnerUserIDs) != 1 || cfg.Server.SecretKey != key {
+		t.Fatalf("server config = %+v", cfg.Server)
+	}
+}
+
+func TestValidateRejectsBadOwnerIDsAndSecretKeys(t *testing.T) {
+	for name, server := range map[string]ServerConfig{
+		"owner id":     {OwnerUserIDs: []string{"not-a-uuid"}},
+		"short key":    {SecretKey: "c2hvcnQ="},
+		"not base64":   {SecretKey: "%%%"},
+		"previous key": {SecretKey: "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=", PreviousSecretKeys: []string{"c2hvcnQ="}},
+	} {
+		cfg := Config{LLM: LLMConfig{Provider: ProviderNone}, Server: server}
+		if err := cfg.Validate(); err == nil {
+			t.Errorf("%s: Validate() = nil, want error", name)
+		}
+	}
+	cfg := Config{LLM: LLMConfig{Provider: ProviderNone, FallbackProvider: ProviderNone}}
+	if err := cfg.Validate(); err == nil {
+		t.Error("fallback provider none must be rejected")
 	}
 }

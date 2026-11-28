@@ -79,6 +79,33 @@ func (q *Queries) DeleteUser(ctx context.Context, id pgtype.UUID) error {
 	return err
 }
 
+const getBootstrapUser = `-- name: GetBootstrapUser :one
+SELECT id, name, created_at, updated_at, email, password_hash
+FROM users
+WHERE name = $1
+  AND email IS NULL
+  AND password_hash IS NULL
+ORDER BY created_at, id
+LIMIT 1
+`
+
+// The bootstrap user is the oldest row with this name and no sign-in
+// credentials. Registered accounts always have an email and password hash, so
+// an account that registers the same name never matches.
+func (q *Queries) GetBootstrapUser(ctx context.Context, name string) (User, error) {
+	row := q.db.QueryRow(ctx, getBootstrapUser, name)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Email,
+		&i.PasswordHash,
+	)
+	return i, err
+}
+
 const getUserByEmail = `-- name: GetUserByEmail :one
 SELECT id, name, email, password_hash, created_at, updated_at
 FROM users
@@ -146,6 +173,34 @@ func (q *Queries) GetUserByName(ctx context.Context, name string) (User, error) 
 		&i.PasswordHash,
 	)
 	return i, err
+}
+
+const listUserIDsByEmailFold = `-- name: ListUserIDsByEmailFold :many
+SELECT id
+FROM users
+WHERE lower(email) = lower($1::text)
+ORDER BY created_at, id
+`
+
+// Owner emails are matched without regard to letter case.
+func (q *Queries) ListUserIDsByEmailFold(ctx context.Context, email string) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, listUserIDsByEmailFold, email)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listUsers = `-- name: ListUsers :many

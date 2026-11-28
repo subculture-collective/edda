@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"git.subcult.tv/subculture-collective/edda/internal/assembly"
+	"git.subcult.tv/subculture-collective/edda/internal/auth"
 	"git.subcult.tv/subculture-collective/edda/internal/bootstrap"
 	"git.subcult.tv/subculture-collective/edda/internal/config"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
@@ -42,13 +43,15 @@ type Engine struct {
 	postTurnProvider   llm.Provider
 	choiceProvider     llm.Provider
 	contextTokenBudget int
-	tier3              *assembly.Tier3Retriever
-	toolFilter         ToolFilter
-	embedder           tools.Embedder
-	searcher           tools.SearchMemorySearcher
-	saveStore          *saves.Store
-	summarizer         *journal.Summarizer
-	summaryContext     context.Context
+	// contextTokenBudgetFor overrides the assembler's budget per request.
+	contextTokenBudgetFor func(context.Context) int
+	tier3                 *assembly.Tier3Retriever
+	toolFilter            ToolFilter
+	embedder              tools.Embedder
+	searcher              tools.SearchMemorySearcher
+	saveStore             *saves.Store
+	summarizer            *journal.Summarizer
+	summaryContext        context.Context
 }
 
 const recentTurnLimit = 10
@@ -98,10 +101,15 @@ func WithLogger(l *slog.Logger) Option {
 
 // EngineLLMProviders contains optional routed providers for specific engine
 // flows. Nil fields fall back to the main turn provider.
+//
+// ContextTokenBudgetFor, when set, returns the context token budget for one
+// request, such as the budget of the account's own provider; zero keeps
+// ContextTokenBudget.
 type EngineLLMProviders struct {
-	PostTurnState      llm.Provider
-	ChoiceFallback     llm.Provider
-	ContextTokenBudget int
+	PostTurnState         llm.Provider
+	ChoiceFallback        llm.Provider
+	ContextTokenBudget    int
+	ContextTokenBudgetFor func(context.Context) int
 }
 
 // WithLLMProviders attaches routed providers for low-risk subflows while the
@@ -111,6 +119,7 @@ func WithLLMProviders(providers EngineLLMProviders) Option {
 		e.postTurnProvider = providers.PostTurnState
 		e.choiceProvider = providers.ChoiceFallback
 		e.contextTokenBudget = providers.ContextTokenBudget
+		e.contextTokenBudgetFor = providers.ContextTokenBudgetFor
 	}
 }
 
@@ -449,6 +458,11 @@ func (e *Engine) autoSummarizeIfNeeded(ctx context.Context, campaignID uuid.UUID
 		parent := e.summaryContext
 		if parent == nil {
 			parent = context.Background()
+		}
+		// The summary must run on the same account's model provider as the
+		// turn: without the user, the provider gate refuses the call.
+		if userID, ok := auth.UserFromContext(ctx); ok {
+			parent = auth.WithUser(parent, userID)
 		}
 		bgCtx, cancel := context.WithTimeout(parent, 2*time.Minute)
 		defer cancel()

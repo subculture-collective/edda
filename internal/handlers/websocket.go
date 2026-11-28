@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"git.subcult.tv/subculture-collective/edda/internal/llm"
+	"git.subcult.tv/subculture-collective/edda/internal/logging"
 	"net/http"
 	"time"
 
@@ -190,10 +192,14 @@ func (h *ActionHandlers) HandleWebSocket(w http.ResponseWriter, r *http.Request)
 				envelope.Type = "error"
 				errMsg := "an internal error occurred"
 				if event.Err != nil {
-					h.Logger.Error("stream event error for campaign", "campaign_id", campaignID, "error", event.Err)
+					// A provider error can quote part of the account's API key.
+					h.Logger.Error("stream event error for campaign", "campaign_id", campaignID, "error", logging.Redact(event.Err.Error()))
 				}
 				if errors.Is(event.Err, engine.ErrActionIDConflict) || errors.Is(event.Err, engine.ErrTurnInProgress) || errors.Is(event.Err, engine.ErrPlayerCannotAct) {
 					errMsg = event.Err.Error()
+				}
+				if errors.Is(event.Err, llm.ErrProviderRequired) {
+					errMsg = llm.ProviderRequiredMessage(event.Err)
 				}
 				if errors.Is(event.Err, engine.ErrTurnRecoveryRequired) {
 					envelope.Payload, _ = json.Marshal(map[string]string{"error": event.Err.Error(), "action_id": engine.RecoveryActionID(event.Err)})

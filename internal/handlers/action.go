@@ -9,6 +9,9 @@ import (
 	"net/http"
 
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
+	"git.subcult.tv/subculture-collective/edda/internal/llm"
+	"git.subcult.tv/subculture-collective/edda/internal/llmaccess"
+	"git.subcult.tv/subculture-collective/edda/internal/logging"
 	"git.subcult.tv/subculture-collective/edda/pkg/api"
 )
 
@@ -40,13 +43,17 @@ func (h *ActionHandlers) ProcessAction(w http.ResponseWriter, r *http.Request) {
 	}
 	result, err := h.Engine.ProcessTurn(turnCtx, campaignID, req.Input)
 	if err != nil {
-		h.Logger.Error("process turn for campaign", "campaign_id", campaignID, "error", err)
+		h.Logger.Error("process turn for campaign", "campaign_id", campaignID, "error", logging.Redact(err.Error()))
 		if errors.Is(err, engine.ErrTurnRecoveryRequired) {
 			writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error(), "action_id": engine.RecoveryActionID(err)})
 			return
 		}
 		if errors.Is(err, engine.ErrTurnInProgress) || errors.Is(err, engine.ErrActionIDConflict) || errors.Is(err, engine.ErrPlayerCannotAct) {
 			writeError(w, http.StatusConflict, err.Error())
+			return
+		}
+		if errors.Is(err, llm.ErrProviderRequired) {
+			llmaccess.WriteProviderRequired(w, err)
 			return
 		}
 		if engine.IsLLMOutputError(err) {

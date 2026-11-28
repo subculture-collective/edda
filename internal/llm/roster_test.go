@@ -103,3 +103,15 @@ func TestRosterSkillsProfileWrapsProvider(t *testing.T) {
 		t.Fatalf("an empty skills folder should leave the provider unwrapped, got %T", roster.Provider(FlowGMTurn))
 	}
 }
+
+func TestRosterWithProviderNoneHasNoProviders(t *testing.T) {
+	roster, err := NewRoster(config.Config{LLM: config.LLMConfig{Provider: config.ProviderNone}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, flow := range []Flow{FlowDefault, FlowGMTurn, FlowSummary, FlowWorldgen} {
+		if roster.Provider(flow) != nil {
+			t.Fatalf("%s: provider = %v, want nil", flow, roster.Provider(flow))
+		}
+	}
+}

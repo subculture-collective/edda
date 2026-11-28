@@ -15,13 +15,13 @@ import (
 // stubQuerier is a minimal in-memory implementation of statedb.Querier used
 // for unit-testing the bootstrap package without a real database.
 type stubQuerier struct {
-	users           []statedb.User
-	campaigns       []statedb.Campaign
-	locations       []statedb.Location
-	createUserFn    func(ctx context.Context, name string) (statedb.User, error)
-	getUserByNameFn func(ctx context.Context, name string) (statedb.User, error)
-	createCampFn    func(ctx context.Context, arg statedb.CreateCampaignParams) (statedb.Campaign, error)
-	createLocFn     func(ctx context.Context, arg statedb.CreateLocationParams) (statedb.Location, error)
+	users              []statedb.User
+	campaigns          []statedb.Campaign
+	locations          []statedb.Location
+	createUserFn       func(ctx context.Context, name string) (statedb.User, error)
+	getBootstrapUserFn func(ctx context.Context, name string) (statedb.User, error)
+	createCampFn       func(ctx context.Context, arg statedb.CreateCampaignParams) (statedb.Campaign, error)
+	createLocFn        func(ctx context.Context, arg statedb.CreateLocationParams) (statedb.Location, error)
 }
 
 // Minimal implementations of statedb.Querier that the bootstrap package uses.
@@ -30,9 +30,9 @@ func (s *stubQuerier) ListUsers(ctx context.Context) ([]statedb.User, error) {
 	return s.users, nil
 }
 
-func (s *stubQuerier) GetUserByName(ctx context.Context, name string) (statedb.User, error) {
-	if s.getUserByNameFn != nil {
-		return s.getUserByNameFn(ctx, name)
+func (s *stubQuerier) GetBootstrapUser(ctx context.Context, name string) (statedb.User, error) {
+	if s.getBootstrapUserFn != nil {
+		return s.getBootstrapUserFn(ctx, name)
 	}
 	for _, u := range s.users {
 		if u.Name == name {
@@ -717,15 +717,15 @@ func TestRun_CreateUserError(t *testing.T) {
 	}
 }
 
-func TestRun_GetUserByNameNonNoRowsError(t *testing.T) {
+func TestRun_GetBootstrapUserNonNoRowsError(t *testing.T) {
 	q := &stubQuerier{
-		getUserByNameFn: func(_ context.Context, _ string) (statedb.User, error) {
+		getBootstrapUserFn: func(_ context.Context, _ string) (statedb.User, error) {
 			return statedb.User{}, errors.New("connection error")
 		},
 	}
 	_, err := bootstrap.Run(context.Background(), q)
 	if err == nil {
-		t.Fatal("expected error when GetUserByName fails with non-NoRows error")
+		t.Fatal("expected error when GetBootstrapUser fails with non-NoRows error")
 	}
 }
 
@@ -742,4 +742,12 @@ func TestRun_DoesNotCreateCampaignForNewUser(t *testing.T) {
 	if len(result.Campaigns) != 0 {
 		t.Fatalf("expected no campaigns for new user, got %d", len(result.Campaigns))
 	}
+}
+
+func (s *stubQuerier) GetUserByName(context.Context, string) (statedb.User, error) {
+	return statedb.User{}, errors.New("bootstrap must look up the bootstrap user, not any user by name")
+}
+
+func (s *stubQuerier) ListUserIDsByEmailFold(context.Context, string) ([]pgtype.UUID, error) {
+	return nil, nil
 }

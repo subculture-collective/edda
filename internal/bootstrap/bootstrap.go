@@ -29,8 +29,7 @@ type Result struct {
 }
 
 // Run ensures a default user exists in the database and returns all campaigns
-// currently owned by that user. If no user named DefaultUserName is found, it
-// creates one.
+// currently owned by that user. If no bootstrap user is found, it creates one.
 func Run(ctx context.Context, q statedb.Querier) (Result, error) {
 	user, err := findOrCreateUser(ctx, q, DefaultUserName)
 	if err != nil {
@@ -45,15 +44,16 @@ func Run(ctx context.Context, q statedb.Querier) (Result, error) {
 	return Result{User: user, Campaigns: campaigns}, nil
 }
 
-// findOrCreateUser returns the user matching name, or creates one.
-// It uses GetUserByName for efficiency rather than a full table scan.
+// findOrCreateUser returns the bootstrap user, or creates one. Only the oldest
+// row with this name and no email or password counts: a registered account
+// with the same display name is never the bootstrap user.
 func findOrCreateUser(ctx context.Context, q statedb.Querier, name string) (statedb.User, error) {
-	u, err := q.GetUserByName(ctx, name)
+	u, err := q.GetBootstrapUser(ctx, name)
 	if err == nil {
 		return u, nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
-		return statedb.User{}, fmt.Errorf("get user by name: %w", err)
+		return statedb.User{}, fmt.Errorf("get bootstrap user: %w", err)
 	}
 	return q.CreateUser(ctx, name)
 }

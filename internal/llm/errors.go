@@ -1,6 +1,7 @@
 package llm
 
 import (
+	"errors"
 	"fmt"
 	"time"
 )
@@ -111,3 +112,28 @@ func (e *ErrTransient) Error() string {
 }
 
 func (e *ErrTransient) Unwrap() error { return e.Err }
+
+// ErrProviderRequired means the account has no model provider it may use.
+// Owners use the server's providers; every other account must save its own.
+// Its message is safe to show to users.
+var ErrProviderRequired = errors.New("connect a model provider in Settings to use AI features")
+
+// ErrProviderKeyUnreadable means the account saved a provider key that the
+// server can no longer decrypt, for example after its secret key changed. It
+// wraps ErrProviderRequired, so callers treat it as "no provider", and its
+// message is safe to show to users.
+var ErrProviderKeyUnreadable error = providerRequiredError{"your saved model provider key can no longer be read; save your provider key again in Settings"}
+
+type providerRequiredError struct{ message string }
+
+func (e providerRequiredError) Error() string { return e.message }
+func (e providerRequiredError) Unwrap() error { return ErrProviderRequired }
+
+// ProviderRequiredMessage returns the user-facing message for an error that
+// wraps ErrProviderRequired.
+func ProviderRequiredMessage(err error) string {
+	if errors.Is(err, ErrProviderKeyUnreadable) {
+		return ErrProviderKeyUnreadable.Error()
+	}
+	return ErrProviderRequired.Error()
+}

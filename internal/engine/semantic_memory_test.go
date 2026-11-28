@@ -6,12 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -154,7 +156,7 @@ func TestSemanticMemoryNonOllamaGMRecordsAndRecallsOldFact(t *testing.T) {
 	provider := llm.NewClaudeClient(gmServer.URL, "gm-test-key", "fixture-gm")
 	cfg := independentMemoryConfig(embedServer.URL + "/broker")
 	logger := slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil))
-	opts, err := SemanticMemoryOptions(context.Background(), cfg, &memorySchemaStub{dimension: 3}, store, logger)
+	opts, err := SemanticMemoryOptions(context.Background(), cfg, &memorySchemaStub{dimension: 3}, store, logger, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -251,7 +253,7 @@ func TestSemanticMemoryStartupReportsDisabledAndInvalidSettings(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var logs bytes.Buffer
-			opts, err := SemanticMemoryOptions(context.Background(), tt.cfg, &tt.db, nil, slog.New(slog.NewTextHandler(&logs, nil)))
+			opts, err := SemanticMemoryOptions(context.Background(), tt.cfg, &tt.db, nil, slog.New(slog.NewTextHandler(&logs, nil)), nil)
 			if len(opts) != 0 {
 				t.Fatal("disabled or invalid memory must not attach partial capabilities")
 			}
@@ -284,7 +286,7 @@ func TestSemanticMemoryUnavailableDoesNotUndoFactOrBlockTurn(t *testing.T) {
 			campaignID := uuid.New()
 			store := &campaignMemoryStore{campaignID: campaignID}
 			var logs bytes.Buffer
-			opts, err := SemanticMemoryOptions(context.Background(), independentMemoryConfig(srv.URL), &memorySchemaStub{dimension: 3}, store, slog.New(slog.NewTextHandler(&logs, nil)))
+			opts, err := SemanticMemoryOptions(context.Background(), independentMemoryConfig(srv.URL), &memorySchemaStub{dimension: 3}, store, slog.New(slog.NewTextHandler(&logs, nil)), nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -315,3 +317,34 @@ func TestSemanticMemoryUnavailableDoesNotUndoFactOrBlockTurn(t *testing.T) {
 
 var _ memory.MemorySearchStore = (*campaignMemoryStore)(nil)
 var _ tools.MemoryStore = (*campaignMemoryStore)(nil)
+
+func TestSemanticMemoryGateRefusesBeforeTheEmbeddingEndpoint(t *testing.T) {
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits.Add(1)
+		_, _ = fmt.Fprint(w, `{"embeddings":[[1,0,0]]}`)
+	}))
+	defer srv.Close()
+	refused := errors.New("owners only")
+	opts, err := SemanticMemoryOptions(context.Background(), independentMemoryConfig(srv.URL), &memorySchemaStub{dimension: 3}, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), func(ctx context.Context) error {
+		if ctx.Value(gateTestKey{}) == "owner" {
+			return nil
+		}
+		return refused
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := &Engine{}
+	for _, opt := range opts {
+		opt(e)
+	}
+	if _, err := e.embedder.Embed(context.Background(), "a non-owner turn"); !errors.Is(err, refused) || hits.Load() != 0 {
+		t.Fatalf("non-owner embed: err = %v, endpoint hits = %d", err, hits.Load())
+	}
+	if _, err := e.embedder.Embed(context.WithValue(context.Background(), gateTestKey{}, "owner"), "an owner turn"); err != nil || hits.Load() != 1 {
+		t.Fatalf("owner embed: err = %v, endpoint hits = %d", err, hits.Load())
+	}
+}
+
+type gateTestKey struct{}

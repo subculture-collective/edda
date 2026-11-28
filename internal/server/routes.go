@@ -18,6 +18,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/handlers"
 	"git.subcult.tv/subculture-collective/edda/internal/journal"
 	"git.subcult.tv/subculture-collective/edda/internal/llm"
+	"git.subcult.tv/subculture-collective/edda/internal/llmaccess"
 	"git.subcult.tv/subculture-collective/edda/internal/logging"
 	"git.subcult.tv/subculture-collective/edda/internal/saves"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
@@ -30,6 +31,17 @@ func NewRouterWithProvider(logger logging.Logger, gameEngine engine.GameEngine, 
 // NewRouterWithProviders routes world creation and journal summaries independently
 // of other startup requests. A missing workflow provider uses the default.
 func NewRouterWithProviders(logger logging.Logger, gameEngine engine.GameEngine, queries statedb.Querier, provider, worldgenProvider, summaryProvider llm.Provider, pool *pgxpool.Pool, defaultUserID uuid.UUID, cfg config.Config, saveStore *saves.Store) http.Handler {
+	return newRouter(logger, gameEngine, queries, provider, worldgenProvider, summaryProvider, pool, defaultUserID, cfg, saveStore, nil)
+}
+
+// NewRouterWithAccess is the production router: every model call resolves its
+// provider from the signed-in account through access, routes that need a model
+// refuse accounts without one, and /me/llm-provider manages the account's own.
+func NewRouterWithAccess(logger logging.Logger, gameEngine engine.GameEngine, queries statedb.Querier, access *llmaccess.API, pool *pgxpool.Pool, defaultUserID uuid.UUID, cfg config.Config, saveStore *saves.Store) http.Handler {
+	return newRouter(logger, gameEngine, queries, access.Resolver.Provider(llm.FlowDefault), access.Resolver.Provider(llm.FlowWorldgen), access.Resolver.Provider(llm.FlowSummary), pool, defaultUserID, cfg, saveStore, access)
+}
+
+func newRouter(logger logging.Logger, gameEngine engine.GameEngine, queries statedb.Querier, provider, worldgenProvider, summaryProvider llm.Provider, pool *pgxpool.Pool, defaultUserID uuid.UUID, cfg config.Config, saveStore *saves.Store, access *llmaccess.API) http.Handler {
 	if worldgenProvider == nil {
 		worldgenProvider = provider
 	}
@@ -62,11 +74,17 @@ func NewRouterWithProviders(logger logging.Logger, gameEngine engine.GameEngine,
 	actionH := &handlers.ActionHandlers{Engine: gameEngine, Queries: queries, Provider: provider, Logger: handlerLogger, TurnTimeout: cfg.LLM.Ollama.RequestTimeout()}
 	startupH := handlers.NewStartupHandlers(provider, queries, handlerLogger, pool)
 	startupH.WorldgenProvider = worldgenProvider
-	registerAPIRoutes(logger, r, campaignH, charH, worldH, actionH, startupH, pool, defaultUserID, cfg, saveStore, summaryProvider)
+	registerAPIRoutes(logger, r, campaignH, charH, worldH, actionH, startupH, pool, defaultUserID, cfg, saveStore, summaryProvider, access)
 	return r
 }
 
-func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.CampaignHandlers, charH *handlers.CharacterHandlers, worldH *handlers.WorldHandlers, actionH *handlers.ActionHandlers, startupH *handlers.StartupHandlers, pool *pgxpool.Pool, defaultUserID uuid.UUID, cfg config.Config, saveStore *saves.Store, provider llm.Provider) {
+func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.CampaignHandlers, charH *handlers.CharacterHandlers, worldH *handlers.WorldHandlers, actionH *handlers.ActionHandlers, startupH *handlers.StartupHandlers, pool *pgxpool.Pool, defaultUserID uuid.UUID, cfg config.Config, saveStore *saves.Store, provider llm.Provider, access *llmaccess.API) {
+	// needsModel guards routes that call a model, so an account without a
+	// provider gets "connect a model provider" instead of a model error.
+	needsModel := func(next http.Handler) http.Handler { return next }
+	if access != nil {
+		needsModel = access.RequireProvider
+	}
 	var authMW auth.AuthMiddleware
 	// One instance per server: tickets and open sockets are tracked in memory.
 	wsSessions := auth.NewWebSocketSessions()
@@ -84,7 +102,8 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 		r.Route("/v1", func(r chi.Router) {
 			if cfg.Server.JWTSecret != "" {
 				r.Route("/auth", func(r chi.Router) {
-					authH := auth.NewAuthHandlers(auth.NewDBAuthQuerier(pool), campaignH.Queries, wsSessions, cfg.Server.JWTSecret)
+					authH := auth.NewAuthHandlers(auth.NewDBAuthQuerier(pool), campaignH.Queries, wsSessions, cfg.Server.JWTSecret).
+						WithReservedEmails(cfg.Server.OwnerEmails)
 					if cfg.Server.AllowRegistration {
 						r.Post("/register", authH.Register)
 					} else {
@@ -103,10 +122,14 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 					r.Get("/auth/me", authH.Me)
 					r.Post("/auth/ws-ticket", wsSessions.IssueTicket)
 				}
+				if access != nil {
+					access.Routes(r)
+				}
 				r.Route("/campaigns", func(r chi.Router) {
 					r.Get("/", campaignH.ListCampaigns)
 					r.Post("/", campaignH.CreateCampaign)
 					r.Route("/start", func(r chi.Router) {
+						r.Use(needsModel)
 						r.Post("/campaign-interview", startupH.StartCampaignInterview)
 						r.Post("/campaign-interview/{sessionID}", startupH.StepCampaignInterview)
 						r.Post("/proposals", startupH.GenerateCampaignProposals)
@@ -151,8 +174,8 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 						r.Get("/codex/beliefs", worldH.ListKnownBeliefSystems)
 						r.Get("/codex/economies", worldH.ListKnownEconomicSystems)
 						r.Get("/map", worldH.GetMapData)
-						r.Post("/action", actionH.ProcessAction)
-						r.Post("/action/confirm", actionH.ConfirmAction)
+						r.With(needsModel).Post("/action", actionH.ProcessAction)
+						r.With(needsModel).Post("/action/confirm", actionH.ConfirmAction)
 						r.Get("/action", actionH.GetActionReceipt)
 						r.Get("/ws", actionH.HandleWebSocket)
 						savesH := saves.NewHandlers(saveStore)
@@ -169,13 +192,13 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 						journalH := journal.NewHandlersWithSummarizer(journalStore, journal.NewSummarizer(provider, journalStore))
 						r.Route("/journal", func(r chi.Router) {
 							r.Get("/chapters", journalH.ListChapters)
-							r.Post("/chapters", journalH.GenerateChapter)
+							r.With(needsModel).Post("/chapters", journalH.GenerateChapter)
 							r.Get("/reminder", journalH.GetReturnReminder)
 							r.Get("/summaries", journalH.ListSummaries)
 							r.Get("/entries", journalH.ListEntries)
 							r.Post("/entries", journalH.CreateEntry)
 							r.Delete("/entries/{eid}", journalH.DeleteEntry)
-							r.Post("/summarize", journalH.Summarize)
+							r.With(needsModel).Post("/summarize", journalH.Summarize)
 						})
 					})
 				})

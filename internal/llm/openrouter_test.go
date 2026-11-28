@@ -103,3 +103,13 @@ func TestOpenRouterOmitsFallbackFieldsWhenUnset(t *testing.T) {
 		t.Fatalf("reasoning sent without effort: %v", body["reasoning"])
 	}
 }
+
+func TestOpenAIClientUsesTheOpenAIEndpoint(t *testing.T) {
+	c := NewOpenAIClient("sk-fake", "")
+	if c.chatURL() != openAIChatURL || c.model != defaultOpenAIModel {
+		t.Fatalf("chat URL = %q, model = %q", c.chatURL(), c.model)
+	}
+	if NewOpenRouterClient("sk-fake", "").chatURL() != defaultOpenRouterBaseURL+openRouterChatPath {
+		t.Fatal("the OpenRouter endpoint changed")
+	}
+}

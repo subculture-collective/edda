@@ -2,13 +2,15 @@ package engine
 
 import (
 	"context"
+
+	"git.subcult.tv/subculture-collective/edda/internal/assembly"
 )
 
 // assembleStage builds the LLM message array and filters available tools
 // based on the current game phase and state.
 func (e *Engine) assembleStage() Stage {
 	return func(ctx context.Context, tc *TurnContext) error {
-		tc.Messages = e.assembler.AssembleContext(tc.State, tc.RecentLogs, tc.PlayerInput, tc.Memories...)
+		tc.Messages = e.assemblerFor(ctx).AssembleContext(tc.State, tc.RecentLogs, tc.PlayerInput, tc.Memories...)
 
 		tc.AllTools = e.assembler.Tools()
 		tc.FilteredTools = tc.AllTools
@@ -29,4 +31,13 @@ func (e *Engine) assembleStage() Stage {
 		)
 		return nil
 	}
+}
+
+// assemblerFor returns the context assembler for ctx's request, with the
+// request's own token budget when it has one.
+func (e *Engine) assemblerFor(ctx context.Context) *assembly.ContextAssembler {
+	if e.contextTokenBudgetFor == nil {
+		return e.assembler
+	}
+	return e.assembler.WithTokenBudget(e.contextTokenBudgetFor(ctx))
 }

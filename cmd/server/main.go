@@ -12,12 +12,14 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"git.subcult.tv/subculture-collective/edda/internal/bootstrap"
 	"git.subcult.tv/subculture-collective/edda/internal/config"
 	"git.subcult.tv/subculture-collective/edda/internal/db"
 	"git.subcult.tv/subculture-collective/edda/internal/llm"
+	"git.subcult.tv/subculture-collective/edda/internal/llmaccess"
 	"git.subcult.tv/subculture-collective/edda/internal/logging"
 	"git.subcult.tv/subculture-collective/edda/internal/saves"
 	serverroutes "git.subcult.tv/subculture-collective/edda/internal/server"
@@ -85,16 +87,20 @@ func run(args []string) int {
 		logger.Error("create llm roster", "error", err)
 		return 1
 	}
-	provider := roster.Provider(llm.FlowDefault)
+	access, err := newProviderAccess(ctx, cfg, pool, queries, defaultUserID, roster)
+	if err != nil {
+		logger.Error("configure model provider access", "error", err)
+		return 1
+	}
 
 	saveStore := saves.NewStore(pool)
 
-	gameEngine, err := newAPIEngine(ctx, pool, cfg, roster, saveStore)
+	gameEngine, err := newAPIEngine(ctx, pool, cfg, roster, access.Resolver, saveStore)
 	if err != nil {
 		logger.Error("create engine", "error", err)
 		return 1
 	}
-	router := serverroutes.NewRouterWithProviders(logger, gameEngine, queries, provider, roster.Provider(llm.FlowWorldgen), roster.Provider(llm.FlowSummary), pool, defaultUserID, cfg, saveStore)
+	router := serverroutes.NewRouterWithAccess(logger, gameEngine, queries, access, pool, defaultUserID, cfg, saveStore)
 
 	addr := fmt.Sprintf(":%d", cfg.Server.Port)
 	server := &http.Server{
@@ -135,6 +141,42 @@ func run(args []string) int {
 
 	logger.Info("server shutdown complete")
 	return 0
+}
+
+// newProviderAccess builds the per-account provider resolver: owners use
+// roster, everyone else their own saved provider.
+func newProviderAccess(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, queries *statedb.Queries, bootstrapUser uuid.UUID, roster *llm.Roster) (*llmaccess.API, error) {
+	logger := slog.Default().WithGroup("llmaccess")
+	owners, err := llmaccess.ResolveOwners(ctx, cfg.Server, bootstrapUser, ownerEmailLookup(queries), logger)
+	if err != nil {
+		return nil, fmt.Errorf("resolve owners: %w", err)
+	}
+	keys, err := llmaccess.NewKeyring(cfg.Server.SecretKey, cfg.Server.PreviousSecretKeys)
+	if err != nil {
+		return nil, err
+	}
+	store := llmaccess.NewStore(pool, keys)
+	if keys == nil {
+		logger.Warn("server.secretkey is not set: accounts other than the owners cannot save a model provider")
+	} else if rewritten, failed, err := store.Reencrypt(ctx); err != nil {
+		return nil, fmt.Errorf("re-encrypt saved provider keys: %w", err)
+	} else if rewritten > 0 || failed > 0 {
+		logger.Info("re-encrypted saved provider keys with the current server key", "rewritten", rewritten, "unreadable", failed)
+	}
+	logger.Info("model provider access configured", "owners", owners.Len(), "server_provider", cfg.LLM.Provider)
+	return &llmaccess.API{Resolver: llmaccess.NewResolver(owners, roster, store, nil).WithUserContextTokenBudget(cfg.Server.UserContextTokenBudget), Store: store, Logger: logger}, nil
+}
+
+// ownerEmailLookup matches owner emails to accounts, ignoring letter case.
+func ownerEmailLookup(queries *statedb.Queries) llmaccess.EmailLookup {
+	return func(ctx context.Context, email string) ([]uuid.UUID, error) {
+		rows, err := queries.ListUserIDsByEmailFold(ctx, email)
+		ids := make([]uuid.UUID, len(rows))
+		for i, row := range rows {
+			ids[i] = uuid.UUID(row.Bytes)
+		}
+		return ids, err
+	}
 }
 
 func logStartup(logger logging.Logger, addr string, cfg config.Config) {

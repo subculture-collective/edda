@@ -11,27 +11,32 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/journal"
 	"git.subcult.tv/subculture-collective/edda/internal/llm"
+	"git.subcult.tv/subculture-collective/edda/internal/llmaccess"
 	"git.subcult.tv/subculture-collective/edda/internal/saves"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 )
 
 // newAPIEngine keeps the API startup wiring shared with its integration checks.
-func newAPIEngine(ctx context.Context, pool *pgxpool.Pool, cfg config.Config, roster *llm.Roster, saveStore *saves.Store) (*engine.Engine, error) {
+// Every model call goes through resolver, which serves the server's roster to
+// owners only.
+func newAPIEngine(ctx context.Context, pool *pgxpool.Pool, cfg config.Config, roster *llm.Roster, resolver *llmaccess.Resolver, saveStore *saves.Store) (*engine.Engine, error) {
 	opts := []engine.Option{
 		engine.WithLogger(slog.Default().WithGroup("engine")),
 		engine.WithSaveStore(saveStore),
-		engine.WithSummarizer(journal.NewSummarizer(roster.Provider(llm.FlowSummary), journal.NewStore(pool))),
+		engine.WithSummarizer(journal.NewSummarizer(resolver.Provider(llm.FlowSummary), journal.NewStore(pool))),
 		engine.WithSummaryContext(ctx),
 		engine.WithLLMProviders(engine.EngineLLMProviders{
-			PostTurnState:      roster.Provider(llm.FlowPostTurnState),
-			ChoiceFallback:     roster.Provider(llm.FlowChoiceFallback),
+			PostTurnState:      resolver.Provider(llm.FlowPostTurnState),
+			ChoiceFallback:     resolver.Provider(llm.FlowChoiceFallback),
 			ContextTokenBudget: roster.Info(llm.FlowGMTurn).ContextTokenBudget,
+			// Other accounts' turns use their own provider's budget.
+			ContextTokenBudgetFor: resolver.ContextTokenBudget,
 		}),
 	}
-	memoryOpts, err := engine.SemanticMemoryOptions(ctx, cfg.LLM, pool, statedb.New(pool), slog.Default().WithGroup("memory"))
+	memoryOpts, err := engine.SemanticMemoryOptions(ctx, cfg.LLM, pool, statedb.New(pool), slog.Default().WithGroup("memory"), resolver.RequireOwner)
 	if err != nil {
 		return nil, fmt.Errorf("configure semantic campaign memory: %w", err)
 	}
 	opts = append(opts, memoryOpts...)
-	return engine.New(pool, roster.Provider(llm.FlowGMTurn), cfg.LLM, opts...)
+	return engine.New(pool, resolver.Provider(llm.FlowGMTurn), cfg.LLM, opts...)
 }
