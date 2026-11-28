@@ -43,13 +43,15 @@ type Engine struct {
 	postTurnProvider   llm.Provider
 	choiceProvider     llm.Provider
 	contextTokenBudget int
-	tier3              *assembly.Tier3Retriever
-	toolFilter         ToolFilter
-	embedder           tools.Embedder
-	searcher           tools.SearchMemorySearcher
-	saveStore          *saves.Store
-	summarizer         *journal.Summarizer
-	summaryContext     context.Context
+	// contextTokenBudgetFor overrides the assembler's budget per request.
+	contextTokenBudgetFor func(context.Context) int
+	tier3                 *assembly.Tier3Retriever
+	toolFilter            ToolFilter
+	embedder              tools.Embedder
+	searcher              tools.SearchMemorySearcher
+	saveStore             *saves.Store
+	summarizer            *journal.Summarizer
+	summaryContext        context.Context
 }
 
 const recentTurnLimit = 10
@@ -99,10 +101,15 @@ func WithLogger(l *slog.Logger) Option {
 
 // EngineLLMProviders contains optional routed providers for specific engine
 // flows. Nil fields fall back to the main turn provider.
+//
+// ContextTokenBudgetFor, when set, returns the context token budget for one
+// request, such as the budget of the account's own provider; zero keeps
+// ContextTokenBudget.
 type EngineLLMProviders struct {
-	PostTurnState      llm.Provider
-	ChoiceFallback     llm.Provider
-	ContextTokenBudget int
+	PostTurnState         llm.Provider
+	ChoiceFallback        llm.Provider
+	ContextTokenBudget    int
+	ContextTokenBudgetFor func(context.Context) int
 }
 
 // WithLLMProviders attaches routed providers for low-risk subflows while the
@@ -112,6 +119,7 @@ func WithLLMProviders(providers EngineLLMProviders) Option {
 		e.postTurnProvider = providers.PostTurnState
 		e.choiceProvider = providers.ChoiceFallback
 		e.contextTokenBudget = providers.ContextTokenBudget
+		e.contextTokenBudgetFor = providers.ContextTokenBudgetFor
 	}
 }
 

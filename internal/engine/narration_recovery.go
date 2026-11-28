@@ -44,7 +44,7 @@ func (e *Engine) recoverNarration(ctx context.Context, tc *TurnContext, a stored
 		if err := e.claimNarrationAttempt(ctx, a.id); err != nil {
 			return &recoveryError{id: a.id, cause: err}
 		}
-		messages := e.assembler.AssembleContext(tc.State, tc.RecentLogs, tc.PlayerInput)
+		messages := e.assemblerFor(ctx).AssembleContext(tc.State, tc.RecentLogs, tc.PlayerInput)
 		receipts, err := marshalAppliedToolCalls(tc.Applied)
 		if err != nil {
 			return &recoveryError{id: a.id, cause: err}

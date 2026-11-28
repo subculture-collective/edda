@@ -29,6 +29,9 @@ type Resolver struct {
 	store  *Store
 	build  BuildFunc
 
+	// userBudget, when above zero, replaces DefaultContextTokenBudgets.
+	userBudget int
+
 	mu    sync.Mutex
 	cache map[uuid.UUID]cachedProvider
 }
@@ -47,6 +50,36 @@ func NewResolver(owners Owners, server ServerProviders, store *Store, build Buil
 		build = BuildUserProvider
 	}
 	return &Resolver{owners: owners, server: server, store: store, build: build, cache: map[uuid.UUID]cachedProvider{}}
+}
+
+// WithUserContextTokenBudget makes budget the context token budget for every
+// request on a user's saved provider; zero or less keeps the per-provider
+// defaults.
+func (r *Resolver) WithUserContextTokenBudget(budget int) *Resolver {
+	r.userBudget = budget
+	return r
+}
+
+// ContextTokenBudget returns the context token budget for the context's
+// request: zero for an owner or a request without a user, which keeps the
+// server model's budget, and the saved provider's budget for anyone else, so
+// another account never gets the server model's budget.
+func (r *Resolver) ContextTokenBudget(ctx context.Context) int {
+	userID, ok := auth.UserFromContext(ctx)
+	if !ok || r.owners.Contains(userID) {
+		return 0
+	}
+	if r.userBudget > 0 {
+		return r.userBudget
+	}
+	if r.store == nil {
+		return fallbackContextTokenBudget
+	}
+	saved, found, err := r.store.Get(ctx, userID)
+	if err == nil && found && DefaultContextTokenBudgets[saved.Provider] > 0 {
+		return DefaultContextTokenBudgets[saved.Provider]
+	}
+	return fallbackContextTokenBudget
 }
 
 // Provider returns a provider for flow that resolves the account on every
@@ -178,6 +211,19 @@ var DefaultModels = map[string]string{
 	ProviderOpenRouter: "openai/gpt-4o-mini",
 	ProviderOpenAI:     "gpt-4o-mini",
 }
+
+// DefaultContextTokenBudgets is the context token budget for requests on a
+// user's saved provider, by provider. It is deliberately conservative: the
+// user pays for every token, and the server model's budget may be far larger.
+var DefaultContextTokenBudgets = map[string]int{
+	ProviderClaude:     8000,
+	ProviderOpenRouter: 8000,
+	ProviderOpenAI:     8000,
+}
+
+// fallbackContextTokenBudget applies to a user's request whose provider has no
+// entry in DefaultContextTokenBudgets or could not be read.
+const fallbackContextTokenBudget = 8000
 
 // BuildUserProvider builds a user's provider. It has no fallback provider: a
 // failed call is never retried on anyone else's credentials.

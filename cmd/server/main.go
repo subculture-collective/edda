@@ -164,7 +164,7 @@ func newProviderAccess(ctx context.Context, cfg config.Config, pool *pgxpool.Poo
 		logger.Info("re-encrypted saved provider keys with the current server key", "rewritten", rewritten, "unreadable", failed)
 	}
 	logger.Info("model provider access configured", "owners", owners.Len(), "server_provider", cfg.LLM.Provider)
-	return &llmaccess.API{Resolver: llmaccess.NewResolver(owners, roster, store, nil), Store: store, Logger: logger}, nil
+	return &llmaccess.API{Resolver: llmaccess.NewResolver(owners, roster, store, nil).WithUserContextTokenBudget(cfg.Server.UserContextTokenBudget), Store: store, Logger: logger}, nil
 }
 
 // ownerEmailLookup matches owner emails to accounts, ignoring letter case.

@@ -68,6 +68,17 @@ func NewContextAssembler(tools ToolLister, opts ...Option) *ContextAssembler {
 	return &ContextAssembler{tools: tools, config: cfg}
 }
 
+// WithTokenBudget returns a copy of a that enforces maxTokens instead of its
+// own budget. A budget of zero or less returns a unchanged.
+func (a *ContextAssembler) WithTokenBudget(maxTokens int) *ContextAssembler {
+	if maxTokens <= 0 {
+		return a
+	}
+	c := *a
+	c.config.maxTokenBudget = maxTokens
+	return &c
+}
+
 // AssembleContext constructs the ordered message array for an LLM call.
 //
 // The resulting slice contains:

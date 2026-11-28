@@ -29,6 +29,8 @@ func newAPIEngine(ctx context.Context, pool *pgxpool.Pool, cfg config.Config, ro
 			PostTurnState:      resolver.Provider(llm.FlowPostTurnState),
 			ChoiceFallback:     resolver.Provider(llm.FlowChoiceFallback),
 			ContextTokenBudget: roster.Info(llm.FlowGMTurn).ContextTokenBudget,
+			// Other accounts' turns use their own provider's budget.
+			ContextTokenBudgetFor: resolver.ContextTokenBudget,
 		}),
 	}
 	memoryOpts, err := engine.SemanticMemoryOptions(ctx, cfg.LLM, pool, statedb.New(pool), slog.Default().WithGroup("memory"), resolver.RequireOwner)

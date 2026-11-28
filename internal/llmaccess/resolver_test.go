@@ -351,3 +351,23 @@ func TestBuildUserProviderHasNoServerFallback(t *testing.T) {
 		t.Fatal("an empty key built a provider")
 	}
 }
+
+func TestContextTokenBudgetFollowsTheResolvedProvider(t *testing.T) {
+	f := newFixture(t)
+	if got := f.resolver.ContextTokenBudget(auth.WithUser(context.Background(), f.owner)); got != 0 {
+		t.Fatalf("owner budget = %d, want 0 (the server model's)", got)
+	}
+	if got := f.resolver.ContextTokenBudget(context.Background()); got != 0 {
+		t.Fatalf("no-user budget = %d", got)
+	}
+	other := auth.WithUser(context.Background(), f.other)
+	if _, err := f.store.Save(other, f.other, ProviderOpenAI, "", []byte("sk-fake-budget"), ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.resolver.ContextTokenBudget(other); got != DefaultContextTokenBudgets[ProviderOpenAI] {
+		t.Fatalf("BYOK budget = %d", got)
+	}
+	if got := f.resolver.WithUserContextTokenBudget(3000).ContextTokenBudget(other); got != 3000 {
+		t.Fatalf("configured BYOK budget = %d", got)
+	}
+}

@@ -202,6 +202,11 @@ type ServerConfig struct {
 	OwnerEmails        []string `koanf:"owneremails"`
 	SecretKey          string   `koanf:"secretkey"`
 	PreviousSecretKeys []string `koanf:"previoussecretkeys"`
+	// UserContextTokenBudget, when above zero, is the context token budget for
+	// every request on an account's own provider. Zero uses each provider's
+	// default (llmaccess.DefaultContextTokenBudgets). The server model's
+	// budget never applies to those requests: the account pays for them.
+	UserContextTokenBudget int `koanf:"usercontexttokenbudget"`
 }
 
 // Config is the top-level configuration, composed of per-concern slices.

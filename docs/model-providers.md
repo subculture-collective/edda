@@ -55,6 +55,11 @@ endpoint returns a saved key. `DELETE /api/v1/me/llm-provider` removes it.
 Owner accounts cannot save a provider (HTTP 409); they always use the server's.
 A saved provider has no fallback: a failed call is not retried elsewhere.
 
+Turns on a saved provider assemble context to that provider's budget, 8,000
+tokens by default, never to the server model's budget: the account pays for
+those tokens. `EDDA_SERVER_USERCONTEXTTOKENBUDGET` sets one budget for every
+saved provider.
+
 ## Encryption at rest
 
 Saved keys are encrypted with AES-256-GCM under `EDDA_SERVER_SECRETKEY`
@@ -71,8 +76,8 @@ To rotate the key:
    and logs how many it rewrote.
 3. Remove the old key from `EDDA_SERVER_PREVIOUSSECRETKEYS` and restart.
 
-Losing every key that wrote a row makes that row unreadable: the account gets an
-error and must save its key again.
+Losing every key that wrote a row makes that row unreadable: model routes answer
+HTTP 428 asking the account to save its provider key again.
 
 ## Default server provider
 
