@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"encoding/json"
+	"errors"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
@@ -91,7 +92,7 @@ func (e *Engine) PreviewCounterspell(ctx context.Context, campaignID uuid.UUID, 
 	var actorID uuid.UUID
 	var attempt string
 	err := e.baseDB.QueryRow(ctx, `SELECT p.id,p.stats#>>'{srd521,casting,pending_cast,id}' FROM player_characters p JOIN campaigns c ON c.id=p.campaign_id WHERE c.id=$1 AND p.user_id=c.created_by AND p.status='active' AND p.stats#>'{srd521,casting,pending_cast}' IS NOT NULL ORDER BY p.id LIMIT 1`, campaignID).Scan(&actorID, &attempt)
-	if err == pgx.ErrNoRows || kind == "" {
+	if errors.Is(err, pgx.ErrNoRows) || kind == "" {
 		return &game.ActionPreview{Reason: "No casting attempt is pending."}, nil
 	}
 	if err != nil {
