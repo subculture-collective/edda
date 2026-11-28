@@ -3,6 +3,7 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/bootstrap"
 	"git.subcult.tv/subculture-collective/edda/internal/config"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/llm"
 	"git.subcult.tv/subculture-collective/edda/internal/logging"
@@ -153,6 +155,26 @@ func (l Launcher) logger() *slog.Logger {
 	return slog.Default().WithGroup("launcher")
 }
 
+// failure logs err and returns the text to show for it. An error can name hosts,
+// tables and credentials, so the screen only says what failed and where the
+// detail is.
+func (l Launcher) failure(what string, err error, keyvals ...any) string {
+	l.logger().Error(what, append(keyvals, "error", logging.Redact(err.Error()))...)
+	return what + ". " + campaign.LogHint
+}
+
+// renameFailure is failure for a rename, whose refusals the player may see.
+func (l Launcher) renameFailure(c statedb.Campaign, err error) string {
+	const what = "Rename character failed"
+	text := l.failure(what, err, "campaign_id", dbutil.FromPgtype(c.ID))
+	for _, refusal := range []error{domain.ErrCharacterNameRequired, world.ErrCharacterNotFound} {
+		if errors.Is(err, refusal) {
+			return what + ": " + refusal.Error()
+		}
+	}
+	return text
+}
+
 // Init implements tea.Model.
 func (l Launcher) Init() tea.Cmd {
 	return tea.Batch(l.spinner.Tick, l.runBootstrap())
@@ -198,7 +220,7 @@ func (l Launcher) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case bootstrapDoneMsg:
 		if msg.err != nil {
-			l.errMsg = fmt.Sprintf("Bootstrap failed: %v", msg.err)
+			l.errMsg = l.failure("Bootstrap failed", msg.err)
 			l.state = launcherLoading
 			l.view = nil
 			return l, nil
@@ -248,7 +270,7 @@ func (l Launcher) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case campaignNamedMsg:
 		if msg.err != nil {
-			l.errMsg = fmt.Sprintf("Generate campaign name failed: %v", msg.err)
+			l.errMsg = l.failure("Generate campaign name failed", msg.err)
 			method := campaign.NewMethodModel()
 			return l.activateView(launcherChooseMethod, &method)
 		}
@@ -273,14 +295,12 @@ func (l Launcher) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// The attributes view shows this error itself, where it can scroll.
 			// A launcher banner would print it a second time.
 			l.errMsg = ""
-			l.logger().Error("campaign proposal generation failed",
+			text := l.failure("Generate proposals failed", msg.err,
 				"genre", l.proposalAttrs.Genre,
 				"setting_style", l.proposalAttrs.SettingStyle,
 				"tone", l.proposalAttrs.Tone,
-				"error", msg.err,
 			)
-			attrs := campaign.NewAttributesModelWithState(l.proposalAttrs.Genre, l.proposalAttrs.SettingStyle, l.proposalAttrs.Tone,
-				fmt.Sprintf("Generate proposals failed: %v", msg.err))
+			attrs := campaign.NewAttributesModelWithState(l.proposalAttrs.Genre, l.proposalAttrs.SettingStyle, l.proposalAttrs.Tone, text)
 			return l.activateView(launcherAttributes, &attrs)
 		}
 		l.errMsg = ""
@@ -363,14 +383,14 @@ func (l Launcher) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return l, tea.Batch(l.spinner.Tick, l.runLoadCampaign(msg.Result.Campaign))
 
 	case campaign.WorldErrorMsg:
-		return l.reloadPicker(fmt.Sprintf("World building failed: %v", msg.Err))
+		return l.reloadPicker(l.failure("World building failed", msg.Err, "campaign", l.campaignName))
 
 	case campaign.BackMsg:
 		return l.handleBack()
 
 	case campaignLoadedMsg:
 		if msg.err != nil {
-			return l.reloadPicker(fmt.Sprintf("Load campaign failed: %v", msg.err))
+			return l.reloadPicker(l.failure("Load campaign failed", msg.err, "campaign_id", dbutil.FromPgtype(msg.c.ID)))
 		}
 		if msg.unnamed != nil {
 			l.errMsg = ""
@@ -390,8 +410,7 @@ func (l Launcher) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case characterRenameDoneMsg:
 		if msg.err != nil {
-			l.logger().Error("character rename failed", "campaign_id", dbutil.FromPgtype(msg.c.ID), "error", msg.err)
-			return l.reloadPicker(fmt.Sprintf("Rename character failed: %v", msg.err))
+			return l.reloadPicker(l.renameFailure(msg.c, msg.err))
 		}
 		// Loading again finds any other unnamed character.
 		return l, l.runLoadCampaign(msg.c)
@@ -690,7 +709,7 @@ func (l Launcher) runLoadCampaign(c statedb.Campaign) tea.Cmd {
 		unnamed, err := world.UnnamedCharacter(ctx, queries, c.ID)
 		if err != nil {
 			// The check only offers a repair, so its failure does not block play.
-			logger.Warn("unnamed character check failed", "campaign_id", dbutil.FromPgtype(c.ID), "error", err)
+			logger.Warn("unnamed character check failed", "campaign_id", dbutil.FromPgtype(c.ID), "error", logging.Redact(err.Error()))
 		}
 		return campaignLoadedMsg{c: c, unnamed: unnamed}
 	}

@@ -160,7 +160,7 @@ func TestRenamePromptCanBeLeftAndReportsAFailedSave(t *testing.T) {
 		m, _ = m.Update(typed("Mara"))
 		m = sendUntilApp(t, m, key(tea.KeyEnter))
 		l, ok := m.(Launcher)
-		if !ok || !strings.Contains(l.errMsg, "write refused") {
+		if !ok || !strings.HasPrefix(l.errMsg, "Rename character failed.") || strings.Contains(l.errMsg, "write refused") {
 			t.Fatalf("want the save error on the campaign list:\n%s", m.View())
 		}
 	})

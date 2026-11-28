@@ -334,9 +334,9 @@ func TestLayout_LongLauncherTextScrolls(t *testing.T) {
 		})
 
 		t.Run(fmt.Sprintf("%dx%d/attributes after failed proposals", size.width, size.height), func(t *testing.T) {
-			err := errors.New(longField("") + longField("ERROREND"))
-			next, _ := newLauncher(t).Update(proposalsGeneratedMsg{err: err})
-			assertScrollsTo(t, next.(Launcher), size.width, size.height,
+			v := campaign.NewAttributesModelWithState("", "", "", "Generate proposals failed. "+longField("")+longField("ERROREND"))
+			l, _ := newLauncher(t).activateView(launcherAttributes, &v)
+			assertScrollsTo(t, l, size.width, size.height,
 				[]string{"Campaign Attributes", "Genre", "Fantasy", "Steampunk"},
 				[]string{"Generate proposals failed", "ERROREND"})
 		})
@@ -390,28 +390,38 @@ func typed(text string) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes
 var shortSizes = []struct{ width, height int }{{80, 24}, {80, 16}}
 
 func TestLayout_LongLauncherErrorsAreCapped(t *testing.T) {
-	err := errors.New("ERRORSTART " + longField("") + longField("") + longField("ERROREND"))
+	long := "ERRORSTART " + longField("") + longField("") + longField("ERROREND")
 	user := bootstrapDoneMsg{result: bootstrap.Result{Campaigns: []statedb.Campaign{makeTestCampaign(1, "Saved Campaign")}}}
 
+	// The launcher's own failures are short fixed messages, so the long text
+	// goes straight to what shows them. A narrow or short terminal still cuts.
 	failures := []struct {
 		name  string
-		msgs  []tea.Msg
+		open  func(Launcher) tea.Model
 		below []string // text from the view under the banner
 	}{
-		{"bootstrap", []tea.Msg{bootstrapDoneMsg{err: err}}, nil},
-		{"world build", []tea.Msg{campaign.WorldErrorMsg{Err: err}, user}, []string{"Select Campaign", "Saved Campaign"}},
-		{"load campaign", []tea.Msg{campaignLoadedMsg{err: err}, user}, []string{"Select Campaign", "Saved Campaign"}},
-		{"campaign name", []tea.Msg{campaignNamedMsg{err: err}}, []string{"How would you like", "Describe Your World"}},
+		{"no view", func(l Launcher) tea.Model {
+			l.errMsg = long
+			return l
+		}, nil},
+		{"campaign list", func(l Launcher) tea.Model {
+			m, _ := l.reloadPicker(long)
+			// The command would query the database, so it is not run.
+			m, _ = m.Update(user)
+			return m
+		}, []string{"Select Campaign", "Saved Campaign"}},
+		{"method choice", func(l Launcher) tea.Model {
+			l.errMsg = long
+			method := campaign.NewMethodModel()
+			next, _ := l.activateView(launcherChooseMethod, &method)
+			return next
+		}, []string{"How would you like", "Describe Your World"}},
 	}
 
 	for _, size := range shortSizes {
 		for _, tc := range failures {
 			t.Run(fmt.Sprintf("%dx%d/%s", size.width, size.height, tc.name), func(t *testing.T) {
-				var m tea.Model = resize(t, NewLauncher(testCfg, t.Context(), nil), size.width, size.height)
-				for _, msg := range tc.msgs {
-					// The commands would query the database, so they are not run.
-					m, _ = m.Update(msg)
-				}
+				m := tc.open(resize(t, NewLauncher(testCfg, t.Context(), nil), size.width, size.height))
 				closed := m.View()
 				assertFits(t, closed, size.width, size.height)
 				for _, want := range append([]string{"ERRORSTART", "? for the full error"}, tc.below...) {
@@ -468,7 +478,7 @@ func TestLayout_AttributesFormFitsShortTerminals(t *testing.T) {
 		{"Setting Style", []string{"Open Wilderness", "Urban Sprawl", "Island Archipelago", "Underground", "War-Torn Kingdom", "Peaceful Realm"}},
 		{"Tone", []string{"Gritty and Dark", "Light-Hearted", "Epic and Grand", "Mysterious", "Humorous", "Tense and Suspenseful"}},
 	}
-	failed := proposalsGeneratedMsg{err: errors.New(longField("") + longField("ERROREND"))}
+	failed := proposalsGeneratedMsg{err: errors.New("model unavailable")}
 
 	states := []struct {
 		name string

@@ -2,7 +2,6 @@ package campaign
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/spinner"
@@ -101,8 +100,7 @@ func (m InterviewModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.waiting = false
 		if msg.err != nil {
 			m.err = msg.err
-			m.messages = append(m.messages,
-				styles.StatusError.Render(fmt.Sprintf("Error: %v — press Enter to retry", msg.err)))
+			m.messages = append(m.messages, interviewFailed("campaign interview step failed", msg.err))
 			m.refreshViewport()
 			return m, nil
 		}
