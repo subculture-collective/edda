@@ -365,8 +365,7 @@ func TestIntegrationSpiritGuardiansCastTriggersAndOncePerTurn(t *testing.T) {
 	router := chi.NewRouter()
 	router.Use(auth.NewNoOpMiddleware(testUserID).Authenticate)
 	router.Route("/campaigns/{id}", func(r chi.Router) {
-		r.Use(owner.RequireOwnership)
-		r.Post("/action/confirm", ah.ConfirmAction)
+		owner.CampaignRoutes(r).Post("/action/confirm", handlers.AnyRulesWrite, ah.ConfirmAction)
 	})
 	post := func(body string) int {
 		rec := httptest.NewRecorder()

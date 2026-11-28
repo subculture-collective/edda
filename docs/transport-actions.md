@@ -12,7 +12,7 @@ instance, and no two open instances in a campaign share one, ignoring case.
 
 ## GM rulings
 
-All routes sit behind `RequireOwnership` and apply only to SRD 5.2.1
+All routes sit behind the campaign ownership check and apply only to SRD 5.2.1
 campaigns.
 
 | Route | Body |
