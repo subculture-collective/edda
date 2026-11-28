@@ -53,7 +53,9 @@ func (m *Model) Show(items []domain.Item) {
 func (m *Model) Notify(notice string) { m.notice = notice }
 
 func rarityRank(rarity string) int {
-	return slices.Index([]string{"common", "uncommon", "rare", "epic", "legendary"}, strings.ToLower(rarity)) + 1
+	// "very-rare" and "artifact" are catalogue rarities of bought magic items;
+	// "epic" is the item tools' word.
+	return slices.Index([]string{"common", "uncommon", "rare", "very-rare", "epic", "legendary", "artifact"}, strings.ToLower(rarity)) + 1
 }
 
 // SetSize updates the viewport dimensions.

@@ -8,8 +8,8 @@ import (
 
 // Buying and Selling Equipment (SRD 5.2.1 p. 89). An item is bought for its
 // listed price and fetches half that price when sold. Trade goods and valuables
-// keep their full value, which only a GM record states. Magic items have their
-// own prices and are not traded here.
+// keep their full value, which only a GM record states. Magic items have no
+// listing here: magic_trade.go trades them only at a GM price.
 
 const SellingSourceID = "srd-5.2.1:content/equipment/selling-equipment"
 
@@ -33,6 +33,13 @@ type EquipmentListing struct {
 	Name     string `json:"name"`
 	Category string `json:"category"`
 	PriceCP  int64  `json:"price_cp"`
+
+	// The row's printed weight; for armor, its table category; for a weapon,
+	// its proficiency category and attack kind.
+	weight      tableWeight
+	armor       string
+	proficiency string
+	attack      string
 }
 
 // ItemType is the inventory type a granted copy is stored with.
@@ -76,15 +83,19 @@ func listEquipment[D any](index map[string]EquipmentListing, load func() (ItemSo
 				if v.Cost == nil || v.Cost.Kind != "listed" || v.Cost.Amount <= 0 || values[v.Cost.Currency] == 0 {
 					continue
 				}
-				index[v.ID] = EquipmentListing{Identity: v.ID, Name: v.Name, Category: f.Category, PriceCP: int64(v.Cost.Amount) * values[v.Cost.Currency]}
+				listing := EquipmentListing{Identity: v.ID, Name: v.Name, Category: f.Category, PriceCP: int64(v.Cost.Amount) * values[v.Cost.Currency]}
+				if err := listing.readRow(v.Details); err != nil {
+					return fmt.Errorf("%s: %w", v.ID, err)
+				}
+				index[v.ID] = listing
 			}
 		}
 		return nil
 	}
 }
 
-// ErrNoEquipmentListing is the reason an identity cannot be traded.
-var ErrNoEquipmentListing = fmt.Errorf("only nonmagical Equipment with a listed cost can be bought or sold; magic-item prices are unavailable")
+// ErrNoEquipmentListing reports an identity that is no listed Equipment.
+var ErrNoEquipmentListing = fmt.Errorf("only nonmagical Equipment with a listed cost, or a catalogued magic item at a GM price, can be bought or sold")
 
 // EquipmentListingFor returns the listing of a catalogue variant ID.
 func EquipmentListingFor(identity string) (EquipmentListing, error) {
@@ -100,12 +111,17 @@ func EquipmentListingFor(identity string) (EquipmentListing, error) {
 }
 
 // EquipmentIdentityForSlug names the standard variant of a one-form family, the
-// identity of an item a creation build saved as srd521_id.
+// identity of an item a creation build saved as srd521_id. A saved Potion of
+// Healing is the basic one, the only variant a resolver accepts.
 func EquipmentIdentityForSlug(slug string) string {
 	if slug == "" || strings.ContainsAny(slug, ":/") {
 		return ""
 	}
-	return "srd-5.2.1:content/items/" + slug + "/variant/standard"
+	variant := "standard"
+	if slug == healingPotionSlug {
+		variant = "basic"
+	}
+	return "srd-5.2.1:content/items/" + slug + "/variant/" + variant
 }
 
 // SalePriceCP is half the listed cost. The source gives no rounding rule, so an

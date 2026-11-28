@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -20,7 +21,7 @@ import (
 
 const athleticsTextPreview = "Make an Athletics check"
 
-var previewParameters = []string{"actor_id", "kind", "ability", "skill", "entry_id", "slot_level", "quantity", "paid", "change", "received"}
+var previewParameters = []string{"actor_id", "kind", "ability", "skill", "entry_id", "slot_level", "quantity", "paid", "change", "received", "items", "animals"}
 
 // previewCoins reads the coins a coin action names, each parameter written as
 // "2pp,5gp". With none of the three present the intent names no coins.
@@ -37,6 +38,33 @@ func previewCoins(values url.Values) (*srd521.CoinTender, error) {
 		*into = coins
 	}
 	return &tender, nil
+}
+
+// previewLoad reads the records and animals a load or hitch names, each
+// parameter a comma-separated list of IDs. An empty parameter names none, which
+// unloads or unhitches. With neither present the intent names no arrangement.
+func previewLoad(values url.Values) (*game.LoadSelection, error) {
+	if !values.Has("items") && !values.Has("animals") {
+		return nil, nil
+	}
+	selection := game.LoadSelection{Items: []uuid.UUID{}, Animals: []uuid.UUID{}}
+	for name, into := range map[string]*[]uuid.UUID{"items": &selection.Items, "animals": &selection.Animals} {
+		if values.Get(name) == "" {
+			continue
+		}
+		parts := strings.Split(values.Get(name), ",")
+		if len(parts) > srd521.MaxLoadEntries {
+			return nil, errors.New("too many entries")
+		}
+		for _, part := range parts {
+			id, err := uuid.Parse(part)
+			if err != nil || id == uuid.Nil {
+				return nil, errors.New("invalid id")
+			}
+			*into = append(*into, id)
+		}
+	}
+	return &selection, nil
 }
 
 type textActionPreviewRequest struct {
@@ -77,7 +105,11 @@ func (h *CharacterHandlers) PreviewAction(w http.ResponseWriter, r *http.Request
 	if raw := values.Get("quantity"); raw != "" {
 		var err error
 		quantity, err = strconv.Atoi(raw)
-		if err != nil || quantity < 1 || quantity > srd521.MaxProvisionQuantity {
+		maximum := srd521.MaxProvisionQuantity
+		if values.Get("kind") == srd521.ShipRepair {
+			maximum = srd521.MaxRepairHitPoints
+		}
+		if err != nil || quantity < 1 || quantity > maximum {
 			writeError(w, http.StatusBadRequest, "invalid quantity")
 			return
 		}
@@ -85,6 +117,11 @@ func (h *CharacterHandlers) PreviewAction(w http.ResponseWriter, r *http.Request
 	coins, err := previewCoins(values)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "invalid coins")
+		return
+	}
+	load, err := previewLoad(values)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid load")
 		return
 	}
 	actorID, err := uuid.Parse(values.Get("actor_id"))
@@ -106,7 +143,7 @@ func (h *CharacterHandlers) PreviewAction(w http.ResponseWriter, r *http.Request
 		writeError(w, http.StatusInternalServerError, "failed to prepare action preview")
 		return
 	}
-	prepared, err := game.PrepareStoredAction(r.Context(), h.Pool, campaign, pc, game.ActionIntent{ActorID: actorID, Kind: values.Get("kind"), Ability: values.Get("ability"), Skill: values.Get("skill"), EntryID: values.Get("entry_id"), SlotLevel: slotLevel, Quantity: quantity, Coins: coins}, false)
+	prepared, err := game.PrepareStoredAction(r.Context(), h.Pool, campaign, pc, game.ActionIntent{ActorID: actorID, Kind: values.Get("kind"), Ability: values.Get("ability"), Skill: values.Get("skill"), EntryID: values.Get("entry_id"), SlotLevel: slotLevel, Quantity: quantity, Coins: coins, Load: load}, false)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to prepare action preview")
 		return

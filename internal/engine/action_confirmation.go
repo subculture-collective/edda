@@ -155,9 +155,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if inCombat {
 		return nil, ErrActionRefresh
 	}
-	// A coin action reads no sheet value, so it does not need a supported build.
+	// A coin action or a load reads no sheet value, so neither needs a supported
+	// build.
 	var sheet *srd521.CharacterSheet
-	if !srd521.IsEconomy(request.Intent.Kind) {
+	if !srd521.IsEconomy(request.Intent.Kind) && !srd521.IsTransport(request.Intent.Kind) {
 		if sheet, err = srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err != nil {
 			return nil, ErrActionRefresh
 		}
@@ -501,12 +502,19 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrative += fmt.Sprintf(" Magic Initiate uses %d to %d; slots unchanged at %d.", effect.FeatUsesBefore, effect.FeatUsesAfter, effect.SlotsAfter)
 		}
 	} else if srd521.IsEconomy(request.Intent.Kind) {
-		coins, err := confirmEconomy(ctx, tx, campaignID, pc.ID, prepared, request)
+		coins, err := confirmEconomy(ctx, tx, campaignID, pc, prepared, request)
 		if err != nil {
 			return nil, err
 		}
 		receipt, tool, label = coins, "srd_coins", economyLabels[request.Intent.Kind]
 		narrative = prepared.Economy.Narrative
+	} else if srd521.IsTransport(request.Intent.Kind) {
+		load, err := confirmTransport(ctx, tx, campaignID, prepared)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = load, "srd_transport", transportLabels[request.Intent.Kind]
+		narrative = prepared.Load.Narrative
 	} else if request.Intent.Kind == srd521.OpenDoor {
 		door, err := confirmOpenDoor(ctx, tx, campaignID, prepared)
 		if err != nil {

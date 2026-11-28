@@ -119,3 +119,13 @@ func TestViewSaysWhenThereAreNoItems(t *testing.T) {
 		t.Fatalf("want %q:\n%s", "No items yet", view)
 	}
 }
+
+// Bought magic items carry catalogue rarities, which must not sort below Common.
+func TestRarityRankKnowsCatalogueRarities(t *testing.T) {
+	order := []string{"common", "uncommon", "rare", "very-rare", "legendary", "artifact"}
+	for i := 1; i < len(order); i++ {
+		if rarityRank(order[i]) <= rarityRank(order[i-1]) {
+			t.Errorf("%q does not rank above %q", order[i], order[i-1])
+		}
+	}
+}

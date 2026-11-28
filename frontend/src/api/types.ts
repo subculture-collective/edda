@@ -90,10 +90,27 @@ export interface DetectMagicReceipt {
 }
 export interface PendingFall { id: string; height_feet?: number; landing?: 'solid' | 'water' }
 export interface SheetDoor { id: string; name: string; state?: 'open' | 'closed' }
+export interface VesselRepair {
+  row: string; repaired: number; hit_points_before: number; hit_points_after: number; hit_points_maximum: number;
+  abundant: boolean; price_cp: number; seconds: number; time_before: number; time_after: number; expired?: string;
+}
 export interface CoinReceipt {
   rules_version: string; kind: string; reason: string; item?: string; quantity?: number;
-  included?: boolean; period_id?: string; mark_id?: string; source_ids: string[];
+  included?: boolean; period_id?: string; mark_id?: string; repair?: VesselRepair; source_ids: string[];
 }
+export interface TransportReceipt { rules_version: string; kind: string; reason: string; row: string; animals?: string[]; source_ids: string[] }
+export interface SheetCargo { item_id: string; name: string; quantity: number; weight: string }
+export interface SheetCarrier {
+  id: string; name: string; row: string; capacity?: string; weight?: string; cargo: SheetCargo[]; total?: string; limit?: string;
+  animals: string[]; hitched_to?: string; out_of_date?: string;
+}
+export interface SheetGear { item_id: string; name: string; quantity: number; weight?: string; loaded_on?: string; unavailable?: string }
+export interface SheetVessel {
+  id: string; name: string; row: string; party?: boolean; hit_points: number; hit_points_maximum: number;
+  damage_threshold?: number; berth: 'unknown' | 'at-sea' | 'berthed' | 'berthed-abundant';
+}
+export interface SheetTransports { animals: SheetCarrier[]; vehicles: SheetCarrier[]; vessels: SheetVessel[]; gear: SheetGear[] }
+export interface LoadSelection { items: string[]; animals: string[] }
 export interface DoorReceipt {
  rules_version: string; kind: string; door_id: string; door: string; before: 'open' | 'closed'; after: 'open' | 'closed';
  distance_feet: number; reach_feet: number; reason: string; source_ids: string[];
@@ -165,6 +182,7 @@ export interface CharacterSheetProjection {
   light_item?: string;
   fall?: PendingFall;
   economy?: SheetEconomy;
+  transports?: SheetTransports;
   death_saves?: DeathSaves;
   prone?: boolean;
   doors?: SheetDoor[];
@@ -651,6 +669,7 @@ export interface ActionIntent {
   slot_level?: number;
   quantity?: number;
   coins?: CoinTender;
+  load?: LoadSelection;
 }
 export interface ActionPreview {
   encounter?: Encounter;
@@ -663,7 +682,7 @@ export interface ActionPreview {
   targets: { id: string; label: string; distance_feet?: number; reach_feet?: number; unavailable_reason?: string }[];
   options: string[];
   costs: { resource_id: string; amount: number }[];
-  cost_status: 'requires-adjudication' | 'fixture-only' | 'encounter' | 'coins';
+  cost_status: 'requires-adjudication' | 'fixture-only' | 'encounter' | 'coins' | 'none';
   source_ids: string[];
 }
 

@@ -60,7 +60,7 @@ func changesRecords(msg tea.Msg) bool {
 	switch msg.(type) {
 	case turnProcessedMsg, surgeConfirmedMsg, tacticalConfirmedMsg, faithConfirmedMsg,
 		lightConfirmedMsg, detectMagicConfirmedMsg, fallConfirmedMsg, deathSaveConfirmedMsg,
-		explorationConfirmedMsg, coinConfirmedMsg, guardiansConfirmedMsg:
+		explorationConfirmedMsg, coinConfirmedMsg, guardiansConfirmedMsg, loadConfirmedMsg:
 		return true
 	}
 	return false

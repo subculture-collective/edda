@@ -3,6 +3,7 @@ package handlers
 import (
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -52,7 +53,8 @@ func (h *CampaignHandlers) RequireOwnership(next http.Handler) http.Handler {
 		rulingRequest := (r.Method == http.MethodPut && len(parts) >= 4 && parts[len(parts)-4] == "locations" && parts[len(parts)-2] == "routes") ||
 			(r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/character/fall")) ||
 			(r.Method == http.MethodPost && len(parts) >= 4 && parts[len(parts)-4] == "campaigns" && parts[len(parts)-2] == "economy") ||
-			(r.Method == http.MethodDelete && len(parts) >= 5 && parts[len(parts)-5] == "campaigns" && parts[len(parts)-3] == "economy" && parts[len(parts)-2] == "records")
+			(r.Method == http.MethodDelete && len(parts) >= 5 && parts[len(parts)-5] == "campaigns" && parts[len(parts)-3] == "economy" && parts[len(parts)-2] == "records") ||
+			transportRuling(r.Method, parts)
 		// The socket permits typed confirmations. Free-form turns still enforce
 		// the legacy rule guard inside the shared engine gather stage.
 		// A name has no rules effect, and either rules version may need one.
@@ -65,4 +67,20 @@ func (h *CampaignHandlers) RequireOwnership(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// transportRuling matches the GM routes under /campaigns/{id}/transport/.
+func transportRuling(method string, parts []string) bool {
+	i := slices.Index(parts, "campaigns")
+	if i < 0 || len(parts) < i+4 || parts[i+2] != "transport" {
+		return false
+	}
+	rest := parts[i+3:]
+	switch {
+	case method == http.MethodPost && len(rest) == 1:
+		return slices.Contains([]string{"animals", "drawn-vehicles", "vessels", "barding"}, rest[0])
+	case method == http.MethodPost && len(rest) == 3:
+		return rest[0] == "vessels" && (rest[2] == "berth" || rest[2] == "damage")
+	}
+	return method == http.MethodDelete && len(rest) == 2 && rest[0] == "records"
 }

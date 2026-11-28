@@ -39,6 +39,7 @@ var actorCommands = map[string]bool{
 	"/detect-magic": false, "/study-detect-magic": false, "/door": false, "/travel": false, "/stand": false,
 	"/fall": false, "/light": false, "/cover-light": false, "/uncover-light": false, "/dismiss-light": false,
 	"/coins": false, "/pay": false, "/lifestyle": false, "/provision": false, "/buy": false, "/sell": false,
+	"/mounts": false, "/load": false, "/hitch": false, "/repair": false,
 	"/action-surge": true, "/easy-athletics": true, "/tactical-mind": true, "/decline-tactical-mind": true,
 }
 

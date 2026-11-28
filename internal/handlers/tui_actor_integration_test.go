@@ -94,6 +94,9 @@ func TestIntegrationTUIActors(t *testing.T) {
 		"coins": func(ctx context.Context) (*game.ActionPreview, error) {
 			return e.PreviewCoinAction(ctx, campaign, game.ActionIntent{Kind: srd521.CoinPayment})
 		},
+		"pack load": func(ctx context.Context) (*game.ActionPreview, error) {
+			return e.PreviewTransportAction(ctx, campaign, game.ActionIntent{Kind: srd521.AnimalLoad})
+		},
 		"easy athletics": func(ctx context.Context) (*game.ActionPreview, error) { return e.PreviewEasyAthletics(ctx, campaign) },
 		"bless":          func(ctx context.Context) (*game.ActionPreview, error) { return e.PreviewBless(ctx, campaign) },
 		"acid arrow":     func(ctx context.Context) (*game.ActionPreview, error) { return e.PreviewAcidArrow(ctx, campaign) },
@@ -111,6 +114,9 @@ func TestIntegrationTUIActors(t *testing.T) {
 	}
 	if _, err := e.CoinState(ctx, campaign); err != nil {
 		t.Errorf("coin state: %v", err)
+	}
+	if _, err := e.TransportState(engine.WithActor(ctx, older), campaign); err != nil {
+		t.Errorf("transport state: %v", err)
 	}
 	// No window is open for anyone, so Tactical Mind has nothing to name.
 	if _, err := e.PreviewTacticalMind(ctx, campaign, "use"); !errors.Is(err, engine.ErrActionRefresh) {

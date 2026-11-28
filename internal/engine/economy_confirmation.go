@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
@@ -17,15 +18,16 @@ var economyLabels = map[string]string{
 	srd521.TradeSell:       "Sale",
 	srd521.LifestyleChoose: "Lifestyle expense",
 	srd521.ProvisionBuy:    "Food, Drink, and Lodging",
+	srd521.ShipRepair:      "Ship repair",
 }
 
 // confirmEconomy commits one prepared coin action in the confirmation
-// transaction: the coin counts, the used GM records, any lifestyle choice or
-// item transfer, and the private operands. The caller then writes the public
-// history. Each write checks that the row is still as it was prepared, so any
-// failure rolls the whole action back.
-func confirmEconomy(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, prepared *game.StoredAction, request PreparedAction) (*srd521.EconomyReceipt, error) {
-	plan := prepared.Economy
+// transaction: the coin counts, the used GM records, any lifestyle choice, item
+// transfer or ship repair, and the private operands. The caller then writes the
+// public history. Each write checks that the row is still as it was prepared,
+// so any failure rolls the whole action back.
+func confirmEconomy(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, request PreparedAction) (*srd521.EconomyReceipt, error) {
+	actorID, plan := pc.ID, prepared.Economy
 	if plan == nil {
 		return nil, ErrActionRefresh
 	}
@@ -71,15 +73,19 @@ func confirmEconomy(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUI
 	}
 	if plan.Grant != nil {
 		// The identity alone enables nothing: no resolver reads srd521_item.
-		properties, err := json.Marshal(map[string]any{
+		members := map[string]any{
 			"srd521_item":        plan.Grant.Identity,
 			"srd521_acquisition": map[string]any{"kind": "purchase", "receipt": request.ActionID, "price_cp": plan.PriceCP},
-		})
+		}
+		if plan.Grant.Base != "" {
+			members["srd521_base"] = plan.Grant.Base
+		}
+		properties, err := json.Marshal(members)
 		if err != nil {
 			return nil, err
 		}
 		var itemID uuid.UUID
-		if err := tx.QueryRow(ctx, `INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,equipped,quantity,properties) VALUES($1,$2,$3,$4,'common',false,1,$5) RETURNING id`, campaignID, actorID, plan.Grant.Name, plan.Grant.ItemType(), properties).Scan(&itemID); err != nil {
+		if err := tx.QueryRow(ctx, `INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,equipped,quantity,properties) VALUES($1,$2,$3,$4,$5,false,1,$6) RETURNING id`, campaignID, actorID, plan.Grant.Name, plan.Grant.ItemType, plan.Grant.Rarity, properties).Scan(&itemID); err != nil {
 			return nil, fmt.Errorf("grant bought item: %w", err)
 		}
 		operands["granted_item_id"] = itemID
@@ -95,6 +101,17 @@ func confirmEconomy(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUI
 		}
 		operands["sold_item_id"], operands["sold_item_properties"] = sale.ItemID, json.RawMessage(sale.Properties)
 	}
+	if plan.Repair != nil {
+		expired, err := commitRepair(ctx, tx, campaignID, pc, plan)
+		if err != nil {
+			return nil, err
+		}
+		plan.Receipt.Repair.Expired = expired
+		if expired != "" {
+			plan.Narrative += " " + expired + " expired."
+		}
+		operands["vessel_id"], operands["vessel_before"], operands["vessel_after"] = plan.Repair.Vessel.ID, plan.Repair.Vessel.State, plan.Repair.After
+	}
 	encoded, err := json.Marshal(operands)
 	if err != nil {
 		return nil, err
@@ -104,4 +121,36 @@ func confirmEconomy(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUI
 	}
 	receipt := plan.Receipt
 	return &receipt, nil
+}
+
+// commitRepair restores the vessel's Hit Points and advances the campaign
+// clock once by the repair time. Durable expiries keep their absolute seconds;
+// the payer's concentration that ended meanwhile is removed, as travel does,
+// and its name is returned.
+func commitRepair(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, plan *game.EconomyPlan) (string, error) {
+	repair := plan.Repair
+	saved, err := game.SaveTransport(ctx, tx, campaignID, repair.Vessel, repair.After)
+	if err != nil {
+		return "", err
+	}
+	if !saved {
+		return "", ErrActionRefresh
+	}
+	after := plan.Receipt.Repair.TimeAfter
+	if err := saveSpellClock(ctx, tx, campaignID, after); err != nil {
+		return "", err
+	}
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
+		return "", err
+	}
+	casting := envelope.Build.Casting
+	if casting == nil || casting.Concentration == nil || casting.Concentration.ExpiresAt > after {
+		return "", nil
+	}
+	expired := srd521.ConcentrationLabel(casting.Concentration.Spell)
+	casting.Concentration = nil
+	return expired, saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, pc.HP)
 }

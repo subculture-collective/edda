@@ -92,6 +92,9 @@ type CharacterSheet struct {
 	Fall *PendingFall `json:"fall,omitempty"`
 	// Economy is the owner-only coin state (game.ReadSheetEconomy).
 	Economy *SheetEconomy `json:"economy,omitempty"`
+	// Transports is the owner-only state of owned animals, drawn vehicles and
+	// vessels (game.ReadSheetTransports).
+	Transports *SheetTransports `json:"transports,omitempty"`
 	// DeathSaves is the 0-HP state, set while the character has 0 HP or is dead.
 	DeathSaves *DeathSaves `json:"death_saves,omitempty"`
 	// Prone is the Prone condition saved outside encounters; an active

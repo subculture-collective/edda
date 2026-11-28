@@ -78,6 +78,15 @@ func newCoinFixture(t *testing.T, stats []byte, pouch string) *coinFixture {
 			r.Post("/economy/lifestyle-periods", actions.OpenLifestylePeriod)
 			r.Post("/economy/inclusion-marks", actions.MarkInclusion)
 			r.Delete("/economy/records/{record}", actions.WithdrawEconomyRecord)
+			r.Post("/economy/magic-item-policy", actions.OpenMagicPolicy)
+			r.Get("/economy/magic-item-guide", actions.MagicItemGuide)
+			r.Post("/transport/animals", actions.DeclareTransport(srd521.TransportAnimal))
+			r.Post("/transport/drawn-vehicles", actions.DeclareTransport(srd521.TransportDrawnVehicle))
+			r.Post("/transport/vessels", actions.DeclareTransport(srd521.TransportVessel))
+			r.Post("/transport/barding", actions.DeclareBarding)
+			r.Post("/transport/vessels/{vessel}/berth", actions.SetVesselBerth)
+			r.Post("/transport/vessels/{vessel}/damage", actions.DamageVessel)
+			r.Delete("/transport/records/{record}", actions.WithdrawTransport)
 		})
 		return router
 	}
@@ -163,6 +172,9 @@ func (f *coinFixture) snapshot() string {
  (SELECT count(*) FROM turn_attempts WHERE campaign_id=$1),
  (SELECT count(*) FROM session_logs WHERE campaign_id=$1),
  (SELECT updated_at FROM campaigns WHERE id=$1),
+ (SELECT string_agg(concat_ws('|',id,status,revision,state),';' ORDER BY id) FROM srd521_transports WHERE campaign_id=$1),
+ (SELECT count(*) FROM srd521_vessel_damage WHERE campaign_id=$1),
+ (SELECT concat_ws('|',day,hour,minute,second) FROM campaign_time WHERE campaign_id=$1),
  (SELECT string_agg(concat_ws('|',id,hp,stats,updated_at),';' ORDER BY id) FROM player_characters WHERE campaign_id=$1))`, f.campaign).Scan(&s))
 	return s
 }
@@ -741,12 +753,16 @@ func TestIntegrationEquipmentPurchaseAndSale(t *testing.T) {
 	}
 
 	f.unavailable(buy(uuid.New(), "paid", "15gp"), "No current GM offer")
-	for _, identity := range []string{potion, prefix + "amulet-of-health/variant/standard", prefix + "longsword", "longsword"} {
-		f.refuseRule(f.router, "offers", fmt.Sprintf(`{"location_id":%q,"direction":"sells","identity":%q}`, f.market, identity), http.StatusUnprocessableEntity, "nonmagical Equipment")
+	for _, identity := range []string{prefix + "longsword", "longsword"} {
+		f.refuseRule(f.router, "offers", fmt.Sprintf(`{"location_id":%q,"direction":"sells","identity":%q}`, f.market, identity), http.StatusUnprocessableEntity, "can be bought or sold")
+	}
+	// Magic items need the GM's policy, which is off by default.
+	for _, identity := range []string{potion, prefix + "amulet-of-health/variant/standard"} {
+		f.refuseRule(f.router, "offers", fmt.Sprintf(`{"location_id":%q,"direction":"sells","identity":%q}`, f.market, identity), http.StatusConflict, "policy on")
 	}
 	f.refuseRule(f.router, "offers", fmt.Sprintf(`{"location_id":%q,"direction":"gives","identity":%q}`, f.market, longsword), http.StatusUnprocessableEntity, "sells or buys")
 	f.refuseRule(f.router, "offers", fmt.Sprintf(`{"location_id":%q,"direction":"sells","identity":%q}`, uuid.New(), longsword), http.StatusNotFound, "not found")
-	f.refuseRule(f.router, "offers", fmt.Sprintf(`{"location_id":%q,"direction":"sells","identity":%q,"price_cp":1}`, f.market, longsword), http.StatusUnprocessableEntity, "invalid ruling")
+	f.refuseRule(f.router, "offers", fmt.Sprintf(`{"location_id":%q,"direction":"sells","identity":%q,"price_cp":1}`, f.market, longsword), http.StatusUnprocessableEntity, "Only a magic-item offer")
 	f.refuseRule(f.stranger, "offers", fmt.Sprintf(`{"location_id":%q,"direction":"sells","identity":%q}`, f.market, longsword), http.StatusNotFound, "campaign not found")
 
 	// Purchase at exactly the listed price, once.
@@ -871,7 +887,7 @@ func TestIntegrationEquipmentPurchaseAndSale(t *testing.T) {
 		if direction == "buys" {
 			query = sell(id, "received", "25gp")
 		}
-		f.unavailable(query, "magic-item prices are unavailable")
+		f.unavailable(query, "magic items is off")
 	}
 
 	// Only a GM-recorded object keeps its full value; a class is never inferred.

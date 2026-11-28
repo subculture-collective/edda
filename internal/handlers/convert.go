@@ -283,6 +283,13 @@ func engineResolutionEventsToAPI(applied []engine.AppliedToolCall) []api.Resolut
 			if json.Unmarshal(call.Result, &result) == nil && result.Receipt != nil && result.Receipt.RulesVersion == "srd-5.2.1" && srd521.IsEconomy(result.Receipt.Kind) {
 				out = append(out, api.ResolutionEvent{Type: "srd_coins", Label: "Coins", Outcome: result.Receipt.Reason, Details: map[string]any{"receipt": result.Receipt}})
 			}
+		case "srd_transport":
+			var result struct {
+				Receipt *srd521.TransportReceipt `json:"receipt"`
+			}
+			if json.Unmarshal(call.Result, &result) == nil && result.Receipt != nil && result.Receipt.RulesVersion == "srd-5.2.1" && srd521.IsTransport(result.Receipt.Kind) {
+				out = append(out, api.ResolutionEvent{Type: "srd_transport", Label: "Load", Outcome: result.Receipt.Reason, Details: map[string]any{"receipt": result.Receipt}})
+			}
 		case "srd_travel":
 			var result struct {
 				Receipt *srd521.TravelReceipt `json:"receipt"`

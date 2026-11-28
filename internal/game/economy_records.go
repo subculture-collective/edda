@@ -24,6 +24,8 @@ const (
 	RecordLifestylePeriod = "lifestyle-period"
 	RecordLifestyleChoice = "lifestyle-choice"
 	RecordInclusionMark   = "inclusion-mark"
+	// RecordMagicPolicy, while open, lets magic items be bought and sold.
+	RecordMagicPolicy = "magic-item-policy"
 )
 
 // EconomyRecord is one saved GM fact or lifestyle choice.
@@ -34,6 +36,9 @@ type EconomyRecord struct {
 	Subject     string          `json:"-"`
 	Status      string          `json:"status"`
 	Facts       json.RawMessage `json:"facts"`
+	// Guide is the rarity value of a magic offer. Only the ruling that opens the
+	// offer returns it, to the GM; it is never saved or shown to a player.
+	Guide *srd521.MagicValueGuide `json:"guide,omitempty"`
 }
 
 // ChargeFacts is one exact amount the GM asks one character to pay.
@@ -63,6 +68,11 @@ type OfferFacts struct {
 	LocationID uuid.UUID `json:"location_id"`
 	Direction  string    `json:"direction"`
 	Identity   string    `json:"identity"`
+	// PriceCP is the GM's price of a magic item, and Base the Equipment it
+	// incorporates. Every other identity is priced by its own record or listing
+	// and names neither.
+	PriceCP int64  `json:"price_cp,omitempty"`
+	Base    string `json:"base,omitempty"`
 }
 
 const valuableIdentityPrefix = "valuable:"
