@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -10,6 +11,7 @@ import (
 	pgvector_go "github.com/pgvector/pgvector-go"
 
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
+	"git.subcult.tv/subculture-collective/edda/internal/llm"
 	"git.subcult.tv/subculture-collective/edda/internal/logging"
 	"git.subcult.tv/subculture-collective/edda/internal/memory"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
@@ -99,6 +101,9 @@ func (ae *AutoEmbedder) embedResult(ctx context.Context, toolName string, result
 	}
 
 	vec, err := ae.embedder.Embed(ctx, summary)
+	if errors.Is(err, llm.ErrProviderRequired) {
+		return // the server's embedder serves owners only
+	}
 	if err != nil {
 		ae.logger.Error("auto-embed: embedding failed", "tool", toolName, "error", err)
 		return
