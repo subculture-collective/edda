@@ -88,6 +88,10 @@ export interface DetectMagicReceipt {
 }
 export interface PendingFall { id: string; height_feet?: number; landing?: 'solid' | 'water' }
 export interface SheetDoor { id: string; name: string; state?: 'open' | 'closed' }
+export interface CoinReceipt {
+  rules_version: string; kind: string; reason: string; item?: string; quantity?: number;
+  included?: boolean; period_id?: string; mark_id?: string; source_ids: string[];
+}
 export interface DoorReceipt {
  rules_version: string; kind: string; door_id: string; door: string; before: 'open' | 'closed'; after: 'open' | 'closed';
  distance_feet: number; reach_feet: number; reason: string; source_ids: string[];

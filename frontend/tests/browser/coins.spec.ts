@@ -40,7 +40,7 @@ for (const width of [1440, 390]) {
       const request = route.request().postDataJSON();
       requests.push(request);
       gold = 5; charged = false;
-      saved = { action_id: request.action_id, turn_number: 3, combat_active: false, state_changes: [], narrative: 'Mira paid a GM charge.', resolution_events: [{ type: 'srd_coins', label: 'Coins', outcome: 'A GM charge was paid with named coins.', details: {} }] };
+      saved = { action_id: request.action_id, turn_number: 3, combat_active: false, state_changes: [], narrative: 'Mira paid a GM charge.', resolution_events: [{ type: 'srd_coins', label: 'Coins', outcome: 'A GM charge was paid with named coins.', details: { receipt: { rules_version: 'srd-5.2.1', kind: 'coin-payment', reason: 'A GM charge was paid with named coins.', source_ids: ['coins'] } } }] };
       if (lose) { lose = false; return route.abort('failed'); }
       return route.fulfill({ json: saved });
     });
@@ -85,6 +85,7 @@ for (const width of [1440, 390]) {
     await page.reload(); await page.getByRole('tab', { name: 'Character', exact: true }).click();
     await expect(panel.getByText('Action saved.')).toBeVisible();
     await expect(panel.getByText('Mira paid a GM charge.')).toBeVisible();
+    await expect(panel.getByLabel('Saved coin receipt')).toContainText('A GM charge was paid with named coins.');
     await expect(section).toContainText('5 GP · worth 5 GP');
     await expect(actions.locator('optgroup[label="GM charge"]')).toHaveCount(0);
     expect(requests).toHaveLength(1);
