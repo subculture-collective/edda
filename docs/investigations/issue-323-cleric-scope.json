@@ -11232,7 +11232,7 @@
     "frontend/src/components/character/ActionPreviewPanel.tsx": "d70c0ea41db6f71a2bb45cf634f6c8e63ad8cd6e017bfedc53e83e48f23c4897",
     "tui/character/character.go": "00997be87f611479dab19cbf9377a92f30cd9e8e22e4cbca913d4a0253823243",
     "frontend/src/data/srd-coverage.json": "45d3b09a75311628db228474819d5261a8f4dfabb4fcb330d3232a940b41fcc0",
-    "tui/app.go": "2637ff10b9fcced12b05d565de38b57f3cd0b0532e57e8f8038527ee431a9b80",
+    "tui/app.go": "f014b38fb49c97c5228016dc4aa4d053d364a6973ba3110977628b647d712070",
     "tui/faith_test.go": "a29a7e65df2c56990bbd21a39ee9ad17d1e264eec5d690d176fa11ad0bde239c",
     "internal/rules/srd521/catalogue_cleric_test.go": "7f3216c5cdaeb920da1efa6978396311fd1f45eabfcb968abbf62f0e57145dce",
     "internal/rules/srd521/catalogue_life_domain_test.go": "adc0202e5cc969eb218ef185d0b623fc4a7361fc8aa023aa100c8f878a1120e4",
