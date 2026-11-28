@@ -12,8 +12,15 @@ No model tool writes them.
 
 ## Coin rulings
 
-[Coin actions](coin-actions.md#gm-rulings) add six more owner-only routes under
+[Coin actions](coin-actions.md#gm-rulings) add owner-only routes under
 `/campaigns/{id}/economy/`. Their history entries name the kind of ruling only.
+
+## Transport rulings
+
+[Animals, vehicles and ships](transport-actions.md#gm-rulings) add owner-only
+routes under `/campaigns/{id}/transport/`. Their history entries name table rows
+and, for ship damage, the amount, type and resulting Hit Points. They never name
+an item, an instance or an attacker.
 
 ## Checks
 

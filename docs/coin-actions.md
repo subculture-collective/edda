@@ -1,9 +1,11 @@
-# Coin actions (#2083, #2084, #2086)
+# Coin actions (#2083, #2084, #2086, #2085)
 
-A character has one coin holding. Five confirmed actions use it: paying a GM
-charge, buying Equipment, selling, choosing a lifestyle, and buying food, drink
-or lodging. Source: SRD 5.2.1 p. 89 (Coins, Selling Equipment) and pp. 101–102
-(Lifestyle Expenses; Food, Drink, and Lodging).
+A character has one coin holding. Six confirmed actions use it: paying a GM
+charge, buying, selling, choosing a lifestyle, buying food, drink or lodging,
+and [repairing a ship](transport-actions.md#ship-repair). Source: SRD 5.2.1
+p. 89 (Coins, Selling Equipment), pp. 101–102 (Lifestyle Expenses; Food,
+Drink, and Lodging; Ship Repair) and pp. 205–206 (Magic Item Values by
+Rarity).
 
 ## The holding
 
@@ -30,8 +32,9 @@ the same three parts as `paid=2pp`, `change=5gp` and `received=7gp,5sp`, plus
 | Intent | `entry_id` | Price | Coins named |
 | --- | --- | --- | --- |
 | `coin-payment` | the open charge | the GM's charge | `paid`, `change` |
-| `trade-buy` | a `sells` offer | the listed Equipment cost | `paid`, `change` |
-| `trade-sell`, with a target item | a `buys` offer | half the listed cost, or the recorded value | `received` |
+| `trade-buy` | a `sells` offer | the listed Equipment cost, or a magic item's GM price | `paid`, `change` |
+| `trade-sell`, with a target item | a `buys` offer | half the listed cost, the recorded value, or a magic item's GM price | `received` |
+| `ship-repair`, `quantity` 1–500 | a vessel | 20 GP a Hit Point, or 10 GP where labor is abundant | `paid`, `change` |
 | `lifestyle-choose` | a lifestyle | the daily price × the period's day count | `paid`, `change`; none for Wretched |
 | `provision-buy`, `quantity` 1–100 | a table row | the row price × quantity, or nothing when marked included | `paid`, `change`; none when included |
 
@@ -52,13 +55,15 @@ campaigns. See [GM rulings](gm-rulings.md).
 | Route | Body |
 | --- | --- |
 | `POST /campaigns/{id}/economy/charges` | `actor_id`, `price_cp`, `label` (one open charge per character) |
-| `POST /campaigns/{id}/economy/offers` | `location_id`, `direction` (`sells` or `buys`, as the other party), `identity` |
+| `POST /campaigns/{id}/economy/offers` | `location_id`, `direction` (`sells` or `buys`, as the other party), `identity`; for a magic item also `price_cp`, and `base` if it incorporates an item |
+| `POST /campaigns/{id}/economy/magic-item-policy` | `{}`; deleting the record turns the policy off |
+| `GET /campaigns/{id}/economy/magic-item-guide` | query `identity`, and `base` where needed; writes nothing |
 | `POST /campaigns/{id}/economy/valuables` | `actor_id`, `item_id`, `class` (`trade-good`, `gem` or `art-object`), `value_cp` |
 | `POST /campaigns/{id}/economy/lifestyle-periods` | `unit` (`week` or `month`), `days` (1–366) |
 | `POST /campaigns/{id}/economy/inclusion-marks` | `actor_id`, `row` (an `inn-stay-…` or `meal-…` row) |
 | `DELETE /campaigns/{id}/economy/records/{record}` | none |
 
-An offer's `identity` is an Equipment variant ID such as
+An offer's `identity` is a catalogue variant ID such as
 `srd-5.2.1:content/items/longsword/variant/standard`, or `valuable:<record id>`
 for a recorded valuable. Each route returns the record, whose `id` is what a
 player action or a withdrawal names. Deleting a lifestyle period closes it and
@@ -67,6 +72,40 @@ lifestyle choice cannot be deleted.
 
 Public history never carries a holding, tendered coins, a charge's price or
 label, a valuable or its value, or a character's chosen lifestyle.
+
+## Magic items
+
+Buying and selling magic items is off until the GM turns the campaign policy on.
+With it on, each magic-item offer carries the GM's own price in `price_cp`. There
+is no default. A magic item sells for exactly that price, never for an automatic
+half, and the listed gear cost of a Potion of Healing or Spell Scroll is not used
+either. With the policy off, or an offer without a price, the trade is
+unavailable and nothing is charged.
+
+An item that incorporates Equipment names it in `base`, such as Plate Armor for
+Armor, +1. The base must be one the catalogue record allows. The bought record is
+named `Armor, +1 (Plate Armor)` and stores `srd521_item` and `srd521_base`. A
+sale needs both to match. Buying one enables no attunement, property or effect.
+
+The guide is for the GM only: the guide route and the response to opening a magic
+offer return it. No player sheet, preview, history or TUI command does. It lists
+the p. 206 value for the rarity, halved for a consumable other than a Spell
+Scroll, plus the incorporated item's cost. A consumable is a potion, a scroll, or
+a record that is used up (`item.consume`). The guide also quotes the p. 205 text
+on where magic items are sold. "Often", "usually" and "might" leave that to the
+GM, so no location is checked. A seller who wants a service instead of coin is a
+GM fact, not a transaction.
+
+The guide gives no number for:
+
+- an Artifact, which is priceless;
+- a Spell Scroll, whose value depends on a scribing cost that is not supported;
+- magic ammunition. The source does not say whether it is a consumable, and
+  prices ammunition by the bundle. The GM can still offer it at their own price.
+
+The confirmed trade saves the policy record, offer and price in the private
+operands. The public history names the item and says the GM set the price,
+without the amount.
 
 ## Player controls
 
@@ -91,6 +130,9 @@ label, a valuable or its value, or a character's chosen lifestyle.
   variant. An item with no SRD identity cannot be sold except as a recorded
   valuable.
 - An item whose `srd521_acquisition` names a `crafting_receipt` cannot be sold.
+- A creation build's saved `potion-of-healing` counts as the basic variant.
+- An item loaded on an animal or drawn vehicle cannot be sold until it is
+  unloaded.
 - A lifestyle the holding cannot cover is rejected, and nothing is recorded.
 - Inclusion in a lifestyle exists only through a GM mark. While a mark is open
   for a row, the next purchase of that row is the included one and takes
@@ -98,8 +140,9 @@ label, a valuable or its value, or a character's chosen lifestyle.
 
 ## Not supported
 
-Magic-item prices (including the Potion of Healing's), services, mount and
-vehicle purchases, banking, debt, refunds, coin exchange, carrying capacity and
-campaign-time advancement. No clock opens or closes a lifestyle period.
+Default magic-item prices, magic-item effects, crafting and scribing, services,
+mount and vehicle purchases, banking, debt, refunds, coin exchange and character
+carrying capacity. Only a ship repair advances campaign time. No clock opens or
+closes a lifestyle period.
 Campaign export lists items by name, quantity and equipped state only, so it
 carries no coin counts, GM records or private payment operands.

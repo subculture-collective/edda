@@ -2040,8 +2040,10 @@ contract. Files: `mount_vehicle_catalogue.go`, `testdata/mounts-vehicles.json`,
   lists a passenger, cargo or damage-threshold key only where its cell has a
   value. Feed, Stabling and the Riding Saddle name no mechanic.
 
-Every record is unavailable. The loader compares the data with reviewed rows
-held in code, so an unknown field, unit or mechanic key fails. Composing these
+Every record reports its mechanics unavailable.
+[Animals, vehicles and ships](transport-actions.md) reads the capacity, weight,
+Hit Point and damage threshold values for GM-declared instances only, without
+changing that. The loader compares the data with reviewed rows held in code, so an unknown field, unit or mechanic key fails. Composing these
 records with the Healing contract fixture and batches #225 to #262 yields no
 shared identity. The coverage register is unchanged.
 
