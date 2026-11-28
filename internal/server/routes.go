@@ -20,6 +20,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/llm"
 	"git.subcult.tv/subculture-collective/edda/internal/llmaccess"
 	"git.subcult.tv/subculture-collective/edda/internal/logging"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"git.subcult.tv/subculture-collective/edda/internal/saves"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 )
@@ -155,6 +156,15 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 						r.Post("/economy/lifestyle-periods", actionH.OpenLifestylePeriod)
 						r.Post("/economy/inclusion-marks", actionH.MarkInclusion)
 						r.Delete("/economy/records/{record}", actionH.WithdrawEconomyRecord)
+						r.Post("/economy/magic-item-policy", actionH.OpenMagicPolicy)
+						r.Get("/economy/magic-item-guide", actionH.MagicItemGuide)
+						r.Post("/transport/animals", actionH.DeclareTransport(srd521.TransportAnimal))
+						r.Post("/transport/drawn-vehicles", actionH.DeclareTransport(srd521.TransportDrawnVehicle))
+						r.Post("/transport/vessels", actionH.DeclareTransport(srd521.TransportVessel))
+						r.Post("/transport/barding", actionH.DeclareBarding)
+						r.Post("/transport/vessels/{vessel}/berth", actionH.SetVesselBerth)
+						r.Post("/transport/vessels/{vessel}/damage", actionH.DamageVessel)
+						r.Delete("/transport/records/{record}", actionH.WithdrawTransport)
 						r.Get("/action-suggestions", charH.SuggestActions)
 						r.Get("/character/inventory", charH.GetCharacterInventory)
 						r.Get("/character/abilities", charH.GetCharacterAbilities)

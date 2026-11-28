@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -41,13 +42,30 @@ type EconomyPlan struct {
 	// Choice is a lifestyle choice to record.
 	Choice *LifestyleChoiceFacts
 	// Grant is a bought item, and Sales the items a sale may take from.
-	Grant *srd521.EquipmentListing
+	Grant *ItemGrant
 	Sales []EconomySale
+	// Repair is the vessel a paid repair restores.
+	Repair *RepairPlan
 	// Receipt and Narrative are the public history.
 	Receipt   srd521.EconomyReceipt
 	Narrative string
 	// Records are the GM facts the price and permission came from.
 	Records []EconomyRecord
+}
+
+// ItemGrant is the one inventory record a purchase creates.
+type ItemGrant struct {
+	Identity string
+	Base     string
+	Name     string
+	ItemType string
+	Rarity   string
+}
+
+// RepairPlan is the vessel, as prepared, and its state after one repair.
+type RepairPlan struct {
+	Vessel Transport
+	After  TransportState
 }
 
 // Sale returns the sellable item with this ID, or nil.
@@ -198,7 +216,7 @@ func prepareEconomy(ctx context.Context, database statedb.DBTX, campaign domain.
 		return result, e.refuse("Coin actions require an SRD 5.2.1 campaign.")
 	case campaign.Status != domain.CampaignStatusActive || pc.Status != "active" || pc.HP <= 0:
 		return result, e.refuse("This character cannot prepare actions in its current state.")
-	case intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || intent.Quantity != 0 && intent.Kind != srd521.ProvisionBuy:
+	case intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || intent.Load != nil || intent.Quantity != 0 && intent.Kind != srd521.ProvisionBuy && intent.Kind != srd521.ShipRepair:
 		return result, e.refuse("Choose a supported coin action.")
 	}
 	encounter, err := ReadEncounter(ctx, database, campaign.ID)
@@ -219,6 +237,8 @@ func prepareEconomy(ctx context.Context, database statedb.DBTX, campaign domain.
 		err = e.purchase(ctx)
 	case srd521.TradeSell:
 		err = e.sale(ctx)
+	case srd521.ShipRepair:
+		err = e.repair(ctx)
 	default:
 		return result, e.refuse("Choose a supported coin action.")
 	}
@@ -392,8 +412,54 @@ func (e *economyPreparation) offer(ctx context.Context, direction string) (*Econ
 	return nil, OfferFacts{}, nil
 }
 
-// purchase buys one Equipment identity for exactly its listed cost. The offer
-// is for one deal, and the bought item is granted once.
+// magicTrade is the GM policy and price behind one magic-item offer.
+type magicTrade struct {
+	listing srd521.MagicListing
+	name    string
+	policy  EconomyRecord
+}
+
+const (
+	magicPolicyOffReason = "Buying and selling magic items is off; the GM has not turned it on."
+	noMagicPriceReason   = "The GM has set no price for this magic item."
+)
+
+// magicOffer reports whether the offer names a magic item. It refuses one
+// unless the GM's policy is open and the offer carries the GM's own price: no
+// rarity value, listed gear cost or half price ever stands in for it.
+func (e *economyPreparation) magicOffer(ctx context.Context, facts OfferFacts) (*magicTrade, bool, error) {
+	listing, err := srd521.MagicListingFor(facts.Identity)
+	if errors.Is(err, srd521.ErrNoMagicListing) {
+		if facts.PriceCP != 0 || facts.Base != "" {
+			return nil, false, e.refuse("Only a magic-item offer carries a GM price.")
+		}
+		return nil, true, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	policies, err := openRecords(ctx, e.database, e.campaign.ID, RecordMagicPolicy, e.lock)
+	if err != nil {
+		return nil, false, err
+	}
+	if len(policies) == 0 {
+		return nil, false, e.refuse(magicPolicyOffReason)
+	}
+	if facts.PriceCP <= 0 || facts.PriceCP > srd521.MaxCoinPriceCP {
+		return nil, false, e.refuse(noMagicPriceReason)
+	}
+	var base *srd521.EquipmentListing
+	if listing.NeedsBase() || facts.Base != "" {
+		if base, err = listing.Incorporated(facts.Base); err != nil {
+			return nil, false, e.refuse("Cannot trade: " + err.Error() + ".")
+		}
+	}
+	return &magicTrade{listing: listing, name: listing.TradeName(base), policy: policies[0]}, true, nil
+}
+
+// purchase buys one item identity: Equipment for exactly its listed cost, or a
+// magic item for exactly the GM's price. The offer is for one deal, and the
+// bought item is granted once.
 func (e *economyPreparation) purchase(ctx context.Context) error {
 	e.preview.SourceIDs = []string{srd521.SellingSourceID, srd521.CoinSourceID}
 	record, facts, err := e.offer(ctx, srd521.OfferSells)
@@ -403,26 +469,49 @@ func (e *economyPreparation) purchase(ctx context.Context) error {
 	if record == nil {
 		return e.refuse(noOfferReason)
 	}
-	listing, err := srd521.EquipmentListingFor(facts.Identity)
-	if err != nil {
-		return e.refuse("Cannot buy: " + err.Error() + ".")
-	}
-	e.say("Buy %s at its listed price of %s. Buying it enables no property, mastery or effect.", listing.Name, srd521.FormatCoinValue(listing.PriceCP))
-	if ok, err := e.pay(ctx, listing.PriceCP); err != nil || !ok {
+	magic, ok, err := e.magicOffer(ctx, facts)
+	if err != nil || !ok {
 		return err
 	}
-	e.preview.SourceIDs = append(e.preview.SourceIDs, listing.Identity)
-	e.plan.Grant = &listing
-	e.plan.Consume, e.plan.Records = []uuid.UUID{record.ID}, []EconomyRecord{*record}
-	e.plan.Receipt.Item, e.plan.Receipt.Quantity = listing.Name, 1
+	var grant ItemGrant
+	var price int64
+	records := []EconomyRecord{*record}
+	if magic != nil {
+		grant = ItemGrant{Identity: magic.listing.Identity, Base: facts.Base, Name: magic.name, ItemType: magic.listing.ItemType(), Rarity: magic.listing.Rarity}
+		price, records = facts.PriceCP, append(records, magic.policy)
+		e.preview.SourceIDs = []string{srd521.MagicValueSourceID, srd521.CoinSourceID}
+		e.say("Buy %s at the GM's price of %s. Buying it enables no property, attunement or effect.", grant.Name, srd521.FormatCoinValue(price))
+	} else {
+		listing, err := srd521.EquipmentListingFor(facts.Identity)
+		if err != nil {
+			return e.refuse("Cannot buy: " + err.Error() + ".")
+		}
+		grant = ItemGrant{Identity: listing.Identity, Name: listing.Name, ItemType: listing.ItemType(), Rarity: "common"}
+		price = listing.PriceCP
+		e.say("Buy %s at its listed price of %s. Buying it enables no property, mastery or effect.", grant.Name, srd521.FormatCoinValue(price))
+	}
+	if ok, err := e.pay(ctx, price); err != nil || !ok {
+		return err
+	}
+	e.preview.SourceIDs = append(e.preview.SourceIDs, grant.Identity)
+	e.plan.Grant = &grant
+	e.plan.Consume, e.plan.Records = []uuid.UUID{record.ID}, records
+	e.plan.Receipt.Item, e.plan.Receipt.Quantity = grant.Name, 1
+	e.plan.Receipt.SourceIDs = []string{srd521.CoinSourceID, grant.Identity}
+	if magic != nil {
+		// The public history never states a GM-set price.
+		e.plan.Receipt.Reason = "Bought at a price the GM set."
+		e.plan.Narrative = fmt.Sprintf("%s bought %s at a price the GM set.", e.pc.Name, grant.Name)
+		return nil
+	}
 	e.plan.Receipt.Reason = "Bought at the listed price."
-	e.plan.Receipt.SourceIDs = []string{srd521.CoinSourceID, listing.Identity}
-	e.plan.Narrative = fmt.Sprintf("%s bought %s at its listed price of %s.", e.pc.Name, listing.Name, srd521.FormatCoinValue(listing.PriceCP))
+	e.plan.Narrative = fmt.Sprintf("%s bought %s at its listed price of %s.", e.pc.Name, grant.Name, srd521.FormatCoinValue(price))
 	return nil
 }
 
-// sale sells one owned item: Equipment for half its listed cost, or a
-// GM-recorded valuable for its full recorded value.
+// sale sells one owned item: Equipment for half its listed cost, a
+// GM-recorded valuable for its full recorded value, or a magic item for
+// exactly the GM's price.
 func (e *economyPreparation) sale(ctx context.Context) error {
 	e.preview.SourceIDs = []string{srd521.SellingSourceID, srd521.CoinSourceID}
 	record, facts, err := e.offer(ctx, srd521.OfferBuys)
@@ -432,10 +521,14 @@ func (e *economyPreparation) sale(ctx context.Context) error {
 	if record == nil {
 		return e.refuse(noOfferReason)
 	}
+	magic, ok, err := e.magicOffer(ctx, facts)
+	if err != nil || !ok {
+		return err
+	}
 	consume, used := []uuid.UUID{record.ID}, []EconomyRecord{*record}
 	var price int64
 	var valuable *ValuableFacts
-	var listing srd521.EquipmentListing
+	var identityID, name string
 	if id, ok := ValuableRecordID(facts.Identity); ok {
 		valuables, err := openRecords(ctx, e.database, e.campaign.ID, RecordValuable, e.lock)
 		if err != nil {
@@ -455,27 +548,37 @@ func (e *economyPreparation) sale(ctx context.Context) error {
 		if valuable == nil {
 			return e.refuse("No GM-recorded valuable of yours matches this offer.")
 		}
+	} else if magic != nil {
+		identityID, name, price = magic.listing.Identity, magic.name, facts.PriceCP
+		used = append(used, magic.policy)
+		e.preview.SourceIDs = []string{srd521.MagicValueSourceID, srd521.CoinSourceID}
 	} else {
-		if listing, err = srd521.EquipmentListingFor(facts.Identity); err != nil {
+		listing, err := srd521.EquipmentListingFor(facts.Identity)
+		if err != nil {
 			return e.refuse("Cannot sell: " + err.Error() + ".")
 		}
 		if price, err = listing.SalePriceCP(); err != nil {
 			return e.refuse("Cannot sell: " + err.Error() + ".")
 		}
+		identityID, name = listing.Identity, listing.Name
 	}
 	items, err := e.ownedItems(ctx)
+	if err != nil {
+		return err
+	}
+	transports, err := ReadTransports(ctx, e.database, e.campaign.ID, e.lock)
 	if err != nil {
 		return err
 	}
 	sales := []EconomySale{}
 	for _, item := range items {
 		identity := readItemIdentity(item.Properties)
-		if valuable != nil && item.ItemID != valuable.ItemID || valuable == nil && identity.Identity != listing.Identity {
+		if valuable != nil && item.ItemID != valuable.ItemID || valuable == nil && (identity.Identity != identityID || identity.Base != facts.Base) {
 			continue
 		}
 		equipped := item.Reason != ""
 		item.Reason = ""
-		switch {
+		switch carrier := carrierOf(transports, item.ItemID); {
 		case identity.Unreadable:
 			item.Reason = "Its acquisition record cannot be read."
 		case identity.Crafted:
@@ -484,6 +587,8 @@ func (e *economyPreparation) sale(ctx context.Context) error {
 			item.Reason = "The coin record cannot be sold."
 		case equipped:
 			item.Reason = "Unequip it before selling it."
+		case carrier != nil:
+			item.Reason = "Unload it from " + carrier.Title() + " before selling it."
 		case valuable != nil && (item.Quantity != 1 || identity.Equipment):
 			item.Reason = "The recorded object changed; the GM must record it again."
 		}
@@ -496,10 +601,13 @@ func (e *economyPreparation) sale(ctx context.Context) error {
 			sellable++
 		}
 	}
-	if valuable != nil {
+	switch {
+	case valuable != nil:
 		e.say("Sell the recorded valuable for its full value of %s.", srd521.FormatCoinValue(price))
-	} else {
-		e.say("Sell one %s for half its listed price: %s.", listing.Name, srd521.FormatCoinValue(price))
+	case magic != nil:
+		e.say("Sell one %s at the GM's price of %s.", name, srd521.FormatCoinValue(price))
+	default:
+		e.say("Sell one %s for half its listed price: %s.", name, srd521.FormatCoinValue(price))
 	}
 	if sellable == 0 {
 		reason := "You own nothing this offer buys."
@@ -517,12 +625,18 @@ func (e *economyPreparation) sale(ctx context.Context) error {
 		e.plan.Receipt.Reason = "A recorded valuable was sold at its full value."
 		e.plan.Receipt.SourceIDs = []string{srd521.SellingSourceID}
 		e.plan.Narrative = e.pc.Name + " sold a valuable at its full recorded value."
-	} else {
-		e.plan.Receipt.Item = listing.Name
-		e.plan.Receipt.Reason = "Sold for half the listed price."
-		e.plan.Receipt.SourceIDs = []string{srd521.SellingSourceID, listing.Identity}
-		e.plan.Narrative = fmt.Sprintf("%s sold %s for half its listed price.", e.pc.Name, listing.Name)
+		return nil
 	}
+	e.plan.Receipt.Item = name
+	if magic != nil {
+		e.plan.Receipt.Reason = "Sold at a price the GM set."
+		e.plan.Receipt.SourceIDs = []string{srd521.CoinSourceID, identityID}
+		e.plan.Narrative = fmt.Sprintf("%s sold %s at a price the GM set.", e.pc.Name, name)
+		return nil
+	}
+	e.plan.Receipt.Reason = "Sold for half the listed price."
+	e.plan.Receipt.SourceIDs = []string{srd521.SellingSourceID, identityID}
+	e.plan.Narrative = fmt.Sprintf("%s sold %s for half its listed price.", e.pc.Name, name)
 	return nil
 }
 
@@ -550,7 +664,12 @@ type ItemIdentity struct {
 	// creation build saved under its SRD slug.
 	Identity string
 	// Equipment reports that the record names any SRD item identity.
-	Equipment  bool
+	Equipment bool
+	// Base is the Equipment a magic item incorporates, and Barding the armor a
+	// barding record is derived from. Bought marks one unit of a listed row.
+	Base       string
+	Barding    string
+	Bought     bool
 	Crafted    bool
 	CoinRecord bool
 	Unreadable bool
@@ -566,9 +685,13 @@ func readItemIdentity(properties []byte) ItemIdentity {
 	var identity, slug string
 	_ = json.Unmarshal(members["srd521_item"], &identity)
 	_ = json.Unmarshal(members["srd521_id"], &slug)
+	_ = json.Unmarshal(members["srd521_base"], &out.Base)
+	_ = json.Unmarshal(members["srd521_barding"], &out.Barding)
 	_, bought := members["srd521_item"]
 	_, built := members["srd521_id"]
-	out.Equipment = bought || built
+	_, barding := members["srd521_barding"]
+	out.Equipment = bought || built || barding
+	out.Bought = bought
 	switch {
 	case bought:
 		out.Identity = identity
@@ -682,6 +805,28 @@ func sheetOffers(ctx context.Context, database statedb.DBTX, campaignID uuid.UUI
 				return nil, err
 			}
 			offer.PriceCP = value.ValueCP
+		} else if magic, err := srd521.MagicListingFor(facts.Identity); err == nil {
+			var base *srd521.EquipmentListing
+			if facts.Base != "" {
+				if base, err = magic.Incorporated(facts.Base); err != nil {
+					offer.Unavailable = err.Error()
+				}
+			}
+			offer.Name = magic.TradeName(base)
+			policies, err := openRecords(ctx, database, campaignID, RecordMagicPolicy, false)
+			if err != nil {
+				return nil, err
+			}
+			switch {
+			case len(policies) == 0:
+				offer.Unavailable = magicPolicyOffReason
+			case facts.PriceCP <= 0:
+				offer.Unavailable = noMagicPriceReason
+			case offer.Unavailable == "":
+				offer.PriceCP = facts.PriceCP
+			}
+		} else if !errors.Is(err, srd521.ErrNoMagicListing) {
+			return nil, err
 		} else if listing, err := srd521.EquipmentListingFor(facts.Identity); err != nil {
 			offer.Name, offer.Unavailable = facts.Identity, err.Error()
 		} else {

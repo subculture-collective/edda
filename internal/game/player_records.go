@@ -167,6 +167,9 @@ func ProjectCharacterSheet(ctx context.Context, database statedb.DBTX, pc stated
 		if sheet.Economy, err = ReadSheetEconomy(ctx, database, dbutil.FromPgtype(pc.CampaignID), playerCharacterToDomain(pc)); err != nil {
 			return nil, fmt.Errorf("%w: %w", ErrSheetLoadFailed, err)
 		}
+		if sheet.Transports, err = ReadSheetTransports(ctx, database, dbutil.FromPgtype(pc.CampaignID), dbutil.FromPgtype(pc.ID)); err != nil {
+			return nil, fmt.Errorf("%w: %w", ErrSheetLoadFailed, err)
+		}
 	}
 	return sheet, nil
 }

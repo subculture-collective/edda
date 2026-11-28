@@ -15,6 +15,7 @@ import (
 // economyRulingEngine records the GM facts behind coin actions. These routes
 // are mounted behind RequireOwnership.
 type economyRulingEngine interface {
+	OpenMagicPolicy(context.Context, uuid.UUID, uuid.UUID) (*game.EconomyRecord, error)
 	OpenCharge(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, game.ChargeFacts) (*game.EconomyRecord, error)
 	OpenOffer(context.Context, uuid.UUID, uuid.UUID, game.OfferFacts) (*game.EconomyRecord, error)
 	OpenValuable(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, game.ValuableFacts) (*game.EconomyRecord, error)
@@ -108,6 +109,16 @@ func (h *ActionHandlers) OpenLifestylePeriod(w http.ResponseWriter, r *http.Requ
 	declareEconomy(h, w, r, &request, nil, "campaign not found",
 		func(rulings economyRulingEngine, campaignID, user uuid.UUID) (*game.EconomyRecord, error) {
 			return rulings.OpenLifestylePeriod(r.Context(), campaignID, user, request)
+		})
+}
+
+// OpenMagicPolicy handles POST /campaigns/{id}/economy/magic-item-policy with
+// an empty object. Deleting the returned record turns the policy off.
+func (h *ActionHandlers) OpenMagicPolicy(w http.ResponseWriter, r *http.Request) {
+	var request struct{}
+	declareEconomy(h, w, r, &request, nil, "campaign not found",
+		func(rulings economyRulingEngine, campaignID, user uuid.UUID) (*game.EconomyRecord, error) {
+			return rulings.OpenMagicPolicy(r.Context(), campaignID, user)
 		})
 }
 

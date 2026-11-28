@@ -60,6 +60,7 @@ type StoredAction struct {
 	// SelfName names the caster when it is one of its own spell's recipients.
 	SelfName string
 	Economy  *EconomyPlan
+	Load     *LoadPlan
 
 	// encounterMembers are the encounter's currently legal creatures.
 	encounterMembers []MartialTarget

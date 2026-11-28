@@ -12,11 +12,12 @@ const (
 	TradeSell       = "trade-sell"
 	LifestyleChoose = "lifestyle-choose"
 	ProvisionBuy    = "provision-buy"
+	ShipRepair      = "ship-repair"
 )
 
 // IsEconomy reports whether kind moves or records coins.
 func IsEconomy(kind string) bool {
-	return slices.Contains([]string{CoinPayment, TradeBuy, TradeSell, LifestyleChoose, ProvisionBuy}, kind)
+	return slices.Contains([]string{CoinPayment, TradeBuy, TradeSell, LifestyleChoose, ProvisionBuy, ShipRepair}, kind)
 }
 
 // CoinCostStatus marks a preview whose only cost is the coins it names.
@@ -35,10 +36,12 @@ type EconomyReceipt struct {
 	Quantity int    `json:"quantity,omitempty"`
 	// Included marks a purchase the GM recorded as part of a lifestyle. PeriodID
 	// and MarkID name that period and mark.
-	Included  bool     `json:"included,omitempty"`
-	PeriodID  string   `json:"period_id,omitempty"`
-	MarkID    string   `json:"mark_id,omitempty"`
-	SourceIDs []string `json:"source_ids"`
+	Included bool   `json:"included,omitempty"`
+	PeriodID string `json:"period_id,omitempty"`
+	MarkID   string `json:"mark_id,omitempty"`
+	// Repair is the paid berthed repair of one vessel.
+	Repair    *VesselRepair `json:"repair,omitempty"`
+	SourceIDs []string      `json:"source_ids"`
 }
 
 // CoinPurse is the owner's view of the character's coin holding.

@@ -27,6 +27,15 @@ type ActionIntent struct {
 	// Coins names the exact coins of a coin action. It states no price: the
 	// server takes every price from its own record or table.
 	Coins *srd521.CoinTender `json:"coins,omitempty"`
+	// Load names the records an animal carries, or the team and cargo of a drawn
+	// vehicle. It states no weight: the server takes each from its catalogue.
+	Load *LoadSelection `json:"load,omitempty"`
+}
+
+// LoadSelection is one whole arrangement. Naming nothing unloads or unhitches.
+type LoadSelection struct {
+	Items   []uuid.UUID `json:"items"`
+	Animals []uuid.UUID `json:"animals"`
 }
 
 // ActionTarget is an explicitly player-known target option.

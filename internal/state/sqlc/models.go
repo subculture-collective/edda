@@ -397,6 +397,29 @@ type Srd521EconomyRecord struct {
 	UpdatedAt   pgtype.Timestamptz
 }
 
+type Srd521Transport struct {
+	ID          pgtype.UUID
+	CampaignID  pgtype.UUID
+	CharacterID pgtype.UUID
+	Kind        string
+	Identity    string
+	RowID       string
+	Status      string
+	Revision    int32
+	State       []byte
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+}
+
+type Srd521VesselDamage struct {
+	EventID    pgtype.UUID
+	CampaignID pgtype.UUID
+	VesselID   pgtype.UUID
+	Request    []byte
+	Receipt    []byte
+	CreatedAt  pgtype.Timestamptz
+}
+
 type TacticalMindWindow struct {
 	ActorID         pgtype.UUID
 	OwnerID         pgtype.UUID

@@ -34,6 +34,7 @@ var economyRulingText = map[string]string{
 	game.RecordValuable:        "a valuable",
 	game.RecordLifestylePeriod: "a lifestyle period",
 	game.RecordInclusionMark:   "an included purchase",
+	game.RecordMagicPolicy:     "a magic-item trade policy",
 }
 
 func conflict(reason string) error { return RulingRefusal{Reason: reason, Conflict: true} }
@@ -90,10 +91,21 @@ func (e *Engine) OpenCharge(ctx context.Context, campaignID, ownerID, actorID uu
 	})
 }
 
+// OpenMagicPolicy lets magic items be bought and sold in the campaign. It is
+// off until the GM turns it on, and withdrawing the record turns it off again.
+// It sets no price.
+func (e *Engine) OpenMagicPolicy(ctx context.Context, campaignID, ownerID uuid.UUID) (*game.EconomyRecord, error) {
+	return e.openEconomyRecord(ctx, campaignID, ownerID, game.RecordMagicPolicy, func(pgx.Tx) (*uuid.UUID, string, any, error) {
+		return nil, "", struct{}{}, nil
+	})
+}
+
 // OpenOffer records that someone at a location will sell, or buy, one item
-// identity.
+// identity. A magic item needs the GM's policy and the GM's own price, and the
+// returned record carries the rarity guide for the GM.
 func (e *Engine) OpenOffer(ctx context.Context, campaignID, ownerID uuid.UUID, facts game.OfferFacts) (*game.EconomyRecord, error) {
-	return e.openEconomyRecord(ctx, campaignID, ownerID, game.RecordOffer, func(tx pgx.Tx) (*uuid.UUID, string, any, error) {
+	var guide *srd521.MagicValueGuide
+	record, err := e.openEconomyRecord(ctx, campaignID, ownerID, game.RecordOffer, func(tx pgx.Tx) (*uuid.UUID, string, any, error) {
 		if facts.Direction != srd521.OfferSells && facts.Direction != srd521.OfferBuys {
 			return nil, "", nil, RulingRefusal{Reason: "direction must be sells or buys"}
 		}
@@ -103,6 +115,35 @@ func (e *Engine) OpenOffer(ctx context.Context, campaignID, ownerID uuid.UUID, f
 		}
 		if !here {
 			return nil, "", nil, ErrRulingNotFound
+		}
+		subject := facts.LocationID.String() + "|" + facts.Direction + "|" + facts.Identity
+		_, magicErr := srd521.MagicListingFor(facts.Identity)
+		if magicErr == nil {
+			policies, err := game.OpenRecords(ctx, tx, campaignID, game.RecordMagicPolicy, true)
+			if err != nil {
+				return nil, "", nil, err
+			}
+			if len(policies) == 0 {
+				return nil, "", nil, conflict("Turn the magic-item trade policy on before offering a magic item.")
+			}
+			if facts.PriceCP <= 0 || facts.PriceCP > srd521.MaxCoinPriceCP {
+				return nil, "", nil, RulingRefusal{Reason: "A magic-item offer needs your price_cp, a positive whole number of Copper Pieces. No rarity value is applied for you."}
+			}
+			found, err := srd521.MagicGuide(facts.Identity, facts.Base)
+			if err != nil {
+				return nil, "", nil, RulingRefusal{Reason: err.Error()}
+			}
+			guide = &found
+			if facts.Base != "" {
+				subject += "|" + facts.Base
+			}
+			return nil, subject, facts, nil
+		}
+		if !errors.Is(magicErr, srd521.ErrNoMagicListing) {
+			return nil, "", nil, magicErr
+		}
+		if facts.PriceCP != 0 || facts.Base != "" {
+			return nil, "", nil, RulingRefusal{Reason: "Only a magic-item offer takes price_cp or base."}
 		}
 		if id, ok := game.ValuableRecordID(facts.Identity); ok {
 			valuables, err := game.OpenRecords(ctx, tx, campaignID, game.RecordValuable, true)
@@ -124,8 +165,13 @@ func (e *Engine) OpenOffer(ctx context.Context, campaignID, ownerID uuid.UUID, f
 		} else if err != nil {
 			return nil, "", nil, err
 		}
-		return nil, facts.LocationID.String() + "|" + facts.Direction + "|" + facts.Identity, facts, nil
+		return nil, subject, facts, nil
 	})
+	if err != nil {
+		return nil, err
+	}
+	record.Guide = guide
+	return record, nil
 }
 
 // OpenValuable records one owned object as a trade good, gem or art object with
