@@ -7,6 +7,11 @@ tags: [tracking, phase-8, execution, ux, audio, journal]
 
 # Phase 8: Experience Layer
 
+> **Historical (cookie auth).** The session-cookie sign-in planned here, which
+> WebSockets relied on, has been removed. The API takes bearer tokens, and a
+> browser opens a WebSocket with a one-use ticket bound to one campaign. See
+> [the API handoff](../ios-api-handoff.md#websocket-ticket).
+
 > 38 issues across 4 tracks. Adds the features that transform the app from functional to delightful: ambient audio, thinking indicators, journal view, and authentication.
 > Created: 2026-04-04
 

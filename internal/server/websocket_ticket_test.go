@@ -10,14 +10,20 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+	"github.com/google/uuid"
 
 	"git.subcult.tv/subculture-collective/edda/internal/handlers"
 )
 
 // wsTicket asks the server for a WebSocket ticket the way the web client does.
-func wsTicket(t *testing.T, baseURL, token string) string {
+func wsTicket(t *testing.T, baseURL, token string, campaign uuid.UUID) string {
 	t.Helper()
-	req, _ := http.NewRequest(http.MethodPost, baseURL+"/api/v1/auth/ws-ticket", nil)
+	return wsTicketRequest(t, baseURL, token, `{"campaign_id":"`+campaign.String()+`"}`)
+}
+
+func wsTicketRequest(t *testing.T, baseURL, token, requestBody string) string {
+	t.Helper()
+	req, _ := http.NewRequest(http.MethodPost, baseURL+"/api/v1/auth/ws-ticket", strings.NewReader(requestBody))
 	req.Header.Set("Authorization", "Bearer "+token)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -40,7 +46,7 @@ func TestWebSocketTicketThroughTheRouter(t *testing.T) {
 	url := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/v1/campaigns/" + campaign.String() + "/ws"
 	token := ownershipToken(t, user)
 
-	ticket := wsTicket(t, srv.URL, token)
+	ticket := wsTicket(t, srv.URL, token, campaign)
 	conn, _, err := websocket.Dial(ctx, url+"?ticket="+ticket, nil)
 	if err != nil {
 		t.Fatalf("dial with a ticket: %v", err)
@@ -66,6 +72,34 @@ func TestWebSocketTicketThroughTheRouter(t *testing.T) {
 	}
 }
 
+// The user owns the campaign being opened, so only the ticket's binding can
+// refuse the first upgrade.
+func TestWebSocketTicketIsBoundThroughTheRouter(t *testing.T) {
+	h, _, _, user, _, campaign := ownershipFixture(t)
+	srv := httptest.NewServer(h)
+	defer srv.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	url := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/v1/campaigns/" + campaign.String() + "/ws"
+	token := ownershipToken(t, user)
+
+	conn, resp, err := websocket.Dial(ctx, url+"?ticket="+wsTicket(t, srv.URL, token, uuid.New()), nil)
+	if err == nil {
+		_ = conn.CloseNow()
+		t.Fatal("a ticket for another campaign opened this one")
+	}
+	if resp == nil || resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("another campaign's ticket: %v %v, want 401", resp, err)
+	}
+
+	// A web build from before the binding sends no body.
+	conn, _, err = websocket.Dial(ctx, url+"?ticket="+wsTicketRequest(t, srv.URL, token, ""), nil)
+	if err != nil {
+		t.Fatalf("dial with an unbound ticket: %v", err)
+	}
+	_ = conn.CloseNow()
+}
+
 func TestLogoutClosesOnlyThatTokensOpenSockets(t *testing.T) {
 	h, _, _, user, _, campaign := ownershipFixture(t)
 	srv := httptest.NewServer(h)
@@ -77,7 +111,7 @@ func TestLogoutClosesOnlyThatTokensOpenSockets(t *testing.T) {
 
 	open := func(token string) *websocket.Conn {
 		t.Helper()
-		conn, _, err := websocket.Dial(ctx, url+"?ticket="+wsTicket(t, srv.URL, token), nil)
+		conn, _, err := websocket.Dial(ctx, url+"?ticket="+wsTicket(t, srv.URL, token, campaign), nil)
 		if err != nil {
 			t.Fatal(err)
 		}

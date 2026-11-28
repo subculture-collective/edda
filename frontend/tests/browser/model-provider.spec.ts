@@ -63,7 +63,7 @@ for (const width of [1440, 390]) {
 
 test('the user menu links to the model provider settings', async ({ page, game }) => {
   await signIn(page);
-  expect(game.requests).toContain('GET /me/llm-provider');
+  await expect.poll(() => game.requests).toContain('GET /me/llm-provider');
   await page.getByRole('button', { name: /Fixture Player|^F$/ }).click();
   await page.getByRole('link', { name: 'Model provider' }).click();
   await expect(page.getByText('Ends in 4242')).toBeVisible();

@@ -139,6 +139,12 @@ tasks:
     cmds:
       - go test -tags integration -run Integration ./...
 
+  verify:cleric-scope:
+    desc: Check the Cleric scope manifest, its evidence hashes and its saved link receipt (offline)
+    cmds:
+      - python3 scripts/verify_cleric_scope.py
+      - python3 scripts/test_verify_cleric_scope.py
+
   lint:
     desc: Run golangci-lint
     cmds:

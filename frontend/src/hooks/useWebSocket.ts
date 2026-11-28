@@ -264,7 +264,7 @@ export function useWebSocket(campaignId: string | null | undefined, consume?: (e
         connect();
         return;
       }
-      requestWebSocketTicket().then(connect, (ticketError: unknown) => {
+      requestWebSocketTicket(activeCampaignId).then(connect, (ticketError: unknown) => {
         if (!allowReconnect) return;
         if (ticketError instanceof APIError && ticketError.status === 401) endSignedOut();
         else retry('error', SOCKET_UNAVAILABLE_MESSAGE);

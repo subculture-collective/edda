@@ -115,6 +115,8 @@ it('opens each connection with its own one-use ticket', async () => {
   expect(fetch).toHaveBeenCalledWith('/api/v1/auth/ws-ticket', expect.objectContaining({ method: 'POST' }));
   expect(new Headers((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].headers).get('Authorization')).toBe('Bearer session-token');
   expect(new URL(first.url).searchParams.get('ticket')).toBe('ticket-1');
+  // The ticket is requested for the campaign whose socket it opens.
+  expect(JSON.parse(String((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body))).toEqual({ campaign_id: 'alpha' });
   act(() => first.open()); act(() => first.close());
   await act(() => vi.advanceTimersByTimeAsync(1000)); await act(() => vi.advanceTimersByTimeAsync(0));
   expect(new URL(FixtureSocket.instances[1].url).searchParams.get('ticket')).toBe('ticket-2');

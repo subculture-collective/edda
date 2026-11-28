@@ -15,7 +15,7 @@ import (
 )
 
 // blankNames are names that leave a character with nothing to be called.
-var blankNames = []string{"", "   ", "\t\n", " 　"}
+var blankNames = []string{"", "   ", "\t\n", " 　", "\u200b", " \u200b\u200d\u2060\ufeff ", "\x00\x07", "\u3164", "\ufe0f"}
 
 // countingLLM counts the requests it receives and answers with its response.
 type countingLLM struct {
@@ -114,5 +114,39 @@ func TestOrchestratorTrimsTheCharacterName(t *testing.T) {
 	}
 	if character.Name != " \t Mara of  Vell　\n" {
 		t.Errorf("the caller's profile changed to %q", character.Name)
+	}
+}
+
+func TestOrchestratorRejectsATooLongCharacterName(t *testing.T) {
+	for _, version := range []domain.RulesVersion{domain.RulesVersionLegacy, domain.RulesVersionSRD521} {
+		provider, queries := &countingLLM{}, &stubQuerier{}
+		result, err := NewOrchestrator(provider, queries).Run(t.Context(), OrchestratorInput{
+			Name: "Ashfall", Profile: testProfile(), UserID: uuid.New(), RulesVersion: version,
+			CharacterProfile: &CharacterProfile{Name: strings.Repeat("é", domain.MaxCharacterNameRunes+1), Concept: "human fighter", Background: "Soldier"},
+		}, nil)
+		if result != nil || !errors.Is(err, domain.ErrCharacterNameTooLong) {
+			t.Errorf("rules %q: result = %v, error = %v, want %v", version, result, err, domain.ErrCharacterNameTooLong)
+		}
+		if provider.calls != 0 || queries.createCampaignCalls != 0 || queries.createPlayerCharacterCalls != 0 {
+			t.Errorf("rules %q: %d model requests, %d campaigns, %d characters; want none",
+				version, provider.calls, queries.createCampaignCalls, queries.createPlayerCharacterCalls)
+		}
+	}
+}
+
+func TestCharacterInterviewAsksForAShorterName(t *testing.T) {
+	response := llm.Response{ToolCalls: []llm.ToolCall{{ID: "1", Name: extractCharacterToolName, Arguments: map[string]any{
+		"name": strings.Repeat("a", domain.MaxCharacterNameRunes+1), "concept": "human fighter", "background": "Soldier", "personality": "stoic",
+		"motivations": []any{"duty"}, "strengths": []any{"steady"}, "weaknesses": []any{"proud"},
+		"rules_choices": map[string]any{"origin": "Human", "class": "Fighter", "background": "Soldier"},
+	}}}}
+	for name, ci := range map[string]*CharacterInterviewer{
+		"legacy": NewCharacterInterviewer(&countingLLM{response: response}, nil),
+		"srd":    NewRulesCharacterInterviewer(&countingLLM{response: response}, nil, domain.RulesVersionSRD521),
+	} {
+		result, err := ci.Start(t.Context())
+		if err != nil || result.Done || ci.Profile() != nil || !strings.Contains(result.Message, domain.ErrCharacterNameTooLong.Error()) {
+			t.Errorf("%s: result = %+v, error = %v; want a request for a shorter name", name, result, err)
+		}
 	}
 }

@@ -334,7 +334,7 @@ func (h *StartupHandlers) BuildWorld(w http.ResponseWriter, r *http.Request) {
 		Pool:             h.Pool,
 		UserID:           userID,
 	}, nil)
-	if errors.Is(err, domain.ErrCharacterNameRequired) {
+	if errors.Is(err, domain.ErrCharacterNameRequired) || errors.Is(err, domain.ErrCharacterNameTooLong) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}

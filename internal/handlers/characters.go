@@ -43,7 +43,7 @@ func (h *CharacterHandlers) GetCharacter(w http.ResponseWriter, r *http.Request)
 	}
 	response := playerCharacterToResponse(pcs[len(pcs)-1])
 	response.RulesVersion = campaign.RulesVersion
-	response.NeedsName = domain.ValidateCharacterName(response.Name) != nil
+	response.NeedsName = domain.CharacterNameBlank(response.Name)
 	if campaign.RulesVersion == string(domain.RulesVersionSRD521) {
 		response.Sheet, err = game.ProjectCharacterSheet(r.Context(), h.Pool, pcs[len(pcs)-1])
 		switch {
@@ -79,7 +79,7 @@ func (h *CharacterHandlers) RenameCharacter(w http.ResponseWriter, r *http.Reque
 
 	err = world.RenameCharacter(r.Context(), h.Queries, dbutil.ToPgtype(campaignID), dbutil.ToPgtype(characterID), req.Name)
 	switch {
-	case errors.Is(err, domain.ErrCharacterNameRequired):
+	case errors.Is(err, domain.ErrCharacterNameRequired), errors.Is(err, domain.ErrCharacterNameTooLong):
 		writeError(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, world.ErrCharacterNotFound):
 		writeError(w, http.StatusNotFound, "character not found")

@@ -34,8 +34,8 @@ export function logout(): Promise<void> {
   return apiFetchVoid('/auth/logout', { method: 'POST', headers, keepalive: true });
 }
 
-// A one-use ticket that opens a WebSocket for the stored session within 30 seconds.
-export async function requestWebSocketTicket(): Promise<string> {
-  const { ticket } = await apiFetch<{ ticket: string }>('/auth/ws-ticket', { method: 'POST' });
+// A one-use ticket that opens one campaign's WebSocket for the stored session within 30 seconds.
+export async function requestWebSocketTicket(campaignId: string): Promise<string> {
+  const { ticket } = await apiFetch<{ ticket: string }>('/auth/ws-ticket', { method: 'POST', body: { campaign_id: campaignId } });
   return ticket;
 }

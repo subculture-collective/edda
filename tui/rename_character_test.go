@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"git.subcult.tv/subculture-collective/edda/internal/config"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 	"git.subcult.tv/subculture-collective/edda/tui/campaign"
 )
@@ -164,4 +165,44 @@ func TestRenamePromptCanBeLeftAndReportsAFailedSave(t *testing.T) {
 			t.Fatalf("want the save error on the campaign list:\n%s", m.View())
 		}
 	})
+}
+
+// With several characters the prompt follows the current one, the newest, which
+// the web sheet shows and turns act as.
+func TestRenamePromptFollowsTheCurrentCharacter(t *testing.T) {
+	saved := makeTestCampaign(1, "Saved")
+	t.Run("an older blank name does not prompt", func(t *testing.T) {
+		store := &characterStore{characters: []statedb.PlayerCharacter{namedCharacter(7, ""), namedCharacter(8, "Mara")}}
+		if m := sendUntilApp(t, renameLauncher(t, store), campaign.SelectedMsg{Campaign: saved}); !isApp(m) {
+			t.Fatalf("the game did not open:\n%s", m.View())
+		}
+	})
+	t.Run("the newest blank name is the one renamed", func(t *testing.T) {
+		older, newest := namedCharacter(7, ""), namedCharacter(8, "\u200b")
+		older.Description.String, newest.Description.String = "the older one", "the newest one"
+		store := &characterStore{characters: []statedb.PlayerCharacter{older, newest}}
+		m := sendUntilApp(t, renameLauncher(t, store), campaign.SelectedMsg{Campaign: saved})
+		if view := m.View(); !strings.Contains(view, "the newest one") {
+			t.Fatalf("the prompt is not for the current character:\n%s", view)
+		}
+
+		// The server's length limit holds here too.
+		m, _ = m.Update(typed(strings.Repeat("a", domain.MaxCharacterNameRunes+1)))
+		m = sendUntilApp(t, m, key(tea.KeyEnter))
+		if view := m.View(); !strings.Contains(view, "64 characters or fewer") || len(store.renames) != 0 {
+			t.Fatalf("long name: renames = %v, view:\n%s", store.renames, view)
+		}
+
+		m = sendUntilApp(t, renameLauncher(t, store), campaign.SelectedMsg{Campaign: saved})
+		m, _ = m.Update(typed("Iona"))
+		m = sendUntilApp(t, m, key(tea.KeyEnter))
+		if len(store.renames) != 1 || store.renames[0].ID != newest.ID || !isApp(m) {
+			t.Fatalf("renames = %+v, view:\n%s", store.renames, m.View())
+		}
+	})
+}
+
+func isApp(m tea.Model) bool {
+	_, ok := m.(App)
+	return ok
 }
