@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/pkg/api"
 )
 
@@ -30,29 +31,15 @@ func (h *CharacterHandlers) GetCharacterFeats(w http.ResponseWriter, r *http.Req
 	}
 	characterID := dbutil.FromPgtype(pcs[len(pcs)-1].ID)
 
-	rows, err := h.Pool.Query(r.Context(),
-		`SELECT cf.id, cf.feat_id, fd.name, fd.description, fd.bonus_type, fd.bonus_value, fd.prerequisites
-		 FROM character_feats cf
-		 JOIN feat_definitions fd ON fd.id = cf.feat_id
-		 WHERE cf.character_id = $1
-		 ORDER BY fd.name`,
-		characterID,
-	)
+	granted, err := game.ListCharacterFeats(r.Context(), h.Pool, characterID)
 	if err != nil {
 		h.Logger.Error("get character feats", "error", err)
 		writeError(w, http.StatusInternalServerError, "failed to list character feats")
 		return
 	}
-	defer rows.Close()
-
-	feats := make([]api.FeatResponse, 0)
-	for rows.Next() {
-		var f api.FeatResponse
-		if err := rows.Scan(&f.ID, &f.FeatID, &f.Name, &f.Description, &f.BonusType, &f.BonusValue, &f.Prerequisites); err != nil {
-			h.Logger.Error("scan character feat", "error", err)
-			continue
-		}
-		feats = append(feats, f)
+	feats := make([]api.FeatResponse, 0, len(granted))
+	for _, f := range granted {
+		feats = append(feats, api.FeatResponse{ID: f.ID.String(), FeatID: f.FeatID.String(), Name: f.Name, Description: f.Description, BonusType: f.BonusType, BonusValue: f.BonusValue, Prerequisites: f.Prerequisites})
 	}
 
 	writeJSON(w, http.StatusOK, feats)
@@ -80,29 +67,15 @@ func (h *CharacterHandlers) GetCharacterSkills(w http.ResponseWriter, r *http.Re
 	}
 	characterID := dbutil.FromPgtype(pcs2[len(pcs2)-1].ID)
 
-	rows, err := h.Pool.Query(r.Context(),
-		`SELECT cs.id, cs.skill_id, sd.name, sd.description, sd.base_ability, cs.points
-		 FROM character_skills cs
-		 JOIN skill_definitions sd ON sd.id = cs.skill_id
-		 WHERE cs.character_id = $1
-		 ORDER BY sd.name`,
-		characterID,
-	)
+	allocated, err := game.ListCharacterSkills(r.Context(), h.Pool, characterID)
 	if err != nil {
 		h.Logger.Error("get character skills", "error", err)
 		writeError(w, http.StatusInternalServerError, "failed to list character skills")
 		return
 	}
-	defer rows.Close()
-
-	skills := make([]api.SkillResponse, 0)
-	for rows.Next() {
-		var s api.SkillResponse
-		if err := rows.Scan(&s.ID, &s.SkillID, &s.Name, &s.Description, &s.BaseAbility, &s.Points); err != nil {
-			h.Logger.Error("scan character skill", "error", err)
-			continue
-		}
-		skills = append(skills, s)
+	skills := make([]api.SkillResponse, 0, len(allocated))
+	for _, a := range allocated {
+		skills = append(skills, api.SkillResponse{ID: a.ID.String(), SkillID: a.SkillID.String(), Name: a.Name, Description: a.Description, BaseAbility: a.BaseAbility, Points: a.Points})
 	}
 
 	writeJSON(w, http.StatusOK, skills)

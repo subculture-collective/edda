@@ -121,7 +121,8 @@ func (m WorldBuildModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m WorldBuildModel) View() string {
 	var content string
 	if m.err != nil {
-		content = styles.StatusError.Render("Error: " + m.err.Error())
+		// The launcher logs the error and returns to the campaign list.
+		content = styles.StatusError.Render("World building failed. " + LogHint)
 	} else {
 		content = m.spinner.View() + "  " + styles.Body.Render(m.stage)
 	}

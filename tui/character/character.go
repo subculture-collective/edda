@@ -111,14 +111,22 @@ func sheetLines(c *game.CharacterRecord) []string {
 
 	switch {
 	case c.Sheet != nil:
-		return append(lines, rulesLines(c.Sheet)...)
+		lines = append(lines, rulesLines(c.Sheet)...)
 	case errors.Is(c.SheetError, game.ErrSheetLoadFailed):
-		return append(lines, "", styles.StatusWarning.Render("The character sheet could not be loaded. Open this tab again to retry; the Logs tab says why."))
+		lines = append(lines, "", styles.StatusWarning.Render("The character sheet could not be loaded. Open this tab again to retry; the Logs tab says why."))
 	case c.SheetError != nil:
 		// As on the web: it says what is wrong with the saved build.
-		return append(lines, "", styles.StatusWarning.Render("Rules sheet unavailable: "+c.SheetError.Error()))
+		lines = append(lines, "", styles.StatusWarning.Render("Rules sheet unavailable: "+c.SheetError.Error()))
+	default:
+		lines = append(lines, freeformLines(c)...)
 	}
-	return append(lines, freeformLines(c)...)
+	if c.Crunch != nil {
+		lines = append(lines, allocationLines(c.Crunch)...)
+	}
+	if c.Sheet != nil {
+		lines = append(lines, "", styles.Muted.Render("SRD 5.2.1 support is partial. Edda does not claim Full Rules support."))
+	}
+	return lines
 }
 
 const rulesVersionSRD = string(domain.RulesVersionSRD521)
@@ -144,6 +152,40 @@ func freeformLines(c *game.CharacterRecord) []string {
 			}
 			lines = append(lines, styles.Body.Render(line))
 		}
+	}
+	return lines
+}
+
+// allocationLines are a crunch character's feats and skill points. The second
+// heading differs from a derived sheet's "Skills", which are check modifiers.
+func allocationLines(crunch *game.Allocations) []string {
+	lines := section(nil, "Feats")
+	if len(crunch.Feats) == 0 {
+		lines = append(lines, styles.Muted.Render("  No feats have been granted yet."))
+	}
+	for _, feat := range crunch.Feats {
+		line := "  ◆ " + feat.Name
+		if feat.BonusValue != 0 {
+			line += fmt.Sprintf(" (%+d %s)", feat.BonusValue, feat.BonusType)
+		}
+		if feat.Description != "" {
+			line += ": " + feat.Description
+		}
+		lines = append(lines, styles.Body.Render(line))
+	}
+	lines = section(lines, "Skill points")
+	if len(crunch.Skills) == 0 {
+		lines = append(lines, styles.Muted.Render("  No skill points have been allocated yet."))
+	}
+	for _, skill := range crunch.Skills {
+		line := fmt.Sprintf("  %s %d", skill.Name, skill.Points)
+		if skill.BaseAbility != "" {
+			line += " (" + words(skill.BaseAbility) + ")"
+		}
+		if skill.Description != "" {
+			line += ": " + skill.Description
+		}
+		lines = append(lines, styles.Body.Render(line))
 	}
 	return lines
 }
@@ -280,7 +322,7 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 		lines = section(lines, "Travel")
 		add("A known route with declared facts leads from here.")
 	}
-	return append(lines, "", styles.Muted.Render("SRD 5.2.1 support is partial. Edda does not claim Full Rules support."))
+	return lines
 }
 
 // section appends a blank line and a heading.

@@ -634,11 +634,11 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			a.turnBusy = false
 			a.logger().Error("turn processing failed",
 				"campaign_id", dbutil.FromPgtype(a.campaign.ID),
-				"error", msg.err,
+				"error", logging.Redact(msg.err.Error()),
 			)
 			nv.AddEntry(narrative.Entry{
 				Kind: narrative.KindSystem,
-				Text: fmt.Sprintf("Error: %v", msg.err),
+				Text: "Error: " + turnErrorText(msg.err),
 			})
 			return a, nil
 		}

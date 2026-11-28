@@ -45,6 +45,18 @@ func (e *recoveryError) Error() string {
 	return fmt.Sprintf("%s: retry the original action with action_id %s; effects will not repeat", ErrTurnRecoveryRequired, e.id)
 }
 func (e *recoveryError) Unwrap() []error { return []error{ErrTurnRecoveryRequired, e.cause} }
+
+// RecoveryMessage returns the text of the recovery error in err, which says how
+// to finish the turn, without whatever wraps it. It holds only fixed text and the
+// action ID, so a player may see it.
+func RecoveryMessage(err error) string {
+	var r *recoveryError
+	if errors.As(err, &r) {
+		return r.Error()
+	}
+	return ErrTurnRecoveryRequired.Error()
+}
+
 func RecoveryActionID(err error) string {
 	var r *recoveryError
 	if errors.As(err, &r) {

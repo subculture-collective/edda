@@ -964,7 +964,7 @@ func TestLauncherProposalsGenerated_ErrorReturnsPrefilledAttributes(t *testing.T
 	}
 	launcher2.width = 100
 	launcher2.height = 30
-	if view := launcher2.View(); strings.Count(view, "Generate proposals failed: parse failure") != 1 {
+	if view := launcher2.View(); strings.Count(view, "Generate proposals failed.") != 1 {
 		t.Fatalf("expected inline proposal error in view, got %q", view)
 	}
 }

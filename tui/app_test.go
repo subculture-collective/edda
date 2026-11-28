@@ -475,7 +475,7 @@ func TestAppTurnErrorAddsSystemMessage(t *testing.T) {
 	if updated.turnBusy {
 		t.Fatal("expected busy state to clear after error")
 	}
-	if !strings.Contains(updated.View(), "Error: connection failed") {
+	if !strings.Contains(updated.View(), "Error: the turn failed.") {
 		t.Fatal("expected error state to be shown in the narrative viewport")
 	}
 }
