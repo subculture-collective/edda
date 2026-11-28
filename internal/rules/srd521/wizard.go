@@ -29,7 +29,7 @@ func IsWizardFixture(sheet *CharacterSheet) bool { return sheet != nil && sheet.
 // belongs to another class must be empty.
 func projectWizardFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	w := b.Wizard
-	if w == nil || w.Profile != WizardFixtureProfile || !w.Entitled || level != 3 || b.Casting != nil || b.Advancement != nil || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || b.Bard != nil || b.Barbarian != nil {
+	if w == nil || w.Profile != WizardFixtureProfile || !w.Entitled || level != 3 || b.Casting != nil || b.Advancement != nil || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || b.Bard != nil || b.Barbarian != nil || b.Features != nil {
 		return nil, fmt.Errorf("supported Wizard projection: the entitled isolated level 3 fixture only")
 	}
 	sheet.Scope = wizardScope

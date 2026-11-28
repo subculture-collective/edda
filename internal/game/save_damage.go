@@ -180,6 +180,11 @@ func prepareSaveDamage(ctx context.Context, database statedb.DBTX, campaign doma
 	if err != nil {
 		return nil, err
 	}
+	// The save is a D20 Test, so untrained armor closes it like any other.
+	if reason := sheet.UntrainedArmorBlocks(effect.Ability); reason != "" {
+		p.Reason = reason
+		return result, nil
+	}
 	conditions, err := srd521.DecodeConditions(pc.Stats)
 	if err != nil {
 		p.Reason = err.Error()
