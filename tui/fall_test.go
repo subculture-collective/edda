@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -78,7 +79,7 @@ func TestTUIFallPreviewCancelConfirmAndRetry(t *testing.T) {
 	}
 	m.fail = false
 	send("/confirm-fall")
-	if len(m.requests) != 2 || m.requests[0] != m.requests[1] || a.fallRequest != nil {
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.fallRequest != nil {
 		t.Fatal("retry identity changed")
 	}
 	if !slices.Equal(m.skills, []string{"", "", "athletics"}) {

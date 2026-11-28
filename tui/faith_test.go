@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"reflect"
 	"testing"
 
 	"git.subcult.tv/subculture-collective/edda/internal/game"
@@ -50,7 +51,7 @@ func TestTUIFaithExplicitConfirmationRetry(t *testing.T) {
 	}
 	m.fail = false
 	send("/confirm-faith")
-	if len(m.requests) != 2 || m.requests[0] != m.requests[1] || a.faithRequest != nil {
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.faithRequest != nil {
 		t.Fatal("retry identity changed")
 	}
 	send("/end-faith " + actor.String())

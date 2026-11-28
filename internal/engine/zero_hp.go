@@ -95,7 +95,7 @@ func damagePlayer(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID,
 		return nil, err
 	}
 	result := &playerDamage{HP: after, ZeroHP: zero}
-	if result.Concentration, err = ApplyConcentrationEvents(ctx, tx, campaignID, actorID, hp, []srd521.ConcentrationEvent{{Kind: srd521.ConcentrationDamageSource, SourceID: source, Damage: damage, HPAfter: after}}, dice); err != nil {
+	if result.Concentration, err = applyConcentrationEvents(ctx, tx, campaignID, actorID, hp, []srd521.ConcentrationEvent{{Kind: srd521.ConcentrationDamageSource, SourceID: source, Damage: damage, HPAfter: after}}, encounter, dice); err != nil {
 		return nil, err
 	}
 	if zero != nil {
@@ -144,7 +144,11 @@ func rollDeathSave(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID
 	if saves.Stable {
 		r, err = srd521.ResolveStableRecovery(saves, maxHP, dice)
 	} else {
-		r, err = srd521.ResolveDeathSave(saves, maxHP, dice)
+		var bless string
+		if bless, err = rollBlessCast(ctx, tx, campaignID, actorID, encounter); err != nil {
+			return nil, err
+		}
+		r, err = srd521.ResolveBlessedDeathSave(saves, maxHP, bless, dice)
 	}
 	if err != nil {
 		return nil, err

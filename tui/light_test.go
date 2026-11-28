@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -79,7 +80,7 @@ func TestTUILightPickConfirmRetryCoverAndDismiss(t *testing.T) {
 	}
 	m.fail = false
 	send("/confirm-light")
-	if len(m.requests) != 2 || m.requests[0] != m.requests[1] || a.lightRequest != nil {
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.lightRequest != nil {
 		t.Fatal("retry identity changed")
 	}
 

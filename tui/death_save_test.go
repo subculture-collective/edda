@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -68,7 +69,7 @@ func TestTUIDeathSavePreviewCancelConfirmAndRetry(t *testing.T) {
 	}
 	m.fail = false
 	send("/confirm-death-save")
-	if len(m.requests) != 2 || m.requests[0] != m.requests[1] || a.deathSaveRequest != nil || m.requests[0].Intent.Kind != srd521.DeathSave {
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.deathSaveRequest != nil || m.requests[0].Intent.Kind != srd521.DeathSave {
 		t.Fatal("retry identity changed")
 	}
 }

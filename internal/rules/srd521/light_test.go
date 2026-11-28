@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"reflect"
 	"testing"
 )
 
@@ -112,14 +113,14 @@ func TestCastLightRecastDismissAndExpiry(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := LightEffect{ID: "cast-1", ItemID: "item-a", Color: "blue", StartedAt: 100, ExpiresAt: 3700, BrightFeet: 20, DimFeet: 20}
-	if first.Before != nil || *first.After != want || b.Casting.Slots != slots || *b.Casting.Concentration != faith {
+	if first.Before != nil || *first.After != want || b.Casting.Slots != slots || !reflect.DeepEqual(*b.Casting.Concentration, faith) {
 		t.Fatalf("first cast wrong or touched other effects: %+v", first)
 	}
 	second, err := CastLight(b, sheet, "item-b", "Mace", "red", "cast-2", 200)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if second.Before == nil || *second.Before != want || second.After.ItemID != "item-b" || second.After.ExpiresAt != 3800 || *b.Casting.Concentration != faith {
+	if second.Before == nil || *second.Before != want || second.After.ItemID != "item-b" || second.After.ExpiresAt != 3800 || !reflect.DeepEqual(*b.Casting.Concentration, faith) {
 		t.Fatal("recast did not replace exactly the previous Light")
 	}
 	// Save and reload keeps the exact absolute expiry.

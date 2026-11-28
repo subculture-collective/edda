@@ -59,6 +59,19 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		result.Preview.Available = false
 		result.Preview.Reason = reason
 	}
+	held, err := pendingCastGate(ctx, database, campaign.ID, pc.ID, intent.Kind)
+	if err != nil {
+		return nil, err
+	}
+	if held != "" {
+		result.Preview.Available = false
+		result.Preview.Reason = held
+	}
+	if result.Preview.Available {
+		if err := applyBlessNote(ctx, database, campaign.ID, pc.ID, result.Preview); err != nil {
+			return nil, err
+		}
+	}
 	return result, nil
 }
 
@@ -91,8 +104,9 @@ func conditionReason(stats []byte, hp int, encounter *combat.Encounter, intent A
 		return "", err
 	}
 	switch intent.Kind {
-	case combat.EncounterEndTurn, combat.EncounterDecline, srd521.DeathSave, srd521.AllyAid:
-		// An ally's aid is the ally's action, not the player's.
+	case combat.EncounterEndTurn, combat.EncounterDecline, srd521.DeathSave, srd521.AllyAid, srd521.CounterspellDecline:
+		// An ally's aid is the ally's action, not the player's. Declining
+		// always closes a pending cast, even one its caster cannot finish.
 		return "", nil
 	}
 	if hp == 0 && !conditions.Unconscious {
@@ -130,6 +144,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	}
 	if intent.Kind == srd521.DeathSave {
 		return prepareDeathSave(ctx, database, campaign, pc, intent)
+	}
+	if srd521.IsCounterspell(intent.Kind) {
+		return prepareCounterspell(ctx, database, campaign, pc, intent, lock)
 	}
 	if intent.Kind == srd521.AllyAid {
 		return prepareAllyAid(ctx, database, campaign, pc, intent, lock)
@@ -249,6 +266,11 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		p.Targets = []ActionTarget{{ID: pc.ID, Label: pc.Name + " (self; touch)"}}
 		p.Options = []string{"Cure Wounds; self only in the two-actor encounter; verbal and somatic components; 2d8 + Wisdom capped at maximum HP; one level 1 slot; Magic action."}
 	}
+	if active && intent.Kind == srd521.SpellCast && intent.EntryID == srd521.BlessSpell && len(p.Targets) > 0 {
+		result.HealingTargets = nil
+		p.Targets = p.Targets[:1]
+		p.Options = append(p.Options, "Only yourself in the two-actor encounter.")
+	}
 	if active && intent.Kind == srd521.ConsumableUse {
 		result.HealingTargets = nil
 		p.Targets = []ActionTarget{{ID: pc.ID, Label: pc.Name + " (self)"}}
@@ -326,6 +348,14 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	}
 	if !p.Available {
 		return result, nil
+	}
+	if intent.Kind == srd521.SpellCast && intent.EntryID == srd521.AcidArrowSpell {
+		if err := applyAcidArrowTarget(ctx, database, campaign, pc, result, encounter, lock); err != nil {
+			return nil, err
+		}
+		if !p.Available {
+			return result, nil
+		}
 	}
 	if intent.Kind == combat.EncounterStart || intent.Kind == srd521.MartialAttack || intent.Kind == combat.EncounterReact {
 		// The actor's own carried Light (#264) raises declared light at the target.
@@ -612,6 +642,16 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			}
 		}
 	}
+	if intent.Kind == combat.EncounterEndTurn {
+		for _, actor := range encounter.Actors {
+			if actor.Player {
+				continue
+			}
+			for range encounter.PendingAtTurnEnd(actor.ID) {
+				p.Options = append(p.Options, fmt.Sprintf("At the end of %s's turn, the pending Acid Arrow deals 2d4 more Acid damage.", actor.Name))
+			}
+		}
+	}
 	// Spend only on a copy so previews remain read-only.
 	copy := *encounter
 	copy.Actors = append([]combat.EncounterActor(nil), encounter.Actors...)
@@ -679,8 +719,14 @@ func withAttackDisadvantage(encounter *combat.Encounter, options, sources []stri
 	if len(reasons) == 0 {
 		return options, sources
 	}
+	options, sources = disadvantageNote(reasons, options, sources)
+	return options, append(sources, "srd-5.2.1:content/rules-glossary/prone")
+}
+
+// disadvantageNote says why a previewed attack roll has Disadvantage.
+func disadvantageNote(reasons, options, sources []string) ([]string, []string) {
 	options = append(options, "Disadvantage on this attack roll ("+strings.Join(reasons, "; ")+"): roll two d20s and keep the lower.")
-	return options, append(sources, "srd-5.2.1:content/rules-glossary/prone", "srd-5.2.1:content/d20-tests/advantage-disadvantage")
+	return options, append(sources, "srd-5.2.1:content/d20-tests/advantage-disadvantage")
 }
 
 // npcTurn copies the encounter and advances the copy to the NPC's turn, so a

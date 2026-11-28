@@ -97,6 +97,7 @@ type ZeroHPReceipt struct {
 	// Help from another creature (ally-stabilize, ally-healing): who helped,
 	// the Wisdom (Medicine) check, the potion, and the Death Saving Throw that
 	// starts the player's next turn when the help leaves it dying.
+	Bless     *BlessRoll      `json:"bless,omitempty"`
 	HelperID  string          `json:"helper_id,omitempty"`
 	Helper    string          `json:"helper,omitempty"`
 	Modifier  *int            `json:"modifier,omitempty"`
@@ -190,6 +191,13 @@ func ResolvePlayerDamage(hp, maxHP, damage int, critical bool, saves DeathSaves)
 // failures and a 20 regains 1 Hit Point. Three successes make the character
 // Stable and three failures kill it.
 func ResolveDeathSave(saves DeathSaves, maxHP int, dice Dice) (*ZeroHPReceipt, error) {
+	return ResolveBlessedDeathSave(saves, maxHP, "", dice)
+}
+
+// ResolveBlessedDeathSave is ResolveDeathSave for a character under the live
+// Bless cast bless: its d4 adds to the total that must reach 10. A natural 1
+// and a natural 20 keep their effects.
+func ResolveBlessedDeathSave(saves DeathSaves, maxHP int, bless string, dice Dice) (*ZeroHPReceipt, error) {
 	if err := saves.Validate(); err != nil {
 		return nil, err
 	}
@@ -201,6 +209,15 @@ func ResolveDeathSave(saves DeathSaves, maxHP int, dice Dice) (*ZeroHPReceipt, e
 		return nil, fmt.Errorf("invalid d20")
 	}
 	r := &ZeroHPReceipt{RulesVersion: "srd-5.2.1", Event: ZeroHPDeathSave, Die: roll + 1, MaxHP: maxHP, Before: saves, After: saves, SourceIDs: []string{prefix + "damage/death-saving-throws", prefix + "rules-glossary/death-saving-throw"}}
+	var err error
+	if r.Bless, err = rollBless(bless, dice); err != nil {
+		return nil, err
+	}
+	total := r.Die + r.Bless.Bonus()
+	if r.Bless != nil {
+		r.Total = total
+		r.SourceIDs = append(r.SourceIDs, blessSource)
+	}
 	switch {
 	case r.Die == 20:
 		r.Outcome, r.HPAfter, r.After = "regain-1-hp", 1, DeathSaves{}
@@ -209,14 +226,18 @@ func ResolveDeathSave(saves DeathSaves, maxHP int, dice Dice) (*ZeroHPReceipt, e
 	case r.Die == 1:
 		r.Outcome = "two-failures"
 		r.After.Failures += 2
-	case r.Die < 10:
+	case total < 10:
 		r.Outcome = "failure"
 		r.After.Failures++
 	default:
 		r.Outcome = "success"
 		r.After.Successes++
 	}
-	r.Reason = fmt.Sprintf("Death Saving Throw: d20 %d, %s", r.Die, map[string]string{"two-failures": "a 1 counts as two failures", "failure": "failure", "success": "success"}[r.Outcome])
+	rolled := fmt.Sprintf("d20 %d", r.Die)
+	if r.Bless != nil {
+		rolled = fmt.Sprintf("d20 %d + Bless %d = %d", r.Die, r.Bless.Die, total)
+	}
+	r.Reason = fmt.Sprintf("Death Saving Throw: %s, %s", rolled, map[string]string{"two-failures": "a 1 counts as two failures", "failure": "failure", "success": "success"}[r.Outcome])
 	switch {
 	case r.After.Failures >= 3:
 		r.After = DeathSaves{Successes: saves.Successes, Failures: 3, Dead: true}

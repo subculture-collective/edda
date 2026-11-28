@@ -126,6 +126,9 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			return nil, nil, err
 		}
 		ac += encounter.Space.CoverBonus()
+		if target.AttackerBless, err = rollBlessCast(ctx, tx, campaignID, npc.ID, encounter); err != nil {
+			return nil, nil, err
+		}
 		var attack *srd521.AttackReceipt
 		switch {
 		case encounter.Bandit != nil:
@@ -136,7 +139,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			if err != nil {
 				return nil, nil, ErrActionRefresh
 			}
-			attack, err = srd521.ResolveBeastAttack(*encounter.Beast, srd521.BeastAttack{ActionID: id, ArmorClass: ac, Advantage: advantage, TargetProne: player.Prone, CriticalOnHit: target.CriticalOnHit}, dice)
+			attack, err = srd521.ResolveBeastAttack(*encounter.Beast, srd521.BeastAttack{ActionID: id, ArmorClass: ac, Advantage: advantage, TargetProne: player.Prone, CriticalOnHit: target.CriticalOnHit, AttackerBless: target.AttackerBless}, dice)
 		default:
 			attack, err = srd521.ResolveFixtureUnarmedAgainst(ac, target, dice)
 		}

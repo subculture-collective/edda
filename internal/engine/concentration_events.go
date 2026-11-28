@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
@@ -25,6 +27,12 @@ var ErrConcentrationCaster = errors.New("concentration caster is not in this cam
 // links for an ended cast, all inside tx. Unknown events fail closed with no
 // change and no roll.
 func ApplyConcentrationEvents(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, hpBefore int, events []srd521.ConcentrationEvent, dice srd521.Dice) ([]*srd521.EffectReceipt, error) {
+	return applyConcentrationEvents(ctx, tx, campaignID, actorID, hpBefore, events, nil, dice)
+}
+
+// applyConcentrationEvents is ApplyConcentrationEvents for events resolved
+// inside encounter, whose clock decides whether a Bless d4 still applies.
+func applyConcentrationEvents(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, hpBefore int, events []srd521.ConcentrationEvent, encounter *combat.Encounter, dice srd521.Dice) ([]*srd521.EffectReceipt, error) {
 	var stats []byte
 	var level, maxHP, xp int
 	err := tx.QueryRow(ctx, `SELECT stats,level,max_hp,experience FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, actorID, campaignID).Scan(&stats, &level, &maxHP, &xp)
@@ -50,6 +58,15 @@ func ApplyConcentrationEvents(ctx context.Context, tx pgx.Tx, campaignID, actorI
 	now, err := game.ReadSpellClock(ctx, tx, campaignID)
 	if err != nil {
 		return nil, err
+	}
+	// A Bless on the caster, including its own, adds its d4 to each save.
+	bless, err := rollBlessCast(ctx, tx, campaignID, actorID, encounter)
+	if err != nil {
+		return nil, err
+	}
+	events = slices.Clone(events)
+	for i := range events {
+		events[i].Bless = bless
 	}
 	receipts, err := srd521.ResolveConcentrationEvents(&envelope.Build, sheet, events, now, dice)
 	if err != nil || len(receipts) == 0 {

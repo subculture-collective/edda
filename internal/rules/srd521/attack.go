@@ -38,6 +38,9 @@ type AttackReceipt struct {
 	// AutoCritical names the target fact that made this hit a Critical Hit,
 	// such as an Unconscious target within 5 feet.
 	AutoCritical string `json:"auto_critical,omitempty"`
+	// Bless is the attacker's Bless d4, included in Total. It does not change
+	// the natural 1 and natural 20 rules.
+	Bless *BlessRoll `json:"bless,omitempty"`
 	// ZeroHP records what this attack's damage did at or to 0 HP.
 	ZeroHP *ZeroHPReceipt `json:"zero_hp,omitempty"`
 }
@@ -49,6 +52,8 @@ type IncomingAttack struct {
 	Advantage     []string
 	Disadvantage  []string
 	CriticalOnHit string
+	// AttackerBless names the live Bless cast on the attacking creature.
+	AttackerBless string
 }
 
 // LongswordModifier uses Fighter martial proficiency and Strength.
@@ -65,10 +70,16 @@ func ResolveLongsword(sheet *CharacterSheet, armorClass int, dice Dice) (*Attack
 // ResolveLongswordRoll is ResolveLongsword with the durable facts that give
 // the roll Advantage or Disadvantage, such as the attacker's Prone condition.
 func ResolveLongswordRoll(sheet *CharacterSheet, armorClass int, advantage, disadvantage []string, dice Dice) (*AttackReceipt, error) {
+	return ResolveLongswordAgainst(sheet, armorClass, IncomingAttack{Advantage: advantage, Disadvantage: disadvantage}, dice)
+}
+
+// ResolveLongswordAgainst is ResolveLongswordRoll with every durable fact that
+// changes the attack, including the attacker's Bless.
+func ResolveLongswordAgainst(sheet *CharacterSheet, armorClass int, facts IncomingAttack, dice Dice) (*AttackReceipt, error) {
 	if sheet == nil || sheet.RulesVersion != "srd-5.2.1" || armorClass < 1 || dice == nil {
 		return nil, fmt.Errorf("supported sheet, target and dice required")
 	}
-	return resolveAttackRoll(sheet.RulesVersion, "Longsword (one hand)", LongswordModifier(sheet), sheet.Abilities["strength"].Modifier.Value, 8, "slashing", armorClass, IncomingAttack{Advantage: advantage, Disadvantage: disadvantage}, dice)
+	return resolveAttackRoll(sheet.RulesVersion, "Longsword (one hand)", LongswordModifier(sheet), sheet.Abilities["strength"].Modifier.Value, 8, "slashing", armorClass, facts, dice)
 }
 
 // ResolveFixtureUnarmed resolves the declared Strength 10, proficiency +2 NPC
@@ -121,7 +132,14 @@ func resolveAttackRoll(version, weapon string, modifier Value, damageModifier, d
 	if len(advantage) > 0 || len(disadvantage) > 0 {
 		r.SourceIDs = append(r.SourceIDs, prefix+"d20-tests/advantage-disadvantage")
 	}
-	r.Total = r.Die + r.Modifier.Value
+	bless, err := rollBless(target.AttackerBless, dice)
+	if err != nil {
+		return nil, err
+	}
+	if r.Bless = bless; bless != nil {
+		r.SourceIDs = append(r.SourceIDs, blessSource)
+	}
+	r.Total = r.Die + r.Modifier.Value + r.Bless.Bonus()
 	if r.Die == 1 || (r.Die != 20 && r.Total < armorClass) {
 		return r, nil
 	}
@@ -162,12 +180,23 @@ func targetSources(r *AttackReceipt, monster string) []string {
 	if r.AutoCritical != "" {
 		sources = append(sources, prefix+"rules-glossary/unconscious")
 	}
+	if r.Bless != nil {
+		sources = append(sources, blessSource)
+	}
 	return sources
 }
 
-// RollNote explains how the d20 was rolled, for narration. It is empty for an
-// ordinary single roll.
+// RollNote explains how the attack was rolled, for narration. It is empty for
+// an ordinary single roll without Bless.
 func (r *AttackReceipt) RollNote() string {
+	note := r.d20Note()
+	if r.Bless == nil {
+		return note
+	}
+	return strings.TrimSpace(fmt.Sprintf("%s Bless added %d (1d4).", note, r.Bless.Die))
+}
+
+func (r *AttackReceipt) d20Note() string {
 	switch {
 	case len(r.Advantage) > 0 && len(r.Disadvantage) > 0:
 		return fmt.Sprintf("Advantage (%s) and Disadvantage (%s) cancel: one d20.", strings.Join(r.Advantage, "; "), strings.Join(r.Disadvantage, "; "))

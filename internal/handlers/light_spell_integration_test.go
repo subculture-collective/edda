@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -200,7 +201,7 @@ func TestIntegrationLightOnCarriedObject(t *testing.T) {
 	first := receipt(result)
 	want := srd521.LightEffect{ID: request.ActionID.String(), ItemID: torch.String(), Color: "blue", StartedAt: now, ExpiresAt: now + 3600, BrightFeet: 20, DimFeet: 20}
 	light, kept, slotsAfter, custom := saved()
-	if first.Before != nil || first.After == nil || *first.After != want || light == nil || *light != want || *kept != *concentration || slotsAfter != slots || custom != 7 {
+	if first.Before != nil || first.After == nil || *first.After != want || light == nil || *light != want || !reflect.DeepEqual(*kept, *concentration) || slotsAfter != slots || custom != 7 {
 		t.Fatalf("Light cast: %+v saved=%+v", first, light)
 	}
 	// Replay reads the saved result without casting again.
@@ -273,7 +274,7 @@ func TestIntegrationLightOnCarriedObject(t *testing.T) {
 	covered.Covered = true
 	hidden := receipt(result)
 	light, kept, slotsAfter, custom = saved()
-	if hidden.Kind != srd521.CoverLight || *hidden.Before != want || *hidden.After != covered || *light != covered || *kept != *concentration || slotsAfter != slots || custom != 7 {
+	if hidden.Kind != srd521.CoverLight || *hidden.Before != want || *hidden.After != covered || *light != covered || !reflect.DeepEqual(*kept, *concentration) || slotsAfter != slots || custom != 7 {
 		t.Fatalf("cover: %+v saved=%+v", hidden, light)
 	}
 	if _, _, err := confirm(stale, uuid.Nil); !errors.Is(err, engine.ErrActionRefresh) {
@@ -320,7 +321,7 @@ func TestIntegrationLightOnCarriedObject(t *testing.T) {
 	must(err)
 	second := receipt(result)
 	light, kept, _, _ = saved()
-	if second.Before == nil || *second.Before != want || light.ID != request.ActionID.String() || light.ItemID != mace.String() || light.Color != "red" || *kept != *concentration {
+	if second.Before == nil || *second.Before != want || light.ID != request.ActionID.String() || light.ItemID != mace.String() || light.Color != "red" || !reflect.DeepEqual(*kept, *concentration) {
 		t.Fatalf("recast: %+v saved=%+v", second, light)
 	}
 	expires := light.ExpiresAt
@@ -367,7 +368,7 @@ func TestIntegrationLightOnCarriedObject(t *testing.T) {
 	if light, _, _, _ = saved(); light != nil || ended.Kind != srd521.DismissLight || ended.Before.ID != request.ActionID.String() {
 		t.Fatalf("dismissal: %+v saved=%+v", ended, light)
 	}
-	if keptAfter == nil || *keptAfter != *kept {
+	if keptAfter == nil || !reflect.DeepEqual(*keptAfter, *kept) {
 		t.Fatal("dismissal changed concentration")
 	}
 	unavailable(prepare(game.ActionIntent{Kind: srd521.DismissLight}), "No active Light")

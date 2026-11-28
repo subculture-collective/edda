@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -76,7 +77,7 @@ func TestTUIDetectMagicCastRetryStudyAndStatus(t *testing.T) {
 	}
 	m.fail = false
 	send("/confirm-detect-magic")
-	if len(m.requests) != 2 || m.requests[0] != m.requests[1] || a.detectMagicRequest != nil {
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.detectMagicRequest != nil {
 		t.Fatal("retry identity changed")
 	}
 

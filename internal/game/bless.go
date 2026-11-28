@@ -1,0 +1,265 @@
+package game
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"time"
+
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
+	"github.com/google/uuid"
+)
+
+// blessRecipientProfile is the reserved trusted ruling that makes another
+// creature a Bless recipient, on an NPC's properties or a character's stats.
+const blessRecipientProfile = "bless-isolated-v1"
+
+// BlessEffect is the one live Bless cast whose d4 a creature's roll adds.
+type BlessEffect struct {
+	ID        uuid.UUID
+	CasterID  uuid.UUID
+	StartedAt int
+	ExpiresAt int
+}
+
+// ReadBlessEffect chooses the latest live Bless cast on recipient by persisted
+// cast order: equal casts never stack, and an earlier cast applies again when a
+// later one ends first. The caster's saved Concentration is the authority.
+func ReadBlessEffect(ctx context.Context, database statedb.DBTX, campaign, recipient uuid.UUID, now int) (*BlessEffect, error) {
+	rows, err := database.Query(ctx, `SELECT c.id,c.caster_id,c.started_at,c.expires_at FROM concentration_casts c JOIN concentration_recipients r ON r.cast_id=c.id JOIN player_characters p ON p.id=c.caster_id AND p.campaign_id=c.campaign_id WHERE c.campaign_id=$1 AND r.recipient_id=$2 AND c.spell='bless' AND c.started_at<=$3 AND c.expires_at>$3 AND p.hp>0 AND p.status='active' AND p.stats#>>'{srd521,casting,concentration,id}'=c.id::text AND p.stats#>>'{srd521,casting,concentration,spell}'='bless' ORDER BY c.cast_order DESC LIMIT 1`, campaign, recipient, now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	if !rows.Next() {
+		return nil, rows.Err()
+	}
+	var e BlessEffect
+	if err := rows.Scan(&e.ID, &e.CasterID, &e.StartedAt, &e.ExpiresAt); err != nil {
+		return nil, err
+	}
+	return &e, rows.Err()
+}
+
+// BlessCastID is ReadBlessEffect as the roll resolvers take it: the live cast
+// ID, or empty without one.
+func BlessCastID(ctx context.Context, database statedb.DBTX, campaign, recipient uuid.UUID, now int) (string, error) {
+	e, err := ReadBlessEffect(ctx, database, campaign, recipient, now)
+	if err != nil || e == nil {
+		return "", err
+	}
+	return e.ID.String(), nil
+}
+
+// applyBlessNote tells a preview that the actor's Bless changes the rolls it
+// confirms, and fingerprints that cast so a changed effect needs a new preview.
+// It never rolls the d4.
+func applyBlessNote(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, preview *ActionPreview) error {
+	var rolls string
+	switch preview.Intent.Kind {
+	case srd521.SavingThrow:
+		rolls = "this saving throw"
+	case srd521.DeathSave:
+		rolls = "this Death Saving Throw"
+	case srd521.SpellCast:
+		if preview.Intent.EntryID != srd521.AcidArrowSpell {
+			return nil
+		}
+		rolls = "this spell attack roll"
+	case srd521.CounterspellReact:
+		rolls = "this Constitution saving throw"
+	case srd521.MartialAttack, combat.EncounterReact:
+		rolls = "this attack roll"
+	case combat.EncounterEndTurn:
+		rolls = "your saving throws before your next turn"
+	default:
+		return nil
+	}
+	now, err := ReadSpellClock(ctx, database, campaign)
+	if err != nil {
+		return err
+	}
+	e, err := ReadBlessEffect(ctx, database, campaign, actor, now)
+	if err != nil || e == nil {
+		return err
+	}
+	preview.Options = append(preview.Options, "Bless: add 1d4 to "+rolls+" while the effect lasts.")
+	preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/spells/bless")
+	preview.ExpectedRevision = fmt.Sprintf("blessed-v1:%x", sha256.Sum256([]byte(preview.ExpectedRevision+e.ID.String())))
+	return nil
+}
+
+// pricedHolySymbol is the owned Material component Bless requires.
+type pricedHolySymbol struct {
+	ID        uuid.UUID
+	Value     int
+	UpdatedAt time.Time
+}
+
+// readHolySymbol returns an owned Holy Symbol whose item record states an
+// integer value of at least 5 GP. A name, a description or a Spellcasting
+// Focus ruling is not a price.
+func readHolySymbol(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, lock bool) (*pricedHolySymbol, error) {
+	locking := ""
+	if lock {
+		locking = " FOR UPDATE"
+	}
+	rows, err := database.Query(ctx, `SELECT id,properties,updated_at FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND properties->>'srd521_id'=$3 ORDER BY id`+locking, campaign, actor, srd521.HolySymbolID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var found *pricedHolySymbol
+	for rows.Next() {
+		var symbol pricedHolySymbol
+		var raw []byte
+		if err := rows.Scan(&symbol.ID, &raw, &symbol.UpdatedAt); err != nil {
+			return nil, err
+		}
+		var properties struct {
+			Value json.RawMessage `json:"value_gp"`
+		}
+		if found == nil && json.Unmarshal(raw, &properties) == nil && json.Unmarshal(properties.Value, &symbol.Value) == nil && symbol.Value >= srd521.HolySymbolMinGP {
+			found = &symbol
+		}
+	}
+	return found, rows.Err()
+}
+
+// readBlessRecipients lists the other creatures this caster may bless: the
+// owner's other active characters and living, already encountered NPCs, each in
+// the caster's scene with its own trusted ruling. Others are never listed.
+func readBlessRecipients(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, lock bool) ([]HealingTarget, error) {
+	if pc.CurrentLocationID == nil {
+		return nil, nil
+	}
+	characters, creatures := "", ""
+	if lock {
+		characters, creatures = " FOR UPDATE OF p", " FOR UPDATE OF n"
+	}
+	result := []HealingTarget{}
+	for _, query := range []struct {
+		sql  string
+		args []any
+	}{
+		{`SELECT p.id,p.name,p.hp,p.updated_at,p.stats->'srd521_bless' FROM player_characters p WHERE p.campaign_id=$1 AND p.current_location_id=$2 AND p.id<>$3 AND p.user_id=$4 AND p.status='active' AND p.hp>0 AND p.stats ? 'srd521_bless' ORDER BY p.id` + characters, []any{campaign.ID, *pc.CurrentLocationID, pc.ID, campaign.CreatedBy}},
+		{`SELECT n.id,n.name,n.hp,n.updated_at,n.properties->'srd521_bless' FROM npcs n WHERE n.campaign_id=$1 AND n.location_id=$2 AND n.alive AND n.hp>0 AND n.properties ? 'srd521_bless' AND EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved)) ORDER BY n.id` + creatures, []any{campaign.ID, *pc.CurrentLocationID}},
+	} {
+		rows, err := database.Query(ctx, query.sql, query.args...)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var target HealingTarget
+			var raw []byte
+			if err := rows.Scan(&target.ID, &target.Name, &target.HP, &target.UpdatedAt, &raw); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			space, ok := recipientSpace(raw, blessRecipientProfile, pc.ID, pc.CurrentLocationID, srd521.BlessRangeFeet)
+			if !ok {
+				continue
+			}
+			target.Space = space
+			result = append(result, target)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+	}
+	return result, nil
+}
+
+// BlessRecipients validates the explicit selection against this preparation:
+// one to three distinct offered creatures. It returns their names in order.
+func (s *StoredAction) BlessRecipients(selected []uuid.UUID) ([]string, bool) {
+	if len(selected) < 1 || len(selected) > srd521.BlessMaxRecipients {
+		return nil, false
+	}
+	names := make([]string, 0, len(selected))
+	for i, id := range selected {
+		if slices.Contains(selected[:i], id) {
+			return nil, false
+		}
+		offered := slices.IndexFunc(s.Preview.Targets, func(t ActionTarget) bool { return t.ID == id })
+		if offered < 0 {
+			return nil, false
+		}
+		name := s.SelfName
+		if target := s.HealingTarget(id); target != nil {
+			name = target.Name
+		}
+		names = append(names, name)
+	}
+	return names, true
+}
+
+func prepareBless(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, lock bool) (*StoredAction, error) {
+	preview, err := PrepareCharacterAction(ctx, campaign, pc, ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "wisdom"})
+	if err != nil {
+		return nil, err
+	}
+	preview.Intent = intent
+	result := &StoredAction{Preview: preview, SelfName: pc.Name}
+	if !preview.Available {
+		return result, nil
+	}
+	preview.Available, preview.Modifier = false, nil
+	preview.Reason = "Choose Bless with a level 1 slot."
+	if intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 1 {
+		return result, nil
+	}
+	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	if err != nil || sheet.Spellcasting == nil {
+		return result, nil
+	}
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
+		return nil, err
+	}
+	if !srd521.BlessEligible(&envelope.Build) || pc.UserID != campaign.CreatedBy {
+		preview.Reason = "Bless is not available to this caster."
+		return result, nil
+	}
+	symbol, err := readHolySymbol(ctx, database, campaign.ID, pc.ID, lock)
+	if err != nil {
+		return nil, err
+	}
+	result.HealingTargets, err = readBlessRecipients(ctx, database, campaign, pc, lock)
+	if err != nil {
+		return nil, err
+	}
+	result.HolySymbol = symbol != nil
+	encoded, err := json.Marshal([]any{preview.ExpectedRevision, symbol, result.HealingTargets})
+	if err != nil {
+		return nil, err
+	}
+	preview.ExpectedRevision = fmt.Sprintf("bless-v1:%x", sha256.Sum256(encoded))
+	preview.CostStatus = "fixture-only"
+	preview.Targets = []ActionTarget{{ID: pc.ID, Label: pc.Name + " (self)"}}
+	for _, target := range result.HealingTargets {
+		preview.Targets = append(preview.Targets, ActionTarget{ID: target.ID, Label: target.Name + " (known creature)", DistanceFeet: target.Space.DistanceFeet, ReachFeet: srd521.BlessRangeFeet})
+	}
+	preview.Options = []string{"Bless; Magic action; one level 1 slot; verbal and somatic components and your Holy Symbol worth at least 5 GP (not consumed). Choose one to three creatures within 30 feet with a clear path. Each adds 1d4 to every attack roll and saving throw while your concentration lasts, up to 60 seconds. Equal casts do not stack. Replaces your current concentration. Higher slots are unavailable."}
+	preview.Costs = []ActionCost{{ResourceID: "spell-slot-1", Amount: 1}, {ResourceID: "magic-action", Amount: 1}}
+	preview.SourceIDs = []string{"srd-5.2.1:content/spells/bless", "srd-5.2.1:content/rules-glossary/concentration", "srd-5.2.1:content/cleric/spellcasting"}
+	switch {
+	case !envelope.Build.Casting.Verbal || !envelope.Build.Casting.Somatic:
+		preview.Reason = "Bless requires verbal and somatic components."
+	case symbol == nil:
+		preview.Reason = "Bless requires an owned Holy Symbol with a recorded value of at least 5 GP; a Spellcasting Focus cannot replace it."
+	case envelope.Build.Casting.Slots <= 0:
+		preview.Reason = "No level 1 spell slot remains."
+	default:
+		preview.Available, preview.Reason = true, ""
+	}
+	return result, nil
+}

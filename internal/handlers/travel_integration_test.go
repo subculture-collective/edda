@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -263,7 +264,7 @@ func TestIntegrationTravelSegment(t *testing.T) {
 		t.Fatalf("travel record: %+v", travelled)
 	}
 	// Light keeps its exact absolute expiry; Shield of Faith ended on the way.
-	if after.Light == nil || *after.Light != *before.Light || !after.Light.Active(after.Clock) || after.Faith != nil || r.Expired == nil || *r.Expired != *before.Faith || !strings.Contains(result.Narrative, "Shield of Faith expired") {
+	if after.Light == nil || *after.Light != *before.Light || !after.Light.Active(after.Clock) || after.Faith != nil || r.Expired == nil || !reflect.DeepEqual(*r.Expired, *before.Faith) || !strings.Contains(result.Narrative, "Shield of Faith expired") {
 		t.Fatalf("durable effects: before=%+v after=%+v receipt=%+v", before, after, r)
 	}
 	var visited bool

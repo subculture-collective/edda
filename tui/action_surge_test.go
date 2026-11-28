@@ -8,6 +8,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/tui/narrative"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/google/uuid"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -56,7 +57,7 @@ func TestTUIActionSurgePreviewConfirmationRetry(t *testing.T) {
 	}
 	m.fail = false
 	send("/confirm-action-surge")
-	if len(m.requests) != 2 || m.requests[0] != m.requests[1] || a.surgeRequest != nil || len(m.inputs) != 0 {
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.surgeRequest != nil || len(m.inputs) != 0 {
 		t.Fatal("retry changed identity or used inference")
 	}
 	send("/action-surge")

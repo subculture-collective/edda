@@ -1,4 +1,5 @@
 import type { CheckReceipt as Receipt } from '../../api/types';
+import { BlessDie } from './BlessDie';
 
 // All values, the kept die and the disclosed outcome come from the server.
 export function CheckReceipt({ receipt }: { readonly receipt: Receipt }) {
@@ -10,6 +11,7 @@ export function CheckReceipt({ receipt }: { readonly receipt: Receipt }) {
     <ul aria-label="Individual dice" className="my-3 space-y-2 text-sm">
       {receipt.dice.map((die, index) => <li key={index}>d{die.sides}: {die.value} ({die.kept ? 'kept' : 'discarded'})</li>)}
     </ul>
+    <BlessDie bless={receipt.bless} />
     <p>Modifier: {receipt.modifier.value}</p>
     <ul aria-label="Modifier sources" className="my-3 space-y-2 text-sm">
       {receipt.modifier.derivation.map((term, index) => <li key={index}>{term.label}: {term.value}<small className="block break-all text-pewter">{term.source_id}</small></li>)}

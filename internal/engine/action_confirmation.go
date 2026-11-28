@@ -22,6 +22,8 @@ type PreparedAction struct {
 	ExpectedRevision string            `json:"expected_revision"`
 	Intent           game.ActionIntent `json:"intent"`
 	TargetID         uuid.UUID         `json:"target_id,omitempty"`
+	// TargetIDs are the explicit recipients of a spell that takes several.
+	TargetIDs []uuid.UUID `json:"target_ids,omitempty"`
 }
 
 // ErrActionRefresh requires a fresh preview before another confirmation.
@@ -98,8 +100,22 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if !preview.Available || preview.ExpectedRevision != request.ExpectedRevision {
 		return nil, ErrActionRefresh
 	}
-	// Only prepared targets can cross the confirmation boundary.
-	if request.Intent.Kind == srd521.SpellCast || request.Intent.Kind == srd521.SavingThrow || request.Intent.Kind == srd521.ConsumableUse {
+	// Only prepared targets can cross the confirmation boundary. Every
+	// recipient is validated here, before any write.
+	isBless := request.Intent.Kind == srd521.SpellCast && request.Intent.EntryID == srd521.BlessSpell
+	var recipients []string
+	if isBless {
+		var ok bool
+		if recipients, ok = prepared.BlessRecipients(request.TargetIDs); !ok || request.TargetID != uuid.Nil {
+			return nil, ErrActionRefresh
+		}
+	} else if len(request.TargetIDs) != 0 {
+		return nil, ErrActionRefresh
+	} else if isAcidArrow(request.Intent) {
+		if preparedTarget(prepared, request.TargetID) == nil {
+			return nil, ErrActionRefresh
+		}
+	} else if request.Intent.Kind == srd521.SpellCast || request.Intent.Kind == srd521.SavingThrow || request.Intent.Kind == srd521.ConsumableUse {
 		if game.IsLightIntent(request.Intent) {
 			if prepared.LightObject(request.TargetID) == nil {
 				return nil, ErrActionRefresh
@@ -146,7 +162,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	tool := "srd_check"
 	narrative := ""
 	encounter := prepared.Encounter
-	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != srd521.EndConcentration {
+	// A Counterspell decision spends nothing new: the casting time was spent
+	// when the attempt started.
+	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != srd521.EndConcentration && !srd521.IsCounterspell(request.Intent.Kind) {
 		var spendErr error
 		if request.Intent.Kind == srd521.SpellCast {
 			spendErr = encounter.SpendSpell(pc.ID, request.Intent.EntryID == "shield-of-faith")
@@ -161,6 +179,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	initialRound, initialTurn := 0, 0
 	if encounter != nil {
 		initialRound, initialTurn = encounter.Round, encounter.Turn
+		encounter.SetClock(prepared.Clock)
 	}
 	startedActive := encounter != nil && encounter.Status == "active"
 	if request.Intent.Kind == combat.EncounterStart {
@@ -298,13 +317,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		receipt, tool, label = surge, "srd_action_surge", "Action Surge"
 		narrative = "Action Surge saved: one additional Action this turn, except Magic. Bonus Action, Reaction and movement unchanged."
 	} else if request.Intent.Kind == srd521.MartialAttack || request.Intent.Kind == combat.EncounterReact {
-		var target *game.MartialTarget
-		for i := range prepared.Targets {
-			if prepared.Targets[i].ID == request.TargetID {
-				target = &prepared.Targets[i]
-				break
-			}
-		}
+		target := preparedTarget(prepared, request.TargetID)
 		if target == nil {
 			return nil, ErrActionRefresh
 		}
@@ -316,33 +329,19 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, ErrActionRefresh
 			}
 		}
-		ac := 10
-		if target.Bandit != nil {
-			m, _, err := target.Bandit.Record()
-			if err != nil {
-				return nil, ErrActionRefresh
-			}
-			ac = m.AC
-		}
-		if target.Beast != nil {
-			m, err := target.Beast.Pinned()
-			if err != nil {
-				return nil, ErrActionRefresh
-			}
-			ac = m.AC
-		}
-		faith, err := game.ReadFaithEffect(ctx, tx, campaignID, target.ID, prepared.Clock)
+		ac, err := targetArmorClass(ctx, tx, campaignID, target, prepared.Clock)
 		if err != nil {
 			return nil, err
-		}
-		if faith != nil {
-			ac += 2
 		}
 		var disadvantage []string
 		if encounter != nil && encounter.Status == "active" {
 			disadvantage = encounter.PlayerAttackDisadvantage()
 		}
-		attack, err := srd521.ResolveLongswordRoll(sheet, ac+target.Space.CoverBonus(), nil, disadvantage, dice)
+		bless, err := game.BlessCastID(ctx, tx, campaignID, pc.ID, prepared.Clock)
+		if err != nil {
+			return nil, err
+		}
+		attack, err := srd521.ResolveLongswordAgainst(sheet, ac, srd521.IncomingAttack{Disadvantage: disadvantage, AttackerBless: bless}, dice)
 		if err != nil {
 			return nil, err
 		}
@@ -488,6 +487,33 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = light, "srd_light", "Light"
 		narrative = light.Reason
+	} else if isAcidArrow(request.Intent) {
+		cast, err := confirmAcidArrow(ctx, tx, campaignID, pc, prepared, sheet, encounter, request, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = cast, "srd_acid_arrow", "Acid Arrow"
+		narrative = acidArrowNarrative(pc.Name, cast)
+	} else if isBless {
+		var envelope struct {
+			Build srd521.Build `json:"srd521"`
+		}
+		if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
+			return nil, err
+		}
+		cast := srd521.BlessCast{ActionID: request.ActionID.String(), Recipients: recipients, HolySymbol: prepared.HolySymbol, Now: prepared.Clock}
+		for _, id := range request.TargetIDs {
+			cast.RecipientIDs = append(cast.RecipientIDs, id.String())
+		}
+		effect, err := srd521.CastBless(&envelope.Build, sheet, cast)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, pc.HP); err != nil {
+			return nil, err
+		}
+		receipt, tool, label = effect, "srd_effect", "Bless"
+		narrative = fmt.Sprintf("%s Slots %d to %d.", effect.Reason, effect.SlotsBefore, effect.SlotsAfter)
 	} else if srd521.IsLifecycle(request.Intent.Kind) || (request.Intent.Kind == srd521.SpellCast && request.Intent.EntryID == "shield-of-faith") {
 		var envelope struct {
 			Build srd521.Build `json:"srd521"`
@@ -516,6 +542,20 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		label = request.Intent.Kind
 		narrative = effect.Reason
 		narrative += fmt.Sprintf(" Time advanced %d seconds; HP %d to %d; slots %d to %d; Hit Dice %d to %d.", effect.TimeAfter-effect.TimeBefore, effect.HPBefore, effect.HPAfter, effect.SlotsBefore, effect.SlotsAfter, effect.HitDiceBefore, effect.HitDiceAfter)
+	} else if srd521.IsCounterspell(request.Intent.Kind) {
+		attempt, err := resolvePendingCast(ctx, tx, campaignID, pc, prepared, sheet, encounter, request.Intent.Kind, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = attempt, "srd_counterspell", "Counterspell"
+		narrative = attempt.Reason
+	} else if request.Intent.Kind == srd521.SpellCast && prepared.Counterspell != nil && request.TargetID == pc.ID {
+		attempt, err := beginPendingCast(ctx, tx, campaignID, pc, prepared, sheet, encounter, request)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = attempt, "srd_counterspell", "Cure Wounds"
+		narrative = attempt.Reason
 	} else if request.Intent.Kind == srd521.SpellCast {
 		target := prepared.HealingTarget(request.TargetID)
 		hp, maxHP, targetName := pc.HP, pc.MaxHP, pc.Name
@@ -619,13 +659,22 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		label = "Sight-based Wisdom (Perception)"
 		narrative = fmt.Sprintf("Sight-based Wisdom (Perception) check on %s recorded (%s light, %s obscurement; %s): total %d. The outcome requires adjudication; no scene effect or time cost has been applied.", preview.Targets[0].Label, prepared.Sight.Light, prepared.Sight.Obscurement, check.Mode, check.Total)
 	} else {
-		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: preview.Intent.Kind, Ability: preview.Intent.Ability, Skill: preview.Intent.Skill}, srd521.Difficulty{}, dice)
+		var bless string
+		if preview.Intent.Kind == srd521.SavingThrow {
+			if bless, err = game.BlessCastID(ctx, tx, campaignID, pc.ID, prepared.Clock); err != nil {
+				return nil, err
+			}
+		}
+		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: preview.Intent.Kind, Ability: preview.Intent.Ability, Skill: preview.Intent.Skill, Bless: bless}, srd521.Difficulty{}, dice)
 		if err != nil {
 			return nil, err
 		}
 		check := resolution.PlayerReceipt()
 		receipt = check
 		narrative = fmt.Sprintf("%s %s recorded: total %d. The outcome requires adjudication; no scene effect or time cost has been applied.", label, preview.Intent.Kind, check.Total)
+		if check.Bless != nil {
+			narrative += fmt.Sprintf(" Bless added %d (1d4).", check.Bless.Die)
+		}
 	}
 	payload := map[string]any{"receipt": receipt}
 	if prepared.Sight != nil {
@@ -647,6 +696,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
+		// Damage due at the end of a turn that just ended resolves before the
+		// next turn starts.
+		delayed, err := settleDelayed(ctx, tx, campaignID, encounter, dice)
+		if err != nil {
+			return nil, err
+		}
 		// A player turn that starts at 0 HP starts with a Death Saving Throw.
 		// A character an older build left without Unconscious gains it first.
 		var deathSave, repair *srd521.ZeroHPReceipt
@@ -657,6 +712,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			if deathSave, err = rollDeathSave(ctx, tx, campaignID, encounter.Active().ID, encounter, dice); err != nil {
 				return nil, err
 			}
+		}
+		// A death at the start of this turn can end the encounter and with it
+		// any damage still waiting for a turn to end.
+		closed, err := settleDelayed(ctx, tx, campaignID, encounter, dice)
+		if err != nil {
+			return nil, err
 		}
 		if after := *encounter.Space.DistanceFeet; before > after {
 			for _, a := range encounter.Actors {
@@ -688,11 +749,20 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		// The narrative follows the order of the resolution events: each attack
 		// and its saves, the 0 HP receipts, then an expiry from the clock.
 		narrative += npcTurnNarrative(npcReceipts, concentrationReceipts, concentrationAfter)
+		for _, event := range delayed {
+			narrative += " " + event.Reason
+		}
 		if repair != nil {
 			narrative += " " + repair.Reason
 		}
 		if deathSave != nil {
 			narrative += " " + deathSave.Reason
+		}
+		for _, event := range closed {
+			narrative += " " + event.Reason
+		}
+		if delayed = append(delayed, closed...); len(delayed) > 0 {
+			payload["delayed_damage"] = delayed
 		}
 		if initialRound > 0 && encounter.Round > initialRound {
 			// One complete ordinary combat round advances six seconds.

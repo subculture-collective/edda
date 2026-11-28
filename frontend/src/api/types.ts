@@ -52,7 +52,9 @@ export interface CharacterAbility {
 }
 
 export interface DerivedValue { value: number; derivation: { label: string; value: number; source_id: string }[] }
+export interface BlessRoll { cast_id: string; die: number }
 export interface CheckReceipt {
+  bless?: BlessRoll;
   rules_version: string;
   kind: 'ability-check' | 'saving-throw';
   ability: string;
@@ -72,7 +74,7 @@ export interface Spellcasting {
  spells: { playable?: boolean; id: string; label: string; known: boolean; prepared: boolean; components: string[]; components_available: boolean; slot_levels: number[]; source_id: string }[];
 }
 // spell_label is the spell's name. An older API omits it.
-export interface Concentration { id: string; spell: string; spell_label?: string; started_at: number; expires_at: number }
+export interface Concentration { id: string; spell: string; recipient_ids?: string[]; spell_label?: string; started_at: number; expires_at: number }
 export interface LightEffect { id: string; item_id: string; color: string; started_at: number; expires_at: number; bright_feet: number; dim_feet: number; covered?: boolean }
 export interface LightReceipt {
  rules_version: string; kind: string; reason: string; item?: string;
@@ -101,6 +103,7 @@ export interface TravelReceipt {
 }
 export interface DeathSaves { successes?: number; failures?: number; stable?: boolean; dead?: boolean }
 export interface ZeroHPReceipt {
+  bless?: BlessRoll;
  rules_version: string; event: 'dropped-to-0' | 'massive-damage' | 'damage-at-0' | 'death-save' | 'stable-recovery' | 'unconscious-repair' | 'ally-stabilize' | 'ally-healing'; reason: string;
  damage?: number; critical?: boolean; remaining?: number; die?: number; outcome?: string; recovery_hours?: number;
  hp_before: number; hp_after: number; max_hp: number; before: DeathSaves; after: DeathSaves;
@@ -141,8 +144,16 @@ export interface SpellReceipt {
  hp_after: number;
  source_ids: string[];
 }
+// A casting attempt waiting for a Counterspell decision.
+export interface PendingCast { id: string; spell: string; slot_level: number; target_id: string; reactor_id: string; reactor: string; started_at: number }
+export interface CounterspellReceipt {
+  rules_version: string; status: 'pending' | 'resolved' | 'countered' | 'abandoned'; reason: string; attempt_id: string;
+  reactor_id: string; reactor: string; reacted: boolean; slot_level: number; slots_before: number; slots_after: number;
+  check?: CheckReceipt; spell?: SpellReceipt; source_ids: string[];
+}
 export interface CharacterSheetProjection {
   coverage: RulesCoverage;
+  pending_cast?: PendingCast;
  concentration?: Concentration;
   light?: LightEffect;
   light_item?: string;
@@ -664,6 +675,7 @@ export interface ChapterResponse {
 }
 
 export interface AttackReceipt {
+  bless?: BlessRoll;
  rules_version: string;
  kind: 'martial-attack';
  weapon: string;
@@ -698,7 +710,17 @@ export interface HealingReceipt {
  source_ids: string[];
 }
 
+export interface DelayedDamage {
+  cast_id: string; spell: string; caster_id: string; target_id: string; target: string; phase: 'target-turn-end';
+  due_round: number; due_turn: number; status: 'pending' | 'due' | 'resolved' | 'unavailable';
+  dice?: number[]; damage?: number; damage_type: string; reason?: string;
+}
+export interface AcidArrowReceipt {
+  rules_version: string; kind: 'spell-cast'; spell: 'acid-arrow'; slot_level: number; slots_before: number; slots_after: number;
+  attack: Omit<AttackReceipt, 'kind'> & { kind: 'spell-cast' }; delayed?: DelayedDamage;
+}
 export interface Encounter {
+ delayed?: DelayedDamage[];
  reaction?: { available: boolean; pending?: { id: string; target_id: string; weapon_id: string; space_revision: string } };
  npc_tactic?: string;
  space?: { distance_feet: number | null; line_of_sight: boolean | null; cover: string; revision: string };

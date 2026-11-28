@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"reflect"
+	"slices"
 	"strings"
 )
 
@@ -16,6 +17,7 @@ type Build struct {
 	LastFighterLongRest *int           `json:"last_fighter_long_rest,omitempty"`
 	Advancement         *Advancement   `json:"advancement,omitempty"`
 	Casting             *CastingBuild  `json:"casting,omitempty"`
+	Wizard              *WizardFixture `json:"wizard,omitempty"`
 	FightingStyle       string         `json:"fighting_style"`
 	Class               string         `json:"class"`
 	Abilities           map[string]int `json:"abilities"`
@@ -78,6 +80,9 @@ type CharacterSheet struct {
 	Progression   Progression        `json:"progression"`
 	Spellcasting  *Spellcasting      `json:"spellcasting,omitempty"`
 
+	// PendingCast is the casting attempt waiting for a Counterspell decision.
+	PendingCast *PendingCast `json:"pending_cast,omitempty"`
+
 	// Light is the caster's saved Light; game.ApplyLight drops an ended one and
 	// names the object, which is empty once it is no longer carried.
 	Light     *LightEffect `json:"light,omitempty"`
@@ -117,19 +122,9 @@ func term(label string, value int, source string) Term { return Term{label, valu
 // failure. Every other Project error describes the character's saved build.
 var ErrCoverageUnavailable = errors.New("load SRD coverage")
 
-// Project supports the level-one Fighter and unarmored Cleric casting fixtures.
-// It rejects unsupported input rather than manufacturing unearned features.
-func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
-	var envelope struct {
-		Build *Build `json:"srd521"`
-	}
-	if err := json.Unmarshal(stats, &envelope); err != nil {
-		return nil, fmt.Errorf("invalid SRD build data")
-	}
-	b := envelope.Build
-	if b == nil || (level != 1 && (level != 2 || b.Class != "fighter" || b.Advancement == nil)) || (level == 1 && b.Advancement != nil) || (b.Class != "fighter" && b.Class != "cleric") || (b.Class == "fighter" && (b.FightingStyle != "defense" || (b.Armor != "chain-mail" && b.Armor != "none"))) || (b.Class == "cleric" && ((b.Armor != "none" && !(b.Armor == "chain-mail" && HeavyArmorTraining(b))) || b.FightingStyle != "" || b.SecondWind != 0)) {
-		return nil, fmt.Errorf("supported projection: Fighter or Cleric with supported ordinary equipment and training")
-	}
+// newSheet starts a projection with the explicit ability scores and coverage
+// every supported build requires.
+func newSheet(b *Build) (*CharacterSheet, error) {
 	if len(b.Abilities) != 6 {
 		return nil, fmt.Errorf("six explicit ability scores required")
 	}
@@ -137,32 +132,36 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrCoverageUnavailable, err)
 	}
-	sheet := &CharacterSheet{Coverage: register.Coverage(), RulesVersion: "srd-5.2.1", Scope: "fighter-1-chain-mail-defense-read-only", Abilities: map[string]Ability{}, Saves: map[string]Value{}, Skills: map[string]Value{}, Defenses: map[string]Value{}}
-	sheet.Proficiency = derived(term("Level 1 proficiency", 2, "character/proficiency"))
+	return &CharacterSheet{Coverage: register.Coverage(), RulesVersion: "srd-5.2.1", Abilities: map[string]Ability{}, Saves: map[string]Value{}, Skills: map[string]Value{}, Defenses: map[string]Value{}}, nil
+}
+
+// projectAbilities derives ability modifiers, saving throws and skills from
+// the build's scores and recorded proficiencies. sheet.Proficiency must be set.
+func projectAbilities(sheet *CharacterSheet, b *Build, label, source string, saveProficiencies ...string) error {
 	for _, name := range abilityNames {
 		score, ok := b.Abilities[name]
 		if !ok || score < 1 || score > 20 {
-			return nil, fmt.Errorf("invalid %s score", name)
+			return fmt.Errorf("invalid %s score", name)
 		}
 		modifier := int(math.Floor(float64(score-10) / 2))
 		sheet.Abilities[name] = Ability{score, derived(term("Ability modifier", modifier, "character/ability-modifiers"))}
 		terms := []Term{term(name, modifier, "character/ability-modifiers")}
-		if (b.Class == "fighter" && (name == "strength" || name == "constitution")) || (b.Class == "cleric" && (name == "wisdom" || name == "charisma")) {
-			terms = append(terms, term(classLabel(b.Class)+" saving throw proficiency", 2, b.Class+"/core-traits"))
+		if slices.Contains(saveProficiencies, name) {
+			terms = append(terms, term(label+" saving throw proficiency", 2, source))
 		}
 		sheet.Saves[name] = derived(terms...)
 	}
 	trained := map[string]bool{}
 	for _, skill := range b.Skills {
 		if _, ok := skillAbilities[skill]; !ok || trained[skill] {
-			return nil, fmt.Errorf("invalid or duplicate skill %s", skill)
+			return fmt.Errorf("invalid or duplicate skill %s", skill)
 		}
 		trained[skill] = true
 	}
 	expertise := map[string]bool{}
 	for _, skill := range b.Expertise {
 		if !trained[skill] || expertise[skill] {
-			return nil, fmt.Errorf("expertise requires a distinct proficient skill: %s", skill)
+			return fmt.Errorf("expertise requires a distinct proficient skill: %s", skill)
 		}
 		expertise[skill] = true
 	}
@@ -174,6 +173,44 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 			terms = append(terms, term("Recorded skill proficiency", 2, "character/skill-proficiencies"))
 		}
 		sheet.Skills[skill] = derived(terms...)
+	}
+	return nil
+}
+
+// Project supports the level-one Fighter and unarmored Cleric casting fixtures
+// and the isolated level 3 Wizard fixture.
+// It rejects unsupported input rather than manufacturing unearned features.
+func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
+	var envelope struct {
+		Build *Build `json:"srd521"`
+	}
+	if err := json.Unmarshal(stats, &envelope); err != nil {
+		return nil, fmt.Errorf("invalid SRD build data")
+	}
+	b := envelope.Build
+	// Any other Wizard build keeps the general unsupported reason below.
+	if b != nil && b.Class == "wizard" && b.Wizard != nil {
+		sheet, err := newSheet(b)
+		if err != nil {
+			return nil, err
+		}
+		return projectWizardFixture(sheet, b, level, hp, maxHP, xp)
+	}
+	if b == nil || (level != 1 && (level != 2 || b.Class != "fighter" || b.Advancement == nil)) || (level == 1 && b.Advancement != nil) || (b.Class != "fighter" && b.Class != "cleric") || (b.Class == "fighter" && (b.FightingStyle != "defense" || (b.Armor != "chain-mail" && b.Armor != "none"))) || (b.Class == "cleric" && ((b.Armor != "none" && !(b.Armor == "chain-mail" && HeavyArmorTraining(b))) || b.FightingStyle != "" || b.SecondWind != 0)) {
+		return nil, fmt.Errorf("supported projection: Fighter or Cleric with supported ordinary equipment and training")
+	}
+	sheet, err := newSheet(b)
+	if err != nil {
+		return nil, err
+	}
+	sheet.Scope = "fighter-1-chain-mail-defense-read-only"
+	sheet.Proficiency = derived(term("Level 1 proficiency", 2, "character/proficiency"))
+	saves := []string{"strength", "constitution"}
+	if b.Class == "cleric" {
+		saves = []string{"wisdom", "charisma"}
+	}
+	if err := projectAbilities(sheet, b, classLabel(b.Class), b.Class+"/core-traits", saves...); err != nil {
+		return nil, err
 	}
 	hitDie := 10
 	if b.Class == "cleric" {
@@ -251,14 +288,28 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 			return nil, fmt.Errorf("invalid saved Light effect")
 		}
 		sheet.Light = b.Casting.Light
+		if pending := b.Casting.PendingCast; pending != nil {
+			if err := pending.Validate(); err != nil {
+				return nil, err
+			}
+			sheet.PendingCast = pending
+		}
 		if c := b.Casting.Concentration; c != nil {
-			if c.ID == "" || (c.Spell != "shield-of-faith" && (c.Spell != DetectMagicID || c.RecipientID != "" || b.Casting.Choices == nil)) || c.StartedAt < 0 || c.ExpiresAt-c.StartedAt != 600 {
+			if !validConcentration(c, b.Casting) {
 				return nil, fmt.Errorf("invalid saved concentration")
 			}
 			sheet.Concentration = c
 			if c.Spell == "shield-of-faith" && c.RecipientID == "" {
 				ac := sheet.Defenses["armor-class"]
 				sheet.Defenses["armor-class"] = derived(append(ac.Derivation, term("Shield of Faith", 2, "spells/shield-of-faith"))...)
+			}
+		}
+		// Only an explicitly entitled caster can play its recorded Bless.
+		if BlessEligible(b) {
+			for i := range sheet.Spellcasting.Spells {
+				if sheet.Spellcasting.Spells[i].ID == BlessSpell {
+					sheet.Spellcasting.Spells[i] = blessSpell(b.Casting)
+				}
 			}
 		}
 		// The old Cure Wounds fixture can opt into the second spell explicitly.
@@ -280,6 +331,24 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{"action-surge", "Action Surge", prefix + "fighter/action-surge", SupportsActionSurge(stats, level)}, Capability{"tactical-mind", "Tactical Mind", prefix + "fighter/tactical-mind", false})
 	}
 	return sheet, nil
+}
+
+// validConcentration accepts the supported saved effects with their exact
+// durations and recipient shapes.
+func validConcentration(c *Concentration, casting *CastingBuild) bool {
+	if c.ID == "" || c.StartedAt < 0 {
+		return false
+	}
+	duration := c.ExpiresAt - c.StartedAt
+	switch c.Spell {
+	case "shield-of-faith":
+		return duration == 600 && len(c.RecipientIDs) == 0
+	case DetectMagicID:
+		return duration == 600 && len(c.RecipientIDs) == 0 && c.RecipientID == "" && casting.Choices != nil
+	case BlessSpell:
+		return duration == BlessDurationSeconds && validBlessRecipients(c.RecipientIDs) && c.RecipientID == "" && casting.Choices != nil
+	}
+	return false
 }
 
 func classLabel(class string) string {

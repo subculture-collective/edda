@@ -9,9 +9,11 @@ const SpellCast = "spell-cast"
 // Prepared refers to Cure Wounds; it is not a general spell catalogue.
 type CastingBuild struct {
 	IsolatedRecipientEffects bool           `json:"isolated_recipient_effects,omitempty"`
+	IsolatedBless            bool           `json:"isolated_bless,omitempty"`
 	Concentration            *Concentration `json:"concentration,omitempty"`
 	Light                    *LightEffect   `json:"light,omitempty"`
 	LastLongRest             *int           `json:"last_long_rest,omitempty"`
+	PendingCast              *PendingCast   `json:"pending_cast,omitempty"`
 	ShieldPrepared           bool           `json:"shield_prepared"`
 	Focus                    bool           `json:"focus"`
 	Choices                  *CasterChoices `json:"choices,omitempty"`
