@@ -218,34 +218,39 @@ func decodeItemSourceBatch[D any](data []byte, m itemSourceManifest, check func(
 	return b, nil
 }
 
-// strictItemSourceBatch decodes without source validation. Duplicate or
+// strictItemSourceBatch decodes without source validation.
+func strictItemSourceBatch[D any](data []byte) (ItemSourceBatch[D], error) {
+	return strictItemDocument[ItemSourceBatch[D]](data)
+}
+
+// strictItemDocument decodes one item catalogue document. Duplicate or
 // mixed-case members, unknown fields, null, trailing data and any omitted field
 // fail: the typed value must re-encode to exactly the supplied JSON tree.
-func strictItemSourceBatch[D any](data []byte) (ItemSourceBatch[D], error) {
-	var b ItemSourceBatch[D]
+func strictItemDocument[T any](data []byte) (T, error) {
+	var document, zero T
 	if err := uniqueCatalogueJSON(json.NewDecoder(bytes.NewReader(data)), true); err != nil {
-		return b, err
+		return zero, err
 	}
 	d := json.NewDecoder(bytes.NewReader(data))
 	d.DisallowUnknownFields()
-	if err := d.Decode(&b); err != nil {
-		return ItemSourceBatch[D]{}, fmt.Errorf("decode item source batch: %w", err)
+	if err := d.Decode(&document); err != nil {
+		return zero, fmt.Errorf("decode item source batch: %w", err)
 	}
-	canonical, err := json.Marshal(b)
+	canonical, err := json.Marshal(document)
 	if err != nil {
-		return ItemSourceBatch[D]{}, err
+		return zero, err
 	}
 	var got, want any
 	if err := json.Unmarshal(data, &got); err != nil {
-		return ItemSourceBatch[D]{}, err
+		return zero, err
 	}
 	if err := json.Unmarshal(canonical, &want); err != nil {
-		return ItemSourceBatch[D]{}, err
+		return zero, err
 	}
 	if !reflect.DeepEqual(got, want) {
-		return ItemSourceBatch[D]{}, fmt.Errorf("item source batch omits a required field")
+		return zero, fmt.Errorf("item source batch omits a required field")
 	}
-	return b, nil
+	return document, nil
 }
 
 // validateItemSourceBatch checks a batch against its reviewed manifest, then
