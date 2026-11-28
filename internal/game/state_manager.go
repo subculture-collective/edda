@@ -43,7 +43,7 @@ func newStateManagerWithQuerier(q statedb.Querier) *pgStateManager {
 func (sm *pgStateManager) GetOrCreateDefaultUser(ctx context.Context) (*domain.User, error) {
 	const defaultName = "Player"
 
-	u, err := sm.queries.GetUserByName(ctx, defaultName)
+	u, err := sm.queries.GetBootstrapUser(ctx, defaultName)
 	if err == nil {
 		return userToDomain(u), nil
 	}

@@ -36,3 +36,29 @@ func TestRegisterRefusesReservedOwnerEmails(t *testing.T) {
 		t.Fatalf("an unreserved email: status = %d, created = %q", rec.Code, q.created)
 	}
 }
+
+func TestRegisterRefusesTheBootstrapUserName(t *testing.T) {
+	q := &registerQuerier{}
+	h := NewAuthHandlers(q, newMemRevocations(), "secret")
+	for _, name := range []string{"Player", " player ", "PLAYER"} {
+		rec := httptest.NewRecorder()
+		body := `{"name":"` + name + `","email":"someone@example.test","password":"correct horse"}`
+		h.Register(rec, httptest.NewRequest(http.MethodPost, "/register", strings.NewReader(body)))
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "reserved") {
+			t.Fatalf("%q: status = %d %s", name, rec.Code, rec.Body)
+		}
+	}
+	if len(q.created) != 0 {
+		t.Fatalf("created %q", q.created)
+	}
+}
+
+func TestRegisterRefusesReservedEmailsWithSurroundingSpace(t *testing.T) {
+	q := &registerQuerier{}
+	h := NewAuthHandlers(q, newMemRevocations(), "secret").WithReservedEmails([]string{" Owner@Example.test "})
+	rec := httptest.NewRecorder()
+	h.Register(rec, httptest.NewRequest(http.MethodPost, "/register", strings.NewReader(`{"name":"x","email":"owner@example.TEST","password":"correct horse"}`)))
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("status = %d", rec.Code)
+	}
+}

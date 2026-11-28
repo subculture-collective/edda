@@ -10,6 +10,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	"git.subcult.tv/subculture-collective/edda/internal/bootstrap"
 )
 
 // AuthQuerier defines the database methods required by auth handlers.
@@ -96,8 +98,12 @@ func (h *AuthHandlers) Register(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "name, email, and password are required")
 		return
 	}
+	if strings.EqualFold(req.Name, bootstrap.DefaultUserName) {
+		writeError(w, http.StatusBadRequest, "that name is reserved; choose another")
+		return
+	}
 	for _, reserved := range h.reserved {
-		if strings.EqualFold(req.Email, reserved) {
+		if strings.EqualFold(req.Email, strings.TrimSpace(reserved)) {
 			writeError(w, http.StatusForbidden, "this email cannot register here")
 			return
 		}

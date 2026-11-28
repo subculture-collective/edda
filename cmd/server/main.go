@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"git.subcult.tv/subculture-collective/edda/internal/bootstrap"
@@ -148,10 +147,7 @@ func run(args []string) int {
 // roster, everyone else their own saved provider.
 func newProviderAccess(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, queries *statedb.Queries, bootstrapUser uuid.UUID, roster *llm.Roster) (*llmaccess.API, error) {
 	logger := slog.Default().WithGroup("llmaccess")
-	owners, err := llmaccess.ResolveOwners(ctx, cfg.Server, bootstrapUser, func(ctx context.Context, email string) (uuid.UUID, error) {
-		user, err := queries.GetUserByEmail(ctx, pgtype.Text{String: email, Valid: true})
-		return uuid.UUID(user.ID.Bytes), err
-	}, logger)
+	owners, err := llmaccess.ResolveOwners(ctx, cfg.Server, bootstrapUser, ownerEmailLookup(queries), logger)
 	if err != nil {
 		return nil, fmt.Errorf("resolve owners: %w", err)
 	}
@@ -169,6 +165,18 @@ func newProviderAccess(ctx context.Context, cfg config.Config, pool *pgxpool.Poo
 	}
 	logger.Info("model provider access configured", "owners", owners.Len(), "server_provider", cfg.LLM.Provider)
 	return &llmaccess.API{Resolver: llmaccess.NewResolver(owners, roster, store, nil), Store: store, Logger: logger}, nil
+}
+
+// ownerEmailLookup matches owner emails to accounts, ignoring letter case.
+func ownerEmailLookup(queries *statedb.Queries) llmaccess.EmailLookup {
+	return func(ctx context.Context, email string) ([]uuid.UUID, error) {
+		rows, err := queries.ListUserIDsByEmailFold(ctx, email)
+		ids := make([]uuid.UUID, len(rows))
+		for i, row := range rows {
+			ids[i] = uuid.UUID(row.Bytes)
+		}
+		return ids, err
+	}
 }
 
 func logStartup(logger logging.Logger, addr string, cfg config.Config) {

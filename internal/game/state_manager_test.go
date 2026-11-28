@@ -108,7 +108,7 @@ type mockNPCRecord struct {
 	err error
 }
 
-func (m *mockQuerier) GetUserByName(_ context.Context, name string) (statedb.User, error) {
+func (m *mockQuerier) GetBootstrapUser(_ context.Context, name string) (statedb.User, error) {
 	if m.getByNameErr != nil {
 		return statedb.User{}, m.getByNameErr
 	}
@@ -1311,4 +1311,12 @@ func TestGatherState_MissingLocationReturnsError(t *testing.T) {
 	if !errors.Is(err, pgx.ErrNoRows) {
 		t.Fatalf("expected wrapped pgx.ErrNoRows, got %v", err)
 	}
+}
+
+func (m *mockQuerier) GetUserByName(context.Context, string) (statedb.User, error) {
+	return statedb.User{}, errors.New("the default user must be looked up as the bootstrap user")
+}
+
+func (m *mockQuerier) ListUserIDsByEmailFold(context.Context, string) ([]pgtype.UUID, error) {
+	return nil, nil
 }

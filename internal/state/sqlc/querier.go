@@ -52,6 +52,10 @@ type Querier interface {
 	DeleteUser(ctx context.Context, id pgtype.UUID) error
 	GetBeliefSystemByCulture(ctx context.Context, cultureID pgtype.UUID) (BeliefSystem, error)
 	GetBeliefSystemByID(ctx context.Context, id pgtype.UUID) (BeliefSystem, error)
+	// The bootstrap user is the oldest row with this name and no sign-in
+	// credentials. Registered accounts always have an email and password hash, so
+	// an account that registers the same name never matches.
+	GetBootstrapUser(ctx context.Context, name string) (User, error)
 	GetCampaignByID(ctx context.Context, id pgtype.UUID) (Campaign, error)
 	GetCampaignTime(ctx context.Context, campaignID pgtype.UUID) (CampaignTime, error)
 	GetConnectionsFromLocation(ctx context.Context, arg GetConnectionsFromLocationParams) ([]GetConnectionsFromLocationRow, error)
@@ -120,6 +124,8 @@ type Querier interface {
 	ListSessionLogsByLocation(ctx context.Context, arg ListSessionLogsByLocationParams) ([]SessionLog, error)
 	ListSessionSummaries(ctx context.Context, campaignID pgtype.UUID) ([]SessionSummary, error)
 	ListSubquestsByParentQuest(ctx context.Context, parentQuestID pgtype.UUID) ([]Quest, error)
+	// Owner emails are matched without regard to letter case.
+	ListUserIDsByEmailFold(ctx context.Context, email string) ([]pgtype.UUID, error)
 	ListUsers(ctx context.Context) ([]User, error)
 	Ping(ctx context.Context) (int32, error)
 	RenamePlayerCharacter(ctx context.Context, arg RenamePlayerCharacterParams) (int64, error)

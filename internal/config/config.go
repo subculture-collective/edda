@@ -187,8 +187,9 @@ func (c LLMConfig) RoutedProfileNames() map[string]string {
 //
 // OwnerUserIDs and OwnerEmails name the owner accounts: only they use the
 // providers configured under llm. Every other account must save its own
-// provider. The bootstrap user (the only user when JWT auth is off) is always
-// an owner. Owner emails are matched to existing accounts at startup.
+// provider. With JWT auth off, the bootstrap user (the only user) is an owner;
+// with it on, the bootstrap user cannot sign in and is not. Owner emails are
+// matched to existing accounts at startup, ignoring letter case.
 //
 // SecretKey encrypts the provider keys users save (base64 of 32 bytes).
 // PreviousSecretKeys still decrypt; rows written with them are re-encrypted

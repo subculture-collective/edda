@@ -26,6 +26,7 @@ import (
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 
 	"git.subcult.tv/subculture-collective/edda/internal/auth"
+	"git.subcult.tv/subculture-collective/edda/internal/bootstrap"
 	"git.subcult.tv/subculture-collective/edda/internal/config"
 	"git.subcult.tv/subculture-collective/edda/internal/llm"
 	"git.subcult.tv/subculture-collective/edda/internal/llmaccess"
@@ -71,20 +72,18 @@ type serverRoster struct{ p *recordingProvider }
 
 func (s serverRoster) Provider(llm.Flow) llm.Provider { return s.p }
 
-// The production router with JWT accounts and real PostgreSQL: the owner
-// reaches the server providers, another account reaches only its own key.
-func TestIntegrationProviderAccessIsolatesOwnerCredentials(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
-	defer cancel()
+// startAccessDB starts a migrated PostgreSQL container for one test.
+func startAccessDB(t *testing.T, ctx context.Context) *pgxpool.Pool {
+	t.Helper()
 	container, err := tcpostgres.Run(ctx, "docker.io/pgvector/pgvector:pg16", tcpostgres.WithDatabase("access"), tcpostgres.WithUsername("edda"), tcpostgres.WithPassword("fixture-only"), tcpostgres.BasicWaitStrategies())
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() {
+	t.Cleanup(func() {
 		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cleanupCancel()
 		_ = container.Terminate(cleanupCtx)
-	}()
+	})
 	dsn, err := container.ConnectionString(ctx, "sslmode=disable")
 	if err != nil {
 		t.Fatal(err)
@@ -105,7 +104,16 @@ func TestIntegrationProviderAccessIsolatesOwnerCredentials(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Close()
+	t.Cleanup(pool.Close)
+	return pool
+}
+
+// The production router with JWT accounts and real PostgreSQL: the owner
+// reaches the server providers, another account reaches only its own key.
+func TestIntegrationProviderAccessIsolatesOwnerCredentials(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	pool := startAccessDB(t, ctx)
 	q := statedb.New(pool)
 
 	bootstrapUser, err := q.CreateUser(ctx, "Player")
@@ -123,18 +131,22 @@ func TestIntegrationProviderAccessIsolatesOwnerCredentials(t *testing.T) {
 	otherID := newAccount("player@example.test")
 
 	cfg := config.Config{LLM: config.LLMConfig{Provider: config.ProviderNone}, Server: config.ServerConfig{
-		JWTSecret: "fixture-jwt-secret", AllowRegistration: true, OwnerEmails: []string{"owner@example.test", "unregistered@example.test"}, SecretKey: accessKeyA,
+		JWTSecret: "fixture-jwt-secret", AllowRegistration: true, OwnerEmails: []string{" Owner@Example.test", "unregistered@example.test"}, SecretKey: accessKeyA,
 	}}
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&logs, nil))
-	owners, err := llmaccess.ResolveOwners(ctx, cfg.Server, uuid.UUID(bootstrapUser.ID.Bytes), func(ctx context.Context, email string) (uuid.UUID, error) {
-		u, err := q.GetUserByEmail(ctx, pgtype.Text{String: email, Valid: true})
-		return uuid.UUID(u.ID.Bytes), err
+	owners, err := llmaccess.ResolveOwners(ctx, cfg.Server, uuid.UUID(bootstrapUser.ID.Bytes), func(ctx context.Context, email string) ([]uuid.UUID, error) {
+		rows, err := q.ListUserIDsByEmailFold(ctx, email)
+		ids := make([]uuid.UUID, len(rows))
+		for i, row := range rows {
+			ids[i] = uuid.UUID(row.Bytes)
+		}
+		return ids, err
 	}, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !owners.Contains(ownerID) || owners.Contains(otherID) || owners.Len() != 2 {
+	if !owners.Contains(ownerID) || owners.Contains(otherID) || owners.Contains(uuid.UUID(bootstrapUser.ID.Bytes)) || owners.Len() != 1 {
 		t.Fatalf("owners resolved wrongly: owner=%v other=%v len=%d", owners.Contains(ownerID), owners.Contains(otherID), owners.Len())
 	}
 	keys, err := llmaccess.NewKeyring(cfg.Server.SecretKey, nil)
@@ -262,5 +274,54 @@ func TestIntegrationProviderAccessIsolatesOwnerCredentials(t *testing.T) {
 	var left int
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM user_llm_providers`).Scan(&left); err != nil || left != 0 {
 		t.Fatalf("rows left after deleting the account: %d (%v)", left, err)
+	}
+}
+
+// An account registered with the bootstrap user's name must never become the
+// bootstrap user, and so an owner, after a restart that reorders the rows.
+func TestIntegrationBootstrapOwnerCannotBeTakenOver(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	pool := startAccessDB(t, ctx)
+	q := statedb.New(pool)
+
+	first, err := bootstrap.Run(ctx, q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bootstrapID := uuid.UUID(first.User.ID.Bytes)
+	attacker, err := q.CreateUserWithAuth(ctx, statedb.CreateUserWithAuthParams{Name: bootstrap.DefaultUserName, Email: pgtype.Text{String: "attacker@example.test", Valid: true}, PasswordHash: pgtype.Text{String: "unused", Valid: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	attackerID := uuid.UUID(attacker.ID.Bytes)
+	// Updating the bootstrap row moves it behind the attacker's in heap order,
+	// so an unordered name lookup returns the attacker's row.
+	if _, err := pool.Exec(ctx, `UPDATE users SET updated_at = now() WHERE id = $1`, bootstrapID); err != nil {
+		t.Fatal(err)
+	}
+
+	again, err := bootstrap.Run(ctx, q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := uuid.UUID(again.User.ID.Bytes); got != bootstrapID {
+		t.Fatalf("bootstrap user after restart = %s, want %s (attacker %s)", got, bootstrapID, attackerID)
+	}
+	lookup := func(context.Context, string) ([]uuid.UUID, error) { return nil, nil }
+	for _, jwt := range []string{"", "fixture-jwt-secret"} {
+		owners, err := llmaccess.ResolveOwners(ctx, config.ServerConfig{JWTSecret: jwt}, uuid.UUID(again.User.ID.Bytes), lookup, slog.New(slog.NewTextHandler(io.Discard, nil)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if owners.Contains(attackerID) {
+			t.Fatalf("jwt=%q: the account named %q became an owner", jwt, bootstrap.DefaultUserName)
+		}
+		if jwt != "" && owners.Contains(bootstrapID) {
+			t.Fatal("with JWT auth on, the bootstrap user (which cannot sign in) is an owner")
+		}
+		if jwt == "" && !owners.Contains(bootstrapID) {
+			t.Fatal("with JWT auth off, the bootstrap user is not an owner")
+		}
 	}
 }

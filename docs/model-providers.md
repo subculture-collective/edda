@@ -22,17 +22,20 @@ The owner set is fixed at startup:
 
 | Setting | Meaning |
 | --- | --- |
-| `EDDA_SERVER_OWNERUSERIDS` | Comma-separated account IDs. The safest form. |
-| `EDDA_SERVER_OWNEREMAILS` | Comma-separated emails, matched exactly to existing accounts at startup. |
-| (always) | The bootstrap user. With `EDDA_SERVER_JWTSECRET` unset, every request runs as this user, so a local server keeps working as before. The bootstrap user has no password and cannot sign in when JWT auth is on. |
+| `EDDA_SERVER_OWNERUSERIDS` | Comma-separated account IDs. Use this form: an ID cannot be claimed or confused. |
+| `EDDA_SERVER_OWNEREMAILS` | Comma-separated emails, matched to existing accounts at startup, ignoring surrounding space and letter case. An email that matches no account, or several accounts that differ only in case, is skipped with a warning. |
+| JWT auth off only | The bootstrap user. With `EDDA_SERVER_JWTSECRET` unset, every request runs as this user, so a local server keeps working as before. With JWT auth on, the bootstrap user cannot sign in and is never an owner. |
 
 Registration refuses every email listed in `EDDA_SERVER_OWNEREMAILS`, in any
 letter case, so nobody else can claim an owner email that has no account yet.
-Create the owner account before listing its email, or list its ID instead.
+It also refuses the bootstrap user's name, `Player`. Create the owner account
+first, then list its ID: the `id` that `GET /api/v1/auth/me` returns when the
+owner is signed in.
 
 Edda never treats the first user, or any user it guesses, as an owner. With JWT
-auth on and no owner configured, the owner gets the same "connect a model
-provider" error as everyone else.
+auth on and no owner resolved, the server logs an error naming
+`EDDA_SERVER_OWNERUSERIDS` and `EDDA_SERVER_OWNEREMAILS` at startup, and the
+owner gets the same "connect a model provider" error as everyone else.
 
 ## What other accounts can save
 
