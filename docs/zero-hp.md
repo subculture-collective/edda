@@ -16,11 +16,32 @@ damage source through one engine function in the confirmation transaction:
   Prone, drops held weapons and a Shield, and ends Concentration. The sheet
   derives the Shield's AC from the build, so the build's Shield goes even when
   no item record holds it. The receipt's `dropped` lists item records only.
+  See [Held items](#held-items).
 - Damage at 0 HP is one Death Saving Throw failure, or two from a Critical
   Hit. Damage of at least the HP maximum kills. Damage ends Stable.
 - Each Multiattack attack is a separate damage source. Each one rolls against
   the AC the player has then, so a Shield or Shield of Faith that an earlier
   attack removed no longer counts.
+
+## Held items
+
+SRD 5.2.1 p. 191: an Unconscious creature drops whatever it is holding.
+Dropped items are unequipped and stay in the inventory, because Edda has no
+objects on the ground.
+
+- Equipped weapons and Shields drop. An armor record without `srd521_id`
+  (older or hand-made rows) is a Shield when its name contains "shield";
+  other armor counts as worn and stays equipped.
+- Any other equipped item (misc, consumable or quest, such as a torch or an
+  amulet) may be held or worn, and Edda cannot tell which. It stays equipped,
+  and the condition receipt lists it in `unclassified` with a `note` that the
+  0 HP receipt's reason repeats. Damage and the repair still apply; an item's
+  classification never blocks them.
+- An active Light keeps shining from a dropped object, as the SRD's Light
+  does on any object. The emitter needs the object in the caster's inventory,
+  not equipped, so a dropped lit weapon still lights the character's space.
+- The repair preview names what drops and what stays unclassified. It
+  mentions a Shield only when the character has one.
 
 ## Attacks against an Unconscious player
 
@@ -71,8 +92,8 @@ choice is `death-save`. Inside an active encounter `death-save` is refused;
 the character can end its turn, or decline a pending opportunity attack (an
 older build could offer one, and the turn cannot end while it waits).
 Confirming `death-save` once applies Unconscious through
-`ApplyConditionChange`, which makes it Prone, drops held weapons and a Shield,
-and ends Concentration. It rolls nothing and takes no time; its `srd_death_save` receipt has the event
+`ApplyConditionChange`, which makes it Prone, drops held weapons and a Shield
+(see [Held items](#held-items)), and ends Concentration. It rolls nothing and takes no time; its `srd_death_save` receipt has the event
 `unconscious-repair`. The next `death-save` rolls the first save. A repair on
 load would write state from a read, and a data migration could not end
 Concentration or drop held items, so the repair is an explicit action.

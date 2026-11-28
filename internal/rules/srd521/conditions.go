@@ -132,13 +132,18 @@ type ConditionChange struct {
 // ConditionReceipt records one condition change. Dropped lists the item IDs
 // the actor dropped; Concentration lists any cast the change ended.
 type ConditionReceipt struct {
-	RulesVersion  string           `json:"rules_version"`
-	Condition     string           `json:"condition"`
-	Applied       bool             `json:"applied"`
-	Changed       bool             `json:"changed"`
-	Before        Conditions       `json:"before"`
-	After         Conditions       `json:"after"`
-	Dropped       []string         `json:"dropped,omitempty"`
+	RulesVersion string     `json:"rules_version"`
+	Condition    string     `json:"condition"`
+	Applied      bool       `json:"applied"`
+	Changed      bool       `json:"changed"`
+	Before       Conditions `json:"before"`
+	After        Conditions `json:"after"`
+	Dropped      []string   `json:"dropped,omitempty"`
+	// Unclassified lists equipped items that may be held or worn. They stay
+	// equipped and need adjudication.
+	Unclassified []string `json:"unclassified,omitempty"`
+	// Note names the unclassified items for the GM.
+	Note          string           `json:"note,omitempty"`
 	Concentration []*EffectReceipt `json:"concentration,omitempty"`
 	SourceIDs     []string         `json:"source_ids"`
 }

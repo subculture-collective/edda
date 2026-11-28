@@ -58,6 +58,9 @@ func repairUnconscious(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.
 	if r.Condition, err = ApplyConditionChange(ctx, tx, campaignID, actorID, encounter, srd521.ConditionChange{Condition: srd521.ConditionUnconscious, Apply: true}, dice); err != nil {
 		return nil, err
 	}
+	if r.Condition.Note != "" {
+		r.Reason += " " + r.Condition.Note
+	}
 	return r, nil
 }
 
@@ -103,6 +106,9 @@ func damagePlayer(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID,
 		if zero.Event == srd521.ZeroHPDropped {
 			if zero.Condition, err = ApplyConditionChange(ctx, tx, campaignID, actorID, encounter, srd521.ConditionChange{Condition: srd521.ConditionUnconscious, Apply: true}, dice); err != nil {
 				return nil, err
+			}
+			if zero.Condition.Note != "" {
+				zero.Reason += " " + zero.Condition.Note
 			}
 		}
 	}
