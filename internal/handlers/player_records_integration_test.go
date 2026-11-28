@@ -18,6 +18,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/config"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/handlers"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 	"git.subcult.tv/subculture-collective/edda/pkg/api"
@@ -41,6 +42,8 @@ func TestIntegrationPlayerRecordsMatchTheWebRoutes(t *testing.T) {
 	router := chi.NewRouter()
 	router.Get("/campaigns/{id}/character", characters.GetCharacter)
 	router.Get("/campaigns/{id}/character/inventory", characters.GetCharacterInventory)
+	router.Get("/campaigns/{id}/character/feats", characters.GetCharacterFeats)
+	router.Get("/campaigns/{id}/character/skills", characters.GetCharacterSkills)
 	router.Get("/campaigns/{id}/quests", world.ListQuests)
 	router.Get("/campaigns/{id}/quests/{qid}", world.GetQuest)
 
@@ -94,8 +97,27 @@ func TestIntegrationPlayerRecordsMatchTheWebRoutes(t *testing.T) {
 				}
 			}
 
+			// Both characters hold feats and skill points. Only a crunch campaign
+			// shows them, and only the current character's.
+			for i, name := range []string{"Older", "Newer"} {
+				for _, suffix := range []string{" Zeal", " Alertness"} {
+					allocate(t, c.ID, owners[i], name+suffix, i+2)
+				}
+			}
 			records, err := gameEngine.PlayerRecords(ctx, dbutil.FromPgtype(c.ID))
 			must(err)
+			if records.Character == nil || records.Character.Crunch != nil {
+				t.Fatalf("character = %+v, want no feats or skills outside crunch mode", records.Character)
+			}
+			_, err = testPool.Exec(ctx, `UPDATE campaigns SET rules_mode = 'crunch' WHERE id = $1`, c.ID)
+			must(err)
+			records, err = gameEngine.PlayerRecords(ctx, dbutil.FromPgtype(c.ID))
+			must(err)
+			var feats []api.FeatResponse
+			get("/character/feats", &feats)
+			var skills []api.SkillResponse
+			get("/character/skills", &skills)
+			assertSameAllocations(t, records.Character.Crunch, feats, skills)
 
 			var character api.CharacterResponse
 			get("/character", &character)
@@ -148,6 +170,19 @@ func TestIntegrationPlayerRecordsMatchTheWebRoutes(t *testing.T) {
 		}
 	})
 
+	t.Run("a crunch character with no allocations", func(t *testing.T) {
+		c := newCampaign("Bare", "legacy")
+		_, err := testPool.Exec(ctx, `UPDATE campaigns SET rules_mode = 'crunch' WHERE id = $1`, c.ID)
+		must(err)
+		_, err = q.CreatePlayerCharacter(ctx, statedb.CreatePlayerCharacterParams{CampaignID: c.ID, UserID: dbutil.ToPgtype(testUserID), Name: "Bare", Stats: []byte(`{}`), Hp: 1, MaxHp: 1, Level: 1, Status: "active", Abilities: []byte(`[]`)})
+		must(err)
+		records, err := gameEngine.PlayerRecords(ctx, dbutil.FromPgtype(c.ID))
+		must(err)
+		if got := records.Character.Crunch; got == nil || len(got.Feats) != 0 || len(got.Skills) != 0 {
+			t.Errorf("crunch = %+v, want it present and empty", got)
+		}
+	})
+
 	t.Run("an unsupported SRD build", func(t *testing.T) {
 		c := newCampaign("Unsupported", "srd-5.2.1")
 		_, err := q.CreatePlayerCharacter(ctx, statedb.CreatePlayerCharacterParams{CampaignID: c.ID, UserID: dbutil.ToPgtype(testUserID), Name: "Odd", Stats: []byte(`{"srd521":{"class":"wizard"}}`), Hp: 1, MaxHp: 1, Level: 1, Status: "active", Abilities: []byte(`[]`)})
@@ -158,6 +193,47 @@ func TestIntegrationPlayerRecordsMatchTheWebRoutes(t *testing.T) {
 			t.Errorf("character = %+v, want a sheet error", records.Character)
 		}
 	})
+}
+
+// allocate gives a character a feat and points in a skill, both named name.
+func allocate(t *testing.T, campaignID, characterID pgtype.UUID, name string, points int) {
+	t.Helper()
+	for _, statement := range []string{
+		`WITH feat AS (
+		   INSERT INTO feat_definitions (campaign_id, name, description, prerequisites, bonus_type, bonus_value)
+		   VALUES ($1, $3, 'Feat of ' || $3, 'Level 1', 'perception', $4) RETURNING id)
+		 INSERT INTO character_feats (character_id, feat_id) SELECT $2, id FROM feat`,
+		`WITH skill AS (
+		   INSERT INTO skill_definitions (campaign_id, name, description, base_ability)
+		   VALUES ($1, $3, 'Skill of ' || $3, 'wisdom') RETURNING id)
+		 INSERT INTO character_skills (character_id, skill_id, points) SELECT $2, id, $4 FROM skill`,
+	} {
+		if _, err := testPool.Exec(context.Background(), statement, campaignID, characterID, name, points); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// assertSameAllocations checks the engine's feats and skills against the web's,
+// in the same order, and that they are the newer character's.
+func assertSameAllocations(t *testing.T, got *game.Allocations, feats []api.FeatResponse, skills []api.SkillResponse) {
+	t.Helper()
+	if got == nil || len(got.Feats) != 2 || len(feats) != 2 || len(got.Skills) != 2 || len(skills) != 2 {
+		t.Fatalf("allocations = %+v, web %+v and %+v", got, feats, skills)
+	}
+	for i, name := range []string{"Newer Alertness", "Newer Zeal"} {
+		feat, skill := got.Feats[i], got.Skills[i]
+		want := api.FeatResponse{ID: feat.ID.String(), FeatID: feat.FeatID.String(), Name: name, Description: "Feat of " + name, BonusType: "perception", BonusValue: 3, Prerequisites: "Level 1"}
+		listed := api.FeatResponse{ID: feats[i].ID, FeatID: feats[i].FeatID, Name: feat.Name, Description: feat.Description, BonusType: feat.BonusType, BonusValue: feat.BonusValue, Prerequisites: feat.Prerequisites}
+		if feats[i] != want || listed != want {
+			t.Errorf("feat %d = %+v, web %+v, want %+v", i, feat, feats[i], want)
+		}
+		wantSkill := api.SkillResponse{ID: skill.ID.String(), SkillID: skill.SkillID.String(), Name: name, Description: "Skill of " + name, BaseAbility: "wisdom", Points: 3}
+		listedSkill := api.SkillResponse{ID: skills[i].ID, SkillID: skills[i].SkillID, Name: skill.Name, Description: skill.Description, BaseAbility: skill.BaseAbility, Points: skill.Points}
+		if skills[i] != wantSkill || listedSkill != wantSkill {
+			t.Errorf("skill %d = %+v, web %+v, want %+v", i, skill, skills[i], wantSkill)
+		}
+	}
 }
 
 func encode(t *testing.T, value any) string {

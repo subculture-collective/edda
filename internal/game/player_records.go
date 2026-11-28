@@ -34,6 +34,9 @@ type CharacterRecord struct {
 	// for other rules, and when SheetError says why it could not be derived.
 	Sheet      *srd521.CharacterSheet
 	SheetError error
+	// Crunch holds the feats and skill points in a crunch campaign. It is nil in
+	// other rules modes, and without a database to read them from.
+	Crunch *Allocations
 }
 
 // QuestRecord is a quest with its objectives in order.
@@ -43,7 +46,8 @@ type QuestRecord struct {
 }
 
 // LoadPlayerRecords reads the campaign's records. database may be nil, which
-// leaves an SRD sheet without its saved effects and exploration choices.
+// leaves out feats and skill points, and an SRD sheet's saved effects and
+// exploration choices.
 func LoadPlayerRecords(ctx context.Context, queries statedb.Querier, database statedb.DBTX, campaignID uuid.UUID) (*PlayerRecords, error) {
 	pgID := dbutil.ToPgtype(campaignID)
 	campaign, err := queries.GetCampaignByID(ctx, pgID)
@@ -69,6 +73,11 @@ func LoadPlayerRecords(ctx context.Context, queries statedb.Querier, database st
 		}
 		if campaign.RulesVersion == string(domain.RulesVersionSRD521) {
 			character.Sheet, character.SheetError = ProjectCharacterSheet(ctx, database, pc)
+		}
+		if campaign.RulesMode == string(domain.RulesModeCrunch) && database != nil {
+			if character.Crunch, err = loadAllocations(ctx, database, character.ID); err != nil {
+				return nil, err
+			}
 		}
 		records.Character = character
 
@@ -107,6 +116,18 @@ func LoadPlayerRecords(ctx context.Context, queries statedb.Querier, database st
 		records.Quests = append(records.Quests, record)
 	}
 	return records, nil
+}
+
+func loadAllocations(ctx context.Context, database statedb.DBTX, characterID uuid.UUID) (*Allocations, error) {
+	feats, err := ListCharacterFeats(ctx, database, characterID)
+	if err != nil {
+		return nil, fmt.Errorf("read feats: %w", err)
+	}
+	skills, err := ListCharacterSkills(ctx, database, characterID)
+	if err != nil {
+		return nil, fmt.Errorf("read skills: %w", err)
+	}
+	return &Allocations{Feats: feats, Skills: skills}, nil
 }
 
 // FormatCampaignTime writes a campaign clock value, in seconds, as the web
