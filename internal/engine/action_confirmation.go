@@ -132,6 +132,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if prepared.TravelOption(request.TargetID) == nil {
 			return nil, ErrActionRefresh
 		}
+	} else if request.Intent.Kind == srd521.TradeSell {
+		if prepared.Economy.Sale(request.TargetID) == nil {
+			return nil, ErrActionRefresh
+		}
 	} else if request.Intent.Kind != srd521.MartialAttack && request.Intent.Kind != combat.EncounterStart && request.Intent.Kind != combat.EncounterReact && request.TargetID != uuid.Nil {
 		return nil, ErrActionRefresh
 	}
@@ -142,12 +146,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if inCombat {
 		return nil, ErrActionRefresh
 	}
-	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	if err != nil {
-		return nil, ErrActionRefresh
-	}
-	if err := game.ApplyFaithAC(ctx, tx, campaignID, pc.ID, prepared.Clock, sheet); err != nil {
-		return nil, err
+	// A coin action reads no sheet value, so it does not need a supported build.
+	var sheet *srd521.CharacterSheet
+	if !srd521.IsEconomy(request.Intent.Kind) {
+		if sheet, err = srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err != nil {
+			return nil, ErrActionRefresh
+		}
+		if err := game.ApplyFaithAC(ctx, tx, campaignID, pc.ID, prepared.Clock, sheet); err != nil {
+			return nil, err
+		}
 	}
 	dice := e.actionDice
 	if dice == nil {
@@ -466,6 +473,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if request.Intent.Kind == srd521.SpellCast {
 			narrative += fmt.Sprintf(" Magic Initiate uses %d to %d; slots unchanged at %d.", effect.FeatUsesBefore, effect.FeatUsesAfter, effect.SlotsAfter)
 		}
+	} else if srd521.IsEconomy(request.Intent.Kind) {
+		coins, err := confirmEconomy(ctx, tx, campaignID, pc.ID, prepared, request)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = coins, "srd_coins", economyLabels[request.Intent.Kind]
+		narrative = prepared.Economy.Narrative
 	} else if request.Intent.Kind == srd521.OpenDoor {
 		door, err := confirmOpenDoor(ctx, tx, campaignID, prepared)
 		if err != nil {

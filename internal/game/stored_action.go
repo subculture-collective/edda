@@ -54,6 +54,7 @@ type StoredAction struct {
 	HolySymbol bool
 	// SelfName names the caster when it is one of its own spell's recipients.
 	SelfName string
+	Economy  *EconomyPlan
 }
 
 // PrepareStoredAction is shared by API preparation and transactional confirmation.

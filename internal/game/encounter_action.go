@@ -133,6 +133,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if _, ok := SightPerceptionTarget(intent.EntryID); ok && intent.Kind == srd521.AbilityCheck {
 		return prepareSightPerception(ctx, database, campaign, pc, intent, lock)
 	}
+	if srd521.IsEconomy(intent.Kind) {
+		return prepareEconomy(ctx, database, campaign, pc, intent, lock)
+	}
 	if intent.Kind == srd521.OpenDoor {
 		return prepareOpenDoor(ctx, database, campaign, pc, intent, lock)
 	}

@@ -1,0 +1,79 @@
+package srd521
+
+import (
+	"slices"
+)
+
+// The economy action kinds. Each is one confirmed action on a character's one
+// coin holding.
+const (
+	CoinPayment     = "coin-payment"
+	TradeBuy        = "trade-buy"
+	TradeSell       = "trade-sell"
+	LifestyleChoose = "lifestyle-choose"
+	ProvisionBuy    = "provision-buy"
+)
+
+// IsEconomy reports whether kind moves or records coins.
+func IsEconomy(kind string) bool {
+	return slices.Contains([]string{CoinPayment, TradeBuy, TradeSell, LifestyleChoose, ProvisionBuy}, kind)
+}
+
+// CoinCostStatus marks a preview whose only cost is the coins it names.
+const CoinCostStatus = "coins"
+
+// EconomyReceipt is the public history of one confirmed economy action. It
+// holds no coin holding, tendered coins, GM record or GM-set price; the private
+// operands are saved apart from it.
+type EconomyReceipt struct {
+	RulesVersion string `json:"rules_version"`
+	Kind         string `json:"kind"`
+	Reason       string `json:"reason"`
+	// Item names a bought or sold catalogue item, or a food, drink or lodging
+	// row. A valuable is not named.
+	Item     string `json:"item,omitempty"`
+	Quantity int    `json:"quantity,omitempty"`
+	// Included marks a purchase the GM recorded as part of a lifestyle. PeriodID
+	// and MarkID name that period and mark.
+	Included  bool     `json:"included,omitempty"`
+	PeriodID  string   `json:"period_id,omitempty"`
+	MarkID    string   `json:"mark_id,omitempty"`
+	SourceIDs []string `json:"source_ids"`
+}
+
+// CoinPurse is the owner's view of the character's coin holding.
+type CoinPurse struct {
+	Coins             Coins `json:"coins"`
+	ValueCP           int64 `json:"value_cp"`
+	Count             int64 `json:"count"`
+	WeightNumerator   int64 `json:"weight_pounds_numerator"`
+	WeightDenominator int64 `json:"weight_pounds_denominator"`
+}
+
+// NewCoinPurse derives the worth and exact weight of a holding.
+func NewCoinPurse(coins Coins) (*CoinPurse, error) {
+	value, err := coins.ValueCP()
+	if err != nil {
+		return nil, err
+	}
+	numerator, denominator := coins.WeightPounds()
+	return &CoinPurse{Coins: coins, ValueCP: value, Count: coins.Total(), WeightNumerator: numerator, WeightDenominator: denominator}, nil
+}
+
+// PendingCharge is the open GM charge the character can pay.
+type PendingCharge struct {
+	ID      string `json:"id"`
+	Label   string `json:"label"`
+	PriceCP int64  `json:"price_cp"`
+}
+
+// SheetEconomy is the owner-only coin state on the character sheet.
+type SheetEconomy struct {
+	// Purse is nil when the character has no single readable coin record;
+	// PurseUnavailable says why.
+	Purse            *CoinPurse      `json:"purse,omitempty"`
+	PurseUnavailable string          `json:"purse_unavailable,omitempty"`
+	Charge           *PendingCharge  `json:"charge,omitempty"`
+	Offers           []SheetOffer    `json:"offers,omitempty"`
+	Lifestyle        *SheetLifestyle `json:"lifestyle,omitempty"`
+}

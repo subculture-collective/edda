@@ -164,6 +164,9 @@ func ProjectCharacterSheet(ctx context.Context, database statedb.DBTX, pc stated
 		if err := applySavedEffects(ctx, database, pc, sheet); err != nil {
 			return nil, fmt.Errorf("%w: %w", ErrSheetLoadFailed, err)
 		}
+		if sheet.Economy, err = ReadSheetEconomy(ctx, database, dbutil.FromPgtype(pc.CampaignID), playerCharacterToDomain(pc)); err != nil {
+			return nil, fmt.Errorf("%w: %w", ErrSheetLoadFailed, err)
+		}
 	}
 	return sheet, nil
 }
