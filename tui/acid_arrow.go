@@ -44,7 +44,8 @@ func (a *App) updateAcidArrow(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		// The encounter offers its one foe as the only target.
 		if !msg.preview.Available || len(msg.preview.Targets) != 1 {
-			a.systemSay(msg.preview.Reason + " " + acidArrowUsage)
+			// The reason can end with an /as command to copy.
+			a.systemSay(msg.preview.Reason + "\n" + acidArrowUsage)
 			return nil, true
 		}
 		target := msg.preview.Targets[0]

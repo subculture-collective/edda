@@ -43,7 +43,8 @@ func (a *App) updateCounterspell(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, true
 		}
 		if !msg.preview.Available {
-			a.systemSay(msg.preview.Reason + " " + counterspellUsage)
+			// The reason can end with an /as command to copy.
+			a.systemSay(msg.preview.Reason + "\n" + counterspellUsage)
 			return nil, true
 		}
 		a.counterspellRequest = &engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: msg.preview.ExpectedRevision, Intent: msg.preview.Intent}
