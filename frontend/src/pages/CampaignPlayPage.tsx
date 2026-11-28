@@ -18,6 +18,7 @@ import { ExportDialog } from '../components/export/ExportDialog';
 import { ConfirmationDialog } from '../components/layout/ConfirmationDialog';
 import { InventoryPanel } from '../components/inventory/InventoryPanel';
 import { JournalPanel } from '../components/journal/JournalPanel';
+import { ProviderNotice } from '../components/settings/ProviderNotice';
 import { AppShell } from '../components/layout/AppShell';
 import { HudPanel } from '../components/layout/HudPanel';
 import { TabBar } from '../components/layout/TabBar';
@@ -283,6 +284,7 @@ function CampaignPlayContent({
         onCancel={() => setShowStartOverDialog(false)}
       />
       <div className="game-play-layout flex h-full flex-col gap-2">
+        <ProviderNotice compact />
         {levelUpMessage ? <LevelUpBanner message={levelUpMessage} /> : null}
         <UnnamedCharacterPrompt campaignId={campaignId} character={characterQuery.data} />
         <GameHudTopBar campaign={campaign} campaignId={campaignId} hudMode={hudMode} />

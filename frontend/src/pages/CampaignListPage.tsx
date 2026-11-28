@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import { deleteCampaign, listCampaigns } from '../api/campaigns';
 import { HudPanel } from '../components/layout/HudPanel';
 import { ConfirmationDialog } from '../components/layout/ConfirmationDialog';
+import { ProviderNotice } from '../components/settings/ProviderNotice';
 import { AppShell } from '../components/layout/AppShell';
 
 function queryErrorMessage(error: unknown): string {
@@ -45,6 +46,7 @@ export function CampaignListPage() {
       description="Pick up an existing campaign or start a new one."
       actions={actions}
     >
+      <div className="mb-4 empty:hidden"><ProviderNotice /></div>
       {campaignsQuery.isPending ? (
         <HudPanel accent="loading" bodyClassName="p-6 text-sm text-champagne/70">Loading campaigns…</HudPanel>
       ) : campaignsQuery.isError ? (

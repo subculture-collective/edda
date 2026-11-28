@@ -39,6 +39,12 @@ owner gets the same "connect a model provider" error as everyone else.
 
 ## What other accounts can save
 
+In the web app, open the user menu and choose **Model provider** (`/settings`).
+The campaign list, the campaign wizard and the play view show a "Connect a
+provider" prompt while the account has none.
+
+The API:
+
 `PUT /api/v1/me/llm-provider` with `{"provider", "model", "api_key"}`:
 
 | `provider` | Key | Default model |
