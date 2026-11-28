@@ -3,7 +3,12 @@
 # =============================================================================
 FROM node:22-alpine AS builder
 
-RUN corepack enable && corepack prepare pnpm@10.33.0 --activate
+# The registry download fails intermittently on CI runners (deploys on
+# 2026-11-28 failed here twice), so retry it with backoff.
+RUN corepack enable && for attempt in 1 2 3 4 5; do \
+      corepack prepare pnpm@10.33.0 --activate && exit 0; \
+      echo "corepack prepare failed (attempt $attempt); retrying" >&2; sleep $((attempt * 5)); \
+    done; exit 1
 
 WORKDIR /build
 
