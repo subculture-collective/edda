@@ -86,9 +86,9 @@ func TestIntegrationGMRulings(t *testing.T) {
 		router := chi.NewRouter()
 		router.Use(auth.NewNoOpMiddleware(user).Authenticate)
 		router.Route("/campaigns/{id}", func(r chi.Router) {
-			r.Use(owner.RequireOwnership)
-			r.Put("/locations/{lid}/routes/{to}", ah.DeclareRoute)
-			r.Post("/character/fall", ah.DeclareFall)
+			campaignRoutes := owner.CampaignRoutes(r)
+			campaignRoutes.Put("/locations/{lid}/routes/{to}", handlers.AnyRulesWrite, ah.DeclareRoute)
+			campaignRoutes.Post("/character/fall", handlers.AnyRulesWrite, ah.DeclareFall)
 		})
 		return router
 	}

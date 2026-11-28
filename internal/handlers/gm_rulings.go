@@ -16,7 +16,7 @@ import (
 )
 
 // rulingEngine declares server-owned facts for the campaign owner acting as
-// game master. These routes are mounted behind RequireOwnership.
+// game master. These routes are registered through CampaignRoutes.
 type rulingEngine interface {
 	DeclareRoute(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, []byte) (*engine.RouteRuling, error)
 	DeclareFall(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, game.DeclaredFall) (*game.DeclaredFall, error)

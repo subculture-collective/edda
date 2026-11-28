@@ -1,5 +1,5 @@
 import { test, expect, signIn } from './fixtures';
-import { character } from '../fixtures/data';
+import { character, srdCharacter } from '../fixtures/data';
 import fixture from '../fixtures/srd-check-sheet.json' with { type: 'json' };
 
 for (const width of [1440, 390]) {
@@ -41,7 +41,7 @@ for (const width of [1440, 390]) {
 
 test('equipment selection clears once its menu entry disappears', async ({ page, game }) => {
   let equipped = true;
-  await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: { ...character(), rules_version: 'srd-5.2.1', sheet: fixture.sheet } }));
+  await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: srdCharacter() }));
   await page.route('**/api/v1/campaigns/alpha/character/inventory', route => route.fulfill({ json: [{ id: 'mail', name: 'Chain Mail', item_type: 'armor', rarity: 'common', description: 'Ordinary fixture', quantity: 1, equipped, properties: { srd521_id: 'chain-mail' } }] }));
   await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => route.fulfill({ json: { intent: { actor_id: 'hero', kind: 'equipment-remove', entry_id: 'mail' }, rules_version: 'srd-5.2.1', expected_revision: 'equipment-fixture', available: true, targets: [], options: ['Remove chain-mail.'], costs: [], cost_status: 'fixture-only', source_ids: [] } }));
   await page.route('**/api/v1/campaigns/alpha/action/confirm', route => {

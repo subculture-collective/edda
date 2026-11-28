@@ -43,8 +43,8 @@ func TestIntegrationActionPreviewReadOnly(t *testing.T) {
 	r := chi.NewRouter()
 	r.Use(auth.NewNoOpMiddleware(testUserID).Authenticate)
 	r.Route("/campaigns/{id}", func(r chi.Router) {
-		r.Use(campaignH.RequireOwnership)
-		r.Get("/character/action-preview", h.PreviewAction)
+		campaignRoutes := campaignH.CampaignRoutes(r)
+		campaignRoutes.Get("/character/action-preview", h.PreviewAction)
 	})
 	path := "/campaigns/" + dbutil.FromPgtype(c.ID).String() + "/character/action-preview?actor_id=" + dbutil.FromPgtype(pc.ID).String()
 	request := func(path string) *httptest.ResponseRecorder {

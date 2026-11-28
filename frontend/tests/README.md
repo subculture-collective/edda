@@ -18,6 +18,13 @@ cd ..
 
 The browser suite covers campaign and character interviews through world creation and play, a completed live turn, interrupted socket/reconnect, switching via the campaign list, replay next/previous controls, registration, login, restored sessions, sign-out and expired tokens. Socket interaction tests also check campaign-change and unmount cleanup. These checks establish current behavior, not backend persistence or live provider qualification. Same-mounted campaign-switch races belong to #42; this baseline exercises the existing list-to-play navigation.
 
+## Fake replies match the server
+
+The shared campaign, character, action preview and confirm fakes are compared
+with real server replies in `contracts.test.ts`. If it fails, or you change one
+of those payloads in Go, follow
+[browser-test-contracts.md](../../docs/browser-test-contracts.md).
+
 ## Reusing fixtures for viewport work
 
 Import `test`, `expect` and `signIn` from `browser/fixtures.ts`. The `game` fixture exposes sockets, submitted actions and API request records. Use `await page.setViewportSize({ width: 390, height: 844 })` before navigation, then `await signIn(page)` and `await page.goto('/play/alpha')`. Campaign beta has distinct history. Extend `fixtures/data.ts` for long transcripts or resource-rich scenes and map each extra endpoint explicitly. The viewport checks in `browser/viewport.spec.ts` and `browser/qualification.spec.ts` cover the screen-fitting layout; the baseline investigation remains in `docs/playtest/issue-46/README.md`.

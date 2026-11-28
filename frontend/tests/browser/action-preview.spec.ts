@@ -1,27 +1,23 @@
 import { test, expect, signIn } from './fixtures';
-import { character } from '../fixtures/data';
+import { athleticsPreview, athleticsResult } from '../fixtures/actions';
+import { character, srdCharacter } from '../fixtures/data';
 import fixture from '../fixtures/srd-check-sheet.json' with { type: 'json' };
 
 for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
   test(`prepares a sheet action without performing it at ${viewport.width}px`, async ({ page, game }) => {
     await page.setViewportSize(viewport);
-    await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: { ...character(), rules_version: 'srd-5.2.1', sheet: fixture.sheet } }));
+    await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: srdCharacter() }));
     const previews: URL[] = [];
     await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => {
       const url = new URL(route.request().url());
       previews.push(url);
       expect(route.request().method()).toBe('GET');
-      return route.fulfill({ json: {
-        intent: { actor_id: 'hero', kind: 'ability-check', ability: 'strength', skill: 'athletics' },
-        rules_version: 'srd-5.2.1', expected_revision: 'actor-v1:fixture', available: true,
-        modifier: fixture.sheet.skills.athletics, targets: [], options: ['ordinary'], costs: [],
-        cost_status: 'requires-adjudication', source_ids: ['srd-5.2.1:content/d20-tests/ability-checks'],
-      } });
+      return route.fulfill({ json: athleticsPreview() });
     });
     await page.route('**/api/v1/campaigns/alpha/action?*', route => route.fulfill({ json: null }));
     await page.route('**/api/v1/campaigns/alpha/action/confirm', route => {
       const request = route.request().postDataJSON();
-      return route.fulfill({ json: { action_id: request.action_id, turn_number: 3, narrative: 'The ordinary check is recorded.', combat_active: false, state_changes: [], resolution_events: [] } });
+      return route.fulfill({ json: athleticsResult(request.action_id) });
     });
     await signIn(page);
     await page.goto('/play/alpha');
@@ -47,7 +43,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
 for (const width of [1440, 390]) {
  test(`selects and confirms the martial fixture at ${width}px`, async ({ page, game }) => {
   await page.setViewportSize({width,height:844});
-  await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({json:{...character(),rules_version:'srd-5.2.1',sheet:fixture.sheet}}));
+  await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({json:srdCharacter()}));
   await page.route('**/api/v1/campaigns/alpha/character/inventory', route => route.fulfill({json:[{id:'sword',campaign_id:'alpha',description:'Fixture sword',rarity:'common',name:'Longsword',item_type:'weapon',properties:{srd521_id:'longsword'},equipped:true,quantity:1}]}));
   await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => route.fulfill({json:{intent:{actor_id:'hero',kind:'martial-attack',entry_id:'sword'},rules_version:'srd-5.2.1',expected_revision:'martial-v1:fixture',available:true,modifier:fixture.sheet.skills.athletics,targets:[{id:'foe',label:'Practice foe'}],options:['ordinary, one hand'],costs:[{resource_id:'attack-action',amount:1}],cost_status:'fixture-only',source_ids:[]}}));
   let confirmations=0;

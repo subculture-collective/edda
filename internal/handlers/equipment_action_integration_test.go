@@ -53,8 +53,8 @@ func TestIntegrationEquipmentAction(t *testing.T) {
 	router := chi.NewRouter()
 	router.Use(auth.NewNoOpMiddleware(testUserID).Authenticate)
 	router.Route("/campaigns/{id}", func(r chi.Router) {
-		r.Use(campaignH.RequireOwnership)
-		r.Get("/character/action-preview", h.PreviewAction)
+		campaignRoutes := campaignH.CampaignRoutes(r)
+		campaignRoutes.Get("/character/action-preview", h.PreviewAction)
 	})
 	prepare := func() *game.ActionPreview {
 		t.Helper()

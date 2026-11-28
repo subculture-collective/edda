@@ -12,7 +12,7 @@ import (
 )
 
 // transportRulingEngine records the GM facts about owned animals, drawn
-// vehicles and vessels. These routes are mounted behind RequireOwnership.
+// vehicles and vessels. These routes are registered through CampaignRoutes.
 type transportRulingEngine interface {
 	DeclareTransport(context.Context, uuid.UUID, uuid.UUID, string, engine.TransportDeclaration) (*game.Transport, error)
 	WithdrawTransport(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) error

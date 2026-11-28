@@ -119,9 +119,9 @@ func TestIntegrationFaithRecipients(t *testing.T) {
 	router := chi.NewRouter()
 	router.Use(auth.NewNoOpMiddleware(testUserID).Authenticate)
 	router.Route("/campaigns/{id}", func(r chi.Router) {
-		r.Use(owner.RequireOwnership)
-		r.Get("/character/action-preview", ch.PreviewAction)
-		r.Post("/action/confirm", ah.ConfirmAction)
+		campaignRoutes := owner.CampaignRoutes(r)
+		campaignRoutes.Get("/character/action-preview", ch.PreviewAction)
+		campaignRoutes.Post("/action/confirm", handlers.AnyRulesWrite, ah.ConfirmAction)
 	})
 	path := "/campaigns/" + campaign.String()
 	for _, actor := range actors {

@@ -24,7 +24,7 @@ an item, an instance or an attacker.
 
 ## Checks
 
-- Both routes sit behind `RequireOwnership`: another user's campaign returns
+- Both routes sit behind the campaign ownership check: another user's campaign returns
   404 and writes nothing. A location, connection or character outside the
   campaign also returns 404.
 - Rulings apply only to SRD 5.2.1 campaigns; a legacy campaign returns 422.

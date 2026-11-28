@@ -1,0 +1,39 @@
+{
+  "action_id": "00000000-0000-4000-8000-000000000001",
+  "combat_active": false,
+  "narrative": "Death Saving Throw: d20 14, success (1 successes, 1 failures).",
+  "resolution_events": [
+    {
+      "details": {
+        "receipt": {
+          "after": {
+            "failures": 1,
+            "successes": 1
+          },
+          "before": {
+            "failures": 1
+          },
+          "die": 14,
+          "event": "death-save",
+          "hp_after": 0,
+          "hp_before": 0,
+          "max_hp": 12,
+          "outcome": "success",
+          "reason": "Death Saving Throw: d20 14, success (1 successes, 1 failures).",
+          "rules_version": "srd-5.2.1",
+          "source_ids": [
+            "srd-5.2.1:content/damage/death-saving-throws",
+            "srd-5.2.1:content/rules-glossary/death-saving-throw"
+          ],
+          "time_after": 28812,
+          "time_before": 28806
+        }
+      },
+      "label": "0 HP",
+      "outcome": "Death Saving Throw: d20 14, success (1 successes, 1 failures).",
+      "type": "srd_death_save"
+    }
+  ],
+  "state_changes": [],
+  "turn_number": 4
+}

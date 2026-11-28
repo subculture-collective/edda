@@ -1,5 +1,5 @@
 import { expect, signIn, test } from './fixtures';
-import { campaign, character } from '../fixtures/data';
+import { campaign, srdCharacter } from '../fixtures/data';
 import fixture from '../fixtures/srd-check-sheet.json' with { type: 'json' };
 
 const athletics = {
@@ -27,7 +27,7 @@ for (const viewport of [{ width: 1440, height: 900, earlyFrame: false }, { width
     }
     await page.setViewportSize(viewport);
     await page.route('**/api/v1/campaigns/alpha', route => route.fulfill({ json: { ...campaign(), rules_mode: 'crunch', rules_version: 'srd-5.2.1' } }));
-    await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: { ...character(), rules_version: 'srd-5.2.1', sheet: fixture.sheet } }));
+    await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: srdCharacter() }));
     await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => route.fulfill({ json: { intent: { actor_id: 'hero', kind: 'combat-end-turn' }, rules_version: 'srd-5.2.1', available: false, targets: [], options: [], costs: [], cost_status: 'encounter', source_ids: [] } }));
     let confirms = 0;
     await page.route('**/api/v1/campaigns/alpha/character/action-preview', route => {
@@ -62,7 +62,7 @@ for (const viewport of [{ width: 1440, height: 900, earlyFrame: false }, { width
 
 test('keeps unsupported SRD text in the draft and never sends it to the websocket', async ({ page, game }) => {
   await page.route('**/api/v1/campaigns/alpha', route => route.fulfill({ json: { ...campaign(), rules_mode: 'crunch', rules_version: 'srd-5.2.1' } }));
-  await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: { ...character(), rules_version: 'srd-5.2.1', sheet: fixture.sheet } }));
+  await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: srdCharacter() }));
   await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => route.fulfill({ json: { intent: { actor_id: 'hero', kind: 'combat-end-turn' }, rules_version: 'srd-5.2.1', available: false, targets: [], options: [], costs: [], cost_status: 'encounter', source_ids: [] } }));
   await page.route('**/api/v1/campaigns/alpha/character/action-preview', route => route.fulfill({ status: 400, json: { error: 'Use the exact supported text: Make an Athletics check.' } }));
   await page.route('**/api/v1/campaigns/alpha/action**', route => route.fulfill({ json: null }));

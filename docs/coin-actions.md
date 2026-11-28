@@ -49,7 +49,7 @@ history. The same action ID and request returns the saved result.
 
 ## GM rulings
 
-All routes sit behind `RequireOwnership` and apply only to SRD 5.2.1
+All routes sit behind the campaign ownership check and apply only to SRD 5.2.1
 campaigns. See [GM rulings](gm-rulings.md).
 
 | Route | Body |

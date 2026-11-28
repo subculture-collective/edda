@@ -242,8 +242,8 @@ func TestIntegrationBlessRecipients(t *testing.T) {
 	router := chi.NewRouter()
 	router.Use(auth.NewNoOpMiddleware(testUserID).Authenticate)
 	router.Route("/campaigns/{id}", func(r chi.Router) {
-		r.Use(owner.RequireOwnership)
-		r.Post("/action/confirm", ah.ConfirmAction)
+		campaignRoutes := owner.CampaignRoutes(r)
+		campaignRoutes.Post("/action/confirm", handlers.AnyRulesWrite, ah.ConfirmAction)
 	})
 	post := func(body string) *httptest.ResponseRecorder {
 		rec := httptest.NewRecorder()

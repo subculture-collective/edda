@@ -244,8 +244,8 @@ func TestIntegrationCounterspellWindow(t *testing.T) {
 	router := chi.NewRouter()
 	router.Use(auth.NewNoOpMiddleware(testUserID).Authenticate)
 	router.Route("/campaigns/{id}", func(r chi.Router) {
-		r.Use(owner.RequireOwnership)
-		r.Get("/character/action-preview", ch.PreviewAction)
+		campaignRoutes := owner.CampaignRoutes(r)
+		campaignRoutes.Get("/character/action-preview", ch.PreviewAction)
 	})
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/campaigns/"+campaign.String()+"/character/action-preview?actor_id="+mira.String()+"&kind=counterspell-react&entry_id="+begin.ActionID.String(), nil))

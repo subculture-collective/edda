@@ -13,7 +13,7 @@ import (
 )
 
 // economyRulingEngine records the GM facts behind coin actions. These routes
-// are mounted behind RequireOwnership.
+// are registered through CampaignRoutes.
 type economyRulingEngine interface {
 	OpenMagicPolicy(context.Context, uuid.UUID, uuid.UUID) (*game.EconomyRecord, error)
 	OpenCharge(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, game.ChargeFacts) (*game.EconomyRecord, error)

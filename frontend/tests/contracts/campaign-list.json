@@ -1,0 +1,20 @@
+{
+  "campaigns": [
+    {
+      "created_at": "2026-01-01T12:00:00Z",
+      "created_by": "00000000-0000-4000-8000-000000000001",
+      "description": "An isolated adventure",
+      "genre": "fantasy",
+      "id": "00000000-0000-4000-8000-000000000002",
+      "name": "Adventure",
+      "rules_mode": "narrative",
+      "rules_version": "legacy",
+      "status": "active",
+      "themes": [
+        "discovery"
+      ],
+      "tone": "hopeful",
+      "updated_at": "2026-01-01T12:00:00Z"
+    }
+  ]
+}

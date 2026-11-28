@@ -1,6 +1,5 @@
 import { test, expect, signIn } from './fixtures';
-import { character } from '../fixtures/data';
-import fixture from '../fixtures/srd-check-sheet.json' with { type: 'json' };
+import { srdCharacter } from '../fixtures/data';
 import { expectDocumentFits, expectReachable } from './layout';
 
 for (const width of [1440, 390]) {
@@ -9,7 +8,7 @@ for (const width of [1440, 390]) {
    await page.setViewportSize({ width, height: 844 });
    let confirmations = 0;
    let saved: Record<string, unknown> | null = null;
-   await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: { ...character(), id: 'hero', rules_version: 'srd-5.2.1', sheet: fixture.sheet } }));
+   await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: srdCharacter() }));
    await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => route.fulfill({ json: { intent: { actor_id: 'hero', kind: 'combat-end-turn' }, rules_version: 'srd-5.2.1', expected_revision: 'bandit-fixture', available: true, targets: [], options: [`End turn resolves one Bandit ${weapon} attack +3.`], costs: [], cost_status: 'encounter', source_ids: ['srd-5.2.1:content/monsters/bandit'] } }));
    await page.route('**/api/v1/campaigns/alpha/action?*', route => route.fulfill({ json: saved ? { result: saved } : null }));
    await page.route('**/api/v1/campaigns/alpha/action/confirm', async route => {
