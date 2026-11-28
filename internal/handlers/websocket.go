@@ -182,7 +182,7 @@ func (h *ActionHandlers) HandleWebSocket(w http.ResponseWriter, r *http.Request)
 					errMsg = event.Err.Error()
 				}
 				if errors.Is(event.Err, llm.ErrProviderRequired) {
-					errMsg = llm.ErrProviderRequired.Error()
+					errMsg = llm.ProviderRequiredMessage(event.Err)
 				}
 				if errors.Is(event.Err, engine.ErrTurnRecoveryRequired) {
 					envelope.Payload, _ = json.Marshal(map[string]string{"error": event.Err.Error(), "action_id": engine.RecoveryActionID(event.Err)})

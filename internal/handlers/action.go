@@ -52,7 +52,7 @@ func (h *ActionHandlers) ProcessAction(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if errors.Is(err, llm.ErrProviderRequired) {
-			llmaccess.WriteProviderRequired(w)
+			llmaccess.WriteProviderRequired(w, err)
 			return
 		}
 		if engine.IsLLMOutputError(err) {

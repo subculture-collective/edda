@@ -52,7 +52,7 @@ func (a *API) RequireProvider(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if err := a.Resolver.Available(r.Context()); err != nil {
 			if errors.Is(err, llm.ErrProviderRequired) {
-				WriteProviderRequired(w)
+				WriteProviderRequired(w, err)
 				return
 			}
 			a.logger().Error("check model provider", "error", logging.Redact(err.Error()))
@@ -64,9 +64,9 @@ func (a *API) RequireProvider(next http.Handler) http.Handler {
 }
 
 // WriteProviderRequired writes the 428 response for an account without a
-// provider.
-func WriteProviderRequired(w http.ResponseWriter) {
-	writeJSON(w, http.StatusPreconditionRequired, map[string]string{"error": llm.ErrProviderRequired.Error(), "code": RequiredCode})
+// usable provider. err, which wraps llm.ErrProviderRequired, picks the message.
+func WriteProviderRequired(w http.ResponseWriter, err error) {
+	writeJSON(w, http.StatusPreconditionRequired, map[string]string{"error": llm.ProviderRequiredMessage(err), "code": RequiredCode})
 }
 
 func (a *API) logger() *slog.Logger {

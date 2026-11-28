@@ -109,7 +109,8 @@ func (r *Resolver) Resolve(ctx context.Context, flow llm.Flow) (llm.Provider, er
 	}
 	secret, err := r.store.open(rec)
 	if err != nil {
-		return nil, fmt.Errorf("read your saved model provider: %w", err)
+		r.forget(userID)
+		return nil, fmt.Errorf("%w (%v)", llm.ErrProviderKeyUnreadable, err)
 	}
 	p, err := r.build(rec.Provider, rec.Model, secret)
 	if err != nil {
@@ -124,27 +125,13 @@ func (r *Resolver) Resolve(ctx context.Context, flow llm.Flow) (llm.Provider, er
 	return p, nil
 }
 
-// Available returns nil when the context's user has a provider to use.
+// Available returns nil when the context's user has a provider to use. For a
+// saved provider it checks that the key still decrypts, so a key written
+// under a secret key the server no longer holds reports
+// llm.ErrProviderKeyUnreadable instead of "ready".
 func (r *Resolver) Available(ctx context.Context) error {
-	userID, ok := auth.UserFromContext(ctx)
-	if !ok {
-		return llm.ErrProviderRequired
-	}
-	if r.owners.Contains(userID) {
-		_, err := r.Resolve(ctx, llm.FlowDefault)
-		return err
-	}
-	if r.store == nil {
-		return llm.ErrProviderRequired
-	}
-	_, found, err := r.store.Get(ctx, userID)
-	if err != nil {
-		return err
-	}
-	if !found {
-		return llm.ErrProviderRequired
-	}
-	return nil
+	_, err := r.Resolve(ctx, llm.FlowDefault)
+	return err
 }
 
 func (r *Resolver) forget(userID uuid.UUID) {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +15,7 @@ import (
 	"github.com/google/uuid"
 
 	"git.subcult.tv/subculture-collective/edda/internal/auth"
+	"git.subcult.tv/subculture-collective/edda/internal/llm"
 )
 
 func newAPI(t *testing.T, f *fixture, logs *bytes.Buffer) http.Handler {
@@ -129,5 +131,43 @@ func TestKeyHintOnlyForLongKeys(t *testing.T) {
 	}
 	if keyHint("sk-ant-0123456789") != "6789" {
 		t.Fatal("hint is not the last four characters")
+	}
+}
+
+// A saved key the server can no longer decrypt (secret key missing or rotated
+// away) is not ready: model routes answer 428 with a "save it again" message.
+func TestUndecryptableKeyAsksTheUserToSaveItAgain(t *testing.T) {
+	for name, keys := range map[string]func() *Keyring{
+		"rotated": func() *Keyring { k, _ := NewKeyring(testKeyB, nil); return k },
+		"missing": func() *Keyring { return nil },
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			var logs bytes.Buffer
+			h := newAPI(t, f, &logs)
+			if _, err := f.store.Save(context.Background(), f.other, ProviderClaude, "", []byte("sk-ant-fake-rotated-0001"), "0001"); err != nil {
+				t.Fatal(err)
+			}
+			f.store.keys = keys()
+
+			if err := f.resolver.Available(auth.WithUser(context.Background(), f.other)); !errors.Is(err, llm.ErrProviderKeyUnreadable) || !errors.Is(err, llm.ErrProviderRequired) {
+				t.Fatalf("Available = %v", err)
+			}
+			rec := do(t, h, f.other, http.MethodGet, "/me/llm-provider", "")
+			var status ProviderStatus
+			if err := json.Unmarshal(rec.Body.Bytes(), &status); err != nil || status.Ready || status.Saved == nil {
+				t.Fatalf("status = %d %s (%v)", rec.Code, rec.Body, err)
+			}
+			rec = do(t, h, f.other, http.MethodPost, "/needs-model", "")
+			if rec.Code != http.StatusPreconditionRequired || !strings.Contains(rec.Body.String(), "save your provider key again") || !strings.Contains(rec.Body.String(), RequiredCode) {
+				t.Fatalf("needs-model = %d %s", rec.Code, rec.Body)
+			}
+			if _, err := call(auth.WithUser(context.Background(), f.other), f.resolver.Provider(llm.FlowGMTurn)); !errors.Is(err, llm.ErrProviderKeyUnreadable) {
+				t.Fatalf("call = %v", err)
+			}
+			if f.server.Lookups() != 0 || strings.Contains(logs.String(), "rotated-0001") {
+				t.Fatal("fell back to the server or logged the key")
+			}
+		})
 	}
 }
