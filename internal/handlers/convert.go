@@ -222,6 +222,16 @@ func engineResolutionEventsToAPI(applied []engine.AppliedToolCall) []api.Resolut
 			if json.Unmarshal(call.Result, &result) == nil && result.Receipt != nil && result.Receipt.RulesVersion == "srd-5.2.1" && result.Receipt.Kind == srd521.SpellCast {
 				out = append(out, api.ResolutionEvent{Type: "srd_spell", Label: "Cure Wounds", Outcome: "healed", Details: map[string]any{"receipt": result.Receipt}})
 			}
+		case "srd_acid_arrow":
+			var result struct {
+				Receipt *srd521.AcidArrowReceipt `json:"receipt"`
+				Delayed []srd521.DelayedDamage   `json:"delayed_damage"`
+			}
+			if json.Unmarshal(call.Result, &result) == nil && result.Receipt != nil && result.Receipt.RulesVersion == "srd-5.2.1" && result.Receipt.Spell == srd521.AcidArrowSpell {
+				out = append(out, api.ResolutionEvent{Type: "srd_acid_arrow", Label: "Acid Arrow", Outcome: result.Receipt.Attack.Outcome, Details: map[string]any{"receipt": result.Receipt}})
+				// A cast that defeats its target closes its own delayed damage.
+				out = appendDelayedEvents(out, result.Delayed)
+			}
 		case "srd_counterspell":
 			var result struct {
 				Receipt *srd521.CounterspellReceipt `json:"receipt"`
@@ -333,6 +343,8 @@ func appendEncounterEvents(out []api.ResolutionEvent, raw json.RawMessage) []api
 		// Unconscious, if due, then the Death Saving Throw.
 		Repair    *srd521.ZeroHPReceipt `json:"unconscious_repair"`
 		DeathSave *srd521.ZeroHPReceipt `json:"death_save"`
+		// Delayed damage resolved or closed by this action's turn changes.
+		Delayed []srd521.DelayedDamage `json:"delayed_damage"`
 	}
 	if json.Unmarshal(raw, &result) != nil {
 		return out
@@ -347,8 +359,19 @@ func appendEncounterEvents(out []api.ResolutionEvent, raw json.RawMessage) []api
 			saved++
 		}
 	}
+	out = appendDelayedEvents(out, result.Delayed)
 	out = appendZeroHPEvents(out, result.Repair, result.DeathSave)
 	return appendEffectEvents(out, result.Effects[saved:]...)
+}
+
+// appendDelayedEvents adds each delayed damage event that resolved or closed.
+func appendDelayedEvents(out []api.ResolutionEvent, events []srd521.DelayedDamage) []api.ResolutionEvent {
+	for _, event := range events {
+		if event.Spell == srd521.AcidArrowSpell && (event.Status == srd521.DelayedResolved || event.Status == srd521.DelayedUnavailable) {
+			out = append(out, api.ResolutionEvent{Type: "srd_delayed_damage", Label: "Delayed damage", Outcome: event.Reason, Details: map[string]any{"receipt": event}})
+		}
+	}
+	return out
 }
 
 // nameConcentrations names the spells on decoded copies sent to clients, so

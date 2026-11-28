@@ -43,6 +43,10 @@ func prepareLifecycle(ctx context.Context, campaign domain.Campaign, pc domain.P
 	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
 		return nil, err
 	}
+	if srd521.IsWizardFixture(sheet) {
+		p.Reason = wizardOnlyReason
+		return r, nil
+	}
 	if sheet.Spellcasting == nil {
 		if !srd521.SupportsActionSurge(pc.Stats, pc.Level) || intent.EntryID != "" || (intent.Kind != srd521.ShortRest && intent.Kind != srd521.LongRest) {
 			return r, nil

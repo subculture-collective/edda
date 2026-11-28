@@ -85,6 +85,8 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
   const selectRef = useRef<HTMLSelectElement>(null);
   // Detect Magic's Magic Initiate free use has no slot level to choose.
   const slotLevels = (id?: string) => sheet.spellcasting?.spells.find(spell => spell.id === id)?.slot_levels ?? [];
+  // A spell may not offer the level last chosen, such as a level 2 only spell.
+  const slotFor = (id?: string) => slotLevels(id).includes(Number(slotLevel)) ? slotLevel : String(slotLevels(id)[0] ?? slotLevel);
   const preview = useMutation({ mutationFn: (value: string) => {
     const [kind, name] = value.split(':');
     // Light is a cantrip: its entry names a color and it spends no slot.
@@ -95,7 +97,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     if (kind === 'fall-resolve') return previewCharacterAction(campaignId, { actor_id: actorId, kind, entry_id: sheet.fall?.id, ...(name ? { skill: name } : {}) });
     return previewCharacterAction(campaignId, {
       actor_id: actorId,
-      ...(kind === 'spell-cast' && slotLevels(name).length > 0 ? { slot_level: Number(slotLevel) } : {}),
+      ...(kind === 'spell-cast' && slotLevels(name).length > 0 ? { slot_level: Number(slotFor(name)) } : {}),
       kind: kind === 'skill' || kind === 'ability-check-fixture' ? 'ability-check' : kind,
       ...(kind === 'skill' ? { skill: name } : kind.startsWith('equipment-') || kind === 'entry' || kind === 'martial-attack' || kind === 'combat-start' || kind === 'combat-react' || kind === 'consumable-use' || kind === 'ally-aid' || kind === 'spell-cast' || kind === 'rest-short' || kind === 'advance-level' || kind === 'tactical-mind' || kind === 'ability-check-fixture' || kind === 'door-open' || kind === 'travel-hour' ? { entry_id: name } : { ability: name }),
     });
@@ -143,7 +145,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
       </select>
     </label>
     {selection === 'spell-cast:light' && <label className="block text-sm">Light color<select value={lightColor} disabled={!!pending || preview.isPending} onChange={event => { setLightColor(event.target.value); setProvidedPreview(undefined); setTarget(''); preview.reset(); }} className="block min-h-11 w-full bg-midnight p-2">{lightColors.map(color => <option key={color} value={color}>{color}</option>)}</select></label>}
-    {selection.startsWith('spell-cast:') && selection !== 'spell-cast:light' && slotLevels(selection.slice('spell-cast:'.length)).length > 0 && <label className="block text-sm">Spell slot level<select value={slotLevel} disabled={!!pending || preview.isPending} onChange={event => { setSlotLevel(event.target.value); setTarget(''); preview.reset(); }} className="block min-h-11 w-full bg-midnight p-2">{sheet.spellcasting?.spells.find(spell => `spell-cast:${spell.id}` === selection)?.slot_levels.map(level => <option key={level} value={level}>Level {level} (one slot)</option>)}</select></label>}
+    {selection.startsWith('spell-cast:') && selection !== 'spell-cast:light' && slotLevels(selection.slice('spell-cast:'.length)).length > 0 && <label className="block text-sm">Spell slot level<select value={slotFor(selection.slice('spell-cast:'.length))} disabled={!!pending || preview.isPending} onChange={event => { setSlotLevel(event.target.value); setTarget(''); preview.reset(); }} className="block min-h-11 w-full bg-midnight p-2">{sheet.spellcasting?.spells.find(spell => `spell-cast:${spell.id}` === selection)?.slot_levels.map(level => <option key={level} value={level}>Level {level} (one slot)</option>)}</select></label>}
     <button type="button" className="min-h-11 border border-gold/40 px-4 text-gold disabled:opacity-50" disabled={!selection || preview.isPending || !!pending} onClick={() => { confirmation.reset(); setCompleted(null); preview.mutate(selection); }}>{preview.isPending ? 'Preparing preview…' : 'Preview action'}</button>
     {preview.isError && <p role="alert" className="text-ruby">Could not prepare this action. Try the preview again.</p>}
     {pending && !result && <button type="button" disabled={confirmation.isPending} className="min-h-11 text-gold" onClick={() => confirmation.mutate(pending)}>Retry same action</button>}

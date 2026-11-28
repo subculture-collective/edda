@@ -56,6 +56,10 @@ type allyFacts struct {
 }
 
 func prepareStoredSpell(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, lock bool) (*StoredAction, error) {
+	// The Wizard fixture has its one spell; no Cleric path accepts it.
+	if isWizardBuild(pc.Stats) {
+		return prepareAcidArrow(ctx, database, campaign, pc, intent, lock)
+	}
 	if intent.EntryID == srd521.DetectMagicID {
 		return prepareDetectMagic(ctx, database, campaign, pc, intent, lock)
 	}

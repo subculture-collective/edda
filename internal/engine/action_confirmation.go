@@ -111,6 +111,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 	} else if len(request.TargetIDs) != 0 {
 		return nil, ErrActionRefresh
+	} else if isAcidArrow(request.Intent) {
+		if preparedTarget(prepared, request.TargetID) == nil {
+			return nil, ErrActionRefresh
+		}
 	} else if request.Intent.Kind == srd521.SpellCast || request.Intent.Kind == srd521.SavingThrow || request.Intent.Kind == srd521.ConsumableUse {
 		if game.IsLightIntent(request.Intent) {
 			if prepared.LightObject(request.TargetID) == nil {
@@ -313,13 +317,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		receipt, tool, label = surge, "srd_action_surge", "Action Surge"
 		narrative = "Action Surge saved: one additional Action this turn, except Magic. Bonus Action, Reaction and movement unchanged."
 	} else if request.Intent.Kind == srd521.MartialAttack || request.Intent.Kind == combat.EncounterReact {
-		var target *game.MartialTarget
-		for i := range prepared.Targets {
-			if prepared.Targets[i].ID == request.TargetID {
-				target = &prepared.Targets[i]
-				break
-			}
-		}
+		target := preparedTarget(prepared, request.TargetID)
 		if target == nil {
 			return nil, ErrActionRefresh
 		}
@@ -331,27 +329,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, ErrActionRefresh
 			}
 		}
-		ac := 10
-		if target.Bandit != nil {
-			m, _, err := target.Bandit.Record()
-			if err != nil {
-				return nil, ErrActionRefresh
-			}
-			ac = m.AC
-		}
-		if target.Beast != nil {
-			m, err := target.Beast.Pinned()
-			if err != nil {
-				return nil, ErrActionRefresh
-			}
-			ac = m.AC
-		}
-		faith, err := game.ReadFaithEffect(ctx, tx, campaignID, target.ID, prepared.Clock)
+		ac, err := targetArmorClass(ctx, tx, campaignID, target, prepared.Clock)
 		if err != nil {
 			return nil, err
-		}
-		if faith != nil {
-			ac += 2
 		}
 		var disadvantage []string
 		if encounter != nil && encounter.Status == "active" {
@@ -361,7 +341,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		attack, err := srd521.ResolveLongswordAgainst(sheet, ac+target.Space.CoverBonus(), srd521.IncomingAttack{Disadvantage: disadvantage, AttackerBless: bless}, dice)
+		attack, err := srd521.ResolveLongswordAgainst(sheet, ac, srd521.IncomingAttack{Disadvantage: disadvantage, AttackerBless: bless}, dice)
 		if err != nil {
 			return nil, err
 		}
@@ -507,6 +487,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = light, "srd_light", "Light"
 		narrative = light.Reason
+	} else if isAcidArrow(request.Intent) {
+		cast, err := confirmAcidArrow(ctx, tx, campaignID, pc, prepared, sheet, encounter, request, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = cast, "srd_acid_arrow", "Acid Arrow"
+		narrative = acidArrowNarrative(pc.Name, cast)
 	} else if isBless {
 		var envelope struct {
 			Build srd521.Build `json:"srd521"`
@@ -709,6 +696,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
+		// Damage due at the end of a turn that just ended resolves before the
+		// next turn starts.
+		delayed, err := settleDelayed(ctx, tx, campaignID, encounter, dice)
+		if err != nil {
+			return nil, err
+		}
 		// A player turn that starts at 0 HP starts with a Death Saving Throw.
 		// A character an older build left without Unconscious gains it first.
 		var deathSave, repair *srd521.ZeroHPReceipt
@@ -719,6 +712,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			if deathSave, err = rollDeathSave(ctx, tx, campaignID, encounter.Active().ID, encounter, dice); err != nil {
 				return nil, err
 			}
+		}
+		// A death at the start of this turn can end the encounter and with it
+		// any damage still waiting for a turn to end.
+		closed, err := settleDelayed(ctx, tx, campaignID, encounter, dice)
+		if err != nil {
+			return nil, err
 		}
 		if after := *encounter.Space.DistanceFeet; before > after {
 			for _, a := range encounter.Actors {
@@ -750,11 +749,20 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		// The narrative follows the order of the resolution events: each attack
 		// and its saves, the 0 HP receipts, then an expiry from the clock.
 		narrative += npcTurnNarrative(npcReceipts, concentrationReceipts, concentrationAfter)
+		for _, event := range delayed {
+			narrative += " " + event.Reason
+		}
 		if repair != nil {
 			narrative += " " + repair.Reason
 		}
 		if deathSave != nil {
 			narrative += " " + deathSave.Reason
+		}
+		for _, event := range closed {
+			narrative += " " + event.Reason
+		}
+		if delayed = append(delayed, closed...); len(delayed) > 0 {
+			payload["delayed_damage"] = delayed
 		}
 		if initialRound > 0 && encounter.Round > initialRound {
 			// One complete ordinary combat round advances six seconds.

@@ -128,6 +128,7 @@ type App struct {
 
 	detectMagicRequest *engine.PreparedAction
 	blessRequest       *engine.PreparedAction
+	acidArrowRequest   *engine.PreparedAction
 	// counterspellRequest is the previewed decision on a pending casting attempt.
 	counterspellRequest *engine.PreparedAction
 
@@ -285,6 +286,9 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, cmd
 	}
 	if cmd, handled := a.updateDeathSave(msg); handled {
+		return a, cmd
+	}
+	if cmd, handled := a.updateAcidArrow(msg); handled {
 		return a, cmd
 	}
 	if cmd, handled := a.updateCounterspell(msg); handled {

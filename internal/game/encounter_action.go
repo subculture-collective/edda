@@ -349,6 +349,14 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if !p.Available {
 		return result, nil
 	}
+	if intent.Kind == srd521.SpellCast && intent.EntryID == srd521.AcidArrowSpell {
+		if err := applyAcidArrowTarget(ctx, database, campaign, pc, result, encounter, lock); err != nil {
+			return nil, err
+		}
+		if !p.Available {
+			return result, nil
+		}
+	}
 	if intent.Kind == combat.EncounterStart || intent.Kind == srd521.MartialAttack || intent.Kind == combat.EncounterReact {
 		// The actor's own carried Light (#264) raises declared light at the target.
 		emitter, err := ReadLightEmitter(ctx, database, campaign.ID, pc, result.Clock, lock)
@@ -634,6 +642,16 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			}
 		}
 	}
+	if intent.Kind == combat.EncounterEndTurn {
+		for _, actor := range encounter.Actors {
+			if actor.Player {
+				continue
+			}
+			for range encounter.PendingAtTurnEnd(actor.ID) {
+				p.Options = append(p.Options, fmt.Sprintf("At the end of %s's turn, the pending Acid Arrow deals 2d4 more Acid damage.", actor.Name))
+			}
+		}
+	}
 	// Spend only on a copy so previews remain read-only.
 	copy := *encounter
 	copy.Actors = append([]combat.EncounterActor(nil), encounter.Actors...)
@@ -701,8 +719,14 @@ func withAttackDisadvantage(encounter *combat.Encounter, options, sources []stri
 	if len(reasons) == 0 {
 		return options, sources
 	}
+	options, sources = disadvantageNote(reasons, options, sources)
+	return options, append(sources, "srd-5.2.1:content/rules-glossary/prone")
+}
+
+// disadvantageNote says why a previewed attack roll has Disadvantage.
+func disadvantageNote(reasons, options, sources []string) ([]string, []string) {
 	options = append(options, "Disadvantage on this attack roll ("+strings.Join(reasons, "; ")+"): roll two d20s and keep the lower.")
-	return options, append(sources, "srd-5.2.1:content/rules-glossary/prone", "srd-5.2.1:content/d20-tests/advantage-disadvantage")
+	return options, append(sources, "srd-5.2.1:content/d20-tests/advantage-disadvantage")
 }
 
 // npcTurn copies the encounter and advances the copy to the NPC's turn, so a

@@ -710,7 +710,17 @@ export interface HealingReceipt {
  source_ids: string[];
 }
 
+export interface DelayedDamage {
+  cast_id: string; spell: string; caster_id: string; target_id: string; target: string; phase: 'target-turn-end';
+  due_round: number; due_turn: number; status: 'pending' | 'due' | 'resolved' | 'unavailable';
+  dice?: number[]; damage?: number; damage_type: string; reason?: string;
+}
+export interface AcidArrowReceipt {
+  rules_version: string; kind: 'spell-cast'; spell: 'acid-arrow'; slot_level: number; slots_before: number; slots_after: number;
+  attack: Omit<AttackReceipt, 'kind'> & { kind: 'spell-cast' }; delayed?: DelayedDamage;
+}
 export interface Encounter {
+ delayed?: DelayedDamage[];
  reaction?: { available: boolean; pending?: { id: string; target_id: string; weapon_id: string; space_revision: string } };
  npc_tactic?: string;
  space?: { distance_feet: number | null; line_of_sight: boolean | null; cover: string; revision: string };

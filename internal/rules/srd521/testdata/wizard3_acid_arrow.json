@@ -1,0 +1,21 @@
+{
+  "srd521": {
+    "class": "wizard",
+    "fighting_style": "",
+    "abilities": {"strength": 8, "dexterity": 14, "constitution": 14, "intelligence": 16, "wisdom": 12, "charisma": 10},
+    "skills": ["arcana", "investigation"],
+    "armor": "none",
+    "shield": false,
+    "second_wind": 0,
+    "hit_dice": 3,
+    "wizard": {
+      "profile": "wizard-3-acid-arrow-isolated-v1",
+      "isolated_entitlement": true,
+      "acid_arrow_prepared": true,
+      "level_2_slots": 2,
+      "verbal": true,
+      "somatic": true,
+      "material": true
+    }
+  }
+}

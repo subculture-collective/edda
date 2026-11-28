@@ -70,6 +70,8 @@ type Encounter struct {
 	Turn      int                   `json:"turn"`
 	Actors    []EncounterActor      `json:"actors"`
 	Budget    TurnBudget            `json:"budget"`
+	// Delayed holds the durable damage events waiting for a turn to end.
+	Delayed []srd521.DelayedDamage `json:"delayed,omitempty"`
 
 	// clock and clockRound are set by SetClock and never saved.
 	clock, clockRound int
@@ -193,6 +195,7 @@ func (e *Encounter) Advance() {
 	if e.Status != "active" {
 		return
 	}
+	e.markDue()
 	e.Turn++
 	if e.Turn == len(e.Actors) {
 		e.Turn = 0
