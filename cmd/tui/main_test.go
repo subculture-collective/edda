@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"git.subcult.tv/subculture-collective/edda/internal/config"
 	"git.subcult.tv/subculture-collective/edda/internal/logging"
 )
 
@@ -106,6 +107,18 @@ func TestRunQuietlyKeepsLogRecordsOffStderr(t *testing.T) {
 		}
 		if !strings.Contains(panel.String(), want) {
 			t.Errorf("log panel buffer is missing %q:\n%s", want, panel.String())
+		}
+	}
+}
+
+func TestCheckTUIProviderExplainsTheDefaultNone(t *testing.T) {
+	err := checkTUIProvider(config.Config{LLM: config.LLMConfig{Provider: config.ProviderNone}})
+	if err == nil || !strings.Contains(err.Error(), "EDDA_LLM_PROVIDER") {
+		t.Fatalf("err = %v", err)
+	}
+	for _, provider := range []string{"ollama", "claude"} {
+		if err := checkTUIProvider(config.Config{LLM: config.LLMConfig{Provider: provider}}); err != nil {
+			t.Fatalf("%s: %v", provider, err)
 		}
 	}
 }

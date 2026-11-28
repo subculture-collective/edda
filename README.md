@@ -76,7 +76,8 @@ task db:up     # start PostgreSQL (pgvector) on localhost:5434 and migrate
 task dev:web   # API server plus the Vite dev server on http://localhost:5173
 ```
 
-Or play in the terminal:
+Or play in the terminal. The TUI needs `EDDA_LLM_PROVIDER` set to `ollama` or
+`claude`; it refuses to start with the default, `none`:
 
 ```bash
 task dev:tui
