@@ -252,13 +252,21 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 		}
 		sheet.Light = b.Casting.Light
 		if c := b.Casting.Concentration; c != nil {
-			if c.ID == "" || (c.Spell != "shield-of-faith" && (c.Spell != DetectMagicID || c.RecipientID != "" || b.Casting.Choices == nil)) || c.StartedAt < 0 || c.ExpiresAt-c.StartedAt != 600 {
+			if !validConcentration(c, b.Casting) {
 				return nil, fmt.Errorf("invalid saved concentration")
 			}
 			sheet.Concentration = c
 			if c.Spell == "shield-of-faith" && c.RecipientID == "" {
 				ac := sheet.Defenses["armor-class"]
 				sheet.Defenses["armor-class"] = derived(append(ac.Derivation, term("Shield of Faith", 2, "spells/shield-of-faith"))...)
+			}
+		}
+		// Only an explicitly entitled caster can play its recorded Bless.
+		if BlessEligible(b) {
+			for i := range sheet.Spellcasting.Spells {
+				if sheet.Spellcasting.Spells[i].ID == BlessSpell {
+					sheet.Spellcasting.Spells[i] = blessSpell(b.Casting)
+				}
 			}
 		}
 		// The old Cure Wounds fixture can opt into the second spell explicitly.
@@ -280,6 +288,24 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{"action-surge", "Action Surge", prefix + "fighter/action-surge", SupportsActionSurge(stats, level)}, Capability{"tactical-mind", "Tactical Mind", prefix + "fighter/tactical-mind", false})
 	}
 	return sheet, nil
+}
+
+// validConcentration accepts the supported saved effects with their exact
+// durations and recipient shapes.
+func validConcentration(c *Concentration, casting *CastingBuild) bool {
+	if c.ID == "" || c.StartedAt < 0 {
+		return false
+	}
+	duration := c.ExpiresAt - c.StartedAt
+	switch c.Spell {
+	case "shield-of-faith":
+		return duration == 600 && len(c.RecipientIDs) == 0
+	case DetectMagicID:
+		return duration == 600 && len(c.RecipientIDs) == 0 && c.RecipientID == "" && casting.Choices != nil
+	case BlessSpell:
+		return duration == BlessDurationSeconds && validBlessRecipients(c.RecipientIDs) && c.RecipientID == "" && casting.Choices != nil
+	}
+	return false
 }
 
 func classLabel(class string) string {

@@ -18,6 +18,7 @@ export interface PreparedAction {
   expected_revision: string;
   intent: import('./types').ActionIntent;
   target_id?: string;
+  target_ids?: string[];
 }
 export function confirmCharacterAction(campaignId: string, request: PreparedAction): Promise<TurnResponse> {
   return apiFetch(buildCampaignPath(campaignId, 'action', 'confirm'), { method: 'POST', body: request });

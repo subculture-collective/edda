@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
@@ -26,7 +25,7 @@ type FaithEffect struct {
 // ReadFaithEffect chooses the latest live fixed +2 effect by persisted cast order.
 // The campaign lock serializes confirmations, including casts in the same second.
 func ReadFaithEffect(ctx context.Context, database statedb.DBTX, campaign, recipient uuid.UUID, now int) (*FaithEffect, error) {
-	rows, err := database.Query(ctx, `SELECT c.id,c.caster_id,r.recipient_id,c.started_at,c.expires_at FROM concentration_casts c JOIN concentration_recipients r ON r.cast_id=c.id JOIN player_characters p ON p.id=c.caster_id AND p.campaign_id=c.campaign_id WHERE c.campaign_id=$1 AND r.recipient_id=$2 AND c.started_at<=$3 AND c.expires_at>$3 AND p.hp>0 AND p.status='active' AND p.stats#>>'{srd521,casting,concentration,id}'=c.id::text AND COALESCE(p.stats#>>'{srd521,casting,concentration,spell}','shield-of-faith')='shield-of-faith' ORDER BY c.cast_order DESC LIMIT 1`, campaign, recipient, now)
+	rows, err := database.Query(ctx, `SELECT c.id,c.caster_id,r.recipient_id,c.started_at,c.expires_at FROM concentration_casts c JOIN concentration_recipients r ON r.cast_id=c.id JOIN player_characters p ON p.id=c.caster_id AND p.campaign_id=c.campaign_id WHERE c.campaign_id=$1 AND r.recipient_id=$2 AND c.spell='shield-of-faith' AND c.started_at<=$3 AND c.expires_at>$3 AND p.hp>0 AND p.status='active' AND p.stats#>>'{srd521,casting,concentration,id}'=c.id::text AND COALESCE(p.stats#>>'{srd521,casting,concentration,spell}','shield-of-faith')='shield-of-faith' ORDER BY c.cast_order DESC LIMIT 1`, campaign, recipient, now)
 	if err != nil {
 		return nil, err
 	}
@@ -102,44 +101,13 @@ func prepareFaithTargets(ctx context.Context, database statedb.DBTX, campaign do
 		if err := rows.Scan(&target.ID, &target.Name, &target.HP, &target.UpdatedAt, &raw); err != nil {
 			return nil, err
 		}
-		var facts struct {
-			Profile  string      `json:"profile"`
-			Actors   []uuid.UUID `json:"actor_ids"`
-			Location uuid.UUID   `json:"location_id"`
-			Hidden   *bool       `json:"hidden"`
-			Distance *int        `json:"distance_feet"`
-			Sight    *bool       `json:"line_of_sight"`
-			Cover    string      `json:"cover"`
-		}
-		var fields map[string]json.RawMessage
-		if json.Unmarshal(raw, &fields) != nil || len(fields) != 7 {
+		space, ok := recipientSpace(raw, "shield-of-faith-isolated-v1", pc.ID, pc.CurrentLocationID, 60)
+		if !ok {
 			continue
 		}
-		valid := true
-		for _, key := range []string{"profile", "actor_ids", "location_id", "hidden", "distance_feet", "line_of_sight", "cover"} {
-			if len(fields[key]) == 0 || string(fields[key]) == "null" {
-				valid = false
-			}
-		}
-		if !valid {
-			continue
-		}
-		if json.Unmarshal(raw, &facts) != nil || facts.Profile != "shield-of-faith-isolated-v1" || facts.Hidden == nil || *facts.Hidden || pc.CurrentLocationID == nil || facts.Location != *pc.CurrentLocationID {
-			continue
-		}
-		allowed := false
-		for _, id := range facts.Actors {
-			if id == pc.ID {
-				allowed = true
-			}
-		}
-		target.Space = combat.Space{DistanceFeet: facts.Distance, LineOfSight: facts.Sight, Cover: facts.Cover}
-		if !allowed || target.Space.Validate() != nil || facts.Distance == nil || *facts.Distance > 60 || facts.Sight == nil || !*facts.Sight || facts.Cover == "total" {
-			continue
-		}
-		target.Space.Revision = fmt.Sprintf("%x", sha256.Sum256(raw))
+		target.Space = space
 		result.HealingTargets = append(result.HealingTargets, target)
-		result.Preview.Targets = append(result.Preview.Targets, ActionTarget{ID: target.ID, Label: target.Name + " (Shield of Faith; known creature)", DistanceFeet: facts.Distance, ReachFeet: 60})
+		result.Preview.Targets = append(result.Preview.Targets, ActionTarget{ID: target.ID, Label: target.Name + " (Shield of Faith; known creature)", DistanceFeet: space.DistanceFeet, ReachFeet: 60})
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -165,7 +133,7 @@ func faithRevision(ctx context.Context, database statedb.DBTX, campaign uuid.UUI
 	for _, query := range []string{
 		`SELECT to_jsonb(p) FROM player_characters p WHERE campaign_id=$1 ORDER BY id`,
 		`SELECT to_jsonb(c) FROM concentration_casts c WHERE campaign_id=$1 ORDER BY id`,
-		`SELECT to_jsonb(r) FROM concentration_recipients r WHERE cast_id IN (SELECT id FROM concentration_casts WHERE campaign_id=$1) ORDER BY cast_id`,
+		`SELECT to_jsonb(r) FROM concentration_recipients r WHERE cast_id IN (SELECT id FROM concentration_casts WHERE campaign_id=$1) ORDER BY cast_id,recipient_id`,
 	} {
 		rows, err := database.Query(ctx, query+suffix, campaign)
 		if err != nil {

@@ -52,7 +52,9 @@ export interface CharacterAbility {
 }
 
 export interface DerivedValue { value: number; derivation: { label: string; value: number; source_id: string }[] }
+export interface BlessRoll { cast_id: string; die: number }
 export interface CheckReceipt {
+  bless?: BlessRoll;
   rules_version: string;
   kind: 'ability-check' | 'saving-throw';
   ability: string;
@@ -72,7 +74,7 @@ export interface Spellcasting {
  spells: { playable?: boolean; id: string; label: string; known: boolean; prepared: boolean; components: string[]; components_available: boolean; slot_levels: number[]; source_id: string }[];
 }
 // spell_label is the spell's name. An older API omits it.
-export interface Concentration { id: string; spell: string; spell_label?: string; started_at: number; expires_at: number }
+export interface Concentration { id: string; spell: string; recipient_ids?: string[]; spell_label?: string; started_at: number; expires_at: number }
 export interface LightEffect { id: string; item_id: string; color: string; started_at: number; expires_at: number; bright_feet: number; dim_feet: number; covered?: boolean }
 export interface LightReceipt {
  rules_version: string; kind: string; reason: string; item?: string;
@@ -101,6 +103,7 @@ export interface TravelReceipt {
 }
 export interface DeathSaves { successes?: number; failures?: number; stable?: boolean; dead?: boolean }
 export interface ZeroHPReceipt {
+  bless?: BlessRoll;
  rules_version: string; event: 'dropped-to-0' | 'massive-damage' | 'damage-at-0' | 'death-save' | 'stable-recovery' | 'unconscious-repair' | 'ally-stabilize' | 'ally-healing'; reason: string;
  damage?: number; critical?: boolean; remaining?: number; die?: number; outcome?: string; recovery_hours?: number;
  hp_before: number; hp_after: number; max_hp: number; before: DeathSaves; after: DeathSaves;
@@ -664,6 +667,7 @@ export interface ChapterResponse {
 }
 
 export interface AttackReceipt {
+  bless?: BlessRoll;
  rules_version: string;
  kind: 'martial-attack';
  weapon: string;

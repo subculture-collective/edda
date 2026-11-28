@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -110,7 +111,7 @@ func TestTUIDoorListPreviewCancelConfirmAndRetry(t *testing.T) {
 	}
 	m.fail = false
 	u.send("/confirm-door")
-	if len(m.requests) != 2 || m.requests[0] != m.requests[1] || m.requests[0].Intent.EntryID != "d1" || m.requests[0].TargetID != uuid.Nil || u.a.doorRequest != nil {
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].Intent.EntryID != "d1" || m.requests[0].TargetID != uuid.Nil || u.a.doorRequest != nil {
 		t.Fatalf("retry identity: %+v", m.requests)
 	}
 }

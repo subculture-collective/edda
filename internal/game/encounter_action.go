@@ -59,6 +59,11 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		result.Preview.Available = false
 		result.Preview.Reason = reason
 	}
+	if result.Preview.Available {
+		if err := applyBlessNote(ctx, database, campaign.ID, pc.ID, result.Preview); err != nil {
+			return nil, err
+		}
+	}
 	return result, nil
 }
 
@@ -248,6 +253,11 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		result.HealingTargets = nil
 		p.Targets = []ActionTarget{{ID: pc.ID, Label: pc.Name + " (self; touch)"}}
 		p.Options = []string{"Cure Wounds; self only in the two-actor encounter; verbal and somatic components; 2d8 + Wisdom capped at maximum HP; one level 1 slot; Magic action."}
+	}
+	if active && intent.Kind == srd521.SpellCast && intent.EntryID == srd521.BlessSpell && len(p.Targets) > 0 {
+		result.HealingTargets = nil
+		p.Targets = p.Targets[:1]
+		p.Options = append(p.Options, "Only yourself in the two-actor encounter.")
 	}
 	if active && intent.Kind == srd521.ConsumableUse {
 		result.HealingTargets = nil

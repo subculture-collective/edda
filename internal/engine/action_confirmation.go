@@ -22,6 +22,8 @@ type PreparedAction struct {
 	ExpectedRevision string            `json:"expected_revision"`
 	Intent           game.ActionIntent `json:"intent"`
 	TargetID         uuid.UUID         `json:"target_id,omitempty"`
+	// TargetIDs are the explicit recipients of a spell that takes several.
+	TargetIDs []uuid.UUID `json:"target_ids,omitempty"`
 }
 
 // ErrActionRefresh requires a fresh preview before another confirmation.
@@ -98,8 +100,18 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if !preview.Available || preview.ExpectedRevision != request.ExpectedRevision {
 		return nil, ErrActionRefresh
 	}
-	// Only prepared targets can cross the confirmation boundary.
-	if request.Intent.Kind == srd521.SpellCast || request.Intent.Kind == srd521.SavingThrow || request.Intent.Kind == srd521.ConsumableUse {
+	// Only prepared targets can cross the confirmation boundary. Every
+	// recipient is validated here, before any write.
+	isBless := request.Intent.Kind == srd521.SpellCast && request.Intent.EntryID == srd521.BlessSpell
+	var recipients []string
+	if isBless {
+		var ok bool
+		if recipients, ok = prepared.BlessRecipients(request.TargetIDs); !ok || request.TargetID != uuid.Nil {
+			return nil, ErrActionRefresh
+		}
+	} else if len(request.TargetIDs) != 0 {
+		return nil, ErrActionRefresh
+	} else if request.Intent.Kind == srd521.SpellCast || request.Intent.Kind == srd521.SavingThrow || request.Intent.Kind == srd521.ConsumableUse {
 		if game.IsLightIntent(request.Intent) {
 			if prepared.LightObject(request.TargetID) == nil {
 				return nil, ErrActionRefresh
@@ -161,6 +173,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	initialRound, initialTurn := 0, 0
 	if encounter != nil {
 		initialRound, initialTurn = encounter.Round, encounter.Turn
+		encounter.SetClock(prepared.Clock)
 	}
 	startedActive := encounter != nil && encounter.Status == "active"
 	if request.Intent.Kind == combat.EncounterStart {
@@ -342,7 +355,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if encounter != nil && encounter.Status == "active" {
 			disadvantage = encounter.PlayerAttackDisadvantage()
 		}
-		attack, err := srd521.ResolveLongswordRoll(sheet, ac+target.Space.CoverBonus(), nil, disadvantage, dice)
+		bless, err := game.BlessCastID(ctx, tx, campaignID, pc.ID, prepared.Clock)
+		if err != nil {
+			return nil, err
+		}
+		attack, err := srd521.ResolveLongswordAgainst(sheet, ac+target.Space.CoverBonus(), srd521.IncomingAttack{Disadvantage: disadvantage, AttackerBless: bless}, dice)
 		if err != nil {
 			return nil, err
 		}
@@ -488,6 +505,26 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = light, "srd_light", "Light"
 		narrative = light.Reason
+	} else if isBless {
+		var envelope struct {
+			Build srd521.Build `json:"srd521"`
+		}
+		if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
+			return nil, err
+		}
+		cast := srd521.BlessCast{ActionID: request.ActionID.String(), Recipients: recipients, HolySymbol: prepared.HolySymbol, Now: prepared.Clock}
+		for _, id := range request.TargetIDs {
+			cast.RecipientIDs = append(cast.RecipientIDs, id.String())
+		}
+		effect, err := srd521.CastBless(&envelope.Build, sheet, cast)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, pc.HP); err != nil {
+			return nil, err
+		}
+		receipt, tool, label = effect, "srd_effect", "Bless"
+		narrative = fmt.Sprintf("%s Slots %d to %d.", effect.Reason, effect.SlotsBefore, effect.SlotsAfter)
 	} else if srd521.IsLifecycle(request.Intent.Kind) || (request.Intent.Kind == srd521.SpellCast && request.Intent.EntryID == "shield-of-faith") {
 		var envelope struct {
 			Build srd521.Build `json:"srd521"`
@@ -619,13 +656,22 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		label = "Sight-based Wisdom (Perception)"
 		narrative = fmt.Sprintf("Sight-based Wisdom (Perception) check on %s recorded (%s light, %s obscurement; %s): total %d. The outcome requires adjudication; no scene effect or time cost has been applied.", preview.Targets[0].Label, prepared.Sight.Light, prepared.Sight.Obscurement, check.Mode, check.Total)
 	} else {
-		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: preview.Intent.Kind, Ability: preview.Intent.Ability, Skill: preview.Intent.Skill}, srd521.Difficulty{}, dice)
+		var bless string
+		if preview.Intent.Kind == srd521.SavingThrow {
+			if bless, err = game.BlessCastID(ctx, tx, campaignID, pc.ID, prepared.Clock); err != nil {
+				return nil, err
+			}
+		}
+		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: preview.Intent.Kind, Ability: preview.Intent.Ability, Skill: preview.Intent.Skill, Bless: bless}, srd521.Difficulty{}, dice)
 		if err != nil {
 			return nil, err
 		}
 		check := resolution.PlayerReceipt()
 		receipt = check
 		narrative = fmt.Sprintf("%s %s recorded: total %d. The outcome requires adjudication; no scene effect or time cost has been applied.", label, preview.Intent.Kind, check.Total)
+		if check.Bless != nil {
+			narrative += fmt.Sprintf(" Bless added %d (1d4).", check.Bless.Die)
+		}
 	}
 	payload := map[string]any{"receipt": receipt}
 	if prepared.Sight != nil {

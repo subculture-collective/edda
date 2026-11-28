@@ -13,8 +13,10 @@ const (
 // survive reloads; the action ID identifies precisely which effect was removed.
 type Concentration struct {
 	RecipientID string `json:"recipient_id,omitempty"`
-	ID          string `json:"id"`
-	Spell       string `json:"spell"`
+	// RecipientIDs are the one to three creatures one Bless cast affects.
+	RecipientIDs []string `json:"recipient_ids,omitempty"`
+	ID           string   `json:"id"`
+	Spell        string   `json:"spell"`
 	// SpellLabel is the spell's name, set only on data sent to clients.
 	// Saved state leaves it empty.
 	SpellLabel string `json:"spell_label,omitempty"`

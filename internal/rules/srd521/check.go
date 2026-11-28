@@ -19,6 +19,9 @@ type Check struct {
 	Skill        string
 	Advantage    bool
 	Disadvantage bool
+	// Bless names the live Bless cast on the roller. Its d4 applies to saving
+	// throws only; an ability check ignores it.
+	Bless string
 }
 
 // Supported test kinds exclude attacks and death saving throws.
@@ -54,6 +57,7 @@ type CheckReceipt struct {
 	Modifier     Value      `json:"modifier"`
 	Total        int        `json:"total"`
 	DC           *int       `json:"dc,omitempty"`
+	Bless        *BlessRoll `json:"bless,omitempty"`
 	Outcome      string     `json:"outcome"`
 	SourceIDs    []string   `json:"source_ids"`
 }
@@ -81,6 +85,10 @@ func (r CheckResolution) PlayerReceipt() CheckReceipt {
 	if c.DC != nil {
 		dc := *c.DC
 		c.DC = &dc
+	}
+	if c.Bless != nil {
+		bless := *c.Bless
+		c.Bless = &bless
 	}
 	return c
 }
@@ -132,7 +140,15 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 		}
 	}
 	receipt.Dice[kept].Kept = true
-	receipt.Total = receipt.Dice[kept].Value + modifier.Value
+	if check.Kind == SavingThrow {
+		if receipt.Bless, err = rollBless(check.Bless, dice); err != nil {
+			return nil, err
+		}
+		if receipt.Bless != nil {
+			receipt.SourceIDs = append(receipt.SourceIDs, blessSource)
+		}
+	}
+	receipt.Total = receipt.Dice[kept].Value + modifier.Value + receipt.Bless.Bonus()
 	success := receipt.Total >= difficulty.Value
 	if difficulty.PlayerKnown {
 		dc := difficulty.Value

@@ -59,6 +59,9 @@ func prepareStoredSpell(ctx context.Context, database statedb.DBTX, campaign dom
 	if intent.EntryID == srd521.DetectMagicID {
 		return prepareDetectMagic(ctx, database, campaign, pc, intent, lock)
 	}
+	if intent.EntryID == srd521.BlessSpell {
+		return prepareBless(ctx, database, campaign, pc, intent, lock)
+	}
 	result, err := prepareSpell(ctx, campaign, pc, intent)
 	if err != nil || !result.Preview.Available {
 		return result, err

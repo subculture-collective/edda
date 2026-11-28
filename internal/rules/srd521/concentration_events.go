@@ -23,6 +23,8 @@ type ConcentrationEvent struct {
 	// Damage is the actual damage taken; HPAfter is the caster's HP after it.
 	Damage  int
 	HPAfter int
+	// Bless names the live Bless cast on the caster; its d4 adds to the save.
+	Bless string
 }
 
 // ResolveConcentrationEvents applies trusted events in order to the caster's
@@ -87,7 +89,7 @@ func ResolveConcentrationEvents(b *Build, sheet *CharacterSheet, events []Concen
 			}
 			saveSheet := *sheet
 			saveSheet.HP.Value = before
-			check, err := ResolveCheck(&saveSheet, Check{Kind: SavingThrow, Ability: "constitution"}, Difficulty{Value: min(30, max(10, e.Damage/2)), PlayerKnown: true, OutcomeKnown: true}, dice)
+			check, err := ResolveCheck(&saveSheet, Check{Kind: SavingThrow, Ability: "constitution", Bless: e.Bless}, Difficulty{Value: min(30, max(10, e.Damage/2)), PlayerKnown: true, OutcomeKnown: true}, dice)
 			if err != nil {
 				return nil, err
 			}

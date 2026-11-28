@@ -127,6 +127,7 @@ type App struct {
 	deathSaveRequest *engine.PreparedAction
 
 	detectMagicRequest *engine.PreparedAction
+	blessRequest       *engine.PreparedAction
 
 	tacticalRequest *engine.PreparedAction
 	surgeRequest    *engine.PreparedAction
@@ -282,6 +283,9 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, cmd
 	}
 	if cmd, handled := a.updateDeathSave(msg); handled {
+		return a, cmd
+	}
+	if cmd, handled := a.updateBless(msg); handled {
 		return a, cmd
 	}
 	if cmd, handled := a.updateDetectMagic(msg); handled {

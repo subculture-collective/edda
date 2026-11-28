@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { APIError } from '../../api/client';
 import { confirmCharacterAction, readActionReceipt, publishConfirmedAction, type PreparedAction } from '../../api/actions';
+import { BlessRecipients } from './BlessRecipients';
 import { EncounterSummary } from '../combat/EncounterSummary';
 import { ResolutionEventBadge } from '../narrative/NarrativeEntry';
 import { concentrationName } from '../../lib/concentrationName';
@@ -14,6 +15,7 @@ const lightColors = ['white', 'yellow', 'orange', 'red', 'green', 'blue', 'viole
 const paceLabels = { slow: 'Slow pace', normal: 'Normal pace', fast: 'Fast pace' };
 // These choose one of the preview's offered targets before confirming.
 const needsTarget = (kind: string) => kind === 'consumable-use' || kind === 'spell-cast' || kind === 'martial-attack' || kind === 'combat-start' || kind === 'travel-hour' || kind === 'ally-aid';
+const isBless = (intent: ActionPreview['intent']) => intent.kind === 'spell-cast' && intent.entry_id === 'bless';
 const isLight = (intent: ActionPreview['intent']) => intent.kind.startsWith('light-') || !!intent.entry_id?.startsWith('light:');
 
 export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelection = '', initialPreview, reaction }: {
@@ -96,6 +98,9 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     });
   } });
   const result = preview.data ?? (pending ? undefined : providedPreview);
+  // A selection belongs to one preview revision; a changed preview starts empty.
+  const [picked, setPicked] = useState<{ revision: string; ids: string[] }>({ revision: '', ids: [] });
+  const recipients = result && picked.revision === result.expected_revision ? picked.ids : [];
   const trigger = (reaction ?? result?.encounter?.reaction)?.pending ?? chosenReaction;
   // A sheet or inventory change can remove the chosen entry. The menu then shows
   // "Choose an action", so forget the choice and its preview. A sent, unacknowledged
@@ -148,7 +153,8 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
         {result.modifier && <p>Modifier: {result.modifier.value}</p>}
         {result.intent.kind === 'death-save' || result.intent.kind === 'ally-aid' ? <p>{result.options.join(' ')}</p> : result.intent.kind === 'fall-resolve' ? <p>Declared fall: {result.options.join(' ')}</p> : result.intent.kind === 'door-open' || result.intent.kind === 'travel-hour' || result.expected_revision.startsWith('stand-v1:') ? <p>{result.options.join(' ')}</p> : <p>{result.intent.kind.startsWith('equipment-') ? 'Equipment change: ' : isLight(result.intent) ? 'Light: ' : 'Roll options: '}{result.options.join(', ')}{!result.intent.kind.startsWith('equipment-') && !isLight(result.intent) && '. Circumstances require adjudication.'}</p>}
         {result.intent.kind === 'travel-hour' && <TravelDestinations targets={result.targets} />}
-        {needsTarget(result.intent.kind) && <label className="block">{result.intent.kind === 'ally-aid' ? 'Helping ally' : result.intent.kind === 'travel-hour' ? 'Destination' : result.intent.kind === 'consumable-use' ? 'Potion target' : isLight(result.intent) ? 'Lit object' : result.intent.kind === 'spell-cast' ? 'Spell target' : 'Attack target'}<select className="block min-h-11 w-full bg-midnight p-2" value={target} disabled={!!pending || confirmation.isPending} onChange={event => setTarget(event.target.value)}><option value="">{result.intent.kind === 'ally-aid' ? 'Choose an ally' : result.intent.kind === 'travel-hour' ? 'Choose a destination' : 'Choose a known target'}</option>{result.targets.map(option => <option key={option.id} value={option.id} disabled={!!option.unavailable_reason}>{option.label}{option.distance_feet !== undefined ? ` · ${option.distance_feet} ft / reach ${option.reach_feet} ft` : ''}{option.unavailable_reason ? ` · ${option.unavailable_reason}` : ''}</option>)}</select></label>}
+        {isBless(result.intent) && <BlessRecipients targets={result.targets} selected={recipients} disabled={!!pending || confirmation.isPending} onChange={ids => setPicked({ revision: result.expected_revision, ids })} />}
+        {needsTarget(result.intent.kind) && !isBless(result.intent) && <label className="block">{result.intent.kind === 'ally-aid' ? 'Helping ally' : result.intent.kind === 'travel-hour' ? 'Destination' : result.intent.kind === 'consumable-use' ? 'Potion target' : isLight(result.intent) ? 'Lit object' : result.intent.kind === 'spell-cast' ? 'Spell target' : 'Attack target'}<select className="block min-h-11 w-full bg-midnight p-2" value={target} disabled={!!pending || confirmation.isPending} onChange={event => setTarget(event.target.value)}><option value="">{result.intent.kind === 'ally-aid' ? 'Choose an ally' : result.intent.kind === 'travel-hour' ? 'Choose a destination' : 'Choose a known target'}</option>{result.targets.map(option => <option key={option.id} value={option.id} disabled={!!option.unavailable_reason}>{option.label}{option.distance_feet !== undefined ? ` · ${option.distance_feet} ft / reach ${option.reach_feet} ft` : ''}{option.unavailable_reason ? ` · ${option.unavailable_reason}` : ''}</option>)}</select></label>}
         {!['fall-resolve', 'death-save', 'ally-aid', 'door-open', 'travel-hour'].includes(result.intent.kind) && !result.expected_revision.startsWith('stand-v1:') && <p>Known targets: {result.targets.length ? result.targets.map(target => target.label).join(', ') : 'No target selected. Scene targets require adjudication.'}</p>}
         <p>{result.costs.length ? result.costs.map(cost => `${cost.resource_id}: ${cost.amount}`).join(', ') : isLight(result.intent) || ['fall-resolve', 'death-save', 'door-open', 'travel-hour'].includes(result.intent.kind) || result.expected_revision.startsWith('stand-v1:') ? 'No direct resource cost.' : 'No direct resource cost for this check.'} {result.cost_status === 'encounter' ? 'Remaining turn resources are enforced on confirmation.' : result.cost_status === 'fixture-only' ? 'Prepared fixture outside encounter turns.' : 'Action and time costs require adjudication.'}</p>
         <details><summary className="min-h-11 cursor-pointer py-2">Inspect preview sources</summary>
@@ -157,8 +163,8 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
           <p className="break-all text-pewter">{result.rules_version} · {result.expected_revision}</p>
         </details>
       </> : <><p>{result.reason}</p>{result.intent.kind === 'travel-hour' && <TravelDestinations targets={result.targets} />}</>}
-      {result.available && !completed && <button type="button" disabled={confirmation.isPending || (needsTarget(result.intent.kind) && !target && !pending)} className="min-h-11 border border-gold px-4 text-gold disabled:opacity-50" onClick={() => {
-        const request = requestRef.current ?? { action_id: crypto.randomUUID(), expected_revision: result.expected_revision, intent: result.intent, ...(result.intent.kind === 'saving-throw' ? { target_id: actorId } : result.intent.kind === 'combat-react' ? { target_id: trigger?.target_id } : needsTarget(result.intent.kind) ? { target_id: target } : {}) };
+      {result.available && !completed && <button type="button" disabled={confirmation.isPending || (needsTarget(result.intent.kind) && !(isBless(result.intent) ? recipients.length : target) && !pending)} className="min-h-11 border border-gold px-4 text-gold disabled:opacity-50" onClick={() => {
+        const request = requestRef.current ?? { action_id: crypto.randomUUID(), expected_revision: result.expected_revision, intent: result.intent, ...(isBless(result.intent) ? { target_ids: recipients } : result.intent.kind === 'saving-throw' ? { target_id: actorId } : result.intent.kind === 'combat-react' ? { target_id: trigger?.target_id } : needsTarget(result.intent.kind) ? { target_id: target } : {}) };
         requestRef.current = request; setPending(request);
         try { sessionStorage.setItem(storageKey, JSON.stringify(request)); } catch { /* In-memory retry still keeps the ID. */ }
         confirmation.mutate(request);

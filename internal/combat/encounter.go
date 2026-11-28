@@ -70,6 +70,9 @@ type Encounter struct {
 	Turn      int                   `json:"turn"`
 	Actors    []EncounterActor      `json:"actors"`
 	Budget    TurnBudget            `json:"budget"`
+
+	// clock and clockRound are set by SetClock and never saved.
+	clock, clockRound int
 }
 
 // NewEncounter rolls the ordinary fixture's initiative without model input.
