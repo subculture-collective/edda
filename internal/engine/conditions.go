@@ -3,10 +3,10 @@ package engine
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -28,8 +28,9 @@ var ErrConditionActor = errors.New("condition actor is not in this campaign")
 // Concentration through ApplyConcentrationEvents. Becoming Unconscious also
 // drops held objects: equipped weapons and a Shield. The build's Shield, which
 // the sheet's AC comes from, goes even when no item record holds it. Any other
-// equipped item that is not worn armor, unknown condition state, and a foreign
-// actor fail closed with no change.
+// equipped item that is not armor stays equipped and is listed in the receipt
+// for adjudication. Unknown condition state and a foreign actor fail closed
+// with no change.
 func ApplyConditionChange(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, encounter *combat.Encounter, change srd521.ConditionChange, dice srd521.Dice) (*srd521.ConditionReceipt, error) {
 	var hp int
 	var stats []byte
@@ -65,7 +66,7 @@ func ApplyConditionChange(ctx context.Context, tx pgx.Tx, campaignID, actorID uu
 		return receipt, nil
 	}
 	if receipt.After.Unconscious && !before.Unconscious {
-		if receipt.Dropped, err = dropHeldObjects(ctx, tx, campaignID, actorID); err != nil {
+		if err = dropHeldObjects(ctx, tx, campaignID, actorID, receipt); err != nil {
 			return nil, err
 		}
 	}
@@ -81,46 +82,30 @@ func ApplyConditionChange(ctx context.Context, tx pgx.Tx, campaignID, actorID uu
 	return receipt, saveConditions(ctx, tx, campaignID, actorID, receipt.After)
 }
 
-// dropHeldObjects unequips the actor's held items, returns their IDs and takes
-// a Shield out of the build. An equipped item that is neither a weapon, a Shield
-// nor worn armor is not known to be held or worn, so the change fails closed.
-func dropHeldObjects(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID) ([]string, error) {
-	rows, err := tx.Query(ctx, `SELECT id,item_type,COALESCE(properties->>'srd521_id','') FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND equipped ORDER BY id FOR UPDATE`, campaignID, actorID)
+// dropHeldObjects unequips the actor's held weapons and Shields, takes a
+// Shield out of the build and records both in receipt. Equipped items that may
+// be held or worn stay equipped; receipt names them for adjudication rather
+// than failing the change, so damage that drops the character still applies.
+func dropHeldObjects(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, receipt *srd521.ConditionReceipt) error {
+	held, err := game.ReadHeldObjects(ctx, tx, campaignID, actorID, true)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	dropped := []string{}
-	for rows.Next() {
-		var id uuid.UUID
-		var kind, key string
-		if err := rows.Scan(&id, &kind, &key); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		switch {
-		case kind == "weapon", kind == "armor" && key == "shield":
-		case kind == "armor":
-			continue
-		default:
-			rows.Close()
-			return nil, fmt.Errorf("an equipped %s item may be held; dropping it requires adjudication", kind)
-		}
-		dropped = append(dropped, id.String())
+	for _, item := range held.Drop {
+		receipt.Dropped = append(receipt.Dropped, item.ID.String())
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
+	for _, item := range held.Unclassified {
+		receipt.Unclassified = append(receipt.Unclassified, item.ID.String())
 	}
+	receipt.Note = held.Note()
 	// The sheet derives the Shield's AC from the build, so a build Shield goes
 	// with or without an item record. Other build state stays.
 	if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,shield}','false'::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND stats#>'{srd521,shield}'='true'::jsonb`, actorID, campaignID); err != nil {
-		return nil, err
+		return err
 	}
-	if len(dropped) == 0 {
-		return nil, nil
+	if len(receipt.Dropped) == 0 {
+		return nil
 	}
-	if _, err := tx.Exec(ctx, `UPDATE items SET equipped=false,updated_at=clock_timestamp() WHERE campaign_id=$1 AND player_character_id=$2 AND id::text=ANY($3)`, campaignID, actorID, dropped); err != nil {
-		return nil, err
-	}
-	return dropped, nil
+	_, err = tx.Exec(ctx, `UPDATE items SET equipped=false,updated_at=clock_timestamp() WHERE campaign_id=$1 AND player_character_id=$2 AND id::text=ANY($3)`, campaignID, actorID, receipt.Dropped)
+	return err
 }

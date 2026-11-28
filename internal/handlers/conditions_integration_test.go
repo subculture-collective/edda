@@ -90,8 +90,8 @@ func TestIntegrationConditionAdapter(t *testing.T) {
 		t.Fatalf("baseline check unavailable: %+v", p)
 	}
 
-	// A foreign campaign, an unknown condition and an equipped item that may
-	// be held all fail closed with no change and no roll.
+	// A foreign campaign and an unknown condition fail closed with no change
+	// and no roll.
 	if _, err := apply(uuid.New(), nil, unconscious, true); !errors.Is(err, engine.ErrConditionActor) {
 		t.Fatalf("foreign campaign: %v", err)
 	}
@@ -100,13 +100,6 @@ func TestIntegrationConditionAdapter(t *testing.T) {
 		t.Fatal("unknown condition accepted")
 	}
 	unchanged("unknown condition")
-	if _, err := apply(f.campaign, nil, unconscious, true); err == nil || !strings.Contains(err.Error(), "requires adjudication") {
-		t.Fatalf("equipped misc item: %v", err)
-	}
-	unchanged("equipped misc item")
-	_, err = testPool.Exec(ctx, `UPDATE items SET equipped=false WHERE id=$1`, rope)
-	f.must(err)
-	initial = read()
 
 	// A transaction that rolls back after the adapter leaves nothing behind.
 	if _, err := apply(f.campaign, nil, unconscious, false); err != nil {
@@ -115,14 +108,15 @@ func TestIntegrationConditionAdapter(t *testing.T) {
 	unchanged("rolled-back transaction")
 
 	// Unconscious: Prone too, Concentration ends unrolled, the mace and the
-	// shield drop (and leave the build), worn chain mail stays.
+	// shield drop (and leave the build), worn chain mail stays, and the rope,
+	// which may be held or worn, stays equipped for adjudication.
 	r, err := apply(f.campaign, nil, unconscious, true)
 	f.must(err)
-	if r.After != (srd521.Conditions{Prone: true, Unconscious: true}) || len(r.Dropped) != 2 || len(r.Concentration) != 1 || r.Concentration[0].Mechanic != srd521.ConcentrationUnconscious || dice.calls != 0 {
+	if r.After != (srd521.Conditions{Prone: true, Unconscious: true}) || len(r.Dropped) != 2 || len(r.Unclassified) != 1 || r.Unclassified[0] != rope.String() || !strings.Contains(r.Note, "Rope stays equipped") || len(r.Concentration) != 1 || r.Concentration[0].Mechanic != srd521.ConcentrationUnconscious || dice.calls != 0 {
 		t.Fatalf("receipt %+v calls=%d", r, dice.calls)
 	}
 	got := read()
-	if got.conditions != `{"prone": true, "unconscious": true}` || got.concentration != "" || got.links != 0 || got.otherLinks != 1 || got.custom != "keep" || got.shieldBuilt || got.equipped[mace] || got.equipped[shield] || !got.equipped[mail] {
+	if got.conditions != `{"prone": true, "unconscious": true}` || got.concentration != "" || got.links != 0 || got.otherLinks != 1 || got.custom != "keep" || got.shieldBuilt || got.equipped[mace] || got.equipped[shield] || !got.equipped[mail] || !got.equipped[rope] {
 		t.Fatalf("after Unconscious: %+v", got)
 	}
 	for _, intent := range []game.ActionIntent{check, stand, {Kind: srd521.SpellCast, EntryID: "shield-of-faith"}} {

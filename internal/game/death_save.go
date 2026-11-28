@@ -104,8 +104,20 @@ func prepareDeathSave(ctx context.Context, database statedb.DBTX, campaign domai
 	if !conditions.Unconscious {
 		// An older build left the character at 0 HP without Unconscious.
 		// Confirming applies it once; the next confirmation rolls the save.
-		p.ExpectedRevision = fmt.Sprintf("unconscious-repair-v1:%x", sha256.Sum256(encoded))
-		p.Options = []string{"Your character is at 0 HP without the Unconscious condition, which earlier versions of Edda did not apply. Confirming applies Unconscious now: you fall Prone, drop held weapons and a Shield, and Concentration ends. Nothing is rolled and no time passes; Death Saving Throws follow with this action."}
+		held, err := ReadHeldObjects(ctx, database, campaign.ID, pc.ID, false)
+		if err != nil {
+			return nil, err
+		}
+		effects := "you fall Prone and Concentration ends."
+		if dropped := held.Dropped(); dropped != "" {
+			effects = "you fall Prone, drop " + dropped + ", and Concentration ends."
+		}
+		if note := held.Note(); note != "" {
+			effects += " " + note
+		}
+		p.Options = []string{"Your character is at 0 HP without the Unconscious condition, which earlier versions of Edda did not apply. Confirming applies Unconscious now: " + effects + " Nothing is rolled and no time passes; Death Saving Throws follow with this action."}
+		// The revision covers what the preview says drops.
+		p.ExpectedRevision = fmt.Sprintf("unconscious-repair-v1:%x", sha256.Sum256(append(encoded, p.Options[0]...)))
 		p.SourceIDs = []string{"srd-5.2.1:content/damage/falling-unconscious", "srd-5.2.1:content/rules-glossary/unconscious"}
 	} else if saves.Stable {
 		p.Options = []string{"Stable at 0 HP and Unconscious. Wait to recover: after 1d4 hours you regain 1 HP; campaign time advances that long. Unconscious ends and Prone remains."}
