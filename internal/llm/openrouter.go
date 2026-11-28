@@ -21,11 +21,14 @@ const (
 	defaultOpenRouterBaseURL = "https://openrouter.ai"
 	openRouterChatPath       = "/api/v1/chat/completions"
 	defaultOpenRouterModel   = "openai/gpt-4o-mini"
+	openAIChatURL            = "https://api.openai.com/v1/chat/completions"
+	defaultOpenAIModel       = "gpt-4o-mini"
 )
 
 // OpenRouterClient implements Provider via OpenRouter's OpenAI-compatible API.
 type OpenRouterClient struct {
 	baseURL         string
+	fullChatURL     string // set for non-OpenRouter OpenAI-compatible APIs
 	apiKey          string
 	model           string
 	fallbackModels  []string
@@ -210,7 +213,22 @@ func (c *OpenRouterClient) doRequest(ctx context.Context, body []byte) (*http.Re
 }
 
 func (c *OpenRouterClient) chatURL() string {
+	if c.fullChatURL != "" {
+		return c.fullChatURL
+	}
 	return c.baseURL + openRouterChatPath
+}
+
+// NewOpenAIClient returns a provider for the OpenAI Chat Completions API with
+// an OpenAI API key. It shares the OpenRouter client, whose request format is
+// OpenAI's; no fallback models or reasoning settings are sent.
+func NewOpenAIClient(apiKey, model string) *OpenRouterClient {
+	if model == "" {
+		model = defaultOpenAIModel
+	}
+	c := NewOpenRouterClient(apiKey, model)
+	c.fullChatURL = openAIChatURL
+	return c
 }
 
 // errorURL is the chat URL as errors may hold it, without credentials.

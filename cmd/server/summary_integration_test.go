@@ -134,12 +134,18 @@ func TestIntegrationAPIAutomaticSummaries(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			gameEngine, err := newAPIEngine(appCtx, pool, cfg, roster, nil)
+			q := statedb.New(pool)
+			user, err := q.CreateUser(ctx, "summary-"+mode)
 			if err != nil {
 				t.Fatal(err)
 			}
-			q := statedb.New(pool)
-			user, err := q.CreateUser(ctx, "summary-"+mode)
+			// The user is the owner, so the background summary must keep the
+			// user from the turn's context to reach the server's provider.
+			access, err := newProviderAccess(ctx, cfg, pool, q, uuid.UUID(user.ID.Bytes), roster)
+			if err != nil {
+				t.Fatal(err)
+			}
+			gameEngine, err := newAPIEngine(appCtx, pool, cfg, roster, access.Resolver, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -148,7 +154,7 @@ func TestIntegrationAPIAutomaticSummaries(t *testing.T) {
 				t.Fatal(err)
 			}
 			cid := uuid.UUID(campaign.ID.Bytes)
-			router := serverroutes.NewRouterWithProviders(log.New(io.Discard), gameEngine, q, roster.Provider(llm.FlowDefault), roster.Provider(llm.FlowWorldgen), roster.Provider(llm.FlowSummary), pool, uuid.UUID(user.ID.Bytes), cfg, nil)
+			router := serverroutes.NewRouterWithAccess(log.New(io.Discard), gameEngine, q, access, pool, uuid.UUID(user.ID.Bytes), cfg, nil)
 			for turn := 1; turn <= 21; turn++ {
 				reqCtx, reqCancel := context.WithTimeout(ctx, 5*time.Second)
 				req := httptest.NewRequest(http.MethodPost, "/api/v1/campaigns/"+cid.String()+"/action", strings.NewReader(`{"input":"Inspect the gate"}`)).WithContext(reqCtx)

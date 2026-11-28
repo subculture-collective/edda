@@ -131,6 +131,7 @@ func TestLoadMemoryEmbedding(t *testing.T) {
 }
 
 func TestLoadLegacyMemoryDefaults(t *testing.T) {
+	t.Setenv("EDDA_LLM_PROVIDER", "ollama")
 	cfg, err := Load("")
 	if err != nil {
 		t.Fatal(err)
@@ -141,5 +142,16 @@ func TestLoadLegacyMemoryDefaults(t *testing.T) {
 	m, err := cfg.LLM.ResolveMemoryEmbedding()
 	if err != nil || !m.Enabled || m.Model != "nomic-embed-text" || m.Dimension != 768 || m.Endpoint != cfg.LLM.Ollama.Endpoint {
 		t.Fatalf("legacy memory defaults were not selected: %v", err)
+	}
+}
+
+func TestLoadDefaultProviderHasNoMemoryEmbedding(t *testing.T) {
+	unsetenv(t, "EDDA_LLM_PROVIDER")
+	cfg, err := Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m, err := cfg.LLM.ResolveMemoryEmbedding(); err != nil || m.Enabled {
+		t.Fatalf("the default provider must not enable Ollama embeddings: %+v %v", m, err)
 	}
 }

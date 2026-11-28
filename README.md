@@ -40,9 +40,12 @@ coverage, and records dependencies and verification requirements.
   of past play.
 - **Export** a campaign as JSON, a transcript or a character sheet.
 - **Accounts:** register and sign in; sessions use signed JWTs.
-- **Model providers:** any Ollama-compatible endpoint, Anthropic Claude or
-  OpenRouter. Routing profiles can send different jobs (main turn, choice
-  fallback, post-turn state) to different models.
+- **Model providers:** owner accounts use the server's providers (Anthropic
+  Claude, OpenRouter, a ChatGPT plan, the Claude Code bridge or an
+  Ollama-compatible endpoint). Every other account brings its own Anthropic,
+  OpenRouter or OpenAI key. See [docs/model-providers.md](docs/model-providers.md).
+  Routing profiles can send different jobs (main turn, choice fallback,
+  post-turn state) to different models.
 - **Two clients:** a React web app and a terminal interface built with Bubble
   Tea.
 
@@ -119,7 +122,9 @@ config key by section: `EDDA_LLM_OLLAMA_MODEL` sets `llm.ollama.model`.
 | `EDDA_SERVER_PORT`                         | API port.                                                                                                     |
 | `EDDA_SERVER_JWTSECRET`                    | Signs session tokens. Generate with `openssl rand -hex 32`.                                                   |
 | `EDDA_SERVER_ALLOWREGISTRATION`            | `false` stops new accounts being created. Defaults to `true`.                                                 |
-| `EDDA_LLM_PROVIDER`                        | `ollama`, `claude`, `openrouter` or `chatgpt`.                                                                |
+| `EDDA_SERVER_OWNERUSERIDS`, `EDDA_SERVER_OWNEREMAILS` | Owner accounts, the only ones that use the `EDDA_LLM_*` providers. See [docs/model-providers.md](docs/model-providers.md). |
+| `EDDA_SERVER_SECRETKEY`, `EDDA_SERVER_PREVIOUSSECRETKEYS` | Encrypt the provider keys other accounts save (base64 of 32 bytes).                                |
+| `EDDA_LLM_PROVIDER`                        | `none` (default), `ollama`, `claude`, `openrouter`, `chatgpt` or `claudecode`.                                |
 | `EDDA_LLM_FALLBACKPROVIDER`                | Optional provider that gets a request when `EDDA_LLM_PROVIDER` fails.                                         |
 | `EDDA_LLM_OLLAMA_*`                        | Endpoint, model, API key, context budget, timeout and embedding model.                                        |
 | `EDDA_LLM_MEMORYEMBEDDING_*`               | Independent semantic memory: enabled, provider, endpoint, model, dimension and optional API key.              |

@@ -1,12 +1,14 @@
 package config
 
 import (
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"os"
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/knadh/koanf/parsers/yaml"
 	"github.com/knadh/koanf/providers/confmap"
 	"github.com/knadh/koanf/providers/env"
@@ -181,12 +183,24 @@ func (c LLMConfig) RoutedProfileNames() map[string]string {
 }
 
 // ServerConfig holds HTTP server settings. AllowRegistration controls whether
-// POST /api/v1/auth/register creates accounts; turn it off on a public server
-// whose model costs fall on one person.
+// POST /api/v1/auth/register creates accounts.
+//
+// OwnerUserIDs and OwnerEmails name the owner accounts: only they use the
+// providers configured under llm. Every other account must save its own
+// provider. The bootstrap user (the only user when JWT auth is off) is always
+// an owner. Owner emails are matched to existing accounts at startup.
+//
+// SecretKey encrypts the provider keys users save (base64 of 32 bytes).
+// PreviousSecretKeys still decrypt; rows written with them are re-encrypted
+// with SecretKey at startup. Without SecretKey users cannot save a provider.
 type ServerConfig struct {
-	Port              int    `koanf:"port"`
-	JWTSecret         string `koanf:"jwtsecret"`
-	AllowRegistration bool   `koanf:"allowregistration"`
+	Port               int      `koanf:"port"`
+	JWTSecret          string   `koanf:"jwtsecret"`
+	AllowRegistration  bool     `koanf:"allowregistration"`
+	OwnerUserIDs       []string `koanf:"owneruserids"`
+	OwnerEmails        []string `koanf:"owneremails"`
+	SecretKey          string   `koanf:"secretkey"`
+	PreviousSecretKeys []string `koanf:"previoussecretkeys"`
 }
 
 // Config is the top-level configuration, composed of per-concern slices.
@@ -198,8 +212,24 @@ type Config struct {
 
 // Validate checks that the configuration is internally consistent.
 func (c *Config) Validate() error {
+	for _, id := range c.Server.OwnerUserIDs {
+		if _, err := uuid.Parse(id); err != nil {
+			return fmt.Errorf("server.owneruserids: %q is not a UUID", id)
+		}
+	}
+	for i, key := range append([]string{c.Server.SecretKey}, c.Server.PreviousSecretKeys...) {
+		if i == 0 && key == "" {
+			continue
+		}
+		if raw, err := base64.StdEncoding.DecodeString(key); err != nil || len(raw) != 32 {
+			return errors.New("server.secretkey and server.previoussecretkeys must each be base64 of 32 bytes (openssl rand -base64 32)")
+		}
+	}
 	if !knownProviders[c.LLM.Provider] {
 		return fmt.Errorf("unknown llm provider: %q", c.LLM.Provider)
+	}
+	if c.LLM.FallbackProvider == ProviderNone {
+		return errors.New("llm.fallbackprovider cannot be none; leave it empty")
 	}
 	if c.LLM.FallbackProvider != "" && !knownProviders[c.LLM.FallbackProvider] {
 		return fmt.Errorf("unknown llm fallback provider: %q", c.LLM.FallbackProvider)
@@ -245,7 +275,11 @@ func (c *Config) Validate() error {
 	return nil
 }
 
-var knownProviders = map[string]bool{"ollama": true, "claude": true, "openrouter": true, "chatgpt": true, "claudecode": true}
+// ProviderNone configures no server provider: every account, owners included,
+// then needs a provider of its own before an LLM call.
+const ProviderNone = "none"
+
+var knownProviders = map[string]bool{ProviderNone: true, "ollama": true, "claude": true, "openrouter": true, "chatgpt": true, "claudecode": true}
 
 // usesProvider reports whether name is the active, fallback or a profile provider.
 func (c *Config) usesProvider(name string) bool {
@@ -267,7 +301,7 @@ func Load(path string) (Config, error) {
 		"db.url":                            "postgres://edda:edda@localhost:5432/edda?sslmode=disable",
 		"db.automigrate":                    true,
 		"db.migrationsdir":                  "migrations",
-		"llm.provider":                      "ollama",
+		"llm.provider":                      ProviderNone,
 		"llm.ollama.endpoint":               "http://localhost:11434",
 		"llm.ollama.model":                  "qwen3:14b",
 		"llm.ollama.embeddingendpoint":      "",
@@ -331,6 +365,9 @@ func Load(path string) (Config, error) {
 		return Config{}, err
 	}
 	cfg.LLM.OpenRouter.FallbackModels = splitList(cfg.LLM.OpenRouter.FallbackModels)
+	cfg.Server.OwnerUserIDs = splitList(cfg.Server.OwnerUserIDs)
+	cfg.Server.OwnerEmails = splitList(cfg.Server.OwnerEmails)
+	cfg.Server.PreviousSecretKeys = splitList(cfg.Server.PreviousSecretKeys)
 
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err

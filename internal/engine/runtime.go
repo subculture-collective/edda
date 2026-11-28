@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"git.subcult.tv/subculture-collective/edda/internal/assembly"
+	"git.subcult.tv/subculture-collective/edda/internal/auth"
 	"git.subcult.tv/subculture-collective/edda/internal/bootstrap"
 	"git.subcult.tv/subculture-collective/edda/internal/config"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
@@ -449,6 +450,11 @@ func (e *Engine) autoSummarizeIfNeeded(ctx context.Context, campaignID uuid.UUID
 		parent := e.summaryContext
 		if parent == nil {
 			parent = context.Background()
+		}
+		// The summary must run on the same account's model provider as the
+		// turn: without the user, the provider gate refuses the call.
+		if userID, ok := auth.UserFromContext(ctx); ok {
+			parent = auth.WithUser(parent, userID)
 		}
 		bgCtx, cancel := context.WithTimeout(parent, 2*time.Minute)
 		defer cancel()

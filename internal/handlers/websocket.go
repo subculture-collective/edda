@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
+	"git.subcult.tv/subculture-collective/edda/internal/llm"
 	"net/http"
 	"time"
 
@@ -179,6 +180,9 @@ func (h *ActionHandlers) HandleWebSocket(w http.ResponseWriter, r *http.Request)
 				}
 				if errors.Is(event.Err, engine.ErrActionIDConflict) || errors.Is(event.Err, engine.ErrTurnInProgress) || errors.Is(event.Err, engine.ErrPlayerCannotAct) {
 					errMsg = event.Err.Error()
+				}
+				if errors.Is(event.Err, llm.ErrProviderRequired) {
+					errMsg = llm.ErrProviderRequired.Error()
 				}
 				if errors.Is(event.Err, engine.ErrTurnRecoveryRequired) {
 					envelope.Payload, _ = json.Marshal(map[string]string{"error": event.Err.Error(), "action_id": engine.RecoveryActionID(event.Err)})

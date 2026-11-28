@@ -1,6 +1,7 @@
 package llm
 
 import (
+	"errors"
 	"fmt"
 	"time"
 )
@@ -111,3 +112,8 @@ func (e *ErrTransient) Error() string {
 }
 
 func (e *ErrTransient) Unwrap() error { return e.Err }
+
+// ErrProviderRequired means the account has no model provider it may use.
+// Owners use the server's providers; every other account must save its own.
+// Its message is safe to show to users.
+var ErrProviderRequired = errors.New("connect a model provider in Settings to use AI features")
