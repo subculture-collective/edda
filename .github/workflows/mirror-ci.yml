@@ -89,6 +89,15 @@ jobs:
             echo "::error::gofmt needed on:"; echo "$unformatted"; exit 1
           fi
 
+      # Two branches can each add a migration with the same number under
+      # different names; both merge cleanly and goose then refuses to start.
+      - name: Check that migration numbers are unique
+        run: |
+          dupes=$(ls migrations/*.sql | sed -E 's#^migrations/0*([0-9]+)_.*#\1#' | sort -n | uniq -d)
+          if [ -n "$dupes" ]; then
+            echo "::error::migration numbers used more than once: $dupes"; ls migrations | grep -E "^0*($(echo $dupes | tr ' ' '|'))_"; exit 1
+          fi
+
       # Same pinned sqlc as `task generate`. Intent-to-add makes the diff also
       # catch a generated file that was never committed.
       - name: Check that sqlc output is current
