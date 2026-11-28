@@ -130,14 +130,17 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 					r.Get("/", campaignH.ListCampaigns)
 					r.Post("/", campaignH.CreateCampaign)
 					r.Route("/start", func(r chi.Router) {
-						r.Use(needsModel)
-						r.Post("/campaign-interview", startupH.StartCampaignInterview)
-						r.Post("/campaign-interview/{sessionID}", startupH.StepCampaignInterview)
-						r.Post("/proposals", startupH.GenerateCampaignProposals)
-						r.Post("/name", startupH.GenerateCampaignName)
-						r.Post("/character-interview", startupH.StartCharacterInterview)
-						r.Post("/character-interview/{sessionID}", startupH.StepCharacterInterview)
-						r.Post("/world", startupH.BuildWorld)
+						// The trinket roll calls no model.
+						r.Get("/trinket", startupH.PreviewCreationTrinket)
+						r.Post("/trinket", startupH.RollCreationTrinket)
+						models := r.With(needsModel)
+						models.Post("/campaign-interview", startupH.StartCampaignInterview)
+						models.Post("/campaign-interview/{sessionID}", startupH.StepCampaignInterview)
+						models.Post("/proposals", startupH.GenerateCampaignProposals)
+						models.Post("/name", startupH.GenerateCampaignName)
+						models.Post("/character-interview", startupH.StartCharacterInterview)
+						models.Post("/character-interview/{sessionID}", startupH.StepCharacterInterview)
+						models.Post("/world", startupH.BuildWorld)
 					})
 					r.Route("/{id}", func(subtree chi.Router) {
 						// Register through campaign, not subtree: it records which

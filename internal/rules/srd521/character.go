@@ -18,15 +18,19 @@ type Build struct {
 	Advancement         *Advancement   `json:"advancement,omitempty"`
 	Casting             *CastingBuild  `json:"casting,omitempty"`
 	Wizard              *WizardFixture `json:"wizard,omitempty"`
-	FightingStyle       string         `json:"fighting_style"`
-	Class               string         `json:"class"`
-	Abilities           map[string]int `json:"abilities"`
-	Skills              []string       `json:"skills"`
-	Expertise           []string       `json:"expertise,omitempty"`
-	Armor               string         `json:"armor"`
-	Shield              bool           `json:"shield"`
-	SecondWind          int            `json:"second_wind"`
-	HitDice             int            `json:"hit_dice"`
+	// Bard and Barbarian are isolated test entitlements; no production path
+	// writes them.
+	Bard          *BardFixture      `json:"bard,omitempty"`
+	Barbarian     *BarbarianFixture `json:"barbarian,omitempty"`
+	FightingStyle string            `json:"fighting_style"`
+	Class         string            `json:"class"`
+	Abilities     map[string]int    `json:"abilities"`
+	Skills        []string          `json:"skills"`
+	Expertise     []string          `json:"expertise,omitempty"`
+	Armor         string            `json:"armor"`
+	Shield        bool              `json:"shield"`
+	SecondWind    int               `json:"second_wind"`
+	HitDice       int               `json:"hit_dice"`
 }
 
 type Term struct {
@@ -72,13 +76,20 @@ type CharacterSheet struct {
 	Proficiency   Value              `json:"proficiency"`
 	Saves         map[string]Value   `json:"saves"`
 	Skills        map[string]Value   `json:"skills"`
-	HP            Value              `json:"hp"`
-	MaxHP         Value              `json:"max_hp"`
-	Defenses      map[string]Value   `json:"defenses"`
-	Resources     []Resource         `json:"resources"`
-	Capabilities  []Capability       `json:"capabilities"`
-	Progression   Progression        `json:"progression"`
-	Spellcasting  *Spellcasting      `json:"spellcasting,omitempty"`
+	// PassivePerception is 10 plus the Wisdom (Perception) modifier.
+	PassivePerception PassivePerception `json:"passive_perception"`
+	// Speed is the walking Speed in feet, set only by a build whose Speed Edda
+	// derives; without it an encounter uses 30 feet.
+	Speed *Value `json:"speed,omitempty"`
+	// UntrainedArmor says why Strength and Dexterity tests are unavailable.
+	UntrainedArmor string           `json:"untrained_armor,omitempty"`
+	HP             Value            `json:"hp"`
+	MaxHP          Value            `json:"max_hp"`
+	Defenses       map[string]Value `json:"defenses"`
+	Resources      []Resource       `json:"resources"`
+	Capabilities   []Capability     `json:"capabilities"`
+	Progression    Progression      `json:"progression"`
+	Spellcasting   *Spellcasting    `json:"spellcasting,omitempty"`
 
 	// PendingCast is the casting attempt waiting for a Counterspell decision.
 	PendingCast *PendingCast `json:"pending_cast,omitempty"`
@@ -179,6 +190,7 @@ func projectAbilities(sheet *CharacterSheet, b *Build, label, source string, sav
 		}
 		sheet.Skills[skill] = derived(terms...)
 	}
+	sheet.PassivePerception = ProjectPassivePerception(sheet.Skills["perception"])
 	return nil
 }
 
@@ -193,6 +205,21 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 		return nil, fmt.Errorf("invalid SRD build data")
 	}
 	b := envelope.Build
+	// A Bard or Barbarian is projected only as its isolated fixture.
+	if b != nil && (b.Bard != nil || b.Barbarian != nil) {
+		sheet, err := newSheet(b)
+		if err != nil {
+			return nil, err
+		}
+		if b.Barbarian != nil {
+			conditions, err := DecodeConditions(stats)
+			if err != nil {
+				return nil, err
+			}
+			return projectBarbarianFixture(sheet, b, conditions, level, hp, maxHP, xp)
+		}
+		return projectBardFixture(sheet, b, level, hp, maxHP, xp)
+	}
 	// Any other Wizard build keeps the general unsupported reason below.
 	if b != nil && b.Class == "wizard" && b.Wizard != nil {
 		sheet, err := newSheet(b)

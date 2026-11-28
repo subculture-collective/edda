@@ -181,6 +181,26 @@
       ],
       "value": 12
     },
+    "passive_perception": {
+      "derivation": [
+        {
+          "label": "Passive Perception base",
+          "source_id": "srd-5.2.1:content/rules-glossary/passive-perception",
+          "value": 10
+        },
+        {
+          "label": "wisdom",
+          "source_id": "srd-5.2.1:content/character/ability-modifiers",
+          "value": 1
+        },
+        {
+          "label": "Recorded skill proficiency",
+          "source_id": "srd-5.2.1:content/character/skill-proficiencies",
+          "value": 2
+        }
+      ],
+      "value": 13
+    },
     "proficiency": {
       "derivation": [
         {

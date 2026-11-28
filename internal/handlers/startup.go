@@ -315,6 +315,12 @@ func (h *StartupHandlers) BuildWorld(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	trinket, err := trinketSelection(req.Trinket)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
 	if version == domain.RulesVersionSRD521 {
 		_, err = world.ValidateRulesCharacter(req.CharacterProfile)
 		if err != nil {
@@ -333,7 +339,12 @@ func (h *StartupHandlers) BuildWorld(w http.ResponseWriter, r *http.Request) {
 		RulesVersion:     version,
 		Pool:             h.Pool,
 		UserID:           userID,
+		Trinket:          trinket,
 	}, nil)
+	if status, message, ok := trinketError(err); ok {
+		writeError(w, status, message)
+		return
+	}
 	if errors.Is(err, domain.ErrCharacterNameRequired) || errors.Is(err, domain.ErrCharacterNameTooLong) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return

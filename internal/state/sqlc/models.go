@@ -385,6 +385,18 @@ type Srd521CoinReceipt struct {
 	CreatedAt   pgtype.Timestamptz
 }
 
+type Srd521CreationTrinket struct {
+	ID            pgtype.UUID
+	UserID        pgtype.UUID
+	OfferRevision string
+	SourceSha256  string
+	Die           int32
+	CreatedAt     pgtype.Timestamptz
+	GrantedAt     pgtype.Timestamptz
+	Choice        pgtype.Text
+	CampaignID    pgtype.UUID
+}
+
 type Srd521EconomyRecord struct {
 	ID          pgtype.UUID
 	CampaignID  pgtype.UUID

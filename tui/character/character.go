@@ -209,6 +209,25 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 	}
 	defenses = append(defenses, fmt.Sprintf("Proficiency %+d", sheet.Proficiency.Value))
 	lines = append(lines, styles.Body.Render(strings.Join(defenses, " · ")))
+	passive := sheet.PassivePerception
+	lines = section(lines, fmt.Sprintf("Passive Perception %d", passive.Value.Value))
+	add("%s", termList(passive.Derivation))
+	for _, reason := range passive.Unavailable {
+		add("Unavailable: %s", reason)
+	}
+	if speed := sheet.Speed; speed != nil {
+		lines = section(lines, fmt.Sprintf("Speed %d feet", speed.Value))
+		add("%s", termList(speed.Derivation))
+	}
+	if sheet.UntrainedArmor != "" {
+		add("%s", sheet.UntrainedArmor)
+	}
+	if srd521.IsBarbarianFixture(sheet) {
+		add("Isolated test fixture. The terminal has no Barbarian movement or armor commands; use the web app.")
+	}
+	if srd521.IsBardFixture(sheet) {
+		add("Isolated test fixture. Skill values include Jack of All Trades. The terminal has no skill check command; confirm skill checks in the web app.")
+	}
 
 	if saves := sheet.DeathSaves; saves != nil {
 		switch {
@@ -323,6 +342,15 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 		add("A known route with declared facts leads from here.")
 	}
 	return lines
+}
+
+// termList writes a derived value's terms with the source of each.
+func termList(terms []srd521.Term) string {
+	parts := make([]string, len(terms))
+	for i, term := range terms {
+		parts[i] = fmt.Sprintf("%s %+d [%s]", term.Label, term.Value, strings.TrimPrefix(term.SourceID, "srd-5.2.1:content/"))
+	}
+	return strings.Join(parts, "\n  ")
 }
 
 // section appends a blank line and a heading.

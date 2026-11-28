@@ -13,6 +13,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/llm"
 	"git.subcult.tv/subculture-collective/edda/internal/logging"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 )
 
@@ -53,7 +54,9 @@ type StartupHandlers struct {
 	Queries          statedb.Querier
 	Logger           logging.Logger
 	Pool             db.DBTX
-	sessions         *startupSessionStore
+	// TrinketDice rolls the creation trinket; nil uses random dice.
+	TrinketDice srd521.Dice
+	sessions    *startupSessionStore
 }
 
 // NewStartupHandlers creates a StartupHandlers with an initialized session store.

@@ -159,7 +159,7 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	if err != nil {
 		return nil, err
 	}
-	if sheet.Spellcasting != nil {
+	if sheet.Spellcasting != nil || srd521.IsClassFixture(sheet) {
 		preview.Reason = "Martial attacks require the supported Fighter fixture."
 		return result, nil
 	}

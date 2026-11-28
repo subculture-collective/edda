@@ -194,6 +194,11 @@ export interface CharacterSheetProjection {
   proficiency: DerivedValue;
   saves: Record<string, DerivedValue>;
   skills: Record<string, DerivedValue>;
+  passive_perception: DerivedValue & { unavailable?: string[] };
+  // Set only for a build whose walking Speed the server derives.
+  speed?: DerivedValue;
+  // Why Strength and Dexterity tests are unavailable in the worn armor.
+  untrained_armor?: string;
   hp: DerivedValue;
   max_hp: DerivedValue;
   defenses: Record<string, DerivedValue>;
@@ -509,6 +514,41 @@ export interface BuildWorldRequest {
   character_profile: CharacterProfile;
   rules_mode?: string;
   spawn_package?: CharacterSpawnPackage;
+  // Takes the saved creation trinket roll; omit it to take none.
+  trinket?: CreationTrinketSelection;
+}
+
+export interface CreationTrinketSelection {
+  roll_id: string;
+  expected_revision: string;
+  choice?: string;
+}
+
+export interface TrinketReceipt {
+  rules_version: string;
+  die: number;
+  printed: string;
+  id: string;
+  description: string;
+  size: string;
+  choices?: string[];
+  choice?: string;
+  source_ids: string[];
+}
+
+export interface CreationTrinketRoll {
+  roll_id: string;
+  expected_revision: string;
+  receipt: TrinketReceipt;
+}
+
+export interface CreationTrinketOffer {
+  rules_version: string;
+  can_roll: boolean;
+  reason?: string;
+  expected_revision: string;
+  roll?: CreationTrinketRoll;
+  source_ids: string[];
 }
 
 export interface BuildWorldResponse {
@@ -798,6 +838,7 @@ export interface AdvancementReceipt { rules_version: string; kind: string; choic
 export interface EquipmentReceipt {
  rules_version: string; kind: string; item_id: string; equipment: string;
  equipped_before: boolean; equipped_after: boolean; ac_before: number; ac_after: number;
+ speed_before?: number; speed_after?: number;
  time_before: number; time_after: number; expired?: Concentration;
  source_ids: string[];
 }

@@ -55,6 +55,9 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if err != nil {
 		reason = err.Error()
 	}
+	if reason == "" {
+		reason = untrainedArmorReason(pc, intent)
+	}
 	if reason != "" {
 		result.Preview.Available = false
 		result.Preview.Reason = reason
@@ -73,6 +76,28 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 	}
 	return result, nil
+}
+
+// untrainedArmorReason names why the worn armor leaves intent's Strength or
+// Dexterity D20 Test unsupported, or returns "". Starting an encounter rolls
+// Initiative, a Dexterity check; a fall rolls one only with its entry check.
+func untrainedArmorReason(pc domain.PlayerCharacter, intent ActionIntent) string {
+	ability := intent.Ability
+	if intent.Skill != "" {
+		ability, _ = srd521.AbilityForSkill(intent.Skill)
+	}
+	switch intent.Kind {
+	case combat.EncounterStart:
+		ability = "dexterity"
+	case srd521.AbilityCheck, srd521.SavingThrow, srd521.FallResolve:
+	default:
+		return ""
+	}
+	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	if err != nil {
+		return ""
+	}
+	return sheet.UntrainedArmorBlocks(ability)
 }
 
 // conditionReason names why the actor's conditions forbid intent; that reason
@@ -178,7 +203,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	case combat.EncounterStart, combat.EncounterReact:
 		base.Kind = srd521.MartialAttack
 		if intent.Kind == combat.EncounterStart && intent.EntryID == "" {
-			if sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil && sheet.Spellcasting != nil {
+			if sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil && (sheet.Spellcasting != nil || srd521.IsBarbarianFixture(sheet)) {
 				base = ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "wisdom"}
 			}
 		}
@@ -454,6 +479,12 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return unavailable("An encounter is already active.")
 		}
 		p.Options = []string{"Two-actor encounter; tied initiative: player first. Confirm to roll initiative."}
+		if sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil && sheet.Speed != nil {
+			p.Options = append(p.Options, fmt.Sprintf("Your walking Speed is %d feet; it is your movement each turn.", sheet.Speed.Value))
+			if srd521.IsBarbarianFixture(sheet) {
+				p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/barbarian/fast-movement")
+			}
+		}
 		for _, target := range result.Targets {
 			if target.Bandit != nil {
 				m, _, err := target.Bandit.Record()
@@ -588,7 +619,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 		if intent.Kind == combat.EncounterDash {
 			p.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}
-			p.Options = []string{"Dash adds 30 feet of movement this turn."}
+			p.Options = []string{fmt.Sprintf("Dash adds %d feet of movement this turn.", encounter.BaseSpeed())}
 		}
 		if intent.Kind == combat.EncounterStand {
 			p.Costs = []ActionCost{{ResourceID: "movement-feet", Amount: encounter.StandCost()}}

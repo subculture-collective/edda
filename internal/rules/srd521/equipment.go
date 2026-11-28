@@ -16,18 +16,21 @@ func HeavyArmorTraining(b *Build) bool {
 // EquipmentReceipt records the authoritative build change and elapsed campaign time.
 // Source-derived values are adapted from SRD 5.2.1 p. 92; see Attribution.
 type EquipmentReceipt struct {
-	RulesVersion   string         `json:"rules_version"`
-	Kind           string         `json:"kind"`
-	ItemID         string         `json:"item_id"`
-	Equipment      string         `json:"equipment"`
-	EquippedBefore bool           `json:"equipped_before"`
-	EquippedAfter  bool           `json:"equipped_after"`
-	ACBefore       int            `json:"ac_before"`
-	ACAfter        int            `json:"ac_after"`
-	TimeBefore     int            `json:"time_before"`
-	TimeAfter      int            `json:"time_after"`
-	Expired        *Concentration `json:"expired,omitempty"`
-	SourceIDs      []string       `json:"source_ids"`
+	RulesVersion   string `json:"rules_version"`
+	Kind           string `json:"kind"`
+	ItemID         string `json:"item_id"`
+	Equipment      string `json:"equipment"`
+	EquippedBefore bool   `json:"equipped_before"`
+	EquippedAfter  bool   `json:"equipped_after"`
+	ACBefore       int    `json:"ac_before"`
+	ACAfter        int    `json:"ac_after"`
+	// SpeedBefore and SpeedAfter are set when the sheet derives a Speed.
+	SpeedBefore int            `json:"speed_before,omitempty"`
+	SpeedAfter  int            `json:"speed_after,omitempty"`
+	TimeBefore  int            `json:"time_before"`
+	TimeAfter   int            `json:"time_after"`
+	Expired     *Concentration `json:"expired,omitempty"`
+	SourceIDs   []string       `json:"source_ids"`
 }
 
 // ChangeEquipment mutates only a detached supported build. Inventory/hand
@@ -36,10 +39,16 @@ func ChangeEquipment(b *Build, kind, item string, equipped bool, now int) (*Equi
 	if b == nil || !IsEquipment(kind) || now < 0 || equipped == (kind == EquipmentEquip) || (item != "chain-mail" && item != "shield") {
 		return nil, fmt.Errorf("unavailable equipment change")
 	}
-	if b.Class != "fighter" && b.Class != "cleric" {
+	// Taking armor off needs no training, so the isolated Barbarian can remove
+	// its chain mail. It can't put anything on.
+	doffing := b.Class == "barbarian" && b.Barbarian != nil && kind == EquipmentRemove && item == "chain-mail"
+	if b.Class == "barbarian" && !doffing {
+		return nil, fmt.Errorf("%s", barbarianDonReason)
+	}
+	if b.Class != "fighter" && b.Class != "cleric" && !doffing {
 		return nil, fmt.Errorf("unsupported armor training")
 	}
-	if item == "chain-mail" && (!HeavyArmorTraining(b) || b.Abilities["strength"] < 13) {
+	if item == "chain-mail" && !doffing && (!HeavyArmorTraining(b) || b.Abilities["strength"] < 13) {
 		return nil, fmt.Errorf("trained chain mail fixture requires Strength 13; reduced-speed armor is unavailable")
 	}
 	if (item == "chain-mail" && (b.Armor == "chain-mail") != equipped) || (item == "shield" && b.Shield != equipped) {

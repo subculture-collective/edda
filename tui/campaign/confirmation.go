@@ -16,6 +16,9 @@ import (
 // confirmationFooterRows are the line above the buttons and the buttons.
 const confirmationFooterRows = 2
 
+// trinketUnavailable explains why this setup offers no creation trinket roll.
+const trinketUnavailable = "SRD trinket roll: unavailable here. This setup creates characters without SRD 5.2.1 rules; roll the optional trinket in the web app's Crunch setup."
+
 // ConfirmationModel shows campaign + character details for final review.
 type ConfirmationModel struct {
 	name             string
@@ -158,6 +161,8 @@ func (m ConfirmationModel) details() string {
 	b.WriteString(styles.Body.Render(fmt.Sprintf("Concept: %s", m.characterProfile.Concept)))
 	b.WriteString("\n")
 	b.WriteString(styles.Body.Render(fmt.Sprintf("Background: %s", m.characterProfile.Background)))
+	b.WriteString("\n\n")
+	b.WriteString(styles.Muted.Render(trinketUnavailable))
 	return b.String()
 }
 

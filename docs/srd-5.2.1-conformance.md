@@ -34,6 +34,12 @@ Coverage identifiers and notes are Edda additions. The repository's software
 license does not replace the source material's CC-BY-4.0 license. Future imported
 excerpts or fixtures must retain this source notice and identify changes.
 
+Since #2093 the repository includes one source excerpt: the 100 Trinkets row
+descriptions from PDF pp. 26–27, in
+[`trinkets.json`](../internal/rules/srd521/trinkets.json). The file keeps the
+attribution above. Edda removed line breaks and line-end hyphenation and added
+row IDs.
+
 ## Reproduce the pin
 
 From the repository root, download the original PDF to a new temporary directory

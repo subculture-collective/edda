@@ -1,6 +1,7 @@
 import { ActionSurgeReceipt } from '../character/ActionSurgeReceipt';
 import { TacticalReceipt, type TacticalMindReceipt } from '../character/TacticalReceipt';
 import { EquipmentReceipt } from '../character/EquipmentReceipt';
+import { TrinketReceipt } from '../character/TrinketReceipt';
 import { AdvancementReceipt } from '../character/AdvancementReceipt';
 import type { ResolutionEvent, StateChange } from '../../api/types';
 import { cn } from '../../lib/cn';
@@ -150,6 +151,7 @@ export function ResolutionEventBadge({ event }: { readonly event: ResolutionEven
   if (event.type === 'srd_door' && event.details.receipt) return <DoorReceipt receipt={event.details.receipt as import('../../api/types').DoorReceipt} />;
   if (event.type === 'srd_travel' && event.details.receipt) return <TravelReceipt receipt={event.details.receipt as import('../../api/types').TravelReceipt} />;
   if (event.type === 'srd_death_save' && event.details.receipt) return <ZeroHPReceipt receipt={event.details.receipt as import('../../api/types').ZeroHPReceipt} />;
+  if (event.type === 'srd_trinket' && event.details.receipt) return <TrinketReceipt receipt={event.details.receipt as import('../../api/types').TrinketReceipt} />;
   if (event.type === 'srd_equipment' && event.details.receipt) return <EquipmentReceipt receipt={event.details.receipt as import('../../api/types').EquipmentReceipt} />;
   if (event.type === 'srd_consumable' && event.details.receipt) return <HealingReceipt receipt={event.details.receipt as import('../../api/types').HealingReceipt} />;
   if (event.type === 'srd_attack' && event.details.receipt) return <AttackReceipt receipt={event.details.receipt as import('../../api/types').AttackReceipt} />;

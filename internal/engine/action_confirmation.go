@@ -237,7 +237,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		// The encounter takes ownership of the conditions saved outside it (for
 		// example Prone after a fall) until the encounter completes.
 		conditions := game.ReadConditions(pc.Stats)
-		encounter, err = combat.NewEncounter(combat.EncounterActor{ID: pc.ID, Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Conditions: conditions}, foe, sheet.Defenses["initiative"].Value, dice)
+		// A derived Speed, such as Fast Movement's, becomes the turn's movement.
+		encounter, err = combat.NewEncounter(combat.EncounterActor{ID: pc.ID, Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Speed: sheet.WalkingSpeed(), Conditions: conditions}, foe, sheet.Defenses["initiative"].Value, dice)
 		if err != nil {
 			return nil, err
 		}
@@ -432,6 +433,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = equipment, "srd_equipment", equipment.Equipment
 		narrative = fmt.Sprintf("%s %s saved; AC %d to %d; campaign time advanced %d seconds.", request.Intent.Kind, equipment.Equipment, equipment.ACBefore, equipment.ACAfter, equipment.TimeAfter-equipment.TimeBefore)
+		if equipment.SpeedAfter != 0 {
+			narrative += fmt.Sprintf(" Speed %d to %d feet.", equipment.SpeedBefore, equipment.SpeedAfter)
+		}
 		if equipment.Expired != nil {
 			narrative += " " + srd521.ConcentrationLabel(equipment.Expired.Spell) + " expired."
 		}

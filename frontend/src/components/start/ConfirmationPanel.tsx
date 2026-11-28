@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 export interface CampaignProfileSummary {
   readonly genre: string;
   readonly tone: string;
@@ -31,6 +33,8 @@ export interface ConfirmationPanelProps {
   readonly backLabel?: string;
   readonly canBegin?: boolean;
   readonly incompleteMessage?: string | null;
+  // Optional creation choices, shown above the begin button.
+  readonly children?: ReactNode;
 }
 
 interface SummaryRowProps {
@@ -78,6 +82,7 @@ export function ConfirmationPanel({
   backLabel = 'Back',
   canBegin = true,
   incompleteMessage = null,
+  children,
 }: ConfirmationPanelProps) {
   return (
     <div className="deco-corners deco-pattern game-hud-panel game-hud-panel-setup space-y-6 border-2 border-sapphire/30 bg-charcoal p-6">
@@ -122,6 +127,8 @@ export function ConfirmationPanel({
           </dl>
         </section>
       </div>
+
+      {children}
 
       {errorMessage ? (
         <div className="border border-ruby/40 bg-ruby/10 px-4 py-3 text-sm text-ruby">

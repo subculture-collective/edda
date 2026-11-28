@@ -149,6 +149,7 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 	receipt.ItemID = id.String()
 	receipt.ACBefore = before.Defenses["armor-class"].Value
 	receipt.ACAfter = after.Defenses["armor-class"].Value
+	receipt.SpeedBefore, receipt.SpeedAfter = before.WalkingSpeed(), after.WalkingSpeed()
 	encoded, err := json.Marshal([]any{p.ExpectedRevision, items, now, intent})
 	if err != nil {
 		return nil, err
@@ -161,6 +162,9 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 	p.CostStatus = "fixture-only"
 	p.Costs = []ActionCost{{ResourceID: "campaign-seconds", Amount: receipt.TimeAfter - now}}
 	p.Options = []string{fmt.Sprintf("%s %s; AC %d to %d; %d seconds of uninterrupted downtime. Shield: one Utilize action, accounted as six seconds outside combat.", intent.Kind, key, receipt.ACBefore, receipt.ACAfter, receipt.TimeAfter-now)}
+	if receipt.SpeedAfter != 0 {
+		p.Options = append(p.Options, fmt.Sprintf("Speed %d to %d feet.", receipt.SpeedBefore, receipt.SpeedAfter))
+	}
 	p.SourceIDs = receipt.SourceIDs
 	return r, nil
 }

@@ -21,6 +21,7 @@ export const test = base.extend<{ game: { sockets: WebSocketRoute[]; actions: st
       else if (path === '/me/llm-provider') body = { owner: false, ready: true, can_save: true, providers: ['claude', 'openrouter', 'openai'], saved: { provider: 'claude', model: 'claude-sonnet-5-5', key_hint: '4242', updated_at: timestamp } };
       else if (path === '/campaigns') body = campaignList();
       else if (path === '/campaigns/start/name') body = { name: 'Adventure alpha' };
+      else if (path === '/campaigns/start/trinket') body = { rules_version: 'srd-5.2.1', can_roll: true, expected_revision: 'trinket-offer-fixture', source_ids: [] };
       else if (path === '/campaigns/start/world') {
         created = true;
         body = { campaign: campaign(), opening_scene: { narrative: 'A lantern lights the road.', choices: ['Follow the light'] } };
