@@ -22,6 +22,8 @@ type Concentration struct {
 	SpellLabel string `json:"spell_label,omitempty"`
 	StartedAt  int    `json:"started_at"`
 	ExpiresAt  int    `json:"expires_at"`
+	// SpiritGuardians holds that spell's committed operands and designation.
+	SpiritGuardians *SpiritGuardiansEffect `json:"spirit_guardians,omitempty"`
 }
 
 // EffectReceipt is a public, saved account of timing, costs and required checks.
@@ -60,8 +62,12 @@ func Lifecycle(b *Build, sheet *CharacterSheet, kind, entry, actionID string, no
 	if b == nil || b.Class != "cleric" || b.Casting == nil || sheet == nil || sheet.Spellcasting == nil || sheet.HP.Value <= 0 || now < 0 {
 		return nil, fmt.Errorf("conscious supported caster and campaign clock required")
 	}
+	// The Spirit Guardians fixture has no rest, preparation or other casting.
+	if IsSpiritGuardiansFixture(sheet) && kind != EndConcentration && kind != WaitMinute {
+		return nil, fmt.Errorf("unsupported action for the isolated Spirit Guardians fixture")
+	}
 	c := b.Casting
-	r := &EffectReceipt{RulesVersion: "srd-5.2.1", Kind: kind, Before: c.Concentration, TimeBefore: now, TimeAfter: now, SlotsBefore: c.Slots, SlotsAfter: c.Slots, HPBefore: sheet.HP.Value, HPAfter: sheet.HP.Value, HitDiceBefore: b.HitDice, HitDiceAfter: b.HitDice, SourceIDs: []string{prefix + "rules-glossary/concentration"}}
+	r := &EffectReceipt{RulesVersion: "srd-5.2.1", Kind: kind, Before: c.Concentration, TimeBefore: now, TimeAfter: now, SlotsBefore: c.SlotsLeft(), SlotsAfter: c.SlotsLeft(), HPBefore: sheet.HP.Value, HPAfter: sheet.HP.Value, HitDiceBefore: b.HitDice, HitDiceAfter: b.HitDice, SourceIDs: []string{prefix + "rules-glossary/concentration"}}
 	switch kind {
 	case SpellCast:
 		if entry != "shield-of-faith" || !c.ShieldPrepared || !c.Focus || !c.Verbal || !c.Somatic || c.Slots <= 0 || actionID == "" {
@@ -125,7 +131,7 @@ func Lifecycle(b *Build, sheet *CharacterSheet, kind, entry, actionID string, no
 		c.Concentration = nil
 	}
 	r.After = c.Concentration
-	r.SlotsAfter = c.Slots
+	r.SlotsAfter = c.SlotsLeft()
 	r.HitDiceAfter = b.HitDice
 	return r, nil
 }

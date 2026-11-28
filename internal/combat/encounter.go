@@ -53,7 +53,10 @@ type TurnBudget struct {
 	SpellSlotSpent bool `json:"spell_slot_spent,omitempty"`
 	Action         bool `json:"action"`
 	BonusAction    bool `json:"bonus_action"`
-	Movement       int  `json:"movement"`
+	// Movement is what remains at the actor's unprojected Speed.
+	Movement int `json:"movement"`
+	// Moved is the distance in feet stepped this turn.
+	Moved int `json:"moved,omitempty"`
 }
 
 // Encounter is the supported two-actor fixture, separate from legacy combat.
@@ -72,9 +75,13 @@ type Encounter struct {
 	Budget    TurnBudget            `json:"budget"`
 	// Delayed holds the durable damage events waiting for a turn to end.
 	Delayed []srd521.DelayedDamage `json:"delayed,omitempty"`
+	// Emanation is the active Spirit Guardians, if any.
+	Emanation *Emanation `json:"emanation,omitempty"`
 
 	// clock and clockRound are set by SetClock and never saved.
 	clock, clockRound int
+	// onStep observes approach steps and is never saved.
+	onStep func() error
 }
 
 // NewEncounter rolls the ordinary fixture's initiative without model input.
@@ -145,6 +152,14 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		e.Active().Prone = false
 	case EncounterMove, EncounterApproach, EncounterRetreat:
 		cost := e.MoveCost()
+		// The step is paid at the Speed in force in the space being left.
+		halved, err := e.Halved(actor)
+		if err != nil {
+			return err
+		}
+		if left := srd521.SwitchingMovementLeft(e.Budget.Movement, e.BaseSpeed(), halved); halved && left < cost {
+			return fmt.Errorf("Inside Spirit Guardians, Speed is %d: %d feet of movement are left this turn, and this step needs %d.", srd521.HalvedSpeed(e.BaseSpeed()), max(0, left), cost)
+		}
 		if e.Budget.Movement < cost {
 			if e.Active().Prone {
 				return fmt.Errorf("Crawling 5 feet while Prone costs %d feet of movement; stand up or end your turn.", cost)
@@ -162,6 +177,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 			e.Space = &space
 		}
 		e.Budget.Movement -= cost
+		e.Budget.Moved += 5
 	case EncounterEndTurn:
 	default:
 		return fmt.Errorf("unsupported encounter action")
@@ -181,10 +197,15 @@ func (e *Encounter) Approach(within int) (int, bool, error) {
 		return 0, false, err
 	}
 	start := *e.Space.DistanceFeet
-	for *e.Space.DistanceFeet > within {
+	for e.Status == "active" && *e.Space.DistanceFeet > within {
 		// A blocked path, an unseen target or spent movement ends the approach.
 		if e.Spend(e.Active().ID, EncounterApproach) != nil {
 			break
+		}
+		if e.onStep != nil {
+			if err := e.onStep(); err != nil {
+				return 0, false, err
+			}
 		}
 	}
 	return start - *e.Space.DistanceFeet, *e.Space.DistanceFeet <= within, nil

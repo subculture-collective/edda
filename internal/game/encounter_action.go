@@ -286,6 +286,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		if err != nil {
 			return nil, err
 		}
+		result.encounterMembers = members
 		var member *MartialTarget
 		for i := range members {
 			for _, actor := range encounter.Actors {
@@ -312,6 +313,12 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 		if member != nil && (encounter.Space == nil || encounter.Space.Revision != member.Space.Revision) {
 			encounter.Space = &member.Space
+		}
+		// The Emanation follows the caster's saved concentration; its
+		// membership is part of the stale-preview check.
+		encounter.SetClock(result.Clock)
+		if err := RefreshEmanation(ctx, database, campaign.ID, encounter, result.Clock); err != nil {
+			return nil, err
 		}
 		// Include membership, current HP and new rulings in stale-preview detection.
 		encoded, err := json.Marshal([]any{p.ExpectedRevision, encounter, members})
@@ -356,6 +363,12 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		if err := applyAcidArrowTarget(ctx, database, campaign, pc, result, encounter, lock); err != nil {
 			return nil, err
 		}
+		if !p.Available {
+			return result, nil
+		}
+	}
+	if IsSpiritGuardiansCast(intent) {
+		applySpiritGuardiansCast(pc, result, encounter)
 		if !p.Available {
 			return result, nil
 		}
@@ -495,6 +508,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 		p.Costs = []ActionCost{}
 		p.CostStatus = "encounter"
+		forecastCarriedEmanation(p, pc.Stats, result.Targets, result.Clock)
 		return result, nil
 	}
 	if !active {
@@ -522,7 +536,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			p.Modifier = nil
 			p.Targets = []ActionTarget{}
 			p.Costs = []ActionCost{}
-			return result, nil
+			return result, forecastEmanation(ctx, database, result, encounter, intent)
 		}
 		if intent.EntryID != trigger.WeaponID.String() {
 			return unavailable("The trigger requires its prepared equipped longsword.")
@@ -535,7 +549,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 		p.Costs = []ActionCost{{ResourceID: "reaction", Amount: 1}}
 		p.Options, p.SourceIDs = withAttackDisadvantage(encounter, p.Options, p.SourceIDs)
-		return result, nil
+		return result, forecastEmanation(ctx, database, result, encounter, intent)
 	}
 	if intent.Kind == combat.EncounterReact || intent.Kind == combat.EncounterDecline {
 		return unavailable("No eligible reaction is pending.")
@@ -668,9 +682,41 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 	}
 
+	if err := forecastEmanation(ctx, database, result, encounter, intent); err != nil {
+		return nil, err
+	}
+	if !p.Available {
+		return result, nil
+	}
+
 	p.CostStatus = "encounter"
 	p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/combat/initiative", "srd-5.2.1:content/combat/your-turn")
 	return result, nil
+}
+
+// forecastEmanation previews the Spirit Guardians saves and halved movement of
+// one confirmed encounter action.
+func forecastEmanation(ctx context.Context, database statedb.DBTX, result *StoredAction, encounter *combat.Encounter, intent ActionIntent) error {
+	if encounter.Emanation == nil {
+		return nil
+	}
+	forecast := emanationForecast{database: database, members: result.encounterMembers, preview: result.Preview}
+	switch intent.Kind {
+	case combat.EncounterMove, combat.EncounterApproach, combat.EncounterRetreat:
+		return forecast.casterStep(ctx, encounter, intent)
+	case combat.EncounterEndTurn:
+		turn := npcTurn(encounter)
+		if turn.Emanation == nil {
+			result.Preview.Options = append(result.Preview.Options, "Spirit Guardians ends before the next turn: no save and no halved Speed after it.")
+			return nil
+		}
+		return forecast.creatureTurn(ctx, turn, npcMovement)
+	case combat.EncounterReact, combat.EncounterDecline:
+		turn := forecastCopy(encounter)
+		turn.Reaction.Pending = nil
+		return forecast.creatureTurn(ctx, turn, withdrawal)
+	}
+	return nil
 }
 
 // longestRange is the farthest normal range among a stat block's attacks.
@@ -741,6 +787,8 @@ func npcTurn(encounter *combat.Encounter) *combat.Encounter {
 		reaction := *encounter.Reaction
 		turn.Reaction = &reaction
 	}
+	turn.Emanation = encounter.Emanation.Clone()
 	turn.Advance()
+	turn.ExpireEmanation()
 	return &turn
 }

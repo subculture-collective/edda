@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 
@@ -38,7 +39,7 @@ func playerArmorClass(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.U
 // transaction. Both HP effects and dice receipts commit with the turn cursor.
 // It appends to effectsAfter, for each effect it returns, the number (from 1)
 // of the attack that caused it.
-func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, dice srd521.Dice, effectsAfter *[]int) ([]*srd521.AttackReceipt, []*srd521.EffectReceipt, error) {
+func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, dice srd521.Dice, effectsAfter *[]int, emanation *emanationRun) ([]*srd521.AttackReceipt, []*srd521.EffectReceipt, error) {
 	receipts := []*srd521.AttackReceipt{}
 	effects := []*srd521.EffectReceipt{}
 	if encounter.Status != "active" || encounter.Active().Player || encounter.Reaction.Pending != nil {
@@ -52,16 +53,27 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	if err := encounter.Space.Validate(); err != nil {
 		return nil, nil, ErrActionRefresh
 	}
+	// Each approach step resolves a Spirit Guardians entry where it happens,
+	// before the next step is paid.
+	emanation.noteSpeed(encounter)
+	// A failed save write is reported as itself, not as a stale preview.
+	var stepErr error
+	encounter.OnApproachStep(func() error {
+		stepErr = emanation.stepped(ctx, encounter, srd521.TriggerCreatureEnters)
+		return stepErr
+	})
+	defer encounter.OnApproachStep(nil)
 	var bandit *srd521.BanditProfile
 	if encounter.Bandit != nil {
 		// Beyond Light Crossbow range the Bandit walks first; it then uses the
 		// weapon legal at the distance, or takes its turn without attacking.
 		var err error
 		if _, bandit, err = encounter.BanditTurn(); err != nil {
-			return nil, nil, ErrActionRefresh
-		} else if bandit == nil {
-			encounter.Advance()
+			return nil, nil, cmp.Or(stepErr, ErrActionRefresh)
+		} else if encounter.Status != "active" {
 			return receipts, effects, nil
+		} else if bandit == nil {
+			return receipts, effects, emanation.endTurn(ctx, encounter)
 		}
 	} else if encounter.Beast != nil {
 		// Out of reach, the Beast first uses its movement to approach. If it
@@ -71,18 +83,20 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			return nil, nil, ErrActionRefresh
 		}
 		if _, _, err := encounter.Approach(5); err != nil {
-			return nil, nil, ErrActionRefresh
+			return nil, nil, cmp.Or(stepErr, ErrActionRefresh)
+		}
+		// A save on the way can defeat the Beast.
+		if encounter.Status != "active" {
+			return receipts, effects, nil
 		}
 		if encounter.Space.Melee() != nil {
-			encounter.Advance()
-			return receipts, effects, nil
+			return receipts, effects, emanation.endTurn(ctx, encounter)
 		}
 		if err := combat.BeastAttack(encounter.Beast, encounter.Space); err != nil {
 			return nil, nil, ErrActionRefresh
 		}
 	} else if err := encounter.Space.Melee(); err != nil {
-		encounter.Advance()
-		return receipts, effects, nil
+		return receipts, effects, emanation.endTurn(ctx, encounter)
 	}
 	npc := encounter.Active()
 	// One Action covers the whole configured action, including Multiattack.
@@ -163,6 +177,12 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		}
 		attack.ZeroHP = damage.ZeroHP
 		receipts = append(receipts, attack)
+		// Damage can end the caster's concentration, and with it the Emanation.
+		if encounter.Emanation != nil {
+			if err := emanation.refresh(ctx, encounter); err != nil {
+				return nil, nil, err
+			}
+		}
 	}
 	if encounter.Status == "active" && encounter.NPCTactic == "withdraw" && encounter.Space.Cover == "none" && *encounter.Space.DistanceFeet == 5 {
 		// A voluntary step from five to ten feet is this fixture's one supported
@@ -175,13 +195,12 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		// An Incapacitated player has no Reaction to take.
 		if err == nil && encounter.Reaction.Available && !player.IsIncapacitated() {
 			encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: npc.ID, WeaponID: weapon, SpaceRevision: encounter.Space.Revision}
+			emanation.recordSpeed(encounter)
 			return receipts, effects, nil
 		}
-		finishWithdrawal(encounter)
-		return receipts, effects, nil
+		return receipts, effects, emanation.finishWithdrawal(ctx, encounter)
 	}
-	encounter.Advance()
-	return receipts, effects, nil
+	return receipts, effects, emanation.endTurn(ctx, encounter)
 }
 
 // npcTurnNarrative describes each NPC attack, then the Concentration saves it
@@ -213,19 +232,4 @@ func npcTurnNarrative(attacks []*srd521.AttackReceipt, effects []*srd521.EffectR
 		}
 	}
 	return narrative
-}
-
-// finishWithdrawal consumes the pending NPC movement once, then returns control
-// to the player. A changed/unclear path cancels the step rather than guessing.
-func finishWithdrawal(encounter *combat.Encounter) {
-	encounter.Reaction.Pending = nil
-	if encounter.Status != "active" {
-		return
-	}
-	if err := encounter.Spend(encounter.Active().ID, combat.EncounterRetreat); err != nil {
-		// Retaining position is safe when a new scene ruling blocks the path.
-		encounter.Advance()
-		return
-	}
-	encounter.Advance()
 }

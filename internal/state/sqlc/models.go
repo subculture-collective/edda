@@ -125,6 +125,17 @@ type EconomicSystem struct {
 	PlayerKnown bool
 }
 
+type EmanationSafe struct {
+	CastID       pgtype.UUID
+	CreatureID   pgtype.UUID
+	EncounterID  pgtype.UUID
+	TurnSequence int32
+	Round        int32
+	TurnOwnerID  pgtype.UUID
+	ActionID     pgtype.UUID
+	Record       []byte
+}
+
 type EntityRelationship struct {
 	ID               pgtype.UUID
 	CampaignID       pgtype.UUID

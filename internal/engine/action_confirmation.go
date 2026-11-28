@@ -104,9 +104,18 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	// recipient is validated here, before any write.
 	isBless := request.Intent.Kind == srd521.SpellCast && request.Intent.EntryID == srd521.BlessSpell
 	var recipients []string
+	isGuardians := game.IsSpiritGuardiansCast(request.Intent)
+	var designated []string
 	if isBless {
 		var ok bool
 		if recipients, ok = prepared.BlessRecipients(request.TargetIDs); !ok || request.TargetID != uuid.Nil {
+			return nil, ErrActionRefresh
+		}
+	} else if isGuardians {
+		// The designation is zero or more of the offered known creatures,
+		// chosen only with this cast.
+		var ok bool
+		if designated, ok = prepared.Designations(request.TargetIDs); !ok || request.TargetID != uuid.Nil {
 			return nil, ErrActionRefresh
 		}
 	} else if len(request.TargetIDs) != 0 {
@@ -183,12 +192,19 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 
 	}
+	emanation := &emanationRun{tx: tx, campaignID: campaignID, actionID: request.ActionID, dice: dice}
 	initialRound, initialTurn := 0, 0
 	if encounter != nil {
 		initialRound, initialTurn = encounter.Round, encounter.Turn
 		encounter.SetClock(prepared.Clock)
 	}
 	startedActive := encounter != nil && encounter.Status == "active"
+	// The caster's own step moves the Emanation with it.
+	if encounter != nil && (request.Intent.Kind == combat.EncounterMove || request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat) {
+		if err := emanation.stepped(ctx, encounter, srd521.TriggerEmanationMoved); err != nil {
+			return nil, err
+		}
+	}
 	if request.Intent.Kind == combat.EncounterStart {
 		var target *game.MartialTarget
 		for i := range prepared.Targets {
@@ -234,6 +250,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		encounter.Beast = target.Beast
 		encounter.Space = &target.Space
 		encounter.NPCTactic = target.Tactic
+		// A Spirit Guardians still held from an earlier encounter applies to
+		// this one; starting inside it is not an entry.
+		if err := game.RefreshEmanation(ctx, tx, campaignID, encounter, prepared.Clock); err != nil {
+			return nil, err
+		}
 		label = "Initiative"
 		tool = "srd_encounter"
 		narrative = "Initiative rolled for the two-actor encounter."
@@ -304,7 +325,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrative = fmt.Sprintf("Stood up from Prone; %d feet of movement remain.", encounter.Budget.Movement)
 		}
 		if request.Intent.Kind == combat.EncounterEndTurn {
-			encounter.Advance()
+			if err := emanation.endTurn(ctx, encounter); err != nil {
+				return nil, err
+			}
 			narrative = "Player turn ended."
 		}
 	} else if request.Intent.Kind == srd521.ActionSurge {
@@ -368,7 +391,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		narrative = fmt.Sprintf("Longsword attack against %s: %s (total %d), %d slashing damage. One fixture Attack action recorded; mastery is not implemented.", target.Name, attack.Outcome, attack.Total, attack.Damage)
 		if request.Intent.Kind == combat.EncounterReact {
 			narrative = fmt.Sprintf("Opportunity attack against %s: %s (total %d), %d slashing damage. One reaction spent; it recovers at the start of your next turn.", target.Name, attack.Outcome, attack.Total, attack.Damage)
-			finishWithdrawal(encounter)
+			if err := emanation.finishWithdrawal(ctx, encounter); err != nil {
+				return nil, err
+			}
 		}
 		if note := attack.RollNote(); note != "" {
 			narrative += " " + note
@@ -377,7 +402,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		tool = "srd_encounter"
 		label = "Decline reaction"
 		narrative = "Opportunity attack declined. No reaction spent; the NPC withdrawal resumes."
-		finishWithdrawal(encounter)
+		if err := emanation.finishWithdrawal(ctx, encounter); err != nil {
+			return nil, err
+		}
 	} else if srd521.IsEquipment(request.Intent.Kind) {
 		if prepared.Equipment == nil || prepared.Build == nil {
 			return nil, ErrActionRefresh
@@ -528,6 +555,26 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = effect, "srd_effect", "Bless"
 		narrative = fmt.Sprintf("%s Slots %d to %d.", effect.Reason, effect.SlotsBefore, effect.SlotsAfter)
+	} else if isGuardians {
+		var envelope struct {
+			Build srd521.Build `json:"srd521"`
+		}
+		if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
+			return nil, err
+		}
+		cast := srd521.SpiritGuardiansInput{ActionID: request.ActionID.String(), CasterID: pc.ID.String(), SlotLevel: request.Intent.SlotLevel, Designated: designated, Now: prepared.Clock}
+		for _, id := range request.TargetIDs {
+			cast.DesignatedIDs = append(cast.DesignatedIDs, id.String())
+		}
+		effect, err := srd521.CastSpiritGuardians(&envelope.Build, sheet, cast)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, pc.HP); err != nil {
+			return nil, err
+		}
+		receipt, tool, label = effect, "srd_effect", "Spirit Guardians"
+		narrative = fmt.Sprintf("%s Level %d slots %d to %d.", effect.Reason, request.Intent.SlotLevel, effect.SlotsBefore, effect.SlotsAfter)
 	} else if srd521.IsLifecycle(request.Intent.Kind) || (request.Intent.Kind == srd521.SpellCast && request.Intent.EntryID == "shield-of-faith") {
 		var envelope struct {
 			Build srd521.Build `json:"srd521"`
@@ -706,7 +753,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			before = *encounter.Space.DistanceFeet
 		}
 		concentrationAfter := []int{}
-		npcReceipts, concentrationReceipts, err := resolveEncounterNPC(ctx, tx, campaignID, encounter, dice, &concentrationAfter)
+		// The action may have started or ended the Emanation.
+		if err := emanation.refresh(ctx, encounter); err != nil {
+			return nil, err
+		}
+		npcReceipts, concentrationReceipts, err := resolveEncounterNPC(ctx, tx, campaignID, encounter, dice, &concentrationAfter, emanation)
 		if err != nil {
 			return nil, err
 		}
@@ -757,12 +808,18 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				}
 			}
 		}
+		concentrationReceipts = append(concentrationReceipts, emanation.concentration...)
 		payload["npc_receipts"] = npcReceipts
 		payload["concentration_receipts"] = concentrationReceipts
 		payload["concentration_after_attack"] = concentrationAfter
 		// The narrative follows the order of the resolution events: each attack
 		// and its saves, the 0 HP receipts, then an expiry from the clock.
+		narrative += emanation.narrative(false)
+		for _, speed := range emanation.speeds {
+			narrative += " " + speed.Reason
+		}
 		narrative += npcTurnNarrative(npcReceipts, concentrationReceipts, concentrationAfter)
+		narrative += emanation.narrative(true)
 		for _, event := range delayed {
 			narrative += " " + event.Reason
 		}
@@ -796,7 +853,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, err
 			}
 			if c := envelope.Build.Casting; c != nil && c.Concentration != nil && c.Concentration.ExpiresAt <= now {
-				expiry := &srd521.EffectReceipt{RulesVersion: "srd-5.2.1", Kind: "concentration-expired", Reason: srd521.ConcentrationLabel(c.Concentration.Spell) + " expired.", Before: c.Concentration, TimeBefore: prepared.Clock, TimeAfter: now, HPBefore: hp, HPAfter: hp, SlotsBefore: c.Slots, SlotsAfter: c.Slots, HitDiceBefore: envelope.Build.HitDice, HitDiceAfter: envelope.Build.HitDice, SourceIDs: []string{"srd-5.2.1:content/spells/" + c.Concentration.Spell}}
+				expiry := &srd521.EffectReceipt{RulesVersion: "srd-5.2.1", Kind: "concentration-expired", Reason: srd521.ConcentrationLabel(c.Concentration.Spell) + " expired.", Before: c.Concentration, TimeBefore: prepared.Clock, TimeAfter: now, HPBefore: hp, HPAfter: hp, SlotsBefore: c.SlotsLeft(), SlotsAfter: c.SlotsLeft(), HitDiceBefore: envelope.Build.HitDice, HitDiceAfter: envelope.Build.HitDice, SourceIDs: []string{"srd-5.2.1:content/spells/" + c.Concentration.Spell}}
 				c.Concentration = nil
 				if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, hp); err != nil {
 					return nil, err
@@ -805,6 +862,16 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				payload["concentration_receipts"] = concentrationReceipts
 				narrative += " " + expiry.Reason
 			}
+		}
+		// A duration that ended with the round also ends the Emanation.
+		if err := emanation.refresh(ctx, encounter); err != nil {
+			return nil, err
+		}
+		if len(emanation.saves) > 0 {
+			payload["emanation_saves"] = emanation.saves
+		}
+		if len(emanation.speeds) > 0 {
+			payload["emanation_speeds"] = emanation.speeds
 		}
 		if encounter.Reaction.Pending != nil {
 			narrative += " A visible foe is about to leave your reach. Choose an opportunity attack or decline; no reaction has been spent."

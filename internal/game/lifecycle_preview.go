@@ -57,6 +57,10 @@ func prepareLifecycle(ctx context.Context, campaign domain.Campaign, pc domain.P
 		p.CostStatus = "fixture-only"
 		return r, nil
 	}
+	if srd521.IsSpiritGuardiansFixture(sheet) && intent.Kind != srd521.EndConcentration && intent.Kind != srd521.WaitMinute {
+		p.Reason = guardianOnlyReason
+		return r, nil
+	}
 	switch intent.Kind {
 	case srd521.EndConcentration:
 		if intent.EntryID != "" || sheet.Concentration == nil {

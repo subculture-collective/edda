@@ -14,13 +14,15 @@ type CastingBuild struct {
 	Light                    *LightEffect   `json:"light,omitempty"`
 	LastLongRest             *int           `json:"last_long_rest,omitempty"`
 	PendingCast              *PendingCast   `json:"pending_cast,omitempty"`
-	ShieldPrepared           bool           `json:"shield_prepared"`
-	Focus                    bool           `json:"focus"`
-	Choices                  *CasterChoices `json:"choices,omitempty"`
-	Prepared                 bool           `json:"prepared"`
-	Slots                    int            `json:"slots"`
-	Verbal                   bool           `json:"verbal"`
-	Somatic                  bool           `json:"somatic"`
+	// SpiritGuardians is the isolated level 5 or level 7 caster's entitlement.
+	SpiritGuardians *SpiritGuardiansFixture `json:"spirit_guardians,omitempty"`
+	ShieldPrepared  bool                    `json:"shield_prepared"`
+	Focus           bool                    `json:"focus"`
+	Choices         *CasterChoices          `json:"choices,omitempty"`
+	Prepared        bool                    `json:"prepared"`
+	Slots           int                     `json:"slots"`
+	Verbal          bool                    `json:"verbal"`
+	Somatic         bool                    `json:"somatic"`
 }
 
 // Spell is a player-visible supported spell and its casting requirements.
