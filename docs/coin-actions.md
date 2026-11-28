@@ -92,7 +92,9 @@ label, a valuable or its value, or a character's chosen lifestyle.
   valuable.
 - An item whose `srd521_acquisition` names a `crafting_receipt` cannot be sold.
 - A lifestyle the holding cannot cover is rejected, and nothing is recorded.
-- Inclusion in a lifestyle exists only through a GM mark.
+- Inclusion in a lifestyle exists only through a GM mark. While a mark is open
+  for a row, the next purchase of that row is the included one and takes
+  quantity 1. To charge for it, the GM withdraws the mark.
 
 ## Not supported
 
