@@ -82,27 +82,36 @@ func resolvePendingCast(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	return r, nil
 }
 
-// PreviewCounterspell prepares the campaign owner's pending decision for the
+// PreviewCounterspell prepares the acting character's pending decision for the
 // TUI. choice is react or decline.
 func (e *Engine) PreviewCounterspell(ctx context.Context, campaignID uuid.UUID, choice string) (*game.ActionPreview, error) {
 	if e.baseDB == nil {
 		return nil, ErrActionRefresh
 	}
+	none := &game.ActionPreview{Reason: "No casting attempt is pending."}
 	kind := map[string]string{"react": srd521.CounterspellReact, "decline": srd521.CounterspellDecline}[choice]
-	var actorID uuid.UUID
+	if kind == "" {
+		return none, nil
+	}
+	_, actor, err := e.actingSnapshot(ctx, campaignID)
+	if err != nil {
+		return nil, err
+	}
 	var attempt string
-	err := e.baseDB.QueryRow(ctx, `SELECT p.id,p.stats#>>'{srd521,casting,pending_cast,id}' FROM player_characters p JOIN campaigns c ON c.id=p.campaign_id WHERE c.id=$1 AND p.user_id=c.created_by AND p.status='active' AND p.stats#>'{srd521,casting,pending_cast}' IS NOT NULL ORDER BY p.id LIMIT 1`, campaignID).Scan(&actorID, &attempt)
-	if errors.Is(err, pgx.ErrNoRows) || kind == "" {
-		return &game.ActionPreview{Reason: "No casting attempt is pending."}, nil
-	}
-	if err != nil {
+	if err := e.baseDB.QueryRow(ctx, `SELECT COALESCE(stats#>>'{srd521,casting,pending_cast,id}','') FROM player_characters WHERE id=$1 AND campaign_id=$2 AND status='active'`, actor.ID, campaignID).Scan(&attempt); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
-	c, pc, err := game.ReadActionSnapshot(ctx, e.baseDB, campaignID, actorID, uuid.Nil, false)
-	if err != nil {
-		return nil, err
+	if attempt == "" {
+		hint, err := e.otherActorHint(ctx, campaignID, actor.ID, `p.stats#>'{srd521,casting,pending_cast}' IS NOT NULL`, "/counterspell "+choice)
+		if err != nil {
+			return nil, err
+		}
+		if hint != "" {
+			none.Reason = "No casting attempt of this character is pending." + hint
+		}
+		return none, nil
 	}
-	prepared, err := game.PrepareStoredAction(ctx, e.baseDB, c, pc, game.ActionIntent{ActorID: actorID, Kind: kind, EntryID: attempt}, false)
+	prepared, err := e.previewActorAction(ctx, campaignID, game.ActionIntent{Kind: kind, EntryID: attempt})
 	if err != nil {
 		return nil, err
 	}

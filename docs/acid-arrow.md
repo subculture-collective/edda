@@ -73,10 +73,10 @@ Armor Class.
 - **Web.** The fixture's sheet offers Acid Arrow under Spells with slot level 2.
   Preview, choose the target and confirm. The encounter summary lists pending
   damage, and a lost response keeps the same request across a reload.
-- **TUI.** `/acid-arrow` previews on the campaign's one Wizard fixture,
-  `/confirm-acid-arrow` commits and retries with the same action ID, and
-  `/cancel-acid-arrow` drops the preview. The TUI has no command to start an
-  encounter or end its turn.
+- **TUI.** `/acid-arrow` previews for your current character, or for the one
+  [`/as` names](tui-characters.md). `/confirm-acid-arrow` commits and retries
+  with the same action ID, and `/cancel-acid-arrow` drops the preview. The TUI
+  has no command to start an encounter or end its turn.
 
 ## Verification
 

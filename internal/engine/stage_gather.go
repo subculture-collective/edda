@@ -26,6 +26,18 @@ func (e *Engine) gatherStage() Stage {
 			)
 			return fmt.Errorf("gather state: %w", err)
 		}
+		// A pending casting attempt holds free-text turns as it holds every
+		// other action. It is checked first: while it waits, the death save a
+		// character at 0 HP would be told to make is held too.
+		if state.Campaign.RulesVersion == domain.RulesVersionSRD521 && e.baseDB != nil {
+			held, err := game.PendingCastReason(ctx, e.baseDB, tc.CampaignID)
+			if err != nil {
+				return fmt.Errorf("read pending cast: %w", err)
+			}
+			if held != "" {
+				return PlayerCannotActError{Reason: held}
+			}
+		}
 		// An SRD 5.2.1 character that is dead, at 0 HP or Unconscious cannot
 		// act, so no free-text turn reaches the model. The reason replaces the
 		// generic guard below, which refuses SRD campaigns' free-text turns.

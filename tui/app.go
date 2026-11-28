@@ -194,7 +194,7 @@ func NewAppWithEngine(cfg config.Config, campaign statedb.Campaign, ctx context.
 	// Seed the narrative log with a welcome message for the selected campaign.
 	nv.AddEntry(narrative.Entry{
 		Kind: narrative.KindSystem,
-		Text: fmt.Sprintf("Welcome to Edda  ·  Provider: %s · /action-surge: preview level-two Fighter encounter feature · /easy-athletics: Edda Easy Athletics DC 10 fixture · /light: Light cantrip · /detect-magic: Magic Initiate Detect Magic · /fall: resolve a declared fall · /death-save: Death Saving Throw at 0 HP · /coins: coins, charges and trades", cfg.LLM.Provider),
+		Text: fmt.Sprintf("Welcome to Edda  ·  Provider: %s · /action-surge: preview level-two Fighter encounter feature · /easy-athletics: Edda Easy Athletics DC 10 fixture · /light: Light cantrip · /detect-magic: Magic Initiate Detect Magic · /fall: resolve a declared fall · /death-save: Death Saving Throw at 0 HP · /coins: coins, charges and trades · /as <name> <command>: act as a character other than your newest", cfg.LLM.Provider),
 	})
 	if campaign.Name != "" {
 		nv.AddEntry(narrative.Entry{
@@ -280,6 +280,9 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // update handles global key bindings (quit and view switching) and forwards all
 // other messages to the active sub-model.
 func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if model, cmd, handled := a.updateActor(msg); handled {
+		return model, cmd
+	}
 	if cmd, handled := a.updateLight(msg); handled {
 		return a, cmd
 	}

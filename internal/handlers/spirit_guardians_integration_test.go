@@ -339,6 +339,24 @@ func TestIntegrationSpiritGuardiansCastTriggersAndOncePerTurn(t *testing.T) {
 	if p, err := g.engine().PreviewSpiritGuardians(ctx, uuid.New(), guardianIntent(3)); err != nil || p.Available {
 		t.Fatalf("foreign campaign: %+v %v", p, err)
 	}
+	// With a newer character who has no entitlement, the current one is
+	// refused and told how to act as the caster.
+	var newer uuid.UUID
+	g.must(testPool.QueryRow(ctx, `INSERT INTO player_characters(campaign_id,user_id,name,created_at) VALUES($1,$2,'Newcomer',clock_timestamp()) RETURNING id`, g.campaign, testUserID).Scan(&newer))
+	for command, intent := range map[string]game.ActionIntent{
+		"/spirit-guardians 3": guardianIntent(3),
+		"/guardians approach": {Kind: combat.EncounterApproach},
+		"/guardians end-turn": {Kind: combat.EncounterEndTurn},
+		"/guardians decline":  {Kind: combat.EncounterDecline},
+	} {
+		if p, err := g.engine().PreviewSpiritGuardians(ctx, g.campaign, intent); err != nil || p.Available || !strings.HasSuffix(p.Reason, "/as Sera "+command) {
+			t.Fatalf("current character, %s: %+v %v", command, p, err)
+		}
+	}
+	if p, err := g.engine().PreviewSpiritGuardians(engine.WithActor(ctx, g.cleric), g.campaign, guardianIntent(3)); err != nil || !p.Available || p.Intent.ActorID != g.cleric {
+		t.Fatalf("named caster: %+v %v", p, err)
+	}
+	g.exec(`DELETE FROM player_characters WHERE id=$1`, newer)
 
 	// The authorized HTTP adapter refuses client-supplied operands.
 	logger := log.New(io.Discard)

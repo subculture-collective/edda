@@ -27,14 +27,13 @@ func saveConditions(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUI
 	return err
 }
 
-// PreviewFall prepares the declared fall of the campaign owner's character for
-// the TUI. The caller chooses only the water-entry skill: the saved declaration
+// PreviewFall prepares the declared fall of the acting character for the TUI. The caller chooses only the water-entry skill: the saved declaration
 // names the fall and carries its height and landing.
 func (e *Engine) PreviewFall(ctx context.Context, campaignID uuid.UUID, skill string) (*game.ActionPreview, error) {
 	if e.baseDB == nil {
 		return nil, ErrActionRefresh
 	}
-	c, pc, err := e.ownerSnapshot(ctx, campaignID)
+	c, pc, err := e.actingSnapshot(ctx, campaignID)
 	if err != nil {
 		return nil, err
 	}
@@ -49,8 +48,8 @@ func (e *Engine) PreviewFall(ctx context.Context, campaignID uuid.UUID, skill st
 	return prepared.Preview, nil
 }
 
-// PreviewStand prepares standing from a saved Prone condition for the campaign
-// owner's character for the TUI, which plays no encounter turns.
+// PreviewStand prepares standing from a saved Prone condition for the acting
+// character for the TUI, which plays no encounter turns.
 func (e *Engine) PreviewStand(ctx context.Context, campaignID uuid.UUID) (*game.ActionPreview, error) {
 	if e.baseDB == nil {
 		return nil, ErrActionRefresh
@@ -62,7 +61,7 @@ func (e *Engine) PreviewStand(ctx context.Context, campaignID uuid.UUID) (*game.
 	if encounter != nil && encounter.Status == "active" {
 		return &game.ActionPreview{Reason: "An encounter is active; stand up from the web client on your turn."}, nil
 	}
-	prepared, err := e.previewOwnerAction(ctx, campaignID, game.ActionIntent{Kind: combat.EncounterStand})
+	prepared, err := e.previewActorAction(ctx, campaignID, game.ActionIntent{Kind: combat.EncounterStand})
 	if err != nil {
 		return nil, err
 	}

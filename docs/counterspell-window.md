@@ -46,7 +46,16 @@ one-slotted-spell limit is left open.
 
 While an attempt is pending, every other prepared action in the campaign is
 unavailable, so the clock, turn and participants cannot move under it. A caster
-at 0 HP holds nothing. Free-text narrative turns are outside this hold.
+at 0 HP holds nothing.
+
+A free-text turn waits too. The shared turn path refuses it before the model
+runs and saves nothing, and the web story and the TUI show the reason the other
+actions give. It does not resolve the window: only an explicit react or decline
+does. SRD 5.2.1 campaigns, the only ones that can hold an attempt, already
+refuse every free-text turn with a generic guard. This reason replaces it while
+the attempt is pending, and it also replaces the
+[reason for a character that cannot act](zero-hp.md#free-text-turns), because
+the death save that reason points to is held as well.
 
 The campaign owner records the reactor's choice. This is an Edda adaptation:
 no NPC behaviour chooses for it. Each decision names the attempt ID, so it can
@@ -81,8 +90,10 @@ concentration spell can be suspended here.
   a reload, and the sheet restores the pending attempt.
 - **TUI.** `/counterspell react` or `/counterspell decline` previews,
   `/confirm-counterspell` commits and retries with the same action ID, and
-  `/cancel-counterspell` drops the preview. The attempt stays pending. The TUI
-  has no Cure Wounds command; casts start in the web client.
+  `/cancel-counterspell` drops the preview. The attempt stays pending. If the
+  caster is not your current character, the refusal gives the
+  [`/as` command](tui-characters.md) to use. The TUI has no Cure Wounds command;
+  casts start in the web client.
 
 ## Verification
 

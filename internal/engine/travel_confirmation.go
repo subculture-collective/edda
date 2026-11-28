@@ -13,11 +13,11 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// PreviewTravel prepares one hour of travel at pace for the campaign owner's
-// character for the TUI. The destinations and their route facts come from the
+// PreviewTravel prepares one hour of travel at pace for the acting character
+// for the TUI. The destinations and their route facts come from the
 // preview.
 func (e *Engine) PreviewTravel(ctx context.Context, campaignID uuid.UUID, pace string) (*game.ActionPreview, error) {
-	prepared, err := e.previewOwnerAction(ctx, campaignID, game.ActionIntent{Kind: srd521.TravelHour, EntryID: pace})
+	prepared, err := e.previewActorAction(ctx, campaignID, game.ActionIntent{Kind: srd521.TravelHour, EntryID: pace})
 	if err != nil {
 		return nil, err
 	}

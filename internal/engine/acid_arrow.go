@@ -138,26 +138,8 @@ func settleDelayed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	})
 }
 
-// PreviewAcidArrow prepares the campaign owner's one isolated Wizard fixture
-// for the TUI. With none or several it refuses rather than choosing one.
+// PreviewAcidArrow prepares the acting character's Acid Arrow for the TUI.
 func (e *Engine) PreviewAcidArrow(ctx context.Context, campaignID uuid.UUID) (*game.ActionPreview, error) {
-	if e.baseDB == nil {
-		return nil, ErrActionRefresh
-	}
-	var casters []uuid.UUID
-	if err := e.baseDB.QueryRow(ctx, `SELECT ARRAY(SELECT p.id FROM player_characters p JOIN campaigns c ON c.id=p.campaign_id WHERE c.id=$1 AND p.user_id=c.created_by AND p.status='active' AND p.stats#>>'{srd521,class}'='wizard' ORDER BY p.id)`, campaignID).Scan(&casters); err != nil {
-		return nil, err
-	}
-	if len(casters) != 1 {
-		return &game.ActionPreview{Reason: "Acid Arrow is not available: this campaign needs exactly one isolated Wizard fixture."}, nil
-	}
-	c, pc, err := game.ReadActionSnapshot(ctx, e.baseDB, campaignID, casters[0], uuid.Nil, false)
-	if err != nil {
-		return nil, err
-	}
-	prepared, err := game.PrepareStoredAction(ctx, e.baseDB, c, pc, game.ActionIntent{ActorID: pc.ID, Kind: srd521.SpellCast, EntryID: srd521.AcidArrowSpell, SlotLevel: srd521.AcidArrowSlotLevel}, false)
-	if err != nil {
-		return nil, err
-	}
-	return prepared.Preview, nil
+	return e.previewSpellFixture(ctx, campaignID, game.ActionIntent{Kind: srd521.SpellCast, EntryID: srd521.AcidArrowSpell, SlotLevel: srd521.AcidArrowSlotLevel},
+		`p.stats#>>'{srd521,class}'='wizard'`, "/acid-arrow")
 }

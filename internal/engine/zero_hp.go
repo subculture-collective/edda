@@ -16,7 +16,8 @@ import (
 var ErrPlayerCannotAct = errors.New("the player character cannot act")
 
 // PlayerCannotActError refuses a free-text turn for a player character that
-// cannot act (dead, at 0 HP or Unconscious). Reason is safe to show players.
+// cannot act (dead, at 0 HP or Unconscious), or while a casting attempt waits
+// for its Counterspell decision. Reason is safe to show players.
 type PlayerCannotActError struct{ Reason string }
 
 func (e PlayerCannotActError) Error() string { return e.Reason }
@@ -190,13 +191,13 @@ func saveDeathSaves(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUI
 	return err
 }
 
-// PreviewDeathSave prepares the campaign owner's explicit Death Saving Throw
+// PreviewDeathSave prepares the acting character's explicit Death Saving Throw
 // (or Stable recovery) outside encounters for the TUI. It takes no choices.
 func (e *Engine) PreviewDeathSave(ctx context.Context, campaignID uuid.UUID) (*game.ActionPreview, error) {
 	if e.baseDB == nil {
 		return nil, ErrActionRefresh
 	}
-	c, pc, err := e.ownerSnapshot(ctx, campaignID)
+	c, pc, err := e.actingSnapshot(ctx, campaignID)
 	if err != nil {
 		return nil, err
 	}

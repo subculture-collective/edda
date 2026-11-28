@@ -222,16 +222,18 @@ func TestIntegrationBlessRecipients(t *testing.T) {
 		t.Fatalf("preview disclosed: %s", raw)
 	}
 
-	// The TUI adapter prepares through the same engine path, and refuses to
-	// choose between two entitled casters.
-	if both, err := newEngine().PreviewBless(ctx, campaign); err != nil || both.Available {
-		t.Fatalf("TUI chose a caster: %+v %v", both, err)
+	// The TUI adapter prepares through the same engine path. The current
+	// character, Bram, cannot cast Bless, so the refusal names one who can; the
+	// TUI's /as picks either entitled caster.
+	if current, err := newEngine().PreviewBless(ctx, campaign); err != nil || current.Available || current.Intent.ActorID != bram || !strings.HasSuffix(current.Reason, "/as Iona /bless") {
+		t.Fatalf("current character: %+v %v", current, err)
 	}
-	exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,casting,isolated_bless}','false') WHERE id=$1`, iona)
-	if only, err := newEngine().PreviewBless(ctx, campaign); err != nil || !only.Available || only.Intent.ActorID != mira || len(only.Targets) != len(want) || dice.calls != 0 {
-		t.Fatalf("TUI preparation disconnected: %+v %v", only, err)
+	for _, caster := range []uuid.UUID{mira, iona} {
+		// The recipient rulings name Mira, so only her list is complete.
+		if named, err := newEngine().PreviewBless(engine.WithActor(ctx, caster), campaign); err != nil || !named.Available || named.Intent.ActorID != caster || (caster == mira && len(named.Targets) != len(want)) || dice.calls != 0 {
+			t.Fatalf("TUI preparation disconnected: %+v %v", named, err)
+		}
 	}
-	exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,casting,isolated_bless}','true') WHERE id=$1`, iona)
 
 	// The authorized HTTP adapter refuses forged costs, dice and timing.
 	logger := log.New(io.Discard)
