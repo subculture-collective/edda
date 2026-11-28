@@ -54,6 +54,8 @@ jobs:
             grep -qxFf <(jq -r '(.evidence_hashes, .catalogues) | keys[]' "$scope") <<<"$files"; then
             go=true
           fi
+          # The Go integration tests check these against real server replies.
+          if grep -q '^frontend/tests/contracts/' <<<"$files"; then go=true; fi
           frontend=$all; grep -q '^frontend/' <<<"$files" && frontend=true
           echo "go=$go" >> "$GITHUB_OUTPUT"
           echo "frontend=$frontend" >> "$GITHUB_OUTPUT"

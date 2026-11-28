@@ -139,6 +139,13 @@ tasks:
     cmds:
       - go test -tags integration -run Integration ./...
 
+  contracts:update:
+    desc: Rewrite the browser-test golden replies from the real server (needs Docker; docs/browser-test-contracts.md)
+    env:
+      UPDATE_CONTRACTS: "1"
+    cmds:
+      - go test -tags integration -run TestIntegrationBrowserContracts -count=1 ./internal/handlers
+
   verify:cleric-scope:
     desc: Check the Cleric scope manifest, its evidence hashes and its saved link receipt (offline)
     cmds:

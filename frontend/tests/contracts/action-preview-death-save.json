@@ -1,0 +1,19 @@
+{
+  "available": true,
+  "cost_status": "requires-adjudication",
+  "costs": [],
+  "expected_revision": "death-save-v1:stable",
+  "intent": {
+    "actor_id": "00000000-0000-4000-8000-000000000001",
+    "kind": "death-save"
+  },
+  "options": [
+    "Death Saving Throw: d20, no modifier. 10 or higher succeeds; a 1 counts as two failures; a 20 regains 1 HP. Three successes make you Stable; three failures kill you. Now 0 successes, 1 failures. Campaign time advances one 6-second round."
+  ],
+  "rules_version": "srd-5.2.1",
+  "source_ids": [
+    "srd-5.2.1:content/damage/death-saving-throws",
+    "srd-5.2.1:content/rules-glossary/death-saving-throw"
+  ],
+  "targets": []
+}

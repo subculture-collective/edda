@@ -1,4 +1,5 @@
 import { test, expect, signIn } from './fixtures';
+import { deathSavePreview, deathSaveResult } from '../fixtures/actions';
 import { character } from '../fixtures/data';
 import fixture from '../fixtures/srd-check-sheet.json' with { type: 'json' };
 
@@ -14,7 +15,7 @@ for (const width of [1440, 390]) {
       const params = Object.fromEntries(new URL(route.request().url()).searchParams);
       previews.push(params);
       const { actor_id, ...intent } = params;
-      return route.fulfill({ json: { intent: { actor_id, ...intent }, rules_version: 'srd-5.2.1', expected_revision: 'death-save-v1:fixture', available: true, targets: [], options: ['Death Saving Throw: d20, no modifier. Now 0 successes, 1 failures.'], costs: [], cost_status: 'requires-adjudication', source_ids: [] } });
+      return route.fulfill({ json: { ...deathSavePreview(), intent: { actor_id, ...intent } } });
     });
     await page.route('**/api/v1/campaigns/alpha/action?*', route => route.fulfill({ json: saved ? { result: saved } : null }));
     await page.route('**/api/v1/campaigns/alpha/action/confirm', route => {
@@ -22,8 +23,7 @@ for (const width of [1440, 390]) {
       confirmations++;
       expect(Object.keys(request).sort()).toEqual(['action_id', 'expected_revision', 'intent']);
       expect(request.intent).toEqual({ actor_id: 'hero', kind: 'death-save' });
-      const receipt = { rules_version: 'srd-5.2.1', event: 'death-save', reason: 'Death Saving Throw: d20 14, success (1 successes, 1 failures).', die: 14, outcome: 'success', hp_before: 0, hp_after: 0, max_hp: 12, before: { failures: 1 }, after: { successes: 1, failures: 1 }, time_before: 0, time_after: 6, source_ids: ['death-saving-throws'] };
-      saved = { action_id: request.action_id, turn_number: 3, narrative: receipt.reason, combat_active: false, state_changes: [], resolution_events: [{ type: 'srd_death_save', label: 'Death saving throw', outcome: 'success', details: { receipt } }] };
+      saved = deathSaveResult(request.action_id);
       saves = { successes: 1, failures: 1 };
       return route.fulfill({ json: saved });
     });

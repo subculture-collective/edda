@@ -1,0 +1,50 @@
+{
+  "action_id": "00000000-0000-4000-8000-000000000001",
+  "combat_active": false,
+  "narrative": "athletics ability-check recorded: total 17. The outcome requires adjudication; no scene effect or time cost has been applied.",
+  "resolution_events": [
+    {
+      "details": {
+        "receipt": {
+          "ability": "strength",
+          "dice": [
+            {
+              "kept": true,
+              "sides": 20,
+              "value": 12
+            }
+          ],
+          "kind": "ability-check",
+          "mode": "ordinary",
+          "modifier": {
+            "derivation": [
+              {
+                "label": "strength",
+                "source_id": "srd-5.2.1:content/character/ability-modifiers",
+                "value": 3
+              },
+              {
+                "label": "Recorded skill proficiency",
+                "source_id": "srd-5.2.1:content/character/skill-proficiencies",
+                "value": 2
+              }
+            ],
+            "value": 5
+          },
+          "outcome": "unknown",
+          "rules_version": "srd-5.2.1",
+          "skill": "athletics",
+          "source_ids": [
+            "srd-5.2.1:content/d20-tests/ability-checks"
+          ],
+          "total": 17
+        }
+      },
+      "label": "athletics check",
+      "outcome": "unknown",
+      "type": "srd_check"
+    }
+  ],
+  "state_changes": [],
+  "turn_number": 1
+}

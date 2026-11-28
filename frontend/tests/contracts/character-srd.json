@@ -1,0 +1,507 @@
+{
+  "abilities": [],
+  "campaign_id": "00000000-0000-4000-8000-000000000001",
+  "description": "",
+  "experience": 0,
+  "hp": 12,
+  "id": "00000000-0000-4000-8000-000000000002",
+  "level": 1,
+  "max_hp": 12,
+  "name": "Mira",
+  "rules_version": "srd-5.2.1",
+  "sheet": {
+    "abilities": {
+      "charisma": {
+        "modifier": {
+          "derivation": [
+            {
+              "label": "Ability modifier",
+              "source_id": "srd-5.2.1:content/character/ability-modifiers",
+              "value": -1
+            }
+          ],
+          "value": -1
+        },
+        "score": 8
+      },
+      "constitution": {
+        "modifier": {
+          "derivation": [
+            {
+              "label": "Ability modifier",
+              "source_id": "srd-5.2.1:content/character/ability-modifiers",
+              "value": 2
+            }
+          ],
+          "value": 2
+        },
+        "score": 14
+      },
+      "dexterity": {
+        "modifier": {
+          "derivation": [
+            {
+              "label": "Ability modifier",
+              "source_id": "srd-5.2.1:content/character/ability-modifiers",
+              "value": 1
+            }
+          ],
+          "value": 1
+        },
+        "score": 12
+      },
+      "intelligence": {
+        "modifier": {
+          "derivation": [
+            {
+              "label": "Ability modifier",
+              "source_id": "srd-5.2.1:content/character/ability-modifiers",
+              "value": 0
+            }
+          ],
+          "value": 0
+        },
+        "score": 10
+      },
+      "strength": {
+        "modifier": {
+          "derivation": [
+            {
+              "label": "Ability modifier",
+              "source_id": "srd-5.2.1:content/character/ability-modifiers",
+              "value": 3
+            }
+          ],
+          "value": 3
+        },
+        "score": 16
+      },
+      "wisdom": {
+        "modifier": {
+          "derivation": [
+            {
+              "label": "Ability modifier",
+              "source_id": "srd-5.2.1:content/character/ability-modifiers",
+              "value": 1
+            }
+          ],
+          "value": 1
+        },
+        "score": 13
+      }
+    },
+    "capabilities": [
+      {
+        "id": "attack",
+        "label": "Attack",
+        "playable": false,
+        "source_id": "srd-5.2.1:content/actions/attack"
+      },
+      {
+        "id": "second-wind",
+        "label": "Second Wind",
+        "playable": false,
+        "source_id": "srd-5.2.1:content/fighter/second-wind"
+      },
+      {
+        "id": "weapon-mastery",
+        "label": "Weapon Mastery",
+        "playable": false,
+        "source_id": "srd-5.2.1:content/fighter/weapon-mastery"
+      }
+    ],
+    "coverage": {
+      "full_support": false,
+      "planned_character_scopes": 344,
+      "planned_spell_item_scopes": 753,
+      "planned_world_scopes": 335,
+      "qualified_register_entries": 0,
+      "register_entries": 63,
+      "rules_version": "5.2.1",
+      "status": "partial",
+      "supported_scope": "(prose omitted from the contract)"
+    },
+    "defenses": {
+      "armor-class": {
+        "derivation": [
+          {
+            "label": "Chain mail",
+            "source_id": "srd-5.2.1:content/armor/chain-mail",
+            "value": 16
+          },
+          {
+            "label": "Defense fighting style",
+            "source_id": "srd-5.2.1:content/feats/defense",
+            "value": 1
+          },
+          {
+            "label": "Shield",
+            "source_id": "srd-5.2.1:content/armor/shield",
+            "value": 2
+          }
+        ],
+        "value": 19
+      },
+      "initiative": {
+        "derivation": [
+          {
+            "label": "dexterity",
+            "source_id": "srd-5.2.1:content/combat/initiative",
+            "value": 1
+          }
+        ],
+        "value": 1
+      }
+    },
+    "economy": {
+      "purse_unavailable": "This character has no recorded coin holding."
+    },
+    "hp": {
+      "derivation": [
+        {
+          "label": "Current hit points",
+          "source_id": "srd-5.2.1:content/character/hit-points",
+          "value": 12
+        }
+      ],
+      "value": 12
+    },
+    "max_hp": {
+      "derivation": [
+        {
+          "label": "Fighter first-level Hit Die",
+          "source_id": "srd-5.2.1:content/fighter/core-traits",
+          "value": 10
+        },
+        {
+          "label": "constitution",
+          "source_id": "srd-5.2.1:content/character/hit-points",
+          "value": 2
+        }
+      ],
+      "value": 12
+    },
+    "proficiency": {
+      "derivation": [
+        {
+          "label": "Level 1 proficiency",
+          "source_id": "srd-5.2.1:content/character/proficiency",
+          "value": 2
+        }
+      ],
+      "value": 2
+    },
+    "progression": {
+      "current_xp": 0,
+      "level_xp": 0,
+      "next_level_xp": 300,
+      "source_id": "srd-5.2.1:content/character/level-advancement"
+    },
+    "resources": [
+      {
+        "current": 1,
+        "id": "second-wind",
+        "label": "Second Wind",
+        "maximum": 2,
+        "source_id": "srd-5.2.1:content/fighter/second-wind"
+      },
+      {
+        "current": 1,
+        "id": "hit-dice",
+        "label": "Hit Dice (d10)",
+        "maximum": 1,
+        "source_id": "srd-5.2.1:content/character/hit-dice"
+      }
+    ],
+    "rules_version": "srd-5.2.1",
+    "saves": {
+      "charisma": {
+        "derivation": [
+          {
+            "label": "charisma",
+            "source_id": "srd-5.2.1:content/character/ability-modifiers",
+            "value": -1
+          }
+        ],
+        "value": -1
+      },
+      "constitution": {
+        "derivation": [
+          {
+            "label": "constitution",
+            "source_id": "srd-5.2.1:content/character/ability-modifiers",
+            "value": 2
+          },
+          {
+            "label": "Fighter saving throw proficiency",
+            "source_id": "srd-5.2.1:content/fighter/core-traits",
+            "value": 2
+          }
+        ],
+        "value": 4
+      },
+      "dexterity": {
+        "derivation": [
+          {
+            "label": "dexterity",
+            "source_id": "srd-5.2.1:content/character/ability-modifiers",
+            "value": 1
+          }
+        ],
+        "value": 1
+      },
+      "intelligence": {
+        "derivation": [
+          {
+            "label": "intelligence",
+            "source_id": "srd-5.2.1:content/character/ability-modifiers",
+            "value": 0
+          }
+        ],
+        "value": 0
+      },
+      "strength": {
+        "derivation": [
+          {
+            "label": "strength",
+            "source_id": "srd-5.2.1:content/character/ability-modifiers",
+            "value": 3
+          },
+          {
+            "label": "Fighter saving throw proficiency",
+            "source_id": "srd-5.2.1:content/fighter/core-traits",
+            "value": 2
+          }
+        ],
+        "value": 5
+      },
+      "wisdom": {
+        "derivation": [
+          {
+            "label": "wisdom",
+            "source_id": "srd-5.2.1:content/character/ability-modifiers",
+            "value": 1
+          }
+        ],
+        "value": 1
+      }
+    },
+    "scope": "fighter-1-chain-mail-defense-read-only",
+    "skills": {
+      "acrobatics": {
+        "derivation": [
+          {
+            "label": "dexterity",
+            "source_id": "srd-5.2.1:content/character/ability-modifiers",
+            "value": 1
+          }
+        ],
+        "value": 1
+      },
+      "animal-handling": {
+        "derivation": [
+          {
+            "label": "wisdom",
+            "source_id": "srd-5.2.1:content/character/ability-modifiers",
+            "value": 1
+          }
+        ],
+        "value": 1
+      },
+      "arcana": {
+        "derivation": [
+          {
+            "label": "intelligence",
+            "source_id": "srd-5.2.1:content/character/ability-modifiers",
+            "value": 0
+          }
+        ],
+        "value": 0
+      },
+      "athletics": {
+        "derivation": [
+          {
+            "label": "strength",
+            "source_id": "srd-5.2.1:content/character/ability-modifiers",
+            "value": 3
+          },
+          {
+            "label": "Recorded skill proficiency",
+            "source_id": "srd-5.2.1:content/character/skill-proficiencies",
+            "value": 2
+          }
+        ],
+        "value": 5
+      },
+      "deception": {
+        "derivation": [
+          {
+            "label": "charisma",
+            "source_id": "srd-5.2.1:content/character/ability-modifiers",
+            "value": -1
+          }
+        ],
+        "value": -1
+      },
+      "history": {
+        "derivation": [
+          {
+            "label": "intelligence",
+            "source_id": "srd-5.2.1:content/character/ability-modifiers",
+            "value": 0
+          }
+        ],
+        "value": 0
+      },
+      "insight": {
+        "derivation": [
+          {
+            "label": "wisdom",
+            "source_id": "srd-5.2.1:content/character/ability-modifiers",
+            "value": 1
+          }
+        ],
+        "value": 1
+      },
+      "intimidation": {
+        "derivation": [
+          {
+            "label": "charisma",
+            "source_id": "srd-5.2.1:content/character/ability-modifiers",
+            "value": -1
+          }
+        ],
+        "value": -1
+      },
+      "investigation": {
+        "derivation": [
+          {
+            "label": "intelligence",
+            "source_id": "srd-5.2.1:content/character/ability-modifiers",
+            "value": 0
+          }
+        ],
+        "value": 0
+      },
+      "medicine": {
+        "derivation": [
+          {
+            "label": "wisdom",
+            "source_id": "srd-5.2.1:content/character/ability-modifiers",
+            "value": 1
+          }
+        ],
+        "value": 1
+      },
+      "nature": {
+        "derivation": [
+          {
+            "label": "intelligence",
+            "source_id": "srd-5.2.1:content/character/ability-modifiers",
+            "value": 0
+          }
+        ],
+        "value": 0
+      },
+      "perception": {
+        "derivation": [
+          {
+            "label": "wisdom",
+            "source_id": "srd-5.2.1:content/character/ability-modifiers",
+            "value": 1
+          },
+          {
+            "label": "Recorded skill proficiency",
+            "source_id": "srd-5.2.1:content/character/skill-proficiencies",
+            "value": 2
+          }
+        ],
+        "value": 3
+      },
+      "performance": {
+        "derivation": [
+          {
+            "label": "charisma",
+            "source_id": "srd-5.2.1:content/character/ability-modifiers",
+            "value": -1
+          }
+        ],
+        "value": -1
+      },
+      "persuasion": {
+        "derivation": [
+          {
+            "label": "charisma",
+            "source_id": "srd-5.2.1:content/character/ability-modifiers",
+            "value": -1
+          }
+        ],
+        "value": -1
+      },
+      "religion": {
+        "derivation": [
+          {
+            "label": "intelligence",
+            "source_id": "srd-5.2.1:content/character/ability-modifiers",
+            "value": 0
+          }
+        ],
+        "value": 0
+      },
+      "sleight-of-hand": {
+        "derivation": [
+          {
+            "label": "dexterity",
+            "source_id": "srd-5.2.1:content/character/ability-modifiers",
+            "value": 1
+          }
+        ],
+        "value": 1
+      },
+      "stealth": {
+        "derivation": [
+          {
+            "label": "dexterity",
+            "source_id": "srd-5.2.1:content/character/ability-modifiers",
+            "value": 1
+          }
+        ],
+        "value": 1
+      },
+      "survival": {
+        "derivation": [
+          {
+            "label": "wisdom",
+            "source_id": "srd-5.2.1:content/character/ability-modifiers",
+            "value": 1
+          }
+        ],
+        "value": 1
+      }
+    }
+  },
+  "stats": {
+    "srd521": {
+      "abilities": {
+        "charisma": 8,
+        "constitution": 14,
+        "dexterity": 12,
+        "intelligence": 10,
+        "strength": 16,
+        "wisdom": 13
+      },
+      "armor": "chain-mail",
+      "class": "fighter",
+      "fighting_style": "defense",
+      "hit_dice": 1,
+      "second_wind": 1,
+      "shield": true,
+      "skills": [
+        "athletics",
+        "perception"
+      ]
+    }
+  },
+  "status": "active",
+  "user_id": "00000000-0000-4000-8000-000000000003"
+}

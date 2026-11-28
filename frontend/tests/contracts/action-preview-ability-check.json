@@ -1,0 +1,35 @@
+{
+  "available": true,
+  "cost_status": "requires-adjudication",
+  "costs": [],
+  "expected_revision": "actor-v1:stable",
+  "intent": {
+    "ability": "strength",
+    "actor_id": "00000000-0000-4000-8000-000000000001",
+    "kind": "ability-check",
+    "skill": "athletics"
+  },
+  "modifier": {
+    "derivation": [
+      {
+        "label": "strength",
+        "source_id": "srd-5.2.1:content/character/ability-modifiers",
+        "value": 3
+      },
+      {
+        "label": "Recorded skill proficiency",
+        "source_id": "srd-5.2.1:content/character/skill-proficiencies",
+        "value": 2
+      }
+    ],
+    "value": 5
+  },
+  "options": [
+    "ordinary"
+  ],
+  "rules_version": "srd-5.2.1",
+  "source_ids": [
+    "srd-5.2.1:content/d20-tests/ability-checks"
+  ],
+  "targets": []
+}
