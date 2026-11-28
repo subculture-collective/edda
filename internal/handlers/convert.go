@@ -331,6 +331,13 @@ func engineResolutionEventsToAPI(applied []engine.AppliedToolCall) []api.Resolut
 				}
 				out = appendEffectEvents(out, result.Effects...)
 			}
+			// An opportunity attack resumes the withdrawing creature's turn,
+			// which Spirit Guardians can act on.
+			var emanation emanationEvents
+			if json.Unmarshal(call.Result, &emanation) == nil {
+				out = appendEmanationEvents(out, emanation.Saves, func(string) bool { return true })
+				out = appendSpeedEvents(out, emanation.Speeds)
+			}
 		}
 	}
 	return out
@@ -352,10 +359,15 @@ func appendEncounterEvents(out []api.ResolutionEvent, raw json.RawMessage) []api
 		DeathSave *srd521.ZeroHPReceipt `json:"death_save"`
 		// Delayed damage resolved or closed by this action's turn changes.
 		Delayed []srd521.DelayedDamage `json:"delayed_damage"`
+		emanationEvents
 	}
 	if json.Unmarshal(raw, &result) != nil {
 		return out
 	}
+	// Saves on a movement step come before the creature's attacks, and saves
+	// for ending a turn after them.
+	out = appendEmanationEvents(out, result.Saves, func(trigger string) bool { return trigger != srd521.TriggerTurnEnd })
+	out = appendSpeedEvents(out, result.Speeds)
 	saved := 0
 	for i, receipt := range result.NPCReceipts {
 		if receipt != nil && receipt.RulesVersion == "srd-5.2.1" && (receipt.Weapon == "Unarmed Strike" || receipt.Weapon == "Scimitar" || receipt.Weapon == "Light Crossbow" || receipt.Weapon == "Bite" || receipt.Weapon == "Claw") {
@@ -366,9 +378,35 @@ func appendEncounterEvents(out []api.ResolutionEvent, raw json.RawMessage) []api
 			saved++
 		}
 	}
+	out = appendEmanationEvents(out, result.Saves, func(trigger string) bool { return trigger == srd521.TriggerTurnEnd })
 	out = appendDelayedEvents(out, result.Delayed)
 	out = appendZeroHPEvents(out, result.Repair, result.DeathSave)
 	return appendEffectEvents(out, result.Effects[saved:]...)
+}
+
+// emanationEvents is what Spirit Guardians committed during one action. Only
+// the player-safe receipts are ever saved in history.
+type emanationEvents struct {
+	Saves  []*srd521.EmanationReceipt `json:"emanation_saves"`
+	Speeds []*srd521.SpeedReceipt     `json:"emanation_speeds"`
+}
+
+func appendEmanationEvents(out []api.ResolutionEvent, saves []*srd521.EmanationReceipt, include func(trigger string) bool) []api.ResolutionEvent {
+	for _, r := range saves {
+		if r != nil && r.RulesVersion == "srd-5.2.1" && r.Spell == srd521.SpiritGuardians && (r.Outcome == "success" || r.Outcome == "failure") && include(r.Trigger) {
+			out = append(out, api.ResolutionEvent{Type: "srd_emanation_save", Label: "Spirit Guardians save", Outcome: r.Outcome, Details: map[string]any{"receipt": r}})
+		}
+	}
+	return out
+}
+
+func appendSpeedEvents(out []api.ResolutionEvent, speeds []*srd521.SpeedReceipt) []api.ResolutionEvent {
+	for _, r := range speeds {
+		if r != nil && r.RulesVersion == "srd-5.2.1" {
+			out = append(out, api.ResolutionEvent{Type: "srd_emanation_speed", Label: "Spirit Guardians Speed", Outcome: r.Reason, Details: map[string]any{"receipt": r}})
+		}
+	}
+	return out
 }
 
 // appendDelayedEvents adds each delayed damage event that resolved or closed.

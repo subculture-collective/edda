@@ -78,7 +78,7 @@ func ResolveConcentrationEvents(b *Build, sheet *CharacterSheet, events []Concen
 			continue
 		}
 		c := b.Casting
-		r := &EffectReceipt{RulesVersion: "srd-5.2.1", Kind: "concentration-damage", Mechanic: e.Kind, Before: c.Concentration, TimeBefore: now, TimeAfter: now, HPBefore: before, HPAfter: hp, SlotsBefore: c.Slots, SlotsAfter: c.Slots, HitDiceBefore: b.HitDice, HitDiceAfter: b.HitDice, SourceIDs: []string{prefix + "rules-glossary/concentration"}}
+		r := &EffectReceipt{RulesVersion: "srd-5.2.1", Kind: "concentration-damage", Mechanic: e.Kind, Before: c.Concentration, TimeBefore: now, TimeAfter: now, HPBefore: before, HPAfter: hp, SlotsBefore: c.SlotsLeft(), SlotsAfter: c.SlotsLeft(), HitDiceBefore: b.HitDice, HitDiceAfter: b.HitDice, SourceIDs: []string{prefix + "rules-glossary/concentration"}}
 		switch {
 		case e.Kind == ConcentrationDamageSource && hp <= 0:
 			c.Concentration = nil

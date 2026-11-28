@@ -27,9 +27,11 @@ func saveCaster(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, b *sr
 	if _, err := tx.Exec(ctx, `DELETE FROM concentration_recipients r USING concentration_casts c WHERE r.cast_id=c.id AND c.campaign_id=$1 AND c.caster_id=$2 AND c.id::text<>$3`, campaign, actor, current); err != nil {
 		return err
 	}
-	// One Bless cast identity owns all of its recipient links. Shield of Faith
-	// links its one recipient; other concentration stays on the caster's stats.
-	if c := b.Casting.Concentration; c != nil && c.Spell == srd521.BlessSpell {
+	// One Bless cast identity owns all of its recipient links. A Spirit
+	// Guardians cast has none and owns its once-per-turn save rows. Shield of
+	// Faith links its one recipient; other concentration stays on the caster's
+	// stats.
+	if c := b.Casting.Concentration; c != nil && (c.Spell == srd521.BlessSpell || c.Spell == srd521.SpiritGuardians) {
 		if _, err := tx.Exec(ctx, `INSERT INTO concentration_casts(id,campaign_id,caster_id,started_at,expires_at,spell) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(id) DO NOTHING`, c.ID, campaign, actor, c.StartedAt, c.ExpiresAt, c.Spell); err != nil {
 			return err
 		}

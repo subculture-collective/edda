@@ -54,6 +54,7 @@ rounds the same confirmation has already advanced.
 | Death Saving Throw | `srd521.ResolveBlessedDeathSave`: the total must reach 10; a natural 1 or 20 keeps its effect |
 | Fighter longsword attack and opportunity attack | `srd521.ResolveLongswordAgainst` |
 | NPC attack by a blessed creature | `IncomingAttack.AttackerBless` and `BeastAttack.AttackerBless` |
+| [Spirit Guardians](spirit-guardians.md) Wisdom save by a blessed creature | `srd521.ResolveEmanationSaves` |
 
 Ability checks, including Initiative, Athletics and Medicine, and damage never
 add it. A natural 1 on an attack still misses. A preview of a saving throw, a

@@ -74,7 +74,9 @@ export interface Spellcasting {
  spells: { playable?: boolean; id: string; label: string; known: boolean; prepared: boolean; components: string[]; components_available: boolean; slot_levels: number[]; source_id: string }[];
 }
 // spell_label is the spell's name. An older API omits it.
-export interface Concentration { id: string; spell: string; recipient_ids?: string[]; spell_label?: string; started_at: number; expires_at: number }
+export interface Concentration { id: string; spell: string; recipient_ids?: string[]; spell_label?: string; started_at: number; expires_at: number; spirit_guardians?: SpiritGuardiansEffect }
+// The committed operands of a Spirit Guardians cast and its designation.
+export interface SpiritGuardiansEffect { slot_level: number; save_dc: number; alignment: string; damage_type: string; unaffected_ids: string[] }
 export interface LightEffect { id: string; item_id: string; color: string; started_at: number; expires_at: number; bright_feet: number; dim_feet: number; covered?: boolean }
 export interface LightReceipt {
  rules_version: string; kind: string; reason: string; item?: string;
@@ -742,7 +744,24 @@ export interface AcidArrowReceipt {
   rules_version: string; kind: 'spell-cast'; spell: 'acid-arrow'; slot_level: number; slots_before: number; slots_after: number;
   attack: Omit<AttackReceipt, 'kind'> & { kind: 'spell-cast' }; delayed?: DelayedDamage;
 }
+export interface Emanation {
+ cast_id: string; caster_id: string; unaffected_ids: string[]; expires_at: number;
+ save_dc: number; damage_type: string; damage_dice: number; inside: string[]; revision: number;
+}
+// A creature's saving throw. It carries no creature die, modifier, total or HP.
+export interface EmanationSaveReceipt {
+ rules_version: string; spell: 'spirit-guardians'; cast_id: string;
+ trigger: 'emanation-reaches-creature' | 'creature-enters' | 'creature-ends-turn-inside';
+ turn: { encounter_id: string; round: number; turn_owner_id: string; turn_sequence: number };
+ creature_id: string; creature: string; save_dc: number; outcome: 'success' | 'failure';
+ damage_type: string; damage_dice: number[]; rolled_damage: number; damage: number; reason: string; source_ids: string[];
+}
+export interface SpeedReceipt {
+ rules_version: string; cast_id: string; creature_id: string; creature: string; halved: boolean; base_speed: number;
+ speed: DerivedValue; speeds: Record<string, number>; moved_feet: number; feet_left: number; reason: string; source_ids: string[];
+}
 export interface Encounter {
+ emanation?: Emanation;
  delayed?: DelayedDamage[];
  reaction?: { available: boolean; pending?: { id: string; target_id: string; weapon_id: string; space_revision: string } };
  npc_tactic?: string;
@@ -752,7 +771,7 @@ export interface Encounter {
  round: number;
  turn: number;
  actors: { id: string; name: string; player: boolean; hp?: number; max_hp?: number; initiative: number; initiative_die: number }[];
- budget: { surge_action?: boolean; surge_used?: boolean; spell_slot_spent?: boolean; action: boolean; bonus_action: boolean; movement: number };
+ budget: { surge_action?: boolean; surge_used?: boolean; spell_slot_spent?: boolean; action: boolean; bonus_action: boolean; movement: number; moved?: number };
 }
 
 export interface AdvancementReceipt { rules_version: string; kind: string; choice: string; die: number; hp_gain: number; level_before: number; level_after: number; max_hp_before: number; max_hp_after: number; source_ids: string[]; }

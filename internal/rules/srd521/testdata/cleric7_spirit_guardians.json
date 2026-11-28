@@ -1,0 +1,28 @@
+{
+  "srd521": {
+    "class": "cleric",
+    "fighting_style": "",
+    "abilities": {"strength": 10, "dexterity": 12, "constitution": 14, "intelligence": 10, "wisdom": 16, "charisma": 12},
+    "skills": ["insight", "religion"],
+    "armor": "none",
+    "shield": false,
+    "second_wind": 0,
+    "hit_dice": 7,
+    "casting": {
+      "shield_prepared": false,
+      "focus": false,
+      "prepared": false,
+      "slots": 0,
+      "verbal": false,
+      "somatic": false,
+      "spirit_guardians": {
+        "profile": "cleric-spirit-guardians-isolated-v1",
+        "isolated_entitlement": true,
+        "alignment": "good",
+        "spell_save_dc": 14,
+        "level_3_slots": 3,
+        "level_4_slots": 1
+      }
+    }
+  }
+}

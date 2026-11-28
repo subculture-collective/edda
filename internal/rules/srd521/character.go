@@ -149,7 +149,7 @@ func projectAbilities(sheet *CharacterSheet, b *Build, label, source string, sav
 		sheet.Abilities[name] = Ability{score, derived(term("Ability modifier", modifier, "character/ability-modifiers"))}
 		terms := []Term{term(name, modifier, "character/ability-modifiers")}
 		if slices.Contains(saveProficiencies, name) {
-			terms = append(terms, term(label+" saving throw proficiency", 2, source))
+			terms = append(terms, term(label+" saving throw proficiency", sheet.Proficiency.Value, source))
 		}
 		sheet.Saves[name] = derived(terms...)
 	}
@@ -172,7 +172,7 @@ func projectAbilities(sheet *CharacterSheet, b *Build, label, source string, sav
 		if expertise[skill] {
 			terms = append(terms, term("Recorded skill expertise (2 × proficiency)", 2*sheet.Proficiency.Value, "character/expertise"))
 		} else if trained[skill] {
-			terms = append(terms, term("Recorded skill proficiency", 2, "character/skill-proficiencies"))
+			terms = append(terms, term("Recorded skill proficiency", sheet.Proficiency.Value, "character/skill-proficiencies"))
 		}
 		sheet.Skills[skill] = derived(terms...)
 	}
@@ -197,6 +197,14 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 			return nil, err
 		}
 		return projectWizardFixture(sheet, b, level, hp, maxHP, xp)
+	}
+	// A level 5 or 7 Cleric is projected only as the isolated fixture.
+	if b != nil && b.Class == "cleric" && b.Casting != nil && b.Casting.SpiritGuardians != nil {
+		sheet, err := newSheet(b)
+		if err != nil {
+			return nil, err
+		}
+		return projectSpiritGuardiansFixture(sheet, b, level, hp, maxHP, xp)
 	}
 	if b == nil || (level != 1 && (level != 2 || b.Class != "fighter" || b.Advancement == nil)) || (level == 1 && b.Advancement != nil) || (b.Class != "fighter" && b.Class != "cleric") || (b.Class == "fighter" && (b.FightingStyle != "defense" || (b.Armor != "chain-mail" && b.Armor != "none"))) || (b.Class == "cleric" && ((b.Armor != "none" && !(b.Armor == "chain-mail" && HeavyArmorTraining(b))) || b.FightingStyle != "" || b.SecondWind != 0)) {
 		return nil, fmt.Errorf("supported projection: Fighter or Cleric with supported ordinary equipment and training")
@@ -338,11 +346,13 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 // validConcentration accepts the supported saved effects with their exact
 // durations and recipient shapes.
 func validConcentration(c *Concentration, casting *CastingBuild) bool {
-	if c.ID == "" || c.StartedAt < 0 {
+	if c.ID == "" || c.StartedAt < 0 || (c.SpiritGuardians != nil) != (c.Spell == SpiritGuardians) {
 		return false
 	}
 	duration := c.ExpiresAt - c.StartedAt
 	switch c.Spell {
+	case SpiritGuardians:
+		return duration == SpiritGuardiansDurationSeconds && len(c.RecipientIDs) == 0 && c.RecipientID == "" && casting.SpiritGuardians != nil && c.SpiritGuardians.Valid()
 	case "shield-of-faith":
 		return duration == 600 && len(c.RecipientIDs) == 0
 	case DetectMagicID:

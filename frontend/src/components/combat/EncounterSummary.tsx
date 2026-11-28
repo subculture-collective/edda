@@ -1,5 +1,7 @@
 import type { Encounter } from '../../api/types';
 
+const names = (encounter: Encounter, ids: readonly string[]) => encounter.actors.filter(a => ids.includes(a.id)).map(a => a.name).join(', ') || 'none';
+
 /** Public, server-derived initiative and the active actor's remaining budget. */
 export function EncounterSummary({ encounter }: { readonly encounter: Encounter }) {
  const actor = encounter.actors[encounter.turn];
@@ -10,6 +12,7 @@ export function EncounterSummary({ encounter }: { readonly encounter: Encounter 
    </ol>
    {encounter.space && <p>Distance: {encounter.space.distance_feet === null ? 'needs clarification' : `${encounter.space.distance_feet} ft`} · Sight: {encounter.space.line_of_sight === null ? 'needs clarification' : encounter.space.line_of_sight ? 'clear' : 'blocked'} · Cover: {encounter.space.cover || 'needs clarification'}</p>}
    {encounter.delayed?.filter(event => event.status === 'pending').map(event => <p key={event.cast_id}>Pending Acid Arrow damage: end of {event.target}&apos;s turn in round {event.due_round}.</p>)}
+   {encounter.emanation && <p className="wrap-break-word">Spirit Guardians: DC {encounter.emanation.save_dc} Wisdom · {encounter.emanation.damage_dice}d8 {encounter.emanation.damage_type} · Inside: {names(encounter, encounter.emanation.inside)} · Unaffected by choice: {names(encounter, encounter.emanation.unaffected_ids)}</p>}
    {encounter.reaction && <p>Reaction: {encounter.reaction.available ? 'available' : 'spent'}{encounter.reaction.pending ? ' · awaiting your choice before the foe leaves reach' : ''}</p>}
    {encounter.budget.surge_used && <p>Action Surge: {encounter.budget.surge_action ? 'one Action available (except Magic)' : 'extra Action spent'}</p>}
    {encounter.status === 'active' && <p>Action: {encounter.budget.action ? 'available' : 'spent'} · Bonus action: {encounter.budget.bonus_action ? 'available' : 'spent'} · Movement: {encounter.budget.movement} ft</p>}

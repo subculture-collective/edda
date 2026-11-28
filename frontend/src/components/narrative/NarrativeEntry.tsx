@@ -7,6 +7,7 @@ import { cn } from '../../lib/cn';
 import { EffectReceipt } from '../character/EffectReceipt';
 import { SpellReceipt } from '../character/SpellReceipt';
 import { CounterspellReceipt } from '../character/CounterspellReceipt';
+import { EmanationSave, EmanationSpeed } from '../character/EmanationReceipt';
 import { AcidArrowReceipt, DelayedDamageReceipt } from '../character/AcidArrowReceipt';
 import { LightReceipt } from '../character/LightReceipt';
 import { DetectMagicReceipt } from '../character/DetectMagicReceipt';
@@ -137,6 +138,8 @@ export function ResolutionEventBadge({ event }: { readonly event: ResolutionEven
   if (event.type === 'srd_spell' && event.details.receipt) return <SpellReceipt receipt={event.details.receipt as import('../../api/types').SpellReceipt} />;
   if (event.type === 'srd_acid_arrow' && event.details.receipt) return <AcidArrowReceipt receipt={event.details.receipt as import('../../api/types').AcidArrowReceipt} />;
   if (event.type === 'srd_delayed_damage' && event.details.receipt) return <DelayedDamageReceipt receipt={event.details.receipt as import('../../api/types').DelayedDamage} />;
+  if (event.type === 'srd_emanation_save' && event.details.receipt) return <EmanationSave receipt={event.details.receipt as import('../../api/types').EmanationSaveReceipt} />;
+  if (event.type === 'srd_emanation_speed' && event.details.receipt) return <EmanationSpeed receipt={event.details.receipt as import('../../api/types').SpeedReceipt} />;
   if (event.type === 'srd_counterspell' && event.details.receipt) return <CounterspellReceipt receipt={event.details.receipt as import('../../api/types').CounterspellReceipt} />;
   if (event.type === 'srd_light' && event.details.receipt) return <LightReceipt receipt={event.details.receipt as import('../../api/types').LightReceipt} />;
   if (event.type === 'srd_detect_magic' && event.details.receipt) return <DetectMagicReceipt receipt={event.details.receipt as import('../../api/types').DetectMagicReceipt} />;

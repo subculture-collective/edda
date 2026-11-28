@@ -39,6 +39,7 @@ func campaignSnapshot(t *testing.T, campaign uuid.UUID) string {
  'clock',(SELECT jsonb_agg(to_jsonb(c)) FROM campaign_time c WHERE campaign_id=$1),
  'casts',(SELECT jsonb_agg(to_jsonb(c) ORDER BY id) FROM concentration_casts c WHERE campaign_id=$1),
  'links',(SELECT jsonb_agg(to_jsonb(r) ORDER BY cast_id,recipient_id) FROM concentration_recipients r WHERE cast_id IN (SELECT id FROM concentration_casts WHERE campaign_id=$1)),
+ 'emanation_saves',(SELECT jsonb_agg(to_jsonb(s) ORDER BY s.cast_id,s.creature_id,s.encounter_id,s.turn_sequence) FROM emanation_saves s JOIN concentration_casts c ON c.id=s.cast_id WHERE c.campaign_id=$1),
  'history',(SELECT jsonb_agg(to_jsonb(l) ORDER BY id) FROM session_logs l WHERE campaign_id=$1),
  'receipts',(SELECT jsonb_agg(to_jsonb(a) ORDER BY id) FROM turn_attempts a WHERE campaign_id=$1))::text`, campaign).Scan(&value); err != nil {
 		t.Fatal(err)
