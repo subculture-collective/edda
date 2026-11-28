@@ -2,6 +2,7 @@ package assembly
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/llm"
 	"git.subcult.tv/subculture-collective/edda/internal/memory"
 )
 
@@ -45,6 +47,12 @@ func (t *Tier3Retriever) Retrieve(ctx context.Context, campaignID uuid.UUID, pla
 	query := buildCompositeQuery(playerInput, state)
 
 	results, err := t.retriever.SearchSimilar(ctx, campaignID, query, t.limit)
+	if errors.Is(err, llm.ErrProviderRequired) {
+		// The server's embedder serves owners only: this is every turn of any
+		// other account, not a failure.
+		t.logger.Debug("tier3 memory retrieval skipped", "campaign_id", campaignID, "error", err)
+		return nil, nil
+	}
 	if err != nil {
 		t.logger.Warn("tier3 memory retrieval failed", "campaign_id", campaignID, "error", err)
 		return nil, nil

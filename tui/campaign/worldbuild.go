@@ -122,7 +122,7 @@ func (m WorldBuildModel) View() string {
 	var content string
 	if m.err != nil {
 		// The launcher logs the error and returns to the campaign list.
-		content = styles.StatusError.Render("World building failed. " + LogHint)
+		content = styles.StatusError.Render("World building failed. " + LogHint())
 	} else {
 		content = m.spinner.View() + "  " + styles.Body.Render(m.stage)
 	}

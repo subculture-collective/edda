@@ -343,6 +343,7 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case surgePreparedMsg:
 		a.turnBusy = false
+		a.logActionError("Action Surge preview failed", msg.err)
 		nv := a.narrativeView()
 		if nv == nil {
 			return a, nil
@@ -361,6 +362,7 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, nil
 	case surgeConfirmedMsg:
 		a.turnBusy = false
+		a.logActionError("Action Surge confirmation failed", msg.err)
 		if nv := a.narrativeView(); nv != nil {
 			_ = nv.SetLoading(false)
 			text := "Delivery uncertain. /confirm-action-surge retries the same saved action ID."
@@ -377,6 +379,7 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, nil
 	case tacticalPreparedMsg:
 		a.turnBusy = false
+		a.logActionError("Tactical Mind preview failed", msg.err)
 		nv := a.narrativeView()
 		if nv == nil {
 			return a, nil
@@ -399,6 +402,7 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, nil
 	case tacticalConfirmedMsg:
 		a.turnBusy = false
+		a.logActionError("Tactical Mind confirmation failed", msg.err)
 		if nv := a.narrativeView(); nv != nil {
 			_ = nv.SetLoading(false)
 			command := "/confirm-tactical-mind"
@@ -419,6 +423,7 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, nil
 	case faithPreparedMsg:
 		a.turnBusy = false
+		a.logActionError("Shield of Faith preview failed", msg.err)
 		if nv := a.narrativeView(); nv != nil {
 			if msg.err != nil || msg.preview == nil {
 				text := "Shield of Faith unavailable for selected caster."
@@ -448,6 +453,7 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, nil
 	case faithConfirmedMsg:
 		a.turnBusy = false
+		a.logActionError("Shield of Faith confirmation failed", msg.err)
 		if nv := a.narrativeView(); nv != nil {
 			text := "Delivery uncertain; /confirm-faith retries the same action ID."
 			if msg.err == engine.ErrActionRefresh {

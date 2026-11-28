@@ -84,6 +84,15 @@ func (h *SearchMemoryHandler) Handle(ctx context.Context, args map[string]any) (
 	}
 
 	results, err := h.searcher.SearchSimilar(ctx, campaignID, query, limit)
+	if errors.Is(err, llm.ErrProviderRequired) {
+		// The server's embedder serves owners only. A failed call would be
+		// logged and retried on the account's own provider.
+		return &ToolResult{
+			Success:   true,
+			Data:      map[string]any{"count": 0, "memories": []any{}},
+			Narrative: "Memory search is not available in this campaign.",
+		}, nil
+	}
 	if err != nil {
 		return nil, fmt.Errorf("search memories: %w", err)
 	}

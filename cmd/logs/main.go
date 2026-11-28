@@ -19,7 +19,7 @@ import (
 )
 
 func main() {
-	filePath := flag.String("file", ".logs/edda.jsonl", "path to JSONL log file")
+	filePath := flag.String("file", logging.DefaultFile, "path to JSONL log file")
 	levelStr := flag.String("level", "debug", "minimum log level: debug, info, warn, error")
 	var serviceArgs multiValueFlag
 	flag.Var(&serviceArgs, "service", "service filter; repeat or comma-separate values (empty = all)")

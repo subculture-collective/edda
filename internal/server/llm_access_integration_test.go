@@ -70,7 +70,8 @@ func (p *recordingProvider) Calls() int {
 
 type serverRoster struct{ p *recordingProvider }
 
-func (s serverRoster) Provider(llm.Flow) llm.Provider { return s.p }
+func (s serverRoster) Provider(llm.Flow) llm.Provider    { return s.p }
+func (s serverRoster) Skills(llm.Flow) *llm.SkillLibrary { return nil }
 
 // startAccessDB starts a migrated PostgreSQL container for one test.
 func startAccessDB(t *testing.T, ctx context.Context) *pgxpool.Pool {

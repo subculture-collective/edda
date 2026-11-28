@@ -143,7 +143,7 @@ func TestLauncherErrorsHideServerDetail(t *testing.T) {
 			// A reload shows its banner once the campaign list is back.
 			screen := l.errMsg + "\n" + l.View()
 			assertNoLeak(t, screen)
-			if want := tc.want + " The log (.logs/edda.jsonl) says why."; !strings.Contains(screen, want) {
+			if want := tc.want + " " + campaign.LogHint(); !strings.Contains(screen, want) {
 				t.Errorf("want %q in:\n%s", want, screen)
 			}
 			assertLoggedRedacted(t, logs.String())

@@ -14,7 +14,8 @@ Edda serves two kinds of accounts.
 A request from a non-owner never reaches a server provider: not through the
 fallback provider, a background summary, world creation, a chapter, a retry or
 semantic-memory embeddings. Embeddings use the server's endpoint, so semantic
-memory is off for non-owner accounts.
+memory is off for non-owner accounts: turns skip the memory lookup and record no
+memories without a warning, and `search_memory` says it is not available.
 
 ## Who is an owner
 
@@ -60,6 +61,16 @@ endpoint returns a saved key. `DELETE /api/v1/me/llm-provider` removes it.
 
 Owner accounts cannot save a provider (HTTP 409); they always use the server's.
 A saved provider has no fallback: a failed call is not retried elsewhere.
+
+A saved provider gets the same game-mastering skills as the server: for each
+flow whose server profile has `skills: true` (`.env.production.example` sets it
+for the GM turn), the account's own model gets `load_skill` and
+`read_skill_file` for the files in `llm.skillsdir`. Each account keeps its own
+skill reads. The account pays for them: the model can add up to three calls
+before it answers, and up to 32 KB of skill text it has read is added to later
+requests, on top of the context budget below. These replies arrive whole, not
+streamed. With `EDDA_LLM_PROVIDER=none` there are no server profiles, so no
+account gets skills.
 
 Turns on a saved provider assemble context to that provider's budget, 8,000
 tokens by default, never to the server model's budget: the account pays for

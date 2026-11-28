@@ -1,14 +1,19 @@
 package assembly
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
 
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/llm"
 	"git.subcult.tv/subculture-collective/edda/internal/memory"
 )
 
@@ -135,5 +140,20 @@ func TestTier3Retriever_DefaultLimit(t *testing.T) {
 
 	if stub.captured.limit != 5 {
 		t.Errorf("expected default limit 5 for negative input, got %d", stub.captured.limit)
+	}
+}
+
+// The server's embedder refuses accounts that are not owners on every turn.
+func TestTier3Retriever_ProviderRequiredLogsOnlyDebug(t *testing.T) {
+	var logs bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	stub := &stubRetriever{err: fmt.Errorf("memory search: embed query: %w", llm.ErrProviderRequired)}
+
+	got, err := NewTier3Retriever(stub, 5, logger).Retrieve(context.Background(), uuid.New(), "test", nil)
+	if err != nil || len(got) != 0 {
+		t.Fatalf("Retrieve = %v, %v; want nothing", got, err)
+	}
+	if out := logs.String(); strings.Count(out, "level=") != 1 || !strings.Contains(out, "level=DEBUG") {
+		t.Errorf("want one debug line, got:\n%s", out)
 	}
 }

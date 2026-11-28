@@ -45,10 +45,12 @@ func (a *App) updateLight(msg tea.Msg) (tea.Cmd, bool) {
 	switch msg := msg.(type) {
 	case lightPreparedMsg:
 		a.turnBusy = false
+		a.logActionError("Light preview failed", msg.err)
 		a.lightPrepared(msg)
 		return nil, true
 	case lightConfirmedMsg:
 		a.turnBusy = false
+		a.logActionError("Light confirmation failed", msg.err)
 		text := "Delivery uncertain; /confirm-light retries the same action ID."
 		if errors.Is(msg.err, engine.ErrActionRefresh) {
 			a.lightRequest = nil

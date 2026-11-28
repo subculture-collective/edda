@@ -93,6 +93,9 @@ func TestRosterSkillsProfileWrapsProvider(t *testing.T) {
 	if _, ok := roster.Provider(FlowPostTurnState).(*ClaudeCodeClient); !ok {
 		t.Fatalf("other flows should not get skills, got %T", roster.Provider(FlowPostTurnState))
 	}
+	if roster.Skills(FlowGMTurn) == nil || roster.Skills(FlowPostTurnState) != nil || roster.Skills(FlowDefault) != nil {
+		t.Fatal("Skills must name a library for the flows with skills only")
+	}
 
 	cfg.LLM.SkillsDir = t.TempDir()
 	roster, err = NewRoster(cfg)
@@ -101,6 +104,9 @@ func TestRosterSkillsProfileWrapsProvider(t *testing.T) {
 	}
 	if _, ok := roster.Provider(FlowGMTurn).(*ClaudeCodeClient); !ok {
 		t.Fatalf("an empty skills folder should leave the provider unwrapped, got %T", roster.Provider(FlowGMTurn))
+	}
+	if roster.Skills(FlowGMTurn) != nil {
+		t.Fatal("an unavailable library must not be offered")
 	}
 }
 

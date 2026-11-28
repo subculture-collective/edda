@@ -31,6 +31,8 @@ type RoutedProvider struct {
 	ContextTokenBudget int
 	ToolSupport        bool
 	Provider           Provider
+	// skills is the library Provider was given, when its profile has skills.
+	skills *SkillLibrary
 }
 
 // Roster owns the configured LLM providers for the process. Missing routes
@@ -68,10 +70,12 @@ func NewRoster(cfg config.Config) (*Roster, error) {
 		if err != nil {
 			return nil, fmt.Errorf("create llm profile %q: %w", name, err)
 		}
+		var skills *SkillLibrary
 		if profile.Skills {
 			if lib, err := LoadSkillLibrary(cfg.LLM.SkillsDir); err != nil {
 				slog.Warn("llm profile skills unavailable; running without them", "profile", name, "error", err)
 			} else {
+				skills = lib
 				provider = NewSkillProvider(provider, lib)
 			}
 		}
@@ -82,6 +86,7 @@ func NewRoster(cfg config.Config) (*Roster, error) {
 			ContextTokenBudget: profileCfg.LLM.ContextTokenBudget(),
 			ToolSupport:        profile.ToolSupport,
 			Provider:           provider,
+			skills:             skills,
 		}
 	}
 
@@ -101,6 +106,12 @@ func NewRoster(cfg config.Config) (*Roster, error) {
 // Provider returns the provider for a flow, falling back to default.
 func (r *Roster) Provider(flow Flow) Provider {
 	return r.Info(flow).Provider
+}
+
+// Skills returns the skills the provider for a flow has, or nil when it has
+// none. A provider built outside the roster can be given the same ones.
+func (r *Roster) Skills(flow Flow) *SkillLibrary {
+	return r.Info(flow).skills
 }
 
 // Info returns provider metadata for a flow, falling back to default.
