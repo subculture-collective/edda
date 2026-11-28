@@ -9,7 +9,7 @@ import (
 
 // LogHint says where to read the detail of a failure that the screen leaves out.
 // Campaign creation has no Logs tab.
-const LogHint = "The log (.logs/edda.jsonl) says why."
+func LogHint() string { return "The log (" + logging.FilePath() + ") says why." }
 
 // interviewFailedNotice says how to retry. The failed step cleared the input,
 // and Enter does nothing while it is empty.

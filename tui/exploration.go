@@ -73,10 +73,12 @@ func (a *App) updateExploration(msg tea.Msg) (tea.Cmd, bool) {
 	switch msg := msg.(type) {
 	case explorationPreparedMsg:
 		a.turnBusy = false
+		a.logActionError(msg.control+" preview failed", msg.err)
 		a.explorationPrepared(msg)
 		return nil, true
 	case explorationConfirmedMsg:
 		a.turnBusy = false
+		a.logActionError(msg.control+" confirmation failed", msg.err)
 		pending := a.explorationRequest(msg.control)
 		text := "Delivery uncertain; /confirm-" + msg.control + " retries the same action ID."
 		if errors.Is(msg.err, engine.ErrActionRefresh) {

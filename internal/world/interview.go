@@ -112,6 +112,7 @@ func (iv *Interviewer) Step(ctx context.Context, playerInput string) (*Interview
 	}
 
 	logger().Debug("campaign interview step", "history", len(iv.history), "input_len", len(playerInput), "done", iv.done)
+	historyLength := len(iv.history)
 	if playerInput != "" {
 		iv.history = append(iv.history, llm.Message{
 			Role:    llm.RoleUser,
@@ -122,6 +123,7 @@ func (iv *Interviewer) Step(ctx context.Context, playerInput string) (*Interview
 	tools := []llm.Tool{extractProfileTool()}
 	resp, err := iv.provider.Complete(ctx, iv.history, tools)
 	if err != nil {
+		iv.history = iv.history[:historyLength]
 		logger().Error("campaign interview llm call failed", "duration_ms", time.Since(started).Milliseconds(), "history", len(iv.history), "error", err)
 		return nil, fmt.Errorf("interview LLM call: %w", err)
 	}

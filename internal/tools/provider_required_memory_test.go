@@ -12,6 +12,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/llm"
 	"git.subcult.tv/subculture-collective/edda/internal/logging"
+	"git.subcult.tv/subculture-collective/edda/internal/memory"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 )
 
@@ -53,5 +54,23 @@ func TestAutoEmbedderSkipsSilentlyWhenTheEmbedderNeedsAProvider(t *testing.T) {
 	}
 	if store.called || logs.Len() != 0 {
 		t.Fatalf("stored=%v logs=%q", store.called, logs.String())
+	}
+}
+
+type refusingSearcher struct{}
+
+func (refusingSearcher) SearchSimilar(context.Context, uuid.UUID, string, int) ([]memory.MemoryResult, error) {
+	return nil, fmt.Errorf("memory search: embed query: %w", errOwnersOnly)
+}
+
+// A failed tool call is logged and retried on the account's own provider.
+func TestSearchMemorySucceedsEmptyWhenTheEmbedderNeedsAProvider(t *testing.T) {
+	h := &SearchMemoryHandler{searcher: refusingSearcher{}}
+	result, err := h.Handle(WithCurrentCampaignID(context.Background(), uuid.New()), map[string]any{"query": "the vault"})
+	if err != nil || result == nil || !result.Success || result.Data["count"] != 0 {
+		t.Fatalf("Handle = %+v, %v", result, err)
+	}
+	if strings.Contains(result.Narrative, "provider") {
+		t.Fatalf("narrative mentions the provider: %q", result.Narrative)
 	}
 }

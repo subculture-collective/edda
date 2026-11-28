@@ -58,6 +58,8 @@ type fakeServer struct {
 	mu       sync.Mutex
 	lookups  int
 	provider *countingProvider
+	// skills are the libraries of the flows whose server provider has skills.
+	skills map[llm.Flow]*llm.SkillLibrary
 }
 
 func (s *fakeServer) Provider(llm.Flow) llm.Provider {
@@ -69,6 +71,8 @@ func (s *fakeServer) Provider(llm.Flow) llm.Provider {
 	}
 	return s.provider
 }
+
+func (s *fakeServer) Skills(flow llm.Flow) *llm.SkillLibrary { return s.skills[flow] }
 
 func (s *fakeServer) Lookups() int {
 	s.mu.Lock()

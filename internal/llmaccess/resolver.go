@@ -14,9 +14,11 @@ import (
 )
 
 // ServerProviders returns the server's provider for a flow, or nil when the
-// server has none. *llm.Roster satisfies it.
+// server has none, and the skills that provider has. *llm.Roster satisfies it.
 type ServerProviders interface {
 	Provider(flow llm.Flow) llm.Provider
+	// Skills returns the skills of the flow's server provider, or nil.
+	Skills(flow llm.Flow) *llm.SkillLibrary
 }
 
 // BuildFunc builds a provider from a user's saved provider and decrypted secret.
@@ -33,12 +35,16 @@ type Resolver struct {
 	userBudget int
 
 	mu    sync.Mutex
-	cache map[uuid.UUID]cachedProvider
+	cache map[uuid.UUID]*cachedProvider
 }
 
 type cachedProvider struct {
 	version  string
 	provider llm.Provider
+	// skilled is provider with the skill tools, made on the first call of a
+	// flow that has them. It keeps the account's skill exchanges between calls,
+	// so it belongs to this account only. Guarded by Resolver.mu.
+	skilled llm.Provider
 }
 
 const maxCachedProviders = 1024
@@ -49,7 +55,7 @@ func NewResolver(owners Owners, server ServerProviders, store *Store, build Buil
 	if build == nil {
 		build = BuildUserProvider
 	}
-	return &Resolver{owners: owners, server: server, store: store, build: build, cache: map[uuid.UUID]cachedProvider{}}
+	return &Resolver{owners: owners, server: server, store: store, build: build, cache: map[uuid.UUID]*cachedProvider{}}
 }
 
 // WithUserContextTokenBudget makes budget the context token budget for every
@@ -107,7 +113,8 @@ func (r *Resolver) RequireOwner(ctx context.Context) error {
 
 // Resolve returns the provider the context's user may use for flow. It never
 // returns a server provider for a non-owner: a missing user, a missing saved
-// provider or an unreadable one fails closed.
+// provider or an unreadable one fails closed. A user's own provider gets the
+// same skills as the flow's server provider.
 func (r *Resolver) Resolve(ctx context.Context, flow llm.Flow) (llm.Provider, error) {
 	userID, ok := auth.UserFromContext(ctx)
 	if !ok {
@@ -138,7 +145,7 @@ func (r *Resolver) Resolve(ctx context.Context, flow llm.Flow) (llm.Provider, er
 	cached, hit := r.cache[userID]
 	r.mu.Unlock()
 	if hit && cached.version == rec.version() {
-		return cached.provider, nil
+		return r.forFlow(cached, flow), nil
 	}
 	secret, err := r.store.open(rec)
 	if err != nil {
@@ -149,13 +156,32 @@ func (r *Resolver) Resolve(ctx context.Context, flow llm.Flow) (llm.Provider, er
 	if err != nil {
 		return nil, err
 	}
+	cached = &cachedProvider{version: rec.version(), provider: p}
 	r.mu.Lock()
 	if len(r.cache) >= maxCachedProviders {
 		clear(r.cache)
 	}
-	r.cache[userID] = cachedProvider{version: rec.version(), provider: p}
+	r.cache[userID] = cached
 	r.mu.Unlock()
-	return p, nil
+	return r.forFlow(cached, flow), nil
+}
+
+// forFlow returns the account's provider for flow: with the skill tools when
+// the flow's server provider has them.
+func (r *Resolver) forFlow(cached *cachedProvider, flow llm.Flow) llm.Provider {
+	var lib *llm.SkillLibrary
+	if r.server != nil {
+		lib = r.server.Skills(flow)
+	}
+	if lib == nil {
+		return cached.provider
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if cached.skilled == nil {
+		cached.skilled = llm.NewSkillProvider(cached.provider, lib)
+	}
+	return cached.skilled
 }
 
 // Available returns nil when the context's user has a provider to use. For a

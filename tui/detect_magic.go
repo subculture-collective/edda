@@ -42,10 +42,12 @@ func (a *App) updateDetectMagic(msg tea.Msg) (tea.Cmd, bool) {
 	switch msg := msg.(type) {
 	case detectMagicPreparedMsg:
 		a.turnBusy = false
+		a.logActionError("Detect Magic preview failed", msg.err)
 		a.detectMagicPrepared(msg)
 		return nil, true
 	case detectMagicConfirmedMsg:
 		a.turnBusy = false
+		a.logActionError("Detect Magic confirmation failed", msg.err)
 		text := "Delivery uncertain; /confirm-detect-magic retries the same action ID."
 		if errors.Is(msg.err, engine.ErrActionRefresh) {
 			a.detectMagicRequest = nil

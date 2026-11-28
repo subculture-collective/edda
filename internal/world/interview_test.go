@@ -2,6 +2,7 @@ package world
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"git.subcult.tv/subculture-collective/edda/internal/llm"
@@ -415,5 +416,33 @@ func TestInterviewer_Step_RejectsIncompleteProfile(t *testing.T) {
 	}
 	if iv.Done() {
 		t.Error("interview should not be marked done for incomplete profile")
+	}
+}
+
+// A retry after a failed model call must send the player's message once.
+func TestInterviewer_Step_DropsMessageWhenCallFails(t *testing.T) {
+	provider := newScriptedProvider(t,
+		scriptedResponse{err: errors.New("model down")},
+		scriptedResponse{resp: &llm.Response{Content: "A dark world it is."}},
+	)
+	iv := NewInterviewer(provider)
+
+	if _, err := iv.Step(context.Background(), "dark fantasy"); err == nil {
+		t.Fatal("Step() error = nil, want the model error")
+	}
+	if got := len(iv.History()); got != 1 {
+		t.Fatalf("history after a failed step = %d messages, want the system prompt only", got)
+	}
+	if _, err := iv.Step(context.Background(), "dark fantasy"); err != nil {
+		t.Fatalf("retry: %v", err)
+	}
+	var sent int
+	for _, m := range provider.calls[1].messages {
+		if m.Role == llm.RoleUser && m.Content == "dark fantasy" {
+			sent++
+		}
+	}
+	if sent != 1 {
+		t.Fatalf("the retry sent the message %d times, want 1", sent)
 	}
 }

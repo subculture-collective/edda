@@ -37,7 +37,7 @@ func run(args []string) int {
 		return 2
 	}
 
-	logResult, err := logging.Setup(".logs/edda.jsonl", slog.LevelDebug)
+	logResult, err := logging.Setup(logging.DefaultFile, slog.LevelDebug)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "init logging: %v\n", err)
 		return 1

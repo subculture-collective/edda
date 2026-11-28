@@ -3,9 +3,20 @@ package tui
 import (
 	"errors"
 
+	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
+	"git.subcult.tv/subculture-collective/edda/internal/logging"
 )
+
+// logActionError logs why an action preview or confirmation failed, with
+// credentials removed: the screen only shows a fixed message. A nil err logs
+// nothing.
+func (a App) logActionError(what string, err error) {
+	if err != nil {
+		a.logger().Error(what, "campaign_id", dbutil.FromPgtype(a.campaign.ID), "error", logging.Redact(err.Error()))
+	}
+}
 
 const turnFailedText = "the turn failed. The Logs tab says why."
 

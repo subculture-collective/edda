@@ -160,7 +160,7 @@ func (l Launcher) logger() *slog.Logger {
 // detail is.
 func (l Launcher) failure(what string, err error, keyvals ...any) string {
 	l.logger().Error(what, append(keyvals, "error", logging.Redact(err.Error()))...)
-	return what + ". " + campaign.LogHint
+	return what + ". " + campaign.LogHint()
 }
 
 // renameFailure is failure for a rename, whose refusals the player may see.

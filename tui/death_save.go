@@ -38,6 +38,7 @@ func (a *App) updateDeathSave(msg tea.Msg) (tea.Cmd, bool) {
 	switch msg := msg.(type) {
 	case deathSavePreparedMsg:
 		a.turnBusy = false
+		a.logActionError("Death Saving Throw preview failed", msg.err)
 		if msg.err != nil || msg.preview == nil {
 			a.systemSay("The Death Saving Throw is unavailable for this campaign's character.")
 			return nil, true
@@ -51,6 +52,7 @@ func (a *App) updateDeathSave(msg tea.Msg) (tea.Cmd, bool) {
 		return nil, true
 	case deathSaveConfirmedMsg:
 		a.turnBusy = false
+		a.logActionError("Death Saving Throw confirmation failed", msg.err)
 		text := "Delivery uncertain; /confirm-death-save retries the same action ID."
 		if errors.Is(msg.err, engine.ErrActionRefresh) {
 			a.deathSaveRequest = nil

@@ -38,10 +38,12 @@ func (a *App) updateFall(msg tea.Msg) (tea.Cmd, bool) {
 	switch msg := msg.(type) {
 	case fallPreparedMsg:
 		a.turnBusy = false
+		a.logActionError("fall preview failed", msg.err)
 		a.fallPrepared(msg)
 		return nil, true
 	case fallConfirmedMsg:
 		a.turnBusy = false
+		a.logActionError("fall confirmation failed", msg.err)
 		text := "Delivery uncertain; /confirm-fall retries the same action ID."
 		if errors.Is(msg.err, engine.ErrActionRefresh) {
 			a.fallRequest = nil
