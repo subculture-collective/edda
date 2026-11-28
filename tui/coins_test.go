@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -97,7 +98,7 @@ func TestTUICoinPreviewConfirmRetryCancelAndTrade(t *testing.T) {
 	}
 	m.fail = false
 	send("/confirm-coins")
-	if len(m.requests) != 2 || m.requests[0] != m.requests[1] || a.coinRequest != nil {
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.coinRequest != nil {
 		t.Fatal("retry identity changed")
 	}
 
