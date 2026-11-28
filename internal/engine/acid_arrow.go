@@ -54,10 +54,28 @@ func targetArmorClass(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, targ
 	return ac + target.Space.CoverBonus(), nil
 }
 
-func damageCreature(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, damage int) (int, error) {
+// damageCreature applies one instance of damage to an NPC in the caller's
+// transaction, after the Resistances its properties hold. It returns its Hit
+// Points, the damage it takes and the halving that applied, if any.
+func damageCreature(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, part srd521.DamagePart) (int, int, *srd521.ResistanceReceipt, error) {
 	var hp int
-	err := tx.QueryRow(ctx, `UPDATE npcs SET hp=GREATEST(0,hp-$1),alive=(hp-$1>0),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 RETURNING hp`, damage, creatureID, campaignID).Scan(&hp)
-	return hp, err
+	var stored []byte
+	if err := tx.QueryRow(ctx, `SELECT COALESCE(hp,0),properties->'srd521_resistances' FROM npcs WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, creatureID, campaignID).Scan(&hp, &stored); err != nil {
+		return 0, 0, nil, err
+	}
+	resistances, err := srd521.DecodeResistances(stored)
+	if err != nil {
+		return 0, 0, nil, err
+	}
+	damage, resisted, err := srd521.ApplyResistance(resistances, part)
+	if err != nil {
+		return 0, 0, nil, err
+	}
+	if damage == 0 {
+		return hp, 0, resisted, nil
+	}
+	err = tx.QueryRow(ctx, `UPDATE npcs SET hp=GREATEST(0,hp-$1),alive=(hp-$1>0),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 RETURNING hp`, damage, creatureID, campaignID).Scan(&hp)
+	return hp, damage, resisted, err
 }
 
 // confirmAcidArrow rolls the attack, applies the immediate damage, spends the
@@ -97,10 +115,11 @@ func confirmAcidArrow(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc d
 		}
 		cast.Delayed = &event
 	}
-	hp, err := damageCreature(ctx, tx, campaignID, target.ID, cast.Attack.Damage)
+	hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: cast.Attack.DamageType, Amount: cast.Attack.Damage})
 	if err != nil {
 		return nil, err
 	}
+	cast.Attack.Damage, cast.Attack.Resistance = taken, resisted
 	encounter.SetHP(target.ID, hp)
 	return cast, nil
 }
@@ -111,6 +130,7 @@ func acidArrowNarrative(caster string, cast *srd521.AcidArrowReceipt) string {
 	if note := a.RollNote(); note != "" {
 		narrative += " " + note
 	}
+	narrative += srd521.ResistanceNote(a.Resistance)
 	if cast.Delayed != nil {
 		narrative += fmt.Sprintf(" 2d4 more acid damage waits for the end of %s's next turn.", a.Target)
 	}
@@ -129,12 +149,12 @@ func settleDelayed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 		if err != nil {
 			return event, err
 		}
-		hp, err := damageCreature(ctx, tx, campaignID, target, resolved.Damage)
+		hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, target, srd521.DamagePart{Type: resolved.DamageType, Amount: resolved.Damage})
 		if err != nil {
 			return event, err
 		}
 		encounter.SetHP(target, hp)
-		return resolved, nil
+		return resolved.Taking(taken, resisted), nil
 	})
 }
 

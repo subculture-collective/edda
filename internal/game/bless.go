@@ -62,7 +62,7 @@ func BlessCastID(ctx context.Context, database statedb.DBTX, campaign, recipient
 func applyBlessNote(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, preview *ActionPreview) error {
 	var rolls string
 	switch preview.Intent.Kind {
-	case srd521.SavingThrow:
+	case srd521.SavingThrow, srd521.SaveDamageResolve:
 		rolls = "this saving throw"
 	case srd521.DeathSave:
 		rolls = "this Death Saving Throw"

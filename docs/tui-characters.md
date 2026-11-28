@@ -28,7 +28,7 @@ front:
 
 The commands that take `/as` are `/light`, `/cover-light`, `/uncover-light`,
 `/dismiss-light`, `/detect-magic`, `/study-detect-magic`, `/bless`,
-`/acid-arrow`, `/spirit-guardians`, `/guardians`, `/counterspell`, `/fall`, `/stand`, `/death-save`, `/door`,
+`/acid-arrow`, `/spirit-guardians`, `/guardians`, `/counterspell`, `/fall`, `/saving-throw`, `/stand`, `/death-save`, `/door`,
 `/travel`, `/coins`, `/pay`, `/lifestyle`, `/provision`, `/buy`, `/sell`,
 `/mounts`, `/load`, `/hitch`, `/repair`, `/craft`, `/make`, `/workday`, `/easy-athletics`, `/tactical-mind`, `/decline-tactical-mind` and
 `/action-surge`.

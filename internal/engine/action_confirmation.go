@@ -237,8 +237,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		// The encounter takes ownership of the conditions saved outside it (for
 		// example Prone after a fall) until the encounter completes.
 		conditions := game.ReadConditions(pc.Stats)
+		advantage, _ := srd521.InitiativeCircumstances(sheet, conditions)
 		// A derived Speed, such as Fast Movement's, becomes the turn's movement.
-		encounter, err = combat.NewEncounter(combat.EncounterActor{ID: pc.ID, Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Speed: sheet.WalkingSpeed(), Conditions: conditions}, foe, sheet.Defenses["initiative"].Value, dice)
+		encounter, err = combat.NewEncounter(combat.EncounterActor{ID: pc.ID, Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Speed: sheet.WalkingSpeed(), Conditions: conditions}, foe, sheet.Defenses["initiative"].Value, dice, advantage...)
 		if err != nil {
 			return nil, err
 		}
@@ -259,7 +260,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		label = "Initiative"
 		tool = "srd_encounter"
-		narrative = "Initiative rolled for the two-actor encounter."
+		narrative = "Initiative rolled for the two-actor encounter." + initiativeNote(encounter)
 	} else if request.Intent.Kind == combat.EncounterStand && !startedActive {
 		if !game.ReadConditions(pc.Stats).Prone {
 			return nil, ErrActionRefresh
@@ -303,6 +304,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = aid, "srd_death_save", "Ally aid"
 		narrative = aid.Reason
+	} else if request.Intent.Kind == srd521.SaveDamageResolve {
+		saved, err := resolveDeclaredSaveDamage(ctx, tx, campaignID, pc.ID, pc.Stats, prepared, sheet, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = saved, "srd_save_damage", "Saving throw against damage"
+		narrative = saved.Narrative(pc.Name)
 	} else if request.Intent.Kind == srd521.FallResolve {
 		fallReceipt, err := resolveDeclaredFall(ctx, tx, campaignID, pc.ID, pc.HP, pc.Stats, prepared.Fall, request.Intent.Skill, sheet, dice)
 		if err != nil {
@@ -379,13 +387,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		attack.TargetID = target.ID.String()
 		attack.Target = target.Name
-		if attack.Damage > 0 {
-			if _, err := tx.Exec(ctx, `UPDATE npcs SET hp=GREATEST(0,hp-$1),alive=(hp-$1>0),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, attack.Damage, db.ToPgUUID(target.ID), db.ToPgUUID(campaignID)); err != nil {
-				return nil, err
-			}
+		hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage})
+		if err != nil {
+			return nil, err
 		}
+		attack.Damage, attack.Resistance = taken, resisted
 		if encounter != nil && encounter.Status == "active" {
-			encounter.SetHP(target.ID, max(0, target.HP-attack.Damage))
+			encounter.SetHP(target.ID, hp)
 		}
 		receipt = attack
 		tool = "srd_attack"
@@ -400,6 +408,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if note := attack.RollNote(); note != "" {
 			narrative += " " + note
 		}
+		narrative += srd521.ResistanceNote(attack.Resistance)
 	} else if request.Intent.Kind == combat.EncounterDecline {
 		tool = "srd_encounter"
 		label = "Decline reaction"
@@ -745,13 +754,22 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, err
 			}
 		}
-		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: preview.Intent.Kind, Ability: preview.Intent.Ability, Skill: preview.Intent.Skill, Bless: bless}, srd521.Difficulty{}, dice)
+		// Checks run outside encounters, where the actor's stats hold its
+		// conditions. The preview already refused unreadable ones.
+		conditions, err := srd521.DecodeConditions(pc.Stats)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: preview.Intent.Kind, Ability: preview.Intent.Ability, Skill: preview.Intent.Skill, Bless: bless, Conditions: &conditions}, srd521.Difficulty{}, dice)
 		if err != nil {
 			return nil, err
 		}
 		check := resolution.PlayerReceipt()
 		receipt = check
 		narrative = fmt.Sprintf("%s %s recorded: total %d. The outcome requires adjudication; no scene effect or time cost has been applied.", label, preview.Intent.Kind, check.Total)
+		for _, source := range check.AdvantageFrom {
+			narrative += fmt.Sprintf(" Advantage from %s.", source)
+		}
 		if check.Bless != nil {
 			narrative += fmt.Sprintf(" Bless added %d (1d4).", check.Bless.Die)
 		}

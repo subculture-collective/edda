@@ -11,16 +11,19 @@ import { deathSaveText } from './deathSaveText';
 // What each supported concentration spell does; other spells show only their name.
 const concentrationEffects: Record<string, string> = { 'detect-magic': ': sensing magic within 30 feet', 'shield-of-faith': ': +2 AC', 'spirit-guardians': ': 15-foot Emanation around you' };
 
-// The server's scope names each fixture's level.
+// The server's scope names each fixture's class and level.
 function sheetLevel(scope: string): string {
-  return /^(?:fighter|cleric|bard|barbarian)-(\d+)-/.exec(scope)?.[1] ?? '1';
+  return /^(?:fighter|cleric|bard|barbarian|monk)-(\d+)-/.exec(scope)?.[1] ?? '1';
 }
+const capitalized = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
-// The Bard and Barbarian are projected only as isolated test fixtures.
-const classFixtures: Record<string, string> = { barbarian: 'Barbarian fixture', bard: 'Bard fixture' };
+// The Bard, Barbarian and Monk are projected only as isolated test fixtures.
+const classFixtures: Record<string, string> = { barbarian: 'Barbarian fixture', bard: 'Bard fixture', monk: 'Monk fixture' };
 
 export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialPreview }: { readonly campaignId?: string; readonly actorId?: string; readonly sheet: CharacterSheetProjection; readonly receipts?: readonly Receipt[]; readonly initialPreview?: ActionPreview }) {
   const classFixture = classFixtures[sheet.scope.split('-')[0]];
+  // Two Barbarian fixtures exist, so each note follows the scope's suffix.
+  const isFeatureFixture = sheet.scope.endsWith('-features-isolated-fixture');
   return <section aria-label="SRD character sheet" className="space-y-5 text-champagne">
     <p className="text-sm text-pewter">SRD 5.2.1 · Level {sheetLevel(sheet.scope)} {classFixture ?? (sheet.spellcasting ? 'Cleric fixture' : 'Fighter')} · Sheet values and previews</p>
     <section aria-label="Rules coverage" className="border border-gold/40 bg-ink/40 p-3 text-sm">
@@ -32,7 +35,7 @@ export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialP
     <p className="text-sm text-pewter">Inspect a value to see its calculation and source identifiers.</p>
     {sheet.passive_perception.unavailable?.map(reason => <p key={reason} className="text-sm text-pewter">Passive Perception leaves out an unavailable contributor. {reason}</p>)}
     {sheet.untrained_armor && <p className="text-sm text-ruby">{sheet.untrained_armor}</p>}
-    {classFixture && <p className="text-sm text-pewter">{sheet.scope.startsWith('bard-') ? 'Isolated Jack of All Trades test fixture. Skill values include the bonus where it applies; confirm a skill check from the action menu.' : 'Isolated Fast Movement test fixture. Its entitlement supplies the unarmored Armor Class. Encounter movement and removing worn chain mail are in the action menu; weapon attacks are unavailable.'} Character creation and advancement never produce it.</p>}
+    {classFixture && !isFeatureFixture && <p className="text-sm text-pewter">{sheet.scope.startsWith('bard-') ? 'Isolated Jack of All Trades test fixture. Skill values include the bonus where it applies; confirm a skill check from the action menu.' : 'Isolated Fast Movement test fixture. Its entitlement supplies the unarmored Armor Class. Encounter movement and removing worn chain mail are in the action menu; weapon attacks are unavailable.'} Character creation and advancement never produce it.</p>}
     <dl className="grid gap-3 sm:grid-cols-2">
       <RuleValue label="Proficiency" value={sheet.proficiency} />
       <RuleValue label="Maximum HP" value={sheet.max_hp} />
@@ -56,6 +59,17 @@ export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialP
       <p>{sheet.fall.height_feet === undefined ? 'A declared fall is waiting. Preview it to see why it requires adjudication.' : `A fall of ${sheet.fall.height_feet} feet onto ${sheet.fall.landing === 'water' ? 'water' : 'solid ground'} is waiting.`}</p>
       <p className="text-sm text-pewter">Resolve it from the action menu. The server holds the declaration and rolls the dice.</p>
     </section>}
+    {sheet.save_damage && <section aria-label="Declared saving throw">
+      <h3 className="font-heading text-gold">Declared saving throw</h3>
+      <p>{sheet.save_damage.ability === undefined ? 'A declared effect is waiting. Preview it to see why it requires adjudication.' : `${capitalized(sheet.save_damage.ability)} save against ${sheet.save_damage.dc === undefined ? 'a DC you don’t know' : `DC ${sheet.save_damage.dc}`} for half of ${sheet.save_damage.dice_count}d${sheet.save_damage.die_sides} ${capitalized(sheet.save_damage.damage_type ?? '')} damage is waiting.`}</p>
+      <p className="text-sm text-pewter">Make the save from the action menu. The server holds the effect and rolls the dice.</p>
+    </section>}
+    {!!sheet.resistances?.length && <section aria-label="Damage Resistances" className="wrap-break-word">
+      <h3 className="font-heading text-gold">Damage Resistances</h3>
+      {sheet.resistances.map(source => <p key={source.id}>{capitalized(source.damage_type)}: {source.name} (ends: {source.ends})<small className="block break-all text-pewter">{source.origin}</small></p>)}
+      <p className="text-sm text-pewter">The server halves damage of a resisted type once, rounded down, however many sources you have.</p>
+    </section>}
+    {isFeatureFixture && <p className="text-sm text-pewter">Isolated class feature test fixture. Its entitlement supplies the Armor Class; character creation and advancement never produce it. It has no supported attack, Rage or Focus action.</p>}
     {sheet.prone && <section aria-label="Conditions">
       <h3 className="font-heading text-gold">Conditions</h3>
       <p>Prone.</p>

@@ -1,0 +1,219 @@
+package srd521
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+)
+
+// A declared saving throw against damage (SRD 5.2.1 PDF pp. 7, 16-17, 29 and
+// 51; adapted, see Attribution): one server-declared effect the character
+// saves against for half damage. The save is ResolveCheck, so Bless and Danger
+// Sense apply there, and the damage goes through the shared damage pipeline.
+const (
+	SaveDamageResolve = "save-damage-resolve"
+
+	SaveDamageMaxDice = 40
+
+	saveSource        = prefix + "d20-tests/saving-throws"
+	saveDamageSource  = prefix + "damage/saving-throws-and-damage"
+	unconsciousSource = prefix + "rules-glossary/unconscious"
+)
+
+var saveDamageDieSides = []int{4, 6, 8, 10, 12}
+
+// PendingSaveDamage is the declared effect waiting for the actor. A client can
+// only name it by ID. The other fields are set only for a declaration the
+// supported rules accept, and DC only when it is known to the player.
+type PendingSaveDamage struct {
+	ID         string `json:"id"`
+	Ability    string `json:"ability,omitempty"`
+	DC         *int   `json:"dc,omitempty"`
+	DamageType string `json:"damage_type,omitempty"`
+	DiceCount  int    `json:"dice_count,omitempty"`
+	DieSides   int    `json:"die_sides,omitempty"`
+}
+
+// SaveDamage is the trusted effect and the saver's facts at the moment of the
+// save. Nothing here comes from a client.
+type SaveDamage struct {
+	Ability    string
+	DC         int
+	DCKnown    bool
+	DamageType string
+	DiceCount  int
+	DieSides   int
+	Conditions Conditions
+	Bless      string
+}
+
+// Validate accepts one damage type, rolled with one kind of die, against one
+// saving throw for half.
+func (s SaveDamage) Validate() error {
+	if !slices.Contains(abilityNames, s.Ability) || s.DC < 1 || s.DC > 30 || !ValidDamageType(s.DamageType) || s.DiceCount < 1 || s.DiceCount > SaveDamageMaxDice || !slices.Contains(saveDamageDieSides, s.DieSides) {
+		return fmt.Errorf("unsupported saving throw effect")
+	}
+	return nil
+}
+
+// SaveForHalfDamage is the damage of an effect that a save halves: the whole
+// roll on a failure and half, rounded down, on a success. With Evasion, for a
+// Dexterity save only, a success takes nothing and a failure half. It is part
+// of the effect's own arithmetic, so it comes before Resistance.
+func SaveForHalfDamage(ability string, rolled int, success, hasEvasion bool) int {
+	if hasEvasion && ability == "dexterity" {
+		if success {
+			return 0
+		}
+		return rolled / 2
+	}
+	if success {
+		return rolled / 2
+	}
+	return rolled
+}
+
+// EvasionApplies reports a Dexterity save for half that Evasion changes: the
+// sheet has it and its holder is not Incapacitated.
+func EvasionApplies(sheet *CharacterSheet, ability string, conditions Conditions) bool {
+	return ability == "dexterity" && HasFeature(sheet, FeatureEvasion) && !conditions.IsIncapacitated()
+}
+
+// SaveDamageReceipt is the player-visible account of one declared effect.
+// SaveDamage is the damage after the save and Evasion; Damage is what the
+// character took after Resistance. DC is set only when the player knows it.
+type SaveDamageReceipt struct {
+	RulesVersion string        `json:"rules_version"`
+	Ability      string        `json:"ability"`
+	DC           *int          `json:"dc,omitempty"`
+	Check        *CheckReceipt `json:"check,omitempty"`
+	// AutoFail names the condition that failed the save without a roll.
+	AutoFail   string             `json:"auto_fail,omitempty"`
+	Outcome    string             `json:"outcome"`
+	DamageType string             `json:"damage_type"`
+	DieSides   int                `json:"die_sides"`
+	Dice       []int              `json:"dice"`
+	Rolled     int                `json:"rolled"`
+	Evasion    bool               `json:"evasion"`
+	SaveDamage int                `json:"save_damage"`
+	Resistance *ResistanceReceipt `json:"resistance,omitempty"`
+	Damage     int                `json:"damage"`
+	HPBefore   int                `json:"hp_before"`
+	HPAfter    int                `json:"hp_after"`
+	// Concentration is the caster's Constitution save after the damage.
+	Concentration *EffectReceipt `json:"concentration,omitempty"`
+	// ZeroHP records dropping to 0 HP: Unconscious, or death by massive damage.
+	ZeroHP    *ZeroHPReceipt `json:"zero_hp,omitempty"`
+	SourceIDs []string       `json:"source_ids"`
+}
+
+// ResolveSaveDamage rolls the effect's damage once, then the character's
+// saving throw, and derives the damage after the save. It applies no
+// Resistance and changes no Hit Points: the damage pipeline does both.
+func ResolveSaveDamage(sheet *CharacterSheet, effect SaveDamage, dice Dice) (*SaveDamageReceipt, error) {
+	if sheet == nil || dice == nil || sheet.HP.Value <= 0 {
+		return nil, fmt.Errorf("conscious or living supported character and dice required")
+	}
+	if err := effect.Validate(); err != nil {
+		return nil, err
+	}
+	if err := effect.Conditions.Validate(); err != nil {
+		return nil, err
+	}
+	r := &SaveDamageReceipt{RulesVersion: "srd-5.2.1", Ability: effect.Ability, DamageType: effect.DamageType, DieSides: effect.DieSides, Dice: []int{}, HPBefore: sheet.HP.Value, HPAfter: sheet.HP.Value, SourceIDs: []string{saveSource, saveDamageSource}}
+	if effect.DCKnown {
+		dc := effect.DC
+		r.DC = &dc
+	}
+	for range effect.DiceCount {
+		value := dice.Intn(effect.DieSides)
+		if value < 0 || value >= effect.DieSides {
+			return nil, fmt.Errorf("invalid damage die")
+		}
+		r.Dice = append(r.Dice, value+1)
+		r.Rolled += value + 1
+	}
+	success := false
+	if effect.Conditions.AutoFailsSave(effect.Ability) {
+		r.AutoFail = "Unconscious"
+		r.SourceIDs = append(r.SourceIDs, unconsciousSource)
+	} else {
+		conditions := effect.Conditions
+		resolution, err := ResolveCheck(sheet, Check{Kind: SavingThrow, Ability: effect.Ability, Bless: effect.Bless, Conditions: &conditions}, Difficulty{Value: effect.DC, PlayerKnown: effect.DCKnown, OutcomeKnown: true}, dice)
+		if err != nil {
+			return nil, err
+		}
+		check := resolution.PlayerReceipt()
+		r.Check, success = &check, resolution.Success()
+		r.SourceIDs = append(r.SourceIDs, check.SourceIDs...)
+	}
+	r.Outcome = "failure"
+	if success {
+		r.Outcome = "success"
+	}
+	r.Evasion = EvasionApplies(sheet, effect.Ability, effect.Conditions)
+	if r.Evasion {
+		r.SourceIDs = append(r.SourceIDs, evasionSource)
+	}
+	r.SaveDamage = SaveForHalfDamage(effect.Ability, r.Rolled, success, r.Evasion)
+	r.Damage = r.SaveDamage
+	return r, nil
+}
+
+// SaveDamageNote describes how the save turned the roll into damage.
+func (r *SaveDamageReceipt) SaveDamageNote() string {
+	switch {
+	case r.Evasion && r.Outcome == "success":
+		return "Evasion: a success takes no damage."
+	case r.Evasion:
+		return fmt.Sprintf("Evasion: a failure takes half, %d.", r.SaveDamage)
+	case r.Outcome == "success":
+		return fmt.Sprintf("A success takes half, %d, rounded down.", r.SaveDamage)
+	}
+	return fmt.Sprintf("A failure takes all %d.", r.SaveDamage)
+}
+
+// Narrative is the saved account of the effect for the named character.
+func (r *SaveDamageReceipt) Narrative(name string) string {
+	var b strings.Builder
+	ability := damageLabel(r.Ability)
+	dice := make([]string, len(r.Dice))
+	for i, value := range r.Dice {
+		dice[i] = fmt.Sprint(value)
+	}
+	fmt.Fprintf(&b, "%s makes a %s saving throw against %dd%d %s damage (%s) = %d.", name, ability, len(r.Dice), r.DieSides, damageLabel(r.DamageType), strings.Join(dice, ", "), r.Rolled)
+	switch {
+	case r.Check == nil:
+		fmt.Fprintf(&b, " %s: the save fails without a roll.", r.AutoFail)
+	default:
+		rolled := make([]string, len(r.Check.Dice))
+		for i, die := range r.Check.Dice {
+			rolled[i] = fmt.Sprint(die.Value)
+		}
+		roll := "d20 " + rolled[0]
+		if r.Check.Mode != "ordinary" {
+			roll = fmt.Sprintf("%s, d20 %s", r.Check.Mode, strings.Join(rolled, " and "))
+		}
+		fmt.Fprintf(&b, " Saving throw total %d (%s)", r.Check.Total, roll)
+		if r.DC != nil {
+			fmt.Fprintf(&b, " against DC %d", *r.DC)
+		}
+		fmt.Fprintf(&b, ": %s.", r.Outcome)
+		for _, source := range r.Check.AdvantageFrom {
+			fmt.Fprintf(&b, " Advantage from %s.", source)
+		}
+		if r.Check.Bless != nil {
+			fmt.Fprintf(&b, " Bless added %d (1d4).", r.Check.Bless.Die)
+		}
+	}
+	b.WriteString(" " + r.SaveDamageNote())
+	b.WriteString(ResistanceNote(r.Resistance))
+	fmt.Fprintf(&b, " %s takes %d %s damage; HP %d to %d.", name, r.Damage, damageLabel(r.DamageType), r.HPBefore, r.HPAfter)
+	if r.Concentration != nil {
+		b.WriteString(" " + r.Concentration.Reason)
+	}
+	if r.ZeroHP != nil {
+		b.WriteString(" " + r.ZeroHP.Reason)
+	}
+	return b.String()
+}

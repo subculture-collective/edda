@@ -105,7 +105,8 @@ func untrainedArmorReason(pc domain.PlayerCharacter, intent ActionIntent) string
 // otherwise they come from stats, strictly decoded so unknown state fails
 // closed. Only ending a turn, declining a Reaction, movement, a fall with no
 // Reaction, a Death Saving Throw and an ally's aid stay open, and movement
-// closes at Speed 0. A dead character has no choices. One at 0 HP without
+// closes at Speed 0. A saving throw against a declared effect is not an
+// action, so it stays open too. A dead character has no choices. One at 0 HP without
 // Unconscious (left by an older build) has only the Death Saving Throw that
 // repairs it or, in an active encounter, ending its turn and declining a
 // Reaction; the repair then runs when its next turn starts.
@@ -141,6 +142,8 @@ func conditionReason(stats []byte, hp int, encounter *combat.Encounter, intent A
 		return missingUnconsciousReason, nil
 	}
 	switch intent.Kind {
+	case srd521.SaveDamageResolve:
+		return "", nil
 	case srd521.FallResolve:
 		if intent.Skill == "" {
 			return "", nil
@@ -176,6 +179,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if intent.Kind == srd521.FallResolve {
 		return prepareFall(ctx, database, campaign, pc, intent)
 	}
+	if intent.Kind == srd521.SaveDamageResolve {
+		return prepareSaveDamage(ctx, database, campaign, pc, intent)
+	}
 	if intent.Kind == srd521.DeathSave {
 		return prepareDeathSave(ctx, database, campaign, pc, intent)
 	}
@@ -206,7 +212,8 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	case combat.EncounterStart, combat.EncounterReact:
 		base.Kind = srd521.MartialAttack
 		if intent.Kind == combat.EncounterStart && intent.EntryID == "" {
-			if sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil && (sheet.Spellcasting != nil || srd521.IsBarbarianFixture(sheet)) {
+			// A character with no supported attack starts without a weapon.
+			if sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil && (sheet.Spellcasting != nil || srd521.IsBarbarianFixture(sheet) || srd521.IsClassFeatureFixture(sheet)) {
 				base = ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "wisdom"}
 			}
 		}
@@ -545,6 +552,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 		p.Costs = []ActionCost{}
 		p.CostStatus = "encounter"
+		forecastInitiative(p, pc)
 		forecastCarriedEmanation(p, pc.Stats, result.Targets, result.Clock)
 		return result, nil
 	}
@@ -828,4 +836,15 @@ func npcTurn(encounter *combat.Encounter) *combat.Encounter {
 	turn.Advance()
 	turn.ExpireEmanation()
 	return &turn
+}
+
+// forecastInitiative tells a combat-start preview what changes the player's
+// Initiative roll. It rolls nothing.
+func forecastInitiative(p *ActionPreview, pc domain.PlayerCharacter) {
+	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	if err != nil || !srd521.HasFeature(sheet, srd521.FeatureFeralInstinct) {
+		return
+	}
+	p.Options = append(p.Options, "Initiative: Advantage from Feral Instinct. You roll two d20s once and keep the higher.")
+	p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/barbarian/feral-instinct")
 }

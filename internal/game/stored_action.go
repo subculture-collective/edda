@@ -51,6 +51,7 @@ type StoredAction struct {
 	LightItem      string
 	Door           *KnownDoor
 	Fall           *DeclaredFall
+	SaveDamage     *DeclaredSaveDamage
 	Travel         []TravelOption
 	// Counterspell is the eligible reactor: of a Cure Wounds self cast it will
 	// suspend, or of the pending attempt a decision closes.
@@ -160,7 +161,7 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	if err != nil {
 		return nil, err
 	}
-	if sheet.Spellcasting != nil || srd521.IsClassFixture(sheet) {
+	if sheet.Spellcasting != nil || srd521.IsClassFixture(sheet) || srd521.IsClassFeatureFixture(sheet) {
 		preview.Reason = "Martial attacks require the supported Fighter fixture."
 		return result, nil
 	}

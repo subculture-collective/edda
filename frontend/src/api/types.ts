@@ -64,8 +64,25 @@ export interface CheckReceipt {
   modifier: DerivedValue;
   total: number;
   dc?: number;
+  /** Class features that gave this roll Advantage. */
+  advantage_from?: string[];
   outcome: 'unknown' | 'success' | 'failure';
   source_ids: string[];
+}
+// One named source of damage Resistance the character holds.
+export interface ResistanceSource { id: string; damage_type: string; name: string; origin: string; ends: string }
+// The halving in one instance of damage; before and after are the whole instance.
+export interface ResistanceReceipt {
+  rules_version: string; before: number; after: number; reason: string; source_ids: string[];
+  applied: { damage_type: string; before: number; after: number; resistance_id: string; source: string; origin: string }[];
+}
+// A server-declared saving throw for half damage. dc is absent when unknown to the player.
+export interface PendingSaveDamage { id: string; ability?: string; dc?: number; damage_type?: string; dice_count?: number; die_sides?: number }
+export interface SaveDamageReceipt {
+  rules_version: string; ability: string; dc?: number; check?: CheckReceipt; auto_fail?: string; outcome: 'success' | 'failure';
+  damage_type: string; die_sides: number; dice: number[]; rolled: number; evasion: boolean; save_damage: number;
+  resistance?: ResistanceReceipt; damage: number; hp_before: number; hp_after: number;
+  concentration?: EffectReceipt; zero_hp?: ZeroHPReceipt; source_ids: string[];
 }
 export interface Spellcasting {
  ability: string;
@@ -154,6 +171,7 @@ export interface FallReceipt {
  rules_version: string; height_feet: number; landing: 'solid' | 'water';
  dice_count: number; dice: number[]; rolled: number; halved: boolean; damage: number; damage_type: string;
  hp_before: number; hp_after: number; prone_before: boolean; prone_after: boolean;
+ resistance?: ResistanceReceipt;
  water_check?: CheckReceipt; concentration?: EffectReceipt; zero_hp?: ZeroHPReceipt; source_ids: string[];
 }
 export interface EffectReceipt {
@@ -196,6 +214,8 @@ export interface CharacterSheetProjection {
   light?: LightEffect;
   light_item?: string;
   fall?: PendingFall;
+  save_damage?: PendingSaveDamage;
+  resistances?: ResistanceSource[];
   economy?: SheetEconomy;
   transports?: SheetTransports;
   crafting?: SheetCrafting;
@@ -790,6 +810,7 @@ export interface AttackReceipt {
  damage_modifier: number;
  damage: number;
  damage_type: string;
+ resistance?: ResistanceReceipt;
  source_ids: string[];
 }
 
@@ -814,7 +835,7 @@ export interface HealingReceipt {
 export interface DelayedDamage {
   cast_id: string; spell: string; caster_id: string; target_id: string; target: string; phase: 'target-turn-end';
   due_round: number; due_turn: number; status: 'pending' | 'due' | 'resolved' | 'unavailable';
-  dice?: number[]; damage?: number; damage_type: string; reason?: string;
+  dice?: number[]; damage?: number; damage_type: string; reason?: string; resistance?: ResistanceReceipt;
 }
 export interface AcidArrowReceipt {
   rules_version: string; kind: 'spell-cast'; spell: 'acid-arrow'; slot_level: number; slots_before: number; slots_after: number;
@@ -831,10 +852,16 @@ export interface EmanationSaveReceipt {
  turn: { encounter_id: string; round: number; turn_owner_id: string; turn_sequence: number };
  creature_id: string; creature: string; save_dc: number; outcome: 'success' | 'failure';
  damage_type: string; damage_dice: number[]; rolled_damage: number; damage: number; reason: string; source_ids: string[];
+ resistance?: ResistanceReceipt;
 }
 export interface SpeedReceipt {
  rules_version: string; cast_id: string; creature_id: string; creature: string; halved: boolean; base_speed: number;
  speed: DerivedValue; speeds: Record<string, number>; moved_feet: number; feet_left: number; reason: string; source_ids: string[];
+}
+// Recorded only when Advantage or Disadvantage touched the player's Initiative roll.
+export interface InitiativeRoll {
+ mode: 'ordinary' | 'advantage' | 'disadvantage'; dice: { sides: number; value: number; kept: boolean }[];
+ advantage?: string[]; disadvantage?: string[]; source_ids: string[];
 }
 export interface Encounter {
  emanation?: Emanation;
@@ -846,7 +873,7 @@ export interface Encounter {
  status: 'active' | 'completed';
  round: number;
  turn: number;
- actors: { id: string; name: string; player: boolean; hp?: number; max_hp?: number; initiative: number; initiative_die: number }[];
+ actors: { id: string; name: string; player: boolean; hp?: number; max_hp?: number; initiative: number; initiative_die: number; initiative_roll?: InitiativeRoll }[];
  budget: { surge_action?: boolean; surge_used?: boolean; spell_slot_spent?: boolean; action: boolean; bonus_action: boolean; movement: number; moved?: number };
 }
 

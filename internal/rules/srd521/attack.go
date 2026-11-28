@@ -41,6 +41,9 @@ type AttackReceipt struct {
 	// Bless is the attacker's Bless d4, included in Total. It does not change
 	// the natural 1 and natural 20 rules.
 	Bless *BlessRoll `json:"bless,omitempty"`
+	// Resistance names the target's halving of this damage; Damage is what
+	// the target takes after it.
+	Resistance *ResistanceReceipt `json:"resistance,omitempty"`
 	// ZeroHP records what this attack's damage did at or to 0 HP.
 	ZeroHP *ZeroHPReceipt `json:"zero_hp,omitempty"`
 }

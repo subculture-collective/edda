@@ -48,7 +48,9 @@ the actor snapshot and the saved conditions, so a changed height or a
 replaced declaration refuses an open preview.
 
 Confirmation rolls the optional check, then the falling dice. A success halves
-the damage, rounding down. In one transaction it:
+the damage, rounding down. Any [damage Resistance](damage-resistance.md) then
+applies. A fall reduced to no damage leaves the character standing. In one
+transaction it:
 
 - removes the declaration, so a second confirmation finds nothing to resolve;
 - lowers HP, stopping at 0;

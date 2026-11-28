@@ -37,24 +37,29 @@ type Fall struct {
 	Halved      bool
 	HP          int
 	ProneBefore bool
+	// Resistances are the faller's sources of damage Resistance. A fall that
+	// they reduce to no damage leaves no Prone condition.
+	Resistances []ResistanceSource
 }
 
 // FallReceipt is the player-visible, inspectable result of one fall.
 type FallReceipt struct {
-	RulesVersion string        `json:"rules_version"`
-	HeightFeet   int           `json:"height_feet"`
-	Landing      string        `json:"landing"`
-	DiceCount    int           `json:"dice_count"`
-	Dice         []int         `json:"dice"`
-	Rolled       int           `json:"rolled"`
-	Halved       bool          `json:"halved"`
-	Damage       int           `json:"damage"`
-	DamageType   string        `json:"damage_type"`
-	HPBefore     int           `json:"hp_before"`
-	HPAfter      int           `json:"hp_after"`
-	ProneBefore  bool          `json:"prone_before"`
-	ProneAfter   bool          `json:"prone_after"`
-	WaterCheck   *CheckReceipt `json:"water_check,omitempty"`
+	RulesVersion string `json:"rules_version"`
+	HeightFeet   int    `json:"height_feet"`
+	Landing      string `json:"landing"`
+	DiceCount    int    `json:"dice_count"`
+	Dice         []int  `json:"dice"`
+	Rolled       int    `json:"rolled"`
+	Halved       bool   `json:"halved"`
+	// Damage is what the faller takes, after halving and any Resistance.
+	Damage      int                `json:"damage"`
+	Resistance  *ResistanceReceipt `json:"resistance,omitempty"`
+	DamageType  string             `json:"damage_type"`
+	HPBefore    int                `json:"hp_before"`
+	HPAfter     int                `json:"hp_after"`
+	ProneBefore bool               `json:"prone_before"`
+	ProneAfter  bool               `json:"prone_after"`
+	WaterCheck  *CheckReceipt      `json:"water_check,omitempty"`
 	// Concentration is the caster's Constitution save after the damage.
 	Concentration *EffectReceipt `json:"concentration,omitempty"`
 	// ZeroHP records dropping to 0 HP: Unconscious, or death by massive damage.
@@ -64,7 +69,7 @@ type FallReceipt struct {
 
 // ResolveFall rolls the capped falling dice and derives damage and Prone.
 // Halving rounds down, so a halved 1 deals no damage and leaves the creature
-// standing. HP stops at 0; what 0 HP means is not decided here.
+// standing. Resistance comes after the water check's halving. HP stops at 0; what 0 HP means is not decided here.
 func ResolveFall(f Fall, dice Dice) (*FallReceipt, error) {
 	if f.HeightFeet < 0 || f.HP <= 0 || (f.Landing != FallSolid && f.Landing != FallWater) || (f.Halved && f.Landing != FallWater) {
 		return nil, fmt.Errorf("unsupported fall")
@@ -82,10 +87,26 @@ func ResolveFall(f Fall, dice Dice) (*FallReceipt, error) {
 	if f.Halved {
 		r.Damage /= 2
 	}
+	var err error
+	if r.Damage, r.Resistance, err = ApplyResistance(f.Resistances, DamagePart{r.DamageType, r.Damage}); err != nil {
+		return nil, err
+	}
+	if r.Resistance != nil {
+		r.SourceIDs = append(r.SourceIDs, r.Resistance.SourceIDs...)
+	}
 	r.HPAfter = max(0, f.HP-r.Damage)
 	r.ProneAfter = f.ProneBefore || r.Damage > 0
 	if r.ProneAfter {
 		r.SourceIDs = append(r.SourceIDs, "srd-5.2.1:content/rules-glossary/prone")
 	}
 	return r, nil
+}
+
+// BeforeResistance is the fall's damage before any Resistance: what the damage
+// pipeline takes, so that it halves the damage only once.
+func (r *FallReceipt) BeforeResistance() int {
+	if r.Resistance != nil {
+		return r.Resistance.Before
+	}
+	return r.Damage
 }

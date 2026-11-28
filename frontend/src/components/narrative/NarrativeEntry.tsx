@@ -13,6 +13,7 @@ import { AcidArrowReceipt, DelayedDamageReceipt } from '../character/AcidArrowRe
 import { LightReceipt } from '../character/LightReceipt';
 import { DetectMagicReceipt } from '../character/DetectMagicReceipt';
 import { FallReceipt } from '../character/FallReceipt';
+import { SaveDamageReceipt } from '../character/SaveDamageReceipt';
 import { DoorReceipt } from '../character/DoorReceipt';
 import { CoinReceipt } from '../character/CoinReceipt';
 import { TransportReceipt } from '../character/TransportReceipt';
@@ -147,6 +148,7 @@ export function ResolutionEventBadge({ event }: { readonly event: ResolutionEven
   if (event.type === 'srd_light' && event.details.receipt) return <LightReceipt receipt={event.details.receipt as import('../../api/types').LightReceipt} />;
   if (event.type === 'srd_detect_magic' && event.details.receipt) return <DetectMagicReceipt receipt={event.details.receipt as import('../../api/types').DetectMagicReceipt} />;
   if (event.type === 'srd_fall' && event.details.receipt) return <FallReceipt receipt={event.details.receipt as import('../../api/types').FallReceipt} />;
+  if (event.type === 'srd_save_damage' && event.details.receipt) return <SaveDamageReceipt receipt={event.details.receipt as import('../../api/types').SaveDamageReceipt} />;
   if (event.type === 'srd_coins' && event.details.receipt) return <CoinReceipt receipt={event.details.receipt as import('../../api/types').CoinReceipt} />;
   if (event.type === 'srd_transport' && event.details.receipt) return <TransportReceipt receipt={event.details.receipt as import('../../api/types').TransportReceipt} />;
   if (event.type === 'srd_crafting' && event.details.receipt) return <CraftReceipt receipt={event.details.receipt as import('../../api/types').CraftReceipt} />;

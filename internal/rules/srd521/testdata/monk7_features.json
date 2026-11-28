@@ -1,0 +1,13 @@
+{
+  "srd521": {
+    "class": "monk",
+    "fighting_style": "",
+    "abilities": {"strength": 10, "dexterity": 16, "constitution": 14, "intelligence": 10, "wisdom": 14, "charisma": 8},
+    "skills": ["acrobatics", "stealth"],
+    "armor": "none",
+    "shield": false,
+    "second_wind": 0,
+    "hit_dice": 7,
+    "features": {"profile": "class-features-isolated-v1", "isolated_entitlement": true, "armor_class": 16}
+  }
+}

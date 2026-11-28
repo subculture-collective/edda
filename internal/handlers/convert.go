@@ -43,6 +43,9 @@ func campaignToResponse(c statedb.Campaign) api.CampaignResponse {
 
 func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse {
 	stats := unmarshalJSONMap(pc.Stats)
+	// A declared effect's DC can be unknown to the player: clients read only
+	// the sheet's projection of it.
+	delete(stats, "srd521_save_damage")
 	abilities := parseAbilities(pc.Abilities)
 
 	return api.CharacterResponse{
@@ -85,6 +88,10 @@ func locationToResponse(l statedb.Location, conns []statedb.GetConnectionsFromLo
 }
 
 func npcToResponse(n statedb.Npc) api.NPCResponse {
+	properties := unmarshalJSONMap(n.Properties)
+	// A creature's Resistances are not disclosed before they apply; the damage
+	// receipt then names the one that did.
+	delete(properties, srd521.ResistancesKey)
 	return api.NPCResponse{
 		ID:          dbutil.FromPgtype(n.ID).String(),
 		CampaignID:  dbutil.FromPgtype(n.CampaignID).String(),
@@ -96,7 +103,7 @@ func npcToResponse(n statedb.Npc) api.NPCResponse {
 		Alive:       n.Alive,
 		HP:          optionalInt32Value(n.Hp),
 		Stats:       unmarshalJSONMap(n.Stats),
-		Properties:  unmarshalJSONMap(n.Properties),
+		Properties:  properties,
 	}
 }
 
@@ -260,6 +267,14 @@ func engineResolutionEventsToAPI(applied []engine.AppliedToolCall) []api.Resolut
 			if json.Unmarshal(call.Result, &result) == nil && result.Receipt != nil && result.Receipt.RulesVersion == "srd-5.2.1" {
 				out = append(out, api.ResolutionEvent{Type: "srd_fall", Label: "Fall", Outcome: fmt.Sprintf("%d bludgeoning damage", result.Receipt.Damage), Details: map[string]any{"receipt": result.Receipt}})
 				// The caster's Concentration save after the fall is shown like other casts' effects.
+				out = appendEffectEvents(out, result.Receipt.Concentration)
+			}
+		case "srd_save_damage":
+			var result struct {
+				Receipt *srd521.SaveDamageReceipt `json:"receipt"`
+			}
+			if json.Unmarshal(call.Result, &result) == nil && result.Receipt != nil && result.Receipt.RulesVersion == "srd-5.2.1" && (result.Receipt.Outcome == "success" || result.Receipt.Outcome == "failure") {
+				out = append(out, api.ResolutionEvent{Type: "srd_save_damage", Label: "Saving throw against damage", Outcome: fmt.Sprintf("%d %s damage", result.Receipt.Damage, result.Receipt.DamageType), Details: map[string]any{"receipt": result.Receipt}})
 				out = appendEffectEvents(out, result.Receipt.Concentration)
 			}
 		case "srd_death_save":

@@ -143,13 +143,7 @@ func ApplyEmanationTrigger(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	}
 	for _, save := range saves {
 		creature := uuid.MustParse(save.CreatureID)
-		record, err := json.Marshal(save)
-		if err != nil {
-			return nil, err
-		}
-		if _, err := tx.Exec(ctx, `INSERT INTO emanation_saves(cast_id,creature_id,encounter_id,turn_sequence,round,turn_owner_id,action_id,record) VALUES($1::uuid,$2,$3::uuid,$4,$5,$6::uuid,$7,$8)`, cast.ID, creature, trigger.Turn.EncounterID, trigger.Turn.Sequence, trigger.Turn.Round, trigger.Turn.OwnerID, trigger.ActionID, record); err != nil {
-			return nil, err
-		}
+		part := srd521.DamagePart{Type: save.DamageType, Amount: save.Damage}
 		inEncounter := trigger.Encounter != nil && slices.ContainsFunc(trigger.Encounter.Actors, func(a combat.EncounterActor) bool { return a.ID == creature })
 		if characters[save.CreatureID] {
 			var follows *combat.Encounter
@@ -157,22 +151,32 @@ func ApplyEmanationTrigger(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 				follows = trigger.Encounter
 			}
 			source := fmt.Sprintf("spirit-guardians:%s:%d:%s", cast.ID, trigger.Turn.Sequence, save.CreatureID)
-			damaged, err := damagePlayer(ctx, tx, campaignID, creature, save.Damage, false, source, follows, dice)
+			damaged, err := damagePlayer(ctx, tx, campaignID, creature, part, false, source, follows, dice)
 			if err != nil {
 				return nil, err
 			}
+			save.Damage, save.Resistance = damaged.Taken, damaged.Resistance
 			outcome.Concentration = append(outcome.Concentration, damaged.Concentration...)
 			if damaged.ZeroHP != nil {
 				outcome.ZeroHP = append(outcome.ZeroHP, damaged.ZeroHP)
 			}
 		} else {
-			hp, err := damageCreature(ctx, tx, campaignID, creature, save.Damage)
+			hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, creature, part)
 			if err != nil {
 				return nil, err
 			}
+			save.Damage, save.Resistance = taken, resisted
 			if inEncounter {
 				trigger.Encounter.SetHP(creature, hp)
 			}
+		}
+		// The record keeps the damage the creature took.
+		record, err := json.Marshal(save)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO emanation_saves(cast_id,creature_id,encounter_id,turn_sequence,round,turn_owner_id,action_id,record) VALUES($1::uuid,$2,$3::uuid,$4,$5,$6::uuid,$7,$8)`, cast.ID, creature, trigger.Turn.EncounterID, trigger.Turn.Sequence, trigger.Turn.Round, trigger.Turn.OwnerID, trigger.ActionID, record); err != nil {
+			return nil, err
 		}
 		outcome.Saves = append(outcome.Saves, save.PublicReceipt())
 	}
