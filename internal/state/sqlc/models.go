@@ -95,6 +95,7 @@ type ConcentrationCast struct {
 	CasterID   pgtype.UUID
 	StartedAt  int32
 	ExpiresAt  int32
+	Spell      string
 }
 
 type ConcentrationRecipient struct {
