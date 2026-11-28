@@ -516,18 +516,6 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		label = request.Intent.Kind
 		narrative = effect.Reason
 		narrative += fmt.Sprintf(" Time advanced %d seconds; HP %d to %d; slots %d to %d; Hit Dice %d to %d.", effect.TimeAfter-effect.TimeBefore, effect.HPBefore, effect.HPAfter, effect.SlotsBefore, effect.SlotsAfter, effect.HitDiceBefore, effect.HitDiceAfter)
-		// A same-turn NPC attack must use the newly granted AC, not the preview AC.
-		var stats []byte
-		if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1`, pc.ID).Scan(&stats); err != nil {
-			return nil, err
-		}
-		sheet, err = srd521.Project(stats, pc.Level, effect.HPAfter, pc.MaxHP, pc.Experience)
-		if err != nil {
-			return nil, err
-		}
-		if err := game.ApplyFaithAC(ctx, tx, campaignID, pc.ID, effect.TimeAfter, sheet); err != nil {
-			return nil, err
-		}
 	} else if request.Intent.Kind == srd521.SpellCast {
 		target := prepared.HealingTarget(request.TargetID)
 		hp, maxHP, targetName := pc.HP, pc.MaxHP, pc.Name
@@ -655,7 +643,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			before = *encounter.Space.DistanceFeet
 		}
 		concentrationAfter := []int{}
-		npcReceipts, concentrationReceipts, err := resolveEncounterNPC(ctx, tx, campaignID, encounter, sheet, dice, &concentrationAfter)
+		npcReceipts, concentrationReceipts, err := resolveEncounterNPC(ctx, tx, campaignID, encounter, dice, &concentrationAfter)
 		if err != nil {
 			return nil, err
 		}

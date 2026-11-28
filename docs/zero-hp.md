@@ -13,10 +13,14 @@ damage source through one engine function in the confirmation transaction:
 - Damage that drops the character from above 0 HP to 0 HP kills it when the
   remaining damage is at least its HP maximum. Otherwise the character gains
   the Unconscious condition through `ApplyConditionChange`, which also makes it
-  Prone, drops held weapons and a Shield, and ends Concentration.
+  Prone, drops held weapons and a Shield, and ends Concentration. The sheet
+  derives the Shield's AC from the build, so the build's Shield goes even when
+  no item record holds it. The receipt's `dropped` lists item records only.
 - Damage at 0 HP is one Death Saving Throw failure, or two from a Critical
   Hit. Damage of at least the HP maximum kills. Damage ends Stable.
-- Each Multiattack attack is a separate damage source.
+- Each Multiattack attack is a separate damage source. Each one rolls against
+  the AC the player has then, so a Shield or Shield of Faith that an earlier
+  attack removed no longer counts.
 
 ## Attacks against an Unconscious player
 
