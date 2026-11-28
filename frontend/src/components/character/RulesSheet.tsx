@@ -7,11 +7,16 @@ import { CoinSection } from './CoinSection';
 import { deathSaveText } from './deathSaveText';
 
 // What each supported concentration spell does; other spells show only their name.
-const concentrationEffects: Record<string, string> = { 'detect-magic': ': sensing magic within 30 feet', 'shield-of-faith': ': +2 AC' };
+const concentrationEffects: Record<string, string> = { 'detect-magic': ': sensing magic within 30 feet', 'shield-of-faith': ': +2 AC', 'spirit-guardians': ': 15-foot Emanation around you' };
+
+// The server's scope names each fixture's level.
+function sheetLevel(scope: string): string {
+  return /^(?:fighter|cleric)-(\d+)-/.exec(scope)?.[1] ?? '1';
+}
 
 export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialPreview }: { readonly campaignId?: string; readonly actorId?: string; readonly sheet: CharacterSheetProjection; readonly receipts?: readonly Receipt[]; readonly initialPreview?: ActionPreview }) {
   return <section aria-label="SRD character sheet" className="space-y-5 text-champagne">
-    <p className="text-sm text-pewter">SRD 5.2.1 · Level {sheet.scope.startsWith('fighter-2-') ? 2 : 1} {sheet.spellcasting ? 'Cleric fixture' : 'Fighter'} · Sheet values and previews</p>
+    <p className="text-sm text-pewter">SRD 5.2.1 · Level {sheetLevel(sheet.scope)} {sheet.spellcasting ? 'Cleric fixture' : 'Fighter'} · Sheet values and previews</p>
     <section aria-label="Rules coverage" className="border border-gold/40 bg-ink/40 p-3 text-sm">
       <h3 className="font-heading text-gold">Supported SRD slice</h3>
       <p>{sheet.coverage.supported_scope}</p>
@@ -61,7 +66,7 @@ export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialP
       <p>Casting ability: {sheet.spellcasting.ability} ({sheet.spellcasting.modifier.value >= 0 ? '+' : ''}{sheet.spellcasting.modifier.value})</p>
       {sheet.spellcasting.spells.map(spell => <p key={spell.id}>{spell.label} · {spell.known ? 'Known' : 'Unknown'} · {spell.prepared ? 'Prepared' : 'Not prepared'} · Components: {spell.components.join(', ')} ({spell.components_available ? 'available' : 'unavailable'}) · {spell.playable === false ? 'Effect unavailable' : spell.slot_levels.length ? `Supported slots: ${spell.slot_levels.join(', ')}` : 'Cantrip: no slot'}</p>)}
       {sheet.spellcasting.choices && <p>Divine Order: {sheet.spellcasting.choices.divine_order} · Magic Initiate ({sheet.spellcasting.choices.magic_initiate_ability}): {sheet.spellcasting.choices.magic_initiate_spell}</p>}
-      <p className="text-sm text-pewter">Human Acolyte Cleric creation is supported. Recorded spell choices are listed here; Cure Wounds on self or a prepared willing, conscious adjacent ally outside encounters and Shield of Faith on self are playable with level 1 slots; Detect Magic is playable once per Long Rest through the recorded Magic Initiate free use. A recorded Light cantrip is playable on one object you carry outside encounters. Other effects, conditions and targets remain unavailable.</p>
+      {sheet.scope.endsWith('-spirit-guardians-isolated-fixture') ? <p className="text-sm text-pewter">Isolated Spirit Guardians test fixture. Its entitlement supplies the spell save DC and alignment; character creation and advancement never produce it. Cast it from the action menu on your turn in an encounter.</p> : <p className="text-sm text-pewter">Human Acolyte Cleric creation is supported. Recorded spell choices are listed here; Cure Wounds on self or a prepared willing, conscious adjacent ally outside encounters and Shield of Faith on self are playable with level 1 slots; Detect Magic is playable once per Long Rest through the recorded Magic Initiate free use. A recorded Light cantrip is playable on one object you carry outside encounters. Other effects, conditions and targets remain unavailable.</p>}
     </section>}
     {sheet.spellcasting?.spells.some(spell => spell.id === 'light' && spell.playable) && <section aria-label="Active Light">
       <h3 className="font-heading text-gold">Light</h3>
