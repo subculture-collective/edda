@@ -22,7 +22,7 @@ func (q *registerQuerier) CreateUserWithAuth(_ context.Context, arg CreateUserWi
 
 func TestRegisterRefusesReservedOwnerEmails(t *testing.T) {
 	q := &registerQuerier{}
-	h := NewAuthHandlers(q, newMemRevocations(), "secret").WithReservedEmails([]string{"owner@example.test"})
+	h := NewAuthHandlers(q, newMemRevocations(), NewWebSocketSessions(), "secret").WithReservedEmails([]string{"owner@example.test"})
 	for _, email := range []string{"owner@example.test", "Owner@Example.TEST"} {
 		rec := httptest.NewRecorder()
 		h.Register(rec, httptest.NewRequest(http.MethodPost, "/register", strings.NewReader(`{"name":"x","email":" `+email+`","password":"correct horse"}`)))
@@ -39,7 +39,7 @@ func TestRegisterRefusesReservedOwnerEmails(t *testing.T) {
 
 func TestRegisterRefusesTheBootstrapUserName(t *testing.T) {
 	q := &registerQuerier{}
-	h := NewAuthHandlers(q, newMemRevocations(), "secret")
+	h := NewAuthHandlers(q, newMemRevocations(), NewWebSocketSessions(), "secret")
 	for _, name := range []string{"Player", " player ", "PLAYER"} {
 		rec := httptest.NewRecorder()
 		body := `{"name":"` + name + `","email":"someone@example.test","password":"correct horse"}`
@@ -55,7 +55,7 @@ func TestRegisterRefusesTheBootstrapUserName(t *testing.T) {
 
 func TestRegisterRefusesReservedEmailsWithSurroundingSpace(t *testing.T) {
 	q := &registerQuerier{}
-	h := NewAuthHandlers(q, newMemRevocations(), "secret").WithReservedEmails([]string{" Owner@Example.test "})
+	h := NewAuthHandlers(q, newMemRevocations(), NewWebSocketSessions(), "secret").WithReservedEmails([]string{" Owner@Example.test "})
 	rec := httptest.NewRecorder()
 	h.Register(rec, httptest.NewRequest(http.MethodPost, "/register", strings.NewReader(`{"name":"x","email":"owner@example.TEST","password":"correct horse"}`)))
 	if rec.Code != http.StatusForbidden {

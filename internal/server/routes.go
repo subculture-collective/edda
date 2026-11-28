@@ -86,8 +86,10 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 		needsModel = access.RequireProvider
 	}
 	var authMW auth.AuthMiddleware
+	// One instance per server: tickets and open sockets are tracked in memory.
+	wsSessions := auth.NewWebSocketSessions()
 	if cfg.Server.JWTSecret != "" {
-		authMW = auth.NewJWTMiddleware(cfg.Server.JWTSecret, campaignH.Queries)
+		authMW = auth.NewJWTMiddleware(cfg.Server.JWTSecret, campaignH.Queries, wsSessions)
 	} else {
 		authMW = auth.NewNoOpMiddleware(defaultUserID)
 	}
@@ -100,7 +102,7 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 		r.Route("/v1", func(r chi.Router) {
 			if cfg.Server.JWTSecret != "" {
 				r.Route("/auth", func(r chi.Router) {
-					authH := auth.NewAuthHandlers(auth.NewDBAuthQuerier(pool), campaignH.Queries, cfg.Server.JWTSecret).
+					authH := auth.NewAuthHandlers(auth.NewDBAuthQuerier(pool), campaignH.Queries, wsSessions, cfg.Server.JWTSecret).
 						WithReservedEmails(cfg.Server.OwnerEmails)
 					if cfg.Server.AllowRegistration {
 						r.Post("/register", authH.Register)
@@ -116,8 +118,9 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 			r.Group(func(r chi.Router) {
 				r.Use(authMW.Authenticate)
 				if cfg.Server.JWTSecret != "" {
-					authH := auth.NewAuthHandlers(auth.NewDBAuthQuerier(pool), campaignH.Queries, cfg.Server.JWTSecret)
+					authH := auth.NewAuthHandlers(auth.NewDBAuthQuerier(pool), campaignH.Queries, wsSessions, cfg.Server.JWTSecret)
 					r.Get("/auth/me", authH.Me)
+					r.Post("/auth/ws-ticket", wsSessions.IssueTicket)
 				}
 				if access != nil {
 					access.Routes(r)
