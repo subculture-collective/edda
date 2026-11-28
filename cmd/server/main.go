@@ -16,6 +16,7 @@ import (
 
 	"git.subcult.tv/subculture-collective/edda/internal/bootstrap"
 	"git.subcult.tv/subculture-collective/edda/internal/config"
+	"git.subcult.tv/subculture-collective/edda/internal/db"
 	"git.subcult.tv/subculture-collective/edda/internal/llm"
 	"git.subcult.tv/subculture-collective/edda/internal/logging"
 	"git.subcult.tv/subculture-collective/edda/internal/saves"
@@ -53,6 +54,15 @@ func run(args []string) int {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	if cfg.DB.AutoMigrate {
+		applied, err := db.Migrate(ctx, cfg.DB.URL, os.DirFS(cfg.DB.MigrationsDir))
+		if err != nil {
+			logger.Error("migrate database", "error", err)
+			return 1
+		}
+		logger.Info("database migrations applied", "count", len(applied), "versions", applied)
+	}
 
 	pool, err := pgxpool.New(ctx, cfg.DB.URL)
 	if err != nil {

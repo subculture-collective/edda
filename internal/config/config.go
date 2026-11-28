@@ -17,6 +17,10 @@ import (
 // DBConfig holds database connection settings.
 type DBConfig struct {
 	URL string `koanf:"url"`
+	// AutoMigrate applies pending migrations from MigrationsDir when the
+	// server starts, so a deployed image brings its own schema changes.
+	AutoMigrate   bool   `koanf:"automigrate"`
+	MigrationsDir string `koanf:"migrationsdir"`
 }
 
 // OllamaConfig holds Ollama-compatible LLM settings. APIKey is optional and is
@@ -261,6 +265,8 @@ func Load(path string) (Config, error) {
 
 	defaults := map[string]any{
 		"db.url":                            "postgres://edda:edda@localhost:5432/edda?sslmode=disable",
+		"db.automigrate":                    true,
+		"db.migrationsdir":                  "migrations",
 		"llm.provider":                      "ollama",
 		"llm.ollama.endpoint":               "http://localhost:11434",
 		"llm.ollama.model":                  "qwen3:14b",
