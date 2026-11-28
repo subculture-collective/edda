@@ -5422,7 +5422,7 @@
       ],
       "support_evidence": {
         "engine": "Fixed Human Acolyte Cleric skill/equipment/origin provenance exists; source-listed arbitrary choices and later-class traits remain unqualified.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -5482,7 +5482,7 @@
       ],
       "support_evidence": {
         "engine": "Fixed Human Acolyte Cleric1 creation/projection only; no general creation or progression admission.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -5541,7 +5541,7 @@
       ],
       "support_evidence": {
         "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -5600,7 +5600,7 @@
       ],
       "support_evidence": {
         "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -5659,7 +5659,7 @@
       ],
       "support_evidence": {
         "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -5717,8 +5717,8 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "engine": "Cleric projection rejects this level except for the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058), which grants no class progression; no executable Cleric transition in advancement.go.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -5779,7 +5779,7 @@
       ],
       "support_evidence": {
         "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -5837,8 +5837,8 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "engine": "Cleric projection rejects this level except for the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058), which grants no class progression; no executable Cleric transition in advancement.go.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -5897,7 +5897,7 @@
       ],
       "support_evidence": {
         "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -5954,7 +5954,7 @@
       ],
       "support_evidence": {
         "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -6013,7 +6013,7 @@
       ],
       "support_evidence": {
         "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -6070,7 +6070,7 @@
       ],
       "support_evidence": {
         "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -6129,7 +6129,7 @@
       ],
       "support_evidence": {
         "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -6186,7 +6186,7 @@
       ],
       "support_evidence": {
         "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -6245,7 +6245,7 @@
       ],
       "support_evidence": {
         "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -6302,7 +6302,7 @@
       ],
       "support_evidence": {
         "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -6361,7 +6361,7 @@
       ],
       "support_evidence": {
         "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -6422,7 +6422,7 @@
       ],
       "support_evidence": {
         "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -6479,7 +6479,7 @@
       ],
       "support_evidence": {
         "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -6538,7 +6538,7 @@
       ],
       "support_evidence": {
         "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -6597,7 +6597,7 @@
       ],
       "support_evidence": {
         "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -6683,8 +6683,8 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "Fixed level1 recorded choices and two slots; narrow Cure Wounds/Shield of Faith and completed-rest fixtures only. General preparation, cantrip replacement, arbitrary spell execution and higher slots unavailable.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "engine": "Fixed level1 recorded choices and two slots; narrow Cure Wounds/Shield of Faith and completed-rest fixtures only. General preparation, cantrip replacement, arbitrary spell execution and higher slots unavailable outside the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058), whose stored level 3 and 4 slots grant no slot progression.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -6746,7 +6746,7 @@
       ],
       "support_evidence": {
         "engine": "Fixed Protector recorded; HeavyArmorTraining consumes that choice in narrow equipment projection. General role selection/grant lifecycle and Thaumaturge behavior unqualified.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -6843,7 +6843,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -6897,7 +6897,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -6951,7 +6951,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -7021,7 +7021,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -7085,7 +7085,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -7141,7 +7141,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -7219,7 +7219,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -7273,7 +7273,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -7339,7 +7339,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -7402,7 +7402,7 @@
       ],
       "support_evidence": {
         "engine": "Fixed Human Acolyte Cleric skill/equipment/origin provenance exists; source-listed arbitrary choices and later-class traits remain unqualified.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -7490,7 +7490,7 @@
       ],
       "support_evidence": {
         "engine": "Fixed Human Acolyte Cleric skill/equipment/origin provenance exists; source-listed arbitrary choices and later-class traits remain unqualified.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -7626,8 +7626,8 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "Fixed level1 recorded choices and two slots; narrow Cure Wounds/Shield of Faith and completed-rest fixtures only. General preparation, cantrip replacement, arbitrary spell execution and higher slots unavailable.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "engine": "Fixed level1 recorded choices and two slots; narrow Cure Wounds/Shield of Faith and completed-rest fixtures only. General preparation, cantrip replacement, arbitrary spell execution and higher slots unavailable outside the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058), whose stored level 3 and 4 slots grant no slot progression.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -7765,8 +7765,8 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "Fixed level1 recorded choices and two slots; narrow Cure Wounds/Shield of Faith and completed-rest fixtures only. General preparation, cantrip replacement, arbitrary spell execution and higher slots unavailable.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "engine": "Fixed level1 recorded choices and two slots; narrow Cure Wounds/Shield of Faith and completed-rest fixtures only. General preparation, cantrip replacement, arbitrary spell execution and higher slots unavailable outside the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058), whose stored level 3 and 4 slots grant no slot progression.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -7825,7 +7825,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -7960,8 +7960,8 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "Fixed level1 recorded choices and two slots; narrow Cure Wounds/Shield of Faith and completed-rest fixtures only. General preparation, cantrip replacement, arbitrary spell execution and higher slots unavailable.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "engine": "Fixed level1 recorded choices and two slots; narrow Cure Wounds/Shield of Faith and completed-rest fixtures only. General preparation, cantrip replacement, arbitrary spell execution and higher slots unavailable outside the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058), whose stored level 3 and 4 slots grant no slot progression.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -8089,7 +8089,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -8209,7 +8209,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -8321,7 +8321,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -8425,7 +8425,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -8521,7 +8521,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -8609,7 +8609,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -8689,7 +8689,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -8761,7 +8761,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -8821,7 +8821,7 @@
       ],
       "support_evidence": {
         "engine": "Fixed Protector recorded; HeavyArmorTraining consumes that choice in narrow equipment projection. General role selection/grant lifecycle and Thaumaturge behavior unqualified.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -8882,7 +8882,7 @@
       ],
       "support_evidence": {
         "engine": "Fixed Protector recorded; HeavyArmorTraining consumes that choice in narrow equipment projection. General role selection/grant lifecycle and Thaumaturge behavior unqualified.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -8941,7 +8941,7 @@
       ],
       "support_evidence": {
         "engine": "Fixed Protector recorded; HeavyArmorTraining consumes that choice in narrow equipment projection. General role selection/grant lifecycle and Thaumaturge behavior unqualified.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -9000,7 +9000,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -9059,7 +9059,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -9193,7 +9193,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -9254,7 +9254,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -9321,7 +9321,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -9380,7 +9380,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -9437,7 +9437,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -9498,7 +9498,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -9555,7 +9555,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -9616,7 +9616,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -9673,7 +9673,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -9732,7 +9732,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -9791,7 +9791,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -9852,7 +9852,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -9911,7 +9911,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -9970,7 +9970,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -10068,7 +10068,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -10127,7 +10127,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -10186,7 +10186,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -10245,7 +10245,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -10305,7 +10305,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -10359,7 +10359,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -10420,7 +10420,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -10485,7 +10485,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -10546,7 +10546,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -10652,7 +10652,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -10713,7 +10713,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -10796,7 +10796,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -10857,7 +10857,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -10918,7 +10918,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -10983,7 +10983,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -11044,7 +11044,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -11115,7 +11115,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -11176,7 +11176,7 @@
       ],
       "support_evidence": {
         "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
-        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects; no general class admission.",
+        "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
       }
@@ -11223,16 +11223,16 @@
   ],
   "evidence_hashes": {
     "internal/rules/srd521/creation.go": "75df9feff30427f064a426aaf1a06026e35e62bc64cf383dac4c9247f5f3a5c6",
-    "internal/rules/srd521/character.go": "442820ed64c6a8377ec55f978755d95bfaad7a5dc0c8e7692decf54874ea9df2",
+    "internal/rules/srd521/character.go": "af1be343dcf98a1bf99e038160905ac52da339f8ec57153c15311a4869b52345",
     "internal/rules/srd521/advancement.go": "9cebf34ab743e37038264058cd7d961cc85b1e9153d4b06586cf28cf46763dd2",
     "internal/rules/srd521/catalogue.go": "c916b598cc5aa4be8550330b5eaf8e1f09c23bb894ec1fa98f354efbb2eb10dd",
-    "internal/game/ally_spell.go": "09a20e02b47a2dbf1aace58f4139baa800a0b51141f66366bab3abf9a1648d52",
+    "internal/game/ally_spell.go": "02078a45d06fe6111326b747f746da686fa78022f4835e76301f4be1f3dd5077",
     "internal/game/spell_preview.go": "15e97f6bb569b65fcbfdb50f93aa41385d9ab006da61963fc9839651d771a0c0",
-    "frontend/src/components/character/RulesSheet.tsx": "93bd548ad71e59cab2e40a5777e023cf67aaa728e516efc3af0f539956c243e1",
-    "frontend/src/components/character/ActionPreviewPanel.tsx": "f7b2d30cd209598938e088fe840deae8b22690864127d44019313315a998351d",
+    "frontend/src/components/character/RulesSheet.tsx": "07b52bf06dd3517d2c12f4e319838c2c120a4511529635c99fa711f196ffb82d",
+    "frontend/src/components/character/ActionPreviewPanel.tsx": "787eab89d84b45252b9b005dfc71cee9e3fa8e365dfeb466aa0b3f7ba312953e",
     "tui/character/character.go": "00997be87f611479dab19cbf9377a92f30cd9e8e22e4cbca913d4a0253823243",
     "frontend/src/data/srd-coverage.json": "3fe7963b03c571cd1cb8865baa0793679cf346ef4a7c5ee50eb8ff1216a525da",
-    "tui/app.go": "c0ad31718fe275e8f1ce949a9fb04373695aaaea092bea8f6fb4b62c4108e1be",
+    "tui/app.go": "812a781ea782dc783357acd1ac201eb6dd59e9305b750bc82f596aac8832ee64",
     "tui/faith_test.go": "5ab9e2b7602445d710fede20aa286afaf8e51436523eefb97dc81520e2e3a53d",
     "internal/rules/srd521/catalogue_cleric_test.go": "7f3216c5cdaeb920da1efa6978396311fd1f45eabfcb968abbf62f0e57145dce",
     "internal/rules/srd521/catalogue_life_domain_test.go": "adc0202e5cc969eb218ef185d0b623fc4a7361fc8aa023aa100c8f878a1120e4",
