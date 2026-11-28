@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 
 import { useAuth } from '../../context/auth';
 
@@ -42,6 +42,13 @@ export function UserMenu({ actions }: { readonly actions?: ReactNode }) {
               <p className="text-xs text-pewter">{user.email}</p>
             </div>
             {actions ? <div className="border-b border-pewter/10 p-2">{actions}</div> : null}
+            <Link
+              to="/settings"
+              onClick={() => setOpen(false)}
+              className="hud-text-button flex w-full items-center px-4 text-left text-sm text-champagne/80 transition-colors hover:bg-gold/10 hover:text-gold"
+            >
+              Model provider
+            </Link>
             <button
               type="button"
               onClick={(event) => {

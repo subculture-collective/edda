@@ -20,6 +20,7 @@ import { ConfirmationPanel } from '../components/start/ConfirmationPanel';
 import { MethodPicker } from '../components/start/MethodPicker';
 import { ProposalPicker, type CampaignProposalOption } from '../components/start/ProposalPicker';
 import { RulesModeStep, type RulesMode } from '../components/start/RulesModeStep';
+import { ProviderNotice } from '../components/settings/ProviderNotice';
 import { AppShell } from '../components/layout/AppShell';
 import {
   buildCharacterProfileFromGuidedAttributes,
@@ -683,6 +684,7 @@ export function CampaignCreatePage() {
       }
     >
       <div className="space-y-6">
+        <ProviderNotice />
         <WizardProgress currentStep={wizardStep} />
         {renderWizardStep()}
       </div>
