@@ -290,6 +290,13 @@ func engineResolutionEventsToAPI(applied []engine.AppliedToolCall) []api.Resolut
 			if json.Unmarshal(call.Result, &result) == nil && result.Receipt != nil && result.Receipt.RulesVersion == "srd-5.2.1" && srd521.IsTransport(result.Receipt.Kind) {
 				out = append(out, api.ResolutionEvent{Type: "srd_transport", Label: "Load", Outcome: result.Receipt.Reason, Details: map[string]any{"receipt": result.Receipt}})
 			}
+		case "srd_trinket":
+			var result struct {
+				Receipt *srd521.TrinketReceipt `json:"receipt"`
+			}
+			if json.Unmarshal(call.Result, &result) == nil && result.Receipt != nil && result.Receipt.RulesVersion == "srd-5.2.1" && result.Receipt.Die >= 1 && result.Receipt.Die <= 100 {
+				out = append(out, api.ResolutionEvent{Type: "srd_trinket", Label: "Creation trinket", Outcome: result.Receipt.Description, Details: map[string]any{"receipt": result.Receipt}})
+			}
 		case "srd_travel":
 			var result struct {
 				Receipt *srd521.TravelReceipt `json:"receipt"`

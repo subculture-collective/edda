@@ -1,0 +1,17 @@
+{
+  "srd521": {
+    "class": "bard",
+    "fighting_style": "",
+    "abilities": {"strength": 10, "dexterity": 14, "constitution": 14, "intelligence": 10, "wisdom": 12, "charisma": 16},
+    "skills": ["performance", "persuasion", "insight"],
+    "expertise": ["performance"],
+    "armor": "none",
+    "shield": false,
+    "second_wind": 0,
+    "hit_dice": 5,
+    "bard": {
+      "profile": "bard-jack-of-all-trades-isolated-v1",
+      "isolated_entitlement": true
+    }
+  }
+}

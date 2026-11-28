@@ -5,6 +5,8 @@ import type {
   CampaignInterviewResponse,
   CampaignProfile,
   CharacterInterviewResponse,
+  CreationTrinketOffer,
+  CreationTrinketRoll,
   GenerateCampaignNameResponse,
   GenerateCampaignProposalsRequest,
   GenerateCampaignProposalsResponse,
@@ -63,5 +65,18 @@ export function buildCampaignWorld(request: BuildWorldRequest): Promise<BuildWor
   return apiFetch<BuildWorldResponse>(buildStartupPath('world'), {
     method: 'POST',
     body: request,
+  });
+}
+
+// Reading the offer rolls nothing.
+export function readCreationTrinket(): Promise<CreationTrinketOffer> {
+  return apiFetch<CreationTrinketOffer>(buildStartupPath('trinket'));
+}
+
+// The server rolls and saves the die; a retry with the same ID returns it.
+export function rollCreationTrinket(requestId: string, expectedRevision: string): Promise<CreationTrinketRoll> {
+  return apiFetch<CreationTrinketRoll>(buildStartupPath('trinket'), {
+    method: 'POST',
+    body: { request_id: requestId, expected_revision: expectedRevision },
   });
 }

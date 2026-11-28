@@ -20,7 +20,7 @@ func prepareAdvancement(ctx context.Context, campaign domain.Campaign, pc domain
 	p.Modifier = nil
 	p.Reason = "Advance only a level 1 Fighter with 300 earned XP; choose fixed or rolled HP."
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	if err != nil || sheet.Spellcasting != nil || pc.Level != 1 || pc.Experience < 300 || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || (intent.EntryID != "fixed" && intent.EntryID != "roll") {
+	if err != nil || sheet.Spellcasting != nil || srd521.IsClassFixture(sheet) || pc.Level != 1 || pc.Experience < 300 || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || (intent.EntryID != "fixed" && intent.EntryID != "roll") {
 		return result, nil
 	}
 	p.Available, p.Reason = true, ""

@@ -305,6 +305,24 @@ type WorldBuildRequest struct {
 	CharacterProfile *CharacterProfile      `json:"character_profile"`
 	RulesMode        string                 `json:"rules_mode,omitempty"`
 	SpawnPackage     *CharacterSpawnPackage `json:"spawn_package,omitempty"`
+	// Trinket takes the saved creation trinket roll for an SRD 5.2.1
+	// character. Omit it to take none.
+	Trinket *CreationTrinketSelection `json:"trinket,omitempty"`
+}
+
+// CreationTrinketSelection names a saved trinket roll and, for the row that
+// has one, the player's choice. It names no row: the saved die does.
+type CreationTrinketSelection struct {
+	RollID           string `json:"roll_id"`
+	ExpectedRevision string `json:"expected_revision"`
+	Choice           string `json:"choice,omitempty"`
+}
+
+// CreationTrinketRollRequest confirms one roll on the Trinkets table. The same
+// request ID returns the saved die.
+type CreationTrinketRollRequest struct {
+	RequestID        string `json:"request_id"`
+	ExpectedRevision string `json:"expected_revision"`
 }
 
 // CharacterSpawnPackage describes starting state granted to a new character.

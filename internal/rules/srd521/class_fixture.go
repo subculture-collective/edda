@@ -1,0 +1,63 @@
+package srd521
+
+import (
+	"fmt"
+	"slices"
+)
+
+// classFixtureLevel is one supported level of an isolated class fixture, with
+// its Proficiency Bonus and Experience Point range (SRD 5.2.1 PDF p. 23).
+type classFixtureLevel struct{ proficiency, xp, nextXP int }
+
+// classFixture is what the isolated Bard and Barbarian projections share.
+type classFixture struct {
+	class, label     string
+	levels           map[int]classFixtureLevel
+	hitDie, perLevel int
+	saves            []string
+}
+
+// martialOrCasterFields reports a build that carries another class's state.
+func martialOrCasterFields(b *Build) bool {
+	return b.Casting != nil || b.Wizard != nil || b.Advancement != nil || b.FightingStyle != "" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil
+}
+
+// project derives what every class sheet has: proficiency, abilities, saves,
+// skills, maximum and current Hit Points, Initiative and Hit Dice. Levels
+// after the first take the fixed Hit Points (die / 2 + 1).
+func (f classFixture) project(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp int) error {
+	table, ok := f.levels[level]
+	if !ok {
+		return fmt.Errorf("supported %s projection: the isolated fixture levels only", f.label)
+	}
+	sheet.Proficiency = derived(term(fmt.Sprintf("Level %d proficiency", level), table.proficiency, "character/proficiency"))
+	if err := projectAbilities(sheet, b, f.label, f.class+"/core-traits", f.saves...); err != nil {
+		return err
+	}
+	constitution := sheet.Abilities["constitution"].Modifier.Value
+	terms := []Term{term(f.label+" first-level Hit Die", f.hitDie, f.class+"/core-traits"), term("constitution", constitution, "character/hit-points")}
+	if level > 1 {
+		terms = append(terms, term(fmt.Sprintf("Levels 2 to %d (fixed %d + Constitution each)", level, f.perLevel), (level-1)*max(1, f.perLevel+constitution), "character/level-advancement"))
+	}
+	sheet.MaxHP = derived(terms...)
+	if maxHP != sheet.MaxHP.Value || hp < 0 || hp > maxHP || xp < table.xp || b.HitDice < 0 || b.HitDice > level {
+		return fmt.Errorf("invalid %s fixture vitals or resources", f.label)
+	}
+	sheet.HP = derived(term("Current hit points", hp, "character/hit-points"))
+	sheet.Defenses["initiative"] = derived(term("dexterity", sheet.Abilities["dexterity"].Modifier.Value, "combat/initiative"))
+	sheet.Resources = []Resource{{"hit-dice", fmt.Sprintf("Hit Dice (d%d)", f.hitDie), b.HitDice, level, prefix + "character/hit-dice"}}
+	sheet.Capabilities = []Capability{}
+	sheet.Progression = Progression{xp, table.xp, table.nextXP, prefix + "character/level-advancement"}
+	return nil
+}
+
+// IsClassFixture reports a sheet projected from the isolated Bard or Barbarian
+// fixture. Neither supports weapon attacks or advancement.
+func IsClassFixture(sheet *CharacterSheet) bool {
+	return IsBardFixture(sheet) || IsBarbarianFixture(sheet)
+}
+
+// hasTerm reports a derivation that includes a term from source.
+func hasTerm(value Value, source string) bool {
+	return slices.ContainsFunc(value.Derivation, func(t Term) bool { return t.SourceID == source })
+}

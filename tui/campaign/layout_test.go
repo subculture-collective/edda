@@ -152,3 +152,15 @@ func TestConfirmationKeys(t *testing.T) {
 		}
 	})
 }
+
+// The terminal setup offers no creation trinket, and says why.
+func TestConfirmationSaysWhyNoTrinketIsOffered(t *testing.T) {
+	m := NewConfirmationModel("The Drowned Crown", "Short.", world.CampaignProfile{}, world.CharacterProfile{Name: "Mara"})
+	m.SetSize(100, 60)
+	view := strings.Join(strings.Fields(m.View()), " ")
+	for _, want := range []string{"SRD trinket roll: unavailable here.", "web app's Crunch setup."} {
+		if !strings.Contains(view, want) {
+			t.Errorf("missing %q:\n%s", want, view)
+		}
+	}
+}

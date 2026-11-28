@@ -111,6 +111,9 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 	if err != nil {
 		return nil, err
 	}
+	if reason := sheet.UntrainedArmorBlocks(check.Ability); reason != "" {
+		return nil, fmt.Errorf("%s", reason)
+	}
 	receipt := CheckReceipt{
 		RulesVersion: sheet.RulesVersion, Kind: check.Kind, Ability: check.Ability,
 		Skill: check.Skill, Mode: "ordinary", Modifier: modifier, Outcome: "unknown",
@@ -200,7 +203,11 @@ func CheckModifier(sheet *CharacterSheet, check Check) (Value, []string, error) 
 		return Value{}, nil, fmt.Errorf("unsupported test kind")
 	}
 	modifier.Derivation = append([]Term(nil), modifier.Derivation...)
-	return modifier, []string{prefix + source}, nil
+	sources := []string{prefix + source}
+	if hasTerm(modifier, jackOfAllTradesSource) {
+		sources = append(sources, jackOfAllTradesSource)
+	}
+	return modifier, sources, nil
 }
 
 // AbilityForSkill returns the supported standard ability for a skill selection.

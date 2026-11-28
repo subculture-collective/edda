@@ -17,6 +17,7 @@ import { CampaignAttributesForm, type CampaignAttributesValue } from '../compone
 import { ChatStep, type ChatTranscriptEntry } from '../components/start/ChatStep';
 import { CharacterGuidedForm, type CharacterGuidedFormData } from '../components/start/CharacterGuidedForm';
 import { ConfirmationPanel } from '../components/start/ConfirmationPanel';
+import { CreationTrinket, type CreationTrinketChoice } from '../components/start/CreationTrinket';
 import { MethodPicker } from '../components/start/MethodPicker';
 import { ProposalPicker, type CampaignProposalOption } from '../components/start/ProposalPicker';
 import { RulesModeStep, type RulesMode } from '../components/start/RulesModeStep';
@@ -49,6 +50,8 @@ const initialCampaignAttributes: CampaignAttributesValue = {
   settingStyle: '',
   tone: '',
 };
+
+const noCreationTrinket: CreationTrinketChoice = { selection: null, blocked: null };
 
 const initialGuidedCharacter: CharacterGuidedFormData = {
   name: '',
@@ -111,6 +114,7 @@ export function CampaignCreatePage() {
   const [characterInterviewTranscript, setCharacterInterviewTranscript] = useState<ChatTranscriptEntry[]>([]);
   const [characterGuidedForm, setCharacterGuidedForm] = useState<CharacterGuidedFormData>(initialGuidedCharacter);
   const [characterProfile, setCharacterProfile] = useState<CharacterProfile | null>(null);
+  const [trinket, setTrinket] = useState<CreationTrinketChoice>(noCreationTrinket);
 
   const [isStartingCampaignInterview, setIsStartingCampaignInterview] = useState(false);
   const [isSteppingCampaignInterview, setIsSteppingCampaignInterview] = useState(false);
@@ -400,6 +404,8 @@ export function CampaignCreatePage() {
     }
 
     setConfirmationError(null);
+    // Only the SRD rules have a creation trinket.
+    const takenTrinket = rulesMode === 'crunch' ? trinket.selection : null;
     setWizardStep('worldBuilding');
     setIsBuildingWorld(true);
 
@@ -412,6 +418,7 @@ export function CampaignCreatePage() {
         rules_mode: rulesMode ?? undefined,
         rules_version: rulesMode === 'crunch' ? 'srd-5.2.1' : undefined,
         spawn_package: buildCharacterSpawnPackage(characterProfile, campaignProfile, campaignSummary),
+        ...(takenTrinket ? { trinket: takenTrinket } : {}),
       });
 
       const startupSeed: StartupPlaySeed = {
@@ -642,7 +649,7 @@ export function CampaignCreatePage() {
  : 'SRD 5.2.1 Human Soldier Fighter · standard array plus Soldier +1 STR/DEX/CON: STR 16, DEX 15, CON 14, INT 8, WIS 10, CHA 12 · Savage Attacker and Skilled · AC 19 · 12 HP · proficiency +2 · initiative +2 · Second Wind 2/2 · skills: Athletics, Intimidation, Perception, Survival, Insight, History, Medicine, Nature · Dice Set proficiency · Defense style · mastery choices: Longsword, Greatsword, Javelin · chain mail, shield, longsword, greatsword, flail, 8 javelins, Dungeoneer’s Pack, 29 GP · Required choices complete; wider feat and mastery effects remain unavailable.'
                 : undefined,
             }}
-            canBegin={rulesMode !== 'crunch' || supportsSRDBuild(characterProfile)}
+            canBegin={rulesMode !== 'crunch' || (supportsSRDBuild(characterProfile) && !trinket.blocked)}
             incompleteMessage={rulesMode === 'crunch' && !supportsSRDBuild(characterProfile)
               ? 'This character does not meet the supported SRD 5.2.1 builds. Return to guided creation; no campaign can be started from incomplete choices.'
               : null}
@@ -653,7 +660,9 @@ export function CampaignCreatePage() {
             }}
             isBeginning={isBuildingWorld}
             errorMessage={confirmationError}
-          />
+          >
+            {rulesMode === 'crunch' && supportsSRDBuild(characterProfile) && <CreationTrinket disabled={isBuildingWorld} onChange={setTrinket} />}
+          </ConfirmationPanel>
         );
       case 'worldBuilding':
         return (

@@ -119,7 +119,7 @@ func projectSpiritGuardiansFixture(sheet *CharacterSheet, b *Build, level, hp, m
 	table, supported := guardianSlots[level]
 	other := *c
 	other.SpiritGuardians, other.Concentration = nil, nil
-	if !supported || f.Profile != GuardianFixtureProfile || !f.Entitled || other != (CastingBuild{}) || b.Wizard != nil || b.Advancement != nil || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil {
+	if !supported || f.Profile != GuardianFixtureProfile || !f.Entitled || other != (CastingBuild{}) || b.Wizard != nil || b.Bard != nil || b.Barbarian != nil || b.Advancement != nil || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil {
 		return nil, fmt.Errorf("supported Spirit Guardians projection: the entitled isolated level 5 or level 7 Cleric fixture only")
 	}
 	sheet.Scope = fmt.Sprintf("%s%d%s", guardianScopePrefix, level, guardianScopeSuffix)

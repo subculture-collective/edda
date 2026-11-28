@@ -37,6 +37,9 @@ type OrchestratorInput struct {
 	RulesVersion     domain.RulesVersion
 	Pool             db.DBTX
 	UserID           uuid.UUID
+	// Trinket takes the user's saved creation trinket roll; nil takes none.
+	// It needs Pool.
+	Trinket *TrinketSelection
 }
 
 // Orchestrator chains the full new-campaign pipeline:
@@ -86,6 +89,10 @@ func (o *Orchestrator) Run(ctx context.Context, input OrchestratorInput, progres
 	characterProfile.Name = strings.TrimSpace(characterProfile.Name)
 	input.CharacterProfile = &characterProfile
 
+	if input.Trinket != nil && input.RulesVersion != domain.RulesVersionSRD521 {
+		return nil, ErrTrinketRules
+	}
+
 	var supportedBuild *srd521.SupportedBuild
 	if input.RulesVersion == domain.RulesVersionSRD521 {
 		var err error
@@ -120,6 +127,15 @@ func (o *Orchestrator) Run(ctx context.Context, input OrchestratorInput, progres
 	})
 	if !ok {
 		return nil, fmt.Errorf("orchestrator: transactional creation unavailable")
+	}
+	// Refuse a trinket that can't be granted before any model request.
+	if input.Trinket != nil {
+		if input.Pool == nil {
+			return nil, fmt.Errorf("orchestrator: trinket database unavailable")
+		}
+		if _, err := CheckTrinketSelection(ctx, input.Pool, input.UserID, *input.Trinket, false); err != nil {
+			return nil, err
+		}
 	}
 	report("Forging the world…")
 	skeleton, err := NewSkeletonGenerator(o.llm, nil).Draft(ctx, uuid.Nil, input.Profile)
@@ -191,6 +207,11 @@ func (o *Orchestrator) Run(ctx context.Context, input OrchestratorInput, progres
 
 		if err := NewSceneGenerator(o.llm, store).Persist(ctx, campaignUUID, scene); err != nil {
 			return fmt.Errorf("orchestrator: persist scene: %w", err)
+		}
+		if input.Trinket != nil {
+			if err := grantTrinket(ctx, queries, tx, input.UserID, campaignUUID, characterRow.ID, *input.Trinket); err != nil {
+				return fmt.Errorf("orchestrator: grant trinket: %w", err)
+			}
 		}
 		rulesMode, err := orchestrateStartupWorldSetup(ctx, input.RulesMode, tx, campaignUUID)
 		if err != nil {
