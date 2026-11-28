@@ -112,6 +112,9 @@ func TestRedactText(t *testing.T) {
 		{"url followed by colon", "cannot reach http://u:fake-pass@h.example/api/tags: dial tcp: refused", "cannot reach http://h.example/api/tags: dial tcp: refused"},
 		{"url with a token in its fragment", "redirected to http://h.example/cb#access_token=fake: refused", "redirected to http://h.example/cb refused"},
 		{"two urls", "a http://u:fake1@a.example b postgres://e:fake2@b.example/d", "a http://a.example b postgres://e:xxxxx@b.example/d"},
+		{"anthropic key", "claude: 401 invalid x-api-key sk-ant-fake-0123456789abcdef", "claude: 401 invalid x-api-key sk-xxxxx"},
+		{"openai key in quotes", `Incorrect API key provided: "sk-proj-fake_0123456789"`, `Incorrect API key provided: "sk-xxxxx"`},
+		{"already masked key", "Incorrect API key provided: sk-proj-****abcd", "Incorrect API key provided: sk-proj-****abcd"},
 		{"keyword dsn in error", "open database: cannot parse `host=h password=fake-pass`: bad", "open database: cannot parse `host=h password=xxxxx`: bad"},
 	}
 	for _, tt := range tests {
@@ -130,6 +133,7 @@ func TestHandlerRedactsMessagesAndFields(t *testing.T) {
 
 	logger.Error("open database: postgres://edda:fake-pass@db.example/edda",
 		"endpoint", "http://u:fake-pass@h.example:11434",
+		"error", "openrouter: 401 bad key sk-or-fake-pass0123456789",
 		slog.Group("g", "dsn", "postgres://edda:fake-pass@db.example/edda"),
 	)
 

@@ -412,3 +412,25 @@ func TestHandleWebSocket_AllowsCookieBackedJWTUpgrade(t *testing.T) {
 		t.Fatalf("expected type chunk, got %q", env.Type)
 	}
 }
+
+// A provider error can quote part of the user's API key; the log must not.
+func TestHandleWebSocket_StreamErrorLogRedactsProviderKeys(t *testing.T) {
+	const fakeKey = "sk-ant-fake-websocket-0123456789abcdef"
+	eng := &wsStubEngine{streamEvents: []engine.StreamEvent{{Type: "error", Err: errors.New("claude: 401 invalid x-api-key " + fakeKey)}}}
+	var logs strings.Builder
+	h := &ActionHandlers{Engine: eng, Logger: log.New(&logs)}
+	conn, _ := dialWS(t, h, uuid.New().String())
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	sendAction(t, ctx, conn, "look")
+	if env := readEnvelope(t, ctx, conn); env.Type != "error" {
+		t.Fatalf("expected type error, got %q", env.Type)
+	}
+	out := logs.String()
+	if !strings.Contains(out, "stream event error") {
+		t.Fatalf("error not logged: %q", out)
+	}
+	if strings.Contains(out, "websocket-0123456789") {
+		t.Fatalf("the log holds the API key: %q", out)
+	}
+}
