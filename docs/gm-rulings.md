@@ -10,6 +10,11 @@ No model tool writes them.
 | `PUT /campaigns/{id}/locations/{from}/routes/{to}` | the [route facts](travel-segments.md#route-facts) object | `location_connections.srd521_route` on the one connection from `from` to `to`, or a bidirectional connection from `to` to `from` |
 | `POST /campaigns/{id}/character/fall` | `actor_id` and the [declared fall](declared-fall.md#declaration) facts without `id` | `player_characters.stats.srd521_fall`, with an `id` the server assigns |
 
+## Coin rulings
+
+[Coin actions](coin-actions.md#gm-rulings) add six more owner-only routes under
+`/campaigns/{id}/economy/`. Their history entries name the kind of ruling only.
+
 ## Checks
 
 - Both routes sit behind `RequireOwnership`: another user's campaign returns
