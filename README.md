@@ -15,9 +15,10 @@ The [SRD 5.2.1 conformance register](docs/srd-5.2.1-conformance.md) pins the
 reference and records coverage. All initial scopes are unsupported pending
 conformance tests.
 
-The [remaining roadmap and development plan](docs/remaining-development-plan.md)
-orders the open work, separates current-slice qualification from full SRD
-coverage, and records dependencies and verification requirements.
+Progress, goals and exit criteria are tracked in
+[#2274](https://github.com/subculture-collective/edda/issues/2274), and the
+remaining work in the `Tracker: …` issues; see
+[docs/issue-workflow.md](docs/issue-workflow.md).
 
 ## Features
 
