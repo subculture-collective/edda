@@ -19,11 +19,12 @@ var economyLabels = map[string]string{
 	srd521.LifestyleChoose: "Lifestyle expense",
 	srd521.ProvisionBuy:    "Food, Drink, and Lodging",
 	srd521.ShipRepair:      "Ship repair",
+	srd521.CraftStart:      "Crafting project",
 }
 
 // confirmEconomy commits one prepared coin action in the confirmation
 // transaction: the coin counts, the used GM records, any lifestyle choice, item
-// transfer or ship repair, and the private operands. The caller then writes the
+// transfer, ship repair or crafting project, and the private operands. The caller then writes the
 // public history. Each write checks that the row is still as it was prepared,
 // so any failure rolls the whole action back.
 func confirmEconomy(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, request PreparedAction) (*srd521.EconomyReceipt, error) {
@@ -111,6 +112,13 @@ func confirmEconomy(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			plan.Narrative += " " + expired + " expired."
 		}
 		operands["vessel_id"], operands["vessel_before"], operands["vessel_after"] = plan.Repair.Vessel.ID, plan.Repair.Vessel.State, plan.Repair.After
+	}
+	if plan.Craft != nil {
+		projectID, err := confirmCraftStart(ctx, tx, campaignID, actorID, plan.Craft)
+		if err != nil {
+			return nil, err
+		}
+		operands["crafting_project_id"], operands["crafting_descriptor"], operands["crafting_rulings"] = projectID, plan.Craft.Descriptor, plan.Craft.Rulings
 	}
 	encoded, err := json.Marshal(operands)
 	if err != nil {

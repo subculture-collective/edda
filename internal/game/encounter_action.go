@@ -161,6 +161,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if srd521.IsEconomy(intent.Kind) {
 		return prepareEconomy(ctx, database, campaign, pc, intent, lock)
 	}
+	if srd521.IsCrafting(intent.Kind) {
+		return prepareCraftWorkday(ctx, database, campaign, pc, intent, lock)
+	}
 	if srd521.IsTransport(intent.Kind) {
 		return prepareTransport(ctx, database, campaign, pc, intent, lock)
 	}

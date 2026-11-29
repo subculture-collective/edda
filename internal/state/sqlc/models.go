@@ -385,6 +385,49 @@ type Srd521CoinReceipt struct {
 	CreatedAt   pgtype.Timestamptz
 }
 
+type Srd521CraftingProject struct {
+	ID               pgtype.UUID
+	CampaignID       pgtype.UUID
+	CharacterID      pgtype.UUID
+	Procedure        string
+	Product          string
+	Descriptor       []byte
+	RequiredDays     int32
+	StartedDay       int32
+	Status           string
+	Revision         int32
+	ItemID           pgtype.UUID
+	CompletionAction pgtype.UUID
+	CreatedAt        pgtype.Timestamptz
+	UpdatedAt        pgtype.Timestamptz
+}
+
+type Srd521CraftingRuling struct {
+	ID          pgtype.UUID
+	CampaignID  pgtype.UUID
+	CharacterID pgtype.UUID
+	Procedure   string
+	Product     string
+	ProjectID   pgtype.UUID
+	Kind        string
+	Value       []byte
+	GmUserID    pgtype.UUID
+	Disclosed   bool
+	Status      string
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+}
+
+type Srd521CraftingWorkday struct {
+	ProjectID   pgtype.UUID
+	CampaignID  pgtype.UUID
+	CharacterID pgtype.UUID
+	Day         int32
+	Hours       int32
+	ActionID    pgtype.UUID
+	CreatedAt   pgtype.Timestamptz
+}
+
 type Srd521CreationTrinket struct {
 	ID            pgtype.UUID
 	UserID        pgtype.UUID

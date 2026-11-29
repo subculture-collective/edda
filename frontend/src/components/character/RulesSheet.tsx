@@ -4,6 +4,7 @@ import { concentrationName } from '../../lib/concentrationName';
 import { ActionPreviewPanel } from './ActionPreviewPanel';
 import { CheckReceipt } from './CheckReceipt';
 import { CoinSection } from './CoinSection';
+import { CraftSection } from './CraftSection';
 import { TransportSection } from './TransportSection';
 import { deathSaveText } from './deathSaveText';
 
@@ -72,6 +73,7 @@ export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialP
     </section>}
     {sheet.economy && <CoinSection economy={sheet.economy} />}
     {sheet.transports && <TransportSection transports={sheet.transports} />}
+    {sheet.crafting && <CraftSection crafting={sheet.crafting} />}
     {sheet.spellcasting && <section aria-label="Spellcasting" className="space-y-2">
       <h3 className="font-heading text-gold">Spellcasting</h3>
       <p>Casting ability: {sheet.spellcasting.ability} ({sheet.spellcasting.modifier.value >= 0 ? '+' : ''}{sheet.spellcasting.modifier.value})</p>

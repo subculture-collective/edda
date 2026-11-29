@@ -22,6 +22,12 @@ routes under `/campaigns/{id}/transport/`. Their history entries name table rows
 and, for ship damage, the amount, type and resulting Hit Points. They never name
 an item, an instance or an attacker.
 
+## Crafting rulings
+
+[Crafting projects](crafting-actions.md#gm-rulings) add owner-only routes under
+`/campaigns/{id}/crafting/rulings`. Their history entries carry no kind or value
+until a ruling is disclosed.
+
 ## Checks
 
 - Both routes sit behind the campaign ownership check: another user's campaign returns

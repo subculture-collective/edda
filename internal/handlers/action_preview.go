@@ -21,7 +21,7 @@ import (
 
 const athleticsTextPreview = "Make an Athletics check"
 
-var previewParameters = []string{"actor_id", "kind", "ability", "skill", "entry_id", "slot_level", "quantity", "paid", "change", "received", "items", "animals"}
+var previewParameters = []string{"actor_id", "kind", "ability", "skill", "entry_id", "slot_level", "quantity", "paid", "change", "received", "items", "animals", "assistants", "day", "hours"}
 
 // previewCoins reads the coins a coin action names, each parameter written as
 // "2pp,5gp". With none of the three present the intent names no coins.
@@ -49,22 +49,57 @@ func previewLoad(values url.Values) (*game.LoadSelection, error) {
 	}
 	selection := game.LoadSelection{Items: []uuid.UUID{}, Animals: []uuid.UUID{}}
 	for name, into := range map[string]*[]uuid.UUID{"items": &selection.Items, "animals": &selection.Animals} {
-		if values.Get(name) == "" {
-			continue
+		ids, err := previewIDs(values.Get(name), srd521.MaxLoadEntries)
+		if err != nil {
+			return nil, err
 		}
-		parts := strings.Split(values.Get(name), ",")
-		if len(parts) > srd521.MaxLoadEntries {
-			return nil, errors.New("too many entries")
-		}
-		for _, part := range parts {
-			id, err := uuid.Parse(part)
-			if err != nil || id == uuid.Nil {
-				return nil, errors.New("invalid id")
-			}
-			*into = append(*into, id)
-		}
+		*into = append(*into, ids...)
 	}
 	return &selection, nil
+}
+
+// previewIDs reads a comma-separated list of at most maximum IDs.
+func previewIDs(value string, maximum int) ([]uuid.UUID, error) {
+	if value == "" {
+		return nil, nil
+	}
+	parts := strings.Split(value, ",")
+	if len(parts) > maximum {
+		return nil, errors.New("too many entries")
+	}
+	ids := []uuid.UUID{}
+	for _, part := range parts {
+		id, err := uuid.Parse(part)
+		if err != nil || id == uuid.Nil {
+			return nil, errors.New("invalid id")
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
+}
+
+// previewCraft reads a project's assistants, or one workday's campaign day and
+// hours. With none of the three present the intent names no crafting choice.
+func previewCraft(values url.Values) (*game.CraftSelection, error) {
+	if !values.Has("assistants") && !values.Has("day") && !values.Has("hours") {
+		return nil, nil
+	}
+	assistants, err := previewIDs(values.Get("assistants"), srd521.MaxCraftAssistants)
+	if err != nil {
+		return nil, err
+	}
+	selection := &game.CraftSelection{Assistants: assistants}
+	for name, into := range map[string]*int{"day": &selection.Day, "hours": &selection.Hours} {
+		if !values.Has(name) {
+			continue
+		}
+		n, err := strconv.Atoi(values.Get(name))
+		if err != nil || n < 1 || n > 1_000_000 {
+			return nil, errors.New("invalid " + name)
+		}
+		*into = n
+	}
+	return selection, nil
 }
 
 type textActionPreviewRequest struct {
@@ -124,6 +159,11 @@ func (h *CharacterHandlers) PreviewAction(w http.ResponseWriter, r *http.Request
 		writeError(w, http.StatusBadRequest, "invalid load")
 		return
 	}
+	craft, err := previewCraft(values)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid crafting choice")
+		return
+	}
 	actorID, err := uuid.Parse(values.Get("actor_id"))
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "invalid actor id")
@@ -143,7 +183,7 @@ func (h *CharacterHandlers) PreviewAction(w http.ResponseWriter, r *http.Request
 		writeError(w, http.StatusInternalServerError, "failed to prepare action preview")
 		return
 	}
-	prepared, err := game.PrepareStoredAction(r.Context(), h.Pool, campaign, pc, game.ActionIntent{ActorID: actorID, Kind: values.Get("kind"), Ability: values.Get("ability"), Skill: values.Get("skill"), EntryID: values.Get("entry_id"), SlotLevel: slotLevel, Quantity: quantity, Coins: coins, Load: load}, false)
+	prepared, err := game.PrepareStoredAction(r.Context(), h.Pool, campaign, pc, game.ActionIntent{ActorID: actorID, Kind: values.Get("kind"), Ability: values.Get("ability"), Skill: values.Get("skill"), EntryID: values.Get("entry_id"), SlotLevel: slotLevel, Quantity: quantity, Coins: coins, Load: load, Craft: craft}, false)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to prepare action preview")
 		return

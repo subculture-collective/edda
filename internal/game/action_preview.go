@@ -30,6 +30,16 @@ type ActionIntent struct {
 	// Load names the records an animal carries, or the team and cargo of a drawn
 	// vehicle. It states no weight: the server takes each from its catalogue.
 	Load *LoadSelection `json:"load,omitempty"`
+	// Craft names a new project's assistants, or the campaign day and hours of
+	// one workday. It states no day count or cost: the procedure sets both.
+	Craft *CraftSelection `json:"craft,omitempty"`
+}
+
+// CraftSelection is what the player chooses about a crafting action.
+type CraftSelection struct {
+	Assistants []uuid.UUID `json:"assistants,omitempty"`
+	Day        int         `json:"day,omitempty"`
+	Hours      int         `json:"hours,omitempty"`
 }
 
 // LoadSelection is one whole arrangement. Naming nothing unloads or unhitches.

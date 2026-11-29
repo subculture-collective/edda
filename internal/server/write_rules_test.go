@@ -25,36 +25,39 @@ const campaignBase = "/api/v1/campaigns/{id}"
 // A new write route must be listed here. Changing a rule to AnyRulesWrite opens
 // the route to SRD campaigns, so check the handler enforces its own rules first.
 var campaignWriteRules = map[string]handlers.WriteRule{
-	"PUT /":                                   handlers.LegacyRulesWrite,
-	"DELETE /":                                handlers.LegacyRulesWrite,
-	"PUT /character/name":                     handlers.AnyRulesWrite,
-	"POST /character/action-preview":          handlers.AnyRulesWrite,
-	"POST /character/fall":                    handlers.AnyRulesWrite,
-	"POST /economy/charges":                   handlers.AnyRulesWrite,
-	"POST /economy/offers":                    handlers.AnyRulesWrite,
-	"POST /economy/valuables":                 handlers.AnyRulesWrite,
-	"POST /economy/lifestyle-periods":         handlers.AnyRulesWrite,
-	"POST /economy/inclusion-marks":           handlers.AnyRulesWrite,
-	"DELETE /economy/records/{record}":        handlers.AnyRulesWrite,
-	"POST /economy/magic-item-policy":         handlers.AnyRulesWrite,
-	"POST /transport/animals":                 handlers.AnyRulesWrite,
-	"POST /transport/drawn-vehicles":          handlers.AnyRulesWrite,
-	"POST /transport/vessels":                 handlers.AnyRulesWrite,
-	"POST /transport/barding":                 handlers.AnyRulesWrite,
-	"POST /transport/vessels/{vessel}/berth":  handlers.AnyRulesWrite,
-	"POST /transport/vessels/{vessel}/damage": handlers.AnyRulesWrite,
-	"DELETE /transport/records/{record}":      handlers.AnyRulesWrite,
-	"PUT /locations/{lid}/routes/{to}":        handlers.AnyRulesWrite,
-	"POST /quests/{qid}/notes":                handlers.LegacyRulesWrite,
-	"DELETE /quests/{qid}/notes/{noteID}":     handlers.LegacyRulesWrite,
-	"POST /action":                            handlers.LegacyRulesWrite,
-	"POST /action/confirm":                    handlers.AnyRulesWrite,
-	"POST /saves":                             handlers.LegacyRulesWrite,
-	"POST /start-over":                        handlers.LegacyRulesWrite,
-	"POST /journal/chapters":                  handlers.AnyRulesWrite,
-	"POST /journal/entries":                   handlers.LegacyRulesWrite,
-	"DELETE /journal/entries/{eid}":           handlers.LegacyRulesWrite,
-	"POST /journal/summarize":                 handlers.LegacyRulesWrite,
+	"PUT /":                                    handlers.LegacyRulesWrite,
+	"DELETE /":                                 handlers.LegacyRulesWrite,
+	"PUT /character/name":                      handlers.AnyRulesWrite,
+	"POST /character/action-preview":           handlers.AnyRulesWrite,
+	"POST /character/fall":                     handlers.AnyRulesWrite,
+	"POST /economy/charges":                    handlers.AnyRulesWrite,
+	"POST /economy/offers":                     handlers.AnyRulesWrite,
+	"POST /economy/valuables":                  handlers.AnyRulesWrite,
+	"POST /economy/lifestyle-periods":          handlers.AnyRulesWrite,
+	"POST /economy/inclusion-marks":            handlers.AnyRulesWrite,
+	"DELETE /economy/records/{record}":         handlers.AnyRulesWrite,
+	"POST /economy/magic-item-policy":          handlers.AnyRulesWrite,
+	"POST /transport/animals":                  handlers.AnyRulesWrite,
+	"POST /transport/drawn-vehicles":           handlers.AnyRulesWrite,
+	"POST /transport/vessels":                  handlers.AnyRulesWrite,
+	"POST /transport/barding":                  handlers.AnyRulesWrite,
+	"POST /transport/vessels/{vessel}/berth":   handlers.AnyRulesWrite,
+	"POST /transport/vessels/{vessel}/damage":  handlers.AnyRulesWrite,
+	"DELETE /transport/records/{record}":       handlers.AnyRulesWrite,
+	"POST /crafting/rulings":                   handlers.AnyRulesWrite,
+	"POST /crafting/rulings/{ruling}/disclose": handlers.AnyRulesWrite,
+	"DELETE /crafting/rulings/{ruling}":        handlers.AnyRulesWrite,
+	"PUT /locations/{lid}/routes/{to}":         handlers.AnyRulesWrite,
+	"POST /quests/{qid}/notes":                 handlers.LegacyRulesWrite,
+	"DELETE /quests/{qid}/notes/{noteID}":      handlers.LegacyRulesWrite,
+	"POST /action":                             handlers.LegacyRulesWrite,
+	"POST /action/confirm":                     handlers.AnyRulesWrite,
+	"POST /saves":                              handlers.LegacyRulesWrite,
+	"POST /start-over":                         handlers.LegacyRulesWrite,
+	"POST /journal/chapters":                   handlers.AnyRulesWrite,
+	"POST /journal/entries":                    handlers.LegacyRulesWrite,
+	"DELETE /journal/entries/{eid}":            handlers.LegacyRulesWrite,
+	"POST /journal/summarize":                  handlers.LegacyRulesWrite,
 }
 
 // campaignWrites walks router and returns "METHOD pattern" for each campaign
@@ -131,7 +134,7 @@ func TestCampaignWriteRulesApplyToSRDCampaigns(t *testing.T) {
 	base := "/api/v1/campaigns/" + campaignID.String()
 	for write, rule := range campaignWriteRules {
 		method, pattern, _ := strings.Cut(write, " ")
-		for _, key := range []string{"lid", "to", "qid", "noteID", "eid", "record", "vessel"} {
+		for _, key := range []string{"lid", "to", "qid", "noteID", "eid", "record", "vessel", "ruling"} {
 			pattern = strings.ReplaceAll(pattern, "{"+key+"}", uuid.NewString())
 		}
 		// An open route may fail later on this fixture's missing services; only

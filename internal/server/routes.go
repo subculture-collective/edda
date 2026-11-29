@@ -158,8 +158,8 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 						// Only prepares the one documented sheet check. The handler has no
 						// execution path, so it stays open to SRD campaigns.
 						campaign.Post("/character/action-preview", handlers.AnyRulesWrite, charH.PreviewTextAction)
-						// GM rulings (this one, the economy and transport records and travel
-						// routes) write server-owned SRD facts; the engine refuses them for
+						// GM rulings (this one, the economy, transport and crafting records
+						// and travel routes) write server-owned SRD facts; the engine refuses them for
 						// legacy campaigns itself.
 						campaign.Post("/character/fall", handlers.AnyRulesWrite, actionH.DeclareFall)
 						campaign.Post("/economy/charges", handlers.AnyRulesWrite, actionH.OpenCharge)
@@ -177,6 +177,10 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 						campaign.Post("/transport/vessels/{vessel}/berth", handlers.AnyRulesWrite, actionH.SetVesselBerth)
 						campaign.Post("/transport/vessels/{vessel}/damage", handlers.AnyRulesWrite, actionH.DamageVessel)
 						campaign.Delete("/transport/records/{record}", handlers.AnyRulesWrite, actionH.WithdrawTransport)
+						campaign.Get("/crafting/rulings", actionH.ListCraftRulings)
+						campaign.Post("/crafting/rulings", handlers.AnyRulesWrite, actionH.RecordCraftRuling)
+						campaign.Post("/crafting/rulings/{ruling}/disclose", handlers.AnyRulesWrite, actionH.DiscloseCraftRuling)
+						campaign.Delete("/crafting/rulings/{ruling}", handlers.AnyRulesWrite, actionH.WithdrawCraftRuling)
 						campaign.Get("/action-suggestions", charH.SuggestActions)
 						campaign.Get("/character/inventory", charH.GetCharacterInventory)
 						campaign.Get("/character/abilities", charH.GetCharacterAbilities)
