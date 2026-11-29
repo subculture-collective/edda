@@ -114,7 +114,10 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
   const slotLevels = (id?: string) => sheet.spellcasting?.spells.find(spell => spell.id === id)?.slot_levels ?? [];
   // A spell may not offer the level last chosen, such as a level 2 only spell.
   const slotFor = (id?: string) => slotLevels(id).includes(Number(slotLevel)) ? slotLevel : String(slotLevels(id)[0] ?? slotLevel);
-  const preview = useMutation({ mutationFn: (value: string) => {
+  // Built each render and passed to mutate at click time: a mutationFn closure is
+  // refreshed only after commit, so a click right after typing could send the
+  // previous coins, day or load.
+  const previewRequest = (value: string) => {
     const [kind, name] = value.split(':');
     // Coin actions name only the entry and the exact coins; the server holds every price.
     if (isCoinAction(kind)) {
@@ -138,7 +141,8 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
       kind: kind === 'skill' || kind === 'ability-check-fixture' ? 'ability-check' : kind,
       ...(kind === 'skill' ? { skill: name } : kind.startsWith('equipment-') || kind === 'entry' || kind === 'martial-attack' || kind === 'combat-start' || kind === 'combat-react' || kind === 'consumable-use' || kind === 'ally-aid' || kind === 'spell-cast' || kind === 'rest-short' || kind === 'advance-level' || kind === 'tactical-mind' || kind === 'ability-check-fixture' || kind === 'door-open' || kind === 'travel-hour' ? { entry_id: name } : { ability: name }),
     });
-  } });
+  };
+  const preview = useMutation({ mutationFn: (request: () => ReturnType<typeof previewCharacterAction>) => request() });
   const result = preview.data ?? (pending ? undefined : providedPreview);
   // A selection belongs to one preview revision; a changed preview starts empty.
   const [picked, setPicked] = useState<{ revision: string; ids: string[] }>({ revision: '', ids: [] });
@@ -210,7 +214,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     {isCoinAction(selectedKind) && <CoinFields parts={selectedKind === 'trade-sell' ? ['received'] : ['paid', 'change']} entry={coinEntry} disabled={!!pending || preview.isPending} onChange={entry => changeCoinInput(() => setCoinEntry(entry))} />}
     {isCoinAction(selectedKind) && <p className="text-sm text-pewter">Leave every box empty to see the price, or when nothing is charged.</p>}
     {coinEntryInvalid && <p role="alert" className="text-ruby">{selectedKind === 'ship-repair' ? 'Coin counts and repaired Hit Points are whole numbers.' : 'Coin counts are whole numbers; a quantity is 1 to 100.'}</p>}
-    <button type="button" className="min-h-11 border border-gold/40 px-4 text-gold disabled:opacity-50" disabled={!selection || coinEntryInvalid || craftDayInvalid || preview.isPending || !!pending} onClick={() => { confirmation.reset(); setCompleted(null); preview.mutate(selection); }}>{preview.isPending ? 'Preparing preview…' : 'Preview action'}</button>
+    <button type="button" className="min-h-11 border border-gold/40 px-4 text-gold disabled:opacity-50" disabled={!selection || coinEntryInvalid || craftDayInvalid || preview.isPending || !!pending} onClick={() => { confirmation.reset(); setCompleted(null); preview.mutate(() => previewRequest(selection)); }}>{preview.isPending ? 'Preparing preview…' : 'Preview action'}</button>
     {preview.isError && <p role="alert" className="text-ruby">Could not prepare this action. Try the preview again.</p>}
     {pending && !result && <button type="button" disabled={confirmation.isPending} className="min-h-11 text-gold" onClick={() => confirmation.mutate(pending)}>Retry same action</button>}
     {confirmation.isError && <p role="alert">{confirmation.error instanceof APIError && confirmation.error.status === 409 ? confirmation.error.message : 'Could not confirm delivery. Retry the same action; its ID is retained.'}</p>}
