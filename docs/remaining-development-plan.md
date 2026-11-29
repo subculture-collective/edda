@@ -1,5 +1,12 @@
 # Remaining Edda roadmap and development plan
 
+> **Historical, superseded on 2026-11-29.** This plan and
+> [remaining-issues.json](remaining-issues.json) are a 2026-11-16 snapshot.
+> Roadmap #47 and epic #54 are closed. Current progress, goals and exit criteria
+> are in [#2274](https://github.com/subculture-collective/edda/issues/2274), and
+> the remaining work is in the `Tracker: …` issues
+> ([issue workflow](issue-workflow.md)).
+
 Snapshot: November 16, 2026 UTC (November 15 in America/Chicago).
 Source baseline: `18dc2053ecfaeeafba13a4f619dc2eea207fe551`.
 Tracker: [roadmap #47](https://github.com/subculture-collective/edda/issues/47).

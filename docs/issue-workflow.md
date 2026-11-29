@@ -7,6 +7,12 @@ issues, one per decision. Each tracker is titled `Tracker: …`, carries the
 were closed as "not planned" only to shorten the open list. The work is still
 planned, and each closed issue keeps its full specification.
 
+Overall progress, goals and exit criteria are in the pinned issue
+[#2274](https://github.com/subculture-collective/edda/issues/2274). It replaced
+roadmap #47 and epics #54, #191–#193 and #283 on 2026-11-29. After a batch of
+pull requests merges, add a dated line to its progress log and refresh its
+counts table.
+
 ## Find work
 
 List the trackers by title only. Do not list every issue with its body: the old
