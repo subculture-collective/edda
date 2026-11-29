@@ -119,7 +119,7 @@ func projectSpiritGuardiansFixture(sheet *CharacterSheet, b *Build, level, hp, m
 	table, supported := guardianSlots[level]
 	other := *c
 	other.SpiritGuardians, other.Concentration = nil, nil
-	if !supported || f.Profile != GuardianFixtureProfile || !f.Entitled || other != (CastingBuild{}) || b.Wizard != nil || b.Bard != nil || b.Barbarian != nil || b.Advancement != nil || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil {
+	if !supported || f.Profile != GuardianFixtureProfile || !f.Entitled || other != (CastingBuild{}) || b.Wizard != nil || b.Bard != nil || b.Barbarian != nil || b.Features != nil || b.Advancement != nil || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil {
 		return nil, fmt.Errorf("supported Spirit Guardians projection: the entitled isolated level 5 or level 7 Cleric fixture only")
 	}
 	sheet.Scope = fmt.Sprintf("%s%d%s", guardianScopePrefix, level, guardianScopeSuffix)
@@ -339,7 +339,10 @@ type EmanationSave struct {
 	DamageType string       `json:"damage_type"`
 	DamageDice []int        `json:"damage_dice"`
 	Rolled     int          `json:"rolled"`
-	Damage     int          `json:"damage"`
+	// Damage is what the creature takes: the save's share of Rolled, then any
+	// Resistance the damage pipeline applies.
+	Damage     int                `json:"damage"`
+	Resistance *ResistanceReceipt `json:"resistance,omitempty"`
 }
 
 // ResolveEmanationSaves resolves one trigger that forces the creatures to save
@@ -389,9 +392,8 @@ func ResolveEmanationSaves(cast *Concentration, casterID string, turn TurnIdenti
 		}
 		save := EmanationSave{CastID: cast.ID, CreatureID: creature.ID, Creature: creature.Name, Turn: turn, Trigger: trigger, SaveDC: effect.SaveDC, Die: v + 1, Modifier: creature.WisdomSave, Bless: bless, DamageType: effect.DamageType, DamageDice: slices.Clone(damageDice), Rolled: rolled, Damage: rolled}
 		save.Total = save.Die + save.Modifier + bless.Bonus()
-		if save.Success = save.Total >= effect.SaveDC; save.Success {
-			save.Damage = rolled / 2
-		}
+		save.Success = save.Total >= effect.SaveDC
+		save.Damage = SaveForHalfDamage("wisdom", rolled, save.Success, false)
 		saves = append(saves, save)
 	}
 	return saves, nil
@@ -414,8 +416,10 @@ type EmanationReceipt struct {
 	DamageDice   []int        `json:"damage_dice"`
 	RolledDamage int          `json:"rolled_damage"`
 	Damage       int          `json:"damage"`
-	Reason       string       `json:"reason"`
-	SourceIDs    []string     `json:"source_ids"`
+	// Resistance names the halving that applied to this damage, if any.
+	Resistance *ResistanceReceipt `json:"resistance,omitempty"`
+	Reason     string             `json:"reason"`
+	SourceIDs  []string           `json:"source_ids"`
 }
 
 var triggerReasons = map[string]string{
@@ -430,8 +434,8 @@ func (s EmanationSave) PublicReceipt() *EmanationReceipt {
 	if s.Success {
 		outcome, verb = "success", "succeeds on"
 	}
-	return &EmanationReceipt{RulesVersion: "srd-5.2.1", Spell: SpiritGuardians, CastID: s.CastID, Trigger: s.Trigger, Turn: s.Turn, CreatureID: s.CreatureID, Creature: s.Creature, SaveDC: s.SaveDC, Outcome: outcome, DamageType: s.DamageType, DamageDice: slices.Clone(s.DamageDice), RolledDamage: s.Rolled, Damage: s.Damage,
-		Reason:    fmt.Sprintf("Spirit Guardians: %s %s the DC %d Wisdom save as %s and takes %d %s damage.", s.Creature, verb, s.SaveDC, triggerReasons[s.Trigger], s.Damage, damageLabel(s.DamageType)),
+	return &EmanationReceipt{RulesVersion: "srd-5.2.1", Spell: SpiritGuardians, CastID: s.CastID, Trigger: s.Trigger, Turn: s.Turn, CreatureID: s.CreatureID, Creature: s.Creature, SaveDC: s.SaveDC, Outcome: outcome, DamageType: s.DamageType, DamageDice: slices.Clone(s.DamageDice), RolledDamage: s.Rolled, Damage: s.Damage, Resistance: s.Resistance,
+		Reason:    fmt.Sprintf("Spirit Guardians: %s %s the DC %d Wisdom save as %s and takes %d %s damage.%s", s.Creature, verb, s.SaveDC, triggerReasons[s.Trigger], s.Damage, damageLabel(s.DamageType), ResistanceNote(s.Resistance)),
 		SourceIDs: []string{guardianSource, emanationSource, prefix + "d20-tests/saving-throws"}}
 }
 

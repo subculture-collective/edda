@@ -22,6 +22,9 @@ type Check struct {
 	// Bless names the live Bless cast on the roller. Its d4 applies to saving
 	// throws only; an ability check ignores it.
 	Bless string
+	// Conditions is the roller's server-known condition state. Features that
+	// depend on it, such as Danger Sense, need it: nil means unknown.
+	Conditions *Conditions
 }
 
 // Supported test kinds exclude attacks and death saving throws.
@@ -58,8 +61,10 @@ type CheckReceipt struct {
 	Total        int        `json:"total"`
 	DC           *int       `json:"dc,omitempty"`
 	Bless        *BlessRoll `json:"bless,omitempty"`
-	Outcome      string     `json:"outcome"`
-	SourceIDs    []string   `json:"source_ids"`
+	// AdvantageFrom names the class features that gave this roll Advantage.
+	AdvantageFrom []string `json:"advantage_from,omitempty"`
+	Outcome       string   `json:"outcome"`
+	SourceIDs     []string `json:"source_ids"`
 }
 
 // CheckResolution retains a private outcome for server adjudication. JSON
@@ -82,6 +87,7 @@ func (r CheckResolution) PlayerReceipt() CheckReceipt {
 	c.Dice = append([]CheckDie(nil), c.Dice...)
 	c.Modifier.Derivation = append([]Term(nil), c.Modifier.Derivation...)
 	c.SourceIDs = append([]string(nil), c.SourceIDs...)
+	c.AdvantageFrom = append([]string(nil), c.AdvantageFrom...)
 	if c.DC != nil {
 		dc := *c.DC
 		c.DC = &dc
@@ -118,6 +124,12 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 		RulesVersion: sheet.RulesVersion, Kind: check.Kind, Ability: check.Ability,
 		Skill: check.Skill, Mode: "ordinary", Modifier: modifier, Outcome: "unknown",
 		SourceIDs: sources,
+	}
+	// A feature's Advantage joins any other: it never adds a second extra die.
+	if DangerSenseApplies(sheet, check) {
+		check.Advantage = true
+		receipt.AdvantageFrom = []string{DangerSenseAdvantage}
+		receipt.SourceIDs = append(receipt.SourceIDs, dangerSenseSource)
 	}
 	count := 1
 	if check.Advantage || check.Disadvantage {

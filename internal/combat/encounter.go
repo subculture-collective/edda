@@ -25,7 +25,10 @@ type EncounterActor struct {
 	MaxHP         int       `json:"max_hp,omitempty"`
 	Initiative    int       `json:"initiative"`
 	InitiativeDie int       `json:"initiative_die"`
-	Speed         int       `json:"speed,omitempty"`
+	// InitiativeRoll records the dice when Advantage or Disadvantage touched
+	// the player's roll.
+	InitiativeRoll *srd521.InitiativeRoll `json:"initiative_roll,omitempty"`
+	Speed          int                    `json:"speed,omitempty"`
 	// Conditions holds the actor's Prone, Incapacitated and Unconscious state
 	// under the same JSON keys as stats.srd521_conditions. Standing from Prone
 	// costs half its speed.
@@ -85,14 +88,20 @@ type Encounter struct {
 }
 
 // NewEncounter rolls the ordinary fixture's initiative without model input.
-func NewEncounter(player, foe EncounterActor, dexterity int, dice srd521.Dice) (*Encounter, error) {
-	p := dice.Intn(20) + 1
+// advantage names what gives the player's roll Advantage; an Incapacitated
+// player rolls with Disadvantage, and the two cancel.
+func NewEncounter(player, foe EncounterActor, dexterity int, dice srd521.Dice, advantage ...string) (*Encounter, error) {
+	var disadvantage []string
 	if player.IsIncapacitated() {
-		// An Incapacitated actor rolls Initiative with Disadvantage.
-		p = min(p, dice.Intn(20)+1)
+		disadvantage = []string{srd521.IncapacitatedDisadvantage}
 	}
+	p, roll, err := srd521.RollInitiativeDie(advantage, disadvantage, dice)
+	if err != nil {
+		return nil, err
+	}
+	player.InitiativeRoll = roll
 	n := dice.Intn(20) + 1
-	if p < 1 || p > 20 || n < 1 || n > 20 {
+	if n < 1 || n > 20 {
 		return nil, fmt.Errorf("invalid initiative dice")
 	}
 	player.Player, player.Initiative, player.InitiativeDie = true, p+dexterity, p

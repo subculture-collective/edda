@@ -253,6 +253,25 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 			add("A fall of %d feet onto %s is waiting. Preview it with /fall.", *fall.HeightFeet, landing)
 		}
 	}
+	if effect := sheet.SaveDamage; effect != nil {
+		lines = section(lines, "Declared saving throw")
+		if effect.Ability == "" {
+			add("A declared effect is waiting. /saving-throw shows why it requires adjudication.")
+		} else {
+			against := "a DC you don't know"
+			if effect.DC != nil {
+				against = fmt.Sprintf("DC %d", *effect.DC)
+			}
+			add("%s save against %s for half of %dd%d %s damage is waiting. Preview it with /saving-throw.", words(effect.Ability), against, effect.DiceCount, effect.DieSides, words(effect.DamageType))
+		}
+	}
+	if len(sheet.Resistances) > 0 {
+		lines = section(lines, "Damage Resistances")
+		for _, source := range sheet.Resistances {
+			add("%s: %s (ends: %s)", words(source.DamageType), source.Name, source.Ends)
+			add("  Origin: %s", source.Origin)
+		}
+	}
 	if sheet.Prone {
 		lines = section(lines, "Conditions")
 		add("Prone")
@@ -281,6 +300,12 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 		for _, capability := range sheet.Capabilities {
 			support := "read only"
 			switch {
+			case capability.ID == srd521.FeatureFeralInstinct && srd521.IsClassFeatureFixture(sheet):
+				support = "supported; encounters and their Initiative rolls start in the web client"
+			case capability.ID == srd521.FeatureDangerSense && srd521.IsClassFeatureFixture(sheet):
+				support = "supported on /saving-throw; roll other Dexterity saves in the web client"
+			case capability.ID == srd521.FeatureEvasion && srd521.IsClassFeatureFixture(sheet):
+				support = "supported on /saving-throw"
 			case capability.ID == "tactical-mind":
 				support = "saved failed-check window only"
 			case capability.Playable:

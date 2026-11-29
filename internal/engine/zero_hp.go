@@ -67,24 +67,38 @@ func repairUnconscious(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.
 
 // playerDamage is what one damage source did to the player character.
 type playerDamage struct {
-	HP            int
+	HPBefore int
+	HP       int
+	// Taken is the damage after the character's Resistances, and Resistance is
+	// the halving that applied, if any.
+	Taken         int
+	Resistance    *srd521.ResistanceReceipt
 	Concentration []*srd521.EffectReceipt
 	ZeroHP        *srd521.ZeroHPReceipt
 }
 
-// damagePlayer applies one resolved damage source to the player character in
-// the caller's transaction. It saves HP and the 0-HP state, applies the
-// damage's Concentration event, and on dropping to 0 HP without dying applies
+// damagePlayer applies one resolved instance of damage to the player character
+// in the caller's transaction. It is the one place the character's Resistance
+// halves it: part is the damage before Resistance. It saves HP and the 0-HP
+// state, applies the damage's Concentration event, and on dropping to 0 HP without dying applies
 // Unconscious through ApplyConditionChange. In an active encounter the player
 // actor follows, and the player's death completes the encounter. Nothing here
 // reads client input: source and damage come from a server-side roll.
-func damagePlayer(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, damage int, critical bool, source string, encounter *combat.Encounter, dice srd521.Dice) (*playerDamage, error) {
+func damagePlayer(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, part srd521.DamagePart, critical bool, source string, encounter *combat.Encounter, dice srd521.Dice) (*playerDamage, error) {
 	var hp, maxHP int
 	var stats []byte
 	if err := tx.QueryRow(ctx, `SELECT hp,max_hp,stats FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, actorID, campaignID).Scan(&hp, &maxHP, &stats); err != nil {
 		return nil, err
 	}
 	saves, err := srd521.DecodeDeathSaves(stats)
+	if err != nil {
+		return nil, err
+	}
+	resistances, err := srd521.CharacterResistances(stats)
+	if err != nil {
+		return nil, err
+	}
+	damage, resisted, err := srd521.ApplyResistance(resistances, part)
 	if err != nil {
 		return nil, err
 	}
@@ -95,7 +109,7 @@ func damagePlayer(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID,
 	if _, err := tx.Exec(ctx, `UPDATE player_characters SET hp=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, after, actorID, campaignID); err != nil {
 		return nil, err
 	}
-	result := &playerDamage{HP: after, ZeroHP: zero}
+	result := &playerDamage{HPBefore: hp, HP: after, Taken: damage, Resistance: resisted, ZeroHP: zero}
 	if result.Concentration, err = applyConcentrationEvents(ctx, tx, campaignID, actorID, hp, []srd521.ConcentrationEvent{{Kind: srd521.ConcentrationDamageSource, SourceID: source, Damage: damage, HPAfter: after}}, encounter, dice); err != nil {
 		return nil, err
 	}

@@ -91,7 +91,7 @@ func resolveDeclaredFall(ctx context.Context, tx pgx.Tx, campaignID, actorID uui
 		receipt := check.PlayerReceipt()
 		water = &receipt
 	}
-	r, err := srd521.ResolveFall(srd521.Fall{HeightFeet: *fall.HeightFeet, Landing: fall.Landing, Halved: halved, HP: hp, ProneBefore: conditions.Prone}, dice)
+	r, err := srd521.ResolveFall(srd521.Fall{HeightFeet: *fall.HeightFeet, Landing: fall.Landing, Halved: halved, HP: hp, ProneBefore: conditions.Prone, Resistances: sheet.Resistances}, dice)
 	if err != nil {
 		return nil, err
 	}
@@ -114,9 +114,13 @@ func resolveDeclaredFall(ctx context.Context, tx pgx.Tx, campaignID, actorID uui
 	}
 	// The fall is one damage source: one Concentration save, or an ending at
 	// zero HP, where the character falls Unconscious or dies.
-	damage, err := damagePlayer(ctx, tx, campaignID, actorID, r.Damage, false, "fall-"+fall.ID, nil, dice)
+	damage, err := damagePlayer(ctx, tx, campaignID, actorID, srd521.DamagePart{Type: r.DamageType, Amount: r.BeforeResistance()}, false, "fall-"+fall.ID, nil, dice)
 	if err != nil {
 		return nil, err
+	}
+	// Prone above and these Hit Points come from the same projection.
+	if damage.Taken != r.Damage {
+		return nil, ErrActionRefresh
 	}
 	if len(damage.Concentration) > 0 {
 		r.Concentration = damage.Concentration[0]
@@ -140,7 +144,10 @@ func fallNarrative(name string, r *srd521.FallReceipt) string {
 		}
 		fmt.Fprintf(&b, " %dd6 (%s) = %d", r.DiceCount, strings.Join(dice, ", "), r.Rolled)
 		if r.Halved {
-			fmt.Fprintf(&b, ", halved to %d", r.Damage)
+			fmt.Fprintf(&b, ", halved to %d", r.BeforeResistance())
+		}
+		if r.Resistance != nil {
+			fmt.Fprintf(&b, ". %s %d", r.Resistance.Reason, r.Damage)
 		}
 		fmt.Fprintf(&b, " Bludgeoning damage; HP %d to %d.", r.HPBefore, r.HPAfter)
 	}

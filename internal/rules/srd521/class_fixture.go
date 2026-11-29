@@ -19,7 +19,7 @@ type classFixture struct {
 
 // martialOrCasterFields reports a build that carries another class's state.
 func martialOrCasterFields(b *Build) bool {
-	return b.Casting != nil || b.Wizard != nil || b.Advancement != nil || b.FightingStyle != "" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil
+	return b.Casting != nil || b.Wizard != nil || b.Features != nil || b.Advancement != nil || b.FightingStyle != "" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil
 }
 
 // project derives what every class sheet has: proficiency, abilities, saves,

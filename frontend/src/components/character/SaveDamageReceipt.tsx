@@ -1,0 +1,24 @@
+import type { SaveDamageReceipt as Receipt } from '../../api/types';
+import { CheckReceipt } from './CheckReceipt';
+import { EffectReceipt } from './EffectReceipt';
+import { ResistanceNote } from './ResistanceNote';
+import { ZeroHPReceipt } from './ZeroHPReceipt';
+
+function saveText(receipt: Receipt) {
+  if (receipt.evasion) return receipt.outcome === 'success' ? 'Evasion: a success takes no damage.' : `Evasion: a failure takes half, ${receipt.save_damage}.`;
+  return receipt.outcome === 'success' ? `A success takes half, ${receipt.save_damage}, rounded down.` : `A failure takes all ${receipt.save_damage}.`;
+}
+
+// Every die, the save, the damage and any halving come from the server.
+export function SaveDamageReceipt({ receipt }: { readonly receipt: Receipt }) {
+  return <section aria-label="Saved saving throw damage receipt" className="space-y-2 border border-jade/20 p-3 wrap-break-word">
+    <p className="capitalize text-jade">{receipt.ability} saving throw{receipt.dc !== undefined && ` · DC ${receipt.dc}`}: {receipt.outcome}</p>
+    {receipt.check ? <CheckReceipt receipt={receipt.check} /> : <p>{receipt.auto_fail}: the save fails without a roll.</p>}
+    <p>{receipt.dice.length}d{receipt.die_sides} {receipt.damage_type}: {receipt.dice.join(', ')} = {receipt.rolled}. {saveText(receipt)}</p>
+    <ResistanceNote receipt={receipt.resistance} />
+    <p>{receipt.damage} {receipt.damage_type} damage. HP {receipt.hp_before} → {receipt.hp_after}.</p>
+    {receipt.concentration && <EffectReceipt receipt={receipt.concentration} />}
+    {receipt.zero_hp && <ZeroHPReceipt receipt={receipt.zero_hp} />}
+    <details><summary className="min-h-11 cursor-pointer py-2">Inspect saving throw sources</summary>{receipt.source_ids.map((id, index) => <p key={index} className="break-all text-pewter">{id}</p>)}</details>
+  </section>;
+}

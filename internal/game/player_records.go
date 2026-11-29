@@ -158,6 +158,7 @@ func ProjectCharacterSheet(ctx context.Context, database statedb.DBTX, pc stated
 		c.SpellLabel = srd521.ConcentrationLabel(c.Spell)
 	}
 	sheet.Fall = PendingFall(pc.Stats)
+	sheet.SaveDamage = PendingSaveDamage(pc.Stats)
 	sheet.DeathSaves = ZeroHPState(pc.Stats, int(pc.Hp))
 	sheet.Prone = ReadConditions(pc.Stats).Prone
 	if database != nil {

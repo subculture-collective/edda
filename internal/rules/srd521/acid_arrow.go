@@ -43,6 +43,8 @@ type DelayedDamage struct {
 	Damage     int    `json:"damage,omitempty"`
 	DamageType string `json:"damage_type"`
 	Reason     string `json:"reason,omitempty"`
+	// Resistance names the target's halving; Damage is what it takes after it.
+	Resistance *ResistanceReceipt `json:"resistance,omitempty"`
 }
 
 // AcidArrowReceipt is the public account of one cast. Attack.Damage is the
@@ -128,7 +130,14 @@ func ResolveDelayedAcid(event DelayedDamage, dice Dice) (DelayedDamage, error) {
 	if err != nil {
 		return event, err
 	}
-	event.Status, event.Dice, event.Damage = DelayedResolved, values, total
-	event.Reason = fmt.Sprintf("At the end of %s's turn, Acid Arrow deals %d more Acid damage.", event.Target, total)
-	return event, nil
+	event.Status, event.Dice = DelayedResolved, values
+	return event.Taking(total, nil), nil
+}
+
+// Taking returns the resolved event with the damage its target takes: the
+// roll, or what is left after the Resistance the damage pipeline applied.
+func (d DelayedDamage) Taking(damage int, resisted *ResistanceReceipt) DelayedDamage {
+	d.Damage, d.Resistance = damage, resisted
+	d.Reason = fmt.Sprintf("At the end of %s's turn, Acid Arrow deals %d more Acid damage.%s", d.Target, damage, ResistanceNote(resisted))
+	return d
 }

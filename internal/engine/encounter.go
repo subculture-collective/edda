@@ -167,7 +167,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		}
 		// Each NPC attack is one damage source, so Multiattack saves per attack
 		// and each hit at 0 HP is its own Death Saving Throw failure.
-		damage, err := damagePlayer(ctx, tx, campaignID, player.ID, attack.Damage, attack.Outcome == "critical-hit", fmt.Sprintf("npc-attack-%d", i), encounter, dice)
+		damage, err := damagePlayer(ctx, tx, campaignID, player.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, attack.Outcome == "critical-hit", fmt.Sprintf("npc-attack-%d", i), encounter, dice)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -175,6 +175,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		for range damage.Concentration {
 			*effectsAfter = append(*effectsAfter, i+1)
 		}
+		attack.Damage, attack.Resistance = damage.Taken, damage.Resistance
 		attack.ZeroHP = damage.ZeroHP
 		receipts = append(receipts, attack)
 		// Damage can end the caster's concentration, and with it the Emanation.
@@ -224,6 +225,7 @@ func npcTurnNarrative(attacks []*srd521.AttackReceipt, effects []*srd521.EffectR
 		case "size-exempt":
 			narrative += " " + attack.Target + " is too large to be knocked Prone."
 		}
+		narrative += srd521.ResistanceNote(attack.Resistance)
 		if attack.ZeroHP != nil {
 			narrative += " " + attack.ZeroHP.Reason
 		}

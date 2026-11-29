@@ -20,17 +20,20 @@ type Build struct {
 	Wizard              *WizardFixture `json:"wizard,omitempty"`
 	// Bard and Barbarian are isolated test entitlements; no production path
 	// writes them.
-	Bard          *BardFixture      `json:"bard,omitempty"`
-	Barbarian     *BarbarianFixture `json:"barbarian,omitempty"`
-	FightingStyle string            `json:"fighting_style"`
-	Class         string            `json:"class"`
-	Abilities     map[string]int    `json:"abilities"`
-	Skills        []string          `json:"skills"`
-	Expertise     []string          `json:"expertise,omitempty"`
-	Armor         string            `json:"armor"`
-	Shield        bool              `json:"shield"`
-	SecondWind    int               `json:"second_wind"`
-	HitDice       int               `json:"hit_dice"`
+	Bard      *BardFixture      `json:"bard,omitempty"`
+	Barbarian *BarbarianFixture `json:"barbarian,omitempty"`
+	// Features is the isolated Barbarian or Monk class feature fixture's
+	// entitlement.
+	Features      *FeatureFixture `json:"features,omitempty"`
+	FightingStyle string          `json:"fighting_style"`
+	Class         string          `json:"class"`
+	Abilities     map[string]int  `json:"abilities"`
+	Skills        []string        `json:"skills"`
+	Expertise     []string        `json:"expertise,omitempty"`
+	Armor         string          `json:"armor"`
+	Shield        bool            `json:"shield"`
+	SecondWind    int             `json:"second_wind"`
+	HitDice       int             `json:"hit_dice"`
 }
 
 type Term struct {
@@ -90,6 +93,12 @@ type CharacterSheet struct {
 	Capabilities   []Capability     `json:"capabilities"`
 	Progression    Progression      `json:"progression"`
 	Spellcasting   *Spellcasting    `json:"spellcasting,omitempty"`
+
+	// Resistances are the character's own sources of damage Resistance.
+	Resistances []ResistanceSource `json:"resistances,omitempty"`
+	// SaveDamage is the server-declared saving throw effect waiting to be
+	// resolved (game.PendingSaveDamage).
+	SaveDamage *PendingSaveDamage `json:"save_damage,omitempty"`
 
 	// PendingCast is the casting attempt waiting for a Counterspell decision.
 	PendingCast *PendingCast `json:"pending_cast,omitempty"`
@@ -197,9 +206,21 @@ func projectAbilities(sheet *CharacterSheet, b *Build, label, source string, sav
 }
 
 // Project supports the level-one Fighter and unarmored Cleric casting fixtures
-// and the isolated level 3 Wizard fixture.
-// It rejects unsupported input rather than manufacturing unearned features.
+// and the isolated Wizard, Spirit Guardians and class feature fixtures, each
+// with the character's saved damage Resistances. It rejects unsupported input
+// rather than manufacturing unearned features.
 func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
+	sheet, err := projectBuild(stats, level, hp, maxHP, xp)
+	if err != nil {
+		return nil, err
+	}
+	if sheet.Resistances, err = CharacterResistances(stats); err != nil {
+		return nil, err
+	}
+	return sheet, nil
+}
+
+func projectBuild(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	var envelope struct {
 		Build *Build `json:"srd521"`
 	}
@@ -230,6 +251,14 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 		}
 		return projectWizardFixture(sheet, b, level, hp, maxHP, xp)
 	}
+	// A Barbarian or Monk is projected only as the isolated feature fixture.
+	if b != nil && featureFixtureLevels[b.Class] != nil && b.Features != nil {
+		sheet, err := newSheet(b)
+		if err != nil {
+			return nil, err
+		}
+		return projectFeatureFixture(sheet, b, level, hp, maxHP, xp)
+	}
 	// A level 5 or 7 Cleric is projected only as the isolated fixture.
 	if b != nil && b.Class == "cleric" && b.Casting != nil && b.Casting.SpiritGuardians != nil {
 		sheet, err := newSheet(b)
@@ -238,7 +267,7 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 		}
 		return projectSpiritGuardiansFixture(sheet, b, level, hp, maxHP, xp)
 	}
-	if b == nil || (level != 1 && (level != 2 || b.Class != "fighter" || b.Advancement == nil)) || (level == 1 && b.Advancement != nil) || (b.Class != "fighter" && b.Class != "cleric") || (b.Class == "fighter" && (b.FightingStyle != "defense" || (b.Armor != "chain-mail" && b.Armor != "none"))) || (b.Class == "cleric" && ((b.Armor != "none" && !(b.Armor == "chain-mail" && HeavyArmorTraining(b))) || b.FightingStyle != "" || b.SecondWind != 0)) {
+	if b == nil || b.Features != nil || (level != 1 && (level != 2 || b.Class != "fighter" || b.Advancement == nil)) || (level == 1 && b.Advancement != nil) || (b.Class != "fighter" && b.Class != "cleric") || (b.Class == "fighter" && (b.FightingStyle != "defense" || (b.Armor != "chain-mail" && b.Armor != "none"))) || (b.Class == "cleric" && ((b.Armor != "none" && !(b.Armor == "chain-mail" && HeavyArmorTraining(b))) || b.FightingStyle != "" || b.SecondWind != 0)) {
 		return nil, fmt.Errorf("supported projection: Fighter or Cleric with supported ordinary equipment and training")
 	}
 	sheet, err := newSheet(b)

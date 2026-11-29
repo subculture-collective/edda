@@ -1,0 +1,13 @@
+{
+  "srd521": {
+    "class": "barbarian",
+    "fighting_style": "",
+    "abilities": {"strength": 16, "dexterity": 14, "constitution": 14, "intelligence": 8, "wisdom": 12, "charisma": 10},
+    "skills": ["athletics", "survival"],
+    "armor": "none",
+    "shield": false,
+    "second_wind": 0,
+    "hit_dice": 2,
+    "features": {"profile": "class-features-isolated-v1", "isolated_entitlement": true, "armor_class": 14}
+  }
+}

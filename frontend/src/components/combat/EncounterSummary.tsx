@@ -2,6 +2,17 @@ import type { Encounter } from '../../api/types';
 
 const names = (encounter: Encounter, ids: readonly string[]) => encounter.actors.filter(a => ids.includes(a.id)).map(a => a.name).join(', ') || 'none';
 
+type Actor = Encounter['actors'][number];
+
+// With only Advantage or Disadvantage two d20s were rolled; with both, one.
+function initiativeText({ name, initiative_die, initiative_roll: roll }: Actor) {
+ if (!roll) return '';
+ const dice = roll.dice.map(die => die.value).join(' and ');
+ if (roll.mode === 'ordinary') return `${name}'s Advantage (${roll.advantage?.join(', ')}) and Disadvantage (${roll.disadvantage?.join(', ')}) cancel: one d20, ${initiative_die}.`;
+ const sources = (roll.mode === 'advantage' ? roll.advantage : roll.disadvantage)?.join(', ');
+ return `${name} rolled Initiative with ${roll.mode === 'advantage' ? 'Advantage' : 'Disadvantage'} (${sources}): d20 ${dice}, kept ${initiative_die}.`;
+}
+
 /** Public, server-derived initiative and the active actor's remaining budget. */
 export function EncounterSummary({ encounter }: { readonly encounter: Encounter }) {
  const actor = encounter.actors[encounter.turn];
@@ -10,6 +21,7 @@ export function EncounterSummary({ encounter }: { readonly encounter: Encounter 
    <ol aria-label="Initiative order" className="flex flex-wrap gap-x-4 gap-y-1">
     {encounter.actors.map(a => <li key={a.id} aria-current={encounter.status === 'active' && a.id === actor.id ? 'step' : undefined}>{a.name}: initiative {a.initiative} (d20 {a.initiative_die})</li>)}
    </ol>
+   {encounter.actors.filter(a => a.initiative_roll).map(a => <p key={a.id} className="wrap-break-word">{initiativeText(a)}</p>)}
    {encounter.space && <p>Distance: {encounter.space.distance_feet === null ? 'needs clarification' : `${encounter.space.distance_feet} ft`} · Sight: {encounter.space.line_of_sight === null ? 'needs clarification' : encounter.space.line_of_sight ? 'clear' : 'blocked'} · Cover: {encounter.space.cover || 'needs clarification'}</p>}
    {encounter.delayed?.filter(event => event.status === 'pending').map(event => <p key={event.cast_id}>Pending Acid Arrow damage: end of {event.target}&apos;s turn in round {event.due_round}.</p>)}
    {encounter.emanation && <p className="wrap-break-word">Spirit Guardians: DC {encounter.emanation.save_dc} Wisdom · {encounter.emanation.damage_dice}d8 {encounter.emanation.damage_type} · Inside: {names(encounter, encounter.emanation.inside)} · Unaffected by choice: {names(encounter, encounter.emanation.unaffected_ids)}</p>}

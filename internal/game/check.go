@@ -23,5 +23,11 @@ func ResolveCharacterCheck(ctx context.Context, version domain.RulesVersion, pc 
 	if err != nil {
 		return nil, fmt.Errorf("project check character: %w", err)
 	}
+	if check.Conditions == nil {
+		// Unreadable conditions stay unknown.
+		if conditions, err := srd521.DecodeConditions(pc.Stats); err == nil {
+			check.Conditions = &conditions
+		}
+	}
 	return srd521.ResolveCheck(sheet, check, difficulty, dice)
 }

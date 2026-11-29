@@ -37,7 +37,7 @@ var actorCommands = map[string]bool{
 	"/spirit-guardians": false, "/guardians": false,
 	"/acid-arrow": false, "/bless": false, "/counterspell": false, "/death-save": false,
 	"/detect-magic": false, "/study-detect-magic": false, "/door": false, "/travel": false, "/stand": false,
-	"/fall": false, "/light": false, "/cover-light": false, "/uncover-light": false, "/dismiss-light": false,
+	"/saving-throw": false, "/fall": false, "/light": false, "/cover-light": false, "/uncover-light": false, "/dismiss-light": false,
 	"/coins": false, "/pay": false, "/lifestyle": false, "/provision": false, "/buy": false, "/sell": false,
 	"/mounts": false, "/load": false, "/hitch": false, "/repair": false,
 	"/craft": false, "/make": false, "/workday": false,
