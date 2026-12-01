@@ -14,6 +14,7 @@ export function SaveDamageReceipt({ receipt }: { readonly receipt: Receipt }) {
   return <section aria-label="Saved saving throw damage receipt" className="space-y-2 border border-jade/20 p-3 wrap-break-word">
     <p className="capitalize text-jade">{receipt.ability} saving throw{receipt.dc !== undefined && ` · DC ${receipt.dc}`}: {receipt.outcome}</p>
     {receipt.check ? <CheckReceipt receipt={receipt.check} /> : <p>{receipt.auto_fail}: the save fails without a roll.</p>}
+    {receipt.indomitable && <p>Indomitable: the failed save (total {receipt.indomitable.original.total}) was rerolled with +{receipt.indomitable.bonus}; the new roll above stands. Uses {receipt.indomitable.uses_before} → {receipt.indomitable.uses_after}.</p>}
     <p>{receipt.dice.length}d{receipt.die_sides} {receipt.damage_type}: {receipt.dice.join(', ')} = {receipt.rolled}. {saveText(receipt)}</p>
     <ResistanceNote receipt={receipt.resistance} />
     <p>{receipt.damage} {receipt.damage_type} damage. HP {receipt.hp_before} → {receipt.hp_after}.</p>

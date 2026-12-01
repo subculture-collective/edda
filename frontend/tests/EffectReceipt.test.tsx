@@ -33,3 +33,10 @@ it('shows the Rage uses a rest recovered', () => {
   render(<EffectReceipt receipt={{ ...base, kind: 'rest-long', time_after: 32400, recharge: { event: 'long-rest-completed', action_id: 'a', completed_at: 32400 }, rage: { before: 1, after: 4 } }} />);
   expect(screen.getByRole('region', { name: 'Saved caster effect receipt' })).toHaveTextContent('Rest completed at Day 1, 09:00:00; Rage uses 1 → 4.');
 });
+
+it('lists the class uses and spell slots a rest recovered', () => {
+  render(<EffectReceipt receipt={{ ...base, kind: 'rest-long', time_after: 32400, recharge: { event: 'long-rest-completed', action_id: 'a', completed_at: 32400 }, recovered: [{ id: 'second-wind', label: 'Second Wind', before: 1, after: 4 }, { id: 'spell-slot-1', label: 'Level 1 spell slots', before: 0, after: 4 }] }} />);
+  const saved = screen.getByRole('region', { name: 'Saved caster effect receipt' });
+  expect(saved).toHaveTextContent('Rest completed at Day 1, 09:00:00; class uses recovered.');
+  expect(saved).toHaveTextContent('Recovered: Second Wind 1 → 4; Level 1 spell slots 0 → 4.');
+});

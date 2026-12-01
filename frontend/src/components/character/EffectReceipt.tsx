@@ -12,7 +12,8 @@ export function EffectReceipt({ receipt }: { readonly receipt: Receipt }) {
     <p>{receipt.after ? `Concentration: ${concentrationName(receipt.after)} until ${formatCampaignSeconds(receipt.after.expires_at)}.` : 'No concentration effect remains.'}</p>
     {receipt.healing_die !== undefined && <p>Healing d8: {receipt.healing_die}.</p>}
     {!!receipt.healing_dice?.length && <p>Hit Dice rolled: {receipt.healing_dice.join(', ')}.</p>}
-    {receipt.recharge && <p>Rest completed at {formatCampaignSeconds(receipt.recharge.completed_at)}; {receipt.rage ? `Rage uses ${receipt.rage.before} → ${receipt.rage.after}.` : 'no feature use recovered.'}</p>}
+    {receipt.recharge && <p>Rest completed at {formatCampaignSeconds(receipt.recharge.completed_at)}; {receipt.rage ? `Rage uses ${receipt.rage.before} → ${receipt.rage.after}.` : receipt.recovered?.length ? 'class uses recovered.' : 'no feature use recovered.'}</p>}
+    {!!receipt.recovered?.length && <p>Recovered: {receipt.recovered.map(r => `${r.label} ${r.before} → ${r.after}`).join('; ')}.</p>}
     {receipt.check && <CheckReceipt receipt={receipt.check} />}
     <details><summary className="min-h-11 cursor-pointer py-2">Inspect effect sources</summary>{receipt.before && <p>Previous effect ID: {receipt.before.id}</p>}{receipt.after && <p>Current effect ID: {receipt.after.id}</p>}{receipt.source_ids.map(id => <p key={id} className="break-all text-pewter">{id}</p>)}</details>
   </section>;

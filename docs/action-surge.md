@@ -96,3 +96,6 @@ and 1440 CSS pixels, including lost response and receipt recovery. No physical
 phone was used. The installed golangci-lint shim could not execute under active
 Go 1.27.3 (it is installed for Go 1.25.13/1.27.0); no host tooling was changed.
 The frontend build retained its existing large-chunk warning.
+
+The isolated Fighter fixture (levels 2 to 20, two uses from level 17) is in
+[class resources](class-resources.md).
