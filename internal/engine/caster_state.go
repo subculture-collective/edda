@@ -12,9 +12,13 @@ import (
 // saveCaster changes only the fixture's casting or Fighter recovery fields, keeping other
 // stored stats (including unknown metadata) intact. The caller owns the lock.
 func saveCaster(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, b *srd521.Build, hp int) error {
-	// A class feature fixture's rest saves its Hit Dice and feature uses.
-	if b.Features != nil {
+	// A class feature fixture's or the isolated Monk's rest saves its Hit Dice
+	// and feature uses.
+	if b.Features != nil || b.Monk != nil {
 		fields, err := json.Marshal(map[string]any{"hit_dice": b.HitDice, "features": b.Features})
+		if b.Monk != nil {
+			fields, err = json.Marshal(map[string]any{"hit_dice": b.HitDice, "monk": b.Monk})
+		}
 		if err != nil {
 			return err
 		}

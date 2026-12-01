@@ -304,6 +304,9 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 		for _, resource := range sheet.Resources {
 			add("%s %d/%d", resource.Label, resource.Current, resource.Maximum)
 		}
+		if dc := sheet.FocusSaveDC; dc != nil {
+			add("Focus save DC %d", dc.Value)
+		}
 	}
 	if len(sheet.Capabilities) > 0 {
 		lines = section(lines, "Capabilities")
@@ -322,6 +325,11 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 				support = "supported on Strength checks and saves"
 			case capability.ID == srd521.FeatureSlowFall && srd521.IsMonkFixture(sheet):
 				support = "supported on /fall slow-fall"
+			case slices.Contains([]string{srd521.FeaturePrimalKnowledge, srd521.FeatureBrutalStrike, srd521.FeatureFrenzy}, capability.ID) && srd521.IsClassFeatureFixture(sheet),
+				slices.Contains([]string{srd521.FeatureMartialArts, srd521.FeatureWholenessOfBody}, capability.ID) && srd521.IsMonkFixture(sheet):
+				support = "supported in web client encounters; the TUI has none"
+			case capability.ID == srd521.FeatureMonksFocus && srd521.IsMonkFixture(sheet):
+				support = "points and save DC only; nothing spends Focus yet"
 			case (capability.ID == srd521.FeatureDeflectAttacks || capability.ID == srd521.FeatureExtraAttack) && srd521.IsMonkFixture(sheet):
 				support = "supported in web client encounters; the TUI has none"
 			case (capability.ID == srd521.FeatureSecondWind || capability.ID == srd521.ActionSurge || capability.ID == srd521.FeatureExtraAttack) && srd521.IsClassFeatureFixture(sheet):

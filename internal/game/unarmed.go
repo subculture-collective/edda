@@ -208,21 +208,27 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		p.Available, p.Reason = false, reason
 		return nil
 	}
-	martialArts, force, damage := srd521.UnarmedDamageChoice(intent.EntryID)
-	if intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || !slices.Contains(srd521.UnarmedOptions, intent.EntryID) && !damage {
+	choice, ok := srd521.ParseUnarmedEntry(intent.EntryID)
+	martialArts, force, damage := choice.MartialArts, choice.Force, choice.Option == srd521.UnarmedDamage
+	if intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || !ok {
 		return refuse("Choose Unarmed Strike damage, Grapple or Shove.")
 	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil {
 		return refuse("Action previews are unavailable for this character build.")
 	}
-	if martialArts && !srd521.HasFeature(sheet, srd521.FeatureMartialArts) {
+	// Dexterity and the Bonus Action strike are Martial Arts benefits too.
+	posture := martialArts || choice.Dexterity || choice.Bonus
+	if posture && !srd521.HasFeature(sheet, srd521.FeatureMartialArts) {
 		return refuse("Martial Arts needs a Monk with no armor and no Shield.")
+	}
+	if choice.Bonus && !encounter.Budget.BonusAction {
+		return refuse("You have already taken your Bonus Action this turn.")
 	}
 	if force && !srd521.HasFeature(sheet, srd521.FeatureEmpoweredStrikes) {
 		return refuse("Empowered Strikes needs Monk level 6.")
 	}
-	if martialArts {
+	if posture {
 		// Martial Arts works with an unarmed strike or only Monk weapons. No
 		// equipped weapon's Monk eligibility is recorded, so any one blocks it.
 		held, err := ReadHeldObjects(ctx, database, campaign.ID, pc.ID, lock)
@@ -237,12 +243,17 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	if _, _, err := encounter.PlayerAttack(); err != nil {
 		return refuse(err.Error())
 	}
-	dc := srd521.UnarmedDC(sheet)
+	ability := choice.Ability()
+	abilityName := map[string]string{"strength": "Strength", "dexterity": "Dexterity"}[ability]
+	dc := srd521.UnarmedDC(sheet, ability)
 	p.Modifier = nil
 	p.SourceIDs = []string{srd521.UnarmedSource}
+	if posture && !martialArts {
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/monk/martial-arts")
+	}
 	switch {
 	case damage:
-		modifier := srd521.UnarmedModifier(sheet)
+		modifier := srd521.UnarmedModifier(sheet, ability)
 		p.Modifier = &modifier
 		kind := "Bludgeoning"
 		if force {
@@ -250,17 +261,18 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/monk/empowered-strikes")
 		}
 		if martialArts {
-			p.Options = []string{fmt.Sprintf("Unarmed Strike, Martial Arts: an attack roll; a hit deals 1d%d %+d (Strength) %s damage, and a Critical Hit rolls the die twice.", srd521.MartialArtsDie(sheet.MonkLevel), sheet.Abilities["strength"].Modifier.Value, kind)}
+			p.Options = []string{fmt.Sprintf("Unarmed Strike, Martial Arts: an attack roll; a hit deals 1d%d %+d (%s) %s damage, and a Critical Hit rolls the die twice.", srd521.MartialArtsDie(sheet.MonkLevel), sheet.Abilities[ability].Modifier.Value, abilityName, kind)}
 			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/monk/martial-arts")
 		} else {
-			p.Options = []string{fmt.Sprintf("Unarmed Strike, damage: an attack roll; a hit deals %d %s damage (1 + Strength).", srd521.UnarmedDamageAmount(sheet), kind)}
+			p.Options = []string{fmt.Sprintf("Unarmed Strike, damage: an attack roll; a hit deals %d %s damage (1 + %s).", srd521.UnarmedDamageAmount(sheet, ability), kind, abilityName)}
 		}
-		if bonus := srd521.RageDamage(sheet); bonus > 0 && encounter.RageOf(pc.ID) != nil {
+		raging := encounter.RageOf(pc.ID) != nil
+		if bonus := srd521.RageDamage(sheet); bonus > 0 && raging {
 			p.Options[0] += fmt.Sprintf(" Rage Damage adds %d.", bonus)
 			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/barbarian/rage")
 		}
 		attacker := encounter
-		if intent.EntryID == srd521.UnarmedRecklessDamage {
+		if choice.Reckless {
 			if reason := srd521.RecklessReason(sheet, encounter.Budget.AttackRolled); reason != "" {
 				return refuse(reason)
 			}
@@ -269,10 +281,27 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 			p.Options = append(p.Options, "Reckless Attack: until your next turn starts, your attack rolls using Strength have Advantage, and attack rolls against you have Advantage.")
 			p.SourceIDs = append(p.SourceIDs, srd521.RecklessSource)
 		}
-		if p.Options, p.SourceIDs, err = withAttackConditions(attacker, p.Options, p.SourceIDs); err != nil {
+		if choice.Brutal != "" {
+			facts, _, err := attacker.PlayerAttack()
+			if err != nil {
+				return refuse(err.Error())
+			}
+			if reason := srd521.BrutalStrikeReason(sheet, attacker.PlayerReckless(), facts.Disadvantage); reason != "" {
+				return refuse(reason)
+			}
+			p.Options = append(p.Options, fmt.Sprintf("Brutal Strike: you forgo Advantage, so this attack roll uses one d20. A hit deals an extra 1d10 damage of the same type (2d10 on a Critical Hit) and chooses %s. Edda records that effect but does not apply it yet.", map[string]string{srd521.BrutalForcefulBlow: "Forceful Blow", srd521.BrutalHamstringBlow: "Hamstring Blow"}[choice.Brutal]))
+			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/barbarian/brutal-strike")
+			if facts.CriticalOnHit != "" {
+				p.Options = append(p.Options, "Any hit is a Critical Hit ("+facts.CriticalOnHit+").")
+			}
+		} else if p.Options, p.SourceIDs, err = withAttackConditions(attacker, p.Options, p.SourceIDs); err != nil {
 			return refuse(err.Error())
 		}
-	case intent.EntryID == srd521.UnarmedGrapple:
+		if srd521.HasFeature(sheet, srd521.FeatureFrenzy) && raging && attacker.PlayerReckless() && !encounter.Budget.FrenzyDealt && ability == "strength" {
+			p.Options = append(p.Options, fmt.Sprintf("Frenzy: if this is your first hit this turn, it deals an extra %dd6 damage of the same type.", srd521.RageDamage(sheet)))
+			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:character/feature/barbarian/berserker/frenzy")
+		}
+	case choice.Option == srd521.UnarmedGrapple:
 		held, err := ReadHeldObjects(ctx, database, campaign.ID, pc.ID, lock)
 		if err != nil {
 			return err
@@ -289,17 +318,23 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		p.ExpectedRevision = fmt.Sprintf("hands-v1:%x", sha256.Sum256(encoded))
 		p.Options = []string{fmt.Sprintf("Unarmed Strike, Grapple: the target chooses a Strength or Dexterity saving throw against DC %d. On a failure it is Grappled by your %s hand; escaping is also DC %d.", dc, hand, dc)}
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/grappled")
-	case intent.EntryID == srd521.UnarmedShovePush:
+	case choice.Option == srd521.UnarmedShovePush:
 		p.Options = []string{fmt.Sprintf("Unarmed Strike, Shove: the target chooses a Strength or Dexterity saving throw against DC %d. On a failure you push it 5 feet away.", dc)}
-	case intent.EntryID == srd521.UnarmedShoveProne:
+	case choice.Option == srd521.UnarmedShoveProne:
 		p.Options = []string{fmt.Sprintf("Unarmed Strike, Shove: the target chooses a Strength or Dexterity saving throw against DC %d. On a failure it has the Prone condition; it stands as its turn starts if its Speed allows.", dc)}
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/prone")
+	}
+	if choice.Dexterity {
+		p.Options = append(p.Options, "Martial Arts: Dexterity replaces Strength for this strike's attack roll, damage and saving throw DC.")
 	}
 	if srd521.IsMonkFixture(sheet) && !srd521.HasFeature(sheet, srd521.FeatureMartialArts) {
 		p.Options = append(p.Options, "Martial Arts is withheld while you wear armor or carry a Shield: this is the ordinary Unarmed Strike.")
 	}
 	cost := "attack-action"
-	if encounter.Budget.Attacks > 0 {
+	if choice.Bonus {
+		cost = "bonus-action"
+		p.Options = append(p.Options, "Martial Arts: this Unarmed Strike takes your Bonus Action, not your Attack action.")
+	} else if encounter.Budget.Attacks > 0 {
 		cost = "extra-attack"
 		p.Options = append(p.Options, "Extra Attack: this is the second attack of your Attack action.")
 	} else if attacks := sheet.AttacksPerAction(); attacks > 1 {
@@ -312,7 +347,7 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	p.Costs = []ActionCost{{ResourceID: cost, Amount: 1}}
 	legal := []MartialTarget{}
 	for _, target := range result.Targets {
-		reason := unarmedTargetReason(encounter, pc.ID, target, intent.EntryID)
+		reason := unarmedTargetReason(encounter, pc.ID, target, choice.Option)
 		if reason == "" {
 			legal = append(legal, target)
 			continue

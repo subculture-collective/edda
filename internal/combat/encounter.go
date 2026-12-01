@@ -26,6 +26,13 @@ const (
 	// EncounterUnarmed is one Unarmed Strike; the intent's entry names the
 	// damage, Grapple or Shove choice.
 	EncounterUnarmed = "combat-unarmed-strike"
+	// EncounterBonusUnarmed spends the Bonus Action on the Monk's Martial Arts
+	// Unarmed Strike. It is the cost of an EncounterUnarmed entry with
+	// "+bonus", never an intent of its own.
+	EncounterBonusUnarmed = "combat-unarmed-strike-bonus"
+	// EncounterWholeness is the Open Hand Monk's Wholeness of Body, a Bonus
+	// Action.
+	EncounterWholeness = "combat-wholeness-of-body"
 )
 
 // Labels for the Disadvantage the Dodge action gives an attack, and its source.
@@ -107,6 +114,9 @@ type TurnBudget struct {
 	Moved int `json:"moved,omitempty"`
 	// AttackRolled says the actor made an attack roll this turn.
 	AttackRolled bool `json:"attack_rolled,omitempty"`
+	// FrenzyDealt says a Berserker's Frenzy damaged its first target this
+	// turn.
+	FrenzyDealt bool `json:"frenzy_dealt,omitempty"`
 }
 
 // Encounter is the supported two-actor fixture, separate from legacy combat.
@@ -219,7 +229,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterDodge {
 			e.Active().Dodging = true
 		}
-	case srd521.ConsumableUse, EncounterRage, EncounterSecondWind:
+	case srd521.ConsumableUse, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness:
 		if !e.Budget.BonusAction {
 			return fmt.Errorf("bonus action already spent")
 		}
@@ -472,6 +482,13 @@ func (e *Encounter) PlayerAttackRoll(attackRoll, reckless bool) error {
 		}
 	}
 	return nil
+}
+
+// PlayerReckless reports whether the player attacks recklessly: on its own
+// turn, that it chose a Reckless Attack this turn.
+func (e *Encounter) PlayerReckless() bool {
+	p := e.player()
+	return p != nil && p.Reckless
 }
 
 // PlayerRage is the player's active Rage, or nil.

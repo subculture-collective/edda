@@ -223,7 +223,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				base = ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "wisdom"}
 			}
 		}
-	case srd521.ActionSurge, combat.EncounterRage, combat.EncounterSecondWind, combat.EncounterEndTurn, combat.EncounterMove, combat.EncounterDash, combat.EncounterDodge, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline, combat.EncounterDeflect, combat.EncounterUnarmed:
+	case srd521.ActionSurge, combat.EncounterRage, combat.EncounterSecondWind, combat.EncounterWholeness, combat.EncounterEndTurn, combat.EncounterMove, combat.EncounterDash, combat.EncounterDodge, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline, combat.EncounterDeflect, combat.EncounterUnarmed:
 		base = ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "strength"}
 	case combat.EncounterEscape:
 		// The preview shows the chosen escape check's modifier.
@@ -270,7 +270,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if err != nil {
 		return nil, err
 	}
-	if intent.Kind == srd521.ActionSurge || intent.Kind == combat.EncounterRage || intent.Kind == combat.EncounterSecondWind || srd521.IsLifecycle(intent.Kind) || intent.Kind == srd521.SpellCast || intent.Kind == combat.EncounterEndTurn || intent.Kind == combat.EncounterStart || intent.Kind == combat.EncounterReact || intent.Kind == combat.EncounterDecline || intent.Kind == combat.EncounterMove || intent.Kind == combat.EncounterDash || intent.Kind == combat.EncounterDodge || intent.Kind == combat.EncounterEscape || intent.Kind == combat.EncounterUnarmed || intent.Kind == combat.EncounterDeflect || intent.Kind == combat.EncounterApproach || intent.Kind == combat.EncounterRetreat || intent.Kind == combat.EncounterStand || intent.Kind == srd521.DetectMagicStudy {
+	if intent.Kind == srd521.ActionSurge || intent.Kind == combat.EncounterRage || intent.Kind == combat.EncounterSecondWind || intent.Kind == combat.EncounterWholeness || srd521.IsLifecycle(intent.Kind) || intent.Kind == srd521.SpellCast || intent.Kind == combat.EncounterEndTurn || intent.Kind == combat.EncounterStart || intent.Kind == combat.EncounterReact || intent.Kind == combat.EncounterDecline || intent.Kind == combat.EncounterMove || intent.Kind == combat.EncounterDash || intent.Kind == combat.EncounterDodge || intent.Kind == combat.EncounterEscape || intent.Kind == combat.EncounterUnarmed || intent.Kind == combat.EncounterDeflect || intent.Kind == combat.EncounterApproach || intent.Kind == combat.EncounterRetreat || intent.Kind == combat.EncounterStand || intent.Kind == srd521.DetectMagicStudy {
 		p.ExpectedRevision = fmt.Sprintf("clock-v1:%x", sha256.Sum256(encodedClock))
 	}
 	if _, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil {
@@ -287,6 +287,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 		if f := envelope.Build.Features; f != nil {
 			last = f.LastLongRest
+		}
+		if m := envelope.Build.Monk; m != nil {
+			last = m.LastLongRest
 		}
 		if intent.Kind == srd521.LongRest && last != nil && result.Clock-*last < 16*3600 {
 			p.Available = false
@@ -609,7 +612,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	}
 	if !active {
 		switch intent.Kind {
-		case srd521.ActionSurge, combat.EncounterRage, combat.EncounterSecondWind, combat.EncounterEndTurn, combat.EncounterMove, combat.EncounterDash, combat.EncounterDodge, combat.EncounterEscape, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline, combat.EncounterReact, combat.EncounterDeflect, combat.EncounterUnarmed:
+		case srd521.ActionSurge, combat.EncounterRage, combat.EncounterSecondWind, combat.EncounterWholeness, combat.EncounterEndTurn, combat.EncounterMove, combat.EncounterDash, combat.EncounterDodge, combat.EncounterEscape, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline, combat.EncounterReact, combat.EncounterDeflect, combat.EncounterUnarmed:
 			return unavailable("No supported encounter is active.")
 		}
 		return result, nil
@@ -670,6 +673,10 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		if prepareSecondWind(pc, intent, encounter, p); !p.Available {
 			return result, nil
 		}
+	case combat.EncounterWholeness:
+		if prepareWholeness(pc, intent, encounter, p); !p.Available {
+			return result, nil
+		}
 	case srd521.MartialAttack:
 		if p.Options, p.SourceIDs, err = withAttackConditions(encounter, p.Options, p.SourceIDs); err != nil {
 			return unavailable(err.Error())
@@ -682,8 +689,21 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return result, nil
 		}
 	case combat.EncounterEscape:
-		if intent.EntryID != "" || intent.Ability != "" || intent.SlotLevel != 0 || (intent.Skill != "athletics" && intent.Skill != "acrobatics" && intent.Skill != srd521.FreeEscapeSkill) {
+		if intent.EntryID != "" || intent.SlotLevel != 0 || (intent.Skill != "athletics" && intent.Skill != "acrobatics" && intent.Skill != srd521.FreeEscapeSkill) || (intent.Ability != "" && (intent.Ability != "strength" || intent.Skill != "acrobatics")) {
 			return unavailable("Choose Athletics or Acrobatics to escape the grapple.")
+		}
+		raging := encounter.RageOf(pc.ID) != nil
+		if intent.Ability != "" {
+			sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+			check := srd521.Check{Kind: srd521.AbilityCheck, Ability: "strength", Skill: "acrobatics", Raging: raging}
+			if err != nil || !srd521.PrimalKnowledgeApplies(sheet, check) {
+				return unavailable("Primal Knowledge needs a raging Barbarian of level 3.")
+			}
+			modifier, _, err := srd521.CheckModifier(sheet, check)
+			if err != nil {
+				return unavailable(err.Error())
+			}
+			p.Modifier = &modifier
 		}
 		turn := *encounter
 		turn.Actors = append([]combat.EncounterActor(nil), encounter.Actors...)
@@ -712,7 +732,11 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		p.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}
 		p.Options = []string{"Escape: the server rolls this check against the grappler's escape DC. On a success the grapple ends; either way the action is spent."}
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/grappled")
-		if intent.Skill == "athletics" && encounter.RageOf(pc.ID) != nil {
+		if intent.Ability == "strength" {
+			p.Options = append(p.Options, "Primal Knowledge: this Acrobatics check uses Strength in place of Dexterity and keeps your Acrobatics proficiency.")
+			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/barbarian/primal-knowledge")
+		}
+		if (intent.Skill == "athletics" || intent.Ability == "strength") && raging {
 			p.Options = append(p.Options, "Rage: Advantage on this Strength check.")
 			p.SourceIDs = append(p.SourceIDs, rageSource)
 		}

@@ -58,6 +58,10 @@ type EffectReceipt struct {
 	Rage *UsesChange `json:"rage,omitempty"`
 	// Recovered is the other class resources and spell slots it recovered.
 	Recovered []ResourceChange `json:"recovered,omitempty"`
+	// Focus and Wholeness are the Monk's Focus Points and Wholeness of Body
+	// uses that event recovered.
+	Focus     *UsesChange `json:"focus,omitempty"`
+	Wholeness *UsesChange `json:"wholeness_of_body,omitempty"`
 	// Resumed counts the interruptions a Long Rest resumed after, one extra
 	// hour each. StoppedAfterHours is the hours an abandoned Long Rest lasted;
 	// it gave a Short Rest's benefits instead.
@@ -77,7 +81,7 @@ func Lifecycle(b *Build, sheet *CharacterSheet, kind, entry, actionID string, no
 	if b != nil && b.Class == "fighter" && b.Features == nil {
 		return RestActionSurge(b, sheet, kind, entry, now)
 	}
-	if b != nil && b.Features != nil {
+	if b != nil && (b.Features != nil || b.Monk != nil) {
 		switch kind {
 		case ShortRest:
 			return FeatureShortRest(b, sheet, entry, actionID, now, dice)

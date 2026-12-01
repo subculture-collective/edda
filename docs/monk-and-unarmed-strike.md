@@ -1,4 +1,4 @@
-# Unarmed Strike and the first Monk features (#779, #789, #794, #796, #800, #801, #786, #803, #809)
+# Unarmed Strike and the first Monk features (#779, #789, #794, #796, #800, #801, #786, #787, #788, #790, #803, #809, #818)
 
 SRD 5.2.1 PDF pp. 49–52 (Monk) and Rules Glossary p. 190 (Unarmed Strike);
 adapted, see [SRD 5.2.1 conformance](srd-5.2.1-conformance.md).
@@ -56,7 +56,7 @@ encounter so that dragging it can be priced.
 
 A build with `srd521.monk` (profile `monk-features-isolated-v1`,
 `isolated_entitlement: true`) is a test Monk of level 1 to 20. No creation,
-advancement or import writes it. It has only the features below: no Focus,
+advancement or import writes it. It has only the features below: no
 Disciplined Survivor or ability score improvements.
 
 | Feature | Level | Behaviour |
@@ -65,6 +65,7 @@ Disciplined Survivor or ability score improvements.
 | Unarmored Defense | 1 | Armor Class is one formula: 10 + Dexterity + Wisdom with no armor or Shield |
 | Unarmored Movement | 2 | Speed +10 feet, +15 from 6, +20 from 10, +25 from 14, +30 from 18, with no armor or Shield |
 | Deflect Attacks | 3 | see below |
+| Monk's Focus | 2 | see below |
 | Slow Fall | 4 | resolve a declared fall with `skill` `slow-fall`: the Reaction takes 5 × Monk level from the fall damage, before Resistance |
 | Extra Attack | 5 | one Attack action makes two attacks on the Monk's own turn |
 | Empowered Strikes | 6 | see below |
@@ -103,7 +104,7 @@ modifier. The ordinary `damage` choice stays, so the normal damage is always a
 choice. Martial Arts needs no armor and no Shield (the capability is withheld
 otherwise) and refuses while a weapon is equipped, because no record states
 whether an equipped weapon is a Monk weapon. Dexterity in place of Strength and
-the Bonus Action strike are not implemented.
+the Bonus Action strike are below.
 
 `srd521.MonkWeapon` says which weapons count: a Simple melee weapon, or a
 Martial melee weapon with the Light property. `srd521.MartialArtsWeaponDie`
@@ -111,6 +112,43 @@ picks the die of one weapon attack. A two-handed Spear keeps its d8 when the
 Monk chooses not to use Martial Arts, and takes the Monk's d6 when it does. No
 player attack in Edda uses a Monk weapon yet (the only weapon attack is the
 Longsword, which is neither), so that rule has unit tests only.
+
+### Dexterity and the Bonus Action strike (#787, #788)
+
+An Unarmed Strike entry may add modifiers in this order: `+dex`, then `+bonus`,
+as in `martial-arts+dex+bonus` or `grapple+dex`. Both need Martial Arts: no
+armor, no Shield and no equipped weapon.
+
+- `+dex` uses Dexterity in place of Strength for the attack roll, the damage
+  and the Grapple or Shove DC. A Monk with Dexterity 16, Strength 10 and
+  Proficiency Bonus 2 has DC 13. Nothing forces it: the plain entries still use
+  Strength. A Reckless Attack can't use it.
+- `+bonus` makes the strike with the Bonus Action, without an earlier Attack
+  action. It uses none of the Attack action or Extra Attack, and a second
+  Bonus Action that turn is refused.
+
+## Monk's Focus (#790)
+
+From Monk level 2 the sheet lists Focus Points equal to the Monk level and a
+Focus save DC of 8 + Wisdom + Proficiency Bonus (`focus_save_dc`). A level 1
+Monk has neither. Expended points are saved as `monk.focus_spent`; nothing
+spends them yet, since Flurry of Blows, Patient Defense and Step of the Wind
+(#791–#793) are later items. A completed Short or Long Rest restores them all.
+
+The isolated Monk now takes the class feature fixtures' [Short and Long
+Rests](barbarian-rage-and-rest.md), with d8 Hit Dice, and saves its last Long
+Rest as `monk.last_long_rest`. Only the rest's recharge event restores Focus
+and Wholeness of Body.
+
+## Wholeness of Body (#818)
+
+A Monk of level 3 or more may carry `monk.subclass:
+"warrior-of-the-open-hand"`. From Monk level 6 it has Wholeness of Body:
+`combat-wholeness-of-body` spends the Bonus Action on the Monk's encounter turn,
+rolls the Martial Arts die and heals the Monk by the roll plus Wisdom, at least
+1, up to its maximum HP. It never targets another creature. Its uses equal the
+Wisdom modifier, at least 1, saved as `monk.wholeness_spent`; only a completed
+Long Rest restores them.
 
 ## Empowered Strikes (#803)
 
@@ -136,10 +174,12 @@ exemption must neither remove Exhaustion nor stop another cause of it.
 ## Web and TUI
 
 The web action menu offers the four Unarmed Strike choices, Martial Arts and
-Force choices the sheet has, Slow Fall, Self-Restoration entries of End turn and,
-for a waiting hit, Deflect Attacks or decline. The TUI has no encounter actions, so
-only Slow Fall is playable there: `/fall slow-fall`, then `/confirm-fall`. Martial
-Arts, Empowered Strikes and Self-Restoration are web only.
+Force choices the sheet has with their Dexterity and Bonus Action variants,
+Wholeness of Body, the rests, Slow Fall, Self-Restoration entries of End turn
+and, for a waiting hit, Deflect Attacks or decline. The rules sheet shows Focus
+Points and the Focus save DC. The TUI has no encounter actions, so only Slow
+Fall is playable there: `/fall slow-fall`, then `/confirm-fall`. Its Character
+tab lists Focus Points, the Focus save DC and Wholeness of Body uses.
 
 ## Not covered
 

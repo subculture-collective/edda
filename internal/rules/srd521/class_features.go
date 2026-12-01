@@ -9,8 +9,9 @@ import (
 // The isolated class feature fixtures (SRD 5.2.1 PDF pp. 28-30 and 51;
 // adapted, see Attribution): an explicitly entitled level 2, 7 or 18
 // Barbarian and level 7 Monk. They exist to play Danger Sense, Feral Instinct,
-// Evasion, Rage, Reckless Attack, Instinctive Pounce, Indomitable Might and
-// the Short and Long Rests. They grant no other class feature and no
+// Evasion, Rage, Reckless Attack, Primal Knowledge, Instinctive Pounce, Brutal
+// Strike, Indomitable Might, a chosen Berserker's Frenzy and the Short and
+// Long Rests. They grant no other class feature and no
 // production class admission.
 const (
 	FeatureDangerSense   = "danger-sense"
@@ -44,6 +45,9 @@ type FeatureFixture struct {
 	// LastLongRest is the campaign second the last completed Long Rest
 	// finished.
 	LastLongRest *int `json:"last_long_rest,omitempty"`
+	// Subclass is the Barbarian's Path of the Berserker, chosen at level 3 or
+	// later, or "".
+	Subclass string `json:"subclass,omitempty"`
 	// The spent counters of the Fighter, Bard, Cleric and Druid fixtures
 	// (class_resources.go). SlotsSpent is the spent slots of levels 1 to 9.
 	SecondWindSpent  int   `json:"second_wind_spent,omitempty"`
@@ -70,13 +74,15 @@ var (
 	indomitable   = fixtureFeature{FeatureIndomitableMight, "Indomitable Might", "barbarian/indomitable-might"}
 	reckless      = fixtureFeature{FeatureRecklessAttack, "Reckless Attack", "barbarian/reckless-attack"}
 	pounce        = fixtureFeature{FeatureInstinctivePounce, "Instinctive Pounce", "barbarian/instinctive-pounce"}
+	primal        = fixtureFeature{FeaturePrimalKnowledge, "Primal Knowledge", "barbarian/primal-knowledge"}
+	brutal        = fixtureFeature{FeatureBrutalStrike, "Brutal Strike", "barbarian/brutal-strike"}
 )
 
 var featureFixtureLevels = map[string]map[int]featureFixtureLevel{
 	"barbarian": {
 		2:  {12, 7, 2, 300, 900, []string{"strength", "constitution"}, []fixtureFeature{rage, dangerSense, reckless}},
-		7:  {12, 7, 3, 23000, 34000, []string{"strength", "constitution"}, []fixtureFeature{rage, dangerSense, reckless, feralInstinct, pounce}},
-		18: {12, 7, 6, 265000, 305000, []string{"strength", "constitution"}, []fixtureFeature{rage, dangerSense, reckless, feralInstinct, pounce, indomitable}},
+		7:  {12, 7, 3, 23000, 34000, []string{"strength", "constitution"}, []fixtureFeature{rage, dangerSense, reckless, primal, feralInstinct, pounce}},
+		18: {12, 7, 6, 265000, 305000, []string{"strength", "constitution"}, []fixtureFeature{rage, dangerSense, reckless, primal, feralInstinct, pounce, brutal, indomitable}},
 	},
 	"monk": {
 		7: {8, 5, 3, 23000, 34000, []string{"strength", "dexterity"}, []fixtureFeature{evasion}},
@@ -159,7 +165,7 @@ func HasFeature(sheet *CharacterSheet, id string) bool {
 func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	f := b.Features
 	table, supported := featureFixtureLevels[b.Class][level]
-	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || f.ArmorClass < 10 || f.ArmorClass > 30 || b.Casting != nil || b.Wizard != nil || b.Advancement != nil || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || len(b.Expertise) != 0 {
+	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || (f.Subclass != "" && (b.Class != "barbarian" || f.Subclass != Berserker || level < subclassLevel)) || f.ArmorClass < 10 || f.ArmorClass > 30 || b.Casting != nil || b.Wizard != nil || b.Advancement != nil || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || len(b.Expertise) != 0 {
 		return nil, fmt.Errorf("supported class feature projection: the entitled isolated level 2, 7 or 18 Barbarian or level 7 Monk fixture only")
 	}
 	label := featureClassLabels[b.Class]
@@ -193,6 +199,10 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	sheet.Capabilities = []Capability{}
 	for _, feature := range table.features {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{feature.id, feature.label, prefix + feature.source, !capacityOnlyFeatures[feature.id]})
+	}
+	// Every fixture level is 3 or more, so a chosen Berserker has Frenzy.
+	if f.Subclass == Berserker {
+		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureFrenzy, "Frenzy (Path of the Berserker)", frenzySource, true})
 	}
 	sheet.Progression = Progression{xp, table.xp, table.nextXP, prefix + "character/level-advancement"}
 	return sheet, nil

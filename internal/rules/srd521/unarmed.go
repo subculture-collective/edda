@@ -3,6 +3,7 @@ package srd521
 import (
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // The Unarmed Strike (SRD 5.2.1 Rules Glossary p. 190; adapted, see
@@ -23,25 +24,99 @@ const (
 // UnarmedRecklessDamage is offered only to a Barbarian with Reckless Attack.
 var UnarmedOptions = []string{UnarmedDamage, UnarmedRecklessDamage, UnarmedGrapple, UnarmedShovePush, UnarmedShoveProne}
 
-// UnarmedAttackRoll reports an option that makes an attack roll.
-func UnarmedAttackRoll(option string) bool {
-	_, _, damage := UnarmedDamageChoice(option)
-	return damage
+// Modifiers an Unarmed Strike entry may add to its choice, in this order:
+// "martial-arts+dex+bonus" or "damage-reckless+brutal-hamstring-blow".
+const (
+	// UnarmedDexterity uses Dexterity in place of Strength (Martial Arts).
+	UnarmedDexterity = "dex"
+	// UnarmedBonus makes the strike with the Bonus Action (Martial Arts).
+	UnarmedBonus = "bonus"
+	// unarmedBrutal prefixes the Brutal Strike effect the attack chooses.
+	unarmedBrutal = "brutal-"
+)
+
+// UnarmedChoice is one parsed Unarmed Strike entry.
+type UnarmedChoice struct {
+	// Base is the entry without its modifiers.
+	Base string
+	// Option is UnarmedDamage for every entry that makes an attack roll, or
+	// the Grapple or Shove entry.
+	Option                       string
+	MartialArts, Force, Reckless bool
+	Dexterity, Bonus             bool
+	// Brutal is the chosen Brutal Strike effect, or "".
+	Brutal string
 }
 
-// UnarmedModifier is the attack bonus: Strength plus the Proficiency Bonus.
-// Every creature is proficient with its Unarmed Strike.
-func UnarmedModifier(sheet *CharacterSheet) Value {
-	return derived(term("Strength", sheet.Abilities["strength"].Modifier.Value, "character/ability-modifiers"), term("Proficiency Bonus", sheet.Proficiency.Value, "rules-glossary/unarmed-strike"))
+// Ability is the ability the strike uses.
+func (c UnarmedChoice) Ability() string {
+	if c.Dexterity {
+		return "dexterity"
+	}
+	return "strength"
 }
 
-// UnarmedDC is 8 plus Strength plus the Proficiency Bonus: the save against a
-// Grapple or Shove, and the DC to escape that grapple.
-func UnarmedDC(sheet *CharacterSheet) int { return 8 + UnarmedModifier(sheet).Value }
+// ParseUnarmedEntry reads an entry: a base choice followed by "+dex",
+// "+bonus" and "+brutal-<effect>", each at most once and in that order. A
+// Reckless Attack uses Strength, and only an attack roll is a Brutal Strike.
+func ParseUnarmedEntry(entry string) (UnarmedChoice, bool) {
+	parts := strings.Split(entry, "+")
+	c := UnarmedChoice{Base: parts[0]}
+	var damage bool
+	c.MartialArts, c.Force, damage = UnarmedDamageChoice(c.Base)
+	c.Reckless = c.Base == UnarmedRecklessDamage
+	switch {
+	case damage:
+		c.Option = UnarmedDamage
+	case slices.Contains([]string{UnarmedGrapple, UnarmedShovePush, UnarmedShoveProne}, c.Base):
+		c.Option = c.Base
+	default:
+		return UnarmedChoice{}, false
+	}
+	for _, part := range parts[1:] {
+		switch {
+		case part == UnarmedDexterity && !c.Dexterity && !c.Bonus && c.Brutal == "":
+			c.Dexterity = true
+		case part == UnarmedBonus && !c.Bonus && c.Brutal == "":
+			c.Bonus = true
+		case strings.HasPrefix(part, unarmedBrutal) && c.Brutal == "" && slices.Contains(BrutalStrikeEffects, strings.TrimPrefix(part, unarmedBrutal)):
+			c.Brutal = strings.TrimPrefix(part, unarmedBrutal)
+		default:
+			return UnarmedChoice{}, false
+		}
+	}
+	if c.Reckless && c.Dexterity || c.Brutal != "" && (c.Option != UnarmedDamage || c.Dexterity) {
+		return UnarmedChoice{}, false
+	}
+	return c, true
+}
 
-// UnarmedDamageAmount is 1 plus the Strength modifier, never below 0.
-func UnarmedDamageAmount(sheet *CharacterSheet) int {
-	return max(0, 1+sheet.Abilities["strength"].Modifier.Value)
+// UnarmedAttackRoll reports an entry that makes an attack roll.
+func UnarmedAttackRoll(entry string) bool {
+	c, ok := ParseUnarmedEntry(entry)
+	return ok && c.Option == UnarmedDamage
+}
+
+// UnarmedModifier is the attack bonus: the ability's modifier (Strength, or
+// Dexterity through Martial Arts) plus the Proficiency Bonus. Every creature
+// is proficient with its Unarmed Strike.
+func UnarmedModifier(sheet *CharacterSheet, ability string) Value {
+	label, source := "Strength", "character/ability-modifiers"
+	if ability == "dexterity" {
+		label, source = "Dexterity (Martial Arts)", "monk/martial-arts"
+	}
+	return derived(term(label, sheet.Abilities[ability].Modifier.Value, source), term("Proficiency Bonus", sheet.Proficiency.Value, "rules-glossary/unarmed-strike"))
+}
+
+// UnarmedDC is 8 plus the ability's modifier plus the Proficiency Bonus: the
+// save against a Grapple or Shove, and the DC to escape that grapple.
+func UnarmedDC(sheet *CharacterSheet, ability string) int {
+	return 8 + UnarmedModifier(sheet, ability).Value
+}
+
+// UnarmedDamageAmount is 1 plus the ability's modifier, never below 0.
+func UnarmedDamageAmount(sheet *CharacterSheet, ability string) int {
+	return max(0, 1+sheet.Abilities[ability].Modifier.Value)
 }
 
 // UnarmedSizeAllows reports a target no more than one size larger than the

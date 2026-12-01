@@ -95,6 +95,8 @@ type CharacterSheet struct {
 	RageDamage int `json:"rage_damage,omitempty"`
 	// MonkLevel is the class level of the isolated Monk fixture.
 	MonkLevel int `json:"monk_level,omitempty"`
+	// FocusSaveDC is the isolated Monk's Focus save DC from Monk level 2.
+	FocusSaveDC *Value `json:"focus_save_dc,omitempty"`
 	// UntrainedArmor says why Strength and Dexterity tests are unavailable.
 	UntrainedArmor string           `json:"untrained_armor,omitempty"`
 	HP             Value            `json:"hp"`

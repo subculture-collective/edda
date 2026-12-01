@@ -206,6 +206,9 @@ export interface EffectReceipt {
  rage?: { before: number; after: number };
  /** Other class uses and spell slots the rest recovered. */
  recovered?: { id: string; label: string; before: number; after: number }[];
+ /** The Monk's Focus Points and, after a Long Rest, Wholeness of Body uses the rest recovered. */
+ focus?: { before: number; after: number };
+ wholeness_of_body?: { before: number; after: number };
  /** Interruptions a Long Rest resumed after, or the hours after which it stopped. */
  resumed?: number; stopped_after_hours?: number;
  check?: CheckReceipt; source_ids: string[];
@@ -264,6 +267,8 @@ export interface CharacterSheetProjection {
   speed?: DerivedValue;
   // Why Strength and Dexterity tests are unavailable in the worn armor.
   untrained_armor?: string;
+  // The isolated Monk's Focus save DC, from Monk level 2.
+  focus_save_dc?: DerivedValue;
   hp: DerivedValue;
   max_hp: DerivedValue;
   defenses: Record<string, DerivedValue>;

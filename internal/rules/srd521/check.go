@@ -291,10 +291,14 @@ func CheckModifier(sheet *CharacterSheet, check Check) (Value, []string, error) 
 	case AbilityCheck:
 		modifier = ability.Modifier
 		if check.Skill != "" {
-			if skillAbilities[check.Skill] != check.Ability {
+			primal := PrimalKnowledgeApplies(sheet, check)
+			if skillAbilities[check.Skill] != check.Ability && !primal {
 				return Value{}, nil, fmt.Errorf("unsupported skill and ability pairing")
 			}
 			modifier, ok = sheet.Skills[check.Skill]
+			if primal {
+				modifier, ok = primalKnowledgeModifier(sheet, check.Skill)
+			}
 			if !ok {
 				return Value{}, nil, fmt.Errorf("skill projection required")
 			}
@@ -313,8 +317,10 @@ func CheckModifier(sheet *CharacterSheet, check Check) (Value, []string, error) 
 	}
 	modifier.Derivation = append([]Term(nil), modifier.Derivation...)
 	sources := []string{prefix + source}
-	if hasTerm(modifier, jackOfAllTradesSource) {
-		sources = append(sources, jackOfAllTradesSource)
+	for _, id := range []string{jackOfAllTradesSource, primalKnowledgeSource} {
+		if hasTerm(modifier, id) {
+			sources = append(sources, id)
+		}
 	}
 	return modifier, sources, nil
 }
