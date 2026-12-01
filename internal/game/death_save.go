@@ -96,7 +96,11 @@ func prepareDeathSave(ctx context.Context, database statedb.DBTX, campaign domai
 	if result.Clock, err = ReadSpellClock(ctx, database, campaign.ID); err != nil {
 		return nil, err
 	}
-	encoded, err := json.Marshal([]any{p.ExpectedRevision, saves, result.Clock})
+	aura, err := ReadAuraOfLife(ctx, database, campaign.ID, pc.ID, result.Clock, true)
+	if err != nil {
+		return nil, err
+	}
+	encoded, err := json.Marshal([]any{p.ExpectedRevision, saves, result.Clock, aura})
 	if err != nil {
 		return nil, err
 	}
@@ -119,6 +123,9 @@ func prepareDeathSave(ctx context.Context, database statedb.DBTX, campaign domai
 		// The revision covers what the preview says drops.
 		p.ExpectedRevision = fmt.Sprintf("unconscious-repair-v1:%x", sha256.Sum256(append(encoded, p.Options[0]...)))
 		p.SourceIDs = []string{"srd-5.2.1:content/damage/falling-unconscious", "srd-5.2.1:content/rules-glossary/unconscious"}
+	} else if aura != nil {
+		p.Options = []string{"Aura of Life: you start this turn at 0 HP in an ally's aura and regain 1 HP. No Death Saving Throw or recovery time is rolled. Campaign time advances one 6-second round."}
+		p.SourceIDs = []string{"srd-5.2.1:content/spells/aura-of-life"}
 	} else if saves.Stable {
 		p.Options = []string{"Stable at 0 HP and Unconscious. Wait to recover: after 1d4 hours you regain 1 HP; campaign time advances that long. Unconscious ends and Prone remains."}
 		p.SourceIDs = []string{"srd-5.2.1:content/damage/stabilizing-a-character"}

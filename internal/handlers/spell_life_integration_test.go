@@ -633,6 +633,12 @@ func TestIntegrationSpellLife(t *testing.T) {
 			t.Fatal("a second tick was offered")
 		}
 	}
+	// An older build's 0 HP without Unconscious is repaired first, in or out of
+	// an aura.
+	state(bram, 0)
+	if p := prepare(game.ActionIntent{ActorID: bram, Kind: srd521.DeathSave}); !p.Available || strings.Contains(strings.Join(p.Options, " "), "Aura of Life") {
+		t.Fatalf("repair preview promised healing: %+v", p)
+	}
 	place(bram, ruling(31, "none"))
 	dying(`{"failures":1}`)
 	if got := deathSave(); got.Event != srd521.ZeroHPDeathSave || vitals(bram) != "0/12" {

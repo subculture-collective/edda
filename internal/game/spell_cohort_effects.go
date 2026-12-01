@@ -212,15 +212,6 @@ func applyCohortNote(ctx context.Context, database statedb.DBTX, campaign, actor
 			seen = append(seen, aura.CastID)
 			preview.Options = append(preview.Options, "Aura of Life: Resistance to Necrotic damage, and your Hit Point maximum can't be reduced.")
 		}
-	case srd521.DeathSave:
-		aura, err := ReadAuraOfLife(ctx, database, campaign, actor, now, true)
-		if err != nil {
-			return err
-		}
-		if aura != nil {
-			seen = append(seen, aura.CastID)
-			preview.Options = []string{"Aura of Life: you start this turn at 0 HP in an ally's aura and regain 1 HP. No Death Saving Throw or recovery time is rolled. Campaign time advances one 6-second round."}
-		}
 	}
 	if len(seen) == 0 {
 		return nil
