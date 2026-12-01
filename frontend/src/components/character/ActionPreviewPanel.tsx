@@ -35,7 +35,7 @@ const unarmedMenu = (capabilities: { id: string; playable: boolean }[]) => {
 };
 const selfRestorationChoices = ['charmed', 'frightened', 'poisoned'];
 // The one-time starting equipment and subclass choices a sheet still offers.
-const creationChoiceLabels: Record<string, string> = { 'starting-equipment': 'Confirm starting equipment', 'choose-subclass': 'Confirm subclass' };
+const creationChoiceLabels: Record<string, string> = { 'starting-equipment': 'Confirm starting equipment', 'choose-subclass': 'Confirm subclass', 'choose-blessed-strikes': 'Confirm Blessed Strikes', 'choose-elemental-fury': 'Confirm Elemental Fury' };
 const isCreationChoice = (kind: string) => Object.hasOwn(creationChoiceLabels, kind);
 const isCounterspell = (kind: string) => kind === 'counterspell-react' || kind === 'counterspell-decline';
 const isBless = (intent: ActionPreview['intent']) => intent.kind === 'spell-cast' && intent.entry_id === 'bless';

@@ -263,6 +263,42 @@ func TestIntegrationSubclassChoice(t *testing.T) {
 	}
 }
 
+func TestIntegrationBlessedStrikesAndElementalFuryChooseOnlyOne(t *testing.T) {
+	for _, want := range []struct {
+		class, kind, chosen, other, foreign string
+	}{
+		{"cleric", srd521.ChooseBlessedStrikes, "divine-strike", "potent-spellcasting", "primal-strike"},
+		{"cleric", srd521.ChooseBlessedStrikes, "potent-spellcasting", "divine-strike", "primal-strike"},
+		{"druid", srd521.ChooseElementalFury, "primal-strike", "potent-spellcasting", "divine-strike"},
+	} {
+		c := newChoiceTable(t, want.class, 7, 52, 23000)
+		if sheet := c.sheet(); len(sheet.CreationChoices) != 2 {
+			t.Fatalf("%s sheet: %+v", want.class, sheet.CreationChoices)
+		}
+		// Nothing but the class's own two options is offered, and a list is not an option.
+		for _, entry := range []string{"", want.foreign, want.chosen + "," + want.other} {
+			if preview := c.prepare(game.ActionIntent{Kind: want.kind, EntryID: entry}); preview.Available {
+				t.Fatalf("%s offered %q: %+v", want.class, entry, preview)
+			}
+		}
+		if preview := c.prepare(game.ActionIntent{Kind: srd521.ChooseSubclass, EntryID: want.chosen}); preview.Available {
+			t.Fatalf("%s took a power option as a subclass: %+v", want.class, preview)
+		}
+		receipt := confirmChoiceOnce(t, c, game.ActionIntent{Kind: want.kind, EntryID: want.chosen})
+		if receipt.Choice != want.chosen || len(receipt.GrantIDs) != 0 || !strings.Contains(receipt.Reason, "Only this option is active") {
+			t.Fatalf("%s receipt: %+v", want.class, receipt)
+		}
+		// Only the chosen option is saved, and the other one stays unavailable.
+		if preview := c.prepare(game.ActionIntent{Kind: want.kind, EntryID: want.other}); preview.Available {
+			t.Fatalf("%s offered the second option: %+v", want.class, preview)
+		}
+		sheet := c.sheet()
+		if len(sheet.Capabilities) != 1 || sheet.Capabilities[0].Playable || !strings.HasSuffix(strings.ReplaceAll(strings.ToLower(sheet.Capabilities[0].Label), " ", "-"), want.chosen) {
+			t.Fatalf("%s capabilities: %+v", want.class, sheet.Capabilities)
+		}
+	}
+}
+
 func TestIntegrationCreationChoiceConcurrentConfirmationsCommitOnce(t *testing.T) {
 	c := newChoiceTable(t, "ranger", 1, 12, 0)
 	first := c.request(game.ActionIntent{Kind: srd521.ChooseStartingEquipment, EntryID: "a"}, uuid.Nil)
