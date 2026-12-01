@@ -93,12 +93,13 @@ func RecoverBarbarian(b *Build, event *RechargeEvent) (*UsesChange, bool) {
 }
 
 // InitiativeRecovery is what rolling Initiative gave back: Persistent Rage's
-// Rage uses or Archdruid's Wild Shape use.
+// Rage uses, Archdruid's Wild Shape use or Perfect Focus's Focus Points.
 type InitiativeRecovery struct {
 	RulesVersion string      `json:"rules_version"`
 	Kind         string      `json:"kind"`
 	Rage         *UsesChange `json:"rage,omitempty"`
 	WildShape    *UsesChange `json:"wild_shape,omitempty"`
+	Focus        *UsesChange `json:"focus,omitempty"`
 	SourceIDs    []string    `json:"source_ids"`
 }
 

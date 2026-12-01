@@ -274,6 +274,8 @@ export interface CharacterSheetProjection {
   focus_save_dc?: DerivedValue;
   // The creature the isolated Open Hand Monk's Quivering Palm vibrations are in, from Monk level 17.
   quivering_palm?: { target_id: string; target: string; started_at: number; expires_at: number };
+  // The isolated Monk's class level, which sets how many strikes a Flurry of Blows makes.
+  monk_level?: number;
   hp: DerivedValue;
   max_hp: DerivedValue;
   defenses: Record<string, DerivedValue>;

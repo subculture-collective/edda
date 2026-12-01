@@ -157,6 +157,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if prepared.Economy.Sale(request.TargetID) == nil {
 			return nil, ErrActionRefresh
 		}
+	} else if request.Intent.Kind == combat.EncounterEndPalm {
+		// Only a detonation names a target: the creature under the vibrations.
+		detonate := request.Intent.EntryID == srd521.PalmDetonateEntry || request.Intent.EntryID == srd521.PalmDetonateAttackEntry
+		if detonate != (request.TargetID != uuid.Nil) || detonate && preparedTarget(prepared, request.TargetID) == nil {
+			return nil, ErrActionRefresh
+		}
 	} else if request.Intent.Kind != srd521.MartialAttack && request.Intent.Kind != combat.EncounterStart && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterUnarmed && request.TargetID != uuid.Nil {
 		return nil, ErrActionRefresh
 	}
@@ -315,6 +321,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			if recovery.WildShape != nil {
 				narrative += " Archdruid: no Wild Shape use was left, so you regain one."
 			}
+			if f := recovery.Focus; f != nil {
+				narrative += fmt.Sprintf(" Perfect Focus: Focus Points regained from %d to %d.", f.Before, f.After)
+			}
 		}
 		if request.Intent.EntryID == srd521.UncannyMetabolismEntry {
 			if metabolism, err = resolveMetabolism(ctx, tx, campaignID, pc, sheet, encounter, dice); err != nil {
@@ -455,12 +464,21 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		receipt, tool, label = superior, "srd_encounter", "Superior Defense"
 		narrative = fmt.Sprintf("Superior Defense: you spend 3 Focus Points (%d to %d) and have Resistance to every damage type except Force for 1 minute, until round %d, or until you are Incapacitated.", superior.FocusBefore, superior.FocusAfter, superior.EndsRound)
 	} else if request.Intent.Kind == combat.EncounterEndPalm {
-		ended, err := endPalm(ctx, tx, campaignID, pc, sheet, prepared.Clock)
+		var ended *srd521.PalmReceipt
+		var err error
+		if request.Intent.EntryID == "" {
+			ended, err = endPalm(ctx, tx, campaignID, pc, sheet, prepared.Clock)
+			narrative = ""
+		} else {
+			ended, narrative, err = detonatePalm(ctx, tx, campaignID, pc, sheet, prepared, request, encounter, dice)
+		}
 		if err != nil {
 			return nil, err
 		}
 		receipt, tool, label = ended, "srd_encounter", "Quivering Palm"
-		narrative = fmt.Sprintf("You end the vibrations in %s. It takes no action and does no damage.", ended.Target)
+		if narrative == "" {
+			narrative = fmt.Sprintf("You end the vibrations in %s. It takes no action and does no damage.", ended.Target)
+		}
 	} else if request.Intent.Kind == combat.EncounterInnateSorcery {
 		innate, err := resolveInnateSorcery(ctx, tx, campaignID, pc, sheet, encounter, prepared.Clock)
 		if err != nil {

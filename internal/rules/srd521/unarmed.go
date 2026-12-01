@@ -43,6 +43,9 @@ const (
 	unarmedBrutal = "brutal-"
 )
 
+// UnarmedReachFeet is how far an Unarmed Strike reaches.
+const UnarmedReachFeet = 5
+
 // UnarmedChoice is one parsed Unarmed Strike entry.
 type UnarmedChoice struct {
 	// Base is the entry without its modifiers.
@@ -54,6 +57,9 @@ type UnarmedChoice struct {
 	Dexterity, Bonus             bool
 	// Flurry, Stun and Palm are the Monk's Focus choices (monk_features.go).
 	Flurry, Stun, Palm bool
+	// Techniques are the Open Hand Technique effects of a Flurry of Blows, one
+	// per strike in order.
+	Techniques []Technique
 	// Brutal is the chosen Brutal Strike effect, or "". Follow is the move
 	// toward the target after a Forceful Blow, in feet.
 	Brutal string
@@ -97,6 +103,12 @@ func ParseUnarmedEntry(entry string) (UnarmedChoice, bool) {
 			c.Stun = true
 		case part == UnarmedPalm && !c.Stun && !c.Palm && !c.Flurry && c.Brutal == "":
 			c.Palm = true
+		case c.Flurry && strings.HasPrefix(part, HandPrefix) && len(c.Techniques) < 3:
+			technique, ok := ParseTechnique(part)
+			if !ok {
+				return UnarmedChoice{}, false
+			}
+			c.Techniques = append(c.Techniques, technique)
 		case strings.HasPrefix(part, unarmedBrutal) && c.Brutal == "" && slices.Contains(BrutalStrikeEffects, strings.TrimPrefix(part, unarmedBrutal)):
 			c.Brutal = strings.TrimPrefix(part, unarmedBrutal)
 		case c.Brutal == BrutalForcefulBlow && c.Follow == 0 && strings.HasPrefix(part, followPrefix):
@@ -253,9 +265,11 @@ type UnarmedReceipt struct {
 	// first. A strike aimed at a creature that is already down is not made.
 	Strikes []*AttackReceipt `json:"strikes,omitempty"`
 	// Stun, Palm and Focus are set when the choice spent Focus Points.
-	Stun  *StunningStrikeReceipt `json:"stunning_strike,omitempty"`
-	Palm  *PalmReceipt           `json:"quivering_palm,omitempty"`
-	Focus *FocusSpend            `json:"focus,omitempty"`
+	Stun *StunningStrikeReceipt `json:"stunning_strike,omitempty"`
+	// Techniques are the Open Hand Techniques the Flurry's hits added.
+	Techniques []*TechniqueReceipt `json:"techniques,omitempty"`
+	Palm       *PalmReceipt        `json:"quivering_palm,omitempty"`
+	Focus      *FocusSpend         `json:"focus,omitempty"`
 	// Hand is the free hand a grapple now occupies.
 	Hand      string   `json:"hand,omitempty"`
 	Effect    string   `json:"effect"`

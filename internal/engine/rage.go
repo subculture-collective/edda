@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/db"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
@@ -80,7 +81,20 @@ func recoverOnInitiative(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	if r.WildShape = srd521.ApplyArchdruid(b, sheet); r.WildShape != nil {
 		r.SourceIDs = append(r.SourceIDs, "srd-5.2.1:content/druid/archdruid")
 	}
-	if r.Rage == nil && r.WildShape == nil {
+	if r.Focus = srd521.PerfectFocus(sheet, entry == srd521.UncannyMetabolismEntry); r.Focus != nil {
+		// One guarded write: it commits only while the saved count still is
+		// the one the preview read.
+		spentBefore := srd521.FocusPoints(sheet.MonkLevel) - r.Focus.Before
+		tag, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,monk,focus_spent}',to_jsonb($4::int)),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND COALESCE((stats#>>'{srd521,monk,focus_spent}')::int,0)=$3::int`, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID), spentBefore, srd521.FocusPoints(sheet.MonkLevel)-r.Focus.After)
+		if err != nil {
+			return nil, err
+		}
+		if tag.RowsAffected() != 1 {
+			return nil, ErrActionRefresh
+		}
+		r.SourceIDs = append(r.SourceIDs, "srd-5.2.1:content/monk/perfect-focus")
+	}
+	if r.Rage == nil && r.WildShape == nil && r.Focus == nil {
 		return nil, nil
 	}
 	// Only the changed counters are merged; other saved fields stay.
@@ -90,6 +104,9 @@ func recoverOnInitiative(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	}
 	if r.WildShape != nil {
 		changed["wild_shape_spent"] = b.Features.WildShapeSpent
+	}
+	if len(changed) == 0 {
+		return r, nil
 	}
 	features, err := json.Marshal(changed)
 	if err != nil {

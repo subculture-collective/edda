@@ -198,3 +198,120 @@ func endPalm(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.Pla
 	}
 	return &srd521.PalmReceipt{Target: palm.Target, StartedAt: palm.StartedAt, ExpiresAt: palm.ExpiresAt, Ended: true, SourceIDs: []string{"srd-5.2.1:character/feature/monk/warrior-of-the-open-hand/quivering-palm"}}, nil
 }
+
+// detonatePalm ends the vibrations in the creature under Quivering Palm with
+// the action or a forgone attack (the caller has spent it). The creature makes
+// a Constitution saving throw against the Focus save DC and takes 10d12 Force
+// damage, or half on a success. The vibrations end either way, once.
+func detonatePalm(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, prepared *game.StoredAction, request PreparedAction, encounter *combat.Encounter, dice srd521.Dice) (*srd521.PalmReceipt, string, error) {
+	palm := sheet.QuiveringPalm
+	entry := request.Intent.EntryID
+	if (entry != srd521.PalmDetonateEntry && entry != srd521.PalmDetonateAttackEntry) || srd521.PalmDetonateReason(sheet, prepared.Clock) != "" || encounter == nil || encounter.Status != "active" {
+		return nil, "", ErrActionRefresh
+	}
+	target := preparedTarget(prepared, request.TargetID)
+	if target == nil || target.ID.String() != palm.TargetID {
+		return nil, "", ErrActionRefresh
+	}
+	var foe *combat.EncounterActor
+	for i := range encounter.Actors {
+		if encounter.Actors[i].ID == target.ID {
+			foe = &encounter.Actors[i]
+		}
+	}
+	modifier, err := target.ConstitutionSave()
+	if foe == nil || err != nil {
+		return nil, "", ErrActionRefresh
+	}
+	// The vibrations end once: the write commits only while they are still
+	// in this creature.
+	tag, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats #- '{srd521,monk,quivering_palm}',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND stats#>>'{srd521,monk,quivering_palm,target_id}'=$3`, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID), palm.TargetID)
+	if err != nil {
+		return nil, "", err
+	}
+	if tag.RowsAffected() != 1 {
+		return nil, "", ErrActionRefresh
+	}
+	bless, err := rollBlessCast(ctx, tx, campaignID, target.ID, encounter)
+	if err != nil {
+		return nil, "", err
+	}
+	d, err := srd521.ResolvePalmDetonation(sheet, modifier, foe.Conditions, bless, dice)
+	if err != nil {
+		return nil, "", err
+	}
+	hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: "force", Amount: d.Damage}, encounter)
+	if err != nil {
+		return nil, "", err
+	}
+	d.Taken, d.Resistance = taken, resisted
+	encounter.SetHP(target.ID, hp)
+	via := map[string]string{srd521.PalmDetonateEntry: "your action", srd521.PalmDetonateAttackEntry: "a forgone attack"}[entry]
+	outcome := "fails"
+	if d.Half {
+		outcome = "succeeds"
+	}
+	text := fmt.Sprintf("You end the vibrations in %s with %s. It makes a Constitution saving throw against DC %d and %s: %d Force damage rolled (%s)", target.Name, via, d.DC, outcome, d.Rolled, joinFaces(d.Dice))
+	if d.Half {
+		text += fmt.Sprintf(", half of it, %d, dealt.", d.Damage)
+	} else {
+		text += fmt.Sprintf(", all %d dealt.", d.Damage)
+	}
+	text += srd521.ResistanceNote(resisted)
+	r := &srd521.PalmReceipt{Target: palm.Target, StartedAt: palm.StartedAt, ExpiresAt: palm.ExpiresAt, Detonation: d, Via: entry, SourceIDs: []string{"srd-5.2.1:character/feature/monk/warrior-of-the-open-hand/quivering-palm"}}
+	return r, text, nil
+}
+
+// resolveTechnique applies one Open Hand Technique to the creature a Flurry
+// strike hit: Addle stops its Opportunity Attacks until the start of its next
+// turn, Push moves it away on a failed Strength saving throw and Topple makes
+// it Prone on a failed Dexterity saving throw. Each save is against the Focus
+// save DC.
+func resolveTechnique(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, sheet *srd521.CharacterSheet, target *game.MartialTarget, foe *combat.EncounterActor, encounter *combat.Encounter, technique srd521.Technique, strike int, dice srd521.Dice) (*srd521.TechniqueReceipt, string, error) {
+	var modifier int
+	var bless string
+	if ability := srd521.TechniqueSaveAbility(technique.Effect); ability != "" {
+		saves, err := target.PhysicalSaves()
+		if err != nil {
+			return nil, "", ErrActionRefresh
+		}
+		modifier = saves[ability]
+		if bless, err = rollBlessCast(ctx, tx, campaignID, target.ID, encounter); err != nil {
+			return nil, "", err
+		}
+	}
+	r, err := srd521.ResolveTechnique(sheet, technique, strike, modifier, foe.Conditions, bless, dice)
+	if err != nil {
+		return nil, "", ErrActionRefresh
+	}
+	name := map[string]string{srd521.TechniqueAddle: "Addle", srd521.TechniquePush: "Push", srd521.TechniqueTopple: "Topple"}[technique.Effect]
+	text := fmt.Sprintf(" Open Hand Technique, %s:", name)
+	save := ""
+	if r.Save != nil {
+		save = fmt.Sprintf(" %s makes a %s saving throw against DC %d", target.Name, map[string]string{"strength": "Strength", "dexterity": "Dexterity"}[r.Save.Ability], r.DC)
+		switch {
+		case r.Save.AutomaticFailure != "":
+			save += " and fails without a roll: " + r.Save.AutomaticFailure + "."
+		case r.Applied:
+			save += " and fails."
+		default:
+			save += " and succeeds. Nothing happens."
+		}
+	}
+	switch {
+	case technique.Effect == srd521.TechniqueAddle:
+		encounter.DenyOpportunity(target.ID)
+		text += fmt.Sprintf(" %s can't make Opportunity Attacks until the start of its next turn.", target.Name)
+	case !r.Applied:
+		text += save
+	case technique.Effect == srd521.TechniquePush:
+		if err := encounter.ForcefulPush(technique.Feet); err != nil {
+			return nil, "", ErrActionRefresh
+		}
+		text += save + fmt.Sprintf(" You push it %d feet away; the distance is now %d feet.", technique.Feet, *encounter.Space.DistanceFeet)
+	case technique.Effect == srd521.TechniqueTopple:
+		foe.Prone = true
+		text += save + fmt.Sprintf(" %s has the Prone condition.", target.Name)
+	}
+	return r, text, nil
+}

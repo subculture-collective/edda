@@ -1,6 +1,9 @@
 package srd521
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestFocusChoicesParseOnlyOnAnAttackRoll(t *testing.T) {
 	for entry, ok := range map[string]bool{
@@ -144,5 +147,185 @@ func TestStunningStrikeUsesTheFocusSaveDC(t *testing.T) {
 	}
 	if passed, err := ResolveStunningStrike(sheet, 1, Conditions{}, "", &zeroFaces{14}); err != nil || passed.Stunned {
 		t.Fatalf("passed: %+v %v", passed, err)
+	}
+}
+
+func TestDisciplinedSurvivorGivesEverySavingThrowProficiencyOnce(t *testing.T) {
+	// Proficiency Bonus 5 at level 14. Strength and Dexterity already have it
+	// from the Monk class: one Proficiency Bonus each, never two.
+	sheet := monkSheet(t, monkCase{14, 165000, "none", false})
+	for _, name := range abilityNames {
+		save := sheet.Saves[name]
+		modifier := sheet.Abilities[name].Modifier.Value
+		if save.Value != modifier+5 {
+			t.Errorf("%s save %d, want %d: %+v", name, save.Value, modifier+5, save.Derivation)
+		}
+		fromSurvivor := hasTerm(save, survivorSource)
+		classSave := name == "strength" || name == "dexterity"
+		if fromSurvivor == classSave {
+			t.Errorf("%s: survivor term %v with class proficiency %v", name, fromSurvivor, classSave)
+		}
+	}
+	// A level 13 Monk has only the two class saves.
+	earlier := monkSheet(t, monkCase{13, 140000, "none", false})
+	if got := earlier.Saves["intelligence"].Value; got != earlier.Abilities["intelligence"].Modifier.Value {
+		t.Errorf("level 13 intelligence save %d", got)
+	}
+}
+
+func TestBodyAndMindRaisesDexterityAndWisdomOnce(t *testing.T) {
+	for score, want := range map[int]int{18: 22, 20: 24, 22: 25, 25: 25, 26: 26} {
+		if got := BodyAndMindScore(score); got != want {
+			t.Errorf("score %d became %d, want %d", score, got, want)
+		}
+	}
+	// Dexterity 16 and Wisdom 14 become 20 and 18; Strength is unchanged.
+	level19 := monkSheet(t, monkCase{19, 305000, "none", false})
+	level20 := monkSheet(t, monkCase{20, 355000, "none", false})
+	if level19.Abilities["dexterity"].Score != 16 || level19.Abilities["wisdom"].Score != 14 {
+		t.Fatalf("level 19 scores %+v", level19.Abilities)
+	}
+	for name, want := range map[string]int{"strength": 13, "dexterity": 20, "constitution": 14, "wisdom": 18} {
+		if got := level20.Abilities[name].Score; got != want {
+			t.Errorf("level 20 %s %d, want %d", name, got, want)
+		}
+	}
+	if got := level20.Defenses["armor-class"].Value; got != 10+5+4 {
+		t.Errorf("Armor Class %d, want the new Dexterity and Wisdom modifiers", got)
+	}
+	if got := level20.Defenses["initiative"].Value; got != 5 {
+		t.Errorf("Initiative %d", got)
+	}
+	if !slices.Contains(playable(level20), FeatureBodyAndMind) || slices.Contains(playable(level19), FeatureBodyAndMind) {
+		t.Error("Body and Mind belongs to level 20 only")
+	}
+	again := monkSheet(t, monkCase{20, 355000, "none", false})
+	if again.Abilities["dexterity"].Score != 20 {
+		t.Error("projecting twice must not add the increase twice")
+	}
+}
+
+func TestDeflectAttacksTakesAnyDamageTypeFromLevelThirteen(t *testing.T) {
+	fire := &AttackReceipt{Outcome: "hit", Damage: 9, DamageType: "fire"}
+	for level, want := range map[int]bool{12: false, 13: true} {
+		sheet := monkSheet(t, monkCase{level, experienceByLevel[level-1], "none", false})
+		if got := CanDeflect(sheet, fire); got != want {
+			t.Errorf("level %d fire: %v, want %v", level, got, want)
+		}
+		if !CanDeflect(sheet, &AttackReceipt{Outcome: "hit", Damage: 4, DamageType: "slashing"}) {
+			t.Errorf("level %d slashing", level)
+		}
+		if CanDeflect(sheet, &AttackReceipt{Outcome: "miss", Damage: 9, DamageType: "fire"}) || CanDeflect(sheet, &AttackReceipt{Outcome: "hit", Damage: 0, DamageType: "fire"}) {
+			t.Errorf("level %d: a miss or no damage is not deflected", level)
+		}
+	}
+}
+
+func TestPerfectFocusBringsFocusUpToFourOnInitiative(t *testing.T) {
+	set := func(level, spent int) *CharacterSheet {
+		sheet := monkSheet(t, monkCase{level, experienceByLevel[level-1], "none", false})
+		sheet.Resources = slices.Clone(sheet.Resources)
+		for i := range sheet.Resources {
+			if sheet.Resources[i].ID == FeatureMonksFocus {
+				sheet.Resources[i].Current = sheet.Resources[i].Maximum - spent
+			}
+		}
+		return sheet
+	}
+	// Level 15 has 15 Focus Points.
+	for name, tc := range map[string]struct {
+		left       int
+		metabolism bool
+		want       *UsesChange
+	}{
+		"none left gains four":        {0, false, &UsesChange{0, 4}},
+		"three gains one":             {3, false, &UsesChange{3, 4}},
+		"four is unchanged":           {4, false, nil},
+		"five is not lowered":         {5, false, nil},
+		"metabolism on the same roll": {3, true, nil},
+	} {
+		got := PerfectFocus(set(15, 15-tc.left), tc.metabolism)
+		if (got == nil) != (tc.want == nil) || got != nil && *got != *tc.want {
+			t.Errorf("%s: %+v, want %+v", name, got, tc.want)
+		}
+	}
+	if PerfectFocus(set(14, 14), false) != nil {
+		t.Error("Perfect Focus belongs to level 15")
+	}
+}
+
+func TestPalmDetonationRollsTenD12AndHalvesOnASave(t *testing.T) {
+	// Level 17, Wisdom 14 (+2), Proficiency Bonus 6: Focus save DC 16. The ten
+	// faces 2 to 11 add up to 65.
+	_, sheet := mustMonk(t, 17, 14, MonkFixture{Subclass: OpenHand, QuiveringPalm: &QuiveringPalm{TargetID: "wolf", Target: "Wolf", StartedAt: 10, ExpiresAt: 100}})
+	faces := func(save int) *zeroFaces { return &zeroFaces{save, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11} }
+	failed, err := ResolvePalmDetonation(sheet, 1, Conditions{}, "", faces(5))
+	if err != nil || failed.Rolled != 65 || failed.Damage != 65 || failed.Half || failed.DC != 16 || failed.Save.Ability != "constitution" || len(failed.Dice) != 10 {
+		t.Fatalf("failed: %+v %v", failed, err)
+	}
+	saved, err := ResolvePalmDetonation(sheet, 1, Conditions{}, "", faces(20))
+	if err != nil || saved.Rolled != 65 || saved.Damage != 32 || !saved.Half {
+		t.Fatalf("saved: %+v %v", saved, err)
+	}
+	if PalmDetonateReason(sheet, 50) != "" || PalmDetonateReason(sheet, 100) == "" {
+		t.Error("the vibrations end when they expire")
+	}
+	_, none := mustMonk(t, 17, 14, MonkFixture{Subclass: OpenHand})
+	_, young := mustMonk(t, 16, 14, MonkFixture{Subclass: OpenHand})
+	if PalmDetonateReason(none, 50) == "" || PalmDetonateReason(young, 50) == "" {
+		t.Error("detonated without vibrations or at level 16")
+	}
+}
+
+func TestOpenHandTechniqueChoicesAndSaves(t *testing.T) {
+	for part, want := range map[string]Technique{
+		"hand-addle": {Effect: TechniqueAddle}, "hand-topple": {Effect: TechniqueTopple}, "hand-none": {Effect: TechniqueNone},
+		"hand-push": {Effect: TechniquePush, Feet: 15}, "hand-push5": {Effect: TechniquePush, Feet: 5}, "hand-push10": {Effect: TechniquePush, Feet: 10},
+	} {
+		if got, ok := ParseTechnique(part); !ok || got != want {
+			t.Errorf("%s: %+v %v", part, got, ok)
+		}
+	}
+	for _, part := range []string{"hand-", "hand-push20", "hand-push0", "hand-pushx", "hand-stun", "push", "hand-addle2"} {
+		if _, ok := ParseTechnique(part); ok {
+			t.Errorf("%s parsed", part)
+		}
+	}
+	// A technique belongs to a Flurry, one per strike, up to three.
+	if c, ok := ParseUnarmedEntry("martial-arts+flurry+hand-push+hand-topple"); !ok || len(c.Techniques) != 2 || c.Techniques[1].Effect != TechniqueTopple {
+		t.Errorf("flurry entry: %+v %v", c, ok)
+	}
+	for _, entry := range []string{"martial-arts+hand-push", "martial-arts+flurry+hand-push+hand-push+hand-push+hand-push", "grapple+flurry+hand-push", "martial-arts+flurry+hand-bad"} {
+		if _, ok := ParseUnarmedEntry(entry); ok {
+			t.Errorf("%s parsed", entry)
+		}
+	}
+	// Level 3 Open Hand, Wisdom 14, Proficiency Bonus 2: DC 12. Push uses a
+	// Strength save, so d20 5 + 3 fails and d20 10 + 3 succeeds; Topple uses
+	// Dexterity; Addle needs none.
+	_, sheet := mustMonk(t, 3, 14, MonkFixture{Subclass: OpenHand})
+	push, err := ResolveTechnique(sheet, Technique{Effect: TechniquePush, Feet: 10}, 1, 3, Conditions{}, "", &zeroFaces{5})
+	if err != nil || !push.Applied || push.PushedFeet != 10 || push.DC != 12 || push.Save.Ability != "strength" {
+		t.Fatalf("push: %+v %v", push, err)
+	}
+	if held, err := ResolveTechnique(sheet, Technique{Effect: TechniquePush, Feet: 15}, 1, 3, Conditions{}, "", &zeroFaces{10}); err != nil || held.Applied || held.PushedFeet != 0 {
+		t.Fatalf("held: %+v %v", held, err)
+	}
+	if topple, err := ResolveTechnique(sheet, Technique{Effect: TechniqueTopple}, 2, 0, Conditions{}, "", &zeroFaces{5}); err != nil || !topple.Applied || topple.Save.Ability != "dexterity" {
+		t.Fatalf("topple: %+v %v", topple, err)
+	}
+	if addle, err := ResolveTechnique(sheet, Technique{Effect: TechniqueAddle}, 1, 0, Conditions{}, "", &zeroFaces{}); err != nil || !addle.Applied || addle.Save != nil {
+		t.Fatalf("addle: %+v %v", addle, err)
+	}
+	// Level 3 Flurry makes two strikes; level 10 three. A non-Open Hand Monk has none.
+	if TechniqueReason(sheet, 2) != "" || TechniqueReason(sheet, 3) == "" {
+		t.Errorf("strike limit: %q", TechniqueReason(sheet, 3))
+	}
+	_, other := mustMonk(t, 3, 14, MonkFixture{})
+	if TechniqueReason(other, 1) == "" {
+		t.Error("a Monk without the subclass has Open Hand Technique")
+	}
+	if FlurryStrikes(9) != 2 || FlurryStrikes(10) != 3 {
+		t.Error("Flurry of Blows makes three strikes from level 10")
 	}
 }

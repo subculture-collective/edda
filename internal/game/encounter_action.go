@@ -254,7 +254,8 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			}
 		}
 	}
-	if intent.Kind == combat.EncounterUnarmed && result.Preview.Available {
+	detonate := intent.Kind == combat.EncounterEndPalm && (intent.EntryID == srd521.PalmDetonateEntry || intent.EntryID == srd521.PalmDetonateAttackEntry)
+	if (intent.Kind == combat.EncounterUnarmed || detonate) && result.Preview.Available {
 		if result.Targets, err = readMartialTargets(ctx, database, campaign, pc, lock); err != nil {
 			return nil, err
 		}
@@ -700,7 +701,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return result, nil
 		}
 	case combat.EncounterEndPalm:
-		if prepareEndPalm(pc, intent, result.Clock, p); !p.Available {
+		if prepareEndPalm(pc, intent, result, encounter, p); !p.Available {
 			return result, nil
 		}
 	case combat.EncounterInnateSorcery:
@@ -891,7 +892,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		if npc := turn.Active(); !npc.Player && npc.IsIncapacitated() {
 			p.Options = []string{fmt.Sprintf("End turn: %s is Incapacitated and does not attack.", npc.Name)}
 		} else if sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil && srd521.HasFeature(sheet, srd521.FeatureDeflectAttacks) && encounter.Reaction.Available {
-			p.Options = append(p.Options, "A hit that deals Bludgeoning, Piercing or Slashing damage pauses for your Deflect Attacks decision.")
+			p.Options = append(p.Options, "A hit that deals Bludgeoning, Piercing or Slashing damage (any type from Monk level 13) pauses for your Deflect Attacks decision.")
 		}
 		if name := turn.NPCStood(); name != "" {
 			p.Options = append(p.Options, name+" stands up from Prone as its turn starts, if it can.")
@@ -1085,6 +1086,10 @@ func initiativeRecoveryNotes(pc domain.PlayerCharacter, entry string, p *ActionP
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/barbarian/persistent-rage")
 	} else if srd521.PersistentRageReason(&envelope.Build, sheet) == "" {
 		p.Options = append(p.Options, "Persistent Rage is not chosen: start with its entry to regain all spent Rage uses as you roll Initiative.")
+	}
+	if change := srd521.PerfectFocus(sheet, entry == srd521.UncannyMetabolismEntry); change != nil {
+		p.Options = append(p.Options, fmt.Sprintf("Perfect Focus: as you roll Initiative without Uncanny Metabolism, you regain Focus Points until you have %d (%d now).", change.After, change.Before))
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/monk/perfect-focus")
 	}
 	preview := envelope.Build
 	if features := envelope.Build.Features; features != nil {

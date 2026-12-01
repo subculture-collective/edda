@@ -42,6 +42,11 @@ const (
 	// EncounterInnateSorcery is the isolated Sorcerer's Innate Sorcery, a Bonus
 	// Action.
 	EncounterInnateSorcery = "combat-innate-sorcery"
+	// EncounterDetonatePalm and EncounterForgoAttack are only what ending
+	// Quivering Palm's vibrations with an action, or by forgoing one attack of
+	// the Attack action, spends; they are never an intent's kind.
+	EncounterDetonatePalm = "detonate-quivering-palm"
+	EncounterForgoAttack  = "forgo-attack"
 )
 
 // StunAdvantage is the label of the Advantage a successful Stunning Strike
@@ -233,7 +238,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 			return fmt.Errorf("Action Surge already used this turn")
 		}
 		e.Budget.SurgeUsed, e.Budget.SurgeAction = true, true
-	case srd521.MartialAttack, EncounterUnarmed:
+	case srd521.MartialAttack, EncounterUnarmed, EncounterForgoAttack:
 		// A further attack of the Attack action already taken costs nothing.
 		if e.Budget.Attacks > 0 {
 			e.Budget.Attacks--
@@ -243,6 +248,10 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 			return err
 		}
 		e.Budget.Attacks = max(1, e.Active().AttacksPerAction) - 1
+	case EncounterDetonatePalm:
+		if err := e.spendAction(true); err != nil {
+			return err
+		}
 	case srd521.SpellCast, EncounterDash, EncounterDodge, EncounterEscape:
 		if kind == EncounterEscape && e.escapable() == nil {
 			return fmt.Errorf("You are not Grappled.")
