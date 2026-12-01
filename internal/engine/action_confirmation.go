@@ -187,6 +187,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		label = preview.Intent.Skill
 	}
 	var fixtureResolution *srd521.CheckResolution
+	// metabolism is the Uncanny Metabolism an encounter start used.
+	var metabolism *srd521.UncannyMetabolismReceipt
 	// heroicCheck is an ordinary sheet check whose d20 Heroic Inspiration may
 	// reroll immediately.
 	var heroicCheck *srd521.CheckReceipt
@@ -313,6 +315,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			if recovery.WildShape != nil {
 				narrative += " Archdruid: no Wild Shape use was left, so you regain one."
 			}
+		}
+		if request.Intent.EntryID == srd521.UncannyMetabolismEntry {
+			if metabolism, err = resolveMetabolism(ctx, tx, campaignID, pc, sheet, encounter, dice); err != nil {
+				return nil, err
+			}
+			narrative += fmt.Sprintf(" Uncanny Metabolism: d%d rolled %d %+d (Monk level), regaining %d HP (%d to %d), and Focus Points %d to %d.", metabolism.Sides, metabolism.Die, metabolism.MonkLevel, metabolism.Healing, metabolism.HPBefore, metabolism.HPAfter, metabolism.FocusBefore, metabolism.FocusAfter)
 		}
 	} else if request.Intent.Kind == combat.EncounterStand && !startedActive {
 		standing := game.ReadConditions(pc.Stats)
@@ -1083,6 +1091,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	payload := map[string]any{"receipt": receipt}
 	if superior != nil {
 		payload["superior_inspiration"] = superior
+	}
+	if metabolism != nil {
+		payload["uncanny_metabolism"] = metabolism
 	}
 	if prepared.Sight != nil {
 		payload["sight"] = prepared.Sight

@@ -47,6 +47,9 @@ type SaveDamage struct {
 	// Indomitable is the Fighter's standing choice to reroll this save if it
 	// fails with a DC the player knows (indomitable.go).
 	Indomitable bool
+	// Survivor is the Monk's standing choice to reroll this save with
+	// Disciplined Survivor if it fails (monk_features.go).
+	Survivor bool
 }
 
 // Validate accepts one damage type, rolled with one kind of die, against one
@@ -104,6 +107,8 @@ type SaveDamageReceipt struct {
 	HPAfter    int                `json:"hp_after"`
 	// Indomitable records a failed save the Fighter rerolled.
 	Indomitable *IndomitableReroll `json:"indomitable,omitempty"`
+	// Survivor records a failed save the Monk rerolled with Focus.
+	Survivor *SurvivorReroll `json:"survivor,omitempty"`
 	// Concentration is the caster's Constitution save after the damage.
 	Concentration *EffectReceipt `json:"concentration,omitempty"`
 	// ZeroHP records dropping to 0 HP: Unconscious, or death by massive damage.
@@ -159,6 +164,15 @@ func ResolveSaveDamage(sheet *CharacterSheet, effect SaveDamage, dice Dice) (*Sa
 			reroll.Original = *r.Check
 			r.Indomitable, r.Check, success = reroll, rerolled.receipt, rerolled.success
 			r.SourceIDs = append(r.SourceIDs, indomitableSource)
+		}
+		if !success && effect.Survivor {
+			reroll, rerolled, ok, err := rerollSurvivor(sheet, effect, conditions, dice)
+			if err != nil {
+				return nil, err
+			}
+			reroll.Original = *r.Check
+			r.Survivor, r.Check, success = reroll, rerolled, ok
+			r.SourceIDs = append(r.SourceIDs, survivorSource)
 		}
 	}
 	r.Outcome = "failure"
@@ -220,6 +234,9 @@ func (r *SaveDamageReceipt) Narrative(name string) string {
 			fmt.Fprintf(&b, " Bless added %d (1d4).", r.Check.Bless.Die)
 		}
 		b.WriteString(r.Indomitable.IndomitableNote(r.Check))
+		if s := r.Survivor; s != nil {
+			fmt.Fprintf(&b, " Disciplined Survivor: the failed save (total %d) is rerolled; the new roll (total %d) stands. Focus Points %d to %d.", s.Original.Total, r.Check.Total, s.FocusBefore, s.FocusAfter)
+		}
 	}
 	b.WriteString(" " + r.SaveDamageNote())
 	b.WriteString(ResistanceNote(r.Resistance))

@@ -66,7 +66,7 @@ func recoverOnInitiative(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	b := &envelope.Build
 	r := &srd521.InitiativeRecovery{RulesVersion: "srd-5.2.1", Kind: "initiative-recovery", SourceIDs: []string{}}
 	switch entry {
-	case "":
+	case "", srd521.UncannyMetabolismEntry:
 	case srd521.PersistentRageEntry:
 		change, err := srd521.ApplyPersistentRage(b, sheet)
 		if err != nil {

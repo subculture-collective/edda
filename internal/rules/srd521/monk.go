@@ -10,8 +10,7 @@ import (
 // Attribution): an explicitly entitled Monk of any class level, with the
 // features its level has and Edda plays. It is a test entitlement: no
 // creation, advancement or import writes it, and it grants no Monk
-// eligibility. Features it does not list stay unimplemented; nothing spends
-// Focus Points yet.
+// eligibility. Features it does not list stay unimplemented.
 
 const (
 	// MonkFixtureProfile names the only stored builds that have these features.
@@ -47,6 +46,11 @@ type MonkFixture struct {
 	// Wholeness of Body uses. Only a completed rest's event restores them.
 	FocusSpent     int `json:"focus_spent,omitempty"`
 	WholenessSpent int `json:"wholeness_spent,omitempty"`
+	// MetabolismSpent says Uncanny Metabolism was used since the last
+	// completed Long Rest.
+	MetabolismSpent bool `json:"metabolism_spent,omitempty"`
+	// QuiveringPalm is the creature the Open Hand Monk's vibrations are in.
+	QuiveringPalm *QuiveringPalm `json:"quivering_palm,omitempty"`
 	// LastLongRest is the campaign second the last completed Long Rest
 	// finished.
 	LastLongRest *int `json:"last_long_rest,omitempty"`
@@ -66,6 +70,11 @@ var monkFeatures = []struct {
 	{6, FeatureEmpoweredStrikes, "Empowered Strikes", empoweredStrikesSource},
 	{2, FeatureMonksFocus, "Monk's Focus", monksFocusSource},
 	{10, FeatureSelfRestoration, "Self-Restoration", selfRestorationSource},
+	{flurryLevel, FeatureFlurryOfBlows, "Flurry of Blows", flurrySource},
+	{metabolismLevel, FeatureUncannyMetabolism, "Uncanny Metabolism", metabolismSource},
+	{stunLevel, FeatureStunningStrike, "Stunning Strike", StunningStrikeSource},
+	{survivorLevel, FeatureDisciplinedSurvivor, "Disciplined Survivor", survivorSource},
+	{superiorLevel, FeatureSuperiorDefense, "Superior Defense", superiorSource},
 }
 
 // experienceByLevel is the Experience Points each level needs (PDF p. 23).

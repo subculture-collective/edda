@@ -223,7 +223,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	switch intent.Kind {
 	case combat.EncounterStart, combat.EncounterReact:
 		base.Kind = srd521.MartialAttack
-		if intent.Kind == combat.EncounterStart && (intent.EntryID == "" || intent.EntryID == srd521.PersistentRageEntry) {
+		if intent.Kind == combat.EncounterStart && (intent.EntryID == "" || intent.EntryID == srd521.PersistentRageEntry || intent.EntryID == srd521.UncannyMetabolismEntry) {
 			// A character with no supported attack starts without a weapon.
 			if sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil && (sheet.Spellcasting != nil || srd521.IsBarbarianFixture(sheet) || srd521.IsClassFeatureFixture(sheet)) {
 				base = ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "wisdom"}
@@ -614,6 +614,11 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		p.CostStatus = "encounter"
 		if reason := initiativeRecoveryNotes(pc, intent.EntryID, p); reason != "" {
 			return unavailable(reason)
+		}
+		if intent.EntryID == srd521.UncannyMetabolismEntry {
+			if reason := prepareMetabolism(pc, p); reason != "" {
+				return unavailable(reason)
+			}
 		}
 		forecastInitiative(p, pc)
 		forecastCarriedEmanation(p, pc.Stats, result.Targets, result.Clock)

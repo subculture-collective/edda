@@ -43,7 +43,8 @@ func validMonkUses(f *MonkFixture, abilities map[string]int, level int) bool {
 	if f.Subclass == OpenHand && level >= wholenessLevel {
 		wholeness = WholenessUses(abilityModifier(abilities["wisdom"]))
 	}
-	return (f.Subclass == "" || f.Subclass == OpenHand && level >= subclassLevel) && f.FocusSpent >= 0 && f.FocusSpent <= FocusPoints(level) && f.WholenessSpent >= 0 && f.WholenessSpent <= wholeness
+	palm := f.QuiveringPalm == nil || f.Subclass == OpenHand && level >= palmLevel && f.QuiveringPalm.TargetID != "" && f.QuiveringPalm.ExpiresAt > f.QuiveringPalm.StartedAt
+	return palm && (f.Subclass == "" || f.Subclass == OpenHand && level >= subclassLevel) && f.FocusSpent >= 0 && f.FocusSpent <= FocusPoints(level) && f.WholenessSpent >= 0 && f.WholenessSpent <= wholeness
 }
 
 // projectMonkResources adds the Focus Points, the Focus save DC and Wholeness
@@ -54,11 +55,33 @@ func projectMonkResources(sheet *CharacterSheet, f *MonkFixture, level int) {
 		dc := derived(Term{Label: "Monk's Focus base", Value: 8, SourceID: monksFocusSource}, term("wisdom", sheet.Abilities["wisdom"].Modifier.Value, "character/ability-modifiers"), term("Proficiency Bonus", sheet.Proficiency.Value, "character/proficiency"))
 		sheet.FocusSaveDC = &dc
 	}
+	if level >= metabolismLevel {
+		used := 0
+		if f.MetabolismSpent {
+			used = 1
+		}
+		sheet.Resources = append(sheet.Resources, Resource{FeatureUncannyMetabolism, "Uncanny Metabolism", 1 - used, 1, metabolismSource})
+	}
+	if f.Subclass == OpenHand && level >= palmLevel {
+		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureQuiveringPalm, "Quivering Palm", quiveringPalmSource, true})
+		sheet.QuiveringPalm = f.QuiveringPalm
+	}
 	if f.Subclass == OpenHand && level >= wholenessLevel {
 		uses := WholenessUses(sheet.Abilities["wisdom"].Modifier.Value)
 		sheet.Resources = append(sheet.Resources, Resource{FeatureWholenessOfBody, "Wholeness of Body", uses - f.WholenessSpent, uses, wholenessOfBodySource})
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureWholenessOfBody, "Wholeness of Body", wholenessOfBodySource, true})
 	}
+}
+
+// recoverMetabolism makes Uncanny Metabolism usable again after a completed
+// Long Rest. It reports the change, or nil.
+func recoverMetabolism(b *Build, sheet *CharacterSheet, event *RechargeEvent) *ResourceChange {
+	current, maximum := resourceUses(sheet, FeatureUncannyMetabolism)
+	if b == nil || b.Monk == nil || event == nil || event.Event != LongRestCompleted || maximum == 0 {
+		return nil
+	}
+	b.Monk.MetabolismSpent = false
+	return &ResourceChange{ID: FeatureUncannyMetabolism, Label: "Uncanny Metabolism", Before: current, After: maximum}
 }
 
 // RecoverMonk restores the Monk's uses from one completed rest's event: a

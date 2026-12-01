@@ -32,6 +32,13 @@ const (
 	UnarmedDexterity = "dex"
 	// UnarmedBonus makes the strike with the Bonus Action (Martial Arts).
 	UnarmedBonus = "bonus"
+	// UnarmedFlurry makes the strike one of the two of a Flurry of Blows, a
+	// Bonus Action that spends 1 Focus Point.
+	UnarmedFlurry = "flurry"
+	// UnarmedStun adds a Stunning Strike if the strike hits.
+	UnarmedStun = "stun"
+	// UnarmedPalm starts a Quivering Palm if the strike hits.
+	UnarmedPalm = "palm"
 	// unarmedBrutal prefixes the Brutal Strike effect the attack chooses.
 	unarmedBrutal = "brutal-"
 )
@@ -45,6 +52,8 @@ type UnarmedChoice struct {
 	Option                       string
 	MartialArts, Force, Reckless bool
 	Dexterity, Bonus             bool
+	// Flurry, Stun and Palm are the Monk's Focus choices (monk_features.go).
+	Flurry, Stun, Palm bool
 	// Brutal is the chosen Brutal Strike effect, or "". Follow is the move
 	// toward the target after a Forceful Blow, in feet.
 	Brutal string
@@ -78,10 +87,16 @@ func ParseUnarmedEntry(entry string) (UnarmedChoice, bool) {
 	}
 	for _, part := range parts[1:] {
 		switch {
-		case part == UnarmedDexterity && !c.Dexterity && !c.Bonus && c.Brutal == "":
+		case part == UnarmedDexterity && !c.Dexterity && !c.Bonus && !c.Flurry && !c.Stun && !c.Palm && c.Brutal == "":
 			c.Dexterity = true
-		case part == UnarmedBonus && !c.Bonus && c.Brutal == "":
+		case part == UnarmedBonus && !c.Bonus && !c.Flurry && !c.Stun && !c.Palm && c.Brutal == "":
 			c.Bonus = true
+		case part == UnarmedFlurry && !c.Bonus && !c.Flurry && !c.Stun && !c.Palm && c.Brutal == "":
+			c.Flurry = true
+		case part == UnarmedStun && !c.Stun && !c.Palm && c.Brutal == "":
+			c.Stun = true
+		case part == UnarmedPalm && !c.Stun && !c.Palm && !c.Flurry && c.Brutal == "":
+			c.Palm = true
 		case strings.HasPrefix(part, unarmedBrutal) && c.Brutal == "" && slices.Contains(BrutalStrikeEffects, strings.TrimPrefix(part, unarmedBrutal)):
 			c.Brutal = strings.TrimPrefix(part, unarmedBrutal)
 		case c.Brutal == BrutalForcefulBlow && c.Follow == 0 && strings.HasPrefix(part, followPrefix):
@@ -94,7 +109,7 @@ func ParseUnarmedEntry(entry string) (UnarmedChoice, bool) {
 			return UnarmedChoice{}, false
 		}
 	}
-	if c.Reckless && c.Dexterity || c.Brutal != "" && (c.Option != UnarmedDamage || c.Dexterity) {
+	if c.Reckless && c.Dexterity || c.Brutal != "" && (c.Option != UnarmedDamage || c.Dexterity) || (c.Flurry || c.Stun || c.Palm) && (c.Option != UnarmedDamage || c.Reckless) {
 		return UnarmedChoice{}, false
 	}
 	return c, true
@@ -175,10 +190,24 @@ func ResolveTargetSave(modifiers map[string]int, conditions Conditions, bless st
 			return nil, fmt.Errorf("the target's saving throw modifiers are unknown")
 		}
 	}
-	save := &TargetSave{Ability: "strength", Dice: []int{}, Mode: "ordinary", Outcome: "failure"}
+	ability := "strength"
 	if score("dexterity") > score("strength") {
-		save.Ability = "dexterity"
+		ability = "dexterity"
 	}
+	return rollTargetSave(ability, modifiers[ability], conditions, bless, dc, dice)
+}
+
+// ResolveTargetSaveOf rolls the target's saving throw with ability and its
+// trusted modifier, as a Stunning Strike or a redirected hit forces.
+func ResolveTargetSaveOf(ability string, modifier int, conditions Conditions, bless string, dc int, dice Dice) (*TargetSave, error) {
+	if err := conditions.Validate(); err != nil {
+		return nil, err
+	}
+	return rollTargetSave(ability, modifier, conditions, bless, dc, dice)
+}
+
+func rollTargetSave(ability string, modifier int, conditions Conditions, bless string, dc int, dice Dice) (*TargetSave, error) {
+	save := &TargetSave{Ability: ability, Dice: []int{}, Mode: "ordinary", Outcome: "failure"}
 	if name := conditions.AutoFailCondition(save.Ability); name != "" {
 		save.AutomaticFailure = "the target is " + name
 		return save, nil
@@ -200,7 +229,7 @@ func ResolveTargetSave(modifiers map[string]int, conditions Conditions, bless st
 	if save.Bless, err = rollBless(bless, dice); err != nil {
 		return nil, err
 	}
-	if kept+modifiers[save.Ability]+save.Bless.Bonus() >= dc {
+	if kept+modifier+save.Bless.Bonus() >= dc {
 		save.Outcome = "success"
 	}
 	return save, nil
@@ -220,6 +249,13 @@ type UnarmedReceipt struct {
 	Save *TargetSave `json:"save,omitempty"`
 	// Applied reports a hit, or a failed save and its effect.
 	Applied bool `json:"applied"`
+	// Strikes holds both attack rolls of a Flurry of Blows; Attack is the
+	// first. A strike aimed at a creature that is already down is not made.
+	Strikes []*AttackReceipt `json:"strikes,omitempty"`
+	// Stun, Palm and Focus are set when the choice spent Focus Points.
+	Stun  *StunningStrikeReceipt `json:"stunning_strike,omitempty"`
+	Palm  *PalmReceipt           `json:"quivering_palm,omitempty"`
+	Focus *FocusSpend            `json:"focus,omitempty"`
 	// Hand is the free hand a grapple now occupies.
 	Hand      string   `json:"hand,omitempty"`
 	Effect    string   `json:"effect"`

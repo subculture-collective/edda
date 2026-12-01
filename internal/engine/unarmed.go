@@ -50,83 +50,141 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		if choice.Reckless && srd521.RecklessReason(sheet, false) != "" {
 			return nil, ErrActionRefresh
 		}
-		ac, err := targetArmorClass(ctx, tx, campaignID, target, prepared.Clock)
-		if err != nil {
-			return nil, err
+		// strike makes one attack roll against the target and applies its
+		// damage. A Flurry of Blows makes two.
+		strike := func() (*srd521.AttackReceipt, string, error) {
+			ac, err := targetArmorClass(ctx, tx, campaignID, target, prepared.Clock)
+			if err != nil {
+				return nil, "", err
+			}
+			facts, conditionSources, err := encounter.PlayerAttack()
+			if err != nil {
+				return nil, "", ErrActionRefresh
+			}
+			if facts.AttackerBless, err = game.BlessCastID(ctx, tx, campaignID, pc.ID, prepared.Clock); err != nil {
+				return nil, "", err
+			}
+			if choice.Brutal != "" {
+				// Brutal Strike forgoes every Advantage on a roll without
+				// Disadvantage.
+				if srd521.BrutalStrikeReason(sheet, choice.Brutal, encounter.PlayerReckless(), facts.Disadvantage) != "" {
+					return nil, "", ErrActionRefresh
+				}
+				facts.Advantage = nil
+			}
+			attack, err := srd521.ResolveUnarmedStrike(sheet, ac, facts, entry, dice)
+			if err != nil {
+				return nil, "", err
+			}
+			// A Stunning Strike save's Advantage is for one attack roll.
+			encounter.TakeStunAdvantage()
+			attack.SourceIDs = append(attack.SourceIDs, conditionSources...)
+			if raging && !choice.Dexterity {
+				srd521.ApplyRageDamage(sheet, attack)
+			}
+			if choice.Brutal != "" {
+				if err := srd521.ApplyBrutalStrike(attack, choice.Brutal, dice); err != nil {
+					return nil, "", err
+				}
+			}
+			own := encounter.Active().ID == pc.ID
+			if srd521.FrenzyApplies(sheet, attack, raging, encounter.PlayerReckless(), own, !encounter.Budget.FrenzyDealt, choice.Ability()) {
+				if err := srd521.ApplyFrenzy(sheet, attack, dice); err != nil {
+					return nil, "", err
+				}
+				encounter.Budget.FrenzyDealt = true
+			}
+			attack.TargetID, attack.Target = r.TargetID, r.Target
+			hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, encounter)
+			if err != nil {
+				return nil, "", err
+			}
+			attack.Damage, attack.Resistance = taken, resisted
+			text := fmt.Sprintf("Unarmed Strike against %s: %s (total %d), %d %s damage.", target.Name, attack.Outcome, attack.Total, attack.Damage, attack.DamageType)
+			if attack.RageDamage > 0 {
+				text += fmt.Sprintf(" It includes %d Rage Damage.", attack.RageDamage)
+			}
+			if b := attack.BrutalStrike; b != nil {
+				text += fmt.Sprintf(" Brutal Strike adds %d (%s) and applies %s.", b.Damage, joinFaces(b.Dice), srd521.BrutalEffectNames[b.Effect])
+			} else if choice.Brutal != "" {
+				text += " Brutal Strike missed: no extra damage and no effect."
+			}
+			if f := attack.Frenzy; f != nil {
+				text += fmt.Sprintf(" Frenzy adds %d (%s).", f.Damage, joinFaces(f.Dice))
+			}
+			if note := attack.RollNote(); note != "" {
+				text += " " + note
+			}
+			text += srd521.ResistanceNote(attack.Resistance)
+			encounter.SetHP(target.ID, hp)
+			if b := attack.BrutalStrike; b != nil && encounter.Status == "active" {
+				note, err := applyBrutalEffect(encounter, pc.ID, target.ID, choice)
+				if err != nil {
+					return nil, "", err
+				}
+				b.FollowFeet = choice.Follow
+				text += " " + note
+			}
+			return attack, text, nil
 		}
-		facts, conditionSources, err := encounter.PlayerAttack()
-		if err != nil {
-			return nil, ErrActionRefresh
-		}
-		if facts.AttackerBless, err = game.BlessCastID(ctx, tx, campaignID, pc.ID, prepared.Clock); err != nil {
-			return nil, err
-		}
-		if choice.Brutal != "" {
-			// Brutal Strike forgoes every Advantage on a roll without
-			// Disadvantage.
-			if srd521.BrutalStrikeReason(sheet, choice.Brutal, encounter.PlayerReckless(), facts.Disadvantage) != "" {
+		focus := newFocusLedger(ctx, tx, campaignID, pc.ID, sheet)
+		strikes := 1
+		if choice.Flurry {
+			if srd521.FlurryReason(sheet, 0) != "" {
 				return nil, ErrActionRefresh
 			}
-			facts.Advantage = nil
-		}
-		attack, err := srd521.ResolveUnarmedStrike(sheet, ac, facts, entry, dice)
-		if err != nil {
-			return nil, err
-		}
-		attack.SourceIDs = append(attack.SourceIDs, conditionSources...)
-		if raging && !choice.Dexterity {
-			srd521.ApplyRageDamage(sheet, attack)
-		}
-		if choice.Brutal != "" {
-			if err := srd521.ApplyBrutalStrike(attack, choice.Brutal, dice); err != nil {
+			if err := focus.spend(srd521.FlurryFocus); err != nil {
 				return nil, err
 			}
+			strikes = 2
+			r.Effect = "Flurry of Blows (1 Focus Point, Bonus Action)."
 		}
-		own := encounter.Active().ID == pc.ID
-		if srd521.FrenzyApplies(sheet, attack, raging, encounter.PlayerReckless(), own, !encounter.Budget.FrenzyDealt, choice.Ability()) {
-			if err := srd521.ApplyFrenzy(sheet, attack, dice); err != nil {
+		stunDone, palmDone := !choice.Stun, !choice.Palm
+		for n := 0; n < strikes; n++ {
+			// A creature that is already down is not struck again.
+			if n > 0 && encounter.Status != "active" {
+				r.Effect += " The creature is down, so the second strike is not made."
+				break
+			}
+			attack, text, err := strike()
+			if err != nil {
 				return nil, err
 			}
-			encounter.Budget.FrenzyDealt = true
+			if n == 0 {
+				r.Attack, r.SourceIDs = attack, attack.SourceIDs
+			}
+			if choice.Flurry {
+				r.Strikes = append(r.Strikes, attack)
+				text = fmt.Sprintf("Strike %d: %s", n+1, text)
+			}
+			r.Effect += map[bool]string{true: " ", false: ""}[r.Effect != ""] + text
+			if attack.Outcome == "miss" {
+				continue
+			}
+			r.Applied = true
+			if !stunDone {
+				stunDone = true
+				if r.Stun, text, err = resolveStun(ctx, tx, campaignID, request.ActionID, pc, sheet, target, foe, encounter, focus, dice); err != nil {
+					return nil, err
+				}
+				r.Effect += text
+				r.SourceIDs = append(r.SourceIDs, srd521.StunningStrikeSource)
+			}
+			if !palmDone {
+				palmDone = true
+				if r.Palm, text, err = startPalm(ctx, tx, campaignID, pc, sheet, target, prepared.Clock, focus); err != nil {
+					return nil, err
+				}
+				r.Effect += text
+				r.SourceIDs = append(r.SourceIDs, r.Palm.SourceIDs...)
+			}
 		}
-		attack.TargetID, attack.Target = r.TargetID, r.Target
-		hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, encounter)
-		if err != nil {
-			return nil, err
-		}
-		attack.Damage, attack.Resistance = taken, resisted
-		r.Attack, r.Applied = attack, attack.Outcome != "miss"
-		r.SourceIDs = attack.SourceIDs
-		r.Effect = fmt.Sprintf("Unarmed Strike against %s: %s (total %d), %d %s damage.", target.Name, attack.Outcome, attack.Total, attack.Damage, attack.DamageType)
-		if attack.RageDamage > 0 {
-			r.Effect += fmt.Sprintf(" It includes %d Rage Damage.", attack.RageDamage)
-		}
-		if b := attack.BrutalStrike; b != nil {
-			r.Effect += fmt.Sprintf(" Brutal Strike adds %d (%s) and applies %s.", b.Damage, joinFaces(b.Dice), srd521.BrutalEffectNames[b.Effect])
-		} else if choice.Brutal != "" {
-			r.Effect += " Brutal Strike missed: no extra damage and no effect."
-		}
-		if f := attack.Frenzy; f != nil {
-			r.Effect += fmt.Sprintf(" Frenzy adds %d (%s).", f.Damage, joinFaces(f.Dice))
-		}
+		r.Focus = focus.spent()
 		if choice.Bonus {
 			r.Effect += " It took your Bonus Action."
 		}
 		if choice.Reckless {
 			r.Effect += " You attack recklessly: until your next turn starts, your Strength attack rolls and attack rolls against you have Advantage."
-		}
-		if note := attack.RollNote(); note != "" {
-			r.Effect += " " + note
-		}
-		r.Effect += srd521.ResistanceNote(attack.Resistance)
-		encounter.SetHP(target.ID, hp)
-		if b := attack.BrutalStrike; b != nil && encounter.Status == "active" {
-			note, err := applyBrutalEffect(encounter, pc.ID, target.ID, choice)
-			if err != nil {
-				return nil, err
-			}
-			b.FollowFeet = choice.Follow
-			r.Effect += " " + note
 		}
 		return r, nil
 	}
@@ -191,9 +249,10 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 }
 
 // spendKind is the encounter resource intent spends: a Martial Arts strike
-// with "+bonus" spends the Bonus Action, not the Attack action.
+// with "+bonus", like a Flurry of Blows, spends the Bonus Action, not the
+// Attack action.
 func spendKind(intent game.ActionIntent) string {
-	if c, ok := srd521.ParseUnarmedEntry(intent.EntryID); intent.Kind == combat.EncounterUnarmed && ok && c.Bonus {
+	if c, ok := srd521.ParseUnarmedEntry(intent.EntryID); intent.Kind == combat.EncounterUnarmed && ok && (c.Bonus || c.Flurry) {
 		return combat.EncounterBonusUnarmed
 	}
 	return intent.Kind
