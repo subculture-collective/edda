@@ -23,7 +23,9 @@ critical damage dice to double.
 The saved encounter contains initiative dice/order, round, active actor, HP and
 remaining action, bonus action and movement. Longsword Attack consumes one action;
 Potion of Healing self-use consumes one bonus action and one owned potion. Dash
-consumes an action and adds 30 feet. Spend 5 feet consumes movement only; it does
+consumes an action and adds the actor's current Speed for this turn only (see
+[weapon-mastery-and-dodge.md](weapon-mastery-and-dodge.md)). Dodge consumes an
+action. Spend 5 feet consumes movement only; it does
 not claim to change a scene position or target range. Ending a turn resets the
 next actor's budget; wrapping initiative increments the round. The fixture
 completes when the NPC reaches 0 HP or the player dies. A player at 0 HP stays

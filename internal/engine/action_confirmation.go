@@ -318,7 +318,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = fallReceipt, "srd_fall", "Fall"
 		narrative = fallNarrative(pc.Name, fallReceipt)
-	} else if request.Intent.Kind == combat.EncounterEndTurn || request.Intent.Kind == combat.EncounterMove || request.Intent.Kind == combat.EncounterDash || request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat || request.Intent.Kind == combat.EncounterStand {
+	} else if request.Intent.Kind == combat.EncounterEndTurn || request.Intent.Kind == combat.EncounterMove || request.Intent.Kind == combat.EncounterDash || request.Intent.Kind == combat.EncounterDodge || request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat || request.Intent.Kind == combat.EncounterStand {
 		if encounter == nil || encounter.Status != "active" {
 			return nil, ErrActionRefresh
 		}
@@ -329,7 +329,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrative = fmt.Sprintf("Moved 5 feet; target distance is now %d feet.", *encounter.Space.DistanceFeet)
 		}
 		if request.Intent.Kind == combat.EncounterDash {
-			narrative = "Dash: 30 feet added to this turn's movement."
+			narrative = fmt.Sprintf("Dash: %d feet added to this turn's movement.", encounter.BaseSpeed())
+		}
+		if request.Intent.Kind == combat.EncounterDodge {
+			narrative = "Dodge: until the start of your next turn, attack rolls against you from an attacker you can see have Disadvantage."
 		}
 		if request.Intent.Kind == combat.EncounterStand {
 			narrative = fmt.Sprintf("Stood up from Prone; %d feet of movement remain.", encounter.Budget.Movement)
@@ -387,18 +390,29 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		attack.TargetID = target.ID.String()
 		attack.Target = target.Name
+		mastery, err := srd521.WeaponMastery(sheet, pc.Stats, "longsword")
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		active := encounter != nil && encounter.Status == "active"
+		if mastery == srd521.MasterySap {
+			srd521.ApplySap(attack, active)
+		}
 		hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage})
 		if err != nil {
 			return nil, err
 		}
 		attack.Damage, attack.Resistance = taken, resisted
-		if encounter != nil && encounter.Status == "active" {
+		if active {
 			encounter.SetHP(target.ID, hp)
+			if attack.Mastery != nil && attack.Mastery.Applied {
+				encounter.Sap(target.ID)
+			}
 		}
 		receipt = attack
 		tool = "srd_attack"
 		label = "Longsword"
-		narrative = fmt.Sprintf("Longsword attack against %s: %s (total %d), %d slashing damage. One fixture Attack action recorded; mastery is not implemented.", target.Name, attack.Outcome, attack.Total, attack.Damage)
+		narrative = fmt.Sprintf("Longsword attack against %s: %s (total %d), %d slashing damage. One fixture Attack action recorded.", target.Name, attack.Outcome, attack.Total, attack.Damage)
 		if request.Intent.Kind == combat.EncounterReact {
 			narrative = fmt.Sprintf("Opportunity attack against %s: %s (total %d), %d slashing damage. One reaction spent; it recovers at the start of your next turn.", target.Name, attack.Outcome, attack.Total, attack.Damage)
 			if err := emanation.finishWithdrawal(ctx, encounter); err != nil {
@@ -409,6 +423,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrative += " " + note
 		}
 		narrative += srd521.ResistanceNote(attack.Resistance)
+		if attack.Mastery != nil {
+			narrative += " " + attack.Mastery.Effect
+		}
 	} else if request.Intent.Kind == combat.EncounterDecline {
 		tool = "srd_encounter"
 		label = "Decline reaction"

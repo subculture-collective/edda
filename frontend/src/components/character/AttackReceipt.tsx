@@ -8,6 +8,8 @@ export function AttackReceipt({ receipt }: { readonly receipt: Receipt }) {
  <BlessDie bless={receipt.bless} />
  <p>Damage: {receipt.damage_dice.length ? receipt.damage_dice.join(' + ') : 'No damage dice'} + {receipt.damage_modifier} = {receipt.resistance?.before ?? receipt.damage}</p>
  <ResistanceNote receipt={receipt.resistance} />
+ {receipt.disadvantage && receipt.disadvantage.length > 0 && <p>Disadvantage: {receipt.disadvantage.join('; ')}</p>}
+ {receipt.mastery && <p>Weapon Mastery ({receipt.mastery.property === 'sap' ? 'Sap' : receipt.mastery.property}): {receipt.mastery.effect}</p>}
  <ul>{receipt.modifier.derivation.map((term, index) => <li key={index}>{term.label}: {term.value}</li>)}</ul>
  <p>{receipt.rules_version}</p><ul>{receipt.source_ids.map(source => <li className="break-all" key={source}>{source}</li>)}</ul></details>;
 }

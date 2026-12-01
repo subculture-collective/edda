@@ -811,6 +811,16 @@ export interface AttackReceipt {
  damage: number;
  damage_type: string;
  resistance?: ResistanceReceipt;
+ mastery?: MasteryReceipt;
+ disadvantage?: string[];
+ source_ids: string[];
+}
+
+export interface MasteryReceipt {
+ property: 'sap';
+ weapon: string;
+ applied: boolean;
+ effect: string;
  source_ids: string[];
 }
 

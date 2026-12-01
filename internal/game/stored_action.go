@@ -173,6 +173,15 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	preview.Costs = []ActionCost{{ResourceID: "attack-action", Amount: 1}}
 	preview.CostStatus = "fixture-only"
 	preview.SourceIDs = []string{"srd-5.2.1:content/d20-tests/attack-rolls", "srd-5.2.1:content/weapons/longsword", "srd-5.2.1:content/damage/critical-hits"}
+	mastery, err := srd521.WeaponMastery(sheet, pc.Stats, "longsword")
+	if err != nil {
+		preview.Available, preview.Reason = false, err.Error()
+		return result, nil
+	}
+	if mastery == srd521.MasterySap {
+		preview.Options = append(preview.Options, "Weapon Mastery (Sap): in an encounter, a hit gives the target Disadvantage on its next attack roll before the start of your next turn.")
+		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/fighter/weapon-mastery", srd521.SapSource)
+	}
 	return result, nil
 }
 

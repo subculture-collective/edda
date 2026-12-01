@@ -14,6 +14,13 @@ const (
 	EncounterApproach = "combat-approach"
 	EncounterRetreat  = "combat-retreat"
 	EncounterStand    = "combat-stand"
+	EncounterDodge    = "combat-dodge"
+)
+
+// Labels for the Disadvantage the Dodge action gives an attack, and its source.
+const (
+	DodgeDisadvantage = "target is Dodging"
+	DodgeSource       = "srd-5.2.1:content/rules-glossary/dodge"
 )
 
 // EncounterActor is public state for the explicitly known two-actor fixture.
@@ -29,6 +36,9 @@ type EncounterActor struct {
 	// the player's roll.
 	InitiativeRoll *srd521.InitiativeRoll `json:"initiative_roll,omitempty"`
 	Speed          int                    `json:"speed,omitempty"`
+	// Dodging is set by the Dodge action until the start of the actor's next
+	// turn. Dodge reads it with the actor's current conditions and Speed.
+	Dodging bool `json:"dodging,omitempty"`
 	// Conditions holds the actor's Prone, Incapacitated and Unconscious state
 	// under the same JSON keys as stats.srd521_conditions. Standing from Prone
 	// costs half its speed.
@@ -80,6 +90,10 @@ type Encounter struct {
 	Delayed []srd521.DelayedDamage `json:"delayed,omitempty"`
 	// Emanation is the active Spirit Guardians, if any.
 	Emanation *Emanation `json:"emanation,omitempty"`
+	// Sapped is the creature a player's Sap hit gave Disadvantage on its next
+	// attack roll. Its first attack roll consumes it; otherwise it ends at the
+	// start of the player's next turn.
+	Sapped *uuid.UUID `json:"sapped,omitempty"`
 
 	// clock and clockRound are set by SetClock and never saved.
 	clock, clockRound int
@@ -133,7 +147,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 			return fmt.Errorf("Action Surge already used this turn")
 		}
 		e.Budget.SurgeUsed, e.Budget.SurgeAction = true, true
-	case srd521.SpellCast, srd521.MartialAttack, EncounterDash:
+	case srd521.SpellCast, srd521.MartialAttack, EncounterDash, EncounterDodge:
 		if e.Budget.Action {
 			e.Budget.Action = false
 		} else if kind != srd521.SpellCast && e.Budget.SurgeAction {
@@ -143,6 +157,9 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		}
 		if kind == EncounterDash {
 			e.Budget.Movement += actorSpeed(*e.Active())
+		}
+		if kind == EncounterDodge {
+			e.Active().Dodging = true
 		}
 	case srd521.ConsumableUse:
 		if !e.Budget.BonusAction {
@@ -232,6 +249,11 @@ func (e *Encounter) Advance() {
 		e.Round++
 	}
 	e.ResetBudget()
+	// Dodge and a player's Sap last until the start of the actor's next turn.
+	e.Active().Dodging = false
+	if e.Active().Player {
+		e.Sapped = nil
+	}
 	if e.Active().Player && e.Reaction != nil {
 		e.Reaction.Available = true
 	}
@@ -279,6 +301,9 @@ func (e *Encounter) IncomingAttack() (srd521.IncomingAttack, error) {
 				target.CriticalOnHit = "target is Unconscious within 5 feet"
 			}
 		}
+		if reason := e.dodgeDisadvantage(a); reason != "" {
+			target.Disadvantage = append(target.Disadvantage, reason)
+		}
 		switch {
 		case a.Prone && within:
 			target.Advantage = append(target.Advantage, "target is Prone within 5 feet")
@@ -287,6 +312,48 @@ func (e *Encounter) IncomingAttack() (srd521.IncomingAttack, error) {
 		}
 	}
 	return target, nil
+}
+
+// dodgeDisadvantage is DodgeDisadvantage while a's Dodge works against the
+// active attacker: a is Dodging, can see the attacker, is not Incapacitated
+// and its Speed is not 0. Each fact is read at attack time. In this two-actor
+// fixture sight is symmetric, so the declared line of sight decides it; an
+// unresolved sight ruling gives no benefit.
+func (e *Encounter) dodgeDisadvantage(a EncounterActor) string {
+	if !a.Dodging || a.IsIncapacitated() || actorSpeed(a) == 0 || e.Space == nil || e.Space.LineOfSight == nil || !*e.Space.LineOfSight || e.Space.Cover == "total" {
+		return ""
+	}
+	return DodgeDisadvantage
+}
+
+// Sap records that the player's Sap hit target.
+func (e *Encounter) Sap(target uuid.UUID) { e.Sapped = &target }
+
+// TakeSap consumes the Sap on attacker and returns its Disadvantage label, or
+// "" when attacker is not Sapped.
+func (e *Encounter) TakeSap(attacker uuid.UUID) string {
+	if e.Sapped == nil || *e.Sapped != attacker {
+		return ""
+	}
+	e.Sapped = nil
+	return srd521.SapDisadvantage
+}
+
+// NPCAttackDisadvantage previews, without consuming anything, why the active
+// NPC's next attack roll has Disadvantage.
+func (e *Encounter) NPCAttackDisadvantage() []string {
+	var reasons []string
+	if e.Sapped != nil && *e.Sapped == e.Active().ID {
+		reasons = append(reasons, srd521.SapDisadvantage)
+	}
+	for _, a := range e.Actors {
+		if a.Player {
+			if reason := e.dodgeDisadvantage(a); reason != "" {
+				reasons = append(reasons, reason)
+			}
+		}
+	}
+	return reasons
 }
 
 // SpendSpell enforces the SRD one-spell-slot-per-turn limit independently of
