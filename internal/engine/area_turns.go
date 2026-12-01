@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
@@ -81,12 +82,28 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 		return err
 	}
 	live := fixture != nil && concentration != nil && concentration.StartedAt <= now && concentration.ExpiresAt > now
+	// Freedom of Movement is saved on the character, so it is read again here.
+	if free, err := srd521.DecodeFreedomOfMovement(caster.Stats); err == nil {
+		for i := range encounter.Actors {
+			if a := &encounter.Actors[i]; a.Player && a.ID == caster.ID {
+				a.FreeMovement = free.Live(now)
+				if a.FreeMovement {
+					a.SlowedFeet, a.SlowedBy = 0, uuid.Nil
+				}
+			}
+		}
+	}
 	if encounter.Zone != nil && (!live || concentration.ID != encounter.Zone.CastID) {
-		encounter.Zone = nil
+		endZone(encounter)
 	}
 	if encounter.Sleep != nil && (!live || concentration.ID != encounter.Sleep.CastID) {
 		target, _ := encounter.EndSleep()
 		r.areaNotes = append(r.areaNotes, fmt.Sprintf("Sleep ends on %s: its concentration ended.", actorName(encounter, target)))
+	}
+	if encounter.Hold != nil && (!live || concentration.ID != encounter.Hold.CastID) {
+		for _, id := range encounter.EndHolds() {
+			r.areaNotes = append(r.areaNotes, fmt.Sprintf("Hold Person ends on %s: its concentration ended.", actorName(encounter, id)))
+		}
 	}
 	if h := encounter.Hail; h != nil && fixture != nil {
 		if ruling, ok := ruleFor(caster, srd521.IceStormSpell, 4); ok {
@@ -103,18 +120,41 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 		members = ruledMembers(encounter, ruling)
 	}
 	if encounter.Zone == nil {
-		encounter.Zone = &combat.SpellZone{CastID: concentration.ID, Spell: concentration.Spell, CasterID: caster.ID, Slot: fixture.Area.SlotLevel, Members: members, Saved: map[string]string{}}
+		zone := &combat.SpellZone{CastID: concentration.ID, Spell: concentration.Spell, CasterID: caster.ID, Slot: fixture.Area.SlotLevel, Members: members, Saved: map[string]string{}, Round: encounter.Round, Turn: encounter.Turn}
+		if ruling, ok := ruleFor(caster, concentration.Spell, fixture.Area.SlotLevel); ok {
+			zone.Anchor = ruling.Anchor
+		}
+		if dc, err := caster.saveDC(); err == nil {
+			zone.DC = dc
+		}
+		encounter.Zone = zone
 		return nil
 	}
-	var entered []uuid.UUID
+	var entered, left []uuid.UUID
 	for _, id := range members {
 		if !slices.Contains(encounter.Zone.Members, id) {
 			entered = append(entered, id)
 		}
 	}
+	for _, id := range encounter.Zone.Members {
+		if !slices.Contains(members, id) {
+			left = append(left, id)
+		}
+	}
 	encounter.Zone.Members = members
+	// A creature that is no longer in the webs is no longer Restrained by them.
+	if encounter.Zone.Spell == srd521.WebSpell {
+		for _, id := range left {
+			if encounter.EndSourceFor(id, srd521.WebSource) {
+				r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s is no longer in the webs and is no longer Restrained by them.", actorName(encounter, id)))
+			}
+		}
+	}
+	if !encounter.Zone.Rule().Forces(srd521.ZoneEnters) {
+		return nil
+	}
 	for _, id := range entered {
-		if err := r.zoneTrigger(ctx, encounter, caster, id, "enters"); err != nil {
+		if err := r.zoneTrigger(ctx, encounter, caster, id, srd521.ZoneEnters); err != nil {
 			return err
 		}
 	}
@@ -141,6 +181,10 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 	zone := encounter.Zone
 	actor := encounterActor(encounter, id)
 	if zone == nil || actor == nil || !activeEncounter(encounter) {
+		return nil
+	}
+	// A creature the webs already hold needs no second save.
+	if zone.Spell == srd521.WebSpell && slices.ContainsFunc(actor.Instances, func(i srd521.ConditionInstance) bool { return i.ID == "web:"+zone.CastID }) {
 		return nil
 	}
 	key := turnKey(encounter)
@@ -183,6 +227,39 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 				}
 			}
 		}
+	case srd521.StinkingCloudSpell:
+		if !ok {
+			instance := srd521.ConditionInstance{ID: "stinking-cloud:" + zone.CastID, Condition: srd521.ConditionPoisoned, Source: srd521.StinkingCloudSource}
+			applied, err := ApplyConditionInstance(ctx, r.tx, r.campaignID, id, encounter, instance, r.dice)
+			if err != nil {
+				return err
+			}
+			if applied.Applied {
+				encounter.AddTimed(combat.TimedCondition{HolderID: id, InstanceID: instance.ID, Source: instance.Source, EndsOn: id})
+				receipt.Reason += " It has the Poisoned condition until the end of this turn and can't take an action or a Bonus Action."
+				if encounter.Active().ID == id {
+					encounter.Budget.Action, encounter.Budget.BonusAction, encounter.Budget.SurgeAction, encounter.Budget.Attacks = false, false, false, 0
+				}
+			} else {
+				receipt.Reason += " It is immune to the Poisoned condition."
+			}
+		}
+	case srd521.WebSpell:
+		if !ok {
+			instance := srd521.ConditionInstance{ID: "web:" + zone.CastID, Condition: srd521.ConditionRestrained, Source: srd521.WebSource}
+			applied, err := ApplyConditionInstance(ctx, r.tx, r.campaignID, id, encounter, instance, r.dice)
+			if err != nil {
+				return err
+			}
+			if applied.Applied {
+				if encounter.Active().ID == id {
+					encounter.StopIfPinned()
+				}
+				receipt.Reason += " It has the Restrained condition while in the webs or until it breaks free."
+			} else {
+				receipt.Reason += " It is not Restrained: spells and other magical effects can't restrain it, or it is immune."
+			}
+		}
 	case srd521.InsectPlagueSpell:
 		rolls, err := srd521.RollAreaDamage(spell, 0, zone.Slot, r.dice)
 		if err != nil {
@@ -222,12 +299,12 @@ func (r *emanationRun) areaTurnEnd(ctx context.Context, encounter *combat.Encoun
 		return err
 	}
 	creature := encounter.Active().ID
-	if z := encounter.Zone; z != nil && z.Spell == srd521.InsectPlagueSpell && slices.Contains(z.Members, creature) {
+	if z := encounter.Zone; z != nil && z.Rule().Forces(srd521.ZoneTurnEnd) && slices.Contains(z.Members, creature) {
 		caster, err := r.readAreaCaster(ctx, encounter)
 		if err != nil {
 			return err
 		}
-		if err := r.zoneTrigger(ctx, encounter, caster, creature, "turn-end"); err != nil {
+		if err := r.zoneTrigger(ctx, encounter, caster, creature, srd521.ZoneTurnEnd); err != nil {
 			return err
 		}
 	}
@@ -236,10 +313,71 @@ func (r *emanationRun) areaTurnEnd(ctx context.Context, encounter *combat.Encoun
 			return err
 		}
 	}
+	if h := encounter.Hold; h != nil && slices.Contains(h.Targets, creature) && activeEncounter(encounter) {
+		if err := r.holdRepeat(ctx, encounter, creature); err != nil {
+			return err
+		}
+	}
 	if activeEncounter(encounter) {
+		for _, i := range encounter.EndTimed() {
+			r.areaNotes = append(r.areaNotes, fmt.Sprintf("The %s condition from %s ends.", i.Condition, srd521.ConcentrationLabel(i.Source[strings.LastIndex(i.Source, "/")+1:])))
+		}
 		encounter.EndHail()
 	}
 	return nil
+}
+
+// holdRepeat is a held creature's Wisdom save at the end of its turn. On a
+// success the spell ends on it; its Paralyzed instance goes and no other does.
+func (r *emanationRun) holdRepeat(ctx context.Context, encounter *combat.Encounter, creature uuid.UUID) error {
+	h := encounter.Hold
+	caster, err := r.readAreaCaster(ctx, encounter)
+	if err != nil {
+		return err
+	}
+	saver, err := saverFor(ctx, r.tx, r.campaignID, h.CasterID, caster.Location, creature, "wisdom", "none", h.DC, encounter)
+	if err != nil {
+		return err
+	}
+	ok, err := saver.Save.Resolve(r.dice)
+	if err != nil {
+		return err
+	}
+	name := actorName(encounter, creature)
+	receipt := &srd521.AreaSaveReceipt{RulesVersion: "srd-5.2.1", CastID: h.CastID, Spell: srd521.HoldPersonSpell, CreatureID: creature.String(), Creature: name, Trigger: "repeat", Success: ok, SourceIDs: []string{srd521.SourceID(srd521.HoldPersonSpell)}}
+	if ok {
+		encounter.EndHold(creature)
+		receipt.Reason = fmt.Sprintf("%s succeeds on the repeated Wisdom save: Hold Person ends on it.", name)
+	} else {
+		receipt.Reason = fmt.Sprintf("%s fails the repeated Wisdom save and stays Paralyzed.", name)
+	}
+	r.areaSaves = append(r.areaSaves, receipt)
+	return nil
+}
+
+// collapseWeb ends an unanchored Web at the start of its caster's next turn:
+// the zone, the Restrained conditions it gave and the caster's Concentration.
+func (r *emanationRun) collapseWeb(ctx context.Context, encounter *combat.Encounter, now int) error {
+	caster, err := r.readAreaCaster(ctx, encounter)
+	if err != nil {
+		return err
+	}
+	endZone(encounter)
+	r.areaNotes = append(r.areaNotes, "The unanchored web collapses on itself and Web ends.")
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	if json.Unmarshal(caster.Stats, &envelope) != nil || envelope.Build.Casting == nil || envelope.Build.Casting.Concentration == nil || envelope.Build.Casting.Concentration.Spell != srd521.WebSpell {
+		return nil
+	}
+	c := envelope.Build.Casting
+	hp := caster.hpNow(ctx, r.tx, r.campaignID)
+	r.concentration = append(r.concentration, &srd521.EffectReceipt{RulesVersion: "srd-5.2.1", Kind: "concentration-expired", Reason: "Web ended: its webs collapsed.", Before: c.Concentration, TimeBefore: now, TimeAfter: now, HPBefore: hp, HPAfter: hp, SlotsBefore: c.SlotsLeft(), SlotsAfter: c.SlotsLeft(), HitDiceBefore: envelope.Build.HitDice, HitDiceAfter: envelope.Build.HitDice, SourceIDs: []string{srd521.SourceID(srd521.WebSpell)}})
+	c.Concentration = nil
+	if c.SpellCohort != nil {
+		c.SpellCohort.Area = nil
+	}
+	return saveCaster(ctx, r.tx, r.campaignID, caster.ID, &envelope.Build, hp)
 }
 
 // sleepRepeat is the sleeper's second Wisdom save at the end of its turn.
@@ -279,12 +417,21 @@ func (r *emanationRun) areaTurnStart(ctx context.Context, encounter *combat.Enco
 		return err
 	}
 	creature := encounter.Active().ID
-	if z := encounter.Zone; z != nil && z.Spell == srd521.SleetStormSpell && slices.Contains(z.Members, creature) {
+	if encounter.Collapsed() {
+		now, err := r.now(ctx, encounter)
+		if err != nil {
+			return err
+		}
+		if err := r.collapseWeb(ctx, encounter, now); err != nil {
+			return err
+		}
+	}
+	if z := encounter.Zone; z != nil && z.Rule().Forces(srd521.ZoneTurnStart) && slices.Contains(z.Members, creature) {
 		caster, err := r.readAreaCaster(ctx, encounter)
 		if err != nil {
 			return err
 		}
-		return r.zoneTrigger(ctx, encounter, caster, creature, "turn-start")
+		return r.zoneTrigger(ctx, encounter, caster, creature, srd521.ZoneTurnStart)
 	}
 	return nil
 }

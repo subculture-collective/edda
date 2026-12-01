@@ -125,6 +125,9 @@ func applyAcidArrowTarget(ctx context.Context, database statedb.DBTX, campaign d
 			spatial = fmt.Errorf("Out of range: Acid Arrow reaches 90 feet.")
 		}
 	}
+	if spatial == nil && encounter.Unseen(target.ID) {
+		spatial = fmt.Errorf("You can't see this target; unseen attacks require adjudication.")
+	}
 	// Declared light must also let the caster see the target.
 	if spatial == nil && target.Space.Light != "" {
 		emitter, err := ReadLightEmitter(ctx, database, campaign.ID, pc, result.Clock, lock)

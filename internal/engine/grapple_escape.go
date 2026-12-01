@@ -21,20 +21,37 @@ var escapeSkills = map[string]string{"athletics": "strength", "acrobatics": "dex
 
 // resolveEscape rolls the active player's Strength (Athletics) or Dexterity
 // (Acrobatics) check against its first grapple's escape DC and ends that
-// grapple on a success. The caller has already spent the action.
-func resolveEscape(encounter *combat.Encounter, sheet *srd521.CharacterSheet, skill string, dice srd521.Dice) (*EscapeReceipt, error) {
+// grapple on a success. A web's Restrained condition takes Athletics only,
+// against the caster's spell save DC. Freedom of Movement escapes a nonmagical
+// restraint with no check. The caller has already spent the action, or the 5
+// feet of movement.
+func resolveEscape(encounter *combat.Encounter, sheet *srd521.CharacterSheet, skill string, freed *srd521.ConditionInstance, dice srd521.Dice) (*EscapeReceipt, error) {
+	if skill == srd521.FreeEscapeSkill {
+		if freed == nil {
+			return nil, ErrActionRefresh
+		}
+		return &EscapeReceipt{RulesVersion: "srd-5.2.1", Grapple: freed.ID, Escaped: true, SourceIDs: []string{"srd-5.2.1:content/spells/freedom-of-movement", freed.Source}}, nil
+	}
 	grapple := encounter.Escapable()
 	ability, ok := escapeSkills[skill]
 	if grapple == nil || !ok {
 		return nil, ErrActionRefresh
 	}
+	dc, glossary := grapple.EscapeDC, "grappled"
+	if grapple.Source == srd521.WebSource {
+		z := encounter.Zone
+		if skill != "athletics" || z == nil || grapple.ID != "web:"+z.CastID || z.DC < 1 {
+			return nil, ErrActionRefresh
+		}
+		dc, glossary = z.DC, "restrained"
+	}
 	actor := encounter.Active()
 	conditions := actor.Conditions.Clone()
-	resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: ability, Skill: skill, Conditions: &conditions, Roller: actor.ID.String(), Sees: encounter.Sees, Raging: encounter.RageOf(actor.ID) != nil}, srd521.Difficulty{Value: grapple.EscapeDC, OutcomeKnown: true}, dice)
+	resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: ability, Skill: skill, Conditions: &conditions, Roller: actor.ID.String(), Sees: encounter.Sees, Raging: encounter.RageOf(actor.ID) != nil}, srd521.Difficulty{Value: dc, OutcomeKnown: true}, dice)
 	if err != nil {
 		return nil, ErrActionRefresh
 	}
-	r := &EscapeReceipt{RulesVersion: "srd-5.2.1", Grapple: grapple.ID, Check: resolution.PlayerReceipt(), Escaped: resolution.Success(), SourceIDs: []string{"srd-5.2.1:content/rules-glossary/grappled", grapple.Source}}
+	r := &EscapeReceipt{RulesVersion: "srd-5.2.1", Grapple: grapple.ID, Check: resolution.PlayerReceipt(), Escaped: resolution.Success(), SourceIDs: []string{"srd-5.2.1:content/rules-glossary/" + glossary, grapple.Source}}
 	if r.Escaped {
 		encounter.Escape(grapple.ID)
 	}
