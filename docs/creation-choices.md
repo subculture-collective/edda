@@ -66,3 +66,21 @@ In the web app the options are in the sheet's action menu. In the TUI:
 
 The Wild Shape equipment options that #635 also lists (wear, merge or fall) need
 Wild Shape, which Edda doesn't have. They are not implemented.
+
+## Barbarian skill provenance (#430)
+
+`srd521.PreviewBarbarianOrigin` validates one Barbarian creation combination
+and returns each skill proficiency with its single source: the background's
+two skills, the Human Skillful skill, the three skills of a Skilled origin feat
+(optional), and the two Barbarian class skills from Animal Handling, Athletics,
+Intimidation, Nature, Perception and Survival (PDF pp. 19–23, 28, 83 and
+86–87). It also keeps the background's tool and origin feat apart from class
+grants.
+
+The source has no rule that swaps a proficiency you already have, so every
+duplicate choice is rejected rather than replaced or counted twice; each skill
+appears once and its Proficiency Bonus is added once. Other species, unknown
+backgrounds, unknown skills, Skilled tool choices and the wrong number of class
+skills are rejected. The function is a pure preview: it stores nothing,
+creates no Barbarian, applies no species or feat effect and is not yet reached
+by any web or terminal path. Barbarian creation (#467) remains unavailable.

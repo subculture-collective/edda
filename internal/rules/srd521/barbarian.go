@@ -15,8 +15,9 @@ import (
 // penalty, so those tests are unavailable while the fixture wears chain mail.
 
 // BarbarianFixtureProfile names the only stored Barbarian Edda projects. It is
-// a test entitlement: no creation, advancement or import writes it, and it
-// grants no Barbarian eligibility, Rage or other class feature.
+// a test entitlement: no creation or import writes it, and it grants no
+// Barbarian eligibility, Rage or other class feature. Its level 4 may take the
+// one level 5 advancement (advancement.go).
 const BarbarianFixtureProfile = "barbarian-fast-movement-isolated-v1"
 
 const (
@@ -72,8 +73,14 @@ func (s *CharacterSheet) UntrainedArmorBlocks(ability string) string {
 
 func projectBarbarianFixture(sheet *CharacterSheet, b *Build, conditions Conditions, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	f := b.Barbarian
+	// Only the level 5 the fixture advanced to may carry a saved advancement.
+	rest := *b
+	rest.Advancement = nil
+	if b.Advancement != nil && (level != barbarianTransition.From+1 || b.Advancement.Level != level) {
+		return nil, fmt.Errorf("invalid saved Barbarian advancement")
+	}
 	// Chain mail needs Strength 13, or it lowers Speed, which is unsupported.
-	if b.Class != "barbarian" || f == nil || f.Profile != BarbarianFixtureProfile || !f.Entitled || f.UnarmoredArmorClass < 10 || f.UnarmoredArmorClass > 25 || b.Bard != nil || martialOrCasterFields(b) || len(b.Expertise) > 0 || (b.Armor != "none" && (b.Armor != "chain-mail" || b.Abilities["strength"] < 13)) {
+	if b.Class != "barbarian" || f == nil || f.Profile != BarbarianFixtureProfile || !f.Entitled || f.UnarmoredArmorClass < 10 || f.UnarmoredArmorClass > 25 || b.Bard != nil || martialOrCasterFields(&rest) || len(b.Expertise) > 0 || (b.Armor != "none" && (b.Armor != "chain-mail" || b.Abilities["strength"] < 13)) {
 		return nil, fmt.Errorf("supported Barbarian projection: the entitled isolated fixture, unarmored or in chain mail, only")
 	}
 	if err := barbarianClass.project(sheet, b, level, hp, maxHP, xp); err != nil {

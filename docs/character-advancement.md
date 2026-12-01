@@ -1,4 +1,4 @@
-# Supported Fighter advancement
+# Supported level advancement
 
 Issue #73 adds one transition: the supported SRD 5.2.1 Fighter from level 1 to
 level 2 at 300 earned XP. The sheet offers fixed HP (6 + Constitution, minimum
@@ -33,3 +33,27 @@ on history failure, idempotent receipt replay, reload, stale requests and
 unchanged unrelated stats/skill points. Browser fixtures exercise desktop and
 phone choice, preview, confirmation and refreshed level/HP. These tests do not
 qualify XP award generation, live providers, real device keyboards or deployment.
+
+## Shared transaction and the isolated Barbarian (#429)
+
+The same `advance-level` transaction also takes the isolated level 4 Barbarian
+Fast Movement fixture ([class fixtures](class-fixtures.md)) to level 5 at 6,500
+earned XP (PDF p. 23). Each supported transition names its class, the level it
+leaves, its Hit Die and fixed HP; nothing else advances, and no level is
+skipped. The Barbarian gains one d12 Hit Die and either 7 + Constitution or a
+d12 roll + Constitution (minimum 1). Preview never rolls or writes; confirm
+revalidates the revision and saves the level, maximum HP, Hit Die, the saved
+choice and history together, and a replay returns the saved receipt.
+
+The saved choice keeps the d12 value, not the gain: the projection adds
+Constitution again each time, so a later Constitution change moves maximum HP
+by the modifier change once per level. Proficiency Bonus (+3), Fast Movement and
+the next XP threshold (14,000) are derived from the new level. Current HP does
+not change. No feature effect, class eligibility or production creation is
+granted. The web offers both choices on this fixture; the terminal has no
+advancement command for either class.
+
+Rules tests cover both choices, the Constitution change, missing XP and
+choices, forged levels and invalid saved choices. Isolated PostgreSQL tests
+cover rollback at every write, replay, reload, stale and concurrent
+confirmations.

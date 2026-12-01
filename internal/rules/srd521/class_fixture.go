@@ -24,7 +24,8 @@ func martialOrCasterFields(b *Build) bool {
 
 // project derives what every class sheet has: proficiency, abilities, saves,
 // skills, maximum and current Hit Points, Initiative and Hit Dice. Levels
-// after the first take the fixed Hit Points (die / 2 + 1).
+// after the first take the fixed Hit Points (die / 2 + 1), except one saved
+// advancement.
 func (f classFixture) project(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp int) error {
 	table, ok := f.levels[level]
 	if !ok {
@@ -36,8 +37,20 @@ func (f classFixture) project(sheet *CharacterSheet, b *Build, level, hp, maxHP,
 	}
 	constitution := sheet.Abilities["constitution"].Modifier.Value
 	terms := []Term{term(f.label+" first-level Hit Die", f.hitDie, f.class+"/core-traits"), term("constitution", constitution, "character/hit-points")}
-	if level > 1 {
-		terms = append(terms, term(fmt.Sprintf("Levels 2 to %d (fixed %d + Constitution each)", level, f.perLevel), (level-1)*max(1, f.perLevel+constitution), "character/level-advancement"))
+	// A saved advancement supplies the last level's Hit Points.
+	fixedTo := level
+	if b.Advancement != nil {
+		fixedTo--
+	}
+	if fixedTo > 1 {
+		terms = append(terms, term(fmt.Sprintf("Levels 2 to %d (fixed %d + Constitution each)", fixedTo, f.perLevel), (fixedTo-1)*max(1, f.perLevel+constitution), "character/level-advancement"))
+	}
+	if b.Advancement != nil {
+		saved, err := f.savedAdvancementTerm(b.Advancement, level, constitution)
+		if err != nil {
+			return err
+		}
+		terms = append(terms, saved)
 	}
 	sheet.MaxHP = derived(terms...)
 	if maxHP != sheet.MaxHP.Value || hp < 0 || hp > maxHP || xp < table.xp || b.HitDice < 0 || b.HitDice > level {
@@ -52,7 +65,8 @@ func (f classFixture) project(sheet *CharacterSheet, b *Build, level, hp, maxHP,
 }
 
 // IsClassFixture reports a sheet projected from the isolated Bard, Barbarian or
-// creation choice fixture. None supports weapon attacks or advancement.
+// creation choice fixture. None supports weapon attacks; only the Barbarian
+// advances (advancement.go).
 func IsClassFixture(sheet *CharacterSheet) bool {
 	return IsBardFixture(sheet) || IsBarbarianFixture(sheet) || IsCreationChoiceFixture(sheet)
 }
