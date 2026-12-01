@@ -121,7 +121,7 @@ var LocateObjectKinds = strings.Fields("book coin document jewelry key ring tool
 
 // CohortSpellByID returns a cohort spell's contract.
 func CohortSpellByID(id string) (CohortSpell, bool) {
-	for _, s := range cohortSpells {
+	for _, s := range slices.Concat(cohortSpells, circleSpells) {
 		if s.ID == id {
 			return s, true
 		}
@@ -139,7 +139,7 @@ type SpellChoice struct {
 
 // Choices lists the spell's options. When Required, one must be chosen.
 func (s CohortSpell) Choices() []SpellChoice {
-	var out []SpellChoice
+	out := circleChoices(s.ID)
 	if s.Ritual {
 		out = append(out, SpellChoice{CohortRitual, "Cast as a Ritual (10 minutes longer; no slot)", true})
 	}
@@ -175,7 +175,7 @@ func (s CohortSpell) Choices() []SpellChoice {
 
 // ChoiceRequired reports a spell that cannot be cast without a choice.
 func (s CohortSpell) ChoiceRequired() bool {
-	return s.ID == LocateObjectSpell || s.ID == GuidanceSpell || s.ID == ResistanceSpell || s.ID == GreaterRestoration
+	return s.ID == LocateObjectSpell || s.ID == GuidanceSpell || s.ID == ResistanceSpell || s.ID == GreaterRestoration || s.ID == LesserRestoration
 }
 
 // ParseCohortEntry splits a spell entry and accepts only a listed choice.
@@ -193,7 +193,9 @@ func ParseCohortEntry(entry string) (CohortSpell, string, bool) {
 
 // FollowUp reports a choice that only reads or ends a live effect: no slot,
 // component or new effect.
-func FollowUp(choice string) bool { return choice == CohortSense || choice == CohortEnd }
+func FollowUp(choice string) bool {
+	return choice == CohortSense || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse
+}
 
 // SpellCohortFixture stores the isolated caster's entitlement, its entitled
 // spells, its spell slots by level (index 0 is level 1) and its Warding Bond.
@@ -205,6 +207,8 @@ type SpellCohortFixture struct {
 	Bond     *WardingBondLink `json:"warding_bond"`
 	// Locate is what the live Locate Object concentration searches for.
 	Locate *LocateSearch `json:"locate"`
+	// Area is the slot of the live concentration area.
+	Area *AreaCast `json:"area,omitempty"`
 }
 
 // WardingBondLink is the caster's one live Warding Bond.
@@ -547,6 +551,12 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 			}
 			f.Bond = nil
 		}
+		if (choice == CohortShake || choice == CohortDisperse) && (c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.ExpiresAt <= now) {
+			return nil, fmt.Errorf("%s concentration required", spell.Label)
+		}
+		if choice == CohortDisperse {
+			c.Concentration, f.Area = nil, nil
+		}
 		r.SlotsAfter, r.After = r.SlotsBefore, c.Concentration
 		return r, nil
 	case choice == CohortRitual:
@@ -573,12 +583,15 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	}
 	if r.TimeAfter != now || spell.Concentration > 0 {
 		c.Concentration = nil
-		f.Locate = nil
+		f.Locate, f.Area = nil, nil
 	}
 	if spell.Concentration > 0 {
 		c.Concentration = &Concentration{ID: actionID, Spell: spell.ID, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + spell.Concentration}
 		if spell.ID == GuidanceSpell || spell.ID == ResistanceSpell {
 			c.Concentration.Choice = choice
+		}
+		if _, area := AreaSpellByID(spell.ID); area && spell.Concentration > 0 {
+			f.Area = &AreaCast{CastID: actionID, SlotLevel: r.SlotLevel}
 		}
 		r.SourceIDs = append(r.SourceIDs, prefix+"rules-glossary/concentration")
 	}

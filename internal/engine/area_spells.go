@@ -1,0 +1,633 @@
+package engine
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+func abilityLabel(ability string) string { return strings.ToUpper(ability[:1]) + ability[1:] }
+
+func activeEncounter(e *combat.Encounter) bool { return e != nil && e.Status == "active" }
+
+// encounterActor returns the active encounter's actor with the ID, or nil.
+func encounterActor(e *combat.Encounter, id uuid.UUID) *combat.EncounterActor {
+	if !activeEncounter(e) {
+		return nil
+	}
+	for i := range e.Actors {
+		if e.Actors[i].ID == id {
+			return &e.Actors[i]
+		}
+	}
+	return nil
+}
+
+// areaSaver is one creature's saving throw, as the transaction read it.
+type areaSaver struct {
+	Name      string
+	Character bool
+	Save      srd521.AreaSave
+	Defense   *game.SpellDefense
+}
+
+// saverFor reads id's saving throw against dc: a creature from its trusted
+// rulings, a character from its sheet with Bless and Warding Bond, and either
+// one's conditions. cover is the cover from the area's origin.
+func saverFor(ctx context.Context, tx pgx.Tx, campaignID, caster uuid.UUID, location *uuid.UUID, id uuid.UUID, ability, cover string, dc int, encounter *combat.Encounter) (*areaSaver, error) {
+	facts, err := game.ReadCreatureFacts(ctx, tx, campaignID, id, caster, location, true)
+	if err != nil {
+		return nil, err
+	}
+	bless, err := rollBlessCast(ctx, tx, campaignID, id, encounter)
+	if err != nil {
+		return nil, err
+	}
+	s := &areaSaver{Save: srd521.AreaSave{DC: dc, Bless: bless}}
+	bonus := srd521.CoverSaveBonus(ability, cover)
+	actor := encounterActor(encounter, id)
+	if facts != nil {
+		s.Name, s.Defense = facts.Name, facts.Defense
+		switch {
+		case ability == "dexterity":
+			s.Save.Modifier = facts.Dex + bonus
+		case ability == "constitution" && facts.Defense != nil:
+			s.Save.Modifier = facts.Defense.Constitution
+		case ability == "wisdom" && facts.Defense != nil:
+			s.Save.Modifier = facts.Defense.Wisdom
+		default:
+			return nil, ErrActionRefresh
+		}
+		if actor != nil {
+			s.Save.AutoFail = actor.Conditions.AutoFailsSave(ability)
+		}
+		return s, nil
+	}
+	var level, hp, maxHP, xp int
+	var stats []byte
+	err = tx.QueryRow(ctx, `SELECT name,level,hp,max_hp,experience,stats FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, id, campaignID).Scan(&s.Name, &level, &hp, &maxHP, &xp, &stats)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrActionRefresh
+	}
+	if err != nil {
+		return nil, err
+	}
+	sheet, err := srd521.Project(stats, level, hp, maxHP, xp)
+	if err != nil {
+		return nil, ErrActionRefresh
+	}
+	now, err := damageClock(ctx, tx, campaignID, encounter)
+	if err != nil {
+		return nil, err
+	}
+	if err := game.ApplyWardingBond(ctx, tx, campaignID, id, now, sheet); err != nil {
+		return nil, err
+	}
+	conditions, err := srd521.DecodeConditions(stats)
+	if actor != nil {
+		conditions, err = actor.Conditions, nil
+	}
+	if err != nil {
+		return nil, ErrActionRefresh
+	}
+	save, ok := sheet.Saves[ability]
+	if !ok {
+		return nil, ErrActionRefresh
+	}
+	s.Character = true
+	s.Save.Modifier, s.Save.AutoFail = save.Value+bonus, conditions.AutoFailsSave(ability)
+	return s, nil
+}
+
+// hurt is what damage did to one creature.
+type hurt struct {
+	Taken int
+	// Note is the Resistance, Concentration and zero Hit Points that followed.
+	Note              string
+	HPBefore, HPAfter *int
+	Killed            bool
+}
+
+// damageAreaTarget applies one instance of damage, possibly of two types, to a
+// creature or a character. A character takes one type only, since its damage
+// path rolls the Concentration save and the Death Saving Throw failure once
+// per instance.
+func damageAreaTarget(ctx context.Context, tx pgx.Tx, campaignID, id uuid.UUID, character bool, parts []srd521.DamagePart, source string, encounter *combat.Encounter, dice srd521.Dice) (*hurt, error) {
+	h := &hurt{}
+	if len(parts) == 0 {
+		return h, nil
+	}
+	if !character {
+		for _, part := range parts {
+			hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, id, part, encounter)
+			if err != nil {
+				return nil, err
+			}
+			h.Taken += taken
+			h.Note += srd521.ResistanceNote(resisted)
+			h.Killed = hp <= 0
+			if actor := encounterActor(encounter, id); actor != nil {
+				encounter.SetHP(id, hp)
+			}
+		}
+		return h, nil
+	}
+	if len(parts) != 1 {
+		return nil, ErrActionRefresh
+	}
+	var follows *combat.Encounter
+	if actor := encounterActor(encounter, id); actor != nil {
+		follows = encounter
+	}
+	damage, err := damagePlayer(ctx, tx, campaignID, id, parts[0], false, source, follows, dice)
+	if err != nil {
+		return nil, err
+	}
+	before, after := damage.HPBefore, damage.HP
+	h.Taken, h.HPBefore, h.HPAfter = damage.Taken, &before, &after
+	h.Note = srd521.ResistanceNote(damage.Resistance)
+	for _, effect := range damage.Concentration {
+		h.Note += " " + effect.Reason
+	}
+	if damage.ZeroHP != nil {
+		h.Note += " " + damage.ZeroHP.Reason
+		h.Killed = damage.ZeroHP.After.Dead
+	}
+	return h, nil
+}
+
+func damageList(parts []srd521.DamagePart) string {
+	var out []string
+	for _, p := range parts {
+		out = append(out, fmt.Sprintf("%d %s", p.Amount, p.Type))
+	}
+	return strings.Join(out, " and ")
+}
+
+// saveWord words a saving throw's result.
+func saveWord(success bool, ability string) string {
+	if success {
+		return "succeeds on the " + abilityLabel(ability) + " save"
+	}
+	return "fails the " + abilityLabel(ability) + " save"
+}
+
+// confirmCircle commits one Circle spell's effect in the cast's transaction.
+func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, sheet *srd521.CharacterSheet, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
+	plan := prepared.Cohort
+	spell, first := plan.Spell, targets[0]
+	area, hasArea := srd521.AreaSpellByID(spell.ID)
+	result := func(t game.CohortTarget, outcome string) {
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
+	}
+	active := activeEncounter(encounter)
+	// A new concentration ends the caster's earlier zone and Sleep.
+	if active && spell.Concentration > 0 && !srd521.FollowUp(plan.Choice) {
+		encounter.EndSleep()
+		encounter.Zone = nil
+	}
+	dc := 8 + sheet.Proficiency.Value + sheet.Spellcasting.Modifier.Value
+	_, attacks := srd521.AttackSpellByID(spell.ID)
+	switch {
+	case plan.Choice == srd521.CohortShake:
+		if !active || encounter.Sleep == nil {
+			return ErrActionRefresh
+		}
+		target, _ := encounter.EndSleep()
+		name := "The sleeper"
+		if a := encounterActor(encounter, target); a != nil {
+			name = a.Name
+		}
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: target.String(), Target: name, Outcome: "is shaken awake: Sleep ends on it"})
+	case plan.Choice == srd521.CohortDisperse:
+		if active {
+			encounter.Zone = nil
+		}
+		result(first, "A ruled strong wind disperses your Fog Cloud")
+	case spell.ID == srd521.BlurSpell:
+		result(first, "blurs: attack rolls against you have Disadvantage for up to 1 minute, except from an attacker that perceives you with Blindsight or Truesight")
+	case spell.ID == srd521.MistyStepSpell:
+		tp := plan.Teleport
+		if tp == nil {
+			return ErrActionRefresh
+		}
+		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats-'srd521_teleport',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, pc.ID, campaignID); err != nil {
+			return err
+		}
+		outcome := fmt.Sprintf("teleports %d feet to the ruled unoccupied space; no Opportunity Attack is provoked", tp.Distance)
+		if active {
+			if tp.Foe == nil || encounter.Teleport(*tp.Foe) != nil {
+				return ErrActionRefresh
+			}
+			outcome += fmt.Sprintf("; the foe is now %d feet away", *tp.Foe)
+		}
+		result(first, outcome)
+	case spell.ID == srd521.LesserRestoration:
+		var enc *combat.Encounter
+		if encounterActor(encounter, first.Holder) != nil {
+			enc = encounter
+		}
+		ended, err := EndConditionsByEffect(ctx, tx, campaignID, first.Holder, enc, srd521.ConditionEndEvent{Source: "srd-5.2.1:content/spells/lesser-restoration", Conditions: []string{plan.Choice}, InstanceID: first.Instance})
+		if err != nil {
+			return err
+		}
+		if len(ended.Ended) != 1 {
+			return ErrActionRefresh
+		}
+		result(first, fmt.Sprintf("loses one %s condition; every other source and condition stays", plan.Choice))
+	case spell.ID == srd521.BlightSpell && plan.Choice == srd521.CohortPlant:
+		if _, err := tx.Exec(ctx, `UPDATE npcs SET properties=jsonb_set(properties,'{`+game.WitheredKey+`}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND NOT properties ? '`+game.WitheredKey+`'`, fmt.Sprintf(`{"cast_id":%q}`, request.ActionID), first.ID, campaignID); err != nil {
+			return err
+		}
+		result(first, "withers and dies; it makes no saving throw")
+	case spell.ID == srd521.BlightSpell:
+		return confirmBlight(ctx, tx, campaignID, pc, first, encounter, request, r, dc, dice)
+	case attacks:
+		return confirmSpellAttack(ctx, tx, campaignID, pc, sheet, plan, first, encounter, request, r, dice)
+	case spell.ID == srd521.SleepSpell:
+		return confirmSleep(ctx, tx, campaignID, pc, targets, encounter, request, r, dc, dice)
+	case hasArea:
+		return confirmArea(ctx, tx, campaignID, pc, plan, area, encounter, request, r, dc, dice)
+	default:
+		return ErrActionRefresh
+	}
+	return nil
+}
+
+// confirmBlight rolls the Constitution save of one visible creature: a Plant
+// creature fails it automatically.
+func confirmBlight(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, t game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
+	spell, _ := srd521.CohortSpellByID(srd521.BlightSpell)
+	rolls, err := srd521.RollAreaDamage(spell, 0, r.SlotLevel, dice)
+	if err != nil {
+		return err
+	}
+	saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, t.ID, "constitution", "none", dc, encounter)
+	if err != nil || saver.Character || saver.Defense == nil {
+		return cmpErr(err)
+	}
+	saver.Save.AutoFail = saver.Defense.Plant
+	ok, err := saver.Save.Resolve(dice)
+	if err != nil {
+		return err
+	}
+	area, _ := srd521.AreaSpellByID(srd521.BlightSpell)
+	r.Dice, r.Total = rolls[0].Dice, rolls[0].Total
+	amount := area.SaveDamage(rolls[0].Total, ok)
+	parts := []srd521.DamagePart{{Type: rolls[0].Type, Amount: amount}}
+	h, err := damageAreaTarget(ctx, tx, campaignID, t.ID, false, parts, "blight-"+request.ActionID.String(), encounter, dice)
+	if err != nil {
+		return err
+	}
+	word := saveWord(ok, "constitution")
+	if saver.Defense.Plant {
+		word = "is a Plant creature and fails the Constitution save automatically"
+	}
+	r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: fmt.Sprintf("%s: takes %d necrotic damage", word, h.Taken) + h.Note})
+	return nil
+}
+
+func cmpErr(err error) error {
+	if err != nil {
+		return err
+	}
+	return ErrActionRefresh
+}
+
+// spellAttackFacts are what conditions and nearby foes do to the caster's spell
+// attack roll: in an encounter the encounter's own facts, otherwise the
+// caster's saved conditions. A ranged attack within 5 feet of a foe that can
+// act has Disadvantage; outside encounters no foe is known.
+func spellAttackFacts(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, t game.CohortTarget, ranged bool, encounter *combat.Encounter, now int) (srd521.IncomingAttack, []string, error) {
+	var facts srd521.IncomingAttack
+	var sources []string
+	if encounterActor(encounter, t.ID) != nil {
+		var err error
+		if facts, sources, err = encounter.PlayerAttack(); err != nil {
+			return facts, nil, ErrActionRefresh
+		}
+		if ranged {
+			facts.Disadvantage = game.AcidArrowDisadvantage(encounter)
+		}
+	} else {
+		conditions, err := srd521.DecodeConditions(pc.Stats)
+		if err != nil {
+			return facts, nil, ErrActionRefresh
+		}
+		attack, err := srd521.ConditionAttack(srd521.Combatant{ID: pc.ID.String(), Conditions: conditions}, srd521.Combatant{ID: t.ID.String()}, t.Distance <= 5, nil)
+		if err != nil {
+			return facts, nil, ErrActionRefresh
+		}
+		facts.Advantage, facts.Disadvantage, sources = attack.Advantage, attack.Disadvantage, attack.SourceIDs
+	}
+	bless, err := game.BlessCastID(ctx, tx, campaignID, pc.ID, now)
+	facts.AttackerBless = bless
+	return facts, sources, err
+}
+
+// confirmSpellAttack rolls one spell attack cantrip and applies its damage and
+// rider on a hit.
+func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, plan *game.CohortPlan, t game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
+	spell := plan.Spell
+	cantrip, _ := srd521.AttackSpellByID(spell.ID)
+	now, err := damageClock(ctx, tx, campaignID, encounter)
+	if err != nil {
+		return err
+	}
+	actor := encounterActor(encounter, t.ID)
+	var ac, cover int
+	switch {
+	case t.Kind == "object" && t.Object != nil:
+		ac, cover = t.Object.ArmorClass, combat.Space{Cover: t.Object.Cover}.CoverBonus()
+	case t.Kind == "creature" && t.Defense != nil:
+		ac, cover = t.Defense.ArmorClass, combat.Space{Cover: t.Cover}.CoverBonus()
+		if actor != nil {
+			cover = encounter.Space.CoverBonus()
+			if encounter.Bandit != nil {
+				m, _, err := encounter.Bandit.Record()
+				if err != nil {
+					return ErrActionRefresh
+				}
+				ac = m.AC
+			}
+			if encounter.Beast != nil {
+				m, err := encounter.Beast.Pinned()
+				if err != nil {
+					return ErrActionRefresh
+				}
+				ac = m.AC
+			}
+		}
+		faith, err := game.ReadFaithEffect(ctx, tx, campaignID, t.ID, now)
+		if err != nil {
+			return err
+		}
+		if faith != nil {
+			ac += 2
+		}
+	default:
+		return ErrActionRefresh
+	}
+	facts, sources, err := spellAttackFacts(ctx, tx, campaignID, pc, t, cantrip.Ranged, encounter, now)
+	if err != nil {
+		return err
+	}
+	attack, err := srd521.ResolveSpellAttack(sheet, spell, plan.Level, ac+cover, facts, dice)
+	if err != nil {
+		return err
+	}
+	attack.SourceIDs = append(attack.SourceIDs, sources...)
+	r.Dice, r.Total = attack.DamageDice, attack.Damage
+	outcome := fmt.Sprintf("%s (d20 %d, total %d)", attack.Outcome, attack.Die, attack.Total)
+	if note := attack.RollNote(); note != "" {
+		outcome += " " + note
+	}
+	if attack.Outcome == "miss" {
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome + ": no damage and no rider"})
+		return nil
+	}
+	if t.Kind == "object" {
+		outcome += fmt.Sprintf(": takes %d %s damage", attack.Damage, cantrip.Type)
+		if spell.ID == srd521.FireBoltSpell {
+			ignited, err := ignite(ctx, tx, campaignID, request, []game.CohortTarget{t})
+			if err != nil {
+				return err
+			}
+			if len(ignited) > 0 {
+				outcome += "; it starts burning"
+			} else {
+				outcome += "; it does not start burning"
+			}
+		}
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
+		return nil
+	}
+	h, err := damageAreaTarget(ctx, tx, campaignID, t.ID, false, []srd521.DamagePart{{Type: cantrip.Type, Amount: attack.Damage}}, "spell-"+request.ActionID.String(), encounter, dice)
+	if err != nil {
+		return err
+	}
+	outcome += fmt.Sprintf(": takes %d %s damage", h.Taken, cantrip.Type) + h.Note
+	switch spell.ID {
+	case srd521.RayOfFrostSpell:
+		if actor != nil {
+			encounter.Slow(t.ID, pc.ID, srd521.RayOfFrostSlowFeet)
+			outcome += "; its Speed is reduced by 10 feet until the start of your next turn"
+		} else {
+			outcome += "; its Speed is reduced by 10 feet until the start of your next turn (no turn order is tracked outside encounters)"
+		}
+	case srd521.ShockingGraspSpell:
+		if actor != nil {
+			encounter.DenyOpportunity(t.ID)
+		}
+		outcome += "; it can't make Opportunity Attacks until the start of its next turn"
+	}
+	r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
+	return nil
+}
+
+// ignite sets each flammable, unworn and uncarried object burning, once, and
+// returns those that started.
+func ignite(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, request PreparedAction, objects []game.CohortTarget) ([]game.CohortTarget, error) {
+	var started []game.CohortTarget
+	for _, o := range objects {
+		if !o.Object.Ignites() || o.Burning {
+			continue
+		}
+		tag, err := tx.Exec(ctx, `UPDATE npcs SET properties=jsonb_set(properties,'{`+game.BurningKey+`}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND NOT properties ? '`+game.BurningKey+`'`, fmt.Sprintf(`{"cast_id":%q}`, request.ActionID), o.ID, campaignID)
+		if err != nil {
+			return nil, err
+		}
+		if tag.RowsAffected() == 1 {
+			started = append(started, o)
+		}
+	}
+	return started, nil
+}
+
+// confirmArea resolves an area spell whose creatures save: one damage roll for
+// all of them, then each one's save.
+func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, area srd521.AreaSpell, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
+	spell, ruled := plan.Spell, plan.Area
+	if ruled == nil {
+		return ErrActionRefresh
+	}
+	var rolls []srd521.DamageRoll
+	if len(area.Damage) > 0 {
+		var err error
+		if rolls, err = srd521.RollAreaDamage(spell, plan.Level, r.SlotLevel, dice); err != nil {
+			return err
+		}
+		for _, roll := range rolls {
+			r.Dice = append(r.Dice, roll.Dice...)
+			r.Total += roll.Total
+		}
+	}
+	castSaved := []uuid.UUID{}
+	if area.Ability != "" && len(rolls) > 0 {
+		for _, t := range ruled.Creatures {
+			saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, t.ID, area.Ability, t.Cover, dc, encounter)
+			if err != nil {
+				return err
+			}
+			ok, err := saver.Save.Resolve(dice)
+			if err != nil {
+				return err
+			}
+			var parts []srd521.DamagePart
+			for _, roll := range rolls {
+				if amount := area.SaveDamage(roll.Total, ok); amount > 0 {
+					parts = append(parts, srd521.DamagePart{Type: roll.Type, Amount: amount})
+				}
+			}
+			h, err := damageAreaTarget(ctx, tx, campaignID, t.ID, saver.Character, parts, "area-"+request.ActionID.String(), encounter, dice)
+			if err != nil {
+				return err
+			}
+			castSaved = append(castSaved, t.ID)
+			outcome := saveWord(ok, area.Ability)
+			if len(parts) == 0 {
+				outcome += ": no damage"
+			} else {
+				outcome += fmt.Sprintf(": takes %s damage", damageList(parts))
+			}
+			outcome += h.Note
+			entry := srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome, HPBefore: h.HPBefore, HPAfter: h.HPAfter}
+			if spell.ID == srd521.ConeOfColdSpell && h.Killed {
+				if err := freeze(ctx, tx, campaignID, t.ID, saver.Character, request); err != nil {
+					return err
+				}
+				entry.Outcome += "; it becomes a frozen statue until it thaws"
+			}
+			r.Results = append(r.Results, entry)
+		}
+	}
+	if area.Ignites {
+		started, err := ignite(ctx, tx, campaignID, request, ruled.Objects)
+		if err != nil {
+			return err
+		}
+		for _, o := range started {
+			r.Results = append(r.Results, srd521.CohortResult{TargetID: o.ID.String(), Target: o.Name, Outcome: "starts burning"})
+		}
+	}
+	switch spell.ID {
+	case srd521.FogCloudSpell:
+		r.Results = append(r.Results, srd521.CohortResult{Target: "Fog Cloud", Outcome: fmt.Sprintf("a Heavily Obscured %d-foot-radius Sphere of fog fills the ruled area for up to 1 hour or until a strong wind disperses it; ruled in it: %s", *ruled.Ruling.Size, ruled.Names())})
+	case srd521.SleetStormSpell:
+		doused, err := douse(ctx, tx, campaignID, ruled)
+		if err != nil {
+			return err
+		}
+		outcome := "Heavily Obscured, Difficult Terrain sleet fills the ruled Cylinder; a creature that enters first on a turn or starts its turn there saves or falls Prone and loses Concentration"
+		if doused > 0 {
+			outcome += fmt.Sprintf("; %d exposed flames are doused", doused)
+		}
+		r.Results = append(r.Results, srd521.CohortResult{Target: "Sleet Storm", Outcome: outcome})
+	case srd521.InsectPlagueSpell:
+		r.Results = append(r.Results, srd521.CohortResult{Target: "Insect Plague", Outcome: "locusts fill the ruled Sphere, Lightly Obscured and Difficult Terrain, for up to 10 minutes"})
+	case srd521.IceStormSpell:
+		r.Results = append(r.Results, srd521.CohortResult{Target: "Ice Storm", Outcome: "the hailstones make the ruled Cylinder Difficult Terrain until the end of your next turn"})
+	}
+	if !activeEncounter(encounter) {
+		return nil
+	}
+	members := ruledMembers(encounter, ruled.Ruling)
+	switch {
+	case srd521.ZoneSpell(spell.ID):
+		zone := &combat.SpellZone{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, Slot: r.SlotLevel, Members: members, Saved: map[string]string{}}
+		if spell.ID == srd521.InsectPlagueSpell {
+			// The appearance save counts as these creatures' save for the turn.
+			for _, id := range castSaved {
+				zone.Saved[id.String()] = turnKey(encounter)
+			}
+		}
+		encounter.Zone = zone
+	case spell.ID == srd521.IceStormSpell:
+		encounter.Hail = &combat.SpellHail{CasterID: pc.ID, Members: members, Round: encounter.Round, Turn: encounter.Turn}
+	}
+	return nil
+}
+
+// ruledMembers are the ruled creatures that are actors of the encounter.
+func ruledMembers(encounter *combat.Encounter, ruling game.AreaRuling) []uuid.UUID {
+	members := []uuid.UUID{}
+	for _, a := range encounter.Actors {
+		if slices.Contains(ruling.Creatures, a.ID) {
+			members = append(members, a.ID)
+		}
+	}
+	return members
+}
+
+func turnKey(e *combat.Encounter) string { return fmt.Sprintf("%d-%d", e.Round, e.Turn) }
+
+// freeze marks the remains of a creature Cone of Cold killed as a frozen
+// statue. A character that is only at 0 Hit Points is not one.
+func freeze(ctx context.Context, tx pgx.Tx, campaignID, id uuid.UUID, character bool, request PreparedAction) error {
+	marker := fmt.Sprintf(`{"cast_id":%q}`, request.ActionID)
+	if character {
+		_, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{`+game.StatueKey+`}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, marker, id, campaignID)
+		return err
+	}
+	_, err := tx.Exec(ctx, `UPDATE npcs SET properties=jsonb_set(properties,'{`+game.StatueKey+`}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND NOT alive`, marker, id, campaignID)
+	return err
+}
+
+// douse puts out the burning objects Sleet Storm's ruling names.
+func douse(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, ruled *game.CohortArea) (int, error) {
+	count := 0
+	for _, o := range ruled.Objects {
+		tag, err := tx.Exec(ctx, `UPDATE npcs SET properties=properties-'`+game.BurningKey+`',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND properties ? '`+game.BurningKey+`'`, o.ID, campaignID)
+		if err != nil {
+			return 0, err
+		}
+		count += int(tag.RowsAffected())
+	}
+	return count, nil
+}
+
+// confirmSleep rolls each chosen creature's Wisdom save. Creatures that don't
+// sleep, or are immune to Exhaustion, succeed without rolling.
+func confirmSleep(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
+	if !activeEncounter(encounter) {
+		return ErrActionRefresh
+	}
+	for _, t := range targets {
+		if t.Kind != "creature" || encounterActor(encounter, t.ID) == nil {
+			return ErrActionRefresh
+		}
+		saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, t.ID, "wisdom", "none", dc, encounter)
+		if err != nil || saver.Defense == nil {
+			return cmpErr(err)
+		}
+		if !saver.Defense.Sleeps || saver.Defense.ExhaustionImmune {
+			saver.Save.AutoSucceed = true
+		}
+		ok, err := saver.Save.Resolve(dice)
+		if err != nil {
+			return err
+		}
+		if ok {
+			word := saveWord(true, "wisdom")
+			if saver.Save.AutoSucceed {
+				word = "doesn't sleep or is immune to Exhaustion and succeeds automatically"
+			}
+			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: word})
+			continue
+		}
+		if err := encounter.StartSleep(t.ID, combat.SleepEffect{CastID: request.ActionID.String(), CasterID: pc.ID, DC: dc}); err != nil {
+			return ErrActionRefresh
+		}
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: saveWord(false, "wisdom") + ": Incapacitated until the end of its next turn, then it saves again"})
+	}
+	return nil
+}

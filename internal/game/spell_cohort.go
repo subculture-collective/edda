@@ -52,6 +52,15 @@ type CohortTarget struct {
 	// Raw is the stored row the offer depends on, for the revision.
 	Raw       []byte
 	UpdatedAt time.Time
+	// Cover is the cover an area's origin has against this creature.
+	Cover string
+	// Defense is a creature's trusted Armor Class and save facts, read only
+	// by the spells that need them. Object holds an object's facts.
+	Defense *SpellDefense
+	Object  *ObjectFacts
+	Burning bool
+	// Instance is the condition instance a Lesser Restoration target names.
+	Instance string
 }
 
 // CohortFinding is one sensed or located fact, disclosed only on confirmation.
@@ -109,6 +118,10 @@ type CohortPlan struct {
 	Holding    *CoinHolding
 	// Material is the owned costly component the cast consumes.
 	Material *CohortMaterial
+	// Area is the ruled area of an area spell, and Teleport Misty Step's
+	// destination.
+	Area     *CohortArea
+	Teleport *Teleport
 }
 
 // CohortMaterial is one owned item recorded as a costly component.
@@ -296,7 +309,7 @@ func readCohortCharacters(ctx context.Context, database statedb.DBTX, campaign d
 		if !ok || !needs.allows(f) {
 			continue
 		}
-		t.Distance = *f.Distance
+		t.Distance, t.Cover = *f.Distance, f.Cover
 		out = append(out, t)
 	}
 	return out, rows.Err()
@@ -327,7 +340,7 @@ func readCohortCreatures(ctx context.Context, database statedb.DBTX, campaign do
 		if !ok || !needs.allows(f) || f.MaxHP < t.HP {
 			continue
 		}
-		t.Distance, t.MaxHP, t.DexSave = *f.Distance, f.MaxHP, f.DexSave
+		t.Distance, t.MaxHP, t.DexSave, t.Cover = *f.Distance, f.MaxHP, f.DexSave, f.Cover
 		out = append(out, t)
 	}
 	return out, rows.Err()
@@ -565,8 +578,13 @@ func LocateResult(search srd521.LocateSearch, objects []LocatedObject) (LocatedO
 
 const cohortUnavailableEncounter = "This spell is available outside encounters only."
 
-// cohortEncounterSpells can be cast during the two-actor encounter.
-var cohortEncounterSpells = []string{srd521.SacredFlameSpell, srd521.MassHealingWord, srd521.CureWoundsSpell}
+// cohortEncounterSpells can be cast during the two-actor encounter. Fog Cloud
+// can't: its obscurement is recorded, but no sight rule reads it. Its
+// dispersal can still be chosen.
+var cohortEncounterSpells = []string{srd521.SacredFlameSpell, srd521.MassHealingWord, srd521.CureWoundsSpell,
+	srd521.AcidSplashSpell, srd521.BlightSpell, srd521.BlurSpell, srd521.BurningHandsSpell, srd521.ConeOfColdSpell, srd521.FireBoltSpell,
+	srd521.FireballSpell, srd521.IceStormSpell, srd521.InsectPlagueSpell, srd521.LesserRestoration, srd521.LightningBoltSpell,
+	srd521.MistyStepSpell, srd521.RayOfFrostSpell, srd521.ShockingGraspSpell, srd521.SleepSpell, srd521.SleetStormSpell}
 
 // applyCohortEncounter limits a cohort cast inside an active encounter: Sacred
 // Flame targets its other creature, Mass Healing Word only the caster, and Cure
@@ -574,12 +592,19 @@ var cohortEncounterSpells = []string{srd521.SacredFlameSpell, srd521.MassHealing
 // current distance.
 func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc domain.PlayerCharacter) {
 	p, plan := result.Preview, result.Cohort
-	if !slices.Contains(cohortEncounterSpells, plan.Spell.ID) {
+	if !slices.Contains(cohortEncounterSpells, plan.Spell.ID) && plan.Choice != srd521.CohortDisperse {
 		p.Available, p.Reason = false, cohortUnavailableEncounter
+		return
+	}
+	if reason := circleEncounterLimit(plan, encounter, pc); reason != "" {
+		p.Available, p.Reason = false, reason
 		return
 	}
 	plan.Targets = slices.DeleteFunc(plan.Targets, func(t CohortTarget) bool {
 		other := slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool { return !a.Player && a.ID == t.ID })
+		if srd521.IsCircleSpell(plan.Spell.ID) {
+			return circleExcluded(plan, encounter, pc, t, other)
+		}
 		switch plan.Spell.ID {
 		case srd521.MassHealingWord:
 			return t.ID != pc.ID
@@ -617,6 +642,23 @@ var cohortRules = map[string]string{
 	srd521.AuraOfLifeSpell:     "30-foot Emanation from you, concentration up to 10 minutes: you and allies in it have Resistance to Necrotic damage and their Hit Point maximums can't be reduced. An ally that starts its turn with 0 Hit Points in it regains 1. Fixture restriction: allies are your own characters.",
 	srd521.DeathWardSpell:      "A creature you touch, for 8 hours: the first time it would drop to 0 Hit Points it drops to 1 instead, or an effect that would kill it without damage is negated. Either ends the spell. Fixture restriction: yourself and your own characters.",
 	srd521.MassCureWoundsSpell: "Up to six creatures in a 30-foot Sphere centred on a point you can see within 60 feet regain one shared roll of 5d8 + Wisdom, plus 1d8 for each slot level above 5.",
+	srd521.AcidSplashSpell:     "Each creature in a 5-foot-radius Sphere at a ruled point within 60 feet makes a Dexterity saving throw or takes 1d6 Acid damage, one more die at total levels 5, 11 and 17. A success takes nothing.",
+	srd521.BurningHandsSpell:   "Each creature in a 15-foot Cone from you makes a Dexterity saving throw, taking 3d6 Fire damage, or half on a success; +1d6 for each slot level above 1. Unworn, uncarried flammable objects in the Cone start burning.",
+	srd521.FireBoltSpell:       "A ranged spell attack against a creature or an object within 120 feet: 1d10 Fire damage, one more die at total levels 5, 11 and 17. A flammable object hit that isn't worn or carried starts burning. Disadvantage within 5 feet of a foe.",
+	srd521.FireballSpell:       "Each creature in a 20-foot-radius Sphere at a ruled point within 150 feet makes a Dexterity saving throw, taking 8d6 Fire damage, or half on a success; +1d6 for each slot level above 3. Unworn, uncarried flammable objects there start burning.",
+	srd521.BlightSpell:         "A creature you can see within 30 feet makes a Constitution saving throw, taking 8d8 Necrotic damage, or half on a success; a Plant creature fails automatically. +1d8 for each slot level above 4. Or a nonmagical plant that isn't a creature withers with no save.",
+	srd521.FogCloudSpell:       "A Heavily Obscured Sphere of fog, 20-foot radius and 20 feet more for each slot level above 1, at a ruled point within 120 feet; concentration up to 1 hour. A ruled strong wind disperses it. Its obscurement is recorded, not yet read by sight rules, so it is cast outside encounters only.",
+	srd521.RayOfFrostSpell:     "A ranged spell attack within 60 feet: 1d8 Cold damage, one more die at total levels 5, 11 and 17, and the target's Speed drops 10 feet until the start of your next turn. Disadvantage within 5 feet of a foe.",
+	srd521.SleetStormSpell:     "A 20-foot-radius, 40-foot-high Cylinder of sleet at a ruled point within 150 feet, Heavily Obscured and Difficult Terrain; concentration up to 1 minute. A creature that enters it for the first time on a turn or starts its turn there makes a Dexterity saving throw or is knocked Prone and loses Concentration. Ruled-in flames are doused.",
+	srd521.IceStormSpell:       "Each creature in a 20-foot-radius Cylinder at a ruled point within 300 feet makes a Dexterity saving throw, taking 2d10 Bludgeoning and 4d6 Cold damage, or half of each on a success; +1d10 Bludgeoning for each slot level above 4. The ground there is Difficult Terrain until the end of your next turn. Creatures only.",
+	srd521.ConeOfColdSpell:     "Each creature in a 60-foot Cone from you makes a Constitution saving throw, taking 8d8 Cold damage, or half on a success; +1d8 for each slot level above 5. A creature it kills becomes a frozen statue until it thaws.",
+	srd521.MistyStepSpell:      "A Bonus Action: teleport up to 30 feet to a ruled unoccupied space you can see. It provokes no Opportunity Attack.",
+	srd521.ShockingGraspSpell:  "A melee spell attack against a creature you touch: 1d8 Lightning damage, one more die at total levels 5, 11 and 17, and it can't make Opportunity Attacks until the start of its next turn.",
+	srd521.SleepSpell:          "Creatures you choose in a 5-foot-radius Sphere at a ruled point within 60 feet make a Wisdom saving throw or are Incapacitated until the end of their next turn, then save again or fall Unconscious for up to 1 minute; concentration. Damage, or an action to shake one awake, ends it on that creature. Creatures that don't sleep or are immune to Exhaustion succeed. Encounter only.",
+	srd521.BlurSpell:           "Self, concentration up to 1 minute: attack rolls against you have Disadvantage unless the attacker perceives you with Blindsight or Truesight.",
+	srd521.InsectPlagueSpell:   "A 20-foot-radius Sphere of locusts at a ruled point within 300 feet, Lightly Obscured and Difficult Terrain; concentration up to 10 minutes. Each creature in it makes a Constitution saving throw, taking 4d10 Piercing damage, or half on a success; +1d10 for each slot level above 5. A creature also saves when it enters first on a turn or ends its turn there, once per turn.",
+	srd521.LightningBoltSpell:  "Each creature in a 100-foot-long, 5-foot-wide Line from you makes a Dexterity saving throw, taking 8d6 Lightning damage, or half on a success; +1d6 for each slot level above 3.",
+	srd521.LesserRestoration:   "A Bonus Action: a creature you touch loses one chosen Blinded, Deafened, Paralyzed or Poisoned instance. Other sources of the same or other conditions stay. Fixture restriction: yourself and your own characters.",
 	srd521.GreaterRestoration:  "A creature you touch loses one chosen effect. Offered here: the Charmed condition from every source, or one reduction to its Hit Point maximum, which heals nothing. Fixture restriction: yourself and your own characters. Consumes diamond dust worth 100+ GP.",
 }
 
@@ -698,6 +740,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	// blocked names a missing prerequisite other than a target.
 	blocked := ""
 	switch {
+	case srd521.IsCircleSpell(spell.ID):
+		blocked, err = prepareCircle(ctx, database, campaign, pc, plan, casting, intent.SlotLevel, rangeFeet, now, lock)
 	case choice == srd521.CohortEnd:
 		plan.Targets = []CohortTarget{self}
 		if bond := casting.SpellCohort.Bond; bond == nil || bond.ExpiresAt <= now {
@@ -906,7 +950,12 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		case "remains":
 			label += " (remains; touch)"
 		case "object":
-			label += " (seen object)"
+			label += " (object)"
+			if spell.ID == srd521.LocateObjectSpell {
+				label = t.Name + " (seen object)"
+			}
+		case "plant":
+			label += " (nonmagical plant)"
 		}
 		label += t.Detail
 		if spell.ID == srd521.RevivifySpell && t.Kind == "character" {
@@ -931,7 +980,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if spell.ID == srd521.WardingBondSpell {
 		worn = []bool{blocked == ""}
 	}
-	encoded, err := json.Marshal([]any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, now})
+	encoded, err := json.Marshal([]any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.Teleport, now})
 	if err != nil {
 		return nil, err
 	}
@@ -944,8 +993,11 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			preview.Reason = "This option spends no slot."
 			return result, nil
 		}
-		if choice == srd521.CohortEnd {
+		switch choice {
+		case srd521.CohortEnd:
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
+		case srd521.CohortShake:
+			preview.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}
 		}
 		preview.Available, preview.Reason = blocked == "", blocked
 		return result, nil

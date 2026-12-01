@@ -209,6 +209,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	}
 	startedActive := encounter != nil && encounter.Status == "active"
 	raging := encounter != nil && encounter.PlayerRage() != nil
+	// A zone, Sleep or hail follows the caster's Concentration and rulings.
+	if startedActive && request.Intent.Kind != combat.EncounterStart {
+		if err := emanation.syncAreas(ctx, encounter); err != nil {
+			return nil, err
+		}
+	}
 	// The caster's own step moves the Emanation with it.
 	if encounter != nil && (request.Intent.Kind == combat.EncounterMove || request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat) {
 		if err := emanation.stepped(ctx, encounter, srd521.TriggerEmanationMoved); err != nil {
@@ -913,6 +919,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err := emanation.refresh(ctx, encounter); err != nil {
 			return nil, err
 		}
+		if err := emanation.syncAreas(ctx, encounter); err != nil {
+			return nil, err
+		}
 		npcReceipts, concentrationReceipts, err := resolveEncounterNPC(ctx, tx, campaignID, encounter, dice, &concentrationAfter, emanation, resume)
 		if err != nil {
 			return nil, err
@@ -1026,6 +1035,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err := emanation.refresh(ctx, encounter); err != nil {
 			return nil, err
 		}
+		if err := emanation.syncAreas(ctx, encounter); err != nil {
+			return nil, err
+		}
+		if len(emanation.areaSaves) > 0 {
+			payload["spell_area_saves"] = emanation.areaSaves
+		}
+		narrative += emanation.areaNarrative()
 		if len(emanation.saves) > 0 {
 			payload["emanation_saves"] = emanation.saves
 		}

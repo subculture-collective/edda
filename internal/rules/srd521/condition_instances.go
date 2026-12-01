@@ -39,6 +39,7 @@ const trustedSourcePrefix = "srd-5.2.1:"
 var sourceBound = map[string]bool{ConditionCharmed: true, ConditionFrightened: true, ConditionGrappled: true}
 
 var instanceConditions = map[string]bool{
+	ConditionIncapacitated: true, ConditionUnconscious: true,
 	ConditionBlinded: true, ConditionCharmed: true, ConditionDeafened: true, ConditionFrightened: true,
 	ConditionGrappled: true, ConditionInvisible: true, ConditionParalyzed: true, ConditionPoisoned: true, ConditionRestrained: true, ConditionStunned: true,
 }
@@ -277,7 +278,7 @@ func ConditionAttack(attacker, target Combatant, within bool, sees func(observer
 	case t.Prone:
 		add(false, TargetProneBeyond, "prone")
 	}
-	if t.Unconscious {
+	if t.IsUnconscious() {
 		add(true, TargetUnconscious, "unconscious")
 		if within {
 			f.CriticalOnHit = "target is Unconscious within 5 feet"
@@ -404,7 +405,13 @@ func GrappleEndings(held Conditions, grappler func(id string) (Conditions, int, 
 type ConditionEndEvent struct {
 	Source     string
 	Conditions []string
+	// InstanceID names the one instance an effect that ends only one, such as
+	// Lesser Restoration, ends.
+	InstanceID string
 }
+
+// endsOneInstance lists the effects that end exactly one named instance.
+var endsOneInstance = map[string]bool{prefix + "spells/lesser-restoration": true}
 
 // endingEffects lists each trusted effect and the conditions it may end. A
 // source outside this list, or a condition it does not name, is refused.
@@ -412,6 +419,7 @@ var endingEffects = map[string][]string{
 	prefix + "spells/power-word-heal": {ConditionCharmed, ConditionFrightened, ConditionParalyzed, ConditionPoisoned, ConditionStunned},
 	// Greater Restoration also ends Petrified, which Edda can't hold yet.
 	prefix + "spells/greater-restoration": {ConditionCharmed},
+	prefix + "spells/lesser-restoration":  {ConditionBlinded, ConditionDeafened, ConditionParalyzed, ConditionPoisoned},
 }
 
 // ConditionEndReceipt records which instances a trusted effect ended.
@@ -444,7 +452,15 @@ func ResolveConditionEnd(before Conditions, event ConditionEndEvent) (*Condition
 			return nil, fmt.Errorf("this effect does not end the %s condition", name)
 		}
 	}
-	after, ended := before.Without(func(i ConditionInstance) bool { return slices.Contains(event.Conditions, i.Condition) })
+	if one := endsOneInstance[event.Source]; one != (event.InstanceID != "") || (one && len(event.Conditions) != 1) {
+		return nil, fmt.Errorf("this effect needs exactly the instance it can end")
+	}
+	after, ended := before.Without(func(i ConditionInstance) bool {
+		return slices.Contains(event.Conditions, i.Condition) && (event.InstanceID == "" || i.ID == event.InstanceID)
+	})
+	if event.InstanceID != "" && len(ended) != 1 {
+		return nil, fmt.Errorf("that condition instance is not there")
+	}
 	r := &ConditionEndReceipt{RulesVersion: "srd-5.2.1", Source: event.Source, Ended: ended, Before: before.Clone(), After: after, SourceIDs: []string{event.Source}}
 	for _, name := range event.Conditions {
 		r.SourceIDs = append(r.SourceIDs, prefix+"rules-glossary/"+name)

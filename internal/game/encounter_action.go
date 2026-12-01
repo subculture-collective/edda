@@ -335,6 +335,10 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	}
 	if active && result.IsCohortCast() && p.Available {
 		applyCohortEncounter(result, encounter, pc)
+	} else if !active && result.IsCohortCast() && p.Available && (result.Cohort.Spell.ID == srd521.SleepSpell) {
+		// Sleep's two saves and its end are turn-based, which only the
+		// encounter tracks.
+		p.Available, p.Reason = false, "Sleep resolves in the two-actor encounter only."
 	}
 	if active && intent.Kind == srd521.ConsumableUse {
 		result.HealingTargets = nil

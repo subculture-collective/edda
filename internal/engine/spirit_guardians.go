@@ -190,7 +190,10 @@ type emanationRun struct {
 	campaignID, actionID uuid.UUID
 	dice                 srd521.Dice
 
-	saves         []*srd521.EmanationReceipt
+	saves []*srd521.EmanationReceipt
+	// areaSaves and areaNotes are what a Circle zone or Sleep forced.
+	areaSaves     []*srd521.AreaSaveReceipt
+	areaNotes     []string
 	speeds        []*srd521.SpeedReceipt
 	concentration []*srd521.EffectReceipt
 	// halved names the cast that halved the active creature's Speed at some
@@ -282,9 +285,12 @@ func (r *emanationRun) endTurn(ctx context.Context, encounter *combat.Encounter)
 			}
 		}
 	}
+	if err := r.areaTurnEnd(ctx, encounter); err != nil {
+		return err
+	}
 	encounter.Advance()
 	r.halved = ""
-	return nil
+	return r.areaTurnStart(ctx, encounter)
 }
 
 func (r *emanationRun) noteSpeed(encounter *combat.Encounter) {

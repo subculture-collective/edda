@@ -56,6 +56,12 @@ type EncounterActor struct {
 	Size string `json:"size,omitempty"`
 	// Rage is the player's active Rage.
 	Rage *srd521.RageState `json:"rage,omitempty"`
+	// SlowedFeet is the Speed a Ray of Frost took, until the start of
+	// SlowedBy's next turn. NoOpportunity is Shocking Grasp's rider, which
+	// ends at the start of the actor's own next turn.
+	SlowedFeet    int       `json:"slowed_feet,omitempty"`
+	SlowedBy      uuid.UUID `json:"slowed_by,omitempty"`
+	NoOpportunity bool      `json:"no_opportunity,omitempty"`
 	// Conditions holds the actor's Prone, Incapacitated and Unconscious state
 	// and its source-bound condition instances, under the same JSON keys as
 	// stats.srd521_conditions. Standing from Prone costs half its speed.
@@ -117,6 +123,10 @@ type Encounter struct {
 	Sapped *uuid.UUID `json:"sapped,omitempty"`
 	// RageEnded says why the player's last Rage ended.
 	RageEnded string `json:"rage_ended,omitempty"`
+	// Zone, Hail and Sleep are the caster's live Circle spell effects.
+	Zone  *SpellZone   `json:"zone,omitempty"`
+	Hail  *SpellHail   `json:"hail,omitempty"`
+	Sleep *SleepEffect `json:"sleep,omitempty"`
 
 	// clock and clockRound are set by SetClock and never saved.
 	clock, clockRound int
@@ -321,6 +331,7 @@ func (e *Encounter) Advance() {
 		e.Round++
 	}
 	e.EndGrapples()
+	e.clearTurnStart()
 	e.ResetBudget()
 	e.standNPC()
 	// Dodge and a player's Sap last until the start of the actor's next turn.
@@ -672,6 +683,9 @@ func (e *Encounter) moveCost() (int, error) {
 	if e.Active().Prone {
 		cost += 5
 	}
+	if e.Difficult(e.Active().ID) {
+		cost += 5
+	}
 	if e.dragging() {
 		extra, err := srd521.GrappleDragExtra(e.Active().Size, e.other().Size)
 		if err != nil {
@@ -702,8 +716,9 @@ func actorSpeed(actor EncounterActor) int {
 	if actor.Effects().SpeedZero {
 		return 0
 	}
+	speed := 30
 	if actor.Speed > 0 {
-		return actor.Speed
+		speed = actor.Speed
 	}
-	return 30
+	return max(0, speed-actor.SlowedFeet)
 }
