@@ -143,6 +143,10 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		if target.AttackerBless, err = rollBlessCast(ctx, tx, campaignID, npc.ID, encounter); err != nil {
 			return nil, nil, err
 		}
+		// A Sap hit gives only the NPC's next attack roll Disadvantage.
+		if sap := encounter.TakeSap(npc.ID); sap != "" {
+			target.Disadvantage = append(target.Disadvantage, sap)
+		}
 		var attack *srd521.AttackReceipt
 		switch {
 		case encounter.Bandit != nil:
@@ -153,7 +157,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			if err != nil {
 				return nil, nil, ErrActionRefresh
 			}
-			attack, err = srd521.ResolveBeastAttack(*encounter.Beast, srd521.BeastAttack{ActionID: id, ArmorClass: ac, Advantage: advantage, TargetProne: player.Prone, CriticalOnHit: target.CriticalOnHit, AttackerBless: target.AttackerBless}, dice)
+			attack, err = srd521.ResolveBeastAttack(*encounter.Beast, srd521.BeastAttack{ActionID: id, ArmorClass: ac, Advantage: advantage, Disadvantage: target.Disadvantage, TargetProne: player.Prone, CriticalOnHit: target.CriticalOnHit, AttackerBless: target.AttackerBless}, dice)
 		default:
 			attack, err = srd521.ResolveFixtureUnarmedAgainst(ac, target, dice)
 		}
@@ -162,6 +166,14 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		}
 		attack.TargetID = player.ID.String()
 		attack.Target = player.Name
+		for _, reason := range attack.Disadvantage {
+			switch reason {
+			case srd521.SapDisadvantage:
+				attack.SourceIDs = append(attack.SourceIDs, srd521.SapSource)
+			case combat.DodgeDisadvantage:
+				attack.SourceIDs = append(attack.SourceIDs, combat.DodgeSource)
+			}
+		}
 		if attack.Condition == "prone-applied" {
 			player.Prone = true
 		}

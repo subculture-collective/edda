@@ -46,6 +46,8 @@ type AttackReceipt struct {
 	Resistance *ResistanceReceipt `json:"resistance,omitempty"`
 	// ZeroHP records what this attack's damage did at or to 0 HP.
 	ZeroHP *ZeroHPReceipt `json:"zero_hp,omitempty"`
+	// Mastery records the weapon's mastery property, when the attacker uses one.
+	Mastery *MasteryReceipt `json:"mastery,omitempty"`
 }
 
 // IncomingAttack lists the durable target facts that change an attack against

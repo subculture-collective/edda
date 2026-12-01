@@ -177,10 +177,13 @@ func (p BeastProfile) Record() (Monster, []MonsterAction, error) {
 // BeastAttack names one pinned attack resolution. Advantage lists the durable
 // encounter facts that grant it; TargetProne is the target's saved condition.
 type BeastAttack struct {
-	ActionID    string
-	ArmorClass  int
-	Advantage   []string
-	TargetProne bool
+	ActionID   string
+	ArmorClass int
+	Advantage  []string
+	// Disadvantage names the durable facts that give the attack Disadvantage,
+	// such as Sap or a target that is Dodging.
+	Disadvantage []string
+	TargetProne  bool
 	// CriticalOnHit names the target fact that makes a hit a Critical Hit.
 	CriticalOnHit string
 	// AttackerBless names the live Bless cast on the Beast.
@@ -206,7 +209,7 @@ func ResolveBeastAttack(p BeastProfile, attack BeastAttack, dice Dice) (*AttackR
 	}
 	source := "animals/" + strings.TrimPrefix(m.ID, prefix+"animals/")
 	w := a.Attack
-	r, err := resolveAttackRoll("srd-5.2.1", a.Name, derived(term(m.Name+" attack", w.Bonus, source)), w.Damage.Modifier, w.Damage.Sides, w.DamageType, attack.ArmorClass, IncomingAttack{Advantage: attack.Advantage, CriticalOnHit: attack.CriticalOnHit, AttackerBless: attack.AttackerBless}, dice)
+	r, err := resolveAttackRoll("srd-5.2.1", a.Name, derived(term(m.Name+" attack", w.Bonus, source)), w.Damage.Modifier, w.Damage.Sides, w.DamageType, attack.ArmorClass, IncomingAttack{Advantage: attack.Advantage, Disadvantage: attack.Disadvantage, CriticalOnHit: attack.CriticalOnHit, AttackerBless: attack.AttackerBless}, dice)
 	if err != nil {
 		return nil, err
 	}

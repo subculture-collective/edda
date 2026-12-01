@@ -217,7 +217,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				base = ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "wisdom"}
 			}
 		}
-	case srd521.ActionSurge, combat.EncounterEndTurn, combat.EncounterMove, combat.EncounterDash, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline:
+	case srd521.ActionSurge, combat.EncounterEndTurn, combat.EncounterMove, combat.EncounterDash, combat.EncounterDodge, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline:
 		base = ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "strength"}
 	}
 	// A player at 0 HP can still end its encounter turn, or decline a pending
@@ -253,7 +253,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if err != nil {
 		return nil, err
 	}
-	if intent.Kind == srd521.ActionSurge || srd521.IsLifecycle(intent.Kind) || intent.Kind == srd521.SpellCast || intent.Kind == combat.EncounterEndTurn || intent.Kind == combat.EncounterStart || intent.Kind == combat.EncounterReact || intent.Kind == combat.EncounterDecline || intent.Kind == combat.EncounterMove || intent.Kind == combat.EncounterDash || intent.Kind == combat.EncounterApproach || intent.Kind == combat.EncounterRetreat || intent.Kind == combat.EncounterStand || intent.Kind == srd521.DetectMagicStudy {
+	if intent.Kind == srd521.ActionSurge || srd521.IsLifecycle(intent.Kind) || intent.Kind == srd521.SpellCast || intent.Kind == combat.EncounterEndTurn || intent.Kind == combat.EncounterStart || intent.Kind == combat.EncounterReact || intent.Kind == combat.EncounterDecline || intent.Kind == combat.EncounterMove || intent.Kind == combat.EncounterDash || intent.Kind == combat.EncounterDodge || intent.Kind == combat.EncounterApproach || intent.Kind == combat.EncounterRetreat || intent.Kind == combat.EncounterStand || intent.Kind == srd521.DetectMagicStudy {
 		p.ExpectedRevision = fmt.Sprintf("clock-v1:%x", sha256.Sum256(encodedClock))
 	}
 	if _, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil {
@@ -558,7 +558,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	}
 	if !active {
 		switch intent.Kind {
-		case srd521.ActionSurge, combat.EncounterEndTurn, combat.EncounterMove, combat.EncounterDash, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline, combat.EncounterReact:
+		case srd521.ActionSurge, combat.EncounterEndTurn, combat.EncounterMove, combat.EncounterDash, combat.EncounterDodge, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline, combat.EncounterReact:
 			return unavailable("No supported encounter is active.")
 		}
 		return result, nil
@@ -609,7 +609,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		p.Options, p.SourceIDs = withAttackDisadvantage(encounter, p.Options, p.SourceIDs)
 
 	case srd521.EndConcentration, srd521.SpellCast, srd521.ConsumableUse:
-	case combat.EncounterMove, combat.EncounterDash, combat.EncounterEndTurn, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline:
+	case combat.EncounterMove, combat.EncounterDash, combat.EncounterDodge, combat.EncounterEndTurn, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline:
 		if intent.EntryID != "" || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
 			return unavailable("Choose a supported encounter action.")
 		}
@@ -631,6 +631,11 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		if intent.Kind == combat.EncounterDash {
 			p.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}
 			p.Options = []string{fmt.Sprintf("Dash adds %d feet of movement this turn.", encounter.BaseSpeed())}
+		}
+		if intent.Kind == combat.EncounterDodge {
+			p.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}
+			p.Options = []string{"Dodge: until the start of your next turn, attack rolls against you from an attacker you can see have Disadvantage. You lose the benefit while you are Incapacitated or your Speed is 0."}
+			p.SourceIDs = append(p.SourceIDs, combat.DodgeSource)
 		}
 		if intent.Kind == combat.EncounterStand {
 			p.Costs = []ActionCost{{ResourceID: "movement-feet", Amount: encounter.StandCost()}}
@@ -702,6 +707,11 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			if err := turn.Space.Melee(); err != nil {
 				p.Options = []string{fmt.Sprintf("End turn: %s does not attack %s. %s", turn.Active().Name, pc.Name, err)}
 			}
+		}
+	}
+	if intent.Kind == combat.EncounterEndTurn {
+		if reasons := npcTurn(encounter).NPCAttackDisadvantage(); len(reasons) > 0 {
+			p.Options = append(p.Options, "Disadvantage on the NPC's first attack roll ("+strings.Join(reasons, "; ")+").")
 		}
 	}
 	if intent.Kind == combat.EncounterEndTurn {
