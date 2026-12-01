@@ -1,4 +1,4 @@
-# Unarmed Strike and the first Monk features (#779, #789, #794, #796, #800, #801, #786, #787, #788, #790, #803, #809, #818, #791, #795, #797, #802, #812, #814, #820)
+# Unarmed Strike and the first Monk features (#779, #789, #794, #796, #800, #801, #786, #787, #788, #790, #803, #809, #818, #791, #795, #797, #802, #812, #814, #820, #806, #810, #811, #813, #816, #817, #821)
 
 SRD 5.2.1 PDF pp. 49–52 (Monk) and Rules Glossary p. 190 (Unarmed Strike);
 adapted, see [SRD 5.2.1 conformance](srd-5.2.1-conformance.md).
@@ -58,25 +58,29 @@ A build with `srd521.monk` (profile `monk-features-isolated-v1`,
 `isolated_entitlement: true`) is a test Monk of level 1 to 20. No creation
 or import writes it; the shared [advancement](character-advancement.md) only
 moves an existing one up a level. It has only the features below: no
-Disciplined Survivor or ability score improvements.
+ability score improvements other than Body and Mind.
 
 | Feature | Level | Behaviour |
 | --- | --- | --- |
 | Martial Arts | 1 | see below; withheld with armor or a Shield |
 | Unarmored Defense | 1 | Armor Class is one formula: 10 + Dexterity + Wisdom with no armor or Shield |
 | Unarmored Movement | 2 | Speed +10 feet, +15 from 6, +20 from 10, +25 from 14, +30 from 18, with no armor or Shield |
-| Deflect Attacks | 3 | see below |
+| Deflect Attacks | 3 | see below; any damage type from level 13 |
 | Monk's Focus | 2 | see below |
 | Slow Fall | 4 | resolve a declared fall with `skill` `slow-fall`: the Reaction takes 5 × Monk level from the fall damage, before Resistance |
 | Extra Attack | 5 | one Attack action makes two attacks on the Monk's own turn |
 | Empowered Strikes | 6 | see below |
 | Self-Restoration | 10 | see below |
+| Heightened Focus | 10 | Flurry of Blows makes three strikes (see Focus choices) |
 | Flurry of Blows | 2 | see Focus choices below |
 | Uncanny Metabolism | 2 | see Focus choices below |
 | Stunning Strike | 5 | see Focus choices below |
-| Disciplined Survivor | 14 | the Focus reroll only; no saving throw proficiencies are added |
+| Disciplined Survivor | 14 | proficiency in every saving throw, and the Focus reroll |
+| Perfect Focus | 15 | see Focus choices below |
 | Superior Defense | 18 | see Focus choices below |
 | Quivering Palm | 17, Open Hand | see Focus choices below |
+| Open Hand Technique | 3, Open Hand | see Focus choices below |
+| Body and Mind | 20 | Dexterity and Wisdom each +4, at most 25 |
 
 With a Shield or chain mail, both Unarmored features are withheld. The Monk has
 no Shield training, so a Shield adds nothing to Armor Class. Chain mail also
@@ -153,11 +157,26 @@ Every choice here is for the isolated Monk only.
 
 - **Flurry of Blows** (level 2, `+flurry` on an Unarmed Strike that makes an
   attack roll, such as `martial-arts+dex+flurry`): the Bonus Action and 1 Focus
-  Point make two Unarmed Strikes with that choice against the one target, each
-  its own attack roll. No Attack action is needed, and a second Bonus Action
-  that turn is refused. If the first strike leaves the target at 0 HP the second
-  isn't made, and the Focus stays spent. Grapple and Shove can't be made this
-  way. `+bonus` and `+flurry` don't combine.
+  Point make two Unarmed Strikes with that choice against the one target, or
+  three from Monk level 10 (Heightened Focus: three instead of two, not three
+  more, for the same 1 Focus Point). Each is its own attack roll. No Attack
+  action is needed, and a second Bonus Action that turn is refused. If a strike
+  leaves the target at 0 HP the rest aren't made, and the Focus stays spent.
+  Grapple and Shove can't be made this way. `+bonus` and `+flurry` don't
+  combine.
+- **Open Hand Technique** (level 3, Warrior of the Open Hand): each `hand-` part
+  after `+flurry` is the effect for the next strike of the Flurry, one per
+  strike and at most the number of strikes: `+hand-addle`, `+hand-push` (up to 15
+  feet; `+hand-push5` and `+hand-push10` for less), `+hand-topple` or
+  `+hand-none` to leave a strike plain. A strike adds its effect only if it hits,
+  and never two on one hit. Push is a Strength saving throw and Topple a
+  Dexterity saving throw, both against the Focus save DC and both needing the
+  target's saves (a pinned stat block or a physical-saves ruling). A failed Push
+  moves the target straight away, so a push beyond 5 feet leaves the later
+  strikes out of reach and they aren't made. A failed Topple makes it Prone.
+  Addle stops its Opportunity Attacks until the start of its next turn (the same
+  mark as Shocking Grasp); no NPC in Edda makes Opportunity Attacks yet, so it
+  is recorded only. It doesn't block other Reactions.
 - **Stunning Strike** (level 5, `+stun`): once per turn, the first hit of the
   action spends 1 Focus Point; a miss spends nothing. The target needs a pinned
   stat block, which gives its Constitution save. It saves against the Focus save
@@ -180,12 +199,22 @@ Every choice here is for the isolated Monk only.
   Dexterity save. The Monk rolls two Martial Arts dice plus its Dexterity
   modifier, then the attacker saves against the Focus save DC; a failure takes
   that damage in the attack's type, after its Resistance. If the damage stays
-  above 0, nothing is redirected and no Focus is spent.
+  above 0, nothing is redirected and no Focus is spent. From Monk level 13 the
+  Deflect Attacks Reaction itself answers a hit of any damage type, not only
+  Bludgeoning, Piercing or Slashing; the redirect keeps the attack's type.
+  A saving throw effect is never deflected.
 - **Disciplined Survivor** (level 14, entry suffix `:survivor` on the declared
   saving throw, like Indomitable): if the save fails with a known DC, 1 Focus
   Point buys a new roll that stands even if it is worse. A success or an
-  automatic failure spends nothing. Only the reroll is implemented: the
-  fixture's saving throw proficiencies don't change.
+  automatic failure spends nothing. The Monk is also proficient in every saving
+  throw. Strength and Dexterity keep the Monk class's proficiency, so the
+  Proficiency Bonus is added once; the other four save derivations show
+  Disciplined Survivor as the source. There is no Expertise.
+- **Perfect Focus** (level 15): as Initiative is rolled, a Monk that isn't using
+  Uncanny Metabolism and has 3 or fewer Focus Points regains them until it has 4.
+  With 4 or more nothing changes, and with Metabolism's entry on the same roll
+  Metabolism alone applies. It needs no choice: the start preview says so, and
+  the receipt records the change (`focus`).
 - **Superior Defense** (level 18, `combat-superior-defense`): at the start of
   the Monk's own turn, before any action, Bonus Action or movement, 3 Focus
   Points give Resistance to every damage type except Force for 10 rounds, or
@@ -195,8 +224,17 @@ Every choice here is for the isolated Monk only.
   Unarmed Strike spends 4 Focus Points and saves vibrations in that creature for
   one day per Monk level (`monk.quivering_palm`, shown on the sheet). Only one
   creature at a time. `combat-end-quivering-palm` ends them with no action and no
-  damage; it is offered on the Monk's own encounter turn only. The later
-  effects of the vibrations (#821 and after) are not implemented.
+  damage; it is offered on the Monk's own encounter turn only. The same intent
+  with `entry_id` `detonate` takes the action, and with `detonate-attack` forgoes
+  one attack of the Attack action (the Attack action itself if none is under way,
+  leaving the others of Extra Attack). The target, chosen from the preview, must
+  be the creature under the vibrations and in this encounter. It makes a
+  Constitution saving throw against the Focus save DC. The save is rolled first,
+  then ten d12 of Force damage, all of it on a failure and half, rounded
+  down, on a success, after the target's Resistance. No Focus Point is spent, the
+  vibrations end either way, and a second detonation is refused. There is no
+  zero Hit Point rule. Edda has no planes of existence, so the "same plane" test
+  is that the creature is in the encounter.
 
 The isolated Monk now takes the class feature fixtures' [Short and Long
 Rests](barbarian-rage-and-rest.md), with d8 Hit Dice, and saves its last Long
@@ -212,6 +250,15 @@ rolls the Martial Arts die and heals the Monk by the roll plus Wisdom, at least
 1, up to its maximum HP. It never targets another creature. Its uses equal the
 Wisdom modifier, at least 1, saved as `monk.wholeness_spent`; only a completed
 Long Rest restores them.
+
+## Body and Mind (#816)
+
+At Monk level 20 the sheet adds 4 to Dexterity and Wisdom, at most 25
+(`srd521.BodyAndMindScore`; a score above 25 is never lowered). The saved scores
+are unchanged and the increase is derived each time, so it can't be added twice.
+Saved scores stay at most 20, so the fixture reaches 24 at most. The modifiers,
+Armor Class, Initiative, saves, skills, the Focus save DC and Wholeness of Body's
+uses all use the raised scores. Strength is untouched.
 
 ## Empowered Strikes (#803)
 
@@ -248,7 +295,8 @@ tab lists Focus Points, the Focus save DC and Wholeness of Body uses.
 
 - The Focus choices have no TUI controls, no browser (Playwright) specs and no
   reconnect fixtures yet; the web client and its unit tests cover them.
-- A Quivering Palm can't be ended outside an encounter, or off the Monk's turn.
+- A Quivering Palm can't be ended or detonated outside an encounter, or off the
+  Monk's turn, and only a creature in the encounter can be detonated.
 - Acrobatic Movement (#805): Edda has no vertical surfaces, liquids, climbing or
   swimming in its movement model.
 - Releasing a grapple, an NPC choosing to escape one, and encounters with more

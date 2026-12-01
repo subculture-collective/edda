@@ -48,7 +48,7 @@ func TestMonkUnarmoredDefenseAndMovement(t *testing.T) {
 		"level 1 has no movement":    {monkCase{1, 0, "none", false}, 15, 30},
 		"level 2":                    {monkCase{2, 300, "none", false}, 15, 40},
 		"level 6":                    {monkCase{6, 14000, "none", false}, 15, 45},
-		"level 20":                   {monkCase{20, 355000, "none", false}, 15, 60},
+		"level 20 (Body and Mind)":   {monkCase{20, 355000, "none", false}, 19, 60},
 		"a Shield adds nothing":      {monkCase{6, 14000, "none", true}, 13, 30},
 		"armor replaces the formula": {monkCase{6, 14000, "chain-mail", false}, 16, 30},
 	} {

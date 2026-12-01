@@ -51,7 +51,7 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			return nil, ErrActionRefresh
 		}
 		// strike makes one attack roll against the target and applies its
-		// damage. A Flurry of Blows makes two.
+		// damage. A Flurry of Blows makes two, or three from Monk level 10.
 		strike := func() (*srd521.AttackReceipt, string, error) {
 			ac, err := targetArmorClass(ctx, tx, campaignID, target, prepared.Clock)
 			if err != nil {
@@ -136,14 +136,19 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			if err := focus.spend(srd521.FlurryFocus); err != nil {
 				return nil, err
 			}
-			strikes = 2
+			strikes = srd521.FlurryStrikes(sheet.MonkLevel)
 			r.Effect = "Flurry of Blows (1 Focus Point, Bonus Action)."
 		}
 		stunDone, palmDone := !choice.Stun, !choice.Palm
 		for n := 0; n < strikes; n++ {
 			// A creature that is already down is not struck again.
 			if n > 0 && encounter.Status != "active" {
-				r.Effect += " The creature is down, so the second strike is not made."
+				r.Effect += " The creature is down, so the remaining strikes are not made."
+				break
+			}
+			// A Push beyond reach leaves the later strikes with nothing to hit.
+			if n > 0 && encounter.FoeDistance() > srd521.UnarmedReachFeet {
+				r.Effect += " The creature is out of reach, so the remaining strikes are not made."
 				break
 			}
 			attack, text, err := strike()
@@ -169,6 +174,15 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 				}
 				r.Effect += text
 				r.SourceIDs = append(r.SourceIDs, srd521.StunningStrikeSource)
+			}
+			if n < len(choice.Techniques) && choice.Techniques[n].Effect != srd521.TechniqueNone && encounter.Status == "active" {
+				technique, text, err := resolveTechnique(ctx, tx, campaignID, sheet, target, foe, encounter, choice.Techniques[n], n+1, dice)
+				if err != nil {
+					return nil, err
+				}
+				r.Techniques = append(r.Techniques, technique)
+				r.Effect += text
+				r.SourceIDs = append(r.SourceIDs, technique.SourceIDs...)
 			}
 			if !palmDone {
 				palmDone = true

@@ -22,6 +22,7 @@ const (
 	FeatureSlowFall          = "slow-fall"
 	FeatureExtraAttack       = "extra-attack"
 	FeatureSelfRestoration   = "self-restoration"
+	FeatureBodyAndMind       = "body-and-mind"
 
 	unarmoredDefenseSource  = prefix + "monk/unarmored-defense"
 	unarmoredMovementSource = prefix + "monk/unarmored-movement"
@@ -29,6 +30,16 @@ const (
 	slowFallSource          = prefix + "monk/slow-fall"
 	extraAttackSource       = prefix + "monk/extra-attack"
 	selfRestorationSource   = prefix + "monk/self-restoration"
+	bodyAndMindSource       = prefix + "monk/body-and-mind"
+
+	bodyAndMindLevel = 20
+	// BodyAndMindRaise is the Dexterity and Wisdom increase of Body and Mind and
+	// AbilityScoreMaximum the most it can raise a score to.
+	BodyAndMindRaise    = 4
+	AbilityScoreMaximum = 25
+	// DeflectAnyTypeLevel is the Monk level from which Deflect Attacks answers
+	// damage of any type.
+	DeflectAnyTypeLevel = 13
 
 	// SlowFallChoice names the Slow Fall Reaction when resolving a fall.
 	SlowFallChoice     = "slow-fall"
@@ -75,6 +86,8 @@ var monkFeatures = []struct {
 	{stunLevel, FeatureStunningStrike, "Stunning Strike", StunningStrikeSource},
 	{survivorLevel, FeatureDisciplinedSurvivor, "Disciplined Survivor", survivorSource},
 	{superiorLevel, FeatureSuperiorDefense, "Superior Defense", superiorSource},
+	{perfectFocusLevel, FeaturePerfectFocus, "Perfect Focus", perfectFocusSource},
+	{bodyAndMindLevel, FeatureBodyAndMind, "Body and Mind", bodyAndMindSource},
 }
 
 // experienceByLevel is the Experience Points each level needs (PDF p. 23).
@@ -90,18 +103,55 @@ func UnarmoredMovementFeet(monkLevel int) int {
 	return 10 + 5*((monkLevel-2)/4)
 }
 
+// BodyAndMindScore is the score Body and Mind gives: 4 more, at most 25. The
+// saved score is never changed, so the increase is applied once however often
+// the sheet is projected.
+func BodyAndMindScore(score int) int {
+	return max(score, min(AbilityScoreMaximum, score+BodyAndMindRaise))
+}
+
+// monkAbilities are the Monk's scores at a level: Body and Mind raises
+// Dexterity and Wisdom at level 20.
+func monkAbilities(abilities map[string]int, level int) map[string]int {
+	out := make(map[string]int, len(abilities))
+	for name, score := range abilities {
+		if level >= bodyAndMindLevel && (name == "dexterity" || name == "wisdom") {
+			score = BodyAndMindScore(score)
+		}
+		out[name] = score
+	}
+	return out
+}
+
 func projectMonkFixture(sheet *CharacterSheet, b *Build, conditions Conditions, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	f := b.Monk
 	other := *b
 	other.Monk, other.Shield, other.Advancement = nil, false, nil
 	// Chain mail needs Strength 13, or it lowers Speed, which is unsupported.
-	if b.Class != "monk" || f.Profile != MonkFixtureProfile || !f.Entitled || !validMonkUses(f, b.Abilities, level) || b.Bard != nil || b.Barbarian != nil || b.CreationChoices != nil || martialOrCasterFields(&other) || len(b.Expertise) > 0 || level < 1 || level > 20 || (b.Armor != "none" && (b.Armor != "chain-mail" || b.Abilities["strength"] < 13)) {
+	if b.Class != "monk" || f.Profile != MonkFixtureProfile || !f.Entitled || !validMonkUses(f, monkAbilities(b.Abilities, level), level) || b.Bard != nil || b.Barbarian != nil || b.CreationChoices != nil || martialOrCasterFields(&other) || len(b.Expertise) > 0 || level < 1 || level > 20 || (b.Armor != "none" && (b.Armor != "chain-mail" || b.Abilities["strength"] < 13)) {
 		return nil, fmt.Errorf("supported Monk projection: the entitled isolated fixture, unarmored or in chain mail, only")
 	}
 	table := classFixtureLevel{2 + (level-1)/4, experienceByLevel[level-1], experienceByLevel[min(level, 19)]}
-	shared := classFixture{class: "monk", label: "Monk", hitDie: 8, perLevel: 5, saves: []string{"strength", "dexterity"}, levels: map[int]classFixtureLevel{level: table}}
+	raise := func(name string, score int) int {
+		if level >= bodyAndMindLevel && (name == "dexterity" || name == "wisdom") {
+			return BodyAndMindScore(score)
+		}
+		return score
+	}
+	shared := classFixture{class: "monk", label: "Monk", hitDie: 8, perLevel: 5, saves: []string{"strength", "dexterity"}, levels: map[int]classFixtureLevel{level: table}, raise: raise}
 	if err := shared.project(sheet, b, level, hp, maxHP, xp); err != nil {
 		return nil, err
+	}
+	// Disciplined Survivor: proficiency in every saving throw, once. The two
+	// the Monk class already has keep their own derivation, and no save gets
+	// Expertise.
+	if level >= survivorLevel {
+		for _, name := range abilityNames {
+			if !slices.Contains(shared.saves, name) {
+				save := sheet.Saves[name]
+				sheet.Saves[name] = derived(append(append([]Term(nil), save.Derivation...), Term{Label: "Disciplined Survivor saving throw proficiency", Value: sheet.Proficiency.Value, SourceID: survivorSource})...)
+			}
+		}
 	}
 	sheet.Scope = fmt.Sprintf("monk-%d%s", level, featureScopeSuffix)
 	sheet.MonkLevel = level
@@ -223,11 +273,15 @@ type DeflectReceipt struct {
 }
 
 // CanDeflect reports a hit that Deflect Attacks can answer: the character has
-// the feature and the attack roll's damage includes Bludgeoning, Piercing or
-// Slashing. A miss, other damage types and damage without an attack roll can't
-// be deflected. The caller checks the Reaction and conditions.
+// the feature and the attack roll's damage is Bludgeoning, Piercing or
+// Slashing, or of any type from Monk level 13. A miss and damage without an
+// attack roll (a saving throw effect) can't be deflected. The caller checks
+// the Reaction and conditions.
 func CanDeflect(sheet *CharacterSheet, attack *AttackReceipt) bool {
-	return HasFeature(sheet, FeatureDeflectAttacks) && attack != nil && attack.Outcome != "miss" && attack.Damage > 0 && slices.Contains([]string{"bludgeoning", "piercing", "slashing"}, attack.DamageType)
+	if !HasFeature(sheet, FeatureDeflectAttacks) || attack == nil || attack.Outcome == "miss" || attack.Damage <= 0 {
+		return false
+	}
+	return sheet.MonkLevel >= DeflectAnyTypeLevel || slices.Contains([]string{"bludgeoning", "piercing", "slashing"}, attack.DamageType)
 }
 
 // ResolveDeflect rolls the reduction and applies it to the attack's damage.

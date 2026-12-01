@@ -376,7 +376,7 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	focus := 0
 	if choice.Flurry {
 		cost, focus = "bonus-action", srd521.FlurryFocus
-		p.Options = append(p.Options, "Flurry of Blows: this Bonus Action spends 1 Focus Point for two Unarmed Strikes, each its own attack roll against the same target. It needs no Attack action. If the first strike leaves the creature down, the second is not made.")
+		p.Options = append(p.Options, fmt.Sprintf("Flurry of Blows: this Bonus Action spends 1 Focus Point for %s Unarmed Strikes, each its own attack roll against the same target. It needs no Attack action. If a strike leaves the creature down, the rest are not made.", map[int]string{2: "two", 3: "three"}[srd521.FlurryStrikes(sheet.MonkLevel)]))
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:character/feature/monk/monks-focus", "srd-5.2.1:content/monk/flurry-of-blows")
 	} else if choice.Bonus {
 		cost = "bonus-action"
@@ -399,6 +399,20 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		p.Options = append(p.Options, fmt.Sprintf("Stunning Strike: the first hit this turn may spend 1 Focus Point (once per turn); nothing is spent if no strike hits. The target makes a Constitution saving throw against DC %d. On a failure it is Stunned until the start of your next turn. On a success its Speed is halved and the next attack roll against it before then has Advantage.", sheet.FocusSaveDC.Value))
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/monk/stunning-strike")
 	}
+	if len(choice.Techniques) > 0 {
+		if reason := srd521.TechniqueReason(sheet, len(choice.Techniques)); reason != "" {
+			return refuse(reason)
+		}
+		names := map[string]string{srd521.TechniqueAddle: "Addle: it can't make Opportunity Attacks until the start of its next turn", srd521.TechniqueTopple: fmt.Sprintf("Topple: a Dexterity saving throw against DC %d or it has the Prone condition", sheet.FocusSaveDC.Value), srd521.TechniqueNone: "no technique"}
+		for i, technique := range choice.Techniques {
+			text := names[technique.Effect]
+			if technique.Effect == srd521.TechniquePush {
+				text = fmt.Sprintf("Push: a Strength saving throw against DC %d or it is pushed %d feet away from you", sheet.FocusSaveDC.Value, technique.Feet)
+			}
+			p.Options = append(p.Options, fmt.Sprintf("Open Hand Technique, strike %d: if it hits, %s. A strike that misses has no effect. A push that leaves the creature beyond 5 feet leaves the later strikes out of reach, and they are not made.", i+1, text))
+		}
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:character/feature/monk/warrior-of-the-open-hand/open-hand-technique")
+	}
 	if choice.Palm {
 		p.Options = append(p.Options, fmt.Sprintf("Quivering Palm: if this strike hits, spend 4 Focus Points to start imperceptible vibrations in the creature. They last %d days (your Monk level) or until you end them, which takes no action and does no harm. Only one creature at a time.", srd521.PalmDays(sheet.MonkLevel)))
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:character/feature/monk/warrior-of-the-open-hand/quivering-palm")
@@ -406,6 +420,18 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	legal := []MartialTarget{}
 	for _, target := range result.Targets {
 		reason := unarmedTargetReason(encounter, pc.ID, target, choice.Option)
+		for _, technique := range choice.Techniques {
+			if reason == "" && srd521.TechniqueSaveAbility(technique.Effect) != "" {
+				if _, err := target.PhysicalSaves(); err != nil {
+					reason = "Clarify this creature's saving throws: " + err.Error() + "."
+				}
+			}
+			if reason == "" && technique.Effect == srd521.TechniquePush {
+				if space := target.Space; space.Move(combat.EncounterRetreat) != nil {
+					reason = "Clarify an unobstructed path before pushing."
+				}
+			}
+		}
 		if reason == "" && choice.Stun {
 			if _, err := target.ConstitutionSave(); err != nil {
 				reason = "Clarify this creature's saving throws: " + err.Error() + "."
@@ -503,6 +529,16 @@ func applyDeflect(pc domain.PlayerCharacter, result *StoredAction, encounter *co
 // with "+bonus", like a Flurry of Blows, spends the Bonus Action, not the
 // Attack action.
 func SpendKind(intent ActionIntent) string {
+	// Ending Quivering Palm's vibrations harmlessly takes nothing; detonating
+	// them takes the action, or one attack of the Attack action.
+	if intent.Kind == combat.EncounterEndPalm {
+		switch intent.EntryID {
+		case srd521.PalmDetonateEntry:
+			return combat.EncounterDetonatePalm
+		case srd521.PalmDetonateAttackEntry:
+			return combat.EncounterForgoAttack
+		}
+	}
 	if c, ok := srd521.ParseUnarmedEntry(intent.EntryID); intent.Kind == combat.EncounterUnarmed && ok && (c.Bonus || c.Flurry) {
 		return combat.EncounterBonusUnarmed
 	}

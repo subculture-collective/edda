@@ -62,6 +62,9 @@ func projectMonkResources(sheet *CharacterSheet, f *MonkFixture, level int) {
 		}
 		sheet.Resources = append(sheet.Resources, Resource{FeatureUncannyMetabolism, "Uncanny Metabolism", 1 - used, 1, metabolismSource})
 	}
+	if f.Subclass == OpenHand && level >= openHandTechniqueLevel {
+		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureOpenHandTechnique, "Open Hand Technique", openHandTechniqueSource, true})
+	}
 	if f.Subclass == OpenHand && level >= palmLevel {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureQuiveringPalm, "Quivering Palm", quiveringPalmSource, true})
 		sheet.QuiveringPalm = f.QuiveringPalm

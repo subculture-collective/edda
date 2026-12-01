@@ -60,6 +60,43 @@ const (
 	secondsPerDay     = 86400
 )
 
+// HeightenedFocusLevel is the Monk level from which Flurry of Blows makes three
+// Unarmed Strikes instead of two.
+const HeightenedFocusLevel = 10
+
+// FlurryStrikes is how many Unarmed Strikes one Flurry of Blows makes: two, or
+// three from Monk level 10. They are the strikes of one Flurry, not additional
+// to it, and it still costs 1 Focus Point.
+func FlurryStrikes(monkLevel int) int {
+	if monkLevel >= HeightenedFocusLevel {
+		return 3
+	}
+	return 2
+}
+
+const (
+	// FeaturePerfectFocus is the Monk's level 15 Initiative recovery.
+	FeaturePerfectFocus   = "perfect-focus"
+	perfectFocusSource    = prefix + "monk/perfect-focus"
+	perfectFocusLevel     = 15
+	perfectFocusThreshold = 3
+	// PerfectFocusTarget is the Focus Points the Monk has again after it.
+	PerfectFocusTarget = 4
+)
+
+// PerfectFocus is what rolling Initiative gives a Monk with Perfect Focus: when
+// it does not use Uncanny Metabolism and has 3 or fewer Focus Points, it
+// regains expended Focus Points until it has 4. It returns the change, or nil
+// when the feature is missing, Metabolism is used with this Initiative, or the
+// Monk already has 4 or more.
+func PerfectFocus(sheet *CharacterSheet, usingMetabolism bool) *UsesChange {
+	current := FocusLeft(sheet)
+	if !IsMonkFixture(sheet) || !HasFeature(sheet, FeaturePerfectFocus) || usingMetabolism || current > perfectFocusThreshold {
+		return nil
+	}
+	return &UsesChange{Before: current, After: PerfectFocusTarget}
+}
+
 // FocusLeft is the Focus Points the sheet still has.
 func FocusLeft(sheet *CharacterSheet) int {
 	current, _ := resourceUses(sheet, FeatureMonksFocus)
@@ -341,6 +378,10 @@ type PalmReceipt struct {
 	Days        int    `json:"days,omitempty"`
 	FocusBefore int    `json:"focus_before,omitempty"`
 	// Ended says the Monk ended the vibrations harmlessly: no damage.
-	Ended     bool     `json:"ended,omitempty"`
-	SourceIDs []string `json:"source_ids"`
+	Ended bool `json:"ended,omitempty"`
+	// Detonation is set when the Monk ended them with an action or a forgone
+	// attack, Via naming which.
+	Detonation *PalmDetonation `json:"detonation,omitempty"`
+	Via        string          `json:"via,omitempty"`
+	SourceIDs  []string        `json:"source_ids"`
 }

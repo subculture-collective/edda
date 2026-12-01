@@ -15,6 +15,8 @@ type classFixture struct {
 	levels           map[int]classFixtureLevel
 	hitDie, perLevel int
 	saves            []string
+	// raise applies a feature's ability score increase to a saved score.
+	raise func(name string, score int) int
 }
 
 // martialOrCasterFields reports a build that carries another class's state.
@@ -32,7 +34,7 @@ func (f classFixture) project(sheet *CharacterSheet, b *Build, level, hp, maxHP,
 		return fmt.Errorf("supported %s projection: the isolated fixture levels only", f.label)
 	}
 	sheet.Proficiency = derived(term(fmt.Sprintf("Level %d proficiency", level), table.proficiency, "character/proficiency"))
-	if err := projectAbilities(sheet, b, f.label, f.class+"/core-traits", f.saves...); err != nil {
+	if err := projectAbilitiesWith(sheet, b, f.raise, f.label, f.class+"/core-traits", f.saves...); err != nil {
 		return err
 	}
 	maximum, err := f.maxHP(b, level, sheet.Abilities["constitution"].Modifier.Value)

@@ -476,9 +476,9 @@ it('offers Deflect Attacks, not an opportunity attack, for a waiting hit', async
 });
 
 it("offers a Monk the Focus choices it has and names only their entries", async () => {
-  const ids = ['martial-arts', 'monks-focus', 'flurry-of-blows', 'stunning-strike', 'uncanny-metabolism', 'disciplined-survivor', 'superior-defense', 'quivering-palm'];
+  const ids = ['martial-arts', 'monks-focus', 'flurry-of-blows', 'stunning-strike', 'uncanny-metabolism', 'disciplined-survivor', 'superior-defense', 'quivering-palm', 'open-hand-technique'];
   const monk = {
-    ...sheet, scope: 'monk-18-features-isolated-fixture',
+    ...sheet, scope: 'monk-18-features-isolated-fixture', monk_level: 18,
     capabilities: ids.map(id => ({ id, label: id, source_id: 's', playable: true })),
     resources: [{ id: 'monks-focus', label: 'Focus Points', current: 5, maximum: 18, source_id: 's' }, { id: 'uncanny-metabolism', label: 'Uncanny Metabolism', current: 1, maximum: 1, source_id: 's' }],
     save_damage: { id: 's1', ability: 'dexterity', dc: 15, damage_type: 'fire', dice_count: 2, die_sides: 6 },
@@ -487,11 +487,13 @@ it("offers a Monk the Focus choices it has and names only their entries", async 
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="monk" actorId="hero" sheet={monk} /></QueryClientProvider>);
   const menu = screen.getByLabelText('Character action');
   const values = Array.from((menu as HTMLSelectElement).options, option => option.value);
-  expect(values).toEqual(expect.arrayContaining(['combat-unarmed-strike:martial-arts+flurry', 'combat-unarmed-strike:martial-arts+dex+flurry+stun', 'combat-unarmed-strike:damage+stun', 'combat-unarmed-strike:martial-arts+palm', 'combat-superior-defense', 'combat-end-quivering-palm', 'combat-start:uncanny-metabolism', 'save-damage-resolve:survivor']));
+  expect(values).toEqual(expect.arrayContaining(['combat-unarmed-strike:martial-arts+flurry', 'combat-unarmed-strike:martial-arts+dex+flurry+stun', 'combat-unarmed-strike:damage+stun', 'combat-unarmed-strike:martial-arts+palm', 'combat-unarmed-strike:martial-arts+flurry+hand-push+hand-push+hand-push', 'combat-unarmed-strike:damage+flurry+hand-topple+hand-topple+hand-topple', 'combat-end-quivering-palm:detonate', 'combat-end-quivering-palm:detonate-attack', 'combat-superior-defense', 'combat-end-quivering-palm', 'combat-start:uncanny-metabolism', 'save-damage-resolve:survivor']));
   // A strike that is not an attack roll takes no Focus choice.
   expect(values.some(value => /grapple|shove/.test(value) && /flurry|stun|palm/.test(value))).toBe(false);
   for (const [value, intent] of [
     ['combat-unarmed-strike:martial-arts+flurry+stun', { kind: 'combat-unarmed-strike', entry_id: 'martial-arts+flurry+stun' }],
+    ['combat-unarmed-strike:martial-arts+flurry+hand-addle+hand-addle+hand-addle', { kind: 'combat-unarmed-strike', entry_id: 'martial-arts+flurry+hand-addle+hand-addle+hand-addle' }],
+    ['combat-end-quivering-palm:detonate', { kind: 'combat-end-quivering-palm', entry_id: 'detonate' }],
     ['combat-superior-defense', { kind: 'combat-superior-defense' }],
     ['combat-start:uncanny-metabolism', { kind: 'combat-start', entry_id: 'uncanny-metabolism' }],
     ['save-damage-resolve:survivor', { kind: 'save-damage-resolve', entry_id: 's1:survivor' }],

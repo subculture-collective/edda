@@ -185,10 +185,20 @@ func newSheet(b *Build) (*CharacterSheet, error) {
 // projectAbilities derives ability modifiers, saving throws and skills from
 // the build's scores and recorded proficiencies. sheet.Proficiency must be set.
 func projectAbilities(sheet *CharacterSheet, b *Build, label, source string, saveProficiencies ...string) error {
+	return projectAbilitiesWith(sheet, b, nil, label, source, saveProficiencies...)
+}
+
+// projectAbilitiesWith is projectAbilities with a class feature's ability score
+// increases (raise, by name) applied to the saved scores. The saved scores stay
+// at most 20; a feature's raise is derived each time and never written back.
+func projectAbilitiesWith(sheet *CharacterSheet, b *Build, raise func(name string, score int) int, label, source string, saveProficiencies ...string) error {
 	for _, name := range abilityNames {
 		score, ok := b.Abilities[name]
 		if !ok || score < 1 || score > 20 {
 			return fmt.Errorf("invalid %s score", name)
+		}
+		if raise != nil {
+			score = raise(name, score)
 		}
 		modifier := int(math.Floor(float64(score-10) / 2))
 		sheet.Abilities[name] = Ability{score, derived(term("Ability modifier", modifier, "character/ability-modifiers"))}
