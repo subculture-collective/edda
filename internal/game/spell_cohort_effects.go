@@ -114,6 +114,58 @@ func ApplyWardingBond(ctx context.Context, database statedb.DBTX, campaign, acto
 	return nil
 }
 
+// AuraOfLife is one live Aura of Life a character is within.
+type AuraOfLife struct {
+	CasterID uuid.UUID
+	CastID   string
+}
+
+// ReadAuraOfLife returns the live Aura of Life that target is within: its own,
+// or that of an ally. An ally is another of the campaign owner's characters in
+// the same scene whose ruling places it within 30 feet of the caster without
+// Total Cover. The caster's saved Concentration is the authority, and nothing
+// about membership is cached, so entry, exit and the end take effect at once.
+// allyOnly skips the caster's own aura: the start-of-turn healing is for allies.
+func ReadAuraOfLife(ctx context.Context, database statedb.DBTX, campaign, target uuid.UUID, now int, allyOnly bool) (*AuraOfLife, error) {
+	rows, err := database.Query(ctx, `SELECT c.id,c.stats#>>'{srd521,casting,concentration,id}',t.stats->'`+spellTargetKey+`',t.current_location_id,c.current_location_id,t.user_id=g.created_by FROM player_characters c JOIN campaigns g ON g.id=c.campaign_id JOIN player_characters t ON t.id=$2 AND t.campaign_id=c.campaign_id WHERE c.campaign_id=$1 AND c.hp>0 AND c.status='active' AND c.user_id=g.created_by AND c.stats#>>'{srd521,casting,concentration,spell}'=$3 AND (c.stats#>>'{srd521,casting,concentration,started_at}')::int<=$4 AND (c.stats#>>'{srd521,casting,concentration,expires_at}')::int>$4 ORDER BY (c.stats#>>'{srd521,casting,concentration,started_at}')::int DESC,c.id`, campaign, target, srd521.AuraOfLifeSpell, now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var aura AuraOfLife
+		var ruling []byte
+		var targetAt, casterAt *uuid.UUID
+		var owned bool
+		if err := rows.Scan(&aura.CasterID, &aura.CastID, &ruling, &targetAt, &casterAt, &owned); err != nil {
+			return nil, err
+		}
+		if aura.CasterID == target {
+			if !allyOnly {
+				return &aura, rows.Err()
+			}
+			continue
+		}
+		if !owned || targetAt == nil || casterAt == nil || *targetAt != *casterAt {
+			continue
+		}
+		if f, ok := parseSpellTarget(ruling, aura.CasterID, targetAt, false); ok && (cohortNeeds{rangeFeet: srd521.AuraOfLifeRadiusFeet}).allows(f) {
+			return &aura, rows.Err()
+		}
+	}
+	return nil, rows.Err()
+}
+
+// ApplyAuraOfLife lists the aura's Necrotic Resistance on a sheet within it.
+func ApplyAuraOfLife(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, now int, sheet *srd521.CharacterSheet) error {
+	aura, err := ReadAuraOfLife(ctx, database, campaign, actor, now, false)
+	if err != nil || aura == nil {
+		return err
+	}
+	sheet.Resistances = append(sheet.Resistances, srd521.AuraOfLifeResistance(aura.CastID))
+	return nil
+}
+
 // applyCohortNote tells a preview which cohort effects change the rolls it
 // confirms, and fingerprints them. It never rolls.
 func applyCohortNote(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, preview *ActionPreview) error {
@@ -148,6 +200,26 @@ func applyCohortNote(ctx context.Context, database statedb.DBTX, campaign, actor
 		if bond != nil {
 			seen = append(seen, bond.Link.CastID)
 			preview.Options = append(preview.Options, "Warding Bond: +1 AC and saving throws, and Resistance to all damage; the bond's caster takes the same damage.")
+		}
+	}
+	switch preview.Intent.Kind {
+	case srd521.SaveDamageResolve, srd521.FallResolve, combat.EncounterReact, combat.EncounterEndTurn:
+		aura, err := ReadAuraOfLife(ctx, database, campaign, actor, now, false)
+		if err != nil {
+			return err
+		}
+		if aura != nil {
+			seen = append(seen, aura.CastID)
+			preview.Options = append(preview.Options, "Aura of Life: Resistance to Necrotic damage, and your Hit Point maximum can't be reduced.")
+		}
+	case srd521.DeathSave:
+		aura, err := ReadAuraOfLife(ctx, database, campaign, actor, now, true)
+		if err != nil {
+			return err
+		}
+		if aura != nil {
+			seen = append(seen, aura.CastID)
+			preview.Options = []string{"Aura of Life: you start this turn at 0 HP in an ally's aura and regain 1 HP. No Death Saving Throw or recovery time is rolled. Campaign time advances one 6-second round."}
 		}
 	}
 	if len(seen) == 0 {

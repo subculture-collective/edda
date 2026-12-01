@@ -138,7 +138,8 @@ func resolveDeclaredFall(ctx context.Context, tx pgx.Tx, campaignID, actorID uui
 	if len(damage.Concentration) > 0 {
 		r.Concentration = damage.Concentration[0]
 	}
-	r.ZeroHP = damage.ZeroHP
+	// A Death Ward can leave Hit Points the projection above did not.
+	r.HPAfter, r.ZeroHP = damage.HP, damage.ZeroHP
 	return r, nil
 }
 

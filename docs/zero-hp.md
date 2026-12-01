@@ -70,8 +70,15 @@ A 20 regains 1 HP, which ends Unconscious and leaves Prone. Three successes
 make the character Stable and reset the counts. Three failures kill it.
 Regaining HP clears the counts.
 
-A dead character has no available actions; no rule revives it. An encounter
-completes when the player dies and hands its conditions back to the character.
+A dead character has no available actions. Only a supported revival, the
+isolated spell cohort's [Revivify](spell-cohort.md), brings it back. An
+encounter completes when the player dies and hands its conditions back to the
+character. Each death the server resolves also saves `stats.srd521_death` with
+its campaign second and cause.
+
+A [Death Ward](spell-cohort.md) replaces the first drop to 0 HP with a drop to
+1 HP. An ally that starts its turn at 0 HP in an Aura of Life regains 1 HP
+instead of making a save or waiting out its Stable recovery.
 
 ## Free-text turns
 

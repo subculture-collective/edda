@@ -8,8 +8,8 @@ import (
 	"strings"
 )
 
-// The isolated spell cohort fixture (SRD 5.2.1 PDF pp. 104-107, 123, 135, 138,
-// 145-148, 158-159, 163 and 173; adapted, see Attribution): one explicitly
+// The isolated spell cohort fixture (SRD 5.2.1 PDF pp. 104-107, 111, 121-123,
+// 135, 137-138, 145-148, 158-159, 163 and 173; adapted, see Attribution): one explicitly
 // entitled Cleric of any total level casts the listed cohort spells. The
 // entitlement stands for eligibility and preparation, so it grants no
 // production Cleric or Paladin spell access.
@@ -29,11 +29,20 @@ const (
 	GuidanceSpell       = "guidance"
 	MendingSpell        = "mending"
 	ResistanceSpell     = "resistance"
+	CureWoundsSpell     = "cure-wounds"
+	RevivifySpell       = "revivify"
+	AuraOfLifeSpell     = "aura-of-life"
+	DeathWardSpell      = "death-ward"
+	MassCureWoundsSpell = "mass-cure-wounds"
+	GreaterRestoration  = "greater-restoration"
 
 	// Cohort choices. A spell entry is the spell ID, or "ID:choice".
 	CohortRitual = "ritual"
 	CohortSense  = "sense"
 	CohortEnd    = "end"
+	// RestoreHPMaximum is Greater Restoration ending one reduction to a Hit
+	// Point maximum.
+	RestoreHPMaximum = "hit-point-maximum"
 
 	CastingAction      = "action"
 	CastingBonusAction = "bonus-action"
@@ -95,6 +104,12 @@ var cohortSpells = []CohortSpell{
 	{ID: GuidanceSpell, Label: "Guidance", Casting: CastingAction, Concentration: 60, RangeFeet: 5, Somatic: true},
 	{ID: MendingSpell, Label: "Mending", Casting: CastingMinute, RangeFeet: 5, Somatic: true, MaterialText: "two lodestones"},
 	{ID: ResistanceSpell, Label: "Resistance", Casting: CastingAction, Concentration: 60, RangeFeet: 5, Somatic: true},
+	{ID: CureWoundsSpell, Label: "Cure Wounds", Level: 1, Casting: CastingAction, RangeFeet: 5, Somatic: true},
+	{ID: RevivifySpell, Label: "Revivify", Level: 3, Casting: CastingAction, RangeFeet: 5, Somatic: true, MaterialText: "a diamond worth 300+ GP, consumed", Costly: true},
+	{ID: AuraOfLifeSpell, Label: "Aura of Life", Level: 4, Casting: CastingAction, Concentration: 600, RangeFeet: AuraOfLifeRadiusFeet},
+	{ID: DeathWardSpell, Label: "Death Ward", Level: 4, Casting: CastingAction, RangeFeet: 5, Somatic: true},
+	{ID: MassCureWoundsSpell, Label: "Mass Cure Wounds", Level: 5, Casting: CastingAction, RangeFeet: 60, Somatic: true, MaxTargets: 6},
+	{ID: GreaterRestoration, Label: "Greater Restoration", Level: 5, Casting: CastingAction, RangeFeet: 5, Somatic: true, MaterialText: "diamond dust worth 100+ GP, consumed", Costly: true},
 }
 
 // resistanceChoices are the damage types Resistance offers: not Force or
@@ -139,6 +154,8 @@ func (s CohortSpell) Choices() []SpellChoice {
 		out = append(out, SpellChoice{CohortSense, "Sense again while concentrating (no cost)", true})
 	case WardingBondSpell:
 		out = append(out, SpellChoice{CohortEnd, "Dismiss your Warding Bond (Magic action)", true})
+	case GreaterRestoration:
+		out = append(out, SpellChoice{ID: RestoreHPMaximum, Label: "One reduction to the Hit Point maximum"})
 	case GuidanceSpell:
 		skills := make([]string, 0, len(skillAbilities))
 		for skill := range skillAbilities {
@@ -158,7 +175,7 @@ func (s CohortSpell) Choices() []SpellChoice {
 
 // ChoiceRequired reports a spell that cannot be cast without a choice.
 func (s CohortSpell) ChoiceRequired() bool {
-	return s.ID == LocateObjectSpell || s.ID == GuidanceSpell || s.ID == ResistanceSpell
+	return s.ID == LocateObjectSpell || s.ID == GuidanceSpell || s.ID == ResistanceSpell || s.ID == GreaterRestoration
 }
 
 // ParseCohortEntry splits a spell entry and accepts only a listed choice.

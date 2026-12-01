@@ -24,7 +24,7 @@ func ZeroHPState(stats []byte, hp int) *srd521.DeathSaves {
 }
 
 // deadReason is shown for every choice once the character is dead.
-const deadReason = "Your character is dead. No supported rule revives them."
+const deadReason = "Your character is dead. Only a supported revival, such as another character's Revivify, brings them back."
 
 // missingUnconsciousReason names a character an older build left at 0 HP
 // without the Unconscious condition. The death-save action repairs it.
