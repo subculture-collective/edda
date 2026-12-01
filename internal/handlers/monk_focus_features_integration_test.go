@@ -18,9 +18,9 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// wolfFoe makes the foe a Wolf at 5 feet: AC 12, Constitution save +1,
-// Dexterity save +2, Speed 40 and 11 Hit Points.
-func (f *featureTable) wolfFoe(distance int) {
+// monkWolfFoe makes the foe a Wolf at the given distance: AC 12, Constitution
+// save +1, Dexterity save +2, Speed 40 and 11 Hit Points.
+func (f *featureTable) monkWolfFoe(distance int) {
 	_, version, err := srd521.BeastRecord("wolf-v1")
 	f.must(err)
 	f.exec(`UPDATE npcs SET hp=11,properties=$2 WHERE id=$1`, f.target, fmt.Sprintf(`{"srd521_target":{"profile":"wolf-v1","actor_id":"%s","distance_feet":%d,"line_of_sight":true,"cover":"none","pack_ally":{"present":false},"beast":{"version":"%s","action_id":"bite","target_size":"medium"}}}`, f.actor, distance, version))
@@ -30,7 +30,7 @@ func (f *featureTable) wolfFoe(distance int) {
 // 3 or 4 (Focus save DC 13 or 14), Strength 12 and Dexterity 16.
 func monkFocusTable(t *testing.T, level int) *featureTable {
 	f := newMonkTable(t, level, experienceFor(level))
-	f.wolfFoe(5)
+	f.monkWolfFoe(5)
 	return f
 }
 
