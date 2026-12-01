@@ -40,6 +40,10 @@ type Fall struct {
 	// Resistances are the faller's sources of damage Resistance. A fall that
 	// they reduce to no damage leaves no Prone condition.
 	Resistances []ResistanceSource
+	// SlowFall is the Slow Fall Reaction's reduction, five times the Monk
+	// level. It comes before Resistance and cannot join the water check, which
+	// needs the same Reaction.
+	SlowFall int
 }
 
 // FallReceipt is the player-visible, inspectable result of one fall.
@@ -51,6 +55,8 @@ type FallReceipt struct {
 	Dice         []int  `json:"dice"`
 	Rolled       int    `json:"rolled"`
 	Halved       bool   `json:"halved"`
+	// SlowFall is the damage Slow Fall\'s Reaction took away, before Resistance.
+	SlowFall int `json:"slow_fall,omitempty"`
 	// Damage is what the faller takes, after halving and any Resistance.
 	Damage      int                `json:"damage"`
 	Resistance  *ResistanceReceipt `json:"resistance,omitempty"`
@@ -71,7 +77,7 @@ type FallReceipt struct {
 // Halving rounds down, so a halved 1 deals no damage and leaves the creature
 // standing. Resistance comes after the water check's halving. HP stops at 0; what 0 HP means is not decided here.
 func ResolveFall(f Fall, dice Dice) (*FallReceipt, error) {
-	if f.HeightFeet < 0 || f.HP <= 0 || (f.Landing != FallSolid && f.Landing != FallWater) || (f.Halved && f.Landing != FallWater) {
+	if f.HeightFeet < 0 || f.HP <= 0 || (f.Landing != FallSolid && f.Landing != FallWater) || (f.Halved && f.Landing != FallWater) || f.SlowFall < 0 || (f.SlowFall > 0 && f.Halved) {
 		return nil, fmt.Errorf("unsupported fall")
 	}
 	r := &FallReceipt{RulesVersion: "srd-5.2.1", HeightFeet: f.HeightFeet, Landing: f.Landing, DiceCount: FallDice(f.HeightFeet), Dice: []int{}, Halved: f.Halved, DamageType: "bludgeoning", HPBefore: f.HP, ProneBefore: f.ProneBefore, SourceIDs: []string{fallSourceID}}
@@ -86,6 +92,11 @@ func ResolveFall(f Fall, dice Dice) (*FallReceipt, error) {
 	r.Damage = r.Rolled
 	if f.Halved {
 		r.Damage /= 2
+	}
+	if f.SlowFall > 0 {
+		r.SlowFall = min(r.Damage, f.SlowFall)
+		r.Damage -= r.SlowFall
+		r.SourceIDs = append(r.SourceIDs, slowFallSource)
 	}
 	var err error
 	if r.Damage, r.Resistance, err = ApplyResistance(f.Resistances, DamagePart{r.DamageType, r.Damage}); err != nil {

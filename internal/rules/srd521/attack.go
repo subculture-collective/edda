@@ -48,6 +48,8 @@ type AttackReceipt struct {
 	ZeroHP *ZeroHPReceipt `json:"zero_hp,omitempty"`
 	// Mastery records the weapon's mastery property, when the attacker uses one.
 	Mastery *MasteryReceipt `json:"mastery,omitempty"`
+	// Deflect records the target's Deflect Attacks Reaction against this hit.
+	Deflect *DeflectReceipt `json:"deflect,omitempty"`
 }
 
 // IncomingAttack lists the durable target facts that change an attack against

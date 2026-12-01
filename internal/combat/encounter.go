@@ -21,6 +21,9 @@ const (
 	// EncounterRage enters or extends the isolated Barbarian's Rage with a
 	// Bonus Action.
 	EncounterRage = "combat-rage"
+	// EncounterUnarmed is one Unarmed Strike; the intent's entry names the
+	// damage, Grapple or Shove choice.
+	EncounterUnarmed = "combat-unarmed-strike"
 )
 
 // Labels for the Disadvantage the Dodge action gives an attack, and its source.
@@ -42,6 +45,9 @@ type EncounterActor struct {
 	// the player's roll.
 	InitiativeRoll *srd521.InitiativeRoll `json:"initiative_roll,omitempty"`
 	Speed          int                    `json:"speed,omitempty"`
+	// AttacksPerAction is how many attacks the actor's Attack action makes on
+	// its turn, from its sheet at the encounter start. Zero means one.
+	AttacksPerAction int `json:"attacks_per_action,omitempty"`
 	// Dodging is set by the Dodge action until the start of the actor's next
 	// turn. Dodge reads it with the actor's current conditions and Speed.
 	Dodging bool `json:"dodging,omitempty"`
@@ -77,7 +83,10 @@ type TurnBudget struct {
 	SurgeUsed      bool `json:"surge_used,omitempty"`
 	SpellSlotSpent bool `json:"spell_slot_spent,omitempty"`
 	Action         bool `json:"action"`
-	BonusAction    bool `json:"bonus_action"`
+	// Attacks is how many attacks of the current Attack action remain, from
+	// Extra Attack. It ends with the turn.
+	Attacks     int  `json:"attacks,omitempty"`
+	BonusAction bool `json:"bonus_action"`
 	// Movement is what remains at the actor's unprojected Speed.
 	Movement int `json:"movement"`
 	// Moved is the distance in feet stepped this turn.
@@ -113,6 +122,9 @@ type Encounter struct {
 	clock, clockRound int
 	// onStep observes approach steps and is never saved.
 	onStep func() error
+	// stood names the NPC that stood up from Prone when its last turn started
+	// and is never saved.
+	stood string
 }
 
 // NewEncounter rolls the ordinary fixture's initiative without model input.
@@ -161,16 +173,22 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 			return fmt.Errorf("Action Surge already used this turn")
 		}
 		e.Budget.SurgeUsed, e.Budget.SurgeAction = true, true
-	case srd521.SpellCast, srd521.MartialAttack, EncounterDash, EncounterDodge, EncounterEscape:
+	case srd521.MartialAttack, EncounterUnarmed:
+		// A further attack of the Attack action already taken costs nothing.
+		if e.Budget.Attacks > 0 {
+			e.Budget.Attacks--
+			break
+		}
+		if err := e.spendAction(true); err != nil {
+			return err
+		}
+		e.Budget.Attacks = max(1, e.Active().AttacksPerAction) - 1
+	case srd521.SpellCast, EncounterDash, EncounterDodge, EncounterEscape:
 		if kind == EncounterEscape && e.escapable() == nil {
 			return fmt.Errorf("You are not Grappled.")
 		}
-		if e.Budget.Action {
-			e.Budget.Action = false
-		} else if kind != srd521.SpellCast && e.Budget.SurgeAction {
-			e.Budget.SurgeAction = false
-		} else {
-			return fmt.Errorf("no eligible action remains")
+		if err := e.spendAction(kind != srd521.SpellCast); err != nil {
+			return err
 		}
 		if kind == EncounterDash {
 			e.Budget.Movement += actorSpeed(*e.Active())
@@ -242,6 +260,22 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 	return nil
 }
 
+// spendAction spends the turn's action or, when surge allows it, Action
+// Surge's extra one. Taking another action ends the unused attacks of an
+// earlier Attack action.
+func (e *Encounter) spendAction(surge bool) error {
+	switch {
+	case e.Budget.Action:
+		e.Budget.Action = false
+	case surge && e.Budget.SurgeAction:
+		e.Budget.SurgeAction = false
+	default:
+		return fmt.Errorf("no eligible action remains")
+	}
+	e.Budget.Attacks = 0
+	return nil
+}
+
 // Approach moves the active NPC toward the player in 5-foot steps along the
 // declared distance while it is beyond within feet and its movement and a
 // clear path allow. It returns the feet closed and whether it ended within
@@ -288,6 +322,7 @@ func (e *Encounter) Advance() {
 	}
 	e.EndGrapples()
 	e.ResetBudget()
+	e.standNPC()
 	// Dodge and a player's Sap last until the start of the actor's next turn.
 	e.Active().Dodging = false
 	if e.Active().Player {
@@ -327,6 +362,21 @@ func (e *Encounter) PlayerRage() *srd521.RageState {
 	}
 	return nil
 }
+
+// standNPC stands a Prone NPC up as its turn starts, for half its Speed. It
+// stays Prone while its Speed is 0. The player chooses when to stand.
+func (e *Encounter) standNPC() {
+	actor := e.Active()
+	if e.Status != "active" || actor.Player || !actor.Prone || actor.Unconscious || actorSpeed(*actor) == 0 {
+		return
+	}
+	e.Budget.Movement -= e.StandCost()
+	actor.Prone = false
+	e.stood = actor.Name
+}
+
+// NPCStood names the NPC the latest turn change stood up from Prone, or "".
+func (e *Encounter) NPCStood() string { return e.stood }
 
 // ResetBudget gives the active actor a fresh turn budget. A player who
 // regains Hit Points at the start of its turn gets its Speed back this way.
@@ -438,10 +488,25 @@ func (e *Encounter) other() *EncounterActor {
 	return e.Active()
 }
 
+// Push moves the other actor 5 feet straight away from the active one, along a
+// clear declared path. A grapple the distance now breaks ends.
+func (e *Encounter) Push() error {
+	if e.Space == nil {
+		return fmt.Errorf("Clarify spatial facts before pushing.")
+	}
+	space := *e.Space
+	if err := space.Move(EncounterRetreat); err != nil {
+		return err
+	}
+	e.Space = &space
+	e.EndGrapples()
+	return nil
+}
+
 // Grapple records that grappler grapples the other actor, from the grappler's
 // trusted record: the hand it uses, its reach and the escape DC. It refuses a
 // second grapple in the same hand, an Incapacitated grappler and a target out
-// of reach. Nothing in the fixture calls it yet; grappling actions will.
+// of reach. The Unarmed Strike's Grapple option calls it.
 func (e *Encounter) Grapple(grappler uuid.UUID, instance srd521.ConditionInstance) error {
 	var g, t *EncounterActor
 	for i := range e.Actors {

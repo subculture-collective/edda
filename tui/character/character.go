@@ -320,6 +320,10 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 				support = "entry, extension and ending only, in web client encounters"
 			case capability.ID == srd521.FeatureIndomitableMight && srd521.IsClassFeatureFixture(sheet):
 				support = "supported on Strength checks and saves"
+			case capability.ID == srd521.FeatureSlowFall && srd521.IsMonkFixture(sheet):
+				support = "supported on /fall slow-fall"
+			case (capability.ID == srd521.FeatureDeflectAttacks || capability.ID == srd521.FeatureExtraAttack) && srd521.IsMonkFixture(sheet):
+				support = "supported in web client encounters; the TUI has none"
 			case capability.ID == "tactical-mind":
 				support = "saved failed-check window only"
 			case capability.Playable:

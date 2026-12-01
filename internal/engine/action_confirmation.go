@@ -151,7 +151,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if prepared.Economy.Sale(request.TargetID) == nil {
 			return nil, ErrActionRefresh
 		}
-	} else if request.Intent.Kind != srd521.MartialAttack && request.Intent.Kind != combat.EncounterStart && request.Intent.Kind != combat.EncounterReact && request.TargetID != uuid.Nil {
+	} else if request.Intent.Kind != srd521.MartialAttack && request.Intent.Kind != combat.EncounterStart && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterUnarmed && request.TargetID != uuid.Nil {
 		return nil, ErrActionRefresh
 	}
 	var inCombat bool
@@ -187,7 +187,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	encounter := prepared.Encounter
 	// A Counterspell decision spends nothing new: the casting time was spent
 	// when the attempt started.
-	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != srd521.EndConcentration && !srd521.IsCounterspell(request.Intent.Kind) {
+	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != srd521.EndConcentration && !srd521.IsCounterspell(request.Intent.Kind) {
 		var spendErr error
 		if request.Intent.Kind == srd521.SpellCast {
 			spendErr = prepared.SpendCast(encounter, pc.ID, request.Intent)
@@ -199,6 +199,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 
 	}
+	// resume continues an NPC action that waited on the player's Reaction.
+	var resume *npcResume
 	emanation := &emanationRun{tx: tx, campaignID: campaignID, actionID: request.ActionID, dice: dice}
 	initialRound, initialTurn := 0, 0
 	if encounter != nil {
@@ -246,7 +248,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		conditions := game.ReadConditions(pc.Stats)
 		advantage, _ := srd521.InitiativeCircumstances(sheet, conditions)
 		// A derived Speed, such as Fast Movement's, becomes the turn's movement.
-		encounter, err = combat.NewEncounter(combat.EncounterActor{ID: pc.ID, Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Speed: sheet.WalkingSpeed(), Conditions: conditions}, foe, sheet.Defenses["initiative"].Value, dice, advantage...)
+		encounter, err = combat.NewEncounter(combat.EncounterActor{ID: pc.ID, Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Speed: sheet.WalkingSpeed(), AttacksPerAction: sheet.AttacksPerAction(), Conditions: conditions}, foe, sheet.Defenses["initiative"].Value, dice, advantage...)
 		if err != nil {
 			return nil, err
 		}
@@ -460,12 +462,42 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if attack.Mastery != nil {
 			narrative += " " + attack.Mastery.Effect
 		}
+	} else if request.Intent.Kind == combat.EncounterUnarmed {
+		strike, err := confirmUnarmed(ctx, tx, campaignID, pc, prepared, sheet, encounter, request, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = strike, "srd_encounter", "Unarmed Strike"
+		narrative = strike.Effect
+	} else if request.Intent.Kind == combat.EncounterDeflect {
+		if encounter == nil || !encounter.DeflectPending() {
+			return nil, ErrActionRefresh
+		}
+		if err := encounter.SpendDeflect(); err != nil {
+			return nil, ErrActionRefresh
+		}
+		pendingHit := encounter.Reaction.Pending.Deflect
+		deflect, err := srd521.ResolveDeflect(sheet, pendingHit.Attack, dice)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		resume = &npcResume{attack: pendingHit.Attack, index: pendingHit.Index}
+		encounter.Reaction.Pending = nil
+		receipt, tool, label = deflect, "srd_encounter", "Deflect Attacks"
+		narrative = fmt.Sprintf("Deflect Attacks: d10 %d %+d (Dexterity) %+d (Monk level) = %d; the damage drops from %d to %d. One reaction spent.", deflect.Die, deflect.Dexterity, deflect.MonkLevel, deflect.Reduction, deflect.DamageBefore, deflect.DamageAfter)
 	} else if request.Intent.Kind == combat.EncounterDecline {
 		tool = "srd_encounter"
 		label = "Decline reaction"
-		narrative = "Opportunity attack declined. No reaction spent; the NPC withdrawal resumes."
-		if err := emanation.finishWithdrawal(ctx, encounter); err != nil {
-			return nil, err
+		if encounter.DeflectPending() {
+			pendingHit := encounter.Reaction.Pending.Deflect
+			resume = &npcResume{attack: pendingHit.Attack, index: pendingHit.Index}
+			encounter.Reaction.Pending = nil
+			narrative = "Deflect Attacks declined. No reaction spent; the waiting hit resolves."
+		} else {
+			narrative = "Opportunity attack declined. No reaction spent; the NPC withdrawal resumes."
+			if err := emanation.finishWithdrawal(ctx, encounter); err != nil {
+				return nil, err
+			}
 		}
 	} else if srd521.IsEquipment(request.Intent.Kind) {
 		if prepared.Equipment == nil || prepared.Build == nil {
@@ -848,6 +880,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		check := resolution.PlayerReceipt()
 		receipt = check
 		narrative = fmt.Sprintf("%s %s recorded: total %d. The outcome requires adjudication; no scene effect or time cost has been applied.", label, preview.Intent.Kind, check.Total)
+		if check.AutomaticFailure != "" {
+			narrative = fmt.Sprintf("%s %s recorded with no roll: %s. No scene effect or time cost has been applied.", label, preview.Intent.Kind, check.AutomaticFailure)
+		}
 		for _, source := range check.AdvantageFrom {
 			narrative += fmt.Sprintf(" Advantage from %s.", source)
 		}
@@ -862,7 +897,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if prepared.Sight != nil {
 		payload["sight"] = prepared.Sight
 	}
-	if request.Intent.Kind == combat.EncounterReact {
+	if request.Intent.Kind == combat.EncounterReact || request.Intent.Kind == combat.EncounterDeflect {
 		payload["reaction_cost"] = 1
 	}
 	if request.Intent.Kind == combat.EncounterDecline {
@@ -878,7 +913,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err := emanation.refresh(ctx, encounter); err != nil {
 			return nil, err
 		}
-		npcReceipts, concentrationReceipts, err := resolveEncounterNPC(ctx, tx, campaignID, encounter, dice, &concentrationAfter, emanation)
+		npcReceipts, concentrationReceipts, err := resolveEncounterNPC(ctx, tx, campaignID, encounter, dice, &concentrationAfter, emanation, resume)
 		if err != nil {
 			return nil, err
 		}
@@ -939,6 +974,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		for _, speed := range emanation.speeds {
 			narrative += " " + speed.Reason
 		}
+		if name := encounter.NPCStood(); name != "" {
+			narrative += " " + name + " stands up from Prone."
+		}
 		narrative += npcTurnNarrative(npcReceipts, concentrationReceipts, concentrationAfter)
 		narrative += emanation.narrative(true)
 		for _, event := range delayed {
@@ -997,10 +1035,16 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if raging && encounter.PlayerRage() == nil && encounter.RageEnded != "" {
 			narrative += " Your Rage ended: " + encounter.RageEnded + "."
 		}
-		if encounter.Reaction.Pending != nil {
+		if encounter.DeflectPending() {
+			a := encounter.Reaction.Pending.Deflect.Attack
+			narrative += fmt.Sprintf(" %s: %s (d20 %d + %d = %d), %d %s damage is waiting. Use Deflect Attacks or decline it; no damage has been applied and no reaction spent.", a.Weapon, a.Outcome, a.Die, a.Modifier.Value, a.Total, a.Damage, a.DamageType)
+		} else if encounter.Reaction.Pending != nil {
 			narrative += " A visible foe is about to leave your reach. Choose an opportunity attack or decline; no reaction has been spent."
 		}
 		narrative += fmt.Sprintf(" Round %d; %s. Action: %t; bonus action: %t; movement: %d feet; encounter %s.", encounter.Round, encounter.Active().Name, encounter.Budget.Action, encounter.Budget.BonusAction, encounter.Budget.Movement, encounter.Status)
+		if encounter.Budget.Attacks > 0 && encounter.Status == "active" {
+			narrative += fmt.Sprintf(" Attacks left in this Attack action: %d.", encounter.Budget.Attacks)
+		}
 	}
 	encoded, err := json.Marshal(payload)
 	if err != nil {

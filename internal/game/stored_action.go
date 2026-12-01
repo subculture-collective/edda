@@ -28,7 +28,10 @@ type MartialTarget struct {
 	// one needs a new preview. The ruling itself stays server-only.
 	WisdomRevision string `json:",omitempty"`
 
-	targetFacts, wisdomRuling []byte
+	// PhysicalRevision does the same for the Strength and Dexterity ruling.
+	PhysicalRevision string `json:",omitempty"`
+
+	targetFacts, wisdomRuling, physicalRuling []byte
 }
 
 // StoredAction adds persisted equipment and legal fixture targets to preparation.
@@ -235,21 +238,25 @@ func readMartialTargets(ctx context.Context, database statedb.DBTX, campaign dom
 		locking = " FOR UPDATE"
 	}
 	result := []MartialTarget{}
-	targets, err := database.Query(ctx, `SELECT n.id,n.name,n.hp,n.properties->'srd521_target',n.properties->'srd521_wisdom_save' FROM npcs n WHERE n.campaign_id=$1 AND n.alive AND n.hp>0 AND n.location_id=$2 AND n.properties->'srd521_target'->>'profile' IN ('unarmored-fixture-v1','ordinary-spatial-fixture-v1','bandit-v1','wolf-v1','brown-bear-v1') AND n.properties->'srd521_target'->>'actor_id'=$3::text AND COALESCE(n.properties->'srd521_target'->>'hidden','false')='false' AND EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved)) ORDER BY n.id`+locking, dbutil.ToPgtype(campaign.ID), pc.CurrentLocationID, pc.ID.String())
+	targets, err := database.Query(ctx, `SELECT n.id,n.name,n.hp,n.properties->'srd521_target',n.properties->'srd521_wisdom_save',n.properties->'srd521_physical_saves' FROM npcs n WHERE n.campaign_id=$1 AND n.alive AND n.hp>0 AND n.location_id=$2 AND n.properties->'srd521_target'->>'profile' IN ('unarmored-fixture-v1','ordinary-spatial-fixture-v1','bandit-v1','wolf-v1','brown-bear-v1') AND n.properties->'srd521_target'->>'actor_id'=$3::text AND COALESCE(n.properties->'srd521_target'->>'hidden','false')='false' AND EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved)) ORDER BY n.id`+locking, dbutil.ToPgtype(campaign.ID), pc.CurrentLocationID, pc.ID.String())
 	if err != nil {
 		return nil, err
 	}
 	defer targets.Close()
 	for targets.Next() {
 		var target MartialTarget
-		var facts, wisdom []byte
-		if err := targets.Scan(&target.ID, &target.Name, &target.HP, &facts, &wisdom); err != nil {
+		var facts, wisdom, physical []byte
+		if err := targets.Scan(&target.ID, &target.Name, &target.HP, &facts, &wisdom, &physical); err != nil {
 			return nil, err
 		}
 		target.Space = fixtureSpace(facts)
 		target.targetFacts, target.wisdomRuling = facts, wisdom
 		if len(wisdom) > 0 {
 			target.WisdomRevision = fmt.Sprintf("%x", sha256.Sum256(wisdom))
+		}
+		target.physicalRuling = physical
+		if len(physical) > 0 {
+			target.PhysicalRevision = fmt.Sprintf("%x", sha256.Sum256(physical))
 		}
 		var profile struct {
 			Profile string                `json:"profile"`

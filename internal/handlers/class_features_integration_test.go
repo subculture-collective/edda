@@ -260,9 +260,10 @@ func TestIntegrationDangerSenseSavingThrow(t *testing.T) {
 			t.Fatalf("%s: %+v", name, p)
 		}
 	}
-	// An Incapacitated Barbarian cannot take this action at all.
+	// A saving throw is not an action, so it stays open while Incapacitated,
+	// without Danger Sense.
 	f.conditions(`{"incapacitated":true}`)
-	if p := f.previewIntent(dexterity); p.Available || !strings.Contains(p.Reason, "Incapacitated") {
+	if p := f.previewIntent(dexterity); !p.Available || strings.Contains(strings.Join(p.Options, " "), "Danger Sense") {
 		t.Fatalf("incapacitated: %+v", p)
 	}
 	// A condition applied after the preview makes it stale, with no roll.

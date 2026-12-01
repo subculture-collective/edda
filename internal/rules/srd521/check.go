@@ -3,6 +3,7 @@ package srd521
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 )
 
 // Dice supplies zero-based random values. Implementations shared between turns
@@ -185,6 +186,23 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 		if len(disadvantage) > 0 {
 			check.Disadvantage = true
 			receipt.DisadvantageFrom = disadvantage
+		}
+	}
+	if check.Kind == SavingThrow && check.Conditions != nil {
+		if name := check.Conditions.AutoFailCondition(check.Ability); name != "" {
+			receipt.AutomaticFailure = "you are " + name + ", so this saving throw fails"
+			receipt.SourceIDs = append(receipt.SourceIDs, prefix+"rules-glossary/"+strings.ToLower(name))
+			receipt.Dice, receipt.Outcome = []CheckDie{}, "failure"
+			if difficulty.PlayerKnown {
+				dc := difficulty.Value
+				receipt.DC = &dc
+			}
+			return &CheckResolution{receipt: receipt}, nil
+		}
+		if reason := check.Conditions.SaveDisadvantage(check.Ability); reason != "" {
+			check.Disadvantage = true
+			receipt.DisadvantageFrom = []string{reason}
+			receipt.SourceIDs = append(receipt.SourceIDs, prefix+"rules-glossary/restrained")
 		}
 	}
 	count := 1

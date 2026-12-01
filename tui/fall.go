@@ -12,6 +12,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"git.subcult.tv/subculture-collective/edda/tui/narrative"
 )
 
@@ -30,7 +31,7 @@ type fallConfirmedMsg struct {
 	err    error
 }
 
-const fallUsage = "Use /fall to preview the declared fall, or /fall athletics or /fall acrobatics to use your Reaction when it lands in water; then /confirm-fall or /cancel-fall."
+const fallUsage = "Use /fall to preview the declared fall, or /fall athletics or /fall acrobatics to use your Reaction when it lands in water, or /fall slow-fall for a Monk's Slow Fall; then /confirm-fall or /cancel-fall."
 
 // updateFall handles the declared-fall commands and their results. It reports
 // whether the message belonged to the fall.
@@ -66,7 +67,7 @@ func (a *App) updateFall(msg tea.Msg) (tea.Cmd, bool) {
 }
 
 // submitFall accepts no height or damage: the only argument names the
-// water-entry skill.
+// Reaction, a water-entry skill or Slow Fall.
 func (a *App) submitFall(fields []string) tea.Cmd {
 	if a.turnBusy {
 		return nil
@@ -81,7 +82,7 @@ func (a *App) submitFall(fields []string) tea.Cmd {
 	if command == "/fall" && len(args) == 1 {
 		skill = strings.ToLower(args[0])
 	}
-	if len(args) != 0 && skill != "athletics" && skill != "acrobatics" {
+	if len(args) != 0 && skill != "athletics" && skill != "acrobatics" && skill != srd521.SlowFallChoice {
 		a.systemSay(fallUsage)
 		return nil
 	}

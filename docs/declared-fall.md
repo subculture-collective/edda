@@ -40,7 +40,9 @@ These fail closed with a reason and no roll:
 The intent is `fall-resolve` with `entry_id` set to the declaration's `id`.
 On solid ground `skill` must be empty. For water it may be `athletics` or
 `acrobatics` to use the Reaction for the DC 15 entry check, or empty to
-decline it.
+decline it. On either landing, the isolated Monk of level 4 or higher may send
+`slow-fall` instead: [Slow Fall](monk-and-unarmed-strike.md) uses the Reaction,
+so it can't be combined with the water check.
 
 The preview states the dice: one d6 per full 10 feet, so a fall under 10 feet
 deals no damage, capped at 20d6. The preview revision covers the declaration,

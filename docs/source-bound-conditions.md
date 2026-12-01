@@ -11,7 +11,7 @@ and gains `instances`. Each `ConditionInstance` records:
 
 - `id`, unique on its holder;
 - `condition`: one of blinded, charmed, deafened, frightened, grappled,
-  invisible, paralyzed, poisoned, stunned;
+  invisible, paralyzed, poisoned, restrained, stunned;
 - `source`: the trusted effect key that applied it (`srd-5.2.1:` keys only);
 - `creator`: the creature it is tied to, required for Charmed, Frightened and
   Grappled and refused for the others;
@@ -21,9 +21,21 @@ and gains `instances`. Each `ConditionInstance` records:
 Two sources of one condition are two instances. Ending one leaves the other.
 No instance has a duration of its own. The strict decoder refuses an unknown
 condition, a source-free instance, a duplicate ID and two grapples in one
-hand. Nothing in Edda applies these conditions yet: spells, monster actions
-and class features that do will build the instance as trusted callers. The
-encounter's `Grapple` method is the application point for grapples.
+hand. Spells, monster actions and class features that apply a condition build
+the instance as trusted callers. The Unarmed Strike's Grapple is the one that
+does so today ([Unarmed Strike](monk-and-unarmed-strike.md)), through the
+encounter's `Grapple` method.
+
+## Applying and expiring one instance (#727, #777)
+
+`engine.ApplyConditionInstance` gives a player character, or the NPC of the
+active encounter, one trusted instance inside the caller's transaction. It reads
+the creature's condition immunity at every application: an NPC's comes from its
+encounter stat block, and no supported player record has one. A character who
+becomes Incapacitated loses Concentration, and any grapple it holds ends.
+`engine.ExpireConditionInstance` ends one instance for the source that applied
+it; every other contribution stays. Neither reads client input, and no instance
+gets a duration of its own. Grapples go through `Encounter.Grapple` instead.
 
 ## Consequences
 
@@ -42,6 +54,7 @@ and NPC attacks.
 | Prone | unchanged: crawl, stand for half Speed, attack Advantage and Disadvantage by distance |
 | Grappled | Speed 0; Disadvantage on attacks against anyone but the grappler |
 | Paralyzed | Incapacitated, Speed 0, Strength and Dexterity saves fail, attacks against it Advantage, a hit within 5 feet is a Critical Hit |
+| Restrained | Speed 0; own attacks Disadvantage; attacks against it Advantage; Disadvantage on Dexterity saves |
 | Stunned | Incapacitated, Strength and Dexterity saves fail, attacks against it Advantage |
 
 Sight is decided per observer. A Blinded creature sees nothing. An Invisible
@@ -54,8 +67,14 @@ fails closed. Dodge now also needs the player to see the attacker.
 roller's conditions. The caller marks which checks need sight or hearing in
 `Check.Senses`; no existing check sets either yet. An automatic failure rolls
 no dice and the receipt names it in `automatic_failure`. Disadvantage from
-conditions is named in `disadvantage_from`. Saving throws read
-`AutoFailsSave`, which now covers Paralyzed and Stunned.
+conditions is named in `disadvantage_from`. Saving throws, including the
+ordinary saving throw action, fail without a die when `AutoFailsSave` says so,
+and Restrained gives Dexterity saves Disadvantage.
+
+Incapacitated from any source, including a Paralyzed or Stunned instance,
+blocks actions, Bonus Actions and Reactions. A saving throw is not an action, so
+it stays open, as does movement unless Speed is 0. An Incapacitated NPC takes
+its turn without attacking.
 
 ## Grappled in the encounter
 
@@ -89,4 +108,4 @@ Word Heal spell itself is not implemented; it will call it too.
 - The web panel offers Escape; the TUI has no encounter actions, like the rest
   of this fixture.
 - Acid Arrow reads only Disadvantage from conditions, not Advantage.
-- No grapple-applying action, release action or multi-creature encounter.
+- No release action or multi-creature encounter.

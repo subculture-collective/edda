@@ -112,6 +112,100 @@ func dropHeldObjects(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UU
 	return err
 }
 
+// conditionHolder finds the creature a trusted condition source names: a
+// player character of this SRD campaign, locked for update, or the NPC of the
+// campaign's active encounter. While encounter is active a creature's
+// conditions live on its encounter actor.
+func conditionHolder(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, encounter *combat.Encounter) (actor *combat.EncounterActor, player bool, hp int, before srd521.Conditions, err error) {
+	var stats []byte
+	err = tx.QueryRow(ctx, `SELECT p.hp,p.stats FROM player_characters p JOIN campaigns c ON c.id=p.campaign_id WHERE p.id=$1 AND p.campaign_id=$2 AND c.rules_version=$3 FOR UPDATE OF p`, creatureID, campaignID, string(domain.RulesVersionSRD521)).Scan(&hp, &stats)
+	player = err == nil
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, false, 0, before, err
+	}
+	if encounter != nil && encounter.Status == "active" {
+		for i := range encounter.Actors {
+			if encounter.Actors[i].ID == creatureID && encounter.Actors[i].Player == player {
+				actor = &encounter.Actors[i]
+			}
+		}
+		if actor == nil {
+			return nil, false, 0, before, ErrConditionActor
+		}
+	}
+	switch {
+	case actor == nil && !player:
+		return nil, false, 0, before, ErrConditionActor
+	case actor == nil:
+		before, err = srd521.DecodeConditions(stats)
+	case !player:
+		var found bool
+		err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM npcs n JOIN campaigns c ON c.id=n.campaign_id WHERE n.id=$1 AND n.campaign_id=$2 AND c.rules_version=$3)`, creatureID, campaignID, string(domain.RulesVersionSRD521)).Scan(&found)
+		if err == nil && !found {
+			err = ErrConditionActor
+		}
+		before = actor.Conditions
+	default:
+		err = nil
+		before = actor.Conditions
+	}
+	return actor, player, hp, before, err
+}
+
+// ApplyConditionInstance is the trusted adapter through which a source, such as
+// a spell, monster action or class feature, gives one creature a source-bound
+// condition such as Stunned, Paralyzed, Poisoned or Restrained, inside the
+// caller's transaction. The source's own resolver builds instance; nothing
+// here reads client input, and the caller writes the public history entry and
+// persists the encounter. The creature's condition immunity is read again: an
+// NPC's from its encounter stat block; no supported player record has one.
+// Becoming Incapacitated ends the character's Concentration and any grapple it
+// holds. Grapples are applied by the encounter instead.
+func ApplyConditionInstance(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, encounter *combat.Encounter, instance srd521.ConditionInstance, dice srd521.Dice) (*srd521.ConditionInstanceReceipt, error) {
+	actor, player, hp, before, err := conditionHolder(ctx, tx, campaignID, creatureID, encounter)
+	if err != nil {
+		return nil, err
+	}
+	var immunities []string
+	if !player {
+		immunities = game.MartialTarget{Bandit: encounter.Bandit, Beast: encounter.Beast}.ConditionImmunities()
+	}
+	receipt, events, err := srd521.ResolveInstanceApply(before, instance, immunities)
+	if err != nil || !receipt.Applied {
+		return receipt, err
+	}
+	// Concentration is tracked for characters only.
+	if player && len(events) > 0 {
+		if receipt.Concentration, err = ApplyConcentrationEvents(ctx, tx, campaignID, creatureID, hp, events, dice); err != nil {
+			return nil, err
+		}
+	}
+	if actor != nil {
+		actor.Conditions = receipt.After
+		encounter.EndGrapples()
+		return receipt, nil
+	}
+	return receipt, saveConditions(ctx, tx, campaignID, creatureID, receipt.After)
+}
+
+// ExpireConditionInstance is the trusted adapter through which the source that
+// applied one instance ends it. Every other contribution stays.
+func ExpireConditionInstance(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, encounter *combat.Encounter, instanceID, source string) (*srd521.ConditionInstanceReceipt, error) {
+	actor, _, _, before, err := conditionHolder(ctx, tx, campaignID, creatureID, encounter)
+	if err != nil {
+		return nil, err
+	}
+	receipt, err := srd521.ResolveInstanceExpiry(before, instanceID, source)
+	if err != nil {
+		return nil, err
+	}
+	if actor != nil {
+		actor.Conditions = receipt.After
+		return receipt, nil
+	}
+	return receipt, saveConditions(ctx, tx, campaignID, creatureID, receipt.After)
+}
+
 // EndConditionsByEffect is the trusted adapter through which an effect that
 // explicitly ends named conditions, such as Power Word Heal, removes their
 // instances from a player character inside the caller's transaction. The

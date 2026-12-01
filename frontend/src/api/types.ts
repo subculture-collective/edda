@@ -184,7 +184,7 @@ export interface ZeroHPReceipt {
 }
 export interface FallReceipt {
  rules_version: string; height_feet: number; landing: 'solid' | 'water';
- dice_count: number; dice: number[]; rolled: number; halved: boolean; damage: number; damage_type: string;
+ dice_count: number; dice: number[]; rolled: number; halved: boolean; slow_fall?: number; damage: number; damage_type: string;
  hp_before: number; hp_after: number; prone_before: boolean; prone_after: boolean;
  resistance?: ResistanceReceipt;
  water_check?: CheckReceipt; concentration?: EffectReceipt; zero_hp?: ZeroHPReceipt; source_ids: string[];
@@ -914,15 +914,16 @@ export interface Encounter {
  delayed?: DelayedDamage[];
  /** Why the player's last Rage ended. */
  rage_ended?: string;
- reaction?: { available: boolean; pending?: { id: string; target_id: string; weapon_id: string; space_revision: string } };
+ // A pending reaction is an opportunity attack, or with deflect an NPC hit waiting for Deflect Attacks.
+ reaction?: { available: boolean; pending?: { id: string; target_id: string; weapon_id: string; space_revision: string; deflect?: { index: number; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } } } };
  npc_tactic?: string;
  space?: { distance_feet: number | null; line_of_sight: boolean | null; cover: string; revision: string };
  id: string;
  status: 'active' | 'completed';
  round: number;
  turn: number;
- actors: { id: string; name: string; player: boolean; hp?: number; max_hp?: number; initiative: number; initiative_die: number; initiative_roll?: InitiativeRoll; rage?: { id: string; start_round: number; round: number } }[];
- budget: { surge_action?: boolean; surge_used?: boolean; spell_slot_spent?: boolean; action: boolean; bonus_action: boolean; movement: number; moved?: number };
+ actors: { id: string; name: string; player: boolean; hp?: number; max_hp?: number; initiative: number; initiative_die: number; initiative_roll?: InitiativeRoll; prone?: boolean; incapacitated?: boolean; unconscious?: boolean; instances?: { id: string; condition: string }[]; rage?: { id: string; start_round: number; round: number } }[];
+ budget: { attacks?: number; surge_action?: boolean; surge_used?: boolean; spell_slot_spent?: boolean; action: boolean; bonus_action: boolean; movement: number; moved?: number };
 }
 
 export interface AdvancementReceipt { rules_version: string; kind: string; choice: string; die: number; hp_gain: number; level_before: number; level_after: number; max_hp_before: number; max_hp_after: number; source_ids: string[]; }

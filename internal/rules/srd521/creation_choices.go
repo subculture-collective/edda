@@ -57,15 +57,18 @@ type SubclassFeature struct {
 type Subclass struct {
 	ID, Class, Name string
 	Features        []SubclassFeature
+	// record suffixes the catalogue's subclass record, where it has one.
+	record string
 }
 
 // subclasses holds each feature gated only by class level. The Circle of the
 // Land's four land spell lists depend on a later land choice, not on a level.
 var subclasses = []Subclass{
-	{"berserker", "barbarian", "Path of the Berserker", []SubclassFeature{{"frenzy", "Frenzy", 3}, {"mindless-rage", "Mindless Rage", 6}, {"retaliation", "Retaliation", 10}, {"intimidating-presence", "Intimidating Presence", 14}}},
-	{"college-of-lore", "bard", "College of Lore", []SubclassFeature{{"bonus-proficiencies", "Bonus Proficiencies", 3}, {"cutting-words", "Cutting Words", 3}, {"magical-discoveries", "Magical Discoveries", 6}, {"peerless-skill", "Peerless Skill", 14}}},
-	{"life-domain", "cleric", "Life Domain", []SubclassFeature{{"disciple-of-life", "Disciple of Life", 3}, {"life-domain-spells", "Life Domain Spells", 3}, {"preserve-life", "Preserve Life", 3}, {"blessed-healer", "Blessed Healer", 6}, {"supreme-healing", "Supreme Healing", 17}}},
-	{"circle-of-the-land", "druid", "Circle of the Land", []SubclassFeature{{"circle-of-the-land-spells", "Circle of the Land Spells", 3}, {"lands-aid", "Land's Aid", 3}, {"natural-recovery", "Natural Recovery", 6}, {"natures-ward", "Nature's Ward", 10}, {"natures-sanctuary", "Nature's Sanctuary", 14}}},
+	{"berserker", "barbarian", "Path of the Berserker", []SubclassFeature{{"frenzy", "Frenzy", 3}, {"mindless-rage", "Mindless Rage", 6}, {"retaliation", "Retaliation", 10}, {"intimidating-presence", "Intimidating Presence", 14}}, ""},
+	{"college-of-lore", "bard", "College of Lore", []SubclassFeature{{"bonus-proficiencies", "Bonus Proficiencies", 3}, {"cutting-words", "Cutting Words", 3}, {"magical-discoveries", "Magical Discoveries", 6}, {"peerless-skill", "Peerless Skill", 14}}, ""},
+	{"life-domain", "cleric", "Life Domain", []SubclassFeature{{"disciple-of-life", "Disciple of Life", 3}, {"life-domain-spells", "Life Domain Spells", 3}, {"preserve-life", "Preserve Life", 3}, {"blessed-healer", "Blessed Healer", 6}, {"supreme-healing", "Supreme Healing", 17}}, ""},
+	{"circle-of-the-land", "druid", "Circle of the Land", []SubclassFeature{{"circle-of-the-land-spells", "Circle of the Land Spells", 3}, {"lands-aid", "Land's Aid", 3}, {"natural-recovery", "Natural Recovery", 6}, {"natures-ward", "Nature's Ward", 10}, {"natures-sanctuary", "Nature's Sanctuary", 14}}, ""},
+	{"warrior-of-the-open-hand", "monk", "Warrior of the Open Hand", []SubclassFeature{{"open-hand-technique", "Open Hand Technique", 3}, {"wholeness-of-body", "Wholeness of Body", 6}, {"fleet-step", "Fleet Step", 11}, {"quivering-palm", "Quivering Palm", 17}}, "/identity"},
 }
 
 func classSubclass(class string) (Subclass, bool) {
@@ -84,7 +87,9 @@ func (s Subclass) FeaturesAt(classLevel int) []SubclassFeature {
 }
 
 // SourceID is the subclass's catalogue record.
-func (s Subclass) SourceID() string { return subclassCatalogue + "subclass/" + s.Class + "/" + s.ID }
+func (s Subclass) SourceID() string {
+	return subclassCatalogue + "subclass/" + s.Class + "/" + s.ID + s.record
+}
 
 // FeatureSourceID is a feature's catalogue record.
 func (s Subclass) FeatureSourceID(feature string) string {
@@ -103,6 +108,7 @@ var creationChoiceClasses = map[string]creationChoiceClass{
 	"bard":      {"Bard", 8, 5, []string{"dexterity", "charisma"}},
 	"cleric":    {"Cleric", 8, 5, []string{"wisdom", "charisma"}},
 	"druid":     {"Druid", 8, 5, []string{"intelligence", "wisdom"}},
+	"monk":      {"Monk", 8, 5, []string{"strength", "dexterity"}},
 	"ranger":    {"Ranger", 10, 6, []string{"strength", "dexterity"}},
 	"sorcerer":  {"Sorcerer", 6, 4, []string{"constitution", "charisma"}},
 	"wizard":    {"Wizard", 6, 4, []string{"intelligence", "wisdom"}},

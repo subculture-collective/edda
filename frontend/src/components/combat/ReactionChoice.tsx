@@ -15,11 +15,13 @@ export function ReactionChoice({ campaignId, actorId, sheet, encounter }: {
  const target = encounter.actors.find(actor => actor.id === trigger.target_id);
  return <section aria-label="Reaction choice" className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
   <div className="min-h-0 flex-1 overflow-y-auto">
-   <p role="status" className="text-sm text-champagne">{target?.name ?? 'The visible foe'} is about to move out of your 5-foot reach. You may make one Longsword opportunity attack before that movement, spending your reaction, or decline at no cost.</p>
+   <p role="status" className="text-sm text-champagne">{trigger.deflect
+    ? `${target?.name ?? 'The foe'}'s ${trigger.deflect.attack.weapon} hit you (total ${trigger.deflect.attack.total}) for ${trigger.deflect.attack.damage} ${trigger.deflect.attack.damage_type} damage, which is waiting. You may use Deflect Attacks to reduce it, spending your reaction, or decline and take it.`
+    : `${target?.name ?? 'The visible foe'} is about to move out of your 5-foot reach. You may make one Longsword opportunity attack before that movement, spending your reaction, or decline at no cost.`}</p>
    {selection && <ActionPreviewPanel key={selection} campaignId={campaignId} actorId={actorId} sheet={sheet} initialSelection={selection} reaction={encounter.reaction} />}
   </div>
   {!selection && <div className="flex shrink-0 flex-col gap-2">
-   <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection(`combat-react:${trigger.weapon_id}`)}>Preview opportunity attack</button>
+   <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection(trigger.deflect ? 'combat-deflect' : `combat-react:${trigger.weapon_id}`)}>{trigger.deflect ? 'Preview Deflect Attacks' : 'Preview opportunity attack'}</button>
    <button type="button" className="hud-btn min-h-11" onClick={() => setSelection('combat-decline-reaction')}>Preview decline</button>
   </div>}
  </section>;

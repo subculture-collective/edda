@@ -357,3 +357,21 @@ it('previews a grapple escape by naming only its check', async () => {
   expect(await screen.findByText(/You are not Grappled\./)).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Confirm action' })).not.toBeInTheDocument();
 });
+it('previews an Unarmed Strike by naming only its choice', async () => {
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-unarmed-strike', entry_id: 'grapple' }, available: false, reason: 'Both of your hands are occupied; a Grapple needs a free hand.' });
+  mount('unarmed');
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'combat-unarmed-strike:grapple');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('unarmed', { actor_id: 'hero', kind: 'combat-unarmed-strike', entry_id: 'grapple' });
+  expect(await screen.findByText(/needs a free hand\./)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Confirm action' })).not.toBeInTheDocument();
+});
+it('offers Deflect Attacks, not an opportunity attack, for a waiting hit', async () => {
+  const pending = { id: 'hit', target_id: 'foe', weapon_id: '00000000-0000-0000-0000-000000000000', space_revision: 'r', deflect: { index: 0, attack: { weapon: 'Bite', outcome: 'hit', die: 15, total: 19, damage: 7, damage_type: 'piercing' } } };
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-deflect' }, available: false, reason: 'No eligible reaction is pending.' });
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="deflect" actorId="hero" sheet={sheet} reaction={{ available: true, pending }} /></QueryClientProvider>);
+  expect(screen.queryByRole('option', { name: /opportunity attack/i })).not.toBeInTheDocument();
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'combat-deflect');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(vi.mocked(previewCharacterAction).mock.lastCall?.[1]).toMatchObject({ actor_id: 'hero', kind: 'combat-deflect' });
+});
