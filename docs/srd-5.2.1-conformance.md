@@ -40,6 +40,14 @@ descriptions from PDF pp. 26–27, in
 attribution above. Edda removed line breaks and line-end hyphenation and added
 row IDs.
 
+The class starting equipment packages (PDF pp. 28, 36, 41, 57, 64 and 77) and
+the names and class levels of four subclasses' features are restated in
+[`starting_equipment.go`](../internal/rules/srd521/starting_equipment.go) and
+[`creation_choices.go`](../internal/rules/srd521/creation_choices.go). Edda
+added the item IDs and types, wears the Cleric package's armor and Shield at
+creation, and splits the choices as [Creation choices](creation-choices.md)
+describes.
+
 ## Reproduce the pin
 
 From the repository root, download the original PDF to a new temporary directory

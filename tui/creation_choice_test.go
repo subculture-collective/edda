@@ -1,0 +1,107 @@
+package tui
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"git.subcult.tv/subculture-collective/edda/tui/narrative"
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/google/uuid"
+)
+
+type creationChoiceMock struct {
+	tacticalMock
+	choices  []srd521.CreationChoice
+	refusal  string
+	previews []string
+}
+
+func (m *creationChoiceMock) CreationChoices(context.Context, uuid.UUID) ([]srd521.CreationChoice, error) {
+	return m.choices, nil
+}
+
+func (m *creationChoiceMock) PreviewCreationChoice(_ context.Context, _ uuid.UUID, entry string) (*game.ActionPreview, error) {
+	m.previews = append(m.previews, entry)
+	for _, choice := range m.choices {
+		if choice.EntryID == entry {
+			return &game.ActionPreview{Available: m.refusal == "", Reason: m.refusal, ExpectedRevision: "choice", Intent: game.ActionIntent{Kind: choice.Kind, EntryID: entry}, Options: []string{"Take " + choice.Label + "."}}, nil
+		}
+	}
+	return nil, nil
+}
+
+func TestTUICreationChoicePreviewConfirmRetryAndCancel(t *testing.T) {
+	m := &creationChoiceMock{choices: []srd521.CreationChoice{
+		{Kind: srd521.ChooseStartingEquipment, EntryID: "a", Label: "Package A: Greataxe"},
+		{Kind: srd521.ChooseStartingEquipment, EntryID: "b", Label: "Package B: 75 GP"},
+	}}
+	m.fail = true
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 400, Height: 80})
+	a = model.(App)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	shows := func(want string) {
+		t.Helper()
+		if !strings.Contains(a.narrativeView().View(), want) {
+			t.Fatalf("missing %q:\n%s", want, a.narrativeView().View())
+		}
+	}
+	send("/confirm-choice")
+	send("/choices")
+	shows("/choose a: Package A: Greataxe")
+	shows("/choose b: Package B: 75 GP")
+	for _, bad := range []string{"/choices now", "/choose", "/choose a b"} {
+		send(bad)
+		if a.creationChoiceRequest != nil || len(m.previews) != 0 {
+			t.Fatalf("%q previewed a choice", bad)
+		}
+	}
+	send("/choose champion")
+	shows("No open choice has that name.")
+	m.refusal = "This character already has a coin record."
+	send("/choose a")
+	shows("already has a coin record")
+	if a.creationChoiceRequest != nil {
+		t.Fatal("unavailable preview held a request")
+	}
+	m.refusal = ""
+	send("/choose a")
+	shows("/confirm-choice to save it")
+	send("/cancel-choice")
+	shows("nothing was saved")
+	if a.creationChoiceRequest != nil {
+		t.Fatal("cancel kept the request")
+	}
+	send("/choose B")
+	if a.creationChoiceRequest == nil || a.creationChoiceRequest.Intent.EntryID != "b" {
+		t.Fatalf("request: %+v", a.creationChoiceRequest)
+	}
+	send("/choose a")
+	shows("cancel the pending choice first")
+	// A lost confirmation keeps the same action ID for the retry.
+	id := a.creationChoiceRequest.ActionID
+	send("/confirm-choice")
+	shows("Delivery uncertain")
+	if a.creationChoiceRequest == nil || a.creationChoiceRequest.ActionID != id {
+		t.Fatal("retry lost its action ID")
+	}
+	m.fail = false
+	send("/confirm-choice")
+	if a.creationChoiceRequest != nil {
+		t.Fatal("confirmed request kept")
+	}
+	m.choices = nil
+	send("/choices")
+	shows("No starting equipment or subclass choice is open")
+}

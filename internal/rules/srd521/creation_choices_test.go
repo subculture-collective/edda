@@ -1,0 +1,309 @@
+package srd521
+
+import (
+	"encoding/json"
+	"maps"
+	"os"
+	"path"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func catalogueRecords(t *testing.T, name string) map[string]CharacterRecord {
+	t.Helper()
+	file, err := os.Open("testdata/" + name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	catalogue, err := DecodeCharacterCatalogue(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	records := map[string]CharacterRecord{}
+	for _, r := range catalogue.Records {
+		records[r.ID] = r
+	}
+	return records
+}
+
+// Every package restates the pinned catalogue's items, quantities and GP.
+func TestStartingEquipmentMatchesCatalogue(t *testing.T) {
+	for class := range classStartingEquipment {
+		record, ok := catalogueRecords(t, "character-"+class+".json")["srd-5.2.1:character/choice/"+class+"/starting-equipment"]
+		if !ok || record.Select != 1 || len(record.Options) != 2 {
+			t.Fatalf("%s: catalogue choice %+v", class, record)
+		}
+		for _, option := range record.Options {
+			id := path.Base(option.Key)
+			pack, ok := StartingEquipmentPackage(class, id)
+			if !ok {
+				t.Fatalf("%s: no package %s", class, id)
+			}
+			want, got := map[string]int{}, map[string]int{"gp": pack.Gold}
+			for key, quantity := range option.Quantities {
+				want[path.Base(key)] = quantity
+			}
+			for _, item := range pack.Items {
+				got[item.ID] = item.Quantity
+			}
+			if !maps.Equal(want, got) {
+				t.Fatalf("%s %s: got %v want %v", class, id, got, want)
+			}
+		}
+	}
+	for _, bad := range [][2]string{{"barbarian", "c"}, {"barbarian", ""}, {"fighter", "a"}, {"bard", "a"}} {
+		if _, ok := StartingEquipmentPackage(bad[0], bad[1]); ok {
+			t.Fatalf("offered %v", bad)
+		}
+	}
+	// A caller can't change the shared table through a returned package.
+	pack, _ := StartingEquipmentPackage("barbarian", "a")
+	pack.Items[0].Quantity = 99
+	if again, _ := StartingEquipmentPackage("barbarian", "a"); again.Items[0].Quantity != 1 {
+		t.Fatal("package aliases the table")
+	}
+}
+
+// Each subclass feature and its level restate the catalogue's class-level
+// prerequisite.
+func TestSubclassFeaturesMatchCatalogueLevels(t *testing.T) {
+	for _, subclass := range subclasses {
+		records := catalogueRecords(t, "character-"+map[string]string{"barbarian": "berserker", "bard": "college-of-lore", "cleric": "life-domain", "druid": "circle-of-the-land"}[subclass.Class]+".json")
+		if _, ok := records[subclass.SourceID()]; !ok {
+			t.Fatalf("no catalogue subclass %s", subclass.SourceID())
+		}
+		want := map[string]int{}
+		for id, r := range records {
+			if r.Kind != "feature" {
+				continue
+			}
+			for _, ref := range r.PrerequisiteRefs {
+				requirement := records[ref].Requirement
+				if requirement != nil && requirement.Key == "srd-5.2.1:mechanic/prerequisite/class-level" {
+					want[id] = requirement.Parameters["minimum-level"]
+				}
+			}
+		}
+		got := map[string]int{}
+		for _, feature := range subclass.Features {
+			got[subclass.FeatureSourceID(feature.ID)] = feature.Level
+		}
+		if !maps.Equal(want, got) {
+			t.Fatalf("%s: got %v want %v", subclass.ID, got, want)
+		}
+		for level := 1; level <= 20; level++ {
+			count := 0
+			for _, minimum := range want {
+				if minimum <= level {
+					count++
+				}
+			}
+			if len(subclass.FeaturesAt(level)) != count {
+				t.Fatalf("%s level %d: %v", subclass.ID, level, subclass.FeaturesAt(level))
+			}
+		}
+	}
+}
+
+type creationVitals struct{ level, hp, xp int }
+
+func creationBuild(class string) Build {
+	return Build{Class: class, Armor: "none", HitDice: 1, Abilities: map[string]int{"strength": 14, "dexterity": 12, "constitution": 14, "intelligence": 10, "wisdom": 10, "charisma": 10}, Skills: []string{"survival"},
+		CreationChoices: &CreationChoiceFixture{Profile: CreationChoiceFixtureProfile, Entitled: true}}
+}
+
+func projectCreation(b Build, v creationVitals) (*CharacterSheet, error) {
+	data, err := json.Marshal(map[string]any{"srd521": b})
+	if err != nil {
+		return nil, err
+	}
+	return Project(data, v.level, v.hp, v.hp, v.xp)
+}
+
+func creationFixtureVitals(class string, level int) creationVitals {
+	c := creationChoiceClasses[class]
+	if level == 1 {
+		return creationVitals{1, c.hitDie + 2, 0}
+	}
+	return creationVitals{3, c.hitDie + 2 + 2*(c.perLevel+2), 900}
+}
+
+func TestCreationChoiceFixtureOffersOnlyItsOwnOpenChoice(t *testing.T) {
+	cases := map[int]map[string][]string{
+		1: {"barbarian": {"a", "b"}, "druid": {"a", "b"}, "ranger": {"a", "b"}, "sorcerer": {"a", "b"}, "wizard": {"a", "b"}},
+		3: {"barbarian": {"berserker"}, "bard": {"college-of-lore"}, "cleric": {"life-domain"}, "druid": {"circle-of-the-land"}},
+	}
+	for level, classes := range cases {
+		for class, want := range classes {
+			sheet, err := projectCreation(creationBuild(class), creationFixtureVitals(class, level))
+			if err != nil {
+				t.Fatalf("%s %d: %v", class, level, err)
+			}
+			got := []string{}
+			for _, choice := range sheet.CreationChoices {
+				got = append(got, choice.EntryID)
+			}
+			if !slices.Equal(got, want) || len(sheet.Capabilities) != 0 || !IsClassFixture(sheet) || sheet.Proficiency.Value != 2 {
+				t.Fatalf("%s %d: %v %+v", class, level, got, sheet)
+			}
+			if _, ok := sheet.Defenses["armor-class"]; ok {
+				t.Fatalf("%s %d derives an Armor Class", class, level)
+			}
+		}
+	}
+}
+
+func TestCreationChoiceResolvesOnceAndGrantsAtOrBelowClassLevel(t *testing.T) {
+	for _, subclass := range subclasses {
+		b := creationBuild(subclass.Class)
+		v := creationFixtureVitals(subclass.Class, 3)
+		sheet, err := projectCreation(b, v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Foreign and unknown subclasses and the other kind of choice refuse.
+		for _, other := range subclasses {
+			if other.ID == subclass.ID {
+				continue
+			}
+			if _, err := ResolveCreationChoice(sheet, subclass.Class, 3, ChooseSubclass, other.ID); err == nil {
+				t.Fatalf("%s took %s", subclass.Class, other.ID)
+			}
+		}
+		for _, bad := range [][2]string{{ChooseSubclass, ""}, {ChooseSubclass, "champion"}, {ChooseStartingEquipment, "a"}, {ChooseStartingEquipment, subclass.ID}} {
+			if _, err := ResolveCreationChoice(sheet, subclass.Class, 3, bad[0], bad[1]); err == nil {
+				t.Fatalf("%s resolved %v", subclass.Class, bad)
+			}
+		}
+		receipt, err := ResolveCreationChoice(sheet, subclass.Class, 3, ChooseSubclass, subclass.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []string{}
+		for _, feature := range subclass.FeaturesAt(3) {
+			want = append(want, subclass.FeatureSourceID(feature.ID))
+		}
+		if !slices.Equal(receipt.GrantIDs, want) || b.CreationChoices.Subclass != "" {
+			t.Fatalf("%s: %+v", subclass.ID, receipt)
+		}
+		receipt.Apply(b.CreationChoices)
+		after, err := projectCreation(b, v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(after.CreationChoices) != 0 || len(after.Capabilities) != len(want)+1 || slices.ContainsFunc(after.Capabilities, func(c Capability) bool { return c.Playable }) {
+			t.Fatalf("%s: %+v", subclass.ID, after.Capabilities)
+		}
+		if _, err := ResolveCreationChoice(after, subclass.Class, 3, ChooseSubclass, subclass.ID); err == nil {
+			t.Fatal("chose twice")
+		}
+	}
+	b := creationBuild("ranger")
+	v := creationFixtureVitals("ranger", 1)
+	sheet, err := projectCreation(b, v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	receipt, err := ResolveCreationChoice(sheet, "ranger", 1, ChooseStartingEquipment, "a")
+	if err != nil || receipt.GoldPieces != 7 || len(receipt.Items) != 8 || !strings.Contains(receipt.Reason, "Studded Leather Armor") || !strings.Contains(receipt.Reason, "Arrows (20)") {
+		t.Fatalf("%v %+v", err, receipt)
+	}
+	receipt.Apply(b.CreationChoices)
+	after, err := projectCreation(b, v)
+	if err != nil || len(after.CreationChoices) != 0 {
+		t.Fatalf("%v %+v", err, after)
+	}
+}
+
+func TestCreationChoiceFixtureRejectsUnsupportedBuilds(t *testing.T) {
+	for name, test := range map[string]struct {
+		class string
+		level int
+		edit  func(*Build, *creationVitals)
+	}{
+		"not entitled":              {"barbarian", 3, func(b *Build, _ *creationVitals) { b.CreationChoices.Entitled = false }},
+		"unknown profile":           {"barbarian", 3, func(b *Build, _ *creationVitals) { b.CreationChoices.Profile = "other" }},
+		"subclass before level 3":   {"barbarian", 1, func(b *Build, _ *creationVitals) { b.CreationChoices.Subclass = "berserker" }},
+		"level 2":                   {"barbarian", 3, func(_ *Build, v *creationVitals) { v.level = 2 }},
+		"level 4":                   {"barbarian", 3, func(_ *Build, v *creationVitals) { v.level = 4 }},
+		"XP below the level":        {"barbarian", 3, func(_ *Build, v *creationVitals) { v.xp = 899 }},
+		"foreign saved subclass":    {"bard", 3, func(b *Build, _ *creationVitals) { b.CreationChoices.Subclass = "berserker" }},
+		"later equipment":           {"druid", 3, func(b *Build, _ *creationVitals) { b.CreationChoices.EquipmentPackage = "a" }},
+		"unknown saved package":     {"wizard", 1, func(b *Build, _ *creationVitals) { b.CreationChoices.EquipmentPackage = "c" }},
+		"cleric equipment":          {"cleric", 1, func(*Build, *creationVitals) {}},
+		"bard equipment":            {"bard", 1, func(*Build, *creationVitals) {}},
+		"unsupported class":         {"wizard", 1, func(b *Build, _ *creationVitals) { b.Class = "monk" }},
+		"armor":                     {"barbarian", 1, func(b *Build, _ *creationVitals) { b.Armor = "chain-mail" }},
+		"another class's resources": {"barbarian", 1, func(b *Build, _ *creationVitals) { b.SecondWind = 1 }},
+		"another fixture": {"barbarian", 1, func(b *Build, _ *creationVitals) {
+			b.Barbarian = &BarbarianFixture{Profile: BarbarianFixtureProfile, Entitled: true, UnarmoredArmorClass: 12}
+		}},
+		"expertise": {"bard", 3, func(b *Build, _ *creationVitals) { b.Expertise = []string{"survival"} }},
+	} {
+		b := creationBuild(test.class)
+		v := creationVitals{1, 8, 0}
+		if _, ok := creationChoiceClasses[test.class]; ok {
+			v = creationFixtureVitals(test.class, test.level)
+		}
+		test.edit(&b, &v)
+		if sheet, err := projectCreation(b, v); err == nil {
+			t.Errorf("%s: projected %s", name, sheet.Scope)
+		}
+	}
+}
+
+func TestHumanClericStartingEquipmentPackages(t *testing.T) {
+	for _, test := range []struct {
+		choice            string
+		gold, armorClass  int
+		items             int
+		armor             string
+		shield, errWanted bool
+	}{
+		{choice: "", gold: 118, armorClass: 11, items: 5, armor: "none"},
+		{choice: "b", gold: 118, armorClass: 11, items: 5, armor: "none"},
+		// Chain shirt 13 + Dexterity 1 + Shield 2.
+		{choice: "a", gold: 15, armorClass: 16, items: 10, armor: "chain-shirt", shield: true},
+		{choice: "c", errWanted: true},
+		{choice: "A", errWanted: true},
+	} {
+		build, err := SupportedBuildForConcept("Human Cleric", "Acolyte")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := build.ChooseEquipment(test.choice); (err != nil) != test.errWanted {
+			t.Fatalf("%q: %v", test.choice, err)
+		}
+		if test.errWanted {
+			continue
+		}
+		stats, err := build.Stats()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var envelope struct {
+			Build Build `json:"srd521"`
+		}
+		if err := json.Unmarshal(stats, &envelope); err != nil {
+			t.Fatal(err)
+		}
+		sheet, err := Project(stats, 1, 10, 10, 0)
+		if err != nil {
+			t.Fatalf("%q: %v", test.choice, err)
+		}
+		if build.Gold != test.gold || len(build.Equipment) != test.items || envelope.Build.Armor != test.armor || envelope.Build.Shield != test.shield || sheet.Defenses["armor-class"].Value != test.armorClass {
+			t.Fatalf("%q: %d %v %+v %+v", test.choice, build.Gold, build.Equipment, envelope.Build, sheet.Defenses["armor-class"])
+		}
+	}
+	fighter, err := SupportedBuildForConcept("Human Fighter", "Soldier")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, choice := range []string{"a", "b"} {
+		if err := fighter.ChooseEquipment(choice); err == nil {
+			t.Fatalf("Fighter took Cleric package %s", choice)
+		}
+	}
+}

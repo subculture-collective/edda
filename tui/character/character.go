@@ -229,6 +229,16 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 		add("Isolated test fixture. Skill values include Jack of All Trades. The terminal has no skill check command; confirm skill checks in the web app.")
 	}
 
+	if srd521.IsCreationChoiceFixture(sheet) {
+		add("Isolated creation choice test fixture. It derives no Armor Class and has no supported attack, spell or class feature effect.")
+	}
+	if len(sheet.CreationChoices) > 0 {
+		lines = section(lines, "Open creation choice (taken once)")
+		for _, choice := range sheet.CreationChoices {
+			add("/choose %s: %s", choice.EntryID, choice.Label)
+		}
+	}
+
 	if saves := sheet.DeathSaves; saves != nil {
 		switch {
 		case saves.Dead:

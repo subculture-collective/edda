@@ -24,16 +24,19 @@ type Build struct {
 	Barbarian *BarbarianFixture `json:"barbarian,omitempty"`
 	// Features is the isolated Barbarian or Monk class feature fixture's
 	// entitlement.
-	Features      *FeatureFixture `json:"features,omitempty"`
-	FightingStyle string          `json:"fighting_style"`
-	Class         string          `json:"class"`
-	Abilities     map[string]int  `json:"abilities"`
-	Skills        []string        `json:"skills"`
-	Expertise     []string        `json:"expertise,omitempty"`
-	Armor         string          `json:"armor"`
-	Shield        bool            `json:"shield"`
-	SecondWind    int             `json:"second_wind"`
-	HitDice       int             `json:"hit_dice"`
+	Features *FeatureFixture `json:"features,omitempty"`
+	// CreationChoices is the isolated starting equipment or subclass
+	// entitlement.
+	CreationChoices *CreationChoiceFixture `json:"creation_choices,omitempty"`
+	FightingStyle   string                 `json:"fighting_style"`
+	Class           string                 `json:"class"`
+	Abilities       map[string]int         `json:"abilities"`
+	Skills          []string               `json:"skills"`
+	Expertise       []string               `json:"expertise,omitempty"`
+	Armor           string                 `json:"armor"`
+	Shield          bool                   `json:"shield"`
+	SecondWind      int                    `json:"second_wind"`
+	HitDice         int                    `json:"hit_dice"`
 }
 
 type Term struct {
@@ -93,6 +96,8 @@ type CharacterSheet struct {
 	Capabilities   []Capability     `json:"capabilities"`
 	Progression    Progression      `json:"progression"`
 	Spellcasting   *Spellcasting    `json:"spellcasting,omitempty"`
+	// CreationChoices are the options of a one-time choice still open.
+	CreationChoices []CreationChoice `json:"creation_choices,omitempty"`
 
 	// Resistances are the character's own sources of damage Resistance.
 	Resistances []ResistanceSource `json:"resistances,omitempty"`
@@ -228,6 +233,14 @@ func projectBuild(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, erro
 		return nil, fmt.Errorf("invalid SRD build data")
 	}
 	b := envelope.Build
+	// A creation choice build is projected only as its isolated fixture.
+	if b != nil && b.CreationChoices != nil {
+		sheet, err := newSheet(b)
+		if err != nil {
+			return nil, err
+		}
+		return projectCreationChoiceFixture(sheet, b, level, hp, maxHP, xp)
+	}
 	// A Bard or Barbarian is projected only as its isolated fixture.
 	if b != nil && (b.Bard != nil || b.Barbarian != nil) {
 		sheet, err := newSheet(b)
@@ -267,7 +280,7 @@ func projectBuild(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, erro
 		}
 		return projectSpiritGuardiansFixture(sheet, b, level, hp, maxHP, xp)
 	}
-	if b == nil || b.Features != nil || (level != 1 && (level != 2 || b.Class != "fighter" || b.Advancement == nil)) || (level == 1 && b.Advancement != nil) || (b.Class != "fighter" && b.Class != "cleric") || (b.Class == "fighter" && (b.FightingStyle != "defense" || (b.Armor != "chain-mail" && b.Armor != "none"))) || (b.Class == "cleric" && ((b.Armor != "none" && !(b.Armor == "chain-mail" && HeavyArmorTraining(b))) || b.FightingStyle != "" || b.SecondWind != 0)) {
+	if b == nil || b.Features != nil || (level != 1 && (level != 2 || b.Class != "fighter" || b.Advancement == nil)) || (level == 1 && b.Advancement != nil) || (b.Class != "fighter" && b.Class != "cleric") || (b.Class == "fighter" && (b.FightingStyle != "defense" || (b.Armor != "chain-mail" && b.Armor != "none"))) || (b.Class == "cleric" && ((b.Armor != "none" && b.Armor != "chain-shirt" && !(b.Armor == "chain-mail" && HeavyArmorTraining(b))) || b.FightingStyle != "" || b.SecondWind != 0)) {
 		return nil, fmt.Errorf("supported projection: Fighter or Cleric with supported ordinary equipment and training")
 	}
 	sheet, err := newSheet(b)
@@ -309,6 +322,10 @@ func projectBuild(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, erro
 		if b.FightingStyle == "defense" {
 			ac = append(ac, term("Defense fighting style", 1, "feats/defense"))
 		}
+	}
+	// Every Cleric has Medium armor training (PDF p. 36).
+	if b.Armor == "chain-shirt" {
+		ac = []Term{term("Chain shirt", 13, "armor/chain-shirt"), term("dexterity (maximum 2)", min(2, sheet.Abilities["dexterity"].Modifier.Value), "armor/chain-shirt")}
 	}
 	if b.Shield {
 		ac = append(ac, term("Shield", 2, "armor/shield"))

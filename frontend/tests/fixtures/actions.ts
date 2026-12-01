@@ -42,3 +42,27 @@ export const deathSaveResult = (actionID: string): TurnResult => {
     }],
   };
 };
+
+const barbarianPackage = 'Barbarian starting equipment package A: Greataxe, Handaxe (4), Explorer\'s Pack, 15 GP. Items start unequipped and grant no mastery or item effect.';
+const barbarianChoiceSource = 'srd-5.2.1:character/choice/barbarian/starting-equipment';
+
+export const startingEquipmentPreview = (): ActionPreview => ({
+  intent: { actor_id: 'hero', kind: 'starting-equipment', entry_id: 'a' }, rules_version: 'srd-5.2.1', expected_revision: 'actor-v1:fixture',
+  available: true, targets: [], options: [barbarianPackage], costs: [], cost_status: 'fixture-only', source_ids: [barbarianChoiceSource],
+});
+
+export const startingEquipmentResult = (actionID: string): TurnResult => ({
+  action_id: actionID, turn_number: 3, narrative: barbarianPackage, combat_active: false, state_changes: [],
+  resolution_events: [{
+    type: 'srd_creation_choice', label: 'Creation choice', outcome: 'Barbarian starting equipment package A',
+    details: { receipt: {
+      rules_version: 'srd-5.2.1', kind: 'starting-equipment', class: 'barbarian', class_level: 1, choice: 'a', name: 'Barbarian starting equipment package A',
+      items: [
+        { id: 'greataxe', name: 'Greataxe', item_type: 'weapon', quantity: 1 },
+        { id: 'handaxe', name: 'Handaxe', item_type: 'weapon', quantity: 4 },
+        { id: 'explorers-pack', name: 'Explorer\'s Pack', item_type: 'misc', quantity: 1 },
+      ],
+      gold_pieces: 15, source_ids: [barbarianChoiceSource], reason: barbarianPackage,
+    } },
+  }],
+});

@@ -216,6 +216,21 @@ func TestIntegrationBrowserContracts(t *testing.T) {
 	golden("action-preview-death-save", preview)
 	golden("action-confirm-death-save", confirm(testUserID, newEngine(14), downPath, preview))
 
+	// A one-time creation choice, whose receipt the web shows on its own.
+	choiceCampaign, err := q.CreateCampaign(ctx, statedb.CreateCampaignParams{Name: "Creation choice", RulesVersion: "srd-5.2.1", Status: "active", CreatedBy: created.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	choices, err := os.ReadFile("../rules/srd521/testdata/creation_choice.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	chooser := addCharacter(dbutil.FromPgtype(choiceCampaign.ID), choices, 14, 14)
+	choicePath := "/campaigns/" + dbutil.FromPgtype(choiceCampaign.ID).String()
+	preview = call(user, nil, http.MethodGet, choicePath+"/character/action-preview?actor_id="+chooser+"&kind=starting-equipment&entry_id=a", "", http.StatusOK)
+	golden("action-preview-starting-equipment", preview)
+	golden("action-confirm-starting-equipment", confirm(user, newEngine(), choicePath, preview))
+
 	entries, err := os.ReadDir(contractDir)
 	if err != nil {
 		t.Fatal(err)

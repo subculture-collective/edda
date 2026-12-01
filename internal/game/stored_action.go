@@ -63,6 +63,8 @@ type StoredAction struct {
 	Economy  *EconomyPlan
 	Load     *LoadPlan
 	Work     *CraftWorkPlan
+	// CreationChoice is the previewed starting equipment or subclass.
+	CreationChoice *srd521.CreationChoiceReceipt
 
 	// encounterMembers are the encounter's currently legal creatures.
 	encounterMembers []MartialTarget
@@ -77,6 +79,9 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	}
 	if srd521.IsEquipment(intent.Kind) {
 		return prepareEquipment(ctx, database, campaign, pc, intent, lock)
+	}
+	if srd521.IsCreationChoice(intent.Kind) {
+		return prepareCreationChoice(ctx, database, campaign, pc, intent)
 	}
 	if intent.Kind == srd521.AdvanceLevel {
 		return prepareAdvancement(ctx, campaign, pc, intent)

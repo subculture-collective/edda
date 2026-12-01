@@ -16,8 +16,9 @@ import (
 // confirmationFooterRows are the line above the buttons and the buttons.
 const confirmationFooterRows = 2
 
-// trinketUnavailable explains why this setup offers no creation trinket roll.
-const trinketUnavailable = "SRD trinket roll: unavailable here. This setup creates characters without SRD 5.2.1 rules; roll the optional trinket in the web app's Crunch setup."
+// trinketUnavailable explains why this setup offers no creation trinket roll or
+// SRD starting equipment package.
+const trinketUnavailable = "SRD trinket roll: unavailable here. This setup creates characters without SRD 5.2.1 rules, so it offers no Cleric starting equipment package either; use the web app's Crunch setup."
 
 // ConfirmationModel shows campaign + character details for final review.
 type ConfirmationModel struct {

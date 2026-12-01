@@ -150,7 +150,17 @@ func PersistSupportedCharacter(ctx context.Context, queries statedb.Querier, cam
 			}
 			equipment = append(equipment, equipmentEntry{name, "misc", `{}`, false, quantity})
 		}
-		equipment = append(equipment, equipmentEntry{"Coin Pouch (118 GP)", "misc", `{"srd521_gold":118}`, false, 1})
+		// The class package's records follow Acolyte's, with their catalogue
+		// IDs. Its armor and Shield are the ones the saved build wears.
+		pack, ok := srd521.StartingEquipmentPackage("cleric", build.EquipmentPackage)
+		if !ok {
+			return statedb.PlayerCharacter{}, fmt.Errorf("create supported SRD equipment: unknown package")
+		}
+		equipment = equipment[:len(equipment)-len(pack.Items)]
+		for _, item := range pack.Items {
+			equipment = append(equipment, equipmentEntry{item.Name, item.ItemType, fmt.Sprintf(`{"srd521_id":%q}`, item.ID), item.ItemType == "armor", int32(item.Quantity)})
+		}
+		equipment = append(equipment, equipmentEntry{fmt.Sprintf("Coin Pouch (%d GP)", build.Gold), "misc", fmt.Sprintf(`{"srd521_gold":%d}`, build.Gold), false, 1})
 	}
 	for _, item := range equipment {
 		if _, err = queries.CreateItem(ctx, statedb.CreateItemParams{CampaignID: dbutil.ToPgtype(campaignID), PlayerCharacterID: pc.ID, Name: item.name, ItemType: item.itemType, Rarity: "common", Equipped: item.equipped, Quantity: item.quantity, Properties: []byte(item.properties)}); err != nil {

@@ -1,0 +1,108 @@
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"git.subcult.tv/subculture-collective/edda/internal/db"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+)
+
+// confirmCreationChoice saves the previewed choice on the isolated build and,
+// for starting equipment, adds the package's records and its one coin record.
+// The caller's transaction also records the receipt and history.
+func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction) (*srd521.CreationChoiceReceipt, error) {
+	receipt := prepared.CreationChoice
+	if receipt == nil {
+		return nil, ErrActionRefresh
+	}
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
+		return nil, err
+	}
+	fixture := envelope.Build.CreationChoices
+	if fixture == nil {
+		return nil, ErrActionRefresh
+	}
+	receipt.Apply(fixture)
+	saved, err := json.Marshal(fixture)
+	if err != nil {
+		return nil, err
+	}
+	// Only the choice entry changes, so unknown build metadata is preserved.
+	if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,creation_choices}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, saved, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID)); err != nil {
+		return nil, err
+	}
+	if receipt.Kind != srd521.ChooseStartingEquipment {
+		return receipt, nil
+	}
+	records := append([]srd521.EquipmentGrant(nil), receipt.Items...)
+	records = append(records, srd521.EquipmentGrant{Name: fmt.Sprintf("Coin Pouch (%d GP)", receipt.GoldPieces), ItemType: "misc", Quantity: 1})
+	for i, record := range records {
+		properties := map[string]any{"srd521_id": record.ID}
+		if i == len(receipt.Items) {
+			properties = map[string]any{"srd521_gold": receipt.GoldPieces}
+		}
+		encoded, err := json.Marshal(properties)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,properties,equipped,quantity) VALUES($1,$2,$3,$4,'common',$5,false,$6)`, db.ToPgUUID(campaignID), db.ToPgUUID(pc.ID), record.Name, record.ItemType, encoded, record.Quantity); err != nil {
+			return nil, fmt.Errorf("add starting equipment %s: %w", record.Name, err)
+		}
+	}
+	return receipt, nil
+}
+
+// CreationChoices lists the acting character's open starting equipment or
+// subclass options for the TUI.
+func (e *Engine) CreationChoices(ctx context.Context, campaignID uuid.UUID) ([]srd521.CreationChoice, error) {
+	if e.baseDB == nil {
+		return nil, ErrActionRefresh
+	}
+	_, pc, err := e.actingSnapshot(ctx, campaignID)
+	if err != nil {
+		return nil, err
+	}
+	return openCreationChoices(pc), nil
+}
+
+// PreviewCreationChoice previews the open option an entry ID names. It returns
+// a nil preview when the character has no such open option.
+func (e *Engine) PreviewCreationChoice(ctx context.Context, campaignID uuid.UUID, entry string) (*game.ActionPreview, error) {
+	if e.baseDB == nil {
+		return nil, ErrActionRefresh
+	}
+	campaign, pc, err := e.actingSnapshot(ctx, campaignID)
+	if err != nil {
+		return nil, err
+	}
+	for _, choice := range openCreationChoices(pc) {
+		if choice.EntryID == entry {
+			prepared, err := game.PrepareStoredAction(ctx, e.baseDB, campaign, pc, game.ActionIntent{ActorID: pc.ID, Kind: choice.Kind, EntryID: choice.EntryID}, false)
+			if err != nil {
+				return nil, err
+			}
+			return prepared.Preview, nil
+		}
+	}
+	return nil, nil
+}
+
+// openCreationChoices reads the options from the projected sheet; a build with
+// no sheet has none.
+func openCreationChoices(pc domain.PlayerCharacter) []srd521.CreationChoice {
+	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	if err != nil {
+		return nil
+	}
+	return sheet.CreationChoices
+}

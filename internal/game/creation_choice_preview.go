@@ -1,0 +1,55 @@
+package game
+
+import (
+	"context"
+	"strings"
+
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
+)
+
+const startingCoinRecordReason = "This character already has a coin record; starting equipment is taken once, before any other coins."
+
+// prepareCreationChoice previews one open starting equipment or subclass option
+// of an isolated creation choice fixture. It writes nothing.
+func prepareCreationChoice(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent) (*StoredAction, error) {
+	p, err := PrepareCharacterAction(ctx, campaign, pc, ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "strength"})
+	if err != nil {
+		return nil, err
+	}
+	p.Intent = intent
+	result := &StoredAction{Preview: p}
+	if !p.Available {
+		return result, nil
+	}
+	p.Available = false
+	p.Modifier = nil
+	p.SourceIDs, p.Options = []string{}, []string{}
+	p.Reason = "This character has no open creation choice of that kind. Each starting equipment package or subclass is chosen once."
+	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	if err != nil || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || intent.Quantity != 0 || intent.Coins != nil || intent.Load != nil || intent.Craft != nil {
+		return result, nil
+	}
+	receipt, err := srd521.ResolveCreationChoice(sheet, strings.SplitN(sheet.Scope, "-", 2)[0], pc.Level, intent.Kind, intent.EntryID)
+	if err != nil {
+		return result, nil
+	}
+	if intent.Kind == srd521.ChooseStartingEquipment {
+		// A second coin record would make the character's coins unreadable.
+		var coins bool
+		if err := database.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND jsonb_exists(properties,'srd521_gold'))`, campaign.ID, pc.ID).Scan(&coins); err != nil {
+			return nil, err
+		}
+		if coins {
+			p.Reason = startingCoinRecordReason
+			return result, nil
+		}
+	}
+	result.CreationChoice = receipt
+	p.Available, p.Reason = true, ""
+	p.Options = []string{receipt.Reason}
+	p.SourceIDs = receipt.SourceIDs
+	p.CostStatus = "fixture-only"
+	return result, nil
+}

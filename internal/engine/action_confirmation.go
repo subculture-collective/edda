@@ -465,6 +465,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if equipment.Expired != nil {
 			narrative += " " + srd521.ConcentrationLabel(equipment.Expired.Spell) + " expired."
 		}
+	} else if srd521.IsCreationChoice(request.Intent.Kind) {
+		choice, err := confirmCreationChoice(ctx, tx, campaignID, pc, prepared)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = choice, "srd_creation_choice", "Creation choice"
+		narrative = choice.Reason
 	} else if request.Intent.Kind == srd521.TacticalMind {
 		w := prepared.Tactical
 		if w == nil {

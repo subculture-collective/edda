@@ -208,6 +208,7 @@ export interface CounterspellReceipt {
   check?: CheckReceipt; spell?: SpellReceipt; source_ids: string[];
 }
 export interface CharacterSheetProjection {
+  creation_choices?: { kind: string; entry_id: string; label: string }[];
   coverage: RulesCoverage;
   pending_cast?: PendingCast;
  concentration?: Concentration;
@@ -441,7 +442,7 @@ export interface CampaignProfile {
 }
 
 export interface CharacterProfile {
-  rules_choices?: { origin: string; class: string; background: string };
+  rules_choices?: { origin: string; class: string; background: string; equipment?: 'a' | 'b' };
   name: string;
   concept: string;
   background: string;
@@ -552,6 +553,20 @@ export interface BuildWorldRequest {
   spawn_package?: CharacterSpawnPackage;
   // Takes the saved creation trinket roll; omit it to take none.
   trinket?: CreationTrinketSelection;
+}
+
+export interface CreationChoiceReceipt {
+  rules_version: string;
+  kind: string;
+  class: string;
+  class_level: number;
+  choice: string;
+  name: string;
+  items?: { id: string; name: string; item_type: string; quantity: number }[];
+  gold_pieces?: number;
+  grant_ids?: string[];
+  source_ids: string[];
+  reason: string;
 }
 
 export interface CreationTrinketSelection {

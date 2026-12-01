@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { athleticsPreview, athleticsResult, deathSavePreview, deathSaveResult } from './fixtures/actions';
+import { athleticsPreview, athleticsResult, deathSavePreview, deathSaveResult, startingEquipmentPreview, startingEquipmentResult } from './fixtures/actions';
 import { campaign, campaignList, character, srdCharacter } from './fixtures/data';
 import { shapeDrift } from './fixtures/shape';
 
@@ -17,6 +17,8 @@ const fakes: Record<string, unknown> = {
   'action-confirm-ability-check': athleticsResult('action'),
   'action-preview-death-save': deathSavePreview(),
   'action-confirm-death-save': deathSaveResult('action'),
+  'action-preview-starting-equipment': startingEquipmentPreview(),
+  'action-confirm-starting-equipment': startingEquipmentResult('action'),
 };
 
 describe('browser test fakes match real server replies', () => {

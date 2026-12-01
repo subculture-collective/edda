@@ -1,0 +1,103 @@
+import { test, expect, signIn } from './fixtures';
+import { campaign, character } from '../fixtures/data';
+import { startingEquipmentPreview, startingEquipmentResult } from '../fixtures/actions';
+import fixture from '../fixtures/srd-check-sheet.json' with { type: 'json' };
+
+const fitsWidth = (page: import('@playwright/test').Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+
+for (const width of [1440, 390]) {
+  test(`creates a Cleric with the chosen starting equipment package at ${width}px`, async ({ page, game }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    const builds: { character_profile: { rules_choices?: object } }[] = [];
+    await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => route.fulfill({ json: { intent: { actor_id: 'hero', kind: 'combat-end-turn' }, rules_version: 'srd-5.2.1', expected_revision: 'creation-fixture', available: false, reason: 'No supported encounter is active.', targets: [], options: [], costs: [], cost_status: 'fixture-only', source_ids: [] } }));
+    await page.route('**/api/v1/campaigns/start/world', route => {
+      builds.push(route.request().postDataJSON());
+      return route.fulfill({ json: { campaign: { ...campaign(), rules_version: 'srd-5.2.1', rules_mode: 'crunch' }, opening_scene: { narrative: 'A lantern lights the road.', choices: [] } } });
+    });
+    await signIn(page); await page.goto('/new');
+    await page.getByRole('button', { name: /Campaign interview/ }).click();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await page.getByLabel('Your campaign notes').fill('A hopeful frontier');
+    await page.getByRole('button', { name: 'Send reply' }).click();
+    await page.getByRole('button', { name: /Supported SRD slice/ }).click();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await page.getByRole('button', { name: /Guided character build/ }).click();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await page.getByLabel('Character name').fill('Mira');
+    await page.getByLabel('Race', { exact: true }).selectOption('Human');
+    await page.getByLabel('Class', { exact: true }).selectOption('Cleric');
+    await page.getByLabel('Background', { exact: true }).selectOption('Acolyte');
+    await page.getByLabel('Alignment', { exact: true }).selectOption('Lawful Good');
+    await page.getByRole('button', { name: 'Continue to confirmation' }).click();
+
+    const equipment = page.getByRole('group', { name: 'Cleric starting equipment' });
+    await expect(equipment.getByRole('radio', { name: /Package B: 110 GP/ })).toBeChecked();
+    await expect(page.getByText(/AC 11 · 10 HP/)).toBeVisible();
+    // The keyboard reaches the other package, and the summary follows it.
+    await equipment.getByRole('radio', { name: /Package B/ }).press('ArrowUp');
+    await expect(equipment.getByRole('radio', { name: /Package A: Chain Shirt/ })).toBeChecked();
+    await expect(page.getByText(/AC 16 · 10 HP.*15 GP/)).toBeVisible();
+    expect(await fitsWidth(page)).toBe(true);
+    // Choosing writes nothing until the adventure begins.
+    expect(builds).toEqual([]);
+    await page.getByRole('button', { name: 'Begin adventure' }).click();
+    await expect(page).toHaveURL(/play\/alpha$/);
+    expect(builds).toHaveLength(1);
+    expect(builds[0].character_profile.rules_choices).toEqual({ origin: 'Human', class: 'Cleric', background: 'Acolyte', equipment: 'a' });
+    expect(game.actions).toEqual([]);
+  });
+
+  test(`takes a starting equipment package once, surviving a lost response and reload, at ${width}px`, async ({ page, game }) => {
+    await page.setViewportSize({ width, height: 844 });
+    let taken = false;
+    let lose = true;
+    let saved: unknown = null;
+    const previews: Record<string, string>[] = [];
+    const requests: { action_id: string; intent: object }[] = [];
+    const choices = [
+      { kind: 'starting-equipment', entry_id: 'a', label: 'Package A: Greataxe, Handaxe (4), Explorer\'s Pack, 15 GP' },
+      { kind: 'starting-equipment', entry_id: 'b', label: 'Package B: 75 GP' },
+    ];
+    await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: { ...character(), hp: 14, max_hp: 14, rules_version: 'srd-5.2.1', sheet: { ...fixture.sheet, scope: 'barbarian-1-creation-choices-isolated-fixture', capabilities: [], ...(taken ? {} : { creation_choices: choices }) } } }));
+    await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => {
+      previews.push(Object.fromEntries(new URL(route.request().url()).searchParams));
+      return route.fulfill({ json: startingEquipmentPreview() });
+    });
+    await page.route('**/api/v1/campaigns/alpha/action?*', route => route.fulfill({ json: saved ? { result: saved } : null }));
+    await page.route('**/api/v1/campaigns/alpha/action/confirm', route => {
+      const request = route.request().postDataJSON();
+      requests.push(request);
+      taken = true;
+      saved = startingEquipmentResult(request.action_id);
+      if (lose) { lose = false; return route.abort('failed'); }
+      return route.fulfill({ json: saved });
+    });
+    await signIn(page); await page.goto('/play/alpha'); await page.getByRole('tab', { name: 'Character', exact: true }).click();
+    const panel = page.getByRole('tabpanel', { name: 'Character', exact: true });
+    await expect(panel).toContainText('Level 1 Barbarian fixture');
+    await expect(panel).toContainText('Preview and confirm the open choice');
+    const actions = page.getByLabel('Character action');
+    await actions.selectOption('starting-equipment:a');
+    await page.getByRole('button', { name: 'Preview action', exact: true }).click();
+    expect(previews.at(-1)).toEqual({ actor_id: 'hero', kind: 'starting-equipment', entry_id: 'a' });
+    await expect(page.getByRole('status').getByText(/Greataxe, Handaxe \(4\)/)).toBeVisible();
+    // Choosing another action cancels the preview without a confirmation.
+    await actions.selectOption('');
+    await expect(page.getByRole('button', { name: 'Confirm action', exact: true })).toHaveCount(0);
+    expect(requests).toEqual([]);
+    await actions.selectOption('starting-equipment:a');
+    await page.getByRole('button', { name: 'Preview action', exact: true }).click();
+    await page.getByRole('button', { name: 'Confirm action', exact: true }).press('Enter');
+    await expect(page.getByRole('alert').filter({ hasText: 'Could not confirm delivery' })).toBeVisible();
+    // The reload recovers the saved receipt without granting again.
+    await page.reload(); await page.getByRole('tab', { name: 'Character', exact: true }).click();
+    const receipt = panel.getByRole('region', { name: 'Saved creation choice receipt' });
+    await expect(receipt).toContainText('Handaxe × 4');
+    await expect(receipt).toContainText('15 GP');
+    await expect(panel).toContainText('Its choice is saved');
+    await expect(actions.locator('option[value^="starting-equipment:"]')).toHaveCount(0);
+    expect(requests).toHaveLength(1);
+    expect(await fitsWidth(page)).toBe(true);
+    expect(game.actions).toEqual([]);
+  });
+}
