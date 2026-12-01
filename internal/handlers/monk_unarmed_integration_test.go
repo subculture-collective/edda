@@ -19,13 +19,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-func (f *featureTable) encounter() *combat.Encounter {
-	f.t.Helper()
-	encounter, err := game.ReadEncounter(context.Background(), testPool, f.campaign)
-	f.must(err)
-	return encounter
-}
-
 func (f *featureTable) foe() combat.EncounterActor {
 	f.t.Helper()
 	for _, a := range f.encounter().Actors {
