@@ -12,8 +12,11 @@ import (
 // modifier for each later level.
 func resourceHP(class string, level int) int {
 	die, fixed := 8, 5
-	if class == "fighter" {
+	switch class {
+	case "fighter":
 		die, fixed = 10, 6
+	case "wizard", "sorcerer":
+		die, fixed = 6, 4
 	}
 	return die + 2 + (level-1)*(fixed+2)
 }
@@ -22,11 +25,15 @@ func resourceHP(class string, level int) int {
 // Charisma charisma.
 func resourceBuild(t *testing.T, class string, level, charisma int) *featureBuild {
 	t.Helper()
-	return &featureBuild{t: t, name: fmt.Sprintf("%s%d", class, level), level: level, hp: resourceHP(class, level), xp: clericLevelXP[level], build: Build{
-		Class: class, Armor: "none", HitDice: level, Skills: []string{"athletics"},
+	f := &featureBuild{t: t, name: fmt.Sprintf("%s%d", class, level), level: level, hp: resourceHP(class, level), xp: clericLevelXP[level], build: Build{
+		Class: class, Armor: "none", HitDice: level, Skills: []string{"athletics", "arcana", "history"},
 		Abilities: map[string]int{"strength": 16, "dexterity": 14, "constitution": 14, "intelligence": 10, "wisdom": 12, "charisma": charisma},
 		Features:  &FeatureFixture{Profile: FeatureFixtureProfile, Entitled: true, ArmorClass: 14},
 	}}
+	if class == "wizard" {
+		f.build.Features.Spellbook = wizardBook(level)
+	}
+	return f
 }
 
 // resourceMap is the sheet's non-Hit-Dice resources as "id:current/maximum".
@@ -100,7 +107,7 @@ var fullCasterRows = [20][9]int{
 }
 
 func TestBardAndClericProjectEverySlotColumn(t *testing.T) {
-	for _, class := range []string{"bard", "cleric"} {
+	for _, class := range []string{"bard", "cleric", "wizard", "sorcerer"} {
 		for level := 1; level <= 20; level++ {
 			sheet := resourceBuild(t, class, level, 16).sheet()
 			got := map[string]string{}
@@ -192,7 +199,7 @@ func TestClassResourceLedgerIsValidated(t *testing.T) {
 }
 
 func TestClassFixtureNeedsItsEntitlementAndLevel(t *testing.T) {
-	for _, class := range []string{"fighter", "bard", "cleric", "druid"} {
+	for _, class := range []string{"fighter", "bard", "cleric", "druid", "wizard", "sorcerer"} {
 		for reason, mutate := range map[string]func(*featureBuild){
 			"not entitled":     func(f *featureBuild) { f.build.Features.Entitled = false },
 			"other profile":    func(f *featureBuild) { f.build.Features.Profile = "imported" },

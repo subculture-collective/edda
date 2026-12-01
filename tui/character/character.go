@@ -336,6 +336,8 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 				support = "supported on a declared save in the web client only"
 			case (capability.ID == srd521.FeatureDeflectAttacks || capability.ID == srd521.FeatureExtraAttack) && srd521.IsMonkFixture(sheet):
 				support = "supported in web client encounters; the TUI has none"
+			case capability.ID == srd521.FeatureInnateSorcery && srd521.IsClassFeatureFixture(sheet):
+				support = "supported in web client encounters; the TUI has none"
 			case (capability.ID == srd521.FeatureSecondWind || capability.ID == srd521.ActionSurge || capability.ID == srd521.FeatureExtraAttack) && srd521.IsClassFeatureFixture(sheet):
 				support = "supported in web client encounters; the TUI has none"
 			case slices.Contains([]string{srd521.FeatureBardicInspiration, srd521.FeatureFontOfInspiration, srd521.FeatureSuperiorInspiration}, capability.ID) && srd521.IsClassFeatureFixture(sheet):
@@ -349,6 +351,17 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 			}
 			add("%s (%s)", capability.Label, support)
 		}
+	}
+	if book := sheet.Spellbook; book != nil {
+		lines = section(lines, "Spellbook")
+		add("%s spellbook, %d lb, %d pages. Only you or an Identify reader can read it.", book.Size, book.WeightLb, book.Pages)
+		if book.Appearance != "" || book.Material != "" {
+			add("Appearance: %s · Material: %s", book.Appearance, book.Material)
+		}
+		add("Cantrips: %s", strings.Join(book.Cantrips, ", "))
+		add("Book: %s", strings.Join(book.Book, ", "))
+		add("Prepared (%d of %d): %s", len(book.Prepared), book.PreparedMax, strings.Join(book.Prepared, ", "))
+		add("Casting these spells is not playable yet.")
 	}
 	if casting := sheet.Spellcasting; casting != nil {
 		lines = section(lines, "Spellcasting")

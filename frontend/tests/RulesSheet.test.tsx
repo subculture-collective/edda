@@ -41,3 +41,18 @@ it('describes supported Action Surge separately from bounded Tactical Mind', () 
  expect(screen.getByText('Tactical Mind (saved failed-check window only)')).toBeVisible();
  expect(screen.getByText(/Action Surge supports one extra Action except Magic on your owned active ordinary encounter turn/)).toBeVisible();
 });
+
+it('shows a Wizard its spellbook and says casting is not playable', () => {
+ const sheet = structuredClone(fixture.sheet) as CharacterSheetProjection;
+ sheet.spellbook = { size: 'Tiny', weight_lb: 3, pages: 100, appearance: 'ash-grey cover', material: 'oiled leather', cantrips: ['acid-splash'], book: ['magic-missile', 'shield'], prepared: ['shield'], prepared_max: 4, source_ids: ['srd-5.2.1:content/wizard/spellcasting'] };
+ render(<RulesSheet sheet={sheet} />);
+ expect(screen.getByText(/Tiny spellbook, 3 lb, 100 pages; ash-grey cover; oiled leather\. Only you or a creature that casts Identify on it can read it/)).toBeVisible();
+ expect(screen.getByText('Book: magic-missile, shield')).toBeVisible();
+ expect(screen.getByText('Prepared (1 of 4): shield')).toBeVisible();
+ expect(screen.getByText('Casting these spells is not playable yet.')).toBeVisible();
+});
+
+it('shows no spellbook to a character without one', () => {
+ render(<RulesSheet sheet={structuredClone(fixture.sheet) as CharacterSheetProjection} />);
+ expect(screen.queryByLabelText('Spellbook')).not.toBeInTheDocument();
+});

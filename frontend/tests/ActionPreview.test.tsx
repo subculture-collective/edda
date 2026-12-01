@@ -388,6 +388,19 @@ it('offers the Martial Arts Bonus Action and Dexterity strikes and Wholeness of 
   await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
   expect(previewCharacterAction).toHaveBeenLastCalledWith('monk', { actor_id: 'hero', kind: 'combat-unarmed-strike', entry_id: 'martial-arts+dex+bonus' });
 });
+it('offers Innate Sorcery only to a Sorcerer who has it', async () => {
+  const sorcerer = { ...sheet, capabilities: [{ id: 'innate-sorcery', label: 'Innate Sorcery', source_id: 's', playable: true }] };
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-innate-sorcery' } });
+  const { unmount } = render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="sorcerer" actorId="hero" sheet={sorcerer} /></QueryClientProvider>);
+  const values = () => Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options, option => option.value);
+  expect(values()).toContain('combat-innate-sorcery');
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'combat-innate-sorcery');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('sorcerer', { actor_id: 'hero', kind: 'combat-innate-sorcery' });
+  unmount();
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="plain" actorId="hero" sheet={sheet} /></QueryClientProvider>);
+  expect(values()).not.toContain('combat-innate-sorcery');
+});
 it('offers Brutal Strike and the Primal Knowledge escape to a Barbarian who has them', async () => {
   const barbarian = { ...sheet, capabilities: [{ id: 'reckless-attack', label: 'Reckless Attack', source_id: 's', playable: true }, { id: 'brutal-strike', label: 'Brutal Strike', source_id: 's', playable: true }, { id: 'primal-knowledge', label: 'Primal Knowledge', source_id: 's', playable: true }] };
   vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-escape', skill: 'acrobatics', ability: 'strength' } });

@@ -11,7 +11,7 @@ CC-BY-4.0 attribution and Edda's adaptations are in
 | --- | --- |
 | Cleric package `a` or `b` | Every player, in SRD 5.2.1 creation of the Human Acolyte Cleric (web and API) |
 | Barbarian, Druid, Ranger, Sorcerer or Wizard package | Entitled level 1 test characters only |
-| Path of the Berserker, College of Lore, Life Domain, Circle of the Land | Entitled level 3 test characters only |
+| Path of the Berserker, College of Lore, Life Domain, Circle of the Land, Warrior of the Open Hand, Draconic Sorcery, Evoker | Entitled level 3 test characters only |
 
 Creation admits only the Human Soldier Fighter and the Human Acolyte Cleric. Each
 other class waits for its qualification gate (for example #498 for the

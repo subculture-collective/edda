@@ -2,6 +2,7 @@ package game
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -190,6 +191,13 @@ func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.Pl
 	}
 	if err := ApplyLight(ctx, database, campaignID, actor.ID, now, sheet); err != nil {
 		return fmt.Errorf("apply Light: %w", err)
+	}
+	// An active Innate Sorcery is listed at the campaign's current time.
+	var envelope struct {
+		Build *srd521.Build `json:"srd521"`
+	}
+	if json.Unmarshal(pc.Stats, &envelope) == nil {
+		srd521.ApplyInnateSorcery(envelope.Build, sheet, now)
 	}
 	if err := ApplyExploration(ctx, database, domain.Campaign{ID: campaignID}, actor, sheet); err != nil {
 		return fmt.Errorf("read exploration choices: %w", err)

@@ -109,6 +109,8 @@ type CharacterSheet struct {
 	Capabilities   []Capability     `json:"capabilities"`
 	Progression    Progression      `json:"progression"`
 	Spellcasting   *Spellcasting    `json:"spellcasting,omitempty"`
+	// Spellbook is the isolated Wizard's saved spells, shown to its owner.
+	Spellbook *SheetSpellbook `json:"spellbook,omitempty"`
 	// CreationChoices are the options of a one-time choice still open.
 	CreationChoices []CreationChoice `json:"creation_choices,omitempty"`
 
