@@ -1,0 +1,279 @@
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+// confirmSpellCohort commits one cohort cast in the confirmation transaction:
+// the slot, casting time and concentration first, then each target's effect.
+func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, sheet *srd521.CharacterSheet, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, dice srd521.Dice) (*srd521.CohortCastReceipt, error) {
+	plan := prepared.Cohort
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
+		return nil, err
+	}
+	r, err := srd521.BeginCohortCast(&envelope.Build, sheet, request.Intent.EntryID, request.Intent.SlotLevel, request.ActionID.String(), prepared.Clock)
+	if err != nil || len(targets) == 0 {
+		return nil, ErrActionRefresh
+	}
+	casting := envelope.Build.Casting
+	fixture := casting.SpellCohort
+	first := targets[0]
+	spell, follow := plan.Spell, srd521.FollowUp(plan.Choice)
+	// These parts of the cast live in the caster's own saved state.
+	if !follow {
+		switch spell.ID {
+		case srd521.GuidanceSpell, srd521.ResistanceSpell:
+			casting.Concentration.RecipientIDs = []string{first.ID.String()}
+		case srd521.WardingBondSpell:
+			// A new cast on either connected creature ends the earlier bond.
+			ids := []string{pc.ID.String(), first.ID.String()}
+			if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats#-'{srd521,casting,spell_cohort,warding_bond}',updated_at=clock_timestamp() WHERE campaign_id=$1 AND id<>$2 AND stats#>'{srd521,casting,spell_cohort,warding_bond}' IS NOT NULL AND (id=$3 OR stats#>>'{srd521,casting,spell_cohort,warding_bond,target_id}'=ANY($4))`, campaignID, pc.ID, first.ID, ids); err != nil {
+				return nil, err
+			}
+			fixture.Bond = &srd521.WardingBondLink{CastID: request.ActionID.String(), TargetID: first.ID.String(), StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.WardingBondDurationSeconds}
+		case srd521.LocateObjectSpell:
+			if kind, nearest := strings.CutPrefix(plan.Choice, "nearest-"); nearest {
+				fixture.Locate = &srd521.LocateSearch{Kind: kind}
+			} else {
+				fixture.Locate = &srd521.LocateSearch{ObjectID: first.ID.String()}
+			}
+		}
+	}
+	if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, pc.HP); err != nil {
+		return nil, err
+	}
+	r.After = casting.Concentration
+	result := func(t game.CohortTarget, outcome string) {
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
+	}
+	exec := func(sql string, args ...any) error {
+		tag, err := tx.Exec(ctx, sql, args...)
+		if err == nil && tag.RowsAffected() != 1 {
+			return ErrActionRefresh
+		}
+		return err
+	}
+	switch {
+	case plan.Choice == srd521.CohortEnd:
+		r.Results = append(r.Results, srd521.CohortResult{Target: "Warding Bond", Outcome: "dismissed"})
+	case spell.ID == srd521.DetectMagicID:
+		outcome := "no adjudicated magic is sensed within 30 feet; this does not establish that none is present"
+		if len(srd521.SensedDetectMagic(prepared.Magic)) > 0 {
+			outcome = "adjudicated magic is sensed within 30 feet; study visible auras with a Magic action"
+		}
+		result(first, outcome)
+	case spell.ID == srd521.DetectEvilGoodSpell || spell.ID == srd521.DetectPoisonSpell:
+		for _, f := range plan.Findings {
+			what := f.Facts.Subject
+			if f.Facts.Sense == "hallow" {
+				what = "an active Hallow"
+			} else if spell.ID == srd521.DetectPoisonSpell {
+				what += " (" + strings.ReplaceAll(f.Facts.Sense, "-", " ") + ")"
+			}
+			r.Results = append(r.Results, srd521.CohortResult{TargetID: f.ID.String(), Target: f.Name, Outcome: fmt.Sprintf("%s, %d feet %s", what, *f.Facts.Distance, f.Facts.Direction)})
+		}
+		if len(plan.Findings) == 0 {
+			r.Results = append(r.Results, srd521.CohortResult{Target: "Senses", Outcome: "nothing of that kind is sensed within 30 feet; this does not establish that none is present"})
+		}
+	case spell.ID == srd521.LocateObjectSpell:
+		search := fixture.Locate
+		if search == nil {
+			return nil, ErrActionRefresh
+		}
+		found, ok := game.LocateResult(*search, plan.Objects)
+		// A search by kind never names the object it finds.
+		label := "Nearest " + search.Kind
+		if search.ObjectID != "" {
+			label = "The named object"
+			if i := slices.IndexFunc(plan.Objects, func(o game.LocatedObject) bool { return o.ID.String() == search.ObjectID }); i >= 0 {
+				label = plan.Objects[i].Name
+			}
+		}
+		outcome := "nothing is sensed within 1,000 feet"
+		if ok {
+			outcome = "to the " + found.Facts.Direction
+			if *found.Facts.Moving {
+				outcome += ", moving " + found.Facts.Heading
+			} else {
+				outcome += ", not moving"
+			}
+		}
+		r.Results = append(r.Results, srd521.CohortResult{Target: label, Outcome: outcome})
+	case spell.ID == srd521.SacredFlameSpell:
+		now := prepared.Clock
+		bless, err := game.BlessCastID(ctx, tx, campaignID, first.ID, now)
+		if err != nil {
+			return nil, err
+		}
+		dc := 8 + sheet.Proficiency.Value + sheet.Spellcasting.Modifier.Value
+		save, err := srd521.ResolveSacredFlame(plan.Level, dc, first.DexSave, bless, dice)
+		if err != nil {
+			return nil, err
+		}
+		outcome := "succeeds on the Dexterity save: no damage"
+		if !save.Success {
+			r.Dice, r.Total = save.Dice, save.Damage
+			hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, first.ID, srd521.DamagePart{Type: "radiant", Amount: save.Damage})
+			if err != nil {
+				return nil, err
+			}
+			if encounter != nil && encounter.Status == "active" {
+				encounter.SetHP(first.ID, hp)
+			}
+			outcome = fmt.Sprintf("fails the Dexterity save: takes %d radiant damage", taken) + srd521.ResistanceNote(resisted)
+		}
+		result(first, outcome)
+	case spell.ID == srd521.SpareTheDyingSpell:
+		if err := saveDeathSaves(ctx, tx, campaignID, first.ID, srd521.DeathSaves{Stable: true}); err != nil {
+			return nil, err
+		}
+		result(first, "is Stable at 0 Hit Points; no Hit Points regained")
+	case spell.ID == srd521.AidSpell:
+		bonus := srd521.AidBonus(r.SlotLevel)
+		for _, t := range targets {
+			var hp, maxHP int
+			var stats []byte
+			if err := tx.QueryRow(ctx, `SELECT hp,max_hp,stats FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, t.ID, campaignID).Scan(&hp, &maxHP, &stats); err != nil {
+				return nil, err
+			}
+			previous, err := srd521.DecodeAid(stats)
+			if err != nil {
+				return nil, ErrActionRefresh
+			}
+			gain := bonus
+			if previous != nil {
+				gain = bonus - previous.Bonus
+			}
+			if gain < 0 {
+				return nil, ErrActionRefresh
+			}
+			effect, err := json.Marshal(srd521.AidEffect{CastID: request.ActionID.String(), CasterID: pc.ID.String(), Bonus: bonus, ExpiresAt: r.TimeAfter + srd521.AidDurationSeconds})
+			if err != nil {
+				return nil, err
+			}
+			if err := exec(`UPDATE player_characters SET hp=hp+$1,max_hp=max_hp+$1,stats=jsonb_set(stats,'{`+srd521.AidKey+`}',$2::jsonb),updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$4`, gain, effect, t.ID, campaignID); err != nil {
+				return nil, err
+			}
+			if encounter != nil && encounter.Status == "active" {
+				encounter.SetHP(t.ID, hp+gain)
+			}
+			after, maximum := hp+gain, maxHP+gain
+			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: fmt.Sprintf("Hit Point maximum %d to %d, current %d to %d, for 8 hours", maxHP, maximum, hp, after), HPBefore: &hp, HPAfter: &after})
+		}
+	case spell.ID == srd521.MassHealingWord:
+		if r.Dice, r.Total, err = srd521.MassHealingWordRoll(r.SlotLevel, sheet.Spellcasting.Modifier.Value, dice); err != nil {
+			return nil, err
+		}
+		for _, t := range targets {
+			// Another creature's Hit Points stay private.
+			if t.Kind == "creature" {
+				if err := exec(`UPDATE npcs SET hp=LEAST($1,hp+$2),updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$4 AND alive`, t.MaxHP, r.Total, t.ID, campaignID); err != nil {
+					return nil, err
+				}
+				if encounter != nil && encounter.Status == "active" {
+					encounter.SetHP(t.ID, min(t.MaxHP, t.HP+r.Total))
+				}
+				result(t, fmt.Sprintf("regains up to %d Hit Points", r.Total))
+				continue
+			}
+			var hp, maxHP int
+			if err := tx.QueryRow(ctx, `SELECT hp,max_hp FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, t.ID, campaignID).Scan(&hp, &maxHP); err != nil {
+				return nil, err
+			}
+			after := min(maxHP, hp+r.Total)
+			if err := exec(`UPDATE player_characters SET hp=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, after, t.ID, campaignID); err != nil {
+				return nil, err
+			}
+			outcome := fmt.Sprintf("regains %d Hit Points (%d to %d)", after-hp, hp, after)
+			if hp == 0 && after > 0 {
+				if err := saveDeathSaves(ctx, tx, campaignID, t.ID, srd521.DeathSaves{}); err != nil {
+					return nil, err
+				}
+				if _, err := ApplyConditionChange(ctx, tx, campaignID, t.ID, nil, srd521.ConditionChange{Condition: srd521.ConditionUnconscious}, dice); err != nil {
+					return nil, err
+				}
+				outcome += "; Unconscious ends"
+			}
+			if encounter != nil && encounter.Status == "active" {
+				encounter.SetHP(t.ID, after)
+			}
+			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome, HPBefore: &hp, HPAfter: &after})
+		}
+	case spell.ID == srd521.GentleReposeSpell:
+		after := plan.Holding.Coins
+		after.CP -= srd521.GentleReposeCopper
+		written, err := game.WriteCoinHolding(ctx, tx, campaignID, pc.ID, plan.Holding, after)
+		if err != nil {
+			return nil, err
+		}
+		if !written {
+			return nil, ErrActionRefresh
+		}
+		interval, err := json.Marshal([]srd521.ReposeInterval{{CastID: request.ActionID.String(), StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.GentleReposeSeconds}})
+		if err != nil {
+			return nil, err
+		}
+		if err := exec(`UPDATE npcs SET properties=jsonb_set(properties,'{srd521_gentle_repose}',COALESCE(properties->'srd521_gentle_repose','[]'::jsonb)||$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND NOT alive`, interval, first.ID, campaignID); err != nil {
+			return nil, err
+		}
+		result(first, "is preserved for 10 days: no decay, no becoming Undead, and these days do not count against a revival deadline. 2 Copper Pieces consumed")
+	case spell.ID == srd521.MagicWeaponSpell:
+		// Casting it again ends the caster's earlier Magic Weapon.
+		if _, err := tx.Exec(ctx, `UPDATE items SET properties=properties-'srd521_magic_weapon',updated_at=clock_timestamp() WHERE campaign_id=$1 AND properties#>>'{srd521_magic_weapon,caster_id}'=$2`, campaignID, pc.ID.String()); err != nil {
+			return nil, err
+		}
+		bonus := srd521.MagicWeaponBonus(r.SlotLevel)
+		effect, err := json.Marshal(game.MagicWeaponEffect{CastID: request.ActionID.String(), CasterID: pc.ID, Bonus: bonus, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.MagicWeaponDurationSeconds})
+		if err != nil {
+			return nil, err
+		}
+		if err := exec(`UPDATE items SET properties=jsonb_set(properties,'{srd521_magic_weapon}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, effect, first.ID, campaignID); err != nil {
+			return nil, err
+		}
+		result(first, fmt.Sprintf("is a magic weapon with +%d to attack and damage rolls for 1 hour", bonus))
+	case spell.ID == srd521.WardingBondSpell:
+		result(first, "gains +1 AC and saving throws and Resistance to all damage while within 60 feet, for 1 hour; you take the same damage")
+	case spell.ID == srd521.GuidanceSpell:
+		result(first, fmt.Sprintf("adds 1d4 to %s checks for up to 1 minute", strings.ReplaceAll(plan.Choice, "-", " ")))
+	case spell.ID == srd521.ResistanceSpell:
+		result(first, fmt.Sprintf("reduces %s damage by 1d4 once per turn for up to 1 minute", plan.Choice))
+	case spell.ID == srd521.MendingSpell:
+		if err := exec(`UPDATE items SET properties=properties-'srd521_damage',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND properties ? 'srd521_damage'`, first.ID, campaignID); err != nil {
+			return nil, err
+		}
+		result(first, "has its one break or tear repaired; no magic is restored")
+	default:
+		return nil, ErrActionRefresh
+	}
+	for _, entry := range r.Results {
+		r.Reason += " " + entry.Target + ": " + strings.TrimSuffix(entry.Outcome, ".") + "."
+	}
+	// The clock moves last, so an effect it ends is removed from saved state.
+	if r.TimeAfter != r.TimeBefore {
+		if err := saveSpellClock(ctx, tx, campaignID, r.TimeAfter); err != nil {
+			return nil, err
+		}
+	}
+	return r, nil
+}
+
+// PreviewSpellCohort prepares a spell cohort cast for the acting character for
+// the TUI. Targets stay a separate explicit selection.
+func (e *Engine) PreviewSpellCohort(ctx context.Context, campaignID uuid.UUID, entry string, slot int) (*game.ActionPreview, error) {
+	return e.previewSpellFixture(ctx, campaignID, game.ActionIntent{Kind: srd521.SpellCast, EntryID: entry, SlotLevel: slot},
+		`jsonb_typeof(p.stats#>'{srd521,casting,spell_cohort}')='object'`, "/spell")
+}

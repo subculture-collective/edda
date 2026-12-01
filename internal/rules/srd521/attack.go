@@ -59,7 +59,12 @@ type IncomingAttack struct {
 	CriticalOnHit string
 	// AttackerBless names the live Bless cast on the attacking creature.
 	AttackerBless string
+	// MagicWeapon is a live Magic Weapon's bonus on the attacking weapon.
+	MagicWeapon int
 }
+
+// MagicWeaponTerm is the weapon's Magic Weapon bonus to attack and damage.
+func MagicWeaponTerm(bonus int) Term { return term("Magic Weapon", bonus, "spells/magic-weapon") }
 
 // LongswordModifier uses Fighter martial proficiency and Strength.
 func LongswordModifier(sheet *CharacterSheet) Value {
@@ -84,7 +89,12 @@ func ResolveLongswordAgainst(sheet *CharacterSheet, armorClass int, facts Incomi
 	if sheet == nil || sheet.RulesVersion != "srd-5.2.1" || armorClass < 1 || dice == nil {
 		return nil, fmt.Errorf("supported sheet, target and dice required")
 	}
-	return resolveAttackRoll(sheet.RulesVersion, "Longsword (one hand)", LongswordModifier(sheet), sheet.Abilities["strength"].Modifier.Value, 8, "slashing", armorClass, facts, dice)
+	modifier, damage := LongswordModifier(sheet), sheet.Abilities["strength"].Modifier.Value
+	if facts.MagicWeapon > 0 {
+		bonus := MagicWeaponTerm(facts.MagicWeapon)
+		modifier, damage = derived(append(modifier.Derivation, bonus)...), damage+bonus.Value
+	}
+	return resolveAttackRoll(sheet.RulesVersion, "Longsword (one hand)", modifier, damage, 8, "slashing", armorClass, facts, dice)
 }
 
 // ResolveFixtureUnarmed resolves the declared Strength 10, proficiency +2 NPC

@@ -53,6 +53,10 @@ type StoredAction struct {
 	Fall           *DeclaredFall
 	SaveDamage     *DeclaredSaveDamage
 	Travel         []TravelOption
+	// Cohort is the server-only part of a spell cohort cast.
+	Cohort *CohortPlan
+	// MagicWeapon is the live Magic Weapon bonus on the attacking weapon.
+	MagicWeapon int
 	// Counterspell is the eligible reactor: of a Cure Wounds self cast it will
 	// suspend, or of the pending attempt a decision closes.
 	Counterspell *CounterspellReactor
@@ -171,6 +175,15 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		return result, nil
 	}
 	modifier := srd521.LongswordModifier(sheet)
+	now, err := ReadSpellClock(ctx, database, campaign.ID)
+	if err != nil {
+		return nil, err
+	}
+	if result.MagicWeapon = MagicWeaponBonus(properties, now); result.MagicWeapon > 0 {
+		bonus := srd521.MagicWeaponTerm(result.MagicWeapon)
+		modifier.Derivation = append(modifier.Derivation, bonus)
+		modifier.Value += bonus.Value
+	}
 	preview.Modifier = &modifier
 	preview.Available = true
 	preview.Reason = ""
@@ -186,6 +199,10 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	if mastery == srd521.MasterySap {
 		preview.Options = append(preview.Options, "Weapon Mastery (Sap): in an encounter, a hit gives the target Disadvantage on its next attack roll before the start of your next turn.")
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/fighter/weapon-mastery", srd521.SapSource)
+	}
+	if result.MagicWeapon > 0 {
+		preview.Options = append(preview.Options, fmt.Sprintf("Magic Weapon: +%d to this weapon's attack and damage rolls.", result.MagicWeapon))
+		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/spells/magic-weapon")
 	}
 	return result, nil
 }

@@ -1,0 +1,92 @@
+package tui
+
+import (
+	"context"
+	"reflect"
+	"strings"
+	"testing"
+
+	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"git.subcult.tv/subculture-collective/edda/tui/narrative"
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/google/uuid"
+)
+
+type spellMock struct {
+	tacticalMock
+	targets []game.ActionTarget
+	max     int
+	entry   string
+	slot    int
+}
+
+func (m *spellMock) PreviewSpellCohort(_ context.Context, _ uuid.UUID, entry string, slot int) (*game.ActionPreview, error) {
+	m.entry, m.slot = entry, slot
+	return &game.ActionPreview{Available: true, ExpectedRevision: "spell", Intent: game.ActionIntent{Kind: srd521.SpellCast, EntryID: entry, SlotLevel: slot}, Targets: m.targets, MaxTargets: m.max, Options: []string{"Aid."}}, nil
+}
+
+func TestTUISpellSelectCancelConfirmAndRetry(t *testing.T) {
+	m := &spellMock{max: 3}
+	for _, label := range []string{"Mira (self)", "Bram", "Guard", "Iona"} {
+		m.targets = append(m.targets, game.ActionTarget{ID: uuid.New(), Label: label})
+	}
+	m.fail = true
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
+	a = model.(App)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	shows := func(want string) {
+		t.Helper()
+		if !strings.Contains(a.narrativeView().View(), want) {
+			t.Fatalf("missing %q:\n%s", want, a.narrativeView().View())
+		}
+	}
+	send("/confirm-spell")
+	send("/spell aid slot=2")
+	shows("3. Guard")
+	if m.entry != "aid" || m.slot != 2 {
+		t.Fatalf("preview: %s %d", m.entry, m.slot)
+	}
+	for _, bad := range []string{"/spell", "/spell aid 1 2 3 4", "/spell aid 1 1", "/spell aid 0", "/spell aid 9", "/spell aid slot=10", "/spell aid mira"} {
+		send(bad)
+		if a.spellRequest != nil {
+			t.Fatalf("%q prepared a cast", bad)
+		}
+	}
+	send("/spell aid slot=2 1 3")
+	shows("Targets: Mira (self), Guard.")
+	send("/cancel-spell")
+	if a.spellRequest != nil || len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	send("/spell aid slot=2 1 2")
+	send("/confirm-spell")
+	if a.spellRequest == nil || len(m.requests) != 1 {
+		t.Fatal("uncertain request lost")
+	}
+	want := []uuid.UUID{m.targets[0].ID, m.targets[1].ID}
+	if !reflect.DeepEqual(m.requests[0].TargetIDs, want) || m.requests[0].TargetID != uuid.Nil {
+		t.Fatalf("targets: %+v", m.requests[0])
+	}
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.spellRequest != nil {
+		t.Fatal("retry identity changed")
+	}
+	// A single-target spell sends one target.
+	m.max = 0
+	send("/spell guidance:athletics 2")
+	send("/confirm-spell")
+	if last := m.requests[len(m.requests)-1]; last.TargetID != m.targets[1].ID || last.TargetIDs != nil {
+		t.Fatalf("single target: %+v", last)
+	}
+}

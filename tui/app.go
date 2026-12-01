@@ -137,7 +137,9 @@ type App struct {
 
 	detectMagicRequest *engine.PreparedAction
 	blessRequest       *engine.PreparedAction
-	acidArrowRequest   *engine.PreparedAction
+	// spellRequest is a previewed spell cohort cast awaiting confirmation.
+	spellRequest     *engine.PreparedAction
+	acidArrowRequest *engine.PreparedAction
 	// guardiansRequest is a previewed Spirit Guardians cast, movement or turn
 	// end awaiting confirmation.
 	guardiansRequest *engine.PreparedAction
@@ -313,6 +315,9 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, cmd
 	}
 	if cmd, handled := a.updateCounterspell(msg); handled {
+		return a, cmd
+	}
+	if cmd, handled := a.updateSpell(msg); handled {
 		return a, cmd
 	}
 	if cmd, handled := a.updateBless(msg); handled {

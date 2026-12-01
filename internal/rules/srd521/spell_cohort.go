@@ -1,0 +1,616 @@
+package srd521
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+)
+
+// The isolated spell cohort fixture (SRD 5.2.1 PDF pp. 104-107, 123, 135, 138,
+// 145-148, 158-159, 163 and 173; adapted, see Attribution): one explicitly
+// entitled Cleric of any total level casts the listed cohort spells. The
+// entitlement stands for eligibility and preparation, so it grants no
+// production Cleric or Paladin spell access.
+const (
+	SpellCohortProfile = "cleric-spell-cohort-isolated-v1"
+
+	SacredFlameSpell    = "sacred-flame"
+	SpareTheDyingSpell  = "spare-the-dying"
+	AidSpell            = "aid"
+	MassHealingWord     = "mass-healing-word"
+	DetectEvilGoodSpell = "detect-evil-and-good"
+	DetectPoisonSpell   = "detect-poison-and-disease"
+	GentleReposeSpell   = "gentle-repose"
+	LocateObjectSpell   = "locate-object"
+	MagicWeaponSpell    = "magic-weapon"
+	WardingBondSpell    = "warding-bond"
+	GuidanceSpell       = "guidance"
+	MendingSpell        = "mending"
+	ResistanceSpell     = "resistance"
+
+	// Cohort choices. A spell entry is the spell ID, or "ID:choice".
+	CohortRitual = "ritual"
+	CohortSense  = "sense"
+	CohortEnd    = "end"
+
+	CastingAction      = "action"
+	CastingBonusAction = "bonus-action"
+	CastingMinute      = "minute"
+
+	// ritualSeconds is the 6-second action plus the Ritual's 10 more minutes.
+	ritualSeconds = 606
+
+	AidDurationSeconds         = 8 * 3600
+	MagicWeaponDurationSeconds = 3600
+	WardingBondDurationSeconds = 3600
+	WardingBondRangeFeet       = 60
+	GentleReposeSeconds        = 10 * 86400
+	GentleReposeCopper         = 2
+	LocateObjectRangeFeet      = 1000
+	MendingMaxInches           = 12
+	PlatinumRingID             = "platinum-ring"
+	PlatinumRingMinGP          = 50
+
+	cohortScopePrefix = "cleric-"
+	cohortScopeSuffix = "-spell-cohort-isolated-fixture"
+)
+
+// CohortSpell is one cohort spell's source casting contract.
+type CohortSpell struct {
+	ID    string
+	Label string
+	// Level is the spell level; 0 is a cantrip.
+	Level int
+	// Casting is the normal casting time: an action, a Bonus Action or a minute.
+	Casting string
+	// Ritual marks the source Ritual tag.
+	Ritual bool
+	// Concentration is the effect's duration in seconds, or 0.
+	Concentration int
+	RangeFeet     int
+	// Somatic and Material mark the components besides Verbal. MaterialText is
+	// empty without a Material component.
+	Somatic      bool
+	MaterialText string
+	// Costly Material components are checked as owned things; a focus cannot
+	// replace them.
+	Costly     bool
+	MaxTargets int
+}
+
+var cohortSpells = []CohortSpell{
+	{ID: SacredFlameSpell, Label: "Sacred Flame", Casting: CastingAction, RangeFeet: 60, Somatic: true},
+	{ID: SpareTheDyingSpell, Label: "Spare the Dying", Casting: CastingAction, RangeFeet: 15, Somatic: true},
+	{ID: AidSpell, Label: "Aid", Level: 2, Casting: CastingAction, RangeFeet: 30, Somatic: true, MaterialText: "a strip of white cloth", MaxTargets: 3},
+	{ID: MassHealingWord, Label: "Mass Healing Word", Level: 3, Casting: CastingBonusAction, RangeFeet: 60, MaxTargets: 6},
+	{ID: DetectMagicID, Label: "Detect Magic", Level: 1, Casting: CastingAction, Ritual: true, Concentration: detectMagicSeconds, RangeFeet: DetectMagicRadiusFeet, Somatic: true},
+	{ID: DetectEvilGoodSpell, Label: "Detect Evil and Good", Level: 1, Casting: CastingAction, Concentration: 600, RangeFeet: 30, Somatic: true},
+	{ID: DetectPoisonSpell, Label: "Detect Poison and Disease", Level: 1, Casting: CastingAction, Ritual: true, Concentration: 600, RangeFeet: 30, Somatic: true, MaterialText: "a yew leaf"},
+	{ID: GentleReposeSpell, Label: "Gentle Repose", Level: 2, Casting: CastingAction, Ritual: true, RangeFeet: 5, Somatic: true, MaterialText: "2 Copper Pieces, consumed", Costly: true},
+	{ID: LocateObjectSpell, Label: "Locate Object", Level: 2, Casting: CastingAction, Concentration: 600, RangeFeet: LocateObjectRangeFeet, Somatic: true, MaterialText: "a forked twig"},
+	{ID: MagicWeaponSpell, Label: "Magic Weapon", Level: 2, Casting: CastingBonusAction, RangeFeet: 5, Somatic: true},
+	{ID: WardingBondSpell, Label: "Warding Bond", Level: 2, Casting: CastingAction, RangeFeet: 5, Somatic: true, MaterialText: "a pair of platinum rings worth 50+ GP each, worn by you and the target", Costly: true},
+	{ID: GuidanceSpell, Label: "Guidance", Casting: CastingAction, Concentration: 60, RangeFeet: 5, Somatic: true},
+	{ID: MendingSpell, Label: "Mending", Casting: CastingMinute, RangeFeet: 5, Somatic: true, MaterialText: "two lodestones"},
+	{ID: ResistanceSpell, Label: "Resistance", Casting: CastingAction, Concentration: 60, RangeFeet: 5, Somatic: true},
+}
+
+// resistanceChoices are the damage types Resistance offers: not Force or
+// Psychic.
+var resistanceChoices = strings.Fields("acid bludgeoning cold fire lightning necrotic piercing poison radiant slashing thunder")
+
+// LocateObjectKinds are the kinds a "nearest of a kind" search can name.
+var LocateObjectKinds = strings.Fields("book coin document jewelry key ring tool weapon")
+
+// CohortSpellByID returns a cohort spell's contract.
+func CohortSpellByID(id string) (CohortSpell, bool) {
+	for _, s := range cohortSpells {
+		if s.ID == id {
+			return s, true
+		}
+	}
+	return CohortSpell{}, false
+}
+
+// SpellChoice is one explicit option of a cohort spell. Slotless choices spend
+// no spell slot, so no slot level is chosen with them.
+type SpellChoice struct {
+	ID       string `json:"id"`
+	Label    string `json:"label"`
+	Slotless bool   `json:"slotless,omitempty"`
+}
+
+// Choices lists the spell's options. When Required, one must be chosen.
+func (s CohortSpell) Choices() []SpellChoice {
+	var out []SpellChoice
+	if s.Ritual {
+		out = append(out, SpellChoice{CohortRitual, "Cast as a Ritual (10 minutes longer; no slot)", true})
+	}
+	switch s.ID {
+	case DetectEvilGoodSpell, DetectPoisonSpell:
+		out = append(out, SpellChoice{CohortSense, "Sense again while concentrating (no cost)", true})
+	case LocateObjectSpell:
+		out = append(out, SpellChoice{ID: "specific", Label: "A specific object you have seen within 30 feet"})
+		for _, kind := range LocateObjectKinds {
+			out = append(out, SpellChoice{ID: "nearest-" + kind, Label: "The nearest " + kind})
+		}
+		out = append(out, SpellChoice{CohortSense, "Sense again while concentrating (no cost)", true})
+	case WardingBondSpell:
+		out = append(out, SpellChoice{CohortEnd, "Dismiss your Warding Bond (Magic action)", true})
+	case GuidanceSpell:
+		skills := make([]string, 0, len(skillAbilities))
+		for skill := range skillAbilities {
+			skills = append(skills, skill)
+		}
+		slices.Sort(skills)
+		for _, skill := range skills {
+			out = append(out, SpellChoice{ID: skill, Label: damageLabel(skill)})
+		}
+	case ResistanceSpell:
+		for _, damageType := range resistanceChoices {
+			out = append(out, SpellChoice{ID: damageType, Label: damageLabel(damageType)})
+		}
+	}
+	return out
+}
+
+// ChoiceRequired reports a spell that cannot be cast without a choice.
+func (s CohortSpell) ChoiceRequired() bool {
+	return s.ID == LocateObjectSpell || s.ID == GuidanceSpell || s.ID == ResistanceSpell
+}
+
+// ParseCohortEntry splits a spell entry and accepts only a listed choice.
+func ParseCohortEntry(entry string) (CohortSpell, string, bool) {
+	id, choice, chosen := strings.Cut(entry, ":")
+	spell, ok := CohortSpellByID(id)
+	if !ok || (chosen && choice == "") {
+		return CohortSpell{}, "", false
+	}
+	if choice == "" {
+		return spell, "", true
+	}
+	return spell, choice, slices.ContainsFunc(spell.Choices(), func(c SpellChoice) bool { return c.ID == choice })
+}
+
+// FollowUp reports a choice that only reads or ends a live effect: no slot,
+// component or new effect.
+func FollowUp(choice string) bool { return choice == CohortSense || choice == CohortEnd }
+
+// SpellCohortFixture stores the isolated caster's entitlement, its entitled
+// spells, its spell slots by level (index 0 is level 1) and its Warding Bond.
+type SpellCohortFixture struct {
+	Profile  string           `json:"profile"`
+	Entitled bool             `json:"isolated_entitlement"`
+	Spells   []string         `json:"spells"`
+	Slots    [9]int           `json:"slots"`
+	Bond     *WardingBondLink `json:"warding_bond"`
+	// Locate is what the live Locate Object concentration searches for.
+	Locate *LocateSearch `json:"locate"`
+}
+
+// WardingBondLink is the caster's one live Warding Bond.
+type WardingBondLink struct {
+	CastID    string `json:"cast_id"`
+	TargetID  string `json:"target_id"`
+	StartedAt int    `json:"started_at"`
+	ExpiresAt int    `json:"expires_at"`
+}
+
+// LocateSearch names one specific known object, or a kind.
+type LocateSearch struct {
+	ObjectID string `json:"object_id,omitempty"`
+	Kind     string `json:"kind,omitempty"`
+}
+
+// clericSlots is the Cleric table's spell slots by level (PDF p. 36).
+var clericSlots = [20][9]int{
+	{2}, {3}, {4, 2}, {4, 3}, {4, 3, 2}, {4, 3, 3}, {4, 3, 3, 1}, {4, 3, 3, 2}, {4, 3, 3, 3, 1}, {4, 3, 3, 3, 2},
+	{4, 3, 3, 3, 2, 1}, {4, 3, 3, 3, 2, 1}, {4, 3, 3, 3, 2, 1, 1}, {4, 3, 3, 3, 2, 1, 1}, {4, 3, 3, 3, 2, 1, 1, 1},
+	{4, 3, 3, 3, 2, 1, 1, 1}, {4, 3, 3, 3, 2, 1, 1, 1, 1}, {4, 3, 3, 3, 3, 1, 1, 1, 1}, {4, 3, 3, 3, 3, 2, 1, 1, 1}, {4, 3, 3, 3, 3, 2, 2, 1, 1},
+}
+
+// clericLevelXP is the experience each total level needs.
+var clericLevelXP = [21]int{0, 0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000, 120000, 140000, 165000, 195000, 225000, 265000, 305000, 355000}
+
+// SlotsLeft is the total of the fixture's remaining slots.
+func (f *SpellCohortFixture) slotsLeft() int {
+	total := 0
+	for _, n := range f.Slots {
+		total += n
+	}
+	return total
+}
+
+// IsSpellCohortFixture reports a sheet projected from this fixture.
+func IsSpellCohortFixture(sheet *CharacterSheet) bool {
+	return sheet != nil && strings.HasPrefix(sheet.Scope, cohortScopePrefix) && strings.HasSuffix(sheet.Scope, cohortScopeSuffix)
+}
+
+// cohortLevel is the total character level of a projected cohort sheet.
+func cohortLevel(sheet *CharacterSheet) int {
+	var level int
+	if _, err := fmt.Sscanf(sheet.Scope, cohortScopePrefix+"%d", &level); err != nil {
+		return 0
+	}
+	return level
+}
+
+// projectSpellCohortFixture derives the isolated Cleric's sheet. Every field
+// another fixture owns must be empty. Proficiency and cantrips follow the total
+// character level.
+func projectSpellCohortFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp int) (*CharacterSheet, error) {
+	c := b.Casting
+	f := c.SpellCohort
+	other := *c
+	other.SpellCohort, other.Concentration, other.Verbal, other.Somatic, other.Focus = nil, nil, false, false, false
+	if level < 1 || level > 20 || f.Profile != SpellCohortProfile || !f.Entitled || len(f.Spells) == 0 || other != (CastingBuild{}) || b.Class != "cleric" || b.Wizard != nil || b.Bard != nil || b.Barbarian != nil || b.Features != nil || b.Advancement != nil || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil {
+		return nil, fmt.Errorf("supported spell cohort projection: the entitled isolated Cleric fixture of total level 1 to 20 only")
+	}
+	sheet.Scope = fmt.Sprintf("%s%d%s", cohortScopePrefix, level, cohortScopeSuffix)
+	sheet.Proficiency = derived(term(fmt.Sprintf("Level %d proficiency", level), 2+(level-1)/4, "character/proficiency"))
+	if err := projectAbilities(sheet, b, "Cleric", "cleric/core-traits", "wisdom", "charisma"); err != nil {
+		return nil, err
+	}
+	constitution := sheet.Abilities["constitution"].Modifier.Value
+	terms := []Term{term("Cleric first-level Hit Die", 8, "cleric/core-traits"), term("constitution", constitution, "character/hit-points")}
+	if level > 1 {
+		terms = append(terms, term(fmt.Sprintf("Levels 2 to %d (fixed 5 + Constitution each)", level), (level-1)*max(1, 5+constitution), "character/level-advancement"))
+	}
+	sheet.MaxHP = derived(terms...)
+	if maxHP != sheet.MaxHP.Value || hp < 0 || hp > maxHP || xp < clericLevelXP[level] || b.HitDice < 0 || b.HitDice > level {
+		return nil, fmt.Errorf("invalid spell cohort fixture vitals or resources")
+	}
+	sheet.HP = derived(term("Current hit points", hp, "character/hit-points"))
+	dexterity := sheet.Abilities["dexterity"].Modifier.Value
+	sheet.Defenses["armor-class"] = derived(term("Unarmored", 10, "armor/unarmored"), term("dexterity", dexterity, "character/ability-modifiers"))
+	sheet.Defenses["initiative"] = derived(term("dexterity", dexterity, "combat/initiative"))
+	sheet.Resources = []Resource{}
+	for i, maximum := range clericSlots[level-1] {
+		if f.Slots[i] < 0 || f.Slots[i] > maximum {
+			return nil, fmt.Errorf("invalid spell cohort fixture slots")
+		}
+		if maximum > 0 {
+			sheet.Resources = append(sheet.Resources, Resource{fmt.Sprintf("spell-slot-%d", i+1), fmt.Sprintf("Level %d spell slots", i+1), f.Slots[i], maximum, prefix + "cleric/spellcasting"})
+		}
+	}
+	sheet.Resources = append(sheet.Resources, Resource{"hit-dice", "Hit Dice (d8)", b.HitDice, level, prefix + "character/hit-dice"})
+	sheet.Capabilities = []Capability{}
+	sheet.Spellcasting = &Spellcasting{Ability: "wisdom", Modifier: sheet.Abilities["wisdom"].Modifier, Spells: []Spell{}}
+	for i, id := range f.Spells {
+		spell, ok := CohortSpellByID(id)
+		if !ok || slices.Contains(f.Spells[:i], id) {
+			return nil, fmt.Errorf("invalid spell cohort fixture spell")
+		}
+		slots := []int{}
+		for l := max(1, spell.Level); spell.Level > 0 && l <= 9; l++ {
+			if clericSlots[level-1][l-1] > 0 {
+				slots = append(slots, l)
+			}
+		}
+		components := []string{"verbal"}
+		if spell.Somatic {
+			components = append(components, "somatic")
+		}
+		if spell.MaterialText != "" {
+			components = append(components, "material ("+spell.MaterialText+")")
+		}
+		sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, Spell{ID: id, Label: spell.Label, Known: true, Prepared: true, Playable: true, Components: components, ComponentsAvailable: c.CohortComponents(spell) == "", SlotLevels: slots, SourceID: prefix + "spells/" + id, Choices: spell.Choices(), ChoiceRequired: spell.ChoiceRequired()})
+	}
+	if concentration := c.Concentration; concentration != nil {
+		if !validConcentration(concentration, c) {
+			return nil, fmt.Errorf("invalid saved concentration")
+		}
+		sheet.Concentration = concentration
+	}
+	sheet.Progression = Progression{xp, clericLevelXP[level], 0, prefix + "character/level-advancement"}
+	if level < 20 {
+		sheet.Progression.NextLevelXP = clericLevelXP[level+1]
+	}
+	return sheet, nil
+}
+
+// validCohortConcentration accepts the cohort's concentration spells with
+// their exact durations and choices.
+func validCohortConcentration(c *Concentration) bool {
+	spell, ok := CohortSpellByID(c.Spell)
+	if !ok || spell.Concentration == 0 || c.ExpiresAt-c.StartedAt != spell.Concentration || c.RecipientID != "" {
+		return false
+	}
+	switch c.Spell {
+	case GuidanceSpell:
+		_, known := skillAbilities[c.Choice]
+		return known && len(c.RecipientIDs) == 1
+	case ResistanceSpell:
+		return slices.Contains(resistanceChoices, c.Choice) && len(c.RecipientIDs) == 1
+	}
+	return c.Choice == "" && len(c.RecipientIDs) == 0
+}
+
+// CohortComponents names the missing non-costly component, or returns "". A
+// Spellcasting Focus replaces a Material component that states no cost.
+func (c *CastingBuild) CohortComponents(spell CohortSpell) string {
+	switch {
+	case !c.Verbal:
+		return spell.Label + " requires a verbal component."
+	case spell.Somatic && !c.Somatic:
+		return spell.Label + " requires a somatic component."
+	case spell.MaterialText != "" && !spell.Costly && !c.Focus:
+		return spell.Label + " requires its Material component or a Spellcasting Focus."
+	}
+	return ""
+}
+
+// CantripTier is 1, plus one at total character levels 5, 11 and 17.
+func CantripTier(level int) int {
+	tier := 1
+	for _, threshold := range []int{5, 11, 17} {
+		if level >= threshold {
+			tier++
+		}
+	}
+	return tier
+}
+
+// CohortRange is the spell's range for a caster of this total level. Spare the
+// Dying's range doubles at each cantrip tier.
+func CohortRange(spell CohortSpell, level int) int {
+	if spell.ID == SpareTheDyingSpell {
+		return spell.RangeFeet << (CantripTier(level) - 1)
+	}
+	return spell.RangeFeet
+}
+
+// AidBonus is 5, plus 5 for each slot level above two.
+func AidBonus(slot int) int { return 5 * (slot - 1) }
+
+// MagicWeaponBonus is +1 with a level 2 slot, +2 with level 3 to 5 and +3 with
+// level 6 or higher.
+func MagicWeaponBonus(slot int) int {
+	switch {
+	case slot >= 6:
+		return 3
+	case slot >= 3:
+		return 2
+	}
+	return 1
+}
+
+// WardingBondTerm is the fixed +1 Warding Bond adds to AC and saving throws.
+func WardingBondTerm() Term { return term("Warding Bond", 1, "spells/warding-bond") }
+
+// WardingBondResistances is Resistance to every damage type, from one cast.
+func WardingBondResistances(castID string) []ResistanceSource {
+	var out []ResistanceSource
+	for _, damageType := range strings.Fields(damageTypeNames) {
+		out = append(out, ResistanceSource{ID: WardingBondSpell + "-" + castID + "-" + damageType, DamageType: damageType, Name: "Warding Bond", Origin: "Warding Bond", Ends: "when the spell ends"})
+	}
+	return out
+}
+
+// RollCohortDice rolls count dice of sides and returns them with their total.
+func RollCohortDice(count, sides int, dice Dice) ([]int, int, error) {
+	if dice == nil {
+		return nil, 0, fmt.Errorf("dice source required")
+	}
+	rolls, total := make([]int, 0, count), 0
+	for range count {
+		v := dice.Intn(sides)
+		if v < 0 || v >= sides {
+			return nil, 0, fmt.Errorf("invalid d%d", sides)
+		}
+		rolls = append(rolls, v+1)
+		total += v + 1
+	}
+	return rolls, total, nil
+}
+
+// MassHealingWordRoll rolls the one healing result every recipient regains:
+// 2d4, plus 1d4 for each slot level above three, plus the casting modifier.
+func MassHealingWordRoll(slot, modifier int, dice Dice) ([]int, int, error) {
+	if slot < 3 || slot > 9 {
+		return nil, 0, fmt.Errorf("Mass Healing Word takes a level 3 or higher slot")
+	}
+	rolls, total, err := RollCohortDice(2+slot-3, 4, dice)
+	return rolls, max(0, total+modifier), err
+}
+
+// SacredFlameResult is one Dexterity save and its damage. A target gains no
+// bonus from Half or Three-Quarters Cover, and a success deals no damage.
+type SacredFlameResult struct {
+	SaveDie   int
+	SaveBless *BlessRoll
+	Success   bool
+	Dice      []int
+	Damage    int
+}
+
+// ResolveSacredFlame rolls the save against dc, then one d8 per cantrip tier
+// on a failure.
+func ResolveSacredFlame(level, dc, saveModifier int, bless string, dice Dice) (*SacredFlameResult, error) {
+	rolls, _, err := RollCohortDice(1, 20, dice)
+	if err != nil {
+		return nil, err
+	}
+	r := &SacredFlameResult{SaveDie: rolls[0], Dice: []int{}}
+	if r.SaveBless, err = rollBless(bless, dice); err != nil {
+		return nil, err
+	}
+	if r.Success = r.SaveDie+saveModifier+r.SaveBless.Bonus() >= dc; r.Success {
+		return r, nil
+	}
+	r.Dice, r.Damage, err = RollCohortDice(CantripTier(level), 8, dice)
+	return r, err
+}
+
+// ReposeInterval is one Gentle Repose on remains, in campaign seconds.
+type ReposeInterval struct {
+	CastID    string `json:"cast_id"`
+	StartedAt int    `json:"started_at"`
+	ExpiresAt int    `json:"expires_at"`
+}
+
+// RevivalElapsed is the time since death that counts against a revival
+// deadline: time under any Gentle Repose does not count, and overlapping casts
+// are never subtracted twice.
+func RevivalElapsed(diedAt, now int, reposes []ReposeInterval) int {
+	sorted := slices.Clone(reposes)
+	slices.SortFunc(sorted, func(a, b ReposeInterval) int { return a.StartedAt - b.StartedAt })
+	elapsed, covered := max(0, now-diedAt), diedAt
+	for _, r := range sorted {
+		start, end := max(r.StartedAt, covered), min(r.ExpiresAt, now)
+		if end > start {
+			elapsed -= end - start
+			covered = end
+		}
+	}
+	return elapsed
+}
+
+// CohortCastReceipt is the saved, public account of one cohort cast or its
+// follow-up. It never holds another creature's saving throw modifier or DC, and
+// holds Hit Points only for the player's own characters.
+type CohortCastReceipt struct {
+	RulesVersion string         `json:"rules_version"`
+	Kind         string         `json:"kind"`
+	Spell        string         `json:"spell"`
+	Label        string         `json:"label"`
+	Choice       string         `json:"choice,omitempty"`
+	SlotLevel    int            `json:"slot_level"`
+	SlotsBefore  int            `json:"slots_before"`
+	SlotsAfter   int            `json:"slots_after"`
+	TimeBefore   int            `json:"time_before"`
+	TimeAfter    int            `json:"time_after"`
+	Before       *Concentration `json:"before,omitempty"`
+	After        *Concentration `json:"after,omitempty"`
+	// Dice is the one effect roll: Sacred Flame damage or Mass Healing Word.
+	Dice      []int          `json:"dice,omitempty"`
+	Total     int            `json:"total,omitempty"`
+	Results   []CohortResult `json:"results"`
+	Reason    string         `json:"reason"`
+	SourceIDs []string       `json:"source_ids"`
+}
+
+// CohortResult is the cast's outcome for one target.
+type CohortResult struct {
+	TargetID string `json:"target_id,omitempty"`
+	Target   string `json:"target"`
+	Outcome  string `json:"outcome"`
+	HPBefore *int   `json:"hp_before,omitempty"`
+	HPAfter  *int   `json:"hp_after,omitempty"`
+}
+
+// BeginCohortCast validates the caster, spends the slot, advances casting time
+// and starts or ends concentration on the detached build. Target effects belong
+// to the caller's transaction. A Ritual spends no slot and takes 10 more
+// minutes; it and a one-minute casting are confirmed uninterrupted, and a
+// longer casting takes the caster's concentration.
+func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, actionID string, now int) (*CohortCastReceipt, error) {
+	spell, choice, ok := ParseCohortEntry(entry)
+	if !ok || b == nil || b.Class != "cleric" || b.Casting == nil || b.Casting.SpellCohort == nil || !IsSpellCohortFixture(sheet) || sheet.HP.Value <= 0 || actionID == "" || now < 0 {
+		return nil, fmt.Errorf("spell cohort cast unavailable")
+	}
+	c, f := b.Casting, b.Casting.SpellCohort
+	if !slices.Contains(f.Spells, spell.ID) || (choice == "" && spell.ChoiceRequired()) {
+		return nil, fmt.Errorf("spell is not entitled or needs a choice")
+	}
+	r := &CohortCastReceipt{RulesVersion: "srd-5.2.1", Kind: SpellCast, Spell: spell.ID, Label: spell.Label, Choice: choice, SlotsBefore: f.slotsLeft(), TimeBefore: now, TimeAfter: now, Before: c.Concentration, Results: []CohortResult{}, SourceIDs: []string{prefix + "spells/" + spell.ID}}
+	switch {
+	case FollowUp(choice):
+		if slot != 0 {
+			return nil, fmt.Errorf("no slot is spent")
+		}
+		if choice == CohortSense && (c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.ExpiresAt <= now) {
+			return nil, fmt.Errorf("%s concentration required", spell.Label)
+		}
+		if choice == CohortEnd {
+			if f.Bond == nil || f.Bond.ExpiresAt <= now {
+				return nil, fmt.Errorf("no Warding Bond to dismiss")
+			}
+			f.Bond = nil
+		}
+		r.SlotsAfter, r.After = r.SlotsBefore, c.Concentration
+		return r, nil
+	case choice == CohortRitual:
+		if slot != 0 || !spell.Ritual {
+			return nil, fmt.Errorf("a Ritual spends no slot")
+		}
+		r.TimeAfter += ritualSeconds
+	case spell.Level == 0:
+		if slot != 0 {
+			return nil, fmt.Errorf("a cantrip spends no slot")
+		}
+	default:
+		if slot < spell.Level || slot > 9 || f.Slots[slot-1] < 1 {
+			return nil, fmt.Errorf("slot unavailable")
+		}
+		f.Slots[slot-1]--
+		r.SlotLevel = slot
+	}
+	if reason := c.CohortComponents(spell); reason != "" {
+		return nil, fmt.Errorf("%s", reason)
+	}
+	if spell.Casting == CastingMinute {
+		r.TimeAfter += 60
+	}
+	if r.TimeAfter != now || spell.Concentration > 0 {
+		c.Concentration = nil
+		f.Locate = nil
+	}
+	if spell.Concentration > 0 {
+		c.Concentration = &Concentration{ID: actionID, Spell: spell.ID, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + spell.Concentration}
+		if spell.ID == GuidanceSpell || spell.ID == ResistanceSpell {
+			c.Concentration.Choice = choice
+		}
+		r.SourceIDs = append(r.SourceIDs, prefix+"rules-glossary/concentration")
+	}
+	if c.Concentration != nil && c.Concentration.ExpiresAt <= r.TimeAfter {
+		c.Concentration = nil
+	}
+	r.SlotsAfter, r.After = f.slotsLeft(), c.Concentration
+	cost := "Magic action"
+	switch {
+	case choice == CohortRitual:
+		cost = "Ritual, 10 minutes longer, uninterrupted; no spell slot"
+	case spell.Casting == CastingBonusAction:
+		cost = "Bonus Action"
+	case spell.Casting == CastingMinute:
+		cost = "one uninterrupted minute"
+	}
+	if r.SlotLevel > 0 {
+		cost += fmt.Sprintf("; one level %d slot", r.SlotLevel)
+	}
+	r.Reason = spell.Label + " (" + cost + ")."
+	if r.Before != nil && (r.After == nil || r.After.ID != r.Before.ID) {
+		r.Reason += " " + ConcentrationLabel(r.Before.Spell) + " concentration ended."
+	}
+	return r, nil
+}
+
+// AidKey holds a live Aid in a character's stats. While it is there, the saved
+// Hit Point maximum includes its bonus.
+const AidKey = "srd521_aid"
+
+// AidEffect is one Aid on one character.
+type AidEffect struct {
+	CastID    string `json:"cast_id"`
+	CasterID  string `json:"caster_id"`
+	Bonus     int    `json:"bonus"`
+	ExpiresAt int    `json:"expires_at"`
+}
+
+// DecodeAid strictly reads a stored Aid; missing is none.
+func DecodeAid(stats []byte) (*AidEffect, error) {
+	var envelope map[string]json.RawMessage
+	if len(stats) == 0 || json.Unmarshal(stats, &envelope) != nil || len(envelope[AidKey]) == 0 {
+		return nil, nil
+	}
+	d := json.NewDecoder(bytes.NewReader(envelope[AidKey]))
+	d.DisallowUnknownFields()
+	var aid AidEffect
+	if d.Decode(&aid) != nil || aid.CastID == "" || aid.CasterID == "" || aid.Bonus < AidBonus(2) || aid.Bonus > AidBonus(9) || aid.Bonus%5 != 0 || aid.ExpiresAt <= 0 {
+		return nil, fmt.Errorf("invalid saved Aid effect")
+	}
+	return &aid, nil
+}

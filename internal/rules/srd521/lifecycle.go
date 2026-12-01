@@ -22,6 +22,10 @@ type Concentration struct {
 	SpellLabel string `json:"spell_label,omitempty"`
 	StartedAt  int    `json:"started_at"`
 	ExpiresAt  int    `json:"expires_at"`
+	// Choice is the skill of Guidance or the damage type of Resistance.
+	Choice string `json:"choice,omitempty"`
+	// ReducedTurn is the turn in which Resistance last reduced damage.
+	ReducedTurn string `json:"reduced_turn,omitempty"`
 	// SpiritGuardians holds that spell's committed operands and designation.
 	SpiritGuardians *SpiritGuardiansEffect `json:"spirit_guardians,omitempty"`
 }
@@ -66,6 +70,9 @@ func Lifecycle(b *Build, sheet *CharacterSheet, kind, entry, actionID string, no
 	if IsSpiritGuardiansFixture(sheet) && kind != EndConcentration && kind != WaitMinute {
 		return nil, fmt.Errorf("unsupported action for the isolated Spirit Guardians fixture")
 	}
+	if IsSpellCohortFixture(sheet) && kind != EndConcentration && kind != WaitMinute {
+		return nil, fmt.Errorf("unsupported action for the isolated spell cohort fixture")
+	}
 	c := b.Casting
 	r := &EffectReceipt{RulesVersion: "srd-5.2.1", Kind: kind, Before: c.Concentration, TimeBefore: now, TimeAfter: now, SlotsBefore: c.SlotsLeft(), SlotsAfter: c.SlotsLeft(), HPBefore: sheet.HP.Value, HPAfter: sheet.HP.Value, HitDiceBefore: b.HitDice, HitDiceAfter: b.HitDice, SourceIDs: []string{prefix + "rules-glossary/concentration"}}
 	switch kind {
@@ -82,6 +89,9 @@ func Lifecycle(b *Build, sheet *CharacterSheet, kind, entry, actionID string, no
 			return nil, fmt.Errorf("no concentration to end")
 		}
 		c.Concentration = nil
+		if c.SpellCohort != nil {
+			c.SpellCohort.Locate = nil
+		}
 		r.Reason = "Concentration ended voluntarily; no action or slot cost."
 	case WaitMinute:
 		if entry != "" {

@@ -197,7 +197,8 @@ func ResolveDeathSave(saves DeathSaves, maxHP int, dice Dice) (*ZeroHPReceipt, e
 // ResolveBlessedDeathSave is ResolveDeathSave for a character under the live
 // Bless cast bless: its d4 adds to the total that must reach 10. A natural 1
 // and a natural 20 keep their effects.
-func ResolveBlessedDeathSave(saves DeathSaves, maxHP int, bless string, dice Dice) (*ZeroHPReceipt, error) {
+// bonus is any fixed saving throw bonus, such as Warding Bond's.
+func ResolveBlessedDeathSave(saves DeathSaves, maxHP int, bless string, dice Dice, bonus ...Term) (*ZeroHPReceipt, error) {
 	if err := saves.Validate(); err != nil {
 		return nil, err
 	}
@@ -215,8 +216,14 @@ func ResolveBlessedDeathSave(saves DeathSaves, maxHP int, bless string, dice Dic
 	}
 	total := r.Die + r.Bless.Bonus()
 	if r.Bless != nil {
-		r.Total = total
 		r.SourceIDs = append(r.SourceIDs, blessSource)
+	}
+	for _, t := range bonus {
+		total += t.Value
+		r.SourceIDs = append(r.SourceIDs, t.SourceID)
+	}
+	if r.Bless != nil || len(bonus) > 0 {
+		r.Total = total
 	}
 	switch {
 	case r.Die == 20:

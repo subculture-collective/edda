@@ -85,6 +85,26 @@ type playerDamage struct {
 // actor follows, and the player's death completes the encounter. Nothing here
 // reads client input: source and damage come from a server-side roll.
 func damagePlayer(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, part srd521.DamagePart, critical bool, source string, encounter *combat.Encounter, dice srd521.Dice) (*playerDamage, error) {
+	return applyPlayerDamage(ctx, tx, campaignID, actorID, part, critical, source, encounter, dice, false)
+}
+
+// applyPlayerDamage is damagePlayer. shared marks the damage a Warding Bond
+// caster takes: it is already the amount to apply.
+func applyPlayerDamage(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, part srd521.DamagePart, critical bool, source string, encounter *combat.Encounter, dice srd521.Dice, shared bool) (*playerDamage, error) {
+	var bond *game.WardingBond
+	var reduction *srd521.DamageReduction
+	if !shared {
+		now, err := damageClock(ctx, tx, campaignID, encounter)
+		if err != nil {
+			return nil, err
+		}
+		if bond, err = game.ReadWardingBond(ctx, tx, campaignID, actorID, now); err != nil {
+			return nil, err
+		}
+		if reduction, err = reduceByResistanceSpell(ctx, tx, campaignID, actorID, &part, now, encounter, dice); err != nil {
+			return nil, err
+		}
+	}
 	var hp, maxHP int
 	var stats []byte
 	if err := tx.QueryRow(ctx, `SELECT hp,max_hp,stats FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, actorID, campaignID).Scan(&hp, &maxHP, &stats); err != nil {
@@ -94,14 +114,17 @@ func damagePlayer(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID,
 	if err != nil {
 		return nil, err
 	}
-	resistances, err := srd521.CharacterResistances(stats)
-	if err != nil {
-		return nil, err
+	var resistances []srd521.ResistanceSource
+	if !shared {
+		if resistances, err = bondResistances(stats, bond); err != nil {
+			return nil, err
+		}
 	}
 	damage, resisted, err := srd521.ApplyResistance(resistances, part)
 	if err != nil {
 		return nil, err
 	}
+	resisted = srd521.WithReduction(resisted, reduction, damage)
 	after, zero, err := srd521.ResolvePlayerDamage(hp, maxHP, damage, critical, saves)
 	if err != nil {
 		return nil, err
@@ -127,11 +150,23 @@ func damagePlayer(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID,
 			}
 		}
 	}
+	if after == 0 {
+		if err := endWardingBondAtZero(ctx, tx, campaignID, actorID); err != nil {
+			return nil, err
+		}
+	}
 	if encounter != nil && encounter.Status == "active" {
 		encounter.SetHP(actorID, after)
 		if zero != nil && zero.After.Dead {
 			encounter.Status = "completed"
 		}
+	}
+	if bond != nil && damage > 0 {
+		note, err := shareBondDamage(ctx, tx, campaignID, bond, part.Type, damage, source, dice)
+		if err != nil {
+			return nil, err
+		}
+		result.Resistance = srd521.WithShared(result.Resistance, note, damage)
 	}
 	return result, nil
 }
@@ -163,7 +198,11 @@ func rollDeathSave(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID
 		if bless, err = rollBlessCast(ctx, tx, campaignID, actorID, encounter); err != nil {
 			return nil, err
 		}
-		r, err = srd521.ResolveBlessedDeathSave(saves, maxHP, bless, dice)
+		var bonus []srd521.Term
+		if bonus, err = wardingBondSaveBonus(ctx, tx, campaignID, actorID, encounter); err != nil {
+			return nil, err
+		}
+		r, err = srd521.ResolveBlessedDeathSave(saves, maxHP, bless, dice, bonus...)
 	}
 	if err != nil {
 		return nil, err

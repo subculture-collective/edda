@@ -22,6 +22,9 @@ type Check struct {
 	// Bless names the live Bless cast on the roller. Its d4 applies to saving
 	// throws only; an ability check ignores it.
 	Bless string
+	// Guidance names the live Guidance cast on the roller for the chosen
+	// skill. Its d4 applies to ability checks only.
+	Guidance string
 	// Conditions is the roller's server-known condition state. Features that
 	// depend on it, such as Danger Sense, need it: nil means unknown.
 	Conditions *Conditions
@@ -61,6 +64,8 @@ type CheckReceipt struct {
 	Total        int        `json:"total"`
 	DC           *int       `json:"dc,omitempty"`
 	Bless        *BlessRoll `json:"bless,omitempty"`
+	// Guidance is the Guidance d4 added to this ability check.
+	Guidance *BlessRoll `json:"guidance,omitempty"`
 	// AdvantageFrom names the class features that gave this roll Advantage.
 	AdvantageFrom []string `json:"advantage_from,omitempty"`
 	Outcome       string   `json:"outcome"`
@@ -88,6 +93,10 @@ func (r CheckResolution) PlayerReceipt() CheckReceipt {
 	c.Modifier.Derivation = append([]Term(nil), c.Modifier.Derivation...)
 	c.SourceIDs = append([]string(nil), c.SourceIDs...)
 	c.AdvantageFrom = append([]string(nil), c.AdvantageFrom...)
+	if c.Guidance != nil {
+		guidance := *c.Guidance
+		c.Guidance = &guidance
+	}
 	if c.DC != nil {
 		dc := *c.DC
 		c.DC = &dc
@@ -163,7 +172,15 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 			receipt.SourceIDs = append(receipt.SourceIDs, blessSource)
 		}
 	}
-	receipt.Total = receipt.Dice[kept].Value + modifier.Value + receipt.Bless.Bonus()
+	if check.Kind == AbilityCheck && check.Skill != "" {
+		if receipt.Guidance, err = rollBless(check.Guidance, dice); err != nil {
+			return nil, err
+		}
+		if receipt.Guidance != nil {
+			receipt.SourceIDs = append(receipt.SourceIDs, prefix+"spells/guidance")
+		}
+	}
+	receipt.Total = receipt.Dice[kept].Value + modifier.Value + receipt.Bless.Bonus() + receipt.Guidance.Bonus()
 	success := receipt.Total >= difficulty.Value
 	if difficulty.PlayerKnown {
 		dc := difficulty.Value

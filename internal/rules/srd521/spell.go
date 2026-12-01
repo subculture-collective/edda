@@ -14,6 +14,8 @@ type CastingBuild struct {
 	Light                    *LightEffect   `json:"light,omitempty"`
 	LastLongRest             *int           `json:"last_long_rest,omitempty"`
 	PendingCast              *PendingCast   `json:"pending_cast,omitempty"`
+	// SpellCohort is the isolated spell cohort caster's entitlement.
+	SpellCohort *SpellCohortFixture `json:"spell_cohort,omitempty"`
 	// SpiritGuardians is the isolated level 5 or level 7 caster's entitlement.
 	SpiritGuardians *SpiritGuardiansFixture `json:"spirit_guardians,omitempty"`
 	ShieldPrepared  bool                    `json:"shield_prepared"`
@@ -36,6 +38,9 @@ type Spell struct {
 	ComponentsAvailable bool     `json:"components_available"`
 	SlotLevels          []int    `json:"slot_levels"`
 	SourceID            string   `json:"source_id"`
+	// Choices are a cohort spell's explicit options.
+	Choices        []SpellChoice `json:"choices,omitempty"`
+	ChoiceRequired bool          `json:"choice_required,omitempty"`
 }
 
 // Spellcasting exposes server-derived casting ability and the supported spell.

@@ -56,6 +56,10 @@ type allyFacts struct {
 }
 
 func prepareStoredSpell(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, lock bool) (*StoredAction, error) {
+	// The spell cohort fixture has its own spell list, and only it plays it.
+	if IsCohortBuild(pc.Stats) {
+		return prepareSpellCohort(ctx, database, campaign, pc, intent, lock)
+	}
 	// The Spirit Guardians fixture has its one spell, and only it plays it.
 	if spiritGuardiansBuild(pc.Stats) != nil || isSpiritGuardiansEntry(intent.EntryID) {
 		return prepareSpiritGuardians(ctx, database, campaign, pc, intent, lock)

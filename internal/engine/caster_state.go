@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"encoding/json"
+	"git.subcult.tv/subculture-collective/edda/internal/db"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -74,7 +75,10 @@ func saveCaster(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, b *sr
 
 func saveSpellClock(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, now int) error {
 	_, err := tx.Exec(ctx, `INSERT INTO campaign_time(campaign_id,day,hour,minute,second) VALUES($1,$2,$3,$4,$5) ON CONFLICT(campaign_id) DO UPDATE SET day=EXCLUDED.day,hour=EXCLUDED.hour,minute=EXCLUDED.minute,second=EXCLUDED.second,updated_at=clock_timestamp()`, campaign, now/86400+1, (now/3600)%24, (now/60)%60, now%60)
-	return err
+	if err != nil {
+		return err
+	}
+	return db.ExpireAid(ctx, tx, campaign)
 }
 
 // Old self-only saves accepted opaque effect IDs before normalized persistence.

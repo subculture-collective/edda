@@ -154,6 +154,51 @@ type ResistanceReceipt struct {
 	Applied      []ResistedDamage `json:"applied"`
 	Reason       string           `json:"reason"`
 	SourceIDs    []string         `json:"source_ids"`
+	// Reduced is the Resistance cantrip's reduction of this instance, and
+	// Shared the account of Warding Bond dealing it to the bond's caster.
+	Reduced *DamageReduction `json:"reduced,omitempty"`
+	Shared  string           `json:"shared,omitempty"`
+}
+
+// DamageReduction is the 1d4 the Resistance cantrip took from damage of its
+// chosen type, before any halving.
+type DamageReduction struct {
+	CastID     string `json:"cast_id"`
+	DamageType string `json:"damage_type"`
+	Die        int    `json:"die"`
+	Before     int    `json:"before"`
+	After      int    `json:"after"`
+}
+
+// WithReduction records a reduction on the damage receipt, making one when
+// nothing was halved. after is the damage finally taken.
+func WithReduction(r *ResistanceReceipt, reduced *DamageReduction, after int) *ResistanceReceipt {
+	if reduced == nil {
+		return r
+	}
+	if r == nil {
+		r = &ResistanceReceipt{RulesVersion: "srd-5.2.1", Before: reduced.Before, After: after, Applied: []ResistedDamage{}}
+	}
+	// Before is the whole instance as it was rolled.
+	r.Before = reduced.Before
+	r.Reduced = reduced
+	r.Reason = strings.TrimSpace(fmt.Sprintf("Resistance (cantrip) takes %d (1d4) from %s damage, %d to %d. %s", reduced.Die, reduced.DamageType, reduced.Before, reduced.After, r.Reason))
+	r.SourceIDs = append(r.SourceIDs, prefix+"spells/resistance")
+	return r
+}
+
+// WithShared adds the Warding Bond account to the damage receipt.
+func WithShared(r *ResistanceReceipt, note string, taken int) *ResistanceReceipt {
+	if note == "" {
+		return r
+	}
+	if r == nil {
+		r = &ResistanceReceipt{RulesVersion: "srd-5.2.1", Before: taken, After: taken, Applied: []ResistedDamage{}}
+	}
+	r.Shared = note
+	r.Reason = strings.TrimSpace(r.Reason + " " + note)
+	r.SourceIDs = append(r.SourceIDs, prefix+"spells/warding-bond")
+	return r
 }
 
 // ApplyResistance returns the damage one instance deals to a creature with the

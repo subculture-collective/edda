@@ -5540,7 +5540,7 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
+        "engine": "Cleric projection rejects this level outside isolated test fixtures; no executable Cleric transition in advancement.go. The isolated, explicitly entitled spell cohort test fixture (docs/spell-cohort.md, #957) also projects any total level, with entitled slots, and grants no class progression.",
         "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
@@ -5599,7 +5599,7 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "Cleric projection rejects this level except for the isolated, explicitly entitled level 3 creation choice fixture (#567), which records the Life Domain choice and grants no class progression; no executable Cleric transition in advancement.go.",
+        "engine": "Cleric projection rejects this level except for isolated test fixtures: the explicitly entitled level 3 creation choice fixture (#567), which records the Life Domain choice, and the explicitly entitled spell cohort test fixture (docs/spell-cohort.md, #957), which projects any total level with entitled slots. Neither grants class progression; no executable Cleric transition in advancement.go.",
         "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
@@ -5658,7 +5658,7 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
+        "engine": "Cleric projection rejects this level outside isolated test fixtures; no executable Cleric transition in advancement.go. The isolated, explicitly entitled spell cohort test fixture (docs/spell-cohort.md, #957) also projects any total level, with entitled slots, and grants no class progression.",
         "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
@@ -5717,7 +5717,7 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "Cleric projection rejects this level except for the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058), which grants no class progression; no executable Cleric transition in advancement.go.",
+        "engine": "Cleric projection rejects this level except for the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058), which grants no class progression; no executable Cleric transition in advancement.go. The isolated, explicitly entitled spell cohort test fixture (docs/spell-cohort.md, #957) also projects any total level, with entitled slots, and grants no class progression.",
         "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
@@ -5778,7 +5778,7 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
+        "engine": "Cleric projection rejects this level outside isolated test fixtures; no executable Cleric transition in advancement.go. The isolated, explicitly entitled spell cohort test fixture (docs/spell-cohort.md, #957) also projects any total level, with entitled slots, and grants no class progression.",
         "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
@@ -5837,7 +5837,7 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "Cleric projection rejects this level except for the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058), which grants no class progression; no executable Cleric transition in advancement.go.",
+        "engine": "Cleric projection rejects this level except for the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058), which grants no class progression; no executable Cleric transition in advancement.go. The isolated, explicitly entitled spell cohort test fixture (docs/spell-cohort.md, #957) also projects any total level, with entitled slots, and grants no class progression.",
         "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
@@ -5896,7 +5896,7 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
+        "engine": "Cleric projection rejects this level outside isolated test fixtures; no executable Cleric transition in advancement.go. The isolated, explicitly entitled spell cohort test fixture (docs/spell-cohort.md, #957) also projects any total level, with entitled slots, and grants no class progression.",
         "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
@@ -5953,7 +5953,7 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
+        "engine": "Cleric projection rejects this level outside isolated test fixtures; no executable Cleric transition in advancement.go. The isolated, explicitly entitled spell cohort test fixture (docs/spell-cohort.md, #957) also projects any total level, with entitled slots, and grants no class progression.",
         "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
@@ -6012,7 +6012,7 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
+        "engine": "Cleric projection rejects this level outside isolated test fixtures; no executable Cleric transition in advancement.go. The isolated, explicitly entitled spell cohort test fixture (docs/spell-cohort.md, #957) also projects any total level, with entitled slots, and grants no class progression.",
         "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
@@ -6069,7 +6069,7 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
+        "engine": "Cleric projection rejects this level outside isolated test fixtures; no executable Cleric transition in advancement.go. The isolated, explicitly entitled spell cohort test fixture (docs/spell-cohort.md, #957) also projects any total level, with entitled slots, and grants no class progression.",
         "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
@@ -6128,7 +6128,7 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
+        "engine": "Cleric projection rejects this level outside isolated test fixtures; no executable Cleric transition in advancement.go. The isolated, explicitly entitled spell cohort test fixture (docs/spell-cohort.md, #957) also projects any total level, with entitled slots, and grants no class progression.",
         "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
@@ -6185,7 +6185,7 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
+        "engine": "Cleric projection rejects this level outside isolated test fixtures; no executable Cleric transition in advancement.go. The isolated, explicitly entitled spell cohort test fixture (docs/spell-cohort.md, #957) also projects any total level, with entitled slots, and grants no class progression.",
         "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
@@ -6244,7 +6244,7 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
+        "engine": "Cleric projection rejects this level outside isolated test fixtures; no executable Cleric transition in advancement.go. The isolated, explicitly entitled spell cohort test fixture (docs/spell-cohort.md, #957) also projects any total level, with entitled slots, and grants no class progression.",
         "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
@@ -6301,7 +6301,7 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
+        "engine": "Cleric projection rejects this level outside isolated test fixtures; no executable Cleric transition in advancement.go. The isolated, explicitly entitled spell cohort test fixture (docs/spell-cohort.md, #957) also projects any total level, with entitled slots, and grants no class progression.",
         "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
@@ -6360,7 +6360,7 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
+        "engine": "Cleric projection rejects this level outside isolated test fixtures; no executable Cleric transition in advancement.go. The isolated, explicitly entitled spell cohort test fixture (docs/spell-cohort.md, #957) also projects any total level, with entitled slots, and grants no class progression.",
         "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
@@ -6421,7 +6421,7 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
+        "engine": "Cleric projection rejects this level outside isolated test fixtures; no executable Cleric transition in advancement.go. The isolated, explicitly entitled spell cohort test fixture (docs/spell-cohort.md, #957) also projects any total level, with entitled slots, and grants no class progression.",
         "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
@@ -6478,7 +6478,7 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
+        "engine": "Cleric projection rejects this level outside isolated test fixtures; no executable Cleric transition in advancement.go. The isolated, explicitly entitled spell cohort test fixture (docs/spell-cohort.md, #957) also projects any total level, with entitled slots, and grants no class progression.",
         "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
@@ -6537,7 +6537,7 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
+        "engine": "Cleric projection rejects this level outside isolated test fixtures; no executable Cleric transition in advancement.go. The isolated, explicitly entitled spell cohort test fixture (docs/spell-cohort.md, #957) also projects any total level, with entitled slots, and grants no class progression.",
         "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
@@ -6596,7 +6596,7 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
+        "engine": "Cleric projection rejects this level outside isolated test fixtures; no executable Cleric transition in advancement.go. The isolated, explicitly entitled spell cohort test fixture (docs/spell-cohort.md, #957) also projects any total level, with entitled slots, and grants no class progression.",
         "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
@@ -6683,7 +6683,7 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "Fixed level1 recorded choices and two slots; narrow Cure Wounds/Shield of Faith and completed-rest fixtures only. General preparation, cantrip replacement, arbitrary spell execution and higher slots unavailable outside the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058), whose stored level 3 and 4 slots grant no slot progression.",
+        "engine": "Fixed level1 recorded choices and two slots; narrow Cure Wounds/Shield of Faith and completed-rest fixtures only. General preparation, cantrip replacement, arbitrary spell execution and higher slots unavailable outside the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058), whose stored level 3 and 4 slots grant no slot progression. The isolated, explicitly entitled spell cohort test fixture (docs/spell-cohort.md, #957) also projects any total level, with entitled slots, and grants no class progression.",
         "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
@@ -7626,7 +7626,7 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "Fixed level1 recorded choices and two slots; narrow Cure Wounds/Shield of Faith and completed-rest fixtures only. General preparation, cantrip replacement, arbitrary spell execution and higher slots unavailable outside the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058), whose stored level 3 and 4 slots grant no slot progression.",
+        "engine": "Fixed level1 recorded choices and two slots; narrow Cure Wounds/Shield of Faith and completed-rest fixtures only. General preparation, cantrip replacement, arbitrary spell execution and higher slots unavailable outside the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058), whose stored level 3 and 4 slots grant no slot progression. The isolated, explicitly entitled spell cohort test fixture (docs/spell-cohort.md, #957) also projects any total level, with entitled slots, and grants no class progression.",
         "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
@@ -7765,7 +7765,7 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "Fixed level1 recorded choices and two slots; narrow Cure Wounds/Shield of Faith and completed-rest fixtures only. General preparation, cantrip replacement, arbitrary spell execution and higher slots unavailable outside the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058), whose stored level 3 and 4 slots grant no slot progression.",
+        "engine": "Fixed level1 recorded choices and two slots; narrow Cure Wounds/Shield of Faith and completed-rest fixtures only. General preparation, cantrip replacement, arbitrary spell execution and higher slots unavailable outside the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058), whose stored level 3 and 4 slots grant no slot progression. The isolated, explicitly entitled spell cohort test fixture (docs/spell-cohort.md, #957) also projects any total level, with entitled slots, and grants no class progression.",
         "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
@@ -7960,7 +7960,7 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "Fixed level1 recorded choices and two slots; narrow Cure Wounds/Shield of Faith and completed-rest fixtures only. General preparation, cantrip replacement, arbitrary spell execution and higher slots unavailable outside the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058), whose stored level 3 and 4 slots grant no slot progression.",
+        "engine": "Fixed level1 recorded choices and two slots; narrow Cure Wounds/Shield of Faith and completed-rest fixtures only. General preparation, cantrip replacement, arbitrary spell execution and higher slots unavailable outside the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058), whose stored level 3 and 4 slots grant no slot progression. The isolated, explicitly entitled spell cohort test fixture (docs/spell-cohort.md, #957) also projects any total level, with entitled slots, and grants no class progression.",
         "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
@@ -11223,16 +11223,16 @@
   ],
   "evidence_hashes": {
     "internal/rules/srd521/creation.go": "59786f6c601f402c6825c103ad5d746d6a1e17e2ba1163d7104a7ceedbb59be3",
-    "internal/rules/srd521/character.go": "48451039c39c817536dd85984f729dfd46b48f27f0da6d329fc43a3a22d941a4",
+    "internal/rules/srd521/character.go": "725b58b4e2bcb5145455c96f880cb225b7d909ff39f6f0ce98159f40adaad5ae",
     "internal/rules/srd521/advancement.go": "9cebf34ab743e37038264058cd7d961cc85b1e9153d4b06586cf28cf46763dd2",
     "internal/rules/srd521/catalogue.go": "c916b598cc5aa4be8550330b5eaf8e1f09c23bb894ec1fa98f354efbb2eb10dd",
-    "internal/game/ally_spell.go": "02078a45d06fe6111326b747f746da686fa78022f4835e76301f4be1f3dd5077",
+    "internal/game/ally_spell.go": "6206d13d535b9222974275168fd7857e35d6861dd2e3985ef7609a0f73b29e68",
     "internal/game/spell_preview.go": "15e97f6bb569b65fcbfdb50f93aa41385d9ab006da61963fc9839651d771a0c0",
     "frontend/src/components/character/RulesSheet.tsx": "c069fcede91f1cc031622eeb609f5fae5099d691b3239f80cbcd8f7d288b3b37",
-    "frontend/src/components/character/ActionPreviewPanel.tsx": "414f8202be78efd71328e673f26a6bfba125917aca6fbf147e737688165721f0",
+    "frontend/src/components/character/ActionPreviewPanel.tsx": "4f2229f09a150a866a07bf6bc2ed0498221a8555e444f2025e7037effcb08090",
     "tui/character/character.go": "3d4bee8c4151ba06ac59b901994b5acd8c573fef5c4a6d3376a33a94acdd7dcc",
     "frontend/src/data/srd-coverage.json": "59c68c92e5396d1faae922e8bcf93f54cf36611702e69637fe4b4f0280573e41",
-    "tui/app.go": "1ca06ecc7542d64e501dfe9eb5b98e3669912b56775d0e00f3e144df3240ed93",
+    "tui/app.go": "cc504291d5e7d6374004d3d4534b8ced76f9d731c228d2c6adc5f607e7d0414b",
     "tui/faith_test.go": "5ab9e2b7602445d710fede20aa286afaf8e51436523eefb97dc81520e2e3a53d",
     "internal/rules/srd521/catalogue_cleric_test.go": "7f3216c5cdaeb920da1efa6978396311fd1f45eabfcb968abbf62f0e57145dce",
     "internal/rules/srd521/catalogue_life_domain_test.go": "adc0202e5cc969eb218ef185d0b623fc4a7361fc8aa023aa100c8f878a1120e4",

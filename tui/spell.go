@@ -1,0 +1,167 @@
+package tui
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/google/uuid"
+
+	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
+	"git.subcult.tv/subculture-collective/edda/internal/engine"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/tui/narrative"
+)
+
+type spellEngine interface {
+	PreviewSpellCohort(context.Context, uuid.UUID, string, int) (*game.ActionPreview, error)
+	ConfirmAction(context.Context, uuid.UUID, engine.PreparedAction) (*engine.TurnResult, error)
+}
+
+// spellPreparedMsg answers /spell; picks holds the 1-based target numbers, or
+// none to list the offered targets.
+type spellPreparedMsg struct {
+	preview *game.ActionPreview
+	picks   []int
+	err     error
+}
+
+type spellConfirmedMsg struct {
+	result *engine.TurnResult
+	err    error
+}
+
+const spellUsage = "Use /spell <spell>[:<option>] [slot=<level>] to list targets, then add their numbers; then /confirm-spell or /cancel-spell."
+
+// updateSpell handles the spell cohort commands and their results. It reports
+// whether the message belonged to them.
+func (a *App) updateSpell(msg tea.Msg) (tea.Cmd, bool) {
+	switch msg := msg.(type) {
+	case spellPreparedMsg:
+		a.turnBusy = false
+		a.spellPrepared(msg)
+		return nil, true
+	case spellConfirmedMsg:
+		a.turnBusy = false
+		text := "Delivery uncertain; /confirm-spell retries the same action ID."
+		if errors.Is(msg.err, engine.ErrActionRefresh) {
+			a.spellRequest = nil
+			text = "Action changed; prepare the spell again."
+		}
+		if msg.err == nil && msg.result != nil {
+			a.spellRequest = nil
+			text = msg.result.Narrative
+		}
+		a.systemSay(text)
+		return nil, true
+	case narrative.SubmitMsg:
+		fields := strings.Fields(msg.Input)
+		if len(fields) == 0 || !slices.Contains([]string{"/spell", "/confirm-spell", "/cancel-spell"}, fields[0]) {
+			return nil, false
+		}
+		return a.submitSpell(fields), true
+	}
+	return nil, false
+}
+
+func (a *App) submitSpell(fields []string) tea.Cmd {
+	if a.turnBusy {
+		return nil
+	}
+	se, ok := a.engine.(spellEngine)
+	if !ok {
+		return nil
+	}
+	ctx, campaign := a.ctx, dbutil.FromPgtype(a.campaign.ID)
+	command, args := fields[0], fields[1:]
+	if command != "/spell" {
+		switch {
+		case len(args) != 0 || (command == "/confirm-spell" && a.spellRequest == nil):
+			a.systemSay(spellUsage)
+		case command == "/cancel-spell":
+			a.spellRequest = nil
+			a.systemSay("Spell confirmation dismissed; nothing was spent.")
+		default:
+			request := *a.spellRequest
+			a.turnBusy = true
+			return func() tea.Msg {
+				result, err := se.ConfirmAction(ctx, campaign, request)
+				return spellConfirmedMsg{result, err}
+			}
+		}
+		return nil
+	}
+	if len(args) == 0 {
+		a.systemSay(spellUsage)
+		return nil
+	}
+	entry, slot, picks := args[0], 0, []int{}
+	for _, arg := range args[1:] {
+		value, isSlot := strings.CutPrefix(arg, "slot=")
+		number, err := strconv.Atoi(value)
+		if err != nil || number < 1 || (isSlot && (slot != 0 || number > 9)) || (!isSlot && slices.Contains(picks, number)) {
+			a.systemSay(spellUsage)
+			return nil
+		}
+		if isSlot {
+			slot = number
+		} else {
+			picks = append(picks, number)
+		}
+	}
+	if a.spellRequest != nil {
+		a.systemSay("Confirm/retry or cancel the pending spell first.")
+		return nil
+	}
+	a.turnBusy = true
+	return func() tea.Msg {
+		preview, err := se.PreviewSpellCohort(ctx, campaign, entry, slot)
+		return spellPreparedMsg{preview, picks, err}
+	}
+}
+
+func (a *App) spellPrepared(msg spellPreparedMsg) {
+	if msg.err != nil || msg.preview == nil {
+		a.systemSay("That spell is unavailable for this campaign.")
+		return
+	}
+	preview := msg.preview
+	if !preview.Available {
+		a.systemSay(preview.Reason)
+		return
+	}
+	limit := max(1, preview.MaxTargets)
+	if len(msg.picks) == 0 {
+		lines := []string{fmt.Sprintf("Known targets (choose up to %d):", limit)}
+		for i, target := range preview.Targets {
+			lines = append(lines, fmt.Sprintf("%d. %s", i+1, target.Label))
+		}
+		a.systemSay(strings.Join(lines, "\n") + "\nNothing spent. " + spellUsage)
+		return
+	}
+	if len(msg.picks) > limit {
+		a.systemSay(fmt.Sprintf("This spell takes up to %d targets.", limit))
+		return
+	}
+	request := engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: preview.ExpectedRevision, Intent: preview.Intent}
+	names := make([]string, 0, len(msg.picks))
+	for _, number := range msg.picks {
+		if number > len(preview.Targets) {
+			a.systemSay("That target number is not offered; list them again.")
+			return
+		}
+		target := preview.Targets[number-1]
+		if preview.MaxTargets > 1 {
+			request.TargetIDs = append(request.TargetIDs, target.ID)
+		} else {
+			request.TargetID = target.ID
+		}
+		names = append(names, target.Label)
+	}
+	a.spellRequest = &request
+	a.systemSay("Preview only: " + strings.Join(preview.Options, " ") + " Targets: " + strings.Join(names, ", ") + ". /confirm-spell to commit; /cancel-spell to dismiss.")
+}

@@ -83,7 +83,15 @@ func resolveDeclaredFall(ctx context.Context, tx pgx.Tx, campaignID, actorID uui
 		if ability == "" || fall.Landing != srd521.FallWater {
 			return nil, ErrActionRefresh
 		}
-		check, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: ability, Skill: skill}, srd521.Difficulty{Value: srd521.FallWaterDC, PlayerKnown: true, OutcomeKnown: true}, dice)
+		now, err := game.ReadSpellClock(ctx, tx, campaignID)
+		if err != nil {
+			return nil, err
+		}
+		guidance, err := game.GuidanceCastID(ctx, tx, campaignID, actorID, skill, now)
+		if err != nil {
+			return nil, err
+		}
+		check, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: ability, Skill: skill, Guidance: guidance}, srd521.Difficulty{Value: srd521.FallWaterDC, PlayerKnown: true, OutcomeKnown: true}, dice)
 		if err != nil {
 			return nil, err
 		}
@@ -118,8 +126,13 @@ func resolveDeclaredFall(ctx context.Context, tx pgx.Tx, campaignID, actorID uui
 	if err != nil {
 		return nil, err
 	}
-	// Prone above and these Hit Points come from the same projection.
-	if damage.Taken != r.Damage {
+	// Prone above and these Hit Points come from the same projection, unless
+	// the Resistance cantrip or Warding Bond added to the damage receipt.
+	if damage.Resistance != nil && (damage.Resistance.Reduced != nil || damage.Resistance.Shared != "") {
+		if err := applyReducedFall(ctx, tx, campaignID, actorID, r, damage, conditions); err != nil {
+			return nil, err
+		}
+	} else if damage.Taken != r.Damage {
 		return nil, ErrActionRefresh
 	}
 	if len(damage.Concentration) > 0 {

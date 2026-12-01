@@ -106,7 +106,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	var recipients []string
 	isGuardians := game.IsSpiritGuardiansCast(request.Intent)
 	var designated []string
-	if isBless {
+	var cohortTargets []game.CohortTarget
+	if prepared.IsCohortCast() {
+		var ok bool
+		if cohortTargets, ok = prepared.Cohort.Select(request.TargetID, request.TargetIDs); !ok {
+			return nil, ErrActionRefresh
+		}
+	} else if isBless {
 		var ok bool
 		if recipients, ok = prepared.BlessRecipients(request.TargetIDs); !ok || request.TargetID != uuid.Nil {
 			return nil, ErrActionRefresh
@@ -184,7 +190,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != srd521.EndConcentration && !srd521.IsCounterspell(request.Intent.Kind) {
 		var spendErr error
 		if request.Intent.Kind == srd521.SpellCast {
-			spendErr = encounter.SpendSpell(pc.ID, request.Intent.EntryID == "shield-of-faith")
+			spendErr = prepared.SpendCast(encounter, pc.ID, request.Intent)
 		} else {
 			spendErr = encounter.Spend(pc.ID, request.Intent.Kind)
 		}
@@ -384,7 +390,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		attack, err := srd521.ResolveLongswordAgainst(sheet, ac, srd521.IncomingAttack{Disadvantage: disadvantage, AttackerBless: bless}, dice)
+		attack, err := srd521.ResolveLongswordAgainst(sheet, ac, srd521.IncomingAttack{Disadvantage: disadvantage, AttackerBless: bless, MagicWeapon: prepared.MagicWeapon}, dice)
 		if err != nil {
 			return nil, err
 		}
@@ -510,6 +516,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = advancement, "srd_advancement", "Fighter level 2"
 		narrative = fmt.Sprintf("Fighter level 2 saved: %s HP choice, d10 value %d, maximum HP %d to %d. Current HP unchanged. Defense and weapon mastery choices retained. Action Surge available on your encounter turn; Tactical Mind supports a saved failed check from the selected Edda Easy Strength (Athletics) DC 10 fixture.", advancement.Choice, advancement.Die, advancement.MaxHPBefore, advancement.MaxHPAfter)
+	} else if prepared.IsCohortCast() {
+		cast, err := confirmSpellCohort(ctx, tx, campaignID, pc, prepared, sheet, cohortTargets, encounter, request, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = cast, "srd_spell_cohort", cast.Label
+		narrative = cast.Reason
 	} else if request.Intent.Kind == srd521.DetectMagicStudy || (request.Intent.Kind == srd521.SpellCast && request.Intent.EntryID == srd521.DetectMagicID) {
 		var envelope struct {
 			Build srd521.Build `json:"srd521"`
@@ -748,7 +761,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrative = fmt.Sprintf("%s administers a Potion of Healing to %s: regains %d HP (%d to %d). One potion consumed; %d remain. Bonus Action recorded.", pc.Name, targetName, healing.Healing, healing.HPBefore, healing.HPAfter, healing.QuantityAfter)
 		}
 	} else if request.Intent.Kind == srd521.AbilityCheck && request.Intent.EntryID == game.EasyAthleticsEntry {
-		fixtureResolution, err = srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: "strength", Skill: "athletics"}, srd521.Difficulty{Value: game.EasyAthleticsDC, PlayerKnown: true, OutcomeKnown: true}, dice)
+		guidance, err := game.GuidanceCastID(ctx, tx, campaignID, pc.ID, "athletics", prepared.Clock)
+		if err != nil {
+			return nil, err
+		}
+		fixtureResolution, err = srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: "strength", Skill: "athletics", Guidance: guidance}, srd521.Difficulty{Value: game.EasyAthleticsDC, PlayerKnown: true, OutcomeKnown: true}, dice)
 		if err != nil {
 			return nil, err
 		}
@@ -763,7 +780,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if prepared.Sight == nil || len(preview.Targets) != 1 {
 			return nil, ErrActionRefresh
 		}
-		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: "wisdom", Skill: "perception", Disadvantage: prepared.Sight.Circumstance == combat.SightDisadvantage}, srd521.Difficulty{}, dice)
+		guidance, err := game.GuidanceCastID(ctx, tx, campaignID, pc.ID, "perception", prepared.Clock)
+		if err != nil {
+			return nil, err
+		}
+		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: "wisdom", Skill: "perception", Guidance: guidance, Disadvantage: prepared.Sight.Circumstance == combat.SightDisadvantage}, srd521.Difficulty{}, dice)
 		if err != nil {
 			return nil, err
 		}
@@ -784,7 +805,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, ErrActionRefresh
 		}
-		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: preview.Intent.Kind, Ability: preview.Intent.Ability, Skill: preview.Intent.Skill, Bless: bless, Conditions: &conditions}, srd521.Difficulty{}, dice)
+		guidance, err := game.GuidanceCastID(ctx, tx, campaignID, pc.ID, preview.Intent.Skill, prepared.Clock)
+		if err != nil {
+			return nil, err
+		}
+		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: preview.Intent.Kind, Ability: preview.Intent.Ability, Skill: preview.Intent.Skill, Bless: bless, Guidance: guidance, Conditions: &conditions}, srd521.Difficulty{}, dice)
 		if err != nil {
 			return nil, err
 		}
@@ -796,6 +821,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if check.Bless != nil {
 			narrative += fmt.Sprintf(" Bless added %d (1d4).", check.Bless.Die)
+		}
+		if check.Guidance != nil {
+			narrative += fmt.Sprintf(" Guidance added %d (1d4).", check.Guidance.Die)
 		}
 	}
 	payload := map[string]any{"receipt": receipt}
