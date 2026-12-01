@@ -55,6 +55,8 @@ type AttackReceipt struct {
 	Mastery *MasteryReceipt `json:"mastery,omitempty"`
 	// Deflect records the target's Deflect Attacks Reaction against this hit.
 	Deflect *DeflectReceipt `json:"deflect,omitempty"`
+	// CuttingWords records the target's Cutting Words Reaction against this roll.
+	CuttingWords *CuttingWordsReceipt `json:"cutting_words,omitempty"`
 }
 
 // IncomingAttack lists the durable target facts that change an attack against

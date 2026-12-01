@@ -46,7 +46,7 @@ func TestViewShowsClassResourcesAndWhatIsPlayable(t *testing.T) {
 		shows         []string
 	}{
 		"fighter17": {"fighter", 17, 140, 225000, []string{"Second Wind 4/4", "Action Surge 2/2", "Indomitable 3/3", "Second Wind (supported in web client encounters; the TUI has none)", "Extra Attack (supported in web client encounters; the TUI has none)", "Indomitable (supported on a declared save in the web client only)"}},
-		"bard5":     {"bard", 5, 38, 6500, []string{"Bardic Inspiration (d8) 3/3", "Level 1 spell slots 4/4", "Level 3 spell slots 2/2", "Bardic Inspiration (capacity and recovery only) (read only)"}},
+		"bard5":     {"bard", 5, 38, 6500, []string{"Bardic Inspiration (d8) 3/3", "Level 1 spell slots 4/4", "Level 3 spell slots 2/2", "Bardic Inspiration (give a die; Bonus Action) (web client only; the TUI has no command)", "Font of Inspiration (slot for a use; no action) (web client only; the TUI has no command)"}},
 		"cleric3":   {"cleric", 3, 24, 900, []string{"Level 2 spell slots 2/2"}},
 		"druid6":    {"druid", 6, 45, 14000, []string{"Wild Shape 3/3", "Wild Shape (capacity and recovery only) (read only)"}},
 	} {

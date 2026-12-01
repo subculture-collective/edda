@@ -123,3 +123,10 @@ func (s *Space) Move(kind string) error {
 	s.DistanceFeet = &distance
 	return nil
 }
+
+// SeenWithin reports a creature the player can see within feet: declared line
+// of sight, a known distance in range and no total cover. Anything unknown
+// fails closed.
+func (s *Space) SeenWithin(feet int) bool {
+	return s != nil && s.DistanceFeet != nil && *s.DistanceFeet <= feet && s.LineOfSight != nil && *s.LineOfSight && s.Cover != "total"
+}

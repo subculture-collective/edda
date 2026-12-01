@@ -229,7 +229,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterDodge {
 			e.Active().Dodging = true
 		}
-	case srd521.ConsumableUse, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness:
+	case srd521.ConsumableUse, srd521.BardicInspirationGive, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness:
 		if !e.Budget.BonusAction {
 			return fmt.Errorf("bonus action already spent")
 		}
