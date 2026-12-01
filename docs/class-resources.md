@@ -1,0 +1,147 @@
+# Fighter, Bard, Cleric and Druid class resources (#510, #514, #558, #643, #736, #737, #741, #743)
+
+These run on the isolated [class feature fixtures](class-features.md): an
+entitled Fighter, Bard, Cleric or Druid of any level from 1 to 20. No player can
+reach them, and nothing here adds class creation, advancement or production
+eligibility.
+
+## Entry
+
+`stats.srd521` is a `fighter`, `bard`, `cleric` or `druid` build with the same
+`features` object the Barbarian and Monk fixtures use
+(`profile: "class-features-isolated-v1"`, `isolated_entitlement: true`,
+`armor_class`). It needs `armor: "none"`, no `casting`, and none of the older
+Fighter fields (`second_wind`, `action_surge_spent`, `last_fighter_long_rest`).
+Proficiency Bonus, maximum HP (first-level die plus Constitution, then the fixed
+value plus Constitution per level) and Experience Points must match the level.
+The Fighter uses a d10 and fixed 6; the others a d8 and fixed 5.
+
+Spent counters live under `features`, and a missing counter means none spent:
+
+| Field | Resource |
+|---|---|
+| `second_wind_spent`, `action_surge_spent`, `indomitable_spent` | Fighter |
+| `inspiration_spent` | Bard's Bardic Inspiration |
+| `wild_shape_spent` | Druid's Wild Shape |
+| `slots_spent` | spent slots of levels 1 to 9, Bard and Cleric |
+| `last_long_rest` | campaign second the last Long Rest finished |
+
+A counter above the class table's capacity, below 0, or set for a resource the
+class and level lack makes the build unreadable. Nothing is repaired.
+
+## Capacity
+
+| Resource | Capacity |
+|---|---|
+| Second Wind | 2; 3 from level 4; 4 from level 10 |
+| Action Surge | 1 from level 2; 2 from level 17 |
+| Indomitable | 1 from level 9; 2 from 13; 3 from 17 |
+| Bardic Inspiration | Charisma modifier, at least 1; die d6, d8 from level 5, d10 from 10, d12 from 15 |
+| Wild Shape | 2 from level 2; 3 from 6; 4 from 17 |
+| Spell slots (Bard, Cleric) | the full caster table, nine columns at all 20 levels, absent columns 0 |
+
+The sheet lists each as a resource with its current and maximum. The Bard's die
+shows in the label. Capacity is derived on every read, never saved, so a level
+change invents no recovery.
+
+## Recovery
+
+A completed rest emits one recharge event (see [rests](barbarian-rage-and-rest.md)).
+Only that event recovers anything: a preview, a refused or replayed
+confirmation and an unknown event recover nothing.
+
+| Resource | Short Rest (`short-rest-completed`) | Long Rest (`long-rest-completed`) |
+|---|---|---|
+| Second Wind, Wild Shape | one use | all |
+| Action Surge | all | all |
+| Indomitable | none | all |
+| Bardic Inspiration | all from Bard level 5 (Font of Inspiration), else none | all |
+| Spell slots | none | all |
+
+A Long Rest stopped after at least an hour gives a Short Rest's benefits, so it
+recovers no slot. The rest receipt lists each change under `recovered`, and the
+preview names them before confirmation.
+
+## Second Wind (#736)
+
+On the player's encounter turn, `combat-second-wind` spends the Bonus Action and
+one use and heals 1d10 plus the Fighter level, up to maximum HP. It needs at
+least 1 HP and is refused while Incapacitated, with no use left, outside the
+player's turn or after the Bonus Action is spent. The healing, the spent use and
+the encounter actor's HP save together. It offers no Heroic Inspiration reroll:
+that window covers only ability checks and saving throws.
+
+## Action Surge (#737)
+
+The fixture reads its uses from the sheet: one at levels 2 to 16 and two from 17.
+Confirmation spends one use and grants one extra Action that Magic cannot fund.
+The encounter allows it once per turn, so a Fighter with two uses still surges
+once a turn. The extra Action starts a new Attack action with its own attack
+count. The level-two Human Soldier Fighter keeps its [own path](action-surge.md).
+
+## Extra Attack (#741)
+
+An Attack action on the player's own turn makes 2 attacks from Fighter level 5, 3
+from 11 and 4 from 20. Edda has no multiclass character, so no two Extra Attack
+sources meet; `AttacksPerAction` still takes the largest total, never the sum,
+so the Monk's Extra Attack and the Fighter's would not stack. An Opportunity
+Attack and a Reaction are single attacks. The fixtures can only Unarmed Strike,
+so the count shows on that action.
+
+## Indomitable (#743)
+
+A failed saving throw can be rerolled with the Fighter level added, and the new
+roll stands even when it is worse. Edda plays it on the
+[declared saving throw](declared-saving-throw.md), the only saving throw whose
+outcome the player is told.
+
+- The player chooses before the roll, with the entry `<declaration id>:indomitable`:
+  "if this save fails, reroll it". The web client offers it as a second entry
+  under the declared saving throw. This is an Edda adaptation: the source lets
+  the player decide after seeing the failure.
+- It needs a known DC. With a hidden DC the preview refuses it, because the
+  outcome is unknown.
+- A success spends nothing. A save that fails without a roll (Unconscious,
+  Paralyzed or Stunned on a Strength or Dexterity save) spends nothing either:
+  a new roll could not change it.
+- The receipt keeps the original roll under `indomitable.original`; the check on
+  the receipt is the new roll with the level bonus. The spent use and the
+  consumed declaration save in the same transaction as the damage.
+- It never applies to an ability check, an attack roll or a death saving throw.
+- The TUI's `/saving-throw` takes no choice, so this is web only.
+
+## Not covered
+
+- Giving or spending Bardic Inspiration (#511 onward) and any Wild Shape form
+  (#631 onward): only capacity and recovery exist, and the sheet marks both
+  features as not playable.
+- Casting, preparing spells or choosing spells for the Bard, and any Druid slot
+  column.
+- Divine Strike (#570), skipped: it needs a Cleric weapon attack, and no fixture
+  can make one.
+- Tactical Mind (#738), Tactical Shift, Studied Attacks and the other Fighter
+  features, and Heroic Inspiration for Second Wind's die.
+
+## Controls
+
+- **Web.** The "Class features" group lists Second Wind, Action Surge, the Short
+  Rest and the Long Rest entries. Rest receipts list what each rest recovered.
+- **TUI.** The Character tab lists each resource and capability and says where it
+  is played. The TUI has no rest, encounter or Indomitable command.
+
+## Verification
+
+- `internal/rules/srd521/class_resources_test.go`: capacity at every level, every
+  slot row, the ledger limits, entitlement, and recovery by class and event.
+- `internal/rules/srd521/fighter_features_test.go`: Second Wind, Action Surge,
+  attack counts and the Indomitable cases, including a worse reroll.
+- `internal/handlers/class_resources_integration_test.go` and
+  `fighter_features_integration_test.go` (PostgreSQL): inert previews, rollback
+  after each write, racing and replayed confirmations, saved ledgers and clock.
+- `tui/character/class_features_test.go` and `frontend/tests/ActionPreview.test.tsx`.
+
+## Source
+
+This adapts the pinned SRD 5.2.1 (PDF pp. 25, 31-32, 36-37, 41-42 and 47-49;
+SHA-256 `8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87`). See
+[the source pin, attribution and exclusions](srd-5.2.1-conformance.md).

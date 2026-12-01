@@ -89,6 +89,8 @@ export interface SaveDamageReceipt {
   rules_version: string; ability: string; dc?: number; check?: CheckReceipt; auto_fail?: string; outcome: 'success' | 'failure';
   damage_type: string; die_sides: number; dice: number[]; rolled: number; evasion: boolean; save_damage: number;
   resistance?: ResistanceReceipt; damage: number; hp_before: number; hp_after: number;
+  /** A failed save the Fighter rerolled; `check` is the new roll that stands. */
+  indomitable?: { original: CheckReceipt; bonus: number; uses_before: number; uses_after: number };
   concentration?: EffectReceipt; zero_hp?: ZeroHPReceipt; source_ids: string[];
 }
 export interface Spellcasting {
@@ -202,6 +204,8 @@ export interface EffectReceipt {
  recharge?: { event: string; action_id: string; completed_at: number };
  /** Rage uses the rest recovered. */
  rage?: { before: number; after: number };
+ /** Other class uses and spell slots the rest recovered. */
+ recovered?: { id: string; label: string; before: number; after: number }[];
  /** Interruptions a Long Rest resumed after, or the hours after which it stopped. */
  resumed?: number; stopped_after_hours?: number;
  check?: CheckReceipt; source_ids: string[];

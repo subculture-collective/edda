@@ -145,6 +145,9 @@ func saveDamageNotes(sheet *srd521.CharacterSheet, effect srd521.SaveDamage, con
 // rolls.
 func prepareSaveDamage(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent) (*StoredAction, error) {
 	declared, found, declErr := readDeclaredSaveDamage(pc.Stats)
+	// An entry ending in ":indomitable" is the declaration's ID plus the
+	// Fighter's standing choice to reroll a known failure.
+	id, indomitable := strings.CutSuffix(intent.EntryID, srd521.IndomitableEntry)
 	var effect srd521.SaveDamage
 	if found && declErr == nil {
 		effect, declErr = declared.Effect()
@@ -164,7 +167,7 @@ func prepareSaveDamage(ctx context.Context, database statedb.DBTX, campaign doma
 		return result, nil
 	}
 	p.Available, p.Modifier = false, nil
-	if !found || intent.EntryID == "" || (declared != nil && declared.ID != intent.EntryID) {
+	if !found || id == "" || (declared != nil && declared.ID != id) {
 		p.Reason = "No declared effect to save against."
 		return result, nil
 	}
@@ -198,6 +201,12 @@ func prepareSaveDamage(ctx context.Context, database statedb.DBTX, campaign doma
 		p.Reason = err.Error()
 		return result, nil
 	}
+	if indomitable {
+		if reason := srd521.IndomitableReason(sheet, effect.DCKnown); reason != "" {
+			p.Reason = reason
+			return result, nil
+		}
+	}
 	modifier := sheet.Saves[effect.Ability]
 	p.Modifier = &modifier
 	encoded, err := json.Marshal([]any{p.ExpectedRevision, declared, conditions, intent})
@@ -212,6 +221,11 @@ func prepareSaveDamage(ctx context.Context, database statedb.DBTX, campaign doma
 	notes, sources := saveDamageNotes(sheet, effect, conditions)
 	p.Options = append([]string{fmt.Sprintf("%s saving throw %s for half of %dd%d %s damage. Current HP %d.", titled(effect.Ability), against, effect.DiceCount, effect.DieSides, titled(effect.DamageType), pc.HP)}, notes...)
 	p.SourceIDs = append([]string{"srd-5.2.1:content/d20-tests/saving-throws", "srd-5.2.1:content/damage/saving-throws-and-damage"}, sources...)
+	if indomitable {
+		current, maximum := srd521.IndomitableUsesLeft(sheet)
+		p.Options = append(p.Options, fmt.Sprintf("Indomitable: if this save fails, you reroll it with a bonus equal to your Fighter level and must use the new roll, even if it is worse. That spends 1 of %d uses (%d remain). A success, or a save that fails without a roll, spends none.", maximum, current))
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/fighter/indomitable")
+	}
 	p.Available, p.Reason = true, ""
 	result.SaveDamage = declared
 	return result, nil

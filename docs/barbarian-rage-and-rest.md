@@ -74,7 +74,9 @@ While the Rage lasts (#435):
 
 **Recovery (#437).** A completed rest's event restores uses:
 `short-rest-completed` one spent use, `long-rest-completed` all of them. The
-rest receipt records the change under `rage`.
+rest receipt records the change under `rage`. The Fighter, Bard, Cleric and Druid fixtures read the same event for their
+own uses and spell slots, listed under `recovered` ([class
+resources](class-resources.md)).
 
 Rage imposes no casting or Concentration limit (#436): no fixture that can Rage
 can cast. Rage exists only inside an encounter: the fixtures have no turns

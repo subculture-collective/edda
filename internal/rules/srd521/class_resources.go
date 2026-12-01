@@ -1,0 +1,266 @@
+package srd521
+
+import (
+	"fmt"
+	"slices"
+)
+
+// Class resources on the isolated class feature fixtures (SRD 5.2.1 PDF pp.
+// 31-32, 36-37, 41-42 and 47-49; adapted, see Attribution). A Fighter, Bard,
+// Cleric or Druid fixture of any level from 1 to 20 projects the uses and
+// spell slots its class table gives, saves how many are spent, and recovers
+// them only through the completed rest's recharge event (RecoverClassResources).
+// They grant no creation, advancement or production eligibility.
+const (
+	FeatureSecondWind        = "second-wind"
+	FeatureIndomitable       = "indomitable"
+	FeatureBardicInspiration = "bardic-inspiration"
+	FeatureFontOfInspiration = "font-of-inspiration"
+	FeatureWildShape         = "wild-shape"
+
+	secondWindSource        = prefix + "fighter/second-wind"
+	actionSurgeSource       = prefix + "fighter/action-surge"
+	indomitableSource       = prefix + "fighter/indomitable"
+	extraAttackFighterSrc   = prefix + "fighter/extra-attack"
+	bardicInspirationSource = prefix + "bard/bardic-inspiration"
+	fontOfInspirationSource = prefix + "bard/font-of-inspiration"
+	bardSpellcastingSource  = prefix + "bard/spellcasting"
+	clericSpellcastingSrc   = prefix + "cleric/spellcasting"
+	wildShapeSource         = prefix + "druid/wild-shape"
+)
+
+// SecondWindUses is the Fighter table's Second Wind column: 2, 3 from level 4
+// and 4 from level 10.
+func SecondWindUses(level int) int {
+	switch {
+	case level >= 10:
+		return 4
+	case level >= 4:
+		return 3
+	}
+	return 2
+}
+
+// ActionSurgeCapacity is 0 before level 2, 1 from level 2 and 2 from level 17.
+func ActionSurgeCapacity(level int) int {
+	switch {
+	case level >= 17:
+		return 2
+	case level >= 2:
+		return 1
+	}
+	return 0
+}
+
+// IndomitableUses is 0 before level 9, 1 from level 9, 2 from 13 and 3 from 17.
+func IndomitableUses(level int) int {
+	switch {
+	case level >= 17:
+		return 3
+	case level >= 13:
+		return 2
+	case level >= 9:
+		return 1
+	}
+	return 0
+}
+
+// WildShapeUses is 0 before level 2, 2 from level 2, 3 from 6 and 4 from 17.
+func WildShapeUses(level int) int {
+	switch {
+	case level >= 17:
+		return 4
+	case level >= 6:
+		return 3
+	case level >= 2:
+		return 2
+	}
+	return 0
+}
+
+// BardicInspirationUses is the Charisma modifier, at least 1.
+func BardicInspirationUses(charisma int) int { return max(1, charisma) }
+
+// BardicInspirationDie is the die's sides: d6, d8 from level 5, d10 from 10 and
+// d12 from 15.
+func BardicInspirationDie(level int) int {
+	switch {
+	case level >= 15:
+		return 12
+	case level >= 10:
+		return 10
+	case level >= 5:
+		return 8
+	}
+	return 6
+}
+
+// FullCasterSlots returns the spell slots a Bard or Cleric of level has, by
+// slot level 1 to 9; absent levels are 0 (PDF pp. 32 and 36).
+func FullCasterSlots(level int) [9]int {
+	if level < 1 || level > 20 {
+		return [9]int{}
+	}
+	return clericSlots[level-1]
+}
+
+// recoveryAmount is what a completed rest gives back of one resource.
+type recoveryAmount int
+
+const (
+	recoversNothing recoveryAmount = iota
+	recoversOne
+	recoversAll
+)
+
+// classResource is one saved use counter of a class feature fixture.
+type classResource struct {
+	id, label, source string
+	maximum           int
+	spent             *int
+	onShortRest       recoveryAmount
+	onLongRest        recoveryAmount
+}
+
+// classSlotClasses are the fixture classes with the full caster slot table.
+var classSlotClasses = []string{"bard", "cleric"}
+
+// classResources lists the use counters and spell slots the fixture's class
+// has at level. The spent counters point into f. A class without the table
+// gets none, so a saved ledger for it fails validation.
+func classResources(class string, level, charisma int, f *FeatureFixture) []classResource {
+	var out []classResource
+	add := func(id, label, source string, maximum int, spent *int, short, long recoveryAmount) {
+		if maximum > 0 {
+			out = append(out, classResource{id, label, source, maximum, spent, short, long})
+		}
+	}
+	switch class {
+	case "fighter":
+		add(FeatureSecondWind, "Second Wind", secondWindSource, SecondWindUses(level), &f.SecondWindSpent, recoversOne, recoversAll)
+		add(ActionSurge, "Action Surge", actionSurgeSource, ActionSurgeCapacity(level), &f.ActionSurgeSpent, recoversAll, recoversAll)
+		add(FeatureIndomitable, "Indomitable", indomitableSource, IndomitableUses(level), &f.IndomitableSpent, recoversNothing, recoversAll)
+	case "bard":
+		short := recoversNothing
+		if level >= 5 {
+			short = recoversAll
+		}
+		add(FeatureBardicInspiration, fmt.Sprintf("Bardic Inspiration (d%d)", BardicInspirationDie(level)), bardicInspirationSource, BardicInspirationUses(charisma), &f.InspirationSpent, short, recoversAll)
+	case "druid":
+		add(FeatureWildShape, "Wild Shape", wildShapeSource, WildShapeUses(level), &f.WildShapeSpent, recoversOne, recoversAll)
+	}
+	if slices.Contains(classSlotClasses, class) {
+		source := clericSpellcastingSrc
+		if class == "bard" {
+			source = bardSpellcastingSource
+		}
+		// Pad first: the pointers below must not move.
+		for len(f.SlotsSpent) < 9 {
+			f.SlotsSpent = append(f.SlotsSpent, 0)
+		}
+		for i, maximum := range FullCasterSlots(level) {
+			add(fmt.Sprintf("spell-slot-%d", i+1), fmt.Sprintf("Level %d spell slots", i+1), source, maximum, &f.SlotsSpent[i], recoversNothing, recoversAll)
+		}
+	}
+	return out
+}
+
+// normalizeSlotsSpent trims trailing zeros, so an unspent character saves no
+// slot field.
+func normalizeSlotsSpent(f *FeatureFixture) {
+	for len(f.SlotsSpent) > 0 && f.SlotsSpent[len(f.SlotsSpent)-1] == 0 {
+		f.SlotsSpent = f.SlotsSpent[:len(f.SlotsSpent)-1]
+	}
+	if len(f.SlotsSpent) == 0 {
+		f.SlotsSpent = nil
+	}
+}
+
+// validateClassResources rejects a ledger that spends more than the class has,
+// or any use of a resource the class and level do not have.
+func validateClassResources(class string, level, charisma int, f *FeatureFixture) error {
+	spent := *f
+	spent.SlotsSpent = slices.Clone(f.SlotsSpent)
+	known := map[*int]bool{}
+	for _, r := range classResources(class, level, charisma, &spent) {
+		known[r.spent] = true
+		if *r.spent < 0 || *r.spent > r.maximum {
+			return fmt.Errorf("invalid class feature fixture resources")
+		}
+	}
+	counters := []*int{&spent.SecondWindSpent, &spent.ActionSurgeSpent, &spent.IndomitableSpent, &spent.InspirationSpent, &spent.WildShapeSpent}
+	for i := range spent.SlotsSpent {
+		counters = append(counters, &spent.SlotsSpent[i])
+	}
+	for _, counter := range counters {
+		if !known[counter] && *counter != 0 {
+			return fmt.Errorf("invalid class feature fixture resources")
+		}
+	}
+	if len(f.SlotsSpent) > 9 {
+		return fmt.Errorf("invalid class feature fixture resources")
+	}
+	return nil
+}
+
+// ResourceChange is one class resource's remaining uses or slots before and
+// after a completed rest.
+type ResourceChange struct {
+	ID     string `json:"id"`
+	Label  string `json:"label"`
+	Before int    `json:"before"`
+	After  int    `json:"after"`
+}
+
+// RecoverClassResources restores uses and slots from one completed rest's
+// event. Only RestCompleted and LongRestCompleted recover anything, and an
+// unknown or missing event recovers nothing, so a preview, an interrupted rest
+// or a replayed receipt never does. It returns the resources that changed.
+func RecoverClassResources(b *Build, sheet *CharacterSheet, event *RechargeEvent) []ResourceChange {
+	if b == nil || b.Features == nil || sheet == nil || event == nil || (event.Event != RestCompleted && event.Event != LongRestCompleted) {
+		return nil
+	}
+	_, level := hitDiceResource(sheet)
+	var changes []ResourceChange
+	for _, r := range classResources(b.Class, level, sheet.Abilities["charisma"].Modifier.Value, b.Features) {
+		amount := r.onShortRest
+		if event.Event == LongRestCompleted {
+			amount = r.onLongRest
+		}
+		before := *r.spent
+		switch amount {
+		case recoversOne:
+			*r.spent = max(0, *r.spent-1)
+		case recoversAll:
+			*r.spent = 0
+		}
+		if *r.spent != before {
+			changes = append(changes, ResourceChange{r.id, r.label, r.maximum - before, r.maximum - *r.spent})
+		}
+	}
+	normalizeSlotsSpent(b.Features)
+	return changes
+}
+
+// ClassResourceSources are the source IDs of the resources a rest changed.
+func ClassResourceSources(b *Build, level int, changes []ResourceChange) []string {
+	var out []string
+	for _, r := range classResources(b.Class, level, 0, &FeatureFixture{}) {
+		if slices.ContainsFunc(changes, func(c ResourceChange) bool { return c.ID == r.id }) && !slices.Contains(out, r.source) {
+			out = append(out, r.source)
+		}
+	}
+	return out
+}
+
+// PreviewClassRecovery is what a completed rest that emits event would recover
+// for b, without changing b.
+func PreviewClassRecovery(b *Build, sheet *CharacterSheet, event string) []ResourceChange {
+	if b == nil || b.Features == nil {
+		return nil
+	}
+	preview := *b
+	features := b.Features.clone()
+	preview.Features = &features
+	return RecoverClassResources(&preview, sheet, &RechargeEvent{Event: event})
+}

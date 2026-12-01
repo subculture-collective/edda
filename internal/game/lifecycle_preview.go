@@ -145,6 +145,7 @@ func prepareFeatureRest(sheet *srd521.CharacterSheet, b srd521.Build, intent Act
 		p.Costs = []ActionCost{{ResourceID: "hit-dice", Amount: spend}}
 	}
 	p.Options = append(p.Options, rageRecoveryNote(sheet, 1))
+	p.Options = append(p.Options, classRecoveryNotes(sheet, b, srd521.RestCompleted)...)
 	p.CostStatus = "fixture-only"
 	p.SourceIDs = []string{"srd-5.2.1:content/rules-glossary/short-rest", "srd-5.2.1:content/character/hit-dice"}
 }
@@ -169,6 +170,7 @@ func prepareFeatureLongRest(sheet *srd521.CharacterSheet, b srd521.Build, intent
 	switch {
 	case stopped > 0:
 		p.Options = append(p.Options, fmt.Sprintf("Stopped after %d hours: you gain a Short Rest's benefits instead, spending no Hit Dice, and the 16-hour wait does not start.", stopped), rageRecoveryNote(sheet, 1))
+		p.Options = append(p.Options, classRecoveryNotes(sheet, b, srd521.RestCompleted)...)
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/short-rest")
 	default:
 		hours := 8
@@ -177,6 +179,7 @@ func prepareFeatureLongRest(sheet *srd521.CharacterSheet, b srd521.Build, intent
 			p.Options = append(p.Options, fmt.Sprintf("Interrupted %d times and resumed each time: each interruption adds 1 hour, so the rest takes %d hours.", resumed, hours))
 		}
 		p.Options = append(p.Options, fmt.Sprintf("On finishing after %d hours: regain all HP and all Hit Dice. The next Long Rest can start 16 hours after this one finishes.", hours), rageRecoveryNote(sheet, 0))
+		p.Options = append(p.Options, classRecoveryNotes(sheet, b, srd521.LongRestCompleted)...)
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/character/hit-dice")
 	}
 }
@@ -192,4 +195,26 @@ func rageRecoveryNote(sheet *srd521.CharacterSheet, uses int) string {
 		return fmt.Sprintf("Rage: regain all spent uses (%d of %d remain).", current, maximum)
 	}
 	return fmt.Sprintf("Rage: regain one spent use (%d of %d remain).", current, maximum)
+}
+
+// classRecoveryNotes says what the rest would give back of the class's uses and
+// spell slots, or that it gives back nothing.
+func classRecoveryNotes(sheet *srd521.CharacterSheet, b srd521.Build, event string) []string {
+	changes := srd521.PreviewClassRecovery(&b, sheet, event)
+	notes := make([]string, 0, len(changes))
+	for _, c := range changes {
+		_, maximum := resourceOf(sheet, c.ID)
+		notes = append(notes, fmt.Sprintf("%s: regain %d (%d to %d of %d remain).", c.Label, c.After-c.Before, c.Before, c.After, maximum))
+	}
+	return notes
+}
+
+// resourceOf is a sheet resource's remaining and maximum amounts.
+func resourceOf(sheet *srd521.CharacterSheet, id string) (current, maximum int) {
+	for _, r := range sheet.Resources {
+		if r.ID == id {
+			return r.Current, r.Maximum
+		}
+	}
+	return 0, 0
 }

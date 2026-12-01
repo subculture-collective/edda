@@ -223,7 +223,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				base = ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "wisdom"}
 			}
 		}
-	case srd521.ActionSurge, combat.EncounterRage, combat.EncounterEndTurn, combat.EncounterMove, combat.EncounterDash, combat.EncounterDodge, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline, combat.EncounterDeflect, combat.EncounterUnarmed:
+	case srd521.ActionSurge, combat.EncounterRage, combat.EncounterSecondWind, combat.EncounterEndTurn, combat.EncounterMove, combat.EncounterDash, combat.EncounterDodge, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline, combat.EncounterDeflect, combat.EncounterUnarmed:
 		base = ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "strength"}
 	case combat.EncounterEscape:
 		// The preview shows the chosen escape check's modifier.
@@ -270,7 +270,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if err != nil {
 		return nil, err
 	}
-	if intent.Kind == srd521.ActionSurge || intent.Kind == combat.EncounterRage || srd521.IsLifecycle(intent.Kind) || intent.Kind == srd521.SpellCast || intent.Kind == combat.EncounterEndTurn || intent.Kind == combat.EncounterStart || intent.Kind == combat.EncounterReact || intent.Kind == combat.EncounterDecline || intent.Kind == combat.EncounterMove || intent.Kind == combat.EncounterDash || intent.Kind == combat.EncounterDodge || intent.Kind == combat.EncounterEscape || intent.Kind == combat.EncounterUnarmed || intent.Kind == combat.EncounterDeflect || intent.Kind == combat.EncounterApproach || intent.Kind == combat.EncounterRetreat || intent.Kind == combat.EncounterStand || intent.Kind == srd521.DetectMagicStudy {
+	if intent.Kind == srd521.ActionSurge || intent.Kind == combat.EncounterRage || intent.Kind == combat.EncounterSecondWind || srd521.IsLifecycle(intent.Kind) || intent.Kind == srd521.SpellCast || intent.Kind == combat.EncounterEndTurn || intent.Kind == combat.EncounterStart || intent.Kind == combat.EncounterReact || intent.Kind == combat.EncounterDecline || intent.Kind == combat.EncounterMove || intent.Kind == combat.EncounterDash || intent.Kind == combat.EncounterDodge || intent.Kind == combat.EncounterEscape || intent.Kind == combat.EncounterUnarmed || intent.Kind == combat.EncounterDeflect || intent.Kind == combat.EncounterApproach || intent.Kind == combat.EncounterRetreat || intent.Kind == combat.EncounterStand || intent.Kind == srd521.DetectMagicStudy {
 		p.ExpectedRevision = fmt.Sprintf("clock-v1:%x", sha256.Sum256(encodedClock))
 	}
 	if _, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil {
@@ -414,14 +414,27 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		var envelope struct {
 			Build *srd521.Build `json:"srd521"`
 		}
-		if json.Unmarshal(pc.Stats, &envelope) != nil || !srd521.SupportsActionSurge(pc.Stats, pc.Level) || srd521.ActionSurgeUses(envelope.Build) != 1 || intent.EntryID != "" || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
-			return unavailable("Action Surge requires the level-two Human Soldier Fighter and one available use.")
+		// The level-two Human Soldier Fighter has one use. The isolated Fighter
+		// fixture has one from level 2 and two from level 17.
+		fixtureUses := 0
+		if sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil {
+			fixtureUses, _ = srd521.FixtureActionSurgeUses(sheet)
+			if fixtureUses > 0 {
+				_, maximum := srd521.FixtureActionSurgeUses(sheet)
+				p.Options = []string{fmt.Sprintf("Spend one of %d Action Surge uses (%d remain) for one additional Action this turn, except Magic. It can be used once per turn. Bonus Action, Reaction and movement are unchanged. A Short or Long Rest regains every use.", maximum, fixtureUses)}
+			}
+		}
+		legacy := json.Unmarshal(pc.Stats, &envelope) == nil && srd521.SupportsActionSurge(pc.Stats, pc.Level) && srd521.ActionSurgeUses(envelope.Build) == 1
+		if (!legacy && fixtureUses < 1) || intent.EntryID != "" || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
+			return unavailable("Action Surge requires the level-two Human Soldier Fighter or an isolated Fighter, with one available use.")
 		}
 		if !active {
 			return unavailable("Action Surge requires your active ordinary encounter turn.")
 		}
 		p.Modifier = nil
-		p.Options = []string{"Spend one Action Surge use for one additional Action this turn, except Magic. Bonus Action, Reaction and movement are unchanged. Recover on a Short or Long Rest."}
+		if fixtureUses == 0 {
+			p.Options = []string{"Spend one Action Surge use for one additional Action this turn, except Magic. Bonus Action, Reaction and movement are unchanged. Recover on a Short or Long Rest."}
+		}
 		p.Costs = []ActionCost{{ResourceID: "action-surge", Amount: 1}}
 		p.SourceIDs = []string{"srd-5.2.1:content/fighter/action-surge"}
 	}
@@ -596,7 +609,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	}
 	if !active {
 		switch intent.Kind {
-		case srd521.ActionSurge, combat.EncounterRage, combat.EncounterEndTurn, combat.EncounterMove, combat.EncounterDash, combat.EncounterDodge, combat.EncounterEscape, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline, combat.EncounterReact, combat.EncounterDeflect, combat.EncounterUnarmed:
+		case srd521.ActionSurge, combat.EncounterRage, combat.EncounterSecondWind, combat.EncounterEndTurn, combat.EncounterMove, combat.EncounterDash, combat.EncounterDodge, combat.EncounterEscape, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline, combat.EncounterReact, combat.EncounterDeflect, combat.EncounterUnarmed:
 			return unavailable("No supported encounter is active.")
 		}
 		return result, nil
@@ -651,6 +664,10 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	case srd521.ActionSurge:
 	case combat.EncounterRage:
 		if prepareRage(pc, intent, encounter, p); !p.Available {
+			return result, nil
+		}
+	case combat.EncounterSecondWind:
+		if prepareSecondWind(pc, intent, encounter, p); !p.Available {
 			return result, nil
 		}
 	case srd521.MartialAttack:

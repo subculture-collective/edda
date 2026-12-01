@@ -75,3 +75,24 @@ func RestActionSurge(b *Build, sheet *CharacterSheet, kind, entry string, now in
 	}
 	return r, nil
 }
+
+// FixtureActionSurgeUses returns the isolated Fighter's remaining and maximum
+// Action Surge uses: one from level 2 and two from level 17.
+func FixtureActionSurgeUses(sheet *CharacterSheet) (current, maximum int) {
+	if !HasFeature(sheet, ActionSurge) {
+		return 0, 0
+	}
+	return resourceUses(sheet, ActionSurge)
+}
+
+// UseFixtureActionSurge spends one use of the isolated Fighter's Action Surge.
+// The encounter owns the grant and the once-per-turn limit, so a Fighter with
+// two uses still surges once a turn.
+func UseFixtureActionSurge(b *Build, sheet *CharacterSheet) (*ActionSurgeReceipt, error) {
+	current, _ := FixtureActionSurgeUses(sheet)
+	if b == nil || b.Features == nil || b.Class != "fighter" || current < 1 {
+		return nil, fmt.Errorf("Action Surge unavailable")
+	}
+	b.Features.ActionSurgeSpent++
+	return &ActionSurgeReceipt{RulesVersion: "srd-5.2.1", Kind: ActionSurge, UsesBefore: current, UsesAfter: current - 1, AdditionalActions: 1, ExcludedAction: "Magic", SourceIDs: []string{actionSurgeSource}}, nil
+}

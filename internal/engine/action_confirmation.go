@@ -333,7 +333,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		receipt, tool, label = aid, "srd_death_save", "Ally aid"
 		narrative = aid.Reason
 	} else if request.Intent.Kind == srd521.SaveDamageResolve {
-		saved, err := resolveDeclaredSaveDamage(ctx, tx, campaignID, pc.ID, pc.Stats, prepared, sheet, dice)
+		saved, err := resolveDeclaredSaveDamage(ctx, tx, campaignID, pc.ID, pc.Stats, request.Intent.EntryID, prepared, sheet, dice)
 		if err != nil {
 			return nil, err
 		}
@@ -418,6 +418,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if rage.Mode == "extend" {
 			narrative = fmt.Sprintf("Rage extended with a Bonus Action until the end of your next turn (round %d); no Rage use spent.", rage.LastsUntil)
 		}
+	} else if request.Intent.Kind == combat.EncounterSecondWind {
+		wind, err := resolveSecondWind(ctx, tx, campaignID, pc, sheet, encounter, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = wind, "srd_encounter", "Second Wind"
+		narrative = fmt.Sprintf("Second Wind with a Bonus Action: rolled %d + %d, regained %d HP (%d to %d). %d Second Wind uses remain.", wind.Die, wind.FighterLevel, wind.Healing, wind.HPBefore, wind.HPAfter, wind.UsesAfter)
 	} else if request.Intent.Kind == srd521.ActionSurge {
 		var envelope struct {
 			Build srd521.Build `json:"srd521"`
@@ -425,12 +432,23 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
 			return nil, err
 		}
-		surge, err := srd521.UseActionSurge(&envelope.Build)
-		if err != nil {
-			return nil, ErrActionRefresh
-		}
-		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,action_surge_spent}','true'::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, pc.ID, campaignID); err != nil {
-			return nil, err
+		var surge *srd521.ActionSurgeReceipt
+		var err error
+		if srd521.HasFeature(sheet, srd521.ActionSurge) {
+			// The isolated Fighter counts its spent uses.
+			if surge, err = srd521.UseFixtureActionSurge(&envelope.Build, sheet); err != nil {
+				return nil, ErrActionRefresh
+			}
+			if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,action_surge_spent}',to_jsonb($3::int)),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, pc.ID, campaignID, envelope.Build.Features.ActionSurgeSpent); err != nil {
+				return nil, err
+			}
+		} else {
+			if surge, err = srd521.UseActionSurge(&envelope.Build); err != nil {
+				return nil, ErrActionRefresh
+			}
+			if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,action_surge_spent}','true'::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, pc.ID, campaignID); err != nil {
+				return nil, err
+			}
 		}
 		receipt, tool, label = surge, "srd_action_surge", "Action Surge"
 		narrative = "Action Surge saved: one additional Action this turn, except Magic. Bonus Action, Reaction and movement unchanged."
@@ -796,6 +814,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrative += fmt.Sprintf(" Time advanced %d seconds; HP %d to %d; Hit Dice %d to %d.", effect.TimeAfter-effect.TimeBefore, effect.HPBefore, effect.HPAfter, effect.HitDiceBefore, effect.HitDiceAfter)
 			if effect.Rage != nil {
 				narrative += fmt.Sprintf(" Rage uses %d to %d.", effect.Rage.Before, effect.Rage.After)
+			}
+			for _, c := range effect.Recovered {
+				narrative += fmt.Sprintf(" %s %d to %d.", c.Label, c.Before, c.After)
 			}
 		} else {
 			narrative += fmt.Sprintf(" Time advanced %d seconds; HP %d to %d; slots %d to %d; Hit Dice %d to %d.", effect.TimeAfter-effect.TimeBefore, effect.HPBefore, effect.HPAfter, effect.SlotsBefore, effect.SlotsAfter, effect.HitDiceBefore, effect.HitDiceAfter)

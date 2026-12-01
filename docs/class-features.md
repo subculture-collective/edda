@@ -4,7 +4,9 @@ Edda plays three class features on isolated test characters: a level 2, 7 or
 18 Barbarian and a level 7 Monk. Rage, Reckless Attack, Instinctive Pounce,
 Indomitable Might and the rests on the same fixtures are in [Barbarian Rage,
 rests and Indomitable Might](barbarian-rage-and-rest.md). This adds no class creation, advancement or
-production eligibility, and no other Barbarian or Monk feature.
+production eligibility, and no other Barbarian or Monk feature. The same
+fixture also holds a Fighter, Bard, Cleric or Druid of any level; see [class
+resources](class-resources.md).
 
 ## Entry and authority
 

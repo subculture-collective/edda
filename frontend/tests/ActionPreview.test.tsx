@@ -400,3 +400,36 @@ it('offers Deflect Attacks, not an opportunity attack, for a waiting hit', async
   await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
   expect(vi.mocked(previewCharacterAction).mock.lastCall?.[1]).toMatchObject({ actor_id: 'hero', kind: 'combat-deflect' });
 });
+
+// The isolated Fighter fixture's Second Wind, Action Surge and Indomitable.
+it('offers the isolated Fighter its class features and names Indomitable in the saving throw entry', async () => {
+  const fighter = {
+    ...sheet, scope: 'fighter-17-features-isolated-fixture',
+    capabilities: [{ id: 'second-wind', label: 'Second Wind', source_id: 's', playable: true }, { id: 'action-surge', label: 'Action Surge', source_id: 's', playable: true }, { id: 'indomitable', label: 'Indomitable', source_id: 's', playable: true }],
+    resources: [{ id: 'hit-dice', label: 'Hit Dice (d10)', current: 17, maximum: 17, source_id: 's' }, { id: 'indomitable', label: 'Indomitable', current: 1, maximum: 3, source_id: 's' }],
+    save_damage: { id: 's1', ability: 'dexterity', dc: 15, damage_type: 'fire', dice_count: 2, die_sides: 6 },
+  } as unknown as CharacterSheetProjection;
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="fighter" actorId="hero" sheet={fighter} /></QueryClientProvider>);
+  const menu = screen.getByLabelText('Character action');
+  const values = Array.from((menu as HTMLSelectElement).options).map(option => option.value);
+  expect(values).toEqual(expect.arrayContaining(['combat-second-wind', 'action-surge', 'rest-short', 'rest-long', 'save-damage-resolve', 'save-damage-resolve:indomitable']));
+  // The older level two Fighter group is not repeated for the fixture.
+  expect(values.filter(value => value === 'rest-short')).toHaveLength(1);
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'save-damage-resolve', entry_id: 's1:indomitable' } });
+  await userEvent.selectOptions(menu, 'save-damage-resolve:indomitable');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('fighter', { actor_id: 'hero', kind: 'save-damage-resolve', entry_id: 's1:indomitable' });
+});
+
+it('hides the Indomitable entry when no use remains or the DC is hidden', () => {
+  const base = { ...sheet, scope: 'fighter-17-features-isolated-fixture', capabilities: [{ id: 'indomitable', label: 'Indomitable', source_id: 's', playable: true }] };
+  const hidden = { ...base, resources: [{ id: 'indomitable', label: 'Indomitable', current: 1, maximum: 3, source_id: 's' }], save_damage: { id: 's1' } } as unknown as CharacterSheetProjection;
+  const spent = { ...base, resources: [{ id: 'indomitable', label: 'Indomitable', current: 0, maximum: 3, source_id: 's' }], save_damage: { id: 's1', dc: 15 } } as unknown as CharacterSheetProjection;
+  for (const candidate of [hidden, spent]) {
+    const { unmount } = render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="fighter" actorId="hero" sheet={candidate} /></QueryClientProvider>);
+    const values = Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value);
+    expect(values).toContain('save-damage-resolve');
+    expect(values).not.toContain('save-damage-resolve:indomitable');
+    unmount();
+  }
+});

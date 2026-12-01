@@ -21,6 +21,8 @@ const (
 	// EncounterRage enters or extends the isolated Barbarian's Rage with a
 	// Bonus Action.
 	EncounterRage = "combat-rage"
+	// EncounterSecondWind is the isolated Fighter's Second Wind, a Bonus Action.
+	EncounterSecondWind = "combat-second-wind"
 	// EncounterUnarmed is one Unarmed Strike; the intent's entry names the
 	// damage, Grapple or Shove choice.
 	EncounterUnarmed = "combat-unarmed-strike"
@@ -217,7 +219,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterDodge {
 			e.Active().Dodging = true
 		}
-	case srd521.ConsumableUse, EncounterRage:
+	case srd521.ConsumableUse, EncounterRage, EncounterSecondWind:
 		if !e.Budget.BonusAction {
 			return fmt.Errorf("bonus action already spent")
 		}

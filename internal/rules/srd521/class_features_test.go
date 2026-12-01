@@ -121,8 +121,6 @@ func TestClassFeatureFixtureNeedsItsExplicitEntitlement(t *testing.T) {
 			"level one":      func(f *featureBuild) { f.level = 1 },
 			"other class":    func(f *featureBuild) { f.build.Class = "rogue" },
 			"fighter":        func(f *featureBuild) { f.build.Class = "fighter" },
-			// The entitlement adds no Cleric support.
-			"cleric":         func(f *featureBuild) { f.build.Class = "cleric" },
 			"casting":        func(f *featureBuild) { f.build.Casting = &CastingBuild{} },
 			"fighting style": func(f *featureBuild) { f.build.FightingStyle = "defense" },
 			"armored":        func(f *featureBuild) { f.build.Armor = "chain-mail" },
