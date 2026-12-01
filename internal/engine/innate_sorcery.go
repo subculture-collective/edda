@@ -29,7 +29,7 @@ func resolveInnateSorcery(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 	if err != nil {
 		return nil, ErrActionRefresh
 	}
-	changed, err := json.Marshal(map[string]any{"innate_sorcery_spent": envelope.Build.Features.InnateSorcerySpent, "innate_sorcery_until": r.EndsAt})
+	changed, err := json.Marshal(map[string]any{"innate_sorcery_spent": envelope.Build.Features.InnateSorcerySpent, "innate_sorcery_until": r.EndsAt, "sorcery_points_spent": envelope.Build.Features.SorceryPointsSpent})
 	if err != nil {
 		return nil, err
 	}

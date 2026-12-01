@@ -73,8 +73,8 @@ func TestViewShowsTheWizardSpellbookAndSorcererResources(t *testing.T) {
 		features map[string]any
 		shows    []string
 	}{
-		"wizard3": {"wizard", map[string]any{"subclass": "evoker", "spellbook": map[string]any{"cantrips": []string{"acid-splash", "chill-touch", "light"}, "book": []string{"magic-missile", "shield"}, "prepared": []string{"shield"}, "appearance": "ash-grey cover", "material": "oiled leather"}}, []string{
-			"Spellbook", "Tiny spellbook, 3 lb, 100 pages. Only you or an Identify reader can read it.", "Appearance: ash-grey cover · Material: oiled leather", "Cantrips: acid-splash, chill-touch, light", "Book: magic-missile, shield", "Prepared (1 of 6): shield", "Casting these spells is not playable yet.", "Level 2 spell slots 2/2", "Evoker (read only)", "Evocation Savant (read only)",
+		"wizard3": {"wizard", map[string]any{"subclass": "evoker", "spellbook": map[string]any{"cantrips": []string{"acid-splash", "chill-touch", "light"}, "book": []string{"magic-missile", "shield", "thunderwave"}, "prepared": []string{"shield"}, "savant": []string{"magic-missile", "thunderwave"}, "appearance": "ash-grey cover", "material": "oiled leather"}}, []string{
+			"Spellbook", "Tiny spellbook, 3 lb, 100 pages. Only you or an Identify reader can read it.", "Appearance: ash-grey cover · Material: oiled leather", "Cantrips: acid-splash, chill-touch, light", "Book: magic-missile, shield, thunderwave", "Prepared (1 of 6): shield", "Evocation Savant (added free): magic-missile, thunderwave", "Casting these spells is not playable yet.", "Level 2 spell slots 2/2", "Evoker (read only)", "Evocation Savant (read only)",
 		}},
 		"sorcerer3": {"sorcerer", map[string]any{"subclass": "draconic-sorcery"}, []string{
 			"Sorcery Points 3/3", "Innate Sorcery 2/2", "Level 2 spell slots 2/2", "Innate Sorcery (Bonus Action; 1 minute) (supported in web client encounters; the TUI has none)", "Font of Magic (Sorcery Points; capacity and recovery only) (read only)", "Draconic Resilience (read only)",

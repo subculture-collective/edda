@@ -123,10 +123,16 @@ func prepareFeatureRest(sheet *srd521.CharacterSheet, b srd521.Build, intent Act
 		p.Reason = "This isolated fixture has only a Short Rest and a Long Rest."
 		return
 	}
-	spend, ok := srd521.ParseHitDiceEntry(intent.EntryID)
+	spend, restore, ok := srd521.ParseShortRestEntry(intent.EntryID)
 	if !ok {
 		p.Reason = "Choose how many Hit Dice to spend."
 		return
+	}
+	if restore > 0 {
+		if reason := srd521.RestorationReason(&b, sheet, restore); reason != "" {
+			p.Reason = reason
+			return
+		}
 	}
 	if spend > b.HitDice {
 		p.Reason = fmt.Sprintf("Only %d Hit Dice remain.", b.HitDice)
@@ -147,6 +153,10 @@ func prepareFeatureRest(sheet *srd521.CharacterSheet, b srd521.Build, intent Act
 	p.Options = append(p.Options, restRecoveryNotes(sheet, b, false)...)
 	p.CostStatus = "fixture-only"
 	p.SourceIDs = []string{"srd-5.2.1:content/rules-glossary/short-rest", "srd-5.2.1:content/character/hit-dice"}
+	if restore > 0 {
+		p.Options = append(p.Options, fmt.Sprintf("Sorcerous Restoration: when the rest finishes, regain %d expended Sorcery Points. It cannot be used again until a Long Rest.", restore))
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/sorcerer/sorcerous-restoration")
+	}
 }
 
 // prepareFeatureLongRest previews an uninterrupted, resumed or stopped Long

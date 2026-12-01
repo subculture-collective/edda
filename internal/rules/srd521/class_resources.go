@@ -153,6 +153,14 @@ func classResources(class string, level, charisma int, f *FeatureFixture) []clas
 		// Rest regains none.
 		add(ResourceSorceryPoints, "Sorcery Points", fontOfMagicSource, SorceryPoints(level), &f.SorceryPointsSpent, recoversNothing, recoversAll)
 		add(FeatureInnateSorcery, "Innate Sorcery", innateSorcerySource, InnateSorceryUses, &f.InnateSorcerySpent, recoversNothing, recoversAll)
+		// Sorcerous Restoration is used once and comes back on a Long Rest;
+		// Dragon Wings' one use does too, or for 3 points (RestoreDragonWings).
+		if level >= SorcerousRestorationLevelMin {
+			add(FeatureSorcerousRestoration, "Sorcerous Restoration", sorcerousRestorationSource, 1, &f.RestorationSpent, recoversNothing, recoversAll)
+		}
+		if hasDraconicFeature(level, f.Subclass, FeatureDragonWings) {
+			add(FeatureDragonWings, "Dragon Wings", dragonWingsSourceID(), 1, &f.DragonWingsSpent, recoversNothing, recoversAll)
+		}
 	}
 	if slices.Contains(classSlotClasses, class) {
 		source := map[string]string{"bard": bardSpellcastingSource, "cleric": clericSpellcastingSrc, "wizard": wizardSpellcastingSource, "sorcerer": sorcererSpellcastingSource}[class]
@@ -190,7 +198,7 @@ func validateClassResources(class string, level, charisma int, f *FeatureFixture
 			return fmt.Errorf("invalid class feature fixture resources")
 		}
 	}
-	counters := []*int{&spent.SecondWindSpent, &spent.ActionSurgeSpent, &spent.IndomitableSpent, &spent.InspirationSpent, &spent.WildShapeSpent, &spent.SorceryPointsSpent, &spent.InnateSorcerySpent}
+	counters := []*int{&spent.SecondWindSpent, &spent.ActionSurgeSpent, &spent.IndomitableSpent, &spent.InspirationSpent, &spent.WildShapeSpent, &spent.SorceryPointsSpent, &spent.InnateSorcerySpent, &spent.RestorationSpent, &spent.DragonWingsSpent}
 	for i := range spent.SlotsSpent {
 		counters = append(counters, &spent.SlotsSpent[i])
 	}

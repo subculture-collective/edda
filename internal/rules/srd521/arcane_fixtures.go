@@ -97,6 +97,11 @@ type WizardSpellbook struct {
 	Cantrips []string `json:"cantrips"`
 	Book     []string `json:"book"`
 	Prepared []string `json:"prepared,omitempty"`
+	// Signature is the level 20 Wizard's two always prepared level 3 spells
+	// (#1787); Savant is the Evoker's two free Evocation spells, already in the
+	// Book (#1791). Neither counts against Prepared.
+	Signature []string `json:"signature,omitempty"`
+	Savant    []string `json:"savant,omitempty"`
 	// Appearance and Material are the owner's choices for how the book looks
 	// and what it is made of.
 	Appearance string `json:"appearance,omitempty"`
@@ -109,6 +114,7 @@ func (s *WizardSpellbook) clone() *WizardSpellbook {
 	}
 	c := *s
 	c.Cantrips, c.Book, c.Prepared = slices.Clone(s.Cantrips), slices.Clone(s.Book), slices.Clone(s.Prepared)
+	c.Signature, c.Savant = slices.Clone(s.Signature), slices.Clone(s.Savant)
 	return &c
 }
 
@@ -120,7 +126,7 @@ func validSpellbookText(text string) bool {
 // have: the wrong cantrip count, a spell the printed list lacks, a cantrip in
 // the book, a prepared spell outside the book, above the table's count or
 // above the highest spell slot level.
-func validateWizardSpellbook(level int, s *WizardSpellbook) error {
+func validateWizardSpellbook(level int, subclass string, s *WizardSpellbook) error {
 	invalid := func(format string, args ...any) error {
 		return fmt.Errorf("invalid Wizard spellbook: "+format, args...)
 	}
@@ -164,6 +170,9 @@ func validateWizardSpellbook(level int, s *WizardSpellbook) error {
 		}
 		prepared[id] = true
 	}
+	if err := validateSignatureAndSavant(level, subclass, s, inBook, prepared); err != nil {
+		return err
+	}
 	if !validSpellbookText(s.Appearance) || !validSpellbookText(s.Material) {
 		return invalid("appearance and material are short plain text")
 	}
@@ -181,12 +190,14 @@ type SheetSpellbook struct {
 	Book        []string `json:"book"`
 	Prepared    []string `json:"prepared"`
 	PreparedMax int      `json:"prepared_max"`
+	Signature   []string `json:"signature,omitempty"`
+	Savant      []string `json:"savant,omitempty"`
 	SourceIDs   []string `json:"source_ids"`
 }
 
 func newSheetSpellbook(level int, s *WizardSpellbook) *SheetSpellbook {
 	return &SheetSpellbook{Size: spellbookSize, WeightLb: spellbookPounds, Pages: spellbookPages, Appearance: s.Appearance, Material: s.Material,
-		Cantrips: slices.Clone(s.Cantrips), Book: slices.Clone(s.Book), Prepared: append([]string{}, s.Prepared...), PreparedMax: WizardPreparedCount(level),
+		Cantrips: slices.Clone(s.Cantrips), Book: slices.Clone(s.Book), Prepared: append([]string{}, s.Prepared...), PreparedMax: WizardPreparedCount(level), Signature: slices.Clone(s.Signature), Savant: slices.Clone(s.Savant),
 		SourceIDs: []string{wizardSpellcastingSource}}
 }
 
@@ -228,6 +239,9 @@ type InnateSorceryReceipt struct {
 	Kind         string `json:"kind"`
 	UsesBefore   int    `json:"uses_before"`
 	UsesAfter    int    `json:"uses_after"`
+	// PointsSpent is the 2 Sorcery Points Sorcery Incarnate took in place of a
+	// use, or 0.
+	PointsSpent int `json:"points_spent,omitempty"`
 	// StartedAt and EndsAt are campaign seconds.
 	StartedAt int `json:"started_at"`
 	EndsAt    int `json:"ends_at"`
@@ -252,7 +266,10 @@ func InnateSorceryReason(b *Build, sheet *CharacterSheet, now int) string {
 	switch {
 	case !HasFeature(sheet, FeatureInnateSorcery) || b == nil || b.Features == nil || b.Class != "sorcerer":
 		return "Innate Sorcery requires the isolated class feature Sorcerer."
-	case current < 1:
+	case current < 1 && !canPayIncarnate(b, sheet):
+		if HasFeature(sheet, FeatureSorceryIncarnate) {
+			return fmt.Sprintf("No Innate Sorcery use remains and fewer than %d Sorcery Points are left.", IncarnateCost)
+		}
 		return "No Innate Sorcery use remains."
 	}
 	if _, active := InnateSorceryActiveUntil(b, now); active {
@@ -270,9 +287,17 @@ func ActivateInnateSorcery(b *Build, sheet *CharacterSheet, now int) (*InnateSor
 	}
 	current, _ := resourceUses(sheet, FeatureInnateSorcery)
 	end := now + InnateSorcerySeconds
-	b.Features.InnateSorcerySpent++
+	r := &InnateSorceryReceipt{RulesVersion: "srd-5.2.1", Kind: FeatureInnateSorcery, UsesBefore: current, UsesAfter: current - 1, StartedAt: now, EndsAt: end, SourceIDs: []string{innateSorcerySource}}
+	if current < 1 {
+		// Sorcery Incarnate: with no use left, two points pay for it.
+		b.Features.SorceryPointsSpent += IncarnateCost
+		r.UsesAfter, r.PointsSpent = 0, IncarnateCost
+		r.SourceIDs = append(r.SourceIDs, sorceryIncarnateSource)
+	} else {
+		b.Features.InnateSorcerySpent++
+	}
 	b.Features.InnateSorceryUntil = &end
-	return &InnateSorceryReceipt{RulesVersion: "srd-5.2.1", Kind: FeatureInnateSorcery, UsesBefore: current, UsesAfter: current - 1, StartedAt: now, EndsAt: end, SourceIDs: []string{innateSorcerySource}}, nil
+	return r, nil
 }
 
 // ApplyInnateSorcery lists an active Innate Sorcery on the sheet. The

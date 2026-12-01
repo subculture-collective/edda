@@ -281,9 +281,11 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 		sheet.MaxHP = derived(terms...)
 		sheet.HP = derived(term("Current hit points", hp, "character/hit-points"))
 	}
+	derivedResistances := sheet.Resistances
 	if sheet.Resistances, err = CharacterResistances(stats); err != nil {
 		return nil, err
 	}
+	sheet.Resistances = append(sheet.Resistances, derivedResistances...)
 	return sheet, nil
 }
 
