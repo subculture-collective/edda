@@ -42,6 +42,16 @@ func prepareInnateSorcery(pc domain.PlayerCharacter, intent ActionIntent, encoun
 	p.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}, {ResourceID: srd521.FeatureInnateSorcery, Amount: 1}}
 	p.CostStatus = "fixture-only"
 	p.SourceIDs = []string{innateSorcerySource}
+	if current < 1 {
+		// Sorcery Incarnate: no use is left, so two Sorcery Points pay.
+		p.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}, {ResourceID: srd521.ResourceSorceryPoints, Amount: srd521.IncarnateCost}}
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/sorcerer/sorcery-incarnate")
+		p.Options = []string{
+			fmt.Sprintf("Sorcery Incarnate: with no Innate Sorcery use left, spend %d Sorcery Points and a Bonus Action to activate it as usual, until campaign second %d.", srd521.IncarnateCost, now+srd521.InnateSorcerySeconds),
+			"It needs no concentration. A Long Rest regains both uses and all Sorcery Points.",
+		}
+		return
+	}
 	p.Options = []string{
 		fmt.Sprintf("Innate Sorcery: with a Bonus Action, spend 1 of %d uses (%d of %d remain) and unleash your arcane power for 1 minute, until campaign second %d.", current, current, maximum, now+srd521.InnateSorcerySeconds),
 		"It needs no concentration. The Sorcerer spell save DC bonus and Advantage on Sorcerer spell attacks it gives apply to a casting, which is not playable yet. A Long Rest regains both uses.",

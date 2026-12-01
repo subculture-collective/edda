@@ -401,6 +401,19 @@ it('offers Innate Sorcery only to a Sorcerer who has it', async () => {
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="plain" actorId="hero" sheet={sheet} /></QueryClientProvider>);
   expect(values()).not.toContain('combat-innate-sorcery');
 });
+it('offers Sorcerous Restoration only for expended points, up to half the level, once', async () => {
+  const resource = (id: string, current: number, maximum: number) => ({ id, label: id, current, maximum, source_id: 's' });
+  const sorcerer = { ...sheet, scope: 'sorcerer-5-features-isolated-fixture', capabilities: [{ id: 'sorcerous-restoration', label: 'Sorcerous Restoration', source_id: 's', playable: true }], resources: [resource('hit-dice', 5, 5), resource('sorcery-points', 2, 5), resource('sorcerous-restoration', 1, 1)] };
+  const { unmount } = render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="restore" actorId="hero" sheet={sorcerer} /></QueryClientProvider>);
+  const values = () => Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options, option => option.value);
+  expect(values()).toContain('rest-short:restore-1');
+  expect(values()).toContain('rest-short:restore-2');
+  expect(values()).not.toContain('rest-short:restore-3');
+  unmount();
+  const used = { ...sorcerer, resources: [resource('hit-dice', 5, 5), resource('sorcery-points', 2, 5), resource('sorcerous-restoration', 0, 1)] };
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="used" actorId="hero" sheet={used} /></QueryClientProvider>);
+  expect(values().filter(v => v.includes('restore'))).toEqual([]);
+});
 it('offers Brutal Strike and the Primal Knowledge escape to a Barbarian who has them', async () => {
   const barbarian = { ...sheet, capabilities: [{ id: 'reckless-attack', label: 'Reckless Attack', source_id: 's', playable: true }, { id: 'brutal-strike', label: 'Brutal Strike', source_id: 's', playable: true }, { id: 'primal-knowledge', label: 'Primal Knowledge', source_id: 's', playable: true }] };
   vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-escape', skill: 'acrobatics', ability: 'strength' } });

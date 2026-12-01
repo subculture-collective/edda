@@ -486,6 +486,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = innate, "srd_encounter", "Innate Sorcery"
 		narrative = fmt.Sprintf("Innate Sorcery with a Bonus Action: %d of %d uses remain. It lasts 1 minute, until campaign second %d. No concentration is needed.", innate.UsesAfter, innate.UsesBefore, innate.EndsAt)
+		if innate.PointsSpent > 0 {
+			narrative = fmt.Sprintf("Sorcery Incarnate: you spend %d Sorcery Points and a Bonus Action to activate Innate Sorcery. It lasts 1 minute, until campaign second %d. No concentration is needed.", innate.PointsSpent, innate.EndsAt)
+		}
 	} else if request.Intent.Kind == combat.EncounterRage {
 		rage, err := resolveRage(ctx, tx, campaignID, pc, sheet, encounter, request.ActionID, request.Intent.EntryID)
 		if err != nil {

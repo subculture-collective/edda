@@ -67,6 +67,16 @@ type FeatureFixture struct {
 	SorceryPointsSpent int  `json:"sorcery_points_spent,omitempty"`
 	InnateSorcerySpent int  `json:"innate_sorcery_spent,omitempty"`
 	InnateSorceryUntil *int `json:"innate_sorcery_until,omitempty"`
+	// Metamagic is the Sorcerer's chosen options, RestorationSpent says
+	// Sorcerous Restoration was used since the last Long Rest, ElementalAffinity
+	// is the Draconic Sorcerer's chosen damage type, and DragonWingsSpent and
+	// DragonWingsUntil are the wings' spent use and the campaign second they end
+	// (sorcerer_features.go).
+	Metamagic         []string `json:"metamagic,omitempty"`
+	RestorationSpent  int      `json:"restoration_spent,omitempty"`
+	ElementalAffinity string   `json:"elemental_affinity,omitempty"`
+	DragonWingsSpent  int      `json:"dragon_wings_spent,omitempty"`
+	DragonWingsUntil  *int     `json:"dragon_wings_until,omitempty"`
 	// Spellbook is the Wizard fixture's saved spells.
 	Spellbook *WizardSpellbook `json:"spellbook,omitempty"`
 }
@@ -159,6 +169,9 @@ func classCapabilities(class string, level int) []fixtureFeature {
 		add(1, FeatureSorcererSpellcasting, "Spellcasting (slots only; casting is not playable)", sorcererSpellcastingSource)
 		add(1, FeatureInnateSorcery, "Innate Sorcery (Bonus Action; 1 minute)", innateSorcerySource)
 		add(SorceryPointsLevelMin, FeatureFontOfMagic, "Font of Magic (Sorcery Points; capacity and recovery only)", fontOfMagicSource)
+		add(SorceryPointsLevelMin, FeatureMetamagic, "Metamagic (options chosen; spending points is not playable)", metamagicSource)
+		add(SorcerousRestorationLevelMin, FeatureSorcerousRestoration, "Sorcerous Restoration (Short Rest: regain Sorcery Points)", sorcerousRestorationSource)
+		add(SorceryIncarnateLevelMin, FeatureSorceryIncarnate, "Sorcery Incarnate (2 Sorcery Points activate Innate Sorcery with no use left)", sorceryIncarnateSource)
 	case "druid":
 		add(2, FeatureWildShape, "Wild Shape (capacity and recovery only)", wildShapeSource)
 		add(20, FeatureArchdruid, "Archdruid (Evergreen Wild Shape)", archdruidSource)
@@ -171,6 +184,11 @@ func (f *FeatureFixture) clone() FeatureFixture {
 	c := *f
 	c.SlotsSpent = slices.Clone(f.SlotsSpent)
 	c.Spellbook = f.Spellbook.clone()
+	c.Metamagic = slices.Clone(f.Metamagic)
+	if f.DragonWingsUntil != nil {
+		until := *f.DragonWingsUntil
+		c.DragonWingsUntil = &until
+	}
 	if f.InnateSorceryUntil != nil {
 		until := *f.InnateSorceryUntil
 		c.InnateSorceryUntil = &until
@@ -180,7 +198,7 @@ func (f *FeatureFixture) clone() FeatureFixture {
 
 // capacityOnlyFeatures are capability rows whose capacity and recovery are
 // playable but whose activation is not yet.
-var capacityOnlyFeatures = map[string]bool{FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureFontOfMagic: true}
+var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureFontOfMagic: true}
 
 // advancesAsFeatureFixture reports a class whose feature fixture may carry one
 // saved advancement (advancement.go).
@@ -207,11 +225,16 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || (f.Subclass != "" && !((b.Class == "barbarian" && f.Subclass == Berserker) || (b.Class == "bard" && f.Subclass == CollegeOfLore) || (b.Class == "sorcerer" && f.Subclass == DraconicSorcery) || (b.Class == "wizard" && f.Subclass == Evoker)) || (f.Subclass != "" && level < subclassLevel)) || f.ArmorClass < 10 || f.ArmorClass > 30 || b.Casting != nil || b.Wizard != nil || (b.Advancement != nil && !advancesAsFeatureFixture(b.Class)) || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || (b.Class != "wizard" && len(b.Expertise) != 0) {
 		return nil, fmt.Errorf("supported class feature projection: the entitled isolated class feature fixture only")
 	}
-	if (b.Class == "wizard") != (f.Spellbook != nil) || (b.Class != "sorcerer" && (f.SorceryPointsSpent != 0 || f.InnateSorcerySpent != 0 || f.InnateSorceryUntil != nil)) {
+	if (b.Class == "wizard") != (f.Spellbook != nil) || (b.Class != "sorcerer" && !sorcererFieldsEmpty(f)) {
 		return nil, fmt.Errorf("invalid class feature fixture resources")
 	}
+	if b.Class == "sorcerer" {
+		if err := validateSorcererFeatures(level, f); err != nil {
+			return nil, err
+		}
+	}
 	if b.Class == "wizard" {
-		if err := validateWizardSpellbook(level, f.Spellbook); err != nil {
+		if err := validateWizardSpellbook(level, f.Subclass, f.Spellbook); err != nil {
 			return nil, err
 		}
 		if err := validateScholar(level, b); err != nil {
@@ -238,6 +261,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	dexterity := sheet.Abilities["dexterity"].Modifier.Value
 	sheet.Defenses["armor-class"] = derived(Term{Label: "Armor Class bound by the isolated fixture; Unarmored Defense is not derived", Value: f.ArmorClass, SourceID: IsolatedArmorClassSource})
 	sheet.Defenses["initiative"] = derived(term("dexterity", dexterity, "combat/initiative"))
+	if b.Class == "sorcerer" && hasDraconicFeature(level, f.Subclass, "draconic-resilience") {
+		sheet.Defenses["armor-class"] = draconicResilienceAC(sheet)
+	}
 	sheet.Resources = []Resource{{"hit-dice", fmt.Sprintf("Hit Dice (d%d)", table.hitDie), b.HitDice, level, prefix + "character/hit-dice"}}
 	sheet.RageDamage = rageDamage[b.Class][level]
 	if rages > 0 {
@@ -275,6 +301,12 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		for _, feature := range granted {
 			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, feature.Name, subclass.FeatureSourceID(feature.ID), false})
 		}
+	}
+	if len(f.Metamagic) > 0 {
+		sheet.Capabilities = append(sheet.Capabilities, Capability{"metamagic-options", "Metamagic options: " + strings.Join(f.Metamagic, ", "), metamagicSource, false})
+	}
+	if f.ElementalAffinity != "" {
+		sheet.Resistances = append(sheet.Resistances, elementalAffinityResistance(f.ElementalAffinity))
 	}
 	if b.Class == "wizard" {
 		sheet.Spellbook = newSheetSpellbook(level, f.Spellbook)

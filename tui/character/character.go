@@ -361,6 +361,12 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 		add("Cantrips: %s", strings.Join(book.Cantrips, ", "))
 		add("Book: %s", strings.Join(book.Book, ", "))
 		add("Prepared (%d of %d): %s", len(book.Prepared), book.PreparedMax, strings.Join(book.Prepared, ", "))
+		if len(book.Signature) > 0 {
+			add("Signature Spells (always prepared): %s", strings.Join(book.Signature, ", "))
+		}
+		if len(book.Savant) > 0 {
+			add("Evocation Savant (added free): %s", strings.Join(book.Savant, ", "))
+		}
 		add("Casting these spells is not playable yet.")
 	}
 	if casting := sheet.Spellcasting; casting != nil {

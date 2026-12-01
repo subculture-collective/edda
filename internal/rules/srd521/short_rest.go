@@ -171,13 +171,55 @@ type RechargeEvent struct {
 // HitDiceEntry is a Short Rest entry spending n Hit Dice.
 func HitDiceEntry(n int) string { return fmt.Sprintf("hit-dice-%d", n) }
 
-// ParseHitDiceEntry reads a Short Rest entry; "" spends none.
+// ParseHitDiceEntry reads a Short Rest entry that only spends Hit Dice; ""
+// spends none.
 func ParseHitDiceEntry(entry string) (int, bool) {
+	spend, restore, ok := ParseShortRestEntry(entry)
+	return spend, ok && restore == 0
+}
+
+// RestoreEntry is the part of a Short Rest entry that regains n Sorcery Points
+// with Sorcerous Restoration.
+func RestoreEntry(n int) string { return fmt.Sprintf("restore-%d", n) }
+
+// ParseShortRestEntry reads a Short Rest entry: "", "hit-dice-N", "restore-M"
+// or "hit-dice-N+restore-M". It returns the Hit Dice spent and the Sorcery
+// Points to regain.
+func ParseShortRestEntry(entry string) (spend, restore int, ok bool) {
 	if entry == "" {
-		return 0, true
+		return 0, 0, true
 	}
-	n, err := strconv.Atoi(strings.TrimPrefix(entry, "hit-dice-"))
-	return n, err == nil && n >= 1 && HitDiceEntry(n) == entry
+	for _, part := range strings.Split(entry, "+") {
+		switch {
+		case strings.HasPrefix(part, "hit-dice-") && spend == 0:
+			n, err := strconv.Atoi(strings.TrimPrefix(part, "hit-dice-"))
+			if err != nil || n < 1 || HitDiceEntry(n) != part {
+				return 0, 0, false
+			}
+			spend = n
+		case strings.HasPrefix(part, "restore-") && restore == 0:
+			n, err := strconv.Atoi(strings.TrimPrefix(part, "restore-"))
+			if err != nil || n < 1 || RestoreEntry(n) != part {
+				return 0, 0, false
+			}
+			restore = n
+		default:
+			return 0, 0, false
+		}
+	}
+	return spend, restore, entry == shortRestEntry(spend, restore)
+}
+
+// shortRestEntry is the one canonical spelling of a Short Rest entry.
+func shortRestEntry(spend, restore int) string {
+	var parts []string
+	if spend > 0 {
+		parts = append(parts, HitDiceEntry(spend))
+	}
+	if restore > 0 {
+		parts = append(parts, RestoreEntry(restore))
+	}
+	return strings.Join(parts, "+")
 }
 
 // FeatureHitDie is the class feature fixture's Hit Die size, or 0.
@@ -191,7 +233,7 @@ func FeatureHitDie(class string) int {
 // FeatureShortRest completes one Short Rest for a class feature fixture under
 // the caller's transaction. It needs at least 1 HP.
 func FeatureShortRest(b *Build, sheet *CharacterSheet, entry, actionID string, now int, dice Dice) (*EffectReceipt, error) {
-	spend, ok := ParseHitDiceEntry(entry)
+	spend, restore, ok := ParseShortRestEntry(entry)
 	sides := 0
 	if b != nil {
 		sides = FeatureHitDie(b.Class)
@@ -207,6 +249,11 @@ func FeatureShortRest(b *Build, sheet *CharacterSheet, entry, actionID string, n
 	}
 	if spend > 0 && dice == nil {
 		return nil, fmt.Errorf("dice source required")
+	}
+	if restore > 0 {
+		if reason := restorationReason(b, sheet, restore); reason != "" {
+			return nil, fmt.Errorf("Sorcerous Restoration unavailable: %s", reason)
+		}
 	}
 	r := &EffectReceipt{RulesVersion: "srd-5.2.1", Kind: ShortRest, TimeBefore: now, TimeAfter: now + 3600, HPBefore: sheet.HP.Value, HPAfter: sheet.HP.Value, HitDiceBefore: b.HitDice, SourceIDs: []string{prefix + "rules-glossary/short-rest", prefix + "character/hit-dice"}}
 	constitution := sheet.Abilities["constitution"].Modifier.Value
@@ -229,5 +276,8 @@ func FeatureShortRest(b *Build, sheet *CharacterSheet, entry, actionID string, n
 	}
 	r.Recharge = &RechargeEvent{Event: RestCompleted, ActionID: actionID, CompletedAt: r.TimeAfter}
 	recoverOnRest(b, sheet, r)
+	if restore > 0 {
+		applySorcerousRestoration(b, sheet, restore, r)
+	}
 	return r, nil
 }

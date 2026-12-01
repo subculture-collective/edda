@@ -127,3 +127,70 @@ func TestIntegrationSorcererAndWizardRests(t *testing.T) {
 		t.Fatalf("wizard sheet: %+v", sheet.Spellbook)
 	}
 }
+
+func TestIntegrationSorceryIncarnatePaysTwoPointsForInnateSorcery(t *testing.T) {
+	f := newSorcererTable(t, 7)
+	f.spend(map[string]any{"innate_sorcery_spent": 2, "sorcery_points_spent": 5})
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	innate := game.ActionIntent{Kind: combat.EncounterInnateSorcery}
+
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(innate)
+	options := strings.Join(p.Options, " ")
+	if !p.Available || !strings.Contains(options, "Sorcery Incarnate") || len(p.Costs) != 2 || p.Costs[1].ResourceID != "sorcery-points" || p.Costs[1].Amount != 2 || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	request := f.request(p, uuid.Nil)
+	f.rollsBack(request, nil, actionStages...)
+	request, result := f.races(request)
+	receipt := receiptAs[srd521.InnateSorceryReceipt](t, result)
+	if receipt.PointsSpent != 2 || receipt.UsesBefore != 0 || receipt.UsesAfter != 0 || !strings.Contains(result.Narrative, "Sorcery Incarnate") {
+		t.Fatalf("receipt: %+v %s", receipt, result.Narrative)
+	}
+	ledger := f.ledger()
+	if ledger.SorceryPointsSpent != 7 || ledger.InnateSorcerySpent != 2 || ledger.InnateSorceryUntil == nil || f.encounter().Budget.BonusAction {
+		t.Fatalf("saved: %+v %+v", ledger, f.encounter().Budget)
+	}
+	f.replays(request, result)
+	if got := f.ledger(); got.SorceryPointsSpent != 7 {
+		t.Fatalf("a replay charged again: %+v", got)
+	}
+
+	// One point left, or level 6, refuses; so does nothing left.
+	g := newSorcererTable(t, 7)
+	g.spend(map[string]any{"innate_sorcery_spent": 2, "sorcery_points_spent": 6})
+	g.act(combat.EncounterStart, "", g.target, 18, 1)
+	g.refused(innate, "fewer than 2 Sorcery Points")
+	h := newSorcererTable(t, 6)
+	h.spend(map[string]any{"innate_sorcery_spent": 2})
+	h.act(combat.EncounterStart, "", h.target, 18, 1)
+	h.refused(innate, "No Innate Sorcery use remains")
+}
+
+func TestIntegrationSorcerousRestorationOnAShortRest(t *testing.T) {
+	f := newResourceTable(t, "sorcerer", 5, 16)
+	f.spend(map[string]any{"sorcery_points_spent": 5})
+	restore := game.ActionIntent{Kind: srd521.ShortRest, EntryID: srd521.RestoreEntry(3)}
+	if p := f.previewIntent(restore); p.Available || !strings.Contains(p.Reason, "from 1 to 2") {
+		t.Fatalf("three points at level 5: %+v", p)
+	}
+	rest := f.restOnce(game.ActionIntent{Kind: srd521.ShortRest, EntryID: srd521.RestoreEntry(2)})
+	if len(rest.Recovered) != 1 || rest.Recovered[0] != (srd521.ResourceChange{ID: "sorcery-points", Label: "Sorcery Points", Before: 0, After: 2}) {
+		t.Fatalf("short rest: %+v", rest)
+	}
+	if got := f.ledger(); got.SorceryPointsSpent != 3 || got.RestorationSpent != 1 {
+		t.Fatalf("ledger: %+v", got)
+	}
+	// Not again before a Long Rest.
+	if p := f.previewIntent(game.ActionIntent{Kind: srd521.ShortRest, EntryID: srd521.RestoreEntry(1)}); p.Available || !strings.Contains(p.Reason, "already used") {
+		t.Fatalf("second restoration: %+v", p)
+	}
+	f.restOnce(game.ActionIntent{Kind: srd521.LongRest})
+	if got := f.ledger(); got.SorceryPointsSpent != 0 || got.RestorationSpent != 0 {
+		t.Fatalf("long rest ledger: %+v", got)
+	}
+	// No expended points, no restoration.
+	if p := f.previewIntent(game.ActionIntent{Kind: srd521.ShortRest, EntryID: srd521.RestoreEntry(1)}); p.Available {
+		t.Fatalf("nothing expended: %+v", p)
+	}
+}
