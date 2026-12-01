@@ -366,6 +366,31 @@ it('previews an Unarmed Strike by naming only its choice', async () => {
   expect(await screen.findByText(/needs a free hand\./)).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Confirm action' })).not.toBeInTheDocument();
 });
+it('offers Martial Arts, Force and Self-Restoration only to a Monk who has them', async () => {
+  const monk = { ...sheet, capabilities: [{ id: 'martial-arts', label: 'Martial Arts', source_id: 's', playable: true }, { id: 'empowered-strikes', label: 'Empowered Strikes', source_id: 's', playable: true }, { id: 'self-restoration', label: 'Self-Restoration', source_id: 's', playable: true }] };
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-end-turn', entry_id: 'poisoned' } });
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="monk" actorId="hero" sheet={monk} /></QueryClientProvider>);
+  const values = Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options, option => option.value);
+  expect(values).toEqual(expect.arrayContaining(['combat-unarmed-strike:martial-arts', 'combat-unarmed-strike:damage-force', 'combat-unarmed-strike:martial-arts-force', 'combat-end-turn:charmed', 'combat-end-turn:frightened', 'combat-end-turn:poisoned']));
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'combat-end-turn:poisoned');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('monk', { actor_id: 'hero', kind: 'combat-end-turn', entry_id: 'poisoned' });
+});
+it('offers Heroic Inspiration only to a character who holds it, naming only its choice', async () => {
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'heroic-inspiration', entry_id: 'use' } });
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="heroic" actorId="hero" sheet={{ ...sheet, heroic_inspiration: true }} /></QueryClientProvider>);
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'heroic-inspiration:use');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('heroic', { actor_id: 'hero', kind: 'heroic-inspiration', entry_id: 'use' });
+});
+it('does not offer Heroic Inspiration without it', () => {
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="none" actorId="hero" sheet={sheet} /></QueryClientProvider>);
+  expect(screen.queryByRole('option', { name: /Reroll the d20/ })).not.toBeInTheDocument();
+});
+it('does not offer Monk choices to a sheet without the features', () => {
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="plain" actorId="hero" sheet={sheet} /></QueryClientProvider>);
+  expect(screen.queryByRole('option', { name: /Martial Arts|Empowered Strikes|Self-Restoration/ })).not.toBeInTheDocument();
+});
 it('offers Deflect Attacks, not an opportunity attack, for a waiting hit', async () => {
   const pending = { id: 'hit', target_id: 'foe', weapon_id: '00000000-0000-0000-0000-000000000000', space_revision: 'r', deflect: { index: 0, attack: { weapon: 'Bite', outcome: 'hit', die: 15, total: 19, damage: 7, damage_type: 'piercing' } } };
   vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-deflect' }, available: false, reason: 'No eligible reaction is pending.' });

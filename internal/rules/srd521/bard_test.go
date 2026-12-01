@@ -51,7 +51,12 @@ func TestJackOfAllTradesAddsHalfProficiencyRoundedDown(t *testing.T) {
 		if err != nil || result.PlayerReceipt().Total != 12+want || !slices.Contains(result.PlayerReceipt().SourceIDs, jackSource) {
 			t.Fatalf("level %d roll: %v %+v", level, err, result)
 		}
-		if len(sheet.Capabilities) != 1 || sheet.Capabilities[0].ID != "jack-of-all-trades" || !sheet.Capabilities[0].Playable {
+		// Countercharm joins at level 7, listed but not playable.
+		wantCapabilities := 1
+		if level >= countercharmLevel {
+			wantCapabilities = 2
+		}
+		if len(sheet.Capabilities) != wantCapabilities || sheet.Capabilities[0].ID != "jack-of-all-trades" || !sheet.Capabilities[0].Playable {
 			t.Fatalf("level %d capabilities: %+v", level, sheet.Capabilities)
 		}
 		// Perception lacks proficiency here, so Passive Perception includes it.

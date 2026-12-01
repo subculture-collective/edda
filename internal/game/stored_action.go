@@ -37,7 +37,9 @@ type MartialTarget struct {
 // StoredAction adds persisted equipment and legal fixture targets to preparation.
 // Only its Preview is public. Targets deliberately exclude arbitrary NPC stats.
 type StoredAction struct {
-	Tactical       *TacticalWindow
+	Tactical *TacticalWindow
+	// Heroic is the open Heroic Inspiration window a use or decline resolves.
+	Heroic         *srd521.HeroicWindow
 	HealingTargets []HealingTarget
 	Equipment      *srd521.EquipmentReceipt
 	Build          *srd521.Build
@@ -83,6 +85,9 @@ type StoredAction struct {
 func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, lock, zeroHP bool) (*StoredAction, error) {
 	if intent.Kind == srd521.TacticalMind {
 		return prepareTacticalMind(ctx, database, campaign, pc, intent, lock)
+	}
+	if intent.Kind == srd521.HeroicInspiration {
+		return prepareHeroicInspiration(ctx, database, campaign, pc, intent)
 	}
 	if srd521.IsEquipment(intent.Kind) {
 		return prepareEquipment(ctx, database, campaign, pc, intent, lock)

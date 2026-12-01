@@ -76,14 +76,16 @@ type Progression struct {
 
 // CharacterSheet is derived on the server; clients display values and sources.
 type CharacterSheet struct {
-	Coverage      CoverageReport     `json:"coverage"`
-	Concentration *Concentration     `json:"concentration,omitempty"`
-	RulesVersion  string             `json:"rules_version"`
-	Scope         string             `json:"scope"`
-	Abilities     map[string]Ability `json:"abilities"`
-	Proficiency   Value              `json:"proficiency"`
-	Saves         map[string]Value   `json:"saves"`
-	Skills        map[string]Value   `json:"skills"`
+	Coverage      CoverageReport `json:"coverage"`
+	Concentration *Concentration `json:"concentration,omitempty"`
+	RulesVersion  string         `json:"rules_version"`
+	Scope         string         `json:"scope"`
+	// HeroicInspiration reports the character holds Heroic Inspiration.
+	HeroicInspiration bool               `json:"heroic_inspiration,omitempty"`
+	Abilities         map[string]Ability `json:"abilities"`
+	Proficiency       Value              `json:"proficiency"`
+	Saves             map[string]Value   `json:"saves"`
+	Skills            map[string]Value   `json:"skills"`
 	// PassivePerception is 10 plus the Wisdom (Perception) modifier.
 	PassivePerception PassivePerception `json:"passive_perception"`
 	// Speed is the walking Speed in feet, set only by a build whose Speed Edda
@@ -245,6 +247,9 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	if err != nil {
 		return nil, err
 	}
+	// The held flag is shown only; an unreadable one shows as not held, and the
+	// Heroic Inspiration action refuses it.
+	sheet.HeroicInspiration, _ = DecodeHeroicInspiration(stats)
 	if adjusted {
 		if hp > maxHP {
 			return nil, fmt.Errorf("invalid saved Hit Point vitals")

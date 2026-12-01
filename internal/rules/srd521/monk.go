@@ -11,7 +11,7 @@ import (
 // features its level has and Edda plays. It is a test entitlement: no
 // creation, advancement or import writes it, and it grants no Monk
 // eligibility. Martial Arts, Focus and every other Monk feature stay
-// unimplemented, so its Unarmed Strike is the ordinary one.
+// unimplemented. Martial Arts is the die and the weapon rule only.
 
 const (
 	// MonkFixtureProfile names the only stored builds that have these features.
@@ -22,12 +22,14 @@ const (
 	FeatureDeflectAttacks    = "deflect-attacks"
 	FeatureSlowFall          = "slow-fall"
 	FeatureExtraAttack       = "extra-attack"
+	FeatureSelfRestoration   = "self-restoration"
 
 	unarmoredDefenseSource  = prefix + "monk/unarmored-defense"
 	unarmoredMovementSource = prefix + "monk/unarmored-movement"
 	deflectAttacksSource    = prefix + "monk/deflect-attacks"
 	slowFallSource          = prefix + "monk/slow-fall"
 	extraAttackSource       = prefix + "monk/extra-attack"
+	selfRestorationSource   = prefix + "monk/self-restoration"
 
 	// SlowFallChoice names the Slow Fall Reaction when resolving a fall.
 	SlowFallChoice     = "slow-fall"
@@ -45,11 +47,14 @@ var monkFeatures = []struct {
 	level             int
 	id, label, source string
 }{
+	{1, FeatureMartialArts, "Martial Arts", martialArtsSource},
 	{1, FeatureUnarmoredDefense, "Unarmored Defense", unarmoredDefenseSource},
 	{2, FeatureUnarmoredMovement, "Unarmored Movement", unarmoredMovementSource},
 	{3, FeatureDeflectAttacks, "Deflect Attacks", deflectAttacksSource},
 	{4, FeatureSlowFall, "Slow Fall", slowFallSource},
 	{5, FeatureExtraAttack, "Extra Attack", extraAttackSource},
+	{6, FeatureEmpoweredStrikes, "Empowered Strikes", empoweredStrikesSource},
+	{10, FeatureSelfRestoration, "Self-Restoration", selfRestorationSource},
 }
 
 // experienceByLevel is the Experience Points each level needs (PDF p. 23).
@@ -112,7 +117,8 @@ func projectMonkFixture(sheet *CharacterSheet, b *Build, conditions Conditions, 
 		if level < feature.level {
 			continue
 		}
-		playable := unarmored || (feature.id != FeatureUnarmoredDefense && feature.id != FeatureUnarmoredMovement)
+		// Martial Arts, like both Unarmored features, needs no armor or Shield.
+		playable := unarmored || (feature.id != FeatureUnarmoredDefense && feature.id != FeatureUnarmoredMovement && feature.id != FeatureMartialArts)
 		sheet.Capabilities = append(sheet.Capabilities, Capability{feature.id, feature.label, feature.source, playable})
 	}
 	return sheet, nil

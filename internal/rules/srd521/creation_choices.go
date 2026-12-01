@@ -17,6 +17,11 @@ const (
 	ChooseStartingEquipment = "starting-equipment"
 	// ChooseSubclass takes the subclass the entry ID names.
 	ChooseSubclass = "choose-subclass"
+	// ChooseBlessedStrikes takes the Cleric's one level 7 option, Divine Strike
+	// or Potent Spellcasting; ChooseElementalFury the Druid's, Potent
+	// Spellcasting or Primal Strike.
+	ChooseBlessedStrikes = "choose-blessed-strikes"
+	ChooseElementalFury  = "choose-elemental-fury"
 
 	// CreationChoiceFixtureProfile names the only stored builds that have them.
 	CreationChoiceFixtureProfile = "creation-choices-isolated-v1"
@@ -24,12 +29,50 @@ const (
 	creationChoiceScopeSuffix = "-creation-choices-isolated-fixture"
 	startingEquipmentLevel    = 1
 	subclassLevel             = 3
+	powerChoiceLevel          = 7
+	improvedFuryLevel         = 15
 	subclassCatalogue         = "srd-5.2.1:character/"
 )
 
 // IsCreationChoice identifies the two one-time creation choices.
 func IsCreationChoice(kind string) bool {
-	return kind == ChooseStartingEquipment || kind == ChooseSubclass
+	return kind == ChooseStartingEquipment || kind == ChooseSubclass || kind == ChooseBlessedStrikes || kind == ChooseElementalFury
+}
+
+// powerChoice is the one option a class takes at level 7. Only the chosen
+// option is ever active: nothing grants the other, at level 15 or from an
+// older-book subclass feature of the same name.
+type powerChoice struct {
+	kind, feature, label string
+	options              []powerOption
+}
+
+type powerOption struct{ id, name string }
+
+var powerChoices = map[string]powerChoice{
+	"cleric": {ChooseBlessedStrikes, "blessed-strikes", "Blessed Strikes", []powerOption{{"divine-strike", "Divine Strike"}, {"potent-spellcasting", "Potent Spellcasting"}}},
+	"druid":  {ChooseElementalFury, "elemental-fury", "Elemental Fury", []powerOption{{"potent-spellcasting", "Potent Spellcasting"}, {"primal-strike", "Primal Strike"}}},
+}
+
+// option returns the named option's display name.
+func (p powerChoice) option(id string) (string, bool) {
+	for _, o := range p.options {
+		if o.id == id {
+			return o.name, true
+		}
+	}
+	return "", false
+}
+
+// chosen is the option a fixture saved for its class, or "".
+func (f *CreationChoiceFixture) chosen(class string) string {
+	switch class {
+	case "cleric":
+		return f.BlessedStrikes
+	case "druid":
+		return f.ElementalFury
+	}
+	return ""
 }
 
 // CreationChoiceFixture is the isolated entitlement and the choice saved on it.
@@ -38,6 +81,10 @@ type CreationChoiceFixture struct {
 	Entitled         bool   `json:"isolated_entitlement"`
 	EquipmentPackage string `json:"equipment_package,omitempty"`
 	Subclass         string `json:"subclass,omitempty"`
+	// BlessedStrikes and ElementalFury are the one option a Cleric or Druid
+	// chose at level 7. A fixture saves only the class's own.
+	BlessedStrikes string `json:"blessed_strikes,omitempty"`
+	ElementalFury  string `json:"elemental_fury,omitempty"`
 }
 
 // CreationChoice is one open option a sheet offers.
@@ -123,6 +170,9 @@ func creationChoiceKind(class string, level int) string {
 	if _, ok := classSubclass(class); ok && level == subclassLevel {
 		return ChooseSubclass
 	}
+	if p, ok := powerChoices[class]; ok && level == powerChoiceLevel {
+		return p.kind
+	}
 	return ""
 }
 
@@ -137,7 +187,13 @@ func projectCreationChoiceFixture(sheet *CharacterSheet, b *Build, level, hp, ma
 	f := b.CreationChoices
 	class, known := creationChoiceClasses[b.Class]
 	kind := creationChoiceKind(b.Class, level)
-	unsupported := fmt.Errorf("supported creation choice projection: the entitled isolated level 1 starting equipment or level 3 subclass fixture only")
+	power, hasPower := powerChoices[b.Class]
+	// A Druid at level 15 holds only the level 7 choice, already made.
+	improved := b.Class == "druid" && level == improvedFuryLevel && f != nil && f.ElementalFury != ""
+	if improved {
+		kind = power.kind
+	}
+	unsupported := fmt.Errorf("supported creation choice projection: the entitled isolated level 1 starting equipment, level 3 subclass or level 7 Blessed Strikes or Elemental Fury fixture only")
 	if !known || kind == "" || f.Profile != CreationChoiceFixtureProfile || !f.Entitled || b.Bard != nil || b.Barbarian != nil || martialOrCasterFields(b) || b.Armor != "none" || len(b.Expertise) > 0 {
 		return nil, unsupported
 	}
@@ -147,13 +203,19 @@ func projectCreationChoiceFixture(sheet *CharacterSheet, b *Build, level, hp, ma
 			return nil, unsupported
 		}
 	}
-	if f.Subclass != "" && (kind != ChooseSubclass || !hasSubclass || f.Subclass != subclass.ID) {
+	if f.Subclass != "" && (level < subclassLevel || !hasSubclass || f.Subclass != subclass.ID) {
 		return nil, unsupported
 	}
-	table := classFixtureLevel{2, 0, 300}
-	if level == subclassLevel {
-		table = classFixtureLevel{2, 900, 2700}
+	// Each class saves only its own power choice, and only a listed option.
+	if (f.BlessedStrikes != "" && b.Class != "cleric") || (f.ElementalFury != "" && b.Class != "druid") {
+		return nil, unsupported
 	}
+	if chosen := f.chosen(b.Class); chosen != "" {
+		if _, ok := power.option(chosen); !ok || !hasPower || kind != power.kind {
+			return nil, unsupported
+		}
+	}
+	table := classFixtureLevel{2 + (level-1)/4, experienceByLevel[level-1], experienceByLevel[min(level, 19)]}
 	shared := classFixture{class: b.Class, label: class.label, hitDie: class.hitDie, perLevel: class.perLevel, saves: class.saves, levels: map[int]classFixtureLevel{level: table}}
 	if err := shared.project(sheet, b, level, hp, maxHP, xp); err != nil {
 		return nil, err
@@ -169,6 +231,17 @@ func projectCreationChoiceFixture(sheet *CharacterSheet, b *Build, level, hp, ma
 		}
 	case kind == ChooseSubclass && f.Subclass == "":
 		sheet.CreationChoices = []CreationChoice{{kind, subclass.ID, subclass.Name}}
+	case hasPower && kind == power.kind && f.chosen(b.Class) == "":
+		for _, o := range power.options {
+			sheet.CreationChoices = append(sheet.CreationChoices, CreationChoice{kind, o.id, power.label + ": " + o.name})
+		}
+	}
+	if chosen := f.chosen(b.Class); chosen != "" {
+		name, _ := power.option(chosen)
+		sheet.Capabilities = append(sheet.Capabilities, Capability{power.feature, power.label + ": " + name, subclassCatalogue + "feature/" + b.Class + "/" + power.feature, false})
+		if improved {
+			sheet.Capabilities = append(sheet.Capabilities, Capability{"improved-" + power.feature, "Improved " + power.label + ": " + name + " only", subclassCatalogue + "feature/" + b.Class + "/improved-" + power.feature, false})
+		}
 	}
 	if f.Subclass != "" {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{subclass.ID, subclass.Name, subclass.SourceID(), false})
@@ -215,6 +288,16 @@ func ResolveCreationChoice(sheet *CharacterSheet, class string, level int, kind,
 		receipt.Reason = fmt.Sprintf("%s: %s. Items start unequipped and grant no mastery or item effect.", receipt.Name, pack.Summary())
 		return receipt, nil
 	}
+	if power, ok := powerChoices[class]; ok && kind == power.kind {
+		name, ok := power.option(entry)
+		if !ok || level != powerChoiceLevel {
+			return nil, fmt.Errorf("unavailable %s option", power.label)
+		}
+		receipt.Name = power.label + ": " + name
+		receipt.SourceIDs = []string{subclassCatalogue + "feature/" + class + "/" + power.feature}
+		receipt.Reason = fmt.Sprintf("%s chosen at %s level %d. Only this option is active: the other option is not granted, and no older-book subclass version of it stacks with it. Its effect is not playable yet. The choice cannot be changed.", receipt.Name, label, level)
+		return receipt, nil
+	}
 	subclass, ok := classSubclass(class)
 	if !ok || subclass.ID != entry {
 		return nil, fmt.Errorf("unavailable subclass")
@@ -232,9 +315,14 @@ func ResolveCreationChoice(sheet *CharacterSheet, class string, level int, kind,
 
 // Apply saves the confirmed choice on the isolated build.
 func (r *CreationChoiceReceipt) Apply(f *CreationChoiceFixture) {
-	if r.Kind == ChooseStartingEquipment {
+	switch r.Kind {
+	case ChooseStartingEquipment:
 		f.EquipmentPackage = r.Choice
-		return
+	case ChooseBlessedStrikes:
+		f.BlessedStrikes = r.Choice
+	case ChooseElementalFury:
+		f.ElementalFury = r.Choice
+	default:
+		f.Subclass = r.Choice
 	}
-	f.Subclass = r.Choice
 }

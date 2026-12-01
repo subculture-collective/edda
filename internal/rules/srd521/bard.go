@@ -31,9 +31,9 @@ type BardFixture struct {
 }
 
 // bardClass supports level 1, which has not gained the feature, and levels 2,
-// 5 and 9, which have Proficiency Bonus +2, +3 and +4.
+// 5, 7 and 9, which have Proficiency Bonus +2, +3, +3 and +4.
 var bardClass = classFixture{class: "bard", label: "Bard", hitDie: 8, perLevel: 5, saves: []string{"dexterity", "charisma"},
-	levels: map[int]classFixtureLevel{1: {2, 0, 300}, 2: {2, 300, 900}, 5: {3, 6500, 14000}, 9: {4, 48000, 64000}}}
+	levels: map[int]classFixtureLevel{1: {2, 0, 300}, 2: {2, 300, 900}, 5: {3, 6500, 14000}, 7: {3, 23000, 34000}, 9: {4, 48000, 64000}}}
 
 // IsBardFixture reports a sheet projected from the isolated Bard fixture.
 func IsBardFixture(sheet *CharacterSheet) bool {
@@ -53,6 +53,10 @@ func projectBardFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp in
 	if level >= jackOfAllTradesLevel {
 		applyJackOfAllTrades(sheet, b)
 		sheet.Capabilities = []Capability{{jackOfAllTradesFeature, "Jack of All Trades (skill checks without proficiency)", jackOfAllTradesSource, true}}
+	}
+	if level >= countercharmLevel {
+		// The Reaction has no live trigger in Edda yet, so it is not playable.
+		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureCountercharm, "Countercharm (Reaction; no trigger is playable yet)", countercharmSource, false})
 	}
 	return sheet, nil
 }

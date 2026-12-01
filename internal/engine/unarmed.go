@@ -54,7 +54,7 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		if facts.AttackerBless, err = game.BlessCastID(ctx, tx, campaignID, pc.ID, prepared.Clock); err != nil {
 			return nil, err
 		}
-		attack, err := srd521.ResolveUnarmedDamage(sheet, ac, facts, dice)
+		attack, err := srd521.ResolveUnarmedStrike(sheet, ac, facts, option, dice)
 		if err != nil {
 			return nil, err
 		}
@@ -70,7 +70,7 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		attack.Damage, attack.Resistance = taken, resisted
 		r.Attack, r.Applied = attack, attack.Outcome != "miss"
 		r.SourceIDs = attack.SourceIDs
-		r.Effect = fmt.Sprintf("Unarmed Strike against %s: %s (total %d), %d bludgeoning damage.", target.Name, attack.Outcome, attack.Total, attack.Damage)
+		r.Effect = fmt.Sprintf("Unarmed Strike against %s: %s (total %d), %d %s damage.", target.Name, attack.Outcome, attack.Total, attack.Damage, attack.DamageType)
 		if attack.RageDamage > 0 {
 			r.Effect += fmt.Sprintf(" It includes %d Rage Damage.", attack.RageDamage)
 		}
