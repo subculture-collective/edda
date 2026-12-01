@@ -3,6 +3,7 @@ package srd521
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -20,7 +21,34 @@ type SupportedBuild struct {
 	Tool          string
 	WeaponMastery []string
 	Gold          int
+	// EquipmentPackage is the Human Cleric's class starting equipment.
+	EquipmentPackage string
 }
+
+// ChooseEquipment takes the Human Cleric's class starting equipment package
+// "a" or "b"; an empty ID keeps the build's package. Acolyte's items and 8 GP
+// stay with either one.
+func (b *SupportedBuild) ChooseEquipment(id string) error {
+	if id == "" {
+		return nil
+	}
+	pack, ok := StartingEquipmentPackage("cleric", id)
+	if b.Class != "Cleric" || !ok {
+		return fmt.Errorf("SRD 5.2.1 offers starting equipment package a or b only to the Human Cleric")
+	}
+	b.EquipmentPackage = pack.ID
+	b.Equipment = slices.Clone(acolyteEquipment)
+	for _, item := range pack.Items {
+		b.Equipment = append(b.Equipment, item.Name)
+	}
+	b.Gold = acolyteGold + pack.Gold
+	return nil
+}
+
+// Acolyte's equipment option A (PDF p. 83).
+var acolyteEquipment = []string{"Calligrapher's Supplies", "Prayer Book", "Holy Symbol", "Parchment (10)", "Robe"}
+
+const acolyteGold = 8
 
 // NewSupportedMartialBuild validates the catalogue-backed Human Soldier
 // Fighter fixture used during initial SRD character creation.
@@ -58,15 +86,21 @@ func (b *SupportedBuild) Stats() ([]byte, error) {
 	mechanics := Build{Class: "fighter", FightingStyle: "defense", Abilities: b.Abilities, Skills: b.Proficiencies, Armor: "chain-mail", Shield: true, SecondWind: 2, HitDice: 1}
 	if b.Class == "Cleric" {
 		mechanics = Build{Class: "cleric", Abilities: b.Abilities, Skills: b.Proficiencies, Armor: "none", HitDice: 1, Casting: &CastingBuild{Prepared: true, Slots: 2, Verbal: true, Somatic: true, Choices: b.CastingChoices(), ShieldPrepared: true, Focus: true}}
+		if b.EquipmentPackage == EquipmentPackageA {
+			// Package A's armor and Shield start worn; the Mace does not, so one
+			// hand stays free for spell components.
+			mechanics.Armor, mechanics.Shield = "chain-shirt", true
+		}
 	}
-	return json.Marshal(map[string]any{
-		"srd521": mechanics,
-		"srd521_creation": map[string]any{
-			"origin": b.Origin, "background": b.Background, "origin_feat": b.OriginFeat,
-			"species_feat": b.SpeciesFeat, "tool": b.Tool, "weapon_mastery": b.WeaponMastery,
-			"equipment": b.Equipment, "remaining_gold": b.Gold,
-		},
-	})
+	creation := map[string]any{
+		"origin": b.Origin, "background": b.Background, "origin_feat": b.OriginFeat,
+		"species_feat": b.SpeciesFeat, "tool": b.Tool, "weapon_mastery": b.WeaponMastery,
+		"equipment": b.Equipment, "remaining_gold": b.Gold,
+	}
+	if b.EquipmentPackage != "" {
+		creation["equipment_package"] = b.EquipmentPackage
+	}
+	return json.Marshal(map[string]any{"srd521": mechanics, "srd521_creation": creation})
 }
 
 // MartialBuildForConcept validates the guided concept before world generation.
@@ -81,12 +115,13 @@ func MartialBuildForConcept(concept, background string) (*SupportedBuild, error)
 // SupportedBuildForConcept uses the same fixed catalogue for web and TUI setup.
 func SupportedBuildForConcept(concept, background string) (*SupportedBuild, error) {
 	if strings.EqualFold(strings.TrimSpace(concept), "human cleric") && strings.EqualFold(strings.TrimSpace(background), "acolyte") {
-		return &SupportedBuild{Origin: "Human", Class: "Cleric", Background: "Acolyte",
+		build := &SupportedBuild{Origin: "Human", Class: "Cleric", Background: "Acolyte",
 			Abilities:     map[string]int{"strength": 10, "dexterity": 12, "constitution": 14, "intelligence": 9, "wisdom": 16, "charisma": 14},
 			Proficiencies: []string{"insight", "religion", "medicine", "persuasion", "perception", "athletics", "survival", "nature"},
-			Equipment:     []string{"Calligrapher's Supplies", "Prayer Book", "Holy Symbol", "Parchment (10)", "Robe"},
-			OriginFeat:    "Magic Initiate (Cleric; Wisdom)", SpeciesFeat: "Skilled (Athletics, Survival, Nature)", Tool: "Calligrapher's Supplies", Gold: 118,
-		}, nil
+			OriginFeat:    "Magic Initiate (Cleric; Wisdom)", SpeciesFeat: "Skilled (Athletics, Survival, Nature)", Tool: "Calligrapher's Supplies",
+		}
+		// Package B is the default for a client that names no choice.
+		return build, build.ChooseEquipment(EquipmentPackageB)
 	}
 	build, err := MartialBuildForConcept(concept, background)
 	if err != nil {

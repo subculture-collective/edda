@@ -51,10 +51,10 @@ func (f classFixture) project(sheet *CharacterSheet, b *Build, level, hp, maxHP,
 	return nil
 }
 
-// IsClassFixture reports a sheet projected from the isolated Bard or Barbarian
-// fixture. Neither supports weapon attacks or advancement.
+// IsClassFixture reports a sheet projected from the isolated Bard, Barbarian or
+// creation choice fixture. None supports weapon attacks or advancement.
 func IsClassFixture(sheet *CharacterSheet) bool {
-	return IsBardFixture(sheet) || IsBarbarianFixture(sheet)
+	return IsBardFixture(sheet) || IsBarbarianFixture(sheet) || IsCreationChoiceFixture(sheet)
 }
 
 // hasTerm reports a derivation that includes a term from source.

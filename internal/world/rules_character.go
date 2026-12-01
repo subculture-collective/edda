@@ -11,6 +11,9 @@ type RulesChoices struct {
 	Origin     string `json:"origin"`
 	Class      string `json:"class"`
 	Background string `json:"background"`
+	// Equipment is the Human Cleric's class starting equipment package, "a" or
+	// "b"; empty takes package b.
+	Equipment string `json:"equipment,omitempty"`
 }
 
 // ValidateRulesCharacter is shared by guided creation, interview and persistence.
@@ -33,6 +36,9 @@ func ValidateRulesCharacter(p *CharacterProfile) (*srd521.SupportedBuild, error)
 		}
 		if selected.Class != build.Class {
 			return nil, fmt.Errorf("structured rules choices must match the displayed concept and background")
+		}
+		if err := build.ChooseEquipment(c.Equipment); err != nil {
+			return nil, err
 		}
 	}
 	return build, nil

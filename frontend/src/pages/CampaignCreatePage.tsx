@@ -17,6 +17,8 @@ import { CampaignAttributesForm, type CampaignAttributesValue } from '../compone
 import { ChatStep, type ChatTranscriptEntry } from '../components/start/ChatStep';
 import { CharacterGuidedForm, type CharacterGuidedFormData } from '../components/start/CharacterGuidedForm';
 import { ConfirmationPanel } from '../components/start/ConfirmationPanel';
+import { CreationEquipment } from '../components/start/CreationEquipment';
+import { clericEquipment, type ClericEquipment } from '../lib/creationEquipment';
 import { CreationTrinket, type CreationTrinketChoice } from '../components/start/CreationTrinket';
 import { MethodPicker } from '../components/start/MethodPicker';
 import { ProposalPicker, type CampaignProposalOption } from '../components/start/ProposalPicker';
@@ -115,6 +117,8 @@ export function CampaignCreatePage() {
   const [characterGuidedForm, setCharacterGuidedForm] = useState<CharacterGuidedFormData>(initialGuidedCharacter);
   const [characterProfile, setCharacterProfile] = useState<CharacterProfile | null>(null);
   const [trinket, setTrinket] = useState<CreationTrinketChoice>(noCreationTrinket);
+  // Package B is what the supported Cleric always started with.
+  const [equipment, setEquipment] = useState<ClericEquipment>('b');
 
   const [isStartingCampaignInterview, setIsStartingCampaignInterview] = useState(false);
   const [isSteppingCampaignInterview, setIsSteppingCampaignInterview] = useState(false);
@@ -147,6 +151,7 @@ export function CampaignCreatePage() {
     setCharacterInterviewTranscript([]);
     setCharacterGuidedForm(initialGuidedCharacter);
     setCharacterProfile(null);
+    setEquipment('b');
   }
 
   function resetCampaignFlow() {
@@ -392,6 +397,10 @@ export function CampaignCreatePage() {
     return (profile.concept.trim().toLowerCase() === 'human fighter' && profile.background.trim().toLowerCase() === 'soldier') || (profile.concept.trim().toLowerCase() === 'human cleric' && profile.background.trim().toLowerCase() === 'acolyte');
   }
 
+  function isSRDCleric(profile: CharacterProfile): boolean {
+    return rulesMode === 'crunch' && supportsSRDBuild(profile) && profile.concept.trim().toLowerCase() === 'human cleric';
+  }
+
   async function handleBeginAdventure() {
     if (!campaignProfile || !characterProfile) {
       setConfirmationError('Campaign and character details must be complete before world-building can begin.');
@@ -414,7 +423,9 @@ export function CampaignCreatePage() {
         name: campaignName,
         summary: campaignSummary,
         profile: campaignProfile,
-        character_profile: characterProfile,
+        character_profile: isSRDCleric(characterProfile)
+          ? { ...characterProfile, rules_choices: { origin: 'Human', class: 'Cleric', background: 'Acolyte', equipment } }
+          : characterProfile,
         rules_mode: rulesMode ?? undefined,
         rules_version: rulesMode === 'crunch' ? 'srd-5.2.1' : undefined,
         spawn_package: buildCharacterSpawnPackage(characterProfile, campaignProfile, campaignSummary),
@@ -645,7 +656,7 @@ export function CampaignCreatePage() {
               ...characterProfile,
               rulesSummary: rulesMode === 'crunch' && supportsSRDBuild(characterProfile)
                 ? characterProfile.concept.trim().toLowerCase() === 'human cleric'
- ? 'SRD 5.2.1 Human Acolyte Cleric · standard array plus Acolyte +1 INT/WIS/CHA: STR 10, DEX 12, CON 14, INT 9, WIS 16, CHA 14 · AC 11 · 10 HP · Wisdom casting +3 · level 1 slots 2/2 · prepared: Bless, Cure Wounds, Guiding Bolt, Shield of Faith · cantrips: Guidance, Sacred Flame, Thaumaturgy · Divine Order: Protector · Magic Initiate (Cleric; Wisdom): Light, Mending, Detect Magic (1 free use) · Skilled: Athletics, Survival, Nature · other skills: Insight, Religion, Medicine, Persuasion, Perception · Calligrapher’s Supplies, prayer book, Holy Symbol, 10 parchment sheets, robe, 118 GP · unarmored; Cure Wounds and Shield of Faith on self and the Magic Initiate Detect Magic free use are playable; other recorded spells and feat effects await implementation.'
+ ? `SRD 5.2.1 Human Acolyte Cleric · standard array plus Acolyte +1 INT/WIS/CHA: STR 10, DEX 12, CON 14, INT 9, WIS 16, CHA 14 · AC ${clericEquipment[equipment].armorClass} · 10 HP · Wisdom casting +3 · level 1 slots 2/2 · prepared: Bless, Cure Wounds, Guiding Bolt, Shield of Faith · cantrips: Guidance, Sacred Flame, Thaumaturgy · Divine Order: Protector · Magic Initiate (Cleric; Wisdom): Light, Mending, Detect Magic (1 free use) · Skilled: Athletics, Survival, Nature · other skills: Insight, Religion, Medicine, Persuasion, Perception · Calligrapher’s Supplies, prayer book, Holy Symbol, 10 parchment sheets, robe, ${clericEquipment[equipment].summary}; Cure Wounds and Shield of Faith on self and the Magic Initiate Detect Magic free use are playable; other recorded spells and feat effects await implementation.`
  : 'SRD 5.2.1 Human Soldier Fighter · standard array plus Soldier +1 STR/DEX/CON: STR 16, DEX 15, CON 14, INT 8, WIS 10, CHA 12 · Savage Attacker and Skilled · AC 19 · 12 HP · proficiency +2 · initiative +2 · Second Wind 2/2 · skills: Athletics, Intimidation, Perception, Survival, Insight, History, Medicine, Nature · Dice Set proficiency · Defense style · mastery choices: Longsword, Greatsword, Javelin · chain mail, shield, longsword, greatsword, flail, 8 javelins, Dungeoneer’s Pack, 29 GP · Required choices complete; wider feat and mastery effects remain unavailable.'
                 : undefined,
             }}
@@ -661,6 +672,7 @@ export function CampaignCreatePage() {
             isBeginning={isBuildingWorld}
             errorMessage={confirmationError}
           >
+            {isSRDCleric(characterProfile) && <CreationEquipment value={equipment} disabled={isBuildingWorld} onChange={setEquipment} />}
             {rulesMode === 'crunch' && supportsSRDBuild(characterProfile) && <CreationTrinket disabled={isBuildingWorld} onChange={setTrinket} />}
           </ConfirmationPanel>
         );

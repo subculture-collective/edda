@@ -31,6 +31,8 @@ fake no longer has the same shape.
 | `action-confirm-ability-check` | `POST …/action/confirm` | `athleticsResult()` in `actions.ts` |
 | `action-preview-death-save` | `GET …/character/action-preview` | `deathSavePreview()` in `actions.ts` |
 | `action-confirm-death-save` | `POST …/action/confirm` | `deathSaveResult()` in `actions.ts` |
+| `action-preview-starting-equipment` | `GET …/character/action-preview` | `startingEquipmentPreview()` in `actions.ts` |
+| `action-confirm-starting-equipment` | `POST …/action/confirm` | `startingEquipmentResult()` in `actions.ts` |
 
 Only these shared fakes are checked. A spec that writes its own reply, or adds
 fields to a shared one (for example `spellcasting` on the sheet, or another

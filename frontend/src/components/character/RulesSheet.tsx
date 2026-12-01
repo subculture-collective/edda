@@ -13,7 +13,7 @@ const concentrationEffects: Record<string, string> = { 'detect-magic': ': sensin
 
 // The server's scope names each fixture's class and level.
 function sheetLevel(scope: string): string {
-  return /^(?:fighter|cleric|bard|barbarian|monk)-(\d+)-/.exec(scope)?.[1] ?? '1';
+  return /^(?:fighter|cleric|bard|barbarian|monk|druid|ranger|sorcerer|wizard)-(\d+)-/.exec(scope)?.[1] ?? '1';
 }
 const capitalized = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
@@ -21,7 +21,9 @@ const capitalized = (word: string) => word.charAt(0).toUpperCase() + word.slice(
 const classFixtures: Record<string, string> = { barbarian: 'Barbarian fixture', bard: 'Bard fixture', monk: 'Monk fixture' };
 
 export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialPreview }: { readonly campaignId?: string; readonly actorId?: string; readonly sheet: CharacterSheetProjection; readonly receipts?: readonly Receipt[]; readonly initialPreview?: ActionPreview }) {
-  const classFixture = classFixtures[sheet.scope.split('-')[0]];
+  const className = sheet.scope.split('-')[0];
+  const isChoiceFixture = sheet.scope.endsWith('-creation-choices-isolated-fixture');
+  const classFixture = isChoiceFixture ? `${capitalized(className)} fixture` : classFixtures[className];
   // Two Barbarian fixtures exist, so each note follows the scope's suffix.
   const isFeatureFixture = sheet.scope.endsWith('-features-isolated-fixture');
   return <section aria-label="SRD character sheet" className="space-y-5 text-champagne">
@@ -35,7 +37,8 @@ export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialP
     <p className="text-sm text-pewter">Inspect a value to see its calculation and source identifiers.</p>
     {sheet.passive_perception.unavailable?.map(reason => <p key={reason} className="text-sm text-pewter">Passive Perception leaves out an unavailable contributor. {reason}</p>)}
     {sheet.untrained_armor && <p className="text-sm text-ruby">{sheet.untrained_armor}</p>}
-    {classFixture && !isFeatureFixture && <p className="text-sm text-pewter">{sheet.scope.startsWith('bard-') ? 'Isolated Jack of All Trades test fixture. Skill values include the bonus where it applies; confirm a skill check from the action menu.' : 'Isolated Fast Movement test fixture. Its entitlement supplies the unarmored Armor Class. Encounter movement and removing worn chain mail are in the action menu; weapon attacks are unavailable.'} Character creation and advancement never produce it.</p>}
+    {isChoiceFixture && <p className="text-sm text-pewter">Isolated creation choice test fixture for a starting equipment package or a subclass. {sheet.creation_choices?.length ? 'Preview and confirm the open choice from the action menu; it is taken once.' : 'Its choice is saved and can’t be changed.'} It derives no Armor Class and has no supported attack, spell or class feature effect. Character creation and advancement never produce it.</p>}
+    {classFixture && !isFeatureFixture && !isChoiceFixture && <p className="text-sm text-pewter">{sheet.scope.startsWith('bard-') ? 'Isolated Jack of All Trades test fixture. Skill values include the bonus where it applies; confirm a skill check from the action menu.' : 'Isolated Fast Movement test fixture. Its entitlement supplies the unarmored Armor Class. Encounter movement and removing worn chain mail are in the action menu; weapon attacks are unavailable.'} Character creation and advancement never produce it.</p>}
     <dl className="grid gap-3 sm:grid-cols-2">
       <RuleValue label="Proficiency" value={sheet.proficiency} />
       <RuleValue label="Maximum HP" value={sheet.max_hp} />

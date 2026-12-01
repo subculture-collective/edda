@@ -87,7 +87,9 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 			return r, nil
 		}
 		switch {
-		case i.Type == "armor" && key == "chain-mail":
+		// A creation Cleric's chain shirt stays worn; only chain mail and the
+		// Shield change.
+		case i.Type == "armor" && (key == "chain-mail" || key == "chain-shirt"):
 			armors[key]++
 		case i.Type == "armor" && key == "shield":
 			armors[key]++
@@ -98,7 +100,7 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 			return r, nil
 		}
 	}
-	if selected == nil || hands > 2 || armors["chain-mail"] > 1 || armors["shield"] > 1 {
+	if selected == nil || hands > 2 || armors["chain-mail"]+armors["chain-shirt"] > 1 || armors["shield"] > 1 {
 		return r, nil
 	}
 	var e struct {
@@ -107,7 +109,7 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 	if err = json.Unmarshal(pc.Stats, &e); err != nil {
 		return nil, err
 	}
-	if (e.Build.Armor == "chain-mail") != (armors["chain-mail"] == 1) || e.Build.Shield != (armors["shield"] == 1) {
+	if (e.Build.Armor == "chain-mail") != (armors["chain-mail"] == 1) || (e.Build.Armor == "chain-shirt") != (armors["chain-shirt"] == 1) || e.Build.Shield != (armors["shield"] == 1) {
 		p.Reason = "Inventory and build disagree; equipment changes require a reconciled fixture."
 		return r, nil
 	}

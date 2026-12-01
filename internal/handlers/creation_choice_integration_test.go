@@ -1,0 +1,286 @@
+//go:build integration
+
+package handlers_test
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/google/uuid"
+
+	"git.subcult.tv/subculture-collective/edda/internal/engine"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"git.subcult.tv/subculture-collective/edda/internal/world"
+	"git.subcult.tv/subculture-collective/edda/pkg/api"
+)
+
+// buildCleric creates a Human Acolyte Cleric through the startup route.
+func (tt *trinketTable) buildCleric(concept, background, equipment string) (int, []byte) {
+	tt.t.Helper()
+	class := strings.TrimPrefix(concept, "human ")
+	request := api.WorldBuildRequest{Name: "Equipment creation", RulesVersion: "srd-5.2.1", Profile: &api.CampaignProfile{Genre: "fantasy", Tone: "hopeful", Themes: []string{}}, CharacterProfile: &api.CharacterProfile{Name: "Mara", Concept: concept, Background: background, RulesChoices: &world.RulesChoices{Origin: "Human", Class: class, Background: background, Equipment: equipment}}, RulesMode: "crunch"}
+	data, err := json.Marshal(request)
+	if err != nil {
+		tt.t.Fatal(err)
+	}
+	return tt.serve(&trinketWorld{}, http.MethodPost, "/campaigns/start/world", string(data))
+}
+
+func characterItems(t *testing.T, campaign uuid.UUID) []string {
+	t.Helper()
+	rows, err := testPool.Query(context.Background(), `SELECT name||' x'||quantity||' '||item_type||CASE WHEN equipped THEN ' worn ' ELSE ' ' END||properties::text FROM items WHERE campaign_id=$1 AND player_character_id IS NOT NULL ORDER BY 1`, campaign)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var item string
+		if err := rows.Scan(&item); err != nil {
+			t.Fatal(err)
+		}
+		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return items
+}
+
+func TestIntegrationClericCreationStartingEquipment(t *testing.T) {
+	acolyte := []string{"Calligrapher's Supplies x1 misc {}", "Parchment (10) x10 misc {}", "Prayer Book x1 misc {}", "Robe x1 misc {}", "Holy Symbol x1 misc {}"}
+	for choice, want := range map[string]struct {
+		items      []string
+		armorClass int
+	}{
+		"":  {append(slices.Clone(acolyte), `Coin Pouch (118 GP) x1 misc {"srd521_gold": 118}`), 11},
+		"b": {append(slices.Clone(acolyte), `Coin Pouch (118 GP) x1 misc {"srd521_gold": 118}`), 11},
+		"a": {append(slices.Clone(acolyte),
+			`Chain Shirt x1 armor worn {"srd521_id": "chain-shirt"}`,
+			`Shield x1 armor worn {"srd521_id": "shield"}`,
+			`Mace x1 weapon {"srd521_id": "mace"}`,
+			`Holy Symbol x1 misc {"srd521_id": "holy-symbol"}`,
+			`Priest's Pack x1 misc {"srd521_id": "priests-pack"}`,
+			`Coin Pouch (15 GP) x1 misc {"srd521_gold": 15}`), 16},
+	} {
+		tt := newTrinketTable(t, 1)
+		status, body := tt.buildCleric("human cleric", "Acolyte", choice)
+		var response api.WorldBuildResponse
+		if status != http.StatusOK || json.Unmarshal(body, &response) != nil {
+			t.Fatalf("%q: %d %s", choice, status, body)
+		}
+		campaign, err := uuid.Parse(response.Campaign.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		slices.Sort(want.items)
+		got := characterItems(t, campaign)
+		slices.Sort(got)
+		if !slices.Equal(got, want.items) {
+			t.Fatalf("%q items:\n%s", choice, strings.Join(got, "\n"))
+		}
+		var stats []byte
+		var level, hp, maxHP, xp int
+		var actor uuid.UUID
+		if err := testPool.QueryRow(context.Background(), `SELECT id,stats,level,hp,max_hp,experience FROM player_characters WHERE campaign_id=$1`, campaign).Scan(&actor, &stats, &level, &hp, &maxHP, &xp); err != nil {
+			t.Fatal(err)
+		}
+		sheet, err := srd521.Project(stats, level, hp, maxHP, xp)
+		if err != nil || sheet.Defenses["armor-class"].Value != want.armorClass {
+			t.Fatalf("%q sheet: %v %+v", choice, err, sheet)
+		}
+		// Creation is the only grant: a created character is offered no more.
+		owner, pc, err := game.ReadActionSnapshot(context.Background(), testPool, campaign, actor, tt.user, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, entry := range []string{"a", "b"} {
+			prepared, err := game.PrepareStoredAction(context.Background(), testPool, owner, pc, game.ActionIntent{ActorID: actor, Kind: srd521.ChooseStartingEquipment, EntryID: entry}, false)
+			if err != nil || prepared.Preview.Available {
+				t.Fatalf("%q offered %s again: %v %+v", choice, entry, err, prepared.Preview)
+			}
+		}
+		if choice != "a" {
+			continue
+		}
+		// The Shield still comes off while the chain shirt stays on.
+		var shield uuid.UUID
+		if err := testPool.QueryRow(context.Background(), `SELECT id FROM items WHERE campaign_id=$1 AND name='Shield'`, campaign).Scan(&shield); err != nil {
+			t.Fatal(err)
+		}
+		prepared, err := game.PrepareStoredAction(context.Background(), testPool, owner, pc, game.ActionIntent{ActorID: actor, Kind: srd521.EquipmentRemove, EntryID: shield.String()}, false)
+		if err != nil || !prepared.Preview.Available || prepared.Equipment.ACBefore != 16 || prepared.Equipment.ACAfter != 14 {
+			t.Fatalf("shield removal: %v %+v", err, prepared.Preview)
+		}
+	}
+
+	// A refused choice creates nothing.
+	for name, tc := range map[string]struct{ concept, background, equipment string }{
+		"unknown package": {"human cleric", "Acolyte", "c"},
+		"both packages":   {"human cleric", "Acolyte", "a,b"},
+		"Fighter package": {"human fighter", "Soldier", "a"},
+	} {
+		tt := newTrinketTable(t, 1)
+		if status, body := tt.buildCleric(tc.concept, tc.background, tc.equipment); status != http.StatusBadRequest || tt.campaigns() != 0 {
+			t.Fatalf("%s: %d %s", name, status, body)
+		}
+	}
+}
+
+// newChoiceTable stores the isolated creation choice fixture for a class.
+func newChoiceTable(t *testing.T, class string, level, hp, xp int) *classTable {
+	t.Helper()
+	return newClassTable(t, "creation_choice.json", level, hp, xp, func(b map[string]any) { b["class"] = class })
+}
+
+func choiceReceipt(t *testing.T, result *engine.TurnResult) srd521.CreationChoiceReceipt {
+	t.Helper()
+	var payload struct {
+		Receipt srd521.CreationChoiceReceipt `json:"receipt"`
+	}
+	if len(result.AppliedToolCalls) != 1 || result.AppliedToolCalls[0].Tool != "srd_creation_choice" || json.Unmarshal(result.AppliedToolCalls[0].Result, &payload) != nil {
+		t.Fatalf("receipt: %+v", result)
+	}
+	return payload.Receipt
+}
+
+// confirmChoiceOnce previews, rolls back at each write, confirms, replays and
+// refuses every other way to take the choice again.
+func confirmChoiceOnce(t *testing.T, c *classTable, intent game.ActionIntent, stages ...[2]string) srd521.CreationChoiceReceipt {
+	t.Helper()
+	before := campaignSnapshot(t, c.campaign)
+	items := characterItems(t, c.campaign)
+	request := c.request(intent, uuid.Nil)
+	if campaignSnapshot(t, c.campaign) != before || !slices.Equal(characterItems(t, c.campaign), items) {
+		t.Fatalf("%s: the preview wrote", intent.EntryID)
+	}
+	c.rollsBack(request, nil, append(stages, [2]string{"player_characters", "UPDATE"}, [2]string{"turn_attempts", "INSERT"}, [2]string{"session_logs", "INSERT"})...)
+	if !slices.Equal(characterItems(t, c.campaign), items) {
+		t.Fatalf("%s: a rollback kept items", intent.EntryID)
+	}
+	result := c.confirm(request)
+	receipt := choiceReceipt(t, result)
+	saved, granted := campaignSnapshot(t, c.campaign), characterItems(t, c.campaign)
+	replay := c.confirm(request)
+	if replay.TurnNumber != result.TurnNumber || choiceReceipt(t, replay).Reason != receipt.Reason || campaignSnapshot(t, c.campaign) != saved || !slices.Equal(characterItems(t, c.campaign), granted) {
+		t.Fatalf("%s replay: %+v", intent.EntryID, replay)
+	}
+	conflict := request
+	conflict.Intent.EntryID = "other"
+	c.refused(conflict, engine.ErrActionIDConflict)
+	again := request
+	again.ActionID = uuid.New()
+	c.refused(again, engine.ErrActionRefresh)
+	if preview := c.prepare(intent); preview.Available {
+		t.Fatalf("%s offered twice: %+v", intent.EntryID, preview)
+	}
+	if sheet := c.sheet(); len(sheet.CreationChoices) != 0 {
+		t.Fatalf("%s still open: %+v", intent.EntryID, sheet.CreationChoices)
+	}
+	var kept bool
+	c.must(testPool.QueryRow(context.Background(), `SELECT stats->'custom'->>'keep'='7' FROM player_characters WHERE id=$1`, c.actor).Scan(&kept))
+	if !kept {
+		t.Fatalf("%s: unrelated JSON lost", intent.EntryID)
+	}
+	return receipt
+}
+
+func TestIntegrationStartingEquipmentChoice(t *testing.T) {
+	for class, hp := range map[string]int{"barbarian": 14, "druid": 10, "ranger": 12, "sorcerer": 8, "wizard": 8} {
+		for _, id := range []string{"a", "b"} {
+			c := newChoiceTable(t, class, 1, hp, 0)
+			if sheet := c.sheet(); len(sheet.CreationChoices) != 2 {
+				t.Fatalf("%s sheet: %+v", class, sheet.CreationChoices)
+			}
+			pack, ok := srd521.StartingEquipmentPackage(class, id)
+			if !ok {
+				t.Fatalf("%s %s", class, id)
+			}
+			intent := game.ActionIntent{Kind: srd521.ChooseStartingEquipment, EntryID: id}
+			receipt := confirmChoiceOnce(t, c, intent, [2]string{"items", "INSERT"})
+			if receipt.GoldPieces != pack.Gold || !slices.Equal(receipt.Items, pack.Items) {
+				t.Fatalf("%s %s: %+v", class, id, receipt)
+			}
+			var records, units, gold, worn int
+			c.must(testPool.QueryRow(context.Background(), `SELECT count(*),COALESCE(sum(quantity),0),COALESCE(sum((properties->>'srd521_gold')::int),0),count(*) FILTER (WHERE equipped) FROM items WHERE campaign_id=$1`, c.campaign).Scan(&records, &units, &gold, &worn))
+			want := 1
+			for _, item := range pack.Items {
+				want += item.Quantity
+			}
+			if records != len(pack.Items)+1 || units != want || gold != pack.Gold || worn != 0 {
+				t.Fatalf("%s %s: records=%d units=%d gold=%d worn=%d", class, id, records, units, gold, worn)
+			}
+			// The other package is gone with the one taken.
+			other := map[string]string{"a": "b", "b": "a"}[id]
+			if preview := c.prepare(game.ActionIntent{Kind: srd521.ChooseStartingEquipment, EntryID: other}); preview.Available {
+				t.Fatalf("%s offered both: %+v", class, preview)
+			}
+		}
+	}
+	// A character that already holds coins is not given a second coin record.
+	c := newChoiceTable(t, "barbarian", 1, 14, 0)
+	c.item("Purse", "misc", `{"srd521_gold":3}`, false)
+	if preview := c.prepare(game.ActionIntent{Kind: srd521.ChooseStartingEquipment, EntryID: "a"}); preview.Available {
+		t.Fatalf("second coin record offered: %+v", preview)
+	}
+}
+
+func TestIntegrationSubclassChoice(t *testing.T) {
+	for class, want := range map[string]struct {
+		hp      int
+		id      string
+		grants  []string
+		foreign string
+	}{
+		"barbarian": {32, "berserker", []string{"frenzy"}, "life-domain"},
+		"bard":      {24, "college-of-lore", []string{"bonus-proficiencies", "cutting-words"}, "berserker"},
+		"cleric":    {24, "life-domain", []string{"disciple-of-life", "life-domain-spells", "preserve-life"}, "circle-of-the-land"},
+		"druid":     {24, "circle-of-the-land", []string{"circle-of-the-land-spells", "lands-aid"}, "college-of-lore"},
+	} {
+		c := newChoiceTable(t, class, 3, want.hp, 900)
+		for _, entry := range []string{"", "champion", want.foreign} {
+			if preview := c.prepare(game.ActionIntent{Kind: srd521.ChooseSubclass, EntryID: entry}); preview.Available {
+				t.Fatalf("%s offered %q: %+v", class, entry, preview)
+			}
+		}
+		receipt := confirmChoiceOnce(t, c, game.ActionIntent{Kind: srd521.ChooseSubclass, EntryID: want.id})
+		grants := []string{}
+		for _, feature := range want.grants {
+			grants = append(grants, "srd-5.2.1:character/feature/"+class+"/"+want.id+"/"+feature)
+		}
+		if !slices.Equal(receipt.GrantIDs, grants) || len(characterItems(t, c.campaign)) != 0 {
+			t.Fatalf("%s: %+v", class, receipt)
+		}
+		if sheet := c.sheet(); len(sheet.Capabilities) != len(grants)+1 {
+			t.Fatalf("%s capabilities: %+v", class, sheet.Capabilities)
+		}
+	}
+}
+
+func TestIntegrationCreationChoiceConcurrentConfirmationsCommitOnce(t *testing.T) {
+	c := newChoiceTable(t, "ranger", 1, 12, 0)
+	first := c.request(game.ActionIntent{Kind: srd521.ChooseStartingEquipment, EntryID: "a"}, uuid.Nil)
+	second := c.request(game.ActionIntent{Kind: srd521.ChooseStartingEquipment, EntryID: "b"}, uuid.Nil)
+	engines := []*engine.Engine{c.engine(), c.engine()}
+	errs := make([]error, 2)
+	var wait sync.WaitGroup
+	for i, request := range []engine.PreparedAction{first, second} {
+		wait.Add(1)
+		go func() {
+			defer wait.Done()
+			_, errs[i] = engines[i].ConfirmAction(context.Background(), c.campaign, request)
+		}()
+	}
+	wait.Wait()
+	var attempts, coins int
+	c.must(testPool.QueryRow(context.Background(), `SELECT (SELECT count(*) FROM turn_attempts WHERE campaign_id=$1),(SELECT count(*) FROM items WHERE campaign_id=$1 AND properties ? 'srd521_gold')`, c.campaign).Scan(&attempts, &coins))
+	if (errs[0] == nil) == (errs[1] == nil) || attempts != 1 || coins != 1 {
+		t.Fatalf("attempts=%d coins=%d errors=%v", attempts, coins, errs)
+	}
+}

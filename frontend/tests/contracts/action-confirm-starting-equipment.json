@@ -1,0 +1,49 @@
+{
+  "action_id": "00000000-0000-4000-8000-000000000001",
+  "combat_active": false,
+  "narrative": "Barbarian starting equipment package A: Greataxe, Handaxe (4), Explorer's Pack, 15 GP. Items start unequipped and grant no mastery or item effect.",
+  "resolution_events": [
+    {
+      "details": {
+        "receipt": {
+          "choice": "a",
+          "class": "barbarian",
+          "class_level": 1,
+          "gold_pieces": 15,
+          "items": [
+            {
+              "id": "greataxe",
+              "item_type": "weapon",
+              "name": "Greataxe",
+              "quantity": 1
+            },
+            {
+              "id": "handaxe",
+              "item_type": "weapon",
+              "name": "Handaxe",
+              "quantity": 4
+            },
+            {
+              "id": "explorers-pack",
+              "item_type": "misc",
+              "name": "Explorer's Pack",
+              "quantity": 1
+            }
+          ],
+          "kind": "starting-equipment",
+          "name": "Barbarian starting equipment package A",
+          "reason": "Barbarian starting equipment package A: Greataxe, Handaxe (4), Explorer's Pack, 15 GP. Items start unequipped and grant no mastery or item effect.",
+          "rules_version": "srd-5.2.1",
+          "source_ids": [
+            "srd-5.2.1:character/choice/barbarian/starting-equipment"
+          ]
+        }
+      },
+      "label": "Creation choice",
+      "outcome": "Barbarian starting equipment package A",
+      "type": "srd_creation_choice"
+    }
+  ],
+  "state_changes": [],
+  "turn_number": 1
+}

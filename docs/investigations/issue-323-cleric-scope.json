@@ -5599,7 +5599,7 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "Cleric projection rejects this level; no executable Cleric transition in advancement.go.",
+        "engine": "Cleric projection rejects this level except for the isolated, explicitly entitled level 3 creation choice fixture (#567), which records the Life Domain choice and grants no class progression; no executable Cleric transition in advancement.go.",
         "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
@@ -6896,7 +6896,7 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
+        "engine": "Only the isolated, explicitly entitled level 3 creation choice fixture records Life Domain once and lists its features as read-only; no feature effect, creation or advancement admission.",
         "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
@@ -7489,7 +7489,7 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "Fixed Human Acolyte Cleric skill/equipment/origin provenance exists; source-listed arbitrary choices and later-class traits remain unqualified.",
+        "engine": "Supported Human Acolyte Cleric creation takes starting equipment package A or B once (#554); package items grant no mastery or item effect, and later-class entry grants none.",
         "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
@@ -9436,7 +9436,7 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
+        "engine": "Only the isolated, explicitly entitled level 3 creation choice fixture records Life Domain once and lists its features as read-only; no feature effect, creation or advancement admission.",
         "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
@@ -10358,7 +10358,7 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
+        "engine": "Only the isolated, explicitly entitled level 3 creation choice fixture records Life Domain once and lists its features as read-only; no feature effect, creation or advancement admission.",
         "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
@@ -10419,7 +10419,7 @@
         "internal/rules/srd521/creation_test.go"
       ],
       "support_evidence": {
-        "engine": "No executable resolver or class entitlement for this source record; existing graph validation is metadata evidence only.",
+        "engine": "Only the isolated, explicitly entitled level 3 creation choice fixture records Life Domain once and lists its features as read-only; no feature effect, creation or advancement admission.",
         "web": "RulesSheet/ActionPreviewPanel expose bounded Cleric1 fixture and unavailable wider effects, plus the isolated, explicitly entitled level 5/7 Spirit Guardians test fixture (#2058) with its one spell; no general class admission.",
         "tui": "Shared engine and faith preview/confirm interface in tui/app.go; no independent general Cleric feature/advancement executor.",
         "qualification": "Source inspection plus existing short/race fixtures; no new runtime, browser or device qualification claimed."
@@ -11222,17 +11222,17 @@
     280
   ],
   "evidence_hashes": {
-    "internal/rules/srd521/creation.go": "75df9feff30427f064a426aaf1a06026e35e62bc64cf383dac4c9247f5f3a5c6",
-    "internal/rules/srd521/character.go": "ff1511aa1681c280a4b8c4fd9177baed9ae36922b31d3f4991ee0ebcf5e1e194",
+    "internal/rules/srd521/creation.go": "59786f6c601f402c6825c103ad5d746d6a1e17e2ba1163d7104a7ceedbb59be3",
+    "internal/rules/srd521/character.go": "48451039c39c817536dd85984f729dfd46b48f27f0da6d329fc43a3a22d941a4",
     "internal/rules/srd521/advancement.go": "9cebf34ab743e37038264058cd7d961cc85b1e9153d4b06586cf28cf46763dd2",
     "internal/rules/srd521/catalogue.go": "c916b598cc5aa4be8550330b5eaf8e1f09c23bb894ec1fa98f354efbb2eb10dd",
     "internal/game/ally_spell.go": "02078a45d06fe6111326b747f746da686fa78022f4835e76301f4be1f3dd5077",
     "internal/game/spell_preview.go": "15e97f6bb569b65fcbfdb50f93aa41385d9ab006da61963fc9839651d771a0c0",
-    "frontend/src/components/character/RulesSheet.tsx": "6cb6097637852028c1c0874bd208f44e76f598e9c6043d37a853af5f82493d1e",
-    "frontend/src/components/character/ActionPreviewPanel.tsx": "f4b4aabc26c19e8f5cafb7b893b9754e0a55e13e684862470380ef94c89f43a8",
-    "tui/character/character.go": "76218f354cb2b33da58a47a1106042edc1fb25a316fda7298efb298b7bee327d",
-    "frontend/src/data/srd-coverage.json": "9002b25c34cb8b96b5e5eab9c0f5f3addde646f88648d8270b1cdd7e4fd90bde",
-    "tui/app.go": "3345914182f7e5c983b860e560287ceb081185e177b736339fdfebb24e7420dc",
+    "frontend/src/components/character/RulesSheet.tsx": "c069fcede91f1cc031622eeb609f5fae5099d691b3239f80cbcd8f7d288b3b37",
+    "frontend/src/components/character/ActionPreviewPanel.tsx": "414f8202be78efd71328e673f26a6bfba125917aca6fbf147e737688165721f0",
+    "tui/character/character.go": "3d4bee8c4151ba06ac59b901994b5acd8c573fef5c4a6d3376a33a94acdd7dcc",
+    "frontend/src/data/srd-coverage.json": "59c68c92e5396d1faae922e8bcf93f54cf36611702e69637fe4b4f0280573e41",
+    "tui/app.go": "1ca06ecc7542d64e501dfe9eb5b98e3669912b56775d0e00f3e144df3240ed93",
     "tui/faith_test.go": "5ab9e2b7602445d710fede20aa286afaf8e51436523eefb97dc81520e2e3a53d",
     "internal/rules/srd521/catalogue_cleric_test.go": "7f3216c5cdaeb920da1efa6978396311fd1f45eabfcb968abbf62f0e57145dce",
     "internal/rules/srd521/catalogue_life_domain_test.go": "adc0202e5cc969eb218ef185d0b623fc4a7361fc8aa023aa100c8f878a1120e4",

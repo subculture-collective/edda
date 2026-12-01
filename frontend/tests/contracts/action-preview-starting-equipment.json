@@ -1,0 +1,19 @@
+{
+  "available": true,
+  "cost_status": "fixture-only",
+  "costs": [],
+  "expected_revision": "actor-v1:stable",
+  "intent": {
+    "actor_id": "00000000-0000-4000-8000-000000000001",
+    "entry_id": "a",
+    "kind": "starting-equipment"
+  },
+  "options": [
+    "Barbarian starting equipment package A: Greataxe, Handaxe (4), Explorer's Pack, 15 GP. Items start unequipped and grant no mastery or item effect."
+  ],
+  "rules_version": "srd-5.2.1",
+  "source_ids": [
+    "srd-5.2.1:character/choice/barbarian/starting-equipment"
+  ],
+  "targets": []
+}

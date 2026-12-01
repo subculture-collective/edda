@@ -1,0 +1,68 @@
+# Starting equipment and subclass choices
+
+Class starting equipment (#433, #554, #635, #982, #1762, #1177) and the level 3
+subclass (#442, #517, #567, #651), from SRD 5.2.1 PDF pp. 28–43, 57, 64 and 77.
+CC-BY-4.0 attribution and Edda's adaptations are in
+[SRD 5.2.1 conformance](srd-5.2.1-conformance.md).
+
+## Who can make which choice
+
+| Choice | Who |
+| --- | --- |
+| Cleric package `a` or `b` | Every player, in SRD 5.2.1 creation of the Human Acolyte Cleric (web and API) |
+| Barbarian, Druid, Ranger, Sorcerer or Wizard package | Entitled level 1 test characters only |
+| Path of the Berserker, College of Lore, Life Domain, Circle of the Land | Entitled level 3 test characters only |
+
+Creation admits only the Human Soldier Fighter and the Human Acolyte Cleric. Each
+other class waits for its qualification gate (for example #498 for the
+Barbarian and #551 for the Cleric's levels), so no creation or advancement path
+writes the test fixtures.
+
+The TUI's campaign setup creates characters without SRD 5.2.1 rules. It says
+there that it offers no Cleric package.
+
+## Cleric creation
+
+`character_profile.rules_choices.equipment` on
+`POST /api/v1/campaigns/start/world` takes `a` or `b`. Leaving it out takes `b`,
+which is what the Cleric started with before this choice. The web confirmation
+step offers both. Any other value, or a package on the Fighter, creates nothing.
+The character interview can't pick a package.
+
+Both keep Acolyte's equipment and 8 GP.
+
+- `a`: Chain Shirt, Shield, Mace, Holy Symbol, Priest's Pack and 7 GP, for 15 GP
+  in one coin record. The shirt and Shield start worn (Armor Class 16); the Mace
+  does not, so one hand stays free for spell components. The Shield can be taken
+  off and put on with the equipment action. The shirt can't.
+- `b`: 110 GP, for 118 GP in one coin record (Armor Class 11).
+
+The grant is part of the creation transaction. Edda grants no mastery or item
+effect for any package item.
+
+## The test fixtures
+
+A build with `srd521.creation_choices` (profile `creation-choices-isolated-v1`,
+`isolated_entitlement: true`) is projected only as this fixture. It derives
+abilities, saves, skills, Hit Points, Initiative and Hit Dice. It derives no
+Armor Class, because some of these classes replace the unarmored formula, and it
+has no attack, spell, rest, advancement or class feature.
+
+Its sheet lists the open options in `creation_choices`. Each one uses the
+ordinary action preview and confirmation, with `kind` `starting-equipment` or
+`choose-subclass` and the option's `entry_id`. The preview writes nothing.
+Confirmation saves the choice, any items and the receipt in one transaction, and
+the choice can't be changed.
+
+- **Starting equipment** adds the package's items, unequipped, and one coin
+  record. A character that already has a coin record is refused.
+- **Subclass** records the catalogue features at or below the character's level
+  in that class, as read-only capabilities. Their effects are separate work. The
+  Circle of the Land's four land spell lists are not granted: they depend on a
+  later land choice.
+
+In the web app the options are in the sheet's action menu. In the TUI:
+`/choices`, `/choose <name>`, then `/confirm-choice` or `/cancel-choice`.
+
+The Wild Shape equipment options that #635 also lists (wear, merge or fall) need
+Wild Shape, which Edda doesn't have. They are not implemented.
