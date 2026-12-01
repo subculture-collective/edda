@@ -15,9 +15,8 @@ const (
 
 	SaveDamageMaxDice = 40
 
-	saveSource        = prefix + "d20-tests/saving-throws"
-	saveDamageSource  = prefix + "damage/saving-throws-and-damage"
-	unconsciousSource = prefix + "rules-glossary/unconscious"
+	saveSource       = prefix + "d20-tests/saving-throws"
+	saveDamageSource = prefix + "damage/saving-throws-and-damage"
 )
 
 var saveDamageDieSides = []int{4, 6, 8, 10, 12}
@@ -134,9 +133,9 @@ func ResolveSaveDamage(sheet *CharacterSheet, effect SaveDamage, dice Dice) (*Sa
 		r.Rolled += value + 1
 	}
 	success := false
-	if effect.Conditions.AutoFailsSave(effect.Ability) {
-		r.AutoFail = "Unconscious"
-		r.SourceIDs = append(r.SourceIDs, unconsciousSource)
+	if name := effect.Conditions.AutoFailCondition(effect.Ability); name != "" {
+		r.AutoFail = name
+		r.SourceIDs = append(r.SourceIDs, prefix+"rules-glossary/"+strings.ToLower(name))
 	} else {
 		conditions := effect.Conditions
 		resolution, err := ResolveCheck(sheet, Check{Kind: SavingThrow, Ability: effect.Ability, Bless: effect.Bless, Conditions: &conditions}, Difficulty{Value: effect.DC, PlayerKnown: effect.DCKnown, OutcomeKnown: true}, dice)

@@ -78,7 +78,12 @@ func resolveDeclaredFall(ctx context.Context, tx pgx.Tx, campaignID, actorID uui
 	conditions := game.ReadConditions(stats)
 	var water *srd521.CheckReceipt
 	halved := false
-	if skill != "" {
+	reduction := 0
+	if skill == srd521.SlowFallChoice {
+		if reduction = srd521.SlowFallReduction(sheet); reduction == 0 {
+			return nil, ErrActionRefresh
+		}
+	} else if skill != "" {
 		ability := map[string]string{"athletics": "strength", "acrobatics": "dexterity"}[skill]
 		if ability == "" || fall.Landing != srd521.FallWater {
 			return nil, ErrActionRefresh
@@ -99,7 +104,7 @@ func resolveDeclaredFall(ctx context.Context, tx pgx.Tx, campaignID, actorID uui
 		receipt := check.PlayerReceipt()
 		water = &receipt
 	}
-	r, err := srd521.ResolveFall(srd521.Fall{HeightFeet: *fall.HeightFeet, Landing: fall.Landing, Halved: halved, HP: hp, ProneBefore: conditions.Prone, Resistances: sheet.Resistances}, dice)
+	r, err := srd521.ResolveFall(srd521.Fall{HeightFeet: *fall.HeightFeet, Landing: fall.Landing, Halved: halved, HP: hp, ProneBefore: conditions.Prone, Resistances: sheet.Resistances, SlowFall: reduction}, dice)
 	if err != nil {
 		return nil, err
 	}
@@ -159,6 +164,9 @@ func fallNarrative(name string, r *srd521.FallReceipt) string {
 		fmt.Fprintf(&b, " %dd6 (%s) = %d", r.DiceCount, strings.Join(dice, ", "), r.Rolled)
 		if r.Halved {
 			fmt.Fprintf(&b, ", halved to %d", r.BeforeResistance())
+		}
+		if r.SlowFall > 0 {
+			fmt.Fprintf(&b, ". Reaction: Slow Fall reduces it by %d to %d", r.SlowFall, r.BeforeResistance())
 		}
 		if r.Resistance != nil {
 			fmt.Fprintf(&b, ". %s %d", r.Resistance.Reason, r.Damage)

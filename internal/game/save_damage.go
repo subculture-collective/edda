@@ -97,13 +97,21 @@ func titled(word string) string {
 	return strings.ToUpper(word[:1]) + word[1:]
 }
 
+// saveConditionNotes says how the saver's conditions change a saving throw.
+func saveConditionNotes(ability string, conditions srd521.Conditions) (notes, sources []string) {
+	if name := conditions.AutoFailCondition(ability); name != "" {
+		return []string{"You are " + name + ": this saving throw fails without a roll."}, []string{"srd-5.2.1:content/rules-glossary/" + strings.ToLower(name)}
+	}
+	if conditions.SaveDisadvantage(ability) != "" {
+		return []string{"Disadvantage from Restrained: two d20s, keep the lower."}, []string{"srd-5.2.1:content/rules-glossary/restrained"}
+	}
+	return nil, nil
+}
+
 // saveDamageNotes tells the saver which of its own facts change the effect.
 func saveDamageNotes(sheet *srd521.CharacterSheet, effect srd521.SaveDamage, conditions srd521.Conditions) (notes, sources []string) {
-	autoFail := conditions.AutoFailsSave(effect.Ability)
-	if autoFail {
-		notes = append(notes, "You are Unconscious: this saving throw fails without a roll.")
-		sources = append(sources, "srd-5.2.1:content/rules-glossary/unconscious")
-	}
+	conditionNotes, conditionSources := saveConditionNotes(effect.Ability, conditions)
+	notes, sources = append(notes, conditionNotes...), append(sources, conditionSources...)
 	if effect.Ability == "dexterity" && srd521.HasFeature(sheet, srd521.FeatureDangerSense) {
 		switch {
 		case conditions.IsIncapacitated():

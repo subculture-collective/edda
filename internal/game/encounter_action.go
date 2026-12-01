@@ -92,6 +92,8 @@ func untrainedArmorReason(pc domain.PlayerCharacter, intent ActionIntent) string
 	switch intent.Kind {
 	case combat.EncounterStart:
 		ability = "dexterity"
+	case combat.EncounterUnarmed:
+		ability = "strength"
 	case srd521.AbilityCheck, srd521.SavingThrow, srd521.FallResolve:
 	default:
 		return ""
@@ -145,7 +147,8 @@ func conditionReason(stats []byte, hp int, encounter *combat.Encounter, intent A
 		return missingUnconsciousReason, nil
 	}
 	switch intent.Kind {
-	case srd521.SaveDamageResolve:
+	case srd521.SaveDamageResolve, srd521.SavingThrow:
+		// A saving throw is not an action. Conditions decide how it rolls.
 		return "", nil
 	case srd521.FallResolve:
 		if intent.Skill == "" {
@@ -220,7 +223,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				base = ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "wisdom"}
 			}
 		}
-	case srd521.ActionSurge, combat.EncounterRage, combat.EncounterEndTurn, combat.EncounterMove, combat.EncounterDash, combat.EncounterDodge, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline:
+	case srd521.ActionSurge, combat.EncounterRage, combat.EncounterEndTurn, combat.EncounterMove, combat.EncounterDash, combat.EncounterDodge, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline, combat.EncounterDeflect, combat.EncounterUnarmed:
 		base = ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "strength"}
 	case combat.EncounterEscape:
 		// The preview shows the chosen escape check's modifier.
@@ -245,6 +248,11 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			}
 		}
 	}
+	if intent.Kind == combat.EncounterUnarmed && result.Preview.Available {
+		if result.Targets, err = readMartialTargets(ctx, database, campaign, pc, lock); err != nil {
+			return nil, err
+		}
+	}
 	p := result.Preview
 	if p.Available && (intent.Kind == srd521.SpellCast || intent.Kind == srd521.DetectMagicStudy || srd521.IsLifecycle(intent.Kind) || srd521.IsEquipment(intent.Kind) || intent.Kind == srd521.MartialAttack || strings.HasPrefix(intent.Kind, "combat-")) {
 		effects, err := faithRevision(ctx, database, campaign.ID, lock)
@@ -262,7 +270,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if err != nil {
 		return nil, err
 	}
-	if intent.Kind == srd521.ActionSurge || intent.Kind == combat.EncounterRage || srd521.IsLifecycle(intent.Kind) || intent.Kind == srd521.SpellCast || intent.Kind == combat.EncounterEndTurn || intent.Kind == combat.EncounterStart || intent.Kind == combat.EncounterReact || intent.Kind == combat.EncounterDecline || intent.Kind == combat.EncounterMove || intent.Kind == combat.EncounterDash || intent.Kind == combat.EncounterDodge || intent.Kind == combat.EncounterEscape || intent.Kind == combat.EncounterApproach || intent.Kind == combat.EncounterRetreat || intent.Kind == combat.EncounterStand || intent.Kind == srd521.DetectMagicStudy {
+	if intent.Kind == srd521.ActionSurge || intent.Kind == combat.EncounterRage || srd521.IsLifecycle(intent.Kind) || intent.Kind == srd521.SpellCast || intent.Kind == combat.EncounterEndTurn || intent.Kind == combat.EncounterStart || intent.Kind == combat.EncounterReact || intent.Kind == combat.EncounterDecline || intent.Kind == combat.EncounterMove || intent.Kind == combat.EncounterDash || intent.Kind == combat.EncounterDodge || intent.Kind == combat.EncounterEscape || intent.Kind == combat.EncounterUnarmed || intent.Kind == combat.EncounterDeflect || intent.Kind == combat.EncounterApproach || intent.Kind == combat.EncounterRetreat || intent.Kind == combat.EncounterStand || intent.Kind == srd521.DetectMagicStudy {
 		p.ExpectedRevision = fmt.Sprintf("clock-v1:%x", sha256.Sum256(encodedClock))
 	}
 	if _, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil {
@@ -427,7 +435,10 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return result, nil
 		}
 	}
-	if intent.Kind == combat.EncounterStart || intent.Kind == srd521.MartialAttack || intent.Kind == combat.EncounterReact {
+	if intent.Kind == combat.EncounterStart || intent.Kind == srd521.MartialAttack || intent.Kind == combat.EncounterReact || intent.Kind == combat.EncounterUnarmed {
+		if intent.Kind == combat.EncounterUnarmed && !active {
+			return unavailable("No supported encounter is active.")
+		}
 		// The actor's own carried Light (#264) raises declared light at the target.
 		emitter, err := ReadLightEmitter(ctx, database, campaign.ID, pc, result.Clock, lock)
 		if err != nil {
@@ -574,9 +585,13 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	}
 	if !active {
 		switch intent.Kind {
-		case srd521.ActionSurge, combat.EncounterRage, combat.EncounterEndTurn, combat.EncounterMove, combat.EncounterDash, combat.EncounterDodge, combat.EncounterEscape, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline, combat.EncounterReact:
+		case srd521.ActionSurge, combat.EncounterRage, combat.EncounterEndTurn, combat.EncounterMove, combat.EncounterDash, combat.EncounterDodge, combat.EncounterEscape, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline, combat.EncounterReact, combat.EncounterDeflect, combat.EncounterUnarmed:
 			return unavailable("No supported encounter is active.")
 		}
+		return result, nil
+	}
+	if encounter.DeflectPending() {
+		applyDeflect(pc, result, encounter, intent)
 		return result, nil
 	}
 	if encounter.Reaction.Pending != nil {
@@ -614,7 +629,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 		return result, forecastEmanation(ctx, database, result, encounter, intent)
 	}
-	if intent.Kind == combat.EncounterReact || intent.Kind == combat.EncounterDecline {
+	if intent.Kind == combat.EncounterReact || intent.Kind == combat.EncounterDecline || intent.Kind == combat.EncounterDeflect {
 		return unavailable("No eligible reaction is pending.")
 	}
 	if encounter.Active().ID != pc.ID {
@@ -630,6 +645,13 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	case srd521.MartialAttack:
 		if p.Options, p.SourceIDs, err = withAttackConditions(encounter, p.Options, p.SourceIDs); err != nil {
 			return unavailable(err.Error())
+		}
+	case combat.EncounterUnarmed:
+		if err := applyUnarmed(ctx, database, campaign, pc, result, encounter, intent, lock); err != nil {
+			return nil, err
+		}
+		if !p.Available {
+			return result, nil
 		}
 	case combat.EncounterEscape:
 		if intent.EntryID != "" || intent.Ability != "" || intent.SlotLevel != 0 || (intent.Skill != "athletics" && intent.Skill != "acrobatics") {
@@ -744,6 +766,17 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			if err := turn.Space.Melee(); err != nil {
 				p.Options = []string{fmt.Sprintf("End turn: %s does not attack %s. %s", turn.Active().Name, pc.Name, err)}
 			}
+		}
+	}
+	if intent.Kind == combat.EncounterEndTurn {
+		turn := npcTurn(encounter)
+		if npc := turn.Active(); !npc.Player && npc.IsIncapacitated() {
+			p.Options = []string{fmt.Sprintf("End turn: %s is Incapacitated and does not attack.", npc.Name)}
+		} else if sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil && srd521.HasFeature(sheet, srd521.FeatureDeflectAttacks) && encounter.Reaction.Available {
+			p.Options = append(p.Options, "A hit that deals Bludgeoning, Piercing or Slashing damage pauses for your Deflect Attacks decision.")
+		}
+		if name := turn.NPCStood(); name != "" {
+			p.Options = append(p.Options, name+" stands up from Prone as its turn starts, if it can.")
 		}
 	}
 	if intent.Kind == combat.EncounterEndTurn {

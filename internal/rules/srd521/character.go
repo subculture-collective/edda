@@ -25,6 +25,8 @@ type Build struct {
 	// Features is the isolated Barbarian or Monk class feature fixture's
 	// entitlement.
 	Features *FeatureFixture `json:"features,omitempty"`
+	// Monk is the isolated Monk's entitlement.
+	Monk *MonkFixture `json:"monk,omitempty"`
 	// CreationChoices is the isolated starting equipment or subclass
 	// entitlement.
 	CreationChoices *CreationChoiceFixture `json:"creation_choices,omitempty"`
@@ -87,6 +89,8 @@ type CharacterSheet struct {
 	// Speed is the walking Speed in feet, set only by a build whose Speed Edda
 	// derives; without it an encounter uses 30 feet.
 	Speed *Value `json:"speed,omitempty"`
+	// MonkLevel is the class level of the isolated Monk fixture.
+	MonkLevel int `json:"monk_level,omitempty"`
 	// UntrainedArmor says why Strength and Dexterity tests are unavailable.
 	UntrainedArmor string           `json:"untrained_armor,omitempty"`
 	HP             Value            `json:"hp"`
@@ -274,6 +278,18 @@ func projectBuild(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, erro
 			return nil, err
 		}
 		return projectCreationChoiceFixture(sheet, b, level, hp, maxHP, xp)
+	}
+	// A Monk entitlement is projected only as the isolated Monk fixture.
+	if b != nil && b.Monk != nil {
+		sheet, err := newSheet(b)
+		if err != nil {
+			return nil, err
+		}
+		conditions, err := DecodeConditions(stats)
+		if err != nil {
+			return nil, err
+		}
+		return projectMonkFixture(sheet, b, conditions, level, hp, maxHP, xp)
 	}
 	// A Bard or Barbarian is projected only as its isolated fixture.
 	if b != nil && (b.Bard != nil || b.Barbarian != nil) {

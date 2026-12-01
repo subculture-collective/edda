@@ -41,9 +41,10 @@ cancels it. The caller must supply the roller's saved conditions; without them
 the feature gives nothing.
 
 It applies to the sheet's Dexterity saving throw and to a
-[declared saving throw](declared-saving-throw.md). The sheet action is already
-closed to an Incapacitated character, so only the declared saving throw rolls
-for one, with a single d20.
+[declared saving throw](declared-saving-throw.md). A saving throw is not an
+action, so both stay open to an Incapacitated character, who rolls one d20
+without this Advantage. An Unconscious, Paralyzed or Stunned character fails a
+Dexterity save without a die.
 
 ## Feral Instinct
 

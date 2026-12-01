@@ -1,0 +1,145 @@
+package srd521
+
+import (
+	"fmt"
+	"slices"
+)
+
+// The Unarmed Strike (SRD 5.2.1 Rules Glossary p. 190; adapted, see
+// Attribution): damage, Grapple or Shove against a creature within 5 feet.
+
+// The choices of one Unarmed Strike.
+const (
+	UnarmedDamage     = "damage"
+	UnarmedGrapple    = "grapple"
+	UnarmedShovePush  = "shove-push"
+	UnarmedShoveProne = "shove-prone"
+
+	// UnarmedSource is the rule, and the source a grapple it starts records.
+	UnarmedSource = prefix + "rules-glossary/unarmed-strike"
+)
+
+// UnarmedOptions lists the choices in the order a preview names them.
+var UnarmedOptions = []string{UnarmedDamage, UnarmedGrapple, UnarmedShovePush, UnarmedShoveProne}
+
+// UnarmedModifier is the attack bonus: Strength plus the Proficiency Bonus.
+// Every creature is proficient with its Unarmed Strike.
+func UnarmedModifier(sheet *CharacterSheet) Value {
+	return derived(term("Strength", sheet.Abilities["strength"].Modifier.Value, "character/ability-modifiers"), term("Proficiency Bonus", sheet.Proficiency.Value, "rules-glossary/unarmed-strike"))
+}
+
+// UnarmedDC is 8 plus Strength plus the Proficiency Bonus: the save against a
+// Grapple or Shove, and the DC to escape that grapple.
+func UnarmedDC(sheet *CharacterSheet) int { return 8 + UnarmedModifier(sheet).Value }
+
+// UnarmedDamageAmount is 1 plus the Strength modifier, never below 0.
+func UnarmedDamageAmount(sheet *CharacterSheet) int {
+	return max(0, 1+sheet.Abilities["strength"].Modifier.Value)
+}
+
+// ResolveUnarmedDamage rolls the damage option's attack. A Critical Hit adds
+// nothing: the strike has no damage dice to double.
+func ResolveUnarmedDamage(sheet *CharacterSheet, armorClass int, facts IncomingAttack, dice Dice) (*AttackReceipt, error) {
+	if sheet == nil || sheet.RulesVersion != "srd-5.2.1" || armorClass < 1 || dice == nil {
+		return nil, fmt.Errorf("supported sheet, target and dice required")
+	}
+	return resolveAttackRoll(sheet.RulesVersion, "Unarmed Strike", UnarmedModifier(sheet), 1+sheet.Abilities["strength"].Modifier.Value, 0, "bludgeoning", armorClass, facts, dice)
+}
+
+// UnarmedSizeAllows reports a target no more than one size larger than the
+// attacker. Unknown sizes are an error.
+func UnarmedSizeAllows(attacker, target string) (bool, error) {
+	a, t := slices.Index(creatureSizes, attacker), slices.Index(creatureSizes, target)
+	if a < 0 || t < 0 {
+		return false, fmt.Errorf("Clarify both creatures' sizes before a Grapple or Shove.")
+	}
+	return t-a <= 1, nil
+}
+
+// TargetSave is the target's saving throw against a Grapple or Shove. Its
+// modifier and total stay on the server.
+type TargetSave struct {
+	// Ability is the one the target chose, before any die.
+	Ability string `json:"ability"`
+	Dice    []int  `json:"dice"`
+	Mode    string `json:"mode"`
+	Outcome string `json:"outcome"`
+	// AutomaticFailure names the condition that failed it without a roll.
+	AutomaticFailure string     `json:"automatic_failure,omitempty"`
+	DisadvantageFrom []string   `json:"disadvantage_from,omitempty"`
+	Bless            *BlessRoll `json:"bless,omitempty"`
+}
+
+// ResolveTargetSave chooses the target's save and rolls it. modifiers holds its
+// trusted "strength" and "dexterity" saving throw modifiers. Edda's ruling for
+// the target's choice: the higher modifier, counting Disadvantage as -5 and an
+// automatic failure as lowest; Strength wins a tie.
+func ResolveTargetSave(modifiers map[string]int, conditions Conditions, bless string, dc int, dice Dice) (*TargetSave, error) {
+	if err := conditions.Validate(); err != nil {
+		return nil, err
+	}
+	score := func(ability string) int {
+		n := modifiers[ability]
+		if conditions.SaveDisadvantage(ability) != "" {
+			n -= 5
+		}
+		if conditions.AutoFailsSave(ability) {
+			n -= 100
+		}
+		return n
+	}
+	for _, ability := range []string{"strength", "dexterity"} {
+		if _, ok := modifiers[ability]; !ok {
+			return nil, fmt.Errorf("the target's saving throw modifiers are unknown")
+		}
+	}
+	save := &TargetSave{Ability: "strength", Dice: []int{}, Mode: "ordinary", Outcome: "failure"}
+	if score("dexterity") > score("strength") {
+		save.Ability = "dexterity"
+	}
+	if name := conditions.AutoFailCondition(save.Ability); name != "" {
+		save.AutomaticFailure = "the target is " + name
+		return save, nil
+	}
+	count := 1
+	if reason := conditions.SaveDisadvantage(save.Ability); reason != "" {
+		count, save.Mode, save.DisadvantageFrom = 2, "disadvantage", []string{reason}
+	}
+	kept := 21
+	for range count {
+		roll := dice.Intn(20)
+		if roll < 0 || roll >= 20 {
+			return nil, fmt.Errorf("invalid d20")
+		}
+		save.Dice = append(save.Dice, roll+1)
+		kept = min(kept, roll+1)
+	}
+	var err error
+	if save.Bless, err = rollBless(bless, dice); err != nil {
+		return nil, err
+	}
+	if kept+modifiers[save.Ability]+save.Bless.Bonus() >= dc {
+		save.Outcome = "success"
+	}
+	return save, nil
+}
+
+// UnarmedReceipt is the player-visible record of one Unarmed Strike.
+type UnarmedReceipt struct {
+	RulesVersion string `json:"rules_version"`
+	Kind         string `json:"kind"`
+	Option       string `json:"option"`
+	TargetID     string `json:"target_id"`
+	Target       string `json:"target"`
+	// Attack is set for the damage option only.
+	Attack *AttackReceipt `json:"attack,omitempty"`
+	// DC and Save are set for a Grapple or Shove.
+	DC   int         `json:"dc,omitempty"`
+	Save *TargetSave `json:"save,omitempty"`
+	// Applied reports a hit, or a failed save and its effect.
+	Applied bool `json:"applied"`
+	// Hand is the free hand a grapple now occupies.
+	Hand      string   `json:"hand,omitempty"`
+	Effect    string   `json:"effect"`
+	SourceIDs []string `json:"source_ids"`
+}

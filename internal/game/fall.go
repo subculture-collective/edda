@@ -97,11 +97,11 @@ func (f *DeclaredFall) Validate() error {
 	return nil
 }
 
-// fallSkill maps the water-entry choice to its ability. "" declines the
-// Reaction; it is the only choice on solid ground.
+// fallSkill maps the Reaction choice to its water-entry ability. "" declines
+// the Reaction. Slow Fall takes it on any landing and rolls no check.
 func fallSkill(landing, skill string) (string, bool) {
 	switch {
-	case skill == "":
+	case skill == "" || skill == srd521.SlowFallChoice:
 		return "", true
 	case landing != srd521.FallWater:
 		return "", false
@@ -162,6 +162,21 @@ func prepareFall(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 		p.Reason = "Falls during an encounter are not supported."
 		return result, nil
 	}
+	reduction := 0
+	if intent.Skill == srd521.SlowFallChoice {
+		sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+		if err != nil {
+			return nil, err
+		}
+		if reduction = srd521.SlowFallReduction(sheet); reduction == 0 {
+			p.Reason = "Slow Fall needs a Monk of level 4 or higher."
+			return result, nil
+		}
+		if srd521.FallDice(*fall.HeightFeet) == 0 {
+			p.Reason = "This fall deals no damage, so Slow Fall has nothing to reduce."
+			return result, nil
+		}
+	}
 	conditions := ReadConditions(pc.Stats)
 	encoded, err := json.Marshal([]any{p.ExpectedRevision, fall, conditions, intent})
 	if err != nil {
@@ -186,7 +201,11 @@ func prepareFall(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 	if conditions.Prone {
 		p.Options = append(p.Options, "You are already Prone.")
 	}
-	if fall.Landing == srd521.FallWater {
+	if reduction > 0 {
+		p.Options = append(p.Options, fmt.Sprintf("Reaction: Slow Fall reduces the falling damage by %d (5 × Monk level), before any Resistance; with no damage you don't fall Prone.", reduction))
+		p.Costs = []ActionCost{{ResourceID: "reaction", Amount: 1}}
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/monk/slow-fall", "srd-5.2.1:content/combat/reactions")
+	} else if fall.Landing == srd521.FallWater {
 		if intent.Skill == "" {
 			p.Options = append(p.Options, fmt.Sprintf("No Reaction used. You could instead use your Reaction for a DC %d Strength (Athletics) or Dexterity (Acrobatics) check to halve the damage.", srd521.FallWaterDC))
 		} else {

@@ -21,6 +21,7 @@ const (
 	ConditionInvisible  = "invisible"
 	ConditionParalyzed  = "paralyzed"
 	ConditionPoisoned   = "poisoned"
+	ConditionRestrained = "restrained"
 	ConditionStunned    = "stunned"
 )
 
@@ -39,7 +40,7 @@ var sourceBound = map[string]bool{ConditionCharmed: true, ConditionFrightened: t
 
 var instanceConditions = map[string]bool{
 	ConditionBlinded: true, ConditionCharmed: true, ConditionDeafened: true, ConditionFrightened: true,
-	ConditionGrappled: true, ConditionInvisible: true, ConditionParalyzed: true, ConditionPoisoned: true, ConditionStunned: true,
+	ConditionGrappled: true, ConditionInvisible: true, ConditionParalyzed: true, ConditionPoisoned: true, ConditionRestrained: true, ConditionStunned: true,
 }
 
 // ConditionInstance is one source-bound condition. ID is unique on its holder.
@@ -179,6 +180,8 @@ const (
 	TargetUnconscious   = "target is Unconscious"
 	TargetParalyzed     = "target is Paralyzed"
 	TargetStunned       = "target is Stunned"
+	AttackerRestrained  = "attacker is Restrained"
+	TargetRestrained    = "target is Restrained"
 	InvisibleInitiative = "you are Invisible"
 	CheckerFrightened   = "you are Frightened and can see the source of your fear"
 	CheckerPoisoned     = "you are Poisoned"
@@ -258,6 +261,12 @@ func ConditionAttack(attacker, target Combatant, within bool, sees func(observer
 	}
 	if a.Has(ConditionGrappled) && !a.HasFrom(ConditionGrappled, target.ID) {
 		add(false, AttackerGrappled, ConditionGrappled)
+	}
+	if a.Has(ConditionRestrained) {
+		add(false, AttackerRestrained, ConditionRestrained)
+	}
+	if t.Has(ConditionRestrained) {
+		add(true, TargetRestrained, ConditionRestrained)
 	}
 	if a.Prone {
 		add(false, AttackerProne, "prone")

@@ -1,0 +1,336 @@
+package game
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
+	"github.com/google/uuid"
+)
+
+// physicalSaveProfile names the only ruling that states the Strength and
+// Dexterity saving throw modifiers of an NPC without a stat block, stored in
+// npcs.properties.srd521_physical_saves.
+const physicalSaveProfile = "physical-saves-v1"
+
+// statBlock returns the target's pinned stat block, or nil for an ordinary
+// fixture creature.
+func (t MartialTarget) statBlock() (*srd521.Monster, error) {
+	switch {
+	case t.Bandit != nil:
+		m, _, err := t.Bandit.Record()
+		return &m, err
+	case t.Beast != nil:
+		m, err := t.Beast.Pinned()
+		return &m, err
+	}
+	return nil, nil
+}
+
+// PhysicalSaves is the target's trusted Strength and Dexterity saving throw
+// modifiers: from its pinned stat block, or from an exact reserved ruling when
+// it has none. It is server-only.
+func (t MartialTarget) PhysicalSaves() (map[string]int, error) {
+	unknown := fmt.Errorf("its Strength and Dexterity saving throw modifiers are unknown")
+	block, err := t.statBlock()
+	if err != nil {
+		return nil, unknown
+	}
+	if block != nil {
+		strength, str := block.Abilities["str"]
+		dexterity, dex := block.Abilities["dex"]
+		if !str || !dex {
+			return nil, unknown
+		}
+		return map[string]int{"strength": strength.Save, "dexterity": dexterity.Save}, nil
+	}
+	var ruling struct {
+		Profile   string `json:"profile"`
+		Strength  *int   `json:"strength"`
+		Dexterity *int   `json:"dexterity"`
+	}
+	valid := func(n *int) bool { return n != nil && *n >= -5 && *n <= 30 }
+	if !exactFields(t.physicalRuling, "profile", "strength", "dexterity") || json.Unmarshal(t.physicalRuling, &ruling) != nil || ruling.Profile != physicalSaveProfile || !valid(ruling.Strength) || !valid(ruling.Dexterity) {
+		return nil, unknown
+	}
+	return map[string]int{"strength": *ruling.Strength, "dexterity": *ruling.Dexterity}, nil
+}
+
+// Sizes returns the player's and the target's sizes for a Grapple or Shove.
+// The player's comes from the target facts' "actor_size" or a Beast profile's
+// declared target size; a Human is Medium or Small, which no record states.
+// The target's comes from its "size" fact, or a stat block with only one size.
+// Missing or conflicting facts need a ruling.
+func (t MartialTarget) Sizes() (actor, target string, err error) {
+	clarify := fmt.Errorf("Clarify both creatures' sizes before a Grapple or Shove.")
+	var facts struct {
+		Size      string `json:"size"`
+		ActorSize string `json:"actor_size"`
+	}
+	if len(t.targetFacts) > 0 && json.Unmarshal(t.targetFacts, &facts) != nil {
+		return "", "", clarify
+	}
+	actor, target = facts.ActorSize, facts.Size
+	if t.Beast != nil && t.Beast.TargetSize != "" {
+		if actor != "" && actor != t.Beast.TargetSize {
+			return "", "", clarify
+		}
+		actor = t.Beast.TargetSize
+	}
+	block, err := t.statBlock()
+	if err != nil {
+		return "", "", clarify
+	}
+	if block != nil {
+		switch {
+		case target == "" && len(block.Sizes) == 1:
+			target = block.Sizes[0]
+		case !slices.Contains(block.Sizes, target):
+			return "", "", clarify
+		}
+	}
+	if _, err := srd521.UnarmedSizeAllows(actor, target); err != nil {
+		return "", "", err
+	}
+	return actor, target, nil
+}
+
+// ConditionImmunities are the target's stat block's.
+func (t MartialTarget) ConditionImmunities() []string {
+	if block, err := t.statBlock(); err == nil && block != nil {
+		return block.ConditionImmunities
+	}
+	return nil
+}
+
+// FreeHand returns the hand a new grapple would occupy, or why none is free.
+// Each equipped weapon and a Shield fill a hand, as does each grapple the
+// character already holds. An equipped item that may be held or worn needs a
+// ruling when it decides the answer.
+func FreeHand(held HeldObjects, grappling []string) (string, error) {
+	weapons, shield := 0, held.BuildShield
+	for _, item := range held.Drop {
+		if item.Shield {
+			shield = true
+		} else {
+			weapons++
+		}
+	}
+	occupied := weapons + len(grappling)
+	if shield {
+		occupied++
+	}
+	switch {
+	case occupied >= 2:
+		return "", fmt.Errorf("Both of your hands are occupied; a Grapple needs a free hand.")
+	case occupied+len(held.Unclassified) >= 2:
+		names := make([]string, len(held.Unclassified))
+		for i, item := range held.Unclassified {
+			names[i] = item.Name
+		}
+		return "", fmt.Errorf("Clarify whether %s is held: a Grapple needs a free hand.", joinNames(names))
+	}
+	if weapons == 0 && !slices.Contains(grappling, srd521.GrappleHandMain) {
+		return srd521.GrappleHandMain, nil
+	}
+	if !slices.Contains(grappling, srd521.GrappleHandOff) {
+		return srd521.GrappleHandOff, nil
+	}
+	return srd521.GrappleHandMain, nil
+}
+
+// GrapplingHands lists the hands the player's current grapples occupy.
+func GrapplingHands(encounter *combat.Encounter, player uuid.UUID) []string {
+	hands := []string{}
+	for _, actor := range encounter.Actors {
+		for _, i := range actor.Instances {
+			if i.Condition == srd521.ConditionGrappled && i.Creator == player.String() {
+				hands = append(hands, i.Hand)
+			}
+		}
+	}
+	return hands
+}
+
+// unarmedTargetReason says why the choice can't be made against target.
+func unarmedTargetReason(encounter *combat.Encounter, player uuid.UUID, target MartialTarget, option string) string {
+	if option == srd521.UnarmedDamage {
+		return ""
+	}
+	actorSize, targetSize, err := target.Sizes()
+	if err != nil {
+		return err.Error()
+	}
+	if ok, err := srd521.UnarmedSizeAllows(actorSize, targetSize); err != nil {
+		return err.Error()
+	} else if !ok {
+		return "This creature is more than one size larger than you."
+	}
+	if _, err := target.PhysicalSaves(); err != nil {
+		return "Clarify this creature's saving throws: " + err.Error() + "."
+	}
+	condition := map[string]string{srd521.UnarmedGrapple: srd521.ConditionGrappled, srd521.UnarmedShoveProne: "prone"}[option]
+	if condition != "" && slices.ContainsFunc(target.ConditionImmunities(), func(name string) bool { return strings.EqualFold(name, condition) }) {
+		return "This creature is immune to that condition."
+	}
+	var foe combat.EncounterActor
+	for _, actor := range encounter.Actors {
+		if actor.ID == target.ID {
+			foe = actor
+		}
+	}
+	switch {
+	case option == srd521.UnarmedGrapple && foe.HasFrom(srd521.ConditionGrappled, player.String()):
+		return "You already grapple this creature."
+	case option == srd521.UnarmedShoveProne && foe.Prone:
+		return "This creature is already Prone."
+	case option == srd521.UnarmedShovePush:
+		space := target.Space
+		if space.Move(combat.EncounterRetreat) != nil {
+			return "Clarify an unobstructed path before pushing."
+		}
+	}
+	return ""
+}
+
+// applyUnarmed previews one Unarmed Strike on the player's encounter turn. It
+// marks the targets the choice can't affect and rolls nothing.
+func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, result *StoredAction, encounter *combat.Encounter, intent ActionIntent, lock bool) error {
+	p := result.Preview
+	refuse := func(reason string) error {
+		p.Available, p.Reason = false, reason
+		return nil
+	}
+	if intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || !slices.Contains(srd521.UnarmedOptions, intent.EntryID) {
+		return refuse("Choose Unarmed Strike damage, Grapple or Shove.")
+	}
+	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	if err != nil {
+		return refuse("Action previews are unavailable for this character build.")
+	}
+	// Every option is an attack, so a charmer can't be targeted by any.
+	if _, _, err := encounter.PlayerAttack(); err != nil {
+		return refuse(err.Error())
+	}
+	dc := srd521.UnarmedDC(sheet)
+	p.Modifier = nil
+	p.SourceIDs = []string{srd521.UnarmedSource}
+	switch intent.EntryID {
+	case srd521.UnarmedDamage:
+		modifier := srd521.UnarmedModifier(sheet)
+		p.Modifier = &modifier
+		p.Options = []string{fmt.Sprintf("Unarmed Strike, damage: an attack roll; a hit deals %d Bludgeoning damage (1 + Strength).", srd521.UnarmedDamageAmount(sheet))}
+		if p.Options, p.SourceIDs, err = withAttackConditions(encounter, p.Options, p.SourceIDs); err != nil {
+			return refuse(err.Error())
+		}
+	case srd521.UnarmedGrapple:
+		held, err := ReadHeldObjects(ctx, database, campaign.ID, pc.ID, lock)
+		if err != nil {
+			return err
+		}
+		hand, err := FreeHand(held, GrapplingHands(encounter, pc.ID))
+		if err != nil {
+			return refuse(err.Error())
+		}
+		// A changed hand needs a new preview.
+		encoded, err := json.Marshal([]any{p.ExpectedRevision, held})
+		if err != nil {
+			return err
+		}
+		p.ExpectedRevision = fmt.Sprintf("hands-v1:%x", sha256.Sum256(encoded))
+		p.Options = []string{fmt.Sprintf("Unarmed Strike, Grapple: the target chooses a Strength or Dexterity saving throw against DC %d. On a failure it is Grappled by your %s hand; escaping is also DC %d.", dc, hand, dc)}
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/grappled")
+	case srd521.UnarmedShovePush:
+		p.Options = []string{fmt.Sprintf("Unarmed Strike, Shove: the target chooses a Strength or Dexterity saving throw against DC %d. On a failure you push it 5 feet away.", dc)}
+	case srd521.UnarmedShoveProne:
+		p.Options = []string{fmt.Sprintf("Unarmed Strike, Shove: the target chooses a Strength or Dexterity saving throw against DC %d. On a failure it has the Prone condition; it stands as its turn starts if its Speed allows.", dc)}
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/prone")
+	}
+	if srd521.IsMonkFixture(sheet) {
+		p.Options = append(p.Options, "Martial Arts is not implemented: this is the ordinary Unarmed Strike.")
+	}
+	cost := "attack-action"
+	if encounter.Budget.Attacks > 0 {
+		cost = "extra-attack"
+		p.Options = append(p.Options, "Extra Attack: this is the second attack of your Attack action.")
+	} else if sheet.AttacksPerAction() > 1 {
+		p.Options = append(p.Options, "Extra Attack: this Attack action makes two attacks.")
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/monk/extra-attack")
+	}
+	p.Costs = []ActionCost{{ResourceID: cost, Amount: 1}}
+	legal := []MartialTarget{}
+	for _, target := range result.Targets {
+		reason := unarmedTargetReason(encounter, pc.ID, target, intent.EntryID)
+		if reason == "" {
+			legal = append(legal, target)
+			continue
+		}
+		for i := range p.Targets {
+			if p.Targets[i].ID == target.ID {
+				p.Targets[i].UnavailableReason = reason
+			}
+		}
+	}
+	result.Targets = legal
+	if len(legal) == 0 {
+		for _, option := range p.Targets {
+			if option.UnavailableReason != "" {
+				return refuse(option.UnavailableReason)
+			}
+		}
+		return refuse("No legal target. Clarify unresolved scene facts or choose a target within reach.")
+	}
+	return nil
+}
+
+// applyDeflect previews the decision on an NPC hit that is waiting for the
+// player's Deflect Attacks Reaction. No damage has been applied.
+func applyDeflect(pc domain.PlayerCharacter, result *StoredAction, encounter *combat.Encounter, intent ActionIntent) {
+	p := result.Preview
+	refuse := func(reason string) { p.Available, p.Reason = false, reason }
+	trigger := encounter.Reaction.Pending
+	if intent.Kind != combat.EncounterDeflect && intent.Kind != combat.EncounterDecline {
+		refuse("Choose or decline the pending reaction before continuing.")
+		return
+	}
+	attack := trigger.Deflect.Attack
+	if intent.EntryID != "" || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || attack == nil || encounter.Active().Player || encounter.Active().ID != trigger.TargetID {
+		refuse("This reaction trigger is unavailable.")
+		return
+	}
+	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	if err != nil {
+		refuse("Action previews are unavailable for this character build.")
+		return
+	}
+	p.Modifier = nil
+	p.Targets = []ActionTarget{}
+	p.Costs = []ActionCost{}
+	p.CostStatus = "encounter"
+	p.SourceIDs = []string{"srd-5.2.1:content/monk/deflect-attacks", "srd-5.2.1:content/combat/reactions"}
+	hit := fmt.Sprintf("%s's %s hit you for %d %s damage, which is waiting.", encounter.Active().Name, attack.Weapon, attack.Damage, attack.DamageType)
+	if intent.Kind == combat.EncounterDecline {
+		p.Options = []string{hit + " Declining spends no Reaction; you take it and the creature's turn resumes."}
+		return
+	}
+	copy := *encounter
+	state := *encounter.Reaction
+	copy.Reaction = &state
+	if err := copy.SpendDeflect(); err != nil {
+		refuse(err.Error())
+		return
+	}
+	if !srd521.CanDeflect(sheet, attack) {
+		refuse("This attack cannot be deflected.")
+		return
+	}
+	p.Costs = []ActionCost{{ResourceID: "reaction", Amount: 1}}
+	p.Options = []string{fmt.Sprintf("%s Deflect Attacks reduces it by 1d10 %+d (Dexterity) %+d (Monk level), before any Resistance. Redirecting a hit reduced to 0 is not implemented.", hit, sheet.Abilities["dexterity"].Modifier.Value, sheet.MonkLevel)}
+}

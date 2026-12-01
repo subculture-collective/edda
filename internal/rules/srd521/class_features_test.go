@@ -173,7 +173,8 @@ func TestDangerSenseAdvantageOnDexteritySaves(t *testing.T) {
 		{"never a third die", barbarian, Check{Kind: SavingThrow, Ability: "dexterity", Advantage: true, Conditions: ready}, zeroFaces{4, 17}, "advantage", 19, true},
 		{"disadvantage cancels it", barbarian, Check{Kind: SavingThrow, Ability: "dexterity", Disadvantage: true, Conditions: ready}, zeroFaces{9}, "ordinary", 11, true},
 		{"incapacitated", barbarian, Check{Kind: SavingThrow, Ability: "dexterity", Conditions: &Conditions{Incapacitated: true}}, zeroFaces{9}, "ordinary", 11, false},
-		{"unconscious", barbarian, Check{Kind: SavingThrow, Ability: "dexterity", Conditions: &Conditions{Prone: true, Unconscious: true}}, zeroFaces{9}, "ordinary", 11, false},
+		// Unconscious fails a Dexterity save without a die.
+		{"unconscious", barbarian, Check{Kind: SavingThrow, Ability: "dexterity", Conditions: &Conditions{Prone: true, Unconscious: true}}, zeroFaces{}, "ordinary", 0, false},
 		{"unknown conditions", barbarian, Check{Kind: SavingThrow, Ability: "dexterity"}, zeroFaces{9}, "ordinary", 11, false},
 		{"another save", barbarian, Check{Kind: SavingThrow, Ability: "constitution", Conditions: ready}, zeroFaces{9}, "ordinary", 13, false},
 		{"a Dexterity check", barbarian, Check{Kind: AbilityCheck, Ability: "dexterity", Conditions: ready}, zeroFaces{9}, "ordinary", 11, false},

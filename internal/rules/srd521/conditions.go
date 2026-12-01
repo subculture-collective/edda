@@ -80,7 +80,8 @@ type ConditionEffects struct {
 	// Advantage, Strength and Dexterity saves fail, a hit from within 5 feet
 	// is a Critical Hit, and it is unaware of its surroundings. Paralyzed has
 	// the same Speed, Advantage, save and Critical Hit effects; Stunned the
-	// Advantage and save effects; Grappled sets Speed 0.
+	// Advantage and save effects; Grappled sets Speed 0; Restrained sets Speed
+	// 0 and gives attacks against it Advantage.
 	DropsHeldObjects   bool     `json:"drops_held_objects,omitempty"`
 	SpeedZero          bool     `json:"speed_zero,omitempty"`
 	AttackedAdvantage  bool     `json:"attacked_with_advantage,omitempty"`
@@ -97,18 +98,20 @@ func (c Conditions) Effects() ConditionEffects {
 		e.NoActions, e.NoSpeech, e.InitiativeDisadvantage = true, true, true
 		e.SourceIDs = append(e.SourceIDs, prefix+"rules-glossary/incapacitated")
 	}
-	paralyzed, stunned := c.Has(ConditionParalyzed), c.Has(ConditionStunned)
-	if c.Unconscious || paralyzed || c.Has(ConditionGrappled) {
+	paralyzed, stunned, restrained := c.Has(ConditionParalyzed), c.Has(ConditionStunned), c.Has(ConditionRestrained)
+	if c.Unconscious || paralyzed || restrained || c.Has(ConditionGrappled) {
 		e.SpeedZero = true
 	}
-	if c.Unconscious || paralyzed || stunned {
+	if c.Unconscious || paralyzed || stunned || restrained {
 		e.AttackedAdvantage = true
+	}
+	if c.Unconscious || paralyzed || stunned {
 		e.AutoFailSaves = []string{"strength", "dexterity"}
 	}
 	if c.Unconscious || paralyzed {
 		e.CriticalWithinFeet = 5
 	}
-	for _, name := range []string{ConditionParalyzed, ConditionStunned, ConditionGrappled} {
+	for _, name := range []string{ConditionParalyzed, ConditionStunned, ConditionGrappled, ConditionRestrained} {
 		if c.Has(name) {
 			e.SourceIDs = append(e.SourceIDs, prefix+"rules-glossary/"+name)
 		}
@@ -130,6 +133,32 @@ func (c Conditions) AutoFailsSave(ability string) bool {
 	return false
 }
 
+// AutoFailCondition names the condition that fails a saving throw with ability
+// without a roll, or "".
+func (c Conditions) AutoFailCondition(ability string) string {
+	switch {
+	case !c.AutoFailsSave(ability):
+		return ""
+	case c.Unconscious:
+		return "Unconscious"
+	case c.Has(ConditionParalyzed):
+		return "Paralyzed"
+	}
+	return "Stunned"
+}
+
+// RestrainedSave is the Disadvantage Restrained gives a Dexterity saving throw.
+const RestrainedSave = "Restrained"
+
+// SaveDisadvantage names why a saving throw with ability has Disadvantage from
+// conditions, or "". It never makes the save fail by itself.
+func (c Conditions) SaveDisadvantage(ability string) string {
+	if ability == "dexterity" && c.Has(ConditionRestrained) {
+		return RestrainedSave
+	}
+	return ""
+}
+
 // UnavailableReason names why an incapacitated actor cannot take a choice, or
 // returns "" when c does not restrict it. move reports a choice that only
 // spends movement; it stays open while Incapacitated but not at Speed 0.
@@ -137,7 +166,7 @@ func (c Conditions) UnavailableReason(move bool) string {
 	switch {
 	case c.Unconscious:
 		return "You are Unconscious: you can't act, move or speak."
-	case c.Incapacitated && !move:
+	case c.IsIncapacitated() && !move:
 		return "You are Incapacitated: you can't take actions, Bonus Actions or Reactions, or speak."
 	}
 	return ""

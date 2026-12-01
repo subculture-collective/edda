@@ -16,12 +16,7 @@ import (
 // playerArmorClass derives the player character's current Armor Class from what
 // the transaction has saved, including Shield of Faith.
 func playerArmorClass(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID) (int, error) {
-	var level, hp, maxHP, xp int
-	var stats []byte
-	if err := tx.QueryRow(ctx, `SELECT stats,level,hp,max_hp,experience FROM player_characters WHERE id=$1 AND campaign_id=$2`, actorID, campaignID).Scan(&stats, &level, &hp, &maxHP, &xp); err != nil {
-		return 0, err
-	}
-	sheet, err := srd521.Project(stats, level, hp, maxHP, xp)
+	sheet, err := playerSheet(ctx, tx, campaignID, actorID)
 	if err != nil {
 		return 0, err
 	}
@@ -35,11 +30,29 @@ func playerArmorClass(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.U
 	return sheet.Defenses["armor-class"].Value, nil
 }
 
+// playerSheet projects the player character from what the transaction has saved.
+func playerSheet(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID) (*srd521.CharacterSheet, error) {
+	var level, hp, maxHP, xp int
+	var stats []byte
+	if err := tx.QueryRow(ctx, `SELECT stats,level,hp,max_hp,experience FROM player_characters WHERE id=$1 AND campaign_id=$2`, actorID, campaignID).Scan(&stats, &level, &hp, &maxHP, &xp); err != nil {
+		return nil, err
+	}
+	return srd521.Project(stats, level, hp, maxHP, xp)
+}
+
+// npcResume is the pending hit an NPC's action continues from, after the
+// player's Deflect Attacks decision.
+type npcResume struct {
+	attack *srd521.AttackReceipt
+	index  int
+}
+
 // resolveEncounterNPC runs the fixture's NPC turn under the confirmation
 // transaction. Both HP effects and dice receipts commit with the turn cursor.
 // It appends to effectsAfter, for each effect it returns, the number (from 1)
-// of the attack that caused it.
-func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, dice srd521.Dice, effectsAfter *[]int, emanation *emanationRun) ([]*srd521.AttackReceipt, []*srd521.EffectReceipt, error) {
+// of the attack that caused it. A hit the player can deflect suspends the
+// action before its damage; resume continues it from that hit.
+func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, dice srd521.Dice, effectsAfter *[]int, emanation *emanationRun, resume *npcResume) ([]*srd521.AttackReceipt, []*srd521.EffectReceipt, error) {
 	receipts := []*srd521.AttackReceipt{}
 	effects := []*srd521.EffectReceipt{}
 	if encounter.Status != "active" || encounter.Active().Player || encounter.Reaction.Pending != nil {
@@ -64,7 +77,9 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	})
 	defer encounter.OnApproachStep(nil)
 	var bandit *srd521.BanditProfile
-	if encounter.Bandit != nil {
+	// A resumed action has already moved and spent its Action.
+	if resume != nil {
+	} else if encounter.Bandit != nil {
 		// Beyond Light Crossbow range the Bandit walks first; it then uses the
 		// weapon legal at the distance, or takes its turn without attacking.
 		var err error
@@ -99,9 +114,15 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		return receipts, effects, emanation.endTurn(ctx, encounter)
 	}
 	npc := encounter.Active()
-	// One Action covers the whole configured action, including Multiattack.
-	if err := encounter.Spend(npc.ID, srd521.MartialAttack); err != nil {
-		return nil, nil, err
+	if resume == nil {
+		// An Incapacitated creature takes no Action.
+		if npc.IsIncapacitated() {
+			return receipts, effects, emanation.endTurn(ctx, encounter)
+		}
+		// One Action covers the whole configured action, including Multiattack.
+		if err := encounter.Spend(npc.ID, srd521.MartialAttack); err != nil {
+			return nil, nil, err
+		}
 	}
 	var player *combat.EncounterActor
 	for i := range encounter.Actors {
@@ -127,59 +148,79 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	if encounter.NPCCharmed() {
 		return receipts, effects, emanation.endTurn(ctx, encounter)
 	}
-	for i, id := range attacks {
+	first := 0
+	if resume != nil {
+		first = resume.index
+	}
+	for i := first; i < len(attacks); i++ {
+		id := attacks[i]
 		// A defeated target ends the sequence; later attacks are not rolled.
 		if encounter.Status != "active" {
 			break
 		}
-		// The player's conditions and AC are read again for each attack: an
-		// earlier Multiattack hit may have dropped it to 0 HP and Unconscious,
-		// with its Shield, or ended Shield of Faith.
-		target, err := encounter.IncomingAttack()
-		if err != nil {
-			return nil, nil, ErrActionRefresh
-		}
-		ac, err := playerArmorClass(ctx, tx, campaignID, player.ID)
-		if err != nil {
-			return nil, nil, err
-		}
-		ac += encounter.Space.CoverBonus()
-		if target.AttackerBless, err = rollBlessCast(ctx, tx, campaignID, npc.ID, encounter); err != nil {
-			return nil, nil, err
-		}
-		// A Sap hit gives only the NPC's next attack roll Disadvantage.
-		if sap := encounter.TakeSap(npc.ID); sap != "" {
-			target.Disadvantage = append(target.Disadvantage, sap)
-		}
 		var attack *srd521.AttackReceipt
-		switch {
-		case encounter.Bandit != nil:
-			attack, err = srd521.ResolveBanditAttackAgainst(*bandit, ac, target, dice)
-		case encounter.Beast != nil:
-			var advantage []string
-			advantage, err = encounter.BeastAdvantage()
+		if resume != nil && i == resume.index {
+			attack = resume.attack
+		} else {
+			// The player's conditions and AC are read again for each attack: an
+			// earlier Multiattack hit may have dropped it to 0 HP and Unconscious,
+			// with its Shield, or ended Shield of Faith.
+			target, err := encounter.IncomingAttack()
 			if err != nil {
 				return nil, nil, ErrActionRefresh
 			}
-			attack, err = srd521.ResolveBeastAttack(*encounter.Beast, srd521.BeastAttack{ActionID: id, ArmorClass: ac, Advantage: advantage, Disadvantage: target.Disadvantage, TargetProne: player.Prone, CriticalOnHit: target.CriticalOnHit, AttackerBless: target.AttackerBless}, dice)
-		default:
-			attack, err = srd521.ResolveFixtureUnarmedAgainst(ac, target, dice)
-		}
-		if err != nil {
-			return nil, nil, err
-		}
-		attack.TargetID = player.ID.String()
-		attack.Target = player.Name
-		for _, reason := range attack.Disadvantage {
-			switch reason {
-			case srd521.SapDisadvantage:
-				attack.SourceIDs = append(attack.SourceIDs, srd521.SapSource)
-			case combat.DodgeDisadvantage:
-				attack.SourceIDs = append(attack.SourceIDs, combat.DodgeSource)
+			ac, err := playerArmorClass(ctx, tx, campaignID, player.ID)
+			if err != nil {
+				return nil, nil, err
 			}
-		}
-		if attack.Condition == "prone-applied" {
-			player.Prone = true
+			ac += encounter.Space.CoverBonus()
+			if target.AttackerBless, err = rollBlessCast(ctx, tx, campaignID, npc.ID, encounter); err != nil {
+				return nil, nil, err
+			}
+			// A Sap hit gives only the NPC's next attack roll Disadvantage.
+			if sap := encounter.TakeSap(npc.ID); sap != "" {
+				target.Disadvantage = append(target.Disadvantage, sap)
+			}
+			switch {
+			case encounter.Bandit != nil:
+				attack, err = srd521.ResolveBanditAttackAgainst(*bandit, ac, target, dice)
+			case encounter.Beast != nil:
+				var advantage []string
+				advantage, err = encounter.BeastAdvantage()
+				if err != nil {
+					return nil, nil, ErrActionRefresh
+				}
+				attack, err = srd521.ResolveBeastAttack(*encounter.Beast, srd521.BeastAttack{ActionID: id, ArmorClass: ac, Advantage: advantage, Disadvantage: target.Disadvantage, TargetProne: player.Prone, CriticalOnHit: target.CriticalOnHit, AttackerBless: target.AttackerBless}, dice)
+			default:
+				attack, err = srd521.ResolveFixtureUnarmedAgainst(ac, target, dice)
+			}
+			if err != nil {
+				return nil, nil, err
+			}
+			attack.TargetID = player.ID.String()
+			attack.Target = player.Name
+			for _, reason := range attack.Disadvantage {
+				switch reason {
+				case srd521.SapDisadvantage:
+					attack.SourceIDs = append(attack.SourceIDs, srd521.SapSource)
+				case combat.DodgeDisadvantage:
+					attack.SourceIDs = append(attack.SourceIDs, combat.DodgeSource)
+				}
+			}
+			if attack.Condition == "prone-applied" {
+				player.Prone = true
+			}
+			if encounter.Reaction.Available && !player.IsIncapacitated() {
+				sheet, err := playerSheet(ctx, tx, campaignID, player.ID)
+				if err != nil {
+					return nil, nil, err
+				}
+				if srd521.CanDeflect(sheet, attack) {
+					encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: npc.ID, SpaceRevision: encounter.Space.Revision, Deflect: &combat.DeflectTrigger{Attack: attack, Index: i}}
+					emanation.recordSpeed(encounter)
+					return receipts, effects, nil
+				}
+			}
 		}
 		// Each NPC attack is one damage source, so Multiattack saves per attack
 		// and each hit at 0 HP is its own Death Saving Throw failure.
@@ -189,7 +230,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		}
 		effects = append(effects, damage.Concentration...)
 		for range damage.Concentration {
-			*effectsAfter = append(*effectsAfter, i+1)
+			*effectsAfter = append(*effectsAfter, len(receipts)+1)
 		}
 		attack.Damage, attack.Resistance = damage.Taken, damage.Resistance
 		attack.ZeroHP = damage.ZeroHP
@@ -201,7 +242,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			}
 		}
 	}
-	if encounter.Status == "active" && encounter.NPCTactic == "withdraw" && encounter.Space.Cover == "none" && *encounter.Space.DistanceFeet == 5 {
+	if encounter.Status == "active" && encounter.NPCTactic == "withdraw" && !npc.Effects().SpeedZero && encounter.Space.Cover == "none" && *encounter.Space.DistanceFeet == 5 {
 		// A voluntary step from five to ten feet is this fixture's one supported
 		// opportunity trigger. Suspend BEFORE movement, after the NPC's attack.
 		var weapon uuid.UUID
@@ -240,6 +281,9 @@ func npcTurnNarrative(attacks []*srd521.AttackReceipt, effects []*srd521.EffectR
 			narrative += " " + attack.Target + " is already Prone."
 		case "size-exempt":
 			narrative += " " + attack.Target + " is too large to be knocked Prone."
+		}
+		if d := attack.Deflect; d != nil {
+			narrative += fmt.Sprintf(" Deflect Attacks reduced %d to %d.", d.DamageBefore, d.DamageAfter)
 		}
 		narrative += srd521.ResistanceNote(attack.Resistance)
 		if attack.ZeroHP != nil {
