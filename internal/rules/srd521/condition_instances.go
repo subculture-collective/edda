@@ -420,6 +420,8 @@ var endingEffects = map[string][]string{
 	// Greater Restoration also ends Petrified, which Edda can't hold yet.
 	prefix + "spells/greater-restoration": {ConditionCharmed},
 	prefix + "spells/lesser-restoration":  {ConditionBlinded, ConditionDeafened, ConditionParalyzed, ConditionPoisoned},
+	// Self-Restoration ends one of these on the Monk, never on another creature.
+	selfRestorationSource: {ConditionCharmed, ConditionFrightened, ConditionPoisoned},
 }
 
 // ConditionEndReceipt records which instances a trusted effect ended.

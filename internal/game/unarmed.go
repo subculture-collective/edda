@@ -208,12 +208,30 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		p.Available, p.Reason = false, reason
 		return nil
 	}
-	if intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || !slices.Contains(srd521.UnarmedOptions, intent.EntryID) {
+	martialArts, force, damage := srd521.UnarmedDamageChoice(intent.EntryID)
+	if intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || !slices.Contains(srd521.UnarmedOptions, intent.EntryID) && !damage {
 		return refuse("Choose Unarmed Strike damage, Grapple or Shove.")
 	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil {
 		return refuse("Action previews are unavailable for this character build.")
+	}
+	if martialArts && !srd521.HasFeature(sheet, srd521.FeatureMartialArts) {
+		return refuse("Martial Arts needs a Monk with no armor and no Shield.")
+	}
+	if force && !srd521.HasFeature(sheet, srd521.FeatureEmpoweredStrikes) {
+		return refuse("Empowered Strikes needs Monk level 6.")
+	}
+	if martialArts {
+		// Martial Arts works with an unarmed strike or only Monk weapons. No
+		// equipped weapon's Monk eligibility is recorded, so any one blocks it.
+		held, err := ReadHeldObjects(ctx, database, campaign.ID, pc.ID, lock)
+		if err != nil {
+			return err
+		}
+		if slices.ContainsFunc(held.Drop, func(item HeldItem) bool { return !item.Shield }) {
+			return refuse("Martial Arts needs an unarmed strike or only Monk weapons; clarify the equipped weapon.")
+		}
 	}
 	// Every option is an attack, so a charmer can't be targeted by any.
 	if _, _, err := encounter.PlayerAttack(); err != nil {
@@ -222,13 +240,23 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	dc := srd521.UnarmedDC(sheet)
 	p.Modifier = nil
 	p.SourceIDs = []string{srd521.UnarmedSource}
-	switch intent.EntryID {
-	case srd521.UnarmedDamage, srd521.UnarmedRecklessDamage:
+	switch {
+	case damage:
 		modifier := srd521.UnarmedModifier(sheet)
 		p.Modifier = &modifier
-		p.Options = []string{fmt.Sprintf("Unarmed Strike, damage: an attack roll; a hit deals %d Bludgeoning damage (1 + Strength).", srd521.UnarmedDamageAmount(sheet))}
+		kind := "Bludgeoning"
+		if force {
+			kind = "Force"
+			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/monk/empowered-strikes")
+		}
+		if martialArts {
+			p.Options = []string{fmt.Sprintf("Unarmed Strike, Martial Arts: an attack roll; a hit deals 1d%d %+d (Strength) %s damage, and a Critical Hit rolls the die twice.", srd521.MartialArtsDie(sheet.MonkLevel), sheet.Abilities["strength"].Modifier.Value, kind)}
+			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/monk/martial-arts")
+		} else {
+			p.Options = []string{fmt.Sprintf("Unarmed Strike, damage: an attack roll; a hit deals %d %s damage (1 + Strength).", srd521.UnarmedDamageAmount(sheet), kind)}
+		}
 		if bonus := srd521.RageDamage(sheet); bonus > 0 && encounter.RageOf(pc.ID) != nil {
-			p.Options[0] = fmt.Sprintf("Unarmed Strike, damage: an attack roll; a hit deals %d Bludgeoning damage (1 + Strength + %d Rage Damage).", srd521.UnarmedDamageAmount(sheet)+bonus, bonus)
+			p.Options[0] += fmt.Sprintf(" Rage Damage adds %d.", bonus)
 			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/barbarian/rage")
 		}
 		attacker := encounter
@@ -244,7 +272,7 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		if p.Options, p.SourceIDs, err = withAttackConditions(attacker, p.Options, p.SourceIDs); err != nil {
 			return refuse(err.Error())
 		}
-	case srd521.UnarmedGrapple:
+	case intent.EntryID == srd521.UnarmedGrapple:
 		held, err := ReadHeldObjects(ctx, database, campaign.ID, pc.ID, lock)
 		if err != nil {
 			return err
@@ -261,14 +289,14 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		p.ExpectedRevision = fmt.Sprintf("hands-v1:%x", sha256.Sum256(encoded))
 		p.Options = []string{fmt.Sprintf("Unarmed Strike, Grapple: the target chooses a Strength or Dexterity saving throw against DC %d. On a failure it is Grappled by your %s hand; escaping is also DC %d.", dc, hand, dc)}
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/grappled")
-	case srd521.UnarmedShovePush:
+	case intent.EntryID == srd521.UnarmedShovePush:
 		p.Options = []string{fmt.Sprintf("Unarmed Strike, Shove: the target chooses a Strength or Dexterity saving throw against DC %d. On a failure you push it 5 feet away.", dc)}
-	case srd521.UnarmedShoveProne:
+	case intent.EntryID == srd521.UnarmedShoveProne:
 		p.Options = []string{fmt.Sprintf("Unarmed Strike, Shove: the target chooses a Strength or Dexterity saving throw against DC %d. On a failure it has the Prone condition; it stands as its turn starts if its Speed allows.", dc)}
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/prone")
 	}
-	if srd521.IsMonkFixture(sheet) {
-		p.Options = append(p.Options, "Martial Arts is not implemented: this is the ordinary Unarmed Strike.")
+	if srd521.IsMonkFixture(sheet) && !srd521.HasFeature(sheet, srd521.FeatureMartialArts) {
+		p.Options = append(p.Options, "Martial Arts is withheld while you wear armor or carry a Shield: this is the ordinary Unarmed Strike.")
 	}
 	cost := "attack-action"
 	if encounter.Budget.Attacks > 0 {

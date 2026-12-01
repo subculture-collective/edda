@@ -366,10 +366,25 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			}
 		}
 		if request.Intent.Kind == combat.EncounterEndTurn {
+			narrative = "Player turn ended."
+			if request.Intent.EntryID != "" {
+				// Self-Restoration happens as the Monk's own turn ends, before
+				// the next creature acts.
+				active := encounter.Active()
+				if !active.Player || active.ID != pc.ID {
+					return nil, ErrActionRefresh
+				}
+				restored, err := srd521.ResolveSelfRestoration(sheet, active.Conditions, request.Intent.EntryID)
+				if err != nil {
+					return nil, ErrActionRefresh
+				}
+				active.Conditions = restored.After
+				receipt, label = restored, "Self-Restoration"
+				narrative = fmt.Sprintf("Self-Restoration: you remove the %s condition from yourself. Player turn ended.", request.Intent.EntryID)
+			}
 			if err := emanation.endTurn(ctx, encounter); err != nil {
 				return nil, err
 			}
-			narrative = "Player turn ended."
 		}
 	} else if request.Intent.Kind == combat.EncounterRage {
 		rage, err := resolveRage(ctx, tx, campaignID, pc, sheet, encounter, request.ActionID, request.Intent.EntryID)

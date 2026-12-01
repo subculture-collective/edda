@@ -680,13 +680,27 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 
 	case srd521.EndConcentration, srd521.SpellCast, srd521.ConsumableUse:
 	case combat.EncounterMove, combat.EncounterDash, combat.EncounterDodge, combat.EncounterEndTurn, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline:
-		if intent.EntryID != "" || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
+		restoring := intent.Kind == combat.EncounterEndTurn && intent.EntryID != ""
+		if intent.EntryID != "" && !restoring || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
 			return unavailable("Choose a supported encounter action.")
 		}
 		p.Modifier = nil
 		p.Targets = []ActionTarget{}
 		p.Costs = []ActionCost{}
 		p.Options = []string{"End turn resolves the NPC turn through saved dice mechanics."}
+		if restoring {
+			// The entry names the one condition Self-Restoration removes from
+			// the Monk as the turn ends. Declining to name one ends the turn alone.
+			sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+			if err != nil {
+				return unavailable("Action previews are unavailable for this character build.")
+			}
+			if _, err := srd521.ResolveSelfRestoration(sheet, encounter.Active().Conditions, intent.EntryID); err != nil {
+				return unavailable("Self-Restoration needs a Monk of level 10 who has that condition.")
+			}
+			p.Options = append(p.Options, fmt.Sprintf("Self-Restoration: as your turn ends, you remove the %s condition from yourself. It removes no other condition and affects no other creature.", intent.EntryID))
+			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/monk/self-restoration", "srd-5.2.1:content/rules-glossary/"+intent.EntryID)
+		}
 		if intent.Kind == combat.EncounterMove || intent.Kind == combat.EncounterApproach || intent.Kind == combat.EncounterRetreat {
 			p.Costs = []ActionCost{{ResourceID: "movement-feet", Amount: encounter.MoveCost()}}
 			p.Options = []string{"Spend 5 feet of movement without changing distance."}

@@ -25,7 +25,8 @@ var UnarmedOptions = []string{UnarmedDamage, UnarmedRecklessDamage, UnarmedGrapp
 
 // UnarmedAttackRoll reports an option that makes an attack roll.
 func UnarmedAttackRoll(option string) bool {
-	return option == UnarmedDamage || option == UnarmedRecklessDamage
+	_, _, damage := UnarmedDamageChoice(option)
+	return damage
 }
 
 // UnarmedModifier is the attack bonus: Strength plus the Proficiency Bonus.
@@ -41,15 +42,6 @@ func UnarmedDC(sheet *CharacterSheet) int { return 8 + UnarmedModifier(sheet).Va
 // UnarmedDamageAmount is 1 plus the Strength modifier, never below 0.
 func UnarmedDamageAmount(sheet *CharacterSheet) int {
 	return max(0, 1+sheet.Abilities["strength"].Modifier.Value)
-}
-
-// ResolveUnarmedDamage rolls the damage option's attack. A Critical Hit adds
-// nothing: the strike has no damage dice to double.
-func ResolveUnarmedDamage(sheet *CharacterSheet, armorClass int, facts IncomingAttack, dice Dice) (*AttackReceipt, error) {
-	if sheet == nil || sheet.RulesVersion != "srd-5.2.1" || armorClass < 1 || dice == nil {
-		return nil, fmt.Errorf("supported sheet, target and dice required")
-	}
-	return resolveAttackRoll(sheet.RulesVersion, "Unarmed Strike", UnarmedModifier(sheet), 1+sheet.Abilities["strength"].Modifier.Value, 0, "bludgeoning", armorClass, facts, dice)
 }
 
 // UnarmedSizeAllows reports a target no more than one size larger than the
