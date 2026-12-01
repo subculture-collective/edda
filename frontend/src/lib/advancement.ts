@@ -1,7 +1,7 @@
 import type { CharacterSheetProjection } from '../api/types';
 
 // The Hit Die and fixed Hit Points each advancing class uses.
-const hitDice: Record<string, [die: number, fixed: number]> = { fighter: [10, 6], barbarian: [12, 7], bard: [8, 5], cleric: [8, 5], druid: [8, 5], monk: [8, 5] };
+const hitDice: Record<string, [die: number, fixed: number]> = { fighter: [10, 6], barbarian: [12, 7], bard: [8, 5], cleric: [8, 5], druid: [8, 5], monk: [8, 5], sorcerer: [6, 4] };
 
 const capitalized = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
 

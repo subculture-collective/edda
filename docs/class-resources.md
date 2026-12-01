@@ -99,9 +99,10 @@ count. The level-two Human Soldier Fighter keeps its [own path](action-surge.md)
 ## Extra Attack (#741)
 
 An Attack action on the player's own turn makes 2 attacks from Fighter level 5, 3
-from 11 and 4 from 20. Edda has no multiclass character, so no two Extra Attack
-sources meet; `AttacksPerAction` still takes the largest total, never the sum,
-so the Monk's Extra Attack and the Fighter's would not stack. An Opportunity
+from 11 and 4 from 20. `AttacksPerAction` takes the largest total, never the
+sum, so the Monk's Extra Attack and the Fighter's do not stack. The isolated
+[multiclass fixture](character-advancement.md#multiclass-entry-431-509-555-636-822-1219)
+lists Extra Attack once but plays no attack. An Opportunity
 Attack and a Reaction are single attacks. The fixtures can only Unarmed Strike,
 so the count shows on that action.
 

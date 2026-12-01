@@ -12,6 +12,8 @@ type Advancement struct {
 	Die    int    `json:"die"`
 	HPGain int    `json:"hp_gain"`
 	Level  int    `json:"level,omitempty"`
+	// Entered is the class a multiclass fixture entered at its level 1.
+	Entered string `json:"entered,omitempty"`
 }
 
 // AdvancementReceipt is saved with the action so a retry cannot reroll HP.
@@ -33,25 +35,30 @@ func (r *AdvancementReceipt) Label() string {
 	if label, ok := featureClassLabels[r.Class]; ok {
 		class = label
 	}
+	if r.Entered != "" {
+		return fmt.Sprintf("%s level 1 (character level %d)", class, r.LevelAfter)
+	}
 	return fmt.Sprintf("%s level %d", class, r.LevelAfter)
 }
 
 // LevelTransition is one supported advancement: the class, the level it
 // leaves, the Hit Die, and the fixed Hit Points (die / 2 + 1; PDF p. 23).
 // Legacy marks the original Fighter 1 to 2, whose saved choice has no level.
+// Entry marks a multiclass fixture entering Class at its level 1; From is
+// then the character level.
 type LevelTransition struct {
 	Class, Label     string
 	From, Die, Fixed int
 	sources          []string
-	Legacy           bool
+	Legacy, Entry    bool
 }
 
 // XP returns the Experience Points the next level needs (PDF p. 23).
 func (t LevelTransition) XP() int { return clericLevelXP[t.From+1] }
 
 var (
-	fighterTransition   = LevelTransition{"fighter", "Fighter", 1, 10, 6, []string{prefix + "character/level-advancement", prefix + "fighter/action-surge", prefix + "fighter/tactical-mind"}, true}
-	barbarianTransition = LevelTransition{"barbarian", "Barbarian", 4, 12, 7, []string{prefix + "character/level-advancement", prefix + "barbarian/core-traits", fastMovementSource}, false}
+	fighterTransition   = LevelTransition{"fighter", "Fighter", 1, 10, 6, []string{prefix + "character/level-advancement", prefix + "fighter/action-surge", prefix + "fighter/tactical-mind"}, true, false}
+	barbarianTransition = LevelTransition{"barbarian", "Barbarian", 4, 12, 7, []string{prefix + "character/level-advancement", prefix + "barbarian/core-traits", fastMovementSource}, false, false}
 )
 
 // classHitDice is each advancing class's Hit Die and fixed Hit Points: the
@@ -70,7 +77,14 @@ func ProficiencyBonus(level int) int { return 2 + (level-1)/4 }
 // fixture at level 4, or an isolated Fighter, Bard, Cleric, Druid or Monk
 // feature fixture below level 20. Earned XP is checked by Advance.
 func SupportedTransition(b *Build, sheet *CharacterSheet, level int) (LevelTransition, bool) {
-	if b == nil || sheet == nil || b.Advancement != nil {
+	if b == nil || sheet == nil {
+		return LevelTransition{}, false
+	}
+	if b.Multiclass != nil {
+		t, err := multiclassTransition(b, sheet, level)
+		return t, err == nil
+	}
+	if b.Advancement != nil {
 		return LevelTransition{}, false
 	}
 	if b.Class == "fighter" && level == 1 && sheet.Spellcasting == nil && !IsClassFixture(sheet) && !IsClassFeatureFixture(sheet) {
@@ -82,7 +96,7 @@ func SupportedTransition(b *Build, sheet *CharacterSheet, level int) (LevelTrans
 	hd, ok := classHitDice[b.Class]
 	fixture := (b.Class == "monk" && b.Monk != nil && b.Features == nil) || (b.Class != "monk" && b.Features != nil && b.Monk == nil)
 	if ok && fixture && IsClassFeatureFixture(sheet) && sheet.Scope == fmt.Sprintf("%s-%d%s", b.Class, level, featureScopeSuffix) && level >= 1 && level < 20 {
-		return LevelTransition{b.Class, featureClassLabels[b.Class], level, hd[0], hd[1], []string{prefix + "character/level-advancement", prefix + b.Class + "/core-traits"}, false}, true
+		return LevelTransition{b.Class, featureClassLabels[b.Class], level, hd[0], hd[1], []string{prefix + "character/level-advancement", prefix + b.Class + "/core-traits"}, false, false}, true
 	}
 	return LevelTransition{}, false
 }
@@ -112,6 +126,9 @@ func Advance(b *Build, sheet *CharacterSheet, level int, choice string, dice Dic
 		class = ""
 	} else {
 		a.Level = level + 1
+	}
+	if t.Entry {
+		a.Entered = t.Class
 	}
 	b.Advancement = a
 	b.HitDice++

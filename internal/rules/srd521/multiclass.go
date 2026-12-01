@@ -1,0 +1,513 @@
+package srd521
+
+import (
+	"bytes"
+	_ "embed"
+	"fmt"
+	"slices"
+	"strings"
+	"sync"
+)
+
+// Multiclassing (SRD 5.2.1 PDF pp. 24-26; adapted, see Attribution). The
+// isolated multiclass fixture is an explicitly entitled character with levels
+// in one or more classes and one named class it may enter next. Entering it is
+// the shared advance-level transition (advancement.go) into that class's
+// level 1. The fixture derives Proficiency Bonus and XP from the total level,
+// mixed Hit Dice, Hit Points with each class's die, the reduced proficiencies
+// of a later class, each class's features at its own class level, Extra Attack
+// and Unarmored Defense once, and spell slots from the multiclass table. It
+// plays no feature, spell or slot, and nothing grants production admission.
+
+//go:embed testdata/character-multiclass.json
+var multiclassCatalogueJSON []byte
+
+// multiclassRules is #320's catalogue: primary abilities, the later-class
+// proficiency subsets, the slot terms and the multiclass slot table.
+var multiclassRules = sync.OnceValues(func() (MulticlassCatalogue, error) {
+	return DecodeMulticlassCatalogue(bytes.NewReader(multiclassCatalogueJSON))
+})
+
+const (
+	// MulticlassProfile names the only stored builds that are the fixture.
+	MulticlassProfile   = "multiclass-isolated-v1"
+	multiclassSource    = prefix + "character/multiclassing"
+	multiclassScopeHead = "multiclass-"
+	multiclassScopeTail = "-isolated-fixture"
+)
+
+// MulticlassFixture is the isolated entitlement. Classes lists each class and
+// its level, the first class first; Enter is the one class it may enter.
+// UnarmoredDefense chooses the Barbarian or Monk formula when it has both.
+type MulticlassFixture struct {
+	Profile          string          `json:"profile"`
+	Entitled         bool            `json:"isolated_entitlement"`
+	Classes          []ClassLevel    `json:"classes"`
+	Enter            MulticlassEntry `json:"enter"`
+	UnarmoredDefense string          `json:"unarmored_defense,omitempty"`
+}
+
+// ClassLevel is one class and the character's level in it.
+type ClassLevel struct {
+	Class string `json:"class"`
+	Level int    `json:"level"`
+}
+
+// MulticlassEntry is the class the fixture may enter. A Bard entry names its
+// one skill and one Musical Instrument (PDF p. 31).
+type MulticlassEntry struct {
+	Class      string `json:"class"`
+	Skill      string `json:"skill,omitempty"`
+	Instrument string `json:"instrument,omitempty"`
+}
+
+// multiclassClass is what each admitted class contributes: Hit Die, fixed Hit
+// Points per level after the first, and first-class saving throws.
+type multiclassClass struct {
+	die, fixed int
+	saves      []string
+}
+
+// multiclassClasses are the classes the fixture admits. The Wizard (spellbook)
+// and the classes without fixtures are unsupported and fail closed.
+var multiclassClasses = map[string]multiclassClass{
+	"barbarian": {12, 7, []string{"strength", "constitution"}},
+	"fighter":   {10, 6, []string{"strength", "constitution"}},
+	"bard":      {8, 5, []string{"dexterity", "charisma"}},
+	"cleric":    {8, 5, []string{"wisdom", "charisma"}},
+	"druid":     {8, 5, []string{"intelligence", "wisdom"}},
+	"monk":      {8, 5, []string{"strength", "dexterity"}},
+	"sorcerer":  {6, 4, []string{"constitution", "charisma"}},
+}
+
+var multiclassLabels = map[string]string{"paladin": "Paladin", "ranger": "Ranger", "warlock": "Warlock", "rogue": "Rogue"}
+
+func multiclassLabel(class string) string {
+	if label, ok := featureClassLabels[class]; ok {
+		return label
+	}
+	return multiclassLabels[class]
+}
+
+// bardInstruments are the Musical Instruments a Bard entry may choose (PDF p. 94).
+var bardInstruments = monkTools[len(monkTools)-10:]
+
+func multiclassRecord(class string) (MulticlassClass, error) {
+	c, err := multiclassRules()
+	if err != nil {
+		return MulticlassClass{}, err
+	}
+	for _, rec := range c.Classes {
+		if rec.ClassRef == "srd-5.2.1:character/class/"+class {
+			return rec, nil
+		}
+	}
+	return MulticlassClass{}, fmt.Errorf("unknown class %q", class)
+}
+
+// MulticlassEligible checks the primary ability prerequisite of every class:
+// the classes the character has and the one it enters (PDF p. 24). Each class
+// needs a score of 13 in its primary ability; the Fighter in Strength or
+// Dexterity, the Monk in both Dexterity and Wisdom.
+func MulticlassEligible(abilities map[string]int, classes ...string) error {
+	for _, class := range classes {
+		rec, err := multiclassRecord(class)
+		if err != nil {
+			return err
+		}
+		met := slices.ContainsFunc(rec.PrimaryAny, func(group []string) bool {
+			return !slices.ContainsFunc(group, func(a string) bool { return abilities[a] < rec.MinimumScore })
+		})
+		if !met {
+			var groups []string
+			for _, group := range rec.PrimaryAny {
+				var names []string
+				for _, a := range group {
+					names = append(names, strings.ToUpper(a[:1])+a[1:])
+				}
+				groups = append(groups, strings.Join(names, " and "))
+			}
+			return fmt.Errorf("%s needs %s %d or higher to multiclass", multiclassLabel(class), strings.Join(groups, " or "), rec.MinimumScore)
+		}
+	}
+	return nil
+}
+
+// MulticlassProficiencies are the proficiencies a later class gives (PDF p.
+// 25): never its saving throws, other skills, Simple weapons, tools or starting
+// equipment.
+func MulticlassProficiencies(class string) ([]string, error) {
+	rec, err := multiclassRecord(class)
+	if err != nil {
+		return nil, err
+	}
+	return slices.Clone(rec.Proficiencies), nil
+}
+
+// casterTerm returns a class's divisor in the shared caster level, or 0 for a
+// class without the Spellcasting feature's slots (the Warlock's Pact Magic
+// stays separate; PDF p. 26).
+func casterTerm(c MulticlassCatalogue, class string) int {
+	for _, t := range c.SlotTerms {
+		if t.ClassRef == "srd-5.2.1:character/class/"+class {
+			return t.LevelDivisor
+		}
+	}
+	return 0
+}
+
+// MulticlassSpellSlots returns the spell slots of levels 1 to 9 (PDF pp.
+// 25-26). With Spellcasting from one class, that class's own table applies
+// (a half caster's is the full table at half its level, rounded up). With two
+// or more, the full levels of the Bard, Cleric, Druid, Sorcerer and Wizard and
+// half the Paladin's and Ranger's levels, each rounded up, are added and the
+// Multiclass Spellcaster table gives the slots. A Warlock adds nothing.
+func MulticlassSpellSlots(levels []ClassLevel) ([9]int, error) {
+	c, err := multiclassRules()
+	if err != nil {
+		return [9]int{}, err
+	}
+	casters, casterLevel, single := 0, 0, 0
+	for _, l := range levels {
+		if _, err := multiclassRecord(l.Class); err != nil || l.Level < 1 || l.Level > 20 {
+			return [9]int{}, fmt.Errorf("unsupported class level %s %d", l.Class, l.Level)
+		}
+		if divisor := casterTerm(c, l.Class); divisor > 0 {
+			casters++
+			single = (l.Level + divisor - 1) / divisor
+			casterLevel += single
+		}
+	}
+	switch {
+	case casters == 0:
+		return [9]int{}, nil
+	case casters == 1:
+		return FullCasterSlots(single), nil
+	case casterLevel > 20:
+		return [9]int{}, fmt.Errorf("caster level above 20")
+	}
+	for _, row := range c.SlotRows {
+		if row.Level == casterLevel {
+			var out [9]int
+			copy(out[:], row.Slots)
+			return out, nil
+		}
+	}
+	return [9]int{}, fmt.Errorf("no multiclass slot row %d", casterLevel)
+}
+
+// sorcererPrepared and rangerPrepared are the Prepared Spells columns (PDF pp.
+// 64 and 59).
+var (
+	sorcererPrepared = [20]int{2, 4, 6, 7, 9, 10, 11, 12, 14, 15, 16, 16, 17, 17, 18, 18, 19, 20, 21, 22}
+	rangerPrepared   = [20]int{2, 3, 4, 5, 6, 6, 7, 7, 9, 9, 10, 10, 11, 11, 12, 12, 14, 14, 15, 15}
+)
+
+// MulticlassPreparation returns how many spells a class prepares and the
+// highest spell level it may prepare, each from its own single-class table at
+// its own class level, never from the combined slots (PDF p. 25). Edda has the
+// Prepared Spells column of the Sorcerer, Ranger and Wizard only.
+func MulticlassPreparation(class string, level int) (count, highest int, err error) {
+	c, err := multiclassRules()
+	if err != nil {
+		return 0, 0, err
+	}
+	divisor := casterTerm(c, class)
+	if divisor == 0 || level < 1 || level > 20 {
+		return 0, 0, fmt.Errorf("%s level %d has no Spellcasting slots", class, level)
+	}
+	switch class {
+	case "sorcerer":
+		count = sorcererPrepared[level-1]
+	case "ranger":
+		count = rangerPrepared[level-1]
+	case "wizard":
+		count = WizardPreparedCount(level)
+	default:
+		return 0, 0, fmt.Errorf("the %s Prepared Spells column is unsupported", class)
+	}
+	for i, n := range FullCasterSlots((level + divisor - 1) / divisor) {
+		if n > 0 {
+			highest = i + 1
+		}
+	}
+	return count, highest, nil
+}
+
+// IsMulticlassFixture reports a sheet projected from the multiclass fixture.
+func IsMulticlassFixture(sheet *CharacterSheet) bool {
+	return sheet != nil && strings.HasPrefix(sheet.Scope, multiclassScopeHead) && strings.HasSuffix(sheet.Scope, multiclassScopeTail)
+}
+
+// multiclassLevels are the fixture's class levels, with the entered class at
+// level 1 once its advancement is saved.
+func multiclassLevels(b *Build) []ClassLevel {
+	levels := slices.Clone(b.Multiclass.Classes)
+	if b.Advancement != nil {
+		levels = append(levels, ClassLevel{b.Multiclass.Enter.Class, 1})
+	}
+	return levels
+}
+
+func classNames(levels []ClassLevel) []string {
+	var out []string
+	for _, l := range levels {
+		out = append(out, l.Class)
+	}
+	return out
+}
+
+// validateMulticlass checks the entitlement and returns its class levels.
+func validateMulticlass(b *Build, level int) ([]ClassLevel, error) {
+	m := b.Multiclass
+	invalid := fmt.Errorf("supported multiclass projection: the entitled isolated multiclass fixture only")
+	if m.Profile != MulticlassProfile || !m.Entitled || len(m.Classes) == 0 || m.Classes[0].Class != b.Class || b.Casting != nil || b.Wizard != nil || b.Bard != nil || b.Barbarian != nil || b.Features != nil || b.Monk != nil || b.CreationChoices != nil || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || len(b.Expertise) != 0 {
+		return nil, invalid
+	}
+	enter := m.Enter
+	if _, ok := multiclassClasses[enter.Class]; !ok {
+		return nil, fmt.Errorf("entering %q is unsupported", enter.Class)
+	}
+	if enter.Class == "bard" {
+		if _, ok := skillAbilities[enter.Skill]; !ok || slices.Contains(b.Skills, enter.Skill) || !slices.Contains(bardInstruments, enter.Instrument) {
+			return nil, fmt.Errorf("a Bard entry names one new skill and one Musical Instrument")
+		}
+	} else if enter.Skill != "" || enter.Instrument != "" {
+		return nil, fmt.Errorf("only a Bard entry gains a skill or instrument")
+	}
+	if a := b.Advancement; a != nil && (a.Entered != enter.Class || a.Level != level) {
+		return nil, fmt.Errorf("invalid saved advancement")
+	}
+	levels, total := multiclassLevels(b), 0
+	for i, l := range levels {
+		if _, ok := multiclassClasses[l.Class]; !ok || l.Level < 1 || l.Level > 20 || slices.ContainsFunc(levels[:i], func(o ClassLevel) bool { return o.Class == l.Class }) {
+			return nil, fmt.Errorf("unsupported or repeated class level %s %d", l.Class, l.Level)
+		}
+		total += l.Level
+	}
+	if b.Advancement == nil && slices.ContainsFunc(levels, func(l ClassLevel) bool { return l.Class == enter.Class }) {
+		return nil, fmt.Errorf("the entered class must be a new class")
+	}
+	if total != level || level > 20 {
+		return nil, fmt.Errorf("class levels must add up to the character level")
+	}
+	// Levels in more than one class need every class's prerequisite.
+	if len(levels) > 1 {
+		if err := MulticlassEligible(b.Abilities, classNames(levels)...); err != nil {
+			return nil, err
+		}
+	}
+	present := append(classNames(levels), enter.Class)
+	both := slices.Contains(present, "barbarian") && slices.Contains(present, "monk")
+	if (both && m.UnarmoredDefense != "barbarian" && m.UnarmoredDefense != "monk") || (!both && m.UnarmoredDefense != "") {
+		return nil, fmt.Errorf("choose one Unarmored Defense only when both the Barbarian and Monk give it")
+	}
+	return levels, nil
+}
+
+// multiclassFeatures are a class's features at its own class level.
+func multiclassFeatures(class string, level int) []fixtureFeature {
+	switch class {
+	case "barbarian":
+		var out []fixtureFeature
+		for _, f := range []struct {
+			level int
+			fixtureFeature
+		}{
+			{1, rage}, {1, fixtureFeature{FeatureUnarmoredDefense, "Unarmored Defense", "barbarian/unarmored-defense"}}, {2, dangerSense}, {2, reckless}, {3, primal},
+			{5, fixtureFeature{FeatureExtraAttack, "Extra Attack", "barbarian/extra-attack"}}, {5, fixtureFeature{"fast-movement", "Fast Movement", "barbarian/fast-movement"}}, {7, feralInstinct}, {7, pounce},
+		} {
+			if level >= f.level {
+				out = append(out, f.fixtureFeature)
+			}
+		}
+		return out
+	case "monk":
+		var out []fixtureFeature
+		for _, f := range monkFeatures {
+			if level >= f.level {
+				out = append(out, fixtureFeature{f.id, f.label, f.source[len(prefix):]})
+			}
+		}
+		return out
+	}
+	return classCapabilities(class, level)
+}
+
+// projectMulticlassFixture derives the isolated multiclass sheet.
+func projectMulticlassFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp int) (*CharacterSheet, error) {
+	levels, err := validateMulticlass(b, level)
+	if err != nil {
+		return nil, err
+	}
+	first := multiclassClasses[b.Class]
+	sheet.Scope = fmt.Sprintf("%s%d%s", multiclassScopeHead, level, multiclassScopeTail)
+	sheet.Proficiency = derived(term(fmt.Sprintf("Character level %d proficiency (all classes)", level), ProficiencyBonus(level), "character/proficiency"))
+	projected := *b
+	if b.Advancement != nil && b.Multiclass.Enter.Class == "bard" {
+		projected.Skills = append(slices.Clone(b.Skills), b.Multiclass.Enter.Skill)
+	}
+	if err := projectAbilities(sheet, &projected, multiclassLabel(b.Class)+" (first class)", b.Class+"/core-traits", first.saves...); err != nil {
+		return nil, err
+	}
+	con := sheet.Abilities["constitution"].Modifier.Value
+	terms := []Term{term(multiclassLabel(b.Class)+" first-level Hit Die", first.die, b.Class+"/core-traits"), term("constitution", con, "character/hit-points")}
+	dice := map[int]int{}
+	for i, l := range levels {
+		c := multiclassClasses[l.Class]
+		dice[c.die] += l.Level
+		fixed := l.Level
+		if i == 0 {
+			fixed--
+		}
+		if b.Advancement != nil && i == len(levels)-1 {
+			fixed--
+		}
+		if fixed > 0 {
+			terms = append(terms, term(fmt.Sprintf("%s levels (fixed %d + Constitution each)", multiclassLabel(l.Class), c.fixed), fixed*max(1, c.fixed+con), "character/level-advancement"))
+		}
+	}
+	if b.Advancement != nil {
+		c := multiclassClasses[b.Multiclass.Enter.Class]
+		saved, err := classFixture{hitDie: c.die, perLevel: c.fixed}.savedAdvancementTerm(b.Advancement, level, con)
+		if err != nil {
+			return nil, err
+		}
+		saved.Label = multiclassLabel(b.Multiclass.Enter.Class) + " level 1 " + strings.TrimPrefix(saved.Label, fmt.Sprintf("Level %d HP ", level))
+		terms = append(terms, saved)
+	}
+	sheet.MaxHP = derived(terms...)
+	if maxHP != sheet.MaxHP.Value || hp < 0 || hp > maxHP || xp < clericLevelXP[level] || b.HitDice != level {
+		return nil, fmt.Errorf("invalid multiclass fixture vitals or resources")
+	}
+	sheet.HP = derived(term("Current hit points", hp, "character/hit-points"))
+	dex := sheet.Abilities["dexterity"].Modifier.Value
+	sheet.Defenses["initiative"] = derived(term("dexterity", dex, "combat/initiative"))
+	sheet.Resources = []Resource{}
+	for _, die := range []int{12, 10, 8, 6} {
+		if dice[die] > 0 {
+			sheet.Resources = append(sheet.Resources, Resource{fmt.Sprintf("hit-dice-d%d", die), fmt.Sprintf("Hit Dice (d%d)", die), dice[die], dice[die], prefix + "character/hit-dice"})
+		}
+	}
+	slots, err := MulticlassSpellSlots(levels)
+	if err != nil {
+		return nil, err
+	}
+	c, err := multiclassRules()
+	if err != nil {
+		return nil, err
+	}
+	casters := 0
+	for _, l := range levels {
+		if casterTerm(c, l.Class) > 0 {
+			casters++
+		}
+	}
+	slotSource := multiclassSource
+	if casters == 1 {
+		slotSource = prefix + "character/spellcasting"
+	}
+	for i, n := range slots {
+		if n > 0 {
+			sheet.Resources = append(sheet.Resources, Resource{fmt.Sprintf("spell-slot-%d", i+1), fmt.Sprintf("Level %d spell slots", i+1), n, n, slotSource})
+		}
+	}
+	// Each class's features at its own class level, listed only. Extra Attack
+	// and Unarmored Defense come once, however many classes give them.
+	sheet.Capabilities = []Capability{}
+	for _, l := range levels {
+		for _, f := range multiclassFeatures(l.Class, l.Level) {
+			if i := slices.IndexFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == f.id }); i >= 0 {
+				sheet.Capabilities[i].Label += fmt.Sprintf("; %s's does not stack", multiclassLabel(l.Class))
+				continue
+			}
+			sheet.Capabilities = append(sheet.Capabilities, Capability{f.id, fmt.Sprintf("%s (%s %d)", f.label, multiclassLabel(l.Class), l.Level), prefix + f.source, false})
+		}
+		if count, highest, err := MulticlassPreparation(l.Class, l.Level); err == nil {
+			sheet.Capabilities = append(sheet.Capabilities, Capability{"prepared-spells-" + l.Class, fmt.Sprintf("%s prepares %d spells of levels 1 to %d (own %s level %d table, not the combined slots)", multiclassLabel(l.Class), count, highest, multiclassLabel(l.Class), l.Level), prefix + l.Class + "/spellcasting", false})
+		}
+	}
+	for _, l := range levels[1:] {
+		sheet.Capabilities = append(sheet.Capabilities, Capability{"multiclass-proficiencies-" + l.Class, fmt.Sprintf("%s later-class proficiencies: %s; no saving throws, other skills, tools or starting equipment", multiclassLabel(l.Class), laterGrants(l.Class, b.Multiclass.Enter)), multiclassSource, false})
+	}
+	sheet.Defenses["armor-class"] = multiclassArmorClass(sheet, levels, b.Multiclass.UnarmoredDefense)
+	sheet.Progression = Progression{xp, clericLevelXP[level], 0, prefix + "character/level-advancement"}
+	if level < 20 {
+		sheet.Progression.NextLevelXP = clericLevelXP[level+1]
+	}
+	return sheet, nil
+}
+
+// multiclassArmorClass is the unarmored Armor Class: one Unarmored Defense
+// formula, the chosen one when the Barbarian and Monk both give it.
+func multiclassArmorClass(sheet *CharacterSheet, levels []ClassLevel, chosen string) Value {
+	base := []Term{term("Unarmored", 10, "armor/unarmored"), term("dexterity", sheet.Abilities["dexterity"].Modifier.Value, "character/ability-modifiers")}
+	has := func(class string) bool {
+		return slices.ContainsFunc(levels, func(l ClassLevel) bool { return l.Class == class })
+	}
+	if !has(chosen) {
+		chosen = ""
+	}
+	if chosen == "" && has("barbarian") {
+		chosen = "barbarian"
+	} else if chosen == "" && has("monk") {
+		chosen = "monk"
+	}
+	switch chosen {
+	case "barbarian":
+		return derived(append(base, term("constitution (Unarmored Defense)", sheet.Abilities["constitution"].Modifier.Value, "barbarian/unarmored-defense"))...)
+	case "monk":
+		return derived(append(base, term("wisdom (Unarmored Defense)", sheet.Abilities["wisdom"].Modifier.Value, "monk/unarmored-defense"))...)
+	}
+	return derived(base...)
+}
+
+// multiclassTransition is the fixture's one entry into its named class, or
+// the reason it is unavailable.
+func multiclassTransition(b *Build, sheet *CharacterSheet, level int) (LevelTransition, error) {
+	if !IsMulticlassFixture(sheet) || b.Advancement != nil || level >= 20 {
+		return LevelTransition{}, fmt.Errorf("the isolated multiclass fixture enters its named class once, below level 20")
+	}
+	class := b.Multiclass.Enter.Class
+	if err := MulticlassEligible(b.Abilities, append(classNames(b.Multiclass.Classes), class)...); err != nil {
+		return LevelTransition{}, err
+	}
+	c := multiclassClasses[class]
+	return LevelTransition{class, multiclassLabel(class), level, c.die, c.fixed, []string{prefix + "character/level-advancement", multiclassSource, prefix + class + "/core-traits"}, false, true}, nil
+}
+
+// MulticlassEntryReason says why the multiclass fixture cannot enter its
+// class now, or "" when it can once the XP is earned.
+func MulticlassEntryReason(b *Build, sheet *CharacterSheet, level int) string {
+	if b == nil || b.Multiclass == nil {
+		return ""
+	}
+	if _, err := multiclassTransition(b, sheet, level); err != nil {
+		return err.Error()
+	}
+	return ""
+}
+
+// MulticlassHitDie is the Hit Die of an admitted class, or 0.
+func MulticlassHitDie(class string) int { return multiclassClasses[class].die }
+
+// MulticlassEntryGrants names the proficiencies the fixture's entry gives.
+func MulticlassEntryGrants(b *Build) string {
+	if b == nil || b.Multiclass == nil {
+		return ""
+	}
+	return laterGrants(b.Multiclass.Enter.Class, b.Multiclass.Enter)
+}
+
+// laterGrants names a later class's proficiencies; a Bard's skill and
+// instrument are named only for the entry that chose them.
+func laterGrants(class string, enter MulticlassEntry) string {
+	if class == "bard" && enter.Class == "bard" {
+		return fmt.Sprintf("light-armor, %s skill, %s", enter.Skill, enter.Instrument)
+	}
+	grants, err := MulticlassProficiencies(class)
+	if err != nil || len(grants) == 0 {
+		return "none"
+	}
+	return strings.Join(grants, ", ")
+}
