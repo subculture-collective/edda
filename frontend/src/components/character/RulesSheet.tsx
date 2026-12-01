@@ -72,7 +72,7 @@ export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialP
       {sheet.resistances.map(source => <p key={source.id}>{capitalized(source.damage_type)}: {source.name} (ends: {source.ends})<small className="block break-all text-pewter">{source.origin}</small></p>)}
       <p className="text-sm text-pewter">The server halves damage of a resisted type once, rounded down, however many sources you have.</p>
     </section>}
-    {isFeatureFixture && <p className="text-sm text-pewter">Isolated class feature test fixture. Its entitlement supplies the Armor Class; character creation and advancement never produce it. It has no supported attack, Rage or Focus action.</p>}
+    {isFeatureFixture && <p className="text-sm text-pewter">Isolated class feature test fixture. Its entitlement supplies the Armor Class; character creation and advancement never produce it. It has no supported attack or Focus action. A Barbarian’s Rage can be entered and extended on its encounter turn; it gives no resistance, damage or Advantage yet. A Short Rest spends Hit Dice and recovers no feature use.</p>}
     {sheet.prone && <section aria-label="Conditions">
       <h3 className="font-heading text-gold">Conditions</h3>
       <p>Prone.</p>

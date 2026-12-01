@@ -206,6 +206,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		encounter.SetClock(prepared.Clock)
 	}
 	startedActive := encounter != nil && encounter.Status == "active"
+	raging := encounter != nil && encounter.PlayerRage() != nil
 	// The caster's own step moves the Emanation with it.
 	if encounter != nil && (request.Intent.Kind == combat.EncounterMove || request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat) {
 		if err := emanation.stepped(ctx, encounter, srd521.TriggerEmanationMoved); err != nil {
@@ -361,6 +362,16 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, err
 			}
 			narrative = "Player turn ended."
+		}
+	} else if request.Intent.Kind == combat.EncounterRage {
+		rage, err := resolveRage(ctx, tx, campaignID, pc, sheet, encounter, request.ActionID)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = rage, "srd_encounter", "Rage"
+		narrative = fmt.Sprintf("Rage entered with a Bonus Action: %d of %d Rage uses remain. It lasts until the end of your next turn (round %d).", rage.UsesAfter, rage.UsesBefore, rage.LastsUntil)
+		if rage.Mode == "extend" {
+			narrative = fmt.Sprintf("Rage extended with a Bonus Action until the end of your next turn (round %d); no Rage use spent.", rage.LastsUntil)
 		}
 	} else if request.Intent.Kind == srd521.ActionSurge {
 		var envelope struct {
@@ -684,7 +695,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		tool = "srd_effect"
 		label = request.Intent.Kind
 		narrative = effect.Reason
-		narrative += fmt.Sprintf(" Time advanced %d seconds; HP %d to %d; slots %d to %d; Hit Dice %d to %d.", effect.TimeAfter-effect.TimeBefore, effect.HPBefore, effect.HPAfter, effect.SlotsBefore, effect.SlotsAfter, effect.HitDiceBefore, effect.HitDiceAfter)
+		if effect.Recharge != nil {
+			narrative += fmt.Sprintf(" Time advanced %d seconds; HP %d to %d; Hit Dice %d to %d.", effect.TimeAfter-effect.TimeBefore, effect.HPBefore, effect.HPAfter, effect.HitDiceBefore, effect.HitDiceAfter)
+		} else {
+			narrative += fmt.Sprintf(" Time advanced %d seconds; HP %d to %d; slots %d to %d; Hit Dice %d to %d.", effect.TimeAfter-effect.TimeBefore, effect.HPBefore, effect.HPAfter, effect.SlotsBefore, effect.SlotsAfter, effect.HitDiceBefore, effect.HitDiceAfter)
+		}
 	} else if srd521.IsCounterspell(request.Intent.Kind) {
 		attempt, err := resolvePendingCast(ctx, tx, campaignID, pc, prepared, sheet, encounter, request.Intent.Kind, dice)
 		if err != nil {
@@ -978,6 +993,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if len(emanation.speeds) > 0 {
 			payload["emanation_speeds"] = emanation.speeds
+		}
+		if raging && encounter.PlayerRage() == nil && encounter.RageEnded != "" {
+			narrative += " Your Rage ended: " + encounter.RageEnded + "."
 		}
 		if encounter.Reaction.Pending != nil {
 			narrative += " A visible foe is about to leave your reach. Choose an opportunity attack or decline; no reaction has been spent."

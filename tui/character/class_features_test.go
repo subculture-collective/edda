@@ -14,8 +14,9 @@ func TestViewShowsClassFeatureSupportResistancesAndTheDeclaredSave(t *testing.T)
 		level, hp, xp int
 		shows         []string
 	}{
-		"barbarian7": {7, 68, 23000, []string{"Danger Sense (supported on /saving-throw; roll other Dexterity saves in the web client)", "Feral Instinct (supported; encounters and their Initiative rolls start in the web client)"}},
-		"monk7":      {7, 52, 23000, []string{"Evasion (supported on /saving-throw)"}},
+		"barbarian7":  {7, 68, 23000, []string{"Danger Sense (supported on /saving-throw; roll other Dexterity saves in the web client)", "Feral Instinct (supported; encounters and their Initiative rolls start in the web client)"}},
+		"monk7":       {7, 52, 23000, []string{"Evasion (supported on /saving-throw)"}},
+		"barbarian18": {18, 185, 265000, []string{"Rage 6/6", "Rage (entry, extension and ending only, in web client encounters)", "Indomitable Might (supported on Strength checks and saves)"}},
 	} {
 		stats, err := os.ReadFile("../../internal/rules/srd521/testdata/" + fixture + "_features.json")
 		if err != nil {

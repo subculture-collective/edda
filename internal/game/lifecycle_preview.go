@@ -3,6 +3,7 @@ package game
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -45,6 +46,10 @@ func prepareLifecycle(ctx context.Context, campaign domain.Campaign, pc domain.P
 	}
 	if srd521.IsWizardFixture(sheet) {
 		p.Reason = wizardOnlyReason
+		return r, nil
+	}
+	if srd521.IsClassFeatureFixture(sheet) {
+		prepareFeatureRest(sheet, envelope.Build, intent, p)
 		return r, nil
 	}
 	if sheet.Spellcasting == nil {
@@ -104,4 +109,37 @@ func prepareLifecycle(ctx context.Context, campaign domain.Campaign, pc domain.P
 	p.CostStatus = "fixture-only"
 	p.SourceIDs = []string{"srd-5.2.1:content/rules-glossary/concentration", "srd-5.2.1:content/rules-glossary/short-rest", "srd-5.2.1:content/rules-glossary/long-rest"}
 	return r, nil
+}
+
+// prepareFeatureRest previews a class feature fixture's Short Rest, the only
+// rest it has. It rolls nothing.
+func prepareFeatureRest(sheet *srd521.CharacterSheet, b srd521.Build, intent ActionIntent, p *ActionPreview) {
+	if intent.Kind != srd521.ShortRest {
+		p.Reason = "This isolated fixture has only a Short Rest."
+		return
+	}
+	spend, ok := srd521.ParseHitDiceEntry(intent.EntryID)
+	if !ok {
+		p.Reason = "Choose how many Hit Dice to spend."
+		return
+	}
+	if spend > b.HitDice {
+		p.Reason = fmt.Sprintf("Only %d Hit Dice remain.", b.HitDice)
+		return
+	}
+	if sheet.HP.Value < 1 {
+		p.Reason = "A Short Rest needs at least 1 Hit Point."
+		return
+	}
+	sides := srd521.FeatureHitDie(b.Class)
+	p.Available, p.Reason, p.Modifier = true, "", nil
+	p.Options = []string{"Confirm one completed hour of downtime no more strenuous than reading, talking or eating. Rolling Initiative, casting a spell other than a cantrip or taking damage would interrupt it, so a rest cannot start during an encounter."}
+	p.Costs = []ActionCost{}
+	if spend > 0 {
+		p.Options = append(p.Options, fmt.Sprintf("Spend up to %d d%d Hit Dice one at a time. Each heals its roll + Constitution (at least 1), capped at maximum HP; dice left once HP is full are kept.", spend, sides))
+		p.Costs = []ActionCost{{ResourceID: "hit-dice", Amount: spend}}
+	}
+	p.Options = append(p.Options, "The rest recovers no feature use, Rage included.")
+	p.CostStatus = "fixture-only"
+	p.SourceIDs = []string{"srd-5.2.1:content/rules-glossary/short-rest", "srd-5.2.1:content/character/hit-dice"}
 }
