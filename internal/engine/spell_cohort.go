@@ -232,6 +232,15 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		}
 		var outcome string
 		switch plan.Choice {
+		case srd521.ConditionCharmed:
+			ended, err := EndConditionsByEffect(ctx, tx, campaignID, first.ID, nil, srd521.ConditionEndEvent{Source: "srd-5.2.1:content/spells/greater-restoration", Conditions: []string{srd521.ConditionCharmed}})
+			if err != nil {
+				return nil, err
+			}
+			if len(ended.Ended) == 0 {
+				return nil, ErrActionRefresh
+			}
+			outcome = "is no longer Charmed; other conditions remain"
 		case srd521.RestoreHPMaximum:
 			before, after, err := restoreHPMaximum(ctx, tx, campaignID, first.Holder, first.ID.String())
 			if err != nil {

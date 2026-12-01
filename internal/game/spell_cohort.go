@@ -617,7 +617,7 @@ var cohortRules = map[string]string{
 	srd521.AuraOfLifeSpell:     "30-foot Emanation from you, concentration up to 10 minutes: you and allies in it have Resistance to Necrotic damage and their Hit Point maximums can't be reduced. An ally that starts its turn with 0 Hit Points in it regains 1. Fixture restriction: allies are your own characters.",
 	srd521.DeathWardSpell:      "A creature you touch, for 8 hours: the first time it would drop to 0 Hit Points it drops to 1 instead, or an effect that would kill it without damage is negated. Either ends the spell. Fixture restriction: yourself and your own characters.",
 	srd521.MassCureWoundsSpell: "Up to six creatures in a 30-foot Sphere centred on a point you can see within 60 feet regain one shared roll of 5d8 + Wisdom, plus 1d8 for each slot level above 5.",
-	srd521.GreaterRestoration:  "A creature you touch loses one chosen effect. Offered here: one reduction to its Hit Point maximum, which heals nothing. Fixture restriction: yourself and your own characters. Consumes diamond dust worth 100+ GP.",
+	srd521.GreaterRestoration:  "A creature you touch loses one chosen effect. Offered here: the Charmed condition from every source, or one reduction to its Hit Point maximum, which heals nothing. Fixture restriction: yourself and your own characters. Consumes diamond dust worth 100+ GP.",
 }
 
 // living drops dead characters, and any whose 0-HP state is unreadable.
@@ -629,8 +629,15 @@ func living(characters []CohortTarget) []CohortTarget {
 }
 
 // restorable lists what Greater Restoration's choice can end on one character:
-// each reduction to its Hit Point maximum separately, so exactly one is chosen.
+// the Charmed condition, or each reduction to its Hit Point maximum
+// separately, so exactly one is chosen.
 func restorable(t CohortTarget, choice string) []CohortTarget {
+	if choice == srd521.ConditionCharmed {
+		if conditions, err := srd521.DecodeConditions(t.Raw); err == nil && conditions.Has(srd521.ConditionCharmed) {
+			return []CohortTarget{t}
+		}
+		return nil
+	}
 	var out []CohortTarget
 	if choice != srd521.RestoreHPMaximum {
 		return nil

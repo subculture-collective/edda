@@ -155,7 +155,7 @@ func (s CohortSpell) Choices() []SpellChoice {
 	case WardingBondSpell:
 		out = append(out, SpellChoice{CohortEnd, "Dismiss your Warding Bond (Magic action)", true})
 	case GreaterRestoration:
-		out = append(out, SpellChoice{ID: RestoreHPMaximum, Label: "One reduction to the Hit Point maximum"})
+		out = append(out, SpellChoice{ID: ConditionCharmed, Label: "The Charmed condition"}, SpellChoice{ID: RestoreHPMaximum, Label: "One reduction to the Hit Point maximum"})
 	case GuidanceSpell:
 		skills := make([]string, 0, len(skillAbilities))
 		for skill := range skillAbilities {

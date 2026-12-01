@@ -561,6 +561,31 @@ func TestIntegrationSpellLife(t *testing.T) {
 	if vitals(bram) != "4/12" || scalar(`SELECT stats->>'srd521_hp_max_reductions' FROM player_characters WHERE id=$1`, bram) != "" {
 		t.Fatalf("last reduction: %s", vitals(bram))
 	}
+	// Greater Restoration ends Charmed from every source and nothing else.
+	refill()
+	exec(`UPDATE items SET quantity=1 WHERE id=$1`, dust)
+	if prepare(spell("greater-restoration:charmed", 5)).Available {
+		t.Fatal("nobody is Charmed")
+	}
+	instance := func(id, condition, creator string) srd521.ConditionInstance {
+		return srd521.ConditionInstance{ID: id, Condition: condition, Source: "srd-5.2.1:content/spells/fixture-charm", Creator: creator}
+	}
+	exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_conditions}',$2::jsonb) WHERE id=$1`, bram, encode(srd521.Conditions{Prone: true, Incapacitated: true, Instances: []srd521.ConditionInstance{instance("a", srd521.ConditionCharmed, ghoul.String()), instance("b", srd521.ConditionCharmed, farGhoul.String()), instance("c", srd521.ConditionPoisoned, "")}}))
+	if got := offered(prepare(spell("greater-restoration:charmed", 5))); !same(got, []uuid.UUID{bram}) {
+		t.Fatalf("Charmed targets: %v", got)
+	}
+	if prepare(spell("greater-restoration:petrified", 5)).Available {
+		t.Fatal("Petrified is not supported")
+	}
+	freed := cast("greater-restoration:charmed", 5, bram)
+	left, err := srd521.DecodeConditions([]byte(scalar(`SELECT stats::text FROM player_characters WHERE id=$1`, bram)))
+	must(err)
+	if left.Has(srd521.ConditionCharmed) || !left.Has(srd521.ConditionPoisoned) || !left.Prone || !left.Incapacitated || !strings.Contains(freed.Reason, "no longer Charmed") || strings.Contains(encode(freed), ghoul.String()) {
+		t.Fatalf("after Greater Restoration: %+v %+v", left, freed)
+	}
+	state(bram, 4)
+	exec(`UPDATE player_characters SET hp=12 WHERE id=$1`, bram)
+
 	// A reduction and Aid keep their own parts of the maximum.
 	refill()
 	state(bram, 12)

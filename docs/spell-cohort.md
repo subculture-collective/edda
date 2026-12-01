@@ -29,8 +29,8 @@ The spell entry is the spell ID, or `ID:option`: `ritual` (Detect Magic, Detect
 Poison and Disease, Gentle Repose), `sense` (Detect Evil and Good, Detect
 Poison and Disease, Locate Object), `end` (Warding Bond), a skill (Guidance), a
 damage type except Force and Psychic (Resistance), `specific` or
-`nearest-<kind>` (Locate Object) and `hit-point-maximum` (Greater
-Restoration). `sense` and `end` spend nothing.
+`nearest-<kind>` (Locate Object), and `charmed` or `hit-point-maximum`
+(Greater Restoration). `sense` and `end` spend nothing.
 
 A preview rolls and writes nothing and discloses no sensed or located fact. A
 confirmation commits the slot, time, concentration, effects and history in one
@@ -93,9 +93,11 @@ Mass Cure Wounds uses the ruled point to decide who can be chosen. A
 recipient's own distance, sight and cover from the caster are not checked, but
 each one other than the caster still needs a `srd521_spell_target` ruling.
 
-Greater Restoration offers one effect so far: one reduction to a Hit Point
-maximum. Ending Exhaustion, Charmed, Petrified, a curse or an ability score
-reduction is not offered.
+Greater Restoration offers two effects so far: the Charmed condition, ended
+from every source through the trusted [condition-ending
+adapter](source-bound-conditions.md), or one reduction to a Hit Point maximum.
+Ending Exhaustion, Petrified, a curse or an ability score reduction is not
+offered. Edda has no Exhaustion or Petrified state yet.
 
 ## Lasting effects
 

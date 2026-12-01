@@ -401,6 +401,8 @@ type ConditionEndEvent struct {
 // source outside this list, or a condition it does not name, is refused.
 var endingEffects = map[string][]string{
 	prefix + "spells/power-word-heal": {ConditionCharmed, ConditionFrightened, ConditionParalyzed, ConditionPoisoned, ConditionStunned},
+	// Greater Restoration also ends Petrified, which Edda can't hold yet.
+	prefix + "spells/greater-restoration": {ConditionCharmed},
 }
 
 // ConditionEndReceipt records which instances a trusted effect ended.

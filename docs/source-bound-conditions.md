@@ -77,11 +77,12 @@ player Charmed by the NPC can't attack it.
 ## Ending conditions through a trusted effect
 
 `engine.EndConditionsByEffect` removes every instance of the conditions a
-trusted `ConditionEndEvent` names. Only Power Word Heal is listed, for
-Charmed, Frightened, Paralyzed, Poisoned and Stunned. Other sources, and other
-conditions, are refused. An Incapacitated flag or instance from another source
-stays. The Power Word Heal spell itself is not implemented; it will call this
-adapter.
+trusted `ConditionEndEvent` names. Power Word Heal is listed for Charmed,
+Frightened, Paralyzed, Poisoned and Stunned, and Greater Restoration for
+Charmed. Other sources, and other conditions, are refused. An Incapacitated
+flag or instance from another source stays. The [spell
+cohort](spell-cohort.md)'s Greater Restoration calls this adapter. The Power
+Word Heal spell itself is not implemented; it will call it too.
 
 ## Not covered
 
