@@ -136,6 +136,10 @@ func recoverOnRest(b *Build, sheet *CharacterSheet, r *EffectReceipt) {
 	if r.Wholeness != nil {
 		r.SourceIDs = append(r.SourceIDs, wholenessOfBodySource)
 	}
+	if change := recoverMetabolism(b, sheet, r.Recharge); change != nil {
+		r.Recovered = append(r.Recovered, *change)
+		r.SourceIDs = append(r.SourceIDs, metabolismSource)
+	}
 }
 
 // recoverClassResources applies the rest's recharge event to the class's use

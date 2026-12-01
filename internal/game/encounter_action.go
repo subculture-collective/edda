@@ -223,13 +223,13 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	switch intent.Kind {
 	case combat.EncounterStart, combat.EncounterReact:
 		base.Kind = srd521.MartialAttack
-		if intent.Kind == combat.EncounterStart && (intent.EntryID == "" || intent.EntryID == srd521.PersistentRageEntry) {
+		if intent.Kind == combat.EncounterStart && (intent.EntryID == "" || intent.EntryID == srd521.PersistentRageEntry || intent.EntryID == srd521.UncannyMetabolismEntry) {
 			// A character with no supported attack starts without a weapon.
 			if sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil && (sheet.Spellcasting != nil || srd521.IsBarbarianFixture(sheet) || srd521.IsClassFeatureFixture(sheet)) {
 				base = ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "wisdom"}
 			}
 		}
-	case srd521.ActionSurge, combat.EncounterRage, combat.EncounterSecondWind, combat.EncounterWholeness, combat.EncounterEndTurn, combat.EncounterMove, combat.EncounterDash, combat.EncounterDodge, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline, combat.EncounterDeflect, combat.EncounterCuttingWords, combat.EncounterUnarmed:
+	case srd521.ActionSurge, combat.EncounterRage, combat.EncounterSecondWind, combat.EncounterWholeness, combat.EncounterSuperior, combat.EncounterEndPalm, combat.EncounterEndTurn, combat.EncounterMove, combat.EncounterDash, combat.EncounterDodge, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline, combat.EncounterDeflect, combat.EncounterCuttingWords, combat.EncounterUnarmed:
 		base = ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "strength"}
 	case combat.EncounterEscape:
 		// The preview shows the chosen escape check's modifier.
@@ -276,7 +276,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if err != nil {
 		return nil, err
 	}
-	if intent.Kind == srd521.ActionSurge || intent.Kind == combat.EncounterRage || intent.Kind == combat.EncounterSecondWind || intent.Kind == combat.EncounterWholeness || srd521.IsLifecycle(intent.Kind) || intent.Kind == srd521.SpellCast || intent.Kind == combat.EncounterEndTurn || intent.Kind == combat.EncounterStart || intent.Kind == combat.EncounterReact || intent.Kind == combat.EncounterDecline || intent.Kind == combat.EncounterMove || intent.Kind == combat.EncounterDash || intent.Kind == combat.EncounterDodge || intent.Kind == combat.EncounterEscape || intent.Kind == combat.EncounterUnarmed || intent.Kind == combat.EncounterDeflect || intent.Kind == combat.EncounterCuttingWords || intent.Kind == combat.EncounterApproach || intent.Kind == combat.EncounterRetreat || intent.Kind == combat.EncounterStand || intent.Kind == srd521.DetectMagicStudy {
+	if intent.Kind == srd521.ActionSurge || intent.Kind == combat.EncounterRage || intent.Kind == combat.EncounterSecondWind || intent.Kind == combat.EncounterWholeness || intent.Kind == combat.EncounterSuperior || intent.Kind == combat.EncounterEndPalm || srd521.IsLifecycle(intent.Kind) || intent.Kind == srd521.SpellCast || intent.Kind == combat.EncounterEndTurn || intent.Kind == combat.EncounterStart || intent.Kind == combat.EncounterReact || intent.Kind == combat.EncounterDecline || intent.Kind == combat.EncounterMove || intent.Kind == combat.EncounterDash || intent.Kind == combat.EncounterDodge || intent.Kind == combat.EncounterEscape || intent.Kind == combat.EncounterUnarmed || intent.Kind == combat.EncounterDeflect || intent.Kind == combat.EncounterCuttingWords || intent.Kind == combat.EncounterApproach || intent.Kind == combat.EncounterRetreat || intent.Kind == combat.EncounterStand || intent.Kind == srd521.DetectMagicStudy {
 		p.ExpectedRevision = fmt.Sprintf("clock-v1:%x", sha256.Sum256(encodedClock))
 	}
 	if _, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil {
@@ -615,13 +615,18 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		if reason := initiativeRecoveryNotes(pc, intent.EntryID, p); reason != "" {
 			return unavailable(reason)
 		}
+		if intent.EntryID == srd521.UncannyMetabolismEntry {
+			if reason := prepareMetabolism(pc, p); reason != "" {
+				return unavailable(reason)
+			}
+		}
 		forecastInitiative(p, pc)
 		forecastCarriedEmanation(p, pc.Stats, result.Targets, result.Clock)
 		return result, nil
 	}
 	if !active {
 		switch intent.Kind {
-		case srd521.ActionSurge, combat.EncounterRage, combat.EncounterSecondWind, combat.EncounterWholeness, combat.EncounterEndTurn, combat.EncounterMove, combat.EncounterDash, combat.EncounterDodge, combat.EncounterEscape, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline, combat.EncounterReact, combat.EncounterDeflect, combat.EncounterCuttingWords, combat.EncounterUnarmed:
+		case srd521.ActionSurge, combat.EncounterRage, combat.EncounterSecondWind, combat.EncounterWholeness, combat.EncounterSuperior, combat.EncounterEndPalm, combat.EncounterEndTurn, combat.EncounterMove, combat.EncounterDash, combat.EncounterDodge, combat.EncounterEscape, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline, combat.EncounterReact, combat.EncounterDeflect, combat.EncounterCuttingWords, combat.EncounterUnarmed:
 			return unavailable("No supported encounter is active.")
 		}
 		return result, nil
@@ -688,6 +693,14 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 	case combat.EncounterWholeness:
 		if prepareWholeness(pc, intent, encounter, p); !p.Available {
+			return result, nil
+		}
+	case combat.EncounterSuperior:
+		if prepareSuperior(pc, intent, encounter, p); !p.Available {
+			return result, nil
+		}
+	case combat.EncounterEndPalm:
+		if prepareEndPalm(pc, intent, result.Clock, p); !p.Available {
 			return result, nil
 		}
 	case srd521.MartialAttack:
@@ -903,7 +916,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return unavailable(err.Error())
 		}
 	} else if intent.Kind != srd521.EndConcentration {
-		if err := copy.Spend(pc.ID, intent.Kind); err != nil {
+		if err := copy.Spend(pc.ID, SpendKind(intent)); err != nil {
 			return unavailable(err.Error())
 		}
 	}

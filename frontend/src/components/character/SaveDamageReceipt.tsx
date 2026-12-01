@@ -15,6 +15,7 @@ export function SaveDamageReceipt({ receipt }: { readonly receipt: Receipt }) {
     <p className="capitalize text-jade">{receipt.ability} saving throw{receipt.dc !== undefined && ` · DC ${receipt.dc}`}: {receipt.outcome}</p>
     {receipt.check ? <CheckReceipt receipt={receipt.check} /> : <p>{receipt.auto_fail}: the save fails without a roll.</p>}
     {receipt.indomitable && <p>Indomitable: the failed save (total {receipt.indomitable.original.total}) was rerolled with +{receipt.indomitable.bonus}; the new roll above stands. Uses {receipt.indomitable.uses_before} → {receipt.indomitable.uses_after}.</p>}
+    {receipt.survivor && <p>Disciplined Survivor: the failed save (total {receipt.survivor.original.total}) was rerolled and the new roll above stands. Focus Points {receipt.survivor.focus_before} → {receipt.survivor.focus_after}.</p>}
     <p>{receipt.dice.length}d{receipt.die_sides} {receipt.damage_type}: {receipt.dice.join(', ')} = {receipt.rolled}. {saveText(receipt)}</p>
     <ResistanceNote receipt={receipt.resistance} />
     <p>{receipt.damage} {receipt.damage_type} damage. HP {receipt.hp_before} → {receipt.hp_after}.</p>

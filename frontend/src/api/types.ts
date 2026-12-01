@@ -91,6 +91,8 @@ export interface SaveDamageReceipt {
   resistance?: ResistanceReceipt; damage: number; hp_before: number; hp_after: number;
   /** A failed save the Fighter rerolled; `check` is the new roll that stands. */
   indomitable?: { original: CheckReceipt; bonus: number; uses_before: number; uses_after: number };
+  /** A failed save the Monk rerolled with Focus; `check` is the new roll that stands. */
+  survivor?: { original: CheckReceipt; focus_before: number; focus_after: number };
   concentration?: EffectReceipt; zero_hp?: ZeroHPReceipt; source_ids: string[];
 }
 export interface Spellcasting {
@@ -269,6 +271,8 @@ export interface CharacterSheetProjection {
   untrained_armor?: string;
   // The isolated Monk's Focus save DC, from Monk level 2.
   focus_save_dc?: DerivedValue;
+  // The creature the isolated Open Hand Monk's Quivering Palm vibrations are in, from Monk level 17.
+  quivering_palm?: { target_id: string; target: string; started_at: number; expires_at: number };
   hp: DerivedValue;
   max_hp: DerivedValue;
   defenses: Record<string, DerivedValue>;

@@ -115,6 +115,7 @@ export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialP
     <h3 className="font-heading text-gold">Resources</h3>
     {sheet.resources.map(resource => <p key={resource.id}>{resource.label}: {resource.current} / {resource.maximum}<small className="block break-all text-pewter">{resource.source_id}</small></p>)}
     {sheet.focus_save_dc && <dl><RuleValue label="Focus save DC" value={sheet.focus_save_dc} score /></dl>}
+    {sheet.quivering_palm && <p>Quivering Palm: vibrations in {sheet.quivering_palm.target} until {formatCampaignSeconds(sheet.quivering_palm.expires_at)}. You can end them harmlessly with no action.</p>}
     <h3 className="font-heading text-gold">Capabilities</h3>
     {sheet.capabilities.map(capability => <p key={capability.id}>{capability.label} ({capability.id === 'tactical-mind' ? 'saved failed-check window only' : capability.playable ? 'supported' : 'read only'})<small className="block break-all text-pewter">{capability.source_id}</small></p>)}
     {receipts.length > 0 && <section aria-label="Check receipts" className="space-y-3">

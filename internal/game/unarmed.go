@@ -102,6 +102,20 @@ func (t MartialTarget) Sizes() (actor, target string, err error) {
 	return actor, target, nil
 }
 
+// ConstitutionSave is the target's trusted Constitution saving throw modifier
+// from its pinned stat block, which a Stunning Strike needs. It is server-only.
+func (t MartialTarget) ConstitutionSave() (int, error) {
+	block, err := t.statBlock()
+	if err != nil || block == nil {
+		return 0, fmt.Errorf("its Constitution saving throw modifier is unknown")
+	}
+	con, ok := block.Abilities["con"]
+	if !ok {
+		return 0, fmt.Errorf("its Constitution saving throw modifier is unknown")
+	}
+	return con.Save, nil
+}
+
 // ConditionImmunities are the target's stat block's.
 func (t MartialTarget) ConditionImmunities() []string {
 	if block, err := t.statBlock(); err == nil && block != nil {
@@ -222,8 +236,32 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	if posture && !srd521.HasFeature(sheet, srd521.FeatureMartialArts) {
 		return refuse("Martial Arts needs a Monk with no armor and no Shield.")
 	}
-	if choice.Bonus && !encounter.Budget.BonusAction {
+	if (choice.Bonus || choice.Flurry) && !encounter.Budget.BonusAction {
 		return refuse("You have already taken your Bonus Action this turn.")
+	}
+	// A Flurry of Blows needs its Focus Point and, if the same choice adds a
+	// Stunning Strike, a second one: whether a strike hits is not known yet.
+	extra := 0
+	if choice.Stun {
+		extra = srd521.StunFocus
+	}
+	if choice.Flurry {
+		if reason := srd521.FlurryReason(sheet, extra); reason != "" {
+			return refuse(reason)
+		}
+	}
+	if choice.Stun {
+		if reason := srd521.StunReason(sheet, map[bool]int{true: srd521.FlurryFocus}[choice.Flurry]); reason != "" {
+			return refuse(reason)
+		}
+		if encounter.Budget.StunUsed {
+			return refuse("You have already used Stunning Strike this turn.")
+		}
+	}
+	if choice.Palm {
+		if reason := srd521.PalmReason(sheet, result.Clock); reason != "" {
+			return refuse(reason)
+		}
 	}
 	if force && !srd521.HasFeature(sheet, srd521.FeatureEmpoweredStrikes) {
 		return refuse("Empowered Strikes needs Monk level 6.")
@@ -335,7 +373,12 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		p.Options = append(p.Options, "Martial Arts is withheld while you wear armor or carry a Shield: this is the ordinary Unarmed Strike.")
 	}
 	cost := "attack-action"
-	if choice.Bonus {
+	focus := 0
+	if choice.Flurry {
+		cost, focus = "bonus-action", srd521.FlurryFocus
+		p.Options = append(p.Options, "Flurry of Blows: this Bonus Action spends 1 Focus Point for two Unarmed Strikes, each its own attack roll against the same target. It needs no Attack action. If the first strike leaves the creature down, the second is not made.")
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:character/feature/monk/monks-focus", "srd-5.2.1:content/monk/flurry-of-blows")
+	} else if choice.Bonus {
 		cost = "bonus-action"
 		p.Options = append(p.Options, "Martial Arts: this Unarmed Strike takes your Bonus Action, not your Attack action.")
 	} else if encounter.Budget.Attacks > 0 {
@@ -349,9 +392,25 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		}
 	}
 	p.Costs = []ActionCost{{ResourceID: cost, Amount: 1}}
+	if focus > 0 {
+		p.Costs = append(p.Costs, ActionCost{ResourceID: srd521.FeatureMonksFocus, Amount: focus})
+	}
+	if choice.Stun {
+		p.Options = append(p.Options, fmt.Sprintf("Stunning Strike: the first hit this turn may spend 1 Focus Point (once per turn); nothing is spent if no strike hits. The target makes a Constitution saving throw against DC %d. On a failure it is Stunned until the start of your next turn. On a success its Speed is halved and the next attack roll against it before then has Advantage.", sheet.FocusSaveDC.Value))
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/monk/stunning-strike")
+	}
+	if choice.Palm {
+		p.Options = append(p.Options, fmt.Sprintf("Quivering Palm: if this strike hits, spend 4 Focus Points to start imperceptible vibrations in the creature. They last %d days (your Monk level) or until you end them, which takes no action and does no harm. Only one creature at a time.", srd521.PalmDays(sheet.MonkLevel)))
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:character/feature/monk/warrior-of-the-open-hand/quivering-palm")
+	}
 	legal := []MartialTarget{}
 	for _, target := range result.Targets {
 		reason := unarmedTargetReason(encounter, pc.ID, target, choice.Option)
+		if reason == "" && choice.Stun {
+			if _, err := target.ConstitutionSave(); err != nil {
+				reason = "Clarify this creature's saving throws: " + err.Error() + "."
+			}
+		}
 		if reason == "" {
 			legal = append(legal, target)
 			continue
@@ -385,7 +444,8 @@ func applyDeflect(pc domain.PlayerCharacter, result *StoredAction, encounter *co
 		return
 	}
 	attack := trigger.Deflect.Attack
-	if intent.EntryID != "" || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || attack == nil || encounter.Active().Player || encounter.Active().ID != trigger.TargetID {
+	redirect := intent.Kind == combat.EncounterDeflect && intent.EntryID == srd521.RedirectEntry
+	if intent.EntryID != "" && !redirect || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || attack == nil || encounter.Active().Player || encounter.Active().ID != trigger.TargetID {
 		refuse("This reaction trigger is unavailable.")
 		return
 	}
@@ -416,7 +476,37 @@ func applyDeflect(pc domain.PlayerCharacter, result *StoredAction, encounter *co
 		return
 	}
 	p.Costs = []ActionCost{{ResourceID: "reaction", Amount: 1}}
-	p.Options = []string{fmt.Sprintf("%s Deflect Attacks reduces it by 1d10 %+d (Dexterity) %+d (Monk level), before any Resistance. Redirecting a hit reduced to 0 is not implemented.", hit, sheet.Abilities["dexterity"].Modifier.Value, sheet.MonkLevel)}
+	p.Options = []string{fmt.Sprintf("%s Deflect Attacks reduces it by 1d10 %+d (Dexterity) %+d (Monk level), before any Resistance.", hit, sheet.Abilities["dexterity"].Modifier.Value, sheet.MonkLevel)}
+	if !redirect {
+		return
+	}
+	// The choice is made before the die: Focus is spent only if the reduction
+	// takes the damage to 0.
+	if reason := srd521.RedirectReason(sheet, encounter.FoeDistance()); reason != "" {
+		refuse(reason)
+		return
+	}
+	if !encounter.PlayerSeesFoe() {
+		refuse("You can't see the attacker, or it has Total Cover, so you can't redirect the hit.")
+		return
+	}
+	saves, err := MartialTarget{Bandit: encounter.Bandit, Beast: encounter.Beast}.PhysicalSaves()
+	if err != nil || saves == nil {
+		refuse("Clarify the attacker's saving throws before redirecting its hit.")
+		return
+	}
+	p.Options = append(p.Options, fmt.Sprintf("Redirect: only if the reduction takes the damage to 0, spend 1 Focus Point (you have %d). The attacker, %d feet away and in view, makes a Dexterity saving throw against DC %d. On a failure it takes two rolls of your Martial Arts die (1d%d) %+d (Dexterity) of the attack's damage type. If the damage stays above 0, no Focus is spent.", srd521.FocusLeft(sheet), encounter.FoeDistance(), sheet.FocusSaveDC.Value, srd521.MartialArtsDie(sheet.MonkLevel), sheet.Abilities["dexterity"].Modifier.Value))
+	p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:character/feature/monk/monks-focus")
+}
+
+// SpendKind is the encounter resource intent spends: a Martial Arts strike
+// with "+bonus", like a Flurry of Blows, spends the Bonus Action, not the
+// Attack action.
+func SpendKind(intent ActionIntent) string {
+	if c, ok := srd521.ParseUnarmedEntry(intent.EntryID); intent.Kind == combat.EncounterUnarmed && ok && (c.Bonus || c.Flurry) {
+		return combat.EncounterBonusUnarmed
+	}
+	return intent.Kind
 }
 
 // brutalEffectNote says what the chosen Brutal Strike effect does on a hit. A

@@ -33,7 +33,17 @@ const (
 	// EncounterWholeness is the Open Hand Monk's Wholeness of Body, a Bonus
 	// Action.
 	EncounterWholeness = "combat-wholeness-of-body"
+	// EncounterSuperior is the Monk's Superior Defense at the start of its
+	// turn. It spends Focus and none of the turn's resources.
+	EncounterSuperior = "combat-superior-defense"
+	// EncounterEndPalm ends the Open Hand Monk's Quivering Palm harmlessly. It
+	// takes no action.
+	EncounterEndPalm = "combat-end-quivering-palm"
 )
+
+// StunAdvantage is the label of the Advantage a successful Stunning Strike
+// save gives the next attack roll against the creature.
+const StunAdvantage = "Stunning Strike: the target's next attack roll against it has Advantage"
 
 // Labels for the Disadvantage the Dodge action gives an attack, and its source.
 const (
@@ -60,6 +70,12 @@ type EncounterActor struct {
 	// Dodging is set by the Dodge action until the start of the actor's next
 	// turn. Dodge reads it with the actor's current conditions and Speed.
 	Dodging bool `json:"dodging,omitempty"`
+	// StunAdvantageBy is the Monk whose successful Stunning Strike save gives
+	// the next attack roll against this actor Advantage, until the start of
+	// that Monk's next turn.
+	StunAdvantageBy uuid.UUID `json:"stun_advantage_by,omitempty"`
+	// Superior is the player's active Superior Defense.
+	Superior *srd521.SuperiorDefense `json:"superior,omitempty"`
 	// Size is the creature's declared size, read when it drags a creature it
 	// grapples. Empty means unknown.
 	Size string `json:"size,omitempty"`
@@ -120,6 +136,11 @@ type TurnBudget struct {
 	// FrenzyDealt says a Berserker's Frenzy damaged its first target this
 	// turn.
 	FrenzyDealt bool `json:"frenzy_dealt,omitempty"`
+	// StunUsed says the Monk already used Stunning Strike this turn.
+	StunUsed bool `json:"stun_used,omitempty"`
+	// Acted says the actor spent an action, Bonus Action, attack or movement
+	// this turn. Superior Defense is only chosen at the start of a turn.
+	Acted bool `json:"acted,omitempty"`
 }
 
 // Encounter is the supported two-actor fixture, separate from legacy combat.
@@ -288,9 +309,12 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		}
 		e.Budget.Movement -= cost
 		e.Budget.Moved += 5
-	case EncounterEndTurn:
+	case EncounterEndTurn, EncounterSuperior, EncounterEndPalm:
 	default:
 		return fmt.Errorf("unsupported encounter action")
+	}
+	if kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm {
+		e.Budget.Acted = true
 	}
 	e.EndGrapples()
 	return nil
@@ -617,6 +641,10 @@ func (e *Encounter) PlayerAttack() (srd521.IncomingAttack, []string, error) {
 	facts, err := srd521.ConditionAttack(e.combatant(*e.player()), e.combatant(*e.npc()), *e.Space.DistanceFeet <= 5, e.Sees)
 	if err != nil {
 		return srd521.IncomingAttack{}, nil, err
+	}
+	if npc := e.npc(); npc.StunAdvantageBy == e.player().ID {
+		facts.Advantage = append(facts.Advantage, StunAdvantage)
+		facts.SourceIDs = append(facts.SourceIDs, srd521.StunningStrikeSource)
 	}
 	// Every attack the player can make uses Strength.
 	if e.player().Reckless {

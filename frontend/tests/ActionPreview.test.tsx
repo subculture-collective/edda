@@ -462,6 +462,40 @@ it('offers Deflect Attacks, not an opportunity attack, for a waiting hit', async
   expect(vi.mocked(previewCharacterAction).mock.lastCall?.[1]).toMatchObject({ actor_id: 'hero', kind: 'combat-deflect' });
 });
 
+it("offers a Monk the Focus choices it has and names only their entries", async () => {
+  const ids = ['martial-arts', 'monks-focus', 'flurry-of-blows', 'stunning-strike', 'uncanny-metabolism', 'disciplined-survivor', 'superior-defense', 'quivering-palm'];
+  const monk = {
+    ...sheet, scope: 'monk-18-features-isolated-fixture',
+    capabilities: ids.map(id => ({ id, label: id, source_id: 's', playable: true })),
+    resources: [{ id: 'monks-focus', label: 'Focus Points', current: 5, maximum: 18, source_id: 's' }, { id: 'uncanny-metabolism', label: 'Uncanny Metabolism', current: 1, maximum: 1, source_id: 's' }],
+    save_damage: { id: 's1', ability: 'dexterity', dc: 15, damage_type: 'fire', dice_count: 2, die_sides: 6 },
+    quivering_palm: { target_id: 'wolf', target: 'Wolf', started_at: 0, expires_at: 86400 },
+  } as unknown as CharacterSheetProjection;
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="monk" actorId="hero" sheet={monk} /></QueryClientProvider>);
+  const menu = screen.getByLabelText('Character action');
+  const values = Array.from((menu as HTMLSelectElement).options, option => option.value);
+  expect(values).toEqual(expect.arrayContaining(['combat-unarmed-strike:martial-arts+flurry', 'combat-unarmed-strike:martial-arts+dex+flurry+stun', 'combat-unarmed-strike:damage+stun', 'combat-unarmed-strike:martial-arts+palm', 'combat-superior-defense', 'combat-end-quivering-palm', 'combat-start:uncanny-metabolism', 'save-damage-resolve:survivor']));
+  // A strike that is not an attack roll takes no Focus choice.
+  expect(values.some(value => /grapple|shove/.test(value) && /flurry|stun|palm/.test(value))).toBe(false);
+  for (const [value, intent] of [
+    ['combat-unarmed-strike:martial-arts+flurry+stun', { kind: 'combat-unarmed-strike', entry_id: 'martial-arts+flurry+stun' }],
+    ['combat-superior-defense', { kind: 'combat-superior-defense' }],
+    ['combat-start:uncanny-metabolism', { kind: 'combat-start', entry_id: 'uncanny-metabolism' }],
+    ['save-damage-resolve:survivor', { kind: 'save-damage-resolve', entry_id: 's1:survivor' }],
+  ] as const) {
+    vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', ...intent } });
+    await userEvent.selectOptions(menu, value);
+    await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+    expect(previewCharacterAction).toHaveBeenLastCalledWith('monk', { actor_id: 'hero', ...intent });
+  }
+});
+it('hides the Monk Focus choices from a Monk that lacks them or the Focus to spend', () => {
+  const low = { ...sheet, scope: 'monk-4-features-isolated-fixture', capabilities: [{ id: 'martial-arts', label: 'Martial Arts', source_id: 's', playable: true }, { id: 'monks-focus', label: 'Monk\u2019s Focus', source_id: 's', playable: true }], resources: [{ id: 'monks-focus', label: 'Focus Points', current: 0, maximum: 4, source_id: 's' }], save_damage: { id: 's1', dc: 15 } } as unknown as CharacterSheetProjection;
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="monk" actorId="hero" sheet={low} /></QueryClientProvider>);
+  const values = Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options, option => option.value);
+  expect(values.some(value => /flurry|stun|palm|superior|survivor|metabolism/.test(value))).toBe(false);
+});
+
 // The isolated Fighter fixture's Second Wind, Action Surge and Indomitable.
 it('offers the isolated Fighter its class features and names Indomitable in the saving throw entry', async () => {
   const fighter = {

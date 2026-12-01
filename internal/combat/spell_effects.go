@@ -112,6 +112,8 @@ type TimedCondition struct {
 	Round       int       `json:"round"`
 	Turn        int       `json:"turn"`
 	SkipApplied bool      `json:"skip_applied,omitempty"`
+	// AtStart ends the instance as EndsOn's next turn starts, not as it ends.
+	AtStart bool `json:"at_start,omitempty"`
 }
 
 // AddTimed records one instance the engine has already applied. A newer one
@@ -128,7 +130,7 @@ func (e *Encounter) EndTimed() []srd521.ConditionInstance {
 	var ended []srd521.ConditionInstance
 	var keep []TimedCondition
 	for _, t := range e.Timed {
-		due := e.Active().ID == t.EndsOn && !(t.SkipApplied && t.Round == e.Round && t.Turn == e.Turn)
+		due := !t.AtStart && e.Active().ID == t.EndsOn && !(t.SkipApplied && t.Round == e.Round && t.Turn == e.Turn)
 		if !due {
 			keep = append(keep, t)
 			continue
@@ -261,6 +263,12 @@ func (e *Encounter) clearTurnStart() {
 		}
 	}
 	e.Active().NoOpportunity = false
+	for i := range e.Actors {
+		if e.Actors[i].StunAdvantageBy == active {
+			e.Actors[i].StunAdvantageBy = uuid.Nil
+		}
+	}
+	e.endTimedAtStart()
 }
 
 // Difficult reports Difficult Terrain under the actor from a live zone or

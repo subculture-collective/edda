@@ -329,7 +329,11 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 				slices.Contains([]string{srd521.FeatureMartialArts, srd521.FeatureWholenessOfBody}, capability.ID) && srd521.IsMonkFixture(sheet):
 				support = "supported in web client encounters; the TUI has none"
 			case capability.ID == srd521.FeatureMonksFocus && srd521.IsMonkFixture(sheet):
-				support = "points and save DC only; nothing spends Focus yet"
+				support = "points and save DC; the Monk features that spend Focus run in web client encounters"
+			case slices.Contains([]string{srd521.FeatureFlurryOfBlows, srd521.FeatureUncannyMetabolism, srd521.FeatureStunningStrike, srd521.FeatureSuperiorDefense, srd521.FeatureQuiveringPalm}, capability.ID) && srd521.IsMonkFixture(sheet):
+				support = "supported in web client encounters; the TUI has none"
+			case capability.ID == srd521.FeatureDisciplinedSurvivor && srd521.IsMonkFixture(sheet):
+				support = "supported on a declared save in the web client only"
 			case (capability.ID == srd521.FeatureDeflectAttacks || capability.ID == srd521.FeatureExtraAttack) && srd521.IsMonkFixture(sheet):
 				support = "supported in web client encounters; the TUI has none"
 			case (capability.ID == srd521.FeatureSecondWind || capability.ID == srd521.ActionSurge || capability.ID == srd521.FeatureExtraAttack) && srd521.IsClassFeatureFixture(sheet):
