@@ -137,7 +137,43 @@ func (s *CharacterSheet) AttacksPerAction() int {
 	if slices.ContainsFunc(s.Capabilities, func(c Capability) bool { return c.ID == FeatureExtraAttack && c.Playable }) && IsMonkFixture(s) {
 		attacks = max(attacks, 2)
 	}
-	return attacks
+	return max(attacks, FighterAttacks(s))
+}
+
+// FighterAttacks is how many attacks the isolated Fighter's Attack action makes:
+// 2 from level 5 (Extra Attack), 3 from level 11 (Two Extra Attacks) and 4 from
+// level 20 (Three Extra Attacks), or 1 without the feature. It counts only the
+// Attack action on the character's own turn: an Opportunity Attack, a Reaction
+// and the Magic action are single attacks, and Action Surge's extra action is
+// a separate Attack action with its own count.
+func FighterAttacks(s *CharacterSheet) int {
+	level := fixtureClassLevel(s, "fighter")
+	if !HasFeature(s, FeatureExtraAttack) {
+		return 1
+	}
+	switch {
+	case level >= 20:
+		return 4
+	case level >= 11:
+		return 3
+	case level >= 5:
+		return 2
+	}
+	return 1
+}
+
+// fixtureClassLevel is the class level of an isolated class feature fixture of
+// class, or 0.
+func fixtureClassLevel(s *CharacterSheet, class string) int {
+	if !IsClassFeatureFixture(s) {
+		return 0
+	}
+	var level int
+	var name string
+	if _, err := fmt.Sscanf(s.Scope, class+"-%d-%s", &level, &name); err != nil && level == 0 {
+		return 0
+	}
+	return level
 }
 
 // SlowFallReduction is the fall damage Slow Fall's Reaction takes away, five

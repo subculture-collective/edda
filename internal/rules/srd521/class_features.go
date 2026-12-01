@@ -141,7 +141,7 @@ func (f *FeatureFixture) clone() FeatureFixture {
 
 // capacityOnlyFeatures are capability rows whose capacity and recovery are
 // playable but whose activation is not yet.
-var capacityOnlyFeatures = map[string]bool{FeatureBardicInspiration: true, FeatureFontOfInspiration: true, FeatureWildShape: true, FeatureSecondWind: true, ActionSurge: true, FeatureExtraAttack: true, FeatureIndomitable: true}
+var capacityOnlyFeatures = map[string]bool{FeatureBardicInspiration: true, FeatureFontOfInspiration: true, FeatureWildShape: true}
 
 // IsClassFeatureFixture reports a sheet projected from one of these fixtures.
 func IsClassFeatureFixture(sheet *CharacterSheet) bool {
