@@ -7,6 +7,7 @@ export function AttackReceipt({ receipt }: { readonly receipt: Receipt }) {
  <p>Attack: d20 {receipt.die} + {receipt.modifier.value}{receipt.bless && ` + Bless ${receipt.bless.die}`} = {receipt.total}</p>
  <BlessDie bless={receipt.bless} />
  <p>Damage: {receipt.damage_dice.length ? receipt.damage_dice.join(' + ') : 'No damage dice'} + {receipt.damage_modifier} = {receipt.resistance?.before ?? receipt.damage}</p>
+ {!!receipt.rage_damage && <p>The modifier includes {receipt.rage_damage} Rage Damage.</p>}
  <ResistanceNote receipt={receipt.resistance} />
  {receipt.disadvantage && receipt.disadvantage.length > 0 && <p>Disadvantage: {receipt.disadvantage.join('; ')}</p>}
  {receipt.mastery && <p>Weapon Mastery ({receipt.mastery.property === 'sap' ? 'Sap' : receipt.mastery.property}): {receipt.mastery.effect}</p>}

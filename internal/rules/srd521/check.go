@@ -36,6 +36,8 @@ type Check struct {
 	// ruling, read when a Frightened roller's source of fear may be in sight.
 	Roller string
 	Sees   func(observer, creature string) (seen, known bool)
+	// Raging says the roller's Rage is active, from the server's encounter.
+	Raging bool
 }
 
 // Supported test kinds exclude attacks and death saving throws.
@@ -165,6 +167,11 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 		check.Advantage = true
 		receipt.AdvantageFrom = []string{DangerSenseAdvantage}
 		receipt.SourceIDs = append(receipt.SourceIDs, dangerSenseSource)
+	}
+	if RageCheckApplies(sheet, check) {
+		check.Advantage = true
+		receipt.AdvantageFrom = append(receipt.AdvantageFrom, RageAdvantage)
+		receipt.SourceIDs = append(receipt.SourceIDs, rageSource)
 	}
 	if check.Kind == AbilityCheck && check.Conditions != nil {
 		autoFail, disadvantage, sources, err := ConditionCheck(Combatant{ID: check.Roller, Conditions: *check.Conditions}, check.Senses, check.Sees)

@@ -13,11 +13,16 @@ import (
 
 // resolveRage enters or extends the player's Rage in the active encounter,
 // whose Bonus Action the caller already spent. Entering saves one spent use.
-func resolveRage(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, encounter *combat.Encounter, actionID uuid.UUID) (*srd521.RageReceipt, error) {
-	if encounter == nil || encounter.Status != "active" {
+// An entry "pounce-N" also moves N feet toward the foe (Instinctive Pounce).
+func resolveRage(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, encounter *combat.Encounter, actionID uuid.UUID, entry string) (*srd521.RageReceipt, error) {
+	pounce, ok := srd521.ParsePounceEntry(entry)
+	if encounter == nil || encounter.Status != "active" || !ok || (pounce > 0 && !srd521.HasFeature(sheet, srd521.FeatureInstinctivePounce)) {
 		return nil, ErrActionRefresh
 	}
 	if r := encounter.PlayerRage(); r != nil {
+		if pounce > 0 {
+			return nil, ErrActionRefresh
+		}
 		receipt, err := srd521.ExtendRage(r, sheet, encounter.Round)
 		if err != nil {
 			return nil, ErrActionRefresh
@@ -38,5 +43,12 @@ func resolveRage(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		return nil, err
 	}
 	encounter.StartRage(state)
+	if pounce > 0 {
+		if err := encounter.Pounce(pounce); err != nil {
+			return nil, ErrActionRefresh
+		}
+		receipt.PounceFeet = pounce
+		receipt.SourceIDs = append(receipt.SourceIDs, srd521.PounceSource)
+	}
 	return receipt, nil
 }

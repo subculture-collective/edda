@@ -35,6 +35,7 @@ export function EncounterSummary({ encounter }: { readonly encounter: Encounter 
    {encounter.emanation && <p className="wrap-break-word">Spirit Guardians: DC {encounter.emanation.save_dc} Wisdom · {encounter.emanation.damage_dice}d8 {encounter.emanation.damage_type} · Inside: {names(encounter, encounter.emanation.inside)} · Unaffected by choice: {names(encounter, encounter.emanation.unaffected_ids)}</p>}
    {encounter.actors.filter(a => a.rage).map(a => <p key={a.id}>{a.name} is raging until the end of their turn in round {a.rage!.round + 1}.</p>)}
    {encounter.rage_ended && <p>Rage ended: {encounter.rage_ended}.</p>}
+   {encounter.actors.filter(a => a.reckless).map(a => <p key={a.id}>{a.name} is attacking recklessly until their next turn starts: attack rolls against them have Advantage.</p>)}
    {encounter.reaction && <p>Reaction: {encounter.reaction.available ? 'available' : 'spent'}{encounter.reaction.pending ? encounter.reaction.pending.deflect ? ' · a hit is waiting for your Deflect Attacks choice' : ' · awaiting your choice before the foe leaves reach' : ''}</p>}
    {encounter.budget.surge_used && <p>Action Surge: {encounter.budget.surge_action ? 'one Action available (except Magic)' : 'extra Action spent'}</p>}
    {encounter.status === 'active' && <p>Action: {encounter.budget.action ? 'available' : 'spent'} · Bonus action: {encounter.budget.bonus_action ? 'available' : 'spent'} · Movement: {encounter.budget.movement} ft</p>}

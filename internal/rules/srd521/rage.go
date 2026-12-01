@@ -1,19 +1,94 @@
 package srd521
 
-import "fmt"
+import (
+	"fmt"
+	"strconv"
+	"strings"
+)
 
 // Rage (SRD 5.2.1 PDF pp. 28-29; adapted, see Attribution). Edda plays its
-// entry, extension and ending on the isolated class feature Barbarian. Rage
-// gives no damage resistance, Rage Damage, Strength Advantage or casting
-// restriction yet, and no rest recovers a use.
+// entry, extension and ending on the isolated class feature Barbarian, its
+// Resistance, Rage Damage and Strength Advantage, and its recovery on rests.
+// It imposes no casting restriction: no fixture that can Rage can cast.
 const (
 	rageSource = prefix + "barbarian/rage"
 	// RageMaxRounds is ten minutes of six-second rounds.
 	RageMaxRounds = 100
+	// RageAdvantage labels the Advantage Rage gives Strength checks and saves.
+	RageAdvantage = "Rage"
 )
 
-// rageUses is the Rages column of the Barbarian table for the fixture levels.
-var rageUses = map[string]map[int]int{"barbarian": {2: 2, 7: 4, 18: 6}}
+// rageUses is the Rages column of the Barbarian table for the fixture levels,
+// and rageDamage its Rage Damage column.
+var (
+	rageUses   = map[string]map[int]int{"barbarian": {2: 2, 7: 4, 18: 6}}
+	rageDamage = map[string]map[int]int{"barbarian": {2: 2, 7: 2, 18: 4}}
+)
+
+// RageResistances are the Resistances an active Rage gives: Bludgeoning,
+// Piercing and Slashing. Damage is halved once however many sources resist it.
+func RageResistances(id string) []ResistanceSource {
+	var out []ResistanceSource
+	for _, damageType := range []string{"bludgeoning", "piercing", "slashing"} {
+		out = append(out, ResistanceSource{ID: "rage-" + id + "-" + damageType, DamageType: damageType, Name: "Rage", Origin: "Rage", Ends: "when your Rage ends"})
+	}
+	return out
+}
+
+// RageDamage is the sheet's Rage Damage, or 0 without Rage.
+func RageDamage(sheet *CharacterSheet) int {
+	if !HasFeature(sheet, FeatureRage) {
+		return 0
+	}
+	return sheet.RageDamage
+}
+
+// ApplyRageDamage adds the Rage Damage to a hit of an attack that uses
+// Strength with a weapon or an Unarmed Strike and deals damage. The caller
+// checks the Rage is active and the attack uses Strength.
+func ApplyRageDamage(sheet *CharacterSheet, r *AttackReceipt) {
+	bonus := RageDamage(sheet)
+	if r == nil || r.Outcome == "miss" || bonus == 0 {
+		return
+	}
+	r.RageDamage = bonus
+	r.DamageModifier += bonus
+	r.Damage += bonus
+	r.SourceIDs = append(r.SourceIDs, rageSource)
+}
+
+// RageCheckApplies reports Advantage on a Strength check or saving throw from
+// an active Rage. The caller says whether the Rage is active.
+func RageCheckApplies(sheet *CharacterSheet, check Check) bool {
+	return check.Raging && check.Ability == "strength" && HasFeature(sheet, FeatureRage)
+}
+
+// RecoverRage restores Rage uses from one completed rest's event: one spent
+// use after a Short Rest, all of them after a Long Rest. Nothing else
+// recharges it. It returns the change, or nil when b has no Rage.
+func RecoverRage(b *Build, sheet *CharacterSheet, event *RechargeEvent) *UsesChange {
+	current, maximum := RageUses(sheet)
+	if b == nil || b.Features == nil || event == nil || maximum == 0 {
+		return nil
+	}
+	change := &UsesChange{Before: current}
+	switch event.Event {
+	case RestCompleted:
+		b.Features.RageSpent = max(0, b.Features.RageSpent-1)
+	case LongRestCompleted:
+		b.Features.RageSpent = 0
+	default:
+		return nil
+	}
+	change.After = maximum - b.Features.RageSpent
+	return change
+}
+
+// UsesChange is a feature's remaining uses before and after a rest.
+type UsesChange struct {
+	Before int `json:"before"`
+	After  int `json:"after"`
+}
 
 // RageState is an active Rage, saved on the player's encounter actor. Round
 // is the round of the player turn in which it began or was last extended; it
@@ -50,12 +125,14 @@ type RageReceipt struct {
 	RulesVersion string `json:"rules_version"`
 	Kind         string `json:"kind"`
 	// Mode is "enter" or "extend".
-	Mode       string   `json:"mode"`
-	UsesBefore int      `json:"uses_before"`
-	UsesAfter  int      `json:"uses_after"`
-	StartRound int      `json:"start_round"`
-	Round      int      `json:"round"`
-	LastsUntil int      `json:"lasts_until_round"`
+	Mode       string `json:"mode"`
+	UsesBefore int    `json:"uses_before"`
+	UsesAfter  int    `json:"uses_after"`
+	StartRound int    `json:"start_round"`
+	Round      int    `json:"round"`
+	LastsUntil int    `json:"lasts_until_round"`
+	// PounceFeet is the Instinctive Pounce move made with the entry.
+	PounceFeet int      `json:"pounce_feet,omitempty"`
 	SourceIDs  []string `json:"source_ids"`
 }
 
@@ -109,6 +186,26 @@ func ExtendRage(r *RageState, sheet *CharacterSheet, round int) (*RageReceipt, e
 	r.Round = round
 	current, _ := RageUses(sheet)
 	return &RageReceipt{RulesVersion: "srd-5.2.1", Kind: FeatureRage, Mode: "extend", UsesBefore: current, UsesAfter: current, StartRound: r.StartRound, Round: round, LastsUntil: round + 1, SourceIDs: []string{rageSource}}, nil
+}
+
+// Instinctive Pounce (SRD 5.2.1 PDF p. 29): from level 7, entering a Rage can
+// include a move of up to half the Barbarian's Speed. The entry
+// "pounce-N" moves N feet toward the foe; an extension never pounces.
+const pounceEntry = "pounce-"
+
+// PounceSource is Instinctive Pounce's source.
+const PounceSource = prefix + "barbarian/instinctive-pounce"
+
+// PounceEntry is the Rage entry that pounces feet toward the foe.
+func PounceEntry(feet int) string { return pounceEntry + strconv.Itoa(feet) }
+
+// ParsePounceEntry reads a Rage entry; "" pounces 0 feet.
+func ParsePounceEntry(entry string) (int, bool) {
+	if entry == "" {
+		return 0, true
+	}
+	n, err := strconv.Atoi(strings.TrimPrefix(entry, pounceEntry))
+	return n, err == nil && n >= 5 && n%5 == 0 && PounceEntry(n) == entry
 }
 
 // IsHeavyArmor reports armor in the Heavy category.

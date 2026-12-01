@@ -111,11 +111,16 @@ func prepareLifecycle(ctx context.Context, campaign domain.Campaign, pc domain.P
 	return r, nil
 }
 
-// prepareFeatureRest previews a class feature fixture's Short Rest, the only
-// rest it has. It rolls nothing.
+// prepareFeatureRest previews a class feature fixture's Short or Long Rest.
+// It rolls nothing. The 16-hour wait between Long Rests is checked with the
+// campaign clock by the caller.
 func prepareFeatureRest(sheet *srd521.CharacterSheet, b srd521.Build, intent ActionIntent, p *ActionPreview) {
+	if intent.Kind == srd521.LongRest {
+		prepareFeatureLongRest(sheet, b, intent, p)
+		return
+	}
 	if intent.Kind != srd521.ShortRest {
-		p.Reason = "This isolated fixture has only a Short Rest."
+		p.Reason = "This isolated fixture has only a Short Rest and a Long Rest."
 		return
 	}
 	spend, ok := srd521.ParseHitDiceEntry(intent.EntryID)
@@ -139,7 +144,52 @@ func prepareFeatureRest(sheet *srd521.CharacterSheet, b srd521.Build, intent Act
 		p.Options = append(p.Options, fmt.Sprintf("Spend up to %d d%d Hit Dice one at a time. Each heals its roll + Constitution (at least 1), capped at maximum HP; dice left once HP is full are kept.", spend, sides))
 		p.Costs = []ActionCost{{ResourceID: "hit-dice", Amount: spend}}
 	}
-	p.Options = append(p.Options, "The rest recovers no feature use, Rage included.")
+	p.Options = append(p.Options, rageRecoveryNote(sheet, 1))
 	p.CostStatus = "fixture-only"
 	p.SourceIDs = []string{"srd-5.2.1:content/rules-glossary/short-rest", "srd-5.2.1:content/character/hit-dice"}
+}
+
+// prepareFeatureLongRest previews an uninterrupted, resumed or stopped Long
+// Rest.
+func prepareFeatureLongRest(sheet *srd521.CharacterSheet, b srd521.Build, intent ActionIntent, p *ActionPreview) {
+	resumed, stopped, ok := srd521.ParseLongRestEntry(intent.EntryID)
+	if !ok {
+		p.Reason = "Choose an uninterrupted, resumed or stopped Long Rest."
+		return
+	}
+	if sheet.HP.Value < 1 {
+		p.Reason = "A Long Rest needs at least 1 Hit Point."
+		return
+	}
+	p.Available, p.Reason, p.Modifier = true, "", nil
+	p.Costs = []ActionCost{}
+	p.CostStatus = "fixture-only"
+	p.SourceIDs = []string{"srd-5.2.1:content/rules-glossary/long-rest"}
+	p.Options = []string{"A Long Rest is at least 8 hours, at least 6 of them asleep and no more than 2 of light activity. Rolling Initiative, casting a spell other than a cantrip, taking damage or an hour of strenuous activity interrupts it, so it cannot start during an encounter."}
+	switch {
+	case stopped > 0:
+		p.Options = append(p.Options, fmt.Sprintf("Stopped after %d hours: you gain a Short Rest's benefits instead, spending no Hit Dice, and the 16-hour wait does not start.", stopped), rageRecoveryNote(sheet, 1))
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/short-rest")
+	default:
+		hours := 8
+		if resumed > 0 {
+			hours += resumed
+			p.Options = append(p.Options, fmt.Sprintf("Interrupted %d times and resumed each time: each interruption adds 1 hour, so the rest takes %d hours.", resumed, hours))
+		}
+		p.Options = append(p.Options, fmt.Sprintf("On finishing after %d hours: regain all HP and all Hit Dice. The next Long Rest can start 16 hours after this one finishes.", hours), rageRecoveryNote(sheet, 0))
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/character/hit-dice")
+	}
+}
+
+// rageRecoveryNote says what a rest gives back of Rage: one use, or all
+// when uses is 0.
+func rageRecoveryNote(sheet *srd521.CharacterSheet, uses int) string {
+	current, maximum := srd521.RageUses(sheet)
+	switch {
+	case maximum == 0:
+		return "The rest recovers no feature use."
+	case uses == 0:
+		return fmt.Sprintf("Rage: regain all spent uses (%d of %d remain).", current, maximum)
+	}
+	return fmt.Sprintf("Rage: regain one spent use (%d of %d remain).", current, maximum)
 }

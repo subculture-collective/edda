@@ -100,7 +100,6 @@ func TestIntegrationFeatureShortRest(t *testing.T) {
 	for name, intent := range map[string]game.ActionIntent{
 		"too many dice": {Kind: srd521.ShortRest, EntryID: srd521.HitDiceEntry(8)},
 		"forged entry":  {Kind: srd521.ShortRest, EntryID: "hit-die"},
-		"long rest":     {Kind: srd521.LongRest},
 	} {
 		if p := f.previewIntent(intent); p.Available {
 			t.Fatalf("%s: %+v", name, p)
@@ -123,9 +122,9 @@ func TestIntegrationFeatureShortRest(t *testing.T) {
 	if effect.Recharge == nil || effect.Recharge.Event != srd521.RestCompleted || effect.Recharge.ActionID != request.ActionID.String() || effect.Recharge.CompletedAt != effect.TimeAfter {
 		t.Fatalf("recharge: %+v", effect.Recharge)
 	}
-	// The rest recovers no Rage use and keeps unrelated stats.
-	if f.rageSpent() != 1 || f.number(`SELECT (stats->'custom'->>'keep')::int FROM player_characters WHERE id=$1`, f.actor) != 7 {
-		t.Fatal("rest changed Rage or unrelated stats")
+	// The rest recovers one Rage use (#437) and keeps unrelated stats.
+	if f.rageSpent() != 0 || effect.Rage == nil || *effect.Rage != (srd521.UsesChange{Before: 3, After: 4}) || f.number(`SELECT (stats->'custom'->>'keep')::int FROM player_characters WHERE id=$1`, f.actor) != 7 {
+		t.Fatalf("rest changed unrelated stats or Rage: %+v", effect.Rage)
 	}
 	f.replays(request, result)
 

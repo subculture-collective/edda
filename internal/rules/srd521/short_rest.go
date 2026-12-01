@@ -6,15 +6,112 @@ import (
 	"strings"
 )
 
-// The class feature fixtures' Short Rest (SRD 5.2.1 PDF p. 187; adapted, see
-// Attribution). The player confirms one completed hour of downtime and how
-// many Hit Dice to spend. Edda rolls them one at a time and stops once HP is
-// full. An active encounter blocks the rest: rolling Initiative interrupts
-// it. The completed rest emits one recharge event; no feature recovers a use
-// from it yet.
+// The class feature fixtures' Short and Long Rests (SRD 5.2.1 PDF pp. 185
+// and 187; adapted, see Attribution). For a Short Rest the player confirms
+// one completed hour of downtime and how many Hit Dice to spend. Edda rolls
+// them one at a time and stops once HP is full. An active encounter blocks
+// either rest: rolling Initiative interrupts it. A completed rest emits one
+// recharge event, which Rage reads (RecoverRage).
 
-// RestCompleted is the recharge event a completed Short Rest emits.
-const RestCompleted = "short-rest-completed"
+// The recharge events a completed Short Rest and Long Rest emit.
+const (
+	RestCompleted     = "short-rest-completed"
+	LongRestCompleted = "long-rest-completed"
+)
+
+// Long Rest entries: "" is an uninterrupted rest. "resumed-N" is a rest
+// interrupted N times and resumed each time, which adds an hour per
+// interruption. "stopped-after-N" is a rest abandoned after N whole hours,
+// which gives a Short Rest's benefits instead.
+const (
+	longRestResumed = "resumed-"
+	longRestStopped = "stopped-after-"
+	// LongRestMaxResumes bounds the interruptions one confirmation records.
+	LongRestMaxResumes = 8
+)
+
+// ParseLongRestEntry reads a Long Rest entry into its resumed interruptions
+// and the hours after which it stopped.
+func ParseLongRestEntry(entry string) (resumed, stopped int, ok bool) {
+	parse := func(prefix string, low, high int) (int, bool) {
+		n, err := strconv.Atoi(strings.TrimPrefix(entry, prefix))
+		return n, err == nil && n >= low && n <= high && prefix+strconv.Itoa(n) == entry
+	}
+	switch {
+	case entry == "":
+		return 0, 0, true
+	case strings.HasPrefix(entry, longRestResumed):
+		resumed, ok = parse(longRestResumed, 1, LongRestMaxResumes)
+		return resumed, 0, ok
+	case strings.HasPrefix(entry, longRestStopped):
+		stopped, ok = parse(longRestStopped, 1, 7)
+		return 0, stopped, ok
+	}
+	return 0, 0, false
+}
+
+// LongRestWait is why a Long Rest can't start at now, or "": it needs 16
+// hours after the last one finished.
+func LongRestWait(f *FeatureFixture, now int) string {
+	if f != nil && f.LastLongRest != nil && now-*f.LastLongRest < 16*3600 {
+		return "Wait 16 hours after your last Long Rest finished before starting another."
+	}
+	return ""
+}
+
+// FeatureLongRest completes one Long Rest for a class feature fixture under
+// the caller's transaction: at least 8 hours, at least 6 of them asleep. It
+// needs at least 1 HP and 16 hours since the last one finished. A completed
+// rest restores all HP and Hit Dice and emits LongRestCompleted. A rest
+// stopped after at least one hour gives a Short Rest's benefits without
+// spending Hit Dice, and emits RestCompleted. Edda models no Exhaustion or
+// reduced maximum HP or ability scores, so there are none to restore.
+func FeatureLongRest(b *Build, sheet *CharacterSheet, entry, actionID string, now int) (*EffectReceipt, error) {
+	resumed, stopped, ok := ParseLongRestEntry(entry)
+	if b == nil || b.Features == nil || !IsClassFeatureFixture(sheet) || FeatureHitDie(b.Class) == 0 || !ok || actionID == "" || now < 0 {
+		return nil, fmt.Errorf("unsupported Long Rest")
+	}
+	if sheet.HP.Value < 1 {
+		return nil, fmt.Errorf("a Long Rest needs at least 1 Hit Point")
+	}
+	if reason := LongRestWait(b.Features, now); reason != "" {
+		return nil, fmt.Errorf("%s", reason)
+	}
+	r := &EffectReceipt{RulesVersion: "srd-5.2.1", Kind: LongRest, TimeBefore: now, HPBefore: sheet.HP.Value, HPAfter: sheet.HP.Value, HitDiceBefore: b.HitDice, Resumed: resumed, StoppedAfterHours: stopped, SourceIDs: []string{prefix + "rules-glossary/long-rest"}}
+	if stopped > 0 {
+		r.TimeAfter = now + stopped*3600
+		r.Reason = fmt.Sprintf("The Long Rest stopped after %d hours, so it gives a Short Rest's benefits; no Hit Die was spent.", stopped)
+		r.Recharge = &RechargeEvent{Event: RestCompleted, ActionID: actionID, CompletedAt: r.TimeAfter}
+		r.SourceIDs = append(r.SourceIDs, prefix+"rules-glossary/short-rest")
+	} else {
+		r.TimeAfter = now + (8+resumed)*3600
+		r.HPAfter = sheet.MaxHP.Value
+		_, level := hitDiceResource(sheet)
+		b.HitDice = level
+		b.Features.LastLongRest = &r.TimeAfter
+		r.Reason = "Completed an eight-hour Long Rest, at least six hours asleep; all HP and Hit Dice recovered."
+		if resumed > 0 {
+			r.Reason = fmt.Sprintf("Completed a Long Rest resumed after %d interruptions, one extra hour each; all HP and Hit Dice recovered.", resumed)
+		}
+		r.Recharge = &RechargeEvent{Event: LongRestCompleted, ActionID: actionID, CompletedAt: r.TimeAfter}
+		r.SourceIDs = append(r.SourceIDs, prefix+"character/hit-dice")
+	}
+	r.HitDiceAfter = b.HitDice
+	if r.Rage = RecoverRage(b, sheet, r.Recharge); r.Rage != nil {
+		r.SourceIDs = append(r.SourceIDs, rageSource)
+	}
+	return r, nil
+}
+
+// hitDiceResource is the sheet's remaining and maximum Hit Dice.
+func hitDiceResource(sheet *CharacterSheet) (current, maximum int) {
+	for _, r := range sheet.Resources {
+		if r.ID == "hit-dice" {
+			return r.Current, r.Maximum
+		}
+	}
+	return 0, 0
+}
 
 // RechargeEvent is the single event a completed rest publishes. Features that
 // recover on a rest consume it; the rest itself recovers no feature use.
@@ -84,5 +181,8 @@ func FeatureShortRest(b *Build, sheet *CharacterSheet, entry, actionID string, n
 		r.Reason += " HP reached its maximum, so the rest were kept."
 	}
 	r.Recharge = &RechargeEvent{Event: RestCompleted, ActionID: actionID, CompletedAt: r.TimeAfter}
+	if r.Rage = RecoverRage(b, sheet, r.Recharge); r.Rage != nil {
+		r.SourceIDs = append(r.SourceIDs, rageSource)
+	}
 	return r, nil
 }

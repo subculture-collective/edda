@@ -162,7 +162,7 @@ for (const width of [1440, 390]) {
     await page.getByRole('tab', { name: 'Character', exact: true }).click();
     await expect(page.getByText('A Barbarian’s Rage can be entered and extended', { exact: false })).toBeVisible();
     const actions = page.getByLabel('Character action');
-    await expect(actions.locator('optgroup[label="Class features"] option')).toHaveText(['Rage: enter or extend (Bonus Action)', 'Short Rest (one hour; no Hit Dice)', 'Short Rest (one hour; spend up to 1 Hit Die)', 'Short Rest (one hour; spend up to 2 Hit Dice)']);
+    await expect(actions.locator('optgroup[label="Class features"] option')).toHaveText(['Rage: enter or extend (Bonus Action)', 'Short Rest (one hour; no Hit Dice)', 'Short Rest (one hour; spend up to 1 Hit Die)', 'Short Rest (one hour; spend up to 2 Hit Dice)', 'Long Rest (eight hours; includes sleep)', 'Long Rest resumed after one interruption (nine hours)', ...[1, 2, 3, 4, 5, 6, 7].map(hours => `Long Rest stopped after ${hours} ${hours === 1 ? 'hour' : 'hours'} (Short Rest benefits)`)]);
     const preview = () => page.getByRole('button', { name: 'Preview action', exact: true }).click();
     const confirmButton = page.getByRole('button', { name: 'Confirm action', exact: true });
     await actions.selectOption('combat-rage');
@@ -190,6 +190,40 @@ for (const width of [1440, 390]) {
     await confirmButton.click();
     await expect(page.getByRole('region', { name: 'Saved action result' })).toContainText('spent 2 of 2 chosen d12 Hit Dice');
     expect(confirmed).toEqual([{ actor_id: 'hero', kind: 'combat-rage' }, { actor_id: 'hero', kind: 'rest-short', entry_id: 'hit-dice-2' }]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}
+
+for (const width of [1440, 390]) {
+  test(`takes a Long Rest and offers Reckless Attack and Instinctive Pounce at ${width}px`, async ({ page, game }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const confirmed: Record<string, unknown>[] = [];
+    const sheet = { ...fixture.sheet, scope: 'barbarian-7-features-isolated-fixture', capabilities: ['rage', 'reckless-attack', 'instinctive-pounce'].map(id => ({ id, label: id, source_id: id, playable: true })), resources: [{ id: 'hit-dice', label: 'Hit Dice (d12)', current: 0, maximum: 7, source_id: 'hit-dice' }, { id: 'rage', label: 'Rage', current: 1, maximum: 4, source_id: 'rage' }] };
+    await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: { ...character(), hp: 40, max_hp: 68, level: 7, rules_version: 'srd-5.2.1', sheet } }));
+    await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => {
+      const { actor_id, ...intent } = Object.fromEntries(new URL(route.request().url()).searchParams);
+      expect(intent).toEqual({ kind: 'rest-long', entry_id: 'resumed-1' });
+      return route.fulfill({ json: { ...base, intent: { actor_id, ...intent }, expected_revision: 'long-rest', cost_status: 'fixture-only', options: ['Interrupted 1 times and resumed each time: each interruption adds 1 hour, so the rest takes 9 hours.', 'Rage: regain all spent uses (1 of 4 remain).'] } });
+    });
+    await page.route('**/api/v1/campaigns/alpha/action?*', route => route.fulfill({ json: null }));
+    await page.route('**/api/v1/campaigns/alpha/action/confirm', route => {
+      const request = route.request().postDataJSON();
+      confirmed.push(request.intent);
+      expect(Object.keys(request).sort()).toEqual(['action_id', 'expected_revision', 'intent']);
+      return route.fulfill({ json: { action_id: request.action_id, turn_number: 4, narrative: 'Completed a Long Rest resumed after 1 interruptions, one extra hour each; all HP and Hit Dice recovered. Rage uses 1 to 4.', combat_active: false, state_changes: [], resolution_events: [] } });
+    });
+    await signIn(page); await page.goto('/play/alpha');
+    await page.getByRole('tab', { name: 'Character', exact: true }).click();
+    const actions = page.getByLabel('Character action');
+    await expect(actions.locator('option[value="combat-unarmed-strike:damage-reckless"]')).toHaveText('Unarmed Strike: damage with Reckless Attack');
+    await expect(actions.locator('option[value^="combat-rage:pounce-"]')).toHaveText([5, 10, 15].map(feet => `Rage with Instinctive Pounce: move ${feet} feet toward the foe`));
+    await actions.selectOption('rest-long:resumed-1');
+    await page.getByRole('button', { name: 'Preview action', exact: true }).click();
+    await expect(page.getByText('Rage: regain all spent uses', { exact: false })).toBeVisible();
+    expect(game.actions).toEqual([]);
+    await page.getByRole('button', { name: 'Confirm action', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'Saved action result' })).toContainText('Rage uses 1 to 4');
+    expect(confirmed).toEqual([{ actor_id: 'hero', kind: 'rest-long', entry_id: 'resumed-1' }]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }

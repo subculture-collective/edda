@@ -62,6 +62,9 @@ type EncounterActor struct {
 	SlowedFeet    int       `json:"slowed_feet,omitempty"`
 	SlowedBy      uuid.UUID `json:"slowed_by,omitempty"`
 	NoOpportunity bool      `json:"no_opportunity,omitempty"`
+	// Reckless is set by a Reckless Attack until the start of the actor's
+	// next turn.
+	Reckless bool `json:"reckless,omitempty"`
 	// Conditions holds the actor's Prone, Incapacitated and Unconscious state
 	// and its source-bound condition instances, under the same JSON keys as
 	// stats.srd521_conditions. Standing from Prone costs half its speed.
@@ -97,6 +100,8 @@ type TurnBudget struct {
 	Movement int `json:"movement"`
 	// Moved is the distance in feet stepped this turn.
 	Moved int `json:"moved,omitempty"`
+	// AttackRolled says the actor made an attack roll this turn.
+	AttackRolled bool `json:"attack_rolled,omitempty"`
 }
 
 // Encounter is the supported two-actor fixture, separate from legacy combat.
@@ -334,8 +339,9 @@ func (e *Encounter) Advance() {
 	e.clearTurnStart()
 	e.ResetBudget()
 	e.standNPC()
-	// Dodge and a player's Sap last until the start of the actor's next turn.
-	e.Active().Dodging = false
+	// Dodge, Reckless Attack and a player's Sap last until the start of the
+	// actor's next turn.
+	e.Active().Dodging, e.Active().Reckless = false, false
 	if e.Active().Player {
 		e.Sapped = nil
 	}
@@ -364,6 +370,100 @@ func (e *Encounter) CheckRage() {
 	if p := e.player(); p != nil && p.Rage != nil && p.IsIncapacitated() {
 		e.EndRage("you have the Incapacitated condition")
 	}
+}
+
+// Pounce moves the active player feet toward the other actor as part of the
+// Bonus Action that enters its Rage (Instinctive Pounce). It moves at most
+// half the player's Speed and spends none of the turn's movement. Each 5-foot
+// step costs what an ordinary step would, along a clear declared path. It
+// moves all the way or not at all.
+func (e *Encounter) Pounce(feet int) error {
+	a := e.Active()
+	if !a.Player || feet < 5 || feet%5 != 0 {
+		return fmt.Errorf("unsupported pounce")
+	}
+	if reason := a.UnavailableReason(true); reason != "" {
+		return fmt.Errorf("%s", reason)
+	}
+	if reason := a.CanApproach(e.other().ID.String()); reason != "" {
+		return fmt.Errorf("%s", reason)
+	}
+	if e.dragging() {
+		return fmt.Errorf("Moving toward the creature you grapple doesn't close the distance.")
+	}
+	if e.Space == nil {
+		return fmt.Errorf("Clarify spatial facts before moving.")
+	}
+	half := actorSpeed(*a) / 2
+	cost, err := e.moveCost()
+	if err != nil {
+		return err
+	}
+	if feet/5*cost > half {
+		return fmt.Errorf("Instinctive Pounce moves at most half your Speed: %d feet.", half)
+	}
+	space := *e.Space
+	for moved := 0; moved < feet; moved += 5 {
+		if err := space.Move(EncounterApproach); err != nil {
+			return err
+		}
+	}
+	e.Space = &space
+	e.Budget.Moved += feet
+	e.EndGrapples()
+	return nil
+}
+
+// RageOf is actor's active Rage, or nil: only the player rages.
+func (e *Encounter) RageOf(actor uuid.UUID) *srd521.RageState {
+	if e == nil || e.Status != "active" {
+		return nil
+	}
+	if p := e.player(); p != nil && p.ID == actor {
+		return p.Rage
+	}
+	return nil
+}
+
+// WithReckless is a detached copy whose player attacks recklessly, for a
+// preview.
+func (e *Encounter) WithReckless() *Encounter {
+	copy := *e
+	copy.Actors = append([]EncounterActor(nil), e.Actors...)
+	copy.player().Reckless = true
+	return &copy
+}
+
+// PlayerAttackRoll records that the player makes an attack roll or forces a
+// saving throw on its own turn or as a Reaction. The first attack roll on its
+// own turn may be a Reckless Attack; then it attacks recklessly until its next
+// turn starts. Either one extends an active Rage to the end of the player's
+// next turn, unless it already lasts that long or reached 10 minutes.
+func (e *Encounter) PlayerAttackRoll(attackRoll, reckless bool) error {
+	p := e.player()
+	own := e.Active().ID == p.ID
+	if reckless {
+		if !own || !attackRoll || e.Budget.AttackRolled {
+			return fmt.Errorf("Decide on Reckless Attack with your first attack roll on your turn.")
+		}
+		p.Reckless = true
+	}
+	if own && attackRoll {
+		e.Budget.AttackRolled = true
+	}
+	if r := p.Rage; r != nil {
+		// On another creature's turn the Rage reaches the end of the
+		// player's next turn, which is the round after a player turn that
+		// came earlier in this round.
+		round := e.Round
+		if !own && e.Turn < slices.IndexFunc(e.Actors, func(a EncounterActor) bool { return a.Player }) {
+			round--
+		}
+		if r.ExtendReason(round) == "" {
+			r.Round = round
+		}
+	}
+	return nil
 }
 
 // PlayerRage is the player's active Rage, or nil.
@@ -431,6 +531,9 @@ func (e *Encounter) IncomingAttack() (srd521.IncomingAttack, error) {
 	if reason := e.dodgeDisadvantage(*player); reason != "" {
 		target.Disadvantage = append(target.Disadvantage, reason)
 	}
+	if player.Reckless {
+		target.Advantage = append(target.Advantage, srd521.RecklessTarget)
+	}
 	return target, nil
 }
 
@@ -444,6 +547,11 @@ func (e *Encounter) PlayerAttack() (srd521.IncomingAttack, []string, error) {
 	facts, err := srd521.ConditionAttack(combatant(*e.player()), combatant(*e.npc()), *e.Space.DistanceFeet <= 5, e.Sees)
 	if err != nil {
 		return srd521.IncomingAttack{}, nil, err
+	}
+	// Every attack the player can make uses Strength.
+	if e.player().Reckless {
+		facts.Advantage = append(facts.Advantage, srd521.RecklessAdvantage)
+		facts.SourceIDs = append(facts.SourceIDs, srd521.RecklessSource)
 	}
 	return srd521.IncomingAttack{Advantage: facts.Advantage, Disadvantage: facts.Disadvantage, CriticalOnHit: facts.CriticalOnHit}, facts.SourceIDs, nil
 }

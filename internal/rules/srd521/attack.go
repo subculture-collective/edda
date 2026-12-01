@@ -24,6 +24,8 @@ type AttackReceipt struct {
 	Damage         int      `json:"damage"`
 	DamageType     string   `json:"damage_type"`
 	SourceIDs      []string `json:"source_ids"`
+	// RageDamage is the Rage Damage included in DamageModifier and Damage.
+	RageDamage int `json:"rage_damage,omitempty"`
 
 	// Advantage and Disadvantage list the durable facts that granted each.
 	// When only one applies, D20s holds both rolled dice and Die the kept one
