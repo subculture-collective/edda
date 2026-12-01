@@ -1,0 +1,818 @@
+package game
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
+	"github.com/google/uuid"
+)
+
+// Trusted facts the spell cohort reads. The model can write none of them, and
+// every field is explicit: missing, unknown, hidden and foreign-scene rulings
+// are never offered.
+const (
+	// spellTargetKey rules one creature (an NPC's properties or another
+	// character's stats) as a spell target of the named casters.
+	spellTargetKey     = "srd521_spell_target"
+	spellTargetProfile = "spell-target-v1"
+	remainsProfile     = "remains-v1"
+	senseProfile       = "sense-v1"
+	locateProfile      = "locate-object-v1"
+	mendingProfile     = "mending-v1"
+)
+
+// CohortTarget is one server-only offered target of a cohort cast.
+type CohortTarget struct {
+	ID uuid.UUID
+	// Kind is "self", "character", "creature", "remains", "item" or "object".
+	Kind     string
+	Name     string
+	HP       int
+	MaxHP    int
+	DexSave  int
+	Distance int
+	// Raw is the stored row the offer depends on, for the revision.
+	Raw       []byte
+	UpdatedAt time.Time
+}
+
+// CohortFinding is one sensed or located fact, disclosed only on confirmation.
+type CohortFinding struct {
+	ID    uuid.UUID
+	Name  string
+	Facts SenseFacts
+}
+
+// SenseFacts is one trusted ruling for Detect Evil and Good or Detect Poison
+// and Disease.
+type SenseFacts struct {
+	Profile   string      `json:"profile"`
+	Actors    []uuid.UUID `json:"actor_ids"`
+	Location  uuid.UUID   `json:"location_id"`
+	Hidden    *bool       `json:"hidden"`
+	Distance  *int        `json:"distance_feet"`
+	Direction string      `json:"direction"`
+	Barrier   string      `json:"barrier"`
+	Sense     string      `json:"sense"`
+	Subject   string      `json:"kind"`
+}
+
+// LocateFacts is one trusted ruling about where an object is, relative to the
+// caster at the ruled scene.
+type LocateFacts struct {
+	Profile   string      `json:"profile"`
+	Actors    []uuid.UUID `json:"actor_ids"`
+	Location  uuid.UUID   `json:"location_id"`
+	Object    string      `json:"kind"`
+	Seen      *bool       `json:"seen_within_30_feet"`
+	Distance  *int        `json:"distance_feet"`
+	Direction string      `json:"direction"`
+	Moving    *bool       `json:"moving"`
+	Heading   string      `json:"heading"`
+	LeadPath  *bool       `json:"lead_in_path"`
+}
+
+// LocatedObject is one object with its current ruling.
+type LocatedObject struct {
+	ID    uuid.UUID
+	Name  string
+	Facts LocateFacts
+}
+
+// CohortPlan is the server-only part of a prepared cohort cast.
+type CohortPlan struct {
+	Spell      srd521.CohortSpell
+	Choice     string
+	Level      int
+	MaxTargets int
+	Targets    []CohortTarget
+	Findings   []CohortFinding
+	Objects    []LocatedObject
+	Holding    *CoinHolding
+}
+
+// IsCohortBuild reports a stored spell cohort caster.
+func IsCohortBuild(stats []byte) bool {
+	var envelope struct {
+		Build struct {
+			Casting struct {
+				Cohort json.RawMessage `json:"spell_cohort"`
+			} `json:"casting"`
+		} `json:"srd521"`
+	}
+	return json.Unmarshal(stats, &envelope) == nil && len(envelope.Build.Casting.Cohort) > 0 && string(envelope.Build.Casting.Cohort) != "null"
+}
+
+// IsCohortCast reports a spell cast the spell cohort path prepared.
+func (s *StoredAction) IsCohortCast() bool { return s != nil && s.Cohort != nil }
+
+// SpendCast takes a cast's casting time, and its one spell slot of the turn,
+// from the encounter budget. A cohort cantrip takes no slot.
+func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, intent ActionIntent) error {
+	if !s.IsCohortCast() {
+		return encounter.SpendSpell(actor, intent.EntryID == "shield-of-faith")
+	}
+	bonus := s.Cohort.Spell.Casting == srd521.CastingBonusAction
+	switch {
+	case intent.SlotLevel > 0:
+		return encounter.SpendSpell(actor, bonus)
+	case bonus:
+		return encounter.Spend(actor, srd521.ConsumableUse)
+	}
+	return encounter.Spend(actor, intent.Kind)
+}
+
+// Select validates the explicit targets against this preparation: one offered
+// target, or one to MaxTargets distinct offered targets.
+func (p *CohortPlan) Select(single uuid.UUID, several []uuid.UUID) ([]CohortTarget, bool) {
+	ids := several
+	if p.MaxTargets <= 1 {
+		if len(several) != 0 {
+			return nil, false
+		}
+		ids = []uuid.UUID{single}
+	} else if single != uuid.Nil {
+		return nil, false
+	}
+	if len(ids) < 1 || len(ids) > max(1, p.MaxTargets) {
+		return nil, false
+	}
+	out := make([]CohortTarget, 0, len(ids))
+	for i, id := range ids {
+		index := slices.IndexFunc(p.Targets, func(t CohortTarget) bool { return t.ID == id })
+		if index < 0 || slices.Contains(ids[:i], id) {
+			return nil, false
+		}
+		out = append(out, p.Targets[index])
+	}
+	return out, true
+}
+
+type spellTargetFacts struct {
+	Profile  string      `json:"profile"`
+	Actors   []uuid.UUID `json:"actor_ids"`
+	Location uuid.UUID   `json:"location_id"`
+	Hidden   *bool       `json:"hidden"`
+	Distance *int        `json:"distance_feet"`
+	Sight    *bool       `json:"line_of_sight"`
+	Cover    string      `json:"cover"`
+	Willing  *bool       `json:"willing"`
+	MaxHP    int         `json:"max_hp"`
+	DexSave  int         `json:"dexterity_save_modifier"`
+}
+
+var spellTargetKeys = []string{"profile", "actor_ids", "location_id", "hidden", "distance_feet", "line_of_sight", "cover", "willing"}
+
+// parseSpellTarget reads one exact ruling. A creature's ruling also states its
+// Hit Point maximum and Dexterity saving throw modifier.
+func parseSpellTarget(raw []byte, caster uuid.UUID, location *uuid.UUID, creature bool) (spellTargetFacts, bool) {
+	var f spellTargetFacts
+	keys := spellTargetKeys
+	if creature {
+		keys = append(slices.Clone(keys), "max_hp", "dexterity_save_modifier")
+	}
+	if !exactFields(raw, keys...) || json.Unmarshal(raw, &f) != nil || f.Profile != spellTargetProfile || f.Hidden == nil || *f.Hidden || f.Sight == nil || f.Willing == nil || f.Distance == nil || location == nil || f.Location != *location || !slices.Contains(f.Actors, caster) {
+		return f, false
+	}
+	if (combat.Space{DistanceFeet: f.Distance, LineOfSight: f.Sight, Cover: f.Cover}).Validate() != nil || (creature && (f.MaxHP < 1 || f.DexSave < -10 || f.DexSave > 20)) {
+		return f, false
+	}
+	return f, true
+}
+
+// cohortNeeds is what a spell requires of an offered creature.
+type cohortNeeds struct {
+	rangeFeet        int
+	visible, willing bool
+}
+
+func (n cohortNeeds) allows(f spellTargetFacts) bool {
+	return *f.Distance <= n.rangeFeet && f.Cover != "total" && (!n.visible || *f.Sight) && (!n.willing || *f.Willing)
+}
+
+// readCohortCharacters offers the campaign owner's other active characters in
+// the caster's scene whose ruling names this caster.
+func readCohortCharacters(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, needs cohortNeeds, lock bool) ([]CohortTarget, error) {
+	if pc.CurrentLocationID == nil {
+		return nil, nil
+	}
+	locking := ""
+	if lock {
+		locking = " FOR UPDATE"
+	}
+	rows, err := database.Query(ctx, `SELECT id,name,hp,max_hp,updated_at,stats FROM player_characters WHERE campaign_id=$1 AND current_location_id=$2 AND id<>$3 AND user_id=$4 AND status='active' AND stats ? '`+spellTargetKey+`' ORDER BY id`+locking, campaign.ID, *pc.CurrentLocationID, pc.ID, campaign.CreatedBy)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []CohortTarget
+	for rows.Next() {
+		t := CohortTarget{Kind: "character"}
+		if err := rows.Scan(&t.ID, &t.Name, &t.HP, &t.MaxHP, &t.UpdatedAt, &t.Raw); err != nil {
+			return nil, err
+		}
+		var stored map[string]json.RawMessage
+		if json.Unmarshal(t.Raw, &stored) != nil {
+			continue
+		}
+		f, ok := parseSpellTarget(stored[spellTargetKey], pc.ID, pc.CurrentLocationID, false)
+		if !ok || !needs.allows(f) {
+			continue
+		}
+		t.Distance = *f.Distance
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+// readCohortCreatures offers living, already encountered creatures in the
+// caster's scene whose ruling names this caster.
+func readCohortCreatures(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, needs cohortNeeds, lock bool) ([]CohortTarget, error) {
+	if pc.CurrentLocationID == nil {
+		return nil, nil
+	}
+	locking := ""
+	if lock {
+		locking = " FOR UPDATE OF n"
+	}
+	rows, err := database.Query(ctx, `SELECT n.id,n.name,COALESCE(n.hp,0),n.updated_at,n.properties->'`+spellTargetKey+`' FROM npcs n WHERE n.campaign_id=$1 AND n.location_id=$2 AND n.alive AND n.hp>0 AND n.properties ? '`+spellTargetKey+`' AND EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved)) ORDER BY n.id`+locking, campaign.ID, *pc.CurrentLocationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []CohortTarget
+	for rows.Next() {
+		t := CohortTarget{Kind: "creature"}
+		if err := rows.Scan(&t.ID, &t.Name, &t.HP, &t.UpdatedAt, &t.Raw); err != nil {
+			return nil, err
+		}
+		f, ok := parseSpellTarget(t.Raw, pc.ID, pc.CurrentLocationID, true)
+		if !ok || !needs.allows(f) || f.MaxHP < t.HP {
+			continue
+		}
+		t.Distance, t.MaxHP, t.DexSave = *f.Distance, f.MaxHP, f.DexSave
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+// readCohortRemains offers known remains within touch.
+func readCohortRemains(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, lock bool) ([]CohortTarget, error) {
+	if pc.CurrentLocationID == nil {
+		return nil, nil
+	}
+	locking := ""
+	if lock {
+		locking = " FOR UPDATE OF n"
+	}
+	rows, err := database.Query(ctx, `SELECT n.id,n.name,n.updated_at,n.properties->'srd521_remains',COALESCE(n.properties->'srd521_gentle_repose','[]') FROM npcs n WHERE n.campaign_id=$1 AND n.location_id=$2 AND NOT n.alive AND n.properties ? 'srd521_remains' AND EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved)) ORDER BY n.id`+locking, campaign.ID, *pc.CurrentLocationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []CohortTarget
+	for rows.Next() {
+		t := CohortTarget{Kind: "remains"}
+		var facts, reposes []byte
+		if err := rows.Scan(&t.ID, &t.Name, &t.UpdatedAt, &facts, &reposes); err != nil {
+			return nil, err
+		}
+		space, ok := recipientSpace(facts, remainsProfile, pc.ID, pc.CurrentLocationID, 5)
+		if !ok {
+			continue
+		}
+		t.Distance, t.Raw = *space.DistanceFeet, reposes
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+// readCohortItems offers items of the caster, or of a character the caster can
+// touch, that match where. The condition is a constant of this package.
+func readCohortItems(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, where string, holders []CohortTarget, lock bool) ([]CohortTarget, error) {
+	locking := ""
+	if lock {
+		locking = " FOR UPDATE"
+	}
+	owners := []uuid.UUID{pc.ID}
+	names := map[uuid.UUID]string{pc.ID: pc.Name}
+	for _, h := range holders {
+		owners = append(owners, h.ID)
+		names[h.ID] = h.Name
+	}
+	rows, err := database.Query(ctx, `SELECT id,name,player_character_id,updated_at,properties FROM items WHERE campaign_id=$1 AND player_character_id=ANY($2) AND quantity=1 AND `+where+` ORDER BY id`+locking, campaign.ID, owners)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []CohortTarget
+	for rows.Next() {
+		t := CohortTarget{Kind: "item"}
+		var owner uuid.UUID
+		if err := rows.Scan(&t.ID, &t.Name, &owner, &t.UpdatedAt, &t.Raw); err != nil {
+			return nil, err
+		}
+		t.Name += " (carried by " + names[owner] + ")"
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+// MendingDamage reports an item's trusted ruling of exactly one break or tear
+// no larger than one foot in any dimension.
+func MendingDamage(properties []byte) bool {
+	var stored map[string]json.RawMessage
+	var f struct {
+		Profile    string    `json:"profile"`
+		Damage     string    `json:"damage"`
+		Count      int       `json:"count"`
+		Dimensions []float64 `json:"dimensions_inches"`
+	}
+	if json.Unmarshal(properties, &stored) != nil || !exactFields(stored["srd521_damage"], "profile", "damage", "count", "dimensions_inches") || json.Unmarshal(stored["srd521_damage"], &f) != nil {
+		return false
+	}
+	if f.Profile != mendingProfile || (f.Damage != "break" && f.Damage != "tear") || f.Count != 1 || len(f.Dimensions) != 3 {
+		return false
+	}
+	return !slices.ContainsFunc(f.Dimensions, func(d float64) bool { return d < 0 || d > srd521.MendingMaxInches })
+}
+
+// MagicWeaponEffect is a live Magic Weapon saved on a weapon's properties.
+type MagicWeaponEffect struct {
+	CastID    string    `json:"cast_id"`
+	CasterID  uuid.UUID `json:"caster_id"`
+	Bonus     int       `json:"bonus"`
+	StartedAt int       `json:"started_at"`
+	ExpiresAt int       `json:"expires_at"`
+}
+
+// MagicWeaponBonus is the bonus of a weapon's live Magic Weapon, or 0.
+func MagicWeaponBonus(properties []byte, now int) int {
+	var stored struct {
+		Effect *MagicWeaponEffect `json:"srd521_magic_weapon"`
+	}
+	if json.Unmarshal(properties, &stored) != nil || stored.Effect == nil || stored.Effect.Bonus < 1 || stored.Effect.Bonus > 3 || stored.Effect.StartedAt > now || stored.Effect.ExpiresAt <= now {
+		return 0
+	}
+	return stored.Effect.Bonus
+}
+
+// wearsPlatinumRing reports an equipped platinum ring recorded at 50 GP or
+// more. A name or a focus is not a price.
+func wearsPlatinumRing(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, lock bool) (bool, error) {
+	locking := ""
+	if lock {
+		locking = " FOR UPDATE"
+	}
+	rows, err := database.Query(ctx, `SELECT properties->'value_gp' FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND equipped AND properties->>'srd521_id'=$3 ORDER BY id`+locking, campaign, actor, srd521.PlatinumRingID)
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	found := false
+	for rows.Next() {
+		var raw []byte
+		if err := rows.Scan(&raw); err != nil {
+			return false, err
+		}
+		var value int
+		if json.Unmarshal(raw, &value) == nil && value >= srd521.PlatinumRingMinGP {
+			found = true
+		}
+	}
+	return found, rows.Err()
+}
+
+var compassDirections = []string{"north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest", "up", "down"}
+
+// creatureTypes are the types Detect Evil and Good senses.
+var creatureTypes = []string{"aberration", "celestial", "elemental", "fey", "fiend", "undead"}
+
+// SenseAllows reports whether a ruling is something the spell senses within 30
+// feet through an open path. Alignment is never a fact it reads.
+func SenseAllows(spell string, f SenseFacts) bool {
+	if f.Distance == nil || *f.Distance < 0 || *f.Distance > 30 || f.Barrier != "none" || !slices.Contains(compassDirections, f.Direction) {
+		return false
+	}
+	switch spell {
+	case srd521.DetectEvilGoodSpell:
+		return (f.Sense == "creature-type" && slices.Contains(creatureTypes, f.Subject)) || (f.Sense == "hallow" && f.Subject == "")
+	case srd521.DetectPoisonSpell:
+		return (f.Sense == "poison" || f.Sense == "poisonous-creature" || f.Sense == "magical-contagion") && strings.TrimSpace(f.Subject) != ""
+	}
+	return false
+}
+
+func readSenseFindings(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, spell string, lock bool) ([]CohortFinding, error) {
+	out := []CohortFinding{}
+	if pc.CurrentLocationID == nil {
+		return out, nil
+	}
+	locking := ""
+	if lock {
+		locking = " FOR UPDATE OF n"
+	}
+	rows, err := database.Query(ctx, `SELECT n.id,n.name,n.properties->'srd521_sense' FROM npcs n WHERE n.campaign_id=$1 AND n.location_id=$2 AND n.properties ? 'srd521_sense' AND EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved)) ORDER BY n.id`+locking, campaign.ID, *pc.CurrentLocationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var f CohortFinding
+		var raw []byte
+		if err := rows.Scan(&f.ID, &f.Name, &raw); err != nil {
+			return nil, err
+		}
+		if !exactFields(raw, "profile", "actor_ids", "location_id", "hidden", "distance_feet", "direction", "barrier", "sense", "kind") || json.Unmarshal(raw, &f.Facts) != nil || f.Facts.Profile != senseProfile || f.Facts.Hidden == nil || *f.Facts.Hidden || f.Facts.Location != *pc.CurrentLocationID || !slices.Contains(f.Facts.Actors, pc.ID) || !SenseAllows(spell, f.Facts) {
+			continue
+		}
+		out = append(out, f)
+	}
+	return out, rows.Err()
+}
+
+func readLocatedObjects(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, lock bool) ([]LocatedObject, error) {
+	out := []LocatedObject{}
+	if pc.CurrentLocationID == nil {
+		return out, nil
+	}
+	locking := ""
+	if lock {
+		locking = " FOR UPDATE OF n"
+	}
+	rows, err := database.Query(ctx, `SELECT n.id,n.name,n.properties->'srd521_locate' FROM npcs n WHERE n.campaign_id=$1 AND n.properties ? 'srd521_locate' ORDER BY n.id`+locking, campaign.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var o LocatedObject
+		var raw []byte
+		if err := rows.Scan(&o.ID, &o.Name, &raw); err != nil {
+			return nil, err
+		}
+		f := &o.Facts
+		if !exactFields(raw, "profile", "actor_ids", "location_id", "kind", "seen_within_30_feet", "distance_feet", "direction", "moving", "heading", "lead_in_path") || json.Unmarshal(raw, f) != nil || f.Profile != locateProfile || f.Location != *pc.CurrentLocationID || !slices.Contains(f.Actors, pc.ID) || f.Seen == nil || f.Distance == nil || *f.Distance < 0 || f.Moving == nil || f.LeadPath == nil || !slices.Contains(srd521.LocateObjectKinds, f.Object) || !slices.Contains(compassDirections, f.Direction) || (*f.Moving != slices.Contains(compassDirections, f.Heading)) {
+			continue
+		}
+		out = append(out, o)
+	}
+	return out, rows.Err()
+}
+
+// LocateResult answers one search: the named object, or the nearest of a kind.
+// Beyond 1,000 feet or behind any lead it finds nothing. It discloses only a
+// direction and any movement.
+func LocateResult(search srd521.LocateSearch, objects []LocatedObject) (LocatedObject, bool) {
+	var found LocatedObject
+	ok := false
+	for _, o := range objects {
+		if *o.Facts.Distance > srd521.LocateObjectRangeFeet || *o.Facts.LeadPath {
+			continue
+		}
+		if search.ObjectID != "" {
+			if o.ID.String() == search.ObjectID && *o.Facts.Seen {
+				return o, true
+			}
+			continue
+		}
+		if o.Facts.Object == search.Kind && (!ok || *o.Facts.Distance < *found.Facts.Distance) {
+			found, ok = o, true
+		}
+	}
+	return found, ok
+}
+
+const cohortUnavailableEncounter = "This spell is available outside encounters only."
+
+// cohortEncounterSpells can be cast during the two-actor encounter.
+var cohortEncounterSpells = []string{srd521.SacredFlameSpell, srd521.MassHealingWord}
+
+// applyCohortEncounter limits a cohort cast inside an active encounter: Sacred
+// Flame targets its other creature and Mass Healing Word only the caster.
+func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc domain.PlayerCharacter) {
+	p, plan := result.Preview, result.Cohort
+	if !slices.Contains(cohortEncounterSpells, plan.Spell.ID) {
+		p.Available, p.Reason = false, cohortUnavailableEncounter
+		return
+	}
+	plan.Targets = slices.DeleteFunc(plan.Targets, func(t CohortTarget) bool {
+		if plan.Spell.ID == srd521.MassHealingWord {
+			return t.ID != pc.ID
+		}
+		return !slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool { return !a.Player && a.ID == t.ID })
+	})
+	p.Targets = slices.DeleteFunc(p.Targets, func(t ActionTarget) bool {
+		return !slices.ContainsFunc(plan.Targets, func(o CohortTarget) bool { return o.ID == t.ID })
+	})
+	if len(plan.Targets) == 0 {
+		p.Available, p.Reason = false, "No eligible known target in this encounter."
+	}
+}
+
+var cohortRules = map[string]string{
+	srd521.SacredFlameSpell:    "A visible creature within 60 feet makes a Dexterity saving throw; Half and Three-Quarters Cover give no bonus, Total Cover blocks. Failure: Radiant damage, 1d8 and one more at total levels 5, 11 and 17. Success: no damage.",
+	srd521.SpareTheDyingSpell:  "A creature with 0 Hit Points that is not dead becomes Stable and regains nothing. Range 15 feet, doubling at total levels 5, 11 and 17. Fixture restriction: your own characters only.",
+	srd521.AidSpell:            "Up to three creatures gain 5 Hit Point maximum and current Hit Points, plus 5 for each slot level above 2, for 8 hours. A repeated cast heals only the increase. Fixture restriction: yourself and your own characters with Hit Points.",
+	srd521.MassHealingWord:     "Up to six visible creatures within 60 feet regain one shared roll of 2d4 + Wisdom, plus 1d4 for each slot level above 3.",
+	srd521.DetectMagicID:       "Sense adjudicated magic within 30 feet through open paths; concentration up to 10 minutes. Study visible auras with a Magic action.",
+	srd521.DetectEvilGoodSpell: "Learn where an Aberration, Celestial, Elemental, Fey, Fiend or Undead is within 30 feet, and where Hallow is active; 1 foot of stone, dirt or wood, 1 inch of metal or thin lead blocks it. Concentration up to 10 minutes. Alignment is never sensed.",
+	srd521.DetectPoisonSpell:   "Learn the location and kind of poisons, poisonous or venomous creatures and magical contagions within 30 feet; the same barriers block it. Concentration up to 10 minutes.",
+	srd521.GentleReposeSpell:   "Touch remains: for 10 days they do not decay or become Undead, and that time does not count against a deadline to revive them. It revives nobody. Consumes 2 Copper Pieces.",
+	srd521.LocateObjectSpell:   "Sense the direction, and any movement, of an object within 1,000 feet: one you have seen within 30 feet, or the nearest of a kind. Any lead in the path blocks it. Concentration up to 10 minutes.",
+	srd521.MagicWeaponSpell:    "Touch a nonmagical weapon: +1 to attack and damage rolls (+2 with a level 3 to 5 slot, +3 with level 6 or higher) for 1 hour, without concentration. Ends if you cast it again.",
+	srd521.WardingBondSpell:    "Another willing creature you touch gains +1 AC and saving throws and Resistance to all damage while within 60 feet, for 1 hour; you take the same damage it takes. Ends at your 0 Hit Points or a new cast on either of you. Fixture restriction: your own characters only.",
+	srd521.GuidanceSpell:       "A willing creature you touch adds 1d4 to every ability check using the chosen skill; concentration up to 1 minute. Fixture restriction: yourself and your own characters.",
+	srd521.MendingSpell:        "Repair one break or tear no larger than 1 foot in any dimension in an object you touch. It restores no magic and revives nothing. Casting takes 1 minute.",
+	srd521.ResistanceSpell:     "A willing creature you touch reduces damage of the chosen type by 1d4, once per turn; concentration up to 1 minute. Fixture restriction: yourself and your own characters.",
+}
+
+func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, lock bool) (*StoredAction, error) {
+	preview, err := PrepareCharacterAction(ctx, campaign, pc, ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "wisdom"})
+	if err != nil {
+		return nil, err
+	}
+	preview.Intent = intent
+	result := &StoredAction{Preview: preview, SelfName: pc.Name}
+	if !preview.Available {
+		return result, nil
+	}
+	preview.Available, preview.Modifier = false, nil
+	preview.Reason = "Choose one of the entitled spells and its option."
+	spell, choice, ok := srd521.ParseCohortEntry(intent.EntryID)
+	if !ok || intent.Ability != "" || intent.Skill != "" || (choice == "" && spell.ChoiceRequired()) {
+		return result, nil
+	}
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
+		return nil, err
+	}
+	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	if err != nil || !srd521.IsSpellCohortFixture(sheet) || pc.UserID != campaign.CreatedBy || !slices.Contains(envelope.Build.Casting.SpellCohort.Spells, spell.ID) {
+		preview.Reason = spell.Label + " is not available to this caster."
+		return result, nil
+	}
+	casting := envelope.Build.Casting
+	now, err := ReadSpellClock(ctx, database, campaign.ID)
+	if err != nil {
+		return nil, err
+	}
+	rangeFeet := srd521.CohortRange(spell, pc.Level)
+	plan := &CohortPlan{Spell: spell, Choice: choice, Level: pc.Level, MaxTargets: spell.MaxTargets}
+	self := CohortTarget{ID: pc.ID, Kind: "self", Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Raw: pc.Stats}
+	characters := func(needs cohortNeeds) ([]CohortTarget, error) {
+		return readCohortCharacters(ctx, database, campaign, pc, needs, lock)
+	}
+	touch := cohortNeeds{rangeFeet: rangeFeet, willing: true}
+	// blocked names a missing prerequisite other than a target.
+	blocked := ""
+	switch {
+	case choice == srd521.CohortEnd:
+		plan.Targets = []CohortTarget{self}
+		if bond := casting.SpellCohort.Bond; bond == nil || bond.ExpiresAt <= now {
+			blocked = "No Warding Bond to dismiss."
+		}
+	case choice == srd521.CohortSense:
+		plan.Targets = []CohortTarget{self}
+		if c := casting.Concentration; c == nil || c.Spell != spell.ID || c.StartedAt > now || c.ExpiresAt <= now {
+			blocked = spell.Label + " concentration is required."
+		}
+	case spell.ID == srd521.DetectMagicID || spell.ID == srd521.DetectEvilGoodSpell || spell.ID == srd521.DetectPoisonSpell:
+		plan.Targets = []CohortTarget{self}
+	case spell.ID == srd521.SacredFlameSpell:
+		plan.Targets, err = readCohortCreatures(ctx, database, campaign, pc, cohortNeeds{rangeFeet: rangeFeet, visible: true}, lock)
+	case spell.ID == srd521.SpareTheDyingSpell:
+		var found []CohortTarget
+		found, err = characters(cohortNeeds{rangeFeet: rangeFeet})
+		for _, t := range found {
+			saves, decodeErr := srd521.DecodeDeathSaves(t.Raw)
+			if decodeErr == nil && t.HP == 0 && !saves.Dead && !saves.Stable {
+				plan.Targets = append(plan.Targets, t)
+			}
+		}
+	case spell.ID == srd521.AidSpell:
+		var found []CohortTarget
+		found, err = characters(cohortNeeds{rangeFeet: rangeFeet})
+		for _, t := range append([]CohortTarget{self}, found...) {
+			aid, decodeErr := srd521.DecodeAid(t.Raw)
+			// A stronger live Aid already covers this creature.
+			if decodeErr == nil && t.HP > 0 && (aid == nil || aid.ExpiresAt <= now || aid.Bonus <= srd521.AidBonus(intent.SlotLevel)) {
+				plan.Targets = append(plan.Targets, t)
+			}
+		}
+	case spell.ID == srd521.MassHealingWord:
+		needs := cohortNeeds{rangeFeet: rangeFeet, visible: true}
+		var found, creatures []CohortTarget
+		if found, err = characters(needs); err == nil {
+			creatures, err = readCohortCreatures(ctx, database, campaign, pc, needs, lock)
+		}
+		plan.Targets = []CohortTarget{self}
+		for _, t := range found {
+			if saves, decodeErr := srd521.DecodeDeathSaves(t.Raw); decodeErr == nil && !saves.Dead {
+				plan.Targets = append(plan.Targets, t)
+			}
+		}
+		plan.Targets = append(plan.Targets, creatures...)
+	case spell.ID == srd521.GuidanceSpell || spell.ID == srd521.ResistanceSpell:
+		var found []CohortTarget
+		found, err = characters(touch)
+		plan.Targets = []CohortTarget{self}
+		for _, t := range found {
+			if t.HP > 0 {
+				plan.Targets = append(plan.Targets, t)
+			}
+		}
+	case spell.ID == srd521.WardingBondSpell:
+		var found []CohortTarget
+		if found, err = characters(touch); err != nil {
+			break
+		}
+		var worn bool
+		if worn, err = wearsPlatinumRing(ctx, database, campaign.ID, pc.ID, lock); err != nil {
+			break
+		}
+		if !worn {
+			blocked = "Warding Bond requires you to wear a platinum ring recorded at 50 GP or more."
+		}
+		for _, t := range found {
+			var ringed bool
+			if ringed, err = wearsPlatinumRing(ctx, database, campaign.ID, t.ID, lock); err != nil {
+				break
+			}
+			if ringed && t.HP > 0 {
+				plan.Targets = append(plan.Targets, t)
+			}
+		}
+	case spell.ID == srd521.GentleReposeSpell:
+		if plan.Targets, err = readCohortRemains(ctx, database, campaign, pc, lock); err != nil {
+			break
+		}
+		var reason string
+		if plan.Holding, reason, err = ReadCoinHolding(ctx, database, campaign.ID, pc.ID, lock); err == nil && (reason != "" || plan.Holding == nil || plan.Holding.Coins.CP < srd521.GentleReposeCopper) {
+			blocked = "Gentle Repose consumes 2 Copper Pieces from your recorded coins; they are not there."
+		}
+	case spell.ID == srd521.MagicWeaponSpell || spell.ID == srd521.MendingSpell:
+		var holders []CohortTarget
+		if holders, err = characters(touch); err != nil {
+			break
+		}
+		// A nonmagical weapon needs an explicit ruling; unknown is not offered.
+		where := `item_type='weapon' AND properties->'srd521_magical'='false'::jsonb`
+		if spell.ID == srd521.MendingSpell {
+			where = `properties ? 'srd521_damage'`
+		}
+		var items []CohortTarget
+		items, err = readCohortItems(ctx, database, campaign, pc, where, holders, lock)
+		for _, item := range items {
+			// Another caster's live Magic Weapon makes the weapon magical.
+			var stored struct {
+				Properties *MagicWeaponEffect `json:"srd521_magic_weapon"`
+			}
+			magical := spell.ID == srd521.MagicWeaponSpell && MagicWeaponBonus(item.Raw, now) > 0 && json.Unmarshal(item.Raw, &stored) == nil && stored.Properties.CasterID != pc.ID
+			if !magical && (spell.ID != srd521.MendingSpell || MendingDamage(item.Raw)) {
+				plan.Targets = append(plan.Targets, item)
+			}
+		}
+	case spell.ID == srd521.LocateObjectSpell:
+		if plan.Objects, err = readLocatedObjects(ctx, database, campaign, pc, lock); err != nil {
+			break
+		}
+		if choice != "specific" {
+			plan.Targets = []CohortTarget{self}
+			break
+		}
+		// Only objects the player has seen can be named. Listing them says
+		// nothing about where they are now.
+		for _, o := range plan.Objects {
+			if *o.Facts.Seen {
+				plan.Targets = append(plan.Targets, CohortTarget{ID: o.ID, Kind: "object", Name: o.Name})
+			}
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	if spell.ID == srd521.DetectEvilGoodSpell || spell.ID == srd521.DetectPoisonSpell {
+		if plan.Findings, err = readSenseFindings(ctx, database, campaign, pc, spell.ID, lock); err != nil {
+			return nil, err
+		}
+	}
+	if spell.ID == srd521.LocateObjectSpell && choice == srd521.CohortSense {
+		if plan.Objects, err = readLocatedObjects(ctx, database, campaign, pc, lock); err != nil {
+			return nil, err
+		}
+		if casting.SpellCohort.Locate == nil {
+			blocked = "Locate Object concentration is required."
+		}
+	}
+	if spell.ID == srd521.DetectMagicID {
+		if result.Magic, _, err = readDetectMagicSubjects(ctx, database, campaign, pc, lock); err != nil {
+			return nil, err
+		}
+	}
+	result.Cohort = plan
+	for _, t := range plan.Targets {
+		label := t.Name
+		switch t.Kind {
+		case "self":
+			label += " (self)"
+		case "character":
+			label += " (your character)"
+		case "creature":
+			label += " (known creature)"
+		case "remains":
+			label += " (remains; touch)"
+		case "object":
+			label += " (seen object)"
+		}
+		target := ActionTarget{ID: t.ID, Label: label}
+		if t.Kind == "character" || t.Kind == "creature" {
+			distance := t.Distance
+			target.DistanceFeet, target.ReachFeet = &distance, rangeFeet
+		}
+		preview.Targets = append(preview.Targets, target)
+	}
+	if plan.MaxTargets > 1 {
+		preview.MaxTargets = plan.MaxTargets
+	}
+	// The revision covers every fact the cast depends on, without disclosing it.
+	var holding srd521.Coins
+	if plan.Holding != nil {
+		holding = plan.Holding.Coins
+	}
+	var worn []bool
+	if spell.ID == srd521.WardingBondSpell {
+		worn = []bool{blocked == ""}
+	}
+	encoded, err := json.Marshal([]any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, now})
+	if err != nil {
+		return nil, err
+	}
+	preview.ExpectedRevision = fmt.Sprintf("spell-cohort-v1:%x", sha256.Sum256(encoded))
+	preview.CostStatus = "fixture-only"
+	preview.SourceIDs = []string{"srd-5.2.1:content/spells/" + spell.ID}
+	preview.Options = []string{spell.Label + ": " + cohortRules[spell.ID]}
+	if srd521.FollowUp(choice) {
+		if intent.SlotLevel != 0 {
+			preview.Reason = "This option spends no slot."
+			return result, nil
+		}
+		if choice == srd521.CohortEnd {
+			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
+		}
+		preview.Available, preview.Reason = blocked == "", blocked
+		return result, nil
+	}
+	action := "magic-action"
+	if spell.Casting == srd521.CastingBonusAction {
+		action = "bonus-action"
+	}
+	preview.Costs = []ActionCost{{ResourceID: action, Amount: 1}}
+	switch {
+	case choice == srd521.CohortRitual:
+		preview.Costs = []ActionCost{}
+		preview.Options = append(preview.Options, "Ritual: no spell slot; casting takes its normal time plus 10 minutes of concentration, confirmed uninterrupted, and ends current concentration.")
+	case spell.Casting == srd521.CastingMinute:
+		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: 1}}
+		preview.Options = append(preview.Options, "Confirm one uninterrupted minute of casting; it ends current concentration.")
+	case spell.Concentration > 0:
+		preview.Options = append(preview.Options, "Replaces your current concentration.")
+	}
+	slotMissing := ""
+	switch {
+	case spell.Level == 0 || choice == srd521.CohortRitual:
+		if intent.SlotLevel != 0 {
+			slotMissing = "This casting spends no slot."
+		}
+	case intent.SlotLevel < spell.Level || intent.SlotLevel > 9:
+		slotMissing = fmt.Sprintf("%s needs a level %d or higher slot.", spell.Label, spell.Level)
+	case casting.SpellCohort.Slots[intent.SlotLevel-1] < 1:
+		slotMissing = fmt.Sprintf("No level %d spell slot remains.", intent.SlotLevel)
+	default:
+		preview.Costs = append(preview.Costs, ActionCost{ResourceID: fmt.Sprintf("spell-slot-%d", intent.SlotLevel), Amount: 1})
+	}
+	switch {
+	case casting.CohortComponents(spell) != "":
+		preview.Reason = casting.CohortComponents(spell)
+	case slotMissing != "":
+		preview.Reason = slotMissing
+	case blocked != "":
+		preview.Reason = blocked
+	case len(plan.Targets) == 0:
+		preview.Reason = "No eligible known target."
+	default:
+		preview.Available, preview.Reason = true, ""
+	}
+	return result, nil
+}

@@ -1,0 +1,162 @@
+package game
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
+	"github.com/google/uuid"
+)
+
+// CohortEffect is one live Guidance or Resistance on a character.
+type CohortEffect struct {
+	CasterID      uuid.UUID
+	Concentration srd521.Concentration
+}
+
+// ReadCohortEffects returns the live casts of a concentration spell on
+// recipient, latest first. The caster's saved Concentration is the authority;
+// equal casts never stack.
+func ReadCohortEffects(ctx context.Context, database statedb.DBTX, campaign, recipient uuid.UUID, spell string, now int) ([]CohortEffect, error) {
+	rows, err := database.Query(ctx, `SELECT id,stats#>'{srd521,casting,concentration}' FROM player_characters WHERE campaign_id=$1 AND hp>0 AND status='active' AND stats#>>'{srd521,casting,concentration,spell}'=$2 AND stats#>'{srd521,casting,concentration,recipient_ids}' ? $3 AND (stats#>>'{srd521,casting,concentration,started_at}')::int<=$4 AND (stats#>>'{srd521,casting,concentration,expires_at}')::int>$4 ORDER BY (stats#>>'{srd521,casting,concentration,started_at}')::int DESC,id`, campaign, spell, recipient.String(), now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []CohortEffect
+	for rows.Next() {
+		var e CohortEffect
+		var raw []byte
+		if err := rows.Scan(&e.CasterID, &raw); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal(raw, &e.Concentration); err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// GuidanceCastID names the live Guidance whose d4 an ability check using skill
+// by actor adds, or "".
+func GuidanceCastID(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, skill string, now int) (string, error) {
+	if skill == "" {
+		return "", nil
+	}
+	effects, err := ReadCohortEffects(ctx, database, campaign, actor, srd521.GuidanceSpell, now)
+	if err != nil {
+		return "", err
+	}
+	for _, e := range effects {
+		if e.Concentration.Choice == skill {
+			return e.Concentration.ID, nil
+		}
+	}
+	return "", nil
+}
+
+// WardingBond is one live bond on its target.
+type WardingBond struct {
+	CasterID uuid.UUID
+	Link     srd521.WardingBondLink
+}
+
+// ReadWardingBond returns the live Warding Bond protecting target: its caster
+// has Hit Points, both are in the same scene, and the target's ruling still
+// places it within 60 feet of that caster.
+func ReadWardingBond(ctx context.Context, database statedb.DBTX, campaign, target uuid.UUID, now int) (*WardingBond, error) {
+	rows, err := database.Query(ctx, `SELECT c.id,c.stats#>'{srd521,casting,spell_cohort,warding_bond}',t.stats->'`+spellTargetKey+`',t.current_location_id FROM player_characters c JOIN player_characters t ON t.id=$2 AND t.campaign_id=c.campaign_id AND t.current_location_id=c.current_location_id WHERE c.campaign_id=$1 AND c.hp>0 AND c.status='active' AND c.stats#>>'{srd521,casting,spell_cohort,warding_bond,target_id}'=$3 ORDER BY (c.stats#>>'{srd521,casting,spell_cohort,warding_bond,started_at}')::int DESC,c.id`, campaign, target, target.String())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var bond WardingBond
+		var link, ruling []byte
+		var location uuid.UUID
+		if err := rows.Scan(&bond.CasterID, &link, &ruling, &location); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal(link, &bond.Link); err != nil {
+			return nil, err
+		}
+		f, ok := parseSpellTarget(ruling, bond.CasterID, &location, false)
+		if ok && *f.Distance <= srd521.WardingBondRangeFeet && bond.Link.StartedAt <= now && bond.Link.ExpiresAt > now {
+			return &bond, rows.Err()
+		}
+	}
+	return nil, rows.Err()
+}
+
+// ApplyWardingBond adds the bond's +1 to the target's AC and saving throws,
+// once, and lists its Resistances.
+func ApplyWardingBond(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, now int, sheet *srd521.CharacterSheet) error {
+	bond, err := ReadWardingBond(ctx, database, campaign, actor, now)
+	if err != nil || bond == nil {
+		return err
+	}
+	add := func(v srd521.Value) srd521.Value {
+		term := srd521.WardingBondTerm()
+		v.Derivation = append(append([]srd521.Term(nil), v.Derivation...), term)
+		v.Value += term.Value
+		return v
+	}
+	sheet.Defenses["armor-class"] = add(sheet.Defenses["armor-class"])
+	for ability, save := range sheet.Saves {
+		sheet.Saves[ability] = add(save)
+	}
+	sheet.Resistances = append(sheet.Resistances, srd521.WardingBondResistances(bond.Link.CastID)...)
+	return nil
+}
+
+// applyCohortNote tells a preview which cohort effects change the rolls it
+// confirms, and fingerprints them. It never rolls.
+func applyCohortNote(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, preview *ActionPreview) error {
+	now, err := ReadSpellClock(ctx, database, campaign)
+	if err != nil {
+		return err
+	}
+	var seen []string
+	skill := preview.Intent.Skill
+	if preview.Intent.Kind == srd521.AbilityCheck && preview.Intent.EntryID == EasyAthleticsEntry {
+		skill = "athletics"
+	}
+	if _, sight := SightPerceptionTarget(preview.Intent.EntryID); sight && preview.Intent.Kind == srd521.AbilityCheck {
+		skill = "perception"
+	}
+	if preview.Intent.Kind == srd521.AbilityCheck || preview.Intent.Kind == srd521.FallResolve {
+		cast, err := GuidanceCastID(ctx, database, campaign, actor, skill, now)
+		if err != nil {
+			return err
+		}
+		if cast != "" {
+			seen = append(seen, cast)
+			preview.Options = append(preview.Options, "Guidance: add 1d4 to this ability check.")
+		}
+	}
+	switch preview.Intent.Kind {
+	case srd521.SavingThrow, srd521.SaveDamageResolve, srd521.DeathSave, srd521.CounterspellReact, srd521.MartialAttack, combat.EncounterReact, combat.EncounterEndTurn:
+		bond, err := ReadWardingBond(ctx, database, campaign, actor, now)
+		if err != nil {
+			return err
+		}
+		if bond != nil {
+			seen = append(seen, bond.Link.CastID)
+			preview.Options = append(preview.Options, "Warding Bond: +1 AC and saving throws, and Resistance to all damage; the bond's caster takes the same damage.")
+		}
+	}
+	if len(seen) == 0 {
+		return nil
+	}
+	data, err := json.Marshal([]any{preview.ExpectedRevision, seen})
+	if err != nil {
+		return err
+	}
+	preview.ExpectedRevision = fmt.Sprintf("cohort-effects-v1:%x", sha256.Sum256(data))
+	return nil
+}

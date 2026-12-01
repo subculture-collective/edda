@@ -55,6 +55,7 @@ export interface DerivedValue { value: number; derivation: { label: string; valu
 export interface BlessRoll { cast_id: string; die: number }
 export interface CheckReceipt {
   bless?: BlessRoll;
+  guidance?: BlessRoll;
   rules_version: string;
   kind: 'ability-check' | 'saving-throw';
   ability: string;
@@ -74,6 +75,8 @@ export interface ResistanceSource { id: string; damage_type: string; name: strin
 // The halving in one instance of damage; before and after are the whole instance.
 export interface ResistanceReceipt {
   rules_version: string; before: number; after: number; reason: string; source_ids: string[];
+  reduced?: { cast_id: string; damage_type: string; die: number; before: number; after: number };
+  shared?: string;
   applied: { damage_type: string; before: number; after: number; resistance_id: string; source: string; origin: string }[];
 }
 // A server-declared saving throw for half damage. dc is absent when unknown to the player.
@@ -88,7 +91,15 @@ export interface Spellcasting {
  ability: string;
  modifier: DerivedValue;
  choices?: { divine_order: string; cantrips: string[]; prepared_spells: string[]; magic_initiate_cantrips: string[]; magic_initiate_spell: string; magic_initiate_ability: string; magic_initiate_uses: number };
- spells: { playable?: boolean; id: string; label: string; known: boolean; prepared: boolean; components: string[]; components_available: boolean; slot_levels: number[]; source_id: string }[];
+ spells: { playable?: boolean; id: string; label: string; known: boolean; prepared: boolean; components: string[]; components_available: boolean; slot_levels: number[]; source_id: string; choices?: { id: string; label: string; slotless?: boolean }[]; choice_required?: boolean }[];
+}
+// One saved spell cohort cast. The server words every outcome.
+export interface CohortCastReceipt {
+  rules_version: string; kind: string; spell: string; label: string; choice?: string; slot_level: number;
+  slots_before: number; slots_after: number; time_before: number; time_after: number;
+  before?: Concentration; after?: Concentration; dice?: number[]; total?: number;
+  results: { target_id?: string; target: string; outcome: string; hp_before?: number; hp_after?: number }[];
+  reason: string; source_ids: string[];
 }
 // spell_label is the spell's name. An older API omits it.
 export interface Concentration { id: string; spell: string; recipient_ids?: string[]; spell_label?: string; started_at: number; expires_at: number; spirit_guardians?: SpiritGuardiansEffect }
@@ -772,6 +783,8 @@ export interface ActionPreview {
   reason?: string;
   modifier?: DerivedValue;
   targets: { id: string; label: string; distance_feet?: number; reach_feet?: number; unavailable_reason?: string }[];
+  // Set when a cast takes several of the offered targets.
+  max_targets?: number;
   options: string[];
   costs: { resource_id: string; amount: number }[];
   cost_status: 'requires-adjudication' | 'fixture-only' | 'encounter' | 'coins' | 'none';

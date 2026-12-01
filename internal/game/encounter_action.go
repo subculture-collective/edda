@@ -74,6 +74,9 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		if err := applyBlessNote(ctx, database, campaign.ID, pc.ID, result.Preview); err != nil {
 			return nil, err
 		}
+		if err := applyCohortNote(ctx, database, campaign.ID, pc.ID, result.Preview); err != nil {
+			return nil, err
+		}
 	}
 	return result, nil
 }
@@ -298,7 +301,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	unavailable := func(reason string) (*StoredAction, error) { p.Available = false; p.Reason = reason; return result, nil }
 	active := encounter != nil && encounter.Status == "active"
 	// Detect Magic has no encounter action-budget slice; it fails closed there.
-	if active && (intent.Kind == srd521.DetectMagicStudy || (intent.Kind == srd521.SpellCast && intent.EntryID == srd521.DetectMagicID)) {
+	if active && (intent.Kind == srd521.DetectMagicStudy || (!result.IsCohortCast() && intent.Kind == srd521.SpellCast && intent.EntryID == srd521.DetectMagicID)) {
 		return unavailable("Detect Magic is available outside encounters only.")
 	}
 	// The existing two-actor encounter has no allied participant slice.
@@ -311,6 +314,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		result.HealingTargets = nil
 		p.Targets = p.Targets[:1]
 		p.Options = append(p.Options, "Only yourself in the two-actor encounter.")
+	}
+	if active && result.IsCohortCast() && p.Available {
+		applyCohortEncounter(result, encounter, pc)
 	}
 	if active && intent.Kind == srd521.ConsumableUse {
 		result.HealingTargets = nil
@@ -728,7 +734,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	copy := *encounter
 	copy.Actors = append([]combat.EncounterActor(nil), encounter.Actors...)
 	if intent.Kind == srd521.SpellCast {
-		if err := copy.SpendSpell(pc.ID, intent.EntryID == "shield-of-faith"); err != nil {
+		if err := result.SpendCast(&copy, pc.ID, intent); err != nil {
 			return unavailable(err.Error())
 		}
 	} else if intent.Kind != srd521.EndConcentration {

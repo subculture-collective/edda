@@ -61,6 +61,10 @@ func prepareLifecycle(ctx context.Context, campaign domain.Campaign, pc domain.P
 		p.Reason = guardianOnlyReason
 		return r, nil
 	}
+	if srd521.IsSpellCohortFixture(sheet) && intent.Kind != srd521.EndConcentration && intent.Kind != srd521.WaitMinute {
+		p.Reason = "The isolated spell cohort fixture has no rest or recovery."
+		return r, nil
+	}
 	switch intent.Kind {
 	case srd521.EndConcentration:
 		if intent.EntryID != "" || sheet.Concentration == nil {

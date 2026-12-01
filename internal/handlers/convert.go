@@ -253,6 +253,15 @@ func engineResolutionEventsToAPI(applied []engine.AppliedToolCall) []api.Resolut
 			if json.Unmarshal(call.Result, &result) == nil && result.Receipt != nil && result.Receipt.RulesVersion == "srd-5.2.1" && result.Receipt.Spell == srd521.DetectMagicID && (result.Receipt.Kind == srd521.SpellCast || result.Receipt.Kind == srd521.DetectMagicStudy) {
 				out = append(out, api.ResolutionEvent{Type: "srd_detect_magic", Label: "Detect Magic", Outcome: result.Receipt.Reason, Details: map[string]any{"receipt": result.Receipt}})
 			}
+		case "srd_spell_cohort":
+			var result struct {
+				Receipt *srd521.CohortCastReceipt `json:"receipt"`
+			}
+			if json.Unmarshal(call.Result, &result) == nil && result.Receipt != nil && result.Receipt.RulesVersion == "srd-5.2.1" && result.Receipt.Kind == srd521.SpellCast {
+				if _, ok := srd521.CohortSpellByID(result.Receipt.Spell); ok {
+					out = append(out, api.ResolutionEvent{Type: "srd_spell_cohort", Label: result.Receipt.Label, Outcome: result.Receipt.Reason, Details: map[string]any{"receipt": result.Receipt}})
+				}
+			}
 		case "srd_light":
 			var result struct {
 				Receipt *srd521.LightReceipt `json:"receipt"`

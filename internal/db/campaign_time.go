@@ -43,8 +43,30 @@ func AdvanceCampaignTime(ctx context.Context, database DBTX, campaignID uuid.UUI
 		return 0, 0, 0, fmt.Errorf("advance of %d hours %d minutes is too large", hours, minutes)
 	}
 	delta := int64(hours)*60 + int64(minutes)
-	err = database.QueryRow(ctx, advanceCampaignTimeSQL, ToPgUUID(campaignID), delta).Scan(&day, &hour, &minute)
-	return day, hour, minute, err
+	if err = database.QueryRow(ctx, advanceCampaignTimeSQL, ToPgUUID(campaignID), delta).Scan(&day, &hour, &minute); err != nil {
+		return day, hour, minute, err
+	}
+	return day, hour, minute, ExpireAid(ctx, database, campaignID)
+}
+
+// expireAidSQL removes every Aid the campaign clock has ended: only its own
+// bonus leaves the Hit Point maximum, and current Hit Points are capped there.
+const expireAidSQL = `
+UPDATE player_characters p
+SET max_hp = p.max_hp - (p.stats#>>'{srd521_aid,bonus}')::int,
+    hp = LEAST(p.hp, p.max_hp - (p.stats#>>'{srd521_aid,bonus}')::int),
+    stats = p.stats - 'srd521_aid',
+    updated_at = clock_timestamp()
+FROM campaign_time t
+WHERE p.campaign_id = $1 AND t.campaign_id = p.campaign_id
+  AND (p.stats#>>'{srd521_aid,expires_at}')::int <= (t.day-1)*86400 + t.hour*3600 + t.minute*60 + t.second
+`
+
+// ExpireAid ends the Aid effects the saved campaign clock has passed. Every
+// writer of that clock calls it in the same transaction.
+func ExpireAid(ctx context.Context, database DBTX, campaignID uuid.UUID) error {
+	_, err := database.Exec(ctx, expireAidSQL, ToPgUUID(campaignID))
+	return err
 }
 
 // LockCampaignForClock takes the campaign row lock that AdvanceCampaignTime

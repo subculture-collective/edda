@@ -59,6 +59,9 @@ func applyConcentrationEvents(ctx context.Context, tx pgx.Tx, campaignID, actorI
 	if err != nil {
 		return nil, err
 	}
+	if err := game.ApplyWardingBond(ctx, tx, campaignID, actorID, now, sheet); err != nil {
+		return nil, err
+	}
 	// A Bless on the caster, including its own, adds its d4 to each save.
 	bless, err := rollBlessCast(ctx, tx, campaignID, actorID, encounter)
 	if err != nil {

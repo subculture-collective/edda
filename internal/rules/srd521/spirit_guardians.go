@@ -85,6 +85,9 @@ func (f *SpiritGuardiansFixture) slots(level int) *int {
 // SlotsLeft is the slot count a lifecycle or concentration receipt reports:
 // the level 1 slots, or the Spirit Guardians fixture's level 3 and 4 slots.
 func (c *CastingBuild) SlotsLeft() int {
+	if f := c.SpellCohort; f != nil {
+		return f.slotsLeft()
+	}
 	if f := c.SpiritGuardians; f != nil {
 		return f.Level3Slots + f.Level4Slots
 	}

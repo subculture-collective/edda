@@ -68,7 +68,8 @@ func ApplyFaithAC(ctx context.Context, database statedb.DBTX, campaign, actor uu
 		ac.Derivation = append(ac.Derivation, srd521.FaithACTerm())
 	}
 	sheet.Defenses["armor-class"] = ac
-	return nil
+	// Every place that applies Shield of Faith also needs Warding Bond.
+	return ApplyWardingBond(ctx, database, campaign, actor, now, sheet)
 }
 
 func prepareFaithTargets(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, result *StoredAction, lock bool) (*StoredAction, error) {

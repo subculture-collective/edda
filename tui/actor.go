@@ -35,7 +35,7 @@ const actorUsage = "Action commands act as your current (newest) character. Put 
 // to true take no arguments: with any, the text would reach the model as a turn.
 var actorCommands = map[string]bool{
 	"/spirit-guardians": false, "/guardians": false,
-	"/acid-arrow": false, "/bless": false, "/counterspell": false, "/death-save": false,
+	"/acid-arrow": false, "/bless": false, "/counterspell": false, "/death-save": false, "/spell": false,
 	"/detect-magic": false, "/study-detect-magic": false, "/door": false, "/travel": false, "/stand": false,
 	"/saving-throw": false, "/fall": false, "/light": false, "/cover-light": false, "/uncover-light": false, "/dismiss-light": false,
 	"/coins": false, "/pay": false, "/lifestyle": false, "/provision": false, "/buy": false, "/sell": false,

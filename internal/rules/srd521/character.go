@@ -215,9 +215,27 @@ func projectAbilities(sheet *CharacterSheet, b *Build, label, source string, sav
 // with the character's saved damage Resistances. It rejects unsupported input
 // rather than manufacturing unearned features.
 func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
-	sheet, err := projectBuild(stats, level, hp, maxHP, xp)
+	aid, err := DecodeAid(stats)
 	if err != nil {
 		return nil, err
+	}
+	// The saved Hit Point maximum includes a live Aid, so the build is checked
+	// without it and the source term is added back.
+	buildHP, buildMax := hp, maxHP
+	if aid != nil && hp <= maxHP {
+		buildMax = maxHP - aid.Bonus
+		buildHP = min(hp, buildMax)
+	}
+	sheet, err := projectBuild(stats, level, buildHP, buildMax, xp)
+	if err != nil {
+		return nil, err
+	}
+	if aid != nil {
+		if hp > maxHP {
+			return nil, fmt.Errorf("invalid saved Aid vitals")
+		}
+		sheet.MaxHP = derived(append(sheet.MaxHP.Derivation, term("Aid", aid.Bonus, "spells/aid"))...)
+		sheet.HP = derived(term("Current hit points", hp, "character/hit-points"))
 	}
 	if sheet.Resistances, err = CharacterResistances(stats); err != nil {
 		return nil, err
@@ -271,6 +289,14 @@ func projectBuild(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, erro
 			return nil, err
 		}
 		return projectFeatureFixture(sheet, b, level, hp, maxHP, xp)
+	}
+	// The spell cohort Cleric is projected only as its isolated fixture.
+	if b != nil && b.Class == "cleric" && b.Casting != nil && b.Casting.SpellCohort != nil {
+		sheet, err := newSheet(b)
+		if err != nil {
+			return nil, err
+		}
+		return projectSpellCohortFixture(sheet, b, level, hp, maxHP, xp)
 	}
 	// A level 5 or 7 Cleric is projected only as the isolated fixture.
 	if b != nil && b.Class == "cleric" && b.Casting != nil && b.Casting.SpiritGuardians != nil {
@@ -426,6 +452,9 @@ func projectBuild(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, erro
 func validConcentration(c *Concentration, casting *CastingBuild) bool {
 	if c.ID == "" || c.StartedAt < 0 || (c.SpiritGuardians != nil) != (c.Spell == SpiritGuardians) {
 		return false
+	}
+	if casting.SpellCohort != nil {
+		return validCohortConcentration(c)
 	}
 	duration := c.ExpiresAt - c.StartedAt
 	switch c.Spell {
