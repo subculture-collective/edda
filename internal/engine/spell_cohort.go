@@ -70,6 +70,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	switch {
 	case plan.Choice == srd521.CohortEnd:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Warding Bond", Outcome: "dismissed"})
+	case srd521.IsCircleSpell(spell.ID):
+		if err := confirmCircle(ctx, tx, campaignID, pc, prepared, sheet, targets, encounter, request, r, dice); err != nil {
+			return nil, err
+		}
 	case spell.ID == srd521.DetectMagicID:
 		outcome := "no adjudicated magic is sensed within 30 feet; this does not establish that none is present"
 		if len(srd521.SensedDetectMagic(prepared.Magic)) > 0 {

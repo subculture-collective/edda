@@ -11,7 +11,7 @@ and gains `instances`. Each `ConditionInstance` records:
 
 - `id`, unique on its holder;
 - `condition`: one of blinded, charmed, deafened, frightened, grappled,
-  invisible, paralyzed, poisoned, restrained, stunned;
+  incapacitated, invisible, paralyzed, poisoned, restrained, stunned, unconscious;
 - `source`: the trusted effect key that applied it (`srd-5.2.1:` keys only);
 - `creator`: the creature it is tied to, required for Charmed, Frightened and
   Grappled and refused for the others;
@@ -98,10 +98,24 @@ player Charmed by the NPC can't attack it.
 `engine.EndConditionsByEffect` removes every instance of the conditions a
 trusted `ConditionEndEvent` names. Power Word Heal is listed for Charmed,
 Frightened, Paralyzed, Poisoned and Stunned, and Greater Restoration for
-Charmed. Other sources, and other conditions, are refused. An Incapacitated
-flag or instance from another source stays. The [spell
-cohort](spell-cohort.md)'s Greater Restoration calls this adapter. The Power
-Word Heal spell itself is not implemented; it will call it too.
+Charmed. Lesser Restoration is listed for Blinded, Deafened, Paralyzed and
+Poisoned, and is the one effect that ends a single instance: its event names an
+`InstanceID` and only that instance ends. An `InstanceID` on any other effect,
+or none on Lesser Restoration, is refused. Other sources, and other conditions,
+are refused. An Incapacitated flag or instance from another source stays. The
+[spell cohort](spell-cohort.md)'s Greater and Lesser Restoration call this
+adapter. The Power Word Heal spell itself is not implemented; it will call it
+too.
+
+## Sleep
+
+Sleep (in the spell cohort) holds its states as an Incapacitated and then an
+Unconscious instance with source `srd-5.2.1:content/spells/sleep`.
+`IsUnconscious` and `IsIncapacitated` read the flags and the instances, so
+attacks, saves, Speed and the turn follow them. An Unconscious instance needs
+Prone, which Sleep sets and leaves when it ends. Ending Sleep removes only its
+own instances, so a creature that is Unconscious or Incapacitated from another
+source stays so.
 
 ## Not covered
 

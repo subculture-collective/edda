@@ -10,6 +10,8 @@ const (
 	ConcentrationIncapacitated = "concentration.end.incapacitated"
 	ConcentrationUnconscious   = "concentration.end.unconscious"
 	ConcentrationDead          = "concentration.end.dead"
+	// ConcentrationSleetStorm is a failed Sleet Storm save.
+	ConcentrationSleetStorm = "concentration.end.sleet-storm"
 )
 
 // ConcentrationEvent is one trusted, already-resolved event on the caster.
@@ -58,7 +60,7 @@ func ResolveConcentrationEvents(b *Build, sheet *CharacterSheet, events []Concen
 				return nil, fmt.Errorf("damage source %q repeated after another event", e.SourceID)
 			}
 			seen[e.SourceID] = true
-		case ConcentrationIncapacitated, ConcentrationUnconscious, ConcentrationDead:
+		case ConcentrationIncapacitated, ConcentrationUnconscious, ConcentrationDead, ConcentrationSleetStorm:
 			if e.Damage != 0 {
 				return nil, fmt.Errorf("condition event carries no damage")
 			}
@@ -103,8 +105,12 @@ func ResolveConcentrationEvents(b *Build, sheet *CharacterSheet, events []Concen
 		default:
 			c.Concentration = nil
 			r.Kind = "concentration-ended"
-			r.Reason = map[string]string{ConcentrationIncapacitated: "Concentration ended: Incapacitated.", ConcentrationUnconscious: "Concentration ended: Unconscious.", ConcentrationDead: "Concentration ended at death."}[e.Kind]
-			r.SourceIDs = append(r.SourceIDs, prefix+"rules-glossary/incapacitated")
+			r.Reason = map[string]string{ConcentrationIncapacitated: "Concentration ended: Incapacitated.", ConcentrationUnconscious: "Concentration ended: Unconscious.", ConcentrationDead: "Concentration ended at death.", ConcentrationSleetStorm: "Concentration ended: failed the Sleet Storm save."}[e.Kind]
+			if e.Kind == ConcentrationSleetStorm {
+				r.SourceIDs = append(r.SourceIDs, prefix+"spells/sleet-storm")
+			} else {
+				r.SourceIDs = append(r.SourceIDs, prefix+"rules-glossary/incapacitated")
+			}
 			if e.Kind == ConcentrationUnconscious {
 				r.SourceIDs = append(r.SourceIDs, prefix+"rules-glossary/unconscious")
 			}

@@ -1,0 +1,684 @@
+package game
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+// Trusted facts the Circle spells read. The model can write none of them, and
+// every field is explicit: a missing, unknown, hidden or foreign-scene fact is
+// never used.
+const (
+	// spellAreasKey, in the caster's stats, holds one ruling per area spell.
+	spellAreasKey = "srd521_spell_areas"
+	areaProfile   = "spell-area-v1"
+	// defenseKey rules a creature's Armor Class and saving throw facts.
+	defenseKey      = "srd521_spell_defense"
+	defenseProfile  = "spell-defense-v1"
+	objectKey       = "srd521_object"
+	objectProfile   = "object-v1"
+	plantKey        = "srd521_plant"
+	plantProfile    = "plant-v1"
+	teleportKey     = "srd521_teleport"
+	teleportProfile = "teleport-v1"
+	windKey         = "srd521_strong_wind"
+	windProfile     = "strong-wind-v1"
+	sensesKey       = "srd521_senses"
+	sensesProfile   = "attacker-senses-v1"
+	// BurningKey and WitheredKey mark an object or plant a spell changed.
+	BurningKey  = "srd521_burning"
+	WitheredKey = "srd521_withered"
+	// StatueKey marks remains Cone of Cold froze.
+	StatueKey = "srd521_frozen_statue"
+
+	unresolvedArea = "The ruled area names something the fixture can't resolve; it needs adjudication."
+)
+
+// SpellDefense is a creature's trusted Armor Class and the saving throw facts
+// the Circle spells read. It is never shown.
+type SpellDefense struct {
+	Profile          string `json:"profile"`
+	ArmorClass       int    `json:"armor_class"`
+	Constitution     int    `json:"constitution_save_modifier"`
+	Wisdom           int    `json:"wisdom_save_modifier"`
+	Plant            bool   `json:"plant"`
+	Sleeps           bool   `json:"sleeps"`
+	ExhaustionImmune bool   `json:"exhaustion_immune"`
+}
+
+// ParseSpellDefense reads one exact ruling.
+func ParseSpellDefense(raw []byte) (*SpellDefense, bool) {
+	var d SpellDefense
+	if !exactFields(raw, "profile", "armor_class", "constitution_save_modifier", "wisdom_save_modifier", "plant", "sleeps", "exhaustion_immune") || json.Unmarshal(raw, &d) != nil {
+		return nil, false
+	}
+	if d.Profile != defenseProfile || d.ArmorClass < 1 || d.ArmorClass > 40 || d.Constitution < -10 || d.Constitution > 20 || d.Wisdom < -10 || d.Wisdom > 20 {
+		return nil, false
+	}
+	return &d, true
+}
+
+// ObjectFacts is a trusted ruling for an object a spell can hit or ignite.
+type ObjectFacts struct {
+	Profile    string      `json:"profile"`
+	Actors     []uuid.UUID `json:"actor_ids"`
+	Location   uuid.UUID   `json:"location_id"`
+	Hidden     *bool       `json:"hidden"`
+	Distance   *int        `json:"distance_feet"`
+	Sight      *bool       `json:"line_of_sight"`
+	Cover      string      `json:"cover"`
+	ArmorClass int         `json:"armor_class"`
+	Flammable  *bool       `json:"flammable"`
+	Attended   *bool       `json:"attended"`
+}
+
+// Ignites reports a flammable object that is neither worn nor carried.
+func (o *ObjectFacts) Ignites() bool { return o != nil && *o.Flammable && !*o.Attended }
+
+// PlantFacts is a trusted ruling for a plant that isn't a creature.
+type PlantFacts struct {
+	Profile  string      `json:"profile"`
+	Actors   []uuid.UUID `json:"actor_ids"`
+	Location uuid.UUID   `json:"location_id"`
+	Hidden   *bool       `json:"hidden"`
+	Distance *int        `json:"distance_feet"`
+	Sight    *bool       `json:"line_of_sight"`
+	Cover    string      `json:"cover"`
+	Magical  *bool       `json:"magical"`
+}
+
+// AreaRuling is the trusted account of one area spell's area: where it is and
+// who and what are inside. Cover lists are subsets of the creatures.
+type AreaRuling struct {
+	Profile       string      `json:"profile"`
+	Location      uuid.UUID   `json:"location_id"`
+	Hidden        *bool       `json:"hidden"`
+	Distance      *int        `json:"distance_feet"`
+	ClearPath     *bool       `json:"clear_path"`
+	Size          *int        `json:"size_feet"`
+	Creatures     []uuid.UUID `json:"creature_ids"`
+	Half          []uuid.UUID `json:"half_cover_ids"`
+	ThreeQuarters []uuid.UUID `json:"three_quarters_cover_ids"`
+	Objects       []uuid.UUID `json:"object_ids"`
+}
+
+// Cover is the cover the area's origin has against one creature.
+func (r AreaRuling) Cover(id uuid.UUID) string {
+	switch {
+	case slices.Contains(r.Half, id):
+		return "half"
+	case slices.Contains(r.ThreeQuarters, id):
+		return "three-quarters"
+	}
+	return "none"
+}
+
+// ReadAreaRuling reads the caster's ruling for spell cast with slot: the exact
+// fields, the caster's scene, a clear path, the spell's range (an area that
+// starts at the caster has none) and the size the slot gives it.
+func ReadAreaRuling(stats []byte, location *uuid.UUID, spell srd521.CohortSpell, slot int) (AreaRuling, bool) {
+	var r AreaRuling
+	area, ok := srd521.AreaSpellByID(spell.ID)
+	var stored, areas map[string]json.RawMessage
+	if !ok || location == nil || json.Unmarshal(stats, &stored) != nil || json.Unmarshal(stored[spellAreasKey], &areas) != nil {
+		return r, false
+	}
+	raw := areas[spell.ID]
+	if !exactFields(raw, "profile", "location_id", "hidden", "distance_feet", "clear_path", "size_feet", "creature_ids", "half_cover_ids", "three_quarters_cover_ids", "object_ids") || json.Unmarshal(raw, &r) != nil {
+		return r, false
+	}
+	reach := spell.RangeFeet
+	if area.FromCaster {
+		reach = 0
+	}
+	if r.Profile != areaProfile || r.Location != *location || r.Hidden == nil || *r.Hidden || r.ClearPath == nil || !*r.ClearPath || r.Distance == nil || *r.Distance < 0 || *r.Distance > reach || r.Size == nil || *r.Size != area.SizeAt(spell.Level, slot) {
+		return r, false
+	}
+	seen := map[uuid.UUID]bool{}
+	for _, id := range slices.Concat(r.Creatures, r.Objects) {
+		if seen[id] {
+			return r, false
+		}
+		seen[id] = true
+	}
+	covered := map[uuid.UUID]bool{}
+	for _, id := range slices.Concat(r.Half, r.ThreeQuarters) {
+		if covered[id] || !slices.Contains(r.Creatures, id) {
+			return r, false
+		}
+		covered[id] = true
+	}
+	return r, true
+}
+
+// CohortArea is a ruled area with its resolved creatures and objects.
+type CohortArea struct {
+	Ruling    AreaRuling
+	Creatures []CohortTarget
+	Objects   []CohortTarget
+}
+
+// Names lists what the area holds, for the preview.
+func (a *CohortArea) Names() string {
+	var names []string
+	for _, c := range a.Creatures {
+		label := c.Name
+		if c.Kind == "self" {
+			label += " (you)"
+		}
+		names = append(names, label)
+	}
+	for _, o := range a.Objects {
+		names = append(names, o.Name+" (object)")
+	}
+	if len(names) == 0 {
+		return "nothing"
+	}
+	return strings.Join(names, ", ")
+}
+
+// Teleport is a caster's ruled Misty Step destination.
+type Teleport struct {
+	Distance int
+	// Foe is the destination's distance from the encounter's other creature.
+	Foe *int
+}
+
+type teleportFacts struct {
+	Profile  string    `json:"profile"`
+	Location uuid.UUID `json:"location_id"`
+	Hidden   *bool     `json:"hidden"`
+	Distance *int      `json:"distance_feet"`
+	Seen     *bool     `json:"seen"`
+	Occupied *bool     `json:"occupied"`
+	Foe      *int      `json:"foe_distance_feet"`
+}
+
+// ReadTeleport reads the caster's destination: unoccupied, seen, at most 30
+// feet away. Every refusal is the same, so nothing about an occupant leaks.
+// foe_distance_feet is the destination's distance from the encounter's other
+// creature and may be null outside an encounter.
+func ReadTeleport(stats []byte, location *uuid.UUID) (*Teleport, bool) {
+	var stored, fields map[string]json.RawMessage
+	var f teleportFacts
+	if json.Unmarshal(stats, &stored) != nil || json.Unmarshal(stored[teleportKey], &fields) != nil || json.Unmarshal(stored[teleportKey], &f) != nil {
+		return nil, false
+	}
+	if _, ok := fields["foe_distance_feet"]; !ok {
+		return nil, false
+	}
+	delete(fields, "foe_distance_feet")
+	trimmed, err := json.Marshal(fields)
+	if err != nil || !exactFields(trimmed, "profile", "location_id", "hidden", "distance_feet", "seen", "occupied") {
+		return nil, false
+	}
+	if f.Profile != teleportProfile || location == nil || f.Location != *location || f.Hidden == nil || *f.Hidden || f.Distance == nil || *f.Distance < 0 || *f.Distance > 30 || f.Seen == nil || !*f.Seen || f.Occupied == nil || *f.Occupied || (f.Foe != nil && *f.Foe < 0) {
+		return nil, false
+	}
+	return &Teleport{Distance: *f.Distance, Foe: f.Foe}, true
+}
+
+// WindReaches reports a trusted ruling that a strong wind reaches the caster's
+// live Fog Cloud.
+func WindReaches(stats []byte, location *uuid.UUID, castID string) bool {
+	var stored map[string]json.RawMessage
+	var f struct {
+		Profile  string    `json:"profile"`
+		Location uuid.UUID `json:"location_id"`
+		Cast     string    `json:"cast_id"`
+	}
+	return json.Unmarshal(stats, &stored) == nil && exactFields(stored[windKey], "profile", "location_id", "cast_id") && json.Unmarshal(stored[windKey], &f) == nil && f.Profile == windProfile && location != nil && f.Location == *location && f.Cast == castID && castID != ""
+}
+
+// AttackerSenses are the Blindsight and Truesight ranges a trusted record
+// gives an attacker, from its pinned stat block and its own ruling.
+type AttackerSenses struct{ Blindsight, Truesight int }
+
+// ReadAttackerSenses reads the senses of the NPC attacker with the given
+// properties. Only a valid ruling counts; a claim of perception is not one.
+func ReadAttackerSenses(properties []byte, attacker uuid.UUID, location *uuid.UUID, pinned srd521.MonsterSenses) AttackerSenses {
+	s := AttackerSenses{Blindsight: pinned.Special["blindsight"], Truesight: pinned.Special["truesight"]}
+	var stored map[string]json.RawMessage
+	var f struct {
+		Profile    string    `json:"profile"`
+		Actor      uuid.UUID `json:"actor_id"`
+		Location   uuid.UUID `json:"location_id"`
+		Blindsight int       `json:"blindsight_feet"`
+		Truesight  int       `json:"truesight_feet"`
+	}
+	if json.Unmarshal(properties, &stored) == nil && exactFields(stored[sensesKey], "profile", "actor_id", "location_id", "blindsight_feet", "truesight_feet") && json.Unmarshal(stored[sensesKey], &f) == nil && f.Profile == sensesProfile && f.Actor == attacker && location != nil && f.Location == *location && f.Blindsight >= 0 && f.Truesight >= 0 {
+		s.Blindsight, s.Truesight = max(s.Blindsight, f.Blindsight), max(s.Truesight, f.Truesight)
+	}
+	return s
+}
+
+func objectAllows(f *ObjectFacts, needs cohortNeeds) bool {
+	return needs.anywhere || *f.Distance <= needs.rangeFeet && *f.Sight && f.Cover != "total"
+}
+
+// readCohortObjects offers the known objects whose ruling names the caster. ids
+// narrows them; nil reads every one. Objects the area names are not tested for
+// range or sight.
+func readCohortObjects(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, ids []uuid.UUID, needs cohortNeeds, lock bool) ([]CohortTarget, error) {
+	if pc.CurrentLocationID == nil {
+		return nil, nil
+	}
+	locking := ""
+	if lock {
+		locking = " FOR UPDATE OF n"
+	}
+	rows, err := database.Query(ctx, `SELECT n.id,n.name,n.updated_at,n.properties->'`+objectKey+`',n.properties ? '`+BurningKey+`' FROM npcs n WHERE n.campaign_id=$1 AND n.location_id=$2 AND n.properties ? '`+objectKey+`' AND ($3::uuid[] IS NULL OR n.id=ANY($3)) AND EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved)) ORDER BY n.id`+locking, campaign.ID, *pc.CurrentLocationID, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []CohortTarget
+	for rows.Next() {
+		t := CohortTarget{Kind: "object"}
+		if err := rows.Scan(&t.ID, &t.Name, &t.UpdatedAt, &t.Raw, &t.Burning); err != nil {
+			return nil, err
+		}
+		var f ObjectFacts
+		if !exactFields(t.Raw, "profile", "actor_ids", "location_id", "hidden", "distance_feet", "line_of_sight", "cover", "armor_class", "flammable", "attended") || json.Unmarshal(t.Raw, &f) != nil {
+			continue
+		}
+		space := combat.Space{DistanceFeet: f.Distance, LineOfSight: f.Sight, Cover: f.Cover}
+		if f.Profile != objectProfile || f.Hidden == nil || *f.Hidden || f.Location != *pc.CurrentLocationID || !slices.Contains(f.Actors, pc.ID) || f.Distance == nil || f.Sight == nil || f.Flammable == nil || f.Attended == nil || f.ArmorClass < 1 || space.Validate() != nil || !objectAllows(&f, needs) {
+			continue
+		}
+		t.Object, t.Distance = &f, *f.Distance
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+// readCohortPlants offers known nonmagical plants within range and sight.
+func readCohortPlants(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, rangeFeet int, lock bool) ([]CohortTarget, error) {
+	if pc.CurrentLocationID == nil {
+		return nil, nil
+	}
+	locking := ""
+	if lock {
+		locking = " FOR UPDATE OF n"
+	}
+	rows, err := database.Query(ctx, `SELECT n.id,n.name,n.updated_at,n.properties->'`+plantKey+`' FROM npcs n WHERE n.campaign_id=$1 AND n.location_id=$2 AND n.properties ? '`+plantKey+`' AND NOT n.properties ? '`+WitheredKey+`' AND EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved)) ORDER BY n.id`+locking, campaign.ID, *pc.CurrentLocationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []CohortTarget
+	for rows.Next() {
+		t := CohortTarget{Kind: "plant"}
+		if err := rows.Scan(&t.ID, &t.Name, &t.UpdatedAt, &t.Raw); err != nil {
+			return nil, err
+		}
+		var f PlantFacts
+		if !exactFields(t.Raw, "profile", "actor_ids", "location_id", "hidden", "distance_feet", "line_of_sight", "cover", "magical") || json.Unmarshal(t.Raw, &f) != nil {
+			continue
+		}
+		space := combat.Space{DistanceFeet: f.Distance, LineOfSight: f.Sight, Cover: f.Cover}
+		if f.Profile != plantProfile || f.Hidden == nil || *f.Hidden || f.Location != *pc.CurrentLocationID || !slices.Contains(f.Actors, pc.ID) || f.Magical == nil || *f.Magical || space.Validate() != nil || *f.Distance > rangeFeet || !*f.Sight || f.Cover == "total" {
+			continue
+		}
+		t.Distance = *f.Distance
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+// attachDefense reads one creature's trusted defense; false means it has no
+// valid one.
+func attachDefense(ctx context.Context, database statedb.DBTX, campaignID uuid.UUID, t *CohortTarget, lock bool) (bool, error) {
+	locking := ""
+	if lock {
+		locking = " FOR UPDATE"
+	}
+	var raw []byte
+	if err := database.QueryRow(ctx, `SELECT properties->'`+defenseKey+`' FROM npcs WHERE id=$1 AND campaign_id=$2`+locking, t.ID, campaignID).Scan(&raw); err != nil {
+		return false, err
+	}
+	d, ok := ParseSpellDefense(raw)
+	t.Defense = d
+	return ok, nil
+}
+
+// withDefense keeps the creatures that have a valid trusted defense, and
+// every other kind of target.
+func withDefense(ctx context.Context, database statedb.DBTX, campaignID uuid.UUID, targets []CohortTarget, lock bool) ([]CohortTarget, error) {
+	out := make([]CohortTarget, 0, len(targets))
+	for _, t := range targets {
+		if t.Kind == "creature" {
+			if ok, err := attachDefense(ctx, database, campaignID, &t, lock); err != nil || !ok {
+				if err != nil {
+					return nil, err
+				}
+				continue
+			}
+		}
+		out = append(out, t)
+	}
+	return out, nil
+}
+
+// readCohortArea resolves the caster's ruled area: every creature and object it
+// names that is known, in the caster's scene and still alive. A dead creature
+// is skipped; anything else it can't resolve, or a creature that lacks the
+// defense the spell reads, makes the whole area unusable, since sparing it
+// would be a guess. reason is empty when the area is usable.
+func readCohortArea(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, spell srd521.CohortSpell, slot int, needDefense, lock bool) (*CohortArea, string, error) {
+	area, _ := srd521.AreaSpellByID(spell.ID)
+	ruling, ok := ReadAreaRuling(pc.Stats, pc.CurrentLocationID, spell, slot)
+	if !ok {
+		return nil, fmt.Sprintf("%s needs a ruled %s you can reach with a clear path.", spell.Label, area.Shape), nil
+	}
+	if area.FromCaster && slices.Contains(ruling.Creatures, pc.ID) {
+		return nil, unresolvedArea, nil
+	}
+	needs := cohortNeeds{anywhere: true}
+	characters, err := readCohortCharacters(ctx, database, campaign, pc, needs, lock)
+	if err != nil {
+		return nil, "", err
+	}
+	characters = living(characters)
+	creatures, err := readCohortCreatures(ctx, database, campaign, pc, needs, lock)
+	if err != nil {
+		return nil, "", err
+	}
+	known := slices.Concat([]CohortTarget{{ID: pc.ID, Kind: "self", Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Raw: pc.Stats}}, characters, creatures)
+	gone := map[uuid.UUID]bool{}
+	rows, err := database.Query(ctx, `SELECT id FROM npcs WHERE campaign_id=$1 AND id=ANY($2) AND NOT alive UNION ALL SELECT id FROM player_characters WHERE campaign_id=$1 AND id=ANY($2) AND stats#>'{srd521_death_saves,dead}'='true'::jsonb`, campaign.ID, ruling.Creatures)
+	if err != nil {
+		return nil, "", err
+	}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, "", err
+		}
+		gone[id] = true
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, "", err
+	}
+	result := &CohortArea{Ruling: ruling}
+	for _, id := range ruling.Creatures {
+		i := slices.IndexFunc(known, func(t CohortTarget) bool { return t.ID == id })
+		switch {
+		case i >= 0 && !gone[id]:
+			t := known[i]
+			t.Cover = ruling.Cover(id)
+			if t.Kind == "creature" && needDefense {
+				if ok, err := attachDefense(ctx, database, campaign.ID, &t, lock); err != nil {
+					return nil, "", err
+				} else if !ok {
+					return nil, unresolvedArea, nil
+				}
+			}
+			result.Creatures = append(result.Creatures, t)
+		case gone[id]:
+		default:
+			return nil, unresolvedArea, nil
+		}
+	}
+	if result.Objects, err = readCohortObjects(ctx, database, campaign, pc, append([]uuid.UUID{}, ruling.Objects...), needs, lock); err != nil {
+		return nil, "", err
+	}
+	if len(result.Objects) != len(ruling.Objects) {
+		return nil, unresolvedArea, nil
+	}
+	return result, "", nil
+}
+
+// casterConditions are the caster's conditions: the active encounter's actor,
+// or its saved ones.
+func casterConditions(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter) (srd521.Conditions, error) {
+	encounter, err := ReadEncounter(ctx, database, campaign.ID)
+	if err != nil {
+		return srd521.Conditions{}, err
+	}
+	if encounter != nil && encounter.Status == "active" {
+		for _, a := range encounter.Actors {
+			if a.Player && a.ID == pc.ID {
+				return a.Conditions, nil
+			}
+		}
+	}
+	return srd521.DecodeConditions(pc.Stats)
+}
+
+// instanceTargetID names one condition instance as a target.
+func instanceTargetID(holder uuid.UUID, instance string) uuid.UUID {
+	return uuid.NewSHA1(holder, []byte(instance))
+}
+
+// lesserTargets lists, for each creature, each instance of the chosen
+// condition separately, so exactly one is chosen.
+func lesserTargets(holders []CohortTarget, conditions map[uuid.UUID]srd521.Conditions, choice string) []CohortTarget {
+	var out []CohortTarget
+	for _, h := range holders {
+		for _, i := range conditions[h.ID].Instances {
+			if i.Condition != choice {
+				continue
+			}
+			label := " (" + strings.ToUpper(choice[:1]) + choice[1:] + " from " + sourceLabel(i.Source) + ")"
+			out = append(out, CohortTarget{ID: instanceTargetID(h.ID, i.ID), Holder: h.ID, Kind: "instance", Instance: i.ID, Name: h.Name, Detail: label, Raw: h.Raw, UpdatedAt: h.UpdatedAt})
+		}
+	}
+	return out
+}
+
+func sourceLabel(source string) string {
+	if i := strings.LastIndex(source, "/"); i >= 0 {
+		source = source[i+1:]
+	}
+	return strings.ReplaceAll(source, "-", " ")
+}
+
+// prepareCircle offers a Circle spell's targets and names what blocks it. It
+// handles only the spells this file owns.
+func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan, casting *srd521.CastingBuild, slot, rangeFeet, now int, lock bool) (string, error) {
+	spell, choice := plan.Spell, plan.Choice
+	self := CohortTarget{ID: pc.ID, Kind: "self", Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Raw: pc.Stats}
+	conditions, err := casterConditions(ctx, database, campaign, pc)
+	if err != nil {
+		return "", err
+	}
+	sees := !conditions.Has(srd521.ConditionBlinded)
+	_, attacks := srd521.AttackSpellByID(spell.ID)
+	area, hasArea := srd521.AreaSpellByID(spell.ID)
+	ranged := cohortNeeds{rangeFeet: rangeFeet, visible: true}
+	switch {
+	case choice == srd521.CohortShake || choice == srd521.CohortDisperse:
+		plan.Targets = []CohortTarget{self}
+		c := casting.Concentration
+		if c == nil || c.Spell != spell.ID || c.StartedAt > now || c.ExpiresAt <= now {
+			return spell.Label + " concentration is required.", nil
+		}
+		if choice == srd521.CohortDisperse && !WindReaches(pc.Stats, pc.CurrentLocationID, c.ID) {
+			return "No ruled strong wind reaches your Fog Cloud.", nil
+		}
+	case spell.ID == srd521.BlurSpell:
+		plan.Targets = []CohortTarget{self}
+	case spell.ID == srd521.MistyStepSpell:
+		plan.Targets = []CohortTarget{self}
+		var ok bool
+		if plan.Teleport, ok = ReadTeleport(pc.Stats, pc.CurrentLocationID); !ok || !sees {
+			plan.Teleport = nil
+			return "Misty Step needs a ruled unoccupied space you can see within 30 feet.", nil
+		}
+	case spell.ID == srd521.LesserRestoration:
+		found, err := readCohortCharacters(ctx, database, campaign, pc, cohortNeeds{rangeFeet: rangeFeet}, lock)
+		if err != nil {
+			return "", err
+		}
+		holders := append([]CohortTarget{self}, living(found)...)
+		all := map[uuid.UUID]srd521.Conditions{}
+		for _, h := range holders {
+			c := conditions
+			if h.ID != pc.ID {
+				if c, err = srd521.DecodeConditions(h.Raw); err != nil {
+					continue
+				}
+			}
+			all[h.ID] = c
+		}
+		plan.Targets = lesserTargets(holders, all, choice)
+	case spell.ID == srd521.BlightSpell && choice == srd521.CohortPlant:
+		if sees {
+			plan.Targets, err = readCohortPlants(ctx, database, campaign, pc, rangeFeet, lock)
+		}
+	case attacks || spell.ID == srd521.BlightSpell:
+		var found []CohortTarget
+		if found, err = readCohortCreatures(ctx, database, campaign, pc, ranged, lock); err != nil {
+			break
+		}
+		if plan.Targets, err = withDefense(ctx, database, campaign.ID, found, lock); err != nil {
+			break
+		}
+		if spell.ID == srd521.FireBoltSpell {
+			var objects []CohortTarget
+			if objects, err = readCohortObjects(ctx, database, campaign, pc, nil, ranged, lock); err == nil {
+				plan.Targets = append(plan.Targets, objects...)
+			}
+		}
+		if spell.ID == srd521.BlightSpell && !sees {
+			plan.Targets = nil
+		}
+	case hasArea:
+		needDefense := area.Ability == "constitution" || area.Ability == "wisdom"
+		var reason string
+		if plan.Area, reason, err = readCohortArea(ctx, database, campaign, pc, spell, slot, needDefense, lock); err != nil || plan.Area == nil {
+			return reason, err
+		}
+		switch {
+		case spell.ID == srd521.SleepSpell:
+			for _, t := range plan.Area.Creatures {
+				if t.Kind == "creature" {
+					plan.Targets = append(plan.Targets, t)
+				}
+			}
+			plan.MaxTargets = len(plan.Targets)
+		case spell.ID == srd521.IceStormSpell && slices.ContainsFunc(plan.Area.Creatures, func(t CohortTarget) bool { return t.Kind != "creature" }):
+			// One instance of two damage types is a single source of damage,
+			// which the character damage path can't take.
+			return "Ice Storm resolves against creatures only; the ruled area names a character.", nil
+		default:
+			plan.Targets = []CohortTarget{{ID: pc.ID, Kind: "area", Name: "Ruled area: " + plan.Area.Names(), Raw: pc.Stats}}
+		}
+	}
+	return "", err
+}
+
+// circleEncounterLimit names why a Circle spell can't be cast in the active
+// encounter, or returns "".
+func circleEncounterLimit(plan *CohortPlan, encounter *combat.Encounter, pc domain.PlayerCharacter) string {
+	spell := plan.Spell
+	if !srd521.IsCircleSpell(spell.ID) {
+		return ""
+	}
+	distance := -1
+	if encounter.Space != nil && encounter.Space.DistanceFeet != nil {
+		distance = *encounter.Space.DistanceFeet
+	}
+	switch {
+	case plan.Choice == srd521.CohortShake:
+		if encounter.Sleep == nil || distance < 0 || distance > 5 {
+			return "No sleeper is within 5 feet of you."
+		}
+	case spell.ID == srd521.MistyStepSpell:
+		if plan.Teleport != nil && plan.Teleport.Foe == nil {
+			return "Misty Step needs its destination's distance from the foe ruled for an encounter."
+		}
+	case plan.Area != nil:
+		// A Cone or Line starts at the caster, so a creature it names can't be
+		// farther than its length.
+		if area, _ := srd521.AreaSpellByID(spell.ID); area.FromCaster {
+			for _, c := range plan.Area.Creatures {
+				if slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool { return !a.Player && a.ID == c.ID }) && (distance < 0 || distance > *plan.Area.Ruling.Size) {
+					return "The ruled area no longer reaches the foe at the encounter's distance; it needs adjudication."
+				}
+			}
+		}
+	}
+	return ""
+}
+
+// circleExcluded reports a target a Circle spell can't use in the active
+// encounter. The encounter's declared distance, sight and cover replace the
+// scene ruling for its other creature.
+func circleExcluded(plan *CohortPlan, encounter *combat.Encounter, pc domain.PlayerCharacter, t CohortTarget, other bool) bool {
+	spell := plan.Spell
+	_, attacks := srd521.AttackSpellByID(spell.ID)
+	switch {
+	case plan.Choice == srd521.CohortShake || plan.Choice == srd521.CohortDisperse:
+		return t.ID != pc.ID
+	case spell.ID == srd521.LesserRestoration:
+		return t.Holder != pc.ID
+	case attacks || spell.ID == srd521.BlightSpell:
+		if t.Kind != "creature" {
+			return false
+		}
+		s := encounter.Space
+		if !other || s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover == "total" {
+			return true
+		}
+		return *s.DistanceFeet > srd521.CohortRange(spell, 0)
+	case spell.ID == srd521.SleepSpell:
+		return !other
+	case t.Kind == "area":
+		return false
+	}
+	return t.ID != pc.ID
+}
+
+// CreatureFacts are a known creature's trusted facts, read where its
+// turn-based saves resolve.
+type CreatureFacts struct {
+	ID      uuid.UUID
+	Name    string
+	HP      int
+	Dex     int
+	Defense *SpellDefense
+	// Properties are its saved properties, for the senses an attacker has.
+	Properties []byte
+}
+
+// ReadCreatureFacts reads an NPC whose spell-target ruling names the caster.
+// It returns nil for one that is missing, not ruled for this caster or dead.
+// Defense is nil when its ruling is missing or invalid.
+func ReadCreatureFacts(ctx context.Context, database statedb.DBTX, campaignID, id, caster uuid.UUID, location *uuid.UUID, lock bool) (*CreatureFacts, error) {
+	locking := ""
+	if lock {
+		locking = " FOR UPDATE"
+	}
+	f := &CreatureFacts{ID: id}
+	var alive bool
+	var ruling, defense []byte
+	err := database.QueryRow(ctx, `SELECT name,COALESCE(hp,0),alive,properties->'`+spellTargetKey+`',properties->'`+defenseKey+`',properties FROM npcs WHERE id=$1 AND campaign_id=$2`+locking, id, campaignID).Scan(&f.Name, &f.HP, &alive, &ruling, &defense, &f.Properties)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	facts, ok := parseSpellTarget(ruling, caster, location, true)
+	if !alive || f.HP <= 0 || !ok {
+		return nil, nil
+	}
+	f.Dex = facts.DexSave
+	f.Defense, _ = ParseSpellDefense(defense)
+	return f, nil
+}

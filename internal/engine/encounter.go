@@ -58,6 +58,14 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	if encounter.Status != "active" || encounter.Active().Player || encounter.Reaction.Pending != nil {
 		return receipts, effects, nil
 	}
+	// An Incapacitated creature takes no action and holds its position. A
+	// Prone one that can acts first by standing up.
+	if encounter.Active().IsIncapacitated() {
+		return receipts, effects, emanation.endTurn(ctx, encounter)
+	}
+	if encounter.Active().Prone {
+		_ = encounter.Spend(encounter.Active().ID, combat.EncounterStand)
+	}
 	// An out-of-reach NPC holds position. Unknown facts pause resolution rather
 	// than manufacturing a hit or a path through an obstacle.
 	if encounter.Space == nil {
@@ -181,6 +189,14 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			if sap := encounter.TakeSap(npc.ID); sap != "" {
 				target.Disadvantage = append(target.Disadvantage, sap)
 			}
+			// Blur does too, unless the NPC perceives the player another way.
+			blurred, err := blurredAgainst(ctx, tx, campaignID, encounter, player, npc)
+			if err != nil {
+				return nil, nil, err
+			}
+			if blurred {
+				target.Disadvantage = append(target.Disadvantage, srd521.BlurDisadvantage)
+			}
 			switch {
 			case encounter.Bandit != nil:
 				attack, err = srd521.ResolveBanditAttackAgainst(*bandit, ac, target, dice)
@@ -205,6 +221,8 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 					attack.SourceIDs = append(attack.SourceIDs, srd521.SapSource)
 				case combat.DodgeDisadvantage:
 					attack.SourceIDs = append(attack.SourceIDs, combat.DodgeSource)
+				case srd521.BlurDisadvantage:
+					attack.SourceIDs = append(attack.SourceIDs, srd521.BlurSource)
 				}
 			}
 			if attack.Condition == "prone-applied" {
@@ -251,7 +269,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			return nil, nil, err
 		}
 		// An Incapacitated player has no Reaction to take.
-		if err == nil && encounter.Reaction.Available && !player.IsIncapacitated() {
+		if err == nil && encounter.Reaction.Available && !player.IsIncapacitated() && encounter.CanOpportunityAttack(player.ID) {
 			encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: npc.ID, WeaponID: weapon, SpaceRevision: encounter.Space.Revision}
 			emanation.recordSpeed(encounter)
 			return receipts, effects, nil
@@ -289,7 +307,7 @@ func npcTurnNarrative(attacks []*srd521.AttackReceipt, effects []*srd521.EffectR
 		if attack.ZeroHP != nil {
 			narrative += " " + attack.ZeroHP.Reason
 		}
-		for ; saved < len(effects) && after[saved] == i+1; saved++ {
+		for ; saved < len(effects) && saved < len(after) && after[saved] == i+1; saved++ {
 			narrative += " " + effects[saved].Reason
 		}
 	}

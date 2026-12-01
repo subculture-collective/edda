@@ -30,14 +30,19 @@ type Conditions struct {
 }
 
 // IsIncapacitated reports the Incapacitated condition from any supported
-// source: the flag, Unconscious, or a Paralyzed or Stunned instance.
+// source: the flag, Unconscious, or an Incapacitated, Paralyzed or Stunned
+// instance.
 func (c Conditions) IsIncapacitated() bool {
-	return c.Incapacitated || c.Unconscious || c.Has(ConditionParalyzed) || c.Has(ConditionStunned)
+	return c.Incapacitated || c.IsUnconscious() || c.Has(ConditionIncapacitated) || c.Has(ConditionParalyzed) || c.Has(ConditionStunned)
 }
+
+// IsUnconscious reports the Unconscious condition from the flag or from a
+// source-bound instance, such as Sleep's.
+func (c Conditions) IsUnconscious() bool { return c.Unconscious || c.Has(ConditionUnconscious) }
 
 // Validate refuses a state the supported rules cannot produce.
 func (c Conditions) Validate() error {
-	if c.Unconscious && !c.Prone {
+	if c.IsUnconscious() && !c.Prone {
 		return fmt.Errorf("an Unconscious actor is Prone; this condition state requires adjudication")
 	}
 	return validateInstances(c.Instances)
@@ -98,17 +103,17 @@ func (c Conditions) Effects() ConditionEffects {
 		e.NoActions, e.NoSpeech, e.InitiativeDisadvantage = true, true, true
 		e.SourceIDs = append(e.SourceIDs, prefix+"rules-glossary/incapacitated")
 	}
-	paralyzed, stunned, restrained := c.Has(ConditionParalyzed), c.Has(ConditionStunned), c.Has(ConditionRestrained)
-	if c.Unconscious || paralyzed || restrained || c.Has(ConditionGrappled) {
+	paralyzed, stunned, restrained, unconscious := c.Has(ConditionParalyzed), c.Has(ConditionStunned), c.Has(ConditionRestrained), c.IsUnconscious()
+	if unconscious || paralyzed || restrained || c.Has(ConditionGrappled) {
 		e.SpeedZero = true
 	}
-	if c.Unconscious || paralyzed || stunned || restrained {
+	if unconscious || paralyzed || stunned || restrained {
 		e.AttackedAdvantage = true
 	}
-	if c.Unconscious || paralyzed || stunned {
+	if unconscious || paralyzed || stunned {
 		e.AutoFailSaves = []string{"strength", "dexterity"}
 	}
-	if c.Unconscious || paralyzed {
+	if unconscious || paralyzed {
 		e.CriticalWithinFeet = 5
 	}
 	for _, name := range []string{ConditionParalyzed, ConditionStunned, ConditionGrappled, ConditionRestrained} {
@@ -116,7 +121,7 @@ func (c Conditions) Effects() ConditionEffects {
 			e.SourceIDs = append(e.SourceIDs, prefix+"rules-glossary/"+name)
 		}
 	}
-	if c.Unconscious {
+	if unconscious {
 		e.DropsHeldObjects, e.Unaware = true, true
 		e.SourceIDs = append(e.SourceIDs, prefix+"rules-glossary/unconscious", prefix+"rules-glossary/prone")
 	}
@@ -139,7 +144,7 @@ func (c Conditions) AutoFailCondition(ability string) string {
 	switch {
 	case !c.AutoFailsSave(ability):
 		return ""
-	case c.Unconscious:
+	case c.IsUnconscious():
 		return "Unconscious"
 	case c.Has(ConditionParalyzed):
 		return "Paralyzed"
@@ -164,7 +169,7 @@ func (c Conditions) SaveDisadvantage(ability string) string {
 // spends movement; it stays open while Incapacitated but not at Speed 0.
 func (c Conditions) UnavailableReason(move bool) string {
 	switch {
-	case c.Unconscious:
+	case c.IsUnconscious():
 		return "You are Unconscious: you can't act, move or speak."
 	case c.IsIncapacitated() && !move:
 		return "You are Incapacitated: you can't take actions, Bonus Actions or Reactions, or speak."
