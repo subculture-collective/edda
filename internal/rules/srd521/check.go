@@ -28,6 +28,13 @@ type Check struct {
 	// Conditions is the roller's server-known condition state. Features that
 	// depend on it, such as Danger Sense, need it: nil means unknown.
 	Conditions *Conditions
+	// Senses names the senses an ability check relies on, from the caller's
+	// adjudication: Blinded fails a sight check and Deafened a hearing check.
+	Senses CheckSenses
+	// Roller is the roller's creature ID and Sees the scene's line-of-sight
+	// ruling, read when a Frightened roller's source of fear may be in sight.
+	Roller string
+	Sees   func(observer, creature string) (seen, known bool)
 }
 
 // Supported test kinds exclude attacks and death saving throws.
@@ -68,8 +75,12 @@ type CheckReceipt struct {
 	Guidance *BlessRoll `json:"guidance,omitempty"`
 	// AdvantageFrom names the class features that gave this roll Advantage.
 	AdvantageFrom []string `json:"advantage_from,omitempty"`
-	Outcome       string   `json:"outcome"`
-	SourceIDs     []string `json:"source_ids"`
+	// DisadvantageFrom names the conditions that gave this roll Disadvantage.
+	DisadvantageFrom []string `json:"disadvantage_from,omitempty"`
+	// AutomaticFailure names the condition that failed the check without a roll.
+	AutomaticFailure string   `json:"automatic_failure,omitempty"`
+	Outcome          string   `json:"outcome"`
+	SourceIDs        []string `json:"source_ids"`
 }
 
 // CheckResolution retains a private outcome for server adjudication. JSON
@@ -97,6 +108,7 @@ func (r CheckResolution) PlayerReceipt() CheckReceipt {
 		guidance := *c.Guidance
 		c.Guidance = &guidance
 	}
+	c.DisadvantageFrom = append([]string(nil), c.DisadvantageFrom...)
 	if c.DC != nil {
 		dc := *c.DC
 		c.DC = &dc
@@ -139,6 +151,28 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 		check.Advantage = true
 		receipt.AdvantageFrom = []string{DangerSenseAdvantage}
 		receipt.SourceIDs = append(receipt.SourceIDs, dangerSenseSource)
+	}
+	if check.Kind == AbilityCheck && check.Conditions != nil {
+		autoFail, disadvantage, sources, err := ConditionCheck(Combatant{ID: check.Roller, Conditions: *check.Conditions}, check.Senses, check.Sees)
+		if err != nil {
+			return nil, err
+		}
+		receipt.SourceIDs = append(receipt.SourceIDs, sources...)
+		if autoFail != "" {
+			receipt.AutomaticFailure = autoFail
+			if difficulty.PlayerKnown {
+				dc := difficulty.Value
+				receipt.DC = &dc
+			}
+			if difficulty.OutcomeKnown {
+				receipt.Outcome = "failure"
+			}
+			return &CheckResolution{receipt: receipt}, nil
+		}
+		if len(disadvantage) > 0 {
+			check.Disadvantage = true
+			receipt.DisadvantageFrom = disadvantage
+		}
 	}
 	count := 1
 	if check.Advantage || check.Disadvantage {

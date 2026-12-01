@@ -109,3 +109,48 @@ func dropHeldObjects(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UU
 	_, err = tx.Exec(ctx, `UPDATE items SET equipped=false,updated_at=clock_timestamp() WHERE campaign_id=$1 AND player_character_id=$2 AND id::text=ANY($3)`, campaignID, actorID, receipt.Dropped)
 	return err
 }
+
+// EndConditionsByEffect is the trusted adapter through which an effect that
+// explicitly ends named conditions, such as Power Word Heal, removes their
+// instances from a player character inside the caller's transaction. The
+// effect's own resolver builds event after it resolves; nothing here reads
+// client input, and the caller writes the public history entry with the
+// returned receipt. Conditions from other sources stay, including an
+// Incapacitated flag. Storage follows ApplyConditionChange: the active
+// encounter's player actor, otherwise stats.srd521_conditions.
+func EndConditionsByEffect(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, encounter *combat.Encounter, event srd521.ConditionEndEvent) (*srd521.ConditionEndReceipt, error) {
+	var stats []byte
+	err := tx.QueryRow(ctx, `SELECT p.stats FROM player_characters p JOIN campaigns c ON c.id=p.campaign_id WHERE p.id=$1 AND p.campaign_id=$2 AND c.rules_version=$3 FOR UPDATE OF p`, actorID, campaignID, string(domain.RulesVersionSRD521)).Scan(&stats)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrConditionActor
+	}
+	if err != nil {
+		return nil, err
+	}
+	var actor *combat.EncounterActor
+	if encounter != nil && encounter.Status == "active" {
+		for i := range encounter.Actors {
+			if encounter.Actors[i].Player && encounter.Actors[i].ID == actorID {
+				actor = &encounter.Actors[i]
+			}
+		}
+		if actor == nil {
+			return nil, ErrConditionActor
+		}
+	}
+	var before srd521.Conditions
+	if actor != nil {
+		before = actor.Conditions.Clone()
+	} else if before, err = srd521.DecodeConditions(stats); err != nil {
+		return nil, err
+	}
+	receipt, err := srd521.ResolveConditionEnd(before, event)
+	if err != nil || len(receipt.Ended) == 0 {
+		return receipt, err
+	}
+	if actor != nil {
+		actor.Conditions = receipt.After
+		return receipt, nil
+	}
+	return receipt, saveConditions(ctx, tx, campaignID, actorID, receipt.After)
+}

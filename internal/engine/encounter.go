@@ -123,6 +123,10 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			attacks = append(attacks, a.ID)
 		}
 	}
+	// A creature Charmed by the player can't attack it.
+	if encounter.NPCCharmed() {
+		return receipts, effects, emanation.endTurn(ctx, encounter)
+	}
 	for i, id := range attacks {
 		// A defeated target ends the sequence; later attacks are not rolled.
 		if encounter.Status != "active" {

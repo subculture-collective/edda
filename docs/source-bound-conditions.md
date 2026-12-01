@@ -1,0 +1,91 @@
+# Source-bound conditions (#960, #961, #962, #488, #504, #778)
+
+SRD 5.2.1 Rules Glossary pp. 177–191 (Blinded, Charmed, Deafened, Frightened,
+Grappled, Invisible, Paralyzed, Poisoned, Prone, Stunned); adapted, see
+[srd-5.2.1-conformance.md](srd-5.2.1-conformance.md).
+
+## The model
+
+`srd521.Conditions` keeps its `prone`, `incapacitated` and `unconscious` flags
+and gains `instances`. Each `ConditionInstance` records:
+
+- `id`, unique on its holder;
+- `condition`: one of blinded, charmed, deafened, frightened, grappled,
+  invisible, paralyzed, poisoned, stunned;
+- `source`: the trusted effect key that applied it (`srd-5.2.1:` keys only);
+- `creator`: the creature it is tied to, required for Charmed, Frightened and
+  Grappled and refused for the others;
+- for Grappled only: the grappler's `hand` (`main` or `off`), `reach_feet` and
+  `escape_dc`, from the grappler's record.
+
+Two sources of one condition are two instances. Ending one leaves the other.
+No instance has a duration of its own. The strict decoder refuses an unknown
+condition, a source-free instance, a duplicate ID and two grapples in one
+hand. Nothing in Edda applies these conditions yet: spells, monster actions
+and class features that do will build the instance as trusted callers. The
+encounter's `Grapple` method is the application point for grapples.
+
+## Consequences
+
+`srd521.ConditionAttack` applies both creatures' conditions to one attack roll.
+The ordinary encounter uses it for the player's attacks, opportunity attacks
+and NPC attacks.
+
+| Condition | Effect |
+|---|---|
+| Blinded | own attacks Disadvantage; attacks against it Advantage; checks that need sight fail |
+| Deafened | checks that need hearing fail; nothing else |
+| Invisible | own attacks Advantage and attacks against it Disadvantage, unless the other creature can see it; Advantage on Initiative |
+| Charmed | can't attack the charmer; the charmer has Advantage on social checks against it (`CharmerSocialAdvantage`) |
+| Frightened | Disadvantage on attacks and ability checks while a source is in sight; can't approach that source |
+| Poisoned | Disadvantage on attacks and ability checks |
+| Prone | unchanged: crawl, stand for half Speed, attack Advantage and Disadvantage by distance |
+| Grappled | Speed 0; Disadvantage on attacks against anyone but the grappler |
+| Paralyzed | Incapacitated, Speed 0, Strength and Dexterity saves fail, attacks against it Advantage, a hit within 5 feet is a Critical Hit |
+| Stunned | Incapacitated, Strength and Dexterity saves fail, attacks against it Advantage |
+
+Sight is decided per observer. A Blinded creature sees nothing. An Invisible
+creature is unseen unless the observer has a sense that sees Invisible
+creatures; no supported record grants one yet. Scene line of sight and cover
+apply on top. A Frightened creature whose source has no resolved sight ruling
+fails closed. Dodge now also needs the player to see the attacker.
+
+`ResolveCheck` applies conditions to ability checks when the caller passes the
+roller's conditions. The caller marks which checks need sight or hearing in
+`Check.Senses`; no existing check sets either yet. An automatic failure rolls
+no dice and the receipt names it in `automatic_failure`. Disadvantage from
+conditions is named in `disadvantage_from`. Saving throws read
+`AutoFailsSave`, which now covers Paralyzed and Stunned.
+
+## Grappled in the encounter
+
+- A Grappled actor's Speed is 0, so it can't move, Dash adds nothing and it
+  can't stand up from Prone.
+- `combat-escape` spends the action and rolls Strength (Athletics) or
+  Dexterity (Acrobatics), chosen in the intent's `skill`, against the escape DC.
+  The DC stays hidden; the outcome is shown. A success ends that grapple.
+- A grappler that moves drags the creature it grapples: the distance between
+  them stays the same and each foot costs 1 extra foot, unless the grappled
+  creature is Tiny or two or more sizes smaller. Unknown sizes refuse the move.
+- A grapple ends when its grappler is Incapacitated or defeated, or the
+  distance exceeds its reach. The encounter checks this after each spent
+  resource, at each turn change and after HP changes.
+
+A Charmed NPC takes its turn without attacking the player who charmed it. A
+player Charmed by the NPC can't attack it.
+
+## Ending conditions through a trusted effect
+
+`engine.EndConditionsByEffect` removes every instance of the conditions a
+trusted `ConditionEndEvent` names. Only Power Word Heal is listed, for
+Charmed, Frightened, Paralyzed, Poisoned and Stunned. Other sources, and other
+conditions, are refused. An Incapacitated flag or instance from another source
+stays. The Power Word Heal spell itself is not implemented; it will call this
+adapter.
+
+## Not covered
+
+- The web panel offers Escape; the TUI has no encounter actions, like the rest
+  of this fixture.
+- Acid Arrow reads only Disadvantage from conditions, not Advantage.
+- No grapple-applying action, release action or multi-creature encounter.

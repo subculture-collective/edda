@@ -11,7 +11,7 @@ func TestConditionChangeUnconsciousIncludesProneAndEndsConcentration(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := (Conditions{Prone: true, Unconscious: true}); r.After != want || !r.Changed {
+	if want := (Conditions{Prone: true, Unconscious: true}); !r.After.Equal(want) || !r.Changed {
 		t.Fatalf("after = %+v, changed %v", r.After, r.Changed)
 	}
 	if !r.After.IsIncapacitated() || r.After.Incapacitated {
@@ -25,14 +25,14 @@ func TestConditionChangeUnconsciousIncludesProneAndEndsConcentration(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if end.After != (Conditions{Prone: true}) || len(events) != 0 || end.After.IsIncapacitated() {
+	if !end.After.Equal(Conditions{Prone: true}) || len(events) != 0 || end.After.IsIncapacitated() {
 		t.Fatalf("ended = %+v events %+v", end.After, events)
 	}
 }
 
 func TestConditionChangeIncapacitatedSources(t *testing.T) {
 	r, events, err := ResolveConditionChange(Conditions{}, ConditionChange{Condition: ConditionIncapacitated, Apply: true})
-	if err != nil || len(events) != 1 || events[0].Kind != ConcentrationIncapacitated || r.After != (Conditions{Incapacitated: true}) {
+	if err != nil || len(events) != 1 || events[0].Kind != ConcentrationIncapacitated || !r.After.Equal(Conditions{Incapacitated: true}) {
 		t.Fatalf("receipt %+v events %+v err %v", r, events, err)
 	}
 	// Becoming Unconscious while already Incapacitated raises no second ending.
@@ -42,7 +42,7 @@ func TestConditionChangeIncapacitatedSources(t *testing.T) {
 	}
 	// Waking keeps the other Incapacitated source.
 	r, _, err = ResolveConditionChange(r.After, ConditionChange{Condition: ConditionUnconscious})
-	if err != nil || r.After != (Conditions{Prone: true, Incapacitated: true}) || !r.After.IsIncapacitated() {
+	if err != nil || !r.After.Equal(Conditions{Prone: true, Incapacitated: true}) || !r.After.IsIncapacitated() {
 		t.Fatalf("after %+v err %v", r.After, err)
 	}
 	// Re-applying is a no-op receipt with no events.
@@ -77,7 +77,7 @@ func TestDecodeConditions(t *testing.T) {
 		`{"srd521_conditions":{"prone":true,"unconscious":true},"custom":1}`: {Prone: true, Unconscious: true},
 	} {
 		got, err := DecodeConditions([]byte(stats))
-		if err != nil || got != want {
+		if err != nil || !got.Equal(want) {
 			t.Errorf("%s: %+v %v", stats, got, err)
 		}
 	}
