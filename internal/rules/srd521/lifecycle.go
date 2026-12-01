@@ -56,6 +56,8 @@ type EffectReceipt struct {
 	Recharge *RechargeEvent `json:"recharge,omitempty"`
 	// Rage is the Rage uses that event recovered.
 	Rage *UsesChange `json:"rage,omitempty"`
+	// Recovered is the other class resources and spell slots it recovered.
+	Recovered []ResourceChange `json:"recovered,omitempty"`
 	// Resumed counts the interruptions a Long Rest resumed after, one extra
 	// hour each. StoppedAfterHours is the hours an abandoned Long Rest lasted;
 	// it gave a Short Rest's benefits instead.
@@ -72,7 +74,7 @@ func IsLifecycle(kind string) bool {
 // Lifecycle mutates a detached build under the caller's transaction. Rest means
 // explicitly confirmed uninterrupted downtime; interruptions are not simulated.
 func Lifecycle(b *Build, sheet *CharacterSheet, kind, entry, actionID string, now int, dice Dice) (*EffectReceipt, error) {
-	if b != nil && b.Class == "fighter" {
+	if b != nil && b.Class == "fighter" && b.Features == nil {
 		return RestActionSurge(b, sheet, kind, entry, now)
 	}
 	if b != nil && b.Features != nil {

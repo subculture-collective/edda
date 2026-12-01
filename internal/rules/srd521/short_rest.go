@@ -100,7 +100,16 @@ func FeatureLongRest(b *Build, sheet *CharacterSheet, entry, actionID string, no
 	if r.Rage = RecoverRage(b, sheet, r.Recharge); r.Rage != nil {
 		r.SourceIDs = append(r.SourceIDs, rageSource)
 	}
+	r.recoverClassResources(b, sheet)
 	return r, nil
+}
+
+// recoverClassResources applies the rest's recharge event to the class's use
+// counters and slots and records what changed.
+func (r *EffectReceipt) recoverClassResources(b *Build, sheet *CharacterSheet) {
+	_, level := hitDiceResource(sheet)
+	r.Recovered = RecoverClassResources(b, sheet, r.Recharge)
+	r.SourceIDs = append(r.SourceIDs, ClassResourceSources(b, level, r.Recovered)...)
 }
 
 // hitDiceResource is the sheet's remaining and maximum Hit Dice.
@@ -184,5 +193,6 @@ func FeatureShortRest(b *Build, sheet *CharacterSheet, entry, actionID string, n
 	if r.Rage = RecoverRage(b, sheet, r.Recharge); r.Rage != nil {
 		r.SourceIDs = append(r.SourceIDs, rageSource)
 	}
+	r.recoverClassResources(b, sheet)
 	return r, nil
 }

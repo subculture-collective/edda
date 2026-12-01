@@ -44,6 +44,14 @@ type FeatureFixture struct {
 	// LastLongRest is the campaign second the last completed Long Rest
 	// finished.
 	LastLongRest *int `json:"last_long_rest,omitempty"`
+	// The spent counters of the Fighter, Bard, Cleric and Druid fixtures
+	// (class_resources.go). SlotsSpent is the spent slots of levels 1 to 9.
+	SecondWindSpent  int   `json:"second_wind_spent,omitempty"`
+	ActionSurgeSpent int   `json:"action_surge_spent,omitempty"`
+	IndomitableSpent int   `json:"indomitable_spent,omitempty"`
+	InspirationSpent int   `json:"inspiration_spent,omitempty"`
+	WildShapeSpent   int   `json:"wild_shape_spent,omitempty"`
+	SlotsSpent       []int `json:"slots_spent,omitempty"`
 }
 
 type fixtureFeature struct{ id, label, source string }
@@ -75,7 +83,65 @@ var featureFixtureLevels = map[string]map[int]featureFixtureLevel{
 	},
 }
 
-var featureClassLabels = map[string]string{"barbarian": "Barbarian", "monk": "Monk"}
+var featureClassLabels = map[string]string{"barbarian": "Barbarian", "monk": "Monk", "fighter": "Fighter", "bard": "Bard", "cleric": "Cleric", "druid": "Druid"}
+
+// The Fighter, Bard, Cleric and Druid fixtures exist at every level from 1 to
+// 20. Proficiency Bonus and Experience Points follow the shared level table.
+func init() {
+	for class, spec := range map[string]struct {
+		hitDie, fixedHP int
+		saves           []string
+	}{
+		"fighter": {10, 6, []string{"strength", "constitution"}},
+		"bard":    {8, 5, []string{"dexterity", "charisma"}},
+		"cleric":  {8, 5, []string{"wisdom", "charisma"}},
+		"druid":   {8, 5, []string{"intelligence", "wisdom"}},
+	} {
+		featureFixtureLevels[class] = map[int]featureFixtureLevel{}
+		for level := 1; level <= 20; level++ {
+			next := 0
+			if level < 20 {
+				next = clericLevelXP[level+1]
+			}
+			featureFixtureLevels[class][level] = featureFixtureLevel{spec.hitDie, spec.fixedHP, 2 + (level-1)/4, clericLevelXP[level], next, spec.saves, classCapabilities(class, level)}
+		}
+	}
+}
+
+// classCapabilities are the capability rows the Fighter, Bard, Cleric and Druid
+// fixtures list at level.
+func classCapabilities(class string, level int) []fixtureFeature {
+	var out []fixtureFeature
+	add := func(minLevel int, id, label, source string) {
+		if level >= minLevel {
+			out = append(out, fixtureFeature{id, label, source[len(prefix):]})
+		}
+	}
+	switch class {
+	case "fighter":
+		add(1, FeatureSecondWind, "Second Wind", secondWindSource)
+		add(2, ActionSurge, "Action Surge", actionSurgeSource)
+		add(5, FeatureExtraAttack, "Extra Attack", extraAttackFighterSrc)
+		add(9, FeatureIndomitable, "Indomitable", indomitableSource)
+	case "bard":
+		add(1, FeatureBardicInspiration, "Bardic Inspiration (capacity and recovery only)", bardicInspirationSource)
+		add(5, FeatureFontOfInspiration, "Font of Inspiration", fontOfInspirationSource)
+	case "druid":
+		add(2, FeatureWildShape, "Wild Shape (capacity and recovery only)", wildShapeSource)
+	}
+	return out
+}
+
+// clone copies f with its own slot ledger.
+func (f *FeatureFixture) clone() FeatureFixture {
+	c := *f
+	c.SlotsSpent = slices.Clone(f.SlotsSpent)
+	return c
+}
+
+// capacityOnlyFeatures are capability rows whose capacity and recovery are
+// playable but whose activation is not yet.
+var capacityOnlyFeatures = map[string]bool{FeatureBardicInspiration: true, FeatureFontOfInspiration: true, FeatureWildShape: true, FeatureSecondWind: true, ActionSurge: true, FeatureExtraAttack: true, FeatureIndomitable: true}
 
 // IsClassFeatureFixture reports a sheet projected from one of these fixtures.
 func IsClassFeatureFixture(sheet *CharacterSheet) bool {
@@ -117,9 +183,16 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	if rages > 0 {
 		sheet.Resources = append(sheet.Resources, Resource{FeatureRage, "Rage", rages - f.RageSpent, rages, rageSource})
 	}
+	if err := validateClassResources(b.Class, level, sheet.Abilities["charisma"].Modifier.Value, f); err != nil {
+		return nil, err
+	}
+	resources := f.clone()
+	for _, r := range classResources(b.Class, level, sheet.Abilities["charisma"].Modifier.Value, &resources) {
+		sheet.Resources = append(sheet.Resources, Resource{r.id, r.label, r.maximum - *r.spent, r.maximum, r.source})
+	}
 	sheet.Capabilities = []Capability{}
 	for _, feature := range table.features {
-		sheet.Capabilities = append(sheet.Capabilities, Capability{feature.id, feature.label, prefix + feature.source, true})
+		sheet.Capabilities = append(sheet.Capabilities, Capability{feature.id, feature.label, prefix + feature.source, !capacityOnlyFeatures[feature.id]})
 	}
 	sheet.Progression = Progression{xp, table.xp, table.nextXP, prefix + "character/level-advancement"}
 	return sheet, nil

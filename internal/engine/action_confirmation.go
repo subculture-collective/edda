@@ -797,6 +797,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			if effect.Rage != nil {
 				narrative += fmt.Sprintf(" Rage uses %d to %d.", effect.Rage.Before, effect.Rage.After)
 			}
+			for _, c := range effect.Recovered {
+				narrative += fmt.Sprintf(" %s %d to %d.", c.Label, c.Before, c.After)
+			}
 		} else {
 			narrative += fmt.Sprintf(" Time advanced %d seconds; HP %d to %d; slots %d to %d; Hit Dice %d to %d.", effect.TimeAfter-effect.TimeBefore, effect.HPBefore, effect.HPAfter, effect.SlotsBefore, effect.SlotsAfter, effect.HitDiceBefore, effect.HitDiceAfter)
 		}
