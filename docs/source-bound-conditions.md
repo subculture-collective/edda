@@ -117,6 +117,25 @@ Prone, which Sleep sets and leaves when it ends. Ending Sleep removes only its
 own instances, so a creature that is Unconscious or Incapacitated from another
 source stays so.
 
+## Spells that apply conditions
+
+Hold Person (Paralyzed), Ray of Sickness and Stinking Cloud (Poisoned) and Web
+(Restrained) give instances through `engine.ApplyConditionInstance`, so a
+creature's immunity is read at each application. Each instance has its spell's
+`source`, and the spell ends only that one: Hold Person on a successful repeated
+save or when its Concentration ends, Web when the creature is ruled out of the
+webs, breaks free or the spell ends, and the timed ones at the end of the turn
+the spell names (Stinking Cloud's, the creature's current turn; Ray of
+Sickness's, the caster's next). Another source of the same condition stays. See
+the [spell cohort](spell-cohort.md).
+
+A Poisoned instance from Stinking Cloud also takes the creature's action and
+Bonus Action while it lasts (`Conditions.CantTakeActions`); it may still move and
+take a Reaction. Freedom of Movement makes a character immune to a Paralyzed or
+Restrained instance whose source is a spell. A Heavily Obscured area makes its
+occupant unseen, which `CanSee` and `ConditionAttack` read like an Invisible
+creature that no observer can see.
+
 ## Not covered
 
 - The web panel offers Escape; the TUI has no encounter actions, like the rest

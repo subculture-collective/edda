@@ -55,12 +55,17 @@ type SpellDefense struct {
 	Plant            bool   `json:"plant"`
 	Sleeps           bool   `json:"sleeps"`
 	ExhaustionImmune bool   `json:"exhaustion_immune"`
+	// Humanoid is optional: a creature whose ruling does not state it is not a
+	// Humanoid, so Hold Person doesn't offer it.
+	Humanoid bool `json:"humanoid,omitempty"`
 }
+
+var defenseKeys = []string{"profile", "armor_class", "constitution_save_modifier", "wisdom_save_modifier", "plant", "sleeps", "exhaustion_immune"}
 
 // ParseSpellDefense reads one exact ruling.
 func ParseSpellDefense(raw []byte) (*SpellDefense, bool) {
 	var d SpellDefense
-	if !exactFields(raw, "profile", "armor_class", "constitution_save_modifier", "wisdom_save_modifier", "plant", "sleeps", "exhaustion_immune") || json.Unmarshal(raw, &d) != nil {
+	if !(exactFields(raw, defenseKeys...) || exactFields(raw, append(slices.Clone(defenseKeys), "humanoid")...)) || json.Unmarshal(raw, &d) != nil {
 		return nil, false
 	}
 	if d.Profile != defenseProfile || d.ArmorClass < 1 || d.ArmorClass > 40 || d.Constitution < -10 || d.Constitution > 20 || d.Wisdom < -10 || d.Wisdom > 20 {
@@ -111,6 +116,9 @@ type AreaRuling struct {
 	Half          []uuid.UUID `json:"half_cover_ids"`
 	ThreeQuarters []uuid.UUID `json:"three_quarters_cover_ids"`
 	Objects       []uuid.UUID `json:"object_ids"`
+	// Anchor is a Web's ruled anchoring: anchored between two solid masses,
+	// layered across a surface, or unanchored. No other spell states it.
+	Anchor string `json:"anchor,omitempty"`
 }
 
 // Cover is the cover the area's origin has against one creature.
@@ -135,7 +143,11 @@ func ReadAreaRuling(stats []byte, location *uuid.UUID, spell srd521.CohortSpell,
 		return r, false
 	}
 	raw := areas[spell.ID]
-	if !exactFields(raw, "profile", "location_id", "hidden", "distance_feet", "clear_path", "size_feet", "creature_ids", "half_cover_ids", "three_quarters_cover_ids", "object_ids") || json.Unmarshal(raw, &r) != nil {
+	keys := []string{"profile", "location_id", "hidden", "distance_feet", "clear_path", "size_feet", "creature_ids", "half_cover_ids", "three_quarters_cover_ids", "object_ids"}
+	if spell.ID == srd521.WebSpell {
+		keys = append(keys, "anchor")
+	}
+	if !exactFields(raw, keys...) || json.Unmarshal(raw, &r) != nil || (spell.ID == srd521.WebSpell && !slices.Contains([]string{srd521.WebAnchored, srd521.WebSurface, srd521.WebUnanchored}, r.Anchor)) {
 		return r, false
 	}
 	reach := spell.RangeFeet
@@ -508,7 +520,7 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 			return spell.Label + " concentration is required.", nil
 		}
 		if choice == srd521.CohortDisperse && !WindReaches(pc.Stats, pc.CurrentLocationID, c.ID) {
-			return "No ruled strong wind reaches your Fog Cloud.", nil
+			return "No ruled strong wind reaches your " + spell.Label + ".", nil
 		}
 	case spell.ID == srd521.BlurSpell:
 		plan.Targets = []CohortTarget{self}
@@ -539,6 +551,39 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 	case spell.ID == srd521.BlightSpell && choice == srd521.CohortPlant:
 		if sees {
 			plan.Targets, err = readCohortPlants(ctx, database, campaign, pc, rangeFeet, lock)
+		}
+	case spell.ID == srd521.HoldPersonSpell:
+		plan.MaxTargets = srd521.HoldPersonTargets(slot)
+		var encounter *combat.Encounter
+		if encounter, err = ReadEncounter(ctx, database, campaign.ID); err != nil {
+			break
+		}
+		if encounter == nil || encounter.Status != "active" {
+			return "Hold Person needs an active encounter: a held creature's turns are tracked only there.", nil
+		}
+		if !sees {
+			break
+		}
+		var found []CohortTarget
+		if found, err = readCohortCreatures(ctx, database, campaign, pc, ranged, lock); err != nil {
+			break
+		}
+		if found, err = withDefense(ctx, database, campaign.ID, found, lock); err != nil {
+			break
+		}
+		// Only a creature ruled a Humanoid is offered; an unstated type isn't.
+		plan.Targets = slices.DeleteFunc(found, func(t CohortTarget) bool { return t.Defense == nil || !t.Defense.Humanoid })
+	case spell.ID == srd521.FreedomOfMovementSpell:
+		plan.MaxTargets = srd521.FreedomOfMovementTargets(slot)
+		var found []CohortTarget
+		if found, err = readCohortCharacters(ctx, database, campaign, pc, cohortNeeds{rangeFeet: rangeFeet, willing: true}, lock); err != nil {
+			break
+		}
+		plan.Targets = []CohortTarget{self}
+		for _, t := range found {
+			if t.HP > 0 {
+				plan.Targets = append(plan.Targets, t)
+			}
 		}
 	case attacks || spell.ID == srd521.BlightSpell:
 		var found []CohortTarget
@@ -627,12 +672,12 @@ func circleExcluded(plan *CohortPlan, encounter *combat.Encounter, pc domain.Pla
 		return t.ID != pc.ID
 	case spell.ID == srd521.LesserRestoration:
 		return t.Holder != pc.ID
-	case attacks || spell.ID == srd521.BlightSpell:
+	case attacks || spell.ID == srd521.BlightSpell || spell.ID == srd521.HoldPersonSpell:
 		if t.Kind != "creature" {
 			return false
 		}
 		s := encounter.Space
-		if !other || s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover == "total" {
+		if !other || s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover == "total" || encounter.Unseen(t.ID) {
 			return true
 		}
 		return *s.DistanceFeet > srd521.CohortRange(spell, 0)

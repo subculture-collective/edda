@@ -63,6 +63,10 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	if encounter.Active().IsIncapacitated() {
 		return receipts, effects, emanation.endTurn(ctx, encounter)
 	}
+	// Stinking Cloud's poison leaves it no action to take; it holds position.
+	if encounter.Active().CantTakeActions() {
+		return receipts, effects, emanation.endTurn(ctx, encounter)
+	}
 	if encounter.Active().Prone {
 		_ = encounter.Spend(encounter.Active().ID, combat.EncounterStand)
 	}

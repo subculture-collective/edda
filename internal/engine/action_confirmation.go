@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/db"
@@ -188,12 +189,19 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	tool := "srd_check"
 	narrative := ""
 	encounter := prepared.Encounter
+	// freedInstance is the restraint Freedom of Movement's escape just left.
+	var freedInstance *srd521.ConditionInstance
 	// A Counterspell decision spends nothing new: the casting time was spent
 	// when the attempt started.
 	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != srd521.EndConcentration && !srd521.IsCounterspell(request.Intent.Kind) {
 		var spendErr error
 		if request.Intent.Kind == srd521.SpellCast {
 			spendErr = prepared.SpendCast(encounter, pc.ID, request.Intent)
+		} else if request.Intent.Kind == combat.EncounterEscape && request.Intent.Skill == srd521.FreeEscapeSkill {
+			var held srd521.ConditionInstance
+			if held, spendErr = encounter.SpendFreeEscape(pc.ID); spendErr == nil {
+				freedInstance = &held
+			}
 		} else {
 			spendErr = encounter.Spend(pc.ID, request.Intent.Kind)
 		}
@@ -358,13 +366,21 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrative = fmt.Sprintf("Stood up from Prone; %d feet of movement remain.", encounter.Budget.Movement)
 		}
 		if request.Intent.Kind == combat.EncounterEscape {
-			escape, err := resolveEscape(encounter, sheet, request.Intent.Skill, dice)
+			escape, err := resolveEscape(encounter, sheet, request.Intent.Skill, freedInstance, dice)
 			if err != nil {
 				return nil, err
 			}
 			receipt, label = escape, "Escape grapple"
 			narrative = "Escape attempt: you are still Grappled."
-			if escape.Escaped {
+			switch {
+			case request.Intent.Skill == srd521.FreeEscapeSkill:
+				narrative = "Freedom of Movement: you spend 5 feet of movement and escape the nonmagical restraint automatically."
+			case strings.HasPrefix(escape.Grapple, "web:"):
+				narrative = "Escape attempt: you are still Restrained by the webs."
+				if escape.Escaped {
+					narrative = "Escape attempt: you break free of the webs."
+				}
+			case escape.Escaped:
 				narrative = "Escape attempt: you escape the grapple."
 			}
 		}
@@ -1012,6 +1028,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if startedActive && encounter.Status != "active" {
 			// The completed encounter hands the player's conditions back to the actor.
+			encounter.EndSpellConditions()
 			for _, actor := range encounter.Actors {
 				if actor.Player && !actor.Conditions.IsZero() {
 					if err := saveConditions(ctx, tx, campaignID, actor.ID, actor.Conditions); err != nil {

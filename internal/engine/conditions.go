@@ -169,6 +169,16 @@ func ApplyConditionInstance(ctx context.Context, tx pgx.Tx, campaignID, creature
 	var immunities []string
 	if !player {
 		immunities = game.MartialTarget{Bandit: encounter.Bandit, Beast: encounter.Beast}.ConditionImmunities()
+	} else if srd521.FreedomBlocks(instance.Condition) && srd521.MagicalSource(instance.Source) {
+		// A spell or other magical effect can't paralyze or restrain a
+		// character under Freedom of Movement.
+		free, err := underFreedomOfMovement(ctx, tx, campaignID, creatureID, encounter)
+		if err != nil {
+			return nil, err
+		}
+		if free {
+			immunities = []string{instance.Condition}
+		}
 	}
 	receipt, events, err := srd521.ResolveInstanceApply(before, instance, immunities)
 	if err != nil || !receipt.Applied {
@@ -249,4 +259,22 @@ func EndConditionsByEffect(ctx context.Context, tx pgx.Tx, campaignID, actorID u
 		return receipt, nil
 	}
 	return receipt, saveConditions(ctx, tx, campaignID, actorID, receipt.After)
+}
+
+// underFreedomOfMovement reports a character whose saved Freedom of Movement is
+// live now. The row is already locked by the caller.
+func underFreedomOfMovement(ctx context.Context, tx pgx.Tx, campaignID, characterID uuid.UUID, encounter *combat.Encounter) (bool, error) {
+	var stats []byte
+	if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, characterID, campaignID).Scan(&stats); err != nil {
+		return false, err
+	}
+	effect, err := srd521.DecodeFreedomOfMovement(stats)
+	if err != nil || effect == nil {
+		return false, nil
+	}
+	now, err := damageClock(ctx, tx, campaignID, encounter)
+	if err != nil {
+		return false, err
+	}
+	return effect.Live(now), nil
 }

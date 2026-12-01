@@ -490,6 +490,10 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				}
 			} else {
 				spatialErr = target.Space.Melee()
+				// A creature ruled inside a Heavily Obscured area can't be seen.
+				if spatialErr == nil && active && encounter.Unseen(target.ID) {
+					spatialErr = fmt.Errorf("You can't see this target; unseen attacks require adjudication.")
+				}
 				// Declared light (#145) must also let the actor see the target.
 				// Legacy facts without light keep the line-of-sight ruling.
 				if spatialErr == nil && target.Space.Light != "" {
@@ -661,13 +665,31 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return result, nil
 		}
 	case combat.EncounterEscape:
-		if intent.EntryID != "" || intent.Ability != "" || intent.SlotLevel != 0 || (intent.Skill != "athletics" && intent.Skill != "acrobatics") {
+		if intent.EntryID != "" || intent.Ability != "" || intent.SlotLevel != 0 || (intent.Skill != "athletics" && intent.Skill != "acrobatics" && intent.Skill != srd521.FreeEscapeSkill) {
 			return unavailable("Choose Athletics or Acrobatics to escape the grapple.")
 		}
 		turn := *encounter
 		turn.Actors = append([]combat.EncounterActor(nil), encounter.Actors...)
+		for i := range turn.Actors {
+			turn.Actors[i].Conditions = turn.Actors[i].Conditions.Clone()
+		}
+		if intent.Skill == srd521.FreeEscapeSkill {
+			// Freedom of Movement: 5 feet of movement, no check and no action.
+			if _, err := turn.SpendFreeEscape(pc.ID); err != nil {
+				return unavailable(err.Error())
+			}
+			p.Modifier = nil
+			p.Targets = []ActionTarget{}
+			p.Costs = []ActionCost{{ResourceID: "movement-feet", Amount: 5}}
+			p.Options = []string{"Freedom of Movement: spend 5 feet of movement to escape a nonmagical restraint automatically. No check is rolled and no action is spent."}
+			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/spells/freedom-of-movement")
+			break
+		}
 		if err := turn.Spend(pc.ID, combat.EncounterEscape); err != nil {
 			return unavailable(err.Error())
+		}
+		if held := encounter.Escapable(); held != nil && held.Source == srd521.WebSource && intent.Skill != "athletics" {
+			return unavailable("Webs are escaped with a Strength (Athletics) check.")
 		}
 		p.Targets = []ActionTarget{}
 		p.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}

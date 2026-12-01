@@ -110,6 +110,18 @@ func (c Conditions) Has(condition string) bool {
 	return slices.ContainsFunc(c.Instances, func(i ConditionInstance) bool { return i.Condition == condition })
 }
 
+// HasFromSource reports whether the effect with source gave c the condition.
+func (c Conditions) HasFromSource(condition, source string) bool {
+	return slices.ContainsFunc(c.Instances, func(i ConditionInstance) bool { return i.Condition == condition && i.Source == source })
+}
+
+// CantTakeActions reports Stinking Cloud's poison: while Poisoned in that way
+// the creature can't take an action or a Bonus Action. It may still move and
+// take a Reaction.
+func (c Conditions) CantTakeActions() bool {
+	return c.HasFromSource(ConditionPoisoned, StinkingCloudSource)
+}
+
 // HasFrom reports whether creator caused the condition on c.
 func (c Conditions) HasFrom(condition, creator string) bool {
 	return slices.ContainsFunc(c.Instances, func(i ConditionInstance) bool { return i.Condition == condition && i.Creator == creator })
@@ -183,25 +195,38 @@ const (
 	TargetStunned       = "target is Stunned"
 	AttackerRestrained  = "attacker is Restrained"
 	TargetRestrained    = "target is Restrained"
+	TargetObscured      = "target is in a Heavily Obscured area and can't be seen"
+	AttackerObscured    = "attacker is in a Heavily Obscured area and can't be seen"
 	InvisibleInitiative = "you are Invisible"
 	CheckerFrightened   = "you are Frightened and can see the source of your fear"
 	CheckerPoisoned     = "you are Poisoned"
 )
 
-// Combatant is one creature in a d20 test: its ID, its conditions and whether
-// a sense lets it see Invisible creatures. No supported source grants that
-// sense yet, so callers pass false unless a trusted record says otherwise.
+// The obscurement of the area a creature stands in (SRD 5.2.1 Rules Glossary
+// p. 183; adapted, see Attribution). A Heavily Obscured area blocks sight: an
+// observer is Blinded when trying to see something there. A Lightly Obscured
+// one only gives Disadvantage on sight-based Wisdom (Perception) checks.
+const (
+	ObscurementLight = "light"
+	ObscurementHeavy = "heavy"
+)
+
+// Combatant is one creature in a d20 test: its ID, its conditions, the
+// obscurement of the area it stands in ("" for none) and whether a sense lets
+// it see Invisible creatures. No supported source grants that sense yet, so
+// callers pass false unless a trusted record says otherwise.
 type Combatant struct {
 	ID            string
 	Conditions    Conditions
+	Obscurement   string
 	SeesInvisible bool
 }
 
-// CanSee reports whether observer can see target, as far as conditions decide
-// it. Scene facts (line of sight, light, cover) are the caller's ruling and
-// apply on top.
+// CanSee reports whether observer can see target, as far as conditions and the
+// target's Heavily Obscured area decide it. Scene facts (line of sight, light,
+// cover) are the caller's ruling and apply on top.
 func CanSee(observer, target Combatant) bool {
-	if observer.Conditions.Has(ConditionBlinded) {
+	if observer.Conditions.Has(ConditionBlinded) || target.Obscurement == ObscurementHeavy {
 		return false
 	}
 	return !target.Conditions.Has(ConditionInvisible) || observer.SeesInvisible
@@ -230,6 +255,9 @@ func ConditionAttack(attacker, target Combatant, within bool, sees func(observer
 			f.Disadvantage = append(f.Disadvantage, label)
 		}
 		source := prefix + "rules-glossary/" + condition
+		if condition == "obscured" {
+			source = prefix + "exploration/vision-and-light"
+		}
 		if !slices.Contains(f.SourceIDs, source) {
 			f.SourceIDs = append(f.SourceIDs, source)
 		}
@@ -249,6 +277,12 @@ func ConditionAttack(attacker, target Combatant, within bool, sees func(observer
 	}
 	if a.Has(ConditionInvisible) && !CanSee(target, attacker) && !t.Has(ConditionBlinded) {
 		add(true, AttackerInvisible, ConditionInvisible)
+	}
+	if target.Obscurement == ObscurementHeavy && !a.Has(ConditionBlinded) {
+		add(false, TargetObscured, "obscured")
+	}
+	if attacker.Obscurement == ObscurementHeavy && !t.Has(ConditionBlinded) {
+		add(true, AttackerObscured, "obscured")
 	}
 	frightened, err := SeesFearSource(attacker, sees)
 	if err != nil {

@@ -7,8 +7,9 @@ Disease, Gentle Repose, Locate Object, Magic Weapon, Warding Bond, Guidance,
 Mending, Resistance, Cure Wounds, Revivify, Aura of Life, Death Ward, Mass
 Cure Wounds and Greater Restoration. It also casts the Circle of the Land
 spells: Acid Splash, Blight, Blur, Burning Hands, Cone of Cold, Fire Bolt,
-Fireball, Fog Cloud, Ice Storm, Insect Plague, Lesser Restoration, Lightning
-Bolt, Misty Step, Ray of Frost, Shocking Grasp, Sleep and Sleet Storm. It is a
+Fireball, Fog Cloud, Freedom of Movement, Hold Person, Ice Storm, Insect Plague,
+Lesser Restoration, Lightning Bolt, Misty Step, Ray of Frost, Ray of Sickness,
+Shocking Grasp, Sleep, Sleet Storm, Stinking Cloud and Web. It is a
 test fixture: it grants no production class, level or spell eligibility. The
 older level 1 [Cure Wounds fixture](spell-actions.md) is unchanged.
 
@@ -34,14 +35,16 @@ Poison and Disease, Locate Object), `end` (Warding Bond), a skill (Guidance), a
 damage type except Force and Psychic (Resistance), `specific` or
 `nearest-<kind>` (Locate Object), `charmed` or `hit-point-maximum` (Greater
 Restoration), `blinded`, `deafened`, `paralyzed` or `poisoned` (Lesser
-Restoration, required), `plant` (Blight), `disperse` (Fog Cloud) and `shake`
+Restoration, required), `plant` (Blight), `disperse` (Fog Cloud, Stinking Cloud) and `shake`
 (Sleep). `sense`, `end` and `disperse` spend nothing; `shake` spends an
 action and no slot.
 
 A preview rolls and writes nothing and discloses no sensed or located fact. A
 confirmation commits the slot, time, concentration, effects and history in one
 transaction under the usual action receipt. Aid, Mass Healing Word, Mass
-Cure Wounds and Sleep take `target_ids`; other casts take `target_id`. An area
+Cure Wounds and Sleep take `target_ids`, and so do Hold Person from a level 3
+slot and Freedom of Movement from a level 5 slot (one more target for each slot
+level above the spell's); other casts take `target_id`. An area
 spell offers one target, the caster, labelled with what its ruled area holds.
 
 A Ritual spends no slot and advances 606 seconds (the action plus 10 minutes).
@@ -51,8 +54,8 @@ longer casting and its interruption (PDF p. 105), so #906 stays open.
 
 In the two-actor encounter only Sacred Flame (against the other creature),
 Mass Healing Word (self), Cure Wounds (self, or the other creature within 5
-feet of the encounter's current distance) and the Circle spells below, except
-Fog Cloud, can be cast. Effects cast earlier still apply there.
+feet of the encounter's current distance) and the Circle spells below can be
+cast. Effects cast earlier still apply there.
 
 ## Trusted facts
 
@@ -67,8 +70,8 @@ listed fields; a missing, unknown, hidden or foreign-scene record is not used.
 | Dead creature | `srd521_remains` | `profile` (`remains-v1`), `actor_ids`, `location_id`, `hidden`, `distance_feet`, `line_of_sight`, `cover` |
 | NPC row | `srd521_sense` | `profile` (`sense-v1`), `actor_ids`, `location_id`, `hidden`, `distance_feet`, `direction`, `barrier`, `sense` (`creature-type`, `hallow`, `poison`, `poisonous-creature`, `magical-contagion`), `kind` |
 | NPC row for an object | `srd521_locate` | `profile` (`locate-object-v1`), `actor_ids`, `location_id` (the caster's), `kind`, `seen_within_30_feet`, `distance_feet`, `direction`, `moving`, `heading`, `lead_in_path` |
-| The caster | `srd521_spell_areas` | One ruling per area spell, keyed by spell ID: `profile` (`spell-area-v1`), `location_id`, `hidden`, `distance_feet`, `clear_path`, `size_feet`, `creature_ids`, `half_cover_ids`, `three_quarters_cover_ids` (both subsets of the creatures), `object_ids` |
-| Creature | `srd521_spell_defense` | `profile` (`spell-defense-v1`), `armor_class`, `constitution_save_modifier`, `wisdom_save_modifier`, `plant`, `sleeps`, `exhaustion_immune` |
+| The caster | `srd521_spell_areas` | One ruling per area spell, keyed by spell ID: `profile` (`spell-area-v1`), `location_id`, `hidden`, `distance_feet`, `clear_path`, `size_feet`, `creature_ids`, `half_cover_ids`, `three_quarters_cover_ids` (both subsets of the creatures), `object_ids`; Web's ruling also states `anchor` (`anchored` between two solid masses, `surface` layered across a floor, wall or ceiling, or `unanchored`) |
+| Creature | `srd521_spell_defense` | `profile` (`spell-defense-v1`), `armor_class`, `constitution_save_modifier`, `wisdom_save_modifier`, `plant`, `sleeps`, `exhaustion_immune`, and optionally `humanoid` (Hold Person offers only a creature that states `true`) |
 | NPC row for an object | `srd521_object` | `profile` (`object-v1`), `actor_ids`, `location_id`, `hidden`, `distance_feet`, `line_of_sight`, `cover`, `armor_class`, `flammable`, `attended` (worn or carried) |
 | NPC row for a plant | `srd521_plant` | `profile` (`plant-v1`), `actor_ids`, `location_id`, `hidden`, `distance_feet`, `line_of_sight`, `cover`, `magical` |
 | NPC row | `srd521_senses` | `profile` (`attacker-senses-v1`), `actor_id`, `location_id`, `blindsight_feet`, `truesight_feet`; added to the senses of its pinned stat block |
@@ -181,8 +184,13 @@ origin; it adds to Dexterity saves only.
 | Blur | The caster's live concentration. In an encounter, every NPC attack roll against the caster has Disadvantage unless the NPC perceives it with Blindsight (within its range, no Total Cover) or Truesight (within range and line of sight), from its pinned stat block or an `srd521_senses` ruling that names it. |
 | Misty Step | A Bonus Action to a ruled space that is seen, unoccupied and within 30 feet. Every refusal reads the same. The ruling is spent. In an encounter it sets the distance to the other creature to `foe_distance_feet`, and provokes nothing. |
 | Lesser Restoration | A Bonus Action: each instance of the chosen condition on the caster or a character within touch is its own target, and exactly that instance ends. Other instances and conditions stay. |
-| Fog Cloud | Concentration up to 1 hour; it records the radius and who is ruled in. A Heavily Obscured area is not yet read by any sight rule, so it is cast outside encounters only. `fog-cloud:disperse` ends it only for a `srd521_strong_wind` ruling that names this cast. |
+| Fog Cloud | Concentration up to 1 hour. In an encounter it is a zone whose Heavily Obscured area the [sight rule](#obscured-areas-and-sight) reads. It deals nothing and is no Difficult Terrain. `fog-cloud:disperse` ends it only for a `srd521_strong_wind` ruling that names this cast, and spends no action. |
 | Sleep | Encounter only. The chosen creatures save (Wisdom); one that doesn't sleep or is immune to Exhaustion succeeds without rolling. A failure is Incapacitated until the end of its next turn, then it saves again; a second failure makes it Unconscious (and Prone) for the duration. Damage ends it on that creature, as does `sleep:shake` within 5 feet. Only Sleep's own condition instances end. |
+| Stinking Cloud | Concentration up to 1 minute; a Heavily Obscured 20-foot-radius Sphere, no damage and no Difficult Terrain. A creature ruled inside that starts its turn there makes a Constitution save or has a Poisoned instance from the spell until the end of that turn, and can't take an action or a Bonus Action. It may still move and take a Reaction. A success leaves no condition. `stinking-cloud:disperse` works as Fog Cloud's. |
+| Web | Concentration up to 1 hour; a 20-foot Cube, Difficult Terrain and Lightly Obscured. The ruling's `anchor` decides it: `unanchored` webs collapse, and the spell, its Concentration and the Restrained conditions it gave end at the start of the caster's next turn; `surface` webs are 5 feet deep. A creature ruled inside that enters first on a turn or starts its turn there makes a Dexterity save (once per turn, and not again while the webs hold it) or has a Restrained instance from the spell. It ends when the creature is ruled out of the webs, the spell ends or the creature breaks free: the Escape action takes a Strength (Athletics) check against the caster's spell save DC; the receipt shows the outcome, not the DC. No appearance save. When the encounter ends, no web's Restrained condition is handed back to the character. **Not modelled:** webs burning away in fire. |
+| Hold Person | Encounter only. Concentration up to 1 minute; one Humanoid (its defense ruling says `humanoid`) the caster sees within 60 feet makes a Wisdom save or has a source-bound Paralyzed instance. At the end of each of its turns it saves again; a success ends the spell on it and removes only the spell's own instance, so another source of Paralyzed stays. A new Concentration or its end ends the spell on every target. A slot of level 3 or higher allows one more target for each level, but the two-actor encounter holds one creature. |
+| Ray of Sickness | A ranged spell attack within 60 feet: 2d8 Poison damage, 1d8 more for each slot level above 1. On a hit the target also has a Poisoned instance from the spell until the end of the caster's next turn (in an encounter). A miss does neither, and no saving throw is made. A creature immune to Poisoned takes the damage and no condition. |
+| Freedom of Movement | No Concentration; 1 hour. Willing creatures the caster touches (the caster and its owner's other characters, one more for each slot level above 4) get `srd521_freedom_of_movement` in their stats. While it is live: Difficult Terrain doesn't slow the creature in an encounter; a spell or other magical effect (a condition instance whose source is a spell) can neither give it Paralyzed or Restrained, and Ray of Frost's slow doesn't reduce its Speed; and in an encounter the Escape action's `free-movement` choice spends 5 feet of movement, with no check and no action, to leave a nonmagical Grappled or Restrained instance. A web is magical, so it is escaped by check alone. A Grappled creature's Speed is 0, so the 5 feet come from the Speed that leaving gives back, and only before the turn's other movement. The Swim Speed isn't modelled: Edda has no water movement. |
 | Insect Plague | The appearance save and damage, then a save where each creature ruled inside enters first on a turn or ends its turn, once per turn. |
 | Sleet Storm | No appearance save. A creature ruled inside that enters first on a turn or starts its turn there saves (Dexterity) or falls Prone and, if it is the caster, loses Concentration. Named flames are doused. |
 
@@ -190,9 +198,10 @@ Sleep's states are `source-bound` Incapacitated and Unconscious instances
 (see [source-bound conditions](source-bound-conditions.md)), so ending Sleep
 leaves any other source of either condition.
 
-In an encounter these are saved on the encounter: Insect Plague and Sleet
-Storm as its `zone`, Ice Storm's Difficult Terrain as `hail`, Sleep as `sleep`,
-Ray of Frost's slow (`slowed_feet`, `slowed_by`) and Shocking Grasp's rider
+In an encounter these are saved on the encounter: Insect Plague, Sleet Storm,
+Fog Cloud, Stinking Cloud and Web as its `zone`, Ice Storm's Difficult Terrain
+as `hail`, Sleep as `sleep`, Hold Person as `hold`, the conditions Ray of
+Sickness and Stinking Cloud end on a turn as `timed`, Ray of Frost's slow (`slowed_feet`, `slowed_by`) and Shocking Grasp's rider
 (`no_opportunity`) on the actor. The caster's saved Concentration owns each
 cast: when it ends, so does the zone or Sleep, and an encounter that starts
 under a live zone holds it. Membership is the ruling, narrowed to the
@@ -210,11 +219,31 @@ extra feet for each 5 feet they move.
 - An Incapacitated NPC takes its turn without acting, and a Prone one stands
   up first when it can.
 
-**Not modelled.** No sight rule reads a Heavily or Lightly Obscured area
-(Fog Cloud, Sleet Storm, Insect Plague record it), so Fog Cloud can't be cast in
-an encounter. Outside encounters no turn order exists, so Ray of Frost's slow,
-Shocking Grasp's rider, Ice Storm's terrain, Sleep and every zone's later saves
-are not tracked there; Sleep is refused. A ranged spell attack outside an
+## Obscured areas and sight
+
+A zone's obscurement is read by the shared sight rule (`srd521.CanSee` and
+`ConditionAttack`) through the encounter's `Obscurement`. Sleet Storm, Fog Cloud
+and Stinking Cloud are Heavily Obscured; Insect Plague and Web are Lightly
+Obscured. A creature ruled inside a Heavily Obscured zone can't be seen, as if
+its observer were Blinded when trying to see it:
+
+- an attack against it has Disadvantage, and its own attack has Advantage
+  against a creature that can't see it, unless that creature is Blinded, which
+  already counts;
+- the player's attack, a spell attack, Sacred Flame, Hold Person, Blight and
+  Acid Arrow don't offer it as a target ("You can't see this target"), and Dodge gives no
+  Disadvantage to an attacker it can't see;
+- a creature inside still sees out of the zone.
+
+A Lightly Obscured zone changes no attack roll, and its Disadvantage on
+sight-based Perception checks is not read in encounters. Blindsight and
+Truesight that see through an area are not read yet. Membership is the ruling,
+as for every zone.
+
+**Not modelled.** Outside encounters no turn order exists, so Ray of Frost's
+slow, Shocking Grasp's rider, Ray of Sickness's poison, Ice Storm's terrain,
+Sleep and every zone's later saves, Stinking Cloud's and Web's included, are not
+tracked there; Sleep and Hold Person are refused. A ranged spell attack outside an
 encounter has no close-combat Disadvantage, since no foe is known. The damage
 areas reach creatures, the caster and the caster's own characters, except Ice
 Storm, whose two damage types need one damage instance and so reach creatures
@@ -229,6 +258,7 @@ uses `/spell <spell>[:<option>] [slot=<level>]`, then the same with target
 numbers, then `/confirm-spell` or `/cancel-spell`.
 
 Tests: `spell_cohort_test.go`, `life_spells_test.go`, `area_spells_test.go`,
-`combat/spell_effects_test.go`, `spell_cohort_integration_test.go`,
+`area_spells_wave2_test.go`, `combat/spell_effects_test.go`,
+`combat/spell_zones_test.go`, `circle_wave2_integration_test.go`, `spell_cohort_integration_test.go`,
 `spell_life_integration_test.go`, `circle_spells_integration_test.go`,
 `tui/spell_test.go` and `frontend/tests/browser/spell-cohort.spec.ts`.

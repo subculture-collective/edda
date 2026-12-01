@@ -3,6 +3,7 @@ package srd521
 import (
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // The spell cohort's Circle of the Land spells (SRD 5.2.1 PDF pp. 107-175;
@@ -27,11 +28,17 @@ const (
 	SleetStormSpell    = "sleet-storm"
 	LesserRestoration  = "lesser-restoration"
 
+	HoldPersonSpell        = "hold-person"
+	FreedomOfMovementSpell = "freedom-of-movement"
+	RayOfSicknessSpell     = "ray-of-sickness"
+	WebSpell               = "web"
+	StinkingCloudSpell     = "stinking-cloud"
+
 	// CohortPlant targets Blight at a nonmagical plant that isn't a creature.
 	CohortPlant = "plant"
 	// CohortShake spends an action to shake the sleeper out of Sleep.
 	CohortShake = "shake"
-	// CohortDisperse ends a Fog Cloud a ruled strong wind reaches.
+	// CohortDisperse ends a Fog Cloud or Stinking Cloud a ruled strong wind reaches.
 	CohortDisperse = "disperse"
 
 	// RayOfFrostSlowFeet is the Speed a Ray of Frost hit takes away.
@@ -42,6 +49,25 @@ const (
 	BlurSource = prefix + "spells/blur"
 	// SleepSource is the trusted source of Sleep's condition instances.
 	SleepSource = prefix + "spells/sleep"
+	// HoldPersonSource, RayOfSicknessSource, WebSource and StinkingCloudSource
+	// are the trusted sources of those spells' condition instances.
+	HoldPersonSource    = prefix + "spells/hold-person"
+	RayOfSicknessSource = prefix + "spells/ray-of-sickness"
+	WebSource           = prefix + "spells/web"
+	StinkingCloudSource = prefix + "spells/stinking-cloud"
+
+	// Webs: the anchoring a trusted ruling states.
+	WebAnchored   = "anchored"
+	WebSurface    = "surface"
+	WebUnanchored = "unanchored"
+	// WebSurfaceDepthFeet is the depth of webs layered over a flat surface.
+	WebSurfaceDepthFeet = 5
+
+	// FreeEscapeSkill is the Escape action's choice for Freedom of Movement:
+	// 5 feet of movement instead of a check.
+	FreeEscapeSkill = "free-movement"
+	// FreedomOfMovementSeconds is the spell's duration: 1 hour.
+	FreedomOfMovementSeconds = 3600
 )
 
 var circleSpells = []CohortSpell{
@@ -53,6 +79,11 @@ var circleSpells = []CohortSpell{
 	{ID: FogCloudSpell, Label: "Fog Cloud", Level: 1, Casting: CastingAction, Concentration: 3600, RangeFeet: 120, Somatic: true},
 	{ID: SleepSpell, Label: "Sleep", Level: 1, Casting: CastingAction, Concentration: 60, RangeFeet: 60, Somatic: true, MaterialText: "a pinch of sand or rose petals"},
 	{ID: BlurSpell, Label: "Blur", Level: 2, Casting: CastingAction, Concentration: 60},
+	{ID: HoldPersonSpell, Label: "Hold Person", Level: 2, Casting: CastingAction, Concentration: 60, RangeFeet: 60, Somatic: true, MaterialText: "a straight piece of iron"},
+	{ID: WebSpell, Label: "Web", Level: 2, Casting: CastingAction, Concentration: 3600, RangeFeet: 60, Somatic: true, MaterialText: "a bit of spiderweb"},
+	{ID: RayOfSicknessSpell, Label: "Ray of Sickness", Level: 1, Casting: CastingAction, RangeFeet: 60, Somatic: true},
+	{ID: StinkingCloudSpell, Label: "Stinking Cloud", Level: 3, Casting: CastingAction, Concentration: 60, RangeFeet: 90, Somatic: true, MaterialText: "a rotten egg"},
+	{ID: FreedomOfMovementSpell, Label: "Freedom of Movement", Level: 4, Casting: CastingAction, RangeFeet: 5, Somatic: true, MaterialText: "a leather strap"},
 	{ID: LesserRestoration, Label: "Lesser Restoration", Level: 2, Casting: CastingBonusAction, RangeFeet: 5, Somatic: true},
 	{ID: MistyStepSpell, Label: "Misty Step", Level: 2, Casting: CastingBonusAction},
 	{ID: FireballSpell, Label: "Fireball", Level: 3, Casting: CastingAction, RangeFeet: 150, Somatic: true, MaterialText: "a ball of bat guano and sulfur"},
@@ -106,6 +137,8 @@ var areaSpells = map[string]AreaSpell{
 	FogCloudSpell:      {Shape: "sphere", SizeFeet: 20, SizePerSlot: 20},
 	SleetStormSpell:    {Shape: "cylinder", SizeFeet: 20, Ability: "dexterity"},
 	SleepSpell:         {Shape: "sphere", SizeFeet: 5, Ability: "wisdom"},
+	StinkingCloudSpell: {Shape: "sphere", SizeFeet: 20, Ability: "constitution"},
+	WebSpell:           {Shape: "cube", SizeFeet: 20, Ability: "dexterity"},
 }
 
 // AreaSpellByID returns an area spell's contract.
@@ -127,8 +160,53 @@ func IsCircleSpell(id string) bool {
 // SourceID is a spell's source ID.
 func SourceID(spell string) string { return prefix + "spells/" + spell }
 
-// ZoneSpell reports a concentration area whose later turns force saves.
-func ZoneSpell(id string) bool { return id == InsectPlagueSpell || id == SleetStormSpell }
+// ZoneSpell reports a concentration area the encounter holds as a zone: it
+// records who is inside, which sight and movement read, and for most of them
+// forces saves on later turns.
+func ZoneSpell(id string) bool { _, ok := zoneRules[id]; return ok }
+
+// Zone triggers: when a creature ruled inside a zone makes the zone's save.
+const (
+	ZoneEnters    = "enters"
+	ZoneTurnStart = "turn-start"
+	ZoneTurnEnd   = "turn-end"
+)
+
+// ZoneRule is what a zone does beyond holding membership.
+type ZoneRule struct {
+	// Obscurement is the obscurement of the area: Lightly or Heavily Obscured.
+	Obscurement string
+	// Difficult marks Difficult Terrain.
+	Difficult bool
+	// Triggers lists the moments a creature inside saves; none for a zone
+	// that only obscures.
+	Triggers []string
+}
+
+var zoneRules = map[string]ZoneRule{
+	InsectPlagueSpell:  {Obscurement: ObscurementLight, Difficult: true, Triggers: []string{ZoneEnters, ZoneTurnEnd}},
+	SleetStormSpell:    {Obscurement: ObscurementHeavy, Difficult: true, Triggers: []string{ZoneEnters, ZoneTurnStart}},
+	FogCloudSpell:      {Obscurement: ObscurementHeavy},
+	StinkingCloudSpell: {Obscurement: ObscurementHeavy, Triggers: []string{ZoneTurnStart}},
+	WebSpell:           {Obscurement: ObscurementLight, Difficult: true, Triggers: []string{ZoneEnters, ZoneTurnStart}},
+}
+
+// ZoneRuleFor returns a zone spell's rule.
+func ZoneRuleFor(id string) (ZoneRule, bool) {
+	r, ok := zoneRules[id]
+	return r, ok
+}
+
+// Forces reports whether the zone makes a creature save at trigger.
+func (r ZoneRule) Forces(trigger string) bool { return slices.Contains(r.Triggers, trigger) }
+
+// HoldPersonTargets is how many Humanoids Hold Person can hold with slot: one,
+// and one more for each slot level above 2.
+func HoldPersonTargets(slot int) int { return max(1, slot-1) }
+
+// FreedomOfMovementTargets is how many creatures Freedom of Movement covers
+// with slot: one, and one more for each slot level above 4.
+func FreedomOfMovementTargets(slot int) int { return max(1, slot-3) }
 
 // DamageRoll is one damage type's roll.
 type DamageRoll struct {
@@ -211,17 +289,21 @@ func (s AreaSave) Resolve(dice Dice) (bool, error) {
 	return rolls[0]+s.Modifier+bless.Bonus() >= s.DC, nil
 }
 
-// AttackSpell is one attack cantrip's damage.
+// AttackSpell is one spell attack's damage: a cantrip rolls one die for each
+// of its tiers; a leveled spell rolls Dice dice, and one more for each slot
+// level above its own.
 type AttackSpell struct {
 	Sides  int
 	Type   string
 	Ranged bool
+	Dice   int
 }
 
 var attackSpells = map[string]AttackSpell{
-	FireBoltSpell:      {10, "fire", true},
-	RayOfFrostSpell:    {8, "cold", true},
-	ShockingGraspSpell: {8, "lightning", false},
+	FireBoltSpell:      {Sides: 10, Type: "fire", Ranged: true},
+	RayOfFrostSpell:    {Sides: 8, Type: "cold", Ranged: true},
+	ShockingGraspSpell: {Sides: 8, Type: "lightning", Ranged: false},
+	RayOfSicknessSpell: {Sides: 8, Type: "poison", Ranged: true, Dice: 2},
 }
 
 // AttackSpellByID returns an attack cantrip's contract.
@@ -230,11 +312,18 @@ func AttackSpellByID(id string) (AttackSpell, bool) {
 	return a, ok
 }
 
-// ResolveSpellAttack rolls one spell attack against armorClass and, on a hit,
-// one die per cantrip tier. A Critical Hit rolls them twice.
+// ResolveSpellAttack rolls one spell attack cantrip against armorClass and,
+// on a hit, one die per cantrip tier. A Critical Hit rolls them twice.
 func ResolveSpellAttack(sheet *CharacterSheet, spell CohortSpell, level, armorClass int, facts IncomingAttack, dice Dice) (*AttackReceipt, error) {
+	return ResolveSlotSpellAttack(sheet, spell, level, 0, armorClass, facts, dice)
+}
+
+// ResolveSlotSpellAttack rolls one spell attack cast with slot (0 for a
+// cantrip). A leveled spell rolls its dice plus one for each slot level above
+// its own.
+func ResolveSlotSpellAttack(sheet *CharacterSheet, spell CohortSpell, level, slot, armorClass int, facts IncomingAttack, dice Dice) (*AttackReceipt, error) {
 	cantrip, ok := AttackSpellByID(spell.ID)
-	if !ok || !IsSpellCohortFixture(sheet) || sheet.Spellcasting == nil || armorClass < 1 || dice == nil {
+	if !ok || !IsSpellCohortFixture(sheet) || sheet.Spellcasting == nil || armorClass < 1 || dice == nil || (spell.Level == 0) != (slot == 0) || (slot != 0 && (slot < spell.Level || slot > 9)) {
 		return nil, fmt.Errorf("unsupported spell attack")
 	}
 	modifier := derived(term("Wisdom", sheet.Spellcasting.Modifier.Value, "character/ability-modifiers"), term("Spell attack proficiency", sheet.Proficiency.Value, "cleric/spellcasting"))
@@ -248,6 +337,9 @@ func ResolveSpellAttack(sheet *CharacterSheet, spell CohortSpell, level, armorCl
 		return attack, nil
 	}
 	count := CantripTier(level)
+	if spell.Level > 0 {
+		count = cantrip.Dice + slot - spell.Level
+	}
 	if attack.Outcome == "critical-hit" {
 		count *= 2
 	}
@@ -295,6 +387,8 @@ func circleChoices(id string) []SpellChoice {
 		return []SpellChoice{{ID: CohortPlant, Label: "A nonmagical plant that isn't a creature"}}
 	case FogCloudSpell:
 		return []SpellChoice{{CohortDisperse, "A strong wind disperses your fog (no cost)", true}}
+	case StinkingCloudSpell:
+		return []SpellChoice{{CohortDisperse, "A strong wind disperses your cloud (no cost)", true}}
 	case SleepSpell:
 		return []SpellChoice{{CohortShake, "Shake the sleeper awake (action)", true}}
 	case LesserRestoration:
@@ -305,4 +399,44 @@ func circleChoices(id string) []SpellChoice {
 		return out
 	}
 	return nil
+}
+
+// FreedomOfMovementKey holds a live Freedom of Movement in a character's stats.
+const FreedomOfMovementKey = "srd521_freedom_of_movement"
+
+// FreedomOfMovementEffect is one Freedom of Movement on one character.
+type FreedomOfMovementEffect struct {
+	CastID    string `json:"cast_id"`
+	CasterID  string `json:"caster_id"`
+	StartedAt int    `json:"started_at"`
+	ExpiresAt int    `json:"expires_at"`
+}
+
+// DecodeFreedomOfMovement strictly reads a stored Freedom of Movement; missing
+// is none.
+func DecodeFreedomOfMovement(stats []byte) (*FreedomOfMovementEffect, error) {
+	var effect FreedomOfMovementEffect
+	found, err := strictKey(stats, FreedomOfMovementKey, &effect)
+	if !found {
+		return nil, nil
+	}
+	if err != nil || effect.CastID == "" || effect.CasterID == "" || effect.StartedAt < 0 || effect.ExpiresAt-effect.StartedAt != FreedomOfMovementSeconds {
+		return nil, fmt.Errorf("invalid saved Freedom of Movement effect")
+	}
+	return &effect, nil
+}
+
+// Live reports a spell that protects at campaign second now.
+func (f *FreedomOfMovementEffect) Live(now int) bool {
+	return f != nil && f.StartedAt <= now && f.ExpiresAt > now
+}
+
+// MagicalSource reports an effect that is a spell. Freedom of Movement reads
+// only these: a nonmagical effect that restrains or slows is not blanketed.
+func MagicalSource(source string) bool { return strings.HasPrefix(source, prefix+"spells/") }
+
+// FreedomBlocks reports a condition a magical effect can't give a creature
+// under Freedom of Movement.
+func FreedomBlocks(condition string) bool {
+	return condition == ConditionParalyzed || condition == ConditionRestrained
 }

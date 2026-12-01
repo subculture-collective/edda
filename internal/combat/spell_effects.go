@@ -21,6 +21,168 @@ type SpellZone struct {
 	// Saved maps a creature to the turn of its last save, so a zone forces
 	// one save per creature per turn.
 	Saved map[string]string `json:"saved,omitempty"`
+	// Anchor is a Web's ruled anchoring (srd521.WebAnchored, WebSurface or
+	// WebUnanchored). Round and Turn name the turn the zone was cast or first
+	// held on; an unanchored Web ends at the start of the caster's next turn.
+	Anchor string `json:"anchor,omitempty"`
+	Round  int    `json:"round,omitempty"`
+	Turn   int    `json:"turn,omitempty"`
+	// DC is the caster's spell save DC, which a creature restrained by the
+	// zone's webs must beat to break free. It is never shown.
+	DC int `json:"dc,omitempty"`
+}
+
+// Rule is the zone spell's obscurement, terrain and save triggers.
+func (z *SpellZone) Rule() srd521.ZoneRule {
+	r, _ := srd521.ZoneRuleFor(z.Spell)
+	return r
+}
+
+// Collapsed reports an unanchored Web whose caster's next turn has started: the
+// active actor is the caster and the turn is not the one it was cast on.
+func (e *Encounter) Collapsed() bool {
+	z := e.Zone
+	return z != nil && z.Spell == srd521.WebSpell && z.Anchor == srd521.WebUnanchored && e.Active().ID == z.CasterID && (e.Round != z.Round || e.Turn != z.Turn)
+}
+
+// HoldEffect is the caster's live Hold Person: the creatures it holds, each
+// with one Paralyzed instance from this cast, and the caster's save DC.
+type HoldEffect struct {
+	CastID   string      `json:"cast_id"`
+	CasterID uuid.UUID   `json:"caster_id"`
+	DC       int         `json:"dc"`
+	Targets  []uuid.UUID `json:"targets"`
+}
+
+// HoldInstance is the Paralyzed instance Hold Person gives one creature.
+func HoldInstance(castID string) srd521.ConditionInstance {
+	return srd521.ConditionInstance{ID: "hold-person:" + castID, Condition: srd521.ConditionParalyzed, Source: srd521.HoldPersonSource}
+}
+
+// StartHold records that the caster holds target, whose instance the engine has
+// already applied.
+func (e *Encounter) StartHold(target uuid.UUID, effect HoldEffect) {
+	if e.Hold == nil || e.Hold.CastID != effect.CastID {
+		effect.Targets = nil
+		e.Hold = &effect
+	}
+	if !slices.Contains(e.Hold.Targets, target) {
+		e.Hold.Targets = append(e.Hold.Targets, target)
+	}
+}
+
+// EndHold ends Hold Person on one creature and only on it: its own instance
+// goes, and any other source of Paralyzed stays. It reports whether the spell
+// held it.
+func (e *Encounter) EndHold(target uuid.UUID) bool {
+	if e.Hold == nil || !slices.Contains(e.Hold.Targets, target) {
+		return false
+	}
+	if a := e.actor(target); a != nil {
+		a.Conditions, _ = a.Without(func(i srd521.ConditionInstance) bool { return i.ID == HoldInstance(e.Hold.CastID).ID })
+	}
+	e.Hold.Targets = slices.DeleteFunc(e.Hold.Targets, func(id uuid.UUID) bool { return id == target })
+	if len(e.Hold.Targets) == 0 {
+		e.Hold = nil
+	}
+	return true
+}
+
+// EndHolds ends Hold Person on every creature it holds and returns them.
+func (e *Encounter) EndHolds() []uuid.UUID {
+	if e.Hold == nil {
+		return nil
+	}
+	ended := slices.Clone(e.Hold.Targets)
+	for _, id := range ended {
+		e.EndHold(id)
+	}
+	return ended
+}
+
+// TimedCondition is a condition instance its spell ends at the end of a turn:
+// Stinking Cloud's poison at the end of the creature's current turn, Ray of
+// Sickness's at the end of the caster's next turn. Round and Turn name the turn
+// it was applied on; SkipApplied leaves that turn's end alone.
+type TimedCondition struct {
+	HolderID    uuid.UUID `json:"holder_id"`
+	InstanceID  string    `json:"instance_id"`
+	Source      string    `json:"source"`
+	EndsOn      uuid.UUID `json:"ends_on"`
+	Round       int       `json:"round"`
+	Turn        int       `json:"turn"`
+	SkipApplied bool      `json:"skip_applied,omitempty"`
+}
+
+// AddTimed records one instance the engine has already applied. A newer one
+// for the same instance replaces the older.
+func (e *Encounter) AddTimed(t TimedCondition) {
+	e.Timed = slices.DeleteFunc(e.Timed, func(o TimedCondition) bool { return o.HolderID == t.HolderID && o.InstanceID == t.InstanceID })
+	t.Round, t.Turn = e.Round, e.Turn
+	e.Timed = append(e.Timed, t)
+}
+
+// EndTimed ends, at the end of the active actor's turn, every timed instance
+// that is due, and returns them. Only the spell's own instance goes.
+func (e *Encounter) EndTimed() []srd521.ConditionInstance {
+	var ended []srd521.ConditionInstance
+	var keep []TimedCondition
+	for _, t := range e.Timed {
+		due := e.Active().ID == t.EndsOn && !(t.SkipApplied && t.Round == e.Round && t.Turn == e.Turn)
+		if !due {
+			keep = append(keep, t)
+			continue
+		}
+		if a := e.actor(t.HolderID); a != nil {
+			var gone []srd521.ConditionInstance
+			a.Conditions, gone = a.Without(func(i srd521.ConditionInstance) bool { return i.ID == t.InstanceID && i.Source == t.Source })
+			ended = append(ended, gone...)
+		}
+	}
+	e.Timed = keep
+	return ended
+}
+
+// EndSource removes every instance the spell with source holds on the
+// encounter's actors, and its timed records. It returns the holders.
+func (e *Encounter) EndSource(source string) []uuid.UUID {
+	var holders []uuid.UUID
+	for i := range e.Actors {
+		after, gone := e.Actors[i].Without(func(c srd521.ConditionInstance) bool { return c.Source == source })
+		if len(gone) > 0 {
+			e.Actors[i].Conditions = after
+			holders = append(holders, e.Actors[i].ID)
+		}
+	}
+	e.Timed = slices.DeleteFunc(e.Timed, func(t TimedCondition) bool { return t.Source == source })
+	return holders
+}
+
+// EndSourceFor removes one holder's instances from the spell with source.
+func (e *Encounter) EndSourceFor(holder uuid.UUID, source string) bool {
+	a := e.actor(holder)
+	if a == nil {
+		return false
+	}
+	after, gone := a.Without(func(c srd521.ConditionInstance) bool { return c.Source == source })
+	a.Conditions = after
+	e.Timed = slices.DeleteFunc(e.Timed, func(t TimedCondition) bool { return t.HolderID == holder && t.Source == source })
+	return len(gone) > 0
+}
+
+// Obscurement is the obscurement of the area id stands in: the live zone it is
+// ruled inside, "" for none.
+func (e *Encounter) Obscurement(id uuid.UUID) string {
+	if e.Zone == nil || !slices.Contains(e.Zone.Members, id) {
+		return ""
+	}
+	return e.Zone.Rule().Obscurement
+}
+
+// Unseen reports a creature in a Heavily Obscured area, which sight can't
+// reach, so an attack or spell that needs to see it is not offered.
+func (e *Encounter) Unseen(id uuid.UUID) bool {
+	return e.Obscurement(id) == srd521.ObscurementHeavy
 }
 
 // SpellHail is Ice Storm's Difficult Terrain, which lasts until the end of the
@@ -63,9 +225,10 @@ func (e *Encounter) actor(id uuid.UUID) *EncounterActor {
 }
 
 // Slow takes feet of Speed from target until the start of caster's next turn.
-// Two slows from one spell don't stack.
+// Two slows from one spell don't stack. A magical effect can't reduce the Speed
+// of a creature under Freedom of Movement.
 func (e *Encounter) Slow(target, caster uuid.UUID, feet int) {
-	if a := e.actor(target); a != nil {
+	if a := e.actor(target); a != nil && !a.FreeMovement {
 		a.SlowedFeet, a.SlowedBy = feet, caster
 	}
 }
@@ -98,9 +261,13 @@ func (e *Encounter) clearTurnStart() {
 }
 
 // Difficult reports Difficult Terrain under the actor from a live zone or
-// hail. The fixture has no positions, so the rulings name who stands in it.
+// hail. The fixture has no positions, so the rulings name who stands in it. A
+// creature under Freedom of Movement ignores it.
 func (e *Encounter) Difficult(id uuid.UUID) bool {
-	return (e.Zone != nil && slices.Contains(e.Zone.Members, id)) || (e.Hail != nil && slices.Contains(e.Hail.Members, id))
+	if a := e.actor(id); a != nil && a.FreeMovement {
+		return false
+	}
+	return (e.Zone != nil && e.Zone.Rule().Difficult && slices.Contains(e.Zone.Members, id)) || (e.Hail != nil && slices.Contains(e.Hail.Members, id))
 }
 
 // EndHail ends Ice Storm's terrain once the end of the caster's next turn has
@@ -187,4 +354,70 @@ func (e *Encounter) Teleport(feet int) error {
 	e.Space = &space
 	e.EndGrapples()
 	return nil
+}
+
+// FreeEscapable returns the nonmagical restraint the active actor can leave
+// under Freedom of Movement: a Grappled or Restrained instance that no spell
+// applied. A web or another magical effect is not one.
+func (e *Encounter) FreeEscapable() *srd521.ConditionInstance {
+	a := e.Active()
+	if !a.FreeMovement {
+		return nil
+	}
+	for _, i := range a.Instances {
+		if (i.Condition == srd521.ConditionGrappled || i.Condition == srd521.ConditionRestrained) && !srd521.MagicalSource(i.Source) {
+			return &i
+		}
+	}
+	return nil
+}
+
+// SpendFreeEscape spends 5 feet of the active actor's movement to leave one
+// nonmagical restraint, with no check and no action. A restraint that left the
+// actor's Speed at 0 is released first, and the 5 feet come from the Speed it
+// gives back, so the escape needs a Speed of 5 or more and no movement yet.
+func (e *Encounter) SpendFreeEscape(actor uuid.UUID) (srd521.ConditionInstance, error) {
+	a := e.Active()
+	held := e.FreeEscapable()
+	if e.Status != "active" || a.ID != actor || held == nil {
+		return srd521.ConditionInstance{}, fmt.Errorf("Freedom of Movement has no nonmagical restraint to release.")
+	}
+	if a.IsUnconscious() {
+		return srd521.ConditionInstance{}, fmt.Errorf("%s", a.UnavailableReason(true))
+	}
+	after, _ := a.Without(func(i srd521.ConditionInstance) bool { return i.ID == held.ID })
+	switch {
+	case e.Budget.Movement >= 5:
+		e.Budget.Movement -= 5
+	default:
+		freed := *a
+		freed.Conditions = after
+		speed := actorSpeed(freed)
+		if e.Budget.Moved > 0 || speed < 5 {
+			return srd521.ConditionInstance{}, fmt.Errorf("Escaping needs 5 feet of movement, and you have none.")
+		}
+		e.Budget.Movement = speed - 5
+	}
+	a.Conditions = after
+	return *held, nil
+}
+
+// StopIfPinned zeroes the active actor's remaining movement when a condition
+// gave to it during its turn, such as a web's Restraint, set its Speed to 0.
+func (e *Encounter) StopIfPinned() {
+	if actorSpeed(*e.Active()) == 0 {
+		e.Budget.Movement = 0
+	}
+}
+
+// EndSpellConditions removes the conditions that exist only while an encounter
+// tracks their turns: a web's Restrained, Stinking Cloud's and Ray of
+// Sickness's Poisoned and Hold Person's Paralyzed. A completed encounter calls
+// it before it hands the player's conditions back, so none outlives the turn
+// order that would end it.
+func (e *Encounter) EndSpellConditions() {
+	for _, source := range []string{srd521.WebSource, srd521.StinkingCloudSource, srd521.RayOfSicknessSource, srd521.HoldPersonSource} {
+		e.EndSource(source)
+	}
+	e.Hold = nil
 }

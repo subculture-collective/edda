@@ -173,6 +173,8 @@ func (c Conditions) UnavailableReason(move bool) string {
 		return "You are Unconscious: you can't act, move or speak."
 	case c.IsIncapacitated() && !move:
 		return "You are Incapacitated: you can't take actions, Bonus Actions or Reactions, or speak."
+	case c.CantTakeActions() && !move:
+		return "You are Poisoned by Stinking Cloud: you can't take an action or a Bonus Action until the end of this turn."
 	}
 	return ""
 }

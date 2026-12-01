@@ -44,7 +44,7 @@ func newCircleEnv(t *testing.T, name string) *circleEnv {
 	e.campaign = dbutil.FromPgtype(c.ID)
 	t.Cleanup(func() { _, _ = testPool.Exec(ctx, `DELETE FROM campaigns WHERE id=$1`, e.campaign) })
 	e.must(testPool.QueryRow(ctx, `INSERT INTO locations(campaign_id,name,location_type) VALUES($1,'Grove','room') RETURNING id`, e.campaign).Scan(&e.location))
-	spells := []string{"sacred-flame", "acid-splash", "blight", "blur", "burning-hands", "cone-of-cold", "fire-bolt", "fireball", "fog-cloud", "ice-storm", "insect-plague", "lesser-restoration", "lightning-bolt", "misty-step", "ray-of-frost", "shocking-grasp", "sleep", "sleet-storm"}
+	spells := []string{"sacred-flame", "acid-splash", "blight", "blur", "burning-hands", "cone-of-cold", "fire-bolt", "fireball", "fog-cloud", "ice-storm", "insect-plague", "lesser-restoration", "lightning-bolt", "misty-step", "ray-of-frost", "shocking-grasp", "sleep", "sleet-storm", "hold-person", "freedom-of-movement", "ray-of-sickness", "web", "stinking-cloud"}
 	stats := []byte(`{"srd521":{"class":"cleric","abilities":{"strength":10,"dexterity":12,"constitution":14,"intelligence":10,"wisdom":16,"charisma":10},"skills":["insight","religion"],"armor":"none","hit_dice":11,"casting":{"verbal":true,"somatic":true,"focus":true,"prepared":false,"shield_prepared":false,"slots":0,"spell_cohort":{"profile":"cleric-spell-cohort-isolated-v1","isolated_entitlement":true,"spells":` + e.encode(spells) + `,"slots":[4,3,3,3,2,1,0,0,0]}}},"custom":{"keep":7}}`)
 	fighter, err := os.ReadFile("../rules/srd521/testdata/fighter1.json")
 	e.must(err)
@@ -124,6 +124,8 @@ type areaOptions struct {
 	distance, size                     int
 	creatures, half, quarters, objects []uuid.UUID
 	clear                              bool
+	// anchor is a Web's ruled anchoring; no other spell states it.
+	anchor string
 }
 
 // area rules the caster's area for spell.
@@ -136,6 +138,9 @@ func (e *circleEnv) area(spell string, o areaOptions) {
 		return ids
 	}
 	ruling := map[string]any{"profile": "spell-area-v1", "location_id": e.location, "hidden": false, "distance_feet": o.distance, "clear_path": !o.clear, "size_feet": o.size, "creature_ids": list(o.creatures), "half_cover_ids": list(o.half), "three_quarters_cover_ids": list(o.quarters), "object_ids": list(o.objects)}
+	if o.anchor != "" {
+		ruling["anchor"] = o.anchor
+	}
 	e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_spell_areas}',COALESCE(stats->'srd521_spell_areas','{}'::jsonb)||jsonb_build_object($2::text,$3::jsonb)) WHERE id=$1`, e.mira, spell, e.encode(ruling))
 }
 
@@ -663,9 +668,11 @@ func TestIntegrationCircleEncounter(t *testing.T) {
 		return r
 	}
 
-	// Fog Cloud isn't offered, its dispersal is; Sleep is encounter-only.
+	// Fog Cloud is offered here: its obscurement is read by the sight rule.
 	e.area("fog-cloud", areaOptions{distance: 120, size: 20})
-	e.unavailable("fog-cloud", 1, "outside encounters")
+	if p := e.prepare(e.spell("fog-cloud", 1)); !p.Available {
+		t.Fatalf("Fog Cloud in an encounter: %+v", p)
+	}
 
 	// Shocking Grasp: a melee attack within the encounter's 5 feet; the target
 	// can't make Opportunity Attacks until the start of its next turn.

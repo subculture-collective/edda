@@ -65,6 +65,9 @@ type EncounterActor struct {
 	// Reckless is set by a Reckless Attack until the start of the actor's
 	// next turn.
 	Reckless bool `json:"reckless,omitempty"`
+	// FreeMovement is a live Freedom of Movement on the actor, read from its
+	// saved state whenever an action is confirmed.
+	FreeMovement bool `json:"free_movement,omitempty"`
 	// Conditions holds the actor's Prone, Incapacitated and Unconscious state
 	// and its source-bound condition instances, under the same JSON keys as
 	// stats.srd521_conditions. Standing from Prone costs half its speed.
@@ -128,10 +131,13 @@ type Encounter struct {
 	Sapped *uuid.UUID `json:"sapped,omitempty"`
 	// RageEnded says why the player's last Rage ended.
 	RageEnded string `json:"rage_ended,omitempty"`
-	// Zone, Hail and Sleep are the caster's live Circle spell effects.
-	Zone  *SpellZone   `json:"zone,omitempty"`
-	Hail  *SpellHail   `json:"hail,omitempty"`
-	Sleep *SleepEffect `json:"sleep,omitempty"`
+	// Zone, Hail, Sleep and Hold are the caster's live Circle spell effects;
+	// Timed are condition instances a spell ends on its own schedule.
+	Zone  *SpellZone       `json:"zone,omitempty"`
+	Hail  *SpellHail       `json:"hail,omitempty"`
+	Sleep *SleepEffect     `json:"sleep,omitempty"`
+	Hold  *HoldEffect      `json:"hold,omitempty"`
+	Timed []TimedCondition `json:"timed,omitempty"`
 
 	// clock and clockRound are set by SetClock and never saved.
 	clock, clockRound int
@@ -523,7 +529,7 @@ func (e *Encounter) IncomingAttack() (srd521.IncomingAttack, error) {
 		return target, fmt.Errorf("Clarify spatial facts before attacking.")
 	}
 	player, npc := e.player(), e.npc()
-	facts, err := srd521.ConditionAttack(combatant(*npc), combatant(*player), *e.Space.DistanceFeet <= 5, e.Sees)
+	facts, err := srd521.ConditionAttack(e.combatant(*npc), e.combatant(*player), *e.Space.DistanceFeet <= 5, e.Sees)
 	if err != nil {
 		return target, err
 	}
@@ -544,7 +550,7 @@ func (e *Encounter) PlayerAttack() (srd521.IncomingAttack, []string, error) {
 	if e.Space == nil || e.Space.DistanceFeet == nil {
 		return srd521.IncomingAttack{}, nil, fmt.Errorf("Clarify spatial facts before attacking.")
 	}
-	facts, err := srd521.ConditionAttack(combatant(*e.player()), combatant(*e.npc()), *e.Space.DistanceFeet <= 5, e.Sees)
+	facts, err := srd521.ConditionAttack(e.combatant(*e.player()), e.combatant(*e.npc()), *e.Space.DistanceFeet <= 5, e.Sees)
 	if err != nil {
 		return srd521.IncomingAttack{}, nil, err
 	}
@@ -562,10 +568,11 @@ func (e *Encounter) NPCCharmed() bool {
 	return e.npc().HasFrom(srd521.ConditionCharmed, e.player().ID.String())
 }
 
-// combatant is a's view for srd521 d20 rules. No supported record grants a
-// sense that sees Invisible creatures.
-func combatant(a EncounterActor) srd521.Combatant {
-	return srd521.Combatant{ID: a.ID.String(), Conditions: a.Conditions}
+// combatant is a's view for srd521 d20 rules: its conditions and the
+// obscurement of the live zone it stands in. No supported record grants a sense
+// that sees Invisible creatures or through a Heavily Obscured area.
+func (e *Encounter) combatant(a EncounterActor) srd521.Combatant {
+	return srd521.Combatant{ID: a.ID.String(), Conditions: a.Conditions, Obscurement: e.Obscurement(a.ID)}
 }
 
 // Sees is the declared scene ruling on whether observer has line of sight to
@@ -687,7 +694,7 @@ func (e *Encounter) Escapable() *srd521.ConditionInstance { return e.escapable()
 
 func (e *Encounter) escapable() *srd521.ConditionInstance {
 	for _, i := range e.Active().Instances {
-		if i.Condition == srd521.ConditionGrappled {
+		if i.Condition == srd521.ConditionGrappled || (i.Condition == srd521.ConditionRestrained && i.Source == srd521.WebSource) {
 			return &i
 		}
 	}
@@ -719,7 +726,7 @@ func (e *Encounter) dodgeDisadvantage(a EncounterActor) string {
 			attacker = o
 		}
 	}
-	if !a.Dodging || a.IsIncapacitated() || actorSpeed(a) == 0 || e.Space == nil || e.Space.LineOfSight == nil || !*e.Space.LineOfSight || e.Space.Cover == "total" || !srd521.CanSee(combatant(a), combatant(attacker)) {
+	if !a.Dodging || a.IsIncapacitated() || actorSpeed(a) == 0 || e.Space == nil || e.Space.LineOfSight == nil || !*e.Space.LineOfSight || e.Space.Cover == "total" || !srd521.CanSee(e.combatant(a), e.combatant(attacker)) {
 		return ""
 	}
 	return DodgeDisadvantage

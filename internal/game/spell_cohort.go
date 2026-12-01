@@ -199,6 +199,10 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	if !s.IsCohortCast() {
 		return encounter.SpendSpell(actor, intent.EntryID == "shield-of-faith")
 	}
+	// A strong wind disperses a cloud on its own; the caster spends nothing.
+	if s.Cohort.Choice == srd521.CohortDisperse {
+		return nil
+	}
 	bonus := s.Cohort.Spell.Casting == srd521.CastingBonusAction
 	switch {
 	case intent.SlotLevel > 0:
@@ -578,10 +582,10 @@ func LocateResult(search srd521.LocateSearch, objects []LocatedObject) (LocatedO
 
 const cohortUnavailableEncounter = "This spell is available outside encounters only."
 
-// cohortEncounterSpells can be cast during the two-actor encounter. Fog Cloud
-// can't: its obscurement is recorded, but no sight rule reads it. Its
-// dispersal can still be chosen.
+// cohortEncounterSpells can be cast during the two-actor encounter. Dispersing
+// a Fog Cloud can always be chosen.
 var cohortEncounterSpells = []string{srd521.SacredFlameSpell, srd521.MassHealingWord, srd521.CureWoundsSpell,
+	srd521.FogCloudSpell, srd521.HoldPersonSpell, srd521.FreedomOfMovementSpell, srd521.RayOfSicknessSpell, srd521.WebSpell, srd521.StinkingCloudSpell,
 	srd521.AcidSplashSpell, srd521.BlightSpell, srd521.BlurSpell, srd521.BurningHandsSpell, srd521.ConeOfColdSpell, srd521.FireBoltSpell,
 	srd521.FireballSpell, srd521.IceStormSpell, srd521.InsectPlagueSpell, srd521.LesserRestoration, srd521.LightningBoltSpell,
 	srd521.MistyStepSpell, srd521.RayOfFrostSpell, srd521.ShockingGraspSpell, srd521.SleepSpell, srd521.SleetStormSpell}
@@ -612,7 +616,8 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 			touching := encounter.Space != nil && encounter.Space.DistanceFeet != nil && *encounter.Space.DistanceFeet <= 5
 			return t.ID != pc.ID && !(other && touching)
 		}
-		return !other
+		// Sacred Flame needs a creature the caster can see.
+		return !other || encounter.Unseen(t.ID)
 	})
 	p.Targets = slices.DeleteFunc(p.Targets, func(t ActionTarget) bool {
 		return !slices.ContainsFunc(plan.Targets, func(o CohortTarget) bool { return o.ID == t.ID })
@@ -623,43 +628,48 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 }
 
 var cohortRules = map[string]string{
-	srd521.SacredFlameSpell:    "A visible creature within 60 feet makes a Dexterity saving throw; Half and Three-Quarters Cover give no bonus, Total Cover blocks. Failure: Radiant damage, 1d8 and one more at total levels 5, 11 and 17. Success: no damage.",
-	srd521.SpareTheDyingSpell:  "A creature with 0 Hit Points that is not dead becomes Stable and regains nothing. Range 15 feet, doubling at total levels 5, 11 and 17. Fixture restriction: your own characters only.",
-	srd521.AidSpell:            "Up to three creatures gain 5 Hit Point maximum and current Hit Points, plus 5 for each slot level above 2, for 8 hours. A repeated cast heals only the increase. Fixture restriction: yourself and your own characters with Hit Points.",
-	srd521.MassHealingWord:     "Up to six visible creatures within 60 feet regain one shared roll of 2d4 + Wisdom, plus 1d4 for each slot level above 3.",
-	srd521.DetectMagicID:       "Sense adjudicated magic within 30 feet through open paths; concentration up to 10 minutes. Study visible auras with a Magic action.",
-	srd521.DetectEvilGoodSpell: "Learn where an Aberration, Celestial, Elemental, Fey, Fiend or Undead is within 30 feet, and where Hallow is active; 1 foot of stone, dirt or wood, 1 inch of metal or thin lead blocks it. Concentration up to 10 minutes. Alignment is never sensed.",
-	srd521.DetectPoisonSpell:   "Learn the location and kind of poisons, poisonous or venomous creatures and magical contagions within 30 feet; the same barriers block it. Concentration up to 10 minutes.",
-	srd521.GentleReposeSpell:   "Touch remains: for 10 days they do not decay or become Undead, and that time does not count against a deadline to revive them. It revives nobody. Consumes 2 Copper Pieces.",
-	srd521.LocateObjectSpell:   "Sense the direction, and any movement, of an object within 1,000 feet: one you have seen within 30 feet, or the nearest of a kind. Any lead in the path blocks it. Concentration up to 10 minutes.",
-	srd521.MagicWeaponSpell:    "Touch a nonmagical weapon: +1 to attack and damage rolls (+2 with a level 3 to 5 slot, +3 with level 6 or higher) for 1 hour, without concentration. Ends if you cast it again.",
-	srd521.WardingBondSpell:    "Another willing creature you touch gains +1 AC and saving throws and Resistance to all damage while within 60 feet, for 1 hour; you take the same damage it takes. Ends at your 0 Hit Points or a new cast on either of you. Fixture restriction: your own characters only.",
-	srd521.GuidanceSpell:       "A willing creature you touch adds 1d4 to every ability check using the chosen skill; concentration up to 1 minute. Fixture restriction: yourself and your own characters.",
-	srd521.MendingSpell:        "Repair one break or tear no larger than 1 foot in any dimension in an object you touch. It restores no magic and revives nothing. Casting takes 1 minute.",
-	srd521.ResistanceSpell:     "A willing creature you touch reduces damage of the chosen type by 1d4, once per turn; concentration up to 1 minute. Fixture restriction: yourself and your own characters.",
-	srd521.CureWoundsSpell:     "A creature you touch regains 2d8 + Wisdom, plus 2d8 for each slot level above 1.",
-	srd521.RevivifySpell:       "Touch a creature that died within the last minute: it revives with 1 Hit Point. Time under Gentle Repose does not count. Not a death of old age, and no missing body part is restored. A death with no recorded time and cause can't be targeted. Consumes a diamond worth 300+ GP.",
-	srd521.AuraOfLifeSpell:     "30-foot Emanation from you, concentration up to 10 minutes: you and allies in it have Resistance to Necrotic damage and their Hit Point maximums can't be reduced. An ally that starts its turn with 0 Hit Points in it regains 1. Fixture restriction: allies are your own characters.",
-	srd521.DeathWardSpell:      "A creature you touch, for 8 hours: the first time it would drop to 0 Hit Points it drops to 1 instead, or an effect that would kill it without damage is negated. Either ends the spell. Fixture restriction: yourself and your own characters.",
-	srd521.MassCureWoundsSpell: "Up to six creatures in a 30-foot Sphere centred on a point you can see within 60 feet regain one shared roll of 5d8 + Wisdom, plus 1d8 for each slot level above 5.",
-	srd521.AcidSplashSpell:     "Each creature in a 5-foot-radius Sphere at a ruled point within 60 feet makes a Dexterity saving throw or takes 1d6 Acid damage, one more die at total levels 5, 11 and 17. A success takes nothing.",
-	srd521.BurningHandsSpell:   "Each creature in a 15-foot Cone from you makes a Dexterity saving throw, taking 3d6 Fire damage, or half on a success; +1d6 for each slot level above 1. Unworn, uncarried flammable objects in the Cone start burning.",
-	srd521.FireBoltSpell:       "A ranged spell attack against a creature or an object within 120 feet: 1d10 Fire damage, one more die at total levels 5, 11 and 17. A flammable object hit that isn't worn or carried starts burning. Disadvantage within 5 feet of a foe.",
-	srd521.FireballSpell:       "Each creature in a 20-foot-radius Sphere at a ruled point within 150 feet makes a Dexterity saving throw, taking 8d6 Fire damage, or half on a success; +1d6 for each slot level above 3. Unworn, uncarried flammable objects there start burning.",
-	srd521.BlightSpell:         "A creature you can see within 30 feet makes a Constitution saving throw, taking 8d8 Necrotic damage, or half on a success; a Plant creature fails automatically. +1d8 for each slot level above 4. Or a nonmagical plant that isn't a creature withers with no save.",
-	srd521.FogCloudSpell:       "A Heavily Obscured Sphere of fog, 20-foot radius and 20 feet more for each slot level above 1, at a ruled point within 120 feet; concentration up to 1 hour. A ruled strong wind disperses it. Its obscurement is recorded, not yet read by sight rules, so it is cast outside encounters only.",
-	srd521.RayOfFrostSpell:     "A ranged spell attack within 60 feet: 1d8 Cold damage, one more die at total levels 5, 11 and 17, and the target's Speed drops 10 feet until the start of your next turn. Disadvantage within 5 feet of a foe.",
-	srd521.SleetStormSpell:     "A 20-foot-radius, 40-foot-high Cylinder of sleet at a ruled point within 150 feet, Heavily Obscured and Difficult Terrain; concentration up to 1 minute. A creature that enters it for the first time on a turn or starts its turn there makes a Dexterity saving throw or is knocked Prone and loses Concentration. Ruled-in flames are doused.",
-	srd521.IceStormSpell:       "Each creature in a 20-foot-radius Cylinder at a ruled point within 300 feet makes a Dexterity saving throw, taking 2d10 Bludgeoning and 4d6 Cold damage, or half of each on a success; +1d10 Bludgeoning for each slot level above 4. The ground there is Difficult Terrain until the end of your next turn. Creatures only.",
-	srd521.ConeOfColdSpell:     "Each creature in a 60-foot Cone from you makes a Constitution saving throw, taking 8d8 Cold damage, or half on a success; +1d8 for each slot level above 5. A creature it kills becomes a frozen statue until it thaws.",
-	srd521.MistyStepSpell:      "A Bonus Action: teleport up to 30 feet to a ruled unoccupied space you can see. It provokes no Opportunity Attack.",
-	srd521.ShockingGraspSpell:  "A melee spell attack against a creature you touch: 1d8 Lightning damage, one more die at total levels 5, 11 and 17, and it can't make Opportunity Attacks until the start of its next turn.",
-	srd521.SleepSpell:          "Creatures you choose in a 5-foot-radius Sphere at a ruled point within 60 feet make a Wisdom saving throw or are Incapacitated until the end of their next turn, then save again or fall Unconscious for up to 1 minute; concentration. Damage, or an action to shake one awake, ends it on that creature. Creatures that don't sleep or are immune to Exhaustion succeed. Encounter only.",
-	srd521.BlurSpell:           "Self, concentration up to 1 minute: attack rolls against you have Disadvantage unless the attacker perceives you with Blindsight or Truesight.",
-	srd521.InsectPlagueSpell:   "A 20-foot-radius Sphere of locusts at a ruled point within 300 feet, Lightly Obscured and Difficult Terrain; concentration up to 10 minutes. Each creature in it makes a Constitution saving throw, taking 4d10 Piercing damage, or half on a success; +1d10 for each slot level above 5. A creature also saves when it enters first on a turn or ends its turn there, once per turn.",
-	srd521.LightningBoltSpell:  "Each creature in a 100-foot-long, 5-foot-wide Line from you makes a Dexterity saving throw, taking 8d6 Lightning damage, or half on a success; +1d6 for each slot level above 3.",
-	srd521.LesserRestoration:   "A Bonus Action: a creature you touch loses one chosen Blinded, Deafened, Paralyzed or Poisoned instance. Other sources of the same or other conditions stay. Fixture restriction: yourself and your own characters.",
-	srd521.GreaterRestoration:  "A creature you touch loses one chosen effect. Offered here: the Charmed condition from every source, or one reduction to its Hit Point maximum, which heals nothing. Fixture restriction: yourself and your own characters. Consumes diamond dust worth 100+ GP.",
+	srd521.SacredFlameSpell:       "A visible creature within 60 feet makes a Dexterity saving throw; Half and Three-Quarters Cover give no bonus, Total Cover blocks. Failure: Radiant damage, 1d8 and one more at total levels 5, 11 and 17. Success: no damage.",
+	srd521.SpareTheDyingSpell:     "A creature with 0 Hit Points that is not dead becomes Stable and regains nothing. Range 15 feet, doubling at total levels 5, 11 and 17. Fixture restriction: your own characters only.",
+	srd521.AidSpell:               "Up to three creatures gain 5 Hit Point maximum and current Hit Points, plus 5 for each slot level above 2, for 8 hours. A repeated cast heals only the increase. Fixture restriction: yourself and your own characters with Hit Points.",
+	srd521.MassHealingWord:        "Up to six visible creatures within 60 feet regain one shared roll of 2d4 + Wisdom, plus 1d4 for each slot level above 3.",
+	srd521.DetectMagicID:          "Sense adjudicated magic within 30 feet through open paths; concentration up to 10 minutes. Study visible auras with a Magic action.",
+	srd521.DetectEvilGoodSpell:    "Learn where an Aberration, Celestial, Elemental, Fey, Fiend or Undead is within 30 feet, and where Hallow is active; 1 foot of stone, dirt or wood, 1 inch of metal or thin lead blocks it. Concentration up to 10 minutes. Alignment is never sensed.",
+	srd521.DetectPoisonSpell:      "Learn the location and kind of poisons, poisonous or venomous creatures and magical contagions within 30 feet; the same barriers block it. Concentration up to 10 minutes.",
+	srd521.GentleReposeSpell:      "Touch remains: for 10 days they do not decay or become Undead, and that time does not count against a deadline to revive them. It revives nobody. Consumes 2 Copper Pieces.",
+	srd521.LocateObjectSpell:      "Sense the direction, and any movement, of an object within 1,000 feet: one you have seen within 30 feet, or the nearest of a kind. Any lead in the path blocks it. Concentration up to 10 minutes.",
+	srd521.MagicWeaponSpell:       "Touch a nonmagical weapon: +1 to attack and damage rolls (+2 with a level 3 to 5 slot, +3 with level 6 or higher) for 1 hour, without concentration. Ends if you cast it again.",
+	srd521.WardingBondSpell:       "Another willing creature you touch gains +1 AC and saving throws and Resistance to all damage while within 60 feet, for 1 hour; you take the same damage it takes. Ends at your 0 Hit Points or a new cast on either of you. Fixture restriction: your own characters only.",
+	srd521.GuidanceSpell:          "A willing creature you touch adds 1d4 to every ability check using the chosen skill; concentration up to 1 minute. Fixture restriction: yourself and your own characters.",
+	srd521.MendingSpell:           "Repair one break or tear no larger than 1 foot in any dimension in an object you touch. It restores no magic and revives nothing. Casting takes 1 minute.",
+	srd521.ResistanceSpell:        "A willing creature you touch reduces damage of the chosen type by 1d4, once per turn; concentration up to 1 minute. Fixture restriction: yourself and your own characters.",
+	srd521.CureWoundsSpell:        "A creature you touch regains 2d8 + Wisdom, plus 2d8 for each slot level above 1.",
+	srd521.RevivifySpell:          "Touch a creature that died within the last minute: it revives with 1 Hit Point. Time under Gentle Repose does not count. Not a death of old age, and no missing body part is restored. A death with no recorded time and cause can't be targeted. Consumes a diamond worth 300+ GP.",
+	srd521.AuraOfLifeSpell:        "30-foot Emanation from you, concentration up to 10 minutes: you and allies in it have Resistance to Necrotic damage and their Hit Point maximums can't be reduced. An ally that starts its turn with 0 Hit Points in it regains 1. Fixture restriction: allies are your own characters.",
+	srd521.DeathWardSpell:         "A creature you touch, for 8 hours: the first time it would drop to 0 Hit Points it drops to 1 instead, or an effect that would kill it without damage is negated. Either ends the spell. Fixture restriction: yourself and your own characters.",
+	srd521.MassCureWoundsSpell:    "Up to six creatures in a 30-foot Sphere centred on a point you can see within 60 feet regain one shared roll of 5d8 + Wisdom, plus 1d8 for each slot level above 5.",
+	srd521.AcidSplashSpell:        "Each creature in a 5-foot-radius Sphere at a ruled point within 60 feet makes a Dexterity saving throw or takes 1d6 Acid damage, one more die at total levels 5, 11 and 17. A success takes nothing.",
+	srd521.BurningHandsSpell:      "Each creature in a 15-foot Cone from you makes a Dexterity saving throw, taking 3d6 Fire damage, or half on a success; +1d6 for each slot level above 1. Unworn, uncarried flammable objects in the Cone start burning.",
+	srd521.FireBoltSpell:          "A ranged spell attack against a creature or an object within 120 feet: 1d10 Fire damage, one more die at total levels 5, 11 and 17. A flammable object hit that isn't worn or carried starts burning. Disadvantage within 5 feet of a foe.",
+	srd521.FireballSpell:          "Each creature in a 20-foot-radius Sphere at a ruled point within 150 feet makes a Dexterity saving throw, taking 8d6 Fire damage, or half on a success; +1d6 for each slot level above 3. Unworn, uncarried flammable objects there start burning.",
+	srd521.BlightSpell:            "A creature you can see within 30 feet makes a Constitution saving throw, taking 8d8 Necrotic damage, or half on a success; a Plant creature fails automatically. +1d8 for each slot level above 4. Or a nonmagical plant that isn't a creature withers with no save.",
+	srd521.FogCloudSpell:          "A Heavily Obscured Sphere of fog, 20-foot radius and 20 feet more for each slot level above 1, at a ruled point within 120 feet; concentration up to 1 hour. A ruled strong wind disperses it. In an encounter a creature ruled inside can't be seen, so attacks against it have Disadvantage and its own attacks Advantage.",
+	srd521.RayOfFrostSpell:        "A ranged spell attack within 60 feet: 1d8 Cold damage, one more die at total levels 5, 11 and 17, and the target's Speed drops 10 feet until the start of your next turn. Disadvantage within 5 feet of a foe.",
+	srd521.SleetStormSpell:        "A 20-foot-radius, 40-foot-high Cylinder of sleet at a ruled point within 150 feet, Heavily Obscured and Difficult Terrain; concentration up to 1 minute. A creature that enters it for the first time on a turn or starts its turn there makes a Dexterity saving throw or is knocked Prone and loses Concentration. Ruled-in flames are doused.",
+	srd521.IceStormSpell:          "Each creature in a 20-foot-radius Cylinder at a ruled point within 300 feet makes a Dexterity saving throw, taking 2d10 Bludgeoning and 4d6 Cold damage, or half of each on a success; +1d10 Bludgeoning for each slot level above 4. The ground there is Difficult Terrain until the end of your next turn. Creatures only.",
+	srd521.ConeOfColdSpell:        "Each creature in a 60-foot Cone from you makes a Constitution saving throw, taking 8d8 Cold damage, or half on a success; +1d8 for each slot level above 5. A creature it kills becomes a frozen statue until it thaws.",
+	srd521.MistyStepSpell:         "A Bonus Action: teleport up to 30 feet to a ruled unoccupied space you can see. It provokes no Opportunity Attack.",
+	srd521.ShockingGraspSpell:     "A melee spell attack against a creature you touch: 1d8 Lightning damage, one more die at total levels 5, 11 and 17, and it can't make Opportunity Attacks until the start of its next turn.",
+	srd521.SleepSpell:             "Creatures you choose in a 5-foot-radius Sphere at a ruled point within 60 feet make a Wisdom saving throw or are Incapacitated until the end of their next turn, then save again or fall Unconscious for up to 1 minute; concentration. Damage, or an action to shake one awake, ends it on that creature. Creatures that don't sleep or are immune to Exhaustion succeed. Encounter only.",
+	srd521.BlurSpell:              "Self, concentration up to 1 minute: attack rolls against you have Disadvantage unless the attacker perceives you with Blindsight or Truesight.",
+	srd521.InsectPlagueSpell:      "A 20-foot-radius Sphere of locusts at a ruled point within 300 feet, Lightly Obscured and Difficult Terrain; concentration up to 10 minutes. Each creature in it makes a Constitution saving throw, taking 4d10 Piercing damage, or half on a success; +1d10 for each slot level above 5. A creature also saves when it enters first on a turn or ends its turn there, once per turn.",
+	srd521.LightningBoltSpell:     "Each creature in a 100-foot-long, 5-foot-wide Line from you makes a Dexterity saving throw, taking 8d6 Lightning damage, or half on a success; +1d6 for each slot level above 3.",
+	srd521.HoldPersonSpell:        "A Humanoid you can see within 60 feet makes a Wisdom saving throw or is Paralyzed; concentration up to 1 minute. At the end of each of its turns it saves again, ending the spell on itself on a success. +1 target for each slot level above 2. Encounter only.",
+	srd521.FreedomOfMovementSpell: "A willing creature you touch, for 1 hour: Difficult Terrain doesn't slow it, and spells and other magical effects can neither reduce its Speed nor give it the Paralyzed or Restrained condition. It has a Swim Speed equal to its Speed, and can spend 5 feet of movement to escape a nonmagical restraint, such as a grapple. +1 creature for each slot level above 4. Fixture restriction: yourself and your own characters.",
+	srd521.RayOfSicknessSpell:     "A ranged spell attack within 60 feet: 2d8 Poison damage and the Poisoned condition until the end of your next turn; +1d8 for each slot level above 1. A miss does neither, and no saving throw is made.",
+	srd521.WebSpell:               "A 20-foot Cube of webs at a ruled point within 60 feet, Difficult Terrain and Lightly Obscured; concentration up to 1 hour. Webs not anchored between two solid masses or layered across a surface collapse, and the spell ends at the start of your next turn. A creature that enters first on a turn or starts its turn there makes a Dexterity saving throw or is Restrained; it can use an action for a Strength (Athletics) check against your spell save DC to break free.",
+	srd521.StinkingCloudSpell:     "A 20-foot-radius Sphere of gas at a ruled point within 90 feet, Heavily Obscured; concentration up to 1 minute, until a strong wind disperses it. A creature that starts its turn inside makes a Constitution saving throw or is Poisoned until the end of that turn and can't take an action or a Bonus Action. No damage.",
+	srd521.LesserRestoration:      "A Bonus Action: a creature you touch loses one chosen Blinded, Deafened, Paralyzed or Poisoned instance. Other sources of the same or other conditions stay. Fixture restriction: yourself and your own characters.",
+	srd521.GreaterRestoration:     "A creature you touch loses one chosen effect. Offered here: the Charmed condition from every source, or one reduction to its Hit Point maximum, which heals nothing. Fixture restriction: yourself and your own characters. Consumes diamond dust worth 100+ GP.",
 }
 
 // living drops dead characters, and any whose 0-HP state is unreadable.

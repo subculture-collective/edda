@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -190,10 +191,9 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
 	}
 	active := activeEncounter(encounter)
-	// A new concentration ends the caster's earlier zone and Sleep.
+	// A new concentration ends the caster's earlier zone, Sleep and Hold Person.
 	if active && spell.Concentration > 0 && !srd521.FollowUp(plan.Choice) {
-		encounter.EndSleep()
-		encounter.Zone = nil
+		endConcentrationEffects(encounter)
 	}
 	dc := 8 + sheet.Proficiency.Value + sheet.Spellcasting.Modifier.Value
 	_, attacks := srd521.AttackSpellByID(spell.ID)
@@ -210,9 +210,9 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: target.String(), Target: name, Outcome: "is shaken awake: Sleep ends on it"})
 	case plan.Choice == srd521.CohortDisperse:
 		if active {
-			encounter.Zone = nil
+			endZone(encounter)
 		}
-		result(first, "A ruled strong wind disperses your Fog Cloud")
+		result(first, "A ruled strong wind disperses your "+spell.Label)
 	case spell.ID == srd521.BlurSpell:
 		result(first, "blurs: attack rolls against you have Disadvantage for up to 1 minute, except from an attacker that perceives you with Blindsight or Truesight")
 	case spell.ID == srd521.MistyStepSpell:
@@ -249,6 +249,26 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 			return err
 		}
 		result(first, "withers and dies; it makes no saving throw")
+	case spell.ID == srd521.HoldPersonSpell:
+		return confirmHoldPerson(ctx, tx, campaignID, pc, targets, encounter, request, r, dc, dice)
+	case spell.ID == srd521.FreedomOfMovementSpell:
+		for _, t := range targets {
+			effect, err := json.Marshal(srd521.FreedomOfMovementEffect{CastID: request.ActionID.String(), CasterID: pc.ID.String(), StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.FreedomOfMovementSeconds})
+			if err != nil {
+				return err
+			}
+			tag, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{`+srd521.FreedomOfMovementKey+`}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, effect, t.ID, campaignID)
+			if err != nil {
+				return err
+			}
+			if tag.RowsAffected() != 1 {
+				return ErrActionRefresh
+			}
+			if a := encounterActor(encounter, t.ID); a != nil {
+				a.FreeMovement, a.SlowedFeet, a.SlowedBy = true, 0, uuid.Nil
+			}
+			result(t, "is freed for 1 hour: Difficult Terrain doesn't slow it, spells and other magical effects can neither reduce its Speed nor give it the Paralyzed or Restrained condition, it has a Swim Speed equal to its Speed, and it can spend 5 feet of movement to escape a nonmagical restraint")
+		}
 	case spell.ID == srd521.BlightSpell:
 		return confirmBlight(ctx, tx, campaignID, pc, first, encounter, request, r, dc, dice)
 	case attacks:
@@ -381,7 +401,7 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	if err != nil {
 		return err
 	}
-	attack, err := srd521.ResolveSpellAttack(sheet, spell, plan.Level, ac+cover, facts, dice)
+	attack, err := srd521.ResolveSlotSpellAttack(sheet, spell, plan.Level, r.SlotLevel, ac+cover, facts, dice)
 	if err != nil {
 		return err
 	}
@@ -429,6 +449,23 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			encounter.DenyOpportunity(t.ID)
 		}
 		outcome += "; it can't make Opportunity Attacks until the start of its next turn"
+	case srd521.RayOfSicknessSpell:
+		switch {
+		case actor == nil || !activeEncounter(encounter):
+			outcome += "; it has the Poisoned condition until the end of your next turn (no turn order is tracked outside encounters)"
+		default:
+			instance := srd521.ConditionInstance{ID: "ray-of-sickness:" + request.ActionID.String(), Condition: srd521.ConditionPoisoned, Source: srd521.RayOfSicknessSource}
+			applied, err := ApplyConditionInstance(ctx, tx, campaignID, t.ID, encounter, instance, dice)
+			if err != nil {
+				return err
+			}
+			if applied.Applied {
+				encounter.AddTimed(combat.TimedCondition{HolderID: t.ID, InstanceID: instance.ID, Source: instance.Source, EndsOn: pc.ID, SkipApplied: true})
+				outcome += "; it has the Poisoned condition until the end of your next turn"
+			} else {
+				outcome += "; it is immune to the Poisoned condition"
+			}
+		}
 	}
 	r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
 	return nil
@@ -522,6 +559,17 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	switch spell.ID {
 	case srd521.FogCloudSpell:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Fog Cloud", Outcome: fmt.Sprintf("a Heavily Obscured %d-foot-radius Sphere of fog fills the ruled area for up to 1 hour or until a strong wind disperses it; ruled in it: %s", *ruled.Ruling.Size, ruled.Names())})
+	case srd521.StinkingCloudSpell:
+		r.Results = append(r.Results, srd521.CohortResult{Target: "Stinking Cloud", Outcome: fmt.Sprintf("a Heavily Obscured %d-foot-radius Sphere of gas fills the ruled area for up to 1 minute or until a strong wind disperses it; a creature that starts its turn inside saves or is Poisoned until the end of that turn and can't take an action or a Bonus Action; ruled in it: %s", *ruled.Ruling.Size, ruled.Names())})
+	case srd521.WebSpell:
+		outcome := "a 20-foot Cube of webs, Difficult Terrain and Lightly Obscured, fills the ruled area for up to 1 hour; a creature that enters first on a turn or starts its turn there saves or is Restrained"
+		switch ruled.Ruling.Anchor {
+		case srd521.WebSurface:
+			outcome += fmt.Sprintf("; the webs are layered over a flat surface and are %d feet deep", srd521.WebSurfaceDepthFeet)
+		case srd521.WebUnanchored:
+			outcome += "; the webs are not anchored, so they collapse and the spell ends at the start of your next turn"
+		}
+		r.Results = append(r.Results, srd521.CohortResult{Target: "Web", Outcome: outcome + "; ruled in it: " + ruled.Names()})
 	case srd521.SleetStormSpell:
 		doused, err := douse(ctx, tx, campaignID, ruled)
 		if err != nil {
@@ -543,7 +591,7 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	members := ruledMembers(encounter, ruled.Ruling)
 	switch {
 	case srd521.ZoneSpell(spell.ID):
-		zone := &combat.SpellZone{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, Slot: r.SlotLevel, Members: members, Saved: map[string]string{}}
+		zone := &combat.SpellZone{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, Slot: r.SlotLevel, Members: members, Saved: map[string]string{}, Anchor: ruled.Ruling.Anchor, Round: encounter.Round, Turn: encounter.Turn, DC: dc}
 		if spell.ID == srd521.InsectPlagueSpell {
 			// The appearance save counts as these creatures' save for the turn.
 			for _, id := range castSaved {
@@ -628,6 +676,60 @@ func confirmSleep(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 			return ErrActionRefresh
 		}
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: saveWord(false, "wisdom") + ": Incapacitated until the end of its next turn, then it saves again"})
+	}
+	return nil
+}
+
+// endZone ends the caster's live zone. A Web's Restrained instances go with it:
+// the webs are gone, so nobody is held by them.
+func endZone(e *combat.Encounter) {
+	if e.Zone != nil && e.Zone.Spell == srd521.WebSpell {
+		e.EndSource(srd521.WebSource)
+	}
+	e.Zone = nil
+}
+
+// endConcentrationEffects ends the effects the caster's Concentration owns.
+func endConcentrationEffects(e *combat.Encounter) {
+	e.EndSleep()
+	e.EndHolds()
+	endZone(e)
+}
+
+// confirmHoldPerson rolls each chosen Humanoid's Wisdom save. A creature that
+// fails is Paralyzed through the shared condition adapter, unless it is immune.
+func confirmHoldPerson(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
+	if !activeEncounter(encounter) {
+		return ErrActionRefresh
+	}
+	for _, t := range targets {
+		if t.Kind != "creature" || encounterActor(encounter, t.ID) == nil || t.Defense == nil || !t.Defense.Humanoid {
+			return ErrActionRefresh
+		}
+		saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, t.ID, "wisdom", "none", dc, encounter)
+		if err != nil || saver.Defense == nil {
+			return cmpErr(err)
+		}
+		ok, err := saver.Save.Resolve(dice)
+		if err != nil {
+			return err
+		}
+		if ok {
+			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: saveWord(true, "wisdom") + ": it is not held"})
+			continue
+		}
+		applied, err := ApplyConditionInstance(ctx, tx, campaignID, t.ID, encounter, combat.HoldInstance(request.ActionID.String()), dice)
+		if err != nil {
+			return err
+		}
+		outcome := saveWord(false, "wisdom")
+		if !applied.Applied {
+			outcome += ": it is immune to the Paralyzed condition"
+		} else {
+			encounter.StartHold(t.ID, combat.HoldEffect{CastID: request.ActionID.String(), CasterID: pc.ID, DC: dc})
+			outcome += ": it has the Paralyzed condition, and saves again at the end of each of its turns"
+		}
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
 	}
 	return nil
 }
