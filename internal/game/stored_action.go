@@ -37,7 +37,7 @@ type MartialTarget struct {
 // StoredAction adds persisted equipment and legal fixture targets to preparation.
 // Only its Preview is public. Targets deliberately exclude arbitrary NPC stats.
 type StoredAction struct {
-	Tactical       *TacticalWindow
+	Tactical *TacticalWindow
 	// Heroic is the open Heroic Inspiration window a use or decline resolves.
 	Heroic         *srd521.HeroicWindow
 	HealingTargets []HealingTarget

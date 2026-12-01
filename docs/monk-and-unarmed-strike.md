@@ -1,4 +1,4 @@
-# Unarmed Strike and the first Monk features (#779, #789, #794, #796, #800, #801)
+# Unarmed Strike and the first Monk features (#779, #789, #794, #796, #800, #801, #786, #803, #809)
 
 SRD 5.2.1 PDF pp. 49–52 (Monk) and Rules Glossary p. 190 (Unarmed Strike);
 adapted, see [SRD 5.2.1 conformance](srd-5.2.1-conformance.md).
@@ -56,17 +56,19 @@ encounter so that dragging it can be priced.
 
 A build with `srd521.monk` (profile `monk-features-isolated-v1`,
 `isolated_entitlement: true`) is a test Monk of level 1 to 20. No creation,
-advancement or import writes it. It has only the features below: no Martial
-Arts, Focus, Disciplined Survivor or ability score improvements, so its Unarmed
-Strike is the ordinary one.
+advancement or import writes it. It has only the features below: no Focus,
+Disciplined Survivor or ability score improvements.
 
 | Feature | Level | Behaviour |
 | --- | --- | --- |
+| Martial Arts | 1 | see below; withheld with armor or a Shield |
 | Unarmored Defense | 1 | Armor Class is one formula: 10 + Dexterity + Wisdom with no armor or Shield |
 | Unarmored Movement | 2 | Speed +10 feet, +15 from 6, +20 from 10, +25 from 14, +30 from 18, with no armor or Shield |
 | Deflect Attacks | 3 | see below |
 | Slow Fall | 4 | resolve a declared fall with `skill` `slow-fall`: the Reaction takes 5 × Monk level from the fall damage, before Resistance |
 | Extra Attack | 5 | one Attack action makes two attacks on the Monk's own turn |
+| Empowered Strikes | 6 | see below |
+| Self-Restoration | 10 | see below |
 
 With a Shield or chain mail, both Unarmored features are withheld. The Monk has
 no Shield training, so a Shield adds nothing to Armor Class. Chain mail also
@@ -87,11 +89,57 @@ such as Prone apply with the hit. Every supported NPC attack deals one damage
 type, so a mix such as Fire and Slashing can't occur yet. Redirecting a hit that
 was reduced to 0 (#797) is not implemented.
 
+## Martial Arts (#786)
+
+The die is owned by the Monk class table and read from the Monk level, never
+the character level or a subclass: d6 at levels 1 to 4, d8 from 5, d10 from 11
+and d12 from 17 (`srd521.MartialArtsDie`).
+
+On the Monk's Unarmed Strike, the `martial-arts` choice replaces the 1 of the
+ordinary strike with the die and keeps the Strength modifier once. A hit by a
+Monk with Strength 16 and a d6 face of 4 deals 4 + 3 = 7, where the ordinary
+strike deals 1 + 3 = 4. A Critical Hit rolls the die twice and doubles no
+modifier. The ordinary `damage` choice stays, so the normal damage is always a
+choice. Martial Arts needs no armor and no Shield (the capability is withheld
+otherwise) and refuses while a weapon is equipped, because no record states
+whether an equipped weapon is a Monk weapon. Dexterity in place of Strength and
+the Bonus Action strike are not implemented.
+
+`srd521.MonkWeapon` says which weapons count: a Simple melee weapon, or a
+Martial melee weapon with the Light property. `srd521.MartialArtsWeaponDie`
+picks the die of one weapon attack. A two-handed Spear keeps its d8 when the
+Monk chooses not to use Martial Arts, and takes the Monk's d6 when it does. No
+player attack in Edda uses a Monk weapon yet (the only weapon attack is the
+Longsword, which is neither), so that rule has unit tests only.
+
+## Empowered Strikes (#803)
+
+From Monk level 6, each Unarmed Strike that deals damage may deal Force damage
+instead of its normal type. It replaces the type and adds no damage: the choices
+`damage-force` and `martial-arts-force` deal the same amount as `damage` and
+`martial-arts`. It never changes a weapon's damage.
+
+## Self-Restoration (#809)
+
+From Monk level 10, as the Monk's own turn ends, the Monk may remove one of
+Charmed, Frightened or Poisoned from itself. The end-turn action takes the
+condition as its entry (`combat-end-turn` with `entry_id` `poisoned`); a plain end
+of turn removes nothing. It removes every instance of that one condition, as any
+removal of a condition does, and nothing else, and never affects another
+creature. An Exhaustion condition is not touched.
+
+The food and drink exemption is `srd521.ForgoingFoodAndDrinkCausesExhaustion`.
+It is false for a Monk with the feature and true otherwise. Edda has no hunger,
+thirst or Exhaustion, so nothing asks it yet; a future consumer must, and the
+exemption must neither remove Exhaustion nor stop another cause of it.
+
 ## Web and TUI
 
-The web action menu offers the four Unarmed Strike choices, Slow Fall and, for a
-waiting hit, Deflect Attacks or decline. The TUI has no encounter actions, so
-only Slow Fall is playable there: `/fall slow-fall`, then `/confirm-fall`.
+The web action menu offers the four Unarmed Strike choices, Martial Arts and
+Force choices the sheet has, Slow Fall, Self-Restoration entries of End turn and,
+for a waiting hit, Deflect Attacks or decline. The TUI has no encounter actions, so
+only Slow Fall is playable there: `/fall slow-fall`, then `/confirm-fall`. Martial
+Arts, Empowered Strikes and Self-Restoration are web only.
 
 ## Not covered
 

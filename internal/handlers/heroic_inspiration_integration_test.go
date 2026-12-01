@@ -26,7 +26,9 @@ func (f *featureTable) giveHeroic() {
 func TestIntegrationHeroicInspirationRerollsTheJustRolledD20(t *testing.T) {
 	f := newFeatureTable(t, "barbarian2")
 	wisdom := game.ActionIntent{Kind: srd521.AbilityCheck, Ability: "wisdom"}
-	heroic := func(choice string) game.ActionIntent { return game.ActionIntent{Kind: srd521.HeroicInspiration, EntryID: choice} }
+	heroic := func(choice string) game.ActionIntent {
+		return game.ActionIntent{Kind: srd521.HeroicInspiration, EntryID: choice}
+	}
 
 	// Without Heroic Inspiration a roll opens no window and the action is closed.
 	f.roll(f.request(f.previewIntent(wisdom), uuid.Nil), 12)
@@ -67,7 +69,9 @@ func TestIntegrationHeroicInspirationEndsWithTheNextActionOrADecline(t *testing.
 	f := newFeatureTable(t, "barbarian2")
 	f.giveHeroic()
 	wisdom := game.ActionIntent{Kind: srd521.AbilityCheck, Ability: "wisdom"}
-	heroic := func(choice string) game.ActionIntent { return game.ActionIntent{Kind: srd521.HeroicInspiration, EntryID: choice} }
+	heroic := func(choice string) game.ActionIntent {
+		return game.ActionIntent{Kind: srd521.HeroicInspiration, EntryID: choice}
+	}
 
 	// Another confirmed roll replaces the window, and the earlier die is gone.
 	f.roll(f.request(f.previewIntent(wisdom), uuid.Nil), 9)
