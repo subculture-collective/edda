@@ -41,7 +41,7 @@ func newFeatureTable(t *testing.T, fixture string) *featureTable {
 	f := &featureTable{spatialFixture: newSpatialFixture(t), faces: &fallFaces{}}
 	stats, err := os.ReadFile("../rules/srd521/testdata/" + fixture + "_features.json")
 	f.must(err)
-	vitals := map[string]struct{ level, hp, xp int }{"barbarian2": {2, 23, 300}, "barbarian7": {7, 68, 23000}, "monk7": {7, 52, 23000}}[fixture]
+	vitals := map[string]struct{ level, hp, xp int }{"barbarian2": {2, 23, 300}, "barbarian7": {7, 68, 23000}, "monk7": {7, 52, 23000}, "barbarian18": {18, 185, 265000}}[fixture]
 	f.exec(`UPDATE player_characters SET stats=$2::jsonb||'{"custom":{"keep":7}}'::jsonb,hp=$3,max_hp=$3,level=$4,experience=$5 WHERE id=$1`, f.actor, string(stats), vitals.hp, vitals.level, vitals.xp)
 	return f
 }

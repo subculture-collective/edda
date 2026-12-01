@@ -132,4 +132,64 @@ for (const width of [1440, 390]) {
     await expect(page.getByRole('region', { name: 'Encounter turns' }).last()).toContainText('Brann rolled Initiative with Advantage (Feral Instinct): d20 3 and 18, kept 18.');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
+
+  test(`enters a Rage and takes a Short Rest at ${width}px`, async ({ page, game }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const confirmed: Record<string, unknown>[] = [];
+    const rage = { ...encounter, rage_ended: undefined, budget: { ...encounter.budget, bonus_action: false }, actors: [{ ...encounter.actors[0], rage: { id: 'r1', start_round: 1, round: 1 } }, encounter.actors[1]] };
+    const sheet = { ...sheetFor('barbarian-2-features-isolated-fixture', 'rage', 'Rage'), resources: [{ id: 'hit-dice', label: 'Hit Dice (d12)', current: 2, maximum: 2, source_id: 'hit-dice' }, { id: 'rage', label: 'Rage', current: 2, maximum: 2, source_id: 'rage' }] };
+    await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: { ...character(), hp: 13, max_hp: 23, level: 2, rules_version: 'srd-5.2.1', sheet } }));
+    await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => {
+      const params = Object.fromEntries(new URL(route.request().url()).searchParams);
+      const { actor_id, ...intent } = params;
+      if (params.kind === 'combat-rage') {
+        expect(params).toEqual({ actor_id: 'hero', kind: 'combat-rage' });
+        return route.fulfill({ json: { ...base, intent: { actor_id, ...intent }, expected_revision: 'rage-fixture', cost_status: 'fixture-only', costs: [{ resource_id: 'bonus-action', amount: 1 }, { resource_id: 'rage', amount: 1 }], options: ['Enter a Rage with a Bonus Action and spend 1 of 2 Rage uses. It lasts until the end of your next turn (round 2).'], encounter } });
+      }
+      expect(params).toEqual({ actor_id: 'hero', kind: 'rest-short', entry_id: 'hit-dice-2' });
+      return route.fulfill({ json: { ...base, intent: { actor_id, ...intent }, expected_revision: 'rest-fixture', cost_status: 'fixture-only', costs: [{ resource_id: 'hit-dice', amount: 2 }], options: ['Spend up to 2 d12 Hit Dice one at a time.'] } });
+    });
+    await page.route('**/api/v1/campaigns/alpha/action?*', route => route.fulfill({ json: null }));
+    await page.route('**/api/v1/campaigns/alpha/action/confirm', route => {
+      const request = route.request().postDataJSON();
+      confirmed.push(request.intent);
+      // The client sends no die, use count or round.
+      expect(Object.keys(request).sort()).toEqual(['action_id', 'expected_revision', 'intent']);
+      const narrative = request.intent.kind === 'combat-rage' ? 'Rage entered with a Bonus Action: 1 of 2 Rage uses remain.' : 'Completed one-hour Short Rest; spent 2 of 2 chosen d12 Hit Dice.';
+      return route.fulfill({ json: { action_id: request.action_id, turn_number: 4, narrative, combat_active: false, state_changes: [], resolution_events: [] } });
+    });
+    await signIn(page); await page.goto('/play/alpha');
+    await page.getByRole('tab', { name: 'Character', exact: true }).click();
+    await expect(page.getByText('A Barbarian’s Rage can be entered and extended', { exact: false })).toBeVisible();
+    const actions = page.getByLabel('Character action');
+    await expect(actions.locator('optgroup[label="Class features"] option')).toHaveText(['Rage: enter or extend (Bonus Action)', 'Short Rest (one hour; no Hit Dice)', 'Short Rest (one hour; spend up to 1 Hit Die)', 'Short Rest (one hour; spend up to 2 Hit Dice)']);
+    const preview = () => page.getByRole('button', { name: 'Preview action', exact: true }).click();
+    const confirmButton = page.getByRole('button', { name: 'Confirm action', exact: true });
+    await actions.selectOption('combat-rage');
+    await preview();
+    await expect(page.getByText('spend 1 of 2 Rage uses', { exact: false })).toBeVisible();
+    // Cancelling the preview writes nothing.
+    await actions.selectOption('');
+    await expect(confirmButton).toHaveCount(0);
+    expect(confirmed).toEqual([]); expect(game.actions).toEqual([]);
+    await actions.selectOption('combat-rage');
+    await preview();
+    await confirmButton.click();
+    await expect(page.getByRole('region', { name: 'Saved action result' })).toContainText('1 of 2 Rage uses remain');
+
+    // A later preview shows the active Rage in the encounter summary.
+    await page.unroute('**/api/v1/campaigns/alpha/character/action-preview?*');
+    await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => route.fulfill({ json: { ...base, intent: { actor_id: 'hero', kind: 'combat-end-turn' }, expected_revision: 'turn-fixture', cost_status: 'encounter', options: ['End turn.'], encounter: rage } }));
+    await actions.selectOption('combat-end-turn');
+    await preview();
+    await expect(page.getByRole('region', { name: 'Encounter turns' }).last()).toContainText('Brann is raging until the end of their turn in round 2.');
+    await page.unroute('**/api/v1/campaigns/alpha/character/action-preview?*');
+    await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => route.fulfill({ json: { ...base, intent: { actor_id: 'hero', kind: 'rest-short', entry_id: 'hit-dice-2' }, expected_revision: 'rest-fixture', cost_status: 'fixture-only', costs: [{ resource_id: 'hit-dice', amount: 2 }], options: ['Spend up to 2 d12 Hit Dice one at a time.'] } }));
+    await actions.selectOption('rest-short:hit-dice-2');
+    await preview();
+    await confirmButton.click();
+    await expect(page.getByRole('region', { name: 'Saved action result' })).toContainText('spent 2 of 2 chosen d12 Hit Dice');
+    expect(confirmed).toEqual([{ actor_id: 'hero', kind: 'combat-rage' }, { actor_id: 'hero', kind: 'rest-short', entry_id: 'hit-dice-2' }]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
 }

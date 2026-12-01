@@ -316,6 +316,10 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 				support = "supported on /saving-throw; roll other Dexterity saves in the web client"
 			case capability.ID == srd521.FeatureEvasion && srd521.IsClassFeatureFixture(sheet):
 				support = "supported on /saving-throw"
+			case capability.ID == srd521.FeatureRage && srd521.IsClassFeatureFixture(sheet):
+				support = "entry, extension and ending only, in web client encounters"
+			case capability.ID == srd521.FeatureIndomitableMight && srd521.IsClassFeatureFixture(sheet):
+				support = "supported on Strength checks and saves"
 			case capability.ID == "tactical-mind":
 				support = "saved failed-check window only"
 			case capability.Playable:

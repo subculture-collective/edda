@@ -18,6 +18,9 @@ const (
 	EncounterStand    = "combat-stand"
 	EncounterDodge    = "combat-dodge"
 	EncounterEscape   = "combat-escape"
+	// EncounterRage enters or extends the isolated Barbarian's Rage with a
+	// Bonus Action.
+	EncounterRage = "combat-rage"
 )
 
 // Labels for the Disadvantage the Dodge action gives an attack, and its source.
@@ -45,6 +48,8 @@ type EncounterActor struct {
 	// Size is the creature's declared size, read when it drags a creature it
 	// grapples. Empty means unknown.
 	Size string `json:"size,omitempty"`
+	// Rage is the player's active Rage.
+	Rage *srd521.RageState `json:"rage,omitempty"`
 	// Conditions holds the actor's Prone, Incapacitated and Unconscious state
 	// and its source-bound condition instances, under the same JSON keys as
 	// stats.srd521_conditions. Standing from Prone costs half its speed.
@@ -101,6 +106,8 @@ type Encounter struct {
 	// attack roll. Its first attack roll consumes it; otherwise it ends at the
 	// start of the player's next turn.
 	Sapped *uuid.UUID `json:"sapped,omitempty"`
+	// RageEnded says why the player's last Rage ended.
+	RageEnded string `json:"rage_ended,omitempty"`
 
 	// clock and clockRound are set by SetClock and never saved.
 	clock, clockRound int
@@ -171,7 +178,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterDodge {
 			e.Active().Dodging = true
 		}
-	case srd521.ConsumableUse:
+	case srd521.ConsumableUse, EncounterRage:
 		if !e.Budget.BonusAction {
 			return fmt.Errorf("bonus action already spent")
 		}
@@ -267,6 +274,13 @@ func (e *Encounter) Advance() {
 		return
 	}
 	e.markDue()
+	if a := e.Active(); a.Player && a.Rage.EndsAfterTurn(e.Round) {
+		reason := "it was not extended on your turn"
+		if e.Round >= a.Rage.LastRound() {
+			reason = "it reached 10 minutes"
+		}
+		e.EndRage(reason)
+	}
 	e.Turn++
 	if e.Turn == len(e.Actors) {
 		e.Turn = 0
@@ -282,6 +296,36 @@ func (e *Encounter) Advance() {
 	if e.Active().Player && e.Reaction != nil {
 		e.Reaction.Available = true
 	}
+	e.CheckRage()
+}
+
+// StartRage saves the player's new Rage.
+func (e *Encounter) StartRage(r *srd521.RageState) {
+	e.player().Rage = r
+	e.RageEnded = ""
+}
+
+// EndRage ends the player's Rage, if any, and records why.
+func (e *Encounter) EndRage(reason string) {
+	if p := e.player(); p != nil && p.Rage != nil {
+		p.Rage = nil
+		e.RageEnded = reason
+	}
+}
+
+// CheckRage ends the Rage of an Incapacitated player.
+func (e *Encounter) CheckRage() {
+	if p := e.player(); p != nil && p.Rage != nil && p.IsIncapacitated() {
+		e.EndRage("you have the Incapacitated condition")
+	}
+}
+
+// PlayerRage is the player's active Rage, or nil.
+func (e *Encounter) PlayerRage() *srd521.RageState {
+	if p := e.player(); p != nil {
+		return p.Rage
+	}
+	return nil
 }
 
 // ResetBudget gives the active actor a fresh turn budget. A player who

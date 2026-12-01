@@ -18,9 +18,10 @@ type featureBuild struct {
 }
 
 var featureVitals = map[string]struct{ level, hp, xp int }{
-	"barbarian2": {2, 23, 300},
-	"barbarian7": {7, 68, 23000},
-	"monk7":      {7, 52, 23000},
+	"barbarian2":  {2, 23, 300},
+	"barbarian7":  {7, 68, 23000},
+	"monk7":       {7, 52, 23000},
+	"barbarian18": {18, 185, 265000},
 }
 
 func newFeatureBuild(t *testing.T, name string) *featureBuild {
@@ -72,11 +73,12 @@ func TestClassFeatureFixturesProjectOnlyTheirLevelFeatures(t *testing.T) {
 		dexterity, other string
 		saves            map[string]int
 		features         []string
-		hitDice          string
+		hitDice, rage    string
 	}{
-		"barbarian2": {scope: "barbarian-2-features-isolated-fixture", proficiency: 2, saves: map[string]int{"strength": 5, "constitution": 4, "dexterity": 2}, features: []string{FeatureDangerSense}, hitDice: "hit-dice:2/2:Hit Dice (d12)"},
-		"barbarian7": {scope: "barbarian-7-features-isolated-fixture", proficiency: 3, saves: map[string]int{"strength": 6, "constitution": 5, "dexterity": 2}, features: []string{FeatureDangerSense, FeatureFeralInstinct}, hitDice: "hit-dice:7/7:Hit Dice (d12)"},
-		"monk7":      {scope: "monk-7-features-isolated-fixture", proficiency: 3, saves: map[string]int{"strength": 3, "dexterity": 6, "constitution": 2}, features: []string{FeatureEvasion}, hitDice: "hit-dice:7/7:Hit Dice (d8)"},
+		"barbarian2":  {scope: "barbarian-2-features-isolated-fixture", proficiency: 2, saves: map[string]int{"strength": 5, "constitution": 4, "dexterity": 2}, features: []string{FeatureRage, FeatureDangerSense}, hitDice: "hit-dice:2/2:Hit Dice (d12)", rage: "rage:2/2:Rage"},
+		"barbarian7":  {scope: "barbarian-7-features-isolated-fixture", proficiency: 3, saves: map[string]int{"strength": 6, "constitution": 5, "dexterity": 2}, features: []string{FeatureRage, FeatureDangerSense, FeatureFeralInstinct}, hitDice: "hit-dice:7/7:Hit Dice (d12)", rage: "rage:4/4:Rage"},
+		"barbarian18": {scope: "barbarian-18-features-isolated-fixture", proficiency: 6, saves: map[string]int{"strength": 11, "constitution": 9, "dexterity": 2}, features: []string{FeatureRage, FeatureDangerSense, FeatureFeralInstinct, FeatureIndomitableMight}, hitDice: "hit-dice:18/18:Hit Dice (d12)", rage: "rage:6/6:Rage"},
+		"monk7":       {scope: "monk-7-features-isolated-fixture", proficiency: 3, saves: map[string]int{"strength": 3, "dexterity": 6, "constitution": 2}, features: []string{FeatureEvasion}, hitDice: "hit-dice:7/7:Hit Dice (d8)"},
 	} {
 		sheet := newFeatureBuild(t, name).sheet()
 		if sheet.Scope != want.scope || !IsClassFeatureFixture(sheet) || sheet.Proficiency.Value != want.proficiency || sheet.Spellcasting != nil {
@@ -94,8 +96,11 @@ func TestClassFeatureFixturesProjectOnlyTheirLevelFeatures(t *testing.T) {
 			}
 			features = append(features, c.ID)
 		}
-		r := sheet.Resources[0]
-		if !slices.Equal(features, want.features) || len(sheet.Resources) != 1 || fmt.Sprintf("%s:%d/%d:%s", r.ID, r.Current, r.Maximum, r.Label) != want.hitDice {
+		var resources []string
+		for _, r := range sheet.Resources {
+			resources = append(resources, fmt.Sprintf("%s:%d/%d:%s", r.ID, r.Current, r.Maximum, r.Label))
+		}
+		if !slices.Equal(features, want.features) || !slices.Equal(resources, slices.DeleteFunc([]string{want.hitDice, want.rage}, func(s string) bool { return s == "" })) {
 			t.Fatalf("%s features %v resources %+v", name, features, sheet.Resources)
 		}
 		// Armor Class is bound by the entitlement, never derived.
@@ -106,7 +111,7 @@ func TestClassFeatureFixturesProjectOnlyTheirLevelFeatures(t *testing.T) {
 }
 
 func TestClassFeatureFixtureNeedsItsExplicitEntitlement(t *testing.T) {
-	for _, name := range []string{"barbarian2", "barbarian7", "monk7"} {
+	for _, name := range []string{"barbarian2", "barbarian7", "barbarian18", "monk7"} {
 		for reason, mutate := range map[string]func(*featureBuild){
 			"not entitled":   func(f *featureBuild) { f.build.Features.Entitled = false },
 			"other profile":  func(f *featureBuild) { f.build.Features.Profile = "imported" },
@@ -128,6 +133,8 @@ func TestClassFeatureFixtureNeedsItsExplicitEntitlement(t *testing.T) {
 			"too little XP":  func(f *featureBuild) { f.xp = 299 },
 			"forged HP":      func(f *featureBuild) { f.hp++ },
 			"extra hit dice": func(f *featureBuild) { f.build.HitDice++ },
+			"forged rages":   func(f *featureBuild) { f.build.Features.RageSpent = 7 },
+			"negative rages": func(f *featureBuild) { f.build.Features.RageSpent = -1 },
 		} {
 			f := newFeatureBuild(t, name)
 			mutate(f)

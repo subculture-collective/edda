@@ -51,3 +51,9 @@ it('uses the server total and kept flags without recomputing dice or deciding th
   expect(screen.getByText('failure', { exact: true })).toBeVisible();
   expect(screen.getByText('d20: 15 (kept)')).toBeVisible();
 });
+
+it('shows the rolled total Indomitable Might replaced', () => {
+  const might: Receipt = { rules_version: 'srd-5.2.1', kind: 'saving-throw', ability: 'strength', mode: 'ordinary', dice: [{ sides: 20, value: 2, kept: true }], modifier: { value: 11, derivation: [] }, total: 20, indomitable_might: { rolled_total: 13, score: 20 }, outcome: 'unknown', source_ids: [] };
+  render(<CheckReceipt receipt={might} />);
+  expect(screen.getByText('Indomitable Might: your Strength score 20 replaced the rolled total 13.')).toBeInTheDocument();
+});

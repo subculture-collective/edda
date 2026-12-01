@@ -69,6 +69,8 @@ export interface CheckReceipt {
   advantage_from?: string[];
   disadvantage_from?: string[];
   automatic_failure?: string;
+  /** Indomitable Might: the Strength score replaced this rolled total. */
+  indomitable_might?: { rolled_total: number; score: number };
   outcome: 'unknown' | 'success' | 'failure';
   source_ids: string[];
 }
@@ -194,6 +196,10 @@ export interface EffectReceipt {
  time_before: number; time_after: number;
  slots_before: number; slots_after: number; hp_before: number; hp_after: number;
  hit_dice_before: number; hit_dice_after: number; healing_die?: number;
+ /** Hit Dice a Short Rest rolled, in order. */
+ healing_dice?: number[];
+ /** The one event a completed rest emits. */
+ recharge?: { event: string; action_id: string; completed_at: number };
  check?: CheckReceipt; source_ids: string[];
 }
 export interface SpellReceipt {
@@ -906,6 +912,8 @@ export interface InitiativeRoll {
 export interface Encounter {
  emanation?: Emanation;
  delayed?: DelayedDamage[];
+ /** Why the player's last Rage ended. */
+ rage_ended?: string;
  reaction?: { available: boolean; pending?: { id: string; target_id: string; weapon_id: string; space_revision: string } };
  npc_tactic?: string;
  space?: { distance_feet: number | null; line_of_sight: boolean | null; cover: string; revision: string };
@@ -913,7 +921,7 @@ export interface Encounter {
  status: 'active' | 'completed';
  round: number;
  turn: number;
- actors: { id: string; name: string; player: boolean; hp?: number; max_hp?: number; initiative: number; initiative_die: number; initiative_roll?: InitiativeRoll }[];
+ actors: { id: string; name: string; player: boolean; hp?: number; max_hp?: number; initiative: number; initiative_die: number; initiative_roll?: InitiativeRoll; rage?: { id: string; start_round: number; round: number } }[];
  budget: { surge_action?: boolean; surge_used?: boolean; spell_slot_spent?: boolean; action: boolean; bonus_action: boolean; movement: number; moved?: number };
 }
 

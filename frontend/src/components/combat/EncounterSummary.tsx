@@ -25,6 +25,8 @@ export function EncounterSummary({ encounter }: { readonly encounter: Encounter 
    {encounter.space && <p>Distance: {encounter.space.distance_feet === null ? 'needs clarification' : `${encounter.space.distance_feet} ft`} · Sight: {encounter.space.line_of_sight === null ? 'needs clarification' : encounter.space.line_of_sight ? 'clear' : 'blocked'} · Cover: {encounter.space.cover || 'needs clarification'}</p>}
    {encounter.delayed?.filter(event => event.status === 'pending').map(event => <p key={event.cast_id}>Pending Acid Arrow damage: end of {event.target}&apos;s turn in round {event.due_round}.</p>)}
    {encounter.emanation && <p className="wrap-break-word">Spirit Guardians: DC {encounter.emanation.save_dc} Wisdom · {encounter.emanation.damage_dice}d8 {encounter.emanation.damage_type} · Inside: {names(encounter, encounter.emanation.inside)} · Unaffected by choice: {names(encounter, encounter.emanation.unaffected_ids)}</p>}
+   {encounter.actors.filter(a => a.rage).map(a => <p key={a.id}>{a.name} is raging until the end of their turn in round {a.rage!.round + 1}.</p>)}
+   {encounter.rage_ended && <p>Rage ended: {encounter.rage_ended}.</p>}
    {encounter.reaction && <p>Reaction: {encounter.reaction.available ? 'available' : 'spent'}{encounter.reaction.pending ? ' · awaiting your choice before the foe leaves reach' : ''}</p>}
    {encounter.budget.surge_used && <p>Action Surge: {encounter.budget.surge_action ? 'one Action available (except Magic)' : 'extra Action spent'}</p>}
    {encounter.status === 'active' && <p>Action: {encounter.budget.action ? 'available' : 'spent'} · Bonus action: {encounter.budget.bonus_action ? 'available' : 'spent'} · Movement: {encounter.budget.movement} ft</p>}

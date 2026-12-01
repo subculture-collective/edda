@@ -49,8 +49,13 @@ type EffectReceipt struct {
 	HitDiceBefore     int            `json:"hit_dice_before"`
 	HitDiceAfter      int            `json:"hit_dice_after"`
 	HealingDie        int            `json:"healing_die,omitempty"`
-	Check             *CheckReceipt  `json:"check,omitempty"`
-	SourceIDs         []string       `json:"source_ids"`
+	// HealingDice are the Hit Dice a class feature fixture's Short Rest
+	// rolled, in order.
+	HealingDice []int `json:"healing_dice,omitempty"`
+	// Recharge is the one event a completed class feature fixture rest emits.
+	Recharge  *RechargeEvent `json:"recharge,omitempty"`
+	Check     *CheckReceipt  `json:"check,omitempty"`
+	SourceIDs []string       `json:"source_ids"`
 }
 
 func IsLifecycle(kind string) bool {
@@ -62,6 +67,12 @@ func IsLifecycle(kind string) bool {
 func Lifecycle(b *Build, sheet *CharacterSheet, kind, entry, actionID string, now int, dice Dice) (*EffectReceipt, error) {
 	if b != nil && b.Class == "fighter" {
 		return RestActionSurge(b, sheet, kind, entry, now)
+	}
+	if b != nil && b.Features != nil {
+		if kind != ShortRest {
+			return nil, fmt.Errorf("the class feature fixture supports only a Short Rest")
+		}
+		return FeatureShortRest(b, sheet, entry, actionID, now, dice)
 	}
 	if b == nil || b.Class != "cleric" || b.Casting == nil || sheet == nil || sheet.Spellcasting == nil || sheet.HP.Value <= 0 || now < 0 {
 		return nil, fmt.Errorf("conscious supported caster and campaign clock required")

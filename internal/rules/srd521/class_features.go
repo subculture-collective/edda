@@ -6,15 +6,19 @@ import (
 	"strings"
 )
 
-// The isolated class feature fixtures (SRD 5.2.1 PDF pp. 28-29 and 51;
-// adapted, see Attribution): an explicitly entitled level 2 or level 7
-// Barbarian and level 7 Monk. They exist to play Danger Sense, Feral Instinct
-// and Evasion. They grant no other class feature and no production class
+// The isolated class feature fixtures (SRD 5.2.1 PDF pp. 28-30 and 51;
+// adapted, see Attribution): an explicitly entitled level 2, 7 or 18
+// Barbarian and level 7 Monk. They exist to play Danger Sense, Feral Instinct,
+// Evasion, Rage's entry and ending, Indomitable Might and a Short Rest. They grant no other class feature and no production class
 // admission.
 const (
 	FeatureDangerSense   = "danger-sense"
 	FeatureFeralInstinct = "feral-instinct"
 	FeatureEvasion       = "evasion"
+	// FeatureRage is Rage's entry, extension and ending only (rage.go).
+	FeatureRage = "rage"
+	// FeatureIndomitableMight is the level 18 Barbarian feature.
+	FeatureIndomitableMight = "indomitable-might"
 
 	// FeatureFixtureProfile names the only stored builds that have them.
 	FeatureFixtureProfile = "class-features-isolated-v1"
@@ -30,6 +34,8 @@ type FeatureFixture struct {
 	Profile    string `json:"profile"`
 	Entitled   bool   `json:"isolated_entitlement"`
 	ArmorClass int    `json:"armor_class"`
+	// RageSpent counts the Barbarian's expended Rage uses.
+	RageSpent int `json:"rage_spent,omitempty"`
 }
 
 type fixtureFeature struct{ id, label, source string }
@@ -44,12 +50,15 @@ var (
 	dangerSense   = fixtureFeature{FeatureDangerSense, "Danger Sense", "barbarian/danger-sense"}
 	feralInstinct = fixtureFeature{FeatureFeralInstinct, "Feral Instinct", "barbarian/feral-instinct"}
 	evasion       = fixtureFeature{FeatureEvasion, "Evasion", "monk/evasion"}
+	rage          = fixtureFeature{FeatureRage, "Rage", "barbarian/rage"}
+	indomitable   = fixtureFeature{FeatureIndomitableMight, "Indomitable Might", "barbarian/indomitable-might"}
 )
 
 var featureFixtureLevels = map[string]map[int]featureFixtureLevel{
 	"barbarian": {
-		2: {12, 7, 2, 300, 900, []string{"strength", "constitution"}, []fixtureFeature{dangerSense}},
-		7: {12, 7, 3, 23000, 34000, []string{"strength", "constitution"}, []fixtureFeature{dangerSense, feralInstinct}},
+		2:  {12, 7, 2, 300, 900, []string{"strength", "constitution"}, []fixtureFeature{rage, dangerSense}},
+		7:  {12, 7, 3, 23000, 34000, []string{"strength", "constitution"}, []fixtureFeature{rage, dangerSense, feralInstinct}},
+		18: {12, 7, 6, 265000, 305000, []string{"strength", "constitution"}, []fixtureFeature{rage, dangerSense, feralInstinct, indomitable}},
 	},
 	"monk": {
 		7: {8, 5, 3, 23000, 34000, []string{"strength", "dexterity"}, []fixtureFeature{evasion}},
@@ -75,7 +84,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	f := b.Features
 	table, supported := featureFixtureLevels[b.Class][level]
 	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || f.ArmorClass < 10 || f.ArmorClass > 30 || b.Casting != nil || b.Wizard != nil || b.Advancement != nil || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || len(b.Expertise) != 0 {
-		return nil, fmt.Errorf("supported class feature projection: the entitled isolated level 2 or level 7 Barbarian or level 7 Monk fixture only")
+		return nil, fmt.Errorf("supported class feature projection: the entitled isolated level 2, 7 or 18 Barbarian or level 7 Monk fixture only")
 	}
 	label := featureClassLabels[b.Class]
 	sheet.Scope = fmt.Sprintf("%s-%d%s", b.Class, level, featureScopeSuffix)
@@ -85,7 +94,8 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	}
 	constitution := sheet.Abilities["constitution"].Modifier.Value
 	sheet.MaxHP = derived(term(label+" first-level Hit Die", table.hitDie, b.Class+"/core-traits"), term("constitution", constitution, "character/hit-points"), term(fmt.Sprintf("Levels 2 to %d (fixed %d + Constitution each)", level, table.fixedHP), (level-1)*max(1, table.fixedHP+constitution), "character/level-advancement"))
-	if maxHP != sheet.MaxHP.Value || hp < 0 || hp > maxHP || xp < table.xp || b.HitDice < 0 || b.HitDice > level {
+	rages := rageUses[b.Class][level]
+	if maxHP != sheet.MaxHP.Value || hp < 0 || hp > maxHP || xp < table.xp || b.HitDice < 0 || b.HitDice > level || f.RageSpent < 0 || f.RageSpent > rages {
 		return nil, fmt.Errorf("invalid class feature fixture vitals or resources")
 	}
 	sheet.HP = derived(term("Current hit points", hp, "character/hit-points"))
@@ -93,6 +103,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	sheet.Defenses["armor-class"] = derived(Term{Label: "Armor Class bound by the isolated fixture; Unarmored Defense is not derived", Value: f.ArmorClass, SourceID: IsolatedArmorClassSource})
 	sheet.Defenses["initiative"] = derived(term("dexterity", dexterity, "combat/initiative"))
 	sheet.Resources = []Resource{{"hit-dice", fmt.Sprintf("Hit Dice (d%d)", table.hitDie), b.HitDice, level, prefix + "character/hit-dice"}}
+	if rages > 0 {
+		sheet.Resources = append(sheet.Resources, Resource{FeatureRage, "Rage", rages - f.RageSpent, rages, rageSource})
+	}
 	sheet.Capabilities = []Capability{}
 	for _, feature := range table.features {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{feature.id, feature.label, prefix + feature.source, true})

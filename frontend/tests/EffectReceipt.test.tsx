@@ -21,3 +21,10 @@ it('shows a title-cased spell ID when the server sends no name', () => {
   expect(saved).toHaveTextContent('Previous effect: Shield of Faith (expires at');
   expect(saved).toHaveTextContent('Concentration: Detect Magic until');
 });
+
+it('lists the Hit Dice a Short Rest rolled and its completion', () => {
+  render(<EffectReceipt receipt={{ ...base, kind: 'rest-short', time_after: 32400, healing_dice: [5, 9], recharge: { event: 'short-rest-completed', action_id: 'a', completed_at: 32400 } }} />);
+  const saved = screen.getByRole('region', { name: 'Saved caster effect receipt' });
+  expect(saved).toHaveTextContent('Hit Dice rolled: 5, 9.');
+  expect(saved).toHaveTextContent('Rest completed at Day 1, 09:00:00; no feature use recovered.');
+});

@@ -78,9 +78,12 @@ type CheckReceipt struct {
 	// DisadvantageFrom names the conditions that gave this roll Disadvantage.
 	DisadvantageFrom []string `json:"disadvantage_from,omitempty"`
 	// AutomaticFailure names the condition that failed the check without a roll.
-	AutomaticFailure string   `json:"automatic_failure,omitempty"`
-	Outcome          string   `json:"outcome"`
-	SourceIDs        []string `json:"source_ids"`
+	AutomaticFailure string `json:"automatic_failure,omitempty"`
+	// IndomitableMight records a Strength total the Barbarian's Strength
+	// score replaced. Total is the score; the dice and modifier are kept.
+	IndomitableMight *ReplacedTotal `json:"indomitable_might,omitempty"`
+	Outcome          string         `json:"outcome"`
+	SourceIDs        []string       `json:"source_ids"`
 }
 
 // CheckResolution retains a private outcome for server adjudication. JSON
@@ -117,7 +120,17 @@ func (r CheckResolution) PlayerReceipt() CheckReceipt {
 		bless := *c.Bless
 		c.Bless = &bless
 	}
+	if c.IndomitableMight != nil {
+		might := *c.IndomitableMight
+		c.IndomitableMight = &might
+	}
 	return c
+}
+
+// ReplacedTotal is a rolled total and the score used in its place.
+type ReplacedTotal struct {
+	RolledTotal int `json:"rolled_total"`
+	Score       int `json:"score"`
 }
 
 // ResolveCheck rolls against the server projection. Skill checks use their
@@ -215,6 +228,14 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 		}
 	}
 	receipt.Total = receipt.Dice[kept].Value + modifier.Value + receipt.Bless.Bonus() + receipt.Guidance.Bonus()
+	// Indomitable Might (PDF p. 30): a Strength check or save total below the
+	// Strength score uses the score. Edda always takes it: it never lowers
+	// the total.
+	if score := sheet.Abilities["strength"].Score; check.Ability == "strength" && HasFeature(sheet, FeatureIndomitableMight) && receipt.Total < score {
+		receipt.IndomitableMight = &ReplacedTotal{RolledTotal: receipt.Total, Score: score}
+		receipt.Total = score
+		receipt.SourceIDs = append(receipt.SourceIDs, prefix+"barbarian/indomitable-might")
+	}
 	success := receipt.Total >= difficulty.Value
 	if difficulty.PlayerKnown {
 		dc := difficulty.Value

@@ -77,6 +77,8 @@ func ApplyConditionChange(ctx context.Context, tx pgx.Tx, campaignID, actorID uu
 	}
 	if actor != nil {
 		actor.Conditions = receipt.After
+		// Incapacitated ends a Rage at once.
+		encounter.CheckRage()
 		return receipt, nil
 	}
 	return receipt, saveConditions(ctx, tx, campaignID, actorID, receipt.After)
