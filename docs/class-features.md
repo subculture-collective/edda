@@ -1,9 +1,9 @@
 # Danger Sense, Feral Instinct and Evasion fixtures (#440, #448, #804)
 
 Edda plays three class features on isolated test characters: a level 2, 7 or
-18 Barbarian and a level 7 Monk. Rage, Indomitable Might and the Short Rest on
-the same fixtures are in [Barbarian Rage, rests and Indomitable
-Might](barbarian-rage-and-rest.md). This adds no class creation, advancement or
+18 Barbarian and a level 7 Monk. Rage, Reckless Attack, Instinctive Pounce,
+Indomitable Might and the rests on the same fixtures are in [Barbarian Rage,
+rests and Indomitable Might](barbarian-rage-and-rest.md). This adds no class creation, advancement or
 production eligibility, and no other Barbarian or Monk feature.
 
 ## Entry and authority
@@ -21,16 +21,16 @@ build with a `features` object:
 
 | Fixture | Features | File |
 |---|---|---|
-| Barbarian 2 | Danger Sense | [`barbarian2_features.json`](../internal/rules/srd521/testdata/barbarian2_features.json) |
-| Barbarian 7 | Danger Sense, Feral Instinct | [`barbarian7_features.json`](../internal/rules/srd521/testdata/barbarian7_features.json) |
-| Barbarian 18 | Danger Sense, Feral Instinct, Indomitable Might | [`barbarian18_features.json`](../internal/rules/srd521/testdata/barbarian18_features.json) |
+| Barbarian 2 | Danger Sense, Reckless Attack | [`barbarian2_features.json`](../internal/rules/srd521/testdata/barbarian2_features.json) |
+| Barbarian 7 | Danger Sense, Reckless Attack, Feral Instinct, Instinctive Pounce | [`barbarian7_features.json`](../internal/rules/srd521/testdata/barbarian7_features.json) |
+| Barbarian 18 | Danger Sense, Reckless Attack, Feral Instinct, Instinctive Pounce, Indomitable Might | [`barbarian18_features.json`](../internal/rules/srd521/testdata/barbarian18_features.json) |
 | Monk 7 | Evasion | [`monk7_features.json`](../internal/rules/srd521/testdata/monk7_features.json) |
 
 The sheet derives ability modifiers, proficiency, saving throws, skills and
 maximum HP. It lists Hit Dice and, for a Barbarian, Rage uses. Focus, Unarmored
-Defense, Fast Movement and Unarmored Movement are absent. The fixtures have no
-attack, Long Rest, equipment or advancement action. An encounter starts without
-a weapon.
+Defense, Fast Movement and Unarmored Movement are absent. Their only attack is
+the ordinary Unarmed Strike, and they have no equipment or advancement action.
+An encounter starts without a weapon.
 
 ## Danger Sense
 

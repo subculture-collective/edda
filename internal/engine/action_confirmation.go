@@ -372,12 +372,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrative = "Player turn ended."
 		}
 	} else if request.Intent.Kind == combat.EncounterRage {
-		rage, err := resolveRage(ctx, tx, campaignID, pc, sheet, encounter, request.ActionID)
+		rage, err := resolveRage(ctx, tx, campaignID, pc, sheet, encounter, request.ActionID, request.Intent.EntryID)
 		if err != nil {
 			return nil, err
 		}
 		receipt, tool, label = rage, "srd_encounter", "Rage"
 		narrative = fmt.Sprintf("Rage entered with a Bonus Action: %d of %d Rage uses remain. It lasts until the end of your next turn (round %d).", rage.UsesAfter, rage.UsesBefore, rage.LastsUntil)
+		if rage.PounceFeet > 0 {
+			narrative += fmt.Sprintf(" Instinctive Pounce: you moved %d feet toward your foe; the distance is now %d feet.", rage.PounceFeet, *encounter.Space.DistanceFeet)
+		}
 		if rage.Mode == "extend" {
 			narrative = fmt.Sprintf("Rage extended with a Bonus Action until the end of your next turn (round %d); no Rage use spent.", rage.LastsUntil)
 		}
@@ -418,6 +421,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		var conditionSources []string
 		if encounter != nil && encounter.Status == "active" {
 			if facts, conditionSources, err = encounter.PlayerAttack(); err != nil {
+				return nil, ErrActionRefresh
+			}
+			if err := encounter.PlayerAttackRoll(true, false); err != nil {
 				return nil, ErrActionRefresh
 			}
 		}
@@ -735,6 +741,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		narrative = effect.Reason
 		if effect.Recharge != nil {
 			narrative += fmt.Sprintf(" Time advanced %d seconds; HP %d to %d; Hit Dice %d to %d.", effect.TimeAfter-effect.TimeBefore, effect.HPBefore, effect.HPAfter, effect.HitDiceBefore, effect.HitDiceAfter)
+			if effect.Rage != nil {
+				narrative += fmt.Sprintf(" Rage uses %d to %d.", effect.Rage.Before, effect.Rage.After)
+			}
 		} else {
 			narrative += fmt.Sprintf(" Time advanced %d seconds; HP %d to %d; slots %d to %d; Hit Dice %d to %d.", effect.TimeAfter-effect.TimeBefore, effect.HPBefore, effect.HPAfter, effect.SlotsBefore, effect.SlotsAfter, effect.HitDiceBefore, effect.HitDiceAfter)
 		}

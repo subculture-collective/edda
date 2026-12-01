@@ -53,9 +53,16 @@ type EffectReceipt struct {
 	// rolled, in order.
 	HealingDice []int `json:"healing_dice,omitempty"`
 	// Recharge is the one event a completed class feature fixture rest emits.
-	Recharge  *RechargeEvent `json:"recharge,omitempty"`
-	Check     *CheckReceipt  `json:"check,omitempty"`
-	SourceIDs []string       `json:"source_ids"`
+	Recharge *RechargeEvent `json:"recharge,omitempty"`
+	// Rage is the Rage uses that event recovered.
+	Rage *UsesChange `json:"rage,omitempty"`
+	// Resumed counts the interruptions a Long Rest resumed after, one extra
+	// hour each. StoppedAfterHours is the hours an abandoned Long Rest lasted;
+	// it gave a Short Rest's benefits instead.
+	Resumed           int           `json:"resumed,omitempty"`
+	StoppedAfterHours int           `json:"stopped_after_hours,omitempty"`
+	Check             *CheckReceipt `json:"check,omitempty"`
+	SourceIDs         []string      `json:"source_ids"`
 }
 
 func IsLifecycle(kind string) bool {
@@ -69,10 +76,13 @@ func Lifecycle(b *Build, sheet *CharacterSheet, kind, entry, actionID string, no
 		return RestActionSurge(b, sheet, kind, entry, now)
 	}
 	if b != nil && b.Features != nil {
-		if kind != ShortRest {
-			return nil, fmt.Errorf("the class feature fixture supports only a Short Rest")
+		switch kind {
+		case ShortRest:
+			return FeatureShortRest(b, sheet, entry, actionID, now, dice)
+		case LongRest:
+			return FeatureLongRest(b, sheet, entry, actionID, now)
 		}
-		return FeatureShortRest(b, sheet, entry, actionID, now, dice)
+		return nil, fmt.Errorf("the class feature fixture supports only a Short or Long Rest")
 	}
 	if b == nil || b.Class != "cleric" || b.Casting == nil || sheet == nil || sheet.Spellcasting == nil || sheet.HP.Value <= 0 || now < 0 {
 		return nil, fmt.Errorf("conscious supported caster and campaign clock required")

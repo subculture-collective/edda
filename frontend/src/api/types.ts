@@ -200,6 +200,10 @@ export interface EffectReceipt {
  healing_dice?: number[];
  /** The one event a completed rest emits. */
  recharge?: { event: string; action_id: string; completed_at: number };
+ /** Rage uses the rest recovered. */
+ rage?: { before: number; after: number };
+ /** Interruptions a Long Rest resumed after, or the hours after which it stopped. */
+ resumed?: number; stopped_after_hours?: number;
  check?: CheckReceipt; source_ids: string[];
 }
 export interface SpellReceipt {
@@ -844,6 +848,8 @@ export interface AttackReceipt {
  outcome: string;
  damage_dice: number[];
  damage_modifier: number;
+ /** Rage Damage included in damage_modifier. */
+ rage_damage?: number;
  damage: number;
  damage_type: string;
  resistance?: ResistanceReceipt;
@@ -922,7 +928,7 @@ export interface Encounter {
  status: 'active' | 'completed';
  round: number;
  turn: number;
- actors: { id: string; name: string; player: boolean; hp?: number; max_hp?: number; initiative: number; initiative_die: number; initiative_roll?: InitiativeRoll; prone?: boolean; incapacitated?: boolean; unconscious?: boolean; instances?: { id: string; condition: string }[]; rage?: { id: string; start_round: number; round: number } }[];
+ actors: { id: string; name: string; player: boolean; hp?: number; max_hp?: number; initiative: number; initiative_die: number; initiative_roll?: InitiativeRoll; prone?: boolean; incapacitated?: boolean; unconscious?: boolean; instances?: { id: string; condition: string }[]; rage?: { id: string; start_round: number; round: number }; reckless?: boolean }[];
  budget: { attacks?: number; surge_action?: boolean; surge_used?: boolean; spell_slot_spent?: boolean; action: boolean; bonus_action: boolean; movement: number; moved?: number };
 }
 

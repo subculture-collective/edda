@@ -116,9 +116,10 @@ func TestFeatureShortRestSpendsHitDiceOneAtATime(t *testing.T) {
 		if r.Recharge == nil || *r.Recharge != (RechargeEvent{Event: RestCompleted, ActionID: "action-1", CompletedAt: 3700}) {
 			t.Errorf("%s: recharge %+v", tc.name, r.Recharge)
 		}
-		// The rest recovers no Rage use.
-		if f.build.Features.RageSpent != 0 {
-			t.Errorf("%s: Rage recovered", tc.name)
+		// Nothing was spent, so nothing is recovered.
+		_, rages := RageUses(sheet)
+		if f.build.Features.RageSpent != 0 || (rages == 0) != (r.Rage == nil) || (r.Rage != nil && *r.Rage != (UsesChange{Before: rages, After: rages})) {
+			t.Errorf("%s: Rage %+v", tc.name, r.Rage)
 		}
 	}
 	f := newFeatureBuild(t, "barbarian2")
@@ -132,7 +133,8 @@ func TestFeatureShortRestSpendsHitDiceOneAtATime(t *testing.T) {
 		"zero dice":       {ShortRest, "hit-dice-0", 23},
 		"padded entry":    {ShortRest, "hit-dice-01", 23},
 		"other entry":     {ShortRest, "hit-die", 23},
-		"long rest":       {LongRest, "", 23},
+		"long rest entry": {LongRest, "hit-dice-1", 23},
+		"long at 0 HP":    {LongRest, "", 0},
 		"at 0 HP":         {ShortRest, "", 0},
 		"wait one minute": {WaitMinute, "", 23},
 	} {

@@ -161,7 +161,7 @@ func GrapplingHands(encounter *combat.Encounter, player uuid.UUID) []string {
 
 // unarmedTargetReason says why the choice can't be made against target.
 func unarmedTargetReason(encounter *combat.Encounter, player uuid.UUID, target MartialTarget, option string) string {
-	if option == srd521.UnarmedDamage {
+	if srd521.UnarmedAttackRoll(option) {
 		return ""
 	}
 	actorSize, targetSize, err := target.Sizes()
@@ -223,11 +223,25 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	p.Modifier = nil
 	p.SourceIDs = []string{srd521.UnarmedSource}
 	switch intent.EntryID {
-	case srd521.UnarmedDamage:
+	case srd521.UnarmedDamage, srd521.UnarmedRecklessDamage:
 		modifier := srd521.UnarmedModifier(sheet)
 		p.Modifier = &modifier
 		p.Options = []string{fmt.Sprintf("Unarmed Strike, damage: an attack roll; a hit deals %d Bludgeoning damage (1 + Strength).", srd521.UnarmedDamageAmount(sheet))}
-		if p.Options, p.SourceIDs, err = withAttackConditions(encounter, p.Options, p.SourceIDs); err != nil {
+		if bonus := srd521.RageDamage(sheet); bonus > 0 && encounter.RageOf(pc.ID) != nil {
+			p.Options[0] = fmt.Sprintf("Unarmed Strike, damage: an attack roll; a hit deals %d Bludgeoning damage (1 + Strength + %d Rage Damage).", srd521.UnarmedDamageAmount(sheet)+bonus, bonus)
+			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/barbarian/rage")
+		}
+		attacker := encounter
+		if intent.EntryID == srd521.UnarmedRecklessDamage {
+			if reason := srd521.RecklessReason(sheet, encounter.Budget.AttackRolled); reason != "" {
+				return refuse(reason)
+			}
+			// The preview rolls what the declared Reckless Attack gives.
+			attacker = encounter.WithReckless()
+			p.Options = append(p.Options, "Reckless Attack: until your next turn starts, your attack rolls using Strength have Advantage, and attack rolls against you have Advantage.")
+			p.SourceIDs = append(p.SourceIDs, srd521.RecklessSource)
+		}
+		if p.Options, p.SourceIDs, err = withAttackConditions(attacker, p.Options, p.SourceIDs); err != nil {
 			return refuse(err.Error())
 		}
 	case srd521.UnarmedGrapple:

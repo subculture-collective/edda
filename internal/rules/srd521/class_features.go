@@ -9,8 +9,9 @@ import (
 // The isolated class feature fixtures (SRD 5.2.1 PDF pp. 28-30 and 51;
 // adapted, see Attribution): an explicitly entitled level 2, 7 or 18
 // Barbarian and level 7 Monk. They exist to play Danger Sense, Feral Instinct,
-// Evasion, Rage's entry and ending, Indomitable Might and a Short Rest. They grant no other class feature and no production class
-// admission.
+// Evasion, Rage, Reckless Attack, Instinctive Pounce, Indomitable Might and
+// the Short and Long Rests. They grant no other class feature and no
+// production class admission.
 const (
 	FeatureDangerSense   = "danger-sense"
 	FeatureFeralInstinct = "feral-instinct"
@@ -19,6 +20,10 @@ const (
 	FeatureRage = "rage"
 	// FeatureIndomitableMight is the level 18 Barbarian feature.
 	FeatureIndomitableMight = "indomitable-might"
+	// FeatureRecklessAttack is the level 2 Barbarian feature (reckless.go).
+	FeatureRecklessAttack = "reckless-attack"
+	// FeatureInstinctivePounce is the level 7 Barbarian feature (rage.go).
+	FeatureInstinctivePounce = "instinctive-pounce"
 
 	// FeatureFixtureProfile names the only stored builds that have them.
 	FeatureFixtureProfile = "class-features-isolated-v1"
@@ -36,6 +41,9 @@ type FeatureFixture struct {
 	ArmorClass int    `json:"armor_class"`
 	// RageSpent counts the Barbarian's expended Rage uses.
 	RageSpent int `json:"rage_spent,omitempty"`
+	// LastLongRest is the campaign second the last completed Long Rest
+	// finished.
+	LastLongRest *int `json:"last_long_rest,omitempty"`
 }
 
 type fixtureFeature struct{ id, label, source string }
@@ -52,13 +60,15 @@ var (
 	evasion       = fixtureFeature{FeatureEvasion, "Evasion", "monk/evasion"}
 	rage          = fixtureFeature{FeatureRage, "Rage", "barbarian/rage"}
 	indomitable   = fixtureFeature{FeatureIndomitableMight, "Indomitable Might", "barbarian/indomitable-might"}
+	reckless      = fixtureFeature{FeatureRecklessAttack, "Reckless Attack", "barbarian/reckless-attack"}
+	pounce        = fixtureFeature{FeatureInstinctivePounce, "Instinctive Pounce", "barbarian/instinctive-pounce"}
 )
 
 var featureFixtureLevels = map[string]map[int]featureFixtureLevel{
 	"barbarian": {
-		2:  {12, 7, 2, 300, 900, []string{"strength", "constitution"}, []fixtureFeature{rage, dangerSense}},
-		7:  {12, 7, 3, 23000, 34000, []string{"strength", "constitution"}, []fixtureFeature{rage, dangerSense, feralInstinct}},
-		18: {12, 7, 6, 265000, 305000, []string{"strength", "constitution"}, []fixtureFeature{rage, dangerSense, feralInstinct, indomitable}},
+		2:  {12, 7, 2, 300, 900, []string{"strength", "constitution"}, []fixtureFeature{rage, dangerSense, reckless}},
+		7:  {12, 7, 3, 23000, 34000, []string{"strength", "constitution"}, []fixtureFeature{rage, dangerSense, reckless, feralInstinct, pounce}},
+		18: {12, 7, 6, 265000, 305000, []string{"strength", "constitution"}, []fixtureFeature{rage, dangerSense, reckless, feralInstinct, pounce, indomitable}},
 	},
 	"monk": {
 		7: {8, 5, 3, 23000, 34000, []string{"strength", "dexterity"}, []fixtureFeature{evasion}},
@@ -103,6 +113,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	sheet.Defenses["armor-class"] = derived(Term{Label: "Armor Class bound by the isolated fixture; Unarmored Defense is not derived", Value: f.ArmorClass, SourceID: IsolatedArmorClassSource})
 	sheet.Defenses["initiative"] = derived(term("dexterity", dexterity, "combat/initiative"))
 	sheet.Resources = []Resource{{"hit-dice", fmt.Sprintf("Hit Dice (d%d)", table.hitDie), b.HitDice, level, prefix + "character/hit-dice"}}
+	sheet.RageDamage = rageDamage[b.Class][level]
 	if rages > 0 {
 		sheet.Resources = append(sheet.Resources, Resource{FeatureRage, "Rage", rages - f.RageSpent, rages, rageSource})
 	}

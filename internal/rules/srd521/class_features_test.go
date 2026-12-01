@@ -75,9 +75,9 @@ func TestClassFeatureFixturesProjectOnlyTheirLevelFeatures(t *testing.T) {
 		features         []string
 		hitDice, rage    string
 	}{
-		"barbarian2":  {scope: "barbarian-2-features-isolated-fixture", proficiency: 2, saves: map[string]int{"strength": 5, "constitution": 4, "dexterity": 2}, features: []string{FeatureRage, FeatureDangerSense}, hitDice: "hit-dice:2/2:Hit Dice (d12)", rage: "rage:2/2:Rage"},
-		"barbarian7":  {scope: "barbarian-7-features-isolated-fixture", proficiency: 3, saves: map[string]int{"strength": 6, "constitution": 5, "dexterity": 2}, features: []string{FeatureRage, FeatureDangerSense, FeatureFeralInstinct}, hitDice: "hit-dice:7/7:Hit Dice (d12)", rage: "rage:4/4:Rage"},
-		"barbarian18": {scope: "barbarian-18-features-isolated-fixture", proficiency: 6, saves: map[string]int{"strength": 11, "constitution": 9, "dexterity": 2}, features: []string{FeatureRage, FeatureDangerSense, FeatureFeralInstinct, FeatureIndomitableMight}, hitDice: "hit-dice:18/18:Hit Dice (d12)", rage: "rage:6/6:Rage"},
+		"barbarian2":  {scope: "barbarian-2-features-isolated-fixture", proficiency: 2, saves: map[string]int{"strength": 5, "constitution": 4, "dexterity": 2}, features: []string{FeatureRage, FeatureDangerSense, FeatureRecklessAttack}, hitDice: "hit-dice:2/2:Hit Dice (d12)", rage: "rage:2/2:Rage"},
+		"barbarian7":  {scope: "barbarian-7-features-isolated-fixture", proficiency: 3, saves: map[string]int{"strength": 6, "constitution": 5, "dexterity": 2}, features: []string{FeatureRage, FeatureDangerSense, FeatureRecklessAttack, FeatureFeralInstinct, FeatureInstinctivePounce}, hitDice: "hit-dice:7/7:Hit Dice (d12)", rage: "rage:4/4:Rage"},
+		"barbarian18": {scope: "barbarian-18-features-isolated-fixture", proficiency: 6, saves: map[string]int{"strength": 11, "constitution": 9, "dexterity": 2}, features: []string{FeatureRage, FeatureDangerSense, FeatureRecklessAttack, FeatureFeralInstinct, FeatureInstinctivePounce, FeatureIndomitableMight}, hitDice: "hit-dice:18/18:Hit Dice (d12)", rage: "rage:6/6:Rage"},
 		"monk7":       {scope: "monk-7-features-isolated-fixture", proficiency: 3, saves: map[string]int{"strength": 3, "dexterity": 6, "constitution": 2}, features: []string{FeatureEvasion}, hitDice: "hit-dice:7/7:Hit Dice (d8)"},
 	} {
 		sheet := newFeatureBuild(t, name).sheet()

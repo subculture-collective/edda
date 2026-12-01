@@ -285,6 +285,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		if c != nil {
 			last = c.LastLongRest
 		}
+		if f := envelope.Build.Features; f != nil {
+			last = f.LastLongRest
+		}
 		if intent.Kind == srd521.LongRest && last != nil && result.Clock-*last < 16*3600 {
 			p.Available = false
 			p.Reason = "Wait 16 hours after the previous Long Rest before starting another."
@@ -670,6 +673,10 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		p.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}
 		p.Options = []string{"Escape: the server rolls this check against the grappler's escape DC. On a success the grapple ends; either way the action is spent."}
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/grappled")
+		if intent.Skill == "athletics" && encounter.RageOf(pc.ID) != nil {
+			p.Options = append(p.Options, "Rage: Advantage on this Strength check.")
+			p.SourceIDs = append(p.SourceIDs, rageSource)
+		}
 
 	case srd521.EndConcentration, srd521.SpellCast, srd521.ConsumableUse:
 	case combat.EncounterMove, combat.EncounterDash, combat.EncounterDodge, combat.EncounterEndTurn, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline:

@@ -28,3 +28,8 @@ it('lists the Hit Dice a Short Rest rolled and its completion', () => {
   expect(saved).toHaveTextContent('Hit Dice rolled: 5, 9.');
   expect(saved).toHaveTextContent('Rest completed at Day 1, 09:00:00; no feature use recovered.');
 });
+
+it('shows the Rage uses a rest recovered', () => {
+  render(<EffectReceipt receipt={{ ...base, kind: 'rest-long', time_after: 32400, recharge: { event: 'long-rest-completed', action_id: 'a', completed_at: 32400 }, rage: { before: 1, after: 4 } }} />);
+  expect(screen.getByRole('region', { name: 'Saved caster effect receipt' })).toHaveTextContent('Rest completed at Day 1, 09:00:00; Rage uses 1 → 4.');
+});

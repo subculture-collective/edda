@@ -35,7 +35,14 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 	}
 	option := request.Intent.EntryID
 	r := &srd521.UnarmedReceipt{RulesVersion: "srd-5.2.1", Kind: "unarmed-strike", Option: option, TargetID: target.ID.String(), Target: target.Name, SourceIDs: []string{srd521.UnarmedSource}}
-	if option == srd521.UnarmedDamage {
+	raging := encounter.RageOf(pc.ID) != nil
+	if err := encounter.PlayerAttackRoll(srd521.UnarmedAttackRoll(option), option == srd521.UnarmedRecklessDamage); err != nil {
+		return nil, ErrActionRefresh
+	}
+	if srd521.UnarmedAttackRoll(option) {
+		if option == srd521.UnarmedRecklessDamage && srd521.RecklessReason(sheet, false) != "" {
+			return nil, ErrActionRefresh
+		}
 		ac, err := targetArmorClass(ctx, tx, campaignID, target, prepared.Clock)
 		if err != nil {
 			return nil, err
@@ -52,6 +59,9 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			return nil, err
 		}
 		attack.SourceIDs = append(attack.SourceIDs, conditionSources...)
+		if raging {
+			srd521.ApplyRageDamage(sheet, attack)
+		}
 		attack.TargetID, attack.Target = r.TargetID, r.Target
 		hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, encounter)
 		if err != nil {
@@ -61,6 +71,12 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		r.Attack, r.Applied = attack, attack.Outcome != "miss"
 		r.SourceIDs = attack.SourceIDs
 		r.Effect = fmt.Sprintf("Unarmed Strike against %s: %s (total %d), %d bludgeoning damage.", target.Name, attack.Outcome, attack.Total, attack.Damage)
+		if attack.RageDamage > 0 {
+			r.Effect += fmt.Sprintf(" It includes %d Rage Damage.", attack.RageDamage)
+		}
+		if option == srd521.UnarmedRecklessDamage {
+			r.Effect += " You attack recklessly: until your next turn starts, your Strength attack rolls and attack rolls against you have Advantage."
+		}
 		if note := attack.RollNote(); note != "" {
 			r.Effect += " " + note
 		}

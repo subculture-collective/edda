@@ -30,7 +30,7 @@ func resolveEscape(encounter *combat.Encounter, sheet *srd521.CharacterSheet, sk
 	}
 	actor := encounter.Active()
 	conditions := actor.Conditions.Clone()
-	resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: ability, Skill: skill, Conditions: &conditions, Roller: actor.ID.String(), Sees: encounter.Sees}, srd521.Difficulty{Value: grapple.EscapeDC, OutcomeKnown: true}, dice)
+	resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: ability, Skill: skill, Conditions: &conditions, Roller: actor.ID.String(), Sees: encounter.Sees, Raging: encounter.RageOf(actor.ID) != nil}, srd521.Difficulty{Value: grapple.EscapeDC, OutcomeKnown: true}, dice)
 	if err != nil {
 		return nil, ErrActionRefresh
 	}

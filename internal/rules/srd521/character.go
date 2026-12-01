@@ -89,6 +89,8 @@ type CharacterSheet struct {
 	// Speed is the walking Speed in feet, set only by a build whose Speed Edda
 	// derives; without it an encounter uses 30 feet.
 	Speed *Value `json:"speed,omitempty"`
+	// RageDamage is the isolated Barbarian's Rage Damage.
+	RageDamage int `json:"rage_damage,omitempty"`
 	// MonkLevel is the class level of the isolated Monk fixture.
 	MonkLevel int `json:"monk_level,omitempty"`
 	// UntrainedArmor says why Strength and Dexterity tests are unavailable.

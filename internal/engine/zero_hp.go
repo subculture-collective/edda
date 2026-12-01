@@ -126,6 +126,9 @@ func applyPlayerDamage(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.
 		if aura != nil {
 			resistances = append(resistances, srd521.AuraOfLifeResistance(aura.CastID))
 		}
+		if rage := encounter.RageOf(actorID); rage != nil {
+			resistances = append(resistances, srd521.RageResistances(rage.ID)...)
+		}
 	}
 	damage, resisted, err := srd521.ApplyResistance(resistances, part)
 	if err != nil {

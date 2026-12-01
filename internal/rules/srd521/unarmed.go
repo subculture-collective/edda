@@ -20,7 +20,13 @@ const (
 )
 
 // UnarmedOptions lists the choices in the order a preview names them.
-var UnarmedOptions = []string{UnarmedDamage, UnarmedGrapple, UnarmedShovePush, UnarmedShoveProne}
+// UnarmedRecklessDamage is offered only to a Barbarian with Reckless Attack.
+var UnarmedOptions = []string{UnarmedDamage, UnarmedRecklessDamage, UnarmedGrapple, UnarmedShovePush, UnarmedShoveProne}
+
+// UnarmedAttackRoll reports an option that makes an attack roll.
+func UnarmedAttackRoll(option string) bool {
+	return option == UnarmedDamage || option == UnarmedRecklessDamage
+}
 
 // UnarmedModifier is the attack bonus: Strength plus the Proficiency Bonus.
 // Every creature is proficient with its Unarmed Strike.
