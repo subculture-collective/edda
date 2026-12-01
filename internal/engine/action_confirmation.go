@@ -144,6 +144,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if prepared.HealingTarget(request.TargetID) == nil {
 			return nil, ErrActionRefresh
 		}
+	} else if request.Intent.Kind == srd521.BardicInspirationGive {
+		// The recipient is a prepared creature of the player, never the Bard.
+		if prepared.InspirationTarget(request.TargetID) == nil {
+			return nil, ErrActionRefresh
+		}
 	} else if request.Intent.Kind == srd521.TravelHour {
 		if prepared.TravelOption(request.TargetID) == nil {
 			return nil, ErrActionRefresh
@@ -186,6 +191,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	// reroll immediately.
 	var heroicCheck *srd521.CheckReceipt
 	var receipt any
+	// superior is Superior Inspiration's recovery on this Initiative roll.
+	var superior *srd521.SuperiorInspirationReceipt
 	tool := "srd_check"
 	narrative := ""
 	encounter := prepared.Encounter
@@ -193,7 +200,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	var freedInstance *srd521.ConditionInstance
 	// A Counterspell decision spends nothing new: the casting time was spent
 	// when the attempt started.
-	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != srd521.EndConcentration && !srd521.IsCounterspell(request.Intent.Kind) {
+	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != srd521.EndConcentration && !srd521.IsCounterspell(request.Intent.Kind) {
 		var spendErr error
 		if request.Intent.Kind == srd521.SpellCast {
 			spendErr = prepared.SpendCast(encounter, pc.ID, request.Intent)
@@ -274,6 +281,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, err
 			}
 		}
+		// Rolling Initiative is the event Superior Inspiration answers.
+		if superior, err = resolveSuperiorInspiration(ctx, tx, campaignID, pc, sheet); err != nil {
+			return nil, err
+		}
 		startedActive = true
 		encounter.Bandit = target.Bandit
 		encounter.Beast = target.Beast
@@ -287,6 +298,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		label = "Initiative"
 		tool = "srd_encounter"
 		narrative = "Initiative rolled for the two-actor encounter." + initiativeNote(encounter)
+		if superior != nil && superior.Regained > 0 {
+			narrative += fmt.Sprintf(" Superior Inspiration: %d Bardic Inspiration %s regained (%d now).", superior.Regained, map[bool]string{true: "use", false: "uses"}[superior.Regained == 1], superior.UsesAfter)
+		}
 	} else if request.Intent.Kind == combat.EncounterStand && !startedActive {
 		standing := game.ReadConditions(pc.Stats)
 		if !standing.Prone {
@@ -432,6 +446,20 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = wind, "srd_encounter", "Second Wind"
 		narrative = fmt.Sprintf("Second Wind with a Bonus Action: rolled %d + %d, regained %d HP (%d to %d). %d Second Wind uses remain.", wind.Die, wind.FighterLevel, wind.Healing, wind.HPBefore, wind.HPAfter, wind.UsesAfter)
+	} else if request.Intent.Kind == srd521.BardicInspirationGive {
+		given, err := resolveBardicInspiration(ctx, tx, campaignID, pc, sheet, prepared, request.TargetID)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = given, "srd_encounter", "Bardic Inspiration"
+		narrative = fmt.Sprintf("Bardic Inspiration with a Bonus Action: %s holds a d%d for one hour, until campaign second %d. %d Bardic Inspiration uses remain.", given.Target, given.Die, given.ExpiresAt, given.UsesAfter)
+	} else if request.Intent.Kind == srd521.FontOfInspirationUse {
+		font, err := resolveFontOfInspiration(ctx, tx, campaignID, pc, sheet, request.Intent.SlotLevel)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = font, "srd_encounter", "Font of Inspiration"
+		narrative = fmt.Sprintf("Font of Inspiration, no action: a level %d spell slot expended (%d left) and a Bardic Inspiration use regained (%d now). It is not a spell, so no cast is counted.", font.SlotLevel, font.SlotsAfter, font.UsesAfter)
 	} else if request.Intent.Kind == srd521.ActionSurge {
 		var envelope struct {
 			Build srd521.Build `json:"srd521"`
@@ -556,10 +584,47 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		encounter.Reaction.Pending = nil
 		receipt, tool, label = deflect, "srd_encounter", "Deflect Attacks"
 		narrative = fmt.Sprintf("Deflect Attacks: d10 %d %+d (Dexterity) %+d (Monk level) = %d; the damage drops from %d to %d. One reaction spent.", deflect.Die, deflect.Dexterity, deflect.MonkLevel, deflect.Reduction, deflect.DamageBefore, deflect.DamageAfter)
+	} else if request.Intent.Kind == combat.EncounterCuttingWords {
+		if encounter == nil || !encounter.CuttingWordsPending() || encounter.SpendCuttingWords() != nil {
+			return nil, ErrActionRefresh
+		}
+		pendingHit := encounter.Reaction.Pending.CuttingWords
+		build, err := bardBuild(pc)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		words, err := srd521.ResolveCuttingWords(build, sheet, pendingHit.Attack, pendingHit.ArmorClass, request.Intent.EntryID, dice)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,inspiration_spent}',to_jsonb($1::int)),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, build.Features.InspirationSpent, pc.ID, campaignID); err != nil {
+			return nil, err
+		}
+		// A hit turned into a miss knocks nothing Prone.
+		if pendingHit.Attack.Outcome == "miss" && pendingHit.Attack.Condition == "prone-applied" {
+			pendingHit.Attack.Condition = ""
+			for i := range encounter.Actors {
+				if encounter.Actors[i].Player {
+					encounter.Actors[i].Prone = false
+				}
+			}
+		}
+		resume = &npcResume{attack: pendingHit.Attack, index: pendingHit.Index}
+		encounter.Reaction.Pending = nil
+		receipt, tool, label = words, "srd_encounter", "Cutting Words"
+		narrative = fmt.Sprintf("Cutting Words: d%d rolled %d; the %s drops from %d to %d. One reaction and one Bardic Inspiration use spent (%d remain).", words.DieSides, words.Die, words.Roll, words.Before, words.After, words.UsesAfter)
+		if words.Roll == srd521.CuttingWordsAttack && words.OutcomeBefore != words.OutcomeAfter {
+			narrative += " The attack misses."
+		}
 	} else if request.Intent.Kind == combat.EncounterDecline {
 		tool = "srd_encounter"
 		label = "Decline reaction"
-		if encounter.DeflectPending() {
+		if encounter.CuttingWordsPending() {
+			pendingHit := encounter.Reaction.Pending.CuttingWords
+			resume = &npcResume{attack: pendingHit.Attack, index: pendingHit.Index}
+			encounter.Reaction.Pending = nil
+			narrative = "Cutting Words declined. No reaction spent; the waiting hit resolves."
+		} else if encounter.DeflectPending() {
 			pendingHit := encounter.Reaction.Pending.Deflect
 			resume = &npcResume{attack: pendingHit.Attack, index: pendingHit.Index}
 			encounter.Reaction.Pending = nil
@@ -997,10 +1062,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 	}
 	payload := map[string]any{"receipt": receipt}
+	if superior != nil {
+		payload["superior_inspiration"] = superior
+	}
 	if prepared.Sight != nil {
 		payload["sight"] = prepared.Sight
 	}
-	if request.Intent.Kind == combat.EncounterReact || request.Intent.Kind == combat.EncounterDeflect {
+	if request.Intent.Kind == combat.EncounterReact || request.Intent.Kind == combat.EncounterDeflect || request.Intent.Kind == combat.EncounterCuttingWords {
 		payload["reaction_cost"] = 1
 	}
 	if request.Intent.Kind == combat.EncounterDecline {
@@ -1152,6 +1220,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if encounter.DeflectPending() {
 			a := encounter.Reaction.Pending.Deflect.Attack
 			narrative += fmt.Sprintf(" %s: %s (d20 %d + %d = %d), %d %s damage is waiting. Use Deflect Attacks or decline it; no damage has been applied and no reaction spent.", a.Weapon, a.Outcome, a.Die, a.Modifier.Value, a.Total, a.Damage, a.DamageType)
+		} else if encounter.CuttingWordsPending() {
+			a := encounter.Reaction.Pending.CuttingWords.Attack
+			narrative += fmt.Sprintf(" %s: %s (d20 %d + %d = %d), %d %s damage is waiting. Use Cutting Words or decline it; no damage has been applied and no reaction spent.", a.Weapon, a.Outcome, a.Die, a.Modifier.Value, a.Total, a.Damage, a.DamageType)
 		} else if encounter.Reaction.Pending != nil {
 			narrative += " A visible foe is about to leave your reach. Choose an opportunity attack or decline; no reaction has been spent."
 		}

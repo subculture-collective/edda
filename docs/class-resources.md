@@ -112,9 +112,11 @@ outcome the player is told.
 
 ## Not covered
 
-- Giving or spending Bardic Inspiration (#511 onward) and any Wild Shape form
-  (#631 onward): only capacity and recovery exist, and the sheet marks both
-  features as not playable.
+- Spending a held Bardic Inspiration die, which belongs to the recipient's own
+  roll. Giving it, Font of Inspiration, Superior Inspiration and Cutting Words
+  are in [Bardic Inspiration](bardic-inspiration.md).
+- Any Wild Shape form (#631 onward): only capacity and recovery exist, and the
+  sheet marks the feature as not playable.
 - Casting, preparing spells or choosing spells for the Bard, and any Druid slot
   column.
 - Divine Strike (#570), skipped: it needs a Cleric weapon attack, and no fixture

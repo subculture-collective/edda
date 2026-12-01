@@ -242,6 +242,12 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 					emanation.recordSpeed(encounter)
 					return receipts, effects, nil
 				}
+				// The Bard must see the attacker within 60 feet.
+				if srd521.CanCuttingWords(sheet, attack) && encounter.Space.SeenWithin(srd521.CuttingWordsRangeFeet) {
+					encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: npc.ID, SpaceRevision: encounter.Space.Revision, CuttingWords: &combat.CuttingWordsTrigger{Attack: attack, Index: i, ArmorClass: ac}}
+					emanation.recordSpeed(encounter)
+					return receipts, effects, nil
+				}
 			}
 		}
 		// Each NPC attack is one damage source, so Multiattack saves per attack

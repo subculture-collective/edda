@@ -41,23 +41,25 @@ type StoredAction struct {
 	// Heroic is the open Heroic Inspiration window a use or decline resolves.
 	Heroic         *srd521.HeroicWindow
 	HealingTargets []HealingTarget
-	Equipment      *srd521.EquipmentReceipt
-	Build          *srd521.Build
-	Clock          int
-	Preview        *ActionPreview
-	Targets        []MartialTarget
-	Quantity       int
-	Encounter      *combat.Encounter
-	Sight          *combat.Sight
-	Magic          []srd521.DetectMagicSubject
-	Concentration  *srd521.Concentration
-	LightObjects   []LightObject
-	Light          *srd521.LightEffect
-	LightItem      string
-	Door           *KnownDoor
-	Fall           *DeclaredFall
-	SaveDamage     *DeclaredSaveDamage
-	Travel         []TravelOption
+	// Inspiration is the recipients a Bardic Inspiration die may go to.
+	Inspiration   []InspirationTarget
+	Equipment     *srd521.EquipmentReceipt
+	Build         *srd521.Build
+	Clock         int
+	Preview       *ActionPreview
+	Targets       []MartialTarget
+	Quantity      int
+	Encounter     *combat.Encounter
+	Sight         *combat.Sight
+	Magic         []srd521.DetectMagicSubject
+	Concentration *srd521.Concentration
+	LightObjects  []LightObject
+	Light         *srd521.LightEffect
+	LightItem     string
+	Door          *KnownDoor
+	Fall          *DeclaredFall
+	SaveDamage    *DeclaredSaveDamage
+	Travel        []TravelOption
 	// Cohort is the server-only part of a spell cohort cast.
 	Cohort *CohortPlan
 	// MagicWeapon is the live Magic Weapon bonus on the attacking weapon.

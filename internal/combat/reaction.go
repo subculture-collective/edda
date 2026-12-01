@@ -12,6 +12,9 @@ const (
 	EncounterDecline = "combat-decline-reaction"
 	// EncounterDeflect takes the Deflect Attacks Reaction against a pending hit.
 	EncounterDeflect = "combat-deflect"
+	// EncounterCuttingWords takes the College of Lore Bard's Cutting Words
+	// Reaction against a pending hit; its entry names the roll reduced.
+	EncounterCuttingWords = srd521.CuttingWordsAction
 )
 
 // ReactionTrigger suspends the NPC immediately before its voluntary withdrawal
@@ -25,6 +28,9 @@ type ReactionTrigger struct {
 	// before any damage, for the player's Deflect Attacks decision. TargetID is
 	// then the attacker.
 	Deflect *DeflectTrigger `json:"deflect,omitempty"`
+	// CuttingWords is set instead when the hit waits for the Bard's Cutting
+	// Words decision. TargetID is then the attacker.
+	CuttingWords *CuttingWordsTrigger `json:"cutting_words,omitempty"`
 }
 
 // DeflectTrigger holds the rolled hit and its place in the NPC's action, so
@@ -32,6 +38,15 @@ type ReactionTrigger struct {
 type DeflectTrigger struct {
 	Attack *srd521.AttackReceipt `json:"attack"`
 	Index  int                   `json:"index"`
+}
+
+// CuttingWordsTrigger holds the rolled hit, its place in the NPC's action and
+// the Armor Class its total met, so the rest of that action resumes after the
+// decision.
+type CuttingWordsTrigger struct {
+	Attack     *srd521.AttackReceipt `json:"attack"`
+	Index      int                   `json:"index"`
+	ArmorClass int                   `json:"armor_class"`
 }
 
 // ReactionState tracks the player's reaction separately from the active budget.
@@ -49,6 +64,20 @@ func (e *Encounter) SpendDeflect() error {
 	return nil
 }
 
+// SpendCuttingWords spends the player's Reaction on the pending hit.
+func (e *Encounter) SpendCuttingWords() error {
+	if e.Status != "active" || e.Active().Player || e.Reaction == nil || !e.Reaction.Available || e.Reaction.Pending == nil || e.Reaction.Pending.CuttingWords == nil {
+		return fmt.Errorf("No eligible reaction is pending.")
+	}
+	e.Reaction.Available = false
+	return nil
+}
+
+// CuttingWordsPending reports an NPC hit waiting for the Cutting Words decision.
+func (e *Encounter) CuttingWordsPending() bool {
+	return e.Reaction != nil && e.Reaction.Pending != nil && e.Reaction.Pending.CuttingWords != nil
+}
+
 // DeflectPending reports an NPC hit waiting for the Deflect Attacks decision.
 func (e *Encounter) DeflectPending() bool {
 	return e.Reaction != nil && e.Reaction.Pending != nil && e.Reaction.Pending.Deflect != nil
@@ -57,7 +86,7 @@ func (e *Encounter) DeflectPending() bool {
 // SpendReaction requires the exact pending ordinary opportunity-attack trigger.
 // The shared engine validates equipment, current scene and target as well.
 func (e *Encounter) SpendReaction() error {
-	if e.Status != "active" || e.Active().Player || e.Reaction == nil || !e.Reaction.Available || e.Reaction.Pending == nil || e.Reaction.Pending.Deflect != nil || e.Space == nil {
+	if e.Status != "active" || e.Active().Player || e.Reaction == nil || !e.Reaction.Available || e.Reaction.Pending == nil || e.Reaction.Pending.Deflect != nil || e.Reaction.Pending.CuttingWords != nil || e.Space == nil {
 		return fmt.Errorf("No eligible reaction is pending.")
 	}
 	if e.Space.Revision != e.Reaction.Pending.SpaceRevision {

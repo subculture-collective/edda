@@ -45,8 +45,8 @@ type FeatureFixture struct {
 	// LastLongRest is the campaign second the last completed Long Rest
 	// finished.
 	LastLongRest *int `json:"last_long_rest,omitempty"`
-	// Subclass is the Barbarian's Path of the Berserker, chosen at level 3 or
-	// later, or "".
+	// Subclass is the Barbarian's Path of the Berserker or the Bard's College
+	// of Lore, chosen at level 3 or later, or "".
 	Subclass string `json:"subclass,omitempty"`
 	// The spent counters of the Fighter, Bard, Cleric and Druid fixtures
 	// (class_resources.go). SlotsSpent is the spent slots of levels 1 to 9.
@@ -130,8 +130,9 @@ func classCapabilities(class string, level int) []fixtureFeature {
 		add(5, FeatureExtraAttack, "Extra Attack", extraAttackFighterSrc)
 		add(9, FeatureIndomitable, "Indomitable", indomitableSource)
 	case "bard":
-		add(1, FeatureBardicInspiration, "Bardic Inspiration (capacity and recovery only)", bardicInspirationSource)
-		add(5, FeatureFontOfInspiration, "Font of Inspiration", fontOfInspirationSource)
+		add(1, FeatureBardicInspiration, "Bardic Inspiration (give a die; Bonus Action)", bardicInspirationSource)
+		add(fontOfInspirationLevelMin, FeatureFontOfInspiration, "Font of Inspiration (slot for a use; no action)", fontOfInspirationSource)
+		add(superiorInspirationLevel, FeatureSuperiorInspiration, "Superior Inspiration (Initiative regains uses)", superiorInspirationSource)
 	case "druid":
 		add(2, FeatureWildShape, "Wild Shape (capacity and recovery only)", wildShapeSource)
 	}
@@ -147,7 +148,7 @@ func (f *FeatureFixture) clone() FeatureFixture {
 
 // capacityOnlyFeatures are capability rows whose capacity and recovery are
 // playable but whose activation is not yet.
-var capacityOnlyFeatures = map[string]bool{FeatureBardicInspiration: true, FeatureFontOfInspiration: true, FeatureWildShape: true}
+var capacityOnlyFeatures = map[string]bool{FeatureWildShape: true}
 
 // IsClassFeatureFixture reports a sheet projected from one of these fixtures.
 func IsClassFeatureFixture(sheet *CharacterSheet) bool {
@@ -165,7 +166,7 @@ func HasFeature(sheet *CharacterSheet, id string) bool {
 func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	f := b.Features
 	table, supported := featureFixtureLevels[b.Class][level]
-	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || (f.Subclass != "" && (b.Class != "barbarian" || f.Subclass != Berserker || level < subclassLevel)) || f.ArmorClass < 10 || f.ArmorClass > 30 || b.Casting != nil || b.Wizard != nil || b.Advancement != nil || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || len(b.Expertise) != 0 {
+	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || (f.Subclass != "" && !((b.Class == "barbarian" && f.Subclass == Berserker) || (b.Class == "bard" && f.Subclass == CollegeOfLore)) || (f.Subclass != "" && level < subclassLevel)) || f.ArmorClass < 10 || f.ArmorClass > 30 || b.Casting != nil || b.Wizard != nil || b.Advancement != nil || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || len(b.Expertise) != 0 {
 		return nil, fmt.Errorf("supported class feature projection: the entitled isolated level 2, 7 or 18 Barbarian or level 7 Monk fixture only")
 	}
 	label := featureClassLabels[b.Class]
@@ -203,6 +204,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	// Every fixture level is 3 or more, so a chosen Berserker has Frenzy.
 	if f.Subclass == Berserker {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureFrenzy, "Frenzy (Path of the Berserker)", frenzySource, true})
+	}
+	if f.Subclass == CollegeOfLore {
+		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureCuttingWords, "Cutting Words (Reaction; College of Lore)", cuttingWordsSource, true})
 	}
 	sheet.Progression = Progression{xp, table.xp, table.nextXP, prefix + "character/level-advancement"}
 	return sheet, nil

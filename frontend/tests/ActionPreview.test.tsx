@@ -406,9 +406,47 @@ it('offers Heroic Inspiration only to a character who holds it, naming only its 
   await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
   expect(previewCharacterAction).toHaveBeenLastCalledWith('heroic', { actor_id: 'hero', kind: 'heroic-inspiration', entry_id: 'use' });
 });
+it('offers the isolated Bard its Bardic Inspiration and one Font entry for each unspent slot level', async () => {
+  const bard = {
+    ...sheet, scope: 'bard-5-features-isolated-fixture',
+    capabilities: [{ id: 'bardic-inspiration', label: 'Bardic Inspiration', source_id: 's', playable: true }, { id: 'font-of-inspiration', label: 'Font of Inspiration', source_id: 's', playable: true }],
+    resources: [{ id: 'hit-dice', label: 'Hit Dice (d8)', current: 5, maximum: 5, source_id: 's' }, { id: 'spell-slot-1', label: 'Level 1 spell slots', current: 4, maximum: 4, source_id: 's' }, { id: 'spell-slot-2', label: 'Level 2 spell slots', current: 0, maximum: 3, source_id: 's' }, { id: 'spell-slot-3', label: 'Level 3 spell slots', current: 2, maximum: 2, source_id: 's' }],
+  } as unknown as CharacterSheetProjection;
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'font-of-inspiration', slot_level: 3 } });
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="bard" actorId="hero" sheet={bard} /></QueryClientProvider>);
+  const menu = screen.getByLabelText('Character action');
+  const values = Array.from((menu as HTMLSelectElement).options, option => option.value);
+  expect(values).toEqual(expect.arrayContaining(['bardic-inspiration', 'font-of-inspiration:1', 'font-of-inspiration:3']));
+  expect(values).not.toContain('font-of-inspiration:2');
+  await userEvent.selectOptions(menu, 'font-of-inspiration:3');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('bard', { actor_id: 'hero', kind: 'font-of-inspiration', slot_level: 3 });
+});
+it('lets the Bard choose one offered creature for a Bardic Inspiration die', async () => {
+  const bard = { ...sheet, scope: 'bard-1-features-isolated-fixture', capabilities: [{ id: 'bardic-inspiration', label: 'Bardic Inspiration', source_id: 's', playable: true }] } as unknown as CharacterSheetProjection;
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'bardic-inspiration' }, targets: [{ id: 'friend', label: 'Friend (can see or hear you)', distance_feet: 30 }] });
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="bard1" actorId="hero" sheet={bard} /></QueryClientProvider>);
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'bardic-inspiration');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('bard1', { actor_id: 'hero', kind: 'bardic-inspiration' });
+  const confirm = await screen.findByRole('button', { name: 'Confirm action' });
+  expect(confirm).toBeDisabled();
+  await userEvent.selectOptions(screen.getByLabelText(/target/i), 'friend');
+  expect(screen.getByRole('button', { name: 'Confirm action' })).toBeEnabled();
+});
 it('does not offer Heroic Inspiration without it', () => {
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="none" actorId="hero" sheet={sheet} /></QueryClientProvider>);
   expect(screen.queryByRole('option', { name: /Reroll the d20/ })).not.toBeInTheDocument();
+});
+it('offers Cutting Words, not an opportunity attack, for a hit waiting for the Bard', async () => {
+  const pending = { id: 'hit', target_id: 'foe', weapon_id: '00000000-0000-0000-0000-000000000000', space_revision: 'r', cutting_words: { index: 0, armor_class: 14, attack: { weapon: 'Bite', outcome: 'hit', die: 15, total: 19, damage: 7, damage_type: 'piercing' } } };
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-cutting-words', entry_id: 'attack' }, available: false, reason: 'No eligible reaction is pending.' });
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="cutting" actorId="hero" sheet={sheet} reaction={{ available: true, pending }} /></QueryClientProvider>);
+  expect(screen.queryByRole('option', { name: /opportunity attack|Deflect/i })).not.toBeInTheDocument();
+  expect(screen.getByRole('option', { name: /Cutting Words against the damage roll/ })).toBeInTheDocument();
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'combat-cutting-words:attack');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(vi.mocked(previewCharacterAction).mock.lastCall?.[1]).toMatchObject({ actor_id: 'hero', kind: 'combat-cutting-words', entry_id: 'attack' });
 });
 it('does not offer Monk choices to a sheet without the features', () => {
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="plain" actorId="hero" sheet={sheet} /></QueryClientProvider>);
