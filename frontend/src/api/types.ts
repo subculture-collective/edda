@@ -255,6 +255,7 @@ export interface CharacterSheetProjection {
   saves: Record<string, DerivedValue>;
   skills: Record<string, DerivedValue>;
   passive_perception: DerivedValue & { unavailable?: string[] };
+  heroic_inspiration?: boolean;
   // Set only for a build whose walking Speed the server derives.
   speed?: DerivedValue;
   // Why Strength and Dexterity tests are unavailable in the worn armor.

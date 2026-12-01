@@ -181,6 +181,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		label = preview.Intent.Skill
 	}
 	var fixtureResolution *srd521.CheckResolution
+	// heroicCheck is an ordinary sheet check whose d20 Heroic Inspiration may
+	// reroll immediately.
+	var heroicCheck *srd521.CheckReceipt
 	var receipt any
 	tool := "srd_check"
 	narrative := ""
@@ -565,6 +568,25 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = choice, "srd_creation_choice", "Creation choice"
 		narrative = choice.Reason
+	} else if request.Intent.Kind == srd521.HeroicInspiration {
+		held, err := srd521.DecodeHeroicInspiration(pc.Stats)
+		if err != nil || prepared.Heroic == nil {
+			return nil, ErrActionRefresh
+		}
+		r, err := srd521.ResolveHeroicInspiration(*prepared.Heroic, held, request.Intent.EntryID, dice)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		// Either choice ends the window; only a use spends the flag.
+		if _, err = tx.Exec(ctx, `UPDATE player_characters SET stats=(stats-'srd521_heroic_window')||jsonb_build_object('srd521_heroic_inspiration',$1::boolean),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, r.HeldAfter, pc.ID, campaignID); err != nil {
+			return nil, err
+		}
+		receipt, tool, label = r, "srd_heroic_inspiration", "Heroic Inspiration"
+		if r.Choice == srd521.HeroicDecline {
+			narrative = fmt.Sprintf("Heroic Inspiration declined: the d20 stays %d (total %d). Nothing spent.", r.OriginalDie, r.Final.Total)
+		} else {
+			narrative = fmt.Sprintf("Heroic Inspiration spent: the d20 %d is rerolled and the new face %d counts (total %d to %d).", r.OriginalDie, r.ReplacementDie, r.Original.Total, r.Final.Total)
+		}
 	} else if request.Intent.Kind == srd521.TacticalMind {
 		w := prepared.Tactical
 		if w == nil {
@@ -909,6 +931,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		check := resolution.PlayerReceipt()
 		receipt = check
+		heroicCheck = &check
 		narrative = fmt.Sprintf("%s %s recorded: total %d. The outcome requires adjudication; no scene effect or time cost has been applied.", label, preview.Intent.Kind, check.Total)
 		if check.AutomaticFailure != "" {
 			narrative = fmt.Sprintf("%s %s recorded with no roll: %s. No scene effect or time cost has been applied.", label, preview.Intent.Kind, check.AutomaticFailure)
@@ -1111,6 +1134,27 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	}
 	if _, err := tx.Exec(ctx, `UPDATE campaigns SET updated_at=clock_timestamp() WHERE id=$1`, db.ToPgUUID(campaignID)); err != nil {
 		return nil, err
+	}
+	if heroicCheck != nil && pc.UserID != uuid.Nil && pc.UserID == campaign.CreatedBy {
+		role := srd521.HeroicAbilityCheck
+		if preview.Intent.Kind == srd521.SavingThrow {
+			role = srd521.HeroicSavingThrow
+		}
+		held, err := srd521.DecodeHeroicInspiration(pc.Stats)
+		if err != nil {
+			return nil, err
+		}
+		// The window is bound to this roll's own history turn, so any later
+		// confirmed action ends it.
+		if w, ok := srd521.OpenHeroicWindow(held, request.ActionID.String(), turn, role, *heroicCheck); ok {
+			window, err := json.Marshal(w)
+			if err != nil {
+				return nil, err
+			}
+			if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_heroic_window}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, window, pc.ID, campaignID); err != nil {
+				return nil, err
+			}
+		}
 	}
 	if fixtureResolution != nil && !fixtureResolution.Success() {
 		// Snapshot after all final history/campaign writes, under the same transaction

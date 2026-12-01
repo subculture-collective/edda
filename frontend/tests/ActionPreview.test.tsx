@@ -376,6 +376,17 @@ it('offers Martial Arts, Force and Self-Restoration only to a Monk who has them'
   await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
   expect(previewCharacterAction).toHaveBeenLastCalledWith('monk', { actor_id: 'hero', kind: 'combat-end-turn', entry_id: 'poisoned' });
 });
+it('offers Heroic Inspiration only to a character who holds it, naming only its choice', async () => {
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'heroic-inspiration', entry_id: 'use' } });
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="heroic" actorId="hero" sheet={{ ...sheet, heroic_inspiration: true }} /></QueryClientProvider>);
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'heroic-inspiration:use');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('heroic', { actor_id: 'hero', kind: 'heroic-inspiration', entry_id: 'use' });
+});
+it('does not offer Heroic Inspiration without it', () => {
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="none" actorId="hero" sheet={sheet} /></QueryClientProvider>);
+  expect(screen.queryByRole('option', { name: /Reroll the d20/ })).not.toBeInTheDocument();
+});
 it('does not offer Monk choices to a sheet without the features', () => {
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="plain" actorId="hero" sheet={sheet} /></QueryClientProvider>);
   expect(screen.queryByRole('option', { name: /Martial Arts|Empowered Strikes|Self-Restoration/ })).not.toBeInTheDocument();
