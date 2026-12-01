@@ -98,31 +98,36 @@ func MartialArtsWeaponDie(monkLevel int, w ItemWeapon, twoHanded, noArmorOrShiel
 
 // ResolveUnarmedStrike rolls the damage option's attack for one damage entry.
 // Martial Arts replaces the 1 of the ordinary strike with its die and keeps
-// the Strength modifier once, so a Critical Hit doubles the die. Force changes
-// only the damage type. The caller has checked the sheet has each feature.
+// the ability modifier once, so a Critical Hit doubles the die. Dexterity
+// replaces Strength in both the attack and the damage. Force changes only the
+// damage type. Brutal Strike's die is the caller's (ApplyBrutalStrike).
 func ResolveUnarmedStrike(sheet *CharacterSheet, armorClass int, facts IncomingAttack, entry string, dice Dice) (*AttackReceipt, error) {
-	martialArts, force, ok := UnarmedDamageChoice(entry)
-	if !ok || (martialArts && !HasFeature(sheet, FeatureMartialArts)) || (force && !HasFeature(sheet, FeatureEmpoweredStrikes)) {
+	c, ok := ParseUnarmedEntry(entry)
+	martialArts, force := c.MartialArts, c.Force
+	if !ok || c.Option != UnarmedDamage || ((martialArts || c.Dexterity || c.Bonus) && !HasFeature(sheet, FeatureMartialArts)) || (force && !HasFeature(sheet, FeatureEmpoweredStrikes)) || (c.Brutal != "" && !HasFeature(sheet, FeatureBrutalStrike)) {
 		return nil, fmt.Errorf("unsupported Unarmed Strike damage choice")
 	}
 	if sheet == nil || sheet.RulesVersion != "srd-5.2.1" || armorClass < 1 || dice == nil {
 		return nil, fmt.Errorf("supported sheet, target and dice required")
 	}
-	strength := sheet.Abilities["strength"].Modifier.Value
-	damageType, sides, modifier := "bludgeoning", 0, 1+strength
+	ability := sheet.Abilities[c.Ability()].Modifier.Value
+	damageType, sides, modifier := "bludgeoning", 0, 1+ability
 	if martialArts {
-		sides, modifier = MartialArtsDie(sheet.MonkLevel), strength
+		sides, modifier = MartialArtsDie(sheet.MonkLevel), ability
 	}
 	if force {
 		damageType = "force"
 	}
-	r, err := resolveAttackRoll(sheet.RulesVersion, "Unarmed Strike", UnarmedModifier(sheet), modifier, sides, damageType, armorClass, facts, dice)
+	r, err := resolveAttackRoll(sheet.RulesVersion, "Unarmed Strike", UnarmedModifier(sheet, c.Ability()), modifier, sides, damageType, armorClass, facts, dice)
 	if err != nil {
 		return nil, err
 	}
 	sources := []string{prefix + "d20-tests/attack-rolls", UnarmedSource}
 	if sides > 0 {
-		sources = append(sources, prefix+"damage/critical-hits", martialArtsSource)
+		sources = append(sources, prefix+"damage/critical-hits")
+	}
+	if martialArts || c.Dexterity || c.Bonus {
+		sources = append(sources, martialArtsSource)
 	}
 	if force {
 		sources = append(sources, empoweredStrikesSource, forceDamageSource)

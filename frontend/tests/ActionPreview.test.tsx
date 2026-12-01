@@ -376,6 +376,29 @@ it('offers Martial Arts, Force and Self-Restoration only to a Monk who has them'
   await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
   expect(previewCharacterAction).toHaveBeenLastCalledWith('monk', { actor_id: 'hero', kind: 'combat-end-turn', entry_id: 'poisoned' });
 });
+it('offers the Martial Arts Bonus Action and Dexterity strikes and Wholeness of Body to a Monk who has them', async () => {
+  const monk = { ...sheet, capabilities: [{ id: 'martial-arts', label: 'Martial Arts', source_id: 's', playable: true }, { id: 'wholeness-of-body', label: 'Wholeness of Body', source_id: 's', playable: true }] };
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-unarmed-strike', entry_id: 'martial-arts+dex+bonus' } });
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="monk" actorId="hero" sheet={monk} /></QueryClientProvider>);
+  const values = Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options, option => option.value);
+  expect(values).toEqual(expect.arrayContaining(['combat-unarmed-strike:martial-arts+bonus', 'combat-unarmed-strike:grapple+dex', 'combat-unarmed-strike:martial-arts+dex+bonus', 'combat-wholeness-of-body']));
+  expect(values).not.toContain('combat-unarmed-strike:damage-reckless+dex');
+  expect(values.some(value => value.includes('brutal'))).toBe(false);
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'combat-unarmed-strike:martial-arts+dex+bonus');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('monk', { actor_id: 'hero', kind: 'combat-unarmed-strike', entry_id: 'martial-arts+dex+bonus' });
+});
+it('offers Brutal Strike and the Primal Knowledge escape to a Barbarian who has them', async () => {
+  const barbarian = { ...sheet, capabilities: [{ id: 'reckless-attack', label: 'Reckless Attack', source_id: 's', playable: true }, { id: 'brutal-strike', label: 'Brutal Strike', source_id: 's', playable: true }, { id: 'primal-knowledge', label: 'Primal Knowledge', source_id: 's', playable: true }] };
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-escape', skill: 'acrobatics', ability: 'strength' } });
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="barbarian" actorId="hero" sheet={barbarian} /></QueryClientProvider>);
+  const values = Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options, option => option.value);
+  expect(values).toEqual(expect.arrayContaining(['combat-unarmed-strike:damage-reckless+brutal-hamstring-blow', 'combat-unarmed-strike:damage+brutal-forceful-blow', 'combat-escape:acrobatics:strength']));
+  expect(values.some(value => value.includes('+dex') || value.includes('+bonus'))).toBe(false);
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'combat-escape:acrobatics:strength');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('barbarian', { actor_id: 'hero', kind: 'combat-escape', skill: 'acrobatics', ability: 'strength' });
+});
 it('offers Heroic Inspiration only to a character who holds it, naming only its choice', async () => {
   vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'heroic-inspiration', entry_id: 'use' } });
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="heroic" actorId="hero" sheet={{ ...sheet, heroic_inspiration: true }} /></QueryClientProvider>);

@@ -10,8 +10,8 @@ import (
 // Attribution): an explicitly entitled Monk of any class level, with the
 // features its level has and Edda plays. It is a test entitlement: no
 // creation, advancement or import writes it, and it grants no Monk
-// eligibility. Martial Arts, Focus and every other Monk feature stay
-// unimplemented. Martial Arts is the die and the weapon rule only.
+// eligibility. Features it does not list stay unimplemented; nothing spends
+// Focus Points yet.
 
 const (
 	// MonkFixtureProfile names the only stored builds that have these features.
@@ -40,6 +40,16 @@ const (
 type MonkFixture struct {
 	Profile  string `json:"profile"`
 	Entitled bool   `json:"isolated_entitlement"`
+	// Subclass is the Monk subclass chosen at level 3 or later; only Warrior
+	// of the Open Hand exists in the pinned source.
+	Subclass string `json:"subclass,omitempty"`
+	// FocusSpent counts expended Focus Points and WholenessSpent expended
+	// Wholeness of Body uses. Only a completed rest's event restores them.
+	FocusSpent     int `json:"focus_spent,omitempty"`
+	WholenessSpent int `json:"wholeness_spent,omitempty"`
+	// LastLongRest is the campaign second the last completed Long Rest
+	// finished.
+	LastLongRest *int `json:"last_long_rest,omitempty"`
 }
 
 // monkFeatures lists each played feature from the Monk level that gains it.
@@ -54,6 +64,7 @@ var monkFeatures = []struct {
 	{4, FeatureSlowFall, "Slow Fall", slowFallSource},
 	{5, FeatureExtraAttack, "Extra Attack", extraAttackSource},
 	{6, FeatureEmpoweredStrikes, "Empowered Strikes", empoweredStrikesSource},
+	{2, FeatureMonksFocus, "Monk's Focus", monksFocusSource},
 	{10, FeatureSelfRestoration, "Self-Restoration", selfRestorationSource},
 }
 
@@ -75,7 +86,7 @@ func projectMonkFixture(sheet *CharacterSheet, b *Build, conditions Conditions, 
 	other := *b
 	other.Monk, other.Shield = nil, false
 	// Chain mail needs Strength 13, or it lowers Speed, which is unsupported.
-	if b.Class != "monk" || f.Profile != MonkFixtureProfile || !f.Entitled || b.Bard != nil || b.Barbarian != nil || b.CreationChoices != nil || martialOrCasterFields(&other) || len(b.Expertise) > 0 || level < 1 || level > 20 || (b.Armor != "none" && (b.Armor != "chain-mail" || b.Abilities["strength"] < 13)) {
+	if b.Class != "monk" || f.Profile != MonkFixtureProfile || !f.Entitled || !validMonkUses(f, b.Abilities, level) || b.Bard != nil || b.Barbarian != nil || b.CreationChoices != nil || martialOrCasterFields(&other) || len(b.Expertise) > 0 || level < 1 || level > 20 || (b.Armor != "none" && (b.Armor != "chain-mail" || b.Abilities["strength"] < 13)) {
 		return nil, fmt.Errorf("supported Monk projection: the entitled isolated fixture, unarmored or in chain mail, only")
 	}
 	table := classFixtureLevel{2 + (level-1)/4, experienceByLevel[level-1], experienceByLevel[min(level, 19)]}
@@ -121,6 +132,7 @@ func projectMonkFixture(sheet *CharacterSheet, b *Build, conditions Conditions, 
 		playable := unarmored || (feature.id != FeatureUnarmoredDefense && feature.id != FeatureUnarmoredMovement && feature.id != FeatureMartialArts)
 		sheet.Capabilities = append(sheet.Capabilities, Capability{feature.id, feature.label, feature.source, playable})
 	}
+	projectMonkResources(sheet, f, level)
 	return sheet, nil
 }
 

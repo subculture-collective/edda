@@ -1,9 +1,10 @@
 # Danger Sense, Feral Instinct and Evasion fixtures (#440, #448, #804)
 
 Edda plays three class features on isolated test characters: a level 2, 7 or
-18 Barbarian and a level 7 Monk. Rage, Reckless Attack, Instinctive Pounce,
-Indomitable Might and the rests on the same fixtures are in [Barbarian Rage,
-rests and Indomitable Might](barbarian-rage-and-rest.md). This adds no class creation, advancement or
+18 Barbarian and a level 7 Monk. Rage, Reckless Attack, Primal Knowledge,
+Instinctive Pounce, Brutal Strike, Indomitable Might, Frenzy and the rests on
+the same fixtures are in [Barbarian Rage, rests and Indomitable
+Might](barbarian-rage-and-rest.md). This adds no class creation, advancement or
 production eligibility, and no other Barbarian or Monk feature. The same
 fixture also holds a Fighter, Bard, Cleric or Druid of any level; see [class
 resources](class-resources.md).
@@ -20,12 +21,13 @@ build with a `features` object:
 | `profile` | `class-features-isolated-v1` |
 | `isolated_entitlement` | must be `true` |
 | `armor_class` | the bound Armor Class, 10 through 30; Edda derives no Unarmored Defense |
+| `subclass` | optional; `berserker` on a level 7 or 18 Barbarian only |
 
 | Fixture | Features | File |
 |---|---|---|
 | Barbarian 2 | Danger Sense, Reckless Attack | [`barbarian2_features.json`](../internal/rules/srd521/testdata/barbarian2_features.json) |
-| Barbarian 7 | Danger Sense, Reckless Attack, Feral Instinct, Instinctive Pounce | [`barbarian7_features.json`](../internal/rules/srd521/testdata/barbarian7_features.json) |
-| Barbarian 18 | Danger Sense, Reckless Attack, Feral Instinct, Instinctive Pounce, Indomitable Might | [`barbarian18_features.json`](../internal/rules/srd521/testdata/barbarian18_features.json) |
+| Barbarian 7 | Danger Sense, Reckless Attack, Primal Knowledge, Feral Instinct, Instinctive Pounce | [`barbarian7_features.json`](../internal/rules/srd521/testdata/barbarian7_features.json) |
+| Barbarian 18 | Danger Sense, Reckless Attack, Primal Knowledge, Feral Instinct, Instinctive Pounce, Brutal Strike, Indomitable Might | [`barbarian18_features.json`](../internal/rules/srd521/testdata/barbarian18_features.json) |
 | Monk 7 | Evasion | [`monk7_features.json`](../internal/rules/srd521/testdata/monk7_features.json) |
 
 The sheet derives ability modifiers, proficiency, saving throws, skills and

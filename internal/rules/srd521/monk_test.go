@@ -73,7 +73,7 @@ func TestMonkFeaturesStartAtTheirLevelsAndExtraAttackNeverStacks(t *testing.T) {
 	for _, tc := range []struct {
 		level, xp, attacks, slowFall int
 		features                     int
-	}{{1, 0, 1, 0, 2}, {3, 900, 1, 0, 4}, {4, 2700, 1, 20, 5}, {5, 6500, 2, 25, 6}, {11, 85000, 2, 55, 8}} {
+	}{{1, 0, 1, 0, 2}, {3, 900, 1, 0, 5}, {4, 2700, 1, 20, 6}, {5, 6500, 2, 25, 7}, {11, 85000, 2, 55, 9}} {
 		sheet := monkSheet(t, monkCase{tc.level, tc.xp, "none", false})
 		if sheet.AttacksPerAction() != tc.attacks || SlowFallReduction(sheet) != tc.slowFall || len(playable(sheet)) != tc.features {
 			t.Errorf("level %d: attacks %d slow fall %d %v", tc.level, sheet.AttacksPerAction(), SlowFallReduction(sheet), playable(sheet))

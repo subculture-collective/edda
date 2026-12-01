@@ -1,4 +1,4 @@
-# Barbarian Rage, rests and Indomitable Might (#427, #428, #434, #435, #437, #441, #449, #459)
+# Barbarian Rage, rests and Indomitable Might (#427, #428, #434, #435, #437, #441, #444, #449, #450, #459, #462)
 
 These run on the isolated [class feature fixtures](class-features.md): a level
 2, 7 or 18 Barbarian and a level 7 Monk. No player can reach them, and nothing
@@ -78,6 +78,9 @@ rest receipt records the change under `rage`. The Fighter, Bard, Cleric and Drui
 own uses and spell slots, listed under `recovered` ([class
 resources](class-resources.md)).
 
+Relentless Rage (#453) and Persistent Rage (#457) are not implemented: a
+Rage still ends on Incapacitated and needs extending each turn at level 18.
+
 Rage imposes no casting or Concentration limit (#436): no fixture that can Rage
 can cast. Rage exists only inside an encounter: the fixtures have no turns
 outside one.
@@ -101,6 +104,39 @@ refused when extending a Rage, toward a creature the player is Frightened of,
 while dragging a grappled foe, and past 5 feet from the foe. The move is all or
 nothing.
 
+## Primal Knowledge (#444)
+
+From level 3 (the level 7 and 18 fixtures), a raging Barbarian may use
+Strength in place of the usual ability for an Acrobatics, Intimidation,
+Perception, Stealth or Survival check. The player chooses it for each check;
+the skill's proficiency stays, and the check is a Strength check, so Rage gives
+it Advantage. `srd521.CheckModifier` allows the pairing only with an active
+Rage. Rage exists only inside an encounter, where the one such check is the
+escape from a grapple: `combat-escape` with skill `acrobatics` and ability
+`strength`.
+
+## Brutal Strike (#450)
+
+From level 9 (the level 18 fixture), after a Reckless Attack this turn, the
+player may make one Strength attack roll a Brutal Strike. The Unarmed Strike
+entry adds `+brutal-forceful-blow` or `+brutal-hamstring-blow`, as in
+`damage-reckless+brutal-hamstring-blow`. The roll forgoes every Advantage and is
+refused if it would have Disadvantage. A hit deals an extra 1d10 of the
+strike's damage type (2d10 on a Critical Hit) and records the chosen effect. A
+miss deals nothing. Edda does not yet apply either effect: Forceful Blow (#451)
+and Hamstring Blow (#452) are later items. The attack receipt records the dice
+under `brutal_strike`.
+
+## Frenzy (#462)
+
+A level 7 or 18 fixture can carry `features.subclass: "berserker"`. Its first
+hit on its own turn with a Strength attack, while it rages and attacks
+recklessly, deals extra damage of the strike's type: as many d6s as its Rage
+Damage (2d6 at level 7, 4d6 at 18), doubled on a Critical Hit. A miss, a later
+hit that turn and a hit on another creature's turn add nothing. The encounter
+budget records `frenzy_dealt`; the attack receipt records the dice under
+`frenzy`.
+
 ## Indomitable Might (#459)
 
 At level 18, when a Strength check or Strength saving throw totals less than
@@ -115,7 +151,8 @@ escapes, which all roll through `srd521.ResolveCheck`.
 - **Web.** The action menu's "Class features" group offers Rage, Rage with each
   Instinctive Pounce distance, the Short Rest with each Hit Die count and the
   Long Rest entries. The encounter turns group offers the reckless Unarmed
-  Strike. The encounter summary shows the active Rage, why the last one ended
+  Strike, each Brutal Strike choice and the Primal Knowledge escape. The
+  encounter summary shows the active Rage, why the last one ended
   and a Reckless Attack. Check receipts show Indomitable Might; rest receipts
   list the rolled Hit Dice and recovered Rage uses; attack receipts show Rage
   Damage.
@@ -136,6 +173,11 @@ escapes, which all roll through `srd521.ResolveCheck`.
 - `internal/handlers/barbarian_wave2_integration_test.go` (PostgreSQL): the
   Long Rest with rollback, races and replay; a reckless, raging Unarmed Strike
   and a wolf's halved bite; Instinctive Pounce.
+- `internal/rules/srd521/barbarian_strikes_test.go`: Primal Knowledge
+  pairings, Brutal Strike timing, dice and effects, and Frenzy's conditions and
+  dice; `barbarian_monk_wave3_integration_test.go` (PostgreSQL): a raging,
+  reckless Berserker's Brutal Strike with Frenzy, and the Primal Knowledge
+  escape, with rollback, races and replay.
 - `internal/handlers/barbarian_rage_integration_test.go` (PostgreSQL): inert
   previews, rollback after each write, racing and replayed confirmations, stale
   previews and the full Rage lifecycle.

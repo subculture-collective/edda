@@ -25,7 +25,9 @@ var escapeSkills = map[string]string{"athletics": "strength", "acrobatics": "dex
 // against the caster's spell save DC. Freedom of Movement escapes a nonmagical
 // restraint with no check. The caller has already spent the action, or the 5
 // feet of movement.
-func resolveEscape(encounter *combat.Encounter, sheet *srd521.CharacterSheet, skill string, freed *srd521.ConditionInstance, dice srd521.Dice) (*EscapeReceipt, error) {
+// A raging Barbarian with Primal Knowledge may name Strength for the
+// Acrobatics check.
+func resolveEscape(encounter *combat.Encounter, sheet *srd521.CharacterSheet, skill, chosen string, freed *srd521.ConditionInstance, dice srd521.Dice) (*EscapeReceipt, error) {
 	if skill == srd521.FreeEscapeSkill {
 		if freed == nil {
 			return nil, ErrActionRefresh
@@ -47,7 +49,13 @@ func resolveEscape(encounter *combat.Encounter, sheet *srd521.CharacterSheet, sk
 	}
 	actor := encounter.Active()
 	conditions := actor.Conditions.Clone()
-	resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: ability, Skill: skill, Conditions: &conditions, Roller: actor.ID.String(), Sees: encounter.Sees, Raging: encounter.RageOf(actor.ID) != nil}, srd521.Difficulty{Value: dc, OutcomeKnown: true}, dice)
+	check := srd521.Check{Kind: srd521.AbilityCheck, Ability: ability, Skill: skill, Conditions: &conditions, Roller: actor.ID.String(), Sees: encounter.Sees, Raging: encounter.RageOf(actor.ID) != nil}
+	if chosen != "" {
+		if check.Ability = chosen; !srd521.PrimalKnowledgeApplies(sheet, check) {
+			return nil, ErrActionRefresh
+		}
+	}
+	resolution, err := srd521.ResolveCheck(sheet, check, srd521.Difficulty{Value: dc, OutcomeKnown: true}, dice)
 	if err != nil {
 		return nil, ErrActionRefresh
 	}

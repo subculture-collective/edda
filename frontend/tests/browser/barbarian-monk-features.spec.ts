@@ -227,3 +227,39 @@ for (const width of [1440, 390]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }
+
+for (const width of [1440, 390]) {
+  test(`shows Monk's Focus and confirms Wholeness of Body at ${width}px`, async ({ page, game }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const confirmed: Record<string, unknown>[] = [];
+    const sheet = { ...fixture.sheet, scope: 'monk-6-features-isolated-fixture', monk_level: 6, focus_save_dc: { value: 14, derivation: [{ label: "Monk's Focus base", value: 8, source_id: 'focus' }, { label: 'wisdom', value: 3, source_id: 'wisdom' }, { label: 'Proficiency Bonus', value: 3, source_id: 'pb' }] }, capabilities: ['martial-arts', 'monks-focus', 'wholeness-of-body'].map(id => ({ id, label: id, source_id: id, playable: true })), resources: [{ id: 'monks-focus', label: 'Focus Points', current: 2, maximum: 6, source_id: 'focus' }, { id: 'wholeness-of-body', label: 'Wholeness of Body', current: 3, maximum: 3, source_id: 'wholeness' }] };
+    await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: { ...character(), hp: 30, max_hp: 45, level: 6, rules_version: 'srd-5.2.1', sheet } }));
+    await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => {
+      const { actor_id, ...intent } = Object.fromEntries(new URL(route.request().url()).searchParams);
+      expect(intent).toEqual({ kind: 'combat-wholeness-of-body' });
+      return route.fulfill({ json: { ...base, intent: { actor_id, ...intent }, expected_revision: 'wholeness', cost_status: 'fixture-only', costs: [{ resource_id: 'bonus-action', amount: 1 }, { resource_id: 'wholeness-of-body', amount: 1 }], options: ['Wholeness of Body: with a Bonus Action, roll your Martial Arts die (1d8) and regain that many Hit Points +3 (Wisdom), at least 1, up to your maximum. It heals only you.'] } });
+    });
+    await page.route('**/api/v1/campaigns/alpha/action?*', route => route.fulfill({ json: null }));
+    await page.route('**/api/v1/campaigns/alpha/action/confirm', route => {
+      const request = route.request().postDataJSON();
+      confirmed.push(request.intent);
+      // The client names no die, healing or target.
+      expect(Object.keys(request).sort()).toEqual(['action_id', 'expected_revision', 'intent']);
+      return route.fulfill({ json: { action_id: request.action_id, turn_number: 5, narrative: 'Wholeness of Body with a Bonus Action: d8 rolled 2 +3 (Wisdom), regaining 5 HP (30 to 35). 2 uses remain until a Long Rest.', combat_active: true, state_changes: [], resolution_events: [] } });
+    });
+    await signIn(page); await page.goto('/play/alpha');
+    await page.getByRole('tab', { name: 'Character', exact: true }).click();
+    await expect(page.getByText('Focus Points: 2 / 6')).toBeVisible();
+    await expect(page.getByText('Focus save DC', { exact: false })).toBeVisible();
+    const actions = page.getByLabel('Character action');
+    await expect(actions.locator('option[value="combat-unarmed-strike:martial-arts+dex+bonus"]')).toHaveText('Unarmed Strike: Martial Arts damage, using Dexterity (Bonus Action)');
+    await actions.selectOption('combat-wholeness-of-body');
+    await page.getByRole('button', { name: 'Preview action', exact: true }).click();
+    await expect(page.getByText('It heals only you.', { exact: false })).toBeVisible();
+    expect(game.actions).toEqual([]);
+    await page.getByRole('button', { name: 'Confirm action', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'Saved action result' })).toContainText('regaining 5 HP');
+    expect(confirmed).toEqual([{ actor_id: 'hero', kind: 'combat-wholeness-of-body' }]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}

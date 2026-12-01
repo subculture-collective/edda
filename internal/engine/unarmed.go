@@ -3,6 +3,8 @@ package engine
 import (
 	"context"
 	"fmt"
+	"strconv"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
@@ -33,14 +35,19 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 	if foe == nil || player == nil {
 		return nil, ErrActionRefresh
 	}
-	option := request.Intent.EntryID
-	r := &srd521.UnarmedReceipt{RulesVersion: "srd-5.2.1", Kind: "unarmed-strike", Option: option, TargetID: target.ID.String(), Target: target.Name, SourceIDs: []string{srd521.UnarmedSource}}
-	raging := encounter.RageOf(pc.ID) != nil
-	if err := encounter.PlayerAttackRoll(srd521.UnarmedAttackRoll(option), option == srd521.UnarmedRecklessDamage); err != nil {
+	entry := request.Intent.EntryID
+	choice, ok := srd521.ParseUnarmedEntry(entry)
+	if !ok || (choice.MartialArts || choice.Dexterity || choice.Bonus) && !srd521.HasFeature(sheet, srd521.FeatureMartialArts) {
 		return nil, ErrActionRefresh
 	}
-	if srd521.UnarmedAttackRoll(option) {
-		if option == srd521.UnarmedRecklessDamage && srd521.RecklessReason(sheet, false) != "" {
+	option := choice.Option
+	r := &srd521.UnarmedReceipt{RulesVersion: "srd-5.2.1", Kind: "unarmed-strike", Option: entry, TargetID: target.ID.String(), Target: target.Name, SourceIDs: []string{srd521.UnarmedSource}}
+	raging := encounter.RageOf(pc.ID) != nil
+	if err := encounter.PlayerAttackRoll(option == srd521.UnarmedDamage, choice.Reckless); err != nil {
+		return nil, ErrActionRefresh
+	}
+	if option == srd521.UnarmedDamage {
+		if choice.Reckless && srd521.RecklessReason(sheet, false) != "" {
 			return nil, ErrActionRefresh
 		}
 		ac, err := targetArmorClass(ctx, tx, campaignID, target, prepared.Clock)
@@ -54,13 +61,33 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		if facts.AttackerBless, err = game.BlessCastID(ctx, tx, campaignID, pc.ID, prepared.Clock); err != nil {
 			return nil, err
 		}
-		attack, err := srd521.ResolveUnarmedStrike(sheet, ac, facts, option, dice)
+		if choice.Brutal != "" {
+			// Brutal Strike forgoes every Advantage on a roll without
+			// Disadvantage.
+			if srd521.BrutalStrikeReason(sheet, encounter.PlayerReckless(), facts.Disadvantage) != "" {
+				return nil, ErrActionRefresh
+			}
+			facts.Advantage = nil
+		}
+		attack, err := srd521.ResolveUnarmedStrike(sheet, ac, facts, entry, dice)
 		if err != nil {
 			return nil, err
 		}
 		attack.SourceIDs = append(attack.SourceIDs, conditionSources...)
-		if raging {
+		if raging && !choice.Dexterity {
 			srd521.ApplyRageDamage(sheet, attack)
+		}
+		if choice.Brutal != "" {
+			if err := srd521.ApplyBrutalStrike(attack, choice.Brutal, dice); err != nil {
+				return nil, err
+			}
+		}
+		own := encounter.Active().ID == pc.ID
+		if srd521.FrenzyApplies(sheet, attack, raging, encounter.PlayerReckless(), own, !encounter.Budget.FrenzyDealt, choice.Ability()) {
+			if err := srd521.ApplyFrenzy(sheet, attack, dice); err != nil {
+				return nil, err
+			}
+			encounter.Budget.FrenzyDealt = true
 		}
 		attack.TargetID, attack.Target = r.TargetID, r.Target
 		hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, encounter)
@@ -74,7 +101,18 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		if attack.RageDamage > 0 {
 			r.Effect += fmt.Sprintf(" It includes %d Rage Damage.", attack.RageDamage)
 		}
-		if option == srd521.UnarmedRecklessDamage {
+		if b := attack.BrutalStrike; b != nil {
+			r.Effect += fmt.Sprintf(" Brutal Strike adds %d (%s) and chooses %s, which is recorded but not applied yet.", b.Damage, joinFaces(b.Dice), brutalNames[b.Effect])
+		} else if choice.Brutal != "" {
+			r.Effect += " Brutal Strike missed: no extra damage and no effect."
+		}
+		if f := attack.Frenzy; f != nil {
+			r.Effect += fmt.Sprintf(" Frenzy adds %d (%s).", f.Damage, joinFaces(f.Dice))
+		}
+		if choice.Bonus {
+			r.Effect += " It took your Bonus Action."
+		}
+		if choice.Reckless {
 			r.Effect += " You attack recklessly: until your next turn starts, your Strength attack rolls and attack rolls against you have Advantage."
 		}
 		if note := attack.RollNote(); note != "" {
@@ -92,12 +130,15 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 	if err != nil {
 		return nil, err
 	}
-	r.DC = srd521.UnarmedDC(sheet)
+	r.DC = srd521.UnarmedDC(sheet, choice.Ability())
 	if r.Save, err = srd521.ResolveTargetSave(saves, foe.Conditions, bless, r.DC, dice); err != nil {
 		return nil, err
 	}
 	r.Applied = r.Save.Outcome == "failure"
 	name := map[string]string{srd521.UnarmedGrapple: "Grapple", srd521.UnarmedShovePush: "Shove", srd521.UnarmedShoveProne: "Shove"}[option]
+	if choice.Bonus {
+		name += ", Bonus Action"
+	}
 	r.Effect = fmt.Sprintf("Unarmed Strike (%s) against %s: it chose a %s saving throw against DC %d", name, target.Name, map[string]string{"strength": "Strength", "dexterity": "Dexterity"}[r.Save.Ability], r.DC)
 	switch {
 	case r.Save.AutomaticFailure != "":
@@ -139,4 +180,24 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		return nil, ErrActionRefresh
 	}
 	return r, nil
+}
+
+// spendKind is the encounter resource intent spends: a Martial Arts strike
+// with "+bonus" spends the Bonus Action, not the Attack action.
+func spendKind(intent game.ActionIntent) string {
+	if c, ok := srd521.ParseUnarmedEntry(intent.EntryID); intent.Kind == combat.EncounterUnarmed && ok && c.Bonus {
+		return combat.EncounterBonusUnarmed
+	}
+	return intent.Kind
+}
+
+var brutalNames = map[string]string{srd521.BrutalForcefulBlow: "Forceful Blow", srd521.BrutalHamstringBlow: "Hamstring Blow"}
+
+// joinFaces lists dice faces as "3 + 5".
+func joinFaces(faces []int) string {
+	out := make([]string, len(faces))
+	for i, f := range faces {
+		out[i] = strconv.Itoa(f)
+	}
+	return strings.Join(out, " + ")
 }

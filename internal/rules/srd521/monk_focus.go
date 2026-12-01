@@ -1,0 +1,128 @@
+package srd521
+
+import "fmt"
+
+// Monk's Focus and Wholeness of Body (SRD 5.2.1 PDF pp. 50 and 52; adapted,
+// see Attribution) on the isolated Monk. Focus Points are the Monk level from
+// level 2; a level 1 Monk has none. Wholeness of Body belongs to a Warrior of
+// the Open Hand from Monk level 6. Each counts expended uses on the fixture,
+// and only a completed rest's recharge event restores them (RecoverMonk).
+
+const (
+	FeatureMonksFocus      = "monks-focus"
+	FeatureWholenessOfBody = "wholeness-of-body"
+	// OpenHand is the one Monk subclass in the pinned source.
+	OpenHand = "warrior-of-the-open-hand"
+
+	monksFocusSource      = prefix + "monk/monks-focus"
+	wholenessOfBodySource = subclassCatalogue + "feature/monk/warrior-of-the-open-hand/wholeness-of-body"
+
+	focusLevel     = 2
+	wholenessLevel = 6
+)
+
+// FocusPoints is the Monk table's Focus Points at a Monk level: the level
+// itself from level 2, and none at level 1.
+func FocusPoints(monkLevel int) int {
+	if monkLevel < focusLevel || monkLevel > 20 {
+		return 0
+	}
+	return monkLevel
+}
+
+// WholenessUses is Wholeness of Body's uses: the Wisdom modifier, at least 1.
+func WholenessUses(wisdom int) int { return max(1, wisdom) }
+
+// abilityModifier is the modifier of an ability score of at least 1.
+func abilityModifier(score int) int { return score/2 - 5 }
+
+// validMonkUses checks the fixture's subclass and expended uses against its
+// level and Wisdom score.
+func validMonkUses(f *MonkFixture, abilities map[string]int, level int) bool {
+	wholeness := 0
+	if f.Subclass == OpenHand && level >= wholenessLevel {
+		wholeness = WholenessUses(abilityModifier(abilities["wisdom"]))
+	}
+	return (f.Subclass == "" || f.Subclass == OpenHand && level >= subclassLevel) && f.FocusSpent >= 0 && f.FocusSpent <= FocusPoints(level) && f.WholenessSpent >= 0 && f.WholenessSpent <= wholeness
+}
+
+// projectMonkResources adds the Focus Points, the Focus save DC and Wholeness
+// of Body to the Monk's sheet.
+func projectMonkResources(sheet *CharacterSheet, f *MonkFixture, level int) {
+	if points := FocusPoints(level); points > 0 {
+		sheet.Resources = append(sheet.Resources, Resource{FeatureMonksFocus, "Focus Points", points - f.FocusSpent, points, monksFocusSource})
+		dc := derived(Term{Label: "Monk's Focus base", Value: 8, SourceID: monksFocusSource}, term("wisdom", sheet.Abilities["wisdom"].Modifier.Value, "character/ability-modifiers"), term("Proficiency Bonus", sheet.Proficiency.Value, "character/proficiency"))
+		sheet.FocusSaveDC = &dc
+	}
+	if f.Subclass == OpenHand && level >= wholenessLevel {
+		uses := WholenessUses(sheet.Abilities["wisdom"].Modifier.Value)
+		sheet.Resources = append(sheet.Resources, Resource{FeatureWholenessOfBody, "Wholeness of Body", uses - f.WholenessSpent, uses, wholenessOfBodySource})
+		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureWholenessOfBody, "Wholeness of Body", wholenessOfBodySource, true})
+	}
+}
+
+// RecoverMonk restores the Monk's uses from one completed rest's event: a
+// Short or Long Rest restores every Focus Point, and only a Long Rest
+// restores Wholeness of Body. It reports each change, or nil.
+func RecoverMonk(b *Build, sheet *CharacterSheet, event *RechargeEvent) (focus, wholeness *UsesChange) {
+	if b == nil || b.Monk == nil || event == nil || (event.Event != RestCompleted && event.Event != LongRestCompleted) {
+		return nil, nil
+	}
+	if current, maximum := resourceUses(sheet, FeatureMonksFocus); maximum > 0 {
+		b.Monk.FocusSpent = 0
+		focus = &UsesChange{Before: current, After: maximum}
+	}
+	if current, maximum := resourceUses(sheet, FeatureWholenessOfBody); maximum > 0 && event.Event == LongRestCompleted {
+		b.Monk.WholenessSpent = 0
+		wholeness = &UsesChange{Before: current, After: maximum}
+	}
+	return focus, wholeness
+}
+
+// WholenessReceipt is the public account of one Wholeness of Body.
+type WholenessReceipt struct {
+	RulesVersion string   `json:"rules_version"`
+	Kind         string   `json:"kind"`
+	Sides        int      `json:"sides"`
+	Die          int      `json:"die"`
+	Wisdom       int      `json:"wisdom"`
+	Healing      int      `json:"healing"`
+	HPBefore     int      `json:"hp_before"`
+	HPAfter      int      `json:"hp_after"`
+	UsesBefore   int      `json:"uses_before"`
+	UsesAfter    int      `json:"uses_after"`
+	SourceIDs    []string `json:"source_ids"`
+}
+
+// WholenessReason names why the Monk can't use Wholeness of Body, or "". The
+// caller checks the turn and the Bonus Action.
+func WholenessReason(sheet *CharacterSheet) string {
+	current, _ := resourceUses(sheet, FeatureWholenessOfBody)
+	switch {
+	case !HasFeature(sheet, FeatureWholenessOfBody) || !IsMonkFixture(sheet):
+		return "Wholeness of Body needs a Warrior of the Open Hand of Monk level 6."
+	case current < 1:
+		return "No Wholeness of Body use remains until you finish a Long Rest."
+	}
+	return ""
+}
+
+// ResolveWholeness spends one use and rolls the Martial Arts die: the Monk
+// regains the roll plus the Wisdom modifier, at least 1, up to its maximum.
+// It heals only the Monk itself.
+func ResolveWholeness(b *Build, sheet *CharacterSheet, dice Dice) (*WholenessReceipt, error) {
+	if reason := WholenessReason(sheet); reason != "" || b == nil || b.Monk == nil || dice == nil {
+		return nil, fmt.Errorf("Wholeness of Body unavailable: %s", reason)
+	}
+	sides := MartialArtsDie(sheet.MonkLevel)
+	roll := dice.Intn(sides)
+	if roll < 0 || roll >= sides {
+		return nil, fmt.Errorf("invalid Martial Arts die")
+	}
+	current, _ := resourceUses(sheet, FeatureWholenessOfBody)
+	r := &WholenessReceipt{RulesVersion: "srd-5.2.1", Kind: FeatureWholenessOfBody, Sides: sides, Die: roll + 1, Wisdom: sheet.Abilities["wisdom"].Modifier.Value, HPBefore: sheet.HP.Value, UsesBefore: current, UsesAfter: current - 1, SourceIDs: []string{wholenessOfBodySource, martialArtsSource}}
+	r.Healing = max(1, r.Die+r.Wisdom)
+	r.HPAfter = min(sheet.MaxHP.Value, r.HPBefore+r.Healing)
+	b.Monk.WholenessSpent++
+	return r, nil
+}

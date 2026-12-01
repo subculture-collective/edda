@@ -52,8 +52,8 @@ func ParseLongRestEntry(entry string) (resumed, stopped int, ok bool) {
 
 // LongRestWait is why a Long Rest can't start at now, or "": it needs 16
 // hours after the last one finished.
-func LongRestWait(f *FeatureFixture, now int) string {
-	if f != nil && f.LastLongRest != nil && now-*f.LastLongRest < 16*3600 {
+func LongRestWait(last *int, now int) string {
+	if last != nil && now-*last < 16*3600 {
 		return "Wait 16 hours after your last Long Rest finished before starting another."
 	}
 	return ""
@@ -68,13 +68,14 @@ func LongRestWait(f *FeatureFixture, now int) string {
 // reduced maximum HP or ability scores, so there are none to restore.
 func FeatureLongRest(b *Build, sheet *CharacterSheet, entry, actionID string, now int) (*EffectReceipt, error) {
 	resumed, stopped, ok := ParseLongRestEntry(entry)
-	if b == nil || b.Features == nil || !IsClassFeatureFixture(sheet) || FeatureHitDie(b.Class) == 0 || !ok || actionID == "" || now < 0 {
+	last := restingLastLongRest(b)
+	if last == nil || !IsClassFeatureFixture(sheet) || FeatureHitDie(b.Class) == 0 || !ok || actionID == "" || now < 0 {
 		return nil, fmt.Errorf("unsupported Long Rest")
 	}
 	if sheet.HP.Value < 1 {
 		return nil, fmt.Errorf("a Long Rest needs at least 1 Hit Point")
 	}
-	if reason := LongRestWait(b.Features, now); reason != "" {
+	if reason := LongRestWait(*last, now); reason != "" {
 		return nil, fmt.Errorf("%s", reason)
 	}
 	r := &EffectReceipt{RulesVersion: "srd-5.2.1", Kind: LongRest, TimeBefore: now, HPBefore: sheet.HP.Value, HPAfter: sheet.HP.Value, HitDiceBefore: b.HitDice, Resumed: resumed, StoppedAfterHours: stopped, SourceIDs: []string{prefix + "rules-glossary/long-rest"}}
@@ -88,7 +89,7 @@ func FeatureLongRest(b *Build, sheet *CharacterSheet, entry, actionID string, no
 		r.HPAfter = sheet.MaxHP.Value
 		_, level := hitDiceResource(sheet)
 		b.HitDice = level
-		b.Features.LastLongRest = &r.TimeAfter
+		*last = &r.TimeAfter
 		r.Reason = "Completed an eight-hour Long Rest, at least six hours asleep; all HP and Hit Dice recovered."
 		if resumed > 0 {
 			r.Reason = fmt.Sprintf("Completed a Long Rest resumed after %d interruptions, one extra hour each; all HP and Hit Dice recovered.", resumed)
@@ -97,11 +98,38 @@ func FeatureLongRest(b *Build, sheet *CharacterSheet, entry, actionID string, no
 		r.SourceIDs = append(r.SourceIDs, prefix+"character/hit-dice")
 	}
 	r.HitDiceAfter = b.HitDice
+	recoverOnRest(b, sheet, r)
+	return r, nil
+}
+
+// restingLastLongRest is where a fixture that rests saves its last Long
+// Rest's finish: the class feature fixture or the isolated Monk. It is nil
+// for any other build.
+func restingLastLongRest(b *Build) **int {
+	switch {
+	case b == nil:
+		return nil
+	case b.Features != nil:
+		return &b.Features.LastLongRest
+	case b.Monk != nil:
+		return &b.Monk.LastLongRest
+	}
+	return nil
+}
+
+// recoverOnRest hands the rest's one recharge event to each feature that
+// recovers on it.
+func recoverOnRest(b *Build, sheet *CharacterSheet, r *EffectReceipt) {
 	if r.Rage = RecoverRage(b, sheet, r.Recharge); r.Rage != nil {
 		r.SourceIDs = append(r.SourceIDs, rageSource)
 	}
 	r.recoverClassResources(b, sheet)
-	return r, nil
+	if r.Focus, r.Wholeness = RecoverMonk(b, sheet, r.Recharge); r.Focus != nil {
+		r.SourceIDs = append(r.SourceIDs, monksFocusSource)
+	}
+	if r.Wholeness != nil {
+		r.SourceIDs = append(r.SourceIDs, wholenessOfBodySource)
+	}
 }
 
 // recoverClassResources applies the rest's recharge event to the class's use
@@ -158,7 +186,7 @@ func FeatureShortRest(b *Build, sheet *CharacterSheet, entry, actionID string, n
 	if b != nil {
 		sides = FeatureHitDie(b.Class)
 	}
-	if b == nil || b.Features == nil || !IsClassFeatureFixture(sheet) || sides == 0 || !ok || actionID == "" || now < 0 {
+	if restingLastLongRest(b) == nil || !IsClassFeatureFixture(sheet) || sides == 0 || !ok || actionID == "" || now < 0 {
 		return nil, fmt.Errorf("unsupported Short Rest")
 	}
 	if sheet.HP.Value < 1 {
@@ -190,9 +218,6 @@ func FeatureShortRest(b *Build, sheet *CharacterSheet, entry, actionID string, n
 		r.Reason += " HP reached its maximum, so the rest were kept."
 	}
 	r.Recharge = &RechargeEvent{Event: RestCompleted, ActionID: actionID, CompletedAt: r.TimeAfter}
-	if r.Rage = RecoverRage(b, sheet, r.Recharge); r.Rage != nil {
-		r.SourceIDs = append(r.SourceIDs, rageSource)
-	}
-	r.recoverClassResources(b, sheet)
+	recoverOnRest(b, sheet, r)
 	return r, nil
 }

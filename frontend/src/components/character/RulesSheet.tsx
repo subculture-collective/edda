@@ -114,6 +114,7 @@ export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialP
     {!classFixture && <p className="text-sm text-pewter">Fighter advancement supports level 1 to 2 at 300 earned XP. Choose fixed or rolled HP and retain Defense and the recorded mastery choices. Action Surge supports one extra Action except Magic on your owned active ordinary encounter turn. Select Edda’s bounded Easy Strength (Athletics) DC 10 fixture to open Tactical Mind after a failed check. Ordinary sheet checks still need adjudication; later levels remain unavailable.</p>}
     <h3 className="font-heading text-gold">Resources</h3>
     {sheet.resources.map(resource => <p key={resource.id}>{resource.label}: {resource.current} / {resource.maximum}<small className="block break-all text-pewter">{resource.source_id}</small></p>)}
+    {sheet.focus_save_dc && <dl><RuleValue label="Focus save DC" value={sheet.focus_save_dc} score /></dl>}
     <h3 className="font-heading text-gold">Capabilities</h3>
     {sheet.capabilities.map(capability => <p key={capability.id}>{capability.label} ({capability.id === 'tactical-mind' ? 'saved failed-check window only' : capability.playable ? 'supported' : 'read only'})<small className="block break-all text-pewter">{capability.source_id}</small></p>)}
     {receipts.length > 0 && <section aria-label="Check receipts" className="space-y-3">

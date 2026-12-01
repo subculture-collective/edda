@@ -203,7 +203,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				freedInstance = &held
 			}
 		} else {
-			spendErr = encounter.Spend(pc.ID, request.Intent.Kind)
+			spendErr = encounter.Spend(pc.ID, spendKind(request.Intent))
 		}
 		if spendErr != nil {
 			return nil, ErrActionRefresh
@@ -366,7 +366,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrative = fmt.Sprintf("Stood up from Prone; %d feet of movement remain.", encounter.Budget.Movement)
 		}
 		if request.Intent.Kind == combat.EncounterEscape {
-			escape, err := resolveEscape(encounter, sheet, request.Intent.Skill, freedInstance, dice)
+			escape, err := resolveEscape(encounter, sheet, request.Intent.Skill, request.Intent.Ability, freedInstance, dice)
 			if err != nil {
 				return nil, err
 			}
@@ -405,6 +405,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, err
 			}
 		}
+	} else if request.Intent.Kind == combat.EncounterWholeness {
+		healed, err := resolveWholeness(ctx, tx, campaignID, pc, sheet, encounter, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = healed, "srd_encounter", "Wholeness of Body"
+		narrative = fmt.Sprintf("Wholeness of Body with a Bonus Action: d%d rolled %d %+d (Wisdom), regaining %d HP (%d to %d). %d uses remain until a Long Rest.", healed.Sides, healed.Die, healed.Wisdom, healed.Healing, healed.HPBefore, healed.HPAfter, healed.UsesAfter)
 	} else if request.Intent.Kind == combat.EncounterRage {
 		rage, err := resolveRage(ctx, tx, campaignID, pc, sheet, encounter, request.ActionID, request.Intent.EntryID)
 		if err != nil {
@@ -817,6 +824,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			}
 			for _, c := range effect.Recovered {
 				narrative += fmt.Sprintf(" %s %d to %d.", c.Label, c.Before, c.After)
+			}
+			if effect.Focus != nil {
+				narrative += fmt.Sprintf(" Focus Points %d to %d.", effect.Focus.Before, effect.Focus.After)
+			}
+			if effect.Wholeness != nil {
+				narrative += fmt.Sprintf(" Wholeness of Body uses %d to %d.", effect.Wholeness.Before, effect.Wholeness.After)
 			}
 		} else {
 			narrative += fmt.Sprintf(" Time advanced %d seconds; HP %d to %d; slots %d to %d; Hit Dice %d to %d.", effect.TimeAfter-effect.TimeBefore, effect.HPBefore, effect.HPAfter, effect.SlotsBefore, effect.SlotsAfter, effect.HitDiceBefore, effect.HitDiceAfter)

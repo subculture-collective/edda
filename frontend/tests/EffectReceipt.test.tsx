@@ -40,3 +40,8 @@ it('lists the class uses and spell slots a rest recovered', () => {
   expect(saved).toHaveTextContent('Rest completed at Day 1, 09:00:00; class uses recovered.');
   expect(saved).toHaveTextContent('Recovered: Second Wind 1 → 4; Level 1 spell slots 0 → 4.');
 });
+
+it('shows the Focus Points and Wholeness of Body uses a rest recovered', () => {
+  render(<EffectReceipt receipt={{ ...base, kind: 'rest-long', time_after: 32400, recharge: { event: 'long-rest-completed', action_id: 'a', completed_at: 32400 }, focus: { before: 2, after: 6 }, wholeness_of_body: { before: 1, after: 3 } }} />);
+  expect(screen.getByRole('region', { name: 'Saved caster effect receipt' })).toHaveTextContent('Rest completed at Day 1, 09:00:00; Focus Points 2 → 6; Wholeness of Body uses 1 → 3.');
+});

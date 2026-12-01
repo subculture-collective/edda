@@ -26,6 +26,9 @@ type AttackReceipt struct {
 	SourceIDs      []string `json:"source_ids"`
 	// RageDamage is the Rage Damage included in DamageModifier and Damage.
 	RageDamage int `json:"rage_damage,omitempty"`
+	// BrutalStrike and Frenzy are extra damage dice included in Damage.
+	BrutalStrike *ExtraDamage `json:"brutal_strike,omitempty"`
+	Frenzy       *ExtraDamage `json:"frenzy,omitempty"`
 
 	// Advantage and Disadvantage list the durable facts that granted each.
 	// When only one applies, D20s holds both rolled dice and Die the kept one
