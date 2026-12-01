@@ -301,6 +301,20 @@ func TestIntegrationSpellCohort(t *testing.T) {
 	if fall.Damage != 1 || fall.Resistance == nil || fall.Resistance.Reduced == nil || fall.Resistance.Reduced.Die != 3 || !strings.Contains(fall.Resistance.Shared, "Mira takes the same 1 damage") || vitals(bram) != "11/12" || vitals(mira) != "79/80" {
 		t.Fatalf("fall under bond: %+v %s %s", fall, vitals(bram), vitals(mira))
 	}
+	// A second instance of the same type in the same turn is not reduced; the
+	// bond alone halves it.
+	exec(`UPDATE player_characters SET stats=jsonb_set(stats-'srd521_conditions','{srd521_fall}','{"id":"stair","height_feet":20,"landing":"solid","flying":false,"onto_creature":false,"fall_prevention":false}') WHERE id=$1`, bram)
+	again := receiptAs[srd521.FallReceipt](t, confirm(request(game.ActionIntent{ActorID: bram, Kind: srd521.FallResolve, EntryID: "stair"})))
+	if again.Damage != 3 || again.Resistance.Reduced != nil || vitals(bram) != "8/12" || vitals(mira) != "76/80" {
+		t.Fatalf("second fall in one turn: %+v %s %s", again, vitals(bram), vitals(mira))
+	}
+	exec(`UPDATE player_characters SET hp=11,stats=stats-'srd521_conditions' WHERE id=$1`, bram)
+	// At 61 feet the bond protects nothing.
+	exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_spell_target}',$2::jsonb) WHERE id=$1`, bram, encode(ruling(61, "none", true)))
+	if preview := prepare(game.ActionIntent{ActorID: bram, Kind: srd521.SavingThrow, Ability: "wisdom"}); preview.Modifier == nil || strings.Contains(strings.Join(preview.Options, " "), "Warding Bond") {
+		t.Fatalf("bond at 61 feet: %+v", preview)
+	}
+	exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_spell_target}',$2::jsonb) WHERE id=$1`, bram, encode(ruling(5, "none", true)))
 	// A saving throw adds the bond's +1.
 	save := request(game.ActionIntent{ActorID: bram, Kind: srd521.SavingThrow, Ability: "wisdom"}, bram)
 	if preview := prepare(game.ActionIntent{ActorID: bram, Kind: srd521.SavingThrow, Ability: "wisdom"}); !strings.Contains(strings.Join(preview.Options, " "), "Warding Bond") {
@@ -325,6 +339,13 @@ func TestIntegrationSpellCohort(t *testing.T) {
 	if check := receiptAs[srd521.CheckReceipt](t, confirm(request(game.ActionIntent{ActorID: bram, Kind: srd521.AbilityCheck, Ability: "wisdom", Skill: "perception"}))); check.Guidance != nil {
 		t.Fatal("Guidance applied to another skill")
 	}
+
+	_, _, _, err = db.AdvanceCampaignTime(ctx, testPool, campaign, 0, 2)
+	must(err)
+	if check := receiptAs[srd521.CheckReceipt](t, confirm(request(athletics))); check.Guidance != nil {
+		t.Fatal("expired Guidance applied")
+	}
+	cast("guidance:athletics", 0, bram)
 
 	// Resistance offers neither Force nor Psychic, and an unwilling or
 	// non-adjacent creature is not offered.
@@ -374,6 +395,11 @@ func TestIntegrationSpellCohort(t *testing.T) {
 		t.Fatal("61 feet accepted")
 	}
 	exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_spell_target}',$2::jsonb) WHERE id=$1`, bram, encode(ruling(60, "none", true)))
+	exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_death_saves}','{"failures":3,"dead":true}') WHERE id=$1`, bram)
+	if prepare(spell("spare-the-dying", 0)).Available {
+		t.Fatal("a dead creature was offered")
+	}
+	exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_death_saves}','{"failures":2}') WHERE id=$1`, bram)
 	cast("spare-the-dying", 0, bram)
 	if got := scalar(`SELECT hp||' '||(stats->'srd521_death_saves')::text FROM player_characters WHERE id=$1`, bram); got != `0 {"stable": true}` {
 		t.Fatalf("not stable: %s", got)
