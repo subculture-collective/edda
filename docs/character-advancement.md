@@ -57,3 +57,32 @@ Rules tests cover both choices, the Constitution change, missing XP and
 choices, forged levels and invalid saved choices. Isolated PostgreSQL tests
 cover rollback at every write, replay, reload, stale and concurrent
 confirmations.
+
+## Fighter, Bard, Cleric, Druid and Monk fixtures (#731, #507, #552, #633, #783)
+
+The same transaction takes an isolated Fighter, Bard, Cleric or Druid [class
+feature fixture](class-resources.md), or the isolated [Monk
+fixture](monk-and-unarmed-strike.md), up one level once, from any level 1 to 19. It needs
+the next level's XP (PDF p. 23). The Fighter gains one d10 Hit Die and either
+6 + Constitution or a d10 roll + Constitution; the others gain one d8 Hit Die
+and either 5 + Constitution or a d8 roll + Constitution (minimum 1; PDF pp. 31,
+36, 41, 47 and 49). Each class uses its own die; none uses the Barbarian's d12.
+
+As for the Barbarian, the saved choice keeps the die value and the level it
+gave, and the projection adds the current Constitution modifier once per level.
+Proficiency Bonus, Hit Dice, class resources, capacities and the level's
+features are derived from the new level. Current HP and spent feature uses do
+not change. No subclass, spell, Ability Score Improvement or other level choice
+is made, and the fixture still grants no class eligibility. A Barbarian or the
+Evasion Monk on the shared feature fixture does not advance.
+
+These fixtures can be first-level class fixtures, so the transition is always
+from a first class: a later class's level 1 (multiclassing) is not supported.
+The web lists both choices on these fixtures once the XP is earned, and labels
+the receipt with the class and die. The terminal still has no advancement
+command.
+
+Rules tests cover each class, both choices, the Constitution change, missing XP
+and choices, level 20, forged levels and invalid saved choices. Isolated
+PostgreSQL tests cover each class with rollback at every write, two racing
+confirmations, replay and refusal to advance again.

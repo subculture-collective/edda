@@ -35,9 +35,27 @@ func (f classFixture) project(sheet *CharacterSheet, b *Build, level, hp, maxHP,
 	if err := projectAbilities(sheet, b, f.label, f.class+"/core-traits", f.saves...); err != nil {
 		return err
 	}
-	constitution := sheet.Abilities["constitution"].Modifier.Value
+	maximum, err := f.maxHP(b, level, sheet.Abilities["constitution"].Modifier.Value)
+	if err != nil {
+		return err
+	}
+	sheet.MaxHP = maximum
+	if maxHP != sheet.MaxHP.Value || hp < 0 || hp > maxHP || xp < table.xp || b.HitDice < 0 || b.HitDice > level {
+		return fmt.Errorf("invalid %s fixture vitals or resources", f.label)
+	}
+	sheet.HP = derived(term("Current hit points", hp, "character/hit-points"))
+	sheet.Defenses["initiative"] = derived(term("dexterity", sheet.Abilities["dexterity"].Modifier.Value, "combat/initiative"))
+	sheet.Resources = []Resource{{"hit-dice", fmt.Sprintf("Hit Dice (d%d)", f.hitDie), b.HitDice, level, prefix + "character/hit-dice"}}
+	sheet.Capabilities = []Capability{}
+	sheet.Progression = Progression{xp, table.xp, table.nextXP, prefix + "character/level-advancement"}
+	return nil
+}
+
+// maxHP derives maximum Hit Points: the first-level Hit Die, then the fixed
+// value for each later level, except the last level of one saved advancement,
+// which takes its saved die. Constitution applies to every level.
+func (f classFixture) maxHP(b *Build, level, constitution int) (Value, error) {
 	terms := []Term{term(f.label+" first-level Hit Die", f.hitDie, f.class+"/core-traits"), term("constitution", constitution, "character/hit-points")}
-	// A saved advancement supplies the last level's Hit Points.
 	fixedTo := level
 	if b.Advancement != nil {
 		fixedTo--
@@ -48,20 +66,11 @@ func (f classFixture) project(sheet *CharacterSheet, b *Build, level, hp, maxHP,
 	if b.Advancement != nil {
 		saved, err := f.savedAdvancementTerm(b.Advancement, level, constitution)
 		if err != nil {
-			return err
+			return Value{}, err
 		}
 		terms = append(terms, saved)
 	}
-	sheet.MaxHP = derived(terms...)
-	if maxHP != sheet.MaxHP.Value || hp < 0 || hp > maxHP || xp < table.xp || b.HitDice < 0 || b.HitDice > level {
-		return fmt.Errorf("invalid %s fixture vitals or resources", f.label)
-	}
-	sheet.HP = derived(term("Current hit points", hp, "character/hit-points"))
-	sheet.Defenses["initiative"] = derived(term("dexterity", sheet.Abilities["dexterity"].Modifier.Value, "combat/initiative"))
-	sheet.Resources = []Resource{{"hit-dice", fmt.Sprintf("Hit Dice (d%d)", f.hitDie), b.HitDice, level, prefix + "character/hit-dice"}}
-	sheet.Capabilities = []Capability{}
-	sheet.Progression = Progression{xp, table.xp, table.nextXP, prefix + "character/level-advancement"}
-	return nil
+	return derived(terms...), nil
 }
 
 // IsClassFixture reports a sheet projected from the isolated Bard, Barbarian or

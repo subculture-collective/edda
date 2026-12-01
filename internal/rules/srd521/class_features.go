@@ -182,6 +182,12 @@ func (f *FeatureFixture) clone() FeatureFixture {
 // playable but whose activation is not yet.
 var capacityOnlyFeatures = map[string]bool{FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureFontOfMagic: true}
 
+// advancesAsFeatureFixture reports a class whose feature fixture may carry one
+// saved advancement (advancement.go).
+func advancesAsFeatureFixture(class string) bool {
+	return class == "fighter" || class == "bard" || class == "cleric" || class == "druid"
+}
+
 // IsClassFeatureFixture reports a sheet projected from one of these fixtures.
 func IsClassFeatureFixture(sheet *CharacterSheet) bool {
 	return sheet != nil && strings.HasSuffix(sheet.Scope, featureScopeSuffix)
@@ -198,7 +204,7 @@ func HasFeature(sheet *CharacterSheet, id string) bool {
 func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	f := b.Features
 	table, supported := featureFixtureLevels[b.Class][level]
-	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || (f.Subclass != "" && !((b.Class == "barbarian" && f.Subclass == Berserker) || (b.Class == "bard" && f.Subclass == CollegeOfLore) || (b.Class == "sorcerer" && f.Subclass == DraconicSorcery) || (b.Class == "wizard" && f.Subclass == Evoker)) || (f.Subclass != "" && level < subclassLevel)) || f.ArmorClass < 10 || f.ArmorClass > 30 || b.Casting != nil || b.Wizard != nil || b.Advancement != nil || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || (b.Class != "wizard" && len(b.Expertise) != 0) {
+	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || (f.Subclass != "" && !((b.Class == "barbarian" && f.Subclass == Berserker) || (b.Class == "bard" && f.Subclass == CollegeOfLore) || (b.Class == "sorcerer" && f.Subclass == DraconicSorcery) || (b.Class == "wizard" && f.Subclass == Evoker)) || (f.Subclass != "" && level < subclassLevel)) || f.ArmorClass < 10 || f.ArmorClass > 30 || b.Casting != nil || b.Wizard != nil || (b.Advancement != nil && !advancesAsFeatureFixture(b.Class)) || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || (b.Class != "wizard" && len(b.Expertise) != 0) {
 		return nil, fmt.Errorf("supported class feature projection: the entitled isolated class feature fixture only")
 	}
 	if (b.Class == "wizard") != (f.Spellbook != nil) || (b.Class != "sorcerer" && (f.SorceryPointsSpent != 0 || f.InnateSorcerySpent != 0 || f.InnateSorceryUntil != nil)) {
@@ -219,7 +225,11 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		return nil, err
 	}
 	constitution := sheet.Abilities["constitution"].Modifier.Value
-	sheet.MaxHP = derived(term(label+" first-level Hit Die", table.hitDie, b.Class+"/core-traits"), term("constitution", constitution, "character/hit-points"), term(fmt.Sprintf("Levels 2 to %d (fixed %d + Constitution each)", level, table.fixedHP), (level-1)*max(1, table.fixedHP+constitution), "character/level-advancement"))
+	maximum, err := classFixture{class: b.Class, label: label, hitDie: table.hitDie, perLevel: table.fixedHP}.maxHP(b, level, constitution)
+	if err != nil {
+		return nil, err
+	}
+	sheet.MaxHP = maximum
 	rages := rageUses[b.Class][level]
 	if maxHP != sheet.MaxHP.Value || hp < 0 || hp > maxHP || xp < table.xp || b.HitDice < 0 || b.HitDice > level || f.RageSpent < 0 || f.RageSpent > rages || f.RelentlessUses < 0 || f.RelentlessUses > 0 && (b.Class != "barbarian" || level < 11) || f.PersistentRageUsed && (b.Class != "barbarian" || level < 15) {
 		return nil, fmt.Errorf("invalid class feature fixture vitals or resources")

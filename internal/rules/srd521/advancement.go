@@ -30,31 +30,45 @@ type AdvancementReceipt struct {
 // Label names the level gained, such as "Fighter level 2".
 func (r *AdvancementReceipt) Label() string {
 	class := "Fighter"
-	if r.Class == "barbarian" {
-		class = "Barbarian"
+	if label, ok := featureClassLabels[r.Class]; ok {
+		class = label
 	}
 	return fmt.Sprintf("%s level %d", class, r.LevelAfter)
 }
 
 // LevelTransition is one supported advancement: the class, the level it
 // leaves, the Hit Die, and the fixed Hit Points (die / 2 + 1; PDF p. 23).
+// Legacy marks the original Fighter 1 to 2, whose saved choice has no level.
 type LevelTransition struct {
 	Class, Label     string
 	From, Die, Fixed int
 	sources          []string
+	Legacy           bool
 }
 
 // XP returns the Experience Points the next level needs (PDF p. 23).
 func (t LevelTransition) XP() int { return clericLevelXP[t.From+1] }
 
 var (
-	fighterTransition   = LevelTransition{"fighter", "Fighter", 1, 10, 6, []string{prefix + "character/level-advancement", prefix + "fighter/action-surge", prefix + "fighter/tactical-mind"}}
-	barbarianTransition = LevelTransition{"barbarian", "Barbarian", 4, 12, 7, []string{prefix + "character/level-advancement", prefix + "barbarian/core-traits", fastMovementSource}}
+	fighterTransition   = LevelTransition{"fighter", "Fighter", 1, 10, 6, []string{prefix + "character/level-advancement", prefix + "fighter/action-surge", prefix + "fighter/tactical-mind"}, true}
+	barbarianTransition = LevelTransition{"barbarian", "Barbarian", 4, 12, 7, []string{prefix + "character/level-advancement", prefix + "barbarian/core-traits", fastMovementSource}, false}
 )
 
+// classHitDice is each advancing class's Hit Die and fixed Hit Points: the
+// Fighter's d10 or 6, and the Bard's, Cleric's, Druid's and Monk's d8 or 5
+// (PDF pp. 31, 36, 41, 47 and 49).
+var classHitDice = map[string][2]int{"fighter": {10, 6}, "bard": {8, 5}, "cleric": {8, 5}, "druid": {8, 5}, "monk": {8, 5}}
+
+// AdvancementHitDie is the Hit Die a feature fixture class advances with.
+func AdvancementHitDie(class string) int { return classHitDice[class][0] }
+
+// ProficiencyBonus is the Proficiency Bonus at a character level (PDF p. 23).
+func ProficiencyBonus(level int) int { return 2 + (level-1)/4 }
+
 // SupportedTransition returns the one transition the projected character may
-// take: the supported Fighter at level 1, or the isolated, entitled Barbarian
-// fixture at level 4. Earned XP is checked by Advance.
+// take: the supported Fighter at level 1, the isolated, entitled Barbarian
+// fixture at level 4, or an isolated Fighter, Bard, Cleric, Druid or Monk
+// feature fixture below level 20. Earned XP is checked by Advance.
 func SupportedTransition(b *Build, sheet *CharacterSheet, level int) (LevelTransition, bool) {
 	if b == nil || sheet == nil || b.Advancement != nil {
 		return LevelTransition{}, false
@@ -64,6 +78,11 @@ func SupportedTransition(b *Build, sheet *CharacterSheet, level int) (LevelTrans
 	}
 	if b.Class == "barbarian" && level == 4 && IsBarbarianFixture(sheet) {
 		return barbarianTransition, true
+	}
+	hd, ok := classHitDice[b.Class]
+	fixture := (b.Class == "monk" && b.Monk != nil && b.Features == nil) || (b.Class != "monk" && b.Features != nil && b.Monk == nil)
+	if ok && fixture && IsClassFeatureFixture(sheet) && sheet.Scope == fmt.Sprintf("%s-%d%s", b.Class, level, featureScopeSuffix) && level >= 1 && level < 20 {
+		return LevelTransition{b.Class, featureClassLabels[b.Class], level, hd[0], hd[1], []string{prefix + "character/level-advancement", prefix + b.Class + "/core-traits"}, false}, true
 	}
 	return LevelTransition{}, false
 }
@@ -87,16 +106,15 @@ func Advance(b *Build, sheet *CharacterSheet, level int, choice string, dice Dic
 		}
 	}
 	a := &Advancement{Choice: choice, Die: die, HPGain: max(1, die+sheet.Abilities["constitution"].Modifier.Value)}
-	if t.Class != "fighter" {
+	class := t.Class
+	if t.Legacy {
+		// Saved Fighter 1 to 2 receipts never named the class or level.
+		class = ""
+	} else {
 		a.Level = level + 1
 	}
 	b.Advancement = a
 	b.HitDice++
-	class := t.Class
-	if class == "fighter" {
-		// Saved Fighter receipts never named the class.
-		class = ""
-	}
 	return &AdvancementReceipt{RulesVersion: "srd-5.2.1", Kind: AdvanceLevel, Class: class, Advancement: *a, LevelBefore: level, LevelAfter: level + 1, MaxHPBefore: sheet.MaxHP.Value, MaxHPAfter: sheet.MaxHP.Value + a.HPGain, SourceIDs: t.sources}, nil
 }
 

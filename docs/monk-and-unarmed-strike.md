@@ -55,8 +55,9 @@ encounter so that dragging it can be priced.
 ## The isolated Monk
 
 A build with `srd521.monk` (profile `monk-features-isolated-v1`,
-`isolated_entitlement: true`) is a test Monk of level 1 to 20. No creation,
-advancement or import writes it. It has only the features below: no
+`isolated_entitlement: true`) is a test Monk of level 1 to 20. No creation
+or import writes it; the shared [advancement](character-advancement.md) only
+moves an existing one up a level. It has only the features below: no
 Disciplined Survivor or ability score improvements.
 
 | Feature | Level | Behaviour |
