@@ -70,12 +70,21 @@ func TestMonkUnarmoredDefenseAndMovement(t *testing.T) {
 }
 
 func TestMonkFeaturesStartAtTheirLevelsAndExtraAttackNeverStacks(t *testing.T) {
+	// The SRD Monk table: Martial Arts and Unarmored Defense at 1; Monk's
+	// Focus (with Flurry of Blows), Unarmored Movement and Uncanny Metabolism
+	// at 2; Deflect Attacks at 3; Slow Fall at 4; Extra Attack and Stunning
+	// Strike at 5; Empowered Strikes at 6; Self-Restoration at 10.
+	level2 := []string{FeatureMartialArts, FeatureUnarmoredDefense, "unarmored-movement", "monks-focus", "flurry-of-blows", "uncanny-metabolism"}
+	level3 := []string{FeatureMartialArts, FeatureUnarmoredDefense, "unarmored-movement", "deflect-attacks", "monks-focus", "flurry-of-blows", "uncanny-metabolism"}
+	level4 := []string{FeatureMartialArts, FeatureUnarmoredDefense, "unarmored-movement", "deflect-attacks", "slow-fall", "monks-focus", "flurry-of-blows", "uncanny-metabolism"}
+	level5 := []string{FeatureMartialArts, FeatureUnarmoredDefense, "unarmored-movement", "deflect-attacks", "slow-fall", FeatureExtraAttack, "monks-focus", "flurry-of-blows", "uncanny-metabolism", "stunning-strike"}
+	level11 := []string{FeatureMartialArts, FeatureUnarmoredDefense, "unarmored-movement", "deflect-attacks", "slow-fall", FeatureExtraAttack, "empowered-strikes", "monks-focus", "self-restoration", "flurry-of-blows", "uncanny-metabolism", "stunning-strike"}
 	for _, tc := range []struct {
 		level, xp, attacks, slowFall int
-		features                     int
-	}{{1, 0, 1, 0, 2}, {3, 900, 1, 0, 5}, {4, 2700, 1, 20, 6}, {5, 6500, 2, 25, 7}, {11, 85000, 2, 55, 9}} {
+		features                     []string
+	}{{1, 0, 1, 0, []string{FeatureMartialArts, FeatureUnarmoredDefense}}, {2, 300, 1, 0, level2}, {3, 900, 1, 0, level3}, {4, 2700, 1, 20, level4}, {5, 6500, 2, 25, level5}, {11, 85000, 2, 55, level11}} {
 		sheet := monkSheet(t, monkCase{tc.level, tc.xp, "none", false})
-		if sheet.AttacksPerAction() != tc.attacks || SlowFallReduction(sheet) != tc.slowFall || len(playable(sheet)) != tc.features {
+		if sheet.AttacksPerAction() != tc.attacks || SlowFallReduction(sheet) != tc.slowFall || !slices.Equal(playable(sheet), tc.features) {
 			t.Errorf("level %d: attacks %d slow fall %d %v", tc.level, sheet.AttacksPerAction(), SlowFallReduction(sheet), playable(sheet))
 		}
 	}
