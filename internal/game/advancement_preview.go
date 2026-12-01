@@ -21,7 +21,7 @@ func prepareAdvancement(ctx context.Context, campaign domain.Campaign, pc domain
 	}
 	p.Available = false
 	p.Modifier = nil
-	p.Reason = "Advance only a level 1 Fighter with 300 earned XP, or the isolated level 4 Barbarian fixture with 6,500; choose fixed or rolled HP."
+	p.Reason = "Advance only a level 1 Fighter with 300 earned XP, the isolated level 4 Barbarian fixture with 6,500, or an isolated Fighter, Bard, Cleric, Druid or Monk fixture below level 20 with the next level's XP, once; choose fixed or rolled HP."
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || (intent.EntryID != "fixed" && intent.EntryID != "roll") {
 		return result, nil
@@ -37,12 +37,15 @@ func prepareAdvancement(ctx context.Context, campaign domain.Campaign, pc domain
 		return result, nil
 	}
 	p.Available, p.Reason = true, ""
-	if t.Class == "fighter" {
+	if t.Legacy {
 		p.Options = []string{"Fighter 1 to 2; retain Defense and three weapon mastery choices. Gain one d10 Hit Die; keep current HP and spent Second Wind uses. Action Surge (one use; extra Action except Magic on your encounter turn) is available. Tactical Mind supports a saved failed check from the selected Edda Easy Strength (Athletics) DC 10 fixture."}
 		p.SourceIDs = []string{"srd-5.2.1:content/character/level-advancement", "srd-5.2.1:content/fighter/action-surge", "srd-5.2.1:content/fighter/tactical-mind"}
-	} else {
+	} else if t.Class == "barbarian" {
 		p.Options = []string{"Barbarian 4 to 5 (isolated fixture); Proficiency Bonus +2 to +3. Gain one d12 Hit Die; keep current HP. Fast Movement is derived from the new level; no other feature, eligibility or healing is granted."}
 		p.SourceIDs = []string{"srd-5.2.1:content/character/level-advancement", "srd-5.2.1:content/barbarian/core-traits", "srd-5.2.1:content/barbarian/fast-movement"}
+	} else {
+		p.Options = []string{fmt.Sprintf("%s %d to %d (isolated fixture); Proficiency Bonus +%d to +%d. Gain one d%d Hit Die; keep current HP and spent feature uses. Features and resources are derived from the new level; no subclass, spell, other choice, eligibility or healing is granted.", t.Label, t.From, t.From+1, srd521.ProficiencyBonus(t.From), srd521.ProficiencyBonus(t.From+1), t.Die)}
+		p.SourceIDs = []string{"srd-5.2.1:content/character/level-advancement", "srd-5.2.1:content/" + t.Class + "/core-traits"}
 	}
 	if intent.EntryID == "fixed" {
 		p.Options = append(p.Options, fmt.Sprintf("Fixed HP: %d + Constitution (minimum 1) added to maximum HP.", t.Fixed))

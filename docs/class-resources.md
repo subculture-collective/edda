@@ -2,8 +2,8 @@
 
 These run on the isolated [class feature fixtures](class-features.md): an
 entitled Fighter, Bard, Cleric or Druid of any level from 1 to 20. No player can
-reach them, and nothing here adds class creation, advancement or production
-eligibility.
+reach them, and nothing here adds class creation or production eligibility.
+The shared [advancement](character-advancement.md) moves one up a level once.
 
 ## Entry
 

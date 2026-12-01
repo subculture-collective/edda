@@ -84,3 +84,38 @@ backgrounds, unknown skills, Skilled tool choices and the wrong number of class
 skills are rejected. The function is a pure preview: it stores nothing,
 creates no Barbarian, applies no species or feat effect and is not yet reached
 by any web or terminal path. Barbarian creation (#467) remains unavailable.
+
+## First-class traits and orders (#432, #553, #559, #634, #641, #729, #784)
+
+`srd521.PreviewClassOrigin` extends the Barbarian preview to the Fighter,
+Cleric, Druid and Monk, in the same shape. For one first-class combination it
+returns the Hit Die and each skill, saving throw, weapon, armor and tool
+proficiency with its single source: the background, the Human species, a
+Skilled feat, the class's core traits, or the chosen order.
+
+| Class | Saves | Weapons | Armor | Tools | Choose 2 skills from |
+| --- | --- | --- | --- | --- | --- |
+| Barbarian (d12) | Str, Con | Simple, Martial | Light, Medium, Shields | — | Animal Handling, Athletics, Intimidation, Nature, Perception, Survival |
+| Fighter (d10) | Str, Con | Simple, Martial | Light, Medium, Heavy, Shields | — | Acrobatics, Animal Handling, Athletics, History, Insight, Intimidation, Persuasion, Perception, Survival |
+| Cleric (d8) | Wis, Cha | Simple | Light, Medium, Shields | — | History, Insight, Medicine, Persuasion, Religion |
+| Druid (d8) | Int, Wis | Simple | Light, Shields | Herbalism Kit | Animal Handling, Arcana, Insight, Medicine, Nature, Perception, Religion, Survival |
+| Monk (d8) | Str, Dex | Simple, Martial with the Light property | none | one Artisan's Tools type or Musical Instrument | Acrobatics, Athletics, History, Insight, Religion, Stealth |
+
+Sources: PDF pp. 28, 36, 41, 47 and 49; the tool lists are pp. 93–94.
+
+A Cleric chooses exactly one Divine Order (p. 37) and a Druid exactly one
+Primal Order (p. 42). Protector adds Martial weapons and Heavy armor; Warden
+adds Martial weapons and Medium armor. Neither adds Weapon Mastery or armor.
+Thaumaturge and Magician add no proficiency: the preview records one extra
+cantrip and the skills (Arcana and Religion, or Arcana and Nature) whose
+Intelligence checks add the Wisdom modifier, minimum +1. Edda applies neither
+the cantrip nor the bonus yet. Other classes may not name an order, and only
+the Monk names a tool.
+
+A duplicate skill or tool, a third or missing class skill, a skill or tool off
+the class list, another class's order and an unknown class, species or
+background are rejected. A test checks the skill, tool and order options against
+the pinned class catalogues. The preview stores nothing and is not reached by
+any web or terminal path. It covers a first class only; the narrower grants of
+a later class (multiclassing) are not modelled, and class creation stays behind
+each class's qualification gate.

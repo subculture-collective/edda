@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 	"sync"
@@ -193,5 +194,61 @@ func TestIntegrationBarbarianAdvancementConcurrentConfirmationsCommitOnce(t *tes
 	c.must(err)
 	if (errs[0] == nil) == (errs[1] == nil) || c.dice.calls != 1 || pc.Level != 5 || pc.MaxHp != 48 {
 		t.Fatalf("errors=%v dice=%d pc=%+v", errs, c.dice.calls, pc)
+	}
+}
+
+// An isolated Fighter, Bard, Cleric, Druid or Monk fixture takes the same
+// transaction one level up, with its own Hit Die.
+func TestIntegrationClassFixtureAdvancement(t *testing.T) {
+	for _, tc := range []struct {
+		class, choice string
+		level         int
+		faces         []int
+		gain          int
+	}{
+		{"cleric", "fixed", 4, nil, 7},
+		{"druid", "roll", 1, []int{8}, 10},
+		{"bard", "roll", 9, []int{1}, 3},
+		{"fighter", "fixed", 4, nil, 8},
+		{"monk", "roll", 4, []int{3}, 5},
+	} {
+		t.Run(tc.class, func(t *testing.T) {
+			class := tc.class
+			if class == "monk" {
+				class = "cleric"
+			}
+			f := newResourceTable(t, class, tc.level, 10)
+			if tc.class == "monk" {
+				f.exec(`UPDATE player_characters SET stats=jsonb_set(jsonb_set(stats #- '{srd521,features}','{srd521,class}','"monk"'),'{srd521,monk}','{"profile":"monk-features-isolated-v1","isolated_entitlement":true}') WHERE id=$1`, f.actor)
+			}
+			maxHP := f.number(`SELECT max_hp FROM player_characters WHERE id=$1`, f.actor)
+			f.exec(`UPDATE player_characters SET hp=1 WHERE id=$1`, f.actor)
+			intent := game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: tc.choice}
+			if p := f.previewIntent(intent); p.Available {
+				t.Fatal("advanced without earned XP")
+			}
+			f.exec(`UPDATE player_characters SET experience=$2 WHERE id=$1`, f.actor, classLevelXP[tc.level+1])
+			before := campaignSnapshot(t, f.campaign)
+			p := f.previewIntent(intent)
+			if !p.Available || len(p.Options) != 2 || campaignSnapshot(t, f.campaign) != before || !strings.Contains(p.Options[0], "isolated fixture") {
+				t.Fatalf("preview=%+v", p)
+			}
+			request := f.request(p, uuid.Nil)
+			f.rollsBack(request, tc.faces, actionStages...)
+			request, result := f.races(request, tc.faces...)
+			f.replays(request, result)
+			receipt := receiptAs[srd521.AdvancementReceipt](t, result)
+			label := strings.ToUpper(tc.class[:1]) + tc.class[1:]
+			if receipt.Class != tc.class || receipt.HPGain != tc.gain || receipt.LevelAfter != tc.level+1 || !strings.Contains(result.Narrative, fmt.Sprintf("%s level %d saved", label, tc.level+1)) {
+				t.Fatalf("receipt=%+v narrative=%q", receipt, result.Narrative)
+			}
+			sheet := f.sheet()
+			if f.hp() != 1 || sheet.MaxHP.Value != maxHP+tc.gain || f.number(`SELECT level FROM player_characters WHERE id=$1`, f.actor) != tc.level+1 || sheet.Resources[0].Maximum != tc.level+1 || f.number(`SELECT (stats->'custom'->>'keep')::int FROM player_characters WHERE id=$1`, f.actor) != 7 {
+				t.Fatalf("sheet=%+v", sheet)
+			}
+			if p := f.previewIntent(intent); p.Available {
+				t.Fatal("advanced twice")
+			}
+		})
 	}
 }
