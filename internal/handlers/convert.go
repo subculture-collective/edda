@@ -220,7 +220,7 @@ func engineResolutionEventsToAPI(applied []engine.AppliedToolCall) []api.Resolut
 				Receipt *srd521.AdvancementReceipt `json:"receipt"`
 			}
 			if json.Unmarshal(call.Result, &result) == nil && result.Receipt != nil && result.Receipt.RulesVersion == "srd-5.2.1" && result.Receipt.Kind == srd521.AdvanceLevel {
-				out = append(out, api.ResolutionEvent{Type: "srd_advancement", Label: "Fighter level 2", Outcome: "advanced", Details: map[string]any{"receipt": result.Receipt}})
+				out = append(out, api.ResolutionEvent{Type: "srd_advancement", Label: result.Receipt.Label(), Outcome: "advanced", Details: map[string]any{"receipt": result.Receipt}})
 			}
 		case "srd_spell":
 			var result struct {

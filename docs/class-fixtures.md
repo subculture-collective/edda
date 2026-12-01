@@ -51,3 +51,6 @@ refused. Neither fixture can make a weapon attack, cast, rest or advance.
   amount. A blocked or unresolved path still refuses the step. The web offers
   these actions; the terminal shows the Speed and says it has no Barbarian
   movement or armor command.
+- **Advancement.** Level 4 may take the shared level 5 advancement once
+  ([character advancement](character-advancement.md)). Only level 5 may carry a
+  saved advancement.

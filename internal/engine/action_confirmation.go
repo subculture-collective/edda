@@ -766,7 +766,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
 			return nil, err
 		}
-		advancement, err := srd521.AdvanceFighter(&envelope.Build, sheet, request.Intent.EntryID, dice)
+		advancement, err := srd521.Advance(&envelope.Build, sheet, pc.Level, request.Intent.EntryID, dice)
 		if err != nil {
 			return nil, ErrActionRefresh
 		}
@@ -774,11 +774,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE player_characters SET level=2,max_hp=$1,stats=jsonb_set(stats,'{srd521}',$2::jsonb),updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$4`, advancement.MaxHPAfter, build, pc.ID, campaignID); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE player_characters SET level=$1,max_hp=$2,stats=jsonb_set(stats,'{srd521}',$3::jsonb),updated_at=clock_timestamp() WHERE id=$4 AND campaign_id=$5`, advancement.LevelAfter, advancement.MaxHPAfter, build, pc.ID, campaignID); err != nil {
 			return nil, err
 		}
-		receipt, tool, label = advancement, "srd_advancement", "Fighter level 2"
-		narrative = fmt.Sprintf("Fighter level 2 saved: %s HP choice, d10 value %d, maximum HP %d to %d. Current HP unchanged. Defense and weapon mastery choices retained. Action Surge available on your encounter turn; Tactical Mind supports a saved failed check from the selected Edda Easy Strength (Athletics) DC 10 fixture.", advancement.Choice, advancement.Die, advancement.MaxHPBefore, advancement.MaxHPAfter)
+		receipt, tool, label = advancement, "srd_advancement", advancement.Label()
+		if advancement.Class == "" {
+			narrative = fmt.Sprintf("Fighter level 2 saved: %s HP choice, d10 value %d, maximum HP %d to %d. Current HP unchanged. Defense and weapon mastery choices retained. Action Surge available on your encounter turn; Tactical Mind supports a saved failed check from the selected Edda Easy Strength (Athletics) DC 10 fixture.", advancement.Choice, advancement.Die, advancement.MaxHPBefore, advancement.MaxHPAfter)
+		} else {
+			narrative = fmt.Sprintf("%s saved: %s HP choice, d12 value %d, maximum HP %d to %d. Current HP unchanged. Proficiency Bonus +3; Fast Movement derived from the new level.", label, advancement.Choice, advancement.Die, advancement.MaxHPBefore, advancement.MaxHPAfter)
+		}
 	} else if prepared.IsCohortCast() {
 		cast, err := confirmSpellCohort(ctx, tx, campaignID, pc, prepared, sheet, cohortTargets, encounter, request, dice)
 		if err != nil {

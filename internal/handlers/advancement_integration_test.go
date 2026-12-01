@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"strings"
+	"sync"
 	"testing"
 
 	"git.subcult.tv/subculture-collective/edda/internal/config"
@@ -121,5 +123,75 @@ func TestIntegrationFighterAdvancement(t *testing.T) {
 				t.Fatal("level 2 advanced again")
 			}
 		})
+	}
+}
+
+// The isolated level 4 Barbarian takes the same transaction to level 5.
+func TestIntegrationBarbarianAdvancement(t *testing.T) {
+	for _, tc := range []struct {
+		choice string
+		dice   []int
+		maxHP  int
+	}{{"fixed", nil, 50}, {"roll", []int{4}, 48}} {
+		t.Run(tc.choice, func(t *testing.T) {
+			c := newClassTable(t, "barbarian5_fast_movement.json", 4, 41, 6499, nil)
+			intent := game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: tc.choice}
+			if c.prepare(intent).Available {
+				t.Fatal("advanced without earned XP")
+			}
+			c.exec(`UPDATE player_characters SET experience=6500,hp=30 WHERE id=$1`, c.actor)
+			preview := c.prepare(intent)
+			if !preview.Available || len(preview.Options) != 2 {
+				t.Fatalf("preview=%+v", preview)
+			}
+			request := c.request(intent, uuid.Nil)
+			c.rollsBack(request, tc.dice, actionStages...)
+			result := c.confirm(request, tc.dice...)
+			replay := c.confirm(request)
+			if !reflect.DeepEqual(result.Narrative, replay.Narrative) || !strings.Contains(result.Narrative, "Barbarian level 5 saved") {
+				t.Fatalf("replay %q %q", result.Narrative, replay.Narrative)
+			}
+			pc, err := c.queries.GetPlayerCharacterByID(context.Background(), dbutil.ToPgtype(c.actor))
+			c.must(err)
+			sheet := c.sheet()
+			if pc.Level != 5 || int(pc.MaxHp) != tc.maxHP || pc.Hp != 30 || sheet.Proficiency.Value != 3 || sheet.WalkingSpeed() != 40 || sheet.MaxHP.Value != tc.maxHP {
+				t.Fatalf("pc=%+v sheet=%+v", pc, sheet)
+			}
+			var saved map[string]any
+			c.must(json.Unmarshal(pc.Stats, &saved))
+			if saved["custom"] == nil {
+				t.Fatal("unrelated stats changed")
+			}
+			stale := request
+			stale.ActionID = uuid.New()
+			c.refused(stale, engine.ErrActionRefresh)
+			if c.prepare(intent).Available {
+				t.Fatal("level 5 advanced again")
+			}
+		})
+	}
+}
+
+func TestIntegrationBarbarianAdvancementConcurrentConfirmationsCommitOnce(t *testing.T) {
+	c := newClassTable(t, "barbarian5_fast_movement.json", 4, 41, 6500, nil)
+	first := c.request(game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: "roll"}, uuid.Nil)
+	second := first
+	second.ActionID = uuid.New()
+	engines := []*engine.Engine{c.engine(), c.engine()}
+	c.dice.values = []int{4, 4}
+	errs := make([]error, 2)
+	var wait sync.WaitGroup
+	for i, request := range []engine.PreparedAction{first, second} {
+		wait.Add(1)
+		go func() {
+			defer wait.Done()
+			_, errs[i] = engines[i].ConfirmAction(context.Background(), c.campaign, request)
+		}()
+	}
+	wait.Wait()
+	pc, err := c.queries.GetPlayerCharacterByID(context.Background(), dbutil.ToPgtype(c.actor))
+	c.must(err)
+	if (errs[0] == nil) == (errs[1] == nil) || c.dice.calls != 1 || pc.Level != 5 || pc.MaxHp != 48 {
+		t.Fatalf("errors=%v dice=%d pc=%+v", errs, c.dice.calls, pc)
 	}
 }

@@ -38,3 +38,40 @@ for (const width of [1440, 390]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }
+
+for (const width of [1440, 390]) {
+  test(`isolated Barbarian advancement confirms a rolled d12 at ${width}px`, async ({ page, game }) => {
+    await page.setViewportSize({ width, height: 844 });
+    let level = 4, confirmations = 0;
+    await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: { ...character(), rules_version: 'srd-5.2.1', level, sheet: { ...fixture.sheet, scope: `barbarian-${level}-fast-movement-isolated-fixture`, max_hp: { value: level === 4 ? 41 : 48, derivation: [] }, progression: { ...fixture.sheet.progression, current_xp: 6500, next_level_xp: level === 4 ? 6500 : 14000 } } } }));
+    await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => {
+      const params = new URL(route.request().url()).searchParams;
+      expect(params.get('kind')).toBe('advance-level');
+      expect(params.get('entry_id')).toBe('roll');
+      return route.fulfill({ json: { intent: { actor_id: 'hero', kind: 'advance-level', entry_id: 'roll' }, rules_version: 'srd-5.2.1', expected_revision: 'advancement', available: level === 4, reason: 'Advance only the isolated level 4 Barbarian fixture.', targets: [], options: ['Barbarian 4 to 5 (isolated fixture).', 'Rolled HP: d12 + Constitution (minimum 1); roll only on confirmation and save the result.'], costs: [], cost_status: 'fixture-only', source_ids: [] } });
+    });
+    await page.route('**/api/v1/campaigns/alpha/action?*', route => route.fulfill({ json: null }));
+    await page.route('**/api/v1/campaigns/alpha/action/confirm', route => {
+      const request = route.request().postDataJSON();
+      expect(request.intent).toEqual({ actor_id: 'hero', kind: 'advance-level', entry_id: 'roll' });
+      confirmations++; level = 5;
+      return route.fulfill({ json: { action_id: request.action_id, turn_number: 3, narrative: 'Barbarian level 5 saved.', combat_active: false, state_changes: [], resolution_events: [{ type: 'srd_advancement', label: 'Barbarian level 5', outcome: 'advanced', details: { receipt: { rules_version: 'srd-5.2.1', kind: 'advance-level', class: 'barbarian', level: 5, choice: 'roll', die: 5, hp_gain: 7, level_before: 4, level_after: 5, max_hp_before: 41, max_hp_after: 48, source_ids: ['srd-5.2.1:content/character/level-advancement'] } } }] } });
+    });
+    await signIn(page); await page.goto('/play/alpha');
+    await page.getByRole('tab', { name: 'Character', exact: true }).click();
+    await expect(page.getByLabel('Character action').locator('option[value="advance-level:fixed"]')).toHaveCount(1);
+    await page.getByLabel('Character action').selectOption('advance-level:roll');
+    await page.getByRole('button', { name: 'Preview action', exact: true }).click();
+    await expect(page.getByText(/Rolled HP: d12/)).toBeVisible();
+    expect(confirmations).toBe(0);
+    await page.getByRole('button', { name: 'Confirm action', exact: true }).click();
+    await expect(page.getByRole('tabpanel', { name: 'Character', exact: true }).getByLabel('Saved advancement receipt')).toContainText('Barbarian level 4 → 5');
+    await expect(page.getByRole('tabpanel', { name: 'Character', exact: true }).getByLabel('Saved advancement receipt')).toContainText('d12 value 5');
+    expect(confirmations).toBe(1);
+    await page.reload(); await page.getByRole('tab', { name: 'Character', exact: true }).click();
+    await expect(page.getByLabel('Character action').locator('option[value="advance-level:roll"]')).toHaveCount(0);
+    expect(confirmations).toBe(1);
+    expect(game.actions).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}
