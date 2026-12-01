@@ -56,6 +56,11 @@ type EffectReceipt struct {
 	Recharge *RechargeEvent `json:"recharge,omitempty"`
 	// Rage is the Rage uses that event recovered.
 	Rage *UsesChange `json:"rage,omitempty"`
+	// RelentlessDC is the Relentless Rage DC the event reset, and
+	// PersistentRage says a Long Rest made Persistent Rage's Initiative
+	// recovery available again.
+	RelentlessDC   *UsesChange `json:"relentless_rage_dc,omitempty"`
+	PersistentRage bool        `json:"persistent_rage_restored,omitempty"`
 	// Recovered is the other class resources and spell slots it recovered.
 	Recovered []ResourceChange `json:"recovered,omitempty"`
 	// Focus and Wholeness are the Monk's Focus Points and Wholeness of Body

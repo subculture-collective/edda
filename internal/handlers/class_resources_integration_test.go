@@ -85,7 +85,7 @@ func TestIntegrationFighterRestsRecoverItsUses(t *testing.T) {
 	}
 	p := f.previewIntent(game.ActionIntent{Kind: srd521.ShortRest})
 	notes := strings.Join(p.Options, " ")
-	if !strings.Contains(notes, "Second Wind: regain 1") || !strings.Contains(notes, "Action Surge: regain 2") || strings.Contains(notes, "Indomitable") {
+	if !strings.Contains(notes, "Second Wind: regain 1") || !strings.Contains(notes, "Action Surge: regain 2") || strings.Contains(notes, "Indomitable") || strings.Contains(notes, "recovers no feature use") {
 		t.Fatalf("short rest preview: %v", p.Options)
 	}
 

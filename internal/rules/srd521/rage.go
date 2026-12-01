@@ -97,6 +97,9 @@ type RageState struct {
 	ID         string `json:"id"`
 	StartRound int    `json:"start_round"`
 	Round      int    `json:"round"`
+	// Persistent is a Rage entered with Persistent Rage: it lasts 10 minutes
+	// without extension and ends on Unconscious, not Incapacitated.
+	Persistent bool `json:"persistent,omitempty"`
 }
 
 // LastRound is the last round whose player turn the Rage can reach: ten
@@ -106,12 +109,14 @@ func (r *RageState) LastRound() int { return r.StartRound + RageMaxRounds - 1 }
 // EndsAfterTurn reports whether the Rage ends when the player's turn in round
 // ends: it was not extended on that turn, or it reached ten minutes.
 func (r *RageState) EndsAfterTurn(round int) bool {
-	return r != nil && (round > r.Round || round >= r.LastRound())
+	return r != nil && (round > r.Round && !r.Persistent || round >= r.LastRound())
 }
 
 // ExtendReason names why the player cannot extend r in round, or "".
 func (r *RageState) ExtendReason(round int) string {
 	switch {
+	case r.Persistent:
+		return "Persistent Rage lasts 10 minutes without being extended."
 	case r.Round >= round:
 		return "This Rage already lasts until the end of your next turn."
 	case round+1 > r.LastRound():
@@ -171,8 +176,17 @@ func EnterRage(b *Build, sheet *CharacterSheet, id string, round int) (*RageStat
 	}
 	current, _ := RageUses(sheet)
 	b.Features.RageSpent++
-	state := &RageState{ID: id, StartRound: round, Round: round}
-	return state, &RageReceipt{RulesVersion: "srd-5.2.1", Kind: FeatureRage, Mode: "enter", UsesBefore: current, UsesAfter: current - 1, StartRound: round, Round: round, LastsUntil: round + 1, SourceIDs: []string{rageSource}}, nil
+	state := &RageState{ID: id, StartRound: round, Round: round, Persistent: HasFeature(sheet, FeaturePersistentRage)}
+	return state, &RageReceipt{RulesVersion: "srd-5.2.1", Kind: FeatureRage, Mode: "enter", UsesBefore: current, UsesAfter: current - 1, StartRound: round, Round: round, LastsUntil: state.lastsUntil(), SourceIDs: []string{rageSource}}, nil
+}
+
+// lastsUntil is the round whose player turn the Rage reaches without another
+// extension.
+func (r *RageState) lastsUntil() int {
+	if r.Persistent {
+		return r.LastRound()
+	}
+	return r.Round + 1
 }
 
 // ExtendRage extends an active Rage with a Bonus Action in round.

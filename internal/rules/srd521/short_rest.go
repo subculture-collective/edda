@@ -123,6 +123,12 @@ func recoverOnRest(b *Build, sheet *CharacterSheet, r *EffectReceipt) {
 	if r.Rage = RecoverRage(b, sheet, r.Recharge); r.Rage != nil {
 		r.SourceIDs = append(r.SourceIDs, rageSource)
 	}
+	if r.RelentlessDC, r.PersistentRage = RecoverBarbarian(b, r.Recharge); r.RelentlessDC != nil {
+		r.SourceIDs = append(r.SourceIDs, relentlessRageSource)
+	}
+	if r.PersistentRage {
+		r.SourceIDs = append(r.SourceIDs, persistentRageSource)
+	}
 	r.recoverClassResources(b, sheet)
 	if r.Focus, r.Wholeness = RecoverMonk(b, sheet, r.Recharge); r.Focus != nil {
 		r.SourceIDs = append(r.SourceIDs, monksFocusSource)

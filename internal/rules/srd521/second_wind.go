@@ -1,6 +1,10 @@
 package srd521
 
-import "fmt"
+import (
+	"fmt"
+	"strconv"
+	"strings"
+)
 
 // Second Wind (SRD 5.2.1 PDF p. 48; adapted, see Attribution): as a Bonus Action
 // the Fighter regains 1d10 plus the Fighter level in Hit Points, up to its
@@ -10,19 +14,58 @@ import "fmt"
 // gives no Heroic Inspiration reroll: that window covers only ability checks
 // and saving throws.
 
+// Tactical Shift (SRD 5.2.1 PDF p. 48): from Fighter level 5, activating Second
+// Wind with a Bonus Action may include a move of up to half the Fighter's
+// Speed without provoking Opportunity Attacks. The Second Wind entry
+// "shift-toward-N" or "shift-away-N" moves N feet; no entry declines it.
+const (
+	FeatureTacticalShift = "tactical-shift"
+	tacticalShiftSource  = prefix + "fighter/tactical-shift"
+	// TacticalShiftToward and TacticalShiftAway are the move's directions.
+	TacticalShiftToward = "toward"
+	TacticalShiftAway   = "away"
+)
+
+// TacticalShiftSource is Tactical Shift's source.
+const TacticalShiftSource = tacticalShiftSource
+
+// TacticalShiftEntry is the Second Wind entry that shifts feet in direction.
+func TacticalShiftEntry(direction string, feet int) string {
+	return "shift-" + direction + "-" + strconv.Itoa(feet)
+}
+
+// ParseTacticalShiftEntry reads a Second Wind entry; "" shifts 0 feet.
+func ParseTacticalShiftEntry(entry string) (direction string, feet int, ok bool) {
+	if entry == "" {
+		return "", 0, true
+	}
+	for _, d := range []string{TacticalShiftToward, TacticalShiftAway} {
+		if rest, found := strings.CutPrefix(entry, "shift-"+d+"-"); found {
+			n, err := strconv.Atoi(rest)
+			if err == nil && n >= 5 && n%5 == 0 && TacticalShiftEntry(d, n) == entry {
+				return d, n, true
+			}
+		}
+	}
+	return "", 0, false
+}
+
 // SecondWindReceipt is the public account of one Second Wind.
 type SecondWindReceipt struct {
 	RulesVersion string `json:"rules_version"`
 	Kind         string `json:"kind"`
 	Die          int    `json:"die"`
 	// FighterLevel is the bonus added to the d10.
-	FighterLevel int      `json:"fighter_level"`
-	Healing      int      `json:"healing"`
-	HPBefore     int      `json:"hp_before"`
-	HPAfter      int      `json:"hp_after"`
-	UsesBefore   int      `json:"uses_before"`
-	UsesAfter    int      `json:"uses_after"`
-	SourceIDs    []string `json:"source_ids"`
+	FighterLevel int `json:"fighter_level"`
+	Healing      int `json:"healing"`
+	HPBefore     int `json:"hp_before"`
+	HPAfter      int `json:"hp_after"`
+	UsesBefore   int `json:"uses_before"`
+	UsesAfter    int `json:"uses_after"`
+	// ShiftFeet and ShiftDirection are the Tactical Shift move made with it.
+	ShiftFeet      int      `json:"shift_feet,omitempty"`
+	ShiftDirection string   `json:"shift_direction,omitempty"`
+	SourceIDs      []string `json:"source_ids"`
 }
 
 // SecondWindUsesLeft returns the sheet's remaining and maximum Second Wind uses.

@@ -286,10 +286,14 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 			if err != nil {
 				return refuse(err.Error())
 			}
-			if reason := srd521.BrutalStrikeReason(sheet, attacker.PlayerReckless(), facts.Disadvantage); reason != "" {
+			if reason := srd521.BrutalStrikeReason(sheet, choice.Brutal, attacker.PlayerReckless(), facts.Disadvantage); reason != "" {
 				return refuse(reason)
 			}
-			p.Options = append(p.Options, fmt.Sprintf("Brutal Strike: you forgo Advantage, so this attack roll uses one d20. A hit deals an extra 1d10 damage of the same type (2d10 on a Critical Hit) and chooses %s. Edda records that effect but does not apply it yet.", map[string]string{srd521.BrutalForcefulBlow: "Forceful Blow", srd521.BrutalHamstringBlow: "Hamstring Blow"}[choice.Brutal]))
+			note, err := brutalEffectNote(encounter, choice)
+			if err != nil {
+				return refuse(err.Error())
+			}
+			p.Options = append(p.Options, fmt.Sprintf("Brutal Strike: you forgo Advantage, so this attack roll uses one d20. A hit deals an extra 1d10 damage of the same type (2d10 on a Critical Hit) and applies %s: %s", srd521.BrutalEffectNames[choice.Brutal], note))
 			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/barbarian/brutal-strike")
 			if facts.CriticalOnHit != "" {
 				p.Options = append(p.Options, "Any hit is a Critical Hit ("+facts.CriticalOnHit+").")
@@ -413,4 +417,28 @@ func applyDeflect(pc domain.PlayerCharacter, result *StoredAction, encounter *co
 	}
 	p.Costs = []ActionCost{{ResourceID: "reaction", Amount: 1}}
 	p.Options = []string{fmt.Sprintf("%s Deflect Attacks reduces it by 1d10 %+d (Dexterity) %+d (Monk level), before any Resistance. Redirecting a hit reduced to 0 is not implemented.", hit, sheet.Abilities["dexterity"].Modifier.Value, sheet.MonkLevel)}
+}
+
+// brutalEffectNote says what the chosen Brutal Strike effect does on a hit. A
+// Forceful Blow's push and follow must fit the declared path.
+func brutalEffectNote(encounter *combat.Encounter, choice srd521.UnarmedChoice) (string, error) {
+	switch choice.Brutal {
+	case srd521.BrutalForcefulBlow:
+		turn := *encounter
+		turn.Actors = append([]combat.EncounterActor(nil), encounter.Actors...)
+		if err := turn.ForcefulPush(srd521.ForcefulBlowFeet); err != nil {
+			return "", fmt.Errorf("Forceful Blow can't push the target 15 feet: %s", err.Error())
+		}
+		note := fmt.Sprintf("the target is pushed 15 feet straight away from you (the distance becomes %d feet).", *turn.Space.DistanceFeet)
+		if choice.Follow > 0 {
+			if err := turn.FreeMove(combat.EncounterApproach, choice.Follow, "Forceful Blow's follow"); err != nil {
+				return "", err
+			}
+			note += fmt.Sprintf(" You then move %d feet straight toward it without provoking Opportunity Attacks (the distance becomes %d feet); this spends none of your movement.", choice.Follow, *turn.Space.DistanceFeet)
+		}
+		return note, nil
+	case srd521.BrutalHamstringBlow:
+		return "the target's Speed drops by 15 feet until the start of your next turn. A later Hamstring Blow replaces this one.", nil
+	}
+	return "Edda records this effect but does not apply it yet.", nil
 }

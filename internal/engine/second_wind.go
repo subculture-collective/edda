@@ -13,9 +13,11 @@ import (
 
 // resolveSecondWind heals the isolated Fighter in the active encounter, whose
 // Bonus Action the caller already spent. The healing, the spent use and the
-// encounter actor's Hit Points are saved together.
-func resolveSecondWind(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, encounter *combat.Encounter, dice srd521.Dice) (*srd521.SecondWindReceipt, error) {
-	if encounter == nil || encounter.Status != "active" {
+// encounter actor's Hit Points are saved together. An entry "shift-toward-N"
+// or "shift-away-N" also moves N feet (Tactical Shift).
+func resolveSecondWind(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, encounter *combat.Encounter, entry string, dice srd521.Dice) (*srd521.SecondWindReceipt, error) {
+	direction, shift, ok := srd521.ParseTacticalShiftEntry(entry)
+	if encounter == nil || encounter.Status != "active" || !ok || (shift > 0 && !srd521.HasFeature(sheet, srd521.FeatureTacticalShift)) {
 		return nil, ErrActionRefresh
 	}
 	var envelope struct {
@@ -32,5 +34,16 @@ func resolveSecondWind(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 		return nil, err
 	}
 	encounter.SetHP(pc.ID, receipt.HPAfter)
+	if shift > 0 {
+		kind := combat.EncounterApproach
+		if direction == srd521.TacticalShiftAway {
+			kind = combat.EncounterRetreat
+		}
+		if err := encounter.FreeMove(kind, shift, "Tactical Shift"); err != nil {
+			return nil, ErrActionRefresh
+		}
+		receipt.ShiftFeet, receipt.ShiftDirection = shift, direction
+		receipt.SourceIDs = append(receipt.SourceIDs, srd521.TacticalShiftSource)
+	}
 	return receipt, nil
 }

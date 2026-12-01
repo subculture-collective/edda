@@ -106,6 +106,8 @@ type ZeroHPReceipt struct {
 	DC        int             `json:"dc,omitempty"`
 	Healing   *HealingReceipt `json:"healing,omitempty"`
 	DeathSave *ZeroHPReceipt  `json:"death_save,omitempty"`
+	// Relentless is the Relentless Rage save a drop to 0 HP offered.
+	Relentless *RelentlessRageReceipt `json:"relentless_rage,omitempty"`
 }
 
 // Regained reports a change that brings the character back from 0 HP: it

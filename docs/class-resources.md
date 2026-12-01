@@ -1,4 +1,4 @@
-# Fighter, Bard, Cleric and Druid class resources (#510, #514, #558, #643, #736, #737, #741, #743)
+# Fighter, Bard, Cleric and Druid class resources (#510, #514, #558, #643, #662, #736, #737, #741, #742, #743)
 
 These run on the isolated [class feature fixtures](class-features.md): an
 entitled Fighter, Bard, Cleric or Druid of any level from 1 to 20. No player can
@@ -71,6 +71,23 @@ player's turn or after the Bonus Action is spent. The healing, the spent use and
 the encounter actor's HP save together. It offers no Heroic Inspiration reroll:
 that window covers only ability checks and saving throws.
 
+## Tactical Shift (#742)
+
+From Fighter level 5, the Second Wind entry `shift-toward-N` or `shift-away-N`
+also moves N feet toward or away from the foe, up to half the Fighter's Speed,
+without provoking Opportunity Attacks and without spending the turn's movement.
+The move needs a clear declared path, cannot close past 5 feet and moves all
+the way or not at all; an unavailable move refuses the whole Second Wind. No
+entry declines the move. The receipt records `shift_feet` and
+`shift_direction`.
+
+## Archdruid's Wild Shape recovery (#662)
+
+A level 20 Druid that starts an encounter with no Wild Shape use left regains
+one as Initiative is rolled. With a use left it regains nothing. The encounter
+start receipt records the change under `wild_shape`, and the preview says so
+before confirmation.
+
 ## Action Surge (#737)
 
 The fixture reads its uses from the sheet: one at levels 2 to 16 and two from 17.
@@ -121,13 +138,14 @@ outcome the player is told.
   column.
 - Divine Strike (#570), skipped: it needs a Cleric weapon attack, and no fixture
   can make one.
-- Tactical Mind (#738), Tactical Shift, Studied Attacks and the other Fighter
-  features, and Heroic Inspiration for Second Wind's die.
+- Tactical Mind (#738), Studied Attacks and the other Fighter features, and
+  Heroic Inspiration for Second Wind's die.
 
 ## Controls
 
-- **Web.** The "Class features" group lists Second Wind, Action Surge, the Short
-  Rest and the Long Rest entries. Rest receipts list what each rest recovered.
+- **Web.** The "Class features" group lists Second Wind, each Tactical Shift, Action Surge, the Short
+  Rest and the Long Rest entries. Rest receipts and previews list only what each
+  rest recovers.
 - **TUI.** The Character tab lists each resource and capability and says where it
   is played. The TUI has no rest, encounter or Indomitable command.
 

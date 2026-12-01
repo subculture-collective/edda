@@ -63,6 +63,11 @@ func prepareRage(pc domain.PlayerCharacter, intent ActionIntent, encounter *comb
 		"It continues when you make an attack roll or force a saving throw before then, or when you extend it with a Bonus Action on your next turn; otherwise it ends when that turn ends. It ends early if you have the Incapacitated condition, and it lasts at most 10 minutes.",
 		fmt.Sprintf("While it lasts: Resistance to Bludgeoning, Piercing and Slashing damage, +%d Rage Damage on Strength Unarmed Strike hits, and Advantage on Strength checks and saving throws. A Short Rest regains one use; a Long Rest regains all.", srd521.RageDamage(sheet)),
 	}
+	if srd521.HasFeature(sheet, srd521.FeaturePersistentRage) {
+		p.Options[0] = fmt.Sprintf("Enter a Rage with a Bonus Action and spend 1 of %d Rage uses. Persistent Rage: it lasts 10 minutes without being extended.", current)
+		p.Options[1] = "It ends early only if you have the Unconscious condition."
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/barbarian/persistent-rage")
+	}
 	if pounce > 0 {
 		turn := *encounter
 		turn.Actors = append([]combat.EncounterActor(nil), encounter.Actors...)

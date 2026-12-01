@@ -64,7 +64,7 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		if choice.Brutal != "" {
 			// Brutal Strike forgoes every Advantage on a roll without
 			// Disadvantage.
-			if srd521.BrutalStrikeReason(sheet, encounter.PlayerReckless(), facts.Disadvantage) != "" {
+			if srd521.BrutalStrikeReason(sheet, choice.Brutal, encounter.PlayerReckless(), facts.Disadvantage) != "" {
 				return nil, ErrActionRefresh
 			}
 			facts.Advantage = nil
@@ -102,7 +102,7 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			r.Effect += fmt.Sprintf(" It includes %d Rage Damage.", attack.RageDamage)
 		}
 		if b := attack.BrutalStrike; b != nil {
-			r.Effect += fmt.Sprintf(" Brutal Strike adds %d (%s) and chooses %s, which is recorded but not applied yet.", b.Damage, joinFaces(b.Dice), brutalNames[b.Effect])
+			r.Effect += fmt.Sprintf(" Brutal Strike adds %d (%s) and applies %s.", b.Damage, joinFaces(b.Dice), srd521.BrutalEffectNames[b.Effect])
 		} else if choice.Brutal != "" {
 			r.Effect += " Brutal Strike missed: no extra damage and no effect."
 		}
@@ -120,6 +120,14 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		}
 		r.Effect += srd521.ResistanceNote(attack.Resistance)
 		encounter.SetHP(target.ID, hp)
+		if b := attack.BrutalStrike; b != nil && encounter.Status == "active" {
+			note, err := applyBrutalEffect(encounter, pc.ID, target.ID, choice)
+			if err != nil {
+				return nil, err
+			}
+			b.FollowFeet = choice.Follow
+			r.Effect += " " + note
+		}
 		return r, nil
 	}
 	saves, err := target.PhysicalSaves()
@@ -191,7 +199,30 @@ func spendKind(intent game.ActionIntent) string {
 	return intent.Kind
 }
 
-var brutalNames = map[string]string{srd521.BrutalForcefulBlow: "Forceful Blow", srd521.BrutalHamstringBlow: "Hamstring Blow"}
+// applyBrutalEffect applies a hit's Brutal Strike effect: Forceful Blow pushes
+// the target 15 feet and may move the player toward it; Hamstring Blow takes 15
+// feet of its Speed until the player's next turn starts. The level 13 effects
+// are recorded only.
+func applyBrutalEffect(encounter *combat.Encounter, player, target uuid.UUID, choice srd521.UnarmedChoice) (string, error) {
+	switch choice.Brutal {
+	case srd521.BrutalForcefulBlow:
+		if err := encounter.ForcefulPush(srd521.ForcefulBlowFeet); err != nil {
+			return "", ErrActionRefresh
+		}
+		note := fmt.Sprintf("Forceful Blow pushes it 15 feet away; the distance is now %d feet.", *encounter.Space.DistanceFeet)
+		if choice.Follow > 0 {
+			if err := encounter.FreeMove(combat.EncounterApproach, choice.Follow, "Forceful Blow's follow"); err != nil {
+				return "", ErrActionRefresh
+			}
+			note += fmt.Sprintf(" You follow %d feet without provoking Opportunity Attacks; the distance is now %d feet.", choice.Follow, *encounter.Space.DistanceFeet)
+		}
+		return note, nil
+	case srd521.BrutalHamstringBlow:
+		encounter.Hamstring(target, player)
+		return "Hamstring Blow: its Speed drops by 15 feet until the start of your next turn.", nil
+	}
+	return srd521.BrutalEffectNames[choice.Brutal] + " is recorded but not applied yet.", nil
+}
 
 // joinFaces lists dice faces as "3 + 5".
 func joinFaces(faces []int) string {

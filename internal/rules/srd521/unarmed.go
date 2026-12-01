@@ -25,7 +25,8 @@ const (
 var UnarmedOptions = []string{UnarmedDamage, UnarmedRecklessDamage, UnarmedGrapple, UnarmedShovePush, UnarmedShoveProne}
 
 // Modifiers an Unarmed Strike entry may add to its choice, in this order:
-// "martial-arts+dex+bonus" or "damage-reckless+brutal-hamstring-blow".
+// "martial-arts+dex+bonus" or "damage-reckless+brutal-hamstring-blow". A
+// Forceful Blow may end with "+follow-N".
 const (
 	// UnarmedDexterity uses Dexterity in place of Strength (Martial Arts).
 	UnarmedDexterity = "dex"
@@ -44,8 +45,10 @@ type UnarmedChoice struct {
 	Option                       string
 	MartialArts, Force, Reckless bool
 	Dexterity, Bonus             bool
-	// Brutal is the chosen Brutal Strike effect, or "".
+	// Brutal is the chosen Brutal Strike effect, or "". Follow is the move
+	// toward the target after a Forceful Blow, in feet.
 	Brutal string
+	Follow int
 }
 
 // Ability is the ability the strike uses.
@@ -81,6 +84,12 @@ func ParseUnarmedEntry(entry string) (UnarmedChoice, bool) {
 			c.Bonus = true
 		case strings.HasPrefix(part, unarmedBrutal) && c.Brutal == "" && slices.Contains(BrutalStrikeEffects, strings.TrimPrefix(part, unarmedBrutal)):
 			c.Brutal = strings.TrimPrefix(part, unarmedBrutal)
+		case c.Brutal == BrutalForcefulBlow && c.Follow == 0 && strings.HasPrefix(part, followPrefix):
+			n, ok := parseFollow(part)
+			if !ok {
+				return UnarmedChoice{}, false
+			}
+			c.Follow = n
 		default:
 			return UnarmedChoice{}, false
 		}

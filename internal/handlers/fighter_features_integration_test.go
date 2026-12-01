@@ -40,9 +40,10 @@ func TestIntegrationSecondWind(t *testing.T) {
 	if !p.Available || !strings.Contains(options, "1d10 + 4") || !strings.Contains(options, "3 of 3 remain") || len(p.Costs) != 2 || campaignSnapshot(t, f.campaign) != before {
 		t.Fatalf("preview: %+v", p)
 	}
-	for _, intent := range []game.ActionIntent{{Kind: combat.EncounterSecondWind, EntryID: "x"}, {Kind: combat.EncounterSecondWind, Ability: "strength"}, {Kind: combat.EncounterSecondWind, Skill: "athletics"}} {
+	for _, intent := range []game.ActionIntent{{Kind: combat.EncounterSecondWind, Ability: "strength"}, {Kind: combat.EncounterSecondWind, Skill: "athletics"}} {
 		f.refused(intent, "isolated class feature Fighter")
 	}
+	f.refused(game.ActionIntent{Kind: combat.EncounterSecondWind, EntryID: "x"}, "Tactical Shift requires")
 
 	request := f.request(p, uuid.Nil)
 	f.rollsBack(request, []int{7}, actionStages[1:]...)

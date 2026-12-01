@@ -71,6 +71,9 @@ type EncounterActor struct {
 	SlowedFeet    int       `json:"slowed_feet,omitempty"`
 	SlowedBy      uuid.UUID `json:"slowed_by,omitempty"`
 	NoOpportunity bool      `json:"no_opportunity,omitempty"`
+	// HamstrungBy is the Barbarian whose Hamstring Blow takes 15 feet of
+	// the actor's Speed until the start of that Barbarian's next turn.
+	HamstrungBy uuid.UUID `json:"hamstrung_by,omitempty"`
 	// Reckless is set by a Reckless Attack until the start of the actor's
 	// next turn.
 	Reckless bool `json:"reckless,omitempty"`
@@ -383,31 +386,46 @@ func (e *Encounter) EndRage(reason string) {
 	}
 }
 
-// CheckRage ends the Rage of an Incapacitated player.
+// CheckRage ends the Rage of an Incapacitated player, or with Persistent
+// Rage of an Unconscious one.
 func (e *Encounter) CheckRage() {
-	if p := e.player(); p != nil && p.Rage != nil && p.IsIncapacitated() {
+	p := e.player()
+	switch {
+	case p == nil || p.Rage == nil:
+	case p.Rage.Persistent && p.Unconscious:
+		e.EndRage("you have the Unconscious condition")
+	case !p.Rage.Persistent && p.IsIncapacitated():
 		e.EndRage("you have the Incapacitated condition")
 	}
 }
 
 // Pounce moves the active player feet toward the other actor as part of the
-// Bonus Action that enters its Rage (Instinctive Pounce). It moves at most
-// half the player's Speed and spends none of the turn's movement. Each 5-foot
-// step costs what an ordinary step would, along a clear declared path. It
-// moves all the way or not at all.
+// Bonus Action that enters its Rage (Instinctive Pounce).
 func (e *Encounter) Pounce(feet int) error {
+	return e.FreeMove(EncounterApproach, feet, "Instinctive Pounce")
+}
+
+// FreeMove moves the active player feet toward (EncounterApproach) or away
+// from (EncounterRetreat) the other actor without spending the turn's
+// movement, for a feature that grants such a move: Instinctive Pounce, Tactical
+// Shift or Forceful Blow's follow. It moves at most half the player's Speed and
+// provokes no Opportunity Attack. Each 5-foot step costs what an ordinary step
+// would, along a clear declared path. It moves all the way or not at all.
+func (e *Encounter) FreeMove(kind string, feet int, feature string) error {
 	a := e.Active()
-	if !a.Player || feet < 5 || feet%5 != 0 {
-		return fmt.Errorf("unsupported pounce")
+	if !a.Player || feet < 5 || feet%5 != 0 || (kind != EncounterApproach && kind != EncounterRetreat) {
+		return fmt.Errorf("unsupported move")
 	}
 	if reason := a.UnavailableReason(true); reason != "" {
 		return fmt.Errorf("%s", reason)
 	}
-	if reason := a.CanApproach(e.other().ID.String()); reason != "" {
-		return fmt.Errorf("%s", reason)
+	if kind == EncounterApproach {
+		if reason := a.CanApproach(e.other().ID.String()); reason != "" {
+			return fmt.Errorf("%s", reason)
+		}
 	}
 	if e.dragging() {
-		return fmt.Errorf("Moving toward the creature you grapple doesn't close the distance.")
+		return fmt.Errorf("Moving while you grapple the creature doesn't change the distance.")
 	}
 	if e.Space == nil {
 		return fmt.Errorf("Clarify spatial facts before moving.")
@@ -418,11 +436,11 @@ func (e *Encounter) Pounce(feet int) error {
 		return err
 	}
 	if feet/5*cost > half {
-		return fmt.Errorf("Instinctive Pounce moves at most half your Speed: %d feet.", half)
+		return fmt.Errorf("%s moves at most half your Speed: %d feet.", feature, half)
 	}
 	space := *e.Space
 	for moved := 0; moved < feet; moved += 5 {
-		if err := space.Move(EncounterApproach); err != nil {
+		if err := space.Move(kind); err != nil {
 			return err
 		}
 	}
@@ -430,6 +448,33 @@ func (e *Encounter) Pounce(feet int) error {
 	e.Budget.Moved += feet
 	e.EndGrapples()
 	return nil
+}
+
+// ForcefulPush pushes the other actor feet straight away from the player
+// (Forceful Blow), along a clear declared path. It pushes all the way or not
+// at all; a grapple the distance breaks ends.
+func (e *Encounter) ForcefulPush(feet int) error {
+	if e.Space == nil {
+		return fmt.Errorf("Clarify spatial facts before pushing.")
+	}
+	space := *e.Space
+	for moved := 0; moved < feet; moved += 5 {
+		if err := space.Move(EncounterRetreat); err != nil {
+			return err
+		}
+	}
+	e.Space = &space
+	e.EndGrapples()
+	return nil
+}
+
+// Hamstring takes HamstringFeet of target's Speed until the start of by's next
+// turn (Hamstring Blow). A later Hamstring Blow replaces the earlier one; the
+// two never add up.
+func (e *Encounter) Hamstring(target, by uuid.UUID) {
+	if a := e.actor(target); a != nil {
+		a.HamstrungBy = by
+	}
 }
 
 // RageOf is actor's active Rage, or nil: only the player rages.
@@ -853,6 +898,9 @@ func actorSpeed(actor EncounterActor) int {
 	speed := 30
 	if actor.Speed > 0 {
 		speed = actor.Speed
+	}
+	if actor.HamstrungBy != uuid.Nil {
+		speed -= srd521.HamstringFeet
 	}
 	return max(0, speed-actor.SlowedFeet)
 }
