@@ -249,7 +249,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		if conditions != (game.Conditions{}) {
+		if !conditions.IsZero() {
 			if err := saveConditions(ctx, tx, campaignID, pc.ID, game.Conditions{}); err != nil {
 				return nil, err
 			}
@@ -268,10 +268,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		tool = "srd_encounter"
 		narrative = "Initiative rolled for the two-actor encounter." + initiativeNote(encounter)
 	} else if request.Intent.Kind == combat.EncounterStand && !startedActive {
-		if !game.ReadConditions(pc.Stats).Prone {
+		standing := game.ReadConditions(pc.Stats)
+		if !standing.Prone {
 			return nil, ErrActionRefresh
 		}
-		if err := saveConditions(ctx, tx, campaignID, pc.ID, game.Conditions{}); err != nil {
+		standing.Prone = false
+		if err := saveConditions(ctx, tx, campaignID, pc.ID, standing); err != nil {
 			return nil, err
 		}
 		receipt = map[string]any{"rules_version": "srd-5.2.1", "condition": "prone", "before": true, "after": false, "source_ids": preview.SourceIDs}
@@ -324,7 +326,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = fallReceipt, "srd_fall", "Fall"
 		narrative = fallNarrative(pc.Name, fallReceipt)
-	} else if request.Intent.Kind == combat.EncounterEndTurn || request.Intent.Kind == combat.EncounterMove || request.Intent.Kind == combat.EncounterDash || request.Intent.Kind == combat.EncounterDodge || request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat || request.Intent.Kind == combat.EncounterStand {
+	} else if request.Intent.Kind == combat.EncounterEndTurn || request.Intent.Kind == combat.EncounterMove || request.Intent.Kind == combat.EncounterDash || request.Intent.Kind == combat.EncounterDodge || request.Intent.Kind == combat.EncounterEscape || request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat || request.Intent.Kind == combat.EncounterStand {
 		if encounter == nil || encounter.Status != "active" {
 			return nil, ErrActionRefresh
 		}
@@ -342,6 +344,17 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if request.Intent.Kind == combat.EncounterStand {
 			narrative = fmt.Sprintf("Stood up from Prone; %d feet of movement remain.", encounter.Budget.Movement)
+		}
+		if request.Intent.Kind == combat.EncounterEscape {
+			escape, err := resolveEscape(encounter, sheet, request.Intent.Skill, dice)
+			if err != nil {
+				return nil, err
+			}
+			receipt, label = escape, "Escape grapple"
+			narrative = "Escape attempt: you are still Grappled."
+			if escape.Escaped {
+				narrative = "Escape attempt: you escape the grapple."
+			}
 		}
 		if request.Intent.Kind == combat.EncounterEndTurn {
 			if err := emanation.endTurn(ctx, encounter); err != nil {
@@ -382,18 +395,22 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		var disadvantage []string
+		var facts srd521.IncomingAttack
+		var conditionSources []string
 		if encounter != nil && encounter.Status == "active" {
-			disadvantage = encounter.PlayerAttackDisadvantage()
+			if facts, conditionSources, err = encounter.PlayerAttack(); err != nil {
+				return nil, ErrActionRefresh
+			}
 		}
-		bless, err := game.BlessCastID(ctx, tx, campaignID, pc.ID, prepared.Clock)
+		if facts.AttackerBless, err = game.BlessCastID(ctx, tx, campaignID, pc.ID, prepared.Clock); err != nil {
+			return nil, err
+		}
+		facts.MagicWeapon = prepared.MagicWeapon
+		attack, err := srd521.ResolveLongswordAgainst(sheet, ac, facts, dice)
 		if err != nil {
 			return nil, err
 		}
-		attack, err := srd521.ResolveLongswordAgainst(sheet, ac, srd521.IncomingAttack{Disadvantage: disadvantage, AttackerBless: bless, MagicWeapon: prepared.MagicWeapon}, dice)
-		if err != nil {
-			return nil, err
-		}
+		attack.SourceIDs = append(attack.SourceIDs, conditionSources...)
 		attack.TargetID = target.ID.String()
 		attack.Target = target.Name
 		mastery, err := srd521.WeaponMastery(sheet, pc.Stats, "longsword")
@@ -890,7 +907,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if startedActive && encounter.Status != "active" {
 			// The completed encounter hands the player's conditions back to the actor.
 			for _, actor := range encounter.Actors {
-				if actor.Player && actor.Conditions != (game.Conditions{}) {
+				if actor.Player && !actor.Conditions.IsZero() {
 					if err := saveConditions(ctx, tx, campaignID, actor.ID, actor.Conditions); err != nil {
 						return nil, err
 					}

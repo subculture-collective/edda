@@ -1,0 +1,442 @@
+package srd521
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+)
+
+// Source-bound conditions (SRD 5.2.1 Rules Glossary pp. 177-191; adapted, see
+// Attribution). Each one is held as a ConditionInstance that names the trusted
+// effect that applied it and, where the rules need one, the creature it is tied
+// to. Two sources of the same condition are two instances: ending one leaves
+// the other. Nothing here applies a condition; spells, monster actions and
+// class features that do so are trusted callers that build the instance.
+const (
+	ConditionBlinded    = "blinded"
+	ConditionCharmed    = "charmed"
+	ConditionDeafened   = "deafened"
+	ConditionFrightened = "frightened"
+	ConditionGrappled   = "grappled"
+	ConditionInvisible  = "invisible"
+	ConditionParalyzed  = "paralyzed"
+	ConditionPoisoned   = "poisoned"
+	ConditionStunned    = "stunned"
+)
+
+// Grapple hands. A grappler holds one grapple per free hand.
+const (
+	GrappleHandMain = "main"
+	GrappleHandOff  = "off"
+)
+
+// trustedSourcePrefix is the only source namespace an instance may name.
+const trustedSourcePrefix = "srd-5.2.1:"
+
+// sourceBound lists the conditions whose rules name another creature: the
+// charmer, the source of fear and the grappler.
+var sourceBound = map[string]bool{ConditionCharmed: true, ConditionFrightened: true, ConditionGrappled: true}
+
+var instanceConditions = map[string]bool{
+	ConditionBlinded: true, ConditionCharmed: true, ConditionDeafened: true, ConditionFrightened: true,
+	ConditionGrappled: true, ConditionInvisible: true, ConditionParalyzed: true, ConditionPoisoned: true, ConditionStunned: true,
+}
+
+// ConditionInstance is one source-bound condition. ID is unique on its holder.
+// Source is the trusted effect key that applied it. Creator is the creature it
+// is tied to (required for Charmed, Frightened and Grappled). A Grappled
+// instance also records the grappler's occupied hand, its reach and the escape
+// DC, all from the grappler's trusted record. No instance has an invented
+// duration: it lasts until its source or one of the rules below ends it.
+type ConditionInstance struct {
+	ID        string `json:"id"`
+	Condition string `json:"condition"`
+	Source    string `json:"source"`
+	Creator   string `json:"creator,omitempty"`
+	Hand      string `json:"hand,omitempty"`
+	ReachFeet int    `json:"reach_feet,omitempty"`
+	EscapeDC  int    `json:"escape_dc,omitempty"`
+}
+
+// Validate refuses an instance the supported rules cannot hold.
+func (i ConditionInstance) Validate() error {
+	switch {
+	case i.ID == "":
+		return fmt.Errorf("a condition instance needs an ID")
+	case !instanceConditions[i.Condition]:
+		return fmt.Errorf("unsupported condition %q", i.Condition)
+	case !strings.HasPrefix(i.Source, trustedSourcePrefix):
+		return fmt.Errorf("the %s condition needs a trusted source", i.Condition)
+	case sourceBound[i.Condition] && i.Creator == "":
+		return fmt.Errorf("the %s condition needs the creature that caused it", i.Condition)
+	case !sourceBound[i.Condition] && i.Creator != "":
+		return fmt.Errorf("the %s condition is not tied to a creature", i.Condition)
+	}
+	grapple := i.Condition == ConditionGrappled
+	if grapple && (i.Hand != GrappleHandMain && i.Hand != GrappleHandOff || i.ReachFeet < 5 || i.EscapeDC < 1) {
+		return fmt.Errorf("a grapple needs the grappler's hand, reach and escape DC")
+	}
+	if !grapple && (i.Hand != "" || i.ReachFeet != 0 || i.EscapeDC != 0) {
+		return fmt.Errorf("only a grapple records a hand, reach or escape DC")
+	}
+	return nil
+}
+
+func validateInstances(instances []ConditionInstance) error {
+	ids := map[string]bool{}
+	hands := map[string]bool{}
+	for _, i := range instances {
+		if err := i.Validate(); err != nil {
+			return err
+		}
+		if ids[i.ID] {
+			return fmt.Errorf("condition instance %q is recorded twice", i.ID)
+		}
+		ids[i.ID] = true
+		if i.Condition == ConditionGrappled {
+			if hands[i.Creator+"/"+i.Hand] {
+				return fmt.Errorf("one hand cannot hold two grapples")
+			}
+			hands[i.Creator+"/"+i.Hand] = true
+		}
+	}
+	return nil
+}
+
+// Has reports whether any source gives c the condition.
+func (c Conditions) Has(condition string) bool {
+	return slices.ContainsFunc(c.Instances, func(i ConditionInstance) bool { return i.Condition == condition })
+}
+
+// HasFrom reports whether creator caused the condition on c.
+func (c Conditions) HasFrom(condition, creator string) bool {
+	return slices.ContainsFunc(c.Instances, func(i ConditionInstance) bool { return i.Condition == condition && i.Creator == creator })
+}
+
+// Creators lists the creatures tied to c's instances of condition.
+func (c Conditions) Creators(condition string) []string {
+	var out []string
+	for _, i := range c.Instances {
+		if i.Condition == condition && !slices.Contains(out, i.Creator) {
+			out = append(out, i.Creator)
+		}
+	}
+	return out
+}
+
+// IsZero reports a state with no condition.
+func (c Conditions) IsZero() bool { return c.Equal(Conditions{}) }
+
+// Equal compares two condition states, instances included in order.
+func (c Conditions) Equal(o Conditions) bool {
+	return c.Prone == o.Prone && c.Incapacitated == o.Incapacitated && c.Unconscious == o.Unconscious && slices.Equal(c.Instances, o.Instances)
+}
+
+// Clone returns c with its own copy of the instances.
+func (c Conditions) Clone() Conditions {
+	c.Instances = slices.Clone(c.Instances)
+	return c
+}
+
+// WithInstance adds one trusted instance. A duplicate ID or an invalid result
+// is refused and c is unchanged.
+func (c Conditions) WithInstance(i ConditionInstance) (Conditions, error) {
+	after := c.Clone()
+	after.Instances = append(after.Instances, i)
+	if err := after.Validate(); err != nil {
+		return c, err
+	}
+	return after, nil
+}
+
+// Without removes the instances keep rejects and returns the ended ones.
+func (c Conditions) Without(end func(ConditionInstance) bool) (Conditions, []ConditionInstance) {
+	after := c
+	after.Instances = nil
+	var ended []ConditionInstance
+	for _, i := range c.Instances {
+		if end(i) {
+			ended = append(ended, i)
+		} else {
+			after.Instances = append(after.Instances, i)
+		}
+	}
+	return after, ended
+}
+
+// Labels for the Advantage and Disadvantage conditions give a d20 test.
+const (
+	AttackerBlinded     = "attacker is Blinded"
+	TargetBlinded       = "target is Blinded"
+	AttackerInvisible   = "attacker is Invisible"
+	TargetInvisible     = "target is Invisible"
+	AttackerFrightened  = "attacker is Frightened and can see the source of its fear"
+	AttackerPoisoned    = "attacker is Poisoned"
+	AttackerGrappled    = "attacker is Grappled and the target is not its grappler"
+	AttackerProne       = "attacker is Prone"
+	TargetProneWithin   = "target is Prone within 5 feet"
+	TargetProneBeyond   = "target is Prone beyond 5 feet"
+	TargetUnconscious   = "target is Unconscious"
+	TargetParalyzed     = "target is Paralyzed"
+	TargetStunned       = "target is Stunned"
+	InvisibleInitiative = "you are Invisible"
+	CheckerFrightened   = "you are Frightened and can see the source of your fear"
+	CheckerPoisoned     = "you are Poisoned"
+)
+
+// Combatant is one creature in a d20 test: its ID, its conditions and whether
+// a sense lets it see Invisible creatures. No supported source grants that
+// sense yet, so callers pass false unless a trusted record says otherwise.
+type Combatant struct {
+	ID            string
+	Conditions    Conditions
+	SeesInvisible bool
+}
+
+// CanSee reports whether observer can see target, as far as conditions decide
+// it. Scene facts (line of sight, light, cover) are the caller's ruling and
+// apply on top.
+func CanSee(observer, target Combatant) bool {
+	if observer.Conditions.Has(ConditionBlinded) {
+		return false
+	}
+	return !target.Conditions.Has(ConditionInvisible) || observer.SeesInvisible
+}
+
+// AttackFacts is what conditions do to one attack roll.
+type AttackFacts struct {
+	Advantage     []string
+	Disadvantage  []string
+	CriticalOnHit string
+	SourceIDs     []string
+}
+
+// ConditionAttack applies the attacker's and the target's conditions to one
+// attack roll. within reports a target within 5 feet. sees(observer, creature)
+// is the caller's scene ruling on whether observer has line of sight to
+// creature, ignoring conditions; known is false when that ruling is
+// unresolved, and a Frightened attacker then fails closed. A Charmed attacker
+// cannot attack its charmer.
+func ConditionAttack(attacker, target Combatant, within bool, sees func(observer, creature string) (seen, known bool)) (AttackFacts, error) {
+	var f AttackFacts
+	add := func(adv bool, label, condition string) {
+		if adv {
+			f.Advantage = append(f.Advantage, label)
+		} else {
+			f.Disadvantage = append(f.Disadvantage, label)
+		}
+		source := prefix + "rules-glossary/" + condition
+		if !slices.Contains(f.SourceIDs, source) {
+			f.SourceIDs = append(f.SourceIDs, source)
+		}
+	}
+	a, t := attacker.Conditions, target.Conditions
+	if a.HasFrom(ConditionCharmed, target.ID) {
+		return f, fmt.Errorf("You are Charmed by this creature and can't attack it.")
+	}
+	if a.Has(ConditionBlinded) {
+		add(false, AttackerBlinded, ConditionBlinded)
+	}
+	if t.Has(ConditionBlinded) {
+		add(true, TargetBlinded, ConditionBlinded)
+	}
+	if t.Has(ConditionInvisible) && !CanSee(attacker, target) && !a.Has(ConditionBlinded) {
+		add(false, TargetInvisible, ConditionInvisible)
+	}
+	if a.Has(ConditionInvisible) && !CanSee(target, attacker) && !t.Has(ConditionBlinded) {
+		add(true, AttackerInvisible, ConditionInvisible)
+	}
+	frightened, err := SeesFearSource(attacker, sees)
+	if err != nil {
+		return f, err
+	}
+	if frightened {
+		add(false, AttackerFrightened, ConditionFrightened)
+	}
+	if a.Has(ConditionPoisoned) {
+		add(false, AttackerPoisoned, ConditionPoisoned)
+	}
+	if a.Has(ConditionGrappled) && !a.HasFrom(ConditionGrappled, target.ID) {
+		add(false, AttackerGrappled, ConditionGrappled)
+	}
+	if a.Prone {
+		add(false, AttackerProne, "prone")
+	}
+	switch {
+	case t.Prone && within:
+		add(true, TargetProneWithin, "prone")
+	case t.Prone:
+		add(false, TargetProneBeyond, "prone")
+	}
+	if t.Unconscious {
+		add(true, TargetUnconscious, "unconscious")
+		if within {
+			f.CriticalOnHit = "target is Unconscious within 5 feet"
+		}
+	}
+	if t.Has(ConditionParalyzed) {
+		add(true, TargetParalyzed, ConditionParalyzed)
+		if within && f.CriticalOnHit == "" {
+			f.CriticalOnHit = "target is Paralyzed within 5 feet"
+		}
+	}
+	if t.Has(ConditionStunned) {
+		add(true, TargetStunned, ConditionStunned)
+	}
+	return f, nil
+}
+
+// SeesFearSource reports whether a Frightened creature can see any source of
+// its fear. An unresolved sight ruling for a source fails closed.
+func SeesFearSource(c Combatant, sees func(observer, creature string) (seen, known bool)) (bool, error) {
+	if c.Conditions.Has(ConditionBlinded) {
+		return false, nil
+	}
+	for _, source := range c.Conditions.Creators(ConditionFrightened) {
+		if sees == nil {
+			return false, fmt.Errorf("Clarify whether the source of fear is in sight.")
+		}
+		seen, known := sees(c.ID, source)
+		if !known {
+			return false, fmt.Errorf("Clarify whether the source of fear is in sight.")
+		}
+		if seen {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// CheckSenses names the senses an ability check relies on. A check that
+// needs sight fails automatically while Blinded, one that needs hearing while
+// Deafened. The caller's adjudication decides which checks need which sense.
+type CheckSenses struct {
+	Sight   bool
+	Hearing bool
+}
+
+// ConditionCheck applies the roller's conditions to one ability check: the
+// reason it fails automatically, or the Disadvantage it has. Saving throws are
+// not touched here; see AutoFailsSave.
+func ConditionCheck(roller Combatant, senses CheckSenses, sees func(observer, creature string) (seen, known bool)) (autoFail string, disadvantage []string, sources []string, err error) {
+	c := roller.Conditions
+	switch {
+	case senses.Sight && c.Has(ConditionBlinded):
+		return "you are Blinded and the check requires sight", nil, []string{prefix + "rules-glossary/blinded"}, nil
+	case senses.Hearing && c.Has(ConditionDeafened):
+		return "you are Deafened and the check requires hearing", nil, []string{prefix + "rules-glossary/deafened"}, nil
+	}
+	frightened, err := SeesFearSource(roller, sees)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	if frightened {
+		disadvantage = append(disadvantage, CheckerFrightened)
+		sources = append(sources, prefix+"rules-glossary/frightened")
+	}
+	if c.Has(ConditionPoisoned) {
+		disadvantage = append(disadvantage, CheckerPoisoned)
+		sources = append(sources, prefix+"rules-glossary/poisoned")
+	}
+	return "", disadvantage, sources, nil
+}
+
+// CharmerSocialAdvantage reports whether roller has Advantage on a check to
+// interact socially with target because target is Charmed by roller.
+func CharmerSocialAdvantage(roller string, target Conditions) bool {
+	return target.HasFrom(ConditionCharmed, roller)
+}
+
+// CanApproach reports why a Frightened creature can't willingly move closer to
+// a source of its fear, or "" when it can.
+func (c Conditions) CanApproach(creature string) string {
+	if c.HasFrom(ConditionFrightened, creature) {
+		return "You are Frightened of this creature and can't willingly move closer to it."
+	}
+	return ""
+}
+
+// GrappleDragExtra is the extra movement per foot a grappler pays to move the
+// creature it grapples: 1 foot, or 0 when the grappled creature is Tiny or two
+// or more sizes smaller. Unknown sizes fail closed.
+func GrappleDragExtra(grapplerSize, grappledSize string) (int, error) {
+	g, t := slices.Index(creatureSizes, grapplerSize), slices.Index(creatureSizes, grappledSize)
+	if g < 0 || t < 0 {
+		return 0, fmt.Errorf("Clarify both creatures' sizes before moving a grappled creature.")
+	}
+	if t == 0 || g-t >= 2 {
+		return 0, nil
+	}
+	return 1, nil
+}
+
+// GrappleEndings returns the Grappled instances on held that end now: their
+// grappler is Incapacitated, or the distance to it exceeds the grapple's
+// reach. grappler returns the grappler's conditions and distance; ok false
+// means it is not a known creature, and its grapple ends too, since nothing
+// holds the grapple.
+func GrappleEndings(held Conditions, grappler func(id string) (Conditions, int, bool)) []string {
+	var ended []string
+	for _, i := range held.Instances {
+		if i.Condition != ConditionGrappled {
+			continue
+		}
+		c, distance, ok := grappler(i.Creator)
+		if !ok || c.IsIncapacitated() || distance > i.ReachFeet {
+			ended = append(ended, i.ID)
+		}
+	}
+	return ended
+}
+
+// ConditionEndEvent is a trusted effect that explicitly ends named conditions
+// on one creature, such as Power Word Heal (SRD 5.2.1 p. 154). The spell's own
+// resolver builds it after it resolves; it is never decoded from client input.
+type ConditionEndEvent struct {
+	Source     string
+	Conditions []string
+}
+
+// endingEffects lists each trusted effect and the conditions it may end. A
+// source outside this list, or a condition it does not name, is refused.
+var endingEffects = map[string][]string{
+	prefix + "spells/power-word-heal": {ConditionCharmed, ConditionFrightened, ConditionParalyzed, ConditionPoisoned, ConditionStunned},
+}
+
+// ConditionEndReceipt records which instances a trusted effect ended.
+type ConditionEndReceipt struct {
+	RulesVersion string              `json:"rules_version"`
+	Source       string              `json:"source"`
+	Ended        []ConditionInstance `json:"ended"`
+	Before       Conditions          `json:"before"`
+	After        Conditions          `json:"after"`
+	SourceIDs    []string            `json:"source_ids"`
+}
+
+// ResolveConditionEnd ends every instance of the event's named conditions on
+// before. Each named condition must be one the source may end. Other
+// conditions, including an Incapacitated flag or instance from an unrelated
+// source, stay.
+func ResolveConditionEnd(before Conditions, event ConditionEndEvent) (*ConditionEndReceipt, error) {
+	if err := before.Validate(); err != nil {
+		return nil, err
+	}
+	allowed, ok := endingEffects[event.Source]
+	if !ok {
+		return nil, fmt.Errorf("unsupported condition-ending source %q", event.Source)
+	}
+	if len(event.Conditions) == 0 {
+		return nil, fmt.Errorf("a condition-ending effect must name its conditions")
+	}
+	for _, name := range event.Conditions {
+		if !slices.Contains(allowed, name) {
+			return nil, fmt.Errorf("this effect does not end the %s condition", name)
+		}
+	}
+	after, ended := before.Without(func(i ConditionInstance) bool { return slices.Contains(event.Conditions, i.Condition) })
+	r := &ConditionEndReceipt{RulesVersion: "srd-5.2.1", Source: event.Source, Ended: ended, Before: before.Clone(), After: after, SourceIDs: []string{event.Source}}
+	for _, name := range event.Conditions {
+		r.SourceIDs = append(r.SourceIDs, prefix+"rules-glossary/"+name)
+	}
+	return r, nil
+}

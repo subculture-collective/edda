@@ -348,3 +348,12 @@ it.each(['supplied', 'requested'])('stops offering a reaction once it is confirm
   expect(menu).toHaveValue('');
   expect(screen.getByRole('button', { name: 'Preview action' })).toBeDisabled();
 });
+it('previews a grapple escape by naming only its check', async () => {
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-escape', ability: 'strength', skill: 'athletics' }, available: false, reason: 'You are not Grappled.' });
+  mount('escape');
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'combat-escape:athletics');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('escape', { actor_id: 'hero', kind: 'combat-escape', skill: 'athletics' });
+  expect(await screen.findByText(/You are not Grappled\./)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Confirm action' })).not.toBeInTheDocument();
+});

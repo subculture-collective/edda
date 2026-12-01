@@ -67,6 +67,8 @@ export interface CheckReceipt {
   dc?: number;
   /** Class features that gave this roll Advantage. */
   advantage_from?: string[];
+  disadvantage_from?: string[];
+  automatic_failure?: string;
   outcome: 'unknown' | 'success' | 'failure';
   source_ids: string[];
 }

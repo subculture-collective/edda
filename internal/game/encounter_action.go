@@ -222,6 +222,12 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 	case srd521.ActionSurge, combat.EncounterEndTurn, combat.EncounterMove, combat.EncounterDash, combat.EncounterDodge, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline:
 		base = ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "strength"}
+	case combat.EncounterEscape:
+		// The preview shows the chosen escape check's modifier.
+		base = ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "strength", Skill: "athletics"}
+		if intent.Skill == "acrobatics" {
+			base.Ability, base.Skill = "dexterity", "acrobatics"
+		}
 	}
 	// A player at 0 HP can still end its encounter turn, or decline a pending
 	// Reaction that the turn cannot continue without.
@@ -256,7 +262,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if err != nil {
 		return nil, err
 	}
-	if intent.Kind == srd521.ActionSurge || srd521.IsLifecycle(intent.Kind) || intent.Kind == srd521.SpellCast || intent.Kind == combat.EncounterEndTurn || intent.Kind == combat.EncounterStart || intent.Kind == combat.EncounterReact || intent.Kind == combat.EncounterDecline || intent.Kind == combat.EncounterMove || intent.Kind == combat.EncounterDash || intent.Kind == combat.EncounterDodge || intent.Kind == combat.EncounterApproach || intent.Kind == combat.EncounterRetreat || intent.Kind == combat.EncounterStand || intent.Kind == srd521.DetectMagicStudy {
+	if intent.Kind == srd521.ActionSurge || srd521.IsLifecycle(intent.Kind) || intent.Kind == srd521.SpellCast || intent.Kind == combat.EncounterEndTurn || intent.Kind == combat.EncounterStart || intent.Kind == combat.EncounterReact || intent.Kind == combat.EncounterDecline || intent.Kind == combat.EncounterMove || intent.Kind == combat.EncounterDash || intent.Kind == combat.EncounterDodge || intent.Kind == combat.EncounterEscape || intent.Kind == combat.EncounterApproach || intent.Kind == combat.EncounterRetreat || intent.Kind == combat.EncounterStand || intent.Kind == srd521.DetectMagicStudy {
 		p.ExpectedRevision = fmt.Sprintf("clock-v1:%x", sha256.Sum256(encodedClock))
 	}
 	if _, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil {
@@ -564,7 +570,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	}
 	if !active {
 		switch intent.Kind {
-		case srd521.ActionSurge, combat.EncounterEndTurn, combat.EncounterMove, combat.EncounterDash, combat.EncounterDodge, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline, combat.EncounterReact:
+		case srd521.ActionSurge, combat.EncounterEndTurn, combat.EncounterMove, combat.EncounterDash, combat.EncounterDodge, combat.EncounterEscape, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline, combat.EncounterReact:
 			return unavailable("No supported encounter is active.")
 		}
 		return result, nil
@@ -599,7 +605,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return unavailable(err.Error())
 		}
 		p.Costs = []ActionCost{{ResourceID: "reaction", Amount: 1}}
-		p.Options, p.SourceIDs = withAttackDisadvantage(encounter, p.Options, p.SourceIDs)
+		if p.Options, p.SourceIDs, err = withAttackConditions(encounter, p.Options, p.SourceIDs); err != nil {
+			return unavailable(err.Error())
+		}
 		return result, forecastEmanation(ctx, database, result, encounter, intent)
 	}
 	if intent.Kind == combat.EncounterReact || intent.Kind == combat.EncounterDecline {
@@ -612,7 +620,22 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	switch intent.Kind {
 	case srd521.ActionSurge:
 	case srd521.MartialAttack:
-		p.Options, p.SourceIDs = withAttackDisadvantage(encounter, p.Options, p.SourceIDs)
+		if p.Options, p.SourceIDs, err = withAttackConditions(encounter, p.Options, p.SourceIDs); err != nil {
+			return unavailable(err.Error())
+		}
+	case combat.EncounterEscape:
+		if intent.EntryID != "" || intent.Ability != "" || intent.SlotLevel != 0 || (intent.Skill != "athletics" && intent.Skill != "acrobatics") {
+			return unavailable("Choose Athletics or Acrobatics to escape the grapple.")
+		}
+		turn := *encounter
+		turn.Actors = append([]combat.EncounterActor(nil), encounter.Actors...)
+		if err := turn.Spend(pc.ID, combat.EncounterEscape); err != nil {
+			return unavailable(err.Error())
+		}
+		p.Targets = []ActionTarget{}
+		p.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}
+		p.Options = []string{"Escape: the server rolls this check against the grappler's escape DC. On a success the grapple ends; either way the action is spent."}
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/grappled")
 
 	case srd521.EndConcentration, srd521.SpellCast, srd521.ConsumableUse:
 	case combat.EncounterMove, combat.EncounterDash, combat.EncounterDodge, combat.EncounterEndTurn, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline:
@@ -822,15 +845,29 @@ func beastOptions(m srd521.Monster, attacks []srd521.MonsterAction) []string {
 	return options
 }
 
-// withAttackDisadvantage adds the player's attack Disadvantage, if any, to a
-// preview so the confirmation rolls exactly what the preview showed.
-func withAttackDisadvantage(encounter *combat.Encounter, options, sources []string) ([]string, []string) {
-	reasons := encounter.PlayerAttackDisadvantage()
-	if len(reasons) == 0 {
-		return options, sources
+// withAttackConditions adds the Advantage and Disadvantage the creatures'
+// conditions give the player's attack roll to a preview, so the confirmation
+// rolls exactly what the preview showed. A player Charmed by the target
+// cannot attack it.
+func withAttackConditions(encounter *combat.Encounter, options, sources []string) ([]string, []string, error) {
+	facts, conditionSources, err := encounter.PlayerAttack()
+	if err != nil {
+		return options, sources, err
 	}
-	options, sources = disadvantageNote(reasons, options, sources)
-	return options, append(sources, "srd-5.2.1:content/rules-glossary/prone")
+	switch {
+	case len(facts.Advantage) > 0 && len(facts.Disadvantage) > 0:
+		options = append(options, "Advantage ("+strings.Join(facts.Advantage, "; ")+") and Disadvantage ("+strings.Join(facts.Disadvantage, "; ")+") cancel: roll one d20.")
+		sources = append(sources, "srd-5.2.1:content/d20-tests/advantage-disadvantage")
+	case len(facts.Advantage) > 0:
+		options = append(options, "Advantage on this attack roll ("+strings.Join(facts.Advantage, "; ")+"): roll two d20s and keep the higher.")
+		sources = append(sources, "srd-5.2.1:content/d20-tests/advantage-disadvantage")
+	case len(facts.Disadvantage) > 0:
+		options, sources = disadvantageNote(facts.Disadvantage, options, sources)
+	}
+	if facts.CriticalOnHit != "" {
+		options = append(options, "Any hit is a Critical Hit ("+facts.CriticalOnHit+").")
+	}
+	return options, append(sources, conditionSources...), nil
 }
 
 // disadvantageNote says why a previewed attack roll has Disadvantage.

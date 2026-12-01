@@ -2,6 +2,8 @@ package combat
 
 import (
 	"fmt"
+	"slices"
+
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
 )
@@ -15,6 +17,7 @@ const (
 	EncounterRetreat  = "combat-retreat"
 	EncounterStand    = "combat-stand"
 	EncounterDodge    = "combat-dodge"
+	EncounterEscape   = "combat-escape"
 )
 
 // Labels for the Disadvantage the Dodge action gives an attack, and its source.
@@ -39,9 +42,12 @@ type EncounterActor struct {
 	// Dodging is set by the Dodge action until the start of the actor's next
 	// turn. Dodge reads it with the actor's current conditions and Speed.
 	Dodging bool `json:"dodging,omitempty"`
+	// Size is the creature's declared size, read when it drags a creature it
+	// grapples. Empty means unknown.
+	Size string `json:"size,omitempty"`
 	// Conditions holds the actor's Prone, Incapacitated and Unconscious state
-	// under the same JSON keys as stats.srd521_conditions. Standing from Prone
-	// costs half its speed.
+	// and its source-bound condition instances, under the same JSON keys as
+	// stats.srd521_conditions. Standing from Prone costs half its speed.
 	srd521.Conditions
 }
 
@@ -52,6 +58,7 @@ func (e *Encounter) Public() *Encounter {
 	copy.NPCTactic = ""
 	copy.Actors = append([]EncounterActor(nil), e.Actors...)
 	for i := range copy.Actors {
+		copy.Actors[i].Conditions = copy.Actors[i].Conditions.Clone()
 		if !copy.Actors[i].Player {
 			copy.Actors[i].HP, copy.Actors[i].MaxHP = 0, 0
 		}
@@ -147,7 +154,10 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 			return fmt.Errorf("Action Surge already used this turn")
 		}
 		e.Budget.SurgeUsed, e.Budget.SurgeAction = true, true
-	case srd521.SpellCast, srd521.MartialAttack, EncounterDash, EncounterDodge:
+	case srd521.SpellCast, srd521.MartialAttack, EncounterDash, EncounterDodge, EncounterEscape:
+		if kind == EncounterEscape && e.escapable() == nil {
+			return fmt.Errorf("You are not Grappled.")
+		}
 		if e.Budget.Action {
 			e.Budget.Action = false
 		} else if kind != srd521.SpellCast && e.Budget.SurgeAction {
@@ -171,13 +181,24 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		if !e.Active().Prone {
 			return fmt.Errorf("You are not Prone.")
 		}
+		if actorSpeed(*e.Active()) == 0 {
+			return fmt.Errorf("Your Speed is 0, so you can't stand up.")
+		}
 		if e.Budget.Movement < half {
 			return fmt.Errorf("Standing up requires %d feet of movement.", half)
 		}
 		e.Budget.Movement -= half
 		e.Active().Prone = false
 	case EncounterMove, EncounterApproach, EncounterRetreat:
-		cost := e.MoveCost()
+		if kind == EncounterApproach {
+			if reason := e.Active().CanApproach(e.other().ID.String()); reason != "" {
+				return fmt.Errorf("%s", reason)
+			}
+		}
+		cost, err := e.moveCost()
+		if err != nil {
+			return err
+		}
 		// The step is paid at the Speed in force in the space being left.
 		halved, err := e.Halved(actor)
 		if err != nil {
@@ -192,7 +213,9 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 			}
 			return fmt.Errorf("insufficient movement")
 		}
-		if kind != EncounterMove {
+		// A grappler drags the creature it grapples along, so the distance
+		// between them does not change.
+		if kind != EncounterMove && !e.dragging() {
 			if e.Space == nil {
 				return fmt.Errorf("Clarify spatial facts before moving.")
 			}
@@ -208,6 +231,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 	default:
 		return fmt.Errorf("unsupported encounter action")
 	}
+	e.EndGrapples()
 	return nil
 }
 
@@ -248,6 +272,7 @@ func (e *Encounter) Advance() {
 		e.Turn = 0
 		e.Round++
 	}
+	e.EndGrapples()
 	e.ResetBudget()
 	// Dodge and a player's Sap last until the start of the actor's next turn.
 	e.Active().Dodging = false
@@ -279,48 +304,194 @@ func (e *Encounter) SetHP(id uuid.UUID, hp int) {
 			e.Status = "completed"
 		}
 	}
+	e.EndGrapples()
 }
 
-// IncomingAttack names the player's durable facts that change an NPC attack
-// made from the declared distance: Advantage against an Unconscious target,
-// Advantage against a Prone target within 5 feet and Disadvantage beyond it,
-// and a Critical Hit on any hit against an Unconscious target within 5 feet.
+// IncomingAttack names the facts that change an NPC attack on the player
+// made from the declared distance: both creatures' conditions (see
+// srd521.ConditionAttack), such as Advantage against an Unconscious or Prone
+// target within 5 feet and a Critical Hit on an Unconscious one, and the
+// player's Dodge. An NPC Charmed by the player cannot attack it.
 func (e *Encounter) IncomingAttack() (srd521.IncomingAttack, error) {
 	var target srd521.IncomingAttack
 	if e.Space == nil || e.Space.DistanceFeet == nil {
 		return target, fmt.Errorf("Clarify spatial facts before attacking.")
 	}
-	within := *e.Space.DistanceFeet <= 5
-	for _, a := range e.Actors {
-		if !a.Player {
-			continue
-		}
-		if a.Unconscious {
-			target.Advantage = append(target.Advantage, "target is Unconscious")
-			if within {
-				target.CriticalOnHit = "target is Unconscious within 5 feet"
-			}
-		}
-		if reason := e.dodgeDisadvantage(a); reason != "" {
-			target.Disadvantage = append(target.Disadvantage, reason)
-		}
-		switch {
-		case a.Prone && within:
-			target.Advantage = append(target.Advantage, "target is Prone within 5 feet")
-		case a.Prone:
-			target.Disadvantage = append(target.Disadvantage, "target is Prone beyond 5 feet")
-		}
+	player, npc := e.player(), e.npc()
+	facts, err := srd521.ConditionAttack(combatant(*npc), combatant(*player), *e.Space.DistanceFeet <= 5, e.Sees)
+	if err != nil {
+		return target, err
+	}
+	target.Advantage, target.Disadvantage, target.CriticalOnHit = facts.Advantage, facts.Disadvantage, facts.CriticalOnHit
+	if reason := e.dodgeDisadvantage(*player); reason != "" {
+		target.Disadvantage = append(target.Disadvantage, reason)
 	}
 	return target, nil
 }
 
+// PlayerAttack names the facts that change the player's attack roll against
+// the other actor: both creatures' conditions. A player Charmed by the target
+// cannot attack it. The sources name each condition used.
+func (e *Encounter) PlayerAttack() (srd521.IncomingAttack, []string, error) {
+	if e.Space == nil || e.Space.DistanceFeet == nil {
+		return srd521.IncomingAttack{}, nil, fmt.Errorf("Clarify spatial facts before attacking.")
+	}
+	facts, err := srd521.ConditionAttack(combatant(*e.player()), combatant(*e.npc()), *e.Space.DistanceFeet <= 5, e.Sees)
+	if err != nil {
+		return srd521.IncomingAttack{}, nil, err
+	}
+	return srd521.IncomingAttack{Advantage: facts.Advantage, Disadvantage: facts.Disadvantage, CriticalOnHit: facts.CriticalOnHit}, facts.SourceIDs, nil
+}
+
+// NPCCharmed reports whether the NPC is Charmed by the player, so it takes its
+// turn without attacking.
+func (e *Encounter) NPCCharmed() bool {
+	return e.npc().HasFrom(srd521.ConditionCharmed, e.player().ID.String())
+}
+
+// combatant is a's view for srd521 d20 rules. No supported record grants a
+// sense that sees Invisible creatures.
+func combatant(a EncounterActor) srd521.Combatant {
+	return srd521.Combatant{ID: a.ID.String(), Conditions: a.Conditions}
+}
+
+// Sees is the declared scene ruling on whether observer has line of sight to
+// creature, ignoring conditions. In this two-actor fixture sight is
+// symmetric; a creature outside the encounter or an unresolved ruling is
+// unknown.
+func (e *Encounter) Sees(observer, creature string) (bool, bool) {
+	known := false
+	for _, a := range e.Actors {
+		known = known || a.ID.String() == creature
+	}
+	if !known || observer == creature || e.Space == nil || e.Space.LineOfSight == nil {
+		return false, false
+	}
+	return *e.Space.LineOfSight && e.Space.Cover != "total", true
+}
+
+// player and npc return the two actors; other returns the one whose turn it
+// is not.
+func (e *Encounter) player() *EncounterActor { return e.find(true) }
+
+func (e *Encounter) npc() *EncounterActor { return e.find(false) }
+
+func (e *Encounter) find(player bool) *EncounterActor {
+	for i := range e.Actors {
+		if e.Actors[i].Player == player {
+			return &e.Actors[i]
+		}
+	}
+	return &e.Actors[0]
+}
+
+func (e *Encounter) other() *EncounterActor {
+	for i := range e.Actors {
+		if e.Actors[i].ID != e.Active().ID {
+			return &e.Actors[i]
+		}
+	}
+	return e.Active()
+}
+
+// Grapple records that grappler grapples the other actor, from the grappler's
+// trusted record: the hand it uses, its reach and the escape DC. It refuses a
+// second grapple in the same hand, an Incapacitated grappler and a target out
+// of reach. Nothing in the fixture calls it yet; grappling actions will.
+func (e *Encounter) Grapple(grappler uuid.UUID, instance srd521.ConditionInstance) error {
+	var g, t *EncounterActor
+	for i := range e.Actors {
+		if e.Actors[i].ID == grappler {
+			g = &e.Actors[i]
+		} else {
+			t = &e.Actors[i]
+		}
+	}
+	if g == nil || t == nil || instance.Condition != srd521.ConditionGrappled || instance.Creator != grappler.String() {
+		return fmt.Errorf("the grappler must be a creature in this encounter")
+	}
+	if g.IsIncapacitated() {
+		return fmt.Errorf("an Incapacitated creature can't grapple")
+	}
+	if e.Space == nil || e.Space.DistanceFeet == nil || *e.Space.DistanceFeet > instance.ReachFeet {
+		return fmt.Errorf("the target is out of the grappler's reach")
+	}
+	after, err := t.WithInstance(instance)
+	if err != nil {
+		return err
+	}
+	t.Conditions = after
+	return nil
+}
+
+// EndGrapples ends each grapple whose grappler is Incapacitated or defeated,
+// or whose target is beyond its reach, and returns the ended instances. A
+// grapple tied to a creature outside the encounter ends too.
+func (e *Encounter) EndGrapples() []srd521.ConditionInstance {
+	var ended []srd521.ConditionInstance
+	for i := range e.Actors {
+		held := &e.Actors[i]
+		ids := srd521.GrappleEndings(held.Conditions, func(id string) (srd521.Conditions, int, bool) {
+			for _, a := range e.Actors {
+				if a.ID.String() == id && a.ID != held.ID && e.Space != nil && e.Space.DistanceFeet != nil {
+					c := a.Conditions
+					if a.HP <= 0 && !a.Player {
+						c.Incapacitated = true
+					}
+					return c, *e.Space.DistanceFeet, true
+				}
+			}
+			return srd521.Conditions{}, 0, false
+		})
+		if len(ids) == 0 {
+			continue
+		}
+		var gone []srd521.ConditionInstance
+		held.Conditions, gone = held.Without(func(c srd521.ConditionInstance) bool { return slices.Contains(ids, c.ID) })
+		ended = append(ended, gone...)
+	}
+	return ended
+}
+
+// Escapable returns the grapple the active actor's Escape action targets: its
+// first Grappled instance, or nil.
+func (e *Encounter) Escapable() *srd521.ConditionInstance { return e.escapable() }
+
+func (e *Encounter) escapable() *srd521.ConditionInstance {
+	for _, i := range e.Active().Instances {
+		if i.Condition == srd521.ConditionGrappled {
+			return &i
+		}
+	}
+	return nil
+}
+
+// Escape ends the active actor's grapple with the given ID after a successful
+// escape check.
+func (e *Encounter) Escape(id string) {
+	e.Active().Conditions, _ = e.Active().Without(func(i srd521.ConditionInstance) bool { return i.ID == id })
+}
+
+// dragging reports whether the active actor grapples the other actor, so
+// moving drags it.
+func (e *Encounter) dragging() bool {
+	return e.other().HasFrom(srd521.ConditionGrappled, e.Active().ID.String())
+}
+
 // dodgeDisadvantage is DodgeDisadvantage while a's Dodge works against the
-// active attacker: a is Dodging, can see the attacker, is not Incapacitated
+// active attacker: a is Dodging, can see the attacker (its conditions, such as
+// Blinded or an Invisible attacker, allow it), is not Incapacitated
 // and its Speed is not 0. Each fact is read at attack time. In this two-actor
 // fixture sight is symmetric, so the declared line of sight decides it; an
 // unresolved sight ruling gives no benefit.
 func (e *Encounter) dodgeDisadvantage(a EncounterActor) string {
-	if !a.Dodging || a.IsIncapacitated() || actorSpeed(a) == 0 || e.Space == nil || e.Space.LineOfSight == nil || !*e.Space.LineOfSight || e.Space.Cover == "total" {
+	var attacker EncounterActor
+	for _, o := range e.Actors {
+		if o.ID != a.ID {
+			attacker = o
+		}
+	}
+	if !a.Dodging || a.IsIncapacitated() || actorSpeed(a) == 0 || e.Space == nil || e.Space.LineOfSight == nil || !*e.Space.LineOfSight || e.Space.Cover == "total" || !srd521.CanSee(combatant(a), combatant(attacker)) {
 		return ""
 	}
 	return DodgeDisadvantage
@@ -376,31 +547,50 @@ func (e *Encounter) SpendSpell(actor uuid.UUID, bonus bool) error {
 // MoveCost is the movement one 5-foot step costs the active actor. A Prone
 // actor crawls: each foot costs 1 extra foot. The fixture declares no
 // Difficult Terrain, so the 2-extra-feet case never arises.
+// A grappler dragging the creature it grapples pays 1 extra foot per foot
+// unless that creature is Tiny or two sizes smaller; unknown sizes count as
+// paying it here, and Spend refuses the move until they are declared.
 func (e *Encounter) MoveCost() int {
-	if e.Active().Prone {
-		return 10
+	cost, err := e.moveCost()
+	if err != nil {
+		return cost + 5
 	}
-	return 5
+	return cost
+}
+
+func (e *Encounter) moveCost() (int, error) {
+	cost := 5
+	if e.Active().Prone {
+		cost += 5
+	}
+	if e.dragging() {
+		extra, err := srd521.GrappleDragExtra(e.Active().Size, e.other().Size)
+		if err != nil {
+			return cost, err
+		}
+		cost += 5 * extra
+	}
+	return cost, nil
 }
 
 // PlayerAttackDisadvantage names the durable facts that give the player's
 // attack rolls Disadvantage, on its own turn or as a reaction.
+// The conditions' Advantage is in PlayerAttack.
 func (e *Encounter) PlayerAttackDisadvantage() []string {
-	for _, a := range e.Actors {
-		if a.Player && a.Prone {
-			return []string{"attacker is Prone"}
-		}
+	attack, _, err := e.PlayerAttack()
+	if err != nil && e.player().Prone {
+		return []string{srd521.AttackerProne}
 	}
-	return nil
+	return attack.Disadvantage
 }
 
 // StandCost is the movement the active actor spends to end its Prone condition.
 func (e *Encounter) StandCost() int { return actorSpeed(*e.Active()) / 2 }
 
 // actorSpeed keeps historical fixtures at 30 feet while honoring pinned actors.
-// An Unconscious actor's Speed is 0.
+// An Unconscious, Paralyzed or Grappled actor's Speed is 0.
 func actorSpeed(actor EncounterActor) int {
-	if actor.Unconscious {
+	if actor.Effects().SpeedZero {
 		return 0
 	}
 	if actor.Speed > 0 {

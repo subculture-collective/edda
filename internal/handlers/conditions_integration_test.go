@@ -112,7 +112,7 @@ func TestIntegrationConditionAdapter(t *testing.T) {
 	// which may be held or worn, stays equipped for adjudication.
 	r, err := apply(f.campaign, nil, unconscious, true)
 	f.must(err)
-	if r.After != (srd521.Conditions{Prone: true, Unconscious: true}) || len(r.Dropped) != 2 || len(r.Unclassified) != 1 || r.Unclassified[0] != rope.String() || !strings.Contains(r.Note, "Rope stays equipped") || len(r.Concentration) != 1 || r.Concentration[0].Mechanic != srd521.ConcentrationUnconscious || dice.calls != 0 {
+	if !r.After.Equal(srd521.Conditions{Prone: true, Unconscious: true}) || len(r.Dropped) != 2 || len(r.Unclassified) != 1 || r.Unclassified[0] != rope.String() || !strings.Contains(r.Note, "Rope stays equipped") || len(r.Concentration) != 1 || r.Concentration[0].Mechanic != srd521.ConcentrationUnconscious || dice.calls != 0 {
 		t.Fatalf("receipt %+v calls=%d", r, dice.calls)
 	}
 	got := read()
@@ -132,7 +132,7 @@ func TestIntegrationConditionAdapter(t *testing.T) {
 	// Waking leaves Prone, so standing is the next open choice.
 	r, err = apply(f.campaign, nil, srd521.ConditionChange{Condition: srd521.ConditionUnconscious}, true)
 	f.must(err)
-	if r.After != (srd521.Conditions{Prone: true}) || read().conditions != `{"prone": true}` {
+	if !r.After.Equal(srd521.Conditions{Prone: true}) || read().conditions != `{"prone": true}` {
 		t.Fatalf("woke: %+v", r)
 	}
 	if p := preview(stand); !p.Available {
@@ -154,7 +154,7 @@ func TestIntegrationConditionAdapter(t *testing.T) {
 	encounter := &combat.Encounter{Status: "active", Round: 1, Actors: []combat.EncounterActor{{ID: f.caster, Player: true, HP: 10, Conditions: srd521.Conditions{Prone: true, Incapacitated: true}}, {ID: uuid.New(), HP: 7}}}
 	r, err = apply(f.campaign, encounter, srd521.ConditionChange{Condition: srd521.ConditionIncapacitated}, true)
 	f.must(err)
-	if encounter.Actors[0].Conditions != (srd521.Conditions{Prone: true}) || read().conditions != before || r.After != encounter.Actors[0].Conditions {
+	if !encounter.Actors[0].Conditions.Equal(srd521.Conditions{Prone: true}) || read().conditions != before || !r.After.Equal(encounter.Actors[0].Conditions) {
 		t.Fatalf("encounter actor %+v stats %s", encounter.Actors[0], read().conditions)
 	}
 	if _, err := apply(f.campaign, &combat.Encounter{Status: "active", Actors: []combat.EncounterActor{{ID: uuid.New(), Player: true}}}, unconscious, true); !errors.Is(err, engine.ErrConditionActor) {

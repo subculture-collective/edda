@@ -150,7 +150,7 @@ func TestIntegrationZeroHPOutsideEncounter(t *testing.T) {
 	if d := deathSaveReceipt(t, result); d.Outcome != "regain-1-hp" || d.HPAfter != 1 || d.Condition == nil || d.Condition.After.Unconscious {
 		t.Fatalf("natural 20: %+v", d)
 	}
-	if s := f.zero(); s.hp != 1 || s.conditions != (srd521.Conditions{Prone: true}) || s.saves != (srd521.DeathSaves{}) {
+	if s := f.zero(); s.hp != 1 || !s.conditions.Equal(srd521.Conditions{Prone: true}) || s.saves != (srd521.DeathSaves{}) {
 		t.Fatalf("after natural 20: %+v", s)
 	}
 	unavailable(f.preview(srd521.DeathSave, "", ""), "only at 0 HP")

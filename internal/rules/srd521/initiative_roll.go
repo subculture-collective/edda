@@ -16,10 +16,14 @@ type InitiativeRoll struct {
 
 // InitiativeCircumstances lists what gives the character's own Initiative roll
 // Advantage or Disadvantage. Feral Instinct gives only Advantage: it cancels
-// no surprise and adds no bonus.
+// no surprise and adds no bonus. Being Invisible when Initiative is rolled
+// gives Advantage too.
 func InitiativeCircumstances(sheet *CharacterSheet, conditions Conditions) (advantage, disadvantage []string) {
 	if HasFeature(sheet, FeatureFeralInstinct) {
 		advantage = []string{FeralInstinctAdvantage}
+	}
+	if conditions.Has(ConditionInvisible) {
+		advantage = append(advantage, InvisibleInitiative)
 	}
 	if conditions.IsIncapacitated() {
 		disadvantage = []string{IncapacitatedDisadvantage}

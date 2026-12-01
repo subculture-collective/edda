@@ -25,17 +25,22 @@ type Conditions struct {
 	Prone         bool `json:"prone,omitempty"`
 	Incapacitated bool `json:"incapacitated,omitempty"`
 	Unconscious   bool `json:"unconscious,omitempty"`
+	// Instances holds the source-bound conditions; see ConditionInstance.
+	Instances []ConditionInstance `json:"instances,omitempty"`
 }
 
-// IsIncapacitated reports the Incapacitated condition from any supported source.
-func (c Conditions) IsIncapacitated() bool { return c.Incapacitated || c.Unconscious }
+// IsIncapacitated reports the Incapacitated condition from any supported
+// source: the flag, Unconscious, or a Paralyzed or Stunned instance.
+func (c Conditions) IsIncapacitated() bool {
+	return c.Incapacitated || c.Unconscious || c.Has(ConditionParalyzed) || c.Has(ConditionStunned)
+}
 
 // Validate refuses a state the supported rules cannot produce.
 func (c Conditions) Validate() error {
 	if c.Unconscious && !c.Prone {
 		return fmt.Errorf("an Unconscious actor is Prone; this condition state requires adjudication")
 	}
-	return nil
+	return validateInstances(c.Instances)
 }
 
 // DecodeConditions reads stats.srd521_conditions strictly: an unknown
@@ -66,14 +71,16 @@ func DecodeConditions(stats []byte) (Conditions, error) {
 // ConditionEffects lists what the current conditions do. It is the one place
 // those rules are written down; previews, encounters and later features read it.
 type ConditionEffects struct {
-	// Incapacitated: no actions, Bonus Actions or Reactions, no speech,
+	// Incapacitated (from any source, including Paralyzed and Stunned): no actions, Bonus Actions or Reactions, no speech,
 	// Disadvantage on Initiative, and Concentration ends.
 	NoActions              bool `json:"no_actions,omitempty"`
 	NoSpeech               bool `json:"no_speech,omitempty"`
 	InitiativeDisadvantage bool `json:"initiative_disadvantage,omitempty"`
 	// Unconscious also: held objects drop, Speed 0, attacks against it have
 	// Advantage, Strength and Dexterity saves fail, a hit from within 5 feet
-	// is a Critical Hit, and it is unaware of its surroundings.
+	// is a Critical Hit, and it is unaware of its surroundings. Paralyzed has
+	// the same Speed, Advantage, save and Critical Hit effects; Stunned the
+	// Advantage and save effects; Grappled sets Speed 0.
 	DropsHeldObjects   bool     `json:"drops_held_objects,omitempty"`
 	SpeedZero          bool     `json:"speed_zero,omitempty"`
 	AttackedAdvantage  bool     `json:"attacked_with_advantage,omitempty"`
@@ -90,10 +97,24 @@ func (c Conditions) Effects() ConditionEffects {
 		e.NoActions, e.NoSpeech, e.InitiativeDisadvantage = true, true, true
 		e.SourceIDs = append(e.SourceIDs, prefix+"rules-glossary/incapacitated")
 	}
-	if c.Unconscious {
-		e.DropsHeldObjects, e.SpeedZero, e.AttackedAdvantage, e.Unaware = true, true, true, true
+	paralyzed, stunned := c.Has(ConditionParalyzed), c.Has(ConditionStunned)
+	if c.Unconscious || paralyzed || c.Has(ConditionGrappled) {
+		e.SpeedZero = true
+	}
+	if c.Unconscious || paralyzed || stunned {
+		e.AttackedAdvantage = true
 		e.AutoFailSaves = []string{"strength", "dexterity"}
+	}
+	if c.Unconscious || paralyzed {
 		e.CriticalWithinFeet = 5
+	}
+	for _, name := range []string{ConditionParalyzed, ConditionStunned, ConditionGrappled} {
+		if c.Has(name) {
+			e.SourceIDs = append(e.SourceIDs, prefix+"rules-glossary/"+name)
+		}
+	}
+	if c.Unconscious {
+		e.DropsHeldObjects, e.Unaware = true, true
 		e.SourceIDs = append(e.SourceIDs, prefix+"rules-glossary/unconscious", prefix+"rules-glossary/prone")
 	}
 	return e
@@ -157,7 +178,7 @@ func ResolveConditionChange(before Conditions, change ConditionChange) (*Conditi
 	if err := before.Validate(); err != nil {
 		return nil, nil, err
 	}
-	after := before
+	after := before.Clone()
 	var source string
 	switch change.Condition {
 	case ConditionIncapacitated:
@@ -172,7 +193,7 @@ func ResolveConditionChange(before Conditions, change ConditionChange) (*Conditi
 	default:
 		return nil, nil, fmt.Errorf("unsupported condition %q", change.Condition)
 	}
-	r := &ConditionReceipt{RulesVersion: "srd-5.2.1", Condition: change.Condition, Applied: change.Apply, Changed: after != before, Before: before, After: after, SourceIDs: []string{source}}
+	r := &ConditionReceipt{RulesVersion: "srd-5.2.1", Condition: change.Condition, Applied: change.Apply, Changed: !after.Equal(before), Before: before, After: after, SourceIDs: []string{source}}
 	if change.Condition == ConditionUnconscious && change.Apply && !before.Prone {
 		r.SourceIDs = append(r.SourceIDs, prefix+"rules-glossary/prone")
 	}

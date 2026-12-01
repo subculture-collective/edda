@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -155,7 +156,7 @@ func TestIntegrationAllyAidAtZeroHP(t *testing.T) {
 	}
 	_, err = testPool.Exec(ctx, `ALTER TABLE session_logs DROP CONSTRAINT ally_aid_history_failure`)
 	f.must(err)
-	if s := state(); s != before {
+	if s := state(); !reflect.DeepEqual(s, before) {
 		t.Fatalf("rollback: %+v want %+v", s, before)
 	}
 
