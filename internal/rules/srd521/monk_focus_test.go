@@ -170,7 +170,7 @@ func TestMartialArtsDexterityAndBonusEntries(t *testing.T) {
 		"damage+dex": true, "grapple+dex+bonus": true, "shove-prone+bonus": true, "martial-arts-force+dex+bonus": true,
 		"damage-reckless+brutal-forceful-blow": true, "damage+brutal-hamstring-blow": true,
 		"damage+bonus+dex": false, "damage+dex+dex": false, "damage-reckless+dex": false, "grapple+brutal-forceful-blow": false,
-		"damage+dex+brutal-forceful-blow": false, "damage+brutal-sundering-blow": false, "damage+": false, "+dex": false, "damage+strength": false,
+		"damage+dex+brutal-forceful-blow": false, "damage+brutal-unknown-blow": false, "damage+": false, "+dex": false, "damage+strength": false,
 	} {
 		if _, got := ParseUnarmedEntry(entry); got != ok {
 			t.Errorf("%s parsed %t, want %t", entry, got, ok)

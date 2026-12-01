@@ -52,3 +52,51 @@ func resolveRage(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	}
 	return receipt, nil
 }
+
+// recoverOnInitiative applies what rolling Initiative gives back: Persistent
+// Rage's Rage uses when entry chooses it, and Archdruid's Wild Shape use when
+// none remains. It saves the ledger and returns nil when nothing changed.
+func recoverOnInitiative(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, entry string) (*srd521.InitiativeRecovery, error) {
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
+		return nil, err
+	}
+	b := &envelope.Build
+	r := &srd521.InitiativeRecovery{RulesVersion: "srd-5.2.1", Kind: "initiative-recovery", SourceIDs: []string{}}
+	switch entry {
+	case "":
+	case srd521.PersistentRageEntry:
+		change, err := srd521.ApplyPersistentRage(b, sheet)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		r.Rage = change
+		r.SourceIDs = append(r.SourceIDs, "srd-5.2.1:content/barbarian/persistent-rage")
+	default:
+		return nil, nil
+	}
+	if r.WildShape = srd521.ApplyArchdruid(b, sheet); r.WildShape != nil {
+		r.SourceIDs = append(r.SourceIDs, "srd-5.2.1:content/druid/archdruid")
+	}
+	if r.Rage == nil && r.WildShape == nil {
+		return nil, nil
+	}
+	// Only the changed counters are merged; other saved fields stay.
+	changed := map[string]any{}
+	if r.Rage != nil {
+		changed["rage_spent"], changed["persistent_rage_used"] = b.Features.RageSpent, true
+	}
+	if r.WildShape != nil {
+		changed["wild_shape_spent"] = b.Features.WildShapeSpent
+	}
+	features, err := json.Marshal(changed)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features}',(stats->'srd521'->'features')||$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, features, pc.ID, campaignID); err != nil {
+		return nil, err
+	}
+	return r, nil
+}

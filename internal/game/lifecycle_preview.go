@@ -144,8 +144,7 @@ func prepareFeatureRest(sheet *srd521.CharacterSheet, b srd521.Build, intent Act
 		p.Options = append(p.Options, fmt.Sprintf("Spend up to %d d%d Hit Dice one at a time. Each heals its roll + Constitution (at least 1), capped at maximum HP; dice left once HP is full are kept.", spend, sides))
 		p.Costs = []ActionCost{{ResourceID: "hit-dice", Amount: spend}}
 	}
-	p.Options = append(p.Options, restRecoveryNotes(sheet, false)...)
-	p.Options = append(p.Options, classRecoveryNotes(sheet, b, srd521.RestCompleted)...)
+	p.Options = append(p.Options, restRecoveryNotes(sheet, b, false)...)
 	p.CostStatus = "fixture-only"
 	p.SourceIDs = []string{"srd-5.2.1:content/rules-glossary/short-rest", "srd-5.2.1:content/character/hit-dice"}
 }
@@ -170,8 +169,7 @@ func prepareFeatureLongRest(sheet *srd521.CharacterSheet, b srd521.Build, intent
 	switch {
 	case stopped > 0:
 		p.Options = append(p.Options, fmt.Sprintf("Stopped after %d hours: you gain a Short Rest's benefits instead, spending no Hit Dice, and the 16-hour wait does not start.", stopped))
-		p.Options = append(p.Options, restRecoveryNotes(sheet, false)...)
-		p.Options = append(p.Options, classRecoveryNotes(sheet, b, srd521.RestCompleted)...)
+		p.Options = append(p.Options, restRecoveryNotes(sheet, b, false)...)
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/short-rest")
 	default:
 		hours := 8
@@ -180,16 +178,15 @@ func prepareFeatureLongRest(sheet *srd521.CharacterSheet, b srd521.Build, intent
 			p.Options = append(p.Options, fmt.Sprintf("Interrupted %d times and resumed each time: each interruption adds 1 hour, so the rest takes %d hours.", resumed, hours))
 		}
 		p.Options = append(p.Options, fmt.Sprintf("On finishing after %d hours: regain all HP and all Hit Dice. The next Long Rest can start 16 hours after this one finishes.", hours))
-		p.Options = append(p.Options, restRecoveryNotes(sheet, true)...)
-		p.Options = append(p.Options, classRecoveryNotes(sheet, b, srd521.LongRestCompleted)...)
+		p.Options = append(p.Options, restRecoveryNotes(sheet, b, true)...)
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/character/hit-dice")
 	}
 }
 
 // restRecoveryNotes says what a completed Short or Long Rest gives back:
 // Rage uses, and the Monk's Focus Points and, after a Long Rest only,
-// Wholeness of Body.
-func restRecoveryNotes(sheet *srd521.CharacterSheet, long bool) []string {
+// Wholeness of Body, and the class's uses and spell slots.
+func restRecoveryNotes(sheet *srd521.CharacterSheet, b srd521.Build, long bool) []string {
 	var notes []string
 	if current, maximum := srd521.RageUses(sheet); maximum > 0 && long {
 		notes = append(notes, fmt.Sprintf("Rage: regain all spent uses (%d of %d remain).", current, maximum))
@@ -206,6 +203,19 @@ func restRecoveryNotes(sheet *srd521.CharacterSheet, long bool) []string {
 			notes = append(notes, "Wholeness of Body recovers only on a Long Rest.")
 		}
 	}
+	event := srd521.RestCompleted
+	if long {
+		event = srd521.LongRestCompleted
+	}
+	if f := b.Features; f != nil {
+		if f.RelentlessUses > 0 {
+			notes = append(notes, fmt.Sprintf("Relentless Rage: the DC resets from %d to 10.", srd521.RelentlessRageDC(f.RelentlessUses)))
+		}
+		if f.PersistentRageUsed && long {
+			notes = append(notes, "Persistent Rage: you can regain Rage uses on Initiative again.")
+		}
+	}
+	notes = append(notes, classRecoveryNotes(sheet, b, event)...)
 	if len(notes) == 0 {
 		return []string{"The rest recovers no feature use."}
 	}

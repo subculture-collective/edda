@@ -301,6 +301,19 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if superior != nil && superior.Regained > 0 {
 			narrative += fmt.Sprintf(" Superior Inspiration: %d Bardic Inspiration %s regained (%d now).", superior.Regained, map[bool]string{true: "use", false: "uses"}[superior.Regained == 1], superior.UsesAfter)
 		}
+		recovery, err := recoverOnInitiative(ctx, tx, campaignID, pc, sheet, request.Intent.EntryID)
+		if err != nil {
+			return nil, err
+		}
+		if recovery != nil {
+			receipt = recovery
+			if r := recovery.Rage; r != nil {
+				narrative += fmt.Sprintf(" Persistent Rage: regained all spent Rage uses (%d to %d); not again until a Long Rest.", r.Before, r.After)
+			}
+			if recovery.WildShape != nil {
+				narrative += " Archdruid: no Wild Shape use was left, so you regain one."
+			}
+		}
 	} else if request.Intent.Kind == combat.EncounterStand && !startedActive {
 		standing := game.ReadConditions(pc.Stats)
 		if !standing.Prone {
@@ -433,6 +446,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = rage, "srd_encounter", "Rage"
 		narrative = fmt.Sprintf("Rage entered with a Bonus Action: %d of %d Rage uses remain. It lasts until the end of your next turn (round %d).", rage.UsesAfter, rage.UsesBefore, rage.LastsUntil)
+		if r := encounter.PlayerRage(); r != nil && r.Persistent {
+			narrative = fmt.Sprintf("Rage entered with a Bonus Action: %d of %d Rage uses remain. Persistent Rage: it lasts 10 minutes, through round %d, without being extended, and ends early only if you have the Unconscious condition.", rage.UsesAfter, rage.UsesBefore, rage.LastsUntil)
+		}
 		if rage.PounceFeet > 0 {
 			narrative += fmt.Sprintf(" Instinctive Pounce: you moved %d feet toward your foe; the distance is now %d feet.", rage.PounceFeet, *encounter.Space.DistanceFeet)
 		}
@@ -440,12 +456,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrative = fmt.Sprintf("Rage extended with a Bonus Action until the end of your next turn (round %d); no Rage use spent.", rage.LastsUntil)
 		}
 	} else if request.Intent.Kind == combat.EncounterSecondWind {
-		wind, err := resolveSecondWind(ctx, tx, campaignID, pc, sheet, encounter, dice)
+		wind, err := resolveSecondWind(ctx, tx, campaignID, pc, sheet, encounter, request.Intent.EntryID, dice)
 		if err != nil {
 			return nil, err
 		}
 		receipt, tool, label = wind, "srd_encounter", "Second Wind"
 		narrative = fmt.Sprintf("Second Wind with a Bonus Action: rolled %d + %d, regained %d HP (%d to %d). %d Second Wind uses remain.", wind.Die, wind.FighterLevel, wind.Healing, wind.HPBefore, wind.HPAfter, wind.UsesAfter)
+		if wind.ShiftFeet > 0 {
+			narrative += fmt.Sprintf(" Tactical Shift: you moved %d feet %s your foe without provoking Opportunity Attacks; the distance is now %d feet.", wind.ShiftFeet, wind.ShiftDirection, *encounter.Space.DistanceFeet)
+		}
 	} else if request.Intent.Kind == srd521.BardicInspirationGive {
 		given, err := resolveBardicInspiration(ctx, tx, campaignID, pc, sheet, prepared, request.TargetID)
 		if err != nil {

@@ -256,6 +256,9 @@ func (e *Encounter) clearTurnStart() {
 		if e.Actors[i].SlowedBy == active {
 			e.Actors[i].SlowedFeet, e.Actors[i].SlowedBy = 0, uuid.Nil
 		}
+		if e.Actors[i].HamstrungBy == active {
+			e.Actors[i].HamstrungBy = uuid.Nil
+		}
 	}
 	e.Active().NoOpportunity = false
 }

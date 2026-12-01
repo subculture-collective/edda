@@ -3,6 +3,8 @@ package srd521
 import (
 	"fmt"
 	"slices"
+	"strconv"
+	"strings"
 )
 
 // Brutal Strike, Primal Knowledge and the Path of the Berserker's Frenzy
@@ -29,15 +31,55 @@ const (
 	frenzySides             = 6
 )
 
-// The Brutal Strike effects of level 9. Edda records the chosen one; its
-// consequence is a later item (#451, #452), so it changes nothing yet.
+// The Brutal Strike effects: Forceful Blow and Hamstring Blow from level 9,
+// Staggering Blow and Sundering Blow from level 13 (Improved Brutal Strike).
+// The encounter applies Forceful Blow and Hamstring Blow; it records the
+// level 13 choices without applying them yet (#455, #456).
 const (
-	BrutalForcefulBlow  = "forceful-blow"
-	BrutalHamstringBlow = "hamstring-blow"
+	BrutalForcefulBlow   = "forceful-blow"
+	BrutalHamstringBlow  = "hamstring-blow"
+	BrutalStaggeringBlow = "staggering-blow"
+	BrutalSunderingBlow  = "sundering-blow"
+
+	// ForcefulBlowFeet is how far Forceful Blow pushes the target, and
+	// HamstringFeet how much Speed Hamstring Blow takes.
+	ForcefulBlowFeet = 15
+	HamstringFeet    = 15
+
+	improvedBrutalStrikeSource = prefix + "barbarian/improved-brutal-strike"
+	// followPrefix starts the Forceful Blow entry part that moves the
+	// Barbarian toward the pushed target: "follow-10".
+	followPrefix = "follow-"
 )
 
-// BrutalStrikeEffects lists the effects a level 9 Brutal Strike chooses from.
-var BrutalStrikeEffects = []string{BrutalForcefulBlow, BrutalHamstringBlow}
+// BrutalStrikeEffects lists every Brutal Strike effect an entry may name.
+var BrutalStrikeEffects = []string{BrutalForcefulBlow, BrutalHamstringBlow, BrutalStaggeringBlow, BrutalSunderingBlow}
+
+// BrutalEffectNames are the effects' display names.
+var BrutalEffectNames = map[string]string{BrutalForcefulBlow: "Forceful Blow", BrutalHamstringBlow: "Hamstring Blow", BrutalStaggeringBlow: "Staggering Blow", BrutalSunderingBlow: "Sundering Blow"}
+
+// BrutalEffectReason names why the sheet can't choose effect, or "".
+func BrutalEffectReason(sheet *CharacterSheet, effect string) string {
+	switch effect {
+	case BrutalForcefulBlow, BrutalHamstringBlow:
+		return ""
+	case BrutalStaggeringBlow, BrutalSunderingBlow:
+		if !HasFeature(sheet, FeatureImprovedBrutalStrike) {
+			return BrutalEffectNames[effect] + " needs a Barbarian of level 13."
+		}
+		return ""
+	}
+	return "Unsupported Brutal Strike effect."
+}
+
+// FollowEntry is the Forceful Blow entry part that moves feet toward the target.
+func FollowEntry(feet int) string { return followPrefix + strconv.Itoa(feet) }
+
+// parseFollow reads a "follow-N" entry part: N is a positive multiple of 5.
+func parseFollow(part string) (int, bool) {
+	n, err := strconv.Atoi(strings.TrimPrefix(part, followPrefix))
+	return n, err == nil && n >= 5 && n%5 == 0 && FollowEntry(n) == part
+}
 
 // PrimalKnowledgeSkills are the skills whose checks may use Strength while
 // the Barbarian rages.
@@ -47,9 +89,10 @@ var PrimalKnowledgeSkills = []string{"acrobatics", "intimidation", "perception",
 type ExtraDamage struct {
 	Dice   []int `json:"dice"`
 	Damage int   `json:"damage"`
-	// Effect is the chosen Brutal Strike effect, which is recorded but not
-	// yet applied.
-	Effect string `json:"effect,omitempty"`
+	// Effect is the chosen Brutal Strike effect. FollowFeet is the move
+	// toward a target Forceful Blow pushed.
+	Effect     string `json:"effect,omitempty"`
+	FollowFeet int    `json:"follow_feet,omitempty"`
 }
 
 // PrimalKnowledgeApplies reports a check that may use Strength in place of
@@ -78,8 +121,10 @@ func primalKnowledgeModifier(sheet *CharacterSheet, skill string) (Value, bool) 
 // BrutalStrikeReason names why this attack can't be a Brutal Strike, or "".
 // reckless says the player attacks recklessly this turn, and disadvantage
 // lists what gives the roll Disadvantage.
-func BrutalStrikeReason(sheet *CharacterSheet, reckless bool, disadvantage []string) string {
+func BrutalStrikeReason(sheet *CharacterSheet, effect string, reckless bool, disadvantage []string) string {
 	switch {
+	case HasFeature(sheet, FeatureBrutalStrike) && BrutalEffectReason(sheet, effect) != "":
+		return BrutalEffectReason(sheet, effect)
 	case !HasFeature(sheet, FeatureBrutalStrike):
 		return "Brutal Strike needs a Barbarian of level 9."
 	case !reckless:
@@ -107,6 +152,9 @@ func ApplyBrutalStrike(r *AttackReceipt, effect string, dice Dice) error {
 	extra.Effect = effect
 	r.BrutalStrike = extra
 	r.SourceIDs = append(r.SourceIDs, brutalStrikeSource)
+	if effect == BrutalStaggeringBlow || effect == BrutalSunderingBlow {
+		r.SourceIDs = append(r.SourceIDs, improvedBrutalStrikeSource)
+	}
 	return nil
 }
 

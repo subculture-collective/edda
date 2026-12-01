@@ -1,4 +1,4 @@
-# Barbarian Rage, rests and Indomitable Might (#427, #428, #434, #435, #437, #441, #444, #449, #450, #459, #462)
+# Barbarian Rage, rests and Indomitable Might (#427, #428, #434, #435, #437, #441, #444, #449, #450, #451, #452, #453, #454, #457, #459, #462)
 
 These run on the isolated [class feature fixtures](class-features.md): a level
 2, 7 or 18 Barbarian and a level 7 Monk. No player can reach them, and nothing
@@ -78,8 +78,37 @@ rest receipt records the change under `rage`. The Fighter, Bard, Cleric and Drui
 own uses and spell slots, listed under `recovered` ([class
 resources](class-resources.md)).
 
-Relentless Rage (#453) and Persistent Rage (#457) are not implemented: a
-Rage still ends on Incapacitated and needs extending each turn at level 18.
+## Relentless Rage (#453)
+
+From level 11 (the level 18 fixture), when damage drops the raging player to
+0 HP and does not kill it outright, Edda rolls a Constitution saving throw.
+The DC is 10, plus 5 for each earlier save since the last Short or Long Rest,
+whether that save succeeded or failed. On a success HP becomes twice the
+Barbarian level (36 at level 18): the player is not Unconscious and keeps
+raging. On a failure the drop to 0 HP stands. Edda always makes the save, since
+failing it changes nothing else. Massive damage, a Death Ward that already
+replaced the drop, and damage taken at 0 HP offer no save.
+
+The count is saved as `stats.srd521.features.relentless_uses`, and either rest
+resets it; the rest receipt records the DC change under `relentless_rage_dc`.
+The 0 HP receipt records the save under `relentless_rage`, and a success has
+the event `relentless-rage`. The save, the count and the HP save in the same
+transaction as the damage.
+
+## Persistent Rage (#457)
+
+From level 15 (the level 18 fixture):
+
+- **Duration.** A Rage lasts 10 minutes (100 rounds) without being extended,
+  and `combat-rage` refuses to extend it. It ends early only on the
+  Unconscious condition. Heavy armor would also end it, but the fixture wears
+  none.
+- **Initiative.** Starting an encounter with the entry `persistent-rage`
+  regains every spent Rage use as Initiative is rolled. It needs at least one
+  spent use and works once per Long Rest; `stats.srd521.features.persistent_rage_used`
+  records the use and a Long Rest clears it (`persistent_rage_restored` on the
+  rest receipt). The encounter start receipt records the change under `rage`.
+  Without the entry the start regains nothing.
 
 Rage imposes no casting or Concentration limit (#436): no fixture that can Rage
 can cast. Rage exists only inside an encounter: the fixtures have no turns
@@ -122,10 +151,24 @@ player may make one Strength attack roll a Brutal Strike. The Unarmed Strike
 entry adds `+brutal-forceful-blow` or `+brutal-hamstring-blow`, as in
 `damage-reckless+brutal-hamstring-blow`. The roll forgoes every Advantage and is
 refused if it would have Disadvantage. A hit deals an extra 1d10 of the
-strike's damage type (2d10 on a Critical Hit) and records the chosen effect. A
-miss deals nothing. Edda does not yet apply either effect: Forceful Blow (#451)
-and Hamstring Blow (#452) are later items. The attack receipt records the dice
-under `brutal_strike`.
+strike's damage type (2d10 on a Critical Hit) and applies the chosen effect. A
+miss deals nothing and applies nothing. The attack receipt records the dice and
+effect under `brutal_strike`.
+
+- **Forceful Blow (#451).** The target is pushed 15 feet straight away. The
+  entry may end with `+follow-N`: the player then moves N feet straight toward
+  the target, up to half its Speed, without provoking Opportunity Attacks and
+  without spending the turn's movement. The push and the follow need a clear
+  declared path (line of sight and no cover); otherwise the preview refuses the
+  entry. Each moves all the way or not at all.
+- **Hamstring Blow (#452).** The target's Speed drops by 15 feet until the
+  start of the player's next turn, saved on its encounter actor as
+  `hamstrung_by`. A second Hamstring Blow replaces the first, so the reduction
+  never exceeds 15 feet. A Ray of Frost's slow is a separate effect and still
+  applies.
+- **Staggering Blow and Sundering Blow (#454).** From level 13 (the level 18
+  fixture) these two join the choice; a strike still chooses one effect. Edda
+  records them with the damage but does not apply them yet (#455, #456).
 
 ## Frenzy (#462)
 
@@ -151,7 +194,9 @@ escapes, which all roll through `srd521.ResolveCheck`.
 - **Web.** The action menu's "Class features" group offers Rage, Rage with each
   Instinctive Pounce distance, the Short Rest with each Hit Die count and the
   Long Rest entries. The encounter turns group offers the reckless Unarmed
-  Strike, each Brutal Strike choice and the Primal Knowledge escape. The
+  Strike, each Brutal Strike choice (with Forceful Blow follows) and the
+  Primal Knowledge escape; the class features group offers the Persistent Rage
+  encounter start. The
   encounter summary shows the active Rage, why the last one ended
   and a Reckless Attack. Check receipts show Indomitable Might; rest receipts
   list the rolled Hit Dice and recovered Rage uses; attack receipts show Rage
@@ -173,6 +218,11 @@ escapes, which all roll through `srd521.ResolveCheck`.
 - `internal/handlers/barbarian_wave2_integration_test.go` (PostgreSQL): the
   Long Rest with rollback, races and replay; a reckless, raging Unarmed Strike
   and a wolf's halved bite; Instinctive Pounce.
+- `internal/rules/srd521/barbarian_wave4_test.go`, `internal/combat/barbarian_wave4_test.go`
+  and `internal/handlers/barbarian_fighter_wave4_integration_test.go`
+  (PostgreSQL): Relentless Rage's DC and both outcomes, rest resets, Persistent
+  Rage's duration, ending and Initiative recovery, the Brutal Strike effects,
+  their entries and blocked paths, with rollback, races and replay.
 - `internal/rules/srd521/barbarian_strikes_test.go`: Primal Knowledge
   pairings, Brutal Strike timing, dice and effects, and Frenzy's conditions and
   dice; `barbarian_monk_wave3_integration_test.go` (PostgreSQL): a raging,
@@ -190,6 +240,7 @@ escapes, which all roll through `srd521.ResolveCheck`.
 This adapts the pinned SRD 5.2.1 (PDF pp. 28-30, 185 and 187; SHA-256
 `8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87`). Rolling
 Hit Dice until HP is full, Rage only inside encounters, declared Long Rest
-interruptions, Reckless Attack as an Unarmed Strike option and automatic
-Indomitable Might are Edda adaptations. See [the source pin, attribution and
+interruptions, Reckless Attack as an Unarmed Strike option, automatic
+Indomitable Might and Relentless Rage, and choosing Persistent Rage's recovery
+when starting the encounter are Edda adaptations. See [the source pin, attribution and
 exclusions](srd-5.2.1-conformance.md).

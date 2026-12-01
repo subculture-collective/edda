@@ -223,7 +223,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	switch intent.Kind {
 	case combat.EncounterStart, combat.EncounterReact:
 		base.Kind = srd521.MartialAttack
-		if intent.Kind == combat.EncounterStart && intent.EntryID == "" {
+		if intent.Kind == combat.EncounterStart && (intent.EntryID == "" || intent.EntryID == srd521.PersistentRageEntry) {
 			// A character with no supported attack starts without a weapon.
 			if sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil && (sheet.Spellcasting != nil || srd521.IsBarbarianFixture(sheet) || srd521.IsClassFeatureFixture(sheet)) {
 				base = ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "wisdom"}
@@ -612,6 +612,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 		p.Costs = []ActionCost{}
 		p.CostStatus = "encounter"
+		if reason := initiativeRecoveryNotes(pc, intent.EntryID, p); reason != "" {
+			return unavailable(reason)
+		}
 		forecastInitiative(p, pc)
 		forecastCarriedEmanation(p, pc.Stats, result.Targets, result.Clock)
 		return result, nil
@@ -1040,4 +1043,40 @@ func forecastInitiative(p *ActionPreview, pc domain.PlayerCharacter) {
 	}
 	p.Options = append(p.Options, "Initiative: Advantage from Feral Instinct. You roll two d20s once and keep the higher.")
 	p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/barbarian/feral-instinct")
+}
+
+// initiativeRecoveryNotes says what rolling Initiative gives back: Persistent
+// Rage's Rage uses when the start entry chooses it, and Archdruid's Wild Shape
+// use when none remains. It returns why a chosen recovery is unavailable.
+func initiativeRecoveryNotes(pc domain.PlayerCharacter, entry string, p *ActionPreview) string {
+	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	if err != nil || json.Unmarshal(pc.Stats, &envelope) != nil {
+		if entry == srd521.PersistentRageEntry {
+			return "Persistent Rage needs a Barbarian of level 15."
+		}
+		return ""
+	}
+	if entry == srd521.PersistentRageEntry {
+		if reason := srd521.PersistentRageReason(&envelope.Build, sheet); reason != "" {
+			return reason
+		}
+		current, maximum := srd521.RageUses(sheet)
+		p.Options = append(p.Options, fmt.Sprintf("Persistent Rage: as you roll Initiative, regain all spent Rage uses (%d to %d). You can't do this again until you finish a Long Rest.", current, maximum))
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/barbarian/persistent-rage")
+	} else if srd521.PersistentRageReason(&envelope.Build, sheet) == "" {
+		p.Options = append(p.Options, "Persistent Rage is not chosen: start with its entry to regain all spent Rage uses as you roll Initiative.")
+	}
+	preview := envelope.Build
+	if features := envelope.Build.Features; features != nil {
+		copied := *features
+		preview.Features = &copied
+	}
+	if change := srd521.ApplyArchdruid(&preview, sheet); change != nil {
+		p.Options = append(p.Options, "Archdruid: you have no Wild Shape use left, so rolling Initiative regains one.")
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/druid/archdruid")
+	}
+	return ""
 }

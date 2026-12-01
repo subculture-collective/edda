@@ -56,6 +56,11 @@ type FeatureFixture struct {
 	InspirationSpent int   `json:"inspiration_spent,omitempty"`
 	WildShapeSpent   int   `json:"wild_shape_spent,omitempty"`
 	SlotsSpent       []int `json:"slots_spent,omitempty"`
+	// RelentlessUses counts Relentless Rage saving throws since the last
+	// rest; each raises the next DC by 5. PersistentRageUsed says Persistent
+	// Rage regained Rage uses since the last Long Rest.
+	RelentlessUses     int  `json:"relentless_uses,omitempty"`
+	PersistentRageUsed bool `json:"persistent_rage_used,omitempty"`
 }
 
 type fixtureFeature struct{ id, label, source string }
@@ -76,13 +81,16 @@ var (
 	pounce        = fixtureFeature{FeatureInstinctivePounce, "Instinctive Pounce", "barbarian/instinctive-pounce"}
 	primal        = fixtureFeature{FeaturePrimalKnowledge, "Primal Knowledge", "barbarian/primal-knowledge"}
 	brutal        = fixtureFeature{FeatureBrutalStrike, "Brutal Strike", "barbarian/brutal-strike"}
+	relentless    = fixtureFeature{FeatureRelentlessRage, "Relentless Rage", "barbarian/relentless-rage"}
+	improved      = fixtureFeature{FeatureImprovedBrutalStrike, "Improved Brutal Strike", "barbarian/improved-brutal-strike"}
+	persistent    = fixtureFeature{FeaturePersistentRage, "Persistent Rage", "barbarian/persistent-rage"}
 )
 
 var featureFixtureLevels = map[string]map[int]featureFixtureLevel{
 	"barbarian": {
 		2:  {12, 7, 2, 300, 900, []string{"strength", "constitution"}, []fixtureFeature{rage, dangerSense, reckless}},
 		7:  {12, 7, 3, 23000, 34000, []string{"strength", "constitution"}, []fixtureFeature{rage, dangerSense, reckless, primal, feralInstinct, pounce}},
-		18: {12, 7, 6, 265000, 305000, []string{"strength", "constitution"}, []fixtureFeature{rage, dangerSense, reckless, primal, feralInstinct, pounce, brutal, indomitable}},
+		18: {12, 7, 6, 265000, 305000, []string{"strength", "constitution"}, []fixtureFeature{rage, dangerSense, reckless, primal, feralInstinct, pounce, brutal, relentless, improved, persistent, indomitable}},
 	},
 	"monk": {
 		7: {8, 5, 3, 23000, 34000, []string{"strength", "dexterity"}, []fixtureFeature{evasion}},
@@ -128,6 +136,7 @@ func classCapabilities(class string, level int) []fixtureFeature {
 		add(1, FeatureSecondWind, "Second Wind", secondWindSource)
 		add(2, ActionSurge, "Action Surge", actionSurgeSource)
 		add(5, FeatureExtraAttack, "Extra Attack", extraAttackFighterSrc)
+		add(5, FeatureTacticalShift, "Tactical Shift", tacticalShiftSource)
 		add(9, FeatureIndomitable, "Indomitable", indomitableSource)
 	case "bard":
 		add(1, FeatureBardicInspiration, "Bardic Inspiration (give a die; Bonus Action)", bardicInspirationSource)
@@ -135,6 +144,7 @@ func classCapabilities(class string, level int) []fixtureFeature {
 		add(superiorInspirationLevel, FeatureSuperiorInspiration, "Superior Inspiration (Initiative regains uses)", superiorInspirationSource)
 	case "druid":
 		add(2, FeatureWildShape, "Wild Shape (capacity and recovery only)", wildShapeSource)
+		add(20, FeatureArchdruid, "Archdruid (Evergreen Wild Shape)", archdruidSource)
 	}
 	return out
 }
@@ -178,7 +188,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	constitution := sheet.Abilities["constitution"].Modifier.Value
 	sheet.MaxHP = derived(term(label+" first-level Hit Die", table.hitDie, b.Class+"/core-traits"), term("constitution", constitution, "character/hit-points"), term(fmt.Sprintf("Levels 2 to %d (fixed %d + Constitution each)", level, table.fixedHP), (level-1)*max(1, table.fixedHP+constitution), "character/level-advancement"))
 	rages := rageUses[b.Class][level]
-	if maxHP != sheet.MaxHP.Value || hp < 0 || hp > maxHP || xp < table.xp || b.HitDice < 0 || b.HitDice > level || f.RageSpent < 0 || f.RageSpent > rages {
+	if maxHP != sheet.MaxHP.Value || hp < 0 || hp > maxHP || xp < table.xp || b.HitDice < 0 || b.HitDice > level || f.RageSpent < 0 || f.RageSpent > rages || f.RelentlessUses < 0 || f.RelentlessUses > 0 && (b.Class != "barbarian" || level < 11) || f.PersistentRageUsed && (b.Class != "barbarian" || level < 15) {
 		return nil, fmt.Errorf("invalid class feature fixture vitals or resources")
 	}
 	sheet.HP = derived(term("Current hit points", hp, "character/hit-points"))

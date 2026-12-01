@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
@@ -151,11 +152,18 @@ func applyPlayerDamage(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.
 			return nil, err
 		}
 	}
+	if zero != nil && zero.Event == srd521.ZeroHPDropped && encounter.RageOf(actorID) != nil {
+		if after, zero, err = relentlessRage(ctx, tx, campaignID, actorID, stats, encounter, zero, dice); err != nil {
+			return nil, err
+		}
+	}
 	if _, err := tx.Exec(ctx, `UPDATE player_characters SET hp=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, after, actorID, campaignID); err != nil {
 		return nil, err
 	}
 	result := &playerDamage{HPBefore: hp, HP: after, Taken: damage, Resistance: resisted, ZeroHP: zero}
-	if result.Concentration, err = applyConcentrationEvents(ctx, tx, campaignID, actorID, hp, []srd521.ConcentrationEvent{{Kind: srd521.ConcentrationDamageSource, SourceID: source, Damage: damage, HPAfter: after}}, encounter, dice); err != nil {
+	// Relentless Rage can leave more HP than the damage started from; the
+	// damage event still never raises HP.
+	if result.Concentration, err = applyConcentrationEvents(ctx, tx, campaignID, actorID, hp, []srd521.ConcentrationEvent{{Kind: srd521.ConcentrationDamageSource, SourceID: source, Damage: damage, HPAfter: min(after, hp)}}, encounter, dice); err != nil {
 		return nil, err
 	}
 	if zero != nil {
@@ -200,6 +208,49 @@ func applyPlayerDamage(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.
 		result.Resistance = srd521.WithShared(result.Resistance, note, damage)
 	}
 	return result, nil
+}
+
+// relentlessRage offers a raging Barbarian of level 11 that dropped to 0 HP
+// without dying outright its Constitution save. Edda always makes it. The save
+// is counted whatever its outcome; a success replaces the drop with twice the
+// Barbarian level in HP, and a failure leaves the drop as it was. It returns
+// the HP and 0 HP receipt to apply.
+func relentlessRage(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, stats []byte, encounter *combat.Encounter, zero *srd521.ZeroHPReceipt, dice srd521.Dice) (int, *srd521.ZeroHPReceipt, error) {
+	sheet, err := playerSheet(ctx, tx, campaignID, actorID)
+	if err != nil {
+		return 0, nil, err
+	}
+	if !srd521.HasFeature(sheet, srd521.FeatureRelentlessRage) {
+		return 0, zero, nil
+	}
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	if err := json.Unmarshal(stats, &envelope); err != nil {
+		return 0, nil, err
+	}
+	var conditions srd521.Conditions
+	for _, a := range encounter.Actors {
+		if a.ID == actorID {
+			conditions = a.Conditions
+		}
+	}
+	r, err := srd521.ResolveRelentlessRage(sheet, envelope.Build.Features.RelentlessUses, conditions, dice)
+	if err != nil {
+		return 0, nil, err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,relentless_uses}',to_jsonb($1::int)),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, r.UsesAfter, actorID, campaignID); err != nil {
+		return 0, nil, err
+	}
+	if r.Success {
+		out := srd521.RelentlessDrop(zero, r)
+		out.Relentless = r
+		return r.HPAfter, out, nil
+	}
+	out := *zero
+	out.Relentless = r
+	out.Reason = fmt.Sprintf("Relentless Rage: Constitution save %d against DC %d fails. ", r.Check.Total, r.DC) + zero.Reason
+	return 0, &out, nil
 }
 
 // rollDeathSave rolls the player's Death Saving Throw, or outside an active

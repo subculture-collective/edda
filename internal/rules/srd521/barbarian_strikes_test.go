@@ -53,7 +53,7 @@ func TestBrutalStrike(t *testing.T) {
 		disadvantage []string
 		want         string
 	}{"ok": {true, nil, ""}, "not reckless": {false, nil, "Reckless"}, "disadvantage": {true, []string{"Prone"}, "Disadvantage"}} {
-		if got := BrutalStrikeReason(sheet, tc.reckless, tc.disadvantage); (got == "") != (tc.want == "") {
+		if got := BrutalStrikeReason(sheet, BrutalForcefulBlow, tc.reckless, tc.disadvantage); (got == "") != (tc.want == "") {
 			t.Errorf("%s: %q", name, got)
 		}
 	}
@@ -75,8 +75,8 @@ func TestBrutalStrike(t *testing.T) {
 	if err := ApplyBrutalStrike(miss, BrutalForcefulBlow, &zeroFaces{}); err != nil || miss.BrutalStrike != nil || miss.Damage != 0 {
 		t.Fatalf("miss: %+v %v", miss, err)
 	}
-	if err := ApplyBrutalStrike(hit, "sundering-blow", &zeroFaces{1}); err == nil {
-		t.Fatal("level 13 effect accepted")
+	if err := ApplyBrutalStrike(hit, "unknown-blow", &zeroFaces{1}); err == nil {
+		t.Fatal("unknown effect accepted")
 	}
 	// A level 7 Barbarian can't resolve a Brutal Strike entry.
 	if _, err := ResolveUnarmedStrike(newFeatureBuild(t, "barbarian7").sheet(), 15, IncomingAttack{}, "damage+brutal-forceful-blow", &zeroFaces{10}); err == nil {
