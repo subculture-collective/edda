@@ -216,6 +216,10 @@ type DeflectReceipt struct {
 	DamageBefore int      `json:"damage_before"`
 	DamageAfter  int      `json:"damage_after"`
 	SourceIDs    []string `json:"source_ids"`
+	// Redirect and Focus are set when the Monk chose to redirect a hit that
+	// the reduction took to 0.
+	Redirect *RedirectReceipt `json:"redirect,omitempty"`
+	Focus    *FocusSpend      `json:"focus,omitempty"`
 }
 
 // CanDeflect reports a hit that Deflect Attacks can answer: the character has

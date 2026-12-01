@@ -1,4 +1,4 @@
-# Unarmed Strike and the first Monk features (#779, #789, #794, #796, #800, #801, #786, #787, #788, #790, #803, #809, #818)
+# Unarmed Strike and the first Monk features (#779, #789, #794, #796, #800, #801, #786, #787, #788, #790, #803, #809, #818, #791, #795, #797, #802, #812, #814, #820)
 
 SRD 5.2.1 PDF pp. 49–52 (Monk) and Rules Glossary p. 190 (Unarmed Strike);
 adapted, see [SRD 5.2.1 conformance](srd-5.2.1-conformance.md).
@@ -70,6 +70,12 @@ Disciplined Survivor or ability score improvements.
 | Extra Attack | 5 | one Attack action makes two attacks on the Monk's own turn |
 | Empowered Strikes | 6 | see below |
 | Self-Restoration | 10 | see below |
+| Flurry of Blows | 2 | see Focus choices below |
+| Uncanny Metabolism | 2 | see Focus choices below |
+| Stunning Strike | 5 | see Focus choices below |
+| Disciplined Survivor | 14 | the Focus reroll only; no saving throw proficiencies are added |
+| Superior Defense | 18 | see Focus choices below |
+| Quivering Palm | 17, Open Hand | see Focus choices below |
 
 With a Shield or chain mail, both Unarmored features are withheld. The Monk has
 no Shield training, so a Shield adds nothing to Armor Class. Chain mail also
@@ -88,7 +94,7 @@ Resistance. `combat-decline-reaction` costs nothing. Either one then resumes the
 rest of the NPC's action, such as a Brown Bear's second attack. On-hit effects
 such as Prone apply with the hit. Every supported NPC attack deals one damage
 type, so a mix such as Fire and Slashing can't occur yet. Redirecting a hit that
-was reduced to 0 (#797) is not implemented.
+the reduction took to 0 is described under Focus choices.
 
 ## Martial Arts (#786)
 
@@ -131,9 +137,65 @@ armor, no Shield and no equipped weapon.
 
 From Monk level 2 the sheet lists Focus Points equal to the Monk level and a
 Focus save DC of 8 + Wisdom + Proficiency Bonus (`focus_save_dc`). A level 1
-Monk has neither. Expended points are saved as `monk.focus_spent`; nothing
-spends them yet, since Flurry of Blows, Patient Defense and Step of the Wind
-(#791–#793) are later items. A completed Short or Long Rest restores them all.
+Monk has neither. Expended points are saved as `monk.focus_spent`. The choices below spend them;
+Patient Defense and Step of the Wind (#792, #793) are later items. A completed
+Short or Long Rest restores them all.
+
+## Focus choices (#791, #795, #797, #802, #812, #814, #820)
+
+Each choice is previewed first. A preview rolls nothing and writes nothing.
+Confirming spends the Focus in one guarded write with the dice, the effect and
+the history entry, so a stale or raced confirmation changes nothing. A choice
+whose Focus depends on a roll that isn't known yet (a hit, a reduction to 0, a
+failed save) is made before the dice, and the preview says when Focus is spent.
+Every choice here is for the isolated Monk only.
+
+- **Flurry of Blows** (level 2, `+flurry` on an Unarmed Strike that makes an
+  attack roll, such as `martial-arts+dex+flurry`): the Bonus Action and 1 Focus
+  Point make two Unarmed Strikes with that choice against the one target, each
+  its own attack roll. No Attack action is needed, and a second Bonus Action
+  that turn is refused. If the first strike leaves the target at 0 HP the second
+  isn't made, and the Focus stays spent. Grapple and Shove can't be made this
+  way. `+bonus` and `+flurry` don't combine.
+- **Stunning Strike** (level 5, `+stun`): once per turn, the first hit of the
+  action spends 1 Focus Point; a miss spends nothing. The target needs a pinned
+  stat block, which gives its Constitution save. It saves against the Focus save
+  DC. A failure applies Stunned (source `monk/stunning-strike`) until the start
+  of the Monk's next turn. A success halves its Speed and gives the next attack
+  roll against it Advantage, both until the start of the Monk's next turn. Only
+  an Unarmed Strike can carry it: no player attack uses a Monk weapon yet. In a
+  Flurry it applies to the first hit, and the second strike then benefits from
+  the Stunned condition or the Advantage.
+- **Uncanny Metabolism** (level 2, `combat-start` with `entry_id`
+  `uncanny-metabolism`): as Initiative is rolled, regain every expended Focus
+  Point and heal the Monk level plus one Martial Arts die, up to the maximum. It
+  is saved as `monk.metabolism_spent`, shown as a 1-use resource, and a completed
+  Long Rest restores it. Its die is rolled after both Initiative dice.
+- **Deflect Attacks redirect** (level 3, `combat-deflect` with `entry_id`
+  `redirect`): if the Deflect reduction takes the hit to 0, 1 Focus Point is
+  spent. The attacker must be in view with no Total Cover: within 5 feet for a
+  melee attack, within 60 feet for a ranged one (an NPC attacks in melee at 5
+  feet or less and at range beyond that). It needs a pinned stat block for its
+  Dexterity save. The Monk rolls two Martial Arts dice plus its Dexterity
+  modifier, then the attacker saves against the Focus save DC; a failure takes
+  that damage in the attack's type, after its Resistance. If the damage stays
+  above 0, nothing is redirected and no Focus is spent.
+- **Disciplined Survivor** (level 14, entry suffix `:survivor` on the declared
+  saving throw, like Indomitable): if the save fails with a known DC, 1 Focus
+  Point buys a new roll that stands even if it is worse. A success or an
+  automatic failure spends nothing. Only the reroll is implemented: the
+  fixture's saving throw proficiencies don't change.
+- **Superior Defense** (level 18, `combat-superior-defense`): at the start of
+  the Monk's own turn, before any action, Bonus Action or movement, 3 Focus
+  Points give Resistance to every damage type except Force for 10 rounds, or
+  until the Monk is Incapacitated. It ends as the Monk's turn in the tenth later
+  round starts. It is not chosen again while it lasts.
+- **Quivering Palm** (level 17, Warrior of the Open Hand, `+palm`): a hit with an
+  Unarmed Strike spends 4 Focus Points and saves vibrations in that creature for
+  one day per Monk level (`monk.quivering_palm`, shown on the sheet). Only one
+  creature at a time. `combat-end-quivering-palm` ends them with no action and no
+  damage; it is offered on the Monk's own encounter turn only. The later
+  effects of the vibrations (#821 and after) are not implemented.
 
 The isolated Monk now takes the class feature fixtures' [Short and Long
 Rests](barbarian-rage-and-rest.md), with d8 Hit Dice, and saves its last Long
@@ -174,8 +236,8 @@ exemption must neither remove Exhaustion nor stop another cause of it.
 ## Web and TUI
 
 The web action menu offers the four Unarmed Strike choices, Martial Arts and
-Force choices the sheet has with their Dexterity and Bonus Action variants,
-Wholeness of Body, the rests, Slow Fall, Self-Restoration entries of End turn
+Force choices the sheet has with their Dexterity and Bonus Action variants, the
+Focus choices the Monk has, Wholeness of Body, the rests, Slow Fall, Self-Restoration entries of End turn
 and, for a waiting hit, Deflect Attacks or decline. The rules sheet shows Focus
 Points and the Focus save DC. The TUI has no encounter actions, so only Slow
 Fall is playable there: `/fall slow-fall`, then `/confirm-fall`. Its Character
@@ -183,6 +245,9 @@ tab lists Focus Points, the Focus save DC and Wholeness of Body uses.
 
 ## Not covered
 
+- The Focus choices have no TUI controls, no browser (Playwright) specs and no
+  reconnect fixtures yet; the web client and its unit tests cover them.
+- A Quivering Palm can't be ended outside an encounter, or off the Monk's turn.
 - Acrobatic Movement (#805): Edda has no vertical surfaces, liquids, climbing or
   swimming in its movement model.
 - Releasing a grapple, an NPC choosing to escape one, and encounters with more

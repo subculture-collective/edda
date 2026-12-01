@@ -3,6 +3,7 @@
 package handlers_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -10,9 +11,11 @@ import (
 	"testing"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 // wolfFoe makes the foe a Wolf at 5 feet: AC 12, Constitution save +1,
@@ -186,4 +189,228 @@ func TestIntegrationUncannyMetabolismAtInitiative(t *testing.T) {
 	if g.hp() != 38 {
 		t.Fatalf("healing is bounded by the maximum: %d", g.hp())
 	}
+}
+
+func TestIntegrationDeflectRedirect(t *testing.T) {
+	deflect := game.ActionIntent{Kind: combat.EncounterDeflect, EntryID: srd521.RedirectEntry}
+	// Level 5: Dexterity 16 (+3), Focus save DC 13, Martial Arts d8.
+	f := monkFocusTable(t, 5)
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 15, 6)
+	hp, wolf := f.hp(), f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target)
+
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(deflect)
+	options := strings.Join(p.Options, " ")
+	if !p.Available || !strings.Contains(options, "only if the reduction takes the damage to 0") || !strings.Contains(options, "DC 13") || len(p.Costs) != 1 || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	request := f.request(p, uuid.Nil)
+	// d10 1 reduces 8 to 0; two d8 3 and 4 plus Dexterity 3; the wolf's
+	// Dexterity save d20 5 + 2 fails against DC 13.
+	faces := []int{1, 3, 4, 5}
+	f.rollsBack(request, faces, actionStages[1:]...)
+	request, result := f.races(request, faces...)
+	got := receiptAs[srd521.DeflectReceipt](t, result)
+	if got.DamageAfter != 0 || got.Redirect == nil || got.Redirect.Damage != 10 || got.Redirect.Taken != 10 || got.Redirect.DamageType != "piercing" || got.Redirect.Save.Outcome != "failure" || got.Redirect.DC != 13 || got.Focus == nil || *got.Focus != (srd521.FocusSpend{Before: 5, After: 4}) {
+		t.Fatalf("redirect: %+v %+v", got.Redirect, got.Focus)
+	}
+	if f.hp() != hp || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != wolf-10 || f.monkField("focus_spent") != 1 {
+		t.Fatalf("hp %d wolf %d focus %d", f.hp(), f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target), f.monkField("focus_spent"))
+	}
+	f.replays(request, result)
+
+	// A saved Dexterity save takes no damage; the Focus Point is still spent.
+	// The Prone Monk gives the wolf Advantage: two d20s.
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 15, 10, 6)
+	saved := receiptAs[srd521.DeflectReceipt](t, f.act(combat.EncounterDeflect, srd521.RedirectEntry, uuid.Nil, 1, 1, 1, 15))
+	if saved.Redirect == nil || saved.Redirect.Save.Outcome != "success" || saved.Redirect.Taken != 0 || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != wolf-10 || f.monkField("focus_spent") != 2 {
+		t.Fatalf("saved: %+v", saved.Redirect)
+	}
+
+	// No Focus Point: unavailable. Plain Deflect Attacks never spends Focus.
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 15, 10, 6)
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,monk,focus_spent}','5') WHERE id=$1`, f.actor)
+	f.refused(deflect, "needs 1 Focus Point")
+	plain := receiptAs[srd521.DeflectReceipt](t, f.act(combat.EncounterDeflect, "", uuid.Nil, 1))
+	if plain.Redirect != nil || plain.Focus != nil || f.monkField("focus_spent") != 5 {
+		t.Fatalf("plain: %+v", plain)
+	}
+
+	// Level 3 (reduction 1d10 + 3 + 3, at least 7): a bite of 8 stays at 1, so
+	// nothing is redirected and no Focus Point is spent.
+	low := monkFocusTable(t, 3)
+	low.act(combat.EncounterStart, "", low.target, 18, 1)
+	low.act(combat.EncounterEndTurn, "", uuid.Nil, 15, 6)
+	kept := receiptAs[srd521.DeflectReceipt](t, low.act(combat.EncounterDeflect, srd521.RedirectEntry, uuid.Nil, 1))
+	if kept.DamageAfter != 1 || kept.Redirect != nil || low.monkField("focus_spent") != 0 {
+		t.Fatalf("kept: %+v", kept)
+	}
+}
+
+func TestIntegrationDisciplinedSurvivorRerollsAFailedSave(t *testing.T) {
+	// Level 14: Dexterity 16 (+3) and proficiency +5 make the save +8.
+	f := newMonkTable(t, 14, experienceFor(14))
+	const declaration = `{"id":"s1","ability":"dexterity","dc":15,"dc_known":true,"on_success":"half","damage_type":"fire","dice_count":2,"die_sides":6}`
+	survivor := game.ActionIntent{Kind: srd521.SaveDamageResolve, EntryID: "s1" + srd521.SurvivorEntry}
+	f.declare(declaration)
+	f.refused(game.ActionIntent{Kind: srd521.SaveDamageResolve, EntryID: "other" + srd521.SurvivorEntry}, "No declared effect")
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(survivor)
+	options := strings.Join(p.Options, " ")
+	if !p.Available || !strings.Contains(options, "Disciplined Survivor: if this save fails") || !strings.Contains(options, "must use the new roll, even if it is worse") || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	hp := f.hp()
+	request := f.request(p, uuid.Nil)
+	// 2d6 rolls 6 and 5; the save d20 4 + 8 = 12 fails; the reroll d20 3 + 8 = 11
+	// is worse and still stands.
+	faces := []int{6, 5, 4, 3}
+	f.rollsBack(request, faces, actionStages[1:]...)
+	request, result := f.races(request, faces...)
+	got := receiptAs[srd521.SaveDamageReceipt](t, result)
+	if got.Outcome != "failure" || got.Check.Total != 11 || got.Survivor == nil || got.Survivor.Original.Total != 12 || got.Survivor.FocusBefore != 14 || got.Survivor.FocusAfter != 13 || got.Damage != 11 || f.hp() != hp-11 || f.monkField("focus_spent") != 1 || f.declared() {
+		t.Fatalf("receipt: %+v %+v hp %d", got, got.Survivor, f.hp())
+	}
+	f.replays(request, result)
+
+	// A success spends nothing and rolls no second d20.
+	f.declare(declaration)
+	kept := receiptAs[srd521.SaveDamageReceipt](t, f.roll(f.request(f.previewIntent(survivor), uuid.Nil), 6, 5, 15))
+	if kept.Outcome != "success" || kept.Survivor != nil || f.monkField("focus_spent") != 1 {
+		t.Fatalf("success: %+v", kept)
+	}
+	// A save that fails without a roll, a hidden DC and no Focus Point spend nothing.
+	f.declare(`{"id":"s1","ability":"dexterity","dc":15,"dc_known":false,"on_success":"half","damage_type":"fire","dice_count":1,"die_sides":6}`)
+	f.refused(survivor, "hidden")
+	f.declare(declaration)
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,monk,focus_spent}','14') WHERE id=$1`, f.actor)
+	f.refused(survivor, "needs 1 Focus Point")
+	// An ability check never qualifies, and a level 13 Monk has none.
+	f.refused(game.ActionIntent{Kind: srd521.AbilityCheck, Ability: "strength", EntryID: srd521.SurvivorEntry}, "")
+	young := newMonkTable(t, 13, experienceFor(13))
+	young.declare(declaration)
+	young.refused(game.ActionIntent{Kind: srd521.SaveDamageResolve, EntryID: "s1" + srd521.SurvivorEntry}, "level 14")
+}
+
+func TestIntegrationSuperiorDefenseResistance(t *testing.T) {
+	ctx := context.Background()
+	superior := game.ActionIntent{Kind: combat.EncounterSuperior}
+	// Level 18: 18 Focus Points.
+	f := monkFocusTable(t, 18)
+	f.refused(superior, "No supported encounter is active")
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+
+	// It is chosen at the start of the turn, before any resource is spent.
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(superior)
+	if !p.Available || !slices.Contains(p.Costs, game.ActionCost{ResourceID: "monks-focus", Amount: 3}) || !strings.Contains(strings.Join(p.Options, " "), "except Force") || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	request := f.request(p, uuid.Nil)
+	f.rollsBack(request, nil, actionStages[1:]...)
+	request, result := f.races(request)
+	got := receiptAs[srd521.SuperiorDefenseReceipt](t, result)
+	if got.FocusBefore != 18 || got.FocusAfter != 15 || got.EndsRound != 11 || f.monkField("focus_spent") != 3 {
+		t.Fatalf("receipt: %+v", got)
+	}
+	f.replays(request, result)
+	if e := f.encounter(); !e.Budget.Action || !e.Budget.BonusAction || e.Budget.Acted || e.SuperiorOf(f.actor) == nil {
+		t.Fatalf("encounter: %+v", e.Budget)
+	}
+	f.refused(superior, "already active")
+
+	// The wolf's piercing bite of 8 is halved to 4 after the Monk declines to
+	// deflect it.
+	hp := f.hp()
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 15, 6)
+	declined := f.act(combat.EncounterDecline, "", uuid.Nil)
+	if f.hp() != hp-4 || !strings.Contains(declined.Narrative, "Resistance") {
+		t.Fatalf("hp %d (from %d): %s", f.hp(), hp, declined.Narrative)
+	}
+
+	// An Incapacitated Monk loses it: the next bite does all 8. A new turn
+	// can't start it again until the Monk acts again.
+	f.trusted(func(tx pgx.Tx, encounter *combat.Encounter) error {
+		_, err := engine.ApplyConditionInstance(ctx, tx, f.campaign, f.actor, encounter, srd521.ConditionInstance{ID: "stun", Condition: srd521.ConditionIncapacitated, Source: unarmedTestSource}, f.faces)
+		return err
+	})
+	if f.encounter().SuperiorOf(f.actor) != nil {
+		t.Fatal("Superior Defense outlived Incapacitated")
+	}
+	hp = f.hp()
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 15, 10, 6)
+	if f.hp() != hp-8 {
+		t.Fatalf("incapacitated hp %d (from %d)", f.hp(), hp)
+	}
+
+	// Acting first refuses it, as does too few Focus Points or too low a level.
+	g := monkFocusTable(t, 18)
+	g.act(combat.EncounterStart, "", g.target, 18, 1)
+	g.act(combat.EncounterMove, "", uuid.Nil)
+	g.refused(superior, "start of your turn")
+	h := monkFocusTable(t, 18)
+	h.act(combat.EncounterStart, "", h.target, 18, 1)
+	h.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,monk,focus_spent}','16') WHERE id=$1`, h.actor)
+	h.refused(superior, "needs 3 Focus Points")
+	low := monkFocusTable(t, 17)
+	low.act(combat.EncounterStart, "", low.target, 18, 1)
+	low.refused(superior, "level 18")
+}
+
+func TestIntegrationQuiveringPalmStartAndHarmlessEnding(t *testing.T) {
+	// Level 17 Open Hand: Martial Arts d12, Strength 12.
+	f := monkFocusTable(t, 17)
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,monk}',stats->'srd521'->'monk'||'{"subclass":"warrior-of-the-open-hand"}') WHERE id=$1`, f.actor)
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	hp := f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target)
+	now := f.campaignClock()
+
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(strike("martial-arts+palm"))
+	if !p.Available || !strings.Contains(strings.Join(p.Options, " "), "17 days") || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	// A miss spends nothing.
+	miss := receiptAs[srd521.UnarmedReceipt](t, f.roll(f.request(p, f.target), 2))
+	if miss.Palm != nil || f.monkField("focus_spent") != 0 {
+		t.Fatalf("miss: %+v", miss.Palm)
+	}
+	request := f.request(f.previewIntent(strike("martial-arts+palm")), f.target)
+	faces := []int{15, 5}
+	f.rollsBack(request, faces, actionStages[1:]...)
+	request, result := f.races(request, faces...)
+	hit := receiptAs[srd521.UnarmedReceipt](t, result)
+	if hit.Palm == nil || hit.Palm.Days != 17 || hit.Palm.ExpiresAt != now+17*86400 || hit.Focus == nil || *hit.Focus != (srd521.FocusSpend{Before: 17, After: 13}) || f.monkField("focus_spent") != 4 || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != hp-6 {
+		t.Fatalf("palm: %+v %+v", hit.Palm, hit.Focus)
+	}
+	f.replays(request, result)
+	if sheet := f.sheet(); sheet.QuiveringPalm == nil || sheet.QuiveringPalm.TargetID != f.target.String() || sheet.QuiveringPalm.ExpiresAt != now+17*86400 {
+		t.Fatalf("sheet: %+v", sheet.QuiveringPalm)
+	}
+	// One creature at a time.
+	f.refused(strike("martial-arts+palm"), "only one creature")
+
+	// Ending it takes no action, costs nothing and does no damage.
+	end := game.ActionIntent{Kind: combat.EncounterEndPalm}
+	ep := f.previewIntent(end)
+	if !ep.Available || len(ep.Costs) != 0 {
+		t.Fatalf("end preview: %+v", ep)
+	}
+	budget := f.encounter().Budget
+	ended := receiptAs[srd521.PalmReceipt](t, f.roll(f.request(ep, uuid.Nil)))
+	if !ended.Ended || f.sheet().QuiveringPalm != nil || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != hp-6 || f.encounter().Budget != budget || f.monkField("focus_spent") != 4 {
+		t.Fatalf("ended: %+v", ended)
+	}
+	f.refused(end, "No creature is under")
+	// It may start again, but a Warrior of the Open Hand of level 17 needs 4
+	// Focus Points and the subclass.
+	if p := f.previewIntent(strike("martial-arts+bonus+palm")); !p.Available {
+		t.Fatalf("again: %s", p.Reason)
+	}
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,monk,focus_spent}','14') WHERE id=$1`, f.actor)
+	f.refused(strike("martial-arts+bonus+palm"), "needs 4 Focus Points")
+	other := monkFocusTable(t, 17)
+	other.act(combat.EncounterStart, "", other.target, 18, 1)
+	other.refused(strike("martial-arts+palm"), "Warrior of the Open Hand")
 }

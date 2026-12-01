@@ -115,3 +115,86 @@ func resolveMetabolism(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 	encounter.SetHP(pc.ID, r.HPAfter)
 	return r, nil
 }
+
+// resolveRedirect redirects a hit that Deflect Attacks reduced to 0. It spends
+// 1 Focus Point, rolls two Martial Arts dice plus Dexterity as damage and the
+// attacker's Dexterity saving throw, and applies the damage to a failure. A
+// hit that is still above 0 spends nothing.
+func resolveRedirect(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, sheet *srd521.CharacterSheet, encounter *combat.Encounter, deflect *srd521.DeflectReceipt, attack *srd521.AttackReceipt, focus *focusLedger, dice srd521.Dice) (string, error) {
+	if deflect.DamageAfter > 0 {
+		return " The hit was not reduced to 0, so it is not redirected and no Focus Point is spent.", nil
+	}
+	if srd521.RedirectReason(sheet, encounter.FoeDistance()) != "" || !encounter.PlayerSeesFoe() {
+		return "", ErrActionRefresh
+	}
+	saves, err := game.MartialTarget{Bandit: encounter.Bandit, Beast: encounter.Beast}.PhysicalSaves()
+	if err != nil {
+		return "", ErrActionRefresh
+	}
+	var foe *combat.EncounterActor
+	for i := range encounter.Actors {
+		if !encounter.Actors[i].Player {
+			foe = &encounter.Actors[i]
+		}
+	}
+	bless, err := rollBlessCast(ctx, tx, campaignID, foe.ID, encounter)
+	if err != nil {
+		return "", err
+	}
+	if err := focus.spend(srd521.RedirectFocus); err != nil {
+		return "", err
+	}
+	r, err := srd521.ResolveRedirect(sheet, attack, saves["dexterity"], foe.Conditions, bless, dice)
+	if err != nil {
+		return "", err
+	}
+	deflect.Redirect, deflect.Focus = r, focus.spent()
+	deflect.SourceIDs = append(deflect.SourceIDs, r.SourceIDs...)
+	text := fmt.Sprintf(" Redirect (1 Focus Point): %s makes a Dexterity saving throw against DC %d", foe.Name, r.DC)
+	if r.Save.AutomaticFailure != "" {
+		text += " and fails without a roll: " + r.Save.AutomaticFailure + "."
+	} else if r.Save.Outcome == "failure" {
+		text += " and fails."
+	} else {
+		return text + " and succeeds. It takes no damage.", nil
+	}
+	hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, foe.ID, srd521.DamagePart{Type: r.DamageType, Amount: r.Damage}, encounter)
+	if err != nil {
+		return "", err
+	}
+	r.Taken, r.Resistance = taken, resisted
+	encounter.SetHP(foe.ID, hp)
+	return text + fmt.Sprintf(" It takes %d %s damage (2d%d %+d: %d + %d).%s", taken, r.DamageType, r.Sides, r.Dexterity, r.Dice[0], r.Dice[1], srd521.ResistanceNote(resisted)), nil
+}
+
+// resolveSuperior enters Superior Defense at the start of the Monk's turn: it
+// spends 3 Focus Points and saves the effect on the encounter. The turn's
+// resources stay untouched.
+func resolveSuperior(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, encounter *combat.Encounter) (*srd521.SuperiorDefenseReceipt, error) {
+	if encounter == nil || encounter.Status != "active" || encounter.Budget.Acted || encounter.SuperiorOf(pc.ID) != nil || srd521.SuperiorDefenseReason(sheet) != "" {
+		return nil, ErrActionRefresh
+	}
+	focus := newFocusLedger(ctx, tx, campaignID, pc.ID, sheet)
+	if err := focus.spend(srd521.SuperiorFocus); err != nil {
+		return nil, err
+	}
+	encounter.StartSuperior()
+	superior := encounter.SuperiorOf(pc.ID)
+	return &srd521.SuperiorDefenseReceipt{RulesVersion: "srd-5.2.1", Kind: srd521.FeatureSuperiorDefense, StartRound: superior.StartRound, EndsRound: superior.EndsRound, FocusBefore: focus.before, FocusAfter: focus.left, SourceIDs: []string{"srd-5.2.1:content/monk/superior-defense", "srd-5.2.1:content/rules-glossary/resistance"}}, nil
+}
+
+// endPalm ends the Open Hand Monk's Quivering Palm harmlessly, with no action.
+func endPalm(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, now int) (*srd521.PalmReceipt, error) {
+	palm := sheet.QuiveringPalm
+	if !palm.Live(now) || !srd521.HasFeature(sheet, srd521.FeatureQuiveringPalm) {
+		return nil, ErrActionRefresh
+	}
+	tag, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats #- '{srd521,monk,quivering_palm}',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND stats#>>'{srd521,monk,quivering_palm,target_id}'=$3`, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID), palm.TargetID)
+	if err != nil {
+		return nil, err
+	}
+	if tag.RowsAffected() != 1 {
+		return nil, ErrActionRefresh
+	}
+	return &srd521.PalmReceipt{Target: palm.Target, StartedAt: palm.StartedAt, ExpiresAt: palm.ExpiresAt, Ended: true, SourceIDs: []string{"srd-5.2.1:character/feature/monk/warrior-of-the-open-hand/quivering-palm"}}, nil
+}

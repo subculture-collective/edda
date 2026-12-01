@@ -85,3 +85,19 @@ func (e *Encounter) SuperiorOf(actor uuid.UUID) *srd521.SuperiorDefense {
 	}
 	return p.Superior
 }
+
+// PlayerSeesFoe reports whether the player can see the NPC: the declared line
+// of sight and cover allow it (Total Cover blocks it) and no condition stops it.
+func (e *Encounter) PlayerSeesFoe() bool {
+	player, npc := e.player(), e.npc()
+	seen, known := e.Sees(player.ID.String(), npc.ID.String())
+	return known && seen && srd521.CanSee(e.combatant(*player), e.combatant(*npc))
+}
+
+// FoeDistance is the declared distance to the NPC in feet, or -1 when unknown.
+func (e *Encounter) FoeDistance() int {
+	if e.Space == nil || e.Space.DistanceFeet == nil {
+		return -1
+	}
+	return *e.Space.DistanceFeet
+}

@@ -309,11 +309,11 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		}
 		e.Budget.Movement -= cost
 		e.Budget.Moved += 5
-	case EncounterEndTurn:
+	case EncounterEndTurn, EncounterSuperior, EncounterEndPalm:
 	default:
 		return fmt.Errorf("unsupported encounter action")
 	}
-	if kind != EncounterEndTurn {
+	if kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm {
 		e.Budget.Acted = true
 	}
 	e.EndGrapples()

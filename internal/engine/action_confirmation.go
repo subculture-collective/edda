@@ -212,7 +212,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				freedInstance = &held
 			}
 		} else {
-			spendErr = encounter.Spend(pc.ID, spendKind(request.Intent))
+			spendErr = encounter.Spend(pc.ID, game.SpendKind(request.Intent))
 		}
 		if spendErr != nil {
 			return nil, ErrActionRefresh
@@ -447,6 +447,20 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = healed, "srd_encounter", "Wholeness of Body"
 		narrative = fmt.Sprintf("Wholeness of Body with a Bonus Action: d%d rolled %d %+d (Wisdom), regaining %d HP (%d to %d). %d uses remain until a Long Rest.", healed.Sides, healed.Die, healed.Wisdom, healed.Healing, healed.HPBefore, healed.HPAfter, healed.UsesAfter)
+	} else if request.Intent.Kind == combat.EncounterSuperior {
+		superior, err := resolveSuperior(ctx, tx, campaignID, pc, sheet, encounter)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = superior, "srd_encounter", "Superior Defense"
+		narrative = fmt.Sprintf("Superior Defense: you spend 3 Focus Points (%d to %d) and have Resistance to every damage type except Force for 1 minute, until round %d, or until you are Incapacitated.", superior.FocusBefore, superior.FocusAfter, superior.EndsRound)
+	} else if request.Intent.Kind == combat.EncounterEndPalm {
+		ended, err := endPalm(ctx, tx, campaignID, pc, sheet, prepared.Clock)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = ended, "srd_encounter", "Quivering Palm"
+		narrative = fmt.Sprintf("You end the vibrations in %s. It takes no action and does no damage.", ended.Target)
 	} else if request.Intent.Kind == combat.EncounterRage {
 		rage, err := resolveRage(ctx, tx, campaignID, pc, sheet, encounter, request.ActionID, request.Intent.EntryID)
 		if err != nil {
@@ -611,6 +625,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		encounter.Reaction.Pending = nil
 		receipt, tool, label = deflect, "srd_encounter", "Deflect Attacks"
 		narrative = fmt.Sprintf("Deflect Attacks: d10 %d %+d (Dexterity) %+d (Monk level) = %d; the damage drops from %d to %d. One reaction spent.", deflect.Die, deflect.Dexterity, deflect.MonkLevel, deflect.Reduction, deflect.DamageBefore, deflect.DamageAfter)
+		if request.Intent.EntryID == srd521.RedirectEntry {
+			text, err := resolveRedirect(ctx, tx, campaignID, sheet, encounter, deflect, pendingHit.Attack, newFocusLedger(ctx, tx, campaignID, pc.ID, sheet), dice)
+			if err != nil {
+				return nil, err
+			}
+			narrative += text
+		}
 	} else if request.Intent.Kind == combat.EncounterCuttingWords {
 		if encounter == nil || !encounter.CuttingWordsPending() || encounter.SpendCuttingWords() != nil {
 			return nil, ErrActionRefresh

@@ -248,16 +248,6 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 	return r, nil
 }
 
-// spendKind is the encounter resource intent spends: a Martial Arts strike
-// with "+bonus", like a Flurry of Blows, spends the Bonus Action, not the
-// Attack action.
-func spendKind(intent game.ActionIntent) string {
-	if c, ok := srd521.ParseUnarmedEntry(intent.EntryID); intent.Kind == combat.EncounterUnarmed && ok && (c.Bonus || c.Flurry) {
-		return combat.EncounterBonusUnarmed
-	}
-	return intent.Kind
-}
-
 // applyBrutalEffect applies a hit's Brutal Strike effect: Forceful Blow pushes
 // the target 15 feet and may move the player toward it; Hamstring Blow takes 15
 // feet of its Speed until the player's next turn starts. The level 13 effects

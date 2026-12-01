@@ -444,7 +444,8 @@ func applyDeflect(pc domain.PlayerCharacter, result *StoredAction, encounter *co
 		return
 	}
 	attack := trigger.Deflect.Attack
-	if intent.EntryID != "" || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || attack == nil || encounter.Active().Player || encounter.Active().ID != trigger.TargetID {
+	redirect := intent.Kind == combat.EncounterDeflect && intent.EntryID == srd521.RedirectEntry
+	if intent.EntryID != "" && !redirect || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || attack == nil || encounter.Active().Player || encounter.Active().ID != trigger.TargetID {
 		refuse("This reaction trigger is unavailable.")
 		return
 	}
@@ -475,7 +476,37 @@ func applyDeflect(pc domain.PlayerCharacter, result *StoredAction, encounter *co
 		return
 	}
 	p.Costs = []ActionCost{{ResourceID: "reaction", Amount: 1}}
-	p.Options = []string{fmt.Sprintf("%s Deflect Attacks reduces it by 1d10 %+d (Dexterity) %+d (Monk level), before any Resistance. Redirecting a hit reduced to 0 is not implemented.", hit, sheet.Abilities["dexterity"].Modifier.Value, sheet.MonkLevel)}
+	p.Options = []string{fmt.Sprintf("%s Deflect Attacks reduces it by 1d10 %+d (Dexterity) %+d (Monk level), before any Resistance.", hit, sheet.Abilities["dexterity"].Modifier.Value, sheet.MonkLevel)}
+	if !redirect {
+		return
+	}
+	// The choice is made before the die: Focus is spent only if the reduction
+	// takes the damage to 0.
+	if reason := srd521.RedirectReason(sheet, encounter.FoeDistance()); reason != "" {
+		refuse(reason)
+		return
+	}
+	if !encounter.PlayerSeesFoe() {
+		refuse("You can't see the attacker, or it has Total Cover, so you can't redirect the hit.")
+		return
+	}
+	saves, err := MartialTarget{Bandit: encounter.Bandit, Beast: encounter.Beast}.PhysicalSaves()
+	if err != nil || saves == nil {
+		refuse("Clarify the attacker's saving throws before redirecting its hit.")
+		return
+	}
+	p.Options = append(p.Options, fmt.Sprintf("Redirect: only if the reduction takes the damage to 0, spend 1 Focus Point (you have %d). The attacker, %d feet away and in view, makes a Dexterity saving throw against DC %d. On a failure it takes two rolls of your Martial Arts die (1d%d) %+d (Dexterity) of the attack's damage type. If the damage stays above 0, no Focus is spent.", srd521.FocusLeft(sheet), encounter.FoeDistance(), sheet.FocusSaveDC.Value, srd521.MartialArtsDie(sheet.MonkLevel), sheet.Abilities["dexterity"].Modifier.Value))
+	p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:character/feature/monk/monks-focus")
+}
+
+// SpendKind is the encounter resource intent spends: a Martial Arts strike
+// with "+bonus", like a Flurry of Blows, spends the Bonus Action, not the
+// Attack action.
+func SpendKind(intent ActionIntent) string {
+	if c, ok := srd521.ParseUnarmedEntry(intent.EntryID); intent.Kind == combat.EncounterUnarmed && ok && (c.Bonus || c.Flurry) {
+		return combat.EncounterBonusUnarmed
+	}
+	return intent.Kind
 }
 
 // brutalEffectNote says what the chosen Brutal Strike effect does on a hit. A
