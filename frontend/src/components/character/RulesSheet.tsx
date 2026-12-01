@@ -116,6 +116,14 @@ export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialP
     {sheet.resources.map(resource => <p key={resource.id}>{resource.label}: {resource.current} / {resource.maximum}<small className="block break-all text-pewter">{resource.source_id}</small></p>)}
     {sheet.focus_save_dc && <dl><RuleValue label="Focus save DC" value={sheet.focus_save_dc} score /></dl>}
     {sheet.quivering_palm && <p>Quivering Palm: vibrations in {sheet.quivering_palm.target} until {formatCampaignSeconds(sheet.quivering_palm.expires_at)}. You can end them harmlessly with no action.</p>}
+    {sheet.spellbook && <section aria-label="Spellbook">
+      <h3 className="font-heading text-gold">Spellbook</h3>
+      <p>{sheet.spellbook.size} spellbook, {sheet.spellbook.weight_lb} lb, {sheet.spellbook.pages} pages{sheet.spellbook.appearance ? `; ${sheet.spellbook.appearance}` : ''}{sheet.spellbook.material ? `; ${sheet.spellbook.material}` : ''}. Only you or a creature that casts Identify on it can read it.</p>
+      <p>Cantrips: {sheet.spellbook.cantrips.join(', ')}</p>
+      <p>Book: {sheet.spellbook.book.join(', ')}</p>
+      <p>Prepared ({sheet.spellbook.prepared.length} of {sheet.spellbook.prepared_max}): {sheet.spellbook.prepared.join(', ') || 'none'}</p>
+      <p className="text-sm text-pewter">Casting these spells is not playable yet.</p>
+    </section>}
     <h3 className="font-heading text-gold">Capabilities</h3>
     {sheet.capabilities.map(capability => <p key={capability.id}>{capability.label} ({capability.id === 'tactical-mind' ? 'saved failed-check window only' : capability.playable ? 'supported' : 'read only'})<small className="block break-all text-pewter">{capability.source_id}</small></p>)}
     {receipts.length > 0 && <section aria-label="Check receipts" className="space-y-3">

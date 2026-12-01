@@ -70,7 +70,7 @@ func TestStartingEquipmentMatchesCatalogue(t *testing.T) {
 // prerequisite.
 func TestSubclassFeaturesMatchCatalogueLevels(t *testing.T) {
 	for _, subclass := range subclasses {
-		records := catalogueRecords(t, "character-"+map[string]string{"barbarian": "berserker", "bard": "college-of-lore", "cleric": "life-domain", "druid": "circle-of-the-land", "monk": "open-hand"}[subclass.Class]+".json")
+		records := catalogueRecords(t, "character-"+map[string]string{"barbarian": "berserker", "bard": "college-of-lore", "cleric": "life-domain", "druid": "circle-of-the-land", "monk": "open-hand", "sorcerer": "draconic", "wizard": "evoker"}[subclass.Class]+".json")
 		if _, ok := records[subclass.SourceID()]; !ok {
 			t.Fatalf("no catalogue subclass %s", subclass.SourceID())
 		}
@@ -133,7 +133,7 @@ func creationFixtureVitals(class string, level int) creationVitals {
 func TestCreationChoiceFixtureOffersOnlyItsOwnOpenChoice(t *testing.T) {
 	cases := map[int]map[string][]string{
 		1: {"barbarian": {"a", "b"}, "druid": {"a", "b"}, "ranger": {"a", "b"}, "sorcerer": {"a", "b"}, "wizard": {"a", "b"}},
-		3: {"barbarian": {"berserker"}, "bard": {"college-of-lore"}, "cleric": {"life-domain"}, "druid": {"circle-of-the-land"}, "monk": {"warrior-of-the-open-hand"}},
+		3: {"barbarian": {"berserker"}, "bard": {"college-of-lore"}, "cleric": {"life-domain"}, "druid": {"circle-of-the-land"}, "monk": {"warrior-of-the-open-hand"}, "sorcerer": {"draconic-sorcery"}, "wizard": {"evoker"}},
 	}
 	for level, classes := range cases {
 		for class, want := range classes {
@@ -230,6 +230,11 @@ func TestCreationChoiceFixtureRejectsUnsupportedBuilds(t *testing.T) {
 		"level 4":                   {"barbarian", 3, func(_ *Build, v *creationVitals) { v.level = 4 }},
 		"XP below the level":        {"barbarian", 3, func(_ *Build, v *creationVitals) { v.xp = 899 }},
 		"foreign saved subclass":    {"bard", 3, func(b *Build, _ *creationVitals) { b.CreationChoices.Subclass = "berserker" }},
+		"Draconic on a Wizard":      {"wizard", 3, func(b *Build, _ *creationVitals) { b.CreationChoices.Subclass = "draconic-sorcery" }},
+		"Evoker on a Sorcerer":      {"sorcerer", 3, func(b *Build, _ *creationVitals) { b.CreationChoices.Subclass = "evoker" }},
+		"an unknown Sorcerer path":  {"sorcerer", 3, func(b *Build, _ *creationVitals) { b.CreationChoices.Subclass = "wild-magic" }},
+		"Draconic before level 3":   {"sorcerer", 1, func(b *Build, _ *creationVitals) { b.CreationChoices.Subclass = "draconic-sorcery" }},
+		"Evoker at level 2":         {"wizard", 3, func(b *Build, v *creationVitals) { b.CreationChoices.Subclass = "evoker"; v.level = 2 }},
 		"later equipment":           {"druid", 3, func(b *Build, _ *creationVitals) { b.CreationChoices.EquipmentPackage = "a" }},
 		"unknown saved package":     {"wizard", 1, func(b *Build, _ *creationVitals) { b.CreationChoices.EquipmentPackage = "c" }},
 		"cleric equipment":          {"cleric", 1, func(*Build, *creationVitals) {}},

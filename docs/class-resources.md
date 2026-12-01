@@ -127,6 +127,12 @@ outcome the player is told.
 - It never applies to an ability check, an attack roll or a death saving throw.
 - The TUI's `/saving-throw` takes no choice, so this is web only.
 
+## Wizard and Sorcerer
+
+The same fixture also holds a Wizard or Sorcerer of any level, with the full
+caster slot table recovered by a Long Rest. See [Wizard and
+Sorcerer](wizard-and-sorcerer.md).
+
 ## Not covered
 
 - Spending a held Bardic Inspiration die, which belongs to the recipient's own

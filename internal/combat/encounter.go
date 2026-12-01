@@ -39,6 +39,9 @@ const (
 	// EncounterEndPalm ends the Open Hand Monk's Quivering Palm harmlessly. It
 	// takes no action.
 	EncounterEndPalm = "combat-end-quivering-palm"
+	// EncounterInnateSorcery is the isolated Sorcerer's Innate Sorcery, a Bonus
+	// Action.
+	EncounterInnateSorcery = "combat-innate-sorcery"
 )
 
 // StunAdvantage is the label of the Advantage a successful Stunning Strike
@@ -253,7 +256,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterDodge {
 			e.Active().Dodging = true
 		}
-	case srd521.ConsumableUse, srd521.BardicInspirationGive, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness:
+	case srd521.ConsumableUse, srd521.BardicInspirationGive, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterInnateSorcery:
 		if !e.Budget.BonusAction {
 			return fmt.Errorf("bonus action already spent")
 		}

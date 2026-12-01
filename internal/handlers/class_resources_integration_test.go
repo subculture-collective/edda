@@ -25,14 +25,29 @@ func newResourceTable(t *testing.T, class string, level, charisma int) *featureT
 	t.Helper()
 	f := &featureTable{spatialFixture: newSpatialFixture(t), faces: &fallFaces{}}
 	die, fixed := 8, 5
-	if class == "fighter" {
+	switch class {
+	case "fighter":
 		die, fixed = 10, 6
+	case "wizard", "sorcerer":
+		die, fixed = 6, 4
 	}
 	hp := die + 2 + (level-1)*(fixed+2)
+	features := map[string]any{"profile": srd521.FeatureFixtureProfile, "isolated_entitlement": true, "armor_class": 14}
+	if class == "wizard" {
+		// The table's cantrips and a book of level 1 spells.
+		cantrips := []string{"acid-splash", "chill-touch", "dancing-lights"}
+		if level >= 4 {
+			cantrips = append(cantrips, "fire-bolt")
+		}
+		if level >= 10 {
+			cantrips = append(cantrips, "light")
+		}
+		features["spellbook"] = map[string]any{"cantrips": cantrips, "book": []string{"magic-missile", "shield", "sleep"}, "prepared": []string{"magic-missile", "shield"}}
+	}
 	stats, err := json.Marshal(map[string]any{"srd521": map[string]any{
-		"class": class, "fighting_style": "", "skills": []string{"athletics"}, "armor": "none", "shield": false, "second_wind": 0, "hit_dice": level,
+		"class": class, "fighting_style": "", "skills": []string{"athletics", "arcana"}, "armor": "none", "shield": false, "second_wind": 0, "hit_dice": level,
 		"abilities": map[string]int{"strength": 16, "dexterity": 14, "constitution": 14, "intelligence": 10, "wisdom": 12, "charisma": charisma},
-		"features":  map[string]any{"profile": srd521.FeatureFixtureProfile, "isolated_entitlement": true, "armor_class": 14},
+		"features":  features,
 	}, "custom": map[string]int{"keep": 7}})
 	f.must(err)
 	f.exec(`UPDATE player_characters SET stats=$2::jsonb,hp=$3,max_hp=$3,level=$4,experience=$5 WHERE id=$1`, f.actor, string(stats), hp, level, classLevelXP[level])

@@ -242,6 +242,8 @@ func TestIntegrationSubclassChoice(t *testing.T) {
 		"bard":      {24, "college-of-lore", []string{"bonus-proficiencies", "cutting-words"}, "berserker"},
 		"cleric":    {24, "life-domain", []string{"disciple-of-life", "life-domain-spells", "preserve-life"}, "circle-of-the-land"},
 		"druid":     {24, "circle-of-the-land", []string{"circle-of-the-land-spells", "lands-aid"}, "college-of-lore"},
+		"sorcerer":  {20, "draconic-sorcery", []string{"draconic-resilience", "draconic-spells"}, "evoker"},
+		"wizard":    {20, "evoker", []string{"evocation-savant", "potent-cantrip"}, "draconic-sorcery"},
 	} {
 		c := newChoiceTable(t, class, 3, want.hp, 900)
 		for _, entry := range []string{"", "champion", want.foreign} {

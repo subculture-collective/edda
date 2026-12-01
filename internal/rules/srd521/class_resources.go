@@ -6,8 +6,8 @@ import (
 )
 
 // Class resources on the isolated class feature fixtures (SRD 5.2.1 PDF pp.
-// 31-32, 36-37, 41-42 and 47-49; adapted, see Attribution). A Fighter, Bard,
-// Cleric or Druid fixture of any level from 1 to 20 projects the uses and
+// 31-32, 36-37, 41-42, 47-49, 64-66 and 77-79; adapted, see Attribution). A
+// Fighter, Bard, Cleric, Druid, Wizard or Sorcerer fixture of any level from 1 to 20 projects the uses and
 // spell slots its class table gives, saves how many are spent, and recovers
 // them only through the completed rest's recharge event (RecoverClassResources).
 // They grant no creation, advancement or production eligibility.
@@ -95,7 +95,7 @@ func BardicInspirationDie(level int) int {
 	return 6
 }
 
-// FullCasterSlots returns the spell slots a Bard or Cleric of level has, by
+// FullCasterSlots returns the spell slots a Bard, Cleric, Wizard or Sorcerer of level has, by
 // slot level 1 to 9; absent levels are 0 (PDF pp. 32 and 36).
 func FullCasterSlots(level int) [9]int {
 	if level < 1 || level > 20 {
@@ -123,7 +123,7 @@ type classResource struct {
 }
 
 // classSlotClasses are the fixture classes with the full caster slot table.
-var classSlotClasses = []string{"bard", "cleric"}
+var classSlotClasses = []string{"bard", "cleric", "wizard", "sorcerer"}
 
 // classResources lists the use counters and spell slots the fixture's class
 // has at level. The spent counters point into f. A class without the table
@@ -148,12 +148,14 @@ func classResources(class string, level, charisma int, f *FeatureFixture) []clas
 		add(FeatureBardicInspiration, fmt.Sprintf("Bardic Inspiration (d%d)", BardicInspirationDie(level)), bardicInspirationSource, BardicInspirationUses(charisma), &f.InspirationSpent, short, recoversAll)
 	case "druid":
 		add(FeatureWildShape, "Wild Shape", wildShapeSource, WildShapeUses(level), &f.WildShapeSpent, recoversOne, recoversAll)
+	case "sorcerer":
+		// Long Rest regains every Sorcery Point and Innate Sorcery use; a Short
+		// Rest regains none.
+		add(ResourceSorceryPoints, "Sorcery Points", fontOfMagicSource, SorceryPoints(level), &f.SorceryPointsSpent, recoversNothing, recoversAll)
+		add(FeatureInnateSorcery, "Innate Sorcery", innateSorcerySource, InnateSorceryUses, &f.InnateSorcerySpent, recoversNothing, recoversAll)
 	}
 	if slices.Contains(classSlotClasses, class) {
-		source := clericSpellcastingSrc
-		if class == "bard" {
-			source = bardSpellcastingSource
-		}
+		source := map[string]string{"bard": bardSpellcastingSource, "cleric": clericSpellcastingSrc, "wizard": wizardSpellcastingSource, "sorcerer": sorcererSpellcastingSource}[class]
 		// Pad first: the pointers below must not move.
 		for len(f.SlotsSpent) < 9 {
 			f.SlotsSpent = append(f.SlotsSpent, 0)
@@ -188,7 +190,7 @@ func validateClassResources(class string, level, charisma int, f *FeatureFixture
 			return fmt.Errorf("invalid class feature fixture resources")
 		}
 	}
-	counters := []*int{&spent.SecondWindSpent, &spent.ActionSurgeSpent, &spent.IndomitableSpent, &spent.InspirationSpent, &spent.WildShapeSpent}
+	counters := []*int{&spent.SecondWindSpent, &spent.ActionSurgeSpent, &spent.IndomitableSpent, &spent.InspirationSpent, &spent.WildShapeSpent, &spent.SorceryPointsSpent, &spent.InnateSorcerySpent}
 	for i := range spent.SlotsSpent {
 		counters = append(counters, &spent.SlotsSpent[i])
 	}

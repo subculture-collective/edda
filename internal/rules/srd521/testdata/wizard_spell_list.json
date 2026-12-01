@@ -1,0 +1,2172 @@
+[
+ {
+  "id": "acid-splash",
+  "name": "Acid Splash",
+  "level": 0,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "chill-touch",
+  "name": "Chill Touch",
+  "level": 0,
+  "school": "necromancy",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "dancing-lights",
+  "name": "Dancing Lights",
+  "level": 0,
+  "school": "illusion",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "elementalism",
+  "name": "Elementalism",
+  "level": 0,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "fire-bolt",
+  "name": "Fire Bolt",
+  "level": 0,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "light",
+  "name": "Light",
+  "level": 0,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "mage-hand",
+  "name": "Mage Hand",
+  "level": 0,
+  "school": "conjuration",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "mending",
+  "name": "Mending",
+  "level": 0,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "message",
+  "name": "Message",
+  "level": 0,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "minor-illusion",
+  "name": "Minor Illusion",
+  "level": 0,
+  "school": "illusion",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "poison-spray",
+  "name": "Poison Spray",
+  "level": 0,
+  "school": "necromancy",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "prestidigitation",
+  "name": "Prestidigitation",
+  "level": 0,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "ray-of-frost",
+  "name": "Ray of Frost",
+  "level": 0,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "shocking-grasp",
+  "name": "Shocking Grasp",
+  "level": 0,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "true-strike",
+  "name": "True Strike",
+  "level": 0,
+  "school": "divination",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "alarm",
+  "name": "Alarm",
+  "level": 1,
+  "school": "abjuration",
+  "ritual": true,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "burning-hands",
+  "name": "Burning Hands",
+  "level": 1,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "charm-person",
+  "name": "Charm Person",
+  "level": 1,
+  "school": "enchantment",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "chromatic-orb",
+  "name": "Chromatic Orb",
+  "level": 1,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": false,
+  "material": true,
+  "page": 79
+ },
+ {
+  "id": "color-spray",
+  "name": "Color Spray",
+  "level": 1,
+  "school": "illusion",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "comprehend-languages",
+  "name": "Comprehend Languages",
+  "level": 1,
+  "school": "divination",
+  "ritual": true,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "detect-magic",
+  "name": "Detect Magic",
+  "level": 1,
+  "school": "divination",
+  "ritual": true,
+  "concentration": true,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "disguise-self",
+  "name": "Disguise Self",
+  "level": 1,
+  "school": "illusion",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "expeditious-retreat",
+  "name": "Expeditious Retreat",
+  "level": 1,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "false-life",
+  "name": "False Life",
+  "level": 1,
+  "school": "necromancy",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "feather-fall",
+  "name": "Feather Fall",
+  "level": 1,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "find-familiar",
+  "name": "Find Familiar",
+  "level": 1,
+  "school": "conjuration",
+  "ritual": true,
+  "concentration": false,
+  "material": true,
+  "page": 79
+ },
+ {
+  "id": "floating-disk",
+  "name": "Floating Disk",
+  "level": 1,
+  "school": "conjuration",
+  "ritual": true,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "fog-cloud",
+  "name": "Fog Cloud",
+  "level": 1,
+  "school": "conjuration",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "grease",
+  "name": "Grease",
+  "level": 1,
+  "school": "conjuration",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "hideous-laughter",
+  "name": "Hideous Laughter",
+  "level": 1,
+  "school": "enchantment",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "ice-knife",
+  "name": "Ice Knife",
+  "level": 1,
+  "school": "conjuration",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "identify",
+  "name": "Identify",
+  "level": 1,
+  "school": "divination",
+  "ritual": true,
+  "concentration": false,
+  "material": true,
+  "page": 79
+ },
+ {
+  "id": "illusory-script",
+  "name": "Illusory Script",
+  "level": 1,
+  "school": "illusion",
+  "ritual": true,
+  "concentration": false,
+  "material": true,
+  "page": 79
+ },
+ {
+  "id": "jump",
+  "name": "Jump",
+  "level": 1,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "longstrider",
+  "name": "Longstrider",
+  "level": 1,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "mage-armor",
+  "name": "Mage Armor",
+  "level": 1,
+  "school": "abjuration",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "magic-missile",
+  "name": "Magic Missile",
+  "level": 1,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "protection-from-evil-and-good",
+  "name": "Protection from Evil and Good",
+  "level": 1,
+  "school": "abjuration",
+  "ritual": false,
+  "concentration": true,
+  "material": true,
+  "page": 79
+ },
+ {
+  "id": "ray-of-sickness",
+  "name": "Ray of Sickness",
+  "level": 1,
+  "school": "necromancy",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "shield",
+  "name": "Shield",
+  "level": 1,
+  "school": "abjuration",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "silent-image",
+  "name": "Silent Image",
+  "level": 1,
+  "school": "illusion",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "sleep",
+  "name": "Sleep",
+  "level": 1,
+  "school": "enchantment",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "thunderwave",
+  "name": "Thunderwave",
+  "level": 1,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "unseen-servant",
+  "name": "Unseen Servant",
+  "level": 1,
+  "school": "conjuration",
+  "ritual": true,
+  "concentration": false,
+  "material": false,
+  "page": 79
+ },
+ {
+  "id": "acid-arrow",
+  "name": "Acid Arrow",
+  "level": 2,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "alter-self",
+  "name": "Alter Self",
+  "level": 2,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "arcane-lock",
+  "name": "Arcane Lock",
+  "level": 2,
+  "school": "abjuration",
+  "ritual": false,
+  "concentration": false,
+  "material": true,
+  "page": 80
+ },
+ {
+  "id": "arcanists-magic-aura",
+  "name": "Arcanist\u2019s Magic Aura",
+  "level": 2,
+  "school": "illusion",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "augury",
+  "name": "Augury",
+  "level": 2,
+  "school": "divination",
+  "ritual": true,
+  "concentration": false,
+  "material": true,
+  "page": 80
+ },
+ {
+  "id": "blindness-deafness",
+  "name": "Blindness/Deafness",
+  "level": 2,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "blur",
+  "name": "Blur",
+  "level": 2,
+  "school": "illusion",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "continual-flame",
+  "name": "Continual Flame",
+  "level": 2,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": false,
+  "material": true,
+  "page": 80
+ },
+ {
+  "id": "darkness",
+  "name": "Darkness",
+  "level": 2,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "darkvision",
+  "name": "Darkvision",
+  "level": 2,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "detect-thoughts",
+  "name": "Detect Thoughts",
+  "level": 2,
+  "school": "divination",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "dragons-breath",
+  "name": "Dragon\u2019s Breath",
+  "level": 2,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "enhance-ability",
+  "name": "Enhance Ability",
+  "level": 2,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "enlarge-reduce",
+  "name": "Enlarge/Reduce",
+  "level": 2,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "flaming-sphere",
+  "name": "Flaming Sphere",
+  "level": 2,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "gentle-repose",
+  "name": "Gentle Repose",
+  "level": 2,
+  "school": "necromancy",
+  "ritual": true,
+  "concentration": false,
+  "material": true,
+  "page": 80
+ },
+ {
+  "id": "gust-of-wind",
+  "name": "Gust of Wind",
+  "level": 2,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "hold-person",
+  "name": "Hold Person",
+  "level": 2,
+  "school": "enchantment",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "invisibility",
+  "name": "Invisibility",
+  "level": 2,
+  "school": "illusion",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "knock",
+  "name": "Knock",
+  "level": 2,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "levitate",
+  "name": "Levitate",
+  "level": 2,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "locate-object",
+  "name": "Locate Object",
+  "level": 2,
+  "school": "divination",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "magic-mouth",
+  "name": "Magic Mouth",
+  "level": 2,
+  "school": "illusion",
+  "ritual": true,
+  "concentration": false,
+  "material": true,
+  "page": 80
+ },
+ {
+  "id": "magic-weapon",
+  "name": "Magic Weapon",
+  "level": 2,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "mind-spike",
+  "name": "Mind Spike",
+  "level": 2,
+  "school": "divination",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "mirror-image",
+  "name": "Mirror Image",
+  "level": 2,
+  "school": "illusion",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "misty-step",
+  "name": "Misty Step",
+  "level": 2,
+  "school": "conjuration",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "ray-of-enfeeblement",
+  "name": "Ray of Enfeeblement",
+  "level": 2,
+  "school": "necromancy",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "rope-trick",
+  "name": "Rope Trick",
+  "level": 2,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "scorching-ray",
+  "name": "Scorching Ray",
+  "level": 2,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "see-invisibility",
+  "name": "See Invisibility",
+  "level": 2,
+  "school": "divination",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "shatter",
+  "name": "Shatter",
+  "level": 2,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "spider-climb",
+  "name": "Spider Climb",
+  "level": 2,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "suggestion",
+  "name": "Suggestion",
+  "level": 2,
+  "school": "enchantment",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "web",
+  "name": "Web",
+  "level": 2,
+  "school": "conjuration",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "animate-dead",
+  "name": "Animate Dead",
+  "level": 3,
+  "school": "necromancy",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "bestow-curse",
+  "name": "Bestow Curse",
+  "level": 3,
+  "school": "necromancy",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "blink",
+  "name": "Blink",
+  "level": 3,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "clairvoyance",
+  "name": "Clairvoyance",
+  "level": 3,
+  "school": "divination",
+  "ritual": false,
+  "concentration": true,
+  "material": true,
+  "page": 80
+ },
+ {
+  "id": "counterspell",
+  "name": "Counterspell",
+  "level": 3,
+  "school": "abjuration",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "dispel-magic",
+  "name": "Dispel Magic",
+  "level": 3,
+  "school": "abjuration",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "fear",
+  "name": "Fear",
+  "level": 3,
+  "school": "illusion",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "fireball",
+  "name": "Fireball",
+  "level": 3,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "fly",
+  "name": "Fly",
+  "level": 3,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "gaseous-form",
+  "name": "Gaseous Form",
+  "level": 3,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "glyph-of-warding",
+  "name": "Glyph of Warding",
+  "level": 3,
+  "school": "abjuration",
+  "ritual": false,
+  "concentration": false,
+  "material": true,
+  "page": 80
+ },
+ {
+  "id": "haste",
+  "name": "Haste",
+  "level": 3,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "hypnotic-pattern",
+  "name": "Hypnotic Pattern",
+  "level": 3,
+  "school": "illusion",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "lightning-bolt",
+  "name": "Lightning Bolt",
+  "level": 3,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "magic-circle",
+  "name": "Magic Circle",
+  "level": 3,
+  "school": "abjuration",
+  "ritual": false,
+  "concentration": false,
+  "material": true,
+  "page": 80
+ },
+ {
+  "id": "major-image",
+  "name": "Major Image",
+  "level": 3,
+  "school": "illusion",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "nondetection",
+  "name": "Nondetection",
+  "level": 3,
+  "school": "abjuration",
+  "ritual": false,
+  "concentration": false,
+  "material": true,
+  "page": 80
+ },
+ {
+  "id": "phantom-steed",
+  "name": "Phantom Steed",
+  "level": 3,
+  "school": "illusion",
+  "ritual": true,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "protection-from-energy",
+  "name": "Protection from Energy",
+  "level": 3,
+  "school": "abjuration",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "remove-curse",
+  "name": "Remove Curse",
+  "level": 3,
+  "school": "abjuration",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "sending",
+  "name": "Sending",
+  "level": 3,
+  "school": "divination",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "sleet-storm",
+  "name": "Sleet Storm",
+  "level": 3,
+  "school": "conjuration",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "slow",
+  "name": "Slow",
+  "level": 3,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "speak-with-dead",
+  "name": "Speak with Dead",
+  "level": 3,
+  "school": "necromancy",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "stinking-cloud",
+  "name": "Stinking Cloud",
+  "level": 3,
+  "school": "conjuration",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "tiny-hut",
+  "name": "Tiny Hut",
+  "level": 3,
+  "school": "evocation",
+  "ritual": true,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "tongues",
+  "name": "Tongues",
+  "level": 3,
+  "school": "divination",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "vampiric-touch",
+  "name": "Vampiric Touch",
+  "level": 3,
+  "school": "necromancy",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "water-breathing",
+  "name": "Water Breathing",
+  "level": 3,
+  "school": "transmutation",
+  "ritual": true,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "arcane-eye",
+  "name": "Arcane Eye",
+  "level": 4,
+  "school": "divination",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "banishment",
+  "name": "Banishment",
+  "level": 4,
+  "school": "abjuration",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "black-tentacles",
+  "name": "Black Tentacles",
+  "level": 4,
+  "school": "conjuration",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "blight",
+  "name": "Blight",
+  "level": 4,
+  "school": "necromancy",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "charm-monster",
+  "name": "Charm Monster",
+  "level": 4,
+  "school": "enchantment",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "confusion",
+  "name": "Confusion",
+  "level": 4,
+  "school": "enchantment",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "conjure-minor-elementals",
+  "name": "Conjure Minor Elementals",
+  "level": 4,
+  "school": "conjuration",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "control-water",
+  "name": "Control Water",
+  "level": 4,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "dimension-door",
+  "name": "Dimension Door",
+  "level": 4,
+  "school": "conjuration",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "divination",
+  "name": "Divination",
+  "level": 4,
+  "school": "divination",
+  "ritual": true,
+  "concentration": false,
+  "material": true,
+  "page": 80
+ },
+ {
+  "id": "fabricate",
+  "name": "Fabricate",
+  "level": 4,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "faithful-hound",
+  "name": "Faithful Hound",
+  "level": 4,
+  "school": "conjuration",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "fire-shield",
+  "name": "Fire Shield",
+  "level": 4,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "greater-invisibility",
+  "name": "Greater Invisibility",
+  "level": 4,
+  "school": "illusion",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "hallucinatory-terrain",
+  "name": "Hallucinatory Terrain",
+  "level": 4,
+  "school": "illusion",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "ice-storm",
+  "name": "Ice Storm",
+  "level": 4,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "locate-creature",
+  "name": "Locate Creature",
+  "level": 4,
+  "school": "divination",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "phantasmal-killer",
+  "name": "Phantasmal Killer",
+  "level": 4,
+  "school": "illusion",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 80
+ },
+ {
+  "id": "polymorph",
+  "name": "Polymorph",
+  "level": 4,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "private-sanctum",
+  "name": "Private Sanctum",
+  "level": 4,
+  "school": "abjuration",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "resilient-sphere",
+  "name": "Resilient Sphere",
+  "level": 4,
+  "school": "abjuration",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "secret-chest",
+  "name": "Secret Chest",
+  "level": 4,
+  "school": "conjuration",
+  "ritual": false,
+  "concentration": false,
+  "material": true,
+  "page": 81
+ },
+ {
+  "id": "stone-shape",
+  "name": "Stone Shape",
+  "level": 4,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "stoneskin",
+  "name": "Stoneskin",
+  "level": 4,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": true,
+  "material": true,
+  "page": 81
+ },
+ {
+  "id": "vitriolic-sphere",
+  "name": "Vitriolic Sphere",
+  "level": 4,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "wall-of-fire",
+  "name": "Wall of Fire",
+  "level": 4,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "animate-objects",
+  "name": "Animate Objects",
+  "level": 5,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "arcane-hand",
+  "name": "Arcane Hand",
+  "level": 5,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "cloudkill",
+  "name": "Cloudkill",
+  "level": 5,
+  "school": "conjuration",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "cone-of-cold",
+  "name": "Cone of Cold",
+  "level": 5,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "conjure-elemental",
+  "name": "Conjure Elemental",
+  "level": 5,
+  "school": "conjuration",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "contact-other-plane",
+  "name": "Contact Other Plane",
+  "level": 5,
+  "school": "divination",
+  "ritual": true,
+  "concentration": false,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "creation",
+  "name": "Creation",
+  "level": 5,
+  "school": "illusion",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "dominate-person",
+  "name": "Dominate Person",
+  "level": 5,
+  "school": "enchantment",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "dream",
+  "name": "Dream",
+  "level": 5,
+  "school": "illusion",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "geas",
+  "name": "Geas",
+  "level": 5,
+  "school": "enchantment",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "hold-monster",
+  "name": "Hold Monster",
+  "level": 5,
+  "school": "enchantment",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "legend-lore",
+  "name": "Legend Lore",
+  "level": 5,
+  "school": "divination",
+  "ritual": false,
+  "concentration": false,
+  "material": true,
+  "page": 81
+ },
+ {
+  "id": "mislead",
+  "name": "Mislead",
+  "level": 5,
+  "school": "illusion",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "modify-memory",
+  "name": "Modify Memory",
+  "level": 5,
+  "school": "enchantment",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "passwall",
+  "name": "Passwall",
+  "level": 5,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "planar-binding",
+  "name": "Planar Binding",
+  "level": 5,
+  "school": "abjuration",
+  "ritual": false,
+  "concentration": false,
+  "material": true,
+  "page": 81
+ },
+ {
+  "id": "scrying",
+  "name": "Scrying",
+  "level": 5,
+  "school": "divination",
+  "ritual": false,
+  "concentration": true,
+  "material": true,
+  "page": 81
+ },
+ {
+  "id": "seeming",
+  "name": "Seeming",
+  "level": 5,
+  "school": "illusion",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "summon-dragon",
+  "name": "Summon Dragon",
+  "level": 5,
+  "school": "conjuration",
+  "ritual": false,
+  "concentration": true,
+  "material": true,
+  "page": 81
+ },
+ {
+  "id": "telekinesis",
+  "name": "Telekinesis",
+  "level": 5,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "telepathic-bond",
+  "name": "Telepathic Bond",
+  "level": 5,
+  "school": "divination",
+  "ritual": true,
+  "concentration": false,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "teleportation-circle",
+  "name": "Teleportation Circle",
+  "level": 5,
+  "school": "conjuration",
+  "ritual": false,
+  "concentration": false,
+  "material": true,
+  "page": 81
+ },
+ {
+  "id": "wall-of-force",
+  "name": "Wall of Force",
+  "level": 5,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "wall-of-stone",
+  "name": "Wall of Stone",
+  "level": 5,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "chain-lightning",
+  "name": "Chain Lightning",
+  "level": 6,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "circle-of-death",
+  "name": "Circle of Death",
+  "level": 6,
+  "school": "necromancy",
+  "ritual": false,
+  "concentration": false,
+  "material": true,
+  "page": 81
+ },
+ {
+  "id": "contingency",
+  "name": "Contingency",
+  "level": 6,
+  "school": "abjuration",
+  "ritual": false,
+  "concentration": false,
+  "material": true,
+  "page": 81
+ },
+ {
+  "id": "create-undead",
+  "name": "Create Undead",
+  "level": 6,
+  "school": "necromancy",
+  "ritual": false,
+  "concentration": false,
+  "material": true,
+  "page": 81
+ },
+ {
+  "id": "disintegrate",
+  "name": "Disintegrate",
+  "level": 6,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "eyebite",
+  "name": "Eyebite",
+  "level": 6,
+  "school": "necromancy",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "flesh-to-stone",
+  "name": "Flesh to Stone",
+  "level": 6,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "freezing-sphere",
+  "name": "Freezing Sphere",
+  "level": 6,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "globe-of-invulnerability",
+  "name": "Globe of Invulnerability",
+  "level": 6,
+  "school": "abjuration",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "guards-and-wards",
+  "name": "Guards and Wards",
+  "level": 6,
+  "school": "abjuration",
+  "ritual": false,
+  "concentration": false,
+  "material": true,
+  "page": 81
+ },
+ {
+  "id": "instant-summons",
+  "name": "Instant Summons",
+  "level": 6,
+  "school": "conjuration",
+  "ritual": true,
+  "concentration": false,
+  "material": true,
+  "page": 81
+ },
+ {
+  "id": "irresistible-dance",
+  "name": "Irresistible Dance",
+  "level": 6,
+  "school": "enchantment",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "magic-jar",
+  "name": "Magic Jar",
+  "level": 6,
+  "school": "necromancy",
+  "ritual": false,
+  "concentration": false,
+  "material": true,
+  "page": 81
+ },
+ {
+  "id": "mass-suggestion",
+  "name": "Mass Suggestion",
+  "level": 6,
+  "school": "enchantment",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "move-earth",
+  "name": "Move Earth",
+  "level": 6,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "programmed-illusion",
+  "name": "Programmed Illusion",
+  "level": 6,
+  "school": "illusion",
+  "ritual": false,
+  "concentration": false,
+  "material": true,
+  "page": 81
+ },
+ {
+  "id": "sunbeam",
+  "name": "Sunbeam",
+  "level": 6,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "true-seeing",
+  "name": "True Seeing",
+  "level": 6,
+  "school": "divination",
+  "ritual": false,
+  "concentration": false,
+  "material": true,
+  "page": 81
+ },
+ {
+  "id": "wall-of-ice",
+  "name": "Wall of Ice",
+  "level": 6,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "arcane-sword",
+  "name": "Arcane Sword",
+  "level": 7,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": true,
+  "material": true,
+  "page": 81
+ },
+ {
+  "id": "delayed-blast-fireball",
+  "name": "Delayed Blast Fireball",
+  "level": 7,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "etherealness",
+  "name": "Etherealness",
+  "level": 7,
+  "school": "conjuration",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "finger-of-death",
+  "name": "Finger of Death",
+  "level": 7,
+  "school": "necromancy",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "forcecage",
+  "name": "Forcecage",
+  "level": 7,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": true,
+  "material": true,
+  "page": 81
+ },
+ {
+  "id": "magnificent-mansion",
+  "name": "Magnificent Mansion",
+  "level": 7,
+  "school": "conjuration",
+  "ritual": false,
+  "concentration": false,
+  "material": true,
+  "page": 81
+ },
+ {
+  "id": "mirage-arcane",
+  "name": "Mirage Arcane",
+  "level": 7,
+  "school": "illusion",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "plane-shift",
+  "name": "Plane Shift",
+  "level": 7,
+  "school": "conjuration",
+  "ritual": false,
+  "concentration": false,
+  "material": true,
+  "page": 81
+ },
+ {
+  "id": "prismatic-spray",
+  "name": "Prismatic Spray",
+  "level": 7,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "project-image",
+  "name": "Project Image",
+  "level": 7,
+  "school": "illusion",
+  "ritual": false,
+  "concentration": true,
+  "material": true,
+  "page": 81
+ },
+ {
+  "id": "reverse-gravity",
+  "name": "Reverse Gravity",
+  "level": 7,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "sequester",
+  "name": "Sequester",
+  "level": 7,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": false,
+  "material": true,
+  "page": 81
+ },
+ {
+  "id": "simulacrum",
+  "name": "Simulacrum",
+  "level": 7,
+  "school": "illusion",
+  "ritual": false,
+  "concentration": false,
+  "material": true,
+  "page": 81
+ },
+ {
+  "id": "symbol",
+  "name": "Symbol",
+  "level": 7,
+  "school": "abjuration",
+  "ritual": false,
+  "concentration": false,
+  "material": true,
+  "page": 81
+ },
+ {
+  "id": "teleport",
+  "name": "Teleport",
+  "level": 7,
+  "school": "conjuration",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 81
+ },
+ {
+  "id": "antimagic-field",
+  "name": "Antimagic Field",
+  "level": 8,
+  "school": "abjuration",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 82
+ },
+ {
+  "id": "antipathy-sympathy",
+  "name": "Antipathy/Sympathy",
+  "level": 8,
+  "school": "enchantment",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 82
+ },
+ {
+  "id": "befuddlement",
+  "name": "Befuddlement",
+  "level": 8,
+  "school": "enchantment",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 82
+ },
+ {
+  "id": "clone",
+  "name": "Clone",
+  "level": 8,
+  "school": "necromancy",
+  "ritual": false,
+  "concentration": false,
+  "material": true,
+  "page": 82
+ },
+ {
+  "id": "control-weather",
+  "name": "Control Weather",
+  "level": 8,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 82
+ },
+ {
+  "id": "demiplane",
+  "name": "Demiplane",
+  "level": 8,
+  "school": "conjuration",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 82
+ },
+ {
+  "id": "dominate-monster",
+  "name": "Dominate Monster",
+  "level": 8,
+  "school": "enchantment",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 82
+ },
+ {
+  "id": "incendiary-cloud",
+  "name": "Incendiary Cloud",
+  "level": 8,
+  "school": "conjuration",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 82
+ },
+ {
+  "id": "maze",
+  "name": "Maze",
+  "level": 8,
+  "school": "conjuration",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 82
+ },
+ {
+  "id": "mind-blank",
+  "name": "Mind Blank",
+  "level": 8,
+  "school": "abjuration",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 82
+ },
+ {
+  "id": "power-word-stun",
+  "name": "Power Word Stun",
+  "level": 8,
+  "school": "enchantment",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 82
+ },
+ {
+  "id": "sunburst",
+  "name": "Sunburst",
+  "level": 8,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 82
+ },
+ {
+  "id": "astral-projection",
+  "name": "Astral Projection",
+  "level": 9,
+  "school": "necromancy",
+  "ritual": false,
+  "concentration": false,
+  "material": true,
+  "page": 82
+ },
+ {
+  "id": "foresight",
+  "name": "Foresight",
+  "level": 9,
+  "school": "divination",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 82
+ },
+ {
+  "id": "gate",
+  "name": "Gate",
+  "level": 9,
+  "school": "conjuration",
+  "ritual": false,
+  "concentration": true,
+  "material": true,
+  "page": 82
+ },
+ {
+  "id": "imprisonment",
+  "name": "Imprisonment",
+  "level": 9,
+  "school": "abjuration",
+  "ritual": false,
+  "concentration": false,
+  "material": true,
+  "page": 82
+ },
+ {
+  "id": "meteor-swarm",
+  "name": "Meteor Swarm",
+  "level": 9,
+  "school": "evocation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 82
+ },
+ {
+  "id": "power-word-kill",
+  "name": "Power Word Kill",
+  "level": 9,
+  "school": "enchantment",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 82
+ },
+ {
+  "id": "prismatic-wall",
+  "name": "Prismatic Wall",
+  "level": 9,
+  "school": "abjuration",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 82
+ },
+ {
+  "id": "shapechange",
+  "name": "Shapechange",
+  "level": 9,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": true,
+  "material": true,
+  "page": 82
+ },
+ {
+  "id": "time-stop",
+  "name": "Time Stop",
+  "level": 9,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 82
+ },
+ {
+  "id": "true-polymorph",
+  "name": "True Polymorph",
+  "level": 9,
+  "school": "transmutation",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 82
+ },
+ {
+  "id": "weird",
+  "name": "Weird",
+  "level": 9,
+  "school": "illusion",
+  "ritual": false,
+  "concentration": true,
+  "material": false,
+  "page": 82
+ },
+ {
+  "id": "wish",
+  "name": "Wish",
+  "level": 9,
+  "school": "conjuration",
+  "ritual": false,
+  "concentration": false,
+  "material": false,
+  "page": 82
+ }
+]

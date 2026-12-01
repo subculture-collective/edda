@@ -115,6 +115,8 @@ var subclasses = []Subclass{
 	{"college-of-lore", "bard", "College of Lore", []SubclassFeature{{"bonus-proficiencies", "Bonus Proficiencies", 3}, {"cutting-words", "Cutting Words", 3}, {"magical-discoveries", "Magical Discoveries", 6}, {"peerless-skill", "Peerless Skill", 14}}, ""},
 	{"life-domain", "cleric", "Life Domain", []SubclassFeature{{"disciple-of-life", "Disciple of Life", 3}, {"life-domain-spells", "Life Domain Spells", 3}, {"preserve-life", "Preserve Life", 3}, {"blessed-healer", "Blessed Healer", 6}, {"supreme-healing", "Supreme Healing", 17}}, ""},
 	{"circle-of-the-land", "druid", "Circle of the Land", []SubclassFeature{{"circle-of-the-land-spells", "Circle of the Land Spells", 3}, {"lands-aid", "Land's Aid", 3}, {"natural-recovery", "Natural Recovery", 6}, {"natures-ward", "Nature's Ward", 10}, {"natures-sanctuary", "Nature's Sanctuary", 14}}, ""},
+	{DraconicSorcery, "sorcerer", "Draconic Sorcery", []SubclassFeature{{"draconic-resilience", "Draconic Resilience", 3}, {"draconic-spells", "Draconic Spells", 3}, {"elemental-affinity", "Elemental Affinity", 6}, {"dragon-wings", "Dragon Wings", 14}, {"dragon-companion", "Dragon Companion", 18}}, "/identity"},
+	{Evoker, "wizard", "Evoker", []SubclassFeature{{"evocation-savant", "Evocation Savant", 3}, {"potent-cantrip", "Potent Cantrip", 3}, {"sculpt-spells", "Sculpt Spells", 6}, {"empowered-evocation", "Empowered Evocation", 10}, {"overchannel", "Overchannel", 14}}, "/identity"},
 	{"warrior-of-the-open-hand", "monk", "Warrior of the Open Hand", []SubclassFeature{{"open-hand-technique", "Open Hand Technique", 3}, {"wholeness-of-body", "Wholeness of Body", 6}, {"fleet-step", "Fleet Step", 11}, {"quivering-palm", "Quivering Palm", 17}}, "/identity"},
 }
 

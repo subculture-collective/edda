@@ -66,3 +66,37 @@ func TestViewShowsClassResourcesAndWhatIsPlayable(t *testing.T) {
 		assertShows(t, screen(record), tc.shows...)
 	}
 }
+
+func TestViewShowsTheWizardSpellbookAndSorcererResources(t *testing.T) {
+	for name, tc := range map[string]struct {
+		class    string
+		features map[string]any
+		shows    []string
+	}{
+		"wizard3": {"wizard", map[string]any{"subclass": "evoker", "spellbook": map[string]any{"cantrips": []string{"acid-splash", "chill-touch", "light"}, "book": []string{"magic-missile", "shield"}, "prepared": []string{"shield"}, "appearance": "ash-grey cover", "material": "oiled leather"}}, []string{
+			"Spellbook", "Tiny spellbook, 3 lb, 100 pages. Only you or an Identify reader can read it.", "Appearance: ash-grey cover · Material: oiled leather", "Cantrips: acid-splash, chill-touch, light", "Book: magic-missile, shield", "Prepared (1 of 6): shield", "Casting these spells is not playable yet.", "Level 2 spell slots 2/2", "Evoker (read only)", "Evocation Savant (read only)",
+		}},
+		"sorcerer3": {"sorcerer", map[string]any{"subclass": "draconic-sorcery"}, []string{
+			"Sorcery Points 3/3", "Innate Sorcery 2/2", "Level 2 spell slots 2/2", "Innate Sorcery (Bonus Action; 1 minute) (supported in web client encounters; the TUI has none)", "Font of Magic (Sorcery Points; capacity and recovery only) (read only)", "Draconic Resilience (read only)",
+		}},
+	} {
+		features := map[string]any{"profile": srd521.FeatureFixtureProfile, "isolated_entitlement": true, "armor_class": 14}
+		for key, value := range tc.features {
+			features[key] = value
+		}
+		stats, err := json.Marshal(map[string]any{"srd521": map[string]any{
+			"class": tc.class, "fighting_style": "", "skills": []string{"arcana"}, "armor": "none", "shield": false, "second_wind": 0, "hit_dice": 3,
+			"abilities": map[string]int{"strength": 16, "dexterity": 14, "constitution": 14, "intelligence": 10, "wisdom": 12, "charisma": 16},
+			"features":  features,
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		sheet, err := srd521.Project(stats, 3, 20, 20, 900)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		record := &game.CharacterRecord{PlayerCharacter: domain.PlayerCharacter{Name: "Fixture", Level: 3, HP: 20, MaxHP: 20, Status: "active", Stats: stats}, RulesVersion: "srd-5.2.1", Sheet: sheet}
+		assertShows(t, screen(record), tc.shows...)
+	}
+}

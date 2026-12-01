@@ -461,6 +461,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = ended, "srd_encounter", "Quivering Palm"
 		narrative = fmt.Sprintf("You end the vibrations in %s. It takes no action and does no damage.", ended.Target)
+	} else if request.Intent.Kind == combat.EncounterInnateSorcery {
+		innate, err := resolveInnateSorcery(ctx, tx, campaignID, pc, sheet, encounter, prepared.Clock)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = innate, "srd_encounter", "Innate Sorcery"
+		narrative = fmt.Sprintf("Innate Sorcery with a Bonus Action: %d of %d uses remain. It lasts 1 minute, until campaign second %d. No concentration is needed.", innate.UsesAfter, innate.UsesBefore, innate.EndsAt)
 	} else if request.Intent.Kind == combat.EncounterRage {
 		rage, err := resolveRage(ctx, tx, campaignID, pc, sheet, encounter, request.ActionID, request.Intent.EntryID)
 		if err != nil {
