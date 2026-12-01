@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
@@ -57,7 +58,7 @@ func targetArmorClass(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, targ
 // damageCreature applies one instance of damage to an NPC in the caller's
 // transaction, after the Resistances its properties hold. It returns its Hit
 // Points, the damage it takes and the halving that applied, if any.
-func damageCreature(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, part srd521.DamagePart) (int, int, *srd521.ResistanceReceipt, error) {
+func damageCreature(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, part srd521.DamagePart, encounter *combat.Encounter) (int, int, *srd521.ResistanceReceipt, error) {
 	var hp int
 	var stored []byte
 	if err := tx.QueryRow(ctx, `SELECT COALESCE(hp,0),properties->'srd521_resistances' FROM npcs WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, creatureID, campaignID).Scan(&hp, &stored); err != nil {
@@ -74,7 +75,16 @@ func damageCreature(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.
 	if damage == 0 {
 		return hp, 0, resisted, nil
 	}
-	err = tx.QueryRow(ctx, `UPDATE npcs SET hp=GREATEST(0,hp-$1),alive=(hp-$1>0),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 RETURNING hp`, damage, creatureID, campaignID).Scan(&hp)
+	now, err := damageClock(ctx, tx, campaignID, encounter)
+	if err != nil {
+		return 0, 0, nil, err
+	}
+	death, err := json.Marshal(srd521.NewDeathRecord(now, srd521.DeathByDamage))
+	if err != nil {
+		return 0, 0, nil, err
+	}
+	// Damage that kills the creature also records when, for revival rules.
+	err = tx.QueryRow(ctx, `UPDATE npcs SET hp=GREATEST(0,hp-$1),alive=(hp-$1>0),properties=CASE WHEN alive AND hp-$1<=0 THEN jsonb_set(COALESCE(properties,'{}'::jsonb),'{`+srd521.DeathRecordKey+`}',$4::jsonb) ELSE properties END,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 RETURNING hp`, damage, creatureID, campaignID, death).Scan(&hp)
 	return hp, damage, resisted, err
 }
 
@@ -115,7 +125,7 @@ func confirmAcidArrow(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc d
 		}
 		cast.Delayed = &event
 	}
-	hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: cast.Attack.DamageType, Amount: cast.Attack.Damage})
+	hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: cast.Attack.DamageType, Amount: cast.Attack.Damage}, encounter)
 	if err != nil {
 		return nil, err
 	}
@@ -149,7 +159,7 @@ func settleDelayed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 		if err != nil {
 			return event, err
 		}
-		hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, target, srd521.DamagePart{Type: resolved.DamageType, Amount: resolved.Damage})
+		hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, target, srd521.DamagePart{Type: resolved.DamageType, Amount: resolved.Damage}, encounter)
 		if err != nil {
 			return event, err
 		}

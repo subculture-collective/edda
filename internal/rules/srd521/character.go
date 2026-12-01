@@ -219,22 +219,38 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	if err != nil {
 		return nil, err
 	}
-	// The saved Hit Point maximum includes a live Aid, so the build is checked
-	// without it and the source term is added back.
+	reductions, err := DecodeHPMaxReductions(stats)
+	if err != nil {
+		return nil, err
+	}
+	// The saved Hit Point maximum includes a live Aid and every reduction, so
+	// the build is checked without them and their source terms are added back.
+	bonus, lowered := 0, totalReduction(reductions)
+	if aid != nil {
+		bonus = aid.Bonus
+	}
+	adjusted := aid != nil || lowered > 0
 	buildHP, buildMax := hp, maxHP
-	if aid != nil && hp <= maxHP {
-		buildMax = maxHP - aid.Bonus
+	if adjusted && hp <= maxHP {
+		buildMax = maxHP - bonus + lowered
 		buildHP = min(hp, buildMax)
 	}
 	sheet, err := projectBuild(stats, level, buildHP, buildMax, xp)
 	if err != nil {
 		return nil, err
 	}
-	if aid != nil {
+	if adjusted {
 		if hp > maxHP {
-			return nil, fmt.Errorf("invalid saved Aid vitals")
+			return nil, fmt.Errorf("invalid saved Hit Point vitals")
 		}
-		sheet.MaxHP = derived(append(sheet.MaxHP.Derivation, term("Aid", aid.Bonus, "spells/aid"))...)
+		terms := sheet.MaxHP.Derivation
+		if aid != nil {
+			terms = append(terms, term("Aid", aid.Bonus, "spells/aid"))
+		}
+		for _, r := range reductions {
+			terms = append(terms, Term{Label: "Hit Point maximum reduction", Value: -r.Amount, SourceID: r.Source})
+		}
+		sheet.MaxHP = derived(terms...)
 		sheet.HP = derived(term("Current hit points", hp, "character/hit-points"))
 	}
 	if sheet.Resistances, err = CharacterResistances(stats); err != nil {

@@ -127,7 +127,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		outcome := "succeeds on the Dexterity save: no damage"
 		if !save.Success {
 			r.Dice, r.Total = save.Dice, save.Damage
-			hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, first.ID, srd521.DamagePart{Type: "radiant", Amount: save.Damage})
+			hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, first.ID, srd521.DamagePart{Type: "radiant", Amount: save.Damage}, encounter)
 			if err != nil {
 				return nil, err
 			}
@@ -174,45 +174,83 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			after, maximum := hp+gain, maxHP+gain
 			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: fmt.Sprintf("Hit Point maximum %d to %d, current %d to %d, for 8 hours", maxHP, maximum, hp, after), HPBefore: &hp, HPAfter: &after})
 		}
-	case spell.ID == srd521.MassHealingWord:
-		if r.Dice, r.Total, err = srd521.MassHealingWordRoll(r.SlotLevel, sheet.Spellcasting.Modifier.Value, dice); err != nil {
+	case spell.ID == srd521.MassHealingWord || spell.ID == srd521.MassCureWoundsSpell || spell.ID == srd521.CureWoundsSpell:
+		roll := srd521.MassHealingWordRoll
+		switch spell.ID {
+		case srd521.MassCureWoundsSpell:
+			roll = srd521.MassCureWoundsRoll
+		case srd521.CureWoundsSpell:
+			roll = srd521.CureWoundsRoll
+		}
+		if r.Dice, r.Total, err = roll(r.SlotLevel, sheet.Spellcasting.Modifier.Value, dice); err != nil {
 			return nil, err
 		}
 		for _, t := range targets {
-			// Another creature's Hit Points stay private.
-			if t.Kind == "creature" {
-				if err := exec(`UPDATE npcs SET hp=LEAST($1,hp+$2),updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$4 AND alive`, t.MaxHP, r.Total, t.ID, campaignID); err != nil {
-					return nil, err
-				}
-				if encounter != nil && encounter.Status == "active" {
-					encounter.SetHP(t.ID, min(t.MaxHP, t.HP+r.Total))
-				}
-				result(t, fmt.Sprintf("regains up to %d Hit Points", r.Total))
-				continue
-			}
-			var hp, maxHP int
-			if err := tx.QueryRow(ctx, `SELECT hp,max_hp FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, t.ID, campaignID).Scan(&hp, &maxHP); err != nil {
+			entry, err := healCohortTarget(ctx, tx, campaignID, t, r.Total, encounter, dice)
+			if err != nil {
 				return nil, err
 			}
-			after := min(maxHP, hp+r.Total)
-			if err := exec(`UPDATE player_characters SET hp=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, after, t.ID, campaignID); err != nil {
-				return nil, err
-			}
-			outcome := fmt.Sprintf("regains %d Hit Points (%d to %d)", after-hp, hp, after)
-			if hp == 0 && after > 0 {
-				if err := saveDeathSaves(ctx, tx, campaignID, t.ID, srd521.DeathSaves{}); err != nil {
-					return nil, err
-				}
-				if _, err := ApplyConditionChange(ctx, tx, campaignID, t.ID, nil, srd521.ConditionChange{Condition: srd521.ConditionUnconscious}, dice); err != nil {
-					return nil, err
-				}
-				outcome += "; Unconscious ends"
-			}
-			if encounter != nil && encounter.Status == "active" {
-				encounter.SetHP(t.ID, after)
-			}
-			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome, HPBefore: &hp, HPAfter: &after})
+			r.Results = append(r.Results, entry)
 		}
+	case spell.ID == srd521.RevivifySpell:
+		if err := consumeMaterial(ctx, tx, campaignID, pc.ID, plan.Material); err != nil {
+			return nil, err
+		}
+		const consumed = "revives with 1 Hit Point; no missing body part is restored. One diamond consumed"
+		if first.Kind == "remains" {
+			if err := exec(`UPDATE npcs SET alive=true,hp=1,properties=properties-'srd521_death'-'srd521_gentle_repose'-'srd521_remains',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND NOT alive`, first.ID, campaignID); err != nil {
+				return nil, err
+			}
+			result(first, consumed)
+			break
+		}
+		if err := exec(`UPDATE player_characters SET hp=1,stats=stats-'srd521_death'-'srd521_gentle_repose',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND stats#>'{srd521_death_saves,dead}'='true'::jsonb`, first.ID, campaignID); err != nil {
+			return nil, err
+		}
+		if err := saveDeathSaves(ctx, tx, campaignID, first.ID, srd521.DeathSaves{}); err != nil {
+			return nil, err
+		}
+		if _, err := ApplyConditionChange(ctx, tx, campaignID, first.ID, nil, srd521.ConditionChange{Condition: srd521.ConditionUnconscious}, dice); err != nil {
+			return nil, err
+		}
+		before, after := 0, 1
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: first.ID.String(), Target: first.Name, Outcome: consumed, HPBefore: &before, HPAfter: &after})
+	case spell.ID == srd521.AuraOfLifeSpell:
+		result(first, "emits a 30-foot Aura of Life while you concentrate, for up to 10 minutes")
+	case spell.ID == srd521.DeathWardSpell:
+		ward, err := json.Marshal(srd521.DeathWardEffect{CastID: request.ActionID.String(), CasterID: pc.ID.String(), StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.DeathWardDurationSecond})
+		if err != nil {
+			return nil, err
+		}
+		if err := exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{`+srd521.DeathWardKey+`}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, ward, first.ID, campaignID); err != nil {
+			return nil, err
+		}
+		result(first, "is warded for 8 hours: its first drop to 0 Hit Points leaves it at 1, or an instant death without damage is negated")
+	case spell.ID == srd521.GreaterRestoration:
+		if err := consumeMaterial(ctx, tx, campaignID, pc.ID, plan.Material); err != nil {
+			return nil, err
+		}
+		var outcome string
+		switch plan.Choice {
+		case srd521.ConditionCharmed:
+			ended, err := EndConditionsByEffect(ctx, tx, campaignID, first.ID, nil, srd521.ConditionEndEvent{Source: "srd-5.2.1:content/spells/greater-restoration", Conditions: []string{srd521.ConditionCharmed}})
+			if err != nil {
+				return nil, err
+			}
+			if len(ended.Ended) == 0 {
+				return nil, ErrActionRefresh
+			}
+			outcome = "is no longer Charmed; other conditions remain"
+		case srd521.RestoreHPMaximum:
+			before, after, err := restoreHPMaximum(ctx, tx, campaignID, first.Holder, first.ID.String())
+			if err != nil {
+				return nil, err
+			}
+			outcome = fmt.Sprintf("is restored: maximum %d to %d; current Hit Points do not change", before, after)
+		default:
+			return nil, ErrActionRefresh
+		}
+		result(first, outcome+". Diamond dust consumed")
 	case spell.ID == srd521.GentleReposeSpell:
 		after := plan.Holding.Coins
 		after.CP -= srd521.GentleReposeCopper
@@ -269,6 +307,49 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		}
 	}
 	return r, nil
+}
+
+// healCohortTarget restores up to total Hit Points to one living target.
+func healCohortTarget(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, t game.CohortTarget, total int, encounter *combat.Encounter, dice srd521.Dice) (srd521.CohortResult, error) {
+	entry := srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name}
+	active := encounter != nil && encounter.Status == "active"
+	// Another creature's Hit Points stay private.
+	if t.Kind == "creature" {
+		tag, err := tx.Exec(ctx, `UPDATE npcs SET hp=LEAST($1,hp+$2),updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$4 AND alive`, t.MaxHP, total, t.ID, campaignID)
+		if err == nil && tag.RowsAffected() != 1 {
+			err = ErrActionRefresh
+		}
+		if err != nil {
+			return entry, err
+		}
+		if active {
+			encounter.SetHP(t.ID, min(t.MaxHP, t.HP+total))
+		}
+		entry.Outcome = fmt.Sprintf("regains up to %d Hit Points", total)
+		return entry, nil
+	}
+	var hp, maxHP int
+	if err := tx.QueryRow(ctx, `SELECT hp,max_hp FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, t.ID, campaignID).Scan(&hp, &maxHP); err != nil {
+		return entry, err
+	}
+	after := min(maxHP, hp+total)
+	if _, err := tx.Exec(ctx, `UPDATE player_characters SET hp=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, after, t.ID, campaignID); err != nil {
+		return entry, err
+	}
+	entry.Outcome, entry.HPBefore, entry.HPAfter = fmt.Sprintf("regains %d Hit Points (%d to %d)", after-hp, hp, after), &hp, &after
+	if hp == 0 && after > 0 {
+		if err := saveDeathSaves(ctx, tx, campaignID, t.ID, srd521.DeathSaves{}); err != nil {
+			return entry, err
+		}
+		if _, err := ApplyConditionChange(ctx, tx, campaignID, t.ID, nil, srd521.ConditionChange{Condition: srd521.ConditionUnconscious}, dice); err != nil {
+			return entry, err
+		}
+		entry.Outcome += "; Unconscious ends"
+	}
+	if active {
+		encounter.SetHP(t.ID, after)
+	}
+	return entry, nil
 }
 
 // PreviewSpellCohort prepares a spell cohort cast for the acting character for

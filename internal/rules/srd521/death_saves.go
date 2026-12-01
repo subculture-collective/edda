@@ -26,8 +26,9 @@ const (
 
 // DeathSaves is a player character's durable 0-HP state, stats.srd521_death_saves.
 // Successes and Failures count toward three; both reset when the character
-// regains Hit Points or becomes Stable. Dead is final: no supported rule
-// revives the character. Missing state is a living character with no saves.
+// regains Hit Points or becomes Stable. Only a supported revival, such as the
+// spell cohort's Revivify, ends Dead. Missing state is a living character with
+// no saves.
 type DeathSaves struct {
 	Successes int  `json:"successes,omitempty"`
 	Failures  int  `json:"failures,omitempty"`

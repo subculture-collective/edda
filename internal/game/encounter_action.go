@@ -311,7 +311,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		return unavailable("Detect Magic is available outside encounters only.")
 	}
 	// The existing two-actor encounter has no allied participant slice.
-	if active && intent.Kind == srd521.SpellCast && intent.EntryID == "cure-wounds" {
+	if active && !result.IsCohortCast() && intent.Kind == srd521.SpellCast && intent.EntryID == "cure-wounds" {
 		result.HealingTargets = nil
 		p.Targets = []ActionTarget{{ID: pc.ID, Label: pc.Name + " (self; touch)"}}
 		p.Options = []string{"Cure Wounds; self only in the two-actor encounter; verbal and somatic components; 2d8 + Wisdom capped at maximum HP; one level 1 slot; Magic action."}

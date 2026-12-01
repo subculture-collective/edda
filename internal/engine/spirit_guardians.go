@@ -161,7 +161,7 @@ func ApplyEmanationTrigger(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 				outcome.ZeroHP = append(outcome.ZeroHP, damaged.ZeroHP)
 			}
 		} else {
-			hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, creature, part)
+			hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, creature, part, trigger.Encounter)
 			if err != nil {
 				return nil, err
 			}

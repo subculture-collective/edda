@@ -93,11 +93,11 @@ func damagePlayer(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID,
 func applyPlayerDamage(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, part srd521.DamagePart, critical bool, source string, encounter *combat.Encounter, dice srd521.Dice, shared bool) (*playerDamage, error) {
 	var bond *game.WardingBond
 	var reduction *srd521.DamageReduction
+	now, err := damageClock(ctx, tx, campaignID, encounter)
+	if err != nil {
+		return nil, err
+	}
 	if !shared {
-		now, err := damageClock(ctx, tx, campaignID, encounter)
-		if err != nil {
-			return nil, err
-		}
 		if bond, err = game.ReadWardingBond(ctx, tx, campaignID, actorID, now); err != nil {
 			return nil, err
 		}
@@ -119,6 +119,13 @@ func applyPlayerDamage(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.
 		if resistances, err = bondResistances(stats, bond); err != nil {
 			return nil, err
 		}
+		aura, err := game.ReadAuraOfLife(ctx, tx, campaignID, actorID, now, false)
+		if err != nil {
+			return nil, err
+		}
+		if aura != nil {
+			resistances = append(resistances, srd521.AuraOfLifeResistance(aura.CastID))
+		}
 	}
 	damage, resisted, err := srd521.ApplyResistance(resistances, part)
 	if err != nil {
@@ -128,6 +135,18 @@ func applyPlayerDamage(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.
 	after, zero, err := srd521.ResolvePlayerDamage(hp, maxHP, damage, critical, saves)
 	if err != nil {
 		return nil, err
+	}
+	// A Death Ward replaces the first drop to 0 HP. The row lock above lets
+	// only one damage instance trigger it.
+	ward, err := srd521.DecodeDeathWard(stats)
+	if err != nil {
+		return nil, err
+	}
+	if zero != nil && hp > 0 && ward.Live(now) {
+		after, zero = 1, srd521.DeathWardDrop(hp, maxHP, damage, critical, saves)
+		if err := endDeathWard(ctx, tx, campaignID, actorID); err != nil {
+			return nil, err
+		}
 	}
 	if _, err := tx.Exec(ctx, `UPDATE player_characters SET hp=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, after, actorID, campaignID); err != nil {
 		return nil, err
@@ -140,6 +159,15 @@ func applyPlayerDamage(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.
 		zero.HPAfter = after
 		if err := saveDeathSaves(ctx, tx, campaignID, actorID, zero.After); err != nil {
 			return nil, err
+		}
+		if zero.After.Dead {
+			cause := srd521.DeathByDamage
+			if zero.Event == srd521.ZeroHPMassiveDamage {
+				cause = srd521.DeathByMassiveDamage
+			}
+			if err := recordDeath(ctx, tx, campaignID, actorID, now, cause); err != nil {
+				return nil, err
+			}
 		}
 		if zero.Event == srd521.ZeroHPDropped {
 			if zero.Condition, err = ApplyConditionChange(ctx, tx, campaignID, actorID, encounter, srd521.ConditionChange{Condition: srd521.ConditionUnconscious, Apply: true}, dice); err != nil {
@@ -187,11 +215,24 @@ func rollDeathSave(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID
 		return nil, err
 	}
 	active := encounter != nil && encounter.Status == "active"
-	if hp != 0 || saves.Dead || (saves.Stable && active) {
+	if hp != 0 || saves.Dead {
 		return nil, nil
 	}
+	now, err := damageClock(ctx, tx, campaignID, encounter)
+	if err != nil {
+		return nil, err
+	}
+	// This is the start of the character's turn: an ally's Aura of Life heals
+	// it first, so no save or recovery time is rolled. It then has Hit Points,
+	// so the same turn can't heal it again.
+	aura, err := game.ReadAuraOfLife(ctx, tx, campaignID, actorID, now, true)
+	if err != nil || (aura == nil && saves.Stable && active) {
+		return nil, err
+	}
 	var r *srd521.ZeroHPReceipt
-	if saves.Stable {
+	if aura != nil {
+		r = srd521.AuraOfLifeRecovery(saves, maxHP)
+	} else if saves.Stable {
 		r, err = srd521.ResolveStableRecovery(saves, maxHP, dice)
 	} else {
 		var bless string
@@ -209,6 +250,11 @@ func rollDeathSave(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID
 	}
 	if err := saveDeathSaves(ctx, tx, campaignID, actorID, r.After); err != nil {
 		return nil, err
+	}
+	if r.After.Dead {
+		if err := recordDeath(ctx, tx, campaignID, actorID, now, srd521.DeathBySaves); err != nil {
+			return nil, err
+		}
 	}
 	if r.Regained() {
 		if _, err := tx.Exec(ctx, `UPDATE player_characters SET hp=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, r.HPAfter, actorID, campaignID); err != nil {
@@ -230,10 +276,11 @@ func rollDeathSave(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID
 	return r, nil
 }
 
-// saveDeathSaves replaces stats.srd521_death_saves; the zero state removes it.
+// saveDeathSaves replaces stats.srd521_death_saves; the zero state removes it,
+// with any record of an earlier death.
 func saveDeathSaves(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, saves srd521.DeathSaves) error {
 	if saves == (srd521.DeathSaves{}) {
-		_, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats-'srd521_death_saves',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, actorID, campaignID)
+		_, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats-'srd521_death_saves'-'srd521_death',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, actorID, campaignID)
 		return err
 	}
 	encoded, err := json.Marshal(saves)
