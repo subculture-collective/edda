@@ -1,13 +1,28 @@
 package srd521
 
 import (
+	"os"
 	"slices"
+	"strings"
 	"testing"
 )
 
 func TestCoverage3SpellsMatchTheirSourceRecords(t *testing.T) {
 	pinned := coveragePinned(t)
-	for _, s := range coverage3Spells {
+	// Bestow Curse is pinned in the batch before the one the helper reads.
+	raw, err := os.Open("testdata/spells_198.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer raw.Close()
+	earlier, err := DecodeSpellRecords(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range earlier.Records {
+		pinned[strings.TrimPrefix(r.ID, prefix+"spells/")] = r
+	}
+	for _, s := range slices.Concat(coverage3Spells, coverage3AreaSpells) {
 		r, ok := pinned[s.ID]
 		if !ok {
 			t.Fatalf("%s has no pinned record", s.ID)
@@ -20,7 +35,7 @@ func TestCoverage3SpellsMatchTheirSourceRecords(t *testing.T) {
 		if r.Range.Kind == "feet" && s.RangeFeet != r.Range.Feet || r.Range.Kind == "touch" && s.RangeFeet != 5 || r.Range.Kind == "self" && s.RangeFeet != 0 {
 			t.Errorf("%s: range %d for %+v", s.ID, s.RangeFeet, r.Range)
 		}
-		if got, ok := CohortSpellByID(s.ID); !ok || got.ID != s.ID || !IsCoverage3Spell(s.ID) {
+		if got, ok := CohortSpellByID(s.ID); !ok || got.ID != s.ID || (IsCoverage3Spell(s.ID) == slices.ContainsFunc(coverage3AreaSpells, func(a CohortSpell) bool { return a.ID == s.ID })) {
 			t.Errorf("%s is not a cohort spell", s.ID)
 		}
 	}
@@ -79,5 +94,47 @@ func TestFireShieldChoosesOneResistanceAndTheOtherEruption(t *testing.T) {
 	spell, _ := CohortSpellByID(FireShieldSpell)
 	if !spell.ChoiceRequired() || len(spell.Choices()) != 2 {
 		t.Errorf("choices: %+v", spell.Choices())
+	}
+}
+
+func TestBestowCurseChoicesDurationsAndNecroticDamage(t *testing.T) {
+	spell, ok := CohortSpellByID(BestowCurseSpell)
+	if !ok || !IsCircleSpell(BestowCurseSpell) || !IsFoeRollSpell(BestowCurseSpell) || IsCoverage3Spell(BestowCurseSpell) || !spell.ChoiceRequired() || FoeRollSave(BestowCurseSpell) != "wisdom" || FoeRollTargets(BestowCurseSpell, 4) != 1 {
+		t.Fatalf("spell: %+v", spell)
+	}
+	// Six abilities and three other curses; nothing else is a curse.
+	if got := spell.Choices(); len(got) != 9 {
+		t.Fatalf("choices: %+v", got)
+	}
+	for _, c := range []string{"strength", "charisma", BestowCurseAttack, BestowCurseDodge, BestowCurseNecrotic} {
+		if _, _, ok := BestowCurseChoice(c); !ok {
+			t.Errorf("%s is not a curse", c)
+		}
+	}
+	if kind, ability, _ := BestowCurseChoice("wisdom"); kind != "ability" || ability != "wisdom" {
+		t.Errorf("ability curse: %s %s", kind, ability)
+	}
+	for _, c := range []string{"", "luck", "Strength", "both"} {
+		if _, _, ok := BestowCurseChoice(c); ok {
+			t.Errorf("%q is a curse", c)
+		}
+	}
+	// 1 minute, 10 minutes with a level 4 slot; a higher slot is not played.
+	for slot, want := range map[int]int{3: 60, 4: 600, 5: 0, 7: 0, 9: 0} {
+		if BestowCurseSeconds(slot) != want || spell.ConcentrationFor(slot) != want {
+			t.Errorf("slot %d lasts %d", slot, BestowCurseSeconds(slot))
+		}
+	}
+	for _, c := range []struct {
+		outcome string
+		dice    int
+	}{{"hit", 1}, {"critical-hit", 2}, {"miss", 0}} {
+		got, err := RollBestowCurse(c.outcome, &waveDice{faces: []int{8, 5}})
+		switch {
+		case err != nil || (c.dice == 0) != (got == nil):
+			t.Errorf("%s: %+v %v", c.outcome, got, err)
+		case got != nil && (len(got.Dice) != c.dice || got.DamageType != "necrotic"):
+			t.Errorf("%s: %+v", c.outcome, got)
+		}
 	}
 }

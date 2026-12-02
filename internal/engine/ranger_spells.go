@@ -146,6 +146,10 @@ func (m *markHit) Note() string {
 
 // Record stores the extra damage on the attack receipt under its own spell.
 func (m *markHit) Record(attack *srd521.AttackReceipt) {
+	if m.Rider.Label == "Bestow Curse" {
+		attack.BestowCurse = m.Extra
+		return
+	}
 	if m.Rider.DamageType == "necrotic" {
 		attack.Hex = m.Extra
 		return
@@ -161,10 +165,19 @@ func damageTypeLabel(t string) string { return strings.ToUpper(t[:1]) + t[1:] }
 // miss, an unmarked target or no mark.
 func huntersMarkDamage(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, sheet *srd521.CharacterSheet, target uuid.UUID, now int, outcome string, encounter *combat.Encounter, dice srd521.Dice) (*markHit, error) {
 	rider, ok := srd521.MarkRiderOn(sheet.Concentration, target.String(), now)
-	if !ok {
+	var extra *srd521.ExtraDamage
+	var err error
+	switch {
+	case ok:
+		extra, err = srd521.RollHuntersMark(outcome, dice)
+	case activeEncounter(encounter) && encounter.Cursed(target) == srd521.BestowCurseNecrotic:
+		// Bestow Curse's necrotic curse: the caster's concentration is on the
+		// curse, so no Hex or Hunter's Mark competes with it.
+		rider = srd521.MarkRider{Label: "Bestow Curse", DamageType: "necrotic"}
+		extra, err = srd521.RollBestowCurse(outcome, dice)
+	default:
 		return nil, nil
 	}
-	extra, err := srd521.RollHuntersMark(outcome, dice)
 	if err != nil || extra == nil {
 		return nil, err
 	}

@@ -112,3 +112,24 @@ func TestExpeditiousRetreatDashesNowWithoutAnAction(t *testing.T) {
 		t.Fatalf("concentration did not end it: %+v", got)
 	}
 }
+
+func TestBestowCurseNamesOneCurseAndOneAbility(t *testing.T) {
+	e, p, n := meleeEncounter(t, 30)
+	if e.Cursed(n) != "" || e.CursedSave(n, "strength") {
+		t.Fatal("cursed before the spell")
+	}
+	e.AddTurnEffect(TurnEffect{ID: "bc", Kind: TurnEffectBestowCurse, Spell: srd521.BestowCurseSpell, CasterID: p, TargetID: n, Choice: "strength", Concentration: true}, 10)
+	if e.Cursed(n) != "strength" || !e.CursedSave(n, "strength") || e.CursedSave(n, "dexterity") || e.Cursed(p) != "" {
+		t.Fatalf("curse: %q", e.Cursed(n))
+	}
+	// A curse that is not an ability gives no ability a Disadvantage.
+	e.EndTurnEffect("bc", n)
+	e.AddTurnEffect(TurnEffect{ID: "bc2", Kind: TurnEffectBestowCurse, CasterID: p, TargetID: n, Choice: srd521.BestowCurseAttack, Concentration: true}, 10)
+	if e.CursedSave(n, "strength") || e.Cursed(n) != srd521.BestowCurseAttack {
+		t.Fatalf("attack curse: %q", e.Cursed(n))
+	}
+	// It ends with the caster's Concentration.
+	if got := e.EndConcentrationEffects(""); len(got) != 1 || e.Cursed(n) != "" {
+		t.Fatalf("concentration: %+v", got)
+	}
+}

@@ -906,6 +906,11 @@ func (e *Encounter) PlayerAttack() (srd521.IncomingAttack, []string, error) {
 	exposed := e.AdvantageAgainst(e.npc().ID, e.player().ID)
 	facts.Advantage = append(facts.Advantage, exposed.Labels...)
 	facts.SourceIDs = append(facts.SourceIDs, exposed.Sources...)
+	// A foe that took the Dodge action (Bestow Curse) is attacked with Disadvantage.
+	if reason := e.dodgeDisadvantage(*e.npc()); reason != "" {
+		facts.Disadvantage = append(facts.Disadvantage, reason)
+		facts.SourceIDs = append(facts.SourceIDs, DodgeSource)
+	}
 	if reason := e.vexAdvantage(e.npc().ID); reason != "" {
 		facts.Advantage = append(facts.Advantage, reason)
 		facts.SourceIDs = append(facts.SourceIDs, srd521.MasterySource(srd521.MasteryVex))

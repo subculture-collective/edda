@@ -117,3 +117,12 @@ func fireShieldErupts(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, enco
 	attack.FireShield = eruption
 	return nil
 }
+
+// bestowCurseDamage rolls the extra 1d8 Necrotic of an attack roll that hit a
+// creature cursed with Bestow Curse's necrotic curse, or nil.
+func bestowCurseDamage(encounter *combat.Encounter, target uuid.UUID, outcome string, dice srd521.Dice) (*srd521.ExtraDamage, error) {
+	if !activeEncounter(encounter) || encounter.Cursed(target) != srd521.BestowCurseNecrotic {
+		return nil, nil
+	}
+	return srd521.RollBestowCurse(outcome, dice)
+}

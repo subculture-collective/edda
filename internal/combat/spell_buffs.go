@@ -23,6 +23,11 @@ const (
 	// (EncounterActor.HasteSpell), +2 Armor Class, Advantage on Dexterity
 	// saving throws and a limited extra action. Concentration.
 	TurnEffectHaste = "haste"
+	// TurnEffectBestowCurse is Bestow Curse on a creature that failed its
+	// Wisdom save: Choice is the curse (an ability, "attack", "dodge" or
+	// "necrotic"). The Dodge curse saves at the start of each of its turns
+	// (Ability, DC). It ends with the caster's Concentration.
+	TurnEffectBestowCurse = "bestow-curse"
 )
 
 // replaceTurnEffect ends the creature's earlier effect of kind: the spell
@@ -114,4 +119,22 @@ func (e *Encounter) GrantDash() {
 	if e.Status == "active" && !e.Budget.SpeedZero {
 		e.Budget.Movement += actorSpeed(*e.Active())
 	}
+}
+
+// Cursed is the curse a creature bears from Bestow Curse, or "".
+func (e *Encounter) Cursed(id uuid.UUID) string {
+	if e == nil {
+		return ""
+	}
+	if t := e.turnEffectOn(id, TurnEffectBestowCurse); t != nil {
+		return t.Choice
+	}
+	return ""
+}
+
+// CursedSave reports a creature whose Bestow Curse names ability: it has
+// Disadvantage on saving throws with it.
+func (e *Encounter) CursedSave(id uuid.UUID, ability string) bool {
+	curse := e.Cursed(id)
+	return curse != "" && curse == ability
 }

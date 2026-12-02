@@ -420,6 +420,11 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	if encounter.Haunted(npc.ID) {
 		target.Disadvantage = append(target.Disadvantage, srd521.PhantasmalDisadvantage)
 	}
+	// A Bestow Curse on the foe gives its attack rolls against the player,
+	// the caster, Disadvantage.
+	if encounter.Cursed(npc.ID) == srd521.BestowCurseAttack {
+		target.Disadvantage = append(target.Disadvantage, srd521.BestowCurseAttackDisadvantage)
+	}
 	// Blur does too, unless the NPC perceives the player another way.
 	blurred, err := blurredAgainst(ctx, tx, campaignID, encounter, player, npc)
 	if err != nil {
@@ -465,6 +470,8 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 			attack.SourceIDs = append(attack.SourceIDs, srd521.ViciousMockerySource)
 		case combat.DodgeDisadvantage:
 			attack.SourceIDs = append(attack.SourceIDs, combat.DodgeSource)
+		case srd521.BestowCurseAttackDisadvantage:
+			attack.SourceIDs = append(attack.SourceIDs, srd521.BestowCurseSource)
 		case srd521.BlurDisadvantage:
 			attack.SourceIDs = append(attack.SourceIDs, srd521.BlurSource)
 		case srd521.EvilWardDisadvantage:

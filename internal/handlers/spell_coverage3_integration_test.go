@@ -200,3 +200,91 @@ func TestIntegrationHaste(t *testing.T) {
 	}
 	_ = rival
 }
+
+// Bestow Curse (#1840 to #1844): Wisdom save against 15 (the foe's d20 of 3
+// plus its modifier fails; a 20 succeeds). Mira has two level 5 slots.
+func TestIntegrationBestowCurse(t *testing.T) {
+	e := newCircleEnv(t, "Bestow Curse")
+	e.entitle(srd521.BestowCurseSpell)
+	e.unavailable("bestow-curse:attack", 3, "active encounter")
+	rival := startWaveEncounter(t, e, false)
+	if p := e.prepare(e.spell("bestow-curse", 3)); p.Available {
+		t.Fatalf("no choice: %+v", p)
+	}
+	e.unavailable("bestow-curse:attack", 5, "level 3 or 4")
+	// A success is no effect, and no curse is left.
+	e.dice.face = 20
+	if saved := e.cast("bestow-curse:attack", 3, rival); !strings.Contains(saved.Results[0].Outcome, "no effect") || e.encounter().Cursed(rival) != "" {
+		t.Fatalf("saved: %+v", saved.Results)
+	}
+	e.dice.face = 3
+	e.endTurnWith(3)
+	e.refill()
+
+	// Disadvantage on attack rolls against the caster, for one minute.
+	cast := e.cast("bestow-curse:attack", 3, rival)
+	if e.encounter().Cursed(rival) != srd521.BestowCurseAttack || e.concentrating() != "bestow-curse" || !strings.Contains(cast.Results[0].Outcome, "Disadvantage on attack rolls against you") {
+		t.Fatalf("attack curse: %+v", cast.Results)
+	}
+	if fx := e.encounter().TurnEffectsOn(rival)[0]; fx.EndsRound-e.encounter().Round != 10 {
+		t.Fatalf("span: %+v", fx)
+	}
+	turn := e.endTurnWith(15)
+	a := turn.NPC[0]
+	if !slices.Contains(a.Disadvantage, srd521.BestowCurseAttackDisadvantage) || len(a.D20s) != 2 || !slices.Contains(a.SourceIDs, srd521.BestowCurseSource) {
+		t.Fatalf("curse attack: %+v", a)
+	}
+	// Ending the Concentration lifts it.
+	e.action(srd521.EndConcentration)
+	if e.encounter().Cursed(rival) != "" {
+		t.Fatal("the curse outlived the Concentration")
+	}
+	e.refill()
+
+	// An ability: its saves with that ability have Disadvantage.
+	e.cast("bestow-curse:wisdom", 3, rival)
+	if !e.encounter().CursedSave(rival, "wisdom") || e.encounter().CursedSave(rival, "strength") {
+		t.Fatalf("ability curse: %q", e.encounter().Cursed(rival))
+	}
+	e.action(srd521.EndConcentration)
+	e.endTurnWith(3)
+	e.refill()
+
+	// 1d8 Necrotic more on an attack roll that hits the cursed creature.
+	e.cast("bestow-curse:necrotic", 4, rival)
+	if fx := e.encounter().TurnEffectsOn(rival)[0]; fx.EndsRound-e.encounter().Round != 100 {
+		t.Fatalf("a level 4 slot lasts 10 minutes: %+v", fx)
+	}
+	e.endTurnWith(3)
+	e.dice.face = 15
+	hit := e.cast("ray-of-frost", 0, rival)
+	e.dice.face = 3
+	if !strings.Contains(hit.Results[0].Outcome, "Bestow Curse adds 8 Necrotic") {
+		t.Fatalf("necrotic: %+v", hit.Results)
+	}
+	// A miss adds nothing.
+	e.endTurnWith(3)
+	if miss := e.cast("ray-of-frost", 0, rival); strings.Contains(miss.Results[0].Outcome, "Bestow Curse") {
+		t.Fatalf("a miss: %+v", miss.Results)
+	}
+	e.action(srd521.EndConcentration)
+	e.refill()
+
+	// Dodge: a failed Wisdom save at the start of its turn costs it its action.
+	e.endTurnWith(3)
+	e.refill()
+	e.cast("bestow-curse:dodge", 3, rival)
+	hp := e.playerHP()
+	turn = e.endTurnWith(3)
+	if len(turn.NPC) != 0 || e.playerHP() != hp || !e.actorOf(rival).Dodging || len(turn.Saves) != 1 || turn.Saves[0].Success || !strings.Contains(turn.Saves[0].Reason, "takes the Dodge action") {
+		t.Fatalf("dodge: %+v saves %+v", turn.NPC, turn.Saves)
+	}
+	if facts, _, err := e.encounter().PlayerAttack(); err != nil || !slices.Contains(facts.Disadvantage, combat.DodgeDisadvantage) {
+		t.Fatalf("attacks against it: %+v %v", facts, err)
+	}
+	// A success: it acts as usual.
+	turn = e.endTurnWith(20)
+	if len(turn.NPC) != 1 || len(turn.Saves) != 1 || !turn.Saves[0].Success || e.actorOf(rival).Dodging {
+		t.Fatalf("saved: %+v saves %+v", turn.NPC, turn.Saves)
+	}
+}

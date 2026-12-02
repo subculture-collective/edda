@@ -40,6 +40,25 @@ const (
 	// HasteActionAttack and the rest are what Haste's extra action can be.
 	HasteActionAttack = "attack"
 
+	// BestowCurseSpell is a level 3 Action, Concentration up to 1 minute (10
+	// minutes with a level 4 slot): a creature the caster touches makes a Wisdom
+	// saving throw or is cursed with one effect of the caster's choice.
+	BestowCurseSpell  = "bestow-curse"
+	BestowCurseSource = prefix + "spells/bestow-curse"
+	// The curses that are not an ability: Disadvantage on attack rolls against
+	// the caster, the Dodge action unless a Wisdom save succeeds at the start
+	// of each of its turns, and 1d8 Necrotic damage more from the caster's
+	// attacks.
+	BestowCurseAttack   = "attack"
+	BestowCurseDodge    = "dodge"
+	BestowCurseNecrotic = "necrotic"
+	// BestowCurseDodgeCommand is the budget mark of a creature that must take
+	// the Dodge action this turn.
+	BestowCurseDodgeCommand = "bestow-curse-dodge"
+	BestowCurseDie          = 8
+	// BestowCurseAttackDisadvantage labels the Disadvantage a cursed creature
+	// has on attack rolls against the caster.
+	BestowCurseAttackDisadvantage = "Bestow Curse: the attacker has Disadvantage on attack rolls against its caster"
 	// ExpeditiousRetreatSource is the source of the Dash it grants.
 	ExpeditiousRetreatSource = prefix + "spells/expeditious-retreat"
 	// ExpeditiousRetreatEntry is the Dash intent's entry for the Bonus Action
@@ -55,12 +74,73 @@ var coverage3Spells = []CohortSpell{
 	{ID: HasteSpell, Label: "Haste", Level: 3, Casting: CastingAction, Concentration: 60, RangeFeet: 30, Somatic: true, MaterialText: "a shaving of licorice root"},
 }
 
-// IsCoverage3Spell reports a spell of this wave.
+// coverage3AreaSpells are the third wave's spells that save a creature the
+// caster touches, cast like Bane and Ray of Enfeeblement.
+var coverage3AreaSpells = []CohortSpell{
+	{ID: BestowCurseSpell, Label: "Bestow Curse", Level: 3, Casting: CastingAction, Concentration: 60, RangeFeet: 5, Somatic: true},
+}
+
+// BestowCurseSeconds is how long the curse lasts with slot while the caster
+// concentrates: 1 minute, or 10 minutes with a level 4 slot. A level 5 or
+// higher slot needs no Concentration and lasts 8 hours or more, longer than an
+// encounter holds an effect, so Edda doesn't play it and this says 0.
+func BestowCurseSeconds(slot int) int {
+	switch slot {
+	case 3:
+		return 60
+	case 4:
+		return 600
+	}
+	return 0
+}
+
+// BestowCurseChoice reads a curse choice: an ability name, or one of the three
+// other curses. ability is the ability a curse of the first kind names.
+func BestowCurseChoice(choice string) (kind, ability string, ok bool) {
+	switch {
+	case slices.Contains(abilityNames, choice):
+		return "ability", choice, true
+	case choice == BestowCurseAttack || choice == BestowCurseDodge || choice == BestowCurseNecrotic:
+		return choice, "", true
+	}
+	return "", "", false
+}
+
+// RollBestowCurse rolls the extra 1d8 Necrotic damage of one attack that
+// dealt damage to a cursed creature: two dice on a Critical Hit, nothing on a
+// miss.
+func RollBestowCurse(outcome string, dice Dice) (*ExtraDamage, error) {
+	count := 1
+	switch outcome {
+	case "critical-hit":
+		count = 2
+	case "hit":
+	default:
+		return nil, nil
+	}
+	rolls, total, err := RollCohortDice(count, BestowCurseDie, dice)
+	if err != nil {
+		return nil, err
+	}
+	return &ExtraDamage{Dice: rolls, Damage: total, DamageType: "necrotic"}, nil
+}
+
+// IsCoverage3Spell reports a self spell of this wave.
 func IsCoverage3Spell(id string) bool {
 	return slices.ContainsFunc(coverage3Spells, func(s CohortSpell) bool { return s.ID == id })
 }
 
 func coverage3Choices(id string) []SpellChoice {
+	if id == BestowCurseSpell {
+		var out []SpellChoice
+		for _, ability := range abilityNames {
+			out = append(out, SpellChoice{ID: ability, Label: "Disadvantage on " + ability + " ability checks and saving throws"})
+		}
+		return append(out,
+			SpellChoice{ID: BestowCurseAttack, Label: "Disadvantage on attack rolls against you"},
+			SpellChoice{ID: BestowCurseDodge, Label: "A Wisdom save at the start of each of its turns or it takes the Dodge action"},
+			SpellChoice{ID: BestowCurseNecrotic, Label: "1d8 Necrotic damage more when you damage it with an attack"})
+	}
 	if id == FireShieldSpell {
 		return []SpellChoice{
 			{ID: FireShieldWarm, Label: "A warm shield: Resistance to Cold damage, and a 2d8 Fire eruption against melee hitters"},
