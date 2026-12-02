@@ -152,3 +152,38 @@ func confirmClericChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	}
 	return again, nil
 }
+
+// confirmBardChoice saves a Bard choice the locked row still allows: the
+// choice is resolved again against the row, and only the prepared spells, the
+// Magical Discoveries spells and the replacement levels are written.
+func confirmBardChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, receipt *srd521.CreationChoiceReceipt) (*srd521.CreationChoiceReceipt, error) {
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
+		return nil, err
+	}
+	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	if err != nil {
+		return nil, ErrActionRefresh
+	}
+	again, next, err := srd521.ResolveBardChoice(&envelope.Build, sheet, receipt.Choice)
+	if err != nil || again.Reason != receipt.Reason {
+		return nil, ErrActionRefresh
+	}
+	spells, err := json.Marshal(next.Casting.SpellCohort.Spells)
+	if err != nil {
+		return nil, err
+	}
+	discoveries, err := json.Marshal(next.Features.Discoveries)
+	if err != nil {
+		return nil, err
+	}
+	f := next.Features
+	// Only these entries change, so unknown build metadata is preserved. An
+	// empty Discoveries list is omitted from the saved build.
+	if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(jsonb_set(jsonb_set(jsonb_set(jsonb_set(stats,'{srd521,casting,spell_cohort,spells}',$3::jsonb),'{srd521,features,bard_cantrip_replaced_at}',to_jsonb($4::int)),'{srd521,features,bard_spell_replaced_at}',to_jsonb($5::int)),'{srd521,features,bard_discovery_replaced_at}',to_jsonb($6::int)),'{srd521,features,discoveries}',$7::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID), spells, f.BardCantripReplacedAt, f.BardSpellReplacedAt, f.BardDiscoveryReplacedAt, discoveries); err != nil {
+		return nil, err
+	}
+	return again, nil
+}

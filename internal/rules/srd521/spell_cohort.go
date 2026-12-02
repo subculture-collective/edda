@@ -179,7 +179,7 @@ var LocateObjectKinds = strings.Fields("book coin document jewelry key ring tool
 
 // CohortSpellByID returns a cohort spell's contract.
 func CohortSpellByID(id string) (CohortSpell, bool) {
-	for _, s := range slices.Concat(cohortSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells, paladinWave3Spells, warlockCohortSpells, warlockAreaSpells, warlockReactionSpells) {
+	for _, s := range slices.Concat(cohortSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells, paladinWave3Spells, warlockCohortSpells, warlockAreaSpells, warlockReactionSpells, bardCohortSpells, bardAreaSpells) {
 		if s.ID == id {
 			return s, true
 		}
@@ -335,7 +335,7 @@ func IsSpellCohortFixture(sheet *CharacterSheet) bool {
 		return false
 	}
 	if IsClassFeatureFixture(sheet) && sheet.Spellcasting != nil {
-		return strings.HasPrefix(sheet.Scope, "sorcerer-") || strings.HasPrefix(sheet.Scope, "wizard-") || strings.HasPrefix(sheet.Scope, "paladin-") || strings.HasPrefix(sheet.Scope, "druid-") || strings.HasPrefix(sheet.Scope, "warlock-") || strings.HasPrefix(sheet.Scope, "cleric-")
+		return strings.HasPrefix(sheet.Scope, "sorcerer-") || strings.HasPrefix(sheet.Scope, "wizard-") || strings.HasPrefix(sheet.Scope, "paladin-") || strings.HasPrefix(sheet.Scope, "druid-") || strings.HasPrefix(sheet.Scope, "warlock-") || strings.HasPrefix(sheet.Scope, "cleric-") || strings.HasPrefix(sheet.Scope, "bard-")
 	}
 	return CohortClass(sheet) != ""
 }

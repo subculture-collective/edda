@@ -140,6 +140,15 @@ type FeatureFixture struct {
 	// DivineOrder is the Cleric's Divine Order, "protector" or "thaumaturge"
 	// (cleric_features.go).
 	DivineOrder string `json:"divine_order,omitempty"`
+	// BardCantripReplacedAt, BardSpellReplacedAt and BardDiscoveryReplacedAt are
+	// the Bard level at which it last replaced a cantrip, a prepared spell and
+	// a Magical Discoveries spell (bard_prepare.go).
+	BardCantripReplacedAt   int `json:"bard_cantrip_replaced_at,omitempty"`
+	BardSpellReplacedAt     int `json:"bard_spell_replaced_at,omitempty"`
+	BardDiscoveryReplacedAt int `json:"bard_discovery_replaced_at,omitempty"`
+	// Discoveries are the College of Lore Bard's two Magical Discoveries
+	// spells from the Cleric, Druid and Wizard lists (bard_casting.go).
+	Discoveries []string `json:"discoveries,omitempty"`
 	// Land is the Circle of the Land Druid's chosen land, set as a Long Rest
 	// finishes (druid_circle.go).
 	Land string `json:"land,omitempty"`
@@ -259,6 +268,7 @@ func classCapabilities(class string, level int) []fixtureFeature {
 		add(bardExpertiseLevel, FeatureBardExpertise, "Expertise (two proficient skills; two more at level 9)", bardExpertiseSource)
 		add(fontOfInspirationLevelMin, FeatureFontOfInspiration, "Font of Inspiration (slot for a use; no action)", fontOfInspirationSource)
 		add(superiorInspirationLevel, FeatureSuperiorInspiration, "Superior Inspiration (Initiative regains uses)", superiorInspirationSource)
+		bardCastingCapabilities(level, add)
 	case "wizard":
 		add(1, FeatureWizardSpellcasting, "Spellcasting (Wizard list and spellbook; casting is not playable)", wizardSpellcastingSource)
 		add(scholarLevelMin, FeatureScholar, "Scholar (Expertise in one proficient knowledge skill)", scholarSource)
@@ -312,6 +322,7 @@ func (f *FeatureFixture) clone() FeatureFixture {
 	c.Spellbook = f.Spellbook.clone()
 	c.Metamagic = slices.Clone(f.Metamagic)
 	c.LoreSkills = slices.Clone(f.LoreSkills)
+	c.Discoveries = slices.Clone(f.Discoveries)
 	c.KnownForms = slices.Clone(f.KnownForms)
 	c.Invocations = slices.Clone(f.Invocations)
 	c.MysticArcanum = slices.Clone(f.MysticArcanum)
@@ -336,7 +347,7 @@ func (f *FeatureFixture) clone() FeatureFixture {
 
 // capacityOnlyFeatures are capability rows whose capacity and recovery are
 // playable but whose activation is not yet.
-var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureRangerSpellcasting: true, FeaturePaladinSpellcasting: true, FeatureDruidSpellcasting: true, FeatureClericSpellcasting: true, FeaturePactMagic: true, FeatureEldritchInvocations: true, FeatureMysticArcanum: true, FeatureDeftExplorer: true, FeatureRangerExpertise: true, FeatureRoving: true}
+var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureRangerSpellcasting: true, FeaturePaladinSpellcasting: true, FeatureDruidSpellcasting: true, FeatureClericSpellcasting: true, FeatureBardSpellcasting: true, FeatureMagicalSecrets: true, FeatureWordsOfCreation: true, FeatureCountercharm: true, FeaturePactMagic: true, FeatureEldritchInvocations: true, FeatureMysticArcanum: true, FeatureDeftExplorer: true, FeatureRangerExpertise: true, FeatureRoving: true}
 
 // advancesAsFeatureFixture reports a class whose feature fixture may carry one
 // saved advancement (advancement.go).
@@ -373,6 +384,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		return nil, err
 	}
 	if err := validateClericFields(b, level); err != nil {
+		return nil, err
+	}
+	if err := validateBardFields(b, level); err != nil {
 		return nil, err
 	}
 	if b.Class == "druid" {
@@ -491,6 +505,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	if f.Subclass == CollegeOfLore {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureCuttingWords, "Cutting Words (Reaction; College of Lore)", cuttingWordsSource, true})
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureLoreProficiencies, "Bonus Proficiencies (College of Lore: three chosen skills)", loreProficienciesSource, true})
+		if level >= MagicalDiscoveriesLevel {
+			sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureMagicalDiscoveries, "Magical Discoveries (two always-prepared Cleric, Druid or Wizard spells; casting is not playable)", magicalDiscoveriesSource, false})
+		}
 	}
 	if subclass, ok := classSubclass(b.Class); ok && f.Subclass == subclass.ID && (b.Class == "sorcerer" || b.Class == "wizard" || b.Class == "ranger" || b.Class == "druid") {
 		// The subclass and its features at the class's own level. The
@@ -562,6 +579,11 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	}
 	if isClericCaster(b) {
 		if err := projectClericCasting(sheet, b, level); err != nil {
+			return nil, err
+		}
+	}
+	if isBardCaster(b) {
+		if err := projectBardCasting(sheet, b, level); err != nil {
 			return nil, err
 		}
 	}

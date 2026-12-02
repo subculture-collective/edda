@@ -15,7 +15,7 @@ The class feature Sorcerer, Wizard and [Paladin](paladin-features.md#spellcastin
 cast cohort spells through the same path with their own entitlement and slots;
 the Paladin also casts Divine Smite and Divine Favor, which no other class can
 prepare. The class feature [Cleric](cleric-features.md#spellcasting-556-503) casts with Wisdom from the printed Cleric list and its Life Domain spells. The class feature [Druid](druid-features.md#spellcasting-637) casts with Wisdom from
-the printed Druid list and its Circle of the Land spells. The class feature [Warlock](warlock-features.md#pact-magic) casts with Charisma
+the printed Druid list and its Circle of the Land spells. The class feature [Bard](bard-features.md#spellcasting-502-503) casts with Charisma from the printed Bard list, with Magical Secrets and Magical Discoveries spells. The class feature [Warlock](warlock-features.md#pact-magic) casts with Charisma
 from its Pact Magic slots. An
 entitled test Ranger casts the [Ranger spells](#ranger-spells) below and any cohort
 spell on the Ranger list. The

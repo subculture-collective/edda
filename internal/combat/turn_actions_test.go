@@ -114,3 +114,25 @@ func TestSapIsConsumedOnceAndExpiresAtThePlayersTurn(t *testing.T) {
 		t.Fatal("Sap outlasted the start of the player's next turn")
 	}
 }
+
+func TestViciousMockeryIsConsumedOnceAndEndsWithTheCreaturesTurn(t *testing.T) {
+	e, p, n := meleeEncounter(t, 30)
+	e.Mock(n)
+	e.Mock(n)
+	if len(e.Mocked) != 1 || e.TakeMock(p) != "" {
+		t.Fatalf("mocked=%v", e.Mocked)
+	}
+	e.Advance()
+	if got := e.NPCAttackDisadvantage(); !slices.Equal(got, []string{srd521.ViciousMockeryDisadvantage}) {
+		t.Fatalf("preview=%v", got)
+	}
+	if e.TakeMock(n) != srd521.ViciousMockeryDisadvantage || e.TakeMock(n) != "" {
+		t.Fatal("Vicious Mockery not consumed exactly once")
+	}
+	// A mocked creature that never attacks loses it when its turn ends.
+	e.Mock(n)
+	e.Advance()
+	if e.Active().ID != p || len(e.Mocked) != 0 {
+		t.Fatalf("Vicious Mockery outlasted the creature's turn: %v", e.Mocked)
+	}
+}

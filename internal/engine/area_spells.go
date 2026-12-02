@@ -316,7 +316,7 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 // automatically.
 func confirmCreatureSave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, spell srd521.CohortSpell, t game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
 	area, _ := srd521.AreaSpellByID(spell.ID)
-	rolls, err := srd521.RollAreaDamage(spell, 0, r.SlotLevel, dice)
+	rolls, err := srd521.RollAreaDamage(spell, pc.Level, r.SlotLevel, dice)
 	if err != nil {
 		return err
 	}
@@ -348,6 +348,16 @@ func confirmCreatureSave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 			outcome = word + ": no effect"
 		case h.Killed:
 			outcome += "; it is reduced to 0 Hit Points and disintegrates: only fine dust remains, and its nonmagical worn and carried gear turns to dust with it"
+		}
+	}
+	if spell.ID == srd521.ViciousMockerySpell && !ok && amount > 0 {
+		// Without an encounter no turn order is tracked, so the Disadvantage
+		// has nothing to attach to.
+		if encounterActor(encounter, t.ID) != nil {
+			encounter.Mock(t.ID)
+			outcome += "; its next attack roll before the end of its next turn has Disadvantage"
+		} else {
+			outcome += "; its next attack roll has Disadvantage until the end of its next turn (no turn order is tracked for it here)"
 		}
 	}
 	if spell.ID == srd521.MindSpikeSpell && !ok {

@@ -169,7 +169,7 @@ func WarlockLevel(sheet *CharacterSheet) int { return fixtureClassLevel(sheet, "
 // CasterClassLevel is the class level the cohort cast rules need: a Druid's
 // for its Circle spells, a Warlock's for its Mystic Arcanum, else 0.
 func CasterClassLevel(sheet *CharacterSheet) int {
-	return max(DruidLevel(sheet), WarlockLevel(sheet), ClericLevel(sheet))
+	return max(DruidLevel(sheet), WarlockLevel(sheet), ClericLevel(sheet), BardLevel(sheet))
 }
 
 // isWarlockCaster reports a class feature Warlock with the cast entitlement.
