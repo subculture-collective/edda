@@ -563,7 +563,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		for _, feature := range granted {
 			// Dragon Wings has an encounter action, and Supreme Sneak a Cunning
 			// Strike option; the other subclass features have no activation.
-			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, feature.Name, subclass.FeatureSourceID(feature.ID), b.Class == "sorcerer" && feature.ID == FeatureDragonWings || b.Class == "rogue" && feature.ID == FeatureSupremeSneak})
+			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, feature.Name, subclass.FeatureSourceID(feature.ID), b.Class == "sorcerer" && feature.ID == FeatureDragonWings || b.Class == "rogue" && feature.ID == FeatureSupremeSneak || b.Class == "druid" && feature.ID == FeatureLandsAid})
 		}
 	}
 	projectChannelSubclass(sheet, b.Class, level, f)

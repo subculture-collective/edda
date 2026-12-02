@@ -91,6 +91,25 @@ option has none, and level 15 improves only the chosen one.
   damage: Fire arid, Cold polar, Lightning temperate, Poison tropical. With no
   land chosen there is the immunity and no Resistance.
 
+## Land's Aid (#670)
+
+A Circle of the Land Druid of level 3 or more (`lands-aid`) may use
+`combat-lands-aid` as a Magic action, spending one Wild Shape use. The preview
+offers every living creature other than the Druid that the encounter rules within
+60 feet, friend or foe, each with its own reason when it is out of reach. The
+request's `target_ids` are the creatures it chooses to damage: each makes a
+Constitution saving throw against the Druid's spell save DC (8 + Wisdom modifier
++ Proficiency Bonus), taking the one 2d6 Necrotic roll on a failure and half,
+rounded down, on a success. The entry `heal:<creature>` names the one creature
+that regains 2d6 Hit Points (rolled separately): the Druid itself, or an offered
+creature, which may or may not be one of those damaged. The dice are 3d6 from
+level 10 and 4d6 from level 14, for both. Damage, healing, the Wild Shape use and
+the encounter records save in one transaction, and the receipt lists no
+creature's Hit Points. Edda keeps no map, so the point and the 10-foot-radius
+Sphere are the creatures the encounter rules within 60 feet; nothing is
+filtered for friends. It is not the Aid spell. The web menu lists the action;
+naming the creature to heal is an API entry.
+
 ## Feat offers (#652, #661)
 
 The [feat selection](feat-selection.md) fixture already offers a Druid its
@@ -99,7 +118,7 @@ other qualified feat at 19. A test now pins those grants for the Druid.
 
 ## Not covered
 
-- Land's Aid (#670), the Short Rest slot recovery of Natural Recovery (#672),
+- The Short Rest slot recovery of Natural Recovery (#672),
   Nature's Sanctuary (#674, #675), Wild Companion (#650), Druidic (#640) and
   the Magician (#642): not done here.
 - Nature's Ward's Poisoned immunity applies to condition instances applied

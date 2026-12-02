@@ -548,3 +548,42 @@ func TestIntegrationPaladinSlotsRecoverOnACompletedLongRestOnly(t *testing.T) {
 		t.Fatalf("long rest: %+v %v", long.Recovered, f.ledger().SlotsSpent)
 	}
 }
+
+// #670: a Circle of the Land Druid's Land's Aid spends a Magic action and one
+// Wild Shape use. The chosen Wolf makes a Constitution save (DC 8 + Wisdom 1 +
+// Proficiency 3 = 12) against 2d6 Necrotic damage, and the Bone guard, chosen
+// separately, regains 2d6.
+func TestIntegrationLandsAid(t *testing.T) {
+	f, skeleton := channelTable(t, "druid", 5, 10, srd521.CircleOfTheLand)
+	sheet := f.sheet()
+	if !srd521.HasFeature(sheet, srd521.FeatureLandsAid) || f.resources(sheet)[srd521.FeatureWildShape] != "2/2" || srd521.LandsAidDC(sheet) != 12 {
+		t.Fatalf("sheet: %+v %v", sheet.Capabilities, f.resources(sheet))
+	}
+	aid := game.ActionIntent{Kind: combat.EncounterLandsAid, EntryID: srd521.LandsAidHealPrefix + skeleton.String()}
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(aid)
+	if !p.Available || len(p.Targets) != 2 || !slices.Contains(p.Costs, game.ActionCost{ResourceID: "magic-action", Amount: 1}) || !slices.Contains(p.Costs, game.ActionCost{ResourceID: srd521.FeatureWildShape, Amount: 1}) || !strings.Contains(strings.Join(p.Options, " "), "DC 12") || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	// The creature to heal must be offered; the entry names no stranger.
+	f.refused(game.ActionIntent{Kind: combat.EncounterLandsAid, EntryID: srd521.LandsAidHealPrefix + uuid.NewString()}, "not offered")
+	f.refused(game.ActionIntent{Kind: combat.EncounterLandsAid, EntryID: "heal:nobody"}, "heal:<creature>")
+
+	wolf := f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target)
+	request := f.request(p, f.target)
+	// Damage 3 + 4, healing 5 + 6, then the Wolf's save d20 2 (+2 = 4) fails.
+	f.rollsBack(request, []int{3, 4, 5, 6, 2}, actionStages[1:]...)
+	request, result := f.races(request, 3, 4, 5, 6, 2)
+	got := receiptAs[srd521.LandsAidReceipt](t, result)
+	f.replays(request, result)
+	if got.DC != 12 || got.DamageTotal != 7 || got.Healing != 11 || len(got.Results) != 2 || got.Results[0].Saved == nil || *got.Results[0].Saved || got.Results[0].Damage != 7 || got.Results[1].Healing != 11 || got.UsesAfter != 1 {
+		t.Fatalf("receipt: %+v", got)
+	}
+	if f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != wolf-7 || f.number(`SELECT hp FROM npcs WHERE id=$1`, skeleton) != 13 || f.featureField("wild_shape_spent") != 1 || f.encounter().Budget.Action {
+		t.Fatalf("effects: wolf %d skeleton %d spent %d %+v", f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target), f.number(`SELECT hp FROM npcs WHERE id=$1`, skeleton), f.featureField("wild_shape_spent"), f.encounter().Budget)
+	}
+
+	// Another Druid without the Circle has none of it.
+	plain, _ := channelTable(t, "druid", 5, 10, "")
+	plain.refused(game.ActionIntent{Kind: combat.EncounterLandsAid}, "Circle of the Land")
+}

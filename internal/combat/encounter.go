@@ -52,7 +52,10 @@ const (
 	// EncounterPresence is the Berserker's Intimidating Presence: a Bonus
 	// Action. Its restore entry spends a Rage use with no action and is
 	// EncounterPresenceFree.
-	EncounterPresence     = "combat-intimidating-presence"
+	EncounterPresence = "combat-intimidating-presence"
+	// EncounterLandsAid is the Circle of the Land Druid's Land's Aid, a Magic
+	// action.
+	EncounterLandsAid     = "combat-lands-aid"
 	EncounterPresenceFree = "presence-free"
 	EncounterNimbusFree   = "holy-nimbus-free"
 	// EncounterUtilize is what an item use that takes the Utilize action spends:
@@ -506,7 +509,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		if err := e.spendAction(true); err != nil {
 			return err
 		}
-	case srd521.TirelessKind, EncounterChannelDivinity:
+	case srd521.TirelessKind, EncounterChannelDivinity, EncounterLandsAid:
 		// A Magic action: Action Surge's extra action can't be one.
 		if err := e.spendAction(false); err != nil {
 			return err

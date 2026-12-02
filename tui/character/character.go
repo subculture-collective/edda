@@ -355,7 +355,7 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 				support = "supported on Strength checks and saves"
 			case capability.ID == srd521.FeatureSlowFall && srd521.IsMonkFixture(sheet):
 				support = "supported on /fall slow-fall"
-			case slices.Contains([]string{srd521.FeaturePrimalKnowledge, srd521.FeatureBrutalStrike, srd521.FeatureImprovedBrutalStrike, srd521.FeatureRelentlessRage, srd521.FeaturePersistentRage, srd521.FeatureFrenzy, srd521.FeatureTacticalShift, srd521.FeatureArchdruid, srd521.FeatureImprovedBrutalStrike17, srd521.FeatureMindlessRage, srd521.FeatureIntimidatingPresence}, capability.ID) && srd521.IsClassFeatureFixture(sheet),
+			case slices.Contains([]string{srd521.FeaturePrimalKnowledge, srd521.FeatureBrutalStrike, srd521.FeatureImprovedBrutalStrike, srd521.FeatureRelentlessRage, srd521.FeaturePersistentRage, srd521.FeatureFrenzy, srd521.FeatureTacticalShift, srd521.FeatureArchdruid, srd521.FeatureImprovedBrutalStrike17, srd521.FeatureMindlessRage, srd521.FeatureIntimidatingPresence, srd521.FeatureLandsAid}, capability.ID) && srd521.IsClassFeatureFixture(sheet),
 				slices.Contains([]string{srd521.FeatureMartialArts, srd521.FeatureWholenessOfBody, srd521.FeatureFleetStep}, capability.ID) && srd521.IsMonkFixture(sheet):
 				support = "supported in web client encounters; the TUI has none"
 			case capability.ID == srd521.FeatureMonksFocus && srd521.IsMonkFixture(sheet):
