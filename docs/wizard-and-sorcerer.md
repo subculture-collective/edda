@@ -1,11 +1,11 @@
-# Wizard and Sorcerer fixtures (#1764, #1766, #1767, #1779, #1790, #1174, #1183, #1187, #1192, #1176, #1189, #1190, #1194, #1195, #1196, #1201, #1203, #1204, #1205, #1206, #1760, #1761, #1768, #1770, #1771, #1772, #1773, #1774, #1783, #1784, #1787, #1791, #1999, #2000, #2001, #2002, #2003)
+# Wizard and Sorcerer fixtures (#1179, #1184, #1185, #1777, #1785, #1788, #1764, #1766, #1767, #1779, #1790, #1174, #1183, #1187, #1192, #1176, #1189, #1190, #1194, #1195, #1196, #1201, #1203, #1204, #1205, #1206, #1760, #1761, #1768, #1770, #1771, #1772, #1773, #1774, #1783, #1784, #1787, #1791, #1999, #2000, #2001, #2002, #2003)
 
 Parts of #2153 (Wizard) and #2151 (Sorcerer). These run on the isolated
 [class feature fixtures](class-features.md): an entitled Wizard or Sorcerer of
 any level from 1 to 20, built the same way as the Fighter, Bard, Cleric and
 Druid in [class resources](class-resources.md). No player can reach them.
-Nothing here adds class creation, advancement, spell casting or production
-eligibility.
+Nothing here adds class creation, advancement or production eligibility. A
+fixture casts only with the cast entitlement below.
 
 ## Entry
 
@@ -82,7 +82,7 @@ Elemental Affinity type and so on) are not executed.
 **Sorcery Points (#1183).** No pool at level 1; from level 2 the pool equals
 the Sorcerer level. A Long Rest restores all spent points once. A Short Rest
 restores none. Spending points on Metamagic is a rule function (below); Font of
-Magic conversions are **not played**.
+Magic conversions are the Flexible Casting actions below.
 
 **Innate Sorcery (#1187).** Two uses at every level. On the player's encounter
 turn, `combat-innate-sorcery` spends the Bonus Action and one use and saves an
@@ -91,7 +91,7 @@ encounter, off the turn, with the Bonus Action spent, with no use left, while
 already active, and for any other class. It needs no concentration and starts
 none. The sheet lists an active Innate Sorcery. A Long Rest restores both uses;
 a Short Rest restores none. The save DC bonus and spell attack Advantage are
-**not applied**, because nothing casts yet. The Incarnate two-point alternative
+**not applied** to casts yet. The Incarnate two-point alternative
 is not played.
 
 **Draconic subclass (#1192).** `subclass: "draconic-sorcery"` needs Sorcerer
@@ -127,8 +127,8 @@ none of these grants) are refused. It stores nothing.
   Heightened and Quickened Spell) for a casting that used the options in `used`.
   A casting takes one option, except Empowered and Seeking Spell, which add to
   another. Too few points, an unknown option or a second ordinary option is
-  refused. It spends points only: no Sorcerer casts yet, so no option's effect
-  on a spell is applied, and Sorcery Incarnate's two-option rule is not played.
+  refused. It spends points only: the cast path doesn't call it yet, so no option's
+  effect on a spell is applied, and Sorcery Incarnate's two-option rule is not played.
 - **Sorcerous Restoration (#1194, #1195).** At Sorcerer level 5 a Short Rest entry may add
   `restore-N` (`hit-dice-2+restore-2`): when the rest finishes it regains N
   expended Sorcery Points, at most half the Sorcerer level rounded down, and the
@@ -150,8 +150,8 @@ none of these grants) are refused. It stores nothing.
   `ApplyElementalAffinity(damageType, rolls, index)` adds the Charisma modifier (at
   least 0) to the one damage roll of a spell that deals the chosen type, and to no
   other roll. A spell of another type, a weapon hit, an index outside the rolls and
-  a Sorcerer without the affinity are refused. It is a rule function: no Sorcerer
-  casts yet, so no spell calls it.
+  a Sorcerer without the affinity are refused. It is a rule function that no cast
+  calls yet.
 - **Dragon Wings (#1205, #1206).** One use, restored by a Long Rest or 3 Sorcery
   Points. The Character tab's action list and the encounter action
   `combat-dragon-wings` run it on the player's encounter turn:
@@ -212,6 +212,69 @@ These change the saved spellbook only; there is no action for them yet.
   `+mastery`, a level 2 spell for the level 1 one, a rest stopped early, a Short
   Rest and a Wizard without Spell Mastery are refused, and a refused swap refuses
   the whole rest. The web Long Rest option shows the two selects.
+
+## Casting (#1179, #1777, #1785, #1788)
+
+A Sorcerer or Wizard fixture casts when its build also holds
+`casting.spell_cohort` with `profile: "arcane-cast-isolated-v1"`,
+`isolated_entitlement: true`, no `slots` and no Warding Bond. Beside it
+`casting` may hold only `verbal`, `somatic`, `focus` and `concentration`. The
+cast runs through the [spell cohort](spell-cohort.md) preview and confirmation,
+with the same components, slot-per-turn, Ritual, long-cast and effect-stacking
+adapters (`arcane_casting.go`, `spell_cohort.go`).
+
+- **Ability.** A Sorcerer casts with Charisma, a Wizard with Intelligence: spell
+  save DC 8 + Proficiency Bonus + modifier, and the same for the attack bonus
+  without the 8. An Arcane Focus replaces only a Material component with no
+  price that isn't consumed.
+- **Slots.** A cast spends a slot from the class feature ledger
+  (`features.slots_spent`), so a Long Rest restores it. A created slot (below)
+  is spent first.
+- **Sorcerer spells.** `spell_cohort.spells` lists the prepared cohort spells.
+  Each must be on the printed Sorcerer list (138 entries, PDF pp. 67-69,
+  `testdata/sorcerer_spell_list.json`), of a level the Sorcerer has slots for,
+  within the table's Cantrips and Prepared Spells counts. Detect Magic is
+  castable as a Ritual because it is prepared.
+- **Wizard spells.** The spellbook is the list: `spell_cohort.spells` must be
+  empty. Known cantrips, prepared spells and the Spell Mastery and Signature
+  spells cast normally. A book spell with the Ritual tag that isn't prepared
+  casts only as a Ritual (Ritual Adept). Edda has no item for the book, so the
+  fixture's book is always at hand to read.
+- **Spell Mastery.** `ID:mastery` casts a Mastery spell at its own level with no
+  slot, as often as wanted. A higher level is an ordinary cast with a slot.
+- **Signature Spells.** `ID:signature` casts a Signature spell at level 3 with no
+  slot. Each of the two spells has its own use (`signature_first_spent`,
+  `signature_second_spent`), restored by a Short or Long Rest. A higher level is
+  an ordinary cast with a slot.
+
+Only cohort spells cast. A spell is castable by a class when the cohort has it
+and the class list prints it. Today that is Fire Bolt, Acid Splash, Ray of
+Frost, Shocking Grasp, Mending, Burning Hands, Detect Magic, Fog Cloud, Sleep,
+Ray of Sickness, Blur, Hold Person, Web, Misty Step, Magic Weapon, Fireball,
+Lightning Bolt, Sleet Storm, Stinking Cloud, Blight, Ice Storm and Cone of Cold
+for both, plus Gentle Repose and Locate Object for the Wizard and Insect Plague
+for the Sorcerer.
+
+**Adding a spell.** Add its `CohortSpell` record (and its preview and
+confirmation, as for any cohort spell). If the printed Sorcerer or Wizard list
+names it, those fixtures can prepare and cast it with no other change.
+
+## Flexible Casting (#1184, #1185)
+
+From Sorcerer level 2, two confirmed actions convert slots and Sorcery Points.
+Neither is a cast.
+
+- `flexible-casting-points` with `slot_level` N expends one unexpended slot of
+  level N (no action) and regains N Sorcery Points, never above the pool's
+  maximum. A full pool refuses it.
+- `flexible-casting-slot` with `slot_level` N spends the Creating Spell Slots
+  cost and creates one slot of level N, with a Bonus Action on the player's own
+  turn in an encounter. Level: cost / minimum Sorcerer level: 1: 2/2, 2: 3/3,
+  3: 5/5, 4: 6/7, 5: 7/9. Created slots are saved apart from the class slots in
+  `features.created_slots`, show as `created-slot-N` and are gone after a
+  completed Long Rest.
+
+The web Character tab offers both under Class features. The TUI has no command.
 
 ## Sorcerer spell slots (#1182)
 
@@ -292,9 +355,11 @@ mechanics to the catalogue (`Monster.Available` stays false).
 
 ## Not covered
 
-- Casting any Wizard or Sorcerer spell, Arcane Recovery and Font of Magic
-  conversions. Metamagic spending and Elemental Affinity damage are rule
-  functions with no caller until casting exists.
+- Casting a spell the cohort doesn't have, Arcane Recovery, Draconic Spells and
+  Innate Sorcery's DC and Advantage. Metamagic spending and Elemental Affinity
+  damage are still rule functions with no caller on the cast path.
+- The Wizard slot (#1775) and multiclass slot (#1776) qualifications. They
+  waited on #2005, and the multiclass fixture has no cast entitlement yet.
 - Actions, receipts and saved history for copying a found spell, the lost book,
   Spell Mastery and Metamagic selection. They are rule functions with unit tests.
   Sorcery Incarnate, Sorcerous Restoration, Dragon Wings and the Long Rest spell
@@ -317,6 +382,10 @@ mechanics to the catalogue (`Monster.Available` stays false).
   attacks and Training with their negative cases. Memorize Spell is in
   `wizard_features_test.go` and its PostgreSQL test (preview, rollback, race, replay) in
   `arcane_fixtures_integration_test.go`.
+- `internal/rules/srd521/arcane_casting_test.go` and
+  `internal/handlers/arcane_casting_integration_test.go` (PostgreSQL): casting,
+  Rituals, Spell Mastery, Signature Spells and Flexible Casting, with inert
+  previews, rollback, races and replays.
 - `internal/rules/srd521/{sorcerer_features,wizard_features,caster_proficiencies}_test.go`:
   the items above with their negative cases. The handler integration tests also
   cover Sorcery Incarnate and Sorcerous Restoration (preview, rollback, race,

@@ -87,6 +87,13 @@ type FeatureFixture struct {
 	LuckSpent int `json:"luck_spent,omitempty"`
 	// Spellbook is the Wizard fixture's saved spells.
 	Spellbook *WizardSpellbook `json:"spellbook,omitempty"`
+	// CreatedSlots counts the Sorcerer's unexpended slots of levels 1 to 5
+	// that Flexible Casting created; a Long Rest takes them away. The
+	// Signature counters are the level 20 Wizard's spent free casts of its
+	// first and second Signature Spell (arcane_casting.go).
+	CreatedSlots         []int `json:"created_slots,omitempty"`
+	SignatureFirstSpent  int   `json:"signature_first_spent,omitempty"`
+	SignatureSecondSpent int   `json:"signature_second_spent,omitempty"`
 }
 
 type fixtureFeature struct{ id, label, source string }
@@ -182,7 +189,7 @@ func classCapabilities(class string, level int) []fixtureFeature {
 	case "sorcerer":
 		add(1, FeatureSorcererSpellcasting, "Spellcasting (slots only; casting is not playable)", sorcererSpellcastingSource)
 		add(1, FeatureInnateSorcery, "Innate Sorcery (Bonus Action; 1 minute)", innateSorcerySource)
-		add(SorceryPointsLevelMin, FeatureFontOfMagic, "Font of Magic (Sorcery Points; capacity and recovery only)", fontOfMagicSource)
+		add(SorceryPointsLevelMin, FeatureFontOfMagic, "Font of Magic (Sorcery Points; Flexible Casting)", fontOfMagicSource)
 		add(SorceryPointsLevelMin, FeatureMetamagic, "Metamagic (options chosen; spending points is not playable)", metamagicSource)
 		add(SorcerousRestorationLevelMin, FeatureSorcerousRestoration, "Sorcerous Restoration (Short Rest: regain Sorcery Points)", sorcerousRestorationSource)
 		add(SorceryIncarnateLevelMin, FeatureSorceryIncarnate, "Sorcery Incarnate (2 Sorcery Points activate Innate Sorcery with no use left)", sorceryIncarnateSource)
@@ -210,6 +217,7 @@ func classCapabilities(class string, level int) []fixtureFeature {
 func (f *FeatureFixture) clone() FeatureFixture {
 	c := *f
 	c.SlotsSpent = slices.Clone(f.SlotsSpent)
+	c.CreatedSlots = slices.Clone(f.CreatedSlots)
 	c.Spellbook = f.Spellbook.clone()
 	c.Metamagic = slices.Clone(f.Metamagic)
 	if f.DragonWingsUntil != nil {
@@ -225,7 +233,7 @@ func (f *FeatureFixture) clone() FeatureFixture {
 
 // capacityOnlyFeatures are capability rows whose capacity and recovery are
 // playable but whose activation is not yet.
-var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureFontOfMagic: true, FeatureRangerSpellcasting: true, FeatureDeftExplorer: true, FeatureRangerExpertise: true, FeatureRoving: true}
+var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureRangerSpellcasting: true, FeatureDeftExplorer: true, FeatureRangerExpertise: true, FeatureRoving: true}
 
 // advancesAsFeatureFixture reports a class whose feature fixture may carry one
 // saved advancement (advancement.go).
@@ -249,7 +257,7 @@ func HasFeature(sheet *CharacterSheet, id string) bool {
 func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	f := b.Features
 	table, supported := featureFixtureLevels[b.Class][level]
-	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || (f.Subclass != "" && !((b.Class == "barbarian" && f.Subclass == Berserker) || (b.Class == "bard" && f.Subclass == CollegeOfLore) || (b.Class == "sorcerer" && f.Subclass == DraconicSorcery) || (b.Class == "wizard" && f.Subclass == Evoker) || (b.Class == "ranger" && f.Subclass == Hunter)) || (f.Subclass != "" && level < subclassLevel)) || (b.Class != "barbarian" && (f.ArmorClass < 10 || f.ArmorClass > 30)) || b.Casting != nil || b.Wizard != nil || (b.Advancement != nil && !advancesAsFeatureFixture(b.Class)) || b.FightingStyle != "" || b.Armor != "none" || (b.Shield && b.Class != "barbarian") || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || (b.Class != "wizard" && b.Class != "ranger" && len(b.Expertise) != 0) {
+	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || (f.Subclass != "" && !((b.Class == "barbarian" && f.Subclass == Berserker) || (b.Class == "bard" && f.Subclass == CollegeOfLore) || (b.Class == "sorcerer" && f.Subclass == DraconicSorcery) || (b.Class == "wizard" && f.Subclass == Evoker) || (b.Class == "ranger" && f.Subclass == Hunter)) || (f.Subclass != "" && level < subclassLevel)) || (b.Class != "barbarian" && (f.ArmorClass < 10 || f.ArmorClass > 30)) || (b.Casting != nil && !isArcaneCaster(b)) || b.Wizard != nil || (b.Advancement != nil && !advancesAsFeatureFixture(b.Class)) || b.FightingStyle != "" || b.Armor != "none" || (b.Shield && b.Class != "barbarian") || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || (b.Class != "wizard" && b.Class != "ranger" && len(b.Expertise) != 0) {
 		return nil, fmt.Errorf("supported class feature projection: the entitled isolated class feature fixture only")
 	}
 	if (b.Class == "wizard") != (f.Spellbook != nil) || (b.Class != "sorcerer" && !sorcererFieldsEmpty(f)) {
@@ -257,6 +265,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	}
 	if b.Class == "sorcerer" {
 		if err := validateSorcererFeatures(level, f); err != nil {
+			return nil, err
+		}
+		if err := validateCreatedSlots(f); err != nil {
 			return nil, err
 		}
 	}
@@ -365,6 +376,16 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	}
 	if b.Class == "wizard" {
 		sheet.Spellbook = newSheetSpellbook(level, f.Spellbook)
+	}
+	for i, n := range f.CreatedSlots {
+		if n > 0 {
+			sheet.Resources = append(sheet.Resources, Resource{fmt.Sprintf("created-slot-%d", i+1), fmt.Sprintf("Created level %d spell slots (gone after a Long Rest)", i+1), n, n, fontOfMagicSource})
+		}
+	}
+	if isArcaneCaster(b) {
+		if err := projectArcaneCasting(sheet, b, level); err != nil {
+			return nil, err
+		}
 	}
 	sheet.Progression = Progression{xp, table.xp, table.nextXP, prefix + "character/level-advancement"}
 	return sheet, nil

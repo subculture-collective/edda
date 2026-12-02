@@ -563,6 +563,26 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = given, "srd_encounter", "Bardic Inspiration"
 		narrative = fmt.Sprintf("Bardic Inspiration with a Bonus Action: %s holds a d%d for one hour, until campaign second %d. %d Bardic Inspiration uses remain.", given.Target, given.Die, given.ExpiresAt, given.UsesAfter)
+	} else if request.Intent.Kind == srd521.FlexibleToPoints || request.Intent.Kind == srd521.FlexibleToSlot {
+		var envelope struct {
+			Build srd521.Build `json:"srd521"`
+		}
+		if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
+			return nil, err
+		}
+		flexible, err := srd521.UseFlexibleCasting(&envelope.Build, sheet, request.Intent.Kind, request.Intent.SlotLevel)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, pc.HP); err != nil {
+			return nil, err
+		}
+		receipt, tool, label = flexible, "srd_encounter", "Flexible Casting"
+		if flexible.Kind == srd521.FlexibleToPoints {
+			narrative = fmt.Sprintf("Flexible Casting, no action: a level %d spell slot expended (%d left of that level) for Sorcery Points (%d now). It is not a spell, so no cast is counted.", flexible.SlotLevel, flexible.SlotsAfter, flexible.PointsAfter)
+		} else {
+			narrative = fmt.Sprintf("Flexible Casting with a Bonus Action: %d Sorcery Points spent (%d left) to create a level %d spell slot (%d of that level now). It vanishes when you finish a Long Rest.", flexible.PointsBefore-flexible.PointsAfter, flexible.PointsAfter, flexible.SlotLevel, flexible.SlotsAfter)
+		}
 	} else if request.Intent.Kind == srd521.FontOfInspirationUse {
 		font, err := resolveFontOfInspiration(ctx, tx, campaignID, pc, sheet, request.Intent.SlotLevel)
 		if err != nil {

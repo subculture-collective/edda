@@ -515,6 +515,23 @@ it('offers the isolated Bard its Bardic Inspiration and one Font entry for each 
   await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
   expect(previewCharacterAction).toHaveBeenLastCalledWith('bard', { actor_id: 'hero', kind: 'font-of-inspiration', slot_level: 3 });
 });
+it('offers the isolated Sorcerer Flexible Casting for each unspent slot level and each creatable level', async () => {
+  const sorcerer = {
+    ...sheet, scope: 'sorcerer-5-features-isolated-fixture',
+    capabilities: [{ id: 'font-of-magic', label: 'Font of Magic', source_id: 's', playable: true }],
+    resources: [{ id: 'hit-dice', label: 'Hit Dice (d6)', current: 5, maximum: 5, source_id: 's' }, { id: 'spell-slot-1', label: 'Level 1 spell slots', current: 0, maximum: 4, source_id: 's' }, { id: 'spell-slot-2', label: 'Level 2 spell slots', current: 1, maximum: 3, source_id: 's' }, { id: 'created-slot-1', label: 'Created level 1 spell slots', current: 1, maximum: 1, source_id: 's' }],
+  } as unknown as CharacterSheetProjection;
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'flexible-casting-slot', slot_level: 3 } });
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="sorc" actorId="hero" sheet={sorcerer} /></QueryClientProvider>);
+  const menu = screen.getByLabelText('Character action');
+  const values = Array.from((menu as HTMLSelectElement).options, option => option.value);
+  expect(values).toEqual(expect.arrayContaining(['flexible-casting-points:1', 'flexible-casting-points:2', 'flexible-casting-slot:1', 'flexible-casting-slot:5']));
+  expect(values).not.toContain('flexible-casting-points:3');
+  expect(values).not.toContain('flexible-casting-slot:6');
+  await userEvent.selectOptions(menu, 'flexible-casting-slot:3');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('sorc', { actor_id: 'hero', kind: 'flexible-casting-slot', slot_level: 3 });
+});
 it('lets the Bard choose one offered creature for a Bardic Inspiration die', async () => {
   const bard = { ...sheet, scope: 'bard-1-features-isolated-fixture', capabilities: [{ id: 'bardic-inspiration', label: 'Bardic Inspiration', source_id: 's', playable: true }] } as unknown as CharacterSheetProjection;
   vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'bardic-inspiration' }, targets: [{ id: 'friend', label: 'Friend (can see or hear you)', distance_feet: 30 }] });
