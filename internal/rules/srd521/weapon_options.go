@@ -16,6 +16,8 @@ import (
 //	                            Strike a second one: +cunning-trip+cunning-poison
 //	shillelagh-force            Force damage from a live Shillelagh
 //	pact-necrotic, pact-psychic, pact-radiant   the bonded pact weapon's damage type
+//	overwhelming                    Boon of Irresistible Offense: extra damage on a natural 20
+//	peerless                        Boon of Combat Prowess: a miss becomes a hit
 //	lifedrinker, lifedrinker-heal   Lifedrinker's extra damage, and a Hit Die to heal
 //	cleave-<creature ID>        Cleave's second creature, if the attack hits
 //	light                       the Light property's extra attack, a Bonus Action
@@ -36,6 +38,11 @@ type WeaponOptions struct {
 	// Lifedrinker asks for the invocation's extra damage on this hit, and
 	// LifedrinkerHeal also spends a Hit Die to heal.
 	Lifedrinker, LifedrinkerHeal bool
+	// Overwhelming asks for the Boon of Irresistible Offense's extra damage
+	// when the attack roll's d20 is a 20.
+	Overwhelming bool
+	// Peerless asks to turn a miss into a hit (Boon of Combat Prowess).
+	Peerless bool
 	// Cleave is the ID of the second creature a Cleave hit attacks, or "".
 	Cleave string
 	// Light and Nick mark the Light property's extra attack, made with the
@@ -69,6 +76,10 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 			o.Primal = strings.TrimPrefix(part, "primal-")
 		case "shillelagh-force":
 			o.Force = true
+		case "overwhelming":
+			o.Overwhelming = true
+		case "peerless":
+			o.Peerless = true
 		case "lifedrinker", "lifedrinker-heal":
 			o.Lifedrinker, o.LifedrinkerHeal = true, part == "lifedrinker-heal"
 		case "pact-necrotic", "pact-psychic", "pact-radiant":

@@ -50,6 +50,10 @@ type FeatSelectionFixture struct {
 	Armor  string         `json:"armor,omitempty"`
 	Shield bool           `json:"shield,omitempty"`
 	Feats  []SelectedFeat `json:"feats,omitempty"`
+	// LastLongRest is when the fixture's last completed Long Rest finished,
+	// as campaign seconds; the fixture rests only through the shared rest
+	// (short_rest.go).
+	LastLongRest *int `json:"last_long_rest,omitempty"`
 }
 
 // SelectedFeat is one saved feat and the grant it used.
@@ -92,21 +96,21 @@ var everyAbility = abilityNames
 // feats are the seventeen SRD feats (PDF pp. 87-88).
 var feats = []feat{
 	{id: "alert", name: "Alert", category: FeatOrigin, effect: "Your Proficiency Bonus is added to your Initiative. Swapping Initiative with an ally isn't playable yet."},
-	{id: "magic-initiate", name: "Magic Initiate", category: FeatOrigin, repeatable: true, multi: magicInitiateFeat, effect: "Its list, ability and always-prepared spells are recorded in the feat list. Casting them and changing one at a new level aren't playable yet."},
+	{id: "magic-initiate", name: "Magic Initiate", category: FeatOrigin, repeatable: true, multi: magicInitiateFeat, effect: "Its list, ability and always-prepared spells are recorded in the feat list. A fixture with the cast entitlement casts them through the spell cohort, and one spell changes at each new level."},
 	{id: "savage-attacker", name: "Savage Attacker", category: FeatOrigin},
 	{id: "skilled", name: "Skilled", category: FeatOrigin, repeatable: true, multi: skilledFeat, effect: "Its three proficiencies are added to the sheet."},
 	{id: "ability-score-improvement", name: "Ability Score Improvement", category: FeatGeneral, repeatable: true, minLevel: 4, asi: true, cap: 20, abilities: everyAbility},
-	{id: "grappler", name: "Grappler", category: FeatGeneral, minLevel: 4, strOrDex13: true, increase: 1, cap: 20, abilities: []string{"strength", "dexterity"}},
+	{id: "grappler", name: "Grappler", category: FeatGeneral, minLevel: 4, strOrDex13: true, increase: 1, cap: 20, abilities: []string{"strength", "dexterity"}, effect: "Your Bludgeoning, Piercing and Slashing damage ignores Resistance, and a 20 on an attack roll can add the ability score as damage."},
 	{id: "archery", name: "Archery", category: FeatFightingStyle, fightingStyle: true, effect: "Attack rolls with Ranged weapons get +2."},
 	{id: "defense", name: "Defense", category: FeatFightingStyle, fightingStyle: true, effect: "Armor Class gets +1 while you wear armor."},
 	{id: "great-weapon-fighting", name: "Great Weapon Fighting", category: FeatFightingStyle, fightingStyle: true},
 	{id: "two-weapon-fighting", name: "Two-Weapon Fighting", category: FeatFightingStyle, fightingStyle: true, effect: "The Light property's extra attack adds your ability modifier to its damage."},
-	{id: "boon-of-combat-prowess", name: "Boon of Combat Prowess", category: FeatEpicBoon, minLevel: 19, increase: 1, cap: 30, abilities: everyAbility},
-	{id: "boon-of-dimensional-travel", name: "Boon of Dimensional Travel", category: FeatEpicBoon, minLevel: 19, increase: 1, cap: 30, abilities: everyAbility},
+	{id: "boon-of-combat-prowess", name: "Boon of Combat Prowess", category: FeatEpicBoon, minLevel: 19, increase: 1, cap: 30, abilities: everyAbility, effect: "Peerless Aim turns a missed weapon attack into a hit, once until the start of your next turn."},
+	{id: "boon-of-dimensional-travel", name: "Boon of Dimensional Travel", category: FeatEpicBoon, minLevel: 19, increase: 1, cap: 30, abilities: everyAbility, effect: "Blink Steps teleport you up to 30 feet right after an Attack or Magic action."},
 	{id: "boon-of-fate", name: "Boon of Fate", category: FeatEpicBoon, minLevel: 19, increase: 1, cap: 30, abilities: everyAbility},
 	{id: "boon-of-irresistible-offense", name: "Boon of Irresistible Offense", category: FeatEpicBoon, minLevel: 19, increase: 1, cap: 30, abilities: []string{"strength", "dexterity"}},
 	{id: "boon-of-spell-recall", name: "Boon of Spell Recall", category: FeatEpicBoon, minLevel: 19, spellcasting: true, increase: 1, cap: 30, abilities: []string{"intelligence", "wisdom", "charisma"}},
-	{id: "boon-of-the-night-spirit", name: "Boon of the Night Spirit", category: FeatEpicBoon, minLevel: 19, increase: 1, cap: 30, abilities: everyAbility},
+	{id: "boon-of-the-night-spirit", name: "Boon of the Night Spirit", category: FeatEpicBoon, minLevel: 19, increase: 1, cap: 30, abilities: everyAbility, effect: "In Dim Light or Darkness you can merge with the shadows with a Bonus Action and resist all damage but Psychic and Radiant."},
 	{id: "boon-of-truesight", name: "Boon of Truesight", category: FeatEpicBoon, minLevel: 19, increase: 1, cap: 30, abilities: everyAbility},
 }
 
@@ -360,7 +364,7 @@ func projectFeatSelectionFixture(sheet *CharacterSheet, b *Build, level, hp, max
 	f := b.FeatSelection
 	class, known := creationChoiceClasses[b.Class]
 	_, background := originBackgrounds[f.Background]
-	if !known || level < 1 || level > 20 || f.Profile != FeatSelectionFixtureProfile || !f.Entitled || (f.Background != "" && !background) || (f.Species != "" && f.Species != "human") || b.CreationChoices != nil || b.Bard != nil || b.Barbarian != nil || martialOrCasterFields(b) || b.Armor != "none" || len(b.Expertise) > 0 {
+	if !known || level < 1 || level > 20 || f.Profile != FeatSelectionFixtureProfile || !f.Entitled || (f.Background != "" && !background) || (f.Species != "" && f.Species != "human") || b.CreationChoices != nil || b.Bard != nil || b.Barbarian != nil || featFixtureConflicts(b) || b.Armor != "none" || len(b.Expertise) > 0 {
 		return nil, fmt.Errorf("supported feat selection projection: the entitled isolated feat selection fixture only")
 	}
 	state, err := replayFeats(b, level)
@@ -383,6 +387,9 @@ func projectFeatSelectionFixture(sheet *CharacterSheet, b *Build, level, hp, max
 			chosen, _ := featByID(saved.Feat)
 			status.Feat, status.Name, status.Category, status.Increases, status.Detail = chosen.id, chosen.name, chosen.category, formatIncreases(saved.Increases), savedDetail(saved)
 			sheet.Capabilities = append(sheet.Capabilities, Capability{"feat-" + chosen.id, "Feat: " + chosen.name, chosen.SourceID(), false})
+			if saved.Spells != nil && initiateReplaceReason(saved, level) == "" {
+				status.Compose = append(status.Compose, fmt.Sprintf("%s/%s/%s=%s+drop=ID+add=ID", InitiateReplaceGrant, magicInitiateFeat, miList, saved.Spells.List))
+			}
 			sheet.FeatGrants = append(sheet.FeatGrants, status)
 			continue
 		}
@@ -404,7 +411,21 @@ func projectFeatSelectionFixture(sheet *CharacterSheet, b *Build, level, hp, max
 	if err := applyFeatEffects(sheet, b); err != nil {
 		return nil, err
 	}
+	if b.Casting != nil {
+		if err := projectInitiateCasting(sheet, b, level); err != nil {
+			return nil, err
+		}
+	}
 	return sheet, nil
+}
+
+// featFixtureConflicts reports a build that carries another class's state.
+// The cast entitlement of Magic Initiate (feat_initiate.go) is the only
+// casting state the fixture may hold.
+func featFixtureConflicts(b *Build) bool {
+	other := *b
+	other.Casting = nil
+	return martialOrCasterFields(&other) || (b.Casting != nil && !isInitiateCaster(b))
 }
 
 // options are the selections grant offers now.
@@ -497,10 +518,12 @@ type FeatSelection struct {
 	Proficiencies []string             `json:"proficiencies,omitempty"`
 	Spells        *MagicInitiateChoice `json:"magic_initiate,omitempty"`
 	// ScoresBefore and ScoresAfter are the increased abilities only.
-	ScoresBefore map[string]int `json:"scores_before,omitempty"`
-	ScoresAfter  map[string]int `json:"scores_after,omitempty"`
-	MaxHPBefore  int            `json:"max_hp_before"`
-	MaxHPAfter   int            `json:"max_hp_after"`
+	// Replacement is a Magic Initiate spell change, which takes no grant.
+	Replacement  *InitiateReplacement `json:"replacement,omitempty"`
+	ScoresBefore map[string]int       `json:"scores_before,omitempty"`
+	ScoresAfter  map[string]int       `json:"scores_after,omitempty"`
+	MaxHPBefore  int                  `json:"max_hp_before"`
+	MaxHPAfter   int                  `json:"max_hp_after"`
 }
 
 // ResolveFeatSelection describes the selection an open option names. It
@@ -513,6 +536,9 @@ func ResolveFeatSelection(b *Build, sheet *CharacterSheet, level int, entry stri
 	parts := strings.Split(entry, "/")
 	if len(parts) < 2 || len(parts) > 3 {
 		return nil, nil, fmt.Errorf("unavailable feat selection")
+	}
+	if parts[0] == InitiateReplaceGrant {
+		return resolveInitiateReplacement(b, sheet, level, parts)
 	}
 	named, known := featByID(parts[1])
 	multi := known && named.multi != ""

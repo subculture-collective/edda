@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
@@ -71,6 +72,11 @@ func damageCreature(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.
 	// A Petrified creature has Resistance to all damage.
 	if actor := encounterActor(encounter, creatureID); actor != nil {
 		resistances = append(resistances, srd521.PetrifiedResistances(actor.Conditions)...)
+	}
+	// The Boon of Irresistible Offense's own Bludgeoning, Piercing and
+	// Slashing damage ignores Resistance, whatever grants it.
+	if penetratesPhysical(ctx, part.Type) {
+		resistances = slices.DeleteFunc(resistances, func(s srd521.ResistanceSource) bool { return srd521.IsPhysicalDamage(s.DamageType) })
 	}
 	damage, resisted, err := srd521.ApplyResistance(resistances, part)
 	if err != nil {

@@ -144,7 +144,14 @@ func confirmFeatSelection(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 	if fixture == nil || chosen == nil || selection == nil || selection.MaxHPBefore != pc.MaxHP {
 		return ErrActionRefresh
 	}
-	fixture.Feats = append(fixture.Feats, *chosen)
+	if chosen.Grant == srd521.InitiateReplaceGrant {
+		// A Magic Initiate spell change saves in place of its selection.
+		if !srd521.ApplyInitiateReplacement(fixture, *chosen) {
+			return ErrActionRefresh
+		}
+	} else {
+		fixture.Feats = append(fixture.Feats, *chosen)
+	}
 	saved, err := json.Marshal(fixture)
 	if err != nil {
 		return err

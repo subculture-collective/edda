@@ -882,6 +882,25 @@ it('offers the Light extra attack on Light weapons only', async () => {
   expect(values.some(value => value.startsWith('martial-attack:mace+light') || value.startsWith('martial-attack:mace+nick'))).toBe(false);
 });
 
+// The Epic Boons' actions and weapon options appear only with the feat.
+it('offers the Epic Boon actions and weapon options only to a sheet that has them', async () => {
+  const boons = ['boon-of-combat-prowess', 'boon-of-dimensional-travel', 'boon-of-the-night-spirit'].map(id => ({ id: `feat-${id}`, label: id, source_id: 's', playable: true }));
+  const offense = { id: 'boon-of-irresistible-offense-ability-strength', label: 'Overwhelming Strike', source_id: 's', playable: true };
+  const withBoons = { ...sheet, scope: 'fighter-19-feat-selection-isolated-fixture', capabilities: [...boons, offense] } as unknown as CharacterSheetProjection;
+  const item = { id: 'sword', campaign_id: 'c', name: 'Longsword', description: '', rarity: 'common', item_type: 'weapon', properties: { srd521_id: 'longsword' }, equipped: true, quantity: 1 };
+  const optionValues = async (character: CharacterSheetProjection) => {
+    vi.mocked(getCampaignCharacterInventory).mockResolvedValueOnce([item]);
+    render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="c" actorId="hero" sheet={character} /></QueryClientProvider>);
+    await screen.findByRole('option', { name: 'Longsword' });
+    const values = Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value);
+    cleanup();
+    return values;
+  };
+  expect(await optionValues(withBoons)).toEqual(expect.arrayContaining(['martial-attack:sword+peerless', 'martial-attack:sword+overwhelming', 'combat-night-spirit', 'combat-blink-steps']));
+  const plain = await optionValues(sheet);
+  expect(plain.some(value => value.includes('peerless') || value.includes('overwhelming') || value.includes('night-spirit') || value.includes('blink-steps'))).toBe(false);
+});
+
 // Any equipped SRD weapon is offered, with the choices the sheet's features add.
 it('offers every equipped weapon with Divine Strike and Cunning Strike choices', async () => {
   const cleric = {

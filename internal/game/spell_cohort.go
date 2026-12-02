@@ -956,6 +956,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		return result, nil
 	}
 	casting := envelope.Build.Casting
+	srd521.InitiateCastSheet(sheet, &envelope.Build, intent.EntryID)
 	now, err := ReadSpellClock(ctx, database, campaign.ID)
 	if err != nil {
 		return nil, err
@@ -1387,6 +1388,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case choice == srd521.CohortArcanum:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: fmt.Sprintf("mystic-arcanum-%d", spell.Level), Amount: 1})
 	case choice == srd521.CohortShadows || choice == srd521.CohortVigor:
+	case isInitiateFree(choice):
+		list, _ := srd521.InitiateFreeList(choice)
+		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.ResourceInitiatePrefix + list, Amount: 1})
 	case srd521.CastSlotsLeft(sheet, intent.SlotLevel) < 1:
 		slotMissing = fmt.Sprintf("No level %d spell slot remains.", intent.SlotLevel)
 	default:
@@ -1428,6 +1432,12 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 // ShieldWindowReason refuses Shield outside the reaction window a foe's hit
 // opens.
 const ShieldWindowReason = "Shield is a Reaction to being hit by an attack roll: cast it from the reaction window while the hit waits."
+
+// isInitiateFree reports a free cast of a Magic Initiate spell.
+func isInitiateFree(choice string) bool {
+	_, ok := srd521.InitiateFreeList(choice)
+	return ok
+}
 
 // HellishRebukeWindowReason refuses Hellish Rebuke outside the reaction window
 // a foe's damaging hit opens.

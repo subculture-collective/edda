@@ -178,6 +178,21 @@ func applyPlayerDamage(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.
 			return nil, err
 		}
 		resistances = append(resistances, srd521.PetrifiedResistances(held)...)
+		// The Boon of the Night Spirit's Shadowy Form needs a ruled Dim Light
+		// or Darkness at the character's own space.
+		if srd521.HasNightSpirit(stats) {
+			var location *uuid.UUID
+			if err := tx.QueryRow(ctx, `SELECT current_location_id FROM player_characters WHERE id=$1 AND campaign_id=$2`, actorID, campaignID).Scan(&location); err != nil {
+				return nil, err
+			}
+			light, ruled, err := game.PlayerLight(ctx, tx, campaignID, actorID, stats, location, now)
+			if err != nil {
+				return nil, err
+			}
+			if ruled && srd521.InShadow(light) {
+				resistances = append(resistances, srd521.ShadowyFormResistances()...)
+			}
+		}
 	}
 	damage, resisted, err := srd521.ApplyResistance(resistances, part)
 	if err != nil {

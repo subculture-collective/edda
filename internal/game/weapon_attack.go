@@ -44,6 +44,10 @@ func weaponOptionsReason(sheet *srd521.CharacterSheet, w srd521.Weapon, mastery 
 		return "Choose one extra damage option for this attack."
 	case o.Force && !shillelagh:
 		return "Force damage needs a live Shillelagh on this Club or Quarterstaff."
+	case o.Peerless && srd521.PeerlessAimReason(sheet, false) != "":
+		return srd521.PeerlessAimReason(sheet, false)
+	case o.Overwhelming && srd521.OverwhelmingAbility(sheet) == "":
+		return "Overwhelming Strike needs the Boon of Irresistible Offense."
 	case o.Lifedrinker && srd521.LifedrinkerType(sheet) == "":
 		return "Lifedrinker needs the isolated Warlock of level 9 or higher that chose it."
 	case o.Lifedrinker && !pact:

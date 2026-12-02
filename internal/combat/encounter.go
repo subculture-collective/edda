@@ -68,7 +68,13 @@ const (
 	// with Sorcery Points take no action; they are an entry of this intent, and
 	// spend EncounterWingsFree, which is never an intent's kind.
 	EncounterDragonWings = "combat-dragon-wings"
-	EncounterWingsFree   = "dragon-wings-free"
+	// EncounterNightSpirit is the Boon of the Night Spirit's Merge with
+	// Shadows: a Bonus Action.
+	EncounterNightSpirit = "combat-night-spirit"
+	// EncounterBlinkSteps is the Boon of Dimensional Travel's teleport, which
+	// follows an Attack or Magic action immediately and costs nothing.
+	EncounterBlinkSteps = "combat-blink-steps"
+	EncounterWingsFree  = "dragon-wings-free"
 	// EncounterWildShape is the isolated Druid's Wild Shape: taking, replacing
 	// or leaving a form is a Bonus Action. An "attack:" entry is one of the
 	// form's attacks and spends EncounterWildShapeAttack, the Attack action,
@@ -315,6 +321,9 @@ type TurnBudget struct {
 	// ResurgenceUsed says the Druid's Wild Resurgence gave a Wild Shape use for
 	// a slot this turn.
 	ResurgenceUsed bool `json:"resurgence_used,omitempty"`
+	// BlinkWindow says the player's last spend was an Attack or Magic action,
+	// so Blink Steps may follow it immediately; anything else closes it.
+	BlinkWindow bool `json:"blink_window,omitempty"`
 	// Acted says the actor spent an action, Bonus Action, attack or movement
 	// this turn. Superior Defense is only chosen at the start of a turn.
 	Acted bool `json:"acted,omitempty"`
@@ -349,6 +358,9 @@ type Encounter struct {
 	// next attack roll. A creature's first attack roll consumes it; otherwise it
 	// ends with that creature's next turn.
 	Mocked []uuid.UUID `json:"mocked,omitempty"`
+	// PeerlessSpent says the Boon of Combat Prowess turned a miss into a hit:
+	// it returns when the player's own turn starts.
+	PeerlessSpent bool `json:"peerless_spent,omitempty"`
 	// Vexed is the player's open Vex, if any.
 	Vexed *VexState `json:"vexed,omitempty"`
 	// RageEnded says why the player's last Rage ended.
@@ -497,7 +509,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterDisengage {
 			e.Budget.Disengaged = true
 		}
-	case srd521.ConsumableUse, srd521.ItemUseBonus, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterDragonWings, EncounterWildShape, EncounterCommandUndead, EncounterChannelBonus, EncounterHolyNimbus:
+	case srd521.ConsumableUse, srd521.ItemUseBonus, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterDragonWings, EncounterWildShape, EncounterCommandUndead, EncounterChannelBonus, EncounterHolyNimbus, EncounterNightSpirit:
 		if !e.Budget.BonusAction {
 			return fmt.Errorf("bonus action already spent")
 		}
@@ -581,6 +593,10 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		}
 		e.Budget.ResurgenceUsed = true
 	case EncounterEndTurn, EncounterSuperior, EncounterEndPalm, EncounterWingsFree, EncounterNimbusFree:
+	case EncounterBlinkSteps:
+		if !e.Budget.BlinkWindow {
+			return fmt.Errorf("Blink Steps follow an Attack or Magic action immediately.")
+		}
 	case EncounterDamageChoice:
 		if e.Active().Savage == nil {
 			return fmt.Errorf("No Savage Attacker choice is open.")
@@ -590,6 +606,22 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 	}
 	if kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != EncounterNimbusFree && kind != srd521.WildResurgenceUse && kind != EncounterDamageChoice {
 		e.Budget.Acted = true
+	}
+	// Spends that take no action leave Blink Steps' window and Merge with
+	// Shadows alone: the end of the turn, a free ending, a window's answer and
+	// the activation itself. Blink Steps may only follow the Attack or Magic
+	// action just taken, so any other action, a move included, closes it.
+	free := kind == EncounterEndTurn || kind == EncounterDamageChoice || kind == EncounterSuperior || kind == EncounterEndPalm || kind == EncounterWingsFree || kind == EncounterNimbusFree || kind == srd521.WildResurgenceUse
+	if !free && kind != EncounterBlinkSteps {
+		e.Budget.BlinkWindow = e.Active().Player && (kind == srd521.MartialAttack || kind == EncounterUnarmed || kind == EncounterWildShapeAttack || kind == srd521.SpellCast)
+	}
+	if kind == EncounterBlinkSteps {
+		e.Budget.BlinkWindow = false
+	}
+	// Merge with Shadows ends immediately after any later action or Bonus
+	// Action; moving doesn't end it.
+	if e.Active().Player && kind != EncounterNightSpirit && !move && !free {
+		e.EndMergedShadows()
 	}
 	e.EndGrapples()
 	return nil
@@ -668,6 +700,7 @@ func (e *Encounter) Advance() {
 	e.Active().Dodging, e.Active().Reckless = false, false
 	if e.Active().Player {
 		e.Sapped = nil
+		e.PeerlessSpent = false
 	}
 	if e.Active().Player && e.Reaction != nil {
 		e.Reaction.Available = true

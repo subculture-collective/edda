@@ -326,6 +326,9 @@ func ClassResourceSources(b *Build, level int, changes []ResourceChange) []strin
 // PreviewClassRecovery is what a completed rest that emits event would recover
 // for b, without changing b.
 func PreviewClassRecovery(b *Build, sheet *CharacterSheet, event string) []ResourceChange {
+	if isInitiateCaster(b) {
+		return PreviewInitiateRecovery(b, sheet, event == LongRestCompleted)
+	}
 	if b == nil || b.Features == nil {
 		return nil
 	}

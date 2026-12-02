@@ -70,7 +70,7 @@ func CreatedSlotCost(level int) (points, minLevel int) {
 
 // FreeCast reports a choice that casts a leveled spell without a slot.
 func FreeCast(choice string) bool {
-	return choice == CohortMastery || choice == CohortSignature || choice == CohortNatural || choice == CohortIntervention || choice == CohortShadows || choice == CohortVigor || choice == CohortArcanum
+	return choice == CohortMastery || choice == CohortSignature || choice == CohortNatural || choice == CohortIntervention || choice == CohortShadows || choice == CohortVigor || choice == CohortArcanum || isInitiateChoice(choice)
 }
 
 // isArcaneCaster reports a class feature Sorcerer or Wizard with the cast
@@ -169,6 +169,9 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 	if isWarlockCaster(b) {
 		return warlockEntitled(b, level, id)
 	}
+	if isInitiateCaster(b) {
+		return initiateHolds(b, id)
+	}
 	if !isArcaneCaster(b) {
 		return slices.Contains(b.Casting.SpellCohort.Spells, id) || (isDruidCaster(b) && slices.Contains(druidAlwaysPrepared(b, level), id)) || (isClericCaster(b) && slices.Contains(clericAlwaysPrepared(b, level), id)) || (isBardCaster(b) && slices.Contains(bardAlwaysPrepared(b, level), id))
 	}
@@ -204,6 +207,9 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 	}
 	if isWarlockCaster(b) {
 		return WarlockAccessReason(b, level, spell, choice, slot)
+	}
+	if isInitiateCaster(b) {
+		return initiateAccessReason(b, spell, choice, slot)
 	}
 	if !isArcaneCaster(b) {
 		if FreeCast(choice) {

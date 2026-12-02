@@ -92,10 +92,10 @@ func IsLifecycle(kind string) bool {
 // Lifecycle mutates a detached build under the caller's transaction. Rest means
 // explicitly confirmed uninterrupted downtime; interruptions are not simulated.
 func Lifecycle(b *Build, sheet *CharacterSheet, kind, entry, actionID string, now int, dice Dice) (*EffectReceipt, error) {
-	if b != nil && b.Class == "fighter" && b.Features == nil {
+	if b != nil && b.Class == "fighter" && b.Features == nil && b.FeatSelection == nil {
 		return RestActionSurge(b, sheet, kind, entry, now)
 	}
-	if b != nil && (b.Features != nil || b.Monk != nil) {
+	if b != nil && (b.Features != nil || b.Monk != nil || b.FeatSelection != nil) {
 		switch kind {
 		case ShortRest:
 			return FeatureShortRest(b, sheet, entry, actionID, now, dice)
