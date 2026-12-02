@@ -151,6 +151,9 @@ func classResources(class string, level, charisma, wisdom int, f *FeatureFixture
 		// Lay On Hands' pool is all one resource: a Long Rest refills it, a
 		// Short Rest does not.
 		add(FeatureLayOnHands, "Lay On Hands (pool)", layOnHandsSource, LayOnHandsPool(level), &f.LayOnHandsSpent, recoversNothing, recoversAll)
+		// Channel Divinity is one shared class pool: a Short Rest regains one
+		// expended use, a Long Rest all of them.
+		add(FeatureChannelDivinity, "Channel Divinity", channelDivinitySource, ChannelDivinityUses(level), &f.ChannelDivinitySpent, recoversOne, recoversAll)
 	case "rogue":
 		// Stroke of Luck's one use comes back on a Short or Long Rest.
 		if level >= StrokeOfLuckLevel {
@@ -236,7 +239,7 @@ func validateClassResources(class string, level, charisma, wisdom int, f *Featur
 			return fmt.Errorf("invalid class feature fixture resources")
 		}
 	}
-	counters := []*int{&spent.SecondWindSpent, &spent.ActionSurgeSpent, &spent.IndomitableSpent, &spent.InspirationSpent, &spent.WildShapeSpent, &spent.SorceryPointsSpent, &spent.InnateSorcerySpent, &spent.RestorationSpent, &spent.DragonWingsSpent, &spent.LayOnHandsSpent, &spent.LuckSpent, &spent.SignatureFirstSpent, &spent.SignatureSecondSpent, &spent.TirelessSpent, &spent.WildResurgenceSpent, &spent.NatureMagicianSpent, &spent.NaturalRecoverySpent, &spent.PactSlotsSpent, &spent.ArcanumSixSpent, &spent.ArcanumSevenSpent, &spent.ArcanumEightSpent, &spent.ArcanumNineSpent, &spent.OwnLuckSpent, &spent.MagicalCunningSpent}
+	counters := []*int{&spent.SecondWindSpent, &spent.ActionSurgeSpent, &spent.IndomitableSpent, &spent.InspirationSpent, &spent.WildShapeSpent, &spent.SorceryPointsSpent, &spent.InnateSorcerySpent, &spent.RestorationSpent, &spent.DragonWingsSpent, &spent.LayOnHandsSpent, &spent.ChannelDivinitySpent, &spent.LuckSpent, &spent.SignatureFirstSpent, &spent.SignatureSecondSpent, &spent.TirelessSpent, &spent.WildResurgenceSpent, &spent.NatureMagicianSpent, &spent.NaturalRecoverySpent, &spent.PactSlotsSpent, &spent.ArcanumSixSpent, &spent.ArcanumSevenSpent, &spent.ArcanumEightSpent, &spent.ArcanumNineSpent, &spent.OwnLuckSpent, &spent.MagicalCunningSpent}
 	for i := range spent.SlotsSpent {
 		counters = append(counters, &spent.SlotsSpent[i])
 	}

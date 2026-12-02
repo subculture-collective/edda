@@ -315,7 +315,13 @@ func VampiricHeal(dealt int) int { return max(0, dealt) / 2 }
 // validWave3 reports whether a fixture's saved wave 3 state is well formed for
 // the spells it is entitled to.
 func (f *SpellCohortFixture) validWave3() bool {
-	if len(f.Prestidigitation) > PrestidigitationMaxEffects+ThaumaturgyMaxEffects || slices.ContainsFunc(f.Prestidigitation, func(e PrestidigitationEffect) bool { return !e.valid() }) {
+	thaumaturgy := 0
+	for _, e := range f.Prestidigitation {
+		if IsThaumaturgyKind(e.Kind) {
+			thaumaturgy++
+		}
+	}
+	if len(f.Prestidigitation)-thaumaturgy > PrestidigitationMaxEffects || thaumaturgy > ThaumaturgyMaxEffects || slices.ContainsFunc(f.Prestidigitation, func(e PrestidigitationEffect) bool { return !e.valid() }) {
 		return false
 	}
 	return f.Divinations.valid()

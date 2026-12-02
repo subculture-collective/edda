@@ -4,6 +4,7 @@ package handlers_test
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"strconv"
 	"strings"
@@ -11,6 +12,7 @@ import (
 
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"git.subcult.tv/subculture-collective/edda/pkg/api"
 	"github.com/google/uuid"
 )
 
@@ -509,5 +511,54 @@ func TestIntegrationPurifyFoodAndDrink(t *testing.T) {
 	ritual := e.cast("purify-food-and-drink:ritual", 0, e.mira)
 	if ritual.SlotLevel != 0 || ritual.TimeAfter-ritual.TimeBefore != 606 || !strings.Contains(ritual.Results[0].Outcome, "poison leaves 0 and rot leaves 0") {
 		t.Fatalf("ritual: %+v", ritual)
+	}
+}
+
+// #864: Channel Divinity is one shared pool: two uses at Paladin levels 3 to 10,
+// three from 11; a Short Rest regains one expended use and a Long Rest all.
+func TestIntegrationPaladinChannelDivinityPool(t *testing.T) {
+	f := newResourceTable(t, "paladin", 3, 14)
+	if got := f.resources(f.sheet())[srd521.FeatureChannelDivinity]; got != "2/2" {
+		t.Fatalf("level 3 pool: %q", got)
+	}
+	f.spend(map[string]any{"channel_divinity_spent": 2})
+	if got := f.resources(f.sheet())[srd521.FeatureChannelDivinity]; got != "0/2" {
+		t.Fatalf("spent: %q", got)
+	}
+	short := f.restOnce(game.ActionIntent{Kind: srd521.ShortRest})
+	if got := f.resources(f.sheet())[srd521.FeatureChannelDivinity]; got != "1/2" || f.ledger().ChannelDivinitySpent != 1 || !slices.ContainsFunc(short.Recovered, func(c srd521.ResourceChange) bool {
+		return c.ID == srd521.FeatureChannelDivinity && c.Before == 0 && c.After == 1
+	}) {
+		t.Fatalf("Short Rest: %q %+v", got, short.Recovered)
+	}
+	// A second Short Rest regains the other one, never more than one per rest.
+	f.restOnce(game.ActionIntent{Kind: srd521.ShortRest})
+	if got := f.resources(f.sheet())[srd521.FeatureChannelDivinity]; got != "2/2" {
+		t.Fatalf("second Short Rest: %q", got)
+	}
+	f.spend(map[string]any{"channel_divinity_spent": 2})
+	f.restOnce(game.ActionIntent{Kind: srd521.LongRest})
+	if got := f.resources(f.sheet())[srd521.FeatureChannelDivinity]; got != "2/2" || f.ledger().ChannelDivinitySpent != 0 {
+		t.Fatalf("Long Rest: %q", got)
+	}
+	// Three uses from level 11, none before level 3, and a spent use before 3 or a
+	// third use at level 10 makes the build unreadable.
+	if got := f.resources(newResourceTable(t, "paladin", 11, 14).sheet())[srd521.FeatureChannelDivinity]; got != "3/3" {
+		t.Fatalf("level 11 pool: %q", got)
+	}
+	if got, ok := f.resources(newResourceTable(t, "paladin", 2, 14).sheet())[srd521.FeatureChannelDivinity]; ok {
+		t.Fatalf("level 2 has a pool: %q", got)
+	}
+	for level, spent := range map[int]int{2: 1, 10: 3} {
+		g := newResourceTable(t, "paladin", level, 14)
+		g.spend(map[string]any{"channel_divinity_spent": spent})
+		var response api.CharacterResponse
+		if err := json.Unmarshal([]byte(g.characterBody()), &response); err != nil || response.Sheet != nil {
+			t.Fatalf("level %d accepted %d spent: %v", level, spent, err)
+		}
+	}
+	// A Fighter has no such pool.
+	if _, ok := f.resources(newResourceTable(t, "fighter", 3, 14).sheet())[srd521.FeatureChannelDivinity]; ok {
+		t.Fatal("a Fighter has Channel Divinity")
 	}
 }

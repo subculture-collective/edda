@@ -45,7 +45,7 @@ func TestPaladinFixtureProjectsEveryLevel(t *testing.T) {
 		for _, row := range []struct {
 			level int
 			id    string
-		}{{5, FeatureExtraAttack}, {6, FeatureAuraOfProtection}, {10, FeatureAuraOfCourage}, {11, FeatureRadiantStrikes}, {14, FeatureRestoringTouch}, {18, FeatureAuraExpansion}} {
+		}{{5, FeatureExtraAttack}, {3, FeatureChannelDivinity}, {6, FeatureAuraOfProtection}, {10, FeatureAuraOfCourage}, {11, FeatureRadiantStrikes}, {14, FeatureRestoringTouch}, {18, FeatureAuraExpansion}} {
 			if level >= row.level {
 				want = append(want, row.id)
 			}
@@ -63,7 +63,17 @@ func TestPaladinFixtureProjectsEveryLevel(t *testing.T) {
 				}
 			}
 		}
-		if got[FeatureLayOnHands] != fmt.Sprintf("%d/%d", 5*level, 5*level) || len(got) != 1+slots {
+		channel := 0
+		if level >= 3 {
+			channel = ChannelDivinityUses(level)
+		}
+		if channel != map[bool]int{false: 2, true: 3}[level >= 11] && level >= 3 {
+			t.Errorf("level %d Channel Divinity uses %d", level, channel)
+		}
+		if level >= 3 && got[FeatureChannelDivinity] != fmt.Sprintf("%d/%d", channel, channel) {
+			t.Errorf("level %d Channel Divinity %v", level, got)
+		}
+		if got[FeatureLayOnHands] != fmt.Sprintf("%d/%d", 5*level, 5*level) || len(got) != 1+slots+map[bool]int{false: 0, true: 1}[level >= 3] {
 			t.Errorf("level %d resources %v", level, got)
 		}
 		if hit := sheet.Resources[0]; hit.Maximum != level || !strings.Contains(hit.Label, "d10") {

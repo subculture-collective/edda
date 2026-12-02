@@ -63,6 +63,8 @@ type FeatureFixture struct {
 	// LayOnHandsSpent counts the Paladin's spent Lay On Hands pool points
 	// (paladin.go).
 	LayOnHandsSpent int `json:"lay_on_hands_spent,omitempty"`
+	// ChannelDivinitySpent counts the Paladin's spent Channel Divinity uses.
+	ChannelDivinitySpent int `json:"channel_divinity_spent,omitempty"`
 	// RelentlessUses counts Relentless Rage saving throws since the last
 	// rest; each raises the next DC by 5. PersistentRageUsed says Persistent
 	// Rage regained Rage uses since the last Long Rest.
@@ -253,6 +255,7 @@ func classCapabilities(class string, level int) []fixtureFeature {
 		add(1, FeatureLayOnHands, "Lay On Hands (Bonus Action; touch)", layOnHandsSource)
 		add(1, FeaturePaladinSpellcasting, "Spellcasting (Charisma; slots, and casts when entitled)", paladinSpellcastingSrc)
 		add(PaladinExtraAttackLevel, FeatureExtraAttack, "Extra Attack", paladinExtraAttackSource)
+		add(ChannelDivinityLevel, FeatureChannelDivinity, "Channel Divinity (a shared pool of uses; its effects are not playable yet)", channelDivinitySource)
 		add(AuraOfProtectionLevel, FeatureAuraOfProtection, "Aura of Protection (saving throws)", auraOfProtectionSource)
 		add(AuraOfCourageLevel, FeatureAuraOfCourage, "Aura of Courage (you and allies in your aura are immune to Frightened)", auraOfCourageSource)
 		add(RadiantStrikesLevel, FeatureRadiantStrikes, "Radiant Strikes (+1d8 Radiant)", radiantStrikesSource)
