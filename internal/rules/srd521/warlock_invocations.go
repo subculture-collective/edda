@@ -188,3 +188,77 @@ func CohortBuildComponents(b *Build, spell CohortSpell) string {
 	}
 	return casting.CohortComponents(spell)
 }
+
+// LifedrinkerType is the damage type the Warlock's Lifedrinker deals, or "".
+func LifedrinkerType(sheet *CharacterSheet) string {
+	for _, damageType := range LifedrinkerTypes {
+		if HasFeature(sheet, FeatureLifedrinker+":"+damageType) {
+			return damageType
+		}
+	}
+	return ""
+}
+
+// LifedrinkerReason names why a hit gets no Lifedrinker damage, or "": it needs
+// the invocation, a hit with the bonded pact weapon and once per turn on the
+// Warlock's own turn.
+func LifedrinkerReason(sheet *CharacterSheet, pactWeapon bool, r *AttackReceipt, ownTurn, usedThisTurn bool) string {
+	switch {
+	case LifedrinkerType(sheet) == "":
+		return "Lifedrinker needs the isolated Warlock of level 9 or higher that chose it."
+	case !pactWeapon:
+		return "Lifedrinker works only with your bonded pact weapon."
+	case !ownTurn:
+		return "Lifedrinker works only on your own turn."
+	case usedThisTurn:
+		return "Lifedrinker was already used this turn."
+	case r == nil || r.Outcome == "miss":
+		return "Lifedrinker needs a hit."
+	}
+	return ""
+}
+
+// ApplyLifedrinker rolls Lifedrinker's 1d6 as a separate damage part of the
+// chosen type, two dice on a Critical Hit. Like the other extra parts it is not
+// added to r.Damage.
+func ApplyLifedrinker(sheet *CharacterSheet, r *AttackReceipt, dice Dice) error {
+	before := r.Damage
+	extra, err := rollExtra(r, LifedrinkerDie, 1, dice)
+	if err != nil {
+		return err
+	}
+	r.Damage = before
+	extra.DamageType = LifedrinkerType(sheet)
+	r.Lifedrinker = extra
+	r.SourceIDs = append(r.SourceIDs, lifedrinkerSource)
+	return nil
+}
+
+// LifedrinkerHeal is what a spent Hit Die restores: its roll plus the
+// Constitution modifier, at least 1.
+func LifedrinkerHeal(die, constitution int) int { return max(1, die+constitution) }
+
+// HitDiceLeft is the unspent Hit Dice on a sheet.
+func HitDiceLeft(sheet *CharacterSheet) int {
+	left, _ := resourceUses(sheet, "hit-dice")
+	return left
+}
+
+// ThirstingAttacks is how many attacks Thirsting Blade lets the Attack action
+// make with the bonded pact weapon: two, with the invocation and a bond, else 1.
+func ThirstingAttacks(sheet *CharacterSheet) int {
+	if HasFeature(sheet, FeatureThirsting) && slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool {
+		return strings.HasPrefix(c.ID, FeaturePactOfTheBlade+":") && c.Playable
+	}) {
+		return 2
+	}
+	return 1
+}
+
+// ThirstingOnly reports that Thirsting Blade alone gives the Warlock its second
+// attack. Another feature's Extra Attack applies to every weapon and doesn't
+// stack with it, so then the pact weapon rule is moot.
+func ThirstingOnly(sheet *CharacterSheet) bool {
+	other := max(FighterAttacks(sheet), RangerAttacks(sheet), BarbarianAttacks(sheet), PaladinAttacks(sheet))
+	return ThirstingAttacks(sheet) == 2 && other < 2 && !(IsMonkFixture(sheet) && HasFeature(sheet, FeatureExtraAttack))
+}

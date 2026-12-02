@@ -376,6 +376,10 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	}
 	if result.PactWeapon {
 		preview.Options = append(preview.Options, "Pact weapon: you are proficient with it, and its attack and damage rolls use your Charisma modifier when that is higher. Add +pact-necrotic, +pact-psychic or +pact-radiant to make this attack deal that damage type instead.")
+		if options.Lifedrinker {
+			preview.Options = append(preview.Options, fmt.Sprintf("Lifedrinker: once on your turn in an encounter, a hit deals an extra 1d6 %s damage, doubled on a Critical Hit.%s", srd521.LifedrinkerType(sheet), map[bool]string{true: " It also spends one Hit Die: you regain its roll plus your Constitution modifier, at least 1.", false: ""}[options.LifedrinkerHeal]))
+			preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/warlock/invocations/lifedrinker")
+		}
 		if options.Pact != "" {
 			preview.Options = append(preview.Options, "Pact weapon damage: this attack deals "+options.Pact+" damage in place of the weapon's own type.")
 		}

@@ -131,6 +131,11 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, sheet *srd521.CharacterSheet, encounter *combat.Encounter, request PreparedAction, target *game.MartialTarget, weapon srd521.Weapon, options srd521.WeaponOptions, attack *srd521.AttackReceipt, dice srd521.Dice) (*srd521.AttackReceipt, string, error) {
 	active := encounter != nil && encounter.Status == "active"
 	own := active && encounter.Active().ID == pc.ID
+	if own && !options.Light && !options.Nick {
+		if err := thirstingGate(sheet, encounter, prepared.PactWeapon); err != nil {
+			return nil, "", err
+		}
+	}
 	ability := srd521.WeaponAbility(sheet, weapon)
 	if active && encounter.PlayerRage() != nil && ability == "strength" {
 		srd521.ApplyRageDamage(sheet, attack)
@@ -190,17 +195,38 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			divineNote += " " + reason
 		}
 	}
+	if options.Lifedrinker {
+		reason := "Lifedrinker needs your turn in an encounter."
+		if active {
+			reason = srd521.LifedrinkerReason(sheet, prepared.PactWeapon, attack, own, encounter.Budget.LifedrinkerUsed)
+		}
+		if reason == "" {
+			if err := srd521.ApplyLifedrinker(sheet, attack, dice); err != nil {
+				return nil, "", err
+			}
+			encounter.Budget.LifedrinkerUsed = true
+		} else {
+			divineNote += " " + reason
+		}
+	}
 	hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, encounter)
 	if err != nil {
 		return nil, "", err
 	}
 	attack.Damage, attack.Resistance = taken, resisted
-	for _, part := range []*srd521.ExtraDamage{attack.RadiantStrikes, attack.DivineStrike, attack.PrimalStrike} {
+	for _, part := range []*srd521.ExtraDamage{attack.RadiantStrikes, attack.DivineStrike, attack.PrimalStrike, attack.Lifedrinker} {
 		if part != nil && hp > 0 {
 			if hp, part.Taken, part.Resistance, err = damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: part.DamageType, Amount: part.Damage}, encounter); err != nil {
 				return nil, "", err
 			}
 		}
+	}
+	if attack.Lifedrinker != nil && options.LifedrinkerHeal {
+		note, err := lifedrinkerHeal(ctx, tx, campaignID, pc, sheet, attack, encounter, dice)
+		if err != nil {
+			return nil, "", err
+		}
+		divineNote += note
 	}
 	markNote := ""
 	if hp > 0 {

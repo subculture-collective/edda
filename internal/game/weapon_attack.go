@@ -44,6 +44,10 @@ func weaponOptionsReason(sheet *srd521.CharacterSheet, w srd521.Weapon, mastery 
 		return "Choose one extra damage option for this attack."
 	case o.Force && !shillelagh:
 		return "Force damage needs a live Shillelagh on this Club or Quarterstaff."
+	case o.Lifedrinker && srd521.LifedrinkerType(sheet) == "":
+		return "Lifedrinker needs the isolated Warlock of level 9 or higher that chose it."
+	case o.Lifedrinker && !pact:
+		return "Lifedrinker works only with your bonded pact weapon."
 	case o.Pact != "" && !pact:
 		return "Necrotic, Psychic or Radiant damage needs your bonded pact weapon."
 	case o.Pact != "" && o.Force:

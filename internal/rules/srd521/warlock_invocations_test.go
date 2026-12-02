@@ -2,7 +2,6 @@ package srd521
 
 import (
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 )
@@ -198,7 +197,7 @@ func TestPactWeaponAndBookOfShadowsAreSpellcastingFoci(t *testing.T) {
 			t.Errorf("%s was covered by a focus", need.Label)
 		}
 	}
-		if WarlockFocus(&g.build) != "pact weapon" {
+	if WarlockFocus(&g.build) != "pact weapon" {
 		t.Fatal("focus")
 	}
 }
@@ -234,4 +233,64 @@ func TestPactAwayRuling(t *testing.T) {
 	}
 }
 
-func itoa(n int) string { return strconv.Itoa(n) }
+// #1516: Lifedrinker adds 1d6 of its type to a pact weapon hit, doubled on a
+// Critical Hit, once per turn; a Hit Die heals its roll plus Constitution, at
+// least 1.
+func TestLifedrinkerRules(t *testing.T) {
+	g := warlockCaster(resourceBuild(t, "warlock", 9, 16), []string{"pact-of-the-blade", "lifedrinker:radiant"}, ChillTouchSpell)
+	g.build.Features.PactWeapon = "longsword"
+	sheet := g.sheet()
+	if LifedrinkerType(sheet) != "radiant" {
+		t.Fatalf("type %q", LifedrinkerType(sheet))
+	}
+	hit, crit, miss := &AttackReceipt{Outcome: "hit", Damage: 7}, &AttackReceipt{Outcome: "critical-hit", Damage: 14}, &AttackReceipt{Outcome: "miss"}
+	for _, c := range []struct {
+		r         *AttackReceipt
+		pact      bool
+		own, used bool
+		want      string
+	}{{hit, true, true, false, ""}, {crit, true, true, false, ""}, {miss, true, true, false, "needs a hit"}, {hit, false, true, false, "bonded pact weapon"}, {hit, true, false, false, "own turn"}, {hit, true, true, true, "already used"}} {
+		if got := LifedrinkerReason(sheet, c.pact, c.r, c.own, c.used); (c.want == "") != (got == "") || !strings.Contains(got, c.want) {
+			t.Errorf("%+v: %q", c, got)
+		}
+	}
+	if err := ApplyLifedrinker(sheet, hit, cohortFace(5)); err != nil || hit.Lifedrinker == nil || hit.Lifedrinker.Damage != 5 || hit.Lifedrinker.DamageType != "radiant" || hit.Damage != 7 {
+		t.Fatalf("hit: %+v %v", hit, err)
+	}
+	if err := ApplyLifedrinker(sheet, crit, cohortFace(5)); err != nil || len(crit.Lifedrinker.Dice) != 2 || crit.Lifedrinker.Damage != 10 || crit.Damage != 14 {
+		t.Fatalf("critical: %+v %v", crit, err)
+	}
+	for _, c := range []struct{ die, con, want int }{{4, 2, 6}, {1, -3, 1}, {8, 0, 8}, {2, -1, 1}} {
+		if LifedrinkerHeal(c.die, c.con) != c.want {
+			t.Errorf("%+v: %d", c, LifedrinkerHeal(c.die, c.con))
+		}
+	}
+	if HitDiceLeft(sheet) != 9 {
+		t.Fatalf("hit dice %d", HitDiceLeft(sheet))
+	}
+	if LifedrinkerType(warlockCaster(resourceBuild(t, "warlock", 9, 16), nil, ChillTouchSpell).sheet()) != "" {
+		t.Fatal("a type without the invocation")
+	}
+}
+
+// #1526: Thirsting Blade makes the Attack action attack twice with the bonded
+// pact weapon, and it doesn't stack with another feature's Extra Attack.
+func TestThirstingBladeAttacks(t *testing.T) {
+	bonded := warlockCaster(resourceBuild(t, "warlock", 5, 16), []string{"pact-of-the-blade", "thirsting-blade"}, ChillTouchSpell)
+	bonded.build.Features.PactWeapon = "longsword"
+	sheet := bonded.sheet()
+	if ThirstingAttacks(sheet) != 2 || sheet.AttacksPerAction() != 2 || !ThirstingOnly(sheet) {
+		t.Fatalf("attacks %d/%d", ThirstingAttacks(sheet), sheet.AttacksPerAction())
+	}
+	// Without a bond there is no pact weapon to attack with.
+	unbonded := warlockCaster(resourceBuild(t, "warlock", 5, 16), []string{"pact-of-the-blade", "thirsting-blade"}, ChillTouchSpell)
+	if sheet := unbonded.sheet(); ThirstingAttacks(sheet) != 1 || sheet.AttacksPerAction() != 1 || ThirstingOnly(sheet) {
+		t.Fatalf("unbonded: %d", ThirstingAttacks(sheet))
+	}
+	// Without the invocation a bonded Warlock attacks once.
+	plain := warlockCaster(resourceBuild(t, "warlock", 5, 16), []string{"pact-of-the-blade"}, ChillTouchSpell)
+	plain.build.Features.PactWeapon = "longsword"
+	if sheet := plain.sheet(); sheet.AttacksPerAction() != 1 {
+		t.Fatalf("plain: %d", sheet.AttacksPerAction())
+	}
+}

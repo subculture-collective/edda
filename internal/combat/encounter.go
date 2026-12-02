@@ -251,6 +251,11 @@ type TurnBudget struct {
 	FrenzyDealt bool `json:"frenzy_dealt,omitempty"`
 	// DivineStrikeUsed says the Cleric's Divine Strike dealt damage this turn.
 	DivineStrikeUsed bool `json:"divine_strike_used,omitempty"`
+	// PactExtra says the second attack of this Attack action is Thirsting
+	// Blade's: for the bonded pact weapon only.
+	PactExtra bool `json:"pact_extra,omitempty"`
+	// LifedrinkerUsed says the Warlock's Lifedrinker dealt damage this turn.
+	LifedrinkerUsed bool `json:"lifedrinker_used,omitempty"`
 	// PrimalStrikeUsed says the Druid's Primal Strike dealt damage this turn.
 	PrimalStrikeUsed bool `json:"primal_strike_used,omitempty"`
 	// CleaveUsed says the Cleave mastery made its extra attack this turn.

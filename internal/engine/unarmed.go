@@ -96,6 +96,12 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 				}
 			}
 			own := encounter.Active().ID == pc.ID
+			// Thirsting Blade's second attack is for the pact weapon only.
+			if own && !choice.Bonus && !choice.Flurry {
+				if err := thirstingGate(sheet, encounter, false); err != nil {
+					return nil, "", err
+				}
+			}
 			if srd521.FrenzyApplies(sheet, attack, raging, encounter.PlayerReckless(), own, !encounter.Budget.FrenzyDealt, choice.Ability()) {
 				if err := srd521.ApplyFrenzy(sheet, attack, dice); err != nil {
 					return nil, "", err

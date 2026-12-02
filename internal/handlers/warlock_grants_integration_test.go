@@ -311,3 +311,88 @@ func TestIntegrationPactBondEndsAtDistanceAndDeath(t *testing.T) {
 		t.Fatalf("after death: %v %+v", got, f.ledger())
 	}
 }
+
+// #1516: Lifedrinker adds 1d6 of its chosen type to a pact weapon hit, once per
+// turn, and may spend one Hit Die to heal its roll plus Constitution modifier,
+// at least 1; with no Hit Die left nothing heals.
+func TestIntegrationLifedrinkerDealsExtraDamageAndSpendsAHitDie(t *testing.T) {
+	f := newWarlockTable(t, 9, map[string]any{"invocations": []string{srd521.FeaturePactOfTheBlade, "lifedrinker:necrotic"}}, "eldritch-blast", "chill-touch")
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,abilities,charisma}','18') WHERE id=$1`, f.actor)
+	item := f.pactBonded()
+	f.monkWolfFoe(5)
+	f.exec(`UPDATE npcs SET hp=100 WHERE id=$1`, f.target)
+	f.exec(`UPDATE player_characters SET hp=30 WHERE id=$1`, f.actor)
+	f.act(combat.EncounterStart, item.String(), f.target, 18, 1)
+	hp := func() int {
+		var n int
+		f.must(testPool.QueryRow(context.Background(), `SELECT hp FROM player_characters WHERE id=$1`, f.actor).Scan(&n))
+		return n
+	}
+	hitDice := func() string {
+		var n string
+		f.must(testPool.QueryRow(context.Background(), `SELECT stats#>>'{srd521,hit_dice}' FROM player_characters WHERE id=$1`, f.actor).Scan(&n))
+		return n
+	}
+	f.refused(game.ActionIntent{Kind: srd521.MartialAttack, EntryID: "00000000-0000-0000-0000-000000000000+lifedrinker"}, "")
+	before, dice := hp(), hitDice()
+	// d20 15 hits; the longsword's d8 shows 4 (+4 Charisma), Lifedrinker's d6 5,
+	// and the Hit Die d8 6: 6 + Constitution +2 = 8 Hit Points.
+	hit := receiptAs[srd521.AttackReceipt](t, f.act(srd521.MartialAttack, item.String()+"+lifedrinker-heal", f.target, 15, 4, 5, 6))
+	if hit.Outcome != "hit" || hit.Lifedrinker == nil || hit.Lifedrinker.Damage != 5 || hit.Lifedrinker.DamageType != "necrotic" || hit.LifedrinkerHealed != 8 || hp() != before+8 || hitDice() == dice {
+		t.Fatalf("hit: %+v hp %d -> %d hit dice %s -> %s", hit, before, hp(), dice, hitDice())
+	}
+	// A hit without the option deals no Lifedrinker damage.
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 3)
+	plain := receiptAs[srd521.AttackReceipt](t, f.act(srd521.MartialAttack, item.String(), f.target, 15, 4))
+	if plain.Lifedrinker != nil || plain.LifedrinkerHealed != 0 {
+		t.Fatalf("plain: %+v", plain)
+	}
+	// With no Hit Die left the extra damage still lands and nothing heals.
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 3)
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,hit_dice}','0') WHERE id=$1`, f.actor)
+	before = hp()
+	dry := receiptAs[srd521.AttackReceipt](t, f.act(srd521.MartialAttack, item.String()+"+lifedrinker-heal", f.target, 15, 4, 5))
+	if dry.Lifedrinker == nil || dry.LifedrinkerHealed != 0 || hp() != before {
+		t.Fatalf("no Hit Die: %+v hp %d -> %d", dry, before, hp())
+	}
+}
+
+// #1526: Thirsting Blade lets the Attack action make two attacks with the
+// bonded pact weapon, and only with it; a third attack and a second attack with
+// another weapon are refused.
+func TestIntegrationThirstingBladeAttacksTwiceWithThePactWeapon(t *testing.T) {
+	f := newWarlockTable(t, 5, map[string]any{"invocations": []string{srd521.FeaturePactOfTheBlade, "thirsting-blade"}}, "eldritch-blast", "chill-touch")
+	item := f.pactBonded()
+	var dagger uuid.UUID
+	f.must(testPool.QueryRow(context.Background(), `INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,equipped,properties)VALUES($1,$2,'Dagger','weapon','common',true,'{"srd521_id":"dagger"}')RETURNING id`, f.campaign, f.actor).Scan(&dagger))
+	f.monkWolfFoe(5)
+	f.exec(`UPDATE npcs SET hp=100 WHERE id=$1`, f.target)
+	f.act(combat.EncounterStart, item.String(), f.target, 18, 1)
+	attack := func(id uuid.UUID) game.ActionIntent {
+		return game.ActionIntent{Kind: srd521.MartialAttack, EntryID: id.String()}
+	}
+	budget := func() combat.TurnBudget {
+		enc, err := game.ReadEncounter(context.Background(), testPool, f.campaign)
+		f.must(err)
+		return enc.Budget
+	}
+	f.act(srd521.MartialAttack, item.String(), f.target, 15, 4)
+	if b := budget(); b.Attacks != 1 || !b.PactExtra || b.Action {
+		t.Fatalf("after the first attack: %+v", b)
+	}
+	// The second attack of the action costs nothing more, and only with the pact weapon.
+	f.refused(attack(dagger), "pact weapon only")
+	f.refused(game.ActionIntent{Kind: combat.EncounterUnarmed, EntryID: "damage"}, "pact weapon only")
+	second := receiptAs[srd521.AttackReceipt](t, f.act(srd521.MartialAttack, item.String(), f.target, 15, 4))
+	if second.Outcome != "hit" || budget().Attacks != 0 || budget().PactExtra {
+		t.Fatalf("second attack: %+v %+v", second, budget())
+	}
+	f.refused(attack(item), "")
+	// A first attack with another weapon leaves no second attack.
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 3)
+	f.act(srd521.MartialAttack, dagger.String(), f.target, 15, 2)
+	if b := budget(); b.Attacks != 0 || b.PactExtra {
+		t.Fatalf("after a dagger: %+v", b)
+	}
+	f.refused(attack(item), "")
+}
