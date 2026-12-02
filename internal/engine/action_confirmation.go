@@ -543,8 +543,21 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				if err := focus.spend(1); err != nil {
 					return nil, err
 				}
-				receipt = map[string]any{"rules_version": "srd-5.2.1", "feature": srd521.PatientDefenseFocusEntry, "focus": focus.spent(), "source_ids": []string{srd521.PatientDefenseSource, combat.DisengageSource, combat.DodgeSource}}
+				sources := []string{srd521.PatientDefenseSource, combat.DisengageSource, combat.DodgeSource}
+				receipt = map[string]any{"rules_version": "srd-5.2.1", "feature": srd521.PatientDefenseFocusEntry, "focus": focus.spent(), "source_ids": sources}
 				narrative = fmt.Sprintf("Patient Defense (1 Focus Point, %d left): Disengage and Dodge with a Bonus Action. Your movement provokes no Opportunity Attacks for the rest of this turn, and attack rolls against you have Disadvantage until the start of your next turn.", focus.left)
+				if srd521.PatientDefenseGivesTempHP(sheet) {
+					// Heightened Focus: two Martial Arts dice of Temporary Hit
+					// Points. A Monk that already has a pool chooses which to keep.
+					sides, rolls, total := srd521.RollPatientDefenseDice(sheet, dice)
+					grant, err := grantTempHP(ctx, tx, campaignID, pc.ID, total, srd521.PatientDefenseTempHPSources()[0], prepared.Clock)
+					if err != nil {
+						return nil, err
+					}
+					sources = append(sources, srd521.PatientDefenseTempHPSources()...)
+					receipt = map[string]any{"rules_version": "srd-5.2.1", "feature": srd521.PatientDefenseFocusEntry, "focus": focus.spent(), "source_ids": sources, "heightened_focus": srd521.PatientDefenseTempHPReceipt{Sides: sides, Rolls: rolls, Total: total, TempHP: grant}}
+					narrative += fmt.Sprintf(" Heightened Focus: 2d%d (%d + %d) = %d Temporary Hit Points. %s %s.", sides, rolls[0], rolls[1], total, pc.Name, tempHPOutcome(grant))
+				}
 			}
 		}
 		if request.Intent.Kind == combat.EncounterDash {

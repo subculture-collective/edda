@@ -236,6 +236,74 @@ func TestIntegrationPatientDefense(t *testing.T) {
 	}
 }
 
+// #807 (#2160): from Monk level 10, paid Patient Defense rolls two Martial Arts
+// dice and gains that many Temporary Hit Points. The free variant and a
+// level 9 Monk gain none, and the points never add to an existing pool.
+func TestIntegrationPatientDefenseHeightenedFocus(t *testing.T) {
+	paid := game.ActionIntent{Kind: combat.EncounterDisengage, EntryID: srd521.PatientDefenseFocusEntry}
+	temp := func(f *featureTable) (pool, offer int) {
+		return f.number(`SELECT COALESCE((stats#>>'{srd521_temp_hp,amount}')::int,0) FROM player_characters WHERE id=$1`, f.actor),
+			f.number(`SELECT COALESCE((stats#>>'{srd521_temp_hp_offer,amount}')::int,0) FROM player_characters WHERE id=$1`, f.actor)
+	}
+
+	// Level 10: rolls 3 and 4 of the d8 make 7 Temporary Hit Points.
+	f := monkFocusTable(t, 10)
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	focus, hp := f.focusLeft(), f.hp()
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(paid)
+	if !p.Available || !slices.Contains(p.SourceIDs, srd521.PatientDefenseSource) || !slices.Contains(p.SourceIDs, srd521.PatientDefenseTempHPSources()[0]) || !strings.Contains(strings.Join(p.Options, " "), "Heightened Focus: roll 2d8") || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	if pool, offer := temp(f); pool != 0 || offer != 0 {
+		t.Fatalf("preview wrote %d/%d", pool, offer)
+	}
+	request := f.request(p, uuid.Nil)
+	f.rollsBack(request, []int{3, 4}, actionStages...)
+	request, result := f.races(request, 3, 4)
+	f.replays(request, result)
+	var receipt struct {
+		Receipt struct {
+			Heightened *srd521.PatientDefenseTempHPReceipt `json:"heightened_focus"`
+		} `json:"receipt"`
+	}
+	f.must(json.Unmarshal(result.AppliedToolCalls[0].Result, &receipt))
+	if h := receipt.Receipt.Heightened; h == nil || h.Sides != 8 || !slices.Equal(h.Rolls, []int{3, 4}) || h.Total != 7 || h.TempHP.Kept != srd521.KeptNew || !strings.Contains(result.Narrative, "2d8 (3 + 4) = 7 Temporary Hit Points") {
+		t.Fatalf("receipt: %+v %s", receipt.Receipt.Heightened, result.Narrative)
+	}
+	if pool, offer := temp(f); pool != 7 || offer != 0 || f.hp() != hp || f.focusLeft() != focus-1 || !f.playerActor().Dodging {
+		t.Fatalf("after: pool %d offer %d hp %d focus %d", pool, offer, f.hp(), f.focusLeft())
+	}
+
+	// The free variant gains nothing.
+	f = monkFocusTable(t, 10)
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	f.act(combat.EncounterDisengage, srd521.PatientDefenseEntry, uuid.Nil)
+	if pool, offer := temp(f); pool != 0 || offer != 0 || f.focusLeft() != 10 {
+		t.Fatalf("free variant: pool %d offer %d focus %d", pool, offer, f.focusLeft())
+	}
+
+	// Level 9 has no Heightened Focus.
+	f = monkFocusTable(t, 9)
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	if p := f.previewIntent(paid); !p.Available || strings.Contains(strings.Join(p.Options, " "), "Heightened Focus") {
+		t.Fatalf("level 9 preview: %+v", p)
+	}
+	result = f.act(combat.EncounterDisengage, srd521.PatientDefenseFocusEntry, uuid.Nil)
+	if pool, offer := temp(f); pool != 0 || offer != 0 || strings.Contains(result.Narrative, "Temporary") {
+		t.Fatalf("level 9: pool %d offer %d %s", pool, offer, result.Narrative)
+	}
+
+	// An existing pool of 5 never adds: the 7 wait as an offer to keep or replace.
+	f = monkFocusTable(t, 10)
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_temp_hp}','{"amount":5,"source":"srd-5.2.1:mechanic/test","granted_at":0}') WHERE id=$1`, f.actor)
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	result = f.act(combat.EncounterDisengage, srd521.PatientDefenseFocusEntry, uuid.Nil, 3, 4)
+	if pool, offer := temp(f); pool != 5 || offer != 7 || !strings.Contains(result.Narrative, "pools never add together") {
+		t.Fatalf("existing pool: pool %d offer %d %s", pool, offer, result.Narrative)
+	}
+}
+
 // #819 (#2160): a level 11 Warrior of the Open Hand may use Step of the Wind
 // right after a Bonus Action other than Step of the Wind, with no Bonus Action
 // of its own, once, and never in a chain.

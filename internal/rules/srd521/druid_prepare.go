@@ -18,8 +18,8 @@ import (
 //	prepare-druid-spells/<a>,<b>,…   replace the whole list of prepared leveled spells, once for each completed Long Rest
 //
 // A Circle of the Land spell is always prepared: it is never learned, replaced or
-// counted. The Druid's Primal Order (the Magician's extra cantrip) is not
-// recorded on the fixture, so the cantrip count is the table's.
+// counted. A Magician's Primal Order (features.primal_order) adds one cantrip to
+// the table's count.
 const (
 	// ChooseDruid is the Druid's spell choice action.
 	ChooseDruid = "druid-choice"
@@ -100,7 +100,7 @@ func ApplyDruidChoice(b *Build, level int, entry string) (*Build, *DruidChoice, 
 	choice := &DruidChoice{Entry: entry, Added: []string{}, Removed: []string{}}
 	switch verb {
 	case "learn-druid-cantrip":
-		if cantrips >= DruidCantrips(level)+0 {
+		if cantrips >= DruidCantrips(level)+druidExtraCantrips(b) {
 			return nil, nil, fmt.Errorf("You already prepare %d cantrips, the most your level allows.", cantrips)
 		}
 		if err := druidChoosable(parts[0], level, circle, true); err != nil {
@@ -217,10 +217,13 @@ func ResolveDruidChoice(b *Build, sheet *CharacterSheet, entry string) (*Creatio
 func validateDruidPreparation(b *Build, level int) error {
 	f := b.Features
 	if b.Class != "druid" {
-		if f.DruidCantripReplacedAt != 0 || f.DruidPreparedRest != nil {
+		if f.DruidCantripReplacedAt != 0 || f.DruidPreparedRest != nil || f.PrimalOrder != "" {
 			return fmt.Errorf("invalid class feature fixture resources")
 		}
 		return nil
+	}
+	if f.PrimalOrder != "" && f.PrimalOrder != PrimalOrderMagician && f.PrimalOrder != PrimalOrderWarden {
+		return fmt.Errorf("the Primal Order is Magician or Warden")
 	}
 	if f.DruidCantripReplacedAt < 0 || f.DruidCantripReplacedAt > level || (f.DruidPreparedRest != nil && (f.LastLongRest == nil || *f.DruidPreparedRest < 0 || *f.DruidPreparedRest > *f.LastLongRest)) {
 		return fmt.Errorf("invalid Druid preparation record")

@@ -39,6 +39,12 @@ const (
 	PatientDefenseFocusEntry = "patient-defense-focus"
 	PatientDefenseSource     = prefix + "monk/patient-defense"
 
+	// Heightened Focus (PDF p. 52) from Monk level 10: when Patient Defense
+	// spends a Focus Point, the Monk rolls two Martial Arts dice and gains that
+	// many Temporary Hit Points. The free variant gains none.
+	PatientDefenseDice         = 2
+	patientDefenseTempHPSource = prefix + "monk/heightened-focus/patient-defense"
+
 	// FeatureFleetStep is the Warrior of the Open Hand's level 11 feature: right
 	// after a Bonus Action other than Step of the Wind, Step of the Wind may
 	// be used at once (PDF p. 52).
@@ -212,4 +218,37 @@ func StepPassengerReason(sheet *CharacterSheet) string {
 		return "Carrying a passenger needs Monk level 10."
 	}
 	return ""
+}
+
+// PatientDefenseTempHPReceipt is the Temporary Hit Points that one paid
+// Patient Defense gave a Monk of level 10 or more.
+type PatientDefenseTempHPReceipt struct {
+	Sides  int           `json:"sides"`
+	Rolls  []int         `json:"rolls"`
+	Total  int           `json:"total"`
+	TempHP TempHPReceipt `json:"temporary_hp"`
+}
+
+// PatientDefenseGivesTempHP reports whether the Monk's paid Patient Defense
+// rolls Martial Arts dice for Temporary Hit Points: it needs the isolated Monk
+// at level 10 (Heightened Focus). Its Focus Point cost is checked separately.
+func PatientDefenseGivesTempHP(sheet *CharacterSheet) bool {
+	return IsMonkFixture(sheet) && sheet.MonkLevel >= HeightenedFocusLevel
+}
+
+// RollPatientDefenseDice rolls the Martial Arts die twice for the Temporary Hit
+// Points of a paid Patient Defense and returns the rolls and their total.
+func RollPatientDefenseDice(sheet *CharacterSheet, dice Dice) (sides int, rolls []int, total int) {
+	sides = MartialArtsDie(sheet.MonkLevel)
+	for range PatientDefenseDice {
+		roll := dice.Intn(sides) + 1
+		rolls = append(rolls, roll)
+		total += roll
+	}
+	return sides, rolls, total
+}
+
+// PatientDefenseTempHPSources are the source IDs a Heightened Focus grant cites.
+func PatientDefenseTempHPSources() []string {
+	return []string{patientDefenseTempHPSource, TempHPSource}
 }

@@ -1182,6 +1182,10 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				p.Costs = append(p.Costs, ActionCost{ResourceID: srd521.FeatureMonksFocus, Amount: 1})
 				p.Options = []string{"Patient Defense (1 Focus Point): Disengage and Dodge with your Bonus Action. Your movement provokes no Opportunity Attacks for the rest of this turn, and until the start of your next turn attack rolls against you from an attacker you can see have Disadvantage."}
 				p.SourceIDs = append(p.SourceIDs, combat.DodgeSource)
+				if sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil && srd521.PatientDefenseGivesTempHP(sheet) {
+					p.Options = append(p.Options, fmt.Sprintf("Heightened Focus: roll 2d%d and gain that many Temporary Hit Points. They do not add to Temporary Hit Points you already have; you choose which to keep. This is not healing.", srd521.MartialArtsDie(sheet.MonkLevel)))
+					p.SourceIDs = append(p.SourceIDs, srd521.PatientDefenseTempHPSources()...)
+				}
 			}
 			p.SourceIDs = append(p.SourceIDs, srd521.PatientDefenseSource)
 		}
