@@ -661,7 +661,7 @@ var cohortEncounterSpells = []string{srd521.SacredFlameSpell, srd521.MassHealing
 	srd521.ChromaticOrbSpell, srd521.CircleOfDeathSpell, srd521.ColorSpraySpell, srd521.AcidArrowSpell,
 	srd521.BlackTentaclesSpell, srd521.DisintegrateSpell, srd521.EldritchBlastSpell, srd521.FingerOfDeathSpell, srd521.FreezingSphereSpell, srd521.HoldMonsterSpell, srd521.MagicMissileSpell,
 	srd521.PowerWordStunSpell, srd521.ScorchingRaySpell, srd521.ShatterSpell, srd521.SorcerousBurstSpell, srd521.SunburstSpell, srd521.VitriolicSphereSpell,
-	srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.ProtectionFromPoisonSpell, srd521.ProtectionFromEvilAndGoodSpell, srd521.DispelEvilAndGoodSpell,
+	srd521.MindSpikeSpell, srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.ProtectionFromPoisonSpell, srd521.ProtectionFromEvilAndGoodSpell, srd521.DispelEvilAndGoodSpell,
 	srd521.ThunderwaveSpell, srd521.SunbeamSpell, srd521.VampiricTouchSpell, srd521.FleshToStoneSpell}
 
 // smiteTargets is the creature the player's open smite window names: the one
@@ -1358,8 +1358,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RubyDustID, Amount: 1})
 	}
 	switch {
-	case spell.NeedsComponents(choice) && casting.CohortComponents(spell) != "":
-		preview.Reason = casting.CohortComponents(spell)
+	case spell.NeedsComponents(choice) && srd521.CohortBuildComponents(&envelope.Build, spell) != "":
+		preview.Reason = srd521.CohortBuildComponents(&envelope.Build, spell)
 	case slotMissing != "":
 		preview.Reason = slotMissing
 	case blocked != "":

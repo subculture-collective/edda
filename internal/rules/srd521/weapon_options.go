@@ -15,6 +15,7 @@ import (
 //	cunning-<effect>            a Cunning Strike effect; with Improved Cunning
 //	                            Strike a second one: +cunning-trip+cunning-poison
 //	shillelagh-force            Force damage from a live Shillelagh
+//	pact-necrotic, pact-psychic, pact-radiant   the bonded pact weapon's damage type
 //	cleave-<creature ID>        Cleave's second creature, if the attack hits
 //	light                       the Light property's extra attack, a Bonus Action
 //	nick                        the same extra attack as part of the Attack action (Nick)
@@ -28,6 +29,9 @@ type WeaponOptions struct {
 	Cunning []string
 	// Force chooses Force damage for a live Shillelagh's attack.
 	Force bool
+	// Pact is the damage type a bonded pact weapon's attack deals in place of
+	// the weapon's own, or "".
+	Pact string
 	// Cleave is the ID of the second creature a Cleave hit attacks, or "".
 	Cleave string
 	// Light and Nick mark the Light property's extra attack, made with the
@@ -61,6 +65,8 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 			o.Primal = strings.TrimPrefix(part, "primal-")
 		case "shillelagh-force":
 			o.Force = true
+		case "pact-necrotic", "pact-psychic", "pact-radiant":
+			o.Pact = strings.TrimPrefix(part, "pact-")
 		case "cunning-" + strings.TrimPrefix(part, "cunning-"):
 			effect := strings.TrimPrefix(part, "cunning-")
 			if CunningCost(effect) == 0 || slices.Contains(o.Cunning, effect) {

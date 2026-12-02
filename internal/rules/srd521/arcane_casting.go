@@ -342,7 +342,7 @@ func projectArcaneCasting(sheet *CharacterSheet, b *Build, level int) error {
 		if book := b.Features.Spellbook; book != nil && slices.Contains(book.Signature, id) {
 			choices = append(choices, SpellChoice{ID: CohortSignature, Label: "Signature Spells: cast at level 3 without a slot, once per Short or Long Rest"})
 		}
-		components := []string{"verbal"}
+		components := verbalComponents(spell)
 		if spell.Somatic {
 			components = append(components, "somatic")
 		}

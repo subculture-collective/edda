@@ -225,3 +225,89 @@ func TestIntegrationReplacingPactOfTheBladeEndsTheBond(t *testing.T) {
 		t.Fatalf("invocations %v", got)
 	}
 }
+
+// pactBonded conjures a Longsword for the table's Warlock and returns its item.
+func (f *featureTable) pactBonded() uuid.UUID {
+	f.t.Helper()
+	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: srd521.FeaturePactOfTheBlade, EntryID: "longsword"}), uuid.Nil))
+	var item uuid.UUID
+	f.must(testPool.QueryRow(context.Background(), `SELECT id FROM items WHERE player_character_id=$1 AND jsonb_exists(properties,'srd521_pact_weapon')`, f.actor).Scan(&item))
+	return item
+}
+
+// #1531: each attack with the bonded pact weapon may deal Necrotic, Psychic or
+// Radiant damage in place of the weapon's own type; no other weapon may, and
+// Force is not offered.
+func TestIntegrationPactWeaponAttackChoosesItsDamageType(t *testing.T) {
+	f := newWarlockTable(t, 3, map[string]any{"invocations": []string{srd521.FeaturePactOfTheBlade}}, "eldritch-blast", "chill-touch")
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,abilities,charisma}','18') WHERE id=$1`, f.actor)
+	item := f.pactBonded()
+	var plain uuid.UUID
+	f.must(testPool.QueryRow(context.Background(), `INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,equipped,properties)VALUES($1,$2,'Dagger','weapon','common',false,'{"srd521_id":"dagger"}')RETURNING id`, f.campaign, f.actor).Scan(&plain))
+	f.monkWolfFoe(5)
+	f.exec(`UPDATE npcs SET hp=100 WHERE id=$1`, f.target)
+	f.act(combat.EncounterStart, item.String(), f.target, 18, 1)
+	for _, entry := range []string{item.String() + "+pact-force", plain.String() + "+pact-radiant"} {
+		f.refused(game.ActionIntent{Kind: srd521.MartialAttack, EntryID: entry}, "")
+	}
+	p := f.previewIntent(game.ActionIntent{Kind: srd521.MartialAttack, EntryID: item.String() + "+pact-psychic"})
+	if !p.Available || !strings.Contains(strings.Join(p.Options, " "), "deals psychic damage") {
+		t.Fatalf("preview: %+v", p)
+	}
+	hit := receiptAs[srd521.AttackReceipt](t, f.act(srd521.MartialAttack, item.String()+"+pact-psychic", f.target, 15, 4))
+	if hit.DamageType != "psychic" || hit.Outcome != "hit" || hit.Damage != 8 {
+		t.Fatalf("psychic attack: %+v", hit)
+	}
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 3)
+	plainHit := receiptAs[srd521.AttackReceipt](t, f.act(srd521.MartialAttack, item.String(), f.target, 15, 4))
+	if plainHit.DamageType != "slashing" {
+		t.Fatalf("an attack without a choice keeps the weapon's type: %+v", plainHit)
+	}
+}
+
+// #1533: the bond ends when the weapon has been more than 5 feet away for a
+// minute (a trusted ruling on the weapon) and when the Warlock dies; the
+// conjured weapon disappears.
+func TestIntegrationPactBondEndsAtDistanceAndDeath(t *testing.T) {
+	f := newWarlockTable(t, 3, map[string]any{"invocations": []string{srd521.FeaturePactOfTheBlade}}, "eldritch-blast", "chill-touch")
+	f.pactBonded()
+	away := func(feet, since int) {
+		f.exec(`UPDATE items SET properties=properties||jsonb_build_object('srd521_pact_away',jsonb_build_object('profile','pact-away-v1','feet',$2::int,'since',$3::int)) WHERE player_character_id=$1 AND jsonb_exists(properties,'srd521_pact_weapon')`, f.actor, feet, since)
+	}
+	clock := func() int {
+		var now int
+		f.must(testPool.QueryRow(context.Background(), `SELECT ((day-1)*86400+hour*3600+minute*60+second) FROM campaign_time WHERE campaign_id=$1`, f.campaign).Scan(&now))
+		return now
+	}
+	now := clock()
+	dismiss := game.ActionIntent{Kind: srd521.FeaturePactOfTheBlade, EntryID: srd521.PactBladeEnd}
+	// 5 feet for any time, and 6 feet for 59 seconds, keep the bond.
+	away(5, now-3600)
+	if p := f.previewIntent(dismiss); !p.Available {
+		t.Fatalf("5 feet: %+v", p)
+	}
+	away(6, now-59)
+	if p := f.previewIntent(dismiss); !p.Available {
+		t.Fatalf("6 feet for 59 seconds: %+v", p)
+	}
+	// 6 feet for 60 seconds ends it: nothing is left to dismiss, and a new bond
+	// replaces the vanished weapon atomically.
+	away(6, now-60)
+	f.refused(dismiss, "no pact weapon")
+	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: srd521.FeaturePactOfTheBlade, EntryID: "greatsword"}), uuid.Nil))
+	if got := f.pactItems(); !slices.Equal(got, []string{"greatsword"}) || f.ledger().PactWeapon != "greatsword" {
+		t.Fatalf("after the new bond: %v %+v", got, f.ledger())
+	}
+	// An unreadable ruling never ends a bond.
+	f.exec(`UPDATE items SET properties=properties||'{"srd521_pact_away":{"profile":"pact-away-v1","feet":6,"since":0,"extra":1}}'::jsonb WHERE player_character_id=$1 AND jsonb_exists(properties,'srd521_pact_weapon')`, f.actor)
+	if p := f.previewIntent(dismiss); !p.Available {
+		t.Fatalf("a ruling with an extra field ended the bond: %+v", p)
+	}
+	// Death ends it: the third failed Death Saving Throw.
+	f.exec(`UPDATE player_characters SET hp=0,stats=jsonb_set(stats,'{srd521_death_saves}','{"failures":2}'::jsonb) WHERE id=$1`, f.actor)
+	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: srd521.DeathSave}), uuid.Nil))
+	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: srd521.DeathSave}), uuid.Nil), 2)
+	if got := f.pactItems(); len(got) != 0 || f.ledger().PactWeapon != "" {
+		t.Fatalf("after death: %v %+v", got, f.ledger())
+	}
+}

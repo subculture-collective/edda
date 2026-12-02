@@ -251,7 +251,7 @@ func (a AreaSpell) SizeAt(spellLevel, slot int) int {
 
 // IsCircleSpell reports a spell this file owns.
 func IsCircleSpell(id string) bool {
-	return !IsArcaneUtility(id) && slices.ContainsFunc(slices.Concat(circleSpells, arcaneWave2Spells, arcaneWave3Spells), func(s CohortSpell) bool { return s.ID == id })
+	return !IsArcaneUtility(id) && slices.ContainsFunc(slices.Concat(circleSpells, arcaneWave2Spells, arcaneWave3Spells, warlockAreaSpells), func(s CohortSpell) bool { return s.ID == id })
 }
 
 // SourceID is a spell's source ID.

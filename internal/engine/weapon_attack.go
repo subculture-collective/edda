@@ -79,6 +79,14 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	} else if options.Force {
 		return nil, "", ErrActionRefresh
 	}
+	// A bonded pact weapon's attack may deal Necrotic, Psychic or Radiant damage
+	// in place of its own type, chosen for each attack.
+	if options.Pact != "" {
+		if !prepared.PactWeapon {
+			return nil, "", ErrActionRefresh
+		}
+		weapon.Damage.Type = options.Pact
+	}
 	resolve := srd521.ResolveWeaponAttack
 	if extra {
 		resolve = srd521.ResolveLightAttack

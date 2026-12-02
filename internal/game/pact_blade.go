@@ -3,11 +3,13 @@ package game
 import (
 	"context"
 	"encoding/json"
+	"errors"
 
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 // preparePactBlade previews the isolated Warlock's Pact of the Blade: conjure
@@ -31,6 +33,14 @@ func preparePactBlade(ctx context.Context, database statedb.DBTX, campaign domai
 	}
 	if json.Unmarshal(pc.Stats, &envelope) != nil || pc.UserID == uuid.Nil || pc.UserID != campaign.CreatedBy || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || envelope.Build == nil {
 		return result, nil
+	}
+	// A bond the away ruling ended is already gone: nothing is left to dismiss.
+	lapsed, err := PactBondLapsed(ctx, database, campaign.ID, pc.ID)
+	if err != nil {
+		return nil, err
+	}
+	if lapsed {
+		envelope.Build.Features.PactWeapon = ""
 	}
 	if reason := srd521.PactBladeReason(envelope.Build, intent.EntryID); reason != "" {
 		p.Reason = reason
@@ -62,4 +72,24 @@ func preparePactBlade(ctx context.Context, database statedb.DBTX, campaign domai
 	}
 	p.Available, p.Reason = true, ""
 	return result, nil
+}
+
+// PactBondLapsed reports that the Warlock's pact weapon has been more than 5
+// feet away for a minute, by the trusted ruling on the weapon's item: the bond
+// ended and the weapon is gone, though the saved bond still names it until the
+// Warlock next conjures or dismisses.
+func PactBondLapsed(ctx context.Context, database statedb.DBTX, campaign, pc uuid.UUID) (bool, error) {
+	var properties []byte
+	err := database.QueryRow(ctx, `SELECT properties FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND jsonb_exists(properties,$3) LIMIT 1`, campaign, pc, srd521.PactWeaponKey).Scan(&properties)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	now, err := ReadSpellClock(ctx, database, campaign)
+	if err != nil {
+		return false, err
+	}
+	return srd521.DecodePactAway(properties).Lapsed(now), nil
 }

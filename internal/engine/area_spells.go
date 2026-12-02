@@ -342,6 +342,9 @@ func confirmCreatureSave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 			outcome += "; it is reduced to 0 Hit Points and disintegrates: only fine dust remains, and its nonmagical worn and carried gear turns to dust with it"
 		}
 	}
+	if spell.ID == srd521.MindSpikeSpell && !ok {
+		outcome += "; you always know its location while you concentrate, as long as the two of you are on the same plane, and it can't become hidden from you or gain the benefit of the Invisible condition against you"
+	}
 	r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
 	return nil
 }

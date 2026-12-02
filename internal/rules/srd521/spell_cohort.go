@@ -136,6 +136,8 @@ type CohortSpell struct {
 	// replace them.
 	Costly     bool
 	MaxTargets int
+	// NoVerbal marks a spell with no Verbal component (Mind Spike).
+	NoVerbal bool
 }
 
 var cohortSpells = []CohortSpell{
@@ -177,7 +179,7 @@ var LocateObjectKinds = strings.Fields("book coin document jewelry key ring tool
 
 // CohortSpellByID returns a cohort spell's contract.
 func CohortSpellByID(id string) (CohortSpell, bool) {
-	for _, s := range slices.Concat(cohortSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells, paladinWave3Spells, warlockCohortSpells) {
+	for _, s := range slices.Concat(cohortSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells, paladinWave3Spells, warlockCohortSpells, warlockAreaSpells) {
 		if s.ID == id {
 			return s, true
 		}
@@ -392,7 +394,7 @@ func projectSpellCohortFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP
 				slots = append(slots, l)
 			}
 		}
-		components := []string{"verbal"}
+		components := verbalComponents(spell)
 		if spell.Somatic {
 			components = append(components, "somatic")
 		}
@@ -457,7 +459,7 @@ func validCohortConcentration(c *Concentration) bool {
 // ComponentNeed is the spell's components for the shared component adapter.
 // Every cohort spell has a Verbal component.
 func (s CohortSpell) ComponentNeed() ComponentNeed {
-	return ComponentNeed{Label: s.Label, Verbal: true, Somatic: s.Somatic, Material: s.MaterialText, Costly: s.Costly, Consumed: strings.Contains(s.MaterialText, "consumed")}
+	return ComponentNeed{Label: s.Label, Verbal: !s.NoVerbal, Somatic: s.Somatic, Material: s.MaterialText, Costly: s.Costly, Consumed: strings.Contains(s.MaterialText, "consumed")}
 }
 
 // CohortComponents names the missing component through the shared component
@@ -740,7 +742,7 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	if err != nil {
 		return nil, err
 	}
-	if reason := c.CohortComponents(spell); reason != "" {
+	if reason := CohortBuildComponents(b, spell); reason != "" {
 		return nil, fmt.Errorf("%s", reason)
 	}
 	// A confirmation outside an encounter is the whole casting, uninterrupted:

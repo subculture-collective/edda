@@ -123,3 +123,31 @@ func TestHexMoveIsAFollowUp(t *testing.T) {
 		t.Fatal("moved without a curse")
 	}
 }
+
+// #1624: Mind Spike has a Somatic component only, 3d8 Psychic from a Wisdom save
+// for half, and one more die for each slot level above 2.
+func TestMindSpikeContract(t *testing.T) {
+	spell, ok := CohortSpellByID(MindSpikeSpell)
+	if !ok || spell.Level != 2 || spell.RangeFeet != 120 || spell.Concentration != 3600 || !spell.NoVerbal || !spell.Somatic || !IsCircleSpell(MindSpikeSpell) {
+		t.Fatalf("%+v", spell)
+	}
+	area, _ := AreaSpellByID(MindSpikeSpell)
+	if area.Ability != "wisdom" || !area.HalfOnSave || len(area.Damage) != 1 || area.Damage[0] != (DamageDice{"psychic", 3, 8}) {
+		t.Fatalf("%+v", area)
+	}
+	rolls, err := RollAreaDamage(spell, 0, 5, cohortFace(4))
+	if err != nil || len(rolls) != 1 || len(rolls[0].Dice) != 6 || rolls[0].Total != 24 {
+		t.Fatalf("a level 5 slot: %+v %v", rolls, err)
+	}
+	// A gagged Warlock still casts it: it needs no voice.
+	g := warlockCaster(resourceBuild(t, "warlock", 5, 16), nil, MindSpikeSpell)
+	g.build.Casting.Verbal = false
+	sheet := g.sheet()
+	if s := spellNamed(sheet, MindSpikeSpell); s == nil || !s.ComponentsAvailable || slices.Contains(s.Components, "verbal") || !slices.Contains(s.Components, "somatic") {
+		t.Fatalf("on the sheet: %+v", s)
+	}
+	b := g.fresh()
+	if r, err := BeginCohortCast(&b, sheet, MindSpikeSpell, 3, "cast-1", 100); err != nil || r.After == nil || r.After.Spell != MindSpikeSpell || r.After.ExpiresAt-r.After.StartedAt != 3600 {
+		t.Fatalf("cast: %+v %v", r, err)
+	}
+}

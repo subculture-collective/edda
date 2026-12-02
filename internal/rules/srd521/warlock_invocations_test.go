@@ -2,6 +2,7 @@ package srd521
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -161,3 +162,76 @@ func TestMoreInvocationsAreChosenThroughTheMenu(t *testing.T) {
 		t.Fatal("replaced the pact Lifedrinker needs")
 	}
 }
+
+// #1532, #1539: the pact weapon (while the bond lasts) and the Book of Shadows
+// are Spellcasting Foci: they cover a Material component with no price that the
+// spell doesn't consume, and nothing else does.
+func TestPactWeaponAndBookOfShadowsAreSpellcastingFoci(t *testing.T) {
+	cast := func(invocations []string, weapon string) (available bool, err error) {
+		g := warlockCaster(resourceBuild(t, "warlock", 5, 16), invocations, HexSpell)
+		g.build.Casting.Focus = false
+		g.build.Features.PactWeapon = weapon
+		sheet := g.sheet()
+		b := g.fresh()
+		_, err = BeginCohortCast(&b, sheet, "hex:wisdom", 3, "cast-1", 100)
+		return spellNamed(sheet, HexSpell).ComponentsAvailable, err
+	}
+	// Hex's Material component is the petrified eye of a newt, no price.
+	if ok, err := cast(nil, ""); ok || err == nil {
+		t.Fatalf("no focus at all: %t %v", ok, err)
+	}
+	if ok, err := cast([]string{"pact-of-the-blade"}, ""); ok || err == nil {
+		t.Fatalf("Pact of the Blade without a bond: %t %v", ok, err)
+	}
+	if ok, err := cast([]string{"pact-of-the-blade"}, "longsword"); !ok || err != nil {
+		t.Fatalf("bonded pact weapon: %t %v", ok, err)
+	}
+	if ok, err := cast([]string{"pact-of-the-tome:" + testTome[len("pact-of-the-tome:"):]}, ""); !ok || err != nil {
+		t.Fatalf("Book of Shadows: %t %v", ok, err)
+	}
+	// The shared adapter keeps a priced or consumed component out of a focus's
+	// reach: the focus here is only the flag it reads.
+	g := warlockCaster(resourceBuild(t, "warlock", 5, 16), []string{"pact-of-the-blade"}, HexSpell)
+	g.build.Features.PactWeapon = "longsword"
+	for _, need := range []ComponentNeed{{Label: "Costly", Verbal: true, Material: "a diamond worth 300+ GP", Costly: true}, {Label: "Consumed", Verbal: true, Material: "ash, consumed", Consumed: true}} {
+		if ResolveCastComponents(need, ComponentAccess{Source: CastFromClass, Voice: true, FreeHand: true, Focus: true}) == "" {
+			t.Errorf("%s was covered by a focus", need.Label)
+		}
+	}
+		if WarlockFocus(&g.build) != "pact weapon" {
+		t.Fatal("focus")
+	}
+}
+
+// #1533: more than 5 feet away for at least 60 seconds ends the bond; the
+// ruling is read strictly and an unreadable one ends nothing.
+func TestPactAwayRuling(t *testing.T) {
+	ruling := func(feet, since int) *PactAway {
+		return DecodePactAway([]byte(`{"srd521_pact_away":{"profile":"pact-away-v1","feet":` + itoa(feet) + `,"since":` + itoa(since) + `}}`))
+	}
+	for _, c := range []struct {
+		feet, since, now int
+		lapsed           bool
+	}{{6, 0, 60, true}, {6, 0, 59, false}, {5, 0, 600, false}, {0, 0, 600, false}, {500, 100, 160, true}, {6, 100, 90, false}} {
+		if got := ruling(c.feet, c.since).Lapsed(c.now); got != c.lapsed {
+			t.Errorf("%+v: %t", c, got)
+		}
+	}
+	for _, bad := range []string{``, `{}`, `{"srd521_pact_away":{"profile":"other","feet":9,"since":0}}`, `{"srd521_pact_away":{"profile":"pact-away-v1","feet":9,"since":0,"extra":1}}`, `{"srd521_pact_away":{"profile":"pact-away-v1","feet":-1,"since":0}}`} {
+		if DecodePactAway([]byte(bad)).Lapsed(1000) {
+			t.Errorf("%q ended a bond", bad)
+		}
+	}
+	for entry, want := range map[string]string{"x+pact-necrotic": "necrotic", "x+pact-psychic": "psychic", "x+pact-radiant": "radiant"} {
+		if _, o, ok := ParseWeaponEntry(entry); !ok || o.Pact != want {
+			t.Errorf("%s: %+v %t", entry, o, ok)
+		}
+	}
+	for _, bad := range []string{"x+pact-force", "x+pact-necrotic+pact-psychic", "x+pact-"} {
+		if _, _, ok := ParseWeaponEntry(bad); ok {
+			t.Errorf("%s accepted", bad)
+		}
+	}
+}
+
+func itoa(n int) string { return strconv.Itoa(n) }

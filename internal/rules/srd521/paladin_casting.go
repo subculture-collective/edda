@@ -88,7 +88,7 @@ func projectPaladinCasting(sheet *CharacterSheet, b *Build, level int) error {
 				levels = append(levels, l)
 			}
 		}
-		components := []string{"verbal"}
+		components := verbalComponents(spell)
 		if spell.Somatic {
 			components = append(components, "somatic")
 		}

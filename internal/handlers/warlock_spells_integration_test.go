@@ -128,3 +128,31 @@ func TestIntegrationHexGivesDisadvantageOnTheChosenAbilityCheck(t *testing.T) {
 		}
 	}
 }
+
+// #1624: Mind Spike is a Wisdom save for half of 3d8 Psychic (+1d8 for each
+// slot level above 2) that needs no Verbal component and takes Concentration.
+func TestIntegrationMindSpikeDamagesAndConcentrates(t *testing.T) {
+	e := newWarlockEnv(t, "Mind Spike", warlockOptions{level: 9, charisma: 16}, "mind-spike")
+	foe := e.creature("Ghoul", 200, 60, "none")
+	e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,casting,verbal}','false') WHERE id=$1`, e.mira)
+	// Wisdom +1 and DC 8 + 3 + 4 = 15: a d20 of 2 fails, a 20 saves. Every die
+	// shows 2: 3d8 at level 2 and one more die for each slot level above 2, so
+	// 6d8 = 12 from a level 5 slot.
+	before := campaignSnapshot(t, e.campaign)
+	if p := e.prepare(e.spell("mind-spike", 5)); !p.Available || campaignSnapshot(t, e.campaign) != before || e.dice.calls != 0 {
+		t.Fatalf("preview: %+v", p)
+	}
+	e.dice.face = 2
+	failed := e.cast("mind-spike", 5, foe)
+	e.dice.face = 3
+	if failed.Total != 12 || len(failed.Dice) != 6 || e.hp(foe) != "188" || e.concentrating() != "mind-spike" || e.warlockLedger().PactSlotsSpent != 1 || !strings.Contains(failed.Results[0].Outcome, "you always know its location") {
+		t.Fatalf("failed save: %+v hp=%s", failed, e.hp(foe))
+	}
+	e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,pact_slots_spent}','0') WHERE id=$1`, e.mira)
+	e.dice.face = 20
+	saved := e.cast("mind-spike", 5, foe)
+	e.dice.face = 3
+	if want := 188 - saved.Total/2; e.parseHP(e.hp(foe)) != want || strings.Contains(saved.Results[0].Outcome, "you always know") {
+		t.Fatalf("saved: %+v hp=%s", saved, e.hp(foe))
+	}
+}

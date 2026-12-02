@@ -16,11 +16,28 @@ const (
 	HexDie = 6
 	// HexSource is the source of Hex's extra damage and curse.
 	HexSource = prefix + "spells/hex"
+
+	// MindSpikeSpell is a level 2 Action, Somatic only, Concentration up to 1
+	// hour: one creature you can see within 120 feet makes a Wisdom saving
+	// throw, taking 3d8 Psychic damage, or half on a success, +1d8 for each slot
+	// level above 2. On a failure you also always know its location while you
+	// concentrate and it is on your plane (PDF p. 149).
+	MindSpikeSpell = "mind-spike"
 )
+
+func init() {
+	areaSpells[MindSpikeSpell] = AreaSpell{Shape: "creature", Ability: "wisdom", Damage: []DamageDice{{"psychic", 3, 8}}, HalfOnSave: true}
+}
 
 // warlockCohortSpells are the Warlock tracker's cohort spells.
 var warlockCohortSpells = []CohortSpell{
 	{ID: HexSpell, Label: "Hex", Level: 1, Casting: CastingBonusAction, Concentration: 3600, RangeFeet: 90, Somatic: true, MaterialText: "the petrified eye of a newt"},
+}
+
+// warlockAreaSpells are the Warlock tracker's saving throw spells, cast through
+// the shared area path.
+var warlockAreaSpells = []CohortSpell{
+	{ID: MindSpikeSpell, Label: "Mind Spike", Level: 2, Casting: CastingAction, Concentration: 3600, RangeFeet: 120, Somatic: true, NoVerbal: true},
 }
 
 // HexSeconds is how long Hex lasts with slot: 1 hour, 4 hours with a level 2
@@ -104,4 +121,13 @@ func HexCheckDisadvantage(c *Concentration, target string, now int) string {
 		return ""
 	}
 	return c.Choice
+}
+
+// verbalComponents lists the Verbal component of a spell that has one: every
+// cohort spell but Mind Spike.
+func verbalComponents(spell CohortSpell) []string {
+	if spell.NoVerbal {
+		return []string{}
+	}
+	return []string{"verbal"}
 }

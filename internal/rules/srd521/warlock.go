@@ -506,7 +506,7 @@ func projectWarlockCasting(sheet *CharacterSheet, b *Build, level int) error {
 		case spell.Level > 0:
 			levels = append(levels, slot)
 		}
-		components := []string{"verbal"}
+		components := verbalComponents(spell)
 		if spell.Somatic {
 			components = append(components, "somatic")
 		}
@@ -517,7 +517,7 @@ func projectWarlockCasting(sheet *CharacterSheet, b *Build, level int) error {
 		if prepared {
 			choices = append(spell.Choices(), choices...)
 		}
-		sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, Spell{ID: id, Label: spell.Label, Known: true, Prepared: prepared, Playable: true, Components: components, ComponentsAvailable: b.Casting.CohortComponents(spell) == "", SlotLevels: levels, SourceID: prefix + "spells/" + id, Choices: choices, ChoiceRequired: spell.ChoiceRequired() || !prepared})
+		sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, Spell{ID: id, Label: spell.Label, Known: true, Prepared: prepared, Playable: true, Components: components, ComponentsAvailable: CohortBuildComponents(b, spell) == "", SlotLevels: levels, SourceID: prefix + "spells/" + id, Choices: choices, ChoiceRequired: spell.ChoiceRequired() || !prepared})
 	}
 	for i := range sheet.Capabilities {
 		if c := &sheet.Capabilities[i]; c.ID == FeaturePactMagic {

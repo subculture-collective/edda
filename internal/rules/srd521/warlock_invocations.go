@@ -162,3 +162,29 @@ func EldritchSpearBonus(sheet *CharacterSheet, spell CohortSpell, rangeFeet int)
 func EldritchMindApplies(sheet *CharacterSheet, check Check) bool {
 	return check.Kind == SavingThrow && check.Ability == "constitution" && check.Concentration && HasFeature(sheet, FeatureEldritchMind)
 }
+
+// WarlockFocus names what serves the Warlock as a Spellcasting Focus beyond the
+// fixture's own focus flag: its bonded pact weapon while the bond lasts (Pact
+// of the Blade) and its Book of Shadows (Pact of the Tome), or "". Another
+// item, a book of another Warlock and a lost bond give nothing.
+func WarlockFocus(b *Build) string {
+	switch {
+	case hasInvocation(b, FeaturePactOfTheBlade) && b.Features.PactWeapon != "":
+		return "pact weapon"
+	case func() bool { _, ok := warlockTome(b); return ok }():
+		return BookOfShadows
+	}
+	return ""
+}
+
+// CohortBuildComponents names the component a cohort cast lacks, or "": the
+// shared adapter's answer with the Warlock's pact weapon and Book of Shadows
+// counted as Spellcasting Foci. A focus covers only a Material component with
+// no stated cost that the spell doesn't consume.
+func CohortBuildComponents(b *Build, spell CohortSpell) string {
+	casting := *b.Casting
+	if isWarlockCaster(b) && WarlockFocus(b) != "" {
+		casting.Focus = true
+	}
+	return casting.CohortComponents(spell)
+}
