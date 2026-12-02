@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
@@ -288,6 +289,63 @@ func TestIntegrationBardPowerWordHeal(t *testing.T) {
 	if got := e.cast("power-word-heal", 9, e.bram); got.SlotsAfter >= got.SlotsBefore || e.scalar(`SELECT hp::text FROM player_characters WHERE id=$1`, e.bram) != "12" {
 		t.Fatalf("a second cast: %+v", got)
 	}
+}
+
+// #505: Power Word Heal frees a Prone target only when it is told to stand with
+// the target's own Reaction, in an encounter; it never stands on its own.
+func TestIntegrationBardPowerWordHealStandsWithTheReaction(t *testing.T) {
+	e := newBardEnv(t, "Power Word Heal stand", bardOptions{level: 20, charisma: 20}, "cure-wounds")
+	// Outside an encounter no Reaction is tracked.
+	e.unavailable("power-word-heal:stand", 9, "active encounter")
+
+	startWaveEncounter(t, e, false)
+	prone := func(on bool) {
+		e.mutateEncounter(func(enc *combat.Encounter) {
+			for i := range enc.Actors {
+				if enc.Actors[i].Player {
+					enc.Actors[i].Prone = on
+				}
+			}
+		})
+		if on {
+			e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_conditions}','{"prone":true}'::jsonb) WHERE id=$1`, e.mira)
+		} else {
+			e.exec(`UPDATE player_characters SET stats=stats-'srd521_conditions' WHERE id=$1`, e.mira)
+		}
+	}
+	isProne := func() bool { return e.actorOf(e.mira).Prone }
+	reaction := func() bool { return e.encounter().Reaction.Available }
+
+	// Standing up needs a Prone target.
+	e.unavailable("power-word-heal:stand", 9, "Prone target")
+	prone(true)
+	p := e.prepare(e.spell("power-word-heal:stand", 9))
+	if !p.Available || !slices.ContainsFunc(p.Costs, func(c game.ActionCost) bool { return c.ResourceID == "reaction" && c.Amount == 1 }) {
+		t.Fatalf("stand preview: %+v", p)
+	}
+
+	// Without the option the target stays Prone, and its Reaction is kept.
+	e.cast("power-word-heal", 9, e.mira)
+	if !isProne() || !reaction() {
+		t.Fatalf("automatic standing: prone %v reaction %v", isProne(), reaction())
+	}
+	e.endTurnWith(3)
+	e.longRest()
+	// With it the target stands and spends the Reaction, once.
+	request := e.request(e.spell("power-word-heal:stand", 9), e.mira)
+	cast := receiptAs[srd521.CohortCastReceipt](t, e.confirm(request))
+	if isProne() || reaction() || !strings.Contains(cast.Results[0].Outcome, "spends its Reaction to stand up") || e.scalar(`SELECT COALESCE(stats->'srd521_conditions'->>'prone','') FROM player_characters WHERE id=$1`, e.mira) != "" {
+		t.Fatalf("stand: %+v prone %v reaction %v", cast, isProne(), reaction())
+	}
+	if again := receiptAs[srd521.CohortCastReceipt](t, e.confirm(request)); again.Results[0].Outcome != cast.Results[0].Outcome {
+		t.Fatalf("replay: %+v", again)
+	}
+	// With the Reaction spent it is refused.
+	e.endTurnWith(3)
+	e.longRest()
+	prone(true)
+	e.mutateEncounter(func(enc *combat.Encounter) { enc.Reaction.Available = false })
+	e.unavailable("power-word-heal:stand", 9, "Reaction available")
 }
 
 // #506, #528: Power Word Kill kills a creature of 100 Hit Points or fewer

@@ -224,6 +224,8 @@ func (s CohortSpell) Choices() []SpellChoice {
 			SpellChoice{CohortFamiliarDismiss, "Dismiss your familiar to a pocket dimension (Magic action; no cost)", true},
 			SpellChoice{CohortFamiliarDismissForever, "Dismiss your familiar forever (Magic action; no cost)", true},
 			SpellChoice{CohortFamiliarReappear, "Have your dismissed familiar reappear within 30 feet (Magic action; no cost)", true})
+	case PowerWordHealSpell:
+		out = append(out, SpellChoice{ID: PowerWordHealStand, Label: "Also let a Prone target spend its Reaction to stand up (encounter only)"})
 	case GreaterRestoration:
 		out = append(out, SpellChoice{ID: ConditionCharmed, Label: "The Charmed condition"}, SpellChoice{ID: ConditionPetrified, Label: "The Petrified condition"}, SpellChoice{ID: GreaterRestorationExhaustion, Label: "One Exhaustion level"}, SpellChoice{ID: RestoreHPMaximum, Label: "One reduction to the Hit Point maximum"})
 	case GuidanceSpell:
@@ -262,7 +264,7 @@ func ParseCohortEntry(entry string) (CohortSpell, string, bool) {
 	if FreeCast(choice) {
 		return spell, choice, spell.Level > 0
 	}
-	return spell, choice, slices.ContainsFunc(spell.Choices(), func(c SpellChoice) bool { return c.ID == choice })
+	return spell, choice, slices.ContainsFunc(append(spell.Choices(), ImprovedPotentChoices(spell.ID)...), func(c SpellChoice) bool { return c.ID == choice })
 }
 
 // FollowUp reports a choice that only reads or ends a live effect: no slot,

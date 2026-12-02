@@ -40,6 +40,13 @@ func confirmPowerWordHeal(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 		if len(names) > 0 {
 			entry.Outcome += "; no longer " + strings.Join(names, ", ")
 		}
+		if _, choice, _ := srd521.ParseCohortEntry(request.Intent.EntryID); choice == srd521.PowerWordHealStand {
+			note, err := standWithReaction(ctx, tx, campaignID, t, encounter)
+			if err != nil {
+				return err
+			}
+			entry.Outcome += "; " + note
+		}
 		for _, id := range ended.SourceIDs {
 			if !slices.Contains(r.SourceIDs, id) {
 				r.SourceIDs = append(r.SourceIDs, id)
@@ -48,6 +55,36 @@ func confirmPowerWordHeal(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 		r.Results = append(r.Results, entry)
 	}
 	return nil
+}
+
+// standWithReaction has a Prone target spend its Reaction to stand up, the
+// option Power Word Heal gives and never does on its own. The target must be
+// the encounter's player character, Prone, with its Reaction available; one
+// still Incapacitated after the spell takes no Reaction, so it stays Prone and
+// keeps the Reaction.
+func standWithReaction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, t game.CohortTarget, encounter *combat.Encounter) (string, error) {
+	i := -1
+	if encounter != nil && encounter.Status == "active" {
+		i = slices.IndexFunc(encounter.Actors, func(a combat.EncounterActor) bool { return a.Player && a.ID == t.ID })
+	}
+	if i < 0 || !encounter.Actors[i].Prone || encounter.Reaction == nil || !encounter.Reaction.Available || encounter.Reaction.Pending != nil {
+		return "", ErrActionRefresh
+	}
+	var stats []byte
+	if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, t.ID, campaignID).Scan(&stats); err != nil {
+		return "", err
+	}
+	conditions := game.ReadConditions(stats)
+	if conditions.IsIncapacitated() {
+		return "is still Incapacitated, so it can't use its Reaction and stays Prone", nil
+	}
+	conditions.Prone = false
+	if err := saveConditions(ctx, tx, campaignID, t.ID, conditions); err != nil {
+		return "", err
+	}
+	encounter.Actors[i].Prone = false
+	encounter.Reaction.Available = false
+	return "spends its Reaction to stand up from Prone", nil
 }
 
 // confirmPowerWordKill kills a creature of 100 Hit Points or fewer outright,

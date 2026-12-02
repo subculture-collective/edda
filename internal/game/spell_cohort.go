@@ -291,6 +291,11 @@ func (p *CohortPlan) Select(single uuid.UUID, several []uuid.UUID) ([]CohortTarg
 		}
 		out = append(out, p.Targets[index])
 	}
+	// Improved Blessed Strikes for another creature: the cantrip's target,
+	// then one character that gets the Temporary Hit Points.
+	if p.Choice == srd521.CohortPotentAlly && (len(out) != 2 || out[0].Kind != "creature" || out[1].Kind != "character") {
+		return nil, false
+	}
 	return out, true
 }
 
@@ -755,6 +760,17 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		p.Available, p.Reason = false, cohortUnavailableEncounter
 		return
 	}
+	if plan.Choice == srd521.CohortPotentAlly {
+		p.Available, p.Reason = false, "The encounter holds no other character to give Temporary Hit Points to; choose yourself."
+		return
+	}
+	if plan.Spell.ID == srd521.PowerWordHealSpell && plan.Choice == srd521.PowerWordHealStand {
+		i := slices.IndexFunc(encounter.Actors, func(a combat.EncounterActor) bool { return a.Player })
+		if i < 0 || !encounter.Actors[i].Prone || encounter.Reaction == nil || !encounter.Reaction.Available || encounter.Reaction.Pending != nil {
+			p.Available, p.Reason = false, "Standing up needs a Prone target with its Reaction available."
+			return
+		}
+	}
 	if reason := circleEncounterLimit(plan, encounter, pc); reason != "" {
 		p.Available, p.Reason = false, reason
 		return
@@ -1139,6 +1155,21 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 	case spell.ID == srd521.SacredFlameSpell:
 		plan.Targets, err = readCohortCreatures(ctx, database, campaign, pc, cohortNeeds{rangeFeet: rangeFeet, visible: true}, lock)
+		if err != nil || (choice != srd521.CohortPotentSelf && choice != srd521.CohortPotentAlly) {
+			break
+		}
+		// Improved Blessed Strikes: the creature the cantrip damages first,
+		// then, for another recipient, one of the caster's characters within
+		// 60 feet.
+		if srd521.ImprovedPotentTempHP(sheet, spell) == 0 {
+			blocked = "Improved Blessed Strikes gives Temporary Hit Points only to a Cleric of level 14 with Potent Spellcasting and a positive Wisdom modifier."
+		} else if choice == srd521.CohortPotentAlly {
+			var found []CohortTarget
+			if found, err = characters(cohortNeeds{rangeFeet: srd521.ImprovedPotentRangeFeet}); err == nil {
+				plan.MaxTargets = 2
+				plan.Targets = append(plan.Targets, living(found)...)
+			}
+		}
 	case spell.ID == srd521.SpareTheDyingSpell:
 		var found []CohortTarget
 		found, err = characters(cohortNeeds{rangeFeet: rangeFeet})
@@ -1178,6 +1209,15 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		for _, t := range found {
 			if saves, decodeErr := srd521.DecodeDeathSaves(t.Raw); decodeErr == nil && !saves.Dead {
 				plan.Targets = append(plan.Targets, t)
+			}
+		}
+		if choice == srd521.PowerWordHealStand {
+			// Reactions are tracked only in an encounter, where the player's
+			// own character is the one creature that can use one.
+			if encounter, readErr := ReadEncounter(ctx, database, campaign.ID); readErr != nil {
+				err = readErr
+			} else if encounter == nil || encounter.Status != "active" {
+				blocked = "Standing up with the target's Reaction needs an active encounter, where Reactions are tracked."
 			}
 		}
 	case spell.ID == srd521.MassHealingWord || spell.ID == srd521.HealingWordSpell:
@@ -1381,6 +1421,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		action = "reaction"
 	}
 	preview.Costs = []ActionCost{{ResourceID: action, Amount: 1}}
+	if spell.ID == srd521.PowerWordHealSpell && choice == srd521.PowerWordHealStand {
+		preview.Costs = append(preview.Costs, ActionCost{ResourceID: "reaction", Amount: 1})
+	}
 	switch {
 	case srd521.IsRitualChoice(choice):
 		preview.Costs = []ActionCost{}

@@ -77,6 +77,29 @@ Flame. A save that stops the damage gets none, a negative modifier lowers the
 damage to at least 0, and leveled spells, healing and other classes' cantrips
 get nothing. Divine Strike chosen instead gives none.
 
+## Improved Blessed Strikes (#573)
+
+A Cleric of level 14 with Potent Spellcasting chosen can also give
+Temporary Hit Points when Sacred Flame damages a creature. The sheet lists the
+row `cleric-improved-potent-spellcasting` and offers two Sacred Flame options:
+
+| Entry | Recipient |
+|---|---|
+| `sacred-flame:potent-self` | the Cleric |
+| `sacred-flame:potent-ally` | one of the caster's characters within 60 feet; the creature the cantrip targets comes first in `target_ids`, the recipient second |
+
+The amount is twice the Wisdom modifier, with no minimum: a modifier of 0 or less
+gives none, and the options are then unavailable. A save that stops the damage
+gives none. The grant follows the shared Temporary Hit Points rule, so a
+recipient that already has a pool keeps it and the new grant waits as an offer
+for its keep-or-replace choice. The grant is once for the cast and is the second
+entry of the receipt's `results`, with the source
+`srd-5.2.1:mechanic/cleric/improved-blessed-strikes/potent-spellcasting`.
+
+Only Sacred Flame is a Cleric cantrip that damages a creature. In an encounter
+only `potent-self` is offered: the encounter holds one player character.
+Divine Strike chosen instead, or a level under 14, offers neither option.
+
 ## Divine Intervention (#574, #575)
 
 A Cleric of level 10 has one use (`divine_intervention_spent`, resource
@@ -103,8 +126,6 @@ See [Channel Divinity](channel-divinity.md).
 
 - #578 Life Domain spells as an item (waits for #621); Bless is not a cohort
   spell, so it is listed and not cast.
-- #573 Improved Potent Spellcasting: it needs a second target (the creature that
-  gets the Temporary Hit Points), which the cohort preview does not have.
 - #577 Greater Divine Intervention and the Wish lock of #575: Wish does not exist
   here, so Divine Intervention is never locked for 2d4 Long Rests.
 - Divine Intervention casts no spell with a costly or consumed Material
