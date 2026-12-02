@@ -13,13 +13,13 @@
  },
  "counts": {
   "records": {
-   "supported": 128,
-   "unavailable": 178,
+   "supported": 137,
+   "unavailable": 169,
    "partial": 33
   },
   "mechanic_keys": {
-   "unavailable": 681,
-   "supported": 307,
+   "unavailable": 658,
+   "supported": 330,
    "partial": 132
   }
  },
@@ -4164,13 +4164,20 @@
     "cast.reaction-trigger",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1321,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_coverage4.go:FeatherFallSpell",
+     "internal/engine/spell_coverage4.go:confirmFeatherFall"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_coverage4_test.go:TestFeatherFallLandsTheFallerWithoutDamage"
+    ],
+    "integration": [
+     "internal/handlers/spell_coverage4_integration_test.go:TestIntegrationFeatherFall"
+    ]
+   },
+   "status": "supported",
    "source_page": 130
   },
   {
@@ -4391,13 +4398,19 @@
     "save.dexterity-half",
     "ignite.flammable-objects"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1326,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_coverage4.go:FireStormSpell"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_coverage4_test.go:TestMeteorSwarmAndFireStormAreDexteritySaveBursts"
+    ],
+    "integration": [
+     "internal/handlers/spell_coverage4_integration_test.go:TestIntegrationFireStormAndMeteorSwarm"
+    ]
+   },
+   "status": "supported",
    "source_page": 132
   },
   {
@@ -4446,17 +4459,20 @@
     "concentration.source-duration",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1327,
-     "tracker": 2151
-    },
-    {
-     "issue": 1328,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_coverage4.go:FlameBladeSpell",
+     "internal/engine/spell_coverage4.go:confirmCoverage4"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_coverage4_test.go:TestFlameBladeIsAMeleeSpellAttackThatAddsTheModifier"
+    ],
+    "integration": [
+     "internal/handlers/spell_coverage4_integration_test.go:TestIntegrationFlameBlade"
+    ]
+   },
+   "status": "supported",
    "source_page": 132
   },
   {
@@ -5055,17 +5071,21 @@
     "save.grease-dexterity-prone",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1347,
-     "tracker": 2151
-    },
-    {
-     "issue": 1348,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_coverage4.go:GreaseSpell",
+     "internal/engine/spell_coverage4.go:applyGrease"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_coverage4_test.go:TestGreaseAndZoneOfTruthAreTimedZonesWithoutConcentration"
+    ],
+    "integration": [
+     "internal/handlers/spell_coverage4_integration_test.go:TestIntegrationGrease",
+     "internal/handlers/spell_coverage4_integration_test.go:TestIntegrationGroundZonesHoldTogether"
+    ]
+   },
+   "status": "supported",
    "source_page": 137
   },
   {
@@ -5745,13 +5765,20 @@
     "scaling.per-slot",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1357,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_coverage4.go:IceKnifeSpell",
+     "internal/engine/spell_coverage2.go:confirmIceKnife"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_coverage4_test.go:TestIceKnifeIsAnAttackAndABurstOfCold"
+    ],
+    "integration": [
+     "internal/handlers/spell_coverage4_integration_test.go:TestIntegrationIceKnife"
+    ]
+   },
+   "status": "supported",
    "source_page": 141
   },
   {
@@ -6827,13 +6854,19 @@
     "save.dexterity-half",
     "object.meteor-swarm-damage-and-ignite"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1374,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_coverage4.go:MeteorSwarmSpell"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_coverage4_test.go:TestMeteorSwarmAndFireStormAreDexteritySaveBursts"
+    ],
+    "integration": [
+     "internal/handlers/spell_coverage4_integration_test.go:TestIntegrationFireStormAndMeteorSwarm"
+    ]
+   },
+   "status": "supported",
    "source_page": 149
   },
   {
@@ -9144,13 +9177,21 @@
     "attack.ranged-spell",
     "scaling.cantrip-upgrade"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1085,
-     "tracker": 2155
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_coverage4.go:StarryWispSpell",
+     "internal/engine/spell_coverage2.go:starryWispRider"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_coverage4_test.go:TestStarryWispIsARangedRadiantSpellAttackThatScalesByTier"
+    ],
+    "integration": [
+     "internal/handlers/spell_coverage4_integration_test.go:TestIntegrationStarryWisp",
+     "internal/handlers/spell_coverage4_integration_test.go:TestIntegrationStarryWispHitsAnObject"
+    ]
+   },
+   "status": "supported",
    "source_page": 165
   },
   {
@@ -10272,17 +10313,20 @@
     "save.weird-repeat",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1646,
-     "tracker": 2154
-    },
-    {
-     "issue": 1647,
-     "tracker": 2154
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_coverage4.go:WeirdSpell",
+     "internal/engine/spell_coverage4.go:applyWeird"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_coverage4_test.go:TestWeirdIsAWisdomSaveSphereThatFrightens"
+    ],
+    "integration": [
+     "internal/handlers/spell_coverage4_integration_test.go:TestIntegrationWeird"
+    ]
+   },
+   "status": "supported",
    "source_page": 174
   },
   {
@@ -10413,13 +10457,20 @@
     "social.zone-of-truth-no-deliberate-lies",
     "save.charisma-zone-of-truth"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 932,
-     "tracker": 2156
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_coverage4.go:ZoneOfTruthSpell",
+     "internal/engine/spell_coverage4.go:applyTruth"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_coverage4_test.go:TestGreaseAndZoneOfTruthAreTimedZonesWithoutConcentration"
+    ],
+    "integration": [
+     "internal/handlers/spell_coverage4_integration_test.go:TestIntegrationZoneOfTruth"
+    ]
+   },
+   "status": "supported",
    "source_page": 175
   }
  ],
@@ -10785,12 +10836,9 @@
    ]
   },
   "area.fire-storm-cubes": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "fire-storm"
-   ],
-   "owners": [
-    1326
    ]
   },
   "area.forcecage-prison-cage-or-box": {
@@ -11005,12 +11053,9 @@
    ]
   },
   "attack.ice-knife-ranged-spell": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ice-knife"
-   ],
-   "owners": [
-    1357
    ]
   },
   "attack.melee-spell": {
@@ -11035,8 +11080,6 @@
     1833,
     1834,
     "F08",
-    1327,
-    1328,
     "F02"
    ]
   },
@@ -11056,8 +11099,7 @@
    ],
    "owners": [
     "F03",
-    "F02",
-    1085
+    "F02"
    ]
   },
   "attack.ranged-spell-per-ray": {
@@ -11478,8 +11520,7 @@
    ],
    "owners": [
     1277,
-    1278,
-    1321
+    1278
    ]
   },
   "cast.ritual": {
@@ -12462,9 +12503,6 @@
     1874,
     1875,
     1876,
-    1321,
-    1327,
-    1328,
     1329,
     1330,
     1331,
@@ -12491,8 +12529,6 @@
     1880,
     1881,
     1060,
-    1347,
-    1348,
     1882,
     1883,
     1884,
@@ -12509,7 +12545,6 @@
     "F09",
     "F06",
     "F01",
-    1357,
     1613,
     1614,
     1615,
@@ -12977,8 +13012,6 @@
     1316,
     1317,
     "F11",
-    1327,
-    1328,
     1329,
     1330,
     1331,
@@ -13078,9 +13111,7 @@
     722,
     723,
     696,
-    726,
-    1646,
-    1647
+    726
    ]
   },
   "condition.antipathy-frightened-flee": {
@@ -13801,13 +13832,9 @@
    ]
   },
   "condition.weird-frightened": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "weird"
-   ],
-   "owners": [
-    1646,
-    1647
    ]
   },
   "condition.wind-walk-reverting-stunned": {
@@ -14711,9 +14738,6 @@
     "scorching-ray"
    ],
    "owners": [
-    1326,
-    1327,
-    1328,
     1329,
     1330,
     1331
@@ -14738,12 +14762,9 @@
    ]
   },
   "damage.fire-storm": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "fire-storm"
-   ],
-   "owners": [
-    1326
    ]
   },
   "damage.fireball": {
@@ -14753,13 +14774,9 @@
    ]
   },
   "damage.flame-blade": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "flame-blade"
-   ],
-   "owners": [
-    1327,
-    1328
    ]
   },
   "damage.flame-strike-fire": {
@@ -14903,21 +14920,15 @@
    ]
   },
   "damage.ice-knife-cold": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ice-knife"
-   ],
-   "owners": [
-    1357
    ]
   },
   "damage.ice-knife-piercing": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ice-knife"
-   ],
-   "owners": [
-    1357
    ]
   },
   "damage.ice-storm-bludgeoning": {
@@ -15000,21 +15011,15 @@
    ]
   },
   "damage.meteor-swarm-bludgeoning": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "meteor-swarm"
-   ],
-   "owners": [
-    1374
    ]
   },
   "damage.meteor-swarm-fire": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "meteor-swarm"
-   ],
-   "owners": [
-    1374
    ]
   },
   "damage.mind-spike": {
@@ -15344,12 +15349,9 @@
    ]
   },
   "damage.starry-wisp": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "starry-wisp"
-   ],
-   "owners": [
-    1085
    ]
   },
   "damage.storm-of-vengeance-acid": {
@@ -15587,23 +15589,15 @@
    ]
   },
   "damage.weird": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "weird"
-   ],
-   "owners": [
-    1646,
-    1647
    ]
   },
   "damage.weird-repeat": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "weird"
-   ],
-   "owners": [
-    1646,
-    1647
    ]
   },
   "damage.wind-wall": {
@@ -15820,12 +15814,9 @@
    ]
   },
   "descent.feather-fall-60-feet-per-round": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "feather-fall"
-   ],
-   "owners": [
-    1321
    ]
   },
   "destruction.prismatic-wall-layers": {
@@ -17073,7 +17064,6 @@
     1283,
     1284,
     1285,
-    1326,
     1329,
     1330,
     1331
@@ -17433,12 +17423,9 @@
    ]
   },
   "landing.feather-fall-no-damage-ends-for-creature": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "feather-fall"
-   ],
-   "owners": [
-    1321
    ]
   },
   "language.comprehend-literal-meaning": {
@@ -17503,13 +17490,9 @@
    ]
   },
   "light.flame-blade": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "flame-blade"
-   ],
-   "owners": [
-    1327,
-    1328
    ]
   },
   "light.flaming-sphere": {
@@ -17570,12 +17553,9 @@
    ]
   },
   "light.starry-wisp-revealed": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "starry-wisp"
-   ],
-   "owners": [
-    1085
    ]
   },
   "light.sunbeam-sunlight": {
@@ -18192,12 +18172,9 @@
    ]
   },
   "object.meteor-swarm-damage-and-ignite": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "meteor-swarm"
-   ],
-   "owners": [
-    1374
    ]
   },
   "object.no-nonmagical-unlock": {
@@ -19096,12 +19073,9 @@
    ]
   },
   "save.charisma-zone-of-truth": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "zone-of-truth"
-   ],
-   "owners": [
-    932
    ]
   },
   "save.constitution": {
@@ -19307,7 +19281,6 @@
     1285,
     1302,
     1303,
-    1326,
     1329,
     1330,
     1331,
@@ -19316,7 +19289,6 @@
     "F02",
     1358,
     1359,
-    1374,
     1434,
     1435,
     1436,
@@ -19350,7 +19322,6 @@
     1850,
     1851,
     1852,
-    1357,
     1953,
     1954,
     1955,
@@ -19523,13 +19494,9 @@
    ]
   },
   "save.grease-dexterity-prone": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "grease"
-   ],
-   "owners": [
-    1347,
-    1348
    ]
   },
   "save.heat-metal-drop-object": {
@@ -19795,13 +19762,9 @@
    ]
   },
   "save.weird-repeat": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "weird"
-   ],
-   "owners": [
-    1646,
-    1647
    ]
   },
   "save.wisdom": {
@@ -19863,9 +19826,7 @@
    ],
    "owners": [
     "F10",
-    "F05",
-    1646,
-    1647
+    "F05"
    ]
   },
   "save.wisdom-half-once-per-turn": {
@@ -20038,7 +19999,6 @@
    ],
    "owners": [
     "F02",
-    1085,
     1429,
     1430
    ]
@@ -20239,8 +20199,6 @@
     "F10",
     1302,
     1303,
-    1327,
-    1328,
     1329,
     1330,
     1331,
@@ -20249,7 +20207,6 @@
     1879,
     1880,
     1881,
-    1357,
     "F02",
     "F05",
     1434,
@@ -20635,12 +20592,9 @@
    ]
   },
   "social.zone-of-truth-no-deliberate-lies": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "zone-of-truth"
-   ],
-   "owners": [
-    932
    ]
   },
   "soul.free-and-willing": {
@@ -21533,13 +21487,9 @@
    ]
   },
   "terrain.grease-difficult": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "grease"
-   ],
-   "owners": [
-    1347,
-    1348
    ]
   },
   "terrain.ice-storm-difficult": {
@@ -22246,13 +22196,9 @@
    ]
   },
   "weapon.flame-blade": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "flame-blade"
-   ],
-   "owners": [
-    1327,
-    1328
    ]
   },
   "weapon.shillelagh-damage-die": {

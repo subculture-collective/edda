@@ -147,6 +147,30 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 	if err := r.hasteLethargy(ctx, encounter, false, live && concentration.Spell == srd521.HasteSpell); err != nil || !activeEncounter(encounter) {
 		return err
 	}
+	for _, z := range encounter.ExpireGround() {
+		r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s ends: its time has run out.", groundLabel(z)))
+	}
+	for _, g := range encounter.Ground {
+		members := []uuid.UUID{}
+		if ruling, ok := ruleFor(caster, g.Spell, g.Slot); ok {
+			members = ruledMembers(encounter, ruling)
+		}
+		var entered []uuid.UUID
+		for _, id := range members {
+			if !slices.Contains(g.Members, id) {
+				entered = append(entered, id)
+			}
+		}
+		g.Members = members
+		for _, id := range entered {
+			if !g.Rule().Forces(srd521.ZoneEnters) {
+				break
+			}
+			if err := r.zoneTrigger(ctx, encounter, caster, g, id, srd521.ZoneEnters); err != nil {
+				return err
+			}
+		}
+	}
 	if h := encounter.Hail; h != nil && fixture != nil {
 		if ruling, ok := ruleFor(caster, srd521.IceStormSpell, 4); ok {
 			h.Members = ruledMembers(encounter, ruling)
@@ -196,7 +220,7 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 		return nil
 	}
 	for _, id := range entered {
-		if err := r.zoneTrigger(ctx, encounter, caster, id, srd521.ZoneEnters); err != nil {
+		if err := r.zoneTrigger(ctx, encounter, caster, encounter.Zone, id, srd521.ZoneEnters); err != nil {
 			return err
 		}
 	}
@@ -219,8 +243,7 @@ func actorName(e *combat.Encounter, id uuid.UUID) string {
 }
 
 // zoneTrigger makes one creature save against the live zone, once per turn.
-func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encounter, caster *areaCaster, id uuid.UUID, trigger string) error {
-	zone := encounter.Zone
+func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encounter, caster *areaCaster, zone *combat.SpellZone, id uuid.UUID, trigger string) error {
 	actor := encounterActor(encounter, id)
 	if zone == nil || actor == nil || !activeEncounter(encounter) {
 		return nil
@@ -268,6 +291,23 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 					receipt.Reason += " " + e.Reason
 				}
 			}
+		}
+	case srd521.GreaseSpell:
+		switch {
+		case ok:
+		case actor.Prone:
+			receipt.Reason += " It is already Prone."
+		default:
+			actor.Prone = true
+			receipt.Reason += " It falls Prone."
+		}
+	case srd521.ZoneOfTruthSpell:
+		zone.Bound = slices.DeleteFunc(zone.Bound, func(b uuid.UUID) bool { return b == id })
+		if ok {
+			receipt.Reason += " It is unaffected, and you know it."
+		} else {
+			zone.Bound = append(zone.Bound, id)
+			receipt.Reason += " It can't speak a deliberate lie while in the Sphere, and you know it."
 		}
 	case srd521.StinkingCloudSpell:
 		if !ok {
@@ -370,12 +410,15 @@ func (r *emanationRun) areaTurnEnd(ctx context.Context, encounter *combat.Encoun
 		return err
 	}
 	creature := encounter.Active().ID
-	if z := encounter.Zone; z != nil && z.Rule().Forces(srd521.ZoneTurnEnd) && slices.Contains(z.Members, creature) {
+	for _, z := range encounter.Zones() {
+		if !activeEncounter(encounter) || !z.Rule().Forces(srd521.ZoneTurnEnd) || !slices.Contains(z.Members, creature) {
+			continue
+		}
 		caster, err := r.readAreaCaster(ctx, encounter)
 		if err != nil {
 			return err
 		}
-		if err := r.zoneTrigger(ctx, encounter, caster, creature, srd521.ZoneTurnEnd); err != nil {
+		if err := r.zoneTrigger(ctx, encounter, caster, z, creature, srd521.ZoneTurnEnd); err != nil {
 			return err
 		}
 	}
@@ -550,12 +593,17 @@ func (r *emanationRun) areaTurnStart(ctx context.Context, encounter *combat.Enco
 			return err
 		}
 	}
-	if z := encounter.Zone; z != nil && z.Rule().Forces(srd521.ZoneTurnStart) && slices.Contains(z.Members, creature) {
+	for _, z := range encounter.Zones() {
+		if !activeEncounter(encounter) || !z.Rule().Forces(srd521.ZoneTurnStart) || !slices.Contains(z.Members, creature) {
+			continue
+		}
 		caster, err := r.readAreaCaster(ctx, encounter)
 		if err != nil {
 			return err
 		}
-		return r.zoneTrigger(ctx, encounter, caster, creature, srd521.ZoneTurnStart)
+		if err := r.zoneTrigger(ctx, encounter, caster, z, creature, srd521.ZoneTurnStart); err != nil {
+			return err
+		}
 	}
 	return nil
 }

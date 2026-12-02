@@ -30,6 +30,49 @@ type SpellZone struct {
 	// DC is the caster's spell save DC, which a creature restrained by the
 	// zone's webs must beat to break free. It is never shown.
 	DC int `json:"dc,omitempty"`
+	// EndsRound and EndsTurn name the turn at whose start a Ground zone has run
+	// out.
+	EndsRound int `json:"ends_round,omitempty"`
+	EndsTurn  int `json:"ends_turn,omitempty"`
+	// Bound lists the creatures that failed a Zone of Truth save.
+	Bound []uuid.UUID `json:"bound,omitempty"`
+}
+
+// Zones lists the live zones: the Concentration's and the Ground one.
+func (e *Encounter) Zones() []*SpellZone {
+	var out []*SpellZone
+	if e.Zone != nil {
+		out = append(out, e.Zone)
+	}
+	return append(out, e.Ground...)
+}
+
+// AddGround records a Ground zone, replacing the caster's earlier cast of the
+// same spell.
+func (e *Encounter) AddGround(z *SpellZone) {
+	e.Ground = slices.DeleteFunc(slices.Clone(e.Ground), func(o *SpellZone) bool { return o.Spell == z.Spell && o.CasterID == z.CasterID })
+	e.Ground = append(e.Ground, z)
+}
+
+// ExpireGround ends the Ground zones whose span has run out at the turn that
+// has just started, and returns them.
+func (e *Encounter) ExpireGround() []*SpellZone {
+	var gone []*SpellZone
+	e.Ground = slices.DeleteFunc(slices.Clone(e.Ground), func(z *SpellZone) bool {
+		expired := e.Round > z.EndsRound || (e.Round == z.EndsRound && e.Turn >= z.EndsTurn)
+		if expired {
+			gone = append(gone, z)
+		}
+		return expired
+	})
+	return gone
+}
+
+// Bound reports a creature a live Zone of Truth holds to the truth.
+func (e *Encounter) Bound(id uuid.UUID) bool {
+	return slices.ContainsFunc(e.Ground, func(g *SpellZone) bool {
+		return g.Spell == srd521.ZoneOfTruthSpell && slices.Contains(g.Bound, id) && slices.Contains(g.Members, id)
+	})
 }
 
 // Rule is the zone spell's obscurement, terrain and save triggers.
@@ -342,7 +385,7 @@ func (e *Encounter) Difficult(id uuid.UUID) bool {
 	if a := e.actor(id); a != nil && a.FreeMovement {
 		return false
 	}
-	return (e.Zone != nil && e.Zone.Rule().Difficult && slices.Contains(e.Zone.Members, id)) || (e.Hail != nil && slices.Contains(e.Hail.Members, id))
+	return slices.ContainsFunc(e.Zones(), func(z *SpellZone) bool { return z.Rule().Difficult && slices.Contains(z.Members, id) }) || (e.Hail != nil && slices.Contains(e.Hail.Members, id))
 }
 
 // EndHail ends Ice Storm's terrain once the end of the caster's next turn has

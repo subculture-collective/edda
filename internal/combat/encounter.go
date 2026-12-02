@@ -375,11 +375,15 @@ type Encounter struct {
 	RageEnded string `json:"rage_ended,omitempty"`
 	// Zone, Hail, Sleep and Hold are the caster's live Circle spell effects;
 	// Timed are condition instances a spell ends on its own schedule.
-	Zone  *SpellZone       `json:"zone,omitempty"`
-	Hail  *SpellHail       `json:"hail,omitempty"`
-	Sleep *SleepEffect     `json:"sleep,omitempty"`
-	Hold  *HoldEffect      `json:"hold,omitempty"`
-	Timed []TimedCondition `json:"timed,omitempty"`
+	Zone *SpellZone `json:"zone,omitempty"`
+	Hail *SpellHail `json:"hail,omitempty"`
+	// Ground lists the zones no Concentration owns, which end after a span of
+	// rounds: Grease and Zone of Truth. They are read beside Zone and never
+	// replace it; a new cast of the same spell replaces its earlier one.
+	Ground []*SpellZone     `json:"ground,omitempty"`
+	Sleep  *SleepEffect     `json:"sleep,omitempty"`
+	Hold   *HoldEffect      `json:"hold,omitempty"`
+	Timed  []TimedCondition `json:"timed,omitempty"`
 	// Afflictions are the fixed-span, non-Concentration conditions spells gave.
 	Afflictions []Affliction `json:"afflictions,omitempty"`
 	// TurnEffects are the effects that act when a creature's turn starts or

@@ -205,6 +205,13 @@ const (
 	EffectSlow     = "slow"
 	// EffectConfusion is Confusion's turn table (spell_coverage3.go).
 	EffectConfusion = "confusion"
+	// EffectWeird is Weird's Frightened condition and repeated Psychic damage
+	// (spell_coverage4.go).
+	EffectWeird = "weird"
+	// EffectGrease and EffectTruth are Grease's fall and Zone of Truth's
+	// binding (spell_coverage4.go).
+	EffectGrease = "grease"
+	EffectTruth  = "truth"
 )
 
 var areaSpells = map[string]AreaSpell{
@@ -266,7 +273,7 @@ func (a AreaSpell) SizeAt(spellLevel, slot int) int {
 
 // IsCircleSpell reports a spell this file owns.
 func IsCircleSpell(id string) bool {
-	return !IsArcaneUtility(id) && slices.ContainsFunc(slices.Concat(circleSpells, arcaneWave2Spells, arcaneWave3Spells, warlockAreaSpells, bardAreaSpells, coverageAreaSpells, coverage2AttackSpells, coverage2AreaSpells, coverage3AreaSpells), func(s CohortSpell) bool { return s.ID == id })
+	return !IsArcaneUtility(id) && slices.ContainsFunc(slices.Concat(circleSpells, arcaneWave2Spells, arcaneWave3Spells, warlockAreaSpells, bardAreaSpells, coverageAreaSpells, coverage2AttackSpells, coverage2AreaSpells, coverage3AreaSpells, coverage4AttackSpells, coverage4AreaSpells), func(s CohortSpell) bool { return s.ID == id })
 }
 
 // SourceID is a spell's source ID.
@@ -464,6 +471,9 @@ type AttackSpell struct {
 	// Fixed marks a spell whose higher slot or cantrip tier adds rays or
 	// beams, not damage dice.
 	Fixed bool
+	// AddModifier marks a spell whose damage adds the spellcasting ability
+	// modifier (Flame Blade).
+	AddModifier bool
 }
 
 var attackSpells = map[string]AttackSpell{
@@ -565,6 +575,10 @@ func ResolveChoiceSpellAttack(sheet *CharacterSheet, spell CohortSpell, level, s
 		attack.PotentSpellcasting = bonus
 		attack.Damage = max(0, attack.Damage+bonus)
 		attack.SourceIDs = append(attack.SourceIDs, elementalFurySource)
+	}
+	if cantrip.AddModifier && err == nil {
+		attack.SpellModifier = sheet.Spellcasting.Modifier.Value
+		attack.Damage = max(0, attack.Damage+attack.SpellModifier)
 	}
 	// Agonizing Blast adds the Charisma modifier to the chosen cantrip's
 	// damage roll, once per roll; a Critical Hit doesn't double it.

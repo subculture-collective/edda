@@ -428,8 +428,7 @@ and the Cleric fixture can be entitled to them too.
 | Divination (4, Wizard) | An Action or a Ritual; the cast reveals the GM's ruled reply. The same cumulative chance of no answer applies, counted separately from Augury. It consumes incense worth 25 GP or more, even when it gives no answer. Outside encounters only. |
 | Continual Flame (2, Wizard) | A flame on one object the caster carries, a single item rather than a stack: Bright Light 20 feet and Dim Light 20 feet more, no heat, no fuel, until dispelled. It consumes ruby dust worth 50 GP or more and is saved on the item. An item that already holds a flame is not offered. Dispelling and objects the caster doesn't carry are not played. Outside encounters only. |
 
-**Not taken from the tracker.** Ice Knife needs an
-attack and a separate area ruling in one cast. Spells whose effect is Disadvantage on a
+**Not taken from the tracker.** Spells whose effect is Disadvantage on a
 creature's attack rolls and ability checks (Phantasmal Killer, Bestow Curse) have
 no such effect to attach yet. Slow, Fear, Hypnotic Pattern and Confusion need
 the multi-creature area work, and Fly, Haste and Invisibility, Mage Armor and
@@ -654,8 +653,7 @@ Nothing here grants production casting.
 | Bestow Curse (3) | Touch (a foe the encounter holds within 5 feet), Concentration up to 1 minute, 10 minutes with a level 4 slot. A Wisdom save (the foe's ruled Wisdom save) or one curse of the caster's choice, a turn effect on the foe (`TurnEffectBestowCurse`): **an ability** (`:strength`, `:wisdom`...), Disadvantage on its saving throws with that ability (Edda rolls no NPC ability check); **`:attack`**, Disadvantage on its attack rolls against the player; **`:dodge`**, a Wisdom save at the start of each of its turns or it takes the Dodge action: no action, and attack rolls against it have Disadvantage and its Dexterity saves Advantage until its next turn; **`:necrotic`**, 1d8 Necrotic more (two dice on a Critical Hit) when the player's weapon attack, Unarmed Strike or spell attack hits it. A level 5 or higher slot (no Concentration, 8 hours or more) is refused: no effect outlives an encounter, so #1844 stays open. The damage of a saving-throw spell adds no Necrotic yet. |
 | Confusion (4) | A ruled Sphere (a 10-foot radius, 5 feet more for each slot level above 4; the `srd521_spell_areas` ruling states it) within 90 feet, Concentration up to 1 minute. Each ruled creature makes a Wisdom save. A foe that fails can't take Reactions (no Opportunity Attack) and rolls a d10 at the start of each of its turns: 1 to 6 no action and no move (a 1 also moves it in a random direction, which Edda has no map to apply), 7 or 8 no move and one attack, if the player is within its reach, otherwise no action, 9 or 10 its usual turn. At the end of each of its turns it saves again; a success ends the spell on it. A creature outside the encounter saves and the receipt says no turn order is tracked for it. An ally within a foe's reach is not a candidate for the 7-8 attack. |
 
-**Not done.** Ice Knife needs an attack and a
-ruled burst in one cast; Dispel Magic, Remove Curse and Greater Restoration's remaining parts wait for
+**Not done.** Dispel Magic, Remove Curse and Greater Restoration's remaining parts wait for
 open blockers (#355, #359, #625); Enlarge/Reduce needs creature sizes; Counterspell's player trigger
 (#1277, #1278) is its own window.
 
@@ -699,6 +697,46 @@ opens no Shield window (see [opportunity attacks](opportunity-attacks.md)).
 Tests: `spell_coverage3_test.go`, `shield_spell_test.go`, `shield_integration_test.go`, `haste_utilize_integration_test.go`, `combat/spell_buffs_test.go`, `combat/shield_test.go`, `engine/spell_coverage3_test.go` and
 `spell_coverage3_integration_test.go`.
 
+## Fourth spell-coverage wave
+
+Part of #2151, #2153, #2154, #2155, #2156 and #2163. Source: SRD 5.2.1 PDF pp. 113,
+129, 130, 132, 141, 165, 174-175 and the entries for Fire Storm, Grease, Meteor
+Swarm and Weird, adapted under CC-BY-4.0; see
+[the conformance notes](srd-5.2.1-conformance.md). Each is a cohort spell: a
+caster whose printed list names one casts it through the cohort path. Nothing
+here grants production casting. The wave adds timed ground zones, a blade turn
+effect and a soft landing for declared falls.
+
+| Spell | What it does |
+|---|---|
+| Starry Wisp (cantrip, Bard and Druid) | A ranged spell attack against a creature or object within 60 feet: 1d8 Radiant, one more die at total levels 5, 11 and 17. A hit outlines a creature until the end of the caster's next turn (`TurnEffectOutlined`): it sheds Dim Light in a 10-foot radius and can't benefit from the Invisible condition (the instance stays and applies again afterwards). The rider gives no Advantage. Outside an encounter no turn order ends it, so the receipt says so. |
+| Ice Knife (1, Druid, Sorcerer and Wizard) | A ranged spell attack within 60 feet for 1d10 Piercing whatever the slot, then, hit or miss, a burst on the target. The cast needs the ruled attack target and a `srd521_spell_areas` ruling for `ice-knife`: a 5-foot-radius Sphere that names the target and everyone within 5 feet of it. Each makes a Dexterity save and takes 2d6 Cold on a failure and none on a success, 1d6 more for each slot level above 1. No Verbal component. |
+| Flame Blade (2, Druid and Sorcerer) | **Encounter only.** A Bonus Action, Concentration up to 10 minutes: a blade fills the free hand and sheds Bright Light 10 feet and Dim Light 10 feet more (`TurnEffectFlameBlade`, `Amount` the slot). `flame-blade:repeat` is the Magic action strike: a melee spell attack within 5 feet for 3d6 Fire plus the spellcasting modifier (not doubled on a Critical Hit), 1d6 more for each slot level above 2, with no slot. `flame-blade:release` lets go of the blade with no action and the spell goes on; `flame-blade:reinvoke` calls it back with a Bonus Action. The effect ends with the Concentration. |
+| Fire Storm (7, Cleric, Druid and Sorcerer) | A `srd521_spell_areas` ruling for up to ten contiguous 10-foot cubes within 150 feet; its size is the cubes' edges laid end to end, 10 to 100 feet. Dexterity save, 7d10 Fire, half on a success, nothing for a higher slot. Unworn, uncarried nonmagical objects the ruling names take the damage as receipt text, and flammable ones burn; an object must state `magical`. |
+| Meteor Swarm (9, Sorcerer and Wizard) | One ruling names everyone in any of the four 40-foot-radius Spheres within 1 mile, each once. Dexterity save, 20d6 Fire and 20d6 Bludgeoning, half of each on a success. Objects as for Fire Storm. A ruling that names a character is not offered, since one instance of two damage types can't go through the character damage path (as for Ice Storm). |
+| Weird (9, Warlock and Wizard) | A 30-foot-radius Sphere within 120 feet, Concentration up to 1 minute. Wisdom save: 10d10 Psychic on a failure, half on a success. A creature that fails and survives also has a Frightened instance from the spell, and at the end of each of its turns saves again (`TurnEffectWeird`): a failure takes 5d10 Psychic, a success ends the spell on it and removes only its own Frightened instance. A creature outside the encounter has no turn to repeat it on, and the receipt says so. |
+| Grease (1, Sorcerer and Wizard) | A ruled 10-foot square within 60 feet for 1 minute, no Concentration, Difficult Terrain. Each standing creature makes a Dexterity save when it appears and falls Prone on a failure. A creature that enters first on a turn or ends its turn there saves the same way. The spell ending doesn't stand a creature up. |
+| Zone of Truth (2, Bard, Cleric and Paladin) | A ruled 15-foot-radius Sphere within 60 feet for 10 minutes, no Concentration. A creature in it when it appears, that enters first on a turn or that starts its turn there makes a Charisma save (its ruled `charisma_save_modifier` must be stated, or the area is not offered). A failure can't speak a deliberate lie inside; the caster's receipt says who failed. Edda reads no mind: the GM judges what a lie is. |
+| Feather Fall (1, Bard, Sorcerer and Wizard) | A Reaction when the caster or a character it sees within 60 feet falls, up to five at once. **Outside encounters only**, where falls are declared: it targets characters with a declared fall waiting to resolve (see [declared fall](declared-fall.md)). Each gets `srd521_feather_fall` for 1 minute. When its declared fall resolves in that minute it lands without rolling: no damage, no Prone from the fall, no water check or Slow Fall, and the effect ends. A fall of more than 600 feet (ten rounds at 60 feet) outlasts the minute and is rolled as usual. |
+
+**Ground zones.** Grease and Zone of Truth are zones no Concentration owns. The
+encounter keeps them in `Ground`, beside the Concentration's own `Zone`, each
+with its end round and turn. They share the zone rules: membership is the
+caster's ruling, read again at each confirmed action; a creature that the
+ruling now names has entered and saves once for the turn; Difficult Terrain
+costs 5 extra feet. A new cast of the same spell by the same caster replaces
+its earlier one. They end when their span runs out; they live in the encounter and nowhere else.
+
+**Not modelled.** Grease and Zone of Truth outside an encounter save once and
+are not tracked afterwards. Zone of Truth's lie is the GM's judgement, not an
+engine check. Flame Blade's free hand isn't tracked, so casting it with full
+hands isn't refused. Weird's and Meteor Swarm's targets come from rulings, not
+geometry. Flaming Sphere, Enlarge/Reduce, Dragon's Breath, True Strike and
+Magic Circle stay open: they need movement, creature size, a granted action or a
+weapon attack made inside a cast.
+
+Tests: `spell_coverage4_test.go`, `spell_coverage4_integration_test.go`.
+
 ## Clients and tests
 
 The web action panel offers a spell option, slot level and targets. The TUI
@@ -710,5 +748,5 @@ Tests: `spell_cohort_test.go`, `life_spells_test.go`, `area_spells_test.go`,
 `combat/spell_zones_test.go`, `circle_wave2_integration_test.go`, `spell_cohort_integration_test.go`,
 `spell_life_integration_test.go`, `circle_spells_integration_test.go`,
 `arcane_spells_test.go`, `combat/afflictions_test.go`,
-`arcane_spells_wave1_integration_test.go`, `buff_state_test.go`, `buff_state_integration_test.go`, `arcane_spells_wave3_test.go`, `arcane_spells_wave3_integration_test.go`, `paladin_spells_wave3_test.go`, `paladin_wave3_integration_test.go`, `ranger_spells_test.go`, `ranger_spells_wave2_test.go`, `ranger_cohort_test.go`, `ranger_spells_integration_test.go`, `ranger_spells_wave2_integration_test.go`, `warlock_spells_test.go`, `warlock_spells_integration_test.go`, `spell_coverage_test.go`, `spell_coverage_integration_test.go`, `spell_coverage2_test.go`, `spell_coverage2_integration_test.go`, `spell_coverage3_test.go`, `spell_coverage3_integration_test.go`,
+`arcane_spells_wave1_integration_test.go`, `buff_state_test.go`, `buff_state_integration_test.go`, `arcane_spells_wave3_test.go`, `arcane_spells_wave3_integration_test.go`, `paladin_spells_wave3_test.go`, `paladin_wave3_integration_test.go`, `ranger_spells_test.go`, `ranger_spells_wave2_test.go`, `ranger_cohort_test.go`, `ranger_spells_integration_test.go`, `ranger_spells_wave2_integration_test.go`, `warlock_spells_test.go`, `warlock_spells_integration_test.go`, `spell_coverage_test.go`, `spell_coverage_integration_test.go`, `spell_coverage2_test.go`, `spell_coverage2_integration_test.go`, `spell_coverage3_test.go`, `spell_coverage3_integration_test.go`, `spell_coverage4_test.go`, `spell_coverage4_integration_test.go`,
 `tui/spell_test.go` and `frontend/tests/browser/spell-cohort.spec.ts`.

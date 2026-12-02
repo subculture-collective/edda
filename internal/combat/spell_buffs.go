@@ -226,3 +226,22 @@ func (e *Encounter) AddLethargy(id uuid.UUID, instance string, thisTurn bool) {
 		e.Budget.Movement, e.Budget.HasteAction = 0, false
 	}
 }
+
+// FlameBlade is the creature's live Flame Blade, or nil.
+func (e *Encounter) FlameBlade(id uuid.UUID) *TurnEffect {
+	return e.turnEffectOn(id, TurnEffectFlameBlade)
+}
+
+// SetFlameBladeReleased lets go of the creature's Flame Blade or calls it back.
+// The spell and its Concentration go on either way.
+func (e *Encounter) SetFlameBladeReleased(id uuid.UUID, released bool) bool {
+	t := e.FlameBlade(id)
+	if t == nil {
+		return false
+	}
+	t.Choice = ""
+	if released {
+		t.Choice = FlameBladeReleased
+	}
+	return true
+}

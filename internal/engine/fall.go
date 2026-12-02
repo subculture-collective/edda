@@ -108,9 +108,24 @@ func resolveDeclaredFall(ctx context.Context, tx pgx.Tx, campaignID, actorID uui
 		receipt := check.PlayerReceipt()
 		water = &receipt
 	}
-	r, err := srd521.ResolveFall(srd521.Fall{HeightFeet: *fall.HeightFeet, Landing: fall.Landing, Halved: halved, HP: hp, ProneBefore: conditions.Prone, Resistances: sheet.Resistances, SlowFall: reduction}, dice)
+	// A live Feather Fall lands the faller before its minute ends.
+	feather := false
+	if effect, err := srd521.DecodeFeatherFall(stats); err == nil && effect != nil && srd521.FeatherFallCovers(*fall.HeightFeet) {
+		now, err := game.ReadSpellClock(ctx, tx, campaignID)
+		if err != nil {
+			return nil, err
+		}
+		feather = effect.Live(now)
+	}
+	r, err := srd521.ResolveFall(srd521.Fall{HeightFeet: *fall.HeightFeet, Landing: fall.Landing, Halved: halved, HP: hp, ProneBefore: conditions.Prone, Resistances: sheet.Resistances, SlowFall: reduction, FeatherFall: feather}, dice)
 	if err != nil {
 		return nil, err
+	}
+	if feather {
+		// The spell ends for the creature as it lands.
+		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats-'`+srd521.FeatherFallKey+`',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, actorID, campaignID); err != nil {
+			return nil, err
+		}
 	}
 	r.WaterCheck = water
 	if water != nil {
@@ -155,6 +170,10 @@ func resolveDeclaredFall(ctx context.Context, tx pgx.Tx, campaignID, actorID uui
 func fallNarrative(name string, r *srd521.FallReceipt) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s falls %d feet into %s.", name, r.HeightFeet, map[string]string{srd521.FallSolid: "solid ground", srd521.FallWater: "water"}[r.Landing])
+	if r.FeatherFall {
+		fmt.Fprintf(&b, " Feather Fall: %s descends %d feet each round and lands without damage; the spell ends for it.", name, srd521.FeatherFallDescentFeet)
+		return b.String()
+	}
 	if c := r.WaterCheck; c != nil {
 		fmt.Fprintf(&b, " Reaction: DC %d %s check, total %d: %s.", srd521.FallWaterDC, c.Skill, c.Total, c.Outcome)
 	}

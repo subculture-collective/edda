@@ -236,6 +236,10 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	if s.Cohort.Choice == srd521.CohortDisperse {
 		return nil
 	}
+	// Letting go of a Flame Blade takes no action.
+	if s.Cohort.Choice == srd521.CohortRelease {
+		return nil
+	}
 	bonus := s.Cohort.Spell.CastingFor(s.Cohort.Choice) == srd521.CastingBonusAction
 	switch {
 	case intent.SlotLevel > 0:
@@ -775,6 +779,13 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 			return t.ID != pc.ID
 		case srd521.DivineSmiteSpell, srd521.SearingSmiteSpell, srd521.ShiningSmiteSpell, srd521.EnsnaringStrikeSpell:
 			return !other
+		// Flame Blade's blade is the caster's own; striking needs a foe within reach.
+		case srd521.FlameBladeSpell:
+			if plan.Choice != srd521.CohortRepeat {
+				return t.ID != pc.ID
+			}
+			s := encounter.SpaceOf(t.ID)
+			return !other || s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover == "total" || encounter.Unseen(t.ID) || *s.DistanceFeet > 5
 		// Shillelagh changes a Club or Quarterstaff the caster holds.
 		case srd521.ShillelaghSpell:
 			return t.Kind != "item"
@@ -979,6 +990,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	switch {
 	case srd521.IsCoverage3Spell(spell.ID):
 		blocked, err = prepareCoverage3(ctx, database, campaign, pc, plan)
+	case srd521.IsCoverage4Spell(spell.ID):
+		blocked, err = prepareCoverage4(ctx, database, campaign, pc, plan, casting, now, lock)
 	case srd521.IsRangerSpell(spell.ID):
 		var handled bool
 		if blocked, handled, err = prepareWave2(ctx, database, campaign, pc, plan, intent.SlotLevel, lock); err == nil && !handled {
@@ -1346,7 +1359,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		switch choice {
 		case srd521.CohortShake:
 			preview.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}
-		case srd521.CohortMove, srd521.CohortFamiliarSenses:
+		case srd521.CohortMove, srd521.CohortFamiliarSenses, srd521.CohortReinvoke:
 			preview.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
 		case srd521.CohortFamiliarDismiss, srd521.CohortFamiliarDismissForever, srd521.CohortFamiliarReappear:
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
@@ -1355,8 +1368,11 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		return result, nil
 	}
 	action := "magic-action"
-	if spell.CastingFor(choice) == srd521.CastingBonusAction {
+	switch spell.CastingFor(choice) {
+	case srd521.CastingBonusAction:
 		action = "bonus-action"
+	case srd521.CastingReaction:
+		action = "reaction"
 	}
 	preview.Costs = []ActionCost{{ResourceID: action, Amount: 1}}
 	switch {

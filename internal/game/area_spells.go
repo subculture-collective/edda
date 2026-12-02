@@ -482,8 +482,8 @@ func readCohortArea(ctx context.Context, database statedb.DBTX, campaign domain.
 	}
 	// Shatter reads whether each creature is a Construct and whether each object
 	// is magical; one that doesn't say would be spared or hurt by a guess.
-	if area, _ := srd521.AreaSpellByID(spell.ID); area.ConstructDisadvantage {
-		if slices.ContainsFunc(result.Creatures, func(t CohortTarget) bool { return t.Kind == "creature" && t.Defense.Construct == nil }) {
+	if area, _ := srd521.AreaSpellByID(spell.ID); area.ConstructDisadvantage || area.Objects {
+		if area.ConstructDisadvantage && slices.ContainsFunc(result.Creatures, func(t CohortTarget) bool { return t.Kind == "creature" && t.Defense.Construct == nil }) {
 			return nil, unresolvedArea, nil
 		}
 		if slices.ContainsFunc(result.Objects, func(o CohortTarget) bool { return o.Object.Magical == nil }) {
@@ -737,6 +737,16 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		if plan.Targets, err = withDefense(ctx, database, campaign.ID, found, lock); err != nil {
 			break
 		}
+		if spell.ID == srd521.IceKnifeSpell {
+			// The burst is a ruled area on the target: the knife needs both.
+			var reason string
+			if plan.Area, reason, err = readCohortArea(ctx, database, campaign, pc, spell, slot, true, lock); err != nil || plan.Area == nil {
+				return reason, err
+			}
+			plan.Targets = slices.DeleteFunc(plan.Targets, func(t CohortTarget) bool {
+				return !slices.ContainsFunc(plan.Area.Creatures, func(c CohortTarget) bool { return c.ID == t.ID })
+			})
+		}
 		if spell.ID == srd521.ChromaticOrbSpell {
 			// A leap needs a ruling of who stands within 30 feet of whom.
 			plan.Chain, plan.Linked = ReadChainLinks(pc.Stats, pc.CurrentLocationID), true
@@ -744,7 +754,7 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 				plan.MaxTargets = srd521.ChromaticTargets(slot)
 			}
 		}
-		if spell.ID == srd521.FireBoltSpell || spell.ID == srd521.SorcerousBurstSpell {
+		if spell.ID == srd521.FireBoltSpell || spell.ID == srd521.SorcerousBurstSpell || spell.ID == srd521.StarryWispSpell {
 			var objects []CohortTarget
 			if objects, err = readCohortObjects(ctx, database, campaign, pc, nil, ranged, lock); err == nil {
 				plan.Targets = append(plan.Targets, objects...)
@@ -772,7 +782,7 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 				return "Slow needs an active encounter: its repeated saves and turn limits are tracked only there.", nil
 			}
 		}
-		needDefense := area.Ability == "constitution" || area.Ability == "wisdom" || area.Ability == "strength"
+		needDefense := area.Ability == "constitution" || area.Ability == "wisdom" || area.Ability == "strength" || area.Ability == "charisma"
 		var reason string
 		if plan.Area, reason, err = readCohortArea(ctx, database, campaign, pc, spell, slot, needDefense, lock); err != nil || plan.Area == nil {
 			return reason, err
@@ -782,6 +792,12 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 			return t.Kind == "creature" && t.Defense.Strength == nil
 		}):
 			// Entangle and Black Tentacles read a Strength saving throw; a creature without a
+			// ruled modifier would be spared by a guess.
+			return unresolvedArea, nil
+		case spell.ID == srd521.ZoneOfTruthSpell && slices.ContainsFunc(plan.Area.Creatures, func(t CohortTarget) bool {
+			return t.Kind == "creature" && t.Defense.Charisma == nil
+		}):
+			// Zone of Truth reads a Charisma saving throw; a creature without a
 			// ruled modifier would be spared by a guess.
 			return unresolvedArea, nil
 		case spell.ID == srd521.SleepSpell || spell.ID == srd521.SlowSpell:
@@ -794,7 +810,7 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 			if spell.ID == srd521.SlowSpell {
 				plan.MaxTargets = min(len(plan.Targets), srd521.SlowTargets)
 			}
-		case (spell.ID == srd521.IceStormSpell || spell.ID == srd521.FlameStrikeSpell) && slices.ContainsFunc(plan.Area.Creatures, func(t CohortTarget) bool { return t.Kind != "creature" }):
+		case (spell.ID == srd521.IceStormSpell || spell.ID == srd521.FlameStrikeSpell || spell.ID == srd521.MeteorSwarmSpell) && slices.ContainsFunc(plan.Area.Creatures, func(t CohortTarget) bool { return t.Kind != "creature" }):
 			// One instance of two damage types is a single source of damage,
 			// which the character damage path can't take.
 			return spell.Label + " resolves against creatures only; the ruled area names a character.", nil
