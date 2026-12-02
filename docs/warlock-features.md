@@ -1,4 +1,4 @@
-# Warlock fixture, Pact Magic, invocations, Mystic Arcanum and the Fiend Patron (#1502, #1503, #1554, #1555, #1556, #1557, #1497, #1499, #1490, #1593, #1738, #1486, #1488, #1498, #1530, #1538)
+# Warlock fixture, Pact Magic, invocations, Mystic Arcanum and the Fiend Patron (#1502, #1503, #1554, #1555, #1556, #1557, #1497, #1499, #1490, #1593, #1738, #1486, #1488, #1498, #1530, #1538, #1507, #1509, #1510, #1525, #1531, #1532, #1533, #1539, #1516, #1526, #1608, #1609, #1610, #1624)
 
 Part of #2154. These run on the isolated [class feature fixtures](class-features.md):
 an entitled Warlock of any level from 1 to 20, built as in [class
@@ -20,7 +20,7 @@ none chosen or none spent:
 |---|---|
 | `pact_slots_spent` | spent Pact Magic slots |
 | `magical_cunning_spent` | 1 once Magical Cunning's rite was performed since the last Long Rest |
-| `invocations` | chosen Eldritch Invocations: `armor-of-shadows`, `agonizing-blast:<cantrip>`, `pact-of-the-blade`, `pact-of-the-tome:<c1>,<c2>,<c3>+<r1>,<r2>` |
+| `invocations` | chosen Eldritch Invocations: `armor-of-shadows`, `agonizing-blast:<cantrip>`, `eldritch-mind`, `eldritch-spear:<cantrip>`, `repelling-blast:<cantrip>`, `fiendish-vigor`, `devils-sight`, `pact-of-the-blade`, `thirsting-blade`, `lifedrinker:<necrotic, psychic or radiant>`, `pact-of-the-tome:<c1>,<c2>,<c3>+<r1>,<r2>` |
 | `invocation_replaced_at`, `cantrip_replaced_at`, `spell_replaced_at` | the Warlock level at which it last replaced an invocation, a cantrip and a prepared spell |
 | `pact_weapon` | the weapon Pact of the Blade conjured and bonded |
 | `mystic_arcanum` | the Mystic Arcanum spells of levels 6, 7, 8 and 9, in that order |
@@ -79,6 +79,11 @@ a higher level adds beams, never dice. The cast names one creature for every
 beam or one entry for each beam, as Scorching Ray does; any other number of
 entries is refused. See [the spell cohort](spell-cohort.md#darts-and-rays).
 
+## Warlock spells
+
+Hex (#1608, #1609, #1610) and Mind Spike (#1624) are cohort spells on the
+Warlock list. See [the spell cohort](spell-cohort.md#warlock-spells).
+
 ## Eldritch Invocations
 
 The table's count is 1 at level 1, then 3, 5, 6, 7, 8, 9 and 10 at levels 2, 5,
@@ -94,6 +99,38 @@ The table's count is 1 at level 1, then 3, 5, 6, 7, 8, 9 and 10 at levels 2, 5,
 - **Armor of Shadows** (#1503): `mage-armor:shadows` casts Mage Armor on the
   Warlock itself at level 1 without a slot. Mage Armor has no other casting for
   the Warlock, and another character is never offered.
+- **Eldritch Mind** (#1507): Advantage on a Constitution saving throw made to
+  maintain Concentration after damage, and on no other roll. The receipt lists
+  `Eldritch Mind` under `advantage_from`.
+- **Eldritch Spear** (#1509), from Warlock level 2: `eldritch-spear:<cantrip>`
+  names a damaging Warlock cantrip the Warlock knows. Its range, when it is 10
+  feet or more, grows by 30 feet for each Warlock level (Eldritch Blast at
+  Warlock 5: 120 + 150 feet), never by total level; another cantrip and a
+  leveled spell keep their range. It may be taken again for a different cantrip.
+- **Repelling Blast** (#1525), from Warlock level 2: `repelling-blast:<cantrip>`
+  names a damaging Warlock cantrip the Warlock knows. A hit with it pushes a
+  Large or smaller creature up to 10 feet straight away from the Warlock in an
+  encounter, stopping where the declared path is blocked; a Huge creature, a
+  miss and another cantrip push nothing, and a creature of unknown size is not
+  pushed. Outside an encounter no positions exist, so the receipt only says it.
+  Each Eldritch Blast beam that hits pushes in turn.
+- **Fiendish Vigor** (#1510), from Warlock level 2, needs Pact Magic:
+  `false-life:vigor` casts False Life on the Warlock at level 1 without a slot,
+  each die at its maximum (2d4 + 4 is 12 Temporary Hit Points). False Life has
+  no other casting for a Warlock that doesn't prepare it.
+- **Thirsting Blade** (#1526), from Warlock level 5, needs Pact of the Blade and
+  a bond: the Attack action makes two attacks, both with the bonded pact weapon.
+  A first attack with another weapon or an Unarmed Strike leaves no second
+  attack, and a second attack with anything but the pact weapon is refused. It
+  does not stack with another feature's Extra Attack.
+- **Lifedrinker** (#1516), from Warlock level 9, needs Pact of the Blade:
+  `lifedrinker:<type>` names Necrotic, Psychic or Radiant. A pact weapon hit
+  that adds `+lifedrinker` to its attack entry deals an extra 1d6 of that type
+  (two dice on a Critical Hit) as its own damage part, once per turn on the
+  Warlock's own turn in an encounter. `+lifedrinker-heal` also spends one Hit
+  Die: the Warlock regains its roll plus Constitution modifier, at least 1. With
+  no Hit Die left nothing is spent and nothing heals.
+- **Devil's Sight** (#1505) is not played: Edda has no Dim Light or Darkness.
 - **Pact of the Tome** (#1538): `pact-of-the-tome:<c1>,<c2>,<c3>+<r1>,<r2>`
   names the Book of Shadows: three distinct cantrips of any class list (the
   27 in `testdata/tome_spells.json`) and two distinct level 1 Ritual spells
@@ -177,10 +214,30 @@ when that modifier is higher than the weapon's own ability. Conjuring again
 ends the first bond and that weapon disappears; `end` dismisses the bond.
 Conjuring takes a Bonus Action, which is played only outside an encounter for
 now. The web client offers the conjuring and the dismissal; the TUI lists the
-capability. Bonding with a magic weapon, the Necrotic, Psychic or Radiant
-damage choice, the bond ending at death and the 5-foot, 1-minute ending are
-not played, and like the book the weapon is a Spellcasting Focus in the grant
-record only.
+capability.
+
+- **Damage type** (#1531): each attack with the bonded weapon may add
+  `+pact-necrotic`, `+pact-psychic` or `+pact-radiant` to its attack entry to
+  deal that type instead of the weapon's own, chosen for that attack alone.
+  Force is not offered, and no other weapon takes the option.
+- **Focus** (#1532, #1539): the bonded weapon, while the bond lasts, and the
+  Book of Shadows are Spellcasting Foci. For a Warlock whose fixture has no
+  `focus` flag they cover a Material component with no price that the spell
+  doesn't consume, and nothing else does; once the bond ends the weapon's focus
+  goes with it.
+- **Ending** (#1533): the bond also ends, and the weapon disappears, when the
+  Warlock dies (the third failed Death Saving Throw, a massive damage death or
+  an Exhaustion death) and when the weapon has been more than 5 feet away for a
+  minute. Edda keeps no positions over time, so a trusted ruling on the
+  weapon's item says it: `srd521_pact_away` with `profile` `pact-away-v1`,
+  `feet` and `since` (a campaign second). 6 feet for 60 seconds ends the bond;
+  5 feet for any time and 6 feet for 59 seconds do not, and a ruling with any
+  other field or profile is not read. The ending takes effect when the Warlock
+  next attacks with the weapon (the attack is refused) or conjures or dismisses
+  (the saved bond is cleared first), so a new bond replaces the vanished weapon
+  in one step.
+
+Bonding with a magic weapon is not played.
 
 ## Mystic Arcanum (#1554, #1555, #1556, #1557)
 
@@ -217,8 +274,11 @@ use left the option isn't offered. The receipt records the roll under
 
 - Eldritch Blast against an object, and the invocations that change its
   range or push its target.
-- Pact of the Blade in an encounter, its magic weapon bond, damage type
-  choice, ending at death and five-foot, one-minute ending.
+- Pact of the Blade in an encounter and its magic weapon bond. The Book of
+  Shadows' conjuring after a Short or Long Rest and its disappearing (#1537):
+  the book is always on the fixture.
+- Devil's Sight (#1505), Lessons of the First Ones (#1515) and the invocations
+  not listed above.
 - Pact of the Chain: its Find Familiar forms need stat blocks not yet played.
 - Dark One's Blessing when someone else reduces an enemy within 10 feet of the
   Warlock; Dark One's Own Luck on an ability check or a save that isn't a
@@ -244,6 +304,16 @@ use left the option isn't offered. The receipt records the roll under
   Armor of Shadows' Armor Class, Mystic Arcanum's use, the Blessing on a kill,
   Dark One's Own Luck on a failed save, Magical Cunning's rite and Eldritch
   Blast's beams.
+- `internal/rules/srd521/warlock_invocations_test.go` and
+  `warlock_spells_test.go`: invocation prerequisites, Eldritch Spear's range,
+  Eldritch Mind's Advantage, Fiendish Vigor's casting, the foci, the away
+  ruling, Lifedrinker, Thirsting Blade, Hex's durations and concentration, and
+  Mind Spike's contract.
+- `internal/handlers/warlock_invocations_integration_test.go`,
+  `warlock_spells_integration_test.go` and `warlock_grants_integration_test.go`
+  (PostgreSQL): Fiendish Vigor, Eldritch Spear, Repelling Blast, Hex, Mind
+  Spike, the pact weapon's damage type, ending and Lifedrinker, and Thirsting
+  Blade.
 - `tui/character/class_features_test.go`.
 
 ## Source
