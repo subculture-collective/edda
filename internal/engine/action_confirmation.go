@@ -316,10 +316,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			}
 			foes = append(foes, foe)
 		}
-		// So does every legal ally of the group, after the foes.
+		// So does every legal ally of the group, after the foes, and every
+		// creature the player summoned and controls.
 		allies := 0
 		for _, t := range prepared.Allies {
-			if target.Group == "" || t.Group != target.Group {
+			if t.Summon == nil && (target.Group == "" || t.Group != target.Group) {
 				continue
 			}
 			ally, err := encounterFoe(t)
@@ -580,6 +581,23 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		tool, label = "srd_encounter", "Steady Aim"
 		narrative = "Steady Aim with a Bonus Action: your next attack roll this turn has Advantage, and your Speed is 0 until the end of this turn."
+	} else if request.Intent.Kind == combat.EncounterCommandUndead {
+		// The Bonus Action was spent above.
+		commanded := game.CommandableSummons(encounter, pc.ID)
+		if len(commanded) == 0 {
+			return nil, ErrActionRefresh
+		}
+		ids, names := []uuid.UUID{}, []string{}
+		for _, a := range commanded {
+			ids, names = append(ids, a.ID), append(names, a.Name)
+		}
+		encounter.Command(ids, request.Intent.EntryID)
+		tool, label = "srd_encounter", "Animate Dead command"
+		what := "attacks a foe ruled within 5 feet of it on each of its turns"
+		if request.Intent.EntryID == srd521.SummonCommandDodge {
+			what = "takes the Dodge action on each of its turns"
+		}
+		narrative = fmt.Sprintf("With a Bonus Action you command %s: until the task is done it %s.", strings.Join(names, ", "), what)
 	} else if request.Intent.Kind == combat.EncounterWholeness {
 		healed, err := resolveWholeness(ctx, tx, campaignID, pc, sheet, encounter, dice)
 		if err != nil {

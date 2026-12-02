@@ -76,6 +76,9 @@ const (
 	// EncounterDamageChoice settles the player's Savage Attacker window
 	// (savage.go). It takes nothing from the turn.
 	EncounterDamageChoice = srd521.DamageChoice
+	// EncounterCommandUndead commands the player's Animate Dead creatures, a
+	// Bonus Action (allies.go).
+	EncounterCommandUndead = "combat-command-undead"
 )
 
 // StunAdvantage is the label of the Advantage a successful Stunning Strike
@@ -424,7 +427,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterDisengage {
 			e.Budget.Disengaged = true
 		}
-	case srd521.ConsumableUse, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterDragonWings, EncounterWildShape:
+	case srd521.ConsumableUse, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterDragonWings, EncounterWildShape, EncounterCommandUndead:
 		if !e.Budget.BonusAction {
 			return fmt.Errorf("bonus action already spent")
 		}

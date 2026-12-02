@@ -37,8 +37,19 @@ func encounterFoe(t game.MartialTarget) (combat.FoeStart, error) {
 		foe.Initiative = m.Initiative.Modifier
 		foe.Speed = m.Speeds["walk"]
 	}
+	var summon *srd521.Summon
+	if t.Summon != nil {
+		m, err := t.Summon.Record()
+		if err != nil {
+			return combat.FoeStart{}, err
+		}
+		foe.Initiative = m.Initiative.Modifier
+		foe.Speed = m.Speeds["walk"]
+		bond := *t.Summon
+		summon = &bond
+	}
 	space := t.Space
-	return combat.FoeStart{Actor: foe, Facts: combat.FoeFacts{Space: &space, Bandit: t.Bandit, Beast: t.Beast, Tactic: t.Tactic}}, nil
+	return combat.FoeStart{Actor: foe, Facts: combat.FoeFacts{Space: &space, Bandit: t.Bandit, Beast: t.Beast, Tactic: t.Tactic, Summon: summon}}, nil
 }
 
 // turnOrderNote lists the encounter's turn order with each initiative total.

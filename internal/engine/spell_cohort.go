@@ -160,6 +160,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		}
 		dice, sides := srd521.ShillelaghDie(pc.Level)
 		result(first, fmt.Sprintf("uses your spellcasting ability for its melee attack and damage rolls (when it is higher than Strength) and deals %dd%d in place of its damage die, as Force damage if you choose, for 1 minute", dice, sides))
+	case spell.ID == srd521.AnimateDeadSpell:
+		if err := confirmAnimateDead(ctx, tx, campaignID, pc, plan, targets, request, r); err != nil {
+			return nil, err
+		}
 	case srd521.IsRangerSpell(spell.ID):
 		if err := confirmRanger(ctx, tx, campaignID, pc, prepared, sheet, targets, encounter, request, r, dice); err != nil {
 			return nil, err

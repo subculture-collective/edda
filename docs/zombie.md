@@ -19,6 +19,6 @@ neither the Ogre Zombie nor any other Undead.
   damage and a Critical Hit skip the save and roll no die. Damage that leaves it
   standing rolls nothing. One save is rolled per damage event.
 
-These are rule functions with unit tests. Nothing creates a Zombie: Finger of
-Death owns that and is not implemented, and no encounter, history write or web
-control calls them yet.
+Animate Dead raises a Zombie from a corpse ([summoned creatures](summons.md)).
+In an encounter it attacks with Slam, and Undead Fortitude applies to the
+damage a foe's attack deals it. Finger of Death is not implemented.

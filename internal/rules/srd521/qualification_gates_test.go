@@ -8,6 +8,7 @@ import (
 	"go/token"
 	"io/fs"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -44,34 +45,60 @@ type qualificationGate struct {
 	// Requires names gates whose qualified outputs this gate consumes; each
 	// must itself qualify in the manifest.
 	Requires []int `json:"requires"`
-	// Roster is the gate key in docs/investigations/issue-332-wizard-scope.json
-	// whose fixture lists the exact consumers.
+	// Scope is the scope file whose gates name the rosters; it defaults to the
+	// Wizard scope.
+	Scope string `json:"scope"`
+	// Roster is the gate key in Scope whose fixture or body lists the exact
+	// consumers.
 	Roster    string `json:"roster"`
 	Consumers int    `json:"consumers"`
 	Unblocks  string `json:"unblocks"`
 }
 
-const wizardScopePath = "docs/investigations/issue-332-wizard-scope.json"
+const (
+	wizardScopePath = "docs/investigations/issue-332-wizard-scope.json"
+	// The Warlock gates are listed in the native proposal; its bodies, not a
+	// fixture, name each roster.
+	warlockScopePath = "docs/investigations/issue-331-native-proposal.json"
+)
 
-// wizardRosterScope is the part of the Wizard scope that names consumer rosters.
-type wizardRosterScope struct {
+// rosterScope is the part of a scope file that names consumer rosters.
+type rosterScope struct {
 	Gates []struct {
 		Key     string   `json:"key"`
 		Title   string   `json:"title"`
 		Depends []string `json:"depends"`
 		Fixture string   `json:"fixture"`
+		Body    string   `json:"body"`
 	} `json:"gates"`
 	Rosters map[string][]string `json:"finite_protocol_rosters"`
 }
 
-func loadWizardScope(repo fs.FS) (wizardRosterScope, error) {
-	var scope wizardRosterScope
-	data, err := fs.ReadFile(repo, wizardScopePath)
+func loadRosterScope(repo fs.FS, path string) (rosterScope, error) {
+	var scope rosterScope
+	data, err := fs.ReadFile(repo, path)
 	if err != nil {
 		return scope, err
 	}
 	err = json.Unmarshal(data, &scope)
 	return scope, err
+}
+
+func loadWizardScope(repo fs.FS) (rosterScope, error) { return loadRosterScope(repo, wizardScopePath) }
+
+// gateRoster returns the consumer roster of a scope gate: its fixture's list,
+// or, without a fixture, the comma-separated list its body gives.
+func gateRoster(fixture, body string) ([]string, error) {
+	if fixture != "" {
+		return scopeRoster(fixture)
+	}
+	for _, marker := range []string{"leaf roster: ", "use this output: "} {
+		if _, list, ok := strings.Cut(body, marker); ok {
+			list, _, _ = strings.Cut(list, "\n")
+			return strings.Split(strings.TrimSuffix(list, "."), ", "), nil
+		}
+	}
+	return nil, fmt.Errorf("body names no roster")
 }
 
 // scopeRoster returns the consumer roster a scope gate's fixture lists.
@@ -225,7 +252,7 @@ func checkQualificationManifest(repo fs.FS, m qualificationManifest) error {
 			}
 		}
 	}
-	var scope *wizardRosterScope
+	scopes := map[string]rosterScope{}
 	for _, g := range m.Gates {
 		for _, n := range g.Requires {
 			if n == g.Issue || !seen[n] {
@@ -235,12 +262,17 @@ func checkQualificationManifest(repo fs.FS, m qualificationManifest) error {
 		if g.Roster == "" {
 			continue
 		}
-		if scope == nil {
-			loaded, err := loadWizardScope(repo)
+		path := g.Scope
+		if path == "" {
+			path = wizardScopePath
+		}
+		scope, ok := scopes[path]
+		if !ok {
+			loaded, err := loadRosterScope(repo, path)
 			if err != nil {
 				return err
 			}
-			scope = &loaded
+			scope, scopes[path] = loaded, loaded
 		}
 		found := false
 		for _, sg := range scope.Gates {
@@ -248,7 +280,7 @@ func checkQualificationManifest(repo fs.FS, m qualificationManifest) error {
 				continue
 			}
 			found = true
-			roster, err := scopeRoster(sg.Fixture)
+			roster, err := gateRoster(sg.Fixture, sg.Body)
 			if err != nil {
 				return fmt.Errorf("gate #%d roster %q: %w", g.Issue, g.Roster, err)
 			}
@@ -278,6 +310,10 @@ func TestQualificationGates(t *testing.T) {
 	// The execution cohorts consume exactly the seven shared contracts; the
 	// Wizard cohort names no casting-mode input.
 	execution := []int{61, 64, 65, 66, 67, 273, 353}
+	// The Warlock execution cohorts consume the dice, target, transaction and
+	// action outputs of #1732 and the bound condition outputs of #1736.
+	warlockExecution := []int{61, 64, 65, 66, 67, 353, 774, 780, 781, 782}
+	warlockConditions := []int{487, 488, 504, 727, 777, 778, 960, 961, 962, 963, 964}
 	for _, g := range m.Gates {
 		want := execution
 		switch g.Issue {
@@ -287,6 +323,13 @@ func TestQualificationGates(t *testing.T) {
 			want = []int{285}
 		case 1452:
 			want = []int{487}
+		case 1732:
+			want = warlockExecution
+		case 1736:
+			want = warlockConditions
+		case 1733:
+			want = append(append([]int{}, warlockExecution...), warlockConditions...)
+			slices.Sort(want)
 		}
 		if g.Issue == 2042 || g.Issue == 2043 || g.Issue == 2044 {
 			want = []int{61, 64, 65, 66, 67, 353}
@@ -317,7 +360,7 @@ func TestQualificationGates(t *testing.T) {
 		if strings.HasPrefix(sg.Key, "casting-consumers-") && fmt.Sprint(sg.Depends) != "[casting-output]" {
 			t.Errorf("scope gate %s depends on %v", sg.Key, sg.Depends)
 		}
-		if roster, err := scopeRoster(sg.Fixture); err == nil {
+		if roster, err := gateRoster(sg.Fixture, sg.Body); err == nil {
 			byKey[sg.Key] = roster
 		}
 	}
@@ -354,6 +397,58 @@ func TestQualificationGates(t *testing.T) {
 		if len(unique) != len(consumers) {
 			t.Errorf("Wizard %s consumer rosters overlap", family.name)
 		}
+	}
+
+	// The Warlock gates match the proposal's titles. Both output gates have the
+	// 244 execution consumers, and cohort 1 consumes both outputs and lists the
+	// first 90 of those consumers, without overlap.
+	warlock, err := loadRosterScope(repo, warlockScopePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gate := func(issue int) qualificationGate {
+		for _, g := range m.Gates {
+			if g.Issue == issue {
+				return g
+			}
+		}
+		t.Fatalf("gate #%d does not qualify", issue)
+		return qualificationGate{}
+	}
+	scopeGate := func(title string) (string, []string, []string) {
+		for _, sg := range warlock.Gates {
+			if sg.Title == title {
+				roster, _ := gateRoster(sg.Fixture, sg.Body)
+				return sg.Key, sg.Depends, roster
+			}
+		}
+		t.Fatalf("no Warlock scope gate titled %q", title)
+		return "", nil, nil
+	}
+	var executionRoster []string
+	for _, n := range []int{1732, 1736} {
+		g := gate(n)
+		key, depends, roster := scopeGate(g.Title)
+		if len(depends) != 0 || (n == 1732 && len(roster) != 244) || g.Consumers != 244 {
+			t.Errorf("Warlock gate #%d (%s): %d consumers, depends %v, roster %d, want 244", n, key, g.Consumers, depends, len(roster))
+		}
+		if n == 1732 {
+			executionRoster = roster
+		}
+	}
+	cohort := gate(1733)
+	cohortKey, depends, cohortRoster := scopeGate(cohort.Title)
+	var required []string
+	for _, n := range cohort.Requires {
+		key, _, _ := scopeGate(gate(n).Title)
+		required = append(required, key)
+	}
+	slices.Sort(required)
+	if cohortKey != cohort.Roster || fmt.Sprint(cohort.Requires) != "[1732 1736]" || !slices.Equal(depends, required) {
+		t.Errorf("Warlock cohort %s depends on %v but requires %v (%v)", cohortKey, depends, cohort.Requires, required)
+	}
+	if len(cohortRoster) != 90 || !slices.Equal(cohortRoster, executionRoster[:len(cohortRoster)]) {
+		t.Errorf("Warlock cohort roster %d is not a prefix of the %d-entry execution roster", len(cohortRoster), len(executionRoster))
 	}
 
 	// Each violation is rejected on its own.
@@ -399,6 +494,13 @@ func TestQualificationGates(t *testing.T) {
 			g := &m.Gates[len(m.Gates)-1]
 			g.Requires = []int{g.Issue}
 		},
+		"unknown scope": func(m *qualificationManifest) {
+			m.Gates[len(m.Gates)-1].Scope = "docs/investigations/no-such-scope.json"
+		},
+		"roster in the wrong scope": func(m *qualificationManifest) {
+			m.Gates[len(m.Gates)-1].Scope = wizardScopePath
+		},
+		"roster title":   func(m *qualificationManifest) { m.Gates[len(m.Gates)-1].Title += " x" },
 		"roster count":   func(m *qualificationManifest) { m.Gates[len(m.Gates)-1].Consumers++ },
 		"unknown roster": func(m *qualificationManifest) { m.Gates[len(m.Gates)-1].Roster = "execution-consumers-9" },
 	} {

@@ -20,6 +20,8 @@ type FoeFacts struct {
 	Bandit *srd521.BanditProfile `json:"bandit,omitempty"`
 	Beast  *srd521.BeastProfile  `json:"beast,omitempty"`
 	Tactic string                `json:"tactic,omitempty"`
+	// Summon is a summoned ally's bond and stat block (docs/summons.md).
+	Summon *srd521.Summon `json:"summon,omitempty"`
 }
 
 // FoeStart is a foe joining a new encounter with its own facts.

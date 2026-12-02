@@ -17,13 +17,16 @@ import (
 
 // creatureArmorClass is a stat block's Armor Class; the unarmored fixture
 // creature has 10.
-func creatureArmorClass(bandit *srd521.BanditProfile, beast *srd521.BeastProfile) (int, error) {
+func creatureArmorClass(facts combat.FoeFacts) (int, error) {
 	switch {
-	case bandit != nil:
-		m, _, err := bandit.Record()
+	case facts.Bandit != nil:
+		m, _, err := facts.Bandit.Record()
 		return m.AC, err
-	case beast != nil:
-		m, err := beast.Pinned()
+	case facts.Beast != nil:
+		m, err := facts.Beast.Pinned()
+		return m.AC, err
+	case facts.Summon != nil:
+		m, err := facts.Summon.Record()
 		return m.AC, err
 	}
 	return 10, nil
@@ -32,17 +35,16 @@ func creatureArmorClass(bandit *srd521.BanditProfile, beast *srd521.BeastProfile
 // npcStrike makes attacker's whole action against target, a creature ruled
 // within 5 feet of it, with the stat block in facts. Each hit damages the
 // target at once; the sequence stops when it drops. A Sundering Blow on the
-// target adds to the first roll.
+// target adds to the first roll. A summoned target's stat block changes the
+// damage it takes, and a Dodging one gives the roll Disadvantage.
 func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, attacker uuid.UUID, facts combat.FoeFacts, target uuid.UUID, dice srd521.Dice) ([]*srd521.AttackReceipt, error) {
 	receipts := []*srd521.AttackReceipt{}
-	var targetBandit *srd521.BanditProfile
-	var targetBeast *srd521.BeastProfile
-	if f := encounter.AllyFacts(target); f != nil {
-		targetBandit, targetBeast = f.Bandit, f.Beast
-	} else {
-		targetBandit, targetBeast = encounter.FoeProfile(target)
+	targetFacts := encounter.AllyFacts(target)
+	if targetFacts == nil {
+		bandit, beast := encounter.FoeProfile(target)
+		targetFacts = &combat.FoeFacts{Bandit: bandit, Beast: beast}
 	}
-	ac, err := creatureArmorClass(targetBandit, targetBeast)
+	ac, err := creatureArmorClass(*targetFacts)
 	if err != nil {
 		return nil, ErrActionRefresh
 	}
@@ -73,6 +75,9 @@ func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *
 		if encounter.Haunted(attacker) {
 			incoming.Disadvantage = append(incoming.Disadvantage, srd521.PhantasmalDisadvantage)
 		}
+		if label := encounter.AllyDodge(target, attacker); label != "" {
+			incoming.Disadvantage = append(incoming.Disadvantage, label)
+		}
 		var attack *srd521.AttackReceipt
 		switch {
 		case facts.Bandit != nil:
@@ -80,6 +85,8 @@ func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *
 				incoming.Disadvantage = append(incoming.Disadvantage, "ranged attack within 5 feet of a foe")
 			}
 			attack, err = srd521.ResolveBanditAttackAgainst(*facts.Bandit, ac, incoming, dice)
+		case facts.Summon != nil:
+			attack, err = srd521.ResolveSummonAttack(*facts.Summon, ac, incoming, dice)
 		case facts.Beast != nil:
 			attack, err = srd521.ResolveBeastAttack(*facts.Beast, srd521.BeastAttack{ActionID: id, ArmorClass: ac, Advantage: incoming.Advantage, Disadvantage: incoming.Disadvantage, TargetProne: t.Prone, CriticalOnHit: incoming.CriticalOnHit, Sundering: incoming.Sundering}, dice)
 		default:
@@ -94,7 +101,11 @@ func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *
 			t.Prone = true
 		}
 		if attack.Outcome != "miss" {
-			hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, target, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, encounter)
+			amount, err := summonDamage(targetFacts.Summon, t.HP, attack, dice)
+			if err != nil {
+				return nil, err
+			}
+			hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, target, srd521.DamagePart{Type: attack.DamageType, Amount: amount}, encounter)
 			if err != nil {
 				return nil, err
 			}
@@ -118,6 +129,12 @@ func resolveAllyTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 	switch foe := encounter.EngagedFoe(ally.ID); {
 	case ally.IsIncapacitated() || ally.CantTakeActions():
 		note = " " + ally.Name + " can't act and holds its turn."
+	case ally.Foe != nil && ally.Foe.Summon != nil && ally.Foe.Summon.Command != srd521.SummonCommandAttack:
+		// An Animate Dead creature with no command, or told to, dodges.
+		if err := encounter.Spend(ally.ID, combat.EncounterDodge); err != nil {
+			return nil, "", ErrActionRefresh
+		}
+		note = " " + ally.Name + " takes the Dodge action."
 	case foe == nil:
 		note = " " + ally.Name + " holds its turn: no foe is ruled within 5 feet of it."
 	case ally.Foe == nil:

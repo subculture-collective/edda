@@ -409,8 +409,9 @@ func readCohortCreatures(ctx context.Context, database statedb.DBTX, campaign do
 	return out, rows.Err()
 }
 
-// readCohortRemains offers known remains within touch.
-func readCohortRemains(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, lock bool) ([]CohortTarget, error) {
+// readCohortRemains offers known remains within rangeFeet: touch for most
+// spells.
+func readCohortRemains(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, rangeFeet int, lock bool) ([]CohortTarget, error) {
 	if pc.CurrentLocationID == nil {
 		return nil, nil
 	}
@@ -433,11 +434,11 @@ func readCohortRemains(ctx context.Context, database statedb.DBTX, campaign doma
 		if json.Unmarshal(t.Raw, &stored) != nil {
 			continue
 		}
-		space, ok := recipientSpace(stored["srd521_remains"], remainsProfile, pc.ID, pc.CurrentLocationID, 5)
+		space, ok := recipientSpace(stored["srd521_remains"], remainsProfile, pc.ID, pc.CurrentLocationID, rangeFeet)
 		if !ok {
 			continue
 		}
-		t.Distance = *space.DistanceFeet
+		t.Distance, t.Cover = *space.DistanceFeet, space.Cover
 		out = append(out, t)
 	}
 	return out, rows.Err()
@@ -797,6 +798,7 @@ var cohortRules = map[string]string{
 	srd521.GuidanceSpell:          "A willing creature you touch adds 1d4 to every ability check using the chosen skill; concentration up to 1 minute. Fixture restriction: yourself and your own characters.",
 	srd521.MendingSpell:           "Repair one break or tear no larger than 1 foot in any dimension in an object you touch. It restores no magic and revives nothing. Casting takes 1 minute.",
 	srd521.ResistanceSpell:        "A willing creature you touch reduces damage of the chosen type by 1d4, once per turn; concentration up to 1 minute. Fixture restriction: yourself and your own characters.",
+	srd521.AnimateDeadSpell:       "Casting takes 1 minute. Choose a pile of bones or a corpse of a Medium or Small Humanoid within 10 feet: it becomes a Skeleton (bones) or a Zombie (corpse) under your control for 24 hours, and joins your encounters on your side. On your turn, a Bonus Action commands every one of them within 60 feet: attack, or dodge; with no command each takes the Dodge action. Reassert: cast on up to four of your creatures before your control ends to keep it another 24 hours. Each slot level above 3 adds two creatures. Remains under Gentle Repose can't become Undead.",
 	srd521.CureWoundsSpell:        "A creature you touch regains 2d8 + Wisdom, plus 2d8 for each slot level above 1.",
 	srd521.RevivifySpell:          "Touch a creature that died within the last minute: it revives with 1 Hit Point. Time under Gentle Repose does not count. Not a death of old age, and no missing body part is restored. A death with no recorded time and cause can't be targeted. Consumes a diamond worth 300+ GP.",
 	srd521.AuraOfLifeSpell:        "30-foot Emanation from you, concentration up to 10 minutes: you and allies in it have Resistance to Necrotic damage and their Hit Point maximums can't be reduced. An ally that starts its turn with 0 Hit Points in it regains 1. Fixture restriction: allies are your own characters.",
@@ -999,7 +1001,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case spell.ID == srd521.RevivifySpell:
 		var found, remains []CohortTarget
 		if found, err = characters(cohortNeeds{rangeFeet: rangeFeet}); err == nil {
-			remains, err = readCohortRemains(ctx, database, campaign, pc, lock)
+			remains, err = readCohortRemains(ctx, database, campaign, pc, 5, lock)
 		}
 		if err != nil {
 			break
@@ -1012,6 +1014,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		if plan.Material, err = readCostlyItem(ctx, database, campaign.ID, pc.ID, srd521.RevivifyDiamondID, srd521.RevivifyDiamondMinGP, lock); err == nil && plan.Material == nil {
 			blocked = "Revivify consumes a diamond you own recorded at 300 GP or more."
 		}
+	case spell.ID == srd521.AnimateDeadSpell:
+		err = prepareAnimateDead(ctx, database, campaign, pc, plan, intent.SlotLevel, now, lock)
 	case spell.ID == srd521.GreaterRestoration:
 		var found []CohortTarget
 		if found, err = characters(cohortNeeds{rangeFeet: rangeFeet}); err != nil {
@@ -1087,7 +1091,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			}
 		}
 	case spell.ID == srd521.GentleReposeSpell:
-		if plan.Targets, err = readCohortRemains(ctx, database, campaign, pc, lock); err != nil {
+		if plan.Targets, err = readCohortRemains(ctx, database, campaign, pc, 5, lock); err != nil {
 			break
 		}
 		var reason string
@@ -1165,6 +1169,11 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			label += " (known creature)"
 		case "remains":
 			label += " (remains; touch)"
+			if spell.ID == srd521.AnimateDeadSpell {
+				label = t.Name + " (remains)"
+			}
+		case "summon":
+			label += " (your undead)"
 		case "object":
 			label += " (object)"
 			if spell.ID == srd521.LocateObjectSpell {

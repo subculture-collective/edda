@@ -1,6 +1,9 @@
 package combat
 
-import "github.com/google/uuid"
+import (
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
+)
 
 // Allies are friendly NPCs on the player's side (docs/multi-creature-encounters.md).
 // An ally joins through a trusted fact, keeps its own facts in Foe, takes its
@@ -99,4 +102,28 @@ func (e *Encounter) AllyFacts(id uuid.UUID) *FoeFacts {
 		return a.Foe
 	}
 	return nil
+}
+
+// AllyDodge is DodgeDisadvantage while ally target's Dodge works against
+// attacker, a foe ruled within 5 feet of it: the ally is Dodging, is not
+// Incapacitated, its Speed is not 0 and its conditions and the attacker's let
+// it see the attacker. Edda keeps no sight ruling between two NPCs, so only
+// conditions (Blinded, Invisible) take the benefit away. It is "" otherwise.
+func (e *Encounter) AllyDodge(target, attacker uuid.UUID) string {
+	t, a := e.actor(target), e.actor(attacker)
+	if t == nil || a == nil || !t.Ally || !t.Dodging || t.IsIncapacitated() || actorSpeed(*t) == 0 || !srd521.CanSee(e.combatant(*t), e.combatant(*a)) {
+		return ""
+	}
+	return DodgeDisadvantage
+}
+
+// Command sets the command every summon in ids follows from its next turn.
+func (e *Encounter) Command(ids []uuid.UUID, command string) {
+	for _, id := range ids {
+		if a := e.actor(id); a != nil && a.Ally && a.Foe != nil && a.Foe.Summon != nil {
+			bond := *a.Foe.Summon
+			bond.Command = command
+			a.Foe.Summon = &bond
+		}
+	}
 }
