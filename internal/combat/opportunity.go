@@ -55,6 +55,10 @@ func (e *Encounter) Provoker() *EncounterActor {
 	if e.Space.Melee() != nil {
 		return nil
 	}
+	// A roster foe with no melee attack it plays makes no Opportunity Attack.
+	if e.Foe != nil && MeleeAttack(e.Foe) == "" {
+		return nil
+	}
 	seen, known := e.Sees(foe.ID.String(), player.ID.String())
 	if !known || !seen || !srd521.CanSee(e.seenBy(*foe, *player), e.seenBy(*player, *foe)) {
 		return nil

@@ -8,7 +8,7 @@ import (
 )
 
 // An encounter holds the player and one or more foes (docs/multi-creature-encounters.md).
-// The encounter's Space, Bandit, Beast and NPCTactic are the facts of its
+// The encounter's Space, Bandit, Beast, Foe and NPCTactic are the facts of its
 // focus: the foe the player's current action targets, or the NPC whose turn
 // it is. Each other foe keeps its own facts in its actor's Foe until the
 // focus moves to it. A two-actor encounter never moves its focus and saves
@@ -19,6 +19,7 @@ type FoeFacts struct {
 	Space  *Space                `json:"space,omitempty"`
 	Bandit *srd521.BanditProfile `json:"bandit,omitempty"`
 	Beast  *srd521.BeastProfile  `json:"beast,omitempty"`
+	Foe    *srd521.FoeStatBlock  `json:"foe,omitempty"`
 	Tactic string                `json:"tactic,omitempty"`
 	// Summon is a summoned ally's bond and stat block (docs/summons.md).
 	Summon *srd521.Summon `json:"summon,omitempty"`
@@ -41,7 +42,7 @@ func NewEncounterWith(player EncounterActor, foes []FoeStart, dexterity int, dic
 	if err != nil {
 		return nil, err
 	}
-	e.Space, e.Bandit, e.Beast, e.NPCTactic = foes[0].Facts.Space, foes[0].Facts.Bandit, foes[0].Facts.Beast, foes[0].Facts.Tactic
+	e.Space, e.Bandit, e.Beast, e.Foe, e.NPCTactic = foes[0].Facts.Space, foes[0].Facts.Bandit, foes[0].Facts.Beast, foes[0].Facts.Foe, foes[0].Facts.Tactic
 	if len(foes) == 1 {
 		return e, nil
 	}
@@ -103,9 +104,9 @@ func (e *Encounter) FocusOn(id uuid.UUID) error {
 	if next == nil || next.Player || next.Ally || next.Foe == nil {
 		return fmt.Errorf("that creature is not a foe in this encounter")
 	}
-	current.Foe = &FoeFacts{Space: e.Space, Bandit: e.Bandit, Beast: e.Beast, Tactic: e.NPCTactic}
+	current.Foe = &FoeFacts{Space: e.Space, Bandit: e.Bandit, Beast: e.Beast, Foe: e.Foe, Tactic: e.NPCTactic}
 	f := next.Foe
-	e.Space, e.Bandit, e.Beast, e.NPCTactic = f.Space, f.Bandit, f.Beast, f.Tactic
+	e.Space, e.Bandit, e.Beast, e.Foe, e.NPCTactic = f.Space, f.Bandit, f.Beast, f.Foe, f.Tactic
 	next.Foe = nil
 	e.Focus = id
 	return nil
@@ -275,5 +276,5 @@ func (e *Encounter) FactsOf(id uuid.UUID) (FoeFacts, bool) {
 	case a.Ally:
 		return FoeFacts{}, false
 	}
-	return FoeFacts{Space: e.Space, Bandit: e.Bandit, Beast: e.Beast, Tactic: e.NPCTactic}, true
+	return FoeFacts{Space: e.Space, Bandit: e.Bandit, Beast: e.Beast, Foe: e.Foe, Tactic: e.NPCTactic}, true
 }

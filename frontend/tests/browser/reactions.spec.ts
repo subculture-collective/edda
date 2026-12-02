@@ -149,3 +149,50 @@ for (const [width,height] of [[1366,768],[360,800]]) {
   expect(game.actions).toEqual([]);
  });
 }
+
+for (const [width,height] of [[1366,768],[360,800]]) {
+ test(`a foe's waiting spell offers Counterspell and confirms it at ${width}x${height}`,async({page,game})=>{
+  await page.setViewportSize({width,height});
+  const encounter: Encounter = {id:'encounter',status:'active',round:1,turn:1,actors:[{id:'hero',name:'Mira',player:true,hp:10,max_hp:11,initiative:20,initiative_die:19},{id:'foe',name:'Acolyte',player:false,hp:5,max_hp:11,initiative:19,initiative_die:19}],budget:{action:true,bonus_action:false,movement:30},space:{distance_feet:30,line_of_sight:true,cover:'none',revision:'scene'},reaction:{available:true,pending:{id:'trigger',target_id:'foe',weapon_id:'00000000-0000-0000-0000-000000000000',space_revision:'scene',foe_spell:{spell:'healing-word'}}}};
+  const sheet={...sheetFixture.sheet,resources:[...sheetFixture.sheet.resources,{id:'spell-slot-3',label:'Level 3 spell slots',current:2,maximum:2,source_id:'srd-5.2.1:content/wizard/spellcasting'}]};
+  const confirmations: {intent:{kind:string;slot_level?:number};action_id:string}[]=[];
+  const previews: string[]=[];
+  await page.route('**/campaigns/alpha',route=>route.fulfill({json:{...campaign(),rules_version:'srd-5.2.1',rules_mode:'crunch'}}));
+  await page.route('**/campaigns/alpha/character',route=>route.fulfill({json:{...character(),id:'hero',rules_version:'srd-5.2.1',sheet}}));
+  await page.route('**/api/v1/campaigns/alpha/character/inventory',route=>route.fulfill({json:[]}));
+  await page.route('**/campaigns/alpha/character/action-preview?**',route=>{
+   const url=new URL(route.request().url());
+   const kind=url.searchParams.get('kind')??'';
+   previews.push(url.search);
+   const counter=kind==='combat-counterspell';
+   return route.fulfill({json:{intent:{actor_id:'hero',kind,...(counter?{slot_level:3}:{})},rules_version:'srd-5.2.1',expected_revision:'trigger-revision',available:true,encounter,targets:[],options:[counter?'Counterspell: it makes a Constitution saving throw against your spell save DC 15.':'Unexpected.'],costs:counter?[{resource_id:'reaction',amount:1},{resource_id:'spell-slot-3',amount:1}]:[],cost_status:'encounter',source_ids:[]}});
+  });
+  await page.route('**/campaigns/alpha/action?**',route=>route.fulfill({json:null}));
+  await page.route('**/campaigns/alpha/action/confirm',route=>{
+   confirmations.push(route.request().postDataJSON());
+   encounter.reaction={available:false};encounter.turn=0;encounter.round=2;
+   return route.fulfill({json:{action_id:confirmations[0].action_id,turn_number:4,narrative:'The spell dissipates.',state_changes:[],resolution_events:[],combat_active:false}});
+  });
+  await signIn(page);await page.goto('/play/alpha');
+  const choice=page.getByRole('region',{name:'Reaction choice'});
+  await expect(choice).toContainText('Acolyte is casting Healing Word on itself, which is waiting. You may cast Counterspell');
+  const button=page.getByRole('button',{name:'Preview Counterspell'});
+  await expectReachable(button);
+  await expectReachable(page.getByRole('button',{name:'Preview decline',exact:true}));
+  await expectDocumentFits(page);
+  await button.click();
+  const preview=page.getByRole('button',{name:'Preview action',exact:true});
+  await preview.scrollIntoViewIfNeeded();await preview.click();
+  await expect(page.getByText('Preview ready. No action has been performed.')).toBeVisible();
+  expect(confirmations).toEqual([]);
+  expect(previews.at(-1)).toContain('slot_level=3');
+  const confirm=page.getByRole('button',{name:'Confirm action',exact:true});
+  await confirm.scrollIntoViewIfNeeded();await expectReachable(confirm);await expectDocumentFits(page);
+  await confirm.click();
+  await expect(choice).toHaveCount(0);
+  expect(confirmations).toHaveLength(1);
+  expect(confirmations[0].intent.kind).toBe('combat-counterspell');
+  expect(confirmations[0].intent.slot_level).toBe(3);
+  expect(game.actions).toEqual([]);
+ });
+}

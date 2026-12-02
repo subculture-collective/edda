@@ -61,13 +61,22 @@ func targetArmorClass(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, targ
 // Points, the damage it takes and the halving that applied, if any.
 func damageCreature(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, part srd521.DamagePart, encounter *combat.Encounter) (int, int, *srd521.ResistanceReceipt, error) {
 	var hp int
-	var stored []byte
-	if err := tx.QueryRow(ctx, `SELECT COALESCE(hp,0),properties->'srd521_resistances' FROM npcs WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, creatureID, campaignID).Scan(&hp, &stored); err != nil {
+	var stored, target []byte
+	if err := tx.QueryRow(ctx, `SELECT COALESCE(hp,0),properties->'srd521_resistances',properties->'srd521_target' FROM npcs WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, creatureID, campaignID).Scan(&hp, &stored, &target); err != nil {
 		return 0, 0, nil, err
 	}
 	resistances, err := srd521.DecodeResistances(stored)
 	if err != nil {
 		return 0, 0, nil, err
+	}
+	// A roster foe's stat block has its own Immunities, Vulnerabilities and
+	// Resistances.
+	if block, err := game.RosterBlock(target); err != nil {
+		return 0, 0, nil, ErrActionRefresh
+	} else if block != nil {
+		var own []srd521.ResistanceSource
+		part.Amount, own = srd521.StatBlockDamage(*block, part.Type, part.Amount)
+		resistances = append(resistances, own...)
 	}
 	// A Petrified creature has Resistance to all damage.
 	if actor := encounterActor(encounter, creatureID); actor != nil {

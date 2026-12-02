@@ -37,6 +37,17 @@ func encounterFoe(t game.MartialTarget) (combat.FoeStart, error) {
 		foe.Initiative = m.Initiative.Modifier
 		foe.Speed = m.Speeds["walk"]
 	}
+	if t.Foe != nil {
+		m, err := t.Foe.Record()
+		if err != nil {
+			return combat.FoeStart{}, err
+		}
+		foe.Initiative = m.Initiative.Modifier
+		foe.Speed = m.Speeds["walk"]
+		// A roster foe that joins wounded keeps its stat block's Hit Point
+		// maximum, so healing can restore it.
+		foe.MaxHP = max(t.HP, m.HP.Average)
+	}
 	var summon *srd521.Summon
 	if t.Summon != nil {
 		m, err := t.Summon.Record()
@@ -49,7 +60,7 @@ func encounterFoe(t game.MartialTarget) (combat.FoeStart, error) {
 		summon = &bond
 	}
 	space := t.Space
-	return combat.FoeStart{Actor: foe, Facts: combat.FoeFacts{Space: &space, Bandit: t.Bandit, Beast: t.Beast, Tactic: t.Tactic, Summon: summon}}, nil
+	return combat.FoeStart{Actor: foe, Facts: combat.FoeFacts{Space: &space, Bandit: t.Bandit, Beast: t.Beast, Foe: t.Foe, Tactic: t.Tactic, Summon: summon}}, nil
 }
 
 // turnOrderNote lists the encounter's turn order with each initiative total.
@@ -100,15 +111,20 @@ func resolveEncounterNPCs(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 		foe := encounter.FocusFoe()
 		id, name := foe.ID, foe.Name
 		before := -1
-		if encounter.Beast != nil || encounter.Bandit != nil {
+		if encounter.Beast != nil || encounter.Bandit != nil || encounter.Foe != nil {
 			before = encounter.DistanceTo(id)
 		}
 		turnAfter := []int{}
+		spells := len(encounter.FoeSpells())
 		turn, turnEffects, err := resolveEncounterNPC(ctx, tx, campaignID, encounter, dice, &turnAfter, emanation, resume)
 		if err != nil {
 			return nil, nil, nil, "", "", err
 		}
 		resume = nil
+		// A spell the foe cast as its turn started comes first.
+		for _, spell := range encounter.FoeSpells()[spells:] {
+			narrative += spell.Note()
+		}
 		if multi && len(turn) > 0 {
 			if attacksAlly(encounter, turn[0]) {
 				narrative += " " + name + " attacks " + turn[0].Target + ":"

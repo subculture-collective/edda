@@ -29,7 +29,7 @@ func ChannelCreatureType(encounter *combat.Encounter, id uuid.UUID) string {
 		}
 		return srd521.CreatureTypeOf(record.Type)
 	}
-	return MartialTarget{Bandit: facts.Bandit, Beast: facts.Beast}.CreatureType()
+	return MartialTarget{Bandit: facts.Bandit, Beast: facts.Beast, Foe: facts.Foe}.CreatureType()
 }
 
 // ChannelReach reports why a creature is out of reach of a Channel Divinity

@@ -30,6 +30,9 @@ func (t MartialTarget) statBlock() (*srd521.Monster, error) {
 	case t.Beast != nil:
 		m, err := t.Beast.Pinned()
 		return &m, err
+	case t.Foe != nil:
+		m, err := t.Foe.Record()
+		return &m, err
 	}
 	return nil, nil
 }
@@ -588,7 +591,7 @@ func applyDeflect(pc domain.PlayerCharacter, result *StoredAction, encounter *co
 		refuse("You can't see the attacker, or it has Total Cover, so you can't redirect the hit.")
 		return
 	}
-	saves, err := MartialTarget{Bandit: encounter.Bandit, Beast: encounter.Beast}.PhysicalSaves()
+	saves, err := MartialTarget{Bandit: encounter.Bandit, Beast: encounter.Beast, Foe: encounter.Foe}.PhysicalSaves()
 	if err != nil || saves == nil {
 		refuse("Clarify the attacker's saving throws before redirecting its hit.")
 		return

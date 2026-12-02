@@ -20,9 +20,13 @@ export function ReactionChoice({ campaignId, actorId, sheet, encounter }: {
  const damaged = trigger.damaged;
  // Hellish Rebuke's and Shield's lowest slot level with a slot left.
  const rebukeSlot = [1, 2, 3, 4, 5, 6, 7, 8, 9].find(slot => (sheet.resources.find(r => r.id === `spell-slot-${slot}`)?.current ?? 0) > 0);
+ // Counterspell's lowest slot level, 3 or higher, with a slot left.
+ const counterSlot = [3, 4, 5, 6, 7, 8, 9].find(slot => (sheet.resources.find(r => r.id === `spell-slot-${slot}`)?.current ?? 0) > 0);
  return <section aria-label="Reaction choice" className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
   <div className="min-h-0 flex-1 overflow-y-auto">
-   <p role="status" className="text-sm text-champagne">{trigger.shield
+   <p role="status" className="text-sm text-champagne">{trigger.foe_spell
+    ? `${target?.name ?? 'The foe'} is casting Healing Word on itself, which is waiting. You may cast Counterspell, spending your reaction and a level 3 or higher spell slot: it makes a Constitution saving throw, and on a failure the spell has no effect. Or decline and let it take effect.`
+    : trigger.shield
     ? `${target?.name ?? 'The foe'}'s ${trigger.shield.attack.weapon} ${trigger.shield.attack.outcome} (total ${trigger.shield.attack.total} against your Armor Class ${trigger.shield.armor_class}) for ${trigger.shield.attack.damage} ${trigger.shield.attack.damage_type} damage, which is waiting. You may cast Shield for +5 Armor Class until the start of your next turn, spending your reaction and a spell slot, or decline and take it.`
     : damaged
     ? `${target?.name ?? 'The foe'}'s ${damaged.attack.weapon} hit you for ${damaged.taken} ${damaged.attack.damage_type} damage, which you have taken. You may answer with ${[damaged.hellish_rebuke && 'Hellish Rebuke', damaged.retaliation && 'Retaliation'].filter(Boolean).join(' or ')}, spending your reaction, or decline at no cost.`
@@ -38,6 +42,10 @@ export function ReactionChoice({ campaignId, actorId, sheet, encounter }: {
    {damaged.retaliation && inventory.data?.filter(item => item.equipped && item.quantity > 0 && item.item_type === 'weapon' && !!item.properties.srd521_id).map(item => <button key={item.id} type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection(`combat-react:${item.id}`)}>Preview Retaliation with {item.name}</button>)}
    <button type="button" className="hud-btn min-h-11" onClick={() => setSelection('combat-decline-reaction')}>Preview decline</button>
   </div>}
+  {!selection && trigger.foe_spell && <div className="flex shrink-0 flex-col gap-2">
+   {counterSlot && <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection(`combat-counterspell:${counterSlot}`)}>Preview Counterspell</button>}
+   <button type="button" className="hud-btn min-h-11" onClick={() => setSelection('combat-decline-reaction')}>Preview decline</button>
+  </div>}
   {!selection && trigger.shield && <div className="flex shrink-0 flex-col gap-2">
    {rebukeSlot && <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection(`combat-shield:${rebukeSlot}`)}>Preview Shield</button>}
    <button type="button" className="hud-btn min-h-11" onClick={() => setSelection('combat-decline-reaction')}>Preview decline</button>
@@ -47,7 +55,7 @@ export function ReactionChoice({ campaignId, actorId, sheet, encounter }: {
    <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection('combat-cutting-words:damage')}>Preview Cutting Words on the damage roll</button>
    <button type="button" className="hud-btn min-h-11" onClick={() => setSelection('combat-decline-reaction')}>Preview decline</button>
   </div>}
-  {!selection && !trigger.cutting_words && !trigger.shield && !damaged && <div className="flex shrink-0 flex-col gap-2">
+  {!selection && !trigger.cutting_words && !trigger.shield && !trigger.foe_spell && !damaged && <div className="flex shrink-0 flex-col gap-2">
    <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection(uncanny ? 'combat-uncanny-dodge' : trigger.deflect ? 'combat-deflect' : `combat-react:${trigger.weapon_id}`)}>{uncanny ? 'Preview Uncanny Dodge' : trigger.deflect ? 'Preview Deflect Attacks' : 'Preview opportunity attack'}</button>
    <button type="button" className="hud-btn min-h-11" onClick={() => setSelection('combat-decline-reaction')}>Preview decline</button>
   </div>}

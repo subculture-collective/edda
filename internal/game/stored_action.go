@@ -26,6 +26,8 @@ type MartialTarget struct {
 	Tactic string
 	Bandit *srd521.BanditProfile
 	Beast  *srd521.BeastProfile
+	// Foe is a roster stat block (docs/foe-roster.md).
+	Foe *srd521.FoeStatBlock `json:",omitempty"`
 	// Group is the declared encounter group: starting an encounter with one
 	// member brings in every legal member of its group.
 	Group string `json:",omitempty"`
@@ -437,7 +439,7 @@ func readMartialTargets(ctx context.Context, database statedb.DBTX, campaign dom
 		locking = " FOR UPDATE"
 	}
 	result := []MartialTarget{}
-	targets, err := database.Query(ctx, `SELECT n.id,n.name,n.hp,n.properties->'srd521_target',n.properties->'srd521_wisdom_save',n.properties->'srd521_physical_saves',n.properties->'`+srd521.SummonKey+`' FROM npcs n WHERE n.campaign_id=$1 AND n.alive AND n.hp>0 AND n.location_id=$2 AND n.properties->'srd521_target'->>'profile' IN ('unarmored-fixture-v1','ordinary-spatial-fixture-v1','bandit-v1','wolf-v1','brown-bear-v1','`+summonTargetProfile+`') AND n.properties->'srd521_target'->>'actor_id'=$3::text AND COALESCE(n.properties->'srd521_target'->>'hidden','false')='false' AND EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved)) ORDER BY n.id`+locking, dbutil.ToPgtype(campaign.ID), pc.CurrentLocationID, pc.ID.String())
+	targets, err := database.Query(ctx, `SELECT n.id,n.name,n.hp,n.properties->'srd521_target',n.properties->'srd521_wisdom_save',n.properties->'srd521_physical_saves',n.properties->'`+srd521.SummonKey+`' FROM npcs n WHERE n.campaign_id=$1 AND n.alive AND n.hp>0 AND n.location_id=$2 AND n.properties->'srd521_target'->>'profile' IN ('unarmored-fixture-v1','ordinary-spatial-fixture-v1','bandit-v1','wolf-v1','brown-bear-v1','`+srd521.FoeProfile+`','`+summonTargetProfile+`') AND n.properties->'srd521_target'->>'actor_id'=$3::text AND COALESCE(n.properties->'srd521_target'->>'hidden','false')='false' AND EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved)) ORDER BY n.id`+locking, dbutil.ToPgtype(campaign.ID), pc.CurrentLocationID, pc.ID.String())
 	if err != nil {
 		return nil, err
 	}
@@ -463,6 +465,7 @@ func readMartialTargets(ctx context.Context, database statedb.DBTX, campaign dom
 			Profile string                `json:"profile"`
 			Bandit  *srd521.BanditProfile `json:"bandit"`
 			Beast   *srd521.BeastProfile  `json:"beast"`
+			Foe     *srd521.FoeStatBlock  `json:"foe"`
 		}
 		if err := json.Unmarshal(facts, &profile); err != nil {
 			continue
@@ -486,6 +489,15 @@ func readMartialTargets(ctx context.Context, database statedb.DBTX, campaign dom
 				continue
 			}
 			target.Beast = profile.Beast
+		}
+		if profile.Profile == srd521.FoeProfile {
+			if profile.Foe == nil {
+				continue
+			}
+			if _, err := profile.Foe.Record(); err != nil {
+				continue
+			}
+			target.Foe = profile.Foe
 		}
 		var tactic struct {
 			Tactic string `json:"tactic"`

@@ -51,6 +51,9 @@ func playerSheet(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID) 
 type npcResume struct {
 	attack *srd521.AttackReceipt
 	index  int
+	// cast says the foe's spell at the start of its turn is settled: the turn
+	// goes on from its movement, with its action unspent.
+	cast bool
 }
 
 // resolveEncounterNPC runs the fixture's NPC turn under the confirmation
@@ -63,6 +66,11 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	effects := []*srd521.EffectReceipt{}
 	if encounter.Status != "active" || encounter.Active().Player || encounter.Active().Ally || encounter.Reaction.Pending != nil {
 		return receipts, effects, nil
+	}
+	// A settled spell leaves the rest of the turn to run as usual.
+	cast := resume != nil && resume.cast
+	if cast {
+		resume = nil
 	}
 	// A foe that fell as its turn started, to Searing Smite's burn, takes no
 	// turn.
@@ -115,6 +123,13 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			return receipts, effects, emanation.endTurn(ctx, encounter)
 		}
 	}
+	// A Priest Acolyte missing Hit Points casts Healing Word on itself first;
+	// the player may answer the casting with Counterspell.
+	if resume == nil && !cast {
+		if offered, err := foeCasts(ctx, tx, campaignID, encounter, dice); err != nil || offered {
+			return receipts, effects, err
+		}
+	}
 	if encounter.Active().Prone {
 		_ = encounter.Spend(encounter.Active().ID, combat.EncounterStand)
 	}
@@ -165,8 +180,23 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	})
 	defer encounter.OnApproachStep(nil)
 	var bandit *srd521.BanditProfile
+	foeAttack := ""
 	// A resumed action has already moved and spent its Action.
 	if resume != nil {
+		if encounter.Foe != nil {
+			foeAttack = encounter.FoeAttackNow()
+		}
+	} else if encounter.Foe != nil {
+		// Beyond its reach or range the foe walks first; it then makes the
+		// attack legal at the distance, or takes its turn without attacking.
+		var err error
+		if _, foeAttack, err = encounter.FoeTurn(); err != nil {
+			return nil, nil, cmp.Or(stepErr, ErrActionRefresh)
+		} else if encounter.Status != "active" {
+			return receipts, effects, nil
+		} else if foeAttack == "" {
+			return receipts, effects, emanation.endTurn(ctx, encounter)
+		}
 	} else if encounter.Bandit != nil {
 		// Beyond Light Crossbow range the Bandit walks first; it then uses the
 		// weapon legal at the distance, or takes its turn without attacking.
@@ -222,6 +252,9 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		return nil, nil, ErrActionRefresh
 	}
 	attacks := []string{""}
+	if encounter.Foe != nil {
+		attacks = []string{foeAttack}
+	}
 	if encounter.Beast != nil {
 		_, actions, err := encounter.Beast.Record()
 		if err != nil {
@@ -317,7 +350,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		attack.Damage, attack.Resistance = damage.Taken, damage.Resistance
 		attack.ZeroHP = damage.ZeroHP
 		// A Fire Shield erupts against a creature that hit its wearer in melee.
-		if err := fireShieldErupts(ctx, tx, campaignID, encounter, dice, npc, player, attack, meleeFoeAttack(bandit)); err != nil {
+		if err := fireShieldErupts(ctx, tx, campaignID, encounter, dice, npc, player, attack, meleeFoeAttack(bandit) && (encounter.Foe == nil || id == combat.MeleeAttack(encounter.Foe))); err != nil {
 			return nil, nil, err
 		}
 		receipts = append(receipts, attack)
@@ -418,6 +451,8 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 		strength = srd521.BanditStrengthAttack(*bandit)
 	case encounter.Beast != nil:
 		strength = srd521.BeastStrengthAttack(*encounter.Beast, id)
+	case encounter.Foe != nil:
+		strength = srd521.FoeStrengthAttack(*encounter.Foe, id)
 	}
 	foeRollEffects(encounter, npc.ID, strength, &target)
 	// An Advantage rider that lasts for one attack roll is spent by this one.
@@ -464,6 +499,8 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 			return nil, 0, ErrActionRefresh
 		}
 		attack, err = srd521.ResolveBeastAttack(*encounter.Beast, srd521.BeastAttack{ActionID: id, ArmorClass: ac, Advantage: advantage, Disadvantage: target.Disadvantage, TargetProne: player.Prone, CriticalOnHit: target.CriticalOnHit, AttackerBless: target.AttackerBless, AttackerBane: target.AttackerBane}, dice)
+	case encounter.Foe != nil:
+		attack, err = srd521.ResolveFoeAttack(*encounter.Foe, id, ac, *encounter.Space.DistanceFeet, target, dice)
 	default:
 		attack, err = srd521.ResolveFixtureUnarmedAgainst(ac, target, dice)
 	}
@@ -533,6 +570,10 @@ func opportunityAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, enc
 			return nil, nil, ErrActionRefresh
 		}
 		id = actions[0].ID
+	case encounter.Foe != nil:
+		if id = combat.MeleeAttack(encounter.Foe); id == "" {
+			return nil, nil, ErrActionRefresh
+		}
 	}
 	encounter.SpendFoeReaction(foe.ID)
 	attack, _, err := rollFoeAttack(ctx, tx, campaignID, encounter, dice, foe, player, bandit, id)

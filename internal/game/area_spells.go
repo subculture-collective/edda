@@ -377,11 +377,14 @@ func attachDefense(ctx context.Context, database statedb.DBTX, campaignID uuid.U
 	if lock {
 		locking = " FOR UPDATE"
 	}
-	var raw []byte
-	if err := database.QueryRow(ctx, `SELECT properties->'`+defenseKey+`' FROM npcs WHERE id=$1 AND campaign_id=$2`+locking, t.ID, campaignID).Scan(&raw); err != nil {
+	var raw, target []byte
+	if err := database.QueryRow(ctx, `SELECT properties->'`+defenseKey+`',properties->'srd521_target' FROM npcs WHERE id=$1 AND campaign_id=$2`+locking, t.ID, campaignID).Scan(&raw, &target); err != nil {
 		return false, err
 	}
 	d, ok := ParseSpellDefense(raw)
+	if ok && withStatBlock(d, target) != nil {
+		d, ok = nil, false
+	}
 	t.Defense = d
 	return ok, nil
 }
@@ -886,8 +889,8 @@ func ReadCreatureFacts(ctx context.Context, database statedb.DBTX, campaignID, i
 	}
 	f := &CreatureFacts{ID: id}
 	var alive bool
-	var ruling, defense []byte
-	err := database.QueryRow(ctx, `SELECT name,COALESCE(hp,0),alive,properties->'`+spellTargetKey+`',properties->'`+defenseKey+`',properties FROM npcs WHERE id=$1 AND campaign_id=$2`+locking, id, campaignID).Scan(&f.Name, &f.HP, &alive, &ruling, &defense, &f.Properties)
+	var ruling, defense, target []byte
+	err := database.QueryRow(ctx, `SELECT name,COALESCE(hp,0),alive,properties->'`+spellTargetKey+`',properties->'`+defenseKey+`',properties,properties->'srd521_target' FROM npcs WHERE id=$1 AND campaign_id=$2`+locking, id, campaignID).Scan(&f.Name, &f.HP, &alive, &ruling, &defense, &f.Properties, &target)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
@@ -899,7 +902,9 @@ func ReadCreatureFacts(ctx context.Context, database statedb.DBTX, campaignID, i
 		return nil, nil
 	}
 	f.Dex = facts.DexSave
-	f.Defense, _ = ParseSpellDefense(defense)
+	if d, ok := ParseSpellDefense(defense); ok && withStatBlock(d, target) == nil {
+		f.Defense = d
+	}
 	return f, nil
 }
 

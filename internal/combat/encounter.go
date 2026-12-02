@@ -216,6 +216,9 @@ type EncounterActor struct {
 	// SlowSpell says a failed Slow save halves the actor's Speed; the turn
 	// effect of the same name holds the rest of the spell.
 	SlowSpell bool `json:"slow_spell,omitempty"`
+	// SpentUses lists the limited uses a roster foe has spent in this
+	// encounter, such as srd521.FoeHealingWord.
+	SpentUses []string `json:"spent_uses,omitempty"`
 	// Lethargic says Haste's wave of lethargy leaves the actor's Speed at 0
 	// (its Incapacitated instance is in Conditions); the turn effect of the
 	// same name ends both.
@@ -332,9 +335,11 @@ type TurnBudget struct {
 // Encounter is the supported two-actor fixture, separate from legacy combat.
 // Initiative is rolled once. Equal totals put the player first (declared tie choice).
 type Encounter struct {
-	Bandit   *srd521.BanditProfile `json:"bandit,omitempty"`
-	Beast    *srd521.BeastProfile  `json:"beast,omitempty"`
-	Reaction *ReactionState        `json:"reaction,omitempty"`
+	Bandit *srd521.BanditProfile `json:"bandit,omitempty"`
+	Beast  *srd521.BeastProfile  `json:"beast,omitempty"`
+	// Foe is a roster stat block (docs/foe-roster.md).
+	Foe      *srd521.FoeStatBlock `json:"foe,omitempty"`
+	Reaction *ReactionState       `json:"reaction,omitempty"`
 	// LethargyDue lists the creatures whose Haste just ended; the engine gives
 	// each its lethargy when the action settles.
 	LethargyDue []uuid.UUID      `json:"lethargy_due,omitempty"`
@@ -382,7 +387,7 @@ type Encounter struct {
 	// AlertSwap is Alert's Initiative Swap window, open between rolling
 	// Initiative and the first turn (alert.go).
 	AlertSwap bool `json:"alert_swap,omitempty"`
-	// Focus is the foe whose facts are Space, Bandit, Beast and NPCTactic;
+	// Focus is the foe whose facts are Space, Bandit, Beast, Foe and NPCTactic;
 	// Target is the foe the player last aimed at. Both stay empty with one
 	// foe (foes.go).
 	Focus  uuid.UUID `json:"focus,omitzero"`
@@ -395,6 +400,9 @@ type Encounter struct {
 	// stood names the NPC that stood up from Prone when its last turn started
 	// and is never saved.
 	stood string
+	// foeSpells are the roster foe spells this confirmation resolved, for its
+	// narrative and receipt.
+	foeSpells []*srd521.FoeSpellReceipt
 }
 
 // NewEncounter rolls the ordinary fixture's initiative without model input.

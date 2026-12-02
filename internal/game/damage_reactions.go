@@ -36,8 +36,12 @@ func reactionSpellSlot(stats []byte, sheet *srd521.CharacterSheet, id string, sl
 	if slot == 0 {
 		levels = []int{1, 2, 3, 4, 5, 6, 7, 8, 9}
 	}
-	reason := "No spell slot of level 1 or higher remains for " + spell.Label + "."
+	reason := fmt.Sprintf("No spell slot of level %d or higher remains for %s.", max(spell.Level, 1), spell.Label)
 	for _, level := range levels {
+		if level < spell.Level {
+			reason = fmt.Sprintf("%s needs a spell slot of level %d or higher.", spell.Label, spell.Level)
+			continue
+		}
 		if access := srd521.CohortAccessReasonAt(b, srd521.CasterClassLevel(sheet), spell, "", level); access != "" {
 			reason = access
 			continue
