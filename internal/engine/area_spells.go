@@ -212,6 +212,8 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 	dc := 8 + sheet.Proficiency.Value + sheet.Spellcasting.Modifier.Value
 	_, attacks := srd521.AttackSpellByID(spell.ID)
 	switch {
+	case plan.Choice == srd521.CohortShake && spell.ID == srd521.HypnoticPatternSpell:
+		return shakeHypnotized(encounter, r)
 	case plan.Choice == srd521.CohortShake:
 		if !active || encounter.Sleep == nil {
 			return ErrActionRefresh
@@ -744,8 +746,17 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			return err
 		}
 	}
-	if area.Exposed {
+	switch area.Effect {
+	case srd521.EffectExposed:
 		if err := applyFaerieFire(ctx, tx, campaignID, pc, area, ruled, encounter, request, r, dc, dice); err != nil {
+			return err
+		}
+	case srd521.EffectHypnotic:
+		if err := applyHypnoticPattern(ctx, tx, campaignID, pc, area, ruled, encounter, request, r, dc, dice); err != nil {
+			return err
+		}
+	case srd521.EffectFear:
+		if err := applyFear(ctx, tx, campaignID, pc, area, ruled, encounter, request, r, dc, dice); err != nil {
 			return err
 		}
 	}

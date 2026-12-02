@@ -148,3 +148,33 @@ func (e *Encounter) canSee(observer, target uuid.UUID) bool {
 	}
 	return srd521.CanSee(e.combatant(*o), e.combatant(*t))
 }
+
+// HypnotizedWithin lists the foes held by Hypnotic Pattern that stand within
+// feet of the player, by their declared distance: the creatures someone can
+// shake out of the stupor.
+func (e *Encounter) HypnotizedWithin(feet int) []uuid.UUID {
+	var out []uuid.UUID
+	for _, a := range e.Afflictions {
+		if a.Spell != srd521.HypnoticPatternSpell || slices.Contains(out, a.TargetID) {
+			continue
+		}
+		if d := e.DistanceTo(a.TargetID); d >= 0 && d <= feet {
+			out = append(out, a.TargetID)
+		}
+	}
+	return out
+}
+
+// EndHypnotic ends Hypnotic Pattern on one creature, both its Charmed and its
+// Incapacitated instance, and returns the records.
+func (e *Encounter) EndHypnotic(target uuid.UUID) []Affliction {
+	var ended []Affliction
+	for _, a := range slices.Clone(e.Afflictions) {
+		if a.TargetID == target && a.Spell == srd521.HypnoticPatternSpell {
+			if gone := e.EndAffliction(a.TargetID, a.CastID); gone != nil {
+				ended = append(ended, *gone)
+			}
+		}
+	}
+	return ended
+}

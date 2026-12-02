@@ -54,9 +54,36 @@ func TestGuidingBoltIsARangedRadiantSpellAttack(t *testing.T) {
 	}
 }
 
+func TestHypnoticPatternAndFearAreWisdomSaveAreas(t *testing.T) {
+	h, ok := AreaSpellByID(HypnoticPatternSpell)
+	if !ok || h.Shape != "cube" || h.SizeFeet != 30 || h.Ability != "wisdom" || h.Effect != EffectHypnotic || len(h.Damage) != 0 {
+		t.Fatalf("Hypnotic Pattern: %+v", h)
+	}
+	f, ok := AreaSpellByID(FearSpell)
+	if !ok || f.Shape != "cone" || f.SizeFeet != 30 || !f.FromCaster || f.Ability != "wisdom" || f.Effect != EffectFear {
+		t.Fatalf("Fear: %+v", f)
+	}
+	if got := circleChoices(HypnoticPatternSpell); len(got) != 1 || got[0].ID != CohortShake {
+		t.Errorf("Hypnotic Pattern's shake: %+v", got)
+	}
+	// Charmed by Hypnotic Pattern means a Speed of 0 and, with its own
+	// Incapacitated instance, no action; another source's Charmed does neither.
+	held := Conditions{Instances: []ConditionInstance{
+		{ID: "a", Condition: ConditionCharmed, Source: HypnoticPatternSource, Creator: "caster"},
+		{ID: "b", Condition: ConditionIncapacitated, Source: HypnoticPatternSource},
+	}}
+	if !held.Effects().SpeedZero || !held.IsIncapacitated() {
+		t.Errorf("held: %+v", held.Effects())
+	}
+	other := Conditions{Instances: []ConditionInstance{{ID: "c", Condition: ConditionCharmed, Source: prefix + "spells/charm-person", Creator: "caster"}}}
+	if other.Effects().SpeedZero {
+		t.Error("a Charm Person charm gave a Speed of 0")
+	}
+}
+
 func TestFaerieFireIsADexteritySaveCubeWithoutDamage(t *testing.T) {
 	area, ok := AreaSpellByID(FaerieFireSpell)
-	if !ok || area.Shape != "cube" || area.SizeFeet != 20 || area.Ability != "dexterity" || !area.Exposed || len(area.Damage) != 0 || area.Condition != "" {
+	if !ok || area.Shape != "cube" || area.SizeFeet != 20 || area.Ability != "dexterity" || area.Effect != EffectExposed || len(area.Damage) != 0 || area.Condition != "" {
 		t.Fatalf("Faerie Fire: %+v", area)
 	}
 	if ZoneSpell(FaerieFireSpell) || !IsCircleSpell(FaerieFireSpell) {

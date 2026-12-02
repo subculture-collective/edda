@@ -270,3 +270,156 @@ func TestIntegrationHarm(t *testing.T) {
 		t.Fatalf("a killed creature: %q", reductions())
 	}
 }
+
+// #1355 and #1356: Hypnotic Pattern leaves a creature that fails its Wisdom
+// save Charmed, Incapacitated and at Speed 0, until damage or another
+// creature's action shakes it awake. A Blinded creature can't see the pattern.
+func TestIntegrationHypnoticPattern(t *testing.T) {
+	e := newCircleEnv(t, "Hypnotic Pattern")
+	e.entitle(srd521.HypnoticPatternSpell)
+	e.unavailable("hypnotic-pattern", 3, "ruled")
+	rival := startWaveEncounter(t, e, false)
+	e.area("hypnotic-pattern", areaOptions{distance: 100, size: 30, creatures: []uuid.UUID{rival}})
+	e.unavailable("hypnotic-pattern", 2, "level 3")
+	// A creature that can't see the pattern is unaffected and rolls no save.
+	e.mutateEncounter(func(enc *combat.Encounter) {
+		for i := range enc.Actors {
+			if enc.Actors[i].ID == rival {
+				enc.Actors[i].Instances = []srd521.ConditionInstance{{ID: "blind", Condition: srd521.ConditionBlinded}}
+			}
+		}
+	})
+	blind := e.cast("hypnotic-pattern", 3, e.mira)
+	if !strings.Contains(blind.Results[0].Outcome, "can't see the pattern") || e.actorOf(rival).Has(srd521.ConditionCharmed) {
+		t.Fatalf("Blinded: %+v", blind.Results)
+	}
+	e.endTurnWith(3)
+	e.mutateEncounter(func(enc *combat.Encounter) {
+		for i := range enc.Actors {
+			if enc.Actors[i].ID == rival {
+				enc.Actors[i].Instances = nil
+			}
+		}
+	})
+	e.action(srd521.EndConcentration)
+	e.refill()
+
+	// A failed Wisdom save (3 + 1 against DC 15): Charmed by the caster,
+	// Incapacitated, Speed 0.
+	cast := e.cast("hypnotic-pattern", 3, e.mira)
+	held := e.actorOf(rival)
+	if !held.Has(srd521.ConditionCharmed) || !held.IsIncapacitated() || !held.Effects().SpeedZero || !strings.Contains(cast.Results[0].Outcome, "Charmed condition") || e.concentrating() != "hypnotic-pattern" {
+		t.Fatalf("cast: %+v %+v", cast.Results, held.Conditions)
+	}
+	// It takes no action on its turn.
+	if turn := e.endTurnWith(3); len(turn.NPC) != 0 {
+		t.Fatalf("a held creature attacked: %+v", turn.NPC)
+	}
+	// Damage from anyone ends it: Sacred Flame (save 3 fails).
+	e.cast("sacred-flame", 0, rival)
+	if after := e.actorOf(rival); after.Has(srd521.ConditionCharmed) || after.IsIncapacitated() || len(e.encounter().Afflictions) != 0 {
+		t.Fatalf("damage left it held: %+v %+v", after.Conditions, e.encounter().Afflictions)
+	}
+	// Another creature's action ends it too: a Shake costs an action and no slot.
+	e.endTurnWith(3)
+	e.refill()
+	e.cast("hypnotic-pattern", 3, e.mira)
+	e.endTurnWith(3)
+	slots := e.slotsLeft()
+	if p := e.prepare(e.spell("hypnotic-pattern:shake", 0)); !p.Available || len(p.Costs) != 1 || p.Costs[0].ResourceID != "action" {
+		t.Fatalf("shake: %+v", p)
+	}
+	shake := e.cast("hypnotic-pattern:shake", 0, e.mira)
+	if e.slotsLeft() != slots || !strings.Contains(shake.Results[0].Outcome, "shaken out of its stupor") || e.actorOf(rival).Has(srd521.ConditionCharmed) || e.actorOf(rival).IsIncapacitated() {
+		t.Fatalf("shake: %+v %+v", shake.Results, e.actorOf(rival).Conditions)
+	}
+	// With nothing held within 5 feet there is nothing to shake.
+	e.unavailable("hypnotic-pattern:shake", 0, "No creature held")
+}
+
+func TestIntegrationHypnoticPatternEndsWithConcentrationAndSuccess(t *testing.T) {
+	e := newCircleEnv(t, "Hypnotic Pattern ends")
+	e.entitle(srd521.HypnoticPatternSpell)
+	rival := startWaveEncounter(t, e, false)
+	e.area("hypnotic-pattern", areaOptions{distance: 100, size: 30, creatures: []uuid.UUID{rival}})
+	e.dice.face = 20
+	saved := e.cast("hypnotic-pattern", 3, e.mira)
+	e.dice.face = 3
+	if !strings.Contains(saved.Results[0].Outcome, "no effect") || e.actorOf(rival).Has(srd521.ConditionCharmed) {
+		t.Fatalf("saved: %+v", saved.Results)
+	}
+	e.endTurnWith(3)
+	e.refill()
+	e.cast("hypnotic-pattern", 3, e.mira)
+	if !e.actorOf(rival).Has(srd521.ConditionCharmed) {
+		t.Fatal("not held")
+	}
+	// The held creature stays held through the caster's later turns, and
+	// ending the Concentration ends both conditions.
+	e.endTurnWith(3)
+	if !e.actorOf(rival).Has(srd521.ConditionCharmed) {
+		t.Fatal("the stupor ended on its own")
+	}
+	e.action(srd521.EndConcentration)
+	if after := e.actorOf(rival); after.Has(srd521.ConditionCharmed) || after.IsIncapacitated() {
+		t.Fatalf("Concentration ended but %+v", after.Conditions)
+	}
+}
+
+// #1319 and #1320: Fear's Frightened creature takes the Dash action and moves
+// away from the caster on each of its turns, and saves again when it ends a
+// turn without line of sight to the caster.
+func TestIntegrationFear(t *testing.T) {
+	e := newCircleEnv(t, "Fear")
+	e.entitle(srd521.FearSpell)
+	rival := startWaveEncounter(t, e, false)
+	e.area("fear", areaOptions{distance: 0, size: 30, creatures: []uuid.UUID{rival}})
+	cast := e.cast("fear", 3, e.mira)
+	if !e.actorOf(rival).Has(srd521.ConditionFrightened) || e.concentrating() != "fear" || !strings.Contains(cast.Results[0].Outcome, "drops") {
+		t.Fatalf("cast: %+v", cast.Results)
+	}
+	if len(e.encounter().TurnEffectsOn(rival)) != 1 {
+		t.Fatalf("effects: %+v", e.encounter().TurnEffectsOn(rival))
+	}
+	// Its turn: it Dashes away from the caster (30 feet and 30 more) and
+	// makes no attack; it can still see the caster, so it saves nothing.
+	turn := e.endTurnWith(3)
+	if len(turn.NPC) != 0 || len(turn.Saves) != 0 || e.encounter().FoeDistance() < 55 {
+		t.Fatalf("its turn: attacks=%+v saves=%+v distance=%d", turn.NPC, turn.Saves, e.encounter().FoeDistance())
+	}
+	// Out of the caster's sight at the end of its turn it saves again, and a
+	// success ends the spell on it, and only its own Frightened instance.
+	e.mutateEncounter(func(enc *combat.Encounter) { *enc.Space.DistanceFeet = 5; *enc.Space.LineOfSight = false })
+	e.dice.face = 20
+	again := payloadOf(t, e.action(combat.EncounterEndTurn))
+	e.dice.face = 3
+	if len(again.Saves) != 1 || !again.Saves[0].Success || again.Saves[0].Trigger != srd521.ZoneTurnEnd || e.actorOf(rival).Has(srd521.ConditionFrightened) || len(e.encounter().TurnEffectsOn(rival)) != 0 {
+		t.Fatalf("repeat: %+v %+v", again.Saves, e.actorOf(rival).Conditions)
+	}
+}
+
+func TestIntegrationFearEndsWithConcentrationAndHoldsOnAFailure(t *testing.T) {
+	e := newCircleEnv(t, "Fear holds")
+	e.entitle(srd521.FearSpell)
+	rival := startWaveEncounter(t, e, false)
+	e.area("fear", areaOptions{distance: 0, size: 30, creatures: []uuid.UUID{rival}})
+	e.dice.face = 20
+	saved := e.cast("fear", 3, e.mira)
+	e.dice.face = 3
+	if !strings.Contains(saved.Results[0].Outcome, "no effect") || e.actorOf(rival).Has(srd521.ConditionFrightened) {
+		t.Fatalf("saved: %+v", saved.Results)
+	}
+	e.endTurnWith(3)
+	e.refill()
+	e.cast("fear", 3, e.mira)
+	// A failed save keeps it: out of sight at the end of its turn, 3 + 1 fails.
+	e.mutateEncounter(func(enc *combat.Encounter) { *enc.Space.LineOfSight = false })
+	held := payloadOf(t, e.action(combat.EncounterEndTurn))
+	if len(held.Saves) != 1 || held.Saves[0].Success || !e.actorOf(rival).Has(srd521.ConditionFrightened) {
+		t.Fatalf("held: %+v", held.Saves)
+	}
+	e.action(srd521.EndConcentration)
+	if e.actorOf(rival).Has(srd521.ConditionFrightened) || len(e.encounter().TurnEffectsOn(rival)) != 0 {
+		t.Fatal("Fear outlived its Concentration")
+	}
+}

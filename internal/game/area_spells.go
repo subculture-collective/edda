@@ -786,6 +786,10 @@ func circleEncounterLimit(plan *CohortPlan, encounter *combat.Encounter, pc doma
 		distance = *encounter.Space.DistanceFeet
 	}
 	switch {
+	case plan.Choice == srd521.CohortShake && spell.ID == srd521.HypnoticPatternSpell:
+		if len(encounter.HypnotizedWithin(5)) == 0 {
+			return "No creature held by Hypnotic Pattern is within 5 feet of you."
+		}
 	case plan.Choice == srd521.CohortShake:
 		if encounter.Sleep == nil || distance < 0 || distance > 5 {
 			return "No sleeper is within 5 feet of you."

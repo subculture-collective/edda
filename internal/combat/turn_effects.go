@@ -16,6 +16,9 @@ import (
 const (
 	TurnStart = "start"
 	TurnEnd   = "end"
+	// TurnBoth is an effect that acts at the start and at the end of its
+	// target's turn.
+	TurnBoth = "both"
 
 	// TurnEffectSearing is Searing Smite's burn: at the start of each of the
 	// target's turns it takes the spell's Fire dice, then makes a Constitution
@@ -76,6 +79,14 @@ const (
 	// spell on it, with the Prone the spell gave (Amount 1). It ends with the
 	// caster's Concentration.
 	TurnEffectLaughter = "hideous-laughter"
+
+	// TurnEffectFear is Fear on a creature that failed its Wisdom save: at the
+	// start of each of its turns it must take the Dash action and move away from
+	// the caster (Budget.Commanded), and at the end of a turn it ends in a space
+	// without line of sight to the caster it saves again, a success ending the
+	// spell on it. Choice is its Frightened instance. It ends with the caster's
+	// Concentration.
+	TurnEffectFear = "fear"
 
 	// ShiningAdvantage labels the Advantage Shining Smite gives attack rolls
 	// against its target.
@@ -138,7 +149,7 @@ func (e *Encounter) TurnEffectsDue(at string) []TurnEffect {
 	active := e.Active().ID
 	var due []TurnEffect
 	for _, t := range e.TurnEffects {
-		if t.TargetID == active && t.At == at {
+		if t.TargetID == active && (t.At == at || t.At == TurnBoth) {
 			due = append(due, t)
 		}
 	}
@@ -165,6 +176,12 @@ func (e *Encounter) EndTurnEffect(id string, target uuid.UUID) bool {
 	}
 	t := e.TurnEffects[i]
 	e.TurnEffects = slices.Delete(slices.Clone(e.TurnEffects), i, i+1)
+	// Fear's Frightened instance goes with it, and only its own.
+	if a := e.actor(target); a != nil && t.Kind == TurnEffectFear {
+		a.Conditions, _ = a.Without(func(c srd521.ConditionInstance) bool {
+			return c.ID == t.Choice && c.Source == srd521.FearSource
+		})
+	}
 	// Hideous Laughter's conditions go with it, and only its own.
 	if a := e.actor(target); a != nil && t.Kind == TurnEffectLaughter {
 		a.Conditions, _ = a.Without(func(c srd521.ConditionInstance) bool {
