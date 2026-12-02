@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
@@ -273,4 +274,159 @@ func ids(capabilities []srd521.Capability) []string {
 		out = append(out, c.ID)
 	}
 	return out
+}
+
+func TestIntegrationDivineSenseLocatesCelestialsFiendsAndUndead(t *testing.T) {
+	f, skeleton := channelTable(t, "paladin", 9, 16, "")
+	// A level 2 Paladin has no Channel Divinity.
+	young := newResourceTable(t, "paladin", 2, 16)
+	young.wolfFoe()
+	young.act(combat.EncounterStart, "", young.target, 18, 1)
+	young.refused(channel("divine-sense"), "needs the isolated Paladin")
+
+	// A Bonus Action and one use. The Wolf is a Beast, so only the Skeleton
+	// (Undead, 20 feet) is sensed.
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(channel("divine-sense"))
+	if !p.Available || len(p.Targets) != 0 || !containsCost(p.Costs, "bonus-action", 1) || !containsCost(p.Costs, srd521.FeatureChannelDivinity, 1) || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	request := f.request(p, uuid.Nil)
+	f.rollsBack(request, nil, actionStages[1:]...)
+	request, result := f.races(request)
+	sense := receiptAs[srd521.ChannelReceipt](t, result)
+	if sense.Effect != srd521.ChannelDivineSense || len(sense.Results) != 1 || sense.Results[0].TargetID != skeleton.String() || sense.Results[0].Type != "undead" || sense.Results[0].DistanceFeet == nil || *sense.Results[0].DistanceFeet != 20 || !strings.Contains(sense.Note, "no consecrated or desecrated place") {
+		t.Fatalf("receipt: %+v", sense)
+	}
+	if f.channelSpent() != 1 || f.encounter().Budget.BonusAction || !f.encounter().Budget.Action {
+		t.Fatalf("budget %+v spent %d", f.encounter().Budget, f.channelSpent())
+	}
+	f.replays(request, result)
+	f.refused(channel("divine-sense"), "Bonus Action is already spent")
+	f.nextTurn()
+
+	// Beyond 60 feet or behind Total Cover, a creature is not sensed.
+	f.trusted(func(_ pgx.Tx, e *combat.Encounter) error {
+		for i := range e.Actors {
+			if e.Actors[i].ID == skeleton {
+				d := 61
+				e.Actors[i].Foe.Space.DistanceFeet = &d
+			}
+		}
+		return nil
+	})
+	none := receiptAs[srd521.ChannelReceipt](t, f.act(combat.EncounterChannelDivinity, "divine-sense", uuid.Nil))
+	if len(none.Results) != 0 || f.channelSpent() != 2 {
+		t.Fatalf("61 feet: %+v", none)
+	}
+	f.nextTurn()
+	f.refused(channel("divine-sense"), "no Channel Divinity use left")
+}
+
+func TestIntegrationAbjureFoesFrightensUntilDamageAndLimitsTheTurn(t *testing.T) {
+	// Level 9, Charisma 16: +3, so up to three creatures; DC 8 + 4 + 3 = 15.
+	// The Wolf's Wisdom save is +1.
+	f, _ := channelTable(t, "paladin", 9, 16, "")
+	young := newResourceTable(t, "paladin", 8, 16)
+	young.wolfFoe()
+	young.act(combat.EncounterStart, "", young.target, 18, 1)
+	young.refused(channel("abjure-foes"), "needs Paladin level 9")
+
+	p := f.previewIntent(channel("abjure-foes"))
+	if !p.Available || len(p.Targets) != 1 || p.Targets[0].ID != f.target || !containsCost(p.Costs, "magic-action", 1) || !strings.Contains(strings.Join(p.Options, " "), "up to 3 visible creatures") {
+		t.Fatalf("preview: %+v", p)
+	}
+	// An ally is never a foe, and nobody may be named twice.
+	for _, ids := range [][]uuid.UUID{{f.target, f.target}, {}, {f.target, uuid.New()}} {
+		bad := f.request(p, uuid.Nil)
+		bad.TargetIDs = ids
+		if _, err := f.featureEngine().ConfirmAction(t.Context(), f.campaign, bad); err == nil {
+			t.Fatalf("confirmed %v", ids)
+		}
+	}
+	request := f.request(p, f.target)
+	f.rollsBack(request, []int{5}, actionStages[1:]...)
+	request, result := f.races(request, 5)
+	abjure := receiptAs[srd521.ChannelReceipt](t, result)
+	if abjure.Effect != srd521.ChannelAbjureFoes || len(abjure.Results) != 1 || abjure.Results[0].Saved == nil || *abjure.Results[0].Saved || !strings.Contains(abjure.Results[0].Outcome, "Frightened for 1 minute or until it takes damage") {
+		t.Fatalf("receipt: %+v", abjure)
+	}
+	wolf := f.actor2(f.target)
+	if !wolf.Conditions.HasFromSource(srd521.ConditionFrightened, srd521.AbjureFoesConditionSource) || wolf.Conditions.Has(srd521.ConditionIncapacitated) || len(f.encounter().Afflictions) != 1 || f.channelSpent() != 1 {
+		t.Fatalf("wolf: %+v", wolf.Conditions)
+	}
+	f.replays(request, result)
+
+	// On the Wolf's turn it can do only one of moving, taking an action or
+	// taking a Bonus Action.
+	turn := f.act(combat.EncounterEndTurn, "", uuid.Nil, 1, 1)
+	if !strings.Contains(turn.Narrative, "frightened by Abjure Foes: on this turn it can do only one of moving") {
+		t.Fatalf("turn: %s", turn.Narrative)
+	}
+
+	// The Paladin's damage ends the fear, and only this effect's instance goes.
+	f.trusted(func(_ pgx.Tx, e *combat.Encounter) error {
+		for i := range e.Actors {
+			if e.Actors[i].ID == f.target {
+				e.Actors[i].Conditions.Instances = append(e.Actors[i].Conditions.Instances, srd521.ConditionInstance{ID: "other-fear", Condition: srd521.ConditionFrightened, Source: "srd-5.2.1:content/spells/fear", Creator: f.actor.String()})
+			}
+		}
+		return nil
+	})
+	f.act(combat.EncounterUnarmed, "damage", f.target, 15)
+	after := f.actor2(f.target)
+	if after.Conditions.HasFromSource(srd521.ConditionFrightened, srd521.AbjureFoesConditionSource) || !after.Conditions.HasFromSource(srd521.ConditionFrightened, "srd-5.2.1:content/spells/fear") || len(f.encounter().Afflictions) != 0 {
+		t.Fatalf("after damage: %+v afflictions %+v", after.Conditions, f.encounter().Afflictions)
+	}
+}
+
+// #879: an Oath of Devotion Paladin of level 7 or more is immune to Charmed
+// while not Incapacitated; an instance it already holds has no effect and is
+// kept.
+func TestIntegrationAuraOfDevotionSuppressesAndRefusesCharmed(t *testing.T) {
+	charm := srd521.ConditionInstance{ID: "charm", Condition: srd521.ConditionCharmed, Source: "srd-5.2.1:content/spells/charm-person", Creator: "00000000-0000-4000-8000-000000000001"}
+	apply := func(f *featureTable, instance srd521.ConditionInstance) *srd521.ConditionInstanceReceipt {
+		var receipt *srd521.ConditionInstanceReceipt
+		f.trusted(func(tx pgx.Tx, encounter *combat.Encounter) error {
+			var err error
+			receipt, err = engine.ApplyConditionInstance(t.Context(), tx, f.campaign, f.actor, encounter, instance, f.faces)
+			return err
+		})
+		return receipt
+	}
+	held := `{"instances":[{"id":"c1","condition":"charmed","source":"srd-5.2.1:content/spells/charm-person","creator":"00000000-0000-4000-8000-000000000001"}]}`
+	f := newResourceTable(t, "paladin", 7, 10)
+	f.spend(map[string]any{"subclass": srd521.OathOfDevotion})
+	f.conditions(held)
+	f.openFoe()
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	if !f.playerActor().Devotion || !f.playerActor().Conditions.Has(srd521.ConditionCharmed) {
+		t.Fatalf("actor: %+v", f.playerActor())
+	}
+	if r := apply(f, srd521.ConditionInstance{ID: "charm2", Condition: srd521.ConditionCharmed, Source: charm.Source, Creator: charm.Creator}); r.Applied {
+		t.Fatalf("a Paladin in its aura was Charmed: %+v", r)
+	}
+	if r := apply(f, srd521.ConditionInstance{ID: "poison", Condition: srd521.ConditionPoisoned, Source: "srd-5.2.1:content/spells/ray-of-sickness"}); !r.Applied {
+		t.Fatalf("Poisoned refused: %+v", r)
+	}
+	// Leaving the aura (here: becoming Incapacitated) lets the original instance act again.
+	f.trusted(func(_ pgx.Tx, e *combat.Encounter) error {
+		e.Actors[0].Conditions.Incapacitated = true
+		return nil
+	})
+	if r := apply(f, srd521.ConditionInstance{ID: "charm3", Condition: srd521.ConditionCharmed, Source: charm.Source, Creator: charm.Creator}); !r.Applied {
+		t.Fatalf("an Incapacitated Paladin's aura was active: %+v", r)
+	}
+
+	// Level 6 and another oath get nothing.
+	for name, build := range map[string]*featureTable{"level 6": newResourceTable(t, "paladin", 6, 10), "no oath": newResourceTable(t, "paladin", 7, 10)} {
+		if name == "level 6" {
+			build.spend(map[string]any{"subclass": srd521.OathOfDevotion})
+		}
+		build.openFoe()
+		build.act(combat.EncounterStart, "", build.target, 18, 1)
+		if build.playerActor().Devotion {
+			t.Errorf("%s has Aura of Devotion", name)
+		}
+	}
 }
