@@ -68,3 +68,61 @@ func TestEndHideKeepsOtherInvisibleSources(t *testing.T) {
 		t.Fatal("Hide ended another source's Invisible")
 	}
 }
+
+// #1130: a Thief's Stealth Attack holds Hide through the attack; the end of the
+// turn keeps it only behind Three-Quarters or Total Cover.
+func TestStealthAttackHoldsHideUntilTheTurnEnds(t *testing.T) {
+	for _, tc := range []struct {
+		cover string
+		kept  bool
+	}{{"three-quarters", true}, {"total", true}, {"half", false}, {"none", false}} {
+		e := hideEncounter(t, "three-quarters", false)
+		if !e.Active().Player || !e.StartHide(15) {
+			t.Fatalf("%s: setup", tc.cover)
+		}
+		if !e.HoldHide() || !e.player().Hidden.StealthAttack {
+			t.Fatalf("%s: no hold", tc.cover)
+		}
+		// Held, Hide is still there for the rest of the turn.
+		if !e.player().Conditions.HasFromSource(srd521.ConditionInvisible, srd521.HideSource) {
+			t.Fatalf("%s: the hold dropped Invisible", tc.cover)
+		}
+		e.Space.Cover = tc.cover
+		e.Advance()
+		held := e.player().Hidden != nil && e.player().Conditions.HasFromSource(srd521.ConditionInvisible, srd521.HideSource)
+		if held != tc.kept || (held && e.player().Hidden.StealthAttack) {
+			t.Errorf("%s: kept=%v, want %v (%+v)", tc.cover, held, tc.kept, e.player().Hidden)
+		}
+	}
+	// An unknown scene keeps nothing.
+	e := hideEncounter(t, "three-quarters", false)
+	e.StartHide(15)
+	e.HoldHide()
+	e.Space = nil
+	e.Advance()
+	if e.player().Hidden != nil {
+		t.Error("an unknown scene kept Hide")
+	}
+	// Without Hide there is nothing to hold or release, and a hold with no
+	// Sneak Attack damage ends Hide after all.
+	e = hideEncounter(t, "total", false)
+	if e.HoldHide() || e.ReleaseHold() {
+		t.Error("held a Hide that is not there")
+	}
+	e.StartHide(15)
+	if e.ReleaseHold() || e.player().Hidden == nil {
+		t.Error("released a hold that was never made")
+	}
+	e.HoldHide()
+	if !e.ReleaseHold() || e.player().Hidden != nil || e.player().Conditions.Has(srd521.ConditionInvisible) {
+		t.Error("the release did not end Hide")
+	}
+	// A hold passes an ordinary attack's end event too: the next attack roll
+	// that is not a Stealth Attack ends Hide and the hold with it.
+	e = hideEncounter(t, "total", false)
+	e.StartHide(15)
+	e.HoldHide()
+	if !e.EndHide(srd521.HideEndAttack) || e.player().Hidden != nil {
+		t.Error("a later attack roll did not end the held Hide")
+	}
+}

@@ -878,6 +878,31 @@ it('offers every equipped weapon with Divine Strike and Cunning Strike choices',
   expect(previewCharacterAction).toHaveBeenLastCalledWith('c', { actor_id: 'hero', kind: 'martial-attack', entry_id: 'mace+divine-radiant' });
 });
 
+// A Thief's Supreme Sneak adds the Stealth Attack choice; a Rogue without it has none.
+it('offers Stealth Attack to a Thief with Supreme Sneak only', async () => {
+  const thief = {
+    ...sheet, scope: 'rogue-9-features-isolated-fixture',
+    capabilities: ['cunning-strike', 'supreme-sneak'].map(id => ({ id, label: id, source_id: 's', playable: true })),
+  } as unknown as CharacterSheetProjection;
+  vi.mocked(getCampaignCharacterInventory).mockResolvedValueOnce([
+    { id: 'dagger', campaign_id: 'c', name: 'Dagger', description: '', rarity: 'common', item_type: 'weapon', properties: { srd521_id: 'dagger' }, equipped: true, quantity: 1 },
+  ]);
+  const { unmount } = render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="c" actorId="hero" sheet={thief} /></QueryClientProvider>);
+  await screen.findByRole('option', { name: 'Dagger' });
+  const values = Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value);
+  expect(values).toContain('martial-attack:dagger+cunning-stealth-attack');
+  unmount();
+
+  const plain = { ...thief, capabilities: [{ id: 'cunning-strike', label: 'cunning-strike', source_id: 's', playable: true }] } as unknown as CharacterSheetProjection;
+  vi.mocked(getCampaignCharacterInventory).mockResolvedValueOnce([
+    { id: 'dagger', campaign_id: 'c', name: 'Dagger', description: '', rarity: 'common', item_type: 'weapon', properties: { srd521_id: 'dagger' }, equipped: true, quantity: 1 },
+  ]);
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="c" actorId="hero" sheet={plain} /></QueryClientProvider>);
+  await screen.findByRole('option', { name: 'Dagger' });
+  const without = Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value);
+  expect(without.some(value => value.includes('stealth-attack'))).toBe(false);
+});
+
 // Improved Cunning Strike offers pairs, Devious Strikes the three more effects,
 // and a Ranger that can cast Shillelagh the Force choice on a Club.
 it('offers Cunning Strike pairs, Devious Strikes effects and Shillelagh Force', async () => {

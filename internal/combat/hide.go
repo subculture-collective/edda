@@ -10,6 +10,9 @@ import (
 // on the actor.
 type HideState struct {
 	DiscoveryDC int `json:"discovery_dc"`
+	// StealthAttack says the Thief's Stealth Attack (Supreme Sneak) held Hide
+	// through an attack; the end of that turn decides whether it lasts.
+	StealthAttack bool `json:"stealth_attack,omitempty"`
 }
 
 // HideReason says why the player can't Hide now, or "". It reads the declared
@@ -53,4 +56,46 @@ func (e *Encounter) EndHide(reason string) bool {
 	p.Conditions, _ = p.Conditions.Without(func(i srd521.ConditionInstance) bool { return i.Source == srd521.HideSource })
 	p.Hidden = nil
 	return true
+}
+
+// HoldHide lets a Stealth Attack's roll leave Hide in place until the end of
+// the player's turn, and reports whether the player was hidden. Hide still ends
+// for its other reasons in the meantime.
+func (e *Encounter) HoldHide() bool {
+	p := e.player()
+	if p.Hidden == nil {
+		return false
+	}
+	p.Hidden.StealthAttack = true
+	return true
+}
+
+// ReleaseHold ends the hold a Stealth Attack put on Hide, and with it Hide, for
+// an attack that dealt no Sneak Attack damage for the option to ride on.
+func (e *Encounter) ReleaseHold() bool {
+	p := e.player()
+	if p.Hidden == nil || !p.Hidden.StealthAttack {
+		return false
+	}
+	return e.EndHide(srd521.HideEndAttack)
+}
+
+// settleStealthAttack decides, as the player's turn ends, whether a Stealth
+// Attack's hold keeps Hide: only if Hide's own Invisible condition is there and
+// the player ends the turn behind Three-Quarters or Total Cover. An unknown
+// scene keeps nothing.
+func (e *Encounter) settleStealthAttack() {
+	p := e.player()
+	if !e.Active().Player || p.Hidden == nil || !p.Hidden.StealthAttack {
+		return
+	}
+	cover := ""
+	if e.Space != nil {
+		cover = e.Space.Cover
+	}
+	if srd521.StealthAttackKeepsHide(p.Conditions, cover) {
+		p.Hidden.StealthAttack = false
+		return
+	}
+	e.EndHide(srd521.HideEndAttack)
 }

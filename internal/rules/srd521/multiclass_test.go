@@ -22,7 +22,7 @@ func multiclassBuild(enter string, classes ...ClassLevel) Build {
 	if enter == "bard" {
 		b.Multiclass.Enter.Skill, b.Multiclass.Enter.Instrument = "perception", "lute"
 	}
-	if enter == "ranger" {
+	if enter == "ranger" || enter == "rogue" {
 		b.Multiclass.Enter.Skill = "perception"
 	}
 	return b
@@ -84,6 +84,8 @@ func TestMulticlassEntry(t *testing.T) {
 		{"fighter-sorcerer", "sorcerer", "fixed", ClassLevel{"fighter", 4}, 36, 0, 6, map[int]int{10: 4, 6: 1}, nil, []int{2}, "none"},
 		{"fighter-ranger", "ranger", "fixed", ClassLevel{"fighter", 4}, 36, 0, 8, map[int]int{10: 5}, nil, []int{2}, "martial-weapons, perception skill, light-armor, medium-armor, shields"},
 		{"cleric-ranger", "ranger", "roll", ClassLevel{"cleric", 3}, 24, 4, 7, map[int]int{8: 3, 10: 1}, []int{4, 2}, []int{4, 3}, "martial-weapons, perception skill, light-armor, medium-armor, shields"},
+		{"fighter-rogue", "rogue", "fixed", ClassLevel{"fighter", 4}, 36, 0, 7, map[int]int{10: 4, 8: 1}, nil, nil, "perception skill, thieves-tools, light-armor"},
+		{"fighter-rogue-roll", "rogue", "roll", ClassLevel{"fighter", 4}, 36, 0, 3, map[int]int{10: 4, 8: 1}, nil, nil, "perception skill, thieves-tools, light-armor"},
 		{"fighter-paladin", "paladin", "fixed", ClassLevel{"fighter", 4}, 36, 0, 8, map[int]int{10: 5}, nil, []int{2}, "martial-weapons, light-armor, medium-armor, shields"},
 		{"cleric-paladin", "paladin", "roll", ClassLevel{"cleric", 3}, 24, 4, 7, map[int]int{8: 3, 10: 1}, []int{4, 2}, []int{4, 3}, "martial-weapons, light-armor, medium-armor, shields"},
 		{"paladin-fighter", "fighter", "fixed", ClassLevel{"paladin", 4}, 36, 0, 8, map[int]int{10: 5}, []int{3}, []int{3}, "martial-weapons, light-armor, medium-armor, shields"},
@@ -375,6 +377,13 @@ func TestMulticlassEntryRejections(t *testing.T) {
 		{"ranger instrument", "ranger", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.Instrument = "lute" }, false},
 		{"ranger DEX 12", "ranger", ClassLevel{"fighter", 4}, low("dexterity", 12), true},
 		{"ranger WIS 12", "ranger", ClassLevel{"fighter", 4}, low("wisdom", 12), true},
+		{"rogue skill already held", "rogue", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.Skill = "athletics" }, false},
+		{"rogue skill off the list", "rogue", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.Skill = "survival" }, false},
+		{"rogue without a skill", "rogue", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.Skill = "" }, false},
+		{"rogue instrument", "rogue", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.Instrument = "lute" }, false},
+		{"rogue DEX 12", "rogue", ClassLevel{"fighter", 4}, func(b *Build) { b.Abilities["strength"], b.Abilities["dexterity"] = 14, 12 }, true},
+		{"current rogue DEX 12", "fighter", ClassLevel{"rogue", 4}, func(b *Build) { b.Abilities["dexterity"] = 12 }, true},
+		{"fighter STR 12 DEX 12 entering rogue", "rogue", ClassLevel{"fighter", 4}, func(b *Build) { b.Abilities["strength"], b.Abilities["dexterity"] = 12, 12 }, true},
 		{"non-bard skill", "monk", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.Skill = "stealth" }, false},
 		{"not entitled", "monk", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Entitled = false }, false},
 		{"wrong profile", "monk", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Profile = "class-features-isolated-v1" }, false},
@@ -394,7 +403,7 @@ func TestMulticlassEntryRejections(t *testing.T) {
 			if tc.change != nil {
 				tc.change(&b)
 			}
-			hp := map[string]int{"fighter": 36, "barbarian": 41, "druid": 26, "paladin": 36, "wizard": 26}[tc.first.Class]
+			hp := map[string]int{"fighter": 36, "barbarian": 41, "druid": 26, "paladin": 36, "wizard": 26, "rogue": 31}[tc.first.Class]
 			if tc.first.Class == "druid" {
 				hp = 8 + 2 + 7
 				b.HitDice = 2
@@ -433,7 +442,7 @@ func TestMulticlassRejectsForgedLevels(t *testing.T) {
 		"sum":      {{"fighter", 4}, {"monk", 2}},
 		"repeated": {{"fighter", 2}, {"fighter", 3}},
 		"zero":     {{"fighter", 5}, {"monk", 0}},
-		"unknown":  {{"fighter", 4}, {"rogue", 1}},
+		"unknown":  {{"fighter", 4}, {"warlock", 1}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			b := multiclassBuild("cleric", classes...)

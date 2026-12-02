@@ -73,7 +73,13 @@ type draconicFeature struct {
 }
 
 var draconicFeatures = sync.OnceValues(func() ([]draconicFeature, error) {
-	catalogue, err := DecodeCharacterCatalogue(strings.NewReader(string(draconicCatalogueJSON)))
+	return catalogueClassLevelFeatures(draconicCatalogueJSON, "srd-5.2.1:character/feature/sorcerer/draconic-sorcery/")
+})
+
+// catalogueClassLevelFeatures lists the features of one subclass catalogue, in
+// catalogue order, with the class-level predicates their prerequisites state.
+func catalogueClassLevelFeatures(raw []byte, base string) ([]draconicFeature, error) {
+	catalogue, err := DecodeCharacterCatalogue(strings.NewReader(string(raw)))
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +87,6 @@ var draconicFeatures = sync.OnceValues(func() ([]draconicFeature, error) {
 	for _, r := range catalogue.Records {
 		byID[r.ID] = r
 	}
-	const base = "srd-5.2.1:character/feature/sorcerer/draconic-sorcery/"
 	var out []draconicFeature
 	for _, r := range catalogue.Records {
 		id, isFeature := strings.CutPrefix(r.ID, base)
@@ -97,12 +102,12 @@ var draconicFeatures = sync.OnceValues(func() ([]draconicFeature, error) {
 			}
 		}
 		if len(feature.requires) == 0 {
-			return nil, fmt.Errorf("Draconic feature %s has no class-level predicate", id)
+			return nil, fmt.Errorf("subclass feature %s has no class-level predicate", id)
 		}
 		out = append(out, feature)
 	}
 	return out, nil
-})
+}
 
 // DraconicGrants returns the Draconic Sorcery features the standing reaches,
 // by running the catalogue's class-level predicates. A standing that is not a

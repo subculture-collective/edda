@@ -211,6 +211,8 @@ func TestIntegrationClassFixtureAdvancement(t *testing.T) {
 		{"bard", "roll", 9, []int{1}, 3},
 		{"fighter", "fixed", 4, nil, 8},
 		{"monk", "roll", 4, []int{3}, 5},
+		{"rogue", "fixed", 3, nil, 7},
+		{"rogue", "roll", 1, []int{6}, 8},
 	} {
 		t.Run(tc.class, func(t *testing.T) {
 			class := tc.class
@@ -270,12 +272,16 @@ func TestIntegrationMulticlassEntry(t *testing.T) {
 		{"fighter", "bard", "roll", 2, 20, []int{3}, 5, "perception skill, lute"},
 		{"fighter", "sorcerer", "fixed", 4, 36, nil, 6, "none"},
 		{"fighter", "wizard", "fixed", 4, 36, nil, 6, "none"},
+		{"fighter", "rogue", "fixed", 4, 36, nil, 7, "perception skill, thieves-tools, light-armor"},
 	} {
 		t.Run(tc.first+"-"+tc.enter, func(t *testing.T) {
 			f := newResourceTable(t, "fighter", 1, 13)
 			enter := map[string]any{"class": tc.enter}
 			if tc.enter == "bard" {
 				enter["skill"], enter["instrument"] = "perception", "lute"
+			}
+			if tc.enter == "rogue" {
+				enter["skill"] = "perception"
 			}
 			stats, err := json.Marshal(map[string]any{"srd521": map[string]any{
 				"class": tc.first, "fighting_style": "", "skills": []string{"athletics", "insight"}, "armor": "none", "shield": false, "second_wind": 0, "hit_dice": tc.level,

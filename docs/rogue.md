@@ -1,4 +1,4 @@
-# Rogue fixture (#1099, #1101, #1104, #1109, #1111, #1112, #1113, #1114, #1115, #1116, #1117, #1118, #1119, #1120, #1121, #1122, #1123, #1125)
+# Rogue fixture (#1098, #1099, #1100, #1101, #1102, #1103, #1104, #1105, #1106, #1109, #1111, #1112, #1113, #1114, #1115, #1116, #1117, #1118, #1119, #1120, #1121, #1122, #1123, #1125)
 
 Part of #2158. The Rogue runs on the isolated
 [class feature fixtures](class-features.md): an entitled Rogue of any level
@@ -25,6 +25,38 @@ Intelligence. The one saved counter is `luck_spent` (Stroke of Luck, level 20).
   and 8 GP; package B is 100 GP. The level 1 Rogue
   [creation choice fixture](creation-choices.md) takes one once. It grants items
   only.
+
+## Hit Points, skills, multiclass entry and choices
+
+- **Hit Points (#1098).** The Rogue advances through the shared
+  [level advancement](character-advancement.md#rogue-1098): d8 and fixed 5.
+- **Skills (#1100).** `PreviewClassOrigin` takes exactly four distinct skills
+  from the ten above. Three, five, a repeat, Survival, Arcana and a skill the
+  background or species already gave are refused.
+- **Multiclass entry (#1102).** The isolated multiclass fixture admits the Rogue
+  with Dexterity 13 (and every current class's own minimum), a d8 or 5, one
+  new Rogue class skill the entry names, Thieves' Tools and Light armor. It
+  grants no saving throws, weapons, starting equipment or second skill pick.
+- **Expertise (#1103).** `ChooseRogueExpertise` records two proficient skills at
+  level 1 and two more from level 6 in the build's `expertise`. A tool, an
+  unproficient skill, a repeat, a second pair before level 6 and a third pair
+  are refused; the saved count must fit the level. Each doubles the Proficiency
+  Bonus once (+4 at PB 2, +6 at PB 3). Sleight of Hand and Stealth are the
+  source's suggestion, not a requirement.
+- **Languages (#1105).** `ChooseRogueLanguage` records one language from the
+  standard or rare table in `features.language`. The Rogue always has Thieves'
+  Cant; Common, Thieves' Cant, a language the character already knows and a
+  second extra language are refused. `RogueLanguages` returns both with the
+  class as their source. The sheet has no language list yet, so nothing else
+  reads it.
+- **Weapon Mastery (#1106).** The sheet lists `weapon-mastery`.
+  `ValidateRogueMastery` checks two different weapons by their Weapons table
+  name, each one the Rogue is proficient with and whose mastery property Edda
+  plays; the shared `WeaponMastery` lookup then applies that property from the
+  table. `ReplaceRogueMastery` swaps one weapon only when a Long Rest has
+  finished. No Long Rest or creation choice writes the record yet: the
+  choices live where the other classes keep them
+  (`stats.srd521_creation.weapon_mastery`).
 
 ## Features
 
@@ -100,16 +132,17 @@ the modifiers meets the DC. A Short or Long Rest gives the use back.
 - Reliable Talent applies to skill checks only; Edda rolls no tool checks.
 - Stroke of Luck applies only to the declared saving throw, not to ability
   checks or attack rolls.
-- Object checks (#1138), Utilize (#1139), magic items and attunement
-  (#1140–#1148), Weapon Mastery, Expertise, the Thief and every
-  other Rogue feature.
+- The Thief is in [Thief](thief.md). Ability Score Improvement (#1110) and the
+  level 19 Epic Boon (#1124) wait on the feat effects (#390, #395–#401). The
+  Rogue level rows (#1149–#1168) wait for this work to be ticked, and the Light
+  scroll (#1134) waits for the Light spell.
 - A dazed Bandit out of reach moves rather than shoots (see [turn
   effects](turn-effects.md#cunning-strike-on-an-npc-turn)).
 
 ## Controls
 
 - **Web.** The action menu lists each equipped weapon, with the Cunning Strike
-  effects (and pairs, from level 11) its features allow, Cunning Action's Dash, Disengage and Hide, Steady Aim, the Uncanny
+  effects (and pairs, from level 11) its features allow (a Thief's [Stealth Attack](thief.md#supreme-sneak-1130) too), Cunning Action's Dash, Disengage and Hide, Steady Aim, the Uncanny
   Dodge reaction and the Stroke of Luck saving throw entry.
 - **TUI.** The Character tab lists each feature and where it is played.
 

@@ -3,6 +3,7 @@
 package handlers_test
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -385,4 +386,84 @@ func TestIntegrationRogueDeviousStrikesNeedLevel14(t *testing.T) {
 	tenRapier := g.equip("rapier", "Rapier")
 	g.act(combat.EncounterStart, "", g.target, 18, 1)
 	g.refused(attackIntent(tenRapier, "cunning-trip", "cunning-withdraw"), "Improved Cunning Strike")
+}
+
+// wolfSpace declares the Wolf's distance, line of sight and cover to the
+// Rogue, keeping its stat-block profile.
+func (f *featureTable) wolfSpace(distance int, sight bool, cover string) {
+	f.t.Helper()
+	_, version, err := srd521.BeastRecord("wolf-v1")
+	f.must(err)
+	f.exec(`UPDATE npcs SET properties=$2 WHERE id=$1`, f.target, fmt.Sprintf(`{"srd521_target":{"profile":"wolf-v1","actor_id":"%s","distance_feet":%d,"line_of_sight":%t,"cover":"%s","pack_ally":{"present":false},"beast":{"version":"%s","action_id":"bite","target_size":"medium"}}}`, f.actor, distance, sight, cover, version))
+}
+
+// A Thief's Stealth Attack (Supreme Sneak, level 9): the Dagger attack from
+// Hide keeps the Invisible condition for the rest of the turn, and the end of
+// the turn keeps it only behind Three-Quarters or Total Cover.
+func TestIntegrationThiefStealthAttackHoldsHideThroughTheTurn(t *testing.T) {
+	for _, tc := range []struct {
+		cover string
+		kept  bool
+	}{{"three-quarters", true}, {"half", false}} {
+		t.Run(tc.cover, func(t *testing.T) {
+			f, dagger := newRogueTable(t, 9)
+			f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,subclass}','"thief"') WHERE id=$1`, f.actor)
+			stealth := game.ActionIntent{Kind: srd521.MartialAttack, EntryID: dagger.String() + "+cunning-stealth-attack"}
+			f.act(combat.EncounterStart, "", f.target, 18, 1)
+
+			// Cunning Action: Hide behind Three-Quarters Cover, out of sight.
+			f.wolfSpace(10, false, "three-quarters")
+			f.act(combat.EncounterHide, combat.CunningActionEntry, uuid.Nil, 13)
+			if f.playerActor().Hidden == nil {
+				t.Fatal("the Rogue did not hide")
+			}
+			// The preview is inert, names the 1d6 and what survives.
+			f.wolfSpace(5, true, "three-quarters")
+			before := campaignSnapshot(t, f.campaign)
+			p := f.previewIntent(stealth)
+			options := strings.Join(p.Options, " ")
+			if !p.Available || !strings.Contains(options, "Stealth Attack (1d6") || !strings.Contains(options, "4d6") || campaignSnapshot(t, f.campaign) != before {
+				t.Fatalf("preview: %+v", p)
+			}
+			request := f.request(p, f.target)
+			// d20s 15 and 3 (hidden: Advantage), d4 2, then 4d6 of 3, 4, 5 and 6.
+			faces := []int{15, 3, 2, 3, 4, 5, 6}
+			f.rollsBack(request, faces, actionStages[1:]...)
+			request, result := f.races(request, faces...)
+			f.replays(request, result)
+			hit := receiptAs[srd521.AttackReceipt](t, result)
+			if hit.SneakAttack == nil || len(hit.SneakAttack.Dice) != 4 || hit.CunningStrike == nil || hit.CunningStrike.Forgone != 1 || len(hit.CunningStrike.Effects) != 1 || !hit.CunningStrike.Effects[0].Applied || !strings.Contains(result.Narrative, "stay hidden") {
+				t.Fatalf("attack: %+v %s", hit, result.Narrative)
+			}
+			player := f.playerActor()
+			if player.Hidden == nil || !player.Hidden.StealthAttack || !player.Conditions.HasFromSource(srd521.ConditionInvisible, srd521.HideSource) {
+				t.Fatalf("Hide did not survive the attack roll: %+v", player)
+			}
+
+			// The turn ends in the declared cover.
+			f.wolfSpace(10, false, tc.cover)
+			f.endTurn()
+			player = f.playerActor()
+			if kept := player.Hidden != nil && player.Conditions.HasFromSource(srd521.ConditionInvisible, srd521.HideSource); kept != tc.kept || (player.Hidden != nil && player.Hidden.StealthAttack) {
+				t.Fatalf("cover %s: kept=%v hidden=%+v", tc.cover, kept, player.Hidden)
+			}
+		})
+	}
+
+	// Without Supreme Sneak the option is refused, and with no Sneak Attack
+	// damage (no Advantage) the attack roll ends Hide as usual.
+	f, dagger := newRogueTable(t, 9)
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	f.refused(game.ActionIntent{Kind: srd521.MartialAttack, EntryID: dagger.String() + "+cunning-stealth-attack"}, "Supreme Sneak")
+	g, dagger := newRogueTable(t, 9)
+	g.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,subclass}','"thief"') WHERE id=$1`, g.actor)
+	g.act(combat.EncounterStart, "", g.target, 18, 1)
+	g.wolfSpace(10, false, "three-quarters")
+	g.act(combat.EncounterHide, combat.CunningActionEntry, uuid.Nil, 13)
+	// A Dagger throw's counterpart: a miss deals no Sneak Attack damage.
+	g.wolfSpace(5, true, "three-quarters")
+	g.act(srd521.MartialAttack, dagger.String()+"+cunning-stealth-attack", g.target, 2, 1)
+	if player := g.playerActor(); player.Hidden != nil || player.Conditions.Has(srd521.ConditionInvisible) {
+		t.Fatalf("a missed Stealth Attack kept Hide: %+v", player)
+	}
 }

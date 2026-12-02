@@ -47,9 +47,11 @@ type FeatureFixture struct {
 	// LastLongRest is the campaign second the last completed Long Rest
 	// finished.
 	LastLongRest *int `json:"last_long_rest,omitempty"`
+	// Language is the language a Rogue knows besides Thieves’ Cant (rogue_choices.go).
+	Language string `json:"language,omitempty"`
 	// Subclass is the Barbarian's Path of the Berserker, the Bard's College of
 	// Lore, the Sorcerer's Draconic Sorcery, the Wizard's Evoker, the Ranger's
-	// Hunter or the Druid's Circle of the Land, chosen at level 3 or later, or
+	// Hunter, the Druid's Circle of the Land or the Rogue's Thief, chosen at level 3 or later, or
 	// "".
 	Subclass string `json:"subclass,omitempty"`
 	// The spent counters of the Fighter, Bard, Cleric and Druid fixtures
@@ -347,12 +349,12 @@ func (f *FeatureFixture) clone() FeatureFixture {
 
 // capacityOnlyFeatures are capability rows whose capacity and recovery are
 // playable but whose activation is not yet.
-var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureRangerSpellcasting: true, FeaturePaladinSpellcasting: true, FeatureDruidSpellcasting: true, FeatureClericSpellcasting: true, FeatureBardSpellcasting: true, FeatureMagicalSecrets: true, FeatureWordsOfCreation: true, FeatureCountercharm: true, FeaturePactMagic: true, FeatureEldritchInvocations: true, FeatureMysticArcanum: true, FeatureDeftExplorer: true, FeatureRangerExpertise: true, FeatureRoving: true}
+var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureRangerSpellcasting: true, FeaturePaladinSpellcasting: true, FeatureDruidSpellcasting: true, FeatureClericSpellcasting: true, FeatureBardSpellcasting: true, FeatureMagicalSecrets: true, FeatureWordsOfCreation: true, FeatureCountercharm: true, FeaturePactMagic: true, FeatureEldritchInvocations: true, FeatureMysticArcanum: true, FeatureDeftExplorer: true, FeatureRangerExpertise: true, FeatureRoving: true, FeatureRogueExpertise: true, FeatureThievesCant: true}
 
 // advancesAsFeatureFixture reports a class whose feature fixture may carry one
 // saved advancement (advancement.go).
 func advancesAsFeatureFixture(class string) bool {
-	return class == "fighter" || class == "bard" || class == "cleric" || class == "druid" || class == "paladin" || class == "warlock"
+	return class == "fighter" || class == "bard" || class == "cleric" || class == "druid" || class == "paladin" || class == "warlock" || class == "rogue"
 }
 
 // IsClassFeatureFixture reports a sheet projected from one of these fixtures.
@@ -371,7 +373,7 @@ func HasFeature(sheet *CharacterSheet, id string) bool {
 func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	f := b.Features
 	table, supported := featureFixtureLevels[b.Class][level]
-	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || (f.Subclass != "" && !((b.Class == "barbarian" && f.Subclass == Berserker) || (b.Class == "bard" && f.Subclass == CollegeOfLore) || (b.Class == "sorcerer" && f.Subclass == DraconicSorcery) || (b.Class == "wizard" && f.Subclass == Evoker) || (b.Class == "ranger" && f.Subclass == Hunter) || (b.Class == "druid" && f.Subclass == CircleOfTheLand) || (b.Class == "warlock" && f.Subclass == FiendPatron) || IsChannelSubclass(b.Class, f.Subclass)) || (f.Subclass != "" && level < subclassLevel)) || (b.Class != "barbarian" && b.Class != "warlock" && (f.ArmorClass < 10 || f.ArmorClass > 30)) || (b.Casting != nil && !isClassCaster(b)) || b.Wizard != nil || (b.Advancement != nil && !advancesAsFeatureFixture(b.Class)) || b.FightingStyle != "" || b.Armor != "none" || (b.Shield && b.Class != "barbarian") || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || (b.Class != "wizard" && b.Class != "ranger" && b.Class != "bard" && len(b.Expertise) != 0) {
+	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || (f.Subclass != "" && !((b.Class == "barbarian" && f.Subclass == Berserker) || (b.Class == "bard" && f.Subclass == CollegeOfLore) || (b.Class == "sorcerer" && f.Subclass == DraconicSorcery) || (b.Class == "wizard" && f.Subclass == Evoker) || (b.Class == "ranger" && f.Subclass == Hunter) || (b.Class == "druid" && f.Subclass == CircleOfTheLand) || (b.Class == "warlock" && f.Subclass == FiendPatron) || (b.Class == "rogue" && f.Subclass == Thief) || IsChannelSubclass(b.Class, f.Subclass)) || (f.Subclass != "" && level < subclassLevel)) || (b.Class != "barbarian" && b.Class != "warlock" && (f.ArmorClass < 10 || f.ArmorClass > 30)) || (b.Casting != nil && !isClassCaster(b)) || b.Wizard != nil || (b.Advancement != nil && !advancesAsFeatureFixture(b.Class)) || b.FightingStyle != "" || b.Armor != "none" || (b.Shield && b.Class != "barbarian") || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || (b.Class != "wizard" && b.Class != "ranger" && b.Class != "bard" && b.Class != "rogue" && len(b.Expertise) != 0) {
 		return nil, fmt.Errorf("supported class feature projection: the entitled isolated class feature fixture only")
 	}
 	if (b.Class == "wizard") != (f.Spellbook != nil) || (b.Class != "sorcerer" && !sorcererFieldsEmpty(f)) {
@@ -410,6 +412,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		}
 	}
 	if err := validateBardSkills(level, b); err != nil {
+		return nil, err
+	}
+	if err := validateRogueFields(level, b); err != nil {
 		return nil, err
 	}
 	if err := validateHolyNimbus(b.Class, level, f); err != nil {
@@ -478,6 +483,10 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		sheet.Speed = rangerSpeed(level, hp)
 		sheet.ClimbSpeed, sheet.SwimSpeed = sheet.Speed.Value, sheet.Speed.Value
 	}
+	if b.Class == "rogue" && f.Subclass == Thief && level >= SecondStoryWorkLevel {
+		sheet.Speed = thiefSpeed(hp)
+		sheet.ClimbSpeed = sheet.Speed.Value
+	}
 	sheet.Resources = []Resource{{"hit-dice", fmt.Sprintf("Hit Dice (d%d)", table.hitDie), b.HitDice, level, prefix + "character/hit-dice"}}
 	sheet.RageDamage = rageDamage[b.Class][level]
 	if rages > 0 {
@@ -509,7 +518,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 			sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureMagicalDiscoveries, "Magical Discoveries (two always-prepared Cleric, Druid or Wizard spells; casting is not playable)", magicalDiscoveriesSource, false})
 		}
 	}
-	if subclass, ok := classSubclass(b.Class); ok && f.Subclass == subclass.ID && (b.Class == "sorcerer" || b.Class == "wizard" || b.Class == "ranger" || b.Class == "druid") {
+	if subclass, ok := classSubclass(b.Class); ok && f.Subclass == subclass.ID && (b.Class == "sorcerer" || b.Class == "wizard" || b.Class == "ranger" || b.Class == "druid" || b.Class == "rogue") {
 		// The subclass and its features at the class's own level. The
 		// Draconic features come from running the catalogue's predicates.
 		sheet.Capabilities = append(sheet.Capabilities, Capability{subclass.ID, subclass.Name, subclass.SourceID(), false})
@@ -526,10 +535,16 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 				return nil, fmt.Errorf("a Hunter needs Ranger level %d", subclassLevel)
 			}
 		}
+		if b.Class == "rogue" {
+			var err error
+			if granted, err = ThiefGrants(ClassStanding{Class: b.Class, Level: level}, f.Subclass); err != nil {
+				return nil, err
+			}
+		}
 		for _, feature := range granted {
-			// Dragon Wings has an encounter action; the other subclass features
-			// have no activation.
-			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, feature.Name, subclass.FeatureSourceID(feature.ID), b.Class == "sorcerer" && feature.ID == FeatureDragonWings})
+			// Dragon Wings has an encounter action, and Supreme Sneak a Cunning
+			// Strike option; the other subclass features have no activation.
+			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, feature.Name, subclass.FeatureSourceID(feature.ID), b.Class == "sorcerer" && feature.ID == FeatureDragonWings || b.Class == "rogue" && feature.ID == FeatureSupremeSneak})
 		}
 	}
 	projectChannelSubclass(sheet, b.Class, level, f)

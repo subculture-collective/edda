@@ -1,0 +1,360 @@
+package srd521
+
+import (
+	"slices"
+	"testing"
+)
+
+// #1098: the Rogue's own d8 or fixed 5 runs through the shared advancement
+// transaction. The first level takes 8 + Constitution; each later level takes
+// the roll or 5 + Constitution, never less than 1.
+func TestRogueFixtureAdvancesWithTheSharedD8Transition(t *testing.T) {
+	for _, tc := range []struct {
+		choice               string
+		die                  int
+		constitution, hpGain int
+	}{
+		{"fixed", 0, 14, 7},
+		{"roll", 6, 14, 8},
+		{"roll", 1, 4, 1},
+		{"fixed", 0, 4, 2},
+		{"fixed", 0, 2, 1},
+	} {
+		f := rogueBuild(t, 1)
+		f.build.Abilities["constitution"] = tc.constitution
+		mod := (tc.constitution - 10) / 2
+		if tc.constitution < 10 && (tc.constitution-10)%2 != 0 {
+			mod--
+		}
+		f.hp = max(1, 8+mod)
+		sheet := f.sheet()
+		if sheet.MaxHP.Value != max(1, 8+mod) {
+			t.Fatalf("first-level HP %d", sheet.MaxHP.Value)
+		}
+		sheet.Progression.CurrentXP = 300
+		receipt, err := Advance(&f.build, sheet, 1, tc.choice, fixedDice(tc.die-1))
+		if err != nil {
+			t.Fatalf("%+v: %v", tc, err)
+		}
+		if receipt.Class != "rogue" || receipt.HPGain != tc.hpGain || receipt.LevelAfter != 2 || receipt.Label() != "Rogue level 2" || f.build.HitDice != 2 || receipt.MaxHPAfter != receipt.MaxHPBefore+tc.hpGain {
+			t.Errorf("%+v: %+v", tc, receipt)
+		}
+		if tc.choice == "fixed" && receipt.Die != 5 || tc.choice == "roll" && receipt.Die != tc.die {
+			t.Errorf("%+v: die %d", tc, receipt.Die)
+		}
+	}
+	// A d10, a fixed 6, a rolled first-level 8 and a wrong level are refused.
+	for name, a := range map[string]Advancement{
+		"a d10":                 {Choice: "roll", Die: 10, HPGain: 12, Level: 2},
+		"a fixed 6":             {Choice: "fixed", Die: 6, HPGain: 8, Level: 2},
+		"the first-level 8":     {Choice: "fixed", Die: 8, HPGain: 10, Level: 2},
+		"a wrong level":         {Choice: "fixed", Die: 5, HPGain: 7, Level: 3},
+		"a reroll over the die": {Choice: "roll", Die: 9, HPGain: 11, Level: 2},
+	} {
+		g := rogueBuild(t, 2)
+		saved := a
+		g.build.Advancement = &saved
+		if _, err := g.project(); err == nil {
+			t.Errorf("%s: projected", name)
+		}
+	}
+	// A saved roll of 8 projects and counts once.
+	g := rogueBuild(t, 2)
+	g.build.Advancement = &Advancement{Choice: "roll", Die: 8, HPGain: 10, Level: 2}
+	g.hp = 8 + 2 + 10
+	if sheet, err := g.project(); err != nil || sheet.MaxHP.Value != 20 {
+		t.Errorf("%v %+v", err, sheet)
+	}
+	f := rogueBuild(t, 20)
+	if _, err := Advance(&f.build, f.sheet(), 20, "fixed", nil); err == nil {
+		t.Error("advanced past 20")
+	}
+	f = rogueBuild(t, 1)
+	sheet := f.sheet()
+	sheet.Progression.CurrentXP = 299
+	if _, err := Advance(&f.build, sheet, 1, "fixed", nil); err == nil {
+		t.Error("advanced without XP")
+	}
+	sheet.Progression.CurrentXP = 300
+	for _, choice := range []string{"", "d10", "max"} {
+		if _, err := Advance(&f.build, sheet, 1, choice, fixedDice(0)); err == nil {
+			t.Errorf("advanced with choice %q", choice)
+		}
+	}
+}
+
+// #1098: a Constitution modifier change is retroactive for every level and
+// does not heal.
+func TestRogueConstitutionChangeIsRetroactive(t *testing.T) {
+	f := rogueBuild(t, 8)
+	f.build.Abilities["constitution"] = 17
+	f.hp = 8 + 3 + 7*(5+3)
+	before := f.sheet()
+	f.build.Abilities["constitution"] = 18
+	// The stored maximum is stale until it is raised by 8, one for each level.
+	if _, err := f.project(); err == nil {
+		t.Fatal("a stale maximum projected")
+	}
+	f.hp = before.MaxHP.Value + 8
+	after, err := f.project()
+	if err != nil || after.MaxHP.Value != before.MaxHP.Value+8 {
+		t.Fatalf("%v %+v", err, after)
+	}
+	// Current Hit Points are stored, never healed by the projection: a
+	// character below the old maximum stays below the new one.
+	f.hp = 30
+	if _, err := Project(f.stats(nil), 8, 30, after.MaxHP.Value, f.xp); err != nil {
+		t.Fatalf("a wounded Rogue: %v", err)
+	}
+}
+
+// #1100: exactly four distinct class skills, none off the list.
+func TestRogueChoosesExactlyFourDistinctSkills(t *testing.T) {
+	o := ClassOrigin{Class: "rogue", Species: "human", Background: "sage", SpeciesSkill: "perception", ClassSkills: []string{"acrobatics", "athletics", "deception", "insight"}}
+	p, err := PreviewClassOrigin(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, skill := range o.ClassSkills {
+		if !slices.ContainsFunc(p.Skills, func(s SkillProvenance) bool { return s.Skill == skill && s.Source == SkillFromClass }) {
+			t.Errorf("%s missing: %+v", skill, p.Skills)
+		}
+	}
+	for name, skills := range map[string][]string{
+		"three":              {"acrobatics", "athletics", "deception"},
+		"five":               {"acrobatics", "athletics", "deception", "insight", "intimidation"},
+		"a repeat":           {"acrobatics", "acrobatics", "deception", "insight"},
+		"Survival":           {"acrobatics", "athletics", "deception", "survival"},
+		"Arcana":             {"acrobatics", "athletics", "deception", "arcana"},
+		"none":               {},
+		"the species' skill": {"acrobatics", "athletics", "deception", "perception"},
+	} {
+		bad := o
+		bad.ClassSkills = skills
+		if _, err := PreviewClassOrigin(bad); err == nil {
+			t.Errorf("%s accepted", name)
+		}
+	}
+}
+
+// #1103: Expertise doubles the Proficiency Bonus for two proficient skills
+// at level 1 and two more at level 6.
+func TestRogueExpertiseChoices(t *testing.T) {
+	f := rogueBuild(t, 1)
+	f.build.Skills = []string{"stealth", "athletics", "acrobatics", "sleight-of-hand", "deception"}
+	b := &f.build
+	for name, skills := range map[string][]string{
+		"one":                   {"stealth"},
+		"three":                 {"stealth", "athletics", "acrobatics"},
+		"a repeat":              {"stealth", "stealth"},
+		"a skill not held":      {"stealth", "persuasion"},
+		"Thieves’ Tools":        {"stealth", "thieves-tools"},
+		"an unknown skill name": {"stealth", "lockpicking"},
+	} {
+		if err := ChooseRogueExpertise(b, 1, skills); err == nil || len(b.Expertise) != 0 {
+			t.Errorf("%s accepted", name)
+		}
+	}
+	if err := ChooseRogueExpertise(b, 1, []string{"sleight-of-hand", "stealth"}); err != nil || !slices.Equal(b.Expertise, []string{"sleight-of-hand", "stealth"}) {
+		t.Fatalf("%v %v", err, b.Expertise)
+	}
+	// No second pair before level 6, none in a skill already doubled, and none
+	// after four.
+	if err := ChooseRogueExpertise(b, 5, []string{"athletics", "acrobatics"}); err == nil {
+		t.Error("a level 5 Rogue chose again")
+	}
+	if err := ChooseRogueExpertise(b, 6, []string{"stealth", "acrobatics"}); err == nil {
+		t.Error("doubled Stealth twice")
+	}
+	if err := ChooseRogueExpertise(b, 6, []string{"athletics", "acrobatics"}); err != nil || len(b.Expertise) != 4 {
+		t.Fatalf("%v %v", err, b.Expertise)
+	}
+	if err := ChooseRogueExpertise(b, 20, []string{"deception", "athletics"}); err == nil {
+		t.Error("a third selection accepted")
+	}
+	if err := ChooseRogueExpertise(&Build{Class: "fighter"}, 1, []string{"a", "b"}); err == nil {
+		t.Error("a Fighter chose Rogue Expertise")
+	}
+	if !slices.Equal(RogueExpertiseRecommended, []string{"sleight-of-hand", "stealth"}) {
+		t.Error("recommended skills")
+	}
+
+	// The sheet adds twice the Proficiency Bonus once: +4 at PB 2, +6 at PB 3.
+	for level, bonus := range map[int]int{1: 4, 4: 4, 5: 6, 8: 6} {
+		g := rogueBuild(t, level)
+		g.build.Expertise = []string{"stealth", "athletics"}
+		sheet := g.sheet()
+		if sheet.Skills["stealth"].Value != 3+bonus || sheet.Skills["athletics"].Value != 0+bonus || !hasTerm(sheet.Skills["stealth"], prefix+"character/expertise") {
+			t.Errorf("level %d: %+v", level, sheet.Skills["stealth"])
+		}
+	}
+	// The saved count must fit the level: 0 or 2 before level 6, 0, 2 or 4 after.
+	for name, tc := range map[string]struct {
+		level int
+		n     int
+		ok    bool
+	}{"two at 1": {1, 2, true}, "one at 1": {1, 1, false}, "three at 1": {1, 3, false}, "four at 5": {5, 4, false}, "four at 6": {6, 4, true}, "five at 20": {20, 5, false}} {
+		g := rogueBuild(t, tc.level)
+		g.build.Skills = []string{"stealth", "athletics", "acrobatics", "deception", "insight"}
+		g.build.Expertise = g.build.Skills[:tc.n]
+		if _, err := g.project(); (err == nil) != tc.ok {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	// A Fighter fixture still has no Expertise.
+	h := resourceBuild(t, "fighter", 1, 10)
+	h.build.Expertise = []string{"athletics"}
+	if _, err := h.project(); err == nil {
+		t.Error("a Fighter projected with Expertise")
+	}
+}
+
+// #1105: Thieves’ Cant and one more language from the standard or rare tables.
+func TestRogueLanguages(t *testing.T) {
+	f := rogueBuild(t, 1)
+	b := &f.build
+	known := []string{"Elvish", "Dwarvish"}
+	for name, language := range map[string]string{"unknown": "Klingon", "Thieves’ Cant": ThievesCant, "Common": "Common", "already known": "Elvish", "empty": ""} {
+		if _, err := ChooseRogueLanguage(b, 1, language, known); err == nil || b.Features.Language != "" {
+			t.Errorf("%s accepted", name)
+		}
+	}
+	grants, err := ChooseRogueLanguage(b, 1, "Common Sign Language", known)
+	if err != nil || !slices.Equal(grants, []LanguageProvenance{{ThievesCant, LanguageFromClass, thievesCantSource}, {"Common Sign Language", LanguageFromClass, languageTableSource}}) {
+		t.Fatalf("%v %+v", err, grants)
+	}
+	if _, err := ChooseRogueLanguage(b, 1, "Draconic", known); err == nil || b.Features.Language != "Common Sign Language" {
+		t.Error("a second extra language accepted")
+	}
+	// A rare language works, and the saved choice replays through the projection.
+	g := rogueBuild(t, 1)
+	if _, err := ChooseRogueLanguage(&g.build, 1, "Deep Speech", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.project(); err != nil {
+		t.Fatal(err)
+	}
+	g.build.Features.Language = "Klingon"
+	if _, err := g.project(); err == nil {
+		t.Error("a forged language projected")
+	}
+	h := resourceBuild(t, "fighter", 1, 10)
+	h.build.Features.Language = "Elvish"
+	if _, err := h.project(); err == nil {
+		t.Error("a Fighter projected with a Rogue language")
+	}
+	if len(StandardLanguages) != 10 || len(RareLanguages) != 9 || !slices.Contains(RareLanguages, ThievesCant) {
+		t.Error("language tables")
+	}
+	if got := RogueLanguages(""); len(got) != 1 || got[0].Language != ThievesCant {
+		t.Errorf("%+v", got)
+	}
+}
+
+// #1106: two mastered weapons the Rogue is proficient with; a finished Long
+// Rest may replace one. The property comes from the Weapons table.
+func TestRogueWeaponMastery(t *testing.T) {
+	if err := ValidateRogueMastery([]string{"Dagger", "Shortbow"}); err != nil {
+		t.Fatal(err)
+	}
+	for name, choices := range map[string][]string{
+		"none":                 nil,
+		"one":                  {"Dagger"},
+		"three":                {"Dagger", "Shortbow", "Rapier"},
+		"a duplicate":          {"Dagger", "Dagger"},
+		"a Longsword":          {"Dagger", "Longsword"},
+		"a Greatsword (heavy)": {"Greatsword", "Dagger"},
+		"an unknown weapon":    {"Dagger", "Lightsaber"},
+		"a lowercase id":       {"dagger", "shortbow"},
+	} {
+		if ValidateRogueMastery(choices) == nil {
+			t.Errorf("%s accepted", name)
+		}
+	}
+	current := []string{"Dagger", "Shortbow"}
+	next, err := ReplaceRogueMastery(current, "Shortbow", "Rapier", true)
+	if err != nil || !slices.Equal(next, []string{"Dagger", "Rapier"}) || !slices.Equal(current, []string{"Dagger", "Shortbow"}) {
+		t.Fatalf("%v %v %v", err, next, current)
+	}
+	for name, tc := range map[string]struct {
+		drop, add string
+		finished  bool
+	}{
+		"a rest only started":   {"Shortbow", "Rapier", false},
+		"a weapon not mastered": {"Rapier", "Shortsword", true},
+		"a duplicate":           {"Shortbow", "Dagger", true},
+		"an unproficient add":   {"Shortbow", "Longsword", true},
+	} {
+		if _, err := ReplaceRogueMastery(current, tc.drop, tc.add, tc.finished); err == nil {
+			t.Errorf("%s accepted", name)
+		}
+	}
+
+	// The Rogue sheet has the feature, and the shared lookup applies the
+	// property of a chosen weapon only.
+	f := rogueBuild(t, 1)
+	sheet := f.sheet()
+	stats := f.stats(map[string]any{"srd521_creation": map[string]any{"weapon_mastery": []string{"Dagger", "Shortbow"}}})
+	for weapon, want := range map[string]string{"dagger": MasteryNick, "shortbow": MasteryVex, "shortsword": "", "rapier": ""} {
+		if got, err := WeaponMastery(sheet, stats, weapon); err != nil || got != want {
+			t.Errorf("%s: %q %v", weapon, got, err)
+		}
+	}
+	if !HasFeature(sheet, FeatureWeaponMastery) {
+		t.Error("the Rogue has no Weapon Mastery")
+	}
+}
+
+// #1169's witness: Fighter 4 entering Rogue 1 is character level 5, 6,500 XP
+// and Proficiency Bonus +3, with the Rogue's own d8 or fixed 5 plus
+// Constitution (never the first-level 8) and no saving throw, weapon or
+// starting equipment grant.
+func TestFighterFourEntersRogueOne(t *testing.T) {
+	b := multiclassBuild("rogue", ClassLevel{"fighter", 4})
+	b.Abilities["constitution"] = 4
+	sheet, err := projectMulticlass(b, 4, 10-3+3*max(1, 6-3), clericLevelXP[5])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sheet.Progression.NextLevelXP != 6500 {
+		t.Fatalf("next level XP %d", sheet.Progression.NextLevelXP)
+	}
+	r, err := Advance(&b, sheet, 4, "fixed", nil)
+	// Fixed 5 + Constitution -3 is 2, and a roll of 1 is at least 1.
+	if err != nil || r.HPGain != 2 || r.Entered != "rogue" || r.LevelAfter != 5 {
+		t.Fatalf("%v %+v", err, r)
+	}
+	after, err := projectMulticlass(b, 5, sheet.MaxHP.Value+2, 6500)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Proficiency.Value != 3 || after.Progression.LevelXP != 6500 || after.Progression.CurrentXP != 6500 {
+		t.Errorf("level 5: %+v %+v", after.Proficiency, after.Progression)
+	}
+	// Dexterity and Intelligence saves are not proficient; the Fighter's first-class ones are.
+	if after.Saves["intelligence"].Value != after.Abilities["intelligence"].Modifier.Value || after.Saves["strength"].Value <= after.Abilities["strength"].Modifier.Value {
+		t.Errorf("saves %+v", after.Saves)
+	}
+	// A roll of 1 with Constitution -3 still gains 1.
+	c := multiclassBuild("rogue", ClassLevel{"fighter", 4})
+	c.Abilities["constitution"] = 4
+	again, _ := projectMulticlass(c, 4, sheet.MaxHP.Value, 6500)
+	if r, err := Advance(&c, again, 4, "roll", fixedDice(0)); err != nil || r.HPGain != 1 {
+		t.Errorf("%v %+v", err, r)
+	}
+	// Total level 21, a missing own eligibility and 0 XP are refused.
+	full := multiclassBuild("rogue", ClassLevel{"fighter", 20})
+	fullSheet, err := projectMulticlass(full, 20, 20+19*8+0, clericLevelXP[20])
+	if err == nil {
+		if _, ok := SupportedTransition(&full, fullSheet, 20); ok {
+			t.Error("entered at level 20")
+		}
+	}
+	dex := multiclassBuild("rogue", ClassLevel{"fighter", 4})
+	dex.Abilities["dexterity"], dex.Abilities["strength"] = 12, 14
+	if s, err := projectMulticlass(dex, 4, 10+2+3*8, 6500); err == nil {
+		if _, ok := SupportedTransition(&dex, s, 4); ok {
+			t.Error("entered with Dexterity 12")
+		}
+	}
+}
