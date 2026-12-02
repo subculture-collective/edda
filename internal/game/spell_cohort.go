@@ -395,7 +395,7 @@ func readCohortCreatures(ctx context.Context, database statedb.DBTX, campaign do
 	if lock {
 		locking = " FOR UPDATE OF n"
 	}
-	rows, err := database.Query(ctx, `SELECT n.id,n.name,COALESCE(n.hp,0),n.updated_at,n.properties->'`+spellTargetKey+`' FROM npcs n WHERE n.campaign_id=$1 AND n.location_id=$2 AND n.alive AND n.hp>0 AND n.properties ? '`+spellTargetKey+`' AND EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved)) ORDER BY n.id`+locking, campaign.ID, *pc.CurrentLocationID)
+	rows, err := database.Query(ctx, `SELECT n.id,n.name,COALESCE(n.hp,0),n.updated_at,n.properties->'`+spellTargetKey+`',n.properties->'`+srd521.HPMaxReductionsKey+`' FROM npcs n WHERE n.campaign_id=$1 AND n.location_id=$2 AND n.alive AND n.hp>0 AND n.properties ? '`+spellTargetKey+`' AND EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved)) ORDER BY n.id`+locking, campaign.ID, *pc.CurrentLocationID)
 	if err != nil {
 		return nil, err
 	}
@@ -403,7 +403,8 @@ func readCohortCreatures(ctx context.Context, database statedb.DBTX, campaign do
 	var out []CohortTarget
 	for rows.Next() {
 		t := CohortTarget{Kind: "creature"}
-		if err := rows.Scan(&t.ID, &t.Name, &t.HP, &t.UpdatedAt, &t.Raw); err != nil {
+		var reduced []byte
+		if err := rows.Scan(&t.ID, &t.Name, &t.HP, &t.UpdatedAt, &t.Raw, &reduced); err != nil {
 			return nil, err
 		}
 		f, ok := parseSpellTarget(t.Raw, pc.ID, pc.CurrentLocationID, true)
@@ -411,6 +412,14 @@ func readCohortCreatures(ctx context.Context, database statedb.DBTX, campaign do
 			continue
 		}
 		t.Distance, t.MaxHP, t.DexSave, t.Cover = *f.Distance, f.MaxHP, f.DexSave, f.Cover
+		// Harm's reductions lower the ruled maximum; a creature's maximum
+		// never falls below 1.
+		var reductions []srd521.HPMaxReduction
+		if json.Unmarshal(reduced, &reductions) == nil {
+			for _, r := range reductions {
+				t.MaxHP = max(1, t.MaxHP-r.Amount)
+			}
+		}
 		out = append(out, t)
 	}
 	return out, rows.Err()

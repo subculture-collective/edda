@@ -350,6 +350,13 @@ func confirmCreatureSave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 			outcome += "; it is reduced to 0 Hit Points and disintegrates: only fine dust remains, and its nonmagical worn and carried gear turns to dust with it"
 		}
 	}
+	if spell.ID == srd521.HarmSpell && !ok && h.Taken > 0 && !h.Killed {
+		note, err := reduceCreatureHitPointMaximum(ctx, tx, campaignID, t, encounter, request.ActionID.String(), h.Taken)
+		if err != nil {
+			return err
+		}
+		outcome += note
+	}
 	if spell.ID == srd521.ViciousMockerySpell && !ok && amount > 0 {
 		// Without an encounter no turn order is tracked, so the Disadvantage
 		// has nothing to attach to.

@@ -87,3 +87,21 @@ func TestSightSpellsGiveSheetSenses(t *testing.T) {
 		t.Errorf("Jump gives no sense: %+v", got)
 	}
 }
+
+func TestHarmIsA14d6ConstitutionSaveThatAHigherSlotDoesNotGrow(t *testing.T) {
+	area, ok := AreaSpellByID(HarmSpell)
+	if !ok || !CreatureSave(HarmSpell) || area.Ability != "constitution" || !area.HalfOnSave || !area.Fixed || len(area.Damage) != 1 || area.Damage[0] != (DamageDice{"necrotic", 14, 6}) {
+		t.Fatalf("Harm: %+v", area)
+	}
+	for _, slot := range []int{6, 7, 9} {
+		rolls, err := RollAreaDamage(circle(t, HarmSpell), 11, slot, &waveDice{faces: []int{4}})
+		if err != nil || len(rolls[0].Dice) != 14 || rolls[0].Total != 56 {
+			t.Errorf("slot %d: %+v %v", slot, rolls, err)
+		}
+	}
+	// A reduction of 42 to a creature at 100 leaves 58 and caps its Hit Points.
+	r, err := ResolveHPMaxReduction(100, 100, 0, nil, HPMaxReduction{ID: "cast", Source: HarmSource, Amount: 42}, "")
+	if err != nil || r.MaxHPAfter != 58 || r.HPAfter != 58 {
+		t.Errorf("reduction: %+v %v", r, err)
+	}
+}

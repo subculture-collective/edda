@@ -10,6 +10,11 @@ import "slices"
 const (
 	GuidingBoltSpell = "guiding-bolt"
 	FaerieFireSpell  = "faerie-fire"
+	HarmSpell        = "harm"
+
+	// HarmSource is the trusted source of the Hit Point maximum reduction a
+	// failed Harm save leaves.
+	HarmSource = prefix + "spells/harm"
 
 	// GuidingBoltAdvantage and FaerieFireAdvantage label the Advantage the
 	// riders give an attack roll against their target.
@@ -30,6 +35,8 @@ var coverage2AttackSpells = []CohortSpell{
 // coverage2AreaSpells are the second wave's area spells.
 var coverage2AreaSpells = []CohortSpell{
 	{ID: FaerieFireSpell, Label: "Faerie Fire", Level: 1, Casting: CastingAction, Concentration: 60, RangeFeet: 60},
+	// Harm saves one visible creature like Finger of Death does.
+	{ID: HarmSpell, Label: "Harm", Level: 6, Casting: CastingAction, RangeFeet: 60, Somatic: true},
 }
 
 func init() {
@@ -38,6 +45,10 @@ func init() {
 	attackSpells[GuidingBoltSpell] = AttackSpell{Sides: 6, Type: "radiant", Ranged: true, Dice: GuidingBoltDice}
 	// Faerie Fire: a 20-foot Cube; each creature in it saves or is outlined.
 	areaSpells[FaerieFireSpell] = AreaSpell{Shape: "cube", SizeFeet: 20, Ability: "dexterity", Exposed: true}
+	// Harm: 14d6 Necrotic on a failed Constitution save, half on a success; a
+	// higher slot adds nothing. A failure also lowers the creature's Hit Point
+	// maximum by the damage it took.
+	areaSpells[HarmSpell] = AreaSpell{Shape: "creature", Ability: "constitution", Damage: []DamageDice{{"necrotic", 14, 6}}, HalfOnSave: true, Fixed: true}
 }
 
 // coverage2Spells lists every spell of this wave.

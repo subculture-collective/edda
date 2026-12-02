@@ -234,3 +234,39 @@ func TestIntegrationTrueSeeingRangeAndDarkness(t *testing.T) {
 		t.Fatalf("senses: %+v", e.sheetOf(e.mira).Senses)
 	}
 }
+
+func TestIntegrationHarm(t *testing.T) {
+	e := newCircleEnv(t, "Harm")
+	e.entitle(srd521.HarmSpell)
+	e.unavailable("harm", 5, "level 6")
+	rival := startWaveEncounter(t, e, false)
+	reductions := func() string {
+		return e.scalar(`SELECT COALESCE(properties->>'srd521_hp_max_reductions','') FROM npcs WHERE id=$1`, rival)
+	}
+	// A success takes half of 14d6 (6 each at face 20: 84, so 42) and keeps the
+	// maximum.
+	e.dice.face = 20
+	saved := e.cast("harm", 6, rival)
+	e.dice.face = 3
+	if saved.Total != 84 || e.hp(rival) != "158" || reductions() != "" || e.actorOf(rival).MaxHP != 200 || !strings.Contains(saved.Results[0].Outcome, "succeeds") || strings.Contains(saved.Results[0].Outcome, "maximum") {
+		t.Fatalf("success: %+v hp=%s %q", saved, e.hp(rival), reductions())
+	}
+	// A failure takes all 42 (14d6 of 3s) and the maximum falls by 42, with the
+	// current Hit Points capped at it.
+	e.endTurnWith(3)
+	e.refill()
+	failed := e.cast("harm", 6, rival)
+	outcome := failed.Results[0].Outcome
+	if failed.Total != 42 || e.hp(rival) != "116" || e.actorOf(rival).MaxHP != 158 || !strings.Contains(outcome, "maximum is reduced by 42") || !strings.Contains(reductions(), srd521.HarmSource) {
+		t.Fatalf("failure: %+v hp=%s %q max=%d", failed, e.hp(rival), reductions(), e.actorOf(rival).MaxHP)
+	}
+	// A creature the damage kills keeps no reduction to take.
+	e.endTurnWith(3)
+	e.refill()
+	e.exec(`UPDATE npcs SET hp=30 WHERE id=$1`, rival)
+	e.mutateEncounter(func(enc *combat.Encounter) { enc.SetHP(rival, 30) })
+	e.cast("harm", 6, rival)
+	if e.scalar(`SELECT alive::text FROM npcs WHERE id=$1`, rival) != "false" || strings.Count(reductions(), srd521.HarmSource) != 1 {
+		t.Fatalf("a killed creature: %q", reductions())
+	}
+}
