@@ -139,6 +139,11 @@ type FeatureFixture struct {
 	// ClericCantripReplacedAt is the Cleric level at which it last replaced a
 	// cantrip.
 	ClericCantripReplacedAt int `json:"cleric_cantrip_replaced_at,omitempty"`
+	// DruidCantripReplacedAt is the Druid level at which it last replaced a
+	// cantrip, and DruidPreparedRest the campaign second of the completed Long
+	// Rest after which it last replaced its prepared spells (druid_prepare.go).
+	DruidCantripReplacedAt int  `json:"druid_cantrip_replaced_at,omitempty"`
+	DruidPreparedRest      *int `json:"druid_prepared_rest,omitempty"`
 	// DivineOrder is the Cleric's Divine Order, "protector" or "thaumaturge"
 	// (cleric_features.go).
 	DivineOrder string `json:"divine_order,omitempty"`
@@ -386,6 +391,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		return nil, err
 	}
 	if err := validateClericFields(b, level); err != nil {
+		return nil, err
+	}
+	if err := validateDruidPreparation(b, level); err != nil {
 		return nil, err
 	}
 	if err := validateBardFields(b, level); err != nil {

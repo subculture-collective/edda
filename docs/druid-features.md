@@ -27,7 +27,26 @@ Wizard and [Paladin](paladin-features.md#spellcasting-855). The entitlement is
 
 Not done: the Magician's extra cantrip (#642) is not stored on this fixture, so
 the cantrip count is the table's. Speak with Animals (Druidic) is not a cohort
-spell yet. Replacing cantrips and prepared spells (#638) is separate.
+spell yet. Choosing and replacing them is below.
+
+## Cantrips and prepared spells (#638)
+
+The `druid-choice` action changes the saved prepared spells through the same
+preview, confirmation and receipt as the Cleric's and Bard's
+[choices](cleric-features.md). The entry is one of:
+
+| Entry | Effect |
+|---|---|
+| `learn-druid-cantrip/<spell>` | Prepare a Druid cantrip while fewer than the table's count are held (2, 3 from level 4, 4 from level 10). |
+| `learn-druid-spell/<spell>` | Prepare a Druid spell of level 1 or more while fewer than the table's count are held (4 at level 1 to 22 at level 20), of a level the Druid has slots for. |
+| `swap-druid-cantrip/<old>/<new>` | Replace one cantrip with another Druid cantrip, once for each Druid level (`druid_cantrip_replaced_at`). |
+| `prepare-druid-spells/<a>,<b>,…` | Replace any of the prepared leveled spells after a completed Long Rest, once for each rest (`druid_prepared_rest`); the cantrips are kept. |
+
+The new spell must be a cohort spell on the printed Druid list and not already
+prepared. A Circle of the Land spell is always prepared: it is never learned,
+replaced or counted, and it stays when the list is replaced. The choice is
+saved once with the preview inert, and a stale preview is refused. Nothing
+recommends a spell or applies a recommendation on its own.
 
 ## Beast Spells (#660)
 
