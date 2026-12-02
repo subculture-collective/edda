@@ -657,11 +657,13 @@ type CohortCastReceipt struct {
 	Before       *Concentration `json:"before,omitempty"`
 	After        *Concentration `json:"after,omitempty"`
 	// Dice is the one effect roll: Sacred Flame damage or Mass Healing Word.
-	Dice      []int          `json:"dice,omitempty"`
-	Total     int            `json:"total,omitempty"`
-	Results   []CohortResult `json:"results"`
-	Reason    string         `json:"reason"`
-	SourceIDs []string       `json:"source_ids"`
+	Dice  []int `json:"dice,omitempty"`
+	Total int   `json:"total,omitempty"`
+	// Recall is the Boon of Spell Recall's die, when the cast rolled it.
+	Recall    *SpellRecallRoll `json:"spell_recall,omitempty"`
+	Results   []CohortResult   `json:"results"`
+	Reason    string           `json:"reason"`
+	SourceIDs []string         `json:"source_ids"`
 }
 
 // CohortResult is the cast's outcome for one target.

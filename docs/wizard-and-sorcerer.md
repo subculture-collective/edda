@@ -1,4 +1,4 @@
-# Wizard and Sorcerer fixtures (#1179, #1184, #1185, #1777, #1785, #1788, #1764, #1766, #1767, #1779, #1790, #1174, #1183, #1187, #1192, #1176, #1189, #1190, #1194, #1195, #1196, #1201, #1203, #1204, #1205, #1206, #1760, #1761, #1768, #1770, #1771, #1772, #1773, #1774, #1783, #1784, #1787, #1791, #1999, #2000, #2001, #2002, #2003)
+# Wizard and Sorcerer fixtures (#1179, #1184, #1185, #1777, #1785, #1788, #1764, #1766, #1767, #1779, #1790, #1174, #1183, #1187, #1192, #1176, #1189, #1190, #1194, #1195, #1196, #1201, #1203, #1204, #1205, #1206, #1760, #1761, #1768, #1770, #1771, #1772, #1773, #1774, #1783, #1784, #1787, #1791, #1999, #2000, #2001, #2002, #2003, #1193, #1198)
 
 Parts of #2153 (Wizard) and #2151 (Sorcerer). These run on the isolated
 [class feature fixtures](class-features.md): an entitled Wizard or Sorcerer of
@@ -356,6 +356,16 @@ These are rule functions with unit tests. No Wizard spell calls them yet: castin
 spells that conjure or transform into a form is a separate item, so nothing here
 creates a creature, runs a spell or grants the Riding Horse's or Commoner's other
 mechanics to the catalogue (`Monster.Available` stays false).
+
+## Feat offers (#1193, #1198)
+
+The [feat selection](feat-selection.md) fixture offers a Sorcerer its Ability
+Score Improvement grants at class levels 4, 8, 12 and 16, each taken on its own,
+and an Epic Boon or another qualified feat at 19, with nothing chosen for the
+character. The Sorcerer has Spellcasting, so it may take Boon of Spell Recall
+([Free Casting](feat-selection.md#epic-boons-395-396-398-399-400)); Boon of
+Dimensional Travel is only a recommendation. Rules and isolated PostgreSQL
+tests pin those grants for the Sorcerer.
 
 ## Controls
 

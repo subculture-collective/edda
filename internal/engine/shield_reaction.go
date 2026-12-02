@@ -36,7 +36,7 @@ func shieldReady(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID) 
 // the caster's next turn, including against the waiting hit, which becomes a
 // miss when its total falls below the new Armor Class. It returns the receipt,
 // the narrative and the hit the creature's action resumes from.
-func confirmShield(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, encounter *combat.Encounter, request PreparedAction, now int) (*srd521.CohortCastReceipt, string, *npcResume, error) {
+func confirmShield(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, encounter *combat.Encounter, request PreparedAction, now int, dice srd521.Dice) (*srd521.CohortCastReceipt, string, *npcResume, error) {
 	if !activeEncounter(encounter) || !encounter.ShieldPending() || sheet == nil {
 		return nil, "", nil, ErrActionRefresh
 	}
@@ -52,6 +52,9 @@ func confirmShield(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 	r, err := srd521.BeginCohortCast(build, sheet, srd521.ShieldSpell, slot, request.ActionID.String(), now)
 	if err != nil {
 		return nil, "", nil, ErrActionRefresh
+	}
+	if err := srd521.RecallSpellSlot(build, sheet, r, dice); err != nil {
+		return nil, "", nil, err
 	}
 	if err := saveCaster(ctx, tx, campaignID, pc.ID, build, pc.HP); err != nil {
 		return nil, "", nil, err
