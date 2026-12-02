@@ -97,6 +97,8 @@ type StoredAction struct {
 	Work     *CraftWorkPlan
 	// CreationChoice is the previewed starting equipment or subclass.
 	CreationChoice *srd521.CreationChoiceReceipt
+	// FeatChoice is the previewed feat selection saved on confirmation.
+	FeatChoice *srd521.SelectedFeat
 
 	// encounterMembers are the encounter's currently legal creatures.
 	encounterMembers []MartialTarget

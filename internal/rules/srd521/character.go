@@ -32,15 +32,17 @@ type Build struct {
 	// CreationChoices is the isolated starting equipment or subclass
 	// entitlement.
 	CreationChoices *CreationChoiceFixture `json:"creation_choices,omitempty"`
-	FightingStyle   string                 `json:"fighting_style"`
-	Class           string                 `json:"class"`
-	Abilities       map[string]int         `json:"abilities"`
-	Skills          []string               `json:"skills"`
-	Expertise       []string               `json:"expertise,omitempty"`
-	Armor           string                 `json:"armor"`
-	Shield          bool                   `json:"shield"`
-	SecondWind      int                    `json:"second_wind"`
-	HitDice         int                    `json:"hit_dice"`
+	// FeatSelection is the isolated feat selection entitlement.
+	FeatSelection *FeatSelectionFixture `json:"feat_selection,omitempty"`
+	FightingStyle string                `json:"fighting_style"`
+	Class         string                `json:"class"`
+	Abilities     map[string]int        `json:"abilities"`
+	Skills        []string              `json:"skills"`
+	Expertise     []string              `json:"expertise,omitempty"`
+	Armor         string                `json:"armor"`
+	Shield        bool                  `json:"shield"`
+	SecondWind    int                   `json:"second_wind"`
+	HitDice       int                   `json:"hit_dice"`
 }
 
 type Term struct {
@@ -136,6 +138,8 @@ type CharacterSheet struct {
 	Spellbook *SheetSpellbook `json:"spellbook,omitempty"`
 	// CreationChoices are the options of a one-time choice still open.
 	CreationChoices []CreationChoice `json:"creation_choices,omitempty"`
+	// FeatGrants are the feat selection fixture's grants and saved feats.
+	FeatGrants []FeatGrantStatus `json:"feat_grants,omitempty"`
 
 	// Resistances are the character's own sources of damage Resistance.
 	Resistances []ResistanceSource `json:"resistances,omitempty"`
@@ -339,6 +343,14 @@ func projectBuild(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, erro
 			return nil, err
 		}
 		return projectMulticlassFixture(sheet, b, level, hp, maxHP, xp)
+	}
+	// A feat selection build is projected only as its isolated fixture.
+	if b != nil && b.FeatSelection != nil {
+		sheet, err := newSheet(b)
+		if err != nil {
+			return nil, err
+		}
+		return projectFeatSelectionFixture(sheet, b, level, hp, maxHP, xp)
 	}
 	// A creation choice build is projected only as its isolated fixture.
 	if b != nil && b.CreationChoices != nil {

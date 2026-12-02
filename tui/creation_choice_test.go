@@ -103,5 +103,38 @@ func TestTUICreationChoicePreviewConfirmRetryAndCancel(t *testing.T) {
 	}
 	m.choices = nil
 	send("/choices")
-	shows("No starting equipment or subclass choice is open")
+	shows("No starting equipment, subclass or feat choice is open")
+}
+
+// A feat option is chosen like any other: its entry names the grant, feat
+// and increases, and the preview states the change before it is saved.
+func TestTUIFeatSelectionPreviewAndConfirm(t *testing.T) {
+	m := &creationChoiceMock{choices: []srd521.CreationChoice{
+		{Kind: srd521.SelectFeat, EntryID: "level-4/ability-score-improvement/strength+2", Label: "Fighter level 4 Ability Score Improvement: Ability Score Improvement (Strength +2)"},
+		{Kind: srd521.SelectFeat, EntryID: "level-4/grappler/strength+1", Label: "Fighter level 4 Ability Score Improvement: Grappler (Strength +1)"},
+	}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 400, Height: 80})
+	a = model.(App)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/choices")
+	if view := a.narrativeView().View(); !strings.Contains(view, "/choose level-4/grappler/strength+1") {
+		t.Fatalf("list:\n%s", view)
+	}
+	send("/choose level-4/grappler/strength+1")
+	if a.creationChoiceRequest == nil || a.creationChoiceRequest.Intent.Kind != srd521.SelectFeat || a.creationChoiceRequest.Intent.EntryID != "level-4/grappler/strength+1" {
+		t.Fatalf("request: %+v", a.creationChoiceRequest)
+	}
+	send("/confirm-choice")
+	if a.creationChoiceRequest != nil {
+		t.Fatal("confirmed request kept")
+	}
 }

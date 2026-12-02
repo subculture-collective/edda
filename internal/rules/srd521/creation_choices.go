@@ -35,9 +35,10 @@ const (
 	subclassCatalogue         = "srd-5.2.1:character/"
 )
 
-// IsCreationChoice identifies the two one-time creation choices.
+// IsCreationChoice identifies the one-time creation choices and the feat
+// selection, which share their preview, confirmation and receipt.
 func IsCreationChoice(kind string) bool {
-	return kind == ChooseStartingEquipment || kind == ChooseSubclass || kind == ChooseBlessedStrikes || kind == ChooseElementalFury
+	return kind == ChooseStartingEquipment || kind == ChooseSubclass || kind == ChooseBlessedStrikes || kind == ChooseElementalFury || kind == SelectFeat
 }
 
 // powerChoice is the one option a class takes at level 7. Only the chosen
@@ -293,6 +294,8 @@ type CreationChoiceReceipt struct {
 	GrantIDs  []string `json:"grant_ids,omitempty"`
 	SourceIDs []string `json:"source_ids"`
 	Reason    string   `json:"reason"`
+	// Feat is a feat selection's grant, feat and ability score change.
+	Feat *FeatSelection `json:"feat,omitempty"`
 }
 
 // ResolveCreationChoice describes the choice an open sheet option confirms.

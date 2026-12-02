@@ -248,6 +248,8 @@ export interface CounterspellReceipt {
 }
 export interface CharacterSheetProjection {
   creation_choices?: { kind: string; entry_id: string; label: string }[];
+  // The feat selection fixture's grants: the saved feat or why none is open.
+  feat_grants?: FeatGrantStatus[];
   spellbook?: { size: string; weight_lb: number; pages: number; appearance?: string; material?: string; cantrips: string[]; book: string[]; prepared: string[]; prepared_max: number; signature?: string[]; savant?: string[]; mastery?: string[]; source_ids: string[] };
   coverage: RulesCoverage;
   pending_cast?: PendingCast;
@@ -620,6 +622,13 @@ export interface CreationChoiceReceipt {
   grant_ids?: string[];
   source_ids: string[];
   reason: string;
+  feat?: FeatSelection;
+}
+
+export interface FeatGrantStatus { grant: string; label: string; feat?: string; name?: string; category?: string; increases?: string; source_id: string; unavailable?: string }
+export interface FeatSelection {
+  grant: string; grant_label: string; feat: string; category: string; increases?: Record<string, number>;
+  scores_before?: Record<string, number>; scores_after?: Record<string, number>; max_hp_before: number; max_hp_after: number;
 }
 
 export interface CreationTrinketSelection {

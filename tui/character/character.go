@@ -232,8 +232,28 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 	if srd521.IsCreationChoiceFixture(sheet) {
 		add("Isolated creation choice test fixture. It derives no Armor Class and has no supported attack, spell or class feature effect.")
 	}
+	if srd521.IsFeatSelectionFixture(sheet) {
+		add("Isolated feat selection test fixture. Its class levels, background and species grant the feats below; character creation and advancement never produce it.")
+		lines = section(lines, "Feats")
+		for _, g := range sheet.FeatGrants {
+			switch {
+			case g.Feat != "" && g.Increases != "":
+				add("%s: %s (%s)", g.Label, g.Name, g.Increases)
+			case g.Feat != "":
+				add("%s: %s", g.Label, g.Name)
+			case g.Unavailable != "":
+				add("%s: unavailable. %s", g.Label, g.Unavailable)
+			default:
+				add("%s: open", g.Label)
+			}
+		}
+	}
 	if len(sheet.CreationChoices) > 0 {
-		lines = section(lines, "Open creation choice (taken once)")
+		heading := "Open creation choice (taken once)"
+		if srd521.IsFeatSelectionFixture(sheet) {
+			heading = "Open feat grant (taken once)"
+		}
+		lines = section(lines, heading)
 		for _, choice := range sheet.CreationChoices {
 			add("/choose %s: %s", choice.EntryID, choice.Label)
 		}
