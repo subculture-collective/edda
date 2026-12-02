@@ -129,9 +129,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if designated, ok = prepared.Designations(request.TargetIDs); !ok || request.TargetID != uuid.Nil {
 			return nil, ErrActionRefresh
 		}
-	} else if request.Intent.Kind == combat.EncounterChannelDivinity {
-		// Channel Divinity's creatures are checked against the preparation when
-		// the effect resolves.
+	} else if request.Intent.Kind == combat.EncounterChannelDivinity || request.Intent.Kind == combat.EncounterPresence {
+		// Channel Divinity's and Intimidating Presence's creatures are checked
+		// against the preparation when the effect resolves.
 	} else if len(request.TargetIDs) != 0 {
 		return nil, ErrActionRefresh
 	} else if isAcidArrow(request.Intent) {
@@ -688,6 +688,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 		receipt, tool, label, narrative = channel, "srd_encounter", "Channel Divinity", narration
+	} else if request.Intent.Kind == combat.EncounterPresence {
+		presence, narration, err := resolveIntimidatingPresence(ctx, tx, campaignID, pc, sheet, prepared, encounter, request, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label, narrative = presence, "srd_encounter", "Intimidating Presence", narration
 	} else if request.Intent.Kind == combat.EncounterHolyNimbus {
 		nimbus, narration, err := resolveHolyNimbus(ctx, tx, campaignID, pc, sheet, encounter, request.Intent.EntryID, prepared.Clock)
 		if err != nil {

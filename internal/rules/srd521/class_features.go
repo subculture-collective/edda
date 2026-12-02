@@ -78,6 +78,10 @@ type FeatureFixture struct {
 	// Rage regained Rage uses since the last Long Rest.
 	RelentlessUses     int  `json:"relentless_uses,omitempty"`
 	PersistentRageUsed bool `json:"persistent_rage_used,omitempty"`
+	// IntimidatingPresenceSpent is 1 once the level 14 Berserker used its
+	// Intimidating Presence since the last Long Rest or Rage restoration
+	// (intimidating_presence.go).
+	IntimidatingPresenceSpent int `json:"intimidating_presence_spent,omitempty"`
 	// The Sorcerer fixture's spent Sorcery Points and Innate Sorcery uses, and
 	// the campaign second its active Innate Sorcery ends (arcane_fixtures.go).
 	SorceryPointsSpent int  `json:"sorcery_points_spent,omitempty"`
@@ -518,6 +522,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureFrenzy, "Frenzy (Path of the Berserker)", frenzySource, true})
 		if level >= MindlessRageLevel {
 			sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureMindlessRage, "Mindless Rage (Path of the Berserker; while Raging you are immune to Charmed and Frightened, and entering a Rage ends them)", MindlessRageSource, true})
+		}
+		if level >= IntimidatingPresenceLevel {
+			sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureIntimidatingPresence, "Intimidating Presence (Path of the Berserker; Bonus Action: creatures of your choice within 30 feet make a Wisdom save or are Frightened for 1 minute; once until a Long Rest, or expend a Rage use to regain it)", IntimidatingPresenceSource, true})
 		}
 		if level >= RetaliationLevel {
 			sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureRetaliation, "Retaliation (Path of the Berserker; Reaction: one melee attack against a creature within 5 feet that damages you)", RetaliationSource, true})

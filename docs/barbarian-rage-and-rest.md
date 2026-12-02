@@ -227,6 +227,25 @@ shared condition adapter while it lasts, and the Rage receipt lists
 `conditions_ended`. Other conditions are not affected. A plain Barbarian has
 none of this.
 
+## Intimidating Presence (#465)
+
+A Berserker of level 14 or more (the level 18 fixture, `intimidating-presence`,
+resource `intimidating-presence`, saved as `intimidating_presence_spent`) may use
+`combat-intimidating-presence` as a Bonus Action. The preview offers each living
+creature the encounter rules within 30 feet, friend or foe, with its own reason
+when it is out of reach; the player chooses among them with `target_ids`, and
+nothing is filtered for it. Each chosen creature makes a Wisdom saving throw
+against 8 + Strength modifier + Proficiency Bonus (19 for the level 18
+fixture). A failure gives it the Frightened condition for 1 minute (10 rounds),
+and at the end of each of its turns it saves again, a success ending the effect.
+That is the shared affliction record, so a successful repeat, the minute and a
+condition immunity (Mindless Rage's included) are the ordinary ones. One use
+returns on a Long Rest, or by expending a Rage use with no action
+(`combat-intimidating-presence:restore`, refused at full capacity or with no
+Rage use left). The receipt lists each creature's save and outcome, never its
+Hit Points, and the use, the conditions and the encounter's records are saved in
+one transaction.
+
 ## Frenzy (#462)
 
 A level 7 or 18 fixture can carry `features.subclass: "berserker"`. Its first

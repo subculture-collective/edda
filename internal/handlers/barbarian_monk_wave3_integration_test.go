@@ -326,3 +326,63 @@ func TestIntegrationMindlessRage(t *testing.T) {
 		t.Fatal("a plain Barbarian's Rage ended Frightened")
 	}
 }
+
+// #465: a level 14 Berserker's Intimidating Presence makes each chosen creature
+// within 30 feet save (DC 8 + Strength + Proficiency, 19 here) or be Frightened
+// for 1 minute, once until a Long Rest or a Rage use restores it.
+func TestIntegrationIntimidatingPresence(t *testing.T) {
+	f := newFeatureTable(t, "barbarian18")
+	f.spend(map[string]any{"subclass": srd521.Berserker})
+	f.wolfFoe()
+	f.spellRuled(f.target)
+	sheet := f.sheet()
+	if !srd521.HasFeature(sheet, srd521.FeatureIntimidatingPresence) || f.resources(sheet)[srd521.ResourceIntimidatingPresence] != "1/1" || srd521.IntimidatingPresenceDC(sheet) != 19 {
+		t.Fatalf("sheet: %+v %v", sheet.Capabilities, f.resources(sheet))
+	}
+	presence := game.ActionIntent{Kind: combat.EncounterPresence}
+	restore := game.ActionIntent{Kind: combat.EncounterPresence, EntryID: srd521.PresenceRestoreEntry}
+	f.refused(presence, "No supported encounter")
+	f.act(combat.EncounterStart, "", f.target, 18, 2, 1)
+
+	// The preview offers the Wolf with no reason, rolls nothing and writes
+	// nothing; the DC is the Barbarian's own.
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(presence)
+	if !p.Available || len(p.Targets) != 1 || p.Targets[0].ID != f.target || p.Targets[0].UnavailableReason != "" || !strings.Contains(strings.Join(p.Options, " "), "DC 19") || !slices.Contains(p.Costs, game.ActionCost{ResourceID: "bonus-action", Amount: 1}) || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	// It names a creature that was not offered: refused.
+	if _, err := f.featureEngine().ConfirmAction(t.Context(), f.campaign, f.request(p, uuid.New())); !errors.Is(err, engine.ErrActionRefresh) {
+		t.Fatalf("a stranger: %v", err)
+	}
+	// The Wolf's Wisdom save of 3 (d20 2, +1) fails against DC 19.
+	request := f.request(p, f.target)
+	f.rollsBack(request, []int{2}, actionStages[1:]...)
+	request, result := f.races(request, 2)
+	receipt := receiptAs[srd521.PresenceReceipt](t, result)
+	f.replays(request, result)
+	if receipt.DC != 19 || len(receipt.Results) != 1 || receipt.Results[0].Saved == nil || *receipt.Results[0].Saved || receipt.UsesAfter != 0 || f.featureField("intimidating_presence_spent") != 1 || f.encounter().Budget.BonusAction || !f.foe().Conditions.Has(srd521.ConditionFrightened) || len(f.encounter().Afflictions) != 1 {
+		t.Fatalf("use: %+v spent %d foe %+v", receipt, f.featureField("intimidating_presence_spent"), f.foe().Conditions)
+	}
+	// The use is spent: it can't be used again, and a restore needs a spent use
+	// and a Rage use.
+	f.refused(presence, "No Intimidating Presence use remains")
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 1, 1, 20)
+
+	// A repeated save at the end of the Wolf's turn (d20 20) ended the effect.
+	if f.foe().Conditions.Has(srd521.ConditionFrightened) || len(f.encounter().Afflictions) != 0 {
+		t.Fatalf("the repeated save did not end it: %+v %+v", f.foe().Conditions, f.encounter().Afflictions)
+	}
+
+	// Restoring it expends one Rage use, takes no action and needs a spent use.
+	rage := f.featureField("rage_spent")
+	p = f.previewIntent(restore)
+	if !p.Available || len(p.Costs) != 1 || p.Costs[0].ResourceID != srd521.FeatureRage || campaignSnapshot(t, f.campaign) == "" {
+		t.Fatalf("restore preview: %+v", p)
+	}
+	f.roll(f.request(p, uuid.Nil))
+	if f.featureField("intimidating_presence_spent") != 0 || f.featureField("rage_spent") != rage+1 || !f.encounter().Budget.BonusAction {
+		t.Fatalf("restore: presence %d rage %d", f.featureField("intimidating_presence_spent"), f.featureField("rage_spent"))
+	}
+	f.refused(restore, "already")
+}

@@ -635,6 +635,10 @@ func SpendKind(intent ActionIntent) string {
 	if intent.Kind == combat.EncounterHolyNimbus && intent.EntryID != "" {
 		return combat.EncounterNimbusFree
 	}
+	// Restoring Intimidating Presence with a Rage use takes no action.
+	if intent.Kind == combat.EncounterPresence && intent.EntryID != "" {
+		return combat.EncounterPresenceFree
+	}
 	// Divine Sense takes a Bonus Action; every other Channel Divinity effect
 	// takes the Magic action.
 	if intent.Kind == combat.EncounterChannelDivinity && srd521.ChannelBonusAction(intent.EntryID) {

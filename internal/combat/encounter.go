@@ -49,7 +49,12 @@ const (
 	// action; they are entries of this intent and spend EncounterNimbusFree,
 	// which is never an intent's kind.
 	EncounterHolyNimbus = "combat-holy-nimbus"
-	EncounterNimbusFree = "holy-nimbus-free"
+	// EncounterPresence is the Berserker's Intimidating Presence: a Bonus
+	// Action. Its restore entry spends a Rage use with no action and is
+	// EncounterPresenceFree.
+	EncounterPresence     = "combat-intimidating-presence"
+	EncounterPresenceFree = "presence-free"
+	EncounterNimbusFree   = "holy-nimbus-free"
 	// EncounterUtilize is what an item use that takes the Utilize action spends:
 	// Haste's extra action first, otherwise the action. It is never an intent's
 	// kind.
@@ -542,7 +547,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterDisengage {
 			e.Budget.Disengaged = true
 		}
-	case srd521.ConsumableUse, srd521.ItemUseBonus, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterDragonWings, EncounterWildShape, EncounterCommandUndead, EncounterChannelBonus, EncounterHolyNimbus, EncounterNightSpirit:
+	case srd521.ConsumableUse, srd521.ItemUseBonus, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterDragonWings, EncounterWildShape, EncounterCommandUndead, EncounterChannelBonus, EncounterHolyNimbus, EncounterNightSpirit, EncounterPresence:
 		if !e.Budget.BonusAction {
 			return fmt.Errorf("bonus action already spent")
 		}
@@ -625,7 +630,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 			return fmt.Errorf("You already used Wild Resurgence this turn.")
 		}
 		e.Budget.ResurgenceUsed = true
-	case EncounterEndTurn, EncounterSuperior, EncounterEndPalm, EncounterWingsFree, EncounterNimbusFree:
+	case EncounterEndTurn, EncounterSuperior, EncounterEndPalm, EncounterWingsFree, EncounterNimbusFree, EncounterPresenceFree:
 	case EncounterBlinkSteps:
 		if !e.Budget.BlinkWindow {
 			return fmt.Errorf("Blink Steps follow an Attack or Magic action immediately.")
@@ -637,14 +642,14 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 	default:
 		return fmt.Errorf("unsupported encounter action")
 	}
-	if kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != EncounterNimbusFree && kind != srd521.WildResurgenceUse && kind != EncounterDamageChoice {
+	if kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != EncounterNimbusFree && kind != EncounterPresenceFree && kind != srd521.WildResurgenceUse && kind != EncounterDamageChoice {
 		e.Budget.Acted = true
 	}
 	// Spends that take no action leave Blink Steps' window and Merge with
 	// Shadows alone: the end of the turn, a free ending, a window's answer and
 	// the activation itself. Blink Steps may only follow the Attack or Magic
 	// action just taken, so any other action, a move included, closes it.
-	free := kind == EncounterEndTurn || kind == EncounterDamageChoice || kind == EncounterSuperior || kind == EncounterEndPalm || kind == EncounterWingsFree || kind == EncounterNimbusFree || kind == srd521.WildResurgenceUse
+	free := kind == EncounterEndTurn || kind == EncounterDamageChoice || kind == EncounterSuperior || kind == EncounterEndPalm || kind == EncounterWingsFree || kind == EncounterNimbusFree || kind == EncounterPresenceFree || kind == srd521.WildResurgenceUse
 	if !free && kind != EncounterBlinkSteps {
 		e.Budget.BlinkWindow = e.Active().Player && (kind == srd521.MartialAttack || kind == EncounterUnarmed || kind == EncounterWildShapeAttack || kind == srd521.SpellCast)
 	}
