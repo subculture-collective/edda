@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -273,6 +274,10 @@ func prepareScroll(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, plan
 func (s *StoredAction) SpendKind(intent ActionIntent) string {
 	if s.Item != nil && s.Item.Bonus {
 		return srd521.ItemUseBonus
+	}
+	// A Utilize may be paid for with Haste's extra action.
+	if s.Item != nil && intent.Kind == srd521.ItemUse && srd521.ItemActivation(s.Item.Record.ID) == srd521.ActionUtilize {
+		return combat.EncounterUtilize
 	}
 	return SpendKind(intent)
 }

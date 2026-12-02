@@ -800,6 +800,7 @@ var cohortRules = map[string]string{
 	srd521.ShillelaghSpell:                "Bonus Action, 1 minute, no Concentration: a Club or Quarterstaff you hold uses your spellcasting ability, not Strength, for its melee attack and damage rolls (the higher of the two), deals a d8 in place of its damage die (d10 from character level 5, d12 from 11, 2d6 from 17), and may deal Force damage. Casting it again ends it; so does letting go of the weapon.",
 	srd521.ShiningSmiteSpell:              "Bonus Action immediately after you hit a creature with a melee weapon or an Unarmed Strike, Concentration up to 1 minute: it takes 2d6 Radiant damage, and 1d6 more for each slot level above 2. While the spell lasts it sheds Bright Light in a 5-foot radius, attack rolls against it have Advantage, and it can't benefit from the Invisible condition. Encounter only.",
 	srd521.HeroismSpell:                   "A willing creature you touch, Concentration up to 1 minute: it is immune to the Frightened condition and gains Temporary Hit Points equal to your spellcasting ability modifier at the start of each of its turns; they don't add to a pool it already has. Fixture restriction: yourself, in an encounter.",
+	srd521.ShieldSpell:                    "A Reaction when an attack roll hits you: until the start of your next turn you have +5 Armor Class, including against the triggering attack. Encounter only, from the reaction window a foe's hit opens before any damage; Edda plays no Magic Missile against you.",
 	srd521.HellishRebukeSpell:             "A Reaction when a creature you can see within 60 feet damages you: it makes a Dexterity saving throw, taking 2d10 Fire damage on a failure or half on a success, 1d10 more for each slot level above 1. Encounter only, from the reaction window after the damaging hit.",
 	srd521.BaneSpell:                      "Up to three creatures you can see within 30 feet, one more for each slot level above 1, make a Charisma saving throw, Concentration up to 1 minute. A creature that fails subtracts 1d4 from each attack roll and saving throw it makes until the spell ends; ability checks are not affected. Encounter only: the creature's rolls are made there. A creature needs its ruled Charisma save.",
 	srd521.RayOfEnfeeblementSpell:         "A creature you can see within 60 feet makes a Constitution saving throw, Concentration up to 1 minute. Failure: Disadvantage on Strength-based D20 Tests and 1d8 subtracted from all its damage rolls; at the end of each of its turns it saves again, a success ending the spell. Success: its next attack roll before the start of your next turn has Disadvantage. Encounter only.",
@@ -991,6 +992,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		// It is cast only from the reaction window a foe's damaging hit opens.
 		plan.Targets = []CohortTarget{self}
 		blocked = HellishRebukeWindowReason
+	case spell.ID == srd521.ShieldSpell:
+		// It is cast only from the reaction window a foe's hit opens.
+		plan.Targets = []CohortTarget{self}
+		blocked = ShieldWindowReason
 	case choice == srd521.CohortEnd:
 		plan.Targets = []CohortTarget{self}
 		conditions, decodeErr := srd521.DecodeConditions(pc.Stats)
@@ -1419,6 +1424,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	return result, nil
 }
+
+// ShieldWindowReason refuses Shield outside the reaction window a foe's hit
+// opens.
+const ShieldWindowReason = "Shield is a Reaction to being hit by an attack roll: cast it from the reaction window while the hit waits."
 
 // HellishRebukeWindowReason refuses Hellish Rebuke outside the reaction window
 // a foe's damaging hit opens.

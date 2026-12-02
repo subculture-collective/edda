@@ -18,11 +18,13 @@ export function ReactionChoice({ campaignId, actorId, sheet, encounter }: {
  const target = encounter.actors.find(actor => actor.id === trigger.target_id);
  const uncanny = trigger.deflect?.feature === 'uncanny-dodge';
  const damaged = trigger.damaged;
- // Hellish Rebuke's lowest slot level with a slot left.
+ // Hellish Rebuke's and Shield's lowest slot level with a slot left.
  const rebukeSlot = [1, 2, 3, 4, 5, 6, 7, 8, 9].find(slot => (sheet.resources.find(r => r.id === `spell-slot-${slot}`)?.current ?? 0) > 0);
  return <section aria-label="Reaction choice" className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
   <div className="min-h-0 flex-1 overflow-y-auto">
-   <p role="status" className="text-sm text-champagne">{damaged
+   <p role="status" className="text-sm text-champagne">{trigger.shield
+    ? `${target?.name ?? 'The foe'}'s ${trigger.shield.attack.weapon} ${trigger.shield.attack.outcome} (total ${trigger.shield.attack.total} against your Armor Class ${trigger.shield.armor_class}) for ${trigger.shield.attack.damage} ${trigger.shield.attack.damage_type} damage, which is waiting. You may cast Shield for +5 Armor Class until the start of your next turn, spending your reaction and a spell slot, or decline and take it.`
+    : damaged
     ? `${target?.name ?? 'The foe'}'s ${damaged.attack.weapon} hit you for ${damaged.taken} ${damaged.attack.damage_type} damage, which you have taken. You may answer with ${[damaged.hellish_rebuke && 'Hellish Rebuke', damaged.retaliation && 'Retaliation'].filter(Boolean).join(' or ')}, spending your reaction, or decline at no cost.`
     : trigger.cutting_words
     ? `${target?.name ?? 'The foe'}'s ${trigger.cutting_words.attack.weapon} ${trigger.cutting_words.attack.outcome} (total ${trigger.cutting_words.attack.total} against your Armor Class ${trigger.cutting_words.armor_class}) for ${trigger.cutting_words.attack.damage} ${trigger.cutting_words.attack.damage_type} damage, which is waiting. You may use Cutting Words to subtract your Bardic Inspiration die from the attack roll or the damage roll, spending your reaction and one use, or decline and take it.`
@@ -36,12 +38,16 @@ export function ReactionChoice({ campaignId, actorId, sheet, encounter }: {
    {damaged.retaliation && inventory.data?.filter(item => item.equipped && item.quantity > 0 && item.item_type === 'weapon' && !!item.properties.srd521_id).map(item => <button key={item.id} type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection(`combat-react:${item.id}`)}>Preview Retaliation with {item.name}</button>)}
    <button type="button" className="hud-btn min-h-11" onClick={() => setSelection('combat-decline-reaction')}>Preview decline</button>
   </div>}
+  {!selection && trigger.shield && <div className="flex shrink-0 flex-col gap-2">
+   {rebukeSlot && <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection(`combat-shield:${rebukeSlot}`)}>Preview Shield</button>}
+   <button type="button" className="hud-btn min-h-11" onClick={() => setSelection('combat-decline-reaction')}>Preview decline</button>
+  </div>}
   {!selection && trigger.cutting_words && <div className="flex shrink-0 flex-col gap-2">
    <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection('combat-cutting-words:attack')}>Preview Cutting Words on the attack roll</button>
    <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection('combat-cutting-words:damage')}>Preview Cutting Words on the damage roll</button>
    <button type="button" className="hud-btn min-h-11" onClick={() => setSelection('combat-decline-reaction')}>Preview decline</button>
   </div>}
-  {!selection && !trigger.cutting_words && !damaged && <div className="flex shrink-0 flex-col gap-2">
+  {!selection && !trigger.cutting_words && !trigger.shield && !damaged && <div className="flex shrink-0 flex-col gap-2">
    <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection(uncanny ? 'combat-uncanny-dodge' : trigger.deflect ? 'combat-deflect' : `combat-react:${trigger.weapon_id}`)}>{uncanny ? 'Preview Uncanny Dodge' : trigger.deflect ? 'Preview Deflect Attacks' : 'Preview opportunity attack'}</button>
    <button type="button" className="hud-btn min-h-11" onClick={() => setSelection('combat-decline-reaction')}>Preview decline</button>
   </div>}

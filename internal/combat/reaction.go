@@ -21,6 +21,9 @@ const (
 	// EncounterHellishRebuke casts Hellish Rebuke as the Reaction to a foe's
 	// damaging hit; the intent's SlotLevel is the slot.
 	EncounterHellishRebuke = "combat-hellish-rebuke"
+	// EncounterShield casts Shield as the Reaction to a foe's hit that waits
+	// for the decision; the intent's SlotLevel is the slot.
+	EncounterShield = "combat-shield"
 )
 
 // ReactionTrigger suspends the NPC immediately before its voluntary withdrawal
@@ -40,6 +43,9 @@ type ReactionTrigger struct {
 	// CuttingWords is set instead when the hit waits for the Bard's Cutting
 	// Words decision. TargetID is then the attacker.
 	CuttingWords *CuttingWordsTrigger `json:"cutting_words,omitempty"`
+	// Shield is set instead when the hit waits for the caster's Shield
+	// decision. TargetID is then the attacker.
+	Shield *ShieldTrigger `json:"shield,omitempty"`
 	// Damaged is set instead when a foe's hit has damaged the player, who may
 	// answer it with a Reaction. TargetID is then the attacker.
 	Damaged *DamagedTrigger `json:"damaged,omitempty"`
@@ -75,6 +81,15 @@ type CuttingWordsTrigger struct {
 	ArmorClass int                   `json:"armor_class"`
 }
 
+// ShieldTrigger holds the rolled hit, its place in the NPC's action and the
+// Armor Class its total met, so the rest of that action resumes after the
+// decision.
+type ShieldTrigger struct {
+	Attack     *srd521.AttackReceipt `json:"attack"`
+	Index      int                   `json:"index"`
+	ArmorClass int                   `json:"armor_class"`
+}
+
 // ReactionState tracks the player's reaction separately from the active budget.
 type ReactionState struct {
 	Available bool             `json:"available"`
@@ -97,6 +112,20 @@ func (e *Encounter) SpendCuttingWords() error {
 	}
 	e.Reaction.Available = false
 	return nil
+}
+
+// SpendShield spends the player's Reaction on the pending hit.
+func (e *Encounter) SpendShield() error {
+	if e.Status != "active" || e.Active().Player || e.Reaction == nil || !e.Reaction.Available || !e.ShieldPending() {
+		return fmt.Errorf("No eligible reaction is pending.")
+	}
+	e.Reaction.Available = false
+	return nil
+}
+
+// ShieldPending reports an NPC hit waiting for the Shield decision.
+func (e *Encounter) ShieldPending() bool {
+	return e.Reaction != nil && e.Reaction.Pending != nil && e.Reaction.Pending.Shield != nil
 }
 
 // CuttingWordsPending reports an NPC hit waiting for the Cutting Words decision.
@@ -136,7 +165,7 @@ func (e *Encounter) SpendRebuke() error {
 // or a damaging hit Berserker Retaliation answers.
 // The shared engine validates equipment, current scene and target as well.
 func (e *Encounter) SpendReaction() error {
-	if e.Status != "active" || e.Active().Player || e.Reaction == nil || !e.Reaction.Available || e.Reaction.Pending == nil || e.Reaction.Pending.Deflect != nil || e.Reaction.Pending.CuttingWords != nil || e.Space == nil {
+	if e.Status != "active" || e.Active().Player || e.Reaction == nil || !e.Reaction.Available || e.Reaction.Pending == nil || e.Reaction.Pending.Deflect != nil || e.Reaction.Pending.CuttingWords != nil || e.Reaction.Pending.Shield != nil || e.Space == nil {
 		return fmt.Errorf("No eligible reaction is pending.")
 	}
 	if d := e.Reaction.Pending.Damaged; d != nil && !d.Retaliate {

@@ -284,6 +284,19 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 					emanation.recordSpeed(encounter)
 					return receipts, effects, nil
 				}
+				// A Sorcerer or Wizard may cast Shield against any hit while it
+				// has no Shield.
+				if attack.Outcome != "miss" && !encounter.Shielded(player.ID) {
+					ready, err := shieldReady(ctx, tx, campaignID, player.ID)
+					if err != nil {
+						return nil, nil, err
+					}
+					if ready {
+						encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: npc.ID, SpaceRevision: encounter.Space.Revision, Shield: &combat.ShieldTrigger{Attack: attack, Index: i, ArmorClass: ac}}
+						emanation.recordSpeed(encounter)
+						return receipts, effects, nil
+					}
+				}
 			}
 		}
 		// Each NPC attack is one damage source, so Multiattack saves per attack
@@ -359,7 +372,7 @@ func npcTurnNarrative(attacks []*srd521.AttackReceipt, effects []*srd521.EffectR
 		if d := attack.Deflect; d != nil {
 			narrative += fmt.Sprintf(" Deflect Attacks reduced %d to %d.", d.DamageBefore, d.DamageAfter)
 		}
-		narrative += attack.MirrorImage.Note() + attack.FireShield.Note()
+		narrative += attack.Shield.Note() + attack.MirrorImage.Note() + attack.FireShield.Note()
 		if u := attack.UncannyDodge; u != nil {
 			narrative += fmt.Sprintf(" Uncanny Dodge halved %d to %d.", u.Before, u.After)
 		}

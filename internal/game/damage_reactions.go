@@ -19,19 +19,24 @@ import (
 // a slot of that level left and the components at hand. slot 0 asks for any
 // level; another value checks that level only.
 func RebukeSlot(stats []byte, sheet *srd521.CharacterSheet, slot int) (int, string) {
-	spell, _ := srd521.CohortSpellByID(srd521.HellishRebukeSpell)
+	return reactionSpellSlot(stats, sheet, srd521.HellishRebukeSpell, slot)
+}
+
+// reactionSpellSlot is RebukeSlot for any Reaction cohort spell.
+func reactionSpellSlot(stats []byte, sheet *srd521.CharacterSheet, id string, slot int) (int, string) {
+	spell, _ := srd521.CohortSpellByID(id)
 	var envelope struct {
 		Build srd521.Build `json:"srd521"`
 	}
 	if json.Unmarshal(stats, &envelope) != nil || envelope.Build.Casting == nil || envelope.Build.Casting.SpellCohort == nil || !srd521.IsSpellCohortFixture(sheet) {
-		return 0, "Hellish Rebuke is not available to this caster."
+		return 0, spell.Label + " is not available to this caster."
 	}
 	b := &envelope.Build
 	levels := []int{slot}
 	if slot == 0 {
 		levels = []int{1, 2, 3, 4, 5, 6, 7, 8, 9}
 	}
-	reason := "No spell slot of level 1 or higher remains for Hellish Rebuke."
+	reason := "No spell slot of level 1 or higher remains for " + spell.Label + "."
 	for _, level := range levels {
 		if access := srd521.CohortAccessReasonAt(b, srd521.CasterClassLevel(sheet), spell, "", level); access != "" {
 			reason = access

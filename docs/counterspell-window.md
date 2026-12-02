@@ -95,6 +95,15 @@ concentration spell can be suspended here.
   [`/as` command](tui-characters.md) to use. The TUI has no Cure Wounds command;
   casts start in the web client.
 
+## Not covered
+
+- The player's own Counterspell against a creature that casts (#1277, #1278).
+  No foe stat block in Edda casts a spell (the Bandit, Wolf and Brown Bear do
+  not), so the trigger has nothing to wait on. A trusted ruling that makes a
+  foe cast would need a foe casting model first, not only this window.
+- A reactor's Counterspell against any cast but the Cure Wounds self cast: the
+  window holds one fixed attempt, with no way to resume an arbitrary spell.
+
 ## Verification
 
 - `internal/rules/srd521/counterspell_test.go`: suspend without spending, every
