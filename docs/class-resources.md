@@ -100,7 +100,8 @@ count. The level-two Human Soldier Fighter keeps its [own path](action-surge.md)
 
 An Attack action on the player's own turn makes 2 attacks from Fighter level 5, 3
 from 11 and 4 from 20. `AttacksPerAction` takes the largest total, never the
-sum, so the Monk's Extra Attack and the Fighter's do not stack. The isolated
+sum, so the Monk's, the Barbarian's (two attacks from level 5; #446) and the
+Fighter's do not stack. The isolated
 [multiclass fixture](character-advancement.md#multiclass-entry-431-509-555-636-822-1219)
 lists Extra Attack once but plays no attack. An Opportunity
 Attack and a Reaction are single attacks. The fixtures can only Unarmed Strike,
@@ -145,8 +146,22 @@ Sorcerer](wizard-and-sorcerer.md).
   column.
 - Divine Strike (#570), skipped: it needs a Cleric weapon attack, and no fixture
   can make one.
-- Tactical Mind (#738), Studied Attacks and the other Fighter features, and
-  Heroic Inspiration for Second Wind's die.
+- Tactical Mind (#738), the other Fighter features, and Heroic Inspiration for
+  Second Wind's die.
+
+## Studied Attacks (#745)
+
+From Fighter level 13, an attack roll that misses a creature gives Advantage on
+the next attack roll against that same creature before the end of the Fighter's
+next turn. The encounter saves one window on the player (`studied`: the target
+and the round and turn it opened on). It is not an automatic miss and skips no
+roll; it names one creature; the next attack roll against that creature, hit or
+miss, spends it first, and a new miss opens a fresh one, so windows never stack.
+It ends with the Fighter's next turn, whether the miss came on that turn or on
+another creature's (a Reaction). The Longsword and Unarmed Strike attacks apply
+it (a Flurry-style strike counts as its own roll). A hit, a Critical Hit and an
+unknown outcome open nothing, and the preview names the Advantage from the
+shared attack facts. The Fighter level 13 fixture lists `studied-attacks`.
 
 ## Controls
 

@@ -301,3 +301,18 @@ tab lists Focus Points, the Focus save DC and Wholeness of Body uses.
   swimming in its movement model.
 - Releasing a grapple, an NPC choosing to escape one, and encounters with more
   than two creatures.
+
+## Level 1 first-class admission (#823)
+
+`srd521.AdmitMonk` previews the one legal first-class transition: a new
+character's Monk level 1. It applies exactly the Monk table's row 1: Hit Die d8
+(Hit Points 8 + Constitution, at least 1), Martial Arts die d6, no Focus Points,
+no Unarmored Movement, and Martial Arts and Unarmored Defense once each. The
+Proficiency Bonus (+2) and the XP (0, next level 300) come from the
+character-advancement table at the total character level after the transition,
+never from the Monk table's own column. It refuses a stale revision, any
+existing class level (a later Monk level is an adjacent transition and a later
+class is the [multiclass entry](character-advancement.md#multiclass-entry-431-509-555-636-822-1219)), another class,
+an unknown origin, an unknown Constitution score and a feature already granted.
+It writes nothing, stores no character, grants no class eligibility and
+implements no feature behaviour.

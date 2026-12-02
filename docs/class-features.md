@@ -20,19 +20,20 @@ build with a `features` object:
 |---|---|
 | `profile` | `class-features-isolated-v1` |
 | `isolated_entitlement` | must be `true` |
-| `armor_class` | the bound Armor Class, 10 through 30; Edda derives no Unarmored Defense |
+| `armor_class` | the bound Armor Class, 10 through 30, for every class but the Barbarian. A Barbarian derives Unarmored Defense (10 + Dexterity + Constitution, 2 more with a Shield; #438), so this field is optional and never used for it |
 | `subclass` | optional; `berserker` on a level 7 or 18 Barbarian only |
 
 | Fixture | Features | File |
 |---|---|---|
 | Barbarian 2 | Danger Sense, Reckless Attack | [`barbarian2_features.json`](../internal/rules/srd521/testdata/barbarian2_features.json) |
-| Barbarian 7 | Danger Sense, Reckless Attack, Primal Knowledge, Feral Instinct, Instinctive Pounce | [`barbarian7_features.json`](../internal/rules/srd521/testdata/barbarian7_features.json) |
-| Barbarian 18 | Danger Sense, Reckless Attack, Primal Knowledge, Feral Instinct, Instinctive Pounce, Brutal Strike, Indomitable Might | [`barbarian18_features.json`](../internal/rules/srd521/testdata/barbarian18_features.json) |
+| Barbarian 7 | Danger Sense, Reckless Attack, Primal Knowledge, Extra Attack, Feral Instinct, Instinctive Pounce | [`barbarian7_features.json`](../internal/rules/srd521/testdata/barbarian7_features.json) |
+| Barbarian 18 | Danger Sense, Reckless Attack, Primal Knowledge, Extra Attack, Feral Instinct, Instinctive Pounce, Brutal Strike, Indomitable Might | [`barbarian18_features.json`](../internal/rules/srd521/testdata/barbarian18_features.json) |
 | Monk 7 | Evasion | [`monk7_features.json`](../internal/rules/srd521/testdata/monk7_features.json) |
 
 The sheet derives ability modifiers, proficiency, saving throws, skills and
-maximum HP. It lists Hit Dice and, for a Barbarian, Rage uses. Focus, Unarmored
-Defense, Fast Movement and Unarmored Movement are absent. Their only attack is
+maximum HP. It lists Hit Dice and, for a Barbarian, Rage uses and, from level 5,
+Extra Attack (two attacks with the Attack action; #446). Focus, Fast Movement
+and Unarmored Movement are absent. Their only attack is
 the ordinary Unarmed Strike, and they have no equipment or advancement action.
 An encounter starts without a weapon.
 

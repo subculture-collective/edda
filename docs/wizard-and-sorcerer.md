@@ -203,13 +203,31 @@ These change the saved spellbook only; there is no action for them yet.
   one level 1 and one level 2 book spell, each with an Action casting time (the
   Wizard list now carries `casting_time`). They are always prepared and outside the
   prepared count; a spell in the prepared list, a Bonus Action, Reaction or
-  1-minute spell and a same-level pair are refused. Casting them and the Long Rest
-  study swap are not played.
+  1-minute spell and a same-level pair are refused. Casting them is not played.
+- **Spell Mastery replacement (#1786).** A level 18 Wizard with Spell Mastery may
+  replace one of the two as a Long Rest finishes: `+mastery=old>new` after the
+  usual entry (and after `+prepare=` and `+cantrip=`, in that order). The new
+  spell is a different book spell of the same level, cast as an Action and not
+  prepared (`ReplaceSpellMastery`). Only one is replaced per rest; a second
+  `+mastery`, a level 2 spell for the level 1 one, a rest stopped early, a Short
+  Rest and a Wizard without Spell Mastery are refused, and a refused swap refuses
+  the whole rest. The web Long Rest option shows the two selects.
 
-## Long Rest spell changes (#1774, #1766)
+## Sorcerer spell slots (#1182)
+
+A Sorcerer's slots come from its own class level in all nine columns (Sorcerer 3
+has four level 1 and two level 2 slots), never from the total character level,
+and there is no tenth column. A multiclass character with one Spellcasting class
+uses that class's table at its own level; two or more use the shared Multiclass
+Spellcaster row. A completed Long Rest restores every expended slot once, with
+the Sorcery Points as a separate source in the same recharge event; a Short Rest,
+an interrupted rest and a repeated event restore nothing.
+`sorcerer_slots_test.go` holds the positive row and the negatives.
+
+## Long Rest spell changes (#1774, #1766, #1786)
 
 A Wizard's `rest-long` entry may add `+prepare=a,b,c` (the new prepared list) and
-`+cantrip=old>new` (one cantrip replaced) after the usual entry, for example
+`+cantrip=old>new` (one cantrip replaced) and, at level 18, `+mastery=old>new` after the usual entry, for example
 `resumed-1+prepare=magic-missile,shield+cantrip=light>fire-bolt`. They apply as
 the rest finishes. The prepared list follows the Preparation rule (distinct book
 spells, within the table's count, of a slot level the Wizard has, so it can grow

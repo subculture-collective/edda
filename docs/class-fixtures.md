@@ -30,12 +30,22 @@ refused. Neither fixture can make a weapon attack, cast, rest or advance.
 ## Fast Movement
 
 - **Entitlement.** `class: "barbarian"`,
-  `barbarian.profile: "barbarian-fast-movement-isolated-v1"`. Levels 4 and 5, no
-  Shield, with `armor` `none` or `chain-mail` (Strength 13 or higher). Fixture:
+  `barbarian.profile: "barbarian-fast-movement-isolated-v1"`. Levels 4 and 5,
+  with `armor` `none` or `chain-mail` (Strength 13 or higher) and an optional
+  Shield. Fixture:
   [`barbarian5_fast_movement.json`](../internal/rules/srd521/testdata/barbarian5_fast_movement.json).
-- **Supplied Armor Class.** The entitlement states `unarmored_armor_class`
-  (10–25). Edda does not derive it: Unarmored Defense (#438) is not
-  implemented.
+- **Unarmored Defense (#438).** The Armor Class is derived: 10 + Dexterity +
+  Constitution with no armor, and a Shield adds 2. Armor replaces the formula
+  (chain mail is 16, 18 with a Shield) and no other base is added. The old
+  `unarmored_armor_class` field is still read but never used, so a stale or
+  alternate value cannot replace the derived one. The same rule applies to the
+  Barbarian 2, 7 and 18 [feature fixtures](class-features.md).
+- **Extra Attack (#446).** From level 5 the Attack action on the Barbarian's own
+  turn makes two attacks (`srd521.BarbarianAttacks`). An Opportunity Attack, a
+  Reaction, a Bonus Action strike and Action Surge's own Attack action are not
+  extra attacks. The count is a total, so another class's Extra Attack never
+  adds to it. Level 4 makes one. The feature fixtures at levels 7 and 18 list it
+  too. The only attack is the Unarmed Strike, so the count shows there.
 - **Rule.** The sheet's `speed` is 30 feet (the fixture is Human), plus 10 from
   level 5 unless it wears chain mail. At 0 Hit Points or Unconscious it is 0. It
   is derived from the saved armor and conditions, never stored, so it cannot
