@@ -1210,7 +1210,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, ErrActionRefresh
 		}
 		equipment := prepared.Equipment
-		tag, err := tx.Exec(ctx, `UPDATE items SET equipped=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND player_character_id=$4 AND equipped=$5 AND quantity=1`, equipment.EquippedAfter, equipment.ItemID, campaignID, pc.ID, equipment.EquippedBefore)
+		tag, err := tx.Exec(ctx, `UPDATE items SET equipped=$1,properties=CASE WHEN $1 THEN properties ELSE properties-'`+srd521.SacredWeaponKey+`' END,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND player_character_id=$4 AND equipped=$5 AND quantity=1`, equipment.EquippedAfter, equipment.ItemID, campaignID, pc.ID, equipment.EquippedBefore)
 		if err != nil {
 			return nil, err
 		}

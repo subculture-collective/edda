@@ -63,6 +63,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	// priorCasts is how many times an Augury or Divination was cast since the
 	// caster's last Long Rest, before this casting.
 	priorCasts := 0
+	prayerRest := ""
 	// Moving Hunter's Mark keeps its cast, duration and concentration.
 	if plan.Choice == srd521.CohortMove {
 		casting.Concentration.RecipientIDs = []string{first.ID.String()}
@@ -125,6 +126,21 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 					return nil, ErrActionRefresh
 				}
 				fixture.Prestidigitation = srd521.AddPrestidigitation(fixture.Prestidigitation, srd521.PrestidigitationEffect{CastID: request.ActionID.String(), Kind: plan.Choice, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + seconds}, r.TimeAfter)
+			}
+		case srd521.PrayerOfHealingSpell:
+			// The caster, when it is one of its own recipients, gets the Short
+			// Rest benefit in the build saved below.
+			if slices.ContainsFunc(targets, func(t game.CohortTarget) bool { return t.ID == pc.ID }) {
+				if benefit, ok := srd521.ApplyPrayerRestBenefit(&envelope.Build, sheet, request.ActionID.String(), r.TimeAfter); ok {
+					prayerRest = benefit.Text
+					r.SourceIDs = append(r.SourceIDs, benefit.SourceIDs...)
+				}
+			}
+		case srd521.LocateCreatureSpell:
+			if kind, nearest := strings.CutPrefix(plan.Choice, "nearest-"); nearest {
+				fixture.Locate = &srd521.LocateSearch{Kind: kind, Creature: true}
+			} else {
+				fixture.Locate = &srd521.LocateSearch{ObjectID: first.ID.String(), Creature: true}
 			}
 		case srd521.LocateObjectSpell:
 			if kind, nearest := strings.CutPrefix(plan.Choice, "nearest-"); nearest {
@@ -256,6 +272,30 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if len(plan.Findings) == 0 {
 			r.Results = append(r.Results, srd521.CohortResult{Target: "Senses", Outcome: "nothing of that kind is sensed within 30 feet; this does not establish that none is present"})
 		}
+	case spell.ID == srd521.LocateCreatureSpell:
+		search := fixture.Locate
+		if search == nil || !search.Creature {
+			return nil, ErrActionRefresh
+		}
+		found, ok := game.LocateCreatureResult(*search, plan.Objects)
+		// A search by kind never names the creature it finds.
+		label := "Nearest creature of type " + search.Kind
+		if search.ObjectID != "" {
+			label = "The named creature"
+			if i := slices.IndexFunc(plan.Objects, func(o game.LocatedObject) bool { return o.ID.String() == search.ObjectID }); i >= 0 {
+				label = plan.Objects[i].Name
+			}
+		}
+		outcome := "nothing is sensed within 1,000 feet"
+		if ok {
+			outcome = "to the " + found.Facts.Direction
+			if *found.Facts.Moving {
+				outcome += ", moving " + found.Facts.Heading
+			} else {
+				outcome += ", not moving"
+			}
+		}
+		r.Results = append(r.Results, srd521.CohortResult{Target: label, Outcome: outcome})
 	case spell.ID == srd521.LocateObjectSpell:
 		search := fixture.Locate
 		if search == nil {
@@ -412,6 +452,21 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 				return err
 			}
 			entry.Outcome += "; it can't benefit from Prayer of Healing again until its own Long Rest completes"
+			// The Short Rest benefit (#926). The caster's own is already in the
+			// saved build above.
+			if t.ID == pc.ID {
+				if prayerRest != "" {
+					entry.Outcome += "; " + prayerRest
+				}
+				return nil
+			}
+			text, err := prayerRestBenefit(ctx, tx, campaignID, t.ID, request.ActionID.String(), r.TimeAfter)
+			if err != nil {
+				return err
+			}
+			if text != "" {
+				entry.Outcome += "; " + text
+			}
 			return nil
 		}); err != nil {
 			return nil, err
@@ -478,6 +533,33 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, err
 		}
 		result(first, "is protected for up to 10 minutes while you concentrate: Aberrations, Celestials, Elementals, Fey, Fiends and Undead have Disadvantage on attack rolls against it and can't give it the Charmed or Frightened condition. One flask of Holy Water consumed")
+	case spell.ID == srd521.DispelEvilAndGoodSpell && plan.Choice == srd521.CohortBreak:
+		if !activeEncounter(encounter) {
+			return nil, ErrActionRefresh
+		}
+		actor := encounterActor(encounter, first.ID)
+		if actor == nil {
+			return nil, ErrActionRefresh
+		}
+		instances := srd521.DispelBreakInstances(actor.Conditions, game.DispelBreakTypeOf(encounter))
+		if len(instances) == 0 {
+			return nil, ErrActionRefresh
+		}
+		for _, i := range instances {
+			ended, err := EndConditionsByEffect(ctx, tx, campaignID, first.ID, encounter, srd521.ConditionEndEvent{Source: srd521.DispelBreakSource, Conditions: []string{i.Condition}, InstanceID: i.ID})
+			if err != nil {
+				return nil, err
+			}
+			if len(ended.Ended) != 1 {
+				return nil, ErrActionRefresh
+			}
+		}
+		// The spell ends once the conditions do, with its Concentration.
+		casting.Concentration, r.After = nil, nil
+		if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, pc.HP); err != nil {
+			return nil, err
+		}
+		result(first, fmt.Sprintf("is freed of %d Charmed or Frightened condition(s) from Celestials, Elementals, Fey, Fiends or Undead; conditions from any other creature stay, and Dispel Evil and Good ends", len(instances)))
 	case spell.ID == srd521.DispelEvilAndGoodSpell:
 		result(first, "is warded for up to 1 minute while you concentrate: Celestials, Elementals, Fey, Fiends and Undead have Disadvantage on attack rolls against you")
 	case spell.ID == srd521.AuraOfLifeSpell:
@@ -673,6 +755,35 @@ func healCohortTarget(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, t ga
 		encounter.SetHP(t.ID, after)
 	}
 	return entry, nil
+}
+
+// prayerRestBenefit gives one of the caster's other characters Prayer of
+// Healing's Short Rest benefit and saves its ledger with its current Hit
+// Points. The row is locked. It returns "" when the character gets none.
+func prayerRestBenefit(ctx context.Context, tx pgx.Tx, campaignID, id uuid.UUID, castID string, now int) (string, error) {
+	var stats []byte
+	var level, hp, maxHP, xp int
+	if err := tx.QueryRow(ctx, `SELECT stats,level,hp,max_hp,experience FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, id, campaignID).Scan(&stats, &level, &hp, &maxHP, &xp); err != nil {
+		return "", err
+	}
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	if err := json.Unmarshal(stats, &envelope); err != nil {
+		return "", nil
+	}
+	sheet, err := srd521.Project(stats, level, hp, maxHP, xp)
+	if err != nil {
+		return "", nil
+	}
+	benefit, ok := srd521.ApplyPrayerRestBenefit(&envelope.Build, sheet, castID, now)
+	if !ok {
+		return "", nil
+	}
+	if err := saveCaster(ctx, tx, campaignID, id, &envelope.Build, hp); err != nil {
+		return "", err
+	}
+	return benefit.Text, nil
 }
 
 // healSpellRecipients restores a healing spell's one roll to each target. A

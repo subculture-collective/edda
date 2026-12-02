@@ -174,6 +174,9 @@ type IncomingAttack struct {
 	AttackerBane string
 	// MagicWeapon is a live Magic Weapon's bonus on the attacking weapon.
 	MagicWeapon int
+	// SacredWeapon is a live Sacred Weapon's bonus to this weapon's attack
+	// rolls only (never its damage).
+	SacredWeapon int
 	// SpellAbility is the ability a live Shillelagh has the attack and damage
 	// rolls use in place of Strength, or "".
 	SpellAbility string

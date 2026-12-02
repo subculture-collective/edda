@@ -83,6 +83,8 @@ type StoredAction struct {
 	Cohort *CohortPlan
 	// MagicWeapon is the live Magic Weapon bonus on the attacking weapon.
 	MagicWeapon int
+	// SacredWeapon is the live Sacred Weapon bonus to its attack rolls.
+	SacredWeapon int
 	// Shillelagh says the attacking Club or Quarterstaff carries the
 	// attacker's live Shillelagh; PoisonersKit that the attacker has a
 	// Poisoner's Kit on its person.
@@ -286,6 +288,18 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		modifier.Derivation = append(modifier.Derivation, bonus)
 		modifier.Value += bonus.Value
 	}
+	// A live Sacred Weapon adds the Charisma modifier, at least +1, to this
+	// weapon's attack rolls, and to its attack modifier here.
+	if effect := srd521.DecodeSacredWeapon(properties); effect.Live(pc.ID.String(), now) && srd521.SacredWeaponImbuable(item.ID) {
+		result.SacredWeapon = srd521.SacredWeaponAttackBonus(sheet)
+		bonus := srd521.SacredWeaponTerm(result.SacredWeapon)
+		modifier.Derivation = append(modifier.Derivation, bonus)
+		modifier.Value += bonus.Value
+	}
+	if options.Sacred && result.SacredWeapon == 0 {
+		preview.Reason = "Radiant damage needs a live Sacred Weapon on this weapon."
+		return result, nil
+	}
 	mastery, err := srd521.WeaponMastery(sheet, pc.Stats, item.ID)
 	if err != nil {
 		preview.Reason = err.Error()
@@ -460,6 +474,14 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/warlock/invocations/pact-of-the-blade")
 	}
 	preview.Options = append(preview.Options, weaponGearNotes(weapon, result.Ammo)...)
+	if result.SacredWeapon > 0 {
+		note := fmt.Sprintf("Sacred Weapon: +%d to this weapon's attack rolls (your Charisma modifier, at least +1); %s. Add +%s to deal Radiant damage instead of the weapon's normal type on a hit.", result.SacredWeapon, srd521.SacredWeaponLightText(), srd521.SacredRadiantOption)
+		if options.Sacred {
+			note = fmt.Sprintf("Sacred Weapon: +%d to this attack roll; a hit deals Radiant damage instead of the weapon's normal type.", result.SacredWeapon)
+		}
+		preview.Options = append(preview.Options, note)
+		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:character/feature/paladin/oath-of-devotion/sacred-weapon")
+	}
 	if result.MagicWeapon > 0 {
 		preview.Options = append(preview.Options, fmt.Sprintf("Magic Weapon: +%d to this weapon's attack and damage rolls.", result.MagicWeapon))
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/spells/magic-weapon")

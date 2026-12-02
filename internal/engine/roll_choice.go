@@ -71,6 +71,9 @@ func resolveRollChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 		if options.Pact != "" {
 			weapon.Damage.Type = options.Pact
 		}
+		if options.Sacred {
+			weapon.Damage.Type = "radiant"
+		}
 		if target, err = targetArmorClass(ctx, tx, campaignID, creature, prepared.Clock); err != nil {
 			return nil, "", "", "", err
 		}

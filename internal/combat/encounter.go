@@ -60,6 +60,10 @@ const (
 	EncounterLandsAid     = "combat-lands-aid"
 	EncounterPresenceFree = "presence-free"
 	EncounterNimbusFree   = "holy-nimbus-free"
+	// EncounterSacredFree is what imbuing a weapon with Sacred Weapon spends: no
+	// action of its own, because it is part of taking the Attack action. It is
+	// never an intent's kind.
+	EncounterSacredFree = "sacred-weapon-free"
 	// EncounterUtilize is what an item use that takes the Utilize action spends:
 	// Haste's extra action first, otherwise the action. It is never an intent's
 	// kind.
@@ -735,6 +739,12 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		}
 		e.Budget.ResurgenceUsed = true
 	case EncounterEndTurn, EncounterSuperior, EncounterEndPalm, EncounterWingsFree, EncounterNimbusFree, EncounterPresenceFree:
+	case EncounterSacredFree:
+		// Part of taking the Attack action: it needs that action still to be taken
+		// or under way, and takes nothing of its own.
+		if !e.Budget.Action && e.Budget.Attacks < 1 {
+			return fmt.Errorf("Sacred Weapon is used when you take the Attack action.")
+		}
 	case EncounterBlinkSteps:
 		if !e.Budget.BlinkWindow {
 			return fmt.Errorf("Blink Steps follow an Attack or Magic action immediately.")
@@ -750,14 +760,14 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 	default:
 		return fmt.Errorf("unsupported encounter action")
 	}
-	if kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != EncounterNimbusFree && kind != EncounterPresenceFree && kind != srd521.WildResurgenceUse && kind != EncounterDamageChoice && kind != EncounterRollChoice {
+	if kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != EncounterNimbusFree && kind != EncounterSacredFree && kind != EncounterPresenceFree && kind != srd521.WildResurgenceUse && kind != EncounterDamageChoice && kind != EncounterRollChoice {
 		e.Budget.Acted = true
 	}
 	// Spends that take no action leave Blink Steps' window and Merge with
 	// Shadows alone: the end of the turn, a free ending, a window's answer and
 	// the activation itself. Blink Steps may only follow the Attack or Magic
 	// action just taken, so any other action, a move included, closes it.
-	free := kind == EncounterEndTurn || kind == EncounterDamageChoice || kind == EncounterRollChoice || kind == EncounterSuperior || kind == EncounterEndPalm || kind == EncounterWingsFree || kind == EncounterNimbusFree || kind == EncounterPresenceFree || kind == srd521.WildResurgenceUse
+	free := kind == EncounterEndTurn || kind == EncounterDamageChoice || kind == EncounterRollChoice || kind == EncounterSuperior || kind == EncounterEndPalm || kind == EncounterWingsFree || kind == EncounterNimbusFree || kind == EncounterSacredFree || kind == EncounterPresenceFree || kind == srd521.WildResurgenceUse
 	if !free && kind != EncounterBlinkSteps {
 		e.Budget.BlinkWindow = e.Active().Player && (kind == srd521.MartialAttack || kind == EncounterUnarmed || kind == EncounterWildShapeAttack || kind == srd521.SpellCast)
 	}

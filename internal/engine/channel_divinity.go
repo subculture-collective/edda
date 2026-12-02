@@ -83,6 +83,8 @@ func resolveChannelDivinity(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 		narrative, err = channelSpark(ctx, tx, campaignID, pc, sheet, encounter, selected, entry, request, r, dice)
 	case srd521.ChannelTurnUndead:
 		narrative, err = channelTurnUndead(ctx, tx, campaignID, pc, sheet, encounter, selected, request, r, dice)
+	case srd521.ChannelSacredWeapon:
+		narrative, err = channelSacredWeapon(ctx, tx, campaignID, pc, sheet, selected, entry, prepared.Clock, r)
 	case srd521.ChannelPreserve:
 		narrative, pcHP, err = channelPreserve(ctx, tx, campaignID, pc, sheet, encounter, selected, entry, r)
 	default:
@@ -441,4 +443,38 @@ func (r *emanationRun) turnUndeadTurn(encounter *combat.Encounter, creature uuid
 		encounter.Budget.Turned = true
 		r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s is turned: on this turn it moves as far from the Cleric as it can.", actorName(encounter, creature)))
 	}
+}
+
+// channelSacredWeapon imbues the one held Melee weapon the entry names. The
+// weapon item carries the imbuement; a new one ends the Paladin's earlier
+// imbuement on any item, so only one weapon is imbued at a time.
+func channelSacredWeapon(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, selected []uuid.UUID, entry string, now int, r *srd521.ChannelReceipt) (string, error) {
+	if len(selected) != 0 {
+		return "", ErrActionRefresh
+	}
+	item, err := game.ReadSacredWeaponItem(ctx, tx, campaignID, pc.ID, entry, true)
+	if err != nil {
+		return "", err
+	}
+	if item == nil {
+		return "", ErrActionRefresh
+	}
+	if _, err := tx.Exec(ctx, `UPDATE items SET properties=properties-$3,updated_at=clock_timestamp() WHERE campaign_id=$1 AND properties#>>'{`+srd521.SacredWeaponKey+`,caster_id}'=$2`, campaignID, pc.ID.String(), srd521.SacredWeaponKey); err != nil {
+		return "", err
+	}
+	effect, err := json.Marshal(srd521.SacredWeaponEffect{CastID: item.ID.String(), CasterID: pc.ID.String(), StartedAt: now, ExpiresAt: now + srd521.SacredWeaponSeconds})
+	if err != nil {
+		return "", err
+	}
+	tag, err := tx.Exec(ctx, `UPDATE items SET properties=jsonb_set(properties,'{`+srd521.SacredWeaponKey+`}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND player_character_id=$4 AND equipped`, effect, item.ID, campaignID, pc.ID)
+	if err != nil {
+		return "", err
+	}
+	if tag.RowsAffected() != 1 {
+		return "", ErrActionRefresh
+	}
+	bonus := srd521.SacredWeaponAttackBonus(sheet)
+	outcome := fmt.Sprintf("is imbued for 10 minutes or until you use Sacred Weapon again: +%d to its attack rolls, each hit deals its normal damage type or Radiant as you choose, and %s", bonus, srd521.SacredWeaponLightText())
+	r.Results = append(r.Results, srd521.ChannelResult{TargetID: item.ID.String(), Target: item.Name, Outcome: outcome})
+	return fmt.Sprintf("Your %s %s.", item.Name, outcome), nil
 }

@@ -28,7 +28,7 @@ unreadable. A Fighter or any other class has no pool.
 a Paladin, from level 3 only. Another class's subclass, a subclass before level
 3 and any other value make the build unreadable. The sheet lists the subclass
 and each feature at or below the class level. Only the features below have an
-effect; the others (the always-prepared spells, Sacred Weapon, Smite of
+effect; the others (the always-prepared spells, Smite of
 Protection) are recorded and have no activation yet. The creation-choice
 fixture also offers the Paladin the Oath of Devotion at level 3
 ([creation choices](creation-choices.md)).
@@ -157,9 +157,39 @@ roster](foe-roster.md#holy-ward).
   stat block has an unknown type and is never sensed, and a creature whose
   distance or sight is not ruled is never offered.
 - Holy Nimbus' Bright Light (sunlight) and its Advantage on saves against
-  Fiends and Undead (#882) are not played. Sacred Weapon, Smite of Protection
-  and the Devotion spells (#877, #878, #880) are recorded only.
+  Fiends and Undead (#882) are not played. Smite of Protection
+  and the Devotion spells (#877, #880) are recorded only; Sacred Weapon is
+  [played](#sacred-weapon-878).
 - Disciple of Life, Blessed Healer, Supreme Healing, Divine Intervention and
   Potent Spellcasting are in [Cleric features](cleric-features.md).
 - The web and terminal clients do not offer these actions yet; they are API
   intents. The terminal lists the capabilities.
+
+## Sacred Weapon (#878)
+
+The Oath of Devotion's level 3 Channel Divinity option. It is the entry
+`sacred-weapon:<weapon item id>` of the `combat-channel-divinity` intent. It
+spends one Channel Divinity use and **no action of its own**: it is part of
+taking the Attack action, so it needs that action still to be taken or under way
+this turn (a Paladin with Extra Attack may imbue between its attacks). The item
+must be one of the Paladin's own equipped Melee SRD weapons. A ranged weapon, an
+unequipped one, another character's and a missing choice are refused with no
+change.
+
+The imbuement is saved on the weapon item as `srd521_sacred_weapon` (caster,
+start, 10 minutes). While it is live:
+
+- every attack roll with that weapon adds the Charisma modifier, at least +1, as
+  a "Sacred Weapon" term in the modifier. Damage gets nothing;
+- a hit deals the weapon's normal damage type, or Radiant when the attack entry
+  carries `+sacred-radiant`, chosen for each attack. The option is refused when
+  the weapon is not imbued;
+- using Sacred Weapon again, on any weapon, ends the earlier imbuement, so only
+  one weapon is imbued; so do unequipping the weapon, dropping it through a
+  condition or Wild Shape, and the 10 minutes.
+
+**Limits.** The weapon's Bright Light (20 feet) and Dim Light (20 feet more) are
+stated in the previews and the receipt; the encounter's light model does not
+change. Ending it by choice with no action is not played. It runs in an encounter
+on the Paladin's turn only, and the web and terminal clients do not offer it yet
+(it is an API intent).

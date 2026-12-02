@@ -409,6 +409,9 @@ func resolveWeaponAttack(sheet *CharacterSheet, w Weapon, armorClass int, facts 
 		bonus := MagicWeaponTerm(facts.MagicWeapon)
 		modifier, damage = derived(append(modifier.Derivation, bonus)...), damage+bonus.Value
 	}
+	if facts.SacredWeapon > 0 {
+		modifier = derived(append(modifier.Derivation, SacredWeaponTerm(facts.SacredWeapon))...)
+	}
 	// The Blowgun's printed damage is a flat 1, with no dice to double.
 	damage += w.Damage.Flat
 	r, err := resolveAttackRollN(sheet.RulesVersion, WeaponLabel(w), withExhaustion(sheet, modifier), damage, w.Damage.Dice, w.Damage.Sides, w.Damage.Type, armorClass, facts, dice)

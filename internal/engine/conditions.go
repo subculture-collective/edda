@@ -118,7 +118,7 @@ func dropHeldObjects(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UU
 		return nil
 	}
 	// A weapon the character lets go of loses its Shillelagh.
-	_, err = tx.Exec(ctx, `UPDATE items SET equipped=false,properties=properties-'`+srd521.ShillelaghKey+`',updated_at=clock_timestamp() WHERE campaign_id=$1 AND player_character_id=$2 AND id::text=ANY($3)`, campaignID, actorID, receipt.Dropped)
+	_, err = tx.Exec(ctx, `UPDATE items SET equipped=false,properties=properties-'`+srd521.ShillelaghKey+`'-'`+srd521.SacredWeaponKey+`',updated_at=clock_timestamp() WHERE campaign_id=$1 AND player_character_id=$2 AND id::text=ANY($3)`, campaignID, actorID, receipt.Dropped)
 	return err
 }
 

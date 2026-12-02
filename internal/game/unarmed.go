@@ -653,6 +653,10 @@ func SpendKind(intent ActionIntent) string {
 	if intent.Kind == combat.EncounterPresence && intent.EntryID != "" {
 		return combat.EncounterPresenceFree
 	}
+	// Sacred Weapon is part of taking the Attack action: no action of its own.
+	if intent.Kind == combat.EncounterChannelDivinity && srd521.ChannelEntryBase(intent.EntryID) == srd521.ChannelSacredWeapon {
+		return combat.EncounterSacredFree
+	}
 	// Divine Sense takes a Bonus Action; every other Channel Divinity effect
 	// takes the Magic action.
 	if intent.Kind == combat.EncounterChannelDivinity && srd521.ChannelBonusAction(intent.EntryID) {

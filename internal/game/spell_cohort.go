@@ -23,12 +23,13 @@ import (
 const (
 	// spellTargetKey rules one creature (an NPC's properties or another
 	// character's stats) as a spell target of the named casters.
-	spellTargetKey     = "srd521_spell_target"
-	spellTargetProfile = "spell-target-v1"
-	remainsProfile     = "remains-v1"
-	senseProfile       = "sense-v1"
-	locateProfile      = "locate-object-v1"
-	mendingProfile     = "mending-v1"
+	spellTargetKey        = "srd521_spell_target"
+	spellTargetProfile    = "spell-target-v1"
+	remainsProfile        = "remains-v1"
+	senseProfile          = "sense-v1"
+	locateProfile         = "locate-object-v1"
+	locateCreatureProfile = "locate-creature-v1"
+	mendingProfile        = "mending-v1"
 	// spellPointKey, in the caster's stats, rules one point the caster can see
 	// and the creatures within 30 feet of it.
 	spellPointKey     = "srd521_spell_point"
@@ -98,6 +99,10 @@ type LocateFacts struct {
 	Moving    *bool       `json:"moving"`
 	Heading   string      `json:"heading"`
 	LeadPath  *bool       `json:"lead_in_path"`
+	// Familiar, in a Locate Creature ruling, says the caster knows this
+	// creature; DifferentForm says it wears another form, such as Polymorph's.
+	Familiar      *bool `json:"familiar"`
+	DifferentForm *bool `json:"different_form"`
 }
 
 // LocatedObject is one object with its current ruling.
@@ -761,6 +766,68 @@ func readLocatedObjects(ctx context.Context, database statedb.DBTX, campaign dom
 	return out, rows.Err()
 }
 
+// readLocatedCreatures reads the creatures the GM has ruled for Locate Creature:
+// each NPC's `srd521_locate_creature` ruling, for this caster at its scene. A
+// ruling with a missing, unknown or extra field is not read.
+func readLocatedCreatures(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, lock bool) ([]LocatedObject, error) {
+	out := []LocatedObject{}
+	if pc.CurrentLocationID == nil {
+		return out, nil
+	}
+	locking := ""
+	if lock {
+		locking = " FOR UPDATE OF n"
+	}
+	rows, err := database.Query(ctx, `SELECT n.id,n.name,n.properties->'srd521_locate_creature' FROM npcs n WHERE n.campaign_id=$1 AND n.alive AND n.properties ? 'srd521_locate_creature' ORDER BY n.id`+locking, campaign.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var o LocatedObject
+		var raw []byte
+		if err := rows.Scan(&o.ID, &o.Name, &raw); err != nil {
+			return nil, err
+		}
+		f := &o.Facts
+		if !exactFields(raw, "profile", "actor_ids", "location_id", "kind", "familiar", "seen_within_30_feet", "distance_feet", "direction", "moving", "heading", "lead_in_path", "different_form") || json.Unmarshal(raw, f) != nil || f.Profile != locateCreatureProfile || f.Location != *pc.CurrentLocationID || !slices.Contains(f.Actors, pc.ID) || f.Familiar == nil || f.Seen == nil || f.DifferentForm == nil || f.Distance == nil || *f.Distance < 0 || f.Moving == nil || f.LeadPath == nil || !srd521.LocateCreatureKind(f.Object) || !slices.Contains(compassDirections, f.Direction) || (*f.Moving != slices.Contains(compassDirections, f.Heading)) {
+			continue
+		}
+		out = append(out, o)
+	}
+	return out, rows.Err()
+}
+
+// LocateCreatureKindSeen reports a kind the caster has seen up close at least
+// once: some ruled creature of it was seen within 30 feet.
+func LocateCreatureKindSeen(kind string, creatures []LocatedObject) bool {
+	return slices.ContainsFunc(creatures, func(o LocatedObject) bool { return o.Facts.Object == kind && *o.Facts.Seen })
+}
+
+// LocateCreatureResult answers one Locate Creature search: the named familiar
+// creature, or the nearest of a kind seen up close. A creature beyond 1,000
+// feet, behind any lead or in a different form is never found, and a kind never
+// seen close finds nothing.
+func LocateCreatureResult(search srd521.LocateSearch, creatures []LocatedObject) (LocatedObject, bool) {
+	var found LocatedObject
+	ok := false
+	for _, o := range creatures {
+		if *o.Facts.Distance > srd521.LocateCreatureRangeFeet || *o.Facts.LeadPath || *o.Facts.DifferentForm {
+			continue
+		}
+		if search.ObjectID != "" {
+			if o.ID.String() == search.ObjectID && *o.Facts.Familiar {
+				return o, true
+			}
+			continue
+		}
+		if o.Facts.Object == search.Kind && LocateCreatureKindSeen(search.Kind, creatures) && (!ok || *o.Facts.Distance < *found.Facts.Distance) {
+			found, ok = o, true
+		}
+	}
+	return found, ok
+}
+
 // LocateResult answers one search: the named object, or the nearest of a kind.
 // Beyond 1,000 feet or behind any lead it finds nothing. It discloses only a
 // direction and any movement.
@@ -910,7 +977,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		// The encounter holds one player character, so a buff touches only it.
 		case srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.EnlargeReduceSpell:
 			return t.ID != pc.ID
-		case srd521.DivineFavorSpell, srd521.HeroismSpell, srd521.MirrorImageSpell, srd521.FireShieldSpell, srd521.ExpeditiousRetreatSpell, srd521.HasteSpell, srd521.ConjureMinorElementalsSpell:
+		case srd521.DivineFavorSpell, srd521.DispelEvilAndGoodSpell, srd521.HeroismSpell, srd521.MirrorImageSpell, srd521.FireShieldSpell, srd521.ExpeditiousRetreatSpell, srd521.HasteSpell, srd521.ConjureMinorElementalsSpell:
 			return t.ID != pc.ID
 		case srd521.DivineSmiteSpell, srd521.SearingSmiteSpell, srd521.ShiningSmiteSpell, srd521.EnsnaringStrikeSpell:
 			return !other
@@ -964,6 +1031,7 @@ var cohortRules = map[string]string{
 	srd521.DetectEvilGoodSpell:            "Learn where an Aberration, Celestial, Elemental, Fey, Fiend or Undead is within 30 feet, and where Hallow is active; 1 foot of stone, dirt or wood, 1 inch of metal or thin lead blocks it. Concentration up to 10 minutes. Alignment is never sensed.",
 	srd521.DetectPoisonSpell:              "Learn the location and kind of poisons, poisonous or venomous creatures and magical contagions within 30 feet; the same barriers block it. Concentration up to 10 minutes.",
 	srd521.GentleReposeSpell:              "Touch remains: for 10 days they do not decay or become Undead, and that time does not count against a deadline to revive them. It revives nobody. Consumes 2 Copper Pieces.",
+	srd521.LocateCreatureSpell:            "Sense the direction, and any movement, of a creature within 1,000 feet: one familiar to you, or the nearest of a kind you have seen within 30 feet. A creature in a different form (Polymorph) is not located, and any lead in the path blocks it. Concentration up to 1 hour. The GM's ruling states where it is; nothing else about it is told.",
 	srd521.LocateObjectSpell:              "Sense the direction, and any movement, of an object within 1,000 feet: one you have seen within 30 feet, or the nearest of a kind. Any lead in the path blocks it. Concentration up to 10 minutes.",
 	srd521.MagicWeaponSpell:               "Touch a nonmagical weapon: +1 to attack and damage rolls (+2 with a level 3 to 5 slot, +3 with level 6 or higher) for 1 hour, without concentration. Ends if you cast it again.",
 	srd521.WardingBondSpell:               "Another willing creature you touch gains +1 AC and saving throws and Resistance to all damage while within 60 feet, for 1 hour; you take the same damage it takes. Ends at your 0 Hit Points or a new cast on either of you. Fixture restriction: your own characters only.",
@@ -1213,6 +1281,16 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 				blocked = "Detect Thoughts needs a Copper Piece in your recorded coins; it is not used up."
 			}
 		}
+	case spell.ID == srd521.DispelEvilAndGoodSpell && choice == srd521.CohortBreak:
+		if c := casting.Concentration; c == nil || c.Spell != spell.ID || c.StartedAt > now || c.ExpiresAt <= now {
+			plan.Targets, blocked = []CohortTarget{self}, "Dispel Evil and Good concentration is required."
+			break
+		}
+		var found []CohortTarget
+		if found, err = characters(cohortNeeds{rangeFeet: 5}); err != nil {
+			break
+		}
+		plan.Targets, blocked, err = dispelBreakTargets(ctx, database, campaign, append([]CohortTarget{self}, found...))
 	case spell.ID == srd521.DetectMagicID || spell.ID == srd521.DetectEvilGoodSpell || spell.ID == srd521.DetectPoisonSpell || spell.ID == srd521.AuraOfLifeSpell || spell.ID == srd521.DivineFavorSpell || spell.ID == srd521.DispelEvilAndGoodSpell:
 		plan.Targets = []CohortTarget{self}
 	case spell.ID == srd521.DivineSmiteSpell || spell.ID == srd521.SearingSmiteSpell || spell.ID == srd521.ShiningSmiteSpell:
@@ -1449,6 +1527,24 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 				plan.Targets = append(plan.Targets, item)
 			}
 		}
+	case spell.ID == srd521.LocateCreatureSpell:
+		if plan.Objects, err = readLocatedCreatures(ctx, database, campaign, pc, lock); err != nil {
+			break
+		}
+		if choice != "specific" {
+			plan.Targets = []CohortTarget{self}
+			if kind, nearest := strings.CutPrefix(choice, "nearest-"); nearest && !LocateCreatureKindSeen(kind, plan.Objects) {
+				blocked = "You have not seen a creature of that kind up close, within 30 feet."
+			}
+			break
+		}
+		// Only creatures familiar to the caster can be named. Listing them says
+		// nothing about where they are now.
+		for _, o := range plan.Objects {
+			if *o.Facts.Familiar {
+				plan.Targets = append(plan.Targets, CohortTarget{ID: o.ID, Kind: "located", Name: o.Name})
+			}
+		}
 	case spell.ID == srd521.LocateObjectSpell:
 		if plan.Objects, err = readLocatedObjects(ctx, database, campaign, pc, lock); err != nil {
 			break
@@ -1480,8 +1576,16 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		if plan.Objects, err = readLocatedObjects(ctx, database, campaign, pc, lock); err != nil {
 			return nil, err
 		}
-		if casting.SpellCohort.Locate == nil {
+		if casting.SpellCohort.Locate == nil || casting.SpellCohort.Locate.Creature {
 			blocked = "Locate Object concentration is required."
+		}
+	}
+	if spell.ID == srd521.LocateCreatureSpell && choice == srd521.CohortSense {
+		if plan.Objects, err = readLocatedCreatures(ctx, database, campaign, pc, lock); err != nil {
+			return nil, err
+		}
+		if c := casting.Concentration; casting.SpellCohort.Locate == nil || !casting.SpellCohort.Locate.Creature || c == nil || c.Spell != spell.ID || c.StartedAt > now || c.ExpiresAt <= now {
+			blocked = "Locate Creature concentration is required."
 		}
 	}
 	if spell.ID == srd521.DetectMagicID {
@@ -1524,6 +1628,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			if spell.ID == srd521.LocateObjectSpell {
 				label = t.Name + " (seen object)"
 			}
+		case "located":
+			label += " (familiar creature)"
 		case "plant":
 			label += " (nonmagical plant)"
 		}
@@ -1577,6 +1683,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			return result, nil
 		}
 		switch choice {
+		case srd521.CohortBreak:
+			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
 		case srd521.CohortShake:
 			preview.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}
 		case srd521.CohortMove, srd521.CohortFamiliarSenses, srd521.CohortReinvoke:
@@ -1707,3 +1815,52 @@ func isInitiateFree(choice string) bool {
 // HellishRebukeWindowReason refuses Hellish Rebuke outside the reaction window
 // a foe's damaging hit opens.
 const HellishRebukeWindowReason = "Hellish Rebuke is a Reaction to taking damage from a creature you can see within 60 feet: cast it from the reaction window after the damaging hit."
+
+// DispelBreakTypeOf names a creator's creature type in the encounter, or "".
+func DispelBreakTypeOf(encounter *combat.Encounter) func(string) string {
+	return func(creator string) string {
+		id, err := uuid.Parse(creator)
+		if err != nil {
+			return ""
+		}
+		return ChannelCreatureType(encounter, id)
+	}
+}
+
+// dispelBreakTargets offers each creature within reach, and the caster, that
+// holds a condition Break Enchantment can end. Creature types are known only
+// in an active encounter, so there is nothing to offer outside one.
+func dispelBreakTargets(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, holders []CohortTarget) ([]CohortTarget, string, error) {
+	none := "No creature within reach has a Charmed or Frightened condition from a Celestial, Elemental, Fey, Fiend or Undead."
+	encounter, err := ReadEncounter(ctx, database, campaign.ID)
+	if err != nil {
+		return nil, "", err
+	}
+	if encounter == nil || encounter.Status != "active" {
+		return nil, "Break Enchantment needs an active encounter: the types of the creatures behind a condition are known only there.", nil
+	}
+	var out []CohortTarget
+	for _, h := range holders {
+		if h.HP <= 0 {
+			continue
+		}
+		i := slices.IndexFunc(encounter.Actors, func(a combat.EncounterActor) bool { return a.Player && a.ID == h.ID })
+		if i < 0 {
+			continue
+		}
+		if ended := srd521.DispelBreakInstances(encounter.Actors[i].Conditions, DispelBreakTypeOf(encounter)); len(ended) > 0 {
+			// The instances it would end are part of the revision; they are
+			// never shown.
+			ids := make([]string, 0, len(ended))
+			for _, c := range ended {
+				ids = append(ids, c.ID)
+			}
+			h.Instance = strings.Join(ids, ",")
+			out = append(out, h)
+		}
+	}
+	if len(out) == 0 {
+		return nil, none, nil
+	}
+	return out, "", nil
+}

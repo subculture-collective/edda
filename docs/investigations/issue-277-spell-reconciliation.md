@@ -32,10 +32,10 @@ and the cohort document lists no gap for it.
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Spell records | 137 | 37 | 165 | 339 |
-| Mechanic keys | 330 | 146 | 644 | 1,120 |
+| Spell records | 135 | 40 | 164 | 339 |
+| Mechanic keys | 324 | 154 | 642 | 1,120 |
 
-Of the records that resolve, 169 go through the shared spell cohort
+Of the records that resolve, 170 go through the shared spell cohort
 (`CohortSpellByID`). Five more run only in bounded fixtures and are partial:
 Bless (#352), Counterspell (#356), Light (#264), Shield of Faith (the lifecycle
 fixture) and Spirit Guardians (#2058, #2059). Generic keys such as
@@ -80,7 +80,7 @@ tracker items come first; their numbers are in the JSON.
 
 ## Qualification gate
 
-`qualification_gate` in the JSON lists every owner as a blocker of #279: 412
+`qualification_gate` in the JSON lists every owner as a blocker of #279: 414
 tracker items, follow-up items F01–F11 and tracker #2349. Read back on
 2026-12-02, #279 already has 100 native blocked-by relations, which is GitHub's
 limit, so no new native edge could be added. The JSON keeps the 100 native

@@ -38,6 +38,9 @@ type WeaponOptions struct {
 	Cunning []string
 	// Force chooses Force damage for a live Shillelagh's attack.
 	Force bool
+	// Sacred says the hit deals Radiant damage instead of the weapon's normal
+	// type (a live Sacred Weapon).
+	Sacred bool
 	// Pact is the damage type a bonded pact weapon's attack deals in place of
 	// the weapon's own, or "".
 	Pact string
@@ -113,6 +116,8 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 			o.EldritchSmite, o.SmiteProne = true, part == "eldritch-smite-prone"
 		case "hurl-through-hell", "hurl-through-hell-slot":
 			o.Hurl, o.HurlSlot = true, part == "hurl-through-hell-slot"
+		case SacredRadiantOption:
+			o.Sacred = true
 		case "pact-necrotic", "pact-psychic", "pact-radiant":
 			o.Pact = strings.TrimPrefix(part, "pact-")
 		case "cunning-" + strings.TrimPrefix(part, "cunning-"):

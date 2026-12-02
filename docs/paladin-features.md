@@ -40,8 +40,8 @@ class effect: two uses at levels 3 to 10 and three from 11. The ledger field is
 `features.channel_divinity_spent`. A Short Rest regains one expended use, a Long
 Rest all of them, and a build that spends a use before level 3 or more than the
 pool is unreadable. A Fighter or any other class has none. Divine Sense (#865)
-and Abjure Foes (#871) spend a use; the Oath of Devotion's Sacred Weapon is not
-played. See [Channel Divinity](channel-divinity.md).
+and Abjure Foes (#871) spend a use, and so does the Oath of Devotion's Sacred
+Weapon (#878). See [Channel Divinity](channel-divinity.md#sacred-weapon-878).
 
 ## Oath of Devotion (#866, #879, #881, #882, #883)
 
@@ -303,8 +303,8 @@ These cast through the same cohort path and use [turn effects](turn-effects.md).
 ## Not covered
 
 The Bless extension (#905, Bless runs on its own Cleric fixture path),
-Find Steed, Banishment, Zone of Truth, Magic Circle, Locate Creature, Beacon of
-Hope, Geas and the other feature and level applications of #846 stay in their
+Find Steed, Banishment, Zone of Truth, Magic Circle, Beacon of Hope, Geas
+(#945, which needs a command and a condition that outlasts an encounter) and the other feature and level applications of #846 stay in their
 own items. The [Paladin wave 3 spells](spell-cohort.md#paladin-tracker-spells-wave-3)
 are in the spell cohort document. The web offers Lay On Hands
 and the cohort spell panel; the terminal lists the capabilities, casts through
