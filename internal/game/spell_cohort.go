@@ -931,6 +931,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil || !srd521.IsSpellCohortFixture(sheet) || pc.UserID != campaign.CreatedBy || !srd521.CohortEntitledFor(&envelope.Build, srd521.CasterClassLevel(sheet), spell, choice) {
 		preview.Reason = spell.Label + " is not available to this caster."
+		if err == nil && choice == srd521.CohortIntervention {
+			// Divine Intervention says what it needs.
+			preview.Reason = srd521.DivineInterventionReason(&envelope.Build, srd521.CasterClassLevel(sheet), spell, intent.SlotLevel)
+		}
 		return result, nil
 	}
 	casting := envelope.Build.Casting
