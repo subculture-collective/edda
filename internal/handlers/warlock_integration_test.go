@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
@@ -297,4 +298,58 @@ func TestIntegrationEldritchBlastBeams(t *testing.T) {
 	if len(one.Results) != 1 || one.Total != 13 || low.hp(foe) != "187" || !strings.Contains(one.Results[0].Outcome, "Agonizing Blast") {
 		t.Fatalf("one beam: %+v hp=%s", one, low.hp(foe))
 	}
+}
+
+// #1490: Magical Cunning's rite restores up to half the Pact Magic slots,
+// rounded up, once until a Long Rest, and commits once under failures, races
+// and replays. An encounter's 6-second turns can't hold the 1-minute rite.
+func TestIntegrationMagicalCunningRestoresPactSlotsOnce(t *testing.T) {
+	rite := game.ActionIntent{Kind: srd521.FeatureMagicalCunning}
+	// Not at Warlock 1, and nothing to restore with every slot unspent.
+	f := newResourceTable(t, "warlock", 1, 16)
+	f.spend(map[string]any{"pact_slots_spent": 1})
+	f.refused(rite, "Warlock of level 2 or more")
+	f = newResourceTable(t, "warlock", 11, 16)
+	f.refused(rite, "No Pact Magic slot is expended")
+	f.spend(map[string]any{"pact_slots_spent": 3})
+	for _, intent := range []game.ActionIntent{{Kind: srd521.FeatureMagicalCunning, SlotLevel: 5}, {Kind: srd521.FeatureMagicalCunning, EntryID: "x"}, {Kind: srd521.FeatureMagicalCunning, Ability: "charisma"}} {
+		if p := f.previewIntent(intent); p.Available {
+			t.Fatalf("%+v was offered", intent)
+		}
+	}
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(rite)
+	if !p.Available || p.Costs[0] != (game.ActionCost{ResourceID: srd521.FeatureMagicalCunning, Amount: 1}) || !strings.Contains(strings.Join(p.Options, " "), "regain 2 expended level 5") || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	request := f.request(p, uuid.Nil)
+	f.rollsBack(request, nil, actionStages...)
+	request, result := f.races(request)
+	receipt := receiptAs[srd521.MagicalCunningReceipt](t, result)
+	if receipt.Regained != 2 || receipt.SlotsBefore != 0 || receipt.SlotsAfter != 2 || receipt.SlotLevel != 5 {
+		t.Fatalf("receipt: %+v", receipt)
+	}
+	if got := f.ledger(); got.PactSlotsSpent != 1 || got.MagicalCunningSpent != 1 {
+		t.Fatalf("saved: %+v", got)
+	}
+	f.replays(request, result)
+	if got := f.ledger(); got.PactSlotsSpent != 1 {
+		t.Fatalf("a replay restored again: %+v", got)
+	}
+	// A second rite waits for a Long Rest; a Short Rest restores the slots only.
+	f.spend(map[string]any{"pact_slots_spent": 3, "magical_cunning_spent": 1})
+	f.refused(rite, "finish a Long Rest")
+	f.restOnce(game.ActionIntent{Kind: srd521.ShortRest})
+	if got := f.ledger(); got.PactSlotsSpent != 0 || got.MagicalCunningSpent != 1 {
+		t.Fatalf("after a Short Rest: %+v", got)
+	}
+	f.restOnce(game.ActionIntent{Kind: srd521.LongRest})
+	if got := f.ledger(); got.MagicalCunningSpent != 0 {
+		t.Fatalf("after a Long Rest: %+v", got)
+	}
+	// An active encounter refuses the 1-minute rite.
+	f.spend(map[string]any{"pact_slots_spent": 1})
+	f.openFoe()
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	f.refused(rite, "takes 1 minute")
 }

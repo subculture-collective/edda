@@ -771,6 +771,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			label = "Nature Magician"
 			narrative = fmt.Sprintf("Nature Magician, no action: %d Wild Shape uses converted (%d left) into a level %d spell slot (%d of that level now). It is gone when you finish a Long Rest, and you can't do this again until then.", converted.UsesConverted, converted.UsesAfter, converted.SlotLevel, converted.SlotsAfter)
 		}
+	} else if request.Intent.Kind == srd521.FeatureMagicalCunning {
+		rite, err := resolveMagicalCunning(ctx, tx, campaignID, pc)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = rite, "srd_encounter", "Magical Cunning"
+		narrative = fmt.Sprintf("Magical Cunning: after a 1-minute rite, %d expended level %d Pact Magic slots return (%d of %d now). You can't perform the rite again until you finish a Long Rest.", rite.Regained, rite.SlotLevel, rite.SlotsAfter, rite.SlotsMaximum)
 	} else if request.Intent.Kind == srd521.FontOfInspirationUse {
 		font, err := resolveFontOfInspiration(ctx, tx, campaignID, pc, sheet, request.Intent.SlotLevel)
 		if err != nil {

@@ -29,6 +29,9 @@ const (
 	FeaturePactOfTheBlade   = "pact-of-the-blade"
 	FeatureDarkOnesBlessing = "dark-ones-blessing"
 	FeatureDarkOnesOwnLuck  = "dark-ones-own-luck"
+	// FeatureMagicalCunning is the capability row, the once-per-Long-Rest
+	// resource and the intent kind of Magical Cunning.
+	FeatureMagicalCunning = "magical-cunning"
 
 	// FiendPatron is the Warlock subclass this fixture plays.
 	FiendPatron = "fiend-patron"
@@ -49,6 +52,10 @@ const (
 	pactOfTheBladeSource   = prefix + "warlock/invocations/pact-of-the-blade"
 	darkOnesBlessingSource = prefix + "warlock/fiend-patron/dark-ones-blessing"
 	darkOnesOwnLuckSource  = prefix + "warlock/fiend-patron/dark-ones-own-luck"
+	magicalCunningSource   = prefix + "warlock/magical-cunning"
+
+	// MagicalCunningLevel is the Warlock level of Magical Cunning.
+	MagicalCunningLevel = 2
 
 	// DarkOnesOwnLuckLevel is the Fiend Patron's level for Dark One's Own Luck.
 	DarkOnesOwnLuckLevel = 6
@@ -174,6 +181,7 @@ func isWarlockCaster(b *Build) bool {
 func warlockCapabilities(level int, add func(int, string, string, string)) {
 	add(1, FeatureEldritchInvocations, "Eldritch Invocations (chosen invocations are listed below)", invocationsSource)
 	add(1, FeaturePactMagic, "Pact Magic (Charisma; slots of one level, back on a Short or Long Rest; casts when entitled)", pactMagicSource)
+	add(MagicalCunningLevel, FeatureMagicalCunning, "Magical Cunning (1-minute rite; once per Long Rest)", magicalCunningSource)
 	add(MysticArcanumLevel, FeatureMysticArcanum, "Mystic Arcanum (one spell of each level 6 to 9 without a slot, once per Long Rest)", mysticArcanumSource)
 }
 
@@ -184,6 +192,9 @@ func warlockCapabilities(level int, add func(int, string, string, string)) {
 func warlockResources(level, charisma int, f *FeatureFixture, add func(string, string, string, int, *int, recoveryAmount, recoveryAmount)) {
 	slot := PactSlotLevel(level)
 	add(fmt.Sprintf("spell-slot-%d", slot), fmt.Sprintf("Pact Magic slots (level %d)", slot), pactMagicSource, PactSlots(level), &f.PactSlotsSpent, recoversAll, recoversAll)
+	if level >= MagicalCunningLevel {
+		add(FeatureMagicalCunning, "Magical Cunning (once per Long Rest)", magicalCunningSource, 1, &f.MagicalCunningSpent, recoversNothing, recoversAll)
+	}
 	for i, id := range f.MysticArcanum {
 		spellLevel := 6 + i
 		label := id
@@ -223,7 +234,7 @@ func arcanumLevels(level int) int {
 
 // warlockFieldsEmpty reports a fixture with no Warlock field set.
 func warlockFieldsEmpty(f *FeatureFixture) bool {
-	return f.PactSlotsSpent == 0 && f.OwnLuckSpent == 0 && len(f.Invocations) == 0 && len(f.MysticArcanum) == 0 && f.ArcanumSixSpent == 0 && f.ArcanumSevenSpent == 0 && f.ArcanumEightSpent == 0 && f.ArcanumNineSpent == 0
+	return f.PactSlotsSpent == 0 && f.OwnLuckSpent == 0 && f.MagicalCunningSpent == 0 && len(f.Invocations) == 0 && len(f.MysticArcanum) == 0 && f.ArcanumSixSpent == 0 && f.ArcanumSevenSpent == 0 && f.ArcanumEightSpent == 0 && f.ArcanumNineSpent == 0
 }
 
 // validateWarlockFeatures checks a Warlock's saved invocations and Mystic
@@ -501,4 +512,53 @@ const DarkOnesBlessingSource = darkOnesBlessingSource
 // Dark One's Own Luck uses.
 func DarkOnesOwnLuckUses(sheet *CharacterSheet) (int, int) {
 	return resourceUses(sheet, FeatureDarkOnesOwnLuck)
+}
+
+// MagicalCunningReceipt is the public account of one Magical Cunning rite.
+type MagicalCunningReceipt struct {
+	RulesVersion string   `json:"rules_version"`
+	SlotLevel    int      `json:"slot_level"`
+	Regained     int      `json:"regained"`
+	SlotsBefore  int      `json:"slots_before"`
+	SlotsAfter   int      `json:"slots_after"`
+	SlotsMaximum int      `json:"slots_maximum"`
+	SourceIDs    []string `json:"source_ids"`
+}
+
+// MagicalCunningRegain is how many expended Pact Magic slots the rite
+// restores: all of them, but no more than half the maximum, rounded up.
+func MagicalCunningRegain(maximum, expended int) int {
+	return min(expended, (maximum+1)/2)
+}
+
+// MagicalCunningReason names why the Warlock can't finish Magical Cunning's
+// rite now, or "". The rite restores only Pact Magic slots, so it needs one
+// expended, and it needs its once-per-Long-Rest use.
+func MagicalCunningReason(b *Build, sheet *CharacterSheet) string {
+	if b == nil || b.Features == nil || b.Class != "warlock" || !HasFeature(sheet, FeatureMagicalCunning) {
+		return fmt.Sprintf("Magical Cunning needs the isolated Warlock of level %d or more.", MagicalCunningLevel)
+	}
+	if left, _ := resourceUses(sheet, FeatureMagicalCunning); left < 1 {
+		return "You already performed Magical Cunning's rite; finish a Long Rest first."
+	}
+	if b.Features.PactSlotsSpent < 1 {
+		return "No Pact Magic slot is expended, so the rite would restore nothing."
+	}
+	return ""
+}
+
+// UseMagicalCunning finishes the rite: it restores expended Pact Magic slots
+// up to half the maximum, rounded up, and spends the use until a Long Rest.
+// It changes only b.
+func UseMagicalCunning(b *Build, sheet *CharacterSheet) (*MagicalCunningReceipt, error) {
+	if reason := MagicalCunningReason(b, sheet); reason != "" {
+		return nil, fmt.Errorf("Magical Cunning unavailable: %s", reason)
+	}
+	level := WarlockLevel(sheet)
+	maximum := PactSlots(level)
+	regained := MagicalCunningRegain(maximum, b.Features.PactSlotsSpent)
+	before := maximum - b.Features.PactSlotsSpent
+	b.Features.PactSlotsSpent -= regained
+	b.Features.MagicalCunningSpent = 1
+	return &MagicalCunningReceipt{RulesVersion: "srd-5.2.1", SlotLevel: PactSlotLevel(level), Regained: regained, SlotsBefore: before, SlotsAfter: before + regained, SlotsMaximum: maximum, SourceIDs: []string{magicalCunningSource, pactMagicSource}}, nil
 }

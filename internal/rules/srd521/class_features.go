@@ -138,6 +138,9 @@ type FeatureFixture struct {
 	// OwnLuckSpent counts the Fiend Patron Warlock's spent Dark One's Own
 	// Luck uses (warlock.go).
 	OwnLuckSpent int `json:"own_luck_spent,omitempty"`
+	// MagicalCunningSpent is 1 once the Warlock performed Magical Cunning's
+	// rite since the last Long Rest (warlock.go).
+	MagicalCunningSpent int `json:"magical_cunning_spent,omitempty"`
 }
 
 type fixtureFeature struct{ id, label, source string }

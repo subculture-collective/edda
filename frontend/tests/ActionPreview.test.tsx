@@ -555,6 +555,22 @@ it('offers the isolated Druid Wild Resurgence for each unspent slot level and Na
   await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
   expect(previewCharacterAction).toHaveBeenLastCalledWith('druid', { actor_id: 'hero', kind: 'wild-resurgence-use', slot_level: 4 });
 });
+it('offers the isolated Warlock Magical Cunning only with the playable capability', async () => {
+  const warlock = {
+    ...sheet, scope: 'warlock-11-features-isolated-fixture',
+    capabilities: [{ id: 'magical-cunning', label: 'Magical Cunning', source_id: 's', playable: true }],
+    resources: [{ id: 'hit-dice', label: 'Hit Dice (d8)', current: 11, maximum: 11, source_id: 's' }, { id: 'spell-slot-5', label: 'Pact Magic slots (level 5)', current: 0, maximum: 3, source_id: 's' }],
+  } as unknown as CharacterSheetProjection;
+  vi.mocked(previewCharacterAction).mockResolvedValue({ ...ready, intent: { actor_id: 'hero', kind: 'magical-cunning' } });
+  const { unmount } = render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="pact" actorId="hero" sheet={warlock} /></QueryClientProvider>);
+  const menu = screen.getByLabelText('Character action');
+  await userEvent.selectOptions(menu, 'magical-cunning');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('pact', { actor_id: 'hero', kind: 'magical-cunning' });
+  unmount();
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="pact" actorId="hero" sheet={{ ...warlock, capabilities: [] }} /></QueryClientProvider>);
+  expect(Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options, option => option.value)).not.toContain('magical-cunning');
+});
 it('lets a Circle of the Land Druid replace a known form and choose a land as a Long Rest finishes', async () => {
   const druid = {
     ...sheet, scope: 'druid-8-features-isolated-fixture',

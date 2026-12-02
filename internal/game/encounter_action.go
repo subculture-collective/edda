@@ -243,6 +243,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if IsWildResurgence(intent.Kind) {
 		return prepareWildResurgence(ctx, database, campaign, pc, intent)
 	}
+	if intent.Kind == srd521.FeatureMagicalCunning {
+		return prepareMagicalCunning(ctx, database, campaign, pc, intent)
+	}
 	if intent.Kind == srd521.TirelessKind {
 		return prepareTireless(ctx, database, campaign, pc, intent)
 	}

@@ -91,7 +91,8 @@ func TestWarlockTableAndPactMagicSlots(t *testing.T) {
 		}
 		got := resourceMap(sheet)
 		slot := "spell-slot-" + itoa(PactSlotLevel(level))
-		if got[slot] != itoa(PactSlots(level))+"/"+itoa(PactSlots(level)) || len(got) != 1 {
+		// Magical Cunning's once-per-Long-Rest use joins at level 2.
+		if got[slot] != itoa(PactSlots(level))+"/"+itoa(PactSlots(level)) || len(got) != min(level, 2) || (level >= 2 && got[FeatureMagicalCunning] != "1/1") {
 			t.Fatalf("level %d resources %v", level, got)
 		}
 		if !slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == FeaturePactMagic && !c.Playable }) {
@@ -358,7 +359,7 @@ func TestDarkOnesBlessingTemporaryHitPoints(t *testing.T) {
 	for _, c := range g.sheet().Capabilities {
 		rows = append(rows, c.ID)
 	}
-	if !slices.Equal(rows, []string{FeatureEldritchInvocations, FeaturePactMagic, FiendPatron, FeatureDarkOnesBlessing, "fiend-spells", FeatureDarkOnesOwnLuck}) {
+	if !slices.Equal(rows, []string{FeatureEldritchInvocations, FeaturePactMagic, FeatureMagicalCunning, FiendPatron, FeatureDarkOnesBlessing, "fiend-spells", FeatureDarkOnesOwnLuck}) {
 		t.Fatalf("rows %v", rows)
 	}
 	g = resourceBuild(t, "warlock", 2, 14)
@@ -468,5 +469,58 @@ func TestEldritchBlastBeams(t *testing.T) {
 	plain := warlockCaster(resourceBuild(t, "warlock", 17, 16), nil, EldritchBlastSpell).sheet()
 	if beam, _ := ResolveSpellAttack(plain, spell, 17, 10, IncomingAttack{}, &waveDice{faces: []int{15, 10}}); beam.Damage != 10 || beam.AgonizingBlast != 0 {
 		t.Fatalf("plain beam %+v", beam)
+	}
+}
+
+// #1490: Magical Cunning restores expended Pact Magic slots up to half the
+// maximum, rounded up, once until a Long Rest.
+func TestMagicalCunningRestoresHalfThePactSlots(t *testing.T) {
+	for _, c := range []struct{ maximum, expended, want int }{{3, 3, 2}, {1, 1, 1}, {2, 2, 1}, {4, 4, 2}, {4, 1, 1}, {3, 0, 0}} {
+		if got := MagicalCunningRegain(c.maximum, c.expended); got != c.want {
+			t.Errorf("%d of %d expended: regains %d, want %d", c.expended, c.maximum, got, c.want)
+		}
+	}
+	// A Warlock 1 has no Magical Cunning.
+	g := resourceBuild(t, "warlock", 1, 16)
+	g.build.Features.PactSlotsSpent = 1
+	if b := g.fresh(); MagicalCunningReason(&b, g.sheet()) == "" {
+		t.Fatal("Magical Cunning at Warlock 1")
+	}
+	g.build.Features.MagicalCunningSpent = 1
+	if _, err := g.project(); err == nil {
+		t.Fatal("a Warlock 1 spent Magical Cunning")
+	}
+	// A Warlock 11 has three level 5 slots; with all three spent it regains two.
+	g = resourceBuild(t, "warlock", 11, 16)
+	if got := resourceMap(g.sheet()); got[FeatureMagicalCunning] != "1/1" {
+		t.Fatalf("resources %v", got)
+	}
+	if b := g.fresh(); !strings.Contains(MagicalCunningReason(&b, g.sheet()), "No Pact Magic slot") {
+		t.Fatal("rite with no expended slot")
+	}
+	g.build.Features.PactSlotsSpent = 3
+	b := g.fresh()
+	r, err := UseMagicalCunning(&b, g.sheet())
+	if err != nil || r.Regained != 2 || r.SlotsBefore != 0 || r.SlotsAfter != 2 || r.SlotLevel != 5 || b.Features.PactSlotsSpent != 1 || b.Features.MagicalCunningSpent != 1 || !slices.Contains(r.SourceIDs, magicalCunningSource) {
+		t.Fatalf("rite %+v %v %+v", r, err, b.Features)
+	}
+	// A second rite before a Long Rest is refused, even with slots expended.
+	g.build.Features = b.Features
+	g.build.Features.PactSlotsSpent = 3
+	if b := g.fresh(); !strings.Contains(MagicalCunningReason(&b, g.sheet()), "Long Rest") {
+		t.Fatal("second rite")
+	}
+	// A Short Rest restores the slots but not the rite; a Long Rest restores both.
+	if _, err := Lifecycle(&g.build, g.sheet(), ShortRest, "", "short", 100, nil); err != nil || g.build.Features.MagicalCunningSpent != 1 || g.build.Features.PactSlotsSpent != 0 {
+		t.Fatalf("short rest %v %+v", err, g.build.Features)
+	}
+	if _, err := Lifecycle(&g.build, g.sheet(), LongRest, "", "long", 100, nil); err != nil || g.build.Features.MagicalCunningSpent != 0 {
+		t.Fatalf("long rest %v %+v", err, g.build.Features)
+	}
+	// Another class can't save the rite.
+	other := resourceBuild(t, "sorcerer", 5, 16)
+	other.build.Features.MagicalCunningSpent = 1
+	if _, err := other.project(); err == nil {
+		t.Fatal("a Sorcerer spent Magical Cunning")
 	}
 }
