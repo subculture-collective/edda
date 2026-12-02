@@ -150,3 +150,11 @@ the shared level table, not from the Fighter's eligibility. A d12, a fixed 7 or 
 a d8, a saved die that does not match the level and missing XP are refused. The
 first-level 10 HP is not applied on a later-class entry: the isolated multiclass
 entry still refuses the Paladin.
+
+## Warlock
+
+The same `advance-level` transaction takes an isolated Warlock [class feature
+fixture](warlock-features.md) from any level 1 to 19 up one level once, with a d8
+or a fixed 5 plus Constitution. Spent Pact Magic slots stay spent: the ledger
+counts slots, so the new level's slot level and count follow without a
+recovery. The isolated multiclass entry still refuses the Warlock.

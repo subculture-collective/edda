@@ -295,7 +295,7 @@ func (f *FeatureFixture) clone() FeatureFixture {
 
 // capacityOnlyFeatures are capability rows whose capacity and recovery are
 // playable but whose activation is not yet.
-var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureRangerSpellcasting: true, FeaturePaladinSpellcasting: true, FeatureDruidSpellcasting: true, FeaturePactMagic: true, FeatureDeftExplorer: true, FeatureRangerExpertise: true, FeatureRoving: true}
+var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureRangerSpellcasting: true, FeaturePaladinSpellcasting: true, FeatureDruidSpellcasting: true, FeaturePactMagic: true, FeatureEldritchInvocations: true, FeatureMysticArcanum: true, FeatureDeftExplorer: true, FeatureRangerExpertise: true, FeatureRoving: true}
 
 // advancesAsFeatureFixture reports a class whose feature fixture may carry one
 // saved advancement (advancement.go).

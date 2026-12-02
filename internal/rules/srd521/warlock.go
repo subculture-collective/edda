@@ -457,6 +457,9 @@ func projectWarlockCasting(sheet *CharacterSheet, b *Build, level int) error {
 		if c := &sheet.Capabilities[i]; c.ID == FeaturePactMagic {
 			c.Label, c.Playable = fmt.Sprintf("Pact Magic (Charisma; %d level %d slots, back on a Short or Long Rest; the entitled cohort spells are playable)", PactSlots(level), slot), true
 		}
+		if c := &sheet.Capabilities[i]; c.ID == FeatureMysticArcanum {
+			c.Playable = true
+		}
 	}
 	sheet.Concentration = b.Casting.Concentration
 	return nil
