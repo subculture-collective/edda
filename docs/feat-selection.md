@@ -1,4 +1,4 @@
-# Feat selection and effects (#384, #389, #385, #386, #388, #390, #391, #392, #394, #401)
+# Feat selection and effects (#384, #389, #385, #386, #388, #390, #391, #392, #394, #395, #396, #398, #400, #401)
 
 An isolated, explicitly entitled test character selects SRD 5.2.1 feats for
 the grants its own class levels, background and species give (PDF pp. 83,
@@ -126,6 +126,10 @@ can't stack it.
 | Savage Attacker | Once per turn, on a weapon hit on the player's own turn, the weapon's damage dice are rolled twice and the player chooses either roll. See [Savage Attacker and Great Weapon Fighting](savage-attacker.md). |
 | Great Weapon Fighting | On a Melee weapon with the Two-Handed property, each 1 or 2 on a damage die counts as a 3. See the same page. |
 | Grappler | See [Grappler](#grappler-390). |
+| Boon of Combat Prowess | Peerless Aim turns a miss into a hit; see [Epic Boons](#epic-boons-395-396-398-400). |
+| Boon of Dimensional Travel | Blink Steps teleport right after an Attack or Magic action. |
+| Boon of Irresistible Offense | Overcome Defenses and Overwhelming Strike. |
+| Boon of the Night Spirit | Merge with Shadows and Shadowy Form. |
 | Boon of Truesight | Truesight out to 60 feet, listed as a sheet sense. The encounter reads it with a trusted scene light ruling, as it reads True Seeing: a foe in Darkness 60 feet away is seen, one 61 feet away is not. |
 
 The fixture can now start an encounter and attack with a weapon, so these
@@ -171,7 +175,9 @@ The web lists Punch and Grab with the other Unarmed Strike choices.
 These benefits are recorded on the sheet and nothing more:
 
 - Magic Initiate's casting, when the fixture has no cast entitlement.
-- Every Epic Boon's benefits other than Boon of Truesight's.
+- Boon of Fate's Improve Fate (#397) and Boon of Spell Recall (#399): no
+  playable effect. Fate needs a window on every D20 Test within 60 feet, and
+  Spell Recall waits for the spell mechanics of #277.
 
 ## Magic Initiate casting (#386)
 
@@ -212,9 +218,59 @@ cohort can't cast yet is listed but not playable.
   while a change is open; the terminal's `/choose` takes it, and the web has no
   form for it yet.
 
+## Epic Boons (#395, #396, #398, #400)
+
+Each Epic Boon takes its +1 ability increase as above and, in the isolated
+fixture at level 19, adds one effect to the shared systems. Every effect is
+replayed from the saved feat on each projection; nothing is stored on the side
+except the encounter state named below.
+
+- **Boon of Combat Prowess: Peerless Aim (#395).** `+peerless` on a weapon
+  attack entry turns the attack roll into a hit if it misses (a natural 1 is a
+  miss too). The option is spent only by a miss: an attack that hits uses
+  nothing. The hit is an ordinary hit (the weapon's dice roll once, and only a
+  state that forces a Critical Hit doubles them). The use is saved on the
+  encounter (`peerless_spent`) and returns when the player's own turn starts, so
+  a foe's turn or a round boundary without it gives nothing back. A second
+  `+peerless` before then is unavailable. The Unarmed Strike and spell attack
+  rolls don't offer it.
+- **Boon of Dimensional Travel: Blink Steps (#396).** `combat-blink-steps` costs
+  nothing and is available only right after the player's Attack action (a
+  weapon, Unarmed or Wild Shape attack) or Magic action (a spell cast with the
+  action); a move, a Bonus Action, another action or the end of the turn closes
+  the window, so the teleport never stands in for walking away. The destination
+  is the trusted `srd521_teleport` ruling Misty Step reads (not hidden, at most
+  30 feet, seen, unoccupied, with its distance from the foe). A missing, farther,
+  unseen or occupied destination gets the same refusal. No Opportunity Attack
+  is provoked, and the ruling is spent with the teleport.
+- **Boon of Irresistible Offense (#398).** Strength or Dexterity +1. The
+  character's own Bludgeoning, Piercing and Slashing damage to creatures ignores
+  Resistance, whatever source grants it, while Resistance to any other type
+  stays; Immunity is not modelled as Resistance and is never touched. It reads
+  the sheet for every damage event of the character's own confirmation, so
+  an ally's blow in the same turn does not use it. `+overwhelming` on a weapon
+  attack entry adds damage equal to the increased ability's score, not its
+  modifier, of the attack's damage type when the d20 is a 20 (a modified 20
+  doesn't count); it is a separate damage part, resisted or ignored as the
+  attack is, and a Critical Hit doesn't double it. Unarmed Strikes and spell
+  attack rolls don't offer it.
+- **Boon of the Night Spirit (#400).** Both effects read a trusted ruling of the
+  light at the character's own space (`srd521_scene_light`, raised by a Light the
+  character carries). A space the ruling doesn't name has unknown light and gets
+  neither effect, and the refusal never says which light is there.
+  `combat-night-spirit` (Merge with Shadows, a Bonus Action) gives the Invisible
+  condition in Dim Light or Darkness. It ends immediately after the character
+  takes any later action, Bonus Action or Reaction; the activation's own Bonus
+  Action doesn't end it, and moving or ending the turn does not. Shadowy Form
+  gives Resistance to every damage type except Psychic and Radiant while the
+  ruled light is Dim or Dark, in the one place damage reaches the player.
+
 ## Clients
 
-The web sheet has a Feats section listing each grant with its saved feat and
+The web action menu offers the Boons' actions (`combat-night-spirit`,
+`combat-blink-steps`) and the weapon attack's `+peerless` and `+overwhelming`
+options when the sheet has the feat. The terminal has no encounter commands, so
+it can't play them. The web sheet has a Feats section listing each grant with its saved feat and
 choice, `open`, or the reason it is unavailable, and the action menu groups the
 open options under "Feats (each grant taken once)". The terminal sheet shows the
 same list and the entry shapes of linked choices; `/choices`, `/choose <entry>`,
