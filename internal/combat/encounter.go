@@ -245,6 +245,10 @@ type EncounterActor struct {
 	// roll by another creature against this actor +5, until the start of that
 	// Barbarian's next turn.
 	SunderedBy uuid.UUID `json:"sundered_by,omitempty"`
+	// HurledBy is the Warlock whose Hurl Through Hell sent the actor through
+	// the Lower Planes (hurl.go). It is away until its Incapacitated
+	// instance ends at the end of that Warlock's next turn.
+	HurledBy uuid.UUID `json:"hurled_by,omitzero"`
 	// Conditions holds the actor's Prone, Incapacitated and Unconscious state
 	// and its source-bound condition instances, under the same JSON keys as
 	// stats.srd521_conditions. Standing from Prone costs half its speed.
@@ -310,6 +314,8 @@ type TurnBudget struct {
 	LifedrinkerUsed bool `json:"lifedrinker_used,omitempty"`
 	// EldritchSmiteUsed says the Warlock's Eldritch Smite was used this turn.
 	EldritchSmiteUsed bool `json:"eldritch_smite_used,omitempty"`
+	// HurlUsed says the Warlock's Hurl Through Hell was used this turn.
+	HurlUsed bool `json:"hurl_used,omitempty"`
 	// PrimalStrikeUsed says the Druid's Primal Strike dealt damage this turn.
 	PrimalStrikeUsed bool `json:"primal_strike_used,omitempty"`
 	// CleaveUsed says the Cleave mastery made its extra attack this turn.

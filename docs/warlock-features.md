@@ -1,4 +1,4 @@
-# Warlock fixture, Pact Magic, invocations, Mystic Arcanum and the Fiend Patron (#1502, #1503, #1554, #1555, #1556, #1557, #1497, #1499, #1490, #1593, #1738, #1486, #1488, #1498, #1530, #1538, #1507, #1509, #1510, #1525, #1531, #1532, #1533, #1539, #1516, #1526, #1608, #1609, #1610, #1624, #1478, #1479, #1482, #1485, #1491, #1500, #1496, #1506, #1508, #1529)
+# Warlock fixture, Pact Magic, invocations, Mystic Arcanum and the Fiend Patron (#1502, #1503, #1554, #1555, #1556, #1557, #1497, #1499, #1490, #1593, #1738, #1486, #1488, #1498, #1530, #1538, #1507, #1509, #1510, #1525, #1531, #1532, #1533, #1539, #1516, #1526, #1608, #1609, #1610, #1624, #1478, #1479, #1482, #1485, #1491, #1500, #1496, #1506, #1508, #1529, #1551, #1552, #1553)
 
 Part of #2154. These run on the isolated [class feature fixtures](class-features.md):
 an entitled Warlock of any level from 1 to 20, built as in [class
@@ -27,6 +27,7 @@ none chosen or none spent:
 | `arcanum_6_spent` … `arcanum_9_spent` | 1 once that level's Mystic Arcanum spell was cast since the last Long Rest |
 | `subclass` | `fiend-patron`, from level 3 |
 | `own_luck_spent` | spent Dark One's Own Luck uses |
+| `hurl_spent` | 1 once Hurl Through Hell was used since the last Long Rest or the Pact Magic slot that restored it |
 
 A counter above its capacity, an invocation the Warlock can't hold, a Mystic
 Arcanum spell of the wrong level or any of these fields on another class makes
@@ -326,6 +327,33 @@ window closes on that one choice, so a roll gets the die at most once. With no
 use left the option isn't offered. The receipt records the roll under
 `dark_ones_own_luck`. In the TUI, `/saving-throw dark-ones-own-luck` previews it.
 
+## Fiend Patron: Hurl Through Hell (#1551, #1552, #1553)
+
+From Warlock level 14 the Fiend Patron has one use of Hurl Through Hell,
+listed as the `hurl-through-hell` resource; a Long Rest restores it and a
+Short Rest doesn't. In an encounter, a weapon attack entry may add
+`+hurl-through-hell`. Once per turn, a hit spends the use and the target makes
+a Charisma saving throw, from its stat block, against the Warlock's spell save
+DC (8 plus Proficiency Bonus plus Charisma: 16 at Charisma 16). A miss, a
+second use in the same turn, a target already down or one whose Charisma save
+or creature type is unknown spends nothing and says why. With the use spent,
+`+hurl-through-hell-slot` first expends one Pact Magic slot, with no action, to
+restore it and then uses it; with the use unspent or no slot left the option is
+refused. The slot is spent as a resource, not to cast a spell.
+
+On a failed save the target disappears through the Lower Planes. It takes 8d10
+Psychic damage, through its own Resistances and Immunities, unless it is a
+Fiend; a Fiend takes none but is still transported. It has the Incapacitated
+condition until the end of the Warlock's next turn and is away until then: no
+weapon attack or Unarmed Strike can target it, and its turn passes. At the end
+of the Warlock's next turn the condition ends and it returns to the space it
+left. A creature immune to Incapacitated is still away until then. On a
+success nothing happens. The attack receipt records the save, the restoring
+slot, the damage and the condition under `hurl_through_hell`.
+
+The web client sends the option like Eldritch Smite's; it has no dedicated
+control for it.
+
 ## Not covered
 
 - Eldritch Blast against an object, and the invocations that change its
@@ -344,6 +372,13 @@ use left the option isn't offered. The receipt records the roll under
   declared one; Contact Patron; Fiend Spells; the other invocations and Fiend
   Patron features.
 - Replacing Mystic Arcanum spells on a level gain.
+- Hurl Through Hell on a spell attack or an Unarmed Strike, outside an
+  encounter, and the return to the nearest unoccupied space: an encounter
+  declares only each creature's distance from the Warlock, so no one can
+  occupy the space the target left. A spell aimed at an away creature isn't
+  refused by the away check, only weapon attacks and Unarmed Strikes are.
+- Investment of the Chain Master (#1546, #1548, #1549, #1550): it needs Pact of
+  the Chain, which isn't played, and a familiar never attacks or forces a save.
 - Casting in the multiclass fixture: Pact Magic with Spellcasting is a rule only.
 
 ## Verification
@@ -381,6 +416,11 @@ use left the option isn't offered. The receipt records the roll under
   (PostgreSQL): Fiendish Resilience on a Short and a Long Rest, Eldritch
   Master's rite, Devouring Blade's three attacks, Eldritch Smite's slot,
   damage, Prone and once-per-turn limit, and Witch Sight's Truesight.
+- `internal/rules/srd521/warlock_hurl_test.go` and
+  `internal/handlers/warlock_hurl_integration_test.go` (PostgreSQL): Hurl
+  Through Hell's use, rests, save DC, 8d10 Psychic damage, the Fiend, the
+  Pact Magic slot that restores it, rollback at each write, and the target
+  being away and returning at the end of the Warlock's next turn.
 - `tui/character/class_features_test.go`.
 
 ## Source

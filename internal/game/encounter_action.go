@@ -624,6 +624,10 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				if spatialErr == nil && active && encounter.Unseen(target.ID) {
 					spatialErr = fmt.Errorf("You can't see this target; unseen attacks require adjudication.")
 				}
+				// Hurl Through Hell sent it through the Lower Planes.
+				if spatialErr == nil && active && encounter.Away(target.ID) {
+					spatialErr = fmt.Errorf("This creature is away in the Lower Planes until the end of the Warlock's next turn.")
+				}
 				// Declared light (#145) must also let the actor see the target.
 				// Legacy facts without light keep the line-of-sight ruling.
 				if spatialErr == nil && target.Space.Light != "" {

@@ -199,6 +199,9 @@ type FeatureFixture struct {
 	// MagicalCunningSpent is 1 once the Warlock performed Magical Cunning's
 	// rite since the last Long Rest (warlock.go).
 	MagicalCunningSpent int `json:"magical_cunning_spent,omitempty"`
+	// HurlSpent is 1 once the Fiend Patron used Hurl Through Hell since the
+	// last Long Rest or the Pact Magic slot that restored it (warlock_hurl.go).
+	HurlSpent int `json:"hurl_spent,omitempty"`
 	// The Warlock levels at which it last replaced an invocation, a cantrip
 	// and a prepared spell: one of each per level gained (warlock_grants.go).
 	InvocationReplacedAt int `json:"invocation_replaced_at,omitempty"`

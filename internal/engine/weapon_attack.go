@@ -333,6 +333,15 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	if attack.EldritchSmite != nil && options.SmiteProne && hp > 0 {
 		divineNote += eldritchSmiteProne(target, encounter, attack)
 	}
+	if options.Hurl {
+		note := " Hurl Through Hell needs an encounter."
+		if active {
+			if hp, note, err = hurlThroughHell(ctx, tx, campaignID, request.ActionID, pc, sheet, target, attack, encounter, options.HurlSlot, hp, dice); err != nil {
+				return nil, "", err
+			}
+		}
+		divineNote += note
+	}
 	// A Paladin that casts may smite right after a melee weapon hit on its own
 	// turn, as after an Unarmed Strike hit.
 	if own && strike == srd521.StrikeMeleeWeapon && srd521.SmiteHit(attack.Outcome) && srd521.HasFeature(sheet, srd521.FeaturePaladinSpellcasting) {

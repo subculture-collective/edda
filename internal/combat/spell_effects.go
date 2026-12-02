@@ -206,6 +206,10 @@ func (e *Encounter) EndTimed() []srd521.ConditionInstance {
 			var gone []srd521.ConditionInstance
 			a.Conditions, gone = a.Without(func(i srd521.ConditionInstance) bool { return i.ID == t.InstanceID && i.Source == t.Source })
 			ended = append(ended, gone...)
+			// A hurled creature returns as its Incapacitated instance ends.
+			if t.Source == srd521.HurlThroughHellSource {
+				a.HurledBy = uuid.Nil
+			}
 		}
 	}
 	e.Timed = keep

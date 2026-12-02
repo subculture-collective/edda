@@ -415,6 +415,14 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		preview.Options = append(preview.Options, fmt.Sprintf("Overwhelming Strike: if the d20 of the attack roll is a 20, the target takes extra %s damage equal to your %s score (%d), not its modifier.", weapon.Damage.Type, ability, sheet.Abilities[ability].Score))
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/feats/boon-of-irresistible-offense")
 	}
+	if options.Hurl {
+		restore := ""
+		if options.HurlSlot {
+			restore = fmt.Sprintf(" First, with no action, a level %d Pact Magic slot restores its expended use.", srd521.PactSlotLevel(srd521.WarlockLevel(sheet)))
+		}
+		preview.Options = append(preview.Options, fmt.Sprintf("Hurl Through Hell: once per turn in an encounter, a hit spends its use and the target makes a Charisma saving throw against DC %d. On a failure it disappears through the Lower Planes, takes %dd%d Psychic damage unless it is a Fiend, and has the Incapacitated condition until the end of your next turn, when it returns to the space it left. A miss spends nothing.%s", srd521.HurlDC(sheet), srd521.HurlDice, srd521.HurlDie, restore))
+		preview.SourceIDs = append(preview.SourceIDs, srd521.HurlThroughHellSource)
+	}
 	if srd521.IgnoresPhysicalResistance(sheet) {
 		preview.Options = append(preview.Options, "Overcome Defenses: your Bludgeoning, Piercing and Slashing damage ignores Resistance.")
 	}
