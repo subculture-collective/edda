@@ -42,6 +42,7 @@ class and level lack makes the build unreadable. Nothing is repaired.
 | Bardic Inspiration | Charisma modifier, at least 1; die d6, d8 from level 5, d10 from 10, d12 from 15 |
 | Wild Shape | 2 from level 2; 3 from 6; 4 from 17 |
 | Spell slots (Bard, Cleric, Druid) | the full caster table, nine columns at all 20 levels, absent columns 0 (#639) |
+| Channel Divinity (Cleric) | 2 from level 2; 3 from 6; 4 from 18 (#561); see [Channel Divinity](channel-divinity.md) |
 
 The sheet lists each as a resource with its current and maximum. The Bard's die
 shows in the label. Capacity is derived on every read, never saved, so a level
@@ -60,6 +61,7 @@ confirmation and an unknown event recover nothing.
 | Indomitable | none | all |
 | Bardic Inspiration | all from Bard level 5 (Font of Inspiration), else none | all |
 | Spell slots | none | all |
+| Channel Divinity (Cleric, Paladin) | one use | all |
 
 A Long Rest stopped after at least an hour gives a Short Rest's benefits, so it
 recovers no slot. The rest receipt lists each change under `recovered`, and the

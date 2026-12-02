@@ -505,6 +505,18 @@ func (r *emanationRun) areaTurnStart(ctx context.Context, encounter *combat.Enco
 		}
 		r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s ends on %s: its time has run out.", label, actorName(encounter, a.TargetID)))
 	}
+	// A creature Abjure Foes still frightens can do only one of moving, taking an
+	// action or taking a Bonus Action on its turn.
+	for _, a := range encounter.Afflictions {
+		if a.Spell == srd521.AbjureFoesSpell && a.TargetID == creature {
+			encounter.Budget.Dazed = true
+			r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s is frightened by Abjure Foes: on this turn it can do only one of moving, taking an action or taking a Bonus Action.", actorName(encounter, creature)))
+			break
+		}
+	}
+	if err := r.holyNimbusTurn(ctx, encounter, creature); err != nil || !activeEncounter(encounter) {
+		return err
+	}
 	for _, t := range encounter.ExpireTurnEffects() {
 		if s, ok := srd521.CohortSpellByID(t.Spell); ok && t.Kind == combat.TurnEffectSearing {
 			r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s ends on %s.", s.Label, actorName(encounter, t.TargetID)))

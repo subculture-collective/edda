@@ -206,6 +206,7 @@ func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.Pl
 	if json.Unmarshal(pc.Stats, &envelope) == nil {
 		srd521.ApplyInnateSorcery(envelope.Build, sheet, now)
 		srd521.ApplyDragonWings(envelope.Build, sheet, now)
+		srd521.ProjectHolyNimbus(sheet, envelope.Build, now)
 	}
 	if err := ApplyExploration(ctx, database, domain.Campaign{ID: campaignID}, actor, sheet); err != nil {
 		return fmt.Errorf("read exploration choices: %w", err)

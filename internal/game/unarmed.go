@@ -585,6 +585,15 @@ func SpendKind(intent ActionIntent) string {
 			return combat.EncounterForgoAttack
 		}
 	}
+	// Ending Holy Nimbus or restoring its use takes no action.
+	if intent.Kind == combat.EncounterHolyNimbus && intent.EntryID != "" {
+		return combat.EncounterNimbusFree
+	}
+	// Divine Sense takes a Bonus Action; every other Channel Divinity effect
+	// takes the Magic action.
+	if intent.Kind == combat.EncounterChannelDivinity && srd521.ChannelBonusAction(intent.EntryID) {
+		return combat.EncounterChannelBonus
+	}
 	// A Wild Shape form's attack takes the Attack action.
 	if intent.Kind == combat.EncounterWildShape && strings.HasPrefix(intent.EntryID, srd521.WildShapeAttackPrefix) {
 		return combat.EncounterWildShapeAttack

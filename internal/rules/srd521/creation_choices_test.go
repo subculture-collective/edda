@@ -84,7 +84,7 @@ func TestStartingEquipmentMatchesCatalogue(t *testing.T) {
 // prerequisite.
 func TestSubclassFeaturesMatchCatalogueLevels(t *testing.T) {
 	for _, subclass := range subclasses {
-		records := catalogueRecords(t, "character-"+map[string]string{"barbarian": "berserker", "bard": "college-of-lore", "cleric": "life-domain", "druid": "circle-of-the-land", "monk": "open-hand", "sorcerer": "draconic", "wizard": "evoker", "ranger": "hunter"}[subclass.Class]+".json")
+		records := catalogueRecords(t, "character-"+map[string]string{"barbarian": "berserker", "bard": "college-of-lore", "cleric": "life-domain", "druid": "circle-of-the-land", "monk": "open-hand", "paladin": "devotion", "sorcerer": "draconic", "wizard": "evoker", "ranger": "hunter"}[subclass.Class]+".json")
 		if _, ok := records[subclass.SourceID()]; !ok {
 			t.Fatalf("no catalogue subclass %s", subclass.SourceID())
 		}
@@ -147,7 +147,7 @@ func creationFixtureVitals(class string, level int) creationVitals {
 func TestCreationChoiceFixtureOffersOnlyItsOwnOpenChoice(t *testing.T) {
 	cases := map[int]map[string][]string{
 		1: {"barbarian": {"a", "b"}, "druid": {"a", "b"}, "fighter": {"a", "b", "c"}, "ranger": {"a", "b"}, "sorcerer": {"a", "b"}, "wizard": {"a", "b"}},
-		3: {"barbarian": {"berserker"}, "bard": {"college-of-lore"}, "cleric": {"life-domain"}, "druid": {"circle-of-the-land"}, "monk": {"warrior-of-the-open-hand"}, "sorcerer": {"draconic-sorcery"}, "wizard": {"evoker"}},
+		3: {"barbarian": {"berserker"}, "bard": {"college-of-lore"}, "cleric": {"life-domain"}, "druid": {"circle-of-the-land"}, "monk": {"warrior-of-the-open-hand"}, "paladin": {"oath-of-devotion"}, "sorcerer": {"draconic-sorcery"}, "wizard": {"evoker"}},
 	}
 	for level, classes := range cases {
 		for class, want := range classes {

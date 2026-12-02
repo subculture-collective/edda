@@ -1,4 +1,4 @@
-# Paladin fixture and features (#851, #852, #853, #854, #855, #856, #859, #868, #870, #872, #873, #874, #875, #910, #911, #963, #964)
+# Paladin fixture and features (#851, #852, #853, #854, #855, #856, #859, #858, #865, #866, #868, #870, #871, #872, #873, #874, #875, #879, #881, #883, #910, #911, #963, #964)
 
 Part of #2156. These run on the isolated [class feature
 fixtures](class-features.md): an entitled Paladin of any level from 1 to 20,
@@ -20,7 +20,8 @@ class makes the build unreadable.
 | Level | Capability rows |
 |---|---|
 | 1 | Lay On Hands, Spellcasting (slots; casts only with the [cast entitlement](#spellcasting-855)) |
-| 3 | Channel Divinity (a pool of uses; no effect spends one yet) |
+| 3 | Channel Divinity (a pool of uses; Divine Sense and, from 9, Abjure Foes spend one) |
+| 3 | Oath of Devotion, if chosen ([Channel Divinity and oaths](channel-divinity.md)): Aura of Devotion at 7, Holy Nimbus at 20 |
 | 5 | Extra Attack |
 | 6 | Aura of Protection |
 | 10 | Aura of Courage |
@@ -38,9 +39,21 @@ From Paladin level 3 the fixture has one Channel Divinity pool shared by every
 class effect: two uses at levels 3 to 10 and three from 11. The ledger field is
 `features.channel_divinity_spent`. A Short Rest regains one expended use, a Long
 Rest all of them, and a build that spends a use before level 3 or more than the
-pool is unreadable. A Fighter, a Cleric or any other class has none. **Limit:**
-no effect spends a use yet. Divine Sense, Abjure Foes and the Devotion options
-are not done, so the pool is tracked and shown but nothing consumes it.
+pool is unreadable. A Fighter or any other class has none. Divine Sense (#865)
+and Abjure Foes (#871) spend a use; the Oath of Devotion's Sacred Weapon is not
+played. See [Channel Divinity](channel-divinity.md).
+
+## Oath of Devotion (#866, #879, #881, #883)
+
+`features.subclass: "oath-of-devotion"` from Paladin level 3. Aura of Devotion
+(level 7) makes the Paladin and its allies in the aura immune to Charmed, and
+Holy Nimbus (level 20) burns enemies that start a turn in the aura. See [Channel
+Divinity](channel-divinity.md#aura-of-devotion-879).
+
+## Spell slots (#858)
+
+The five half caster columns (level 17: 4, 3, 3, 3 and 1) are resources of the
+fixture. A Short Rest recovers none; a Long Rest recovers all.
 
 ## Hit Points and advancement (#851)
 

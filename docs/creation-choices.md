@@ -11,7 +11,7 @@ CC-BY-4.0 attribution and Edda's adaptations are in
 | --- | --- |
 | Cleric package `a` or `b` | Every player, in SRD 5.2.1 creation of the Human Acolyte Cleric (web and API) |
 | Barbarian, Druid, Fighter, Ranger, Sorcerer or Wizard package | Entitled level 1 test characters only |
-| Path of the Berserker, College of Lore, Life Domain, Circle of the Land, Warrior of the Open Hand, Draconic Sorcery, Evoker | Entitled level 3 test characters only |
+| Path of the Berserker, College of Lore, Life Domain, Circle of the Land, Warrior of the Open Hand, Oath of Devotion, Draconic Sorcery, Evoker | Entitled level 3 test characters only |
 
 Creation admits only the Human Soldier Fighter and the Human Acolyte Cleric. Each
 other class waits for its qualification gate (for example #498 for the
@@ -119,8 +119,10 @@ Javelins, a Holy Symbol, a Priest's Pack and 9 GP; package B is 150 GP. The leve
 returns exact copies of those two packages and nothing else: a mixed bundle, a
 third package, a tool and a changed quantity or amount are never offered. The
 package grants inventory and gold only. A test compares both packages with the
-pinned Paladin catalogue. The Paladin has no subclass choice here, so the fixture
-exists at level 1 only. The one-package and atomic confirmation rules above apply.
+pinned Paladin catalogue. At level 3 the fixture offers the Paladin its one subclass,
+the Oath of Devotion (#866): its five features at or below level 3 are recorded and
+not yet played, and the choice cannot be changed. The one-package and atomic
+confirmation rules above apply.
 
 ## Fighter starting equipment (#730)
 

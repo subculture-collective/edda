@@ -129,6 +129,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if designated, ok = prepared.Designations(request.TargetIDs); !ok || request.TargetID != uuid.Nil {
 			return nil, ErrActionRefresh
 		}
+	} else if request.Intent.Kind == combat.EncounterChannelDivinity {
+		// Channel Divinity's creatures are checked against the preparation when
+		// the effect resolves.
 	} else if len(request.TargetIDs) != 0 {
 		return nil, ErrActionRefresh
 	} else if isAcidArrow(request.Intent) {
@@ -356,7 +359,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			speed = max(speed, srd521.FlySpeedFeet)
 		}
 		// A derived Speed, such as Fast Movement's, becomes the turn's movement.
-		encounter, err = combat.NewEncounterWith(combat.EncounterActor{ID: pc.ID, Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Speed: speed, Exhaustion: sheet.Exhaustion, AttacksPerAction: sheet.AttacksPerAction(), Elusive: srd521.HasFeature(sheet, srd521.FeatureElusive), Courage: srd521.HasFeature(sheet, srd521.FeatureAuraOfCourage) && srd521.PaladinLevel(sheet) >= srd521.AuraOfCourageLevel, PoisonImmune: srd521.HasFeature(sheet, srd521.FeatureNaturesWard), Conditions: conditions}, foes, sheet.Defenses["initiative"].Value, dice, advantage...)
+		encounter, err = combat.NewEncounterWith(combat.EncounterActor{ID: pc.ID, Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Speed: speed, Exhaustion: sheet.Exhaustion, AttacksPerAction: sheet.AttacksPerAction(), Elusive: srd521.HasFeature(sheet, srd521.FeatureElusive), Courage: srd521.HasFeature(sheet, srd521.FeatureAuraOfCourage) && srd521.PaladinLevel(sheet) >= srd521.AuraOfCourageLevel, Devotion: srd521.HasFeature(sheet, srd521.FeatureAuraOfDevotion) && srd521.PaladinLevel(sheet) >= srd521.AuraOfDevotionLevel, PoisonImmune: srd521.HasFeature(sheet, srd521.FeatureNaturesWard), Conditions: conditions}, foes, sheet.Defenses["initiative"].Value, dice, advantage...)
 		if err != nil {
 			return nil, err
 		}
@@ -624,6 +627,18 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if n := len(laid.RestoringEnded); n > 0 {
 			narrative += fmt.Sprintf(" Restoring Touch ends %d condition instance(s) for %d points each, which heal nothing.", n, srd521.RestoringTouchCost)
 		}
+	} else if request.Intent.Kind == combat.EncounterChannelDivinity {
+		channel, narration, err := resolveChannelDivinity(ctx, tx, campaignID, pc, sheet, prepared, encounter, request, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label, narrative = channel, "srd_encounter", "Channel Divinity", narration
+	} else if request.Intent.Kind == combat.EncounterHolyNimbus {
+		nimbus, narration, err := resolveHolyNimbus(ctx, tx, campaignID, pc, sheet, encounter, request.Intent.EntryID, prepared.Clock)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label, narrative = nimbus, "srd_encounter", "Holy Nimbus", narration
 	} else if request.Intent.Kind == combat.EncounterSuperior {
 		superior, err := resolveSuperior(ctx, tx, campaignID, pc, sheet, encounter)
 		if err != nil {

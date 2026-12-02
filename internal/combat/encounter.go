@@ -38,6 +38,18 @@ const (
 	// EncounterLayOnHands is the isolated Paladin's Lay On Hands, a Bonus Action
 	// that touches the Paladin itself in this two-actor encounter.
 	EncounterLayOnHands = "combat-lay-on-hands"
+	// EncounterChannelDivinity is the isolated Cleric's or Paladin's Channel
+	// Divinity: the entry names the effect. Every effect takes the Magic action
+	// except Divine Sense, whose Bonus Action is EncounterChannelBonus, never an
+	// intent's kind.
+	EncounterChannelDivinity = "combat-channel-divinity"
+	EncounterChannelBonus    = "channel-divinity-bonus"
+	// EncounterHolyNimbus is the Oath of Devotion Paladin's Holy Nimbus: a
+	// Bonus Action to manifest it. Ending it and restoring its use take no
+	// action; they are entries of this intent and spend EncounterNimbusFree,
+	// which is never an intent's kind.
+	EncounterHolyNimbus = "combat-holy-nimbus"
+	EncounterNimbusFree = "holy-nimbus-free"
 	// EncounterSuperior is the Monk's Superior Defense at the start of its
 	// turn. It spends Focus and none of the turn's resources.
 	EncounterSuperior = "combat-superior-defense"
@@ -119,6 +131,10 @@ type EncounterActor struct {
 	// Incapacitated its Frightened instances have no effect and none can be
 	// applied. The instances are not deleted.
 	Courage bool `json:"courage,omitempty"`
+	// Devotion says the player is an Oath of Devotion Paladin of level 7 or
+	// more, from its sheet at the encounter start: while it is not Incapacitated
+	// its Charmed instances have no effect and none can be applied (#879).
+	Devotion bool `json:"devotion,omitempty"`
 	// PoisonImmune says the player is a Circle of the Land Druid of level 10
 	// or more with Nature's Ward, from its sheet at the encounter start: the
 	// Poisoned condition can't be applied to it.
@@ -395,7 +411,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		if err := e.spendAction(true); err != nil {
 			return err
 		}
-	case srd521.TirelessKind:
+	case srd521.TirelessKind, EncounterChannelDivinity:
 		// A Magic action: Action Surge's extra action can't be one.
 		if err := e.spendAction(false); err != nil {
 			return err
@@ -427,7 +443,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterDisengage {
 			e.Budget.Disengaged = true
 		}
-	case srd521.ConsumableUse, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterDragonWings, EncounterWildShape, EncounterCommandUndead:
+	case srd521.ConsumableUse, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterDragonWings, EncounterWildShape, EncounterCommandUndead, EncounterChannelBonus, EncounterHolyNimbus:
 		if !e.Budget.BonusAction {
 			return fmt.Errorf("bonus action already spent")
 		}
@@ -510,7 +526,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 			return fmt.Errorf("You already used Wild Resurgence this turn.")
 		}
 		e.Budget.ResurgenceUsed = true
-	case EncounterEndTurn, EncounterSuperior, EncounterEndPalm, EncounterWingsFree:
+	case EncounterEndTurn, EncounterSuperior, EncounterEndPalm, EncounterWingsFree, EncounterNimbusFree:
 	case EncounterDamageChoice:
 		if e.Active().Savage == nil {
 			return fmt.Errorf("No Savage Attacker choice is open.")
@@ -518,7 +534,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 	default:
 		return fmt.Errorf("unsupported encounter action")
 	}
-	if kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != srd521.WildResurgenceUse && kind != EncounterDamageChoice {
+	if kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != EncounterNimbusFree && kind != srd521.WildResurgenceUse && kind != EncounterDamageChoice {
 		e.Budget.Acted = true
 	}
 	e.EndGrapples()
@@ -900,7 +916,10 @@ func (a EncounterActor) effectiveConditions() srd521.Conditions {
 		conditions.Instances = append(slices.Clone(conditions.Instances), srd521.SpellInvisibleInstance(a.SpellInvisible))
 	}
 	if a.Courage && !conditions.IsIncapacitated() {
-		return srd521.SuppressFrightened(conditions)
+		conditions = srd521.SuppressFrightened(conditions)
+	}
+	if a.Devotion && !conditions.IsIncapacitated() {
+		conditions = srd521.SuppressCharmed(conditions)
 	}
 	return conditions
 }

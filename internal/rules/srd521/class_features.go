@@ -63,8 +63,14 @@ type FeatureFixture struct {
 	// LayOnHandsSpent counts the Paladin's spent Lay On Hands pool points
 	// (paladin.go).
 	LayOnHandsSpent int `json:"lay_on_hands_spent,omitempty"`
-	// ChannelDivinitySpent counts the Paladin's spent Channel Divinity uses.
+	// ChannelDivinitySpent counts the spent Channel Divinity uses of the Paladin
+	// and the Cleric.
 	ChannelDivinitySpent int `json:"channel_divinity_spent,omitempty"`
+	// HolyNimbusSpent is 1 once the level 20 Oath of Devotion Paladin used its
+	// Holy Nimbus since the last Long Rest or restoration, and HolyNimbusUntil
+	// the campaign second the nimbus ends (holy_nimbus.go).
+	HolyNimbusSpent int  `json:"holy_nimbus_spent,omitempty"`
+	HolyNimbusUntil *int `json:"holy_nimbus_until,omitempty"`
 	// RelentlessUses counts Relentless Rage saving throws since the last
 	// rest; each raises the next DC by 5. PersistentRageUsed says Persistent
 	// Rage regained Rage uses since the last Long Rest.
@@ -259,11 +265,13 @@ func classCapabilities(class string, level int) []fixtureFeature {
 		add(rovingLevelMin, FeatureRoving, "Roving (+10 feet Speed; Climb and Swim Speeds equal Speed)", rovingSource)
 		add(expertiseLevelMin, FeatureRangerExpertise, "Expertise (Expertise in two more proficient skills)", rangerExpertiseSource)
 		add(TirelessLevel, FeatureTireless, "Tireless (Magic action: 1d8 + Wisdom Temporary Hit Points)", tirelessSource)
+	case "cleric":
+		clericCapabilities(level, add)
 	case "paladin":
 		add(1, FeatureLayOnHands, "Lay On Hands (Bonus Action; touch)", layOnHandsSource)
 		add(1, FeaturePaladinSpellcasting, "Spellcasting (Charisma; slots, and casts when entitled)", paladinSpellcastingSrc)
 		add(PaladinExtraAttackLevel, FeatureExtraAttack, "Extra Attack", paladinExtraAttackSource)
-		add(ChannelDivinityLevel, FeatureChannelDivinity, "Channel Divinity (a shared pool of uses; its effects are not playable yet)", channelDivinitySource)
+		add(ChannelDivinityLevel, FeatureChannelDivinity, "Channel Divinity (a shared pool of uses: Divine Sense and Abjure Foes, and your oath's effects)", channelDivinitySource)
 		add(AuraOfProtectionLevel, FeatureAuraOfProtection, "Aura of Protection (saving throws)", auraOfProtectionSource)
 		add(AuraOfCourageLevel, FeatureAuraOfCourage, "Aura of Courage (you and allies in your aura are immune to Frightened)", auraOfCourageSource)
 		add(RadiantStrikesLevel, FeatureRadiantStrikes, "Radiant Strikes (+1d8 Radiant)", radiantStrikesSource)
@@ -303,6 +311,10 @@ func (f *FeatureFixture) clone() FeatureFixture {
 		until := *f.DragonWingsUntil
 		c.DragonWingsUntil = &until
 	}
+	if f.HolyNimbusUntil != nil {
+		until := *f.HolyNimbusUntil
+		c.HolyNimbusUntil = &until
+	}
 	if f.InnateSorceryUntil != nil {
 		until := *f.InnateSorceryUntil
 		c.InnateSorceryUntil = &until
@@ -336,7 +348,7 @@ func HasFeature(sheet *CharacterSheet, id string) bool {
 func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	f := b.Features
 	table, supported := featureFixtureLevels[b.Class][level]
-	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || (f.Subclass != "" && !((b.Class == "barbarian" && f.Subclass == Berserker) || (b.Class == "bard" && f.Subclass == CollegeOfLore) || (b.Class == "sorcerer" && f.Subclass == DraconicSorcery) || (b.Class == "wizard" && f.Subclass == Evoker) || (b.Class == "ranger" && f.Subclass == Hunter) || (b.Class == "druid" && f.Subclass == CircleOfTheLand) || (b.Class == "warlock" && f.Subclass == FiendPatron)) || (f.Subclass != "" && level < subclassLevel)) || (b.Class != "barbarian" && b.Class != "warlock" && (f.ArmorClass < 10 || f.ArmorClass > 30)) || (b.Casting != nil && !isClassCaster(b)) || b.Wizard != nil || (b.Advancement != nil && !advancesAsFeatureFixture(b.Class)) || b.FightingStyle != "" || b.Armor != "none" || (b.Shield && b.Class != "barbarian") || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || (b.Class != "wizard" && b.Class != "ranger" && b.Class != "bard" && len(b.Expertise) != 0) {
+	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || (f.Subclass != "" && !((b.Class == "barbarian" && f.Subclass == Berserker) || (b.Class == "bard" && f.Subclass == CollegeOfLore) || (b.Class == "sorcerer" && f.Subclass == DraconicSorcery) || (b.Class == "wizard" && f.Subclass == Evoker) || (b.Class == "ranger" && f.Subclass == Hunter) || (b.Class == "druid" && f.Subclass == CircleOfTheLand) || (b.Class == "warlock" && f.Subclass == FiendPatron) || IsChannelSubclass(b.Class, f.Subclass)) || (f.Subclass != "" && level < subclassLevel)) || (b.Class != "barbarian" && b.Class != "warlock" && (f.ArmorClass < 10 || f.ArmorClass > 30)) || (b.Casting != nil && !isClassCaster(b)) || b.Wizard != nil || (b.Advancement != nil && !advancesAsFeatureFixture(b.Class)) || b.FightingStyle != "" || b.Armor != "none" || (b.Shield && b.Class != "barbarian") || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || (b.Class != "wizard" && b.Class != "ranger" && b.Class != "bard" && len(b.Expertise) != 0) {
 		return nil, fmt.Errorf("supported class feature projection: the entitled isolated class feature fixture only")
 	}
 	if (b.Class == "wizard") != (f.Spellbook != nil) || (b.Class != "sorcerer" && !sorcererFieldsEmpty(f)) {
@@ -369,6 +381,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		}
 	}
 	if err := validateBardSkills(level, b); err != nil {
+		return nil, err
+	}
+	if err := validateHolyNimbus(b.Class, level, f); err != nil {
 		return nil, err
 	}
 	if err := validateWildShape(b.Class, level, f); err != nil {
@@ -482,6 +497,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, feature.Name, subclass.FeatureSourceID(feature.ID), b.Class == "sorcerer" && feature.ID == FeatureDragonWings})
 		}
 	}
+	projectChannelSubclass(sheet, b.Class, level, f)
 	projectCircleLand(sheet, level, f)
 	projectWarlockFeatures(sheet, level, f)
 	projectNaturesWard(sheet, level, f)

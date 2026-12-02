@@ -261,3 +261,19 @@ func (e *Encounter) Focused(id uuid.UUID) (*Encounter, error) {
 	}
 	return &copy, nil
 }
+
+// FactsOf is the declared facts of a creature other than the player: the
+// focus foe's own, or the ones its actor keeps. A creature that is not in the
+// encounter, or the player, has none.
+func (e *Encounter) FactsOf(id uuid.UUID) (FoeFacts, bool) {
+	a := e.actor(id)
+	switch {
+	case a == nil || a.Player:
+		return FoeFacts{}, false
+	case a.Foe != nil:
+		return *a.Foe, true
+	case a.Ally:
+		return FoeFacts{}, false
+	}
+	return FoeFacts{Space: e.Space, Bandit: e.Bandit, Beast: e.Beast, Tactic: e.NPCTactic}, true
+}
