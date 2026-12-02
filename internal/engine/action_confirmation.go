@@ -55,6 +55,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		return nil, err
 	}
 	defer rollbackTurnTx(tx)
+	// The damage below records each creature it reduces to 0 Hit Points, for
+	// Dark One's Blessing.
+	ctx, kills := withKillTracking(ctx)
 	identity, err := json.Marshal(request)
 	if err != nil {
 		return nil, err
@@ -1592,6 +1595,16 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		narrative += fmt.Sprintf(" Round %d; %s. Action: %t; bonus action: %t; movement: %d feet; encounter %s.", encounter.Round, encounter.Active().Name, encounter.Budget.Action, encounter.Budget.BonusAction, encounter.Budget.Movement, encounter.Status)
 		if encounter.Budget.Attacks > 0 && encounter.Status == "active" {
 			narrative += fmt.Sprintf(" Attacks left in this Attack action: %d.", encounter.Budget.Attacks)
+		}
+	}
+	if sheet != nil {
+		blessing, err := applyDarkOnesBlessing(ctx, tx, campaignID, pc.ID, sheet, encounter, kills, prepared.Clock)
+		if err != nil {
+			return nil, err
+		}
+		if blessing != nil {
+			payload["dark_ones_blessing"] = blessing
+			narrative += " Dark One's Blessing: your character " + tempHPOutcome(blessing.TempHP) + "."
 		}
 	}
 	encoded, err := json.Marshal(payload)
