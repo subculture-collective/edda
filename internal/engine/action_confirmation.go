@@ -163,6 +163,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if detonate != (request.TargetID != uuid.Nil) || detonate && preparedTarget(prepared, request.TargetID) == nil {
 			return nil, ErrActionRefresh
 		}
+	} else if aimsMove(request.Intent.Kind) && request.TargetID != uuid.Nil {
+		// A move may name the foe it goes toward or away from.
+		if prepared.Encounter == nil || !prepared.Encounter.Multi() || !prepared.Encounter.Living(request.TargetID) {
+			return nil, ErrActionRefresh
+		}
 	} else if request.Intent.Kind != srd521.MartialAttack && request.Intent.Kind != combat.EncounterStart && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterUnarmed && request.TargetID != uuid.Nil {
 		return nil, ErrActionRefresh
 	}
@@ -208,6 +213,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	var freedInstance *srd521.ConditionInstance
 	// A Counterspell decision spends nothing new: the casting time was spent
 	// when the attempt started.
+	// With several foes, the player's attack or move acts on the foe it names.
+	if encounter != nil && encounter.Status == "active" && encounter.Multi() && encounter.Active().ID == pc.ID && request.TargetID != uuid.Nil && (request.Intent.Kind == srd521.MartialAttack || request.Intent.Kind == combat.EncounterUnarmed || aimsMove(request.Intent.Kind)) {
+		if !encounter.Living(request.TargetID) || encounter.Aim(request.TargetID) != nil {
+			return nil, ErrActionRefresh
+		}
+	}
 	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != srd521.EndConcentration && !srd521.IsCounterspell(request.Intent.Kind) {
 		var spendErr error
 		if request.Intent.Kind == srd521.SpellCast {
@@ -261,29 +272,24 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if target == nil {
 			return nil, ErrActionRefresh
 		}
-		foe := combat.EncounterActor{ID: target.ID, Name: target.Name, HP: target.HP, MaxHP: target.HP}
-		if target.Bandit != nil {
-			m, _, err := target.Bandit.Record()
+		// Every other legal member of the target's declared group joins.
+		foes := []combat.FoeStart{}
+		for _, t := range append([]game.MartialTarget{*target}, prepared.Targets...) {
+			if len(foes) > 0 && (t.ID == target.ID || t.Group == "" || t.Group != target.Group) {
+				continue
+			}
+			foe, err := encounterFoe(t)
 			if err != nil {
 				return nil, ErrActionRefresh
 			}
-			foe.Initiative = m.Initiative.Modifier
-			foe.Speed = m.Speeds["walk"]
-		}
-		if target.Beast != nil {
-			m, err := target.Beast.Pinned()
-			if err != nil {
-				return nil, ErrActionRefresh
-			}
-			foe.Initiative = m.Initiative.Modifier
-			foe.Speed = m.Speeds["walk"]
+			foes = append(foes, foe)
 		}
 		// The encounter takes ownership of the conditions saved outside it (for
 		// example Prone after a fall) until the encounter completes.
 		conditions := game.ReadConditions(pc.Stats)
 		advantage, _ := srd521.InitiativeCircumstances(sheet, conditions)
 		// A derived Speed, such as Fast Movement's, becomes the turn's movement.
-		encounter, err = combat.NewEncounter(combat.EncounterActor{ID: pc.ID, Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Speed: encounterSpeed(pc, sheet, prepared.Clock), AttacksPerAction: sheet.AttacksPerAction(), Elusive: srd521.HasFeature(sheet, srd521.FeatureElusive), Courage: srd521.HasFeature(sheet, srd521.FeatureAuraOfCourage) && srd521.PaladinLevel(sheet) >= srd521.AuraOfCourageLevel, Conditions: conditions}, foe, sheet.Defenses["initiative"].Value, dice, advantage...)
+		encounter, err = combat.NewEncounterWith(combat.EncounterActor{ID: pc.ID, Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Speed: encounterSpeed(pc, sheet, prepared.Clock), AttacksPerAction: sheet.AttacksPerAction(), Elusive: srd521.HasFeature(sheet, srd521.FeatureElusive), Courage: srd521.HasFeature(sheet, srd521.FeatureAuraOfCourage) && srd521.PaladinLevel(sheet) >= srd521.AuraOfCourageLevel, Conditions: conditions}, foes, sheet.Defenses["initiative"].Value, dice, advantage...)
 		if err != nil {
 			return nil, err
 		}
@@ -297,10 +303,6 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 		startedActive = true
-		encounter.Bandit = target.Bandit
-		encounter.Beast = target.Beast
-		encounter.Space = &target.Space
-		encounter.NPCTactic = target.Tactic
 		// A Spirit Guardians still held from an earlier encounter applies to
 		// this one; starting inside it is not an entry.
 		if err := game.RefreshEmanation(ctx, tx, campaignID, encounter, prepared.Clock); err != nil {
@@ -309,6 +311,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		label = "Initiative"
 		tool = "srd_encounter"
 		narrative = "Initiative rolled for the two-actor encounter." + initiativeNote(encounter)
+		if encounter.Multi() {
+			narrative = fmt.Sprintf("Initiative rolled for the encounter with %d foes.", len(foes)) + initiativeNote(encounter) + turnOrderNote(encounter)
+		}
 		if superior != nil && superior.Regained > 0 {
 			narrative += fmt.Sprintf(" Superior Inspiration: %d Bardic Inspiration %s regained (%d now).", superior.Regained, map[bool]string{true: "use", false: "uses"}[superior.Regained == 1], superior.UsesAfter)
 		}
@@ -1207,11 +1212,6 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		payload["reaction_cost"] = 0
 	}
 	if encounter != nil {
-		before := -1
-		if (encounter.Beast != nil || encounter.Bandit != nil) && encounter.Space != nil && encounter.Space.DistanceFeet != nil {
-			before = *encounter.Space.DistanceFeet
-		}
-		concentrationAfter := []int{}
 		// The action may have started or ended the Emanation.
 		if err := emanation.refresh(ctx, encounter); err != nil {
 			return nil, err
@@ -1219,7 +1219,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err := emanation.syncAreas(ctx, encounter); err != nil {
 			return nil, err
 		}
-		npcReceipts, concentrationReceipts, err := resolveEncounterNPC(ctx, tx, campaignID, encounter, dice, &concentrationAfter, emanation, resume)
+		npcReceipts, concentrationReceipts, concentrationAfter, npcNarrative, moved, err := resolveEncounterNPCs(ctx, tx, campaignID, encounter, dice, emanation, resume)
 		if err != nil {
 			return nil, err
 		}
@@ -1246,13 +1246,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		if after := *encounter.Space.DistanceFeet; before > after {
-			for _, a := range encounter.Actors {
-				if !a.Player {
-					narrative += fmt.Sprintf(" %s moved %d feet closer; target distance is now %d feet.", a.Name, before-after, after)
-				}
-			}
-		}
+		narrative += moved
 		payload["encounter"] = encounter
 		if repair != nil {
 			payload["unconscious_repair"] = repair
@@ -1284,7 +1278,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if name := encounter.NPCStood(); name != "" {
 			narrative += " " + name + " stands up from Prone."
 		}
-		narrative += npcTurnNarrative(npcReceipts, concentrationReceipts, concentrationAfter)
+		narrative += npcNarrative
 		narrative += emanation.narrative(true)
 		for _, event := range delayed {
 			narrative += " " + event.Reason

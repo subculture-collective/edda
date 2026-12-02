@@ -28,8 +28,19 @@ func ReadEncounter(ctx context.Context, database statedb.DBTX, campaignID uuid.U
 	if err := json.Unmarshal(data, &encounter); err != nil {
 		return nil, err
 	}
-	if encounter != nil && (len(encounter.Actors) != 2 || encounter.Turn < 0 || encounter.Turn >= 2 || encounter.Round < 1) {
-		return nil, fmt.Errorf("invalid saved encounter")
+	if encounter != nil {
+		players := 0
+		for _, a := range encounter.Actors {
+			if a.Player {
+				players++
+			}
+		}
+		if len(encounter.Actors) < 2 || players != 1 || encounter.Turn < 0 || encounter.Turn >= len(encounter.Actors) || encounter.Round < 1 {
+			return nil, fmt.Errorf("invalid saved encounter")
+		}
+		if encounter.Status == "active" {
+			encounter.Refocus()
+		}
 	}
 	if encounter != nil && encounter.Reaction == nil {
 		encounter.Reaction = &combat.ReactionState{Available: true}
@@ -373,32 +384,44 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return nil, err
 		}
 		result.encounterMembers = members
-		var member *MartialTarget
-		for i := range members {
-			for _, actor := range encounter.Actors {
-				if !actor.Player && actor.ID == members[i].ID {
+		// Every foe still in the fight must remain a public member with its
+		// stat block; a new ruling replaces its space.
+		found := false
+		for _, actor := range encounter.Actors {
+			if actor.Player || (encounter.Multi() && actor.HP <= 0) {
+				continue
+			}
+			var member *MartialTarget
+			for i := range members {
+				if members[i].ID == actor.ID {
 					member = &members[i]
 				}
 			}
+			if member == nil {
+				found = false
+				break
+			}
+			found = true
+			if active {
+				bandit, beast := encounter.FoeProfile(actor.ID)
+				if (bandit == nil) != (member.Bandit == nil) ||
+					(bandit != nil && member.Bandit != nil && *bandit != *member.Bandit) ||
+					(beast == nil) != (member.Beast == nil) ||
+					(beast != nil && member.Beast != nil && *beast != *member.Beast) {
+					p.Encounter = nil
+					return unavailable("The stat-block profile changed; the encounter requires adjudication.")
+				}
+			}
+			if space := encounter.SpaceOf(actor.ID); space == nil || space.Revision != member.Space.Revision {
+				encounter.SetFoeSpace(actor.ID, member.Space)
+			}
 		}
-		if member == nil && active {
+		if !found && active {
 			p.Encounter = nil
 			return unavailable("The encounter target is no longer available; clarify scene membership.")
 		}
-		if member == nil {
+		if !found {
 			p.Encounter = nil
-		}
-		if member != nil && active {
-			if (encounter.Bandit == nil) != (member.Bandit == nil) ||
-				(encounter.Bandit != nil && member.Bandit != nil && *encounter.Bandit != *member.Bandit) ||
-				(encounter.Beast == nil) != (member.Beast == nil) ||
-				(encounter.Beast != nil && member.Beast != nil && *encounter.Beast != *member.Beast) {
-				p.Encounter = nil
-				return unavailable("The stat-block profile changed; the encounter requires adjudication.")
-			}
-		}
-		if member != nil && (encounter.Space == nil || encounter.Space.Revision != member.Space.Revision) {
-			encounter.Space = &member.Space
 		}
 		// The Emanation follows the caster's saved concentration; its
 		// membership is part of the stale-preview check.
@@ -501,7 +524,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				if !belongs {
 					continue
 				}
-				target.Space = *encounter.Space
+				target.Space = *encounter.SpaceOf(target.ID)
 			}
 			option := ActionTarget{ID: target.ID, Label: target.Name, DistanceFeet: target.Space.DistanceFeet, ReachFeet: 5}
 			if intent.Kind == combat.EncounterStart && target.Bandit != nil {
@@ -552,6 +575,15 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			p.Targets = append(p.Targets, option)
 		}
 		result.Targets = legal
+		if _, options, ok := srd521.ParseWeaponEntry(intent.EntryID); ok && intent.Kind == srd521.MartialAttack && options.Cleave != "" {
+			second, err := uuid.Parse(options.Cleave)
+			switch {
+			case !active || !encounter.Multi():
+				return unavailable("Cleave needs an encounter with a second foe.")
+			case err != nil || !slices.ContainsFunc(legal, func(t MartialTarget) bool { return t.ID == second }):
+				return unavailable("The Cleave target must be another foe within your reach.")
+			}
+		}
 		if len(legal) == 0 {
 			// Reach does not block an encounter start; attacks need it.
 			if intent.Kind == combat.EncounterStart {
@@ -565,6 +597,21 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return unavailable("An encounter is already active.")
 		}
 		p.Options = []string{"Two-actor encounter; tied initiative: player first. Confirm to roll initiative."}
+		groups := map[string][]string{}
+		var order []string
+		for _, target := range result.Targets {
+			if target.Group != "" {
+				if groups[target.Group] == nil {
+					order = append(order, target.Group)
+				}
+				groups[target.Group] = append(groups[target.Group], target.Name)
+			}
+		}
+		for _, g := range order {
+			if len(groups[g]) > 1 {
+				p.Options = append(p.Options, fmt.Sprintf("%s fight together: starting the encounter with any of them brings in all, each with its own initiative; tied totals keep you first.", strings.Join(groups[g], ", ")))
+			}
+		}
 		if sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil && sheet.Speed != nil {
 			p.Options = append(p.Options, fmt.Sprintf("Your walking Speed is %d feet; it is your movement each turn.", sheet.Speed.Value))
 			if srd521.IsBarbarianFixture(sheet) {
@@ -743,9 +790,20 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 		// The encounter's own account replaces the preview's Heavy note.
 		p.Options = slices.DeleteFunc(p.Options, func(o string) bool { return strings.HasPrefix(o, "Disadvantage: Heavy") })
-		facts, sources, err := encounter.PlayerWeaponAttack(weapon, srd521.HeavyDisadvantage(sheet, weapon))
+		// With several foes the notes describe the focus while it is a legal
+		// target, otherwise the first legal one.
+		view := encounter
+		if encounter.Multi() && len(result.Targets) > 0 && !slices.ContainsFunc(result.Targets, func(t MartialTarget) bool { return t.ID == encounter.FocusFoe().ID }) {
+			if view, err = encounter.Focused(result.Targets[0].ID); err != nil {
+				return unavailable(err.Error())
+			}
+		}
+		facts, sources, err := view.PlayerWeaponAttack(weapon, srd521.HeavyDisadvantage(sheet, weapon))
 		if err != nil {
 			return unavailable(err.Error())
+		}
+		if view.Multi() {
+			p.Options = append(p.Options, "Attack roll notes below are for "+view.FocusFoe().Name+".")
 		}
 		p.Options, p.SourceIDs = attackFactsNote(facts, sources, p.Options, p.SourceIDs)
 	case combat.EncounterUnarmed:

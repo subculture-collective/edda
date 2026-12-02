@@ -76,10 +76,11 @@ func (e *Encounter) InsideEmanation(actor uuid.UUID) (bool, error) {
 	if !e.Affects(actor) {
 		return false, nil
 	}
-	if e.Space == nil {
+	space := e.SpaceOf(actor)
+	if space == nil {
 		return false, fmt.Errorf("Clarify the exact distance, line of sight and cover before this action.")
 	}
-	return e.Space.InEmanation()
+	return space.InEmanation()
 }
 
 // EmanationMembers lists the affected creatures inside, in initiative order.

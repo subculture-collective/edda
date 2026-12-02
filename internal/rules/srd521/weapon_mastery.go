@@ -10,10 +10,10 @@ import (
 // Weapon mastery (SRD 5.2.1 p. 90, Mastery Properties; adapted, see
 // Attribution). An attacker uses a weapon's mastery property only when the
 // weapon has it and the attacker's build recorded that weapon as a Weapon
-// Mastery choice. Sap, Graze, Push, Slow, Topple and Vex are played. Cleave
-// and Nick need a second creature or a second Light weapon attack, which the
-// two-actor encounter has no room for.
+// Mastery choice. Cleave, Sap, Graze, Push, Slow, Topple and Vex are played.
+// Nick needs a second Light weapon attack, which Edda does not play yet.
 const (
+	MasteryCleave = "cleave"
 	MasterySap    = "sap"
 	MasteryGraze  = "graze"
 	MasteryPush   = "push"
@@ -42,7 +42,7 @@ const (
 func MasterySource(property string) string { return prefix + "weapons/mastery-properties/" + property }
 
 // playedMasteries are the mastery properties an attack applies.
-var playedMasteries = map[string]bool{MasterySap: true, MasteryGraze: true, MasteryPush: true, MasterySlow: true, MasteryTopple: true, MasteryVex: true}
+var playedMasteries = map[string]bool{MasteryCleave: true, MasterySap: true, MasteryGraze: true, MasteryPush: true, MasterySlow: true, MasteryTopple: true, MasteryVex: true}
 
 // MasteryReceipt records what a weapon's mastery property did on one attack.
 type MasteryReceipt struct {
@@ -54,6 +54,8 @@ type MasteryReceipt struct {
 	// Damage is a Graze miss's damage, after any Resistance.
 	Damage     int    `json:"damage,omitempty"`
 	DamageType string `json:"damage_type,omitempty"`
+	// Cleave is the extra attack against the second creature.
+	Cleave *AttackReceipt `json:"cleave,omitempty"`
 	// Save is the target's Topple saving throw.
 	Save      *TargetSave `json:"save,omitempty"`
 	DC        int         `json:"dc,omitempty"`
@@ -108,6 +110,7 @@ func WeaponMastery(sheet *CharacterSheet, stats []byte, weapon string) (string, 
 // MasteryPreview says, for an attack preview, what the property does.
 func MasteryPreview(property string) string {
 	return map[string]string{
+		MasteryCleave: "Weapon Mastery (Cleave): once per turn in an encounter, a melee hit lets you attack a second foe within 5 feet of the first and within your reach; name it with the attack. Its damage omits a positive ability modifier.",
 		MasterySap:    "Weapon Mastery (Sap): in an encounter, a hit gives the target Disadvantage on its next attack roll before the start of your next turn.",
 		MasteryGraze:  "Weapon Mastery (Graze): a miss still deals damage equal to the attack's ability modifier (if positive), of the weapon's type.",
 		MasteryPush:   "Weapon Mastery (Push): in an encounter, a hit pushes a Large or smaller target 10 feet straight away from you.",
@@ -165,4 +168,14 @@ func PushSizeAllows(size string) (bool, error) {
 		return false, nil
 	}
 	return false, fmt.Errorf("Clarify the creature's size before a Push.")
+}
+
+// ResolveCleaveAttack rolls Cleave's extra melee attack with w against a second
+// creature. On a hit it deals the weapon's damage without the ability
+// modifier, unless that modifier is negative; a Magic Weapon bonus still adds.
+func ResolveCleaveAttack(sheet *CharacterSheet, w Weapon, armorClass int, facts IncomingAttack, dice Dice) (*AttackReceipt, error) {
+	if sheet == nil {
+		return nil, fmt.Errorf("supported sheet, target and dice required")
+	}
+	return resolveWeaponAttack(sheet, w, armorClass, facts, dice, min(0, sheet.Abilities[WeaponAbility(sheet, w)].Modifier.Value))
 }

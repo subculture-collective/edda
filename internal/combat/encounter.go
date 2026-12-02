@@ -136,6 +136,9 @@ type EncounterActor struct {
 	// FreeMovement is a live Freedom of Movement on the actor, read from its
 	// saved state whenever an action is confirmed.
 	FreeMovement bool `json:"free_movement,omitempty"`
+	// Foe holds this foe's own facts while another foe is the encounter's
+	// focus (foes.go).
+	Foe *FoeFacts `json:"foe,omitempty"`
 	// Conditions holds the actor's Prone, Incapacitated and Unconscious state
 	// and its source-bound condition instances, under the same JSON keys as
 	// stats.srd521_conditions. Standing from Prone costs half its speed.
@@ -152,6 +155,11 @@ func (e *Encounter) Public() *Encounter {
 		copy.Actors[i].Conditions = copy.Actors[i].Conditions.Clone()
 		if !copy.Actors[i].Player {
 			copy.Actors[i].HP, copy.Actors[i].MaxHP = 0, 0
+		}
+		if f := copy.Actors[i].Foe; f != nil {
+			parked := *f
+			parked.Tactic = ""
+			copy.Actors[i].Foe = &parked
 		}
 	}
 	return &copy
@@ -178,6 +186,8 @@ type TurnBudget struct {
 	FrenzyDealt bool `json:"frenzy_dealt,omitempty"`
 	// DivineStrikeUsed says the Cleric's Divine Strike dealt damage this turn.
 	DivineStrikeUsed bool `json:"divine_strike_used,omitempty"`
+	// CleaveUsed says the Cleave mastery made its extra attack this turn.
+	CleaveUsed bool `json:"cleave_used,omitempty"`
 	// StunUsed says the Monk already used Stunning Strike this turn.
 	StunUsed bool `json:"stun_used,omitempty"`
 	// SneakAttackUsed says the Rogue's Sneak Attack dealt damage this turn,
@@ -227,6 +237,11 @@ type Encounter struct {
 	Timed []TimedCondition `json:"timed,omitempty"`
 	// Afflictions are the fixed-span, non-Concentration conditions spells gave.
 	Afflictions []Affliction `json:"afflictions,omitempty"`
+	// Focus is the foe whose facts are Space, Bandit, Beast and NPCTactic;
+	// Target is the foe the player last aimed at. Both stay empty with one
+	// foe (foes.go).
+	Focus  uuid.UUID `json:"focus,omitzero"`
+	Target uuid.UUID `json:"target,omitzero"`
 
 	// clock and clockRound are set by SetClock and never saved.
 	clock, clockRound int
@@ -448,10 +463,9 @@ func (e *Encounter) Advance() {
 		}
 		e.EndRage(reason)
 	}
-	e.Turn++
-	if e.Turn == len(e.Actors) {
-		e.Turn = 0
-		e.Round++
+	e.nextTurn()
+	if e.Active().Player {
+		e.Refocus()
 	}
 	e.EndGrapples()
 	e.clearTurnStart()
@@ -672,10 +686,8 @@ func (e *Encounter) SetHP(id uuid.UUID, hp int) {
 			e.Actors[i].HP = hp
 		}
 	}
-	for _, a := range e.Actors {
-		if a.HP <= 0 && !a.Player {
-			e.Status = "completed"
-		}
+	if e.defeated() {
+		e.Status = "completed"
 	}
 	e.EndGrapples()
 }
@@ -781,10 +793,11 @@ func (e *Encounter) Sees(observer, creature string) (bool, bool) {
 	for _, a := range e.Actors {
 		known = known || a.ID.String() == creature
 	}
-	if !known || observer == creature || e.Space == nil || e.Space.LineOfSight == nil {
+	space := e.spaceBetween(observer, creature)
+	if !known || observer == creature || space == nil || space.LineOfSight == nil {
 		return false, false
 	}
-	return *e.Space.LineOfSight && e.Space.Cover != "total", true
+	return *space.LineOfSight && space.Cover != "total", true
 }
 
 // player and npc return the two actors; other returns the one whose turn it
@@ -794,6 +807,11 @@ func (e *Encounter) player() *EncounterActor { return e.find(true) }
 func (e *Encounter) npc() *EncounterActor { return e.find(false) }
 
 func (e *Encounter) find(player bool) *EncounterActor {
+	if !player && e.Focus != uuid.Nil {
+		if a := e.actor(e.Focus); a != nil {
+			return a
+		}
+	}
 	for i := range e.Actors {
 		if e.Actors[i].Player == player {
 			return &e.Actors[i]
@@ -803,6 +821,12 @@ func (e *Encounter) find(player bool) *EncounterActor {
 }
 
 func (e *Encounter) other() *EncounterActor {
+	if e.Multi() {
+		if e.Active().Player {
+			return e.npc()
+		}
+		return e.player()
+	}
 	for i := range e.Actors {
 		if e.Actors[i].ID != e.Active().ID {
 			return &e.Actors[i]
@@ -839,13 +863,18 @@ func (e *Encounter) Grapple(grappler uuid.UUID, instance srd521.ConditionInstanc
 			t = &e.Actors[i]
 		}
 	}
+	if g != nil && e.Multi() {
+		if t = e.player(); g.Player {
+			t = e.npc()
+		}
+	}
 	if g == nil || t == nil || instance.Condition != srd521.ConditionGrappled || instance.Creator != grappler.String() {
 		return fmt.Errorf("the grappler must be a creature in this encounter")
 	}
 	if g.IsIncapacitated() {
 		return fmt.Errorf("an Incapacitated creature can't grapple")
 	}
-	if e.Space == nil || e.Space.DistanceFeet == nil || *e.Space.DistanceFeet > instance.ReachFeet {
+	if space := e.spaceBetween(g.ID.String(), t.ID.String()); space == nil || space.DistanceFeet == nil || *space.DistanceFeet > instance.ReachFeet {
 		return fmt.Errorf("the target is out of the grappler's reach")
 	}
 	after, err := t.WithInstance(instance)
@@ -865,12 +894,13 @@ func (e *Encounter) EndGrapples() []srd521.ConditionInstance {
 		held := &e.Actors[i]
 		ids := srd521.GrappleEndings(held.Conditions, func(id string) (srd521.Conditions, int, bool) {
 			for _, a := range e.Actors {
-				if a.ID.String() == id && a.ID != held.ID && e.Space != nil && e.Space.DistanceFeet != nil {
+				space := e.spaceBetween(a.ID.String(), held.ID.String())
+				if a.ID.String() == id && a.ID != held.ID && space != nil && space.DistanceFeet != nil {
 					c := a.Conditions
 					if a.HP <= 0 && !a.Player {
 						c.Incapacitated = true
 					}
-					return c, *e.Space.DistanceFeet, true
+					return c, *space.DistanceFeet, true
 				}
 			}
 			return srd521.Conditions{}, 0, false
@@ -921,6 +951,11 @@ func (e *Encounter) dodgeDisadvantage(a EncounterActor) string {
 	for _, o := range e.Actors {
 		if o.ID != a.ID {
 			attacker = o
+		}
+	}
+	if e.Multi() {
+		if attacker = *e.Active(); attacker.ID == a.ID {
+			attacker = *e.npc()
 		}
 	}
 	if !a.Dodging || a.IsIncapacitated() || actorSpeed(a) == 0 || e.Space == nil || e.Space.LineOfSight == nil || !*e.Space.LineOfSight || e.Space.Cover == "total" || !srd521.CanSee(e.combatant(a), e.combatant(attacker)) {

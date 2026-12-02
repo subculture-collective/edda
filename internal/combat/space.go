@@ -1,6 +1,10 @@
 package combat
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/google/uuid"
+)
 
 // Space records the declared, symmetric spatial facts for the two-actor fixture.
 // Nil/empty facts mean unresolved, never a guessed distance or clear sight line.
@@ -19,6 +23,9 @@ type Space struct {
 	// PackAlly is the declared state of the NPC's nearest ally relative to the
 	// player. It is read only by Pack Tactics; nil means unresolved.
 	PackAlly *PackAlly `json:"pack_ally,omitempty"`
+	// Near is the declared ruling of the other foes within 5 feet of this
+	// creature, read by Cleave. Nil means unresolved.
+	Near []uuid.UUID `json:"within_5_feet,omitempty"`
 }
 
 // PackAlly declares whether an ally of the NPC is present, its exact distance

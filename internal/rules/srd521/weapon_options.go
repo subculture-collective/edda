@@ -11,12 +11,15 @@ import (
 //	no-mastery                  decline the weapon's mastery property
 //	divine-radiant, divine-necrotic   Divine Strike's damage type
 //	cunning-trip, cunning-withdraw    one Cunning Strike effect
+//	cleave-<creature ID>        Cleave's second creature, if the attack hits
 type WeaponOptions struct {
 	NoMastery bool
 	// Divine is Divine Strike's chosen damage type, or "".
 	Divine string
 	// Cunning is the chosen Cunning Strike effect, or "".
 	Cunning string
+	// Cleave is the ID of the second creature a Cleave hit attacks, or "".
+	Cleave string
 }
 
 // Cunning Strike effects Edda plays. Poison needs a Poisoner's Kit, which no
@@ -45,6 +48,10 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 			o.Divine = strings.TrimPrefix(part, "divine-")
 		case "cunning-trip", "cunning-withdraw":
 			o.Cunning = strings.TrimPrefix(part, "cunning-")
+		case "cleave-" + strings.TrimPrefix(part, "cleave-"):
+			if o.Cleave = strings.TrimPrefix(part, "cleave-"); o.Cleave == "" {
+				return "", o, false
+			}
 		default:
 			return "", o, false
 		}
