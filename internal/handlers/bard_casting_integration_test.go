@@ -235,3 +235,93 @@ func TestIntegrationBardMagicalDiscoveriesChoice(t *testing.T) {
 	}
 	f.refused(bardChoice("swap-discovery/lesser-restoration/aid"), "already replaced")
 }
+
+// Healing Word: a Bonus Action heal with Charisma through the cohort path.
+func TestIntegrationBardHealingWord(t *testing.T) {
+	// Level 5, Charisma 16 (+3): 2d4 showing 3 and 3, plus 3.
+	e := newBardEnv(t, "Healing Word", bardOptions{level: 5, charisma: 16}, "healing-word")
+	e.exec(`UPDATE player_characters SET hp=1 WHERE id=$1`, e.bram)
+	e.unavailable("healing-word", 0, "level")
+	heal := e.cast("healing-word", 1, e.bram)
+	if heal.Total != 3+3+3 || heal.SlotLevel != 1 || e.slotsSpent() != "[1]" || e.scalar(`SELECT hp::text FROM player_characters WHERE id=$1`, e.bram) != "10" {
+		t.Fatalf("Healing Word: %+v spent %s", heal, e.slotsSpent())
+	}
+	// A slot above the first adds a d4 for each level.
+	e.exec(`UPDATE player_characters SET hp=1 WHERE id=$1`, e.bram)
+	up := e.cast("healing-word", 3, e.bram)
+	if len(up.Dice) != 4 || up.Total != 4*3+3 {
+		t.Fatalf("upcast: %+v", up)
+	}
+}
+
+// #505, #528: Power Word Heal restores every Hit Point and ends the five
+// conditions from every source; other conditions stay. Words of Creation
+// prepares it from Bard level 20.
+func TestIntegrationBardPowerWordHeal(t *testing.T) {
+	e := newBardEnv(t, "Power Word Heal", bardOptions{level: 20, charisma: 20}, "cure-wounds")
+	if s := spellByID(e.sheetOf(e.mira), "power-word-heal"); s == nil || !s.Prepared || !s.Playable {
+		t.Fatalf("Power Word Heal: %+v", s)
+	}
+	e.exec(`UPDATE player_characters SET hp=1,stats=jsonb_set(stats,'{srd521_conditions}',$2::jsonb) WHERE id=$1`, e.bram, e.encode(map[string]any{"instances": []map[string]any{
+		{"id": "p", "condition": "poisoned", "source": conditionTestSource},
+		{"id": "s", "condition": "stunned", "source": "srd-5.2.1:content/spells/hold-person"},
+		{"id": "b", "condition": "blinded", "source": conditionTestSource},
+	}}))
+	e.unavailable("power-word-heal", 8, "level 9")
+	before := campaignSnapshot(t, e.campaign)
+	if p := e.prepare(e.spell("power-word-heal", 9)); !p.Available || campaignSnapshot(t, e.campaign) != before || e.dice.calls != 0 {
+		t.Fatalf("preview: %+v", p)
+	}
+	cast := e.cast("power-word-heal", 9, e.bram)
+	if cast.SlotLevel != 9 || e.scalar(`SELECT hp::text FROM player_characters WHERE id=$1`, e.bram) != "12" || !strings.Contains(cast.Results[0].Outcome, "no longer poisoned, stunned") || e.dice.calls != 0 {
+		t.Fatalf("Power Word Heal: %+v", cast)
+	}
+	left := e.scalar(`SELECT stats->'srd521_conditions'->>'instances' FROM player_characters WHERE id=$1`, e.bram)
+	if strings.Contains(left, "poisoned") || strings.Contains(left, "stunned") || !strings.Contains(left, "blinded") {
+		t.Fatalf("conditions left: %s", left)
+	}
+	// A dying character is a valid target: it is back on its feet.
+	e.longRest()
+	e.exec(`UPDATE player_characters SET hp=0 WHERE id=$1`, e.bram)
+	if got := e.cast("power-word-heal", 9, e.bram); got.SlotsAfter >= got.SlotsBefore || e.scalar(`SELECT hp::text FROM player_characters WHERE id=$1`, e.bram) != "12" {
+		t.Fatalf("a second cast: %+v", got)
+	}
+}
+
+// #506, #528: Power Word Kill kills a creature of 100 Hit Points or fewer
+// outright, whatever its Resistances; a stronger one takes 12d12 Psychic
+// damage after them. The receipt never states its Hit Points.
+func TestIntegrationBardPowerWordKill(t *testing.T) {
+	e := newBardEnv(t, "Power Word Kill", bardOptions{level: 20, charisma: 20}, "cure-wounds")
+	weak := e.creature("Bandit", 100, 40, "none")
+	strong := e.creature("Ogre", 101, 40, "none")
+	resistant := e.creature("Wraith", 100, 40, "none")
+	e.exec(`UPDATE npcs SET properties=jsonb_set(properties,'{srd521_resistances}',$2::jsonb) WHERE id=$1`, resistant, e.encode([]map[string]any{{"damage_type": "psychic", "kind": "immunity", "source": "srd-5.2.1:content/test"}}))
+	e.unavailable("power-word-kill", 8, "level 9")
+
+	before := campaignSnapshot(t, e.campaign)
+	if p := e.prepare(e.spell("power-word-kill", 9)); !p.Available || campaignSnapshot(t, e.campaign) != before || e.dice.calls != 0 {
+		t.Fatalf("preview: %+v", p)
+	}
+	kill := e.cast("power-word-kill", 9, weak)
+	if kill.Results[0].Outcome != "dies" || e.hp(weak) != "0" || e.scalar(`SELECT alive::text FROM npcs WHERE id=$1`, weak) != "false" || e.dice.calls != 0 || strings.Contains(uuidPattern.ReplaceAllString(e.encode(kill), ""), "100") {
+		t.Fatalf("100 Hit Points: %+v", kill)
+	}
+	// 12d12 showing 3 each: 36 damage.
+	e.longRest()
+	hurt := e.cast("power-word-kill", 9, strong)
+	if hurt.Total != 36 || len(hurt.Dice) != 12 || e.hp(strong) != "65" || !strings.Contains(hurt.Results[0].Outcome, "takes 36 psychic damage") || strings.Contains(hurt.Results[0].Outcome, "dies") {
+		t.Fatalf("101 Hit Points: %+v hp=%s", hurt, e.hp(strong))
+	}
+	// A creature that is immune to Psychic damage still dies at 100.
+	e.longRest()
+	dead := e.cast("power-word-kill", 9, resistant)
+	if dead.Results[0].Outcome != "dies" || e.scalar(`SELECT alive::text FROM npcs WHERE id=$1`, resistant) != "false" {
+		t.Fatalf("Psychic immunity: %+v", dead)
+	}
+}
+
+// longRest gives the Bard its slots back.
+func (e *circleEnv) longRest() {
+	e.exec(`UPDATE player_characters SET stats=stats #- '{srd521,features,slots_spent}' WHERE id=$1`, e.mira)
+}

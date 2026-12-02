@@ -441,12 +441,17 @@ func TestMagicalDiscoveries(t *testing.T) {
 	// Refused: three spells, a Bard-only spell, a repeat, a spell above the
 	// slots, level 5, another college.
 	for name, edit := range map[string]func(*featureBuild){
-		"three":              func(f *featureBuild) { f.build.Features.Discoveries = []string{FireballSpell, EntangleSpell, DetectEvilGoodSpell} },
-		"a Bard-only spell":  func(f *featureBuild) { f.build.Features.Discoveries = []string{"vicious-mockery"} },
-		"a repeat":           func(f *featureBuild) { f.build.Features.Discoveries = []string{FireballSpell, FireballSpell} },
-		"above the slots":    func(f *featureBuild) { f.build.Features.Discoveries = []string{"wish"} },
-		"a replacement mark": func(f *featureBuild) { f.build.Features.Discoveries = nil; f.build.Features.BardDiscoveryReplacedAt = 6 },
-		"no college":         func(f *featureBuild) { f.build.Features.Subclass = "" },
+		"three": func(f *featureBuild) {
+			f.build.Features.Discoveries = []string{FireballSpell, EntangleSpell, DetectEvilGoodSpell}
+		},
+		"a Bard-only spell": func(f *featureBuild) { f.build.Features.Discoveries = []string{"vicious-mockery"} },
+		"a repeat":          func(f *featureBuild) { f.build.Features.Discoveries = []string{FireballSpell, FireballSpell} },
+		"above the slots":   func(f *featureBuild) { f.build.Features.Discoveries = []string{"wish"} },
+		"a replacement mark": func(f *featureBuild) {
+			f.build.Features.Discoveries = nil
+			f.build.Features.BardDiscoveryReplacedAt = 6
+		},
+		"no college": func(f *featureBuild) { f.build.Features.Subclass = "" },
 		"level 5": func(f *featureBuild) {
 			f.level, f.xp = 5, clericLevelXP[5]
 			f.build.HitDice = 5
@@ -535,3 +540,68 @@ func TestBardCapabilityRows(t *testing.T) {
 		t.Error("the entitled Bard's casting rows")
 	}
 }
+
+// #528: Words of Creation always prepares Power Word Heal and Power Word Kill
+// from Bard level 20, outside the count; neither is prepared at level 19.
+func TestWordsOfCreationAlwaysPreparesThePowerWords(t *testing.T) {
+	for _, level := range []int{19, 20} {
+		g := bardCaster(resourceBuild(t, "bard", level, 16), CureWoundsSpell)
+		sheet := g.sheet()
+		for _, id := range []string{PowerWordHealSpell, PowerWordKillSpell} {
+			s := spellNamed(sheet, id)
+			if level == 19 && s != nil {
+				t.Errorf("level 19 has %s", id)
+			}
+			if level == 20 && (s == nil || !s.Prepared || !s.Playable || !slices.Equal(s.SlotLevels, []int{9}) || !slices.Equal(s.Components, []string{"verbal"})) {
+				t.Errorf("level 20 %s: %+v", id, s)
+			}
+		}
+		if got := HasFeature(sheet, FeatureWordsOfCreation); got != (level == 20) {
+			t.Errorf("level %d Words of Creation playable: %t", level, got)
+		}
+	}
+	// A full list of 22 prepared spells still fits beside them.
+	g := bardCaster(resourceBuild(t, "bard", 20, 16), CureWoundsSpell)
+	b := g.fresh()
+	if r, err := BeginCohortCast(&b, g.sheet(), PowerWordKillSpell, 9, "cast", 10); err != nil || r.SlotLevel != 9 {
+		t.Fatalf("Power Word Kill: %+v %v", r, err)
+	}
+	// Only a level 20 Bard can: a Cleric prepares neither this way.
+	g = bardCaster(resourceBuild(t, "bard", 19, 16), CureWoundsSpell)
+	b = g.fresh()
+	if _, err := BeginCohortCast(&b, g.sheet(), PowerWordHealSpell, 9, "cast", 10); err == nil {
+		t.Error("Power Word Heal at level 19")
+	}
+}
+
+func TestBardSpellRolls(t *testing.T) {
+	// Healing Word: 2d4, one more die for each slot level above 1, plus the
+	// casting modifier.
+	for slot, want := range map[int]int{1: 2*3 + 4, 2: 3*3 + 4, 9: 10*3 + 4} {
+		rolls, total, err := HealingWordRoll(slot, 4, &constDice{3})
+		if err != nil || total != want || len(rolls) != 2+slot-1 {
+			t.Errorf("slot %d: %v %d %v", slot, rolls, total, err)
+		}
+	}
+	if _, _, err := HealingWordRoll(0, 4, &constDice{3}); err == nil {
+		t.Error("a cantrip Healing Word")
+	}
+	// Power Word Kill: 100 Hit Points dies, 101 takes the damage.
+	if !PowerWordKillKills(100) || PowerWordKillKills(101) || !PowerWordKillKills(1) {
+		t.Error("the Power Word Kill threshold")
+	}
+	for _, id := range []string{HealingWordSpell, PowerWordHealSpell, PowerWordKillSpell} {
+		s, ok := CohortSpellByID(id)
+		if !ok || s.Somatic || s.NoVerbal || s.MaterialText != "" {
+			t.Errorf("%s: %+v %v", id, s, ok)
+		}
+		if _, listed := BardListSpell(id); !listed {
+			t.Errorf("%s is not on the Bard list", id)
+		}
+	}
+}
+
+// constDice shows the same face on every die.
+type constDice struct{ face int }
+
+func (d *constDice) Intn(n int) int { return min(d.face, n) - 1 }

@@ -663,7 +663,8 @@ var cohortEncounterSpells = []string{srd521.SacredFlameSpell, srd521.MassHealing
 	srd521.PowerWordStunSpell, srd521.ScorchingRaySpell, srd521.ShatterSpell, srd521.SorcerousBurstSpell, srd521.SunburstSpell, srd521.VitriolicSphereSpell,
 	srd521.MindSpikeSpell, srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.ProtectionFromPoisonSpell, srd521.ProtectionFromEvilAndGoodSpell, srd521.DispelEvilAndGoodSpell,
 	srd521.ThunderwaveSpell, srd521.SunbeamSpell, srd521.VampiricTouchSpell, srd521.FleshToStoneSpell,
-	srd521.BaneSpell, srd521.RayOfEnfeeblementSpell, srd521.HideousLaughterSpell, srd521.DarknessSpell}
+	srd521.BaneSpell, srd521.RayOfEnfeeblementSpell, srd521.HideousLaughterSpell, srd521.DarknessSpell,
+	srd521.HealingWordSpell, srd521.PowerWordHealSpell, srd521.PowerWordKillSpell}
 
 // smiteTargets is the creature the player's open smite window names: the one
 // it just hit. It needs an active encounter and an open window. Divine Smite
@@ -755,7 +756,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 			}
 			s := encounter.Space
 			return !other || s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover == "total" || encounter.Unseen(t.ID) || *s.DistanceFeet > srd521.ProduceFlameRange
-		case srd521.MassHealingWord:
+		case srd521.MassHealingWord, srd521.HealingWordSpell, srd521.PowerWordHealSpell:
 			return t.ID != pc.ID
 		// The encounter holds one player character, so a buff touches only it.
 		case srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell:
@@ -1120,7 +1121,20 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 				plan.Targets = append(plan.Targets, t)
 			}
 		}
-	case spell.ID == srd521.MassHealingWord:
+	case spell.ID == srd521.PowerWordKillSpell:
+		plan.Targets, err = readCohortCreatures(ctx, database, campaign, pc, cohortNeeds{rangeFeet: rangeFeet, visible: true}, lock)
+	case spell.ID == srd521.PowerWordHealSpell:
+		// Its ending of conditions is the shared adapter's, which serves a
+		// player character: yourself and your own characters are offered.
+		var found []CohortTarget
+		found, err = characters(cohortNeeds{rangeFeet: rangeFeet, visible: true})
+		plan.Targets = []CohortTarget{self}
+		for _, t := range found {
+			if saves, decodeErr := srd521.DecodeDeathSaves(t.Raw); decodeErr == nil && !saves.Dead {
+				plan.Targets = append(plan.Targets, t)
+			}
+		}
+	case spell.ID == srd521.MassHealingWord || spell.ID == srd521.HealingWordSpell:
 		needs := cohortNeeds{rangeFeet: rangeFeet, visible: true}
 		var found, creatures []CohortTarget
 		if found, err = characters(needs); err == nil {
