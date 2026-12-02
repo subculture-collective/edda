@@ -23,7 +23,7 @@ func TestSpellDefenseHumanoidIsOptionalAndNeverGuessed(t *testing.T) {
 		"wrong profile":   {`{"profile":"spell-defense-v2",` + base[len(`"profile":"spell-defense-v1",`):] + `,"humanoid":true}`, false, false},
 	} {
 		d, ok := ParseSpellDefense([]byte(c.raw))
-		if ok != c.ok || (ok && d.Humanoid != c.humanoid) {
+		if ok != c.ok || (ok && (d.Humanoid != nil && *d.Humanoid) != c.humanoid) || (ok && name == "no type stated" && srd521.StatedValidity(d.Humanoid) != srd521.TargetUnverified) || (ok && name == "stated other" && srd521.StatedValidity(d.Humanoid) != srd521.TargetInvalid) {
 			t.Errorf("%s: ok=%t %+v", name, ok, d)
 		}
 	}

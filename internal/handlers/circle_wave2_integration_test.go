@@ -5,6 +5,7 @@ package handlers_test
 import (
 	"context"
 	"encoding/json"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -356,8 +357,11 @@ func TestIntegrationHoldPerson(t *testing.T) {
 	e.exec(`UPDATE npcs SET properties=jsonb_set(properties,'{srd521_spell_defense,humanoid}','false') WHERE id=$1`, rival)
 	notHumanoid := e.prepare(e.spell("hold-person", 2))
 	e.exec(`UPDATE npcs SET properties=jsonb_set(properties,'{srd521_spell_defense,humanoid}','true') WHERE id=$1`, rival)
-	if hidden.Available || notHumanoid.Available || hidden.Reason != notHumanoid.Reason {
-		t.Fatalf("hidden: %+v non-humanoid: %+v", hidden, notHumanoid)
+	humanoid := e.prepare(e.spell("hold-person", 2))
+	// A ruled non-Humanoid is a known invalid target: offered exactly as a
+	// Humanoid is, so the offer discloses nothing.
+	if hidden.Available || !notHumanoid.Available || !humanoid.Available || hidden.Reason == "" || !reflect.DeepEqual(notHumanoid.Targets, humanoid.Targets) || !reflect.DeepEqual(notHumanoid.Options, humanoid.Options) {
+		t.Fatalf("hidden: %+v non-humanoid: %+v humanoid: %+v", hidden, notHumanoid, humanoid)
 	}
 	e.mutateEncounter(func(enc *combat.Encounter) {
 		d := 65
@@ -384,9 +388,28 @@ func TestIntegrationHoldPerson(t *testing.T) {
 	// A save that succeeds holds nobody and spends the slot.
 	e.dice.face = 20
 	slots := e.scalar(`SELECT stats#>>'{srd521,casting,spell_cohort,slots}' FROM player_characters WHERE id=$1`, e.mira)
-	if saved := e.cast("hold-person", 2, rival); !strings.Contains(saved.Results[0].Outcome, "not held") || e.encounter().Hold != nil || len(e.actorOf(rival).Instances) != 0 || e.scalar(`SELECT stats#>>'{srd521,casting,spell_cohort,slots}' FROM player_characters WHERE id=$1`, e.mira) == slots {
+	saved := e.cast("hold-person", 2, rival)
+	if !strings.Contains(saved.Results[0].Outcome, "not held") || e.encounter().Hold != nil || len(e.actorOf(rival).Instances) != 0 || e.scalar(`SELECT stats#>>'{srd521,casting,spell_cohort,slots}' FROM player_characters WHERE id=$1`, e.mira) == slots {
 		t.Fatalf("a successful save: %+v", saved)
 	}
+	e.dice.face = 3
+	e.endTurnWith(3)
+	e.action(srd521.EndConcentration)
+	e.refill()
+
+	// A known non-Humanoid: the slot stays spent, no save is rolled (a roll of
+	// 1 would fail), and the receipt reads exactly as a successful save.
+	e.exec(`UPDATE npcs SET properties=jsonb_set(properties,'{srd521_spell_defense,humanoid}','false') WHERE id=$1`, rival)
+	e.dice.face = 1
+	slots = e.scalar(`SELECT stats#>>'{srd521,casting,spell_cohort,slots}' FROM player_characters WHERE id=$1`, e.mira)
+	invalid := e.cast("hold-person", 2, rival)
+	if invalid.Results[0].Outcome != saved.Results[0].Outcome || e.encounter().Hold != nil || len(e.actorOf(rival).Instances) != 0 || e.scalar(`SELECT stats#>>'{srd521,casting,spell_cohort,slots}' FROM player_characters WHERE id=$1`, e.mira) == slots || strings.Contains(strings.ToLower(invalid.Reason), "humanoid") {
+		t.Fatalf("an invalid target: %+v", invalid)
+	}
+	// An unstated type is unverified: not offered, and nothing is spent.
+	e.exec(`UPDATE npcs SET properties=properties #- '{srd521_spell_defense,humanoid}' WHERE id=$1`, rival)
+	e.unavailable("hold-person", 2, "No eligible known target")
+	e.exec(`UPDATE npcs SET properties=jsonb_set(properties,'{srd521_spell_defense,humanoid}','true') WHERE id=$1`, rival)
 	e.dice.face = 3
 	e.endTurnWith(3)
 	e.action(srd521.EndConcentration)

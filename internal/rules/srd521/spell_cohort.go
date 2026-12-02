@@ -48,9 +48,6 @@ const (
 	CastingBonusAction = "bonus-action"
 	CastingMinute      = "minute"
 
-	// ritualSeconds is the 6-second action plus the Ritual's 10 more minutes.
-	ritualSeconds = 606
-
 	AidDurationSeconds         = 8 * 3600
 	MagicWeaponDurationSeconds = 3600
 	WardingBondDurationSeconds = 3600
@@ -153,7 +150,7 @@ func (s CohortSpell) Choices() []SpellChoice {
 		}
 		out = append(out, SpellChoice{CohortSense, "Sense again while concentrating (no cost)", true})
 	case WardingBondSpell:
-		out = append(out, SpellChoice{CohortEnd, "Dismiss your Warding Bond (Magic action)", true})
+		out = append(out, SpellChoice{CohortEnd, "Dismiss your Warding Bond (no action)", true})
 	case GreaterRestoration:
 		out = append(out, SpellChoice{ID: ConditionCharmed, Label: "The Charmed condition"}, SpellChoice{ID: RestoreHPMaximum, Label: "One reduction to the Hit Point maximum"})
 	case GuidanceSpell:
@@ -349,16 +346,43 @@ func validCohortConcentration(c *Concentration) bool {
 	return c.Choice == "" && len(c.RecipientIDs) == 0
 }
 
-// CohortComponents names the missing non-costly component, or returns "". A
-// Spellcasting Focus replaces a Material component that states no cost.
+// ComponentNeed is the spell's components for the shared component adapter.
+// Every cohort spell has a Verbal component.
+func (s CohortSpell) ComponentNeed() ComponentNeed {
+	return ComponentNeed{Label: s.Label, Verbal: true, Somatic: s.Somatic, Material: s.MaterialText, Costly: s.Costly, Consumed: strings.Contains(s.MaterialText, "consumed")}
+}
+
+// CohortComponents names the missing component through the shared component
+// adapter, or returns "". The fixture is an unarmored class caster; its priced
+// or consumed materials are found by the cast's own material check at
+// preparation and consumed in the confirmation, so a focus never replaces them.
 func (c *CastingBuild) CohortComponents(spell CohortSpell) string {
-	switch {
-	case !c.Verbal:
-		return spell.Label + " requires a verbal component."
-	case spell.Somatic && !c.Somatic:
-		return spell.Label + " requires a somatic component."
-	case spell.MaterialText != "" && !spell.Costly && !c.Focus:
-		return spell.Label + " requires its Material component or a Spellcasting Focus."
+	return ResolveCastComponents(spell.ComponentNeed(), ComponentAccess{Source: CastFromClass, Voice: c.Verbal, FreeHand: c.Somatic, Focus: c.Focus, MaterialOwned: true})
+}
+
+// CastTiming resolves the cast's casting time through the shared Ritual and
+// longer-casting adapter. The entitlement stands for preparation.
+func (s CohortSpell) CastTiming(choice string, slot int) (CastTiming, error) {
+	normal := 6
+	if s.Casting == CastingMinute {
+		normal = 60
+	}
+	return ResolveCastTiming(s.Label, normal, s.Ritual, true, choice == CohortRitual, slot)
+}
+
+// WardingBondDismissal checks a dismissal of the caster's own Warding Bond
+// through the shared dismissal adapter; it costs no action. It returns "" when
+// the bond can be dismissed.
+func WardingBondDismissal(bond *WardingBondLink, casterID string, incapacitated bool, now int) string {
+	if bond == nil {
+		return "No Warding Bond to dismiss."
+	}
+	span := EffectSpan{CastID: bond.CastID, CasterID: casterID, Spell: WardingBondSpell, RecipientID: bond.TargetID, StartedAt: bond.StartedAt, ExpiresAt: bond.ExpiresAt}
+	if _, err := DismissSpan([]EffectSpan{span}, bond.CastID, casterID, incapacitated, now); err != nil {
+		if bond.ExpiresAt <= now {
+			return "No Warding Bond to dismiss."
+		}
+		return strings.ToUpper(err.Error()[:1]) + err.Error()[1:] + "."
 	}
 	return ""
 }
@@ -560,10 +584,7 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 		r.SlotsAfter, r.After = r.SlotsBefore, c.Concentration
 		return r, nil
 	case choice == CohortRitual:
-		if slot != 0 || !spell.Ritual {
-			return nil, fmt.Errorf("a Ritual spends no slot")
-		}
-		r.TimeAfter += ritualSeconds
+		// The timing adapter below refuses a slot.
 	case spell.Level == 0:
 		if slot != 0 {
 			return nil, fmt.Errorf("a cantrip spends no slot")
@@ -572,14 +593,26 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 		if slot < spell.Level || slot > 9 || f.Slots[slot-1] < 1 {
 			return nil, fmt.Errorf("slot unavailable")
 		}
-		f.Slots[slot-1]--
-		r.SlotLevel = slot
+	}
+	timing, err := spell.CastTiming(choice, slot)
+	if err != nil {
+		return nil, err
 	}
 	if reason := c.CohortComponents(spell); reason != "" {
 		return nil, fmt.Errorf("%s", reason)
 	}
-	if spell.Casting == CastingMinute {
-		r.TimeAfter += 60
+	// A confirmation outside an encounter is the whole casting, uninterrupted:
+	// a Magic action each turn while concentrating. An encounter refuses a
+	// longer casting (LongCastEncounterReason). The slot is spent only once
+	// the casting is complete.
+	long := LongCast{Timing: timing}
+	long.Uninterrupted()
+	if timing.MagicActionTurns > 0 {
+		r.TimeAfter += timing.Seconds
+	}
+	if choice != CohortRitual && spell.Level > 0 {
+		f.Slots[slot-1]--
+		r.SlotLevel = slot
 	}
 	if r.TimeAfter != now || spell.Concentration > 0 {
 		c.Concentration = nil
@@ -602,11 +635,11 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	cost := "Magic action"
 	switch {
 	case choice == CohortRitual:
-		cost = "Ritual, 10 minutes longer, uninterrupted; no spell slot"
+		cost = fmt.Sprintf("Ritual, 10 minutes longer, uninterrupted: a Magic action on each of %d turns while concentrating; no spell slot", timing.MagicActionTurns)
 	case spell.Casting == CastingBonusAction:
 		cost = "Bonus Action"
 	case spell.Casting == CastingMinute:
-		cost = "one uninterrupted minute"
+		cost = fmt.Sprintf("one uninterrupted minute: a Magic action on each of %d turns while concentrating", timing.MagicActionTurns)
 	}
 	if r.SlotLevel > 0 {
 		cost += fmt.Sprintf("; one level %d slot", r.SlotLevel)
@@ -622,12 +655,53 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 // Hit Point maximum includes its bonus.
 const AidKey = "srd521_aid"
 
-// AidEffect is one Aid on one character.
+// AidEffect is one Aid on one character. The stored one is the Aid that
+// applies; Suppressed holds the character's other live Aid casts, which don't
+// combine with it (see StackAid).
 type AidEffect struct {
-	CastID    string `json:"cast_id"`
-	CasterID  string `json:"caster_id"`
-	Bonus     int    `json:"bonus"`
-	ExpiresAt int    `json:"expires_at"`
+	CastID     string      `json:"cast_id"`
+	CasterID   string      `json:"caster_id"`
+	Bonus      int         `json:"bonus"`
+	StartedAt  int         `json:"started_at,omitempty"`
+	ExpiresAt  int         `json:"expires_at"`
+	Suppressed []AidEffect `json:"suppressed,omitempty"`
+}
+
+func (a AidEffect) valid() bool {
+	return a.CastID != "" && a.CasterID != "" && a.Bonus >= AidBonus(2) && a.Bonus <= AidBonus(9) && a.Bonus%5 == 0 && a.ExpiresAt > a.StartedAt && a.StartedAt >= 0
+}
+
+// StackAid adds one Aid cast to a character's stored Aid through the shared
+// time-span adapter: the most potent live Aid applies, the latest of equal
+// ones, and the others wait on their own clocks. gain is the change to the
+// Hit Point maximum and current Hit Points. db.ExpireAid applies the same
+// choice when the applying Aid ends.
+func StackAid(stored *AidEffect, cast AidEffect, recipient string, now int) (AidEffect, int) {
+	var spans []EffectSpan
+	casts := map[string]AidEffect{}
+	add := func(a AidEffect) {
+		a.Suppressed = nil
+		casts[a.CastID] = a
+		spans = append(spans, EffectSpan{CastID: a.CastID, CasterID: a.CasterID, Spell: AidSpell, RecipientID: recipient, Potency: a.Bonus, StartedAt: a.StartedAt, ExpiresAt: a.ExpiresAt, Order: len(spans)})
+	}
+	before := 0
+	if stored != nil {
+		// The applying Aid won every earlier tie, so it orders after the rest.
+		for _, s := range stored.Suppressed {
+			add(s)
+		}
+		add(*stored)
+		before = stored.Bonus
+	}
+	add(cast)
+	governing, _ := GoverningSpan(spans, AidSpell, recipient, now)
+	next := casts[governing.CastID]
+	for _, s := range spans {
+		if s.CastID != governing.CastID && s.Live(now) {
+			next.Suppressed = append(next.Suppressed, casts[s.CastID])
+		}
+	}
+	return next, next.Bonus - before
 }
 
 // DecodeAid strictly reads a stored Aid; missing is none.
@@ -639,7 +713,7 @@ func DecodeAid(stats []byte) (*AidEffect, error) {
 	d := json.NewDecoder(bytes.NewReader(envelope[AidKey]))
 	d.DisallowUnknownFields()
 	var aid AidEffect
-	if d.Decode(&aid) != nil || aid.CastID == "" || aid.CasterID == "" || aid.Bonus < AidBonus(2) || aid.Bonus > AidBonus(9) || aid.Bonus%5 != 0 || aid.ExpiresAt <= 0 {
+	if d.Decode(&aid) != nil || !aid.valid() || slices.ContainsFunc(aid.Suppressed, func(s AidEffect) bool { return !s.valid() || s.Suppressed != nil }) {
 		return nil, fmt.Errorf("invalid saved Aid effect")
 	}
 	return &aid, nil

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "source_sha256": "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87",
   "attribution": "docs/srd-5.2.1-conformance.md",
-  "about": "Finite prerequisite qualification for the class gates below. Each input is a merged prerequisite issue; its outputs are named by the code that produces them and the unit, PostgreSQL integration and client tests that exercise them. internal/rules/srd521/qualification_gates_test.go fails when a named file, symbol or test disappears. Qualification adds no runtime behaviour, class admission, consumer adapter or Full Rules promotion; each consumer still owns and qualifies its own adapter, and unqualified consumers stay unavailable. A gate that requires another gate consumes that gate's qualified outputs and qualifies only when it does; a roster names the gate in docs/investigations/issue-332-wizard-scope.json whose fixture lists the exact consumers, and the test checks the count and that the rosters partition the execution roster.",
+  "about": "Finite prerequisite qualification for the class gates below. Each input is a merged prerequisite issue; its outputs are named by the code that produces them and the unit, PostgreSQL integration and client tests that exercise them. internal/rules/srd521/qualification_gates_test.go fails when a named file, symbol or test disappears. Qualification adds no runtime behaviour, class admission, consumer adapter or Full Rules promotion; each consumer still owns and qualifies its own adapter, and unqualified consumers stay unavailable. A gate that requires another gate consumes that gate's qualified outputs and qualifies only when it does; a roster names the gate in docs/investigations/issue-332-wizard-scope.json whose fixture lists the exact consumers, and the test checks the count and that the rosters partition the execution or casting roster. Inputs #1447-#1450 are the shared casting adapters in internal/rules/srd521/cast_adapters.go.",
   "inputs": {
     "61": {
       "title": "Resolve SRD checks and saving throws with inspectable dice receipts",
@@ -238,6 +238,107 @@
       "integration": [
         "internal/handlers/conditions_integration_test.go:TestIntegrationConditionAdapter"
       ]
+    },
+    "1447": {
+      "title": "Resolve bounded cast components",
+      "pr": 2307,
+      "outputs": [
+        "one shared component adapter for class, magic item and Spell Scroll casts: Verbal needs a voice, Somatic a free hand, a Material component a hand to reach it",
+        "a Spellcasting Focus replaces only an unpriced, unconsumed Material component; a priced or consumed one must be owned",
+        "armor worn without training refuses every cast; an item cast needs only the components the trusted item states, and a scroll needs the spell on the reader's list and no Material component",
+        "the spell cohort's sheet, preview and confirmation all check components through it; item and scroll channels have no caller until their consumers qualify them"
+      ],
+      "code": [
+        "internal/rules/srd521/cast_adapters.go:ResolveCastComponents",
+        "internal/rules/srd521/spell_cohort.go:CohortSpell.ComponentNeed",
+        "internal/rules/srd521/spell_cohort.go:CastingBuild.CohortComponents"
+      ],
+      "tests": [
+        "internal/rules/srd521/cast_adapters_test.go:TestResolveCastComponents"
+      ],
+      "integration": [
+        "internal/handlers/spell_cohort_integration_test.go:TestIntegrationSpellCohort"
+      ],
+      "clients": [
+        "frontend/tests/browser/spell-cohort.spec.ts"
+      ]
+    },
+    "1448": {
+      "title": "Resolve bounded cast cost privacy",
+      "pr": 2307,
+      "outputs": [
+        "one spell slot expended to cast a spell per turn, through the encounter budget; other slot expenditures don't count",
+        "a known private invalid target (Hold Person on a ruled non-Humanoid) is offered like a valid one; the confirmed cast spends the slot, rolls no save and shows the apparent successful save, never the reason",
+        "an unstated, unverifiable fact leaves the target unoffered, and nothing is spent"
+      ],
+      "code": [
+        "internal/rules/srd521/cast_adapters.go:OneSlotPerTurn",
+        "internal/rules/srd521/cast_adapters.go:StatedValidity",
+        "internal/rules/srd521/cast_adapters.go:InvalidTargetOutcome",
+        "internal/combat/encounter.go:Encounter.SpendSpell"
+      ],
+      "tests": [
+        "internal/rules/srd521/cast_adapters_test.go:TestCastCostPrivacy",
+        "internal/game/area_spells_test.go:TestSpellDefenseHumanoidIsOptionalAndNeverGuessed"
+      ],
+      "integration": [
+        "internal/handlers/circle_wave2_integration_test.go:TestIntegrationHoldPerson",
+        "internal/handlers/spell_cohort_integration_test.go:TestIntegrationSpellCohort"
+      ],
+      "clients": [
+        "frontend/tests/browser/spell-cohort.spec.ts"
+      ]
+    },
+    "1449": {
+      "title": "Resolve bounded cast long ritual",
+      "pr": 2307,
+      "outputs": [
+        "a Ritual needs the Ritual tag and the spell prepared, spends no slot, can't be upcast and takes 10 minutes longer",
+        "a casting of 1 minute or longer is a Magic action on each turn while concentrating; losing either fails it with no slot spent, and it starts over",
+        "the cohort confirmation is the whole casting uninterrupted outside an encounter and spends a slot only once it is complete; an encounter refuses a longer casting with an explicit reason"
+      ],
+      "code": [
+        "internal/rules/srd521/cast_adapters.go:ResolveCastTiming",
+        "internal/rules/srd521/cast_adapters.go:LongCast.Turn",
+        "internal/rules/srd521/cast_adapters.go:LongCastEncounterReason",
+        "internal/rules/srd521/spell_cohort.go:CohortSpell.CastTiming",
+        "internal/rules/srd521/spell_cohort.go:BeginCohortCast"
+      ],
+      "tests": [
+        "internal/rules/srd521/cast_adapters_test.go:TestLongCastTiming",
+        "internal/rules/srd521/spell_cohort_test.go:TestBeginCohortCastCostsAndRefusals"
+      ],
+      "integration": [
+        "internal/handlers/spell_cohort_integration_test.go:TestIntegrationSpellCohort"
+      ],
+      "clients": [
+        "frontend/tests/browser/spell-cohort.spec.ts"
+      ]
+    },
+    "1450": {
+      "title": "Resolve bounded effect time span stack",
+      "pr": 2307,
+      "outputs": [
+        "effects of the same spell don't combine: the most potent live one applies, the latest of equal ones, and an older live one applies again on its own clock when a newer one ends; an ended one never returns",
+        "a caster dismisses its own ongoing spell at no action cost, not while Incapacitated; another caster's spell and an Instantaneous spell's consequences can't be dismissed, and other casts keep their recipient links",
+        "Aid casts stack through it (a weaker Aid waits and resumes in db.ExpireAid), and Warding Bond's dismissal runs through it"
+      ],
+      "code": [
+        "internal/rules/srd521/cast_adapters.go:GoverningSpan",
+        "internal/rules/srd521/cast_adapters.go:DismissSpan",
+        "internal/rules/srd521/spell_cohort.go:StackAid",
+        "internal/rules/srd521/spell_cohort.go:WardingBondDismissal"
+      ],
+      "tests": [
+        "internal/rules/srd521/cast_adapters_test.go:TestEffectSpanStacking",
+        "internal/rules/srd521/cast_adapters_test.go:TestStackAid"
+      ],
+      "integration": [
+        "internal/handlers/spell_cohort_integration_test.go:TestIntegrationSpellCohort"
+      ],
+      "clients": [
+        "frontend/tests/browser/spell-cohort.spec.ts"
+      ]
     }
   },
   "gates": [
@@ -245,7 +346,15 @@
       "issue": 1097,
       "tracker": 2158,
       "title": "Qualify finite Rogue execution contracts",
-      "inputs": [61, 64, 65, 66, 67, 273, 353],
+      "inputs": [
+        61,
+        64,
+        65,
+        66,
+        67,
+        273,
+        353
+      ],
       "consumers": 42,
       "unblocks": "the Rogue class tracker: every Rogue feature and level item depends on this cohort"
     },
@@ -253,7 +362,15 @@
       "issue": 1453,
       "tracker": 2151,
       "title": "Qualify finite Sorcerer execution protocol cohort 1",
-      "inputs": [61, 64, 65, 66, 67, 273, 353],
+      "inputs": [
+        61,
+        64,
+        65,
+        66,
+        67,
+        273,
+        353
+      ],
       "consumers": 80,
       "unblocks": "Sorcerer spell consumers Alter Self through Fear"
     },
@@ -261,7 +378,15 @@
       "issue": 1455,
       "tracker": 2151,
       "title": "Qualify finite Sorcerer execution protocol cohort 2",
-      "inputs": [61, 64, 65, 66, 67, 273, 353],
+      "inputs": [
+        61,
+        64,
+        65,
+        66,
+        67,
+        273,
+        353
+      ],
       "consumers": 80,
       "unblocks": "Sorcerer spell consumers Fear through Shield"
     },
@@ -269,7 +394,15 @@
       "issue": 1457,
       "tracker": 2151,
       "title": "Qualify finite Sorcerer execution protocol cohort 3",
-      "inputs": [61, 64, 65, 66, 67, 273, 353],
+      "inputs": [
+        61,
+        64,
+        65,
+        66,
+        67,
+        273,
+        353
+      ],
       "consumers": 51,
       "unblocks": "Sorcerer spell consumers Silent Image through Summon Dragon, plus cast components, long Ritual and effect time spans"
     },
@@ -277,7 +410,15 @@
       "issue": 978,
       "tracker": 2155,
       "title": "Qualify finite Ranger shared execution dependency contracts",
-      "inputs": [61, 64, 65, 66, 67, 273, 353],
+      "inputs": [
+        61,
+        64,
+        65,
+        66,
+        67,
+        273,
+        353
+      ],
       "consumers": 72,
       "unblocks": "Ranger spellcasting, Hunter features and Ranger spell consumers"
     },
@@ -285,7 +426,14 @@
       "issue": 2041,
       "tracker": 2153,
       "title": "Qualify Wizard execution-output",
-      "inputs": [61, 64, 65, 66, 67, 353],
+      "inputs": [
+        61,
+        64,
+        65,
+        66,
+        67,
+        353
+      ],
       "consumers": 192,
       "unblocks": "Wizard casting, the Evoker features (Sculpt Spells, Potent Cantrip, Empowered Evocation, Overchannel) and Wizard spell consumers"
     },
@@ -293,7 +441,9 @@
       "issue": 1451,
       "tracker": 2151,
       "title": "Qualify complete advancement table outputs for finite Sorcerer applications",
-      "inputs": [285],
+      "inputs": [
+        285
+      ],
       "consumers": 20,
       "unblocks": "the twenty Sorcerer level applications"
     },
@@ -301,7 +451,9 @@
       "issue": 1452,
       "tracker": 2151,
       "title": "Qualify exact Incapacitated outputs for finite Sorcerer consumers",
-      "inputs": [487],
+      "inputs": [
+        487
+      ],
       "consumers": 19,
       "unblocks": "Sorcerer consumers that end or refuse on Incapacitated, such as Hypnotic Pattern, Haste lethargy and Summon Dragon"
     },
@@ -309,8 +461,17 @@
       "issue": 2042,
       "tracker": 2153,
       "title": "Qualify Wizard execution-consumers-1",
-      "inputs": [61, 64, 65, 66, 67, 353],
-      "requires": [2041],
+      "inputs": [
+        61,
+        64,
+        65,
+        66,
+        67,
+        353
+      ],
+      "requires": [
+        2041
+      ],
       "roster": "execution-consumers-1",
       "consumers": 80,
       "unblocks": "Wizard casting, the Evoker features (Sculpt Spells, Potent Cantrip, Empowered Evocation, Overchannel), the Commoner and Riding Horse forms and Wizard spell consumers Acid Arrow through Guards and Wards"
@@ -319,8 +480,17 @@
       "issue": 2043,
       "tracker": 2153,
       "title": "Qualify Wizard execution-consumers-2",
-      "inputs": [61, 64, 65, 66, 67, 353],
-      "requires": [2041],
+      "inputs": [
+        61,
+        64,
+        65,
+        66,
+        67,
+        353
+      ],
+      "requires": [
+        2041
+      ],
       "roster": "execution-consumers-2",
       "consumers": 80,
       "unblocks": "Wizard spell consumers Guards and Wards through Sequester"
@@ -329,11 +499,123 @@
       "issue": 2044,
       "tracker": 2153,
       "title": "Qualify Wizard execution-consumers-3",
-      "inputs": [61, 64, 65, 66, 67, 353],
-      "requires": [2041],
+      "inputs": [
+        61,
+        64,
+        65,
+        66,
+        67,
+        353
+      ],
+      "requires": [
+        2041
+      ],
       "roster": "execution-consumers-3",
       "consumers": 32,
       "unblocks": "Wizard spell consumers Sequester through Wall of Ice"
+    },
+    {
+      "issue": 1454,
+      "tracker": 2151,
+      "title": "Qualify finite source casting outputs cohort 1",
+      "inputs": [
+        1447,
+        1448,
+        1449,
+        1450
+      ],
+      "consumers": 80,
+      "unblocks": "Sorcerer spell consumers Alter Self through Fear"
+    },
+    {
+      "issue": 1456,
+      "tracker": 2151,
+      "title": "Qualify finite source casting outputs cohort 2",
+      "inputs": [
+        1447,
+        1448,
+        1449,
+        1450
+      ],
+      "consumers": 80,
+      "unblocks": "Sorcerer spell consumers Fear through Shield"
+    },
+    {
+      "issue": 1458,
+      "tracker": 2151,
+      "title": "Qualify finite source casting outputs cohort 3",
+      "inputs": [
+        1447,
+        1448,
+        1449,
+        1450
+      ],
+      "consumers": 44,
+      "unblocks": "Sorcerer spell consumers Silent Image through Summon Dragon"
+    },
+    {
+      "issue": 2008,
+      "tracker": 2153,
+      "title": "Qualify Wizard casting-output",
+      "inputs": [
+        1447,
+        1448,
+        1449,
+        1450
+      ],
+      "consumers": 183,
+      "unblocks": "the Wizard casting consumer gates #2038, #2039 and #2040"
+    },
+    {
+      "issue": 2038,
+      "tracker": 2153,
+      "title": "Qualify Wizard casting-consumers-1",
+      "inputs": [
+        1447,
+        1448,
+        1449,
+        1450
+      ],
+      "requires": [
+        2008
+      ],
+      "roster": "casting-consumers-1",
+      "consumers": 80,
+      "unblocks": "Wizard casting, Ritual Adept, Spell Mastery and Signature Spells casts, and Wizard spell consumers Acid Arrow through Instant Summons"
+    },
+    {
+      "issue": 2039,
+      "tracker": 2153,
+      "title": "Qualify Wizard casting-consumers-2",
+      "inputs": [
+        1447,
+        1448,
+        1449,
+        1450
+      ],
+      "requires": [
+        2008
+      ],
+      "roster": "casting-consumers-2",
+      "consumers": 80,
+      "unblocks": "Wizard spell consumers Irresistible Dance through Simulacrum"
+    },
+    {
+      "issue": 2040,
+      "tracker": 2153,
+      "title": "Qualify Wizard casting-consumers-3",
+      "inputs": [
+        1447,
+        1448,
+        1449,
+        1450
+      ],
+      "requires": [
+        2008
+      ],
+      "roster": "casting-consumers-3",
+      "consumers": 23,
+      "unblocks": "Wizard spell consumers Stone Shape through Wall of Ice"
     }
   ],
   "skipped": [
@@ -385,46 +667,6 @@
       "title": "Qualify fourteen exact Life spell and restoration terminal contracts",
       "missing": [
         "Greater Restoration terminals not done: #621, #623, #624, #625, #626"
-      ]
-    },
-    {
-      "issue": 1454,
-      "tracker": 2151,
-      "title": "Qualify finite source casting outputs cohort 1",
-      "missing": [
-        "blockers not done: cast components #1447, cast cost privacy #1448, cast long Ritual #1449 and effect time span stack #1450, each a bounded implementation item with no runtime yet"
-      ]
-    },
-    {
-      "issue": 1456,
-      "tracker": 2151,
-      "title": "Qualify finite source casting outputs cohort 2",
-      "missing": [
-        "blockers not done: #1447, #1448, #1449, #1450"
-      ]
-    },
-    {
-      "issue": 1458,
-      "tracker": 2151,
-      "title": "Qualify finite source casting outputs cohort 3",
-      "missing": [
-        "blockers not done: #1447, #1448, #1449, #1450"
-      ]
-    },
-    {
-      "issue": 2038,
-      "tracker": 2153,
-      "title": "Qualify Wizard casting-consumers-1",
-      "missing": [
-        "casting-output #2008 not qualified: it needs the four casting outputs of #1447, #1448, #1449 and #1450"
-      ]
-    },
-    {
-      "issue": 2039,
-      "tracker": 2153,
-      "title": "Qualify Wizard casting-consumers-2",
-      "missing": [
-        "casting-output #2008 not qualified: it needs the four casting outputs of #1447, #1448, #1449 and #1450"
       ]
     },
     {

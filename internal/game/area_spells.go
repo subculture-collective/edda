@@ -55,9 +55,10 @@ type SpellDefense struct {
 	Plant            bool   `json:"plant"`
 	Sleeps           bool   `json:"sleeps"`
 	ExhaustionImmune bool   `json:"exhaustion_immune"`
-	// Humanoid is optional: a creature whose ruling does not state it is not a
-	// Humanoid, so Hold Person doesn't offer it.
-	Humanoid bool `json:"humanoid,omitempty"`
+	// Humanoid is optional. Unstated is unverified, so Hold Person doesn't
+	// offer the creature; false is a known invalid target (see
+	// srd521.InvalidTargetOutcome), offered like any other.
+	Humanoid *bool `json:"humanoid,omitempty"`
 }
 
 var defenseKeys = []string{"profile", "armor_class", "constitution_save_modifier", "wisdom_save_modifier", "plant", "sleeps", "exhaustion_immune"}
@@ -571,8 +572,11 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		if found, err = withDefense(ctx, database, campaign.ID, found, lock); err != nil {
 			break
 		}
-		// Only a creature ruled a Humanoid is offered; an unstated type isn't.
-		plan.Targets = slices.DeleteFunc(found, func(t CohortTarget) bool { return t.Defense == nil || !t.Defense.Humanoid })
+		// A creature whose type is unstated is unverified and isn't offered. A
+		// ruled non-Humanoid is offered alike, so the offer never discloses it.
+		plan.Targets = slices.DeleteFunc(found, func(t CohortTarget) bool {
+			return t.Defense == nil || srd521.StatedValidity(t.Defense.Humanoid) == srd521.TargetUnverified
+		})
 	case spell.ID == srd521.FreedomOfMovementSpell:
 		plan.MaxTargets = srd521.FreedomOfMovementTargets(slot)
 		var found []CohortTarget
