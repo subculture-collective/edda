@@ -756,10 +756,10 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 				}
 			}
 			plan.MaxTargets = len(plan.Targets)
-		case spell.ID == srd521.IceStormSpell && slices.ContainsFunc(plan.Area.Creatures, func(t CohortTarget) bool { return t.Kind != "creature" }):
+		case (spell.ID == srd521.IceStormSpell || spell.ID == srd521.FlameStrikeSpell) && slices.ContainsFunc(plan.Area.Creatures, func(t CohortTarget) bool { return t.Kind != "creature" }):
 			// One instance of two damage types is a single source of damage,
 			// which the character damage path can't take.
-			return "Ice Storm resolves against creatures only; the ruled area names a character.", nil
+			return spell.Label + " resolves against creatures only; the ruled area names a character.", nil
 		default:
 			plan.Targets = []CohortTarget{{ID: pc.ID, Kind: "area", Name: "Ruled area: " + plan.Area.Names(), Raw: pc.Stats}}
 		}

@@ -124,3 +124,45 @@ func recoverExhaustionOnRest(ctx context.Context, tx pgx.Tx, campaignID, actorID
 	}
 	return receipt, nil
 }
+
+// recoverRaiseDeadPenaltyOnRest ends a Prayer of Healing lockout and takes one point from a revived character's
+// Raise Dead penalty when its own Long Rest completes, and removes it at 0. A
+// Short Rest, a stopped rest and another creature's rest change nothing.
+func recoverRaiseDeadPenaltyOnRest(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, effect *srd521.EffectReceipt) (*srd521.RaiseDeadChange, error) {
+	if effect == nil {
+		return nil, nil
+	}
+	long := effect.Kind == srd521.LongRest
+	if effect.Recharge != nil {
+		long = effect.Recharge.Event == srd521.LongRestCompleted
+	}
+	if !long {
+		return nil, nil
+	}
+	// The character's own completed Long Rest also opens Prayer of Healing again.
+	if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats-'`+srd521.PrayerLockKey+`',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND stats ? '`+srd521.PrayerLockKey+`'`, actorID, campaignID); err != nil {
+		return nil, err
+	}
+	var stats []byte
+	if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, actorID, campaignID).Scan(&stats); err != nil {
+		return nil, err
+	}
+	penalty, err := srd521.DecodeRaiseDeadPenalty(stats)
+	if err != nil {
+		return nil, ErrActionRefresh
+	}
+	if penalty == nil {
+		return nil, nil
+	}
+	after := penalty.AfterLongRest()
+	if after == nil {
+		_, err = tx.Exec(ctx, `UPDATE player_characters SET stats=stats-'`+srd521.RaiseDeadPenaltyKey+`',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, actorID, campaignID)
+		return &srd521.RaiseDeadChange{Before: penalty.Penalty}, err
+	}
+	encoded, err := json.Marshal(after)
+	if err != nil {
+		return nil, err
+	}
+	_, err = tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{`+srd521.RaiseDeadPenaltyKey+`}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, encoded, actorID, campaignID)
+	return &srd521.RaiseDeadChange{Before: penalty.Penalty, After: after.Penalty}, err
+}

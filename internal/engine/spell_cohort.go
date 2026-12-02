@@ -82,7 +82,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			if plan.Choice == "" {
 				fixture.Flame = &srd521.FlameEffect{CastID: request.ActionID.String(), StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.ProduceFlameSeconds}
 			}
-		case srd521.EnhanceAbilitySpell, srd521.StoneskinSpell, srd521.ProtectionFromEnergySpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell:
+		case srd521.EnhanceAbilitySpell, srd521.StoneskinSpell, srd521.ProtectionFromEnergySpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.ProtectionFromEvilAndGoodSpell:
 			for _, t := range targets {
 				casting.Concentration.RecipientIDs = append(casting.Concentration.RecipientIDs, t.ID.String())
 			}
@@ -93,16 +93,20 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 				return nil, err
 			}
 			fixture.Bond = &srd521.WardingBondLink{CastID: request.ActionID.String(), TargetID: first.ID.String(), StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.WardingBondDurationSeconds}
-		case srd521.AugurySpell, srd521.DivinationSpell:
+		case srd521.AugurySpell, srd521.DivinationSpell, srd521.CommuneSpell:
 			var rest *int
 			if envelope.Build.Features != nil {
 				rest = envelope.Build.Features.LastLongRest
 			}
 			priorCasts = fixture.Divinations.Prior(spell.ID, rest)
 			fixture.Divinations = fixture.Divinations.Record(spell.ID, rest)
-		case srd521.PrestidigitationSpell:
+		case srd521.PrestidigitationSpell, srd521.ThaumaturgySpell:
 			if _, lasting, seconds, ok := srd521.PrestidigitationOutcome(plan.Choice); ok && lasting {
-				if srd521.PrestidigitationRoom(fixture.Prestidigitation, plan.Choice, r.TimeAfter) != "" {
+				room := srd521.PrestidigitationRoom(fixture.Prestidigitation, plan.Choice, r.TimeAfter)
+				if spell.ID == srd521.ThaumaturgySpell {
+					room = srd521.ThaumaturgyRoom(fixture.Prestidigitation, plan.Choice, r.TimeAfter)
+				}
+				if room != "" {
 					return nil, ErrActionRefresh
 				}
 				fixture.Prestidigitation = srd521.AddPrestidigitation(fixture.Prestidigitation, srd521.PrestidigitationEffect{CastID: request.ActionID.String(), Kind: plan.Choice, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + seconds}, r.TimeAfter)
@@ -173,7 +177,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, err
 		}
 	case srd521.IsBuffSpell(spell.ID):
-		if err := confirmBuff(ctx, tx, campaignID, pc, plan, targets, request, r, dice); err != nil {
+		if err := confirmBuff(ctx, tx, campaignID, pc, plan, targets, encounter, request, r, dice); err != nil {
 			return nil, err
 		}
 	case srd521.IsArcaneUtility(spell.ID):
@@ -307,19 +311,44 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			}
 			r.Results = append(r.Results, entry)
 		}
-	case spell.ID == srd521.RevivifySpell:
+	case spell.ID == srd521.PrayerOfHealingSpell:
+		if r.Dice, r.Total, err = srd521.PrayerOfHealingRoll(r.SlotLevel, sheet.Spellcasting.Modifier.Value, dice); err != nil {
+			return nil, err
+		}
+		lock, err := json.Marshal(srd521.PrayerLock{CastID: request.ActionID.String()})
+		if err != nil {
+			return nil, err
+		}
+		for _, t := range targets {
+			entry, err := healCohortTarget(ctx, tx, campaignID, t, r.Total, encounter, dice)
+			if err != nil {
+				return nil, err
+			}
+			if err := exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{`+srd521.PrayerLockKey+`}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, lock, t.ID, campaignID); err != nil {
+				return nil, err
+			}
+			entry.Outcome += "; it can't benefit from Prayer of Healing again until its own Long Rest completes"
+			r.Results = append(r.Results, entry)
+		}
+	case spell.ID == srd521.RevivifySpell || spell.ID == srd521.RaiseDeadSpell:
 		if err := consumeMaterial(ctx, tx, campaignID, pc.ID, plan.Material); err != nil {
 			return nil, err
 		}
-		const consumed = "revives with 1 Hit Point; no missing body part is restored. One diamond consumed"
+		raising := spell.ID == srd521.RaiseDeadSpell
+		consumed := "revives with 1 Hit Point; no missing body part is restored. One diamond consumed"
+		cleared := `-'srd521_death'-'srd521_gentle_repose'`
+		if raising {
+			consumed = "returns to life with 1 Hit Point; its mortal wounds close, the poisons it died with are neutralized and no missing body part is restored. One diamond consumed"
+			cleared += `-'` + srd521.ResurrectionKey + `'`
+		}
 		if first.Kind == "remains" {
-			if err := exec(`UPDATE npcs SET alive=true,hp=1,properties=properties-'srd521_death'-'srd521_gentle_repose'-'srd521_remains',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND NOT alive`, first.ID, campaignID); err != nil {
+			if err := exec(`UPDATE npcs SET alive=true,hp=1,properties=properties`+cleared+`-'srd521_remains',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND NOT alive`, first.ID, campaignID); err != nil {
 				return nil, err
 			}
 			result(first, consumed)
 			break
 		}
-		if err := exec(`UPDATE player_characters SET hp=1,stats=stats-'srd521_death'-'srd521_gentle_repose',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND stats#>'{srd521_death_saves,dead}'='true'::jsonb`, first.ID, campaignID); err != nil {
+		if err := exec(`UPDATE player_characters SET hp=1,stats=stats`+cleared+`,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND stats#>'{srd521_death_saves,dead}'='true'::jsonb`, first.ID, campaignID); err != nil {
 			return nil, err
 		}
 		if err := saveDeathSaves(ctx, tx, campaignID, first.ID, srd521.DeathSaves{}); err != nil {
@@ -341,8 +370,30 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if removed {
 			outcome += fmt.Sprintf(". It returns with Exhaustion level %d, one fewer than it died with", exhaustion.After)
 		}
+		if raising {
+			// The poisons it died with end, and the -4 penalty on every D20 Test
+			// is bound to this one revival.
+			if _, err := EndConditionsByEffect(ctx, tx, campaignID, first.ID, nil, srd521.ConditionEndEvent{Source: srd521.SourceID(srd521.RaiseDeadSpell), Conditions: []string{srd521.ConditionPoisoned}}); err != nil {
+				return nil, err
+			}
+			penalty, err := json.Marshal(srd521.RaiseDeadPenalty{Penalty: srd521.RaiseDeadPenaltyInitial, CastID: request.ActionID.String()})
+			if err != nil {
+				return nil, err
+			}
+			if err := exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{`+srd521.RaiseDeadPenaltyKey+`}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, penalty, first.ID, campaignID); err != nil {
+				return nil, err
+			}
+			outcome += ". It takes a -4 penalty on every D20 Test until its own completed Long Rests remove it, one for each"
+		}
 		before, after := 0, 1
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: first.ID.String(), Target: first.Name, Outcome: outcome, HPBefore: &before, HPAfter: &after})
+	case spell.ID == srd521.ProtectionFromEvilAndGoodSpell:
+		if err := consumeMaterial(ctx, tx, campaignID, pc.ID, plan.Material); err != nil {
+			return nil, err
+		}
+		result(first, "is protected for up to 10 minutes while you concentrate: Aberrations, Celestials, Elementals, Fey, Fiends and Undead have Disadvantage on attack rolls against it and can't give it the Charmed or Frightened condition. One flask of Holy Water consumed")
+	case spell.ID == srd521.DispelEvilAndGoodSpell:
+		result(first, "is warded for up to 1 minute while you concentrate: Celestials, Elementals, Fey, Fiends and Undead have Disadvantage on attack rolls against you")
 	case spell.ID == srd521.AuraOfLifeSpell:
 		result(first, "emits a 30-foot Aura of Life while you concentrate, for up to 10 minutes")
 	case spell.ID == srd521.DeathWardSpell:

@@ -186,6 +186,11 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 		receipt.AdvantageFrom = []string{DangerSenseAdvantage}
 		receipt.SourceIDs = append(receipt.SourceIDs, dangerSenseSource)
 	}
+	if BoomingVoiceApplies(sheet.BoomingVoice, check) {
+		check.Advantage = true
+		receipt.AdvantageFrom = append(receipt.AdvantageFrom, BoomingVoiceAdvantage)
+		receipt.SourceIDs = append(receipt.SourceIDs, SourceID(ThaumaturgySpell))
+	}
 	if check.Kind == AbilityCheck && check.Enhanced != "" {
 		check.Advantage = true
 		receipt.AdvantageFrom = append(receipt.AdvantageFrom, EnhanceAdvantage)
@@ -359,9 +364,12 @@ func CheckModifier(sheet *CharacterSheet, check Check) (Value, []string, error) 
 	modifier.Derivation = append([]Term(nil), modifier.Derivation...)
 	sources := []string{prefix + source}
 	if sheet.Exhaustion > 0 {
-		modifier = withExhaustion(sheet, modifier)
 		sources = append(sources, exhaustionSource)
 	}
+	if sheet.RaiseDeadPenalty > 0 {
+		sources = append(sources, raiseDeadSource)
+	}
+	modifier = withExhaustion(sheet, modifier)
 	for _, id := range []string{jackOfAllTradesSource, primalKnowledgeSource} {
 		if hasTerm(modifier, id) {
 			sources = append(sources, id)

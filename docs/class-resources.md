@@ -298,3 +298,10 @@ An isolated Paladin of level 1 to 20 projects the Lay On Hands pool as one
 resource, 5 points per level, saved as `features.lay_on_hands_spent`. A Long
 Rest that finishes refills it; a Short Rest, a preview and a replayed event do
 not. Details: [Paladin features](paladin-features.md).
+
+## Paladin Channel Divinity pool (#864)
+
+From level 3 the Paladin has one Channel Divinity pool, saved as
+`features.channel_divinity_spent`: two uses at levels 3 to 10, three from 11. A
+completed Short Rest regains one expended use and a completed Long Rest all of
+them. No effect spends a use yet. Details: [Paladin features](paladin-features.md#channel-divinity-864).

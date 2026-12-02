@@ -13,7 +13,13 @@ import (
 // (class_features.go) and grant no class eligibility, spellcasting or
 // production access.
 const (
-	FeatureLayOnHands       = "lay-on-hands"
+	FeatureLayOnHands = "lay-on-hands"
+	// FeatureChannelDivinity is the Paladin's Channel Divinity (level 3): a
+	// pool of uses shared by every class effect, two at levels 3 to 10 and
+	// three from 11. A Short Rest regains one, a Long Rest all (#864). The
+	// effects that spend a use are not played yet.
+	FeatureChannelDivinity  = "channel-divinity"
+	ChannelDivinityLevel    = 3
 	FeatureAuraOfProtection = "aura-of-protection"
 	FeatureRadiantStrikes   = "radiant-strikes"
 	FeatureAuraOfCourage    = "aura-of-courage"
@@ -49,6 +55,7 @@ const (
 	LayOnHandsTouchFeet = 5
 
 	layOnHandsSource         = subclassCatalogue + "feature/paladin/lay-on-hands"
+	channelDivinitySource    = subclassCatalogue + "feature/paladin/channel-divinity"
 	paladinExtraAttackSource = subclassCatalogue + "feature/paladin/extra-attack"
 	auraOfProtectionSource   = subclassCatalogue + "feature/paladin/aura-of-protection"
 	radiantStrikesSource     = subclassCatalogue + "feature/paladin/radiant-strikes"
@@ -529,4 +536,16 @@ func CheckLayOnHandsPlan(b *Build, sheet *CharacterSheet, target LayOnHandsTarge
 	copied.Features = &features
 	_, err := ResolveLayOnHandsPlan(&copied, sheet, target, plan)
 	return err
+}
+
+// ChannelDivinityUses is the Paladin's Channel Divinity uses at a class level:
+// none before 3, two from 3 to 10, three from 11 (PDF pp. 53-55).
+func ChannelDivinityUses(level int) int {
+	switch {
+	case level < ChannelDivinityLevel:
+		return 0
+	case level < 11:
+		return 2
+	}
+	return 3
 }

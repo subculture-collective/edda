@@ -177,7 +177,7 @@ var LocateObjectKinds = strings.Fields("book coin document jewelry key ring tool
 
 // CohortSpellByID returns a cohort spell's contract.
 func CohortSpellByID(id string) (CohortSpell, bool) {
-	for _, s := range slices.Concat(cohortSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells) {
+	for _, s := range slices.Concat(cohortSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells, paladinWave3Spells) {
 		if s.ID == id {
 			return s, true
 		}
@@ -195,7 +195,7 @@ type SpellChoice struct {
 
 // Choices lists the spell's options. When Required, one must be chosen.
 func (s CohortSpell) Choices() []SpellChoice {
-	out := append(circleChoices(s.ID), rangerChoices(s.ID)...)
+	out := append(append(circleChoices(s.ID), rangerChoices(s.ID)...), paladinWave3Choices(s.ID)...)
 	// A Ritual with a mode of its own lists each mode as a Ritual in its choices.
 	if s.Ritual && s.ID != AlarmSpell && s.ID != LocateAnimalsOrPlants && s.ID != FindFamiliarSpell {
 		out = append(out, SpellChoice{CohortRitual, "Cast as a Ritual (10 minutes longer; no slot)", true})
@@ -240,7 +240,7 @@ func (s CohortSpell) Choices() []SpellChoice {
 
 // ChoiceRequired reports a spell that cannot be cast without a choice.
 func (s CohortSpell) ChoiceRequired() bool {
-	return s.ID == LocateObjectSpell || s.ID == GuidanceSpell || s.ID == ResistanceSpell || s.ID == GreaterRestoration || s.ID == LesserRestoration || s.ID == EnhanceAbilitySpell || s.ID == AlarmSpell || wave2ChoiceRequired(s.ID) || arcaneWave3ChoiceRequired(s.ID) || s.ID == ChromaticOrbSpell || s.ID == BlindnessDeafnessSpell || s.ID == SorcerousBurstSpell || s.ID == CommandSpell || s.ID == FindFamiliarSpell
+	return s.ID == LocateObjectSpell || s.ID == GuidanceSpell || s.ID == ResistanceSpell || s.ID == GreaterRestoration || s.ID == LesserRestoration || s.ID == EnhanceAbilitySpell || s.ID == AlarmSpell || wave2ChoiceRequired(s.ID) || arcaneWave3ChoiceRequired(s.ID) || s.ID == ChromaticOrbSpell || s.ID == BlindnessDeafnessSpell || s.ID == SorcerousBurstSpell || s.ID == CommandSpell || s.ID == FindFamiliarSpell || paladinWave3ChoiceRequired(s.ID)
 }
 
 // ParseCohortEntry splits a spell entry and accepts only a listed choice.
@@ -444,6 +444,8 @@ func validCohortConcentration(c *Concentration) bool {
 		return c.Choice == "" && len(c.RecipientIDs) >= 1 && len(c.RecipientIDs) <= PassWithoutTraceMaxTargets
 	case InvisibilitySpell, GreaterInvisibilitySpell, FlySpell:
 		return c.Choice == "" && len(c.RecipientIDs) >= 1 && len(c.RecipientIDs) <= BuffTargets(c.Spell, 9)
+	case ProtectionFromEvilAndGoodSpell:
+		return c.Choice == "" && len(c.RecipientIDs) == 1
 	}
 	return c.Choice == "" && len(c.RecipientIDs) == 0
 }
@@ -469,6 +471,8 @@ func (s CohortSpell) CastTiming(choice string, slot int) (CastTiming, error) {
 	switch s.Casting {
 	case CastingMinute:
 		normal = 60
+	case CastingTenMinutes:
+		normal = 600
 	case CastingHour:
 		normal = 3600
 	}
@@ -797,6 +801,8 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 		cost = "Bonus Action"
 	case spell.Casting == CastingMinute:
 		cost = fmt.Sprintf("one uninterrupted minute: a Magic action on each of %d turns while concentrating", timing.MagicActionTurns)
+	case spell.Casting == CastingTenMinutes:
+		cost = fmt.Sprintf("ten uninterrupted minutes: a Magic action on each of %d turns while concentrating", timing.MagicActionTurns)
 	case spell.Casting == CastingHour:
 		cost = fmt.Sprintf("one uninterrupted hour: a Magic action on each of %d turns while concentrating", timing.MagicActionTurns)
 	}

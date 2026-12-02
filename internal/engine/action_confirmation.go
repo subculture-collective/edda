@@ -1210,6 +1210,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if effect.Exhaustion, err = recoverExhaustionOnRest(ctx, tx, campaignID, pc.ID, sheet, effect); err != nil {
 			return nil, err
 		}
+		if effect.RaiseDead, err = recoverRaiseDeadPenaltyOnRest(ctx, tx, campaignID, pc.ID, effect); err != nil {
+			return nil, err
+		}
 		if effect.TimeAfter != effect.TimeBefore {
 			if err := saveSpellClock(ctx, tx, campaignID, effect.TimeAfter); err != nil {
 				return nil, err
@@ -1238,6 +1241,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			}
 			if x := effect.Exhaustion; x != nil {
 				narrative += fmt.Sprintf(" Exhaustion level %d to %d.", x.Before, x.After)
+			}
+			if x := effect.RaiseDead; x != nil {
+				narrative += fmt.Sprintf(" Raise Dead penalty %d to %d.", x.Before, x.After)
 			}
 		} else {
 			narrative += fmt.Sprintf(" Time advanced %d seconds; HP %d to %d; slots %d to %d; Hit Dice %d to %d.", effect.TimeAfter-effect.TimeBefore, effect.HPBefore, effect.HPAfter, effect.SlotsBefore, effect.SlotsAfter, effect.HitDiceBefore, effect.HitDiceAfter)

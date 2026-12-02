@@ -30,7 +30,42 @@ func confirmUtility(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			return ErrActionRefresh
 		}
 		result(first, outcome)
-	case srd521.AugurySpell, srd521.DivinationSpell:
+	case srd521.CreateFoodAndWaterSpell:
+		if plan.Placement == nil {
+			return ErrActionRefresh
+		}
+		result(first, srd521.CreatedProvisionsOutcome(r.TimeAfter+srd521.CreatedFoodSpoilHours*3600))
+	case srd521.PurifyFoodAndDrinkSpell:
+		if plan.Provisions == nil {
+			return ErrActionRefresh
+		}
+		after, poison, rot, magical := plan.Provisions.Purify()
+		kept := *plan.Provisions
+		kept.Entries = after
+		encoded, err := json.Marshal(kept)
+		if err != nil {
+			return err
+		}
+		// The Sphere's entries are now clean, so a second casting finds nothing to do.
+		tag, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{`+srd521.ProvisionsKey+`}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, encoded, pc.ID, campaignID)
+		if err == nil && tag.RowsAffected() != 1 {
+			err = ErrActionRefresh
+		}
+		if err != nil {
+			return err
+		}
+		outcome := fmt.Sprintf("poison leaves %d and rot leaves %d of the nonmagical food and drink in the 5-foot Sphere", poison, rot)
+		if magical > 0 {
+			outcome += fmt.Sprintf("; %d magical ones are unaffected", magical)
+		}
+		result(first, outcome+"; a creature's Poisoned condition is not cured")
+	case srd521.ThaumaturgySpell:
+		outcome, _, ok := srd521.ThaumaturgyOutcome(plan.Choice)
+		if !ok {
+			return ErrActionRefresh
+		}
+		result(first, outcome)
+	case srd521.AugurySpell, srd521.DivinationSpell, srd521.CommuneSpell:
 		if spell.ID == srd521.DivinationSpell {
 			if err := consumeMaterial(ctx, tx, campaignID, pc.ID, plan.Material); err != nil {
 				return err
@@ -48,6 +83,13 @@ func confirmUtility(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		switch {
 		case none:
 			r.Results = append(r.Results, srd521.CohortResult{TargetID: first.ID.String(), Target: label, Outcome: fmt.Sprintf("no answer comes: this is casting %d of %s since your last Long Rest, with a %d percent chance of none", prior+1, spell.Label, srd521.NoAnswerPercent(prior))})
+		case spell.ID == srd521.CommuneSpell:
+			if !srd521.CommuneAnswers(plan.Answers) {
+				return ErrActionRefresh
+			}
+			for i, a := range plan.Answers {
+				r.Results = append(r.Results, srd521.CohortResult{TargetID: first.ID.String(), Target: fmt.Sprintf("Answer %d", i+1), Outcome: a})
+			}
 		case spell.ID == srd521.AugurySpell:
 			omen, ok := srd521.AuguryOmens[plan.Omen]
 			if !ok {

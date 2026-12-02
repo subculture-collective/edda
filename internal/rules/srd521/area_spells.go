@@ -20,6 +20,7 @@ const (
 	FogCloudSpell      = "fog-cloud"
 	IceStormSpell      = "ice-storm"
 	InsectPlagueSpell  = "insect-plague"
+	FlameStrikeSpell   = "flame-strike"
 	LightningBoltSpell = "lightning-bolt"
 	MistyStepSpell     = "misty-step"
 	RayOfFrostSpell    = "ray-of-frost"
@@ -103,6 +104,7 @@ var circleSpells = []CohortSpell{
 	{ID: IceStormSpell, Label: "Ice Storm", Level: 4, Casting: CastingAction, RangeFeet: 300, Somatic: true, MaterialText: "a mitten"},
 	{ID: WindWallSpell, Label: "Wind Wall", Level: 3, Casting: CastingAction, Concentration: 60, RangeFeet: 120, Somatic: true, MaterialText: "a fan and a feather"},
 	{ID: ConeOfColdSpell, Label: "Cone of Cold", Level: 5, Casting: CastingAction, Somatic: true, MaterialText: "a small crystal or glass cone"},
+	{ID: FlameStrikeSpell, Label: "Flame Strike", Level: 5, Casting: CastingAction, RangeFeet: 60, Somatic: true, MaterialText: "a pinch of sulfur"},
 	{ID: InsectPlagueSpell, Label: "Insect Plague", Level: 5, Casting: CastingAction, Concentration: 600, RangeFeet: 300, Somatic: true, MaterialText: "a locust"},
 	// Command, a Cleric and Paladin spell, is cast like Hold Person
 	// (paladin_spells.go).
@@ -167,6 +169,9 @@ type AreaSpell struct {
 	Flat int
 	// Fixed marks a spell whose higher slot adds no damage dice.
 	Fixed bool
+	// SlotAll adds the slot dice to every damage type, not only the first
+	// (Flame Strike).
+	SlotAll bool
 	// Later is damage a creature that failed its save takes at the end of its
 	// next turn, rolled then (Vitriolic Sphere).
 	Later *DamageDice
@@ -199,6 +204,9 @@ var areaSpells = map[string]AreaSpell{
 	LightningBoltSpell: {Shape: "line", SizeFeet: 100, FromCaster: true, Ability: "dexterity", Damage: []DamageDice{{"lightning", 8, 6}}, HalfOnSave: true},
 	IceStormSpell:      {Shape: "cylinder", SizeFeet: 20, Ability: "dexterity", Damage: []DamageDice{{"bludgeoning", 2, 10}, {"cold", 4, 6}}, HalfOnSave: true},
 	InsectPlagueSpell:  {Shape: "sphere", SizeFeet: 20, Ability: "constitution", Damage: []DamageDice{{"piercing", 4, 10}}, HalfOnSave: true},
+	// Flame Strike: a 10-foot-radius, 40-foot-high Cylinder; each of its two
+	// damage types gains a die for each slot level above 5.
+	FlameStrikeSpell:   {Shape: "cylinder", SizeFeet: 10, Ability: "dexterity", Damage: []DamageDice{{"fire", 5, 6}, {"radiant", 5, 6}}, HalfOnSave: true, SlotAll: true},
 	FogCloudSpell:      {Shape: "sphere", SizeFeet: 20, SizePerSlot: 20},
 	SleetStormSpell:    {Shape: "cylinder", SizeFeet: 20, Ability: "dexterity"},
 	SleepSpell:         {Shape: "sphere", SizeFeet: 5, Ability: "wisdom"},
@@ -322,7 +330,7 @@ func RollAreaDamage(spell CohortSpell, level, slot int, dice Dice) ([]DamageRoll
 		count := d.Count
 		if spell.Level == 0 {
 			count *= CantripTier(level)
-		} else if i == 0 && !area.Fixed {
+		} else if (i == 0 || area.SlotAll) && !area.Fixed {
 			count += (slot - spell.Level) * max(1, area.SlotDice)
 		}
 		rolls, total, err := RollCohortDice(count, d.Sides, dice)

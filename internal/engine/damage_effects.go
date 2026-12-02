@@ -57,7 +57,8 @@ func reduceByResistanceSpell(ctx context.Context, tx pgx.Tx, campaignID, actorID
 	return nil, nil
 }
 
-// endWardingBondAtZero ends a caster's Warding Bond when it drops to 0 HP.
+// endWardingBondAtZero ends a caster's Warding Bond: when it drops to 0 HP, or when
+// the two creatures have come apart.
 func endWardingBondAtZero(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID) error {
 	_, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats#-'{srd521,casting,spell_cohort,warding_bond}',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND stats#>'{srd521,casting,spell_cohort,warding_bond}' IS NOT NULL`, actorID, campaignID)
 	return err

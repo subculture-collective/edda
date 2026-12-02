@@ -101,6 +101,17 @@ func applyPlayerDamage(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.
 		return nil, err
 	}
 	if !shared {
+		// A bond whose two creatures have come apart ends for good here: it does
+		// not resume when they are within 60 feet again.
+		separated, err := game.SeparatedWardingBonds(ctx, tx, campaignID, actorID)
+		if err != nil {
+			return nil, err
+		}
+		for _, caster := range separated {
+			if err := endWardingBondAtZero(ctx, tx, campaignID, caster); err != nil {
+				return nil, err
+			}
+		}
 		if bond, err = game.ReadWardingBond(ctx, tx, campaignID, actorID, now); err != nil {
 			return nil, err
 		}

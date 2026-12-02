@@ -146,6 +146,12 @@ type CohortPlan struct {
 	// Omen and Answer are the GM's ruled omen and reply Augury and Divination
 	// give, disclosed only on confirmation.
 	Omen, Answer string
+	// Answers are the GM's ruled answers Commune gives, Placement the space
+	// Create Food and Water fills and Provisions the Sphere Purify Food and
+	// Drink covers.
+	Answers    []string
+	Placement  *srd521.PlacementRuling
+	Provisions *srd521.SphereProvisions
 	// RepeatSlot is the slot level a live Vampiric Touch or Sunbeam was cast
 	// with, which its repeat uses again.
 	RepeatSlot int
@@ -648,14 +654,14 @@ const cohortUnavailableEncounter = "This spell is available outside encounters o
 var cohortEncounterSpells = []string{srd521.SacredFlameSpell, srd521.MassHealingWord, srd521.CureWoundsSpell,
 	srd521.FogCloudSpell, srd521.HoldPersonSpell, srd521.FreedomOfMovementSpell, srd521.RayOfSicknessSpell, srd521.WebSpell, srd521.StinkingCloudSpell,
 	srd521.AcidSplashSpell, srd521.AnimalFriendshipSpell, srd521.HuntersMarkSpell, srd521.ProduceFlameSpell, srd521.PoisonSpraySpell, srd521.EntangleSpell, srd521.SpikeGrowthSpell, srd521.BlightSpell, srd521.BlurSpell, srd521.BurningHandsSpell, srd521.ConeOfColdSpell, srd521.FireBoltSpell,
-	srd521.FireballSpell, srd521.IceStormSpell, srd521.InsectPlagueSpell, srd521.LesserRestoration, srd521.LightningBoltSpell,
+	srd521.FireballSpell, srd521.FlameStrikeSpell, srd521.IceStormSpell, srd521.InsectPlagueSpell, srd521.LesserRestoration, srd521.LightningBoltSpell,
 	srd521.MistyStepSpell, srd521.RayOfFrostSpell, srd521.ShockingGraspSpell, srd521.SleepSpell, srd521.SleetStormSpell,
 	srd521.DivineSmiteSpell, srd521.DivineFavorSpell, srd521.SearingSmiteSpell, srd521.ShiningSmiteSpell, srd521.EnsnaringStrikeSpell, srd521.ShillelaghSpell, srd521.CommandSpell, srd521.HeroismSpell, srd521.PhantasmalKillerSpell,
 	srd521.BlindnessDeafnessSpell, srd521.ChainLightningSpell, srd521.CharmMonsterSpell, srd521.CharmPersonSpell, srd521.ChillTouchSpell,
 	srd521.ChromaticOrbSpell, srd521.CircleOfDeathSpell, srd521.ColorSpraySpell, srd521.AcidArrowSpell,
 	srd521.BlackTentaclesSpell, srd521.DisintegrateSpell, srd521.EldritchBlastSpell, srd521.FingerOfDeathSpell, srd521.FreezingSphereSpell, srd521.HoldMonsterSpell, srd521.MagicMissileSpell,
 	srd521.PowerWordStunSpell, srd521.ScorchingRaySpell, srd521.ShatterSpell, srd521.SorcerousBurstSpell, srd521.SunburstSpell, srd521.VitriolicSphereSpell,
-	srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell,
+	srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.ProtectionFromPoisonSpell, srd521.ProtectionFromEvilAndGoodSpell, srd521.DispelEvilAndGoodSpell,
 	srd521.ThunderwaveSpell, srd521.SunbeamSpell, srd521.VampiricTouchSpell, srd521.FleshToStoneSpell}
 
 // smiteTargets is the creature the player's open smite window names: the one
@@ -776,81 +782,86 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 }
 
 var cohortRules = map[string]string{
-	srd521.DivineSmiteSpell:       "Bonus Action immediately after you hit a creature with a melee weapon or an Unarmed Strike: it takes 2d8 Radiant damage, 1d8 more if it is a Fiend or Undead, and 1d8 more for each slot level above 1. The hit must be one you just made on this turn, before anything else.",
-	srd521.SearingSmiteSpell:      "Bonus Action immediately after you hit a creature with a melee weapon or an Unarmed Strike, no Concentration, 1 minute: it takes 1d6 Fire damage, and 1d6 more for each slot level above 1. At the start of each of its turns it takes the same Fire damage, then makes a Constitution saving throw; a success ends the spell. Encounter only.",
-	srd521.EnsnaringStrikeSpell:   "Bonus Action immediately after you hit a creature with a weapon attack, melee or ranged, Concentration up to 1 minute: it makes a Strength saving throw, with Advantage if it is Large or larger. Failure: the Restrained condition until the spell ends, and 1d6 Piercing damage at the start of each of its turns, 1d6 more for each slot level above 1. Success: the vines shrivel away and the spell ends. The creature can use an action to make a Strength (Athletics) check against your spell save DC; a success ends the spell. Encounter only.",
-	srd521.ShillelaghSpell:        "Bonus Action, 1 minute, no Concentration: a Club or Quarterstaff you hold uses your spellcasting ability, not Strength, for its melee attack and damage rolls (the higher of the two), deals a d8 in place of its damage die (d10 from character level 5, d12 from 11, 2d6 from 17), and may deal Force damage. Casting it again ends it; so does letting go of the weapon.",
-	srd521.ShiningSmiteSpell:      "Bonus Action immediately after you hit a creature with a melee weapon or an Unarmed Strike, Concentration up to 1 minute: it takes 2d6 Radiant damage, and 1d6 more for each slot level above 2. While the spell lasts it sheds Bright Light in a 5-foot radius, attack rolls against it have Advantage, and it can't benefit from the Invisible condition. Encounter only.",
-	srd521.HeroismSpell:           "A willing creature you touch, Concentration up to 1 minute: it is immune to the Frightened condition and gains Temporary Hit Points equal to your spellcasting ability modifier at the start of each of its turns; they don't add to a pool it already has. Fixture restriction: yourself, in an encounter.",
-	srd521.PhantasmalKillerSpell:  "A creature you can see within 120 feet makes a Wisdom saving throw, Concentration up to 1 minute. Failure: 4d10 Psychic damage, and Disadvantage on ability checks and attack rolls for the duration; at the end of each of its turns it saves again, taking the damage again on a failure and ending the spell on a success. Success: half damage, and the spell ends. +1d10 for each slot level above 4. Encounter only.",
-	srd521.CommandSpell:           "Each creature you can see within 60 feet, one for each slot level, makes a Wisdom saving throw or follows your one-word command on its next turn: Approach (it moves toward you and ends its turn within 5 feet of you), Drop (it drops what it holds and ends its turn), Flee (it spends its turn moving away from you), Grovel (it falls Prone and ends its turn) or Halt (it doesn't move and takes no action or Bonus Action). Encounter only.",
-	srd521.DivineFavorSpell:       "Bonus Action, no Concentration, 1 minute: each weapon attack that hits adds 1d4 Radiant damage. An Unarmed Strike is not a weapon attack, and a spell attack does not count.",
-	srd521.SacredFlameSpell:       "A visible creature within 60 feet makes a Dexterity saving throw; Half and Three-Quarters Cover give no bonus, Total Cover blocks. Failure: Radiant damage, 1d8 and one more at total levels 5, 11 and 17. Success: no damage.",
-	srd521.SpareTheDyingSpell:     "A creature with 0 Hit Points that is not dead becomes Stable and regains nothing. Range 15 feet, doubling at total levels 5, 11 and 17. Fixture restriction: your own characters only.",
-	srd521.AidSpell:               "Up to three creatures gain 5 Hit Point maximum and current Hit Points, plus 5 for each slot level above 2, for 8 hours. A repeated cast heals only the increase; Aid casts don't combine, so the most potent live one applies and a weaker one waits on its own 8 hours. Fixture restriction: yourself and your own characters with Hit Points.",
-	srd521.MassHealingWord:        "Up to six visible creatures within 60 feet regain one shared roll of 2d4 + Wisdom, plus 1d4 for each slot level above 3.",
-	srd521.DetectMagicID:          "Sense adjudicated magic within 30 feet through open paths; concentration up to 10 minutes. Study visible auras with a Magic action.",
-	srd521.DetectEvilGoodSpell:    "Learn where an Aberration, Celestial, Elemental, Fey, Fiend or Undead is within 30 feet, and where Hallow is active; 1 foot of stone, dirt or wood, 1 inch of metal or thin lead blocks it. Concentration up to 10 minutes. Alignment is never sensed.",
-	srd521.DetectPoisonSpell:      "Learn the location and kind of poisons, poisonous or venomous creatures and magical contagions within 30 feet; the same barriers block it. Concentration up to 10 minutes.",
-	srd521.GentleReposeSpell:      "Touch remains: for 10 days they do not decay or become Undead, and that time does not count against a deadline to revive them. It revives nobody. Consumes 2 Copper Pieces.",
-	srd521.LocateObjectSpell:      "Sense the direction, and any movement, of an object within 1,000 feet: one you have seen within 30 feet, or the nearest of a kind. Any lead in the path blocks it. Concentration up to 10 minutes.",
-	srd521.MagicWeaponSpell:       "Touch a nonmagical weapon: +1 to attack and damage rolls (+2 with a level 3 to 5 slot, +3 with level 6 or higher) for 1 hour, without concentration. Ends if you cast it again.",
-	srd521.WardingBondSpell:       "Another willing creature you touch gains +1 AC and saving throws and Resistance to all damage while within 60 feet, for 1 hour; you take the same damage it takes. Ends at your 0 Hit Points or a new cast on either of you. Fixture restriction: your own characters only.",
-	srd521.GuidanceSpell:          "A willing creature you touch adds 1d4 to every ability check using the chosen skill; concentration up to 1 minute. Fixture restriction: yourself and your own characters.",
-	srd521.MendingSpell:           "Repair one break or tear no larger than 1 foot in any dimension in an object you touch. It restores no magic and revives nothing. Casting takes 1 minute.",
-	srd521.ResistanceSpell:        "A willing creature you touch reduces damage of the chosen type by 1d4, once per turn; concentration up to 1 minute. Fixture restriction: yourself and your own characters.",
-	srd521.FindFamiliarSpell:      "Casting takes 1 hour, or 1 hour 10 minutes as a Ritual with no slot, and consumes burning incense worth 10+ GP. Choose a form: one of the pinned Challenge Rating 0 Beasts, or a Celestial, Fey or Fiend that looks like it. The familiar appears in an unoccupied space within 10 feet that the GM has ruled, acts independently on its own turn in your encounters and obeys your commands, and can't attack. You and it communicate telepathically within 100 feet; a Bonus Action shares its senses until the start of your next turn. At 0 Hit Points it disappears until you cast this spell again. A Magic action dismisses it to a pocket dimension or forever, and brings a dismissed one back within 30 feet. You have only one familiar: casting again adopts a new form.",
-	srd521.AnimateDeadSpell:       "Casting takes 1 minute. Choose a pile of bones or a corpse of a Medium or Small Humanoid within 10 feet: it becomes a Skeleton (bones) or a Zombie (corpse) under your control for 24 hours, and joins your encounters on your side. On your turn, a Bonus Action commands every one of them within 60 feet: attack, or dodge; with no command each takes the Dodge action. Reassert: cast on up to four of your creatures before your control ends to keep it another 24 hours. Each slot level above 3 adds two creatures. Remains under Gentle Repose can't become Undead.",
-	srd521.CureWoundsSpell:        "A creature you touch regains 2d8 + Wisdom, plus 2d8 for each slot level above 1.",
-	srd521.RevivifySpell:          "Touch a creature that died within the last minute: it revives with 1 Hit Point. Time under Gentle Repose does not count. Not a death of old age, and no missing body part is restored. A death with no recorded time and cause can't be targeted. Consumes a diamond worth 300+ GP.",
-	srd521.AuraOfLifeSpell:        "30-foot Emanation from you, concentration up to 10 minutes: you and allies in it have Resistance to Necrotic damage and their Hit Point maximums can't be reduced. An ally that starts its turn with 0 Hit Points in it regains 1. Fixture restriction: allies are your own characters.",
-	srd521.DeathWardSpell:         "A creature you touch, for 8 hours: the first time it would drop to 0 Hit Points it drops to 1 instead, or an effect that would kill it without damage is negated. Either ends the spell. Fixture restriction: yourself and your own characters.",
-	srd521.MassCureWoundsSpell:    "Up to six creatures in a 30-foot Sphere centred on a point you can see within 60 feet regain one shared roll of 5d8 + Wisdom, plus 1d8 for each slot level above 5.",
-	srd521.AcidSplashSpell:        "Each creature in a 5-foot-radius Sphere at a ruled point within 60 feet makes a Dexterity saving throw or takes 1d6 Acid damage, one more die at total levels 5, 11 and 17. A success takes nothing.",
-	srd521.BurningHandsSpell:      "Each creature in a 15-foot Cone from you makes a Dexterity saving throw, taking 3d6 Fire damage, or half on a success; +1d6 for each slot level above 1. Unworn, uncarried flammable objects in the Cone start burning.",
-	srd521.FireBoltSpell:          "A ranged spell attack against a creature or an object within 120 feet: 1d10 Fire damage, one more die at total levels 5, 11 and 17. A flammable object hit that isn't worn or carried starts burning. Disadvantage within 5 feet of a foe.",
-	srd521.FireballSpell:          "Each creature in a 20-foot-radius Sphere at a ruled point within 150 feet makes a Dexterity saving throw, taking 8d6 Fire damage, or half on a success; +1d6 for each slot level above 3. Unworn, uncarried flammable objects there start burning.",
-	srd521.BlightSpell:            "A creature you can see within 30 feet makes a Constitution saving throw, taking 8d8 Necrotic damage, or half on a success; a Plant creature fails automatically. +1d8 for each slot level above 4. Or a nonmagical plant that isn't a creature withers with no save.",
-	srd521.FogCloudSpell:          "A Heavily Obscured Sphere of fog, 20-foot radius and 20 feet more for each slot level above 1, at a ruled point within 120 feet; concentration up to 1 hour. A ruled strong wind disperses it. In an encounter a creature ruled inside can't be seen, so attacks against it have Disadvantage and its own attacks Advantage.",
-	srd521.RayOfFrostSpell:        "A ranged spell attack within 60 feet: 1d8 Cold damage, one more die at total levels 5, 11 and 17, and the target's Speed drops 10 feet until the start of your next turn. Disadvantage within 5 feet of a foe.",
-	srd521.SleetStormSpell:        "A 20-foot-radius, 40-foot-high Cylinder of sleet at a ruled point within 150 feet, Heavily Obscured and Difficult Terrain; concentration up to 1 minute. A creature that enters it for the first time on a turn or starts its turn there makes a Dexterity saving throw or is knocked Prone and loses Concentration. Ruled-in flames are doused.",
-	srd521.IceStormSpell:          "Each creature in a 20-foot-radius Cylinder at a ruled point within 300 feet makes a Dexterity saving throw, taking 2d10 Bludgeoning and 4d6 Cold damage, or half of each on a success; +1d10 Bludgeoning for each slot level above 4. The ground there is Difficult Terrain until the end of your next turn. Creatures only.",
-	srd521.ConeOfColdSpell:        "Each creature in a 60-foot Cone from you makes a Constitution saving throw, taking 8d8 Cold damage, or half on a success; +1d8 for each slot level above 5. A creature it kills becomes a frozen statue until it thaws.",
-	srd521.MistyStepSpell:         "A Bonus Action: teleport up to 30 feet to a ruled unoccupied space you can see. It provokes no Opportunity Attack.",
-	srd521.ShockingGraspSpell:     "A melee spell attack against a creature you touch: 1d8 Lightning damage, one more die at total levels 5, 11 and 17, and it can't make Opportunity Attacks until the start of its next turn.",
-	srd521.SleepSpell:             "Creatures you choose in a 5-foot-radius Sphere at a ruled point within 60 feet make a Wisdom saving throw or are Incapacitated until the end of their next turn, then save again or fall Unconscious for up to 1 minute; concentration. Damage, or an action to shake one awake, ends it on that creature. Creatures that don't sleep or are immune to Exhaustion succeed. Encounter only.",
-	srd521.BlurSpell:              "Self, concentration up to 1 minute: attack rolls against you have Disadvantage unless the attacker perceives you with Blindsight or Truesight.",
-	srd521.InsectPlagueSpell:      "A 20-foot-radius Sphere of locusts at a ruled point within 300 feet, Lightly Obscured and Difficult Terrain; concentration up to 10 minutes. Each creature in it makes a Constitution saving throw, taking 4d10 Piercing damage, or half on a success; +1d10 for each slot level above 5. A creature also saves when it enters first on a turn or ends its turn there, once per turn.",
-	srd521.LightningBoltSpell:     "Each creature in a 100-foot-long, 5-foot-wide Line from you makes a Dexterity saving throw, taking 8d6 Lightning damage, or half on a success; +1d6 for each slot level above 3.",
-	srd521.HoldPersonSpell:        "A Humanoid you can see within 60 feet makes a Wisdom saving throw or is Paralyzed; concentration up to 1 minute. At the end of each of its turns it saves again, ending the spell on itself on a success. +1 target for each slot level above 2. Encounter only.",
-	srd521.FreedomOfMovementSpell: "A willing creature you touch, for 1 hour: Difficult Terrain doesn't slow it, and spells and other magical effects can neither reduce its Speed nor give it the Paralyzed or Restrained condition. It has a Swim Speed equal to its Speed, and can spend 5 feet of movement to escape a nonmagical restraint, such as a grapple. +1 creature for each slot level above 4. Fixture restriction: yourself and your own characters.",
-	srd521.RayOfSicknessSpell:     "A ranged spell attack within 60 feet: 2d8 Poison damage and the Poisoned condition until the end of your next turn; +1d8 for each slot level above 1. A miss does neither, and no saving throw is made.",
-	srd521.WebSpell:               "A 20-foot Cube of webs at a ruled point within 60 feet, Difficult Terrain and Lightly Obscured; concentration up to 1 hour. Webs not anchored between two solid masses or layered across a surface collapse, and the spell ends at the start of your next turn. A creature that enters first on a turn or starts its turn there makes a Dexterity saving throw or is Restrained; it can use an action for a Strength (Athletics) check against your spell save DC to break free.",
-	srd521.StinkingCloudSpell:     "A 20-foot-radius Sphere of gas at a ruled point within 90 feet, Heavily Obscured; concentration up to 1 minute, until a strong wind disperses it. A creature that starts its turn inside makes a Constitution saving throw or is Poisoned until the end of that turn and can't take an action or a Bonus Action. No damage.",
-	srd521.LesserRestoration:      "A Bonus Action: a creature you touch loses one chosen Blinded, Deafened, Paralyzed or Poisoned instance. Other sources of the same or other conditions stay. Fixture restriction: yourself and your own characters.",
-	srd521.AcidArrowSpell:         "A ranged spell attack within 90 feet: 4d4 Acid damage now and 2d4 Acid damage at the end of the target's next turn; +1d4 to each for every slot level above 2. A miss splashes for half the initial damage only. Encounter only, since the later damage needs the target's turn.",
-	srd521.ChillTouchSpell:        "A melee spell attack against a creature you touch: 1d10 Necrotic damage, one more die at total levels 5, 11 and 17, and it can't regain Hit Points until the end of your next turn.",
-	srd521.ChromaticOrbSpell:      "A ranged spell attack within 90 feet: 3d8 damage of a type you choose (Acid, Cold, Fire, Lightning, Poison or Thunder); +1d8 for each slot level above 1. If two or more damage dice show the same number, the orb can leap to a different creature a ruled 30 feet or less from the one it hit, with a new attack and damage roll; each creature is a target once, and a slot of level L allows L leaps. Consumes nothing: it needs a diamond you own worth 50+ GP.",
-	srd521.CharmPersonSpell:       "A Humanoid you can see within 30 feet makes a Wisdom saving throw, with Advantage while you or your allies fight it, or is Charmed by you for 1 hour and regards you as a friendly acquaintance. Your or your allies' damage ends it, and it then knows you charmed it. A slot of level L charms L Humanoids. Encounter only.",
-	srd521.CharmMonsterSpell:      "A creature you can see within 30 feet makes a Wisdom saving throw, with Advantage while you or your allies fight it, or is Charmed by you for 1 hour and regards you as a friendly acquaintance. Your or your allies' damage ends it, and it then knows you charmed it. +1 creature for each slot level above 4. Encounter only.",
-	srd521.ColorSpraySpell:        "Each creature in a 15-foot Cone from you makes a Constitution saving throw or is Blinded until the end of your next turn.",
-	srd521.BlindnessDeafnessSpell: "A creature you can see within 120 feet makes a Constitution saving throw or is Blinded or Deafened (your choice) for 1 minute; no Concentration. At the end of each of its turns it saves again, ending the spell on itself on a success. +1 creature for each slot level above 2. Encounter only.",
-	srd521.ChainLightningSpell:    "A creature you can see within 150 feet and up to three others a ruled 30 feet or less from it each make a Dexterity saving throw, taking 10d8 Lightning damage, or half on a success. +1 other creature for each slot level above 6. Each creature is a target once.",
-	srd521.CircleOfDeathSpell:     "Each creature in a 60-foot-radius Sphere at a ruled point within 150 feet makes a Constitution saving throw, taking 8d8 Necrotic damage, or half on a success; +2d8 for each slot level above 6. Consumes nothing: it needs powder of crushed black pearl you own worth 500+ GP.",
-	srd521.BlackTentaclesSpell:    "A 20-foot square of ground at a ruled point within 90 feet fills with tentacles and becomes Difficult Terrain; concentration up to 1 minute. Each creature in it makes a Strength saving throw, taking 3d6 Bludgeoning damage and becoming Restrained until the spell ends on a failure. A creature saves once per turn when it enters or ends its turn there. A Restrained creature can use an action for a Strength (Athletics) check against your spell save DC to break free. Encounter only.",
-	srd521.DisintegrateSpell:      "A creature you can see within 60 feet makes a Dexterity saving throw, taking 10d6 + 40 Force damage on a failure and nothing on a success; +3d6 for each slot level above 6. A creature this damage reduces to 0 Hit Points is disintegrated: nothing but fine dust remains. Creatures only; objects and force constructs are not offered.",
-	srd521.EldritchBlastSpell:     "A beam of crackling energy: a ranged spell attack against a creature you can see within 120 feet, dealing 1d10 Force damage on a hit. Two beams at character level 5, three at 11 and four at 17, each its own attack roll. Name one creature to send every beam at it, or one entry for each beam. Objects are not offered.",
-	srd521.FingerOfDeathSpell:     "A creature you can see within 60 feet makes a Constitution saving throw, taking 7d8 + 30 Necrotic damage on a failure and half on a success. The Humanoid it kills does not rise as a zombie here.",
-	srd521.FreezingSphereSpell:    "Each creature in a 60-foot-radius Sphere at a ruled point within 300 feet makes a Constitution saving throw, taking 10d6 Cold damage, or half on a success; +1d6 for each slot level above 6. Water is not frozen and the sphere is not held.",
-	srd521.HoldMonsterSpell:       "A creature you can see within 90 feet makes a Wisdom saving throw or is Paralyzed; concentration up to 1 minute. At the end of each of its turns it saves again, ending the spell on itself on a success. +1 target for each slot level above 5. Encounter only.",
-	srd521.MagicMissileSpell:      "Three darts of magical force, each at a creature you can see within 120 feet, each dealing 1d4 + 1 Force damage; they strike at once and never miss. +1 dart for each slot level above 1. Name one creature to send every dart at it, or one entry for each dart.",
-	srd521.PowerWordStunSpell:     "A creature you can see within 60 feet with 150 Hit Points or fewer is Stunned; one with more has its Speed reduced to 0 until the start of your next turn. No saving throw at first. A Stunned creature saves Constitution at the end of each of its turns, ending the spell on itself on a success. Encounter only.",
-	srd521.ScorchingRaySpell:      "Three rays of fire, each a ranged spell attack against a creature you can see within 120 feet: 2d6 Fire damage on a hit. +1 ray for each slot level above 2. Name one creature to send every ray at it, or one entry for each ray.",
-	srd521.ShatterSpell:           "Each creature in a 10-foot-radius Sphere at a ruled point within 60 feet makes a Constitution saving throw, taking 3d8 Thunder damage, or half on a success; +1d8 for each slot level above 2.",
-	srd521.SorcerousBurstSpell:    "A ranged spell attack against a creature or object within 120 feet: 1d8 damage of a type you choose (Acid, Cold, Fire, Lightning, Poison, Psychic or Thunder), with more dice at total levels 5, 11 and 17. Each d8 that shows an 8 lets you roll one more d8 and add it, up to your spellcasting modifier in extra dice for the cast.",
-	srd521.SunburstSpell:          "Each creature in a 60-foot-radius Sphere at a ruled point within 150 feet makes a Constitution saving throw, taking 12d6 Radiant damage and becoming Blinded for 1 minute on a failure, or half damage on a success. A Blinded creature saves again at the end of each of its turns. Encounter only for the Blinded condition.",
-	srd521.VitriolicSphereSpell:   "Each creature in a 20-foot-radius Sphere at a ruled point within 150 feet makes a Dexterity saving throw, taking 10d4 Acid damage now and 5d4 Acid damage at the end of its next turn on a failure, or half of the first damage and nothing later on a success; +2d4 to the first damage for each slot level above 4. The later damage waits only for a creature in the encounter.",
-	srd521.GreaterRestoration:     "A creature you touch loses one chosen effect. Offered here: the Charmed or Petrified condition from every source, one Exhaustion level, or one reduction to its Hit Point maximum, which heals nothing. Fixture restriction: yourself and your own characters. Consumes diamond dust worth 100+ GP.",
+	srd521.DivineSmiteSpell:               "Bonus Action immediately after you hit a creature with a melee weapon or an Unarmed Strike: it takes 2d8 Radiant damage, 1d8 more if it is a Fiend or Undead, and 1d8 more for each slot level above 1. The hit must be one you just made on this turn, before anything else.",
+	srd521.SearingSmiteSpell:              "Bonus Action immediately after you hit a creature with a melee weapon or an Unarmed Strike, no Concentration, 1 minute: it takes 1d6 Fire damage, and 1d6 more for each slot level above 1. At the start of each of its turns it takes the same Fire damage, then makes a Constitution saving throw; a success ends the spell. Encounter only.",
+	srd521.EnsnaringStrikeSpell:           "Bonus Action immediately after you hit a creature with a weapon attack, melee or ranged, Concentration up to 1 minute: it makes a Strength saving throw, with Advantage if it is Large or larger. Failure: the Restrained condition until the spell ends, and 1d6 Piercing damage at the start of each of its turns, 1d6 more for each slot level above 1. Success: the vines shrivel away and the spell ends. The creature can use an action to make a Strength (Athletics) check against your spell save DC; a success ends the spell. Encounter only.",
+	srd521.ShillelaghSpell:                "Bonus Action, 1 minute, no Concentration: a Club or Quarterstaff you hold uses your spellcasting ability, not Strength, for its melee attack and damage rolls (the higher of the two), deals a d8 in place of its damage die (d10 from character level 5, d12 from 11, 2d6 from 17), and may deal Force damage. Casting it again ends it; so does letting go of the weapon.",
+	srd521.ShiningSmiteSpell:              "Bonus Action immediately after you hit a creature with a melee weapon or an Unarmed Strike, Concentration up to 1 minute: it takes 2d6 Radiant damage, and 1d6 more for each slot level above 2. While the spell lasts it sheds Bright Light in a 5-foot radius, attack rolls against it have Advantage, and it can't benefit from the Invisible condition. Encounter only.",
+	srd521.HeroismSpell:                   "A willing creature you touch, Concentration up to 1 minute: it is immune to the Frightened condition and gains Temporary Hit Points equal to your spellcasting ability modifier at the start of each of its turns; they don't add to a pool it already has. Fixture restriction: yourself, in an encounter.",
+	srd521.PhantasmalKillerSpell:          "A creature you can see within 120 feet makes a Wisdom saving throw, Concentration up to 1 minute. Failure: 4d10 Psychic damage, and Disadvantage on ability checks and attack rolls for the duration; at the end of each of its turns it saves again, taking the damage again on a failure and ending the spell on a success. Success: half damage, and the spell ends. +1d10 for each slot level above 4. Encounter only.",
+	srd521.CommandSpell:                   "Each creature you can see within 60 feet, one for each slot level, makes a Wisdom saving throw or follows your one-word command on its next turn: Approach (it moves toward you and ends its turn within 5 feet of you), Drop (it drops what it holds and ends its turn), Flee (it spends its turn moving away from you), Grovel (it falls Prone and ends its turn) or Halt (it doesn't move and takes no action or Bonus Action). Encounter only.",
+	srd521.DivineFavorSpell:               "Bonus Action, no Concentration, 1 minute: each weapon attack that hits adds 1d4 Radiant damage. An Unarmed Strike is not a weapon attack, and a spell attack does not count.",
+	srd521.SacredFlameSpell:               "A visible creature within 60 feet makes a Dexterity saving throw; Half and Three-Quarters Cover give no bonus, Total Cover blocks. Failure: Radiant damage, 1d8 and one more at total levels 5, 11 and 17. Success: no damage.",
+	srd521.SpareTheDyingSpell:             "A creature with 0 Hit Points that is not dead becomes Stable and regains nothing. Range 15 feet, doubling at total levels 5, 11 and 17. Fixture restriction: your own characters only.",
+	srd521.AidSpell:                       "Up to three creatures gain 5 Hit Point maximum and current Hit Points, plus 5 for each slot level above 2, for 8 hours. A repeated cast heals only the increase; Aid casts don't combine, so the most potent live one applies and a weaker one waits on its own 8 hours. Fixture restriction: yourself and your own characters with Hit Points.",
+	srd521.MassHealingWord:                "Up to six visible creatures within 60 feet regain one shared roll of 2d4 + Wisdom, plus 1d4 for each slot level above 3.",
+	srd521.DetectMagicID:                  "Sense adjudicated magic within 30 feet through open paths; concentration up to 10 minutes. Study visible auras with a Magic action.",
+	srd521.DetectEvilGoodSpell:            "Learn where an Aberration, Celestial, Elemental, Fey, Fiend or Undead is within 30 feet, and where Hallow is active; 1 foot of stone, dirt or wood, 1 inch of metal or thin lead blocks it. Concentration up to 10 minutes. Alignment is never sensed.",
+	srd521.DetectPoisonSpell:              "Learn the location and kind of poisons, poisonous or venomous creatures and magical contagions within 30 feet; the same barriers block it. Concentration up to 10 minutes.",
+	srd521.GentleReposeSpell:              "Touch remains: for 10 days they do not decay or become Undead, and that time does not count against a deadline to revive them. It revives nobody. Consumes 2 Copper Pieces.",
+	srd521.LocateObjectSpell:              "Sense the direction, and any movement, of an object within 1,000 feet: one you have seen within 30 feet, or the nearest of a kind. Any lead in the path blocks it. Concentration up to 10 minutes.",
+	srd521.MagicWeaponSpell:               "Touch a nonmagical weapon: +1 to attack and damage rolls (+2 with a level 3 to 5 slot, +3 with level 6 or higher) for 1 hour, without concentration. Ends if you cast it again.",
+	srd521.WardingBondSpell:               "Another willing creature you touch gains +1 AC and saving throws and Resistance to all damage while within 60 feet, for 1 hour; you take the same damage it takes. Ends at your 0 Hit Points or a new cast on either of you. Fixture restriction: your own characters only.",
+	srd521.GuidanceSpell:                  "A willing creature you touch adds 1d4 to every ability check using the chosen skill; concentration up to 1 minute. Fixture restriction: yourself and your own characters.",
+	srd521.MendingSpell:                   "Repair one break or tear no larger than 1 foot in any dimension in an object you touch. It restores no magic and revives nothing. Casting takes 1 minute.",
+	srd521.ResistanceSpell:                "A willing creature you touch reduces damage of the chosen type by 1d4, once per turn; concentration up to 1 minute. Fixture restriction: yourself and your own characters.",
+	srd521.FindFamiliarSpell:              "Casting takes 1 hour, or 1 hour 10 minutes as a Ritual with no slot, and consumes burning incense worth 10+ GP. Choose a form: one of the pinned Challenge Rating 0 Beasts, or a Celestial, Fey or Fiend that looks like it. The familiar appears in an unoccupied space within 10 feet that the GM has ruled, acts independently on its own turn in your encounters and obeys your commands, and can't attack. You and it communicate telepathically within 100 feet; a Bonus Action shares its senses until the start of your next turn. At 0 Hit Points it disappears until you cast this spell again. A Magic action dismisses it to a pocket dimension or forever, and brings a dismissed one back within 30 feet. You have only one familiar: casting again adopts a new form.",
+	srd521.AnimateDeadSpell:               "Casting takes 1 minute. Choose a pile of bones or a corpse of a Medium or Small Humanoid within 10 feet: it becomes a Skeleton (bones) or a Zombie (corpse) under your control for 24 hours, and joins your encounters on your side. On your turn, a Bonus Action commands every one of them within 60 feet: attack, or dodge; with no command each takes the Dodge action. Reassert: cast on up to four of your creatures before your control ends to keep it another 24 hours. Each slot level above 3 adds two creatures. Remains under Gentle Repose can't become Undead.",
+	srd521.CureWoundsSpell:                "A creature you touch regains 2d8 + Wisdom, plus 2d8 for each slot level above 1.",
+	srd521.RevivifySpell:                  "Touch a creature that died within the last minute: it revives with 1 Hit Point. Time under Gentle Repose does not count. Not a death of old age, and no missing body part is restored. A death with no recorded time and cause can't be targeted. Consumes a diamond worth 300+ GP.",
+	srd521.AuraOfLifeSpell:                "30-foot Emanation from you, concentration up to 10 minutes: you and allies in it have Resistance to Necrotic damage and their Hit Point maximums can't be reduced. An ally that starts its turn with 0 Hit Points in it regains 1. Fixture restriction: allies are your own characters.",
+	srd521.DeathWardSpell:                 "A creature you touch, for 8 hours: the first time it would drop to 0 Hit Points it drops to 1 instead, or an effect that would kill it without damage is negated. Either ends the spell. Fixture restriction: yourself and your own characters.",
+	srd521.MassCureWoundsSpell:            "Up to six creatures in a 30-foot Sphere centred on a point you can see within 60 feet regain one shared roll of 5d8 + Wisdom, plus 1d8 for each slot level above 5.",
+	srd521.AcidSplashSpell:                "Each creature in a 5-foot-radius Sphere at a ruled point within 60 feet makes a Dexterity saving throw or takes 1d6 Acid damage, one more die at total levels 5, 11 and 17. A success takes nothing.",
+	srd521.BurningHandsSpell:              "Each creature in a 15-foot Cone from you makes a Dexterity saving throw, taking 3d6 Fire damage, or half on a success; +1d6 for each slot level above 1. Unworn, uncarried flammable objects in the Cone start burning.",
+	srd521.FireBoltSpell:                  "A ranged spell attack against a creature or an object within 120 feet: 1d10 Fire damage, one more die at total levels 5, 11 and 17. A flammable object hit that isn't worn or carried starts burning. Disadvantage within 5 feet of a foe.",
+	srd521.FireballSpell:                  "Each creature in a 20-foot-radius Sphere at a ruled point within 150 feet makes a Dexterity saving throw, taking 8d6 Fire damage, or half on a success; +1d6 for each slot level above 3. Unworn, uncarried flammable objects there start burning.",
+	srd521.BlightSpell:                    "A creature you can see within 30 feet makes a Constitution saving throw, taking 8d8 Necrotic damage, or half on a success; a Plant creature fails automatically. +1d8 for each slot level above 4. Or a nonmagical plant that isn't a creature withers with no save.",
+	srd521.FogCloudSpell:                  "A Heavily Obscured Sphere of fog, 20-foot radius and 20 feet more for each slot level above 1, at a ruled point within 120 feet; concentration up to 1 hour. A ruled strong wind disperses it. In an encounter a creature ruled inside can't be seen, so attacks against it have Disadvantage and its own attacks Advantage.",
+	srd521.RayOfFrostSpell:                "A ranged spell attack within 60 feet: 1d8 Cold damage, one more die at total levels 5, 11 and 17, and the target's Speed drops 10 feet until the start of your next turn. Disadvantage within 5 feet of a foe.",
+	srd521.SleetStormSpell:                "A 20-foot-radius, 40-foot-high Cylinder of sleet at a ruled point within 150 feet, Heavily Obscured and Difficult Terrain; concentration up to 1 minute. A creature that enters it for the first time on a turn or starts its turn there makes a Dexterity saving throw or is knocked Prone and loses Concentration. Ruled-in flames are doused.",
+	srd521.FlameStrikeSpell:               "Each creature in a 10-foot-radius, 40-foot-high Cylinder at a ruled point within 60 feet makes a Dexterity saving throw, taking 5d6 Fire and 5d6 Radiant damage, or half of each on a success; +1d6 of each for every slot level above 5. Each type meets its own Resistance or Immunity. Creatures only.",
+	srd521.IceStormSpell:                  "Each creature in a 20-foot-radius Cylinder at a ruled point within 300 feet makes a Dexterity saving throw, taking 2d10 Bludgeoning and 4d6 Cold damage, or half of each on a success; +1d10 Bludgeoning for each slot level above 4. The ground there is Difficult Terrain until the end of your next turn. Creatures only.",
+	srd521.ConeOfColdSpell:                "Each creature in a 60-foot Cone from you makes a Constitution saving throw, taking 8d8 Cold damage, or half on a success; +1d8 for each slot level above 5. A creature it kills becomes a frozen statue until it thaws.",
+	srd521.MistyStepSpell:                 "A Bonus Action: teleport up to 30 feet to a ruled unoccupied space you can see. It provokes no Opportunity Attack.",
+	srd521.ShockingGraspSpell:             "A melee spell attack against a creature you touch: 1d8 Lightning damage, one more die at total levels 5, 11 and 17, and it can't make Opportunity Attacks until the start of its next turn.",
+	srd521.SleepSpell:                     "Creatures you choose in a 5-foot-radius Sphere at a ruled point within 60 feet make a Wisdom saving throw or are Incapacitated until the end of their next turn, then save again or fall Unconscious for up to 1 minute; concentration. Damage, or an action to shake one awake, ends it on that creature. Creatures that don't sleep or are immune to Exhaustion succeed. Encounter only.",
+	srd521.BlurSpell:                      "Self, concentration up to 1 minute: attack rolls against you have Disadvantage unless the attacker perceives you with Blindsight or Truesight.",
+	srd521.InsectPlagueSpell:              "A 20-foot-radius Sphere of locusts at a ruled point within 300 feet, Lightly Obscured and Difficult Terrain; concentration up to 10 minutes. Each creature in it makes a Constitution saving throw, taking 4d10 Piercing damage, or half on a success; +1d10 for each slot level above 5. A creature also saves when it enters first on a turn or ends its turn there, once per turn.",
+	srd521.LightningBoltSpell:             "Each creature in a 100-foot-long, 5-foot-wide Line from you makes a Dexterity saving throw, taking 8d6 Lightning damage, or half on a success; +1d6 for each slot level above 3.",
+	srd521.HoldPersonSpell:                "A Humanoid you can see within 60 feet makes a Wisdom saving throw or is Paralyzed; concentration up to 1 minute. At the end of each of its turns it saves again, ending the spell on itself on a success. +1 target for each slot level above 2. Encounter only.",
+	srd521.FreedomOfMovementSpell:         "A willing creature you touch, for 1 hour: Difficult Terrain doesn't slow it, and spells and other magical effects can neither reduce its Speed nor give it the Paralyzed or Restrained condition. It has a Swim Speed equal to its Speed, and can spend 5 feet of movement to escape a nonmagical restraint, such as a grapple. +1 creature for each slot level above 4. Fixture restriction: yourself and your own characters.",
+	srd521.RayOfSicknessSpell:             "A ranged spell attack within 60 feet: 2d8 Poison damage and the Poisoned condition until the end of your next turn; +1d8 for each slot level above 1. A miss does neither, and no saving throw is made.",
+	srd521.WebSpell:                       "A 20-foot Cube of webs at a ruled point within 60 feet, Difficult Terrain and Lightly Obscured; concentration up to 1 hour. Webs not anchored between two solid masses or layered across a surface collapse, and the spell ends at the start of your next turn. A creature that enters first on a turn or starts its turn there makes a Dexterity saving throw or is Restrained; it can use an action for a Strength (Athletics) check against your spell save DC to break free.",
+	srd521.StinkingCloudSpell:             "A 20-foot-radius Sphere of gas at a ruled point within 90 feet, Heavily Obscured; concentration up to 1 minute, until a strong wind disperses it. A creature that starts its turn inside makes a Constitution saving throw or is Poisoned until the end of that turn and can't take an action or a Bonus Action. No damage.",
+	srd521.LesserRestoration:              "A Bonus Action: a creature you touch loses one chosen Blinded, Deafened, Paralyzed or Poisoned instance. Other sources of the same or other conditions stay. Fixture restriction: yourself and your own characters.",
+	srd521.AcidArrowSpell:                 "A ranged spell attack within 90 feet: 4d4 Acid damage now and 2d4 Acid damage at the end of the target's next turn; +1d4 to each for every slot level above 2. A miss splashes for half the initial damage only. Encounter only, since the later damage needs the target's turn.",
+	srd521.ChillTouchSpell:                "A melee spell attack against a creature you touch: 1d10 Necrotic damage, one more die at total levels 5, 11 and 17, and it can't regain Hit Points until the end of your next turn.",
+	srd521.ChromaticOrbSpell:              "A ranged spell attack within 90 feet: 3d8 damage of a type you choose (Acid, Cold, Fire, Lightning, Poison or Thunder); +1d8 for each slot level above 1. If two or more damage dice show the same number, the orb can leap to a different creature a ruled 30 feet or less from the one it hit, with a new attack and damage roll; each creature is a target once, and a slot of level L allows L leaps. Consumes nothing: it needs a diamond you own worth 50+ GP.",
+	srd521.CharmPersonSpell:               "A Humanoid you can see within 30 feet makes a Wisdom saving throw, with Advantage while you or your allies fight it, or is Charmed by you for 1 hour and regards you as a friendly acquaintance. Your or your allies' damage ends it, and it then knows you charmed it. A slot of level L charms L Humanoids. Encounter only.",
+	srd521.CharmMonsterSpell:              "A creature you can see within 30 feet makes a Wisdom saving throw, with Advantage while you or your allies fight it, or is Charmed by you for 1 hour and regards you as a friendly acquaintance. Your or your allies' damage ends it, and it then knows you charmed it. +1 creature for each slot level above 4. Encounter only.",
+	srd521.ColorSpraySpell:                "Each creature in a 15-foot Cone from you makes a Constitution saving throw or is Blinded until the end of your next turn.",
+	srd521.BlindnessDeafnessSpell:         "A creature you can see within 120 feet makes a Constitution saving throw or is Blinded or Deafened (your choice) for 1 minute; no Concentration. At the end of each of its turns it saves again, ending the spell on itself on a success. +1 creature for each slot level above 2. Encounter only.",
+	srd521.ChainLightningSpell:            "A creature you can see within 150 feet and up to three others a ruled 30 feet or less from it each make a Dexterity saving throw, taking 10d8 Lightning damage, or half on a success. +1 other creature for each slot level above 6. Each creature is a target once.",
+	srd521.CircleOfDeathSpell:             "Each creature in a 60-foot-radius Sphere at a ruled point within 150 feet makes a Constitution saving throw, taking 8d8 Necrotic damage, or half on a success; +2d8 for each slot level above 6. Consumes nothing: it needs powder of crushed black pearl you own worth 500+ GP.",
+	srd521.BlackTentaclesSpell:            "A 20-foot square of ground at a ruled point within 90 feet fills with tentacles and becomes Difficult Terrain; concentration up to 1 minute. Each creature in it makes a Strength saving throw, taking 3d6 Bludgeoning damage and becoming Restrained until the spell ends on a failure. A creature saves once per turn when it enters or ends its turn there. A Restrained creature can use an action for a Strength (Athletics) check against your spell save DC to break free. Encounter only.",
+	srd521.DisintegrateSpell:              "A creature you can see within 60 feet makes a Dexterity saving throw, taking 10d6 + 40 Force damage on a failure and nothing on a success; +3d6 for each slot level above 6. A creature this damage reduces to 0 Hit Points is disintegrated: nothing but fine dust remains. Creatures only; objects and force constructs are not offered.",
+	srd521.EldritchBlastSpell:             "A beam of crackling energy: a ranged spell attack against a creature you can see within 120 feet, dealing 1d10 Force damage on a hit. Two beams at character level 5, three at 11 and four at 17, each its own attack roll. Name one creature to send every beam at it, or one entry for each beam. Objects are not offered.",
+	srd521.FingerOfDeathSpell:             "A creature you can see within 60 feet makes a Constitution saving throw, taking 7d8 + 30 Necrotic damage on a failure and half on a success. The Humanoid it kills does not rise as a zombie here.",
+	srd521.FreezingSphereSpell:            "Each creature in a 60-foot-radius Sphere at a ruled point within 300 feet makes a Constitution saving throw, taking 10d6 Cold damage, or half on a success; +1d6 for each slot level above 6. Water is not frozen and the sphere is not held.",
+	srd521.HoldMonsterSpell:               "A creature you can see within 90 feet makes a Wisdom saving throw or is Paralyzed; concentration up to 1 minute. At the end of each of its turns it saves again, ending the spell on itself on a success. +1 target for each slot level above 5. Encounter only.",
+	srd521.MagicMissileSpell:              "Three darts of magical force, each at a creature you can see within 120 feet, each dealing 1d4 + 1 Force damage; they strike at once and never miss. +1 dart for each slot level above 1. Name one creature to send every dart at it, or one entry for each dart.",
+	srd521.PowerWordStunSpell:             "A creature you can see within 60 feet with 150 Hit Points or fewer is Stunned; one with more has its Speed reduced to 0 until the start of your next turn. No saving throw at first. A Stunned creature saves Constitution at the end of each of its turns, ending the spell on itself on a success. Encounter only.",
+	srd521.ScorchingRaySpell:              "Three rays of fire, each a ranged spell attack against a creature you can see within 120 feet: 2d6 Fire damage on a hit. +1 ray for each slot level above 2. Name one creature to send every ray at it, or one entry for each ray.",
+	srd521.ShatterSpell:                   "Each creature in a 10-foot-radius Sphere at a ruled point within 60 feet makes a Constitution saving throw, taking 3d8 Thunder damage, or half on a success; +1d8 for each slot level above 2.",
+	srd521.SorcerousBurstSpell:            "A ranged spell attack against a creature or object within 120 feet: 1d8 damage of a type you choose (Acid, Cold, Fire, Lightning, Poison, Psychic or Thunder), with more dice at total levels 5, 11 and 17. Each d8 that shows an 8 lets you roll one more d8 and add it, up to your spellcasting modifier in extra dice for the cast.",
+	srd521.SunburstSpell:                  "Each creature in a 60-foot-radius Sphere at a ruled point within 150 feet makes a Constitution saving throw, taking 12d6 Radiant damage and becoming Blinded for 1 minute on a failure, or half damage on a success. A Blinded creature saves again at the end of each of its turns. Encounter only for the Blinded condition.",
+	srd521.VitriolicSphereSpell:           "Each creature in a 20-foot-radius Sphere at a ruled point within 150 feet makes a Dexterity saving throw, taking 10d4 Acid damage now and 5d4 Acid damage at the end of its next turn on a failure, or half of the first damage and nothing later on a success; +2d4 to the first damage for each slot level above 4. The later damage waits only for a creature in the encounter.",
+	srd521.ProtectionFromEvilAndGoodSpell: "A willing creature you touch, concentration up to 10 minutes: Aberrations, Celestials, Elementals, Fey, Fiends and Undead have Disadvantage on attack rolls against it and can't give it the Charmed or Frightened condition. Consumes a flask of Holy Water you own recorded at 25 GP or more. Fixture restriction: yourself and your own characters. Edda has no foe of those types in an encounter yet, so the Disadvantage is read, never rolled, today.",
+	srd521.DispelEvilAndGoodSpell:         "Self, concentration up to 1 minute: Celestials, Elementals, Fey, Fiends and Undead have Disadvantage on attack rolls against you. Its Magic actions that break an enchantment or dismiss a creature are not modelled. Edda has no foe of those types in an encounter yet, so the Disadvantage is read, never rolled, today.",
+	srd521.PrayerOfHealingSpell:           "A 10 minute casting: up to five of your own characters that stay within 30 feet for the whole casting each regain 2d8 plus your spellcasting modifier Hit Points, plus 1d8 for each slot level above 2, from one shared roll. A character can't benefit again until its own Long Rest completes. The spell's Short Rest benefit is not applied. Outside encounters only.",
+	srd521.RaiseDeadSpell:                 "A 1 hour casting: a dead creature you touch returns with 1 Hit Point if it died no more than 10 days ago (Gentle Repose days don't count), was not Undead when it died, its spirit is willing and its body keeps every part it needs to live. It neutralizes the poisons the creature died with and closes mortal wounds, restores no missing body part, and leaves a -4 penalty on every D20 Test that each of the creature's completed Long Rests reduces by 1. Consumes a diamond you own recorded at 500 GP or more. Outside encounters only.",
+	srd521.GreaterRestoration:             "A creature you touch loses one chosen effect. Offered here: the Charmed or Petrified condition from every source, one Exhaustion level, or one reduction to its Hit Point maximum, which heals nothing. Fixture restriction: yourself and your own characters. Consumes diamond dust worth 100+ GP.",
 }
 
 // living drops dead characters, and any whose 0-HP state is unreadable.
@@ -972,7 +983,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		} else if encounter == nil || encounter.Status != "active" {
 			blocked = "Heroism needs an active encounter: its Temporary Hit Points come at the start of your turns, which are tracked only there."
 		}
-	case spell.ID == srd521.DetectMagicID || spell.ID == srd521.DetectEvilGoodSpell || spell.ID == srd521.DetectPoisonSpell || spell.ID == srd521.AuraOfLifeSpell || spell.ID == srd521.DivineFavorSpell:
+	case spell.ID == srd521.DetectMagicID || spell.ID == srd521.DetectEvilGoodSpell || spell.ID == srd521.DetectPoisonSpell || spell.ID == srd521.AuraOfLifeSpell || spell.ID == srd521.DivineFavorSpell || spell.ID == srd521.DispelEvilAndGoodSpell:
 		plan.Targets = []CohortTarget{self}
 	case spell.ID == srd521.DivineSmiteSpell || spell.ID == srd521.SearingSmiteSpell || spell.ID == srd521.ShiningSmiteSpell:
 		plan.Targets, blocked, err = smiteTargets(ctx, database, campaign, pc, spell, lock)
@@ -1017,6 +1028,38 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		if plan.Material, err = readCostlyItem(ctx, database, campaign.ID, pc.ID, srd521.RevivifyDiamondID, srd521.RevivifyDiamondMinGP, lock); err == nil && plan.Material == nil {
 			blocked = "Revivify consumes a diamond you own recorded at 300 GP or more."
 		}
+	case spell.ID == srd521.ProtectionFromEvilAndGoodSpell:
+		var found []CohortTarget
+		if found, err = characters(touch); err != nil {
+			break
+		}
+		plan.Targets = []CohortTarget{self}
+		for _, t := range found {
+			if t.HP > 0 {
+				plan.Targets = append(plan.Targets, t)
+			}
+		}
+		if plan.Material, err = readCostlyItem(ctx, database, campaign.ID, pc.ID, srd521.HolyWaterID, srd521.HolyWaterMinGP, lock); err == nil && plan.Material == nil {
+			blocked = "Protection from Evil and Good consumes a flask of Holy Water you own recorded at 25 GP or more."
+		}
+	case spell.ID == srd521.RaiseDeadSpell:
+		var found, remains []CohortTarget
+		if found, err = characters(cohortNeeds{rangeFeet: rangeFeet}); err == nil {
+			remains, err = readCohortRemains(ctx, database, campaign, pc, 5, lock)
+		}
+		if err != nil {
+			break
+		}
+		// Only a creature known to be raisable is offered: a recorded death within
+		// ten days, and a full ruling of its state. A refusal never says which
+		// fact failed.
+		plan.Targets = slices.DeleteFunc(append(found, remains...), func(t CohortTarget) bool {
+			saves, decodeErr := srd521.DecodeDeathSaves(t.Raw)
+			return (t.Kind == "character" && (decodeErr != nil || !saves.Dead)) || !srd521.Raisable(t.Raw, now)
+		})
+		if plan.Material, err = readCostlyItem(ctx, database, campaign.ID, pc.ID, srd521.RevivifyDiamondID, srd521.RaiseDeadDiamondMinGP, lock); err == nil && plan.Material == nil {
+			blocked = "Raise Dead consumes a diamond you own recorded at 500 GP or more."
+		}
 	case spell.ID == srd521.AnimateDeadSpell:
 		err = prepareAnimateDead(ctx, database, campaign, pc, plan, intent.SlotLevel, now, lock)
 	case spell.ID == srd521.FindFamiliarSpell:
@@ -1049,6 +1092,16 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		for _, t := range append([]CohortTarget{self}, found...) {
 			// A weaker Aid is offered too: it waits while a stronger one applies.
 			if _, decodeErr := srd521.DecodeAid(t.Raw); decodeErr == nil && t.HP > 0 {
+				plan.Targets = append(plan.Targets, t)
+			}
+		}
+	case spell.ID == srd521.PrayerOfHealingSpell:
+		var found []CohortTarget
+		found, err = characters(cohortNeeds{rangeFeet: rangeFeet})
+		// Only living characters that have not benefited since their last Long
+		// Rest are offered; a refusal never names which one had.
+		for _, t := range append([]CohortTarget{self}, found...) {
+			if saves, decodeErr := srd521.DecodeDeathSaves(t.Raw); decodeErr == nil && !saves.Dead && !srd521.PrayerLocked(t.Raw) {
 				plan.Targets = append(plan.Targets, t)
 			}
 		}
@@ -1192,7 +1245,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			label += " (nonmagical plant)"
 		}
 		label += t.Detail
-		if spell.ID == srd521.RevivifySpell && t.Kind == "character" {
+		if (spell.ID == srd521.RevivifySpell || spell.ID == srd521.RaiseDeadSpell) && t.Kind == "character" {
 			label = t.Name + " (your character; dead)"
 		}
 		target := ActionTarget{ID: t.ID, Label: label}
@@ -1214,7 +1267,14 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if spell.ID == srd521.WardingBondSpell {
 		worn = []bool{blocked == ""}
 	}
-	encoded, err := json.Marshal([]any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot})
+	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot}
+	if len(plan.Answers) > 0 {
+		revision = append(revision, plan.Answers)
+	}
+	if plan.Placement != nil || plan.Provisions != nil {
+		revision = append(revision, plan.Placement, plan.Provisions)
+	}
+	encoded, err := json.Marshal(revision)
 	if err != nil {
 		return nil, err
 	}
@@ -1250,6 +1310,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case spell.Casting == srd521.CastingMinute:
 		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: 1}}
 		preview.Options = append(preview.Options, "Confirm one uninterrupted minute of casting; it ends current concentration.")
+	case spell.Casting == srd521.CastingTenMinutes:
+		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: 10}}
+		preview.Options = append(preview.Options, "Confirm ten uninterrupted minutes of casting, with every recipient staying in range; it ends current concentration.")
 	case spell.Casting == srd521.CastingHour:
 		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: 60}}
 		preview.Options = append(preview.Options, "Confirm one uninterrupted hour of casting; it ends current concentration.")
@@ -1282,8 +1345,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		slotMissing = reason
 	}
 	switch spell.ID {
-	case srd521.RevivifySpell:
+	case srd521.RevivifySpell, srd521.RaiseDeadSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RevivifyDiamondID, Amount: 1})
+	case srd521.ProtectionFromEvilAndGoodSpell:
+		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.HolyWaterID, Amount: 1})
 	case srd521.GreaterRestoration, srd521.StoneskinSpell, srd521.NondetectionSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RestorationDustID, Amount: 1})
 	case srd521.DivinationSpell, srd521.FindFamiliarSpell:

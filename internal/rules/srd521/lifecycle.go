@@ -76,8 +76,11 @@ type EffectReceipt struct {
 	TempHPRemoved int `json:"temporary_hp_removed,omitempty"`
 	// Exhaustion is the Exhaustion level a completed rest removed.
 	Exhaustion *ExhaustionReceipt `json:"exhaustion,omitempty"`
-	Check      *CheckReceipt      `json:"check,omitempty"`
-	SourceIDs  []string           `json:"source_ids"`
+	// RaiseDead is the change a completed Long Rest made to a revived
+	// character's penalty.
+	RaiseDead *RaiseDeadChange `json:"raise_dead_penalty,omitempty"`
+	Check     *CheckReceipt    `json:"check,omitempty"`
+	SourceIDs []string         `json:"source_ids"`
 }
 
 func IsLifecycle(kind string) bool {
