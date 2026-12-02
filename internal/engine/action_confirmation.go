@@ -250,7 +250,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if encounter != nil && encounter.AlertSwap != (request.Intent.Kind == combat.EncounterAlertSwap) {
 		return nil, ErrActionRefresh
 	}
-	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterAlertSwap && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterHellishRebuke && request.Intent.Kind != combat.EncounterShield && request.Intent.Kind != combat.EncounterCounterspell && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != srd521.EndConcentration && request.Intent.Kind != srd521.TempHPChoice && request.Intent.Kind != srd521.FailedSaveChoice && !srd521.IsCounterspell(request.Intent.Kind) {
+	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterAlertSwap && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterHellishRebuke && request.Intent.Kind != combat.EncounterShield && request.Intent.Kind != combat.EncounterCounterspell && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != combat.EncounterFate && request.Intent.Kind != srd521.EndConcentration && request.Intent.Kind != srd521.TempHPChoice && request.Intent.Kind != srd521.FailedSaveChoice && !srd521.IsCounterspell(request.Intent.Kind) {
 		var spendErr error
 		if request.Intent.Kind == srd521.SpellCast {
 			spendErr = prepared.SpendCast(encounter, pc.ID, request.Intent)
@@ -418,6 +418,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			}
 			if f := recovery.Focus; f != nil {
 				narrative += fmt.Sprintf(" Perfect Focus: Focus Points regained from %d to %d.", f.Before, f.After)
+			}
+			if recovery.Fate != nil {
+				narrative += " Improve Fate: its use is regained as you roll Initiative."
 			}
 		}
 		if request.Intent.EntryID == srd521.UncannyMetabolismEntry {
@@ -1005,6 +1008,31 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = swap, "srd_encounter", "Alert Initiative Swap"
 		narrative = swap.narrative()
+	} else if request.Intent.Kind == combat.EncounterFate {
+		if encounter == nil || !encounter.FatePending() || request.Intent.EntryID != srd521.FatePenalty {
+			return nil, ErrActionRefresh
+		}
+		pendingHit := encounter.Reaction.Pending.Fate
+		build, err := bardBuild(pc)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		fate, err := srd521.ResolveFateAttack(build, sheet, pendingHit.Attack, pendingHit.ArmorClass, encounter.Space.DistanceFeet, dice)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,feat_selection,fate_spent}','true'::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, pc.ID, campaignID); err != nil {
+			return nil, err
+		}
+		// A hit turned into a miss knocks nothing Prone.
+		undoProne(encounter, pendingHit.Attack)
+		resume = &npcResume{attack: pendingHit.Attack, index: pendingHit.Index, fated: true, ac: pendingHit.ArmorClass}
+		encounter.Reaction.Pending = nil
+		receipt, tool, label = fate, "srd_encounter", "Improve Fate"
+		narrative = strings.TrimSpace(fate.Note()) + " Your Improve Fate use is spent until you roll Initiative or finish a Short or Long Rest."
+		if fate.OutcomeBefore == fate.OutcomeAfter {
+			narrative += " The attack still hits."
+		}
 	} else if request.Intent.Kind == combat.EncounterCuttingWords {
 		if encounter == nil || !encounter.CuttingWordsPending() || encounter.SpendCuttingWords() != nil {
 			return nil, ErrActionRefresh
@@ -1033,7 +1061,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	} else if request.Intent.Kind == combat.EncounterDecline {
 		tool = "srd_encounter"
 		label = "Decline reaction"
-		if encounter.DamagedPending() {
+		if encounter.FatePending() {
+			pendingHit := encounter.Reaction.Pending.Fate
+			resume = &npcResume{attack: pendingHit.Attack, index: pendingHit.Index, fated: true, ac: pendingHit.ArmorClass}
+			encounter.Reaction.Pending = nil
+			label = "Decline Improve Fate"
+			narrative = "Improve Fate declined. Its use is kept; the waiting hit goes on."
+		} else if encounter.DamagedPending() {
 			resume = &npcResume{index: encounter.Reaction.Pending.Damaged.Index}
 			encounter.Reaction.Pending = nil
 			narrative = "Reaction to the damage declined. No reaction spent; the creature's turn resumes."
@@ -1749,6 +1783,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				feature = "Uncanny Dodge"
 			}
 			narrative += fmt.Sprintf(" %s: %s (d20 %d + %d = %d), %d %s damage is waiting. Use %s or decline it; no damage has been applied and no reaction spent.", a.Weapon, a.Outcome, a.Die, a.Modifier.Value, a.Total, a.Damage, a.DamageType, feature)
+		} else if encounter.FatePending() {
+			a := encounter.Reaction.Pending.Fate.Attack
+			narrative += fmt.Sprintf(" %s: %s (d20 %d + %d = %d), %d %s damage is waiting. Use Improve Fate or decline it; no damage has been applied and nothing is spent.", a.Weapon, a.Outcome, a.Die, a.Modifier.Value, a.Total, a.Damage, a.DamageType)
 		} else if encounter.CuttingWordsPending() {
 			a := encounter.Reaction.Pending.CuttingWords.Attack
 			narrative += fmt.Sprintf(" %s: %s (d20 %d + %d = %d), %d %s damage is waiting. Use Cutting Words or decline it; no damage has been applied and no reaction spent.", a.Weapon, a.Outcome, a.Die, a.Modifier.Value, a.Total, a.Damage, a.DamageType)

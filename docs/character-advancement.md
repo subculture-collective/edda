@@ -138,7 +138,7 @@ each entry, both HP choices, ineligible scores, forged levels and unsupported
 classes. Isolated PostgreSQL tests cover rollback at every write, racing
 confirmations, replay and refusal to enter twice.
 
-## Raising a class the multiclass fixture has (#1150, #1151)
+## Raising a class the multiclass fixture has (#1150, #1151, #1152–#1168)
 
 The fixture's `enter` may name a class it already has. The same
 `advance-level` transaction then raises that class by one level instead of
@@ -150,6 +150,14 @@ slots follow each class's new level, and Proficiency Bonus the total level.
 The saved advancement records `raised` with the class, and the receipt reads
 "Rogue level 2 (character level 6)". Every class's prerequisite still applies
 while the fixture has more than one class. The fixture still advances once.
+
+The Rogue rows from level 3 to 4 through 19 to 20 (#1152–#1168) follow the
+same rules. As a first class each needs its own level's XP (2,700 for Rogue 4,
+355,000 for Rogue 20). After Fighter levels each needs the total level's XP:
+Fighter 4 / Rogue 3 to Rogue 4 needs 34,000 and has Proficiency Bonus +3, and
+Fighter 1 / Rogue 18 to Rogue 19 needs 355,000. No other class can join Rogue
+20, since that passes level 20. The Ability Score Improvement and Epic Boon
+those levels give are taken through the [feat selection](feat-selection.md).
 
 ## Paladin (#851)
 

@@ -325,7 +325,7 @@ func TestIntegrationMulticlassEntry(t *testing.T) {
 	}
 }
 
-// #1150 and #1151 (#2158): the multiclass fixture raises a class it already
+// #1150, #1151 and #1152 (#2158): the multiclass fixture raises a class it already
 // has through the same transaction. Fighter 4 / Rogue 1 to Rogue 2 needs total
 // level 6's 14,000 XP and Fighter 4 / Rogue 2 to Rogue 3 total level 7's
 // 23,000; each gains the Rogue's d8 and Proficiency Bonus +3.
@@ -338,6 +338,8 @@ func TestIntegrationMulticlassRaise(t *testing.T) {
 	}{
 		{1, "fixed", nil, 7},
 		{2, "roll", []int{8}, 10},
+		// #1152: Fighter 4 / Rogue 3 to Rogue 4, total level 8 (34,000 XP).
+		{3, "fixed", nil, 7},
 	} {
 		t.Run(fmt.Sprintf("rogue-%d", tc.rogue), func(t *testing.T) {
 			f := newResourceTable(t, "fighter", 1, 13)

@@ -125,6 +125,8 @@ type AttackReceipt struct {
 	CuttingWords *CuttingWordsReceipt `json:"cutting_words,omitempty"`
 	// Shield records the target's Shield Reaction against this hit.
 	Shield *ShieldReceipt `json:"shield,omitempty"`
+	// Fate records the target's Improve Fate penalty to this roll.
+	Fate *FateReceipt `json:"improve_fate,omitempty"`
 	// MirrorImage records the d6s a target's Mirror Image duplicates rolled
 	// against this hit, and FireShield the eruption a Fire Shield dealt the
 	// attacker for it.

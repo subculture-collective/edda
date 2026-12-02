@@ -24,6 +24,9 @@ const (
 	// EncounterShield casts Shield as the Reaction to a foe's hit that waits
 	// for the decision; the intent's SlotLevel is the slot.
 	EncounterShield = "combat-shield"
+	// EncounterFate subtracts Boon of Fate's 2d4 from a foe's hit that waits
+	// for it. It is not a Reaction.
+	EncounterFate = srd521.FateAction
 )
 
 // ReactionTrigger suspends the NPC immediately before its voluntary withdrawal
@@ -46,6 +49,9 @@ type ReactionTrigger struct {
 	// Shield is set instead when the hit waits for the caster's Shield
 	// decision. TargetID is then the attacker.
 	Shield *ShieldTrigger `json:"shield,omitempty"`
+	// Fate is set instead when the hit waits for the player's Improve Fate
+	// decision, before any Reaction. TargetID is then the attacker.
+	Fate *FateTrigger `json:"improve_fate,omitempty"`
 	// FoeSpell is set instead when a roster foe's spell waits for the
 	// player's Counterspell decision. TargetID is then the caster.
 	FoeSpell *FoeSpellTrigger `json:"foe_spell,omitempty"`
@@ -91,6 +97,20 @@ type ShieldTrigger struct {
 	Attack     *srd521.AttackReceipt `json:"attack"`
 	Index      int                   `json:"index"`
 	ArmorClass int                   `json:"armor_class"`
+}
+
+// FateTrigger holds the rolled hit, its place in the NPC's action and the
+// Armor Class its total met. After the decision the hit may still open a
+// Reaction window.
+type FateTrigger struct {
+	Attack     *srd521.AttackReceipt `json:"attack"`
+	Index      int                   `json:"index"`
+	ArmorClass int                   `json:"armor_class"`
+}
+
+// FatePending reports an NPC hit waiting for the Improve Fate decision.
+func (e *Encounter) FatePending() bool {
+	return e.Reaction != nil && e.Reaction.Pending != nil && e.Reaction.Pending.Fate != nil
 }
 
 // ReactionState tracks the player's reaction separately from the active budget.
@@ -171,7 +191,7 @@ func (e *Encounter) SpendRebuke() error {
 // or a damaging hit Berserker Retaliation answers.
 // The shared engine validates equipment, current scene and target as well.
 func (e *Encounter) SpendReaction() error {
-	if e.Status != "active" || e.Active().Player || e.Reaction == nil || !e.Reaction.Available || e.Reaction.Pending == nil || e.Reaction.Pending.Deflect != nil || e.Reaction.Pending.CuttingWords != nil || e.Reaction.Pending.Shield != nil || e.Reaction.Pending.FoeSpell != nil || e.Space == nil {
+	if e.Status != "active" || e.Active().Player || e.Reaction == nil || !e.Reaction.Available || e.Reaction.Pending == nil || e.Reaction.Pending.Deflect != nil || e.Reaction.Pending.CuttingWords != nil || e.Reaction.Pending.Shield != nil || e.Reaction.Pending.FoeSpell != nil || e.Reaction.Pending.Fate != nil || e.Space == nil {
 		return fmt.Errorf("No eligible reaction is pending.")
 	}
 	if d := e.Reaction.Pending.Damaged; d != nil && !d.Retaliate {

@@ -55,6 +55,10 @@ type npcResume struct {
 	// cast says the foe's spell at the start of its turn is settled: the turn
 	// goes on from its movement, with its action unspent.
 	cast bool
+	// fated says Improve Fate's decision on attack is settled: a Reaction
+	// window may still open on it, against Armor Class ac.
+	fated bool
+	ac    int
 }
 
 // resolveEncounterNPC runs the fixture's NPC turn under the confirmation
@@ -293,17 +297,32 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			break
 		}
 		var attack *srd521.AttackReceipt
-		if resume != nil && i == resume.index && resume.attack != nil {
-			attack = resume.attack
+		var ac int
+		resumed := resume != nil && i == resume.index && resume.attack != nil
+		if resumed {
+			attack, ac = resume.attack, resume.ac
 		} else {
 			// The player's conditions and AC are read again for each attack: an
 			// earlier Multiattack hit may have dropped it to 0 HP and Unconscious,
 			// with its Shield, or ended Shield of Faith.
-			var ac int
 			var err error
 			if attack, ac, err = rollFoeAttack(ctx, tx, campaignID, encounter, dice, npc, player, bandit, id); err != nil {
 				return nil, nil, err
 			}
+			// Boon of Fate's Improve Fate answers the roll before any Reaction.
+			if !attackRedirected(attack) {
+				sheet, err := playerSheet(ctx, tx, campaignID, player.ID)
+				if err != nil {
+					return nil, nil, err
+				}
+				if srd521.CanFateAttack(sheet, attack, encounter.Space.DistanceFeet) {
+					encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: npc.ID, SpaceRevision: encounter.Space.Revision, Fate: &combat.FateTrigger{Attack: attack, Index: i, ArmorClass: ac}}
+					emanation.recordSpeed(encounter)
+					return receipts, effects, nil
+				}
+			}
+		}
+		if !resumed || resume.fated {
 			if encounter.Reaction.Available && !player.IsIncapacitated() && !attackRedirected(attack) {
 				sheet, err := playerSheet(ctx, tx, campaignID, player.ID)
 				if err != nil {
@@ -421,7 +440,7 @@ func npcTurnNarrative(attacks []*srd521.AttackReceipt, effects []*srd521.EffectR
 		if d := attack.Deflect; d != nil {
 			narrative += fmt.Sprintf(" Deflect Attacks reduced %d to %d.", d.DamageBefore, d.DamageAfter)
 		}
-		narrative += attack.Shield.Note() + attack.MirrorImage.Note() + attack.FireShield.Note()
+		narrative += attack.Fate.Note() + attack.Shield.Note() + attack.MirrorImage.Note() + attack.FireShield.Note()
 		if u := attack.UncannyDodge; u != nil {
 			narrative += fmt.Sprintf(" Uncanny Dodge halved %d to %d.", u.Before, u.After)
 		}

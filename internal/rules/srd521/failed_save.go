@@ -22,6 +22,9 @@ import (
 //     success. The die is expended when rolled.
 //   - dark-ones-own-luck: the Fiend Patron Warlock rolls 1d10 and adds it to
 //     the failed save, which may turn it into a success. It spends one use.
+//   - boon-of-fate: Boon of Fate's Improve Fate rolls 2d4 and adds the total
+//     to the failed save, which may turn it into a success. It spends the
+//     one use (boon_fate.go).
 //   - accept: the failure stands. Nothing is rolled or spent.
 //
 // A save that succeeds, one with a hidden DC, and one that failed without a
@@ -35,6 +38,7 @@ const (
 	FailedSaveIndomitable = "indomitable"
 	FailedSaveInspiration = "bardic-inspiration"
 	FailedSaveOwnLuck     = "dark-ones-own-luck"
+	FailedSaveFate        = FeatBoonOfFate
 	FailedSaveAccept      = "accept"
 
 	// FailedSaveKey holds the open window in the character's stats.
@@ -98,6 +102,9 @@ func FailedSaveOptions(sheet *CharacterSheet, held *HeldInspiration, now int) []
 	}
 	if left, _ := DarkOnesOwnLuckUses(sheet); HasFeature(sheet, FeatureDarkOnesOwnLuck) && left > 0 {
 		options = append(options, FailedSaveOwnLuck)
+	}
+	if FateReason(sheet) == "" {
+		options = append(options, FailedSaveFate)
 	}
 	if len(options) == 0 {
 		return nil
@@ -184,6 +191,22 @@ func ResolveFailedSave(sheet *CharacterSheet, w FailedSave, choice string, condi
 		}
 		r.Check = &check
 		r.SourceIDs = append(r.SourceIDs, source)
+	case FailedSaveFate:
+		fate, err := rollFate(sheet, FateBonus, original.Total, dice)
+		if err != nil {
+			return nil, err
+		}
+		check := original
+		check.Dice = slices.Clone(original.Dice)
+		check.SourceIDs = append(slices.Clone(original.SourceIDs), fateSource)
+		check.Total, success = fate.After, fate.After >= *r.DC
+		check.Outcome = "failure"
+		if success {
+			check.Outcome = "success"
+		}
+		fate.OutcomeBefore, fate.OutcomeAfter = "failure", check.Outcome
+		r.Fate, r.Check = fate, &check
+		r.SourceIDs = append(r.SourceIDs, fateSource)
 	}
 	r.Outcome = "failure"
 	if success {
@@ -203,6 +226,8 @@ func FailedSaveLabel(choice string) string {
 		return "Bardic Inspiration"
 	case FailedSaveOwnLuck:
 		return "Dark One’s Own Luck"
+	case FailedSaveFate:
+		return "Improve Fate"
 	}
 	return "accept the failure"
 }

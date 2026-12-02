@@ -36,7 +36,7 @@ func featSheet(t *testing.T, b *Build, level int) (*CharacterSheet, error) {
 	b.HitDice = level
 	maxHP := 1
 	if state, err := replayFeats(b, level); err == nil {
-		class := creationChoiceClasses[b.Class]
+		class := featClasses(b.Class)
 		if v, err := (classFixture{class: b.Class, label: class.label, hitDie: class.hitDie, perLevel: class.perLevel}).maxHP(b, level, abilityModifier(state.scores["constitution"])); err == nil {
 			maxHP = v.Value
 		}
@@ -469,5 +469,105 @@ func TestSorcererFeatOffersFollowItsClassLevels(t *testing.T) {
 	sheet = mustFeatSheet(t, b, 19)
 	if sheet.Abilities["charisma"].Score != 17 || !slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == "feat-boon-of-spell-recall" && c.Playable }) {
 		t.Fatalf("sheet: charisma %d", sheet.Abilities["charisma"].Score)
+	}
+}
+
+// The feat grants each class level gives through the shared selection:
+// Barbarian #445/#460, Bard #520/#527, Cleric #568/#576, Fighter #740/#746,
+// Monk #799/#815, Paladin #867/#876, Rogue #1110/#1124, Warlock #1492/#1495
+// and Wizard #1782. Each Ability Score Improvement level is its own grant;
+// level 19 gives an Epic Boon or another qualified feat, never chosen for the
+// character; Boon of Spell Recall needs the class's Spellcasting feature
+// (Pact Magic doesn't supply it); a score never passes 20 from an ordinary
+// feat.
+func TestClassFeatGrantsAndEpicBoons(t *testing.T) {
+	for _, tc := range []struct {
+		class        string
+		improvements []int
+		spellcasting bool
+		ability      string
+	}{
+		{"barbarian", []int{4, 8, 12, 16}, false, "strength"},
+		{"bard", []int{4, 8, 12, 16}, true, "charisma"},
+		{"cleric", []int{4, 8, 12, 16}, true, "wisdom"},
+		{"fighter", []int{4, 6, 8, 12, 14, 16}, false, "strength"},
+		{"monk", []int{4, 8, 12, 16}, false, "dexterity"},
+		{"paladin", []int{4, 8, 12, 16}, true, "charisma"},
+		{"rogue", []int{4, 8, 10, 12, 16}, false, "dexterity"},
+		{"warlock", []int{4, 8, 12, 16}, false, "charisma"},
+		{"wizard", []int{4, 8, 12, 16}, true, "intelligence"},
+	} {
+		t.Run(tc.class, func(t *testing.T) {
+			var want []string
+			for _, l := range tc.improvements {
+				want = append(want, fmt.Sprintf("level-%d", l))
+			}
+			ids := func(level int) []string {
+				var out []string
+				for _, g := range featGrants(tc.class, level, &FeatSelectionFixture{}) {
+					if strings.HasPrefix(g.ID, "level-") {
+						out = append(out, g.ID)
+					}
+				}
+				return out
+			}
+			if got := ids(tc.improvements[0] - 1); len(got) != 0 {
+				t.Fatalf("before level %d: %v", tc.improvements[0], got)
+			}
+			if got := ids(18); !slices.Equal(got, want) {
+				t.Fatalf("level 18: %v, want %v", got, want)
+			}
+			if got := ids(19); !slices.Equal(got, append(slices.Clone(want), "level-19")) {
+				t.Fatalf("level 19: %v", got)
+			}
+			b := featBuild(t, tc.class, func(b *Build) {
+				b.FeatSelection.Background, b.FeatSelection.Species = "", ""
+				b.Abilities[tc.ability] = 14
+			})
+			// A grant before its level is refused, and nothing is chosen.
+			last := tc.improvements[len(tc.improvements)-1]
+			refuseFeat(t, b, last-1, fmt.Sprintf("level-%d/ability-score-improvement/%s+2", last, tc.ability), "")
+			style := fightingStyleLevel[tc.class] > 0
+			if sheet := mustFeatSheet(t, b, 19); len(sheet.FeatGrants) != len(want)+1+map[bool]int{true: 1}[style] || sheet.FeatGrants[0].Feat != "" {
+				t.Fatalf("grants: %+v", sheet.FeatGrants)
+			}
+			// The Fighter's and Paladin's Fighting Style grant comes first.
+			if style {
+				selectFeat(t, b, 19, "fighting-style/defense")
+			}
+			// Each grant is its own: 14 + 2 + 2 + 2 = 20, then +2 would pass
+			// 20 and only +1 to another score is left for the rest.
+			for i, l := range tc.improvements {
+				entry := fmt.Sprintf("level-%d/ability-score-improvement/%s+2", l, tc.ability)
+				if i >= 3 {
+					refuseFeat(t, b, 19, entry, "")
+					entry = fmt.Sprintf("level-%d/ability-score-improvement/constitution+1,%s+1", l, map[bool]string{true: "wisdom", false: "intelligence"}[tc.ability != "wisdom"])
+				}
+				selectFeat(t, b, 19, entry)
+				refuseFeat(t, b, 19, entry, "")
+			}
+			sheet := mustFeatSheet(t, b, 19)
+			offered := strings.Join(entries(sheet), " ")
+			if sheet.Abilities[tc.ability].Score != 20 || !strings.Contains(offered, "level-19/boon-of-fate/"+tc.ability+"+1") || strings.Contains(offered, "level-19/boon-of-spell-recall/") != tc.spellcasting {
+				t.Fatalf("%s %d, entries %v", tc.ability, sheet.Abilities[tc.ability].Score, entries(sheet))
+			}
+			if !tc.spellcasting {
+				refuseFeat(t, b, 19, "level-19/boon-of-spell-recall/charisma+1", "")
+			}
+			refuseFeat(t, b, 18, "level-19/boon-of-fate/"+tc.ability+"+1", "")
+			// Another qualified feat is as good as a boon.
+			alternative := featBuild(t, tc.class, func(c *Build) {
+				c.FeatSelection.Background, c.FeatSelection.Species = "", ""
+				c.Abilities[tc.ability] = 14
+				c.FeatSelection.Feats = slices.Clone(b.FeatSelection.Feats)
+			})
+			selectFeat(t, alternative, 19, "level-19/alert")
+			// The boon takes the score past 20, up to 30.
+			selectFeat(t, b, 19, "level-19/boon-of-fate/"+tc.ability+"+1")
+			sheet = mustFeatSheet(t, b, 19)
+			if current, _ := FateUses(sheet); sheet.Abilities[tc.ability].Score != 21 || current != 1 {
+				t.Fatalf("boon: %s %d, Improve Fate %d", tc.ability, sheet.Abilities[tc.ability].Score, current)
+			}
+		})
 	}
 }

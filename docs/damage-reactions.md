@@ -53,6 +53,12 @@ uses, with the same conditions, and its receipt names
 `srd-5.2.1:character/feature/barbarian/berserker/retaliation`. Rage is not
 needed, and Retaliation does not need to see the attacker.
 
+## Improve Fate first
+
+A player with Boon of Fate is asked about a foe's hit before any of these
+windows: Improve Fate is not a Reaction and can turn the hit into a miss. See
+[Epic Boons](feat-selection.md#epic-boons-395-396-397-398-399-400).
+
 ## Not covered
 
 - An Opportunity Attack a foe makes against the player's retreat opens no

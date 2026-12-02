@@ -89,6 +89,10 @@ func prepareFailedSave(ctx context.Context, database statedb.DBTX, campaign doma
 		p.Costs = []ActionCost{{ResourceID: srd521.FeatureDarkOnesOwnLuck, Amount: 1}}
 		p.Options = []string{failed + fmt.Sprintf(" Dark One's Own Luck adds 1d10; the save succeeds if the new total meets the DC. It spends 1 of %d uses (%d remain).", maximum, current)}
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/warlock/fiend-patron/dark-ones-own-luck")
+	case srd521.FailedSaveFate:
+		p.Costs = []ActionCost{{ResourceID: srd521.FateResource, Amount: 1}}
+		p.Options = []string{failed + " Improve Fate rolls 2d4 and adds the total; the save succeeds if the new total meets the DC. It spends your one use until you roll Initiative or finish a Short or Long Rest."}
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/feats/boon-of-fate")
 	default:
 		p.Options = []string{failed + " Accept the failure: the damage applies now. Nothing is rolled or spent."}
 	}

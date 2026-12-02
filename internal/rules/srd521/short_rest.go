@@ -170,6 +170,10 @@ func recoverOnRest(b *Build, sheet *CharacterSheet, r *EffectReceipt) {
 		r.Recovered = append(r.Recovered, changes...)
 		r.SourceIDs = append(r.SourceIDs, initiateSource)
 	}
+	if change := recoverFate(b, r.Recharge); change != nil {
+		r.Recovered = append(r.Recovered, *change)
+		r.SourceIDs = append(r.SourceIDs, fateSource)
+	}
 	if change := recoverMetabolism(b, sheet, r.Recharge); change != nil {
 		r.Recovered = append(r.Recovered, *change)
 		r.SourceIDs = append(r.SourceIDs, metabolismSource)

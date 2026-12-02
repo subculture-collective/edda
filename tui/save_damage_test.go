@@ -122,4 +122,10 @@ func TestTUIFailedSaveChoice(t *testing.T) {
 	if len(m.requests) != 1 || m.requests[0].Intent.EntryID != srd521.FailedSaveIndomitable || a.saveDamageRequest != nil {
 		t.Fatalf("confirm: %+v", m.requests)
 	}
+	// Boon of Fate's Improve Fate is one more choice word (#397).
+	send("/saving-throw boon-of-fate")
+	send("/confirm-saving-throw")
+	if len(m.requests) != 2 || m.requests[1].Intent.EntryID != srd521.FailedSaveFate {
+		t.Fatalf("improve fate: %+v", m.requests)
+	}
 }

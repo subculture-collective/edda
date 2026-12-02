@@ -1,4 +1,4 @@
-# Feat selection and effects (#384, #389, #385, #386, #388, #390, #391, #392, #394, #395, #396, #398, #399, #400, #401)
+# Feat selection and effects (#384, #389, #385, #386, #388, #390, #391, #392, #394, #395, #396, #397, #398, #399, #400, #401)
 
 An isolated, explicitly entitled test character selects SRD 5.2.1 feats for
 the grants its own class levels, background and species give (PDF pp. 83,
@@ -34,6 +34,15 @@ feat. In order:
 
 Only the first open grant offers options; later grants say to choose the
 earlier one first. A grant with no option shows why.
+
+Every class with a feat fixture follows these grants: Barbarian, Bard,
+Cleric, Druid, Fighter, Monk, Paladin, Ranger, Rogue, Sorcerer, Warlock and
+Wizard (#445, #460, #520, #527, #568, #576, #740, #746, #799, #815, #867, #876,
+#1110, #1124, #1492, #1495, #1782). The Warlock is held only by this fixture
+(d8 Hit Die, Wisdom and Charisma saves); its Pact Magic is not the
+Spellcasting feature, so Boon of Spell Recall is refused for it. Level 19 is
+never chosen for the character: a class's recommended boon is only a
+recommendation.
 
 ## Validation
 
@@ -126,11 +135,12 @@ can't stack it.
 | Savage Attacker | Once per turn, on a weapon hit on the player's own turn, the weapon's damage dice are rolled twice and the player chooses either roll. See [Savage Attacker and Great Weapon Fighting](savage-attacker.md). |
 | Great Weapon Fighting | On a Melee weapon with the Two-Handed property, each 1 or 2 on a damage die counts as a 3. See the same page. |
 | Grappler | See [Grappler](#grappler-390). |
-| Boon of Combat Prowess | Peerless Aim turns a miss into a hit; see [Epic Boons](#epic-boons-395-396-398-399-400). |
+| Boon of Combat Prowess | Peerless Aim turns a miss into a hit; see [Epic Boons](#epic-boons-395-396-397-398-399-400). |
 | Boon of Dimensional Travel | Blink Steps teleport right after an Attack or Magic action. |
 | Boon of Irresistible Offense | Overcome Defenses and Overwhelming Strike. |
 | Boon of the Night Spirit | Merge with Shadows and Shadowy Form. |
-| Boon of Spell Recall | Free Casting: each cast with a level 1 to 4 slot rolls a d4; see [Epic Boons](#epic-boons-395-396-398-399-400). |
+| Boon of Spell Recall | Free Casting: each cast with a level 1 to 4 slot rolls a d4; see [Epic Boons](#epic-boons-395-396-397-398-399-400). |
+| Boon of Fate | Improve Fate adds or subtracts 2d4; see [Epic Boons](#epic-boons-395-396-397-398-399-400). |
 | Boon of Truesight | Truesight out to 60 feet, listed as a sheet sense. The encounter reads it with a trusted scene light ruling, as it reads True Seeing: a foe in Darkness 60 feet away is seen, one 61 feet away is not. |
 
 The fixture can now start an encounter and attack with a weapon, so these
@@ -176,8 +186,6 @@ The web lists Punch and Grab with the other Unarmed Strike choices.
 These benefits are recorded on the sheet and nothing more:
 
 - Magic Initiate's casting, when the fixture has no cast entitlement.
-- Boon of Fate's Improve Fate (#397): no playable effect. It needs a window on
-  every D20 Test within 60 feet.
 
 ## Magic Initiate casting (#386)
 
@@ -218,7 +226,7 @@ cohort can't cast yet is listed but not playable.
   while a change is open; the terminal's `/choose` takes it, and the web has no
   form for it yet.
 
-## Epic Boons (#395, #396, #398, #399, #400)
+## Epic Boons (#395, #396, #397, #398, #399, #400)
 
 Each Epic Boon takes its +1 ability increase as above and, in the isolated
 fixture at level 19, adds one effect to the shared systems. Every effect is
@@ -243,6 +251,29 @@ except the encounter state named below.
   30 feet, seen, unoccupied, with its distance from the foe). A missing, farther,
   unseen or occupied destination gets the same refusal. No Opportunity Attack
   is provoked, and the ruling is spent with the teleport.
+- **Boon of Fate: Improve Fate (#397).** Any ability +1. One use, shown on
+  the sheet as `improve-fate`, saved as `fate_spent` on the fixture. It comes
+  back when the character rolls Initiative (the encounter start) or finishes a
+  Short or Long Rest; a refused or unfinished rest gives nothing back. It is
+  not a Reaction and needs at least 1 Hit Point. Edda offers it on the two D20
+  Tests it can hold for an answer:
+  - A foe's attack roll that hits the player, from a creature within 60 feet,
+    when the d20 is not a 20. The foe's action stops before any Reaction window
+    and before damage (`reaction.pending.improve_fate`). `combat-improve-fate`
+    with the entry `penalty` rolls 2d4 and subtracts it from the total; below
+    the player's Armor Class the hit becomes a miss with no damage, and a Prone
+    condition it gave is taken back. `combat-decline-reaction` keeps the use.
+    Either way the hit then goes on, and Deflect Attacks, Uncanny Dodge,
+    Cutting Words or Shield may still be offered on it. At 61 feet, after a
+    miss, or with the use spent, no window opens.
+  - The player's failed declared saving throw: `boon-of-fate` in the
+    [failed save window](failed-save-window.md) adds 2d4, which may turn the failure into a success.
+
+  The dice, the spent use and the history commit together; a retry returns the
+  saved receipt. Other D20 Tests (the player's own attack rolls and checks, an
+  ally's rolls, a foe's saving throws) resolve without it, and the bonus
+  direction on a foe's hit and the penalty on the player's own save are not
+  offered, since neither can help the player.
 - **Boon of Irresistible Offense (#398).** Strength or Dexterity +1. The
   character's own Bludgeoning, Piercing and Slashing damage to creatures ignores
   Resistance, whatever source grants it, while Resistance to any other type
