@@ -21,9 +21,9 @@ import (
 // passes a save and rolls the highest number on every damage die.
 
 // promoteTo makes Mira a Cleric of level 13 or 15 (spell save DC 16 or 17).
-// uuidPattern drops random IDs, which may contain any digits, before a
-// receipt is searched for a number it must not disclose.
-var uuidPattern = regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`)
+// uuidPattern drops random IDs and revision hashes, which may contain any
+// digits, before a receipt is searched for a number it must not disclose.
+var uuidPattern = regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{16,}`)
 
 func (e *circleEnv) promoteTo(level int) {
 	e.t.Helper()

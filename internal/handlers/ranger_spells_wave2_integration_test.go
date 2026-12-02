@@ -255,7 +255,7 @@ func TestIntegrationRangerLocateAnimalsOrPlants(t *testing.T) {
 	}})
 	// The preview discloses nothing it found.
 	preview := e.prepare(e.spell("locate-animals-or-plants:wolf", 2))
-	if raw := e.encode(preview); !preview.Available || strings.Contains(raw, "to the east") || strings.Contains(raw, "900") {
+	if raw := uuidPattern.ReplaceAllString(e.encode(preview), ""); !preview.Available || strings.Contains(raw, "to the east") || strings.Contains(raw, "900") {
 		t.Fatalf("preview: %s", raw)
 	}
 	wolf := e.cast("locate-animals-or-plants:wolf", 2, e.mira)

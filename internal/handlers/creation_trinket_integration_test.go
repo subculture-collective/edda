@@ -289,7 +289,7 @@ func TestIntegrationCreationTrinketRollIsSavedOnce(t *testing.T) {
 		}
 	}
 	stranger := newTrinketTable(t, 3)
-	if status, response := stranger.postRoll(rollBody(requestID, first.ExpectedRevision)); status != http.StatusConflict || strings.Contains(string(response), "47") || strings.Contains(string(response), "metal can") {
+	if status, response := stranger.postRoll(rollBody(requestID, first.ExpectedRevision)); status != http.StatusConflict || strings.Contains(uuidPattern.ReplaceAllString(string(response), ""), "47") || strings.Contains(string(response), "metal can") {
 		t.Fatalf("another user's request ID: %d %s", status, response)
 	}
 	if offer := stranger.offer(); !offer.CanRoll || offer.Roll != nil || stranger.die.rolls != 0 {
