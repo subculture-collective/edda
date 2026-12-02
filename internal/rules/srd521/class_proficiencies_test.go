@@ -235,7 +235,7 @@ func TestClassTraitsMatchCatalogue(t *testing.T) {
 		for _, skill := range traits.skills {
 			want = append(want, backgroundKey+"skills/"+skill)
 		}
-		if skills.Select != classSkillChoices || !slices.Equal(skills.OptionKeys, want) {
+		if skills.Select != traits.classSkillCount() || !slices.Equal(skills.OptionKeys, want) {
 			t.Errorf("%s skills: %d %v", class, skills.Select, skills.OptionKeys)
 		}
 		if traits.tools != nil && !slices.Contains(root.RequiredMechanics, backgroundKey+"tools/herbalism-kit") {

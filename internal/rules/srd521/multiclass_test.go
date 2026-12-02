@@ -22,6 +22,9 @@ func multiclassBuild(enter string, classes ...ClassLevel) Build {
 	if enter == "bard" {
 		b.Multiclass.Enter.Skill, b.Multiclass.Enter.Instrument = "perception", "lute"
 	}
+	if enter == "ranger" {
+		b.Multiclass.Enter.Skill = "perception"
+	}
 	return b
 }
 
@@ -79,6 +82,8 @@ func TestMulticlassEntry(t *testing.T) {
 		{"druid-cleric", "cleric", "roll", ClassLevel{"druid", 2}, 17, 0, 3, map[int]int{8: 3}, []int{3}, []int{4, 2}, "light-armor, medium-armor, shields"},
 		{"fighter-bard", "bard", "fixed", ClassLevel{"fighter", 2}, 20, 0, 7, map[int]int{10: 2, 8: 1}, nil, []int{2}, "light-armor, perception skill, lute"},
 		{"fighter-sorcerer", "sorcerer", "fixed", ClassLevel{"fighter", 4}, 36, 0, 6, map[int]int{10: 4, 6: 1}, nil, []int{2}, "none"},
+		{"fighter-ranger", "ranger", "fixed", ClassLevel{"fighter", 4}, 36, 0, 8, map[int]int{10: 5}, nil, []int{2}, "martial-weapons, perception skill, light-armor, medium-armor, shields"},
+		{"cleric-ranger", "ranger", "roll", ClassLevel{"cleric", 3}, 24, 4, 7, map[int]int{8: 3, 10: 1}, []int{4, 2}, []int{4, 3}, "martial-weapons, perception skill, light-armor, medium-armor, shields"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b := multiclassBuild(tc.enter, tc.first)
@@ -281,6 +286,12 @@ func TestMulticlassEntryRejections(t *testing.T) {
 		{"entered class already held", "fighter", ClassLevel{"fighter", 4}, nil, false},
 		{"bard skill already held", "bard", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.Skill = "athletics" }, false},
 		{"bard without instrument", "bard", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.Instrument = "" }, false},
+		{"ranger skill already held", "ranger", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.Skill = "athletics" }, false},
+		{"ranger skill off the list", "ranger", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.Skill = "arcana" }, false},
+		{"ranger without a skill", "ranger", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.Skill = "" }, false},
+		{"ranger instrument", "ranger", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.Instrument = "lute" }, false},
+		{"ranger DEX 12", "ranger", ClassLevel{"fighter", 4}, low("dexterity", 12), true},
+		{"ranger WIS 12", "ranger", ClassLevel{"fighter", 4}, low("wisdom", 12), true},
 		{"non-bard skill", "monk", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.Skill = "stealth" }, false},
 		{"not entitled", "monk", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Entitled = false }, false},
 		{"wrong profile", "monk", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Profile = "class-features-isolated-v1" }, false},

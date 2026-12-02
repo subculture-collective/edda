@@ -93,6 +93,10 @@ type CharacterSheet struct {
 	// Speed is the walking Speed in feet, set only by a build whose Speed Edda
 	// derives; without it an encounter uses 30 feet.
 	Speed *Value `json:"speed,omitempty"`
+	// ClimbSpeed and SwimSpeed are the isolated Ranger's Roving Speeds in feet,
+	// equal to its Speed; 0 without the feature.
+	ClimbSpeed int `json:"climb_speed,omitempty"`
+	SwimSpeed  int `json:"swim_speed,omitempty"`
 	// RageDamage is the isolated Barbarian's Rage Damage.
 	RageDamage int `json:"rage_damage,omitempty"`
 	// MonkLevel is the class level of the isolated Monk fixture.

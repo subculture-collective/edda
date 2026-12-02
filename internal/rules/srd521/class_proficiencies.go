@@ -26,8 +26,18 @@ const (
 // (PDF p. 28).
 var BarbarianClassSkills = classTraitTable["barbarian"].skills
 
-// classSkillChoices is the number of class skills every class here chooses.
+// classSkillChoices is the number of class skills most classes here choose; the
+// Ranger chooses three (PDF p. 57).
 const classSkillChoices = 2
+
+// classSkillCount is how many class skills a first-class character of the class
+// chooses.
+func (t classTraits) classSkillCount() int {
+	if t.skillChoices > 0 {
+		return t.skillChoices
+	}
+	return classSkillChoices
+}
 
 // classTraits are a class's first-class traits.
 type classTraits struct {
@@ -35,8 +45,10 @@ type classTraits struct {
 	saves, weapons, armor, tools []string
 	skills                       []string
 	toolChoice                   bool
-	order                        string
-	orders                       map[string]classOrder
+	// skillChoices is how many class skills the class chooses; 0 means 2.
+	skillChoices int
+	order        string
+	orders       map[string]classOrder
 }
 
 // classOrder is one Divine or Primal Order option: its proficiencies, or its
@@ -59,6 +71,8 @@ var classTraitTable = map[string]classTraits{
 	"druid": {hitDie: 8, saves: []string{"intelligence", "wisdom"}, weapons: []string{"simple"}, armor: []string{"light", "shields"}, tools: []string{"herbalism-kit"},
 		skills: []string{"animal-handling", "arcana", "insight", "medicine", "nature", "perception", "religion", "survival"}, order: "druid/primal-order",
 		orders: map[string]classOrder{"warden": {weapons: []string{"martial"}, armor: []string{"medium"}}, "magician": {extraCantrips: 1, wisdomOnSkills: []string{"arcana", "nature"}}}},
+	"ranger": {hitDie: 10, saves: []string{"strength", "dexterity"}, weapons: []string{"simple", "martial"}, armor: []string{"light", "medium", "shields"},
+		skills: []string{"animal-handling", "athletics", "insight", "investigation", "nature", "perception", "stealth", "survival"}, skillChoices: 3},
 	"monk": {hitDie: 8, saves: []string{"strength", "dexterity"}, weapons: []string{"simple", "martial-light"}, armor: []string{},
 		skills: []string{"acrobatics", "athletics", "history", "insight", "religion", "stealth"}, toolChoice: true},
 }
@@ -158,7 +172,7 @@ func PreviewBarbarianOrigin(o BarbarianOrigin) (*BarbarianProvenance, error) {
 func PreviewClassOrigin(o ClassOrigin) (*ClassProvenance, error) {
 	traits, ok := classTraitTable[o.Class]
 	if !ok {
-		return nil, fmt.Errorf("unsupported class: Barbarian, Cleric, Druid, Fighter or Monk only")
+		return nil, fmt.Errorf("unsupported class: Barbarian, Cleric, Druid, Fighter, Monk or Ranger only")
 	}
 	bg, ok := originBackgrounds[o.Background]
 	if o.Species != "human" || !ok {
@@ -167,8 +181,8 @@ func PreviewClassOrigin(o ClassOrigin) (*ClassProvenance, error) {
 	if len(o.SkilledFeat) != 0 && len(o.SkilledFeat) != 3 {
 		return nil, fmt.Errorf("the Skilled feat names exactly three skills")
 	}
-	if len(o.ClassSkills) != classSkillChoices {
-		return nil, fmt.Errorf("a %s chooses exactly %d class skills", featureClassLabels[o.Class], classSkillChoices)
+	if len(o.ClassSkills) != traits.classSkillCount() {
+		return nil, fmt.Errorf("a %s chooses exactly %d class skills", featureClassLabels[o.Class], traits.classSkillCount())
 	}
 	order, hasOrder := traits.orders[o.Order]
 	if (traits.order == "") != (o.Order == "") || (o.Order != "" && !hasOrder) {

@@ -7,7 +7,7 @@ the same fixtures are in [Barbarian Rage, rests and Indomitable
 Might](barbarian-rage-and-rest.md). This adds no class creation, advancement or
 production eligibility, and no other Barbarian or Monk feature. The same
 fixture also holds a Fighter, Bard, Cleric or Druid of any level; see [class
-resources](class-resources.md); a Wizard or Sorcerer is in [Wizard and Sorcerer](wizard-and-sorcerer.md).
+resources](class-resources.md); a Wizard or Sorcerer is in [Wizard and Sorcerer](wizard-and-sorcerer.md); a Ranger is in [Ranger](ranger.md).
 
 ## Entry and authority
 

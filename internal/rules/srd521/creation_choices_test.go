@@ -78,7 +78,7 @@ func TestStartingEquipmentMatchesCatalogue(t *testing.T) {
 // prerequisite.
 func TestSubclassFeaturesMatchCatalogueLevels(t *testing.T) {
 	for _, subclass := range subclasses {
-		records := catalogueRecords(t, "character-"+map[string]string{"barbarian": "berserker", "bard": "college-of-lore", "cleric": "life-domain", "druid": "circle-of-the-land", "monk": "open-hand", "sorcerer": "draconic", "wizard": "evoker"}[subclass.Class]+".json")
+		records := catalogueRecords(t, "character-"+map[string]string{"barbarian": "berserker", "bard": "college-of-lore", "cleric": "life-domain", "druid": "circle-of-the-land", "monk": "open-hand", "sorcerer": "draconic", "wizard": "evoker", "ranger": "hunter"}[subclass.Class]+".json")
 		if _, ok := records[subclass.SourceID()]; !ok {
 			t.Fatalf("no catalogue subclass %s", subclass.SourceID())
 		}
