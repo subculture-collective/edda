@@ -10,7 +10,11 @@ spells: Acid Splash, Blight, Blur, Burning Hands, Cone of Cold, Fire Bolt,
 Fireball, Fog Cloud, Freedom of Movement, Hold Person, Ice Storm, Insect Plague,
 Lesser Restoration, Lightning Bolt, Misty Step, Ray of Frost, Ray of Sickness,
 Shocking Grasp, Sleep, Sleet Storm, Stinking Cloud and Web. It is a
-test fixture: it grants no production class, level or spell eligibility. An
+test fixture: it grants no production class, level or spell eligibility.
+The class feature Sorcerer, Wizard and [Paladin](paladin-features.md#spellcasting-855)
+cast cohort spells through the same path with their own entitlement and slots;
+the Paladin also casts Divine Smite and Divine Favor, which no other class can
+prepare. An
 entitled test Ranger casts the [Ranger spells](#ranger-spells) below and any cohort
 spell on the Ranger list. The
 older level 1 [Cure Wounds fixture](spell-actions.md) is unchanged. The
@@ -81,8 +85,9 @@ cast:
 
 In the two-actor encounter only Sacred Flame (against the other creature),
 Mass Healing Word (self), Cure Wounds (self, or the other creature within 5
-feet of the encounter's current distance) and the Circle spells below can be
-cast. Effects cast earlier still apply there. The Ranger's Poison Spray, Hunter's Mark,
+feet of the encounter's current distance), the Circle spells below and the
+Paladin's Divine Smite (the creature the Paladin just hit) and Divine Favor can
+be cast. Effects cast earlier still apply there. The Ranger's Poison Spray, Hunter's Mark,
 Entangle, Spike Growth and Animal Friendship can be cast in an encounter; its other
 spells are outside encounters only.
 

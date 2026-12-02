@@ -94,12 +94,12 @@ An isolated multiclass fixture (`srd521.multiclass`, profile
 one new class it may enter. Entering it is the same `advance-level`
 transaction: the later class's level 1, at the next character level's XP. The
 supported classes are the Fighter, Barbarian, Bard, Cleric, Druid, Monk,
-Sorcerer and Wizard; the Paladin, Ranger, Rogue and Warlock fail closed. The
+Paladin, Ranger, Sorcerer and Wizard; the Rogue and Warlock fail closed. The
 Wizard enters as levels, slots and its own Prepared Spells count only: the
 fixture has no spellbook and does not cast (#2005).
 
 - **Prerequisites** (PDF p. 24): a score of 13 in the primary ability of every
-  current class and of the new one: Strength for the Barbarian, Charisma for the
+  current class and of the new one: Strength for the Barbarian, Strength and Charisma together for the Paladin, Charisma for the
   Bard and Sorcerer, Wisdom for the Cleric and Druid, Strength or Dexterity for
   the Fighter, Dexterity and Wisdom for the Monk, Intelligence for the Wizard. The values come from the #320
   catalogue. The preview names the failed prerequisite. A single-class
@@ -107,14 +107,16 @@ fixture has no spellbook and does not cast (#2005).
 - **Level and Hit Points**: XP, Proficiency Bonus and the next threshold follow
   the total character level; features follow each class's own level. The new
   class adds its own Hit Die and either its fixed value or a roll, plus
-  Constitution (d12 or 7 Barbarian, d10 or 6 Fighter, d8 or 5 Bard, Cleric,
+  Constitution (d12 or 7 Barbarian, d10 or 6 Fighter, Paladin and Ranger, d8 or 5 Bard, Cleric,
   Druid and Monk, d6 or 4 Sorcerer and Wizard). Hit Dice are listed by die.
 - **Reduced traits** (PDF p. 25): no saving throws, skills, Simple weapons, tools
   or starting equipment from the later class. It gains only its multiclass
   proficiencies: Barbarian Martial weapons and Shields; Bard Light armor, one
   skill and one Musical Instrument, both named by the fixture; Cleric Light and
   Medium armor and Shields; Druid Light armor and Shields; Fighter Light and
-  Medium armor, Shields and Martial weapons; Monk, Sorcerer and Wizard none.
+  Medium armor, Shields and Martial weapons; Paladin Martial weapons, Light and
+  Medium armor and Shields (never Heavy armor or Simple weapons); Monk, Sorcerer
+  and Wizard none.
 - **Nonstacking features**: Extra Attack and Unarmored Defense are listed once.
   A Barbarian and Monk fixture must choose one Unarmored Defense formula, which
   the derived Armor Class uses.
@@ -123,7 +125,7 @@ fixture has no spellbook and does not cast (#2005).
   levels and half the Paladin and Ranger levels (rounded up) give the caster
   level on the Multiclass Spellcaster table. Warlock levels add nothing. Each
   class prepares from its own table at its own level, never from the combined
-  slots; Edda has the Sorcerer, Ranger and Wizard Prepared Spells columns.
+  slots; Edda has the Sorcerer, Ranger, Paladin and Wizard Prepared Spells columns.
 
 The fixture lists features, proficiencies, slots and preparation only. None is
 playable, slots cannot be spent, Hit Dice cannot be spent on a Short Rest, and

@@ -62,6 +62,15 @@ func TestIntegrationPaladinCastsThroughTheCohortPath(t *testing.T) {
 		t.Fatalf("ritual: %+v", ritual)
 	}
 	f.refused(game.ActionIntent{Kind: srd521.SpellCast, EntryID: srd521.DetectMagicID + ":" + srd521.CohortRitual, SlotLevel: 1}, "spends no slot")
+
+	// #906: with a class slot it is an ordinary Magic action cast. An unprepared
+	// Ritual and a spell without the Ritual tag cannot be cast as a Ritual.
+	slotted := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.cast(srd521.DetectMagicID, 1), f.actor)))
+	if slotted.SlotLevel != 1 || slotted.TimeAfter != slotted.TimeBefore || !slices.Equal(f.ledger().SlotsSpent, []int{2}) {
+		t.Fatalf("class slot cast: %+v ledger %+v", slotted, f.ledger())
+	}
+	f.refused(game.ActionIntent{Kind: srd521.SpellCast, EntryID: srd521.CureWoundsSpell + ":" + srd521.CohortRitual}, "")
+	f.refused(game.ActionIntent{Kind: srd521.SpellCast, EntryID: srd521.DetectPoisonSpell + ":" + srd521.CohortRitual}, "not available")
 }
 
 func TestIntegrationPaladinCannotCastWithoutTheEntitlement(t *testing.T) {

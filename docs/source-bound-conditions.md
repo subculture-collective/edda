@@ -109,13 +109,23 @@ too.
 
 Lay On Hands is listed for Poisoned and removes every Poisoned instance on its
 target (the Paladin pays the 5 pool points). Restoring Touch is listed for
-Blinded and Deafened (#963, #964) and, like Lesser Restoration, ends exactly one
-named instance: a foreign or missing instance, no instance, two conditions, any
-other condition and a source that is not listed are refused. Another source's
-Blinded or Deafened stays, so sight and hearing come back only when the last
-contribution ends. The caller owns the target, the action and the payment; the
-Restoring Touch feature itself (#874) is not implemented, and its other four
-conditions are not admitted yet.
+Blinded, Charmed, Deafened, Frightened, Paralyzed and Stunned (#963, #964, #874)
+and, like Lesser Restoration, ends exactly one named instance per event: a
+foreign or missing instance, no instance, two conditions, any other condition
+(Restrained, Poisoned) and a source that is not listed are refused. Another
+source's Blinded or Deafened stays, so sight and hearing come back only when the
+last contribution ends. The caller owns the target, the action and the payment:
+the [Paladin's Lay On Hands](paladin-features.md#restoring-touch-874) chains one
+event per named instance, 5 pool points each, in one receipt.
+
+## Aura of Courage
+
+A Paladin of level 10 or more is immune to Frightened inside its aura, and a
+Frightened instance already held has no effect there. The instance is kept, not
+ended, so it applies again from its own source when the Paladin leaves the aura
+or the aura goes inactive. `srd521.SuppressFrightened` gives that view, and
+`engine.ApplyConditionInstance` refuses a new Frightened instance. See [Aura of
+Courage](paladin-features.md#aura-of-courage-872).
 
 ## Sleep
 
