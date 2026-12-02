@@ -106,6 +106,9 @@ const (
 	// EncounterDamageChoice settles the player's Savage Attacker window
 	// (savage.go). It takes nothing from the turn.
 	EncounterDamageChoice = srd521.DamageChoice
+	// EncounterRollChoice settles the player's failed roll window
+	// (roll_window.go). It takes nothing from the turn.
+	EncounterRollChoice = srd521.RollChoice
 	// EncounterCommandUndead commands the player's Animate Dead creatures, a
 	// Bonus Action (allies.go).
 	EncounterCommandUndead = "combat-command-undead"
@@ -167,6 +170,9 @@ type EncounterActor struct {
 	// Savage is the player's open Savage Attacker choice (savage.go): a hit's
 	// two damage rolls wait for the player, and no damage has applied yet.
 	Savage *SavageWindow `json:"savage,omitempty"`
+	// Roll is the player's open choice on its own failed roll (roll_window.go):
+	// the miss or failure has no effect until the player chooses.
+	Roll *RollWindow `json:"roll,omitempty"`
 	// Dodging is set by the Dodge action until the start of the actor's next
 	// turn. Dodge reads it with the actor's current conditions and Speed.
 	Dodging bool `json:"dodging,omitempty"`
@@ -478,6 +484,10 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 	if w := e.Active().Savage; w != nil && kind != EncounterDamageChoice {
 		return fmt.Errorf("%s", SavageWaitingReason)
 	}
+	// So does a failed roll's choice: its outcome has not applied yet.
+	if w := e.Active().Roll; w != nil && kind != EncounterRollChoice {
+		return fmt.Errorf("%s", RollWaitingReason)
+	}
 	// Anything but a Bonus Action spell closes a smite window: the smite must
 	// follow its hit immediately. Another Bonus Action spends the Bonus Action
 	// the smite needs, so it cannot make a late smite possible.
@@ -645,17 +655,21 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		if e.Active().Savage == nil {
 			return fmt.Errorf("No Savage Attacker choice is open.")
 		}
+	case EncounterRollChoice:
+		if e.Active().Roll == nil {
+			return fmt.Errorf("No failed roll waits for your choice.")
+		}
 	default:
 		return fmt.Errorf("unsupported encounter action")
 	}
-	if kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != EncounterNimbusFree && kind != EncounterPresenceFree && kind != srd521.WildResurgenceUse && kind != EncounterDamageChoice {
+	if kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != EncounterNimbusFree && kind != EncounterPresenceFree && kind != srd521.WildResurgenceUse && kind != EncounterDamageChoice && kind != EncounterRollChoice {
 		e.Budget.Acted = true
 	}
 	// Spends that take no action leave Blink Steps' window and Merge with
 	// Shadows alone: the end of the turn, a free ending, a window's answer and
 	// the activation itself. Blink Steps may only follow the Attack or Magic
 	// action just taken, so any other action, a move included, closes it.
-	free := kind == EncounterEndTurn || kind == EncounterDamageChoice || kind == EncounterSuperior || kind == EncounterEndPalm || kind == EncounterWingsFree || kind == EncounterNimbusFree || kind == EncounterPresenceFree || kind == srd521.WildResurgenceUse
+	free := kind == EncounterEndTurn || kind == EncounterDamageChoice || kind == EncounterRollChoice || kind == EncounterSuperior || kind == EncounterEndPalm || kind == EncounterWingsFree || kind == EncounterNimbusFree || kind == EncounterPresenceFree || kind == srd521.WildResurgenceUse
 	if !free && kind != EncounterBlinkSteps {
 		e.Budget.BlinkWindow = e.Active().Player && (kind == srd521.MartialAttack || kind == EncounterUnarmed || kind == EncounterWildShapeAttack || kind == srd521.SpellCast)
 	}

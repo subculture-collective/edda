@@ -56,12 +56,7 @@ transaction, and a retry with the same action ID returns the saved receipt.
 
 ## Not covered
 
-- **Tactical Mind (#738)** and **Peerless Skill (#525)** act on a failed ability
-  check (Peerless Skill also on an attack roll). The only ability check with a
-  known outcome is the Fighter 2 Easy Athletics fixture, which keeps its own
-  Tactical Mind window; Edda's attack resolves in one step. Neither uses this
-  window yet.
-- A Bardic Inspiration die on an ability check or attack roll, for the same
-  reason.
+- A failed ability check or missed attack roll has its own
+  [failed roll window](failed-roll-window.md).
 - Disciplined Survivor and Stroke of Luck stay standing choices made before the
   roll.

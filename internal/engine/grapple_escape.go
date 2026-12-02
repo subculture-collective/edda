@@ -13,7 +13,9 @@ type EscapeReceipt struct {
 	Grapple      string              `json:"grapple"`
 	Check        srd521.CheckReceipt `json:"check"`
 	Escaped      bool                `json:"escaped"`
-	SourceIDs    []string            `json:"source_ids"`
+	// RollChoice is the feature the player chose on the failed check.
+	RollChoice *srd521.RollChoiceReceipt `json:"roll_choice,omitempty"`
+	SourceIDs  []string                  `json:"source_ids"`
 }
 
 // escapeSkills maps the two checks an escape allows to their abilities.
@@ -34,18 +36,10 @@ func resolveEscape(encounter *combat.Encounter, sheet *srd521.CharacterSheet, sk
 		}
 		return &EscapeReceipt{RulesVersion: "srd-5.2.1", Grapple: freed.ID, Escaped: true, SourceIDs: []string{"srd-5.2.1:content/spells/freedom-of-movement", freed.Source}}, nil
 	}
-	grapple := encounter.Escapable()
-	ability, ok := escapeSkills[skill]
-	if grapple == nil || !ok {
+	grapple, dc, glossary, ok := escapeDifficulty(encounter, skill)
+	ability := escapeSkills[skill]
+	if !ok {
 		return nil, ErrActionRefresh
-	}
-	dc, glossary := grapple.EscapeDC, "grappled"
-	if srd521.EscapableSpellSource(grapple.Source) {
-		z := encounter.Zone
-		if skill != "athletics" || z == nil || grapple.ID != srd521.EscapableInstancePrefix(grapple.Source)+z.CastID || z.DC < 1 {
-			return nil, ErrActionRefresh
-		}
-		dc, glossary = z.DC, "restrained"
 	}
 	actor := encounter.Active()
 	conditions := actor.Conditions.Clone()
@@ -64,4 +58,23 @@ func resolveEscape(encounter *combat.Encounter, sheet *srd521.CharacterSheet, sk
 		encounter.Escape(grapple.ID)
 	}
 	return r, nil
+}
+
+// escapeDifficulty is the player's first escapable grapple, its escape DC for
+// the named skill and its glossary entry. ok is false when the skill can't
+// escape it.
+func escapeDifficulty(encounter *combat.Encounter, skill string) (grapple *srd521.ConditionInstance, dc int, glossary string, ok bool) {
+	grapple = encounter.Escapable()
+	if _, known := escapeSkills[skill]; grapple == nil || !known {
+		return nil, 0, "", false
+	}
+	dc, glossary = grapple.EscapeDC, "grappled"
+	if srd521.EscapableSpellSource(grapple.Source) {
+		z := encounter.Zone
+		if skill != "athletics" || z == nil || grapple.ID != srd521.EscapableInstancePrefix(grapple.Source)+z.CastID || z.DC < 1 {
+			return nil, 0, "", false
+		}
+		dc, glossary = z.DC, "restrained"
+	}
+	return grapple, dc, glossary, true
 }

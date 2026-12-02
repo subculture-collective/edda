@@ -1,0 +1,172 @@
+package engine
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+// openCheckWindow holds the player's failed Hide or Escape check when a
+// feature can act on it. It reports whether the window opened; the failure
+// then has no effect until the player chooses.
+func openCheckWindow(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, encounter *combat.Encounter, action, grapple string, check srd521.CheckReceipt, now int) (bool, error) {
+	roll, ok := srd521.FailedCheckRoll(check)
+	if !ok || encounter == nil || encounter.Status != "active" || encounter.Active().ID != pc.ID {
+		return false, nil
+	}
+	facts, err := game.RollFacts(pc.Stats, now)
+	if err != nil {
+		return false, ErrActionRefresh
+	}
+	choices := srd521.RollOptions(sheet, roll, facts)
+	if choices == nil {
+		return false, nil
+	}
+	return encounter.OpenRoll(combat.RollWindow{Action: action, Options: choices, Check: &check, Grapple: grapple}), nil
+}
+
+// resolveRollChoice settles the player's failed roll window with the chosen
+// feature, saves what it spent, and then applies the roll's outcome: the rest
+// of the weapon attack, Hide's Invisible condition or the escape. It returns
+// the receipt, its tool and label, and the narration.
+func resolveRollChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, sheet *srd521.CharacterSheet, encounter *combat.Encounter, request PreparedAction, dice srd521.Dice) (any, string, string, string, error) {
+	if encounter == nil || sheet == nil {
+		return nil, "", "", "", ErrActionRefresh
+	}
+	window := encounter.RollWindowOpen()
+	if window == nil || request.TargetID != uuid.Nil {
+		return nil, "", "", "", ErrActionRefresh
+	}
+	facts, err := game.RollFacts(pc.Stats, prepared.Clock)
+	if err != nil || !slices.Contains(game.RollChoiceOptions(sheet, window, facts), request.Intent.EntryID) {
+		return nil, "", "", "", ErrActionRefresh
+	}
+	// The target number is read again on the server and never stored.
+	var target int
+	var weapon srd521.Weapon
+	var options srd521.WeaponOptions
+	var creature *game.MartialTarget
+	var grapple *srd521.ConditionInstance
+	var glossary string
+	switch window.Action {
+	case combat.RollWeaponAttack:
+		var known, ok bool
+		weapon, known = srd521.LookupWeapon(window.Weapon)
+		_, options, ok = srd521.ParseWeaponEntry(window.Entry)
+		creature = preparedTarget(prepared, window.TargetID)
+		if !known || !ok || creature == nil {
+			return nil, "", "", "", ErrActionRefresh
+		}
+		if window.Shillelagh {
+			weapon = srd521.ShillelaghAttack(weapon, pc.Level, options.Force)
+		}
+		if options.Pact != "" {
+			weapon.Damage.Type = options.Pact
+		}
+		if target, err = targetArmorClass(ctx, tx, campaignID, creature, prepared.Clock); err != nil {
+			return nil, "", "", "", err
+		}
+		target -= encounter.ArmorPenalty(creature.ID)
+	case combat.RollHide:
+		target = srd521.HideDC
+	case combat.RollEscape:
+		var ok bool
+		if grapple, target, glossary, ok = escapeDifficulty(encounter, window.Check.Skill); !ok || grapple.ID != window.Grapple {
+			return nil, "", "", "", ErrActionRefresh
+		}
+	default:
+		return nil, "", "", "", ErrActionRefresh
+	}
+	r, err := srd521.ResolveRollChoice(sheet, window.Roll(), target, request.Intent.EntryID, facts, dice)
+	if err != nil {
+		return nil, "", "", "", ErrActionRefresh
+	}
+	if err := spendRollChoice(ctx, tx, campaignID, pc.ID, r); err != nil {
+		return nil, "", "", "", err
+	}
+	encounter.CloseRoll()
+	note := r.Note()
+	switch window.Action {
+	case combat.RollWeaponAttack:
+		attack := window.Attack
+		attack.RollChoice = r
+		prepared.Weapon, prepared.Shillelagh, prepared.PoisonersKit, prepared.PactWeapon, prepared.MagicWeapon = window.Weapon, window.Shillelagh, window.PoisonersKit, window.PactWeapon, window.MagicWeapon
+		var text string
+		if r.Success {
+			modifier := srd521.WeaponDamageModifier(sheet, weapon, srd521.IncomingAttack{SpellAbility: window.SpellAbility, PactWeapon: window.PactWeapon, MagicWeapon: window.MagicWeapon}, options.Light || options.Nick)
+			if err := srd521.HitAfterRollChoice(attack, r, weapon, modifier, window.CriticalOnHit, dice); err != nil {
+				return nil, "", "", "", ErrActionRefresh
+			}
+			attack, text, err = holdOrFinishHit(ctx, tx, campaignID, pc, prepared, sheet, encounter, request, creature, weapon, options, window.Entry, window.Kind, attack, dice)
+		} else {
+			if r.NewDie != 0 {
+				attack.Die = r.NewDie
+			}
+			attack.Total = r.After
+			attack.SourceIDs = append(attack.SourceIDs, r.SourceIDs...)
+			// The miss stands, so it opens Studied Attacks now.
+			if srd521.StudiedAttacksOpens(sheet, attack.Outcome) {
+				encounter.StudyMiss(creature.ID)
+			}
+			attack, text, err = finishWeaponAttack(ctx, tx, campaignID, pc, prepared, sheet, encounter, request, creature, weapon, options, attack, dice)
+		}
+		if err != nil {
+			return nil, "", "", "", err
+		}
+		return attack, "srd_attack", strings.TrimSuffix(attack.Weapon, " (one hand)"), note + " " + text, nil
+	case combat.RollHide:
+		check := srd521.ApplyRollChoiceToCheck(*window.Check, r)
+		receipt := &HideReceipt{RulesVersion: "srd-5.2.1", Kind: "hide", Check: check, RollChoice: r, SourceIDs: []string{srd521.HideSource}}
+		if r.Success && srd521.HideSucceeds(check.Total) {
+			if !encounter.StartHide(check.Total) {
+				return nil, "", "", "", ErrActionRefresh
+			}
+			receipt.Hidden, receipt.DiscoveryDC = true, check.Total
+		}
+		return receipt, "srd_encounter", "Hide", note + " " + receipt.narrative(), nil
+	}
+	check := srd521.ApplyRollChoiceToCheck(*window.Check, r)
+	receipt := &EscapeReceipt{RulesVersion: "srd-5.2.1", Grapple: grapple.ID, Check: check, Escaped: r.Success, RollChoice: r, SourceIDs: []string{"srd-5.2.1:content/rules-glossary/" + glossary, grapple.Source}}
+	text := map[bool]string{false: "Escape attempt: you are still Grappled.", true: "Escape attempt: you escape the grapple."}[r.Success]
+	if strings.HasPrefix(grapple.ID, "web:") {
+		text = map[bool]string{false: "Escape attempt: you are still Restrained by the webs.", true: "Escape attempt: you break free of the webs."}[r.Success]
+	}
+	if r.Success {
+		encounter.Escape(grapple.ID)
+	}
+	return receipt, "srd_encounter", "Escape grapple", note + " " + text, nil
+}
+
+// spendRollChoice saves what the chosen feature spent.
+func spendRollChoice(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, r *srd521.RollChoiceReceipt) error {
+	if !r.Spent {
+		return nil
+	}
+	var update string
+	switch r.Choice {
+	case srd521.RollInspiration:
+		update = `stats-'` + srd521.HeldInspirationKey + `'`
+	case srd521.RollPeerless:
+		update = `jsonb_set(stats,'{srd521,features,inspiration_spent}',to_jsonb(COALESCE((stats#>>'{srd521,features,inspiration_spent}')::int,0)+1))`
+	case srd521.RollTactical:
+		update = `jsonb_set(stats,'{srd521,features,second_wind_spent}',to_jsonb(COALESCE((stats#>>'{srd521,features,second_wind_spent}')::int,0)+1))`
+	case srd521.RollFate:
+		update = `jsonb_set(stats,'{srd521,feat_selection,fate_spent}','true'::jsonb)`
+	case srd521.RollLuck:
+		update = `jsonb_set(stats,'{srd521,features,luck_spent}','1'::jsonb)`
+	case srd521.RollHeroic:
+		update = `stats||jsonb_build_object('srd521_heroic_inspiration',false)`
+	default:
+		return fmt.Errorf("unsupported roll choice")
+	}
+	_, err := tx.Exec(ctx, `UPDATE player_characters SET stats=`+update+`,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, actorID, campaignID)
+	return err
+}

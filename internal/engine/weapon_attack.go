@@ -120,11 +120,23 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	if active && weapon.Has("loading") && !extra {
 		encounter.Budget.LoadingFired = true
 	}
+	// A miss on the player's own turn waits when a feature can act on it
+	// (roll_choice.go); nothing that follows a miss happens yet.
+	var window *combat.RollWindow
+	if roll, ok := srd521.MissedAttackRoll(attack); own && ok {
+		rollFacts, err := game.RollFacts(pc.Stats, prepared.Clock)
+		if err != nil {
+			return nil, "", ErrActionRefresh
+		}
+		if choices := srd521.RollOptions(sheet, roll, rollFacts); choices != nil {
+			window = &combat.RollWindow{Action: combat.RollWeaponAttack, Options: choices, TargetID: target.ID, Entry: request.Intent.EntryID, Kind: request.Intent.Kind, Weapon: prepared.Weapon, Shillelagh: prepared.Shillelagh, PoisonersKit: prepared.PoisonersKit, MagicWeapon: facts.MagicWeapon, PactWeapon: facts.PactWeapon, SpellAbility: facts.SpellAbility, CriticalOnHit: facts.CriticalOnHit, Attack: attack}
+		}
+	}
 	if active {
 		// The roll spends an open Studied Attacks window on this creature; a
-		// miss opens a new one.
+		// miss opens a new one, once a waiting miss stands.
 		encounter.TakeStudied(target.ID)
-		if srd521.StudiedAttacksOpens(sheet, attack.Outcome) {
+		if window == nil && srd521.StudiedAttacksOpens(sheet, attack.Outcome) {
 			encounter.StudyMiss(target.ID)
 		}
 		// An Advantage rider that lasts for one attack roll is spent by it.
@@ -136,15 +148,25 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 			encounter.EndHide(srd521.HideEndAttack)
 		}
 	}
-	// Great Weapon Fighting counts 1s and 2s on the weapon's dice as 3s. Savage
-	// Attacker then rolls them again once per turn and holds the hit, with no
-	// damage, until the player chooses a roll.
+	if window != nil && encounter.OpenRoll(*window) {
+		return attack, fmt.Sprintf("%s attack against %s: miss (total %d). Choose a feature that acts on the miss, or accept it; nothing that follows the miss has happened yet.", weapon.Name, target.Name, attack.Total), nil
+	}
+	return holdOrFinishHit(ctx, tx, campaignID, pc, prepared, sheet, encounter, request, target, weapon, options, request.Intent.EntryID, request.Intent.Kind, attack, dice)
+}
+
+// holdOrFinishHit carries a rolled weapon attack on: Great Weapon Fighting
+// counts 1s and 2s on the weapon's dice as 3s, and Savage Attacker then rolls
+// them again once per turn and holds the hit, with no damage, until the player
+// chooses a roll. Otherwise the attack finishes. entry and kind are the weapon
+// attack's own.
+func holdOrFinishHit(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, sheet *srd521.CharacterSheet, encounter *combat.Encounter, request PreparedAction, target *game.MartialTarget, weapon srd521.Weapon, options srd521.WeaponOptions, entry, kind string, attack *srd521.AttackReceipt, dice srd521.Dice) (*srd521.AttackReceipt, string, error) {
+	own := encounter != nil && encounter.Status == "active" && encounter.Active().ID == pc.ID
 	srd521.ApplyGreatWeaponFighting(sheet, weapon, attack)
 	if own && srd521.SavageAttackerReason(sheet, attack, own, encounter.Budget.SavageUsed) == "" {
 		if err := srd521.OpenSavageAttacker(sheet, weapon, attack, dice); err != nil {
 			return nil, "", err
 		}
-		if encounter.OpenSavage(combat.SavageWindow{TargetID: target.ID, Entry: request.Intent.EntryID, Kind: request.Intent.Kind, Weapon: prepared.Weapon, Shillelagh: prepared.Shillelagh, PoisonersKit: prepared.PoisonersKit, Attack: attack}) {
+		if encounter.OpenSavage(combat.SavageWindow{TargetID: target.ID, Entry: entry, Kind: kind, Weapon: prepared.Weapon, Shillelagh: prepared.Shillelagh, PoisonersKit: prepared.PoisonersKit, Attack: attack}) {
 			rolls := attack.SavageAttacker.Rolls
 			return attack, fmt.Sprintf("%s attack against %s: %s (total %d). Savage Attacker: you rolled the weapon's damage dice twice, %s and %s. Choose which roll to use; no damage has applied yet.", weapon.Name, target.Name, attack.Outcome, attack.Total, joinFaces(rolls[0].Dice), joinFaces(rolls[1].Dice)), nil
 		}

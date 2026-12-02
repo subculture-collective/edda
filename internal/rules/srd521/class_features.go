@@ -271,6 +271,7 @@ func classCapabilities(class string, level int) []fixtureFeature {
 	case "fighter":
 		add(1, FeatureSecondWind, "Second Wind", secondWindSource)
 		add(2, ActionSurge, "Action Surge", actionSurgeSource)
+		add(2, FeatureTacticalMind, "Tactical Mind (a failed ability check you can see may add 1d10; Second Wind is spent only on a success)", tacticalMindSource)
 		add(5, FeatureExtraAttack, "Extra Attack", extraAttackFighterSrc)
 		add(5, FeatureTacticalShift, "Tactical Shift", tacticalShiftSource)
 		add(9, FeatureIndomitable, "Indomitable", indomitableSource)
@@ -535,6 +536,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureLoreProficiencies, "Bonus Proficiencies (College of Lore: three chosen skills)", loreProficienciesSource, true})
 		if level >= MagicalDiscoveriesLevel {
 			sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureMagicalDiscoveries, "Magical Discoveries (two always-prepared Cleric, Druid or Wizard spells; casting is not playable)", magicalDiscoveriesSource, false})
+		}
+		if level >= PeerlessSkillLevel {
+			sheet.Capabilities = append(sheet.Capabilities, Capability{FeaturePeerlessSkill, "Peerless Skill (College of Lore: a failed ability check or attack roll you can see may add your Bardic Inspiration die; the use is spent only on a success)", peerlessSkillSource, true})
 		}
 	}
 	if subclass, ok := classSubclass(b.Class); ok && f.Subclass == subclass.ID && (b.Class == "sorcerer" || b.Class == "wizard" || b.Class == "ranger" || b.Class == "druid" || b.Class == "rogue") {
