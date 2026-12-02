@@ -178,7 +178,7 @@ func ApplyConditionInstance(ctx context.Context, tx pgx.Tx, campaignID, creature
 	}
 	var immunities []string
 	if !player {
-		immunities = game.MartialTarget{Bandit: encounter.Bandit, Beast: encounter.Beast}.ConditionImmunities()
+		immunities = game.MartialTarget{Bandit: encounter.Bandit, Beast: encounter.Beast, Foe: encounter.Foe}.ConditionImmunities()
 	} else if srd521.FreedomBlocks(instance.Condition) && srd521.MagicalSource(instance.Source) {
 		// A spell or other magical effect can't paralyze or restrain a
 		// character under Freedom of Movement.

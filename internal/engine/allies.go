@@ -28,6 +28,9 @@ func creatureArmorClass(facts combat.FoeFacts) (int, error) {
 	case facts.Summon != nil:
 		m, err := facts.Summon.Record()
 		return m.AC, err
+	case facts.Foe != nil:
+		m, err := facts.Foe.Record()
+		return m.AC, err
 	}
 	return 10, nil
 }
@@ -42,7 +45,7 @@ func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *
 	targetFacts := encounter.AllyFacts(target)
 	if targetFacts == nil {
 		bandit, beast := encounter.FoeProfile(target)
-		targetFacts = &combat.FoeFacts{Bandit: bandit, Beast: beast}
+		targetFacts = &combat.FoeFacts{Bandit: bandit, Beast: beast, Foe: encounter.RosterOf(target)}
 	}
 	ac, err := creatureArmorClass(*targetFacts)
 	if err != nil {
@@ -57,6 +60,13 @@ func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *
 		attacks = attacks[:0]
 		for _, a := range actions {
 			attacks = append(attacks, a.ID)
+		}
+	}
+	// A roster foe strikes with its first melee attack, if it plays one.
+	if facts.Foe != nil {
+		attacks = attacks[:0]
+		if id := combat.MeleeAttack(facts.Foe); id != "" {
+			attacks = append(attacks, id)
 		}
 	}
 	if encounter.Slowed(attacker) && len(attacks) > 1 {
@@ -86,6 +96,8 @@ func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *
 			strength = srd521.BanditStrengthAttack(*facts.Bandit)
 		case facts.Beast != nil:
 			strength = srd521.BeastStrengthAttack(*facts.Beast, id)
+		case facts.Foe != nil:
+			strength = srd521.FoeStrengthAttack(*facts.Foe, id)
 		}
 		foeRollEffects(encounter, attacker, strength, &incoming)
 		var attack *srd521.AttackReceipt
@@ -97,6 +109,8 @@ func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *
 			attack, err = srd521.ResolveBanditAttackAgainst(*facts.Bandit, ac, incoming, dice)
 		case facts.Summon != nil:
 			attack, err = srd521.ResolveSummonAttack(*facts.Summon, ac, incoming, dice)
+		case facts.Foe != nil:
+			attack, err = srd521.ResolveFoeAttack(*facts.Foe, id, ac, 5, incoming, dice)
 		case facts.Beast != nil:
 			attack, err = srd521.ResolveBeastAttack(*facts.Beast, srd521.BeastAttack{ActionID: id, ArmorClass: ac, Advantage: incoming.Advantage, Disadvantage: incoming.Disadvantage, TargetProne: t.Prone, CriticalOnHit: incoming.CriticalOnHit, AttackerBane: incoming.AttackerBane, Sundering: incoming.Sundering}, dice)
 		default:
@@ -178,7 +192,7 @@ func foeAttacksAlly(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encoun
 	if err := encounter.Spend(foe.ID, srd521.MartialAttack); err != nil {
 		return nil, false, err
 	}
-	facts := combat.FoeFacts{Space: encounter.Space, Bandit: encounter.Bandit, Beast: encounter.Beast}
+	facts := combat.FoeFacts{Space: encounter.Space, Bandit: encounter.Bandit, Beast: encounter.Beast, Foe: encounter.Foe}
 	receipts, err := npcStrike(ctx, tx, campaignID, encounter, foe.ID, facts, ally.ID, dice)
 	return receipts, true, err
 }

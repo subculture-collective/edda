@@ -663,7 +663,7 @@ func confirmDivineSmite(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, ta
 	if window == nil || window.TargetID != target.ID || !srd521.SmiteTriggerKind(window.Kind) {
 		return ErrActionRefresh
 	}
-	creatureType := game.MartialTarget{Bandit: encounter.Bandit, Beast: encounter.Beast}.CreatureType()
+	creatureType := game.MartialTarget{Bandit: encounter.Bandit, Beast: encounter.Beast, Foe: encounter.Foe}.CreatureType()
 	smite, err := srd521.ResolveDivineSmite(r.SlotLevel, creatureType, dice)
 	if err != nil {
 		return ErrActionRefresh

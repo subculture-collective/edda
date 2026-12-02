@@ -46,6 +46,9 @@ type ReactionTrigger struct {
 	// Shield is set instead when the hit waits for the caster's Shield
 	// decision. TargetID is then the attacker.
 	Shield *ShieldTrigger `json:"shield,omitempty"`
+	// FoeSpell is set instead when a roster foe's spell waits for the
+	// player's Counterspell decision. TargetID is then the caster.
+	FoeSpell *FoeSpellTrigger `json:"foe_spell,omitempty"`
 	// Damaged is set instead when a foe's hit has damaged the player, who may
 	// answer it with a Reaction. TargetID is then the attacker.
 	Damaged *DamagedTrigger `json:"damaged,omitempty"`
@@ -168,7 +171,7 @@ func (e *Encounter) SpendRebuke() error {
 // or a damaging hit Berserker Retaliation answers.
 // The shared engine validates equipment, current scene and target as well.
 func (e *Encounter) SpendReaction() error {
-	if e.Status != "active" || e.Active().Player || e.Reaction == nil || !e.Reaction.Available || e.Reaction.Pending == nil || e.Reaction.Pending.Deflect != nil || e.Reaction.Pending.CuttingWords != nil || e.Reaction.Pending.Shield != nil || e.Space == nil {
+	if e.Status != "active" || e.Active().Player || e.Reaction == nil || !e.Reaction.Available || e.Reaction.Pending == nil || e.Reaction.Pending.Deflect != nil || e.Reaction.Pending.CuttingWords != nil || e.Reaction.Pending.Shield != nil || e.Reaction.Pending.FoeSpell != nil || e.Space == nil {
 		return fmt.Errorf("No eligible reaction is pending.")
 	}
 	if d := e.Reaction.Pending.Damaged; d != nil && !d.Retaliate {

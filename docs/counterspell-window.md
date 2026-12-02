@@ -97,10 +97,10 @@ concentration spell can be suspended here.
 
 ## Not covered
 
-- The player's own Counterspell against a creature that casts (#1277, #1278).
-  No foe stat block in Edda casts a spell (the Bandit, Wolf and Brown Bear do
-  not), so the trigger has nothing to wait on. A trusted ruling that makes a
-  foe cast would need a foe casting model first, not only this window.
+- The player's own Counterspell against a creature that casts is in
+  [the foe roster](foe-roster.md#the-priest-acolytes-healing-word-and-counterspell):
+  a Priest Acolyte's Healing Word (#1277, #1278). It uses the encounter's
+  reaction window, not this pending-attempt fixture.
 - A reactor's Counterspell against any cast but the Cure Wounds self cast: the
   window holds one fixed attempt, with no way to resume an arbitrary spell.
 

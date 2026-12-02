@@ -1,0 +1,164 @@
+package game
+
+import (
+	"encoding/json"
+	"fmt"
+	"slices"
+
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+)
+
+// Roster foes in encounter previews (docs/foe-roster.md).
+
+// foeStartOptions describes a roster foe joining an encounter: its record's
+// public numbers, its approach and each attack it plays.
+func foeStartOptions(target MartialTarget, m srd521.Monster) []string {
+	options := []string{fmt.Sprintf("%s: %s AC %d; initiative %+d; speed %d feet; it picks its attack by distance on its turn.", target.Name, m.Name, m.AC, m.Initiative.Modifier, m.Speeds["walk"])}
+	reach, _ := target.Foe.FoeReach()
+	if note := beyondRangeNote(target.Name, target.Space, reach, "range", m.Speeds["walk"]); note != "" {
+		options = append(options, note)
+	}
+	for _, id := range target.Foe.Attacks() {
+		if _, a, err := target.Foe.FoeAttack(id); err == nil {
+			options = append(options, a.Text)
+		}
+	}
+	if target.Foe.Slug == srd521.FoePriestAcolyte {
+		options = append(options, "Divine Aid (1/Day): once it is missing Hit Points, it casts Healing Word on itself as a Bonus Action at the start of its turn. You may answer the casting with Counterspell.")
+	}
+	return options
+}
+
+// foeTurnPreview previews the focus roster foe's next turn on a copy: it may
+// walk, then picks its attack.
+func foeTurnPreview(pc domain.PlayerCharacter, encounter *combat.Encounter) ([]string, error) {
+	turn := npcTurn(encounter)
+	m, err := turn.Foe.Record()
+	if err != nil {
+		return nil, err
+	}
+	closed, id, err := turn.FoeTurn()
+	if err != nil {
+		return nil, err
+	}
+	distance := *turn.Space.DistanceFeet
+	options := []string{}
+	if closed > 0 {
+		options = append(options, fmt.Sprintf("The %s first moves %d feet toward %s, ending %d feet away.", m.Name, closed, pc.Name, distance))
+	}
+	if id == "" {
+		return append(options, fmt.Sprintf("End turn: at %d feet the %s has no attack it makes without a ruling; it does not attack.", distance, m.Name)), nil
+	}
+	_, a, err := turn.Foe.FoeAttack(id)
+	if err != nil {
+		return nil, err
+	}
+	return append(options, fmt.Sprintf("End turn resolves one %s %s", m.Name, a.Text)), nil
+}
+
+// CounterspellSlot is the lowest slot level at which the caster could cast
+// Counterspell now, or 0 with the reason it can't.
+func CounterspellSlot(stats []byte, sheet *srd521.CharacterSheet, slot int) (int, string) {
+	return reactionSpellSlot(stats, sheet, srd521.CounterspellSpell, slot)
+}
+
+// CounterspellWindowReason refuses Counterspell outside the reaction window a
+// foe's spell opens.
+const CounterspellWindowReason = "Counterspell is a Reaction to a creature you see casting a spell within 60 feet: cast it from the reaction window while the spell waits."
+
+// applyCounterspell previews the caster's decision on a foe's spell waiting
+// for it: cast Counterspell with a slot, or decline. Nothing is rolled or
+// spent by the preview, and the foe's save modifier is not shown.
+func applyCounterspell(pc domain.PlayerCharacter, result *StoredAction, encounter *combat.Encounter, intent ActionIntent) {
+	p := result.Preview
+	refuse := func(reason string) { p.Available, p.Reason = false, reason }
+	trigger := encounter.Reaction.Pending
+	if intent.Kind != combat.EncounterCounterspell && intent.Kind != combat.EncounterDecline {
+		refuse("Choose or decline the pending reaction before continuing.")
+		return
+	}
+	if intent.Ability != "" || intent.Skill != "" || intent.EntryID != "" || (intent.Kind == combat.EncounterDecline && intent.SlotLevel != 0) || encounter.Active().Player || encounter.Active().ID != trigger.TargetID {
+		refuse("This reaction trigger is unavailable.")
+		return
+	}
+	p.Modifier = nil
+	p.Targets = []ActionTarget{}
+	p.Costs = []ActionCost{}
+	p.CostStatus = "encounter"
+	p.SourceIDs = []string{srd521.SourceID(srd521.CounterspellSpell), srd521.SourceID(srd521.HealingWordSpell), "srd-5.2.1:content/combat/reactions"}
+	waiting := encounter.Active().Name + " is casting Healing Word on itself, which is waiting."
+	if intent.Kind == combat.EncounterDecline {
+		p.Options = []string{waiting + " Declining spends no Reaction or spell slot; the spell takes effect and the creature's turn goes on."}
+		return
+	}
+	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	if err != nil || sheet.Spellcasting == nil {
+		refuse("Action previews are unavailable for this character build.")
+		return
+	}
+	if intent.SlotLevel < 1 {
+		refuse("Choose the spell slot for Counterspell.")
+		return
+	}
+	if _, reason := CounterspellSlot(pc.Stats, sheet, intent.SlotLevel); reason != "" {
+		refuse(reason)
+		return
+	}
+	if !encounter.Space.SeenWithin(srd521.CounterspellRangeFeet) || encounter.Unseen(encounter.Active().ID) {
+		refuse("You must see the caster within 60 feet.")
+		return
+	}
+	copy := *encounter
+	state := *encounter.Reaction
+	copy.Reaction = &state
+	if err := copy.SpendCounterspell(); err != nil {
+		refuse(err.Error())
+		return
+	}
+	dc := 8 + sheet.Proficiency.Value + sheet.Spellcasting.Modifier.Value
+	p.Costs = []ActionCost{{ResourceID: "reaction", Amount: 1}, {ResourceID: fmt.Sprintf("spell-slot-%d", intent.SlotLevel), Amount: 1}}
+	p.Options = []string{fmt.Sprintf("%s Counterspell (level %d slot, Reaction): it makes a Constitution saving throw against your spell save DC %d. On a failure the spell dissipates with no effect and its Bonus Action is wasted; on a success it takes effect. Your Reaction and slot are spent either way.", waiting, intent.SlotLevel, dc)}
+}
+
+// RosterBlock is the pinned stat block of a creature whose
+// npcs.properties.srd521_target names a roster foe, or nil for any other
+// creature. A roster ruling whose record no longer matches is an error.
+func RosterBlock(target []byte) (*srd521.Monster, error) {
+	var ruling struct {
+		Profile string               `json:"profile"`
+		Foe     *srd521.FoeStatBlock `json:"foe"`
+	}
+	if len(target) == 0 || json.Unmarshal(target, &ruling) != nil || ruling.Profile != srd521.FoeProfile {
+		return nil, nil
+	}
+	if ruling.Foe == nil {
+		return nil, fmt.Errorf("the roster foe names no stat block")
+	}
+	m, err := ruling.Foe.Record()
+	if err != nil {
+		return nil, err
+	}
+	return &m, nil
+}
+
+// withStatBlock lets a roster foe's pinned stat block answer what its spell
+// defense ruling states: its Armor Class, saving throws, creature type and
+// Exhaustion immunity. The record is authoritative, so it replaces the
+// ruling's values. A creature that is not a roster foe keeps its ruling.
+func withStatBlock(d *SpellDefense, target []byte) error {
+	block, err := RosterBlock(target)
+	if err != nil || block == nil {
+		return err
+	}
+	kind := srd521.CreatureTypeOf(block.Type)
+	humanoid, beast, construct := kind == "humanoid", kind == "beast", kind == "construct"
+	strength, charisma := block.Abilities["str"].Save, block.Abilities["cha"].Save
+	d.ArmorClass, d.Constitution, d.Wisdom = block.AC, block.Abilities["con"].Save, block.Abilities["wis"].Save
+	d.Strength, d.Charisma = &strength, &charisma
+	d.Humanoid, d.Beast, d.Construct = &humanoid, &beast, &construct
+	d.Plant = kind == "plant"
+	d.ExhaustionImmune = slices.Contains(block.ConditionImmunities, "exhaustion")
+	return nil
+}

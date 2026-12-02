@@ -127,7 +127,7 @@ func resolveRedirect(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, sheet
 	if srd521.RedirectReason(sheet, encounter.FoeDistance()) != "" || !encounter.PlayerSeesFoe() {
 		return "", ErrActionRefresh
 	}
-	saves, err := game.MartialTarget{Bandit: encounter.Bandit, Beast: encounter.Beast}.PhysicalSaves()
+	saves, err := game.MartialTarget{Bandit: encounter.Bandit, Beast: encounter.Beast, Foe: encounter.Foe}.PhysicalSaves()
 	if err != nil {
 		return "", ErrActionRefresh
 	}

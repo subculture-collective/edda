@@ -21,7 +21,15 @@ const (
 // window, by the Sorcerer and the Wizard.
 var reactionSpells = []CohortSpell{
 	{ID: ShieldSpell, Label: "Shield", Level: 1, Casting: CastingReaction, Somatic: true},
+	{ID: CounterspellSpell, Label: "Counterspell", Level: 3, Casting: CastingReaction, RangeFeet: CounterspellRangeFeet, Somatic: true, NoVerbal: true},
 }
+
+// CounterspellSpell (PDF p. 120) is a level 3 Abjuration Reaction, Somatic
+// only, taken when the caster sees a creature within 60 feet casting a spell
+// with Verbal, Somatic or Material components. Edda offers it in the
+// encounter's reaction window a roster foe's spell opens
+// (docs/foe-roster.md).
+const CounterspellSpell = "counterspell"
 
 // ShieldReceipt is the public account of Shield's effect on the hit that
 // triggered it.

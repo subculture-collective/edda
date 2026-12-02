@@ -1,0 +1,365 @@
+package srd521
+
+import (
+	"bytes"
+	"crypto/sha256"
+	_ "embed"
+	"encoding/json"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+)
+
+// The foe roster (docs/foe-roster.md; SRD 5.2.1 PDF pp. 304, 316 and
+// 325-326; adapted, see Attribution): the pinned stat blocks an encounter can
+// field besides the Bandit and the Wolf and Brown Bear. Each record is checked
+// against its printed numbers, so a drifted record fails closed before any
+// roll. Every mechanic a record prints is either played here or listed as
+// retained and never run.
+//
+//   - Skeleton (Undead): Shortsword and Shortbow.
+//   - Lemure (Fiend): Vile Slime. Hellish Restoration only acts in the Nine
+//     Hells, so it is retained.
+//   - Priest Acolyte (Humanoid): Radiant Flame, and Divine Aid's Healing Word
+//     on itself, which a player's Counterspell can interrupt. Its Mace (two
+//     damage types), Spellcasting (Light, Thaumaturgy) and Divine Aid's Bless
+//     and Sanctuary are retained.
+
+//go:embed testdata/monsters_166.json
+var monsters166JSON []byte
+
+//go:embed testdata/monsters_170.json
+var monsters170JSON []byte
+
+// Roster slugs.
+const (
+	FoeSkeleton      = "skeleton"
+	FoeLemure        = "lemure"
+	FoePriestAcolyte = "priest-acolyte"
+)
+
+// FoeProfile is the npcs.properties.srd521_target profile of a roster foe.
+const FoeProfile = "stat-block-v1"
+
+// FoeStatBlock is a roster foe's pinned record: its slug and the content
+// revision the ruling was made against. It carries no HP or tactics.
+type FoeStatBlock struct {
+	Slug    string `json:"slug"`
+	Version string `json:"version"`
+}
+
+// FoeRosterSlugs lists the roster.
+func FoeRosterSlugs() []string { return []string{FoeSkeleton, FoeLemure, FoePriestAcolyte} }
+
+// foeImplemented are the mechanic keys each roster profile plays or retains.
+var foeImplemented = map[string][]string{
+	FoeLemure: {"monster/stat-block", "defense/damage-resistance", "defense/damage-immunity", "defense/condition-immunity", "sense/darkvision", "sense/darkvision-unimpeded-by-magical-darkness",
+		"action/melee-attack", "effect/poison-damage",
+		// Hellish Restoration, retained.
+		"trait/hellish-restoration", "effect/revive", "effect/revival-delay", "requirement/not-killed-under-bless", "requirement/remains-not-sprinkled-with-holy-water", "spell/bless"},
+	FoePriestAcolyte: {"monster/stat-block", "monster/skills", "action/ranged-attack", "effect/radiant-damage", "action/bonus-action", "action/special", "limit/per-day", "spell/healing-word",
+		// The Mace, Spellcasting and Divine Aid's other spells, retained.
+		"action/melee-attack", "effect/bludgeoning-damage", "action/spellcasting", "spellcasting/at-will", "spell/light", "spell/thaumaturgy", "spell/bless", "spell/sanctuary"},
+}
+
+// lemureSpec is the Lemure's printed block (PDF p. 304).
+var lemureSpec = creatureSpec{slug: FoeLemure, file: "166", typ: "fiend", size: "medium", align: "Lawful Evil", cr: "0", ac: 9, initiative: -3, passive: 10, hp: "2d8", speeds: "walk 20", scores: "10 5 11 1 11 3",
+	senses: "darkvision 120", senseNote: "unimpeded by magical Darkness", languages: []string{"Understands Infernal but can’t speak"}, tags: []string{"Devil"},
+	resist: []string{"cold"}, immune: []string{"fire", "poison"}, condImmune: []string{"charmed", "frightened", "poisoned"}, traits: []string{"trait/hellish-restoration"},
+	attacks: []creatureAttack{{"vile-slime", "Vile Slime", 2, "1d4", "poison", ""}}}
+
+// FoeRecord returns the validated pinned record for a roster slug and its
+// content revision.
+func FoeRecord(slug string) (Monster, string, error) {
+	var data []byte
+	switch slug {
+	case FoeSkeleton:
+		return SkeletonRecord()
+	case FoeLemure:
+		data = monsters166JSON
+	case FoePriestAcolyte:
+		data = monsters170JSON
+	default:
+		return Monster{}, "", fmt.Errorf("unsupported foe %q", slug)
+	}
+	c, err := DecodeMonsters(bytes.NewReader(data))
+	if err != nil {
+		return Monster{}, "", err
+	}
+	implemented := map[string]bool{}
+	for _, key := range foeImplemented[slug] {
+		implemented[key] = true
+	}
+	for _, m := range c.Monsters {
+		if m.ID != prefix+"monsters/"+slug {
+			continue
+		}
+		ok := m.availableWith(implemented)
+		switch slug {
+		case FoeLemure:
+			// matches checks the keys against the small-creature list; the
+			// profile's own list is checked above.
+			spec := lemureSpec
+			spec.deferred = foeImplemented[FoeLemure]
+			ok = ok && spec.matches(m) == nil
+		case FoePriestAcolyte:
+			ok = ok && priestAcolyteShape(m)
+		}
+		if !ok {
+			return Monster{}, "", fmt.Errorf("unsupported %s mechanics", m.Name)
+		}
+		encoded, err := json.Marshal(m)
+		if err != nil {
+			return Monster{}, "", err
+		}
+		return m, fmt.Sprintf("%s-v1:%x", slug, sha256.Sum256(encoded)), nil
+	}
+	return Monster{}, "", fmt.Errorf("missing %s record", slug)
+}
+
+// priestAcolyteShape is the exact block of PDF p. 316: Medium or Small
+// Humanoid (Cleric), Neutral, AC 13, HP 11 (2d8 + 2), Speed 30, Initiative +0,
+// the six scores, Medicine +4 and Religion +2, Passive Perception 12, Common,
+// Chain Shirt, Holy Symbol and Mace, challenge 1/4 with a +2 bonus, the Mace,
+// Radiant Flame and Spellcasting actions, and Divine Aid (1/Day).
+func priestAcolyteShape(m Monster) bool {
+	scores := map[string]int{"str": 14, "dex": 10, "con": 12, "int": 10, "wis": 14, "cha": 11}
+	for name, score := range scores {
+		a, ok := m.Abilities[name]
+		if !ok || a.Score != score || a.Modifier != (score-10)>>1 || a.Save != a.Modifier {
+			return false
+		}
+	}
+	if len(m.Actions) != 3 || m.Actions[0].ID != "mace" || m.Actions[1].ID != "radiant-flame" || m.Actions[2].ID != "spellcasting" || len(m.BonusActions) != 1 || m.BonusActions[0].ID != "divine-aid" {
+		return false
+	}
+	flame, aid := m.Actions[1].Attack, m.BonusActions[0]
+	return m.Type == "humanoid" && slices.Equal(m.Sizes, []string{"medium", "small"}) && m.Alignment == "Neutral" && m.AC == 13 && m.HP == MonsterHP{Average: 11, Dice: 2, Sides: 8, Modifier: 2} &&
+		maps.Equal(m.Speeds, map[string]int{"walk": 30}) && m.Initiative == (MonsterInitiative{0, 10}) && m.Senses.PassivePerception == 12 && len(m.Senses.Special) == 0 &&
+		maps.Equal(m.Skills, map[string]int{"medicine": 4, "religion": 2}) && slices.Equal(m.Languages, []string{"Common"}) && slices.Equal(m.Gear, []string{"Chain Shirt", "Holy Symbol", "Mace"}) &&
+		m.CR == "1/4" && m.ProficiencyBonus == 2 && slices.Equal(m.Tags, []string{"Cleric"}) && len(m.Traits) == 0 && len(m.Reactions)+len(m.LegendaryActions) == 0 && m.Legendary == nil &&
+		len(m.Vulnerabilities)+len(m.Resistances)+len(m.Immunities)+len(m.ConditionImmunities) == 0 &&
+		flame != nil && m.Actions[1].Key == "action/ranged-attack" && flame.Kind == "ranged" && flame.Bonus == 4 && flame.Range == 60 && flame.LongRange == 60 &&
+		flame.Damage == (MonsterHP{Average: 7, Dice: 2, Sides: 6}) && flame.DamageType == "radiant" &&
+		aid.Uses != nil && aid.Uses.PerDay == 1 && strings.Contains(aid.Text, "Healing Word") && m.Actions[2].Spellcasting != nil && m.Actions[2].Spellcasting.Ability == "wis"
+}
+
+// Record validates the revision before any roll.
+func (p FoeStatBlock) Record() (Monster, error) {
+	m, version, err := FoeRecord(p.Slug)
+	if err != nil {
+		return Monster{}, err
+	}
+	if p.Version != version {
+		return Monster{}, fmt.Errorf("unsupported %s revision", m.Name)
+	}
+	return m, nil
+}
+
+// foeAttacks are the attacks each roster foe makes, in the order its turn
+// tries them.
+var foeAttacks = map[string][]string{
+	FoeSkeleton:      {SkeletonShortsword, SkeletonShortbow},
+	FoeLemure:        {"vile-slime"},
+	FoePriestAcolyte: {"radiant-flame"},
+}
+
+// FoeAttack is one played attack of the foe's record.
+func (p FoeStatBlock) FoeAttack(id string) (Monster, MonsterAction, error) {
+	m, err := p.Record()
+	if err != nil {
+		return Monster{}, MonsterAction{}, err
+	}
+	if slices.Contains(foeAttacks[p.Slug], id) {
+		for _, a := range m.Actions {
+			if a.ID == id && a.Attack != nil {
+				return m, a, nil
+			}
+		}
+	}
+	return Monster{}, MonsterAction{}, fmt.Errorf("unsupported %s action", m.Name)
+}
+
+// Attacks lists the foe's played attacks in the order its turn tries them.
+func (p FoeStatBlock) Attacks() []string { return slices.Clone(foeAttacks[p.Slug]) }
+
+// FoeReach is the farthest a foe's played attacks reach without
+// Disadvantage: the longest melee reach or normal range. Its turn approaches
+// until the player is within it.
+func (p FoeStatBlock) FoeReach() (int, error) {
+	reach := 0
+	for _, id := range p.Attacks() {
+		_, a, err := p.FoeAttack(id)
+		if err != nil {
+			return 0, err
+		}
+		reach = max(reach, a.Attack.Reach, a.Attack.Range)
+	}
+	return reach, nil
+}
+
+// FoeAttackLegal reports an attack the foe makes at distanceFeet without
+// Disadvantage: a melee attack within its reach, or a ranged attack beyond 5
+// feet and within normal range. A ranged attack within 5 feet of the player
+// needs a ruling Edda does not make.
+func FoeAttackLegal(a MonsterAction, distanceFeet int) bool {
+	w := a.Attack
+	if w.Kind == "melee" {
+		return distanceFeet <= w.Reach
+	}
+	return distanceFeet > 5 && distanceFeet <= w.Range
+}
+
+// ResolveFoeAttack rolls one played attack of a roster foe at a target within
+// its reach or normal range: the record's own bonus and damage.
+func ResolveFoeAttack(p FoeStatBlock, actionID string, armorClass, distanceFeet int, target IncomingAttack, dice Dice) (*AttackReceipt, error) {
+	m, a, err := p.FoeAttack(actionID)
+	if err != nil {
+		return nil, err
+	}
+	if armorClass < 1 || dice == nil || distanceFeet < 0 {
+		return nil, fmt.Errorf("a foe attack needs an actual target")
+	}
+	if !FoeAttackLegal(a, distanceFeet) {
+		return nil, fmt.Errorf("%s %s can't reach the target", m.Name, a.Name)
+	}
+	w := a.Attack
+	r, err := resolveAttackRollN("srd-5.2.1", a.Name, derived(term(m.Name+" "+a.Name+" attack", w.Bonus, "monsters/"+p.Slug)), w.Damage.Modifier, w.Damage.Dice, w.Damage.Sides, w.DamageType, armorClass, target, dice)
+	if err != nil {
+		return nil, err
+	}
+	r.SourceIDs = targetSources(r, m.ID)
+	return r, nil
+}
+
+// FoeStrengthAttack reports a played attack that uses Strength.
+func FoeStrengthAttack(p FoeStatBlock, actionID string) bool {
+	m, a, err := p.FoeAttack(actionID)
+	return err == nil && MonsterStrengthAttack(m, a.Attack)
+}
+
+// StatBlockDamage is the damage a stat block takes from one instance after
+// its own defenses: none with Immunity, doubled with Vulnerability. A
+// Resistance is returned as a source for ApplyResistance, which halves once
+// however many sources apply.
+func StatBlockDamage(m Monster, damageType string, amount int) (int, []ResistanceSource) {
+	switch t := strings.ToLower(damageType); {
+	case slices.Contains(m.Immunities, t):
+		return 0, nil
+	case slices.Contains(m.Vulnerabilities, t):
+		return amount * 2, nil
+	case slices.Contains(m.Resistances, t):
+		return amount, []ResistanceSource{{ID: "stat-block:" + t, DamageType: t, Name: m.Name + " Resistance", Origin: m.ID, Ends: "never"}}
+	}
+	return amount, nil
+}
+
+// FoeHealingWord is the Priest Acolyte's Divine Aid: Healing Word on itself,
+// once a day, as a Bonus Action. It is cast only while the Acolyte is missing
+// Hit Points. The spell's Verbal component is what a Counterspell sees.
+const FoeHealingWord = "divine-aid-healing-word"
+
+// FoeCastsHealingWord reports a roster foe that casts Healing Word on itself
+// this turn: a Priest Acolyte below its Hit Point maximum with Divine Aid
+// unspent.
+func FoeCastsHealingWord(p FoeStatBlock, hp, maxHP int, spent bool) bool {
+	return p.Slug == FoePriestAcolyte && !spent && hp > 0 && hp < maxHP
+}
+
+// FoeSpellReceipt is the public account of a foe's spell: whether a
+// Counterspell interrupted it, the foe's Constitution save against it and,
+// when it resolved, the healing.
+type FoeSpellReceipt struct {
+	RulesVersion string `json:"rules_version"`
+	Kind         string `json:"kind"`
+	Caster       string `json:"caster"`
+	CasterID     string `json:"caster_id"`
+	Spell        string `json:"spell"`
+	// Countered says the spell dissipated with no effect.
+	Countered bool `json:"countered"`
+	// Save is the caster's Constitution save against a Counterspell.
+	Save *FoeSaveRoll `json:"save,omitempty"`
+	// Dice, Modifier and Healing are Healing Word's roll when it resolved.
+	Dice      []int    `json:"dice,omitempty"`
+	Modifier  int      `json:"modifier,omitempty"`
+	Healing   int      `json:"healing,omitempty"`
+	HPBefore  int      `json:"hp_before,omitempty"`
+	HPAfter   int      `json:"hp_after,omitempty"`
+	SourceIDs []string `json:"source_ids"`
+}
+
+// FoeSaveRoll is a foe's saving throw against the player's DC.
+type FoeSaveRoll struct {
+	Ability  string `json:"ability"`
+	Die      int    `json:"die"`
+	Modifier int    `json:"modifier"`
+	Total    int    `json:"total"`
+	DC       int    `json:"dc"`
+	Success  bool   `json:"success"`
+}
+
+// ResolveFoeHealingWord settles the Priest Acolyte's Healing Word after the
+// player's decision. With dc 0 the player did not counter it. Otherwise the
+// Acolyte makes a Constitution saving throw: on a failure the spell
+// dissipates with no effect and its Bonus Action is wasted; Divine Aid's use
+// is spent either way, since Counterspell spares only a spell slot. A
+// resolved spell heals 2d4 plus its Wisdom modifier, up to its maximum.
+func ResolveFoeHealingWord(p FoeStatBlock, name, id string, hp, maxHP, dc int, dice Dice) (*FoeSpellReceipt, error) {
+	m, err := p.Record()
+	if err != nil {
+		return nil, err
+	}
+	if p.Slug != FoePriestAcolyte || dice == nil || hp < 1 || maxHP < hp || dc < 0 || dc > 30 {
+		return nil, fmt.Errorf("unsupported foe spell")
+	}
+	r := &FoeSpellReceipt{RulesVersion: "srd-5.2.1", Kind: FoeHealingWord, Caster: name, CasterID: id, Spell: HealingWordSpell, HPBefore: hp, HPAfter: hp,
+		SourceIDs: []string{m.ID, SourceID(HealingWordSpell)}}
+	if dc > 0 {
+		die := dice.Intn(20) + 1
+		if die < 1 || die > 20 {
+			return nil, fmt.Errorf("invalid saving throw die")
+		}
+		mod := m.Abilities["con"].Save
+		save := &FoeSaveRoll{Ability: "constitution", Die: die, Modifier: mod, Total: die + mod, DC: dc}
+		save.Success = save.Total >= dc
+		r.Save = save
+		r.SourceIDs = append(r.SourceIDs, counterspellSource)
+		if !save.Success {
+			r.Countered = true
+			return r, nil
+		}
+	}
+	r.Modifier = m.Abilities["wis"].Modifier
+	total := r.Modifier
+	for range 2 {
+		v := dice.Intn(4)
+		if v < 0 || v > 3 {
+			return nil, fmt.Errorf("invalid healing die")
+		}
+		r.Dice = append(r.Dice, v+1)
+		total += v + 1
+	}
+	r.HPAfter = min(maxHP, hp+total)
+	r.Healing = r.HPAfter - hp
+	return r, nil
+}
+
+// Note words the spell for the turn's narrative.
+func (r *FoeSpellReceipt) Note() string {
+	if r == nil {
+		return ""
+	}
+	note := " " + r.Caster + " casts Healing Word on itself (Bonus Action)."
+	if s := r.Save; s != nil {
+		word := "succeeds"
+		if !s.Success {
+			word = "fails"
+		}
+		note += fmt.Sprintf(" Counterspell: its Constitution saving throw %s (d20 %d %+d = %d against DC %d).", word, s.Die, s.Modifier, s.Total, s.DC)
+	}
+	if r.Countered {
+		return note + " The spell dissipates with no effect; its Bonus Action is wasted."
+	}
+	return note + fmt.Sprintf(" It regains %d Hit Points.", r.Healing)
+}

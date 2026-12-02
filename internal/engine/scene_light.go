@@ -73,6 +73,8 @@ func (r *emanationRun) sceneLight(ctx context.Context, encounter *combat.Encount
 			monster, _, _ = bandit.Record()
 		case beast != nil:
 			monster, _ = beast.Pinned()
+		case encounter.RosterOf(a.ID) != nil:
+			monster, _ = encounter.RosterOf(a.ID).Record()
 		}
 		if feet := monster.Senses.Special["darkvision"]; feet > 0 {
 			light.Darkvision[a.ID] = feet
