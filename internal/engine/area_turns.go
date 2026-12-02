@@ -328,7 +328,7 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 				}
 			}
 		}
-	case srd521.InsectPlagueSpell:
+	case srd521.InsectPlagueSpell, srd521.MoonbeamSpell:
 		rolls, err := srd521.RollAreaDamage(spell, 0, zone.Slot, r.dice)
 		if err != nil {
 			return err
@@ -341,7 +341,7 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 				return err
 			}
 			receipt.Damage = h.Taken
-			receipt.Reason += fmt.Sprintf(" It takes %d piercing damage.", h.Taken) + h.Note
+			receipt.Reason += fmt.Sprintf(" It takes %d %s damage.", h.Taken, rolls[0].Type) + h.Note
 		} else {
 			receipt.Reason += " It takes no damage."
 		}

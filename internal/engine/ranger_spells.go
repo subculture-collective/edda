@@ -72,6 +72,8 @@ func confirmRanger(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 				result(t, "has Darkvision out to 150 feet for 8 hours")
 			}
 		}
+	case srd521.ComprehendLanguagesSpell, srd521.SpeakWithAnimalsSpell, srd521.SeeInvisibilitySpell, srd521.TonguesSpell, srd521.TrueSeeingSpell, srd521.JumpSpell, srd521.TelepathicBondSpell:
+		return confirmCoverageEffect(ctx, tx, campaignID, pc, plan, targets, request, r)
 	case srd521.PassWithoutTrace:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Pass without Trace", Outcome: "a concealing 30-foot Emanation surrounds you for up to 1 hour: you and the creatures you chose have a +10 bonus to Dexterity (Stealth) checks while inside it, and leave no tracks"})
 		for _, t := range targets {

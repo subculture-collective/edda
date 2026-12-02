@@ -407,6 +407,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		result(first, "is warded for up to 1 minute while you concentrate: Celestials, Elementals, Fey, Fiends and Undead have Disadvantage on attack rolls against you")
 	case spell.ID == srd521.AuraOfLifeSpell:
 		result(first, "emits a 30-foot Aura of Life while you concentrate, for up to 10 minutes")
+	case spell.ID == srd521.HealSpell:
+		if err := confirmHeal(ctx, tx, campaignID, pc, sheet, targets, r, encounter, dice); err != nil {
+			return nil, err
+		}
 	case spell.ID == srd521.DeathWardSpell:
 		ward, err := json.Marshal(srd521.DeathWardEffect{CastID: request.ActionID.String(), CasterID: pc.ID.String(), StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.DeathWardDurationSecond})
 		if err != nil {

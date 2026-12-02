@@ -175,6 +175,9 @@ func prepareWave2(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 				return "The Weather Sensor needs a ruled forecast for your location.", true, nil
 			}
 		}
+	case srd521.CoverageEffectSpell(spell.ID):
+		blocked, err = prepareCoverageEffect(ctx, database, campaign, pc, plan, slot, lock)
+		return blocked, true, err
 	case spell.ID == srd521.ElementalismSpell:
 		plan.Targets = []CohortTarget{self}
 	case spell.ID == srd521.ProduceFlameSpell:

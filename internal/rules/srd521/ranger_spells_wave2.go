@@ -134,7 +134,7 @@ func wave2ChoiceRequired(id string) bool {
 
 // IsRangerSpell reports a spell the Ranger path of the cohort owns.
 func IsRangerSpell(id string) bool {
-	return slices.ContainsFunc(slices.Concat(rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, warlockCohortSpells), func(s CohortSpell) bool { return s.ID == id })
+	return slices.ContainsFunc(slices.Concat(rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, warlockCohortSpells, coverageEffectSpells), func(s CohortSpell) bool { return s.ID == id })
 }
 
 // CastingFor is the spell's casting time for choice: hurling Produce Flame's
@@ -323,6 +323,11 @@ func applyWave2Effects(sheet *CharacterSheet, effects []RangerEffect, recipient 
 	for _, spell := range []string{WaterBreathingSpell, WaterWalkSpell, NondetectionSpell} {
 		if _, ok := governingRangerEffect(effects, spell, recipient, now); ok {
 			sheet.Capabilities = append(sheet.Capabilities, Capability{ID: spell, Label: waterCapabilityLabel[spell], SourceID: SourceID(spell)})
+		}
+	}
+	for _, c := range coverageCapabilities {
+		if _, ok := governingRangerEffect(effects, c.spell, recipient, now); ok {
+			sheet.Capabilities = append(sheet.Capabilities, Capability{ID: c.spell, Label: c.label, SourceID: SourceID(c.spell)})
 		}
 	}
 	if e, ok := governingRangerEffect(effects, ProtectionFromPoisonSpell, recipient, now); ok {
