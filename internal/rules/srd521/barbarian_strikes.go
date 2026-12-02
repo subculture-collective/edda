@@ -93,6 +93,12 @@ type ExtraDamage struct {
 	// toward a target Forceful Blow pushed.
 	Effect     string `json:"effect,omitempty"`
 	FollowFeet int    `json:"follow_feet,omitempty"`
+	// DamageType, Taken and Resistance describe a separate damage part, such as
+	// Radiant Strikes': the type, what the target took after any Resistance
+	// and the halving that applied.
+	DamageType string             `json:"damage_type,omitempty"`
+	Taken      int                `json:"taken,omitempty"`
+	Resistance *ResistanceReceipt `json:"resistance,omitempty"`
 }
 
 // PrimalKnowledgeApplies reports a check that may use Strength in place of

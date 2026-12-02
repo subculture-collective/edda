@@ -102,12 +102,24 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 				}
 				encounter.Budget.FrenzyDealt = true
 			}
+			// Radiant Strikes adds 1d8 Radiant to every Unarmed Strike hit. It is its
+			// own damage part, so a Resistance to the strike's type does not touch it.
+			if srd521.RadiantStrikesApplies(sheet, srd521.StrikeUnarmed, attack.Outcome) {
+				if err := srd521.ApplyRadiantStrikes(sheet, attack, srd521.StrikeUnarmed, dice); err != nil {
+					return nil, "", err
+				}
+			}
 			attack.TargetID, attack.Target = r.TargetID, r.Target
 			hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, encounter)
 			if err != nil {
 				return nil, "", err
 			}
 			attack.Damage, attack.Resistance = taken, resisted
+			if radiant := attack.RadiantStrikes; radiant != nil && hp > 0 {
+				if hp, radiant.Taken, radiant.Resistance, err = damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: radiant.DamageType, Amount: radiant.Damage}, encounter); err != nil {
+					return nil, "", err
+				}
+			}
 			text := fmt.Sprintf("Unarmed Strike against %s: %s (total %d), %d %s damage.", target.Name, attack.Outcome, attack.Total, attack.Damage, attack.DamageType)
 			if attack.RageDamage > 0 {
 				text += fmt.Sprintf(" It includes %d Rage Damage.", attack.RageDamage)
@@ -119,6 +131,9 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			}
 			if f := attack.Frenzy; f != nil {
 				text += fmt.Sprintf(" Frenzy adds %d (%s).", f.Damage, joinFaces(f.Dice))
+			}
+			if rs := attack.RadiantStrikes; rs != nil {
+				text += fmt.Sprintf(" Radiant Strikes adds %d (%s) Radiant damage; it takes %d.", rs.Damage, joinFaces(rs.Dice), rs.Taken)
 			}
 			if note := attack.RollNote(); note != "" {
 				text += " " + note

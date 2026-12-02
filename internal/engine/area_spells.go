@@ -100,6 +100,8 @@ func saverFor(ctx context.Context, tx pgx.Tx, campaignID, caster uuid.UUID, loca
 	if err != nil {
 		return nil, ErrActionRefresh
 	}
+	// A Paladin's own active Aura of Protection adds to its saving throw.
+	srd521.ApplyAuraOfProtection(sheet, &conditions)
 	save, ok := sheet.Saves[ability]
 	if !ok {
 		return nil, ErrActionRefresh

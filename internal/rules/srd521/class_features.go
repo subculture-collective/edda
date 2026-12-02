@@ -59,6 +59,9 @@ type FeatureFixture struct {
 	InspirationSpent int   `json:"inspiration_spent,omitempty"`
 	WildShapeSpent   int   `json:"wild_shape_spent,omitempty"`
 	SlotsSpent       []int `json:"slots_spent,omitempty"`
+	// LayOnHandsSpent counts the Paladin's spent Lay On Hands pool points
+	// (paladin.go).
+	LayOnHandsSpent int `json:"lay_on_hands_spent,omitempty"`
 	// RelentlessUses counts Relentless Rage saving throws since the last
 	// rest; each raises the next DC by 5. PersistentRageUsed says Persistent
 	// Rage regained Rage uses since the last Long Rest.
@@ -118,9 +121,9 @@ var featureFixtureLevels = map[string]map[int]featureFixtureLevel{
 	},
 }
 
-var featureClassLabels = map[string]string{"barbarian": "Barbarian", "monk": "Monk", "fighter": "Fighter", "bard": "Bard", "cleric": "Cleric", "druid": "Druid", "wizard": "Wizard", "sorcerer": "Sorcerer", "ranger": "Ranger"}
+var featureClassLabels = map[string]string{"barbarian": "Barbarian", "monk": "Monk", "fighter": "Fighter", "bard": "Bard", "cleric": "Cleric", "druid": "Druid", "wizard": "Wizard", "sorcerer": "Sorcerer", "ranger": "Ranger", "paladin": "Paladin"}
 
-// The Fighter, Bard, Cleric, Druid, Wizard and Sorcerer fixtures exist at every
+// The Fighter, Bard, Cleric, Druid, Wizard, Sorcerer and Paladin fixtures exist at every
 // level from 1 to 20. Proficiency Bonus and Experience Points follow the shared level table.
 func init() {
 	for class, spec := range map[string]struct {
@@ -134,6 +137,7 @@ func init() {
 		"wizard":   {6, 4, []string{"intelligence", "wisdom"}},
 		"sorcerer": {6, 4, []string{"constitution", "charisma"}},
 		"ranger":   {10, 6, []string{"strength", "dexterity"}},
+		"paladin":  {10, 6, []string{"wisdom", "charisma"}},
 	} {
 		featureFixtureLevels[class] = map[int]featureFixtureLevel{}
 		for level := 1; level <= 20; level++ {
@@ -184,6 +188,11 @@ func classCapabilities(class string, level int) []fixtureFeature {
 		add(extraAttackLevelMin, FeatureExtraAttack, "Extra Attack (two attacks with the Attack action on your turn)", rangerExtraAttackSource)
 		add(rovingLevelMin, FeatureRoving, "Roving (+10 feet Speed; Climb and Swim Speeds equal Speed)", rovingSource)
 		add(expertiseLevelMin, FeatureRangerExpertise, "Expertise (Expertise in two more proficient skills)", rangerExpertiseSource)
+	case "paladin":
+		add(1, FeatureLayOnHands, "Lay On Hands (Bonus Action; touch)", layOnHandsSource)
+		add(PaladinExtraAttackLevel, FeatureExtraAttack, "Extra Attack", paladinExtraAttackSource)
+		add(AuraOfProtectionLevel, FeatureAuraOfProtection, "Aura of Protection (saving throws)", auraOfProtectionSource)
+		add(RadiantStrikesLevel, FeatureRadiantStrikes, "Radiant Strikes (+1d8 Radiant)", radiantStrikesSource)
 	case "druid":
 		add(2, FeatureWildShape, "Wild Shape (capacity and recovery only)", wildShapeSource)
 		add(20, FeatureArchdruid, "Archdruid (Evergreen Wild Shape)", archdruidSource)
@@ -215,7 +224,7 @@ var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildSh
 // advancesAsFeatureFixture reports a class whose feature fixture may carry one
 // saved advancement (advancement.go).
 func advancesAsFeatureFixture(class string) bool {
-	return class == "fighter" || class == "bard" || class == "cleric" || class == "druid"
+	return class == "fighter" || class == "bard" || class == "cleric" || class == "druid" || class == "paladin"
 }
 
 // IsClassFeatureFixture reports a sheet projected from one of these fixtures.

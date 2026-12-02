@@ -49,6 +49,7 @@ func TestViewShowsClassResourcesAndWhatIsPlayable(t *testing.T) {
 		"bard5":     {"bard", 5, 38, 6500, []string{"Bardic Inspiration (d8) 3/3", "Level 1 spell slots 4/4", "Level 3 spell slots 2/2", "Bardic Inspiration (give a die; Bonus Action) (web client only; the TUI has no command)", "Font of Inspiration (slot for a use; no action) (web client only; the TUI has no command)"}},
 		"cleric3":   {"cleric", 3, 24, 900, []string{"Level 2 spell slots 2/2"}},
 		"druid6":    {"druid", 6, 45, 14000, []string{"Wild Shape 3/3", "Wild Shape (capacity and recovery only) (read only)"}},
+		"paladin11": {"paladin", 11, 92, 85000, []string{"Lay On Hands (pool) 55/55", "Lay On Hands (Bonus Action; touch) (supported in web client encounters; the TUI has none)", "Extra Attack (supported in web client encounters; the TUI has none)", "Aura of Protection (saving throws) (supported on your saving throws)", "Radiant Strikes (+1d8 Radiant) (supported in web client encounters; the TUI has none)"}},
 	} {
 		stats, err := json.Marshal(map[string]any{"srd521": map[string]any{
 			"class": tc.class, "fighting_style": "", "skills": []string{"athletics"}, "armor": "none", "shield": false, "second_wind": 0, "hit_dice": tc.level,

@@ -466,6 +466,16 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = healed, "srd_encounter", "Wholeness of Body"
 		narrative = fmt.Sprintf("Wholeness of Body with a Bonus Action: d%d rolled %d %+d (Wisdom), regaining %d HP (%d to %d). %d uses remain until a Long Rest.", healed.Sides, healed.Die, healed.Wisdom, healed.Healing, healed.HPBefore, healed.HPAfter, healed.UsesAfter)
+	} else if request.Intent.Kind == combat.EncounterLayOnHands {
+		laid, err := resolveLayOnHands(ctx, tx, campaignID, pc, sheet, encounter, request.Intent.EntryID)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = laid, "srd_encounter", "Lay On Hands"
+		narrative = fmt.Sprintf("Lay On Hands with a Bonus Action: you spend %d pool points (%d to %d left) and regain %d HP (%d to %d).", laid.Spent, laid.PoolBefore, laid.PoolAfter, laid.Healing, laid.HPBefore, laid.HPAfter)
+		if laid.RemovedPoison {
+			narrative += fmt.Sprintf(" The Poisoned condition is removed for %d of those points, which heal nothing.", srd521.PoisonedRemovalCost)
+		}
 	} else if request.Intent.Kind == combat.EncounterSuperior {
 		superior, err := resolveSuperior(ctx, tx, campaignID, pc, sheet, encounter)
 		if err != nil {

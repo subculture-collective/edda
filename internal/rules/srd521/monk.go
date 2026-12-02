@@ -208,7 +208,7 @@ func (s *CharacterSheet) AttacksPerAction() int {
 	if slices.ContainsFunc(s.Capabilities, func(c Capability) bool { return c.ID == FeatureExtraAttack && c.Playable }) && IsMonkFixture(s) {
 		attacks = max(attacks, 2)
 	}
-	return max(attacks, FighterAttacks(s), RangerAttacks(s), BarbarianAttacks(s))
+	return max(attacks, FighterAttacks(s), RangerAttacks(s), BarbarianAttacks(s), PaladinAttacks(s))
 }
 
 // FighterAttacks is how many attacks the isolated Fighter's Attack action makes:

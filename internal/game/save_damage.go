@@ -217,7 +217,10 @@ func prepareSaveDamage(ctx context.Context, database statedb.DBTX, campaign doma
 			return result, nil
 		}
 	}
-	modifier := sheet.Saves[effect.Ability]
+	// An active Aura of Protection adds to a Paladin's own saving throw.
+	withAura := *sheet
+	aura := srd521.ApplyAuraOfProtection(&withAura, &conditions)
+	modifier := withAura.Saves[effect.Ability]
 	p.Modifier = &modifier
 	encoded, err := json.Marshal([]any{p.ExpectedRevision, declared, conditions, intent})
 	if err != nil {
@@ -230,6 +233,10 @@ func prepareSaveDamage(ctx context.Context, database statedb.DBTX, campaign doma
 	}
 	notes, sources := saveDamageNotes(sheet, effect, conditions)
 	p.Options = append([]string{fmt.Sprintf("%s saving throw %s for half of %dd%d %s damage. Current HP %d.", titled(effect.Ability), against, effect.DiceCount, effect.DieSides, titled(effect.DamageType), pc.HP)}, notes...)
+	if aura {
+		p.Options = append(p.Options, "Aura of Protection: your Charisma modifier (at least +1) is added to this saving throw while you are not Incapacitated.")
+		sources = append(sources, "srd-5.2.1:character/feature/paladin/aura-of-protection")
+	}
 	p.SourceIDs = append([]string{"srd-5.2.1:content/d20-tests/saving-throws", "srd-5.2.1:content/damage/saving-throws-and-damage"}, sources...)
 	if indomitable {
 		current, maximum := srd521.IndomitableUsesLeft(sheet)

@@ -332,6 +332,10 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 				support = "points and save DC; the Monk features that spend Focus run in web client encounters"
 			case slices.Contains([]string{srd521.FeatureFlurryOfBlows, srd521.FeatureUncannyMetabolism, srd521.FeatureStunningStrike, srd521.FeatureSuperiorDefense, srd521.FeatureQuiveringPalm}, capability.ID) && srd521.IsMonkFixture(sheet):
 				support = "supported in web client encounters; the TUI has none"
+			case (capability.ID == srd521.FeatureLayOnHands || capability.ID == srd521.FeatureRadiantStrikes) && srd521.IsPaladinFixture(sheet):
+				support = "supported in web client encounters; the TUI has none"
+			case capability.ID == srd521.FeatureAuraOfProtection && srd521.IsPaladinFixture(sheet):
+				support = "supported on your saving throws"
 			case capability.ID == srd521.FeatureDisciplinedSurvivor && srd521.IsMonkFixture(sheet):
 				support = "supported on a declared save in the web client only"
 			case (capability.ID == srd521.FeatureDeflectAttacks || capability.ID == srd521.FeatureExtraAttack) && srd521.IsMonkFixture(sheet):

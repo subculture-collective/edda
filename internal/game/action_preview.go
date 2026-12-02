@@ -145,14 +145,30 @@ func prepareCharacterAction(ctx context.Context, campaign domain.Campaign, pc do
 		preview.Options = []string{"Advantage from Danger Sense (two d20s, keep the higher)"}
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/barbarian/danger-sense")
 	}
+	auraNote := ""
 	if intent.Kind == srd521.SavingThrow {
 		if conditions, err := srd521.DecodeConditions(pc.Stats); err == nil {
+			// An active Aura of Protection adds to a Paladin's own saving throw.
+			withAura := *sheet
+			if srd521.ApplyAuraOfProtection(&withAura, &conditions) {
+				boosted, boostedSources, err := srd521.CheckModifier(&withAura, srd521.Check{Kind: intent.Kind, Ability: intent.Ability})
+				if err == nil {
+					preview.Modifier, preview.SourceIDs = &boosted, append(boostedSources, "srd-5.2.1:character/feature/paladin/aura-of-protection")
+					auraNote = "Aura of Protection: your Charisma modifier (at least +1) is added while you are not Incapacitated."
+				}
+			}
 			if notes, noteSources := saveConditionNotes(intent.Ability, conditions); len(notes) > 0 {
 				if preview.Options[0] == "ordinary" {
 					preview.Options = []string{}
 				}
 				preview.Options = append(preview.Options, notes...)
 				preview.SourceIDs = append(preview.SourceIDs, noteSources...)
+			}
+			if auraNote != "" {
+				if preview.Options[0] == "ordinary" {
+					preview.Options = []string{}
+				}
+				preview.Options = append(preview.Options, auraNote)
 			}
 		}
 	}
