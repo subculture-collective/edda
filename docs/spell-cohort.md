@@ -548,6 +548,16 @@ New trusted facts: `srd521_trap` (above), an optional `beast` and
 Alarm ruling in the caster's `srd521_spell_areas.alarm` (same fields as the other areas). The
 caster's own stats also hold `srd521_weather`, `srd521_locate_nature` and `srd521_plant_facts`.
 
+## Warlock spells
+
+Part of the Warlock tracker (#2154). Each is a cohort spell the entitled Warlock
+casts with a Pact Magic slot. Source: SRD 5.2.1 PDF pp. 140 and 149, adapted.
+
+| Spell | Resolves as |
+|---|---|
+| Hex (#1608, #1609, #1610) | A Bonus Action, Verbal, Somatic and the petrified eye of a newt (a focus covers it), one creature you can see within 90 feet, concentration up to 1 hour (4 hours with a level 2 slot, 8 hours with level 3 or 4, 24 hours with level 5 or more; a higher slot adds no dice). The cast names an ability (`hex:strength` and the other five). Every attack roll of yours that hits it adds 1d6 Necrotic, two dice on a Critical Hit, as its own damage instance, for weapon hits, Unarmed Strikes and spell attacks (each Eldritch Blast beam adds its own); Hunter's Mark does the same with Force and the two don't share a creature's mark. The creature has Disadvantage on ability checks with the chosen ability: the one check Edda rolls for a creature is its Strength (Athletics) check to break free of Ensnaring Strike, and a Hex that chose Strength gives it Disadvantage. When the cursed creature is at 0 Hit Points, `hex:move` is a Bonus Action that curses a new creature, with no slot, the same cast, ability and duration, and only on a later turn than the one the creature dropped on: the damage that killed it records its campaign second, and a move needs a later one. A creature that dropped without a record (killed by something Edda does not play) moves at once. |
+| Mind Spike (#1624) | An Action, Somatic only (no Verbal component), one creature you can see within 120 feet, concentration up to 1 hour. A Wisdom saving throw (its ruled `wisdom_save_modifier`): 3d8 Psychic, half on a success, +1d8 for each slot level above 2. The receipt tells a failed save that you always know its location while you concentrate and the two of you share a plane. **Not played (#1625):** no creature hides from you or turns Invisible against you in Edda, so that knowledge is stated, not enforced. |
+
 ## Clients and tests
 
 The web action panel offers a spell option, slot level and targets. The TUI
@@ -559,5 +569,5 @@ Tests: `spell_cohort_test.go`, `life_spells_test.go`, `area_spells_test.go`,
 `combat/spell_zones_test.go`, `circle_wave2_integration_test.go`, `spell_cohort_integration_test.go`,
 `spell_life_integration_test.go`, `circle_spells_integration_test.go`,
 `arcane_spells_test.go`, `combat/afflictions_test.go`,
-`arcane_spells_wave1_integration_test.go`, `buff_state_test.go`, `buff_state_integration_test.go`, `arcane_spells_wave3_test.go`, `arcane_spells_wave3_integration_test.go`, `paladin_spells_wave3_test.go`, `paladin_wave3_integration_test.go`, `ranger_spells_test.go`, `ranger_spells_wave2_test.go`, `ranger_cohort_test.go`, `ranger_spells_integration_test.go`, `ranger_spells_wave2_integration_test.go`,
+`arcane_spells_wave1_integration_test.go`, `buff_state_test.go`, `buff_state_integration_test.go`, `arcane_spells_wave3_test.go`, `arcane_spells_wave3_integration_test.go`, `paladin_spells_wave3_test.go`, `paladin_wave3_integration_test.go`, `ranger_spells_test.go`, `ranger_spells_wave2_test.go`, `ranger_cohort_test.go`, `ranger_spells_integration_test.go`, `ranger_spells_wave2_integration_test.go`, `warlock_spells_test.go`, `warlock_spells_integration_test.go`,
 `tui/spell_test.go` and `frontend/tests/browser/spell-cohort.spec.ts`.

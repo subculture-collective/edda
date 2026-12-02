@@ -653,7 +653,7 @@ const cohortUnavailableEncounter = "This spell is available outside encounters o
 // a Fog Cloud can always be chosen.
 var cohortEncounterSpells = []string{srd521.SacredFlameSpell, srd521.MassHealingWord, srd521.CureWoundsSpell,
 	srd521.FogCloudSpell, srd521.HoldPersonSpell, srd521.FreedomOfMovementSpell, srd521.RayOfSicknessSpell, srd521.WebSpell, srd521.StinkingCloudSpell,
-	srd521.AcidSplashSpell, srd521.AnimalFriendshipSpell, srd521.HuntersMarkSpell, srd521.ProduceFlameSpell, srd521.PoisonSpraySpell, srd521.EntangleSpell, srd521.SpikeGrowthSpell, srd521.BlightSpell, srd521.BlurSpell, srd521.BurningHandsSpell, srd521.ConeOfColdSpell, srd521.FireBoltSpell,
+	srd521.AcidSplashSpell, srd521.AnimalFriendshipSpell, srd521.HuntersMarkSpell, srd521.HexSpell, srd521.ProduceFlameSpell, srd521.PoisonSpraySpell, srd521.EntangleSpell, srd521.SpikeGrowthSpell, srd521.BlightSpell, srd521.BlurSpell, srd521.BurningHandsSpell, srd521.ConeOfColdSpell, srd521.FireBoltSpell,
 	srd521.FireballSpell, srd521.FlameStrikeSpell, srd521.IceStormSpell, srd521.InsectPlagueSpell, srd521.LesserRestoration, srd521.LightningBoltSpell,
 	srd521.MistyStepSpell, srd521.RayOfFrostSpell, srd521.ShockingGraspSpell, srd521.SleepSpell, srd521.SleetStormSpell,
 	srd521.DivineSmiteSpell, srd521.DivineFavorSpell, srd521.SearingSmiteSpell, srd521.ShiningSmiteSpell, srd521.EnsnaringStrikeSpell, srd521.ShillelaghSpell, srd521.CommandSpell, srd521.HeroismSpell, srd521.PhantasmalKillerSpell,
@@ -661,7 +661,7 @@ var cohortEncounterSpells = []string{srd521.SacredFlameSpell, srd521.MassHealing
 	srd521.ChromaticOrbSpell, srd521.CircleOfDeathSpell, srd521.ColorSpraySpell, srd521.AcidArrowSpell,
 	srd521.BlackTentaclesSpell, srd521.DisintegrateSpell, srd521.EldritchBlastSpell, srd521.FingerOfDeathSpell, srd521.FreezingSphereSpell, srd521.HoldMonsterSpell, srd521.MagicMissileSpell,
 	srd521.PowerWordStunSpell, srd521.ScorchingRaySpell, srd521.ShatterSpell, srd521.SorcerousBurstSpell, srd521.SunburstSpell, srd521.VitriolicSphereSpell,
-	srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.ProtectionFromPoisonSpell, srd521.ProtectionFromEvilAndGoodSpell, srd521.DispelEvilAndGoodSpell,
+	srd521.MindSpikeSpell, srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.ProtectionFromPoisonSpell, srd521.ProtectionFromEvilAndGoodSpell, srd521.DispelEvilAndGoodSpell,
 	srd521.ThunderwaveSpell, srd521.SunbeamSpell, srd521.VampiricTouchSpell, srd521.FleshToStoneSpell}
 
 // smiteTargets is the creature the player's open smite window names: the one
@@ -743,7 +743,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 			return circleExcluded(plan, encounter, pc, t, other)
 		}
 		switch plan.Spell.ID {
-		case srd521.HuntersMarkSpell:
+		case srd521.HuntersMarkSpell, srd521.HexSpell:
 			s := encounter.Space
 			return !other || s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover == "total" || encounter.Unseen(t.ID) || *s.DistanceFeet > srd521.CohortRange(plan.Spell, 0)
 		case srd521.ProduceFlameSpell:
@@ -941,6 +941,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	rangeFeet := srd521.CohortRange(spell, pc.Level)
 	// Improved Potent Spellcasting lengthens a Druid cantrip's range.
 	extended := srd521.PotentRange(sheet, spell, rangeFeet)
+	extended += srd521.EldritchSpearBonus(sheet, spell, rangeFeet)
 	spell.RangeFeet += extended - rangeFeet
 	rangeFeet = extended
 	plan := &CohortPlan{Spell: spell, Choice: choice, Level: pc.Level, MaxTargets: spell.MaxTargets}
@@ -1334,7 +1335,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.ResourceNaturalRecovery, Amount: 1})
 	case choice == srd521.CohortArcanum:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: fmt.Sprintf("mystic-arcanum-%d", spell.Level), Amount: 1})
-	case choice == srd521.CohortShadows:
+	case choice == srd521.CohortShadows || choice == srd521.CohortVigor:
 	case srd521.CastSlotsLeft(sheet, intent.SlotLevel) < 1:
 		slotMissing = fmt.Sprintf("No level %d spell slot remains.", intent.SlotLevel)
 	default:
@@ -1357,8 +1358,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RubyDustID, Amount: 1})
 	}
 	switch {
-	case spell.NeedsComponents(choice) && casting.CohortComponents(spell) != "":
-		preview.Reason = casting.CohortComponents(spell)
+	case spell.NeedsComponents(choice) && srd521.CohortBuildComponents(&envelope.Build, spell) != "":
+		preview.Reason = srd521.CohortBuildComponents(&envelope.Build, spell)
 	case slotMissing != "":
 		preview.Reason = slotMissing
 	case blocked != "":

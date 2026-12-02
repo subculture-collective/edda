@@ -432,16 +432,26 @@ func ensnaredEscape(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encoun
 		if err != nil {
 			return false, err
 		}
+		// A Hex that chose Strength gives the foe's Strength check Disadvantage.
+		hexNote := ""
+		if hexed, err := hexedAbility(ctx, tx, campaignID, encounter, foe.ID, "strength"); err != nil {
+			return false, err
+		} else if hexed {
+			saver.Save.Disadvantage, hexNote = true, " with Disadvantage from Hex"
+		}
 		ok, err := saver.Save.Resolve(emanation.dice)
 		if err != nil {
 			return false, err
 		}
 		receipt := &srd521.AreaSaveReceipt{RulesVersion: "srd-5.2.1", CastID: t.ID, Spell: t.Spell, CreatureID: foe.ID.String(), Creature: foe.Name, Trigger: "action", Success: ok, SourceIDs: []string{srd521.SourceID(t.Spell)}}
+		if hexNote != "" {
+			receipt.SourceIDs = append(receipt.SourceIDs, srd521.HexSource)
+		}
 		if ok {
 			endEnsnaring(encounter, t)
-			receipt.Reason = fmt.Sprintf("%s takes its action to break free with a Strength (Athletics) check: Ensnaring Strike ends on it.", foe.Name)
+			receipt.Reason = fmt.Sprintf("%s takes its action to break free with a Strength (Athletics) check%s: Ensnaring Strike ends on it.", foe.Name, hexNote)
 		} else {
-			receipt.Reason = fmt.Sprintf("%s takes its action to break free with a Strength (Athletics) check and fails.", foe.Name)
+			receipt.Reason = fmt.Sprintf("%s takes its action to break free with a Strength (Athletics) check%s and fails.", foe.Name, hexNote)
 		}
 		emanation.areaSaves = append(emanation.areaSaves, receipt)
 		return true, nil
@@ -527,4 +537,19 @@ func confirmEnsnaringStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 	encounter.AddTurnEffect(combat.TurnEffect{ID: id, Kind: combat.TurnEffectEnsnaring, Spell: srd521.EnsnaringStrikeSpell, CasterID: pc.ID, TargetID: target.ID, At: combat.TurnStart, Ability: "strength", DC: dc, Dice: srd521.EnsnaringDice(r.SlotLevel), Sides: srd521.EnsnaringSides, DamageType: "piercing", Concentration: true}, srd521.EnsnaringSeconds/6)
 	r.Results = append(r.Results, srd521.CohortResult{TargetID: target.ID.String(), Target: target.Name, Outcome: fmt.Sprintf("%s: it has the Restrained condition while you concentrate, up to 1 minute; at the start of each of its turns it takes %dd6 piercing damage, and it can use an action to try to break free with a Strength (Athletics) check", outcome, srd521.EnsnaringDice(r.SlotLevel))})
 	return false, nil
+}
+
+// hexedAbility reports that a live Hex curses the creature's checks with
+// ability: Hex gives Disadvantage on ability checks made with the chosen
+// ability only.
+func hexedAbility(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, creature uuid.UUID, ability string) (bool, error) {
+	now, err := damageClock(ctx, tx, campaignID, encounter)
+	if err != nil {
+		return false, err
+	}
+	effects, err := game.ReadCohortEffects(ctx, tx, campaignID, creature, srd521.HexSpell, now)
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(effects, func(e game.CohortEffect) bool { return e.Concentration.Choice == ability }), nil
 }

@@ -303,6 +303,9 @@ func invocationReason(b *Build, level int, invocation string) string {
 		}
 		return ""
 	}
+	if reason, ok := moreInvocationReason(b, level, invocation); ok {
+		return reason
+	}
 	return fmt.Sprintf("Eldritch Invocation %q is not played yet.", invocation)
 }
 
@@ -349,6 +352,8 @@ func projectWarlockFeatures(sheet *CharacterSheet, level int, f *FeatureFixture)
 			sheet.Capabilities = append(sheet.Capabilities, Capability{invocation, "Agonizing Blast (" + label + ": add your Charisma modifier to its damage rolls)", agonizingBlastSource, true})
 		case FeatureArmorOfShadows:
 			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Armor of Shadows (cast Mage Armor on yourself without a slot)", armorOfShadowsSource, true})
+		case FeatureEldritchMind, FeatureEldritchSpear, FeatureFiendishVigor, FeatureDevilsSight, FeatureRepelling, FeatureThirsting, FeatureLifedrinker:
+			projectMoreInvocation(sheet, invocation)
 		case FeaturePactOfTheTome:
 			t, _ := parseTome(invocation)
 			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Pact of the Tome (Book of Shadows, a Spellcasting Focus; prepared: " + strings.Join(append(slices.Clone(t.Cantrips), t.Rituals...), ", ") + ")", pactOfTheTomeSource, true})
@@ -408,6 +413,9 @@ func warlockCastIDs(b *Build, level int) []string {
 	if hasInvocation(b, FeatureArmorOfShadows) {
 		ids = append(ids, MageArmorSpell)
 	}
+	if hasInvocation(b, FeatureFiendishVigor) {
+		ids = append(ids, FalseLifeSpell)
+	}
 	return append(ids, b.Features.MysticArcanum...)
 }
 
@@ -431,6 +439,13 @@ func WarlockAccessReason(b *Build, level int, spell CohortSpell, choice string, 
 		if slot != spell.Level {
 			return "Armor of Shadows casts Mage Armor at level 1 without a slot."
 		}
+	case choice == CohortVigor:
+		if spell.ID != FalseLifeSpell || !hasInvocation(b, FeatureFiendishVigor) {
+			return "Fiendish Vigor casts only False Life, for a Warlock that chose it."
+		}
+		if slot != spell.Level {
+			return "Fiendish Vigor casts False Life at level 1 without a slot."
+		}
 	case choice == CohortArcanum:
 		if arcanum < 0 {
 			return spell.Label + " is not one of your Mystic Arcanum spells."
@@ -445,6 +460,8 @@ func WarlockAccessReason(b *Build, level int, spell CohortSpell, choice string, 
 		return spell.Label + " has no such free casting for this caster."
 	case !prepared && spell.ID == MageArmorSpell:
 		return "Armor of Shadows casts Mage Armor without a slot; choose that casting."
+	case !prepared && spell.ID == FalseLifeSpell && !slices.Contains(b.Features.MysticArcanum, spell.ID):
+		return "Fiendish Vigor casts False Life without a slot; choose that casting."
 	case !prepared:
 		return "Mystic Arcanum casts " + spell.Label + " without a slot, once per Long Rest; choose that casting."
 	}
@@ -456,6 +473,9 @@ func warlockChoices(b *Build, spell CohortSpell) []SpellChoice {
 	var out []SpellChoice
 	if spell.ID == MageArmorSpell && hasInvocation(b, FeatureArmorOfShadows) {
 		out = append(out, SpellChoice{ID: CohortShadows, Label: "Armor of Shadows: cast on yourself at level 1 without a slot"})
+	}
+	if spell.ID == FalseLifeSpell && hasInvocation(b, FeatureFiendishVigor) {
+		out = append(out, SpellChoice{ID: CohortVigor, Label: "Fiendish Vigor: cast on yourself at level 1 without a slot, with the dice at their maximum"})
 	}
 	if slices.Contains(b.Features.MysticArcanum, spell.ID) {
 		out = append(out, SpellChoice{ID: CohortArcanum, Label: fmt.Sprintf("Mystic Arcanum: cast at level %d without a slot, once until a Long Rest", spell.Level)})
@@ -486,7 +506,7 @@ func projectWarlockCasting(sheet *CharacterSheet, b *Build, level int) error {
 		case spell.Level > 0:
 			levels = append(levels, slot)
 		}
-		components := []string{"verbal"}
+		components := verbalComponents(spell)
 		if spell.Somatic {
 			components = append(components, "somatic")
 		}
@@ -497,7 +517,7 @@ func projectWarlockCasting(sheet *CharacterSheet, b *Build, level int) error {
 		if prepared {
 			choices = append(spell.Choices(), choices...)
 		}
-		sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, Spell{ID: id, Label: spell.Label, Known: true, Prepared: prepared, Playable: true, Components: components, ComponentsAvailable: b.Casting.CohortComponents(spell) == "", SlotLevels: levels, SourceID: prefix + "spells/" + id, Choices: choices, ChoiceRequired: spell.ChoiceRequired() || !prepared})
+		sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, Spell{ID: id, Label: spell.Label, Known: true, Prepared: prepared, Playable: true, Components: components, ComponentsAvailable: CohortBuildComponents(b, spell) == "", SlotLevels: levels, SourceID: prefix + "spells/" + id, Choices: choices, ChoiceRequired: spell.ChoiceRequired() || !prepared})
 	}
 	for i := range sheet.Capabilities {
 		if c := &sheet.Capabilities[i]; c.ID == FeaturePactMagic {

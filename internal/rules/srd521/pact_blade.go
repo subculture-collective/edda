@@ -1,6 +1,10 @@
 package srd521
 
-import "fmt"
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+)
 
 // Pact of the Blade (SRD 5.2.1 PDF p. 74; adapted, see Attribution). A
 // Warlock with the invocation conjures a Simple or Martial Melee weapon and
@@ -8,9 +12,11 @@ import "fmt"
 // weapon; the bond gives proficiency with it, makes it a Spellcasting Focus,
 // and lets its attack and damage rolls use Charisma in place of Strength or
 // Dexterity. The bond ends when the Warlock conjures again, dismisses it, or
-// loses the invocation; the conjured weapon then disappears. A magic weapon
-// bond, the damage type change and the 5-foot, 1-minute ending are not
-// played: Edda tracks neither magic weapons to bond nor positions over time.
+// loses the invocation; the conjured weapon then disappears. So does the bond
+// when the Warlock dies, and when the weapon is more than 5 feet away for 1
+// minute: Edda has no positions over time, so a trusted ruling on the weapon
+// states how far it is and since when (PactAway). A magic weapon bond is not
+// played: Edda tracks no magic weapons to bond.
 
 const (
 	// PactWeaponKey marks the conjured weapon's item record.
@@ -89,4 +95,48 @@ func PactWeaponAbility(sheet *CharacterSheet, w Weapon) string {
 // gives.
 func PactWeaponModifier(sheet *CharacterSheet, w Weapon) (Value, error) {
 	return weaponModifierFor(sheet, w, attackAbility(sheet, w, IncomingAttack{PactWeapon: true}), true)
+}
+
+const (
+	// PactAwayKey is the trusted ruling on the pact weapon's item: how far the
+	// weapon is from the Warlock, and since which campaign second.
+	PactAwayKey     = "srd521_pact_away"
+	pactAwayProfile = "pact-away-v1"
+	// PactAwayFeet is the distance the bond tolerates, and PactAwaySeconds how
+	// long the weapon may be farther away: more than 5 feet for 1 minute ends it.
+	PactAwayFeet    = 5
+	PactAwaySeconds = 60
+)
+
+// PactAway is the ruling that the pact weapon is Feet from the Warlock since
+// campaign second Since.
+type PactAway struct {
+	Profile string `json:"profile"`
+	Feet    int    `json:"feet"`
+	Since   int    `json:"since"`
+}
+
+// DecodePactAway strictly reads the ruling from an item's properties; missing
+// is none, and an unreadable ruling is none too, so it never ends a bond.
+func DecodePactAway(properties []byte) *PactAway {
+	var stored struct {
+		Away json.RawMessage `json:"srd521_pact_away"`
+	}
+	if json.Unmarshal(properties, &stored) != nil || len(stored.Away) == 0 {
+		return nil
+	}
+	d := json.NewDecoder(bytes.NewReader(stored.Away))
+	d.DisallowUnknownFields()
+	var away PactAway
+	if d.Decode(&away) != nil || away.Profile != pactAwayProfile || away.Feet < 0 || away.Since < 0 {
+		return nil
+	}
+	return &away
+}
+
+// Lapsed reports a bond the ruling ended at campaign second now: the weapon has
+// been more than 5 feet away for at least 60 seconds. 5 feet for any time, or
+// 6 feet for 59 seconds, does not end it.
+func (a *PactAway) Lapsed(now int) bool {
+	return a != nil && a.Feet > PactAwayFeet && now-a.Since >= PactAwaySeconds
 }

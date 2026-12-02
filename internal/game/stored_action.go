@@ -287,6 +287,13 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		Bonded bool `json:"srd521_pact_weapon"`
 	}
 	_ = json.Unmarshal(properties, &pact)
+	if pact.Bonded {
+		// More than 5 feet away for a minute ends the bond and the weapon is gone.
+		if lapsed := srd521.DecodePactAway(properties).Lapsed(now); lapsed {
+			preview.Reason = "Your pact weapon is gone: it was more than 5 feet away from you for 1 minute, which ends the bond."
+			return result, nil
+		}
+	}
 	if result.PactWeapon = pact.Bonded && !result.Shillelagh && srd521.PactWeaponBonded(sheet, weapon.ID); result.PactWeapon {
 		if modifier, err = srd521.PactWeaponModifier(sheet, weapon); err != nil {
 			preview.Reason = err.Error()
@@ -303,7 +310,7 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 			return nil, err
 		}
 	}
-	if reason := weaponOptionsReason(sheet, weapon, mastery, options, result.PoisonersKit, result.Shillelagh); reason != "" {
+	if reason := weaponOptionsReason(sheet, weapon, mastery, options, result.PoisonersKit, result.Shillelagh, result.PactWeapon); reason != "" {
 		preview.Reason = reason
 		return result, nil
 	}
@@ -368,7 +375,14 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/fighter/weapon-mastery", srd521.MasterySource(mastery))
 	}
 	if result.PactWeapon {
-		preview.Options = append(preview.Options, "Pact weapon: you are proficient with it, and its attack and damage rolls use your Charisma modifier when that is higher.")
+		preview.Options = append(preview.Options, "Pact weapon: you are proficient with it, and its attack and damage rolls use your Charisma modifier when that is higher. Add +pact-necrotic, +pact-psychic or +pact-radiant to make this attack deal that damage type instead.")
+		if options.Lifedrinker {
+			preview.Options = append(preview.Options, fmt.Sprintf("Lifedrinker: once on your turn in an encounter, a hit deals an extra 1d6 %s damage, doubled on a Critical Hit.%s", srd521.LifedrinkerType(sheet), map[bool]string{true: " It also spends one Hit Die: you regain its roll plus your Constitution modifier, at least 1.", false: ""}[options.LifedrinkerHeal]))
+			preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/warlock/invocations/lifedrinker")
+		}
+		if options.Pact != "" {
+			preview.Options = append(preview.Options, "Pact weapon damage: this attack deals "+options.Pact+" damage in place of the weapon's own type.")
+		}
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/warlock/invocations/pact-of-the-blade")
 	}
 	if result.MagicWeapon > 0 {

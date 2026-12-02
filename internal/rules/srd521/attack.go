@@ -43,6 +43,10 @@ type AttackReceipt struct {
 	// DivineStrike is the Cleric's extra damage: a separate damage part, not
 	// included in Damage.
 	DivineStrike *ExtraDamage `json:"divine_strike,omitempty"`
+	// Lifedrinker is the extra 1d6 a Warlock's pact weapon hit dealt, and
+	// LifedrinkerHealed the Hit Points a Hit Die it spent restored.
+	Lifedrinker       *ExtraDamage `json:"lifedrinker,omitempty"`
+	LifedrinkerHealed int          `json:"lifedrinker_healed,omitempty"`
 	// GreatWeaponFighting records the weapon dice whose 1s and 2s counted as 3s
 	// (Raw is what was rolled); SavageAttacker the two rolls of a hit that
 	// used the feat. Both are included in Damage.
@@ -62,6 +66,9 @@ type AttackReceipt struct {
 	// HuntersMark is the extra Force damage of a hit on the marked creature. It
 	// is a separate damage instance and is not included in Damage.
 	HuntersMark *ExtraDamage `json:"hunters_mark,omitempty"`
+	// Hex is the extra Necrotic damage of a hit on the cursed creature, a
+	// separate damage instance as well.
+	Hex *ExtraDamage `json:"hex,omitempty"`
 
 	// Advantage and Disadvantage list the durable facts that granted each.
 	// When only one applies, D20s holds both rolled dice and Die the kept one

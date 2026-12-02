@@ -6,6 +6,7 @@ import (
 
 	"git.subcult.tv/subculture-collective/edda/internal/db"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -24,6 +25,13 @@ func resolvePactBlade(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc d
 	}
 	if err := json.Unmarshal(stats, &envelope); err != nil || envelope.Build.Features == nil {
 		return nil, ErrActionRefresh
+	}
+	lapsed, err := game.PactBondLapsed(ctx, tx, campaignID, pc.ID)
+	if err != nil {
+		return nil, err
+	}
+	if lapsed {
+		envelope.Build.Features.PactWeapon = ""
 	}
 	receipt, err := srd521.BondPactWeapon(&envelope.Build, entry)
 	if err != nil {
@@ -99,4 +107,15 @@ func confirmWarlockChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 		return nil, err
 	}
 	return again, nil
+}
+
+// endPactBondAtDeath ends the Warlock's bond when it dies: the pact weapon
+// disappears with it. A character with no bond is untouched.
+func endPactBondAtDeath(ctx context.Context, tx pgx.Tx, campaignID, pcID uuid.UUID) error {
+	tag, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats#-'{srd521,features,pact_weapon}',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND stats#>>'{srd521,features,pact_weapon}' IS NOT NULL`, db.ToPgUUID(pcID), db.ToPgUUID(campaignID))
+	if err != nil || tag.RowsAffected() == 0 {
+		return err
+	}
+	_, err = tx.Exec(ctx, `DELETE FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND jsonb_exists(properties,$3)`, db.ToPgUUID(campaignID), db.ToPgUUID(pcID), srd521.PactWeaponKey)
+	return err
 }

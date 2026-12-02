@@ -1140,6 +1140,11 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			}
 		}
 	}
+	// Thirsting Blade's second attack of the Attack action is for the bonded
+	// pact weapon only.
+	if (intent.Kind == srd521.MartialAttack || intent.Kind == combat.EncounterUnarmed) && encounter.Budget.PactExtra && !result.PactWeapon && !strings.Contains(intent.EntryID, "+light") && !strings.Contains(intent.EntryID, "+nick") {
+		return unavailable("Thirsting Blade's second attack is for your bonded pact weapon only.")
+	}
 	// Spend only on a copy so previews remain read-only.
 	copy := *encounter
 	copy.Actors = append([]combat.EncounterActor(nil), encounter.Actors...)

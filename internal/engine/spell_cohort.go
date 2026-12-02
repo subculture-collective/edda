@@ -57,7 +57,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		switch spell.ID {
 		case srd521.GuidanceSpell, srd521.ResistanceSpell:
 			casting.Concentration.RecipientIDs = []string{first.ID.String()}
-		case srd521.HuntersMarkSpell:
+		case srd521.HuntersMarkSpell, srd521.HexSpell:
 			casting.Concentration.RecipientIDs = []string{first.ID.String()}
 		case srd521.PassWithoutTrace:
 			// The caster is always in its own aura, chosen or not.

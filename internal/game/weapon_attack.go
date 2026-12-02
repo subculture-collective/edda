@@ -28,7 +28,7 @@ func weaponOption(sheet *srd521.CharacterSheet, w srd521.Weapon) string {
 
 // weaponOptionsReason names why the chosen options can't go with this attack,
 // or "".
-func weaponOptionsReason(sheet *srd521.CharacterSheet, w srd521.Weapon, mastery string, o srd521.WeaponOptions, kit, shillelagh bool) string {
+func weaponOptionsReason(sheet *srd521.CharacterSheet, w srd521.Weapon, mastery string, o srd521.WeaponOptions, kit, shillelagh, pact bool) string {
 	switch {
 	case o.NoMastery && mastery == "":
 		return "This weapon has no mastery property of yours to decline."
@@ -44,6 +44,14 @@ func weaponOptionsReason(sheet *srd521.CharacterSheet, w srd521.Weapon, mastery 
 		return "Choose one extra damage option for this attack."
 	case o.Force && !shillelagh:
 		return "Force damage needs a live Shillelagh on this Club or Quarterstaff."
+	case o.Lifedrinker && srd521.LifedrinkerType(sheet) == "":
+		return "Lifedrinker needs the isolated Warlock of level 9 or higher that chose it."
+	case o.Lifedrinker && !pact:
+		return "Lifedrinker works only with your bonded pact weapon."
+	case o.Pact != "" && !pact:
+		return "Necrotic, Psychic or Radiant damage needs your bonded pact weapon."
+	case o.Pact != "" && o.Force:
+		return "Choose one damage type for this attack."
 	case len(o.Cunning) > 0:
 		if reason := srd521.CunningStrikeReason(sheet, o.Cunning, kit); reason != "" {
 			return reason

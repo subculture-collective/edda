@@ -104,13 +104,15 @@ func readPlantFacts(stats []byte, location *uuid.UUID) []srd521.PlantEvent {
 // markedCreatureDown reports that the creature the caster's Hunter's Mark names
 // has dropped to 0 Hit Points. Anything unreadable is not down, so the answer
 // discloses nothing about a creature that isn't.
-func markedCreatureDown(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, id string) (bool, error) {
+func markedCreatureDown(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, id string, laterThan int) (bool, error) {
 	marked, err := uuid.Parse(id)
 	if err != nil {
 		return false, nil
 	}
 	var down bool
-	err = database.QueryRow(ctx, `SELECT COALESCE((SELECT NOT alive OR COALESCE(hp,0)<=0 FROM npcs WHERE id=$1 AND campaign_id=$2),(SELECT hp<=0 FROM player_characters WHERE id=$1 AND campaign_id=$2),false)`, marked, campaign).Scan(&down)
+	// laterThan is the campaign second the cast must come after the recorded
+	// death: Hex moves on a later turn, never the one the creature dropped on.
+	err = database.QueryRow(ctx, `SELECT COALESCE((SELECT (NOT alive OR COALESCE(hp,0)<=0) AND ($3=0 OR COALESCE((properties->'srd521_death'->>'died_at')::int,-1)<$3) FROM npcs WHERE id=$1 AND campaign_id=$2),(SELECT hp<=0 FROM player_characters WHERE id=$1 AND campaign_id=$2),false)`, marked, campaign, laterThan).Scan(&down)
 	return down, err
 }
 
@@ -141,15 +143,21 @@ func prepareWave2(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		return err
 	}
 	switch {
-	case spell.ID == srd521.HuntersMarkSpell && choice == srd521.CohortMove:
+	case srd521.IsMarkSpell(spell.ID) && choice == srd521.CohortMove:
 		// Only after the marked creature drops to 0 Hit Points, and with the same
-		// reason whatever the cause, so it discloses nothing.
-		blocked = "Hunter's Mark can move only after the marked creature has dropped to 0 Hit Points."
+		// reason whatever the cause, so it discloses nothing. A Hex also waits for
+		// a later turn than the one the creature dropped on.
+		blocked = spell.Label + " can move only after the marked creature has dropped to 0 Hit Points."
+		later := 0
+		if spell.ID == srd521.HexSpell {
+			blocked = "Hex can move only on a later turn after the cursed creature has dropped to 0 Hit Points."
+			later = now
+		}
 		c := casting.Concentration
-		if c == nil || c.Spell != srd521.HuntersMarkSpell || c.StartedAt > now || c.ExpiresAt <= now || len(c.RecipientIDs) != 1 {
+		if c == nil || c.Spell != spell.ID || c.StartedAt > now || c.ExpiresAt <= now || len(c.RecipientIDs) != 1 {
 			return blocked, true, nil
 		}
-		down, err := markedCreatureDown(ctx, database, campaign.ID, c.RecipientIDs[0])
+		down, err := markedCreatureDown(ctx, database, campaign.ID, c.RecipientIDs[0], later)
 		if err != nil || !down {
 			return blocked, true, err
 		}
