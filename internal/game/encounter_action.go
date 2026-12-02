@@ -1178,8 +1178,19 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return unavailable(err.Error())
 		}
 	} else if intent.Kind != srd521.EndConcentration {
-		if err := copy.Spend(pc.ID, result.SpendKind(intent)); err != nil {
+		kind := result.SpendKind(intent)
+		haste := kind == combat.EncounterUtilize && encounter.Budget.HasteAction
+		if err := copy.Spend(pc.ID, kind); err != nil {
 			return unavailable(err.Error())
+		}
+		// Haste's extra action pays for the Utilize and leaves the action free.
+		if haste {
+			for i, c := range p.Costs {
+				if c.ResourceID == srd521.ActionUtilize+"-action" {
+					p.Costs[i].ResourceID = "haste-action"
+				}
+			}
+			p.Options = append(p.Options, "Haste's extra action pays for the Utilize action; your action stays free.")
 		}
 	}
 

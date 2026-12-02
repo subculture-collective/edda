@@ -23,6 +23,10 @@ const (
 	// (EncounterActor.HasteSpell), +2 Armor Class, Advantage on Dexterity
 	// saving throws and a limited extra action. Concentration.
 	TurnEffectHaste = "haste"
+	// TurnEffectLethargy is the wave of lethargy that follows Haste: Choice is
+	// the Incapacitated instance it gave, and the actor's Speed is 0 (
+	// EncounterActor.Lethargic). It ends as the creature's next turn ends.
+	TurnEffectLethargy = "haste-lethargy"
 	// TurnEffectShield is Shield on the caster: +5 Armor Class until the start
 	// of its next turn. It takes no Concentration.
 	TurnEffectShield = "shield"
@@ -52,6 +56,11 @@ func (e *Encounter) replaceTurnEffect(target uuid.UUID, kind string) {
 // place of the same kind from an earlier cast.
 func (e *Encounter) AddSelfSpell(t TurnEffect, rounds int) {
 	e.replaceTurnEffect(t.TargetID, t.Kind)
+	// A new Haste on a creature that is hasted takes the place of the old one,
+	// which ends without lethargy.
+	if t.Kind == TurnEffectHaste {
+		e.LethargyDue = slices.DeleteFunc(slices.Clone(e.LethargyDue), func(id uuid.UUID) bool { return id == t.TargetID })
+	}
 	e.AddTurnEffect(t, rounds)
 }
 
@@ -177,4 +186,43 @@ func (e *Encounter) CursedSave(id uuid.UUID, ability string) bool {
 // Confused reports a creature that failed Confusion's save.
 func (e *Encounter) Confused(id uuid.UUID) bool {
 	return e != nil && e.turnEffectOn(id, TurnEffectConfusion) != nil
+}
+
+// TakeLethargyDue returns, and clears, the creatures whose Haste ended since the
+// engine last settled.
+func (e *Encounter) TakeLethargyDue() []uuid.UUID {
+	due := e.LethargyDue
+	e.LethargyDue = nil
+	return due
+}
+
+// Lethargic reports a creature under Haste's wave of lethargy.
+func (e *Encounter) Lethargic(id uuid.UUID) bool {
+	return e != nil && e.turnEffectOn(id, TurnEffectLethargy) != nil
+}
+
+// AddLethargy records the lethargy whose Incapacitated instance is instance on a
+// creature whose Haste has just ended, until the end of its next turn: that turn
+// when it is just starting (thisTurn), else its following one. Its Speed is 0,
+// and a turn it is already in has no movement left.
+func (e *Encounter) AddLethargy(id uuid.UUID, instance string, thisTurn bool) {
+	a := e.actor(id)
+	if a == nil || e.Lethargic(id) {
+		return
+	}
+	index := slices.IndexFunc(e.Actors, func(o EncounterActor) bool { return o.ID == id })
+	round := e.Round
+	if !thisTurn && index <= e.Turn {
+		round++
+	}
+	// The effect runs out as the turn after that one starts.
+	end := TurnEffect{ID: instance, Kind: TurnEffectLethargy, Spell: srd521.HasteSpell, CasterID: id, TargetID: id, Choice: instance, EndsRound: round, EndsTurn: index + 1}
+	if index+1 >= len(e.Actors) {
+		end.EndsRound, end.EndsTurn = round+1, 0
+	}
+	e.TurnEffects = append(slices.Clone(e.TurnEffects), end)
+	a.Lethargic = true
+	if e.Status == "active" && e.Active().ID == id {
+		e.Budget.Movement, e.Budget.HasteAction = 0, false
+	}
 }

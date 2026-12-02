@@ -50,6 +50,10 @@ const (
 	// which is never an intent's kind.
 	EncounterHolyNimbus = "combat-holy-nimbus"
 	EncounterNimbusFree = "holy-nimbus-free"
+	// EncounterUtilize is what an item use that takes the Utilize action spends:
+	// Haste's extra action first, otherwise the action. It is never an intent's
+	// kind.
+	EncounterUtilize = "utilize-action"
 	// EncounterSuperior is the Monk's Superior Defense at the start of its
 	// turn. It spends Focus and none of the turn's resources.
 	EncounterSuperior = "combat-superior-defense"
@@ -206,6 +210,10 @@ type EncounterActor struct {
 	// SlowSpell says a failed Slow save halves the actor's Speed; the turn
 	// effect of the same name holds the rest of the spell.
 	SlowSpell bool `json:"slow_spell,omitempty"`
+	// Lethargic says Haste's wave of lethargy leaves the actor's Speed at 0
+	// (its Incapacitated instance is in Conditions); the turn effect of the
+	// same name ends both.
+	Lethargic bool `json:"lethargic,omitempty"`
 	// HasteSpell says Haste doubles the actor's Speed; the turn effect of the
 	// same name holds the rest of the spell.
 	HasteSpell bool `json:"haste_spell,omitempty"`
@@ -315,17 +323,20 @@ type TurnBudget struct {
 // Encounter is the supported two-actor fixture, separate from legacy combat.
 // Initiative is rolled once. Equal totals put the player first (declared tie choice).
 type Encounter struct {
-	Bandit    *srd521.BanditProfile `json:"bandit,omitempty"`
-	Beast     *srd521.BeastProfile  `json:"beast,omitempty"`
-	Reaction  *ReactionState        `json:"reaction,omitempty"`
-	NPCTactic string                `json:"npc_tactic,omitempty"`
-	Space     *Space                `json:"space,omitempty"`
-	ID        uuid.UUID             `json:"id"`
-	Status    string                `json:"status"`
-	Round     int                   `json:"round"`
-	Turn      int                   `json:"turn"`
-	Actors    []EncounterActor      `json:"actors"`
-	Budget    TurnBudget            `json:"budget"`
+	Bandit   *srd521.BanditProfile `json:"bandit,omitempty"`
+	Beast    *srd521.BeastProfile  `json:"beast,omitempty"`
+	Reaction *ReactionState        `json:"reaction,omitempty"`
+	// LethargyDue lists the creatures whose Haste just ended; the engine gives
+	// each its lethargy when the action settles.
+	LethargyDue []uuid.UUID      `json:"lethargy_due,omitempty"`
+	NPCTactic   string           `json:"npc_tactic,omitempty"`
+	Space       *Space           `json:"space,omitempty"`
+	ID          uuid.UUID        `json:"id"`
+	Status      string           `json:"status"`
+	Round       int              `json:"round"`
+	Turn        int              `json:"turn"`
+	Actors      []EncounterActor `json:"actors"`
+	Budget      TurnBudget       `json:"budget"`
 	// Delayed holds the durable damage events waiting for a turn to end.
 	Delayed []srd521.DelayedDamage `json:"delayed,omitempty"`
 	// Emanation is the active Spirit Guardians, if any.
@@ -466,13 +477,13 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterBonusDisengage || kind == EncounterBonusDashDisengage {
 			e.Budget.Disengaged = true
 		}
-	case srd521.SpellCast, srd521.ItemUse, EncounterDash, EncounterDodge, EncounterHide, EncounterEscape, EncounterDisengage:
+	case srd521.SpellCast, srd521.ItemUse, EncounterUtilize, EncounterDash, EncounterDodge, EncounterHide, EncounterEscape, EncounterDisengage:
 		if kind == EncounterEscape && e.escapable() == nil {
 			return fmt.Errorf("You are not Grappled.")
 		}
-		// Haste's extra action is for these three, so it goes first: the
+		// Haste's extra action is for these four, so it goes first: the
 		// action stays free for a full Attack action.
-		if hasteKind := kind == EncounterDash || kind == EncounterHide || kind == EncounterDisengage; hasteKind && e.Budget.HasteAction {
+		if hasteKind := kind == EncounterDash || kind == EncounterHide || kind == EncounterDisengage || kind == EncounterUtilize; hasteKind && e.Budget.HasteAction {
 			e.Budget.HasteAction = false
 		} else if err := e.spendAction(kind != srd521.SpellCast); err != nil {
 			return err
@@ -1304,6 +1315,9 @@ func actorSpeed(actor EncounterActor) int {
 	}
 	if actor.HasteSpell {
 		speed *= 2
+	}
+	if actor.Lethargic {
+		speed = 0
 	}
 	return speed
 }

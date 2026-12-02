@@ -73,3 +73,67 @@ func TestShieldWindowSpendsTheReactionOnce(t *testing.T) {
 		t.Fatal("spent twice")
 	}
 }
+
+// Haste's extra action pays for a Utilize before the action does, as it does
+// for Dash, Disengage and Hide.
+func TestUtilizeSpendsHasteActionFirst(t *testing.T) {
+	e, player, _ := shieldEncounter(true)
+	e.Budget = TurnBudget{Action: true, BonusAction: true, Movement: 30, HasteAction: true}
+	if err := e.Spend(player.ID, EncounterUtilize); err != nil || e.Budget.HasteAction || !e.Budget.Action {
+		t.Fatalf("first: %v %+v", err, e.Budget)
+	}
+	if err := e.Spend(player.ID, EncounterUtilize); err != nil || e.Budget.Action {
+		t.Fatalf("second: %v %+v", err, e.Budget)
+	}
+	if err := e.Spend(player.ID, EncounterUtilize); err == nil {
+		t.Fatal("a third Utilize was free")
+	}
+}
+
+// Haste's end queues the lethargy; the lethargy runs through the end of the
+// creature's next turn and takes its Incapacitated instance with it.
+func TestHasteEndQueuesLethargyThatEndsAfterTheNextTurn(t *testing.T) {
+	e, player, foe := shieldEncounter(true)
+	e.AddSelfSpell(TurnEffect{ID: "h", Kind: TurnEffectHaste, Spell: srd521.HasteSpell, CasterID: player.ID, TargetID: player.ID, Concentration: true}, 10)
+	e.Hasten(player.ID)
+	// The foe's turn: Concentration is lost.
+	e.Advance()
+	if e.Active().ID != foe.ID {
+		t.Fatal("not the foe's turn")
+	}
+	if e.EndConcentrationEffects(""); len(e.LethargyDue) != 1 || e.LethargyDue[0] != player.ID || e.actor(player.ID).HasteSpell {
+		t.Fatalf("due %v", e.LethargyDue)
+	}
+	for _, id := range e.TakeLethargyDue() {
+		instance := srd521.ConditionInstance{ID: "l", Condition: srd521.ConditionIncapacitated, Source: srd521.SourceID(srd521.HasteSpell)}
+		var err error
+		if e.actor(id).Conditions, err = e.actor(id).Conditions.WithInstance(instance); err != nil {
+			t.Fatal(err)
+		}
+		e.AddLethargy(id, "l", false)
+	}
+	if len(e.LethargyDue) != 0 || !e.Lethargic(player.ID) || actorSpeed(*e.actor(player.ID)) != 0 || !e.actor(player.ID).IsIncapacitated() {
+		t.Fatalf("lethargy: %+v", e.actor(player.ID))
+	}
+	// The player's next turn begins: still lethargic, no movement.
+	e.Advance()
+	if e.ExpireTurnEffects(); !e.Active().Player || !e.Lethargic(player.ID) || e.Budget.Movement != 0 || !e.actor(player.ID).IsIncapacitated() {
+		t.Fatalf("next turn: %+v budget %+v", e.actor(player.ID), e.Budget)
+	}
+	// It ends as the following turn starts, with its condition.
+	e.Advance()
+	e.ExpireTurnEffects()
+	if e.Lethargic(player.ID) || e.actor(player.ID).Lethargic || e.actor(player.ID).IsIncapacitated() || actorSpeed(*e.actor(player.ID)) != 30 {
+		t.Fatalf("ended: %+v", e.actor(player.ID))
+	}
+}
+
+// A Haste that is replaced by a new Haste is not an ending.
+func TestRecastHasteQueuesNoLethargy(t *testing.T) {
+	e, player, _ := shieldEncounter(true)
+	e.AddSelfSpell(TurnEffect{ID: "h", Kind: TurnEffectHaste, CasterID: player.ID, TargetID: player.ID}, 10)
+	e.AddSelfSpell(TurnEffect{ID: "h2", Kind: TurnEffectHaste, CasterID: player.ID, TargetID: player.ID}, 10)
+	if len(e.LethargyDue) != 0 {
+		t.Fatalf("due %v", e.LethargyDue)
+	}
+}

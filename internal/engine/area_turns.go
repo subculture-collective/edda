@@ -144,6 +144,9 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 		}
 		r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s ends on %s: its concentration ended.", label, actorName(encounter, t.TargetID)))
 	}
+	if err := r.hasteLethargy(ctx, encounter, false, live && concentration.Spell == srd521.HasteSpell); err != nil || !activeEncounter(encounter) {
+		return err
+	}
 	if h := encounter.Hail; h != nil && fixture != nil {
 		if ruling, ok := ruleFor(caster, srd521.IceStormSpell, 4); ok {
 			h.Members = ruledMembers(encounter, ruling)
@@ -531,6 +534,9 @@ func (r *emanationRun) areaTurnStart(ctx context.Context, encounter *combat.Enco
 		if s, ok := srd521.CohortSpellByID(t.Spell); ok && t.Kind == combat.TurnEffectSearing {
 			r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s ends on %s.", s.Label, actorName(encounter, t.TargetID)))
 		}
+	}
+	if err := r.hasteLethargy(ctx, encounter, true, false); err != nil || !activeEncounter(encounter) {
+		return err
 	}
 	if err := r.turnEffects(ctx, encounter, combat.TurnStart); err != nil || !activeEncounter(encounter) {
 		return err

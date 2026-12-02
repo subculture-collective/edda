@@ -207,6 +207,16 @@ func (e *Encounter) EndTurnEffect(id string, target uuid.UUID) bool {
 		if e.Status == "active" && e.Active().ID == target {
 			e.Budget.HasteAction = false
 		}
+		// Whatever ends Haste washes lethargy over a creature still standing.
+		if a.HP > 0 && !slices.Contains(e.LethargyDue, target) {
+			e.LethargyDue = append(slices.Clone(e.LethargyDue), target)
+		}
+	}
+	if a := e.actor(target); a != nil && t.Kind == TurnEffectLethargy {
+		a.Lethargic = false
+		a.Conditions, _ = a.Without(func(c srd521.ConditionInstance) bool {
+			return c.ID == t.Choice && c.Source == srd521.SourceID(srd521.HasteSpell)
+		})
 	}
 	return true
 }
