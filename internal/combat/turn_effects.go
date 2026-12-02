@@ -16,6 +16,9 @@ import (
 const (
 	TurnStart = "start"
 	TurnEnd   = "end"
+	// TurnBoth is an effect that acts at the start and at the end of its
+	// target's turn.
+	TurnBoth = "both"
 
 	// TurnEffectSearing is Searing Smite's burn: at the start of each of the
 	// target's turns it takes the spell's Fire dice, then makes a Constitution
@@ -77,6 +80,22 @@ const (
 	// caster's Concentration.
 	TurnEffectLaughter = "hideous-laughter"
 
+	// TurnEffectFear is Fear on a creature that failed its Wisdom save: at the
+	// start of each of its turns it must take the Dash action and move away from
+	// the caster (Budget.Commanded), and at the end of a turn it ends in a space
+	// without line of sight to the caster it saves again, a success ending the
+	// spell on it. Choice is its Frightened instance. It ends with the caster's
+	// Concentration.
+	TurnEffectFear = "fear"
+
+	// TurnEffectSlow is Slow on a creature that failed its Wisdom save: its
+	// Speed is halved (EncounterActor.SlowSpell), it takes a -2 penalty to
+	// Armor Class and Dexterity saving throws, it can't take Reactions and can
+	// make only one attack with the Attack action, and it saves again at the end
+	// of each of its turns, a success ending the spell on it. It ends with the
+	// caster's Concentration.
+	TurnEffectSlow = "slow"
+
 	// ShiningAdvantage labels the Advantage Shining Smite gives attack rolls
 	// against its target.
 	ShiningAdvantage = "Shining Smite: the target sheds Bright Light, so attack rolls against it have Advantage"
@@ -110,6 +129,11 @@ type TurnEffect struct {
 	// Damaged marks a save the creature's damage triggered, which waits for
 	// the engine (Hideous Laughter).
 	Damaged bool `json:"damaged,omitempty"`
+	// Unmask and Sighted belong to the Advantage rider (TurnEffectExposed):
+	// the target can't benefit from the Invisible condition, and the Advantage
+	// is for attackers that can see it.
+	Unmask  bool `json:"unmask,omitempty"`
+	Sighted bool `json:"sighted,omitempty"`
 	// EndsRound and EndsTurn name the turn at whose start the span has run
 	// out.
 	EndsRound int `json:"ends_round"`
@@ -133,7 +157,7 @@ func (e *Encounter) TurnEffectsDue(at string) []TurnEffect {
 	active := e.Active().ID
 	var due []TurnEffect
 	for _, t := range e.TurnEffects {
-		if t.TargetID == active && t.At == at {
+		if t.TargetID == active && (t.At == at || t.At == TurnBoth) {
 			due = append(due, t)
 		}
 	}
@@ -160,6 +184,12 @@ func (e *Encounter) EndTurnEffect(id string, target uuid.UUID) bool {
 	}
 	t := e.TurnEffects[i]
 	e.TurnEffects = slices.Delete(slices.Clone(e.TurnEffects), i, i+1)
+	// Fear's Frightened instance goes with it, and only its own.
+	if a := e.actor(target); a != nil && t.Kind == TurnEffectFear {
+		a.Conditions, _ = a.Without(func(c srd521.ConditionInstance) bool {
+			return c.ID == t.Choice && c.Source == srd521.FearSource
+		})
+	}
 	// Hideous Laughter's conditions go with it, and only its own.
 	if a := e.actor(target); a != nil && t.Kind == TurnEffectLaughter {
 		a.Conditions, _ = a.Without(func(c srd521.ConditionInstance) bool {
@@ -168,6 +198,9 @@ func (e *Encounter) EndTurnEffect(id string, target uuid.UUID) bool {
 		if t.Amount == 1 {
 			a.Prone = false
 		}
+	}
+	if a := e.actor(target); a != nil && t.Kind == TurnEffectSlow {
+		a.SlowSpell = false
 	}
 	return true
 }
@@ -204,9 +237,13 @@ func (e *Encounter) EndConcentrationEffects(live string) []TurnEffect {
 	return ended
 }
 
-// Shining reports a creature under Shining Smite.
+// Shining reports a creature that can't benefit from the Invisible
+// condition: under Shining Smite, or under an Advantage rider that unmasks it
+// (Faerie Fire).
 func (e *Encounter) Shining(target uuid.UUID) bool {
-	return e != nil && slices.ContainsFunc(e.TurnEffects, func(t TurnEffect) bool { return t.Kind == TurnEffectShining && t.TargetID == target })
+	return e != nil && slices.ContainsFunc(e.TurnEffects, func(t TurnEffect) bool {
+		return t.TargetID == target && (t.Kind == TurnEffectShining || t.Kind == TurnEffectExposed && t.Unmask)
+	})
 }
 
 // shiningView is a creature's conditions as attacks read them: under Shining

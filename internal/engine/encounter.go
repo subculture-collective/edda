@@ -232,6 +232,10 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			attacks = append(attacks, a.ID)
 		}
 	}
+	// A slowed creature can make only one attack with its Attack action.
+	if encounter.Slowed(npc.ID) && len(attacks) > 1 {
+		attacks = attacks[:1]
+	}
 	// A creature Charmed by the player can't attack it.
 	if encounter.NPCCharmed() {
 		return receipts, effects, emanation.endTurn(ctx, encounter)
@@ -393,6 +397,8 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 		strength = srd521.BeastStrengthAttack(*encounter.Beast, id)
 	}
 	foeRollEffects(encounter, npc.ID, strength, &target)
+	// An Advantage rider that lasts for one attack roll is spent by this one.
+	encounter.SpendAdvantageAgainst(player.ID, npc.ID)
 	// A Sap hit gives only the NPC's next attack roll Disadvantage.
 	if sap := encounter.TakeSap(npc.ID); sap != "" {
 		target.Disadvantage = append(target.Disadvantage, sap)

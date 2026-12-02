@@ -21,6 +21,28 @@ type SceneLight struct {
 	Darkvision map[uuid.UUID]int `json:"darkvision_feet,omitempty"`
 	// DevilsSight lists the creatures with the Warlock's Devil's Sight.
 	DevilsSight []uuid.UUID `json:"devils_sight,omitempty"`
+	// Truesight is each creature's Truesight range in feet (True Seeing, a stat
+	// block): it sees Invisible creatures and sees in Darkness, magical Darkness
+	// included, out to that range.
+	Truesight map[uuid.UUID]int `json:"truesight_feet,omitempty"`
+	// SeesInvisible lists the creatures that see Invisible creatures at any
+	// range they can otherwise see (See Invisibility).
+	SeesInvisible []uuid.UUID `json:"sees_invisible,omitempty"`
+}
+
+// seesInvisible reports whether a sees Invisible creatures as if they were
+// visible, as far as the other creature is concerned: through See Invisibility,
+// or Truesight that reaches it.
+func (e *Encounter) seesInvisible(a, other uuid.UUID) bool {
+	if e.Light == nil {
+		return false
+	}
+	if slices.Contains(e.Light.SeesInvisible, a) {
+		return true
+	}
+	feet := e.Light.Truesight[a]
+	d := e.distanceBetween(a, other)
+	return feet > 0 && d >= 0 && d <= feet
 }
 
 // distanceBetween is the declared distance between two creatures, one of them
@@ -53,6 +75,11 @@ func (e *Encounter) obscurementSeenBy(target, observer uuid.UUID) string {
 		return zone
 	}
 	devils := e.Light != nil && slices.Contains(e.Light.DevilsSight, observer) && distance <= srd521.DevilsSightFeet
+	// Truesight sees in Darkness and magical Darkness out to its range, as
+	// Devil's Sight does.
+	if feet := e.Light.truesightOf(observer); feet > 0 && distance <= feet {
+		devils = true
+	}
 	if devils && e.Zone != nil && e.Zone.Rule().MagicalDarkness {
 		zone = ""
 	}
@@ -70,10 +97,20 @@ func (e *Encounter) obscurementSeenBy(target, observer uuid.UUID) string {
 	return obscurementName[max(level, obscurementLevel[zone])]
 }
 
+// truesightOf is a creature's Truesight range, or 0.
+func (l *SceneLight) truesightOf(id uuid.UUID) int {
+	if l == nil {
+		return 0
+	}
+	return l.Truesight[id]
+}
+
 // seenBy is a's view for srd521 d20 rules as observer sees it: its
-// conditions, and the obscurement of its space to that observer.
+// conditions, the obscurement of its space to that observer, and whether a
+// sees Invisible creatures at the observer's distance.
 func (e *Encounter) seenBy(a, observer EncounterActor) srd521.Combatant {
 	c := e.combatant(a)
+	c.SeesInvisible = e.seesInvisible(a.ID, observer.ID)
 	if o := e.obscurementSeenBy(a.ID, observer.ID); o != ObscurementNone {
 		c.Obscurement = o
 	} else {
@@ -91,5 +128,5 @@ func (e *Encounter) PlayerSees(id uuid.UUID) bool {
 		return false
 	}
 	seen, known := e.Sees(player.ID.String(), id.String())
-	return known && seen && srd521.CanSee(e.combatant(*player), e.seenBy(*a, *player))
+	return known && seen && srd521.CanSee(e.seenBy(*player, *a), e.seenBy(*a, *player))
 }

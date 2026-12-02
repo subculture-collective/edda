@@ -59,6 +59,9 @@ func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *
 			attacks = append(attacks, a.ID)
 		}
 	}
+	if encounter.Slowed(attacker) && len(attacks) > 1 {
+		attacks = attacks[:1]
+	}
 	for _, id := range attacks {
 		a, t := encounterActor(encounter, attacker), encounterActor(encounter, target)
 		if a == nil || t == nil || t.HP <= 0 || encounter.Status != "active" {
@@ -69,9 +72,8 @@ func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *
 			return nil, ErrActionRefresh
 		}
 		incoming := srd521.IncomingAttack{Advantage: conditions.Advantage, Disadvantage: conditions.Disadvantage, CriticalOnHit: conditions.CriticalOnHit, Sundering: encounter.TakeSundering(target, attacker)}
-		if encounter.Shining(target) {
-			incoming.Advantage = append(incoming.Advantage, combat.ShiningAdvantage)
-		}
+		incoming.Advantage = append(incoming.Advantage, encounter.AdvantageAgainst(target, attacker).Labels...)
+		encounter.SpendAdvantageAgainst(target, attacker)
 		if encounter.Haunted(attacker) {
 			incoming.Disadvantage = append(incoming.Disadvantage, srd521.PhantasmalDisadvantage)
 		}

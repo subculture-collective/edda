@@ -111,7 +111,7 @@ func TestIntegrationStunningStrikeSuccessAndRefusals(t *testing.T) {
 	if hit.Stun == nil || hit.Stun.Stunned || hit.Stun.SpeedBefore != 40 || hit.Stun.SpeedAfter != 20 || f.monkField("focus_spent") != 1 || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != hp-2 {
 		t.Fatalf("success: %+v", hit.Stun)
 	}
-	if foe := f.foe(); foe.SlowedFeet != 20 || foe.StunAdvantageBy == uuid.Nil || foe.Has(srd521.ConditionStunned) {
+	if foe := f.foe(); foe.SlowedFeet != 20 || len(f.encounter().AdvantageAgainst(f.target, uuid.Nil).Labels) != 1 || foe.Has(srd521.ConditionStunned) {
 		t.Fatalf("foe: %+v", foe)
 	}
 	// The next attack roll against it has Advantage, once.
@@ -120,12 +120,12 @@ func TestIntegrationStunningStrikeSuccessAndRefusals(t *testing.T) {
 		t.Fatalf("no Advantage in preview: %+v", p.Options)
 	}
 	second := receiptAs[srd521.UnarmedReceipt](t, f.act(combat.EncounterUnarmed, "damage", f.target, 15, 3))
-	if !slices.Contains(second.Attack.Advantage, combat.StunAdvantage) || f.foe().StunAdvantageBy != uuid.Nil {
+	if !slices.Contains(second.Attack.Advantage, combat.StunAdvantage) || len(f.encounter().AdvantageAgainst(f.target, uuid.Nil).Labels) != 0 {
 		t.Fatalf("second strike: %+v", second.Attack)
 	}
 	// Both effects end as the Monk's next turn starts; the wolf's bite misses.
 	f.act(combat.EncounterEndTurn, "", uuid.Nil, 1)
-	if foe := f.foe(); foe.SlowedFeet != 0 || foe.StunAdvantageBy != uuid.Nil {
+	if foe := f.foe(); foe.SlowedFeet != 0 || len(f.encounter().AdvantageAgainst(f.target, uuid.Nil).Labels) != 0 {
 		t.Fatalf("effects outlived the turn: %+v", foe)
 	}
 

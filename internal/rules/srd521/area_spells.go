@@ -190,7 +190,20 @@ type AreaSpell struct {
 	// Objects marks damage that nonmagical objects in the area also take with no
 	// save (Shatter). The object's ruling must state whether it is magical.
 	Objects bool
+	// Effect names what a failed save leaves on a creature besides damage and a
+	// condition for a short span, for the spells of the second coverage wave:
+	// EffectExposed (Faerie Fire), EffectHypnotic (Hypnotic Pattern) and
+	// EffectFear (Fear).
+	Effect string
 }
+
+// Area effects (see AreaSpell.Effect).
+const (
+	EffectExposed  = "exposed"
+	EffectHypnotic = "hypnotic"
+	EffectFear     = "fear"
+	EffectSlow     = "slow"
+)
 
 var areaSpells = map[string]AreaSpell{
 	// Blight has no area: it saves one visible creature.
@@ -251,7 +264,7 @@ func (a AreaSpell) SizeAt(spellLevel, slot int) int {
 
 // IsCircleSpell reports a spell this file owns.
 func IsCircleSpell(id string) bool {
-	return !IsArcaneUtility(id) && slices.ContainsFunc(slices.Concat(circleSpells, arcaneWave2Spells, arcaneWave3Spells, warlockAreaSpells, bardAreaSpells, coverageAreaSpells), func(s CohortSpell) bool { return s.ID == id })
+	return !IsArcaneUtility(id) && slices.ContainsFunc(slices.Concat(circleSpells, arcaneWave2Spells, arcaneWave3Spells, warlockAreaSpells, bardAreaSpells, coverageAreaSpells, coverage2AttackSpells, coverage2AreaSpells), func(s CohortSpell) bool { return s.ID == id })
 }
 
 // SourceID is a spell's source ID.
@@ -582,6 +595,8 @@ func circleChoices(id string) []SpellChoice {
 		return []SpellChoice{{CohortDisperse, "A strong wind disperses your cloud (no cost)", true}}
 	case SleepSpell:
 		return []SpellChoice{{CohortShake, "Shake the sleeper awake (action)", true}}
+	case HypnoticPatternSpell:
+		return []SpellChoice{{CohortShake, "Shake a creature out of its stupor (action)", true}}
 	case LesserRestoration:
 		var out []SpellChoice
 		for _, condition := range lesserRestorationConditions {

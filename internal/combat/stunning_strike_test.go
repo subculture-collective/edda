@@ -60,18 +60,20 @@ func TestStunningStrikeSuccessHalvesSpeedAndGivesOneAdvantage(t *testing.T) {
 	if err != nil || len(facts.Advantage) != 1 || facts.Advantage[0] != StunAdvantage || len(sources) == 0 {
 		t.Fatalf("facts: %+v %v", facts, err)
 	}
-	e.TakeStunAdvantage()
+	e.SpendAdvantageAgainst(foe, monk)
 	if facts, _, _ = e.PlayerAttack(); len(facts.Advantage) != 0 {
 		t.Fatalf("Advantage was not consumed: %+v", facts)
 	}
 	// Both effects end as the Monk's next turn starts, not before.
 	e.StunAdvantageFor(foe, monk)
 	e.Advance()
-	if actorSpeed(*e.actor(foe)) != 20 || e.actor(foe).StunAdvantageBy != monk {
+	e.ExpireTurnEffects()
+	if actorSpeed(*e.actor(foe)) != 20 || len(e.AdvantageAgainst(foe, monk).Labels) != 1 {
 		t.Fatal("the effects ended on the foe's turn")
 	}
 	e.Advance()
-	if actorSpeed(*e.actor(foe)) != 40 || e.actor(foe).StunAdvantageBy != uuid.Nil {
+	e.ExpireTurnEffects()
+	if actorSpeed(*e.actor(foe)) != 40 || len(e.AdvantageAgainst(foe, monk).Labels) != 0 {
 		t.Fatal("the effects outlived the Monk's next turn start")
 	}
 }

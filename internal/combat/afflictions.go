@@ -2,6 +2,7 @@ package combat
 
 import (
 	"slices"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
@@ -34,6 +35,12 @@ type Affliction struct {
 	Successes int    `json:"successes,omitempty"`
 	Failures  int    `json:"failures,omitempty"`
 	Petrified string `json:"petrified,omitempty"`
+}
+
+// OfCast reports whether the record belongs to the cast. A spell with two
+// conditions keeps one record for each, named "<cast>:<condition>".
+func (a Affliction) OfCast(cast string) bool {
+	return a.CastID == cast || strings.HasPrefix(a.CastID, cast+":")
 }
 
 // StartAffliction records one affliction the engine has applied, which lasts
@@ -140,7 +147,7 @@ func (e *Encounter) EndConcentrationAfflictions(keep string) []Affliction {
 	}
 	var ended []Affliction
 	for _, a := range slices.Clone(e.Afflictions) {
-		if a.Concentration && (keep == "" || a.CastID != keep) {
+		if a.Concentration && (keep == "" || !a.OfCast(keep)) {
 			if gone := e.EndAffliction(a.TargetID, a.CastID); gone != nil {
 				ended = append(ended, *gone)
 			}

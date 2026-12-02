@@ -116,10 +116,10 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 	// A condition that needs the caster's concentration (Flesh to Stone's
 	// Restrained) goes with it.
 	for _, a := range slices.Clone(encounter.Afflictions) {
-		if a.Concentration && (!live || concentration.ID != a.CastID) {
+		if a.Concentration && (!live || !a.OfCast(concentration.ID)) {
 			// Flesh to Stone held for its whole minute leaves the creature
 			// Petrified until something ends that condition.
-			full := concentration != nil && concentration.ID == a.CastID && concentration.ExpiresAt <= now
+			full := concentration != nil && a.OfCast(concentration.ID) && concentration.ExpiresAt <= now
 			if full && encounter.PetrifyForever(a.TargetID, a.CastID) {
 				r.areaNotes = append(r.areaNotes, fmt.Sprintf("Flesh to Stone ends, and %s stays Petrified: you concentrated for the whole minute.", actorName(encounter, a.TargetID)))
 				continue

@@ -100,8 +100,11 @@ func (r *emanationRun) foeRollRepeat(ctx context.Context, encounter *combat.Enco
 		return err
 	}
 	label, ability := "Ray of Enfeeblement", "Constitution"
-	if t.Kind == combat.TurnEffectLaughter {
+	switch t.Kind {
+	case combat.TurnEffectLaughter:
 		label, ability = "Hideous Laughter", "Wisdom"
+	case combat.TurnEffectSlow:
+		label, ability = "Slow", "Wisdom"
 	}
 	when := "the repeated"
 	if damaged {

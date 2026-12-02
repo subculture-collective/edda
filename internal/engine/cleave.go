@@ -70,6 +70,8 @@ func applyCleave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	if err != nil {
 		return err
 	}
+	// Slow takes 2 off its Armor Class.
+	ac -= encounter.ArmorPenalty(second.ID)
 	attack, err := srd521.ResolveCleaveAttack(sheet, weapon, ac, facts, dice)
 	if err != nil {
 		return err

@@ -200,6 +200,9 @@ type EncounterActor struct {
 	// Ally marks a friendly NPC on the player's side (allies.go). It is never
 	// the focus, and the encounter does not wait for it to fall.
 	Ally bool `json:"ally,omitempty"`
+	// SlowSpell says a failed Slow save halves the actor's Speed; the turn
+	// effect of the same name holds the rest of the spell.
+	SlowSpell bool `json:"slow_spell,omitempty"`
 	// SunderedBy is the Barbarian whose Sundering Blow gives the next attack
 	// roll by another creature against this actor +5, until the start of that
 	// Barbarian's next turn.
@@ -861,6 +864,7 @@ func (e *Encounter) IncomingAttack() (srd521.IncomingAttack, error) {
 		return target, err
 	}
 	target.Advantage, target.Disadvantage, target.CriticalOnHit = facts.Advantage, facts.Disadvantage, facts.CriticalOnHit
+	target.Advantage = append(target.Advantage, e.AdvantageAgainst(player.ID, npc.ID).Labels...)
 	if reason := e.dodgeDisadvantage(*player); reason != "" {
 		target.Disadvantage = append(target.Disadvantage, reason)
 	}
@@ -884,17 +888,12 @@ func (e *Encounter) PlayerAttack() (srd521.IncomingAttack, []string, error) {
 	if err != nil {
 		return srd521.IncomingAttack{}, nil, err
 	}
-	if npc := e.npc(); npc.StunAdvantageBy == e.player().ID {
-		facts.Advantage = append(facts.Advantage, StunAdvantage)
-		facts.SourceIDs = append(facts.SourceIDs, srd521.StunningStrikeSource)
-	}
+	exposed := e.AdvantageAgainst(e.npc().ID, e.player().ID)
+	facts.Advantage = append(facts.Advantage, exposed.Labels...)
+	facts.SourceIDs = append(facts.SourceIDs, exposed.Sources...)
 	if reason := e.vexAdvantage(e.npc().ID); reason != "" {
 		facts.Advantage = append(facts.Advantage, reason)
 		facts.SourceIDs = append(facts.SourceIDs, srd521.MasterySource(srd521.MasteryVex))
-	}
-	if e.Shining(e.npc().ID) {
-		facts.Advantage = append(facts.Advantage, ShiningAdvantage)
-		facts.SourceIDs = append(facts.SourceIDs, srd521.SourceID(srd521.ShiningSmiteSpell))
 	}
 	if e.StudiedTarget() {
 		facts.Advantage = append(facts.Advantage, srd521.StudiedAdvantage)
@@ -1122,7 +1121,7 @@ func (e *Encounter) dodgeDisadvantage(a EncounterActor) string {
 			attacker = *e.npc()
 		}
 	}
-	if !a.Dodging || a.IsIncapacitated() || actorSpeed(a) == 0 || e.Space == nil || e.Space.LineOfSight == nil || !*e.Space.LineOfSight || e.Space.Cover == "total" || !srd521.CanSee(e.combatant(a), e.seenBy(attacker, a)) {
+	if !a.Dodging || a.IsIncapacitated() || actorSpeed(a) == 0 || e.Space == nil || e.Space.LineOfSight == nil || !*e.Space.LineOfSight || e.Space.Cover == "total" || !srd521.CanSee(e.seenBy(a, attacker), e.seenBy(attacker, a)) {
 		return ""
 	}
 	return DodgeDisadvantage
@@ -1260,5 +1259,9 @@ func actorSpeed(actor EncounterActor) int {
 		speed -= srd521.SlowFeet
 	}
 	speed -= srd521.ExhaustionSpeedFeet(actor.Exhaustion)
-	return max(0, speed-actor.SlowedFeet)
+	speed = max(0, speed-actor.SlowedFeet)
+	if actor.SlowSpell {
+		speed = srd521.HalvedSpeed(speed)
+	}
+	return speed
 }

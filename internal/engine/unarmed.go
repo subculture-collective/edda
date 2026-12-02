@@ -57,6 +57,8 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			if err != nil {
 				return nil, "", err
 			}
+			// Slow takes 2 off its Armor Class.
+			ac -= encounter.ArmorPenalty(target.ID)
 			facts, conditionSources, err := encounter.PlayerAttack()
 			if err != nil {
 				return nil, "", ErrActionRefresh
@@ -76,8 +78,9 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			if err != nil {
 				return nil, "", err
 			}
-			// A Stunning Strike save's Advantage is for one attack roll.
-			encounter.TakeStunAdvantage()
+			// An Advantage rider that lasts for one attack roll (a Stunning
+			// Strike save, Guiding Bolt) is spent by this roll.
+			encounter.SpendAdvantageAgainst(target.ID, pc.ID)
 			// The roll spends an open Studied Attacks window on this creature; a
 			// miss opens a new one.
 			encounter.TakeStudied(target.ID)

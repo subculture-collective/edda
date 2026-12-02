@@ -60,7 +60,8 @@ func saverFor(ctx context.Context, tx pgx.Tx, campaignID, caster uuid.UUID, loca
 		s.Name, s.Defense = facts.Name, facts.Defense
 		switch {
 		case ability == "dexterity":
-			s.Save.Modifier = facts.Dex + bonus
+			// Slow takes 2 off its Dexterity saving throws.
+			s.Save.Modifier = facts.Dex + bonus - encounter.ArmorPenalty(id)
 		case ability == "constitution" && facts.Defense != nil:
 			s.Save.Modifier = facts.Defense.Constitution
 		case ability == "wisdom" && facts.Defense != nil:
@@ -212,6 +213,8 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 	dc := 8 + sheet.Proficiency.Value + sheet.Spellcasting.Modifier.Value
 	_, attacks := srd521.AttackSpellByID(spell.ID)
 	switch {
+	case plan.Choice == srd521.CohortShake && spell.ID == srd521.HypnoticPatternSpell:
+		return shakeHypnotized(encounter, r)
 	case plan.Choice == srd521.CohortShake:
 		if !active || encounter.Sleep == nil {
 			return ErrActionRefresh
@@ -303,6 +306,8 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 		return confirmAffliction(ctx, tx, campaignID, pc, plan, targets, encounter, request, r, dc, dice)
 	case spell.ID == srd521.SleepSpell:
 		return confirmSleep(ctx, tx, campaignID, pc, targets, encounter, request, r, dc, dice)
+	case spell.ID == srd521.SlowSpell:
+		return confirmSlow(ctx, tx, campaignID, pc, targets, encounter, request, r, dc, dice)
 	case hasArea:
 		return confirmArea(ctx, tx, campaignID, pc, plan, area, encounter, request, r, dc, srd521.PotentCantripBonus(sheet, spell), dice)
 	default:
@@ -349,6 +354,13 @@ func confirmCreatureSave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		case h.Killed:
 			outcome += "; it is reduced to 0 Hit Points and disintegrates: only fine dust remains, and its nonmagical worn and carried gear turns to dust with it"
 		}
+	}
+	if spell.ID == srd521.HarmSpell && !ok && h.Taken > 0 && !h.Killed {
+		note, err := reduceCreatureHitPointMaximum(ctx, tx, campaignID, t, encounter, request.ActionID.String(), h.Taken)
+		if err != nil {
+			return err
+		}
+		outcome += note
 	}
 	if spell.ID == srd521.ViciousMockerySpell && !ok && amount > 0 {
 		// Without an encounter no turn order is tracked, so the Disadvantage
@@ -457,6 +469,8 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if faith != nil {
 			ac += 2
 		}
+		// Slow takes 2 off its Armor Class.
+		ac -= encounter.ArmorPenalty(t.ID)
 	default:
 		return nil, ErrActionRefresh
 	}
@@ -474,7 +488,9 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	}
 	attack.SourceIDs = append(attack.SourceIDs, sources...)
 	if encounter != nil && encounter.Status == "active" {
-		// A spell attack roll ends Hide's Invisible condition after the roll.
+		// A spell attack roll spends an Advantage rider that lasts for one
+		// attack roll and ends Hide's Invisible condition after the roll.
+		encounter.SpendAdvantageAgainst(t.ID, pc.ID)
 		encounter.EndHide(srd521.HideEndAttack)
 	}
 	r.Dice, r.Total = append(r.Dice, attack.DamageDice...), r.Total+attack.Damage
@@ -554,6 +570,8 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			encounter.DenyOpportunity(t.ID)
 		}
 		outcome += "; it can't make Opportunity Attacks until the start of its next turn"
+	case srd521.GuidingBoltSpell:
+		outcome += guidingBoltRider(encounter, pc, t, request)
 	case srd521.AcidArrowSpell:
 		if delayed {
 			outcome += fmt.Sprintf("; %dd4 more Acid damage waits for the end of its next turn", 2+r.SlotLevel-srd521.AcidArrowSlotLevel)
@@ -730,6 +748,20 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	}
 	if area.Condition != "" && area.ConditionSeconds == 0 && !area.Lasting && !area.UntilStart {
 		if err := applyAreaCondition(ctx, tx, campaignID, pc, area, spell.ID, ruled, encounter, request, r, dc, dice); err != nil {
+			return err
+		}
+	}
+	switch area.Effect {
+	case srd521.EffectExposed:
+		if err := applyFaerieFire(ctx, tx, campaignID, pc, area, ruled, encounter, request, r, dc, dice); err != nil {
+			return err
+		}
+	case srd521.EffectHypnotic:
+		if err := applyHypnoticPattern(ctx, tx, campaignID, pc, area, ruled, encounter, request, r, dc, dice); err != nil {
+			return err
+		}
+	case srd521.EffectFear:
+		if err := applyFear(ctx, tx, campaignID, pc, area, ruled, encounter, request, r, dc, dice); err != nil {
 			return err
 		}
 	}

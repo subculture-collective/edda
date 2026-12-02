@@ -744,6 +744,15 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 				return spell.Label + " needs an active encounter: a restrained creature's escape is tracked only there.", nil
 			}
 		}
+		if spell.ID == srd521.SlowSpell {
+			encounter, err := ReadEncounter(ctx, database, campaign.ID)
+			if err != nil {
+				return "", err
+			}
+			if encounter == nil || encounter.Status != "active" {
+				return "Slow needs an active encounter: its repeated saves and turn limits are tracked only there.", nil
+			}
+		}
 		needDefense := area.Ability == "constitution" || area.Ability == "wisdom" || area.Ability == "strength"
 		var reason string
 		if plan.Area, reason, err = readCohortArea(ctx, database, campaign, pc, spell, slot, needDefense, lock); err != nil || plan.Area == nil {
@@ -756,13 +765,16 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 			// Entangle and Black Tentacles read a Strength saving throw; a creature without a
 			// ruled modifier would be spared by a guess.
 			return unresolvedArea, nil
-		case spell.ID == srd521.SleepSpell:
+		case spell.ID == srd521.SleepSpell || spell.ID == srd521.SlowSpell:
 			for _, t := range plan.Area.Creatures {
 				if t.Kind == "creature" {
 					plan.Targets = append(plan.Targets, t)
 				}
 			}
 			plan.MaxTargets = len(plan.Targets)
+			if spell.ID == srd521.SlowSpell {
+				plan.MaxTargets = min(len(plan.Targets), srd521.SlowTargets)
+			}
 		case (spell.ID == srd521.IceStormSpell || spell.ID == srd521.FlameStrikeSpell) && slices.ContainsFunc(plan.Area.Creatures, func(t CohortTarget) bool { return t.Kind != "creature" }):
 			// One instance of two damage types is a single source of damage,
 			// which the character damage path can't take.
@@ -786,6 +798,10 @@ func circleEncounterLimit(plan *CohortPlan, encounter *combat.Encounter, pc doma
 		distance = *encounter.Space.DistanceFeet
 	}
 	switch {
+	case plan.Choice == srd521.CohortShake && spell.ID == srd521.HypnoticPatternSpell:
+		if len(encounter.HypnotizedWithin(5)) == 0 {
+			return "No creature held by Hypnotic Pattern is within 5 feet of you."
+		}
 	case plan.Choice == srd521.CohortShake:
 		if encounter.Sleep == nil || distance < 0 || distance > 5 {
 			return "No sleeper is within 5 feet of you."
@@ -837,7 +853,7 @@ func circleExcluded(plan *CohortPlan, encounter *combat.Encounter, pc domain.Pla
 			return true
 		}
 		return *s.DistanceFeet > srd521.CohortRange(spell, 0)
-	case spell.ID == srd521.SleepSpell:
+	case spell.ID == srd521.SleepSpell || spell.ID == srd521.SlowSpell:
 		return !other
 	case t.Kind == "area":
 		return false

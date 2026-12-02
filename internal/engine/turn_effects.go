@@ -39,7 +39,7 @@ func (r *emanationRun) turnEffects(ctx context.Context, encounter *combat.Encoun
 			if err := r.ensnaringBurn(ctx, encounter, t); err != nil {
 				return err
 			}
-		case combat.TurnEffectEnfeebled, combat.TurnEffectLaughter:
+		case combat.TurnEffectEnfeebled, combat.TurnEffectLaughter, combat.TurnEffectSlow:
 			if err := r.foeRollRepeat(ctx, encounter, t, false); err != nil {
 				return err
 			}
@@ -51,6 +51,10 @@ func (r *emanationRun) turnEffects(ctx context.Context, encounter *combat.Encoun
 			encounter.EndTurnEffect(t.ID, t.TargetID)
 			encounter.Budget.Dazed = true
 			r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s is dazed: on this turn it can do only one of moving, taking an action or taking a Bonus Action.", actorName(encounter, t.TargetID)))
+		case combat.TurnEffectFear:
+			if err := r.fearTurn(ctx, encounter, t, at); err != nil {
+				return err
+			}
 		case combat.TurnEffectCommand:
 			// The word is followed during the turn itself (commandedTurn).
 			encounter.EndTurnEffect(t.ID, t.TargetID)
@@ -113,7 +117,14 @@ func commandedTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	switch command {
 	case srd521.CommandGrovel:
 		npc.Prone = true
-	case srd521.CommandFlee:
+	case srd521.CommandFlee, srd521.FearCommand:
+		// Fear's creature takes the Dash action first, unless there is nowhere
+		// to move.
+		if command == srd521.FearCommand && encounter.Space != nil {
+			if path := *encounter.Space; path.Move(combat.EncounterRetreat) == nil {
+				_ = encounter.Spend(npc.ID, combat.EncounterDash)
+			}
+		}
 		// It moves as far away as its movement and the declared path allow.
 		// Its first step out of the player's reach waits for the player's
 		// Opportunity Attack decision; finishWithdrawal then moves it on.

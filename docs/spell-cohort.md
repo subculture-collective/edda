@@ -481,8 +481,8 @@ its observer were Blinded when trying to see it:
 - a creature inside still sees out of the zone.
 
 A Lightly Obscured zone changes no attack roll, and its Disadvantage on
-sight-based Perception checks is not read in encounters. Blindsight and
-Truesight that see through an area are not read yet. Membership is the ruling,
+sight-based Perception checks is not read in encounters. Blindsight that
+sees through an area is not read yet; Truesight sees in Darkness, not through fog. Membership is the ruling,
 as for every zone.
 
 **Not modelled.** Outside encounters no turn order exists, so Ray of Frost's
@@ -523,8 +523,10 @@ An encounter without the ruling reads no light, so stored encounters play as
 before. Between two NPCs Edda keeps no sight ruling, so light doesn't change
 their attacks. **Not played:** Dancing Lights (#1281), whose lights move
 between points Edda has no coordinates for; Sunburst dispelling Darkness
-(#1413), which needs an overlap ruling between two areas; Blindsight and
-Truesight in the dark.
+(#1413), which needs an overlap ruling between two areas; Blindsight in the
+dark. Truesight (True Seeing, or a stat block's) sees in Darkness and magical
+Darkness within its range, and See Invisibility and Truesight see Invisible
+creatures: see the [second wave](#second-spell-coverage-wave).
 
 ## Ranger spells
 
@@ -607,9 +609,35 @@ path. Nothing here grants production casting.
 | Inflict Wounds (1, Cleric) | An Action: a creature in touch (within 5 feet) makes a Constitution save, taking 2d10 Necrotic damage, or half on a success; +1d10 for each slot level above 1. It is an area-table entry like Blight, so it can be cast in an encounter at the foe the encounter declares within 5 feet. |
 | Moonbeam (2, Druid) | An Action, Concentration up to 1 minute: a ruled 5-foot-radius Cylinder within 120 feet, Dim Light (Lightly Obscured). A creature in it makes a Constitution save, taking 2d10 Radiant damage, or half on a success; +1d10 for each slot level above 2. It saves again when it enters first on a turn and when it ends its turn there, once per turn, like Insect Plague. **Not played:** moving the beam with a Magic action, and a shape-shifted creature reverting. |
 | Heal (6, Cleric and Druid) | An Action: one creature regains 70 Hit Points, 10 more for each slot level above 6, and its Blinded, Deafened and Poisoned conditions end from every source through the [condition-ending adapter](source-bound-conditions.md). It rolls nothing. Targets are the caster and its owner's other characters, the creatures that have saved conditions; a creature that is not a character is not offered. Outside encounters only. |
-| Comprehend Languages (1), Speak with Animals (1), See Invisibility (2), Tongues (3), Telepathic Bond (5), True Seeing (6), Jump (1) | A stored timed effect on each recipient that the sheet lists as a capability, like Water Breathing: 1 hour, except Speak with Animals (10 minutes) and Jump (1 minute). Comprehend Languages, Speak with Animals and Telepathic Bond can be cast as a Ritual. Self spells take the caster alone; Tongues, True Seeing and Jump take the caster and its owner's other characters in touch, and Telepathic Bond up to eight in sight within 30 feet. Jump touches one more creature for each slot level above 1 and is a Bonus Action. True Seeing consumes mushroom powder worth 25+ GP (`srd521_id: mushroom-powder`, `value_gp`). Outside encounters only. **Not played:** languages, written text, telepathy, sight and jumping. See Invisibility and True Seeing change no attack roll and Truesight is not applied to Invisible creatures, so #1395 and #1428 stay open; Jump's distance and once-per-turn limit are not enforced, so #1064 stays open. |
+| Comprehend Languages (1), Speak with Animals (1), See Invisibility (2), Tongues (3), Telepathic Bond (5), True Seeing (6), Jump (1) | A stored timed effect on each recipient that the sheet lists as a capability, like Water Breathing: 1 hour, except Speak with Animals (10 minutes) and Jump (1 minute). Comprehend Languages, Speak with Animals and Telepathic Bond can be cast as a Ritual. Self spells take the caster alone; Tongues, True Seeing and Jump take the caster and its owner's other characters in touch, and Telepathic Bond up to eight in sight within 30 feet. Jump touches one more creature for each slot level above 1 and is a Bonus Action. True Seeing consumes mushroom powder worth 25+ GP (`srd521_id: mushroom-powder`, `value_gp`). Outside encounters only. **Not played:** languages, written text, telepathy, sight and jumping. Jump's distance and once-per-turn limit are not enforced, so #1064 stays open. See Invisibility and True Seeing are sight in an encounter: see the [second wave](#second-spell-coverage-wave). |
 
 Tests: `spell_coverage_test.go` and `spell_coverage_integration_test.go`.
+
+## Second spell-coverage wave
+
+Part of #2151, #2153, #2154, #2155, #2156, #2157, #2159 and #2161. Source: SRD 5.2.1
+PDF pp. 131, 135-136, 141, 143-144, 160, 163 and 166-171, adapted under CC-BY-4.0; see
+[the conformance notes](srd-5.2.1-conformance.md). These spells became castable once
+the shared Advantage rider, the foe roll modifiers, light and sight and the
+repeated-save turn effects existed. An entitled caster whose printed list names one
+casts it through the cohort path. Nothing here grants production casting.
+
+| Spell | What it does |
+|---|---|
+| Guiding Bolt (1, Cleric) | A ranged spell attack within 120 feet: 4d6 Radiant, +1d6 for each slot level above 1; a Critical Hit doubles the dice. A hit gives the [Advantage rider](turn-effects.md#the-advantage-rider): the next attack roll made against the target before the end of the caster's next turn has Advantage, whoever makes it. Outside encounters no turn order ends the rider, so the receipt says so. |
+| Faerie Fire (1, Bard and Druid) | A ruled 20-foot Cube within 60 feet, Concentration up to 1 minute. Each creature in it makes a Dexterity save; on a failure the Advantage rider outlines it: attack rolls against it have Advantage for an attacker that can see it, and it can't benefit from the Invisible condition (the instance stays and applies again when the spell ends). Objects in the Cube are outlined in the receipt. |
+| Harm (6, Cleric) | One visible creature within 60 feet makes a Constitution save: 14d6 Necrotic on a failure, half on a success; a higher slot adds nothing. On a failure its Hit Point maximum also falls by the Necrotic damage it took, never below 1, until a Long Rest. A creature's reductions are saved as `srd521_hp_max_reductions` on its NPC row (the same `HPMaxReduction` record as a character's), the ruled `max_hp` less them is its maximum, its current Hit Points are capped there, and in an encounter the actor's maximum falls too. A creature the damage kills keeps no reduction. Creatures only; no Edda effect applies a reduction to a character. No Long Rest removes a creature's reduction. |
+| Hypnotic Pattern (3, Bard, Sorcerer, Warlock, Wizard) | A ruled 30-foot Cube within 120 feet, Concentration up to 1 minute, Somatic and Material only. Each creature in it that can see the pattern (a Blinded one makes no save) makes a Wisdom save; on a failure it has the Charmed condition by the caster and, while Charmed, an Incapacitated instance of its own and a Speed of 0 (`Conditions.Effects` reads the spell's Charmed instance). Each condition has its own record, so damage ends the spell on that creature and only it, and so does the `shake` option: an action and no slot that shakes the nearest held foe within 5 feet. Ending the Concentration ends all of them. Encounter only for the held creature's turns; a creature outside the encounter saves and the receipt says no turn order is tracked for it. |
+| Fear (3, Bard, Sorcerer, Warlock, Wizard) | A 30-foot Cone from the caster, Concentration up to 1 minute. Each creature in the ruled Cone makes a Wisdom save; on a failure it drops what it holds (Edda tracks no object an NPC holds) and has the Frightened condition, which the caster causes. On each of its turns it takes the Dash action and moves away from the caster by the declared path (as Command's Flee does, with the Dash first), unless there is nowhere to move; at the end of a turn that ends without line of sight to the caster it saves again, a success ending the spell on it and only its own Frightened instance. A Heroism immunity applies. |
+| Slow (3, Bard, Sorcerer, Wizard) | Up to six of the creatures in a ruled 40-foot Cube within 120 feet (the `target_ids` name which; the rest are not mandatory), Concentration up to 1 minute. Each makes a Wisdom save; on a failure its Speed is halved (Freedom of Movement keeps it), it takes -2 to Armor Class (every attack roll against it, the spell attack included) and to Dexterity saves, it can't take Reactions (no Opportunity Attack) and a Multiattack makes one attack. At the end of each of its turns it saves again; a success ends the spell on it. Encounter only, and only the encounter's foes: an NPC has no Bonus Action or spell, so "an action or a Bonus Action, not both" and the 25 percent failure of a Somatic spell have nothing to act on, and #1402 stays open. |
+| See Invisibility (2), True Seeing (6) | Real sight in an encounter, read by the shared sight rule. See Invisibility lists a `see-invisibility` sense and True Seeing a `truesight` sense of 120 feet on the sheet. The encounter reads them each time it settles (`SceneLight.SeesInvisible` and `Truesight`, with no light ruling needed): the creature sees Invisible creatures as if they were visible, so an Invisible foe no longer gives it Disadvantage to attack or gives the foe Advantage; Truesight does so within its range only, and also sees in Darkness and in magical Darkness, as Devil's Sight does, but not through fog. A foe with Truesight in its stat block sees an Invisible player. The Invisible condition itself stays and everyone else still can't see it; Blinded sees nothing. **Not played:** visual illusions, true forms of transformed creatures and the Ethereal Plane. |
+
+**Not done.** Spiritual Weapon needs a Bonus Action repeat variant of the Vampiric Touch path
+and the spellcasting modifier on a spell's damage. Daylight needs the Dispel and overlap rules
+of #355. Jump's distance is movement Edda has no coordinates for (#1064).
+
+Tests: `spell_coverage2_test.go`, `combat/riders_test.go`, `combat/scene_light_test.go` and
+`spell_coverage2_integration_test.go`.
 
 ## Clients and tests
 
@@ -622,5 +650,5 @@ Tests: `spell_cohort_test.go`, `life_spells_test.go`, `area_spells_test.go`,
 `combat/spell_zones_test.go`, `circle_wave2_integration_test.go`, `spell_cohort_integration_test.go`,
 `spell_life_integration_test.go`, `circle_spells_integration_test.go`,
 `arcane_spells_test.go`, `combat/afflictions_test.go`,
-`arcane_spells_wave1_integration_test.go`, `buff_state_test.go`, `buff_state_integration_test.go`, `arcane_spells_wave3_test.go`, `arcane_spells_wave3_integration_test.go`, `paladin_spells_wave3_test.go`, `paladin_wave3_integration_test.go`, `ranger_spells_test.go`, `ranger_spells_wave2_test.go`, `ranger_cohort_test.go`, `ranger_spells_integration_test.go`, `ranger_spells_wave2_integration_test.go`, `warlock_spells_test.go`, `warlock_spells_integration_test.go`, `spell_coverage_test.go`, `spell_coverage_integration_test.go`,
+`arcane_spells_wave1_integration_test.go`, `buff_state_test.go`, `buff_state_integration_test.go`, `arcane_spells_wave3_test.go`, `arcane_spells_wave3_integration_test.go`, `paladin_spells_wave3_test.go`, `paladin_wave3_integration_test.go`, `ranger_spells_test.go`, `ranger_spells_wave2_test.go`, `ranger_cohort_test.go`, `ranger_spells_integration_test.go`, `ranger_spells_wave2_integration_test.go`, `warlock_spells_test.go`, `warlock_spells_integration_test.go`, `spell_coverage_test.go`, `spell_coverage_integration_test.go`, `spell_coverage2_test.go`, `spell_coverage2_integration_test.go`,
 `tui/spell_test.go` and `frontend/tests/browser/spell-cohort.spec.ts`.
