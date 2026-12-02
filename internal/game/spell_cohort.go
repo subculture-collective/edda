@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -229,6 +230,11 @@ func (s *StoredAction) IsCohortCast() bool { return s != nil && s.Cohort != nil 
 // SpendCast takes a cast's casting time, and its one spell slot of the turn,
 // from the encounter budget. A cohort cantrip takes no slot.
 func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, intent ActionIntent) error {
+	// A Rage allows no spellcasting: this is the one validation boundary every
+	// preview and confirmation of a cast passes.
+	if reason := encounter.RageCastReason(); reason != "" {
+		return errors.New(reason)
+	}
 	if !s.IsCohortCast() {
 		return encounter.SpendSpell(actor, intent.EntryID == "shield-of-faith")
 	}

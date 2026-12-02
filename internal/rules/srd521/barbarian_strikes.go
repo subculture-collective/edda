@@ -32,6 +32,13 @@ const (
 	// RetaliationSource is Retaliation's source key.
 	RetaliationSource = subclassCatalogue + "feature/barbarian/berserker/retaliation"
 
+	// FeatureMindlessRage is the Berserker's level 6 feature (PDF p. 30): while
+	// Raging the Barbarian is immune to the Charmed and Frightened conditions,
+	// and entering a Rage ends them.
+	FeatureMindlessRage = "mindless-rage"
+	MindlessRageLevel   = 6
+	MindlessRageSource  = subclassCatalogue + "feature/barbarian/berserker/mindless-rage"
+
 	// PrimalKnowledgeStrength labels the Strength a check uses in place of
 	// the skill's ability.
 	PrimalKnowledgeStrength = "Strength (Primal Knowledge)"
@@ -54,6 +61,12 @@ const (
 	HamstringFeet    = 15
 
 	improvedBrutalStrikeSource = prefix + "barbarian/improved-brutal-strike"
+	// FeatureImprovedBrutalStrike17 is the level 17 Barbarian feature (PDF p.
+	// 30): Brutal Strike's extra damage becomes 2d10, and one attack may
+	// apply two different effects.
+	FeatureImprovedBrutalStrike17 = "improved-brutal-strike-17"
+	improvedBrutalStrike17Level   = 17
+	improvedBrutalStrike17Source  = prefix + "barbarian/improved-brutal-strike-17"
 	// followPrefix starts the Forceful Blow entry part that moves the
 	// Barbarian toward the pushed target: "follow-10".
 	followPrefix = "follow-"
@@ -100,6 +113,9 @@ type ExtraDamage struct {
 	// toward a target Forceful Blow pushed.
 	Effect     string `json:"effect,omitempty"`
 	FollowFeet int    `json:"follow_feet,omitempty"`
+	// Effects are both of a level 17 Brutal Strike's different effects, in the
+	// entry's order; Effect is the first.
+	Effects []string `json:"effects,omitempty"`
 	// DamageType, Taken and Resistance describe a separate damage part, such as
 	// Radiant Strikes': the type, what the target took after any Resistance
 	// and the halving that applied.
@@ -146,6 +162,63 @@ func BrutalStrikeReason(sheet *CharacterSheet, effect string, reckless bool, dis
 		return "Brutal Strike can't be used on an attack roll with Disadvantage."
 	}
 	return ""
+}
+
+// BrutalStrikeDice is Brutal Strike's die count: 1d10, or 2d10 with Improved
+// Brutal Strike's level 17 feature, which replaces it rather than adding to it.
+func BrutalStrikeDice(sheet *CharacterSheet) int {
+	if HasFeature(sheet, FeatureImprovedBrutalStrike17) {
+		return 2
+	}
+	return 1
+}
+
+// BrutalSecondReason names why a second, different Brutal Strike effect can't
+// be chosen with the first, or "".
+func BrutalSecondReason(sheet *CharacterSheet, first, second string) string {
+	switch {
+	case !HasFeature(sheet, FeatureImprovedBrutalStrike17):
+		return "Two Brutal Strike effects need a Barbarian of level 17."
+	case first == "" || first == second:
+		return "A second Brutal Strike effect must differ from the first."
+	}
+	return BrutalEffectReason(sheet, second)
+}
+
+// ApplyBrutalStrikes is ApplyBrutalStrike for the effects an entry names: one
+// effect, or two different ones from level 17. The die count is the sheet's
+// (BrutalStrikeDice), rolled once for the attack whichever effects it has.
+func ApplyBrutalStrikes(sheet *CharacterSheet, r *AttackReceipt, effects []string, dice Dice) error {
+	if len(effects) == 0 || len(effects) > 2 || len(effects) == 2 && (effects[0] == effects[1] || BrutalSecondReason(sheet, effects[0], effects[1]) != "") {
+		return fmt.Errorf("unsupported Brutal Strike effects")
+	}
+	for _, effect := range effects {
+		if !slices.Contains(BrutalStrikeEffects, effect) {
+			return fmt.Errorf("unsupported Brutal Strike effect")
+		}
+	}
+	if r.Outcome == "miss" {
+		return nil
+	}
+	extra, err := rollExtra(r, brutalStrikeSides, BrutalStrikeDice(sheet), dice)
+	if err != nil {
+		return err
+	}
+	extra.Effect = effects[0]
+	if len(effects) == 2 {
+		extra.Effects = slices.Clone(effects)
+	}
+	r.BrutalStrike = extra
+	r.SourceIDs = append(r.SourceIDs, brutalStrikeSource)
+	if BrutalStrikeDice(sheet) == 2 {
+		r.SourceIDs = append(r.SourceIDs, improvedBrutalStrike17Source)
+	}
+	for _, effect := range effects {
+		if (effect == BrutalStaggeringBlow || effect == BrutalSunderingBlow) && !slices.Contains(r.SourceIDs, improvedBrutalStrikeSource) {
+			r.SourceIDs = append(r.SourceIDs, improvedBrutalStrikeSource)
+		}
+	}
+	return nil
 }
 
 // ApplyBrutalStrike adds Brutal Strike's die to a hit: 1d10 of the attack's

@@ -274,7 +274,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				base = ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "wisdom"}
 			}
 		}
-	case srd521.ActionSurge, combat.EncounterBlinkSteps, combat.EncounterNightSpirit, combat.EncounterRage, combat.EncounterSecondWind, combat.EncounterWholeness, combat.EncounterLayOnHands, combat.EncounterChannelDivinity, combat.EncounterHolyNimbus, combat.EncounterSuperior, combat.EncounterEndPalm, combat.EncounterInnateSorcery, combat.EncounterDragonWings, combat.EncounterWildShape, combat.EncounterSteadyAim, combat.EncounterCommandUndead, combat.EncounterEndTurn, combat.EncounterMove, combat.EncounterDash, combat.EncounterDodge, combat.EncounterDisengage, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline, combat.EncounterDeflect, combat.EncounterUncannyDodge, combat.EncounterHellishRebuke, combat.EncounterShield, combat.EncounterCounterspell, combat.EncounterCuttingWords, combat.EncounterFate, combat.EncounterUnarmed, combat.EncounterDamageChoice, combat.EncounterAlertSwap:
+	case srd521.ActionSurge, combat.EncounterBlinkSteps, combat.EncounterNightSpirit, combat.EncounterRage, combat.EncounterSecondWind, combat.EncounterWholeness, combat.EncounterLayOnHands, combat.EncounterChannelDivinity, combat.EncounterHolyNimbus, combat.EncounterPresence, combat.EncounterLandsAid, combat.EncounterSuperior, combat.EncounterEndPalm, combat.EncounterInnateSorcery, combat.EncounterDragonWings, combat.EncounterWildShape, combat.EncounterSteadyAim, combat.EncounterCommandUndead, combat.EncounterEndTurn, combat.EncounterMove, combat.EncounterDash, combat.EncounterDodge, combat.EncounterDisengage, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline, combat.EncounterDeflect, combat.EncounterUncannyDodge, combat.EncounterHellishRebuke, combat.EncounterShield, combat.EncounterCounterspell, combat.EncounterCuttingWords, combat.EncounterFate, combat.EncounterUnarmed, combat.EncounterDamageChoice, combat.EncounterAlertSwap:
 		base = ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "strength"}
 	case combat.EncounterHide:
 		// The preview shows the Dexterity (Stealth) modifier.
@@ -325,7 +325,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if err != nil {
 		return nil, err
 	}
-	if intent.Kind == srd521.ActionSurge || intent.Kind == combat.EncounterBlinkSteps || intent.Kind == combat.EncounterNightSpirit || intent.Kind == combat.EncounterRage || intent.Kind == combat.EncounterSecondWind || intent.Kind == combat.EncounterWholeness || intent.Kind == combat.EncounterLayOnHands || intent.Kind == combat.EncounterChannelDivinity || intent.Kind == combat.EncounterHolyNimbus || intent.Kind == combat.EncounterSuperior || intent.Kind == combat.EncounterEndPalm || intent.Kind == combat.EncounterInnateSorcery || intent.Kind == combat.EncounterDragonWings || intent.Kind == combat.EncounterWildShape || intent.Kind == combat.EncounterSteadyAim || intent.Kind == combat.EncounterCommandUndead || srd521.IsLifecycle(intent.Kind) || intent.Kind == srd521.SpellCast || intent.Kind == combat.EncounterEndTurn || intent.Kind == combat.EncounterStart || intent.Kind == combat.EncounterReact || intent.Kind == combat.EncounterDecline || intent.Kind == combat.EncounterMove || intent.Kind == combat.EncounterDash || intent.Kind == combat.EncounterDodge || intent.Kind == combat.EncounterDisengage || intent.Kind == combat.EncounterHide || intent.Kind == combat.EncounterEscape || intent.Kind == combat.EncounterUnarmed || intent.Kind == combat.EncounterDamageChoice || intent.Kind == combat.EncounterDeflect || intent.Kind == combat.EncounterUncannyDodge || intent.Kind == combat.EncounterHellishRebuke || intent.Kind == combat.EncounterShield || intent.Kind == combat.EncounterCounterspell || intent.Kind == combat.EncounterCuttingWords || intent.Kind == combat.EncounterFate || intent.Kind == combat.EncounterApproach || intent.Kind == combat.EncounterRetreat || intent.Kind == combat.EncounterStand || intent.Kind == srd521.DetectMagicStudy || intent.Kind == combat.EncounterAlertSwap {
+	if intent.Kind == srd521.ActionSurge || intent.Kind == combat.EncounterBlinkSteps || intent.Kind == combat.EncounterNightSpirit || intent.Kind == combat.EncounterRage || intent.Kind == combat.EncounterSecondWind || intent.Kind == combat.EncounterWholeness || intent.Kind == combat.EncounterLayOnHands || intent.Kind == combat.EncounterChannelDivinity || intent.Kind == combat.EncounterHolyNimbus || intent.Kind == combat.EncounterPresence || intent.Kind == combat.EncounterLandsAid || intent.Kind == combat.EncounterSuperior || intent.Kind == combat.EncounterEndPalm || intent.Kind == combat.EncounterInnateSorcery || intent.Kind == combat.EncounterDragonWings || intent.Kind == combat.EncounterWildShape || intent.Kind == combat.EncounterSteadyAim || intent.Kind == combat.EncounterCommandUndead || srd521.IsLifecycle(intent.Kind) || intent.Kind == srd521.SpellCast || intent.Kind == combat.EncounterEndTurn || intent.Kind == combat.EncounterStart || intent.Kind == combat.EncounterReact || intent.Kind == combat.EncounterDecline || intent.Kind == combat.EncounterMove || intent.Kind == combat.EncounterDash || intent.Kind == combat.EncounterDodge || intent.Kind == combat.EncounterDisengage || intent.Kind == combat.EncounterHide || intent.Kind == combat.EncounterEscape || intent.Kind == combat.EncounterUnarmed || intent.Kind == combat.EncounterDamageChoice || intent.Kind == combat.EncounterDeflect || intent.Kind == combat.EncounterUncannyDodge || intent.Kind == combat.EncounterHellishRebuke || intent.Kind == combat.EncounterShield || intent.Kind == combat.EncounterCounterspell || intent.Kind == combat.EncounterCuttingWords || intent.Kind == combat.EncounterFate || intent.Kind == combat.EncounterApproach || intent.Kind == combat.EncounterRetreat || intent.Kind == combat.EncounterStand || intent.Kind == srd521.DetectMagicStudy || intent.Kind == combat.EncounterAlertSwap {
 		p.ExpectedRevision = fmt.Sprintf("clock-v1:%x", sha256.Sum256(encodedClock))
 	}
 	if _, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil {
@@ -793,7 +793,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	}
 	if !active {
 		switch intent.Kind {
-		case srd521.ActionSurge, combat.EncounterBlinkSteps, combat.EncounterNightSpirit, combat.EncounterRage, combat.EncounterSecondWind, combat.EncounterWholeness, combat.EncounterLayOnHands, combat.EncounterChannelDivinity, combat.EncounterHolyNimbus, combat.EncounterSuperior, combat.EncounterEndPalm, combat.EncounterInnateSorcery, combat.EncounterDragonWings, combat.EncounterWildShape, combat.EncounterSteadyAim, combat.EncounterCommandUndead, combat.EncounterEndTurn, combat.EncounterMove, combat.EncounterDash, combat.EncounterDodge, combat.EncounterDisengage, combat.EncounterHide, combat.EncounterEscape, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline, combat.EncounterReact, combat.EncounterDeflect, combat.EncounterUncannyDodge, combat.EncounterHellishRebuke, combat.EncounterShield, combat.EncounterCounterspell, combat.EncounterCuttingWords, combat.EncounterFate, combat.EncounterUnarmed, combat.EncounterDamageChoice, combat.EncounterAlertSwap:
+		case srd521.ActionSurge, combat.EncounterBlinkSteps, combat.EncounterNightSpirit, combat.EncounterRage, combat.EncounterSecondWind, combat.EncounterWholeness, combat.EncounterLayOnHands, combat.EncounterChannelDivinity, combat.EncounterHolyNimbus, combat.EncounterPresence, combat.EncounterLandsAid, combat.EncounterSuperior, combat.EncounterEndPalm, combat.EncounterInnateSorcery, combat.EncounterDragonWings, combat.EncounterWildShape, combat.EncounterSteadyAim, combat.EncounterCommandUndead, combat.EncounterEndTurn, combat.EncounterMove, combat.EncounterDash, combat.EncounterDodge, combat.EncounterDisengage, combat.EncounterHide, combat.EncounterEscape, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline, combat.EncounterReact, combat.EncounterDeflect, combat.EncounterUncannyDodge, combat.EncounterHellishRebuke, combat.EncounterShield, combat.EncounterCounterspell, combat.EncounterCuttingWords, combat.EncounterFate, combat.EncounterUnarmed, combat.EncounterDamageChoice, combat.EncounterAlertSwap:
 			return unavailable("No supported encounter is active.")
 		}
 		return result, nil
@@ -887,6 +887,14 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 	case combat.EncounterHolyNimbus:
 		if prepareHolyNimbus(pc, intent, encounter, result.Clock, p); !p.Available {
+			return result, nil
+		}
+	case combat.EncounterPresence:
+		if prepareIntimidatingPresence(pc, intent, encounter, p); !p.Available {
+			return result, nil
+		}
+	case combat.EncounterLandsAid:
+		if prepareLandsAid(pc, intent, encounter, p); !p.Available {
 			return result, nil
 		}
 	case combat.EncounterSuperior:
@@ -1019,15 +1027,20 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		cunning := intent.EntryID == combat.CunningActionEntry && (intent.Kind == combat.EncounterDash || intent.Kind == combat.EncounterDisengage || intent.Kind == combat.EncounterHide)
 		wind := intent.Kind == combat.EncounterDash && (intent.EntryID == srd521.StepOfTheWindEntry || intent.EntryID == srd521.StepOfTheWindFocusEntry)
 		retreat := intent.Kind == combat.EncounterDash && intent.EntryID == srd521.ExpeditiousRetreatEntry
-		if intent.EntryID != "" && !restoring && !cunning && !wind && !retreat || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
+		patient := intent.Kind == combat.EncounterDisengage && (intent.EntryID == srd521.PatientDefenseEntry || intent.EntryID == srd521.PatientDefenseFocusEntry)
+		if intent.EntryID != "" && !restoring && !cunning && !wind && !retreat && !patient || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
 			return unavailable("Choose a supported encounter action.")
 		}
 		if retreat && !encounter.Expeditious(encounter.Active().ID) {
 			return unavailable("Expeditious Retreat's Bonus Action Dash needs the spell, with your Concentration on it.")
 		}
-		if cunning || wind {
+		if cunning || wind || patient {
 			sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 			switch {
+			case patient && (err != nil || !srd521.HasFeature(sheet, srd521.FeatureMonksFocus)):
+				return unavailable("Patient Defense needs the isolated Monk of level 2 or more.")
+			case intent.EntryID == srd521.PatientDefenseFocusEntry && srd521.FocusLeft(sheet) < 1:
+				return unavailable("Patient Defense's Disengage and Dodge needs 1 Focus Point; none is left.")
 			case cunning && (err != nil || !srd521.HasFeature(sheet, srd521.FeatureCunningAction)):
 				return unavailable("Cunning Action needs the isolated Rogue of level 2 or more.")
 			case wind && (err != nil || !srd521.HasFeature(sheet, srd521.FeatureMonksFocus)):
@@ -1095,12 +1108,46 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		if wind {
 			p.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
 			p.Options = []string{fmt.Sprintf("Step of the Wind: Dash with your Bonus Action; %d feet are added to this turn's movement.", encounter.BaseSpeed())}
+			if encounter.StepFree() {
+				// Fleet Step: the Bonus Action just spent covers this Step.
+				p.Costs = []ActionCost{{ResourceID: srd521.FeatureFleetStep, Amount: 1}}
+				p.Options = []string{fmt.Sprintf("Fleet Step: Step of the Wind right after a Bonus Action, with no Bonus Action of its own; %d feet are added to this turn's movement.", encounter.BaseSpeed())}
+				p.SourceIDs = append(p.SourceIDs, srd521.FleetStepSource)
+			}
 			if intent.EntryID == srd521.StepOfTheWindFocusEntry {
+				// From Monk level 10 a willing ally of Large or smaller size
+				// within 5 feet may ride along; each living ally is offered
+				// with its own availability.
+				if monk, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil && srd521.StepPassengerReason(monk) == "" {
+					for _, a := range encounter.Actors {
+						if a.Ally && a.HP > 0 {
+							option := ActionTarget{ID: a.ID, Label: a.Name, UnavailableReason: encounter.PassengerReason(a.ID)}
+							if d := encounter.DistanceTo(a.ID); d >= 0 {
+								option.DistanceFeet = &d
+							}
+							p.Targets = append(p.Targets, option)
+						}
+					}
+				}
 				p.Costs = append(p.Costs, ActionCost{ResourceID: srd521.FeatureMonksFocus, Amount: 1})
 				p.Options = []string{fmt.Sprintf("Step of the Wind (1 Focus Point): Disengage and Dash with your Bonus Action. %d feet are added to this turn's movement, and your movement provokes no Opportunity Attacks for the rest of this turn. Your jump distance doubles for the turn, but encounters have no jump to apply it to.", encounter.BaseSpeed())}
+				if encounter.StepFree() {
+					p.Options = append(p.Options, "Fleet Step: this Step takes no Bonus Action of its own; the Focus Point is still spent.")
+				}
 				p.SourceIDs = append(p.SourceIDs, combat.DisengageSource)
 			}
 			p.SourceIDs = append(p.SourceIDs, srd521.StepOfTheWindSource)
+		}
+		if patient {
+			p.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
+			p.Options = []string{"Patient Defense: Disengage with your Bonus Action. Your movement provokes no Opportunity Attacks for the rest of this turn."}
+			p.SourceIDs = append(p.SourceIDs, combat.DisengageSource)
+			if intent.EntryID == srd521.PatientDefenseFocusEntry {
+				p.Costs = append(p.Costs, ActionCost{ResourceID: srd521.FeatureMonksFocus, Amount: 1})
+				p.Options = []string{"Patient Defense (1 Focus Point): Disengage and Dodge with your Bonus Action. Your movement provokes no Opportunity Attacks for the rest of this turn, and until the start of your next turn attack rolls against you from an attacker you can see have Disadvantage."}
+				p.SourceIDs = append(p.SourceIDs, combat.DodgeSource)
+			}
+			p.SourceIDs = append(p.SourceIDs, srd521.PatientDefenseSource)
 		}
 		if retreat {
 			p.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}

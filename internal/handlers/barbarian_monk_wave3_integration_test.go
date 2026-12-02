@@ -165,14 +165,14 @@ func TestIntegrationBrutalStrikeAndFrenzy(t *testing.T) {
 	}
 	hp := f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target)
 	request := f.request(p, f.target)
-	faces := []int{15, 6, 1, 2, 3, 4}
+	faces := []int{15, 6, 6, 1, 2, 3, 4}
 	f.rollsBack(request, faces, actionStages[1:]...)
 	request, result := f.races(request, faces...)
 	hit := receiptAs[srd521.UnarmedReceipt](t, result)
 	// One d20 (Advantage forgone). 1 + Strength 5 + Rage Damage 4, Brutal
-	// Strike 6, Frenzy 1 + 2 + 3 + 4.
+	// Strike 2d10 (level 17) 6 + 6, Frenzy 1 + 2 + 3 + 4.
 	a := hit.Attack
-	if a == nil || len(a.D20s) != 0 || len(a.Advantage) != 0 || a.Damage != 26 || a.BrutalStrike == nil || a.BrutalStrike.Damage != 6 || a.BrutalStrike.Effect != srd521.BrutalHamstringBlow || a.Frenzy == nil || a.Frenzy.Damage != 10 || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != hp-26 {
+	if a == nil || len(a.D20s) != 0 || len(a.Advantage) != 0 || a.Damage != 32 || a.BrutalStrike == nil || a.BrutalStrike.Damage != 12 || a.BrutalStrike.Effect != srd521.BrutalHamstringBlow || a.Frenzy == nil || a.Frenzy.Damage != 10 || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != hp-32 {
 		t.Fatalf("strike: %+v %s", a, hit.Effect)
 	}
 	f.replays(request, result)
@@ -236,4 +236,153 @@ func (f *featureTable) grappledBy() {
 		}
 		return nil
 	})
+}
+
+// #463: a Berserker's Mindless Rage ends Charmed and Frightened as the Rage
+// begins, makes it immune to both while it lasts, and restores nothing when it
+// ends; other conditions are unaffected, and a plain Barbarian has none of it.
+func TestIntegrationMindlessRage(t *testing.T) {
+	ctx := context.Background()
+	f := newFeatureTable(t, "barbarian7")
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,subclass}','"berserker"') WHERE id=$1`, f.actor)
+	if !srd521.HasFeature(f.sheet(), srd521.FeatureMindlessRage) {
+		t.Fatal("a level 7 Berserker has Mindless Rage")
+	}
+	f.openFoe()
+	f.act(combat.EncounterStart, "", f.target, 18, 2, 1)
+	// Charmed and Frightened name the creature that caused them.
+	creator := func(condition string) string {
+		if condition == srd521.ConditionCharmed || condition == srd521.ConditionFrightened {
+			return f.target.String()
+		}
+		return ""
+	}
+	apply := func(id, condition string) *srd521.ConditionInstanceReceipt {
+		var receipt *srd521.ConditionInstanceReceipt
+		f.trusted(func(tx pgx.Tx, encounter *combat.Encounter) error {
+			var err error
+			receipt, err = engine.ApplyConditionInstance(ctx, tx, f.campaign, f.actor, encounter, srd521.ConditionInstance{ID: id, Condition: condition, Source: unarmedTestSource, Creator: creator(condition)}, nil)
+			return err
+		})
+		return receipt
+	}
+	for id, condition := range map[string]string{"charm": srd521.ConditionCharmed, "fear": srd521.ConditionFrightened, "blind": srd521.ConditionBlinded} {
+		if r := apply(id, condition); !r.Applied {
+			t.Fatalf("%s: %+v", condition, r)
+		}
+	}
+	// The preview rolls and writes nothing.
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(game.ActionIntent{Kind: combat.EncounterRage})
+	if !p.Available || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	request := f.request(p, uuid.Nil)
+	f.rollsBack(request, nil, actionStages[1:]...)
+	request, result := f.races(request)
+	rage := receiptAs[srd521.RageReceipt](t, result)
+	f.replays(request, result)
+	if len(rage.ConditionsEnded) != 2 || !slices.Contains(rage.SourceIDs, srd521.MindlessRageSource) {
+		t.Fatalf("receipt: %+v", rage)
+	}
+	// Charmed and Frightened are gone; Blinded stays.
+	c := f.encounter().Active().Conditions
+	if c.Has(srd521.ConditionCharmed) || c.Has(srd521.ConditionFrightened) || !c.Has(srd521.ConditionBlinded) {
+		t.Fatalf("conditions after the Rage began: %+v", c)
+	}
+	// While the Rage lasts neither can be applied again; another condition can.
+	for id, condition := range map[string]string{"charm2": srd521.ConditionCharmed, "fear2": srd521.ConditionFrightened} {
+		if r := apply(id, condition); r.Applied {
+			t.Fatalf("%s applied during the Rage", condition)
+		}
+	}
+	if r := apply("poison", srd521.ConditionPoisoned); !r.Applied {
+		t.Fatalf("Poisoned refused: %+v", r)
+	}
+	// Ending the Rage restores nothing, and the conditions can apply again.
+	f.trusted(func(_ pgx.Tx, encounter *combat.Encounter) error { encounter.EndRage("test"); return nil })
+	c = f.encounter().Active().Conditions
+	if c.Has(srd521.ConditionCharmed) || c.Has(srd521.ConditionFrightened) {
+		t.Fatalf("a condition came back: %+v", c)
+	}
+	if r := apply("fear3", srd521.ConditionFrightened); !r.Applied {
+		t.Fatalf("Frightened after the Rage: %+v", r)
+	}
+
+	// Without the Path of the Berserker there is no Mindless Rage: the
+	// conditions are neither ended nor refused.
+	plain := newFeatureTable(t, "barbarian7")
+	plain.openFoe()
+	plain.act(combat.EncounterStart, "", plain.target, 18, 2, 1)
+	if srd521.HasFeature(plain.sheet(), srd521.FeatureMindlessRage) {
+		t.Fatal("a plain Barbarian has Mindless Rage")
+	}
+	plain.trusted(func(tx pgx.Tx, encounter *combat.Encounter) error {
+		_, err := engine.ApplyConditionInstance(ctx, tx, plain.campaign, plain.actor, encounter, srd521.ConditionInstance{ID: "fear", Condition: srd521.ConditionFrightened, Source: unarmedTestSource, Creator: plain.target.String()}, nil)
+		return err
+	})
+	plain.act(combat.EncounterRage, "", uuid.Nil)
+	if !plain.encounter().Active().Conditions.Has(srd521.ConditionFrightened) {
+		t.Fatal("a plain Barbarian's Rage ended Frightened")
+	}
+}
+
+// #465: a level 14 Berserker's Intimidating Presence makes each chosen creature
+// within 30 feet save (DC 8 + Strength + Proficiency, 19 here) or be Frightened
+// for 1 minute, once until a Long Rest or a Rage use restores it.
+func TestIntegrationIntimidatingPresence(t *testing.T) {
+	f := newFeatureTable(t, "barbarian18")
+	f.spend(map[string]any{"subclass": srd521.Berserker})
+	f.wolfFoe()
+	f.spellRuled(f.target)
+	sheet := f.sheet()
+	if !srd521.HasFeature(sheet, srd521.FeatureIntimidatingPresence) || f.resources(sheet)[srd521.ResourceIntimidatingPresence] != "1/1" || srd521.IntimidatingPresenceDC(sheet) != 19 {
+		t.Fatalf("sheet: %+v %v", sheet.Capabilities, f.resources(sheet))
+	}
+	presence := game.ActionIntent{Kind: combat.EncounterPresence}
+	restore := game.ActionIntent{Kind: combat.EncounterPresence, EntryID: srd521.PresenceRestoreEntry}
+	f.refused(presence, "No supported encounter")
+	f.act(combat.EncounterStart, "", f.target, 18, 2, 1)
+
+	// The preview offers the Wolf with no reason, rolls nothing and writes
+	// nothing; the DC is the Barbarian's own.
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(presence)
+	if !p.Available || len(p.Targets) != 1 || p.Targets[0].ID != f.target || p.Targets[0].UnavailableReason != "" || !strings.Contains(strings.Join(p.Options, " "), "DC 19") || !slices.Contains(p.Costs, game.ActionCost{ResourceID: "bonus-action", Amount: 1}) || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	// It names a creature that was not offered: refused.
+	if _, err := f.featureEngine().ConfirmAction(t.Context(), f.campaign, f.request(p, uuid.New())); !errors.Is(err, engine.ErrActionRefresh) {
+		t.Fatalf("a stranger: %v", err)
+	}
+	// The Wolf's Wisdom save of 3 (d20 2, +1) fails against DC 19.
+	request := f.request(p, f.target)
+	f.rollsBack(request, []int{2}, actionStages[1:]...)
+	request, result := f.races(request, 2)
+	receipt := receiptAs[srd521.PresenceReceipt](t, result)
+	f.replays(request, result)
+	if receipt.DC != 19 || len(receipt.Results) != 1 || receipt.Results[0].Saved == nil || *receipt.Results[0].Saved || receipt.UsesAfter != 0 || f.featureField("intimidating_presence_spent") != 1 || f.encounter().Budget.BonusAction || !f.foe().Conditions.Has(srd521.ConditionFrightened) || len(f.encounter().Afflictions) != 1 {
+		t.Fatalf("use: %+v spent %d foe %+v", receipt, f.featureField("intimidating_presence_spent"), f.foe().Conditions)
+	}
+	// The use is spent: it can't be used again, and a restore needs a spent use
+	// and a Rage use.
+	f.refused(presence, "No Intimidating Presence use remains")
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 1, 1, 20)
+
+	// A repeated save at the end of the Wolf's turn (d20 20) ended the effect.
+	if f.foe().Conditions.Has(srd521.ConditionFrightened) || len(f.encounter().Afflictions) != 0 {
+		t.Fatalf("the repeated save did not end it: %+v %+v", f.foe().Conditions, f.encounter().Afflictions)
+	}
+
+	// Restoring it expends one Rage use, takes no action and needs a spent use.
+	rage := f.featureField("rage_spent")
+	p = f.previewIntent(restore)
+	if !p.Available || len(p.Costs) != 1 || p.Costs[0].ResourceID != srd521.FeatureRage || campaignSnapshot(t, f.campaign) == "" {
+		t.Fatalf("restore preview: %+v", p)
+	}
+	f.roll(f.request(p, uuid.Nil))
+	if f.featureField("intimidating_presence_spent") != 0 || f.featureField("rage_spent") != rage+1 || !f.encounter().Budget.BonusAction {
+		t.Fatalf("restore: presence %d rage %d", f.featureField("intimidating_presence_spent"), f.featureField("rage_spent"))
+	}
+	f.refused(restore, "already")
 }

@@ -1,6 +1,10 @@
 package srd521
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+	"strings"
+)
 
 // Monk's Focus and Wholeness of Body (SRD 5.2.1 PDF pp. 50 and 52; adapted,
 // see Attribution) on the isolated Monk. Focus Points are the Monk level from
@@ -26,6 +30,26 @@ const (
 	StepOfTheWindFocusEntry = "step-of-the-wind-focus"
 	StepOfTheWindSource     = prefix + "monk/step-of-the-wind"
 	wholenessLevel          = 6
+
+	// PatientDefenseEntry is the Disengage intent's entry for free Patient
+	// Defense (a Bonus Action Disengage); PatientDefenseFocusEntry pays 1
+	// Focus Point for a Bonus Action that takes both Disengage and Dodge (PDF
+	// pp. 50-51).
+	PatientDefenseEntry      = "patient-defense"
+	PatientDefenseFocusEntry = "patient-defense-focus"
+	PatientDefenseSource     = prefix + "monk/patient-defense"
+
+	// FeatureFleetStep is the Warrior of the Open Hand's level 11 feature: right
+	// after a Bonus Action other than Step of the Wind, Step of the Wind may
+	// be used at once (PDF p. 52).
+	FeatureFleetStep = "fleet-step"
+
+	// PassengerLevel is the Monk level from which paid Step of the Wind can
+	// carry a willing creature within PassengerFeet along (PDF p. 52).
+	PassengerLevel  = 10
+	PassengerFeet   = 5
+	FleetStepSource = subclassCatalogue + "feature/monk/warrior-of-the-open-hand/fleet-step"
+	fleetStepLevel  = 11
 )
 
 // FocusPoints is the Monk table's Focus Points at a Monk level: the level
@@ -75,6 +99,9 @@ func projectMonkResources(sheet *CharacterSheet, f *MonkFixture, level int) {
 	if f.Subclass == OpenHand && level >= palmLevel {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureQuiveringPalm, "Quivering Palm", quiveringPalmSource, true})
 		sheet.QuiveringPalm = f.QuiveringPalm
+	}
+	if f.Subclass == OpenHand && level >= fleetStepLevel {
+		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureFleetStep, "Fleet Step (right after a Bonus Action other than Step of the Wind, use Step of the Wind at once)", FleetStepSource, true})
 	}
 	if f.Subclass == OpenHand && level >= wholenessLevel {
 		uses := WholenessUses(sheet.Abilities["wisdom"].Modifier.Value)
@@ -158,4 +185,31 @@ func ResolveWholeness(b *Build, sheet *CharacterSheet, dice Dice) (*WholenessRec
 	r.HPAfter = min(sheet.MaxHP.Value, r.HPBefore+r.Healing)
 	b.Monk.WholenessSpent++
 	return r, nil
+}
+
+// passengerSizes are the sizes a Step of the Wind passenger may have, smallest
+// first: Large or smaller.
+var passengerSizes = []string{"tiny", "small", "medium", "large"}
+
+// PassengerSizeReason names why a creature with these sizes can't ride along
+// with Step of the Wind, or "". A creature listing several sizes counts as
+// the largest. Huge, Gargantuan and an undeclared size are refused.
+func PassengerSizeReason(sizes []string) string {
+	if len(sizes) == 0 {
+		return "The creature's size is not declared, so Edda can't tell it is Large or smaller."
+	}
+	for _, size := range sizes {
+		if !slices.Contains(passengerSizes, strings.ToLower(size)) {
+			return "Step of the Wind carries a creature that is Large or smaller."
+		}
+	}
+	return ""
+}
+
+// StepPassengerReason names why this Monk can't carry a passenger, or "".
+func StepPassengerReason(sheet *CharacterSheet) string {
+	if sheet == nil || !IsMonkFixture(sheet) || sheet.MonkLevel < PassengerLevel {
+		return "Carrying a passenger needs Monk level 10."
+	}
+	return ""
 }

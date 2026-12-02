@@ -110,8 +110,17 @@ From level 15 (the level 18 fixture):
   rest receipt). The encounter start receipt records the change under `rage`.
   Without the entry the start regains nothing.
 
-Rage imposes no casting or Concentration limit (#436): no fixture that can Rage
-can cast. Rage exists only inside an encounter: the fixtures have no turns
+A Rage allows no spellcasting and no Concentration (#436). Every cast, whatever
+its route (a class, a feat's Magic Initiate, a ritual, a scroll or an item's
+spell), passes `StoredAction.SpendCast`, so the preview and the confirmation of
+a cast, including a forged direct one, are refused with "You can't cast spells
+or maintain Concentration while Raging." The Shield, Hellish Rebuke and
+Counterspell Reactions are refused the same way, and non-spell item actions keep
+their own rules. Entering a Rage ends the saved Concentration through the shared
+Concentration events (`concentration.end.rage`): no save is rolled, and a
+Barbarian that holds none changes nothing. No fixture holds both a Rage and
+spellcasting yet, so the tests give a spellcaster a Rage through a trusted
+encounter write. Rage exists only inside an encounter: the fixtures have no turns
 outside one.
 
 ## Reckless Attack (#441)
@@ -179,6 +188,63 @@ effect under `brutal_strike`.
   so a new save path takes the Disadvantage by using one of them. A second
   Staggering Blow renews both.
 - **Sundering Blow (#456).** See [multi-creature encounters](multi-creature-encounters.md).
+
+## Weapon Mastery choices (#439)
+
+A Barbarian masters 2 kinds of Simple or Martial melee weapon, 3 from level 4 and
+4 from level 10 (`srd521.BarbarianMasteryKinds`). `ValidateBarbarianMastery`
+checks the choices against that row: the count must be exact, every weapon must
+be on the Weapons table as a Simple or Martial melee weapon whose mastery
+property Edda plays, and none may repeat; a ranged-only weapon is refused.
+`ReplaceBarbarianMastery` swaps exactly one choice, and only once a Long Rest has
+finished. This is choice storage only, like the Rogue's: the property each
+weapon gives comes from the table and is played by the weapon attacks that read
+it, and no weapon the character carries is mastered because of the choices. The
+Barbarian fixtures have no weapon attack, so nothing reads them yet.
+
+## Improved Brutal Strike at level 17 (#458)
+
+From level 17 (the level 18 fixture, capability `improved-brutal-strike-17`)
+Brutal Strike's extra damage is 2d10 instead of 1d10, 4d10 on a Critical Hit,
+whether the strike names one effect or two; the die count is replaced, never
+added to. An entry may name a second, different effect with another
+`+brutal-<effect>` part (`damage-reckless+brutal-hamstring-blow+brutal-staggering-blow`;
+Forceful Blow's `+follow-N` may follow either). The effects are the same four,
+a repeated or third effect and a second effect below level 17 are refused, and
+the preview names both. One attack receipt records the dice once (`brutal_strike`
+holds `effect`, the first, and `effects`, both) and both effects apply in the
+same write as the hit, so a failure rolls both back. A miss deals and applies
+nothing.
+
+## Mindless Rage (#463)
+
+A Berserker of level 6 or more (`mindless-rage`, on the level 7 and 18
+fixtures) is immune to the Charmed and Frightened conditions while it rages.
+Entering a Rage ends every Charmed and Frightened instance it holds through
+the shared condition-ending adapter, so ending the Rage does not bring them
+back: the Rage state records `mindless`, the new instance is refused by the
+shared condition adapter while it lasts, and the Rage receipt lists
+`conditions_ended`. Other conditions are not affected. A plain Barbarian has
+none of this.
+
+## Intimidating Presence (#465)
+
+A Berserker of level 14 or more (the level 18 fixture, `intimidating-presence`,
+resource `intimidating-presence`, saved as `intimidating_presence_spent`) may use
+`combat-intimidating-presence` as a Bonus Action. The preview offers each living
+creature the encounter rules within 30 feet, friend or foe, with its own reason
+when it is out of reach; the player chooses among them with `target_ids`, and
+nothing is filtered for it. Each chosen creature makes a Wisdom saving throw
+against 8 + Strength modifier + Proficiency Bonus (19 for the level 18
+fixture). A failure gives it the Frightened condition for 1 minute (10 rounds),
+and at the end of each of its turns it saves again, a success ending the effect.
+That is the shared affliction record, so a successful repeat, the minute and a
+condition immunity (Mindless Rage's included) are the ordinary ones. One use
+returns on a Long Rest, or by expending a Rage use with no action
+(`combat-intimidating-presence:restore`, refused at full capacity or with no
+Rage use left). The receipt lists each creature's save and outcome, never its
+Hit Points, and the use, the conditions and the encounter's records are saved in
+one transaction.
 
 ## Frenzy (#462)
 

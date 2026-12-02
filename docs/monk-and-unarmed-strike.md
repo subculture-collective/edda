@@ -142,9 +142,19 @@ armor, no Shield and no equipped weapon.
 
 From Monk level 2 the sheet lists Focus Points equal to the Monk level and a
 Focus save DC of 8 + Wisdom + Proficiency Bonus (`focus_save_dc`). A level 1
-Monk has neither. Expended points are saved as `monk.focus_spent`. The choices below spend them;
-Patient Defense (#792) is a later item. A completed
+Monk has neither. Expended points are saved as `monk.focus_spent`. The choices below spend them. A completed
 Short or Long Rest restores them all.
+
+## Patient Defense (#792)
+
+From Monk level 2, `combat-disengage` with the entry `patient-defense` takes
+Disengage with the Bonus Action and costs no Focus. The entry
+`patient-defense-focus` spends 1 Focus Point for a Bonus Action that takes both
+Disengage and Dodge: the Monk's movement provokes no Opportunity Attacks for the
+turn, and attack rolls against it have Disadvantage until the start of its next
+turn. Both are refused once the Bonus Action is spent; the free variant never
+adds Dodge, and neither charges the action as well as the Bonus Action. The paid
+receipt records the Focus change.
 
 ## Step of the Wind (#793)
 
@@ -154,6 +164,23 @@ spends 1 Focus Point for a Bonus Action that takes both Disengage and Dash:
 the turn's movement grows by the current Speed, and the Monk's movement
 provokes no Opportunity Attacks until the turn ends. The paid variant also
 doubles jump distance for the turn, but encounters have no jump to apply it to.
+
+**Passenger (#808).** From Monk level 10 the paid variant may carry one willing
+creature along (`target_id`). The preview offers each living ally with its own
+availability: it must not be Incapacitated, must be ruled within 5 feet of the
+Monk, and must have a stat block that declares a size of Large or smaller (a
+Huge, Gargantuan or undeclared size is refused). A foe, the free variant and a
+Monk below level 10 can't take a passenger. The creature is saved on the turn
+(`budget.passenger`) until the turn ends, and the receipt names it; its movement
+provokes no Opportunity Attacks.
+
+**Fleet Step (#819).** A level 11 Warrior of the Open Hand may use Step of the
+Wind (free or paid) right after a Bonus Action other than Step of the Wind, with
+no Bonus Action of its own. The window (`budget.fleet_step`) opens when such a
+Bonus Action is spent (for example Wholeness of Body) and closes at once with
+any other spend, so a move or a later action ends it. It is used once: Step of
+the Wind never opens a window itself, so there is no chain, and the Bonus Action
+is not given back. The paid Step still spends its Focus Point.
 
 ## Focus choices (#791, #795, #797, #802, #812, #814, #820)
 

@@ -78,6 +78,10 @@ type FeatureFixture struct {
 	// Rage regained Rage uses since the last Long Rest.
 	RelentlessUses     int  `json:"relentless_uses,omitempty"`
 	PersistentRageUsed bool `json:"persistent_rage_used,omitempty"`
+	// IntimidatingPresenceSpent is 1 once the level 14 Berserker used its
+	// Intimidating Presence since the last Long Rest or Rage restoration
+	// (intimidating_presence.go).
+	IntimidatingPresenceSpent int `json:"intimidating_presence_spent,omitempty"`
 	// The Sorcerer fixture's spent Sorcery Points and Innate Sorcery uses, and
 	// the campaign second its active Innate Sorcery ends (arcane_fixtures.go).
 	SorceryPointsSpent int  `json:"sorcery_points_spent,omitempty"`
@@ -139,6 +143,11 @@ type FeatureFixture struct {
 	// ClericCantripReplacedAt is the Cleric level at which it last replaced a
 	// cantrip.
 	ClericCantripReplacedAt int `json:"cleric_cantrip_replaced_at,omitempty"`
+	// DruidCantripReplacedAt is the Druid level at which it last replaced a
+	// cantrip, and DruidPreparedRest the campaign second of the completed Long
+	// Rest after which it last replaced its prepared spells (druid_prepare.go).
+	DruidCantripReplacedAt int  `json:"druid_cantrip_replaced_at,omitempty"`
+	DruidPreparedRest      *int `json:"druid_prepared_rest,omitempty"`
 	// DivineOrder is the Cleric's Divine Order, "protector" or "thaumaturge"
 	// (cleric_features.go).
 	DivineOrder string `json:"divine_order,omitempty"`
@@ -203,6 +212,7 @@ var (
 	relentless    = fixtureFeature{FeatureRelentlessRage, "Relentless Rage", "barbarian/relentless-rage"}
 	improved      = fixtureFeature{FeatureImprovedBrutalStrike, "Improved Brutal Strike", "barbarian/improved-brutal-strike"}
 	persistent    = fixtureFeature{FeaturePersistentRage, "Persistent Rage", "barbarian/persistent-rage"}
+	improved17    = fixtureFeature{FeatureImprovedBrutalStrike17, "Improved Brutal Strike (level 17: Brutal Strike deals 2d10; two different effects on one attack)", "barbarian/improved-brutal-strike-17"}
 	extraAttack   = fixtureFeature{FeatureExtraAttack, "Extra Attack (two attacks with the Attack action)", "barbarian/extra-attack"}
 )
 
@@ -210,7 +220,7 @@ var featureFixtureLevels = map[string]map[int]featureFixtureLevel{
 	"barbarian": {
 		2:  {12, 7, 2, 300, 900, []string{"strength", "constitution"}, []fixtureFeature{rage, dangerSense, reckless}},
 		7:  {12, 7, 3, 23000, 34000, []string{"strength", "constitution"}, []fixtureFeature{rage, dangerSense, reckless, primal, extraAttack, feralInstinct, pounce}},
-		18: {12, 7, 6, 265000, 305000, []string{"strength", "constitution"}, []fixtureFeature{rage, dangerSense, reckless, primal, extraAttack, feralInstinct, pounce, brutal, relentless, improved, persistent, indomitable}},
+		18: {12, 7, 6, 265000, 305000, []string{"strength", "constitution"}, []fixtureFeature{rage, dangerSense, reckless, primal, extraAttack, feralInstinct, pounce, brutal, relentless, improved, improved17, persistent, indomitable}},
 	},
 	"monk": {
 		7: {8, 5, 3, 23000, 34000, []string{"strength", "dexterity"}, []fixtureFeature{evasion}},
@@ -388,6 +398,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	if err := validateClericFields(b, level); err != nil {
 		return nil, err
 	}
+	if err := validateDruidPreparation(b, level); err != nil {
+		return nil, err
+	}
 	if err := validateBardFields(b, level); err != nil {
 		return nil, err
 	}
@@ -507,6 +520,12 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	// Every fixture level is 3 or more, so a chosen Berserker has Frenzy.
 	if f.Subclass == Berserker {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureFrenzy, "Frenzy (Path of the Berserker)", frenzySource, true})
+		if level >= MindlessRageLevel {
+			sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureMindlessRage, "Mindless Rage (Path of the Berserker; while Raging you are immune to Charmed and Frightened, and entering a Rage ends them)", MindlessRageSource, true})
+		}
+		if level >= IntimidatingPresenceLevel {
+			sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureIntimidatingPresence, "Intimidating Presence (Path of the Berserker; Bonus Action: creatures of your choice within 30 feet make a Wisdom save or are Frightened for 1 minute; once until a Long Rest, or expend a Rage use to regain it)", IntimidatingPresenceSource, true})
+		}
 		if level >= RetaliationLevel {
 			sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureRetaliation, "Retaliation (Path of the Berserker; Reaction: one melee attack against a creature within 5 feet that damages you)", RetaliationSource, true})
 		}
@@ -544,7 +563,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		for _, feature := range granted {
 			// Dragon Wings has an encounter action, and Supreme Sneak a Cunning
 			// Strike option; the other subclass features have no activation.
-			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, feature.Name, subclass.FeatureSourceID(feature.ID), b.Class == "sorcerer" && feature.ID == FeatureDragonWings || b.Class == "rogue" && feature.ID == FeatureSupremeSneak})
+			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, feature.Name, subclass.FeatureSourceID(feature.ID), b.Class == "sorcerer" && feature.ID == FeatureDragonWings || b.Class == "rogue" && feature.ID == FeatureSupremeSneak || b.Class == "druid" && feature.ID == FeatureLandsAid})
 		}
 	}
 	projectChannelSubclass(sheet, b.Class, level, f)

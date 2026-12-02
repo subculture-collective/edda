@@ -136,17 +136,18 @@ func TestBrutalStrikeEffectDomain(t *testing.T) {
 	}
 	// Entries: one effect, follow only after Forceful Blow.
 	for entry, want := range map[string]UnarmedChoice{
-		"damage-reckless+brutal-staggering-blow":            {Brutal: BrutalStaggeringBlow},
-		"damage-reckless+brutal-forceful-blow+follow-10":    {Brutal: BrutalForcefulBlow, Follow: 10},
-		"damage+brutal-forceful-blow":                       {Brutal: BrutalForcefulBlow},
-		"damage+brutal-hamstring-blow":                      {Brutal: BrutalHamstringBlow},
-		"damage+brutal-sundering-blow":                      {Brutal: BrutalSunderingBlow},
-		"damage-reckless+brutal-forceful-blow+follow-15":    {Brutal: BrutalForcefulBlow, Follow: 15},
-		"damage-reckless+brutal-hamstring-blow+follow-10":   {},
-		"damage+brutal-forceful-blow+follow-7":              {},
-		"damage+brutal-forceful-blow+follow-0":              {},
-		"damage+brutal-forceful-blow+brutal-hamstring-blow": {},
-		"damage+follow-10":                                  {},
+		"damage-reckless+brutal-staggering-blow":                                    {Brutal: BrutalStaggeringBlow},
+		"damage-reckless+brutal-forceful-blow+follow-10":                            {Brutal: BrutalForcefulBlow, Follow: 10},
+		"damage+brutal-forceful-blow":                                               {Brutal: BrutalForcefulBlow},
+		"damage+brutal-hamstring-blow":                                              {Brutal: BrutalHamstringBlow},
+		"damage+brutal-sundering-blow":                                              {Brutal: BrutalSunderingBlow},
+		"damage-reckless+brutal-forceful-blow+follow-15":                            {Brutal: BrutalForcefulBlow, Follow: 15},
+		"damage-reckless+brutal-hamstring-blow+follow-10":                           {},
+		"damage+brutal-forceful-blow+follow-7":                                      {},
+		"damage+brutal-forceful-blow+follow-0":                                      {},
+		"damage+brutal-forceful-blow+brutal-forceful-blow":                          {},
+		"damage+brutal-hamstring-blow+brutal-staggering-blow+brutal-sundering-blow": {},
+		"damage+follow-10":                                                          {},
 	} {
 		got, ok := ParseUnarmedEntry(entry)
 		if ok != (want.Brutal != "") || got.Brutal != want.Brutal || got.Follow != want.Follow {
@@ -202,5 +203,64 @@ func TestArchdruidRegainsOneWildShapeUse(t *testing.T) {
 	low.build.Features.WildShapeSpent = 4
 	if ApplyArchdruid(&low.build, low.sheet()) != nil || HasFeature(low.sheet(), FeatureArchdruid) {
 		t.Fatal("level 19 recovered")
+	}
+}
+
+// #458: from level 17 Brutal Strike deals 2d10 (not 1d10 plus 2d10), 4d10 on a
+// Critical Hit, and one attack may apply two different effects. Entries name
+// at most two, never the same one twice.
+func TestImprovedBrutalStrikeLevel17(t *testing.T) {
+	eighteen := newFeatureBuild(t, "barbarian18").sheet()
+	seven := newFeatureBuild(t, "barbarian7").sheet()
+	if BrutalStrikeDice(eighteen) != 2 || BrutalStrikeDice(seven) != 1 || !HasFeature(eighteen, FeatureImprovedBrutalStrike17) || HasFeature(seven, FeatureImprovedBrutalStrike17) {
+		t.Fatal("level 17 gives 2d10 and level 7 gives 1d10")
+	}
+	for entry, want := range map[string][2]string{
+		"damage-reckless+brutal-forceful-blow+brutal-hamstring-blow":                         {BrutalForcefulBlow, BrutalHamstringBlow},
+		"damage+brutal-sundering-blow+brutal-staggering-blow":                                {BrutalSunderingBlow, BrutalStaggeringBlow},
+		"damage-reckless+brutal-hamstring-blow+brutal-forceful-blow+follow-10":               {BrutalHamstringBlow, BrutalForcefulBlow},
+		"damage-reckless+brutal-forceful-blow+follow-10+brutal-hamstring-blow":               {},
+		"damage-reckless+brutal-hamstring-blow+brutal-staggering-blow+follow-10":             {},
+		"damage-reckless+brutal-forceful-blow+brutal-forceful-blow":                          {},
+		"damage-reckless+brutal-hamstring-blow+brutal-staggering-blow+brutal-sundering-blow": {},
+	} {
+		c, ok := ParseUnarmedEntry(entry)
+		if ok != (want[0] != "") || c.Brutal != want[0] || c.Brutal2 != want[1] {
+			t.Errorf("%s: %+v %v", entry, c, ok)
+		}
+	}
+	// A second effect needs level 17 and must differ from the first.
+	if BrutalSecondReason(seven, BrutalForcefulBlow, BrutalHamstringBlow) == "" || BrutalSecondReason(eighteen, BrutalForcefulBlow, BrutalForcefulBlow) == "" || BrutalSecondReason(eighteen, BrutalForcefulBlow, "unknown") == "" || BrutalSecondReason(eighteen, BrutalForcefulBlow, BrutalSunderingBlow) != "" {
+		t.Fatal("second effect conditions")
+	}
+	// One attack's dice: 2d10 on a hit, 4d10 on a Critical Hit, none on a miss.
+	hit := &AttackReceipt{Outcome: "hit", DamageType: "bludgeoning", Damage: 10}
+	if err := ApplyBrutalStrikes(eighteen, hit, []string{BrutalForcefulBlow, BrutalHamstringBlow}, &zeroFaces{3, 4}); err != nil || hit.Damage != 17 || !slices.Equal(hit.BrutalStrike.Dice, []int{3, 4}) || !slices.Equal(hit.BrutalStrike.Effects, []string{BrutalForcefulBlow, BrutalHamstringBlow}) || hit.BrutalStrike.Effect != BrutalForcefulBlow || !slices.Contains(hit.SourceIDs, improvedBrutalStrike17Source) {
+		t.Fatalf("hit: %+v %v", hit, err)
+	}
+	one := &AttackReceipt{Outcome: "hit", DamageType: "bludgeoning", Damage: 10}
+	if err := ApplyBrutalStrikes(eighteen, one, []string{BrutalHamstringBlow}, &zeroFaces{3, 4}); err != nil || len(one.BrutalStrike.Dice) != 2 || one.BrutalStrike.Effects != nil {
+		t.Fatalf("one effect still deals 2d10: %+v %v", one, err)
+	}
+	crit := &AttackReceipt{Outcome: "critical-hit", DamageType: "bludgeoning", Damage: 10}
+	if err := ApplyBrutalStrikes(eighteen, crit, []string{BrutalForcefulBlow, BrutalHamstringBlow}, &zeroFaces{1, 2, 3, 4}); err != nil || len(crit.BrutalStrike.Dice) != 4 || crit.BrutalStrike.Damage != 10 {
+		t.Fatalf("critical: %+v %v", crit, err)
+	}
+	miss := &AttackReceipt{Outcome: "miss"}
+	if err := ApplyBrutalStrikes(eighteen, miss, []string{BrutalForcefulBlow, BrutalHamstringBlow}, &zeroFaces{}); err != nil || miss.BrutalStrike != nil || miss.Damage != 0 {
+		t.Fatalf("miss: %+v %v", miss, err)
+	}
+	// Level 7 deals one die and refuses two effects.
+	low := &AttackReceipt{Outcome: "hit", DamageType: "bludgeoning", Damage: 10}
+	if err := ApplyBrutalStrikes(seven, low, []string{BrutalForcefulBlow, BrutalHamstringBlow}, &zeroFaces{3, 4}); err == nil {
+		t.Fatal("two effects below level 17")
+	}
+	if err := ApplyBrutalStrikes(seven, low, []string{BrutalForcefulBlow}, &zeroFaces{3}); err != nil || len(low.BrutalStrike.Dice) != 1 {
+		t.Fatalf("level 7: %+v %v", low, err)
+	}
+	for _, bad := range [][]string{nil, {BrutalForcefulBlow, BrutalForcefulBlow}, {BrutalForcefulBlow, BrutalHamstringBlow, BrutalSunderingBlow}, {"unknown"}} {
+		if err := ApplyBrutalStrikes(eighteen, &AttackReceipt{Outcome: "hit"}, bad, &zeroFaces{1, 1}); err == nil {
+			t.Errorf("%v accepted", bad)
+		}
 	}
 }

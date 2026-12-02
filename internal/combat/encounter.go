@@ -49,7 +49,15 @@ const (
 	// action; they are entries of this intent and spend EncounterNimbusFree,
 	// which is never an intent's kind.
 	EncounterHolyNimbus = "combat-holy-nimbus"
-	EncounterNimbusFree = "holy-nimbus-free"
+	// EncounterPresence is the Berserker's Intimidating Presence: a Bonus
+	// Action. Its restore entry spends a Rage use with no action and is
+	// EncounterPresenceFree.
+	EncounterPresence = "combat-intimidating-presence"
+	// EncounterLandsAid is the Circle of the Land Druid's Land's Aid, a Magic
+	// action.
+	EncounterLandsAid     = "combat-lands-aid"
+	EncounterPresenceFree = "presence-free"
+	EncounterNimbusFree   = "holy-nimbus-free"
 	// EncounterUtilize is what an item use that takes the Utilize action spends:
 	// Haste's extra action first, otherwise the action. It is never an intent's
 	// kind.
@@ -321,6 +329,14 @@ type TurnBudget struct {
 	// SpeedZero says Steady Aim left its Speed at 0 for the rest of the turn.
 	SteadyAim bool `json:"steady_aim,omitempty"`
 	SpeedZero bool `json:"speed_zero,omitempty"`
+	// FleetStep says the Monk's Fleet Step window is open: its last spend was
+	// a Bonus Action other than Step of the Wind, and Step of the Wind may
+	// follow at once without a Bonus Action. Any other spend closes it.
+	FleetStep bool `json:"fleet_step,omitempty"`
+	// Passenger is the willing creature the Monk's paid Step of the Wind
+	// carries along until the turn ends. Its movement provokes no Opportunity
+	// Attacks.
+	Passenger string `json:"passenger,omitempty"`
 	// Disengaged says the active actor took the Disengage action this turn:
 	// its movement provokes no Opportunity Attack until the turn ends.
 	Disengaged bool `json:"disengaged,omitempty"`
@@ -465,6 +481,9 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 	if kind != srd521.ConsumableUse {
 		e.Active().Smite = nil
 	}
+	// Fleet Step's window holds only for the Step that immediately follows.
+	fleet := e.Budget.FleetStep && IsStepKind(kind)
+	e.Budget.FleetStep = false
 	switch kind {
 	case srd521.ActionSurge:
 		if e.Budget.SurgeUsed {
@@ -490,21 +509,26 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		if err := e.spendAction(true); err != nil {
 			return err
 		}
-	case srd521.TirelessKind, EncounterChannelDivinity:
+	case srd521.TirelessKind, EncounterChannelDivinity, EncounterLandsAid:
 		// A Magic action: Action Surge's extra action can't be one.
 		if err := e.spendAction(false); err != nil {
 			return err
 		}
-	case EncounterBonusDash, EncounterBonusDisengage, EncounterBonusHide, EncounterBonusDashDisengage:
-		if !e.Budget.BonusAction {
+	case EncounterBonusDash, EncounterBonusDisengage, EncounterBonusHide, EncounterBonusDashDisengage, EncounterBonusDisengageDodge, EncounterStepDash, EncounterStepDashDisengage:
+		if !fleet && !e.Budget.BonusAction {
 			return fmt.Errorf("bonus action already spent")
 		}
-		e.Budget.BonusAction = false
-		if (kind == EncounterBonusDash || kind == EncounterBonusDashDisengage) && !e.Budget.SpeedZero {
+		if !fleet {
+			e.Budget.BonusAction = false
+		}
+		if (kind == EncounterBonusDash || kind == EncounterBonusDashDisengage || kind == EncounterStepDash || kind == EncounterStepDashDisengage) && !e.Budget.SpeedZero {
 			e.Budget.Movement += actorSpeed(*e.Active())
 		}
-		if kind == EncounterBonusDisengage || kind == EncounterBonusDashDisengage {
+		if kind == EncounterBonusDisengage || kind == EncounterBonusDashDisengage || kind == EncounterStepDashDisengage || kind == EncounterBonusDisengageDodge {
 			e.Budget.Disengaged = true
+		}
+		if kind == EncounterBonusDisengageDodge {
+			e.Active().Dodging = true
 		}
 	case srd521.SpellCast, srd521.ItemUse, EncounterUtilize, EncounterDash, EncounterDodge, EncounterHide, EncounterEscape, EncounterDisengage:
 		if kind == EncounterEscape && e.escapable() == nil {
@@ -526,7 +550,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterDisengage {
 			e.Budget.Disengaged = true
 		}
-	case srd521.ConsumableUse, srd521.ItemUseBonus, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterDragonWings, EncounterWildShape, EncounterCommandUndead, EncounterChannelBonus, EncounterHolyNimbus, EncounterNightSpirit:
+	case srd521.ConsumableUse, srd521.ItemUseBonus, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterDragonWings, EncounterWildShape, EncounterCommandUndead, EncounterChannelBonus, EncounterHolyNimbus, EncounterNightSpirit, EncounterPresence:
 		if !e.Budget.BonusAction {
 			return fmt.Errorf("bonus action already spent")
 		}
@@ -609,7 +633,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 			return fmt.Errorf("You already used Wild Resurgence this turn.")
 		}
 		e.Budget.ResurgenceUsed = true
-	case EncounterEndTurn, EncounterSuperior, EncounterEndPalm, EncounterWingsFree, EncounterNimbusFree:
+	case EncounterEndTurn, EncounterSuperior, EncounterEndPalm, EncounterWingsFree, EncounterNimbusFree, EncounterPresenceFree:
 	case EncounterBlinkSteps:
 		if !e.Budget.BlinkWindow {
 			return fmt.Errorf("Blink Steps follow an Attack or Magic action immediately.")
@@ -621,14 +645,14 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 	default:
 		return fmt.Errorf("unsupported encounter action")
 	}
-	if kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != EncounterNimbusFree && kind != srd521.WildResurgenceUse && kind != EncounterDamageChoice {
+	if kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != EncounterNimbusFree && kind != EncounterPresenceFree && kind != srd521.WildResurgenceUse && kind != EncounterDamageChoice {
 		e.Budget.Acted = true
 	}
 	// Spends that take no action leave Blink Steps' window and Merge with
 	// Shadows alone: the end of the turn, a free ending, a window's answer and
 	// the activation itself. Blink Steps may only follow the Attack or Magic
 	// action just taken, so any other action, a move included, closes it.
-	free := kind == EncounterEndTurn || kind == EncounterDamageChoice || kind == EncounterSuperior || kind == EncounterEndPalm || kind == EncounterWingsFree || kind == EncounterNimbusFree || kind == srd521.WildResurgenceUse
+	free := kind == EncounterEndTurn || kind == EncounterDamageChoice || kind == EncounterSuperior || kind == EncounterEndPalm || kind == EncounterWingsFree || kind == EncounterNimbusFree || kind == EncounterPresenceFree || kind == srd521.WildResurgenceUse
 	if !free && kind != EncounterBlinkSteps {
 		e.Budget.BlinkWindow = e.Active().Player && (kind == srd521.MartialAttack || kind == EncounterUnarmed || kind == EncounterWildShapeAttack || kind == srd521.SpellCast)
 	}
@@ -723,6 +747,26 @@ func (e *Encounter) Advance() {
 		e.Reaction.Available = true
 	}
 	e.CheckRage()
+}
+
+// OpenFleetStep opens the Monk's Fleet Step window after a spend that took the
+// Bonus Action (it was free before) and was not Step of the Wind itself.
+func (e *Encounter) OpenFleetStep(bonusBefore bool, kind string) {
+	e.Budget.FleetStep = bonusBefore && !e.Budget.BonusAction && !IsStepKind(kind)
+}
+
+// StepFree says Step of the Wind would take no Bonus Action now: Fleet Step's
+// window is open.
+func (e *Encounter) StepFree() bool { return e.Budget.FleetStep }
+
+// RageCastReason is why the player can't cast a spell now, or "": a Rage
+// allows no spellcasting at all, whatever the route. A spell cast as a
+// Reaction on another creature's turn is the player's cast too.
+func (e *Encounter) RageCastReason() string {
+	if e.PlayerRage() != nil {
+		return srd521.RageNoCastingReason
+	}
+	return ""
 }
 
 // StartRage saves the player's new Rage.

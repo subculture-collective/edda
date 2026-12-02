@@ -127,7 +127,15 @@ fixture has no spellbook and does not cast (#2005).
   levels and half the Paladin and Ranger levels (rounded up) give the caster
   level on the Multiclass Spellcaster table. Warlock levels add nothing. Each
   class prepares from its own table at its own level, never from the combined
-  slots; Edda has the Sorcerer, Ranger, Paladin and Wizard Prepared Spells columns.
+  slots; Edda has the Sorcerer, Ranger, Paladin, Wizard and Cleric Prepared Spells columns.
+
+A Cleric entered as a later class (#613) applies only its level 1: its
+Spellcasting, three cantrips and four prepared spells from the Cleric's own
+table, the Divine Order row (the entry stores no choice of order, so none is
+played) and slots from the multiclass table, with the reduced traits above. The
+first class's level 1 (#593) is row 1 of the Cleric table: Proficiency Bonus +2,
+two level 1 slots, three cantrips and four prepared spells, and no Channel
+Divinity or Life Domain feature, which come at levels 2 and 3.
 
 The fixture lists features, proficiencies, slots and preparation only. None is
 playable, slots cannot be spent, Hit Dice cannot be spent on a Short Rest, and

@@ -408,3 +408,76 @@ func TestIntegrationTurnedCreatureMovesAwayUntilTheEffectEnds(t *testing.T) {
 		t.Fatalf("incapacitated Cleric: %s afflictions %+v", turn.Narrative, g.encounter().Afflictions)
 	}
 }
+
+// newDruidChoiceTable is a class feature Druid of level with the cast
+// entitlement for spells and these saved feature fields.
+func newDruidChoiceTable(t *testing.T, level int, features map[string]any, spells ...string) *featureTable {
+	t.Helper()
+	f := newResourceTable(t, "druid", level, 10)
+	f.spend(features)
+	casting := map[string]any{"verbal": true, "somatic": true, "focus": true, "prepared": false, "shield_prepared": false, "slots": 0, "spell_cohort": map[string]any{"profile": srd521.DruidCastProfile, "isolated_entitlement": true, "spells": spells, "slots": []int{0, 0, 0, 0, 0, 0, 0, 0, 0}}}
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,casting}',$2::jsonb) WHERE id=$1`, f.actor, encodeJSON(t, casting))
+	return f
+}
+
+func druidChoice(entry string) game.ActionIntent {
+	return game.ActionIntent{Kind: srd521.ChooseDruid, EntryID: entry}
+}
+
+// #638: a Druid choice saves once under failures, races and replays; a cantrip
+// is replaced once for each Druid level, and the prepared spells only after a
+// completed Long Rest.
+func TestIntegrationDruidChoicesSaveOnceAndFollowTheRest(t *testing.T) {
+	f := newDruidChoiceTable(t, 3, map[string]any{}, "guidance", "resistance", "cure-wounds", "detect-magic")
+	for _, refused := range []struct{ entry, want string }{
+		{"learn-druid-spell/fireball", "not a Druid spell"},
+		{"learn-druid-spell/cure-wounds", "already prepare"},
+		{"learn-druid-spell/revivify", "no spell slot of level 3"},
+		{"learn-druid-cantrip/produce-flame", "most your level allows"},
+		{"prepare-druid-spells/aid", "Long Rest"},
+		{"swap-druid-cantrip/guidance/guidance", "different cantrip"},
+	} {
+		f.refused(druidChoice(refused.entry), refused.want)
+	}
+
+	// Replacing a cantrip: the preview writes nothing; each write rolls back;
+	// racing confirmations commit once; a replay changes nothing.
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(druidChoice("swap-druid-cantrip/guidance/produce-flame"))
+	if !p.Available || campaignSnapshot(t, f.campaign) != before || !strings.Contains(strings.Join(p.Options, " "), "adds produce-flame and removes guidance") {
+		t.Fatalf("preview: %+v", p)
+	}
+	request := f.request(p, uuid.Nil)
+	f.rollsBack(request, nil, choiceStages...)
+	request, result := f.races(request)
+	receipt := receiptAs[srd521.CreationChoiceReceipt](t, result)
+	if receipt.Druid == nil || len(receipt.Druid.Added) != 1 || receipt.Druid.Added[0] != "produce-flame" || receipt.Druid.Removed[0] != "guidance" {
+		t.Fatalf("receipt: %+v", receipt.Druid)
+	}
+	f.replays(request, result)
+	saved := f.savedBuild()
+	if got := saved.Casting.SpellCohort.Spells; !slices.Equal(got, []string{"produce-flame", "resistance", "cure-wounds", "detect-magic"}) || saved.Features.DruidCantripReplacedAt != 3 {
+		t.Fatalf("saved %v %+v", got, saved.Features)
+	}
+	f.refused(druidChoice("swap-druid-cantrip/resistance/guidance"), "already replaced a cantrip at Druid level 3")
+
+	// Learning a spell while under the count needs no rest.
+	f.roll(f.request(f.previewIntent(druidChoice("learn-druid-spell/aid")), uuid.Nil))
+	if got := f.savedBuild().Casting.SpellCohort.Spells; !slices.Equal(got, []string{"produce-flame", "resistance", "cure-wounds", "detect-magic", "aid"}) {
+		t.Fatalf("learned: %v", got)
+	}
+
+	// Replacing prepared spells waits for a completed Long Rest, and a stale
+	// preview is refused after another choice changed the build.
+	f.spend(map[string]any{"last_long_rest": 500})
+	stale := f.request(f.previewIntent(druidChoice("prepare-druid-spells/cure-wounds,healing-word")), uuid.Nil)
+	f.roll(f.request(f.previewIntent(druidChoice("prepare-druid-spells/detect-magic,goodberry")), uuid.Nil))
+	if _, err := f.featureEngine().ConfirmAction(context.Background(), f.campaign, stale); !errors.Is(err, engine.ErrActionRefresh) {
+		t.Fatalf("stale confirmation: %v", err)
+	}
+	saved = f.savedBuild()
+	if got := saved.Casting.SpellCohort.Spells; !slices.Equal(got, []string{"produce-flame", "resistance", "detect-magic", "goodberry"}) || saved.Features.DruidPreparedRest == nil || *saved.Features.DruidPreparedRest != 500 {
+		t.Fatalf("prepared: %v %+v", got, saved.Features.DruidPreparedRest)
+	}
+	f.refused(druidChoice("prepare-druid-spells/cure-wounds"), "Long Rest")
+}

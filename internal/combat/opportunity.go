@@ -30,7 +30,20 @@ const (
 	EncounterBonusDisengage     = "bonus-disengage"
 	EncounterBonusHide          = "bonus-hide"
 	EncounterBonusDashDisengage = "bonus-dash-disengage"
+	// EncounterBonusDisengageDodge is paid Patient Defense's Bonus Action that
+	// takes both Disengage and Dodge.
+	EncounterBonusDisengageDodge = "bonus-disengage-dodge"
+	// EncounterStepDash and EncounterStepDashDisengage are free and paid Step
+	// of the Wind's Bonus Action. Fleet Step lets either follow another Bonus
+	// Action without spending a second one (TurnBudget.FleetStep).
+	EncounterStepDash          = "step-dash"
+	EncounterStepDashDisengage = "step-dash-disengage"
 )
+
+// IsStepKind reports the Bonus Action of Step of the Wind.
+func IsStepKind(kind string) bool {
+	return kind == EncounterStepDash || kind == EncounterStepDashDisengage
+}
 
 // opportunityReach is the reach of every supported foe's melee attack.
 const opportunityReach = 5

@@ -12,6 +12,11 @@ import (
 // It imposes no casting restriction: no fixture that can Rage can cast.
 const (
 	rageSource = prefix + "barbarian/rage"
+
+	// RageNoCastingReason is why a spell can't be cast during a Rage (PDF p.
+	// 29): a Rage ends Concentration as it begins and allows no spellcasting, of
+	// any class, feat, ritual, scroll or item spell.
+	RageNoCastingReason = "You can't cast spells or maintain Concentration while Raging."
 	// RageMaxRounds is ten minutes of six-second rounds.
 	RageMaxRounds = 100
 	// RageAdvantage labels the Advantage Rage gives Strength checks and saves.
@@ -100,6 +105,9 @@ type RageState struct {
 	// Persistent is a Rage entered with Persistent Rage: it lasts 10 minutes
 	// without extension and ends on Unconscious, not Incapacitated.
 	Persistent bool `json:"persistent,omitempty"`
+	// Mindless is a Rage a Berserker with Mindless Rage entered: while it lasts
+	// the Barbarian can't be Charmed or Frightened.
+	Mindless bool `json:"mindless,omitempty"`
 }
 
 // LastRound is the last round whose player turn the Rage can reach: ten
@@ -137,8 +145,11 @@ type RageReceipt struct {
 	Round      int    `json:"round"`
 	LastsUntil int    `json:"lasts_until_round"`
 	// PounceFeet is the Instinctive Pounce move made with the entry.
-	PounceFeet int      `json:"pounce_feet,omitempty"`
-	SourceIDs  []string `json:"source_ids"`
+	PounceFeet int `json:"pounce_feet,omitempty"`
+	// ConditionsEnded are the Charmed and Frightened instances Mindless Rage
+	// ended as the Rage began; they do not return when it ends.
+	ConditionsEnded []ConditionInstance `json:"conditions_ended,omitempty"`
+	SourceIDs       []string            `json:"source_ids"`
 }
 
 // RageUses returns the remaining and maximum Rage uses the sheet projects.
@@ -176,7 +187,7 @@ func EnterRage(b *Build, sheet *CharacterSheet, id string, round int) (*RageStat
 	}
 	current, _ := RageUses(sheet)
 	b.Features.RageSpent++
-	state := &RageState{ID: id, StartRound: round, Round: round, Persistent: HasFeature(sheet, FeaturePersistentRage)}
+	state := &RageState{ID: id, StartRound: round, Round: round, Persistent: HasFeature(sheet, FeaturePersistentRage), Mindless: HasFeature(sheet, FeatureMindlessRage)}
 	return state, &RageReceipt{RulesVersion: "srd-5.2.1", Kind: FeatureRage, Mode: "enter", UsesBefore: current, UsesAfter: current - 1, StartRound: round, Round: round, LastsUntil: state.lastsUntil(), SourceIDs: []string{rageSource}}, nil
 }
 

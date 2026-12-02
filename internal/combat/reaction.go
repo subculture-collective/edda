@@ -141,6 +141,9 @@ func (e *Encounter) SpendCuttingWords() error {
 
 // SpendShield spends the player's Reaction on the pending hit.
 func (e *Encounter) SpendShield() error {
+	if reason := e.RageCastReason(); reason != "" {
+		return fmt.Errorf("%s", reason)
+	}
 	if e.Status != "active" || e.Active().Player || e.Reaction == nil || !e.Reaction.Available || !e.ShieldPending() {
 		return fmt.Errorf("No eligible reaction is pending.")
 	}
@@ -179,6 +182,9 @@ func (e *Encounter) DamagedPending() bool {
 // SpendRebuke spends the player's Reaction on Hellish Rebuke against the
 // pending damaging hit.
 func (e *Encounter) SpendRebuke() error {
+	if reason := e.RageCastReason(); reason != "" {
+		return fmt.Errorf("%s", reason)
+	}
 	if e.Status != "active" || e.Active().Player || e.Reaction == nil || !e.Reaction.Available || !e.DamagedPending() || !e.Reaction.Pending.Damaged.Rebuke {
 		return fmt.Errorf("No eligible reaction is pending.")
 	}

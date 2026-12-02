@@ -12,6 +12,9 @@ const (
 	ConcentrationDead          = "concentration.end.dead"
 	// ConcentrationSleetStorm is a failed Sleet Storm save.
 	ConcentrationSleetStorm = "concentration.end.sleet-storm"
+	// ConcentrationRage is a Rage beginning: the Barbarian can't maintain
+	// Concentration while Raging.
+	ConcentrationRage = "concentration.end.rage"
 )
 
 // ConcentrationEvent is one trusted, already-resolved event on the caster.
@@ -60,7 +63,7 @@ func ResolveConcentrationEvents(b *Build, sheet *CharacterSheet, events []Concen
 				return nil, fmt.Errorf("damage source %q repeated after another event", e.SourceID)
 			}
 			seen[e.SourceID] = true
-		case ConcentrationIncapacitated, ConcentrationUnconscious, ConcentrationDead, ConcentrationSleetStorm:
+		case ConcentrationIncapacitated, ConcentrationUnconscious, ConcentrationDead, ConcentrationSleetStorm, ConcentrationRage:
 			if e.Damage != 0 {
 				return nil, fmt.Errorf("condition event carries no damage")
 			}
@@ -105,9 +108,11 @@ func ResolveConcentrationEvents(b *Build, sheet *CharacterSheet, events []Concen
 		default:
 			c.Concentration = nil
 			r.Kind = "concentration-ended"
-			r.Reason = map[string]string{ConcentrationIncapacitated: "Concentration ended: Incapacitated.", ConcentrationUnconscious: "Concentration ended: Unconscious.", ConcentrationDead: "Concentration ended at death.", ConcentrationSleetStorm: "Concentration ended: failed the Sleet Storm save."}[e.Kind]
+			r.Reason = map[string]string{ConcentrationIncapacitated: "Concentration ended: Incapacitated.", ConcentrationUnconscious: "Concentration ended: Unconscious.", ConcentrationDead: "Concentration ended at death.", ConcentrationSleetStorm: "Concentration ended: failed the Sleet Storm save.", ConcentrationRage: "Concentration ended: a Rage began."}[e.Kind]
 			if e.Kind == ConcentrationSleetStorm {
 				r.SourceIDs = append(r.SourceIDs, prefix+"spells/sleet-storm")
+			} else if e.Kind == ConcentrationRage {
+				r.SourceIDs = append(r.SourceIDs, rageSource)
 			} else {
 				r.SourceIDs = append(r.SourceIDs, prefix+"rules-glossary/incapacitated")
 			}

@@ -129,9 +129,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if designated, ok = prepared.Designations(request.TargetIDs); !ok || request.TargetID != uuid.Nil {
 			return nil, ErrActionRefresh
 		}
-	} else if request.Intent.Kind == combat.EncounterChannelDivinity {
-		// Channel Divinity's creatures are checked against the preparation when
-		// the effect resolves.
+	} else if request.Intent.Kind == combat.EncounterChannelDivinity || request.Intent.Kind == combat.EncounterPresence || request.Intent.Kind == combat.EncounterLandsAid {
+		// Channel Divinity's and Intimidating Presence's creatures are checked
+		// against the preparation when the effect resolves.
 	} else if len(request.TargetIDs) != 0 {
 		return nil, ErrActionRefresh
 	} else if isAcidArrow(request.Intent) {
@@ -173,6 +173,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		// Only a detonation names a target: the creature under the vibrations.
 		detonate := request.Intent.EntryID == srd521.PalmDetonateEntry || request.Intent.EntryID == srd521.PalmDetonateAttackEntry
 		if detonate != (request.TargetID != uuid.Nil) || detonate && preparedTarget(prepared, request.TargetID) == nil {
+			return nil, ErrActionRefresh
+		}
+	} else if request.Intent.Kind == combat.EncounterDash && request.TargetID != uuid.Nil {
+		// Only paid Step of the Wind carries a willing ally along.
+		monk, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+		if err != nil || request.Intent.EntryID != srd521.StepOfTheWindFocusEntry || srd521.StepPassengerReason(monk) != "" || prepared.Encounter == nil || prepared.Encounter.PassengerReason(request.TargetID) != "" {
 			return nil, ErrActionRefresh
 		}
 	} else if aimsMove(request.Intent.Kind) && request.TargetID != uuid.Nil {
@@ -252,6 +258,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	}
 	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterAlertSwap && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterHellishRebuke && request.Intent.Kind != combat.EncounterShield && request.Intent.Kind != combat.EncounterCounterspell && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != combat.EncounterFate && request.Intent.Kind != srd521.EndConcentration && request.Intent.Kind != srd521.TempHPChoice && request.Intent.Kind != srd521.FailedSaveChoice && !srd521.IsCounterspell(request.Intent.Kind) {
 		var spendErr error
+		bonusBefore := encounter.Budget.BonusAction
 		if request.Intent.Kind == srd521.SpellCast {
 			spendErr = prepared.SpendCast(encounter, pc.ID, request.Intent)
 		} else if request.Intent.Kind == combat.EncounterEscape && request.Intent.Skill == srd521.FreeEscapeSkill {
@@ -278,6 +285,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if spendErr != nil {
 			return nil, ErrActionRefresh
+		}
+		// Fleet Step: a Bonus Action other than Step of the Wind lets Step of
+		// the Wind follow at once.
+		if sheet != nil && srd521.HasFeature(sheet, srd521.FeatureFleetStep) {
+			encounter.OpenFleetStep(bonusBefore, prepared.SpendKind(request.Intent))
 		}
 		// A Verbal spell ends Hide's Invisible condition.
 		if request.Intent.Kind == srd521.SpellCast && srd521.SpellNeedsVerbal(sheet, request.Intent.EntryID) {
@@ -520,8 +532,19 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if request.Intent.Kind == combat.EncounterDisengage {
 			narrative = "Disengage: your movement provokes no Opportunity Attacks for the rest of this turn."
-			if request.Intent.EntryID == combat.CunningActionEntry {
+			switch request.Intent.EntryID {
+			case combat.CunningActionEntry:
 				narrative = "Cunning Action: Disengage with a Bonus Action. Your movement provokes no Opportunity Attacks for the rest of this turn."
+			case srd521.PatientDefenseEntry:
+				narrative = "Patient Defense: Disengage with a Bonus Action. Your movement provokes no Opportunity Attacks for the rest of this turn."
+			case srd521.PatientDefenseFocusEntry:
+				// The Bonus Action, Disengage and Dodge were spent above.
+				focus := newFocusLedger(ctx, tx, campaignID, pc.ID, sheet)
+				if err := focus.spend(1); err != nil {
+					return nil, err
+				}
+				receipt = map[string]any{"rules_version": "srd-5.2.1", "feature": srd521.PatientDefenseFocusEntry, "focus": focus.spent(), "source_ids": []string{srd521.PatientDefenseSource, combat.DisengageSource, combat.DodgeSource}}
+				narrative = fmt.Sprintf("Patient Defense (1 Focus Point, %d left): Disengage and Dodge with a Bonus Action. Your movement provokes no Opportunity Attacks for the rest of this turn, and attack rolls against you have Disadvantage until the start of your next turn.", focus.left)
 			}
 		}
 		if request.Intent.Kind == combat.EncounterDash {
@@ -541,6 +564,19 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				}
 				receipt = map[string]any{"rules_version": "srd-5.2.1", "feature": srd521.StepOfTheWindFocusEntry, "focus": focus.spent(), "source_ids": []string{srd521.StepOfTheWindSource, combat.DisengageSource}}
 				narrative = fmt.Sprintf("Step of the Wind (1 Focus Point, %d left): Disengage and Dash with a Bonus Action; %d feet added to this turn's movement, and your movement provokes no Opportunity Attacks for the rest of this turn.", focus.left, encounter.BaseSpeed())
+				if request.TargetID != uuid.Nil {
+					// The willing creature moves with the Monk until the turn
+					// ends; its movement provokes no Opportunity Attacks.
+					encounter.StartPassenger(request.TargetID)
+					name := ""
+					for _, a := range encounter.Actors {
+						if a.ID == request.TargetID {
+							name = a.Name
+						}
+					}
+					receipt = map[string]any{"rules_version": "srd-5.2.1", "feature": srd521.StepOfTheWindFocusEntry, "focus": focus.spent(), "passenger": request.TargetID.String(), "source_ids": []string{srd521.StepOfTheWindSource, combat.DisengageSource}}
+					narrative += fmt.Sprintf(" %s rides along until the turn ends, and its movement provokes no Opportunity Attacks.", name)
+				}
 			}
 		}
 		if request.Intent.Kind == combat.EncounterDodge {
@@ -652,6 +688,18 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 		receipt, tool, label, narrative = channel, "srd_encounter", "Channel Divinity", narration
+	} else if request.Intent.Kind == combat.EncounterLandsAid {
+		aid, narration, err := resolveLandsAid(ctx, tx, campaignID, pc, sheet, prepared, encounter, request, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label, narrative = aid, "srd_encounter", "Land's Aid", narration
+	} else if request.Intent.Kind == combat.EncounterPresence {
+		presence, narration, err := resolveIntimidatingPresence(ctx, tx, campaignID, pc, sheet, prepared, encounter, request, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label, narrative = presence, "srd_encounter", "Intimidating Presence", narration
 	} else if request.Intent.Kind == combat.EncounterHolyNimbus {
 		nimbus, narration, err := resolveHolyNimbus(ctx, tx, campaignID, pc, sheet, encounter, request.Intent.EntryID, prepared.Clock)
 		if err != nil {

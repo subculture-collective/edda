@@ -118,8 +118,9 @@ func TestIntegrationBrutalStrikeForcefulAndHamstringBlows(t *testing.T) {
 		t.Fatalf("preview: %+v", p)
 	}
 	request := f.request(p, f.target)
-	f.rollsBack(request, []int{15, 6}, actionStages[1:]...)
-	request, result := f.races(request, 15, 6)
+	// Level 17 Brutal Strike: 2d10, so two d10s follow the d20.
+	f.rollsBack(request, []int{15, 6, 6}, actionStages[1:]...)
+	request, result := f.races(request, 15, 6, 6)
 	hit := receiptAs[srd521.UnarmedReceipt](t, result)
 	e := f.encounter()
 	if hit.Attack == nil || hit.Attack.BrutalStrike == nil || hit.Attack.BrutalStrike.Effect != srd521.BrutalForcefulBlow || hit.Attack.BrutalStrike.FollowFeet != 10 || *e.Space.DistanceFeet != 10 || e.Budget.Movement != 30 || !strings.Contains(hit.Effect, "Forceful Blow pushes") {
@@ -133,7 +134,7 @@ func TestIntegrationBrutalStrikeForcefulAndHamstringBlows(t *testing.T) {
 	h.openFoe()
 	h.act(combat.EncounterStart, "", h.target, 18, 2, 2)
 	h.act(combat.EncounterRage, "", uuid.Nil)
-	hit = receiptAs[srd521.UnarmedReceipt](t, h.act(combat.EncounterUnarmed, "damage-reckless+brutal-hamstring-blow", h.target, 15, 6))
+	hit = receiptAs[srd521.UnarmedReceipt](t, h.act(combat.EncounterUnarmed, "damage-reckless+brutal-hamstring-blow", h.target, 15, 6, 6))
 	if hit.Attack.BrutalStrike == nil || h.foe().HamstrungBy != h.actor || !strings.Contains(hit.Effect, "Speed drops by 15 feet") {
 		t.Fatalf("hamstring: %+v %s", h.foe(), hit.Effect)
 	}
@@ -146,7 +147,7 @@ func TestIntegrationBrutalStrikeForcefulAndHamstringBlows(t *testing.T) {
 
 	// Staggering Blow (level 13): the foe has Disadvantage on its next saving
 	// throw and can't make Opportunity Attacks until the player's next turn.
-	hit = receiptAs[srd521.UnarmedReceipt](t, h.act(combat.EncounterUnarmed, "damage-reckless+brutal-staggering-blow", h.target, 15, 3))
+	hit = receiptAs[srd521.UnarmedReceipt](t, h.act(combat.EncounterUnarmed, "damage-reckless+brutal-staggering-blow", h.target, 15, 3, 3))
 	if hit.Attack.BrutalStrike == nil || hit.Attack.BrutalStrike.Effect != srd521.BrutalStaggeringBlow || !strings.Contains(hit.Effect, "Disadvantage on the next saving throw") {
 		t.Fatalf("staggering: %+v %s", hit.Attack, hit.Effect)
 	}
@@ -236,4 +237,45 @@ func TestIntegrationArchdruidRegainsWildShapeOnInitiative(t *testing.T) {
 	h := newResourceTable(t, "druid", 20, 10)
 	h.openFoe()
 	h.refused(game.ActionIntent{Kind: combat.EncounterStart, EntryID: srd521.PersistentRageEntry}, "Persistent Rage")
+}
+
+// #458: a level 17 Barbarian's Brutal Strike deals 2d10 and applies two
+// different effects on the one hit, from one attack receipt and one set of
+// dice; a repeated, extra or level 13 only choice is refused.
+func TestIntegrationBrutalStrikeTwoEffects(t *testing.T) {
+	f := newFeatureTable(t, "barbarian18")
+	f.openFoe()
+	f.act(combat.EncounterStart, "", f.target, 18, 2, 2)
+	f.act(combat.EncounterRage, "", uuid.Nil)
+	strike := func(entry string) game.ActionIntent {
+		return game.ActionIntent{Kind: combat.EncounterUnarmed, EntryID: entry}
+	}
+	f.refused(strike("damage-reckless+brutal-forceful-blow+brutal-forceful-blow"), "Choose Unarmed Strike")
+	f.refused(strike("damage-reckless+brutal-forceful-blow+brutal-hamstring-blow+brutal-staggering-blow"), "Choose Unarmed Strike")
+
+	before := campaignSnapshot(t, f.campaign)
+	both := strike("damage-reckless+brutal-hamstring-blow+brutal-staggering-blow")
+	p := f.previewIntent(both)
+	options := strings.Join(p.Options, " ")
+	if !p.Available || !strings.Contains(options, "extra 2d10") || !strings.Contains(options, "two different effects") || !strings.Contains(options, "Hamstring Blow") || !strings.Contains(options, "Staggering Blow") || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	request := f.request(p, f.target)
+	// d20 15, then the 2d10 once: 6 and 3. Both effects commit together or not
+	// at all.
+	f.rollsBack(request, []int{15, 6, 3}, actionStages[1:]...)
+	request, result := f.races(request, 15, 6, 3)
+	hit := receiptAs[srd521.UnarmedReceipt](t, result)
+	b := hit.Attack.BrutalStrike
+	if b == nil || b.Damage != 9 || len(b.Dice) != 2 || !slices.Equal(b.Effects, []string{srd521.BrutalHamstringBlow, srd521.BrutalStaggeringBlow}) || f.foe().HamstrungBy != f.actor || !f.foe().StaggeredSave || f.foe().StaggeredBy != f.actor || !strings.Contains(hit.Effect, "Hamstring Blow and Staggering Blow") {
+		t.Fatalf("two effects: %+v %+v %s", b, f.foe(), hit.Effect)
+	}
+	f.replays(request, result)
+
+	// Below level 17 a second effect is refused outright.
+	low := newFeatureTable(t, "barbarian7")
+	low.openFoe()
+	low.act(combat.EncounterStart, "", low.target, 18, 2, 1)
+	low.act(combat.EncounterRage, "", uuid.Nil)
+	low.refused(strike("damage-reckless+brutal-hamstring-blow+brutal-forceful-blow"), "level 9")
 }

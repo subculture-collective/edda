@@ -122,7 +122,7 @@ func TestIntegrationSunderingBlowHelpsAnAlly(t *testing.T) {
 	if p := f.previewIntent(strike("damage-reckless+brutal-sundering-blow")); !p.Available || !strings.Contains(strings.Join(p.Options, " "), "+5 bonus") {
 		t.Fatalf("preview: %+v", p)
 	}
-	hit := receiptAs[srd521.UnarmedReceipt](t, f.act(combat.EncounterUnarmed, "damage-reckless+brutal-sundering-blow", f.target, 15, 3))
+	hit := receiptAs[srd521.UnarmedReceipt](t, f.act(combat.EncounterUnarmed, "damage-reckless+brutal-sundering-blow", f.target, 15, 3, 3))
 	if hit.Attack.BrutalStrike == nil || hit.Attack.BrutalStrike.Effect != srd521.BrutalSunderingBlow || f.actor2(f.target).SunderedBy != f.actor || !strings.Contains(hit.Effect, "Sundering Blow") {
 		t.Fatalf("sundering: %+v %s", hit.Attack, hit.Effect)
 	}
