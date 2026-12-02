@@ -1,0 +1,105 @@
+package srd521
+
+import (
+	"fmt"
+	"slices"
+)
+
+// Paladin casting (SRD 5.2.1 PDF pp. 53-56, 97 and 104-106; adapted, see
+// Attribution): the isolated class feature Paladin casts cohort spells through
+// the same preview and confirmation path as the cohort Cleric and the
+// Sorcerer and Wizard fixtures. The Paladin's spellcasting ability is
+// Charisma, so the spell attack bonus is the Proficiency Bonus plus the
+// Charisma modifier and the save DC is 8 plus both. Its slots are the half
+// caster table (RangerSlots) in the class feature ledger. A Holy Symbol is its
+// Spellcasting Focus: it replaces only a Material component with no price that
+// the spell doesn't consume. The entitlement is `casting.spell_cohort` with
+// PaladinCastProfile beside the class feature fixture, naming the prepared
+// spells.
+const (
+	PaladinCastProfile = "paladin-cast-isolated-v1"
+)
+
+// isPaladinCaster reports a class feature Paladin with the cast entitlement.
+func isPaladinCaster(b *Build) bool {
+	return b != nil && b.Features != nil && b.Class == "paladin" && b.Casting != nil && b.Casting.SpellCohort != nil
+}
+
+// isClassCaster reports a class feature caster that spends its slots from the
+// class feature ledger: a Sorcerer, Wizard or Paladin with the cast
+// entitlement.
+func isClassCaster(b *Build) bool { return isArcaneCaster(b) || isPaladinCaster(b) }
+
+// PaladinPreparedCount is the Prepared Spells column of the Paladin table
+// (PDF p. 54) for a class level.
+func PaladinPreparedCount(level int) int {
+	if level < 1 || level > 20 {
+		return 0
+	}
+	return paladinPrepared[level-1]
+}
+
+// validatePaladinCasting checks the cast entitlement of a class feature Paladin
+// of this level. The slots live in the feature ledger, so the entitlement holds
+// none. The prepared spells are distinct cohort spells on the printed Paladin
+// list, of a level the Paladin has slots for, within the table's count.
+func validatePaladinCasting(b *Build, level int) error {
+	c := b.Casting
+	f := c.SpellCohort
+	other := *c
+	other.SpellCohort, other.Concentration, other.Verbal, other.Somatic, other.Focus = nil, nil, false, false, false
+	if !isPaladinCaster(b) || f.Profile != PaladinCastProfile || !f.Entitled || f.Slots != [9]int{} || f.Bond != nil || other != (CastingBuild{}) {
+		return fmt.Errorf("invalid Paladin cast entitlement")
+	}
+	slots := RangerSlots(level)
+	for i, id := range f.Spells {
+		_, cohort := CohortSpellByID(id)
+		listed, onList := PaladinListSpell(id)
+		if !cohort || !onList || slices.Contains(f.Spells[:i], id) || slots[listed.Level-1] == 0 {
+			return fmt.Errorf("invalid prepared Paladin spell %q", id)
+		}
+	}
+	if len(f.Spells) > PaladinPreparedCount(level) {
+		return fmt.Errorf("too many prepared Paladin spells")
+	}
+	if c.Concentration != nil && !validCohortConcentration(c.Concentration) {
+		return fmt.Errorf("invalid saved concentration")
+	}
+	return nil
+}
+
+// projectPaladinCasting adds the entitled Paladin's prepared spells to its
+// class feature sheet: Charisma as the casting ability, each prepared cohort
+// spell with the slot levels the Paladin has, their choices, and its saved
+// concentration.
+func projectPaladinCasting(sheet *CharacterSheet, b *Build, level int) error {
+	if err := validatePaladinCasting(b, level); err != nil {
+		return err
+	}
+	sheet.Spellcasting = &Spellcasting{Ability: "charisma", Modifier: sheet.Abilities["charisma"].Modifier, Spells: []Spell{}}
+	slots := RangerSlots(level)
+	for _, id := range b.Casting.SpellCohort.Spells {
+		spell, _ := CohortSpellByID(id)
+		levels := []int{}
+		for l := max(1, spell.Level); spell.Level > 0 && l <= 9; l++ {
+			if slots[l-1] > 0 {
+				levels = append(levels, l)
+			}
+		}
+		components := []string{"verbal"}
+		if spell.Somatic {
+			components = append(components, "somatic")
+		}
+		if spell.MaterialText != "" {
+			components = append(components, "material ("+spell.MaterialText+")")
+		}
+		sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, Spell{ID: id, Label: spell.Label, Known: true, Prepared: true, Playable: true, Components: components, ComponentsAvailable: b.Casting.CohortComponents(spell) == "", SlotLevels: levels, SourceID: prefix + "spells/" + id, Choices: spell.Choices(), ChoiceRequired: spell.ChoiceRequired()})
+	}
+	for i := range sheet.Capabilities {
+		if c := &sheet.Capabilities[i]; c.ID == FeaturePaladinSpellcasting {
+			c.Label, c.Playable = "Spellcasting (Charisma; the entitled cohort spells are playable)", true
+		}
+	}
+	sheet.Concentration = b.Casting.Concentration
+	return nil
+}
