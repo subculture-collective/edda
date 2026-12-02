@@ -623,3 +623,32 @@ it('hides the Indomitable entry when no use remains or the DC is hidden', () => 
     unmount();
   }
 });
+
+it('lets a Wizard of level 5 memorize one book spell for a finished Short Rest', async () => {
+  const book = { size: 'Tiny', weight_lb: 3, pages: 100, cantrips: ['acid-splash', 'light', 'mage-hand'], book: ['magic-missile', 'shield', 'sleep'], prepared: ['magic-missile', 'shield'], prepared_max: 9, source_ids: ['s'] };
+  const resources = [{ id: 'hit-dice', label: 'Hit Dice', current: 5, maximum: 5, source_id: 's' }];
+  const memorize = { id: 'memorize-spell', label: 'Memorize Spell', source_id: 's', playable: true };
+  const wizard = { ...sheet, scope: 'wizard-5-features-isolated-fixture', spellbook: book, resources, capabilities: [memorize] };
+  vi.mocked(previewCharacterAction).mockResolvedValue({ ...ready, intent: { actor_id: 'hero', kind: 'rest-short' } });
+  const { unmount } = render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="memorize" actorId="hero" sheet={wizard} /></QueryClientProvider>);
+  expect(screen.queryByText('Memorize a spell as this Short Rest finishes (optional)')).toBeNull();
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'rest-short:hit-dice-2');
+  expect(screen.getByText('Memorize a spell as this Short Rest finishes (optional)')).toBeTruthy();
+  // Without a choice the entry is the plain Short Rest.
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('memorize', { actor_id: 'hero', kind: 'rest-short', entry_id: 'hit-dice-2' });
+  await userEvent.selectOptions(screen.getByLabelText('Replace one prepared spell'), 'shield');
+  // Only a book spell that is not prepared can replace it.
+  expect(Array.from((screen.getByLabelText('With a spell from my book') as HTMLSelectElement).options, option => option.value)).toEqual(['', 'sleep']);
+  await userEvent.selectOptions(screen.getByLabelText('With a spell from my book'), 'sleep');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('memorize', { actor_id: 'hero', kind: 'rest-short', entry_id: 'hit-dice-2+memorize=shield>sleep' });
+  // A Long Rest carries no swap.
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'rest-long');
+  expect(screen.queryByText('Memorize a spell as this Short Rest finishes (optional)')).toBeNull();
+  unmount();
+  // A Wizard without the feature, such as level 4, is not offered the choice.
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="memorize-low" actorId="hero" sheet={{ ...wizard, capabilities: [] }} /></QueryClientProvider>);
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'rest-short:hit-dice-1');
+  expect(screen.queryByText('Memorize a spell as this Short Rest finishes (optional)')).toBeNull();
+});

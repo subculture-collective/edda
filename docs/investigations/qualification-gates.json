@@ -616,17 +616,20 @@
       "roster": "casting-consumers-3",
       "consumers": 23,
       "unblocks": "Wizard spell consumers Stone Shape through Wall of Ice"
-    }
-  ],
-  "skipped": [
+    },
     {
       "issue": 2005,
       "tracker": 2153,
       "title": "Qualify Wizard source-advancement-output",
-      "missing": [
-        "a multiclass projection admitting Wizard levels: the gate's Wizard 1 / total 5 and Wizard 2 / total 6 operands cannot be built because multiclassClasses excludes the Wizard"
-      ]
-    },
+      "inputs": [
+        285
+      ],
+      "roster": "source-advancement-output",
+      "consumers": 22,
+      "unblocks": "Wizard slots, multiclass slots and the level 1 to 20 rows, which read the XP and Proficiency Bonus of the total level"
+    }
+  ],
+  "skipped": [
     {
       "issue": 1738,
       "tracker": 2154,

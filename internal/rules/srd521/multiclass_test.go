@@ -9,7 +9,7 @@ import (
 
 // multiclassAbilities meet every admitted class's primary ability minimum.
 func multiclassAbilities() map[string]int {
-	return map[string]int{"strength": 16, "dexterity": 14, "constitution": 14, "intelligence": 10, "wisdom": 13, "charisma": 13}
+	return map[string]int{"strength": 16, "dexterity": 14, "constitution": 14, "intelligence": 13, "wisdom": 13, "charisma": 13}
 }
 
 func multiclassBuild(enter string, classes ...ClassLevel) Build {
@@ -84,6 +84,10 @@ func TestMulticlassEntry(t *testing.T) {
 		{"fighter-sorcerer", "sorcerer", "fixed", ClassLevel{"fighter", 4}, 36, 0, 6, map[int]int{10: 4, 6: 1}, nil, []int{2}, "none"},
 		{"fighter-ranger", "ranger", "fixed", ClassLevel{"fighter", 4}, 36, 0, 8, map[int]int{10: 5}, nil, []int{2}, "martial-weapons, perception skill, light-armor, medium-armor, shields"},
 		{"cleric-ranger", "ranger", "roll", ClassLevel{"cleric", 3}, 24, 4, 7, map[int]int{8: 3, 10: 1}, []int{4, 2}, []int{4, 3}, "martial-weapons, perception skill, light-armor, medium-armor, shields"},
+		{"fighter-wizard", "wizard", "fixed", ClassLevel{"fighter", 4}, 36, 0, 6, map[int]int{10: 4, 6: 1}, nil, []int{2}, "none"},
+		{"fighter-wizard-roll", "wizard", "roll", ClassLevel{"fighter", 4}, 36, 5, 8, map[int]int{10: 4, 6: 1}, nil, []int{2}, "none"},
+		{"cleric-wizard", "wizard", "fixed", ClassLevel{"cleric", 3}, 24, 0, 6, map[int]int{8: 3, 6: 1}, []int{4, 2}, []int{4, 3}, "none"},
+		{"wizard-fighter", "fighter", "fixed", ClassLevel{"wizard", 4}, 26, 0, 8, map[int]int{6: 4, 10: 1}, []int{4, 3}, []int{4, 3}, "martial-weapons, light-armor, medium-armor, shields"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b := multiclassBuild(tc.enter, tc.first)
@@ -280,7 +284,8 @@ func TestMulticlassEntryRejections(t *testing.T) {
 		{"current druid WIS 12", "fighter", ClassLevel{"druid", 2}, low("wisdom", 12), true},
 		{"bard CHA 12", "bard", ClassLevel{"fighter", 4}, low("charisma", 12), true},
 		{"sorcerer CHA 12", "sorcerer", ClassLevel{"fighter", 4}, low("charisma", 12), true},
-		{"wizard entry", "wizard", ClassLevel{"fighter", 4}, nil, false},
+		{"wizard INT 12", "wizard", ClassLevel{"fighter", 4}, low("intelligence", 12), true},
+		{"current wizard INT 12", "fighter", ClassLevel{"wizard", 4}, low("intelligence", 12), true},
 		{"warlock entry", "warlock", ClassLevel{"fighter", 4}, nil, false},
 		{"paladin first class", "monk", ClassLevel{"paladin", 4}, func(b *Build) { b.Class = "paladin" }, false},
 		{"entered class already held", "fighter", ClassLevel{"fighter", 4}, nil, false},
@@ -311,7 +316,7 @@ func TestMulticlassEntryRejections(t *testing.T) {
 			if tc.change != nil {
 				tc.change(&b)
 			}
-			hp := map[string]int{"fighter": 36, "barbarian": 41, "druid": 26, "paladin": 36}[tc.first.Class]
+			hp := map[string]int{"fighter": 36, "barbarian": 41, "druid": 26, "paladin": 36, "wizard": 26}[tc.first.Class]
 			if tc.first.Class == "druid" {
 				hp = 8 + 2 + 7
 				b.HitDice = 2
@@ -458,5 +463,58 @@ func TestMulticlassCatalogueContract(t *testing.T) {
 	}
 	if err := MulticlassEligible(map[string]int{"dexterity": 13, "wisdom": 12}, "monk"); err == nil {
 		t.Fatal("Monk needs both Dexterity and Wisdom")
+	}
+}
+
+// The Wizard enters as levels, slots and its own Prepared Spells count; its
+// spellbook and casting are not part of the multiclass fixture. A Wizard with
+// two classes takes the Multiclass Spellcaster slots and prepares from its own
+// class level (PDF pp. 25-26, 77-78).
+func TestMulticlassWizardLevels(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		classes    []ClassLevel
+		hp, level  int
+		slots      []int
+		prepared   int
+		highestLvl int
+	}{
+		{"wizard 1 of 5", []ClassLevel{{"fighter", 4}, {"wizard", 1}}, 36 + 6, 5, []int{2}, 4, 1},
+		{"wizard 2 of 6", []ClassLevel{{"fighter", 4}, {"wizard", 2}}, 36 + 2*6, 6, []int{3}, 5, 1},
+		{"cleric 3 wizard 2", []ClassLevel{{"cleric", 3}, {"wizard", 2}}, 24 + 2*6, 5, []int{4, 3, 2}, 5, 1},
+		{"wizard 5 of 5", []ClassLevel{{"wizard", 5}}, 6 + 2 + 4*6, 5, []int{4, 3, 2}, 9, 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b := multiclassBuild("monk", tc.classes...)
+			if len(tc.classes) == 1 {
+				b = multiclassBuild("fighter", tc.classes...)
+			}
+			sheet, err := projectMulticlass(b, tc.level, tc.hp, clericLevelXP[tc.level])
+			if err != nil {
+				t.Fatal(err)
+			}
+			if sheet.Proficiency.Value != ProficiencyBonus(tc.level) || sheet.Progression.LevelXP != clericLevelXP[tc.level] || !slices.Equal(slotsOf(sheet), tc.slots) {
+				t.Fatalf("PB %d XP %d slots %v", sheet.Proficiency.Value, sheet.Progression.LevelXP, slotsOf(sheet))
+			}
+			wizard := tc.classes[len(tc.classes)-1].Level
+			count, highest, err := MulticlassPreparation("wizard", wizard)
+			if err != nil || count != WizardPreparedCount(wizard) || count != tc.prepared || highest != tc.highestLvl {
+				t.Fatalf("preparation %d, %d, %v", count, highest, err)
+			}
+			c, ok := capability(sheet, "prepared-spells-wizard")
+			if !ok || !strings.Contains(c.Label, "Wizard prepares "+itoa(count)+" spells") || c.Playable {
+				t.Fatalf("prepared capability %+v", c)
+			}
+			if c, ok := capability(sheet, "multiclass-proficiencies-wizard"); len(tc.classes) == 2 && (!ok || !strings.Contains(c.Label, ": none;")) {
+				t.Fatalf("later Wizard proficiencies %+v", c)
+			}
+		})
+	}
+	// A later Wizard needs Intelligence 13, and so does a first Wizard that adds
+	// a class; the Wizard's own saves come from the first class only.
+	low := multiclassBuild("monk", ClassLevel{"fighter", 4}, ClassLevel{"wizard", 1})
+	low.Abilities["intelligence"] = 12
+	if _, err := projectMulticlass(low, 5, 42, clericLevelXP[5]); err == nil || !strings.Contains(err.Error(), "Wizard needs Intelligence 13") {
+		t.Fatalf("low Intelligence: %v", err)
 	}
 }

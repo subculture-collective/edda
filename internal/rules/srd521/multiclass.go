@@ -69,8 +69,9 @@ type multiclassClass struct {
 	saves      []string
 }
 
-// multiclassClasses are the classes the fixture admits. The Wizard (spellbook)
-// and the classes without fixtures are unsupported and fail closed.
+// multiclassClasses are the classes the fixture admits. The Wizard enters as
+// levels and slots only, with no spellbook; the classes without fixtures are
+// unsupported and fail closed.
 var multiclassClasses = map[string]multiclassClass{
 	"barbarian": {12, 7, []string{"strength", "constitution"}},
 	"fighter":   {10, 6, []string{"strength", "constitution"}},
@@ -80,6 +81,7 @@ var multiclassClasses = map[string]multiclassClass{
 	"monk":      {8, 5, []string{"strength", "dexterity"}},
 	"sorcerer":  {6, 4, []string{"constitution", "charisma"}},
 	"ranger":    {10, 6, []string{"strength", "dexterity"}},
+	"wizard":    {6, 4, []string{"intelligence", "wisdom"}},
 }
 
 var multiclassLabels = map[string]string{"paladin": "Paladin", "ranger": "Ranger", "warlock": "Warlock", "rogue": "Rogue"}

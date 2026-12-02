@@ -2,6 +2,7 @@ package srd521
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -245,5 +246,153 @@ func TestEvocationSavantAddsTwoFreeEvocationSpells(t *testing.T) {
 	h.build.Features.Spellbook.Book = append(h.build.Features.Spellbook.Book, evocations[0])
 	if err := ChooseEvocationSavant(&h.build, 3, evocations[:2]); err == nil {
 		t.Error("a spell already in the book was added")
+	}
+}
+
+// #1783 Memorize Spell: a Short Rest entry may add "+memorize=old>new" for a
+// Wizard of level 5 or more.
+func TestMemorizeSpellParsesOnlyItsCanonicalSpelling(t *testing.T) {
+	for entry, want := range map[string]struct {
+		base string
+		swap MemorizeSwap
+	}{
+		"":                          {},
+		"hit-dice-2":                {"hit-dice-2", MemorizeSwap{}},
+		"+memorize=magic-missile>x": {"", MemorizeSwap{"magic-missile", "x"}},
+		"hit-dice-1+memorize=a>b":   {"hit-dice-1", MemorizeSwap{"a", "b"}},
+	} {
+		base, swap, ok := ParseShortRestMemorize(entry)
+		if !ok || base != want.base || swap != want.swap || ShortRestMemorizeEntry(base, swap) != entry {
+			t.Errorf("%q: %q %+v %v", entry, base, swap, ok)
+		}
+	}
+	for _, entry := range []string{
+		"+memorize=", "+memorize=a", "+memorize=a>", "+memorize=>b", "+memorize=a>b,c", "+memorize=a>b+memorize=c>d", "+memorize=a,b>c",
+		"+memorize=A>b", "memorize=a>b", "hit-dice-0+memorize=a>b", "hit-dice-1+memorize=a>b+restore-1", "+prepare=a", "+memorize=a>b>c", "+memorize= a>b", "restore-1+hit-dice-1+memorize=a>b",
+	} {
+		if _, _, ok := ParseShortRestMemorize(entry); ok {
+			t.Errorf("%q parsed", entry)
+		}
+	}
+	// The plain Short Rest parser stays strict.
+	if _, _, ok := ParseShortRestEntry("+memorize=a>b"); ok {
+		t.Error("the plain parser read a swap")
+	}
+}
+
+func TestWizardMemorizesASpellOnAShortRest(t *testing.T) {
+	g := wizardAt(t, 5)
+	b := g.build.Features.Spellbook
+	b.Book = spellsOf(&WizardSpellbook{}, 1, "", 8)
+	b.Prepared = slices.Clone(b.Book[:5])
+	old, replacement := b.Prepared[1], b.Book[7]
+	entry := ShortRestMemorizeEntry("hit-dice-1", MemorizeSwap{old, replacement})
+	if reason := MemorizeReason(&g.build, g.sheet(), entry); reason != "" {
+		t.Fatalf("preview: %s", reason)
+	}
+	if !slices.Equal(b.Prepared, b.Book[:5]) {
+		t.Fatal("the preview changed the book")
+	}
+	if !HasFeature(g.sheet(), FeatureMemorizeSpell) {
+		t.Fatal("level 5 Wizard lacks Memorize Spell")
+	}
+	r, err := shortRest(t, g, entry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// One swap, in place: the same count, the order kept, the book untouched.
+	want := slices.Clone(b.Book[:5])
+	want[1] = replacement
+	if !slices.Equal(b.Prepared, want) || len(b.Book) != 8 || !slices.Contains(r.SourceIDs, memorizeSpellSource) || r.Recharge == nil || r.Recharge.Event != RestCompleted || !strings.Contains(r.Reason, "Memorized "+replacement+" in place of "+old) {
+		t.Fatalf("prepared %v receipt %+v", b.Prepared, r)
+	}
+	if err := validateWizardSpellbook(5, "", b); err != nil {
+		t.Errorf("saved: %v", err)
+	}
+	// A rest without the study part changes nothing.
+	before := slices.Clone(b.Prepared)
+	if _, err := shortRest(t, g, "hit-dice-1"); err != nil || !slices.Equal(b.Prepared, before) {
+		t.Errorf("a rest without study: %v %v", err, b.Prepared)
+	}
+
+	// Each refusal refuses the whole rest and leaves the build alone.
+	cantrip := b.Cantrips[0]
+	four := spellsOf(b, 4, "", 1)
+	b.Book = append(b.Book, four...)
+	for reason, swap := range map[string]MemorizeSwap{
+		"a cantrip replaced":       {cantrip, b.Book[7]},
+		"a cantrip memorized":      {b.Prepared[0], cantrip},
+		"a spell not prepared":     {b.Book[5], b.Book[6]},
+		"a spell not in the book":  {b.Prepared[0], "wall-of-force"},
+		"the same spell":           {b.Prepared[0], b.Prepared[0]},
+		"an already prepared one":  {b.Prepared[0], b.Prepared[1]},
+		"a level above the slots":  {b.Prepared[0], four[0]},
+		"an unknown spell":         {"no-such-spell", b.Book[7]},
+		"a prepared nonbook spell": {"wall-of-force", b.Book[7]},
+	} {
+		h := wizardAt(t, 5)
+		h.build.Features.Spellbook = b.clone()
+		hb := h.build.Features.Spellbook
+		entry := ShortRestMemorizeEntry("hit-dice-1", swap)
+		savedBook, hd := hb.clone(), h.build.HitDice
+		if _, err := shortRest(t, h, entry); err == nil {
+			t.Errorf("%s was accepted", reason)
+		}
+		if !slices.Equal(hb.Prepared, savedBook.Prepared) || !slices.Equal(hb.Cantrips, savedBook.Cantrips) || !slices.Equal(hb.Book, savedBook.Book) || h.build.HitDice != hd {
+			t.Errorf("%s changed the build", reason)
+		}
+		if MemorizeReason(&h.build, h.sheet(), entry) == "" {
+			t.Errorf("%s has no preview reason", reason)
+		}
+	}
+	// Two swaps are not one entry.
+	if _, err := shortRest(t, g, "+memorize=a>b+memorize=c>d"); err == nil {
+		t.Error("two swaps accepted")
+	}
+	if _, err := shortRest(t, g, "+memorize=a>b,c>d"); err == nil {
+		t.Error("a swap list accepted")
+	}
+}
+
+func TestMemorizeSpellNeedsWizardLevelFiveAndNeverTouchesAlwaysPrepared(t *testing.T) {
+	// Level 4 has no Memorize Spell.
+	g := wizardAt(t, 4)
+	b := g.build.Features.Spellbook
+	b.Book = spellsOf(&WizardSpellbook{}, 1, "", 7)
+	b.Prepared = slices.Clone(b.Book[:4])
+	entry := ShortRestMemorizeEntry("", MemorizeSwap{b.Prepared[0], b.Book[6]})
+	if _, err := shortRest(t, g, entry); err == nil || HasFeature(g.sheet(), FeatureMemorizeSpell) {
+		t.Errorf("level 4 memorized: %v", err)
+	}
+	if err := MemorizeSpell(&g.build, 4, b.Prepared[0], b.Book[6]); err == nil {
+		t.Error("the rule ran below level 5")
+	}
+
+	// Signature and Mastery spells are always prepared: neither is replaceable
+	// and neither may be the new spell.
+	m := wizardAt(t, 20)
+	mb := m.build.Features.Spellbook
+	mb.Book = slices.Concat(spellsOf(&WizardSpellbook{}, 1, "", 10), spellsOf(&WizardSpellbook{}, 3, "", 6))
+	mb.Prepared = slices.Clone(mb.Book[:5])
+	signature := spellsOf(&WizardSpellbook{}, 3, "", 2)
+	if err := ChooseSignatureSpells(&m.build, 20, signature); err != nil {
+		t.Fatal(err)
+	}
+	for reason, swap := range map[string]MemorizeSwap{
+		"a Signature Spell replaced": {signature[0], mb.Book[9]},
+		"a Signature Spell added":    {mb.Prepared[0], signature[1]},
+	} {
+		if _, err := shortRest(t, m, ShortRestMemorizeEntry("", swap)); err == nil {
+			t.Errorf("%s was accepted", reason)
+		}
+	}
+	// An ordinary swap still works, and the Signature Spells stay.
+	if _, err := shortRest(t, m, ShortRestMemorizeEntry("", MemorizeSwap{mb.Prepared[0], mb.Book[9]})); err != nil || !slices.Equal(mb.Signature, signature) || !slices.Contains(mb.Prepared, mb.Book[9]) {
+		t.Errorf("level 20 swap: %v %v", err, mb.Prepared)
+	}
+
+	// A Sorcerer, a Bard and any fixture without a spellbook memorize nothing.
+	if _, err := shortRest(t, sorcerer(t, 5, 10), "+memorize=magic-missile>shield"); err == nil {
+		t.Error("a Sorcerer memorized a spell")
 	}
 }

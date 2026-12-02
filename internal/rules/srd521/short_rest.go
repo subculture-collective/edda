@@ -251,7 +251,9 @@ func FeatureHitDie(class string) int {
 // FeatureShortRest completes one Short Rest for a class feature fixture under
 // the caller's transaction. It needs at least 1 HP.
 func FeatureShortRest(b *Build, sheet *CharacterSheet, entry, actionID string, now int, dice Dice) (*EffectReceipt, error) {
-	spend, restore, ok := ParseShortRestEntry(entry)
+	base, memorize, parsed := ParseShortRestMemorize(entry)
+	spend, restore, ok := ParseShortRestEntry(base)
+	ok = ok && parsed
 	sides := 0
 	if b != nil {
 		sides = FeatureHitDie(b.Class)
@@ -272,6 +274,11 @@ func FeatureShortRest(b *Build, sheet *CharacterSheet, entry, actionID string, n
 		if reason := restorationReason(b, sheet, restore); reason != "" {
 			return nil, fmt.Errorf("Sorcerous Restoration unavailable: %s", reason)
 		}
+	}
+	// The Wizard studies its book as the rest finishes, so a refused swap
+	// refuses the whole rest before anything changes.
+	if reason := MemorizeReason(b, sheet, entry); reason != "" {
+		return nil, fmt.Errorf("Memorize Spell refused: %s", reason)
 	}
 	r := &EffectReceipt{RulesVersion: "srd-5.2.1", Kind: ShortRest, TimeBefore: now, TimeAfter: now + 3600, HPBefore: sheet.HP.Value, HPAfter: sheet.HP.Value, HitDiceBefore: b.HitDice, SourceIDs: []string{prefix + "rules-glossary/short-rest", prefix + "character/hit-dice"}}
 	constitution := sheet.Abilities["constitution"].Modifier.Value
@@ -296,6 +303,13 @@ func FeatureShortRest(b *Build, sheet *CharacterSheet, entry, actionID string, n
 	recoverOnRest(b, sheet, r)
 	if restore > 0 {
 		applySorcerousRestoration(b, sheet, restore, r)
+	}
+	if memorize != (MemorizeSwap{}) {
+		if err := MemorizeSpell(b, hitDiceLevel(sheet), memorize.Old, memorize.New); err != nil {
+			return nil, fmt.Errorf("Memorize Spell refused: %w", err)
+		}
+		r.SourceIDs = append(r.SourceIDs, memorizeSpellSource)
+		r.Reason += fmt.Sprintf(" Memorized %s in place of %s.", memorize.New, memorize.Old)
 	}
 	return r, nil
 }
