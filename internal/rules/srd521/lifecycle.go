@@ -70,10 +70,12 @@ type EffectReceipt struct {
 	// Resumed counts the interruptions a Long Rest resumed after, one extra
 	// hour each. StoppedAfterHours is the hours an abandoned Long Rest lasted;
 	// it gave a Short Rest's benefits instead.
-	Resumed           int           `json:"resumed,omitempty"`
-	StoppedAfterHours int           `json:"stopped_after_hours,omitempty"`
-	Check             *CheckReceipt `json:"check,omitempty"`
-	SourceIDs         []string      `json:"source_ids"`
+	Resumed           int `json:"resumed,omitempty"`
+	StoppedAfterHours int `json:"stopped_after_hours,omitempty"`
+	// TempHPRemoved is the Temporary Hit Points a completed Long Rest ended.
+	TempHPRemoved int           `json:"temporary_hp_removed,omitempty"`
+	Check         *CheckReceipt `json:"check,omitempty"`
+	SourceIDs     []string      `json:"source_ids"`
 }
 
 func IsLifecycle(kind string) bool {

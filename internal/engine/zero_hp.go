@@ -72,10 +72,12 @@ type playerDamage struct {
 	HP       int
 	// Taken is the damage after the character's Resistances, and Resistance is
 	// the halving that applied, if any.
-	Taken         int
-	Resistance    *srd521.ResistanceReceipt
-	Concentration []*srd521.EffectReceipt
-	ZeroHP        *srd521.ZeroHPReceipt
+	Taken int
+	// TempHPAbsorbed is the part of Taken the Temporary Hit Points took.
+	TempHPAbsorbed int
+	Resistance     *srd521.ResistanceReceipt
+	Concentration  []*srd521.EffectReceipt
+	ZeroHP         *srd521.ZeroHPReceipt
 }
 
 // damagePlayer applies one resolved instance of damage to the player character
@@ -151,7 +153,18 @@ func applyPlayerDamage(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.
 		return nil, err
 	}
 	resisted = srd521.WithReduction(resisted, reduction, damage)
-	after, zero, err := srd521.ResolvePlayerDamage(hp, maxHP, damage, critical, saves)
+	// Temporary Hit Points take the damage first; only the rest reaches HP.
+	pool, err := srd521.DecodeTempHP(stats)
+	if err != nil {
+		return nil, err
+	}
+	pool, absorbed := srd521.AbsorbTempHP(pool, damage)
+	if absorbed > 0 {
+		if err := saveTempHP(ctx, tx, campaignID, actorID, pool); err != nil {
+			return nil, err
+		}
+	}
+	after, zero, err := srd521.ResolvePlayerDamage(hp, maxHP, damage-absorbed, critical, saves)
 	if err != nil {
 		return nil, err
 	}
@@ -162,7 +175,7 @@ func applyPlayerDamage(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.
 		return nil, err
 	}
 	if zero != nil && hp > 0 && ward.Live(now) {
-		after, zero = 1, srd521.DeathWardDrop(hp, maxHP, damage, critical, saves)
+		after, zero = 1, srd521.DeathWardDrop(hp, maxHP, damage-absorbed, critical, saves)
 		if err := endDeathWard(ctx, tx, campaignID, actorID); err != nil {
 			return nil, err
 		}
@@ -175,7 +188,7 @@ func applyPlayerDamage(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.
 	if _, err := tx.Exec(ctx, `UPDATE player_characters SET hp=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, after, actorID, campaignID); err != nil {
 		return nil, err
 	}
-	result := &playerDamage{HPBefore: hp, HP: after, Taken: damage, Resistance: resisted, ZeroHP: zero}
+	result := &playerDamage{HPBefore: hp, HP: after, Taken: damage, TempHPAbsorbed: absorbed, Resistance: resisted, ZeroHP: zero}
 	// Relentless Rage can leave more HP than the damage started from; the
 	// damage event still never raises HP.
 	if result.Concentration, err = applyConcentrationEvents(ctx, tx, campaignID, actorID, hp, []srd521.ConcentrationEvent{{Kind: srd521.ConcentrationDamageSource, SourceID: source, Damage: damage, HPAfter: min(after, hp)}}, encounter, dice); err != nil {

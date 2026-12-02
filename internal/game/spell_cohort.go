@@ -646,7 +646,8 @@ var cohortEncounterSpells = []string{srd521.SacredFlameSpell, srd521.MassHealing
 	srd521.BlindnessDeafnessSpell, srd521.ChainLightningSpell, srd521.CharmMonsterSpell, srd521.CharmPersonSpell, srd521.ChillTouchSpell,
 	srd521.ChromaticOrbSpell, srd521.CircleOfDeathSpell, srd521.ColorSpraySpell, srd521.AcidArrowSpell,
 	srd521.BlackTentaclesSpell, srd521.DisintegrateSpell, srd521.FingerOfDeathSpell, srd521.FreezingSphereSpell, srd521.HoldMonsterSpell, srd521.MagicMissileSpell,
-	srd521.PowerWordStunSpell, srd521.ScorchingRaySpell, srd521.ShatterSpell, srd521.SorcerousBurstSpell, srd521.SunburstSpell, srd521.VitriolicSphereSpell}
+	srd521.PowerWordStunSpell, srd521.ScorchingRaySpell, srd521.ShatterSpell, srd521.SorcerousBurstSpell, srd521.SunburstSpell, srd521.VitriolicSphereSpell,
+	srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell}
 
 // smiteTargets is the creature the player's open smite window names: the one
 // it just hit. It needs an active encounter, an open window and a known
@@ -711,6 +712,9 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 			s := encounter.Space
 			return !other || s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover == "total" || encounter.Unseen(t.ID) || *s.DistanceFeet > srd521.ProduceFlameRange
 		case srd521.MassHealingWord:
+			return t.ID != pc.ID
+		// The encounter holds one player character, so a buff touches only it.
+		case srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell:
 			return t.ID != pc.ID
 		case srd521.DivineFavorSpell:
 			return t.ID != pc.ID
@@ -882,6 +886,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		if blocked, handled, err = prepareWave2(ctx, database, campaign, pc, plan, intent.SlotLevel, lock); err == nil && !handled {
 			blocked, err = prepareRanger(ctx, database, campaign, pc, plan, intent.SlotLevel, rangeFeet, lock)
 		}
+	case srd521.IsBuffSpell(spell.ID):
+		blocked, err = prepareBuff(ctx, database, campaign, pc, plan, intent.SlotLevel, rangeFeet, lock)
 	case srd521.IsCircleSpell(spell.ID):
 		blocked, err = prepareCircle(ctx, database, campaign, pc, plan, casting, intent.SlotLevel, rangeFeet, now, lock)
 	case choice == srd521.CohortEnd:

@@ -98,6 +98,11 @@ type EncounterActor struct {
 	// Incapacitated its Frightened instances have no effect and none can be
 	// applied. The instances are not deleted.
 	Courage bool `json:"courage,omitempty"`
+	// SpellInvisible is the source of the Invisible condition a live
+	// Invisibility or Greater Invisibility gives the player. It is read from
+	// the caster's Concentration each time the encounter is read and never
+	// saved, so it ends with that Concentration.
+	SpellInvisible string `json:"-"`
 	// Smite is the player's open Divine Smite window (smite.go).
 	Smite *SmiteWindow `json:"smite,omitempty"`
 	// Dodging is set by the Dodge action until the start of the actor's next
@@ -323,6 +328,11 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		e.Budget.Attacks = max(1, e.Active().AttacksPerAction) - 1
 	case EncounterDetonatePalm:
 		if err := e.spendAction(true); err != nil {
+			return err
+		}
+	case srd521.TirelessKind:
+		// A Magic action: Action Surge's extra action can't be one.
+		if err := e.spendAction(false); err != nil {
 			return err
 		}
 	case srd521.SpellCast, EncounterDash, EncounterDodge, EncounterHide, EncounterEscape:
@@ -779,10 +789,14 @@ func (e *Encounter) combatant(a EncounterActor) srd521.Combatant {
 // actor under its own Aura of Courage ignores its Frightened instances while it
 // is not Incapacitated.
 func (a EncounterActor) effectiveConditions() srd521.Conditions {
-	if a.Courage && !a.Conditions.IsIncapacitated() {
-		return srd521.SuppressFrightened(a.Conditions)
+	conditions := a.Conditions
+	if a.SpellInvisible != "" {
+		conditions.Instances = append(slices.Clone(conditions.Instances), srd521.SpellInvisibleInstance(a.SpellInvisible))
 	}
-	return a.Conditions
+	if a.Courage && !conditions.IsIncapacitated() {
+		return srd521.SuppressFrightened(conditions)
+	}
+	return conditions
 }
 
 // CanApproach shadows the promoted condition rule so that an actor under its

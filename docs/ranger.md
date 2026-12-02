@@ -110,10 +110,23 @@ spells](spell-cohort.md#ranger-spells) (#1035, #1036, #1039, #1046, #1054, #1057
 #1058, #1059, #1062, #1066, #1072, #1075, #1083, #1086). This fixture still has
 no `casting`.
 
+## Tireless (#1000)
+
+From Ranger level 10 the sheet lists Tireless and a `tireless` resource of
+uses equal to the Wisdom modifier, at least 1. The `ranger-tireless` action is
+a Magic action (in an encounter, on the Ranger's own turn and with its action;
+Action Surge's extra action can't pay for it). It rolls 1d8, adds the Wisdom
+modifier (at least 1 in total) and grants that many
+[Temporary Hit Points](spell-cohort.md#temporary-hit-points). The features
+object saves `tireless_spent`. A Long Rest restores every use; a Short Rest
+restores none. The web action panel offers it under Class features; the TUI
+has no class feature actions. Edda has no Exhaustion, so the Short Rest
+Exhaustion reduction is not played.
+
 ## Not played
 
 Favored Enemy and the Favored Enemy form of Hunter's Mark, Weapon Mastery, the Fighting Style, Druidic
-Warrior's cantrip choice, the ability score increases, Tireless, Nature's
+Warrior's cantrip choice, the ability score increases, Tireless's Exhaustion reduction, Nature's
 Veil, Feral Senses, Relentless Hunter, Precise Hunter, Foe Slayer, the Epic Boon
 and the Hunter's feature effects are not played.
 

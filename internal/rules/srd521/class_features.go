@@ -97,6 +97,9 @@ type FeatureFixture struct {
 	// BlessedStrikes is the level 7 or higher Cleric's recorded Blessed
 	// Strikes option: "divine-strike" or "potent-spellcasting".
 	BlessedStrikes string `json:"blessed_strikes,omitempty"`
+	// TirelessSpent counts the level 10 Ranger's spent Tireless uses
+	// (buff_state.go).
+	TirelessSpent int `json:"tireless_spent,omitempty"`
 }
 
 type fixtureFeature struct{ id, label, source string }
@@ -202,6 +205,7 @@ func classCapabilities(class string, level int) []fixtureFeature {
 		add(extraAttackLevelMin, FeatureExtraAttack, "Extra Attack (two attacks with the Attack action on your turn)", rangerExtraAttackSource)
 		add(rovingLevelMin, FeatureRoving, "Roving (+10 feet Speed; Climb and Swim Speeds equal Speed)", rovingSource)
 		add(expertiseLevelMin, FeatureRangerExpertise, "Expertise (Expertise in two more proficient skills)", rangerExpertiseSource)
+		add(TirelessLevel, FeatureTireless, "Tireless (Magic action: 1d8 + Wisdom Temporary Hit Points)", tirelessSource)
 	case "paladin":
 		add(1, FeatureLayOnHands, "Lay On Hands (Bonus Action; touch)", layOnHandsSource)
 		add(1, FeaturePaladinSpellcasting, "Spellcasting (Charisma; slots, and casts when entitled)", paladinSpellcastingSrc)
@@ -337,11 +341,11 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	if rages > 0 {
 		sheet.Resources = append(sheet.Resources, Resource{FeatureRage, "Rage", rages - f.RageSpent, rages, rageSource})
 	}
-	if err := validateClassResources(b.Class, level, sheet.Abilities["charisma"].Modifier.Value, f); err != nil {
+	if err := validateClassResources(b.Class, level, sheet.Abilities["charisma"].Modifier.Value, sheet.Abilities["wisdom"].Modifier.Value, f); err != nil {
 		return nil, err
 	}
 	resources := f.clone()
-	for _, r := range classResources(b.Class, level, sheet.Abilities["charisma"].Modifier.Value, &resources) {
+	for _, r := range classResources(b.Class, level, sheet.Abilities["charisma"].Modifier.Value, sheet.Abilities["wisdom"].Modifier.Value, &resources) {
 		sheet.Resources = append(sheet.Resources, Resource{r.id, r.label, r.maximum - *r.spent, r.maximum, r.source})
 	}
 	sheet.Capabilities = []Capability{}

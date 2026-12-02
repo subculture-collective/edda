@@ -171,7 +171,7 @@ var LocateObjectKinds = strings.Fields("book coin document jewelry key ring tool
 
 // CohortSpellByID returns a cohort spell's contract.
 func CohortSpellByID(id string) (CohortSpell, bool) {
-	for _, s := range slices.Concat(cohortSpells, circleSpells, arcaneWave2Spells, rangerCohortSpells, rangerWave2Spells) {
+	for _, s := range slices.Concat(cohortSpells, circleSpells, arcaneWave2Spells, rangerCohortSpells, rangerWave2Spells, buffSpells) {
 		if s.ID == id {
 			return s, true
 		}
@@ -424,6 +424,8 @@ func validCohortConcentration(c *Concentration) bool {
 		return slices.Contains(ProtectionTypes, c.Choice) && len(c.RecipientIDs) == 1
 	case PassWithoutTrace:
 		return c.Choice == "" && len(c.RecipientIDs) >= 1 && len(c.RecipientIDs) <= PassWithoutTraceMaxTargets
+	case InvisibilitySpell, GreaterInvisibilitySpell, FlySpell:
+		return c.Choice == "" && len(c.RecipientIDs) >= 1 && len(c.RecipientIDs) <= BuffTargets(c.Spell, 9)
 	}
 	return c.Choice == "" && len(c.RecipientIDs) == 0
 }

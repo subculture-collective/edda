@@ -271,6 +271,9 @@ export interface CharacterSheetProjection {
   heroic_inspiration?: boolean;
   // Set only for a build whose walking Speed the server derives.
   speed?: DerivedValue;
+  // Temporary Hit Points and a live Fly spell's Fly Speed, when present.
+  temporary_hp?: number;
+  fly_speed?: number;
   // Why Strength and Dexterity tests are unavailable in the worn armor.
   untrained_armor?: string;
   // The isolated Monk's Focus save DC, from Monk level 2.

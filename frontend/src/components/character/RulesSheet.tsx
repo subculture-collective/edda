@@ -33,7 +33,7 @@ export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialP
       <p>{sheet.coverage.supported_scope}</p>
       <p className="mt-2 text-pewter">Status: partial. {sheet.coverage.qualified_register_entries} of {sheet.coverage.register_entries} register scopes have full conformance evidence. The roadmap still tracks {sheet.coverage.planned_character_scopes} character/advancement scopes, {sheet.coverage.planned_world_scopes} world scopes and {sheet.coverage.planned_spell_item_scopes} spell/item source families separately. Edda does not claim Full Rules support.</p>
     </section>
-    <p>HP {sheet.hp.value} / {sheet.max_hp.value} · XP {sheet.progression.current_xp} / {sheet.progression.next_level_xp}</p>
+    <p>HP {sheet.hp.value} / {sheet.max_hp.value}{sheet.temporary_hp ? ` (+${sheet.temporary_hp} temporary)` : ''}{sheet.fly_speed ? ` · Fly ${sheet.fly_speed} ft.` : ''} · XP {sheet.progression.current_xp} / {sheet.progression.next_level_xp}</p>
     <p className="text-sm text-pewter">Inspect a value to see its calculation and source identifiers.</p>
     {sheet.passive_perception.unavailable?.map(reason => <p key={reason} className="text-sm text-pewter">Passive Perception leaves out an unavailable contributor. {reason}</p>)}
     {sheet.untrained_armor && <p className="text-sm text-ruby">{sheet.untrained_armor}</p>}

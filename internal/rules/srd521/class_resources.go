@@ -128,7 +128,7 @@ var classSlotClasses = []string{"bard", "cleric", "wizard", "sorcerer", "ranger"
 // classResources lists the use counters and spell slots the fixture's class
 // has at level. The spent counters point into f. A class without the table
 // gets none, so a saved ledger for it fails validation.
-func classResources(class string, level, charisma int, f *FeatureFixture) []classResource {
+func classResources(class string, level, charisma, wisdom int, f *FeatureFixture) []classResource {
 	var out []classResource
 	add := func(id, label, source string, maximum int, spent *int, short, long recoveryAmount) {
 		if maximum > 0 {
@@ -166,6 +166,11 @@ func classResources(class string, level, charisma int, f *FeatureFixture) []clas
 				}
 				add([]string{ResourceSignatureFirst, ResourceSignatureSecond}[i], "Signature Spells: "+label+" without a slot", signatureSource, 1, signatureSpent(f, i), recoversAll, recoversAll)
 			}
+		}
+	case "ranger":
+		// Tireless: Wisdom modifier uses (at least one), all back on a Long Rest.
+		if level >= TirelessLevel {
+			add(FeatureTireless, "Tireless", tirelessSource, TirelessUses(wisdom), &f.TirelessSpent, recoversNothing, recoversAll)
 		}
 	case "druid":
 		add(FeatureWildShape, "Wild Shape", wildShapeSource, WildShapeUses(level), &f.WildShapeSpent, recoversOne, recoversAll)
@@ -213,17 +218,17 @@ func normalizeSlotsSpent(f *FeatureFixture) {
 
 // validateClassResources rejects a ledger that spends more than the class has,
 // or any use of a resource the class and level do not have.
-func validateClassResources(class string, level, charisma int, f *FeatureFixture) error {
+func validateClassResources(class string, level, charisma, wisdom int, f *FeatureFixture) error {
 	spent := *f
 	spent.SlotsSpent = slices.Clone(f.SlotsSpent)
 	known := map[*int]bool{}
-	for _, r := range classResources(class, level, charisma, &spent) {
+	for _, r := range classResources(class, level, charisma, wisdom, &spent) {
 		known[r.spent] = true
 		if *r.spent < 0 || *r.spent > r.maximum {
 			return fmt.Errorf("invalid class feature fixture resources")
 		}
 	}
-	counters := []*int{&spent.SecondWindSpent, &spent.ActionSurgeSpent, &spent.IndomitableSpent, &spent.InspirationSpent, &spent.WildShapeSpent, &spent.SorceryPointsSpent, &spent.InnateSorcerySpent, &spent.RestorationSpent, &spent.DragonWingsSpent, &spent.LayOnHandsSpent, &spent.LuckSpent, &spent.SignatureFirstSpent, &spent.SignatureSecondSpent}
+	counters := []*int{&spent.SecondWindSpent, &spent.ActionSurgeSpent, &spent.IndomitableSpent, &spent.InspirationSpent, &spent.WildShapeSpent, &spent.SorceryPointsSpent, &spent.InnateSorcerySpent, &spent.RestorationSpent, &spent.DragonWingsSpent, &spent.LayOnHandsSpent, &spent.LuckSpent, &spent.SignatureFirstSpent, &spent.SignatureSecondSpent, &spent.TirelessSpent}
 	for i := range spent.SlotsSpent {
 		counters = append(counters, &spent.SlotsSpent[i])
 	}
@@ -257,7 +262,7 @@ func RecoverClassResources(b *Build, sheet *CharacterSheet, event *RechargeEvent
 	}
 	_, level := hitDiceResource(sheet)
 	var changes []ResourceChange
-	for _, r := range classResources(b.Class, level, sheet.Abilities["charisma"].Modifier.Value, b.Features) {
+	for _, r := range classResources(b.Class, level, sheet.Abilities["charisma"].Modifier.Value, sheet.Abilities["wisdom"].Modifier.Value, b.Features) {
 		amount := r.onShortRest
 		if event.Event == LongRestCompleted {
 			amount = r.onLongRest
@@ -289,7 +294,7 @@ func RecoverClassResources(b *Build, sheet *CharacterSheet, event *RechargeEvent
 // ClassResourceSources are the source IDs of the resources a rest changed.
 func ClassResourceSources(b *Build, level int, changes []ResourceChange) []string {
 	var out []string
-	for _, r := range classResources(b.Class, level, 0, &FeatureFixture{}) {
+	for _, r := range classResources(b.Class, level, 0, 0, &FeatureFixture{}) {
 		if slices.ContainsFunc(changes, func(c ResourceChange) bool { return c.ID == r.id }) && !slices.Contains(out, r.source) {
 			out = append(out, r.source)
 		}
