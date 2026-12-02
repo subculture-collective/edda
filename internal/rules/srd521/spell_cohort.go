@@ -335,7 +335,7 @@ func IsSpellCohortFixture(sheet *CharacterSheet) bool {
 		return false
 	}
 	if IsClassFeatureFixture(sheet) && sheet.Spellcasting != nil {
-		return strings.HasPrefix(sheet.Scope, "sorcerer-") || strings.HasPrefix(sheet.Scope, "wizard-") || strings.HasPrefix(sheet.Scope, "paladin-") || strings.HasPrefix(sheet.Scope, "druid-") || strings.HasPrefix(sheet.Scope, "warlock-") || strings.HasPrefix(sheet.Scope, "cleric-")
+		return strings.HasPrefix(sheet.Scope, "sorcerer-") || strings.HasPrefix(sheet.Scope, "wizard-") || strings.HasPrefix(sheet.Scope, "paladin-") || strings.HasPrefix(sheet.Scope, "druid-") || strings.HasPrefix(sheet.Scope, "warlock-") || strings.HasPrefix(sheet.Scope, "cleric-") || strings.HasPrefix(sheet.Scope, "bard-")
 	}
 	return CohortClass(sheet) != ""
 }

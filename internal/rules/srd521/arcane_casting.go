@@ -170,7 +170,7 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 		return warlockEntitled(b, level, id)
 	}
 	if !isArcaneCaster(b) {
-		return slices.Contains(b.Casting.SpellCohort.Spells, id) || (isDruidCaster(b) && slices.Contains(druidAlwaysPrepared(b, level), id)) || (isClericCaster(b) && slices.Contains(clericAlwaysPrepared(b, level), id))
+		return slices.Contains(b.Casting.SpellCohort.Spells, id) || (isDruidCaster(b) && slices.Contains(druidAlwaysPrepared(b, level), id)) || (isClericCaster(b) && slices.Contains(clericAlwaysPrepared(b, level), id)) || (isBardCaster(b) && slices.Contains(bardAlwaysPrepared(b, level), id))
 	}
 	if _, listed := classListSpell(b.Class, id); !listed {
 		return false
