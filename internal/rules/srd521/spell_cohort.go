@@ -52,6 +52,7 @@ const (
 	CastingAction      = "action"
 	CastingBonusAction = "bonus-action"
 	CastingMinute      = "minute"
+	CastingHour        = "hour"
 
 	AidDurationSeconds         = 8 * 3600
 	MagicWeaponDurationSeconds = 3600
@@ -163,6 +164,7 @@ var cohortSpells = []CohortSpell{
 	{ID: ShiningSmiteSpell, Label: "Shining Smite", Level: 2, Casting: CastingBonusAction, Concentration: 60, RangeFeet: 0},
 	{ID: HeroismSpell, Label: "Heroism", Level: 1, Casting: CastingAction, Concentration: 60, RangeFeet: 5, Somatic: true},
 	{ID: AnimateDeadSpell, Label: "Animate Dead", Level: 3, Casting: CastingMinute, RangeFeet: AnimateDeadRangeFeet, Somatic: true, MaterialText: "a drop of blood, a piece of flesh, and a pinch of bone dust"},
+	{ID: FindFamiliarSpell, Label: "Find Familiar", Level: 1, Casting: CastingHour, Ritual: true, RangeFeet: FamiliarRangeFeet, Somatic: true, MaterialText: "burning incense worth 10+ GP, consumed", Costly: true},
 	{ID: GreaterRestoration, Label: "Greater Restoration", Level: 5, Casting: CastingAction, RangeFeet: 5, Somatic: true, MaterialText: "diamond dust worth 100+ GP, consumed", Costly: true},
 }
 
@@ -195,7 +197,7 @@ type SpellChoice struct {
 func (s CohortSpell) Choices() []SpellChoice {
 	out := append(circleChoices(s.ID), rangerChoices(s.ID)...)
 	// A Ritual with a mode of its own lists each mode as a Ritual in its choices.
-	if s.Ritual && s.ID != AlarmSpell && s.ID != LocateAnimalsOrPlants {
+	if s.Ritual && s.ID != AlarmSpell && s.ID != LocateAnimalsOrPlants && s.ID != FindFamiliarSpell {
 		out = append(out, SpellChoice{CohortRitual, "Cast as a Ritual (10 minutes longer; no slot)", true})
 	}
 	switch s.ID {
@@ -211,6 +213,12 @@ func (s CohortSpell) Choices() []SpellChoice {
 		out = append(out, SpellChoice{CohortEnd, "Dismiss your Warding Bond (no action)", true})
 	case AnimateDeadSpell:
 		out = append(out, SpellChoice{ID: CohortReassert, Label: "Reassert control over creatures you animated with this spell"})
+	case FindFamiliarSpell:
+		out = append(out, FamiliarChoices()...)
+		out = append(out, SpellChoice{CohortFamiliarSenses, "See and hear through your familiar (Bonus Action; no cost)", true},
+			SpellChoice{CohortFamiliarDismiss, "Dismiss your familiar to a pocket dimension (Magic action; no cost)", true},
+			SpellChoice{CohortFamiliarDismissForever, "Dismiss your familiar forever (Magic action; no cost)", true},
+			SpellChoice{CohortFamiliarReappear, "Have your dismissed familiar reappear within 30 feet (Magic action; no cost)", true})
 	case GreaterRestoration:
 		out = append(out, SpellChoice{ID: ConditionCharmed, Label: "The Charmed condition"}, SpellChoice{ID: ConditionPetrified, Label: "The Petrified condition"}, SpellChoice{ID: GreaterRestorationExhaustion, Label: "One Exhaustion level"}, SpellChoice{ID: RestoreHPMaximum, Label: "One reduction to the Hit Point maximum"})
 	case GuidanceSpell:
@@ -232,7 +240,7 @@ func (s CohortSpell) Choices() []SpellChoice {
 
 // ChoiceRequired reports a spell that cannot be cast without a choice.
 func (s CohortSpell) ChoiceRequired() bool {
-	return s.ID == LocateObjectSpell || s.ID == GuidanceSpell || s.ID == ResistanceSpell || s.ID == GreaterRestoration || s.ID == LesserRestoration || s.ID == EnhanceAbilitySpell || s.ID == AlarmSpell || wave2ChoiceRequired(s.ID) || arcaneWave3ChoiceRequired(s.ID) || s.ID == ChromaticOrbSpell || s.ID == BlindnessDeafnessSpell || s.ID == SorcerousBurstSpell || s.ID == CommandSpell
+	return s.ID == LocateObjectSpell || s.ID == GuidanceSpell || s.ID == ResistanceSpell || s.ID == GreaterRestoration || s.ID == LesserRestoration || s.ID == EnhanceAbilitySpell || s.ID == AlarmSpell || wave2ChoiceRequired(s.ID) || arcaneWave3ChoiceRequired(s.ID) || s.ID == ChromaticOrbSpell || s.ID == BlindnessDeafnessSpell || s.ID == SorcerousBurstSpell || s.ID == CommandSpell || s.ID == FindFamiliarSpell
 }
 
 // ParseCohortEntry splits a spell entry and accepts only a listed choice.
@@ -255,7 +263,7 @@ func ParseCohortEntry(entry string) (CohortSpell, string, bool) {
 // FollowUp reports a choice that only reads or ends a live effect: no slot,
 // component or new effect.
 func FollowUp(choice string) bool {
-	return choice == CohortSense || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish
+	return FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish
 }
 
 // SpellCohortFixture stores the isolated caster's entitlement, its entitled
@@ -458,8 +466,11 @@ func (c *CastingBuild) CohortComponents(spell CohortSpell) string {
 // longer-casting adapter. The entitlement stands for preparation.
 func (s CohortSpell) CastTiming(choice string, slot int) (CastTiming, error) {
 	normal := 6
-	if s.Casting == CastingMinute {
+	switch s.Casting {
+	case CastingMinute:
 		normal = 60
+	case CastingHour:
+		normal = 3600
 	}
 	return ResolveCastTiming(s.Label, normal, s.Ritual, true, IsRitualChoice(choice), slot)
 }
@@ -777,6 +788,8 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 		cost = "Bonus Action"
 	case spell.Casting == CastingMinute:
 		cost = fmt.Sprintf("one uninterrupted minute: a Magic action on each of %d turns while concentrating", timing.MagicActionTurns)
+	case spell.Casting == CastingHour:
+		cost = fmt.Sprintf("one uninterrupted hour: a Magic action on each of %d turns while concentrating", timing.MagicActionTurns)
 	}
 	switch {
 	case choice == CohortMastery:
@@ -788,7 +801,7 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	case choice == CohortSignature:
 		cost += "; Signature Spells at level 3, no spell slot, until a Short or Long Rest"
 		r.SourceIDs = append(r.SourceIDs, signatureSource)
-	case choice == CohortRitual && b.Class == "wizard":
+	case (choice == CohortRitual || (spell.ID == FindFamiliarSpell && IsRitualChoice(choice))) && b.Class == "wizard":
 		r.SourceIDs = append(r.SourceIDs, ritualAdeptSource)
 	case r.SlotLevel > 0:
 		cost += fmt.Sprintf("; one level %d slot", r.SlotLevel)

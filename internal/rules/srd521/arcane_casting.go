@@ -223,7 +223,7 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 		if *signatureSpent(b.Features, i) > 0 {
 			return fmt.Sprintf("You have cast %s without a slot since your last Short or Long Rest.", spell.Label)
 		}
-	case choice != CohortRitual && !prepared:
+	case choice != CohortRitual && !(spell.ID == FindFamiliarSpell && (IsRitualChoice(choice) || FamiliarFollowUp(choice))) && !prepared:
 		return spell.Label + " is not prepared; it can be cast only as a Ritual from your spellbook."
 	}
 	return ""
@@ -326,7 +326,9 @@ func projectArcaneCasting(sheet *CharacterSheet, b *Build, level int) error {
 		}
 		choices := spell.Choices()
 		if !prepared {
-			choices = slices.DeleteFunc(choices, func(c SpellChoice) bool { return c.ID != CohortRitual })
+			choices = slices.DeleteFunc(choices, func(c SpellChoice) bool {
+				return c.ID != CohortRitual && !(id == FindFamiliarSpell && (IsRitualChoice(c.ID) || FamiliarFollowUp(c.ID)))
+			})
 		}
 		if book := b.Features.Spellbook; book != nil && slices.Contains(book.Mastery, id) {
 			choices = append(choices, SpellChoice{ID: CohortMastery, Label: fmt.Sprintf("Spell Mastery: cast at level %d without a slot", spell.Level)})

@@ -798,6 +798,7 @@ var cohortRules = map[string]string{
 	srd521.GuidanceSpell:          "A willing creature you touch adds 1d4 to every ability check using the chosen skill; concentration up to 1 minute. Fixture restriction: yourself and your own characters.",
 	srd521.MendingSpell:           "Repair one break or tear no larger than 1 foot in any dimension in an object you touch. It restores no magic and revives nothing. Casting takes 1 minute.",
 	srd521.ResistanceSpell:        "A willing creature you touch reduces damage of the chosen type by 1d4, once per turn; concentration up to 1 minute. Fixture restriction: yourself and your own characters.",
+	srd521.FindFamiliarSpell:      "Casting takes 1 hour, or 1 hour 10 minutes as a Ritual with no slot, and consumes burning incense worth 10+ GP. Choose a form: one of the pinned Challenge Rating 0 Beasts, or a Celestial, Fey or Fiend that looks like it. The familiar appears in an unoccupied space within 10 feet that the GM has ruled, acts independently on its own turn in your encounters and obeys your commands, and can't attack. You and it communicate telepathically within 100 feet; a Bonus Action shares its senses until the start of your next turn. At 0 Hit Points it disappears until you cast this spell again. A Magic action dismisses it to a pocket dimension or forever, and brings a dismissed one back within 30 feet. You have only one familiar: casting again adopts a new form.",
 	srd521.AnimateDeadSpell:       "Casting takes 1 minute. Choose a pile of bones or a corpse of a Medium or Small Humanoid within 10 feet: it becomes a Skeleton (bones) or a Zombie (corpse) under your control for 24 hours, and joins your encounters on your side. On your turn, a Bonus Action commands every one of them within 60 feet: attack, or dodge; with no command each takes the Dodge action. Reassert: cast on up to four of your creatures before your control ends to keep it another 24 hours. Each slot level above 3 adds two creatures. Remains under Gentle Repose can't become Undead.",
 	srd521.CureWoundsSpell:        "A creature you touch regains 2d8 + Wisdom, plus 2d8 for each slot level above 1.",
 	srd521.RevivifySpell:          "Touch a creature that died within the last minute: it revives with 1 Hit Point. Time under Gentle Repose does not count. Not a death of old age, and no missing body part is restored. A death with no recorded time and cause can't be targeted. Consumes a diamond worth 300+ GP.",
@@ -1016,6 +1017,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 	case spell.ID == srd521.AnimateDeadSpell:
 		err = prepareAnimateDead(ctx, database, campaign, pc, plan, intent.SlotLevel, now, lock)
+	case spell.ID == srd521.FindFamiliarSpell:
+		blocked, err = prepareFamiliar(ctx, database, campaign, pc, plan, lock)
 	case spell.ID == srd521.GreaterRestoration:
 		var found []CohortTarget
 		if found, err = characters(cohortNeeds{rangeFeet: rangeFeet}); err != nil {
@@ -1174,6 +1177,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			}
 		case "summon":
 			label += " (your undead)"
+		case "familiar":
+			label += " (your familiar)"
+		case "space":
+			label += fmt.Sprintf(" (within %d feet)", t.Distance)
 		case "object":
 			label += " (object)"
 			if spell.ID == srd521.LocateObjectSpell {
@@ -1221,8 +1228,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		switch choice {
 		case srd521.CohortShake:
 			preview.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}
-		case srd521.CohortMove:
+		case srd521.CohortMove, srd521.CohortFamiliarSenses:
 			preview.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
+		case srd521.CohortFamiliarDismiss, srd521.CohortFamiliarDismissForever, srd521.CohortFamiliarReappear:
+			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
 		}
 		preview.Available, preview.Reason = blocked == "", blocked
 		return result, nil
@@ -1239,6 +1248,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case spell.Casting == srd521.CastingMinute:
 		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: 1}}
 		preview.Options = append(preview.Options, "Confirm one uninterrupted minute of casting; it ends current concentration.")
+	case spell.Casting == srd521.CastingHour:
+		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: 60}}
+		preview.Options = append(preview.Options, "Confirm one uninterrupted hour of casting; it ends current concentration.")
 	case spell.Concentration > 0 && choice != srd521.CohortRepeat:
 		preview.Options = append(preview.Options, "Replaces your current concentration.")
 	}
@@ -1269,7 +1281,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RevivifyDiamondID, Amount: 1})
 	case srd521.GreaterRestoration, srd521.StoneskinSpell, srd521.NondetectionSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RestorationDustID, Amount: 1})
-	case srd521.DivinationSpell:
+	case srd521.DivinationSpell, srd521.FindFamiliarSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.IncenseID, Amount: 1})
 	case srd521.ContinualFlameSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RubyDustID, Amount: 1})

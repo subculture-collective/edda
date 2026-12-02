@@ -21,6 +21,9 @@ const (
 	SummonZombie   = "zombie"
 
 	AnimateDeadSpell = "animate-dead"
+	// FindFamiliarSpell makes a familiar: a summon of any of the small
+	// creature Beasts (familiar.go) that stays until it is dismissed.
+	FindFamiliarSpell = "find-familiar"
 	// CohortReassert recasts Animate Dead to reassert control over creatures
 	// the caster animated, instead of animating a new one.
 	CohortReassert = "reassert"
@@ -52,9 +55,16 @@ type Summon struct {
 	Source   string `json:"source"`
 	CasterID string `json:"caster_id"`
 	CastID   string `json:"cast_id"`
-	// ControlledUntil is the campaign second the caster's control ends.
+	// ControlledUntil is the campaign second the caster's control ends. A
+	// familiar has none: it is 0 and the familiar stays until it is dismissed
+	// or drops to 0 Hit Points.
 	ControlledUntil int    `json:"controlled_until"`
 	Command         string `json:"command,omitempty"`
+	// Type is the creature type a familiar's caster chose in place of Beast:
+	// "celestial", "fey" or "fiend". Empty keeps Beast.
+	Type string `json:"creature_type,omitempty"`
+	// Dismissed marks a familiar the caster sent to a pocket dimension.
+	Dismissed bool `json:"dismissed,omitempty"`
 }
 
 // DecodeSummon strictly reads a stored summon. Missing is none.
@@ -71,10 +81,22 @@ func DecodeSummon(raw []byte) (*Summon, error) {
 	return &s, s.Validate()
 }
 
-// Validate requires the profile, an Animate Dead creature with its current
-// pinned revision, a caster and a cast.
+// Validate requires the profile, an Animate Dead creature or a Find Familiar
+// familiar with its current pinned revision, a caster and a cast.
 func (s Summon) Validate() error {
-	if s.Profile != SummonProfile || s.Source != AnimateDeadSpell || s.CasterID == "" || s.CastID == "" || s.ControlledUntil < 0 || (s.Command != "" && s.Command != SummonCommandAttack && s.Command != SummonCommandDodge) {
+	if s.Profile != SummonProfile || s.CasterID == "" || s.CastID == "" || s.ControlledUntil < 0 || (s.Command != "" && s.Command != SummonCommandAttack && s.Command != SummonCommandDodge) {
+		return fmt.Errorf("unsupported summon")
+	}
+	switch s.Source {
+	case AnimateDeadSpell:
+		if s.Type != "" || s.Dismissed {
+			return fmt.Errorf("unsupported summon")
+		}
+	case FindFamiliarSpell:
+		if s.ControlledUntil != 0 || s.Command != "" || (s.Type != "" && !slices.Contains(familiarTypes, s.Type)) {
+			return fmt.Errorf("unsupported summon")
+		}
+	default:
 		return fmt.Errorf("unsupported summon")
 	}
 	if _, err := s.Record(); err != nil {
@@ -85,6 +107,16 @@ func (s Summon) Validate() error {
 
 // Record is the summon's validated stat block at its pinned revision.
 func (s Summon) Record() (Monster, error) {
+	if s.Source == FindFamiliarSpell {
+		c, err := SmallCreature(s.Kind)
+		if err != nil || !IsFamiliarForm(s.Kind) {
+			return Monster{}, fmt.Errorf("unsupported summon")
+		}
+		if c.Version != s.Version {
+			return Monster{}, fmt.Errorf("unsupported summon revision")
+		}
+		return c.Record, nil
+	}
 	var m Monster
 	var version string
 	var err error
@@ -106,13 +138,20 @@ func (s Summon) Record() (Monster, error) {
 }
 
 // Controls reports that caster controls the creature at campaign second now.
+// A dismissed familiar is in its pocket dimension and is not controlled.
 func (s Summon) Controls(caster string, now int) bool {
+	if s.Source == FindFamiliarSpell {
+		return s.CasterID == caster && !s.Dismissed
+	}
 	return s.CasterID == caster && now < s.ControlledUntil
 }
 
 // ResolveSummonAttack makes the creature's melee attack at a target within 5
 // feet: the Skeleton's Shortsword or the Zombie's Slam.
 func ResolveSummonAttack(s Summon, armorClass int, target IncomingAttack, dice Dice) (*AttackReceipt, error) {
+	if s.Source == FindFamiliarSpell {
+		return nil, fmt.Errorf("a familiar can't attack")
+	}
 	switch s.Kind {
 	case SummonSkeleton:
 		return ResolveSkeletonAttack(SkeletonProfile{Version: s.Version, ActionID: SkeletonShortsword}, armorClass, 5, target, dice)
@@ -125,6 +164,12 @@ func ResolveSummonAttack(s Summon, armorClass int, target IncomingAttack, dice D
 // SummonDamage is the damage the creature takes from one instance after its
 // stat block's Vulnerability and Immunity.
 func SummonDamage(s Summon, damageType string, amount int) int {
+	if s.Source == FindFamiliarSpell {
+		if c, err := SmallCreature(s.Kind); err == nil {
+			return c.Damage(damageType, amount)
+		}
+		return amount
+	}
 	switch {
 	case s.Kind == SummonSkeleton:
 		return SkeletonDamage(damageType, amount)
