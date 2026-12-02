@@ -177,6 +177,26 @@ it('previews a potion quantity and effect and confirms self-use only', async () 
 });
 
 
+it('offers magic item use and attunement and confirms without a target', async () => {
+ vi.mocked(getCampaignCharacterInventory).mockResolvedValueOnce([
+  { id:'wand',campaign_id:'healing',name:'Wand of Magic Detection',description:'',rarity:'uncommon',item_type:'misc',properties:{srd521_id:'wand-of-magic-detection'},equipped:true,quantity:1 },
+  { id:'cloak',campaign_id:'healing',name:'Cloak of Protection',description:'',rarity:'uncommon',item_type:'misc',properties:{srd521_id:'cloak-of-protection',srd521_attuned:true},equipped:true,quantity:1 },
+ ]);
+ vi.mocked(previewCharacterAction).mockResolvedValueOnce({...ready,intent:{actor_id:'hero',kind:'item-use',entry_id:'wand'},modifier:undefined,targets:[{id:'hero',label:'Mira (self)'}],options:['Wand of Magic Detection: expend 1 of its 3 charges'],costs:[{resource_id:'item-charge:wand',amount:1},{resource_id:'magic-action',amount:1}],cost_status:'fixture-only'});
+ vi.mocked(confirmCharacterAction).mockResolvedValueOnce({action_id:'saved',turn_number:2,narrative:'Mira casts Detect Magic from the wand.',state_changes:[],resolution_events:[],combat_active:false});
+ mount('healing');
+ await screen.findByRole('option',{name:'Use Wand of Magic Detection'});
+ expect(screen.getByRole('option',{name:'End attunement to Cloak of Protection (Short Rest)'})).toBeInTheDocument();
+ expect(screen.queryByRole('option',{name:/Fast Hands/})).not.toBeInTheDocument();
+ await userEvent.selectOptions(screen.getByLabelText('Character action'),'item-use:wand');
+ await userEvent.click(screen.getByRole('button',{name:'Preview action'}));
+ expect(await screen.findByText(/expend 1 of its 3 charges/)).toBeVisible();
+ expect(vi.mocked(previewCharacterAction).mock.calls.at(-1)?.[1]).toMatchObject({kind:'item-use',entry_id:'wand'});
+ await userEvent.click(screen.getByRole('button',{name:'Confirm action'}));
+ expect(await screen.findByText('Action saved.')).toBeVisible();
+ expect(vi.mocked(confirmCharacterAction).mock.calls[0][1]).toMatchObject({intent:{kind:'item-use',entry_id:'wand'}});
+});
+
 it('requires an explicit encounter target and shows the durable budget', async () => {
  vi.mocked(getCampaignCharacterInventory).mockResolvedValueOnce([{ id:'sword',campaign_id:'turns',name:'Longsword',description:'',rarity:'common',item_type:'weapon',properties:{srd521_id:'longsword'},equipped:true,quantity:1 }]);
  vi.mocked(previewCharacterAction).mockResolvedValueOnce({...ready,intent:{actor_id:'hero',kind:'combat-start',entry_id:'sword'},targets:[{id:'foe',label:'Practice foe'}],costs:[],cost_status:'encounter'}).mockResolvedValueOnce({...ready,intent:{actor_id:'hero',kind:'combat-end-turn'},costs:[],cost_status:'encounter',encounter:{id:'encounter',status:'active',round:2,turn:0,actors:[{id:'hero',name:'Mira',player:true,hp:11,max_hp:12,initiative:20,initiative_die:19},{id:'foe',name:'Practice foe',player:false,hp:18,max_hp:20,initiative:19,initiative_die:19}],budget:{action:false,bonus_action:true,movement:15}}});
