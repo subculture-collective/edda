@@ -319,6 +319,12 @@ func TestFighterFourEntersRogueOne(t *testing.T) {
 	if sheet.Progression.NextLevelXP != 6500 {
 		t.Fatalf("next level XP %d", sheet.Progression.NextLevelXP)
 	}
+	// #1169: 6499 XP, the Rogue table's 300, is not enough for total level 5.
+	sheet.Progression.CurrentXP = 6499
+	if _, err := Advance(&b, sheet, 4, "fixed", nil); err == nil {
+		t.Fatal("entered below 6500 XP")
+	}
+	sheet.Progression.CurrentXP = 6500
 	r, err := Advance(&b, sheet, 4, "fixed", nil)
 	// Fixed 5 + Constitution -3 is 2, and a roll of 1 is at least 1.
 	if err != nil || r.HPGain != 2 || r.Entered != "rogue" || r.LevelAfter != 5 {
@@ -330,6 +336,12 @@ func TestFighterFourEntersRogueOne(t *testing.T) {
 	}
 	if after.Proficiency.Value != 3 || after.Progression.LevelXP != 6500 || after.Progression.CurrentXP != 6500 {
 		t.Errorf("level 5: %+v %+v", after.Proficiency, after.Progression)
+	}
+	// #1169: every Rogue level 1 feature comes with the entry.
+	for _, id := range []string{FeatureRogueExpertise, FeatureSneakAttack, FeatureThievesCant, FeatureWeaponMastery} {
+		if !slices.Contains(capabilityIDs(after), id) {
+			t.Errorf("missing %s: %v", id, capabilityIDs(after))
+		}
 	}
 	// Dexterity and Intelligence saves are not proficient; the Fighter's first-class ones are.
 	if after.Saves["intelligence"].Value != after.Abilities["intelligence"].Modifier.Value || after.Saves["strength"].Value <= after.Abilities["strength"].Modifier.Value {
@@ -356,5 +368,29 @@ func TestFighterFourEntersRogueOne(t *testing.T) {
 		if _, ok := SupportedTransition(&dex, s, 4); ok {
 			t.Error("entered with Dexterity 12")
 		}
+	}
+}
+
+// #1149 (#2158): the first-character Rogue 1 row. Total level 1, 0 XP and
+// Proficiency Bonus 2 from the total, the four level 1 features and 1d6 Sneak
+// Attack, 8 + Constitution Hit Points (10 with Constitution 14), and a fixed
+// 5 + 2 at the next level. A negative XP total is refused.
+func TestRogueLevelOneRow(t *testing.T) {
+	f := rogueBuild(t, 1)
+	f.build.Abilities["constitution"] = 14
+	f.hp, f.xp = 10, 0
+	sheet := f.sheet()
+	if sheet.Proficiency.Value != 2 || sheet.Progression.CurrentXP != 0 || sheet.Progression.NextLevelXP != 300 || sheet.MaxHP.Value != 10 || SneakAttackDice(RogueLevel(sheet)) != 1 {
+		t.Fatalf("level 1: PB %d XP %+v HP %d", sheet.Proficiency.Value, sheet.Progression, sheet.MaxHP.Value)
+	}
+	if got := capabilityIDs(sheet); !slices.Equal(got, []string{FeatureRogueExpertise, FeatureSneakAttack, FeatureThievesCant, FeatureWeaponMastery}) {
+		t.Fatalf("features %v", got)
+	}
+	if _, err := Project(f.stats(nil), 1, 10, 10, -1); err == nil {
+		t.Fatal("projected -1 XP")
+	}
+	sheet.Progression.CurrentXP = 300
+	if r, err := Advance(&f.build, sheet, 1, "fixed", nil); err != nil || r.HPGain != 7 || r.LevelAfter != 2 {
+		t.Fatalf("%v %+v", err, r)
 	}
 }

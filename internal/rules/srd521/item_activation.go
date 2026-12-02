@@ -203,8 +203,8 @@ type ItemReceipt struct {
 	TimeBefore int    `json:"time_before"`
 	TimeAfter  int    `json:"time_after"`
 	// AttunedBefore and AttunedAfter count the actor's attuned items.
-	AttunedBefore int                       `json:"attuned_before"`
-	AttunedAfter  int                       `json:"attuned_after"`
+	AttunedBefore int                  `json:"attuned_before"`
+	AttunedAfter  int                  `json:"attuned_after"`
 	Whistle       *SignalWhistleResult `json:"whistle,omitempty"`
 	Wand          *WandCast            `json:"wand,omitempty"`
 	Scroll        *ScrollReceipt       `json:"scroll,omitempty"`
