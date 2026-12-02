@@ -114,6 +114,12 @@ type FeatureFixture struct {
 	// (wild_resurgence.go).
 	WildResurgenceSpent int `json:"wild_resurgence_spent,omitempty"`
 	NatureMagicianSpent int `json:"nature_magician_spent,omitempty"`
+	// ElementalFury is the level 7 or higher Druid's recorded Elemental Fury
+	// option: "potent-spellcasting" or "primal-strike" (elemental_fury.go).
+	ElementalFury string `json:"elemental_fury,omitempty"`
+	// NaturalRecoverySpent is 1 once the level 6 Circle of the Land Druid cast
+	// a Circle spell without a slot since the last Long Rest (druid_circle.go).
+	NaturalRecoverySpent int `json:"natural_recovery_spent,omitempty"`
 	// Land is the Circle of the Land Druid's chosen land, set as a Long Rest
 	// finishes (druid_circle.go).
 	Land string `json:"land,omitempty"`
@@ -236,8 +242,10 @@ func classCapabilities(class string, level int) []fixtureFeature {
 	case "rogue":
 		rogueCapabilities(level, add)
 	case "druid":
+		add(1, FeatureDruidSpellcasting, "Spellcasting (Wisdom; slots, and casts when entitled)", druidSpellcastingSource)
 		add(2, FeatureWildShape, "Wild Shape (capacity and recovery only)", wildShapeSource)
 		add(WildResurgenceLevel, FeatureWildResurgence, "Wild Resurgence (with no Wild Shape use, a slot for a use; a use for a level 1 slot once per Long Rest; no action)", wildResurgenceSource)
+		add(BeastSpellsLevel, FeatureBeastSpells, "Beast Spells (cast spells in a Wild Shape form, except any with a costly or consumed Material component)", beastSpellsSource)
 		add(NatureMagicianLevel, FeatureNatureMagician, "Nature Magician (Wild Shape uses for one slot, 2 levels each; no action)", archdruidSource)
 		add(20, FeatureArchdruid, "Archdruid (Evergreen Wild Shape)", archdruidSource)
 	}
@@ -270,7 +278,7 @@ func (f *FeatureFixture) clone() FeatureFixture {
 
 // capacityOnlyFeatures are capability rows whose capacity and recovery are
 // playable but whose activation is not yet.
-var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureRangerSpellcasting: true, FeaturePaladinSpellcasting: true, FeatureDeftExplorer: true, FeatureRangerExpertise: true, FeatureRoving: true}
+var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureRangerSpellcasting: true, FeaturePaladinSpellcasting: true, FeatureDruidSpellcasting: true, FeatureDeftExplorer: true, FeatureRangerExpertise: true, FeatureRoving: true}
 
 // advancesAsFeatureFixture reports a class whose feature fixture may carry one
 // saved advancement (advancement.go).
@@ -302,6 +310,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	}
 	if f.BlessedStrikes != "" && (b.Class != "cleric" || level < DivineStrikeLevel || (f.BlessedStrikes != BlessedStrikesDivine && f.BlessedStrikes != "potent-spellcasting")) {
 		return nil, fmt.Errorf("Blessed Strikes is a Cleric's level 7 choice of Divine Strike or Potent Spellcasting")
+	}
+	if err := validateElementalFury(b.Class, level, f); err != nil {
+		return nil, err
 	}
 	if b.Class == "druid" {
 		if err := validateDruidConversions(level, f); err != nil {
@@ -430,6 +441,8 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		}
 	}
 	projectCircleLand(sheet, level, f)
+	projectNaturesWard(sheet, level, f)
+	projectElementalFury(sheet, level, f)
 	if f.BlessedStrikes == BlessedStrikesDivine {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureDivineStrike, fmt.Sprintf("Divine Strike (Blessed Strikes; once per turn, +%dd8 Necrotic or Radiant on a weapon hit)", DivineStrikeDice(level)), divineStrikeSource, true})
 	}
@@ -458,6 +471,11 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	}
 	if isPaladinCaster(b) {
 		if err := projectPaladinCasting(sheet, b, level); err != nil {
+			return nil, err
+		}
+	}
+	if isDruidCaster(b) {
+		if err := projectDruidCasting(sheet, b, level); err != nil {
 			return nil, err
 		}
 	}

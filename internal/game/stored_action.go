@@ -336,6 +336,10 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		preview.Options = append(preview.Options, fmt.Sprintf("Divine Strike: once on your turn in an encounter, a hit deals an extra %dd8 %s damage, doubled on a Critical Hit.", srd521.DivineStrikeDice(srd521.ClericLevel(sheet)), options.Divine))
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/cleric/blessed-strikes")
 	}
+	if options.Primal != "" {
+		preview.Options = append(preview.Options, fmt.Sprintf("Primal Strike: once on your turn in an encounter, a hit deals an extra %dd8 %s damage, doubled on a Critical Hit.", srd521.PrimalStrikeDice(srd521.DruidLevel(sheet)), options.Primal))
+		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/druid/elemental-fury")
+	}
 	if mastery != "" && !options.NoMastery {
 		preview.Options = append(preview.Options, srd521.MasteryPreview(mastery))
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/fighter/weapon-mastery", srd521.MasterySource(mastery))

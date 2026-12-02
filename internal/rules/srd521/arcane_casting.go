@@ -20,8 +20,11 @@ const (
 	// CohortMastery casts a Spell Mastery spell at its own level with no slot;
 	// CohortSignature casts a Signature Spell at level 3 with no slot, once per
 	// Short or Long Rest for each spell.
-	CohortMastery      = "mastery"
-	CohortSignature    = "signature"
+	CohortMastery   = "mastery"
+	CohortSignature = "signature"
+	// CohortNatural casts a Circle of the Land Druid's prepared Circle spell
+	// at its own level with no slot (druid_circle.go).
+	CohortNatural      = "natural"
 	SignatureSlotLevel = 3
 
 	// FlexibleToPoints expends one slot for Sorcery Points (no action);
@@ -66,7 +69,9 @@ func CreatedSlotCost(level int) (points, minLevel int) {
 }
 
 // FreeCast reports a choice that casts a leveled spell without a slot.
-func FreeCast(choice string) bool { return choice == CohortMastery || choice == CohortSignature }
+func FreeCast(choice string) bool {
+	return choice == CohortMastery || choice == CohortSignature || choice == CohortNatural
+}
 
 // isArcaneCaster reports a class feature Sorcerer or Wizard with the cast
 // entitlement.
@@ -149,7 +154,11 @@ func arcaneAccess(b *Build, id string) (prepared, inBook bool) {
 // CohortEntitled reports a cohort spell the caster can cast in some way: an
 // entitled Cleric spell, a prepared Sorcerer or Wizard spell, or a Ritual in a
 // Wizard's spellbook.
-func CohortEntitled(b *Build, id string) bool {
+func CohortEntitled(b *Build, id string) bool { return CohortEntitledAt(b, 0, id) }
+
+// CohortEntitledAt is CohortEntitled for a caster of this class level: a
+// Circle of the Land Druid's land spells are always prepared at their levels.
+func CohortEntitledAt(b *Build, level int, id string) bool {
 	spell, ok := CohortSpellByID(id)
 	if !ok || b == nil || b.Casting == nil || b.Casting.SpellCohort == nil {
 		return false
@@ -158,7 +167,7 @@ func CohortEntitled(b *Build, id string) bool {
 		return false
 	}
 	if !isArcaneCaster(b) {
-		return slices.Contains(b.Casting.SpellCohort.Spells, id)
+		return slices.Contains(b.Casting.SpellCohort.Spells, id) || (isDruidCaster(b) && slices.Contains(druidAlwaysPrepared(b, level), id))
 	}
 	if _, listed := classListSpell(b.Class, id); !listed {
 		return false
@@ -173,8 +182,16 @@ func CohortEntitled(b *Build, id string) bool {
 // Mastery and Signature Spells cast at their fixed level without a slot; a
 // higher level spends a slot as an ordinary casting.
 func CohortAccessReason(b *Build, spell CohortSpell, choice string, slot int) string {
-	if !CohortEntitled(b, spell.ID) {
+	return CohortAccessReasonAt(b, 0, spell, choice, slot)
+}
+
+// CohortAccessReasonAt is CohortAccessReason for a caster of this class level.
+func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string, slot int) string {
+	if !CohortEntitledAt(b, level, spell.ID) {
 		return spell.Label + " is not available to this caster."
+	}
+	if choice == CohortNatural {
+		return NaturalRecoveryCastReason(b, level, spell, slot)
 	}
 	if !isArcaneCaster(b) {
 		if FreeCast(choice) {
@@ -297,7 +314,7 @@ func projectArcaneCasting(sheet *CharacterSheet, b *Build, level int) error {
 	}
 	for i, id := range ids {
 		spell, cohort := CohortSpellByID(id)
-		if !cohort || slices.Contains(ids[:i], id) || !CohortEntitled(b, id) {
+		if !cohort || slices.Contains(ids[:i], id) || !CohortEntitledAt(b, level, id) {
 			continue
 		}
 		prepared, _ := arcaneAccess(b, id)

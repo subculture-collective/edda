@@ -116,6 +116,10 @@ type EncounterActor struct {
 	// Incapacitated its Frightened instances have no effect and none can be
 	// applied. The instances are not deleted.
 	Courage bool `json:"courage,omitempty"`
+	// PoisonImmune says the player is a Circle of the Land Druid of level 10
+	// or more with Nature's Ward, from its sheet at the encounter start: the
+	// Poisoned condition can't be applied to it.
+	PoisonImmune bool `json:"poison_immune,omitempty"`
 	// SpellInvisible is the source of the Invisible condition a live
 	// Invisibility or Greater Invisibility gives the player. It is read from
 	// the caster's Concentration each time the encounter is read and never
@@ -228,6 +232,8 @@ type TurnBudget struct {
 	FrenzyDealt bool `json:"frenzy_dealt,omitempty"`
 	// DivineStrikeUsed says the Cleric's Divine Strike dealt damage this turn.
 	DivineStrikeUsed bool `json:"divine_strike_used,omitempty"`
+	// PrimalStrikeUsed says the Druid's Primal Strike dealt damage this turn.
+	PrimalStrikeUsed bool `json:"primal_strike_used,omitempty"`
 	// CleaveUsed says the Cleave mastery made its extra attack this turn.
 	CleaveUsed bool `json:"cleave_used,omitempty"`
 	// LightWeapon is the item ID of the Light weapon the Attack action last

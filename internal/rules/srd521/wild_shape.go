@@ -174,6 +174,23 @@ func ActiveWildShape(b *Build, now int) *WildShapeState {
 	return b.Features.WildShape
 }
 
+// ParseWildShapeAttackEntry reads an attack entry, "attack:<action id>",
+// optionally followed by "+primal-<type>" for Primal Strike's damage type.
+func ParseWildShapeAttackEntry(entry string) (actionID, primal string, ok bool) {
+	rest, found := strings.CutPrefix(entry, WildShapeAttackPrefix)
+	if !found {
+		return "", "", false
+	}
+	actionID, option, hasOption := strings.Cut(rest, "+")
+	if hasOption {
+		primal, found = strings.CutPrefix(option, "primal-")
+		if !found || !slices.Contains(PrimalStrikeTypes, primal) {
+			return "", "", false
+		}
+	}
+	return actionID, primal, actionID != ""
+}
+
 // ParseWildShapeEntry reads a form entry: "<form>" merges the equipment,
 // "<form>:fall" lets it fall and "<form>:wear" asks to wear it.
 func ParseWildShapeEntry(entry string) (form, equipment string, ok bool) {
@@ -307,7 +324,11 @@ func ApplyWildShape(b *Build, sheet *CharacterSheet, now int) {
 	sheet.Speed = &speed
 	sheet.ClimbSpeed, sheet.SwimSpeed, sheet.FlySpeed = m.Speeds["climb"], m.Speeds["swim"], m.Speeds["fly"]
 	applyBeastStatistics(sheet, m, source)
-	sheet.Capabilities = append(sheet.Capabilities, Capability{"wild-shape-active", fmt.Sprintf("Wild Shape: %s until campaign second %d (%d seconds left); you can't cast spells", m.Name, s.Until, s.Until-now), wildShapeSource, false})
+	castNote := "you can't cast spells"
+	if DruidLevel(sheet) >= BeastSpellsLevel {
+		castNote = "Beast Spells let you cast spells without a costly or consumed Material component"
+	}
+	sheet.Capabilities = append(sheet.Capabilities, Capability{"wild-shape-active", fmt.Sprintf("Wild Shape: %s until campaign second %d (%d seconds left); %s", m.Name, s.Until, s.Until-now, castNote), wildShapeSource, false})
 	for _, a := range wildShapeActions(m) {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{"wild-shape-attack:" + a.ID, m.Name + ": " + a.Name, m.ID, true})
 	}

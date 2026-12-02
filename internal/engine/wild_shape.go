@@ -86,11 +86,11 @@ func resolveWildShape(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc d
 }
 
 // wildShapeNarrative describes a confirmed form change.
-func wildShapeNarrative(r *srd521.WildShapeReceipt) string {
+func wildShapeNarrative(r *srd521.WildShapeReceipt, level int) string {
 	if r.Mode == "end" {
 		return fmt.Sprintf("You leave your %s form with a Bonus Action. Your Hit Points stay as they are; your own Armor Class and Speed return.", r.FormName)
 	}
-	text := fmt.Sprintf("Wild Shape with a Bonus Action: you become a %s until campaign second %d. %d of %d Wild Shape uses remain. You %s. Armor Class %d, Speed %d feet; you can't cast spells.", r.FormName, r.EndsAt, r.UsesAfter, r.UsesBefore, tempHPOutcome(*r.TempHP), r.ArmorClass, r.SpeedFeet)
+	text := fmt.Sprintf("Wild Shape with a Bonus Action: you become a %s until campaign second %d. %d of %d Wild Shape uses remain. You %s. Armor Class %d, Speed %d feet. %s", r.FormName, r.EndsAt, r.UsesAfter, r.UsesBefore, tempHPOutcome(*r.TempHP), r.ArmorClass, r.SpeedFeet, srd521.WildShapeCastingNote(level))
 	if r.Mode == "replace" {
 		text += " The new form replaces your previous one."
 	}
@@ -124,7 +124,17 @@ func confirmWildShapeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 		return nil, ErrActionRefresh
 	}
 	shape := srd521.ActiveWildShape(envelope.Build, prepared.Clock)
-	actionID := strings.TrimPrefix(request.Intent.EntryID, srd521.WildShapeAttackPrefix)
+	actionID, primal, ok := srd521.ParseWildShapeAttackEntry(request.Intent.EntryID)
+	if !ok {
+		return nil, ErrActionRefresh
+	}
+	var sheet *srd521.CharacterSheet
+	if primal != "" {
+		var perr error
+		if sheet, perr = srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); perr != nil || !srd521.HasFeature(sheet, srd521.FeaturePrimalStrike) {
+			return nil, ErrActionRefresh
+		}
+	}
 	action, attacks, err := srd521.WildShapeAttacks(shape, actionID)
 	if err != nil {
 		return nil, ErrActionRefresh
@@ -171,6 +181,18 @@ func confirmWildShapeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 		}
 		attack.Damage, attack.Resistance = taken, resisted
 		text := fmt.Sprintf("%s %s against %s: %s (total %d), %d %s damage.", m.Name, a.Name, target.Name, attack.Outcome, attack.Total, attack.Damage, attack.DamageType)
+		// Primal Strike: the first hit of the turn, on the Druid's own turn.
+		if primal != "" && hp > 0 && srd521.PrimalStrikeReason(sheet, attack.Outcome != "miss", true, encounter.Budget.PrimalStrikeUsed) == "" {
+			if err := srd521.ApplyPrimalStrike(sheet, attack, primal, dice); err != nil {
+				return nil, err
+			}
+			encounter.Budget.PrimalStrikeUsed = true
+			part := attack.PrimalStrike
+			if hp, part.Taken, part.Resistance, err = damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: part.DamageType, Amount: part.Damage}, encounter); err != nil {
+				return nil, err
+			}
+			text += fmt.Sprintf(" Primal Strike adds %d (%s) %s damage; it takes %d.", part.Damage, joinFaces(part.Dice), strings.ToUpper(part.DamageType[:1])+part.DamageType[1:], part.Taken)
+		}
 		if note := attack.RollNote(); note != "" {
 			text += " " + note
 		}

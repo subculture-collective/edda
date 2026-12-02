@@ -195,6 +195,11 @@ func ApplyConditionInstance(ctx context.Context, tx pgx.Tx, campaignID, creature
 	if player && instance.Condition == srd521.ConditionFrightened && actor != nil && actor.Courage && !before.IsIncapacitated() {
 		immunities = append(immunities, srd521.ConditionFrightened)
 	}
+	// Nature's Ward: a Circle of the Land Druid of level 10 or more is immune
+	// to Poisoned.
+	if player && instance.Condition == srd521.ConditionPoisoned && actor != nil && actor.PoisonImmune {
+		immunities = append(immunities, srd521.ConditionPoisoned)
+	}
 	// Heroism: its creature is immune to Frightened while the spell lasts.
 	if instance.Condition == srd521.ConditionFrightened && actor != nil && encounter.Heroic(creatureID) {
 		immunities = append(immunities, srd521.ConditionFrightened)

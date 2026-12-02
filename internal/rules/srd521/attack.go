@@ -48,6 +48,12 @@ type AttackReceipt struct {
 	// used the feat. Both are included in Damage.
 	GreatWeaponFighting *WeaponDamageRoll      `json:"great_weapon_fighting,omitempty"`
 	SavageAttacker      *SavageAttackerReceipt `json:"savage_attacker,omitempty"`
+	// PrimalStrike is the Druid's extra damage: a separate damage part, not
+	// included in Damage (elemental_fury.go).
+	PrimalStrike *ExtraDamage `json:"primal_strike,omitempty"`
+	// PotentSpellcasting is the Wisdom modifier a Druid cantrip's damage
+	// includes (elemental_fury.go).
+	PotentSpellcasting int `json:"potent_spellcasting,omitempty"`
 	// UncannyDodge records the Rogue's Reaction that halved this hit.
 	UncannyDodge *HalvedDamage `json:"uncanny_dodge,omitempty"`
 	// HuntersMark is the extra Force damage of a hit on the marked creature. It

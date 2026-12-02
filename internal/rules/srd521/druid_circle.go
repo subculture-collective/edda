@@ -132,3 +132,73 @@ func ReplaceKnownForm(b *Build, level int, drop, add string) error {
 	}
 	return nil
 }
+
+// Nature's Ward (SRD 5.2.1 PDF p. 46; adapted, see Attribution): a Circle of
+// the Land Druid of level 10 or more is immune to the Poisoned condition and
+// has Resistance to the damage type its current land names: Fire for arid,
+// Cold for polar, Lightning for temperate and Poison for tropical. The
+// condition immunity and the damage Resistance are separate: no other
+// condition is cleared, no other damage type resisted, and without a chosen
+// land the Druid is immune to Poisoned and resists nothing.
+const (
+	FeatureNaturesWard = "natures-ward"
+	NaturesWardLevel   = 10
+
+	naturesWardSource = prefix + "druid/circle-of-the-land/natures-ward"
+)
+
+var naturesWardResistance = map[string]string{"arid": "fire", "polar": "cold", "temperate": "lightning", "tropical": "poison"}
+
+// NaturesWardResistance is the damage type the land's Resistance covers, or ""
+// for an unknown land.
+func NaturesWardResistance(land string) string { return naturesWardResistance[land] }
+
+// projectNaturesWard gives the level 10 Circle Druid its capability row and,
+// with a chosen land, the land's Resistance.
+func projectNaturesWard(sheet *CharacterSheet, level int, f *FeatureFixture) {
+	if f.Subclass != CircleOfTheLand || level < NaturesWardLevel {
+		return
+	}
+	label := "Nature's Ward (immune to the Poisoned condition; choose a land for its damage Resistance)"
+	if damage := NaturesWardResistance(f.Land); damage != "" {
+		label = fmt.Sprintf("Nature's Ward (immune to the Poisoned condition; Resistance to %s damage from the %s land)", damage, f.Land)
+		sheet.Resistances = append(sheet.Resistances, ResistanceSource{ID: "natures-ward-" + damage, DamageType: damage, Name: "Nature's Ward", Origin: naturesWardSource, Ends: "when you finish a Long Rest and choose another land"})
+	}
+	sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureNaturesWard, label, naturesWardSource, true})
+}
+
+// Natural Recovery's free cast (SRD 5.2.1 PDF p. 46; adapted, see
+// Attribution): from level 6 a Circle of the Land Druid casts one of its
+// prepared Circle spells of level 1 or higher without a spell slot, once
+// until it finishes a Long Rest. The spell is cast at its own level with its
+// own action, components and targets; a cantrip, a spell the Druid prepared
+// itself and an upcast are not part of it. It is apart from the Short Rest
+// slot recovery and shares no use with it.
+const (
+	NaturalRecoveryLevel    = 6
+	ResourceNaturalRecovery = "natural-recovery-cast"
+
+	naturalRecoverySource = prefix + "druid/circle-of-the-land/natural-recovery"
+)
+
+// NaturalRecoveryCastReason names why the caster can't cast spell through
+// Natural Recovery at slot now, or "". level is the Druid level.
+func NaturalRecoveryCastReason(b *Build, level int, spell CohortSpell, slot int) string {
+	switch {
+	case !isDruidCaster(b) || b.Features.Subclass != CircleOfTheLand || level < NaturalRecoveryLevel:
+		return "Natural Recovery needs a Circle of the Land Druid of level 6 or higher."
+	case !naturalRecoverySpell(b, level, spell):
+		return spell.Label + " is not one of your prepared Circle spells of level 1 or higher."
+	case slot != spell.Level:
+		return fmt.Sprintf("Natural Recovery casts %s at level %d only; cast it at a higher level with a slot instead.", spell.Label, spell.Level)
+	case b.Features.NaturalRecoverySpent > 0:
+		return "You have cast a Circle spell without a slot since your last Long Rest."
+	}
+	return ""
+}
+
+// naturalRecoverySpell reports a Circle spell Natural Recovery can cast: one
+// of the land's spells at this level, of level 1 or higher.
+func naturalRecoverySpell(b *Build, level int, spell CohortSpell) bool {
+	return isDruidCaster(b) && b.Features.Subclass == CircleOfTheLand && level >= NaturalRecoveryLevel && spell.Level >= 1 && slices.Contains(druidAlwaysPrepared(b, level), spell.ID)
+}

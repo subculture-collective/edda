@@ -1,0 +1,87 @@
+# Druid casting and Elemental Fury (#637, #660, #656, #657, #658, #659, #671, #673, #652, #661)
+
+Part of #2157. These run on the isolated [class feature fixtures](class-features.md):
+an entitled Druid of any level from 1 to 20, built as in [class
+resources](class-resources.md). No player can reach one, and nothing here adds
+class creation, production multiclass entry or other production eligibility.
+Source facts are adapted from SRD 5.2.1 PDF pp. 41–46 and 97–106.
+
+## Spellcasting (#637)
+
+A Druid of the class feature fixture casts through the same [spell
+cohort](spell-cohort.md) preview and confirmation path as the Cleric, Sorcerer,
+Wizard and [Paladin](paladin-features.md#spellcasting-855). The entitlement is
+`stats.srd521.casting.spell_cohort` with profile `druid-cast-isolated-v1`,
+`isolated_entitlement` and the prepared `spells`, beside `verbal`, `somatic` and
+`focus` (the Druidic Focus). It holds no slots and no public API writes it.
+
+| Rule | Druid |
+|---|---|
+| Ability | Wisdom. Spell attack bonus is Proficiency Bonus plus Wisdom; save DC is 8 plus both. Wisdom 16 at level 5 gives attack +6 and DC 14, never Intelligence or Charisma. |
+| Slots | The full caster table in the class feature ledger, with the slots Wild Resurgence and Nature Magician create. |
+| Prepared | Distinct cohort spells on the printed Druid list (124 entries, `testdata/druid_spell_list.json`, built from the spell records): at most 2, 3 or 4 cantrips (levels 1, 4, 10) and `DruidPreparedCount(level)` leveled spells (4 at level 1, 9 at level 5, 22 at level 20), each of a level the Druid has slots for. |
+| Circle spells | A Circle of the Land Druid's land spells for its level are always prepared, outside both counts, and are Druid spells (the printed list need not name them). A listed spell that is also a land spell is not counted twice. |
+| Focus | The Druidic Focus replaces only a Material component that has no price and isn't consumed. |
+| Rituals | A prepared spell with the Ritual tag casts as a Ritual: no slot, 10 minutes longer, no upcast. |
+| No free casts | Spell Mastery and Signature Spells are the Wizard's. Natural Recovery (below) is the Druid's one. |
+
+Not done: the Magician's extra cantrip (#642) is not stored on this fixture, so
+the cantrip count is the table's. Speak with Animals (Druidic) is not a cohort
+spell yet. Replacing cantrips and prepared spells (#638) is separate.
+
+## Beast Spells (#660)
+
+In a Wild Shape form a Druid below level 18 casts nothing, as before. From level
+18 it may cast any entitled spell except one whose Material component has a
+cost or is consumed (Greater Restoration, Stoneskin, Revivify, Chromatic Orb…).
+Nothing else changes: the slot, the dice, the Verbal and Somatic components and
+the Druidic Focus rules are the ordinary ones, and a refused cast spends
+nothing. The gate is `BeastSpellsReason`.
+
+## Elemental Fury (#656, #657, #658, #659)
+
+`features.elemental_fury` holds `potent-spellcasting` or `primal-strike`, only
+for a Druid of level 7 or more. Each option is a capability row; the other
+option has none, and level 15 improves only the chosen one.
+
+- **Potent Spellcasting** adds the Wisdom modifier once to the damage of a
+  Druid cantrip's spell attack (Poison Spray, Produce Flame, and a Circle
+  Fire Bolt, Ray of Frost or Shocking Grasp) and of a Circle Acid Splash that
+  deals damage. A Critical Hit doesn't double it, a miss or a save that stops
+  the damage gets none, a negative modifier lowers the damage to at least 0,
+  and leveled spells, healing and other classes' cantrips get nothing. Circle
+  cantrips count as Druid cantrips. From level 15 a Druid cantrip with a range
+  of 10 feet or more gains 300 feet (Touch and Self ranges don't).
+- **Primal Strike** adds 1d8 (2d8 from level 15, never 3d8) Cold, Fire,
+  Lightning or Thunder damage, chosen on the hit, once on each of the Druid's
+  turns. It rides a weapon attack roll (`weapon+primal-fire`) or a Wild Shape
+  Beast form's attack (`attack:bite+primal-fire`). Misses, saves, an Unarmed
+  Strike and another creature's turn don't trigger it. It is a separate
+  damage part, doubled on a Critical Hit.
+
+## Circle of the Land (#671, #673)
+
+- **Natural Recovery's free cast** (level 6): `<spell>:natural` casts one
+  prepared Circle spell of level 1 or higher with no slot, at its own level,
+  once until a Long Rest (`natural_recovery_spent`, resource
+  `natural-recovery-cast`). A cantrip, a spell the Druid prepared itself and an
+  upcast are refused. A Short Rest does not restore it.
+- **Nature's Ward** (level 10): immune to the Poisoned condition (a new
+  Poisoned instance is refused through the shared condition adapter in an
+  encounter; one already held stays) and Resistance to the current land's
+  damage: Fire arid, Cold polar, Lightning temperate, Poison tropical. With no
+  land chosen there is the immunity and no Resistance.
+
+## Feat offers (#652, #661)
+
+The [feat selection](feat-selection.md) fixture already offers a Druid its
+Ability Score Improvement grants at levels 4, 8, 12 and 16 and an Epic Boon or
+other qualified feat at 19. A test now pins those grants for the Druid.
+
+## Not covered
+
+- Land's Aid (#670), the Short Rest slot recovery of Natural Recovery (#672),
+  Nature's Sanctuary (#674, #675), Wild Companion (#650), Druidic (#640) and
+  the Magician (#642): not done here.
+- Nature's Ward's Poisoned immunity applies to condition instances applied
+  during an encounter; the other condition paths keep their own rules.

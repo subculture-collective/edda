@@ -296,7 +296,7 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 	case spell.ID == srd521.SleepSpell:
 		return confirmSleep(ctx, tx, campaignID, pc, targets, encounter, request, r, dc, dice)
 	case hasArea:
-		return confirmArea(ctx, tx, campaignID, pc, plan, area, encounter, request, r, dc, dice)
+		return confirmArea(ctx, tx, campaignID, pc, plan, area, encounter, request, r, dc, srd521.PotentCantripBonus(sheet, spell), dice)
 	default:
 		return ErrActionRefresh
 	}
@@ -510,6 +510,9 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	} else {
 		outcome += fmt.Sprintf(": takes %d %s damage", h.Taken, cantrip.Type) + h.Note
 	}
+	if attack.PotentSpellcasting != 0 {
+		outcome += fmt.Sprintf(" (Potent Spellcasting adds your Wisdom modifier, %+d, to the damage)", attack.PotentSpellcasting)
+	}
 	switch spell.ID {
 	case srd521.RayOfFrostSpell:
 		if actor != nil {
@@ -588,7 +591,7 @@ func ignite(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, request Prepar
 
 // confirmArea resolves an area spell whose creatures save: one damage roll for
 // all of them, then each one's save.
-func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, area srd521.AreaSpell, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
+func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, area srd521.AreaSpell, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc, potent int, dice srd521.Dice) error {
 	spell, ruled := plan.Spell, plan.Area
 	if ruled == nil {
 		return ErrActionRefresh
@@ -602,6 +605,12 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		}
 		if rolls, err = srd521.RollAreaDamage(spell, plan.Level, slot, dice); err != nil {
 			return err
+		}
+		// Potent Spellcasting adds the Druid's Wisdom modifier once to the
+		// first damage type of a Druid cantrip; a save that stops the damage
+		// stops it too.
+		if len(rolls) > 0 && potent != 0 {
+			rolls[0].Total = max(0, rolls[0].Total+potent)
 		}
 		for _, roll := range rolls {
 			r.Dice = append(r.Dice, roll.Dice...)
