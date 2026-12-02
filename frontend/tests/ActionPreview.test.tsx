@@ -609,36 +609,44 @@ it('hides the Monk Focus choices from a Monk that lacks them or the Focus to spe
 });
 
 // The isolated Fighter fixture's Second Wind, Action Surge and Indomitable.
-it('offers the isolated Fighter its class features and names Indomitable in the saving throw entry', async () => {
+it('offers the isolated Fighter its class features and Indomitable after a failed save', async () => {
   const fighter = {
     ...sheet, scope: 'fighter-17-features-isolated-fixture',
     capabilities: [{ id: 'second-wind', label: 'Second Wind', source_id: 's', playable: true }, { id: 'action-surge', label: 'Action Surge', source_id: 's', playable: true }, { id: 'indomitable', label: 'Indomitable', source_id: 's', playable: true }],
     resources: [{ id: 'hit-dice', label: 'Hit Dice (d10)', current: 17, maximum: 17, source_id: 's' }, { id: 'indomitable', label: 'Indomitable', current: 1, maximum: 3, source_id: 's' }],
-    save_damage: { id: 's1', ability: 'dexterity', dc: 15, damage_type: 'fire', dice_count: 2, die_sides: 6 },
+    failed_save: { ability: 'dexterity', total: 10, dc: 15 },
   } as unknown as CharacterSheetProjection;
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="fighter" actorId="hero" sheet={fighter} /></QueryClientProvider>);
   const menu = screen.getByLabelText('Character action');
   const values = Array.from((menu as HTMLSelectElement).options).map(option => option.value);
-  expect(values).toEqual(expect.arrayContaining(['combat-second-wind', 'action-surge', 'rest-short', 'rest-long', 'save-damage-resolve', 'save-damage-resolve:indomitable']));
+  expect(values).toEqual(expect.arrayContaining(['combat-second-wind', 'action-surge', 'rest-short', 'rest-long', 'failed-save-choice:indomitable', 'failed-save-choice:bardic-inspiration', 'failed-save-choice:accept']));
+  expect(values).not.toContain('save-damage-resolve:indomitable');
   // The older level two Fighter group is not repeated for the fixture.
   expect(values.filter(value => value === 'rest-short')).toHaveLength(1);
-  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'save-damage-resolve', entry_id: 's1:indomitable' } });
-  await userEvent.selectOptions(menu, 'save-damage-resolve:indomitable');
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'failed-save-choice', entry_id: 'indomitable' } });
+  await userEvent.selectOptions(menu, 'failed-save-choice:indomitable');
   await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
-  expect(previewCharacterAction).toHaveBeenLastCalledWith('fighter', { actor_id: 'hero', kind: 'save-damage-resolve', entry_id: 's1:indomitable' });
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('fighter', { actor_id: 'hero', kind: 'failed-save-choice', entry_id: 'indomitable' });
 });
 
-it('hides the Indomitable entry when no use remains or the DC is hidden', () => {
-  const base = { ...sheet, scope: 'fighter-17-features-isolated-fixture', capabilities: [{ id: 'indomitable', label: 'Indomitable', source_id: 's', playable: true }] };
-  const hidden = { ...base, resources: [{ id: 'indomitable', label: 'Indomitable', current: 1, maximum: 3, source_id: 's' }], save_damage: { id: 's1' } } as unknown as CharacterSheetProjection;
-  const spent = { ...base, resources: [{ id: 'indomitable', label: 'Indomitable', current: 0, maximum: 3, source_id: 's' }], save_damage: { id: 's1', dc: 15 } } as unknown as CharacterSheetProjection;
-  for (const candidate of [hidden, spent]) {
-    const { unmount } = render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="fighter" actorId="hero" sheet={candidate} /></QueryClientProvider>);
-    const values = Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value);
-    expect(values).toContain('save-damage-resolve');
-    expect(values).not.toContain('save-damage-resolve:indomitable');
-    unmount();
-  }
+it('offers no failed save choice while none waits, and no Indomitable before the roll', () => {
+  const base = { ...sheet, scope: 'fighter-17-features-isolated-fixture', capabilities: [{ id: 'indomitable', label: 'Indomitable', source_id: 's', playable: true }], resources: [{ id: 'indomitable', label: 'Indomitable', current: 1, maximum: 3, source_id: 's' }], save_damage: { id: 's1', dc: 15 } } as unknown as CharacterSheetProjection;
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="fighter" actorId="hero" sheet={base} /></QueryClientProvider>);
+  const values = Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value);
+  expect(values).toContain('save-damage-resolve');
+  expect(values).not.toContain('save-damage-resolve:indomitable');
+  expect(values.some(value => value.startsWith('failed-save-choice'))).toBe(false);
+});
+
+it('offers the Temporary Hit Points choice while a grant waits', async () => {
+  const waiting = { ...sheet, temporary_hp: 10, temporary_hp_offer: 15 } as unknown as CharacterSheetProjection;
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="buff" actorId="hero" sheet={waiting} /></QueryClientProvider>);
+  const menu = screen.getByLabelText('Character action');
+  expect(screen.getByRole('option', { name: 'Keep my 10 Temporary Hit Points' })).toBeTruthy();
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'temp-hp-choice', entry_id: 'replace' } });
+  await userEvent.selectOptions(menu, 'temp-hp-choice:replace');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('buff', { actor_id: 'hero', kind: 'temp-hp-choice', entry_id: 'replace' });
 });
 
 it('lets a Wizard of level 5 memorize one book spell for a finished Short Rest', async () => {

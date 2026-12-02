@@ -84,3 +84,42 @@ func TestTUISaveDamagePreviewCancelConfirmAndRetry(t *testing.T) {
 		t.Fatalf("retry: %+v", m.requests)
 	}
 }
+
+func (m *saveDamageMock) PreviewFailedSave(_ context.Context, _ uuid.UUID, choice string) (*game.ActionPreview, error) {
+	m.previews++
+	return &game.ActionPreview{Available: true, ExpectedRevision: "failed", Intent: game.ActionIntent{Kind: srd521.FailedSaveChoice, EntryID: choice}, Options: []string{"Your dexterity saving throw failed: total 10 against DC 15. Indomitable rerolls it."}}, nil
+}
+
+func TestTUIFailedSaveChoice(t *testing.T) {
+	m := &saveDamageMock{declared: true}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 400, Height: 80})
+	a = model.(App)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	// Only the three choice words are accepted; nothing else reaches the engine.
+	for _, bad := range []string{"/saving-throw reroll", "/saving-throw indomitable 20", "/confirm-saving-throw indomitable"} {
+		send(bad)
+		if a.saveDamageRequest != nil || m.previews != 0 {
+			t.Fatalf("%q prepared: %d", bad, m.previews)
+		}
+	}
+	send("/saving-throw indomitable")
+	if a.saveDamageRequest == nil || a.saveDamageRequest.Intent.Kind != srd521.FailedSaveChoice || a.saveDamageRequest.Intent.EntryID != srd521.FailedSaveIndomitable {
+		t.Fatalf("request: %+v", a.saveDamageRequest)
+	}
+	if view := strings.Join(strings.Fields(a.narrativeView().View()), " "); !strings.Contains(view, "Indomitable rerolls it.") {
+		t.Fatalf("view: %s", view)
+	}
+	send("/confirm-saving-throw")
+	if len(m.requests) != 1 || m.requests[0].Intent.EntryID != srd521.FailedSaveIndomitable || a.saveDamageRequest != nil {
+		t.Fatalf("confirm: %+v", m.requests)
+	}
+}

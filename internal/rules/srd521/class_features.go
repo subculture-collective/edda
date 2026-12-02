@@ -100,6 +100,10 @@ type FeatureFixture struct {
 	// TirelessSpent counts the level 10 Ranger's spent Tireless uses
 	// (buff_state.go).
 	TirelessSpent int `json:"tireless_spent,omitempty"`
+	// LoreSkills are the three skills a College of Lore Bard of level 3 or
+	// more chose for Bonus Proficiencies (bard_skills.go). They stay apart
+	// from the build's other skills so each keeps its one source.
+	LoreSkills []string `json:"lore_skills,omitempty"`
 }
 
 type fixtureFeature struct{ id, label, source string }
@@ -186,6 +190,7 @@ func classCapabilities(class string, level int) []fixtureFeature {
 		add(studiedAttacksLevel, FeatureStudiedAttacks, "Studied Attacks (a miss gives Advantage on your next attack roll against that creature)", studiedAttacksSource)
 	case "bard":
 		add(1, FeatureBardicInspiration, "Bardic Inspiration (give a die; Bonus Action)", bardicInspirationSource)
+		add(bardExpertiseLevel, FeatureBardExpertise, "Expertise (two proficient skills; two more at level 9)", bardExpertiseSource)
 		add(fontOfInspirationLevelMin, FeatureFontOfInspiration, "Font of Inspiration (slot for a use; no action)", fontOfInspirationSource)
 		add(superiorInspirationLevel, FeatureSuperiorInspiration, "Superior Inspiration (Initiative regains uses)", superiorInspirationSource)
 	case "wizard":
@@ -231,6 +236,7 @@ func (f *FeatureFixture) clone() FeatureFixture {
 	c.CreatedSlots = slices.Clone(f.CreatedSlots)
 	c.Spellbook = f.Spellbook.clone()
 	c.Metamagic = slices.Clone(f.Metamagic)
+	c.LoreSkills = slices.Clone(f.LoreSkills)
 	if f.DragonWingsUntil != nil {
 		until := *f.DragonWingsUntil
 		c.DragonWingsUntil = &until
@@ -268,7 +274,7 @@ func HasFeature(sheet *CharacterSheet, id string) bool {
 func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	f := b.Features
 	table, supported := featureFixtureLevels[b.Class][level]
-	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || (f.Subclass != "" && !((b.Class == "barbarian" && f.Subclass == Berserker) || (b.Class == "bard" && f.Subclass == CollegeOfLore) || (b.Class == "sorcerer" && f.Subclass == DraconicSorcery) || (b.Class == "wizard" && f.Subclass == Evoker) || (b.Class == "ranger" && f.Subclass == Hunter)) || (f.Subclass != "" && level < subclassLevel)) || (b.Class != "barbarian" && (f.ArmorClass < 10 || f.ArmorClass > 30)) || (b.Casting != nil && !isClassCaster(b)) || b.Wizard != nil || (b.Advancement != nil && !advancesAsFeatureFixture(b.Class)) || b.FightingStyle != "" || b.Armor != "none" || (b.Shield && b.Class != "barbarian") || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || (b.Class != "wizard" && b.Class != "ranger" && len(b.Expertise) != 0) {
+	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || (f.Subclass != "" && !((b.Class == "barbarian" && f.Subclass == Berserker) || (b.Class == "bard" && f.Subclass == CollegeOfLore) || (b.Class == "sorcerer" && f.Subclass == DraconicSorcery) || (b.Class == "wizard" && f.Subclass == Evoker) || (b.Class == "ranger" && f.Subclass == Hunter)) || (f.Subclass != "" && level < subclassLevel)) || (b.Class != "barbarian" && (f.ArmorClass < 10 || f.ArmorClass > 30)) || (b.Casting != nil && !isClassCaster(b)) || b.Wizard != nil || (b.Advancement != nil && !advancesAsFeatureFixture(b.Class)) || b.FightingStyle != "" || b.Armor != "none" || (b.Shield && b.Class != "barbarian") || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || (b.Class != "wizard" && b.Class != "ranger" && b.Class != "bard" && len(b.Expertise) != 0) {
 		return nil, fmt.Errorf("supported class feature projection: the entitled isolated class feature fixture only")
 	}
 	if (b.Class == "wizard") != (f.Spellbook != nil) || (b.Class != "sorcerer" && !sorcererFieldsEmpty(f)) {
@@ -290,6 +296,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 			return nil, err
 		}
 	}
+	if err := validateBardSkills(level, b); err != nil {
+		return nil, err
+	}
 	if b.Class == "wizard" {
 		if err := validateWizardSpellbook(level, f.Subclass, f.Spellbook); err != nil {
 			return nil, err
@@ -301,9 +310,12 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	label := featureClassLabels[b.Class]
 	sheet.Scope = fmt.Sprintf("%s-%d%s", b.Class, level, featureScopeSuffix)
 	sheet.Proficiency = derived(term(fmt.Sprintf("Level %d proficiency", level), table.proficiency, "character/proficiency"))
-	if err := projectAbilities(sheet, b, label, b.Class+"/core-traits", table.saves...); err != nil {
+	// A Lore Bard's Bonus Proficiencies are proficiencies like its own skills,
+	// each with its own source.
+	if err := projectAbilities(sheet, withLoreSkills(b), label, b.Class+"/core-traits", table.saves...); err != nil {
 		return nil, err
 	}
+	labelLoreSkills(sheet, b)
 	// Slippery Mind adds Wisdom and Charisma save proficiency once, at the
 	// live Proficiency Bonus.
 	if b.Class == "rogue" && level >= SlipperyMindLevel {
@@ -358,6 +370,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	}
 	if f.Subclass == CollegeOfLore {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureCuttingWords, "Cutting Words (Reaction; College of Lore)", cuttingWordsSource, true})
+		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureLoreProficiencies, "Bonus Proficiencies (College of Lore: three chosen skills)", loreProficienciesSource, true})
 	}
 	if subclass, ok := classSubclass(b.Class); ok && f.Subclass == subclass.ID && (b.Class == "sorcerer" || b.Class == "wizard" || b.Class == "ranger") {
 		// The subclass and its features at the class's own level. The

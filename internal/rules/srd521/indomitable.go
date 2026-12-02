@@ -13,16 +13,11 @@ import (
 //
 // Edda adaptation: the reroll applies to the declared saving throw
 // (save_damage.go), the only saving throw whose outcome the player is told.
-// The player chooses it before the roll, as the standing instruction "if this
-// save fails, reroll it". Nothing is spent unless the first roll fails and the
-// DC is known. A save the player cannot see the outcome of, a save that
+// The player chooses it after a known failure, in the failed save window
+// (failed_save.go), before any damage. A save with a hidden DC, a save that
 // succeeds, and a save that fails without a roll (an automatic failure from a
-// condition, which a new roll would not change) spend no use. An ability check,
-// an attack roll and a death saving throw never qualify.
-
-// IndomitableEntry is the suffix of a declared saving throw's entry that makes
-// the standing instruction.
-const IndomitableEntry = ":indomitable"
+// condition, which a new roll would not change) open no window. An ability
+// check, an attack roll and a death saving throw never qualify.
 
 // IndomitableReroll is the account of one rerolled save. The original roll is
 // kept; the declared saving throw's check is the new, binding one.

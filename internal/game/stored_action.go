@@ -45,7 +45,9 @@ type MartialTarget struct {
 type StoredAction struct {
 	Tactical *TacticalWindow
 	// Heroic is the open Heroic Inspiration window a use or decline resolves.
-	Heroic         *srd521.HeroicWindow
+	Heroic *srd521.HeroicWindow
+	// FailedSave is the failed declared saving throw a choice settles.
+	FailedSave     *srd521.FailedSave
 	HealingTargets []HealingTarget
 	// Inspiration is the recipients a Bardic Inspiration die may go to.
 	Inspiration []InspirationTarget

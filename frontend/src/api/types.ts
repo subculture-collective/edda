@@ -96,6 +96,10 @@ export interface SaveDamageReceipt {
   survivor?: { original: CheckReceipt; focus_before: number; focus_after: number };
   /** A failed save whose d20 the Rogue's Stroke of Luck turned into 20; `check` is the new total. */
   stroke_of_luck?: { original: CheckReceipt };
+  /** A Bardic Inspiration die added to the failed save; `check` holds the new total. */
+  bardic_inspiration?: { die: number; roll: number; original: number; total: number };
+  /** The choices of a failed save whose damage waits; no damage applied yet. */
+  waiting?: string[];
   concentration?: EffectReceipt; zero_hp?: ZeroHPReceipt; source_ids: string[];
 }
 export interface Spellcasting {
@@ -273,6 +277,8 @@ export interface CharacterSheetProjection {
   speed?: DerivedValue;
   // Temporary Hit Points and a live Fly spell's Fly Speed, when present.
   temporary_hp?: number;
+  temporary_hp_offer?: number;
+  failed_save?: { ability: string; total: number; dc: number };
   fly_speed?: number;
   // Why Strength and Dexterity tests are unavailable in the worn armor.
   untrained_armor?: string;

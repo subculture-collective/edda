@@ -21,8 +21,8 @@ func TestTemporaryHitPointsAbsorbDamageFirst(t *testing.T) {
 	if FalseLifeAmount(5, 1) != 9 || FalseLifeAmount(5, 2) != 14 {
 		t.Fatalf("False Life: %d %d", FalseLifeAmount(5, 1), FalseLifeAmount(5, 2))
 	}
-	pool, r, err := GrantTempHP(nil, 9, SourceID(FalseLifeSpell), 0)
-	if err != nil || pool.Amount != 9 || r.Kept != KeptNew || r.Before != 0 {
+	pool, offer, r, err := GrantTempHP(nil, 9, SourceID(FalseLifeSpell), 0)
+	if err != nil || pool.Amount != 9 || offer != nil || r.Kept != KeptNew || r.Before != 0 {
 		t.Fatalf("grant: %+v %+v %v", pool, r, err)
 	}
 	// 7 damage leaves 2 and no damage carries over; 5 more takes the 2 and
@@ -48,24 +48,44 @@ func TestTemporaryHitPointsAbsorbDamageFirst(t *testing.T) {
 
 func TestTemporaryHitPointsNeverStack(t *testing.T) {
 	ten := &TempHP{Amount: 10, Source: SourceID(FalseLifeSpell), GrantedAt: 5}
-	// Holding 10 and receiving 12 gives 12, never 22.
-	pool, r, err := GrantTempHP(ten, 12, tirelessSource, 9)
-	if err != nil || pool.Amount != 12 || pool.Source != tirelessSource || r.Kept != KeptNew || r.Before != 10 || r.After != 12 {
-		t.Fatalf("higher: %+v %+v %v", pool, r, err)
+	// Holding 10 and receiving 12 or 8 changes nothing yet: the grant waits as
+	// an offer, and the creature decides which pool to keep.
+	for _, amount := range []int{12, 8, 10} {
+		pool, offer, r, err := GrantTempHP(ten, amount, tirelessSource, 9)
+		if err != nil || pool != ten || offer == nil || offer.Amount != amount || offer.Source != tirelessSource || offer.GrantedAt != 9 || r.Kept != KeptPending || r.Before != 10 || r.After != 10 {
+			t.Fatalf("receiving %d: %+v %+v %+v %v", amount, pool, offer, r, err)
+		}
 	}
-	// Holding 10 and receiving 8 or 10 keeps the pool held.
-	for _, amount := range []int{8, 10} {
-		pool, r, err := GrantTempHP(ten, amount, tirelessSource, 9)
-		if err != nil || pool != ten || r.Kept != KeptOld || r.After != 10 {
-			t.Fatalf("receiving %d: %+v %+v %v", amount, pool, r, err)
+	offer := &TempHP{Amount: 12, Source: tirelessSource, GrantedAt: 9}
+	// Replacing takes 12, never 22; keeping holds 10, even though it is lower.
+	if pool, r, err := ChooseTempHP(ten, offer, TempHPReplace); err != nil || pool.Amount != 12 || pool.Source != tirelessSource || r.Kept != KeptNew || r.Held != 10 || r.Offered != 12 || r.After != 12 {
+		t.Fatalf("replace: %+v %+v %v", pool, r, err)
+	}
+	if pool, r, err := ChooseTempHP(ten, offer, TempHPKeep); err != nil || pool != ten || r.Kept != KeptOld || r.After != 10 {
+		t.Fatalf("keep: %+v %+v %v", pool, r, err)
+	}
+	// A lower offer can still replace a higher pool: the creature chooses.
+	if pool, _, err := ChooseTempHP(ten, &TempHP{Amount: 3, Source: tirelessSource}, TempHPReplace); err != nil || pool.Amount != 3 {
+		t.Fatalf("lower replace: %+v %v", pool, err)
+	}
+	// Damage spent the held pool meanwhile: keeping holds none.
+	if pool, r, err := ChooseTempHP(nil, offer, TempHPKeep); err != nil || pool != nil || r.Held != 0 || r.After != 0 {
+		t.Fatalf("keep spent: %+v %+v %v", pool, r, err)
+	}
+	for name, c := range map[string]struct {
+		current, offer *TempHP
+		choice         string
+	}{"no offer": {ten, nil, TempHPKeep}, "unknown choice": {ten, offer, "both"}, "add": {ten, offer, "add"}, "forged offer": {ten, &TempHP{Amount: 5, Source: "homebrew"}, TempHPReplace}} {
+		if _, _, err := ChooseTempHP(c.current, c.offer, c.choice); err == nil {
+			t.Errorf("%s chosen", name)
 		}
 	}
 	// A pool can exceed the Hit Point maximum; nothing caps it here.
-	if pool, _, err := GrantTempHP(nil, 500, tirelessSource, 0); err != nil || pool.Amount != 500 {
+	if pool, _, _, err := GrantTempHP(nil, 500, tirelessSource, 0); err != nil || pool.Amount != 500 {
 		t.Fatal("a large pool was capped")
 	}
 	for name, grant := range map[string]TempHP{"zero": {0, tirelessSource, 0}, "untrusted source": {5, "homebrew", 0}, "negative time": {5, tirelessSource, -1}} {
-		if _, _, err := GrantTempHP(nil, grant.Amount, grant.Source, grant.GrantedAt); err == nil {
+		if _, _, _, err := GrantTempHP(nil, grant.Amount, grant.Source, grant.GrantedAt); err == nil {
 			t.Errorf("%s granted", name)
 		}
 	}
@@ -85,6 +105,20 @@ func TestDecodeTempHPIsStrict(t *testing.T) {
 		`{"srd521_temp_hp":4}`,
 	} {
 		if _, err := DecodeTempHP([]byte(raw)); err == nil {
+			t.Errorf("read %s", raw)
+		}
+	}
+}
+
+func TestDecodeTempHPOfferIsStrict(t *testing.T) {
+	if offer, err := DecodeTempHPOffer([]byte(`{"srd521_temp_hp":{"amount":4,"source":"srd-5.2.1:x","granted_at":0}}`)); offer != nil || err != nil {
+		t.Fatal("a pool is not an offer")
+	}
+	if offer, err := DecodeTempHPOffer([]byte(`{"srd521_temp_hp_offer":{"amount":7,"source":"srd-5.2.1:content/ranger/tireless","granted_at":3}}`)); err != nil || offer.Amount != 7 {
+		t.Fatalf("saved offer: %+v %v", offer, err)
+	}
+	for _, raw := range []string{`{"srd521_temp_hp_offer":{"amount":0,"source":"srd-5.2.1:x","granted_at":0}}`, `{"srd521_temp_hp_offer":{"amount":4,"source":"x","granted_at":0}}`, `{"srd521_temp_hp_offer":{"amount":4,"source":"srd-5.2.1:x","granted_at":0,"keep":true}}`} {
+		if _, err := DecodeTempHPOffer([]byte(raw)); err == nil {
 			t.Errorf("read %s", raw)
 		}
 	}
@@ -172,15 +206,16 @@ func TestTirelessGivesTemporaryHitPointsAndRecoversOnALongRest(t *testing.T) {
 	if !HasFeature(sheet, FeatureTireless) || resourceMap(sheet)[FeatureTireless] != "3/3" {
 		t.Fatalf("level 10 Wisdom +3: %v", resourceMap(sheet))
 	}
-	// d8 4 + Wisdom 3 = 7. An existing larger pool is kept, never added to.
-	pool, r, err := UseTireless(&f.build, sheet, nil, 50, &faceDice{faces: []int{4}})
-	if err != nil || pool.Amount != 7 || r.Die != 4 || r.UsesBefore != 3 || r.UsesAfter != 2 || f.build.Features.TirelessSpent != 1 {
+	// d8 4 + Wisdom 3 = 7. An existing pool waits for the Ranger's choice and
+	// is never added to.
+	pool, offer, r, err := UseTireless(&f.build, sheet, nil, 50, &faceDice{faces: []int{4}})
+	if err != nil || pool.Amount != 7 || offer != nil || r.Die != 4 || r.UsesBefore != 3 || r.UsesAfter != 2 || f.build.Features.TirelessSpent != 1 {
 		t.Fatalf("Tireless: %+v %+v %v", pool, r, err)
 	}
 	sheet = f.sheet()
-	kept, r, err := UseTireless(&f.build, sheet, &TempHP{Amount: 9, Source: TempHPSource}, 60, &faceDice{faces: []int{1}})
-	if err != nil || kept.Amount != 9 || r.TempHP.Kept != KeptOld || f.build.Features.TirelessSpent != 2 {
-		t.Fatalf("kept: %+v %+v %v", kept, r, err)
+	kept, offer, r, err := UseTireless(&f.build, sheet, &TempHP{Amount: 9, Source: TempHPSource}, 60, &faceDice{faces: []int{1}})
+	if err != nil || kept.Amount != 9 || offer.Amount != 4 || r.TempHP.Kept != KeptPending || f.build.Features.TirelessSpent != 2 {
+		t.Fatalf("kept: %+v %+v %+v %v", kept, offer, r, err)
 	}
 	f.build.Features.TirelessSpent = 3
 	if TirelessReason(f.sheet()) == "" {
@@ -200,7 +235,7 @@ func TestTirelessGivesTemporaryHitPointsAndRecoversOnALongRest(t *testing.T) {
 	if resourceMap(lowSheet)[FeatureTireless] != "1/1" {
 		t.Fatalf("Wisdom -2 uses: %v", resourceMap(lowSheet))
 	}
-	if pool, _, err := UseTireless(&low.build, lowSheet, nil, 0, &faceDice{faces: []int{1}}); err != nil || pool.Amount != 1 {
+	if pool, _, _, err := UseTireless(&low.build, lowSheet, nil, 0, &faceDice{faces: []int{1}}); err != nil || pool.Amount != 1 {
 		t.Fatalf("minimum: %+v %v", pool, err)
 	}
 	// Level 9 has no Tireless, and a spent counter on it is refused.
@@ -220,5 +255,19 @@ func TestTirelessGivesTemporaryHitPointsAndRecoversOnALongRest(t *testing.T) {
 	// Another class has no Tireless.
 	if HasFeature(resourceBuild(t, "fighter", 10, 10).sheet(), FeatureTireless) {
 		t.Fatal("a Fighter has Tireless")
+	}
+}
+
+func TestAutomaticTemporaryHitPointsKeepTheHigher(t *testing.T) {
+	ten := &TempHP{Amount: 10, Source: TempHPSource}
+	if pool, r, err := RefreshTempHP(ten, 3, SourceID(HeroismSpell), 6); err != nil || pool != ten || r.Kept != KeptOld || r.After != 10 {
+		t.Fatalf("lower: %+v %+v %v", pool, r, err)
+	}
+	one := &TempHP{Amount: 1, Source: TempHPSource}
+	if pool, r, err := RefreshTempHP(one, 3, SourceID(HeroismSpell), 6); err != nil || pool.Amount != 3 || r.Kept != KeptNew || r.Before != 1 {
+		t.Fatalf("higher: %+v %+v %v", pool, r, err)
+	}
+	if pool, r, err := RefreshTempHP(nil, 3, SourceID(HeroismSpell), 6); err != nil || pool.Amount != 3 || r.Kept != KeptNew {
+		t.Fatalf("none: %+v %+v %v", pool, r, err)
 	}
 }

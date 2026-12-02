@@ -4,6 +4,7 @@ package handlers_test
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -160,6 +161,11 @@ func TestIntegrationActionSurgeBelowLevelTwo(t *testing.T) {
 	f.refused(game.ActionIntent{Kind: srd521.ActionSurge}, "available use")
 }
 
+// failedSaveWaits reports the character's open failed save window.
+func (f *featureTable) failedSaveWaits() bool {
+	return f.number(`SELECT (stats ? 'srd521_failed_save')::int FROM player_characters WHERE id=$1`, f.actor) == 1
+}
+
 func TestIntegrationIndomitableRerollsAKnownFailedSave(t *testing.T) {
 	f := newResourceTable(t, "fighter", 9, 10)
 	const declaration = `{"id":"s1","ability":"dexterity","dc":15,"dc_known":true,"on_success":"half","damage_type":"fire","dice_count":2,"die_sides":6}`
@@ -168,64 +174,121 @@ func TestIntegrationIndomitableRerollsAKnownFailedSave(t *testing.T) {
 	if sheet := f.sheet(); f.resources(sheet)["indomitable"] != "1/1" {
 		t.Fatalf("sheet: %v", f.resources(sheet))
 	}
-
-	// An unchosen or unavailable Indomitable is refused before any roll.
-	f.refused(game.ActionIntent{Kind: srd521.SaveDamageResolve, EntryID: "other:indomitable"}, "No declared effect")
+	indomitable := game.ActionIntent{Kind: srd521.FailedSaveChoice, EntryID: srd521.FailedSaveIndomitable}
+	// No failed save waits yet, and the old standing choice is gone.
+	f.refused(indomitable, "No failed saving throw")
+	f.refused(game.ActionIntent{Kind: srd521.SaveDamageResolve, EntryID: "s1:indomitable"}, "No declared effect")
+	p := f.previewIntent(game.ActionIntent{Kind: srd521.SaveDamageResolve, EntryID: "s1"})
+	if !p.Available || !strings.Contains(strings.Join(p.Options, " "), "If this save fails, no damage applies until you choose Indomitable") {
+		t.Fatalf("save preview: %+v", p)
+	}
+	// 2d6 rolls 6 and 5; the save d20 is 8 (+2 = 10) and fails. The damage
+	// waits for the choice; the declaration is consumed.
+	waiting := receiptAs[srd521.SaveDamageReceipt](t, f.roll(f.request(p, uuid.Nil), 6, 5, 8))
+	if waiting.Outcome != "failure" || waiting.Check.Total != 10 || !slices.Equal(waiting.Waiting, []string{srd521.FailedSaveIndomitable, srd521.FailedSaveAccept}) || f.hp() != 50 || f.declared() || !f.failedSaveWaits() || f.ledger().IndomitableSpent != 0 {
+		t.Fatalf("waiting: %+v hp %d", waiting, f.hp())
+	}
+	// Nothing else happens before the choice.
+	f.refused(game.ActionIntent{Kind: srd521.ShortRest}, "waits for your choice")
+	f.refused(game.ActionIntent{Kind: srd521.FailedSaveChoice, EntryID: srd521.FailedSaveInspiration}, "not available")
 	before := campaignSnapshot(t, f.campaign)
-	p := f.previewIntent(game.ActionIntent{Kind: srd521.SaveDamageResolve, EntryID: "s1" + srd521.IndomitableEntry})
-	options := strings.Join(p.Options, " ")
-	if !p.Available || !strings.Contains(options, "Indomitable: if this save fails") || !strings.Contains(options, "1 of 1 uses (1 remain)") || !strings.Contains(strings.Join(p.SourceIDs, " "), "fighter/indomitable") || campaignSnapshot(t, f.campaign) != before {
+	p = f.previewIntent(indomitable)
+	if !p.Available || !slices.Contains(p.Costs, game.ActionCost{ResourceID: srd521.FeatureIndomitable, Amount: 1}) || !strings.Contains(p.Options[0], "total 10 against DC 15") || campaignSnapshot(t, f.campaign) != before {
 		t.Fatalf("preview: %+v", p)
 	}
 	request := f.request(p, uuid.Nil)
-	// 2d6 rolls 6 and 5; the save d20 is 8 (+2 = 10) and fails; the reroll d20
-	// is 7, +2 and +9 = 18, which succeeds against DC 15: half of 11 is 5.
-	f.rollsBack(request, []int{6, 5, 8, 7}, actionStages[1:]...)
-	request, result := f.races(request, 6, 5, 8, 7)
+	// The reroll d20 is 7, +2 and +9 = 18, which succeeds: half of 11 is 5.
+	f.rollsBack(request, []int{7}, actionStages...)
+	request, result := f.races(request, 7)
 	saved := receiptAs[srd521.SaveDamageReceipt](t, result)
 	if saved.Outcome != "success" || saved.Check.Total != 18 || saved.Indomitable == nil || saved.Indomitable.Original.Total != 10 || saved.Indomitable.UsesAfter != 0 || saved.Damage != 5 || f.hp() != 45 {
 		t.Fatalf("receipt: %+v %+v hp %d", saved, saved.Indomitable, f.hp())
 	}
-	if f.ledger().IndomitableSpent != 1 || f.declared() {
-		t.Fatalf("saved: %+v declared %t", f.ledger(), f.declared())
+	if f.ledger().IndomitableSpent != 1 || f.failedSaveWaits() {
+		t.Fatalf("saved: %+v waits %t", f.ledger(), f.failedSaveWaits())
 	}
 	f.replays(request, result)
 
-	// With no use left the choice is refused; only a Long Rest restores it.
+	// With no use left a failure applies at once; only a Long Rest restores it.
 	f.declare(declaration)
-	f.refused(game.ActionIntent{Kind: srd521.SaveDamageResolve, EntryID: "s1" + srd521.IndomitableEntry}, "No Indomitable use remains")
+	if r := receiptAs[srd521.SaveDamageReceipt](t, f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: srd521.SaveDamageResolve, EntryID: "s1"}), uuid.Nil), 6, 5, 8)); len(r.Waiting) != 0 || r.Damage != 11 || f.hp() != 34 || f.failedSaveWaits() {
+		t.Fatalf("no use: %+v hp %d", r, f.hp())
+	}
 	if short := f.restOnce(game.ActionIntent{Kind: srd521.ShortRest}); len(short.Recovered) != 0 && short.Recovered[0].ID == "indomitable" {
 		t.Fatalf("short rest recovered Indomitable: %+v", short)
 	}
-	f.refused(game.ActionIntent{Kind: srd521.SaveDamageResolve, EntryID: "s1" + srd521.IndomitableEntry}, "No Indomitable use remains")
 	f.restOnce(game.ActionIntent{Kind: srd521.LongRest})
-	if p := f.previewIntent(game.ActionIntent{Kind: srd521.SaveDamageResolve, EntryID: "s1" + srd521.IndomitableEntry}); !p.Available {
-		t.Fatalf("after Long Rest: %+v", p)
+	// Accepting the failure spends nothing and applies the whole damage.
+	f.declare(declaration)
+	hp := f.hp()
+	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: srd521.SaveDamageResolve, EntryID: "s1"}), uuid.Nil), 6, 5, 8)
+	accepted := receiptAs[srd521.SaveDamageReceipt](t, f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: srd521.FailedSaveChoice, EntryID: srd521.FailedSaveAccept}), uuid.Nil)))
+	if accepted.Outcome != "failure" || accepted.Indomitable != nil || accepted.Damage != 11 || f.hp() != hp-11 || f.ledger().IndomitableSpent != 0 || f.failedSaveWaits() {
+		t.Fatalf("accept: %+v hp %d", accepted, f.hp())
 	}
 }
 
 func TestIntegrationIndomitableNeedsAKnownDCAndASavingThrow(t *testing.T) {
 	f := newResourceTable(t, "fighter", 9, 10)
+	f.exec(`UPDATE player_characters SET hp=50 WHERE id=$1`, f.actor)
 	f.declare(`{"id":"s1","ability":"dexterity","dc":15,"dc_known":false,"on_success":"half","damage_type":"fire","dice_count":1,"die_sides":6}`)
-	f.refused(game.ActionIntent{Kind: srd521.SaveDamageResolve, EntryID: "s1" + srd521.IndomitableEntry}, "hidden")
-	// The plain save stays available, and Indomitable is not an ability check.
-	if p := f.previewIntent(game.ActionIntent{Kind: srd521.SaveDamageResolve, EntryID: "s1"}); !p.Available {
+	// A hidden DC: the failure is unknown, so the damage applies at once.
+	p := f.previewIntent(game.ActionIntent{Kind: srd521.SaveDamageResolve, EntryID: "s1"})
+	if !p.Available || strings.Contains(strings.Join(p.Options, " "), "Indomitable") {
 		t.Fatalf("plain save: %+v", p)
 	}
-	f.refused(game.ActionIntent{Kind: srd521.AbilityCheck, Ability: "strength", EntryID: srd521.IndomitableEntry}, "")
-	// A Fighter below level 9 has none.
+	if r := receiptAs[srd521.SaveDamageReceipt](t, f.roll(f.request(p, uuid.Nil), 4, 2)); len(r.Waiting) != 0 || r.Damage != 4 || f.failedSaveWaits() {
+		t.Fatalf("hidden: %+v", r)
+	}
+	// Indomitable is not an ability check.
+	f.refused(game.ActionIntent{Kind: srd521.AbilityCheck, Ability: "strength", EntryID: srd521.FailedSaveIndomitable}, "")
+	// A Fighter below level 9 has none: its failure applies at once.
 	g := newResourceTable(t, "fighter", 8, 10)
+	g.exec(`UPDATE player_characters SET hp=50 WHERE id=$1`, g.actor)
 	g.declare(`{"id":"s1","ability":"dexterity","dc":15,"dc_known":true,"on_success":"half","damage_type":"fire","dice_count":1,"die_sides":6}`)
-	g.refused(game.ActionIntent{Kind: srd521.SaveDamageResolve, EntryID: "s1" + srd521.IndomitableEntry}, "level 9")
+	if r := receiptAs[srd521.SaveDamageReceipt](t, g.roll(g.request(g.previewIntent(game.ActionIntent{Kind: srd521.SaveDamageResolve, EntryID: "s1"}), uuid.Nil), 4, 2)); len(r.Waiting) != 0 || r.Damage != 4 || g.failedSaveWaits() {
+		t.Fatalf("level 8: %+v", r)
+	}
 }
 
 func TestIntegrationIndomitableKeepsItsUseOnASuccess(t *testing.T) {
 	f := newResourceTable(t, "fighter", 9, 10)
 	f.declare(`{"id":"s1","ability":"dexterity","dc":10,"dc_known":true,"on_success":"half","damage_type":"fire","dice_count":1,"die_sides":6}`)
 	f.exec(`UPDATE player_characters SET hp=50 WHERE id=$1`, f.actor)
-	result := f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: srd521.SaveDamageResolve, EntryID: "s1" + srd521.IndomitableEntry}), uuid.Nil), 4, 15)
+	result := f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: srd521.SaveDamageResolve, EntryID: "s1"}), uuid.Nil), 4, 15)
 	saved := receiptAs[srd521.SaveDamageReceipt](t, result)
-	if saved.Outcome != "success" || saved.Indomitable != nil || f.ledger().IndomitableSpent != 0 {
+	if saved.Outcome != "success" || saved.Indomitable != nil || len(saved.Waiting) != 0 || f.ledger().IndomitableSpent != 0 || f.failedSaveWaits() {
 		t.Fatalf("receipt: %+v ledger %+v", saved, f.ledger())
 	}
+}
+
+func TestIntegrationBardicInspirationDieOnAFailedSave(t *testing.T) {
+	f := newResourceTable(t, "bard", 3, 10)
+	f.exec(`UPDATE player_characters SET hp=20 WHERE id=$1`, f.actor)
+	clock, err := game.ReadSpellClock(context.Background(), testPool, f.campaign)
+	f.must(err)
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_bardic_inspiration}',jsonb_build_object('die',8,'given_by','bard-1','given_at',$2::int,'expires_at',$2::int+3600)) WHERE id=$1`, f.actor, clock)
+	f.declare(`{"id":"s1","ability":"dexterity","dc":15,"dc_known":true,"on_success":"half","damage_type":"fire","dice_count":2,"die_sides":6}`)
+	// Dexterity +2 and proficiency +2: d20 8 gives 12 and fails.
+	waiting := receiptAs[srd521.SaveDamageReceipt](t, f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: srd521.SaveDamageResolve, EntryID: "s1"}), uuid.Nil), 6, 5, 8))
+	if !slices.Equal(waiting.Waiting, []string{srd521.FailedSaveInspiration, srd521.FailedSaveAccept}) || f.hp() != 20 {
+		t.Fatalf("waiting: %+v", waiting)
+	}
+	f.refused(game.ActionIntent{Kind: srd521.FailedSaveChoice, EntryID: srd521.FailedSaveIndomitable}, "not available")
+	p := f.previewIntent(game.ActionIntent{Kind: srd521.FailedSaveChoice, EntryID: srd521.FailedSaveInspiration})
+	if !p.Available || !strings.Contains(p.Options[0], "Bardic Inspiration d8") {
+		t.Fatalf("preview: %+v", p)
+	}
+	request := f.request(p, uuid.Nil)
+	f.rollsBack(request, []int{5}, actionStages...)
+	request, result := f.races(request, 5)
+	// d8 5: 17 succeeds, half of 11 is 5, and the die is expended.
+	r := receiptAs[srd521.SaveDamageReceipt](t, result)
+	if r.Outcome != "success" || r.Inspiration == nil || r.Inspiration.Roll != 5 || r.Check.Total != 17 || r.Damage != 5 || f.hp() != 15 || f.failedSaveWaits() {
+		t.Fatalf("receipt: %+v hp %d", r, f.hp())
+	}
+	if f.number(`SELECT (stats ? 'srd521_bardic_inspiration')::int FROM player_characters WHERE id=$1`, f.actor) != 0 {
+		t.Fatal("the die stayed")
+	}
+	f.replays(request, result)
 }

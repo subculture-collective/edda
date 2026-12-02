@@ -82,6 +82,9 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if err != nil {
 		return nil, err
 	}
+	if held == "" {
+		held = failedSaveGate(pc.Stats, intent.Kind)
+	}
 	if held != "" {
 		result.Preview.Available = false
 		result.Preview.Reason = held
@@ -234,6 +237,12 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	}
 	if intent.Kind == srd521.TirelessKind {
 		return prepareTireless(ctx, database, campaign, pc, intent)
+	}
+	if intent.Kind == srd521.FailedSaveChoice {
+		return prepareFailedSave(ctx, database, campaign, pc, intent)
+	}
+	if intent.Kind == srd521.TempHPChoice {
+		return prepareTempHPChoice(ctx, database, campaign, pc, intent)
 	}
 	if intent.Kind == srd521.FlexibleToPoints || intent.Kind == srd521.FlexibleToSlot {
 		return prepareFlexibleCasting(ctx, database, campaign, pc, intent)

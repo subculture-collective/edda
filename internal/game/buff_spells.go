@@ -2,6 +2,8 @@ package game
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -15,7 +17,7 @@ import (
 
 func init() {
 	for id, text := range map[string]string{
-		srd521.FalseLifeSpell:           "Self: gain 2d4 + 4 Temporary Hit Points, 5 more for each slot level above 1. They don't add to a pool you already have: you keep the higher. Healing can't restore them, and they last until spent or until you finish a Long Rest.",
+		srd521.FalseLifeSpell:           "Self: gain 2d4 + 4 Temporary Hit Points, 5 more for each slot level above 1. They don't add to a pool you already have: you then choose which pool to keep. Healing can't restore them, and they last until spent or until you finish a Long Rest.",
 		srd521.MageArmorSpell:           "A willing creature you touch that wears no armor has a base Armor Class of 13 plus its Dexterity modifier for 8 hours. Donning armor ends the spell. A Shield still adds. Fixture restriction: yourself and your own characters.",
 		srd521.InvisibilitySpell:        "A creature you touch (one more for each slot level above 2) is Invisible for up to 1 hour of concentration. The spell ends on a target right after it makes an attack roll, deals damage or casts a spell. Fixture restriction: yourself and your own characters.",
 		srd521.GreaterInvisibilitySpell: "A creature you touch is Invisible for up to 1 minute of concentration. Attacking or casting doesn't end it. Fixture restriction: yourself and your own characters.",
@@ -60,6 +62,19 @@ func ReadTempHP(ctx context.Context, database statedb.DBTX, campaign, actor uuid
 		return nil, err
 	}
 	return srd521.DecodeTempHP(stats)
+}
+
+// ReadTempHPOffer reads a character's grant waiting for a keep-or-replace
+// choice. A creature that is not a character has none.
+func ReadTempHPOffer(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID) (*srd521.TempHP, error) {
+	var stats []byte
+	if err := database.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, actor, campaign).Scan(&stats); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return srd521.DecodeTempHPOffer(stats)
 }
 
 // SpellInvisibility is the condition source of the live Invisibility or
@@ -111,6 +126,12 @@ func applyBuffState(ctx context.Context, database statedb.DBTX, campaign, actor 
 	}
 	if pool != nil {
 		sheet.TemporaryHP = pool.Amount
+	}
+	// A waiting grant: the character chooses which pool to keep.
+	if offer, err := ReadTempHPOffer(ctx, database, campaign, actor); err != nil {
+		return err
+	} else if offer != nil {
+		sheet.TemporaryHPOffer = offer.Amount
 	}
 	fly, err := ReadCohortEffects(ctx, database, campaign, actor, srd521.FlySpell, now)
 	if err != nil {
@@ -192,7 +213,70 @@ func prepareTireless(ctx context.Context, database statedb.DBTX, campaign domain
 	p.CostStatus = "fixture-only"
 	p.SourceIDs = []string{"srd-5.2.1:content/ranger/tireless", srd521.TempHPSource}
 	p.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}, {ResourceID: srd521.FeatureTireless, Amount: 1}}
-	p.Options = []string{fmt.Sprintf("Magic action: gain 1d8 %+d Temporary Hit Points (at least 1). You hold %d; pools never add together, so you keep the higher. %d Tireless uses remain; a Long Rest restores them.", wisdom, held, uses)}
+	p.Options = []string{fmt.Sprintf("Magic action: gain 1d8 %+d Temporary Hit Points (at least 1). You hold %d; pools never add together, so with a pool you then choose which to keep. %d Tireless uses remain; a Long Rest restores them.", wisdom, held, uses)}
+	p.Available, p.Reason = true, ""
+	return result, nil
+}
+
+// prepareTempHPChoice previews the keep-or-replace choice on a grant of
+// Temporary Hit Points that arrived while the character had a pool. It takes
+// no action and rolls nothing. In an encounter it needs the character's own
+// turn and no pending reaction.
+func prepareTempHPChoice(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent) (*StoredAction, error) {
+	p, err := PrepareCharacterAction(ctx, campaign, pc, ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "wisdom"})
+	if err != nil {
+		return nil, err
+	}
+	result := &StoredAction{Preview: p}
+	p.Intent = intent
+	if !p.Available {
+		return result, nil
+	}
+	p.Available, p.Modifier, p.Targets = false, nil, []ActionTarget{}
+	p.Reason = "No Temporary Hit Points are waiting for your choice."
+	if pc.UserID == uuid.Nil || pc.UserID != campaign.CreatedBy || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || (intent.EntryID != srd521.TempHPKeep && intent.EntryID != srd521.TempHPReplace) {
+		return result, nil
+	}
+	pool, err := srd521.DecodeTempHP(pc.Stats)
+	if err != nil {
+		p.Reason = "Your Temporary Hit Points are unreadable."
+		return result, nil
+	}
+	offer, err := srd521.DecodeTempHPOffer(pc.Stats)
+	if err != nil || offer == nil {
+		return result, nil
+	}
+	encounter, err := ReadEncounter(ctx, database, campaign.ID)
+	if err != nil {
+		return nil, err
+	}
+	if encounter != nil && encounter.Status == "active" {
+		switch {
+		case encounter.Reaction != nil && encounter.Reaction.Pending != nil:
+			p.Reason = "Choose or decline the pending reaction before continuing."
+			return result, nil
+		case !encounter.Active().Player || encounter.Active().ID != pc.ID:
+			p.Reason = "Choose on your own encounter turn."
+			return result, nil
+		}
+	}
+	held := 0
+	if pool != nil {
+		held = pool.Amount
+	}
+	encoded, err := json.Marshal([]any{p.ExpectedRevision, pool, offer, intent})
+	if err != nil {
+		return nil, err
+	}
+	p.ExpectedRevision = fmt.Sprintf("temp-hp-choice-v1:%x", sha256.Sum256(encoded))
+	p.SourceIDs = []string{srd521.TempHPSource, offer.Source}
+	p.Costs = []ActionCost{}
+	p.CostStatus = "none"
+	if intent.EntryID == srd521.TempHPKeep {
+		p.Options = []string{fmt.Sprintf("Keep your %d Temporary Hit Points and let the %d new ones go. Pools never add together. Takes no action.", held, offer.Amount)}
+	} else {
+		p.Options = []string{fmt.Sprintf("Take the %d new Temporary Hit Points, replacing your %d. Pools never add together. Takes no action.", offer.Amount, held)}
+	}
 	p.Available, p.Reason = true, ""
 	return result, nil
 }

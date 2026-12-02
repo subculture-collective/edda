@@ -44,9 +44,6 @@ type SaveDamage struct {
 	DieSides   int
 	Conditions Conditions
 	Bless      string
-	// Indomitable is the Fighter's standing choice to reroll this save if it
-	// fails with a DC the player knows (indomitable.go).
-	Indomitable bool
 	// Survivor is the Monk's standing choice to reroll this save with
 	// Disciplined Survivor if it fails (monk_features.go).
 	Survivor bool
@@ -118,6 +115,11 @@ type SaveDamageReceipt struct {
 	HPAfter    int                `json:"hp_after"`
 	// Indomitable records a failed save the Fighter rerolled.
 	Indomitable *IndomitableReroll `json:"indomitable,omitempty"`
+	// Inspiration records a Bardic Inspiration die added to the failed save.
+	Inspiration *InspirationSpend `json:"bardic_inspiration,omitempty"`
+	// Waiting lists the choices of a failed save whose damage waits for the
+	// character (failed_save.go). Damage and HP are unchanged while it waits.
+	Waiting []string `json:"waiting,omitempty"`
 	// Survivor records a failed save the Monk rerolled with Focus.
 	Survivor *SurvivorReroll `json:"survivor,omitempty"`
 	// StrokeOfLuck records a failed save whose d20 the Rogue turned into 20.
@@ -168,16 +170,6 @@ func ResolveSaveDamage(sheet *CharacterSheet, effect SaveDamage, dice Dice) (*Sa
 		check := resolution.PlayerReceipt()
 		r.Check, success = &check, resolution.Success()
 		r.SourceIDs = append(r.SourceIDs, check.SourceIDs...)
-		// A known failure may be rerolled once; the new roll stands.
-		if !success && effect.Indomitable {
-			reroll, rerolled, err := rerollFailedSave(sheet, effect, conditions, dice)
-			if err != nil {
-				return nil, err
-			}
-			reroll.Original = *r.Check
-			r.Indomitable, r.Check, success = reroll, rerolled.receipt, rerolled.success
-			r.SourceIDs = append(r.SourceIDs, indomitableSource)
-		}
 		if !success && effect.Survivor {
 			reroll, rerolled, ok, err := rerollSurvivor(sheet, effect, conditions, dice)
 			if err != nil {
@@ -256,12 +248,23 @@ func (r *SaveDamageReceipt) Narrative(name string) string {
 			fmt.Fprintf(&b, " Bless added %d (1d4).", r.Check.Bless.Die)
 		}
 		b.WriteString(r.Indomitable.IndomitableNote(r.Check))
+		if i := r.Inspiration; i != nil {
+			fmt.Fprintf(&b, " Bardic Inspiration: the d%d rolls %d and is expended; the failed save (total %d) becomes %d.", i.Die, i.Roll, i.Original, i.Total)
+		}
 		if l := r.StrokeOfLuck; l != nil {
 			fmt.Fprintf(&b, " Stroke of Luck: the failed save (total %d) counts its d20 as 20, for a total of %d.", l.Original.Total, r.Check.Total)
 		}
 		if s := r.Survivor; s != nil {
 			fmt.Fprintf(&b, " Disciplined Survivor: the failed save (total %d) is rerolled; the new roll (total %d) stands. Focus Points %d to %d.", s.Original.Total, r.Check.Total, s.FocusBefore, s.FocusAfter)
 		}
+	}
+	if len(r.Waiting) > 0 {
+		labels := make([]string, len(r.Waiting))
+		for i, choice := range r.Waiting {
+			labels[i] = FailedSaveLabel(choice)
+		}
+		fmt.Fprintf(&b, " No damage yet: choose %s.", strings.Join(labels, ", or "))
+		return b.String()
 	}
 	b.WriteString(" " + r.SaveDamageNote())
 	b.WriteString(ResistanceNote(r.Resistance))

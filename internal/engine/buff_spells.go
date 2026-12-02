@@ -33,9 +33,31 @@ func saveTempHP(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, p
 	return err
 }
 
+// saveTempHPOffer saves the grant waiting for the character's keep-or-replace
+// choice; nil removes it. A newer grant replaces an older waiting one.
+func saveTempHPOffer(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, offer *srd521.TempHP) error {
+	sql := `UPDATE player_characters SET stats=stats-'` + srd521.TempHPOfferKey + `',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`
+	args := []any{actorID, campaignID}
+	if offer != nil {
+		encoded, err := json.Marshal(offer)
+		if err != nil {
+			return err
+		}
+		sql = `UPDATE player_characters SET stats=jsonb_set(stats,'{` + srd521.TempHPOfferKey + `}',$3::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`
+		args = append(args, encoded)
+	}
+	tag, err := tx.Exec(ctx, sql, args...)
+	if err == nil && tag.RowsAffected() != 1 {
+		err = ErrActionRefresh
+	}
+	return err
+}
+
 // grantTempHP gives a character Temporary Hit Points in the caller's
-// transaction. Pools never add together: it keeps the higher. It is not
-// healing, so it leaves HP, the 0 HP state and every healing trigger alone.
+// transaction. Pools never add together: a character that already has a pool
+// keeps it, and the grant waits as an offer for its keep-or-replace choice. It
+// is not healing, so it leaves HP, the 0 HP state and every healing trigger
+// alone.
 func grantTempHP(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, amount int, source string, now int) (srd521.TempHPReceipt, error) {
 	var stats []byte
 	if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, actorID, campaignID).Scan(&stats); err != nil {
@@ -45,7 +67,25 @@ func grantTempHP(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, 
 	if err != nil {
 		return srd521.TempHPReceipt{}, ErrActionRefresh
 	}
-	after, r, err := srd521.GrantTempHP(current, amount, source, now)
+	after, offer, r, err := srd521.GrantTempHP(current, amount, source, now)
+	if err != nil {
+		return r, ErrActionRefresh
+	}
+	return r, saveGrant(ctx, tx, campaignID, actorID, r, after, offer)
+}
+
+// refreshTempHP gives a character an automatic grant that keeps the higher
+// pool and asks no choice (srd521.RefreshTempHP), in the caller's transaction.
+func refreshTempHP(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, amount int, source string, now int) (srd521.TempHPReceipt, error) {
+	var stats []byte
+	if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, actorID, campaignID).Scan(&stats); err != nil {
+		return srd521.TempHPReceipt{}, err
+	}
+	current, err := srd521.DecodeTempHP(stats)
+	if err != nil {
+		return srd521.TempHPReceipt{}, ErrActionRefresh
+	}
+	after, r, err := srd521.RefreshTempHP(current, amount, source, now)
 	if err != nil {
 		return r, ErrActionRefresh
 	}
@@ -55,13 +95,21 @@ func grantTempHP(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, 
 	return r, err
 }
 
+// saveGrant saves a grant's new pool, or the offer that waits for a choice.
+func saveGrant(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, r srd521.TempHPReceipt, pool, offer *srd521.TempHP) error {
+	if r.Kept == srd521.KeptPending {
+		return saveTempHPOffer(ctx, tx, campaignID, actorID, offer)
+	}
+	return saveTempHP(ctx, tx, campaignID, actorID, pool)
+}
+
 // tempHPOutcome describes a grant for a receipt.
 func tempHPOutcome(r srd521.TempHPReceipt) string {
+	if r.Kept == srd521.KeptPending {
+		return fmt.Sprintf("already has %d Temporary Hit Points; pools never add together, so it chooses whether to keep them or take the %d new ones", r.Before, r.Granted)
+	}
 	if r.Kept == srd521.KeptOld {
 		return fmt.Sprintf("keeps its %d Temporary Hit Points, which are not fewer than the %d granted; pools never add together", r.Before, r.Granted)
-	}
-	if r.Before > 0 {
-		return fmt.Sprintf("has %d Temporary Hit Points, replacing its %d; pools never add together", r.After, r.Before)
 	}
 	return fmt.Sprintf("has %d Temporary Hit Points", r.After)
 }
@@ -80,6 +128,16 @@ func clearTempHPOnLongRest(ctx context.Context, tx pgx.Tx, campaignID, actorID u
 	pool, err := srd521.DecodeTempHP(stats)
 	if err != nil {
 		return 0, ErrActionRefresh
+	}
+	offer, err := srd521.DecodeTempHPOffer(stats)
+	if err != nil {
+		return 0, ErrActionRefresh
+	}
+	// A waiting offer ends with the pool: those points would end now too.
+	if offer != nil {
+		if err := saveTempHPOffer(ctx, tx, campaignID, actorID, nil); err != nil {
+			return 0, err
+		}
 	}
 	if pool == nil {
 		return 0, nil
@@ -237,7 +295,7 @@ func confirmTireless(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc do
 	if err != nil {
 		return nil, ErrActionRefresh
 	}
-	after, r, err := srd521.UseTireless(&envelope.Build, sheet, pool, now, dice)
+	after, offer, r, err := srd521.UseTireless(&envelope.Build, sheet, pool, now, dice)
 	if err != nil {
 		return nil, ErrActionRefresh
 	}
@@ -248,7 +306,35 @@ func confirmTireless(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc do
 	if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, features, pc.ID, campaignID); err != nil {
 		return nil, err
 	}
-	if r.TempHP.Kept == srd521.KeptNew {
+	if err := saveGrant(ctx, tx, campaignID, pc.ID, r.TempHP, after, offer); err != nil {
+		return nil, err
+	}
+	return r, nil
+}
+
+// confirmTempHPChoice settles the waiting grant: the character keeps its pool
+// or takes the offer, and the offer ends.
+func confirmTempHPChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, choice string) (*srd521.TempHPChoiceReceipt, error) {
+	var stats []byte
+	if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, pc.ID, campaignID).Scan(&stats); err != nil {
+		return nil, err
+	}
+	current, err := srd521.DecodeTempHP(stats)
+	if err != nil {
+		return nil, ErrActionRefresh
+	}
+	offer, err := srd521.DecodeTempHPOffer(stats)
+	if err != nil {
+		return nil, ErrActionRefresh
+	}
+	after, r, err := srd521.ChooseTempHP(current, offer, choice)
+	if err != nil {
+		return nil, ErrActionRefresh
+	}
+	if err := saveTempHPOffer(ctx, tx, campaignID, pc.ID, nil); err != nil {
+		return nil, err
+	}
+	if r.Kept == srd521.KeptNew {
 		if err := saveTempHP(ctx, tx, campaignID, pc.ID, after); err != nil {
 			return nil, err
 		}

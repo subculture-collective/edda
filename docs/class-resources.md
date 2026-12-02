@@ -114,20 +114,21 @@ roll stands even when it is worse. Edda plays it on the
 [declared saving throw](declared-saving-throw.md), the only saving throw whose
 outcome the player is told.
 
-- The player chooses before the roll, with the entry `<declaration id>:indomitable`:
-  "if this save fails, reroll it". The web client offers it as a second entry
-  under the declared saving throw. This is an Edda adaptation: the source lets
-  the player decide after seeing the failure.
-- It needs a known DC. With a hidden DC the preview refuses it, because the
-  outcome is unknown.
-- A success spends nothing. A save that fails without a roll (Unconscious,
-  Paralyzed or Stunned on a Strength or Dexterity save) spends nothing either:
-  a new roll could not change it.
+- The player chooses after seeing the failure, in the
+  [failed save window](failed-save-window.md): the damage waits until the
+  player picks Indomitable, another feature, or accepting the failure. The
+  old standing entry `<declaration id>:indomitable` is gone.
+- It needs a known DC. With a hidden DC no window opens, because the outcome
+  is unknown.
+- A success spends nothing and opens no window. A save that fails without a
+  roll (Unconscious, Paralyzed or Stunned on a Strength or Dexterity save)
+  opens none either: a new roll could not change it. With no use left the
+  damage applies at once.
 - The receipt keeps the original roll under `indomitable.original`; the check on
-  the receipt is the new roll with the level bonus. The spent use and the
-  consumed declaration save in the same transaction as the damage.
+  the receipt is the new roll with the level bonus. The spent use, the closed
+  window and the damage save in one transaction.
 - It never applies to an ability check, an attack roll or a death saving throw.
-- The TUI's `/saving-throw` takes no choice, so this is web only.
+- **TUI.** `/saving-throw indomitable` previews it while the window is open.
 
 ## Wizard and Sorcerer
 
@@ -169,7 +170,8 @@ shared attack facts. The Fighter level 13 fixture lists `studied-attacks`.
   Rest and the Long Rest entries. Rest receipts and previews list only what each
   rest recovers.
 - **TUI.** The Character tab lists each resource and capability and says where it
-  is played. The TUI has no rest, encounter or Indomitable command.
+  is played. The TUI has no rest or encounter command; `/saving-throw indomitable`
+  settles a waiting failed save.
 
 ## Verification
 

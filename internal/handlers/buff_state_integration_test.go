@@ -39,13 +39,33 @@ func TestIntegrationFalseLifeTemporaryHitPoints(t *testing.T) {
 	if s := e.sheetOf(e.mira); s.TemporaryHP != 10 || s.HP.Value != 80 || s.MaxHP.Value != 80 {
 		t.Fatalf("sheet: temp=%d hp=%d", s.TemporaryHP, s.HP.Value)
 	}
-	// The same 10 again keeps the pool; a level 2 slot's 15 replaces it. They
-	// never add together.
-	if again := e.cast("false-life", 1, e.mira); e.tempHP(e.mira) != "10" || !strings.Contains(again.Results[0].Outcome, "keeps its 10") {
-		t.Fatalf("equal grant: %+v", again)
+	// With a pool, a new grant waits: Mira chooses which pool to keep. A level
+	// 2 slot's 15 waits as an offer; a later 10 replaces the waiting offer.
+	offer := func() string {
+		return e.scalar(`SELECT COALESCE(stats#>>'{srd521_temp_hp_offer,amount}','0') FROM player_characters WHERE id=$1`, e.mira)
 	}
-	if up := e.cast("false-life", 2, e.mira); up.Total != 15 || e.tempHP(e.mira) != "15" || !strings.Contains(up.Results[0].Outcome, "replacing its 10") {
+	choose := func(entry string) srd521.TempHPChoiceReceipt {
+		return receiptAs[srd521.TempHPChoiceReceipt](t, e.confirm(e.request(game.ActionIntent{ActorID: e.mira, Kind: srd521.TempHPChoice, EntryID: entry})))
+	}
+	if p := e.prepare(game.ActionIntent{ActorID: e.mira, Kind: srd521.TempHPChoice, EntryID: srd521.TempHPKeep}); p.Available {
+		t.Fatal("a choice offered with nothing waiting")
+	}
+	if up := e.cast("false-life", 2, e.mira); up.Total != 15 || e.tempHP(e.mira) != "10" || offer() != "15" || !strings.Contains(up.Results[0].Outcome, "chooses whether to keep them or take the 15 new ones") {
 		t.Fatalf("slot 2: %+v temp=%s", up, e.tempHP(e.mira))
+	}
+	if s := e.sheetOf(e.mira); s.TemporaryHP != 10 || s.TemporaryHPOffer != 15 {
+		t.Fatalf("sheet offer: %d %d", s.TemporaryHP, s.TemporaryHPOffer)
+	}
+	if p := e.prepare(game.ActionIntent{ActorID: e.mira, Kind: srd521.TempHPChoice, EntryID: "add"}); p.Available {
+		t.Fatal("adding the pools offered")
+	}
+	// Keeping the lower pool is Mira's choice; nothing adds together.
+	if r := choose(srd521.TempHPKeep); r.Kept != srd521.KeptOld || r.Held != 10 || r.Offered != 15 || e.tempHP(e.mira) != "10" || offer() != "0" {
+		t.Fatalf("keep: %+v temp=%s offer=%s", r, e.tempHP(e.mira), offer())
+	}
+	e.cast("false-life", 2, e.mira)
+	if r := choose(srd521.TempHPReplace); r.Kept != srd521.KeptNew || r.After != 15 || e.tempHP(e.mira) != "15" || offer() != "0" {
+		t.Fatalf("replace: %+v temp=%s", r, e.tempHP(e.mira))
 	}
 
 	// In an encounter each 1-point hit takes the pool first; HP is untouched
@@ -220,20 +240,43 @@ func TestIntegrationTirelessTemporaryHitPoints(t *testing.T) {
 		t.Fatalf("Tireless: %+v temp=%d", r, temp())
 	}
 	f.replays(request, result)
-	// A smaller roll keeps the pool.
-	if r := receiptAs[srd521.TirelessReceipt](t, f.roll(f.request(f.previewIntent(tireless), uuid.Nil), 1)); r.TempHP.Kept != srd521.KeptOld || temp() != 7 || f.hp() != hp {
-		t.Fatalf("kept: %+v", r)
+	// A second use with a pool waits for the Ranger's choice: d8 1 + 3 = 4.
+	offer := func() int {
+		return f.number(`SELECT COALESCE((stats#>>'{srd521_temp_hp_offer,amount}')::int,0) FROM player_characters WHERE id=$1`, f.actor)
+	}
+	if r := receiptAs[srd521.TirelessReceipt](t, f.roll(f.request(f.previewIntent(tireless), uuid.Nil), 1)); r.TempHP.Kept != srd521.KeptPending || temp() != 7 || offer() != 4 || f.hp() != hp {
+		t.Fatalf("pending: %+v", r)
+	}
+	keep := game.ActionIntent{Kind: srd521.TempHPChoice, EntryID: srd521.TempHPKeep}
+	before = campaignSnapshot(t, f.campaign)
+	if p := f.previewIntent(keep); !p.Available || len(p.Costs) != 0 || !strings.Contains(p.Options[0], "Keep your 7") || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("choice preview: %+v", p)
+	}
+	choice := f.request(f.previewIntent(keep), uuid.Nil)
+	f.rollsBack(choice, nil, actionStages...)
+	choice, chosen := f.races(choice)
+	if r := receiptAs[srd521.TempHPChoiceReceipt](t, chosen); r.Kept != srd521.KeptOld || temp() != 7 || offer() != 0 {
+		t.Fatalf("keep: %+v", r)
+	}
+	f.replays(choice, chosen)
+	if p := f.previewIntent(keep); p.Available {
+		t.Fatal("a settled choice offered again")
+	}
+	// A waiting offer ends with a completed Long Rest too.
+	f.roll(f.request(f.previewIntent(tireless), uuid.Nil), 1)
+	if offer() != 4 {
+		t.Fatalf("second offer: %d", offer())
 	}
 	// A Short Rest and a stopped Long Rest keep the pool; a completed Long
 	// Rest ends it and restores every use.
 	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: srd521.ShortRest}), uuid.Nil))
 	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: srd521.LongRest, EntryID: "stopped-after-3"}), uuid.Nil))
-	if temp() != 7 || f.ledger().TirelessSpent != 2 {
+	if temp() != 7 || f.ledger().TirelessSpent != 3 {
 		t.Fatalf("after rests: temp=%d spent=%d", temp(), f.ledger().TirelessSpent)
 	}
 	f.exec(`UPDATE campaign_time SET day=day+1 WHERE campaign_id=$1`, f.campaign)
 	rest := f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: srd521.LongRest}), uuid.Nil))
-	if temp() != 0 || f.ledger().TirelessSpent != 0 || receiptAs[srd521.EffectReceipt](t, rest).TempHPRemoved != 7 || !strings.Contains(rest.Narrative, "7 Temporary Hit Points ended") {
+	if temp() != 0 || offer() != 0 || f.ledger().TirelessSpent != 0 || receiptAs[srd521.EffectReceipt](t, rest).TempHPRemoved != 7 || !strings.Contains(rest.Narrative, "7 Temporary Hit Points ended") {
 		t.Fatalf("Long Rest: temp=%d %s", temp(), rest.Narrative)
 	}
 	// A level 9 Ranger has no Tireless.

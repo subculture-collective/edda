@@ -201,6 +201,15 @@ func TestDivineStrike(t *testing.T) {
 	if err := ApplyDivineStrike(fourteen, crit, "necrotic", &zeroFaces{1, 2, 3, 4}); err != nil || len(crit.DivineStrike.Dice) != 4 || crit.DivineStrike.Damage != 10 {
 		t.Fatalf("%+v %v", crit.DivineStrike, err)
 	}
+	// Improved Blessed Strikes (#572): from level 14 a hit rolls 2d8 in place
+	// of the 1d8, never 1d8 + 2d8; level 13 still rolls one.
+	if DivineStrikeDice(13) != 1 || DivineStrikeDice(14) != 2 || DivineStrikeDice(20) != 2 || DivineStrikeDice(6) != 0 {
+		t.Fatal("dice by level")
+	}
+	improved := &AttackReceipt{Outcome: "hit", Damage: 5}
+	if err := ApplyDivineStrike(fourteen, improved, "radiant", &zeroFaces{3, 5, 7}); err != nil || len(improved.DivineStrike.Dice) != 2 || improved.DivineStrike.Damage != 8 || improved.Damage != 5 {
+		t.Fatalf("level 14 hit: %+v %v", improved.DivineStrike, err)
+	}
 	if ApplyDivineStrike(seven, &AttackReceipt{Outcome: "hit"}, "fire", &zeroFaces{1}) == nil {
 		t.Fatal("fire accepted")
 	}

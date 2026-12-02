@@ -32,7 +32,7 @@ func catalogueRecords(t *testing.T, name string) map[string]CharacterRecord {
 func TestStartingEquipmentMatchesCatalogue(t *testing.T) {
 	for class := range classStartingEquipment {
 		record, ok := catalogueRecords(t, "character-"+class+".json")["srd-5.2.1:character/choice/"+class+"/starting-equipment"]
-		if !ok || record.Select != 1 || len(record.Options) != 2 {
+		if !ok || record.Select != 1 || len(record.Options) != len(StartingEquipmentIDs(class)) {
 			t.Fatalf("%s: catalogue choice %+v", class, record)
 		}
 		for _, option := range record.Options {
@@ -48,7 +48,13 @@ func TestStartingEquipmentMatchesCatalogue(t *testing.T) {
 			}
 			want, got := map[string]int{}, map[string]int{"gp": pack.Gold}
 			for key, quantity := range option.Quantities {
-				want[path.Base(key)] = quantity
+				// The Fighter's catalogue names the armor by its short mechanic
+				// key; the inventory uses the equipment catalogue's slug.
+				id := path.Base(key)
+				if id == "studded-leather" {
+					id = "studded-leather-armor"
+				}
+				want[id] = quantity
 			}
 			for _, item := range pack.Items {
 				if item.ID == tool && tool != "" {
@@ -61,7 +67,7 @@ func TestStartingEquipmentMatchesCatalogue(t *testing.T) {
 			}
 		}
 	}
-	for _, bad := range [][2]string{{"barbarian", "c"}, {"barbarian", ""}, {"fighter", "a"}, {"bard", "a"}, {"monk", "a"}} {
+	for _, bad := range [][2]string{{"barbarian", "c"}, {"barbarian", ""}, {"fighter", "d"}, {"fighter", ""}, {"bard", "a"}, {"monk", "a"}} {
 		if _, ok := StartingEquipmentPackage(bad[0], bad[1]); ok {
 			t.Fatalf("offered %v", bad)
 		}
@@ -140,7 +146,7 @@ func creationFixtureVitals(class string, level int) creationVitals {
 
 func TestCreationChoiceFixtureOffersOnlyItsOwnOpenChoice(t *testing.T) {
 	cases := map[int]map[string][]string{
-		1: {"barbarian": {"a", "b"}, "druid": {"a", "b"}, "ranger": {"a", "b"}, "sorcerer": {"a", "b"}, "wizard": {"a", "b"}},
+		1: {"barbarian": {"a", "b"}, "druid": {"a", "b"}, "fighter": {"a", "b", "c"}, "ranger": {"a", "b"}, "sorcerer": {"a", "b"}, "wizard": {"a", "b"}},
 		3: {"barbarian": {"berserker"}, "bard": {"college-of-lore"}, "cleric": {"life-domain"}, "druid": {"circle-of-the-land"}, "monk": {"warrior-of-the-open-hand"}, "sorcerer": {"draconic-sorcery"}, "wizard": {"evoker"}},
 	}
 	for level, classes := range cases {
@@ -223,6 +229,34 @@ func TestCreationChoiceResolvesOnceAndGrantsAtOrBelowClassLevel(t *testing.T) {
 	if err != nil || len(after.CreationChoices) != 0 {
 		t.Fatalf("%v %+v", err, after)
 	}
+	// The Fighter takes exactly one of three packages: A and B are items and
+	// Gold Pieces, C is 155 Gold Pieces only (#730).
+	fighter := creationBuild("fighter")
+	fv := creationFixtureVitals("fighter", 1)
+	sheet, err = projectCreation(fighter, fv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		entry       string
+		gold, items int
+		has         string
+	}{{"a", 4, 5, "Javelin (8)"}, {"b", 11, 7, "Arrows (20)"}, {"c", 155, 0, "155 GP"}} {
+		r, err := ResolveCreationChoice(sheet, "fighter", 1, ChooseStartingEquipment, c.entry)
+		if err != nil || r.GoldPieces != c.gold || len(r.Items) != c.items || !strings.Contains(r.Reason, c.has) {
+			t.Fatalf("fighter %s: %v %+v", c.entry, err, r)
+		}
+	}
+	for _, bad := range []string{"d", "ab", ""} {
+		if _, err := ResolveCreationChoice(sheet, "fighter", 1, ChooseStartingEquipment, bad); err == nil {
+			t.Fatalf("fighter took %q", bad)
+		}
+	}
+	r, _ := ResolveCreationChoice(sheet, "fighter", 1, ChooseStartingEquipment, "c")
+	r.Apply(fighter.CreationChoices)
+	if after, err := projectCreation(fighter, fv); err != nil || len(after.CreationChoices) != 0 {
+		t.Fatalf("fighter after C: %v %+v", err, after)
+	}
 }
 
 func TestCreationChoiceFixtureRejectsUnsupportedBuilds(t *testing.T) {
@@ -245,6 +279,8 @@ func TestCreationChoiceFixtureRejectsUnsupportedBuilds(t *testing.T) {
 		"Evoker at level 2":         {"wizard", 3, func(b *Build, v *creationVitals) { b.CreationChoices.Subclass = "evoker"; v.level = 2 }},
 		"later equipment":           {"druid", 3, func(b *Build, _ *creationVitals) { b.CreationChoices.EquipmentPackage = "a" }},
 		"unknown saved package":     {"wizard", 1, func(b *Build, _ *creationVitals) { b.CreationChoices.EquipmentPackage = "c" }},
+		"unknown Fighter package":   {"fighter", 1, func(b *Build, _ *creationVitals) { b.CreationChoices.EquipmentPackage = "d" }},
+		"Fighter at level 3":        {"fighter", 3, func(*Build, *creationVitals) {}},
 		"cleric equipment":          {"cleric", 1, func(*Build, *creationVitals) {}},
 		"bard equipment":            {"bard", 1, func(*Build, *creationVitals) {}},
 		"unsupported class":         {"wizard", 1, func(b *Build, _ *creationVitals) { b.Class = "monk" }},
