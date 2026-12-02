@@ -159,6 +159,20 @@ func (t MartialTarget) ConstitutionSave() (int, error) {
 	return con.Save, nil
 }
 
+// CharismaSave is the target's trusted Charisma saving throw modifier from its
+// pinned stat block, which Hurl Through Hell needs. It is server-only.
+func (t MartialTarget) CharismaSave() (int, error) {
+	block, err := t.statBlock()
+	if err != nil || block == nil {
+		return 0, fmt.Errorf("its Charisma saving throw modifier is unknown")
+	}
+	cha, ok := block.Abilities["cha"]
+	if !ok {
+		return 0, fmt.Errorf("its Charisma saving throw modifier is unknown")
+	}
+	return cha.Save, nil
+}
+
 // ConditionImmunities are the target's stat block's.
 func (t MartialTarget) ConditionImmunities() []string {
 	if block, err := t.statBlock(); err == nil && block != nil {

@@ -67,6 +67,10 @@ func weaponOptionsReason(sheet *srd521.CharacterSheet, w srd521.Weapon, mastery 
 		return "Eldritch Smite needs the isolated Warlock of level 5 or higher that chose it."
 	case o.EldritchSmite && !pact:
 		return "Eldritch Smite works only with your bonded pact weapon."
+	case o.Hurl && !srd521.HasFeature(sheet, srd521.FeatureHurlThroughHell):
+		return "Hurl Through Hell needs the isolated Fiend Patron Warlock of level 14 or higher."
+	case o.HurlSlot && srd521.HurlRestoreReason(sheet) != "":
+		return srd521.HurlRestoreReason(sheet)
 	case o.Pact != "" && !pact:
 		return "Necrotic, Psychic or Radiant damage needs your bonded pact weapon."
 	case o.Pact != "" && o.Force:

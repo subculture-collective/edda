@@ -214,6 +214,10 @@ func warlockResources(level, charisma int, f *FeatureFixture, add func(string, s
 	if f.Subclass == FiendPatron && level >= DarkOnesOwnLuckLevel {
 		add(FeatureDarkOnesOwnLuck, "Dark One’s Own Luck (1d10)", darkOnesOwnLuckSource, max(1, charisma), &f.OwnLuckSpent, recoversNothing, recoversAll)
 	}
+	// Hurl Through Hell: one use, back on a Long Rest (or a Pact Magic slot).
+	if f.Subclass == FiendPatron && level >= HurlThroughHellLevel {
+		add(FeatureHurlThroughHell, "Hurl Through Hell (once per Long Rest; a Pact Magic slot restores it)", HurlThroughHellSource, 1, &f.HurlSpent, recoversNothing, recoversAll)
+	}
 }
 
 // arcanumSpent is the spent counter of the Mystic Arcanum spell of a level.
@@ -240,7 +244,7 @@ func arcanumLevels(level int) int {
 
 // warlockFieldsEmpty reports a fixture with no Warlock field set.
 func warlockFieldsEmpty(f *FeatureFixture) bool {
-	return f.PactSlotsSpent == 0 && f.Resilience == "" && f.OwnLuckSpent == 0 && f.MagicalCunningSpent == 0 && len(f.Invocations) == 0 && len(f.MysticArcanum) == 0 && f.ArcanumSixSpent == 0 && f.ArcanumSevenSpent == 0 && f.ArcanumEightSpent == 0 && f.ArcanumNineSpent == 0 && f.InvocationReplacedAt == 0 && f.CantripReplacedAt == 0 && f.SpellReplacedAt == 0 && f.PactWeapon == ""
+	return f.PactSlotsSpent == 0 && f.Resilience == "" && f.OwnLuckSpent == 0 && f.HurlSpent == 0 && f.MagicalCunningSpent == 0 && len(f.Invocations) == 0 && len(f.MysticArcanum) == 0 && f.ArcanumSixSpent == 0 && f.ArcanumSevenSpent == 0 && f.ArcanumEightSpent == 0 && f.ArcanumNineSpent == 0 && f.InvocationReplacedAt == 0 && f.CantripReplacedAt == 0 && f.SpellReplacedAt == 0 && f.PactWeapon == ""
 }
 
 // validateWarlockFeatures checks a Warlock's saved invocations and Mystic
@@ -334,7 +338,7 @@ func hasInvocation(b *Build, invocation string) bool {
 // fiendPatron is the Fiend Patron and its features at their Warlock levels.
 // The creation choice fixture chooses it at Warlock level 3 (subclasses), and
 // the class feature fixture saves it.
-var fiendPatron = Subclass{FiendPatron, "warlock", "Fiend Patron", []SubclassFeature{{FeatureDarkOnesBlessing, "Dark One’s Blessing (Temporary Hit Points when you reduce an enemy to 0 Hit Points)", 3}, {FeatureFiendSpells, "Fiend Spells", 3}, {FeatureDarkOnesOwnLuck, "Dark One’s Own Luck (add 1d10 to a failed saving throw you see)", DarkOnesOwnLuckLevel}, {FeatureFiendishResilience, "Fiendish Resilience", FiendishResilienceLevel}, {"hurl-through-hell", "Hurl Through Hell", 14}}, "/identity"}
+var fiendPatron = Subclass{FiendPatron, "warlock", "Fiend Patron", []SubclassFeature{{FeatureDarkOnesBlessing, "Dark One’s Blessing (Temporary Hit Points when you reduce an enemy to 0 Hit Points)", 3}, {FeatureFiendSpells, "Fiend Spells", 3}, {FeatureDarkOnesOwnLuck, "Dark One’s Own Luck (add 1d10 to a failed saving throw you see)", DarkOnesOwnLuckLevel}, {FeatureFiendishResilience, "Fiendish Resilience", FiendishResilienceLevel}, {FeatureHurlThroughHell, "Hurl Through Hell (once per turn on a hit: Charisma save or 8d10 Psychic damage, none to a Fiend, and Incapacitated and away until the end of your next turn)", HurlThroughHellLevel}}, "/identity"}
 
 // projectWarlockFeatures lists the Fiend Patron's features at the Warlock's
 // level and each chosen invocation as capability rows. Dark One's Blessing,
@@ -351,7 +355,7 @@ func projectWarlockFeatures(sheet *CharacterSheet, level int, f *FeatureFixture)
 			if feature.ID == FeatureFiendishResilience {
 				name = projectResilience(sheet, f)
 			}
-			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, name, fiendPatron.FeatureSourceID(feature.ID), feature.ID == FeatureDarkOnesBlessing || feature.ID == FeatureDarkOnesOwnLuck || feature.ID == FeatureFiendSpells || feature.ID == FeatureFiendishResilience})
+			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, name, fiendPatron.FeatureSourceID(feature.ID), feature.ID == FeatureDarkOnesBlessing || feature.ID == FeatureDarkOnesOwnLuck || feature.ID == FeatureFiendSpells || feature.ID == FeatureFiendishResilience || feature.ID == FeatureHurlThroughHell})
 		}
 	}
 	for _, invocation := range f.Invocations {

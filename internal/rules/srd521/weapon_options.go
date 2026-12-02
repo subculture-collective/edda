@@ -20,6 +20,7 @@ import (
 //	peerless                        Boon of Combat Prowess: a miss becomes a hit
 //	lifedrinker, lifedrinker-heal   Lifedrinker's extra damage, and a Hit Die to heal
 //	eldritch-smite, eldritch-smite-prone   Eldritch Smite's Force damage, and the Prone condition
+//	hurl-through-hell, hurl-through-hell-slot   Hurl Through Hell on a hit; -slot first restores its use with a Pact Magic slot
 //	cleave-<creature ID>        Cleave's second creature, if the attack hits
 //	horde-<creature ID>         Horde Breaker's second attack against another creature
 //	light                       the Light property's extra attack, a Bonus Action
@@ -45,6 +46,9 @@ type WeaponOptions struct {
 	// EldritchSmite expends a Pact Magic slot on this hit for Eldritch
 	// Smite's Force damage, and SmiteProne also knocks the target Prone.
 	EldritchSmite, SmiteProne bool
+	// Hurl uses Hurl Through Hell on a hit, and HurlSlot first expends a
+	// Pact Magic slot to restore its spent use.
+	Hurl, HurlSlot bool
 	// Overwhelming asks for the Boon of Irresistible Offense's extra damage
 	// when the attack roll's d20 is a 20.
 	Overwhelming bool
@@ -101,6 +105,8 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 			o.Lifedrinker, o.LifedrinkerHeal = true, part == "lifedrinker-heal"
 		case "eldritch-smite", "eldritch-smite-prone":
 			o.EldritchSmite, o.SmiteProne = true, part == "eldritch-smite-prone"
+		case "hurl-through-hell", "hurl-through-hell-slot":
+			o.Hurl, o.HurlSlot = true, part == "hurl-through-hell-slot"
 		case "pact-necrotic", "pact-psychic", "pact-radiant":
 			o.Pact = strings.TrimPrefix(part, "pact-")
 		case "cunning-" + strings.TrimPrefix(part, "cunning-"):

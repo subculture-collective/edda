@@ -144,3 +144,94 @@ func eldritchSmiteProne(target *game.MartialTarget, encounter *combat.Encounter,
 	attack.SourceIDs = append(attack.SourceIDs, "srd-5.2.1:content/rules-glossary/prone")
 	return fmt.Sprintf(" Eldritch Smite knocks %s Prone.", target.Name)
 }
+
+// hurlThroughHell resolves Hurl Through Hell after a hit that left the target
+// standing at hp: it spends the use (or a Pact Magic slot that restores it),
+// rolls the target's Charisma save and, on a failure, deals 8d10 Psychic
+// damage unless the target is a Fiend, gives it the Incapacitated condition
+// until the end of the Warlock's next turn and sends it away until then. It
+// returns the target's Hit Points and the note for the hit's text. Anything
+// that keeps it from applying spends nothing.
+func hurlThroughHell(ctx context.Context, tx pgx.Tx, campaignID, actionID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, target *game.MartialTarget, attack *srd521.AttackReceipt, encounter *combat.Encounter, restore bool, hp int, dice srd521.Dice) (int, string, error) {
+	foe := encounterActor(encounter, target.ID)
+	if foe == nil {
+		return hp, " Hurl Through Hell needs a creature in an encounter.", nil
+	}
+	if reason := srd521.HurlReason(sheet, attack, restore, encounter.Budget.HurlUsed); reason != "" {
+		return hp, " " + reason, nil
+	}
+	if hp <= 0 {
+		return hp, " Hurl Through Hell: the creature is down, so nothing is spent.", nil
+	}
+	modifier, err := target.CharismaSave()
+	if err != nil {
+		return hp, " Hurl Through Hell needs the creature's Charisma saving throw: " + err.Error() + ".", nil
+	}
+	kind := target.CreatureType()
+	if kind == "" {
+		return hp, " Hurl Through Hell needs the creature's type, which is not known, so nothing is spent.", nil
+	}
+	bless, err := rollBlessCast(ctx, tx, campaignID, target.ID, encounter)
+	if err != nil {
+		return 0, "", err
+	}
+	query := `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,hurl_spent}','1'),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND COALESCE((stats#>>'{srd521,features,hurl_spent}')::int,0)=0`
+	args := []any{pc.ID, campaignID}
+	if restore {
+		query = `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,pact_slots_spent}',to_jsonb(COALESCE((stats#>>'{srd521,features,pact_slots_spent}')::int,0)+1)),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND COALESCE((stats#>>'{srd521,features,hurl_spent}')::int,0)=1 AND COALESCE((stats#>>'{srd521,features,pact_slots_spent}')::int,0)<$3`
+		args = append(args, srd521.PactSlots(srd521.WarlockLevel(sheet)))
+	}
+	tag, err := tx.Exec(ctx, query, args...)
+	if err != nil {
+		return 0, "", err
+	}
+	if tag.RowsAffected() != 1 {
+		return 0, "", ErrActionRefresh
+	}
+	encounter.Budget.HurlUsed = true
+	r, err := srd521.ResolveHurl(sheet, modifier, foe.SaveConditions(), bless, kind == "fiend", dice)
+	if err != nil {
+		return 0, "", err
+	}
+	if restore {
+		r.RestoredWith(srd521.PactSlotLevel(srd521.WarlockLevel(sheet)))
+	}
+	attack.HurlThroughHell = r
+	attack.SourceIDs = append(attack.SourceIDs, r.SourceIDs...)
+	text := " Hurl Through Hell"
+	if restore {
+		text += fmt.Sprintf(" (a level %d Pact Magic slot restores its use)", r.SlotLevel)
+	}
+	text += fmt.Sprintf(": %s makes a Charisma saving throw against DC %d", target.Name, r.DC)
+	switch {
+	case r.Save.AutomaticFailure != "":
+		text += " and fails without a roll: " + r.Save.AutomaticFailure + "."
+	case r.Transported:
+		text += " and fails."
+	default:
+		return hp, text + " and succeeds; it stays where it is.", nil
+	}
+	if r.Psychic != nil {
+		if hp, r.Psychic.Taken, r.Psychic.Resistance, err = damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: "psychic", Amount: r.Psychic.Damage}, encounter); err != nil {
+			return 0, "", err
+		}
+		encounter.SetHP(target.ID, hp)
+		text += fmt.Sprintf(" It hurtles through the Lower Planes and takes %d (%s) Psychic damage; it takes %d.", r.Psychic.Damage, joinFaces(r.Psychic.Dice), r.Psychic.Taken)
+	} else {
+		text += " It hurtles through the Lower Planes; a Fiend takes no damage."
+	}
+	if hp <= 0 {
+		return hp, text, nil
+	}
+	instance := srd521.ConditionInstance{ID: "hurl-through-hell:" + actionID.String(), Condition: srd521.ConditionIncapacitated, Source: srd521.HurlThroughHellSource}
+	applied, err := ApplyConditionInstance(ctx, tx, campaignID, target.ID, encounter, instance, dice)
+	if err != nil {
+		return 0, "", err
+	}
+	r.Incapacitated = applied.Applied
+	encounter.Hurl(target.ID, pc.ID, instance)
+	if !r.Incapacitated {
+		return hp, text + " It is immune to the Incapacitated condition, but it is away until the end of your next turn, when it returns to the space it left.", nil
+	}
+	return hp, text + " It has the Incapacitated condition and is away until the end of your next turn, when it returns to the space it left.", nil
+}
