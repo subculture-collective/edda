@@ -24,6 +24,9 @@ type MartialTarget struct {
 	Tactic string
 	Bandit *srd521.BanditProfile
 	Beast  *srd521.BeastProfile
+	// Group is the declared encounter group: starting an encounter with one
+	// member brings in every legal member of its group.
+	Group string `json:",omitempty"`
 	// WisdomRevision fingerprints a Wisdom saving throw ruling, so a changed
 	// one needs a new preview. The ruling itself stays server-only.
 	WisdomRevision string `json:",omitempty"`
@@ -352,10 +355,12 @@ func readMartialTargets(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 		var tactic struct {
 			Tactic string `json:"tactic"`
+			Group  string `json:"encounter_group"`
 		}
 		if err := json.Unmarshal(facts, &tactic); err == nil && tactic.Tactic == "withdraw" {
 			target.Tactic = "withdraw"
 		}
+		target.Group = tactic.Group
 		result = append(result, target)
 	}
 	if err := targets.Err(); err != nil {

@@ -175,9 +175,11 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	if err != nil {
 		return nil, "", ErrActionRefresh
 	}
-	live := active && encounter.Status == "active"
-	if mastery != "" && !options.NoMastery {
-		if err := applyMastery(ctx, tx, campaignID, pc, sheet, weapon, mastery, attack, encounter, target, active, live, dice); err != nil {
+	// With several foes the encounter goes on after one drops.
+	live := active && encounter.Status == "active" && hp > 0
+	// Cleave is a choice: without a named second creature it does nothing.
+	if mastery != "" && !options.NoMastery && (mastery != srd521.MasteryCleave || options.Cleave != "") {
+		if err := applyMastery(ctx, tx, campaignID, pc, prepared, sheet, weapon, mastery, attack, encounter, target, active, live, options.Cleave, dice); err != nil {
 			return nil, "", err
 		}
 		text += " " + attack.Mastery.Effect
@@ -197,7 +199,7 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 // applyMastery applies the weapon's mastery property to the resolved attack.
 // active says the attack was made in an encounter; live that the encounter is
 // still running after its damage.
-func applyMastery(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, weapon srd521.Weapon, mastery string, attack *srd521.AttackReceipt, encounter *combat.Encounter, target *game.MartialTarget, active, live bool, dice srd521.Dice) error {
+func applyMastery(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, sheet *srd521.CharacterSheet, weapon srd521.Weapon, mastery string, attack *srd521.AttackReceipt, encounter *combat.Encounter, target *game.MartialTarget, active, live bool, cleave string, dice srd521.Dice) error {
 	if mastery == srd521.MasterySap {
 		srd521.ApplySap(attack, active)
 		if attack.Mastery.Applied && live {
@@ -207,7 +209,7 @@ func applyMastery(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 	}
 	m := srd521.NewMastery(mastery, attack)
 	hit := attack.Outcome != "miss"
-	name := map[string]string{srd521.MasteryGraze: "Graze", srd521.MasteryPush: "Push", srd521.MasterySlow: "Slow", srd521.MasteryTopple: "Topple", srd521.MasteryVex: "Vex"}[mastery]
+	name := map[string]string{srd521.MasteryCleave: "Cleave", srd521.MasteryGraze: "Graze", srd521.MasteryPush: "Push", srd521.MasterySlow: "Slow", srd521.MasteryTopple: "Topple", srd521.MasteryVex: "Vex"}[mastery]
 	switch {
 	case mastery == srd521.MasteryGraze:
 		amount := srd521.GrazeDamage(sheet, weapon)
@@ -231,6 +233,9 @@ func applyMastery(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 		m.Effect = name + " has no effect on a miss."
 	case !active:
 		m.Effect = name + " has no effect outside an encounter."
+	case mastery == srd521.MasteryCleave:
+		// The first creature dropping does not stop Cleave.
+		return applyCleave(ctx, tx, campaignID, pc, prepared, sheet, weapon, m, encounter, target, cleave, dice)
 	case !live:
 		m.Effect = name + " has no effect: the creature is down."
 	case mastery == srd521.MasteryPush:

@@ -266,6 +266,15 @@ func WeaponLabel(w Weapon) string {
 // modifier and any Magic Weapon bonus. facts must already hold the range and
 // Heavy Disadvantage the caller found.
 func ResolveWeaponAttack(sheet *CharacterSheet, w Weapon, armorClass int, facts IncomingAttack, dice Dice) (*AttackReceipt, error) {
+	if sheet == nil {
+		return nil, fmt.Errorf("supported sheet, target and dice required")
+	}
+	return resolveWeaponAttack(sheet, w, armorClass, facts, dice, sheet.Abilities[WeaponAbility(sheet, w)].Modifier.Value)
+}
+
+// resolveWeaponAttack rolls an attack with w whose damage adds damage before
+// any Magic Weapon bonus.
+func resolveWeaponAttack(sheet *CharacterSheet, w Weapon, armorClass int, facts IncomingAttack, dice Dice, damage int) (*AttackReceipt, error) {
 	if sheet == nil || sheet.RulesVersion != "srd-5.2.1" || armorClass < 1 || dice == nil {
 		return nil, fmt.Errorf("supported sheet, target and dice required")
 	}
@@ -276,7 +285,6 @@ func ResolveWeaponAttack(sheet *CharacterSheet, w Weapon, armorClass int, facts 
 	if err != nil {
 		return nil, err
 	}
-	damage := sheet.Abilities[WeaponAbility(sheet, w)].Modifier.Value
 	if facts.MagicWeapon > 0 {
 		bonus := MagicWeaponTerm(facts.MagicWeapon)
 		modifier, damage = derived(append(modifier.Derivation, bonus)...), damage+bonus.Value
