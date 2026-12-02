@@ -648,7 +648,7 @@ var cohortEncounterSpells = []string{srd521.SacredFlameSpell, srd521.MassHealing
 	srd521.AcidSplashSpell, srd521.AnimalFriendshipSpell, srd521.HuntersMarkSpell, srd521.ProduceFlameSpell, srd521.PoisonSpraySpell, srd521.EntangleSpell, srd521.SpikeGrowthSpell, srd521.BlightSpell, srd521.BlurSpell, srd521.BurningHandsSpell, srd521.ConeOfColdSpell, srd521.FireBoltSpell,
 	srd521.FireballSpell, srd521.IceStormSpell, srd521.InsectPlagueSpell, srd521.LesserRestoration, srd521.LightningBoltSpell,
 	srd521.MistyStepSpell, srd521.RayOfFrostSpell, srd521.ShockingGraspSpell, srd521.SleepSpell, srd521.SleetStormSpell,
-	srd521.DivineSmiteSpell, srd521.DivineFavorSpell, srd521.SearingSmiteSpell, srd521.ShiningSmiteSpell, srd521.CommandSpell, srd521.HeroismSpell, srd521.PhantasmalKillerSpell,
+	srd521.DivineSmiteSpell, srd521.DivineFavorSpell, srd521.SearingSmiteSpell, srd521.ShiningSmiteSpell, srd521.EnsnaringStrikeSpell, srd521.ShillelaghSpell, srd521.CommandSpell, srd521.HeroismSpell, srd521.PhantasmalKillerSpell,
 	srd521.BlindnessDeafnessSpell, srd521.ChainLightningSpell, srd521.CharmMonsterSpell, srd521.CharmPersonSpell, srd521.ChillTouchSpell,
 	srd521.ChromaticOrbSpell, srd521.CircleOfDeathSpell, srd521.ColorSpraySpell, srd521.AcidArrowSpell,
 	srd521.BlackTentaclesSpell, srd521.DisintegrateSpell, srd521.FingerOfDeathSpell, srd521.FreezingSphereSpell, srd521.HoldMonsterSpell, srd521.MagicMissileSpell,
@@ -662,6 +662,10 @@ var cohortEncounterSpells = []string{srd521.SacredFlameSpell, srd521.MassHealing
 // which each of its later turns reads.
 func smiteTargets(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, spell srd521.CohortSpell, lock bool) ([]CohortTarget, string, error) {
 	none := spell.Label + " needs a hit you made a moment ago with a melee weapon or an Unarmed Strike, before any other action."
+	trigger := srd521.SmiteTriggerKind
+	if spell.ID == srd521.EnsnaringStrikeSpell {
+		none, trigger = spell.Label+" needs a weapon attack that hit a moment ago, melee or ranged, before any other action.", srd521.EnsnaringTriggerKind
+	}
 	encounter, err := ReadEncounter(ctx, database, campaign.ID)
 	if err != nil {
 		return nil, "", err
@@ -670,7 +674,7 @@ func smiteTargets(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		return nil, none, nil
 	}
 	window := encounter.SmiteWindowOpen()
-	if window == nil || !srd521.SmiteTriggerKind(window.Kind) {
+	if window == nil || !trigger(window.Kind) {
 		return nil, none, nil
 	}
 	i := slices.IndexFunc(encounter.Actors, func(a combat.EncounterActor) bool { return !a.Player && !a.Ally && a.ID == window.TargetID && a.HP > 0 })
@@ -690,7 +694,21 @@ func smiteTargets(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 			return nil, "Searing Smite needs the creature's ruled Constitution saving throw, which it makes at the start of each of its turns.", nil
 		}
 	}
-	return []CohortTarget{{ID: actor.ID, Kind: "creature", Name: actor.Name, Distance: max(0, encounter.FoeDistance())}}, "", nil
+	target := CohortTarget{ID: actor.ID, Kind: "creature", Name: actor.Name, Distance: max(0, encounter.FoeDistance())}
+	if spell.ID == srd521.EnsnaringStrikeSpell {
+		facts, err := ReadCreatureFacts(ctx, database, campaign.ID, actor.ID, pc.ID, pc.CurrentLocationID, lock)
+		if err != nil {
+			return nil, "", err
+		}
+		if facts == nil || facts.Defense == nil || facts.Defense.Strength == nil {
+			return nil, "Ensnaring Strike needs the creature's ruled Strength saving throw.", nil
+		}
+		if _, err := CreatureSize(facts.Properties, encounter.Bandit, encounter.Beast); err != nil {
+			return nil, "Ensnaring Strike needs the creature's size: a Large or larger creature saves with Advantage.", nil
+		}
+		target.Defense = facts.Defense
+	}
+	return []CohortTarget{target}, "", nil
 }
 
 // applyCohortEncounter limits a cohort cast inside an active encounter: Sacred
@@ -735,8 +753,11 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 			return t.ID != pc.ID
 		case srd521.DivineFavorSpell, srd521.HeroismSpell:
 			return t.ID != pc.ID
-		case srd521.DivineSmiteSpell, srd521.SearingSmiteSpell, srd521.ShiningSmiteSpell:
+		case srd521.DivineSmiteSpell, srd521.SearingSmiteSpell, srd521.ShiningSmiteSpell, srd521.EnsnaringStrikeSpell:
 			return !other
+		// Shillelagh changes a Club or Quarterstaff the caster holds.
+		case srd521.ShillelaghSpell:
+			return t.Kind != "item"
 		case srd521.CureWoundsSpell:
 			touching := encounter.Space != nil && encounter.Space.DistanceFeet != nil && *encounter.Space.DistanceFeet <= 5
 			return t.ID != pc.ID && !(other && touching)
@@ -755,6 +776,8 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 var cohortRules = map[string]string{
 	srd521.DivineSmiteSpell:       "Bonus Action immediately after you hit a creature with a melee weapon or an Unarmed Strike: it takes 2d8 Radiant damage, 1d8 more if it is a Fiend or Undead, and 1d8 more for each slot level above 1. The hit must be one you just made on this turn, before anything else.",
 	srd521.SearingSmiteSpell:      "Bonus Action immediately after you hit a creature with a melee weapon or an Unarmed Strike, no Concentration, 1 minute: it takes 1d6 Fire damage, and 1d6 more for each slot level above 1. At the start of each of its turns it takes the same Fire damage, then makes a Constitution saving throw; a success ends the spell. Encounter only.",
+	srd521.EnsnaringStrikeSpell:   "Bonus Action immediately after you hit a creature with a weapon attack, melee or ranged, Concentration up to 1 minute: it makes a Strength saving throw, with Advantage if it is Large or larger. Failure: the Restrained condition until the spell ends, and 1d6 Piercing damage at the start of each of its turns, 1d6 more for each slot level above 1. Success: the vines shrivel away and the spell ends. The creature can use an action to make a Strength (Athletics) check against your spell save DC; a success ends the spell. Encounter only.",
+	srd521.ShillelaghSpell:        "Bonus Action, 1 minute, no Concentration: a Club or Quarterstaff you hold uses your spellcasting ability, not Strength, for its melee attack and damage rolls (the higher of the two), deals a d8 in place of its damage die (d10 from character level 5, d12 from 11, 2d6 from 17), and may deal Force damage. Casting it again ends it; so does letting go of the weapon.",
 	srd521.ShiningSmiteSpell:      "Bonus Action immediately after you hit a creature with a melee weapon or an Unarmed Strike, Concentration up to 1 minute: it takes 2d6 Radiant damage, and 1d6 more for each slot level above 2. While the spell lasts it sheds Bright Light in a 5-foot radius, attack rolls against it have Advantage, and it can't benefit from the Invisible condition. Encounter only.",
 	srd521.HeroismSpell:           "A willing creature you touch, Concentration up to 1 minute: it is immune to the Frightened condition and gains Temporary Hit Points equal to your spellcasting ability modifier at the start of each of its turns; they don't add to a pool it already has. Fixture restriction: yourself, in an encounter.",
 	srd521.PhantasmalKillerSpell:  "A creature you can see within 120 feet makes a Wisdom saving throw, Concentration up to 1 minute. Failure: 4d10 Psychic damage, and Disadvantage on ability checks and attack rolls for the duration; at the end of each of its turns it saves again, taking the damage again on a failure and ending the spell on a success. Success: half damage, and the spell ends. +1d10 for each slot level above 4. Encounter only.",

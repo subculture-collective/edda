@@ -180,5 +180,5 @@ func ResolveCleaveAttack(sheet *CharacterSheet, w Weapon, armorClass int, facts 
 	if sheet == nil {
 		return nil, fmt.Errorf("supported sheet, target and dice required")
 	}
-	return resolveWeaponAttack(sheet, w, armorClass, facts, dice, min(0, sheet.Abilities[WeaponAbility(sheet, w)].Modifier.Value))
+	return resolveWeaponAttack(sheet, w, armorClass, facts, dice, min(0, sheet.Abilities[attackAbility(sheet, w, facts)].Modifier.Value))
 }

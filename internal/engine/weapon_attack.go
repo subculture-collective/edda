@@ -70,6 +70,14 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		return nil, "", err
 	}
 	facts.MagicWeapon = prepared.MagicWeapon
+	// A live Shillelagh: its die in place of the weapon's, Force damage if
+	// chosen, and the spellcasting ability in place of Strength.
+	if prepared.Shillelagh {
+		weapon = srd521.ShillelaghAttack(weapon, pc.Level, options.Force)
+		facts.SpellAbility = srd521.ShillelaghAbility(sheet)
+	} else if options.Force {
+		return nil, "", ErrActionRefresh
+	}
 	resolve := srd521.ResolveWeaponAttack
 	if extra {
 		resolve = srd521.ResolveLightAttack
@@ -101,8 +109,11 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	finesseOrRanged := weapon.Has("finesse") || weapon.Ranged()
 	if active && finesseOrRanged {
 		forgo := 0
-		if options.Cunning != "" && srd521.CunningStrikeReason(sheet, options.Cunning) == "" {
-			forgo = srd521.CunningStrikeCost
+		if len(options.Cunning) > 0 {
+			if srd521.CunningStrikeReason(sheet, options.Cunning, prepared.PoisonersKit) != "" {
+				return nil, "", ErrActionRefresh
+			}
+			forgo = srd521.CunningStrikeDice(options.Cunning)
 		}
 		applied, err := srd521.ApplySneakAttackForgoing(sheet, attack, srd521.SneakAttackFacts{FinesseOrRanged: true, Creature: true, AllyWithinFive: encounter.AllyNear(target.ID), UsedThisTurn: encounter.Budget.SneakAttackUsed}, forgo, dice)
 		if err != nil {
@@ -166,6 +177,11 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	if own && strike == srd521.StrikeMeleeWeapon && srd521.SmiteHit(attack.Outcome) && srd521.HasFeature(sheet, srd521.FeaturePaladinSpellcasting) {
 		encounter.OpenSmite(target.ID, srd521.StrikeMeleeWeapon)
 	}
+	// A Ranger that casts may cast Ensnaring Strike right after a weapon hit,
+	// melee or ranged, on its own turn.
+	if own && srd521.SmiteHit(attack.Outcome) && srd521.CohortClass(sheet) == "ranger" {
+		encounter.OpenSmite(target.ID, strike)
+	}
 	text := fmt.Sprintf("%s attack against %s: %s (total %d), %d %s damage.", weapon.Name, target.Name, attack.Outcome, attack.Total, attack.Damage, attack.DamageType) + markNote
 	switch {
 	case options.Nick:
@@ -204,8 +220,8 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		}
 		text += " " + attack.Mastery.Effect
 	}
-	if options.Cunning != "" {
-		c, err := applyCunningStrike(ctx, tx, campaignID, sheet, attack, options.Cunning, encounter, target, live, dice)
+	if len(options.Cunning) > 0 {
+		c, err := applyCunningStrike(ctx, tx, campaignID, pc, sheet, attack, options.Cunning, encounter, target, live, request.ActionID.String(), dice)
 		if err != nil {
 			return nil, "", err
 		}
@@ -320,10 +336,10 @@ func applyMastery(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 	return nil
 }
 
-// applyCunningStrike resolves the chosen Cunning Strike effect after the
-// attack's damage. It happens only when Sneak Attack dealt damage.
-func applyCunningStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, sheet *srd521.CharacterSheet, attack *srd521.AttackReceipt, effect string, encounter *combat.Encounter, target *game.MartialTarget, live bool, dice srd521.Dice) (*srd521.CunningStrikeReceipt, error) {
-	c := srd521.NewCunningStrike(sheet, effect)
+// applyCunningStrike resolves the chosen Cunning Strike effects, in order,
+// after the attack's damage. They happen only when Sneak Attack dealt damage.
+func applyCunningStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, attack *srd521.AttackReceipt, effects []string, encounter *combat.Encounter, target *game.MartialTarget, live bool, actionID string, dice srd521.Dice) (*srd521.CunningStrikeReceipt, error) {
+	c := srd521.NewCunningStrike(sheet, effects)
 	if attack.SneakAttack == nil {
 		c.Forgone, c.DC = 0, 0
 		c.Note = "Cunning Strike: no Sneak Attack damage, so no effect and no die forgone."
@@ -337,52 +353,150 @@ func applyCunningStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, sh
 	if foe == nil {
 		return nil, ErrActionRefresh
 	}
-	switch effect {
-	case srd521.CunningTrip:
-		size, err := target.TargetSize()
-		saves, saveErr := target.PhysicalSaves()
-		switch {
-		case err != nil:
-			c.Note = "Cunning Strike (Trip) needs the creature's size: " + err.Error()
-		case !slices.Contains([]string{"tiny", "small", "medium", "large"}, size):
-			c.Note = "Cunning Strike (Trip) works only on a Large or smaller creature."
-		case saveErr != nil:
-			c.Note = "Cunning Strike (Trip) needs the creature's Dexterity saving throw: " + saveErr.Error() + "."
-		case slices.ContainsFunc(target.ConditionImmunities(), func(n string) bool { return strings.EqualFold(n, "prone") }):
-			c.Note = "Cunning Strike (Trip) has no effect: the creature can't be knocked Prone."
-		case foe.Prone:
-			c.Note = "Cunning Strike (Trip) has no effect: the creature is already Prone."
-		default:
-			bless, err := rollBlessCast(ctx, tx, campaignID, target.ID, encounter)
-			if err != nil {
-				return nil, err
-			}
-			if c.Save, err = srd521.ResolveTargetSaveOf("dexterity", saves["dexterity"], foe.Conditions, bless, c.DC, dice); err != nil {
-				return nil, err
-			}
-			if c.Save.Outcome == "failure" {
-				c.Applied, foe.Prone = true, true
-				c.SourceIDs = append(c.SourceIDs, "srd-5.2.1:content/rules-glossary/prone")
-				c.Note = fmt.Sprintf("Cunning Strike (Trip): %s failed its Dexterity saving throw (DC %d) and has the Prone condition.", target.Name, c.DC)
-			} else {
-				c.Note = fmt.Sprintf("Cunning Strike (Trip): %s succeeded on its Dexterity saving throw (DC %d).", target.Name, c.DC)
-			}
+	var notes []string
+	for _, effect := range effects {
+		e := srd521.CunningEffect{Effect: effect}
+		if err := cunningEffect(ctx, tx, campaignID, pc, c, &e, encounter, foe, target, actionID, dice); err != nil {
+			return nil, err
 		}
-	case srd521.CunningWithdraw:
+		c.Effects = append(c.Effects, e)
+		c.Applied = c.Applied || e.Applied
+		notes = append(notes, e.Note)
+	}
+	first := c.Effects[0]
+	c.Save, c.MovedFeet, c.Note = first.Save, first.MovedFeet, strings.Join(notes, " ")
+	return c, nil
+}
+
+// cunningTargetSave reads the creature's trusted saving throw modifier for
+// ability, or says why it is unknown.
+func cunningTargetSave(target *game.MartialTarget, ability string) (int, error) {
+	if ability == "constitution" {
+		return target.ConstitutionSave()
+	}
+	saves, err := target.PhysicalSaves()
+	if err != nil {
+		return 0, err
+	}
+	return saves[ability], nil
+}
+
+// cunningEffect resolves one effect on the creature the hit struck.
+func cunningEffect(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, c *srd521.CunningStrikeReceipt, e *srd521.CunningEffect, encounter *combat.Encounter, foe *combat.EncounterActor, target *game.MartialTarget, actionID string, dice srd521.Dice) error {
+	label := "Cunning Strike (" + srd521.CunningLabel(e.Effect) + ")"
+	if e.Effect == srd521.CunningWithdraw {
 		// Move as far as half the Speed and the declared path allow.
 		for feet := encounter.HalfSpeedFeet(); feet >= 5; feet -= 5 {
-			if encounter.FreeMove(combat.EncounterRetreat, feet, "Cunning Strike (Withdraw)") == nil {
-				c.Applied, c.MovedFeet = true, feet
+			if encounter.FreeMove(combat.EncounterRetreat, feet, label) == nil {
+				e.Applied, e.MovedFeet = true, feet
 				break
 			}
 		}
-		if c.Applied {
-			c.Note = fmt.Sprintf("Cunning Strike (Withdraw): you move %d feet away without provoking Opportunity Attacks; the distance is now %d feet.", c.MovedFeet, *encounter.Space.DistanceFeet)
+		if e.Applied {
+			e.Note = fmt.Sprintf("%s: you move %d feet away without provoking Opportunity Attacks; the distance is now %d feet.", label, e.MovedFeet, *encounter.Space.DistanceFeet)
 		} else {
-			c.Note = "Cunning Strike (Withdraw): you can't move away now."
+			e.Note = label + ": you can't move away now."
+		}
+		return nil
+	}
+	ability := srd521.CunningSave(e.Effect)
+	if ability == "" {
+		return ErrActionRefresh
+	}
+	// The condition a failed save would give, which an immune creature can't have.
+	condition := map[string]string{srd521.CunningTrip: "prone", srd521.CunningPoison: "poisoned", srd521.CunningKnockOut: "unconscious", srd521.CunningObscure: "blinded"}[e.Effect]
+	switch {
+	case e.Effect == srd521.CunningTrip:
+		size, err := target.TargetSize()
+		switch {
+		case err != nil:
+			e.Note = label + " needs the creature's size: " + err.Error()
+			return nil
+		case !slices.Contains([]string{"tiny", "small", "medium", "large"}, size):
+			e.Note = label + " works only on a Large or smaller creature."
+			return nil
+		case foe.Prone:
+			e.Note = label + " has no effect: the creature is already Prone."
+			return nil
 		}
 	}
-	return c, nil
+	modifier, err := cunningTargetSave(target, ability)
+	switch {
+	case err != nil:
+		e.Note = fmt.Sprintf("%s needs the creature's %s saving throw: %s.", label, ability, strings.TrimSuffix(err.Error(), "."))
+		return nil
+	case condition != "" && slices.ContainsFunc(target.ConditionImmunities(), func(n string) bool { return strings.EqualFold(n, condition) }):
+		e.Note = fmt.Sprintf("%s has no effect: the creature can't have the %s condition.", label, condition)
+		return nil
+	}
+	bless, err := rollBlessCast(ctx, tx, campaignID, target.ID, encounter)
+	if err != nil {
+		return err
+	}
+	if e.Save, err = srd521.ResolveTargetSaveOf(ability, modifier, foe.Conditions, bless, c.DC, dice); err != nil {
+		return err
+	}
+	if e.Save.Outcome != "failure" {
+		e.Note = fmt.Sprintf("%s: %s succeeded on its %s saving throw (DC %d).", label, target.Name, ability, c.DC)
+		return nil
+	}
+	fail := fmt.Sprintf("%s: %s failed its %s saving throw (DC %d)", label, target.Name, ability, c.DC)
+	id := actionID + ":" + e.Effect
+	switch e.Effect {
+	case srd521.CunningTrip:
+		e.Applied, foe.Prone = true, true
+		e.Note = fail + " and has the Prone condition."
+	case srd521.CunningDaze:
+		encounter.AddTurnEffect(combat.TurnEffect{ID: id, Kind: combat.TurnEffectDaze, Spell: label, CasterID: pc.ID, TargetID: target.ID, At: combat.TurnStart}, 1)
+		e.Applied = true
+		e.Note = fail + ": on its next turn it can do only one of moving, taking an action or taking a Bonus Action."
+	case srd521.CunningObscure:
+		instance := srd521.ConditionInstance{ID: "cunning-obscure:" + actionID, Condition: srd521.ConditionBlinded, Source: srd521.CunningObscureSource}
+		applied, err := ApplyConditionInstance(ctx, tx, campaignID, target.ID, encounter, instance, dice)
+		if err != nil {
+			return err
+		}
+		if !applied.Applied {
+			e.Note = label + " has no effect: the creature can't have the blinded condition."
+			return nil
+		}
+		encounter.AddTimed(combat.TimedCondition{HolderID: target.ID, InstanceID: instance.ID, Source: instance.Source, EndsOn: target.ID})
+		e.Applied = true
+		e.Note = fail + " and has the Blinded condition until the end of its next turn."
+	case srd521.CunningPoison, srd521.CunningKnockOut:
+		source, kind, name := srd521.CunningPoisonSource, combat.TurnEffectPoison, srd521.ConditionPoisoned
+		if e.Effect == srd521.CunningKnockOut {
+			source, kind, name = srd521.CunningKnockOutSource, combat.TurnEffectKnockOut, srd521.ConditionUnconscious
+		}
+		instance := srd521.ConditionInstance{ID: "cunning-" + e.Effect + ":" + actionID, Condition: name, Source: source}
+		// An Unconscious creature is Prone, and stays so when the condition ends.
+		wasProne := foe.Prone
+		if e.Effect == srd521.CunningKnockOut {
+			foe.Prone = true
+		}
+		applied, err := ApplyConditionInstance(ctx, tx, campaignID, target.ID, encounter, instance, dice)
+		if err != nil {
+			return err
+		}
+		if !applied.Applied {
+			foe.Prone = wasProne
+			e.Note = fmt.Sprintf("%s has no effect: the creature can't have the %s condition.", label, name)
+			return nil
+		}
+		// The instance and its end-of-turn save live 1 minute, which is 10 rounds.
+		encounter.StartAffliction(combat.Affliction{CastID: id, Spell: label, CasterID: pc.ID, TargetID: target.ID, InstanceID: instance.ID, Source: instance.Source}, srd521.CunningStrikeSeconds/6)
+		encounter.AddTurnEffect(combat.TurnEffect{ID: id, Kind: kind, Spell: label, CasterID: pc.ID, TargetID: target.ID, At: combat.TurnEnd, Ability: ability, DC: c.DC, Amount: modifier, Choice: instance.ID}, srd521.CunningStrikeSeconds/6)
+		e.Applied = true
+		e.Note = fail + " and has the " + name + " condition for 1 minute"
+		if e.Effect == srd521.CunningKnockOut {
+			e.Note += " or until it takes damage"
+		}
+		e.Note += ", saving again at the end of each of its turns."
+	}
+	if e.Applied && condition != "" {
+		c.SourceIDs = append(c.SourceIDs, "srd-5.2.1:content/rules-glossary/"+condition)
+	}
+	return nil
 }
 
 // partTaken is what a separate damage part dealt, or 0.

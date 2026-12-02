@@ -777,8 +777,41 @@ it('offers every equipped weapon with Divine Strike and Cunning Strike choices',
   const values = Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value);
   expect(values).toEqual(expect.arrayContaining(['martial-attack:mace', 'martial-attack:mace+divine-radiant', 'martial-attack:mace+divine-necrotic', 'martial-attack:mace+cunning-trip', 'martial-attack:mace+cunning-withdraw']));
   expect(values.some(value => value.includes('rope') || value.includes('no-mastery'))).toBe(false);
+  // Poison is a Cunning Strike effect; Daze and its kin need Devious Strikes
+  // and a second effect Improved Cunning Strike.
+  expect(values).toContain('martial-attack:mace+cunning-poison');
+  expect(values.some(value => value.includes('cunning-daze') || value.includes('cunning-trip+'))).toBe(false);
   vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'martial-attack', entry_id: 'mace+divine-radiant' } });
   await userEvent.selectOptions(screen.getByLabelText('Character action'), 'martial-attack:mace+divine-radiant');
   await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
   expect(previewCharacterAction).toHaveBeenLastCalledWith('c', { actor_id: 'hero', kind: 'martial-attack', entry_id: 'mace+divine-radiant' });
+});
+
+// Improved Cunning Strike offers pairs, Devious Strikes the three more effects,
+// and a Ranger that can cast Shillelagh the Force choice on a Club.
+it('offers Cunning Strike pairs, Devious Strikes effects and Shillelagh Force', async () => {
+  const rogue = {
+    ...sheet, scope: 'rogue-14-features-isolated-fixture',
+    capabilities: ['cunning-strike', 'improved-cunning-strike', 'devious-strikes'].map(id => ({ id, label: id, source_id: 's', playable: true })),
+  } as unknown as CharacterSheetProjection;
+  vi.mocked(getCampaignCharacterInventory).mockResolvedValueOnce([
+    { id: 'rapier', campaign_id: 'c', name: 'Rapier', description: '', rarity: 'common', item_type: 'weapon', properties: { srd521_id: 'rapier' }, equipped: true, quantity: 1 },
+  ]);
+  const { unmount } = render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="c" actorId="hero" sheet={rogue} /></QueryClientProvider>);
+  await screen.findByRole('option', { name: 'Rapier' });
+  const values = Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value);
+  expect(values).toEqual(expect.arrayContaining(['martial-attack:rapier+cunning-knock-out', 'martial-attack:rapier+cunning-daze+cunning-obscure', 'martial-attack:rapier+cunning-trip+cunning-poison']));
+  expect(values.filter(value => value.split('+').length > 2 && value.startsWith('martial-attack:rapier')).length).toBe(15);
+  unmount();
+
+  const ranger = { ...sheet, scope: 'ranger-13-spell-cohort-isolated-fixture', capabilities: [], spellcasting: { ability: 'wisdom', modifier: { value: 3, derivation: [] }, spells: [{ id: 'shillelagh', label: 'Shillelagh', known: true, prepared: true, components: [], components_available: true, slot_levels: [], source_id: 's' }] } } as unknown as CharacterSheetProjection;
+  vi.mocked(getCampaignCharacterInventory).mockResolvedValueOnce([
+    { id: 'club', campaign_id: 'c', name: 'Club', description: '', rarity: 'common', item_type: 'weapon', properties: { srd521_id: 'club' }, equipped: true, quantity: 1 },
+    { id: 'mace', campaign_id: 'c', name: 'Mace', description: '', rarity: 'common', item_type: 'weapon', properties: { srd521_id: 'mace' }, equipped: true, quantity: 1 },
+  ]);
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="c" actorId="hero" sheet={ranger} /></QueryClientProvider>);
+  await screen.findByRole('option', { name: 'Club' });
+  const options = Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value);
+  expect(options).toContain('martial-attack:club+shillelagh-force');
+  expect(options).not.toContain('martial-attack:mace+shillelagh-force');
 });

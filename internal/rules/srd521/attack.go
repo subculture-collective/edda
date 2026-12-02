@@ -89,6 +89,9 @@ type IncomingAttack struct {
 	AttackerBless string
 	// MagicWeapon is a live Magic Weapon's bonus on the attacking weapon.
 	MagicWeapon int
+	// SpellAbility is the ability a live Shillelagh has the attack and damage
+	// rolls use in place of Strength, or "".
+	SpellAbility string
 	// Sundering is a Sundering Blow's bonus to this attack roll by another
 	// creature against the Barbarian's target.
 	Sundering int

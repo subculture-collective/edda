@@ -2,7 +2,9 @@ package srd521
 
 import (
 	"os"
+	"reflect"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -154,15 +156,16 @@ func TestParseWeaponEntry(t *testing.T) {
 		"id":                                 {},
 		"id+no-mastery":                      {NoMastery: true},
 		"id+divine-necrotic":                 {Divine: "necrotic"},
-		"id+cunning-trip+no-mastery":         {Cunning: "trip", NoMastery: true},
-		"id+divine-radiant+cunning-withdraw": {Divine: "radiant", Cunning: "withdraw"},
+		"id+cunning-trip+no-mastery":         {Cunning: []string{"trip"}, NoMastery: true},
+		"id+divine-radiant+cunning-withdraw": {Divine: "radiant", Cunning: []string{"withdraw"}},
+		"id+shillelagh-force":                {Force: true},
 	} {
 		id, got, ok := ParseWeaponEntry(entry)
-		if !ok || id != "id" || got != want {
+		if !ok || id != "id" || !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: %q %+v %t", entry, id, got, ok)
 		}
 	}
-	for _, entry := range []string{"", "+no-mastery", "id+divine-fire", "id+cunning-poison", "id+no-mastery+no-mastery", "id+divine-radiant+divine-necrotic", "id+"} {
+	for _, entry := range []string{"", "+no-mastery", "id+divine-fire", "id+cunning-stun", "id+shillelagh-force+shillelagh-force", "id+no-mastery+no-mastery", "id+divine-radiant+divine-necrotic", "id+"} {
 		if _, _, ok := ParseWeaponEntry(entry); ok {
 			t.Errorf("%q accepted", entry)
 		}
@@ -217,8 +220,48 @@ func TestDivineStrike(t *testing.T) {
 
 func TestCunningStrike(t *testing.T) {
 	five := rogueBuild(t, 5).sheet() // Dexterity +3, PB 3
-	if CunningStrikeReason(five, CunningTrip) != "" || CunningStrikeReason(five, CunningWithdraw) != "" || CunningStrikeReason(five, "poison") == "" || CunningStrikeReason(rogueBuild(t, 4).sheet(), CunningTrip) == "" || CunningStrikeDC(five) != 14 {
+	one := func(effect string) []string { return []string{effect} }
+	if CunningStrikeReason(five, one(CunningTrip), false) != "" || CunningStrikeReason(five, one(CunningWithdraw), false) != "" || CunningStrikeReason(five, one(CunningPoison), true) != "" || CunningStrikeReason(rogueBuild(t, 4).sheet(), one(CunningTrip), false) == "" || CunningStrikeDC(five) != 14 {
 		t.Fatal("reasons")
+	}
+	// Poison needs the kit on the Rogue's person; the Devious Strikes effects
+	// need level 14 and a name outside the list is no effect.
+	if r := CunningStrikeReason(five, one(CunningPoison), false); !strings.Contains(r, "Poisoner's Kit") {
+		t.Fatalf("no kit: %q", r)
+	}
+	if r := CunningStrikeReason(rogueBuild(t, 13).sheet(), one(CunningDaze), false); !strings.Contains(r, "Devious Strikes") {
+		t.Fatalf("daze at 13: %q", r)
+	}
+	if CunningStrikeReason(five, one("stun"), false) == "" || CunningStrikeReason(five, nil, false) == "" {
+		t.Fatal("unknown or empty effect accepted")
+	}
+	// One effect before Improved Cunning Strike (level 11), two after, each
+	// once.
+	if r := CunningStrikeReason(rogueBuild(t, 10).sheet(), []string{CunningTrip, CunningWithdraw}, false); !strings.Contains(r, "Improved Cunning Strike") {
+		t.Fatalf("two at 10: %q", r)
+	}
+	eleven := rogueBuild(t, 11).sheet() // 6d6
+	if CunningStrikeReason(eleven, []string{CunningTrip, CunningPoison}, true) != "" || CunningStrikeReason(eleven, []string{CunningTrip, CunningTrip}, true) == "" || CunningStrikeReason(eleven, []string{CunningTrip, CunningWithdraw, CunningPoison}, true) == "" {
+		t.Fatal("two effects")
+	}
+	// The costs are paid from the Sneak Attack dice, which must not run out:
+	// 7d6 at level 13 and 14 pay Knock Out (6d6) and keep 1d6, but not Knock
+	// Out with a second effect; 5d6 at level 9 can't pay 6d6.
+	fourteen := rogueBuild(t, 14).sheet() // 7d6
+	if CunningStrikeReason(fourteen, one(CunningKnockOut), false) != "" || CunningStrikeReason(fourteen, []string{CunningKnockOut, CunningTrip}, false) == "" || CunningStrikeReason(fourteen, []string{CunningDaze, CunningObscure}, false) != "" {
+		t.Fatal("affordability")
+	}
+	for effect, want := range map[string]int{CunningTrip: 1, CunningWithdraw: 1, CunningPoison: 1, CunningDaze: 2, CunningObscure: 3, CunningKnockOut: 6, "stun": 0} {
+		if CunningCost(effect) != want {
+			t.Errorf("%s costs %d", effect, CunningCost(effect))
+		}
+	}
+	if CunningStrikeDice([]string{CunningDaze, CunningObscure}) != 5 {
+		t.Fatal("combined cost")
+	}
+	c := NewCunningStrike(fourteen, []string{CunningDaze, CunningObscure})
+	if c.Forgone != 5 || c.DC != 8+3+5 || c.Effect != "daze+obscure" || !slices.Contains(c.SourceIDs, deviousStrikesSource) || !slices.Contains(c.SourceIDs, improvedStrikeSource) {
+		t.Fatalf("receipt %+v", c)
 	}
 	// Forgoing one die: 3d6 becomes 2d6.
 	r := &AttackReceipt{Outcome: "hit", Advantage: []string{"Steady Aim"}}
@@ -226,8 +269,31 @@ func TestCunningStrike(t *testing.T) {
 	if err != nil || !applied || len(r.SneakAttack.Dice) != 2 || r.Damage != 7 {
 		t.Fatalf("%+v %v", r, err)
 	}
+	// Daze with 7d6 leaves 5d6; Knock Out leaves 1d6.
+	r = &AttackReceipt{Outcome: "hit", Advantage: []string{"Steady Aim"}}
+	if applied, err := ApplySneakAttackForgoing(fourteen, r, SneakAttackFacts{FinesseOrRanged: true, Creature: true}, CunningCost(CunningDaze), &zeroFaces{1, 1, 1, 1, 1}); err != nil || !applied || len(r.SneakAttack.Dice) != 5 {
+		t.Fatalf("daze dice: %+v %v", r.SneakAttack, err)
+	}
+	r = &AttackReceipt{Outcome: "hit", Advantage: []string{"Steady Aim"}}
+	if applied, err := ApplySneakAttackForgoing(fourteen, r, SneakAttackFacts{FinesseOrRanged: true, Creature: true}, CunningCost(CunningKnockOut), &zeroFaces{1}); err != nil || !applied || len(r.SneakAttack.Dice) != 1 {
+		t.Fatalf("knock out dice: %+v %v", r.SneakAttack, err)
+	}
 	if applied, _ := ApplySneakAttackForgoing(rogueBuild(t, 1).sheet(), &AttackReceipt{Outcome: "hit", Advantage: []string{"x"}}, SneakAttackFacts{FinesseOrRanged: true, Creature: true}, 1, &zeroFaces{}); applied {
 		t.Fatal("forgoing the only die applied")
+	}
+	// The weapon entry takes one effect, or two that differ.
+	for entry, want := range map[string][]string{
+		"x+cunning-trip":                     {"trip"},
+		"x+cunning-knock-out+cunning-poison": {"knock-out", "poison"},
+	} {
+		if item, o, ok := ParseWeaponEntry(entry); !ok || item != "x" || !slices.Equal(o.Cunning, want) {
+			t.Errorf("%s: %v %+v", entry, ok, o)
+		}
+	}
+	for _, entry := range []string{"x+cunning-stun", "x+cunning-trip+cunning-trip", "x+cunning-", "x+cunning-trip+divine-radiant+divine-necrotic"} {
+		if _, _, ok := ParseWeaponEntry(entry); ok {
+			t.Errorf("%s accepted", entry)
+		}
 	}
 }
 

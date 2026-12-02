@@ -32,5 +32,5 @@ func ResolveLightAttack(sheet *CharacterSheet, w Weapon, armorClass int, facts I
 	if sheet == nil || !w.Has("light") {
 		return nil, fmt.Errorf("a supported sheet and a Light weapon are required")
 	}
-	return resolveWeaponAttack(sheet, w, armorClass, facts, dice, min(0, sheet.Abilities[WeaponAbility(sheet, w)].Modifier.Value))
+	return resolveWeaponAttack(sheet, w, armorClass, facts, dice, min(0, sheet.Abilities[attackAbility(sheet, w, facts)].Modifier.Value))
 }

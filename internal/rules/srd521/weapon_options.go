@@ -2,6 +2,7 @@ package srd521
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -10,7 +11,9 @@ import (
 //
 //	no-mastery                  decline the weapon's mastery property
 //	divine-radiant, divine-necrotic   Divine Strike's damage type
-//	cunning-trip, cunning-withdraw    one Cunning Strike effect
+//	cunning-<effect>            a Cunning Strike effect; with Improved Cunning
+//	                            Strike a second one: +cunning-trip+cunning-poison
+//	shillelagh-force            Force damage from a live Shillelagh
 //	cleave-<creature ID>        Cleave's second creature, if the attack hits
 //	light                       the Light property's extra attack, a Bonus Action
 //	nick                        the same extra attack as part of the Attack action (Nick)
@@ -18,21 +21,16 @@ type WeaponOptions struct {
 	NoMastery bool
 	// Divine is Divine Strike's chosen damage type, or "".
 	Divine string
-	// Cunning is the chosen Cunning Strike effect, or "".
-	Cunning string
+	// Cunning lists the chosen Cunning Strike effects, in order.
+	Cunning []string
+	// Force chooses Force damage for a live Shillelagh's attack.
+	Force bool
 	// Cleave is the ID of the second creature a Cleave hit attacks, or "".
 	Cleave string
 	// Light and Nick mark the Light property's extra attack, made with the
 	// Bonus Action or, with Nick, as part of the Attack action.
 	Light, Nick bool
 }
-
-// Cunning Strike effects Edda plays. Poison needs a Poisoner's Kit, which no
-// Rogue fixture carries.
-const (
-	CunningTrip     = "trip"
-	CunningWithdraw = "withdraw"
-)
 
 // ParseWeaponEntry splits a weapon attack's entry into the item ID and its
 // options. A repeated, conflicting or unknown option fails.
@@ -42,7 +40,8 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 	seen := map[string]bool{}
 	for _, part := range parts[1:] {
 		kind, _, _ := strings.Cut(part, "-")
-		if seen[kind] {
+		// Cunning Strike may repeat: Improved Cunning Strike pays for two.
+		if seen[kind] && kind != "cunning" {
 			return "", o, false
 		}
 		seen[kind] = true
@@ -55,8 +54,14 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 			o.Nick = true
 		case "divine-radiant", "divine-necrotic":
 			o.Divine = strings.TrimPrefix(part, "divine-")
-		case "cunning-trip", "cunning-withdraw":
-			o.Cunning = strings.TrimPrefix(part, "cunning-")
+		case "shillelagh-force":
+			o.Force = true
+		case "cunning-" + strings.TrimPrefix(part, "cunning-"):
+			effect := strings.TrimPrefix(part, "cunning-")
+			if CunningCost(effect) == 0 || slices.Contains(o.Cunning, effect) {
+				return "", o, false
+			}
+			o.Cunning = append(o.Cunning, effect)
 		case "cleave-" + strings.TrimPrefix(part, "cleave-"):
 			if o.Cleave = strings.TrimPrefix(part, "cleave-"); o.Cleave == "" {
 				return "", o, false
@@ -134,58 +139,4 @@ func ClericLevel(sheet *CharacterSheet) int {
 	}
 	_, level := hitDiceResource(sheet)
 	return level
-}
-
-// Cunning Strike (SRD 5.2.1 PDF p. 63; adapted, see Attribution): from Rogue
-// level 5, when the Rogue deals Sneak Attack damage it may forgo one of the
-// Sneak Attack d6s, before rolling them, for one effect the target resists
-// with a saving throw against 8 + Dexterity modifier + Proficiency Bonus.
-const (
-	FeatureCunningStrike = "cunning-strike"
-	CunningStrikeLevel   = 5
-	// CunningStrikeCost is the d6s each played effect costs.
-	CunningStrikeCost = 1
-
-	cunningStrikeSource = prefix + "rogue/cunning-strike"
-)
-
-// CunningStrikeReceipt records one Cunning Strike effect.
-type CunningStrikeReceipt struct {
-	Effect string `json:"effect"`
-	// Forgone is the Sneak Attack d6s removed before rolling.
-	Forgone int         `json:"forgone"`
-	DC      int         `json:"dc,omitempty"`
-	Save    *TargetSave `json:"save,omitempty"`
-	// Applied reports the effect took hold; MovedFeet is Withdraw's movement.
-	Applied   bool     `json:"applied"`
-	MovedFeet int      `json:"moved_feet,omitempty"`
-	Note      string   `json:"note"`
-	SourceIDs []string `json:"source_ids"`
-}
-
-// CunningStrikeReason names why effect can't be chosen, or "".
-func CunningStrikeReason(sheet *CharacterSheet, effect string) string {
-	switch {
-	case !HasFeature(sheet, FeatureCunningStrike):
-		return "Cunning Strike needs the isolated Rogue of level 5 or higher."
-	case effect != CunningTrip && effect != CunningWithdraw:
-		return "Choose Trip or Withdraw: Poison needs a Poisoner's Kit, which this Rogue does not carry."
-	case SneakAttackDice(RogueLevel(sheet)) <= CunningStrikeCost:
-		return "Cunning Strike needs more Sneak Attack dice than it costs."
-	}
-	return ""
-}
-
-// CunningStrikeDC is 8 + the Dexterity modifier + the Proficiency Bonus.
-func CunningStrikeDC(sheet *CharacterSheet) int {
-	return 8 + sheet.Abilities["dexterity"].Modifier.Value + sheet.Proficiency.Value
-}
-
-// NewCunningStrike starts the receipt of effect.
-func NewCunningStrike(sheet *CharacterSheet, effect string) *CunningStrikeReceipt {
-	c := &CunningStrikeReceipt{Effect: effect, Forgone: CunningStrikeCost, SourceIDs: []string{cunningStrikeSource}}
-	if effect == CunningTrip {
-		c.DC = CunningStrikeDC(sheet)
-	}
-	return c
 }

@@ -161,16 +161,29 @@ func WeaponAbility(sheet *CharacterSheet, w Weapon) string {
 	return "strength"
 }
 
-var abilityLabels = map[string]string{"strength": "Strength", "dexterity": "Dexterity"}
+var abilityLabels = map[string]string{"strength": "Strength", "dexterity": "Dexterity", "constitution": "Constitution", "intelligence": "Intelligence", "wisdom": "Wisdom", "charisma": "Charisma"}
 
 // WeaponModifier is the attack modifier of w: its ability modifier, plus the
 // Proficiency Bonus when the class's training covers it.
 func WeaponModifier(sheet *CharacterSheet, w Weapon) (Value, error) {
+	return weaponModifierWith(sheet, w, WeaponAbility(sheet, w))
+}
+
+// attackAbility is the ability an attack with w rolls: a live Shillelagh's
+// spellcasting ability when the facts name one, else the weapon's own.
+func attackAbility(sheet *CharacterSheet, w Weapon, facts IncomingAttack) string {
+	if facts.SpellAbility != "" {
+		return facts.SpellAbility
+	}
+	return WeaponAbility(sheet, w)
+}
+
+// weaponModifierWith is WeaponModifier with the attack's ability chosen.
+func weaponModifierWith(sheet *CharacterSheet, w Weapon, ability string) (Value, error) {
 	class := WeaponAttackerClass(sheet)
 	if class == "" {
 		return Value{}, fmt.Errorf("this character's weapon training is unknown")
 	}
-	ability := WeaponAbility(sheet, w)
 	terms := []Term{term(abilityLabels[ability], sheet.Abilities[ability].Modifier.Value, "character/ability-modifiers")}
 	if WeaponProficient(class, w.ItemWeapon) {
 		terms = append(terms, Term{Label: fmt.Sprintf("%s %s weapon proficiency", featureClassLabels[class], w.ProficiencyCategory), Value: sheet.Proficiency.Value, SourceID: prefix + class + "/core-traits"})
@@ -269,7 +282,7 @@ func ResolveWeaponAttack(sheet *CharacterSheet, w Weapon, armorClass int, facts 
 	if sheet == nil {
 		return nil, fmt.Errorf("supported sheet, target and dice required")
 	}
-	return resolveWeaponAttack(sheet, w, armorClass, facts, dice, sheet.Abilities[WeaponAbility(sheet, w)].Modifier.Value)
+	return resolveWeaponAttack(sheet, w, armorClass, facts, dice, sheet.Abilities[attackAbility(sheet, w, facts)].Modifier.Value)
 }
 
 // resolveWeaponAttack rolls an attack with w whose damage adds damage before
@@ -281,7 +294,7 @@ func resolveWeaponAttack(sheet *CharacterSheet, w Weapon, armorClass int, facts 
 	if reason := WeaponPlayableReason(w); reason != "" {
 		return nil, fmt.Errorf("%s", reason)
 	}
-	modifier, err := WeaponModifier(sheet, w)
+	modifier, err := weaponModifierWith(sheet, w, attackAbility(sheet, w, facts))
 	if err != nil {
 		return nil, err
 	}

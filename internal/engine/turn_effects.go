@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"slices"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
@@ -33,6 +34,18 @@ func (r *emanationRun) turnEffects(ctx context.Context, encounter *combat.Encoun
 			if err := r.heroismTurn(ctx, encounter, t); err != nil {
 				return err
 			}
+		case combat.TurnEffectEnsnaring:
+			if err := r.ensnaringBurn(ctx, encounter, t); err != nil {
+				return err
+			}
+		case combat.TurnEffectPoison, combat.TurnEffectKnockOut:
+			if err := r.cunningRepeat(ctx, encounter, t); err != nil {
+				return err
+			}
+		case combat.TurnEffectDaze:
+			encounter.EndTurnEffect(t.ID, t.TargetID)
+			encounter.Budget.Dazed = true
+			r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s is dazed: on this turn it can do only one of moving, taking an action or taking a Bonus Action.", actorName(encounter, t.TargetID)))
 		case combat.TurnEffectCommand:
 			// The word is followed during the turn itself (commandedTurn).
 			encounter.EndTurnEffect(t.ID, t.TargetID)
@@ -345,4 +358,164 @@ func confirmPhantasmal(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 	}
 	r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
 	return nil
+}
+
+// ensnaringHolds reports a creature still Restrained by this cast of Ensnaring
+// Strike.
+func ensnaringHolds(encounter *combat.Encounter, t combat.TurnEffect) bool {
+	a := encounterActor(encounter, t.TargetID)
+	id := srd521.EnsnaringInstanceID(t.ID)
+	return a != nil && slices.ContainsFunc(a.Instances, func(i srd521.ConditionInstance) bool {
+		return i.ID == id && i.Source == srd521.EnsnaringStrikeSource
+	})
+}
+
+// endEnsnaring ends one cast's Ensnaring Strike on its target: the damage
+// record and the Restrained instance, and no other condition.
+func endEnsnaring(encounter *combat.Encounter, t combat.TurnEffect) {
+	encounter.EndTurnEffect(t.ID, t.TargetID)
+	encounter.EndAffliction(t.TargetID, t.ID)
+}
+
+// ensnaringBurn is Ensnaring Strike at the start of the target's turn: while
+// the cast's Restrained instance is on it, it takes the spell's Piercing dice.
+func (r *emanationRun) ensnaringBurn(ctx context.Context, encounter *combat.Encounter, t combat.TurnEffect) error {
+	if !ensnaringHolds(encounter, t) {
+		encounter.EndTurnEffect(t.ID, t.TargetID)
+		return nil
+	}
+	rolls, total, err := srd521.RollCohortDice(t.Dice, t.Sides, r.dice)
+	if err != nil {
+		return err
+	}
+	hp, taken, resisted, err := damageCreature(ctx, r.tx, r.campaignID, t.TargetID, srd521.DamagePart{Type: t.DamageType, Amount: total}, encounter)
+	if err != nil {
+		return err
+	}
+	encounter.SetHP(t.TargetID, hp)
+	name := actorName(encounter, t.TargetID)
+	receipt := &srd521.AreaSaveReceipt{RulesVersion: "srd-5.2.1", CastID: t.ID, Spell: t.Spell, CreatureID: t.TargetID.String(), Creature: name, Trigger: srd521.ZoneTurnStart, Dice: rolls, Damage: taken, Success: false, SourceIDs: []string{srd521.SourceID(t.Spell)}}
+	receipt.Reason = fmt.Sprintf("The vines of Ensnaring Strike deal %d piercing damage (%s) to the restrained %s%s.", taken, joinFaces(rolls), name, srd521.ResistanceNote(resisted))
+	if hp <= 0 || !activeEncounter(encounter) {
+		endEnsnaring(encounter, t)
+		receipt.Reason += " It falls, and the spell ends."
+	}
+	r.areaSaves = append(r.areaSaves, receipt)
+	return nil
+}
+
+// ensnaredEscape is a Restrained foe's action on its turn: a Strength
+// (Athletics) check against the spell save DC, modified by the Strength
+// modifier its ruling states. A success ends Ensnaring Strike. It reports
+// whether the foe spent its action on the attempt.
+func ensnaredEscape(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, emanation *emanationRun) (bool, error) {
+	foe := encounter.Active()
+	for _, t := range encounter.TurnEffectsOn(foe.ID) {
+		if t.Kind != combat.TurnEffectEnsnaring || !ensnaringHolds(encounter, t) {
+			continue
+		}
+		caster, err := emanation.readAreaCaster(ctx, encounter)
+		if err != nil {
+			return false, err
+		}
+		saver, err := saverFor(ctx, tx, campaignID, t.CasterID, caster.Location, foe.ID, "strength", "none", t.DC, encounter)
+		if err != nil {
+			// Its Strength modifier is unknown, so it can't try.
+			return false, nil
+		}
+		ok, err := saver.Save.Resolve(emanation.dice)
+		if err != nil {
+			return false, err
+		}
+		receipt := &srd521.AreaSaveReceipt{RulesVersion: "srd-5.2.1", CastID: t.ID, Spell: t.Spell, CreatureID: foe.ID.String(), Creature: foe.Name, Trigger: "action", Success: ok, SourceIDs: []string{srd521.SourceID(t.Spell)}}
+		if ok {
+			endEnsnaring(encounter, t)
+			receipt.Reason = fmt.Sprintf("%s takes its action to break free with a Strength (Athletics) check: Ensnaring Strike ends on it.", foe.Name)
+		} else {
+			receipt.Reason = fmt.Sprintf("%s takes its action to break free with a Strength (Athletics) check and fails.", foe.Name)
+		}
+		emanation.areaSaves = append(emanation.areaSaves, receipt)
+		return true, nil
+	}
+	return false, nil
+}
+
+// cunningRepeat is Poison's or Knock Out's Constitution save at the end of the
+// target's turn. A success ends the effect and the condition it gave, and no
+// other.
+func (r *emanationRun) cunningRepeat(ctx context.Context, encounter *combat.Encounter, t combat.TurnEffect) error {
+	a := encounterActor(encounter, t.TargetID)
+	if a == nil || !slices.ContainsFunc(a.Instances, func(i srd521.ConditionInstance) bool { return i.ID == t.Choice }) {
+		encounter.EndTurnEffect(t.ID, t.TargetID)
+		encounter.EndAffliction(t.TargetID, t.ID)
+		return nil
+	}
+	save, err := srd521.ResolveTargetSaveOf(t.Ability, t.Amount, a.Conditions, "", t.DC, r.dice)
+	if err != nil {
+		return err
+	}
+	receipt := &srd521.AreaSaveReceipt{RulesVersion: "srd-5.2.1", CastID: t.ID, Spell: t.Spell, CreatureID: t.TargetID.String(), Creature: a.Name, Trigger: srd521.ZoneTurnEnd, Success: save.Outcome == "success", SourceIDs: []string{"srd-5.2.1:content/rogue/cunning-strike"}}
+	if receipt.Success {
+		encounter.EndTurnEffect(t.ID, t.TargetID)
+		encounter.EndAffliction(t.TargetID, t.ID)
+		receipt.Reason = fmt.Sprintf("%s succeeds on the repeated %s saving throw: %s ends on it.", a.Name, t.Ability, t.Spell)
+	} else {
+		receipt.Reason = fmt.Sprintf("%s fails the repeated %s saving throw: %s continues.", a.Name, t.Ability, t.Spell)
+	}
+	r.areaSaves = append(r.areaSaves, receipt)
+	return nil
+}
+
+// confirmEnsnaringStrike resolves the cast on the creature the player's open
+// window names: its Strength saving throw, with Advantage for a Large or larger
+// creature. A failure Restrains it and leaves the spell's Piercing damage on
+// its turns until the spell ends; a success ends the spell, which reports
+// ended so the caller can clear the Concentration.
+func confirmEnsnaringStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, target game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) (ended bool, err error) {
+	if !activeEncounter(encounter) {
+		return false, ErrActionRefresh
+	}
+	window := encounter.SmiteWindowOpen()
+	if window == nil || window.TargetID != target.ID || !srd521.EnsnaringTriggerKind(window.Kind) || target.Kind != "creature" || target.Defense == nil || encounterActor(encounter, target.ID) == nil {
+		return false, ErrActionRefresh
+	}
+	facts, err := game.ReadCreatureFacts(ctx, tx, campaignID, target.ID, pc.ID, pc.CurrentLocationID, true)
+	if err != nil || facts == nil {
+		return false, cmpErr(err)
+	}
+	size, err := game.CreatureSize(facts.Properties, encounter.Bandit, encounter.Beast)
+	if err != nil {
+		return false, ErrActionRefresh
+	}
+	saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, target.ID, "strength", "none", dc, encounter)
+	if err != nil || saver.Defense == nil {
+		return false, cmpErr(err)
+	}
+	saver.Save.Advantage = srd521.EnsnaringAdvantage(size)
+	saved, err := saver.Save.Resolve(dice)
+	if err != nil {
+		return false, err
+	}
+	encounter.CloseSmite()
+	// A new Concentration ends the caster's earlier concentration effects.
+	endConcentrationEffects(encounter)
+	if saved {
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: target.ID.String(), Target: target.Name, Outcome: saveWord(true, "strength") + ": the vines shrivel away and the spell ends"})
+		return true, nil
+	}
+	instance := srd521.ConditionInstance{ID: srd521.EnsnaringInstanceID(request.ActionID.String()), Condition: srd521.ConditionRestrained, Source: srd521.EnsnaringStrikeSource}
+	applied, err := ApplyConditionInstance(ctx, tx, campaignID, target.ID, encounter, instance, dice)
+	if err != nil {
+		return false, err
+	}
+	outcome := saveWord(false, "strength")
+	if !applied.Applied {
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: target.ID.String(), Target: target.Name, Outcome: outcome + ": it is immune to the Restrained condition, so the spell ends"})
+		return true, nil
+	}
+	id := request.ActionID.String()
+	encounter.StartAffliction(combat.Affliction{CastID: id, Spell: srd521.EnsnaringStrikeSpell, CasterID: pc.ID, TargetID: target.ID, InstanceID: instance.ID, Source: instance.Source, Concentration: true}, srd521.EnsnaringSeconds/6)
+	encounter.AddTurnEffect(combat.TurnEffect{ID: id, Kind: combat.TurnEffectEnsnaring, Spell: srd521.EnsnaringStrikeSpell, CasterID: pc.ID, TargetID: target.ID, At: combat.TurnStart, Ability: "strength", DC: dc, Dice: srd521.EnsnaringDice(r.SlotLevel), Sides: srd521.EnsnaringSides, DamageType: "piercing", Concentration: true}, srd521.EnsnaringSeconds/6)
+	r.Results = append(r.Results, srd521.CohortResult{TargetID: target.ID.String(), Target: target.Name, Outcome: fmt.Sprintf("%s: it has the Restrained condition while you concentrate, up to 1 minute; at the start of each of its turns it takes %dd6 piercing damage, and it can use an action to try to break free with a Strength (Athletics) check", outcome, srd521.EnsnaringDice(r.SlotLevel))})
+	return false, nil
 }

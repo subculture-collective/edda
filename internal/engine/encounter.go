@@ -82,6 +82,16 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			return receipts, effects, emanation.endTurn(ctx, encounter)
 		}
 	}
+	// A foe held by Ensnaring Strike spends its action trying to break free.
+	if resume == nil {
+		spent, err := ensnaredEscape(ctx, tx, campaignID, encounter, emanation)
+		if err != nil {
+			return nil, nil, err
+		}
+		if spent {
+			return receipts, effects, emanation.endTurn(ctx, encounter)
+		}
+	}
 	if encounter.Active().Prone {
 		_ = encounter.Spend(encounter.Active().ID, combat.EncounterStand)
 	}
@@ -103,6 +113,23 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		if struck {
 			return attacks, effects, emanation.endTurn(ctx, encounter)
 		}
+	}
+	// A foe that failed Cunning Strike's Daze save does one thing this turn: out
+	// of reach it moves toward the player and takes no action; in reach it
+	// attacks from where it stands, without moving.
+	if encounter.Budget.Dazed && resume == nil && encounter.Space.Melee() != nil {
+		emanation.noteSpeed(encounter)
+		var stepErr error
+		encounter.OnApproachStep(func() error {
+			stepErr = emanation.stepped(ctx, encounter, srd521.TriggerCreatureEnters)
+			return stepErr
+		})
+		_, _, err := encounter.Approach(5)
+		encounter.OnApproachStep(nil)
+		if err != nil {
+			return nil, nil, cmp.Or(stepErr, ErrActionRefresh)
+		}
+		return receipts, effects, emanation.endTurn(ctx, encounter)
 	}
 	// Each approach step resolves a Spirit Guardians entry where it happens,
 	// before the next step is paid.
@@ -310,7 +337,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			}
 		}
 	}
-	if encounter.Status == "active" && encounter.NPCTactic == "withdraw" && !npc.Effects().SpeedZero && encounter.Space.Cover == "none" && *encounter.Space.DistanceFeet == 5 {
+	if encounter.Status == "active" && encounter.NPCTactic == "withdraw" && !encounter.Budget.Dazed && !npc.Effects().SpeedZero && encounter.Space.Cover == "none" && *encounter.Space.DistanceFeet == 5 {
 		// A voluntary step from five to ten feet is this fixture's one supported
 		// opportunity trigger. Suspend BEFORE movement, after the NPC's attack.
 		var weapon uuid.UUID

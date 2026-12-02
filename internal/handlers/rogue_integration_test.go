@@ -3,6 +3,7 @@
 package handlers_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -10,6 +11,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 // newRogueTable is the isolated Rogue of level, Strength 16 (+3, which its
@@ -163,4 +165,224 @@ func TestIntegrationRogueStrokeOfLuck(t *testing.T) {
 	young := newResourceTable(t, "rogue", 19, 10)
 	young.declare(declaration)
 	young.refused(luck, "level 20")
+}
+
+// kit gives the Rogue a Poisoner's Kit on its person, unequipped.
+func (f *featureTable) kit() {
+	f.t.Helper()
+	f.exec(`INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,equipped,properties)VALUES($1,$2,'Poisoner''s Kit','misc','common',false,'{"srd521_id":"poisoners-kit"}')`, f.campaign, f.actor)
+}
+
+// foeHas reports a condition on the foe now.
+func (f *featureTable) foeHas(condition string) bool {
+	f.t.Helper()
+	for _, a := range f.encounter().Actors {
+		if !a.Player && a.Has(condition) {
+			return true
+		}
+	}
+	return false
+}
+
+// #1112 (#2158): Cunning Strike's Poison costs 1d6 and needs a Poisoner's Kit
+// on the Rogue's person. The level 5 Rogue's save DC is 13 (8 + Dexterity 2 +
+// Proficiency 3); the Wolf (Constitution save +1) saves against it, and again
+// at the end of each of its turns.
+func TestIntegrationRogueCunningPoison(t *testing.T) {
+	f, _ := newRogueTable(t, 5)
+	rapier := f.equip("rapier", "Rapier")
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	f.act(combat.EncounterSteadyAim, "", uuid.Nil)
+	// Without the kit Poison is refused, and a kit that is not on the Rogue's
+	// person does not count.
+	f.refused(attackIntent(rapier, "cunning-poison"), "Poisoner's Kit")
+	f.kit()
+	p := f.previewIntent(attackIntent(rapier, "cunning-poison"))
+	if !p.Available || !strings.Contains(strings.Join(p.Options, " "), "Poison (1d6, Poisoner's Kit)") || !strings.Contains(strings.Join(p.Options, " "), "2d6") {
+		t.Fatalf("preview: %+v", p)
+	}
+	// d20s 15 and 3, d8 2, then 2d6 of 3 and 4, and the Wolf's Constitution
+	// save (+1) of 2: it fails DC 13.
+	request := f.request(p, f.target)
+	faces := []int{15, 3, 2, 3, 4, 2}
+	f.rollsBack(request, faces, actionStages[1:]...)
+	request, result := f.races(request, faces...)
+	r := receiptAs[srd521.AttackReceipt](t, result)
+	c := r.CunningStrike
+	if r.SneakAttack == nil || len(r.SneakAttack.Dice) != 2 || c == nil || c.Forgone != 1 || c.DC != 13 || !c.Applied || c.Save == nil || c.Save.Ability != "constitution" || !f.foeHas(srd521.ConditionPoisoned) || len(f.encounter().TurnEffectsOn(f.target)) != 1 {
+		t.Fatalf("poison: %+v %+v", r.SneakAttack, c)
+	}
+	f.replays(request, result)
+
+	// The Wolf's turn: the bite has Disadvantage while it is Poisoned (d20 1
+	// and 1 miss); at the end of its turn its save of 3 (+1) fails again.
+	turn := f.act(combat.EncounterEndTurn, "", uuid.Nil, 1, 1, 3)
+	saves := payloadOf(t, turn).Saves
+	if len(saves) != 1 || saves[0].Success || !f.foeHas(srd521.ConditionPoisoned) || !strings.Contains(turn.Narrative, "continues") {
+		t.Fatalf("first repeat: %+v %s", saves, turn.Narrative)
+	}
+	// A save of 18 ends it, and only its own instance.
+	turn = f.act(combat.EncounterEndTurn, "", uuid.Nil, 1, 1, 18)
+	saves = payloadOf(t, turn).Saves
+	if len(saves) != 1 || !saves[0].Success || f.foeHas(srd521.ConditionPoisoned) || len(f.encounter().TurnEffects) != 0 || len(f.encounter().Afflictions) != 0 {
+		t.Fatalf("ending save: %+v %s", saves, turn.Narrative)
+	}
+}
+
+// newDeviousTable is a level 14 Rogue (Sneak Attack 7d6, save DC 15) with a
+// Rapier against a Wolf with 400 Hit Points at 5 feet.
+func newDeviousTable(t *testing.T) (*featureTable, uuid.UUID) {
+	t.Helper()
+	f, _ := newRogueTable(t, 14)
+	f.exec(`UPDATE npcs SET hp=400 WHERE id=$1`, f.target)
+	rapier := f.equip("rapier", "Rapier")
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	return f, rapier
+}
+
+// #1119, #1120, #1121 (#2158): Devious Strikes adds Daze, Knock Out and
+// Obscure to Cunning Strike from level 14.
+func TestIntegrationRogueKnockOut(t *testing.T) {
+	f, rapier := newDeviousTable(t)
+	f.act(combat.EncounterSteadyAim, "", uuid.Nil)
+	// The six dice leave one of the seven.
+	p := f.previewIntent(attackIntent(rapier, "cunning-knock-out"))
+	if !p.Available || !strings.Contains(strings.Join(p.Options, " "), "Knock Out (6d6)") || !strings.Contains(strings.Join(p.Options, " "), "rolls 1d6") {
+		t.Fatalf("preview: %+v", p)
+	}
+	// Two effects that need more dice than the Rogue has are refused.
+	f.refused(attackIntent(rapier, "cunning-knock-out", "cunning-trip"), "leaves no Sneak Attack die")
+	hp := func() int { return f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) }
+	// d20s 15 and 3, d8 2, 1d6 of 4, and the Wolf's Constitution save (+1) of
+	// 2 fails DC 15.
+	request := f.request(p, f.target)
+	faces := []int{15, 3, 2, 4, 2}
+	f.rollsBack(request, faces, actionStages[1:]...)
+	request, result := f.races(request, faces...)
+	r := receiptAs[srd521.AttackReceipt](t, result)
+	c := r.CunningStrike
+	if r.SneakAttack == nil || len(r.SneakAttack.Dice) != 1 || c == nil || c.Forgone != 6 || c.DC != 15 || !c.Applied || !f.foeHas(srd521.ConditionUnconscious) || !f.encounter().KnockedOut(f.target) || !strings.Contains(c.Note, "or until it takes damage") {
+		t.Fatalf("knock out: %+v %+v", r.SneakAttack, c)
+	}
+	f.replays(request, result)
+	after := hp()
+
+	// Its turn is lost and the save at its end (d20 2) fails; it stays down.
+	turn := f.act(combat.EncounterEndTurn, "", uuid.Nil, 2)
+	saves := payloadOf(t, turn).Saves
+	if len(saves) != 1 || saves[0].Success || !f.foeHas(srd521.ConditionUnconscious) || hp() != after {
+		t.Fatalf("repeat: %+v hp %d", saves, hp())
+	}
+	// Any damage ends it, and only its own instance: a hit on the sleeper has
+	// Advantage and is a Critical Hit within 5 feet (2d8, 14d6 of ones).
+	faces = []int{15, 3, 2, 2}
+	for range 14 {
+		faces = append(faces, 1)
+	}
+	hit := receiptAs[srd521.AttackReceipt](t, f.act(srd521.MartialAttack, rapier.String(), f.target, faces...))
+	if hit.Outcome != "critical-hit" || f.foeHas(srd521.ConditionUnconscious) || f.encounter().KnockedOut(f.target) || len(f.encounter().Afflictions) != 0 || hp() >= after {
+		t.Fatalf("damage: %+v unconscious %t", hit, f.foeHas(srd521.ConditionUnconscious))
+	}
+}
+
+func TestIntegrationRogueKnockOutEndsOnASuccessfulSave(t *testing.T) {
+	f, rapier := newDeviousTable(t)
+	f.act(combat.EncounterSteadyAim, "", uuid.Nil)
+	f.act(srd521.MartialAttack, rapier.String()+"+cunning-knock-out", f.target, 15, 3, 2, 4, 2)
+	if !f.foeHas(srd521.ConditionUnconscious) {
+		t.Fatal("not knocked out")
+	}
+	// Its save at the end of its turn (d20 18 + 1 = 19) succeeds.
+	turn := f.act(combat.EncounterEndTurn, "", uuid.Nil, 18)
+	if saves := payloadOf(t, turn).Saves; len(saves) != 1 || !saves[0].Success || f.foeHas(srd521.ConditionUnconscious) || len(f.encounter().TurnEffects) != 0 || !strings.Contains(turn.Narrative, "Knock Out") {
+		t.Fatalf("save: %+v %s", saves, turn.Narrative)
+	}
+}
+
+func TestIntegrationRogueObscure(t *testing.T) {
+	f, rapier := newDeviousTable(t)
+	f.act(combat.EncounterSteadyAim, "", uuid.Nil)
+	// d20s 15 and 3, d8 2, 4d6 of ones, and the Wolf's Dexterity save (+2) of 2
+	// fails DC 15.
+	r := receiptAs[srd521.AttackReceipt](t, f.act(srd521.MartialAttack, rapier.String()+"+cunning-obscure", f.target, 15, 3, 2, 1, 1, 1, 1, 2))
+	c := r.CunningStrike
+	if r.SneakAttack == nil || len(r.SneakAttack.Dice) != 4 || c == nil || c.Forgone != 3 || !c.Applied || !f.foeHas(srd521.ConditionBlinded) || c.Save.Ability != "dexterity" {
+		t.Fatalf("obscure: %+v %+v", r.SneakAttack, c)
+	}
+	// Blinded, its bite has Disadvantage (d20s 1 and 1 miss); the condition
+	// ends as its turn does, with no save.
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 1, 1)
+	if f.foeHas(srd521.ConditionBlinded) || len(f.encounter().Timed) != 0 {
+		t.Fatalf("still blinded: %+v", f.encounter().Timed)
+	}
+	// A save that succeeds (d20 18) blinds nothing.
+	f.act(combat.EncounterSteadyAim, "", uuid.Nil)
+	r = receiptAs[srd521.AttackReceipt](t, f.act(srd521.MartialAttack, rapier.String()+"+cunning-obscure", f.target, 15, 3, 2, 1, 1, 1, 1, 18))
+	if r.CunningStrike.Applied || f.foeHas(srd521.ConditionBlinded) || r.CunningStrike.Save.Outcome != "success" {
+		t.Fatalf("saved: %+v", r.CunningStrike)
+	}
+}
+
+func TestIntegrationRogueDaze(t *testing.T) {
+	f, rapier := newDeviousTable(t)
+	f.act(combat.EncounterSteadyAim, "", uuid.Nil)
+	// 2d6 of ones leave 5d6; the Wolf's Constitution save (+1) of 2 fails.
+	r := receiptAs[srd521.AttackReceipt](t, f.act(srd521.MartialAttack, rapier.String()+"+cunning-daze", f.target, 15, 3, 2, 1, 1, 1, 1, 1, 2))
+	c := r.CunningStrike
+	if len(r.SneakAttack.Dice) != 5 || c.Forgone != 2 || !c.Applied || len(f.encounter().TurnEffectsOn(f.target)) != 1 {
+		t.Fatalf("daze: %+v %+v", r.SneakAttack, c)
+	}
+	// Out of reach, its one thing this turn is the move: it closes the
+	// distance and does not bite (no dice).
+	f.trusted(func(_ pgx.Tx, e *combat.Encounter) error {
+		distance := 30
+		e.Space.DistanceFeet = &distance
+		return nil
+	})
+	hp := f.hp()
+	turn := f.act(combat.EncounterEndTurn, "", uuid.Nil)
+	if f.hp() != hp || *f.encounter().Space.DistanceFeet != 5 || len(f.encounter().TurnEffects) != 0 || f.encounter().Budget.Dazed || !strings.Contains(turn.Narrative, "dazed") {
+		t.Fatalf("dazed wolf: hp %d->%d distance %d %s", hp, f.hp(), *f.encounter().Space.DistanceFeet, turn.Narrative)
+	}
+	// Its next turn is ordinary: the bite (d20 1) is rolled.
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 1)
+}
+
+func TestIntegrationRogueImprovedCunningStrike(t *testing.T) {
+	f, rapier := newDeviousTable(t)
+	f.act(combat.EncounterSteadyAim, "", uuid.Nil)
+	f.refused(attackIntent(rapier, "cunning-daze", "cunning-daze"), "")
+	f.refused(attackIntent(rapier, "cunning-daze", "cunning-obscure", "cunning-trip"), "")
+	p := f.previewIntent(attackIntent(rapier, "cunning-daze", "cunning-obscure"))
+	if !p.Available || !strings.Contains(strings.Join(p.Options, " "), "rolls 2d6") || !slices.Contains(p.SourceIDs, "srd-5.2.1:content/rogue/improved-cunning-strike") {
+		t.Fatalf("preview: %+v", p)
+	}
+	// 7d6 - 2 - 3 = 2d6; then each effect rolls its own save: Daze's
+	// Constitution (+1) 2 fails, Obscure's Dexterity (+2) 2 fails.
+	request := f.request(p, f.target)
+	faces := []int{15, 3, 2, 1, 1, 2, 2}
+	f.rollsBack(request, faces, actionStages[1:]...)
+	request, result := f.races(request, faces...)
+	r := receiptAs[srd521.AttackReceipt](t, result)
+	c := r.CunningStrike
+	if len(r.SneakAttack.Dice) != 2 || c.Forgone != 5 || len(c.Effects) != 2 || !c.Effects[0].Applied || !c.Effects[1].Applied || c.Effects[0].Effect != "daze" || c.Effects[1].Effect != "obscure" || !f.foeHas(srd521.ConditionBlinded) || len(f.encounter().TurnEffectsOn(f.target)) != 1 {
+		t.Fatalf("improved: %+v %+v", r.SneakAttack, c)
+	}
+	f.replays(request, result)
+}
+
+func TestIntegrationRogueDeviousStrikesNeedLevel14(t *testing.T) {
+	f, _ := newRogueTable(t, 13)
+	rapier := f.equip("rapier", "Rapier")
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	f.refused(attackIntent(rapier, "cunning-daze"), "Devious Strikes")
+	// Improved Cunning Strike (level 11) allows two basic effects.
+	p := f.previewIntent(attackIntent(rapier, "cunning-trip", "cunning-withdraw"))
+	if !p.Available {
+		t.Fatalf("two effects at 13: %+v", p)
+	}
+	g, _ := newRogueTable(t, 10)
+	tenRapier := g.equip("rapier", "Rapier")
+	g.act(combat.EncounterStart, "", g.target, 18, 1)
+	g.refused(attackIntent(tenRapier, "cunning-trip", "cunning-withdraw"), "Improved Cunning Strike")
 }
