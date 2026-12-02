@@ -332,7 +332,7 @@ func IsSpellCohortFixture(sheet *CharacterSheet) bool {
 		return false
 	}
 	if IsClassFeatureFixture(sheet) && sheet.Spellcasting != nil {
-		return strings.HasPrefix(sheet.Scope, "sorcerer-") || strings.HasPrefix(sheet.Scope, "wizard-") || strings.HasPrefix(sheet.Scope, "paladin-") || strings.HasPrefix(sheet.Scope, "druid-")
+		return strings.HasPrefix(sheet.Scope, "sorcerer-") || strings.HasPrefix(sheet.Scope, "wizard-") || strings.HasPrefix(sheet.Scope, "paladin-") || strings.HasPrefix(sheet.Scope, "druid-") || strings.HasPrefix(sheet.Scope, "warlock-")
 	}
 	return CohortClass(sheet) != ""
 }
@@ -662,7 +662,7 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 		return nil, fmt.Errorf("spell cohort cast unavailable")
 	}
 	c, f := b.Casting, b.Casting.SpellCohort
-	if (choice == "" && spell.ChoiceRequired()) || CohortAccessReasonAt(b, DruidLevel(sheet), spell, choice, slot) != "" {
+	if (choice == "" && spell.ChoiceRequired()) || CohortAccessReasonAt(b, CasterClassLevel(sheet), spell, choice, slot) != "" {
 		return nil, fmt.Errorf("spell is not entitled or needs a choice")
 	}
 	r := &CohortCastReceipt{RulesVersion: "srd-5.2.1", Kind: SpellCast, Spell: spell.ID, Label: spell.Label, Choice: choice, SlotsBefore: totalCastSlots(sheet), TimeBefore: now, TimeAfter: now, Before: c.Concentration, Results: []CohortResult{}, SourceIDs: []string{prefix + "spells/" + spell.ID}}
@@ -755,6 +755,15 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	case choice == CohortNatural:
 		b.Features.NaturalRecoverySpent = 1
 		r.SlotLevel = slot
+	case choice == CohortArcanum:
+		*arcanumSpent(b.Features, slot) = 1
+		r.SlotLevel = slot
+	case choice == CohortShadows:
+		r.SlotLevel = slot
+	case isWarlockCaster(b):
+		// Every Pact Magic slot has the slot level; CastSlotsLeft checked it.
+		b.Features.PactSlotsSpent++
+		r.SlotLevel, spent = slot, 1
 	case isClassCaster(b):
 		spendFeatureSlot(b.Features, slot)
 		r.SlotLevel, spent = slot, 1
@@ -798,6 +807,15 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	case choice == CohortNatural:
 		cost += fmt.Sprintf("; Natural Recovery at level %d, no spell slot, until a Long Rest", r.SlotLevel)
 		r.SourceIDs = append(r.SourceIDs, naturalRecoverySource)
+	case choice == CohortArcanum:
+		cost += fmt.Sprintf("; Mystic Arcanum at level %d, no spell slot, until a Long Rest", r.SlotLevel)
+		r.SourceIDs = append(r.SourceIDs, mysticArcanumSource)
+	case choice == CohortShadows:
+		cost += "; Armor of Shadows, on yourself, no spell slot"
+		r.SourceIDs = append(r.SourceIDs, armorOfShadowsSource)
+	case r.SlotLevel > 0 && isWarlockCaster(b):
+		cost += fmt.Sprintf("; one level %d Pact Magic slot", r.SlotLevel)
+		r.SourceIDs = append(r.SourceIDs, pactMagicSource)
 	case choice == CohortSignature:
 		cost += "; Signature Spells at level 3, no spell slot, until a Short or Long Rest"
 		r.SourceIDs = append(r.SourceIDs, signatureSource)

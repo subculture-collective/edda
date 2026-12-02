@@ -84,6 +84,11 @@ func prepareFailedSave(ctx context.Context, database statedb.DBTX, campaign doma
 		p.Costs = []ActionCost{{ResourceID: "bardic-inspiration-die", Amount: 1}}
 		p.Options = []string{failed + fmt.Sprintf(" Roll your Bardic Inspiration d%d and add it; the save succeeds if the new total meets the DC. The die is expended when rolled.", held.Die)}
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/bard/bardic-inspiration")
+	case srd521.FailedSaveOwnLuck:
+		current, maximum := srd521.DarkOnesOwnLuckUses(sheet)
+		p.Costs = []ActionCost{{ResourceID: srd521.FeatureDarkOnesOwnLuck, Amount: 1}}
+		p.Options = []string{failed + fmt.Sprintf(" Dark One's Own Luck adds 1d10; the save succeeds if the new total meets the DC. It spends 1 of %d uses (%d remain).", maximum, current)}
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/warlock/fiend-patron/dark-ones-own-luck")
 	default:
 		p.Options = []string{failed + " Accept the failure: the damage applies now. Nothing is rolled or spent."}
 	}

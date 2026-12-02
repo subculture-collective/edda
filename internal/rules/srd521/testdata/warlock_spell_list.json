@@ -1,0 +1,722 @@
+[
+ {
+  "id": "chill-touch",
+  "name": "Chill Touch",
+  "level": 0,
+  "school": "necromancy",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "eldritch-blast",
+  "name": "Eldritch Blast",
+  "level": 0,
+  "school": "evocation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "mage-hand",
+  "name": "Mage Hand",
+  "level": 0,
+  "school": "conjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "minor-illusion",
+  "name": "Minor Illusion",
+  "level": 0,
+  "school": "illusion",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "poison-spray",
+  "name": "Poison Spray",
+  "level": 0,
+  "school": "necromancy",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "prestidigitation",
+  "name": "Prestidigitation",
+  "level": 0,
+  "school": "transmutation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "true-strike",
+  "name": "True Strike",
+  "level": 0,
+  "school": "divination",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "bane",
+  "name": "Bane",
+  "level": 1,
+  "school": "enchantment",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "charm-person",
+  "name": "Charm Person",
+  "level": 1,
+  "school": "enchantment",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "comprehend-languages",
+  "name": "Comprehend Languages",
+  "level": 1,
+  "school": "divination",
+  "casting_time": "action",
+  "ritual": true,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "detect-magic",
+  "name": "Detect Magic",
+  "level": 1,
+  "school": "divination",
+  "casting_time": "action",
+  "ritual": true,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "expeditious-retreat",
+  "name": "Expeditious Retreat",
+  "level": 1,
+  "school": "transmutation",
+  "casting_time": "bonus-action",
+  "ritual": false,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "hellish-rebuke",
+  "name": "Hellish Rebuke",
+  "level": 1,
+  "school": "evocation",
+  "casting_time": "reaction",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "hex",
+  "name": "Hex",
+  "level": 1,
+  "school": "enchantment",
+  "casting_time": "bonus-action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "hideous-laughter",
+  "name": "Hideous Laughter",
+  "level": 1,
+  "school": "enchantment",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "illusory-script",
+  "name": "Illusory Script",
+  "level": 1,
+  "school": "illusion",
+  "casting_time": "1-minute",
+  "ritual": true,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "protection-from-evil-and-good",
+  "name": "Protection from Evil and Good",
+  "level": 1,
+  "school": "abjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "speak-with-animals",
+  "name": "Speak with Animals",
+  "level": 1,
+  "school": "divination",
+  "casting_time": "action",
+  "ritual": true,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "unseen-servant",
+  "name": "Unseen Servant",
+  "level": 1,
+  "school": "conjuration",
+  "casting_time": "action",
+  "ritual": true,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "darkness",
+  "name": "Darkness",
+  "level": 2,
+  "school": "evocation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "enthrall",
+  "name": "Enthrall",
+  "level": 2,
+  "school": "enchantment",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "hold-person",
+  "name": "Hold Person",
+  "level": 2,
+  "school": "enchantment",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "invisibility",
+  "name": "Invisibility",
+  "level": 2,
+  "school": "illusion",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "mind-spike",
+  "name": "Mind Spike",
+  "level": 2,
+  "school": "divination",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "mirror-image",
+  "name": "Mirror Image",
+  "level": 2,
+  "school": "illusion",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "misty-step",
+  "name": "Misty Step",
+  "level": 2,
+  "school": "conjuration",
+  "casting_time": "bonus-action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "ray-of-enfeeblement",
+  "name": "Ray of Enfeeblement",
+  "level": 2,
+  "school": "necromancy",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "spider-climb",
+  "name": "Spider Climb",
+  "level": 2,
+  "school": "transmutation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "suggestion",
+  "name": "Suggestion",
+  "level": 2,
+  "school": "enchantment",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "counterspell",
+  "name": "Counterspell",
+  "level": 3,
+  "school": "abjuration",
+  "casting_time": "reaction",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "dispel-magic",
+  "name": "Dispel Magic",
+  "level": 3,
+  "school": "abjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "fear",
+  "name": "Fear",
+  "level": 3,
+  "school": "illusion",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "fly",
+  "name": "Fly",
+  "level": 3,
+  "school": "transmutation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "gaseous-form",
+  "name": "Gaseous Form",
+  "level": 3,
+  "school": "transmutation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "hypnotic-pattern",
+  "name": "Hypnotic Pattern",
+  "level": 3,
+  "school": "illusion",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "magic-circle",
+  "name": "Magic Circle",
+  "level": 3,
+  "school": "abjuration",
+  "casting_time": "1-minute",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "major-image",
+  "name": "Major Image",
+  "level": 3,
+  "school": "illusion",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "remove-curse",
+  "name": "Remove Curse",
+  "level": 3,
+  "school": "abjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "tongues",
+  "name": "Tongues",
+  "level": 3,
+  "school": "divination",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "vampiric-touch",
+  "name": "Vampiric Touch",
+  "level": 3,
+  "school": "necromancy",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "banishment",
+  "name": "Banishment",
+  "level": 4,
+  "school": "abjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "blight",
+  "name": "Blight",
+  "level": 4,
+  "school": "necromancy",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "charm-monster",
+  "name": "Charm Monster",
+  "level": 4,
+  "school": "enchantment",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "dimension-door",
+  "name": "Dimension Door",
+  "level": 4,
+  "school": "conjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "hallucinatory-terrain",
+  "name": "Hallucinatory Terrain",
+  "level": 4,
+  "school": "illusion",
+  "casting_time": "10-minutes",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "contact-other-plane",
+  "name": "Contact Other Plane",
+  "level": 5,
+  "school": "divination",
+  "casting_time": "1-minute",
+  "ritual": true,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "dream",
+  "name": "Dream",
+  "level": 5,
+  "school": "illusion",
+  "casting_time": "1-minute",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "hold-monster",
+  "name": "Hold Monster",
+  "level": 5,
+  "school": "enchantment",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "mislead",
+  "name": "Mislead",
+  "level": 5,
+  "school": "illusion",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "planar-binding",
+  "name": "Planar Binding",
+  "level": 5,
+  "school": "abjuration",
+  "casting_time": "1-hour",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "scrying",
+  "name": "Scrying",
+  "level": 5,
+  "school": "divination",
+  "casting_time": "10-minutes",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "teleportation-circle",
+  "name": "Teleportation Circle",
+  "level": 5,
+  "school": "conjuration",
+  "casting_time": "1-minute",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "circle-of-death",
+  "name": "Circle of Death",
+  "level": 6,
+  "school": "necromancy",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "create-undead",
+  "name": "Create Undead",
+  "level": 6,
+  "school": "necromancy",
+  "casting_time": "1-minute",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "eyebite",
+  "name": "Eyebite",
+  "level": 6,
+  "school": "necromancy",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "true-seeing",
+  "name": "True Seeing",
+  "level": 6,
+  "school": "divination",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "etherealness",
+  "name": "Etherealness",
+  "level": 7,
+  "school": "conjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "finger-of-death",
+  "name": "Finger of Death",
+  "level": 7,
+  "school": "necromancy",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "forcecage",
+  "name": "Forcecage",
+  "level": 7,
+  "school": "evocation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "plane-shift",
+  "name": "Plane Shift",
+  "level": 7,
+  "school": "conjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "befuddlement",
+  "name": "Befuddlement",
+  "level": 8,
+  "school": "enchantment",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "demiplane",
+  "name": "Demiplane",
+  "level": 8,
+  "school": "conjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "dominate-monster",
+  "name": "Dominate Monster",
+  "level": 8,
+  "school": "enchantment",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "glibness",
+  "name": "Glibness",
+  "level": 8,
+  "school": "enchantment",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "power-word-stun",
+  "name": "Power Word Stun",
+  "level": 8,
+  "school": "enchantment",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "astral-projection",
+  "name": "Astral Projection",
+  "level": 9,
+  "school": "necromancy",
+  "casting_time": "1-hour",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "foresight",
+  "name": "Foresight",
+  "level": 9,
+  "school": "divination",
+  "casting_time": "1-minute",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "gate",
+  "name": "Gate",
+  "level": 9,
+  "school": "conjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "imprisonment",
+  "name": "Imprisonment",
+  "level": 9,
+  "school": "abjuration",
+  "casting_time": "1-minute",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "power-word-kill",
+  "name": "Power Word Kill",
+  "level": 9,
+  "school": "enchantment",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "true-polymorph",
+  "name": "True Polymorph",
+  "level": 9,
+  "school": "transmutation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "weird",
+  "name": "Weird",
+  "level": 9,
+  "school": "illusion",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": false
+ }
+]

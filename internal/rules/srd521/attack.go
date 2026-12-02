@@ -54,6 +54,9 @@ type AttackReceipt struct {
 	// PotentSpellcasting is the Wisdom modifier a Druid cantrip's damage
 	// includes (elemental_fury.go).
 	PotentSpellcasting int `json:"potent_spellcasting,omitempty"`
+	// AgonizingBlast is the Charisma modifier Agonizing Blast added to the
+	// chosen Warlock cantrip's damage, included in Damage.
+	AgonizingBlast int `json:"agonizing_blast,omitempty"`
 	// UncannyDodge records the Rogue's Reaction that halved this hit.
 	UncannyDodge *HalvedDamage `json:"uncanny_dodge,omitempty"`
 	// HuntersMark is the extra Force damage of a hit on the marked creature. It

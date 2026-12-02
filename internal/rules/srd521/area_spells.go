@@ -508,6 +508,13 @@ func ResolveChoiceSpellAttack(sheet *CharacterSheet, spell CohortSpell, level, s
 		attack.Damage = max(0, attack.Damage+bonus)
 		attack.SourceIDs = append(attack.SourceIDs, elementalFurySource)
 	}
+	// Agonizing Blast adds the Charisma modifier to the chosen cantrip's
+	// damage roll, once per roll; a Critical Hit doesn't double it.
+	if bonus := AgonizingBlastBonus(sheet, spell); err == nil && bonus != 0 {
+		attack.AgonizingBlast = bonus
+		attack.Damage = max(0, attack.Damage+bonus)
+		attack.SourceIDs = append(attack.SourceIDs, agonizingBlastSource)
+	}
 	return attack, err
 }
 

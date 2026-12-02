@@ -28,7 +28,7 @@ type failedSaveEngine interface {
 }
 
 // failedSaveChoices are the words /saving-throw takes after a known failure.
-var failedSaveChoices = []string{srd521.FailedSaveIndomitable, srd521.FailedSaveInspiration, srd521.FailedSaveAccept}
+var failedSaveChoices = []string{srd521.FailedSaveIndomitable, srd521.FailedSaveInspiration, srd521.FailedSaveOwnLuck, srd521.FailedSaveAccept}
 
 type saveDamagePreparedMsg struct {
 	preview *game.ActionPreview
@@ -40,7 +40,7 @@ type saveDamageConfirmedMsg struct {
 	err    error
 }
 
-const saveDamageUsage = "Use /saving-throw to preview the declared effect you save against; then /confirm-saving-throw or /cancel-saving-throw. After a failure that waits for your choice, use /saving-throw indomitable, /saving-throw bardic-inspiration or /saving-throw accept."
+const saveDamageUsage = "Use /saving-throw to preview the declared effect you save against; then /confirm-saving-throw or /cancel-saving-throw. After a failure that waits for your choice, use /saving-throw indomitable, /saving-throw bardic-inspiration, /saving-throw dark-ones-own-luck or /saving-throw accept."
 
 // updateSaveDamage handles the declared saving throw commands and their
 // results. It reports whether the message belonged to them.

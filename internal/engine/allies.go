@@ -105,7 +105,9 @@ func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *
 			if err != nil {
 				return nil, err
 			}
-			hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, target, srd521.DamagePart{Type: attack.DamageType, Amount: amount}, encounter)
+			// An ally's or a summon's blow is not the player's own, so it is
+			// not tracked for Dark One's Blessing.
+			hp, taken, resisted, err := damageCreature(withoutKillTracking(ctx), tx, campaignID, target, srd521.DamagePart{Type: attack.DamageType, Amount: amount}, encounter)
 			if err != nil {
 				return nil, err
 			}

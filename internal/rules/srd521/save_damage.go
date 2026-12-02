@@ -117,6 +117,8 @@ type SaveDamageReceipt struct {
 	Indomitable *IndomitableReroll `json:"indomitable,omitempty"`
 	// Inspiration records a Bardic Inspiration die added to the failed save.
 	Inspiration *InspirationSpend `json:"bardic_inspiration,omitempty"`
+	// OwnLuck records the Fiend Patron's 1d10 added to the failed save.
+	OwnLuck *InspirationSpend `json:"dark_ones_own_luck,omitempty"`
 	// Waiting lists the choices of a failed save whose damage waits for the
 	// character (failed_save.go). Damage and HP are unchanged while it waits.
 	Waiting []string `json:"waiting,omitempty"`
@@ -250,6 +252,9 @@ func (r *SaveDamageReceipt) Narrative(name string) string {
 		b.WriteString(r.Indomitable.IndomitableNote(r.Check))
 		if i := r.Inspiration; i != nil {
 			fmt.Fprintf(&b, " Bardic Inspiration: the d%d rolls %d and is expended; the failed save (total %d) becomes %d.", i.Die, i.Roll, i.Original, i.Total)
+		}
+		if l := r.OwnLuck; l != nil {
+			fmt.Fprintf(&b, " Dark One's Own Luck: the d10 rolls %d; the failed save (total %d) becomes %d.", l.Roll, l.Original, l.Total)
 		}
 		if l := r.StrokeOfLuck; l != nil {
 			fmt.Fprintf(&b, " Stroke of Luck: the failed save (total %d) counts its d20 as 20, for a total of %d.", l.Original.Total, r.Check.Total)

@@ -916,7 +916,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		return nil, err
 	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	if err != nil || !srd521.IsSpellCohortFixture(sheet) || pc.UserID != campaign.CreatedBy || !srd521.CohortEntitledAt(&envelope.Build, srd521.DruidLevel(sheet), spell.ID) {
+	if err != nil || !srd521.IsSpellCohortFixture(sheet) || pc.UserID != campaign.CreatedBy || !srd521.CohortEntitledAt(&envelope.Build, srd521.CasterClassLevel(sheet), spell.ID) {
 		preview.Reason = spell.Label + " is not available to this caster."
 		return result, nil
 	}
@@ -1267,13 +1267,16 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case choice == srd521.CohortMastery:
 	case choice == srd521.CohortNatural:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.ResourceNaturalRecovery, Amount: 1})
+	case choice == srd521.CohortArcanum:
+		preview.Costs = append(preview.Costs, ActionCost{ResourceID: fmt.Sprintf("mystic-arcanum-%d", spell.Level), Amount: 1})
+	case choice == srd521.CohortShadows:
 	case srd521.CastSlotsLeft(sheet, intent.SlotLevel) < 1:
 		slotMissing = fmt.Sprintf("No level %d spell slot remains.", intent.SlotLevel)
 	default:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: fmt.Sprintf("spell-slot-%d", intent.SlotLevel), Amount: 1})
 	}
 	// Preparation, a Ritual from the spellbook and the free castings.
-	if reason := srd521.CohortAccessReasonAt(&envelope.Build, srd521.DruidLevel(sheet), spell, choice, intent.SlotLevel); slotMissing == "" && reason != "" {
+	if reason := srd521.CohortAccessReasonAt(&envelope.Build, srd521.CasterClassLevel(sheet), spell, choice, intent.SlotLevel); slotMissing == "" && reason != "" {
 		slotMissing = reason
 	}
 	switch spell.ID {

@@ -37,20 +37,21 @@ Action `failed-save-choice` with `entry_id`:
 | --- | --- |
 | `indomitable` | Rerolls the save with the Fighter level added; the new roll stands even if worse. Spends one use. |
 | `bardic-inspiration` | Rolls the held die and adds it to the failed total; the save succeeds if the new total meets the DC. The die is removed from the character when rolled, whatever the outcome. |
+| `dark-ones-own-luck` | A Fiend Patron Warlock of level 6 or more rolls 1d10 and adds it; the save succeeds if the new total meets the DC. Spends one use ([Warlock](warlock-features.md#fiend-patron-dark-ones-own-luck-1499)). |
 | `accept` | The failure stands. Nothing is rolled or spent. Always available, even after the die expired. |
 
 One choice closes the window: a die that still leaves the save failed does
 not then offer Indomitable. The receipt is the declared save's own
-(`srd_save_damage`), with `indomitable` or `bardic_inspiration` recording the
-change. The spent use or die, the closed window and the damage save in one
+(`srd_save_damage`), with `indomitable`, `bardic_inspiration` or
+`dark_ones_own_luck` recording the change. The spent use or die, the closed window and the damage save in one
 transaction, and a retry with the same action ID returns the saved receipt.
 
 ## Controls
 
 - **Web.** While a failed save waits, the action menu shows a group with the
-  three choices; the preview says which are unavailable.
-- **TUI.** `/saving-throw indomitable`, `/saving-throw bardic-inspiration` or
-  `/saving-throw accept` previews a choice; `/confirm-saving-throw` commits it.
+  choices the character has; the preview says which are unavailable.
+- **TUI.** `/saving-throw indomitable`, `/saving-throw bardic-inspiration`,
+  `/saving-throw dark-ones-own-luck` or `/saving-throw accept` previews a choice; `/confirm-saving-throw` commits it.
 
 ## Not covered
 

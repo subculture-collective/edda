@@ -361,6 +361,8 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 				support = "supported in web client encounters; the TUI has none"
 			case (capability.ID == srd521.FeatureLayOnHands || capability.ID == srd521.FeatureRadiantStrikes) && srd521.IsPaladinFixture(sheet):
 				support = "supported in web client encounters; the TUI has none"
+			case capability.ID == srd521.FeatureDarkOnesBlessing && srd521.WarlockLevel(sheet) > 0:
+				support = "supported when your action in a web client encounter drops an enemy to 0 Hit Points"
 			case capability.ID == srd521.FeatureAuraOfProtection && srd521.IsPaladinFixture(sheet):
 				support = "supported on your saving throws"
 			case capability.ID == srd521.FeatureAuraOfCourage && srd521.IsPaladinFixture(sheet):
