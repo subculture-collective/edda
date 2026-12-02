@@ -94,6 +94,9 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
   const [cantripAdd, setCantripAdd] = useState('');
   const [masteryDrop, setMasteryDrop] = useState('');
   const [masteryAdd, setMasteryAdd] = useState('');
+  // Memorize Spell: one prepared spell replaced by one other spell of the book as a Short Rest finishes.
+  const [memorizeOld, setMemorizeOld] = useState('');
+  const [memorizeNew, setMemorizeNew] = useState('');
   // Null means the campaign clock's current day; a cleared box stays empty.
   const [craftDay, setCraftDay] = useState<string | null>(null);
   const storageKey = `edda:prepared-action:${campaignId}:${actorId}`;
@@ -114,7 +117,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     setChosenReaction(undefined);
     setCoinEntry(emptyCoinEntry());
     setHelpers([]);
-    setRestSpells(null); setCantripDrop(''); setCantripAdd(''); setMasteryDrop(''); setMasteryAdd('');
+    setRestSpells(null); setCantripDrop(''); setCantripAdd(''); setMasteryDrop(''); setMasteryAdd(''); setMemorizeOld(''); setMemorizeNew('');
     setCraftDay(null);
 
     try { sessionStorage.removeItem(storageKey); } catch { /* Storage is optional. */ }
@@ -194,6 +197,8 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     if (isLoadAction(kind)) return previewCharacterAction(campaignId, { actor_id: actorId, kind, entry_id: name, load });
     // A Wizard may change prepared spells and one cantrip as a Long Rest finishes; the server checks each.
     if (kind === 'rest-long' && sheet.spellbook) return previewCharacterAction(campaignId, { actor_id: actorId, kind, entry_id: restEntry(name ?? '') });
+    // A Wizard may memorize one book spell in place of a prepared one as a Short Rest finishes; the server checks it.
+    if (kind === 'rest-short' && sheet.spellbook && memorizeOld && memorizeNew) return previewCharacterAction(campaignId, { actor_id: actorId, kind, entry_id: `${name ?? ''}+memorize=${memorizeOld}>${memorizeNew}` });
     // Light is a cantrip: its entry names a color and it spends no slot.
     if (value === 'spell-cast:light') return previewCharacterAction(campaignId, { actor_id: actorId, kind, entry_id: `light:${lightColor}` });
     // The decision names the saved casting attempt, so it never applies to a later one.
@@ -243,7 +248,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     <h3 className="font-heading text-gold">Preview a character action</h3>
     <p className="text-sm text-pewter">Inspect an action without rolling dice or changing resources, time or history.</p>
     <label className="block text-sm">Character action
-      <select ref={selectRef} value={selection} disabled={preview.isPending || !!pending} onChange={event => { setChosenReaction(/^combat-(react:|deflect(:redirect)?$|cutting-words:|decline-reaction$)/.test(event.target.value) ? trigger : undefined); setSelection(event.target.value); setSpellChoice(''); setProvidedPreview(undefined); setTarget(''); setCoinEntry(emptyCoinEntry()); setQuantity('1'); setHelpers([]); setRestSpells(null); setCantripDrop(''); setCantripAdd(''); setCraftDay(null); setLoad(currentLoad(transports, event.target.value.split(':')[1] ?? '')); preview.reset(); confirmation.reset(); setCompleted(null); }} className="mt-2 block min-h-11 w-full max-w-full bg-midnight p-2 text-champagne">
+      <select ref={selectRef} value={selection} disabled={preview.isPending || !!pending} onChange={event => { setChosenReaction(/^combat-(react:|deflect(:redirect)?$|cutting-words:|decline-reaction$)/.test(event.target.value) ? trigger : undefined); setSelection(event.target.value); setSpellChoice(''); setProvidedPreview(undefined); setTarget(''); setCoinEntry(emptyCoinEntry()); setQuantity('1'); setHelpers([]); setRestSpells(null); setCantripDrop(''); setCantripAdd(''); setMemorizeOld(''); setMemorizeNew(''); setCraftDay(null); setLoad(currentLoad(transports, event.target.value.split(':')[1] ?? '')); preview.reset(); confirmation.reset(); setCompleted(null); }} className="mt-2 block min-h-11 w-full max-w-full bg-midnight p-2 text-champagne">
         <option value="">Choose an action</option>
         {!!sheet.creation_choices?.length && <optgroup label="Creation choices (taken once)">{sheet.creation_choices.map(choice => <option key={`${choice.kind}:${choice.entry_id}`} value={`${choice.kind}:${choice.entry_id}`}>{choice.label}</option>)}</optgroup>}
         {sheet.heroic_inspiration && <optgroup label="Heroic Inspiration (right after a roll)"><option value="heroic-inspiration:use">Reroll the d20 I just rolled (keep the new face)</option><option value="heroic-inspiration:decline">Keep the roll I just made</option></optgroup>}
@@ -285,6 +290,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
       </select>
     </label>
     {selectedKind === 'rest-long' && !selectedEntry.startsWith('stopped-after') && sheet.spellbook && <RestSpellFields spellbook={sheet.spellbook} prepared={restSpells ?? sheet.spellbook.prepared} drop={cantripDrop} add={cantripAdd} masteryDrop={masteryDrop} masteryAdd={masteryAdd} disabled={!!pending || preview.isPending} onMastery={(from, to) => changeCoinInput(() => { setMasteryDrop(from); setMasteryAdd(to); })} onPrepared={ids => changeCoinInput(() => setRestSpells(ids))} onDrop={id => changeCoinInput(() => { setCantripDrop(id); setCantripAdd(''); })} onAdd={id => changeCoinInput(() => setCantripAdd(id))} />}
+    {selectedKind === 'rest-short' && sheet.spellbook && hasCapability('memorize-spell') && <MemorizeFields spellbook={sheet.spellbook} old={memorizeOld} replacement={memorizeNew} disabled={!!pending || preview.isPending} onOld={id => changeCoinInput(() => setMemorizeOld(id))} onNew={id => changeCoinInput(() => setMemorizeNew(id))} />}
     {selection === 'spell-cast:light' && <label className="block text-sm">Light color<select value={lightColor} disabled={!!pending || preview.isPending} onChange={event => { setLightColor(event.target.value); setProvidedPreview(undefined); setTarget(''); preview.reset(); }} className="block min-h-11 w-full bg-midnight p-2">{lightColors.map(color => <option key={color} value={color}>{color}</option>)}</select></label>}
     {selectedKind === 'spell-cast' && !!spellEntry(selectedEntry)?.choices?.length && <label className="block text-sm">Spell option<select value={chosenOption(selectedEntry)?.id ?? ''} disabled={!!pending || preview.isPending} onChange={event => { setSpellChoice(event.target.value); setProvidedPreview(undefined); setTarget(''); preview.reset(); }} className="block min-h-11 w-full bg-midnight p-2">{!spellEntry(selectedEntry)?.choice_required && <option value="">Cast normally</option>}{spellEntry(selectedEntry)?.choices?.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}</select></label>}
     {selection.startsWith('spell-cast:') && selection !== 'spell-cast:light' && slotLevels(selection.slice('spell-cast:'.length)).length > 0 && <label className="block text-sm">Spell slot level<select value={slotFor(selection.slice('spell-cast:'.length))} disabled={!!pending || preview.isPending} onChange={event => { setSlotLevel(event.target.value); setTarget(''); preview.reset(); }} className="block min-h-11 w-full bg-midnight p-2">{slotLevels(selectedEntry).map(level => <option key={level} value={level}>Level {level} (one slot)</option>)}</select></label>}
@@ -345,6 +351,15 @@ function RestSpellFields({ spellbook, prepared, drop, add, masteryDrop, masteryA
       {masteryDrop && <label className="block">New Mastery spell (same level, Action casting time)<select value={masteryAdd} disabled={disabled} onChange={event => onMastery(masteryDrop, event.target.value)} className="block min-h-11 w-full border border-gold/40 bg-transparent px-2"><option value="">Choose a book spell</option>{spellbook.book.filter(id => !spellbook.mastery?.includes(id) && !prepared.includes(id)).map(id => <option key={id} value={id}>{id}</option>)}</select></label>}
     </fieldset>}
     {drop && <label className="block">New Wizard cantrip (spell ID)<input type="text" value={add} disabled={disabled} onChange={event => onAdd(event.target.value.trim())} className="block min-h-11 w-full border border-gold/40 bg-transparent px-2" /></label>}
+  </fieldset>;
+}
+
+// A Wizard's Memorize Spell: one prepared spell and one other spell of the book. The server checks both.
+function MemorizeFields({ spellbook, old, replacement, disabled, onOld, onNew }: { readonly spellbook: NonNullable<CharacterSheetProjection['spellbook']>; readonly old: string; readonly replacement: string; readonly disabled: boolean; readonly onOld: (id: string) => void; readonly onNew: (id: string) => void }) {
+  return <fieldset className="space-y-1 text-sm">
+    <legend>Memorize a spell as this Short Rest finishes (optional)</legend>
+    <label className="block">Replace one prepared spell<select value={old} disabled={disabled} onChange={event => onOld(event.target.value)} className="block min-h-11 w-full border border-gold/40 bg-midnight px-2"><option value="">Keep my prepared spells</option>{spellbook.prepared.map(id => <option key={id} value={id}>{id}</option>)}</select></label>
+    {old && <label className="block">With a spell from my book<select value={replacement} disabled={disabled} onChange={event => onNew(event.target.value)} className="block min-h-11 w-full border border-gold/40 bg-midnight px-2"><option value="">Choose a spell</option>{spellbook.book.filter(id => !spellbook.prepared.includes(id)).map(id => <option key={id} value={id}>{id}</option>)}</select></label>}
   </fieldset>;
 }
 

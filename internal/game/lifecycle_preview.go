@@ -124,9 +124,14 @@ func prepareFeatureRest(sheet *srd521.CharacterSheet, b srd521.Build, intent Act
 		p.Reason = "This isolated fixture has only a Short Rest and a Long Rest."
 		return
 	}
-	spend, restore, ok := srd521.ParseShortRestEntry(intent.EntryID)
-	if !ok {
-		p.Reason = "Choose how many Hit Dice to spend."
+	base, memorize, parsed := srd521.ParseShortRestMemorize(intent.EntryID)
+	spend, restore, ok := srd521.ParseShortRestEntry(base)
+	if !ok || !parsed {
+		p.Reason = "Choose how many Hit Dice to spend, then optionally one prepared spell to replace and one spell of your book to memorize."
+		return
+	}
+	if reason := srd521.MemorizeReason(&b, sheet, intent.EntryID); reason != "" {
+		p.Reason = reason
 		return
 	}
 	if restore > 0 {
@@ -157,6 +162,10 @@ func prepareFeatureRest(sheet *srd521.CharacterSheet, b srd521.Build, intent Act
 	if restore > 0 {
 		p.Options = append(p.Options, fmt.Sprintf("Sorcerous Restoration: when the rest finishes, regain %d expended Sorcery Points. It cannot be used again until a Long Rest.", restore))
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/sorcerer/sorcerous-restoration")
+	}
+	if memorize != (srd521.MemorizeSwap{}) {
+		p.Options = append(p.Options, fmt.Sprintf("Memorize Spell: as the rest finishes, you study your spellbook and replace the prepared spell %s with %s.", memorize.Old, memorize.New))
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/wizard/memorize-spell")
 	}
 }
 

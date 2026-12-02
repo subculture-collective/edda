@@ -16,6 +16,7 @@ import (
 // production eligibility.
 const (
 	FeatureWizardSpellcasting   = "wizard-spellcasting"
+	FeatureMemorizeSpell        = "memorize-spell"
 	FeatureScholar              = "scholar"
 	FeatureSorcererSpellcasting = "sorcerer-spellcasting"
 	FeatureInnateSorcery        = "innate-sorcery"
@@ -29,6 +30,7 @@ const (
 
 	wizardSpellcastingSource   = prefix + "wizard/spellcasting"
 	scholarSource              = prefix + "wizard/scholar"
+	memorizeSpellSource        = prefix + "wizard/memorize-spell"
 	sorcererSpellcastingSource = prefix + "sorcerer/spellcasting"
 	innateSorcerySource        = prefix + "sorcerer/innate-sorcery"
 	fontOfMagicSource          = prefix + "sorcerer/font-of-magic"

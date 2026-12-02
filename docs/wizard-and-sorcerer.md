@@ -1,4 +1,4 @@
-# Wizard and Sorcerer fixtures (#1764, #1766, #1767, #1779, #1790, #1174, #1183, #1187, #1192, #1176, #1189, #1190, #1194, #1195, #1196, #1201, #1203, #1204, #1205, #1206, #1760, #1761, #1768, #1770, #1771, #1772, #1773, #1774, #1784, #1787, #1791)
+# Wizard and Sorcerer fixtures (#1764, #1766, #1767, #1779, #1790, #1174, #1183, #1187, #1192, #1176, #1189, #1190, #1194, #1195, #1196, #1201, #1203, #1204, #1205, #1206, #1760, #1761, #1768, #1770, #1771, #1772, #1773, #1774, #1783, #1784, #1787, #1791, #1999, #2000, #2001, #2002, #2003)
 
 Parts of #2153 (Wizard) and #2151 (Sorcerer). These run on the isolated
 [class feature fixtures](class-features.md): an entitled Wizard or Sorcerer of
@@ -237,6 +237,52 @@ Short Rest and any other class carry no such change. The web Long Rest option
 shows the book's spells as checkboxes and a cantrip swap; the TUI has no rest
 action.
 
+## Memorize Spell (#1783)
+
+At Wizard level 5 a Short Rest entry may add `+memorize=old>new`, for example
+`hit-dice-1+memorize=shield>sleep` (or just `+memorize=shield>sleep`). As the rest
+finishes the Wizard studies its book and replaces one prepared spell with another
+spell of the book, in place. `srd521.MemorizeSpell` refuses a level below 5, a
+cantrip on either side, an old spell that is not prepared, an always prepared
+Signature or Mastery spell as either side, a new spell the book does not hold or that
+is already prepared, the same spell twice and a level the Wizard's slots do not
+reach. Only one swap is read: a list or a second `+memorize=` part is not the
+canonical spelling. A rest without the part studies nothing and changes nothing. A
+refused swap refuses the whole rest before any Hit Die is rolled. The Character
+tab's Short Rest options show the choice to a Wizard who has the feature (the book
+spells that are not prepared). The Long Rest preparation list is separate (above).
+
+## Consumed forms (#1999, #2000, #2001, #2002, #2003)
+
+`srd521.FormRecord` returns the pinned Riding Horse or Commoner statistics (PDF pp.
+360 and 275) and a content revision, only when the catalogue record matches the
+printed values exactly. The Riding Horse is a Large Beast, Unaligned, AC 11,
+Initiative +1, 13 HP (2d10 + 2), Speed 60 ft., Strength 16, Dexterity 13,
+Constitution 12, Intelligence 2, Wisdom 11, Charisma 7, passive Perception 10, no
+language, CR 1/4, PB +2. The Commoner is a Medium or Small Humanoid, Neutral, AC 10,
+Initiative +0, 4 HP (1d8), Speed 30 ft., every score 10, Club, Common, CR 0, PB +2.
+A record that is a Celestial or other type, has a 100-foot speed (the Phantom Steed),
+another Hit Point value, a proficiency, an extra action, bonus action or defense, or
+another trait or size is refused.
+
+- `NewFormSnapshot` pins one form at its revision and one size the source lists, with
+  the printed average Hit Points (13 or 4): a stale revision, another form's revision
+  and an unlisted size are refused.
+- `ResolveFormAttack` rolls the form's one attack from injected dice against an actual
+  target Armor Class. Hooves: +5, reach 5 ft., 1d8 + 3 Bludgeoning, so an injected 8 is
+  11. Club: +2, reach 5 ft., 1d4 Bludgeoning with no Strength bonus, so an injected 4 is
+  4. A critical hit doubles the die only. No target, no dice, a stale revision or another
+  action rolls nothing.
+- `ResolveCommonerTraining` records Training: the one skill the GM chose. The caller
+  passes `gm` only from the campaign's authoritative GM actor. A player's choice, no
+  choice (a default is never inferred), a second skill and an unknown skill are refused.
+  `CommonerTraining.Check` adds the Proficiency Bonus and Advantage to that skill only.
+
+These are rule functions with unit tests. No Wizard spell calls them yet: casting the
+spells that conjure or transform into a form is a separate item, so nothing here
+creates a creature, runs a spell or grants the Riding Horse's or Commoner's other
+mechanics to the catalogue (`Monster.Available` stays false).
+
 ## Controls
 
 - **Web.** The Character tab lists the resources, capabilities and, for a
@@ -246,8 +292,6 @@ action.
 
 ## Not covered
 
-- Memorize Spell (#1783): the Short Rest swap needs a study step and a choice
-  action that do not exist yet.
 - Casting any Wizard or Sorcerer spell, Arcane Recovery and Font of Magic
   conversions. Metamagic spending and Elemental Affinity damage are rule
   functions with no caller until casting exists.
@@ -269,6 +313,10 @@ action.
 - `internal/rules/srd521/wave3_arcane_test.go`: Restoration reset, Elemental
   Affinity damage, Metamagic spending, Dragon Wings recovery, found spells, the
   lost book, Spell Mastery and Long Rest spell changes.
+- `internal/rules/srd521/consumed_forms_test.go`: the pinned forms, snapshots,
+  attacks and Training with their negative cases. Memorize Spell is in
+  `wizard_features_test.go` and its PostgreSQL test (preview, rollback, race, replay) in
+  `arcane_fixtures_integration_test.go`.
 - `internal/rules/srd521/{sorcerer_features,wizard_features,caster_proficiencies}_test.go`:
   the items above with their negative cases. The handler integration tests also
   cover Sorcery Incarnate and Sorcerous Restoration (preview, rollback, race,

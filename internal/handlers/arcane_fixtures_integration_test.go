@@ -386,3 +386,55 @@ func TestIntegrationWizardChangesSpellsAsALongRestFinishes(t *testing.T) {
 		t.Fatalf("short rest: %+v", p)
 	}
 }
+
+func TestIntegrationWizardMemorizesASpellOnAShortRest(t *testing.T) {
+	// Level 4 has no Memorize Spell.
+	low := newResourceTable(t, "wizard", 4, 10)
+	swap := srd521.ShortRestMemorizeEntry("", srd521.MemorizeSwap{Old: "shield", New: "sleep"})
+	short := func(entry string) game.ActionIntent { return game.ActionIntent{Kind: srd521.ShortRest, EntryID: entry} }
+	if p := low.previewIntent(short(swap)); p.Available || !strings.Contains(p.Reason, "level 5") {
+		t.Fatalf("level 4: %+v", p)
+	}
+
+	w := newResourceTable(t, "wizard", 5, 10)
+	// The table's book holds magic-missile, shield and sleep and prepares the first two.
+	for reason, entry := range map[string]string{
+		"a cantrip replaced":    srd521.ShortRestMemorizeEntry("", srd521.MemorizeSwap{Old: "acid-splash", New: "sleep"}),
+		"a cantrip memorized":   srd521.ShortRestMemorizeEntry("", srd521.MemorizeSwap{Old: "shield", New: "acid-splash"}),
+		"a spell outside":       srd521.ShortRestMemorizeEntry("", srd521.MemorizeSwap{Old: "shield", New: "fireball"}),
+		"an unprepared spell":   srd521.ShortRestMemorizeEntry("", srd521.MemorizeSwap{Old: "sleep", New: "shield"}),
+		"two swaps":             "+memorize=shield>sleep+memorize=magic-missile>sleep",
+		"a swap list":           "+memorize=shield>sleep,magic-missile>sleep",
+		"a Long Rest grammar":   "+prepare=shield,sleep",
+		"an empty side":         "+memorize=shield>",
+		"memorize with no step": "memorize=shield>sleep",
+	} {
+		if p := w.previewIntent(short(entry)); p.Available {
+			t.Fatalf("%s was offered: %+v", reason, p)
+		}
+	}
+	before := campaignSnapshot(t, w.campaign)
+	p := w.previewIntent(short(swap))
+	if !p.Available || campaignSnapshot(t, w.campaign) != before || !strings.Contains(strings.Join(p.Options, " "), "Memorize Spell") {
+		t.Fatalf("preview: %+v", p)
+	}
+	if book := w.ledger().Spellbook; !slices.Equal(book.Prepared, []string{"magic-missile", "shield"}) {
+		t.Fatalf("the preview changed the book: %+v", book)
+	}
+	rest := w.restOnce(short(swap))
+	if rest.Recharge == nil || rest.Recharge.Event != srd521.RestCompleted || !strings.Contains(rest.Reason, "Memorized sleep in place of shield") {
+		t.Fatalf("short rest: %+v", rest)
+	}
+	book := w.ledger().Spellbook
+	if !slices.Equal(book.Prepared, []string{"magic-missile", "sleep"}) || !slices.Equal(book.Book, []string{"magic-missile", "shield", "sleep"}) {
+		t.Fatalf("book: %+v", book)
+	}
+	if sheet := w.sheet(); sheet.Spellbook == nil || !slices.Equal(sheet.Spellbook.Prepared, []string{"magic-missile", "sleep"}) {
+		t.Fatalf("sheet: %+v", sheet.Spellbook)
+	}
+	// A plain Short Rest still works and swaps nothing.
+	w.restOnce(short(""))
+	if book := w.ledger().Spellbook; !slices.Equal(book.Prepared, []string{"magic-missile", "sleep"}) {
+		t.Fatalf("plain rest changed the book: %+v", book)
+	}
+}

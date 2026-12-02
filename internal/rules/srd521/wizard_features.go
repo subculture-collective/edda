@@ -19,7 +19,9 @@ const (
 	SignatureLevelMin   = 20
 	savantLevelMin      = 3
 	// MasteryLevelMin is the Wizard level of Spell Mastery.
-	MasteryLevelMin     = 18
+	MasteryLevelMin = 18
+	// MemorizeLevelMin is the Wizard level of Memorize Spell.
+	MemorizeLevelMin    = 5
 	savantSpellMaxLevel = 2
 	savantSpells        = 2
 	// CopyHoursPerLevel and CopyGoldPerLevel are the time and gold to copy one

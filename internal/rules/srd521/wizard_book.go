@@ -321,3 +321,96 @@ func hitDiceLevel(sheet *CharacterSheet) int {
 	_, level := hitDiceResource(sheet)
 	return level
 }
+
+// Memorize Spell (#1783, PDF p. 79). A Wizard of level 5 or more who finishes
+// a Short Rest may study the book and replace one level 1 or higher spell it
+// has prepared with another level 1 or higher spell of the book. The Short
+// Rest entry carries the swap as "+memorize=old>new" after the usual entry;
+// no such part means no study and nothing changes.
+const shortRestMemorize = "+memorize="
+
+// MemorizeSwap is the one swap a Short Rest entry names.
+type MemorizeSwap struct{ Old, New string }
+
+// ShortRestMemorizeEntry writes the one canonical spelling of a Short Rest
+// entry with a Memorize Spell swap.
+func ShortRestMemorizeEntry(base string, m MemorizeSwap) string {
+	if m == (MemorizeSwap{}) {
+		return base
+	}
+	return base + shortRestMemorize + m.Old + ">" + m.New
+}
+
+// ParseShortRestMemorize splits a Short Rest entry into its Hit Dice and
+// Restoration part and the swap. Only the canonical spelling is read, and
+// exactly one swap: a list of swaps or an empty side is refused.
+func ParseShortRestMemorize(entry string) (base string, m MemorizeSwap, ok bool) {
+	base, swap, found := strings.Cut(entry, shortRestMemorize)
+	if found {
+		var cut bool
+		if m.Old, m.New, cut = strings.Cut(swap, ">"); !cut || !spellIDPattern.MatchString(m.Old) || !spellIDPattern.MatchString(m.New) {
+			return "", MemorizeSwap{}, false
+		}
+	}
+	if _, _, valid := ParseShortRestEntry(base); !valid || entry != ShortRestMemorizeEntry(base, m) {
+		return "", MemorizeSwap{}, false
+	}
+	return base, m, true
+}
+
+// MemorizeSpell replaces one prepared spell with another spell of the own
+// book, in place. It needs Wizard level 5. The old spell must be in the
+// prepared list: a cantrip, a spell that is not prepared and an always
+// prepared Signature or Mastery spell are refused. The new one must be a
+// different level 1 or higher spell the book holds, not already prepared or
+// always prepared, of a level the slots reach. A refused swap changes nothing.
+func MemorizeSpell(b *Build, level int, old, replacement string) error {
+	s, err := wizardSpellbook(b, level)
+	if err != nil {
+		return err
+	}
+	if level < MemorizeLevelMin {
+		return fmt.Errorf("Memorize Spell needs Wizard level %d", MemorizeLevelMin)
+	}
+	switch i := slices.Index(s.Prepared, old); {
+	case slices.Contains(s.Signature, old) || slices.Contains(s.Mastery, old):
+		return fmt.Errorf("%s is always prepared and cannot be replaced", old)
+	case slices.Contains(s.Cantrips, old):
+		return fmt.Errorf("%s is a cantrip; Memorize Spell replaces a level 1 or higher spell", old)
+	case i < 0:
+		return fmt.Errorf("%s is not one of your prepared spells", old)
+	case old == replacement:
+		return fmt.Errorf("choose a different spell to memorize")
+	case !slices.Contains(s.Book, replacement):
+		return fmt.Errorf("%s is not a level 1 or higher spell of your spellbook", replacement)
+	case slices.Contains(s.Prepared, replacement) || slices.Contains(s.Signature, replacement) || slices.Contains(s.Mastery, replacement):
+		return fmt.Errorf("%s is already prepared", replacement)
+	default:
+		next := slices.Clone(s.Prepared)
+		next[i] = replacement
+		return PrepareSpells(b, level, next)
+	}
+}
+
+// MemorizeReason names why a Short Rest entry's swap would be refused, or "".
+// It changes nothing.
+func MemorizeReason(b *Build, sheet *CharacterSheet, entry string) string {
+	_, m, ok := ParseShortRestMemorize(entry)
+	if !ok {
+		return "Choose how many Hit Dice to spend, then one prepared spell to replace and one spell of your book to memorize."
+	}
+	if m == (MemorizeSwap{}) {
+		return ""
+	}
+	if b == nil || b.Features == nil || b.Features.Spellbook == nil || !HasFeature(sheet, FeatureMemorizeSpell) {
+		return "Only a Wizard of level 5 or higher memorizes a spell."
+	}
+	probe := *b
+	features := *b.Features
+	features.Spellbook = b.Features.Spellbook.clone()
+	probe.Features = &features
+	if err := MemorizeSpell(&probe, hitDiceLevel(sheet), m.Old, m.New); err != nil {
+		return err.Error()
+	}
+	return ""
+}

@@ -170,6 +170,7 @@ func classCapabilities(class string, level int) []fixtureFeature {
 	case "wizard":
 		add(1, FeatureWizardSpellcasting, "Spellcasting (Wizard list and spellbook; casting is not playable)", wizardSpellcastingSource)
 		add(scholarLevelMin, FeatureScholar, "Scholar (Expertise in one proficient knowledge skill)", scholarSource)
+		add(MemorizeLevelMin, FeatureMemorizeSpell, "Memorize Spell (Short Rest: swap one prepared spell for another from the book)", memorizeSpellSource)
 	case "sorcerer":
 		add(1, FeatureSorcererSpellcasting, "Spellcasting (slots only; casting is not playable)", sorcererSpellcastingSource)
 		add(1, FeatureInnateSorcery, "Innate Sorcery (Bonus Action; 1 minute)", innateSorcerySource)

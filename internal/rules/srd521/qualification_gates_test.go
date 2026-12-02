@@ -78,6 +78,10 @@ func loadWizardScope(repo fs.FS) (wizardRosterScope, error) {
 func scopeRoster(fixture string) ([]string, error) {
 	_, list, ok := strings.Cut(fixture, "roster: ")
 	if !ok {
+		// The advancement gate names its roster as "Exact22 consumers: [...]".
+		_, list, ok = strings.Cut(fixture, " consumers: ")
+	}
+	if !ok {
 		return nil, fmt.Errorf("fixture names no roster")
 	}
 	end := strings.Index(list, "]")
@@ -279,7 +283,7 @@ func TestQualificationGates(t *testing.T) {
 		switch g.Issue {
 		case 2041:
 			want = []int{61, 64, 65, 66, 67, 353}
-		case 1451:
+		case 1451, 2005:
 			want = []int{285}
 		case 1452:
 			want = []int{487}
@@ -389,7 +393,7 @@ func TestQualificationGates(t *testing.T) {
 		},
 		"source pin": func(m *qualificationManifest) { m.SourceSHA256 = "0" },
 		"required gate not qualified": func(m *qualificationManifest) {
-			m.Gates[len(m.Gates)-1].Requires = []int{2005}
+			m.Gates[len(m.Gates)-1].Requires = []int{1738}
 		},
 		"gate requires itself": func(m *qualificationManifest) {
 			g := &m.Gates[len(m.Gates)-1]
