@@ -180,7 +180,7 @@ func PreviewBarbarianOrigin(o BarbarianOrigin) (*BarbarianProvenance, error) {
 func PreviewClassOrigin(o ClassOrigin) (*ClassProvenance, error) {
 	traits, ok := classTraitTable[o.Class]
 	if !ok {
-		return nil, fmt.Errorf("unsupported class: Barbarian, Cleric, Druid, Fighter, Monk, Paladin, Ranger or Rogue only")
+		return nil, fmt.Errorf("unsupported class: Barbarian, Cleric, Druid, Fighter, Monk, Paladin, Ranger, Rogue or Warlock only")
 	}
 	bg, ok := originBackgrounds[o.Background]
 	if o.Species != "human" || !ok {

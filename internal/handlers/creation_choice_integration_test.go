@@ -246,6 +246,7 @@ func TestIntegrationSubclassChoice(t *testing.T) {
 		"druid":     {24, "circle-of-the-land", []string{"circle-of-the-land-spells", "lands-aid"}, "college-of-lore"},
 		"rogue":     {24, "thief", []string{"fast-hands", "second-story-work"}, "berserker"},
 		"sorcerer":  {20, "draconic-sorcery", []string{"draconic-resilience", "draconic-spells"}, "evoker"},
+		"warlock":   {24, "fiend-patron", []string{"dark-ones-blessing", "fiend-spells"}, "thief"},
 		"wizard":    {20, "evoker", []string{"evocation-savant", "potent-cantrip"}, "draconic-sorcery"},
 	} {
 		c := newChoiceTable(t, class, 3, want.hp, 900)

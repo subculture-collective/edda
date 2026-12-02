@@ -1,4 +1,4 @@
-# Warlock fixture, Pact Magic, invocations, Mystic Arcanum and the Fiend Patron (#1502, #1503, #1554, #1555, #1556, #1557, #1497, #1499, #1490, #1593, #1738, #1486, #1488, #1498, #1530, #1538, #1507, #1509, #1510, #1525, #1531, #1532, #1533, #1539, #1516, #1526, #1608, #1609, #1610, #1624)
+# Warlock fixture, Pact Magic, invocations, Mystic Arcanum and the Fiend Patron (#1502, #1503, #1554, #1555, #1556, #1557, #1497, #1499, #1490, #1593, #1738, #1486, #1488, #1498, #1530, #1538, #1507, #1509, #1510, #1525, #1531, #1532, #1533, #1539, #1516, #1526, #1608, #1609, #1610, #1624, #1478, #1479, #1482, #1485, #1491, #1500)
 
 Part of #2154. These run on the isolated [class feature fixtures](class-features.md):
 an entitled Warlock of any level from 1 to 20, built as in [class
@@ -190,7 +190,18 @@ Investigation, Nature and Religion), Wisdom and Charisma saves, Simple weapons
 and Light armor name `creation`; the background's and species' grants keep
 their own. `WarlockEntryGrants` previews a later entry: Charisma 13 and every
 other class's primary ability, then the d8 and Light armor, under
-`later-entry`. Both only preview: no path creates or enters a Warlock.
+`later-entry`. Neither creates a Warlock. The isolated [multiclass
+fixture](character-advancement.md) enters the Warlock through the shared
+`advance-level` transaction (#1485): Fighter 4 to Warlock 1 is character level
+5 at 6,500 XP with Proficiency Bonus 3, the d8 (or 5) plus Constitution, Light
+armor and the Warlock's level 1 features listed, and no saves, weapons, skills
+or equipment. Charisma 12 is refused.
+
+Tests pin the first-class traits (#1478) and skills (#1479): the d8, Wisdom
+and Charisma saves, Simple weapons and Light armor and nothing more; two
+different Warlock skills, so three, one, a repeat, Perception or a skill the
+background already gives are refused. Arcana and Religion with Intelligence 14
+are +4 each at level 1, the Proficiency Bonus added once.
 
 Every grant is derived from choices saved under their own source, so removing
 one source's choice removes exactly its grants: `WithoutWarlockSource` of the
@@ -252,6 +263,24 @@ higher level is refused, and spending one level's use leaves the others. Only
 cohort spells cast: Circle of Death, Finger of Death and Power Word Stun today.
 Replacing an arcanum spell on a level gain is not played.
 
+## Warlock subclass (#1491)
+
+The isolated [creation choice fixture](creation-choices.md) offers the Fiend
+Patron as the Warlock's subclass at Warlock level 3, through the same
+`choose-subclass` flow as the other classes; its receipt grants Dark One's
+Blessing and Fiend Spells. Warlock 1 and 2 have no such choice, a second
+subclass is refused, and the catalogue's identity predicate reads the Warlock
+level alone.
+
+## Fiend Patron: Fiendish Resilience (#1500)
+
+From Warlock level 10 the Fiend Patron saves `resilience`: one damage type
+other than Force. The sheet then has Resistance to that type until another is
+chosen. `srd521.ChooseFiendishResilience` sets it only when a Short or Long
+Rest has finished, and replaces the earlier type; Force, an unknown type or a
+list of types is refused. A rest without a new choice keeps the old type. No
+rest control calls the rule yet.
+
 ## Fiend Patron: Dark One's Blessing (#1497)
 
 A Warlock of level 3 or more may save `subclass: "fiend-patron"`. Its features
@@ -288,6 +317,8 @@ use left the option isn't offered. The receipt records the roll under
   declared one; Contact Patron; Fiend Spells; the other invocations and Fiend
   Patron features.
 - Replacing Mystic Arcanum spells on a level gain.
+- Choosing Fiendish Resilience from the Short and Long Rest controls.
+- Casting in the multiclass fixture: Pact Magic with Spellcasting is a rule only.
 
 ## Verification
 
@@ -299,6 +330,9 @@ use left the option isn't offered. The receipt records the roll under
 - `internal/rules/srd521/warlock_grants_test.go`: creation and later-entry
   grants, the grant record of every source, removal of one source, choices
   and replacements, Pact of the Tome, Fiend Spells and the blade bond.
+- `internal/rules/srd521/warlock_core_test.go`: core traits, skills, later
+  entry, the subclass level, Fiendish Resilience and Pact Magic with
+  Spellcasting.
 - `internal/handlers/warlock_grants_integration_test.go` (PostgreSQL): the
   choice and the bond under rollback, races, replays and stale revisions;
   the pact weapon's attack; replacing Pact of the Blade.

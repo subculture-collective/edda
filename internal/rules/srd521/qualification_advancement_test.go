@@ -65,11 +65,10 @@ func TestQualifyAdvancementTableOperands(t *testing.T) {
 		level   int
 		want    string
 	}{
-		"zero class level":         {[]ClassLevel{{"fighter", 4}, {"sorcerer", 0}}, 4, "unsupported or repeated class level sorcerer 0"},
-		"total 21":                 {[]ClassLevel{{"fighter", 20}, {"sorcerer", 1}}, 21, "must add up to the character level"},
-		"levels not the total":     {[]ClassLevel{{"fighter", 4}, {"sorcerer", 1}}, 6, "must add up to the character level"},
-		"unknown class":            {[]ClassLevel{{"fighter", 4}, {"artificer", 1}}, 5, "unsupported or repeated class level artificer 1"},
-		"unadmitted warlock class": {[]ClassLevel{{"fighter", 4}, {"warlock", 1}}, 5, "unsupported or repeated class level warlock 1"},
+		"zero class level":     {[]ClassLevel{{"fighter", 4}, {"sorcerer", 0}}, 4, "unsupported or repeated class level sorcerer 0"},
+		"total 21":             {[]ClassLevel{{"fighter", 20}, {"sorcerer", 1}}, 21, "must add up to the character level"},
+		"levels not the total": {[]ClassLevel{{"fighter", 4}, {"sorcerer", 1}}, 6, "must add up to the character level"},
+		"unknown class":        {[]ClassLevel{{"fighter", 4}, {"artificer", 1}}, 5, "unsupported or repeated class level artificer 1"},
 	} {
 		bad := multiclassBuild("cleric", tc.classes...)
 		if _, err := projectMulticlass(bad, tc.level, 36, clericLevelXP[min(tc.level, 20)]); err == nil || !strings.Contains(err.Error(), tc.want) {

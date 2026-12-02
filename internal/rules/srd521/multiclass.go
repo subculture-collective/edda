@@ -83,6 +83,7 @@ var multiclassClasses = map[string]multiclassClass{
 	"ranger":    {10, 6, []string{"strength", "dexterity"}},
 	"paladin":   {10, 6, []string{"wisdom", "charisma"}},
 	"rogue":     {8, 5, []string{"dexterity", "intelligence"}},
+	"warlock":   {8, 5, []string{"wisdom", "charisma"}},
 	"wizard":    {6, 4, []string{"intelligence", "wisdom"}},
 }
 
