@@ -23,6 +23,9 @@ func isAfflictionSpell(id string) bool {
 // orb leaps to the next one, with its own attack and damage roll. Any other
 // spell attack has one target.
 func confirmSpellAttacks(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, plan *game.CohortPlan, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
+	if plan.Spell.ID == srd521.ScorchingRaySpell {
+		return confirmRays(ctx, tx, campaignID, pc, sheet, plan, targets, encounter, request, r, dice)
+	}
 	if plan.Spell.ID != srd521.ChromaticOrbSpell {
 		_, err := confirmSpellAttack(ctx, tx, campaignID, pc, sheet, plan, targets[0], encounter, request, r, dice)
 		return err
@@ -106,19 +109,28 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 				continue
 			}
 		}
-		saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, t.ID, a.Ability, "none", dc, encounter)
-		if err != nil || saver.Defense == nil {
-			return cmpErr(err)
-		}
-		// The target saves with Advantage while the caster or its allies are
-		// fighting it, which an active encounter means.
-		saver.Save.Advantage = a.DamageEnds
-		saved, err := saver.Save.Resolve(dice)
-		if err != nil {
-			return err
+		saved, noSave := false, a.NoSave
+		if !noSave {
+			saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, t.ID, a.Ability, "none", dc, encounter)
+			if err != nil || saver.Defense == nil {
+				return cmpErr(err)
+			}
+			// The target saves with Advantage while the caster or its allies are
+			// fighting it, which an active encounter means.
+			saver.Save.Advantage = a.DamageEnds
+			if saved, err = saver.Save.Resolve(dice); err != nil {
+				return err
+			}
 		}
 		if saved {
 			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: saveWord(true, a.Ability) + ": no effect"})
+			continue
+		}
+		// Power Word Stun stuns a creature of 150 Hit Points or fewer; a
+		// stronger one only has its Speed reduced to 0 until the caster's next turn.
+		if spell.ID == srd521.PowerWordStunSpell && !srd521.PowerWordStunStuns(t.HP) {
+			encounter.Slow(t.ID, pc.ID, powerWordStunSlowFeet)
+			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: "needs no saving throw: it is not Stunned, but its Speed is 0 until the start of your next turn"})
 			continue
 		}
 		applied, err := ApplyConditionInstance(ctx, tx, campaignID, t.ID, encounter, instance, dice)
@@ -126,6 +138,9 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			return err
 		}
 		outcome := saveWord(false, a.Ability)
+		if noSave {
+			outcome = "needs no saving throw"
+		}
 		if !applied.Applied {
 			outcome += ": it is immune to the " + instance.Condition + " condition"
 		} else {

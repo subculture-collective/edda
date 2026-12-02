@@ -464,7 +464,7 @@ func appendSpeedEvents(out []api.ResolutionEvent, speeds []*srd521.SpeedReceipt)
 // appendDelayedEvents adds each delayed damage event that resolved or closed.
 func appendDelayedEvents(out []api.ResolutionEvent, events []srd521.DelayedDamage) []api.ResolutionEvent {
 	for _, event := range events {
-		if event.Spell == srd521.AcidArrowSpell && (event.Status == srd521.DelayedResolved || event.Status == srd521.DelayedUnavailable) {
+		if (event.Spell == srd521.AcidArrowSpell || event.Spell == srd521.VitriolicSphereSpell) && (event.Status == srd521.DelayedResolved || event.Status == srd521.DelayedUnavailable) {
 			out = append(out, api.ResolutionEvent{Type: "srd_delayed_damage", Label: "Delayed damage", Outcome: event.Reason, Details: map[string]any{"receipt": event}})
 		}
 	}

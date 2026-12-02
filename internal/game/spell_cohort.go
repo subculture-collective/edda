@@ -138,6 +138,10 @@ type CohortPlan struct {
 	ChainFromFirst bool
 	// Linked marks a spell whose later targets must be linked.
 	Linked bool
+	// Strikes is how many darts or rays a Magic Missile or Scorching Ray cast
+	// makes. A cast names one creature, which takes them all, or one entry for
+	// each strike, which may repeat a creature.
+	Strikes int
 }
 
 // CohortMaterial is one owned item recorded as a costly component.
@@ -244,6 +248,9 @@ func (p *CohortPlan) Select(single uuid.UUID, several []uuid.UUID) ([]CohortTarg
 	if len(ids) < 1 || len(ids) > max(1, p.MaxTargets) {
 		return nil, false
 	}
+	if p.Strikes > 0 {
+		return p.selectStrikes(ids)
+	}
 	for i := 1; p.Linked && i < len(ids); i++ {
 		from := ids[i-1]
 		if p.ChainFromFirst {
@@ -257,6 +264,27 @@ func (p *CohortPlan) Select(single uuid.UUID, several []uuid.UUID) ([]CohortTarg
 	for i, id := range ids {
 		index := slices.IndexFunc(p.Targets, func(t CohortTarget) bool { return t.ID == id })
 		if index < 0 || slices.Contains(ids[:i], id) {
+			return nil, false
+		}
+		out = append(out, p.Targets[index])
+	}
+	return out, true
+}
+
+// selectStrikes validates the strikes of a Magic Missile or Scorching Ray: one
+// creature that takes every strike, or exactly one entry for each strike. An
+// entry may repeat a creature; it is a creature the preparation offered.
+func (p *CohortPlan) selectStrikes(ids []uuid.UUID) ([]CohortTarget, bool) {
+	if len(ids) == 1 {
+		ids = slices.Repeat(ids, p.Strikes)
+	}
+	if len(ids) != p.Strikes {
+		return nil, false
+	}
+	out := make([]CohortTarget, 0, len(ids))
+	for _, id := range ids {
+		index := slices.IndexFunc(p.Targets, func(t CohortTarget) bool { return t.ID == id })
+		if index < 0 {
 			return nil, false
 		}
 		out = append(out, p.Targets[index])
@@ -616,7 +644,9 @@ var cohortEncounterSpells = []string{srd521.SacredFlameSpell, srd521.MassHealing
 	srd521.MistyStepSpell, srd521.RayOfFrostSpell, srd521.ShockingGraspSpell, srd521.SleepSpell, srd521.SleetStormSpell,
 	srd521.DivineSmiteSpell, srd521.DivineFavorSpell,
 	srd521.BlindnessDeafnessSpell, srd521.ChainLightningSpell, srd521.CharmMonsterSpell, srd521.CharmPersonSpell, srd521.ChillTouchSpell,
-	srd521.ChromaticOrbSpell, srd521.CircleOfDeathSpell, srd521.ColorSpraySpell, srd521.AcidArrowSpell}
+	srd521.ChromaticOrbSpell, srd521.CircleOfDeathSpell, srd521.ColorSpraySpell, srd521.AcidArrowSpell,
+	srd521.BlackTentaclesSpell, srd521.DisintegrateSpell, srd521.FingerOfDeathSpell, srd521.FreezingSphereSpell, srd521.HoldMonsterSpell, srd521.MagicMissileSpell,
+	srd521.PowerWordStunSpell, srd521.ScorchingRaySpell, srd521.ShatterSpell, srd521.SorcerousBurstSpell, srd521.SunburstSpell, srd521.VitriolicSphereSpell}
 
 // smiteTargets is the creature the player's open smite window names: the one
 // it just hit. It needs an active encounter, an open window and a known
@@ -754,6 +784,18 @@ var cohortRules = map[string]string{
 	srd521.BlindnessDeafnessSpell: "A creature you can see within 120 feet makes a Constitution saving throw or is Blinded or Deafened (your choice) for 1 minute; no Concentration. At the end of each of its turns it saves again, ending the spell on itself on a success. +1 creature for each slot level above 2. Encounter only.",
 	srd521.ChainLightningSpell:    "A creature you can see within 150 feet and up to three others a ruled 30 feet or less from it each make a Dexterity saving throw, taking 10d8 Lightning damage, or half on a success. +1 other creature for each slot level above 6. Each creature is a target once.",
 	srd521.CircleOfDeathSpell:     "Each creature in a 60-foot-radius Sphere at a ruled point within 150 feet makes a Constitution saving throw, taking 8d8 Necrotic damage, or half on a success; +2d8 for each slot level above 6. Consumes nothing: it needs powder of crushed black pearl you own worth 500+ GP.",
+	srd521.BlackTentaclesSpell:    "A 20-foot square of ground at a ruled point within 90 feet fills with tentacles and becomes Difficult Terrain; concentration up to 1 minute. Each creature in it makes a Strength saving throw, taking 3d6 Bludgeoning damage and becoming Restrained until the spell ends on a failure. A creature saves once per turn when it enters or ends its turn there. A Restrained creature can use an action for a Strength (Athletics) check against your spell save DC to break free. Encounter only.",
+	srd521.DisintegrateSpell:      "A creature you can see within 60 feet makes a Dexterity saving throw, taking 10d6 + 40 Force damage on a failure and nothing on a success; +3d6 for each slot level above 6. A creature this damage reduces to 0 Hit Points is disintegrated: nothing but fine dust remains. Creatures only; objects and force constructs are not offered.",
+	srd521.FingerOfDeathSpell:     "A creature you can see within 60 feet makes a Constitution saving throw, taking 7d8 + 30 Necrotic damage on a failure and half on a success. The Humanoid it kills does not rise as a zombie here.",
+	srd521.FreezingSphereSpell:    "Each creature in a 60-foot-radius Sphere at a ruled point within 300 feet makes a Constitution saving throw, taking 10d6 Cold damage, or half on a success; +1d6 for each slot level above 6. Water is not frozen and the sphere is not held.",
+	srd521.HoldMonsterSpell:       "A creature you can see within 90 feet makes a Wisdom saving throw or is Paralyzed; concentration up to 1 minute. At the end of each of its turns it saves again, ending the spell on itself on a success. +1 target for each slot level above 5. Encounter only.",
+	srd521.MagicMissileSpell:      "Three darts of magical force, each at a creature you can see within 120 feet, each dealing 1d4 + 1 Force damage; they strike at once and never miss. +1 dart for each slot level above 1. Name one creature to send every dart at it, or one entry for each dart.",
+	srd521.PowerWordStunSpell:     "A creature you can see within 60 feet with 150 Hit Points or fewer is Stunned; one with more has its Speed reduced to 0 until the start of your next turn. No saving throw at first. A Stunned creature saves Constitution at the end of each of its turns, ending the spell on itself on a success. Encounter only.",
+	srd521.ScorchingRaySpell:      "Three rays of fire, each a ranged spell attack against a creature you can see within 120 feet: 2d6 Fire damage on a hit. +1 ray for each slot level above 2. Name one creature to send every ray at it, or one entry for each ray.",
+	srd521.ShatterSpell:           "Each creature in a 10-foot-radius Sphere at a ruled point within 60 feet makes a Constitution saving throw, taking 3d8 Thunder damage, or half on a success; +1d8 for each slot level above 2.",
+	srd521.SorcerousBurstSpell:    "A ranged spell attack against a creature or object within 120 feet: 1d8 damage of a type you choose (Acid, Cold, Fire, Lightning, Poison, Psychic or Thunder), with more dice at total levels 5, 11 and 17. Each d8 that shows an 8 lets you roll one more d8 and add it, up to your spellcasting modifier in extra dice for the cast.",
+	srd521.SunburstSpell:          "Each creature in a 60-foot-radius Sphere at a ruled point within 150 feet makes a Constitution saving throw, taking 12d6 Radiant damage and becoming Blinded for 1 minute on a failure, or half damage on a success. A Blinded creature saves again at the end of each of its turns. Encounter only for the Blinded condition.",
+	srd521.VitriolicSphereSpell:   "Each creature in a 20-foot-radius Sphere at a ruled point within 150 feet makes a Dexterity saving throw, taking 10d4 Acid damage now and 5d4 Acid damage at the end of its next turn on a failure, or half of the first damage and nothing later on a success; +2d4 to the first damage for each slot level above 4. The later damage waits only for a creature in the encounter.",
 	srd521.GreaterRestoration:     "A creature you touch loses one chosen effect. Offered here: the Charmed condition from every source, or one reduction to its Hit Point maximum, which heals nothing. Fixture restriction: yourself and your own characters. Consumes diamond dust worth 100+ GP.",
 }
 

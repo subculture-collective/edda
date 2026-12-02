@@ -152,6 +152,21 @@ type AreaSpell struct {
 	// Condition is the condition a failed save gives until the end of the
 	// caster's next turn, and Source its trusted source.
 	Condition, Source string
+	// ConditionSeconds, when set, lasts the condition that long instead, with
+	// the same save repeated at the end of each of the creature's turns. The
+	// condition then follows the damage save: only a creature that fails it
+	// has it.
+	ConditionSeconds int
+	// Flat is fixed damage added to the first roll; half on a save halves it too.
+	Flat int
+	// Fixed marks a spell whose higher slot adds no damage dice.
+	Fixed bool
+	// Later is damage a creature that failed its save takes at the end of its
+	// next turn, rolled then (Vitriolic Sphere).
+	Later *DamageDice
+	// Lasting marks a condition a failed save gives until the spell ends, which
+	// the creature may break with a Strength (Athletics) check (Black Tentacles).
+	Lasting bool
 }
 
 var areaSpells = map[string]AreaSpell{
@@ -177,6 +192,18 @@ var areaSpells = map[string]AreaSpell{
 	// Wind Wall's length is up to 50 feet; its damage is rolled once, when it
 	// appears. The ruling must state a continuous path along the ground.
 	WindWallSpell: {Shape: "wall", SizeFeet: WindWallLengthFeet, UpTo: true, Ability: "strength", Damage: []DamageDice{{"bludgeoning", 4, 8}}, HalfOnSave: true},
+
+	// The second wave of Sorcerer and Wizard spells (arcane_spells_wave2.go).
+	// Disintegrate and Finger of Death save one visible creature, as Blight does.
+	// Black Tentacles: a 20-foot square; a failed Strength save takes 3d6
+	// Bludgeoning and is Restrained until the spell ends.
+	BlackTentaclesSpell:  {Shape: "square", SizeFeet: 20, Ability: "strength", Damage: []DamageDice{{"bludgeoning", 3, 6}}, Fixed: true, Condition: ConditionRestrained, Source: BlackTentaclesSource, Lasting: true},
+	DisintegrateSpell:    {Shape: "creature", Ability: "dexterity", Damage: []DamageDice{{"force", 10, 6}}, Flat: DisintegrateFlat, SlotDice: 3},
+	FingerOfDeathSpell:   {Shape: "creature", Ability: "constitution", Damage: []DamageDice{{"necrotic", 7, 8}}, Flat: FingerOfDeathFlat, HalfOnSave: true, Fixed: true},
+	FreezingSphereSpell:  {Shape: "sphere", SizeFeet: 60, Ability: "constitution", Damage: []DamageDice{{"cold", 10, 6}}, HalfOnSave: true},
+	ShatterSpell:         {Shape: "sphere", SizeFeet: 10, Ability: "constitution", Damage: []DamageDice{{"thunder", 3, 8}}, HalfOnSave: true},
+	SunburstSpell:        {Shape: "sphere", SizeFeet: 60, Ability: "constitution", Damage: []DamageDice{{"radiant", 12, 6}}, HalfOnSave: true, Fixed: true, Condition: ConditionBlinded, Source: SunburstSource, ConditionSeconds: 60},
+	VitriolicSphereSpell: {Shape: "sphere", SizeFeet: 20, Ability: "dexterity", Damage: []DamageDice{{"acid", 10, 4}}, HalfOnSave: true, SlotDice: 2, Later: &DamageDice{"acid", VitriolicDelayedDice, 4}},
 }
 
 // AreaSpellByID returns an area spell's contract.
@@ -192,7 +219,7 @@ func (a AreaSpell) SizeAt(spellLevel, slot int) int {
 
 // IsCircleSpell reports a spell this file owns.
 func IsCircleSpell(id string) bool {
-	return slices.ContainsFunc(circleSpells, func(s CohortSpell) bool { return s.ID == id })
+	return slices.ContainsFunc(slices.Concat(circleSpells, arcaneWave2Spells), func(s CohortSpell) bool { return s.ID == id })
 }
 
 // SourceID is a spell's source ID.
@@ -231,6 +258,8 @@ var zoneRules = map[string]ZoneRule{
 	// Spike Growth only changes the ground: neither saves again.
 	EntangleSpell:    {Difficult: true},
 	SpikeGrowthSpell: {Difficult: true},
+	// Black Tentacles saves on entering and at the end of a creature's turn.
+	BlackTentaclesSpell: {Difficult: true, Triggers: []string{ZoneEnters, ZoneTurnEnd}},
 }
 
 // ZoneRuleFor returns a zone spell's rule.
@@ -269,12 +298,15 @@ func RollAreaDamage(spell CohortSpell, level, slot int, dice Dice) ([]DamageRoll
 		count := d.Count
 		if spell.Level == 0 {
 			count *= CantripTier(level)
-		} else if i == 0 {
+		} else if i == 0 && !area.Fixed {
 			count += (slot - spell.Level) * max(1, area.SlotDice)
 		}
 		rolls, total, err := RollCohortDice(count, d.Sides, dice)
 		if err != nil {
 			return nil, err
+		}
+		if i == 0 {
+			total += area.Flat
 		}
 		out = append(out, DamageRoll{d.Type, rolls, total})
 	}
@@ -345,6 +377,8 @@ type AttackSpell struct {
 	Type   string
 	Ranged bool
 	Dice   int
+	// Fixed marks a spell whose higher slot adds rays, not damage dice.
+	Fixed bool
 }
 
 var attackSpells = map[string]AttackSpell{
@@ -358,6 +392,11 @@ var attackSpells = map[string]AttackSpell{
 	AcidArrowSpell:     {Sides: 4, Type: "acid", Ranged: true, Dice: 4},
 	// Chromatic Orb's damage type is the caster's choice (ChromaticOrbTypes).
 	ChromaticOrbSpell: {Sides: 8, Ranged: true, Dice: 3},
+	// Scorching Ray's higher slot adds a ray; each ray is its own attack.
+	ScorchingRaySpell: {Sides: 6, Type: "fire", Ranged: true, Dice: 2, Fixed: true},
+	// Sorcerous Burst's damage type is the caster's choice (SorcerousBurstTypes)
+	// and its 8s explode.
+	SorcerousBurstSpell: {Sides: 8, Ranged: true},
 }
 
 // AttackSpellByID returns an attack cantrip's contract.
@@ -383,13 +422,20 @@ func ResolveSlotSpellAttack(sheet *CharacterSheet, spell CohortSpell, level, slo
 // type is the caster's choice (Chromatic Orb); other spells pass "".
 func ResolveChoiceSpellAttack(sheet *CharacterSheet, spell CohortSpell, level, slot int, damageType string, armorClass int, facts IncomingAttack, dice Dice) (*AttackReceipt, error) {
 	cantrip, ok := AttackSpellByID(spell.ID)
-	if spell.ID == ChromaticOrbSpell {
-		if !slices.Contains(ChromaticOrbTypes, damageType) {
+	switch spell.ID {
+	case ChromaticOrbSpell, SorcerousBurstSpell:
+		types := ChromaticOrbTypes
+		if spell.ID == SorcerousBurstSpell {
+			types = SorcerousBurstTypes
+		}
+		if !slices.Contains(types, damageType) {
 			return nil, fmt.Errorf("unsupported spell attack")
 		}
 		cantrip.Type = damageType
-	} else if damageType != "" {
-		return nil, fmt.Errorf("unsupported spell attack")
+	default:
+		if damageType != "" {
+			return nil, fmt.Errorf("unsupported spell attack")
+		}
 	}
 	if !ok || !IsSpellCohortFixture(sheet) || sheet.Spellcasting == nil || armorClass < 1 || dice == nil || (spell.Level == 0) != (slot == 0) || (slot != 0 && (slot < spell.Level || slot > 9)) {
 		return nil, fmt.Errorf("unsupported spell attack")
@@ -411,13 +457,18 @@ func ResolveChoiceSpellAttack(sheet *CharacterSheet, spell CohortSpell, level, s
 		return attack, err
 	}
 	count := CantripTier(level)
-	if spell.Level > 0 {
+	if spell.Level > 0 && cantrip.Fixed {
+		count = cantrip.Dice
+	} else if spell.Level > 0 {
 		count = cantrip.Dice + slot - spell.Level
 	}
 	if attack.Outcome == "critical-hit" {
 		count *= 2
 	}
 	attack.DamageDice, attack.Damage, err = RollCohortDice(count, cantrip.Sides, dice)
+	if err == nil && spell.ID == SorcerousBurstSpell {
+		attack.DamageDice, attack.Damage, err = ExplodingBurst(attack.DamageDice, sheet.Spellcasting.Modifier.Value, dice)
+	}
 	return attack, err
 }
 
@@ -480,7 +531,7 @@ func circleChoices(id string) []SpellChoice {
 	case BlindnessDeafnessSpell:
 		return []SpellChoice{{ID: ConditionBlinded, Label: "The Blinded condition"}, {ID: ConditionDeafened, Label: "The Deafened condition"}}
 	}
-	return nil
+	return arcaneWave2Choices(id)
 }
 
 // FreedomOfMovementKey holds a live Freedom of Movement in a character's stats.

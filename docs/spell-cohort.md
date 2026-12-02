@@ -285,6 +285,48 @@ extra feet for each 5 feet they move.
 - An Incapacitated NPC takes its turn without acting, and a Prone one stands
   up first when it can.
 
+## Second wave of Sorcerer and Wizard spells
+
+Part of the Sorcerer and Wizard trackers (#2151, #2153). Like the first wave,
+each is a cohort spell on the printed lists named below, and the Cleric fixture
+can be entitled to them too.
+
+| Spell | Resolves as |
+|---|---|
+| Disintegrate (6) | One creature the caster sees within 60 feet makes a Dexterity save: 10d6 + 40 Force on a failure (+3d6 for each slot level above 6), nothing on a success. Damage that brings it to 0 Hit Points leaves the receipt line that only dust remains. Creatures only. |
+| Finger of Death (7) | One creature the caster sees within 60 feet makes a Constitution save: 7d8 + 30 Necrotic, half on a success. A higher slot adds nothing. |
+| Freezing Sphere (6) | A 60-foot-radius Sphere at a ruled point within 300 feet. Constitution save, 10d6 Cold, half on a success; +1d6 for each slot level above 6. |
+| Shatter (2) | A 10-foot-radius Sphere at a ruled point within 60 feet. Constitution save, 3d8 Thunder, half on a success; +1d8 for each slot level above 2. |
+| Sunburst (8) | A 60-foot-radius Sphere at a ruled point within 150 feet. Constitution save, 12d6 Radiant and Blinded for 1 minute on a failure, half damage and no condition on a success. In an encounter the Blinded instance is source-bound and the creature saves Constitution again at the end of each of its turns; a success ends only this instance. Outside an encounter no turn order ends it, so the receipt says so. |
+| Vitriolic Sphere (4) | A 20-foot-radius Sphere at a ruled point within 150 feet. Dexterity save: 10d4 Acid now and 5d4 Acid at the end of the creature's next turn on a failure; half of the first damage and nothing later on a success. +2d4 for each slot level above 4, to the first damage only. The later damage is a delayed event and needs an encounter that tracks the creature's turns; otherwise the receipt says it does not apply. |
+| Hold Monster (5) | As Hold Person, for any creature, within 90 feet: Wisdom save or Paralyzed, Concentration up to 1 minute, a Wisdom save at the end of each of its turns that ends the spell on it. +1 creature for each slot level above 5. Encounter only. |
+| Power Word Stun (8) | One creature the caster sees within 60 feet, with no save at first. At 150 Hit Points or fewer it gains a Stunned instance from the spell and saves Constitution at the end of each of its turns, a success ending only that instance; with more, its Speed is 0 until the start of the caster's next turn. The Hit Points are read from the saved creature and never appear in a receipt, though the two outcomes differ. Encounter only. |
+| Magic Missile (1) | Three darts (+1 for each slot level above 1), each 1d4 + 1 Force, never missing and allowing no save, at creatures the caster sees within 120 feet. See [strikes](#darts-and-rays) below. |
+| Scorching Ray (2) | Three rays (+1 for each slot level above 2), each its own ranged spell attack within 120 feet for 2d6 Fire; a Critical Hit doubles that ray's dice. A higher slot adds rays, not damage. A ray at a creature an earlier ray brought to 0 Hit Points is spent with no effect. See [strikes](#darts-and-rays) below. |
+| Sorcerous Burst (cantrip, Sorcerer) | A ranged spell attack against a creature or object within 120 feet: 1d8 (2, 3 and 4 dice at total levels 5, 11 and 17) of a chosen type: `acid`, `cold`, `fire`, `lightning`, `poison`, `psychic` or `thunder`; the choice is required. Each d8 that shows an 8, including an extra one, lets the caster roll one more d8 and add it, up to the spellcasting modifier in extra dice for the whole cast; a Critical Hit rolls the dice twice first. An object takes the damage as receipt text only, as with Fire Bolt, and nothing ignites. |
+| Black Tentacles (4, Wizard) | A 20-foot square at a ruled point within 90 feet, Difficult Terrain; Concentration up to 1 minute; encounter only. Each creature ruled inside makes a Strength save (its modifier must be ruled) or takes 3d6 Bludgeoning and gains a Restrained instance from the spell. A creature saves once per turn when it enters the area or ends its turn there; on a failure it takes the damage again and, if not already held, is Restrained. The restraint ends with the spell or when the creature breaks free with a Strength (Athletics) check against the caster's save DC, as for Web and Entangle; the DC stays hidden. |
+
+### Darts and rays
+
+Magic Missile and Scorching Ray name their targets by strike. A cast names
+either one creature, which takes every dart or ray, or exactly one entry for
+each (`target_ids` in order), and an entry may repeat a creature. Naming two
+creatures for three darts is refused, since the source leaves the split to the
+caster. A client that picks only distinct creatures can therefore send one
+creature or one for each strike; the preview's `max_targets` is the strike count.
+
+**Not modelled.** Hold Monster, Power Word Stun, Black Tentacles and the
+encounter part of Sunburst and Vitriolic Sphere exist only while an encounter
+tracks turns. Edda has no creature types beyond the rulings, so Shatter's
+Construct Disadvantage and its damage to unworn, unattended nonmagical objects
+are not offered and Shatter is not complete; Disintegrate's dust of worn and
+carried gear and its object and force-construct case are receipt text or absent,
+and Finger of Death makes no zombie. Edda has no revival model, so "only True
+Resurrection or Wish" is not enforced. A creature's escape from Black Tentacles
+is the player's own `escape` action; Edda's NPC does not try to break free.
+Sunburst ending magical Darkness and Magic Missile's Shield immunity have no
+model.
+
 ## Obscured areas and sight
 
 A zone's obscurement is read by the shared sight rule (`srd521.CanSee` and

@@ -87,12 +87,18 @@ type Affliction struct {
 	Humanoid bool
 	// Creator marks a condition tied to the caster (Charmed).
 	Creator bool
+	// NoSave marks a spell whose first effect needs no saving throw; Ability is
+	// then only the repeated save (Power Word Stun).
+	NoSave bool
 }
 
 var afflictions = map[string]Affliction{
 	BlindnessDeafnessSpell: {Source: BlindnessDeafnessSource, Ability: "constitution", Seconds: 60, Repeat: true},
 	CharmPersonSpell:       {Source: CharmPersonSource, Ability: "wisdom", Seconds: 3600, DamageEnds: true, Humanoid: true, Creator: true},
 	CharmMonsterSpell:      {Source: CharmMonsterSource, Ability: "wisdom", Seconds: 3600, DamageEnds: true, Creator: true},
+	// Power Word Stun's Stunned lasts until a save ends it; an encounter that
+	// runs an hour ends it too.
+	PowerWordStunSpell: {Source: PowerWordStunSource, Ability: "constitution", Seconds: 3600, Repeat: true, NoSave: true},
 }
 
 // AfflictionByID returns an affliction spell's contract.
@@ -120,6 +126,8 @@ func AfflictionCondition(spell, choice string) string {
 	switch spell {
 	case CharmPersonSpell, CharmMonsterSpell:
 		return ConditionCharmed
+	case PowerWordStunSpell:
+		return ConditionStunned
 	case BlindnessDeafnessSpell:
 		if choice == ConditionBlinded || choice == ConditionDeafened {
 			return choice
@@ -150,6 +158,8 @@ func AfflictionLine(spell, choice string) string {
 	switch spell {
 	case BlindnessDeafnessSpell:
 		return fmt.Sprintf("is %s for up to 1 minute and saves again at the end of each of its turns", choice)
+	case PowerWordStunSpell:
+		return "is Stunned and saves again at the end of each of its turns"
 	case CharmPersonSpell, CharmMonsterSpell:
 		return "is Charmed by you and regards you as a friendly acquaintance for up to 1 hour; it can't attack you, and your or your allies' damage ends it"
 	}
