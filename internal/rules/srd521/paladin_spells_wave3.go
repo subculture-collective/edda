@@ -126,7 +126,7 @@ func CommuneAnswers(answers []string) bool {
 
 // IsPaladinWave3Utility reports a spell of this wave the utility path owns.
 func IsPaladinWave3Utility(id string) bool {
-	return id == ThaumaturgySpell || id == CommuneSpell
+	return id == ThaumaturgySpell || id == CommuneSpell || id == CreateFoodAndWaterSpell || id == PurifyFoodAndDrinkSpell
 }
 
 func paladinWave3Choices(id string) []SpellChoice {
@@ -377,4 +377,111 @@ func init() {
 	paladinWave3Spells = append(paladinWave3Spells,
 		CohortSpell{ID: ProtectionFromEvilAndGoodSpell, Label: "Protection from Evil and Good", Level: 1, Casting: CastingAction, Concentration: 600, RangeFeet: 5, Somatic: true, MaterialText: "a flask of Holy Water worth 25+ GP, consumed", Costly: true},
 		CohortSpell{ID: DispelEvilAndGoodSpell, Label: "Dispel Evil and Good", Level: 5, Casting: CastingAction, Concentration: 60, Somatic: true, MaterialText: "powdered silver and iron"})
+}
+
+// Create Food and Water and Purify Food and Drink (SRD 5.2.1 PDF pp. 120 and
+// 157; adapted). Create Food and Water is a level 3 Magic action, 30 feet,
+// instantaneous: 45 pounds of food of the caster's choice and 30 gallons of
+// clean water appear on the ground or in containers within range, and uneaten
+// food spoils after 24 hours. Purify Food and Drink is a level 1 Magic action or
+// Ritual, 10 feet: poison and rot leave nonmagical food and drink in a 5-foot
+// radius Sphere. Edda tracks neither food nor containers, so the GM's rulings
+// state where the food can appear and what the Sphere holds.
+const (
+	CreateFoodAndWaterSpell = "create-food-and-water"
+	PurifyFoodAndDrinkSpell = "purify-food-and-drink"
+
+	CreateFoodRangeFeet   = 30
+	CreatedFoodPounds     = 45
+	CreatedWaterGallons   = 30
+	CreatedFoodSpoilHours = 24
+	PurifyRangeFeet       = 10
+	PurifySphereFeet      = 5
+	PurifyMaxEntries      = 20
+
+	// PlacementKey rules where created things can appear; ProvisionsKey rules
+	// what the Sphere of Purify Food and Drink holds. The model can write neither.
+	PlacementKey      = "srd521_placement"
+	placementProfile  = "placement-v1"
+	ProvisionsKey     = "srd521_provisions"
+	provisionsProfile = "provisions-v1"
+)
+
+// PlacementRuling is the GM's ruling of an open space or container the caster
+// can see where created things can appear.
+type PlacementRuling struct {
+	Profile  string `json:"profile"`
+	Location string `json:"location_id"`
+	Hidden   *bool  `json:"hidden"`
+	Distance *int   `json:"distance_feet"`
+	Sight    *bool  `json:"line_of_sight"`
+	Clear    *bool  `json:"unoccupied"`
+}
+
+// ValidPlacement reports a full ruling at scene location within maxFeet.
+func (p PlacementRuling) ValidPlacement(location string, maxFeet int) bool {
+	return p.Profile == placementProfile && location != "" && p.Location == location && p.Hidden != nil && !*p.Hidden && p.Sight != nil && *p.Sight && p.Clear != nil && *p.Clear && p.Distance != nil && *p.Distance >= 0 && *p.Distance <= maxFeet
+}
+
+// CreatedProvisionsOutcome is what Create Food and Water makes.
+func CreatedProvisionsOutcome(spoilsAt int) string {
+	return fmt.Sprintf("%d pounds of bland but nourishing food of your choice and %d gallons of clean water appear in the ruled space; uneaten food spoils after %d hours (at second %d), and nothing created is worth money", CreatedFoodPounds, CreatedWaterGallons, CreatedFoodSpoilHours, spoilsAt)
+}
+
+// SphereProvisions are the entries of the Sphere a Purify Food and Drink casting
+// covers, ruled by the GM.
+type SphereProvisions struct {
+	Profile  string           `json:"profile"`
+	Location string           `json:"location_id"`
+	Hidden   *bool            `json:"hidden"`
+	Distance *int             `json:"distance_feet"`
+	Sphere   *int             `json:"sphere_feet"`
+	Entries  []ProvisionEntry `json:"entries"`
+}
+
+// ProvisionEntry is one food or drink in the Sphere.
+type ProvisionEntry struct {
+	Kind    string `json:"kind"`
+	Taint   string `json:"taint"`
+	Magical *bool  `json:"magical"`
+}
+
+// ValidProvisions reports a full ruling at scene location: the point within 10
+// feet, a Sphere of exactly 5 feet, and one to twenty well-formed entries.
+func (p SphereProvisions) ValidProvisions(location string) bool {
+	if p.Profile != provisionsProfile || location == "" || p.Location != location || p.Hidden == nil || *p.Hidden || p.Distance == nil || *p.Distance < 0 || *p.Distance > PurifyRangeFeet || p.Sphere == nil || *p.Sphere != PurifySphereFeet || len(p.Entries) < 1 || len(p.Entries) > PurifyMaxEntries {
+		return false
+	}
+	for _, e := range p.Entries {
+		if !slices.Contains([]string{"food", "drink"}, e.Kind) || !slices.Contains([]string{"poison", "rot", "none"}, e.Taint) || e.Magical == nil {
+			return false
+		}
+	}
+	return true
+}
+
+// Purify removes poison and rot from every nonmagical entry. It returns the
+// entries after the spell and what changed. Magical entries are untouched, and
+// a clean entry changes nothing.
+func (p SphereProvisions) Purify() (after []ProvisionEntry, poison, rot, magical int) {
+	after = slices.Clone(p.Entries)
+	for i, e := range after {
+		switch {
+		case *e.Magical && e.Taint != "none":
+			magical++
+		case e.Taint == "poison":
+			poison++
+			after[i].Taint = "none"
+		case e.Taint == "rot":
+			rot++
+			after[i].Taint = "none"
+		}
+	}
+	return after, poison, rot, magical
+}
+
+func init() {
+	paladinWave3Spells = append(paladinWave3Spells,
+		CohortSpell{ID: CreateFoodAndWaterSpell, Label: "Create Food and Water", Level: 3, Casting: CastingAction, RangeFeet: CreateFoodRangeFeet, Somatic: true},
+		CohortSpell{ID: PurifyFoodAndDrinkSpell, Label: "Purify Food and Drink", Level: 1, Casting: CastingAction, Ritual: true, RangeFeet: PurifyRangeFeet, Somatic: true})
 }

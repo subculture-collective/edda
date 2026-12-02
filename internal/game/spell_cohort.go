@@ -146,8 +146,12 @@ type CohortPlan struct {
 	// Omen and Answer are the GM's ruled omen and reply Augury and Divination
 	// give, disclosed only on confirmation.
 	Omen, Answer string
-	// Answers are the GM's ruled answers Commune gives.
-	Answers []string
+	// Answers are the GM's ruled answers Commune gives, Placement the space
+	// Create Food and Water fills and Provisions the Sphere Purify Food and
+	// Drink covers.
+	Answers    []string
+	Placement  *srd521.PlacementRuling
+	Provisions *srd521.SphereProvisions
 	// RepeatSlot is the slot level a live Vampiric Touch or Sunbeam was cast
 	// with, which its repeat uses again.
 	RepeatSlot int
@@ -1266,6 +1270,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot}
 	if len(plan.Answers) > 0 {
 		revision = append(revision, plan.Answers)
+	}
+	if plan.Placement != nil || plan.Provisions != nil {
+		revision = append(revision, plan.Placement, plan.Provisions)
 	}
 	encoded, err := json.Marshal(revision)
 	if err != nil {

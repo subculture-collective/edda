@@ -1,6 +1,7 @@
 package game
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -26,16 +27,18 @@ const (
 
 func init() {
 	for id, text := range map[string]string{
-		srd521.ThunderwaveSpell:      "Each creature in a 15-foot Cube from you makes a Constitution saving throw, taking 2d8 Thunder damage and being pushed 10 feet away from you on a failure, or half damage and no push on a success; +1d8 for each slot level above 1. Unsecured objects ruled entirely inside are pushed 10 feet, and the boom is heard 300 feet away. Edda has no coordinates, so a push is stated in the receipt, not played.",
-		srd521.SunbeamSpell:          "A 5-foot-wide, 60-foot-long Line from you; concentration up to 1 minute. Each creature in it makes a Constitution saving throw, taking 6d8 Radiant damage and becoming Blinded until the start of your next turn on a failure, or half damage and no condition on a success. A higher slot adds no damage. Until the spell ends you shed sunlight, Bright Light 30 feet and Dim Light 30 feet beyond, and a Magic action creates a new line (the repeat option, no slot). Blinded is tracked in an encounter only.",
-		srd521.VampiricTouchSpell:    "A melee spell attack against a creature within reach: 3d6 Necrotic damage, and you regain half the Necrotic damage actually dealt, rounded down; +1d6 for each slot level above 3. Concentration up to 1 minute; while it lasts a Magic action attacks again (the repeat option, no slot), at the same or another creature. A miss heals nothing.",
-		srd521.FleshToStoneSpell:     "A creature you can see within 60 feet makes a Constitution saving throw; concentration up to 1 minute. On a failure it is Restrained while you concentrate; on a success its Speed is 0 until the start of your next turn. A Construct succeeds without rolling and its ruling must state that it is or isn't one. A Restrained creature saves again at the end of each of its turns: three successes end the spell on it, and three failures, not necessarily in a row, give it the Petrified condition. Held for the whole minute, Petrified lasts until an effect such as Greater Restoration ends it; otherwise it ends with your Concentration. Encounter only.",
-		srd521.PrestidigitationSpell: "A Magic action, one option per cast: a harmless sensory effect, lighting or snuffing a candle, a torch or a small campfire, cleaning or soiling one object of up to 1 cubic foot, or a lasting Minor Sensation or Magic Mark (1 hour) or Minor Creation (until the end of your next turn). You keep at most three lasting effects across casts; a fourth is refused until one ends. Outside encounters only.",
-		srd521.AugurySpell:           "Casting takes 1 minute or is a Ritual. You receive an omen of weal, woe, weal and woe, or indifference about a plan for the next 30 minutes; the GM's ruling chooses it. Each casting after the first since a Long Rest has a cumulative 25 percent chance of no answer. It needs divinatory tokens you own recorded at 25 GP or more, which the cast doesn't use up. Outside encounters only.",
-		srd521.DivinationSpell:       "An Action or a Ritual: you ask one question about a goal, event or activity within the next 7 days, and the GM's ruling gives a truthful reply. Each casting after the first since a Long Rest has a cumulative 25 percent chance of no answer. Consumes incense you own recorded at 25 GP or more, even when it gives no answer. Outside encounters only.",
-		srd521.ThaumaturgySpell:      "A Magic action, one option per cast: altered eyes, a booming voice (Advantage on Charisma (Intimidation) checks), fire play or harmless tremors for 1 minute, or an instant invisible hand on an unlocked door or window or a phantom sound. You keep at most three one-minute effects across casts; a fourth is refused until one ends. Outside encounters only.",
-		srd521.CommuneSpell:          "Casting takes 1 minute or is a Ritual. You ask up to three yes-or-no questions of a deity or its servants, and the GM's ruling gives the answers: yes, no, or a short phrase when the answer is unclear. Each casting after the first since a Long Rest has a cumulative 25 percent chance of no answer. Outside encounters only.",
-		srd521.ContinualFlameSpell:   "A flame springs from an object you carry or a carried object you touch, until dispelled: Bright Light in a 20-foot radius and Dim Light 20 feet beyond, no heat, no fuel, covered or hidden but never smothered or quenched. Consumes ruby dust you own recorded at 50 GP or more. Dispelling is not played. Outside encounters only.",
+		srd521.ThunderwaveSpell:        "Each creature in a 15-foot Cube from you makes a Constitution saving throw, taking 2d8 Thunder damage and being pushed 10 feet away from you on a failure, or half damage and no push on a success; +1d8 for each slot level above 1. Unsecured objects ruled entirely inside are pushed 10 feet, and the boom is heard 300 feet away. Edda has no coordinates, so a push is stated in the receipt, not played.",
+		srd521.SunbeamSpell:            "A 5-foot-wide, 60-foot-long Line from you; concentration up to 1 minute. Each creature in it makes a Constitution saving throw, taking 6d8 Radiant damage and becoming Blinded until the start of your next turn on a failure, or half damage and no condition on a success. A higher slot adds no damage. Until the spell ends you shed sunlight, Bright Light 30 feet and Dim Light 30 feet beyond, and a Magic action creates a new line (the repeat option, no slot). Blinded is tracked in an encounter only.",
+		srd521.VampiricTouchSpell:      "A melee spell attack against a creature within reach: 3d6 Necrotic damage, and you regain half the Necrotic damage actually dealt, rounded down; +1d6 for each slot level above 3. Concentration up to 1 minute; while it lasts a Magic action attacks again (the repeat option, no slot), at the same or another creature. A miss heals nothing.",
+		srd521.FleshToStoneSpell:       "A creature you can see within 60 feet makes a Constitution saving throw; concentration up to 1 minute. On a failure it is Restrained while you concentrate; on a success its Speed is 0 until the start of your next turn. A Construct succeeds without rolling and its ruling must state that it is or isn't one. A Restrained creature saves again at the end of each of its turns: three successes end the spell on it, and three failures, not necessarily in a row, give it the Petrified condition. Held for the whole minute, Petrified lasts until an effect such as Greater Restoration ends it; otherwise it ends with your Concentration. Encounter only.",
+		srd521.PrestidigitationSpell:   "A Magic action, one option per cast: a harmless sensory effect, lighting or snuffing a candle, a torch or a small campfire, cleaning or soiling one object of up to 1 cubic foot, or a lasting Minor Sensation or Magic Mark (1 hour) or Minor Creation (until the end of your next turn). You keep at most three lasting effects across casts; a fourth is refused until one ends. Outside encounters only.",
+		srd521.AugurySpell:             "Casting takes 1 minute or is a Ritual. You receive an omen of weal, woe, weal and woe, or indifference about a plan for the next 30 minutes; the GM's ruling chooses it. Each casting after the first since a Long Rest has a cumulative 25 percent chance of no answer. It needs divinatory tokens you own recorded at 25 GP or more, which the cast doesn't use up. Outside encounters only.",
+		srd521.DivinationSpell:         "An Action or a Ritual: you ask one question about a goal, event or activity within the next 7 days, and the GM's ruling gives a truthful reply. Each casting after the first since a Long Rest has a cumulative 25 percent chance of no answer. Consumes incense you own recorded at 25 GP or more, even when it gives no answer. Outside encounters only.",
+		srd521.ThaumaturgySpell:        "A Magic action, one option per cast: altered eyes, a booming voice (Advantage on Charisma (Intimidation) checks), fire play or harmless tremors for 1 minute, or an instant invisible hand on an unlocked door or window or a phantom sound. You keep at most three one-minute effects across casts; a fourth is refused until one ends. Outside encounters only.",
+		srd521.CreateFoodAndWaterSpell: "A Magic action: 45 pounds of bland but nourishing food of your choice and 30 gallons of clean water appear in an open space or container you can see within 30 feet, as the GM rules it. Uneaten food spoils after 24 hours, and nothing created is worth money. Edda tracks neither food nor water: the receipt states what appeared. Outside encounters only.",
+		srd521.PurifyFoodAndDrinkSpell: "A Magic action or a Ritual: poison and rot leave the nonmagical food and drink the GM rules to be in a 5-foot-radius Sphere within 10 feet. Magical food and drink, such as a potion, is unaffected, and the Poisoned condition on a creature is not cured. Outside encounters only.",
+		srd521.CommuneSpell:            "Casting takes 1 minute or is a Ritual. You ask up to three yes-or-no questions of a deity or its servants, and the GM's ruling gives the answers: yes, no, or a short phrase when the answer is unclear. Each casting after the first since a Long Rest has a cumulative 25 percent chance of no answer. Outside encounters only.",
+		srd521.ContinualFlameSpell:     "A flame springs from an object you carry or a carried object you touch, until dispelled: Bright Light in a 20-foot radius and Dim Light 20 feet beyond, no heat, no fuel, covered or hidden but never smothered or quenched. Consumes ruby dust you own recorded at 50 GP or more. Dispelling is not played. Outside encounters only.",
 	} {
 		cohortRules[id] = text
 	}
@@ -77,6 +80,32 @@ func readDivinationAnswer(stats []byte, location *uuid.UUID) string {
 		return ""
 	}
 	return r.Answer
+}
+
+// readPlacement reads the GM's ruled space for the caster's scene, or nil.
+func readPlacement(stats []byte, location *uuid.UUID, maxFeet int) *srd521.PlacementRuling {
+	var stored map[string]json.RawMessage
+	var r srd521.PlacementRuling
+	if location == nil || json.Unmarshal(stats, &stored) != nil || !exactFields(stored[srd521.PlacementKey], "profile", "location_id", "hidden", "distance_feet", "line_of_sight", "unoccupied") || json.Unmarshal(stored[srd521.PlacementKey], &r) != nil || !r.ValidPlacement(location.String(), maxFeet) {
+		return nil
+	}
+	return &r
+}
+
+// readProvisions reads the GM's ruled Sphere for the caster's scene, or nil.
+// Every field, including each entry's, must be known and present.
+func readProvisions(stats []byte, location *uuid.UUID) *srd521.SphereProvisions {
+	var stored map[string]json.RawMessage
+	if location == nil || json.Unmarshal(stats, &stored) != nil {
+		return nil
+	}
+	var r srd521.SphereProvisions
+	d := json.NewDecoder(bytes.NewReader(stored[srd521.ProvisionsKey]))
+	d.DisallowUnknownFields()
+	if d.Decode(&r) != nil || !r.ValidProvisions(location.String()) {
+		return nil
+	}
+	return &r
 }
 
 type communeRuling struct {
@@ -123,6 +152,16 @@ func prepareUtility(ctx context.Context, database statedb.DBTX, campaign domain.
 	switch spell.ID {
 	case srd521.PrestidigitationSpell:
 		return srd521.PrestidigitationRoom(casting.SpellCohort.Prestidigitation, choice, now), nil
+	case srd521.CreateFoodAndWaterSpell:
+		if plan.Placement = readPlacement(pc.Stats, pc.CurrentLocationID, srd521.CreateFoodRangeFeet); plan.Placement == nil {
+			return "Create Food and Water needs an open space or container you can see within 30 feet, ruled by the GM.", nil
+		}
+		return "", nil
+	case srd521.PurifyFoodAndDrinkSpell:
+		if plan.Provisions = readProvisions(pc.Stats, pc.CurrentLocationID); plan.Provisions == nil {
+			return "Purify Food and Drink needs the food and drink in a 5-foot Sphere within 10 feet, ruled by the GM.", nil
+		}
+		return "", nil
 	case srd521.ThaumaturgySpell:
 		return srd521.ThaumaturgyRoom(casting.SpellCohort.Prestidigitation, choice, now), nil
 	case srd521.CommuneSpell:

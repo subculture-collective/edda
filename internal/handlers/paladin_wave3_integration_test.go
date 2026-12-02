@@ -441,3 +441,73 @@ func TestIntegrationWardingBondEndsForGood(t *testing.T) {
 		t.Fatal("recast")
 	}
 }
+
+func (e *circleEnv) placement(distance int, unoccupied bool) {
+	e.t.Helper()
+	e.rule("srd521_placement", map[string]any{"profile": "placement-v1", "location_id": e.location, "hidden": false, "distance_feet": distance, "line_of_sight": true, "unoccupied": unoccupied})
+}
+
+// #933: Create Food and Water makes exact quantities in a ruled open space
+// within 30 feet.
+func TestIntegrationCreateFoodAndWater(t *testing.T) {
+	e := newCircleEnv(t, "Create Food and Water")
+	e.unavailable("create-food-and-water", 3, "ruled by the GM")
+	e.placement(31, true)
+	e.unavailable("create-food-and-water", 3, "ruled by the GM")
+	e.placement(30, false)
+	e.unavailable("create-food-and-water", 3, "ruled by the GM")
+	e.rule("srd521_placement", map[string]any{"profile": "placement-v1", "location_id": uuid.New(), "hidden": false, "distance_feet": 5, "line_of_sight": true, "unoccupied": true})
+	e.unavailable("create-food-and-water", 3, "ruled by the GM")
+	e.placement(30, true)
+	e.unavailable("create-food-and-water", 2, "level 3")
+	before := campaignSnapshot(t, e.campaign)
+	if p := e.prepare(e.spell("create-food-and-water", 3)); !p.Available || e.dice.calls != 0 || campaignSnapshot(t, e.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	cast := e.cast("create-food-and-water", 3, e.mira)
+	out := cast.Results[0].Outcome
+	if !strings.Contains(out, "45 pounds") || !strings.Contains(out, "30 gallons") || !strings.Contains(out, "spoils after 24 hours") || !strings.Contains(out, "worth money") || cast.SlotLevel != 3 {
+		t.Fatalf("cast: %+v", cast)
+	}
+	if cast.Dice != nil {
+		t.Fatalf("rolled: %v", cast.Dice)
+	}
+}
+
+// #914: Purify Food and Drink removes poison and rot from nonmagical entries of
+// a ruled 5-foot Sphere, and cures no creature.
+func TestIntegrationPurifyFoodAndDrink(t *testing.T) {
+	e := newCircleEnv(t, "Purify Food and Drink")
+	entries := []map[string]any{
+		{"kind": "drink", "taint": "poison", "magical": false},
+		{"kind": "food", "taint": "rot", "magical": false},
+		{"kind": "drink", "taint": "poison", "magical": true},
+		{"kind": "food", "taint": "none", "magical": false},
+	}
+	sphere := func(distance, size int, rows []map[string]any) {
+		e.rule("srd521_provisions", map[string]any{"profile": "provisions-v1", "location_id": e.location, "hidden": false, "distance_feet": distance, "sphere_feet": size, "entries": rows})
+	}
+	e.unavailable("purify-food-and-drink", 1, "ruled by the GM")
+	sphere(11, 5, entries)
+	e.unavailable("purify-food-and-drink", 1, "ruled by the GM")
+	sphere(10, 6, entries)
+	e.unavailable("purify-food-and-drink", 1, "ruled by the GM")
+	sphere(10, 5, nil)
+	e.unavailable("purify-food-and-drink", 1, "ruled by the GM")
+	sphere(10, 5, []map[string]any{{"kind": "drink", "taint": "poison", "magical": false, "extra": true}})
+	e.unavailable("purify-food-and-drink", 1, "ruled by the GM")
+	sphere(10, 5, []map[string]any{{"kind": "drink", "taint": "poison"}})
+	e.unavailable("purify-food-and-drink", 1, "ruled by the GM")
+	sphere(10, 5, entries)
+	cast := e.cast("purify-food-and-drink", 1, e.mira)
+	out := cast.Results[0].Outcome
+	if !strings.Contains(out, "poison leaves 1 and rot leaves 1") || !strings.Contains(out, "1 magical ones are unaffected") || !strings.Contains(out, "Poisoned condition is not cured") {
+		t.Fatalf("cast: %+v", cast)
+	}
+	// The cleaned entries stay clean: a Ritual casting finds only the magical one.
+	e.refill()
+	ritual := e.cast("purify-food-and-drink:ritual", 0, e.mira)
+	if ritual.SlotLevel != 0 || ritual.TimeAfter-ritual.TimeBefore != 606 || !strings.Contains(ritual.Results[0].Outcome, "poison leaves 0 and rot leaves 0") {
+		t.Fatalf("ritual: %+v", ritual)
+	}
+}
