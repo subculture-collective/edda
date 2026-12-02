@@ -126,6 +126,9 @@ func validateArcaneCasting(b *Build, level int) error {
 	if c.Concentration != nil && !validCohortConcentration(c.Concentration) {
 		return fmt.Errorf("invalid saved concentration")
 	}
+	if !f.validWave3() {
+		return fmt.Errorf("invalid saved spell effects")
+	}
 	return nil
 }
 

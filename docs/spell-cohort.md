@@ -105,8 +105,8 @@ listed fields; a missing, unknown, hidden or foreign-scene record is not used.
 | NPC row | `srd521_sense` | `profile` (`sense-v1`), `actor_ids`, `location_id`, `hidden`, `distance_feet`, `direction`, `barrier`, `sense` (`creature-type`, `hallow`, `poison`, `poisonous-creature`, `magical-contagion`), `kind` |
 | NPC row for an object | `srd521_locate` | `profile` (`locate-object-v1`), `actor_ids`, `location_id` (the caster's), `kind`, `seen_within_30_feet`, `distance_feet`, `direction`, `moving`, `heading`, `lead_in_path` |
 | The caster | `srd521_spell_areas` | One ruling per area spell, keyed by spell ID: `profile` (`spell-area-v1`), `location_id`, `hidden`, `distance_feet`, `clear_path`, `size_feet`, `creature_ids`, `half_cover_ids`, `three_quarters_cover_ids` (both subsets of the creatures), `object_ids`; Web's ruling also states `anchor` (`anchored` between two solid masses, `surface` layered across a floor, wall or ceiling, or `unanchored`) |
-| Creature | `srd521_spell_defense` | `profile` (`spell-defense-v1`), `armor_class`, `constitution_save_modifier`, `wisdom_save_modifier`, `plant`, `sleeps`, `exhaustion_immune`, and optionally `humanoid` (Hold Person offers a creature that states it, `true` or `false`; one that doesn't state it is not offered) |
-| NPC row for an object | `srd521_object` | `profile` (`object-v1`), `actor_ids`, `location_id`, `hidden`, `distance_feet`, `line_of_sight`, `cover`, `armor_class`, `flammable`, `attended` (worn or carried) |
+| Creature | `srd521_spell_defense` | `profile` (`spell-defense-v1`), `armor_class`, `constitution_save_modifier`, `wisdom_save_modifier`, `plant`, `sleeps`, `exhaustion_immune`, and optionally `humanoid` (Hold Person offers a creature that states it, `true` or `false`; one that doesn't state it is not offered) and `construct` (Shatter and Flesh to Stone read it the same way) |
+| NPC row for an object | `srd521_object` | `profile` (`object-v1`), `actor_ids`, `location_id`, `hidden`, `distance_feet`, `line_of_sight`, `cover`, `armor_class`, `flammable`, `attended` (worn or carried), and optionally `magical` (Shatter damages an object only when it states `false`; a Shatter area that names an object without it is not offered) |
 | NPC row for a plant | `srd521_plant` | `profile` (`plant-v1`), `actor_ids`, `location_id`, `hidden`, `distance_feet`, `line_of_sight`, `cover`, `magical` |
 | NPC row | `srd521_senses` | `profile` (`attacker-senses-v1`), `actor_id`, `location_id`, `blindsight_feet`, `truesight_feet`; added to the senses of its pinned stat block |
 | The caster | `srd521_teleport` | `profile` (`teleport-v1`), `location_id`, `hidden`, `distance_feet` (at most 30), `seen`, `occupied`, `foe_distance_feet` (the destination's distance from the encounter's other creature, or `null`) |
@@ -118,6 +118,11 @@ listed fields; a missing, unknown, hidden or foreign-scene record is not used.
 | Item | `srd521_id: platinum-ring`, `value_gp` | At least 50, equipped, on both Warding Bond creatures |
 | Item | `srd521_id: diamond`, `value_gp` | At least 300, carried by the caster; Revivify consumes one. Chromatic Orb needs one worth at least 50 and keeps it |
 | Item | `srd521_id: diamond-dust`, `value_gp` | At least 100, carried by the caster; Greater Restoration consumes one |
+| The caster | `srd521_omen` | `profile` (`omen-v1`), `location_id`, `omen` (`weal`, `woe`, `weal-and-woe` or `indifference`): the GM's omen for Augury, shown only when the cast is confirmed |
+| The caster | `srd521_divination` | `profile` (`divination-v1`), `location_id`, `answer` (1 to 200 plain characters, no control characters): the GM's truthful reply for Divination, shown only when the cast is confirmed |
+| Item | `srd521_id: divinatory-tokens`, `value_gp` | At least 25, carried by the caster; Augury needs one and keeps it |
+| Item | `srd521_id: incense`, `value_gp` | At least 25, carried by the caster; Divination consumes one |
+| Item | `srd521_id: ruby-dust`, `value_gp` | At least 50, carried by the caster; Continual Flame consumes one |
 
 Edda writes `srd521_death` itself when its SRD damage kills a creature or
 character, or a character fails its third Death Saving Throw. A death from
@@ -317,9 +322,9 @@ creature or one for each strike; the preview's `max_targets` is the strike count
 
 **Not modelled.** Hold Monster, Power Word Stun, Black Tentacles and the
 encounter part of Sunburst and Vitriolic Sphere exist only while an encounter
-tracks turns. Edda has no creature types beyond the rulings, so Shatter's
-Construct Disadvantage and its damage to unworn, unattended nonmagical objects
-are not offered and Shatter is not complete; Disintegrate's dust of worn and
+tracks turns. Shatter's Construct Disadvantage and its damage to unworn,
+unattended nonmagical objects come from the [third wave](#third-wave-of-sorcerer-and-wizard-spells)'s
+`construct` and `magical` rulings; Disintegrate's dust of worn and
 carried gear and its object and force-construct case are receipt text or absent,
 and Finger of Death makes no zombie. Edda has no revival model, so "only True
 Resurrection or Wish" is not enforced. A creature's escape from Black Tentacles
@@ -380,6 +385,33 @@ Mage Armor on a creature whose Armor Class comes from another base formula
 an attack roll or a cast (for example a reaction's damage rider) does not end
 Invisibility. Creatures can't be targeted, and the invisible creature's gear
 is not tracked.
+## Third wave of Sorcerer and Wizard spells
+
+Part of the Sorcerer and Wizard trackers (#2151, #2153). Thunderwave, Sunbeam,
+Vampiric Touch, Flesh to Stone and Prestidigitation are on both printed lists;
+Augury, Divination and Continual Flame are Wizard spells. Each is a cohort spell
+and the Cleric fixture can be entitled to them too.
+
+| Spell | Resolves as |
+|---|---|
+| Thunderwave (1) | A 15-foot Cube from the caster (a ruled area at distance 0, size 15). Constitution save: 2d8 Thunder and a push of 10 feet away from the caster on a failure, half damage and no push on a success; +1d8 for each slot level above 1. Unworn, uncarried objects the ruling names are listed as pushed 10 feet, and the receipt says the boom is heard 300 feet from the caster. Edda has no coordinates, so a push is a receipt line, not a move; "unsecured" is the ruling's own judgement. |
+| Sunbeam (6) | A 5-foot-wide, 60-foot Line from the caster, Concentration up to 1 minute. Constitution save: 6d8 Radiant and Blinded until the start of the caster's next turn on a failure, half damage and no condition on a success. A higher slot adds nothing. The Blinded instance is source-bound and ends as the caster's next turn starts, in an encounter; elsewhere the receipt says no turn order ends it. The receipt lists the sunlight the caster sheds (Bright 30 feet, Dim 30 feet more) while the spell lasts. `sunbeam:repeat` is the Magic action that makes a new line: no slot, no components, the same damage at the slot the spell was cast with, a new area ruling, and it needs the live Concentration. |
+| Vampiric Touch (3) | A melee spell attack within 5 feet, Concentration up to 1 minute: 3d6 Necrotic (+1d6 for each slot level above 3) and the caster regains half of the damage actually dealt, rounded down, so Resistance lowers the healing and a miss heals nothing. `vampiric-touch:repeat` attacks again with a Magic action at the same or another creature, with no slot, at the slot level the spell was cast with, and needs the live Concentration. Healing stops at the Hit Point maximum. |
+| Flesh to Stone (6) | One creature the caster sees within 60 feet makes a Constitution save, Concentration up to 1 minute, encounter only. On a failure it gains a Restrained instance from the spell, which ends when the caster's Concentration does; on a success its Speed is 0 until the start of the caster's next turn. A Construct succeeds without rolling and takes the success effect; the creature's `construct` ruling must be stated or it is not offered. **Not played:** the Constitution save at the end of each of its turns with the count of successes and failures, and the Petrified condition that three failures give (Edda has no Petrified condition yet). |
+| Shatter (2), completed | Its Construct creatures save with Disadvantage (two d20s, the lower kept) and its ruled nonmagical objects that nobody wears or carries take the whole damage roll with no save, as receipt text. A creature or object that doesn't state whether it is a Construct or magical makes the area not offered, since sparing it would be a guess. |
+| Prestidigitation (cantrip) | A Magic action with one required option per cast. Instant: `sensory`, `light`, `snuff`, `clean`, `soil`. Lasting: Minor Sensation `chill`, `warm`, `flavor` and Magic Mark `mark` (1 hour), Minor Creation `trinket` and `image` (until the end of the caster's next turn, which is a round, 6 seconds, outside an encounter). The caster's saved effects list at most three lasting effects; a fourth cast is refused until one ends, and casting again never ends an older effect. Instant effects are not counted. Outside encounters only. |
+| Augury (2, Wizard) | A 1-minute casting or a Ritual; the cast reveals the GM's ruled omen (`weal`, `woe`, `weal-and-woe` or `indifference`). Each casting after the first since a Long Rest, Ritual or not, has a cumulative 25 percent chance of no answer: a d100 of 25 or less on the second casting, 50 on the third, 75 on the fourth, always on the fifth. It needs divinatory tokens worth 25 GP or more and uses none up. The castings are counted in the caster's saved ledger, which starts again when the class fixture records a new Long Rest; the isolated Cleric and the Sorcerer-or-Wizard cast fixture have no Long Rest, so there the count never resets. Outside encounters only. |
+| Divination (4, Wizard) | An Action or a Ritual; the cast reveals the GM's ruled reply. The same cumulative chance of no answer applies, counted separately from Augury. It consumes incense worth 25 GP or more, even when it gives no answer. Outside encounters only. |
+| Continual Flame (2, Wizard) | A flame on one object the caster carries, a single item rather than a stack: Bright Light 20 feet and Dim Light 20 feet more, no heat, no fuel, until dispelled. It consumes ruby dust worth 50 GP or more and is saved on the item. An item that already holds a flame is not offered. Dispelling and objects the caster doesn't carry are not played. Outside encounters only. |
+
+**Not taken from the tracker.** Shield needs +5 Armor Class until the start of the
+caster's next turn, which belongs to the buff-state work. Ice Knife needs an
+attack and a separate area ruling in one cast. Spells whose effect is Disadvantage on a
+creature's attack rolls and ability checks (Phantasmal Killer, Bestow Curse) have
+no such effect to attach yet. Slow, Fear, Hypnotic Pattern and Confusion need
+the multi-creature area work, and Fly, Haste and Invisibility, Mage Armor and
+False Life need buff state. Knock, Mage Hand, Minor Illusion, Detect Thoughts and
+Comprehend Languages need object, space or free-text facts Edda doesn't hold.
 
 ## Obscured areas and sight
 
@@ -475,5 +507,5 @@ Tests: `spell_cohort_test.go`, `life_spells_test.go`, `area_spells_test.go`,
 `combat/spell_zones_test.go`, `circle_wave2_integration_test.go`, `spell_cohort_integration_test.go`,
 `spell_life_integration_test.go`, `circle_spells_integration_test.go`,
 `arcane_spells_test.go`, `combat/afflictions_test.go`,
-`arcane_spells_wave1_integration_test.go`, `buff_state_test.go`, `buff_state_integration_test.go`, `ranger_spells_test.go`, `ranger_spells_wave2_test.go`, `ranger_cohort_test.go`, `ranger_spells_integration_test.go`, `ranger_spells_wave2_integration_test.go`,
+`arcane_spells_wave1_integration_test.go`, `buff_state_test.go`, `buff_state_integration_test.go`, `arcane_spells_wave3_test.go`, `arcane_spells_wave3_integration_test.go`, `ranger_spells_test.go`, `ranger_spells_wave2_test.go`, `ranger_cohort_test.go`, `ranger_spells_integration_test.go`, `ranger_spells_wave2_integration_test.go`,
 `tui/spell_test.go` and `frontend/tests/browser/spell-cohort.spec.ts`.

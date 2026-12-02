@@ -88,6 +88,8 @@ func TestIntegrationShatterAndFreezingSphere(t *testing.T) {
 	e.promoteTo(13)
 	a := e.creature("Ghoul A", 200, 40, "none")
 	b := e.creature("Ghoul B", 200, 40, "none")
+	e.defense(a, "construct", false)
+	e.defense(b, "construct", false)
 
 	// Shatter: a 10-foot-radius sphere within 60 feet.
 	e.area("shatter", areaOptions{distance: 60, size: 10, creatures: []uuid.UUID{a, b}})

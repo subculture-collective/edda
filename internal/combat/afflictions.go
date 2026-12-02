@@ -24,8 +24,11 @@ type Affliction struct {
 	DC      int    `json:"dc,omitempty"`
 	// DamageEnds marks a spell the caster's damage ends on this target.
 	DamageEnds bool `json:"damage_ends,omitempty"`
-	EndsRound  int  `json:"ends_round"`
-	EndsTurn   int  `json:"ends_turn"`
+	// Concentration marks a spell that lasts only while the caster concentrates
+	// on this cast.
+	Concentration bool `json:"concentration,omitempty"`
+	EndsRound     int  `json:"ends_round"`
+	EndsTurn      int  `json:"ends_turn"`
 }
 
 // StartAffliction records one affliction the engine has applied, which lasts
@@ -76,6 +79,24 @@ func (e *Encounter) AfflictionsOn(target uuid.UUID) []Affliction {
 		}
 	}
 	return out
+}
+
+// EndConcentrationAfflictions ends every affliction that needs the caster's
+// concentration, except those of the cast keep (empty keeps none), and returns
+// them. Only each spell's own instance goes.
+func (e *Encounter) EndConcentrationAfflictions(keep string) []Affliction {
+	if e == nil {
+		return nil
+	}
+	var ended []Affliction
+	for _, a := range slices.Clone(e.Afflictions) {
+		if a.Concentration && (keep == "" || a.CastID != keep) {
+			if gone := e.EndAffliction(a.TargetID, a.CastID); gone != nil {
+				ended = append(ended, *gone)
+			}
+		}
+	}
+	return ended
 }
 
 // EndOnDamage ends, on a creature the caster's damage hurt, every spell that

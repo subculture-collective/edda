@@ -142,6 +142,12 @@ type CohortPlan struct {
 	// makes. A cast names one creature, which takes them all, or one entry for
 	// each strike, which may repeat a creature.
 	Strikes int
+	// Omen and Answer are the GM's ruled omen and reply Augury and Divination
+	// give, disclosed only on confirmation.
+	Omen, Answer string
+	// RepeatSlot is the slot level a live Vampiric Touch or Sunbeam was cast
+	// with, which its repeat uses again.
+	RepeatSlot int
 }
 
 // CohortMaterial is one owned item recorded as a costly component.
@@ -647,7 +653,8 @@ var cohortEncounterSpells = []string{srd521.SacredFlameSpell, srd521.MassHealing
 	srd521.ChromaticOrbSpell, srd521.CircleOfDeathSpell, srd521.ColorSpraySpell, srd521.AcidArrowSpell,
 	srd521.BlackTentaclesSpell, srd521.DisintegrateSpell, srd521.FingerOfDeathSpell, srd521.FreezingSphereSpell, srd521.HoldMonsterSpell, srd521.MagicMissileSpell,
 	srd521.PowerWordStunSpell, srd521.ScorchingRaySpell, srd521.ShatterSpell, srd521.SorcerousBurstSpell, srd521.SunburstSpell, srd521.VitriolicSphereSpell,
-	srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell}
+	srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell,
+	srd521.ThunderwaveSpell, srd521.SunbeamSpell, srd521.VampiricTouchSpell, srd521.FleshToStoneSpell}
 
 // smiteTargets is the creature the player's open smite window names: the one
 // it just hit. It needs an active encounter, an open window and a known
@@ -888,6 +895,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 	case srd521.IsBuffSpell(spell.ID):
 		blocked, err = prepareBuff(ctx, database, campaign, pc, plan, intent.SlotLevel, rangeFeet, lock)
+	case srd521.IsArcaneUtility(spell.ID):
+		blocked, err = prepareUtility(ctx, database, campaign, pc, plan, casting, rangeFeet, now, lock)
 	case srd521.IsCircleSpell(spell.ID):
 		blocked, err = prepareCircle(ctx, database, campaign, pc, plan, casting, intent.SlotLevel, rangeFeet, now, lock)
 	case choice == srd521.CohortEnd:
@@ -1132,7 +1141,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if spell.ID == srd521.WardingBondSpell {
 		worn = []bool{blocked == ""}
 	}
-	encoded, err := json.Marshal([]any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now, plan.Chain})
+	encoded, err := json.Marshal([]any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot})
 	if err != nil {
 		return nil, err
 	}
@@ -1166,12 +1175,12 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case spell.Casting == srd521.CastingMinute:
 		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: 1}}
 		preview.Options = append(preview.Options, "Confirm one uninterrupted minute of casting; it ends current concentration.")
-	case spell.Concentration > 0:
+	case spell.Concentration > 0 && choice != srd521.CohortRepeat:
 		preview.Options = append(preview.Options, "Replaces your current concentration.")
 	}
 	slotMissing := ""
 	switch {
-	case spell.Level == 0 || srd521.IsRitualChoice(choice):
+	case spell.Level == 0 || srd521.IsRitualChoice(choice) || choice == srd521.CohortRepeat:
 		if intent.SlotLevel != 0 {
 			slotMissing = "This casting spends no slot."
 		}
@@ -1194,6 +1203,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RevivifyDiamondID, Amount: 1})
 	case srd521.GreaterRestoration, srd521.StoneskinSpell, srd521.NondetectionSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RestorationDustID, Amount: 1})
+	case srd521.DivinationSpell:
+		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.IncenseID, Amount: 1})
+	case srd521.ContinualFlameSpell:
+		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RubyDustID, Amount: 1})
 	}
 	switch {
 	case spell.NeedsComponents(choice) && casting.CohortComponents(spell) != "":

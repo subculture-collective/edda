@@ -140,7 +140,7 @@ func IsRangerSpell(id string) bool {
 // CastingFor is the spell's casting time for choice: hurling Produce Flame's
 // flame takes a Magic action, though casting it takes a Bonus Action.
 func (s CohortSpell) CastingFor(choice string) string {
-	if s.ID == ProduceFlameSpell && choice == FlameAttack {
+	if (s.ID == ProduceFlameSpell && choice == FlameAttack) || choice == CohortRepeat {
 		return CastingAction
 	}
 	return s.Casting
@@ -149,7 +149,7 @@ func (s CohortSpell) CastingFor(choice string) string {
 // NeedsComponents reports a choice that casts the spell. Hurling the flame
 // Produce Flame holds, and moving Hunter's Mark, cast nothing again.
 func (s CohortSpell) NeedsComponents(choice string) bool {
-	return !(s.ID == ProduceFlameSpell && choice == FlameAttack) && !FollowUp(choice)
+	return !(s.ID == ProduceFlameSpell && choice == FlameAttack) && choice != CohortRepeat && !FollowUp(choice)
 }
 
 // DruidcraftForecasts are the weather a trusted ruling can forecast, with the

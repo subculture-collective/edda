@@ -45,6 +45,9 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	fixture := casting.SpellCohort
 	first := targets[0]
 	spell, follow := plan.Spell, srd521.FollowUp(plan.Choice)
+	// priorCasts is how many times an Augury or Divination was cast since the
+	// caster's last Long Rest, before this casting.
+	priorCasts := 0
 	// Moving Hunter's Mark keeps its cast, duration and concentration.
 	if plan.Choice == srd521.CohortMove {
 		casting.Concentration.RecipientIDs = []string{first.ID.String()}
@@ -90,6 +93,20 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 				return nil, err
 			}
 			fixture.Bond = &srd521.WardingBondLink{CastID: request.ActionID.String(), TargetID: first.ID.String(), StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.WardingBondDurationSeconds}
+		case srd521.AugurySpell, srd521.DivinationSpell:
+			var rest *int
+			if envelope.Build.Features != nil {
+				rest = envelope.Build.Features.LastLongRest
+			}
+			priorCasts = fixture.Divinations.Prior(spell.ID, rest)
+			fixture.Divinations = fixture.Divinations.Record(spell.ID, rest)
+		case srd521.PrestidigitationSpell:
+			if _, lasting, seconds, ok := srd521.PrestidigitationOutcome(plan.Choice); ok && lasting {
+				if srd521.PrestidigitationRoom(fixture.Prestidigitation, plan.Choice, r.TimeAfter) != "" {
+					return nil, ErrActionRefresh
+				}
+				fixture.Prestidigitation = srd521.AddPrestidigitation(fixture.Prestidigitation, srd521.PrestidigitationEffect{CastID: request.ActionID.String(), Kind: plan.Choice, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + seconds}, r.TimeAfter)
+			}
 		case srd521.LocateObjectSpell:
 			if kind, nearest := strings.CutPrefix(plan.Choice, "nearest-"); nearest {
 				fixture.Locate = &srd521.LocateSearch{Kind: kind}
@@ -121,6 +138,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		}
 	case srd521.IsBuffSpell(spell.ID):
 		if err := confirmBuff(ctx, tx, campaignID, pc, plan, targets, request, r, dice); err != nil {
+			return nil, err
+		}
+	case srd521.IsArcaneUtility(spell.ID):
+		if err := confirmUtility(ctx, tx, campaignID, pc, plan, targets, request, r, priorCasts, dice); err != nil {
 			return nil, err
 		}
 	case srd521.IsCircleSpell(spell.ID):

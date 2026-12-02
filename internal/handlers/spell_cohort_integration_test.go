@@ -27,12 +27,20 @@ import (
 type cohortDice struct {
 	mu          sync.Mutex
 	face, calls int
+	// queue is a run of faces the next dice show, in order, before every die
+	// shows face again.
+	queue []int
 }
 
 func (d *cohortDice) Intn(n int) int {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.calls++
+	if len(d.queue) > 0 {
+		face := d.queue[0]
+		d.queue = d.queue[1:]
+		return min(face, n) - 1
+	}
 	return min(d.face, n) - 1
 }
 

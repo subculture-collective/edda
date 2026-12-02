@@ -162,7 +162,7 @@ var arcaneWave2Spells = []CohortSpell{
 // arcaneWave2Choices are the second wave's explicit options.
 func arcaneWave2Choices(id string) []SpellChoice {
 	if id != SorcerousBurstSpell {
-		return nil
+		return arcaneWave3Choices(id)
 	}
 	var out []SpellChoice
 	for _, damageType := range SorcerousBurstTypes {
