@@ -167,6 +167,18 @@ type AreaSpell struct {
 	// Lasting marks a condition a failed save gives until the spell ends, which
 	// the creature may break with a Strength (Athletics) check (Black Tentacles).
 	Lasting bool
+	// UntilStart marks a condition a failed damage save gives until the start of
+	// the caster's next turn (Sunbeam).
+	UntilStart bool
+	// PushFeet is how far a failed save pushes a creature away from the caster
+	// (Thunderwave); Edda has no coordinates, so the receipt says it.
+	PushFeet int
+	// ConstructDisadvantage marks a save a Construct makes with Disadvantage
+	// (Shatter). The creature's ruling must state whether it is one.
+	ConstructDisadvantage bool
+	// Objects marks damage that nonmagical objects in the area also take with no
+	// save (Shatter). The object's ruling must state whether it is magical.
+	Objects bool
 }
 
 var areaSpells = map[string]AreaSpell{
@@ -201,9 +213,15 @@ var areaSpells = map[string]AreaSpell{
 	DisintegrateSpell:    {Shape: "creature", Ability: "dexterity", Damage: []DamageDice{{"force", 10, 6}}, Flat: DisintegrateFlat, SlotDice: 3},
 	FingerOfDeathSpell:   {Shape: "creature", Ability: "constitution", Damage: []DamageDice{{"necrotic", 7, 8}}, Flat: FingerOfDeathFlat, HalfOnSave: true, Fixed: true},
 	FreezingSphereSpell:  {Shape: "sphere", SizeFeet: 60, Ability: "constitution", Damage: []DamageDice{{"cold", 10, 6}}, HalfOnSave: true},
-	ShatterSpell:         {Shape: "sphere", SizeFeet: 10, Ability: "constitution", Damage: []DamageDice{{"thunder", 3, 8}}, HalfOnSave: true},
+	ShatterSpell:         {Shape: "sphere", SizeFeet: 10, Ability: "constitution", Damage: []DamageDice{{"thunder", 3, 8}}, HalfOnSave: true, ConstructDisadvantage: true, Objects: true},
 	SunburstSpell:        {Shape: "sphere", SizeFeet: 60, Ability: "constitution", Damage: []DamageDice{{"radiant", 12, 6}}, HalfOnSave: true, Fixed: true, Condition: ConditionBlinded, Source: SunburstSource, ConditionSeconds: 60},
 	VitriolicSphereSpell: {Shape: "sphere", SizeFeet: 20, Ability: "dexterity", Damage: []DamageDice{{"acid", 10, 4}}, HalfOnSave: true, SlotDice: 2, Later: &DamageDice{"acid", VitriolicDelayedDice, 4}},
+
+	// The third wave (arcane_spells_wave3.go). Thunderwave is a 15-foot Cube from
+	// the caster; Sunbeam a 5-foot-wide, 60-foot Line from the caster whose
+	// higher slot adds no damage.
+	ThunderwaveSpell: {Shape: "cube", SizeFeet: 15, FromCaster: true, Ability: "constitution", Damage: []DamageDice{{"thunder", 2, 8}}, HalfOnSave: true, PushFeet: ThunderwavePushFeet},
+	SunbeamSpell:     {Shape: "line", SizeFeet: 60, FromCaster: true, Ability: "constitution", Damage: []DamageDice{{"radiant", 6, 8}}, HalfOnSave: true, Fixed: true, Condition: ConditionBlinded, Source: SunbeamSource, UntilStart: true},
 }
 
 // AreaSpellByID returns an area spell's contract.
@@ -219,7 +237,7 @@ func (a AreaSpell) SizeAt(spellLevel, slot int) int {
 
 // IsCircleSpell reports a spell this file owns.
 func IsCircleSpell(id string) bool {
-	return slices.ContainsFunc(slices.Concat(circleSpells, arcaneWave2Spells), func(s CohortSpell) bool { return s.ID == id })
+	return !IsArcaneUtility(id) && slices.ContainsFunc(slices.Concat(circleSpells, arcaneWave2Spells, arcaneWave3Spells), func(s CohortSpell) bool { return s.ID == id })
 }
 
 // SourceID is a spell's source ID.
@@ -345,8 +363,9 @@ type AreaSave struct {
 	DC, Modifier          int
 	Bless                 string
 	AutoFail, AutoSucceed bool
-	// Advantage rolls the d20 twice and keeps the higher.
-	Advantage bool
+	// Advantage rolls the d20 twice and keeps the higher; Disadvantage keeps
+	// the lower. Both cancel.
+	Advantage, Disadvantage bool
 }
 
 // Resolve rolls the save.
@@ -355,7 +374,7 @@ func (s AreaSave) Resolve(dice Dice) (bool, error) {
 		return s.AutoSucceed, nil
 	}
 	count := 1
-	if s.Advantage {
+	if s.Advantage != s.Disadvantage {
 		count = 2
 	}
 	rolls, _, err := RollCohortDice(count, 20, dice)
@@ -366,7 +385,11 @@ func (s AreaSave) Resolve(dice Dice) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return slices.Max(rolls)+s.Modifier+bless.Bonus() >= s.DC, nil
+	pick := slices.Max(rolls)
+	if s.Disadvantage && !s.Advantage {
+		pick = slices.Min(rolls)
+	}
+	return pick+s.Modifier+bless.Bonus() >= s.DC, nil
 }
 
 // AttackSpell is one spell attack's damage: a cantrip rolls one die for each
@@ -397,6 +420,9 @@ var attackSpells = map[string]AttackSpell{
 	// Sorcerous Burst's damage type is the caster's choice (SorcerousBurstTypes)
 	// and its 8s explode.
 	SorcerousBurstSpell: {Sides: 8, Ranged: true},
+	// Vampiric Touch is a melee spell attack; it heals the caster by half the
+	// Necrotic damage dealt.
+	VampiricTouchSpell: {Sides: 6, Type: "necrotic", Ranged: false, Dice: 3},
 }
 
 // AttackSpellByID returns an attack cantrip's contract.

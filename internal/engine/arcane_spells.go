@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
@@ -110,6 +111,15 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			}
 		}
 		saved, noSave := false, a.NoSave
+		construct := false
+		if a.ConstructSucceeds {
+			// A Construct passes without rolling; a creature that doesn't state
+			// whether it is one is not offered, so an unstated one is refused here.
+			if t.Defense.Construct == nil {
+				return ErrActionRefresh
+			}
+			construct = *t.Defense.Construct
+		}
 		if !noSave {
 			saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, t.ID, a.Ability, "none", dc, encounter)
 			if err != nil || saver.Defense == nil {
@@ -118,12 +128,21 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			// The target saves with Advantage while the caster or its allies are
 			// fighting it, which an active encounter means.
 			saver.Save.Advantage = a.DamageEnds
+			saver.Save.AutoSucceed = saver.Save.AutoSucceed || construct
 			if saved, err = saver.Save.Resolve(dice); err != nil {
 				return err
 			}
 		}
 		if saved {
-			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: saveWord(true, a.Ability) + ": no effect"})
+			outcome := saveWord(true, a.Ability) + ": no effect"
+			if construct {
+				outcome = "is a Construct and succeeds on the " + abilityLabel(a.Ability) + " save without rolling"
+			}
+			if a.SlowOnSave {
+				encounter.Slow(t.ID, pc.ID, powerWordStunSlowFeet)
+				outcome = strings.TrimSuffix(outcome, ": no effect") + ": it is not restrained, but its Speed is 0 until the start of your next turn"
+			}
+			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
 			continue
 		}
 		// Power Word Stun stuns a creature of 150 Hit Points or fewer; a
@@ -148,7 +167,7 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			if a.Repeat {
 				ability = a.Ability
 			}
-			encounter.StartAffliction(combat.Affliction{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, TargetID: t.ID, InstanceID: instance.ID, Source: instance.Source, Ability: ability, DC: dc, DamageEnds: a.DamageEnds}, a.Seconds/6)
+			encounter.StartAffliction(combat.Affliction{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, TargetID: t.ID, InstanceID: instance.ID, Source: instance.Source, Ability: ability, DC: dc, DamageEnds: a.DamageEnds, Concentration: a.Concentration}, a.Seconds/6)
 			outcome += ": it " + srd521.AfflictionLine(spell.ID, plan.Choice)
 		}
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})

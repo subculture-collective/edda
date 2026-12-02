@@ -106,6 +106,19 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 			r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s ends on %s: its concentration ended.", label, actorName(encounter, id)))
 		}
 	}
+	// A condition that needs the caster's concentration (Flesh to Stone's
+	// Restrained) goes with it.
+	for _, a := range slices.Clone(encounter.Afflictions) {
+		if a.Concentration && (!live || concentration.ID != a.CastID) {
+			if gone := encounter.EndAffliction(a.TargetID, a.CastID); gone != nil {
+				label := a.Spell
+				if spell, found := srd521.CohortSpellByID(a.Spell); found {
+					label = spell.Label
+				}
+				r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s ends on %s: its concentration ended.", label, actorName(encounter, a.TargetID)))
+			}
+		}
+	}
 	if h := encounter.Hail; h != nil && fixture != nil {
 		if ruling, ok := ruleFor(caster, srd521.IceStormSpell, 4); ok {
 			h.Members = ruledMembers(encounter, ruling)

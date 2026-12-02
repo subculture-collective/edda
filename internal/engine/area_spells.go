@@ -196,7 +196,7 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 	}
 	active := activeEncounter(encounter)
 	// A new concentration ends the caster's earlier zone, Sleep and Hold Person.
-	if active && spell.Concentration > 0 && !srd521.FollowUp(plan.Choice) {
+	if active && spell.Concentration > 0 && !srd521.FollowUp(plan.Choice) && plan.Choice != srd521.CohortRepeat {
 		endConcentrationEffects(encounter)
 	}
 	dc := 8 + sheet.Proficiency.Value + sheet.Spellcasting.Modifier.Value
@@ -435,7 +435,11 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	if err != nil {
 		return nil, err
 	}
-	attack, err := srd521.ResolveChoiceSpellAttack(sheet, spell, plan.Level, r.SlotLevel, damageType, ac+cover, facts, dice)
+	slot := r.SlotLevel
+	if plan.Choice == srd521.CohortRepeat {
+		slot = plan.RepeatSlot
+	}
+	attack, err := srd521.ResolveChoiceSpellAttack(sheet, spell, plan.Level, slot, damageType, ac+cover, facts, dice)
 	if err != nil {
 		return nil, err
 	}
@@ -517,6 +521,15 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		} else {
 			outcome += "; the arrow splashes it for half the initial damage only, and nothing follows"
 		}
+	case srd521.VampiricTouchSpell:
+		heal, err := healCaster(ctx, tx, campaignID, pc, srd521.VampiricHeal(h.Taken), encounter, dice)
+		if err != nil {
+			return nil, err
+		}
+		if srd521.VampiricHeal(h.Taken) == 0 {
+			heal.Outcome = "regains no Hit Points"
+		}
+		outcome += fmt.Sprintf("; %s %s", pc.Name, heal.Outcome)
 	case srd521.ChillTouchSpell:
 		if actor != nil && activeEncounter(encounter) {
 			encounter.BlockHealing(t.ID, pc.ID)
@@ -575,7 +588,11 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	var rolls []srd521.DamageRoll
 	if len(area.Damage) > 0 {
 		var err error
-		if rolls, err = srd521.RollAreaDamage(spell, plan.Level, r.SlotLevel, dice); err != nil {
+		slot := r.SlotLevel
+		if plan.Choice == srd521.CohortRepeat {
+			slot = plan.RepeatSlot
+		}
+		if rolls, err = srd521.RollAreaDamage(spell, plan.Level, slot, dice); err != nil {
 			return err
 		}
 		for _, roll := range rolls {
@@ -590,6 +607,9 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			if err != nil {
 				return err
 			}
+			// Shatter: a Construct saves with Disadvantage.
+			construct := area.ConstructDisadvantage && saver.Defense != nil && saver.Defense.Construct != nil && *saver.Defense.Construct
+			saver.Save.Disadvantage = construct
 			ok, err := saver.Save.Resolve(dice)
 			if err != nil {
 				return err
@@ -614,6 +634,9 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			}
 			castSaved = append(castSaved, t.ID)
 			outcome := saveWord(ok, area.Ability)
+			if construct {
+				outcome += " (a Construct, with Disadvantage)"
+			}
 			if len(parts) == 0 {
 				outcome += ": no damage"
 			} else {
@@ -623,6 +646,16 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			outcome += later
 			if !ok && area.Lasting {
 				note, err := applyTentacles(ctx, tx, campaignID, t, encounter, request.ActionID.String(), dice)
+				if err != nil {
+					return err
+				}
+				outcome += note
+			}
+			if !ok && area.PushFeet > 0 {
+				outcome += thunderPush(area)
+			}
+			if !ok && area.UntilStart {
+				note, err := applyUntilStart(ctx, tx, campaignID, pc, area, spell.ID, t, encounter, request, dice)
 				if err != nil {
 					return err
 				}
@@ -645,7 +678,7 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			r.Results = append(r.Results, entry)
 		}
 	}
-	if area.Condition != "" && area.ConditionSeconds == 0 && !area.Lasting {
+	if area.Condition != "" && area.ConditionSeconds == 0 && !area.Lasting && !area.UntilStart {
 		if err := applyAreaCondition(ctx, tx, campaignID, pc, area, spell.ID, ruled, encounter, request, r, dc, dice); err != nil {
 			return err
 		}
@@ -658,6 +691,28 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		for _, o := range started {
 			r.Results = append(r.Results, srd521.CohortResult{TargetID: o.ID.String(), Target: o.Name, Outcome: "starts burning"})
 		}
+	}
+	if area.Objects && len(rolls) > 0 {
+		// Nonmagical objects that are neither worn nor carried take the damage in
+		// full, with no save. An object's ruling must state that it is not magical.
+		for _, o := range ruled.Objects {
+			outcome := "is unaffected: it is worn or carried, or magical"
+			if !*o.Object.Attended && !*o.Object.Magical {
+				outcome = fmt.Sprintf("takes %d %s damage", rolls[0].Total, rolls[0].Type)
+			}
+			r.Results = append(r.Results, srd521.CohortResult{TargetID: o.ID.String(), Target: o.Name, Outcome: outcome})
+		}
+	}
+	if area.PushFeet > 0 {
+		for _, o := range ruled.Objects {
+			if !*o.Object.Attended {
+				r.Results = append(r.Results, srd521.CohortResult{TargetID: o.ID.String(), Target: o.Name, Outcome: fmt.Sprintf("is pushed %d feet away from you: it is unsecured and entirely inside the Cube", area.PushFeet)})
+			}
+		}
+		r.Results = append(r.Results, srd521.CohortResult{Target: "Thunderwave", Outcome: fmt.Sprintf("a thunderous boom is heard within %d feet of you", srd521.ThunderwaveBoomFeet)})
+	}
+	if spell.ID == srd521.SunbeamSpell {
+		r.Results = append(r.Results, srd521.CohortResult{Target: "Sunbeam", Outcome: fmt.Sprintf("a line of sunlight 5 feet wide and 60 feet long streaks from you, and until the spell ends you shed sunlight: Bright Light %d feet and Dim Light %d feet beyond", srd521.SunbeamLightFeet, srd521.SunbeamLightFeet)})
 	}
 	switch spell.ID {
 	case srd521.EntangleSpell:
@@ -820,6 +875,7 @@ func endZone(e *combat.Encounter) {
 func endConcentrationEffects(e *combat.Encounter) {
 	e.EndSleep()
 	e.EndHolds()
+	e.EndConcentrationAfflictions("")
 	endZone(e)
 }
 

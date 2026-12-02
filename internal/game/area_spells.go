@@ -65,6 +65,9 @@ type SpellDefense struct {
 	// Beast is optional, like Humanoid: Animal Friendship offers a creature that
 	// states it, and one that doesn't is unverified.
 	Beast *bool `json:"beast,omitempty"`
+	// Construct is optional the same way: Shatter and Flesh to Stone read it, and
+	// a creature that doesn't state it is not offered to them.
+	Construct *bool `json:"construct,omitempty"`
 }
 
 var defenseKeys = []string{"profile", "armor_class", "constitution_save_modifier", "wisdom_save_modifier", "plant", "sleeps", "exhaustion_immune"}
@@ -72,7 +75,7 @@ var defenseKeys = []string{"profile", "armor_class", "constitution_save_modifier
 // ParseSpellDefense reads one exact ruling.
 func ParseSpellDefense(raw []byte) (*SpellDefense, bool) {
 	var d SpellDefense
-	if !exactFieldsWith(raw, defenseKeys, "humanoid", "strength_save_modifier", "beast") || json.Unmarshal(raw, &d) != nil {
+	if !exactFieldsWith(raw, defenseKeys, "humanoid", "strength_save_modifier", "beast", "construct") || json.Unmarshal(raw, &d) != nil {
 		return nil, false
 	}
 	if d.Profile != defenseProfile || d.ArmorClass < 1 || d.ArmorClass > 40 || d.Constitution < -10 || d.Constitution > 20 || d.Wisdom < -10 || d.Wisdom > 20 || (d.Strength != nil && (*d.Strength < -10 || *d.Strength > 20)) {
@@ -93,6 +96,8 @@ type ObjectFacts struct {
 	ArmorClass int         `json:"armor_class"`
 	Flammable  *bool       `json:"flammable"`
 	Attended   *bool       `json:"attended"`
+	// Magical is optional: Shatter damages only an object that states it is not.
+	Magical *bool `json:"magical,omitempty"`
 }
 
 // Ignites reports a flammable object that is neither worn nor carried.
@@ -315,7 +320,7 @@ func readCohortObjects(ctx context.Context, database statedb.DBTX, campaign doma
 			return nil, err
 		}
 		var f ObjectFacts
-		if !exactFields(t.Raw, "profile", "actor_ids", "location_id", "hidden", "distance_feet", "line_of_sight", "cover", "armor_class", "flammable", "attended") || json.Unmarshal(t.Raw, &f) != nil {
+		if !exactFieldsWith(t.Raw, []string{"profile", "actor_ids", "location_id", "hidden", "distance_feet", "line_of_sight", "cover", "armor_class", "flammable", "attended"}, "magical") || json.Unmarshal(t.Raw, &f) != nil {
 			continue
 		}
 		space := combat.Space{DistanceFeet: f.Distance, LineOfSight: f.Sight, Cover: f.Cover}
@@ -464,6 +469,16 @@ func readCohortArea(ctx context.Context, database statedb.DBTX, campaign domain.
 	if len(result.Objects) != len(ruling.Objects) {
 		return nil, unresolvedArea, nil
 	}
+	// Shatter reads whether each creature is a Construct and whether each object
+	// is magical; one that doesn't say would be spared or hurt by a guess.
+	if area, _ := srd521.AreaSpellByID(spell.ID); area.ConstructDisadvantage {
+		if slices.ContainsFunc(result.Creatures, func(t CohortTarget) bool { return t.Kind == "creature" && t.Defense.Construct == nil }) {
+			return nil, unresolvedArea, nil
+		}
+		if slices.ContainsFunc(result.Objects, func(o CohortTarget) bool { return o.Object.Magical == nil }) {
+			return nil, unresolvedArea, nil
+		}
+	}
 	return result, "", nil
 }
 
@@ -535,6 +550,18 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 	_, attacks := srd521.AttackSpellByID(spell.ID)
 	area, hasArea := srd521.AreaSpellByID(spell.ID)
 	ranged := cohortNeeds{rangeFeet: rangeFeet, visible: true}
+	// Using a live Vampiric Touch or Sunbeam again needs the concentration.
+	if choice == srd521.CohortRepeat {
+		c := casting.Concentration
+		if c == nil || c.Spell != spell.ID || c.StartedAt > now || c.ExpiresAt <= now {
+			return spell.Label + " concentration is required.", nil
+		}
+		if a := casting.SpellCohort.Area; a != nil && a.CastID == c.ID && a.SlotLevel >= spell.Level {
+			plan.RepeatSlot = a.SlotLevel
+		} else {
+			return spell.Label + " has no recorded slot level to use again.", nil
+		}
+	}
 	switch {
 	case choice == srd521.CohortShake || choice == srd521.CohortDisperse:
 		plan.Targets = []CohortTarget{self}
@@ -603,8 +630,12 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		if a, ok := srd521.AfflictionByID(spell.ID); ok {
 			humanoids = a.Humanoid
 		}
+		constructs := false
+		if a, ok := srd521.AfflictionByID(spell.ID); ok {
+			constructs = a.ConstructSucceeds
+		}
 		plan.Targets = slices.DeleteFunc(found, func(t CohortTarget) bool {
-			return t.Defense == nil || (humanoids && srd521.StatedValidity(t.Defense.Humanoid) == srd521.TargetUnverified)
+			return t.Defense == nil || (humanoids && srd521.StatedValidity(t.Defense.Humanoid) == srd521.TargetUnverified) || (constructs && t.Defense.Construct == nil)
 		})
 	case spell.ID == srd521.AnimalFriendshipSpell:
 		plan.MaxTargets = srd521.AnimalFriendshipTargets(slot)

@@ -419,3 +419,9 @@ func TestIntegrationAcidArrowHigherSlot(t *testing.T) {
 		t.Fatalf("miss: %+v hp=%s", miss, e.hp(rival))
 	}
 }
+
+// defense sets one optional fact of a creature's trusted defense ruling.
+func (e *circleEnv) defense(id uuid.UUID, key string, value any) {
+	e.t.Helper()
+	e.exec(`UPDATE npcs SET properties=jsonb_set(properties,ARRAY['srd521_spell_defense',$2]::text[],$3::jsonb) WHERE id=$1`, id, key, e.encode(value))
+}

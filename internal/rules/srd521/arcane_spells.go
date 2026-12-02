@@ -90,6 +90,15 @@ type Affliction struct {
 	// NoSave marks a spell whose first effect needs no saving throw; Ability is
 	// then only the repeated save (Power Word Stun).
 	NoSave bool
+	// Concentration marks a condition that lasts only while the caster
+	// concentrates (Flesh to Stone).
+	Concentration bool
+	// SlowOnSave marks a spell whose successful save still takes the creature's
+	// Speed until the start of the caster's next turn (Flesh to Stone).
+	SlowOnSave bool
+	// ConstructSucceeds marks a spell a Construct passes without rolling; the
+	// creature's ruling must state whether it is one.
+	ConstructSucceeds bool
 }
 
 var afflictions = map[string]Affliction{
@@ -99,6 +108,10 @@ var afflictions = map[string]Affliction{
 	// Power Word Stun's Stunned lasts until a save ends it; an encounter that
 	// runs an hour ends it too.
 	PowerWordStunSpell: {Source: PowerWordStunSource, Ability: "constitution", Seconds: 3600, Repeat: true, NoSave: true},
+	// Flesh to Stone: Restrained for up to a minute of concentration; a creature
+	// that saves has its Speed taken until the start of the caster's next turn.
+	// The repeated saves and the Petrified end are not played.
+	FleshToStoneSpell: {Source: FleshToStoneSource, Ability: "constitution", Seconds: 60, Concentration: true, SlowOnSave: true, ConstructSucceeds: true},
 }
 
 // AfflictionByID returns an affliction spell's contract.
@@ -128,6 +141,8 @@ func AfflictionCondition(spell, choice string) string {
 		return ConditionCharmed
 	case PowerWordStunSpell:
 		return ConditionStunned
+	case FleshToStoneSpell:
+		return ConditionRestrained
 	case BlindnessDeafnessSpell:
 		if choice == ConditionBlinded || choice == ConditionDeafened {
 			return choice
@@ -160,6 +175,8 @@ func AfflictionLine(spell, choice string) string {
 		return fmt.Sprintf("is %s for up to 1 minute and saves again at the end of each of its turns", choice)
 	case PowerWordStunSpell:
 		return "is Stunned and saves again at the end of each of its turns"
+	case FleshToStoneSpell:
+		return "is Restrained while you concentrate, for up to 1 minute"
 	case CharmPersonSpell, CharmMonsterSpell:
 		return "is Charmed by you and regards you as a friendly acquaintance for up to 1 hour; it can't attack you, and your or your allies' damage ends it"
 	}
