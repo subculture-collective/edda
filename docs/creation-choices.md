@@ -108,6 +108,17 @@ other class. A Monk with no recorded tool is offered package B alone, and a Monk
 that took package B keeps the proficiency. Items start unequipped, and the
 one-package, one-coin-record and atomic confirmation rules above apply.
 
+## Paladin starting equipment (#853)
+
+The Paladin's package A (PDF p. 53) is Chain Mail, a Shield, a Longsword, 6
+Javelins, a Holy Symbol, a Priest's Pack and 9 GP; package B is 150 GP. The level
+1 creation fixture offers each once and takes no tool. `StartingEquipmentFor`
+returns exact copies of those two packages and nothing else: a mixed bundle, a
+third package, a tool and a changed quantity or amount are never offered. The
+package grants inventory and gold only. A test compares both packages with the
+pinned Paladin catalogue. The Paladin has no subclass choice here, so the fixture
+exists at level 1 only. The one-package and atomic confirmation rules above apply.
+
 ## First-class traits and orders (#432, #553, #559, #634, #641, #729, #784)
 
 `srd521.PreviewClassOrigin` extends the Barbarian preview to the Fighter,
@@ -123,8 +134,9 @@ Skilled feat, the class's core traits, or the chosen order.
 | Cleric (d8) | Wis, Cha | Simple | Light, Medium, Shields | — | History, Insight, Medicine, Persuasion, Religion |
 | Druid (d8) | Int, Wis | Simple | Light, Shields | Herbalism Kit | Animal Handling, Arcana, Insight, Medicine, Nature, Perception, Religion, Survival |
 | Monk (d8) | Str, Dex | Simple, Martial with the Light property | none | one Artisan's Tools type or Musical Instrument | Acrobatics, Athletics, History, Insight, Religion, Stealth |
+| Paladin (d10) | Wis, Cha | Simple, Martial | Light, Medium, Heavy, Shields | — | Athletics, Insight, Intimidation, Medicine, Persuasion, Religion (#852) |
 
-Sources: PDF pp. 28, 36, 41, 47 and 49; the tool lists are pp. 93–94.
+Sources: PDF pp. 28, 36, 41, 47, 49 and 53; the tool lists are pp. 93–94.
 
 A Cleric chooses exactly one Divine Order (p. 37) and a Druid exactly one
 Primal Order (p. 42). Protector adds Martial weapons and Heavy armor; Warden

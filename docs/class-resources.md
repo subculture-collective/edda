@@ -1,4 +1,4 @@
-# Fighter, Bard, Cleric and Druid class resources (#510, #514, #558, #643, #662, #736, #737, #741, #742, #743)
+# Fighter, Bard, Cleric, Druid and Paladin class resources (#859; #510, #514, #558, #643, #662, #736, #737, #741, #742, #743)
 
 These run on the isolated [class feature fixtures](class-features.md): an
 entitled Fighter, Bard, Cleric or Druid of any level from 1 to 20. No player can
@@ -187,3 +187,10 @@ shared attack facts. The Fighter level 13 fixture lists `studied-attacks`.
 This adapts the pinned SRD 5.2.1 (PDF pp. 25, 31-32, 36-37, 41-42 and 47-49;
 SHA-256 `8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87`). See
 [the source pin, attribution and exclusions](srd-5.2.1-conformance.md).
+
+## Paladin Lay On Hands pool (#859)
+
+An isolated Paladin of level 1 to 20 projects the Lay On Hands pool as one
+resource, 5 points per level, saved as `features.lay_on_hands_spent`. A Long
+Rest that finishes refills it; a Short Rest, a preview and a replayed event do
+not. Details: [Paladin features](paladin-features.md).

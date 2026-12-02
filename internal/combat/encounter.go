@@ -35,6 +35,9 @@ const (
 	// EncounterWholeness is the Open Hand Monk's Wholeness of Body, a Bonus
 	// Action.
 	EncounterWholeness = "combat-wholeness-of-body"
+	// EncounterLayOnHands is the isolated Paladin's Lay On Hands, a Bonus Action
+	// that touches the Paladin itself in this two-actor encounter.
+	EncounterLayOnHands = "combat-lay-on-hands"
 	// EncounterSuperior is the Monk's Superior Defense at the start of its
 	// turn. It spends Focus and none of the turn's resources.
 	EncounterSuperior = "combat-superior-defense"
@@ -277,7 +280,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterDodge {
 			e.Active().Dodging = true
 		}
-	case srd521.ConsumableUse, srd521.BardicInspirationGive, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterInnateSorcery, EncounterDragonWings:
+	case srd521.ConsumableUse, srd521.BardicInspirationGive, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterDragonWings:
 		if !e.Budget.BonusAction {
 			return fmt.Errorf("bonus action already spent")
 		}

@@ -133,3 +133,18 @@ offers the entry; it is reached through the shared engine. Rules tests cover
 each entry, both HP choices, ineligible scores, forged levels and unsupported
 classes. Isolated PostgreSQL tests cover rollback at every write, racing
 confirmations, replay and refusal to enter twice.
+
+## Paladin (#851)
+
+The same `advance-level` transaction takes an isolated Paladin [class feature
+fixture](paladin-features.md) from any level 1 to 19 up one level once, at the
+next level's XP (PDF pp. 23 and 53). The Paladin gains one d10 Hit Die and either
+6 + Constitution or a d10 roll + Constitution, at least 1; it uses the Fighter's
+die, never the Barbarian's d12. The saved choice keeps the die and the level it
+gave, so a later Constitution change moves maximum HP once per level. Current HP
+and the spent Lay On Hands points do not change, and the pool, Proficiency Bonus
+and features follow the new level. Total-level XP and Proficiency Bonus come from
+the shared level table, not from the Fighter's eligibility. A d12, a fixed 7 or 5,
+a d8, a saved die that does not match the level and missing XP are refused. The
+first-level 10 HP is not applied on a later-class entry: the isolated multiclass
+entry still refuses the Paladin.

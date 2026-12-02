@@ -445,7 +445,7 @@ type ConditionEndEvent struct {
 }
 
 // endsOneInstance lists the effects that end exactly one named instance.
-var endsOneInstance = map[string]bool{prefix + "spells/lesser-restoration": true}
+var endsOneInstance = map[string]bool{prefix + "spells/lesser-restoration": true, restoringTouchSource: true}
 
 // endingEffects lists each trusted effect and the conditions it may end. A
 // source outside this list, or a condition it does not name, is refused.
@@ -456,6 +456,11 @@ var endingEffects = map[string][]string{
 	prefix + "spells/lesser-restoration":  {ConditionBlinded, ConditionDeafened, ConditionParalyzed, ConditionPoisoned},
 	// Self-Restoration ends one of these on the Monk, never on another creature.
 	selfRestorationSource: {ConditionCharmed, ConditionFrightened, ConditionPoisoned},
+	// Lay On Hands removes the Poisoned condition, for pool points the caller
+	// spends. Restoring Touch ends one chosen instance of a condition; only the
+	// Blinded and Deafened endings are admitted so far.
+	layOnHandsSource:     {ConditionPoisoned},
+	restoringTouchSource: {ConditionBlinded, ConditionDeafened},
 }
 
 // ConditionEndReceipt records which instances a trusted effect ended.

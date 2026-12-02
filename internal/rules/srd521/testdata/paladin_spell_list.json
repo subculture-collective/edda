@@ -1,0 +1,382 @@
+[
+ {
+  "id": "bless",
+  "name": "Bless",
+  "level": 1,
+  "school": "enchantment",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "command",
+  "name": "Command",
+  "level": 1,
+  "school": "enchantment",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "cure-wounds",
+  "name": "Cure Wounds",
+  "level": 1,
+  "school": "abjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "detect-evil-and-good",
+  "name": "Detect Evil and Good",
+  "level": 1,
+  "school": "divination",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "detect-magic",
+  "name": "Detect Magic",
+  "level": 1,
+  "school": "divination",
+  "casting_time": "action",
+  "ritual": true,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "detect-poison-and-disease",
+  "name": "Detect Poison and Disease",
+  "level": 1,
+  "school": "divination",
+  "casting_time": "action",
+  "ritual": true,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "divine-favor",
+  "name": "Divine Favor",
+  "level": 1,
+  "school": "transmutation",
+  "casting_time": "bonus-action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "divine-smite",
+  "name": "Divine Smite",
+  "level": 1,
+  "school": "evocation",
+  "casting_time": "bonus-action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "heroism",
+  "name": "Heroism",
+  "level": 1,
+  "school": "enchantment",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "protection-from-evil-and-good",
+  "name": "Protection from Evil and Good",
+  "level": 1,
+  "school": "abjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "purify-food-and-drink",
+  "name": "Purify Food and Drink",
+  "level": 1,
+  "school": "transmutation",
+  "casting_time": "action",
+  "ritual": true,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "searing-smite",
+  "name": "Searing Smite",
+  "level": 1,
+  "school": "evocation",
+  "casting_time": "bonus-action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "shield-of-faith",
+  "name": "Shield of Faith",
+  "level": 1,
+  "school": "abjuration",
+  "casting_time": "bonus-action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "aid",
+  "name": "Aid",
+  "level": 2,
+  "school": "abjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "find-steed",
+  "name": "Find Steed",
+  "level": 2,
+  "school": "conjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "gentle-repose",
+  "name": "Gentle Repose",
+  "level": 2,
+  "school": "necromancy",
+  "casting_time": "action",
+  "ritual": true,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "lesser-restoration",
+  "name": "Lesser Restoration",
+  "level": 2,
+  "school": "abjuration",
+  "casting_time": "bonus-action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "locate-object",
+  "name": "Locate Object",
+  "level": 2,
+  "school": "divination",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "magic-weapon",
+  "name": "Magic Weapon",
+  "level": 2,
+  "school": "transmutation",
+  "casting_time": "bonus-action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "prayer-of-healing",
+  "name": "Prayer of Healing",
+  "level": 2,
+  "school": "abjuration",
+  "casting_time": "10-minutes",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "protection-from-poison",
+  "name": "Protection from Poison",
+  "level": 2,
+  "school": "abjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "shining-smite",
+  "name": "Shining Smite",
+  "level": 2,
+  "school": "transmutation",
+  "casting_time": "bonus-action",
+  "ritual": false,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "warding-bond",
+  "name": "Warding Bond",
+  "level": 2,
+  "school": "abjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "zone-of-truth",
+  "name": "Zone of Truth",
+  "level": 2,
+  "school": "enchantment",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "create-food-and-water",
+  "name": "Create Food and Water",
+  "level": 3,
+  "school": "conjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "daylight",
+  "name": "Daylight",
+  "level": 3,
+  "school": "evocation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "dispel-magic",
+  "name": "Dispel Magic",
+  "level": 3,
+  "school": "abjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "magic-circle",
+  "name": "Magic Circle",
+  "level": 3,
+  "school": "abjuration",
+  "casting_time": "1-minute",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "remove-curse",
+  "name": "Remove Curse",
+  "level": 3,
+  "school": "abjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "revivify",
+  "name": "Revivify",
+  "level": 3,
+  "school": "necromancy",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "aura-of-life",
+  "name": "Aura of Life",
+  "level": 4,
+  "school": "abjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "banishment",
+  "name": "Banishment",
+  "level": 4,
+  "school": "abjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "death-ward",
+  "name": "Death Ward",
+  "level": 4,
+  "school": "abjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "locate-creature",
+  "name": "Locate Creature",
+  "level": 4,
+  "school": "divination",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "dispel-evil-and-good",
+  "name": "Dispel Evil and Good",
+  "level": 5,
+  "school": "abjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "geas",
+  "name": "Geas",
+  "level": 5,
+  "school": "enchantment",
+  "casting_time": "1-minute",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "greater-restoration",
+  "name": "Greater Restoration",
+  "level": 5,
+  "school": "abjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "raise-dead",
+  "name": "Raise Dead",
+  "level": 5,
+  "school": "necromancy",
+  "casting_time": "1-hour",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ }
+]

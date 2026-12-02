@@ -150,9 +150,20 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 	if difficulty.Value < 0 {
 		return nil, fmt.Errorf("nonnegative difficulty required")
 	}
+	// An active Aura of Protection adds to the Paladin's own saving throws. It
+	// needs known conditions: an Incapacitated Paladin's aura is inactive.
+	if check.Kind == SavingThrow {
+		withAura := *sheet
+		if ApplyAuraOfProtection(&withAura, check.Conditions) {
+			sheet = &withAura
+		}
+	}
 	modifier, sources, err := CheckModifier(sheet, check)
 	if err != nil {
 		return nil, err
+	}
+	if hasTerm(modifier, auraOfProtectionSource) {
+		sources = append(sources, auraOfProtectionSource)
 	}
 	if reason := sheet.UntrainedArmorBlocks(check.Ability); reason != "" {
 		return nil, fmt.Errorf("%s", reason)

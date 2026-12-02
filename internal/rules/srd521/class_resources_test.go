@@ -13,7 +13,7 @@ import (
 func resourceHP(class string, level int) int {
 	die, fixed := 8, 5
 	switch class {
-	case "fighter", "ranger":
+	case "fighter", "ranger", "paladin":
 		die, fixed = 10, 6
 	case "wizard", "sorcerer":
 		die, fixed = 6, 4

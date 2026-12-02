@@ -64,7 +64,7 @@ var (
 // classHitDice is each advancing class's Hit Die and fixed Hit Points: the
 // Fighter's d10 or 6, and the Bard's, Cleric's, Druid's and Monk's d8 or 5
 // (PDF pp. 31, 36, 41, 47 and 49).
-var classHitDice = map[string][2]int{"fighter": {10, 6}, "bard": {8, 5}, "cleric": {8, 5}, "druid": {8, 5}, "monk": {8, 5}}
+var classHitDice = map[string][2]int{"fighter": {10, 6}, "bard": {8, 5}, "cleric": {8, 5}, "druid": {8, 5}, "monk": {8, 5}, "paladin": {10, 6}}
 
 // AdvancementHitDie is the Hit Die a feature fixture class advances with.
 func AdvancementHitDie(class string) int { return classHitDice[class][0] }

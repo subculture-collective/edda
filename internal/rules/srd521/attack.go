@@ -29,6 +29,9 @@ type AttackReceipt struct {
 	// BrutalStrike and Frenzy are extra damage dice included in Damage.
 	BrutalStrike *ExtraDamage `json:"brutal_strike,omitempty"`
 	Frenzy       *ExtraDamage `json:"frenzy,omitempty"`
+	// RadiantStrikes is the Paladin's extra Radiant damage: a separate damage
+	// part, not included in Damage.
+	RadiantStrikes *ExtraDamage `json:"radiant_strikes,omitempty"`
 
 	// Advantage and Disadvantage list the durable facts that granted each.
 	// When only one applies, D20s holds both rolled dice and Die the kept one

@@ -107,6 +107,16 @@ are refused. An Incapacitated flag or instance from another source stays. The
 adapter. The Power Word Heal spell itself is not implemented; it will call it
 too.
 
+Lay On Hands is listed for Poisoned and removes every Poisoned instance on its
+target (the Paladin pays the 5 pool points). Restoring Touch is listed for
+Blinded and Deafened (#963, #964) and, like Lesser Restoration, ends exactly one
+named instance: a foreign or missing instance, no instance, two conditions, any
+other condition and a source that is not listed are refused. Another source's
+Blinded or Deafened stays, so sight and hearing come back only when the last
+contribution ends. The caller owns the target, the action and the payment; the
+Restoring Touch feature itself (#874) is not implemented, and its other four
+conditions are not admitted yet.
+
 ## Sleep
 
 Sleep (in the spell cohort) holds its states as an Incapacitated and then an

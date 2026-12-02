@@ -73,6 +73,8 @@ var classTraitTable = map[string]classTraits{
 		orders: map[string]classOrder{"warden": {weapons: []string{"martial"}, armor: []string{"medium"}}, "magician": {extraCantrips: 1, wisdomOnSkills: []string{"arcana", "nature"}}}},
 	"ranger": {hitDie: 10, saves: []string{"strength", "dexterity"}, weapons: []string{"simple", "martial"}, armor: []string{"light", "medium", "shields"},
 		skills: []string{"animal-handling", "athletics", "insight", "investigation", "nature", "perception", "stealth", "survival"}, skillChoices: 3},
+	"paladin": {hitDie: 10, saves: []string{"wisdom", "charisma"}, weapons: []string{"simple", "martial"}, armor: []string{"light", "medium", "heavy", "shields"},
+		skills: []string{"athletics", "insight", "intimidation", "medicine", "persuasion", "religion"}},
 	"monk": {hitDie: 8, saves: []string{"strength", "dexterity"}, weapons: []string{"simple", "martial-light"}, armor: []string{},
 		skills: []string{"acrobatics", "athletics", "history", "insight", "religion", "stealth"}, toolChoice: true},
 }
@@ -172,7 +174,7 @@ func PreviewBarbarianOrigin(o BarbarianOrigin) (*BarbarianProvenance, error) {
 func PreviewClassOrigin(o ClassOrigin) (*ClassProvenance, error) {
 	traits, ok := classTraitTable[o.Class]
 	if !ok {
-		return nil, fmt.Errorf("unsupported class: Barbarian, Cleric, Druid, Fighter, Monk or Ranger only")
+		return nil, fmt.Errorf("unsupported class: Barbarian, Cleric, Druid, Fighter, Monk, Paladin or Ranger only")
 	}
 	bg, ok := originBackgrounds[o.Background]
 	if o.Species != "human" || !ok {

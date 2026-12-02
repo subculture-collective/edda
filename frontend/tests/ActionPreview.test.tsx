@@ -652,3 +652,26 @@ it('lets a Wizard of level 5 memorize one book spell for a finished Short Rest',
   await userEvent.selectOptions(screen.getByLabelText('Character action'), 'rest-short:hit-dice-1');
   expect(screen.queryByText('Memorize a spell as this Short Rest finishes (optional)')).toBeNull();
 });
+
+// The isolated Paladin's Lay On Hands and its shared advancement.
+it('offers the isolated Paladin Lay On Hands with its choice as the entry', async () => {
+  const paladin = {
+    ...sheet, scope: 'paladin-6-features-isolated-fixture',
+    capabilities: [{ id: 'lay-on-hands', label: 'Lay On Hands', source_id: 's', playable: true }],
+    resources: [{ id: 'hit-dice', label: 'Hit Dice (d10)', current: 6, maximum: 6, source_id: 's' }, { id: 'lay-on-hands', label: 'Lay On Hands (pool)', current: 30, maximum: 30, source_id: 's' }],
+  } as unknown as CharacterSheetProjection;
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="paladin" actorId="hero" sheet={paladin} /></QueryClientProvider>);
+  const menu = screen.getByLabelText('Character action');
+  const values = Array.from((menu as HTMLSelectElement).options).map(option => option.value);
+  expect(values).toEqual(expect.arrayContaining(['combat-lay-on-hands:heal-max', 'combat-lay-on-hands:poison', 'combat-lay-on-hands:heal-max+poison']));
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-lay-on-hands', entry_id: 'heal-max+poison' } });
+  await userEvent.selectOptions(menu, 'combat-lay-on-hands:heal-max+poison');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('paladin', { actor_id: 'hero', kind: 'combat-lay-on-hands', entry_id: 'heal-max+poison' });
+});
+
+it('hides Lay On Hands from a sheet without the feature', () => {
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="fighter" actorId="hero" sheet={{ ...sheet, scope: 'fighter-3-features-isolated-fixture' } as unknown as CharacterSheetProjection} /></QueryClientProvider>);
+  const values = Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value);
+  expect(values.some(value => value.startsWith('combat-lay-on-hands'))).toBe(false);
+});
