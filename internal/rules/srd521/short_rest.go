@@ -71,6 +71,10 @@ func FeatureLongRest(b *Build, sheet *CharacterSheet, entry, actionID string, no
 		return nil, fmt.Errorf("Fiendish Resilience refused: %s", reason)
 	}
 	entry, resilience, _ := SplitRestResilience(entry)
+	if reason := RestBookReason(b, entry); reason != "" {
+		return nil, fmt.Errorf("Book of Shadows refused: %s", reason)
+	}
+	entry, book, _ := SplitRestBook(entry)
 	base, choices, parsed := ParseLongRestChoices(entry)
 	resumed, stopped, ok := ParseLongRestEntry(base)
 	last := restingLastLongRest(b)
@@ -131,6 +135,9 @@ func FeatureLongRest(b *Build, sheet *CharacterSheet, entry, actionID string, no
 	}
 	r.HitDiceAfter = b.HitDice
 	recoverOnRest(b, sheet, r)
+	if err := applyRestBook(b, book, r); err != nil {
+		return nil, err
+	}
 	if err := applyRestResilience(b, sheet, resilience, r); err != nil {
 		return nil, err
 	}
@@ -289,6 +296,10 @@ func FeatureShortRest(b *Build, sheet *CharacterSheet, entry, actionID string, n
 	}
 	// Fiendish Resilience's choice always comes last.
 	entry, resilience, _ := SplitRestResilience(entry)
+	if reason := RestBookReason(b, entry); reason != "" {
+		return nil, fmt.Errorf("Book of Shadows refused: %s", reason)
+	}
+	entry, book, _ := SplitRestBook(entry)
 	entry, natural, naturalOK := ParseShortRestNaturalRecovery(entry)
 	if !naturalOK {
 		return nil, fmt.Errorf("unsupported Short Rest")
@@ -363,6 +374,9 @@ func FeatureShortRest(b *Build, sheet *CharacterSheet, entry, actionID string, n
 		}
 		r.SourceIDs = append(r.SourceIDs, memorizeSpellSource)
 		r.Reason += fmt.Sprintf(" Memorized %s in place of %s.", memorize.New, memorize.Old)
+	}
+	if err := applyRestBook(b, book, r); err != nil {
+		return nil, err
 	}
 	if err := applyRestResilience(b, sheet, resilience, r); err != nil {
 		return nil, err

@@ -253,3 +253,49 @@ func confirmBardChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 	}
 	return again, nil
 }
+
+// resolveWarlockBook writes a name on the page of the locked Warlock's Book of
+// Shadows or erases one. The locked row, not the preview's sheet, decides the
+// page, and the named character must still be one of the owner's.
+func resolveWarlockBook(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, entry string) (*srd521.BookPageReceipt, error) {
+	var stats []byte
+	if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID)).Scan(&stats); err != nil {
+		return nil, err
+	}
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	if err := json.Unmarshal(stats, &envelope); err != nil || envelope.Build.Features == nil {
+		return nil, ErrActionRefresh
+	}
+	current, err := srd521.Project(stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	if err != nil {
+		return nil, ErrActionRefresh
+	}
+	_, character, _ := srd521.ParseBookEntry(entry)
+	if name, err := game.BookCharacter(ctx, tx, campaignID, pc, character); err != nil {
+		return nil, err
+	} else if name == "" {
+		return nil, ErrActionRefresh
+	}
+	receipt, err := srd521.ApplyBookPage(&envelope.Build, current, entry)
+	if err != nil {
+		return nil, ErrActionRefresh
+	}
+	names, err := json.Marshal(envelope.Build.Features.BookNames)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=CASE WHEN $3::jsonb='null'::jsonb THEN stats#-'{srd521,features,book_names}' ELSE jsonb_set(stats,'{srd521,features,book_names}',$3::jsonb) END,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID), names); err != nil {
+		return nil, err
+	}
+	return receipt, nil
+}
+
+// endBookAtDeath makes the Warlock's Book of Shadows disappear when it dies,
+// with the names on its page. A character with no Pact of the Tome is
+// untouched, and so is a book that is already gone.
+func endBookAtDeath(ctx context.Context, tx pgx.Tx, campaignID, pcID uuid.UUID) error {
+	_, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats#-'{srd521,features,book_names}','{srd521,features,book_gone}','1'),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND COALESCE((stats#>>'{srd521,features,book_gone}')::int,0)=0 AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(COALESCE(stats#>'{srd521,features,invocations}','[]'::jsonb)) i WHERE i LIKE 'pact-of-the-tome:%')`, db.ToPgUUID(pcID), db.ToPgUUID(campaignID))
+	return err
+}

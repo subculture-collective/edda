@@ -384,6 +384,8 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 				support = "supported in web client encounters; the TUI has none"
 			case slices.Contains([]string{srd521.FeatureBardicInspiration, srd521.FeatureFontOfInspiration, srd521.FeatureSuperiorInspiration, srd521.FeatureFontOfMagic, srd521.FeatureMagicalCunning, srd521.FeaturePactOfTheBlade}, capability.ID) && srd521.IsClassFeatureFixture(sheet):
 				support = "web client only; the TUI has no command"
+			case capability.ID == srd521.FeatureGiftOfTheProtectors && srd521.IsClassFeatureFixture(sheet):
+				support = "names are written in the web client; the rescue applies wherever you take damage"
 			case capability.ID == srd521.FeatureIndomitable && srd521.IsClassFeatureFixture(sheet):
 				support = "supported on a declared save in the web client only"
 			case slices.Contains([]string{srd521.FeatureSneakAttack, srd521.FeatureSteadyAim, srd521.FeatureUncannyDodge, srd521.FeatureElusive}, capability.ID) && srd521.IsRogueFixture(sheet):

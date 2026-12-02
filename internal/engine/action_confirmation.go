@@ -931,6 +931,17 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				narrative += fmt.Sprintf(" The %s you bonded before disappears.", bond.Ended)
 			}
 		}
+	} else if request.Intent.Kind == srd521.WarlockBookAction {
+		page, err := resolveWarlockBook(ctx, tx, campaignID, pc, request.Intent.EntryID)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = page, "srd_encounter", "Gift of the Protectors"
+		if page.Action == srd521.BookWrite {
+			narrative = fmt.Sprintf("Gift of the Protectors: with your permission a name is written on the page of your Book of Shadows (%d of %d names).", len(page.Names), page.Capacity)
+		} else {
+			narrative = fmt.Sprintf("Gift of the Protectors: as a Magic action you touch a name on the page and erase it (%d of %d names left).", len(page.Names), page.Capacity)
+		}
 	} else if request.Intent.Kind == srd521.FontOfInspirationUse {
 		font, err := resolveFontOfInspiration(ctx, tx, campaignID, pc, sheet, request.Intent.SlotLevel)
 		if err != nil {

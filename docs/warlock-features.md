@@ -1,4 +1,4 @@
-# Warlock fixture, Pact Magic, invocations, Mystic Arcanum and the Fiend Patron (#1502, #1503, #1554, #1555, #1556, #1557, #1497, #1499, #1490, #1593, #1738, #1486, #1488, #1498, #1530, #1538, #1507, #1509, #1510, #1525, #1531, #1532, #1533, #1539, #1516, #1526, #1608, #1609, #1610, #1624, #1478, #1479, #1482, #1485, #1491, #1500, #1496, #1506, #1508, #1529, #1551, #1552, #1553)
+# Warlock fixture, Pact Magic, invocations, Mystic Arcanum and the Fiend Patron (#1502, #1503, #1554, #1555, #1556, #1557, #1497, #1499, #1490, #1593, #1738, #1486, #1488, #1498, #1530, #1538, #1507, #1509, #1510, #1525, #1531, #1532, #1533, #1539, #1516, #1526, #1608, #1609, #1610, #1624, #1478, #1479, #1482, #1485, #1491, #1500, #1496, #1506, #1508, #1529, #1551, #1552, #1553, #1520, #1537, #1542, #1543, #1544, #1545)
 
 Part of #2154. These run on the isolated [class feature fixtures](class-features.md):
 an entitled Warlock of any level from 1 to 20, built as in [class
@@ -20,7 +20,7 @@ none chosen or none spent:
 |---|---|
 | `pact_slots_spent` | spent Pact Magic slots |
 | `magical_cunning_spent` | 1 once Magical Cunning's rite was performed since the last Long Rest |
-| `invocations` | chosen Eldritch Invocations: `armor-of-shadows`, `agonizing-blast:<cantrip>`, `eldritch-mind`, `eldritch-spear:<cantrip>`, `repelling-blast:<cantrip>`, `fiendish-vigor`, `devils-sight`, `pact-of-the-blade`, `thirsting-blade`, `lifedrinker:<necrotic, psychic or radiant>`, `devouring-blade`, `eldritch-smite`, `witch-sight`, `pact-of-the-tome:<c1>,<c2>,<c3>+<r1>,<r2>` |
+| `invocations` | chosen Eldritch Invocations: `armor-of-shadows`, `agonizing-blast:<cantrip>`, `eldritch-mind`, `eldritch-spear:<cantrip>`, `repelling-blast:<cantrip>`, `fiendish-vigor`, `devils-sight`, `pact-of-the-blade`, `thirsting-blade`, `lifedrinker:<necrotic, psychic or radiant>`, `devouring-blade`, `eldritch-smite`, `witch-sight`, `one-with-shadows`, `gift-of-the-depths`, `gift-of-the-protectors`, `pact-of-the-tome:<c1>,<c2>,<c3>+<r1>,<r2>` |
 | `invocation_replaced_at`, `cantrip_replaced_at`, `spell_replaced_at` | the Warlock level at which it last replaced an invocation, a cantrip and a prepared spell |
 | `pact_weapon` | the weapon Pact of the Blade conjured and bonded |
 | `mystic_arcanum` | the Mystic Arcanum spells of levels 6, 7, 8 and 9, in that order |
@@ -28,6 +28,10 @@ none chosen or none spent:
 | `subclass` | `fiend-patron`, from level 3 |
 | `own_luck_spent` | spent Dark One's Own Luck uses |
 | `hurl_spent` | 1 once Hurl Through Hell was used since the last Long Rest or the Pact Magic slot that restored it |
+| `depths_spent` | 1 once Gift of the Depths cast Water Breathing without a slot since the last Long Rest |
+| `protectors_spent` | 1 once Gift of the Protectors rescued a creature since the last Long Rest |
+| `book_names` | the characters whose names stand on the page of the Book of Shadows (Gift of the Protectors), by ID |
+| `book_gone` | 1 once the Book of Shadows disappeared when its Warlock died, and no other was conjured since |
 
 A counter above its capacity, an invocation the Warlock can't hold, a Mystic
 Arcanum spell of the wrong level or any of these fields on another class makes
@@ -162,8 +166,24 @@ The table's count is 1 at level 1, then 3, 5, 6, 7, 8, 9 and 10 at levels 2, 5,
   outside the Cantrips and Prepared Spells counts. The grant record lists the
   book as a Spellcasting Focus, but Material components still read the
   fixture's `focus` flag. The cohort ones cast like the Warlock's other spells:
-  a leveled one spends a Pact Magic slot, or casts as a Ritual. The book is
-  always on the fixture; losing it and conjuring a new one are not played.
+  a leveled one spends a Pact Magic slot, or casts as a Ritual. See [the Book of
+  Shadows](#the-book-of-shadows-1537-1544-1545) for conjuring a new book.
+- **One with Shadows** (#1520), from Warlock level 5, needs Pact Magic:
+  `invisibility:one-with-shadows` casts Invisibility on the Warlock at level 2
+  without a slot, only while the trusted [light ruling](spell-cohort.md#light-and-sight)
+  names Dim Light or Darkness at the Warlock's own space. Bright Light, a space
+  the ruling doesn't name, another level and another target refuse it. The
+  Invisibility is the spell's own: concentration, 1 hour, and it ends when the
+  Warlock attacks, deals damage or casts a spell. A Warlock that also prepared
+  Invisibility casts it with a Pact Magic slot as usual. The confirmation
+  revalidates the light, so a ruling that changes after the preview refuses it.
+- **Gift of the Depths** (#1542, #1543), from Warlock level 5. The sheet lists
+  that the Warlock breathes underwater and gives it a Swim Speed equal to its
+  Speed (30 feet on the fixture, 0 at 0 Hit Points). Water is not simulated, and
+  no aquatic stat block or immunity is inferred. `water-breathing:depths` also
+  casts Water Breathing at level 3 without a slot, once until a Long Rest: it
+  spends the `gift-of-the-depths` use, a Short Rest doesn't restore it and a
+  Long Rest does. It is the spell's own effect on the chosen willing characters.
 - **Pact of the Blade** (#1530): see [below](#pact-of-the-blade-1530).
 - Every other invocation is refused for now.
 
@@ -354,13 +374,55 @@ slot, the damage and the condition under `hurl_through_hell`.
 The web client sends the option like Eldritch Smite's; it has no dedicated
 control for it.
 
+## The Book of Shadows (#1537, #1544, #1545)
+
+A Warlock with the Pact of the Tome holds one Book of Shadows, whose cantrips and
+Rituals are the saved `pact-of-the-tome:` entry.
+
+- **Conjuring (#1537).** A Short or Long Rest entry may add
+  `+book=<c1>,<c2>,<c3>:<r1>,<r2>` after the rest's own entry and before
+  `+resilience=`. As the rest finishes, a new book appears in hand with those three
+  cantrips and two level 1 Rituals, chosen by the Pact of the Tome's rules, and
+  the old book disappears with its page: every name on it is gone. A refused
+  choice refuses the whole rest. Nothing else conjures a book: a Magic action, a
+  rest that doesn't finish, and a second book at once are not offered. The receipt
+  lists `book_of_shadows`. The web rest forms don't offer it, so it is sent as a
+  rest entry.
+- **Death.** When the Warlock dies the book disappears with its names: it is
+  neither a Spellcasting Focus nor does it prepare anything, and the sheet says so,
+  until another is conjured as a rest finishes. A revived Warlock is the same.
+- **Gift of the Protectors, the page (#1544)**, from Warlock level 9, needs the
+  Pact of the Tome. The `warlock-book` action writes a name on the page
+  (`write/<character>`) or erases one (`erase/<character>`). The page holds the
+  Charisma modifier in names, at least one (3 at Charisma 16): a name is written
+  once, a full page takes no more and an absent name can't be erased. A name is
+  a character of the Warlock's owner in the campaign, the Warlock itself included.
+  The fixture gives the Warlock's permission to its owner's characters and
+  doesn't spend the writing creature's action; erasing is a Magic action. Both
+  are played outside an encounter only.
+- **Gift of the Protectors, the rescue (#1545).** When a named character is
+  reduced to 0 Hit Points but not killed outright, it drops to 1 Hit Point
+  instead and isn't Unconscious. It is replaced where Edda applies damage to a
+  character, beside Death Ward and Relentless Rage, in the same transaction as
+  the use: the first named character to drop uses it, and no creature benefits
+  again until the Warlock finishes a Long Rest (`gift-of-the-protectors`, back on
+  a Long Rest, not a Short Rest). Temporary Hit Points take the damage first, a
+  creature that isn't named gets nothing, and death by massive damage isn't a
+  drop. The 0 HP receipt's event is `gift-of-the-protectors`.
+
 ## Not covered
 
 - Eldritch Blast against an object, and the invocations that change its
   range or push its target.
-- Pact of the Blade in an encounter and its magic weapon bond. The Book of
-  Shadows' conjuring after a Short or Long Rest and its disappearing (#1537):
-  the book is always on the fixture.
+- Pact of the Blade in an encounter and its magic weapon bond.
+- Gaze of Two Minds (#1540, #1541): the invocation is refused. Edda has no
+  perception through another creature's senses, no planes of existence and
+  no shared map to measure a spell's origin from a linked creature, so a
+  connection would be a rules-only record that nothing reads.
+- Gift of the Protectors for a named creature that isn't a character (a monster
+  or a familiar), writing a name as the named creature's own action, and the
+  rescue when a character is brought to 0 Hit Points by an effect other than
+  damage.
 - Devil's Sight (#1505), Lessons of the First Ones (#1515) and the invocations
   not listed above.
 - Eldritch Smite on an attack outside the Warlock's own turn, such as an
@@ -421,6 +483,12 @@ control for it.
   Through Hell's use, rests, save DC, 8d10 Psychic damage, the Fiend, the
   Pact Magic slot that restores it, rollback at each write, and the target
   being away and returning at the end of the Warlock's next turn.
+- `internal/rules/srd521/warlock_book_test.go` and
+  `internal/handlers/warlock_boons_integration_test.go` (PostgreSQL): the three
+  invocations' prerequisites, One with Shadows in each light and its free cast,
+  Gift of the Depths' Swim Speed and once-per-Long-Rest cast, the Book of
+  Shadows conjured as a rest finishes and lost at death, the page's names and
+  Gift of the Protectors' rescue, each under rollback, races and replays.
 - `tui/character/class_features_test.go`.
 
 ## Source

@@ -637,6 +637,22 @@ it('sends a Warlock choice whole and offers Pact of the Blade only with the invo
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="pact" actorId="hero" sheet={{ ...warlock, capabilities: [], creation_choices: [] }} /></QueryClientProvider>);
   expect(Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options, option => option.value).some(value => value.startsWith('pact-of-the-blade'))).toBe(false);
 });
+it('offers the page of the Book of Shadows only with Gift of the Protectors', async () => {
+  const warlock = {
+    ...sheet, scope: 'warlock-9-features-isolated-fixture',
+    capabilities: [{ id: 'gift-of-the-protectors', label: 'Gift of the Protectors', source_id: 's', playable: true }],
+  } as unknown as CharacterSheetProjection;
+  vi.mocked(previewCharacterAction).mockResolvedValue({ ...ready, intent: { actor_id: 'hero', kind: 'warlock-book', entry_id: 'write/hero' } });
+  const { unmount } = render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="pact" actorId="hero" sheet={warlock} /></QueryClientProvider>);
+  const menu = screen.getByLabelText('Character action');
+  await userEvent.selectOptions(menu, 'warlock-book:write/hero');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('pact', { actor_id: 'hero', kind: 'warlock-book', entry_id: 'write/hero' });
+  expect(Array.from((menu as HTMLSelectElement).options, option => option.value)).toContain('warlock-book:erase/hero');
+  unmount();
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="pact" actorId="hero" sheet={{ ...warlock, capabilities: [] }} /></QueryClientProvider>);
+  expect(Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options, option => option.value).some(value => value.startsWith('warlock-book'))).toBe(false);
+});
 it('lets a Circle of the Land Druid replace a known form and choose a land as a Long Rest finishes', async () => {
   const druid = {
     ...sheet, scope: 'druid-8-features-isolated-fixture',

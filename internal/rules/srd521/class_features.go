@@ -210,6 +210,17 @@ type FeatureFixture struct {
 	// PactWeapon is the weapon the Pact of the Blade conjured and bonded
 	// (pact_blade.go).
 	PactWeapon string `json:"pact_weapon,omitempty"`
+	// DepthsSpent is 1 once Gift of the Depths cast Water Breathing without a
+	// slot since the last Long Rest, and ProtectorsSpent 1 once Gift of the
+	// Protectors rescued a named creature since then (warlock_book.go).
+	DepthsSpent     int `json:"depths_spent,omitempty"`
+	ProtectorsSpent int `json:"protectors_spent,omitempty"`
+	// BookGone is 1 once the Book of Shadows disappeared (its Warlock died) and
+	// no other was conjured since. BookNames are the characters whose names
+	// stand on Gift of the Protectors' page, one for each character ID
+	// (warlock_book.go).
+	BookGone  int      `json:"book_gone,omitempty"`
+	BookNames []string `json:"book_names,omitempty"`
 }
 
 type fixtureFeature struct{ id, label, source string }
@@ -362,6 +373,7 @@ func (f *FeatureFixture) clone() FeatureFixture {
 	c.KnownForms = slices.Clone(f.KnownForms)
 	c.Invocations = slices.Clone(f.Invocations)
 	c.MysticArcanum = slices.Clone(f.MysticArcanum)
+	c.BookNames = slices.Clone(f.BookNames)
 	if f.WildShape != nil {
 		shape := *f.WildShape
 		c.WildShape = &shape

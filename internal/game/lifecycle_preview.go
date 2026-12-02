@@ -124,6 +124,20 @@ func prepareFeatureRest(sheet *srd521.CharacterSheet, b srd521.Build, intent Act
 		}
 		var resilience string
 		intent.EntryID, resilience, _ = srd521.SplitRestResilience(intent.EntryID)
+		if reason := srd521.RestBookReason(&b, intent.EntryID); reason != "" {
+			p.Reason = reason
+			return
+		}
+		var book string
+		intent.EntryID, book, _ = srd521.SplitRestBook(intent.EntryID)
+		if book != "" {
+			defer func() {
+				if p.Available {
+					p.Options = append(p.Options, "Book of Shadows: as the rest finishes you conjure a new book in your hand with the cantrips and Ritual spells you named. The old book disappears with its page, so every name on it is gone.")
+					p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/warlock/invocations/pact-of-the-tome")
+				}
+			}()
+		}
 		if resilience != "" {
 			defer func() {
 				if p.Available {

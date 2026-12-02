@@ -177,9 +177,11 @@ func tomeReason(b *Build, t TomeChoice) string {
 	return ""
 }
 
-// warlockTome is the saved Book of Shadows, if the Warlock has one.
+// warlockTome is the saved Book of Shadows, if the Warlock has one in hand: a
+// book that disappeared when its Warlock died prepares nothing and is no focus
+// until another is conjured (#1537).
 func warlockTome(b *Build) (TomeChoice, bool) {
-	if b == nil || b.Features == nil || b.Class != "warlock" {
+	if b == nil || b.Features == nil || b.Class != "warlock" || b.Features.BookGone != 0 {
 		return TomeChoice{}, false
 	}
 	for _, invocation := range b.Features.Invocations {
@@ -431,6 +433,10 @@ func ApplyWarlockChoice(b *Build, level int, entry string) (*Build, *WarlockChoi
 			if invocationID(old) == FeaturePactOfTheBlade {
 				f.PactWeapon = ""
 			}
+			// The page goes with Gift of the Protectors.
+			if invocationID(old) == FeatureGiftOfTheProtectors {
+				f.BookNames = nil
+			}
 		} else if len(f.Invocations) >= InvocationCount(level) {
 			return nil, nil, fmt.Errorf("A Warlock of level %d has %d Eldritch Invocations; replace one on a level gain instead.", level, InvocationCount(level))
 		}
@@ -515,7 +521,7 @@ func warlockOpenChoices(b *Build, level int) []CreationChoice {
 	if len(b.Features.Invocations) < InvocationCount(level) {
 		try("invocation/"+FeatureArmorOfShadows, "Eldritch Invocation: Armor of Shadows")
 		try("invocation/"+FeaturePactOfTheBlade, "Eldritch Invocation: Pact of the Blade")
-		for _, id := range []string{FeatureEldritchMind, FeatureDevilsSight, FeatureFiendishVigor, FeatureThirsting, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight} {
+		for _, id := range []string{FeatureEldritchMind, FeatureDevilsSight, FeatureFiendishVigor, FeatureThirsting, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths, FeatureGiftOfTheProtectors} {
 			try("invocation/"+id, "Eldritch Invocation: "+invocationName(id))
 		}
 		for _, damageType := range LifedrinkerTypes {

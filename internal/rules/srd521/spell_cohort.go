@@ -827,7 +827,10 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	case choice == CohortArcanum:
 		*arcanumSpent(b.Features, slot) = 1
 		r.SlotLevel = slot
-	case choice == CohortShadows || choice == CohortVigor:
+	case choice == CohortShadows || choice == CohortVigor || choice == CohortOneShadows:
+		r.SlotLevel = slot
+	case choice == CohortDepths:
+		b.Features.DepthsSpent = 1
 		r.SlotLevel = slot
 	case isInitiateChoice(choice):
 		spendInitiate(b, choice)
@@ -898,6 +901,12 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	case choice == CohortVigor:
 		cost += "; Fiendish Vigor, on yourself, no spell slot, the dice at their maximum"
 		r.SourceIDs = append(r.SourceIDs, fiendishVigorSource)
+	case choice == CohortOneShadows:
+		cost += "; One with Shadows, on yourself in Dim Light or Darkness, no spell slot"
+		r.SourceIDs = append(r.SourceIDs, oneWithShadowsSource)
+	case choice == CohortDepths:
+		cost += "; Gift of the Depths at level 3, no spell slot, until a Long Rest"
+		r.SourceIDs = append(r.SourceIDs, giftOfTheDepthsSource)
 	case r.SlotLevel > 0 && isWarlockCaster(b):
 		cost += fmt.Sprintf("; one level %d Pact Magic slot", r.SlotLevel)
 		r.SourceIDs = append(r.SourceIDs, pactMagicSource)
