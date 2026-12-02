@@ -5,6 +5,7 @@ package handlers_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -306,5 +307,61 @@ func TestIntegrationAlertInitiativeSwap(t *testing.T) {
 	kept := k.roll(k.request(k.previewIntent(game.ActionIntent{Kind: combat.EncounterAlertSwap, EntryID: combat.AlertKeep}), uuid.Nil), 15, 4)
 	if e := k.encounter(); e.AlertSwap || !e.Active().Player || !strings.Contains(kept.Narrative, "keep the rolled Initiative order") || len(npcReceipts(t, kept)) != 1 {
 		t.Fatalf("keep: %+v %s", e.Actors, kept.Narrative)
+	}
+}
+
+// #390: Grappler. The level 4 Fighter takes Grappler with Strength +1 (17):
+// attack +5, damage 4, Grapple DC 13. Punch and Grab hits (d20 15) and the
+// target fails its Strength save (d20 5), once per turn; later attack rolls
+// against it have Advantage, and dragging the same-size creature costs no
+// extra movement.
+func TestIntegrationGrapplerPunchAndGrab(t *testing.T) {
+	grappler := []map[string]any{{"grant": "background", "feat": "alert"}, {"grant": "versatile", "feat": srd521.FeatSavageAttacker}, {"grant": "fighting-style", "feat": "archery"}, {"grant": "level-4", "feat": "grappler", "increases": map[string]int{"strength": 1}}}
+	setup := func(feats []map[string]any) *featureTable {
+		f := newFeatEncounter(t, feats, nil)
+		f.exec(`UPDATE npcs SET hp=100,properties=$2 WHERE id=$1`, f.target, fmt.Sprintf(`{"srd521_target":{"profile":"ordinary-spatial-fixture-v1","actor_id":"%s","distance_feet":5,"line_of_sight":true,"cover":"none","size":"medium","actor_size":"medium"},"srd521_physical_saves":{"profile":"physical-saves-v1","strength":0,"dexterity":0}}`, f.actor))
+		f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterStart}), f.target), 18, 2)
+		return f
+	}
+	strike := func(entry string) game.ActionIntent {
+		return game.ActionIntent{Kind: combat.EncounterUnarmed, EntryID: entry}
+	}
+	punch := srd521.UnarmedDamage + "+" + srd521.UnarmedGrab
+
+	// Without the feat, Punch and Grab is refused.
+	f := setup(nil)
+	f.refused(strike(punch), "Grappler feat")
+	f.refused(strike(srd521.UnarmedDamage+"+bonus+grab"), "Choose Unarmed Strike")
+
+	f = setup(grappler)
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(strike(punch))
+	if !p.Available || p.Modifier == nil || p.Modifier.Value != 5 || !strings.Contains(strings.Join(p.Options, " "), "Punch and Grab (Grappler, once per turn)") || !strings.Contains(strings.Join(p.Options, " "), "DC 13") || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	request := f.request(p, f.target)
+	f.rollsBack(request, []int{15, 5}, actionStages[1:]...)
+	request, result := f.races(request, 15, 5)
+	f.replays(request, result)
+	r := receiptAs[srd521.UnarmedReceipt](t, result)
+	if r.Attack == nil || r.Attack.Damage != 4 || !r.Grabbed || r.DC != 13 || r.Save == nil || r.Save.Outcome != "failure" || !slices.Contains(r.SourceIDs, srd521.GrapplerSource) || !strings.Contains(r.Effect, "Punch and Grab") {
+		t.Fatalf("punch and grab: %+v", r)
+	}
+	foe := f.foe()
+	if len(foe.Instances) != 1 || foe.Instances[0].Condition != srd521.ConditionGrappled || foe.Instances[0].Creator != f.actor.String() || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != 96 {
+		t.Fatalf("grapple: %+v", foe.Instances)
+	}
+	// Once per turn, even with another Action.
+	f.trusted(func(_ pgx.Tx, e *combat.Encounter) error { e.Budget.Action = true; return nil })
+	f.refused(strike(punch), "already used Punch and Grab")
+
+	// Fast Wrestler: dragging the same-size creature costs 5 feet a step.
+	if move := f.previewIntent(game.ActionIntent{Kind: combat.EncounterMove}); !move.Available || move.Costs[0].Amount != 5 {
+		t.Fatalf("drag: %+v", move)
+	}
+	// Attack Advantage against the creature Grappled by you.
+	p = f.previewIntent(strike(srd521.UnarmedDamage))
+	if !p.Available || !strings.Contains(strings.Join(p.Options, " "), srd521.GrapplerAdvantage) || !slices.Contains(p.SourceIDs, srd521.GrapplerSource) {
+		t.Fatalf("advantage: %+v", p)
 	}
 }

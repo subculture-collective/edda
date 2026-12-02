@@ -303,6 +303,12 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 			return refuse(reason)
 		}
 	}
+	if choice.Grab && !srd521.HasFeat(sheet, srd521.FeatGrappler) {
+		return refuse("Punch and Grab needs the Grappler feat.")
+	}
+	if choice.Grab && encounter.Budget.PunchAndGrab {
+		return refuse("You have already used Punch and Grab this turn.")
+	}
 	if force && !srd521.HasFeature(sheet, srd521.FeatureEmpoweredStrikes) {
 		return refuse("Empowered Strikes needs Monk level 6.")
 	}
@@ -406,6 +412,23 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		p.Options = []string{fmt.Sprintf("Unarmed Strike, Shove: the target chooses a Strength or Dexterity saving throw against DC %d. On a failure it has the Prone condition; it stands as its turn starts if its Speed allows.", dc)}
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/prone")
 	}
+	if choice.Grab {
+		held, err := ReadHeldObjects(ctx, database, campaign.ID, pc.ID, lock)
+		if err != nil {
+			return err
+		}
+		hand, err := FreeHand(held, GrapplingHands(encounter, pc.ID))
+		if err != nil {
+			return refuse(err.Error())
+		}
+		encoded, err := json.Marshal([]any{p.ExpectedRevision, held})
+		if err != nil {
+			return err
+		}
+		p.ExpectedRevision = fmt.Sprintf("hands-v1:%x", sha256.Sum256(encoded))
+		p.Options = append(p.Options, fmt.Sprintf("Punch and Grab (Grappler, once per turn): if this hits, it also uses the Grapple option. The target chooses a Strength or Dexterity saving throw against DC %d; on a failure it is Grappled by your %s hand.", dc, hand))
+		p.SourceIDs = append(p.SourceIDs, srd521.GrapplerSource, "srd-5.2.1:content/rules-glossary/grappled")
+	}
 	if choice.Dexterity {
 		p.Options = append(p.Options, "Martial Arts: Dexterity replaces Strength for this strike's attack roll, damage and saving throw DC.")
 	}
@@ -462,6 +485,9 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	legal := []MartialTarget{}
 	for _, target := range result.Targets {
 		reason := unarmedTargetReason(encounter, pc.ID, target, choice.Option)
+		if reason == "" && choice.Grab {
+			reason = unarmedTargetReason(encounter, pc.ID, target, srd521.UnarmedGrapple)
+		}
 		for _, technique := range choice.Techniques {
 			if reason == "" && srd521.TechniqueSaveAbility(technique.Effect) != "" {
 				if _, err := target.PhysicalSaves(); err != nil {

@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { expect, it, vi } from 'vitest';
@@ -395,6 +395,15 @@ it('offers Martial Arts, Force and Self-Restoration only to a Monk who has them'
   await userEvent.selectOptions(screen.getByLabelText('Character action'), 'combat-end-turn:poisoned');
   await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
   expect(previewCharacterAction).toHaveBeenLastCalledWith('monk', { actor_id: 'hero', kind: 'combat-end-turn', entry_id: 'poisoned' });
+});
+it('offers Punch and Grab only with the Grappler feat', async () => {
+  const grappler = { ...sheet, capabilities: [{ id: 'feat-grappler', label: 'Grappler', source_id: 's', playable: true }] };
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="grappler" actorId="hero" sheet={grappler} /></QueryClientProvider>);
+  const values = Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options, option => option.value);
+  expect(values).toContain('combat-unarmed-strike:damage+grab');
+  cleanup();
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="plain" actorId="hero" sheet={sheet} /></QueryClientProvider>);
+  expect(Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options, option => option.value)).not.toContain('combat-unarmed-strike:damage+grab');
 });
 it('offers the Martial Arts Bonus Action and Dexterity strikes and Wholeness of Body to a Monk who has them', async () => {
   const monk = { ...sheet, capabilities: [{ id: 'martial-arts', label: 'Martial Arts', source_id: 's', playable: true }, { id: 'wholeness-of-body', label: 'Wholeness of Body', source_id: 's', playable: true }] };

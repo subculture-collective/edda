@@ -145,7 +145,7 @@ func applyFeatEffects(sheet *CharacterSheet, b *Build) error {
 	sheet.Defenses["armor-class"] = ac
 	for i, c := range sheet.Capabilities {
 		switch strings.TrimPrefix(c.ID, "feat-") {
-		case "alert", "skilled", "magic-initiate", "archery", "defense", "two-weapon-fighting", FeatSavageAttacker, FeatGreatWeaponFighting:
+		case "alert", "skilled", "magic-initiate", "archery", "defense", "two-weapon-fighting", FeatSavageAttacker, FeatGreatWeaponFighting, FeatGrappler:
 			sheet.Capabilities[i].Playable = true
 		}
 	}

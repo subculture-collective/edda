@@ -197,6 +197,9 @@ type EncounterActor struct {
 	// Foe holds this foe's own facts while another foe is the encounter's
 	// focus (foes.go). An ally's facts always stay here.
 	Foe *FoeFacts `json:"foe,omitempty"`
+	// Grappler marks a player with the Grappler feat: Advantage against the
+	// creature it grapples and Fast Wrestler's free drag.
+	Grappler bool `json:"grappler,omitempty"`
 	// Ally marks a friendly NPC on the player's side (allies.go). It is never
 	// the focus, and the encounter does not wait for it to fall.
 	Ally bool `json:"ally,omitempty"`
@@ -248,6 +251,8 @@ type TurnBudget struct {
 	SurgeUsed      bool `json:"surge_used,omitempty"`
 	SpellSlotSpent bool `json:"spell_slot_spent,omitempty"`
 	Action         bool `json:"action"`
+	// PunchAndGrab says the Grappler's Punch and Grab was used this turn.
+	PunchAndGrab bool `json:"punch_and_grab,omitempty"`
 	// Attacks is how many attacks of the current Attack action remain, from
 	// Extra Attack. It ends with the turn.
 	Attacks     int  `json:"attacks,omitempty"`
@@ -921,6 +926,10 @@ func (e *Encounter) PlayerAttack() (srd521.IncomingAttack, []string, error) {
 		facts.Advantage = append(facts.Advantage, reason)
 		facts.SourceIDs = append(facts.SourceIDs, srd521.MasterySource(srd521.MasteryVex))
 	}
+	if e.player().Grappler && e.npc().HasFrom(srd521.ConditionGrappled, e.player().ID.String()) {
+		facts.Advantage = append(facts.Advantage, srd521.GrapplerAdvantage)
+		facts.SourceIDs = append(facts.SourceIDs, srd521.GrapplerSource)
+	}
 	if e.StudiedTarget() {
 		facts.Advantage = append(facts.Advantage, srd521.StudiedAdvantage)
 		facts.SourceIDs = append(facts.SourceIDs, srd521.StudiedSource)
@@ -1245,7 +1254,11 @@ func (e *Encounter) moveCost() (int, error) {
 		cost += 5
 	}
 	if e.dragging() {
-		extra, err := srd521.GrappleDragExtra(e.Active().Size, e.other().Size)
+		drag := srd521.GrappleDragExtra
+		if e.Active().Grappler {
+			drag = srd521.GrapplerDragExtra
+		}
+		extra, err := drag(e.Active().Size, e.other().Size)
 		if err != nil {
 			return cost, err
 		}

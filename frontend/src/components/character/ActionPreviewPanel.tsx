@@ -52,7 +52,9 @@ const unarmedMenu = (capabilities: { id: string; playable: boolean }[], monkLeve
     // Open Hand Technique: one effect on each Flurry hit; a Flurry makes two strikes, or three from Monk level 10.
     ...(has('flurry-of-blows') && has('open-hand-technique') ? [['addle', 'Addle'], ['push', 'Push'], ['topple', 'Topple']].map(([effect, name]) => [`${id}+flurry${`+hand-${effect}`.repeat(monkLevel >= 10 ? 3 : 2)}`, `${label}, Flurry of Blows with ${name} on each hit (Open Hand Technique)`]) : []),
   ]);
-  return [...base, ...martialArts, ...brutal, ...follow, ...focus];
+  // Grappler's Punch and Grab: a hit also grapples, once per turn.
+  const grab = has('feat-grappler') ? [['damage+grab', 'damage with Punch and Grab (Grappler)']] : [];
+  return [...base, ...martialArts, ...brutal, ...follow, ...focus, ...grab];
 };
 // The SRD Light weapons, and those whose mastery property is Nick.
 const lightWeapons = ['club', 'dagger', 'handaxe', 'light-hammer', 'sickle', 'scimitar', 'shortsword', 'hand-crossbow'];
