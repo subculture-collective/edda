@@ -428,8 +428,7 @@ and the Cleric fixture can be entitled to them too.
 | Divination (4, Wizard) | An Action or a Ritual; the cast reveals the GM's ruled reply. The same cumulative chance of no answer applies, counted separately from Augury. It consumes incense worth 25 GP or more, even when it gives no answer. Outside encounters only. |
 | Continual Flame (2, Wizard) | A flame on one object the caster carries, a single item rather than a stack: Bright Light 20 feet and Dim Light 20 feet more, no heat, no fuel, until dispelled. It consumes ruby dust worth 50 GP or more and is saved on the item. An item that already holds a flame is not offered. Dispelling and objects the caster doesn't carry are not played. Outside encounters only. |
 
-**Not taken from the tracker.** Shield needs +5 Armor Class until the start of the
-caster's next turn, which belongs to the buff-state work. Ice Knife needs an
+**Not taken from the tracker.** Ice Knife needs an
 attack and a separate area ruling in one cast. Spells whose effect is Disadvantage on a
 creature's attack rolls and ability checks (Phantasmal Killer, Bestow Curse) have
 no such effect to attach yet. Slow, Fear, Hypnotic Pattern and Confusion need
@@ -655,12 +654,49 @@ Nothing here grants production casting.
 | Bestow Curse (3) | Touch (a foe the encounter holds within 5 feet), Concentration up to 1 minute, 10 minutes with a level 4 slot. A Wisdom save (the foe's ruled Wisdom save) or one curse of the caster's choice, a turn effect on the foe (`TurnEffectBestowCurse`): **an ability** (`:strength`, `:wisdom`...), Disadvantage on its saving throws with that ability (Edda rolls no NPC ability check); **`:attack`**, Disadvantage on its attack rolls against the player; **`:dodge`**, a Wisdom save at the start of each of its turns or it takes the Dodge action: no action, and attack rolls against it have Disadvantage and its Dexterity saves Advantage until its next turn; **`:necrotic`**, 1d8 Necrotic more (two dice on a Critical Hit) when the player's weapon attack, Unarmed Strike or spell attack hits it. A level 5 or higher slot (no Concentration, 8 hours or more) is refused: no effect outlives an encounter, so #1844 stays open. The damage of a saving-throw spell adds no Necrotic yet. |
 | Confusion (4) | A ruled Sphere (a 10-foot radius, 5 feet more for each slot level above 4; the `srd521_spell_areas` ruling states it) within 90 feet, Concentration up to 1 minute. Each ruled creature makes a Wisdom save. A foe that fails can't take Reactions (no Opportunity Attack) and rolls a d10 at the start of each of its turns: 1 to 6 no action and no move (a 1 also moves it in a random direction, which Edda has no map to apply), 7 or 8 no move and one attack, if the player is within its reach, otherwise no action, 9 or 10 its usual turn. At the end of each of its turns it saves again; a success ends the spell on it. A creature outside the encounter saves and the receipt says no turn order is tracked for it. An ally within a foe's reach is not a candidate for the 7-8 attack. |
 
-**Not done.** Shield needs a pending-hit window with its own web action; Ice Knife needs an attack and a
+**Not done.** Ice Knife needs an attack and a
 ruled burst in one cast; Dispel Magic, Remove Curse and Greater Restoration's remaining parts wait for
 open blockers (#355, #359, #625); Enlarge/Reduce needs creature sizes; Counterspell's player trigger
 (#1277, #1278) is its own window.
 
-Tests: `spell_coverage3_test.go`, `combat/spell_buffs_test.go`, `engine/spell_coverage3_test.go` and
+### Shield (#1399)
+
+Part of #2151. Source: SRD 5.2.1 PDF p. 161. A level 1 Reaction for the Sorcerer
+and the Wizard, Verbal and Somatic. It is cast only from the window a foe's hit
+opens, never with `spell-cast` (the refusal says so).
+
+When a foe's attack roll hits the player (not a miss, and not a hit sent to a
+Mirror Image duplicate) and the player has its Reaction, is not Incapacitated,
+has no live Shield and could cast Shield (entitled and prepared, a slot of
+level 1 or higher, the components), the foe's action stops before any damage and
+waits. The encounter saves the hit as `reaction.pending.shield`: the attack, the
+attack its action resumes from and the Armor Class its total met. A Deflect
+Attacks, Uncanny Dodge or Cutting Words window, which a character that has one of
+them is offered first, takes the place of this one: the three hit windows do
+not wait together.
+
+| Answer | Action | Cost |
+|---|---|---|
+| Shield | `combat-shield` with `slot_level` | Reaction and one spell slot |
+| Decline | `combat-decline-reaction` | none |
+
+Shield adds 5 to the Armor Class the waiting hit met, so the hit becomes a
+miss with no damage when its total is below it, unless the d20 was a natural 20
+(and a Prone condition the hit gave is taken back). The bonus is a turn effect
+on the player (`TurnEffectShield`, read by `Encounter.ArmorBonus` beside Haste),
+and it ends as the player's next turn starts, so it covers the rest of a
+Multiattack and later foes' turns. A recast while it lasts is not offered. The
+slot is spent through the shared cohort cast (Pact Magic and slot-less rules as
+for every spell); the receipt is a cohort cast receipt, and the hit's receipt
+carries `shield` (Armor Class before and after, outcome before and after). The
+web action menu and the reaction panel offer Shield with the lowest slot level
+left; the TUI has no encounter Reaction command.
+
+**Not played.** Magic Missile: no foe casts it at the player, so Shield's
+immunity to it has nothing to apply to. A foe's Opportunity Attack hit
+opens no Shield window (see [opportunity attacks](opportunity-attacks.md)).
+
+Tests: `spell_coverage3_test.go`, `shield_spell_test.go`, `shield_integration_test.go`, `combat/spell_buffs_test.go`, `combat/shield_test.go`, `engine/spell_coverage3_test.go` and
 `spell_coverage3_integration_test.go`.
 
 ## Clients and tests

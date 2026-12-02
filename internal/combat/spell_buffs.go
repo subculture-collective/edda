@@ -23,6 +23,9 @@ const (
 	// (EncounterActor.HasteSpell), +2 Armor Class, Advantage on Dexterity
 	// saving throws and a limited extra action. Concentration.
 	TurnEffectHaste = "haste"
+	// TurnEffectShield is Shield on the caster: +5 Armor Class until the start
+	// of its next turn. It takes no Concentration.
+	TurnEffectShield = "shield"
 	// TurnEffectBestowCurse is Bestow Curse on a creature that failed its
 	// Wisdom save: Choice is the curse (an ability, "attack", "dodge" or
 	// "necrotic"). The Dodge curse saves at the start of each of its turns
@@ -90,12 +93,39 @@ func (e *Encounter) Hasted(id uuid.UUID) bool {
 	return e != nil && e.turnEffectOn(id, TurnEffectHaste) != nil
 }
 
-// ArmorBonus is what a live Haste adds to the creature's Armor Class: 2, or 0.
+// ArmorBonus is what a live Haste (2) and a live Shield (5) add to the
+// creature's Armor Class.
 func (e *Encounter) ArmorBonus(id uuid.UUID) int {
+	bonus := 0
 	if e.Hasted(id) {
-		return srd521.HasteArmorBonus
+		bonus += srd521.HasteArmorBonus
 	}
-	return 0
+	if e.Shielded(id) {
+		bonus += srd521.ShieldArmorBonus
+	}
+	return bonus
+}
+
+// AddShield records Shield on the player, lasting until the start of its next
+// turn: the first turn of its that begins after now.
+func (e *Encounter) AddShield(player uuid.UUID, cast string) {
+	round, turn := e.Round, 0
+	for i, a := range e.Actors {
+		if a.ID == player {
+			turn = i
+		}
+	}
+	if turn <= e.Turn {
+		round++
+	}
+	e.AddSelfSpell(TurnEffect{ID: cast, Kind: TurnEffectShield, Spell: srd521.ShieldSpell, CasterID: player, TargetID: player}, 0)
+	last := &e.TurnEffects[len(e.TurnEffects)-1]
+	last.EndsRound, last.EndsTurn = round, turn
+}
+
+// Shielded reports a creature under a live Shield.
+func (e *Encounter) Shielded(id uuid.UUID) bool {
+	return e != nil && e.turnEffectOn(id, TurnEffectShield) != nil
 }
 
 // Expeditious reports a creature that concentrates on Expeditious Retreat.

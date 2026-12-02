@@ -247,7 +247,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if encounter != nil && encounter.AlertSwap != (request.Intent.Kind == combat.EncounterAlertSwap) {
 		return nil, ErrActionRefresh
 	}
-	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterAlertSwap && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterHellishRebuke && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != srd521.EndConcentration && request.Intent.Kind != srd521.TempHPChoice && request.Intent.Kind != srd521.FailedSaveChoice && !srd521.IsCounterspell(request.Intent.Kind) {
+	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterAlertSwap && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterHellishRebuke && request.Intent.Kind != combat.EncounterShield && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != srd521.EndConcentration && request.Intent.Kind != srd521.TempHPChoice && request.Intent.Kind != srd521.FailedSaveChoice && !srd521.IsCounterspell(request.Intent.Kind) {
 		var spendErr error
 		if request.Intent.Kind == srd521.SpellCast {
 			spendErr = prepared.SpendCast(encounter, pc.ID, request.Intent)
@@ -926,6 +926,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		resume = &npcResume{index: next}
 		receipt, tool, label, narrative = rebuke, "srd_encounter", "Hellish Rebuke", text
+	} else if request.Intent.Kind == combat.EncounterShield {
+		shield, text, next, err := confirmShield(ctx, tx, campaignID, pc, sheet, encounter, request, prepared.Clock)
+		if err != nil {
+			return nil, err
+		}
+		resume = next
+		receipt, tool, label, narrative = shield, "srd_encounter", "Shield", text
 	} else if request.Intent.Kind == combat.EncounterUncannyDodge {
 		if encounter == nil || !encounter.UncannyDodgePending() {
 			return nil, ErrActionRefresh
@@ -986,14 +993,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 		// A hit turned into a miss knocks nothing Prone.
-		if pendingHit.Attack.Outcome == "miss" && pendingHit.Attack.Condition == "prone-applied" {
-			pendingHit.Attack.Condition = ""
-			for i := range encounter.Actors {
-				if encounter.Actors[i].Player {
-					encounter.Actors[i].Prone = false
-				}
-			}
-		}
+		undoProne(encounter, pendingHit.Attack)
 		resume = &npcResume{attack: pendingHit.Attack, index: pendingHit.Index}
 		encounter.Reaction.Pending = nil
 		receipt, tool, label = words, "srd_encounter", "Cutting Words"
@@ -1013,6 +1013,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			resume = &npcResume{attack: pendingHit.Attack, index: pendingHit.Index}
 			encounter.Reaction.Pending = nil
 			narrative = "Cutting Words declined. No reaction spent; the waiting hit resolves."
+		} else if encounter.ShieldPending() {
+			pendingHit := encounter.Reaction.Pending.Shield
+			resume = &npcResume{attack: pendingHit.Attack, index: pendingHit.Index}
+			encounter.Reaction.Pending = nil
+			narrative = "Shield declined. No reaction or spell slot spent; the waiting hit resolves."
 		} else if encounter.DeflectPending() {
 			pendingHit := encounter.Reaction.Pending.Deflect
 			resume = &npcResume{attack: pendingHit.Attack, index: pendingHit.Index}
@@ -1540,7 +1545,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if prepared.Sight != nil {
 		payload["sight"] = prepared.Sight
 	}
-	if request.Intent.Kind == combat.EncounterReact || request.Intent.Kind == combat.EncounterDeflect || request.Intent.Kind == combat.EncounterUncannyDodge || request.Intent.Kind == combat.EncounterCuttingWords || request.Intent.Kind == combat.EncounterHellishRebuke {
+	if request.Intent.Kind == combat.EncounterReact || request.Intent.Kind == combat.EncounterDeflect || request.Intent.Kind == combat.EncounterUncannyDodge || request.Intent.Kind == combat.EncounterCuttingWords || request.Intent.Kind == combat.EncounterHellishRebuke || request.Intent.Kind == combat.EncounterShield {
 		payload["reaction_cost"] = 1
 	}
 	if request.Intent.Kind == combat.EncounterDecline {
@@ -1710,6 +1715,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		} else if encounter.CuttingWordsPending() {
 			a := encounter.Reaction.Pending.CuttingWords.Attack
 			narrative += fmt.Sprintf(" %s: %s (d20 %d + %d = %d), %d %s damage is waiting. Use Cutting Words or decline it; no damage has been applied and no reaction spent.", a.Weapon, a.Outcome, a.Die, a.Modifier.Value, a.Total, a.Damage, a.DamageType)
+		} else if encounter.ShieldPending() {
+			a := encounter.Reaction.Pending.Shield.Attack
+			narrative += fmt.Sprintf(" %s: %s (d20 %d + %d = %d), %d %s damage is waiting. Cast Shield or decline it; no damage has been applied and no reaction or slot spent.", a.Weapon, a.Outcome, a.Die, a.Modifier.Value, a.Total, a.Damage, a.DamageType)
 		} else if encounter.Reaction.Pending != nil {
 			narrative += " A visible foe is about to leave your reach. Choose an opportunity attack or decline; no reaction has been spent."
 		}

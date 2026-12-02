@@ -111,6 +111,8 @@ type AttackReceipt struct {
 	Deflect *DeflectReceipt `json:"deflect,omitempty"`
 	// CuttingWords records the target's Cutting Words Reaction against this roll.
 	CuttingWords *CuttingWordsReceipt `json:"cutting_words,omitempty"`
+	// Shield records the target's Shield Reaction against this hit.
+	Shield *ShieldReceipt `json:"shield,omitempty"`
 	// MirrorImage records the d6s a target's Mirror Image duplicates rolled
 	// against this hit, and FireShield the eruption a Fire Shield dealt the
 	// attacker for it.

@@ -56,8 +56,8 @@ needed, and Retaliation does not need to see the attacker.
 ## Not covered
 
 - An Opportunity Attack a foe makes against the player's retreat opens no
-  window, for these Reactions or for Deflect Attacks, Uncanny Dodge and Cutting
-  Words. That hit resolves inside the player's own move, which can't wait.
+  window, for these Reactions or for Deflect Attacks, Uncanny Dodge, Cutting
+  Words and [Shield](spell-cohort.md#shield-1399). That hit resolves inside the player's own move, which can't wait.
 - Retaliation with an Unarmed Strike is not offered.
 - Damage that is not a foe's attack roll (a spell area, a turn effect) opens
   no window.
