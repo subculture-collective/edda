@@ -179,7 +179,7 @@ var LocateObjectKinds = strings.Fields("book coin document jewelry key ring tool
 
 // CohortSpellByID returns a cohort spell's contract.
 func CohortSpellByID(id string) (CohortSpell, bool) {
-	for _, s := range slices.Concat(cohortSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells, paladinWave3Spells, warlockCohortSpells, warlockAreaSpells, warlockReactionSpells, reactionSpells, bardCohortSpells, bardAreaSpells, coverageAreaSpells, coverageHealSpells, coverageEffectSpells, coverage2Spells(), coverage3Spells, coverage3AreaSpells) {
+	for _, s := range slices.Concat(cohortSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells, paladinWave3Spells, warlockCohortSpells, warlockAreaSpells, warlockReactionSpells, reactionSpells, bardCohortSpells, bardAreaSpells, coverageAreaSpells, coverageHealSpells, coverageEffectSpells, coverage2Spells(), coverage3Spells, coverage3AreaSpells, coverage4Spells()) {
 		if s.ID == id {
 			return s, true
 		}
@@ -199,6 +199,7 @@ type SpellChoice struct {
 func (s CohortSpell) Choices() []SpellChoice {
 	out := append(append(circleChoices(s.ID), rangerChoices(s.ID)...), paladinWave3Choices(s.ID)...)
 	out = append(out, coverage3Choices(s.ID)...)
+	out = append(out, coverage4Choices(s.ID)...)
 	out = append(out, warlockSpellChoices(s.ID)...)
 	// A Ritual with a mode of its own lists each mode as a Ritual in its choices.
 	if s.Ritual && s.ID != AlarmSpell && s.ID != LocateAnimalsOrPlants && s.ID != FindFamiliarSpell {
@@ -267,7 +268,7 @@ func ParseCohortEntry(entry string) (CohortSpell, string, bool) {
 // FollowUp reports a choice that only reads or ends a live effect: no slot,
 // component or new effect.
 func FollowUp(choice string) bool {
-	return FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish
+	return FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke
 }
 
 // SpellCohortFixture stores the isolated caster's entitlement, its entitled
@@ -523,6 +524,10 @@ func CantripTier(level int) int {
 // CohortRange is the spell's range for a caster of this total level. Spare the
 // Dying's range doubles at each cantrip tier.
 func CohortRange(spell CohortSpell, level int) int {
+	// Flame Blade is a self spell whose blade strikes a creature within reach.
+	if spell.ID == FlameBladeSpell {
+		return 5
+	}
 	if spell.ID == SpareTheDyingSpell {
 		return spell.RangeFeet << (CantripTier(level) - 1)
 	}
@@ -711,6 +716,9 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 			c.Concentration, f.Area = nil, nil
 		}
 		if choice == CohortMove && (!IsMarkSpell(spell.ID) || c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.StartedAt > now || c.Concentration.ExpiresAt <= now || len(c.Concentration.RecipientIDs) != 1) {
+			return nil, fmt.Errorf("a live %s is required", spell.Label)
+		}
+		if (choice == CohortRelease || choice == CohortReinvoke) && (spell.ID != FlameBladeSpell || c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.StartedAt > now || c.Concentration.ExpiresAt <= now) {
 			return nil, fmt.Errorf("a live %s is required", spell.Label)
 		}
 		if choice == CohortExtinguish {

@@ -55,6 +55,10 @@ func (r *emanationRun) turnEffects(ctx context.Context, encounter *combat.Encoun
 			if err := r.fearTurn(ctx, encounter, t, at); err != nil {
 				return err
 			}
+		case combat.TurnEffectWeird:
+			if err := r.weirdTurn(ctx, encounter, t); err != nil {
+				return err
+			}
 		case combat.TurnEffectConfusion:
 			if err := r.confusionTurn(ctx, encounter, t, at); err != nil {
 				return err

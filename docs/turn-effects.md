@@ -42,6 +42,9 @@ which its span runs out.
 | Haste (#1350) | none | Speed doubled (`HasteSpell`), +2 Armor Class, Advantage on Dexterity saves and an extra action. Concentration. |
 | Bestow Curse (#1840 to #1843) | `dodge` curse: target's turn start | `Choice` is an ability, `attack`, `dodge` or `necrotic`. The Dodge curse saves at the start of each of its turns and, on a failure, sets `Budget.Commanded` to the Dodge action. Concentration. |
 | Confusion (#1274 to #1276) | target's turn start and end | The d10 table at the start (`Budget.Commanded`, `Budget.Dazed`, `Budget.OneAttack`), a Wisdom save at the end that ends the spell on a success; no Reactions. Concentration. |
+| Starry Wisp | none | `starry-wisp` (`TurnEffectOutlined`): the creature can't benefit from Invisible and sheds Dim Light until the end of the caster's next turn. It gives no Advantage. |
+| Flame Blade (#1327, #1328) | none | `flame-blade`: the caster's blade; `Amount` is the slot, `Choice` is `released` while the caster has let go. Concentration, 10 minutes. See [spell cohort](spell-cohort.md#fourth-spell-coverage-wave). |
+| Weird (#1646, #1647) | target's turn end | A Wisdom save; a failure deals 5d10 Psychic, a success ends the spell on it and removes its Frightened instance (`Choice`). Concentration. |
 | Bane (#1581) | none | The target subtracts 1d4 from each attack roll and saving throw it makes (`bane` on the attack receipt). Ability checks are not affected. Concentration. |
 | Ray of Enfeeblement, failed save (#1632) | target's turn end | A Constitution save; a success ends it. Meanwhile its Strength attack rolls and Strength saves have Disadvantage, and each damage roll of its hits loses 1d8 (`enfeebled` on the receipt). Concentration. |
 | Ray of Enfeeblement, successful save (#1631) | none | Disadvantage on its next attack roll; the record runs out as the caster's next turn starts. |

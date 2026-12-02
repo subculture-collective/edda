@@ -44,6 +44,8 @@ type Fall struct {
 	// level. It comes before Resistance and cannot join the water check, which
 	// needs the same Reaction.
 	SlowFall int
+	// FeatherFall is a live Feather Fall: the faller lands without damage.
+	FeatherFall bool
 }
 
 // FallReceipt is the player-visible, inspectable result of one fall.
@@ -55,6 +57,8 @@ type FallReceipt struct {
 	Dice         []int  `json:"dice"`
 	Rolled       int    `json:"rolled"`
 	Halved       bool   `json:"halved"`
+	// FeatherFall marks a fall a live Feather Fall softened: no dice are rolled.
+	FeatherFall bool `json:"feather_fall,omitempty"`
 	// SlowFall is the damage Slow Fall\'s Reaction took away, before Resistance.
 	SlowFall int `json:"slow_fall,omitempty"`
 	// Damage is what the faller takes, after halving and any Resistance.
@@ -81,6 +85,16 @@ func ResolveFall(f Fall, dice Dice) (*FallReceipt, error) {
 		return nil, fmt.Errorf("unsupported fall")
 	}
 	r := &FallReceipt{RulesVersion: "srd-5.2.1", HeightFeet: f.HeightFeet, Landing: f.Landing, DiceCount: FallDice(f.HeightFeet), Dice: []int{}, Halved: f.Halved, DamageType: "bludgeoning", HPBefore: f.HP, ProneBefore: f.ProneBefore, SourceIDs: []string{fallSourceID}}
+	if f.FeatherFall {
+		// The faller descends 60 feet each round and lands before the spell
+		// ends: no falling damage, so no dice and no Prone from the fall.
+		if f.Halved || f.SlowFall > 0 || !FeatherFallCovers(f.HeightFeet) {
+			return nil, fmt.Errorf("unsupported fall")
+		}
+		r.FeatherFall, r.HPAfter, r.ProneAfter = true, f.HP, f.ProneBefore
+		r.SourceIDs = append(r.SourceIDs, SourceID(FeatherFallSpell))
+		return r, nil
+	}
 	for range r.DiceCount {
 		die := dice.Intn(6) + 1
 		if die < 1 || die > 6 {

@@ -96,6 +96,24 @@ const (
 	// caster's Concentration.
 	TurnEffectSlow = "slow"
 
+	// TurnEffectWeird is Weird on a creature that failed its Wisdom save: its
+	// Frightened instance (Choice), and a Wisdom save at the end of each of its
+	// turns that takes 5d10 Psychic damage on a failure and ends the spell on it
+	// on a success. It ends with the caster's Concentration.
+	TurnEffectWeird = "weird"
+
+	// TurnEffectFlameBlade is the caster's Flame Blade: Amount is the slot it was
+	// cast with, Choice "released" a blade the caster let go of. It ends with
+	// the caster's Concentration.
+	TurnEffectFlameBlade = "flame-blade"
+	// FlameBladeReleased marks a Flame Blade the caster let go of.
+	FlameBladeReleased = "released"
+
+	// TurnEffectOutlined is Starry Wisp's light on a creature it hit: it can't
+	// benefit from the Invisible condition until the end of the caster's next
+	// turn. It acts on no turn and gives no Advantage.
+	TurnEffectOutlined = "starry-wisp"
+
 	// ShiningAdvantage labels the Advantage Shining Smite gives attack rolls
 	// against its target.
 	ShiningAdvantage = "Shining Smite: the target sheds Bright Light, so attack rolls against it have Advantage"
@@ -199,6 +217,12 @@ func (e *Encounter) EndTurnEffect(id string, target uuid.UUID) bool {
 			a.Prone = false
 		}
 	}
+	// Weird's Frightened condition goes with it, and only its own.
+	if a := e.actor(target); a != nil && t.Kind == TurnEffectWeird {
+		a.Conditions, _ = a.Without(func(c srd521.ConditionInstance) bool {
+			return c.ID == t.Choice && c.Source == srd521.WeirdSource
+		})
+	}
 	if a := e.actor(target); a != nil && t.Kind == TurnEffectSlow {
 		a.SlowSpell = false
 	}
@@ -258,7 +282,7 @@ func (e *Encounter) EndConcentrationEffects(live string) []TurnEffect {
 // (Faerie Fire).
 func (e *Encounter) Shining(target uuid.UUID) bool {
 	return e != nil && slices.ContainsFunc(e.TurnEffects, func(t TurnEffect) bool {
-		return t.TargetID == target && (t.Kind == TurnEffectShining || t.Kind == TurnEffectExposed && t.Unmask)
+		return t.TargetID == target && (t.Kind == TurnEffectShining || t.Kind == TurnEffectOutlined || t.Kind == TurnEffectExposed && t.Unmask)
 	})
 }
 

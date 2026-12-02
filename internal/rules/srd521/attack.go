@@ -70,6 +70,9 @@ type AttackReceipt struct {
 	// PotentSpellcasting is the Wisdom modifier a Druid cantrip's damage
 	// includes (elemental_fury.go).
 	PotentSpellcasting int `json:"potent_spellcasting,omitempty"`
+	// SpellModifier is the spellcasting ability modifier a spell adds to its
+	// damage (Flame Blade); a Critical Hit doesn't double it.
+	SpellModifier int `json:"spell_modifier,omitempty"`
 	// AgonizingBlast is the Charisma modifier Agonizing Blast added to the
 	// chosen Warlock cantrip's damage, included in Damage.
 	AgonizingBlast int `json:"agonizing_blast,omitempty"`

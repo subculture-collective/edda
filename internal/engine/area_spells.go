@@ -313,6 +313,8 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 		return confirmCreatureSave(ctx, tx, campaignID, pc, spell, first, encounter, request, r, dc, dice)
 	case spell.ID == srd521.MagicMissileSpell:
 		return confirmMissiles(ctx, tx, campaignID, pc, targets, encounter, request, r, dice)
+	case spell.ID == srd521.IceKnifeSpell:
+		return confirmIceKnife(ctx, tx, campaignID, pc, sheet, plan, first, encounter, request, r, dc, dice)
 	case attacks:
 		return confirmSpellAttacks(ctx, tx, campaignID, pc, sheet, plan, targets, encounter, request, r, dice)
 	case spell.ID == srd521.ChainLightningSpell:
@@ -520,7 +522,12 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		outcome += " " + note
 	}
 	if attack.Outcome == "miss" && spell.ID != srd521.AcidArrowSpell {
-		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome + ": no damage and no rider"})
+		if spell.ID == srd521.IceKnifeSpell {
+			outcome += ": no Piercing damage"
+		} else {
+			outcome += ": no damage and no rider"
+		}
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
 		return nil, nil
 	}
 	// Acid Arrow's later damage is scheduled before the damage: a target it
@@ -536,6 +543,9 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	}
 	if t.Kind == "object" {
 		outcome += fmt.Sprintf(": takes %d %s damage", attack.Damage, cantrip.Type)
+		if spell.ID == srd521.StarryWispSpell {
+			outcome += "; it sheds Dim Light in a 10-foot radius until the end of your next turn"
+		}
 		if spell.ID == srd521.FireBoltSpell {
 			ignited, err := ignite(ctx, tx, campaignID, request, []game.CohortTarget{t})
 			if err != nil {
@@ -584,6 +594,9 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	if attack.PotentSpellcasting != 0 {
 		outcome += fmt.Sprintf(" (Potent Spellcasting adds your Wisdom modifier, %+d, to the damage)", attack.PotentSpellcasting)
 	}
+	if attack.SpellModifier != 0 {
+		outcome += fmt.Sprintf(" (your spellcasting modifier, %+d, is added to the damage)", attack.SpellModifier)
+	}
 	if attack.AgonizingBlast != 0 {
 		outcome += fmt.Sprintf(" (Agonizing Blast adds your Charisma modifier, %+d, to the damage)", attack.AgonizingBlast)
 	}
@@ -602,6 +615,8 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		outcome += "; it can't make Opportunity Attacks until the start of its next turn"
 	case srd521.GuidingBoltSpell:
 		outcome += guidingBoltRider(encounter, pc, t, request)
+	case srd521.StarryWispSpell:
+		outcome += starryWispRider(encounter, pc, t, request)
 	case srd521.AcidArrowSpell:
 		if delayed {
 			outcome += fmt.Sprintf("; %dd4 more Acid damage waits for the end of its next turn", 2+r.SlotLevel-srd521.AcidArrowSlotLevel)
@@ -742,6 +757,9 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			}
 			outcome += h.Note
 			outcome += later
+			if !ok && area.Effect == srd521.EffectWeird && !h.Killed {
+				outcome += applyWeird(ctx, tx, campaignID, pc, t, encounter, request, dc, dice)
+			}
 			if !ok && area.Lasting {
 				note, err := applyTentacles(ctx, tx, campaignID, t, encounter, request.ActionID.String(), dice)
 				if err != nil {
@@ -781,6 +799,8 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			return err
 		}
 	}
+	// truthBound are the creatures that failed a Zone of Truth save when it appeared.
+	var truthBound []uuid.UUID
 	switch area.Effect {
 	case srd521.EffectExposed:
 		if err := applyFaerieFire(ctx, tx, campaignID, pc, area, ruled, encounter, request, r, dc, dice); err != nil {
@@ -792,6 +812,15 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		}
 	case srd521.EffectConfusion:
 		if err := applyConfusion(ctx, tx, campaignID, pc, area, ruled, encounter, request, r, dc, dice); err != nil {
+			return err
+		}
+	case srd521.EffectGrease:
+		if err := applyGrease(ctx, tx, campaignID, pc, area, ruled, encounter, r, dc, dice); err != nil {
+			return err
+		}
+	case srd521.EffectTruth:
+		var err error
+		if truthBound, err = applyTruth(ctx, tx, campaignID, pc, area, ruled, encounter, r, dc, dice); err != nil {
 			return err
 		}
 	case srd521.EffectFear:
@@ -814,7 +843,11 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		for _, o := range ruled.Objects {
 			outcome := "is unaffected: it is worn or carried, or magical"
 			if !*o.Object.Attended && !*o.Object.Magical {
-				outcome = fmt.Sprintf("takes %d %s damage", rolls[0].Total, rolls[0].Type)
+				var taken []string
+				for _, roll := range rolls {
+					taken = append(taken, fmt.Sprintf("%d %s", roll.Total, roll.Type))
+				}
+				outcome = "takes " + strings.Join(taken, " and ") + " damage"
 			}
 			r.Results = append(r.Results, srd521.CohortResult{TargetID: o.ID.String(), Target: o.Name, Outcome: outcome})
 		}
@@ -892,6 +925,19 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	}
 	members := ruledMembers(encounter, ruled.Ruling)
 	switch {
+	case srd521.ZoneSpell(spell.ID) && spell.Concentration == 0:
+		// No Concentration owns this zone: it holds for its own span.
+		span := srd521.GreaseSeconds
+		if spell.ID == srd521.ZoneOfTruthSpell {
+			span = srd521.ZoneOfTruthSeconds
+		}
+		rounds := span / 6
+		zone := &combat.SpellZone{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, Slot: r.SlotLevel, Members: members, Saved: map[string]string{}, Round: encounter.Round, Turn: encounter.Turn, DC: dc, EndsRound: encounter.Round + rounds, EndsTurn: encounter.Turn, Bound: truthBound}
+		// The appearance save counts as these creatures' save for the turn.
+		for _, id := range members {
+			zone.Saved[id.String()] = turnKey(encounter)
+		}
+		encounter.AddGround(zone)
 	case srd521.ZoneSpell(spell.ID):
 		zone := &combat.SpellZone{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, Slot: r.SlotLevel, Members: members, Saved: map[string]string{}, Anchor: ruled.Ruling.Anchor, Round: encounter.Round, Turn: encounter.Turn, DC: dc}
 		if spell.ID == srd521.InsectPlagueSpell || spell.ID == srd521.BlackTentaclesSpell || spell.ID == srd521.MoonbeamSpell {

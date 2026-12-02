@@ -150,6 +150,15 @@ func prepareFall(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 		p.Reason = err.Error()
 		return result, nil
 	}
+	// A live Feather Fall lands the faller softly, so no Reaction is needed.
+	feather, err := liveFeatherFall(ctx, database, campaign, pc, fall)
+	if err != nil {
+		return nil, err
+	}
+	if feather && intent.Skill != "" {
+		p.Reason = "Feather Fall lands you without damage; no Reaction is needed."
+		return result, nil
+	}
 	if _, ok := fallSkill(fall.Landing, intent.Skill); !ok || intent.Ability != "" || intent.SlotLevel != 0 {
 		p.Reason = "Choose no check, or for water Strength (Athletics) or Dexterity (Acrobatics)."
 		return result, nil
@@ -178,7 +187,7 @@ func prepareFall(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 		}
 	}
 	conditions := ReadConditions(pc.Stats)
-	encoded, err := json.Marshal([]any{p.ExpectedRevision, fall, conditions, intent})
+	encoded, err := json.Marshal([]any{p.ExpectedRevision, fall, conditions, intent, feather})
 	if err != nil {
 		return nil, err
 	}
@@ -200,6 +209,10 @@ func prepareFall(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 	}
 	if conditions.Prone {
 		p.Options = append(p.Options, "You are already Prone.")
+	}
+	if feather {
+		p.Options = append(p.Options, fmt.Sprintf("Feather Fall: you descend %d feet each round and land before the spell ends, so you take no falling damage and don't fall Prone; the spell ends for you.", srd521.FeatherFallDescentFeet))
+		p.SourceIDs = append(p.SourceIDs, srd521.SourceID(srd521.FeatherFallSpell))
 	}
 	if reduction > 0 {
 		p.Options = append(p.Options, fmt.Sprintf("Reaction: Slow Fall reduces the falling damage by %d (5 × Monk level), before any Resistance; with no damage you don't fall Prone.", reduction))
@@ -255,4 +268,18 @@ func prepareProneStand(ctx context.Context, campaign domain.Campaign, pc domain.
 func HasDeclaredFall(stats []byte) bool {
 	_, declared, _ := readDeclaredFall(stats)
 	return declared
+}
+
+// liveFeatherFall reports a Feather Fall on the faller whose minute has not
+// ended and that lands the declared fall before it does.
+func liveFeatherFall(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, fall *DeclaredFall) (bool, error) {
+	effect, err := srd521.DecodeFeatherFall(pc.Stats)
+	if err != nil || effect == nil || fall.HeightFeet == nil || !srd521.FeatherFallCovers(*fall.HeightFeet) {
+		return false, nil
+	}
+	now, err := ReadSpellClock(ctx, database, campaign.ID)
+	if err != nil {
+		return false, err
+	}
+	return effect.Live(now), nil
 }

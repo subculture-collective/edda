@@ -1,6 +1,6 @@
 # Spell mechanic reconciliation (#277)
 
-Observed 2026-12-02 against main `8d0fdfd1` (after #2347). This spike, part of
+Observed 2026-12-02 against main `8d0fdfd1` (after #2347); the counts below include the fourth spell-coverage wave (Starry Wisp, Ice Knife, Flame Blade, Meteor Swarm, Fire Storm, Weird, Grease, Zone of Truth and Feather Fall). This spike, part of
 tracker #2163, reconciles every SRD 5.2.1 spell record and every required
 mechanic key against the resolvers that run today. It adds no playable support,
 and closing it qualifies nothing: gate #279 still decides qualification.
@@ -32,10 +32,10 @@ and the cohort document lists no gap for it.
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Spell records | 128 | 33 | 178 | 339 |
-| Mechanic keys | 307 | 132 | 681 | 1,120 |
+| Spell records | 137 | 33 | 169 | 339 |
+| Mechanic keys | 330 | 132 | 658 | 1,120 |
 
-Of the records that resolve, 156 go through the shared spell cohort
+Of the records that resolve, 165 go through the shared spell cohort
 (`CohortSpellByID`). Five more run only in bounded fixtures and are partial:
 Bless (#352), Counterspell (#356), Light (#264), Shield of Faith (the lifecycle
 fixture) and Spirit Guardians (#2058, #2059). Generic keys such as
@@ -48,7 +48,7 @@ Every partial or unavailable record has at least one owner, and every key
 inherits the owners of its records that are not supported. Existing open
 tracker items come first; their numbers are in the JSON.
 
-- 412 open tracker items own records: mostly the `Resolve <spell> …` items in
+- 400 open tracker items own records: mostly the `Resolve <spell> …` items in
   the Wizard (#2153), Sorcerer (#2151), Warlock (#2154), Ranger (#2155),
   Paladin (#2156), Cleric (#2159) and Druid (#2157) trackers, plus #382, #359,
   #2051 and #184.
