@@ -71,7 +71,8 @@ const cunningChoices = (has: (id: string, playable?: boolean) => boolean) => {
 };
 // The choices a weapon attack offers, as entry suffixes: declining a Weapon
 // Mastery property, Divine Strike's damage type, Cunning Strike effects,
-// Force damage from a Shillelagh the sheet can cast and, with a Light weapon,
+// Force damage from a Shillelagh the sheet can cast, the Boon of Irresistible
+// Offense's Overwhelming Strike and, with a Light weapon,
 // the Light property's extra attack (with Nick, part of the Attack action).
 // The server checks each.
 const weaponChoices = (capabilities: { id: string; playable: boolean }[], weapon = '', shillelagh = false) => {
@@ -80,6 +81,7 @@ const weaponChoices = (capabilities: { id: string; playable: boolean }[], weapon
     ['', ''],
     ...(has('weapon-mastery', false) ? [['+no-mastery', ', declining its mastery property']] : []),
     ...(has('divine-strike') ? [['+divine-radiant', ', Divine Strike (Radiant)'], ['+divine-necrotic', ', Divine Strike (Necrotic)']] : []),
+    ...(capabilities.some(c => c.id.startsWith('boon-of-irresistible-offense-ability-') && c.playable) ? [['+overwhelming', ', Overwhelming Strike (on a natural 20)']] : []),
     ...cunningChoices(has),
     ...(['club', 'quarterstaff'].includes(weapon) && shillelagh ? [['+shillelagh-force', ', Force damage (live Shillelagh)']] : []),
     ...(lightWeapons.includes(weapon) ? [['+light', ', the Light extra attack (Bonus Action)']] : []),

@@ -206,6 +206,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err := game.ApplyFaithAC(ctx, tx, campaignID, pc.ID, prepared.Clock, sheet); err != nil {
 			return nil, err
 		}
+		ctx = withPhysicalPenetration(ctx, sheet)
 	}
 	dice := e.actionDice
 	if dice == nil {

@@ -147,6 +147,9 @@ func applyFeatEffects(sheet *CharacterSheet, b *Build) error {
 	if have(FeatBoonOfTruesight) {
 		sheet.Senses = append(sheet.Senses, SheetSense{ID: TruesightSense, Label: "Truesight (Boon of Truesight)", Feet: BoonTruesightFeet, Source: prefix + "feats/boon-of-truesight"})
 	}
+	if have(FeatBoonOfIrresistibleOffense) {
+		sheet.Capabilities = append(sheet.Capabilities, Capability{irresistibleAbilityPrefix + irresistibleAbility(f), "Boon of Irresistible Offense: Overwhelming Strike adds the " + irresistibleAbility(f) + " score", irresistibleSource, true})
+	}
 	ac, err := featArmorClass(sheet, f, b.Class, have("defense"))
 	if err != nil {
 		return err
@@ -154,7 +157,7 @@ func applyFeatEffects(sheet *CharacterSheet, b *Build) error {
 	sheet.Defenses["armor-class"] = ac
 	for i, c := range sheet.Capabilities {
 		switch strings.TrimPrefix(c.ID, "feat-") {
-		case "alert", "skilled", "magic-initiate", "archery", "defense", "two-weapon-fighting", FeatSavageAttacker, FeatGreatWeaponFighting, FeatGrappler, FeatBoonOfTruesight:
+		case "alert", "skilled", "magic-initiate", "archery", "defense", "two-weapon-fighting", FeatSavageAttacker, FeatGreatWeaponFighting, FeatGrappler, FeatBoonOfTruesight, FeatBoonOfIrresistibleOffense:
 			sheet.Capabilities[i].Playable = true
 		}
 	}

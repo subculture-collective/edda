@@ -45,7 +45,10 @@ type AttackReceipt struct {
 	DivineStrike *ExtraDamage `json:"divine_strike,omitempty"`
 	// Lifedrinker is the extra 1d6 a Warlock's pact weapon hit dealt, and
 	// LifedrinkerHealed the Hit Points a Hit Die it spent restored.
-	Lifedrinker       *ExtraDamage `json:"lifedrinker,omitempty"`
+	Lifedrinker *ExtraDamage `json:"lifedrinker,omitempty"`
+	// Overwhelming is the Boon of Irresistible Offense's extra damage on a
+	// natural 20: a separate damage part, not included in Damage.
+	Overwhelming      *ExtraDamage `json:"overwhelming_strike,omitempty"`
 	LifedrinkerHealed int          `json:"lifedrinker_healed,omitempty"`
 	// GreatWeaponFighting records the weapon dice whose 1s and 2s counted as 3s
 	// (Raw is what was rolled); SavageAttacker the two rolls of a hit that

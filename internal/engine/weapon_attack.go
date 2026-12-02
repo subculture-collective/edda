@@ -217,12 +217,17 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			divineNote += " " + reason
 		}
 	}
+	if options.Overwhelming {
+		if err := srd521.ApplyOverwhelming(sheet, attack); err != nil {
+			divineNote += " " + err.Error()
+		}
+	}
 	hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, encounter)
 	if err != nil {
 		return nil, "", err
 	}
 	attack.Damage, attack.Resistance = taken, resisted
-	for _, part := range []*srd521.ExtraDamage{attack.RadiantStrikes, attack.DivineStrike, attack.PrimalStrike, attack.Lifedrinker} {
+	for _, part := range []*srd521.ExtraDamage{attack.RadiantStrikes, attack.DivineStrike, attack.PrimalStrike, attack.Lifedrinker, attack.Overwhelming} {
 		if part != nil && hp > 0 {
 			if hp, part.Taken, part.Resistance, err = damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: part.DamageType, Amount: part.Damage}, encounter); err != nil {
 				return nil, "", err
@@ -279,6 +284,9 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	}
 	if ds := attack.DivineStrike; ds != nil {
 		text += fmt.Sprintf(" Divine Strike adds %d (%s) %s damage; it takes %d.", ds.Damage, joinFaces(ds.Dice), map[string]string{"radiant": "Radiant", "necrotic": "Necrotic"}[ds.DamageType], ds.Taken)
+	}
+	if os := attack.Overwhelming; os != nil {
+		text += fmt.Sprintf(" Overwhelming Strike adds %d %s damage; it takes %d.", os.Damage, os.DamageType, os.Taken)
 	}
 	if ps := attack.PrimalStrike; ps != nil {
 		text += fmt.Sprintf(" Primal Strike adds %d (%s) %s damage; it takes %d.", ps.Damage, joinFaces(ps.Dice), strings.ToUpper(ps.DamageType[:1])+ps.DamageType[1:], ps.Taken)

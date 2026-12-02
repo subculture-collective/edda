@@ -1,0 +1,106 @@
+//go:build integration
+
+package handlers_test
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/google/uuid"
+
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+)
+
+// newBoonEncounter stores a level 19 Fighter that took one Epic Boon with the
+// given increase, against a Wolf that stands 5 feet away with 200 Hit Points.
+// Strength starts at 20, so Irresistible Offense makes it 21 (modifier +5).
+func newBoonEncounter(t *testing.T, boon string, ability string, edit func(map[string]any)) *featureTable {
+	t.Helper()
+	feats := []map[string]any{{"grant": "level-19", "feat": boon, "increases": map[string]int{ability: 1}}}
+	f := &featureTable{spatialFixture: newSpatialFixture(t), faces: &fallFaces{}}
+	build := map[string]any{
+		"class": "fighter", "fighting_style": "", "skills": []string{"athletics", "intimidation"}, "armor": "none", "shield": false, "second_wind": 0, "hit_dice": 19,
+		"abilities":      map[string]int{"strength": 20, "dexterity": 12, "constitution": 15, "intelligence": 10, "wisdom": 10, "charisma": 8},
+		"feat_selection": map[string]any{"profile": srd521.FeatSelectionFixtureProfile, "isolated_entitlement": true, "background": "criminal", "species": "human", "feats": feats},
+	}
+	if edit != nil {
+		edit(build)
+	}
+	stats, err := json.Marshal(map[string]any{"srd521": build})
+	f.must(err)
+	f.exec(`UPDATE player_characters SET stats=$2::jsonb,hp=156,max_hp=156,level=19,experience=305000 WHERE id=$1`, f.actor, stats)
+	f.monkWolfFoe(5)
+	f.exec(`UPDATE npcs SET hp=200 WHERE id=$1`, f.target)
+	return f
+}
+
+// resist gives the foe a Resistance source to one damage type.
+func (f *featureTable) resist(id, damageType string) {
+	f.t.Helper()
+	f.exec(`UPDATE npcs SET properties=jsonb_set(properties,'{srd521_resistances}',COALESCE(properties->'srd521_resistances','[]'::jsonb)||$2::jsonb) WHERE id=$1`, f.target, fmt.Sprintf(`[{"id":"%s","damage_type":"%s","name":"Stone hide","origin":"srd-5.2.1:content/test","ends":"when the effect ends"}]`, id, damageType))
+}
+
+// #398: Overcome Defenses and Overwhelming Strike. Strength 20 + 1 = 21
+// (+5). The Wolf resists Slashing and Fire.
+func TestIntegrationBoonOfIrresistibleOffense(t *testing.T) {
+	f := newBoonEncounter(t, srd521.FeatBoonOfIrresistibleOffense, "strength", nil)
+	f.resist("slash", "slashing")
+	f.resist("fire", "fire")
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	sword := f.equip("longsword", "Longsword")
+	sheet := f.sheet()
+	if sheet.Abilities["strength"].Score != 21 || !srd521.HasFeat(sheet, srd521.FeatBoonOfIrresistibleOffense) {
+		t.Fatalf("sheet: %+v", sheet.Abilities["strength"])
+	}
+
+	// A modified 20 is not a 20 on the d20: the option is refused in the
+	// resolution, the hit still goes through, and Slashing is not halved.
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(attackIntent(sword, "overwhelming"))
+	if !p.Available || !strings.Contains(strings.Join(p.Options, " "), "equal to your strength score (21)") || !strings.Contains(strings.Join(p.Options, " "), "ignores Resistance") || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	// d20 15 + 5 + 6 = 26 hits; d8 6 + 5 = 11 slashing, in full.
+	hp := f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target)
+	result := f.roll(f.request(p, f.target), 15, 6)
+	r := receiptAs[srd521.AttackReceipt](t, result)
+	if r.Outcome != "hit" || r.Overwhelming != nil || r.Damage != 11 || r.Resistance != nil || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != hp-11 || !strings.Contains(result.Narrative, "20 on the d20") {
+		t.Fatalf("modified hit: %+v %s", r, result.Narrative)
+	}
+
+	// A natural 20 adds the score (21), not the modifier, as Slashing; neither
+	// part is halved, and the Critical Hit doubles only the dice (2d8).
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 1)
+	hp = f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target)
+	request := f.request(f.previewIntent(attackIntent(sword, "overwhelming")), f.target)
+	f.rollsBack(request, []int{20, 5, 4}, actionStages[1:]...)
+	request, result = f.races(request, 20, 5, 4)
+	r = receiptAs[srd521.AttackReceipt](t, result)
+	if r.Outcome != "critical-hit" || r.Overwhelming == nil || r.Overwhelming.Damage != 21 || r.Overwhelming.DamageType != "slashing" || r.Overwhelming.Taken != 21 || r.Damage != 5+4+5 || r.Resistance != nil || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != hp-14-21 {
+		t.Fatalf("natural 20: %+v", r)
+	}
+	f.replays(request, result)
+
+	// Without the option the natural 20 adds nothing; without the boon the
+	// option is refused and Slashing Resistance halves the damage.
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 1)
+	hp = f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target)
+	r = receiptAs[srd521.AttackReceipt](t, f.act(srd521.MartialAttack, sword.String(), f.target, 20, 5, 4))
+	if r.Overwhelming != nil || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != hp-14 {
+		t.Fatalf("declined: %+v", r)
+	}
+	g := newBoonEncounter(t, srd521.FeatBoonOfTruesight, "strength", nil)
+	g.resist("slash", "slashing")
+	g.act(combat.EncounterStart, "", g.target, 18, 1)
+	blade := g.equip("longsword", "Longsword")
+	g.refused(attackIntent(blade, "overwhelming"), "Boon of Irresistible Offense")
+	hp = g.number(`SELECT hp FROM npcs WHERE id=$1`, g.target)
+	r = receiptAs[srd521.AttackReceipt](t, g.act(srd521.MartialAttack, blade.String(), g.target, 20, 5, 4))
+	// 2d8 (9) + 5 = 14 halved to 7: the boon, not the feat set, ignores it.
+	if r.Resistance == nil || g.number(`SELECT hp FROM npcs WHERE id=$1`, g.target) != hp-7 {
+		t.Fatalf("resisted: %+v", r)
+	}
+}

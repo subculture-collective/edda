@@ -375,6 +375,14 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		preview.Options = append(preview.Options, fmt.Sprintf("Primal Strike: once on your turn in an encounter, a hit deals an extra %dd8 %s damage, doubled on a Critical Hit.", srd521.PrimalStrikeDice(srd521.DruidLevel(sheet)), options.Primal))
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/druid/elemental-fury")
 	}
+	if options.Overwhelming {
+		ability := srd521.OverwhelmingAbility(sheet)
+		preview.Options = append(preview.Options, fmt.Sprintf("Overwhelming Strike: if the d20 of the attack roll is a 20, the target takes extra %s damage equal to your %s score (%d), not its modifier.", weapon.Damage.Type, ability, sheet.Abilities[ability].Score))
+		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/feats/boon-of-irresistible-offense")
+	}
+	if srd521.IgnoresPhysicalResistance(sheet) {
+		preview.Options = append(preview.Options, "Overcome Defenses: your Bludgeoning, Piercing and Slashing damage ignores Resistance.")
+	}
 	if mastery != "" && !options.NoMastery {
 		preview.Options = append(preview.Options, srd521.MasteryPreview(mastery))
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/fighter/weapon-mastery", srd521.MasterySource(mastery))
