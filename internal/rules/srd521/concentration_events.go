@@ -88,6 +88,12 @@ func ResolveConcentrationEvents(b *Build, sheet *CharacterSheet, events []Concen
 		case e.Kind == ConcentrationDamageSource && hp <= 0:
 			c.Concentration = nil
 			r.Reason = "Concentration ended at zero HP."
+		case e.Kind == ConcentrationDamageSource && RelentlessHunterProtects(sheet, c.Concentration, now):
+			// Relentless Hunter: damage alone can't break Hunter's Mark's
+			// Concentration. Incapacitated, Unconscious, a new Concentration
+			// spell and expiry still end it through their own events.
+			r.Reason = "Concentration on Hunter's Mark maintained: Relentless Hunter, damage can't break it."
+			r.SourceIDs = append(r.SourceIDs, relentlessHunterSource)
 		case e.Kind == ConcentrationDamageSource:
 			if sheet.Spellcasting == nil || dice == nil {
 				return nil, fmt.Errorf("Concentration save needs a supported caster and dice")

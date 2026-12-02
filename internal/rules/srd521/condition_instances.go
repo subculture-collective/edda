@@ -222,12 +222,18 @@ type Combatant struct {
 	Conditions    Conditions
 	Obscurement   string
 	SeesInvisible bool
+	// Blindsight says the observer perceives the target with Blindsight: in
+	// range, it needs neither sight nor a target that is visible.
+	Blindsight bool
 }
 
 // CanSee reports whether observer can see target, as far as conditions and the
 // target's Heavily Obscured area decide it. Scene facts (line of sight, light,
 // cover) are the caller's ruling and apply on top.
 func CanSee(observer, target Combatant) bool {
+	if observer.Blindsight {
+		return true
+	}
 	if observer.Conditions.Has(ConditionBlinded) || target.Obscurement == ObscurementHeavy {
 		return false
 	}

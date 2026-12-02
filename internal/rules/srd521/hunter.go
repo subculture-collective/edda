@@ -76,7 +76,7 @@ func projectHuntersPrey(sheet *CharacterSheet, class, subclass, prey string) {
 // Ranger's own live Concentration.
 func projectCohortHunter(sheet *CharacterSheet, class string, level int, f *SpellCohortFixture) error {
 	if class != "ranger" {
-		if f.Subclass != "" || f.HuntersPrey != "" {
+		if f.Subclass != "" || f.HuntersPrey != "" || f.DefensiveTactics != "" {
 			return fmt.Errorf("only a Ranger chooses the Hunter")
 		}
 		return nil
@@ -87,12 +87,19 @@ func projectCohortHunter(sheet *CharacterSheet, class string, level int, f *Spel
 	if err := validateHuntersPrey(class, level, f.Subclass, f.HuntersPrey); err != nil {
 		return err
 	}
+	if err := validateDefensiveTactics(class, level, f.Subclass, f.DefensiveTactics); err != nil {
+		return err
+	}
 	if level >= PreciseHunterLevel {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeaturePreciseHunter, preciseHunterLabel, preciseHunterSource, false})
 	}
 	if level >= ForeSlayerLevel {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureForeSlayer, foeSlayerLabel, foeSlayerSource, false})
 	}
+	if level >= RelentlessHunterLevel {
+		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureRelentlessHunter, "Relentless Hunter (damage can't break your Concentration on Hunter's Mark)", relentlessHunterSource, false})
+	}
+	projectFeralSenses(sheet, level)
 	if f.Subclass == Hunter {
 		subclass, _ := classSubclass("ranger")
 		sheet.Capabilities = append(sheet.Capabilities, Capability{subclass.ID, subclass.Name, subclass.SourceID(), false})
@@ -101,6 +108,7 @@ func projectCohortHunter(sheet *CharacterSheet, class string, level int, f *Spel
 		}
 	}
 	projectHuntersPrey(sheet, class, f.Subclass, f.HuntersPrey)
+	projectDefensiveTactics(sheet, class, level, f.Subclass, f.DefensiveTactics)
 	return nil
 }
 

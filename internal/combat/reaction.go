@@ -21,6 +21,9 @@ const (
 	// EncounterHellishRebuke casts Hellish Rebuke as the Reaction to a foe's
 	// damaging hit; the intent's SlotLevel is the slot.
 	EncounterHellishRebuke = "combat-hellish-rebuke"
+	// EncounterHuntersDefense takes the Hunter's Superior Hunter's Defense
+	// Reaction to a foe's hit that has damaged the player.
+	EncounterHuntersDefense = "combat-hunters-defense"
 	// EncounterShield casts Shield as the Reaction to a foe's hit that waits
 	// for the decision; the intent's SlotLevel is the slot.
 	EncounterShield = "combat-shield"
@@ -69,6 +72,10 @@ type DamagedTrigger struct {
 	Taken     int                   `json:"taken"`
 	Rebuke    bool                  `json:"hellish_rebuke,omitempty"`
 	Retaliate bool                  `json:"retaliation,omitempty"`
+	// Defense says Superior Hunter's Defense qualified, and HPLost is the Hit
+	// Points the hit took (Temporary Hit Points excluded).
+	Defense bool `json:"hunters_defense,omitempty"`
+	HPLost  int  `json:"hp_lost,omitempty"`
 }
 
 // DeflectTrigger holds the rolled hit and its place in the NPC's action, so

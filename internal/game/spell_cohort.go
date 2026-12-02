@@ -1629,6 +1629,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		slotMissing = fmt.Sprintf("%s needs a level %d or higher slot.", spell.Label, spell.Level)
 	case choice == srd521.CohortSignature:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: "signature-spells", Amount: 1})
+	case choice == srd521.CohortFavoredEnemy:
+		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.FeatureFavoredEnemy, Amount: 1})
+		preview.Options = append(preview.Options, "Favored Enemy: Hunter's Mark at level 1 with no spell slot, for one hour; it is never cast at a higher level.")
 	case choice == srd521.CohortMastery:
 	case choice == srd521.CohortNatural:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.ResourceNaturalRecovery, Amount: 1})

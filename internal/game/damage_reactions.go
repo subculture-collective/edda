@@ -116,7 +116,7 @@ func applyDamaged(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	refuse := func(reason string) (*StoredAction, error) { p.Available, p.Reason = false, reason; return result, nil }
 	trigger := encounter.Reaction.Pending
 	d := trigger.Damaged
-	if intent.Kind != combat.EncounterHellishRebuke && intent.Kind != combat.EncounterReact && intent.Kind != combat.EncounterDecline {
+	if intent.Kind != combat.EncounterHellishRebuke && intent.Kind != combat.EncounterHuntersDefense && intent.Kind != combat.EncounterReact && intent.Kind != combat.EncounterDecline {
 		return refuse("Choose or decline the pending reaction before continuing.")
 	}
 	if d.Attack == nil || intent.Ability != "" || intent.Skill != "" || encounter.Active().Player || encounter.Active().ID != trigger.TargetID {
@@ -165,6 +165,30 @@ func applyDamaged(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		}
 		p.Costs = []ActionCost{{ResourceID: "reaction", Amount: 1}, {ResourceID: fmt.Sprintf("spell-slot-%d", intent.SlotLevel), Amount: 1}}
 		p.Options = []string{fmt.Sprintf("%s Hellish Rebuke: %s makes a Dexterity saving throw, taking %dd10 Fire damage on a failure or half on a success.", hit, attacker.Name, srd521.HellishRebukeDice(intent.SlotLevel))}
+		return result, nil
+	case combat.EncounterHuntersDefense:
+		p.Modifier = nil
+		p.Targets = []ActionTarget{}
+		p.SourceIDs = append(p.SourceIDs, srd521.HuntersDefenseSource)
+		if intent.EntryID != "" || intent.SlotLevel != 0 || !d.Defense {
+			return refuse("Superior Hunter's Defense can't answer this hit.")
+		}
+		sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+		if err != nil {
+			return refuse("Action previews are unavailable for this character build.")
+		}
+		if reason := srd521.HuntersDefenseReason(sheet, d.Attack, d.Taken); reason != "" {
+			return refuse(reason)
+		}
+		copy := *encounter
+		state := *encounter.Reaction
+		copy.Reaction = &state
+		if err := copy.SpendDefense(); err != nil {
+			return refuse(err.Error())
+		}
+		after := d.Taken / 2
+		p.Costs = []ActionCost{{ResourceID: "reaction", Amount: 1}}
+		p.Options = []string{fmt.Sprintf("%s Superior Hunter's Defense: you gain Resistance to %s damage until the end of this turn. The %d damage you took is halved to %d, so you regain %d Hit Points (at most what the hit took).", hit, d.Attack.DamageType, d.Taken, after, min(d.Taken-after, d.HPLost))}
 		return result, nil
 	}
 	// Berserker Retaliation: one melee attack against the creature.

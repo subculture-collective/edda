@@ -299,6 +299,11 @@ type SpellCohortFixture struct {
 	// Prey option (hunter.go); both are empty for a Cleric.
 	Subclass    string `json:"subclass,omitempty"`
 	HuntersPrey string `json:"hunters_prey,omitempty"`
+	// DefensiveTactics is the level 7 Hunter's one chosen option, and
+	// FavoredEnemySpent the Ranger's spent Favored Enemy uses
+	// (ranger_features.go).
+	DefensiveTactics  string `json:"defensive_tactics,omitempty"`
+	FavoredEnemySpent int    `json:"favored_enemy_spent,omitempty"`
 	// Alarms are the caster's live Alarm wards.
 	Alarms []AlarmWard `json:"alarms,omitempty"`
 	// Flame is the flame the caster's Produce Flame holds.
@@ -420,6 +425,12 @@ func projectSpellCohortFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP
 			components = append(components, "material ("+spell.MaterialText+")")
 		}
 		sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, Spell{ID: id, Label: spell.Label, Known: true, Prepared: true, Playable: true, Components: components, ComponentsAvailable: c.CohortComponents(spell) == "", SlotLevels: slots, SourceID: prefix + "spells/" + id, Choices: spell.Choices(), ChoiceRequired: spell.ChoiceRequired()})
+	}
+	if err := validateFavoredEnemy(class.id, level, f); err != nil {
+		return nil, err
+	}
+	if class.id == "ranger" {
+		projectFavoredEnemy(sheet, level, f)
 	}
 	if err := projectCohortHunter(sheet, class.id, level, f); err != nil {
 		return nil, err
@@ -820,6 +831,9 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	case choice == CohortSignature:
 		*signatureSpent(b.Features, slices.Index(b.Features.Spellbook.Signature, spell.ID)) = 1
 		r.SlotLevel = slot
+	case choice == CohortFavoredEnemy:
+		f.FavoredEnemySpent++
+		r.SlotLevel = slot
 	case choice == CohortMastery:
 		r.SlotLevel = slot
 	case choice == CohortNatural:
@@ -917,6 +931,9 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	case r.SlotLevel > 0 && isWarlockCaster(b):
 		cost += fmt.Sprintf("; one level %d Pact Magic slot", r.SlotLevel)
 		r.SourceIDs = append(r.SourceIDs, pactMagicSource)
+	case choice == CohortFavoredEnemy:
+		cost += fmt.Sprintf("; Favored Enemy at level %d, no spell slot, until a Long Rest", r.SlotLevel)
+		r.SourceIDs = append(r.SourceIDs, favoredEnemySource)
 	case choice == CohortSignature:
 		cost += "; Signature Spells at level 3, no spell slot, until a Short or Long Rest"
 		r.SourceIDs = append(r.SourceIDs, signatureSource)

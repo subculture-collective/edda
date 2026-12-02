@@ -100,7 +100,7 @@ func damagePlayerHit(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UU
 }
 
 // encounterResistances are the Resistances the encounter itself gives the
-// player: Rage, Superior Defense and a Fire Shield.
+// player: Rage, Superior Defense, a Fire Shield and Superior Hunter's Defense.
 func encounterResistances(encounter *combat.Encounter, actorID uuid.UUID) []srd521.ResistanceSource {
 	var out []srd521.ResistanceSource
 	if rage := encounter.RageOf(actorID); rage != nil {
@@ -111,6 +111,9 @@ func encounterResistances(encounter *combat.Encounter, actorID uuid.UUID) []srd5
 	}
 	if superior := encounter.SuperiorOf(actorID); superior != nil {
 		out = append(out, srd521.SuperiorResistances(superior.StartRound)...)
+	}
+	if defense := encounter.DefenseOf(actorID); defense != nil {
+		out = append(out, srd521.HuntersDefenseResistance(defense))
 	}
 	return out
 }

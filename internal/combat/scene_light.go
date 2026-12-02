@@ -25,6 +25,10 @@ type SceneLight struct {
 	// block): it sees Invisible creatures and sees in Darkness, magical Darkness
 	// included, out to that range.
 	Truesight map[uuid.UUID]int `json:"truesight_feet,omitempty"`
+	// Blindsight is each creature's Blindsight range in feet (Feral Senses): it
+	// perceives a creature in range without sight, an Invisible one included.
+	// Total Cover still blocks it, because the declared line of sight does.
+	Blindsight map[uuid.UUID]int `json:"blindsight_feet,omitempty"`
 	// SeesInvisible lists the creatures that see Invisible creatures at any
 	// range they can otherwise see (See Invisibility).
 	SeesInvisible []uuid.UUID `json:"sees_invisible,omitempty"`
@@ -41,6 +45,17 @@ func (e *Encounter) seesInvisible(a, other uuid.UUID) bool {
 		return true
 	}
 	feet := e.Light.Truesight[a]
+	d := e.distanceBetween(a, other)
+	return feet > 0 && d >= 0 && d <= feet
+}
+
+// blindsees reports whether a perceives the other creature with Blindsight: it
+// has the sense and the other creature is within its range.
+func (e *Encounter) blindsees(a, other uuid.UUID) bool {
+	if e.Light == nil {
+		return false
+	}
+	feet := e.Light.Blindsight[a]
 	d := e.distanceBetween(a, other)
 	return feet > 0 && d >= 0 && d <= feet
 }
@@ -111,6 +126,7 @@ func (l *SceneLight) truesightOf(id uuid.UUID) int {
 func (e *Encounter) seenBy(a, observer EncounterActor) srd521.Combatant {
 	c := e.combatant(a)
 	c.SeesInvisible = e.seesInvisible(a.ID, observer.ID)
+	c.Blindsight = e.blindsees(a.ID, observer.ID)
 	if o := e.obscurementSeenBy(a.ID, observer.ID); o != ObscurementNone {
 		c.Obscurement = o
 	} else {

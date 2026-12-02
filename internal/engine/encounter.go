@@ -306,7 +306,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			// earlier Multiattack hit may have dropped it to 0 HP and Unconscious,
 			// with its Shield, or ended Shield of Faith.
 			var err error
-			if attack, ac, err = rollFoeAttack(ctx, tx, campaignID, encounter, dice, npc, player, bandit, id); err != nil {
+			if attack, ac, err = rollFoeAttack(ctx, tx, campaignID, encounter, dice, npc, player, bandit, id, false); err != nil {
 				return nil, nil, err
 			}
 			// Boon of Fate's Improve Fate answers the roll before any Reaction.
@@ -377,6 +377,10 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		}
 		attack.Damage, attack.Resistance = damage.Taken, damage.Resistance
 		attack.ZeroHP = damage.ZeroHP
+		// Multiattack Defense counts each attack roll that hit the player.
+		if attack.Outcome != "miss" {
+			encounter.NoteHitYou(npc.ID)
+		}
 		// A hit with a save rider (the Ghoul's Claw) forces the save after its
 		// damage.
 		if attack.SaveRider != nil && encounter.Foe != nil {
@@ -397,7 +401,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		}
 		// A hit that damaged the player may open its Reaction to the damage;
 		// the action resumes from the next attack.
-		if offered, err := offerDamaged(ctx, tx, campaignID, encounter, player, npc, attack, damage.Taken, i+1); err != nil || offered {
+		if offered, err := offerDamaged(ctx, tx, campaignID, encounter, player, npc, attack, damage.Taken, damage.HPBefore-damage.HP, i+1); err != nil || offered {
 			if offered {
 				emanation.recordSpeed(encounter)
 			}
@@ -462,7 +466,7 @@ func npcTurnNarrative(attacks []*srd521.AttackReceipt, effects []*srd521.EffectR
 // was rolled against. A live Invisibility is read again first, since the
 // player's last action or an earlier hit's lost Concentration may have ended
 // it.
-func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, dice srd521.Dice, npc, player *combat.EncounterActor, bandit *srd521.BanditProfile, id string) (*srd521.AttackReceipt, int, error) {
+func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, dice srd521.Dice, npc, player *combat.EncounterActor, bandit *srd521.BanditProfile, id string, opportunity bool) (*srd521.AttackReceipt, int, error) {
 	if err := game.MarkSpellInvisible(ctx, tx, campaignID, encounter); err != nil {
 		return nil, 0, err
 	}
@@ -524,6 +528,17 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	} else if warded {
 		target.Disadvantage = append(target.Disadvantage, srd521.EvilWardDisadvantage)
 	}
+	// The Hunter's chosen Defensive Tactics option may give the roll Disadvantage.
+	tactics, err := playerSheet(ctx, tx, campaignID, player.ID)
+	if err != nil {
+		return nil, 0, err
+	}
+	if srd521.EscapeTheHordeApplies(tactics, opportunity) {
+		target.Disadvantage = append(target.Disadvantage, srd521.EscapeTheHordeDisadvantage)
+	}
+	if srd521.MultiattackDefenseApplies(tactics, encounter.HitYouThisTurn(npc.ID)) {
+		target.Disadvantage = append(target.Disadvantage, srd521.MultiattackDefenseDisadvantage)
+	}
 	var attack *srd521.AttackReceipt
 	switch {
 	case encounter.Bandit != nil:
@@ -562,6 +577,8 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 			attack.SourceIDs = append(attack.SourceIDs, srd521.BlurSource)
 		case srd521.EvilWardDisadvantage:
 			attack.SourceIDs = append(attack.SourceIDs, srd521.SourceID(srd521.ProtectionFromEvilAndGoodSpell), srd521.SourceID(srd521.DispelEvilAndGoodSpell))
+		case srd521.EscapeTheHordeDisadvantage, srd521.MultiattackDefenseDisadvantage:
+			attack.SourceIDs = append(attack.SourceIDs, srd521.DefensiveTacticsSources(reason)...)
 		}
 	}
 	// Mirror Image's duplicates can take the hit instead of the player.
@@ -612,7 +629,7 @@ func opportunityAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, enc
 		}
 	}
 	encounter.SpendFoeReaction(foe.ID)
-	attack, _, err := rollFoeAttack(ctx, tx, campaignID, encounter, dice, foe, player, bandit, id)
+	attack, _, err := rollFoeAttack(ctx, tx, campaignID, encounter, dice, foe, player, bandit, id, true)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -626,6 +643,9 @@ func opportunityAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, enc
 	}
 	attack.Damage, attack.Resistance = damage.Taken, damage.Resistance
 	attack.ZeroHP = damage.ZeroHP
+	if attack.Outcome != "miss" {
+		encounter.NoteHitYou(foe.ID)
+	}
 	if err := fireShieldErupts(ctx, tx, campaignID, encounter, dice, foe, player, attack, true); err != nil {
 		return nil, nil, err
 	}
@@ -688,9 +708,10 @@ func enfeebleDamage(encounter *combat.Encounter, attacker uuid.UUID, attack *srd
 
 // offerDamaged opens the player's Reaction to a foe's hit that damaged it, and
 // reports whether it did: Hellish Rebuke against a creature it sees within 60
-// feet, or Berserker Retaliation against one within 5 feet. Nothing is spent
+// feet, Berserker Retaliation against one within 5 feet, or Superior Hunter's
+// Defense against a hit it can halve. Nothing is spent
 // until the player answers.
-func offerDamaged(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, player, attacker *combat.EncounterActor, attack *srd521.AttackReceipt, taken, next int) (bool, error) {
+func offerDamaged(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, player, attacker *combat.EncounterActor, attack *srd521.AttackReceipt, taken, lost, next int) (bool, error) {
 	if taken <= 0 || encounter.Status != "active" || encounter.Reaction == nil || !encounter.Reaction.Available || encounter.Reaction.Pending != nil || player.IsIncapacitated() || encounter.Space == nil {
 		return false, nil
 	}
@@ -716,7 +737,12 @@ func offerDamaged(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounte
 	if trigger.Retaliate, err = game.RetaliationReady(ctx, tx, campaignID, sheet, pc.ID, encounter, attacker.ID); err != nil {
 		return false, err
 	}
-	if !trigger.Rebuke && !trigger.Retaliate {
+	// Superior Hunter's Defense answers any single-type hit that damaged a
+	// Hunter of Ranger level 15 or more.
+	if trigger.Defense = srd521.HuntersDefenseReason(sheet, attack, taken) == ""; trigger.Defense {
+		trigger.HPLost = max(0, lost)
+	}
+	if !trigger.Rebuke && !trigger.Retaliate && !trigger.Defense {
 		return false, nil
 	}
 	encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: attacker.ID, SpaceRevision: encounter.Space.Revision, Damaged: trigger}

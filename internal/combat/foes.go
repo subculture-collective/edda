@@ -227,6 +227,8 @@ func (e *Encounter) Within5(a, b uuid.UUID) (bool, error) {
 // nextTurn moves the turn cursor to the next actor still in the fight,
 // wrapping into a new round. Defeated foes take no turns.
 func (e *Encounter) nextTurn() {
+	// Multiattack Defense and Superior Hunter's Defense last for one turn.
+	e.HitYou, e.Defense = nil, nil
 	for range e.Actors {
 		e.Turn++
 		if e.Turn == len(e.Actors) {

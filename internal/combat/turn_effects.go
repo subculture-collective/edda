@@ -311,6 +311,9 @@ func (e *Encounter) Heroic(target uuid.UUID) bool {
 // deleted.
 func (e *Encounter) conditionsOf(a EncounterActor) srd521.Conditions {
 	c := a.effectiveConditions()
+	if e.VeilOf(a.ID) != nil {
+		c.Instances = append(slices.Clone(c.Instances), srd521.NaturesVeilInstance())
+	}
 	if e.Heroic(a.ID) {
 		c = srd521.SuppressFrightened(c)
 	}

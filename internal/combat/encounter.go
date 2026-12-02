@@ -73,6 +73,9 @@ const (
 	// EncounterInnateSorcery is the isolated Sorcerer's Innate Sorcery, a Bonus
 	// Action.
 	EncounterInnateSorcery = "combat-innate-sorcery"
+	// EncounterNaturesVeil is the isolated Ranger's Nature's Veil, a Bonus
+	// Action.
+	EncounterNaturesVeil = "combat-natures-veil"
 	// EncounterDragonWings is the isolated Draconic Sorcerer's Dragon Wings:
 	// manifesting them is a Bonus Action. Dismissing them and restoring the use
 	// with Sorcery Points take no action; they are an entry of this intent, and
@@ -184,6 +187,8 @@ type EncounterActor struct {
 	StunAdvantageBy uuid.UUID `json:"stun_advantage_by,omitempty"`
 	// Superior is the player's active Superior Defense.
 	Superior *srd521.SuperiorDefense `json:"superior,omitempty"`
+	// Veil is the player's active Nature's Veil (ranger.go).
+	Veil *srd521.NaturesVeilState `json:"natures_veil,omitempty"`
 	// Size is the creature's declared size, read when it drags a creature it
 	// grapples. Empty means unknown.
 	Size string `json:"size,omitempty"`
@@ -441,6 +446,12 @@ type Encounter struct {
 	// TurnEffects are the effects that act when a creature's turn starts or
 	// ends (turn_effects.go).
 	TurnEffects []TurnEffect `json:"turn_effects,omitempty"`
+	// Defense is the player's live Superior Hunter's Defense Resistance, until
+	// the end of the turn it was used on (ranger.go).
+	Defense *srd521.HuntersDefenseState `json:"hunters_defense,omitempty"`
+	// HitYou lists the creatures that hit the player with an attack roll this
+	// turn, for Multiattack Defense; the next turn clears it (ranger.go).
+	HitYou []uuid.UUID `json:"hit_you,omitempty"`
 	// Light is the scene's trusted light ruling (scene_light.go).
 	Light *SceneLight `json:"light,omitempty"`
 	// AlertSwap is Alert's Initiative Swap window, open between rolling
@@ -651,7 +662,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterDisengage {
 			e.Budget.Disengaged = true
 		}
-	case srd521.ConsumableUse, srd521.ItemUseBonus, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterDragonWings, EncounterWildShape, EncounterCommandUndead, EncounterChannelBonus, EncounterHolyNimbus, EncounterNightSpirit, EncounterPresence:
+	case srd521.ConsumableUse, srd521.ItemUseBonus, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterNaturesVeil, EncounterDragonWings, EncounterWildShape, EncounterCommandUndead, EncounterChannelBonus, EncounterHolyNimbus, EncounterNightSpirit, EncounterPresence:
 		if !e.Budget.BonusAction {
 			return fmt.Errorf("bonus action already spent")
 		}

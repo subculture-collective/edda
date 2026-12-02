@@ -1,4 +1,4 @@
-# Ranger fixture (#980, #981, #991, #992, #993, #1002, #1003, #1005)
+# Ranger fixture (#980, #981, #985, #987, #991, #992, #993, #994, #995, #997, #1002, #1003, #1005, #1009, #1010, #1012)
 
 Part of #2155. These run on the isolated [class feature fixtures](class-features.md):
 an entitled Ranger of any level from 1 to 20, built the same way as the Fighter,
@@ -18,6 +18,9 @@ first. Saves are Strength and Dexterity.
 |---|---|
 | `slots_spent` | spent spell slots of levels 1 to 5 |
 | `subclass` | `hunter`, from Ranger level 3 |
+| `defensive_tactics` | the Hunter's one chosen option, `escape-the-horde` or `multiattack-defense`, from Ranger level 7 |
+| `deft_languages` | the two languages Deft Explorer gave, from Ranger level 2 |
+| `natures_veil_spent` | spent Nature's Veil uses |
 | `expertise` (on the build) | the skills Deft Explorer and Expertise doubled |
 
 Any value outside the tables below makes the build unreadable; nothing is
@@ -83,16 +86,23 @@ the sheet Speed, so a level 6 Ranger starts with 40 feet. The fixture allows no
 armor; the Heavy armor exception is not exercised. Climb and Swim Speeds are
 shown on the sheet but no encounter reads them.
 
-## Expertise (#993; #987 in part)
+## Expertise and languages (#993, #987)
 
 `ChooseDeftExplorerExpertise` records the one skill Deft Explorer doubles from
 level 2. `ChooseRangerExpertise` records the two the Expertise feature doubles
 from level 9. Each skill must be one the Ranger is proficient in and has no
 Expertise in, the two must differ, and neither choice can be taken twice. The
 build holds 0 or 1 Expertise skill from level 2 and 0, 1 or 3 from level 9. These
-are rule functions; no action offers them yet. **Deft Explorer's two languages
-are not played**, because Edda has no character language table, so #987 is not
-complete.
+are rule functions; no action offers them yet.
+
+`ChooseDeftExplorerLanguages` records the two languages Deft Explorer gives from
+level 2, once. They come from the standard and rare creation tables (the table
+the Rogue's language uses), differ from each other, from Common and from every
+language the character already knows, and each keeps its own provenance
+(`LanguageProvenance`, source `languages/character-creation-tables`). A refused
+choice changes nothing. `deft_languages` holds them; a level 1 Ranger, another
+class, one language, three, a repeat and a name outside the tables make the build
+unreadable. Like the Expertise choice it is a rule function: no action offers it.
 
 ## Hunter (#1005)
 
@@ -101,7 +111,88 @@ runs the catalogue's `ranger/hunter/class-level` predicate on the class standing
 so the total character level and an unchosen subclass grant nothing, and a
 Fighter, Wizard or other subclass is refused. The sheet then lists Hunter's Lore
 and Hunter's Prey at 3, Defensive Tactics at 7, Superior Hunter's Prey at 11 and
-Superior Hunter's Defense at 15. Their effects are not played.
+Superior Hunter's Defense at 15. Hunter's Prey, Hunter's Lore, Precise Hunter
+and Foe Slayer are played (#989, #996, #999, #1006 to #1008); the Defensive
+Tactics options and Superior Hunter's Defense are played below.
+
+## Defensive Tactics (#1009, #1010)
+
+`defensive_tactics` records the one option a Hunter of Ranger level 7 or more
+chose; the sheet lists that option only, never the other, and an unchosen
+Hunter, another subclass, another class and a Hunter below level 7 have none.
+Both apply to a foe's attack roll against the Ranger in the encounter
+(`rollFoeAttack`) and add a labelled Disadvantage with its source:
+
+- **Escape the Horde**: an Opportunity Attack against the Ranger has
+  Disadvantage. The foe's attack on its own turn is unaffected, and the foe's
+  spent Reaction is not refunded.
+- **Multiattack Defense**: a creature that hit the Ranger with an attack roll
+  has Disadvantage on its other attack rolls against the Ranger that turn.
+  `Encounter.HitYou` lists the creatures that hit this turn (a hit the Ranger
+  turned into a miss with Shield or Deflect Attacks does not count, and neither
+  does one a Mirror Image duplicate took) and the next turn clears it. The first
+  hit and another creature's rolls are unaffected.
+
+The Ranger swaps the option on a Short or Long Rest in the source; no action
+changes it here.
+
+## Superior Hunter's Defense (#1012)
+
+A Hunter of Ranger level 15 or more may answer a foe's hit that damaged it with
+its Reaction: it gains Resistance to that damage type until the end of the
+current turn, so the trigger damage is halved (rounded down) and the Hit Points
+the halving saves are given back, up to what the hit took. It uses the
+[damage reaction window](damage-reactions.md): `combat-hunters-defense`, no
+slot, no entry. The window opens only for a hit of one damage type that dealt
+damage the Ranger had no Resistance to. `Encounter.Defense` holds the Resistance
+(damage type, round and turn); every later damage of that type the same turn
+meets it, and the turn ending clears it. Temporary Hit Points the hit spent stay
+spent. The web reaction panel offers it; the TUI has no reaction panel.
+
+## Favored Enemy (#985)
+
+The spell cohort Ranger (see [Ranger spells](spell-cohort.md#ranger-spells))
+that holds Hunter's Mark may cast it with `hunters-mark:favored-enemy` at level
+1 with no spell slot, spending one Favored Enemy use. The sheet lists a
+`favored-enemy` resource of 2, 3, 4, 5 and 6 uses at Ranger levels 1, 5, 9, 13
+and 17 (`FavoredEnemyUses`), and the spell's choice shows the uses left. The cast
+lasts the base hour; it is never upcast, and a cast with a slot spends the slot
+and no use. `favored_enemy_spent` on the cohort fixture counts spent uses.
+`RecoverFavoredEnemy` restores them all on a completed Long Rest and none on a
+Short Rest. The cohort fixture has no Long Rest action, so only the rule
+function and its test reach that recovery; the Ranger's spell list must name
+Hunter's Mark (the fixture does not add it as an always prepared spell).
+
+## Relentless Hunter (#994)
+
+From Ranger level 13 damage cannot break the Ranger's own live Hunter's Mark
+Concentration: `ResolveConcentrationEvents` rolls no Constitution save for it and
+the receipt says why. Another spell's Concentration, a Hex, an expired mark,
+dropping to 0 Hit Points, Incapacitated, Unconscious and a new Concentration spell
+are unchanged.
+
+## Nature's Veil (#995)
+
+From Ranger level 14 the class feature Ranger has a `natures-veil` resource of
+uses equal to the Wisdom modifier, at least 1, and the `combat-natures-veil`
+action: a Bonus Action on its own encounter turn that gives it the Invisible
+condition until the end of its next turn. `Encounter` keeps it on the Ranger's
+actor (`Veil`, started round and end round), read as a condition each time and
+never saved as one. It hides nothing else: it makes no Hide check, keeps no
+location secret, and a creature that perceives the Ranger another way (Blindsight,
+Truesight) still sees it. A Long Rest restores every use; the `natures_veil_spent`
+counter is in the features object. It is not played outside an encounter, which
+has no turns. The web action panel offers it under Class features; the TUI has no class
+feature actions.
+
+## Feral Senses (#997)
+
+From Ranger level 18 the sheet lists Blindsight 30 feet. The encounter's scene
+light (`SceneLight.Blindsight`) lets the Ranger perceive a creature within that
+range without sight: an Invisible creature, a creature in Darkness, and a Blinded
+Ranger within range. Total Cover still blocks it, because the declared line of
+sight is checked first, and nothing beyond the range is seen. It discloses no
+creature the Ranger could not otherwise be told about.
 
 ## Spell casting
 
@@ -125,10 +216,9 @@ Exhaustion reduction is not played.
 
 ## Not played
 
-Favored Enemy and the Favored Enemy form of Hunter's Mark, Weapon Mastery, the Fighting Style, Druidic
-Warrior's cantrip choice, the ability score increases, Tireless's Exhaustion reduction, Nature's
-Veil, Feral Senses, Relentless Hunter, Precise Hunter, Foe Slayer, the Epic Boon
-and the Hunter's feature effects are not played.
+Weapon Mastery, the Fighting Style, Druidic Warrior's cantrip choice, the ability
+score increases, Tireless's Exhaustion reduction, the Epic Boon, the Defensive
+Tactics swap on a rest and Superior Hunter's Prey are not played.
 
 ## Verification
 
@@ -136,8 +226,16 @@ and the Hunter's feature effects are not played.
   table and rest recovery, Extra Attack, Roving, Expertise, Hunter, forged
   builds, the spell list against the catalogue, the multiclass slots and the
   first-character proficiencies.
+- `internal/rules/srd521/ranger_features_test.go`: Favored Enemy uses, casts and
+  recovery, Deft Explorer's languages, Relentless Hunter, Feral Senses, Nature's
+  Veil, Defensive Tactics and Superior Hunter's Defense.
+- `internal/combat/ranger_test.go`: Blindsight, the Veil's end and Multiattack
+  Defense's one-turn list.
 - `internal/handlers/ranger_features_integration_test.go` (PostgreSQL): the
   attack count in an encounter and Roving's movement.
+- `internal/handlers/ranger_hunter_features_integration_test.go` (PostgreSQL):
+  every item above through the confirmation handler, with replay, rollback and a
+  two-confirmation race.
 
 ## Source
 

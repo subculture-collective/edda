@@ -61,6 +61,10 @@ func TestRangerSlotCountsFollowTheTableAndRecoverOnALongRest(t *testing.T) {
 		if level >= TirelessLevel {
 			want[FeatureTireless] = "1/1"
 		}
+		// Nature's Veil: Wisdom +1, so one use.
+		if level >= NaturesVeilLevel {
+			want[FeatureNaturesVeil] = "1/1"
+		}
 		if got := resourceMap(rangerBuild(t, level).sheet()); fmt.Sprint(got) != fmt.Sprint(want) {
 			t.Errorf("level %d: %v, want %v", level, got, want)
 		}

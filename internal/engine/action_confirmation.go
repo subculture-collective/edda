@@ -264,7 +264,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if encounter != nil && encounter.AlertSwap != (request.Intent.Kind == combat.EncounterAlertSwap) {
 		return nil, ErrActionRefresh
 	}
-	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterAlertSwap && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterHellishRebuke && request.Intent.Kind != combat.EncounterShield && request.Intent.Kind != combat.EncounterCounterspell && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != combat.EncounterFate && request.Intent.Kind != srd521.EndConcentration && request.Intent.Kind != srd521.TempHPChoice && request.Intent.Kind != srd521.FailedSaveChoice && !srd521.IsCounterspell(request.Intent.Kind) {
+	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterAlertSwap && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterHellishRebuke && request.Intent.Kind != combat.EncounterHuntersDefense && request.Intent.Kind != combat.EncounterShield && request.Intent.Kind != combat.EncounterCounterspell && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != combat.EncounterFate && request.Intent.Kind != srd521.EndConcentration && request.Intent.Kind != srd521.TempHPChoice && request.Intent.Kind != srd521.FailedSaveChoice && !srd521.IsCounterspell(request.Intent.Kind) {
 		var spendErr error
 		bonusBefore := encounter.Budget.BonusAction
 		if request.Intent.Kind == srd521.SpellCast {
@@ -777,6 +777,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if innate.PointsSpent > 0 {
 			narrative = fmt.Sprintf("Sorcery Incarnate: you spend %d Sorcery Points and a Bonus Action to activate Innate Sorcery. It lasts 1 minute, until campaign second %d. No concentration is needed.", innate.PointsSpent, innate.EndsAt)
 		}
+	} else if request.Intent.Kind == combat.EncounterNaturesVeil {
+		veil, err := resolveNaturesVeil(ctx, tx, campaignID, pc, sheet, encounter)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = veil, "srd_encounter", "Nature's Veil"
+		narrative = fmt.Sprintf("Nature's Veil with a Bonus Action: %d of %d uses remain. You have the Invisible condition until the end of your next turn (round %d). It hides nothing else; a creature that perceives you another way still sees you.", veil.UsesAfter, veil.UsesBefore, veil.EndsRound)
 	} else if request.Intent.Kind == combat.EncounterBlinkSteps {
 		tp, ok := game.ReadTeleport(pc.Stats, pc.CurrentLocationID)
 		if !ok || tp.Foe == nil || encounter == nil || encounter.Teleport(*tp.Foe) != nil {
@@ -1056,6 +1063,14 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		resume = &npcResume{index: next}
 		receipt, tool, label, narrative = rebuke, "srd_encounter", "Hellish Rebuke", text
+	} else if request.Intent.Kind == combat.EncounterHuntersDefense {
+		defense, next, err := confirmHuntersDefense(ctx, tx, campaignID, pc, sheet, encounter)
+		if err != nil {
+			return nil, err
+		}
+		resume = &npcResume{index: next}
+		receipt, tool, label = defense, "srd_encounter", "Superior Hunter's Defense"
+		narrative = fmt.Sprintf("Superior Hunter's Defense: you have Resistance to %s damage until the end of this turn. The %d damage you took is halved to %d and you regain %d Hit Points. One reaction spent; it recovers at the start of your next turn.", defense.DamageType, defense.Taken, defense.After, defense.Restored)
 	} else if request.Intent.Kind == combat.EncounterShield {
 		shield, text, next, err := confirmShield(ctx, tx, campaignID, pc, sheet, encounter, request, prepared.Clock, dice)
 		if err != nil {
@@ -1718,7 +1733,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if prepared.Sight != nil {
 		payload["sight"] = prepared.Sight
 	}
-	if request.Intent.Kind == combat.EncounterReact || request.Intent.Kind == combat.EncounterDeflect || request.Intent.Kind == combat.EncounterUncannyDodge || request.Intent.Kind == combat.EncounterCuttingWords || request.Intent.Kind == combat.EncounterHellishRebuke || request.Intent.Kind == combat.EncounterShield || request.Intent.Kind == combat.EncounterCounterspell {
+	if request.Intent.Kind == combat.EncounterReact || request.Intent.Kind == combat.EncounterDeflect || request.Intent.Kind == combat.EncounterUncannyDodge || request.Intent.Kind == combat.EncounterCuttingWords || request.Intent.Kind == combat.EncounterHellishRebuke || request.Intent.Kind == combat.EncounterHuntersDefense || request.Intent.Kind == combat.EncounterShield || request.Intent.Kind == combat.EncounterCounterspell {
 		payload["reaction_cost"] = 1
 	}
 	if request.Intent.Kind == combat.EncounterDecline {
@@ -1879,6 +1894,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			}
 			if d.Retaliate {
 				answers = append(answers, "Retaliation")
+			}
+			if d.Defense {
+				answers = append(answers, "Superior Hunter's Defense")
 			}
 			narrative += fmt.Sprintf(" You took %d %s damage from %s. Answer it with %s, or decline; no reaction has been spent.", d.Taken, d.Attack.DamageType, encounter.Active().Name, strings.Join(answers, " or "))
 		} else if encounter.DeflectPending() {

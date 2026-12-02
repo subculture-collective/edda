@@ -16,7 +16,7 @@ import (
 // stat block Darkvision. Without a ruling the encounter reads no light.
 func (r *emanationRun) sceneLight(ctx context.Context, encounter *combat.Encounter, caster *areaCaster, now int) (*combat.SceneLight, error) {
 	levels, ruled := game.ReadSceneLight(caster.Stats, caster.Location)
-	light := &combat.SceneLight{Levels: map[uuid.UUID]string{}, Darkvision: map[uuid.UUID]int{}, Truesight: map[uuid.UUID]int{}}
+	light := &combat.SceneLight{Levels: map[uuid.UUID]string{}, Darkvision: map[uuid.UUID]int{}, Truesight: map[uuid.UUID]int{}, Blindsight: map[uuid.UUID]int{}}
 	for _, a := range encounter.Actors {
 		if level, ok := levels[a.ID]; ok {
 			light.Levels[a.ID] = level
@@ -51,6 +51,8 @@ func (r *emanationRun) sceneLight(ctx context.Context, encounter *combat.Encount
 				light.Darkvision[caster.ID] = max(light.Darkvision[caster.ID], s.Feet)
 			case srd521.TruesightSense:
 				light.Truesight[caster.ID] = max(light.Truesight[caster.ID], s.Feet)
+			case srd521.BlindsightSense:
+				light.Blindsight[caster.ID] = max(light.Blindsight[caster.ID], s.Feet)
 			case srd521.SeeInvisibilitySense:
 				light.SeesInvisible = append(light.SeesInvisible, caster.ID)
 			}
@@ -85,7 +87,7 @@ func (r *emanationRun) sceneLight(ctx context.Context, encounter *combat.Encount
 	}
 	// Without a light ruling only a sight that sees Invisible creatures or
 	// through Darkness counts; an encounter without one reads no light.
-	if !ruled && len(light.Truesight) == 0 && len(light.SeesInvisible) == 0 {
+	if !ruled && len(light.Truesight) == 0 && len(light.Blindsight) == 0 && len(light.SeesInvisible) == 0 {
 		return nil, nil
 	}
 	return light, nil
