@@ -148,7 +148,7 @@ it('selects an equipped longsword and known target, then confirms only on reques
  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready,intent:{actor_id:'hero',kind:'martial-attack',entry_id:'sword'},targets:[{id:'foe',label:'Practice foe'}],costs:[{resource_id:'attack-action',amount:1}],cost_status:'fixture-only' });
  vi.mocked(confirmCharacterAction).mockResolvedValueOnce({action_id:'saved',turn_number:2,narrative:'Longsword hit, 8 slashing.',state_changes:[],resolution_events:[],combat_active:false});
  mount('martial');
- await screen.findByRole('option',{name:'Longsword (one hand)'});
+ await screen.findByRole('option',{name:'Longsword'});
  await userEvent.selectOptions(screen.getByLabelText('Character action'),'martial-attack:sword');
  await userEvent.click(screen.getByRole('button',{name:'Preview action'}));
  expect(await screen.findByRole('button',{name:'Confirm action'})).toBeDisabled();
@@ -182,7 +182,7 @@ it('requires an explicit encounter target and shows the durable budget', async (
  vi.mocked(previewCharacterAction).mockResolvedValueOnce({...ready,intent:{actor_id:'hero',kind:'combat-start',entry_id:'sword'},targets:[{id:'foe',label:'Practice foe'}],costs:[],cost_status:'encounter'}).mockResolvedValueOnce({...ready,intent:{actor_id:'hero',kind:'combat-end-turn'},costs:[],cost_status:'encounter',encounter:{id:'encounter',status:'active',round:2,turn:0,actors:[{id:'hero',name:'Mira',player:true,hp:11,max_hp:12,initiative:20,initiative_die:19},{id:'foe',name:'Practice foe',player:false,hp:18,max_hp:20,initiative:19,initiative_die:19}],budget:{action:false,bonus_action:true,movement:15}}});
  vi.mocked(confirmCharacterAction).mockResolvedValueOnce({action_id:'saved',turn_number:2,narrative:'Initiative rolled.',state_changes:[],resolution_events:[],combat_active:false});
  mount('turns');
- await screen.findByRole('option',{name:'Start ordinary melee encounter (Longsword)'});
+ await screen.findByRole('option',{name:'Start ordinary encounter (Longsword)'});
  await userEvent.selectOptions(screen.getByLabelText('Character action'),'combat-start:sword');
  await userEvent.click(screen.getByRole('button',{name:'Preview action'}));
  expect(await screen.findByRole('button',{name:'Confirm action'})).toBeDisabled();
@@ -720,4 +720,25 @@ it('hides the Rogue entries from a character without them', () => {
   const values = Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value);
   expect(values).not.toContain('combat-steady-aim');
   expect(values).not.toContain('save-damage-resolve:stroke-of-luck');
+});
+
+// Any equipped SRD weapon is offered, with the choices the sheet's features add.
+it('offers every equipped weapon with Divine Strike and Cunning Strike choices', async () => {
+  const cleric = {
+    ...sheet, scope: 'cleric-7-features-isolated-fixture',
+    capabilities: ['divine-strike', 'cunning-strike'].map(id => ({ id, label: id, source_id: 's', playable: true })),
+  } as unknown as CharacterSheetProjection;
+  vi.mocked(getCampaignCharacterInventory).mockResolvedValueOnce([
+    { id: 'mace', campaign_id: 'c', name: 'Mace', description: '', rarity: 'common', item_type: 'weapon', properties: { srd521_id: 'mace' }, equipped: true, quantity: 1 },
+    { id: 'rope', campaign_id: 'c', name: 'Rope', description: '', rarity: 'common', item_type: 'gear', properties: {}, equipped: true, quantity: 1 },
+  ]);
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="c" actorId="hero" sheet={cleric} /></QueryClientProvider>);
+  await screen.findByRole('option', { name: 'Mace' });
+  const values = Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value);
+  expect(values).toEqual(expect.arrayContaining(['martial-attack:mace', 'martial-attack:mace+divine-radiant', 'martial-attack:mace+divine-necrotic', 'martial-attack:mace+cunning-trip', 'martial-attack:mace+cunning-withdraw']));
+  expect(values.some(value => value.includes('rope') || value.includes('no-mastery'))).toBe(false);
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'martial-attack', entry_id: 'mace+divine-radiant' } });
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'martial-attack:mace+divine-radiant');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('c', { actor_id: 'hero', kind: 'martial-attack', entry_id: 'mace+divine-radiant' });
 });

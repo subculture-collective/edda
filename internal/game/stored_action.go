@@ -132,11 +132,15 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		return result, nil
 	}
 	preview.Available = false
-	preview.Reason = "Only an equipped SRD longsword, or the isolated Rogue's dagger, and a prepared ordinary fixture target are supported."
+	preview.Reason = "Only an equipped SRD weapon and a prepared ordinary fixture target are supported."
 	if intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
 		return result, nil
 	}
-	itemID, err := uuid.Parse(intent.EntryID)
+	entry, options, ok := srd521.ParseWeaponEntry(intent.EntryID)
+	if !ok {
+		return result, nil
+	}
+	itemID, err := uuid.Parse(entry)
 	if err != nil {
 		return result, nil
 	}
@@ -164,7 +168,11 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	var item struct {
 		ID string `json:"srd521_id"`
 	}
-	if !found || json.Unmarshal(properties, &item) != nil || (item.ID != "longsword" && item.ID != srd521.Dagger) {
+	if !found || json.Unmarshal(properties, &item) != nil {
+		return result, nil
+	}
+	weapon, known := srd521.LookupWeapon(item.ID)
+	if !known {
 		return result, nil
 	}
 	result.Weapon = item.ID
@@ -184,18 +192,35 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	if err != nil {
 		return nil, err
 	}
-	rogue := srd521.IsRogueFixture(sheet)
-	if rogue != (item.ID == srd521.Dagger) {
-		preview.Reason = "A Dagger attack needs the isolated Rogue, who has no Longsword proficiency."
+	if srd521.WeaponAttackerClass(sheet) == "" {
+		preview.Reason = "Weapon attacks need a character whose weapon training Edda knows: the Fighter, or an isolated Barbarian, Cleric, Druid, Fighter, Monk, Paladin, Ranger or Rogue."
 		return result, nil
 	}
-	if !rogue && (sheet.Spellcasting != nil || srd521.IsClassFixture(sheet) || srd521.IsClassFeatureFixture(sheet)) {
-		preview.Reason = "Martial attacks require the supported Fighter fixture."
+	if reason := srd521.WeaponPlayableReason(weapon); reason != "" {
+		preview.Reason = reason
 		return result, nil
 	}
-	modifier := srd521.LongswordModifier(sheet)
-	if rogue {
-		modifier = srd521.DaggerModifier(sheet)
+	held, err := ReadHeldObjects(ctx, database, campaign.ID, pc.ID, lock)
+	if err != nil {
+		return nil, err
+	}
+	others, shield := 0, held.BuildShield
+	for _, h := range held.Drop {
+		switch {
+		case h.Shield:
+			shield = true
+		case h.ID != itemID:
+			others++
+		}
+	}
+	if reason := srd521.WeaponHandsReason(weapon, others, shield); reason != "" {
+		preview.Reason = reason
+		return result, nil
+	}
+	modifier, err := srd521.WeaponModifier(sheet, weapon)
+	if err != nil {
+		preview.Reason = err.Error()
+		return result, nil
 	}
 	now, err := ReadSpellClock(ctx, database, campaign.ID)
 	if err != nil {
@@ -206,27 +231,41 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		modifier.Derivation = append(modifier.Derivation, bonus)
 		modifier.Value += bonus.Value
 	}
+	mastery, err := srd521.WeaponMastery(sheet, pc.Stats, item.ID)
+	if err != nil {
+		preview.Reason = err.Error()
+		return result, nil
+	}
+	if reason := weaponOptionsReason(sheet, weapon, mastery, options); reason != "" {
+		preview.Reason = reason
+		return result, nil
+	}
 	preview.Modifier = &modifier
 	preview.Available = true
 	preview.Reason = ""
-	preview.Options = []string{"ordinary, one hand; 1d8 + Strength slashing; critical hit: 2d8 + Strength"}
+	preview.Options = []string{weaponOption(sheet, weapon)}
 	preview.Costs = []ActionCost{{ResourceID: "attack-action", Amount: 1}}
 	preview.CostStatus = "fixture-only"
-	preview.SourceIDs = []string{"srd-5.2.1:content/d20-tests/attack-rolls", "srd-5.2.1:content/weapons/longsword", "srd-5.2.1:content/damage/critical-hits"}
-	if rogue {
-		preview.Options = []string{"Dagger, one hand: Finesse uses the higher of Strength and Dexterity; 1d4 piercing; critical hit: 2d4."}
-		preview.SourceIDs[1] = "srd-5.2.1:content/weapons/dagger"
-		preview.Options = append(preview.Options, fmt.Sprintf("Sneak Attack: once per turn in an encounter, a hit with Advantage (and no Disadvantage) deals an extra %dd6 piercing damage, doubled on a Critical Hit. No ally of yours is in this encounter, so Advantage is the only way.", srd521.SneakAttackDice(srd521.RogueLevel(sheet))))
+	preview.SourceIDs = []string{"srd-5.2.1:content/d20-tests/attack-rolls", weapon.SourceID, "srd-5.2.1:content/damage/critical-hits"}
+	if heavy := srd521.HeavyDisadvantage(sheet, weapon); heavy != "" {
+		preview.Options = append(preview.Options, "Disadvantage: "+heavy+".")
+		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/weapons/properties/heavy")
+	}
+	if srd521.HasFeature(sheet, srd521.FeatureSneakAttack) && (weapon.Has("finesse") || weapon.Ranged()) {
+		preview.Options = append(preview.Options, fmt.Sprintf("Sneak Attack: once per turn in an encounter, a hit with Advantage (and no Disadvantage) deals an extra %dd6 %s damage, doubled on a Critical Hit. No ally of yours is in this encounter, so Advantage is the only way.", srd521.SneakAttackDice(srd521.RogueLevel(sheet)), weapon.Damage.Type))
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/rogue/sneak-attack")
 	}
-	mastery, err := srd521.WeaponMastery(sheet, pc.Stats, "longsword")
-	if err != nil {
-		preview.Available, preview.Reason = false, err.Error()
-		return result, nil
+	if options.Cunning != "" {
+		preview.Options = append(preview.Options, cunningPreview(sheet, options.Cunning))
+		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/rogue/cunning-strike")
 	}
-	if mastery == srd521.MasterySap {
-		preview.Options = append(preview.Options, "Weapon Mastery (Sap): in an encounter, a hit gives the target Disadvantage on its next attack roll before the start of your next turn.")
-		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/fighter/weapon-mastery", srd521.SapSource)
+	if options.Divine != "" {
+		preview.Options = append(preview.Options, fmt.Sprintf("Divine Strike: once on your turn in an encounter, a hit deals an extra %dd8 %s damage, doubled on a Critical Hit.", srd521.DivineStrikeDice(srd521.ClericLevel(sheet)), options.Divine))
+		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/cleric/blessed-strikes")
+	}
+	if mastery != "" && !options.NoMastery {
+		preview.Options = append(preview.Options, srd521.MasteryPreview(mastery))
+		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/fighter/weapon-mastery", srd521.MasterySource(mastery))
 	}
 	if result.MagicWeapon > 0 {
 		preview.Options = append(preview.Options, fmt.Sprintf("Magic Weapon: +%d to this weapon's attack and damage rolls.", result.MagicWeapon))

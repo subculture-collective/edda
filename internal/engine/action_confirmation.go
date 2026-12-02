@@ -630,92 +630,19 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, ErrActionRefresh
 			}
 		}
-		ac, err := targetArmorClass(ctx, tx, campaignID, target, prepared.Clock)
+		attack, text, err := confirmWeaponAttack(ctx, tx, campaignID, pc, prepared, sheet, encounter, request, target, dice)
 		if err != nil {
 			return nil, err
-		}
-		var facts srd521.IncomingAttack
-		var conditionSources []string
-		if encounter != nil && encounter.Status == "active" {
-			if facts, conditionSources, err = encounter.PlayerAttack(); err != nil {
-				return nil, ErrActionRefresh
-			}
-			if err := encounter.PlayerAttackRoll(true, false); err != nil {
-				return nil, ErrActionRefresh
-			}
-		}
-		if facts.AttackerBless, err = game.BlessCastID(ctx, tx, campaignID, pc.ID, prepared.Clock); err != nil {
-			return nil, err
-		}
-		facts.MagicWeapon = prepared.MagicWeapon
-		resolve, weapon := srd521.ResolveLongswordAgainst, "Longsword"
-		if prepared.Weapon == srd521.Dagger {
-			resolve, weapon = srd521.ResolveDaggerAgainst, "Dagger"
-		}
-		attack, err := resolve(sheet, ac, facts, dice)
-		if err != nil {
-			return nil, err
-		}
-		attack.SourceIDs = append(attack.SourceIDs, conditionSources...)
-		attack.TargetID = target.ID.String()
-		attack.Target = target.Name
-		if encounter != nil && encounter.Status == "active" {
-			// The roll spends an open Studied Attacks window on this creature; a
-			// miss opens a new one.
-			encounter.TakeStudied(target.ID)
-			if srd521.StudiedAttacksOpens(sheet, attack.Outcome) {
-				encounter.StudyMiss(target.ID)
-			}
-			// An attack roll ends Hide's Invisible condition after the roll.
-			encounter.EndHide(srd521.HideEndAttack)
-		}
-		mastery, err := srd521.WeaponMastery(sheet, pc.Stats, "longsword")
-		if err != nil {
-			return nil, ErrActionRefresh
-		}
-		active := encounter != nil && encounter.Status == "active"
-		if mastery == srd521.MasterySap {
-			srd521.ApplySap(attack, active)
-		}
-		// Sneak Attack needs a turn to count once in, so only an encounter
-		// has one. The Dagger has Finesse, and every target is a creature.
-		if active && prepared.Weapon == srd521.Dagger {
-			applied, err := srd521.ApplySneakAttack(sheet, attack, srd521.SneakAttackFacts{FinesseOrRanged: true, Creature: true, UsedThisTurn: encounter.Budget.SneakAttackUsed}, dice)
-			if err != nil {
-				return nil, err
-			}
-			encounter.Budget.SneakAttackUsed = encounter.Budget.SneakAttackUsed || applied
-		}
-		hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, encounter)
-		if err != nil {
-			return nil, err
-		}
-		attack.Damage, attack.Resistance = taken, resisted
-		if active {
-			encounter.SetHP(target.ID, hp)
-			if attack.Mastery != nil && attack.Mastery.Applied {
-				encounter.Sap(target.ID)
-			}
 		}
 		receipt = attack
 		tool = "srd_attack"
-		label = weapon
-		narrative = fmt.Sprintf("%s attack against %s: %s (total %d), %d %s damage. One fixture Attack action recorded.", weapon, target.Name, attack.Outcome, attack.Total, attack.Damage, attack.DamageType)
-		if sneak := attack.SneakAttack; sneak != nil {
-			narrative += fmt.Sprintf(" Sneak Attack added %d (%dd6); it is spent for this turn.", sneak.Damage, len(sneak.Dice))
-		}
+		label = strings.TrimSuffix(attack.Weapon, " (one hand)")
+		narrative = text + " One fixture Attack action recorded."
 		if request.Intent.Kind == combat.EncounterReact {
-			narrative = fmt.Sprintf("Opportunity attack against %s: %s (total %d), %d slashing damage. One reaction spent; it recovers at the start of your next turn.", target.Name, attack.Outcome, attack.Total, attack.Damage)
+			narrative = "Opportunity attack. " + text + " One reaction spent; it recovers at the start of your next turn."
 			if err := emanation.finishWithdrawal(ctx, encounter); err != nil {
 				return nil, err
 			}
-		}
-		if note := attack.RollNote(); note != "" {
-			narrative += " " + note
-		}
-		narrative += srd521.ResistanceNote(attack.Resistance)
-		if attack.Mastery != nil {
-			narrative += " " + attack.Mastery.Effect
 		}
 	} else if request.Intent.Kind == combat.EncounterUnarmed {
 		strike, err := confirmUnarmed(ctx, tx, campaignID, pc, prepared, sheet, encounter, request, dice)

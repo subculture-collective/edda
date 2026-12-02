@@ -1,31 +1,76 @@
-# Sap, Dash and Dodge in the ordinary encounter (#493, #780, #782)
+# Weapon attacks, weapon mastery, Dash and Dodge
 
-SRD 5.2.1 pp. 90 (Mastery Properties) and 180–181 (Dash, Dodge); adapted, see
+SRD 5.2.1 pp. 14-15 (Attack Rolls), 38 (Blessed Strikes), 89-91 (Weapons,
+Properties, Mastery Properties) and 180-181 (Dash, Dodge); adapted, see
 [srd-5.2.1-conformance.md](srd-5.2.1-conformance.md).
 
-## Sap
+## The shared weapon attack (#2150)
 
-A Longsword attack uses the Sap mastery property only when all of these hold:
+`martial-attack` takes the ID of an equipped weapon whose `srd521_id` names a
+row of the pinned Weapons table (batches #247-#249, 36 weapons). The entry may
+add choices after a `+`: `+no-mastery`, `+divine-radiant` or
+`+divine-necrotic`, and `+cunning-trip` or `+cunning-withdraw`.
 
-- the attacker's sheet has the Fighter's Weapon Mastery feature;
-- `stats.srd521_creation.weapon_mastery` records `Longsword` (creation writes
-  Longsword, Greatsword and Javelin; a malformed record makes the attack
-  unavailable);
-- the weapon is the equipped Longsword, whose mastery property is Sap.
+- **Who attacks.** The original Fighter, and the isolated Barbarian, Cleric,
+  Druid, Fighter, Monk, Paladin, Ranger and Rogue fixtures. Their first-class
+  training decides whether the Proficiency Bonus is added; an untrained
+  weapon attacks without it. Bard, Sorcerer, Wizard, creation-choice and
+  spellcasting builds have no known training and are refused.
+- **Ability.** Strength for a melee weapon, Dexterity for a Ranged weapon, and
+  the higher of the two with Finesse (a tie uses Dexterity).
+- **Damage.** The weapon's dice and type plus the same ability modifier; a
+  Critical Hit doubles the dice. A Versatile weapon is used in one hand.
+- **Reach and range.** A melee weapon reaches 5 feet, or 10 with Reach. A
+  Ranged weapon reaches its long range; beyond its normal range, or within 5
+  feet of a foe that is not Incapacitated, the roll has Disadvantage.
+- **Heavy.** Disadvantage with Strength (melee) or Dexterity (Ranged) under 13.
+- **Two-Handed.** Refused while a Shield or another weapon is equipped.
+- **Riders.** Extra Attack counts each attack. Rage Damage applies to a
+  Strength attack while raging, Sneak Attack to a Finesse or Ranged hit,
+  Radiant Strikes to a melee weapon hit, and Divine Strike when chosen.
 
-The attack preview names Sap and its sources. The attack receipt has a
-`mastery` object. On a hit inside an active encounter, the target has
-Disadvantage on its next attack roll before the start of the player's next
-turn. The encounter saves the target as `sapped`. The NPC's first attack roll
-consumes it, so in a Multiattack only the first attack has Disadvantage. If the
-NPC does not attack, Sap ends when the player's next turn starts. A miss, or a
-hit outside an encounter, records the property with `applied: false`: outside
-an encounter there is no next turn to end it. The opportunity attack uses the
-same Longsword, so a hit with it saps too.
+The Longsword and the Rogue's Dagger go through the same attack.
 
-Only Sap is played. The Longsword is the one weapon a supported attack wields;
-the Greatsword (Graze) and Javelin (Slow) cannot be equipped or attacked with,
-and no build records a Cleave, Nick, Push, Topple or Vex weapon.
+## Weapon mastery
+
+A property applies only when the attacker's sheet has Weapon Mastery, the
+build recorded the weapon in `stats.srd521_creation.weapon_mastery` by its
+table name, and the entry does not say `+no-mastery`. Creation records
+Longsword, Greatsword and Javelin, so Sap, Graze and Slow come from a real
+build; Push, Topple and Vex need an isolated record naming such a weapon.
+
+- **Sap (#493).** A hit in an encounter gives the target Disadvantage on its
+  next attack roll before the start of the player's next turn. The NPC's first
+  attack roll consumes it.
+- **Graze (#490).** A miss deals damage equal to the attack's ability modifier,
+  if positive, of the weapon's type. No Rage Damage or Magic Weapon bonus adds
+  to it.
+- **Push (#492).** A hit pushes a Large or smaller target up to 10 feet
+  straight away, stopping where the declared path is blocked. An unknown size
+  applies nothing.
+- **Slow (#494).** A hit that deals damage takes 10 feet of the target's Speed
+  until the start of the player's next turn. A second Slow does not add to it.
+- **Topple (#495).** A hit forces a Constitution saving throw against
+  DC 8 + the attack's ability modifier + Proficiency Bonus; on a failure the
+  target has the Prone condition. A target without a stat block, one already
+  Prone, or one immune to Prone is not affected.
+- **Vex (#496).** A hit that deals damage gives the player's next attack roll
+  against that creature Advantage before the end of the player's next turn. The
+  roll consumes it.
+
+Outside an encounter only Graze applies; the others record why they did not.
+Cleave (#489) and Nick (#491) are not played: Cleave needs a second creature
+and Nick a second Light weapon attack, and the encounter has one foe and no
+two-weapon attack.
+
+## Divine Strike (#570)
+
+The isolated Cleric of level 7 or more whose fixture records
+`features.blessed_strikes: "divine-strike"` may add `+divine-radiant` or
+`+divine-necrotic`. Once on each of its turns in an encounter, a weapon hit
+deals an extra 1d8 (2d8 from level 14) of that type, doubled on a Critical Hit.
+It is a separate damage part with its own Resistance. A miss, another
+creature's turn or a second hit in the turn adds nothing.
 
 ## Dash
 
@@ -48,7 +93,13 @@ throw happens inside an encounter yet, so that half has nothing to apply to.
 
 ## Not covered
 
+- Loading weapons (crossbows, Blowgun, Pistol, Musket): one shot per action
+  needs its own budget. Ammunition is not counted or spent.
+- Throwing a Thrown melee weapon, and using a Versatile weapon in two hands.
+- The Opportunity Attack still uses only the Longsword.
+- Brutal Strike, Reckless Attack and Frenzy stay with the Unarmed Strike; the
+  Monk's Martial Arts does not apply to a weapon attack.
 - Disengage: the player's own movement never provokes an Opportunity Attack in
   this fixture, so Disengage would change nothing.
-- The TUI has no ordinary-encounter actions; Dash and Dodge are web-only, like
-  the rest of this fixture.
+- The TUI has no ordinary-encounter actions; weapon attacks, Dash and Dodge are
+  web-only, like the rest of this fixture.

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
@@ -519,6 +520,14 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				}
 			} else {
 				spatialErr = target.Space.Melee()
+				if weapon, ok := srd521.LookupWeapon(result.Weapon); ok && intent.Kind == srd521.MartialAttack {
+					// The weapon's reach, or its range for a Ranged weapon.
+					option.ReachFeet = weapon.ReachFeet()
+					if weapon.Ranged() {
+						option.ReachFeet = weapon.Range.LongFeet
+					}
+					_, spatialErr = WeaponSpace(target.Space, weapon, true)
+				}
 				// A creature ruled inside a Heavily Obscured area can't be seen.
 				if spatialErr == nil && active && encounter.Unseen(target.ID) {
 					spatialErr = fmt.Errorf("You can't see this target; unseen attacks require adjudication.")
@@ -727,9 +736,18 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return result, nil
 		}
 	case srd521.MartialAttack:
-		if p.Options, p.SourceIDs, err = withAttackConditions(encounter, p.Options, p.SourceIDs); err != nil {
+		weapon, _ := srd521.LookupWeapon(result.Weapon)
+		sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+		if err != nil {
 			return unavailable(err.Error())
 		}
+		// The encounter's own account replaces the preview's Heavy note.
+		p.Options = slices.DeleteFunc(p.Options, func(o string) bool { return strings.HasPrefix(o, "Disadvantage: Heavy") })
+		facts, sources, err := encounter.PlayerWeaponAttack(weapon, srd521.HeavyDisadvantage(sheet, weapon))
+		if err != nil {
+			return unavailable(err.Error())
+		}
+		p.Options, p.SourceIDs = attackFactsNote(facts, sources, p.Options, p.SourceIDs)
 	case combat.EncounterUnarmed:
 		if err := applyUnarmed(ctx, database, campaign, pc, result, encounter, intent, lock); err != nil {
 			return nil, err
@@ -1042,6 +1060,12 @@ func withAttackConditions(encounter *combat.Encounter, options, sources []string
 	if err != nil {
 		return options, sources, err
 	}
+	options, sources = attackFactsNote(facts, conditionSources, options, sources)
+	return options, sources, nil
+}
+
+// attackFactsNote says how facts change a previewed attack roll.
+func attackFactsNote(facts srd521.IncomingAttack, conditionSources, options, sources []string) ([]string, []string) {
 	switch {
 	case len(facts.Advantage) > 0 && len(facts.Disadvantage) > 0:
 		options = append(options, "Advantage ("+strings.Join(facts.Advantage, "; ")+") and Disadvantage ("+strings.Join(facts.Disadvantage, "; ")+") cancel: roll one d20.")
@@ -1055,7 +1079,7 @@ func withAttackConditions(encounter *combat.Encounter, options, sources []string
 	if facts.CriticalOnHit != "" {
 		options = append(options, "Any hit is a Critical Hit ("+facts.CriticalOnHit+").")
 	}
-	return options, append(sources, conditionSources...), nil
+	return options, append(sources, conditionSources...)
 }
 
 // disadvantageNote says why a previewed attack roll has Disadvantage.

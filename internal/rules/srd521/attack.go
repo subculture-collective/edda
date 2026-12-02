@@ -34,6 +34,11 @@ type AttackReceipt struct {
 	RadiantStrikes *ExtraDamage `json:"radiant_strikes,omitempty"`
 	// SneakAttack is the Rogue's Sneak Attack dice included in Damage.
 	SneakAttack *ExtraDamage `json:"sneak_attack,omitempty"`
+	// CunningStrike is the Rogue's Cunning Strike on this hit.
+	CunningStrike *CunningStrikeReceipt `json:"cunning_strike,omitempty"`
+	// DivineStrike is the Cleric's extra damage: a separate damage part, not
+	// included in Damage.
+	DivineStrike *ExtraDamage `json:"divine_strike,omitempty"`
 	// UncannyDodge records the Rogue's Reaction that halved this hit.
 	UncannyDodge *HalvedDamage `json:"uncanny_dodge,omitempty"`
 	// HuntersMark is the extra Force damage of a hit on the marked creature. It
@@ -103,17 +108,14 @@ func ResolveLongswordRoll(sheet *CharacterSheet, armorClass int, advantage, disa
 }
 
 // ResolveLongswordAgainst is ResolveLongswordRoll with every durable fact that
-// changes the attack, including the attacker's Bless.
+// changes the attack, including the attacker's Bless. It is the shared weapon
+// attack with the Longsword in one hand.
 func ResolveLongswordAgainst(sheet *CharacterSheet, armorClass int, facts IncomingAttack, dice Dice) (*AttackReceipt, error) {
-	if sheet == nil || sheet.RulesVersion != "srd-5.2.1" || armorClass < 1 || dice == nil {
-		return nil, fmt.Errorf("supported sheet, target and dice required")
+	w, ok := LookupWeapon("longsword")
+	if !ok {
+		return nil, fmt.Errorf("the pinned Weapons table is unreadable")
 	}
-	modifier, damage := LongswordModifier(sheet), sheet.Abilities["strength"].Modifier.Value
-	if facts.MagicWeapon > 0 {
-		bonus := MagicWeaponTerm(facts.MagicWeapon)
-		modifier, damage = derived(append(modifier.Derivation, bonus)...), damage+bonus.Value
-	}
-	return resolveAttackRoll(sheet.RulesVersion, "Longsword (one hand)", modifier, damage, 8, "slashing", armorClass, facts, dice)
+	return ResolveWeaponAttack(sheet, w, armorClass, facts, dice)
 }
 
 // ResolveFixtureUnarmed resolves the declared Strength 10, proficiency +2 NPC
@@ -138,6 +140,12 @@ func ResolveFixtureUnarmedAgainst(armorClass int, target IncomingAttack, dice Di
 // is rolled, however many reasons each side has. A hit is a Critical Hit on
 // a 20 or when target.CriticalOnHit names a reason.
 func resolveAttackRoll(version, weapon string, modifier Value, damageModifier, damageDie int, damageType string, armorClass int, target IncomingAttack, dice Dice) (*AttackReceipt, error) {
+	return resolveAttackRollN(version, weapon, modifier, damageModifier, 1, damageDie, damageType, armorClass, target, dice)
+}
+
+// resolveAttackRollN is resolveAttackRoll with damageCount dice of damageDie
+// sides, such as a Greatsword's 2d6. A Critical Hit doubles the count.
+func resolveAttackRollN(version, weapon string, modifier Value, damageModifier, damageCount, damageDie int, damageType string, armorClass int, target IncomingAttack, dice Dice) (*AttackReceipt, error) {
 	advantage, disadvantage := target.Advantage, target.Disadvantage
 	roll := dice.Intn(20)
 	if roll < 0 || roll >= 20 {
@@ -178,9 +186,9 @@ func resolveAttackRoll(version, weapon string, modifier Value, damageModifier, d
 		return r, nil
 	}
 	r.Outcome = "hit"
-	count := 1
+	count := damageCount
 	if r.Die == 20 || target.CriticalOnHit != "" {
-		count = 2
+		count *= 2
 		r.Outcome = "critical-hit"
 	}
 	if r.Die != 20 && target.CriticalOnHit != "" {

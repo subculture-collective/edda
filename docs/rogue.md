@@ -30,7 +30,8 @@ Intelligence. The one saved counter is `luck_spent` (Stroke of Luck, level 20).
 
 | Feature | Level | What Edda plays |
 |---|---|---|
-| Sneak Attack (#1104) | 1 | An encounter hit with the equipped Dagger adds half the Rogue level, rounded up, in d6s of Piercing, doubled on a Critical Hit, once per turn |
+| Sneak Attack (#1104) | 1 | An encounter hit with an equipped Finesse or Ranged weapon adds half the Rogue level, rounded up, in d6s of the weapon's damage type, doubled on a Critical Hit, once per turn |
+| Cunning Strike (#1111) | 5 | `+cunning-trip` or `+cunning-withdraw` on a weapon attack: forgo one Sneak Attack d6 for Trip or Withdraw |
 | Steady Aim (#1109) | 3 | `combat-steady-aim`: a Bonus Action before any movement; the next attack roll this turn has Advantage and Speed is 0 for the turn |
 | Uncanny Dodge (#1115) | 5 | A Reaction to an NPC hit the Rogue can see: `combat-uncanny-dodge` halves the damage, rounded down, before Resistance |
 | Evasion (#1116) | 7 | The shared Evasion on a Dexterity save for half |
@@ -39,10 +40,10 @@ Intelligence. The one saved counter is `luck_spent` (Stroke of Luck, level 20).
 | Elusive (#1123) | 18 | No attack roll against the Rogue has Advantage unless it is Incapacitated |
 | Stroke of Luck (#1125) | 20 | On a declared saving throw, `<id>:stroke-of-luck`: a failure's d20 counts as 20 |
 
-**Dagger attack.** The Rogue attacks with an equipped Dagger through
-`martial-attack`, using the higher of Strength and Dexterity plus its
-Proficiency Bonus; 1d4 Piercing. It has no Longsword training, so a Longsword
-attack is refused.
+**Weapon attacks.** The Rogue attacks with any equipped weapon through the
+shared weapon attack ([weapon attacks](weapon-mastery-and-dodge.md)). Its
+training covers Simple weapons and Martial weapons with Finesse or Light; with
+any other weapon it attacks without its Proficiency Bonus.
 
 **Sneak Attack.** It needs a hit with a Finesse or Ranged weapon against a
 creature, and either Advantage (not cancelled by Disadvantage) or an ally that
@@ -51,6 +52,16 @@ encounter has only the player and one foe, so in play Advantage is the only
 route; the ally case is covered by rule tests. It applies automatically to the
 first eligible hit of a turn and is not used outside an encounter, where no
 turn exists. The encounter budget records the use, which resets with each turn.
+
+**Cunning Strike.** The player chooses the effect before the roll. When Sneak
+Attack applies, one of its d6s is removed before rolling, and the effect
+resolves after the attack's damage against DC 8 + Dexterity modifier +
+Proficiency Bonus. Trip: a Large or smaller target makes a Dexterity saving
+throw or has the Prone condition. Withdraw: the Rogue moves up to half its
+Speed straight away from the target without provoking Opportunity Attacks;
+after Steady Aim its Speed is 0, so it does not move. Without Sneak Attack
+nothing is forgone and nothing happens. Poison is refused: it needs a
+Poisoner's Kit, which the Rogue fixture does not carry.
 
 **Uncanny Dodge.** The hit waits in the same window as Deflect Attacks, before
 any damage. Declining takes the hit and spends no Reaction.

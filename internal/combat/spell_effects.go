@@ -261,6 +261,9 @@ func (e *Encounter) clearTurnStart() {
 		if e.Actors[i].HamstrungBy == active {
 			e.Actors[i].HamstrungBy = uuid.Nil
 		}
+		if e.Actors[i].MasterySlowedBy == active {
+			e.Actors[i].MasterySlowedBy = uuid.Nil
+		}
 	}
 	e.Active().NoOpportunity = false
 	for i := range e.Actors {

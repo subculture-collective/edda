@@ -116,6 +116,9 @@ type EncounterActor struct {
 	// HamstrungBy is the Barbarian whose Hamstring Blow takes 15 feet of
 	// the actor's Speed until the start of that Barbarian's next turn.
 	HamstrungBy uuid.UUID `json:"hamstrung_by,omitempty"`
+	// MasterySlowedBy is the player whose Slow mastery hit takes
+	// srd521.SlowFeet of the actor's Speed until the start of its next turn.
+	MasterySlowedBy uuid.UUID `json:"mastery_slowed_by,omitempty"`
 	// Hidden is the player's Hide state: the DC to find it (hide.go).
 	Hidden *HideState `json:"hidden,omitempty"`
 	// Studied is the Fighter's open Studied Attacks window (studied_attacks.go).
@@ -166,6 +169,8 @@ type TurnBudget struct {
 	// FrenzyDealt says a Berserker's Frenzy damaged its first target this
 	// turn.
 	FrenzyDealt bool `json:"frenzy_dealt,omitempty"`
+	// DivineStrikeUsed says the Cleric's Divine Strike dealt damage this turn.
+	DivineStrikeUsed bool `json:"divine_strike_used,omitempty"`
 	// StunUsed says the Monk already used Stunning Strike this turn.
 	StunUsed bool `json:"stun_used,omitempty"`
 	// SneakAttackUsed says the Rogue's Sneak Attack dealt damage this turn,
@@ -202,6 +207,8 @@ type Encounter struct {
 	// attack roll. Its first attack roll consumes it; otherwise it ends at the
 	// start of the player's next turn.
 	Sapped *uuid.UUID `json:"sapped,omitempty"`
+	// Vexed is the player's open Vex, if any.
+	Vexed *VexState `json:"vexed,omitempty"`
 	// RageEnded says why the player's last Rage ended.
 	RageEnded string `json:"rage_ended,omitempty"`
 	// Zone, Hail, Sleep and Hold are the caster's live Circle spell effects;
@@ -418,6 +425,7 @@ func (e *Encounter) Advance() {
 	}
 	e.markDue()
 	e.expireStudied()
+	e.expireVex()
 	if a := e.Active(); a.Player && a.Rage.EndsAfterTurn(e.Round) {
 		reason := "it was not extended on your turn"
 		if e.Round >= a.Rage.LastRound() {
@@ -699,6 +707,10 @@ func (e *Encounter) PlayerAttack() (srd521.IncomingAttack, []string, error) {
 	if npc := e.npc(); npc.StunAdvantageBy == e.player().ID {
 		facts.Advantage = append(facts.Advantage, StunAdvantage)
 		facts.SourceIDs = append(facts.SourceIDs, srd521.StunningStrikeSource)
+	}
+	if reason := e.vexAdvantage(e.npc().ID); reason != "" {
+		facts.Advantage = append(facts.Advantage, reason)
+		facts.SourceIDs = append(facts.SourceIDs, srd521.MasterySource(srd521.MasteryVex))
 	}
 	if e.StudiedTarget() {
 		facts.Advantage = append(facts.Advantage, srd521.StudiedAdvantage)
@@ -991,6 +1003,9 @@ func actorSpeed(actor EncounterActor) int {
 	}
 	if actor.HamstrungBy != uuid.Nil {
 		speed -= srd521.HamstringFeet
+	}
+	if actor.MasterySlowedBy != uuid.Nil {
+		speed -= srd521.SlowFeet
 	}
 	return max(0, speed-actor.SlowedFeet)
 }

@@ -1,0 +1,75 @@
+package game
+
+import (
+	"fmt"
+
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+)
+
+// weaponOption describes an attack with w for its preview.
+func weaponOption(sheet *srd521.CharacterSheet, w srd521.Weapon) string {
+	ability := map[string]string{"strength": "Strength", "dexterity": "Dexterity"}[srd521.WeaponAbility(sheet, w)]
+	reach := fmt.Sprintf("melee, reach %d feet", w.ReachFeet())
+	if w.Ranged() {
+		reach = fmt.Sprintf("ranged, %d/%d feet", w.Range.NormalFeet, w.Range.LongFeet)
+	}
+	hands := "one hand"
+	if w.TwoHanded() {
+		hands = "two hands"
+	}
+	text := fmt.Sprintf("%s, %s, %s: %dd%d + %s %s; critical hit: %dd%d + %s.", w.Name, hands, reach, w.Damage.Dice, w.Damage.Sides, ability, w.Damage.Type, 2*w.Damage.Dice, w.Damage.Sides, ability)
+	if w.Has("finesse") {
+		text += " Finesse uses the higher of Strength and Dexterity."
+	}
+	return text
+}
+
+// weaponOptionsReason names why the chosen options can't go with this attack,
+// or "".
+func weaponOptionsReason(sheet *srd521.CharacterSheet, w srd521.Weapon, mastery string, o srd521.WeaponOptions) string {
+	switch {
+	case o.NoMastery && mastery == "":
+		return "This weapon has no mastery property of yours to decline."
+	case o.Divine != "" && !srd521.HasFeature(sheet, srd521.FeatureDivineStrike):
+		return "Divine Strike needs the isolated Cleric of level 7 or higher that chose it for Blessed Strikes."
+	case o.Cunning != "":
+		if reason := srd521.CunningStrikeReason(sheet, o.Cunning); reason != "" {
+			return reason
+		}
+		if !w.Has("finesse") && !w.Ranged() {
+			return "Cunning Strike rides on Sneak Attack, which needs a Finesse or Ranged weapon."
+		}
+	}
+	return ""
+}
+
+// cunningPreview says what the chosen Cunning Strike effect does.
+func cunningPreview(sheet *srd521.CharacterSheet, effect string) string {
+	dice := srd521.SneakAttackDice(srd521.RogueLevel(sheet)) - srd521.CunningStrikeCost
+	if effect == srd521.CunningTrip {
+		return fmt.Sprintf("Cunning Strike (Trip): if Sneak Attack applies, it rolls %dd6, and a Large or smaller target makes a Dexterity saving throw against DC %d or has the Prone condition.", dice, srd521.CunningStrikeDC(sheet))
+	}
+	return fmt.Sprintf("Cunning Strike (Withdraw): if Sneak Attack applies, it rolls %dd6, and you then move up to half your Speed straight away from the target without provoking Opportunity Attacks.", dice)
+}
+
+// WeaponSpace checks an attack with w against a target at space: the declared
+// distance, line of sight and cover, then w's reach or range. foeThreatens
+// says the target sees the attacker and is not Incapacitated, for a ranged
+// attack within 5 feet.
+func WeaponSpace(space combat.Space, w srd521.Weapon, foeThreatens bool) (srd521.WeaponRange, error) {
+	if err := space.Validate(); err != nil {
+		return srd521.WeaponRange{}, err
+	}
+	if !*space.LineOfSight {
+		return srd521.WeaponRange{}, fmt.Errorf("No clear line of sight; unseen attacks require adjudication.")
+	}
+	if space.Cover == "total" {
+		return srd521.WeaponRange{}, fmt.Errorf("Total cover blocks this attack.")
+	}
+	r := srd521.WeaponRangeAt(w, *space.DistanceFeet, foeThreatens)
+	if r.Reason != "" {
+		return r, fmt.Errorf("%s", r.Reason)
+	}
+	return r, nil
+}

@@ -10,33 +10,54 @@ import (
 // Weapon mastery (SRD 5.2.1 p. 90, Mastery Properties; adapted, see
 // Attribution). An attacker uses a weapon's mastery property only when the
 // weapon has it and the attacker's build recorded that weapon as a Weapon
-// Mastery choice. The Longsword is the one weapon a supported attack wields,
-// so Sap is the one property played.
+// Mastery choice. Sap, Graze, Push, Slow, Topple and Vex are played. Cleave
+// and Nick need a second creature or a second Light weapon attack, which the
+// two-actor encounter has no room for.
 const (
-	MasterySap = "sap"
+	MasterySap    = "sap"
+	MasteryGraze  = "graze"
+	MasteryPush   = "push"
+	MasterySlow   = "slow"
+	MasteryTopple = "topple"
+	MasteryVex    = "vex"
 
 	// SapSource is the Sap mastery property.
 	SapSource = prefix + "weapons/mastery-properties/sap"
 	// SapDisadvantage labels the Disadvantage Sap gives the target's next
 	// attack roll.
-	SapDisadvantage = "Sapped by a Longsword hit"
+	SapDisadvantage = "Sapped by a weapon hit"
+	// VexAdvantage labels the Advantage Vex gives the attacker's next attack
+	// roll against the creature.
+	VexAdvantage = "Vex: your next attack roll against it has Advantage"
+
+	// PushFeet, SlowFeet: Push moves a creature up to 10 feet; Slow takes 10
+	// feet of its Speed, never more however often it hits.
+	PushFeet = 10
+	SlowFeet = 10
+
+	weaponMasterySource = prefix + "fighter/weapon-mastery"
 )
 
-// masteryWeapons maps a supported attack weapon (its srd521_id) to the name
-// the build records as a mastery choice and the weapon's mastery property, as
-// the Weapons table (p. 91) prints it.
-var masteryWeapons = map[string]struct{ name, mastery string }{
-	"longsword": {"Longsword", MasterySap},
-}
+// MasterySource is the mastery property's source ID.
+func MasterySource(property string) string { return prefix + "weapons/mastery-properties/" + property }
+
+// playedMasteries are the mastery properties an attack applies.
+var playedMasteries = map[string]bool{MasterySap: true, MasteryGraze: true, MasteryPush: true, MasterySlow: true, MasteryTopple: true, MasteryVex: true}
 
 // MasteryReceipt records what a weapon's mastery property did on one attack.
 type MasteryReceipt struct {
 	Property string `json:"property"`
 	Weapon   string `json:"weapon"`
 	// Applied reports that the property took effect; Effect says how, or why not.
-	Applied   bool     `json:"applied"`
-	Effect    string   `json:"effect"`
-	SourceIDs []string `json:"source_ids"`
+	Applied bool   `json:"applied"`
+	Effect  string `json:"effect"`
+	// Damage is a Graze miss's damage, after any Resistance.
+	Damage     int    `json:"damage,omitempty"`
+	DamageType string `json:"damage_type,omitempty"`
+	// Save is the target's Topple saving throw.
+	Save      *TargetSave `json:"save,omitempty"`
+	DC        int         `json:"dc,omitempty"`
+	SourceIDs []string    `json:"source_ids"`
 }
 
 // MasteryChoices reads the weapons recorded at creation as Weapon Mastery
@@ -66,30 +87,50 @@ func MasteryChoices(stats []byte) ([]string, error) {
 }
 
 // WeaponMastery returns the mastery property sheet's holder uses with weapon
-// (an srd521_id): the weapon must have a supported property, the sheet must
-// have the Weapon Mastery feature, and the build must have recorded the
-// weapon as a choice. Otherwise it returns "".
+// (an srd521_id): the weapon must have a played property, the sheet must have
+// the Weapon Mastery feature, and the build must have recorded the weapon by
+// its Weapons table name. Otherwise it returns "".
 func WeaponMastery(sheet *CharacterSheet, stats []byte, weapon string) (string, error) {
-	w, ok := masteryWeapons[weapon]
-	if !ok || sheet == nil || !slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == "weapon-mastery" }) {
+	w, ok := LookupWeapon(weapon)
+	if !ok || !playedMasteries[w.Mastery] || sheet == nil || !slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == "weapon-mastery" }) {
 		return "", nil
 	}
 	choices, err := MasteryChoices(stats)
 	if err != nil {
 		return "", err
 	}
-	if !slices.Contains(choices, w.name) {
+	if !slices.Contains(choices, w.Name) {
 		return "", nil
 	}
-	return w.mastery, nil
+	return w.Mastery, nil
 }
 
-// ApplySap records the Sap property on a Longsword attack. A hit gives the
-// target Disadvantage on its next attack roll before the start of the
-// attacker's next turn. Outside an encounter there is no turn order, so the
-// property has nothing to apply to.
+// MasteryPreview says, for an attack preview, what the property does.
+func MasteryPreview(property string) string {
+	return map[string]string{
+		MasterySap:    "Weapon Mastery (Sap): in an encounter, a hit gives the target Disadvantage on its next attack roll before the start of your next turn.",
+		MasteryGraze:  "Weapon Mastery (Graze): a miss still deals damage equal to the attack's ability modifier (if positive), of the weapon's type.",
+		MasteryPush:   "Weapon Mastery (Push): in an encounter, a hit pushes a Large or smaller target 10 feet straight away from you.",
+		MasterySlow:   "Weapon Mastery (Slow): in an encounter, a hit that deals damage takes 10 feet of the target's Speed until the start of your next turn.",
+		MasteryTopple: "Weapon Mastery (Topple): in an encounter, a hit forces a Constitution saving throw (DC 8 + the attack's ability modifier + your Proficiency Bonus); on a failure the target has the Prone condition.",
+		MasteryVex:    "Weapon Mastery (Vex): in an encounter, a hit that deals damage gives your next attack roll against that creature Advantage before the end of your next turn.",
+	}[property]
+}
+
+// NewMastery starts the receipt of property on attack r.
+func NewMastery(property string, r *AttackReceipt) *MasteryReceipt {
+	m := &MasteryReceipt{Property: property, Weapon: r.Weapon, SourceIDs: []string{weaponMasterySource, MasterySource(property)}}
+	r.Mastery = m
+	r.SourceIDs = append(r.SourceIDs, m.SourceIDs...)
+	return m
+}
+
+// ApplySap records the Sap property on an attack. A hit gives the target
+// Disadvantage on its next attack roll before the start of the attacker's
+// next turn. Outside an encounter there is no turn order, so the property has
+// nothing to apply to.
 func ApplySap(r *AttackReceipt, inEncounter bool) {
-	m := &MasteryReceipt{Property: MasterySap, Weapon: r.Weapon, SourceIDs: []string{prefix + "fighter/weapon-mastery", SapSource}}
+	m := NewMastery(MasterySap, r)
 	switch {
 	case r.Outcome == "miss":
 		m.Effect = "Sap has no effect on a miss."
@@ -99,6 +140,29 @@ func ApplySap(r *AttackReceipt, inEncounter bool) {
 		m.Applied = true
 		m.Effect = fmt.Sprintf("%s has Disadvantage on its next attack roll before the start of your next turn.", r.Target)
 	}
-	r.Mastery = m
-	r.SourceIDs = append(r.SourceIDs, m.SourceIDs...)
+}
+
+// GrazeDamage is the damage a Graze miss deals: the attack's ability
+// modifier, only if it is positive. No other bonus, such as Rage Damage or a
+// Magic Weapon, adds to it.
+func GrazeDamage(sheet *CharacterSheet, w Weapon) int {
+	return max(0, sheet.Abilities[WeaponAbility(sheet, w)].Modifier.Value)
+}
+
+// ToppleDC is the Constitution saving throw DC of Topple: 8 plus the attack's
+// ability modifier plus the Proficiency Bonus.
+func ToppleDC(sheet *CharacterSheet, w Weapon) int {
+	return 8 + sheet.Abilities[WeaponAbility(sheet, w)].Modifier.Value + sheet.Proficiency.Value
+}
+
+// PushSizeAllows reports a target Push can move: Large or smaller. An
+// unknown size returns an error.
+func PushSizeAllows(size string) (bool, error) {
+	switch size {
+	case "tiny", "small", "medium", "large":
+		return true, nil
+	case "huge", "gargantuan":
+		return false, nil
+	}
+	return false, fmt.Errorf("Clarify the creature's size before a Push.")
 }
