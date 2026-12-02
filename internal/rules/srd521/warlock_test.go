@@ -29,7 +29,7 @@ func TestWarlockSpellListIsThePrintedList(t *testing.T) {
 	if counts != WarlockSpellCounts {
 		t.Fatalf("per level %v", counts)
 	}
-	for id, want := range map[string]bool{"eldritch-blast": true, "chill-touch": true, "hex": true, "charm-person": true, "circle-of-death": true, "power-word-kill": true, "mage-armor": false, "cure-wounds": false, "fireball": false} {
+	for id, want := range map[string]bool{"eldritch-blast": true, "chill-touch": true, "hex": true, "charm-person": true, "circle-of-death": true, "power-word-kill": true, "mind-spike": true, "mage-armor": false, "cure-wounds": false, "fireball": false, "speak-with-dead": false} {
 		if _, got := WarlockListSpell(id); got != want {
 			t.Errorf("%s on the list: %t", id, got)
 		}

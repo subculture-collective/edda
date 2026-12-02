@@ -1042,6 +1042,92 @@
       "roster": "execution-cohort-1",
       "consumers": 90,
       "unblocks": "Warlock execution consumers ability-score-improvement through dark-ones-own-luck, the first 90 of the 244"
+    },
+    {
+      "issue": 1737,
+      "tracker": 2154,
+      "title": "Qualify finite Warlock consumption of four shared casting seams",
+      "inputs": [
+        1447,
+        1448,
+        1449,
+        1450
+      ],
+      "scope": "docs/investigations/issue-331-native-proposal.json",
+      "consumers": 117,
+      "unblocks": "Warlock casting of its 117 consumed spell identities through the shared cast components, cost privacy, long Ritual and effect time span adapters: Pact Magic, Eldritch Blast's beams and Contact Patron"
+    },
+    {
+      "issue": 1734,
+      "tracker": 2154,
+      "title": "Qualify Warlock execution cohort 2",
+      "inputs": [
+        61,
+        64,
+        65,
+        66,
+        67,
+        353,
+        487,
+        488,
+        504,
+        727,
+        774,
+        777,
+        778,
+        780,
+        781,
+        782,
+        960,
+        961,
+        962,
+        963,
+        964
+      ],
+      "requires": [
+        1732,
+        1736
+      ],
+      "scope": "docs/investigations/issue-331-native-proposal.json",
+      "roster": "execution-cohort-2",
+      "consumers": 90,
+      "unblocks": "Warlock execution consumers depths-cast-mode through spell-dream-nightmare, the next 90 of the 244: Pact Magic, slots, preparation, Eldritch Invocations, Magical Cunning, later entry and the twenty levels"
+    },
+    {
+      "issue": 1735,
+      "tracker": 2154,
+      "title": "Qualify Warlock execution cohort 3",
+      "inputs": [
+        61,
+        64,
+        65,
+        66,
+        67,
+        353,
+        487,
+        488,
+        504,
+        727,
+        774,
+        777,
+        778,
+        780,
+        781,
+        782,
+        960,
+        961,
+        962,
+        963,
+        964
+      ],
+      "requires": [
+        1732,
+        1736
+      ],
+      "scope": "docs/investigations/issue-331-native-proposal.json",
+      "roster": "execution-cohort-3",
+      "consumers": 64,
+      "unblocks": "Warlock execution consumers spell-eldritch-blast-beams through witch-sight, the last 64 of the 244: the Warlock spell list, Eldritch Blast's beams, Pact of the Tome and the Warlock subclass"
     }
   ],
   "skipped": [
@@ -1050,9 +1136,10 @@
       "tracker": 2154,
       "title": "Qualify finite Warlock source grant provenance",
       "missing": [
-        "any Warlock class fixture or grant: the #430 provenance covers creation skill proficiencies only",
-        "per-source grant instances for later entry, each of the twenty levels, Eldritch Invocations, Pact of the Tome, Pact of the Blade and the Fiend patron",
-        "removal of one source's grants without touching another's"
+        "per-source Warlock grant instances: the Warlock fixture (#2332) saves invocations, Mystic Arcanum spells and the Fiend Patron as plain choices with no source instance, and no grant record names creation, later entry, any of the twenty levels, an Eldritch Invocation, Pact of the Tome, Pact of the Blade or the Fiend Patron as its source",
+        "Warlock creation and later-entry grants: the #430 provenance covers first-character skill proficiencies only, and no Warlock entry preview exists",
+        "Pact of the Tome and Pact of the Blade grants: neither invocation is played, so nothing they grant exists to trace",
+        "removal of one source's grants without touching another's, and a replayed grant applied once, with PostgreSQL integration tests"
       ]
     },
     {
