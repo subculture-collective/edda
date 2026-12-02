@@ -80,7 +80,10 @@ type CreationChoiceFixture struct {
 	Profile          string `json:"profile"`
 	Entitled         bool   `json:"isolated_entitlement"`
 	EquipmentPackage string `json:"equipment_package,omitempty"`
-	Subclass         string `json:"subclass,omitempty"`
+	// Tool is the Monk's proficient Artisan's Tools or Musical Instrument; its
+	// package A holds that one tool (#785). No other class has one.
+	Tool     string `json:"tool,omitempty"`
+	Subclass string `json:"subclass,omitempty"`
 	// BlessedStrikes and ElementalFury are the one option a Cleric or Druid
 	// chose at level 7. A fixture saves only the class's own.
 	BlessedStrikes string `json:"blessed_strikes,omitempty"`
@@ -92,6 +95,8 @@ type CreationChoice struct {
 	Kind    string `json:"kind"`
 	EntryID string `json:"entry_id"`
 	Label   string `json:"label"`
+	// Tool is the tool a Monk's package A holds.
+	Tool string `json:"tool,omitempty"`
 }
 
 // SubclassFeature is a feature a subclass grants from a class level.
@@ -200,8 +205,16 @@ func projectCreationChoiceFixture(sheet *CharacterSheet, b *Build, level, hp, ma
 		return nil, unsupported
 	}
 	subclass, hasSubclass := classSubclass(b.Class)
+	if f.Tool != "" && (b.Class != "monk" || !slices.Contains(monkTools, f.Tool)) {
+		return nil, unsupported
+	}
 	if f.EquipmentPackage != "" {
-		if _, ok := StartingEquipmentPackage(b.Class, f.EquipmentPackage); !ok || kind != ChooseStartingEquipment {
+		// Only package A holds the Monk's tool; the proficiency stays either way.
+		tool := ""
+		if f.EquipmentPackage == EquipmentPackageA {
+			tool = f.Tool
+		}
+		if _, ok := StartingEquipmentFor(b.Class, f.EquipmentPackage, tool); !ok || kind != ChooseStartingEquipment {
 			return nil, unsupported
 		}
 	}
@@ -228,14 +241,20 @@ func projectCreationChoiceFixture(sheet *CharacterSheet, b *Build, level, hp, ma
 	switch {
 	case kind == ChooseStartingEquipment && f.EquipmentPackage == "":
 		for _, id := range []string{EquipmentPackageA, EquipmentPackageB} {
-			pack, _ := StartingEquipmentPackage(b.Class, id)
-			sheet.CreationChoices = append(sheet.CreationChoices, CreationChoice{kind, id, fmt.Sprintf("Package %s: %s", strings.ToUpper(id), pack.Summary())})
+			tool := ""
+			if id == EquipmentPackageA {
+				tool = f.Tool
+			}
+			// A Monk with no recorded tool proficiency is offered package B only.
+			if pack, ok := StartingEquipmentFor(b.Class, id, tool); ok {
+				sheet.CreationChoices = append(sheet.CreationChoices, CreationChoice{kind, id, fmt.Sprintf("Package %s: %s", strings.ToUpper(id), pack.Summary()), tool})
+			}
 		}
 	case kind == ChooseSubclass && f.Subclass == "":
-		sheet.CreationChoices = []CreationChoice{{kind, subclass.ID, subclass.Name}}
+		sheet.CreationChoices = []CreationChoice{{kind, subclass.ID, subclass.Name, ""}}
 	case hasPower && kind == power.kind && f.chosen(b.Class) == "":
 		for _, o := range power.options {
-			sheet.CreationChoices = append(sheet.CreationChoices, CreationChoice{kind, o.id, power.label + ": " + o.name})
+			sheet.CreationChoices = append(sheet.CreationChoices, CreationChoice{kind, o.id, power.label + ": " + o.name, ""})
 		}
 	}
 	if chosen := f.chosen(b.Class); chosen != "" {
@@ -274,13 +293,14 @@ type CreationChoiceReceipt struct {
 // ResolveCreationChoice describes the choice an open sheet option confirms.
 // It writes nothing; Apply saves it on a build.
 func ResolveCreationChoice(sheet *CharacterSheet, class string, level int, kind, entry string) (*CreationChoiceReceipt, error) {
-	if !IsCreationChoiceFixture(sheet) || !slices.ContainsFunc(sheet.CreationChoices, func(c CreationChoice) bool { return c.Kind == kind && c.EntryID == entry }) {
+	i := slices.IndexFunc(sheet.CreationChoices, func(c CreationChoice) bool { return c.Kind == kind && c.EntryID == entry })
+	if !IsCreationChoiceFixture(sheet) || i < 0 {
 		return nil, fmt.Errorf("unavailable creation choice")
 	}
 	receipt := &CreationChoiceReceipt{RulesVersion: "srd-5.2.1", Kind: kind, Class: class, ClassLevel: level, Choice: entry}
 	label := creationChoiceClasses[class].label
 	if kind == ChooseStartingEquipment {
-		pack, ok := StartingEquipmentPackage(class, entry)
+		pack, ok := StartingEquipmentFor(class, entry, sheet.CreationChoices[i].Tool)
 		if !ok {
 			return nil, fmt.Errorf("unavailable starting equipment")
 		}

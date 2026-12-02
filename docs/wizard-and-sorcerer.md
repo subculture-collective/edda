@@ -1,4 +1,4 @@
-# Wizard and Sorcerer fixtures (#1764, #1766, #1767, #1779, #1790, #1174, #1183, #1187, #1192, #1176, #1189, #1190, #1194, #1196, #1201, #1203, #1205, #1760, #1761, #1768, #1771, #1773, #1787, #1791)
+# Wizard and Sorcerer fixtures (#1764, #1766, #1767, #1779, #1790, #1174, #1183, #1187, #1192, #1176, #1189, #1190, #1194, #1195, #1196, #1201, #1203, #1204, #1205, #1206, #1760, #1761, #1768, #1770, #1771, #1772, #1773, #1774, #1784, #1787, #1791)
 
 Parts of #2153 (Wizard) and #2151 (Sorcerer). These run on the isolated
 [class feature fixtures](class-features.md): an entitled Wizard or Sorcerer of
@@ -28,7 +28,7 @@ Extra `features` fields:
 | `restoration_spent` | Sorcerer | 1 once Sorcerous Restoration was used since the last Long Rest |
 | `elemental_affinity` | Draconic Sorcerer, level 6 | `acid`, `cold`, `fire`, `lightning` or `poison` |
 | `dragon_wings_spent`, `dragon_wings_until` | Draconic Sorcerer, level 14 | the spent use, and the campaign second the wings end |
-| `spellbook.signature`, `spellbook.savant` | Wizard | Signature Spells (level 20) and the Evoker's two free spells |
+| `spellbook.signature`, `spellbook.savant`, `spellbook.mastery` | Wizard | Signature Spells (level 20), the Evoker's two free spells and the level 18 Spell Mastery pair |
 
 The Wizard's Scholar Expertise is the build's existing `expertise` list. A
 Sorcerer may not have a spellbook, and a Wizard may not have Sorcerer fields.
@@ -45,8 +45,8 @@ Phantasmal Force (its header names the Wizard, the list does not) and Sorcerous
 Burst are not. Membership grants no casting.
 
 **Cantrips (#1766).** A Wizard knows exactly 3 cantrips, 4 from level 4 and 5
-from level 10, all from the list at level 0. The Long Rest replacement of one
-cantrip is **not played**.
+from level 10, all from the list at level 0. A finished Long Rest may replace one
+cantrip (see "Long Rest spell changes" below).
 
 **Spellbook identity (#1767).** The sheet shows a Tiny book, 3 lb, 100 pages,
 with the owner's appearance and material text (60 characters or fewer, plain).
@@ -81,8 +81,8 @@ Elemental Affinity type and so on) are not executed.
 
 **Sorcery Points (#1183).** No pool at level 1; from level 2 the pool equals
 the Sorcerer level. A Long Rest restores all spent points once. A Short Rest
-restores none. Spending points (Font of Magic conversions, Metamagic) is **not
-played**.
+restores none. Spending points on Metamagic is a rule function (below); Font of
+Magic conversions are **not played**.
 
 **Innate Sorcery (#1187).** Two uses at every level. On the player's encounter
 turn, `combat-innate-sorcery` spends the Bonus Action and one use and saves an
@@ -122,14 +122,21 @@ none of these grants) are refused. It stores nothing.
 - **Metamagic (#1190).** From level 2 the fixture may hold two of the ten printed
   options, four from level 10 and six from level 17. `ChooseMetamagic` adds the
   two a level gives; `ReplaceMetamagic` swaps a known option for an unknown printed
-  one, for the caller to offer when the Sorcerer gains a level. Nothing spends
-  points on Metamagic.
-- **Sorcerous Restoration (#1194).** At Sorcerer level 5 a Short Rest entry may add
+  one, for the caller to offer when the Sorcerer gains a level.
+  `SpendMetamagic` pays the printed cost of one known option (1 point, or 2 for
+  Heightened and Quickened Spell) for a casting that used the options in `used`.
+  A casting takes one option, except Empowered and Seeking Spell, which add to
+  another. Too few points, an unknown option or a second ordinary option is
+  refused. It spends points only: no Sorcerer casts yet, so no option's effect
+  on a spell is applied, and Sorcery Incarnate's two-option rule is not played.
+- **Sorcerous Restoration (#1194, #1195).** At Sorcerer level 5 a Short Rest entry may add
   `restore-N` (`hit-dice-2+restore-2`): when the rest finishes it regains N
   expended Sorcery Points, at most half the Sorcerer level rounded down, and the
   feature is spent until a Long Rest. N above the half, above the expended points
   or a second use refuses the whole rest. The Character tab's action list offers
-  the amounts the sheet allows.
+  the amounts the sheet allows. Only a Long Rest that finishes gives the use back:
+  a Short Rest, a rest stopped early, a refused rest and any other event do not,
+  and the resource holds one use, never two.
 - **Sorcery Incarnate (#1196).** At level 7, with no Innate Sorcery use left and 2
   Sorcery Points, `combat-innate-sorcery` costs the Bonus Action and 2 points
   instead of a use. With a use left it never takes points. The other Incarnate
@@ -137,16 +144,29 @@ none of these grants) are refused. It stores nothing.
 - **Draconic Resilience (#1201).** An unarmored Draconic Sorcerer's Armor Class is
   10 plus its Dexterity and Charisma modifiers, replacing the bound
   `armor_class`. The fixture allows no armor.
-- **Elemental Affinity (#1203).** `elemental_affinity` names one of the five types;
-  the sheet gains a Resistance source for it (`draconic-elemental-affinity`).
-  Other types, an unchosen affinity, level 5 and other subclasses give none. The
-  spell damage bonus is not played.
-- **Dragon Wings (#1205).** One use, restored by a Long Rest or 3 Sorcery Points.
-  `ManifestDragonWings` gives a 60-foot Fly Speed for an hour from the campaign
-  clock, `DismissDragonWings` ends it with no action, and an expired or dismissed
-  wing leaves the use spent. The sheet lists active wings. These are rule
-  functions and a sheet resource: **no encounter action manifests or dismisses
-  them yet**, and no movement rule reads the Fly Speed.
+- **Elemental Affinity (#1203, #1204).** `elemental_affinity` names one of the five
+  types; the sheet gains a Resistance source for it (`draconic-elemental-affinity`).
+  Other types, an unchosen affinity, level 5 and other subclasses give none.
+  `ApplyElementalAffinity(damageType, rolls, index)` adds the Charisma modifier (at
+  least 0) to the one damage roll of a spell that deals the chosen type, and to no
+  other roll. A spell of another type, a weapon hit, an index outside the rolls and
+  a Sorcerer without the affinity are refused. It is a rule function: no Sorcerer
+  casts yet, so no spell calls it.
+- **Dragon Wings (#1205, #1206).** One use, restored by a Long Rest or 3 Sorcery
+  Points. The Character tab's action list and the encounter action
+  `combat-dragon-wings` run it on the player's encounter turn:
+  - the empty entry manifests the wings (Bonus Action and the use): a 60-foot Fly
+    Speed for an hour from the campaign clock. In the encounter the player's Speed
+    becomes 60 feet and the turn's remaining movement grows by the difference. An
+    encounter that starts while the wings are out starts at 60 feet.
+  - `dismiss` ends them with no action. The use stays spent and Speed returns to
+    the walking Speed.
+  - `restore` spends 3 Sorcery Points with no action to restore a spent use. It
+    does not manifest the wings. Two points or an unspent use are refused.
+  A Short Rest and free wings restore nothing; only a Long Rest or the 3 points do.
+  The sheet lists active wings. Limits: wings that run out during a long encounter
+  are not removed from the encounter's Speed, and only encounters read the Fly
+  Speed.
 
 ## Wizard book rules
 
@@ -169,6 +189,36 @@ These change the saved spellbook only; there is no action for them yet.
   spells of level 2 or less to an Evoker's book at no cost, once, from level 3. It
   prepares neither.
 
+- **Copy a found spell (#1770).** `CopyFoundSpell` adds a level 1 or higher Wizard
+  spell from found text, such as a spell scroll, to the own book at 2 hours and 50
+  GP per spell level. A cantrip, a spell off the Wizard list, a spell the book
+  holds and a level above the Wizard's slots are refused. It prices and adds only;
+  the scroll item itself is the caller's and is not touched.
+- **Lost spellbook (#1772).** `ReplaceLostBook` rebuilds a lost book from the
+  prepared spells (and the always prepared Signature and Mastery spells) at 1 hour
+  and 10 GP per spell level. Everything else the old book held is gone. The Savant
+  record stays, so the free choice cannot be taken again. With nothing prepared
+  there is nothing to rebuild.
+- **Spell Mastery (#1784).** `ChooseSpellMastery` records, once at Wizard level 18,
+  one level 1 and one level 2 book spell, each with an Action casting time (the
+  Wizard list now carries `casting_time`). They are always prepared and outside the
+  prepared count; a spell in the prepared list, a Bonus Action, Reaction or
+  1-minute spell and a same-level pair are refused. Casting them and the Long Rest
+  study swap are not played.
+
+## Long Rest spell changes (#1774, #1766)
+
+A Wizard's `rest-long` entry may add `+prepare=a,b,c` (the new prepared list) and
+`+cantrip=old>new` (one cantrip replaced) after the usual entry, for example
+`resumed-1+prepare=magic-missile,shield+cantrip=light>fire-bolt`. They apply as
+the rest finishes. The prepared list follows the Preparation rule (distinct book
+spells, within the table's count, of a slot level the Wizard has, so it can grow
+when the table does). The cantrip must be known and replaced by a Wizard cantrip
+not yet known. Any refused choice refuses the whole rest. A rest stopped early, a
+Short Rest and any other class carry no such change. The web Long Rest option
+shows the book's spells as checkboxes and a cantrip swap; the TUI has no rest
+action.
+
 ## Controls
 
 - **Web.** The Character tab lists the resources, capabilities and, for a
@@ -180,12 +230,13 @@ These change the saved spellbook only; there is no action for them yet.
 
 - Memorize Spell (#1783): the Short Rest swap needs a study step and a choice
   action that do not exist yet.
-- The Long Rest cantrip replacement (the replacement half of #1766).
-- Casting any Wizard or Sorcerer spell, learning spells from found text,
-  Arcane Recovery, spending points on Metamagic and Font of Magic conversions.
-- Actions, receipts and saved history for the spellbook rules, Metamagic
-  selection and Dragon Wings. They are rule functions with unit tests; only
-  Sorcery Incarnate and Sorcerous Restoration run through confirmed actions.
+- Casting any Wizard or Sorcerer spell, Arcane Recovery and Font of Magic
+  conversions. Metamagic spending and Elemental Affinity damage are rule
+  functions with no caller until casting exists.
+- Actions, receipts and saved history for copying a found spell, the lost book,
+  Spell Mastery and Metamagic selection. They are rule functions with unit tests.
+  Sorcery Incarnate, Sorcerous Restoration, Dragon Wings and the Long Rest spell
+  changes run through confirmed actions.
 
 ## Verification
 
@@ -194,7 +245,12 @@ These change the saved spellbook only; there is no action for them yet.
   negative cases.
 - `internal/handlers/arcane_fixtures_integration_test.go` (PostgreSQL): inert
   preview, rollback at each write, racing and replayed confirmations, rests,
-  and the level 3 subclass choices in `creation_choice_integration_test.go`.
+  and the level 3 subclass choices in `creation_choice_integration_test.go`. The
+  same file covers Dragon Wings (preview, rollback, race, replay, movement) and the
+  Wizard's Long Rest spell changes.
+- `internal/rules/srd521/wave3_arcane_test.go`: Restoration reset, Elemental
+  Affinity damage, Metamagic spending, Dragon Wings recovery, found spells, the
+  lost book, Spell Mastery and Long Rest spell changes.
 - `internal/rules/srd521/{sorcerer_features,wizard_features,caster_proficiencies}_test.go`:
   the items above with their negative cases. The handler integration tests also
   cover Sorcery Incarnate and Sorcerous Restoration (preview, rollback, race,

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -162,9 +163,14 @@ func prepareFeatureRest(sheet *srd521.CharacterSheet, b srd521.Build, intent Act
 // prepareFeatureLongRest previews an uninterrupted, resumed or stopped Long
 // Rest.
 func prepareFeatureLongRest(sheet *srd521.CharacterSheet, b srd521.Build, intent ActionIntent, p *ActionPreview) {
-	resumed, stopped, ok := srd521.ParseLongRestEntry(intent.EntryID)
-	if !ok {
-		p.Reason = "Choose an uninterrupted, resumed or stopped Long Rest."
+	base, choices, parsed := srd521.ParseLongRestChoices(intent.EntryID)
+	resumed, stopped, ok := srd521.ParseLongRestEntry(base)
+	if !parsed || !ok {
+		p.Reason = "Choose an uninterrupted, resumed or stopped Long Rest; a Wizard may add spells to prepare and one cantrip to replace to a rest that finishes."
+		return
+	}
+	if reason := srd521.LongRestChoiceReason(&b, sheet, intent.EntryID); reason != "" {
+		p.Reason = reason
 		return
 	}
 	if sheet.HP.Value < 1 {
@@ -190,6 +196,15 @@ func prepareFeatureLongRest(sheet *srd521.CharacterSheet, b srd521.Build, intent
 		p.Options = append(p.Options, fmt.Sprintf("On finishing after %d hours: regain all HP and all Hit Dice. The next Long Rest can start 16 hours after this one finishes.", hours))
 		p.Options = append(p.Options, restRecoveryNotes(sheet, b, true)...)
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/character/hit-dice")
+		if len(choices.Prepare) > 0 && sheet.Spellbook != nil {
+			p.Options = append(p.Options, fmt.Sprintf("As the rest finishes, your prepared spells change to %s (at most %d, from your spellbook, of a level your slots reach).", strings.Join(choices.Prepare, ", "), sheet.Spellbook.PreparedMax))
+		}
+		if choices.Drop != "" {
+			p.Options = append(p.Options, fmt.Sprintf("As the rest finishes, you replace the cantrip %s with %s.", choices.Drop, choices.Add))
+		}
+		if !choices.None() {
+			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/wizard/spellcasting")
+		}
 	}
 }
 

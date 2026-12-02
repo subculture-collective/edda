@@ -18,6 +18,8 @@ const (
 	SignatureSpellLevel = 3
 	SignatureLevelMin   = 20
 	savantLevelMin      = 3
+	// MasteryLevelMin is the Wizard level of Spell Mastery.
+	MasteryLevelMin     = 18
 	savantSpellMaxLevel = 2
 	savantSpells        = 2
 	// CopyHoursPerLevel and CopyGoldPerLevel are the time and gold to copy one
@@ -174,9 +176,22 @@ func validateSignatureAndSavant(level int, subclass string, s *WizardSpellbook, 
 		if subclass != Evoker || level < savantLevelMin || len(s.Savant) != savantSpells {
 			return invalid("Evocation Savant gives two spells to an Evoker of level %d or more", savantLevelMin)
 		}
+		// A Savant spell stays on record after a lost book (#1772) leaves it
+		// out of the book, so the choice is not given again.
 		for i, id := range s.Savant {
-			if spell, _ := WizardListSpell(id); !inBook[id] || spell.School != "evocation" || spell.Level < 1 || spell.Level > savantSpellMaxLevel || slices.Contains(s.Savant[:i], id) {
-				return invalid("Evocation Savant spell %q is not a distinct Evocation book spell of level %d or less", id, savantSpellMaxLevel)
+			if spell, _ := WizardListSpell(id); spell.School != "evocation" || spell.Level < 1 || spell.Level > savantSpellMaxLevel || slices.Contains(s.Savant[:i], id) {
+				return invalid("Evocation Savant spell %q is not a distinct Evocation spell of level %d or less", id, savantSpellMaxLevel)
+			}
+		}
+	}
+	if len(s.Mastery) != 0 {
+		if level < MasteryLevelMin || len(s.Mastery) != 2 {
+			return invalid("Spell Mastery comes at Wizard level %d with two spells", MasteryLevelMin)
+		}
+		for i, id := range s.Mastery {
+			spell, _ := WizardListSpell(id)
+			if !inBook[id] || spell.Level != i+1 || spell.CastingTime != "action" || prepared[id] {
+				return invalid("Spell Mastery spell %q is not a level %d book spell cast as an Action, outside the prepared list", id, i+1)
 			}
 		}
 	}

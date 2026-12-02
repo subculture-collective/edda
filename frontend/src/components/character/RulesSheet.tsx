@@ -124,6 +124,7 @@ export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialP
       <p>Prepared ({sheet.spellbook.prepared.length} of {sheet.spellbook.prepared_max}): {sheet.spellbook.prepared.join(', ') || 'none'}</p>
       {sheet.spellbook.signature && <p>Signature Spells (always prepared): {sheet.spellbook.signature.join(', ')}</p>}
       {sheet.spellbook.savant && <p>Evocation Savant (added free): {sheet.spellbook.savant.join(', ')}</p>}
+      {sheet.spellbook.mastery && <p>Spell Mastery (always prepared): {sheet.spellbook.mastery.join(', ')}</p>}
       <p className="text-sm text-pewter">Casting these spells is not playable yet.</p>
     </section>}
     <h3 className="font-heading text-gold">Capabilities</h3>

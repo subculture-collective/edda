@@ -1,6 +1,6 @@
 # Starting equipment and subclass choices
 
-Class starting equipment (#433, #554, #635, #982, #1762, #1177) and the level 3
+Class starting equipment (#433, #554, #635, #785, #982, #1762, #1177) and the level 3
 subclass (#442, #517, #567, #651), from SRD 5.2.1 PDF pp. 28–43, 57, 64 and 77.
 CC-BY-4.0 attribution and Edda's adaptations are in
 [SRD 5.2.1 conformance](srd-5.2.1-conformance.md).
@@ -84,6 +84,29 @@ backgrounds, unknown skills, Skilled tool choices and the wrong number of class
 skills are rejected. The function is a pure preview: it stores nothing,
 creates no Barbarian, applies no species or feat effect and is not yet reached
 by any web or terminal path. Barbarian creation (#467) remains unavailable.
+
+## Primal Knowledge skill (#443)
+
+`srd521.PreviewPrimalKnowledgeSkill` adds the one extra skill a Barbarian of
+level 3 or more gets from Primal Knowledge (PDF p. 29) to a previewed Barbarian
+combination. It must be one of the six Barbarian class skills the combination
+does not already hold. An owned skill, a skill off the list, level 2, a second
+Primal Knowledge skill and a combination of another class are refused. The new
+skill's source is `barbarian/primal-knowledge`, and the earlier skills keep
+theirs. It is a pure preview like the one above: it stores nothing, and the
+Strength substitution is a separate rule.
+
+## Monk starting equipment (#785)
+
+The Monk's package A (PDF p. 49) is a Spear, 5 Daggers, one tool the Monk is
+proficient in, an Explorer's Pack and 11 GP; package B is 50 GP. The tool is one
+of the Monk's Artisan's Tools or Musical Instrument options. The fixture's
+`creation_choices.tool` records the proficient tool. The sheet offers package A
+only when it is set, with that one tool. `StartingEquipmentFor(class, id, tool)`
+refuses a tool that is not an option, a tool in package B and a tool for any
+other class. A Monk with no recorded tool is offered package B alone, and a Monk
+that took package B keeps the proficiency. Items start unequipped, and the
+one-package, one-coin-record and atomic confirmation rules above apply.
 
 ## First-class traits and orders (#432, #553, #559, #634, #641, #729, #784)
 

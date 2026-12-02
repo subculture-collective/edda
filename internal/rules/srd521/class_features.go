@@ -299,7 +299,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 			}
 		}
 		for _, feature := range granted {
-			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, feature.Name, subclass.FeatureSourceID(feature.ID), false})
+			// Dragon Wings has an encounter action; the other subclass features
+			// have no activation.
+			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, feature.Name, subclass.FeatureSourceID(feature.ID), b.Class == "sorcerer" && feature.ID == FeatureDragonWings})
 		}
 	}
 	if len(f.Metamagic) > 0 {

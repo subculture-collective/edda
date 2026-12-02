@@ -42,6 +42,12 @@ const (
 	// EncounterInnateSorcery is the isolated Sorcerer's Innate Sorcery, a Bonus
 	// Action.
 	EncounterInnateSorcery = "combat-innate-sorcery"
+	// EncounterDragonWings is the isolated Draconic Sorcerer's Dragon Wings:
+	// manifesting them is a Bonus Action. Dismissing them and restoring the use
+	// with Sorcery Points take no action; they are an entry of this intent, and
+	// spend EncounterWingsFree, which is never an intent's kind.
+	EncounterDragonWings = "combat-dragon-wings"
+	EncounterWingsFree   = "dragon-wings-free"
 	// EncounterDetonatePalm and EncounterForgoAttack are only what ending
 	// Quivering Palm's vibrations with an action, or by forgoing one attack of
 	// the Attack action, spends; they are never an intent's kind.
@@ -265,7 +271,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterDodge {
 			e.Active().Dodging = true
 		}
-	case srd521.ConsumableUse, srd521.BardicInspirationGive, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterInnateSorcery:
+	case srd521.ConsumableUse, srd521.BardicInspirationGive, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterInnateSorcery, EncounterDragonWings:
 		if !e.Budget.BonusAction {
 			return fmt.Errorf("bonus action already spent")
 		}
@@ -321,11 +327,11 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		}
 		e.Budget.Movement -= cost
 		e.Budget.Moved += 5
-	case EncounterEndTurn, EncounterSuperior, EncounterEndPalm:
+	case EncounterEndTurn, EncounterSuperior, EncounterEndPalm, EncounterWingsFree:
 	default:
 		return fmt.Errorf("unsupported encounter action")
 	}
-	if kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm {
+	if kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree {
 		e.Budget.Acted = true
 	}
 	e.EndGrapples()

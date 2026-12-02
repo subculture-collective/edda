@@ -37,6 +37,9 @@ type EquipmentPackage struct {
 type classEquipment struct {
 	items       []EquipmentGrant
 	gold, other int // Gold Pieces of package A and of package B.
+	// tool is the position of the chosen proficient tool among package A's
+	// items, or 0 when the package names none (the Monk's, PDF p. 49).
+	tool int
 }
 
 func grant(id, name, itemType string, quantity int) EquipmentGrant {
@@ -44,24 +47,58 @@ func grant(id, name, itemType string, quantity int) EquipmentGrant {
 }
 
 var classStartingEquipment = map[string]classEquipment{
-	"barbarian": {[]EquipmentGrant{grant("greataxe", "Greataxe", "weapon", 1), grant("handaxe", "Handaxe", "weapon", 4), grant("explorers-pack", "Explorer's Pack", "misc", 1)}, 15, 75},
-	"cleric":    {[]EquipmentGrant{grant("chain-shirt", "Chain Shirt", "armor", 1), grant("shield", "Shield", "armor", 1), grant("mace", "Mace", "weapon", 1), grant("holy-symbol", "Holy Symbol", "misc", 1), grant("priests-pack", "Priest's Pack", "misc", 1)}, 7, 110},
-	"druid":     {[]EquipmentGrant{grant("leather-armor", "Leather Armor", "armor", 1), grant("shield", "Shield", "armor", 1), grant("sickle", "Sickle", "weapon", 1), grant("druidic-focus-quarterstaff", "Druidic Focus (Quarterstaff)", "weapon", 1), grant("explorers-pack", "Explorer's Pack", "misc", 1), grant("herbalism-kit", "Herbalism Kit", "misc", 1)}, 9, 50},
-	"ranger":    {[]EquipmentGrant{grant("studded-leather-armor", "Studded Leather Armor", "armor", 1), grant("scimitar", "Scimitar", "weapon", 1), grant("shortsword", "Shortsword", "weapon", 1), grant("longbow", "Longbow", "weapon", 1), grant("arrows", "Arrows", "misc", 20), grant("quiver", "Quiver", "misc", 1), grant("druidic-focus-sprig-of-mistletoe", "Druidic Focus (sprig of mistletoe)", "misc", 1), grant("explorers-pack", "Explorer's Pack", "misc", 1)}, 7, 150},
-	"sorcerer":  {[]EquipmentGrant{grant("spear", "Spear", "weapon", 1), grant("dagger", "Dagger", "weapon", 2), grant("arcane-focus-crystal", "Arcane Focus (crystal)", "misc", 1), grant("dungeoneers-pack", "Dungeoneer's Pack", "misc", 1)}, 28, 50},
-	"wizard":    {[]EquipmentGrant{grant("dagger", "Dagger", "weapon", 2), grant("arcane-focus-quarterstaff", "Arcane Focus (Quarterstaff)", "weapon", 1), grant("robe", "Robe", "misc", 1), grant("spellbook", "Spellbook", "misc", 1), grant("scholars-pack", "Scholar's Pack", "misc", 1)}, 5, 55},
+	"barbarian": {[]EquipmentGrant{grant("greataxe", "Greataxe", "weapon", 1), grant("handaxe", "Handaxe", "weapon", 4), grant("explorers-pack", "Explorer's Pack", "misc", 1)}, 15, 75, 0},
+	"monk":      {[]EquipmentGrant{grant("spear", "Spear", "weapon", 1), grant("dagger", "Dagger", "weapon", 5), grant("explorers-pack", "Explorer's Pack", "misc", 1)}, 11, 50, 2},
+	"cleric":    {[]EquipmentGrant{grant("chain-shirt", "Chain Shirt", "armor", 1), grant("shield", "Shield", "armor", 1), grant("mace", "Mace", "weapon", 1), grant("holy-symbol", "Holy Symbol", "misc", 1), grant("priests-pack", "Priest's Pack", "misc", 1)}, 7, 110, 0},
+	"druid":     {[]EquipmentGrant{grant("leather-armor", "Leather Armor", "armor", 1), grant("shield", "Shield", "armor", 1), grant("sickle", "Sickle", "weapon", 1), grant("druidic-focus-quarterstaff", "Druidic Focus (Quarterstaff)", "weapon", 1), grant("explorers-pack", "Explorer's Pack", "misc", 1), grant("herbalism-kit", "Herbalism Kit", "misc", 1)}, 9, 50, 0},
+	"ranger":    {[]EquipmentGrant{grant("studded-leather-armor", "Studded Leather Armor", "armor", 1), grant("scimitar", "Scimitar", "weapon", 1), grant("shortsword", "Shortsword", "weapon", 1), grant("longbow", "Longbow", "weapon", 1), grant("arrows", "Arrows", "misc", 20), grant("quiver", "Quiver", "misc", 1), grant("druidic-focus-sprig-of-mistletoe", "Druidic Focus (sprig of mistletoe)", "misc", 1), grant("explorers-pack", "Explorer's Pack", "misc", 1)}, 7, 150, 0},
+	"sorcerer":  {[]EquipmentGrant{grant("spear", "Spear", "weapon", 1), grant("dagger", "Dagger", "weapon", 2), grant("arcane-focus-crystal", "Arcane Focus (crystal)", "misc", 1), grant("dungeoneers-pack", "Dungeoneer's Pack", "misc", 1)}, 28, 50, 0},
+	"wizard":    {[]EquipmentGrant{grant("dagger", "Dagger", "weapon", 2), grant("arcane-focus-quarterstaff", "Arcane Focus (Quarterstaff)", "weapon", 1), grant("robe", "Robe", "misc", 1), grant("spellbook", "Spellbook", "misc", 1), grant("scholars-pack", "Scholar's Pack", "misc", 1)}, 5, 55, 0},
 }
 
 // StartingEquipmentPackage returns a copy of the class's package "a" or "b".
+// A package that names a chosen tool is not returned for "a" here: use
+// StartingEquipmentFor.
 func StartingEquipmentPackage(class, id string) (EquipmentPackage, bool) {
+	if equipment, ok := classStartingEquipment[class]; ok && equipment.tool != 0 && id == EquipmentPackageA {
+		return EquipmentPackage{}, false
+	}
+	return StartingEquipmentFor(class, id, "")
+}
+
+// StartingEquipmentFor returns a copy of the class's package "a" or "b". The
+// Monk's package A holds one tool the Monk is proficient in, and tool names it:
+// one of the Monk's Artisan's Tools or Musical Instrument options. Every other
+// package takes no tool.
+func StartingEquipmentFor(class, id, tool string) (EquipmentPackage, bool) {
 	equipment, ok := classStartingEquipment[class]
 	switch {
 	case ok && id == EquipmentPackageA:
-		return EquipmentPackage{ID: id, Items: slices.Clone(equipment.items), Gold: equipment.gold}, true
-	case ok && id == EquipmentPackageB:
+		if (equipment.tool != 0) != (tool != "") || (tool != "" && !slices.Contains(monkTools, tool)) {
+			return EquipmentPackage{}, false
+		}
+		items := slices.Clone(equipment.items)
+		if equipment.tool != 0 {
+			items = slices.Insert(items, equipment.tool, grant(tool, toolName(tool), "misc", 1))
+		}
+		return EquipmentPackage{ID: id, Items: items, Gold: equipment.gold}, true
+	case ok && id == EquipmentPackageB && tool == "":
 		return EquipmentPackage{ID: id, Items: []EquipmentGrant{}, Gold: equipment.other}, true
 	}
 	return EquipmentPackage{}, false
+}
+
+// toolName is a tool's display name: Artisan's Tools and Cook's Utensils take
+// a possessive ("smiths-tools" is "Smith's Tools").
+func toolName(id string) string {
+	words := strings.Split(id, "-")
+	for i, w := range words {
+		words[i] = strings.ToUpper(w[:1]) + w[1:]
+	}
+	if slices.Contains([]string{"Tools", "Supplies", "Utensils"}, words[len(words)-1]) {
+		words[0] = strings.TrimSuffix(words[0], "s") + "'s"
+	}
+	return strings.Join(words, " ")
 }
 
 // Summary lists every item with its quantity, then the Gold Pieces.

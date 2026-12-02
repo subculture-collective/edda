@@ -322,3 +322,57 @@ func TestIntegrationCreationChoiceConcurrentConfirmationsCommitOnce(t *testing.T
 		t.Fatalf("attempts=%d coins=%d errors=%v", attempts, coins, errs)
 	}
 }
+
+// newMonkChoiceTable is a level 1 Monk whose proficient tool is tool.
+func newMonkChoiceTable(t *testing.T, tool string) *classTable {
+	t.Helper()
+	return newClassTable(t, "creation_choice.json", 1, 10, 0, func(b map[string]any) {
+		b["class"] = "monk"
+		if tool != "" {
+			b["creation_choices"].(map[string]any)["tool"] = tool
+		}
+	})
+}
+
+func TestIntegrationMonkStartingEquipmentHoldsTheProficientTool(t *testing.T) {
+	c := newMonkChoiceTable(t, "smiths-tools")
+	sheet := c.sheet()
+	if len(sheet.CreationChoices) != 2 || sheet.CreationChoices[0].Tool != "smiths-tools" || !strings.Contains(sheet.CreationChoices[0].Label, "Smith's Tools") {
+		t.Fatalf("sheet: %+v", sheet.CreationChoices)
+	}
+	receipt := confirmChoiceOnce(t, c, game.ActionIntent{Kind: srd521.ChooseStartingEquipment, EntryID: "a"}, [2]string{"items", "INSERT"})
+	pack, _ := srd521.StartingEquipmentFor("monk", "a", "smiths-tools")
+	if receipt.GoldPieces != 11 || !slices.Equal(receipt.Items, pack.Items) || len(receipt.Items) != 4 {
+		t.Fatalf("receipt: %+v", receipt)
+	}
+	var records, units, gold, worn int
+	c.must(testPool.QueryRow(context.Background(), `SELECT count(*),COALESCE(sum(quantity),0),COALESCE(sum((properties->>'srd521_gold')::int),0),count(*) FILTER (WHERE equipped) FROM items WHERE campaign_id=$1`, c.campaign).Scan(&records, &units, &gold, &worn))
+	// Spear 1, Dagger 5, the tool and the pack, and the coin record.
+	if records != 5 || units != 1+5+1+1+1 || gold != 11 || worn != 0 {
+		t.Fatalf("records=%d units=%d gold=%d worn=%d", records, units, gold, worn)
+	}
+	var tool int
+	c.must(testPool.QueryRow(context.Background(), `SELECT count(*) FROM items WHERE campaign_id=$1 AND properties->>'srd521_id'='smiths-tools' AND name='Smith''s Tools'`, c.campaign).Scan(&tool))
+	if tool != 1 {
+		t.Fatalf("tool records: %d", tool)
+	}
+
+	// Package B is gold only, and a Monk with no recorded tool is offered B alone.
+	b := newMonkChoiceTable(t, "lute")
+	if got := confirmChoiceOnce(t, b, game.ActionIntent{Kind: srd521.ChooseStartingEquipment, EntryID: "b"}, [2]string{"items", "INSERT"}); got.GoldPieces != 50 || len(got.Items) != 0 {
+		t.Fatalf("package B: %+v", got)
+	}
+	n := newMonkChoiceTable(t, "")
+	if sheet := n.sheet(); len(sheet.CreationChoices) != 1 || sheet.CreationChoices[0].EntryID != "b" {
+		t.Fatalf("no tool: %+v", sheet.CreationChoices)
+	}
+	if preview := n.prepare(game.ActionIntent{Kind: srd521.ChooseStartingEquipment, EntryID: "a"}); preview.Available {
+		t.Fatalf("package A without a tool: %+v", preview)
+	}
+	// A package that names another tool, or both packages, is not offered.
+	for _, entry := range []string{"a:lute", "a+b", "c", ""} {
+		if preview := c.prepare(game.ActionIntent{Kind: srd521.ChooseStartingEquipment, EntryID: entry}); preview.Available {
+			t.Fatalf("%q was offered: %+v", entry, preview)
+		}
+	}
+}

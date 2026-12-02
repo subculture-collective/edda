@@ -67,9 +67,10 @@ func LongRestWait(last *int, now int) string {
 // spending Hit Dice, and emits RestCompleted. Edda models no Exhaustion or
 // reduced maximum HP or ability scores, so there are none to restore.
 func FeatureLongRest(b *Build, sheet *CharacterSheet, entry, actionID string, now int) (*EffectReceipt, error) {
-	resumed, stopped, ok := ParseLongRestEntry(entry)
+	base, choices, parsed := ParseLongRestChoices(entry)
+	resumed, stopped, ok := ParseLongRestEntry(base)
 	last := restingLastLongRest(b)
-	if last == nil || !IsClassFeatureFixture(sheet) || FeatureHitDie(b.Class) == 0 || !ok || actionID == "" || now < 0 {
+	if last == nil || !IsClassFeatureFixture(sheet) || FeatureHitDie(b.Class) == 0 || !parsed || !ok || actionID == "" || now < 0 {
 		return nil, fmt.Errorf("unsupported Long Rest")
 	}
 	if sheet.HP.Value < 1 {
@@ -77,6 +78,11 @@ func FeatureLongRest(b *Build, sheet *CharacterSheet, entry, actionID string, no
 	}
 	if reason := LongRestWait(*last, now); reason != "" {
 		return nil, fmt.Errorf("%s", reason)
+	}
+	// The Wizard changes its spells as the rest finishes, so a refused choice
+	// refuses the whole rest before anything changes.
+	if err := applyLongRestChoices(b, hitDiceLevel(sheet), choices); err != nil {
+		return nil, fmt.Errorf("Long Rest spell change refused: %w", err)
 	}
 	r := &EffectReceipt{RulesVersion: "srd-5.2.1", Kind: LongRest, TimeBefore: now, HPBefore: sheet.HP.Value, HPAfter: sheet.HP.Value, HitDiceBefore: b.HitDice, Resumed: resumed, StoppedAfterHours: stopped, SourceIDs: []string{prefix + "rules-glossary/long-rest"}}
 	if stopped > 0 {
@@ -96,6 +102,15 @@ func FeatureLongRest(b *Build, sheet *CharacterSheet, entry, actionID string, no
 		}
 		r.Recharge = &RechargeEvent{Event: LongRestCompleted, ActionID: actionID, CompletedAt: r.TimeAfter}
 		r.SourceIDs = append(r.SourceIDs, prefix+"character/hit-dice")
+	}
+	if !choices.None() {
+		r.SourceIDs = append(r.SourceIDs, wizardSpellcastingSource)
+		if len(choices.Prepare) > 0 {
+			r.Reason += fmt.Sprintf(" Prepared spells changed to %s.", strings.Join(choices.Prepare, ", "))
+		}
+		if choices.Drop != "" {
+			r.Reason += fmt.Sprintf(" Cantrip %s replaced by %s.", choices.Drop, choices.Add)
+		}
 	}
 	r.HitDiceAfter = b.HitDice
 	recoverOnRest(b, sheet, r)

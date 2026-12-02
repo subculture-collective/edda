@@ -539,6 +539,11 @@ func SpendKind(intent ActionIntent) string {
 			return combat.EncounterForgoAttack
 		}
 	}
+	// Dismissing Dragon Wings or restoring their use takes no action;
+	// manifesting them takes a Bonus Action.
+	if intent.Kind == combat.EncounterDragonWings && intent.EntryID != "" {
+		return combat.EncounterWingsFree
+	}
 	if c, ok := srd521.ParseUnarmedEntry(intent.EntryID); intent.Kind == combat.EncounterUnarmed && ok && (c.Bonus || c.Flurry) {
 		return combat.EncounterBonusUnarmed
 	}

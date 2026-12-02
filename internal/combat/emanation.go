@@ -135,6 +135,22 @@ func (e *Encounter) Halved(actor uuid.UUID) (bool, error) { return e.InsideEmana
 // BaseSpeed is the active actor's unprojected Speed.
 func (e *Encounter) BaseSpeed() int { return actorSpeed(*e.Active()) }
 
+// SetActiveSpeed sets the active actor's Speed, as Dragon Wings' Fly Speed
+// does while they are out, and moves the turn's remaining movement by the
+// change: more Speed gives more movement left, less takes it away down to 0.
+func (e *Encounter) SetActiveSpeed(speed int) {
+	a := e.Active()
+	was, now := 30, 30
+	if a.Speed > 0 {
+		was = a.Speed
+	}
+	if speed > 0 {
+		now = speed
+	}
+	a.Speed = speed
+	e.Budget.Movement = max(0, e.Budget.Movement+now-was)
+}
+
 // MovementLeft is the movement the Speed in force still allows the active
 // actor this turn; it may be zero or negative inside the Emanation.
 func (e *Encounter) MovementLeft() (int, error) {

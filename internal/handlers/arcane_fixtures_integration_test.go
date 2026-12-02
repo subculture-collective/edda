@@ -194,3 +194,195 @@ func TestIntegrationSorcerousRestorationOnAShortRest(t *testing.T) {
 		t.Fatalf("nothing expended: %+v", p)
 	}
 }
+
+func newDragonTable(t *testing.T, level int) *featureTable {
+	t.Helper()
+	f := newSorcererTable(t, level)
+	f.spend(map[string]any{"subclass": srd521.DraconicSorcery})
+	return f
+}
+
+func TestIntegrationDragonWingsManifestDismissAndRestore(t *testing.T) {
+	f := newDragonTable(t, 14)
+	wings := game.ActionIntent{Kind: combat.EncounterDragonWings}
+	dismiss := game.ActionIntent{Kind: combat.EncounterDragonWings, EntryID: srd521.DragonWingsDismissEntry}
+	restore := game.ActionIntent{Kind: combat.EncounterDragonWings, EntryID: srd521.DragonWingsRestoreEntry}
+	if got := f.resources(f.sheet()); got["dragon-wings"] != "1/1" {
+		t.Fatalf("sheet: %v", got)
+	}
+	f.refused(wings, "No supported encounter")
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	before := f.encounter()
+	if before.Budget.Movement != 30 {
+		t.Fatalf("walking movement %d", before.Budget.Movement)
+	}
+
+	// Nothing to dismiss or restore yet; the preview writes nothing.
+	f.refused(dismiss, "no manifested Dragon Wings")
+	f.refused(restore, "not spent")
+	snapshot := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(wings)
+	options := strings.Join(p.Options, " ")
+	if !p.Available || !strings.Contains(options, "60-foot Fly Speed for 1 hour") || len(p.Costs) != 2 || p.Costs[0].ResourceID != "bonus-action" || campaignSnapshot(t, f.campaign) != snapshot {
+		t.Fatalf("preview: %+v", p)
+	}
+	for _, intent := range []game.ActionIntent{{Kind: combat.EncounterDragonWings, Ability: "strength"}, {Kind: combat.EncounterDragonWings, EntryID: "fly"}, {Kind: combat.EncounterDragonWings, SlotLevel: 1}} {
+		if p := f.previewIntent(intent); p.Available {
+			t.Fatalf("%+v was offered", intent)
+		}
+	}
+
+	now := f.clock()
+	request := f.request(p, uuid.Nil)
+	f.rollsBack(request, nil, actionStages...)
+	request, result := f.races(request)
+	receipt := receiptAs[srd521.DragonWingsReceipt](t, result)
+	if receipt.StartedAt != now || receipt.EndsAt != now+3600 || receipt.FlySpeedFeet != 60 {
+		t.Fatalf("receipt: %+v", receipt)
+	}
+	ledger := f.ledger()
+	e := f.encounter()
+	if ledger.DragonWingsSpent != 1 || ledger.DragonWingsUntil == nil || *ledger.DragonWingsUntil != now+3600 || e.Budget.BonusAction || e.Budget.Movement != 60 || e.Active().Speed != 60 {
+		t.Fatalf("saved: %+v %+v speed %d", ledger, e.Budget, e.Active().Speed)
+	}
+	if !strings.Contains(result.Narrative, "60-foot Fly Speed") || f.number(`SELECT (stats->'custom'->>'keep')::int FROM player_characters WHERE id=$1`, f.actor) != 7 {
+		t.Fatalf("narrative: %s", result.Narrative)
+	}
+	sheet := f.sheet()
+	if f.resources(sheet)["dragon-wings"] != "0/1" || !slices.ContainsFunc(sheet.Capabilities, func(c srd521.Capability) bool { return c.ID == "dragon-wings-active" }) {
+		t.Fatalf("sheet: %+v", sheet.Capabilities)
+	}
+	f.replays(request, result)
+
+	// Manifested wings cannot be manifested again, and the Bonus Action is spent.
+	f.refused(wings, "already manifested")
+	// Movement reads the Fly Speed: a 60-foot move is possible, and it persists on the next turn.
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 1)
+	if got := f.encounter(); got.Budget.Movement != 60 || got.Active().Speed != 60 {
+		t.Fatalf("next turn: %+v speed %d", got.Budget, got.Active().Speed)
+	}
+
+	// Dismissing takes no action, ends the Fly Speed and keeps the use spent.
+	snapshot = campaignSnapshot(t, f.campaign)
+	d := f.previewIntent(dismiss)
+	if !d.Available || len(d.Costs) != 0 || campaignSnapshot(t, f.campaign) != snapshot {
+		t.Fatalf("dismiss preview: %+v", d)
+	}
+	dismissRequest := f.request(d, uuid.Nil)
+	f.rollsBack(dismissRequest, nil, actionStages...)
+	dismissRequest, dismissed := f.races(dismissRequest)
+	if got := receiptAs[srd521.DragonWingsReceipt](t, dismissed); got.EndsAt != 0 {
+		t.Fatalf("dismiss receipt: %+v", got)
+	}
+	ledger, e = f.ledger(), f.encounter()
+	if ledger.DragonWingsUntil != nil || ledger.DragonWingsSpent != 1 || !e.Budget.BonusAction || !e.Budget.Action || e.Budget.Movement != 30 || e.Active().Speed != 0 {
+		t.Fatalf("after dismiss: %+v %+v speed %d", ledger, e.Budget, e.Active().Speed)
+	}
+	f.replays(dismissRequest, dismissed)
+	f.refused(dismiss, "no manifested Dragon Wings")
+	f.refused(wings, "No Dragon Wings use remains")
+
+	// Restoring costs 3 Sorcery Points and no action; 2 do not restore.
+	f.spend(map[string]any{"sorcery_points_spent": 12})
+	f.refused(restore, "costs 3 Sorcery Points")
+	f.spend(map[string]any{"sorcery_points_spent": 5})
+	r := f.previewIntent(restore)
+	if !r.Available || len(r.Costs) != 1 || r.Costs[0].ResourceID != "sorcery-points" || r.Costs[0].Amount != 3 {
+		t.Fatalf("restore preview: %+v", r)
+	}
+	restoreRequest := f.request(r, uuid.Nil)
+	f.rollsBack(restoreRequest, nil, actionStages...)
+	restoreRequest, restored := f.races(restoreRequest)
+	if got := receiptAs[srd521.DragonWingsReceipt](t, restored); got.PointsSpent != 3 {
+		t.Fatalf("restore receipt: %+v", got)
+	}
+	ledger, e = f.ledger(), f.encounter()
+	if ledger.DragonWingsSpent != 0 || ledger.SorceryPointsSpent != 8 || !e.Budget.BonusAction || !e.Budget.Action {
+		t.Fatalf("after restore: %+v %+v", ledger, e.Budget)
+	}
+	f.replays(restoreRequest, restored)
+	if got := f.ledger(); got.SorceryPointsSpent != 8 {
+		t.Fatalf("a replay charged again: %+v", got)
+	}
+	// The restored use is not manifested wings: a Bonus Action manifests them.
+	f.refused(restore, "not spent")
+	if p := f.previewIntent(wings); !p.Available {
+		t.Fatalf("manifest after restore: %+v", p)
+	}
+}
+
+func TestIntegrationDragonWingsRefusals(t *testing.T) {
+	for name, f := range map[string]*featureTable{
+		"level 13":    newDragonTable(t, 13),
+		"no subclass": newSorcererTable(t, 14),
+	} {
+		f.act(combat.EncounterStart, "", f.target, 18, 1)
+		f.refused(game.ActionIntent{Kind: combat.EncounterDragonWings}, "Draconic Sorcery Sorcerer of level 14")
+		_ = name
+	}
+	w := newResourceTable(t, "wizard", 14, 10)
+	w.openFoe()
+	w.act(combat.EncounterStart, "", w.target, 18, 1)
+	w.refused(game.ActionIntent{Kind: combat.EncounterDragonWings}, "Draconic Sorcery Sorcerer of level 14")
+
+	// The Bonus Action is spent: no manifestation, but dismissing takes none.
+	f := newDragonTable(t, 14)
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	f.act(combat.EncounterInnateSorcery, "", uuid.Nil)
+	f.refused(game.ActionIntent{Kind: combat.EncounterDragonWings}, "Bonus Action")
+
+	// Wings still manifested when an encounter starts give its Fly Speed.
+	g := newDragonTable(t, 14)
+	g.spend(map[string]any{"dragon_wings_spent": 1, "dragon_wings_until": g.clock() + 600})
+	g.act(combat.EncounterStart, "", g.target, 18, 1)
+	if e := g.encounter(); e.Budget.Movement != 60 || e.Active().Speed != 60 {
+		t.Fatalf("encounter speed: %+v %d", e.Budget, e.Active().Speed)
+	}
+	// Expired wings do not.
+	h := newDragonTable(t, 14)
+	h.spend(map[string]any{"dragon_wings_spent": 1, "dragon_wings_until": h.clock() - 1})
+	h.act(combat.EncounterStart, "", h.target, 18, 1)
+	if e := h.encounter(); e.Budget.Movement != 30 {
+		t.Fatalf("expired wings: %+v", e.Budget)
+	}
+}
+
+func TestIntegrationWizardChangesSpellsAsALongRestFinishes(t *testing.T) {
+	w := newResourceTable(t, "wizard", 1, 10)
+	// The table's book holds three spells and prepares two: swap to the other two.
+	rest := func(entry string) game.ActionIntent { return game.ActionIntent{Kind: srd521.LongRest, EntryID: entry} }
+	swap := srd521.LongRestEntry("", srd521.LongRestChoices{Prepare: []string{"shield", "sleep"}, Drop: "acid-splash", Add: "fire-bolt"})
+	for reason, entry := range map[string]string{
+		"a spell outside the book": srd521.LongRestEntry("", srd521.LongRestChoices{Prepare: []string{"shield", "fireball"}}),
+		"a cantrip off the list":   srd521.LongRestEntry("", srd521.LongRestChoices{Drop: "acid-splash", Add: "phantasmal-force"}),
+		"a stopped rest":           "stopped-after-3+prepare=shield",
+		"a bad spelling":           "+prepare=shield,,sleep",
+	} {
+		if p := w.previewIntent(rest(entry)); p.Available {
+			t.Fatalf("%s was offered: %+v", reason, p)
+		}
+	}
+	before := campaignSnapshot(t, w.campaign)
+	p := w.previewIntent(rest(swap))
+	if !p.Available || campaignSnapshot(t, w.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	if book := w.ledger().Spellbook; !slices.Equal(book.Prepared, []string{"magic-missile", "shield"}) || book.Cantrips[0] != "acid-splash" {
+		t.Fatalf("the preview changed the book: %+v", book)
+	}
+	long := w.restOnce(rest(swap))
+	if long.Recharge == nil || long.Recharge.Event != srd521.LongRestCompleted || !strings.Contains(long.Reason, "Prepared spells changed") {
+		t.Fatalf("long rest: %+v", long)
+	}
+	book := w.ledger().Spellbook
+	if !slices.Equal(book.Prepared, []string{"shield", "sleep"}) || !slices.Contains(book.Cantrips, "fire-bolt") || slices.Contains(book.Cantrips, "acid-splash") || len(book.Cantrips) != 3 {
+		t.Fatalf("book: %+v", book)
+	}
+	if sheet := w.sheet(); sheet.Spellbook == nil || !slices.Equal(sheet.Spellbook.Prepared, []string{"shield", "sleep"}) {
+		t.Fatalf("sheet: %+v", sheet.Spellbook)
+	}
+	// A Short Rest changes nothing about spells, and the plain rest still works.
+	if p := w.previewIntent(game.ActionIntent{Kind: srd521.ShortRest, EntryID: "+prepare=shield"}); p.Available {
+		t.Fatalf("short rest: %+v", p)
+	}
+}

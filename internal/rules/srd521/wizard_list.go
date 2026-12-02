@@ -23,6 +23,7 @@ type WizardSpell struct {
 	Name          string `json:"name"`
 	Level         int    `json:"level"`
 	School        string `json:"school"`
+	CastingTime   string `json:"casting_time"`
 	Ritual        bool   `json:"ritual"`
 	Concentration bool   `json:"concentration"`
 	Material      bool   `json:"material"`

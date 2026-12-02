@@ -102,6 +102,10 @@ type WizardSpellbook struct {
 	// Book (#1791). Neither counts against Prepared.
 	Signature []string `json:"signature,omitempty"`
 	Savant    []string `json:"savant,omitempty"`
+	// Mastery is the level 18 Wizard's Spell Mastery pair: a level 1 and a
+	// level 2 book spell with an Action casting time, always prepared and
+	// outside the Prepared count (#1784).
+	Mastery []string `json:"mastery,omitempty"`
 	// Appearance and Material are the owner's choices for how the book looks
 	// and what it is made of.
 	Appearance string `json:"appearance,omitempty"`
@@ -114,7 +118,7 @@ func (s *WizardSpellbook) clone() *WizardSpellbook {
 	}
 	c := *s
 	c.Cantrips, c.Book, c.Prepared = slices.Clone(s.Cantrips), slices.Clone(s.Book), slices.Clone(s.Prepared)
-	c.Signature, c.Savant = slices.Clone(s.Signature), slices.Clone(s.Savant)
+	c.Signature, c.Savant, c.Mastery = slices.Clone(s.Signature), slices.Clone(s.Savant), slices.Clone(s.Mastery)
 	return &c
 }
 
@@ -156,12 +160,7 @@ func validateWizardSpellbook(level int, subclass string, s *WizardSpellbook) err
 	if len(s.Prepared) > WizardPreparedCount(level) {
 		return invalid("a level %d Wizard prepares at most %d spells", level, WizardPreparedCount(level))
 	}
-	highest := 0
-	for i, n := range FullCasterSlots(level) {
-		if n > 0 {
-			highest = i + 1
-		}
-	}
+	highest := highestSlotLevel(level)
 	prepared := map[string]bool{}
 	for _, id := range s.Prepared {
 		spell, _ := WizardListSpell(id)
@@ -192,12 +191,13 @@ type SheetSpellbook struct {
 	PreparedMax int      `json:"prepared_max"`
 	Signature   []string `json:"signature,omitempty"`
 	Savant      []string `json:"savant,omitempty"`
+	Mastery     []string `json:"mastery,omitempty"`
 	SourceIDs   []string `json:"source_ids"`
 }
 
 func newSheetSpellbook(level int, s *WizardSpellbook) *SheetSpellbook {
 	return &SheetSpellbook{Size: spellbookSize, WeightLb: spellbookPounds, Pages: spellbookPages, Appearance: s.Appearance, Material: s.Material,
-		Cantrips: slices.Clone(s.Cantrips), Book: slices.Clone(s.Book), Prepared: append([]string{}, s.Prepared...), PreparedMax: WizardPreparedCount(level), Signature: slices.Clone(s.Signature), Savant: slices.Clone(s.Savant),
+		Cantrips: slices.Clone(s.Cantrips), Book: slices.Clone(s.Book), Prepared: append([]string{}, s.Prepared...), PreparedMax: WizardPreparedCount(level), Signature: slices.Clone(s.Signature), Savant: slices.Clone(s.Savant), Mastery: slices.Clone(s.Mastery),
 		SourceIDs: []string{wizardSpellcastingSource}}
 }
 
