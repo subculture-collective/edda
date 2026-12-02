@@ -73,7 +73,11 @@ func ApplyFaithAC(ctx context.Context, database statedb.DBTX, campaign, actor uu
 	if err := ApplyWardingBond(ctx, database, campaign, actor, now, sheet); err != nil {
 		return err
 	}
-	return ApplyAuraOfLife(ctx, database, campaign, actor, now, sheet)
+	if err := ApplyAuraOfLife(ctx, database, campaign, actor, now, sheet); err != nil {
+		return err
+	}
+	// Barkskin's floor comes last, over every other bonus.
+	return ApplyRangerSpellEffects(ctx, database, campaign, actor, now, sheet)
 }
 
 func prepareFaithTargets(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, result *StoredAction, lock bool) (*StoredAction, error) {

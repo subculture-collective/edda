@@ -1,0 +1,123 @@
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+// storeRangerEffect saves one cast's Longstrider, Barkskin or Darkvision on a
+// character, in the cast's transaction. Casts of one spell never combine: the
+// stored list keeps each on its own clock and the sheet reads the one that
+// governs.
+func storeRangerEffect(ctx context.Context, tx pgx.Tx, campaignID, recipient uuid.UUID, effect srd521.RangerEffect, now int) error {
+	var stats []byte
+	if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, recipient, campaignID).Scan(&stats); err != nil {
+		return err
+	}
+	stored, err := srd521.DecodeRangerEffects(stats)
+	if err != nil {
+		return ErrActionRefresh
+	}
+	encoded, err := json.Marshal(srd521.AddRangerEffect(stored, effect, now))
+	if err != nil {
+		return err
+	}
+	tag, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{`+srd521.RangerEffectsKey+`}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, encoded, recipient, campaignID)
+	if err == nil && tag.RowsAffected() != 1 {
+		err = ErrActionRefresh
+	}
+	return err
+}
+
+// confirmRanger commits one Ranger spell's effect in the cast's transaction.
+func confirmRanger(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, targets []game.CohortTarget, request PreparedAction, r *srd521.CohortCastReceipt) error {
+	plan := prepared.Cohort
+	spell := plan.Spell
+	result := func(t game.CohortTarget, outcome string) {
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
+	}
+	switch spell.ID {
+	case srd521.LongstriderSpell, srd521.BarkskinSpell, srd521.DarkvisionSpell:
+		for _, t := range targets {
+			effect := srd521.RangerEffect{Spell: spell.ID, CastID: request.ActionID.String(), CasterID: pc.ID.String(), Potency: srd521.RangerEffectPotency(spell.ID), StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.RangerEffectSeconds(spell.ID)}
+			if err := storeRangerEffect(ctx, tx, campaignID, t.ID, effect, r.TimeAfter); err != nil {
+				return err
+			}
+			switch spell.ID {
+			case srd521.LongstriderSpell:
+				result(t, "gains +10 feet of Speed for 1 hour")
+			case srd521.BarkskinSpell:
+				result(t, "has an Armor Class of 17 if it is lower, for 1 hour")
+			default:
+				result(t, "has Darkvision out to 150 feet for 8 hours")
+			}
+		}
+	case srd521.PassWithoutTrace:
+		r.Results = append(r.Results, srd521.CohortResult{Target: "Pass without Trace", Outcome: "a concealing 30-foot Emanation surrounds you for up to 1 hour: you and the creatures you chose have a +10 bonus to Dexterity (Stealth) checks while inside it, and leave no tracks"})
+		for _, t := range targets {
+			if t.ID != pc.ID {
+				result(t, "is covered by it while within 30 feet of you")
+			}
+		}
+	case srd521.HuntersMarkSpell:
+		result(targets[0], fmt.Sprintf("is marked for up to %d hours: each attack roll of yours that hits it deals 1d6 more Force damage", srd521.HuntersMarkSeconds(r.SlotLevel)/3600))
+	case srd521.EnhanceAbilitySpell:
+		for _, t := range targets {
+			result(t, fmt.Sprintf("has Advantage on %s ability checks for up to 1 hour", plan.Choice))
+		}
+	case srd521.StoneskinSpell:
+		if err := consumeMaterial(ctx, tx, campaignID, pc.ID, plan.Material); err != nil {
+			return err
+		}
+		result(targets[0], "has Resistance to Bludgeoning, Piercing and Slashing damage for up to 1 hour. Diamond dust consumed")
+	case srd521.GoodberrySpell:
+		properties, err := json.Marshal(map[string]any{
+			"srd521_id":         srd521.GoodberrySpell,
+			srd521.GoodberryKey: map[string]any{"cast_id": request.ActionID.String(), "caster_id": pc.ID.String(), "created_at": r.TimeAfter, "expires_at": r.TimeAfter + srd521.GoodberrySeconds},
+		})
+		if err != nil {
+			return err
+		}
+		tag, err := tx.Exec(ctx, `INSERT INTO items(campaign_id,player_character_id,name,description,item_type,rarity,properties,quantity) SELECT $1,$2,'Goodberry','A berry made by the Goodberry spell; it lasts 24 hours.','consumable','common',$3::jsonb,1 FROM generate_series(1,$4::int)`, campaignID, pc.ID, properties, srd521.GoodberryCount)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() != srd521.GoodberryCount {
+			return ErrActionRefresh
+		}
+		result(targets[0], fmt.Sprintf("creates %d berries you carry; each lasts 24 hours uneaten", srd521.GoodberryCount))
+	case srd521.FindTrapsSpell:
+		for _, trap := range plan.Traps {
+			r.Results = append(r.Results, srd521.CohortResult{Target: "A trap", Outcome: "is present within 120 feet: " + trap.Danger})
+		}
+		if len(plan.Traps) == 0 {
+			r.Results = append(r.Results, srd521.CohortResult{Target: "Traps", Outcome: "none is sensed within 120 feet in your line of sight; this does not establish that none is present"})
+		}
+	default:
+		return ErrActionRefresh
+	}
+	return nil
+}
+
+// huntersMarkDamage rolls the extra Force damage of the caster's live Hunter's
+// Mark for an attack roll that hit target, and deals it to the creature as its
+// own damage instance. It returns nil for a miss, an unmarked target or no mark.
+func huntersMarkDamage(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, sheet *srd521.CharacterSheet, target uuid.UUID, now int, outcome string, encounter *combat.Encounter, dice srd521.Dice) (*srd521.ExtraDamage, int, int, error) {
+	if !srd521.HuntersMarkMarks(sheet.Concentration, target.String(), now) {
+		return nil, 0, 0, nil
+	}
+	extra, err := srd521.RollHuntersMark(outcome, dice)
+	if err != nil || extra == nil {
+		return nil, 0, 0, err
+	}
+	hp, taken, _, err := damageCreature(ctx, tx, campaignID, target, srd521.DamagePart{Type: "force", Amount: extra.Damage}, encounter)
+	return extra, hp, taken, err
+}

@@ -1,6 +1,6 @@
 # Isolated spell cohort fixture
 
-Part of the Paladin, Cleric and Druid spell trackers (#2156, #2159, #2157). One explicitly
+Part of the Paladin, Cleric, Druid and Ranger spell trackers (#2156, #2159, #2157, #2155). One explicitly
 entitled test Cleric casts these spells: Sacred Flame, Spare the Dying, Aid,
 Mass Healing Word, Detect Magic, Detect Evil and Good, Detect Poison and
 Disease, Gentle Repose, Locate Object, Magic Weapon, Warding Bond, Guidance,
@@ -10,7 +10,9 @@ spells: Acid Splash, Blight, Blur, Burning Hands, Cone of Cold, Fire Bolt,
 Fireball, Fog Cloud, Freedom of Movement, Hold Person, Ice Storm, Insect Plague,
 Lesser Restoration, Lightning Bolt, Misty Step, Ray of Frost, Ray of Sickness,
 Shocking Grasp, Sleep, Sleet Storm, Stinking Cloud and Web. It is a
-test fixture: it grants no production class, level or spell eligibility. The
+test fixture: it grants no production class, level or spell eligibility. An
+entitled test Ranger casts the [Ranger spells](#ranger-spells) below and any cohort
+spell on the Ranger list. The
 older level 1 [Cure Wounds fixture](spell-actions.md) is unchanged. The
 entitled class feature Sorcerer and Wizard cast the same spells through this
 path; see [Wizard and Sorcerer fixtures](wizard-and-sorcerer.md#casting-1179-1777-1785-1788).
@@ -80,7 +82,9 @@ cast:
 In the two-actor encounter only Sacred Flame (against the other creature),
 Mass Healing Word (self), Cure Wounds (self, or the other creature within 5
 feet of the encounter's current distance) and the Circle spells below can be
-cast. Effects cast earlier still apply there.
+cast. Effects cast earlier still apply there. The Ranger's Poison Spray, Hunter's Mark,
+Entangle, Spike Growth and Animal Friendship can be cast in an encounter; its other
+spells are outside encounters only.
 
 ## Trusted facts
 
@@ -280,6 +284,44 @@ only. Blight, Sleep and the attack cantrips target creatures only. A
 creature's movement into an area is a ruling change, not a step: Edda has no
 coordinates. An attack on an unseen creature is not offered.
 
+## Ranger spells
+
+`stats.srd521.casting.spell_cohort` with `profile` `ranger-spell-cohort-isolated-v1`
+on a `ranger` build is the isolated Ranger caster. It is separate from the
+[class feature Ranger](ranger.md). Its total level is its Ranger level (1 to 20).
+It uses Wisdom, the Ranger's half-caster slots (`srd521.RangerSlots`), a d10 Hit
+Die with a fixed 6 per later level, and Strength and Dexterity saves. Every
+entitled spell must be on the printed Ranger list (`RangerSpellAccess`). The Druid
+cantrip Poison Spray also needs `druidic_warrior: true`, which is allowed from
+level 2. So the Ranger casts Cure Wounds, Aid, Fog Cloud and the other cohort
+spells that are on its list through the code above, with its own Wisdom and
+slots. Entries use the same preview and confirmation path and the four shared
+cast adapters.
+
+| Spell | Resolves as |
+|---|---|
+| Longstrider | Touch one creature for each slot level (yourself and your own characters), +10 feet of Speed for 1 hour, no concentration. Saved as `srd521_ranger_effects` on each recipient; the sheet's Speed reads the one cast that governs. Casts don't stack, and an older live one applies again on its own clock when a newer one ends. |
+| Barkskin | A Bonus Action, one willing creature: Armor Class 17 when lower, for 1 hour. Applied last on the sheet, so it never lowers a higher Armor Class. |
+| Darkvision | One willing creature: Darkvision 150 feet for 8 hours, listed in the sheet's `senses`. It replaces a shorter range. |
+| Enhance Ability | Concentration up to 1 hour; `enhance-ability:<ability>` (not Constitution). Advantage on that ability's ability checks for each target (one more target per slot level above 2). Saves and attacks are unchanged. **Limit:** one ability applies to every target of a cast; the source lets each target have its own. |
+| Stoneskin | Concentration up to 1 hour, one willing creature, consumes diamond dust recorded at 100+ GP. Resistance to Bludgeoning, Piercing and Slashing, magical sources included, read live from the caster's concentration in the sheet and in the damage path. |
+| Goodberry | Ten separate `srd521_goodberry` items you carry, each lasting 24 hours uneaten from creation. Handing one over doesn't restart it. Eating one is not played (#1060). |
+| Find Traps | Learn that a trap is present and the general nature of its danger, never its place. Reads `srd521_trap` rulings (`trap-v1`: `actor_ids`, `location_id`, `distance_feet`, `line_of_sight`, `kind`, `danger`) within 120 feet in line of sight; a `natural` weakness is not a trap. A preview discloses nothing. |
+| Poison Spray | An attack cantrip like Fire Bolt: ranged spell attack within 30 feet, 1d12 Poison, more dice at total levels 5, 11 and 17. |
+| Entangle | Encounter only. A ruled 20-foot square within 90 feet, concentration up to 1 minute, Difficult Terrain. Each creature in it when you cast, other than you, makes a Strength save (its `strength_save_modifier` in `srd521_spell_defense` must be ruled) or has a source-bound Restrained instance until the spell ends. The Escape action is a Strength (Athletics) check against your spell save DC, as for Web. A creature entering later is not restrained. |
+| Spike Growth | A ruled 20-foot-radius Sphere within 150 feet, concentration up to 10 minutes, Difficult Terrain in an encounter. **Not played:** the damage for moving through it and the Search to notice the camouflaged ground (#1084). |
+| Alarm | A 1-minute casting or a Ritual (`alarm:audible`, `alarm:mental`, `alarm:ritual-audible`, `alarm:ritual-mental`; the Ritual takes 10 minutes longer and no slot). The ruled cube is up to 20 feet (`size_feet` 1 to 20) within 30 feet; the creatures it names are designated not to set it off. The ward lasts 8 hours and is saved in the caster's entitlement (`alarms`). `AlarmWard.Trigger` says what a creature touching or entering sets off; **nothing calls it yet**, because Edda has no map to move a creature into the area. |
+| Hunter's Mark | A Bonus Action, one visible creature within 90 feet, concentration 1 hour (8 hours with a level 3 or 4 slot, 24 with level 5 or more). Every attack roll that hits it adds 1d6 Force, two dice on a Critical Hit, as a separate damage instance: Unarmed Strike and the spell attack cantrips. Not once per turn. **Not played:** the Advantage to find the creature and moving the mark (#1063). |
+| Animal Friendship | Encounter only. One Beast (one more per slot level above 1) makes a Wisdom save or has a source-bound Charmed instance from you. Damage to it ends it. A creature must state `beast` in its defense ruling; one that doesn't is not offered, and `beast: false` is offered like any other, spends the slot and reads as a successful save. The charm ends with the encounter. |
+| Pass without Trace | Concentration up to 1 hour. You and the creatures you chose have +10 on Dexterity (Stealth) while inside a 30-foot Emanation. Membership is read live from each character's `srd521_spell_target` ruling (30 feet, not behind Total Cover). No Hide or Invisible condition; no other check changes. |
+
+Skipped: Animal Messenger (needs a free-text message and a visited destination), Ensnaring Strike
+and Shillelagh (the fixture has no weapon), Gust of Wind, Jump and Silence.
+
+New trusted facts: `srd521_trap` (above), an optional `beast` and
+`strength_save_modifier` in `srd521_spell_defense`, and the Alarm ruling in the
+caster's `srd521_spell_areas.alarm` (same fields as the other areas).
+
 ## Clients and tests
 
 The web action panel offers a spell option, slot level and targets. The TUI
@@ -290,4 +332,5 @@ Tests: `spell_cohort_test.go`, `life_spells_test.go`, `area_spells_test.go`,
 `area_spells_wave2_test.go`, `combat/spell_effects_test.go`,
 `combat/spell_zones_test.go`, `circle_wave2_integration_test.go`, `spell_cohort_integration_test.go`,
 `spell_life_integration_test.go`, `circle_spells_integration_test.go`,
+`ranger_spells_test.go`, `ranger_cohort_test.go`, `ranger_spells_integration_test.go`,
 `tui/spell_test.go` and `frontend/tests/browser/spell-cohort.spec.ts`.

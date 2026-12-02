@@ -55,6 +55,11 @@ const (
 	RayOfSicknessSource = prefix + "spells/ray-of-sickness"
 	WebSource           = prefix + "spells/web"
 	StinkingCloudSource = prefix + "spells/stinking-cloud"
+	// EntangleSource is the trusted source of Entangle's Restrained instances.
+	EntangleSource = prefix + "spells/entangle"
+	// AnimalFriendshipSource is the trusted source of Animal Friendship's
+	// Charmed instances.
+	AnimalFriendshipSource = prefix + "spells/animal-friendship"
 
 	// Webs: the anchoring a trusted ruling states.
 	WebAnchored   = "anchored"
@@ -72,6 +77,11 @@ const (
 
 var circleSpells = []CohortSpell{
 	{ID: AcidSplashSpell, Label: "Acid Splash", Casting: CastingAction, RangeFeet: 60, Somatic: true},
+	{ID: PoisonSpraySpell, Label: "Poison Spray", Casting: CastingAction, RangeFeet: 30, Somatic: true},
+	{ID: AnimalFriendshipSpell, Label: "Animal Friendship", Level: 1, Casting: CastingAction, RangeFeet: 30, Somatic: true, MaterialText: "a morsel of food"},
+	{ID: AlarmSpell, Label: "Alarm", Level: 1, Casting: CastingMinute, Ritual: true, RangeFeet: 30, Somatic: true, MaterialText: "a bell and silver wire"},
+	{ID: EntangleSpell, Label: "Entangle", Level: 1, Casting: CastingAction, Concentration: 60, RangeFeet: 90, Somatic: true},
+	{ID: SpikeGrowthSpell, Label: "Spike Growth", Level: 2, Casting: CastingAction, Concentration: 600, RangeFeet: 150, Somatic: true, MaterialText: "seven thorns"},
 	{ID: FireBoltSpell, Label: "Fire Bolt", Casting: CastingAction, RangeFeet: 120, Somatic: true},
 	{ID: RayOfFrostSpell, Label: "Ray of Frost", Casting: CastingAction, RangeFeet: 60, Somatic: true},
 	{ID: ShockingGraspSpell, Label: "Shocking Grasp", Casting: CastingAction, RangeFeet: 5, Somatic: true},
@@ -122,6 +132,8 @@ type AreaSpell struct {
 	HalfOnSave bool
 	// Ignites marks flammable objects in the area catching fire.
 	Ignites bool
+	// UpTo marks an area no larger than SizeFeet: the ruling states its size.
+	UpTo bool
 }
 
 var areaSpells = map[string]AreaSpell{
@@ -139,6 +151,9 @@ var areaSpells = map[string]AreaSpell{
 	SleepSpell:         {Shape: "sphere", SizeFeet: 5, Ability: "wisdom"},
 	StinkingCloudSpell: {Shape: "sphere", SizeFeet: 20, Ability: "constitution"},
 	WebSpell:           {Shape: "cube", SizeFeet: 20, Ability: "dexterity"},
+	EntangleSpell:      {Shape: "square", SizeFeet: 20, Ability: "strength"},
+	SpikeGrowthSpell:   {Shape: "sphere", SizeFeet: 20},
+	AlarmSpell:         {Shape: "cube", SizeFeet: 20, UpTo: true},
 }
 
 // AreaSpellByID returns an area spell's contract.
@@ -189,6 +204,10 @@ var zoneRules = map[string]ZoneRule{
 	FogCloudSpell:      {Obscurement: ObscurementHeavy},
 	StinkingCloudSpell: {Obscurement: ObscurementHeavy, Triggers: []string{ZoneTurnStart}},
 	WebSpell:           {Obscurement: ObscurementLight, Difficult: true, Triggers: []string{ZoneEnters, ZoneTurnStart}},
+	// Entangle restrains only the creatures in the area when it is cast, and
+	// Spike Growth only changes the ground: neither saves again.
+	EntangleSpell:    {Difficult: true},
+	SpikeGrowthSpell: {Difficult: true},
 }
 
 // ZoneRuleFor returns a zone spell's rule.
@@ -304,6 +323,7 @@ var attackSpells = map[string]AttackSpell{
 	RayOfFrostSpell:    {Sides: 8, Type: "cold", Ranged: true},
 	ShockingGraspSpell: {Sides: 8, Type: "lightning", Ranged: false},
 	RayOfSicknessSpell: {Sides: 8, Type: "poison", Ranged: true, Dice: 2},
+	PoisonSpraySpell:   {Sides: 12, Type: "poison", Ranged: true},
 }
 
 // AttackSpellByID returns an attack cantrip's contract.
@@ -326,7 +346,7 @@ func ResolveSlotSpellAttack(sheet *CharacterSheet, spell CohortSpell, level, slo
 	if !ok || !IsSpellCohortFixture(sheet) || sheet.Spellcasting == nil || armorClass < 1 || dice == nil || (spell.Level == 0) != (slot == 0) || (slot != 0 && (slot < spell.Level || slot > 9)) {
 		return nil, fmt.Errorf("unsupported spell attack")
 	}
-	modifier := derived(term("Wisdom", sheet.Spellcasting.Modifier.Value, "character/ability-modifiers"), term("Spell attack proficiency", sheet.Proficiency.Value, "cleric/spellcasting"))
+	modifier := derived(term("Wisdom", sheet.Spellcasting.Modifier.Value, "character/ability-modifiers"), term("Spell attack proficiency", sheet.Proficiency.Value, CohortClass(sheet)+"/spellcasting"))
 	attack, err := resolveAttackRoll(sheet.RulesVersion, spell.Label, modifier, 0, 0, cantrip.Type, armorClass, facts, dice)
 	if err != nil {
 		return nil, err
@@ -439,4 +459,13 @@ func MagicalSource(source string) bool { return strings.HasPrefix(source, prefix
 // under Freedom of Movement.
 func FreedomBlocks(condition string) bool {
 	return condition == ConditionParalyzed || condition == ConditionRestrained
+}
+
+// AllowsSize reports a ruled size the spell takes: exactly the size its slot
+// gives, or for an UpTo area any size from 1 foot to it.
+func (a AreaSpell) AllowsSize(size, spellLevel, slot int) bool {
+	if a.UpTo {
+		return size >= 1 && size <= a.SizeAt(spellLevel, slot)
+	}
+	return size == a.SizeAt(spellLevel, slot)
 }

@@ -1183,7 +1183,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		fixtureResolution, err = srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: "strength", Skill: "athletics", Guidance: guidance}, srd521.Difficulty{Value: game.EasyAthleticsDC, PlayerKnown: true, OutcomeKnown: true}, dice)
+		enhanced, err := game.EnhanceAbilityCastID(ctx, tx, campaignID, pc.ID, "strength", prepared.Clock)
+		if err != nil {
+			return nil, err
+		}
+		fixtureResolution, err = srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: "strength", Skill: "athletics", Guidance: guidance, Enhanced: enhanced}, srd521.Difficulty{Value: game.EasyAthleticsDC, PlayerKnown: true, OutcomeKnown: true}, dice)
 		if err != nil {
 			return nil, err
 		}
@@ -1202,7 +1206,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: "wisdom", Skill: "perception", Guidance: guidance, Disadvantage: prepared.Sight.Circumstance == combat.SightDisadvantage}, srd521.Difficulty{}, dice)
+		enhanced, err := game.EnhanceAbilityCastID(ctx, tx, campaignID, pc.ID, "wisdom", prepared.Clock)
+		if err != nil {
+			return nil, err
+		}
+		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: "wisdom", Skill: "perception", Guidance: guidance, Enhanced: enhanced, Disadvantage: prepared.Sight.Circumstance == combat.SightDisadvantage}, srd521.Difficulty{}, dice)
 		if err != nil {
 			return nil, err
 		}
@@ -1227,7 +1235,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: preview.Intent.Kind, Ability: preview.Intent.Ability, Skill: preview.Intent.Skill, Bless: bless, Guidance: guidance, Conditions: &conditions}, srd521.Difficulty{}, dice)
+		enhanced, err := game.EnhanceAbilityCastID(ctx, tx, campaignID, pc.ID, preview.Intent.Ability, prepared.Clock)
+		if err != nil {
+			return nil, err
+		}
+		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: preview.Intent.Kind, Ability: preview.Intent.Ability, Skill: preview.Intent.Skill, Bless: bless, Guidance: guidance, Enhanced: enhanced, Conditions: &conditions}, srd521.Difficulty{}, dice)
 		if err != nil {
 			return nil, err
 		}

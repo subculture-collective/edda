@@ -122,6 +122,8 @@ type CohortPlan struct {
 	// destination.
 	Area     *CohortArea
 	Teleport *Teleport
+	// Traps are the traps Find Traps senses, disclosed only on confirmation.
+	Traps []TrapFinding
 }
 
 // CohortMaterial is one owned item recorded as a costly component.
@@ -586,7 +588,7 @@ const cohortUnavailableEncounter = "This spell is available outside encounters o
 // a Fog Cloud can always be chosen.
 var cohortEncounterSpells = []string{srd521.SacredFlameSpell, srd521.MassHealingWord, srd521.CureWoundsSpell,
 	srd521.FogCloudSpell, srd521.HoldPersonSpell, srd521.FreedomOfMovementSpell, srd521.RayOfSicknessSpell, srd521.WebSpell, srd521.StinkingCloudSpell,
-	srd521.AcidSplashSpell, srd521.BlightSpell, srd521.BlurSpell, srd521.BurningHandsSpell, srd521.ConeOfColdSpell, srd521.FireBoltSpell,
+	srd521.AcidSplashSpell, srd521.AnimalFriendshipSpell, srd521.HuntersMarkSpell, srd521.PoisonSpraySpell, srd521.EntangleSpell, srd521.SpikeGrowthSpell, srd521.BlightSpell, srd521.BlurSpell, srd521.BurningHandsSpell, srd521.ConeOfColdSpell, srd521.FireBoltSpell,
 	srd521.FireballSpell, srd521.IceStormSpell, srd521.InsectPlagueSpell, srd521.LesserRestoration, srd521.LightningBoltSpell,
 	srd521.MistyStepSpell, srd521.RayOfFrostSpell, srd521.ShockingGraspSpell, srd521.SleepSpell, srd521.SleetStormSpell}
 
@@ -614,6 +616,9 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 			return circleExcluded(plan, encounter, pc, t, other)
 		}
 		switch plan.Spell.ID {
+		case srd521.HuntersMarkSpell:
+			s := encounter.Space
+			return !other || s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover == "total" || encounter.Unseen(t.ID) || *s.DistanceFeet > srd521.CohortRange(plan.Spell, 0)
 		case srd521.MassHealingWord:
 			return t.ID != pc.ID
 		case srd521.CureWoundsSpell:
@@ -754,6 +759,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	// blocked names a missing prerequisite other than a target.
 	blocked := ""
 	switch {
+	case srd521.IsRangerSpell(spell.ID):
+		blocked, err = prepareRanger(ctx, database, campaign, pc, plan, intent.SlotLevel, rangeFeet, lock)
 	case srd521.IsCircleSpell(spell.ID):
 		blocked, err = prepareCircle(ctx, database, campaign, pc, plan, casting, intent.SlotLevel, rangeFeet, now, lock)
 	case choice == srd521.CohortEnd:
@@ -996,7 +1003,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if spell.ID == srd521.WardingBondSpell {
 		worn = []bool{blocked == ""}
 	}
-	encoded, err := json.Marshal([]any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.Teleport, now})
+	encoded, err := json.Marshal([]any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.Teleport, plan.Traps, now})
 	if err != nil {
 		return nil, err
 	}
@@ -1022,7 +1029,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	preview.Costs = []ActionCost{{ResourceID: action, Amount: 1}}
 	switch {
-	case choice == srd521.CohortRitual:
+	case srd521.IsRitualChoice(choice):
 		preview.Costs = []ActionCost{}
 		preview.Options = append(preview.Options, "Ritual: no spell slot; casting takes its normal time plus 10 minutes, a Magic action on each turn while concentrating, confirmed uninterrupted, and ends current concentration.")
 	case spell.Casting == srd521.CastingMinute:
@@ -1033,7 +1040,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	slotMissing := ""
 	switch {
-	case spell.Level == 0 || choice == srd521.CohortRitual:
+	case spell.Level == 0 || srd521.IsRitualChoice(choice):
 		if intent.SlotLevel != 0 {
 			slotMissing = "This casting spends no slot."
 		}
@@ -1054,7 +1061,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	switch spell.ID {
 	case srd521.RevivifySpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RevivifyDiamondID, Amount: 1})
-	case srd521.GreaterRestoration:
+	case srd521.GreaterRestoration, srd521.StoneskinSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RestorationDustID, Amount: 1})
 	}
 	switch {

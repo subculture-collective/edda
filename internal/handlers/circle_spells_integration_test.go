@@ -32,13 +32,15 @@ type circleEnv struct {
 	bram     uuid.UUID
 	dice     *cohortDice
 	known    []uuid.UUID
+	// slots is the caster's full slot array, written by refill.
+	slots string
 }
 
 func newCircleEnv(t *testing.T, name string) *circleEnv {
 	t.Helper()
 	ctx := context.Background()
 	q := statedb.New(testPool)
-	e := &circleEnv{t: t, dice: &cohortDice{face: 3}}
+	e := &circleEnv{t: t, dice: &cohortDice{face: 3}, slots: "[4,3,3,3,2,1,0,0,0]"}
 	c, err := q.CreateCampaign(ctx, statedb.CreateCampaignParams{Name: name, RulesVersion: "srd-5.2.1", Status: "active", CreatedBy: dbutil.ToPgtype(testUserID)})
 	e.must(err)
 	e.campaign = dbutil.FromPgtype(c.ID)
@@ -145,7 +147,7 @@ func (e *circleEnv) area(spell string, o areaOptions) {
 }
 
 func (e *circleEnv) refill() {
-	e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,casting,spell_cohort,slots}','[4,3,3,3,2,1,0,0,0]') WHERE id=$1`, e.mira)
+	e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,casting,spell_cohort,slots}',$2::jsonb) WHERE id=$1`, e.mira, e.slots)
 }
 
 func (e *circleEnv) engine() *engine.Engine {

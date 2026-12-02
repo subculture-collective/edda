@@ -351,6 +351,13 @@ func (e *Encounter) WakeOnDamage(id uuid.UUID) bool {
 	return ended
 }
 
+// EndFriendshipOnDamage ends Animal Friendship on a creature that took damage.
+// The encounter holds only the caster and the foe, so any damage to the foe is
+// the caster's or an ally's.
+func (e *Encounter) EndFriendshipOnDamage(id uuid.UUID) bool {
+	return e != nil && e.EndSourceFor(id, srd521.AnimalFriendshipSource)
+}
+
 // Teleport moves the player to a space whose distance from the other actor is
 // feet, without provoking anything, and ends grapples that no longer reach.
 func (e *Encounter) Teleport(feet int) error {
@@ -427,7 +434,7 @@ func (e *Encounter) StopIfPinned() {
 // it before it hands the player's conditions back, so none outlives the turn
 // order that would end it.
 func (e *Encounter) EndSpellConditions() {
-	for _, source := range []string{srd521.WebSource, srd521.StinkingCloudSource, srd521.RayOfSicknessSource, srd521.HoldPersonSource} {
+	for _, source := range []string{srd521.WebSource, srd521.EntangleSource, srd521.AnimalFriendshipSource, srd521.StinkingCloudSource, srd521.RayOfSicknessSource, srd521.HoldPersonSource} {
 		e.EndSource(source)
 	}
 	e.Hold = nil

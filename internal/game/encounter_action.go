@@ -774,8 +774,8 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		if err := turn.Spend(pc.ID, combat.EncounterEscape); err != nil {
 			return unavailable(err.Error())
 		}
-		if held := encounter.Escapable(); held != nil && held.Source == srd521.WebSource && intent.Skill != "athletics" {
-			return unavailable("Webs are escaped with a Strength (Athletics) check.")
+		if held := encounter.Escapable(); held != nil && srd521.EscapableSpellSource(held.Source) && intent.Skill != "athletics" {
+			return unavailable("Webs and grasping plants are escaped with a Strength (Athletics) check.")
 		}
 		p.Targets = []ActionTarget{}
 		p.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}

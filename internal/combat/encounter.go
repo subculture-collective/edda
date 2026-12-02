@@ -848,7 +848,7 @@ func (e *Encounter) Escapable() *srd521.ConditionInstance { return e.escapable()
 
 func (e *Encounter) escapable() *srd521.ConditionInstance {
 	for _, i := range e.Active().Instances {
-		if i.Condition == srd521.ConditionGrappled || (i.Condition == srd521.ConditionRestrained && i.Source == srd521.WebSource) {
+		if i.Condition == srd521.ConditionGrappled || (i.Condition == srd521.ConditionRestrained && srd521.EscapableSpellSource(i.Source)) {
 			return &i
 		}
 	}

@@ -36,6 +36,9 @@ type AttackReceipt struct {
 	SneakAttack *ExtraDamage `json:"sneak_attack,omitempty"`
 	// UncannyDodge records the Rogue's Reaction that halved this hit.
 	UncannyDodge *HalvedDamage `json:"uncanny_dodge,omitempty"`
+	// HuntersMark is the extra Force damage of a hit on the marked creature. It
+	// is a separate damage instance and is not included in Damage.
+	HuntersMark *ExtraDamage `json:"hunters_mark,omitempty"`
 
 	// Advantage and Disadvantage list the durable facts that granted each.
 	// When only one applies, D20s holds both rolled dice and Die the kept one

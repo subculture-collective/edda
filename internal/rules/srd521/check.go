@@ -26,6 +26,10 @@ type Check struct {
 	// Guidance names the live Guidance cast on the roller for the chosen
 	// skill. Its d4 applies to ability checks only.
 	Guidance string
+	// Enhanced names the live Enhance Ability cast on the roller for this
+	// check's ability. It gives an ability check Advantage, never a save or an
+	// attack.
+	Enhanced string
 	// Conditions is the roller's server-known condition state. Features that
 	// depend on it, such as Danger Sense, need it: nil means unknown.
 	Conditions *Conditions
@@ -181,6 +185,11 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 		check.Advantage = true
 		receipt.AdvantageFrom = []string{DangerSenseAdvantage}
 		receipt.SourceIDs = append(receipt.SourceIDs, dangerSenseSource)
+	}
+	if check.Kind == AbilityCheck && check.Enhanced != "" {
+		check.Advantage = true
+		receipt.AdvantageFrom = append(receipt.AdvantageFrom, EnhanceAdvantage)
+		receipt.SourceIDs = append(receipt.SourceIDs, EnhanceSource)
 	}
 	if RageCheckApplies(sheet, check) {
 		check.Advantage = true

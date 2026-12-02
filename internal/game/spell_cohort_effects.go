@@ -190,6 +190,23 @@ func applyCohortNote(ctx context.Context, database statedb.DBTX, campaign, actor
 			seen = append(seen, cast)
 			preview.Options = append(preview.Options, "Guidance: add 1d4 to this ability check.")
 		}
+		ability := preview.Intent.Ability
+		if skill == "athletics" && preview.Intent.EntryID == EasyAthleticsEntry {
+			ability = "strength"
+		}
+		if _, sight := SightPerceptionTarget(preview.Intent.EntryID); sight {
+			ability = "wisdom"
+		}
+		if preview.Intent.Kind == srd521.AbilityCheck {
+			enhanced, err := EnhanceAbilityCastID(ctx, database, campaign, actor, ability, now)
+			if err != nil {
+				return err
+			}
+			if enhanced != "" {
+				seen = append(seen, enhanced)
+				preview.Options = append(preview.Options, "Enhance Ability: Advantage on this ability check.")
+			}
+		}
 	}
 	switch preview.Intent.Kind {
 	case srd521.SavingThrow, srd521.SaveDamageResolve, srd521.DeathSave, srd521.CounterspellReact, srd521.MartialAttack, combat.EncounterReact, combat.EncounterEndTurn:

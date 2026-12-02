@@ -52,3 +52,23 @@ func recipientSpace(raw []byte, profile string, caster uuid.UUID, location *uuid
 	space.Revision = fmt.Sprintf("%x", sha256.Sum256(raw))
 	return space, true
 }
+
+// exactFieldsWith reports a JSON object with every required field, any of the
+// optional ones and nothing else.
+func exactFieldsWith(raw []byte, required []string, optional ...string) bool {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(raw, &fields) != nil {
+		return false
+	}
+	for _, name := range required {
+		if _, ok := fields[name]; !ok {
+			return false
+		}
+	}
+	for name, value := range fields {
+		if (!slices.Contains(required, name) && !slices.Contains(optional, name)) || bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
+			return false
+		}
+	}
+	return true
+}
