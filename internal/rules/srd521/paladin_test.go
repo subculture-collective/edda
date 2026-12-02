@@ -764,10 +764,17 @@ func TestPaladinStartingEquipmentPackages(t *testing.T) {
 	if _, err := ResolveCreationChoice(sheet, "paladin", 1, ChooseStartingEquipment, "ab"); err == nil {
 		t.Error("resolved a mixed bundle")
 	}
-	// The fixture offers it at level 1 only, and a Paladin has no subclass choice here.
+	// The equipment is offered at level 1 only. Level 3 offers the one oath (#866).
 	level3, err := projectCreation(creationBuild("paladin"), creationFixtureVitals("paladin", 3))
-	if err == nil {
-		t.Errorf("level 3 projected: %+v", level3.CreationChoices)
+	if err != nil || len(level3.CreationChoices) != 1 || level3.CreationChoices[0].Kind != ChooseSubclass || level3.CreationChoices[0].EntryID != OathOfDevotion {
+		t.Fatalf("level 3: %v %+v", err, level3)
+	}
+	chosen, err := ResolveCreationChoice(level3, "paladin", 3, ChooseSubclass, OathOfDevotion)
+	if err != nil || len(chosen.GrantIDs) != 2 || !strings.Contains(chosen.Reason, "Sacred Weapon") {
+		t.Fatalf("%v %+v", err, chosen)
+	}
+	if _, err := ResolveCreationChoice(level3, "paladin", 3, ChooseSubclass, "oath-of-vengeance"); err == nil {
+		t.Error("took an oath that is not Devotion")
 	}
 }
 

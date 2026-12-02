@@ -119,6 +119,10 @@ type EncounterActor struct {
 	// Incapacitated its Frightened instances have no effect and none can be
 	// applied. The instances are not deleted.
 	Courage bool `json:"courage,omitempty"`
+	// Devotion says the player is an Oath of Devotion Paladin of level 7 or
+	// more, from its sheet at the encounter start: while it is not Incapacitated
+	// its Charmed instances have no effect and none can be applied (#879).
+	Devotion bool `json:"devotion,omitempty"`
 	// PoisonImmune says the player is a Circle of the Land Druid of level 10
 	// or more with Nature's Ward, from its sheet at the encounter start: the
 	// Poisoned condition can't be applied to it.
@@ -900,7 +904,10 @@ func (a EncounterActor) effectiveConditions() srd521.Conditions {
 		conditions.Instances = append(slices.Clone(conditions.Instances), srd521.SpellInvisibleInstance(a.SpellInvisible))
 	}
 	if a.Courage && !conditions.IsIncapacitated() {
-		return srd521.SuppressFrightened(conditions)
+		conditions = srd521.SuppressFrightened(conditions)
+	}
+	if a.Devotion && !conditions.IsIncapacitated() {
+		conditions = srd521.SuppressCharmed(conditions)
 	}
 	return conditions
 }

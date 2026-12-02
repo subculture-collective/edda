@@ -195,6 +195,12 @@ func ApplyConditionInstance(ctx context.Context, tx pgx.Tx, campaignID, creature
 	if player && instance.Condition == srd521.ConditionFrightened && actor != nil && actor.Courage && !before.IsIncapacitated() {
 		immunities = append(immunities, srd521.ConditionFrightened)
 	}
+	// Aura of Devotion: an Oath of Devotion Paladin of level 7 or more that is
+	// not Incapacitated is immune to Charmed. The instance already held stays
+	// (suppressed).
+	if player && instance.Condition == srd521.ConditionCharmed && actor != nil && actor.Devotion && !before.IsIncapacitated() {
+		immunities = append(immunities, srd521.ConditionCharmed)
+	}
 	// Nature's Ward: a Circle of the Land Druid of level 10 or more is immune
 	// to Poisoned.
 	if player && instance.Condition == srd521.ConditionPoisoned && actor != nil && actor.PoisonImmune {

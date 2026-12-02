@@ -25,6 +25,9 @@ const (
 	FeatureAuraOfCourage    = "aura-of-courage"
 	FeatureRestoringTouch   = "restoring-touch"
 	FeatureAuraExpansion    = "aura-expansion"
+	// FeatureAuraOfDevotion is the Oath of Devotion's level 7 feature: you and
+	// allies in your Aura of Protection are immune to Charmed (#879).
+	FeatureAuraOfDevotion = "aura-of-devotion"
 	// FeaturePaladinSpellcasting is the Spellcasting capability row.
 	FeaturePaladinSpellcasting = "paladin-spellcasting"
 
@@ -34,9 +37,12 @@ const (
 	PaladinExtraAttackLevel = 5
 	AuraOfProtectionLevel   = 6
 	AuraOfCourageLevel      = 10
-	RadiantStrikesLevel     = 11
-	RestoringTouchLevel     = 14
-	AuraExpansionLevel      = 18
+	// AuraOfDevotionLevel is the Paladin level of the Oath of Devotion's Aura
+	// of Devotion.
+	AuraOfDevotionLevel = 7
+	RadiantStrikesLevel = 11
+	RestoringTouchLevel = 14
+	AuraExpansionLevel  = 18
 
 	// LayOnHandsPerLevel is the pool's points per Paladin level, and
 	// PoisonedRemovalCost the points that remove the Poisoned condition.
@@ -255,6 +261,9 @@ type AuraSource struct {
 	Incapacitated bool
 	Ally          bool
 	DistanceFeet  *int
+	// Devotion says the Paladin has the Oath of Devotion, whose Aura of
+	// Devotion (level 7) makes the aura's members immune to Charmed.
+	Devotion bool
 }
 
 // AuraBonus is the one Aura of Protection benefit a creature takes.
@@ -280,6 +289,42 @@ func auraReaches(s AuraSource) bool {
 // Incapacitated Paladin's aura and an unknown distance give nothing.
 func CourageImmune(sources []AuraSource) bool {
 	return slices.ContainsFunc(sources, func(s AuraSource) bool { return s.Level >= AuraOfCourageLevel && auraReaches(s) })
+}
+
+// DevotionImmune reports whether a creature is immune to the Charmed condition
+// through Aura of Devotion (PDF p. 56): an Oath of Devotion Paladin of level 7
+// or more who is not Incapacitated has the Aura of Protection reach the
+// creature, the Paladin itself or an ally. An enemy, a creature outside the
+// radius, an Incapacitated Paladin's aura, an unknown distance and a Paladin of
+// another oath give nothing.
+func DevotionImmune(sources []AuraSource) bool {
+	return slices.ContainsFunc(sources, func(s AuraSource) bool { return s.Devotion && s.Level >= AuraOfDevotionLevel && auraReaches(s) })
+}
+
+// SelfDevotion reports whether the Paladin's own Aura of Devotion covers it:
+// the sheet has the feature and its conditions are known and not Incapacitated.
+func SelfDevotion(sheet *CharacterSheet, conditions *Conditions) bool {
+	if !HasFeature(sheet, FeatureAuraOfDevotion) || PaladinLevel(sheet) < AuraOfDevotionLevel {
+		return false
+	}
+	source, ok := SelfAuraSource(sheet, conditions, "self")
+	if !ok {
+		return false
+	}
+	source.Devotion = true
+	return DevotionImmune([]AuraSource{source})
+}
+
+// SuppressCharmed returns c as an immune creature in the aura sees it: its
+// Charmed instances have no effect while it stays there. The instances are not
+// deleted, so the creature is Charmed again, from the same source, when it
+// leaves the aura and the source has not expired.
+func SuppressCharmed(c Conditions) Conditions {
+	if !c.Has(ConditionCharmed) {
+		return c
+	}
+	out, _ := c.Without(func(i ConditionInstance) bool { return i.Condition == ConditionCharmed })
+	return out
 }
 
 // SelfCourage reports whether the Paladin's own Aura of Courage covers it: the

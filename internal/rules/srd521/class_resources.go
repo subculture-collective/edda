@@ -154,6 +154,8 @@ func classResources(class string, level, charisma, wisdom int, f *FeatureFixture
 		// Channel Divinity is one shared class pool: a Short Rest regains one
 		// expended use, a Long Rest all of them.
 		add(FeatureChannelDivinity, "Channel Divinity", channelDivinitySource, ChannelDivinityUses(level), &f.ChannelDivinitySpent, recoversOne, recoversAll)
+	case "cleric":
+		add(FeatureChannelDivinity, "Channel Divinity", clericChannelSource, ClericChannelDivinityUses(level), &f.ChannelDivinitySpent, recoversOne, recoversAll)
 	case "rogue":
 		// Stroke of Luck's one use comes back on a Short or Long Rest.
 		if level >= StrokeOfLuckLevel {
