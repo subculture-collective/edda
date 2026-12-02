@@ -240,6 +240,9 @@ type TurnBudget struct {
 	// Disengaged says the active actor took the Disengage action this turn:
 	// its movement provokes no Opportunity Attack until the turn ends.
 	Disengaged bool `json:"disengaged,omitempty"`
+	// ResurgenceUsed says the Druid's Wild Resurgence gave a Wild Shape use for
+	// a slot this turn.
+	ResurgenceUsed bool `json:"resurgence_used,omitempty"`
 	// Acted says the actor spent an action, Bonus Action, attack or movement
 	// this turn. Superior Defense is only chosen at the start of a turn.
 	Acted bool `json:"acted,omitempty"`
@@ -473,11 +476,17 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		}
 		e.Budget.Movement -= cost
 		e.Budget.Moved += 5
+	case srd521.WildResurgenceUse:
+		// Once on each of the Druid's turns, with no action.
+		if e.Budget.ResurgenceUsed {
+			return fmt.Errorf("You already used Wild Resurgence this turn.")
+		}
+		e.Budget.ResurgenceUsed = true
 	case EncounterEndTurn, EncounterSuperior, EncounterEndPalm, EncounterWingsFree:
 	default:
 		return fmt.Errorf("unsupported encounter action")
 	}
-	if kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree {
+	if kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != srd521.WildResurgenceUse {
 		e.Budget.Acted = true
 	}
 	e.EndGrapples()

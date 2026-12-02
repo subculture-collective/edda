@@ -107,7 +107,7 @@ var fullCasterRows = [20][9]int{
 }
 
 func TestBardAndClericProjectEverySlotColumn(t *testing.T) {
-	for _, class := range []string{"bard", "cleric", "wizard", "sorcerer"} {
+	for _, class := range []string{"bard", "cleric", "druid", "wizard", "sorcerer"} {
 		for level := 1; level <= 20; level++ {
 			sheet := resourceBuild(t, class, level, 16).sheet()
 			got := map[string]string{}
@@ -148,8 +148,8 @@ func TestDruidWildShapeCapacity(t *testing.T) {
 }
 
 func TestOnlyTheClassTableHasResources(t *testing.T) {
-	// A Cleric has no Wild Shape or Bardic Inspiration and a Druid has no slots.
-	for class, absent := range map[string][]string{"cleric": {"wild-shape", "bardic-inspiration", "second-wind"}, "druid": {"spell-slot-1", "bardic-inspiration"}, "bard": {"wild-shape", "second-wind"}, "fighter": {"spell-slot-1", "wild-shape"}} {
+	// A Cleric has no Wild Shape or Bardic Inspiration and a Druid has no Bardic Inspiration.
+	for class, absent := range map[string][]string{"cleric": {"wild-shape", "bardic-inspiration", "second-wind"}, "druid": {"bardic-inspiration"}, "bard": {"wild-shape", "second-wind"}, "fighter": {"spell-slot-1", "wild-shape"}} {
 		got := resourceMap(resourceBuild(t, class, 20, 20).sheet())
 		for _, id := range absent {
 			if _, ok := got[id]; ok {
@@ -178,7 +178,7 @@ func TestClassResourceLedgerIsValidated(t *testing.T) {
 		"slots over capacity":           {"cleric", 3, func(f *FeatureFixture) { f.SlotsSpent = []int{5} }},
 		"negative slots":                {"cleric", 3, func(f *FeatureFixture) { f.SlotsSpent = []int{-1} }},
 		"ten slot levels":               {"cleric", 20, func(f *FeatureFixture) { f.SlotsSpent = make([]int, 10) }},
-		"a druid has no slots":          {"druid", 5, func(f *FeatureFixture) { f.SlotsSpent = []int{1} }},
+		"a druid has no level 4 slots":  {"druid", 5, func(f *FeatureFixture) { f.SlotsSpent = []int{0, 0, 0, 1} }},
 		"a fighter has no slots":        {"fighter", 5, func(f *FeatureFixture) { f.SlotsSpent = []int{1} }},
 		"a cleric has no Wild Shape":    {"cleric", 5, func(f *FeatureFixture) { f.WildShapeSpent = 1 }},
 		"a druid has no inspiration":    {"druid", 5, func(f *FeatureFixture) { f.InspirationSpent = 1 }},

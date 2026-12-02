@@ -1,4 +1,4 @@
-# Fighter, Bard, Cleric, Druid and Paladin class resources (#859; #510, #514, #558, #643, #662, #736, #737, #741, #742, #743)
+# Fighter, Bard, Cleric, Druid and Paladin class resources (#859; #510, #514, #558, #639, #643, #644, #646, #653, #654, #662, #663, #665 to #669, #736, #737, #741, #742, #743)
 
 These run on the isolated [class feature fixtures](class-features.md): an
 entitled Fighter, Bard, Cleric or Druid of any level from 1 to 20. No player can
@@ -23,7 +23,10 @@ Spent counters live under `features`, and a missing counter means none spent:
 | `second_wind_spent`, `action_surge_spent`, `indomitable_spent` | Fighter |
 | `inspiration_spent` | Bard's Bardic Inspiration |
 | `wild_shape_spent` | Druid's Wild Shape |
-| `slots_spent` | spent slots of levels 1 to 9, Bard and Cleric |
+| `slots_spent` | spent slots of levels 1 to 9, Bard, Cleric and Druid |
+| `wild_resurgence_spent`, `nature_magician_spent` | Druid's once-per-Long-Rest conversions (below) |
+| `created_slots` | Druid's slots gained by those conversions, as the Sorcerer's Flexible Casting ledger |
+| `subclass`, `land` | Druid's Circle of the Land and its chosen land (below) |
 | `last_long_rest` | campaign second the last Long Rest finished |
 
 A counter above the class table's capacity, below 0, or set for a resource the
@@ -38,7 +41,7 @@ class and level lack makes the build unreadable. Nothing is repaired.
 | Indomitable | 1 from level 9; 2 from 13; 3 from 17 |
 | Bardic Inspiration | Charisma modifier, at least 1; die d6, d8 from level 5, d10 from 10, d12 from 15 |
 | Wild Shape | 2 from level 2; 3 from 6; 4 from 17 |
-| Spell slots (Bard, Cleric) | the full caster table, nine columns at all 20 levels, absent columns 0 |
+| Spell slots (Bard, Cleric, Druid) | the full caster table, nine columns at all 20 levels, absent columns 0 (#639) |
 
 The sheet lists each as a resource with its current and maximum. The Bard's die
 shows in the label. Capacity is derived on every read, never saved, so a level
@@ -88,7 +91,7 @@ one as Initiative is rolled. With a use left it regains nothing. The encounter
 start receipt records the change under `wild_shape`, and the preview says so
 before confirmation.
 
-## Wild Shape forms (#644, #645, #649, part of #646, #647, #648 and #635)
+## Wild Shape forms (#644, #645, #649, #646, #647, #648 and #635)
 
 `features.known_forms` lists the Druid's known Beast forms. Only stat blocks
 Edda already runs qualify: `wolf` and `riding-horse` (Challenge Rating 1/4)
@@ -117,6 +120,67 @@ ruling is not recorded. While shaped, spellcasting, weapon attacks and the
 Druid's own Unarmed Strike are refused. A trusted Incapacitated condition
 change (including dropping to 0 Hit Points) ends the form, and the condition
 receipt names it in `wild_shape_ended`.
+
+### The form's ability scores, saves and skills (#646)
+
+In a form the Beast's Strength, Dexterity and Constitution scores replace the
+Druid's; its Intelligence, Wisdom and Charisma scores stay. The sheet shows the
+Beast's scores, and the Dexterity change moves Initiative. The Druid keeps its
+saving throw and skill proficiencies at its own Proficiency Bonus on the
+Beast's modifiers, and gains the Beast's printed proficiencies (the Wolf's
+Perception and Stealth, the Brown Bear's Perception). Where the Beast's printed
+modifier is higher than the Druid's own, the Beast's is used; the two are never
+added. Hit Points, Hit Dice, class features, languages and feats are not
+replaced. The Beast's senses (the Wolf's Darkvision) are not added to the sheet.
+
+### Replacing a known form (#644)
+
+A completed Long Rest entry may add `+form=old>new` (after `+mastery=` and
+before `+land=`): `+form=wolf>brown-bear`. The Druid must know `old`, must not
+know `new`, and `new` must be a qualified form its level allows (Brown Bear
+needs level 8). One form is replaced per rest. A refused choice refuses the
+whole rest. A replaced form that is in force ends. A rest stopped early carries
+no choice.
+
+## Wild Resurgence and Nature Magician (#653, #654, #663)
+
+A level 5 Druid's `wild-resurgence-use` (with `slot_level`) expends one spell
+slot of that level, a created slot first, to regain one Wild Shape use. It
+needs no Wild Shape use left and takes no action. In an active encounter it
+needs the Druid's own turn and is once on each turn: the turn budget keeps a
+`resurgence_used` marker. `wild-resurgence-slot` expends one Wild Shape use
+(no action) for one level 1 slot (`slot_level` 0 or 1; a higher slot is
+refused), once until a Long Rest. A level 20 Druid's `nature-magician` (with an
+even `slot_level` from 2 to 8) converts `slot_level / 2` unexpended Wild Shape
+uses into one slot of that level, once until a Long Rest, with a lock apart from
+Wild Resurgence's. None of these casts, so none counts the turn's one slot
+cast.
+
+The gained slot is a created slot (`created_slots`): spent before an ordinary
+slot, listed as `created-slot-N` on the sheet and taken away by a Long Rest if
+unspent. The locks are the resources `wild-resurgence-slot` and
+`nature-magician`; a Short Rest does not recover them and a Long Rest does.
+
+## Circle of the Land (#665, #666, #667, #668, #669)
+
+A Druid fixture of level 3 or more may save `subclass: "circle-of-the-land"`.
+A completed Long Rest entry may add `+land=arid`, `polar`, `temperate` or
+`tropical` (last in the entry); it replaces any earlier land. The sheet lists
+the land and, as read-only `circle-spell:<id>` entries, the table's spells at
+the Druid level and below, cumulative within that table only:
+
+| Land | Level 3 | Level 5 | Level 7 | Level 9 |
+| --- | --- | --- | --- | --- |
+| Arid | Blur, Burning Hands, Fire Bolt | Fireball | Blight | Wall of Stone |
+| Polar | Fog Cloud, Hold Person, Ray of Frost | Sleet Storm | Ice Storm | Cone of Cold |
+| Temperate | Misty Step, Shocking Grasp, Sleep | Lightning Bolt | Freedom of Movement | Tree Stride |
+| Tropical | Acid Splash, Ray of Sickness, Web | Stinking Cloud | Polymorph | Insect Plague |
+
+The land is the player's choice, not the map's biome. The table lists spells
+and casts nothing: a Druid has no prepared-spell or casting list here yet, so
+"outside the prepared count" is not yet testable, and each spell's own effect is
+separate work. Circle of the Land's other features (Land's Aid, Natural
+Recovery, Nature's Ward, Nature's Sanctuary) are listed but have no effect.
 
 ## Action Surge (#737)
 
@@ -171,14 +235,12 @@ Sorcerer](wizard-and-sorcerer.md).
 - Spending a held Bardic Inspiration die, which belongs to the recipient's own
   roll. Giving it, Font of Inspiration, Superior Inspiration and Cutting Words
   are in [Bardic Inspiration](bardic-inspiration.md).
-- Wild Shape: replacing a known form after a Long Rest; the form's ability
-  scores, saving throws and skills (#646 projects only Armor Class, Speed and
-  attacks); Pack Tactics, which needs a declared ally next to the target;
-  Incapacitated from condition instances that bypass the trusted condition
-  adapter; Wild Companion, slot and use conversions, Beast Spells and Circle of
-  the Land interactions.
-- Casting, preparing spells or choosing spells for the Bard, and any Druid slot
-  column.
+- Wild Shape: Pack Tactics, which needs a declared ally next to the target;
+  the Beast's senses; Incapacitated from condition instances that bypass the
+  trusted condition adapter; Wild Companion (no Find Familiar or summons exist
+  yet), Beast Spells (a Druid casts nothing here) and the rest of Circle of the
+  Land (Land's Aid, Natural Recovery, Nature's Ward, Nature's Sanctuary).
+- Casting, preparing spells or choosing spells for the Bard or the Druid.
 - Divine Strike (#570), skipped: it needs a Cleric weapon attack, and no fixture
   can make one.
 - Tactical Mind (#738), the other Fighter features, and Heroic Inspiration for
@@ -213,6 +275,11 @@ shared attack facts. The Fighter level 13 fixture lists `studied-attacks`.
   slot row, the ledger limits, entitlement, and recovery by class and event.
 - `internal/rules/srd521/fighter_features_test.go`: Second Wind, Action Surge,
   attack counts and the Indomitable cases, including a worse reroll.
+- `internal/rules/srd521/wild_resurgence_test.go`, `druid_circle_test.go` and
+  `wild_shape_test.go`: the conversions and their locks, the four land tables,
+  Long Rest form and land choices, and the form's statistics.
+- `internal/handlers/wild_resurgence_integration_test.go`: the conversions and
+  the Long Rest choices through preview and confirmation.
 - `internal/handlers/class_resources_integration_test.go` and
   `fighter_features_integration_test.go` (PostgreSQL): inert previews, rollback
   after each write, racing and replayed confirmations, saved ledgers and clock.
@@ -220,7 +287,7 @@ shared attack facts. The Fighter level 13 fixture lists `studied-attacks`.
 
 ## Source
 
-This adapts the pinned SRD 5.2.1 (PDF pp. 25, 31-32, 36-37, 41-42 and 47-49;
+This adapts the pinned SRD 5.2.1 (PDF pp. 25, 31-32, 36-37, 41-43, 46 and 47-49;
 SHA-256 `8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87`). See
 [the source pin, attribution and exclusions](srd-5.2.1-conformance.md).
 

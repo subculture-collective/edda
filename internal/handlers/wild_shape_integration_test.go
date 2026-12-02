@@ -66,6 +66,10 @@ func TestIntegrationWildShapeFormAttackAndEnd(t *testing.T) {
 	if sheet.Defenses["armor-class"].Value != 12 || f.resources(sheet)[srd521.FeatureWildShape] != "1/2" || !slices.ContainsFunc(sheet.Capabilities, func(c srd521.Capability) bool { return c.ID == "wild-shape-attack:bite" }) {
 		t.Fatalf("sheet: %+v %+v", sheet.Defenses, sheet.Capabilities)
 	}
+	// The Wolf's physical scores and printed Perception replace the Druid's; its own mental scores stay.
+	if a, p := sheet.Abilities, sheet.Skills["perception"]; a["strength"].Score != 14 || a["constitution"].Score != 12 || a["wisdom"].Score != 12 || p.Value != 5 {
+		t.Fatalf("shaped scores: %+v perception %+v", a, p)
+	}
 	f.replays(request, result)
 	if got := f.ledger(); got.WildShapeSpent != 1 || temp() != 5 {
 		t.Fatalf("a replay charged again: %+v", got)

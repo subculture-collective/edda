@@ -532,6 +532,46 @@ it('offers the isolated Sorcerer Flexible Casting for each unspent slot level an
   await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
   expect(previewCharacterAction).toHaveBeenLastCalledWith('sorc', { actor_id: 'hero', kind: 'flexible-casting-slot', slot_level: 3 });
 });
+it('offers the isolated Druid Wild Resurgence for each unspent slot level and Nature Magician at level 20', async () => {
+  const druid = {
+    ...sheet, scope: 'druid-20-features-isolated-fixture',
+    capabilities: [{ id: 'wild-resurgence', label: 'Wild Resurgence', source_id: 's', playable: true }, { id: 'nature-magician', label: 'Nature Magician', source_id: 's', playable: true }],
+    resources: [{ id: 'hit-dice', label: 'Hit Dice (d8)', current: 20, maximum: 20, source_id: 's' }, { id: 'spell-slot-1', label: 'Level 1 spell slots', current: 0, maximum: 4, source_id: 's' }, { id: 'spell-slot-2', label: 'Level 2 spell slots', current: 2, maximum: 3, source_id: 's' }, { id: 'created-slot-4', label: 'Created level 4 spell slots', current: 1, maximum: 1, source_id: 's' }],
+  } as unknown as CharacterSheetProjection;
+  vi.mocked(previewCharacterAction).mockResolvedValue({ ...ready, intent: { actor_id: 'hero', kind: 'nature-magician', slot_level: 4 } });
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="druid" actorId="hero" sheet={druid} /></QueryClientProvider>);
+  const menu = screen.getByLabelText('Character action');
+  const values = Array.from((menu as HTMLSelectElement).options, option => option.value);
+  expect(values).toEqual(expect.arrayContaining(['wild-resurgence-use:2', 'wild-resurgence-use:4', 'wild-resurgence-slot', 'nature-magician:2', 'nature-magician:8']));
+  expect(values).not.toContain('wild-resurgence-use:1');
+  expect(values).not.toContain('nature-magician:3');
+  await userEvent.selectOptions(menu, 'nature-magician:4');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('druid', { actor_id: 'hero', kind: 'nature-magician', slot_level: 4 });
+  await userEvent.selectOptions(menu, 'wild-resurgence-slot');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('druid', { actor_id: 'hero', kind: 'wild-resurgence-slot' });
+  await userEvent.selectOptions(menu, 'wild-resurgence-use:4');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('druid', { actor_id: 'hero', kind: 'wild-resurgence-use', slot_level: 4 });
+});
+it('lets a Circle of the Land Druid replace a known form and choose a land as a Long Rest finishes', async () => {
+  const druid = {
+    ...sheet, scope: 'druid-8-features-isolated-fixture',
+    capabilities: [{ id: 'circle-of-the-land', label: 'Circle of the Land', source_id: 's', playable: false }, { id: 'wild-shape-form:wolf', label: 'Wild Shape form: Wolf', source_id: 's', playable: true }, { id: 'wild-shape-form:riding-horse', label: 'Wild Shape form: Riding Horse', source_id: 's', playable: true }],
+    resources: [{ id: 'hit-dice', label: 'Hit Dice (d8)', current: 8, maximum: 8, source_id: 's' }],
+  } as unknown as CharacterSheetProjection;
+  vi.mocked(previewCharacterAction).mockResolvedValue({ ...ready, intent: { actor_id: 'hero', kind: 'rest-long', entry_id: '' } });
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="circle" actorId="hero" sheet={druid} /></QueryClientProvider>);
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'rest-long');
+  await userEvent.selectOptions(screen.getByLabelText('Replace one known Wild Shape form'), 'wolf');
+  const withForm = screen.getByLabelText('With the form');
+  expect(Array.from((withForm as HTMLSelectElement).options, option => option.value)).toEqual(['', 'brown-bear']);
+  await userEvent.selectOptions(withForm, 'brown-bear');
+  await userEvent.selectOptions(screen.getByLabelText('Current land'), 'polar');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('circle', { actor_id: 'hero', kind: 'rest-long', entry_id: '+form=wolf>brown-bear+land=polar' });
+});
 it('lets the Bard choose one offered creature for a Bardic Inspiration die', async () => {
   const bard = { ...sheet, scope: 'bard-1-features-isolated-fixture', capabilities: [{ id: 'bardic-inspiration', label: 'Bardic Inspiration', source_id: 's', playable: true }] } as unknown as CharacterSheetProjection;
   vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'bardic-inspiration' }, targets: [{ id: 'friend', label: 'Friend (can see or hear you)', distance_feet: 30 }] });

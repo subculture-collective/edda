@@ -103,7 +103,17 @@ func FeatureLongRest(b *Build, sheet *CharacterSheet, entry, actionID string, no
 		r.Recharge = &RechargeEvent{Event: LongRestCompleted, ActionID: actionID, CompletedAt: r.TimeAfter}
 		r.SourceIDs = append(r.SourceIDs, prefix+"character/hit-dice")
 	}
-	if !choices.None() {
+	if choices.druid() {
+		if choices.FormDrop != "" {
+			r.SourceIDs = append(r.SourceIDs, wildShapeSource)
+			r.Reason += fmt.Sprintf(" Known Wild Shape form %s replaced by %s.", choices.FormDrop, choices.FormAdd)
+		}
+		if choices.Land != "" {
+			r.SourceIDs = append(r.SourceIDs, circleLandSource)
+			r.Reason += fmt.Sprintf(" The current land is %s.", choices.Land)
+		}
+	}
+	if choices.wizard() {
 		r.SourceIDs = append(r.SourceIDs, wizardSpellcastingSource)
 		if len(choices.Prepare) > 0 {
 			r.Reason += fmt.Sprintf(" Prepared spells changed to %s.", strings.Join(choices.Prepare, ", "))
