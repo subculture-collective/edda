@@ -156,6 +156,16 @@ turn. Both are refused once the Bonus Action is spent; the free variant never
 adds Dodge, and neither charges the action as well as the Bonus Action. The paid
 receipt records the Focus change.
 
+**Heightened Focus (#807).** From Monk level 10 the paid variant also rolls two
+Martial Arts dice (2d8 at level 10, 2d10 from level 11, 2d12 from level 17) and the Monk
+gains that many Temporary Hit Points. The free variant and a Monk below level 10
+gain none. Pools never add together: a Monk that already has Temporary Hit
+Points keeps them, and the new ones wait as an offer to keep or replace (the
+`temp-hp-choice` action). It is not healing and restores no consciousness at 0
+Hit Points. The points last until depleted or a completed Long Rest. The preview
+names the dice and writes nothing; the receipt records the rolls and the grant.
+This is rules-only: no player has the Monk at level 10.
+
 ## Step of the Wind (#793)
 
 From Monk level 2, `combat-dash` with the entry `step-of-the-wind` takes Dash

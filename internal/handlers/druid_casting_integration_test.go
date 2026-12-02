@@ -383,3 +383,106 @@ func TestIntegrationNaturalRecoveryFreeCast(t *testing.T) {
 		t.Fatalf("paid cast: %+v spent %s", paid, e.slotsSpent())
 	}
 }
+
+// #642 (#2157): a Magician Druid prepares one cantrip beyond the table's count,
+// saved once under failures, races and replays, and no second extra one. A
+// Druid with no order or the Warden's stays at the table's count.
+func TestIntegrationMagicianExtraCantrip(t *testing.T) {
+	learn := druidChoice("learn-druid-cantrip/produce-flame")
+	for _, order := range []map[string]any{{}, {"primal_order": srd521.PrimalOrderWarden}} {
+		f := newDruidChoiceTable(t, 3, order, "guidance", "resistance")
+		f.refused(learn, "most your level allows")
+	}
+
+	f := newDruidChoiceTable(t, 3, map[string]any{"primal_order": srd521.PrimalOrderMagician}, "guidance", "resistance")
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(learn)
+	if !p.Available || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	request := f.request(p, uuid.Nil)
+	f.rollsBack(request, nil, choiceStages...)
+	request, result := f.races(request)
+	f.replays(request, result)
+	if got := f.savedBuild().Casting.SpellCohort.Spells; !slices.Equal(got, []string{"guidance", "resistance", "produce-flame"}) {
+		t.Fatalf("saved %v", got)
+	}
+	f.refused(druidChoice("learn-druid-cantrip/thorn-whip"), "most your level allows")
+}
+
+// #672 (#2157): a Circle of the Land Druid of level 6 that finishes a Short
+// Rest recovers chosen expended slots of combined level at most half its level
+// rounded up, none of level 6 or higher, once until a Long Rest. It is apart
+// from the free cast, and the rest creates no slot that is not expended.
+func TestIntegrationNaturalRecoverySlotsOnAShortRest(t *testing.T) {
+	f := newResourceTable(t, "druid", 6, 10)
+	f.spend(map[string]any{"subclass": srd521.CircleOfTheLand, "land": "arid", "slots_spent": []int{4, 3, 1}, "natural_recovery_spent": 1})
+	rest := func(levels ...int) game.ActionIntent {
+		return game.ActionIntent{Kind: srd521.ShortRest, EntryID: srd521.ShortRestNaturalRecoveryEntry("", levels)}
+	}
+	// Level 6 allows a combined level of 3.
+	for _, refused := range []struct {
+		levels []int
+		want   string
+	}{
+		{[]int{1, 3}, "combined level of at most 3"},
+		{[]int{1, 1, 1, 1}, "combined level of at most 3"},
+		{[]int{3, 3}, "combined level of at most 3"},
+		{[]int{3, 1}, "combined level of at most 3"},
+		{[]int{1, 1, 1, 1, 1}, "combined level of at most 3"},
+	} {
+		f.refused(rest(refused.levels...), refused.want)
+	}
+	// A slot level of 6 or more, an unordered or empty list and a zero are not
+	// entries at all.
+	for entry, want := range map[string]string{
+		"+natural-recovery=6":           "Choose how many Hit Dice",
+		"+natural-recovery=2,1":         "Choose how many Hit Dice",
+		"+natural-recovery=":            "Choose how many Hit Dice",
+		"+natural-recovery=1,,2":        "Choose how many Hit Dice",
+		"hit-dice-1+natural-recovery=0": "Choose how many Hit Dice",
+	} {
+		f.refused(game.ActionIntent{Kind: srd521.ShortRest, EntryID: entry}, want)
+	}
+	// Only expended slots come back: no level 2 slot is expended here.
+	f.spend(map[string]any{"slots_spent": []int{4, 0, 1}})
+	f.refused(rest(2), "Only 0 of your level 2 spell slots are expended")
+	f.spend(map[string]any{"slots_spent": []int{4, 3, 1}})
+
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(rest(1, 2))
+	if !p.Available || campaignSnapshot(t, f.campaign) != before || !strings.Contains(strings.Join(p.Options, " "), "Natural Recovery: when the rest finishes, recover expended spell slots of levels 1, 2") {
+		t.Fatalf("preview: %+v", p)
+	}
+	done := f.restOnce(rest(1, 2))
+	want := []srd521.ResourceChange{{ID: "spell-slot-1", Label: "Level 1 spell slots", Before: 0, After: 1}, {ID: "spell-slot-2", Label: "Level 2 spell slots", Before: 0, After: 1}}
+	if !slices.Equal(done.Recovered, want) || !slices.Contains(done.SourceIDs, "srd-5.2.1:content/druid/circle-of-the-land/natural-recovery") {
+		t.Fatalf("recovered: %+v", done)
+	}
+	got := f.ledger()
+	if !slices.Equal(got.SlotsSpent, []int{3, 2, 1}) || got.NaturalRecoverySlotsSpent != 1 || got.NaturalRecoverySpent != 1 {
+		t.Fatalf("ledger: %+v", got)
+	}
+	// Not again before a Long Rest.
+	f.refused(rest(1), "already recovered spell slots")
+	// A plain Short Rest after it recovers no slot.
+	f.restOnce(game.ActionIntent{Kind: srd521.ShortRest})
+	if got := f.ledger(); !slices.Equal(got.SlotsSpent, []int{3, 2, 1}) {
+		t.Fatalf("plain rest: %+v", got)
+	}
+	// A Long Rest restores the slots and this use, and the free cast too.
+	f.restOnce(game.ActionIntent{Kind: srd521.LongRest})
+	if got := f.ledger(); len(got.SlotsSpent) != 0 || got.NaturalRecoverySlotsSpent != 0 || got.NaturalRecoverySpent != 0 {
+		t.Fatalf("long rest: %+v", got)
+	}
+	// With nothing expended, nothing is recovered.
+	f.refused(rest(1), "Only 0 of your level 1 spell slots are expended")
+
+	// The recovery is the Circle of the Land's, from level 6.
+	g := newResourceTable(t, "druid", 5, 10)
+	g.spend(map[string]any{"subclass": srd521.CircleOfTheLand, "land": "arid", "slots_spent": []int{4}})
+	g.refused(rest(1), "level 6 or higher")
+	h := newResourceTable(t, "druid", 6, 10)
+	h.spend(map[string]any{"slots_spent": []int{4}})
+	h.refused(rest(1), "Circle of the Land")
+}

@@ -107,6 +107,46 @@ func DruidSpellList() []DruidSpell {
 	return out
 }
 
+// The Druid's Primal Order (PDF p. 42). A Magician prepares one more cantrip
+// than the table gives, whatever the Druid level, and adds its Wisdom modifier,
+// at least +1, to Intelligence (Arcana) and Intelligence (Nature) checks. A
+// Warden's weapon and armor training is recorded and not played: the fixture
+// wears no armor.
+const (
+	PrimalOrderMagician = "magician"
+	PrimalOrderWarden   = "warden"
+
+	magicianSource = prefix + "druid/primal-order/magician"
+	wardenSource   = prefix + "druid/primal-order/warden"
+)
+
+// druidExtraCantrips is the extra Druid cantrip the build's Primal Order
+// gives: one for a Magician, outside the table's Cantrips column.
+func druidExtraCantrips(b *Build) int {
+	if b != nil && b.Features != nil && b.Features.PrimalOrder == PrimalOrderMagician {
+		return 1
+	}
+	return 0
+}
+
+// projectPrimalOrder lists the chosen Primal Order, and for a Magician adds
+// the Wisdom modifier, at least +1, to its Intelligence (Arcana) and
+// Intelligence (Nature) checks and to no others.
+func projectPrimalOrder(sheet *CharacterSheet, f *FeatureFixture) {
+	switch f.PrimalOrder {
+	case PrimalOrderWarden:
+		sheet.Capabilities = append(sheet.Capabilities, Capability{PrimalOrderWarden, "Warden (Primal Order: its martial weapon and medium armor training is recorded, not played)", wardenSource, false})
+	case PrimalOrderMagician:
+		bonus := max(1, sheet.Abilities["wisdom"].Modifier.Value)
+		for _, skill := range []string{"arcana", "nature"} {
+			if value, ok := sheet.Skills[skill]; ok {
+				sheet.Skills[skill] = derived(append(value.Derivation, Term{Label: "Magician (Wisdom modifier, at least +1)", Value: bonus, SourceID: magicianSource})...)
+			}
+		}
+		sheet.Capabilities = append(sheet.Capabilities, Capability{PrimalOrderMagician, "Magician (Primal Order: one extra Druid cantrip; add your Wisdom modifier, at least +1, to Arcana and Nature checks)", magicianSource, true})
+	}
+}
+
 // DruidCantrips is the Cantrips column of the Druid table (PDF p. 41).
 func DruidCantrips(level int) int {
 	switch {
@@ -176,7 +216,7 @@ func validateDruidCasting(b *Build, level int) error {
 			leveled++
 		}
 	}
-	if cantrips > DruidCantrips(level) || leveled > DruidPreparedCount(level) {
+	if cantrips > DruidCantrips(level)+druidExtraCantrips(b) || leveled > DruidPreparedCount(level) {
 		return fmt.Errorf("too many prepared Druid spells")
 	}
 	if c.Concentration != nil && !validCohortConcentration(c.Concentration) {

@@ -25,9 +25,19 @@ Wizard and [Paladin](paladin-features.md#spellcasting-855). The entitlement is
 | Rituals | A prepared spell with the Ritual tag casts as a Ritual: no slot, 10 minutes longer, no upcast. |
 | No free casts | Spell Mastery and Signature Spells are the Wizard's. Natural Recovery (below) is the Druid's one. |
 
-Not done: the Magician's extra cantrip (#642) is not stored on this fixture, so
-the cantrip count is the table's. Speak with Animals (Druidic) is not a cohort
-spell yet. Choosing and replacing them is below.
+Speak with Animals (Druidic) is not a cohort spell yet. The Primal Order's
+extra cantrip is below (#642). Choosing and replacing spells is below.
+
+## Primal Order (#642)
+
+`features.primal_order` is `magician` or `warden`, saved on the isolated Druid
+fixture only. A Magician prepares one more cantrip than the table gives, at any
+Druid level, and adds its Wisdom modifier, at least +1, to Intelligence
+(Arcana) and Intelligence (Nature) checks, and to no others. The extra cantrip
+is learned and replaced through `druid-choice` like the table's. A Warden's
+weapon and armor training is recorded and not played: the fixture wears no
+armor. Another value, or the field on another class, is refused. Nothing here
+offers the choice at creation; no player can reach it.
 
 ## Cantrips and prepared spells (#638)
 
@@ -85,6 +95,17 @@ option has none, and level 15 improves only the chosen one.
   once until a Long Rest (`natural_recovery_spent`, resource
   `natural-recovery-cast`). A cantrip, a spell the Druid prepared itself and an
   upcast are refused. A Short Rest does not restore it.
+- **Natural Recovery's slot recovery** (level 6, #672): a completed Short Rest
+  whose entry ends in `+natural-recovery=1,1,2` (the slot levels to recover, in
+  ascending order) gives those expended slots back. Their combined level is at
+  most half the Druid level, rounded up, none is level 6 or higher, and each must
+  be expended: the rest creates no slot. It is once until a Long Rest
+  (`natural_recovery_slots_spent`, resource `natural-recovery-slots`), apart from
+  the free cast above. An entry with a level of 6 or more, an unordered list or
+  a Long Rest takes no choice, and a rest that does not finish recovers nothing.
+  The preview names the levels and writes nothing; the receipt lists each level's
+  slots before and after. Isolated Druid fixtures only; the web rest panel has no
+  control for it, so it is an API entry.
 - **Nature's Ward** (level 10): immune to the Poisoned condition (a new
   Poisoned instance is refused through the shared condition adapter in an
   encounter; one already held stays) and Resistance to the current land's
@@ -118,8 +139,7 @@ other qualified feat at 19. A test now pins those grants for the Druid.
 
 ## Not covered
 
-- The Short Rest slot recovery of Natural Recovery (#672),
-  Nature's Sanctuary (#674, #675), Wild Companion (#650), Druidic (#640) and
-  the Magician (#642): not done here.
+- Nature's Sanctuary (#674, #675), Wild Companion (#650) and Druidic (#640):
+  not done here.
 - Nature's Ward's Poisoned immunity applies to condition instances applied
   during an encounter; the other condition paths keep their own rules.

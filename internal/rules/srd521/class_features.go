@@ -137,6 +137,10 @@ type FeatureFixture struct {
 	// NaturalRecoverySpent is 1 once the level 6 Circle of the Land Druid cast
 	// a Circle spell without a slot since the last Long Rest (druid_circle.go).
 	NaturalRecoverySpent int `json:"natural_recovery_spent,omitempty"`
+	// NaturalRecoverySlotsSpent is 1 once the Druid recovered spell slots with
+	// Natural Recovery on a Short Rest since the last Long Rest. It is apart
+	// from NaturalRecoverySpent (druid_natural_recovery.go).
+	NaturalRecoverySlotsSpent int `json:"natural_recovery_slots_spent,omitempty"`
 	// DivineInterventionSpent is 1 once the level 10 Cleric used Divine
 	// Intervention since the last Long Rest (cleric_features.go).
 	DivineInterventionSpent int `json:"divine_intervention_spent,omitempty"`
@@ -154,6 +158,9 @@ type FeatureFixture struct {
 	// DivineOrder is the Cleric's Divine Order, "protector" or "thaumaturge"
 	// (cleric_features.go).
 	DivineOrder string `json:"divine_order,omitempty"`
+	// PrimalOrder is the Druid's Primal Order, "magician" or "warden"
+	// (druid_casting.go).
+	PrimalOrder string `json:"primal_order,omitempty"`
 	// BardCantripReplacedAt, BardSpellReplacedAt and BardDiscoveryReplacedAt are
 	// the Bard level at which it last replaced a cantrip, a prepared spell and
 	// a Magical Discoveries spell (bard_prepare.go).
@@ -590,6 +597,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	if b.Class == "cleric" {
 		projectClericPotent(sheet, level, f)
 		projectDivineOrder(sheet, f)
+	}
+	if b.Class == "druid" {
+		projectPrimalOrder(sheet, f)
 	}
 	if f.BlessedStrikes == BlessedStrikesDivine {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureDivineStrike, fmt.Sprintf("Divine Strike (Blessed Strikes; once per turn, +%dd8 Necrotic or Radiant on a weapon hit)", DivineStrikeDice(level)), divineStrikeSource, true})
