@@ -83,6 +83,22 @@ jobs:
           mkdir -p "$RUNNER_TEMP/deploy"
           printf '%s\n' "$DEPLOY_KEY" > "$RUNNER_TEMP/deploy/key"
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$RUNNER_TEMP/deploy/known_hosts"
+      - name: Wait until the deploy target answers on the tailnet
+        # A new runner node can take a few minutes to reach the target when the
+        # target's link to the Tailscale control server keeps reconnecting.
+        run: |
+          set -euo pipefail
+          host="${TARGET##*@}"
+          for attempt in $(seq 1 30); do
+            # shellcheck disable=SC2016
+            if timeout 10 bash -c 'exec 3<>"/dev/tcp/$0/22"' "$host" 2>/dev/null; then
+              printf 'Deploy target reachable after %s attempt(s)\n' "$attempt"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Deploy target did not answer on port 22 within about ten minutes"
+          exit 1
       - name: Reuse already accepted artifacts
         id: artifact
         run: |
