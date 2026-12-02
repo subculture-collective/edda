@@ -189,7 +189,7 @@ func confirmHellishRebuke(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 	if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, pc.HP); err != nil {
 		return nil, "", 0, err
 	}
-	dc := 8 + sheet.Proficiency.Value + sheet.Spellcasting.Modifier.Value
+	dc := srd521.SpellSaveDC(sheet)
 	saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, attacker, "dexterity", "none", dc, encounter)
 	if err != nil {
 		return nil, "", 0, err

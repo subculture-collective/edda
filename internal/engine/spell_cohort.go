@@ -142,7 +142,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	case plan.Choice == srd521.CohortEnd:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Warding Bond", Outcome: "dismissed"})
 	case spell.ID == srd521.EnsnaringStrikeSpell:
-		dc := 8 + sheet.Proficiency.Value + sheet.Spellcasting.Modifier.Value
+		dc := srd521.SpellSaveDC(sheet)
 		ended, err := confirmEnsnaringStrike(ctx, tx, campaignID, pc, first, encounter, request, r, dc, dice)
 		if err != nil {
 			return nil, err
@@ -250,7 +250,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err != nil {
 			return nil, err
 		}
-		dc := 8 + sheet.Proficiency.Value + sheet.Spellcasting.Modifier.Value
+		dc := srd521.SpellSaveDC(sheet)
 		save, err := srd521.ResolveSacredFlame(plan.Level, dc, first.DexSave, bless, encounter.BaneOn(first.ID), dice)
 		if err != nil {
 			return nil, err
@@ -545,7 +545,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, err
 		}
 	case spell.ID == srd521.SearingSmiteSpell:
-		dc := 8 + sheet.Proficiency.Value + sheet.Spellcasting.Modifier.Value
+		dc := srd521.SpellSaveDC(sheet)
 		if err := confirmSearingSmite(ctx, tx, campaignID, pc, first, encounter, request, r, dc, dice); err != nil {
 			return nil, err
 		}

@@ -112,11 +112,19 @@ func validateArcaneCasting(b *Build, level int) error {
 		return fmt.Errorf("a Wizard casts from its spellbook")
 	}
 	slots := FullCasterSlots(level)
+	always := sorcererAlwaysPrepared(b, level)
 	cantrips, leveled := 0, 0
 	for i, id := range f.Spells {
 		_, cohort := CohortSpellByID(id)
 		listed, onList := SorcererListSpell(id)
-		if !cohort || !onList || slices.Contains(f.Spells[:i], id) || (listed.Level > 0 && slots[listed.Level-1] == 0) {
+		if !cohort || slices.Contains(f.Spells[:i], id) {
+			return fmt.Errorf("invalid prepared Sorcerer spell %q", id)
+		}
+		// A Draconic Spells spell is always prepared and outside both counts.
+		if slices.Contains(always, id) {
+			continue
+		}
+		if !onList || (listed.Level > 0 && slots[listed.Level-1] == 0) {
 			return fmt.Errorf("invalid prepared Sorcerer spell %q", id)
 		}
 		if listed.Level == 0 {
@@ -139,9 +147,9 @@ func validateArcaneCasting(b *Build, level int) error {
 
 // arcaneAccess reports whether the caster has a cohort spell prepared (a known
 // cantrip counts) and whether a Wizard's spellbook holds it.
-func arcaneAccess(b *Build, id string) (prepared, inBook bool) {
+func arcaneAccess(b *Build, level int, id string) (prepared, inBook bool) {
 	if b.Class == "sorcerer" {
-		return slices.Contains(b.Casting.SpellCohort.Spells, id), false
+		return slices.Contains(b.Casting.SpellCohort.Spells, id) || slices.Contains(sorcererAlwaysPrepared(b, level), id), false
 	}
 	book := b.Features.Spellbook
 	if book == nil {
@@ -175,10 +183,11 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 	if !isArcaneCaster(b) {
 		return slices.Contains(b.Casting.SpellCohort.Spells, id) || (isDruidCaster(b) && slices.Contains(druidAlwaysPrepared(b, level), id)) || (isClericCaster(b) && slices.Contains(clericAlwaysPrepared(b, level), id)) || (isBardCaster(b) && slices.Contains(bardAlwaysPrepared(b, level), id))
 	}
-	if _, listed := classListSpell(b.Class, id); !listed {
+	// A Draconic Spells spell counts as a Sorcerer spell, listed or not.
+	if _, listed := classListSpell(b.Class, id); !listed && !slices.Contains(sorcererAlwaysPrepared(b, level), id) {
 		return false
 	}
-	prepared, inBook := arcaneAccess(b, id)
+	prepared, inBook := arcaneAccess(b, level, id)
 	return prepared || (inBook && spell.Ritual)
 }
 
@@ -217,7 +226,7 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 		}
 		return ""
 	}
-	prepared, _ := arcaneAccess(b, spell.ID)
+	prepared, _ := arcaneAccess(b, level, spell.ID)
 	book := b.Features.Spellbook
 	switch {
 	case choice == CohortMastery:
@@ -328,14 +337,14 @@ func projectArcaneCasting(sheet *CharacterSheet, b *Build, level int) error {
 		book := b.Features.Spellbook
 		ids = slices.Concat(book.Cantrips, book.Book, book.Signature, book.Mastery)
 	} else {
-		ids = b.Casting.SpellCohort.Spells
+		ids = slices.Concat(b.Casting.SpellCohort.Spells, sorcererAlwaysPrepared(b, level))
 	}
 	for i, id := range ids {
 		spell, cohort := CohortSpellByID(id)
 		if !cohort || slices.Contains(ids[:i], id) || !CohortEntitledAt(b, level, id) {
 			continue
 		}
-		prepared, _ := arcaneAccess(b, id)
+		prepared, _ := arcaneAccess(b, level, id)
 		slots := []int{}
 		for l := max(1, spell.Level); spell.Level > 0 && l <= 9; l++ {
 			if CastSlotsLeft(sheet, l) > 0 || FullCasterSlots(level)[l-1] > 0 {
