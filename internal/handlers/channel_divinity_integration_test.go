@@ -516,3 +516,35 @@ func TestIntegrationHolyNimbusIsInactiveWhileThePaladinIsIncapacitated(t *testin
 		t.Fatalf("an inactive aura burned: %d -> %d", start, got)
 	}
 }
+
+// #858: a level 17 Paladin has the five half caster slot columns (4, 3, 3, 3
+// and 1); a Short Rest recovers none and a Long Rest all of them.
+func TestIntegrationPaladinSlotsRecoverOnACompletedLongRestOnly(t *testing.T) {
+	f := newResourceTable(t, "paladin", 17, 10)
+	got := f.resources(f.sheet())
+	for slot, want := range map[int]string{1: "4/4", 2: "3/3", 3: "3/3", 4: "3/3", 5: "1/1"} {
+		if got[fmt.Sprintf("spell-slot-%d", slot)] != want {
+			t.Fatalf("slot %d: %v", slot, got)
+		}
+	}
+	if _, ok := got["spell-slot-6"]; ok {
+		t.Fatalf("a sixth column: %v", got)
+	}
+	f.spend(map[string]any{"slots_spent": []int{4, 3, 3, 3, 1}})
+	if f.resources(f.sheet())["spell-slot-5"] != "0/1" {
+		t.Fatal("slots not spent")
+	}
+	if short := f.restOnce(game.ActionIntent{Kind: srd521.ShortRest}); len(short.Recovered) != 0 || len(f.ledger().SlotsSpent) != 5 {
+		t.Fatalf("short rest: %+v %v", short.Recovered, f.ledger().SlotsSpent)
+	}
+	long := f.restOnce(game.ActionIntent{Kind: srd521.LongRest})
+	slots := 0
+	for _, c := range long.Recovered {
+		if strings.HasPrefix(c.ID, "spell-slot-") {
+			slots++
+		}
+	}
+	if slots != 5 || len(f.ledger().SlotsSpent) != 0 || f.resources(f.sheet())["spell-slot-1"] != "4/4" {
+		t.Fatalf("long rest: %+v %v", long.Recovered, f.ledger().SlotsSpent)
+	}
+}

@@ -1,0 +1,143 @@
+# Channel Divinity, Oath of Devotion and Life Domain (#561, #562, #563, #564, #580, #865, #866, #871, #879, #881, #883)
+
+Part of #2159 (Cleric) and #2156 (Paladin). These run on the isolated [class
+feature fixtures](class-features.md): an entitled Cleric or Paladin of any level
+from 1 to 20. No player can reach one, and nothing here adds class creation,
+production eligibility or spellcasting for the Cleric. Source facts are adapted
+from SRD 5.2.1 PDF pp. 36-40 and 53-57.
+
+## The pool (#561, #864)
+
+The Cleric and the Paladin each have one Channel Divinity pool, shared by every
+effect of the class. Each effect spends one use. The ledger field is
+`features.channel_divinity_spent`.
+
+| Class | Uses |
+|---|---|
+| Cleric | 2 from level 2, 3 from level 6, 4 from level 18 |
+| Paladin | 2 from level 3, 3 from level 11 |
+
+A Short Rest regains one expended use and a Long Rest all of them, on the
+shared recharge event ([class resources](class-resources.md)). A ledger above
+the pool, below 0 or set before the class gets the feature makes the build
+unreadable. A Fighter or any other class has no pool.
+
+## Subclasses on the fixture (#866)
+
+`features.subclass` accepts `life-domain` on a Cleric and `oath-of-devotion` on
+a Paladin, from level 3 only. Another class's subclass, a subclass before level
+3 and any other value make the build unreadable. The sheet lists the subclass
+and each feature at or below the class level. Only the features below have an
+effect; the others (the always-prepared spells, Sacred Weapon, Smite of
+Protection) are recorded and have no activation yet. The creation-choice
+fixture also offers the Paladin the Oath of Devotion at level 3
+([creation choices](creation-choices.md)).
+
+## One action
+
+Every effect is the intent `combat-channel-divinity` with an `entry_id`. It
+needs the player's own encounter turn. A Magic action is spent, except for
+Divine Sense, which takes a Bonus Action. The preview rolls and writes nothing:
+it lists each creature the effect may choose, with its distance or the reason it
+is out of reach, and the costs (the action and one `channel-divinity`). A
+confirmation spends the use and plays the effect in one transaction under the
+usual action receipt, so a replayed confirmation returns the saved receipt and a
+failure saves nothing. Creatures are named with `target_id` (one) or
+`target_ids` (several) and must have been offered. A creature's Hit Points are
+never in a receipt or narrative; an ally's healing is the amount rolled or
+shared, not what it regained.
+
+| Entry | Class and level | Cost | Creatures |
+|---|---|---|---|
+| `divine-spark:heal` | Cleric 2 | Magic action | one ally within 30 feet that the Cleric sees |
+| `divine-spark:necrotic`, `divine-spark:radiant` | Cleric 2 | Magic action | one foe within 30 feet that the Cleric sees |
+| `turn-undead` | Cleric 2 | Magic action | any creature within 30 feet |
+| `preserve-life:<creature>=<points>,...` | Life Domain Cleric 3 | Magic action | the Cleric and allies within 30 feet that are Bloodied |
+| `divine-sense` | Paladin 3 | Bonus Action | none |
+| `abjure-foes` | Paladin 9 | Magic action | up to Charisma modifier (at least 1) visible foes within 60 feet |
+
+**Divine Spark (#562, #563).** It rolls 1d8, plus one more d8 at Cleric levels
+7, 13 and 18, and adds the Wisdom modifier (never below 0). Healing restores that
+total to the ally. Damage is a Constitution saving throw against the Cleric's
+spell save DC (8 plus Proficiency Bonus plus Wisdom): all of the total in the
+chosen type on a failure and half, rounded down, on a success. The foe's Constitution
+save comes from its trusted rulings, the Resistances of its stat block apply, and
+a foe at 0 Hit Points ends the encounter as any damage does. The Cleric cannot
+spark itself, heal a foe or damage an ally.
+
+**Turn Undead (#564).** Each chosen creature that is Undead (from its pinned stat
+block: a Skeleton or Zombie the player raised with Animate Dead is Undead) makes
+a Wisdom saving throw against the same DC. A failure gives it the Frightened and
+Incapacitated conditions for 1 minute (10 rounds). Each is its own source-bound
+instance, so damage to the creature, which ends the effect early, removes only
+these two and leaves every other source of either condition. A chosen creature
+that is not Undead is not affected and rolls nothing. The player's own Skeleton
+may be chosen, since the effect says each Undead of the Cleric's choice.
+
+**Preserve Life (#580).** The pool is 5 Hit Points per Cleric level. The entry names
+each creature once with a whole number of points; the total may not pass the pool,
+no share may exceed half the creature's maximum Hit Points, and a creature is
+eligible only while at half its maximum or fewer (Bloodied). The creature's
+Hit Points stay private: the preview lists who is Bloodied and the receipt the
+shares. A creature the Chill Touch keeps from healing gets none.
+
+**Divine Sense (#865).** It reports each Celestial, Fiend and Undead ruled within
+60 feet and not behind Total Cover, with its type and distance, as of the moment
+of use. The type comes from the creature's pinned stat block, a summoned
+creature's own block, or the type a Find Familiar form replaced Beast with.
+
+**Abjure Foes (#871).** Each chosen foe makes a Wisdom saving throw against the
+Paladin's spell save DC (8 plus Proficiency Bonus plus Charisma). A failure gives
+it the Frightened condition from this source for 1 minute or until it takes any
+damage; damage ends only this instance. While it lasts, the foe can do only one
+of moving, taking an action or taking a Bonus Action on each of its turns, which
+the encounter plays with the same one-thing-per-turn rule as Daze.
+
+## Aura of Devotion (#879)
+
+An Oath of Devotion Paladin of level 7 or more, while not Incapacitated, is
+immune to the Charmed condition, as Aura of Courage is to Frightened. A Charmed
+instance it already holds has no effect while the aura is active and is not
+deleted, so it applies again from its own source when the aura goes inactive
+(`srd521.DevotionImmune`, `SuppressCharmed`, the encounter actor's `devotion`).
+A new Charmed instance is refused. A Paladin of level 6, with no oath or with
+another oath gets nothing.
+
+## Holy Nimbus (#881, #883)
+
+A level 20 Oath of Devotion Paladin has one Holy Nimbus use
+(`features.holy_nimbus_spent`, `holy_nimbus_until`). The intent `combat-holy-nimbus`:
+
+- no entry: a Bonus Action spends the use and the nimbus shines for 10 minutes
+  (600 campaign seconds). It is refused while it shines or with no use left.
+- `dismiss`: no action; ends the nimbus and keeps the use spent.
+- `restore`: no action; expends one level 5 spell slot and gives the use back. It
+  needs the use spent and a slot.
+
+A Long Rest restores the use; a Short Rest does not. While it shines and the
+Paladin is not Incapacitated, a foe whose turn starts within the aura (10 feet,
+30 from level 18) takes Radiant damage equal to the Charisma modifier plus
+Proficiency Bonus, after its Resistances.
+
+## Limits
+
+- The Holy Symbol or weapon an effect presents is not tracked on these
+  fixtures, so Abjure Foes, Divine Spark and Turn Undead assume the fixture holds
+  one.
+- Turn Undead's movement away from the Cleric (#565) and Sear Undead (#566) are
+  not played, and the effect does not yet end when the Cleric is Incapacitated or
+  dies. It ends on damage and after 1 minute only.
+- Divine Sense is a snapshot: it does not follow creatures that arrive later or
+  end when the Paladin is Incapacitated. Edda records no consecrated or
+  desecrated place, so none is reported.
+- The encounter has no creature types beyond stat blocks: a foe without a pinned
+  stat block has an unknown type and is never sensed, and a creature whose
+  distance or sight is not ruled is never offered.
+- Holy Nimbus' Bright Light (sunlight) and its Advantage on saves against
+  Fiends and Undead (#882) are not played. Sacred Weapon, Smite of Protection
+  and the Devotion spells (#877, #878, #880) are recorded only.
+- Disciple of Life, Blessed Healer, Supreme Healing, Divine Intervention and
+  Potent Spellcasting need Cleric spellcasting on the class feature fixture,
+  which does not exist yet (#556), so they are not played.
+- The web and terminal clients do not offer these actions yet; they are API
+  intents. The terminal lists the capabilities.
