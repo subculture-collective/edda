@@ -590,6 +590,14 @@ func SpendKind(intent ActionIntent) string {
 	if intent.Kind == combat.EncounterDragonWings && intent.EntryID != "" {
 		return combat.EncounterWingsFree
 	}
+	// The Light property's extra attack spends the Bonus Action, or with Nick
+	// nothing beyond the Attack action already taken.
+	if _, o, ok := srd521.ParseWeaponEntry(intent.EntryID); intent.Kind == srd521.MartialAttack && ok && (o.Light || o.Nick) {
+		if o.Nick {
+			return combat.EncounterNickAttack
+		}
+		return combat.EncounterLightAttack
+	}
 	if c, ok := srd521.ParseUnarmedEntry(intent.EntryID); intent.Kind == combat.EncounterUnarmed && ok && (c.Bonus || c.Flurry) {
 		return combat.EncounterBonusUnarmed
 	}

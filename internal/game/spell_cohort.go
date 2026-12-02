@@ -648,7 +648,7 @@ var cohortEncounterSpells = []string{srd521.SacredFlameSpell, srd521.MassHealing
 	srd521.AcidSplashSpell, srd521.AnimalFriendshipSpell, srd521.HuntersMarkSpell, srd521.ProduceFlameSpell, srd521.PoisonSpraySpell, srd521.EntangleSpell, srd521.SpikeGrowthSpell, srd521.BlightSpell, srd521.BlurSpell, srd521.BurningHandsSpell, srd521.ConeOfColdSpell, srd521.FireBoltSpell,
 	srd521.FireballSpell, srd521.IceStormSpell, srd521.InsectPlagueSpell, srd521.LesserRestoration, srd521.LightningBoltSpell,
 	srd521.MistyStepSpell, srd521.RayOfFrostSpell, srd521.ShockingGraspSpell, srd521.SleepSpell, srd521.SleetStormSpell,
-	srd521.DivineSmiteSpell, srd521.DivineFavorSpell,
+	srd521.DivineSmiteSpell, srd521.DivineFavorSpell, srd521.SearingSmiteSpell, srd521.ShiningSmiteSpell, srd521.CommandSpell, srd521.HeroismSpell, srd521.PhantasmalKillerSpell,
 	srd521.BlindnessDeafnessSpell, srd521.ChainLightningSpell, srd521.CharmMonsterSpell, srd521.CharmPersonSpell, srd521.ChillTouchSpell,
 	srd521.ChromaticOrbSpell, srd521.CircleOfDeathSpell, srd521.ColorSpraySpell, srd521.AcidArrowSpell,
 	srd521.BlackTentaclesSpell, srd521.DisintegrateSpell, srd521.FingerOfDeathSpell, srd521.FreezingSphereSpell, srd521.HoldMonsterSpell, srd521.MagicMissileSpell,
@@ -657,10 +657,11 @@ var cohortEncounterSpells = []string{srd521.SacredFlameSpell, srd521.MassHealing
 	srd521.ThunderwaveSpell, srd521.SunbeamSpell, srd521.VampiricTouchSpell, srd521.FleshToStoneSpell}
 
 // smiteTargets is the creature the player's open smite window names: the one
-// it just hit. It needs an active encounter, an open window and a known
-// creature type.
-func smiteTargets(ctx context.Context, database statedb.DBTX, campaign domain.Campaign) ([]CohortTarget, string, error) {
-	const none = "Divine Smite needs a hit you made a moment ago with a melee weapon or an Unarmed Strike, before any other action."
+// it just hit. It needs an active encounter and an open window. Divine Smite
+// needs the creature's known type; Searing Smite its ruled Constitution save,
+// which each of its later turns reads.
+func smiteTargets(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, spell srd521.CohortSpell, lock bool) ([]CohortTarget, string, error) {
+	none := spell.Label + " needs a hit you made a moment ago with a melee weapon or an Unarmed Strike, before any other action."
 	encounter, err := ReadEncounter(ctx, database, campaign.ID)
 	if err != nil {
 		return nil, "", err
@@ -676,10 +677,19 @@ func smiteTargets(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	if i < 0 {
 		return nil, none, nil
 	}
-	if (MartialTarget{Bandit: encounter.Bandit, Beast: encounter.Beast}).CreatureType() == "" {
+	if spell.ID == srd521.DivineSmiteSpell && (MartialTarget{Bandit: encounter.Bandit, Beast: encounter.Beast}).CreatureType() == "" {
 		return nil, "The target's creature type is unknown.", nil
 	}
 	actor := encounter.Actors[i]
+	if spell.ID == srd521.SearingSmiteSpell {
+		facts, err := ReadCreatureFacts(ctx, database, campaign.ID, actor.ID, pc.ID, pc.CurrentLocationID, lock)
+		if err != nil {
+			return nil, "", err
+		}
+		if facts == nil || facts.Defense == nil {
+			return nil, "Searing Smite needs the creature's ruled Constitution saving throw, which it makes at the start of each of its turns.", nil
+		}
+	}
 	return []CohortTarget{{ID: actor.ID, Kind: "creature", Name: actor.Name, Distance: max(0, encounter.FoeDistance())}}, "", nil
 }
 
@@ -723,9 +733,9 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		// The encounter holds one player character, so a buff touches only it.
 		case srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell:
 			return t.ID != pc.ID
-		case srd521.DivineFavorSpell:
+		case srd521.DivineFavorSpell, srd521.HeroismSpell:
 			return t.ID != pc.ID
-		case srd521.DivineSmiteSpell:
+		case srd521.DivineSmiteSpell, srd521.SearingSmiteSpell, srd521.ShiningSmiteSpell:
 			return !other
 		case srd521.CureWoundsSpell:
 			touching := encounter.Space != nil && encounter.Space.DistanceFeet != nil && *encounter.Space.DistanceFeet <= 5
@@ -744,6 +754,11 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 
 var cohortRules = map[string]string{
 	srd521.DivineSmiteSpell:       "Bonus Action immediately after you hit a creature with a melee weapon or an Unarmed Strike: it takes 2d8 Radiant damage, 1d8 more if it is a Fiend or Undead, and 1d8 more for each slot level above 1. The hit must be one you just made on this turn, before anything else.",
+	srd521.SearingSmiteSpell:      "Bonus Action immediately after you hit a creature with a melee weapon or an Unarmed Strike, no Concentration, 1 minute: it takes 1d6 Fire damage, and 1d6 more for each slot level above 1. At the start of each of its turns it takes the same Fire damage, then makes a Constitution saving throw; a success ends the spell. Encounter only.",
+	srd521.ShiningSmiteSpell:      "Bonus Action immediately after you hit a creature with a melee weapon or an Unarmed Strike, Concentration up to 1 minute: it takes 2d6 Radiant damage, and 1d6 more for each slot level above 2. While the spell lasts it sheds Bright Light in a 5-foot radius, attack rolls against it have Advantage, and it can't benefit from the Invisible condition. Encounter only.",
+	srd521.HeroismSpell:           "A willing creature you touch, Concentration up to 1 minute: it is immune to the Frightened condition and gains Temporary Hit Points equal to your spellcasting ability modifier at the start of each of its turns; they don't add to a pool it already has. Fixture restriction: yourself, in an encounter.",
+	srd521.PhantasmalKillerSpell:  "A creature you can see within 120 feet makes a Wisdom saving throw, Concentration up to 1 minute. Failure: 4d10 Psychic damage, and Disadvantage on ability checks and attack rolls for the duration; at the end of each of its turns it saves again, taking the damage again on a failure and ending the spell on a success. Success: half damage, and the spell ends. +1d10 for each slot level above 4. Encounter only.",
+	srd521.CommandSpell:           "Each creature you can see within 60 feet, one for each slot level, makes a Wisdom saving throw or follows your one-word command on its next turn: Approach (it moves toward you and ends its turn within 5 feet of you), Drop (it drops what it holds and ends its turn), Flee (it spends its turn moving away from you), Grovel (it falls Prone and ends its turn) or Halt (it doesn't move and takes no action or Bonus Action). Encounter only.",
 	srd521.DivineFavorSpell:       "Bonus Action, no Concentration, 1 minute: each weapon attack that hits adds 1d4 Radiant damage. An Unarmed Strike is not a weapon attack, and a spell attack does not count.",
 	srd521.SacredFlameSpell:       "A visible creature within 60 feet makes a Dexterity saving throw; Half and Three-Quarters Cover give no bonus, Total Cover blocks. Failure: Radiant damage, 1d8 and one more at total levels 5, 11 and 17. Success: no damage.",
 	srd521.SpareTheDyingSpell:     "A creature with 0 Hit Points that is not dead becomes Stable and regains nothing. Range 15 feet, doubling at total levels 5, 11 and 17. Fixture restriction: your own characters only.",
@@ -912,10 +927,17 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		if c := casting.Concentration; c == nil || c.Spell != spell.ID || c.StartedAt > now || c.ExpiresAt <= now {
 			blocked = spell.Label + " concentration is required."
 		}
+	case spell.ID == srd521.HeroismSpell:
+		plan.Targets = []CohortTarget{self}
+		if encounter, readErr := ReadEncounter(ctx, database, campaign.ID); readErr != nil {
+			err = readErr
+		} else if encounter == nil || encounter.Status != "active" {
+			blocked = "Heroism needs an active encounter: its Temporary Hit Points come at the start of your turns, which are tracked only there."
+		}
 	case spell.ID == srd521.DetectMagicID || spell.ID == srd521.DetectEvilGoodSpell || spell.ID == srd521.DetectPoisonSpell || spell.ID == srd521.AuraOfLifeSpell || spell.ID == srd521.DivineFavorSpell:
 		plan.Targets = []CohortTarget{self}
-	case spell.ID == srd521.DivineSmiteSpell:
-		plan.Targets, blocked, err = smiteTargets(ctx, database, campaign)
+	case spell.ID == srd521.DivineSmiteSpell || spell.ID == srd521.SearingSmiteSpell || spell.ID == srd521.ShiningSmiteSpell:
+		plan.Targets, blocked, err = smiteTargets(ctx, database, campaign, pc, spell, lock)
 	case spell.ID == srd521.CureWoundsSpell:
 		needs := cohortNeeds{rangeFeet: rangeFeet}
 		var found, creatures []CohortTarget

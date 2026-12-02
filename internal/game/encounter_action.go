@@ -589,6 +589,14 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			p.Targets = append(p.Targets, option)
 		}
 		result.Targets = legal
+		if item, options, ok := srd521.ParseWeaponEntry(intent.EntryID); ok && intent.Kind == srd521.MartialAttack && (options.Light || options.Nick) {
+			switch {
+			case !active:
+				return unavailable("The Light property's extra attack needs your turn in an encounter.")
+			case encounter.Budget.LightWeapon == item:
+				return unavailable("The Light property's extra attack needs a different Light weapon from the one your Attack action used.")
+			}
+		}
 		if _, options, ok := srd521.ParseWeaponEntry(intent.EntryID); ok && intent.Kind == srd521.MartialAttack && options.Cleave != "" {
 			second, err := uuid.Parse(options.Cleave)
 			switch {
@@ -1033,6 +1041,14 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			}
 			for range encounter.PendingAtTurnEnd(actor.ID) {
 				p.Options = append(p.Options, fmt.Sprintf("At the end of %s's turn, the pending Acid Arrow deals 2d4 more Acid damage.", actor.Name))
+			}
+			for _, t := range encounter.TurnEffectsOn(actor.ID) {
+				switch t.Kind {
+				case combat.TurnEffectSearing:
+					p.Options = append(p.Options, fmt.Sprintf("At the start of %s's turn, Searing Smite deals %dd%d Fire damage, then it makes a Constitution saving throw that ends the spell on a success.", actor.Name, t.Dice, t.Sides))
+				case combat.TurnEffectCommand:
+					p.Options = append(p.Options, fmt.Sprintf("On its turn %s follows your Command (%s).", actor.Name, t.Choice))
+				}
 			}
 		}
 	}

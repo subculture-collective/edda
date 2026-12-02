@@ -115,15 +115,18 @@ foes correctly:
 - The web and TUI do not yet offer a Cleave target picker or a target for
   Approach and Retreat; the API accepts both.
 
+## Done since
+
+- Lay On Hands touches the Paladin or a living ally ruled within 5 feet; see
+  [Paladin features](paladin-features.md#lay-on-hands-859).
+- [Turn effects](turn-effects.md) act at the start or end of any creature's
+  turn (Command, Heroism, Searing Smite, Phantasmal Killer).
+- The Light property's extra attack and Nick; see
+  [weapon mastery](weapon-mastery-and-dodge.md#light-and-nick-491).
+
 ## Next
 
-1. **Lay On Hands on an ally** (#859). It needs the touched creature in the
-   intent, a preview per target and a picker in the web and TUI.
-2. **Aura of Protection and Aura of Courage on allies** (#870, #872). Nothing
+1. **Aura of Protection and Aura of Courage on allies** (#870, #872). Nothing
    makes an ally save or become Frightened yet, so the auras have no effect
    to apply until something does.
-3. **NPC-turn hooks.** Command, Heroism and similar effects that act at the
-   start or end of a specific creature's turn.
-4. **Nick (#491)** needs two-weapon fighting (the Light property's Bonus
-   Action attack), which Edda does not have yet.
-5. Pack Tactics and cover between NPCs, from a trusted ruling.
+2. Pack Tactics and cover between NPCs, from a trusted ruling.

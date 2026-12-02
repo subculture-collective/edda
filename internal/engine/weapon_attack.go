@@ -21,7 +21,7 @@ import (
 // has spent the attack or Reaction. It returns the receipt and its narration.
 func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, sheet *srd521.CharacterSheet, encounter *combat.Encounter, request PreparedAction, target *game.MartialTarget, dice srd521.Dice) (*srd521.AttackReceipt, string, error) {
 	weapon, known := srd521.LookupWeapon(prepared.Weapon)
-	_, options, ok := srd521.ParseWeaponEntry(request.Intent.EntryID)
+	item, options, ok := srd521.ParseWeaponEntry(request.Intent.EntryID)
 	if !known || !ok {
 		return nil, "", ErrActionRefresh
 	}
@@ -32,6 +32,13 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	active := encounter != nil && encounter.Status == "active"
 	own := active && encounter.Active().ID == pc.ID
 	heavy := srd521.HeavyDisadvantage(sheet, weapon)
+	// The Light property's extra attack follows an Attack action attack with a
+	// different Light weapon on this turn; the spend has already checked the
+	// rest of the turn's budget.
+	extra := options.Light || options.Nick
+	if extra && (!own || request.Intent.Kind != srd521.MartialAttack || encounter.Budget.LightWeapon == "" || encounter.Budget.LightWeapon == item || !weapon.Has("light")) {
+		return nil, "", ErrActionRefresh
+	}
 	var facts srd521.IncomingAttack
 	var factSources []string
 	if active {
@@ -63,7 +70,13 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		return nil, "", err
 	}
 	facts.MagicWeapon = prepared.MagicWeapon
-	attack, err := srd521.ResolveWeaponAttack(sheet, weapon, ac, facts, dice)
+	resolve := srd521.ResolveWeaponAttack
+	if extra {
+		resolve = srd521.ResolveLightAttack
+	} else if own && request.Intent.Kind == srd521.MartialAttack && weapon.Has("light") {
+		encounter.Budget.LightWeapon = item
+	}
+	attack, err := resolve(sheet, weapon, ac, facts, dice)
 	if err != nil {
 		return nil, "", err
 	}
@@ -154,6 +167,12 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		encounter.OpenSmite(target.ID, srd521.StrikeMeleeWeapon)
 	}
 	text := fmt.Sprintf("%s attack against %s: %s (total %d), %d %s damage.", weapon.Name, target.Name, attack.Outcome, attack.Total, attack.Damage, attack.DamageType) + markNote
+	switch {
+	case options.Nick:
+		text = "Nick: the Light property's extra attack, as part of the Attack action. " + text
+	case options.Light:
+		text = "Light: the extra attack, with your Bonus Action. " + text
+	}
 	if attack.RageDamage > 0 {
 		text += fmt.Sprintf(" It includes %d Rage Damage.", attack.RageDamage)
 	}
@@ -178,7 +197,8 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	// With several foes the encounter goes on after one drops.
 	live := active && encounter.Status == "active" && hp > 0
 	// Cleave is a choice: without a named second creature it does nothing.
-	if mastery != "" && !options.NoMastery && (mastery != srd521.MasteryCleave || options.Cleave != "") {
+	// Nick only changes how the Light property's extra attack is paid.
+	if mastery != "" && mastery != srd521.MasteryNick && !options.NoMastery && (mastery != srd521.MasteryCleave || options.Cleave != "") {
 		if err := applyMastery(ctx, tx, campaignID, pc, prepared, sheet, weapon, mastery, attack, encounter, target, active, live, options.Cleave, dice); err != nil {
 			return nil, "", err
 		}

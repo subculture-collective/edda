@@ -687,6 +687,21 @@ it('offers the isolated Paladin Lay On Hands with its choice as the entry', asyn
   expect(previewCharacterAction).toHaveBeenLastCalledWith('paladin', { actor_id: 'hero', kind: 'combat-lay-on-hands', entry_id: 'heal-max+poison' });
 });
 
+// The touched creature is chosen from the preview: the Paladin or an ally.
+it('asks which creature Lay On Hands touches', async () => {
+  const paladin = { ...sheet, scope: 'paladin-5-features-isolated-fixture', capabilities: [{ id: 'lay-on-hands', label: 'Lay On Hands', source_id: 's', playable: true }], resources: [{ id: 'lay-on-hands', label: 'Lay On Hands (pool)', current: 25, maximum: 25, source_id: 's' }] } as unknown as CharacterSheetProjection;
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-lay-on-hands', entry_id: 'heal-5' }, targets: [{ id: 'hero', label: 'Yourself', unavailable_reason: 'the creature is missing only 0 Hit Points' }, { id: 'hound', label: 'Hound', distance_feet: 5 }], costs: [{ resource_id: 'bonus-action', amount: 1 }, { resource_id: 'lay-on-hands', amount: 5 }] });
+  vi.mocked(confirmCharacterAction).mockResolvedValueOnce({ action_id: 'laid', turn_number: 1, narrative: 'Lay On Hands with a Bonus Action on Hound.', state_changes: [], combat_active: true, resolution_events: [] });
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="paladin" actorId="hero" sheet={paladin} /></QueryClientProvider>);
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'combat-lay-on-hands:heal-5');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(await screen.findByRole('button', { name: 'Confirm action' })).toBeDisabled();
+  await userEvent.selectOptions(screen.getByLabelText('Creature to touch'), 'hound');
+  await userEvent.click(screen.getByRole('button', { name: 'Confirm action' }));
+  expect(await screen.findByText('Action saved.')).toBeVisible();
+  expect(vi.mocked(confirmCharacterAction).mock.calls[0][1]).toMatchObject({ target_id: 'hound', intent: { kind: 'combat-lay-on-hands', entry_id: 'heal-5' } });
+});
+
 it('hides Lay On Hands from a sheet without the feature', () => {
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="fighter" actorId="hero" sheet={{ ...sheet, scope: 'fighter-3-features-isolated-fixture' } as unknown as CharacterSheetProjection} /></QueryClientProvider>);
   const values = Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value);
@@ -720,6 +735,23 @@ it('hides the Rogue entries from a character without them', () => {
   const values = Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value);
   expect(values).not.toContain('combat-steady-aim');
   expect(values).not.toContain('save-damage-resolve:stroke-of-luck');
+});
+
+// A Light weapon offers the Light property's extra attack, and with Weapon
+// Mastery a Nick weapon offers Nick; another weapon offers neither.
+it('offers the Light extra attack on Light weapons only', async () => {
+  const fighter = { ...sheet, capabilities: [{ id: 'weapon-mastery', label: 'Weapon Mastery', source_id: 's', playable: false }] } as unknown as CharacterSheetProjection;
+  vi.mocked(getCampaignCharacterInventory).mockResolvedValueOnce([
+    { id: 'dagger', campaign_id: 'c', name: 'Dagger', description: '', rarity: 'common', item_type: 'weapon', properties: { srd521_id: 'dagger' }, equipped: true, quantity: 1 },
+    { id: 'shortsword', campaign_id: 'c', name: 'Shortsword', description: '', rarity: 'common', item_type: 'weapon', properties: { srd521_id: 'shortsword' }, equipped: true, quantity: 1 },
+    { id: 'mace', campaign_id: 'c', name: 'Mace', description: '', rarity: 'common', item_type: 'weapon', properties: { srd521_id: 'mace' }, equipped: true, quantity: 1 },
+  ]);
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="c" actorId="hero" sheet={fighter} /></QueryClientProvider>);
+  await screen.findByRole('option', { name: 'Dagger' });
+  const values = Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value);
+  expect(values).toEqual(expect.arrayContaining(['martial-attack:dagger+light', 'martial-attack:dagger+nick', 'martial-attack:shortsword+light']));
+  expect(values).not.toContain('martial-attack:shortsword+nick');
+  expect(values.some(value => value.startsWith('martial-attack:mace+light') || value.startsWith('martial-attack:mace+nick'))).toBe(false);
 });
 
 // Any equipped SRD weapon is offered, with the choices the sheet's features add.

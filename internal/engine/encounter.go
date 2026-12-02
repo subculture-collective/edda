@@ -58,6 +58,11 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	if encounter.Status != "active" || encounter.Active().Player || encounter.Active().Ally || encounter.Reaction.Pending != nil {
 		return receipts, effects, nil
 	}
+	// A foe that fell as its turn started, to Searing Smite's burn, takes no
+	// turn.
+	if encounter.Multi() && encounter.Active().HP <= 0 {
+		return receipts, effects, emanation.endTurn(ctx, encounter)
+	}
 	// An Incapacitated creature takes no action and holds its position. A
 	// Prone one that can acts first by standing up.
 	if encounter.Active().IsIncapacitated() {
@@ -66,6 +71,16 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	// Stinking Cloud's poison leaves it no action to take; it holds position.
 	if encounter.Active().CantTakeActions() {
 		return receipts, effects, emanation.endTurn(ctx, encounter)
+	}
+	// A creature that failed Command's save follows the word first.
+	if command := encounter.Budget.Commanded; command != "" {
+		done, err := commandedTurn(ctx, encounter, emanation, command)
+		if err != nil {
+			return nil, nil, err
+		}
+		if done || encounter.Status != "active" {
+			return receipts, effects, emanation.endTurn(ctx, encounter)
+		}
 	}
 	if encounter.Active().Prone {
 		_ = encounter.Spend(encounter.Active().ID, combat.EncounterStand)
@@ -208,6 +223,9 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			// A Sap hit gives only the NPC's next attack roll Disadvantage.
 			if sap := encounter.TakeSap(npc.ID); sap != "" {
 				target.Disadvantage = append(target.Disadvantage, sap)
+			}
+			if encounter.Haunted(npc.ID) {
+				target.Disadvantage = append(target.Disadvantage, srd521.PhantasmalDisadvantage)
 			}
 			// Blur does too, unless the NPC perceives the player another way.
 			blurred, err := blurredAgainst(ctx, tx, campaignID, encounter, player, npc)

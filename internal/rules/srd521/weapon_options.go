@@ -12,6 +12,8 @@ import (
 //	divine-radiant, divine-necrotic   Divine Strike's damage type
 //	cunning-trip, cunning-withdraw    one Cunning Strike effect
 //	cleave-<creature ID>        Cleave's second creature, if the attack hits
+//	light                       the Light property's extra attack, a Bonus Action
+//	nick                        the same extra attack as part of the Attack action (Nick)
 type WeaponOptions struct {
 	NoMastery bool
 	// Divine is Divine Strike's chosen damage type, or "".
@@ -20,6 +22,9 @@ type WeaponOptions struct {
 	Cunning string
 	// Cleave is the ID of the second creature a Cleave hit attacks, or "".
 	Cleave string
+	// Light and Nick mark the Light property's extra attack, made with the
+	// Bonus Action or, with Nick, as part of the Attack action.
+	Light, Nick bool
 }
 
 // Cunning Strike effects Edda plays. Poison needs a Poisoner's Kit, which no
@@ -44,6 +49,10 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 		switch part {
 		case "no-mastery":
 			o.NoMastery = true
+		case "light":
+			o.Light = true
+		case "nick":
+			o.Nick = true
 		case "divine-radiant", "divine-necrotic":
 			o.Divine = strings.TrimPrefix(part, "divine-")
 		case "cunning-trip", "cunning-withdraw":
@@ -56,7 +65,7 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 			return "", o, false
 		}
 	}
-	return parts[0], o, parts[0] != ""
+	return parts[0], o, parts[0] != "" && !(o.Light && o.Nick)
 }
 
 // Divine Strike (SRD 5.2.1 PDF p. 38, Blessed Strikes; adapted, see

@@ -61,9 +61,22 @@ build; Push, Topple and Vex need an isolated record naming such a weapon.
   roll consumes it.
 
 Outside an encounter only Graze applies; the others record why they did not.
-Cleave (#489) and Nick (#491) are not played: Cleave needs a second creature
-and Nick a second Light weapon attack, and the encounter has one foe and no
-two-weapon attack.
+Cleave (#489) is described in [multi-creature encounters](multi-creature-encounters.md).
+
+## Light and Nick (#491)
+
+After an attack with a Light weapon as part of the Attack action on its own
+turn, the player can make one extra attack that turn with a different Light
+weapon: the entry `+light` spends the Bonus Action. With the Nick mastery of
+the weapon making the extra attack, `+nick` makes it as part of the Attack
+action and spends nothing more. Either way it is once per turn, and its
+damage adds no positive ability modifier. The encounter records the Light
+weapon's item ID in `Budget.LightWeapon` and the extra attack in
+`Budget.LightUsed`; the next turn clears both. A weapon without the Light
+property, the same weapon, a second extra attack, a spent Bonus Action and
+Nick without that mastery choice are refused. Nick itself has no effect on a
+hit. The web offers `+light` on the SRD Light weapons and `+nick` on the Nick
+ones.
 
 ## Divine Strike (#570)
 

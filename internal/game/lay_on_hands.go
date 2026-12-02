@@ -3,23 +3,52 @@ package game
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
 )
 
 // LayOnHandsTargetOf is the creature the isolated Paladin's Lay On Hands
-// touches in the two-actor encounter: the Paladin itself, with its Hit Points
-// from the sheet and its conditions from the encounter. Nothing else is in the
-// encounter to touch; a creature outside it is not offered.
-func LayOnHandsTargetOf(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, encounter *combat.Encounter) (srd521.LayOnHandsTarget, bool) {
+// touches in the encounter: the Paladin itself (id is nil or its own), with
+// its Hit Points from the sheet and its conditions from the encounter, or a
+// living ally, with its own Hit Points, conditions and ruled distance. A foe or
+// a creature outside the encounter is not offered.
+func LayOnHandsTargetOf(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, encounter *combat.Encounter, id uuid.UUID) (srd521.LayOnHandsTarget, bool) {
 	for _, actor := range encounter.Actors {
-		if actor.Player && actor.ID == pc.ID {
+		switch {
+		case actor.Player && actor.ID == pc.ID && (id == uuid.Nil || id == pc.ID):
 			return srd521.LayOnHandsTarget{ID: pc.ID.String(), Self: true, HP: sheet.HP.Value, MaxHP: sheet.MaxHP.Value, Conditions: actor.Conditions.Clone()}, true
+		case actor.Ally && actor.ID == id && actor.HP > 0:
+			target := srd521.LayOnHandsTarget{ID: id.String(), HP: actor.HP, MaxHP: actor.MaxHP, Conditions: actor.Conditions.Clone()}
+			if d := encounter.DistanceTo(id); d >= 0 {
+				target.DistanceFeet = &d
+			}
+			return target, true
 		}
 	}
 	return srd521.LayOnHandsTarget{}, false
+}
+
+// layOnHandsPlanFor is the plan an entry makes on one target. On an ally it
+// must name its points: heal-max would read the ally's private Hit Points, and
+// a refusal never says how many it is missing.
+func layOnHandsPlanFor(b *srd521.Build, sheet *srd521.CharacterSheet, target srd521.LayOnHandsTarget, entry string) (srd521.LayOnHandsPlan, error) {
+	if !target.Self {
+		if e, ok := srd521.ParseLayOnHandsRestoring(entry); ok && e.HealMax {
+			return srd521.LayOnHandsPlan{}, fmt.Errorf("On another creature, name the points to spend; its Hit Points are private.")
+		}
+	}
+	plan, err := srd521.LayOnHandsPlanOf(sheet, target, entry)
+	if err == nil {
+		err = srd521.CheckLayOnHandsPlan(b, sheet, target, plan)
+	}
+	if err != nil && !target.Self && strings.Contains(err.Error(), "missing only") {
+		err = fmt.Errorf("Lay On Hands can't restore that many Hit Points to this creature.")
+	}
+	return plan, err
 }
 
 // prepareLayOnHands previews the isolated Paladin's Lay On Hands with a Bonus
@@ -48,33 +77,57 @@ func prepareLayOnHands(pc domain.PlayerCharacter, intent ActionIntent, encounter
 		unavailable("Your Bonus Action is already spent this turn.")
 		return
 	}
-	target, ok := LayOnHandsTargetOf(pc, sheet, encounter)
-	if !ok {
-		unavailable("Lay On Hands needs your active encounter turn.")
-		return
+	// Each creature to touch is offered with its own availability: the
+	// Paladin itself, then each living ally.
+	ids := []uuid.UUID{pc.ID}
+	for _, a := range encounter.Actors {
+		if a.Ally && a.HP > 0 {
+			ids = append(ids, a.ID)
+		}
 	}
-	plan, err := srd521.LayOnHandsPlanOf(sheet, target, intent.EntryID)
-	if err != nil {
-		unavailable(err.Error())
-		return
+	p.Targets = []ActionTarget{}
+	var plan *srd521.LayOnHandsPlan
+	var self srd521.LayOnHandsTarget
+	selfReason := ""
+	for _, id := range ids {
+		target, ok := LayOnHandsTargetOf(pc, sheet, encounter, id)
+		if !ok {
+			unavailable("Lay On Hands needs your active encounter turn.")
+			return
+		}
+		option := ActionTarget{ID: id, Label: "Yourself", DistanceFeet: target.DistanceFeet}
+		if !target.Self {
+			option.Label = encounterActorName(encounter, id)
+		}
+		touched, err := layOnHandsPlanFor(envelope.Build, sheet, target, intent.EntryID)
+		switch {
+		case err != nil:
+			option.UnavailableReason = err.Error()
+		case plan == nil:
+			plan = &touched
+		}
+		if target.Self {
+			self, selfReason = target, option.UnavailableReason
+		}
+		p.Targets = append(p.Targets, option)
 	}
-	if err := srd521.CheckLayOnHandsPlan(envelope.Build, sheet, target, plan); err != nil {
-		unavailable(err.Error())
+	if plan == nil {
+		unavailable(selfReason)
 		return
 	}
 	healing, poison := plan.Healing, plan.Poison
 	pool, maximum := resourceOf(sheet, srd521.FeatureLayOnHands)
 	cost := plan.Cost()
 	p.Modifier = nil
-	p.Targets = []ActionTarget{}
 	p.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}, {ResourceID: srd521.FeatureLayOnHands, Amount: cost}}
 	p.CostStatus = "fixture-only"
 	p.SourceIDs = []string{"srd-5.2.1:character/feature/paladin/lay-on-hands"}
-	p.Options = []string{
-		fmt.Sprintf("Lay On Hands: with a Bonus Action, touch yourself and spend %d of %d pool points (%d left), restoring %d Hit Points (%d to %d).", cost, pool, pool-cost, healing, target.HP, target.HP+healing),
+	p.Options = []string{fmt.Sprintf("Lay On Hands: with a Bonus Action, touch a creature and spend %d of %d pool points (%d left), restoring %d Hit Points.", cost, pool, pool-cost, healing)}
+	if selfReason == "" {
+		p.Options[0] = fmt.Sprintf("Lay On Hands: with a Bonus Action, touch yourself and spend %d of %d pool points (%d left), restoring %d Hit Points (%d to %d).", cost, pool, pool-cost, healing, self.HP, self.HP+healing)
 	}
 	if healing == 0 {
-		p.Options[0] = fmt.Sprintf("Lay On Hands: with a Bonus Action, touch yourself and spend %d of %d pool points (%d left); no Hit Points are restored.", cost, pool, pool-cost)
+		p.Options[0] = fmt.Sprintf("Lay On Hands: with a Bonus Action, touch a creature and spend %d of %d pool points (%d left); no Hit Points are restored.", cost, pool, pool-cost)
 	}
 	if poison {
 		p.Options = append(p.Options, fmt.Sprintf("The Poisoned condition is removed for %d of those points; they heal nothing.", srd521.PoisonedRemovalCost))
@@ -82,5 +135,15 @@ func prepareLayOnHands(pc domain.PlayerCharacter, intent ActionIntent, encounter
 	if len(plan.Ends) > 0 {
 		p.Options = append(p.Options, fmt.Sprintf("Restoring Touch ends %d chosen condition instance(s) for %d points each; those points heal nothing, and every other instance stays.", len(plan.Ends), srd521.RestoringTouchCost))
 	}
-	p.Options = append(p.Options, fmt.Sprintf("The pool holds %d points (%d per Paladin level). Only a Long Rest restores it. Another creature cannot be touched in this two-actor encounter.", maximum, srd521.LayOnHandsPerLevel))
+	p.Options = append(p.Options, fmt.Sprintf("The pool holds %d points (%d per Paladin level). Only a Long Rest restores it. Choose yourself, or an ally ruled within %d feet of you.", maximum, srd521.LayOnHandsPerLevel, srd521.LayOnHandsTouchFeet))
+}
+
+// encounterActorName is an encounter actor's name.
+func encounterActorName(encounter *combat.Encounter, id uuid.UUID) string {
+	for _, a := range encounter.Actors {
+		if a.ID == id {
+			return a.Name
+		}
+	}
+	return ""
 }

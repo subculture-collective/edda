@@ -158,6 +158,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if prepared.Economy.Sale(request.TargetID) == nil {
 			return nil, ErrActionRefresh
 		}
+	} else if request.Intent.Kind == combat.EncounterLayOnHands {
+		// Lay On Hands touches the Paladin itself or a living ally.
+		if request.TargetID != uuid.Nil && request.TargetID != pc.ID && (prepared.Encounter == nil || !slices.ContainsFunc(prepared.Encounter.Actors, func(a combat.EncounterActor) bool { return a.Ally && a.ID == request.TargetID && a.HP > 0 })) {
+			return nil, ErrActionRefresh
+		}
 	} else if request.Intent.Kind == combat.EncounterEndPalm {
 		// Only a detonation names a target: the creature under the vibrations.
 		detonate := request.Intent.EntryID == srd521.PalmDetonateEntry || request.Intent.EntryID == srd521.PalmDetonateAttackEntry
@@ -514,12 +519,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		receipt, tool, label = healed, "srd_encounter", "Wholeness of Body"
 		narrative = fmt.Sprintf("Wholeness of Body with a Bonus Action: d%d rolled %d %+d (Wisdom), regaining %d HP (%d to %d). %d uses remain until a Long Rest.", healed.Sides, healed.Die, healed.Wisdom, healed.Healing, healed.HPBefore, healed.HPAfter, healed.UsesAfter)
 	} else if request.Intent.Kind == combat.EncounterLayOnHands {
-		laid, err := resolveLayOnHands(ctx, tx, campaignID, pc, sheet, encounter, request.Intent.EntryID)
+		laid, err := resolveLayOnHands(ctx, tx, campaignID, pc, sheet, encounter, request.Intent.EntryID, request.TargetID)
 		if err != nil {
 			return nil, err
 		}
 		receipt, tool, label = laid, "srd_encounter", "Lay On Hands"
 		narrative = fmt.Sprintf("Lay On Hands with a Bonus Action: you spend %d pool points (%d to %d left) and regain %d HP (%d to %d).", laid.Spent, laid.PoolBefore, laid.PoolAfter, laid.Healing, laid.HPBefore, laid.HPAfter)
+		if laid.TargetID != pc.ID.String() {
+			narrative = fmt.Sprintf("Lay On Hands with a Bonus Action on %s: you spend %d pool points (%d to %d left) and it regains %d HP.", laid.Target, laid.Spent, laid.PoolBefore, laid.PoolAfter, laid.Healing)
+		}
 		if laid.RemovedPoison {
 			narrative += fmt.Sprintf(" The Poisoned condition is removed for %d of those points, which heal nothing.", srd521.PoisonedRemovalCost)
 		}
@@ -688,6 +696,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		tool = "srd_attack"
 		label = strings.TrimSuffix(attack.Weapon, " (one hand)")
 		narrative = text + " One fixture Attack action recorded."
+		if kind := game.SpendKind(request.Intent); kind == combat.EncounterLightAttack || kind == combat.EncounterNickAttack {
+			narrative = text
+		}
 		if request.Intent.Kind == combat.EncounterReact {
 			narrative = "Opportunity attack. " + text + " One reaction spent; it recovers at the start of your next turn."
 			if err := emanation.finishWithdrawal(ctx, encounter); err != nil {

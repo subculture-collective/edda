@@ -185,6 +185,10 @@ func ApplyConditionInstance(ctx context.Context, tx pgx.Tx, campaignID, creature
 	if player && instance.Condition == srd521.ConditionFrightened && actor != nil && actor.Courage && !before.IsIncapacitated() {
 		immunities = append(immunities, srd521.ConditionFrightened)
 	}
+	// Heroism: its creature is immune to Frightened while the spell lasts.
+	if instance.Condition == srd521.ConditionFrightened && actor != nil && encounter.Heroic(creatureID) {
+		immunities = append(immunities, srd521.ConditionFrightened)
+	}
 	receipt, events, err := srd521.ResolveInstanceApply(before, instance, immunities)
 	if err != nil || !receipt.Applied {
 		return receipt, err
