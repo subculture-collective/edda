@@ -283,6 +283,9 @@ export interface CharacterSheetProjection {
   temporary_hp_offer?: number;
   failed_save?: { ability: string; total: number; dc: number };
   fly_speed?: number;
+  // Trusted size, one category larger while an Enlarge lasts; the live Enlarge cast.
+  size?: string;
+  enlarged_by?: string;
   // Why Strength and Dexterity tests are unavailable in the worn armor.
   untrained_armor?: string;
   // The isolated Monk's Focus save DC, from Monk level 2.
@@ -898,6 +901,7 @@ export interface AttackReceipt {
  sneak_attack?: ExtraDamagePart;
  /** Separate damage parts, not included in damage. */
  radiant_strikes?: ExtraDamagePart;
+ enlarge?: ExtraDamagePart;
  divine_strike?: ExtraDamagePart;
  hunters_mark?: ExtraDamagePart;
  cunning_strike?: CunningStrikeReceipt;

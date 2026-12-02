@@ -241,6 +241,17 @@ func applyCohortNote(ctx context.Context, database statedb.DBTX, campaign, actor
 			}
 		}
 	}
+	// An enlarged creature has Advantage on Strength checks and saving throws.
+	if (preview.Intent.Kind == srd521.AbilityCheck || preview.Intent.Kind == srd521.SavingThrow) && (preview.Intent.Ability == "strength" || preview.Intent.EntryID == EasyAthleticsEntry) {
+		enlarged, err := ReadCohortEffects(ctx, database, campaign, actor, srd521.EnlargeReduceSpell, now)
+		if err != nil {
+			return err
+		}
+		if len(enlarged) > 0 {
+			seen = append(seen, enlarged[0].Concentration.ID)
+			preview.Options = append(preview.Options, "Enlarge: Advantage on this Strength check or saving throw.")
+		}
+	}
 	switch preview.Intent.Kind {
 	case srd521.SavingThrow, srd521.SaveDamageResolve, srd521.DeathSave, srd521.CounterspellReact, srd521.MartialAttack, combat.EncounterReact, combat.EncounterEndTurn:
 		bond, err := ReadWardingBond(ctx, database, campaign, actor, now)

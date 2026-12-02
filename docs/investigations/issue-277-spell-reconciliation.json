@@ -14,13 +14,13 @@
  "counts": {
   "records": {
    "supported": 137,
-   "unavailable": 169,
-   "partial": 33
+   "unavailable": 167,
+   "partial": 35
   },
   "mechanic_keys": {
-   "unavailable": 658,
+   "unavailable": 651,
    "supported": 330,
-   "partial": 132
+   "partial": 139
   }
  },
  "deduplication": {
@@ -3254,12 +3254,24 @@
     "concentration.source-duration",
     "components.material"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_coverage5.go:DetectThoughtsSpell"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_coverage5_test.go:TestThoughtsBarriers",
+     "internal/rules/srd521/spell_coverage5_test.go:TestThoughtsAreSensedOnlyOfCreaturesWithThoughtsToSense"
+    ],
+    "integration": [
+     "internal/handlers/sorcerer_spells_wave2_integration_test.go:TestIntegrationDetectThoughtsSensesPresenceOnly"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Not played: Read Thoughts and probing a mind need free text (#1289, #1290)."
+   ],
    "owners": [
-    {
-     "issue": 1288,
-     "tracker": 2151
-    },
     {
      "issue": 1289,
      "tracker": 2151
@@ -3827,12 +3839,24 @@
     "concentration.source-duration",
     "components.material"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_coverage5.go:EnlargeReduceSpell"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_coverage5_test.go:TestEnlargeGivesStrengthChecksAndSavesAdvantageOnly",
+     "internal/rules/srd521/spell_coverage5_test.go:TestEnlargeAddsOneD4OnlyToAHit"
+    ],
+    "integration": [
+     "internal/handlers/sorcerer_spells_wave2_integration_test.go:TestIntegrationEnlargeAdvantageAndDamage"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Not played: the Reduce option (#1308, #1309) and an unwilling creature's Constitution save; only a willing character is enlarged."
+   ],
    "owners": [
-    {
-     "issue": 1307,
-     "tracker": 2151
-    },
     {
      "issue": 1308,
      "tracker": 2151
@@ -11079,8 +11103,8 @@
     1254,
     1833,
     1834,
-    "F08",
-    "F02"
+    "F02",
+    "F08"
    ]
   },
   "attack.ranged-spell": {
@@ -11290,7 +11314,6 @@
     "detect-thoughts"
    ],
    "owners": [
-    1288,
     1289,
     1290
    ]
@@ -11668,12 +11691,11 @@
    ]
   },
   "check.arcana-ends-probe": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "detect-thoughts"
    ],
    "owners": [
-    1288,
     1289,
     1290
    ]
@@ -12484,7 +12506,6 @@
     1283,
     1284,
     1285,
-    1288,
     1289,
     1290,
     1295,
@@ -12496,7 +12517,6 @@
     1304,
     1305,
     1306,
-    1307,
     1308,
     1309,
     1873,
@@ -12987,7 +13007,6 @@
     1283,
     1284,
     1285,
-    1288,
     1289,
     1290,
     1047,
@@ -13003,7 +13022,6 @@
     1304,
     1305,
     1306,
-    1307,
     1308,
     1309,
     1594,
@@ -18393,12 +18411,11 @@
    ]
   },
   "probe.thoughts-wisdom-save": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "detect-thoughts"
    ],
    "owners": [
-    1288,
     1289,
     1290
    ]
@@ -18560,12 +18577,11 @@
    ]
   },
   "read.thoughts": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "detect-thoughts"
    ],
    "owners": [
-    1288,
     1289,
     1290
    ]
@@ -19432,12 +19448,11 @@
    ]
   },
   "save.enlarge-reduce-constitution-unwilling": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "enlarge-reduce"
    ],
    "owners": [
-    1307,
     1308,
     1309
    ]
@@ -20470,12 +20485,11 @@
    ]
   },
   "sense.thoughts": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "detect-thoughts"
    ],
    "owners": [
-    1288,
     1289,
     1290
    ]
@@ -20560,23 +20574,21 @@
    ]
   },
   "size.enlarge": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "enlarge-reduce"
    ],
    "owners": [
-    1307,
     1308,
     1309
    ]
   },
   "size.reduce": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "enlarge-reduce"
    ],
    "owners": [
-    1307,
     1308,
     1309
    ]

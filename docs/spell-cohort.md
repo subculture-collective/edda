@@ -404,7 +404,7 @@ Advantage, unless the other creature can see Invisible creatures. A live spell
 also gives Advantage on Initiative when the encounter starts. The sheet lists a
 live Invisibility as the `spell-invisible` capability.
 
-**Not modelled.** Fly's fall when it ends (#1336): Edda has no altitude.
+**Not modelled.** Fly's fall when it ends: Edda has no altitude. `srd521.ResolveFlyEnd` decides it from stated facts (see the [fifth wave](#fifth-wave-sorcerer-spell-items-2151)), but no cast calls it (#1336).
 Creatures can't be targeted, and the invisible creature's gear is not tracked.
 Damage that a spell cast before the Invisibility deals later (Acid Arrow's
 second damage) is that earlier cast's, so it ends nothing: an Edda reading of
@@ -627,7 +627,7 @@ casts it through the cohort path. Nothing here grants production casting.
 | Harm (6, Cleric) | One visible creature within 60 feet makes a Constitution save: 14d6 Necrotic on a failure, half on a success; a higher slot adds nothing. On a failure its Hit Point maximum also falls by the Necrotic damage it took, never below 1, until a Long Rest. A creature's reductions are saved as `srd521_hp_max_reductions` on its NPC row (the same `HPMaxReduction` record as a character's), the ruled `max_hp` less them is its maximum, its current Hit Points are capped there, and in an encounter the actor's maximum falls too. A creature the damage kills keeps no reduction. Creatures only; no Edda effect applies a reduction to a character. No Long Rest removes a creature's reduction. |
 | Hypnotic Pattern (3, Bard, Sorcerer, Warlock, Wizard) | A ruled 30-foot Cube within 120 feet, Concentration up to 1 minute, Somatic and Material only. Each creature in it that can see the pattern (a Blinded one makes no save) makes a Wisdom save; on a failure it has the Charmed condition by the caster and, while Charmed, an Incapacitated instance of its own and a Speed of 0 (`Conditions.Effects` reads the spell's Charmed instance). Each condition has its own record, so damage ends the spell on that creature and only it, and so does the `shake` option: an action and no slot that shakes the nearest held foe within 5 feet. Ending the Concentration ends all of them. Encounter only for the held creature's turns; a creature outside the encounter saves and the receipt says no turn order is tracked for it. |
 | Fear (3, Bard, Sorcerer, Warlock, Wizard) | A 30-foot Cone from the caster, Concentration up to 1 minute. Each creature in the ruled Cone makes a Wisdom save; on a failure it drops what it holds (Edda tracks no object an NPC holds) and has the Frightened condition, which the caster causes. On each of its turns it takes the Dash action and moves away from the caster by the declared path (as Command's Flee does, with the Dash first), unless there is nowhere to move; at the end of a turn that ends without line of sight to the caster it saves again, a success ending the spell on it and only its own Frightened instance. A Heroism immunity applies. |
-| Slow (3, Bard, Sorcerer, Wizard) | Up to six of the creatures in a ruled 40-foot Cube within 120 feet (the `target_ids` name which; the rest are not mandatory), Concentration up to 1 minute. Each makes a Wisdom save; on a failure its Speed is halved (Freedom of Movement keeps it), it takes -2 to Armor Class (every attack roll against it, the spell attack included) and to Dexterity saves, it can't take Reactions (no Opportunity Attack) and a Multiattack makes one attack. At the end of each of its turns it saves again; a success ends the spell on it. Encounter only, and only the encounter's foes: an NPC has no Bonus Action or spell, so "an action or a Bonus Action, not both" and the 25 percent failure of a Somatic spell have nothing to act on, and #1402 stays open. |
+| Slow (3, Bard, Sorcerer, Wizard) | Up to six of the creatures in a ruled 40-foot Cube within 120 feet (the `target_ids` name which; the rest are not mandatory), Concentration up to 1 minute. Each makes a Wisdom save; on a failure its Speed is halved (Freedom of Movement keeps it), it takes -2 to Armor Class (every attack roll against it, the spell attack included) and to Dexterity saves, it can't take Reactions (no Opportunity Attack) and a Multiattack makes one attack. At the end of each of its turns it saves again; a success ends the spell on it. Encounter only, and only the encounter's foes: an NPC has no Bonus Action or spell, so the turn limit and the Somatic failure below have nothing to act on there. A Slowed *player* (no player action causes it; a test puts the effect on it) is limited too: see [Slow's turn limits](#slows-turn-limits-1402). |
 | See Invisibility (2), True Seeing (6) | Real sight in an encounter, read by the shared sight rule. See Invisibility lists a `see-invisibility` sense and True Seeing a `truesight` sense of 120 feet on the sheet. The encounter reads them each time it settles (`SceneLight.SeesInvisible` and `Truesight`, with no light ruling needed): the creature sees Invisible creatures as if they were visible, so an Invisible foe no longer gives it Disadvantage to attack or gives the foe Advantage; Truesight does so within its range only, and also sees in Darkness and in magical Darkness, as Devil's Sight does, but not through fog. A foe with Truesight in its stat block sees an Invisible player. The Invisible condition itself stays and everyone else still can't see it; Blinded sees nothing. **Not played:** visual illusions, true forms of transformed creatures and the Ethereal Plane. |
 
 **Not done.** Spiritual Weapon needs a Bonus Action repeat variant of the Vampiric Touch path
@@ -656,7 +656,7 @@ Nothing here grants production casting.
 **Not done.** Dispel Magic, Remove Curse and Greater Restoration's remaining parts wait for
 open blockers (#355, #359, #625). Greater Restoration ends no curse or cursed-item Attunement
 (#625: Edda holds no curse on a character and no cursed item) and no ability-score reduction
-(#626: no reduction is recorded); Enlarge/Reduce needs creature sizes; Counterspell's player trigger
+(#626: no reduction is recorded); Enlarge/Reduce's Enlarge option is in the [fifth wave](#fifth-wave-sorcerer-spell-items-2151) and its Reduce option waits for the other items (#1308, #1309); Counterspell's player trigger
 (#1277, #1278) is its own window.
 
 ### Shield (#1399)
@@ -733,11 +733,59 @@ its earlier one. They end when their span runs out; they live in the encounter a
 are not tracked afterwards. Zone of Truth's lie is the GM's judgement, not an
 engine check. Flame Blade's free hand isn't tracked, so casting it with full
 hands isn't refused. Weird's and Meteor Swarm's targets come from rulings, not
-geometry. Flaming Sphere, Enlarge/Reduce, Dragon's Breath, True Strike and
+geometry. Flaming Sphere, Dragon's Breath, True Strike and
 Magic Circle stay open: they need movement, creature size, a granted action or a
 weapon attack made inside a cast.
 
 Tests: `spell_coverage4_test.go`, `spell_coverage4_integration_test.go`.
+
+## Fifth wave: Sorcerer spell items (#2151)
+
+Part of the Sorcerer tracker (#2151): #1288, #1307, #1402 and the rule functions
+for #1336 and #1345. Source: SRD 5.2.1 PDF pp. 123, 127-128, 133-134, 136-137 and
+163, CC-BY-4.0; the facts and restrictions are Edda adaptations (see
+[conformance](srd-5.2.1-conformance.md)). The spells are cohort spells, so a
+caster whose printed list names one casts it through the spell cohort path. Code:
+`spell_coverage5.go` in `internal/rules/srd521`, `internal/game` and
+`internal/engine`. Nothing here grants production casting, and no player can
+reach the isolated fixtures.
+
+| Spell | Resolves as |
+|---|---|
+| Detect Thoughts (2, Bard, Sorcerer, Wizard) | Concentration up to 1 minute, a Copper Piece from the caster's recorded coins (not used up). The cast is Sense Thoughts: it senses whether thoughts of creatures that know a language or are telepathic are within 30 feet. It reads `srd521_sense` NPC rows with `sense: "thoughts"`, `kind` `language` or `telepathy` (`none` is not sensed), `distance_feet` and a `barrier`: `none`, or `<material>:<inches>`. One foot of stone, dirt or wood, one inch of metal and any thin lead block it; 1 inch of wood does not. An unreadable barrier is not guessed. The receipt says how many creatures, never which, where, or what they think, and the preview discloses nothing. `detect-thoughts:sense` senses again with a Magic action and no slot, while the Concentration lasts. Ending the Concentration ends the sensing and nothing else. Read Thoughts and probing a mind need free text and are not played. Outside encounters only. |
+| Enlarge/Reduce (2, Bard, Druid, Sorcerer, Wizard), Enlarge option | One willing character the caster sees within 30 feet (the caster or its owner's other characters), Concentration up to 1 minute. A character's size is the trusted `srd521_size` fact; without it, or at Gargantuan, the character is not offered, so a size is never inferred. The sheet then lists the next size category (`size`, `enlarged_by`). While it lasts: Advantage on Strength checks and Strength saving throws (`ResolveCheck` reads the sheet; Dexterity and attack rolls get nothing), and a weapon attack or Unarmed Strike hit deals an extra 1d4 in the attack's own damage type (doubled on a Critical Hit; a separate part, so a miss deals nothing and Resistance applies to each part). Thrown weapons and ammunition get the die too. A spell attack is not a weapon. Ability scores are unchanged. A creature or object that is not a willing character, the Reduce option and an unwilling creature's Constitution save are not played; encounter actor sizes are not changed; Flurry of Blows strikes do not add the die. |
+
+### Slow's turn limits (#1402)
+
+A Slowed creature takes an action or a Bonus Action on its turn, not both, makes
+one attack with the Attack action, and a spell of its own with a Somatic component
+fails 25 percent of the time (a d100 of 25 or less). No player action slows the
+player, since a foe casts no Slow, so this is a rules-only path: a test puts the
+effect on the player, and `Encounter.Spend` then refuses the second of the two
+(`srd521.SlowTurnRefusal`) and limits the Attack action to one attack. A cast spends
+its slot, action and components before the draw. On a failure nothing starts or is
+dealt, the Concentration it would have replaced stays, and nothing is refunded; the
+receipt keeps the draw (`slow_cast`). A spell without a Somatic component, or one
+cast with Subtle Spell, draws nothing. Edda's old d20 next-turn delay is not the rule.
+
+### Rule functions with no caller (#1336, #1345)
+
+- **Fly's ending fall.** `srd521.ResolveFlyEnd` decides from stated facts: the creature
+  falls only when its height above the ground is stated and above 0, no other source
+  keeps it aloft and nothing stops the fall. An unknown height is an error that asks for a
+  ruling, never an inferred fall. No cast or ending calls it: Edda keeps no altitude, and the
+  ending (a lost Concentration, a new cast, the minute) has no single place to hang it.
+  A declared fall that Feather Fall stops already works, see [declared fall](declared-fall.md).
+- **Globe of Invulnerability.** `srd521.GlobeBlocks` says a spell of level 5 or less (one more
+  for each slot level above 6) cast from outside the 10-foot Emanation does not affect a creature
+  inside; a spell cast from inside, a higher spell, an attack that is not a spell and a target
+  outside are not stopped. Edda has no map to say who is inside an immobile barrier, so the spell is
+  not a cohort spell and nothing calls the function.
+
+Not done: True Strike (#1429). It makes a weapon attack inside a cast, and the Sorcerer and Wizard
+fixtures have no weapon training for the weapon-attack path to check.
+
+Tests: `spell_coverage5_test.go` and `sorcerer_spells_wave2_integration_test.go`.
 
 ## Clients and tests
 
@@ -750,5 +798,5 @@ Tests: `spell_cohort_test.go`, `life_spells_test.go`, `area_spells_test.go`,
 `combat/spell_zones_test.go`, `circle_wave2_integration_test.go`, `spell_cohort_integration_test.go`,
 `spell_life_integration_test.go`, `circle_spells_integration_test.go`,
 `arcane_spells_test.go`, `combat/afflictions_test.go`,
-`arcane_spells_wave1_integration_test.go`, `buff_state_test.go`, `buff_state_integration_test.go`, `arcane_spells_wave3_test.go`, `arcane_spells_wave3_integration_test.go`, `paladin_spells_wave3_test.go`, `paladin_wave3_integration_test.go`, `ranger_spells_test.go`, `ranger_spells_wave2_test.go`, `ranger_cohort_test.go`, `ranger_spells_integration_test.go`, `ranger_spells_wave2_integration_test.go`, `warlock_spells_test.go`, `warlock_spells_integration_test.go`, `spell_coverage_test.go`, `spell_coverage_integration_test.go`, `spell_coverage2_test.go`, `spell_coverage2_integration_test.go`, `spell_coverage3_test.go`, `spell_coverage3_integration_test.go`, `spell_coverage4_test.go`, `spell_coverage4_integration_test.go`,
+`arcane_spells_wave1_integration_test.go`, `buff_state_test.go`, `buff_state_integration_test.go`, `arcane_spells_wave3_test.go`, `arcane_spells_wave3_integration_test.go`, `paladin_spells_wave3_test.go`, `paladin_wave3_integration_test.go`, `ranger_spells_test.go`, `ranger_spells_wave2_test.go`, `ranger_cohort_test.go`, `ranger_spells_integration_test.go`, `ranger_spells_wave2_integration_test.go`, `warlock_spells_test.go`, `warlock_spells_integration_test.go`, `spell_coverage_test.go`, `spell_coverage_integration_test.go`, `spell_coverage2_test.go`, `spell_coverage2_integration_test.go`, `spell_coverage3_test.go`, `spell_coverage3_integration_test.go`, `spell_coverage4_test.go`, `spell_coverage4_integration_test.go`, `spell_coverage5_test.go`, `sorcerer_spells_wave2_integration_test.go`,
 `tui/spell_test.go` and `frontend/tests/browser/spell-cohort.spec.ts`.

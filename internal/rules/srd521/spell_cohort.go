@@ -179,7 +179,7 @@ var LocateObjectKinds = strings.Fields("book coin document jewelry key ring tool
 
 // CohortSpellByID returns a cohort spell's contract.
 func CohortSpellByID(id string) (CohortSpell, bool) {
-	for _, s := range slices.Concat(cohortSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells, paladinWave3Spells, warlockCohortSpells, warlockAreaSpells, warlockReactionSpells, reactionSpells, bardCohortSpells, bardAreaSpells, coverageAreaSpells, coverageHealSpells, coverageEffectSpells, coverage2Spells(), coverage3Spells, coverage3AreaSpells, coverage4Spells()) {
+	for _, s := range slices.Concat(cohortSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells, paladinWave3Spells, warlockCohortSpells, warlockAreaSpells, warlockReactionSpells, reactionSpells, bardCohortSpells, bardAreaSpells, coverageAreaSpells, coverageHealSpells, coverageEffectSpells, coverage2Spells(), coverage3Spells, coverage3AreaSpells, coverage4Spells(), coverage5Spells) {
 		if s.ID == id {
 			return s, true
 		}
@@ -200,6 +200,7 @@ func (s CohortSpell) Choices() []SpellChoice {
 	out := append(append(circleChoices(s.ID), rangerChoices(s.ID)...), paladinWave3Choices(s.ID)...)
 	out = append(out, coverage3Choices(s.ID)...)
 	out = append(out, coverage4Choices(s.ID)...)
+	out = append(out, coverage5Choices(s.ID)...)
 	out = append(out, warlockSpellChoices(s.ID)...)
 	// A Ritual with a mode of its own lists each mode as a Ritual in its choices.
 	if s.Ritual && s.ID != AlarmSpell && s.ID != LocateAnimalsOrPlants && s.ID != FindFamiliarSpell {
@@ -247,7 +248,7 @@ func (s CohortSpell) Choices() []SpellChoice {
 
 // ChoiceRequired reports a spell that cannot be cast without a choice.
 func (s CohortSpell) ChoiceRequired() bool {
-	return s.ID == LocateObjectSpell || s.ID == GuidanceSpell || s.ID == ResistanceSpell || s.ID == GreaterRestoration || s.ID == LesserRestoration || s.ID == EnhanceAbilitySpell || s.ID == AlarmSpell || wave2ChoiceRequired(s.ID) || arcaneWave3ChoiceRequired(s.ID) || s.ID == ChromaticOrbSpell || s.ID == BlindnessDeafnessSpell || s.ID == SorcerousBurstSpell || s.ID == CommandSpell || s.ID == FindFamiliarSpell || paladinWave3ChoiceRequired(s.ID) || s.ID == HexSpell || s.ID == FireShieldSpell || s.ID == BestowCurseSpell
+	return s.ID == LocateObjectSpell || s.ID == GuidanceSpell || s.ID == ResistanceSpell || s.ID == GreaterRestoration || s.ID == LesserRestoration || s.ID == EnhanceAbilitySpell || s.ID == AlarmSpell || wave2ChoiceRequired(s.ID) || arcaneWave3ChoiceRequired(s.ID) || s.ID == ChromaticOrbSpell || s.ID == BlindnessDeafnessSpell || s.ID == SorcerousBurstSpell || s.ID == CommandSpell || s.ID == FindFamiliarSpell || paladinWave3ChoiceRequired(s.ID) || s.ID == HexSpell || s.ID == FireShieldSpell || s.ID == BestowCurseSpell || s.ID == EnlargeReduceSpell
 }
 
 // ParseCohortEntry splits a spell entry and accepts only a listed choice.
@@ -472,6 +473,8 @@ func validCohortConcentration(c *Concentration) bool {
 		return slices.Contains(resistanceChoices, c.Choice) && len(c.RecipientIDs) == 1
 	case EnhanceAbilitySpell:
 		return slices.Contains(EnhanceAbilities, c.Choice) && len(c.RecipientIDs) >= 1 && len(c.RecipientIDs) <= EnhanceAbilityTargets(9)
+	case EnlargeReduceSpell:
+		return c.Choice == EnlargeChoice && len(c.RecipientIDs) == 1
 	case StoneskinSpell:
 		return c.Choice == "" && len(c.RecipientIDs) == 1
 	case ProtectionFromEnergySpell:
@@ -691,9 +694,11 @@ type CohortCastReceipt struct {
 	// Metamagic is the Sorcerer's Metamagic on the cast and the points it
 	// spent.
 	Metamagic *MetamagicPlan `json:"metamagic,omitempty"`
-	Results   []CohortResult `json:"results"`
-	Reason    string         `json:"reason"`
-	SourceIDs []string       `json:"source_ids"`
+	// SlowCast is the Somatic-failure draw of a Slowed caster's spell.
+	SlowCast  *SlowCastReceipt `json:"slow_cast,omitempty"`
+	Results   []CohortResult   `json:"results"`
+	Reason    string           `json:"reason"`
+	SourceIDs []string         `json:"source_ids"`
 }
 
 // CohortResult is the cast's outcome for one target.
@@ -849,7 +854,7 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 			c.Concentration.ExpiresAt = r.TimeAfter + min(metamagicDayCap, 2*spell.ConcentrationFor(slot))
 			c.Concentration.Extended = true
 		}
-		if spell.ID == GuidanceSpell || spell.ID == ResistanceSpell || spell.ID == EnhanceAbilitySpell || spell.ID == ProtectionFromEnergySpell || spell.ID == HexSpell {
+		if spell.ID == GuidanceSpell || spell.ID == ResistanceSpell || spell.ID == EnhanceAbilitySpell || spell.ID == ProtectionFromEnergySpell || spell.ID == HexSpell || spell.ID == EnlargeReduceSpell {
 			c.Concentration.Choice = choice
 		}
 		if _, area := AreaSpellByID(spell.ID); (area || IsRepeatSpell(spell.ID)) && spell.Concentration > 0 {

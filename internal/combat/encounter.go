@@ -1,6 +1,7 @@
 package combat
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -503,8 +504,52 @@ func (e *Encounter) AttackedThisTurn(id uuid.UUID) bool {
 func (e *Encounter) Active() *EncounterActor { return &e.Actors[e.Turn] }
 
 // Spend validates and consumes one supported resource. A move spends five feet;
-// scene/range adjudication remains a separate boundary.
+// scene/range adjudication remains a separate boundary. A Slowed player can
+// take an action or a Bonus Action on its turn, not both (slowTurn).
 func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
+	if err := e.slowTurn(actor, kind); err != nil {
+		return err
+	}
+	return e.spend(actor, kind)
+}
+
+// slowTurn refuses the second of an action and a Bonus Action on the turn of a
+// player a live Slow holds. It tries the spend on a detached copy to see which
+// of the two it would take, so the real encounter changes only if it is allowed;
+// a spend the copy refuses is left for the real one to refuse in its own words.
+func (e *Encounter) slowTurn(actor uuid.UUID, kind string) error {
+	if e.Status != "active" || e.Active().ID != actor || !e.Active().Player || !e.Slowed(actor) {
+		return nil
+	}
+	raw, err := json.Marshal(e)
+	if err != nil {
+		return err
+	}
+	var trial Encounter
+	if err := json.Unmarshal(raw, &trial); err != nil {
+		return err
+	}
+	if trial.spend(actor, kind) != nil {
+		return nil
+	}
+	action := e.Budget.Action && !trial.Budget.Action || e.Budget.SurgeAction && !trial.Budget.SurgeAction
+	bonus := e.Budget.BonusAction && !trial.Budget.BonusAction
+	switch {
+	case action && bonus:
+		return errors.New(srd521.SlowTurnRefusal)
+	case action:
+		if reason := srd521.SlowTurnReason(false, !e.Budget.BonusAction, "action"); reason != "" {
+			return errors.New(reason)
+		}
+	case bonus:
+		if reason := srd521.SlowTurnReason(!e.Budget.Action, false, "bonus-action"); reason != "" {
+			return errors.New(reason)
+		}
+	}
+	return nil
+}
+
+func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 	// A player at 0 HP stays in the encounter but can only end its turn.
 	if e.Status != "active" || e.Active().ID != actor || (e.Active().HP <= 0 && kind != EncounterEndTurn) {
 		return fmt.Errorf("not this actor's turn")
@@ -551,7 +596,12 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 			e.Budget.HasteAction, e.Budget.Attacks, e.Budget.LoadingFired = false, 0, false
 			break
 		}
-		e.Budget.Attacks, e.Budget.LoadingFired = max(1, e.Active().AttacksPerAction)-1, false
+		// A Slowed player makes one attack with the Attack action.
+		perAction := max(1, e.Active().AttacksPerAction)
+		if e.Active().Player && e.Slowed(actor) {
+			perAction = srd521.SlowAttacks(perAction)
+		}
+		e.Budget.Attacks, e.Budget.LoadingFired = perAction-1, false
 	case EncounterDetonatePalm:
 		if err := e.spendAction(true); err != nil {
 			return err
