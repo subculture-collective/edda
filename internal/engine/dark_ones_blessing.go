@@ -24,9 +24,15 @@ func withKillTracking(ctx context.Context) (context.Context, *actionKills) {
 	return context.WithValue(ctx, killsKey{}, kills), kills
 }
 
+// withoutKillTracking returns a context whose damage records no kill: another
+// creature's blow, such as an ally's.
+func withoutKillTracking(ctx context.Context) context.Context {
+	return context.WithValue(ctx, killsKey{}, (*actionKills)(nil))
+}
+
 // recordKill notes a creature the action reduced to 0 Hit Points.
 func recordKill(ctx context.Context, id uuid.UUID) {
-	if kills, ok := ctx.Value(killsKey{}).(*actionKills); ok && !slices.Contains(kills.ids, id) {
+	if kills, ok := ctx.Value(killsKey{}).(*actionKills); ok && kills != nil && !slices.Contains(kills.ids, id) {
 		kills.ids = append(kills.ids, id)
 	}
 }

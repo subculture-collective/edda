@@ -89,7 +89,7 @@ Warlock's confirmed actions reduces an enemy (a creature of the encounter that
 is not an ally) to 0 Hit Points, the Warlock gains Temporary Hit Points equal to
 its Charisma modifier plus its Warlock level, at least 1, through the shared
 keep-or-replace rule: pools never add together. A blow that ends the encounter
-still counts. The turn receipt lists it under `dark_ones_blessing`.
+still counts; an ally's or a summoned creature's blow does not. The turn receipt lists it under `dark_ones_blessing`.
 
 ## Fiend Patron: Dark One's Own Luck (#1499)
 
