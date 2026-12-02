@@ -93,6 +93,11 @@ type EncounterActor struct {
 	// encounter start: no attack roll against it has Advantage unless it is
 	// Incapacitated.
 	Elusive bool `json:"elusive,omitempty"`
+	// Courage says the player is a Paladin of level 10 or more with Aura of
+	// Courage, from its sheet at the encounter start: while it is not
+	// Incapacitated its Frightened instances have no effect and none can be
+	// applied. The instances are not deleted.
+	Courage bool `json:"courage,omitempty"`
 	// Dodging is set by the Dodge action until the start of the actor's next
 	// turn. Dodge reads it with the actor's current conditions and Speed.
 	Dodging bool `json:"dodging,omitempty"`
@@ -738,7 +743,23 @@ func (e *Encounter) NPCCharmed() bool {
 // obscurement of the live zone it stands in. No supported record grants a sense
 // that sees Invisible creatures or through a Heavily Obscured area.
 func (e *Encounter) combatant(a EncounterActor) srd521.Combatant {
-	return srd521.Combatant{ID: a.ID.String(), Conditions: a.Conditions, Obscurement: e.Obscurement(a.ID)}
+	return srd521.Combatant{ID: a.ID.String(), Conditions: a.effectiveConditions(), Obscurement: e.Obscurement(a.ID)}
+}
+
+// effectiveConditions is the actor's conditions as its rules read them: an
+// actor under its own Aura of Courage ignores its Frightened instances while it
+// is not Incapacitated.
+func (a EncounterActor) effectiveConditions() srd521.Conditions {
+	if a.Courage && !a.Conditions.IsIncapacitated() {
+		return srd521.SuppressFrightened(a.Conditions)
+	}
+	return a.Conditions
+}
+
+// CanApproach shadows the promoted condition rule so that an actor under its
+// Aura of Courage is not held back by a Frightened instance.
+func (a EncounterActor) CanApproach(creature string) string {
+	return a.effectiveConditions().CanApproach(creature)
 }
 
 // Sees is the declared scene ruling on whether observer has line of sight to

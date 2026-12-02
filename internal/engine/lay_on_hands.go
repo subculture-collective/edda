@@ -30,11 +30,11 @@ func resolveLayOnHands(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 	if !ok {
 		return nil, ErrActionRefresh
 	}
-	healing, poison, err := srd521.LayOnHandsEntryPlan(sheet, target, entry)
+	plan, err := srd521.LayOnHandsPlanOf(sheet, target, entry)
 	if err != nil {
 		return nil, ErrActionRefresh
 	}
-	r, err := srd521.ResolveLayOnHands(&envelope.Build, sheet, target, healing, poison)
+	r, err := srd521.ResolveLayOnHandsPlan(&envelope.Build, sheet, target, plan)
 	if err != nil {
 		return nil, ErrActionRefresh
 	}

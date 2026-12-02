@@ -16,20 +16,33 @@ const (
 	FeatureLayOnHands       = "lay-on-hands"
 	FeatureAuraOfProtection = "aura-of-protection"
 	FeatureRadiantStrikes   = "radiant-strikes"
+	FeatureAuraOfCourage    = "aura-of-courage"
+	FeatureRestoringTouch   = "restoring-touch"
+	FeatureAuraExpansion    = "aura-expansion"
+	// FeaturePaladinSpellcasting is the Spellcasting capability row.
+	FeaturePaladinSpellcasting = "paladin-spellcasting"
 
-	// PaladinExtraAttackLevel, AuraOfProtectionLevel and RadiantStrikesLevel
-	// are the Paladin levels that give those features.
+	// PaladinExtraAttackLevel, AuraOfProtectionLevel, AuraOfCourageLevel,
+	// RadiantStrikesLevel, RestoringTouchLevel and AuraExpansionLevel are the
+	// Paladin levels that give those features.
 	PaladinExtraAttackLevel = 5
 	AuraOfProtectionLevel   = 6
+	AuraOfCourageLevel      = 10
 	RadiantStrikesLevel     = 11
+	RestoringTouchLevel     = 14
+	AuraExpansionLevel      = 18
 
 	// LayOnHandsPerLevel is the pool's points per Paladin level, and
 	// PoisonedRemovalCost the points that remove the Poisoned condition.
 	LayOnHandsPerLevel  = 5
 	PoisonedRemovalCost = 5
 	// AuraRadiusFeet is the Aura of Protection's Emanation until Paladin level
-	// 18, whose larger radius is not modelled.
-	AuraRadiusFeet = 10
+	// 18, whose Emanation is AuraExpandedRadiusFeet instead (AuraRadius).
+	AuraRadiusFeet         = 10
+	AuraExpandedRadiusFeet = 30
+	// RestoringTouchCost is the pool points one condition's removal costs; they
+	// heal nothing.
+	RestoringTouchCost = 5
 	// RadiantStrikesSides is the extra damage die's sides.
 	RadiantStrikesSides = 8
 	// LayOnHandsTouchFeet is the reach of Lay On Hands.
@@ -40,7 +53,24 @@ const (
 	auraOfProtectionSource   = subclassCatalogue + "feature/paladin/aura-of-protection"
 	radiantStrikesSource     = subclassCatalogue + "feature/paladin/radiant-strikes"
 	restoringTouchSource     = subclassCatalogue + "feature/paladin/restoring-touch"
+	auraOfCourageSource      = subclassCatalogue + "feature/paladin/aura-of-courage"
+	auraExpansionSource      = subclassCatalogue + "feature/paladin/aura-expansion"
+	paladinSpellcastingSrc   = subclassCatalogue + "feature/paladin/spellcasting"
 )
+
+// RestoringTouchConditions are the six conditions Restoring Touch may end
+// (PDF p. 55). Restrained, Poisoned and the rest are not among them; Lay On
+// Hands' own Poisoned removal is separate.
+var RestoringTouchConditions = []string{ConditionBlinded, ConditionCharmed, ConditionDeafened, ConditionFrightened, ConditionParalyzed, ConditionStunned}
+
+// AuraRadius is the Aura of Protection's Emanation radius for a Paladin of
+// level: 10 feet, replaced (not added to) by 30 feet from level 18.
+func AuraRadius(level int) int {
+	if level >= AuraExpansionLevel {
+		return AuraExpandedRadiusFeet
+	}
+	return AuraRadiusFeet
+}
 
 // LayOnHandsPool is the pool's capacity: 5 Hit Points of healing per Paladin
 // level.
@@ -82,20 +112,23 @@ type LayOnHandsTarget struct {
 // Healed points of healing plus PoisonedRemovalCost for each removal, and the
 // removal's points do not heal.
 type LayOnHandsReceipt struct {
-	RulesVersion   string               `json:"rules_version"`
-	Kind           string               `json:"kind"`
-	TargetID       string               `json:"target_id"`
-	Target         string               `json:"target,omitempty"`
-	Healing        int                  `json:"healing"`
-	RemovedPoison  bool                 `json:"removed_poisoned"`
-	Spent          int                  `json:"spent"`
-	PoolBefore     int                  `json:"pool_before"`
-	PoolAfter      int                  `json:"pool_after"`
-	HPBefore       int                  `json:"hp_before"`
-	HPAfter        int                  `json:"hp_after"`
-	PoisonedEnded  *ConditionEndReceipt `json:"poisoned_ended,omitempty"`
-	ConditionsPost Conditions           `json:"-"`
-	SourceIDs      []string             `json:"source_ids"`
+	RulesVersion  string               `json:"rules_version"`
+	Kind          string               `json:"kind"`
+	TargetID      string               `json:"target_id"`
+	Target        string               `json:"target,omitempty"`
+	Healing       int                  `json:"healing"`
+	RemovedPoison bool                 `json:"removed_poisoned"`
+	Spent         int                  `json:"spent"`
+	PoolBefore    int                  `json:"pool_before"`
+	PoolAfter     int                  `json:"pool_after"`
+	HPBefore      int                  `json:"hp_before"`
+	HPAfter       int                  `json:"hp_after"`
+	PoisonedEnded *ConditionEndReceipt `json:"poisoned_ended,omitempty"`
+	// RestoringEnded is each condition instance Restoring Touch ended, one
+	// receipt each, in the order they were named.
+	RestoringEnded []*ConditionEndReceipt `json:"restoring_ended,omitempty"`
+	ConditionsPost Conditions             `json:"-"`
+	SourceIDs      []string               `json:"source_ids"`
 }
 
 // LayOnHandsReason names why the sheet cannot use Lay On Hands, or "". The
@@ -113,37 +146,64 @@ func LayOnHandsReason(sheet *CharacterSheet) string {
 	return ""
 }
 
+// LayOnHandsPlan is one Lay On Hands use: healing points, whether to remove
+// the Poisoned condition and, from Paladin level 14 (Restoring Touch), the IDs
+// of the instances of Blinded, Charmed, Deafened, Frightened, Paralyzed or
+// Stunned to end. Each removal costs its own points and heals nothing.
+type LayOnHandsPlan struct {
+	Healing int
+	Poison  bool
+	Ends    []string
+}
+
+// Cost is the whole pool cost of the plan.
+func (p LayOnHandsPlan) Cost() int {
+	cost := p.Healing + RestoringTouchCost*len(p.Ends)
+	if p.Poison {
+		cost += PoisonedRemovalCost
+	}
+	return cost
+}
+
 // ResolveLayOnHands spends the pool on one touched creature: it restores
 // healing Hit Points, capped at the target's maximum, and, when removePoison
 // is set, removes the Poisoned condition for PoisonedRemovalCost more points
-// that heal nothing. The target must be conscious (at least 1 Hit Point) and
-// within touch, the pool must cover the whole cost, and every point must do
-// something: healing past the maximum and removing a condition the target does
-// not have are refused. It changes b's spent counter and returns the new
-// conditions in ConditionsPost.
+// that heal nothing. See ResolveLayOnHandsPlan for the rules.
 func ResolveLayOnHands(b *Build, sheet *CharacterSheet, target LayOnHandsTarget, healing int, removePoison bool) (*LayOnHandsReceipt, error) {
+	return ResolveLayOnHandsPlan(b, sheet, target, LayOnHandsPlan{Healing: healing, Poison: removePoison})
+}
+
+// ResolveLayOnHandsPlan spends the pool on one touched creature. The target
+// must be conscious (at least 1 Hit Point) and within touch, the pool must cover
+// the whole cost, and every point must do something: healing past the maximum
+// and removing a condition the target does not have are refused. Restoring
+// Touch (Paladin level 14) ends exactly the named instances of its six
+// conditions at RestoringTouchCost each, in the same receipt: another
+// instance of the same condition, Restrained, Exhaustion and every other
+// condition stay. It changes b's spent counter and returns the new conditions
+// in ConditionsPost; nothing changes when it refuses.
+func ResolveLayOnHandsPlan(b *Build, sheet *CharacterSheet, target LayOnHandsTarget, plan LayOnHandsPlan) (*LayOnHandsReceipt, error) {
 	if reason := LayOnHandsReason(sheet); reason != "" || b == nil || b.Features == nil || b.Class != "paladin" {
 		return nil, fmt.Errorf("Lay On Hands unavailable: %s", reason)
 	}
 	pool, _ := resourceUses(sheet, FeatureLayOnHands)
-	cost := healing
-	if removePoison {
-		cost += PoisonedRemovalCost
-	}
+	cost := plan.Cost()
 	switch {
 	case target.ID == "" || target.HP < 1 || target.MaxHP < target.HP:
 		return nil, fmt.Errorf("Lay On Hands needs a conscious creature")
 	case !target.Self && (target.DistanceFeet == nil || *target.DistanceFeet > LayOnHandsTouchFeet || *target.DistanceFeet < 0):
 		return nil, fmt.Errorf("Lay On Hands touches a creature within %d feet", LayOnHandsTouchFeet)
-	case healing < 0 || (healing == 0 && !removePoison):
-		return nil, fmt.Errorf("Lay On Hands needs healing points or a Poisoned removal")
+	case plan.Healing < 0 || (plan.Healing == 0 && !plan.Poison && len(plan.Ends) == 0):
+		return nil, fmt.Errorf("Lay On Hands needs healing points or a condition removal")
+	case len(plan.Ends) > 0 && (!HasFeature(sheet, FeatureRestoringTouch) || PaladinLevel(sheet) < RestoringTouchLevel):
+		return nil, fmt.Errorf("Restoring Touch needs Paladin level %d", RestoringTouchLevel)
 	case cost > pool:
 		return nil, fmt.Errorf("the Lay On Hands pool has %d points, not the %d this costs", pool, cost)
-	case healing > target.MaxHP-target.HP:
+	case plan.Healing > target.MaxHP-target.HP:
 		return nil, fmt.Errorf("the creature is missing only %d Hit Points", target.MaxHP-target.HP)
 	}
-	r := &LayOnHandsReceipt{RulesVersion: "srd-5.2.1", Kind: FeatureLayOnHands, TargetID: target.ID, Healing: healing, Spent: cost, PoolBefore: pool, PoolAfter: pool - cost, HPBefore: target.HP, HPAfter: target.HP + healing, ConditionsPost: target.Conditions, SourceIDs: []string{layOnHandsSource}}
-	if removePoison {
+	r := &LayOnHandsReceipt{RulesVersion: "srd-5.2.1", Kind: FeatureLayOnHands, TargetID: target.ID, Healing: plan.Healing, Spent: cost, PoolBefore: pool, PoolAfter: pool - cost, HPBefore: target.HP, HPAfter: target.HP + plan.Healing, ConditionsPost: target.Conditions, SourceIDs: []string{layOnHandsSource}}
+	if plan.Poison {
 		ended, err := ResolveConditionEnd(target.Conditions, ConditionEndEvent{Source: layOnHandsSource, Conditions: []string{ConditionPoisoned}})
 		if err != nil {
 			return nil, err
@@ -153,6 +213,25 @@ func ResolveLayOnHands(b *Build, sheet *CharacterSheet, target LayOnHandsTarget,
 		}
 		r.RemovedPoison, r.PoisonedEnded, r.ConditionsPost = true, ended, ended.After
 		r.SourceIDs = append(r.SourceIDs, ended.SourceIDs[1:]...)
+	}
+	for i, id := range plan.Ends {
+		if slices.Contains(plan.Ends[:i], id) {
+			return nil, fmt.Errorf("Restoring Touch names each condition instance once")
+		}
+		j := slices.IndexFunc(r.ConditionsPost.Instances, func(c ConditionInstance) bool { return c.ID == id })
+		if j < 0 || !slices.Contains(RestoringTouchConditions, r.ConditionsPost.Instances[j].Condition) {
+			return nil, fmt.Errorf("Restoring Touch ends only Blinded, Charmed, Deafened, Frightened, Paralyzed or Stunned that the creature has")
+		}
+		ended, err := ResolveConditionEnd(r.ConditionsPost, ConditionEndEvent{Source: restoringTouchSource, Conditions: []string{r.ConditionsPost.Instances[j].Condition}, InstanceID: id})
+		if err != nil {
+			return nil, err
+		}
+		r.RestoringEnded, r.ConditionsPost = append(r.RestoringEnded, ended), ended.After
+		for _, source := range ended.SourceIDs {
+			if !slices.Contains(r.SourceIDs, source) {
+				r.SourceIDs = append(r.SourceIDs, source)
+			}
+		}
 	}
 	b.Features.LayOnHandsSpent += cost
 	return r, nil
@@ -179,9 +258,43 @@ type AuraBonus struct {
 
 // auraReaches reports whether the aura is active and covers the recipient:
 // Paladin level 6 or more, not Incapacitated, the recipient the Paladin or its
-// ally, and within 10 feet. An unknown distance covers no one.
+// ally, and within the aura's radius (10 feet, or 30 from Paladin level 18).
+// An unknown distance covers no one. Aura of Courage and every other feature
+// that reads the Aura of Protection's membership calls this, so the expanded
+// radius and an Incapacitated source reach them too.
 func auraReaches(s AuraSource) bool {
-	return s.ID != "" && s.Level >= AuraOfProtectionLevel && s.Level <= 20 && !s.Incapacitated && s.Ally && s.DistanceFeet != nil && *s.DistanceFeet >= 0 && *s.DistanceFeet <= AuraRadiusFeet
+	return s.ID != "" && s.Level >= AuraOfProtectionLevel && s.Level <= 20 && !s.Incapacitated && s.Ally && s.DistanceFeet != nil && *s.DistanceFeet >= 0 && *s.DistanceFeet <= AuraRadius(s.Level)
+}
+
+// CourageImmune reports whether a creature is immune to the Frightened
+// condition through Aura of Courage (PDF p. 55): a Paladin of level 10 or more
+// who is not Incapacitated has the Aura of Protection reach the creature, the
+// Paladin itself or an ally. An enemy, a creature outside the radius, an
+// Incapacitated Paladin's aura and an unknown distance give nothing.
+func CourageImmune(sources []AuraSource) bool {
+	return slices.ContainsFunc(sources, func(s AuraSource) bool { return s.Level >= AuraOfCourageLevel && auraReaches(s) })
+}
+
+// SelfCourage reports whether the Paladin's own Aura of Courage covers it: the
+// sheet has the feature and its conditions are known and not Incapacitated.
+func SelfCourage(sheet *CharacterSheet, conditions *Conditions) bool {
+	if !HasFeature(sheet, FeatureAuraOfCourage) || PaladinLevel(sheet) < AuraOfCourageLevel {
+		return false
+	}
+	source, ok := SelfAuraSource(sheet, conditions, "self")
+	return ok && CourageImmune([]AuraSource{source})
+}
+
+// SuppressFrightened returns c as an immune creature in the aura sees it: its
+// Frightened instances have no effect while it stays there. The instances are
+// not deleted from c, so the creature is Frightened again, with the original
+// source, when it leaves the aura and the source has not expired.
+func SuppressFrightened(c Conditions) Conditions {
+	if !c.Has(ConditionFrightened) {
+		return c
+	}
+	out, _ := c.Without(func(i ConditionInstance) bool { return i.Condition == ConditionFrightened })
+	return out
 }
 
 // ChooseAura returns the one Aura of Protection benefit a creature takes from
@@ -303,6 +416,7 @@ const LayOnHandsHealMax = "heal-max"
 // ParseLayOnHandsEntry reads a Lay On Hands choice: "heal-N" (N points, 1 or
 // more, no sign or leading zero), "heal-max", "poison", or either heal form
 // joined to "poison" with a plus ("heal-3+poison"). healMax is set for "heal-max".
+// An entry that names a condition to end is not one of these.
 func ParseLayOnHandsEntry(entry string) (healing int, healMax, poison, ok bool) {
 	rest, hasPoison := strings.CutSuffix(entry, "+poison")
 	switch {
@@ -318,6 +432,49 @@ func ParseLayOnHandsEntry(entry string) (healing int, healMax, poison, ok bool) 
 		return n, false, hasPoison, true
 	}
 	return 0, false, false, false
+}
+
+// LayOnHandsEntry is a parsed choice with Restoring Touch's endings.
+type LayOnHandsEntry struct {
+	Healing int
+	HealMax bool
+	Poison  bool
+	EndIDs  []string
+}
+
+// RestoringEndPrefix starts each Restoring Touch ending in an entry:
+// "heal-3+end:blind-1+end:charm-2".
+const RestoringEndPrefix = "end:"
+
+// ParseLayOnHandsRestoring reads an entry that may also name condition
+// instances for Restoring Touch to end. The grammar is an optional heal part
+// ("heal-N" or "heal-max") followed by any of "poison" and
+// "end:<instance id>", each once; an ID is not empty and holds no "+". The
+// entry must ask for something.
+func ParseLayOnHandsRestoring(entry string) (LayOnHandsEntry, bool) {
+	var e LayOnHandsEntry
+	parts := strings.Split(entry, "+")
+	if len(parts) == 0 || entry == "" {
+		return e, false
+	}
+	if heal := parts[0]; strings.HasPrefix(heal, "heal-") {
+		n, h, _, ok := ParseLayOnHandsEntry(heal)
+		if !ok {
+			return LayOnHandsEntry{}, false
+		}
+		e.Healing, e.HealMax, parts = n, h, parts[1:]
+	}
+	for _, part := range parts {
+		switch {
+		case part == "poison" && !e.Poison:
+			e.Poison = true
+		case strings.HasPrefix(part, RestoringEndPrefix) && len(part) > len(RestoringEndPrefix) && !slices.Contains(e.EndIDs, strings.TrimPrefix(part, RestoringEndPrefix)):
+			e.EndIDs = append(e.EndIDs, strings.TrimPrefix(part, RestoringEndPrefix))
+		default:
+			return LayOnHandsEntry{}, false
+		}
+	}
+	return e, e.Healing > 0 || e.HealMax || e.Poison || len(e.EndIDs) > 0
 }
 
 // LayOnHandsEntryPlan turns a parsed entry into the healing points and
@@ -339,15 +496,37 @@ func LayOnHandsEntryPlan(sheet *CharacterSheet, target LayOnHandsTarget, entry s
 	return healing, poison, nil
 }
 
+// LayOnHandsPlanOf turns an entry that may name Restoring Touch endings into
+// the plan to resolve for target. "heal-max" heals the missing Hit Points, up
+// to the pool left after every removal.
+func LayOnHandsPlanOf(sheet *CharacterSheet, target LayOnHandsTarget, entry string) (LayOnHandsPlan, error) {
+	e, ok := ParseLayOnHandsRestoring(entry)
+	if !ok {
+		return LayOnHandsPlan{}, fmt.Errorf("choose heal-N, heal-max, poison or end:<instance>, joined with +")
+	}
+	plan := LayOnHandsPlan{Healing: e.Healing, Poison: e.Poison, Ends: e.EndIDs}
+	if e.HealMax {
+		pool, _ := resourceUses(sheet, FeatureLayOnHands)
+		plan.Healing = max(0, min(pool-plan.Cost(), target.MaxHP-target.HP))
+	}
+	return plan, nil
+}
+
 // CheckLayOnHands reports why ResolveLayOnHands would refuse, without changing
 // b: a preview's check.
 func CheckLayOnHands(b *Build, sheet *CharacterSheet, target LayOnHandsTarget, healing int, removePoison bool) error {
+	return CheckLayOnHandsPlan(b, sheet, target, LayOnHandsPlan{Healing: healing, Poison: removePoison})
+}
+
+// CheckLayOnHandsPlan reports why ResolveLayOnHandsPlan would refuse, without
+// changing b.
+func CheckLayOnHandsPlan(b *Build, sheet *CharacterSheet, target LayOnHandsTarget, plan LayOnHandsPlan) error {
 	if b == nil || b.Features == nil {
 		return fmt.Errorf("Lay On Hands unavailable")
 	}
 	copied := *b
 	features := b.Features.clone()
 	copied.Features = &features
-	_, err := ResolveLayOnHands(&copied, sheet, target, healing, removePoison)
+	_, err := ResolveLayOnHandsPlan(&copied, sheet, target, plan)
 	return err
 }

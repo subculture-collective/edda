@@ -187,3 +187,34 @@ func TestGrapplerDragsItsTarget(t *testing.T) {
 		t.Fatalf("tiny drag cost %d", e.MoveCost())
 	}
 }
+
+// Aura of Courage (#872): the Paladin's Frightened instance has no effect while
+// it is not Incapacitated, is kept, and takes effect again when the aura ends.
+func TestAuraOfCourageSuppressesTheFrightenedInstanceWithoutDeletingIt(t *testing.T) {
+	e, p, n := meleeEncounter(t, 30)
+	ten := 10
+	e.Space.DistanceFeet = &ten
+	player(e).Courage = true
+	addInstance(t, player(e), srd521.ConditionInstance{ID: "f", Condition: srd521.ConditionFrightened, Creator: n.String()})
+	if err := e.Spend(p, EncounterApproach); err != nil {
+		t.Fatalf("a Paladin in its aura could not approach: %v", err)
+	}
+	attack, _, err := e.PlayerAttack()
+	if err != nil || len(attack.Disadvantage) != 0 {
+		t.Fatalf("attack %+v %v", attack, err)
+	}
+	if !player(e).Has(srd521.ConditionFrightened) {
+		t.Fatal("the instance was deleted")
+	}
+	// An Incapacitated Paladin's aura is inactive: the instance applies again.
+	player(e).Incapacitated = true
+	if reason := player(e).CanApproach(n.String()); reason == "" {
+		t.Error("an Incapacitated Paladin is still immune")
+	}
+	player(e).Incapacitated = false
+	// Without the feature the same instance applies.
+	player(e).Courage = false
+	if attack, _, _ = e.PlayerAttack(); !slices.Equal(attack.Disadvantage, []string{srd521.AttackerFrightened}) {
+		t.Fatalf("without Aura of Courage %+v", attack)
+	}
+}

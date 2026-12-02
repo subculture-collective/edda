@@ -41,21 +41,29 @@ func TestPaladinFixtureProjectsEveryLevel(t *testing.T) {
 		if sheet.Saves["wisdom"].Value != 1+pb || sheet.Saves["charisma"].Value != 3+pb || sheet.Saves["strength"].Value != 3 || sheet.Saves["dexterity"].Value != 2 {
 			t.Errorf("level %d saves %+v", level, sheet.Saves)
 		}
-		want := []string{FeatureLayOnHands}
-		if level >= 5 {
-			want = append(want, FeatureExtraAttack)
-		}
-		if level >= 6 {
-			want = append(want, FeatureAuraOfProtection)
-		}
-		if level >= 11 {
-			want = append(want, FeatureRadiantStrikes)
+		want := []string{FeatureLayOnHands, FeaturePaladinSpellcasting}
+		for _, row := range []struct {
+			level int
+			id    string
+		}{{5, FeatureExtraAttack}, {6, FeatureAuraOfProtection}, {10, FeatureAuraOfCourage}, {11, FeatureRadiantStrikes}, {14, FeatureRestoringTouch}, {18, FeatureAuraExpansion}} {
+			if level >= row.level {
+				want = append(want, row.id)
+			}
 		}
 		if !slices.Equal(ids(sheet.Capabilities), want) {
 			t.Errorf("level %d capabilities %v, want %v", level, ids(sheet.Capabilities), want)
 		}
 		got := resourceMap(sheet)
-		if got[FeatureLayOnHands] != fmt.Sprintf("%d/%d", 5*level, 5*level) || len(got) != 1 {
+		slots := 0
+		for i, n := range RangerSlots(level) {
+			if n > 0 {
+				slots++
+				if got[fmt.Sprintf("spell-slot-%d", i+1)] != fmt.Sprintf("%d/%d", n, n) {
+					t.Errorf("level %d slot %d: %v", level, i+1, got)
+				}
+			}
+		}
+		if got[FeatureLayOnHands] != fmt.Sprintf("%d/%d", 5*level, 5*level) || len(got) != 1+slots {
 			t.Errorf("level %d resources %v", level, got)
 		}
 		if hit := sheet.Resources[0]; hit.Maximum != level || !strings.Contains(hit.Label, "d10") {

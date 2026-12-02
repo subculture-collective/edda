@@ -204,9 +204,13 @@ func classCapabilities(class string, level int) []fixtureFeature {
 		add(expertiseLevelMin, FeatureRangerExpertise, "Expertise (Expertise in two more proficient skills)", rangerExpertiseSource)
 	case "paladin":
 		add(1, FeatureLayOnHands, "Lay On Hands (Bonus Action; touch)", layOnHandsSource)
+		add(1, FeaturePaladinSpellcasting, "Spellcasting (Charisma; slots, and casts when entitled)", paladinSpellcastingSrc)
 		add(PaladinExtraAttackLevel, FeatureExtraAttack, "Extra Attack", paladinExtraAttackSource)
 		add(AuraOfProtectionLevel, FeatureAuraOfProtection, "Aura of Protection (saving throws)", auraOfProtectionSource)
+		add(AuraOfCourageLevel, FeatureAuraOfCourage, "Aura of Courage (you and allies in your aura are immune to Frightened)", auraOfCourageSource)
 		add(RadiantStrikesLevel, FeatureRadiantStrikes, "Radiant Strikes (+1d8 Radiant)", radiantStrikesSource)
+		add(RestoringTouchLevel, FeatureRestoringTouch, "Restoring Touch (Lay On Hands also ends conditions, 5 points each)", restoringTouchSource)
+		add(AuraExpansionLevel, FeatureAuraExpansion, "Aura Expansion (your auras reach 30 feet)", auraExpansionSource)
 	case "rogue":
 		rogueCapabilities(level, add)
 	case "druid":
@@ -236,7 +240,7 @@ func (f *FeatureFixture) clone() FeatureFixture {
 
 // capacityOnlyFeatures are capability rows whose capacity and recovery are
 // playable but whose activation is not yet.
-var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureRangerSpellcasting: true, FeatureDeftExplorer: true, FeatureRangerExpertise: true, FeatureRoving: true}
+var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureRangerSpellcasting: true, FeaturePaladinSpellcasting: true, FeatureDeftExplorer: true, FeatureRangerExpertise: true, FeatureRoving: true}
 
 // advancesAsFeatureFixture reports a class whose feature fixture may carry one
 // saved advancement (advancement.go).

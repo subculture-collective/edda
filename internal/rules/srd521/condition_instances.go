@@ -457,10 +457,11 @@ var endingEffects = map[string][]string{
 	// Self-Restoration ends one of these on the Monk, never on another creature.
 	selfRestorationSource: {ConditionCharmed, ConditionFrightened, ConditionPoisoned},
 	// Lay On Hands removes the Poisoned condition, for pool points the caller
-	// spends. Restoring Touch ends one chosen instance of a condition; only the
-	// Blinded and Deafened endings are admitted so far.
+	// spends. Restoring Touch ends one chosen instance of one of its six
+	// conditions (RestoringTouchConditions) per event; the caller pays 5 points
+	// for each and chains the events in one receipt.
 	layOnHandsSource:     {ConditionPoisoned},
-	restoringTouchSource: {ConditionBlinded, ConditionDeafened},
+	restoringTouchSource: {ConditionBlinded, ConditionCharmed, ConditionDeafened, ConditionFrightened, ConditionParalyzed, ConditionStunned},
 }
 
 // ConditionEndReceipt records which instances a trusted effect ended.

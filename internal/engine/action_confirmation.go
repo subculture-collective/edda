@@ -283,7 +283,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		conditions := game.ReadConditions(pc.Stats)
 		advantage, _ := srd521.InitiativeCircumstances(sheet, conditions)
 		// A derived Speed, such as Fast Movement's, becomes the turn's movement.
-		encounter, err = combat.NewEncounter(combat.EncounterActor{ID: pc.ID, Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Speed: encounterSpeed(pc, sheet, prepared.Clock), AttacksPerAction: sheet.AttacksPerAction(), Elusive: srd521.HasFeature(sheet, srd521.FeatureElusive), Conditions: conditions}, foe, sheet.Defenses["initiative"].Value, dice, advantage...)
+		encounter, err = combat.NewEncounter(combat.EncounterActor{ID: pc.ID, Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Speed: encounterSpeed(pc, sheet, prepared.Clock), AttacksPerAction: sheet.AttacksPerAction(), Elusive: srd521.HasFeature(sheet, srd521.FeatureElusive), Courage: srd521.HasFeature(sheet, srd521.FeatureAuraOfCourage) && srd521.PaladinLevel(sheet) >= srd521.AuraOfCourageLevel, Conditions: conditions}, foe, sheet.Defenses["initiative"].Value, dice, advantage...)
 		if err != nil {
 			return nil, err
 		}
@@ -482,6 +482,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		narrative = fmt.Sprintf("Lay On Hands with a Bonus Action: you spend %d pool points (%d to %d left) and regain %d HP (%d to %d).", laid.Spent, laid.PoolBefore, laid.PoolAfter, laid.Healing, laid.HPBefore, laid.HPAfter)
 		if laid.RemovedPoison {
 			narrative += fmt.Sprintf(" The Poisoned condition is removed for %d of those points, which heal nothing.", srd521.PoisonedRemovalCost)
+		}
+		if n := len(laid.RestoringEnded); n > 0 {
+			narrative += fmt.Sprintf(" Restoring Touch ends %d condition instance(s) for %d points each, which heal nothing.", n, srd521.RestoringTouchCost)
 		}
 	} else if request.Intent.Kind == combat.EncounterSuperior {
 		superior, err := resolveSuperior(ctx, tx, campaignID, pc, sheet, encounter)

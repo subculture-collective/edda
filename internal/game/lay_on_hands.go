@@ -53,20 +53,18 @@ func prepareLayOnHands(pc domain.PlayerCharacter, intent ActionIntent, encounter
 		unavailable("Lay On Hands needs your active encounter turn.")
 		return
 	}
-	healing, poison, err := srd521.LayOnHandsEntryPlan(sheet, target, intent.EntryID)
+	plan, err := srd521.LayOnHandsPlanOf(sheet, target, intent.EntryID)
 	if err != nil {
 		unavailable(err.Error())
 		return
 	}
-	if err := srd521.CheckLayOnHands(envelope.Build, sheet, target, healing, poison); err != nil {
+	if err := srd521.CheckLayOnHandsPlan(envelope.Build, sheet, target, plan); err != nil {
 		unavailable(err.Error())
 		return
 	}
+	healing, poison := plan.Healing, plan.Poison
 	pool, maximum := resourceOf(sheet, srd521.FeatureLayOnHands)
-	cost := healing
-	if poison {
-		cost += srd521.PoisonedRemovalCost
-	}
+	cost := plan.Cost()
 	p.Modifier = nil
 	p.Targets = []ActionTarget{}
 	p.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}, {ResourceID: srd521.FeatureLayOnHands, Amount: cost}}
@@ -75,8 +73,14 @@ func prepareLayOnHands(pc domain.PlayerCharacter, intent ActionIntent, encounter
 	p.Options = []string{
 		fmt.Sprintf("Lay On Hands: with a Bonus Action, touch yourself and spend %d of %d pool points (%d left), restoring %d Hit Points (%d to %d).", cost, pool, pool-cost, healing, target.HP, target.HP+healing),
 	}
+	if healing == 0 {
+		p.Options[0] = fmt.Sprintf("Lay On Hands: with a Bonus Action, touch yourself and spend %d of %d pool points (%d left); no Hit Points are restored.", cost, pool, pool-cost)
+	}
 	if poison {
 		p.Options = append(p.Options, fmt.Sprintf("The Poisoned condition is removed for %d of those points; they heal nothing.", srd521.PoisonedRemovalCost))
+	}
+	if len(plan.Ends) > 0 {
+		p.Options = append(p.Options, fmt.Sprintf("Restoring Touch ends %d chosen condition instance(s) for %d points each; those points heal nothing, and every other instance stays.", len(plan.Ends), srd521.RestoringTouchCost))
 	}
 	p.Options = append(p.Options, fmt.Sprintf("The pool holds %d points (%d per Paladin level). Only a Long Rest restores it. Another creature cannot be touched in this two-actor encounter.", maximum, srd521.LayOnHandsPerLevel))
 }

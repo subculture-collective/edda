@@ -84,6 +84,9 @@ func TestMulticlassEntry(t *testing.T) {
 		{"fighter-sorcerer", "sorcerer", "fixed", ClassLevel{"fighter", 4}, 36, 0, 6, map[int]int{10: 4, 6: 1}, nil, []int{2}, "none"},
 		{"fighter-ranger", "ranger", "fixed", ClassLevel{"fighter", 4}, 36, 0, 8, map[int]int{10: 5}, nil, []int{2}, "martial-weapons, perception skill, light-armor, medium-armor, shields"},
 		{"cleric-ranger", "ranger", "roll", ClassLevel{"cleric", 3}, 24, 4, 7, map[int]int{8: 3, 10: 1}, []int{4, 2}, []int{4, 3}, "martial-weapons, perception skill, light-armor, medium-armor, shields"},
+		{"fighter-paladin", "paladin", "fixed", ClassLevel{"fighter", 4}, 36, 0, 8, map[int]int{10: 5}, nil, []int{2}, "martial-weapons, light-armor, medium-armor, shields"},
+		{"cleric-paladin", "paladin", "roll", ClassLevel{"cleric", 3}, 24, 4, 7, map[int]int{8: 3, 10: 1}, []int{4, 2}, []int{4, 3}, "martial-weapons, light-armor, medium-armor, shields"},
+		{"paladin-fighter", "fighter", "fixed", ClassLevel{"paladin", 4}, 36, 0, 8, map[int]int{10: 5}, []int{3}, []int{3}, "martial-weapons, light-armor, medium-armor, shields"},
 		{"fighter-wizard", "wizard", "fixed", ClassLevel{"fighter", 4}, 36, 0, 6, map[int]int{10: 4, 6: 1}, nil, []int{2}, "none"},
 		{"fighter-wizard-roll", "wizard", "roll", ClassLevel{"fighter", 4}, 36, 5, 8, map[int]int{10: 4, 6: 1}, nil, []int{2}, "none"},
 		{"cleric-wizard", "wizard", "fixed", ClassLevel{"cleric", 3}, 24, 0, 6, map[int]int{8: 3, 6: 1}, []int{4, 2}, []int{4, 3}, "none"},
@@ -256,6 +259,74 @@ func TestMulticlassNonstackingFeatures(t *testing.T) {
 	}
 }
 
+// #854: a Paladin joins with Strength and Charisma 13 and the current classes'
+// primary abilities. It gives its own Hit Die, Martial weapons, Light and Medium
+// armor and Shields and its level 1 features, never Heavy armor, Simple weapons,
+// saving throws, skills or equipment. Its slots add half its level, rounded up,
+// and its prepared spells come from its own table.
+func TestMulticlassPaladinEntry(t *testing.T) {
+	b := multiclassBuild("paladin", ClassLevel{"fighter", 5})
+	sheet, err := projectMulticlass(b, 5, 10+2+4*8, clericLevelXP[5+1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Advance(&b, sheet, 5, "fixed", nil); err != nil {
+		t.Fatal(err)
+	}
+	after, err := projectMulticlass(b, 6, 10+2+4*8+8, clericLevelXP[6])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c, ok := capability(after, FeatureLayOnHands); !ok || !strings.Contains(c.Label, "Paladin 1") || c.Playable {
+		t.Fatalf("Lay On Hands=%+v", c)
+	}
+	for _, id := range []string{FeatureAuraOfProtection, FeatureRadiantStrikes, FeatureRestoringTouch, FeatureAuraOfCourage} {
+		if _, ok := capability(after, id); ok {
+			t.Errorf("%s came from the Paladin's level 1", id)
+		}
+	}
+	if c, ok := capability(after, "prepared-spells-paladin"); !ok || !strings.Contains(c.Label, "prepares 2 spells of levels 1 to 1") {
+		t.Fatalf("prepared=%+v", c)
+	}
+	if c, _ := capability(after, "multiclass-proficiencies-paladin"); strings.Contains(c.Label, "heavy-armor") || strings.Contains(c.Label, "simple-weapons") || !strings.Contains(c.Label, "martial-weapons, light-armor, medium-armor, shields") {
+		t.Fatalf("proficiencies=%q", c.Label)
+	}
+	if !slices.Equal(slotsOf(after), []int{2}) {
+		t.Fatalf("slots=%v", slotsOf(after))
+	}
+	// Saving throws come from the first class only.
+	if after.Saves["charisma"].Value != after.Abilities["charisma"].Modifier.Value {
+		t.Fatalf("Charisma save=%+v", after.Saves["charisma"])
+	}
+	// Paladin 5 beside Fighter 5: Extra Attack counts once, the slots are the
+	// single-caster Paladin 5 table and the Paladin prepares from its own level.
+	both := multiclassBuild("cleric", ClassLevel{"fighter", 5}, ClassLevel{"paladin", 5})
+	sheet, err = projectMulticlass(both, 10, 10+2+4*8+5*8, clericLevelXP[10])
+	if err != nil {
+		t.Fatal(err)
+	}
+	extra := 0
+	for _, c := range sheet.Capabilities {
+		if c.ID == FeatureExtraAttack {
+			extra++
+			if !strings.Contains(c.Label, "Paladin's does not stack") {
+				t.Errorf("label=%q", c.Label)
+			}
+		}
+	}
+	if extra != 1 || !slices.Equal(slotsOf(sheet), []int{4, 2}) {
+		t.Fatalf("Extra Attack %d times, slots %v", extra, slotsOf(sheet))
+	}
+	if c, ok := capability(sheet, "prepared-spells-paladin"); !ok || !strings.Contains(c.Label, "prepares 6 spells of levels 1 to 2") {
+		t.Fatalf("prepared=%+v", c)
+	}
+	// Paladin 3 with Cleric 3 combines half and full levels: 2 + 3 = caster level 5.
+	slots, err := MulticlassSpellSlots([]ClassLevel{{"paladin", 3}, {"cleric", 3}})
+	if err != nil || !slices.Equal(slots[:], []int{4, 3, 2, 0, 0, 0, 0, 0, 0}) {
+		t.Fatalf("slots=%v err=%v", slots, err)
+	}
+}
+
 func labels(sheet *CharacterSheet) string {
 	var out []string
 	for _, c := range sheet.Capabilities {
@@ -287,7 +358,14 @@ func TestMulticlassEntryRejections(t *testing.T) {
 		{"wizard INT 12", "wizard", ClassLevel{"fighter", 4}, low("intelligence", 12), true},
 		{"current wizard INT 12", "fighter", ClassLevel{"wizard", 4}, low("intelligence", 12), true},
 		{"warlock entry", "warlock", ClassLevel{"fighter", 4}, nil, false},
-		{"paladin first class", "monk", ClassLevel{"paladin", 4}, func(b *Build) { b.Class = "paladin" }, false},
+		{"paladin STR 12", "paladin", ClassLevel{"fighter", 4}, low("strength", 12), true},
+		{"paladin CHA 12", "paladin", ClassLevel{"fighter", 4}, low("charisma", 12), true},
+		{"paladin STR 12 and CHA 12", "paladin", ClassLevel{"fighter", 4}, func(b *Build) { b.Abilities["strength"], b.Abilities["charisma"] = 12, 12 }, true},
+		{"current paladin STR 12", "fighter", ClassLevel{"paladin", 4}, low("strength", 12), true},
+		{"current paladin CHA 12", "fighter", ClassLevel{"paladin", 4}, low("charisma", 12), true},
+		{"entered class already held (paladin)", "paladin", ClassLevel{"paladin", 4}, nil, false},
+		{"paladin entry with a skill", "paladin", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.Skill = "persuasion" }, false},
+		{"paladin entry with an instrument", "paladin", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.Instrument = "lute" }, false},
 		{"entered class already held", "fighter", ClassLevel{"fighter", 4}, nil, false},
 		{"bard skill already held", "bard", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.Skill = "athletics" }, false},
 		{"bard without instrument", "bard", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.Instrument = "" }, false},

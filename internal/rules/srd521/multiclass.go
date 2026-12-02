@@ -81,6 +81,7 @@ var multiclassClasses = map[string]multiclassClass{
 	"monk":      {8, 5, []string{"strength", "dexterity"}},
 	"sorcerer":  {6, 4, []string{"constitution", "charisma"}},
 	"ranger":    {10, 6, []string{"strength", "dexterity"}},
+	"paladin":   {10, 6, []string{"wisdom", "charisma"}},
 	"wizard":    {6, 4, []string{"intelligence", "wisdom"}},
 }
 
@@ -200,17 +201,18 @@ func MulticlassSpellSlots(levels []ClassLevel) ([9]int, error) {
 	return [9]int{}, fmt.Errorf("no multiclass slot row %d", casterLevel)
 }
 
-// sorcererPrepared and rangerPrepared are the Prepared Spells columns (PDF pp.
-// 64 and 59).
+// sorcererPrepared, rangerPrepared and paladinPrepared are the Prepared Spells
+// columns (PDF pp. 64, 59 and 54). The Paladin's and Ranger's are the same.
 var (
 	sorcererPrepared = [20]int{2, 4, 6, 7, 9, 10, 11, 12, 14, 15, 16, 16, 17, 17, 18, 18, 19, 20, 21, 22}
 	rangerPrepared   = [20]int{2, 3, 4, 5, 6, 6, 7, 7, 9, 9, 10, 10, 11, 11, 12, 12, 14, 14, 15, 15}
+	paladinPrepared  = rangerPrepared
 )
 
 // MulticlassPreparation returns how many spells a class prepares and the
 // highest spell level it may prepare, each from its own single-class table at
 // its own class level, never from the combined slots (PDF p. 25). Edda has the
-// Prepared Spells column of the Sorcerer, Ranger and Wizard only.
+// Prepared Spells column of the Sorcerer, Ranger, Paladin and Wizard only.
 func MulticlassPreparation(class string, level int) (count, highest int, err error) {
 	c, err := multiclassRules()
 	if err != nil {
@@ -225,6 +227,8 @@ func MulticlassPreparation(class string, level int) (count, highest int, err err
 		count = sorcererPrepared[level-1]
 	case "ranger":
 		count = rangerPrepared[level-1]
+	case "paladin":
+		count = paladinPrepared[level-1]
 	case "wizard":
 		count = WizardPreparedCount(level)
 	default:

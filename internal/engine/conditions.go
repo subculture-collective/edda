@@ -180,6 +180,11 @@ func ApplyConditionInstance(ctx context.Context, tx pgx.Tx, campaignID, creature
 			immunities = []string{instance.Condition}
 		}
 	}
+	// Aura of Courage: a Paladin of level 10 or more that is not Incapacitated
+	// is immune to Frightened. The instance already held stays (suppressed).
+	if player && instance.Condition == srd521.ConditionFrightened && actor != nil && actor.Courage && !before.IsIncapacitated() {
+		immunities = append(immunities, srd521.ConditionFrightened)
+	}
 	receipt, events, err := srd521.ResolveInstanceApply(before, instance, immunities)
 	if err != nil || !receipt.Applied {
 		return receipt, err
