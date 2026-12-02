@@ -455,6 +455,32 @@ it('lets a Wizard choose prepared spells and a cantrip swap for a finished Long 
   await userEvent.selectOptions(screen.getByLabelText('Character action'), 'rest-long:stopped-after-3');
   expect(screen.queryByText('Change spells as this Long Rest finishes (optional)')).toBeNull();
 });
+it('lets a level 18 Wizard replace one Spell Mastery spell as a Long Rest finishes', async () => {
+  const book = { size: 'Tiny', weight_lb: 3, pages: 100, cantrips: ['light'], book: ['magic-missile', 'shield', 'sleep', 'fire-bolt'], prepared: ['shield'], prepared_max: 4, mastery: ['magic-missile', 'scorching-ray'], source_ids: ['s'] };
+  const wizard = { ...sheet, scope: 'wizard-18-features-isolated-fixture', spellbook: book, resources: [{ id: 'hit-dice', label: 'Hit Dice', current: 18, maximum: 18, source_id: 's' }] };
+  vi.mocked(previewCharacterAction).mockResolvedValue({ ...ready, intent: { actor_id: 'hero', kind: 'rest-long' } });
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="mastery" actorId="hero" sheet={wizard} /></QueryClientProvider>);
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'rest-long');
+  expect(screen.queryByLabelText('New Mastery spell (same level, Action casting time)')).toBeNull();
+  await userEvent.selectOptions(screen.getByLabelText('Mastery spell to replace'), 'magic-missile');
+  // Only a book spell that is neither Mastery nor prepared is offered.
+  const offered = Array.from((screen.getByLabelText('New Mastery spell (same level, Action casting time)') as HTMLSelectElement).options, option => option.value);
+  expect(offered).toEqual(['', 'sleep', 'fire-bolt']);
+  await userEvent.selectOptions(screen.getByLabelText('New Mastery spell (same level, Action casting time)'), 'sleep');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('mastery', { actor_id: 'hero', kind: 'rest-long', entry_id: '+mastery=magic-missile>sleep' });
+  // A half-made choice sends nothing, and a stopped rest swaps no spells.
+  await userEvent.selectOptions(screen.getByLabelText('Mastery spell to replace'), 'scorching-ray');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('mastery', { actor_id: 'hero', kind: 'rest-long', entry_id: '' });
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'rest-long:stopped-after-3');
+  expect(screen.queryByText('Replace one Spell Mastery spell (optional)')).toBeNull();
+});
+it('offers the Hide action among the encounter turns', () => {
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="hide" actorId="hero" sheet={sheet} /></QueryClientProvider>);
+  const values = Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options, option => option.value);
+  expect(values).toContain('combat-hide');
+});
 it('offers Brutal Strike and the Primal Knowledge escape to a Barbarian who has them', async () => {
   const barbarian = { ...sheet, capabilities: [{ id: 'reckless-attack', label: 'Reckless Attack', source_id: 's', playable: true }, { id: 'brutal-strike', label: 'Brutal Strike', source_id: 's', playable: true }, { id: 'primal-knowledge', label: 'Primal Knowledge', source_id: 's', playable: true }] };
   vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-escape', skill: 'acrobatics', ability: 'strength' } });

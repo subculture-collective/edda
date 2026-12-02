@@ -223,7 +223,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if spendErr != nil {
 			return nil, ErrActionRefresh
 		}
-
+		// A Verbal spell ends Hide's Invisible condition.
+		if request.Intent.Kind == srd521.SpellCast && srd521.SpellNeedsVerbal(sheet, request.Intent.EntryID) {
+			encounter.EndHide(srd521.HideEndVerbal)
+		}
 	}
 	// resume continues an NPC action that waited on the player's Reaction.
 	var resume *npcResume
@@ -390,7 +393,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = fallReceipt, "srd_fall", "Fall"
 		narrative = fallNarrative(pc.Name, fallReceipt)
-	} else if request.Intent.Kind == combat.EncounterEndTurn || request.Intent.Kind == combat.EncounterMove || request.Intent.Kind == combat.EncounterDash || request.Intent.Kind == combat.EncounterDodge || request.Intent.Kind == combat.EncounterEscape || request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat || request.Intent.Kind == combat.EncounterStand {
+	} else if request.Intent.Kind == combat.EncounterEndTurn || request.Intent.Kind == combat.EncounterMove || request.Intent.Kind == combat.EncounterDash || request.Intent.Kind == combat.EncounterDodge || request.Intent.Kind == combat.EncounterHide || request.Intent.Kind == combat.EncounterEscape || request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat || request.Intent.Kind == combat.EncounterStand {
 		if encounter == nil || encounter.Status != "active" {
 			return nil, ErrActionRefresh
 		}
@@ -405,6 +408,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if request.Intent.Kind == combat.EncounterDodge {
 			narrative = "Dodge: until the start of your next turn, attack rolls against you from an attacker you can see have Disadvantage."
+		}
+		if request.Intent.Kind == combat.EncounterHide {
+			hide, err := resolveHide(encounter, sheet, dice)
+			if err != nil {
+				return nil, err
+			}
+			receipt, label, narrative = hide, "Hide", hide.narrative()
 		}
 		if request.Intent.Kind == combat.EncounterStand {
 			narrative = fmt.Sprintf("Stood up from Prone; %d feet of movement remain.", encounter.Budget.Movement)
@@ -608,6 +618,16 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		attack.SourceIDs = append(attack.SourceIDs, conditionSources...)
 		attack.TargetID = target.ID.String()
 		attack.Target = target.Name
+		if encounter != nil && encounter.Status == "active" {
+			// The roll spends an open Studied Attacks window on this creature; a
+			// miss opens a new one.
+			encounter.TakeStudied(target.ID)
+			if srd521.StudiedAttacksOpens(sheet, attack.Outcome) {
+				encounter.StudyMiss(target.ID)
+			}
+			// An attack roll ends Hide's Invisible condition after the roll.
+			encounter.EndHide(srd521.HideEndAttack)
+		}
 		mastery, err := srd521.WeaponMastery(sheet, pc.Stats, "longsword")
 		if err != nil {
 			return nil, ErrActionRefresh

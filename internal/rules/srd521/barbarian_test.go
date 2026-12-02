@@ -52,7 +52,7 @@ func TestFastMovement(t *testing.T) {
 		if sheet.Speed.Value != tc.speed || sheet.WalkingSpeed() != tc.speed || bonus != tc.bonus || count != min(1, tc.level-4) || len(sheet.Speed.Derivation) != tc.terms {
 			t.Fatalf("%s: %+v", tc.name, sheet.Speed)
 		}
-		if playable := len(sheet.Capabilities) == 1 && sheet.Capabilities[0].Playable; playable != tc.playable {
+		if playable := len(sheet.Capabilities) > 0 && sheet.Capabilities[0].ID == "fast-movement" && sheet.Capabilities[0].Playable; playable != tc.playable {
 			t.Fatalf("%s capabilities: %+v", tc.name, sheet.Capabilities)
 		}
 	}
@@ -73,8 +73,8 @@ func TestFastMovementArmorEffects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The unarmored Armor Class is the entitlement's, not derived.
-	if ac := unarmored.Defenses["armor-class"]; ac.Value != 14 || ac.Derivation[0].SourceID != suppliedArmorClassSource || unarmored.UntrainedArmor != "" {
+	// The unarmored Armor Class is derived: 10 + Dexterity 2 + Constitution 2.
+	if ac := unarmored.Defenses["armor-class"]; ac.Value != 14 || len(ac.Derivation) != 3 || ac.Derivation[0].SourceID != barbarianUnarmoredDefenseSource || unarmored.UntrainedArmor != "" {
 		t.Fatalf("unarmored: %+v %q", ac, unarmored.UntrainedArmor)
 	}
 	armored, err := barbarianSheet(t, 5, -1, inChainMail)
@@ -130,11 +130,9 @@ func TestBarbarianFixtureFailsClosed(t *testing.T) {
 	for name, edit := range map[string]func(map[string]any){
 		"no entitlement":       func(b map[string]any) { fixture(b)["isolated_entitlement"] = false },
 		"unknown profile":      func(b map[string]any) { fixture(b)["profile"] = "barbarian-v2" },
-		"missing Armor Class":  func(b map[string]any) { delete(fixture(b), "unarmored_armor_class") },
 		"another class":        func(b map[string]any) { b["class"] = "fighter" },
 		"unsupported armor":    func(b map[string]any) { b["armor"] = "plate" },
 		"weak in chain mail":   func(b map[string]any) { inChainMail(b); b["abilities"].(map[string]any)["strength"] = 12 },
-		"shield":               func(b map[string]any) { b["shield"] = true },
 		"expertise":            func(b map[string]any) { b["expertise"] = []string{"survival"} },
 		"another class's data": func(b map[string]any) { b["second_wind"] = 1 },
 	} {

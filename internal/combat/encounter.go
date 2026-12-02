@@ -18,6 +18,7 @@ const (
 	EncounterRetreat  = "combat-retreat"
 	EncounterStand    = "combat-stand"
 	EncounterDodge    = "combat-dodge"
+	EncounterHide     = "combat-hide"
 	EncounterEscape   = "combat-escape"
 	// EncounterRage enters or extends the isolated Barbarian's Rage with a
 	// Bonus Action.
@@ -105,6 +106,10 @@ type EncounterActor struct {
 	// HamstrungBy is the Barbarian whose Hamstring Blow takes 15 feet of
 	// the actor's Speed until the start of that Barbarian's next turn.
 	HamstrungBy uuid.UUID `json:"hamstrung_by,omitempty"`
+	// Hidden is the player's Hide state: the DC to find it (hide.go).
+	Hidden *HideState `json:"hidden,omitempty"`
+	// Studied is the Fighter's open Studied Attacks window (studied_attacks.go).
+	Studied *StudiedWindow `json:"studied,omitempty"`
 	// Reckless is set by a Reckless Attack until the start of the actor's
 	// next turn.
 	Reckless bool `json:"reckless,omitempty"`
@@ -259,7 +264,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		if err := e.spendAction(true); err != nil {
 			return err
 		}
-	case srd521.SpellCast, EncounterDash, EncounterDodge, EncounterEscape:
+	case srd521.SpellCast, EncounterDash, EncounterDodge, EncounterHide, EncounterEscape:
 		if kind == EncounterEscape && e.escapable() == nil {
 			return fmt.Errorf("You are not Grappled.")
 		}
@@ -387,6 +392,7 @@ func (e *Encounter) Advance() {
 		return
 	}
 	e.markDue()
+	e.expireStudied()
 	if a := e.Active(); a.Player && a.Rage.EndsAfterTurn(e.Round) {
 		reason := "it was not extended on your turn"
 		if e.Round >= a.Rage.LastRound() {
@@ -664,6 +670,10 @@ func (e *Encounter) PlayerAttack() (srd521.IncomingAttack, []string, error) {
 	if npc := e.npc(); npc.StunAdvantageBy == e.player().ID {
 		facts.Advantage = append(facts.Advantage, StunAdvantage)
 		facts.SourceIDs = append(facts.SourceIDs, srd521.StunningStrikeSource)
+	}
+	if e.StudiedTarget() {
+		facts.Advantage = append(facts.Advantage, srd521.StudiedAdvantage)
+		facts.SourceIDs = append(facts.SourceIDs, srd521.StudiedSource)
 	}
 	// Every attack the player can make uses Strength.
 	if e.player().Reckless {

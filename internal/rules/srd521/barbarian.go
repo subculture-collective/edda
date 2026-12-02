@@ -2,6 +2,7 @@ package srd521
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -28,25 +29,71 @@ const (
 	barbarianScopePrefix = "barbarian-"
 	barbarianScopeSuffix = "-fast-movement-isolated-fixture"
 
-	// suppliedArmorClassSource marks a value the entitlement states.
-	suppliedArmorClassSource = "edda:isolated-fixture/unarmored-armor-class"
+	barbarianUnarmoredDefenseSource = prefix + "barbarian/unarmored-defense"
+	barbarianExtraAttackSource      = prefix + "barbarian/extra-attack"
+	barbarianExtraAttackLevel       = 5
 
 	untrainedHeavyArmor = "Wearing Heavy armor without training: Strength and Dexterity tests, including Initiative, need adjudication and are unavailable."
 	barbarianDonReason  = "This Barbarian has no Heavy armor training; only removing worn chain mail is supported."
 )
 
-// BarbarianFixture is the isolated Barbarian's entitlement. It states the
-// unarmored Armor Class, which Edda does not derive: Unarmored Defense is a
-// separate, unimplemented feature.
+// BarbarianFixture is the isolated Barbarian's entitlement. Unarmored Defense
+// derives the Armor Class (BarbarianArmorClass). UnarmoredArmorClass is a
+// legacy statement kept so saved builds still read: it is never used, so a
+// stale or alternate base cannot replace the derived formula.
 type BarbarianFixture struct {
 	Profile             string `json:"profile"`
 	Entitled            bool   `json:"isolated_entitlement"`
-	UnarmoredArmorClass int    `json:"unarmored_armor_class"`
+	UnarmoredArmorClass int    `json:"unarmored_armor_class,omitempty"`
+}
+
+// BarbarianArmorClass is the Barbarian's Unarmored Defense (SRD 5.2.1 PDF p.
+// 29; adapted, see Attribution): base 10 plus the Dexterity and Constitution
+// modifiers while wearing no armor, and a Shield may be carried. It is the one
+// base formula; any armor worn replaces it and no other base is added.
+func BarbarianArmorClass(sheet *CharacterSheet, shield bool) Value {
+	terms := []Term{
+		{Label: "Unarmored Defense base", Value: 10, SourceID: barbarianUnarmoredDefenseSource},
+		term("dexterity", sheet.Abilities["dexterity"].Modifier.Value, "character/ability-modifiers"),
+		term("constitution (Unarmored Defense)", sheet.Abilities["constitution"].Modifier.Value, "barbarian/unarmored-defense"),
+	}
+	if shield {
+		terms = append(terms, term("Shield", 2, "armor/shield"))
+	}
+	return derived(terms...)
 }
 
 // barbarianClass supports level 4, which has not gained Fast Movement, and 5.
 var barbarianClass = classFixture{class: "barbarian", label: "Barbarian", hitDie: 12, perLevel: 7, saves: []string{"strength", "constitution"},
 	levels: map[int]classFixtureLevel{4: {2, 2700, 6500}, 5: {3, 6500, 14000}}}
+
+// BarbarianAttacks is how many attacks the isolated Barbarian's Attack action
+// makes (SRD 5.2.1 PDF p. 29; adapted, see Attribution): 2 from level 5 (Extra
+// Attack), 1 before it. It counts only the Attack action on the character's
+// own turn, never an extra Action, Bonus Action or Reaction attack, and it is
+// a total, so another class's Extra Attack never adds to it
+// (CharacterSheet.AttacksPerAction takes the largest).
+func BarbarianAttacks(s *CharacterSheet) int {
+	level := 0
+	switch {
+	case IsBarbarianFixture(s):
+		level = s.barbarianFixtureLevel()
+	case IsClassFeatureFixture(s):
+		level = fixtureClassLevel(s, "barbarian")
+	}
+	if level >= barbarianExtraAttackLevel && slices.ContainsFunc(s.Capabilities, func(c Capability) bool { return c.ID == FeatureExtraAttack && c.Playable }) {
+		return 2
+	}
+	return 1
+}
+
+func (s *CharacterSheet) barbarianFixtureLevel() int {
+	var level int
+	if _, err := fmt.Sscanf(s.Scope, barbarianScopePrefix+"%d"+barbarianScopeSuffix, &level); err != nil {
+		return 0
+	}
+	return level
+}
 
 // IsBarbarianFixture reports a sheet projected from the isolated Barbarian.
 func IsBarbarianFixture(sheet *CharacterSheet) bool {
@@ -75,12 +122,12 @@ func projectBarbarianFixture(sheet *CharacterSheet, b *Build, conditions Conditi
 	f := b.Barbarian
 	// Only the level 5 the fixture advanced to may carry a saved advancement.
 	rest := *b
-	rest.Advancement = nil
+	rest.Advancement, rest.Shield = nil, false
 	if b.Advancement != nil && (level != barbarianTransition.From+1 || b.Advancement.Level != level) {
 		return nil, fmt.Errorf("invalid saved Barbarian advancement")
 	}
 	// Chain mail needs Strength 13, or it lowers Speed, which is unsupported.
-	if b.Class != "barbarian" || f == nil || f.Profile != BarbarianFixtureProfile || !f.Entitled || f.UnarmoredArmorClass < 10 || f.UnarmoredArmorClass > 25 || b.Bard != nil || martialOrCasterFields(&rest) || len(b.Expertise) > 0 || (b.Armor != "none" && (b.Armor != "chain-mail" || b.Abilities["strength"] < 13)) {
+	if b.Class != "barbarian" || f == nil || f.Profile != BarbarianFixtureProfile || !f.Entitled || f.UnarmoredArmorClass < 0 || b.Bard != nil || martialOrCasterFields(&rest) || len(b.Expertise) > 0 || (b.Armor != "none" && (b.Armor != "chain-mail" || b.Abilities["strength"] < 13)) {
 		return nil, fmt.Errorf("supported Barbarian projection: the entitled isolated fixture, unarmored or in chain mail, only")
 	}
 	if err := barbarianClass.project(sheet, b, level, hp, maxHP, xp); err != nil {
@@ -88,9 +135,14 @@ func projectBarbarianFixture(sheet *CharacterSheet, b *Build, conditions Conditi
 	}
 	sheet.Scope = fmt.Sprintf("%s%d%s", barbarianScopePrefix, level, barbarianScopeSuffix)
 	heavy := b.Armor == "chain-mail"
-	sheet.Defenses["armor-class"] = derived(Term{Label: "Unarmored Armor Class supplied by the isolated fixture (not derived)", Value: f.UnarmoredArmorClass, SourceID: suppliedArmorClassSource})
+	sheet.Defenses["armor-class"] = BarbarianArmorClass(sheet, b.Shield)
 	if heavy {
-		sheet.Defenses["armor-class"] = derived(term("Chain mail", 16, "armor/chain-mail"))
+		// Armor removes Unarmored Defense; the Shield still adds its bonus.
+		terms := []Term{term("Chain mail", 16, "armor/chain-mail")}
+		if b.Shield {
+			terms = append(terms, term("Shield", 2, "armor/shield"))
+		}
+		sheet.Defenses["armor-class"] = derived(terms...)
 		sheet.UntrainedArmor = untrainedHeavyArmor
 	}
 	speed := []Term{term("Walking Speed (Human fixture)", humanSpeedFeet, "species/human")}
@@ -101,6 +153,9 @@ func projectBarbarianFixture(sheet *CharacterSheet, b *Build, conditions Conditi
 		}
 		speed = append(speed, Term{Label: label, Value: bonus, SourceID: fastMovementSource})
 		sheet.Capabilities = []Capability{{"fast-movement", "Fast Movement", fastMovementSource, !heavy}}
+	}
+	if level >= barbarianExtraAttackLevel {
+		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureExtraAttack, "Extra Attack (two attacks with the Attack action)", barbarianExtraAttackSource, true})
 	}
 	// A creature at 0 Hit Points is Unconscious, and Unconscious sets Speed to 0.
 	if hp == 0 || conditions.Unconscious {

@@ -166,7 +166,7 @@ func prepareFeatureLongRest(sheet *srd521.CharacterSheet, b srd521.Build, intent
 	base, choices, parsed := srd521.ParseLongRestChoices(intent.EntryID)
 	resumed, stopped, ok := srd521.ParseLongRestEntry(base)
 	if !parsed || !ok {
-		p.Reason = "Choose an uninterrupted, resumed or stopped Long Rest; a Wizard may add spells to prepare and one cantrip to replace to a rest that finishes."
+		p.Reason = "Choose an uninterrupted, resumed or stopped Long Rest; a Wizard may add spells to prepare, one cantrip to replace and, at level 18, one Spell Mastery spell to replace to a rest that finishes."
 		return
 	}
 	if reason := srd521.LongRestChoiceReason(&b, sheet, intent.EntryID); reason != "" {
@@ -201,6 +201,10 @@ func prepareFeatureLongRest(sheet *srd521.CharacterSheet, b srd521.Build, intent
 		}
 		if choices.Drop != "" {
 			p.Options = append(p.Options, fmt.Sprintf("As the rest finishes, you replace the cantrip %s with %s.", choices.Drop, choices.Add))
+		}
+		if choices.MasteryDrop != "" {
+			p.Options = append(p.Options, fmt.Sprintf("As the rest finishes, you replace the Spell Mastery spell %s with %s, a spell of the same level and an Action casting time from your spellbook. Only one Spell Mastery spell is replaced per Long Rest.", choices.MasteryDrop, choices.MasteryAdd))
+			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/wizard/spell-mastery")
 		}
 		if !choices.None() {
 			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/wizard/spellcasting")

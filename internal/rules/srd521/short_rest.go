@@ -111,6 +111,9 @@ func FeatureLongRest(b *Build, sheet *CharacterSheet, entry, actionID string, no
 		if choices.Drop != "" {
 			r.Reason += fmt.Sprintf(" Cantrip %s replaced by %s.", choices.Drop, choices.Add)
 		}
+		if choices.MasteryDrop != "" {
+			r.Reason += fmt.Sprintf(" Spell Mastery spell %s replaced by %s.", choices.MasteryDrop, choices.MasteryAdd)
+		}
 	}
 	r.HitDiceAfter = b.HitDice
 	recoverOnRest(b, sheet, r)

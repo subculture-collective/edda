@@ -137,6 +137,30 @@ func ChooseSpellMastery(b *Build, level int, levelOne, levelTwo string) error {
 	return nil
 }
 
+// ReplaceSpellMastery is the level 18 Wizard's Long Rest study (SRD 5.2.1 PDF
+// p. 79; adapted, see Attribution): when it finishes a Long Rest it may
+// replace one of its Spell Mastery spells with a different spell of its own
+// book of the same level and an Action casting time. Only one is replaced per
+// rest, so the caller makes this choice once; a level 2 spell can't replace
+// the level 1 one, and the new spell can't be in the prepared list.
+func ReplaceSpellMastery(b *Build, level int, drop, add string) error {
+	s, err := wizardSpellbook(b, level)
+	if err != nil {
+		return err
+	}
+	i := slices.Index(s.Mastery, drop)
+	if level < MasteryLevelMin || len(s.Mastery) != 2 || i < 0 || add == drop {
+		return fmt.Errorf("replace one of your Spell Mastery spells with a different book spell of its level")
+	}
+	next := s.clone()
+	next.Mastery[i] = add
+	if err := validateWizardSpellbook(level, b.Features.Subclass, next); err != nil {
+		return err
+	}
+	s.Mastery = next.Mastery
+	return nil
+}
+
 // ReplaceCantrip swaps one known cantrip for another Wizard cantrip it does
 // not know. It is a Long Rest choice, made once by the caller per rest.
 func ReplaceCantrip(b *Build, level int, drop, add string) error {
@@ -157,12 +181,14 @@ func ReplaceCantrip(b *Build, level int, drop, add string) error {
 	return nil
 }
 
-// Long Rest choices a Wizard makes as the rest finishes (#1774, #1766). A
-// Long Rest entry is the usual entry, then optionally "+prepare=a,b,c" (the
-// new prepared list) and "+cantrip=old>new" (one cantrip replaced).
+// Long Rest choices a Wizard makes as the rest finishes (#1774, #1766, #1786).
+// A Long Rest entry is the usual entry, then optionally "+prepare=a,b,c" (the
+// new prepared list), "+cantrip=old>new" (one cantrip replaced) and
+// "+mastery=old>new" (one Spell Mastery spell replaced), in that order.
 const (
 	longRestPrepare = "+prepare="
 	longRestCantrip = "+cantrip="
+	longRestMastery = "+mastery="
 )
 
 // LongRestChoices are the Wizard's choices in a Long Rest entry.
@@ -171,10 +197,14 @@ type LongRestChoices struct {
 	Prepare []string
 	// Drop and Add replace one cantrip, when set.
 	Drop, Add string
+	// MasteryDrop and MasteryAdd replace one Spell Mastery spell, when set.
+	MasteryDrop, MasteryAdd string
 }
 
 // None reports an entry with no Wizard choice.
-func (c LongRestChoices) None() bool { return len(c.Prepare) == 0 && c.Drop == "" }
+func (c LongRestChoices) None() bool {
+	return len(c.Prepare) == 0 && c.Drop == "" && c.MasteryDrop == ""
+}
 
 // LongRestEntry writes the one canonical spelling of a Long Rest entry with
 // the Wizard's choices.
@@ -184,6 +214,9 @@ func LongRestEntry(base string, c LongRestChoices) string {
 	}
 	if c.Drop != "" {
 		base += longRestCantrip + c.Drop + ">" + c.Add
+	}
+	if c.MasteryDrop != "" {
+		base += longRestMastery + c.MasteryDrop + ">" + c.MasteryAdd
 	}
 	return base
 }
@@ -198,6 +231,13 @@ func ParseLongRestChoices(entry string) (base string, c LongRestChoices, ok bool
 	}
 	if _, stopped, valid := ParseLongRestEntry(base); !valid || (found && stopped > 0) {
 		return "", c, false
+	}
+	if before, after, ok := strings.Cut(rest, longRestMastery); ok {
+		c.MasteryDrop, c.MasteryAdd, ok = strings.Cut(after, ">")
+		if !ok || c.MasteryDrop == "" || c.MasteryAdd == "" {
+			return "", LongRestChoices{}, false
+		}
+		rest = before
 	}
 	if cantrip, after, ok := strings.Cut(rest, longRestCantrip); ok {
 		c.Drop, c.Add, ok = strings.Cut(after, ">")
@@ -214,7 +254,7 @@ func ParseLongRestChoices(entry string) (base string, c LongRestChoices, ok bool
 		return "", LongRestChoices{}, false
 	}
 	misspelled := func(id string) bool { return id != "" && !spellIDPattern.MatchString(id) }
-	if entry != LongRestEntry(base, c) || slices.ContainsFunc(c.Prepare, misspelled) || misspelled(c.Drop) || misspelled(c.Add) {
+	if entry != LongRestEntry(base, c) || slices.ContainsFunc(c.Prepare, misspelled) || misspelled(c.Drop) || misspelled(c.Add) || misspelled(c.MasteryDrop) || misspelled(c.MasteryAdd) {
 		return "", LongRestChoices{}, false
 	}
 	return base, c, true
@@ -241,6 +281,12 @@ func applyLongRestChoices(b *Build, level int, c LongRestChoices) error {
 	}
 	if c.Drop != "" {
 		if err := ReplaceCantrip(b, level, c.Drop, c.Add); err != nil {
+			*s = *saved
+			return err
+		}
+	}
+	if c.MasteryDrop != "" {
+		if err := ReplaceSpellMastery(b, level, c.MasteryDrop, c.MasteryAdd); err != nil {
 			*s = *saved
 			return err
 		}

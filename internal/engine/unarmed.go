@@ -78,6 +78,14 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			}
 			// A Stunning Strike save's Advantage is for one attack roll.
 			encounter.TakeStunAdvantage()
+			// The roll spends an open Studied Attacks window on this creature; a
+			// miss opens a new one.
+			encounter.TakeStudied(target.ID)
+			if srd521.StudiedAttacksOpens(sheet, attack.Outcome) {
+				encounter.StudyMiss(target.ID)
+			}
+			// An attack roll ends Hide's Invisible condition after the roll.
+			encounter.EndHide(srd521.HideEndAttack)
 			attack.SourceIDs = append(attack.SourceIDs, conditionSources...)
 			if raging && !choice.Dexterity {
 				srd521.ApplyRageDamage(sheet, attack)

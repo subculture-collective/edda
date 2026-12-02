@@ -34,12 +34,14 @@ const (
 	IsolatedArmorClassSource = "edda:fixture/isolated-armor-class"
 )
 
-// FeatureFixture is the isolated entitlement. ArmorClass is bound by it,
-// because Edda derives neither class's Unarmored Defense.
+// FeatureFixture is the isolated entitlement. ArmorClass is bound by it for
+// every class but the Barbarian, whose Unarmored Defense is derived
+// (BarbarianArmorClass); a Barbarian's stated value is a legacy field that is
+// never used.
 type FeatureFixture struct {
 	Profile    string `json:"profile"`
 	Entitled   bool   `json:"isolated_entitlement"`
-	ArmorClass int    `json:"armor_class"`
+	ArmorClass int    `json:"armor_class,omitempty"`
 	// RageSpent counts the Barbarian's expended Rage uses.
 	RageSpent int `json:"rage_spent,omitempty"`
 	// LastLongRest is the campaign second the last completed Long Rest
@@ -102,13 +104,14 @@ var (
 	relentless    = fixtureFeature{FeatureRelentlessRage, "Relentless Rage", "barbarian/relentless-rage"}
 	improved      = fixtureFeature{FeatureImprovedBrutalStrike, "Improved Brutal Strike", "barbarian/improved-brutal-strike"}
 	persistent    = fixtureFeature{FeaturePersistentRage, "Persistent Rage", "barbarian/persistent-rage"}
+	extraAttack   = fixtureFeature{FeatureExtraAttack, "Extra Attack (two attacks with the Attack action)", "barbarian/extra-attack"}
 )
 
 var featureFixtureLevels = map[string]map[int]featureFixtureLevel{
 	"barbarian": {
 		2:  {12, 7, 2, 300, 900, []string{"strength", "constitution"}, []fixtureFeature{rage, dangerSense, reckless}},
-		7:  {12, 7, 3, 23000, 34000, []string{"strength", "constitution"}, []fixtureFeature{rage, dangerSense, reckless, primal, feralInstinct, pounce}},
-		18: {12, 7, 6, 265000, 305000, []string{"strength", "constitution"}, []fixtureFeature{rage, dangerSense, reckless, primal, feralInstinct, pounce, brutal, relentless, improved, persistent, indomitable}},
+		7:  {12, 7, 3, 23000, 34000, []string{"strength", "constitution"}, []fixtureFeature{rage, dangerSense, reckless, primal, extraAttack, feralInstinct, pounce}},
+		18: {12, 7, 6, 265000, 305000, []string{"strength", "constitution"}, []fixtureFeature{rage, dangerSense, reckless, primal, extraAttack, feralInstinct, pounce, brutal, relentless, improved, persistent, indomitable}},
 	},
 	"monk": {
 		7: {8, 5, 3, 23000, 34000, []string{"strength", "dexterity"}, []fixtureFeature{evasion}},
@@ -159,6 +162,7 @@ func classCapabilities(class string, level int) []fixtureFeature {
 		add(5, FeatureExtraAttack, "Extra Attack", extraAttackFighterSrc)
 		add(5, FeatureTacticalShift, "Tactical Shift", tacticalShiftSource)
 		add(9, FeatureIndomitable, "Indomitable", indomitableSource)
+		add(studiedAttacksLevel, FeatureStudiedAttacks, "Studied Attacks (a miss gives Advantage on your next attack roll against that creature)", studiedAttacksSource)
 	case "bard":
 		add(1, FeatureBardicInspiration, "Bardic Inspiration (give a die; Bonus Action)", bardicInspirationSource)
 		add(fontOfInspirationLevelMin, FeatureFontOfInspiration, "Font of Inspiration (slot for a use; no action)", fontOfInspirationSource)
@@ -229,7 +233,7 @@ func HasFeature(sheet *CharacterSheet, id string) bool {
 func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	f := b.Features
 	table, supported := featureFixtureLevels[b.Class][level]
-	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || (f.Subclass != "" && !((b.Class == "barbarian" && f.Subclass == Berserker) || (b.Class == "bard" && f.Subclass == CollegeOfLore) || (b.Class == "sorcerer" && f.Subclass == DraconicSorcery) || (b.Class == "wizard" && f.Subclass == Evoker) || (b.Class == "ranger" && f.Subclass == Hunter)) || (f.Subclass != "" && level < subclassLevel)) || f.ArmorClass < 10 || f.ArmorClass > 30 || b.Casting != nil || b.Wizard != nil || (b.Advancement != nil && !advancesAsFeatureFixture(b.Class)) || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || (b.Class != "wizard" && b.Class != "ranger" && len(b.Expertise) != 0) {
+	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || (f.Subclass != "" && !((b.Class == "barbarian" && f.Subclass == Berserker) || (b.Class == "bard" && f.Subclass == CollegeOfLore) || (b.Class == "sorcerer" && f.Subclass == DraconicSorcery) || (b.Class == "wizard" && f.Subclass == Evoker) || (b.Class == "ranger" && f.Subclass == Hunter)) || (f.Subclass != "" && level < subclassLevel)) || (b.Class != "barbarian" && (f.ArmorClass < 10 || f.ArmorClass > 30)) || b.Casting != nil || b.Wizard != nil || (b.Advancement != nil && !advancesAsFeatureFixture(b.Class)) || b.FightingStyle != "" || b.Armor != "none" || (b.Shield && b.Class != "barbarian") || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || (b.Class != "wizard" && b.Class != "ranger" && len(b.Expertise) != 0) {
 		return nil, fmt.Errorf("supported class feature projection: the entitled isolated class feature fixture only")
 	}
 	if (b.Class == "wizard") != (f.Spellbook != nil) || (b.Class != "sorcerer" && !sorcererFieldsEmpty(f)) {
@@ -272,6 +276,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	sheet.HP = derived(term("Current hit points", hp, "character/hit-points"))
 	dexterity := sheet.Abilities["dexterity"].Modifier.Value
 	sheet.Defenses["armor-class"] = derived(Term{Label: "Armor Class bound by the isolated fixture; Unarmored Defense is not derived", Value: f.ArmorClass, SourceID: IsolatedArmorClassSource})
+	if b.Class == "barbarian" {
+		sheet.Defenses["armor-class"] = BarbarianArmorClass(sheet, b.Shield)
+	}
 	sheet.Defenses["initiative"] = derived(term("dexterity", dexterity, "combat/initiative"))
 	if b.Class == "sorcerer" && hasDraconicFeature(level, f.Subclass, "draconic-resilience") {
 		sheet.Defenses["armor-class"] = draconicResilienceAC(sheet)
