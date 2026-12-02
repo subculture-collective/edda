@@ -39,6 +39,11 @@ type MagicInitiateChoice struct {
 	Ability  string   `json:"ability"`
 	Cantrips []string `json:"cantrips"`
 	Spell    string   `json:"spell"`
+	// Used says the level 1 spell's free cast is spent until a Long Rest;
+	// ReplacedAt is the character level at which a spell was last replaced.
+	// Both belong to a saved selection and are never part of an entry.
+	Used       bool `json:"used,omitempty"`
+	ReplacedAt int  `json:"replaced_at,omitempty"`
 }
 
 // MagicInitiateAbilities are the abilities a selection may use for its spells.

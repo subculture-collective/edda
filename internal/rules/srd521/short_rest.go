@@ -70,7 +70,7 @@ func FeatureLongRest(b *Build, sheet *CharacterSheet, entry, actionID string, no
 	base, choices, parsed := ParseLongRestChoices(entry)
 	resumed, stopped, ok := ParseLongRestEntry(base)
 	last := restingLastLongRest(b)
-	if last == nil || !IsClassFeatureFixture(sheet) || FeatureHitDie(b.Class) == 0 || !parsed || !ok || actionID == "" || now < 0 {
+	if last == nil || !restingFixture(sheet) || FeatureHitDie(b.Class) == 0 || !parsed || !ok || actionID == "" || now < 0 {
 		return nil, fmt.Errorf("unsupported Long Rest")
 	}
 	if sheet.HP.Value < 1 {
@@ -141,6 +141,8 @@ func restingLastLongRest(b *Build) **int {
 		return &b.Features.LastLongRest
 	case b.Monk != nil:
 		return &b.Monk.LastLongRest
+	case b.FeatSelection != nil:
+		return &b.FeatSelection.LastLongRest
 	}
 	return nil
 }
@@ -163,6 +165,10 @@ func recoverOnRest(b *Build, sheet *CharacterSheet, r *EffectReceipt) {
 	}
 	if r.Wholeness != nil {
 		r.SourceIDs = append(r.SourceIDs, wholenessOfBodySource)
+	}
+	if changes := recoverInitiate(b, sheet, r.Recharge); len(changes) > 0 {
+		r.Recovered = append(r.Recovered, changes...)
+		r.SourceIDs = append(r.SourceIDs, initiateSource)
 	}
 	if change := recoverMetabolism(b, sheet, r.Recharge); change != nil {
 		r.Recovered = append(r.Recovered, *change)
@@ -255,7 +261,13 @@ func FeatureHitDie(class string) int {
 	for _, level := range featureFixtureLevels[class] {
 		return level.hitDie
 	}
-	return 0
+	return creationChoiceClasses[class].hitDie
+}
+
+// restingFixture reports a sheet that rests through FeatureShortRest and
+// FeatureLongRest: a class feature fixture or the feat selection fixture.
+func restingFixture(sheet *CharacterSheet) bool {
+	return IsClassFeatureFixture(sheet) || IsFeatSelectionFixture(sheet)
 }
 
 // FeatureShortRest completes one Short Rest for a class feature fixture under
@@ -268,7 +280,7 @@ func FeatureShortRest(b *Build, sheet *CharacterSheet, entry, actionID string, n
 	if b != nil {
 		sides = FeatureHitDie(b.Class)
 	}
-	if restingLastLongRest(b) == nil || !IsClassFeatureFixture(sheet) || sides == 0 || !ok || actionID == "" || now < 0 {
+	if restingLastLongRest(b) == nil || !restingFixture(sheet) || sides == 0 || !ok || actionID == "" || now < 0 {
 		return nil, fmt.Errorf("unsupported Short Rest")
 	}
 	if sheet.HP.Value < 1 {

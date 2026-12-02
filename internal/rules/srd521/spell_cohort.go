@@ -335,6 +335,9 @@ func IsSpellCohortFixture(sheet *CharacterSheet) bool {
 	if sheet == nil {
 		return false
 	}
+	if IsFeatSelectionFixture(sheet) {
+		return sheet.Spellcasting != nil
+	}
 	if IsClassFeatureFixture(sheet) && sheet.Spellcasting != nil {
 		return strings.HasPrefix(sheet.Scope, "sorcerer-") || strings.HasPrefix(sheet.Scope, "wizard-") || strings.HasPrefix(sheet.Scope, "paladin-") || strings.HasPrefix(sheet.Scope, "druid-") || strings.HasPrefix(sheet.Scope, "warlock-") || strings.HasPrefix(sheet.Scope, "cleric-") || strings.HasPrefix(sheet.Scope, "bard-")
 	}
@@ -677,7 +680,7 @@ type CohortResult struct {
 // longer casting takes the caster's concentration.
 func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, actionID string, now int) (*CohortCastReceipt, error) {
 	spell, choice, ok := ParseCohortEntry(entry)
-	if !ok || b == nil || b.Casting == nil || b.Casting.SpellCohort == nil || (!isCohortBuild(b) && !isClassCaster(b)) || !IsSpellCohortFixture(sheet) || sheet.HP.Value <= 0 || actionID == "" || now < 0 {
+	if !ok || b == nil || b.Casting == nil || b.Casting.SpellCohort == nil || (!isCohortBuild(b) && !isClassCaster(b) && !isInitiateCaster(b)) || !IsSpellCohortFixture(sheet) || sheet.HP.Value <= 0 || actionID == "" || now < 0 {
 		return nil, fmt.Errorf("spell cohort cast unavailable")
 	}
 	c, f := b.Casting, b.Casting.SpellCohort
@@ -781,6 +784,9 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 		*arcanumSpent(b.Features, slot) = 1
 		r.SlotLevel = slot
 	case choice == CohortShadows || choice == CohortVigor:
+		r.SlotLevel = slot
+	case isInitiateChoice(choice):
+		spendInitiate(b, choice)
 		r.SlotLevel = slot
 	case isWarlockCaster(b):
 		// Every Pact Magic slot has the slot level; CastSlotsLeft checked it.

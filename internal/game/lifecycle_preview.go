@@ -49,7 +49,7 @@ func prepareLifecycle(ctx context.Context, campaign domain.Campaign, pc domain.P
 		p.Reason = wizardOnlyReason
 		return r, nil
 	}
-	if srd521.IsClassFeatureFixture(sheet) {
+	if srd521.IsClassFeatureFixture(sheet) || srd521.IsFeatSelectionFixture(sheet) {
 		prepareFeatureRest(sheet, envelope.Build, intent, p)
 		return r, nil
 	}

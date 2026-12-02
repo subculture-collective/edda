@@ -29,6 +29,20 @@ func saveCaster(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, b *sr
 		_, err = tx.Exec(ctx, `UPDATE player_characters SET hp=$4,stats=jsonb_set(stats,'{srd521}',(stats->'srd521')||$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, fields, actor, campaign, hp)
 		return err
 	}
+	// The feat selection fixture's rest saves its Hit Dice, last Long Rest and
+	// Magic Initiate uses; a cast also saves its casting state.
+	if b.FeatSelection != nil {
+		saved := map[string]any{"hit_dice": b.HitDice, "feat_selection": b.FeatSelection}
+		if b.Casting != nil {
+			saved["casting"] = b.Casting
+		}
+		fields, err := json.Marshal(saved)
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `UPDATE player_characters SET hp=$4,stats=jsonb_set(stats,'{srd521}',(stats->'srd521')||$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, fields, actor, campaign, hp)
+		return err
+	}
 	if b.Class == "fighter" {
 		fields, err := json.Marshal(map[string]any{"second_wind": b.SecondWind, "hit_dice": b.HitDice, "action_surge_spent": b.ActionSurgeSpent, "last_fighter_long_rest": b.LastFighterLongRest})
 		if err != nil {

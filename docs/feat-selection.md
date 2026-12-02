@@ -119,7 +119,7 @@ can't stack it.
 | Ability Score Improvement, Grappler, Epic Boons | The ability score increases above. |
 | Alert | Initiative Proficiency: the Proficiency Bonus is added to Initiative, so every Initiative roll at encounter start includes it. |
 | Skilled | The three proficiencies are added to the sheet's skills (and to Passive Perception for Perception). Tools are listed with the feat. |
-| Magic Initiate | The list, ability and always-prepared spells are recorded and shown with the feat. |
+| Magic Initiate | The list, ability and always-prepared spells are recorded and shown with the feat. A fixture with the cast entitlement casts them; see [Magic Initiate casting](#magic-initiate-casting-386). |
 | Archery | +2 to attack rolls with Ranged weapons, in the shared weapon attack's modifier. Melee weapons get nothing. |
 | Defense | +1 Armor Class while armor is worn; a Shield alone or no armor gets nothing. |
 | Two-Weapon Fighting | The Light property's extra attack adds the ability modifier to its damage. Without the feat it adds only a negative one. |
@@ -170,11 +170,47 @@ The web lists Punch and Grab with the other Unarmed Strike choices.
 
 These benefits are recorded on the sheet and nothing more:
 
-- Magic Initiate's casting. The feat fixture has no spellcasting, slot ledger
-  or rest, so its free cast, slot casting, Long Rest recovery and the
-  replacement of one spell at a new level wait for it to cast through the
-  spell cohort.
+- Magic Initiate's casting, when the fixture has no cast entitlement.
 - Every Epic Boon's benefits other than Boon of Truesight's.
+
+## Magic Initiate casting (#386)
+
+A feat fixture that also stores `casting.spell_cohort` with the profile
+`magic-initiate-cast-isolated-v1`, `isolated_entitlement: true`, no `spells` and
+its owned `slots` casts its saved Magic Initiate spells through the
+[spell cohort](spell-cohort.md), as the class fixtures do. Without that
+entitlement the feats are only recorded. The entitlement names no spell; the
+spells are the ones each saved selection chose, always prepared. A spell the
+cohort can't cast yet is listed but not playable.
+
+- **Ability.** Each selection casts with its own ability: the save DC and spell
+  attack bonus use that ability's modifier. A spell two selections chose uses
+  the higher modifier, and a free cast names its selection. An effect that
+  outlives the cast (a later turn's area save) reads the first selection's
+  ability.
+- **Cantrips.** The two cantrips are cast at will, with no slot.
+- **Level 1 spell.** `spell:initiate-<list>` (slot level 1) casts it once without
+  a slot. Each selection has its own use, saved on the selection and shown as
+  the sheet resource `magic-initiate-<list>`. The same spell casts as an
+  ordinary casting with any owned slot of level 1 or more, which never spends
+  the free use. A spell that needs a choice of its own (Command, Alarm) can't
+  carry the free-cast choice and is cast with a slot.
+- **Owned slots.** `slots` holds the remaining slots, at most what the fixture's
+  class table gives (full casters; Paladin and Ranger half; none for any other
+  class). A Warlock's Pact Magic is not owned here.
+- **Long Rest.** The fixture rests through the shared Short and Long Rest
+  (`FeatureShortRest`, `FeatureLongRest`) and saves its last Long Rest. A
+  completed Long Rest recovers every selection's free use and the owned slots
+  and ends concentration; a Short Rest, or a Long Rest stopped early
+  (`stopped-after-N`), recovers nothing. The rest emits the one recharge event
+  that features read (`recoverOnRest`).
+- **New level.** `replace/magic-initiate/list=wizard+drop=ID+add=ID` replaces
+  one chosen cantrip with another cantrip, or the level 1 spell with another
+  level 1 spell, on the same list. A selection may change one spell at each
+  character level above the level of its grant and of its last change
+  (`replaced_at`). The free use and the ability stay. The sheet shows the shape
+  while a change is open; the terminal's `/choose` takes it, and the web has no
+  form for it yet.
 
 ## Clients
 
