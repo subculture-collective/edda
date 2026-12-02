@@ -929,8 +929,12 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		return nil, err
 	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	if err != nil || !srd521.IsSpellCohortFixture(sheet) || pc.UserID != campaign.CreatedBy || !srd521.CohortEntitledAt(&envelope.Build, srd521.CasterClassLevel(sheet), spell.ID) {
+	if err != nil || !srd521.IsSpellCohortFixture(sheet) || pc.UserID != campaign.CreatedBy || !srd521.CohortEntitledFor(&envelope.Build, srd521.CasterClassLevel(sheet), spell, choice) {
 		preview.Reason = spell.Label + " is not available to this caster."
+		if err == nil && choice == srd521.CohortIntervention {
+			// Divine Intervention says what it needs.
+			preview.Reason = srd521.DivineInterventionReason(&envelope.Build, srd521.CasterClassLevel(sheet), spell, intent.SlotLevel)
+		}
 		return result, nil
 	}
 	casting := envelope.Build.Casting
@@ -1333,6 +1337,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case choice == srd521.CohortMastery:
 	case choice == srd521.CohortNatural:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.ResourceNaturalRecovery, Amount: 1})
+	case choice == srd521.CohortIntervention:
+		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.ResourceDivineIntervention, Amount: 1})
 	case choice == srd521.CohortArcanum:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: fmt.Sprintf("mystic-arcanum-%d", spell.Level), Amount: 1})
 	case choice == srd521.CohortShadows || choice == srd521.CohortVigor:
@@ -1358,8 +1364,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RubyDustID, Amount: 1})
 	}
 	switch {
-	case spell.NeedsComponents(choice) && srd521.CohortBuildComponents(&envelope.Build, spell) != "":
-		preview.Reason = srd521.CohortBuildComponents(&envelope.Build, spell)
+	case spell.NeedsComponents(choice) && srd521.CohortBuildComponentsFor(&envelope.Build, spell, choice) != "":
+		preview.Reason = srd521.CohortBuildComponentsFor(&envelope.Build, spell, choice)
 	case slotMissing != "":
 		preview.Reason = slotMissing
 	case blocked != "":

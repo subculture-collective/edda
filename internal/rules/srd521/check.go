@@ -378,7 +378,7 @@ func CheckModifier(sheet *CharacterSheet, check Check) (Value, []string, error) 
 		sources = append(sources, raiseDeadSource)
 	}
 	modifier = withExhaustion(sheet, modifier)
-	for _, id := range []string{jackOfAllTradesSource, primalKnowledgeSource} {
+	for _, id := range []string{jackOfAllTradesSource, primalKnowledgeSource, thaumaturgeSource} {
 		if hasTerm(modifier, id) {
 			sources = append(sources, id)
 		}

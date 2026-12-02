@@ -505,6 +505,9 @@ func (r *emanationRun) areaTurnStart(ctx context.Context, encounter *combat.Enco
 		}
 		r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s ends on %s: its time has run out.", label, actorName(encounter, a.TargetID)))
 	}
+	// Turn Undead ends on every creature when the Cleric is Incapacitated or
+	// dies; an Undead it still holds moves away on its turn.
+	r.turnUndeadTurn(encounter, creature)
 	// A creature Abjure Foes still frightens can do only one of moving, taking an
 	// action or taking a Bonus Action on its turn.
 	for _, a := range encounter.Afflictions {

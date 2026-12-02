@@ -243,7 +243,7 @@ Sorcerer](wizard-and-sorcerer.md).
   yet) and the rest of Circle of the Land (Land's Aid, the Short Rest slot
   recovery, Nature's Sanctuary). Casting, Beast Spells and Elemental Fury are
   in [Druid features](druid-features.md).
-- Casting, preparing spells or choosing spells for the Bard or the Druid.
+- Casting, preparing spells or choosing spells for the Bard. A Cleric's and a Druid's casting are in [Cleric features](cleric-features.md) and [Druid features](druid-features.md).
 - Divine Strike (#570), skipped: it needs a Cleric weapon attack, and no fixture
   can make one.
 - Tactical Mind (#738), the other Fighter features, and Heroic Inspiration for

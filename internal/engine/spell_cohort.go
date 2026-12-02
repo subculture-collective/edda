@@ -244,8 +244,11 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		}
 		outcome := "succeeds on the Dexterity save: no damage"
 		if !save.Success {
-			r.Dice, r.Total = save.Dice, save.Damage
-			hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, first.ID, srd521.DamagePart{Type: "radiant", Amount: save.Damage}, encounter)
+			// Potent Spellcasting adds the Cleric's Wisdom modifier once to a
+			// Cleric cantrip's damage; a save that stops the damage stops it.
+			potent := srd521.ClericPotentBonus(sheet, spell)
+			r.Dice, r.Total = save.Dice, max(0, save.Damage+potent)
+			hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, first.ID, srd521.DamagePart{Type: "radiant", Amount: r.Total}, encounter)
 			if err != nil {
 				return nil, err
 			}
@@ -253,6 +256,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 				encounter.SetHP(first.ID, hp)
 			}
 			outcome = fmt.Sprintf("fails the Dexterity save: takes %d radiant damage", taken) + srd521.ResistanceNote(resisted)
+			if potent != 0 {
+				outcome += fmt.Sprintf(" (Potent Spellcasting adds your Wisdom modifier, %+d, to the damage)", potent)
+				r.SourceIDs = append(r.SourceIDs, srd521.ClericPotentSource)
+			}
 		}
 		result(first, outcome)
 	case spell.ID == srd521.SpareTheDyingSpell:
@@ -301,34 +308,28 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		case srd521.CureWoundsSpell:
 			roll = srd521.CureWoundsRoll
 		}
-		if r.Dice, r.Total, err = roll(r.SlotLevel, sheet.Spellcasting.Modifier.Value, dice); err != nil {
+		if r.Dice, r.Total, err = roll(r.SlotLevel, sheet.Spellcasting.Modifier.Value, srd521.HealingDice(sheet, dice)); err != nil {
 			return nil, err
 		}
-		for _, t := range targets {
-			entry, err := healCohortTarget(ctx, tx, campaignID, t, r.Total, encounter, dice)
-			if err != nil {
-				return nil, err
-			}
-			r.Results = append(r.Results, entry)
+		if err := healSpellRecipients(ctx, tx, campaignID, pc, sheet, targets, r, encounter, dice, nil); err != nil {
+			return nil, err
 		}
 	case spell.ID == srd521.PrayerOfHealingSpell:
-		if r.Dice, r.Total, err = srd521.PrayerOfHealingRoll(r.SlotLevel, sheet.Spellcasting.Modifier.Value, dice); err != nil {
+		if r.Dice, r.Total, err = srd521.PrayerOfHealingRoll(r.SlotLevel, sheet.Spellcasting.Modifier.Value, srd521.HealingDice(sheet, dice)); err != nil {
 			return nil, err
 		}
 		lock, err := json.Marshal(srd521.PrayerLock{CastID: request.ActionID.String()})
 		if err != nil {
 			return nil, err
 		}
-		for _, t := range targets {
-			entry, err := healCohortTarget(ctx, tx, campaignID, t, r.Total, encounter, dice)
-			if err != nil {
-				return nil, err
-			}
+		if err := healSpellRecipients(ctx, tx, campaignID, pc, sheet, targets, r, encounter, dice, func(t game.CohortTarget, entry *srd521.CohortResult) error {
 			if err := exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{`+srd521.PrayerLockKey+`}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, lock, t.ID, campaignID); err != nil {
-				return nil, err
+				return err
 			}
 			entry.Outcome += "; it can't benefit from Prayer of Healing again until its own Long Rest completes"
-			r.Results = append(r.Results, entry)
+			return nil
+		}); err != nil {
+			return nil, err
 		}
 	case spell.ID == srd521.RevivifySpell || spell.ID == srd521.RaiseDeadSpell:
 		if err := consumeMaterial(ctx, tx, campaignID, pc.ID, plan.Material); err != nil {
@@ -578,6 +579,51 @@ func healCohortTarget(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, t ga
 		encounter.SetHP(t.ID, after)
 	}
 	return entry, nil
+}
+
+// healSpellRecipients restores a healing spell's one roll to each target. A
+// Life Domain Cleric's Disciple of Life adds 2 plus the slot's level to each
+// creature a slot spell heals, and its Blessed Healer then restores the same
+// to the Cleric once, when a slot spell restored Hit Points to at least one
+// other creature. A cast with no slot gets neither.
+func healSpellRecipients(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, targets []game.CohortTarget, r *srd521.CohortCastReceipt, encounter *combat.Encounter, dice srd521.Dice, each func(game.CohortTarget, *srd521.CohortResult) error) error {
+	slot := 0
+	if r.SlotsAfter < r.SlotsBefore {
+		slot = r.SlotLevel
+	}
+	extra := srd521.DiscipleOfLifeBonus(sheet, slot)
+	others := 0
+	for _, t := range targets {
+		entry, err := healCohortTarget(ctx, tx, campaignID, t, r.Total+extra, encounter, dice)
+		if err != nil {
+			return err
+		}
+		restored := entry.HPAfter != nil && entry.HPBefore != nil && *entry.HPAfter > *entry.HPBefore
+		if t.Kind == "creature" {
+			restored = t.HP < t.MaxHP && !encounter.HealingBlocked(t.ID)
+		}
+		if extra > 0 && restored {
+			entry.Outcome += fmt.Sprintf("; Disciple of Life adds %d", extra)
+		}
+		if each != nil {
+			if err := each(t, &entry); err != nil {
+				return err
+			}
+		}
+		r.Results = append(r.Results, entry)
+		if restored && t.ID != pc.ID {
+			others++
+		}
+	}
+	if heal := srd521.BlessedHealerBonus(sheet, slot, others); heal > 0 {
+		entry, err := healCohortTarget(ctx, tx, campaignID, game.CohortTarget{ID: pc.ID, Kind: "character", Name: pc.Name}, heal, encounter, dice)
+		if err != nil {
+			return err
+		}
+		entry.Outcome = fmt.Sprintf("Blessed Healer: %s", entry.Outcome)
+		r.Results = append(r.Results, entry)
+	}
+	return nil
 }
 
 // PreviewSpellCohort prepares a spell cohort cast for the acting character for

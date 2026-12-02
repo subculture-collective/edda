@@ -3,7 +3,7 @@
 Part of #2159 (Cleric) and #2156 (Paladin). These run on the isolated [class
 feature fixtures](class-features.md): an entitled Cleric or Paladin of any level
 from 1 to 20. No player can reach one, and nothing here adds class creation,
-production eligibility or spellcasting for the Cleric. Source facts are adapted
+production eligibility. A Cleric's spellcasting is in [Cleric features](cleric-features.md). Source facts are adapted
 from SRD 5.2.1 PDF pp. 36-40 and 53-57.
 
 ## The pool (#561, #864)
@@ -65,7 +65,7 @@ save comes from its trusted rulings, the Resistances of its stat block apply, an
 a foe at 0 Hit Points ends the encounter as any damage does. The Cleric cannot
 spark itself, heal a foe or damage an ally.
 
-**Turn Undead (#564).** Each chosen creature that is Undead (from its pinned stat
+**Turn Undead (#564, #565, #566).** Each chosen creature that is Undead (from its pinned stat
 block: a Skeleton or Zombie the player raised with Animate Dead is Undead) makes
 a Wisdom saving throw against the same DC. A failure gives it the Frightened and
 Incapacitated conditions for 1 minute (10 rounds). Each is its own source-bound
@@ -73,6 +73,20 @@ instance, so damage to the creature, which ends the effect early, removes only
 these two and leaves every other source of either condition. A chosen creature
 that is not Undead is not affected and rolls nothing. The player's own Skeleton
 may be chosen, since the effect says each Undead of the Cleric's choice.
+
+On a hostile creature's turn, while it is still turned, it moves as far from the
+Cleric as its Speed and the declared path allow and takes no action, as for
+Command's Flee (the Cleric's Opportunity Attack decision comes first when it
+leaves reach). The effect ends on any damage, after 1 minute, and, when the next
+turn starts, if the Cleric is Incapacitated or has 0 Hit Points; only this
+effect's two condition instances go.
+
+**Sear Undead (#566).** The entry `turn-undead:sear`, from Cleric level 5, rolls
+one shared pool of d8 Radiant damage, as many dice as the Wisdom modifier (at
+least 1), with the first Undead that fails its save. Every Undead that fails
+takes that roll after its Resistances and before its conditions, so the damage
+does not end Turn Undead; later damage does. A creature that succeeds, or is not
+Undead, takes none. It costs no extra action or use.
 
 **Preserve Life (#580).** The pool is 5 Hit Points per Cleric level. The entry names
 each creature once with a whole number of points; the total may not pass the pool,
@@ -124,9 +138,9 @@ Proficiency Bonus, after its Resistances.
 - The Holy Symbol or weapon an effect presents is not tracked on these
   fixtures, so Abjure Foes, Divine Spark and Turn Undead assume the fixture holds
   one.
-- Turn Undead's movement away from the Cleric (#565) and Sear Undead (#566) are
-  not played, and the effect does not yet end when the Cleric is Incapacitated or
-  dies. It ends on damage and after 1 minute only.
+- A turned Undead that is the player's own ally (the only Undead an encounter can
+  hold today) is not made to move; the player directs it. A creature's movement
+  is played only on a hostile turn.
 - Divine Sense is a snapshot: it does not follow creatures that arrive later or
   end when the Paladin is Incapacitated. Edda records no consecrated or
   desecrated place, so none is reported.
@@ -137,7 +151,6 @@ Proficiency Bonus, after its Resistances.
   Fiends and Undead (#882) are not played. Sacred Weapon, Smite of Protection
   and the Devotion spells (#877, #878, #880) are recorded only.
 - Disciple of Life, Blessed Healer, Supreme Healing, Divine Intervention and
-  Potent Spellcasting need Cleric spellcasting on the class feature fixture,
-  which does not exist yet (#556), so they are not played.
+  Potent Spellcasting are in [Cleric features](cleric-features.md).
 - The web and terminal clients do not offer these actions yet; they are API
   intents. The terminal lists the capabilities.

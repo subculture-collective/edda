@@ -14,6 +14,9 @@ const (
 	FeatureTurnUndead  = "turn-undead"
 	FeatureSearUndead  = "sear-undead"
 
+	// SearUndeadOption is the Turn Undead entry's option that adds Sear Undead.
+	SearUndeadOption = "sear"
+
 	// SearUndeadLevel is the Cleric level that adds Wisdom-modifier d8 Radiant
 	// damage to Turn Undead.
 	SearUndeadLevel = 5
@@ -112,6 +115,7 @@ func clericCapabilities(level int, add func(int, string, string, string)) {
 	add(ClericChannelDivinityLevel, FeatureDivineSpark, "Divine Spark (Magic action; Channel Divinity: heal or damage another creature)", divineSparkSource)
 	add(ClericChannelDivinityLevel, FeatureTurnUndead, "Turn Undead (Magic action; Channel Divinity)", turnUndeadSource)
 	add(SearUndeadLevel, FeatureSearUndead, "Sear Undead (Turn Undead also deals Radiant damage)", searUndeadSource)
+	clericCastingCapabilities(level, add)
 }
 
 // DivineSparkDice is the number of d8 Divine Spark rolls: 1, 2 from level 7,
