@@ -414,3 +414,146 @@ func TestPotentSpellcastingAddsWisdomToClericCantripDamage(t *testing.T) {
 		t.Errorf("Wisdom 8: %d", got)
 	}
 }
+
+// #557: learning cantrips and spells within the table's counts, replacing one
+// cantrip for each Cleric level, and replacing the prepared spells after a
+// completed Long Rest.
+func TestClericChoicesFollowTheCountsAndTheRest(t *testing.T) {
+	g := clericCaster(resourceBuild(t, "cleric", 3, 10), GuidanceSpell, SacredFlameSpell, CureWoundsSpell, CommandSpell)
+	b := g.fresh()
+	apply := func(b *Build, level int, entry string) (*Build, *ClericChoice, error) {
+		return ApplyClericChoice(b, level, entry)
+	}
+	// Three cantrips are the table's count at level 3: a fourth waits for level 4.
+	next, c, err := apply(&b, 3, "learn-cantrip/"+ResistanceSpell)
+	if err != nil || !slices.Equal(c.Added, []string{ResistanceSpell}) || len(next.Casting.SpellCohort.Spells) != 5 || len(b.Casting.SpellCohort.Spells) != 4 {
+		t.Fatalf("learn-cantrip: %+v %v", c, err)
+	}
+	if _, _, err := apply(next, 3, "learn-cantrip/"+ThaumaturgySpell); err == nil {
+		t.Error("a fourth cantrip at level 3")
+	}
+	if _, _, err := apply(next, 4, "learn-cantrip/"+ThaumaturgySpell); err != nil {
+		t.Errorf("a fourth cantrip at level 4: %v", err)
+	}
+	// Prepared spells: 6 at level 3, each of a level with a slot (1 and 2).
+	for entry, ok := range map[string]bool{
+		"learn-spell/" + DetectMagicID:        true,
+		"learn-spell/" + AidSpell:             true,
+		"learn-spell/" + RevivifySpell:        false, // level 3 slot
+		"learn-spell/" + FireballSpell:        false, // not a Cleric spell
+		"learn-spell/" + CureWoundsSpell:      false, // already prepared
+		"learn-spell/" + SacredFlameSpell:     false, // a cantrip
+		"learn-cantrip/" + CureWoundsSpell:    false, // not a cantrip
+		"learn-cantrip/" + GuidanceSpell:      false, // already prepared
+		"learn-cantrip/":                      false,
+		"learn-cantrip/a/b":                   false,
+		"learn-fireball/" + FireballSpell:     false,
+		"swap-cantrip/" + GuidanceSpell:       false,
+		"prepare-spells/" + CureWoundsSpell:   false, // no Long Rest
+		"swap-cantrip/" + GuidanceSpell + "/": false,
+	} {
+		if _, _, err := apply(&b, 3, entry); (err == nil) != ok {
+			t.Errorf("%s: %v", entry, err)
+		}
+	}
+	// One cantrip may be replaced for each Cleric level.
+	swapped, c, err := apply(&b, 3, "swap-cantrip/"+GuidanceSpell+"/"+ResistanceSpell)
+	if err != nil || !slices.Equal(c.Removed, []string{GuidanceSpell}) || !slices.Contains(swapped.Casting.SpellCohort.Spells, ResistanceSpell) || swapped.Features.ClericCantripReplacedAt != 3 {
+		t.Fatalf("swap-cantrip: %+v %v", c, err)
+	}
+	if _, _, err := apply(swapped, 3, "swap-cantrip/"+SacredFlameSpell+"/"+ThaumaturgySpell); err == nil {
+		t.Error("a second replacement at the same level")
+	}
+	if _, _, err := apply(swapped, 4, "swap-cantrip/"+SacredFlameSpell+"/"+ThaumaturgySpell); err != nil {
+		t.Errorf("a replacement at the next level: %v", err)
+	}
+	for _, entry := range []string{"swap-cantrip/" + CureWoundsSpell + "/" + ThaumaturgySpell, "swap-cantrip/" + GuidanceSpell + "/" + GuidanceSpell, "swap-cantrip/" + ThaumaturgySpell + "/" + ResistanceSpell, "swap-cantrip/" + GuidanceSpell + "/" + CureWoundsSpell} {
+		if _, _, err := apply(&b, 3, entry); err == nil {
+			t.Errorf("%s accepted", entry)
+		}
+	}
+
+	// Replacing prepared spells needs a completed Long Rest after the last
+	// preparation, replaces any number at once and keeps the cantrips.
+	rest := 500
+	g.build.Features.LastLongRest = &rest
+	b = g.fresh()
+	full := "prepare-spells/" + AidSpell + "," + DetectMagicID + "," + CommandSpell
+	prepared, c, err := apply(&b, 3, full)
+	if err != nil || !slices.Equal(c.Added, []string{AidSpell, DetectMagicID}) || !slices.Equal(c.Removed, []string{CureWoundsSpell}) || prepared.Features.SpellsPreparedRest == nil || *prepared.Features.SpellsPreparedRest != 500 {
+		t.Fatalf("prepare-spells: %+v %v", c, err)
+	}
+	if !slices.Contains(prepared.Casting.SpellCohort.Spells, GuidanceSpell) || slices.Contains(prepared.Casting.SpellCohort.Spells, CureWoundsSpell) {
+		t.Fatalf("spells after: %v", prepared.Casting.SpellCohort.Spells)
+	}
+	// Once for the rest, and not again until another one completes.
+	if _, _, err := apply(prepared, 3, "prepare-spells/"+CureWoundsSpell); err == nil {
+		t.Error("a second preparation for the same Long Rest")
+	}
+	later := 900
+	prepared.Features.LastLongRest = &later
+	if _, _, err := apply(prepared, 3, "prepare-spells/"+CureWoundsSpell); err != nil {
+		t.Errorf("a preparation after the next Long Rest: %v", err)
+	}
+	for _, entry := range []string{
+		"prepare-spells/" + AidSpell + "," + AidSpell,
+		"prepare-spells/" + RevivifySpell,
+		"prepare-spells/" + FireballSpell,
+		"prepare-spells/" + SacredFlameSpell,
+		"prepare-spells/" + CureWoundsSpell + "," + CommandSpell + "," + AidSpell + "," + DetectMagicID + "," + DetectEvilGoodSpell + "," + DetectPoisonSpell + "," + AugurySpell,
+		"prepare-spells/" + CureWoundsSpell + "," + CommandSpell, // no change in the leveled list
+		"prepare-spells/,",
+	} {
+		b = g.fresh()
+		if _, _, err := apply(&b, 3, entry); err == nil {
+			t.Errorf("%s accepted", entry)
+		}
+	}
+	// A Life Domain spell is already prepared: it is never learned or counted.
+	life := lifeCleric(t, 3, GuidanceSpell)
+	lb := life.fresh()
+	if _, _, err := apply(&lb, 3, "learn-spell/"+CureWoundsSpell); err == nil {
+		t.Error("learned a domain spell")
+	}
+	// Another class, an unentitled Cleric or a missing level gets nothing.
+	other := resourceBuild(t, "druid", 3, 10)
+	other.build.Casting = &CastingBuild{SpellCohort: &SpellCohortFixture{Profile: DruidCastProfile, Entitled: true}}
+	ob := other.fresh()
+	if _, _, err := apply(&ob, 3, "learn-spell/"+CureWoundsSpell); err == nil {
+		t.Error("a Druid chose a Cleric spell")
+	}
+	if _, _, err := apply(&b, 0, "learn-spell/"+CureWoundsSpell); err == nil {
+		t.Error("level 0")
+	}
+}
+
+// A saved preparation or replacement record is unreadable for a class that has
+// none, or past what the Cleric reached.
+func TestClericPreparationRecordsAreValidated(t *testing.T) {
+	rest := 500
+	for name, edit := range map[string]func(*featureBuild){
+		"a replacement level past the Cleric's": func(g *featureBuild) { g.build.Features.ClericCantripReplacedAt = 4 },
+		"a negative replacement level":          func(g *featureBuild) { g.build.Features.ClericCantripReplacedAt = -1 },
+		"a preparation with no Long Rest":       func(g *featureBuild) { g.build.Features.SpellsPreparedRest = &rest },
+		"a preparation after the Long Rest": func(g *featureBuild) {
+			later := 900
+			g.build.Features.LastLongRest, g.build.Features.SpellsPreparedRest = &rest, &later
+		},
+	} {
+		g := clericCaster(resourceBuild(t, "cleric", 3, 10), CureWoundsSpell)
+		edit(g)
+		if _, err := g.project(); err == nil {
+			t.Errorf("%s projected", name)
+		}
+	}
+	g := resourceBuild(t, "fighter", 3, 10)
+	g.build.Features.ClericCantripReplacedAt = 1
+	if _, err := g.project(); err == nil {
+		t.Error("a Fighter with a Cleric record projected")
+	}
+	ok := clericCaster(resourceBuild(t, "cleric", 3, 10), CureWoundsSpell)
+	ok.build.Features.LastLongRest, ok.build.Features.SpellsPreparedRest, ok.build.Features.ClericCantripReplacedAt = &rest, &rest, 3
+	if _, err := ok.project(); err != nil {
+		t.Errorf("a valid record: %v", err)
+	}
+}

@@ -128,6 +128,22 @@ func ClericPreparedCount(level int) int {
 	return clericPrepared[level-1]
 }
 
+// validateClericFields rejects a saved Cleric field on any other class, and a
+// replacement level or rest the Cleric can't have reached.
+func validateClericFields(b *Build, level int) error {
+	f := b.Features
+	if b.Class != "cleric" {
+		if f.SpellsPreparedRest != nil || f.ClericCantripReplacedAt != 0 || f.DivineInterventionSpent != 0 {
+			return fmt.Errorf("invalid class feature fixture resources")
+		}
+		return nil
+	}
+	if f.ClericCantripReplacedAt < 0 || f.ClericCantripReplacedAt > level || (f.SpellsPreparedRest != nil && (f.LastLongRest == nil || *f.SpellsPreparedRest < 0 || *f.SpellsPreparedRest > *f.LastLongRest)) {
+		return fmt.Errorf("invalid Cleric preparation record")
+	}
+	return nil
+}
+
 // isClericCaster reports a class feature Cleric with the cast entitlement.
 func isClericCaster(b *Build) bool {
 	return b != nil && b.Features != nil && b.Class == "cleric" && b.Casting != nil && b.Casting.SpellCohort != nil

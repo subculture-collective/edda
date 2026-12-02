@@ -131,6 +131,12 @@ type FeatureFixture struct {
 	// DivineInterventionSpent is 1 once the level 10 Cleric used Divine
 	// Intervention since the last Long Rest (cleric_features.go).
 	DivineInterventionSpent int `json:"divine_intervention_spent,omitempty"`
+	// SpellsPreparedRest is the campaign second of the completed Long Rest after
+	// which a Cleric last prepared its spells for it (cleric_prepare.go).
+	SpellsPreparedRest *int `json:"spells_prepared_rest,omitempty"`
+	// ClericCantripReplacedAt is the Cleric level at which it last replaced a
+	// cantrip.
+	ClericCantripReplacedAt int `json:"cleric_cantrip_replaced_at,omitempty"`
 	// Land is the Circle of the Land Druid's chosen land, set as a Long Rest
 	// finishes (druid_circle.go).
 	Land string `json:"land,omitempty"`
@@ -361,6 +367,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		return nil, fmt.Errorf("Blessed Strikes is a Cleric's level 7 choice of Divine Strike or Potent Spellcasting")
 	}
 	if err := validateElementalFury(b.Class, level, f); err != nil {
+		return nil, err
+	}
+	if err := validateClericFields(b, level); err != nil {
 		return nil, err
 	}
 	if b.Class == "druid" {

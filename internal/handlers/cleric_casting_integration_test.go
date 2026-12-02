@@ -4,15 +4,19 @@ package handlers_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
+	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
+	"github.com/google/uuid"
 )
 
 // clericOptions are the saved choices of a class feature Cleric in a
@@ -232,4 +236,77 @@ func TestIntegrationDivineInterventionCastsWithNoSlot(t *testing.T) {
 
 func (e *circleEnv) featureCounter(key string) string {
 	return e.scalar(`SELECT COALESCE(stats#>>'{srd521,features,` + key + `}','0') FROM player_characters WHERE id=$1`, e.mira)
+}
+
+// newClericTable is a class feature Cleric of level with the cast entitlement
+// for spells and these saved feature fields.
+func newClericTable(t *testing.T, level int, features map[string]any, spells ...string) *featureTable {
+	t.Helper()
+	f := newResourceTable(t, "cleric", level, 10)
+	f.spend(features)
+	casting := map[string]any{"verbal": true, "somatic": true, "focus": true, "prepared": false, "shield_prepared": false, "slots": 0, "spell_cohort": map[string]any{"profile": srd521.ClericCastProfile, "isolated_entitlement": true, "spells": spells, "slots": []int{0, 0, 0, 0, 0, 0, 0, 0, 0}}}
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,casting}',$2::jsonb) WHERE id=$1`, f.actor, encodeJSON(t, casting))
+	return f
+}
+
+func clericChoice(entry string) game.ActionIntent {
+	return game.ActionIntent{Kind: srd521.ChooseCleric, EntryID: entry}
+}
+
+// #557: a Cleric choice saves once under failures, races and replays; a
+// cantrip is replaced once for each Cleric level, and the prepared spells only
+// after a completed Long Rest.
+func TestIntegrationClericChoicesSaveOnceAndFollowTheRest(t *testing.T) {
+	f := newClericTable(t, 3, map[string]any{"subclass": srd521.LifeDomain}, "guidance", "sacred-flame", "mending", "command", "detect-magic")
+	for _, refused := range []struct{ entry, want string }{
+		{"learn-spell/fireball", "not a Cleric spell"},
+		{"learn-spell/cure-wounds", "always prepared"},
+		{"learn-spell/revivify", "no spell slot of level 3"},
+		{"learn-cantrip/thaumaturgy", "most your level allows"},
+		{"prepare-spells/aid", "Long Rest"},
+		{"swap-cantrip/guidance/guidance", "different cantrip"},
+	} {
+		f.refused(clericChoice(refused.entry), refused.want)
+	}
+
+	// Replacing a cantrip: the preview writes nothing; each write rolls back;
+	// racing confirmations commit once; a replay changes nothing.
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(clericChoice("swap-cantrip/guidance/resistance"))
+	if !p.Available || campaignSnapshot(t, f.campaign) != before || !strings.Contains(strings.Join(p.Options, " "), "adds resistance and removes guidance") {
+		t.Fatalf("preview: %+v", p)
+	}
+	request := f.request(p, uuid.Nil)
+	f.rollsBack(request, nil, choiceStages...)
+	request, result := f.races(request)
+	receipt := receiptAs[srd521.CreationChoiceReceipt](t, result)
+	if receipt.Cleric == nil || len(receipt.Cleric.Added) != 1 || receipt.Cleric.Added[0] != "resistance" || receipt.Cleric.Removed[0] != "guidance" {
+		t.Fatalf("receipt: %+v", receipt.Cleric)
+	}
+	f.replays(request, result)
+	saved := f.savedBuild()
+	if got := saved.Casting.SpellCohort.Spells; !slices.Equal(got, []string{"resistance", "sacred-flame", "mending", "command", "detect-magic"}) || saved.Features.ClericCantripReplacedAt != 3 || saved.Features.Subclass != srd521.LifeDomain {
+		t.Fatalf("saved %v %+v", got, saved.Features)
+	}
+	f.refused(clericChoice("swap-cantrip/resistance/guidance"), "already replaced a cantrip at Cleric level 3")
+
+	// Learning a spell while under the count needs no rest.
+	f.roll(f.request(f.previewIntent(clericChoice("learn-spell/detect-evil-and-good")), uuid.Nil))
+	if got := f.savedBuild().Casting.SpellCohort.Spells; !slices.Equal(got, []string{"resistance", "sacred-flame", "mending", "command", "detect-magic", "detect-evil-and-good"}) {
+		t.Fatalf("learned: %v", got)
+	}
+
+	// Replacing prepared spells waits for a completed Long Rest, and a stale
+	// preview is refused after another choice changed the build.
+	f.spend(map[string]any{"last_long_rest": 500})
+	stale := f.request(f.previewIntent(clericChoice("prepare-spells/command,detect-evil-and-good")), uuid.Nil)
+	f.roll(f.request(f.previewIntent(clericChoice("prepare-spells/detect-magic,augury")), uuid.Nil))
+	if _, err := f.featureEngine().ConfirmAction(context.Background(), f.campaign, stale); !errors.Is(err, engine.ErrActionRefresh) {
+		t.Fatalf("stale confirmation: %v", err)
+	}
+	saved = f.savedBuild()
+	if got := saved.Casting.SpellCohort.Spells; !slices.Equal(got, []string{"resistance", "sacred-flame", "mending", "detect-magic", "augury"}) || saved.Features.SpellsPreparedRest == nil || *saved.Features.SpellsPreparedRest != 500 {
+		t.Fatalf("prepared: %v %+v", got, saved.Features.SpellsPreparedRest)
+	}
+	f.refused(clericChoice("prepare-spells/command"), "Long Rest")
 }

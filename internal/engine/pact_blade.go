@@ -119,3 +119,36 @@ func endPactBondAtDeath(ctx context.Context, tx pgx.Tx, campaignID, pcID uuid.UU
 	_, err = tx.Exec(ctx, `DELETE FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND jsonb_exists(properties,$3)`, db.ToPgUUID(campaignID), db.ToPgUUID(pcID), srd521.PactWeaponKey)
 	return err
 }
+
+// confirmClericChoice saves a Cleric choice the locked row still allows: the
+// prepared spells, the cantrip replacement level and the rest the spells were
+// last prepared after.
+func confirmClericChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, receipt *srd521.CreationChoiceReceipt) (*srd521.CreationChoiceReceipt, error) {
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
+		return nil, err
+	}
+	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	if err != nil {
+		return nil, ErrActionRefresh
+	}
+	again, next, err := srd521.ResolveClericChoice(&envelope.Build, sheet, receipt.Choice)
+	if err != nil || again.Reason != receipt.Reason {
+		return nil, ErrActionRefresh
+	}
+	spells, err := json.Marshal(next.Casting.SpellCohort.Spells)
+	if err != nil {
+		return nil, err
+	}
+	rest, err := json.Marshal(next.Features.SpellsPreparedRest)
+	if err != nil {
+		return nil, err
+	}
+	// Only the three entries change, so unknown build metadata is preserved.
+	if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(jsonb_set(jsonb_set(stats,'{srd521,casting,spell_cohort,spells}',$3::jsonb),'{srd521,features,cleric_cantrip_replaced_at}',to_jsonb($4::int)),'{srd521,features,spells_prepared_rest}',$5::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID), spells, next.Features.ClericCantripReplacedAt, rest); err != nil {
+		return nil, err
+	}
+	return again, nil
+}
