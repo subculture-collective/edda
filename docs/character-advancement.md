@@ -138,6 +138,19 @@ each entry, both HP choices, ineligible scores, forged levels and unsupported
 classes. Isolated PostgreSQL tests cover rollback at every write, racing
 confirmations, replay and refusal to enter twice.
 
+## Raising a class the multiclass fixture has (#1150, #1151)
+
+The fixture's `enter` may name a class it already has. The same
+`advance-level` transaction then raises that class by one level instead of
+entering a new one, at the next character level's XP: Fighter 4 / Rogue 1 to
+Rogue 2 needs 14,000 XP and Fighter 4 / Rogue 2 to Rogue 3 needs 23,000. The
+raise names no skill or instrument. It gains that class's own Hit Die and
+either its fixed value or a roll, plus Constitution; features, Hit Dice and
+slots follow each class's new level, and Proficiency Bonus the total level.
+The saved advancement records `raised` with the class, and the receipt reads
+"Rogue level 2 (character level 6)". Every class's prerequisite still applies
+while the fixture has more than one class. The fixture still advances once.
+
 ## Paladin (#851)
 
 The same `advance-level` transaction takes an isolated Paladin [class feature

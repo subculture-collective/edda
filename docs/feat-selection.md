@@ -1,4 +1,4 @@
-# Feat selection and effects (#384, #389, #385, #386, #388, #391, #392, #394)
+# Feat selection and effects (#384, #389, #385, #386, #388, #390, #391, #392, #394, #401)
 
 An isolated, explicitly entitled test character selects SRD 5.2.1 feats for
 the grants its own class levels, background and species give (PDF pp. 83,
@@ -125,19 +125,56 @@ can't stack it.
 | Two-Weapon Fighting | The Light property's extra attack adds the ability modifier to its damage. Without the feat it adds only a negative one. |
 | Savage Attacker | Once per turn, on a weapon hit on the player's own turn, the weapon's damage dice are rolled twice and the player chooses either roll. See [Savage Attacker and Great Weapon Fighting](savage-attacker.md). |
 | Great Weapon Fighting | On a Melee weapon with the Two-Handed property, each 1 or 2 on a damage die counts as a 3. See the same page. |
+| Grappler | See [Grappler](#grappler-390). |
+| Boon of Truesight | Truesight out to 60 feet, listed as a sheet sense. The encounter reads it with a trusted scene light ruling, as it reads True Seeing: a foe in Darkness 60 feet away is seen, one 61 feet away is not. |
 
 The fixture can now start an encounter and attack with a weapon, so these
 effects play in the ordinary encounter.
+
+## Alert's Initiative Swap (#385)
+
+When a character with Alert starts an encounter, rolls Initiative and has a
+living ally in it, the encounter opens a window before the first turn
+(`alert_swap`). Edda's allies are friendly NPCs and the player's summons, which
+are always willing. No turn starts while the window is open, even a foe's that
+rolled higher, and every other action is unavailable. The player answers with
+`combat-alert-swap`: the entry is an ally's ID to swap Initiative totals and
+places with it, or `keep`. Neither the player nor that ally may be
+Incapacitated, and a fallen ally, a foe or an unknown ID is refused. The
+answer costs nothing; the first turn then starts in the new order. Without an
+ally, or without Alert, no window opens.
+
+The web shows the window in place of the combat menu, with one preview button
+per ally and one to keep the order. The terminal has no encounter commands, so
+it can't answer the window.
+
+## Grappler (#390)
+
+The encounter marks a player with Grappler at the start.
+
+- **Punch and Grab**: the Unarmed Strike entry `damage+grab` (or
+  `martial-arts+grab`, `damage+dex+grab`) is an attack of the Attack action on
+  the player's own turn. If it hits and the target is still up, the target also
+  makes the Grapple saving throw, and a failure grapples it with a free hand.
+  It works once per turn, and never with the Bonus Action, a Flurry, Stunning
+  Strike, Quivering Palm or Brutal Strike. The Grapple's facts (sizes, saves, a
+  free hand) are checked in the preview.
+- **Attack Advantage**: attack rolls against a creature the player grapples
+  have Advantage. Another creature's grapple gives none.
+- **Fast Wrestler**: dragging a grappled creature the player's size or smaller
+  costs no extra movement; a larger one still costs 1 extra foot per foot.
+
+The web lists Punch and Grab with the other Unarmed Strike choices.
 
 ## Not yet played
 
 These benefits are recorded on the sheet and nothing more:
 
-- Alert's Initiative Swap needs a choice between the roll and the first
-  turn; the encounter has no such window yet.
-- Magic Initiate's free cast, its slot casting, its Long Rest recovery and the
-  replacement of one spell at a new level.
-- Grappler's benefits and every Epic Boon's other benefits.
+- Magic Initiate's casting. The feat fixture has no spellcasting, slot ledger
+  or rest, so its free cast, slot casting, Long Rest recovery and the
+  replacement of one spell at a new level wait for it to cast through the
+  spell cohort.
+- Every Epic Boon's benefits other than Boon of Truesight's.
 
 ## Clients
 
