@@ -144,3 +144,21 @@ func TestConcentrationEventsFailClosed(t *testing.T) {
 		})
 	}
 }
+
+// #436: a Rage beginning ends the Barbarian's saved Concentration without a
+// roll, and changes nothing for a caster that holds none.
+func TestRageEndsConcentrationWithoutARoll(t *testing.T) {
+	b, sheet := concentratingCleric(t, 10)
+	receipts, err := ResolveConcentrationEvents(b, sheet, []ConcentrationEvent{{Kind: ConcentrationRage}}, 28806, nil)
+	if err != nil || len(receipts) != 1 || b.Casting.Concentration != nil || receipts[0].Check != nil || receipts[0].Reason != "Concentration ended: a Rage began." || receipts[0].Mechanic != ConcentrationRage {
+		t.Fatalf("rage: %+v %v", receipts, err)
+	}
+	// With no Concentration there is nothing to end and no receipt.
+	receipts, err = ResolveConcentrationEvents(b, sheet, []ConcentrationEvent{{Kind: ConcentrationRage}}, 28806, nil)
+	if err != nil || len(receipts) != 0 {
+		t.Fatalf("again: %+v %v", receipts, err)
+	}
+	if _, err := ResolveConcentrationEvents(b, sheet, []ConcentrationEvent{{Kind: ConcentrationRage, Damage: 3}}, 28806, nil); err == nil {
+		t.Fatal("a Rage event carries no damage")
+	}
+}

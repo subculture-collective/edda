@@ -751,6 +751,16 @@ func (e *Encounter) OpenFleetStep(bonusBefore bool, kind string) {
 // window is open.
 func (e *Encounter) StepFree() bool { return e.Budget.FleetStep }
 
+// RageCastReason is why the player can't cast a spell now, or "": a Rage
+// allows no spellcasting at all, whatever the route. A spell cast as a
+// Reaction on another creature's turn is the player's cast too.
+func (e *Encounter) RageCastReason() string {
+	if e.PlayerRage() != nil {
+		return srd521.RageNoCastingReason
+	}
+	return ""
+}
+
 // StartRage saves the player's new Rage.
 func (e *Encounter) StartRage(r *srd521.RageState) {
 	e.player().Rage = r

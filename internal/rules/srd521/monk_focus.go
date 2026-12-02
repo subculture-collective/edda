@@ -46,10 +46,10 @@ const (
 
 	// PassengerLevel is the Monk level from which paid Step of the Wind can
 	// carry a willing creature within PassengerFeet along (PDF p. 52).
-	PassengerLevel = 10
-	PassengerFeet  = 5
-	FleetStepSource  = subclassCatalogue + "feature/monk/warrior-of-the-open-hand/fleet-step"
-	fleetStepLevel   = 11
+	PassengerLevel  = 10
+	PassengerFeet   = 5
+	FleetStepSource = subclassCatalogue + "feature/monk/warrior-of-the-open-hand/fleet-step"
+	fleetStepLevel  = 11
 )
 
 // FocusPoints is the Monk table's Focus Points at a Monk level: the level

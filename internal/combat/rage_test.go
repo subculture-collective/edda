@@ -51,3 +51,25 @@ func TestRageEndsWhenIncapacitatedOrAfterTenMinutes(t *testing.T) {
 		t.Fatalf("ten minutes: %q", e.RageEnded)
 	}
 }
+
+// #436: a Rage allows no spellcasting, so the reaction spells refuse while the
+// player's Rage is active, whoever's turn it is, and work again after it.
+func TestRageRefusesReactionSpells(t *testing.T) {
+	e, _, _ := meleeEncounter(t, 30)
+	if e.RageCastReason() != "" {
+		t.Fatal("no Rage, no reason")
+	}
+	e.StartRage(&srd521.RageState{ID: "a", StartRound: 1, Round: 1})
+	if e.RageCastReason() != srd521.RageNoCastingReason {
+		t.Fatal("a Rage gives a reason")
+	}
+	for name, spend := range map[string]func() error{"Shield": e.SpendShield, "Hellish Rebuke": e.SpendRebuke, "Counterspell": e.SpendCounterspell} {
+		if err := spend(); err == nil || err.Error() != srd521.RageNoCastingReason {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	e.EndRage("test")
+	if e.RageCastReason() != "" {
+		t.Fatal("the reason outlived the Rage")
+	}
+}

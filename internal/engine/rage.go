@@ -44,6 +44,12 @@ func resolveRage(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		return nil, err
 	}
 	encounter.StartRage(state)
+	// A Barbarian can't maintain Concentration while Raging: entering a Rage
+	// ends the saved Concentration through the shared lifecycle. It rolls no
+	// save and changes nothing for a caster that holds none.
+	if _, err := applyConcentrationEvents(ctx, tx, campaignID, pc.ID, pc.HP, []srd521.ConcentrationEvent{{Kind: srd521.ConcentrationRage}}, encounter, nil); err != nil {
+		return nil, err
+	}
 	if pounce > 0 {
 		if err := encounter.Pounce(pounce); err != nil {
 			return nil, ErrActionRefresh

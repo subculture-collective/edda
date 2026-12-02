@@ -108,6 +108,9 @@ func (e *Encounter) FoeSpellPending() bool {
 
 // SpendCounterspell spends the player's Reaction on the pending spell.
 func (e *Encounter) SpendCounterspell() error {
+	if reason := e.RageCastReason(); reason != "" {
+		return fmt.Errorf("%s", reason)
+	}
 	if e.Status != "active" || e.Active().Player || e.Reaction == nil || !e.Reaction.Available || !e.FoeSpellPending() {
 		return fmt.Errorf("No eligible reaction is pending.")
 	}

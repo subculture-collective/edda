@@ -110,8 +110,17 @@ From level 15 (the level 18 fixture):
   rest receipt). The encounter start receipt records the change under `rage`.
   Without the entry the start regains nothing.
 
-Rage imposes no casting or Concentration limit (#436): no fixture that can Rage
-can cast. Rage exists only inside an encounter: the fixtures have no turns
+A Rage allows no spellcasting and no Concentration (#436). Every cast, whatever
+its route (a class, a feat's Magic Initiate, a ritual, a scroll or an item's
+spell), passes `StoredAction.SpendCast`, so the preview and the confirmation of
+a cast, including a forged direct one, are refused with "You can't cast spells
+or maintain Concentration while Raging." The Shield, Hellish Rebuke and
+Counterspell Reactions are refused the same way, and non-spell item actions keep
+their own rules. Entering a Rage ends the saved Concentration through the shared
+Concentration events (`concentration.end.rage`): no save is rolled, and a
+Barbarian that holds none changes nothing. No fixture holds both a Rage and
+spellcasting yet, so the tests give a spellcaster a Rage through a trusted
+encounter write. Rage exists only inside an encounter: the fixtures have no turns
 outside one.
 
 ## Reckless Attack (#441)

@@ -5,6 +5,7 @@ package handlers_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"reflect"
 	"slices"
 	"strings"
@@ -664,5 +665,29 @@ func TestIntegrationFreedomOfMovementInEncounter(t *testing.T) {
 	})
 	if e.prepare(free).Available {
 		t.Fatal("a free escape without the spell")
+	}
+}
+
+// #436: a Rage allows no spellcasting, whatever the route. The preview and the
+// confirmation of a cast, including a forged direct one, refuse while the
+// player's Rage is active; the cast works again once it ends. The caster is a
+// spellcaster given a Rage by a trusted source, since no fixture holds both.
+func TestIntegrationRageAllowsNoSpellcasting(t *testing.T) {
+	e := newCircleEnv(t, "Rage casting")
+	rival := startWaveEncounter(t, e, false)
+	if p := e.prepare(e.spell("fire-bolt", 0)); !p.Available {
+		t.Fatalf("Fire Bolt before the Rage: %+v", p)
+	}
+	forged := e.request(e.spell("fire-bolt", 0), rival)
+	e.mutateEncounter(func(enc *combat.Encounter) { enc.StartRage(&srd521.RageState{ID: "trusted", StartRound: enc.Round, Round: enc.Round}) })
+	e.unavailable("fire-bolt", 0, "can't cast spells")
+	// A forged confirmation of the earlier preview is refused and changes nothing.
+	before := campaignSnapshot(t, e.campaign)
+	if _, err := e.engine().ConfirmAction(t.Context(), e.campaign, forged); !errors.Is(err, engine.ErrActionRefresh) || campaignSnapshot(t, e.campaign) != before {
+		t.Fatalf("forged cast: %v", err)
+	}
+	e.mutateEncounter(func(enc *combat.Encounter) { enc.EndRage("test") })
+	if p := e.prepare(e.spell("fire-bolt", 0)); !p.Available {
+		t.Fatalf("Fire Bolt after the Rage: %+v", p)
 	}
 }

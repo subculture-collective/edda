@@ -12,6 +12,11 @@ import (
 // It imposes no casting restriction: no fixture that can Rage can cast.
 const (
 	rageSource = prefix + "barbarian/rage"
+
+	// RageNoCastingReason is why a spell can't be cast during a Rage (PDF p.
+	// 29): a Rage ends Concentration as it begins and allows no spellcasting, of
+	// any class, feat, ritual, scroll or item spell.
+	RageNoCastingReason = "You can't cast spells or maintain Concentration while Raging."
 	// RageMaxRounds is ten minutes of six-second rounds.
 	RageMaxRounds = 100
 	// RageAdvantage labels the Advantage Rage gives Strength checks and saves.
