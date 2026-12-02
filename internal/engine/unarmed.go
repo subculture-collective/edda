@@ -122,7 +122,7 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 				}
 			}
 			attack.TargetID, attack.Target = r.TargetID, r.Target
-			hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, encounter)
+			hp, taken, resisted, err := damageCreature(withCriticalHit(ctx, attack.Outcome == "critical-hit"), tx, campaignID, target.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, encounter)
 			if err != nil {
 				return nil, "", err
 			}

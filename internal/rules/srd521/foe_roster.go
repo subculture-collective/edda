@@ -25,6 +25,15 @@ import (
 //     on itself, which a player's Counterspell can interrupt. Its Mace (two
 //     damage types), Spellcasting (Light, Thaumaturgy) and Divine Aid's Bless
 //     and Sanctuary are retained.
+//   - Zombie (Undead): Slam and Undead Fortitude (zombie.go).
+//   - Ghoul (Undead): Bite (a second damage type) and Claw (a Constitution
+//     save for Paralyzed). Multiattack is two Bites.
+//   - Imp (Fiend): Sting (a second damage type) and Magic Resistance.
+//   - Cultist Fanatic (Humanoid): Pact Blade (a second damage type) and
+//     Spellcasting's Hold Person on the player, which a Counterspell can
+//     interrupt. Light, Thaumaturgy, Command and Spiritual Weapon are
+//     retained.
+//   - Animated Armor (Construct): Slam, twice with Multiattack.
 
 //go:embed testdata/monsters_166.json
 var monsters166JSON []byte
@@ -32,11 +41,22 @@ var monsters166JSON []byte
 //go:embed testdata/monsters_170.json
 var monsters170JSON []byte
 
+//go:embed testdata/monsters_153.json
+var monsters153JSON []byte
+
+//go:embed testdata/monsters_160.json
+var monsters160JSON []byte
+
 // Roster slugs.
 const (
-	FoeSkeleton      = "skeleton"
-	FoeLemure        = "lemure"
-	FoePriestAcolyte = "priest-acolyte"
+	FoeSkeleton       = "skeleton"
+	FoeLemure         = "lemure"
+	FoePriestAcolyte  = "priest-acolyte"
+	FoeZombie         = "zombie"
+	FoeGhoul          = "ghoul"
+	FoeImp            = "imp"
+	FoeCultistFanatic = "cultist-fanatic"
+	FoeAnimatedArmor  = "animated-armor"
 )
 
 // FoeProfile is the npcs.properties.srd521_target profile of a roster foe.
@@ -50,7 +70,9 @@ type FoeStatBlock struct {
 }
 
 // FoeRosterSlugs lists the roster.
-func FoeRosterSlugs() []string { return []string{FoeSkeleton, FoeLemure, FoePriestAcolyte} }
+func FoeRosterSlugs() []string {
+	return []string{FoeSkeleton, FoeLemure, FoePriestAcolyte, FoeZombie, FoeGhoul, FoeImp, FoeCultistFanatic, FoeAnimatedArmor}
+}
 
 // foeImplemented are the mechanic keys each roster profile plays or retains.
 var foeImplemented = map[string][]string{
@@ -61,6 +83,13 @@ var foeImplemented = map[string][]string{
 	FoePriestAcolyte: {"monster/stat-block", "monster/skills", "action/ranged-attack", "effect/radiant-damage", "action/bonus-action", "action/special", "limit/per-day", "spell/healing-word",
 		// The Mace, Spellcasting and Divine Aid's other spells, retained.
 		"action/melee-attack", "effect/bludgeoning-damage", "action/spellcasting", "spellcasting/at-will", "spell/light", "spell/thaumaturgy", "spell/bless", "spell/sanctuary"},
+	FoeGhoul: {"monster/stat-block", "defense/damage-immunity", "defense/condition-immunity", "sense/darkvision", "action/multiattack", "action/melee-attack",
+		"effect/piercing-damage", "effect/necrotic-damage", "effect/slashing-damage", "requirement/target-not-undead-or-elf", "save/con", "condition/paralyzed"},
+	FoeAnimatedArmor: {"monster/stat-block", "defense/damage-immunity", "defense/condition-immunity", "sense/blindsight", "action/multiattack", "action/melee-attack", "effect/bludgeoning-damage"},
+	FoeCultistFanatic: {"monster/stat-block", "monster/skills", "action/melee-attack", "effect/slashing-damage", "effect/necrotic-damage", "action/spellcasting", "spellcasting/spell-attack-bonus", "spellcasting/at-will", "limit/per-day",
+		"spell/hold-person",
+		// Light, Thaumaturgy, Command and Spiritual Weapon, retained.
+		"spell/light", "spell/thaumaturgy", "spell/command", "action/bonus-action", "action/special", "spell/spiritual-weapon"},
 }
 
 // lemureSpec is the Lemure's printed block (PDF p. 304).
@@ -68,6 +97,16 @@ var lemureSpec = creatureSpec{slug: FoeLemure, file: "166", typ: "fiend", size: 
 	senses: "darkvision 120", senseNote: "unimpeded by magical Darkness", languages: []string{"Understands Infernal but can’t speak"}, tags: []string{"Devil"},
 	resist: []string{"cold"}, immune: []string{"fire", "poison"}, condImmune: []string{"charmed", "frightened", "poisoned"}, traits: []string{"trait/hellish-restoration"},
 	attacks: []creatureAttack{{"vile-slime", "Vile Slime", 2, "1d4", "poison", ""}}}
+
+// ghoulSpec and animatedArmorSpec are the printed blocks of PDF p. 288 and
+// p. 259.
+var ghoulSpec = creatureSpec{slug: FoeGhoul, file: "160", typ: "undead", size: "medium", align: "Chaotic Evil", cr: "1", ac: 12, initiative: 2, passive: 10, hp: "5d8", speeds: "walk 30", scores: "13 15 10 7 10 6",
+	senses: "darkvision 60", languages: []string{"Common"}, immune: []string{"poison"}, condImmune: []string{"charmed", "exhaustion", "poisoned"}, multiattack: true,
+	attacks: []creatureAttack{{"bite", "Bite", 4, "1d6+2", "piercing", "effect/necrotic-damage 1d6"}, {"claw", "Claw", 4, "1d4+2", "slashing", ""}}}
+
+var animatedArmorSpec = creatureSpec{slug: FoeAnimatedArmor, file: "153", typ: "construct", size: "medium", cr: "1", ac: 18, initiative: 2, passive: 6, hp: "6d8+6", speeds: "walk 25", scores: "14 11 13 1 3 1",
+	senses: "blindsight 60", immune: []string{"poison", "psychic"}, condImmune: []string{"charmed", "deafened", "exhaustion", "frightened", "paralyzed", "petrified", "poisoned"}, multiattack: true,
+	attacks: []creatureAttack{{"slam", "Slam", 4, "1d6+2", "bludgeoning", ""}}}
 
 // FoeRecord returns the validated pinned record for a roster slug and its
 // content revision.
@@ -80,6 +119,17 @@ func FoeRecord(slug string) (Monster, string, error) {
 		data = monsters166JSON
 	case FoePriestAcolyte:
 		data = monsters170JSON
+	case FoeZombie:
+		return ZombieRecord()
+	case FoeImp:
+		c, err := SmallCreature(FoeImp)
+		return c.Record, c.Version, err
+	case FoeGhoul:
+		data = monsters160JSON
+	case FoeCultistFanatic:
+		data = monsters157JSON
+	case FoeAnimatedArmor:
+		data = monsters153JSON
 	default:
 		return Monster{}, "", fmt.Errorf("unsupported foe %q", slug)
 	}
@@ -105,6 +155,16 @@ func FoeRecord(slug string) (Monster, string, error) {
 			ok = ok && spec.matches(m) == nil
 		case FoePriestAcolyte:
 			ok = ok && priestAcolyteShape(m)
+		case FoeGhoul:
+			spec := ghoulSpec
+			spec.deferred = foeImplemented[FoeGhoul]
+			ok = ok && spec.matches(m) == nil && ghoulClaw(m)
+		case FoeAnimatedArmor:
+			spec := animatedArmorSpec
+			spec.deferred = foeImplemented[FoeAnimatedArmor]
+			ok = ok && spec.matches(m) == nil
+		case FoeCultistFanatic:
+			ok = ok && cultistFanaticShape(m)
 		}
 		if !ok {
 			return Monster{}, "", fmt.Errorf("unsupported %s mechanics", m.Name)
@@ -160,9 +220,27 @@ func (p FoeStatBlock) Record() (Monster, error) {
 // foeAttacks are the attacks each roster foe makes, in the order its turn
 // tries them.
 var foeAttacks = map[string][]string{
-	FoeSkeleton:      {SkeletonShortsword, SkeletonShortbow},
-	FoeLemure:        {"vile-slime"},
-	FoePriestAcolyte: {"radiant-flame"},
+	FoeSkeleton:       {SkeletonShortsword, SkeletonShortbow},
+	FoeLemure:         {"vile-slime"},
+	FoePriestAcolyte:  {"radiant-flame"},
+	FoeZombie:         {"slam"},
+	FoeGhoul:          {"claw", "bite"},
+	FoeImp:            {"sting"},
+	FoeCultistFanatic: {"pact-blade"},
+	FoeAnimatedArmor:  {"slam"},
+}
+
+// foeMultiattack is how many times a foe makes an attack when it picks it:
+// the Ghoul's Multiattack is two Bites, the Animated Armor's two Slams.
+var foeMultiattack = map[string]map[string]int{
+	FoeGhoul:         {"bite": 2},
+	FoeAnimatedArmor: {"slam": 2},
+}
+
+// AttackCount is how many attacks the foe makes with its Attack action when
+// it picks attack id: one, or its Multiattack's count.
+func (p FoeStatBlock) AttackCount(id string) int {
+	return max(1, foeMultiattack[p.Slug][id])
 }
 
 // FoeAttack is one played attack of the foe's record.
@@ -230,6 +308,9 @@ func ResolveFoeAttack(p FoeStatBlock, actionID string, armorClass, distanceFeet 
 		return nil, err
 	}
 	r.SourceIDs = targetSources(r, m.ID)
+	if err := rollFoeExtras(p, actionID, r, dice); err != nil {
+		return nil, err
+	}
 	return r, nil
 }
 
@@ -280,6 +361,17 @@ type FoeSpellReceipt struct {
 	Countered bool `json:"countered"`
 	// Save is the caster's Constitution save against a Counterspell.
 	Save *FoeSaveRoll `json:"save,omitempty"`
+	// Target, TargetID and TargetSave are Hold Person's victim and its Wisdom
+	// save against the foe's spell save DC, rolled when the spell resolved. Held
+	// says the save failed and the target is Paralyzed.
+	Target     string    `json:"target,omitempty"`
+	TargetID   string    `json:"target_id,omitempty"`
+	TargetSave *SaveRoll `json:"target_save,omitempty"`
+	Held       bool      `json:"held,omitempty"`
+	// Immune says the target can't have the condition; AdvantageFrom names what
+	// gave its save Advantage.
+	Immune        bool     `json:"immune,omitempty"`
+	AdvantageFrom []string `json:"advantage_from,omitempty"`
 	// Dice, Modifier and Healing are Healing Word's roll when it resolved.
 	Dice      []int    `json:"dice,omitempty"`
 	Modifier  int      `json:"modifier,omitempty"`
@@ -315,20 +407,8 @@ func ResolveFoeHealingWord(p FoeStatBlock, name, id string, hp, maxHP, dc int, d
 	}
 	r := &FoeSpellReceipt{RulesVersion: "srd-5.2.1", Kind: FoeHealingWord, Caster: name, CasterID: id, Spell: HealingWordSpell, HPBefore: hp, HPAfter: hp,
 		SourceIDs: []string{m.ID, SourceID(HealingWordSpell)}}
-	if dc > 0 {
-		die := dice.Intn(20) + 1
-		if die < 1 || die > 20 {
-			return nil, fmt.Errorf("invalid saving throw die")
-		}
-		mod := m.Abilities["con"].Save
-		save := &FoeSaveRoll{Ability: "constitution", Die: die, Modifier: mod, Total: die + mod, DC: dc}
-		save.Success = save.Total >= dc
-		r.Save = save
-		r.SourceIDs = append(r.SourceIDs, counterspellSource)
-		if !save.Success {
-			r.Countered = true
-			return r, nil
-		}
+	if err := r.counter(m, dc, dice); err != nil || r.Countered {
+		return r, err
 	}
 	r.Modifier = m.Abilities["wis"].Modifier
 	total := r.Modifier
@@ -345,10 +425,49 @@ func ResolveFoeHealingWord(p FoeStatBlock, name, id string, hp, maxHP, dc int, d
 	return r, nil
 }
 
+// counter rolls the caster's Constitution saving throw against a Counterspell
+// with save DC dc (0 for none). A failure dissipates the spell.
+func (r *FoeSpellReceipt) counter(m Monster, dc int, dice Dice) error {
+	if dc == 0 {
+		return nil
+	}
+	die := dice.Intn(20) + 1
+	if die < 1 || die > 20 {
+		return fmt.Errorf("invalid saving throw die")
+	}
+	mod := m.Abilities["con"].Save
+	save := &FoeSaveRoll{Ability: "constitution", Die: die, Modifier: mod, Total: die + mod, DC: dc}
+	save.Success = save.Total >= dc
+	r.Save = save
+	r.SourceIDs = append(r.SourceIDs, counterspellSource)
+	r.Countered = !save.Success
+	return nil
+}
+
+// ResolveFoeHoldPerson settles the Cultist Fanatic's Hold Person against a
+// Counterspell with save DC dc (0 for none). It rolls only the caster's own
+// Constitution save: the target's Wisdom save against the foe's DC is the
+// engine's, which reads the target's sheet. Hold Person's use is spent either
+// way, since Counterspell spares only a spell slot.
+func ResolveFoeHoldPerson(p FoeStatBlock, name, id string, dc int, dice Dice) (*FoeSpellReceipt, error) {
+	m, err := p.Record()
+	if err != nil {
+		return nil, err
+	}
+	if p.Slug != FoeCultistFanatic || dice == nil || dc < 0 || dc > 30 {
+		return nil, fmt.Errorf("unsupported foe spell")
+	}
+	r := &FoeSpellReceipt{RulesVersion: "srd-5.2.1", Kind: FoeHoldPersonKind, Caster: name, CasterID: id, Spell: HoldPersonSpell, SourceIDs: []string{m.ID, SourceID(HoldPersonSpell)}}
+	return r, r.counter(m, dc, dice)
+}
+
 // Note words the spell for the turn's narrative.
 func (r *FoeSpellReceipt) Note() string {
 	if r == nil {
 		return ""
+	}
+	if r.Kind == FoeHoldPersonKind {
+		return r.holdNote()
 	}
 	note := " " + r.Caster + " casts Healing Word on itself (Bonus Action)."
 	if s := r.Save; s != nil {
@@ -362,4 +481,35 @@ func (r *FoeSpellReceipt) Note() string {
 		return note + " The spell dissipates with no effect; its Bonus Action is wasted."
 	}
 	return note + fmt.Sprintf(" It regains %d Hit Points.", r.Healing)
+}
+
+// holdNote words the Cultist Fanatic's Hold Person.
+func (r *FoeSpellReceipt) holdNote() string {
+	note := " " + r.Caster + " casts Hold Person on " + r.Target + " (Action)."
+	if s := r.Save; s != nil {
+		word := "succeeds"
+		if !s.Success {
+			word = "fails"
+		}
+		note += fmt.Sprintf(" Counterspell: its Constitution saving throw %s (d20 %d %+d = %d against DC %d).", word, s.Die, s.Modifier, s.Total, s.DC)
+	}
+	if r.Countered {
+		return note + " The spell dissipates with no effect; its Action is wasted."
+	}
+	switch save := r.TargetSave; {
+	case r.Immune:
+		return note + " " + r.Target + " can't be Paralyzed."
+	case save != nil && save.Auto:
+		note += fmt.Sprintf(" %s fails the Wisdom saving throw without a roll.", r.Target)
+	case save != nil:
+		word := "succeeds on"
+		if !save.Success {
+			word = "fails"
+		}
+		note += fmt.Sprintf(" %s %s the Wisdom saving throw (d20 %d = %d against DC %d).", r.Target, word, save.Die, save.Total, save.DC)
+	}
+	if r.Held {
+		return note + " " + r.Target + " has the Paralyzed condition and saves again at the end of each of its turns."
+	}
+	return note + " The spell has no effect."
 }

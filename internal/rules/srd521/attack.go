@@ -25,6 +25,13 @@ type AttackReceipt struct {
 	Damage         int      `json:"damage"`
 	DamageType     string   `json:"damage_type"`
 	SourceIDs      []string `json:"source_ids"`
+	// FoeExtra are a roster foe's further damage parts (the Ghoul's Necrotic
+	// damage after its Piercing): parts of the same instance, not included in
+	// DamageModifier. Damage is what the target took once the whole instance
+	// has applied.
+	FoeExtra []FoeDamage `json:"foe_extra,omitempty"`
+	// SaveRider is the saving throw the hit forces (the Ghoul's Claw).
+	SaveRider *FoeSaveRider `json:"save_rider,omitempty"`
 	// RageDamage is the Rage Damage included in DamageModifier and Damage.
 	RageDamage int `json:"rage_damage,omitempty"`
 	// BrutalStrike and Frenzy are extra damage dice included in Damage.

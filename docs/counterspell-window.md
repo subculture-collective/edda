@@ -99,8 +99,9 @@ concentration spell can be suspended here.
 
 - The player's own Counterspell against a creature that casts is in
   [the foe roster](foe-roster.md#the-priest-acolytes-healing-word-and-counterspell):
-  a Priest Acolyte's Healing Word (#1277, #1278). It uses the encounter's
-  reaction window, not this pending-attempt fixture.
+  a Priest Acolyte's Healing Word (#1277, #1278) and a Cultist Fanatic's Hold
+  Person on the player. It uses the encounter's reaction window, not this
+  pending-attempt fixture.
 - A reactor's Counterspell against any cast but the Cure Wounds self cast: the
   window holds one fixed attempt, with no way to resume an arbitrary spell.
 

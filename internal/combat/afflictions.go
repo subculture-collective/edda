@@ -28,8 +28,12 @@ type Affliction struct {
 	// Concentration marks a spell that lasts only while the caster concentrates
 	// on this cast.
 	Concentration bool `json:"concentration,omitempty"`
-	EndsRound     int  `json:"ends_round"`
-	EndsTurn      int  `json:"ends_turn"`
+	// FoeCast marks a spell a roster foe cast on the player: it lasts while
+	// the foe concentrates, so its defeat ends it. It is not the player's
+	// Concentration, which never ends it.
+	FoeCast   bool `json:"foe_cast,omitempty"`
+	EndsRound int  `json:"ends_round"`
+	EndsTurn  int  `json:"ends_turn"`
 	// Successes and Failures count Flesh to Stone's repeated saves; Petrified
 	// names the Petrified instance three failures gave.
 	Successes int    `json:"successes,omitempty"`
@@ -189,4 +193,22 @@ func (e *Encounter) HealingBlocked(target uuid.UUID) bool {
 	return e != nil && e.Status == "active" && slices.ContainsFunc(e.Timed, func(t TimedCondition) bool {
 		return t.HolderID == target && t.InstanceID == healBlock && t.Source == srd521.ChillTouchSource
 	})
+}
+
+// EndFoeCasts ends the spells a foe cast on the player that need its
+// Concentration, such as the Cultist Fanatic's Hold Person, once it is
+// defeated or Incapacitated, and returns them.
+func (e *Encounter) EndFoeCasts(caster uuid.UUID) []Affliction {
+	if e == nil {
+		return nil
+	}
+	var ended []Affliction
+	for _, a := range slices.Clone(e.Afflictions) {
+		if a.FoeCast && a.CasterID == caster {
+			if gone := e.EndAffliction(a.TargetID, a.CastID); gone != nil {
+				ended = append(ended, *gone)
+			}
+		}
+	}
+	return ended
 }

@@ -71,9 +71,11 @@ func damageCreature(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.
 	}
 	// A roster foe's stat block has its own Immunities, Vulnerabilities and
 	// Resistances.
-	if block, err := game.RosterBlock(target); err != nil {
+	foe, block, err := game.RosterFoe(target)
+	if err != nil {
 		return 0, 0, nil, ErrActionRefresh
-	} else if block != nil {
+	}
+	if block != nil {
 		var own []srd521.ResistanceSource
 		part.Amount, own = srd521.StatBlockDamage(*block, part.Type, part.Amount)
 		resistances = append(resistances, own...)
@@ -94,6 +96,13 @@ func damageCreature(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.
 	if damage == 0 {
 		return hp, 0, resisted, nil
 	}
+	// Undead Fortitude: a Zombie that would drop to 0 Hit Points makes a
+	// Constitution saving throw and may stay at 1.
+	if foe != nil && foe.Slug == srd521.FoeZombie && damage >= hp && hp > 0 {
+		if damage, err = undeadFortitude(ctx, *foe, hp, damage, part.Type, encounter); err != nil {
+			return 0, 0, nil, err
+		}
+	}
 	before := hp
 	now, err := damageClock(ctx, tx, campaignID, encounter)
 	if err != nil {
@@ -107,6 +116,8 @@ func damageCreature(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.
 	err = tx.QueryRow(ctx, `UPDATE npcs SET hp=GREATEST(0,hp-$1),alive=(hp-$1>0),properties=CASE WHEN alive AND hp-$1<=0 THEN jsonb_set(COALESCE(properties,'{}'::jsonb),'{`+srd521.DeathRecordKey+`}',$4::jsonb) ELSE properties END,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 RETURNING hp`, damage, creatureID, campaignID, death).Scan(&hp)
 	if err == nil && hp == 0 && before > 0 {
 		recordKill(ctx, creatureID)
+		// A spell the creature cast on the player ends with its Concentration.
+		encounter.EndFoeCasts(creatureID)
 	}
 	// Damage ends Sleep on the creature that takes it, and only Sleep.
 	encounter.WakeOnDamage(creatureID)

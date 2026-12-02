@@ -47,7 +47,8 @@ every record.
 
 - Both attacks need visible reach within 5 feet and no total cover.
 - Pack Tactics: the Wolf has Advantage when its ally is present, within 5 feet
-  of the player and not Incapacitated.
+  of the player and not Incapacitated. In a multi-creature encounter another
+  living foe within 5 feet of the player is that ally without a declared fact.
 - A hit from the Wolf's Bite (Medium or smaller) or the Bear's Claw (Large or
   smaller) gives the player the Prone condition, with no saving throw. A
   larger target is exempt; an already Prone target is not affected twice.

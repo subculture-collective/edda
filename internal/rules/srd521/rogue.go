@@ -223,6 +223,10 @@ func CanUncannyDodge(sheet *CharacterSheet, attack *AttackReceipt, seesAttacker 
 func ApplyUncannyDodge(attack *AttackReceipt) *HalvedDamage {
 	h := &HalvedDamage{Before: attack.Damage, After: attack.Damage / 2, SourceIDs: []string{uncannyDodgeSource, prefix + "combat/reactions"}}
 	attack.Damage = h.After
+	// A foe's further damage parts are part of the same hit.
+	for i := range attack.FoeExtra {
+		attack.FoeExtra[i].Damage /= 2
+	}
 	attack.UncannyDodge = h
 	return h
 }

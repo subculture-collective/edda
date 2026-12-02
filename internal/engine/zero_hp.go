@@ -88,7 +88,15 @@ type playerDamage struct {
 // actor follows, and the player's death completes the encounter. Nothing here
 // reads client input: source and damage come from a server-side roll.
 func damagePlayer(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, part srd521.DamagePart, critical bool, source string, encounter *combat.Encounter, dice srd521.Dice) (*playerDamage, error) {
-	return applyPlayerDamage(ctx, tx, campaignID, actorID, part, critical, source, encounter, dice, false)
+	return applyPlayerDamage(ctx, tx, campaignID, actorID, part, nil, critical, source, encounter, dice, false)
+}
+
+// damagePlayerHit is damagePlayer for one hit that deals more than one type
+// of damage (a Ghoul's Bite: Piercing and Necrotic). The parts are one damage
+// instance: each type meets the character's Resistances, and the Concentration
+// save and the 0 Hit Points event come once.
+func damagePlayerHit(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, part srd521.DamagePart, extra []srd521.DamagePart, critical bool, source string, encounter *combat.Encounter, dice srd521.Dice) (*playerDamage, error) {
+	return applyPlayerDamage(ctx, tx, campaignID, actorID, part, extra, critical, source, encounter, dice, false)
 }
 
 // encounterResistances are the Resistances the encounter itself gives the
@@ -109,7 +117,7 @@ func encounterResistances(encounter *combat.Encounter, actorID uuid.UUID) []srd5
 
 // applyPlayerDamage is damagePlayer. shared marks the damage a Warding Bond
 // caster takes: it is already the amount to apply.
-func applyPlayerDamage(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, part srd521.DamagePart, critical bool, source string, encounter *combat.Encounter, dice srd521.Dice, shared bool) (*playerDamage, error) {
+func applyPlayerDamage(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, part srd521.DamagePart, extra []srd521.DamagePart, critical bool, source string, encounter *combat.Encounter, dice srd521.Dice, shared bool) (*playerDamage, error) {
 	var bond *game.WardingBond
 	var reduction *srd521.DamageReduction
 	now, err := damageClock(ctx, tx, campaignID, encounter)
@@ -194,7 +202,7 @@ func applyPlayerDamage(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.
 			}
 		}
 	}
-	damage, resisted, err := srd521.ApplyResistance(resistances, part)
+	damage, resisted, err := srd521.ApplyResistance(resistances, append([]srd521.DamagePart{part}, extra...)...)
 	if err != nil {
 		return nil, err
 	}

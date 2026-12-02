@@ -71,6 +71,11 @@ type SpellDefense struct {
 	// Charisma is optional: Bane reads it, and a creature without it is not
 	// offered to Bane.
 	Charisma *int `json:"charisma_save_modifier,omitempty"`
+	// MagicResistance is read from a roster foe's pinned stat block, never
+	// from a ruling: Advantage on saving throws against spells.
+	MagicResistance bool `json:"-"`
+	// Type is a roster foe's creature type, for a Holy Ward save it forces.
+	Type string `json:"-"`
 }
 
 var defenseKeys = []string{"profile", "armor_class", "constitution_save_modifier", "wisdom_save_modifier", "plant", "sleeps", "exhaustion_immune"}

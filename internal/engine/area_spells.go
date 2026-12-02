@@ -39,6 +39,8 @@ type areaSaver struct {
 	Character bool
 	Save      srd521.AreaSave
 	Defense   *game.SpellDefense
+	// Notes name what gave the save Advantage: Magic Resistance or Holy Ward.
+	Notes []string
 }
 
 // saverFor reads id's saving throw against dc: a creature from its trusted
@@ -86,6 +88,11 @@ func saverFor(ctx context.Context, tx pgx.Tx, campaignID, caster uuid.UUID, loca
 			// The Dodge action gives Advantage on Dexterity saving throws.
 			s.Save.Advantage = ability == "dexterity" && actor.Dodging && !actor.IsIncapacitated()
 		}
+		// Magic Resistance: Advantage on saving throws against spells.
+		if facts.Defense != nil && facts.Defense.MagicResistance {
+			s.Save.Advantage = true
+			s.Notes = append(s.Notes, srd521.MagicResistanceAdvantage)
+		}
 		return s, nil
 	}
 	var level, hp, maxHP, xp int
@@ -125,6 +132,16 @@ func saverFor(ctx context.Context, tx pgx.Tx, campaignID, caster uuid.UUID, loca
 	s.Save.Modifier, s.Save.AutoFail = save.Value+bonus, conditions.AutoFailsSave(ability)
 	// Haste gives Advantage on Dexterity saving throws.
 	s.Save.Advantage = ability == "dexterity" && encounter.Hasted(id)
+	// Holy Ward: Advantage on a save a Fiend or an Undead forces.
+	if forcer := foeType(encounter, caster); srd521.HolyWardForcer(forcer) {
+		var envelope struct {
+			Build srd521.Build `json:"srd521"`
+		}
+		if json.Unmarshal(stats, &envelope) == nil && srd521.HolyWardApplies(srd521.HolyWardActive(&envelope.Build, sheet, now), &conditions, forcer) {
+			s.Save.Advantage = true
+			s.Notes = append(s.Notes, srd521.HolyWardAdvantage)
+		}
+	}
 	return s, nil
 }
 

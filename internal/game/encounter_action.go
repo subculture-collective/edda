@@ -560,6 +560,14 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 		legal := []MartialTarget{}
 		p.Targets = []ActionTarget{}
+		// A start brings in a whole encounter group: its beasts that have Pack
+		// Tactics read the other foes of the group as their pack.
+		groupFoes := map[string]int{}
+		for _, target := range result.Targets {
+			if !target.Ally && target.Group != "" {
+				groupFoes[target.Group]++
+			}
+		}
 		for _, target := range result.Targets {
 			// An ally is never a target. A start brings in its group's allies.
 			if target.Ally {
@@ -600,7 +608,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			if intent.Kind == combat.EncounterStart {
 				spatialErr = target.Space.Validate()
 				if target.Beast != nil {
-					spatialErr = combat.BeastFacts(target.Beast, &target.Space)
+					spatialErr = combat.BeastFactsWith(target.Beast, &target.Space, target.Group != "" && groupFoes[target.Group] > 1)
 				}
 			} else {
 				spatialErr = target.Space.Melee()

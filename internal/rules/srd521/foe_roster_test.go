@@ -15,7 +15,7 @@ func foeProfile(t *testing.T, slug string) FoeStatBlock {
 }
 
 func TestFoeRosterRecordsArePinned(t *testing.T) {
-	types := map[string]string{FoeSkeleton: "undead", FoeLemure: "fiend", FoePriestAcolyte: "humanoid"}
+	types := map[string]string{FoeSkeleton: "undead", FoeLemure: "fiend", FoePriestAcolyte: "humanoid", FoeZombie: "undead", FoeGhoul: "undead", FoeImp: "fiend", FoeCultistFanatic: "humanoid", FoeAnimatedArmor: "construct"}
 	for _, slug := range FoeRosterSlugs() {
 		p := foeProfile(t, slug)
 		m, err := p.Record()
@@ -29,7 +29,7 @@ func TestFoeRosterRecordsArePinned(t *testing.T) {
 			t.Fatalf("%s accepted a stale revision", slug)
 		}
 	}
-	if _, _, err := FoeRecord("imp"); err == nil {
+	if _, _, err := FoeRecord("pseudodragon"); err == nil {
 		t.Fatal("an unlisted record is refused")
 	}
 }

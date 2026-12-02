@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"slices"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -13,7 +14,8 @@ import (
 // An ally attacks a foe ruled within 5 feet of it; a foe that is not within 5
 // feet of the player attacks an ally ruled within 5 feet of it. Each uses its
 // declared stat block's action against the other's Armor Class. Edda keeps no
-// ruling of cover or Pack Tactics between two NPCs, so neither applies.
+// ruling of cover between two NPCs, so it does not apply. A foe beast's Pack
+// Tactics reads another foe ruled within 5 feet of its target.
 
 // creatureArmorClass is a stat block's Armor Class; the unarmored fixture
 // creature has 10.
@@ -66,7 +68,7 @@ func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *
 	if facts.Foe != nil {
 		attacks = attacks[:0]
 		if id := combat.MeleeAttack(facts.Foe); id != "" {
-			attacks = append(attacks, id)
+			attacks = slices.Repeat([]string{id}, facts.Foe.AttackCount(id))
 		}
 	}
 	if encounter.Slowed(attacker) && len(attacks) > 1 {
@@ -98,6 +100,9 @@ func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *
 			strength = srd521.BeastStrengthAttack(*facts.Beast, id)
 		case facts.Foe != nil:
 			strength = srd521.FoeStrengthAttack(*facts.Foe, id)
+		}
+		if facts.Beast != nil && facts.Beast.PackTactics() && encounter.IsFoe(attacker) && encounter.PackAllyOf(attacker, target) {
+			incoming.Advantage = append(incoming.Advantage, combat.PackTacticsReason)
 		}
 		foeRollEffects(encounter, attacker, strength, &incoming)
 		var attack *srd521.AttackReceipt
@@ -139,6 +144,17 @@ func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *
 				return nil, err
 			}
 			attack.Damage, attack.Resistance = taken, resisted
+			// A roster foe's further damage parts hit the same creature.
+			for _, part := range attack.FoeExtra {
+				if hp <= 0 {
+					break
+				}
+				var more int
+				if hp, more, _, err = damageCreature(withoutKillTracking(ctx), tx, campaignID, target, srd521.DamagePart{Type: part.DamageType, Amount: part.Damage}, encounter); err != nil {
+					return nil, err
+				}
+				attack.Damage += more
+			}
 			encounter.SetHP(target, hp)
 		} else {
 			attack.Damage = 0
