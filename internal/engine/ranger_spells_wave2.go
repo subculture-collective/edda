@@ -42,7 +42,8 @@ func confirmWave2(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 		case srd521.CohortExtinguish:
 			result(first, "your flame is dismissed")
 		case srd521.FlameAttack:
-			return confirmSpellAttack(ctx, tx, campaignID, pc, sheet, plan, first, encounter, request, r, dice)
+			_, err := confirmSpellAttack(ctx, tx, campaignID, pc, sheet, plan, first, encounter, request, r, dice)
+			return err
 		default:
 			return ErrActionRefresh
 		}

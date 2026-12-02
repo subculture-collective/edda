@@ -131,6 +131,13 @@ type CohortPlan struct {
 	Found   *srd521.NatureFind
 	// PlantEvents are what Speak with Plants hears.
 	PlantEvents []srd521.PlantEvent
+	// Chain is the ruling of who stands within 30 feet of whom. A multi-target
+	// cast reads it: each later target must be near the first (ChainFromFirst)
+	// or near the prior target.
+	Chain          map[uuid.UUID][]uuid.UUID
+	ChainFromFirst bool
+	// Linked marks a spell whose later targets must be linked.
+	Linked bool
 }
 
 // CohortMaterial is one owned item recorded as a costly component.
@@ -236,6 +243,15 @@ func (p *CohortPlan) Select(single uuid.UUID, several []uuid.UUID) ([]CohortTarg
 	}
 	if len(ids) < 1 || len(ids) > max(1, p.MaxTargets) {
 		return nil, false
+	}
+	for i := 1; p.Linked && i < len(ids); i++ {
+		from := ids[i-1]
+		if p.ChainFromFirst {
+			from = ids[0]
+		}
+		if !slices.Contains(p.Chain[from], ids[i]) {
+			return nil, false
+		}
 	}
 	out := make([]CohortTarget, 0, len(ids))
 	for i, id := range ids {
@@ -598,7 +614,9 @@ var cohortEncounterSpells = []string{srd521.SacredFlameSpell, srd521.MassHealing
 	srd521.AcidSplashSpell, srd521.AnimalFriendshipSpell, srd521.HuntersMarkSpell, srd521.ProduceFlameSpell, srd521.PoisonSpraySpell, srd521.EntangleSpell, srd521.SpikeGrowthSpell, srd521.BlightSpell, srd521.BlurSpell, srd521.BurningHandsSpell, srd521.ConeOfColdSpell, srd521.FireBoltSpell,
 	srd521.FireballSpell, srd521.IceStormSpell, srd521.InsectPlagueSpell, srd521.LesserRestoration, srd521.LightningBoltSpell,
 	srd521.MistyStepSpell, srd521.RayOfFrostSpell, srd521.ShockingGraspSpell, srd521.SleepSpell, srd521.SleetStormSpell,
-	srd521.DivineSmiteSpell, srd521.DivineFavorSpell}
+	srd521.DivineSmiteSpell, srd521.DivineFavorSpell,
+	srd521.BlindnessDeafnessSpell, srd521.ChainLightningSpell, srd521.CharmMonsterSpell, srd521.CharmPersonSpell, srd521.ChillTouchSpell,
+	srd521.ChromaticOrbSpell, srd521.CircleOfDeathSpell, srd521.ColorSpraySpell, srd521.AcidArrowSpell}
 
 // smiteTargets is the creature the player's open smite window names: the one
 // it just hit. It needs an active encounter, an open window and a known
@@ -727,6 +745,15 @@ var cohortRules = map[string]string{
 	srd521.WebSpell:               "A 20-foot Cube of webs at a ruled point within 60 feet, Difficult Terrain and Lightly Obscured; concentration up to 1 hour. Webs not anchored between two solid masses or layered across a surface collapse, and the spell ends at the start of your next turn. A creature that enters first on a turn or starts its turn there makes a Dexterity saving throw or is Restrained; it can use an action for a Strength (Athletics) check against your spell save DC to break free.",
 	srd521.StinkingCloudSpell:     "A 20-foot-radius Sphere of gas at a ruled point within 90 feet, Heavily Obscured; concentration up to 1 minute, until a strong wind disperses it. A creature that starts its turn inside makes a Constitution saving throw or is Poisoned until the end of that turn and can't take an action or a Bonus Action. No damage.",
 	srd521.LesserRestoration:      "A Bonus Action: a creature you touch loses one chosen Blinded, Deafened, Paralyzed or Poisoned instance. Other sources of the same or other conditions stay. Fixture restriction: yourself and your own characters.",
+	srd521.AcidArrowSpell:         "A ranged spell attack within 90 feet: 4d4 Acid damage now and 2d4 Acid damage at the end of the target's next turn; +1d4 to each for every slot level above 2. A miss splashes for half the initial damage only. Encounter only, since the later damage needs the target's turn.",
+	srd521.ChillTouchSpell:        "A melee spell attack against a creature you touch: 1d10 Necrotic damage, one more die at total levels 5, 11 and 17, and it can't regain Hit Points until the end of your next turn.",
+	srd521.ChromaticOrbSpell:      "A ranged spell attack within 90 feet: 3d8 damage of a type you choose (Acid, Cold, Fire, Lightning, Poison or Thunder); +1d8 for each slot level above 1. If two or more damage dice show the same number, the orb can leap to a different creature a ruled 30 feet or less from the one it hit, with a new attack and damage roll; each creature is a target once, and a slot of level L allows L leaps. Consumes nothing: it needs a diamond you own worth 50+ GP.",
+	srd521.CharmPersonSpell:       "A Humanoid you can see within 30 feet makes a Wisdom saving throw, with Advantage while you or your allies fight it, or is Charmed by you for 1 hour and regards you as a friendly acquaintance. Your or your allies' damage ends it, and it then knows you charmed it. A slot of level L charms L Humanoids. Encounter only.",
+	srd521.CharmMonsterSpell:      "A creature you can see within 30 feet makes a Wisdom saving throw, with Advantage while you or your allies fight it, or is Charmed by you for 1 hour and regards you as a friendly acquaintance. Your or your allies' damage ends it, and it then knows you charmed it. +1 creature for each slot level above 4. Encounter only.",
+	srd521.ColorSpraySpell:        "Each creature in a 15-foot Cone from you makes a Constitution saving throw or is Blinded until the end of your next turn.",
+	srd521.BlindnessDeafnessSpell: "A creature you can see within 120 feet makes a Constitution saving throw or is Blinded or Deafened (your choice) for 1 minute; no Concentration. At the end of each of its turns it saves again, ending the spell on itself on a success. +1 creature for each slot level above 2. Encounter only.",
+	srd521.ChainLightningSpell:    "A creature you can see within 150 feet and up to three others a ruled 30 feet or less from it each make a Dexterity saving throw, taking 10d8 Lightning damage, or half on a success. +1 other creature for each slot level above 6. Each creature is a target once.",
+	srd521.CircleOfDeathSpell:     "Each creature in a 60-foot-radius Sphere at a ruled point within 150 feet makes a Constitution saving throw, taking 8d8 Necrotic damage, or half on a success; +2d8 for each slot level above 6. Consumes nothing: it needs powder of crushed black pearl you own worth 500+ GP.",
 	srd521.GreaterRestoration:     "A creature you touch loses one chosen effect. Offered here: the Charmed condition from every source, or one reduction to its Hit Point maximum, which heals nothing. Fixture restriction: yourself and your own characters. Consumes diamond dust worth 100+ GP.",
 }
 
@@ -1057,7 +1084,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if spell.ID == srd521.WardingBondSpell {
 		worn = []bool{blocked == ""}
 	}
-	encoded, err := json.Marshal([]any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now})
+	encoded, err := json.Marshal([]any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now, plan.Chain})
 	if err != nil {
 		return nil, err
 	}

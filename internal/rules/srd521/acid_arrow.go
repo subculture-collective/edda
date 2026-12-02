@@ -30,16 +30,19 @@ const (
 // exact turn whose end triggers it. Dice and Damage are set only once it
 // resolves. It holds no target statistics.
 type DelayedDamage struct {
-	CastID     string `json:"cast_id"`
-	Spell      string `json:"spell"`
-	CasterID   string `json:"caster_id"`
-	TargetID   string `json:"target_id"`
-	Target     string `json:"target"`
-	Phase      string `json:"phase"`
-	DueRound   int    `json:"due_round"`
-	DueTurn    int    `json:"due_turn"`
-	Status     string `json:"status"`
-	Dice       []int  `json:"dice,omitempty"`
+	CastID   string `json:"cast_id"`
+	Spell    string `json:"spell"`
+	CasterID string `json:"caster_id"`
+	TargetID string `json:"target_id"`
+	Target   string `json:"target"`
+	Phase    string `json:"phase"`
+	DueRound int    `json:"due_round"`
+	DueTurn  int    `json:"due_turn"`
+	Status   string `json:"status"`
+	Dice     []int  `json:"dice,omitempty"`
+	// Slot is the slot level the cast used; the later damage grows by 1d4 for
+	// each level above 2. Zero is the level 2 fixture.
+	Slot       int    `json:"slot,omitempty"`
 	Damage     int    `json:"damage,omitempty"`
 	DamageType string `json:"damage_type"`
 	Reason     string `json:"reason,omitempty"`
@@ -126,7 +129,7 @@ func ResolveDelayedAcid(event DelayedDamage, dice Dice) (DelayedDamage, error) {
 	if event.Spell != AcidArrowSpell || event.Phase != DelayedTargetTurnEnd || event.Status != DelayedDue || dice == nil {
 		return event, fmt.Errorf("no delayed Acid Arrow damage is due")
 	}
-	values, total, err := rollD4s(acidArrowTickDice, dice)
+	values, total, err := rollD4s(acidArrowTickDice+max(0, event.Slot-AcidArrowSlotLevel), dice)
 	if err != nil {
 		return event, err
 	}

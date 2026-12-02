@@ -458,7 +458,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if !p.Available {
 		return result, nil
 	}
-	if intent.Kind == srd521.SpellCast && intent.EntryID == srd521.AcidArrowSpell {
+	if intent.Kind == srd521.SpellCast && intent.EntryID == srd521.AcidArrowSpell && !result.IsCohortCast() {
 		if err := applyAcidArrowTarget(ctx, database, campaign, pc, result, encounter, lock); err != nil {
 			return nil, err
 		}

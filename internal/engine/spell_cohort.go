@@ -383,6 +383,10 @@ func healCohortTarget(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, t ga
 	active := encounter != nil && encounter.Status == "active"
 	// Another creature's Hit Points stay private.
 	if t.Kind == "creature" {
+		if encounter.HealingBlocked(t.ID) {
+			entry.Outcome = "can't regain Hit Points until the end of the caster's next turn"
+			return entry, nil
+		}
 		tag, err := tx.Exec(ctx, `UPDATE npcs SET hp=LEAST($1,hp+$2),updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$4 AND alive`, t.MaxHP, total, t.ID, campaignID)
 		if err == nil && tag.RowsAffected() != 1 {
 			err = ErrActionRefresh

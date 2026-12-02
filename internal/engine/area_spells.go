@@ -278,7 +278,11 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 	case spell.ID == srd521.BlightSpell:
 		return confirmBlight(ctx, tx, campaignID, pc, first, encounter, request, r, dc, dice)
 	case attacks:
-		return confirmSpellAttack(ctx, tx, campaignID, pc, sheet, plan, first, encounter, request, r, dice)
+		return confirmSpellAttacks(ctx, tx, campaignID, pc, sheet, plan, targets, encounter, request, r, dice)
+	case spell.ID == srd521.ChainLightningSpell:
+		return confirmChainLightning(ctx, tx, campaignID, pc, targets, encounter, request, r, dc, dice)
+	case isAfflictionSpell(spell.ID):
+		return confirmAffliction(ctx, tx, campaignID, pc, plan, targets, encounter, request, r, dc, dice)
 	case spell.ID == srd521.SleepSpell:
 		return confirmSleep(ctx, tx, campaignID, pc, targets, encounter, request, r, dc, dice)
 	case hasArea:
@@ -362,12 +366,17 @@ func spellAttackFacts(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc d
 
 // confirmSpellAttack rolls one spell attack cantrip and applies its damage and
 // rider on a hit.
-func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, plan *game.CohortPlan, t game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
+func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, plan *game.CohortPlan, t game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dice srd521.Dice) ([]int, error) {
 	spell := plan.Spell
 	cantrip, _ := srd521.AttackSpellByID(spell.ID)
+	// Chromatic Orb's damage type is the caster's choice.
+	damageType := ""
+	if spell.ID == srd521.ChromaticOrbSpell {
+		damageType, cantrip.Type = plan.Choice, plan.Choice
+	}
 	now, err := damageClock(ctx, tx, campaignID, encounter)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	actor := encounterActor(encounter, t.ID)
 	var ac, cover int
@@ -381,56 +390,67 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			if encounter.Bandit != nil {
 				m, _, err := encounter.Bandit.Record()
 				if err != nil {
-					return ErrActionRefresh
+					return nil, ErrActionRefresh
 				}
 				ac = m.AC
 			}
 			if encounter.Beast != nil {
 				m, err := encounter.Beast.Pinned()
 				if err != nil {
-					return ErrActionRefresh
+					return nil, ErrActionRefresh
 				}
 				ac = m.AC
 			}
 		}
 		faith, err := game.ReadFaithEffect(ctx, tx, campaignID, t.ID, now)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if faith != nil {
 			ac += 2
 		}
 	default:
-		return ErrActionRefresh
+		return nil, ErrActionRefresh
 	}
 	facts, sources, err := spellAttackFacts(ctx, tx, campaignID, pc, t, cantrip.Ranged, encounter, now)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	attack, err := srd521.ResolveSlotSpellAttack(sheet, spell, plan.Level, r.SlotLevel, ac+cover, facts, dice)
+	attack, err := srd521.ResolveChoiceSpellAttack(sheet, spell, plan.Level, r.SlotLevel, damageType, ac+cover, facts, dice)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	attack.SourceIDs = append(attack.SourceIDs, sources...)
 	if encounter != nil && encounter.Status == "active" {
 		// A spell attack roll ends Hide's Invisible condition after the roll.
 		encounter.EndHide(srd521.HideEndAttack)
 	}
-	r.Dice, r.Total = attack.DamageDice, attack.Damage
+	r.Dice, r.Total = append(r.Dice, attack.DamageDice...), r.Total+attack.Damage
 	outcome := fmt.Sprintf("%s (d20 %d, total %d)", attack.Outcome, attack.Die, attack.Total)
 	if note := attack.RollNote(); note != "" {
 		outcome += " " + note
 	}
-	if attack.Outcome == "miss" {
+	if attack.Outcome == "miss" && spell.ID != srd521.AcidArrowSpell {
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome + ": no damage and no rider"})
-		return nil
+		return nil, nil
+	}
+	// Acid Arrow's later damage is scheduled before the damage: a target it
+	// defeats ends the encounter, which then closes the event instead.
+	delayed := spell.ID == srd521.AcidArrowSpell && attack.Outcome != "miss"
+	if delayed {
+		if actor == nil || !activeEncounter(encounter) {
+			return nil, ErrActionRefresh
+		}
+		if _, err := encounter.ScheduleTargetTurnEnd(srd521.DelayedDamage{CastID: request.ActionID.String(), Spell: srd521.AcidArrowSpell, CasterID: pc.ID.String(), TargetID: t.ID.String(), Target: t.Name, DamageType: cantrip.Type, Slot: r.SlotLevel}); err != nil {
+			return nil, ErrActionRefresh
+		}
 	}
 	if t.Kind == "object" {
 		outcome += fmt.Sprintf(": takes %d %s damage", attack.Damage, cantrip.Type)
 		if spell.ID == srd521.FireBoltSpell {
 			ignited, err := ignite(ctx, tx, campaignID, request, []game.CohortTarget{t})
 			if err != nil {
-				return err
+				return nil, err
 			}
 			if len(ignited) > 0 {
 				outcome += "; it starts burning"
@@ -439,20 +459,20 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			}
 		}
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
-		return nil
+		return attack.DamageDice, nil
 	}
 	parts := []srd521.DamagePart{{Type: cantrip.Type, Amount: attack.Damage}}
 	// Hunter's Mark: a hit on the marked creature adds 1d6 Force damage.
 	mark, err := srd521.RollHuntersMarkOn(sheet.Concentration, t.ID.String(), now, attack.Outcome, dice)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if mark != nil {
 		parts = append(parts, srd521.DamagePart{Type: "force", Amount: mark.Damage})
 	}
 	h, err := damageAreaTarget(ctx, tx, campaignID, t.ID, false, parts, "spell-"+request.ActionID.String(), encounter, dice)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if mark != nil {
 		outcome += fmt.Sprintf(": takes %d damage (%d %s, and %d Force from Hunter's Mark: %s)", h.Taken, attack.Damage, cantrip.Type, mark.Damage, joinFaces(mark.Dice)) + h.Note
@@ -472,6 +492,19 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			encounter.DenyOpportunity(t.ID)
 		}
 		outcome += "; it can't make Opportunity Attacks until the start of its next turn"
+	case srd521.AcidArrowSpell:
+		if delayed {
+			outcome += fmt.Sprintf("; %dd4 more Acid damage waits for the end of its next turn", 2+r.SlotLevel-srd521.AcidArrowSlotLevel)
+		} else {
+			outcome += "; the arrow splashes it for half the initial damage only, and nothing follows"
+		}
+	case srd521.ChillTouchSpell:
+		if actor != nil && activeEncounter(encounter) {
+			encounter.BlockHealing(t.ID, pc.ID)
+			outcome += "; " + srd521.ChillTouchBlocksHealing
+		} else {
+			outcome += "; " + srd521.ChillTouchBlocksHealing + " (no turn order is tracked outside encounters)"
+		}
 	case srd521.RayOfSicknessSpell:
 		switch {
 		case actor == nil || !activeEncounter(encounter):
@@ -480,7 +513,7 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			instance := srd521.ConditionInstance{ID: "ray-of-sickness:" + request.ActionID.String(), Condition: srd521.ConditionPoisoned, Source: srd521.RayOfSicknessSource}
 			applied, err := ApplyConditionInstance(ctx, tx, campaignID, t.ID, encounter, instance, dice)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			if applied.Applied {
 				encounter.AddTimed(combat.TimedCondition{HolderID: t.ID, InstanceID: instance.ID, Source: instance.Source, EndsOn: pc.ID, SkipApplied: true})
@@ -491,7 +524,7 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		}
 	}
 	r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
-	return nil
+	return attack.DamageDice, nil
 }
 
 // ignite sets each flammable, unworn and uncarried object burning, once, and
@@ -568,6 +601,11 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 				entry.Outcome += "; it becomes a frozen statue until it thaws"
 			}
 			r.Results = append(r.Results, entry)
+		}
+	}
+	if area.Condition != "" {
+		if err := applyAreaCondition(ctx, tx, campaignID, pc, area, spell.ID, ruled, encounter, request, r, dc, dice); err != nil {
+			return err
 		}
 	}
 	if area.Ignites {

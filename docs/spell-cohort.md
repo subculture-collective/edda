@@ -85,7 +85,7 @@ cast:
 
 In the two-actor encounter only Sacred Flame (against the other creature),
 Mass Healing Word (self), Cure Wounds (self, or the other creature within 5
-feet of the encounter's current distance), the Circle spells below and the
+feet of the encounter's current distance), the Circle and first wave spells below and the
 Paladin's Divine Smite (the creature the Paladin just hit) and Divine Favor can
 be cast. Effects cast earlier still apply there. The Ranger's Poison Spray, Hunter's Mark,
 Entangle, Spike Growth and Animal Friendship can be cast in an encounter; its other
@@ -111,10 +111,12 @@ listed fields; a missing, unknown, hidden or foreign-scene record is not used.
 | NPC row | `srd521_senses` | `profile` (`attacker-senses-v1`), `actor_id`, `location_id`, `blindsight_feet`, `truesight_feet`; added to the senses of its pinned stat block |
 | The caster | `srd521_teleport` | `profile` (`teleport-v1`), `location_id`, `hidden`, `distance_feet` (at most 30), `seen`, `occupied`, `foe_distance_feet` (the destination's distance from the encounter's other creature, or `null`) |
 | The caster | `srd521_strong_wind` | `profile` (`strong-wind-v1`), `location_id`, `cast_id` (the Fog Cloud it reaches) |
+| The caster | `srd521_spell_chain` | `profile` (`spell-chain-v1`), `location_id`, `links`: for each creature ID, the IDs of the other creatures within 30 feet of it (never itself, no repeats). Chain Lightning reads the links of its first target, Chromatic Orb those of the prior target. Without it neither can name a second creature |
+| Item | `srd521_id: black-pearl-powder`, `value_gp` | At least 500, carried by the caster; Circle of Death needs one and keeps it |
 | Item | `srd521_magical: false` | Required for Magic Weapon; an unstated weapon is not offered |
 | Item | `srd521_damage` | `profile` (`mending-v1`), `damage` (`break` or `tear`), `count` (1), `dimensions_inches` (three, each at most 12) |
 | Item | `srd521_id: platinum-ring`, `value_gp` | At least 50, equipped, on both Warding Bond creatures |
-| Item | `srd521_id: diamond`, `value_gp` | At least 300, carried by the caster; Revivify consumes one |
+| Item | `srd521_id: diamond`, `value_gp` | At least 300, carried by the caster; Revivify consumes one. Chromatic Orb needs one worth at least 50 and keeps it |
 | Item | `srd521_id: diamond-dust`, `value_gp` | At least 100, carried by the caster; Greater Restoration consumes one |
 
 Edda writes `srd521_death` itself when its SRD damage kills a creature or
@@ -231,6 +233,32 @@ origin; it adds to Dexterity saves only.
 | Freedom of Movement | No Concentration; 1 hour. Willing creatures the caster touches (the caster and its owner's other characters, one more for each slot level above 4) get `srd521_freedom_of_movement` in their stats. While it is live: Difficult Terrain doesn't slow the creature in an encounter; a spell or other magical effect (a condition instance whose source is a spell) can neither give it Paralyzed or Restrained, and Ray of Frost's slow doesn't reduce its Speed; and in an encounter the Escape action's `free-movement` choice spends 5 feet of movement, with no check and no action, to leave a nonmagical Grappled or Restrained instance. A web is magical, so it is escaped by check alone. A Grappled creature's Speed is 0, so the 5 feet come from the Speed that leaving gives back, and only before the turn's other movement. The Swim Speed isn't modelled: Edda has no water movement. |
 | Insect Plague | The appearance save and damage, then a save where each creature ruled inside enters first on a turn or ends its turn, once per turn. |
 | Sleet Storm | No appearance save. A creature ruled inside that enters first on a turn or starts its turn there saves (Dexterity) or falls Prone and, if it is the caster, loses Concentration. Named flames are doused. |
+
+## First wave of Sorcerer and Wizard spells
+
+Part of the Sorcerer and Wizard trackers (#2151, #2153). Each is a cohort spell
+on both printed lists, so a Sorcerer or Wizard fixture that prepares it casts it
+through this path. The Cleric fixture can be entitled to them too.
+
+| Spell | Resolves as |
+|---|---|
+| Circle of Death (6) | A 60-foot-radius Sphere at a ruled point within 150 feet, like Fireball. Constitution save, 8d8 Necrotic, half on a success; +2d8 for each slot level above 6. Every creature the ruling names is hit, friend or foe. Needs powder of crushed black pearl worth 500+ GP among the caster's items; it is not consumed. |
+| Color Spray (1) | A 15-foot Cone from the caster. Each creature ruled inside makes a Constitution save or has a Blinded instance from the spell until the end of the caster's next turn, through the shared condition adapter. It deals no damage. Outside an encounter no turn order ends it, so the receipt says so and nothing is saved, as for Ray of Sickness. |
+| Acid Arrow (2, Wizard only) | Encounter only. A ranged spell attack within 90 feet: 4d4 Acid now (a Critical Hit doubles it) and 2d4 Acid at the end of the target's next turn, saved as one pending event that records the slot. Each slot level above 2 adds 1d4 to both. A miss splashes for half of the initial damage and schedules nothing. Needs powdered rhubarb leaf (a focus covers it). The level 3 [Acid Arrow fixture](acid-arrow.md) is separate and still takes a level 2 slot only. |
+| Chill Touch | A melee spell attack against a creature within 5 feet: 1d10 Necrotic (2, 3 and 4 dice at total levels 5, 11 and 17). A hit also stops the target regaining Hit Points until the end of the caster's next turn; a healing spell cast on it in that time heals nothing. The block lasts only in an encounter. |
+| Chromatic Orb (1) | A ranged spell attack within 90 feet: 3d8 of a chosen type (`acid`, `cold`, `fire`, `lightning`, `poison`, `thunder`; the choice is required), +1d8 for each slot level above 1. Needs a diamond worth 50+ GP; it is not consumed. With a `srd521_spell_chain` ruling the cast takes `target_ids` in order, up to 1 + L creatures for a level L slot. After a hit whose damage dice show the same number twice the orb leaps to the next named creature, which must be in the prior creature's links, with a new attack and damage roll. A miss or no pair ends the chain and later creatures are untouched. Each creature appears once. |
+| Chain Lightning (6) | A visible creature within 150 feet and up to three others within 30 feet of the first (the first's links, not the last's). One 10d8 Lightning roll for all; each makes a Dexterity save, half on a success. A slot above 6 adds one more creature, not damage. Creatures only. |
+| Blindness/Deafness (2) | Encounter only. A creature the caster sees within 120 feet makes a Constitution save or has the chosen Blinded or Deafened instance for 1 minute (10 rounds), with no Concentration. At the end of each of its turns it saves again; a success ends only the spell's own instance. `targets = slot - 1`. |
+| Charm Person (1), Charm Monster (4) | Encounter only. A Humanoid (Charm Person: the defense ruling must say `humanoid`, as for Hold Person) or any creature (Charm Monster) the caster sees within 30 feet makes a Wisdom save, with Advantage because the caster is fighting it, or has a Charmed instance tied to the caster for 1 hour. It can't attack the caster. Damage to it ends the spell, and only then does the creature know who charmed it: `srd521_charm_aware` on its row, never in a receipt. Charm Person charms L creatures with a level L slot; Charm Monster one, plus one for each level above 4. |
+
+**Not modelled.** Blindness/Deafness's and the charms' conditions exist only
+while an encounter tracks turns, so none is cast outside one and none outlives
+the encounter. Edda has no attitude system, so "friendly" appears only in the
+receipt. Only damage dealt through the shared creature damage path ends a charm,
+and only the cohort spells word that ending. Chain Lightning does not target
+objects. Chromatic Orb's leap targets are offered from the caster's own sight and
+range, which is stricter than the source. Chill Touch's Undead rider and
+Chromatic Orb's cast without a ruling (one target) are not modelled further.
 
 Sleep's states are `source-bound` Incapacitated and Unconscious instances
 (see [source-bound conditions](source-bound-conditions.md)), so ending Sleep
@@ -350,5 +378,6 @@ Tests: `spell_cohort_test.go`, `life_spells_test.go`, `area_spells_test.go`,
 `area_spells_wave2_test.go`, `combat/spell_effects_test.go`,
 `combat/spell_zones_test.go`, `circle_wave2_integration_test.go`, `spell_cohort_integration_test.go`,
 `spell_life_integration_test.go`, `circle_spells_integration_test.go`,
-`ranger_spells_test.go`, `ranger_spells_wave2_test.go`, `ranger_cohort_test.go`, `ranger_spells_integration_test.go`, `ranger_spells_wave2_integration_test.go`,
+`arcane_spells_test.go`, `combat/afflictions_test.go`,
+`arcane_spells_wave1_integration_test.go`, `ranger_spells_test.go`, `ranger_spells_wave2_test.go`, `ranger_cohort_test.go`, `ranger_spells_integration_test.go`, `ranger_spells_wave2_integration_test.go`,
 `tui/spell_test.go` and `frontend/tests/browser/spell-cohort.spec.ts`.

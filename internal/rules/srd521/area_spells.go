@@ -104,6 +104,17 @@ var circleSpells = []CohortSpell{
 	{ID: WindWallSpell, Label: "Wind Wall", Level: 3, Casting: CastingAction, Concentration: 60, RangeFeet: 120, Somatic: true, MaterialText: "a fan and a feather"},
 	{ID: ConeOfColdSpell, Label: "Cone of Cold", Level: 5, Casting: CastingAction, Somatic: true, MaterialText: "a small crystal or glass cone"},
 	{ID: InsectPlagueSpell, Label: "Insect Plague", Level: 5, Casting: CastingAction, Concentration: 600, RangeFeet: 300, Somatic: true, MaterialText: "a locust"},
+
+	// The first wave of Sorcerer and Wizard spells (arcane_spells.go).
+	{ID: AcidArrowSpell, Label: "Acid Arrow", Level: 2, Casting: CastingAction, RangeFeet: 90, Somatic: true, MaterialText: "powdered rhubarb leaf"},
+	{ID: ChillTouchSpell, Label: "Chill Touch", Casting: CastingAction, RangeFeet: 5, Somatic: true},
+	{ID: CharmPersonSpell, Label: "Charm Person", Level: 1, Casting: CastingAction, RangeFeet: 30, Somatic: true},
+	{ID: ChromaticOrbSpell, Label: "Chromatic Orb", Level: 1, Casting: CastingAction, RangeFeet: 90, Somatic: true, MaterialText: "a diamond worth 50+ GP", Costly: true},
+	{ID: ColorSpraySpell, Label: "Color Spray", Level: 1, Casting: CastingAction, Somatic: true, MaterialText: "a pinch of colorful sand"},
+	{ID: BlindnessDeafnessSpell, Label: "Blindness/Deafness", Level: 2, Casting: CastingAction, RangeFeet: 120},
+	{ID: CharmMonsterSpell, Label: "Charm Monster", Level: 4, Casting: CastingAction, RangeFeet: 30, Somatic: true},
+	{ID: ChainLightningSpell, Label: "Chain Lightning", Level: 6, Casting: CastingAction, RangeFeet: ChainFirstRangeFeet, Somatic: true, MaterialText: "three silver pins", MaxTargets: 4},
+	{ID: CircleOfDeathSpell, Label: "Circle of Death", Level: 6, Casting: CastingAction, RangeFeet: 150, Somatic: true, MaterialText: "powder of crushed black pearl worth 500+ GP", Costly: true},
 }
 
 // lesserRestorationConditions are the conditions Lesser Restoration ends.
@@ -135,6 +146,12 @@ type AreaSpell struct {
 	Ignites bool
 	// UpTo marks an area no larger than SizeFeet: the ruling states its size.
 	UpTo bool
+	// SlotDice is how many dice of the first damage each slot level above the
+	// spell's adds; 0 means one.
+	SlotDice int
+	// Condition is the condition a failed save gives until the end of the
+	// caster's next turn, and Source its trusted source.
+	Condition, Source string
 }
 
 var areaSpells = map[string]AreaSpell{
@@ -143,6 +160,8 @@ var areaSpells = map[string]AreaSpell{
 	AcidSplashSpell:    {Shape: "sphere", SizeFeet: 5, Ability: "dexterity", Damage: []DamageDice{{"acid", 1, 6}}},
 	BurningHandsSpell:  {Shape: "cone", SizeFeet: 15, FromCaster: true, Ability: "dexterity", Damage: []DamageDice{{"fire", 3, 6}}, HalfOnSave: true, Ignites: true},
 	FireballSpell:      {Shape: "sphere", SizeFeet: 20, Ability: "dexterity", Damage: []DamageDice{{"fire", 8, 6}}, HalfOnSave: true, Ignites: true},
+	CircleOfDeathSpell: {Shape: "sphere", SizeFeet: 60, Ability: "constitution", Damage: []DamageDice{{"necrotic", 8, 8}}, HalfOnSave: true, SlotDice: 2},
+	ColorSpraySpell:    {Shape: "cone", SizeFeet: 15, FromCaster: true, Ability: "constitution", Condition: ConditionBlinded, Source: ColorSpraySource},
 	ConeOfColdSpell:    {Shape: "cone", SizeFeet: 60, FromCaster: true, Ability: "constitution", Damage: []DamageDice{{"cold", 8, 8}}, HalfOnSave: true},
 	LightningBoltSpell: {Shape: "line", SizeFeet: 100, FromCaster: true, Ability: "dexterity", Damage: []DamageDice{{"lightning", 8, 6}}, HalfOnSave: true},
 	IceStormSpell:      {Shape: "cylinder", SizeFeet: 20, Ability: "dexterity", Damage: []DamageDice{{"bludgeoning", 2, 10}, {"cold", 4, 6}}, HalfOnSave: true},
@@ -251,7 +270,7 @@ func RollAreaDamage(spell CohortSpell, level, slot int, dice Dice) ([]DamageRoll
 		if spell.Level == 0 {
 			count *= CantripTier(level)
 		} else if i == 0 {
-			count += slot - spell.Level
+			count += (slot - spell.Level) * max(1, area.SlotDice)
 		}
 		rolls, total, err := RollCohortDice(count, d.Sides, dice)
 		if err != nil {
@@ -294,6 +313,8 @@ type AreaSave struct {
 	DC, Modifier          int
 	Bless                 string
 	AutoFail, AutoSucceed bool
+	// Advantage rolls the d20 twice and keeps the higher.
+	Advantage bool
 }
 
 // Resolve rolls the save.
@@ -301,7 +322,11 @@ func (s AreaSave) Resolve(dice Dice) (bool, error) {
 	if s.AutoSucceed || s.AutoFail {
 		return s.AutoSucceed, nil
 	}
-	rolls, _, err := RollCohortDice(1, 20, dice)
+	count := 1
+	if s.Advantage {
+		count = 2
+	}
+	rolls, _, err := RollCohortDice(count, 20, dice)
 	if err != nil {
 		return false, err
 	}
@@ -309,7 +334,7 @@ func (s AreaSave) Resolve(dice Dice) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return rolls[0]+s.Modifier+bless.Bonus() >= s.DC, nil
+	return slices.Max(rolls)+s.Modifier+bless.Bonus() >= s.DC, nil
 }
 
 // AttackSpell is one spell attack's damage: a cantrip rolls one die for each
@@ -329,6 +354,10 @@ var attackSpells = map[string]AttackSpell{
 	RayOfSicknessSpell: {Sides: 8, Type: "poison", Ranged: true, Dice: 2},
 	PoisonSpraySpell:   {Sides: 12, Type: "poison", Ranged: true},
 	ProduceFlameSpell:  {Sides: 8, Type: "fire", Ranged: true},
+	ChillTouchSpell:    {Sides: 10, Type: "necrotic", Ranged: false},
+	AcidArrowSpell:     {Sides: 4, Type: "acid", Ranged: true, Dice: 4},
+	// Chromatic Orb's damage type is the caster's choice (ChromaticOrbTypes).
+	ChromaticOrbSpell: {Sides: 8, Ranged: true, Dice: 3},
 }
 
 // AttackSpellByID returns an attack cantrip's contract.
@@ -347,7 +376,21 @@ func ResolveSpellAttack(sheet *CharacterSheet, spell CohortSpell, level, armorCl
 // cantrip). A leveled spell rolls its dice plus one for each slot level above
 // its own.
 func ResolveSlotSpellAttack(sheet *CharacterSheet, spell CohortSpell, level, slot, armorClass int, facts IncomingAttack, dice Dice) (*AttackReceipt, error) {
+	return ResolveChoiceSpellAttack(sheet, spell, level, slot, "", armorClass, facts, dice)
+}
+
+// ResolveChoiceSpellAttack is ResolveSlotSpellAttack for a spell whose damage
+// type is the caster's choice (Chromatic Orb); other spells pass "".
+func ResolveChoiceSpellAttack(sheet *CharacterSheet, spell CohortSpell, level, slot int, damageType string, armorClass int, facts IncomingAttack, dice Dice) (*AttackReceipt, error) {
 	cantrip, ok := AttackSpellByID(spell.ID)
+	if spell.ID == ChromaticOrbSpell {
+		if !slices.Contains(ChromaticOrbTypes, damageType) {
+			return nil, fmt.Errorf("unsupported spell attack")
+		}
+		cantrip.Type = damageType
+	} else if damageType != "" {
+		return nil, fmt.Errorf("unsupported spell attack")
+	}
 	if !ok || !IsSpellCohortFixture(sheet) || sheet.Spellcasting == nil || armorClass < 1 || dice == nil || (spell.Level == 0) != (slot == 0) || (slot != 0 && (slot < spell.Level || slot > 9)) {
 		return nil, fmt.Errorf("unsupported spell attack")
 	}
@@ -359,7 +402,13 @@ func ResolveSlotSpellAttack(sheet *CharacterSheet, spell CohortSpell, level, slo
 	attack.Kind = SpellCast
 	attack.SourceIDs = targetSources(attack, prefix+"spells/"+spell.ID)
 	if attack.Outcome == "miss" {
-		return attack, nil
+		if spell.ID != AcidArrowSpell {
+			return attack, nil
+		}
+		// The arrow splashes: half of the initial damage, never doubled.
+		attack.DamageDice, attack.Damage, err = RollCohortDice(cantrip.Dice+slot-spell.Level, cantrip.Sides, dice)
+		attack.Damage /= 2
+		return attack, err
 	}
 	count := CantripTier(level)
 	if spell.Level > 0 {
@@ -422,6 +471,14 @@ func circleChoices(id string) []SpellChoice {
 			out = append(out, SpellChoice{ID: condition, Label: damageLabel(condition)})
 		}
 		return out
+	case ChromaticOrbSpell:
+		var out []SpellChoice
+		for _, damageType := range ChromaticOrbTypes {
+			out = append(out, SpellChoice{ID: damageType, Label: damageLabel(damageType)})
+		}
+		return out
+	case BlindnessDeafnessSpell:
+		return []SpellChoice{{ID: ConditionBlinded, Label: "The Blinded condition"}, {ID: ConditionDeafened, Label: "The Deafened condition"}}
 	}
 	return nil
 }
