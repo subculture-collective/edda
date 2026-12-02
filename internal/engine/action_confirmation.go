@@ -688,6 +688,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		tool = "srd_attack"
 		label = strings.TrimSuffix(attack.Weapon, " (one hand)")
 		narrative = text + " One fixture Attack action recorded."
+		if kind := game.SpendKind(request.Intent); kind == combat.EncounterLightAttack || kind == combat.EncounterNickAttack {
+			narrative = text
+		}
 		if request.Intent.Kind == combat.EncounterReact {
 			narrative = "Opportunity attack. " + text + " One reaction spent; it recovers at the start of your next turn."
 			if err := emanation.finishWithdrawal(ctx, encounter); err != nil {

@@ -119,6 +119,13 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 			}
 		}
 	}
+	liveID := ""
+	if live {
+		liveID = concentration.ID
+	}
+	for _, t := range encounter.EndConcentrationEffects(liveID) {
+		r.areaNotes = append(r.areaNotes, fmt.Sprintf("Shining Smite ends on %s: its concentration ended.", actorName(encounter, t.TargetID)))
+	}
 	if h := encounter.Hail; h != nil && fixture != nil {
 		if ruling, ok := ruleFor(caster, srd521.IceStormSpell, 4); ok {
 			h.Members = ruledMembers(encounter, ruling)
@@ -369,6 +376,9 @@ func (r *emanationRun) areaTurnEnd(ctx context.Context, encounter *combat.Encoun
 			return err
 		}
 	}
+	if err := r.turnEffects(ctx, encounter, combat.TurnEnd); err != nil {
+		return err
+	}
 	if activeEncounter(encounter) {
 		for _, i := range encounter.EndTimed() {
 			r.areaNotes = append(r.areaNotes, fmt.Sprintf("The %s condition from %s ends.", i.Condition, srd521.ConcentrationLabel(i.Source[strings.LastIndex(i.Source, "/")+1:])))
@@ -479,6 +489,14 @@ func (r *emanationRun) areaTurnStart(ctx context.Context, encounter *combat.Enco
 			label = s.Label
 		}
 		r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s ends on %s: its time has run out.", label, actorName(encounter, a.TargetID)))
+	}
+	for _, t := range encounter.ExpireTurnEffects() {
+		if s, ok := srd521.CohortSpellByID(t.Spell); ok && t.Kind == combat.TurnEffectSearing {
+			r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s ends on %s.", s.Label, actorName(encounter, t.TargetID)))
+		}
+	}
+	if err := r.turnEffects(ctx, encounter, combat.TurnStart); err != nil || !activeEncounter(encounter) {
+		return err
 	}
 	if encounter.Collapsed() {
 		now, err := r.now(ctx, encounter)

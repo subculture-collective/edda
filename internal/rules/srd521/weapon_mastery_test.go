@@ -38,15 +38,14 @@ func TestWeaponMasteryRequiresWeaponFeatureAndChoice(t *testing.T) {
 	if got, err := WeaponMastery(sheet, fighter, "longsword"); err != nil || got != MasterySap {
 		t.Fatalf("longsword mastery=%q err=%v", got, err)
 	}
-	// Every chosen weapon's own property; an unchosen weapon or a property
-	// Edda does not play (Nick) gives none.
+	// Every chosen weapon's own property; an unchosen weapon gives none.
 	for weapon, want := range map[string]string{"greatsword": MasteryGraze, "javelin": MasterySlow, "warhammer": "", "greataxe": "", "scimitar": ""} {
 		if got, err := WeaponMastery(sheet, fighter, weapon); err != nil || got != want {
 			t.Fatalf("%s mastery=%q err=%v", weapon, got, err)
 		}
 	}
 	cleaver := withMastery(t, "testdata/fighter1.json", map[string]any{"weapon_mastery": []string{"Greataxe", "Scimitar", "Warhammer"}})
-	for weapon, want := range map[string]string{"greataxe": MasteryCleave, "scimitar": "", "warhammer": MasteryPush} {
+	for weapon, want := range map[string]string{"greataxe": MasteryCleave, "scimitar": MasteryNick, "warhammer": MasteryPush} {
 		if got, err := WeaponMastery(sheet, cleaver, weapon); err != nil || got != want {
 			t.Fatalf("%s mastery=%q err=%v", weapon, got, err)
 		}

@@ -602,10 +602,13 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		if sees {
 			plan.Targets, err = readCohortPlants(ctx, database, campaign, pc, rangeFeet, lock)
 		}
-	case srd521.IsHoldSpell(spell.ID) || isAffliction(spell.ID):
+	case srd521.IsHoldSpell(spell.ID) || isAffliction(spell.ID) || spell.ID == srd521.CommandSpell:
 		plan.MaxTargets = srd521.HoldTargets(spell.ID, slot)
-		if isAffliction(spell.ID) {
+		switch {
+		case isAffliction(spell.ID):
 			plan.MaxTargets = srd521.AfflictionTargets(spell.ID, slot)
+		case spell.ID == srd521.CommandSpell:
+			plan.MaxTargets = srd521.CommandTargets(slot)
 		}
 		var encounter *combat.Encounter
 		if encounter, err = ReadEncounter(ctx, database, campaign.ID); err != nil {
@@ -812,7 +815,7 @@ func circleExcluded(plan *CohortPlan, encounter *combat.Encounter, pc domain.Pla
 		return t.ID != pc.ID
 	case spell.ID == srd521.LesserRestoration:
 		return t.Holder != pc.ID
-	case attacks || srd521.CreatureSave(spell.ID) || srd521.IsHoldSpell(spell.ID) || spell.ID == srd521.MagicMissileSpell || spell.ID == srd521.AnimalFriendshipSpell || spell.ID == srd521.ChainLightningSpell || isAffliction(spell.ID):
+	case attacks || srd521.CreatureSave(spell.ID) || srd521.IsHoldSpell(spell.ID) || spell.ID == srd521.MagicMissileSpell || spell.ID == srd521.AnimalFriendshipSpell || spell.ID == srd521.ChainLightningSpell || isAffliction(spell.ID) || spell.ID == srd521.CommandSpell:
 		if t.Kind != "creature" {
 			return false
 		}

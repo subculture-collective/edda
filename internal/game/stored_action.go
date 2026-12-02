@@ -254,6 +254,17 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	preview.Reason = ""
 	preview.Options = []string{weaponOption(sheet, weapon)}
 	preview.Costs = []ActionCost{{ResourceID: "attack-action", Amount: 1}}
+	switch {
+	case options.Nick:
+		preview.Costs = nil
+		preview.Options = append(preview.Options, "Nick: the Light property's extra attack, made as part of the Attack action you took this turn, without the Bonus Action. It needs a different Light weapon from the one that attack used, once per turn, and its damage adds no positive ability modifier.")
+	case options.Light:
+		preview.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
+		preview.Options = append(preview.Options, "Light: one extra attack with your Bonus Action, after attacking with a different Light weapon as part of the Attack action this turn, once per turn. Its damage adds no positive ability modifier.")
+	}
+	if options.Light || options.Nick {
+		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/weapons/properties/light")
+	}
 	preview.CostStatus = "fixture-only"
 	preview.SourceIDs = []string{"srd-5.2.1:content/d20-tests/attack-rolls", weapon.SourceID, "srd-5.2.1:content/damage/critical-hits"}
 	if heavy := srd521.HeavyDisadvantage(sheet, weapon); heavy != "" {

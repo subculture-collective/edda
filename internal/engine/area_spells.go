@@ -283,6 +283,8 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 		return confirmSpellAttacks(ctx, tx, campaignID, pc, sheet, plan, targets, encounter, request, r, dice)
 	case spell.ID == srd521.ChainLightningSpell:
 		return confirmChainLightning(ctx, tx, campaignID, pc, targets, encounter, request, r, dc, dice)
+	case spell.ID == srd521.CommandSpell:
+		return confirmCommand(ctx, tx, campaignID, pc, plan.Choice, targets, encounter, request, r, dc, dice)
 	case isAfflictionSpell(spell.ID):
 		return confirmAffliction(ctx, tx, campaignID, pc, plan, targets, encounter, request, r, dc, dice)
 	case spell.ID == srd521.SleepSpell:
@@ -877,6 +879,7 @@ func endConcentrationEffects(e *combat.Encounter) {
 	e.EndHolds()
 	e.EndConcentrationAfflictions("")
 	endZone(e)
+	e.EndConcentrationEffects("")
 }
 
 // confirmHoldPerson rolls each chosen Humanoid's Wisdom save. A creature that

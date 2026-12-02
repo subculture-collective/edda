@@ -722,6 +722,23 @@ it('hides the Rogue entries from a character without them', () => {
   expect(values).not.toContain('save-damage-resolve:stroke-of-luck');
 });
 
+// A Light weapon offers the Light property's extra attack, and with Weapon
+// Mastery a Nick weapon offers Nick; another weapon offers neither.
+it('offers the Light extra attack on Light weapons only', async () => {
+  const fighter = { ...sheet, capabilities: [{ id: 'weapon-mastery', label: 'Weapon Mastery', source_id: 's', playable: false }] } as unknown as CharacterSheetProjection;
+  vi.mocked(getCampaignCharacterInventory).mockResolvedValueOnce([
+    { id: 'dagger', campaign_id: 'c', name: 'Dagger', description: '', rarity: 'common', item_type: 'weapon', properties: { srd521_id: 'dagger' }, equipped: true, quantity: 1 },
+    { id: 'shortsword', campaign_id: 'c', name: 'Shortsword', description: '', rarity: 'common', item_type: 'weapon', properties: { srd521_id: 'shortsword' }, equipped: true, quantity: 1 },
+    { id: 'mace', campaign_id: 'c', name: 'Mace', description: '', rarity: 'common', item_type: 'weapon', properties: { srd521_id: 'mace' }, equipped: true, quantity: 1 },
+  ]);
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="c" actorId="hero" sheet={fighter} /></QueryClientProvider>);
+  await screen.findByRole('option', { name: 'Dagger' });
+  const values = Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value);
+  expect(values).toEqual(expect.arrayContaining(['martial-attack:dagger+light', 'martial-attack:dagger+nick', 'martial-attack:shortsword+light']));
+  expect(values).not.toContain('martial-attack:shortsword+nick');
+  expect(values.some(value => value.startsWith('martial-attack:mace+light') || value.startsWith('martial-attack:mace+nick'))).toBe(false);
+});
+
 // Any equipped SRD weapon is offered, with the choices the sheet's features add.
 it('offers every equipped weapon with Divine Strike and Cunning Strike choices', async () => {
   const cleric = {

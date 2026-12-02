@@ -10,8 +10,9 @@ import (
 // Weapon mastery (SRD 5.2.1 p. 90, Mastery Properties; adapted, see
 // Attribution). An attacker uses a weapon's mastery property only when the
 // weapon has it and the attacker's build recorded that weapon as a Weapon
-// Mastery choice. Cleave, Sap, Graze, Push, Slow, Topple and Vex are played.
-// Nick needs a second Light weapon attack, which Edda does not play yet.
+// Mastery choice. Cleave, Nick, Sap, Graze, Push, Slow, Topple and Vex are
+// played. Nick changes only how the Light property's extra attack is paid
+// (light_attack.go), so it has no effect on a hit.
 const (
 	MasteryCleave = "cleave"
 	MasterySap    = "sap"
@@ -20,6 +21,7 @@ const (
 	MasterySlow   = "slow"
 	MasteryTopple = "topple"
 	MasteryVex    = "vex"
+	MasteryNick   = "nick"
 
 	// SapSource is the Sap mastery property.
 	SapSource = prefix + "weapons/mastery-properties/sap"
@@ -42,7 +44,7 @@ const (
 func MasterySource(property string) string { return prefix + "weapons/mastery-properties/" + property }
 
 // playedMasteries are the mastery properties an attack applies.
-var playedMasteries = map[string]bool{MasteryCleave: true, MasterySap: true, MasteryGraze: true, MasteryPush: true, MasterySlow: true, MasteryTopple: true, MasteryVex: true}
+var playedMasteries = map[string]bool{MasteryCleave: true, MasterySap: true, MasteryGraze: true, MasteryPush: true, MasterySlow: true, MasteryTopple: true, MasteryVex: true, MasteryNick: true}
 
 // MasteryReceipt records what a weapon's mastery property did on one attack.
 type MasteryReceipt struct {
@@ -116,6 +118,7 @@ func MasteryPreview(property string) string {
 		MasteryPush:   "Weapon Mastery (Push): in an encounter, a hit pushes a Large or smaller target 10 feet straight away from you.",
 		MasterySlow:   "Weapon Mastery (Slow): in an encounter, a hit that deals damage takes 10 feet of the target's Speed until the start of your next turn.",
 		MasteryTopple: "Weapon Mastery (Topple): in an encounter, a hit forces a Constitution saving throw (DC 8 + the attack's ability modifier + your Proficiency Bonus); on a failure the target has the Prone condition.",
+		MasteryNick:   "Weapon Mastery (Nick): the Light property's extra attack with this weapon can be made as part of the Attack action instead of with the Bonus Action, once per turn.",
 		MasteryVex:    "Weapon Mastery (Vex): in an encounter, a hit that deals damage gives your next attack roll against that creature Advantage before the end of your next turn.",
 	}[property]
 }

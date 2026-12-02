@@ -104,6 +104,9 @@ var circleSpells = []CohortSpell{
 	{ID: WindWallSpell, Label: "Wind Wall", Level: 3, Casting: CastingAction, Concentration: 60, RangeFeet: 120, Somatic: true, MaterialText: "a fan and a feather"},
 	{ID: ConeOfColdSpell, Label: "Cone of Cold", Level: 5, Casting: CastingAction, Somatic: true, MaterialText: "a small crystal or glass cone"},
 	{ID: InsectPlagueSpell, Label: "Insect Plague", Level: 5, Casting: CastingAction, Concentration: 600, RangeFeet: 300, Somatic: true, MaterialText: "a locust"},
+	// Command, a Cleric and Paladin spell, is cast like Hold Person
+	// (paladin_spells.go).
+	{ID: CommandSpell, Label: "Command", Level: 1, Casting: CastingAction, RangeFeet: CommandRangeFeet},
 
 	// The first wave of Sorcerer and Wizard spells (arcane_spells.go).
 	{ID: AcidArrowSpell, Label: "Acid Arrow", Level: 2, Casting: CastingAction, RangeFeet: 90, Somatic: true, MaterialText: "powdered rhubarb leaf"},
@@ -554,6 +557,8 @@ func circleChoices(id string) []SpellChoice {
 			out = append(out, SpellChoice{ID: damageType, Label: damageLabel(damageType)})
 		}
 		return out
+	case CommandSpell:
+		return commandChoices
 	case BlindnessDeafnessSpell:
 		return []SpellChoice{{ID: ConditionBlinded, Label: "The Blinded condition"}, {ID: ConditionDeafened, Label: "The Deafened condition"}}
 	}

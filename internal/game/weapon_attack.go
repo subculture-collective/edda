@@ -33,6 +33,8 @@ func weaponOptionsReason(sheet *srd521.CharacterSheet, w srd521.Weapon, mastery 
 		return "This weapon has no mastery property of yours to decline."
 	case o.Cleave != "" && (mastery != srd521.MasteryCleave || o.NoMastery):
 		return "Cleave needs a weapon with the Cleave property that you chose for Weapon Mastery."
+	case srd521.LightAttackReason(w, mastery, o) != "":
+		return srd521.LightAttackReason(w, mastery, o)
 	case o.Divine != "" && !srd521.HasFeature(sheet, srd521.FeatureDivineStrike):
 		return "Divine Strike needs the isolated Cleric of level 7 or higher that chose it for Blessed Strikes."
 	case o.Cunning != "":

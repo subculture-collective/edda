@@ -61,6 +61,12 @@ const (
 	// EncounterSteadyAim is the isolated Rogue's Steady Aim, a Bonus Action
 	// taken before any movement this turn.
 	EncounterSteadyAim = "combat-steady-aim"
+	// EncounterLightAttack and EncounterNickAttack are what the Light
+	// property's extra attack spends: the Bonus Action, or with Nick nothing,
+	// as part of the Attack action. They are the cost of a weapon attack entry
+	// with "+light" or "+nick", never an intent's kind.
+	EncounterLightAttack = "light-extra-attack"
+	EncounterNickAttack  = "nick-extra-attack"
 )
 
 // StunAdvantage is the label of the Advantage a successful Stunning Strike
@@ -200,6 +206,13 @@ type TurnBudget struct {
 	DivineStrikeUsed bool `json:"divine_strike_used,omitempty"`
 	// CleaveUsed says the Cleave mastery made its extra attack this turn.
 	CleaveUsed bool `json:"cleave_used,omitempty"`
+	// LightWeapon is the item ID of the Light weapon the Attack action last
+	// attacked with this turn; LightUsed says the Light property's extra
+	// attack was made.
+	LightWeapon string `json:"light_weapon,omitempty"`
+	LightUsed   bool   `json:"light_used,omitempty"`
+	// Commanded is the Command the active creature follows this turn.
+	Commanded string `json:"commanded,omitempty"`
 	// StunUsed says the Monk already used Stunning Strike this turn.
 	StunUsed bool `json:"stun_used,omitempty"`
 	// SneakAttackUsed says the Rogue's Sneak Attack dealt damage this turn,
@@ -249,6 +262,9 @@ type Encounter struct {
 	Timed []TimedCondition `json:"timed,omitempty"`
 	// Afflictions are the fixed-span, non-Concentration conditions spells gave.
 	Afflictions []Affliction `json:"afflictions,omitempty"`
+	// TurnEffects are the effects that act when a creature's turn starts or
+	// ends (turn_effects.go).
+	TurnEffects []TurnEffect `json:"turn_effects,omitempty"`
 	// Focus is the foe whose facts are Space, Bandit, Beast and NPCTactic;
 	// Target is the foe the player last aimed at. Both stay empty with one
 	// foe (foes.go).
@@ -353,6 +369,19 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 			return fmt.Errorf("bonus action already spent")
 		}
 		e.Budget.BonusAction = false
+	case EncounterLightAttack, EncounterNickAttack:
+		switch {
+		case e.Budget.LightWeapon == "":
+			return fmt.Errorf("The Light property's extra attack follows an attack with a Light weapon you made as part of the Attack action this turn.")
+		case e.Budget.LightUsed:
+			return fmt.Errorf("You already made the Light property's extra attack this turn.")
+		case kind == EncounterLightAttack && !e.Budget.BonusAction:
+			return fmt.Errorf("bonus action already spent")
+		}
+		e.Budget.LightUsed = true
+		if kind == EncounterLightAttack {
+			e.Budget.BonusAction = false
+		}
 	case EncounterSteadyAim:
 		switch {
 		case !e.Budget.BonusAction:
@@ -756,6 +785,10 @@ func (e *Encounter) PlayerAttack() (srd521.IncomingAttack, []string, error) {
 		facts.Advantage = append(facts.Advantage, reason)
 		facts.SourceIDs = append(facts.SourceIDs, srd521.MasterySource(srd521.MasteryVex))
 	}
+	if e.Shining(e.npc().ID) {
+		facts.Advantage = append(facts.Advantage, ShiningAdvantage)
+		facts.SourceIDs = append(facts.SourceIDs, srd521.SourceID(srd521.ShiningSmiteSpell))
+	}
 	if e.StudiedTarget() {
 		facts.Advantage = append(facts.Advantage, srd521.StudiedAdvantage)
 		facts.SourceIDs = append(facts.SourceIDs, srd521.StudiedSource)
@@ -782,7 +815,7 @@ func (e *Encounter) NPCCharmed() bool {
 // obscurement of the live zone it stands in. No supported record grants a sense
 // that sees Invisible creatures or through a Heavily Obscured area.
 func (e *Encounter) combatant(a EncounterActor) srd521.Combatant {
-	return srd521.Combatant{ID: a.ID.String(), Conditions: a.effectiveConditions(), Obscurement: e.Obscurement(a.ID)}
+	return srd521.Combatant{ID: a.ID.String(), Conditions: e.shiningView(a.ID, a.effectiveConditions()), Obscurement: e.Obscurement(a.ID)}
 }
 
 // effectiveConditions is the actor's conditions as its rules read them: an

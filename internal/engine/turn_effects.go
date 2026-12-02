@@ -1,0 +1,218 @@
+package engine
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+// turnEffects resolves the effects on the active creature that act at this
+// moment of its turn (combat.TurnEffect), the player's, a foe's or an ally's.
+func (r *emanationRun) turnEffects(ctx context.Context, encounter *combat.Encounter, at string) error {
+	for _, t := range encounter.TurnEffectsDue(at) {
+		if !activeEncounter(encounter) {
+			return nil
+		}
+		switch t.Kind {
+		case combat.TurnEffectSearing:
+			if err := r.searingBurn(ctx, encounter, t); err != nil {
+				return err
+			}
+		case combat.TurnEffectCommand:
+			// The word is followed during the turn itself (commandedTurn).
+			encounter.EndTurnEffect(t.ID, t.TargetID)
+			encounter.Budget.Commanded = t.Choice
+			r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s follows your Command (%s) on this turn.", actorName(encounter, t.TargetID), t.Choice))
+		default:
+			return ErrActionRefresh
+		}
+	}
+	return nil
+}
+
+// searingBurn is Searing Smite at the start of the target's turn: the Fire
+// damage first, then the Constitution save that ends the spell on a success.
+func (r *emanationRun) searingBurn(ctx context.Context, encounter *combat.Encounter, t combat.TurnEffect) error {
+	rolls, total, err := srd521.RollCohortDice(t.Dice, t.Sides, r.dice)
+	if err != nil {
+		return err
+	}
+	hp, taken, resisted, err := damageCreature(ctx, r.tx, r.campaignID, t.TargetID, srd521.DamagePart{Type: t.DamageType, Amount: total}, encounter)
+	if err != nil {
+		return err
+	}
+	encounter.SetHP(t.TargetID, hp)
+	name := actorName(encounter, t.TargetID)
+	receipt := &srd521.AreaSaveReceipt{RulesVersion: "srd-5.2.1", CastID: t.ID, Spell: t.Spell, CreatureID: t.TargetID.String(), Creature: name, Trigger: srd521.ZoneTurnStart, Dice: rolls, Damage: taken, SourceIDs: []string{srd521.SourceID(t.Spell)}}
+	burn := fmt.Sprintf("Searing Smite burns %s for %d fire damage (%s)%s", name, taken, joinFaces(rolls), srd521.ResistanceNote(resisted))
+	if hp <= 0 || !activeEncounter(encounter) {
+		encounter.EndTurnEffect(t.ID, t.TargetID)
+		receipt.Reason = burn + "; it falls, and the spell ends."
+		r.areaSaves = append(r.areaSaves, receipt)
+		return nil
+	}
+	caster, err := r.readAreaCaster(ctx, encounter)
+	if err != nil {
+		return err
+	}
+	saver, err := saverFor(ctx, r.tx, r.campaignID, t.CasterID, caster.Location, t.TargetID, t.Ability, "none", t.DC, encounter)
+	if err != nil {
+		return err
+	}
+	if receipt.Success, err = saver.Save.Resolve(r.dice); err != nil {
+		return err
+	}
+	if receipt.Success {
+		encounter.EndTurnEffect(t.ID, t.TargetID)
+		receipt.Reason = burn + ", then it succeeds on the Constitution save: Searing Smite ends."
+	} else {
+		receipt.Reason = burn + ", then it fails the Constitution save and keeps burning."
+	}
+	r.areaSaves = append(r.areaSaves, receipt)
+	return nil
+}
+
+// commandedTurn plays the word an NPC that failed Command's save follows on
+// this turn. It reports whether the word ended the turn: an Approach that does
+// not bring it within 5 feet of the caster leaves the rest of its turn.
+func commandedTurn(ctx context.Context, encounter *combat.Encounter, emanation *emanationRun, command string) (bool, error) {
+	npc := encounter.Active()
+	switch command {
+	case srd521.CommandGrovel:
+		npc.Prone = true
+	case srd521.CommandFlee:
+		// It moves as far away as its movement and the declared path allow.
+		emanation.noteSpeed(encounter)
+		for encounter.Status == "active" && encounter.Spend(npc.ID, combat.EncounterRetreat) == nil {
+			if err := emanation.stepped(ctx, encounter, srd521.TriggerCreatureEnters); err != nil {
+				return true, err
+			}
+		}
+	case srd521.CommandApproach:
+		if encounter.Space == nil || encounter.Space.Validate() != nil {
+			return true, ErrActionRefresh
+		}
+		emanation.noteSpeed(encounter)
+		var stepErr error
+		encounter.OnApproachStep(func() error {
+			stepErr = emanation.stepped(ctx, encounter, srd521.TriggerCreatureEnters)
+			return stepErr
+		})
+		_, within, err := encounter.Approach(5)
+		encounter.OnApproachStep(nil)
+		if err != nil {
+			return true, cmp.Or(stepErr, ErrActionRefresh)
+		}
+		return within || encounter.Status != "active", nil
+	}
+	return true, nil
+}
+
+// confirmSearingSmite deals the smite's first Fire damage to the creature the
+// player's open window names, closes the window, and leaves the burn on the
+// creature's later turns, bound to this cast, slot and save DC.
+func confirmSearingSmite(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, target game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
+	if !activeEncounter(encounter) {
+		return ErrActionRefresh
+	}
+	window := encounter.SmiteWindowOpen()
+	if window == nil || window.TargetID != target.ID || !srd521.SmiteTriggerKind(window.Kind) {
+		return ErrActionRefresh
+	}
+	// Each later turn reads the creature's ruled Constitution save.
+	facts, err := game.ReadCreatureFacts(ctx, tx, campaignID, target.ID, pc.ID, pc.CurrentLocationID, true)
+	if err != nil {
+		return err
+	}
+	if facts == nil || facts.Defense == nil {
+		return ErrActionRefresh
+	}
+	rolls, total, err := srd521.RollSearingSmite(r.SlotLevel, dice)
+	if err != nil {
+		return ErrActionRefresh
+	}
+	r.Dice, r.Total = rolls, total
+	hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: "fire", Amount: total}, encounter)
+	if err != nil {
+		return err
+	}
+	encounter.SetHP(target.ID, hp)
+	encounter.CloseSmite()
+	outcome := fmt.Sprintf("takes %d fire damage (%dd6)", taken, len(rolls)) + srd521.ResistanceNote(resisted)
+	if hp > 0 && activeEncounter(encounter) {
+		encounter.AddTurnEffect(combat.TurnEffect{ID: request.ActionID.String(), Kind: combat.TurnEffectSearing, Spell: srd521.SearingSmiteSpell, CasterID: pc.ID, TargetID: target.ID, At: combat.TurnStart, Ability: "constitution", DC: dc, Dice: srd521.SearingSmiteDice(r.SlotLevel), Sides: srd521.SearingSmiteSides, DamageType: "fire"}, srd521.SearingSmiteSeconds/6)
+		outcome += fmt.Sprintf("; at the start of each of its turns for 1 minute it takes %dd6 fire damage, then makes a Constitution saving throw that ends the spell on a success", srd521.SearingSmiteDice(r.SlotLevel))
+	}
+	r.Results = append(r.Results, srd521.CohortResult{TargetID: target.ID.String(), Target: target.Name, Outcome: outcome})
+	return nil
+}
+
+// confirmCommand rolls each chosen creature's Wisdom save. One that fails
+// follows the chosen word on its next turn.
+func confirmCommand(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, choice string, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
+	line := srd521.CommandLine(choice)
+	if !activeEncounter(encounter) || line == "" || len(targets) > srd521.CommandTargets(r.SlotLevel) {
+		return ErrActionRefresh
+	}
+	for _, t := range targets {
+		a := encounterActor(encounter, t.ID)
+		if t.Kind != "creature" || a == nil || a.Player || a.Ally || t.Defense == nil {
+			return ErrActionRefresh
+		}
+		saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, t.ID, "wisdom", "none", dc, encounter)
+		if err != nil || saver.Defense == nil {
+			return cmpErr(err)
+		}
+		ok, err := saver.Save.Resolve(dice)
+		if err != nil {
+			return err
+		}
+		outcome := saveWord(ok, "wisdom") + ": no effect"
+		if !ok {
+			encounter.AddTurnEffect(combat.TurnEffect{ID: request.ActionID.String(), Kind: combat.TurnEffectCommand, Spell: srd521.CommandSpell, CasterID: pc.ID, TargetID: t.ID, At: combat.TurnStart, Choice: choice}, 1)
+			outcome = saveWord(false, "wisdom") + ": " + line
+		}
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
+	}
+	return nil
+}
+
+// confirmShiningSmite deals the smite's Radiant damage to the creature the
+// player's open window names and, while the caster's Concentration on this
+// cast lasts, gives attack rolls against it Advantage.
+func confirmShiningSmite(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, target game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
+	if !activeEncounter(encounter) {
+		return ErrActionRefresh
+	}
+	window := encounter.SmiteWindowOpen()
+	if window == nil || window.TargetID != target.ID || !srd521.SmiteTriggerKind(window.Kind) {
+		return ErrActionRefresh
+	}
+	rolls, total, err := srd521.RollShiningSmite(r.SlotLevel, dice)
+	if err != nil {
+		return ErrActionRefresh
+	}
+	r.Dice, r.Total = rolls, total
+	hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: "radiant", Amount: total}, encounter)
+	if err != nil {
+		return err
+	}
+	encounter.SetHP(target.ID, hp)
+	encounter.CloseSmite()
+	// A new Concentration ends the caster's earlier concentration effects.
+	endConcentrationEffects(encounter)
+	outcome := fmt.Sprintf("takes %d radiant damage (%dd6)", taken, len(rolls)) + srd521.ResistanceNote(resisted)
+	if hp > 0 && activeEncounter(encounter) {
+		encounter.AddTurnEffect(combat.TurnEffect{ID: request.ActionID.String(), Kind: combat.TurnEffectShining, Spell: srd521.ShiningSmiteSpell, CasterID: pc.ID, TargetID: target.ID, Concentration: true}, srd521.EncounterRoundsPerMinute)
+		outcome += "; while you concentrate, up to 1 minute, it sheds Bright Light in a 5-foot radius, attack rolls against it have Advantage, and it can't benefit from the Invisible condition"
+	}
+	r.Results = append(r.Results, srd521.CohortResult{TargetID: target.ID.String(), Target: target.Name, Outcome: outcome})
+	return nil
+}
