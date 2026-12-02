@@ -148,6 +148,11 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	if active {
 		encounter.SetHP(target.ID, hp)
 	}
+	// A Paladin that casts may smite right after a melee weapon hit on its own
+	// turn, as after an Unarmed Strike hit.
+	if own && strike == srd521.StrikeMeleeWeapon && srd521.SmiteHit(attack.Outcome) && srd521.HasFeature(sheet, srd521.FeaturePaladinSpellcasting) {
+		encounter.OpenSmite(target.ID, srd521.StrikeMeleeWeapon)
+	}
 	text := fmt.Sprintf("%s attack against %s: %s (total %d), %d %s damage.", weapon.Name, target.Name, attack.Outcome, attack.Total, attack.Damage, attack.DamageType) + markNote
 	if attack.RageDamage > 0 {
 		text += fmt.Sprintf(" It includes %d Rage Damage.", attack.RageDamage)

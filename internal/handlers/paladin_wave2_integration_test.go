@@ -334,3 +334,21 @@ func TestIntegrationAuraOfCourageRefusesNewFrightened(t *testing.T) {
 		t.Fatalf("level 9 was immune: %+v", r)
 	}
 }
+
+// #911: a melee weapon hit on the Paladin's own turn opens the same Divine
+// Smite window as an Unarmed Strike hit.
+func TestIntegrationDivineSmiteFollowsAMeleeWeaponHit(t *testing.T) {
+	f := newResourceTable(t, "paladin", 5, 16)
+	f.entitlePaladinCasting(srd521.DivineSmiteSpell)
+	f.wolfFoe()
+	longsword := f.equip("longsword", "Longsword")
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	f.refused(game.ActionIntent{Kind: srd521.SpellCast, EntryID: srd521.DivineSmiteSpell, SlotLevel: 1}, "needs a hit you made")
+	hit := receiptAs[srd521.AttackReceipt](t, f.act(srd521.MartialAttack, longsword.String(), f.target, 15, 4))
+	if hit.Outcome != "hit" || f.playerActor().Smite == nil || f.playerActor().Smite.Kind != srd521.StrikeMeleeWeapon || f.playerActor().Smite.TargetID != f.target {
+		t.Fatalf("hit %+v window %+v", hit, f.playerActor().Smite)
+	}
+	if p := f.cast(srd521.DivineSmiteSpell, 1); !p.Available {
+		t.Fatalf("smite after a weapon hit: %+v", p)
+	}
+}
