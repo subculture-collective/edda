@@ -625,9 +625,10 @@ export interface CreationChoiceReceipt {
   feat?: FeatSelection;
 }
 
-export interface FeatGrantStatus { grant: string; label: string; feat?: string; name?: string; category?: string; increases?: string; source_id: string; unavailable?: string }
+export interface FeatGrantStatus { grant: string; label: string; feat?: string; name?: string; category?: string; increases?: string; detail?: string; compose?: string[]; source_id: string; unavailable?: string }
 export interface FeatSelection {
   grant: string; grant_label: string; feat: string; category: string; increases?: Record<string, number>;
+  proficiencies?: string[]; magic_initiate?: { list: string; ability: string; cantrips: string[]; spell: string };
   scores_before?: Record<string, number>; scores_after?: Record<string, number>; max_hp_before: number; max_hp_after: number;
 }
 

@@ -256,7 +256,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		base.Kind = srd521.MartialAttack
 		if intent.Kind == combat.EncounterStart && (intent.EntryID == "" || intent.EntryID == srd521.PersistentRageEntry || intent.EntryID == srd521.UncannyMetabolismEntry) {
 			// A character with no supported attack starts without a weapon.
-			if sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil && (sheet.Spellcasting != nil || srd521.IsBarbarianFixture(sheet) || srd521.IsClassFeatureFixture(sheet)) {
+			if sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil && (sheet.Spellcasting != nil || srd521.IsBarbarianFixture(sheet) || srd521.IsClassFeatureFixture(sheet) || srd521.IsFeatSelectionFixture(sheet)) {
 				base = ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "wisdom"}
 			}
 		}

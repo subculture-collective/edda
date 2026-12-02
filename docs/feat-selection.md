@@ -1,4 +1,4 @@
-# Feat selection (#384, #389)
+# Feat selection and effects (#384, #389, #385, #386, #388, #391, #392, #394)
 
 An isolated, explicitly entitled test character selects SRD 5.2.1 feats for
 the grants its own class levels, background and species give (PDF pp. 83,
@@ -11,8 +11,11 @@ or catalogue path writes the fixture, and it grants no class eligibility.
 A build with `srd521.feat_selection` (profile `feat-selection-isolated-v1`,
 `isolated_entitlement: true`) is projected only as this fixture, at any level
 from 1 to 20. Like the [creation choice fixtures](creation-choices.md), it
-derives abilities, saves, skills, Hit Points, Initiative and Hit Dice, and no
-Armor Class, attack, spell, rest or advancement. `background` is one of
+derives abilities, saves, skills, Hit Points, Initiative, Hit Dice and Armor
+Class, and weapon attacks through the shared attack, but no spell, rest or
+advancement. Its entitlement may also carry `armor` (an SRD armor ID the class
+is trained in) and `shield`; a Shield alone adds 2, and armor the class can't
+wear does not project. `background` is one of
 `acolyte`, `criminal`, `sage` or `soldier`; `species` may be `human`.
 `testdata/feat_selection.json` is a level 4 Soldier Human Fighter.
 
@@ -49,12 +52,9 @@ earlier one first. A grant with no option shows why.
   Irresistible Offense (Strength or Dexterity) and Spell Recall
   (Intelligence, Wisdom or Charisma).
 
-Magic Initiate and Skilled are listed but not offered: each needs several
-linked choices (a spell list, ability and three spells; three skills or
-tools) that the menus can't make yet. An Acolyte's or Sage's background grant
-shows that reason. The legacy Alert in `internal/rules/feats.go` and the
-campaign feats in `internal/game/allocations.go` are separate and never stand
-for these SRD feats.
+The legacy Alert in `internal/rules/feats.go` and the campaign feats in
+`internal/game/allocations.go` are separate and never stand for these SRD
+feats.
 
 Every saved feat is replayed in order each time the sheet is projected. A
 saved feat that no longer validates, such as a forged grant, a second use of
@@ -76,25 +76,90 @@ increase changes every level's Hit Points by the new modifier, so the saved
 maximum rises once for each level; current HP does not change. A maximum that
 Aid or a reduction adjusts is refused.
 
-Only the increases have an effect. Alert, Savage Attacker, the Fighting Style
-feats, Grappler's other benefits and the Epic Boons' other benefits are
-recorded on the sheet as unplayable capabilities; their effects are their own
-items in tracker #2166.
+## Linked choices
+
+Skilled and Magic Initiate need several choices made together, so a menu of
+single options can't show them. Their entry carries the whole choice as its
+third part and the server checks every part:
+
+```text
+level-4/skilled/stealth+perception+thieves-tools
+background/magic-initiate/list=cleric+ability=wisdom+cantrips=guidance,sacred-flame+spell=bless
+```
+
+The preview and the confirmation both run the same checks, so a wrong entry
+is unavailable with the rule it broke, and nothing is saved by a preview. The
+open grant must be the first one: a later grant waits for it, as it does for
+listed options. The choice is saved with its grant and can't be changed.
+
+- **Skilled** takes exactly three different skills or tools. A skill or tool
+  the character already has (a saved skill, the class's tool training, the
+  background's tool, or one an earlier Skilled gave) is refused, so each
+  proficiency adds its bonus once. There is no Expertise. The skill list is
+  the eighteen SRD skills; the tool list is the 25 rows of the tools tables
+  (`gaming-set` and `musical-instrument` stand for the whole family).
+- **Magic Initiate** takes a list (`cleric`, `druid` or `wizard`), an ability
+  (Intelligence, Wisdom or Charisma), two different cantrips and one level 1
+  spell on that list. Each later selection needs a list not yet used. The
+  lists are `testdata/magic_initiate_lists.json`, taken from the pinned spell
+  records; a test compares them with those records and the printed Wizard list.
+
+The terminal's `/choose` takes the entry as typed, and the sheet prints the
+entry shapes of an open grant. The web sheet shows the same shapes but has no
+form for them yet, so a web player can't make these two choices.
+
+## Effects
+
+A saved feat is replayed on every projection and changes the sheet only through
+the shared systems; its effect is never saved on its own, so a reload or retry
+can't stack it.
+
+| Feat | Effect |
+| --- | --- |
+| Ability Score Improvement, Grappler, Epic Boons | The ability score increases above. |
+| Alert | Initiative Proficiency: the Proficiency Bonus is added to Initiative, so every Initiative roll at encounter start includes it. |
+| Skilled | The three proficiencies are added to the sheet's skills (and to Passive Perception for Perception). Tools are listed with the feat. |
+| Magic Initiate | The list, ability and always-prepared spells are recorded and shown with the feat. |
+| Archery | +2 to attack rolls with Ranged weapons, in the shared weapon attack's modifier. Melee weapons get nothing. |
+| Defense | +1 Armor Class while armor is worn; a Shield alone or no armor gets nothing. |
+| Two-Weapon Fighting | The Light property's extra attack adds the ability modifier to its damage. Without the feat it adds only a negative one. |
+
+The fixture can now start an encounter and attack with a weapon, so these
+effects play in the ordinary encounter.
+
+## Not yet played
+
+These benefits are recorded on the sheet and nothing more:
+
+- Alert's Initiative Swap needs a choice between the roll and the first
+  turn; the encounter has no such window yet.
+- Magic Initiate's free cast, its slot casting, its Long Rest recovery and the
+  replacement of one spell at a new level.
+- Savage Attacker, Great Weapon Fighting (which depends on it), Grappler's
+  benefits and every Epic Boon's other benefits.
 
 ## Clients
 
-The web sheet has a Feats section listing each grant with its saved feat,
-`open`, or the reason it is unavailable, and the action menu groups the open
-options under "Feats (each grant taken once)". The terminal sheet shows the
-same list; `/choices`, `/choose <entry>`, `/confirm-choice` and
-`/cancel-choice` select one.
+The web sheet has a Feats section listing each grant with its saved feat and
+choice, `open`, or the reason it is unavailable, and the action menu groups the
+open options under "Feats (each grant taken once)". The terminal sheet shows the
+same list and the entry shapes of linked choices; `/choices`, `/choose <entry>`,
+`/confirm-choice` and `/cancel-choice` select one.
 
 ## Tests
 
 Rules tests compare the seventeen feats with the four catalogues and cover
 grant order, categories, prerequisites, repeats, every increase cap
 (18 to 20, 19/19 to 20/20, a boon 29 to 30; 20 to 21 and 30 to 31 refused) and
-the Constitution Hit Point change. Isolated PostgreSQL tests cover rollback at
+the Constitution Hit Point change. They also cover each linked choice and its
+refusals (too few, too many, unknown, already held, repeated list, wrong-level
+or wrong-list spell, forged saves), the embedded lists against the spell
+records, Alert at two Proficiency Bonuses, Defense with every armor category and
+a Shield, replay without stacking, Archery on Ranged and melee weapons, and
+Two-Weapon Fighting with a positive and a negative modifier. Isolated PostgreSQL tests cover rollback at
 every write, replay, conflicting and stale requests, two racing confirmations
-and reload. Browser tests at desktop and phone width cover the menu, preview,
+and reload; the same fixtures take composed Skilled and Magic Initiate entries
+(preview writes nothing, rollback at every write, replay, conflict, a refused
+repeat, and the terminal's preview), start an encounter with Alert's Initiative
+and attack with Archery. Browser tests at desktop and phone width cover the menu, preview,
 a lost confirmation and reload; terminal tests cover the sheet and commands.

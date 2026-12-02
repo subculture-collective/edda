@@ -127,8 +127,9 @@ func TestIntegrationFeatSelectionStaleAndConcurrent(t *testing.T) {
 	}
 }
 
-func TestIntegrationFeatSelectionUnsupportedFixtures(t *testing.T) {
-	// The Acolyte's Magic Initiate is shown unavailable with its reason.
+func TestIntegrationFeatSelectionOtherFixturesAndEntitlement(t *testing.T) {
+	// The Acolyte's Magic Initiate is composed, not listed: it is the first open
+	// grant, so the Versatile grant waits and nothing is in the menu.
 	c := newClassTable(t, "feat_selection.json", 1, 12, 0, func(b map[string]any) {
 		b["class"] = "cleric"
 		b["feat_selection"].(map[string]any)["background"] = "acolyte"
@@ -136,11 +137,11 @@ func TestIntegrationFeatSelectionUnsupportedFixtures(t *testing.T) {
 	// Cleric level 1: 8 + 2.
 	c.exec(`UPDATE player_characters SET hp=10,max_hp=10 WHERE id=$1`, c.actor)
 	sheet := c.sheet()
-	if sheet.FeatGrants[0].Unavailable == "" || len(sheet.CreationChoices) != 2 {
+	if len(sheet.FeatGrants[0].Compose) != 1 || sheet.FeatGrants[1].Unavailable == "" || len(sheet.CreationChoices) != 0 {
 		t.Fatalf("acolyte: %+v %+v", sheet.FeatGrants, sheet.CreationChoices)
 	}
 	if preview := c.prepare(featIntent("background/magic-initiate")); preview.Available {
-		t.Fatalf("magic initiate offered: %+v", preview)
+		t.Fatalf("magic initiate offered without its choices: %+v", preview)
 	}
 	// A fixture without its entitlement offers nothing.
 	n := newClassTable(t, "feat_selection.json", 4, 36, 2700, func(b map[string]any) {

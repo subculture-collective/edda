@@ -97,6 +97,15 @@ func (e *Engine) PreviewCreationChoice(ctx context.Context, campaignID uuid.UUID
 			return prepared.Preview, nil
 		}
 	}
+	// A multi-part feat entry is composed by the player, so it is validated
+	// whole instead of matched against a menu.
+	if srd521.ComposedFeatEntry(entry) {
+		prepared, err := game.PrepareStoredAction(ctx, e.baseDB, campaign, pc, game.ActionIntent{ActorID: pc.ID, Kind: srd521.SelectFeat, EntryID: entry}, false)
+		if err != nil {
+			return nil, err
+		}
+		return prepared.Preview, nil
+	}
 	return nil, nil
 }
 
