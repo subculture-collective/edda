@@ -40,6 +40,9 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	if receipt.Kind == srd521.ChooseDruid {
 		return confirmDruidChoice(ctx, tx, campaignID, pc, receipt)
 	}
+	if receipt.Kind == srd521.ChooseSorcerer {
+		return confirmSorcererChoice(ctx, tx, campaignID, pc, receipt)
+	}
 	if receipt.Kind == srd521.SelectFeat {
 		return receipt, confirmFeatSelection(ctx, tx, campaignID, pc, envelope.Build.FeatSelection, prepared.FeatChoice, receipt.Feat)
 	}
@@ -111,7 +114,7 @@ func (e *Engine) PreviewCreationChoice(ctx context.Context, campaignID uuid.UUID
 	}
 	// A multi-part feat entry and a Warlock choice are composed by the
 	// player, so they are validated whole instead of matched against a menu.
-	if srd521.ComposedFeatEntry(entry) || srd521.ComposedWarlockEntry(entry) || srd521.ComposedClericEntry(entry) || srd521.ComposedBardEntry(entry) || srd521.ComposedDruidEntry(entry) {
+	if srd521.ComposedFeatEntry(entry) || srd521.ComposedWarlockEntry(entry) || srd521.ComposedClericEntry(entry) || srd521.ComposedBardEntry(entry) || srd521.ComposedDruidEntry(entry) || srd521.ComposedSorcererEntry(entry) {
 		kind := srd521.SelectFeat
 		if srd521.ComposedWarlockEntry(entry) {
 			kind = srd521.ChooseWarlock
@@ -124,6 +127,9 @@ func (e *Engine) PreviewCreationChoice(ctx context.Context, campaignID uuid.UUID
 		}
 		if srd521.ComposedDruidEntry(entry) {
 			kind = srd521.ChooseDruid
+		}
+		if srd521.ComposedSorcererEntry(entry) {
+			kind = srd521.ChooseSorcerer
 		}
 		prepared, err := game.PrepareStoredAction(ctx, e.baseDB, campaign, pc, game.ActionIntent{ActorID: pc.ID, Kind: kind, EntryID: entry}, false)
 		if err != nil {

@@ -176,6 +176,8 @@ func validateSorcererFeatures(level int, f *FeatureFixture) error {
 		return validMetamagic(f.Metamagic, level)
 	case f.ElementalAffinity != "" && (!draconic || level < elementalAffinityLevelMin || !slices.Contains(ElementalAffinityTypes, f.ElementalAffinity)):
 		return fmt.Errorf("invalid Elemental Affinity")
+	case f.SorcererCantripReplacedAt < 0 || f.SorcererCantripReplacedAt > level || f.SorcererSpellReplacedAt < 0 || f.SorcererSpellReplacedAt > level:
+		return fmt.Errorf("invalid Sorcerer preparation record")
 	case (f.DragonWingsUntil != nil || f.DragonWingsSpent != 0) && !hasDraconicFeature(level, f.Subclass, FeatureDragonWings):
 		return fmt.Errorf("Dragon Wings need a Draconic Sorcerer of level %d or more", dragonWingsLevelMin)
 	}
@@ -185,7 +187,7 @@ func validateSorcererFeatures(level int, f *FeatureFixture) error {
 // sorcererFieldsEmpty reports a fixture of another class holding none of the
 // Sorcerer's saved state.
 func sorcererFieldsEmpty(f *FeatureFixture) bool {
-	return f.SorceryPointsSpent == 0 && f.InnateSorcerySpent == 0 && f.InnateSorceryUntil == nil && len(f.Metamagic) == 0 && f.RestorationSpent == 0 && f.ElementalAffinity == "" && f.DragonWingsSpent == 0 && f.DragonWingsUntil == nil
+	return f.SorceryPointsSpent == 0 && f.InnateSorcerySpent == 0 && f.InnateSorceryUntil == nil && len(f.Metamagic) == 0 && f.RestorationSpent == 0 && f.ElementalAffinity == "" && f.DragonWingsSpent == 0 && f.DragonWingsUntil == nil && f.SorcererCantripReplacedAt == 0 && f.SorcererSpellReplacedAt == 0
 }
 
 // sorcererLevel is the Sorcerer level the sheet's Hit Dice give.

@@ -231,7 +231,7 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 	if active && spell.Concentration > 0 && !srd521.FollowUp(plan.Choice) && plan.Choice != srd521.CohortRepeat {
 		endConcentrationEffects(encounter)
 	}
-	dc := 8 + sheet.Proficiency.Value + sheet.Spellcasting.Modifier.Value
+	dc := srd521.SpellSaveDC(sheet)
 	_, attacks := srd521.AttackSpellByID(spell.ID)
 	switch {
 	case plan.Choice == srd521.CohortShake && spell.ID == srd521.HypnoticPatternSpell:

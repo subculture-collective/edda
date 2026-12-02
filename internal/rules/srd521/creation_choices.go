@@ -38,7 +38,7 @@ const (
 // IsCreationChoice identifies the one-time creation choices and the feat
 // selection, which share their preview, confirmation and receipt.
 func IsCreationChoice(kind string) bool {
-	return kind == ChooseStartingEquipment || kind == ChooseSubclass || kind == ChooseBlessedStrikes || kind == ChooseElementalFury || kind == SelectFeat || kind == ChooseWarlock || kind == ChooseCleric || kind == ChooseBard || kind == ChooseDruid
+	return kind == ChooseStartingEquipment || kind == ChooseSubclass || kind == ChooseBlessedStrikes || kind == ChooseElementalFury || kind == SelectFeat || kind == ChooseWarlock || kind == ChooseCleric || kind == ChooseBard || kind == ChooseDruid || kind == ChooseSorcerer
 }
 
 // powerChoice is the one option a class takes at level 7. Only the chosen
@@ -308,6 +308,8 @@ type CreationChoiceReceipt struct {
 	Bard *BardChoice `json:"bard,omitempty"`
 	// Druid is a Druid choice's added and removed spells.
 	Druid *DruidChoice `json:"druid,omitempty"`
+	// Sorcerer is a Sorcerer choice's added and removed spells.
+	Sorcerer *SorcererChoice `json:"sorcerer,omitempty"`
 }
 
 // ResolveCreationChoice describes the choice an open sheet option confirms.

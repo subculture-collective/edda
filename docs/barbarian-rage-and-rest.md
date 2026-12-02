@@ -227,7 +227,7 @@ shared condition adapter while it lasts, and the Rage receipt lists
 `conditions_ended`. Other conditions are not affected. A plain Barbarian has
 none of this.
 
-## Intimidating Presence (#465)
+## Intimidating Presence (#465, #466)
 
 A Berserker of level 14 or more (the level 18 fixture, `intimidating-presence`,
 resource `intimidating-presence`, saved as `intimidating_presence_spent`) may use
@@ -245,6 +245,18 @@ returns on a Long Rest, or by expending a Rage use with no action
 Rage use left). The receipt lists each creature's save and outcome, never its
 Hit Points, and the use, the conditions and the encounter's records are saved in
 one transaction.
+
+Restoring the use (#466) is its own confirmation, never part of the next use. The
+preview prices one Rage use and no action and writes nothing; the confirmation
+expends exactly one Rage use and regains the one use, saved with the receipt in
+one transaction (`RestorePresence`). A restore with no Rage use left, with the use
+already available and with any entry but `restore` is refused with nothing spent;
+two racing confirmations and a replayed one spend once. A completed Long Rest
+restores the use as well (it is a `recoversAll` resource); a Short Rest, an
+interrupted rest and a replayed Long Rest do not. This was already built with
+Intimidating Presence (#465); `intimidating_presence_restore_test.go` and
+`TestIntegrationIntimidatingPresenceRestoreIsOneConfirmedRageSpend` pin the
+negative cases and the receipt.
 
 ## Frenzy (#462)
 

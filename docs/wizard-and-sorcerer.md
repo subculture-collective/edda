@@ -1,4 +1,4 @@
-# Wizard and Sorcerer fixtures (#1179, #1184, #1185, #1777, #1785, #1788, #1764, #1766, #1767, #1779, #1790, #1174, #1183, #1187, #1192, #1176, #1189, #1190, #1194, #1195, #1196, #1201, #1203, #1204, #1205, #1206, #1760, #1761, #1768, #1770, #1771, #1772, #1773, #1774, #1783, #1784, #1787, #1791, #1999, #2000, #2001, #2002, #2003, #1193, #1198)
+# Wizard and Sorcerer fixtures (#1179, #1184, #1185, #1777, #1785, #1788, #1764, #1766, #1767, #1779, #1790, #1174, #1183, #1187, #1192, #1176, #1189, #1190, #1194, #1195, #1196, #1201, #1203, #1204, #1205, #1206, #1760, #1761, #1768, #1770, #1771, #1772, #1773, #1774, #1783, #1784, #1787, #1791, #1999, #2000, #2001, #2002, #2003, #1193, #1198, #1180, #1181, #1186, #1188, #1191)
 
 Parts of #2153 (Wizard) and #2151 (Sorcerer). These run on the isolated
 [class feature fixtures](class-features.md): an entitled Wizard or Sorcerer of
@@ -90,9 +90,9 @@ end second 60 seconds after the campaign clock. It is refused outside an
 encounter, off the turn, with the Bonus Action spent, with no use left, while
 already active, and for any other class. It needs no concentration and starts
 none. The sheet lists an active Innate Sorcery. A Long Rest restores both uses;
-a Short Rest restores none. The save DC bonus and spell attack Advantage are
-**not applied** to casts yet. The Incarnate two-point alternative
-is not played.
+a Short Rest restores none. While it is active (see
+[Sorcerer spells and Metamagic](#sorcerer-spells-and-metamagic-1180-1181-1186-1188-1191)) the spell
+save DC is 1 higher and spell attacks have Advantage.
 
 **Draconic subclass (#1192).** `subclass: "draconic-sorcery"` needs Sorcerer
 level 3. It lists Draconic Resilience and Draconic Spells at 3, Elemental
@@ -127,8 +127,8 @@ none of these grants) are refused. It stores nothing.
   Heightened and Quickened Spell) for a casting that used the options in `used`.
   A casting takes one option, except Empowered and Seeking Spell, which add to
   another. Too few points, an unknown option or a second ordinary option is
-  refused. It spends points only: the cast path doesn't call it yet, so no option's
-  effect on a spell is applied, and Sorcery Incarnate's two-option rule is not played.
+  refused. It spends points only, for one option; the combination protocol below
+  prices and pays a whole combination.
 - **Sorcerous Restoration (#1194, #1195).** At Sorcerer level 5 a Short Rest entry may add
   `restore-N` (`hit-dice-2+restore-2`): when the rest finishes it regains N
   expended Sorcery Points, at most half the Sorcerer level rounded down, and the
@@ -167,6 +167,67 @@ none of these grants) are refused. It stores nothing.
   The sheet lists active wings. Limits: wings that run out during a long encounter
   are not removed from the encounter's Speed, and only encounters read the Fly
   Speed.
+
+## Sorcerer spells and Metamagic (#1180, #1181, #1186, #1188, #1191)
+
+**Choosing spells (#1180, #1181).** The `sorcerer-choice` action changes the saved
+prepared spells of a Sorcerer with the cast entitlement, through the same preview,
+confirmation and receipt as the Bard's and Druid's (see
+[creation choices](creation-choices.md)). The entry is one of:
+
+| Entry | Effect |
+|---|---|
+| `learn-sorcerer-cantrip/<spell>` | know a Sorcerer cantrip while fewer than the table's count are held (4, 5 from level 4, 6 from level 10) |
+| `learn-sorcerer-spell/<spell>` | prepare a Sorcerer spell of a level the Sorcerer has slots for while fewer than the table's Prepared Spells count are held (2 at level 1) |
+| `swap-sorcerer-cantrip/<old>/<new>` | replace one cantrip, once for each Sorcerer level (`features.sorcerer_cantrip_replaced_at`) |
+| `swap-sorcerer-spell/<old>/<new>` | replace one prepared spell, once for each Sorcerer level (`features.sorcerer_spell_replaced_at`) |
+
+A spell must be on the printed Sorcerer list and in the spell cohort; the old
+spell must be held and of the same kind. A Long Rest gives no replacement: only a
+Sorcerer level gained does. The fixture has no level-up action, so the new level
+is the one the sheet shows; a Sorcerer that already replaced at its level waits
+for the next. A Draconic Sorcerer's Draconic Spells (Alter Self, Chromatic Orb,
+Command and Dragon's Breath from level 3, Fear and Fly from 5, Arcane Eye and
+Charm Monster from 7, Legend Lore and Summon Dragon from 9) are always prepared:
+they count as Sorcerer spells (`CohortEntitledAt`) and never against the
+Prepared Spells count, and they are never learned or replaced. Only the ones the
+spell cohort has can be cast; the sheet lists those.
+
+**Created slots (#1186).** A slot Flexible Casting created is removed, spent or
+not, by a completed Long Rest event and by nothing else (not a Short Rest, an
+interrupted rest or a replayed event). The Long Rest restores the ordinary slots as
+before and never restores a created one. This was already the behavior of
+`RecoverClassResources`; `TestCreatedSlotsVanishOnACompletedLongRestOnly` now pins
+the negative cases.
+
+**Innate Sorcery's spell benefits (#1188).** While the sheet lists an active Innate
+Sorcery (at the campaign clock), `srd521.SpellSaveDC` adds 1 to the Sorcerer's spell
+save DC, so 14 becomes 15 for Charisma 16 at level 5, and a spell attack roll has
+Advantage. The bonus is exactly 1 however often the sheet lists the effect. An
+expired or unstarted Innate Sorcery, another class's DC and the Wizard's sheet get
+nothing, and only the spell attack resolver adds the Advantage: a weapon attack
+does not. Advantage and the Disadvantage of a ranged attack beside an acting foe
+cancel as usual. The action confirmation applies the effect at the action's clock
+before any spell reads the DC. A zone's later saving throws keep the DC stored when
+it was cast.
+
+**Metamagic combinations (#1191).** `PlanMetamagic` prices a combination of the
+known options for a casting without changing anything, and `SpendMetamagicPlan`
+pays it again against the current points, each option at its own printed cost from
+the one Sorcery Points pool. A casting takes one option; Empowered Spell and
+Seeking Spell may be added to it. While Innate Sorcery is active, a Sorcerer with
+Sorcery Incarnate (level 7 or more) may take two ordinary options. A plan is
+refused for an unknown or unchosen option, a repeat, too many options, too few
+points (a second cost is never free), an option the spell cannot use (Careful and
+Heightened need a saving throw; Empowered a damage roll; Seeking an attack roll;
+Quickened an Action casting time and no level 1 or higher spell earlier this turn;
+Distant a range of 5 feet or more; Extended a duration of a minute or more) and,
+after Quickened Spell, any level 1 or higher spell the same turn. Transmuted and
+Twinned Spell are refused as not played. `EmpowerRolls` rerolls up to the Charisma
+modifier (at least 1) of the damage dice at the indices the Sorcerer names and keeps
+the new rolls. **Not reachable:** no cast action carries a Metamagic choice, so these
+are rule functions with unit tests (`sorcerer_wave2_test.go`) only; the other
+options' effects on a spell are not played.
 
 ## Wizard book rules
 
@@ -376,9 +437,9 @@ tests pin those grants for the Sorcerer.
 
 ## Not covered
 
-- Casting a spell the cohort doesn't have, Arcane Recovery, Draconic Spells and
-  Innate Sorcery's DC and Advantage. Metamagic spending and Elemental Affinity
-  damage are still rule functions with no caller on the cast path.
+- Casting a spell the cohort doesn't have, Arcane Recovery and the Draconic
+  Spells outside the cohort. Metamagic planning and Elemental Affinity damage are
+  still rule functions with no caller on the cast path.
 - The Wizard slot (#1775) and multiclass slot (#1776) qualifications. They
   waited on #2005, and the multiclass fixture has no cast entitlement yet.
 - Actions, receipts and saved history for copying a found spell, the lost book,
@@ -411,6 +472,11 @@ tests pin those grants for the Sorcerer.
   the items above with their negative cases. The handler integration tests also
   cover Sorcery Incarnate and Sorcerous Restoration (preview, rollback, race,
   replay).
+- `internal/rules/srd521/sorcerer_wave_test.go`, `sorcerer_wave2_test.go` and
+  `internal/handlers/sorcerer_spells_integration_test.go` (PostgreSQL): the Sorcerer
+  choice action (preview, rollback, race, replay, stale preview), Draconic Spells,
+  Innate Sorcery's DC and Advantage in a real cast, the Metamagic protocol and the
+  created-slot Long Rest negatives.
 - `tui/character/class_features_test.go` and
   `frontend/tests/{ActionPreview,RulesSheet}.test.tsx`.
 

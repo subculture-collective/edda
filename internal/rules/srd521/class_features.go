@@ -167,6 +167,11 @@ type FeatureFixture struct {
 	BardCantripReplacedAt   int `json:"bard_cantrip_replaced_at,omitempty"`
 	BardSpellReplacedAt     int `json:"bard_spell_replaced_at,omitempty"`
 	BardDiscoveryReplacedAt int `json:"bard_discovery_replaced_at,omitempty"`
+	// SorcererCantripReplacedAt and SorcererSpellReplacedAt are the Sorcerer
+	// level at which it last replaced a cantrip and a prepared spell
+	// (sorcerer_prepare.go).
+	SorcererCantripReplacedAt int `json:"sorcerer_cantrip_replaced_at,omitempty"`
+	SorcererSpellReplacedAt   int `json:"sorcerer_spell_replaced_at,omitempty"`
 	// Discoveries are the College of Lore Bard's two Magical Discoveries
 	// spells from the Cleric, Druid and Wizard lists (bard_casting.go).
 	Discoveries []string `json:"discoveries,omitempty"`

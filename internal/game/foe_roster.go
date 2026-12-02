@@ -148,7 +148,7 @@ func applyCounterspell(pc domain.PlayerCharacter, result *StoredAction, encounte
 		refuse(err.Error())
 		return
 	}
-	dc := 8 + sheet.Proficiency.Value + sheet.Spellcasting.Modifier.Value
+	dc := srd521.SpellSaveDC(sheet)
 	p.Costs = []ActionCost{{ResourceID: "reaction", Amount: 1}, {ResourceID: fmt.Sprintf("spell-slot-%d", intent.SlotLevel), Amount: 1}}
 	p.Options = []string{fmt.Sprintf("%s Counterspell (level %d slot, Reaction): it makes a Constitution saving throw against your spell save DC %d. On a failure the spell dissipates with no effect and its Bonus Action is wasted; on a success it takes effect. Your Reaction and slot are spent either way.", waiting, intent.SlotLevel, dc)}
 }

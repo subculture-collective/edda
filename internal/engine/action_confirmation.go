@@ -212,6 +212,14 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err := game.ApplyFaithAC(ctx, tx, campaignID, pc.ID, prepared.Clock, sheet); err != nil {
 			return nil, err
 		}
+		// An active Innate Sorcery raises the spell save DC and gives spell
+		// attacks Advantage (srd521.SpellSaveDC), read at the action's clock.
+		var innate struct {
+			Build *srd521.Build `json:"srd521"`
+		}
+		if json.Unmarshal(pc.Stats, &innate) == nil {
+			srd521.ApplyInnateSorcery(innate.Build, sheet, prepared.Clock)
+		}
 		ctx = withPhysicalPenetration(ctx, sheet)
 	}
 	dice := e.actionDice

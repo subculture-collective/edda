@@ -136,7 +136,7 @@ func confirmCounterspell(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	if _, reason := game.CounterspellSlot(pc.Stats, sheet, slot); reason != "" || !encounter.Space.SeenWithin(srd521.CounterspellRangeFeet) || encounter.Unseen(encounter.Active().ID) || encounter.SpendCounterspell() != nil {
 		return nil, "", nil, ErrActionRefresh
 	}
-	dc := 8 + sheet.Proficiency.Value + sheet.Spellcasting.Modifier.Value
+	dc := srd521.SpellSaveDC(sheet)
 	build, err := bardBuild(pc)
 	if err != nil {
 		return nil, "", nil, err

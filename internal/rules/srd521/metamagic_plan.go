@@ -1,0 +1,220 @@
+package srd521
+
+import (
+	"fmt"
+	"slices"
+)
+
+// The Metamagic combination protocol (SRD 5.2.1 PDF pp. 66-67; adapted, see
+// Attribution). A Sorcerer applies the options it knows to a spell it casts and
+// pays each option's printed cost from the one Sorcery Points pool. Normally a
+// casting takes one option; Empowered Spell and Seeking Spell may be added to a
+// different one. While Innate Sorcery is active, a Sorcerer with Sorcery
+// Incarnate may use two options (each paid in full), still adding Empowered or
+// Seeking Spell beside them. PlanMetamagic prices and checks a combination
+// without changing anything; SpendMetamagicPlan pays it again against the
+// current points. They are rule functions on the isolated Sorcerer: no cast
+// action carries a Metamagic choice yet, so nothing here is reachable by a
+// player.
+//
+// Fail closed: Transmuted Spell and Twinned Spell need a damage type or a second
+// target the cast path cannot give, and Distant, Extended and Quickened Spell
+// need the spell's range, duration and casting time to match; any other
+// option is checked against the cohort spell's own record.
+
+// MetamagicCast is the casting a plan modifies.
+type MetamagicCast struct {
+	Spell CohortSpell
+	// LeveledSpellThisTurn is true once the caster cast a level 1 or higher
+	// spell on this turn; QuickenedThisTurn is true once it used Quickened Spell
+	// on this turn.
+	LeveledSpellThisTurn bool
+	QuickenedThisTurn    bool
+}
+
+// MetamagicCharge is one option and what it costs.
+type MetamagicCharge struct {
+	Option string `json:"option"`
+	Points int    `json:"points"`
+}
+
+// MetamagicPlan is the public account of a priced combination.
+type MetamagicPlan struct {
+	RulesVersion string            `json:"rules_version"`
+	Spell        string            `json:"spell"`
+	Charges      []MetamagicCharge `json:"charges"`
+	Total        int               `json:"total"`
+	PointsBefore int               `json:"points_before"`
+	PointsAfter  int               `json:"points_after"`
+	// Incarnate is true when the plan holds two ordinary options.
+	Incarnate bool `json:"incarnate,omitempty"`
+	// QuickenedLock is true when the plan holds Quickened Spell: the caster
+	// casts no other level 1 or higher spell this turn.
+	QuickenedLock bool     `json:"quickened_lock,omitempty"`
+	SourceIDs     []string `json:"source_ids"`
+}
+
+// hasMetamagic reports a Sorcerer sheet that lists Metamagic. The row is
+// capacity-only (not Playable), so HasFeature does not see it.
+func hasMetamagic(sheet *CharacterSheet) bool {
+	return slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == FeatureMetamagic })
+}
+
+// metamagicEligible names why the option cannot modify the cast, or "".
+func metamagicEligible(option string, cast MetamagicCast) string {
+	spell := cast.Spell
+	area, hasArea := AreaSpellByID(spell.ID)
+	_, attacks := AttackSpellByID(spell.ID)
+	switch option {
+	case "careful-spell", "heightened-spell":
+		if !hasArea || area.Ability == "" {
+			return spell.Label + " forces no saving throw."
+		}
+	case "empowered-spell":
+		if !attacks && !(hasArea && len(area.Damage) > 0) {
+			return spell.Label + " rolls no damage."
+		}
+	case "seeking-spell":
+		if !attacks {
+			return spell.Label + " has no attack roll."
+		}
+	case "quickened-spell":
+		switch {
+		case spell.Casting != CastingAction:
+			return spell.Label + " does not take an Action to cast."
+		case cast.LeveledSpellThisTurn:
+			return "You cast a level 1 or higher spell this turn."
+		}
+	case "distant-spell":
+		if spell.RangeFeet < 5 {
+			return spell.Label + " has no range of 5 feet or more."
+		}
+	case "extended-spell":
+		if spell.Concentration < 60 {
+			return spell.Label + " does not last 1 minute or more."
+		}
+	case "subtle-spell":
+	default:
+		return option + " is not played."
+	}
+	return ""
+}
+
+// metamagicLimit is how many ordinary options a casting may take now: one, or
+// two with Sorcery Incarnate while Innate Sorcery is active.
+func metamagicLimit(sheet *CharacterSheet) int {
+	if HasFeature(sheet, FeatureSorceryIncarnate) && InnateSorceryActive(sheet) {
+		return 2
+	}
+	return 1
+}
+
+// PlanMetamagic prices a combination of known Metamagic options for a casting
+// and checks that the points are there. It changes nothing. An option the
+// Sorcerer does not know, a repeat, an option that cannot modify the spell,
+// more ordinary options than the casting may take and too few Sorcery Points
+// each refuse the whole plan.
+func PlanMetamagic(b *Build, sheet *CharacterSheet, options []string, cast MetamagicCast) (*MetamagicPlan, error) {
+	if b == nil || b.Features == nil || b.Class != "sorcerer" || sheet == nil || !IsClassFeatureFixture(sheet) || !hasMetamagic(sheet) {
+		return nil, fmt.Errorf("Metamagic requires the isolated Sorcerer of level 2 or more")
+	}
+	if len(options) == 0 {
+		return nil, fmt.Errorf("choose at least one Metamagic option")
+	}
+	if cast.Spell.ID == "" {
+		return nil, fmt.Errorf("Metamagic modifies a spell you cast")
+	}
+	if cast.QuickenedThisTurn && cast.Spell.Level > 0 {
+		return nil, fmt.Errorf("You used Quickened Spell this turn: you can't cast a level 1 or higher spell")
+	}
+	plan := &MetamagicPlan{RulesVersion: "srd-5.2.1", Spell: cast.Spell.ID, Charges: []MetamagicCharge{}, SourceIDs: []string{metamagicSource}}
+	ordinary := 0
+	for i, option := range options {
+		cost, printed := MetamagicCosts[option]
+		switch {
+		case !printed || !slices.Contains(b.Features.Metamagic, option):
+			return nil, fmt.Errorf("Metamagic option %q is not one you know", option)
+		case slices.Contains(options[:i], option):
+			return nil, fmt.Errorf("%s was already chosen for this spell", option)
+		}
+		if reason := metamagicEligible(option, cast); reason != "" {
+			return nil, fmt.Errorf("%s can't modify this spell: %s", option, reason)
+		}
+		if !slices.Contains(metamagicStacks, option) {
+			ordinary++
+		}
+		plan.Charges = append(plan.Charges, MetamagicCharge{Option: option, Points: cost})
+		plan.Total += cost
+		plan.QuickenedLock = plan.QuickenedLock || option == "quickened-spell"
+	}
+	if limit := metamagicLimit(sheet); ordinary > limit {
+		if limit == 1 {
+			return nil, fmt.Errorf("a spell takes one Metamagic option, except Empowered Spell and Seeking Spell")
+		}
+		return nil, fmt.Errorf("a spell takes two Metamagic options at most, besides Empowered Spell and Seeking Spell")
+	}
+	plan.Incarnate = ordinary == 2
+	plan.PointsBefore, _ = resourceUses(sheet, ResourceSorceryPoints)
+	if plan.PointsBefore < plan.Total {
+		return nil, fmt.Errorf("these options cost %d Sorcery Points and you have %d", plan.Total, plan.PointsBefore)
+	}
+	plan.PointsAfter = plan.PointsBefore - plan.Total
+	if plan.Incarnate {
+		plan.SourceIDs = append(plan.SourceIDs, sorceryIncarnateSource)
+	}
+	return plan, nil
+}
+
+// SpendMetamagicPlan checks the combination again against the sheet's current
+// points and spends every option's cost from the Sorcery Points pool, changing
+// only b. The caller applies the options' effects to the casting.
+func SpendMetamagicPlan(b *Build, sheet *CharacterSheet, options []string, cast MetamagicCast) (*MetamagicPlan, error) {
+	plan, err := PlanMetamagic(b, sheet, options, cast)
+	if err != nil {
+		return nil, err
+	}
+	b.Features.SorceryPointsSpent += plan.Total
+	return plan, nil
+}
+
+// EmpoweredRoll is the public account of Empowered Spell's rerolls.
+type EmpoweredRoll struct {
+	RulesVersion string   `json:"rules_version"`
+	Rerolled     []int    `json:"rerolled"`
+	Before       []int    `json:"before"`
+	After        []int    `json:"after"`
+	Total        int      `json:"total"`
+	SourceIDs    []string `json:"source_ids"`
+}
+
+// EmpowerRolls rerolls up to the Charisma modifier (at least 1) of a spell's
+// damage dice, at the indices the Sorcerer names, and keeps the new rolls. The
+// plan must hold Empowered Spell for this spell; a repeated or out-of-range
+// index, too many dice and a plan without the option each refuse the reroll.
+// It changes nothing and returns the new rolls.
+func EmpowerRolls(sheet *CharacterSheet, plan *MetamagicPlan, rolls []int, sides int, indices []int, dice Dice) (*EmpoweredRoll, error) {
+	if sheet == nil || plan == nil || dice == nil || sides < 2 || !slices.ContainsFunc(plan.Charges, func(c MetamagicCharge) bool { return c.Option == "empowered-spell" }) {
+		return nil, fmt.Errorf("Empowered Spell is not part of this casting")
+	}
+	limit := max(1, sheet.Abilities["charisma"].Modifier.Value)
+	if len(indices) < 1 || len(indices) > limit || len(indices) > len(rolls) {
+		return nil, fmt.Errorf("reroll from 1 to %d of the spell's damage dice", min(limit, len(rolls)))
+	}
+	after, rerolled := slices.Clone(rolls), []int{}
+	for i, index := range indices {
+		if index < 0 || index >= len(rolls) || slices.Contains(indices[:i], index) {
+			return nil, fmt.Errorf("choose distinct damage dice among the spell's %d", len(rolls))
+		}
+		n := dice.Intn(sides)
+		if n < 0 || n >= sides {
+			return nil, fmt.Errorf("invalid damage die")
+		}
+		after[index] = n + 1
+		rerolled = append(rerolled, index)
+	}
+	total := 0
+	for _, r := range after {
+		total += r
+	}
+	return &EmpoweredRoll{RulesVersion: "srd-5.2.1", Rerolled: rerolled, Before: slices.Clone(rolls), After: after, Total: total, SourceIDs: []string{metamagicSource}}, nil
+}

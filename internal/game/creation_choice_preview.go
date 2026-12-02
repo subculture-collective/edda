@@ -93,6 +93,25 @@ func prepareCreationChoice(ctx context.Context, database statedb.DBTX, campaign 
 		p.CostStatus = "fixture-only"
 		return result, nil
 	}
+	if intent.Kind == srd521.ChooseSorcerer {
+		var envelope struct {
+			Build *srd521.Build `json:"srd521"`
+		}
+		if json.Unmarshal(pc.Stats, &envelope) != nil || envelope.Build == nil {
+			return result, nil
+		}
+		receipt, _, err := srd521.ResolveSorcererChoice(envelope.Build, sheet, intent.EntryID)
+		if err != nil {
+			p.Reason = err.Error()
+			return result, nil
+		}
+		result.CreationChoice = receipt
+		p.Available, p.Reason = true, ""
+		p.Options = []string{receipt.Reason}
+		p.SourceIDs = receipt.SourceIDs
+		p.CostStatus = "fixture-only"
+		return result, nil
+	}
 	if intent.Kind == srd521.ChooseBard {
 		var envelope struct {
 			Build *srd521.Build `json:"srd521"`

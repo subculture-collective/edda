@@ -386,3 +386,52 @@ func TestIntegrationIntimidatingPresence(t *testing.T) {
 	}
 	f.refused(restore, "already")
 }
+
+// #466: restoring Intimidating Presence is its own confirmation. It expends
+// exactly one Rage use and no action, saves once under failures, races and
+// replays, and is refused with no Rage use left, at full capacity and for any
+// other entry, with nothing spent.
+func TestIntegrationIntimidatingPresenceRestoreIsOneConfirmedRageSpend(t *testing.T) {
+	f := newFeatureTable(t, "barbarian18")
+	f.spend(map[string]any{"subclass": srd521.Berserker, "intimidating_presence_spent": 1})
+	f.wolfFoe()
+	f.spellRuled(f.target)
+	restore := game.ActionIntent{Kind: combat.EncounterPresence, EntryID: srd521.PresenceRestoreEntry}
+	f.act(combat.EncounterStart, "", f.target, 18, 2, 1)
+
+	// No Rage use left: refused, nothing spent, the use stays spent.
+	f.spend(map[string]any{"rage_spent": 6})
+	f.refused(restore, "none is left")
+	if f.featureField("intimidating_presence_spent") != 1 || f.featureField("rage_spent") != 6 {
+		t.Fatalf("a refused restore changed presence %d rage %d", f.featureField("intimidating_presence_spent"), f.featureField("rage_spent"))
+	}
+	f.spend(map[string]any{"rage_spent": 2})
+	f.refused(game.ActionIntent{Kind: combat.EncounterPresence, EntryID: "restore-all"}, "Choose Intimidating Presence")
+
+	// The preview prices one Rage use and nothing else, and writes nothing.
+	budget := f.encounter().Budget
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(restore)
+	if !p.Available || len(p.Costs) != 1 || p.Costs[0] != (game.ActionCost{ResourceID: srd521.FeatureRage, Amount: 1}) || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	request := f.request(p, uuid.Nil)
+	f.rollsBack(request, nil, actionStages...)
+	if f.featureField("intimidating_presence_spent") != 1 || f.featureField("rage_spent") != 2 {
+		t.Fatalf("a rolled-back restore changed presence %d rage %d", f.featureField("intimidating_presence_spent"), f.featureField("rage_spent"))
+	}
+	request, result := f.races(request)
+	receipt := receiptAs[srd521.PresenceReceipt](t, result)
+	if receipt.Mode != "restore" || receipt.RageBefore != 4 || receipt.RageAfter != 3 || receipt.UsesBefore != 0 || receipt.UsesAfter != 1 {
+		t.Fatalf("receipt: %+v", receipt)
+	}
+	f.replays(request, result)
+	if f.featureField("intimidating_presence_spent") != 0 || f.featureField("rage_spent") != 3 || f.encounter().Budget != budget {
+		t.Fatalf("saved presence %d rage %d budget %+v (was %+v)", f.featureField("intimidating_presence_spent"), f.featureField("rage_spent"), f.encounter().Budget, budget)
+	}
+	// At full capacity a second restore spends no Rage.
+	f.refused(restore, "already")
+	if f.featureField("rage_spent") != 3 {
+		t.Fatalf("a refused restore spent Rage: %d", f.featureField("rage_spent"))
+	}
+}
