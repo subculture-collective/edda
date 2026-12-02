@@ -358,12 +358,80 @@ func TestDarkOnesBlessingTemporaryHitPoints(t *testing.T) {
 	for _, c := range g.sheet().Capabilities {
 		rows = append(rows, c.ID)
 	}
-	if !slices.Equal(rows, []string{FeatureEldritchInvocations, FeaturePactMagic, FiendPatron, FeatureDarkOnesBlessing, "fiend-spells", "dark-ones-own-luck"}) {
+	if !slices.Equal(rows, []string{FeatureEldritchInvocations, FeaturePactMagic, FiendPatron, FeatureDarkOnesBlessing, "fiend-spells", FeatureDarkOnesOwnLuck}) {
 		t.Fatalf("rows %v", rows)
 	}
 	g = resourceBuild(t, "warlock", 2, 14)
 	g.build.Features.Subclass = FiendPatron
 	if _, err := g.project(); err == nil || !strings.Contains(err.Error(), "class feature") {
 		t.Fatalf("Fiend Patron at level 2: %v", err)
+	}
+}
+
+// #1499: a level 6 Fiend Patron Warlock adds 1d10 to a failed saving throw it
+// sees, once per roll, with its Charisma modifier in uses (at least one) that
+// a Long Rest restores.
+func TestDarkOnesOwnLuckOnAFailedSave(t *testing.T) {
+	g := resourceBuild(t, "warlock", 6, 16)
+	g.build.Features.Subclass = FiendPatron
+	sheet := g.sheet()
+	if got := resourceMap(sheet)[FeatureDarkOnesOwnLuck]; got != "3/3" || !HasFeature(sheet, FeatureDarkOnesOwnLuck) {
+		t.Fatalf("uses %q", got)
+	}
+	if got := FailedSaveOptions(sheet, nil, 0); !slices.Equal(got, []string{FailedSaveOwnLuck, FailedSaveAccept}) {
+		t.Fatalf("options %v", got)
+	}
+	// Dexterity 14 (+2), no proficiency: d20 8 gives 10 against DC 15.
+	effect := SaveDamage{Ability: "dexterity", DC: 15, DCKnown: true, DamageType: "fire", DiceCount: 2, DieSides: 6}
+	r, err := ResolveSaveDamage(sheet, effect, &zeroFaces{6, 5, 8})
+	if err != nil || r.Outcome != "failure" {
+		t.Fatalf("save %+v %v", r, err)
+	}
+	w, ok := OpenFailedSave(r, "c1", "s1", FailedSaveOptions(sheet, nil, 0))
+	if !ok {
+		t.Fatal("no window")
+	}
+	got, err := ResolveFailedSave(sheet, *w, FailedSaveOwnLuck, Conditions{}, "", nil, 0, &zeroFaces{7})
+	if err != nil || got.Outcome != "success" || got.OwnLuck == nil || got.OwnLuck.Die != 10 || got.OwnLuck.Roll != 7 || got.Check.Total != r.Check.Total+7 || got.Inspiration != nil {
+		t.Fatalf("own luck %+v %v", got, err)
+	}
+	if !strings.Contains(got.Narrative("Mira"), "Dark One's Own Luck: the d10 rolls 7") {
+		t.Errorf("narrative %s", got.Narrative("Mira"))
+	}
+	// Charisma 8 still gives one use; with none left no option opens.
+	low := resourceBuild(t, "warlock", 6, 8)
+	low.build.Features.Subclass = FiendPatron
+	if got := resourceMap(low.sheet())[FeatureDarkOnesOwnLuck]; got != "1/1" {
+		t.Fatalf("minimum %q", got)
+	}
+	low.build.Features.OwnLuckSpent = 1
+	if FailedSaveOptions(low.sheet(), nil, 0) != nil {
+		t.Fatal("offered with no use left")
+	}
+	if _, err := ResolveFailedSave(low.sheet(), *w, FailedSaveOwnLuck, Conditions{}, "", nil, 0, &zeroFaces{7}); err == nil {
+		t.Fatal("rolled with no use left")
+	}
+	// Below level 6, or without the patron, there is no use.
+	for _, c := range []struct {
+		level    int
+		subclass string
+	}{{5, FiendPatron}, {6, ""}} {
+		b := resourceBuild(t, "warlock", c.level, 16)
+		b.build.Features.Subclass = c.subclass
+		if _, ok := resourceMap(b.sheet())[FeatureDarkOnesOwnLuck]; ok {
+			t.Fatalf("level %d %q has uses", c.level, c.subclass)
+		}
+		b.build.Features.OwnLuckSpent = 1
+		if _, err := b.project(); err == nil {
+			t.Fatalf("level %d %q saved a spent use", c.level, c.subclass)
+		}
+	}
+	// A Long Rest restores the uses; a Short Rest doesn't.
+	g.build.Features.OwnLuckSpent = 2
+	if _, err := Lifecycle(&g.build, g.sheet(), ShortRest, "", "short", 100, nil); err != nil || g.build.Features.OwnLuckSpent != 2 {
+		t.Fatalf("short rest %v %+v", err, g.build.Features)
+	}
+	if _, err := Lifecycle(&g.build, g.sheet(), LongRest, "", "long", 100, nil); err != nil || g.build.Features.OwnLuckSpent != 0 {
+		t.Fatalf("long rest %v %+v", err, g.build.Features)
 	}
 }

@@ -135,6 +135,9 @@ type FeatureFixture struct {
 	ArcanumSevenSpent int      `json:"arcanum_7_spent,omitempty"`
 	ArcanumEightSpent int      `json:"arcanum_8_spent,omitempty"`
 	ArcanumNineSpent  int      `json:"arcanum_9_spent,omitempty"`
+	// OwnLuckSpent counts the Fiend Patron Warlock's spent Dark One's Own
+	// Luck uses (warlock.go).
+	OwnLuckSpent int `json:"own_luck_spent,omitempty"`
 }
 
 type fixtureFeature struct{ id, label, source string }

@@ -141,6 +141,11 @@ func resolveFailedSave(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.
 			return nil, err
 		}
 	}
+	if r.OwnLuck != nil {
+		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,own_luck_spent}',to_jsonb(COALESCE((stats#>>'{srd521,features,own_luck_spent}')::int,0)+1)),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, actorID, campaignID); err != nil {
+			return nil, err
+		}
+	}
 	// The window closes, and a rolled Bardic Inspiration die is expended.
 	clear := `stats-'` + srd521.FailedSaveKey + `'`
 	if r.Inspiration != nil {

@@ -221,3 +221,38 @@ func TestIntegrationPactMagicSlotRollsBackRacesAndReplays(t *testing.T) {
 		t.Fatalf("short rest: %+v %+v", short.Recovered, f.ledger())
 	}
 }
+
+// #1499: Dark One's Own Luck adds 1d10 to a failed declared save once, spends
+// one use, and commits once under failures, races and replays.
+func TestIntegrationDarkOnesOwnLuckOnAFailedSave(t *testing.T) {
+	f := newResourceTable(t, "warlock", 6, 16)
+	f.spend(map[string]any{"subclass": srd521.FiendPatron})
+	f.exec(`UPDATE player_characters SET hp=20 WHERE id=$1`, f.actor)
+	if got := f.resources(f.sheet())[srd521.FeatureDarkOnesOwnLuck]; got != "3/3" {
+		t.Fatalf("uses %q", got)
+	}
+	f.declare(`{"id":"s1","ability":"dexterity","dc":15,"dc_known":true,"on_success":"half","damage_type":"fire","dice_count":2,"die_sides":6}`)
+	// Dexterity +2, no proficiency: d20 8 gives 10 and fails; the damage waits.
+	waiting := receiptAs[srd521.SaveDamageReceipt](t, f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: srd521.SaveDamageResolve, EntryID: "s1"}), uuid.Nil), 6, 5, 8))
+	if !slices.Equal(waiting.Waiting, []string{srd521.FailedSaveOwnLuck, srd521.FailedSaveAccept}) || f.hp() != 20 {
+		t.Fatalf("waiting: %+v", waiting)
+	}
+	f.refused(game.ActionIntent{Kind: srd521.FailedSaveChoice, EntryID: srd521.FailedSaveInspiration}, "not available")
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(game.ActionIntent{Kind: srd521.FailedSaveChoice, EntryID: srd521.FailedSaveOwnLuck})
+	if !p.Available || !slices.Contains(p.Costs, game.ActionCost{ResourceID: srd521.FeatureDarkOnesOwnLuck, Amount: 1}) || !strings.Contains(p.Options[0], "adds 1d10") || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	request := f.request(p, uuid.Nil)
+	f.rollsBack(request, []int{7}, actionStages...)
+	request, result := f.races(request, 7)
+	// d10 7: 17 succeeds, half of 11 is 5.
+	r := receiptAs[srd521.SaveDamageReceipt](t, result)
+	if r.Outcome != "success" || r.OwnLuck == nil || r.OwnLuck.Roll != 7 || r.Check.Total != 17 || r.Damage != 5 || f.hp() != 15 || f.failedSaveWaits() || f.ledger().OwnLuckSpent != 1 {
+		t.Fatalf("receipt: %+v hp %d ledger %+v", r, f.hp(), f.ledger())
+	}
+	f.replays(request, result)
+	if got := f.resources(f.sheet())[srd521.FeatureDarkOnesOwnLuck]; got != "2/3" {
+		t.Fatalf("uses after %q", got)
+	}
+}

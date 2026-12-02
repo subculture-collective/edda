@@ -1,4 +1,4 @@
-# Warlock fixture, Pact Magic, invocations, Mystic Arcanum and Dark One's Blessing (#1502, #1503, #1554, #1555, #1556, #1557, #1497)
+# Warlock fixture, Pact Magic, invocations, Mystic Arcanum and the Fiend Patron (#1502, #1503, #1554, #1555, #1556, #1557, #1497, #1499)
 
 Part of #2154. These run on the isolated [class feature fixtures](class-features.md):
 an entitled Warlock of any level from 1 to 20, built as in [class
@@ -23,6 +23,7 @@ none chosen or none spent:
 | `mystic_arcanum` | the Mystic Arcanum spells of levels 6, 7, 8 and 9, in that order |
 | `arcanum_6_spent` … `arcanum_9_spent` | 1 once that level's Mystic Arcanum spell was cast since the last Long Rest |
 | `subclass` | `fiend-patron`, from level 3 |
+| `own_luck_spent` | spent Dark One's Own Luck uses |
 
 A counter above its capacity, an invocation the Warlock can't hold, a Mystic
 Arcanum spell of the wrong level or any of these fields on another class makes
@@ -90,6 +91,17 @@ its Charisma modifier plus its Warlock level, at least 1, through the shared
 keep-or-replace rule: pools never add together. A blow that ends the encounter
 still counts. The turn receipt lists it under `dark_ones_blessing`.
 
+## Fiend Patron: Dark One's Own Luck (#1499)
+
+From Warlock level 6 the Fiend Patron has uses equal to its Charisma modifier,
+at least one; a Long Rest restores them all and a Short Rest none. Edda plays it
+in the [failed save window](failed-save-window.md): after the Warlock sees a
+declared saving throw fail against a known DC, `dark-ones-own-luck` rolls 1d10
+and adds it, which may turn the failure into a success, and spends one use. The
+window closes on that one choice, so a roll gets the die at most once. With no
+use left the option isn't offered. The receipt records the roll under
+`dark_ones_own_luck`. In the TUI, `/saving-throw dark-ones-own-luck` previews it.
+
 ## Not covered
 
 - Eldritch Blast is not a cohort spell yet (its beams are #1593), so Agonizing
@@ -98,8 +110,9 @@ still counts. The turn receipt lists it under `dark_ones_blessing`.
   inventory item the bond creates and removes, and its five-foot, one-minute
   ending needs tracked positions.
 - Dark One's Blessing when someone else reduces an enemy within 10 feet of the
-  Warlock; Dark One's Own Luck (#1499); Magical Cunning; Contact Patron; Fiend
-  Spells; the other invocations and Fiend Patron features.
+  Warlock; Dark One's Own Luck on an ability check or a save that isn't a
+  declared one; Magical Cunning; Contact Patron; Fiend Spells; the other
+  invocations and Fiend Patron features.
 - Replacing cantrips, prepared spells, invocations and Mystic Arcanum spells on
   a level gain.
 
@@ -107,11 +120,12 @@ still counts. The turn receipt lists it under `dark_ones_blessing`.
 
 - `internal/rules/srd521/warlock_test.go`: the list against the spell records,
   the table's columns, slots at every level, rests, casting, advancement,
-  invocation prerequisites, Agonizing Blast, Armor of Shadows, Mystic Arcanum
-  and the Blessing's amount.
+  invocation prerequisites, Agonizing Blast, Armor of Shadows, Mystic Arcanum,
+  the Blessing's amount and Dark One's Own Luck.
 - `internal/handlers/warlock_integration_test.go` (PostgreSQL): inert previews,
   rollback at each write, racing and replayed confirmations, the Short Rest,
-  Armor of Shadows' Armor Class, Mystic Arcanum's use and the Blessing on a kill.
+  Armor of Shadows' Armor Class, Mystic Arcanum's use, the Blessing on a kill
+  and Dark One's Own Luck on a failed save.
 - `tui/character/class_features_test.go`.
 
 ## Source

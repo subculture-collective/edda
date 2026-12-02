@@ -28,6 +28,7 @@ const (
 	FeatureArmorOfShadows   = "armor-of-shadows"
 	FeaturePactOfTheBlade   = "pact-of-the-blade"
 	FeatureDarkOnesBlessing = "dark-ones-blessing"
+	FeatureDarkOnesOwnLuck  = "dark-ones-own-luck"
 
 	// FiendPatron is the Warlock subclass this fixture plays.
 	FiendPatron = "fiend-patron"
@@ -47,6 +48,10 @@ const (
 	armorOfShadowsSource   = prefix + "warlock/invocations/armor-of-shadows"
 	pactOfTheBladeSource   = prefix + "warlock/invocations/pact-of-the-blade"
 	darkOnesBlessingSource = prefix + "warlock/fiend-patron/dark-ones-blessing"
+	darkOnesOwnLuckSource  = prefix + "warlock/fiend-patron/dark-ones-own-luck"
+
+	// DarkOnesOwnLuckLevel is the Fiend Patron's level for Dark One's Own Luck.
+	DarkOnesOwnLuckLevel = 6
 )
 
 //go:embed testdata/warlock_spell_list.json
@@ -176,7 +181,7 @@ func warlockCapabilities(level int, add func(int, string, string, string)) {
 // Every Pact Magic slot has the same level, so the sheet lists them as that
 // level's spell slots; a Short Rest restores them all. Each Mystic Arcanum
 // spell has its own use that only a Long Rest restores.
-func warlockResources(level int, f *FeatureFixture, add func(string, string, string, int, *int, recoveryAmount, recoveryAmount)) {
+func warlockResources(level, charisma int, f *FeatureFixture, add func(string, string, string, int, *int, recoveryAmount, recoveryAmount)) {
 	slot := PactSlotLevel(level)
 	add(fmt.Sprintf("spell-slot-%d", slot), fmt.Sprintf("Pact Magic slots (level %d)", slot), pactMagicSource, PactSlots(level), &f.PactSlotsSpent, recoversAll, recoversAll)
 	for i, id := range f.MysticArcanum {
@@ -186,6 +191,11 @@ func warlockResources(level int, f *FeatureFixture, add func(string, string, str
 			label = listed.Name
 		}
 		add(fmt.Sprintf("mystic-arcanum-%d", spellLevel), fmt.Sprintf("Mystic Arcanum: %s (level %d) without a slot", label, spellLevel), mysticArcanumSource, 1, arcanumSpent(f, spellLevel), recoversNothing, recoversAll)
+	}
+	// Dark One's Own Luck: the Charisma modifier in uses, at least one, all
+	// back on a Long Rest.
+	if f.Subclass == FiendPatron && level >= DarkOnesOwnLuckLevel {
+		add(FeatureDarkOnesOwnLuck, "Dark One’s Own Luck (1d10)", darkOnesOwnLuckSource, max(1, charisma), &f.OwnLuckSpent, recoversNothing, recoversAll)
 	}
 }
 
@@ -213,7 +223,7 @@ func arcanumLevels(level int) int {
 
 // warlockFieldsEmpty reports a fixture with no Warlock field set.
 func warlockFieldsEmpty(f *FeatureFixture) bool {
-	return f.PactSlotsSpent == 0 && len(f.Invocations) == 0 && len(f.MysticArcanum) == 0 && f.ArcanumSixSpent == 0 && f.ArcanumSevenSpent == 0 && f.ArcanumEightSpent == 0 && f.ArcanumNineSpent == 0
+	return f.PactSlotsSpent == 0 && f.OwnLuckSpent == 0 && len(f.Invocations) == 0 && len(f.MysticArcanum) == 0 && f.ArcanumSixSpent == 0 && f.ArcanumSevenSpent == 0 && f.ArcanumEightSpent == 0 && f.ArcanumNineSpent == 0
 }
 
 // validateWarlockFeatures checks a Warlock's saved invocations and Mystic
@@ -289,7 +299,7 @@ func hasInvocation(b *Build, invocation string) bool {
 
 // fiendPatron is the Fiend Patron and its features at their Warlock levels.
 // It is not a creation choice: only the class feature fixture saves it.
-var fiendPatron = Subclass{FiendPatron, "warlock", "Fiend Patron", []SubclassFeature{{FeatureDarkOnesBlessing, "Dark One’s Blessing (Temporary Hit Points when you reduce an enemy to 0 Hit Points)", 3}, {"fiend-spells", "Fiend Spells", 3}, {"dark-ones-own-luck", "Dark One’s Own Luck", 6}, {"fiendish-resilience", "Fiendish Resilience", 10}, {"hurl-through-hell", "Hurl Through Hell", 14}}, "/identity"}
+var fiendPatron = Subclass{FiendPatron, "warlock", "Fiend Patron", []SubclassFeature{{FeatureDarkOnesBlessing, "Dark One’s Blessing (Temporary Hit Points when you reduce an enemy to 0 Hit Points)", 3}, {"fiend-spells", "Fiend Spells", 3}, {FeatureDarkOnesOwnLuck, "Dark One’s Own Luck (add 1d10 to a failed saving throw you see)", DarkOnesOwnLuckLevel}, {"fiendish-resilience", "Fiendish Resilience", 10}, {"hurl-through-hell", "Hurl Through Hell", 14}}, "/identity"}
 
 // projectWarlockFeatures lists the Fiend Patron's features at the Warlock's
 // level and each chosen invocation as capability rows. Dark One's Blessing,
@@ -299,7 +309,7 @@ func projectWarlockFeatures(sheet *CharacterSheet, level int, f *FeatureFixture)
 	if f.Subclass == FiendPatron {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{fiendPatron.ID, fiendPatron.Name, fiendPatron.SourceID(), false})
 		for _, feature := range fiendPatron.FeaturesAt(level) {
-			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, feature.Name, fiendPatron.FeatureSourceID(feature.ID), feature.ID == FeatureDarkOnesBlessing})
+			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, feature.Name, fiendPatron.FeatureSourceID(feature.ID), feature.ID == FeatureDarkOnesBlessing || feature.ID == FeatureDarkOnesOwnLuck})
 		}
 	}
 	for _, invocation := range f.Invocations {
@@ -486,3 +496,9 @@ func DarkOnesBlessingTempHP(sheet *CharacterSheet) int {
 
 // DarkOnesBlessingSource is the feature's source ID.
 const DarkOnesBlessingSource = darkOnesBlessingSource
+
+// DarkOnesOwnLuckUses is the Fiend Patron Warlock's unexpended and maximum
+// Dark One's Own Luck uses.
+func DarkOnesOwnLuckUses(sheet *CharacterSheet) (int, int) {
+	return resourceUses(sheet, FeatureDarkOnesOwnLuck)
+}

@@ -20,6 +20,8 @@ import (
 //   - bardic-inspiration: the character rolls the Bardic Inspiration die it
 //     holds and adds the number to the failed save, which may turn it into a
 //     success. The die is expended when rolled.
+//   - dark-ones-own-luck: the Fiend Patron Warlock rolls 1d10 and adds it to
+//     the failed save, which may turn it into a success. It spends one use.
 //   - accept: the failure stands. Nothing is rolled or spent.
 //
 // A save that succeeds, one with a hidden DC, and one that failed without a
@@ -32,6 +34,7 @@ const (
 	// The window's choices.
 	FailedSaveIndomitable = "indomitable"
 	FailedSaveInspiration = "bardic-inspiration"
+	FailedSaveOwnLuck     = "dark-ones-own-luck"
 	FailedSaveAccept      = "accept"
 
 	// FailedSaveKey holds the open window in the character's stats.
@@ -93,6 +96,9 @@ func FailedSaveOptions(sheet *CharacterSheet, held *HeldInspiration, now int) []
 	if held.Live(now) {
 		options = append(options, FailedSaveInspiration)
 	}
+	if left, _ := DarkOnesOwnLuckUses(sheet); HasFeature(sheet, FeatureDarkOnesOwnLuck) && left > 0 {
+		options = append(options, FailedSaveOwnLuck)
+	}
 	if len(options) == 0 {
 		return nil
 	}
@@ -150,25 +156,34 @@ func ResolveFailedSave(sheet *CharacterSheet, w FailedSave, choice string, condi
 		reroll.Original = original
 		r.Indomitable, r.Check, success = reroll, rerolled.receipt, rerolled.success
 		r.SourceIDs = append(r.SourceIDs, indomitableSource)
-	case FailedSaveInspiration:
+	case FailedSaveInspiration, FailedSaveOwnLuck:
 		if dice == nil {
 			return nil, fmt.Errorf("dice required")
 		}
-		face := dice.Intn(held.Die)
-		if face < 0 || face >= held.Die {
-			return nil, fmt.Errorf("invalid Bardic Inspiration die")
+		die, source, givenBy := 10, darkOnesOwnLuckSource, ""
+		if choice == FailedSaveInspiration {
+			die, source, givenBy = held.Die, bardicInspirationUseSource, held.GivenBy
 		}
-		spend := &InspirationSpend{Die: held.Die, Roll: face + 1, GivenBy: held.GivenBy, Original: original.Total, Total: original.Total + face + 1, SourceIDs: []string{bardicInspirationUseSource}}
+		face := dice.Intn(die)
+		if face < 0 || face >= die {
+			return nil, fmt.Errorf("invalid added die")
+		}
+		spend := &InspirationSpend{Die: die, Roll: face + 1, GivenBy: givenBy, Original: original.Total, Total: original.Total + face + 1, SourceIDs: []string{source}}
 		check := original
 		check.Dice = slices.Clone(original.Dice)
-		check.SourceIDs = append(slices.Clone(original.SourceIDs), bardicInspirationUseSource)
+		check.SourceIDs = append(slices.Clone(original.SourceIDs), source)
 		check.Total, success = spend.Total, spend.Total >= *r.DC
 		check.Outcome = "failure"
 		if success {
 			check.Outcome = "success"
 		}
-		r.Inspiration, r.Check = spend, &check
-		r.SourceIDs = append(r.SourceIDs, bardicInspirationUseSource)
+		if choice == FailedSaveOwnLuck {
+			r.OwnLuck = spend
+		} else {
+			r.Inspiration = spend
+		}
+		r.Check = &check
+		r.SourceIDs = append(r.SourceIDs, source)
 	}
 	r.Outcome = "failure"
 	if success {
@@ -186,6 +201,8 @@ func FailedSaveLabel(choice string) string {
 		return "Indomitable"
 	case FailedSaveInspiration:
 		return "Bardic Inspiration"
+	case FailedSaveOwnLuck:
+		return "Dark One’s Own Luck"
 	}
 	return "accept the failure"
 }
