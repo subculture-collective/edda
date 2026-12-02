@@ -145,14 +145,12 @@ func saveDamageNotes(sheet *srd521.CharacterSheet, effect srd521.SaveDamage, con
 // rolls.
 func prepareSaveDamage(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent) (*StoredAction, error) {
 	declared, found, declErr := readDeclaredSaveDamage(pc.Stats)
-	// An entry ending in ":indomitable" is the declaration's ID plus the
-	// Fighter's standing choice to reroll a known failure.
-	id, indomitable := strings.CutSuffix(intent.EntryID, srd521.IndomitableEntry)
-	survivor, luck := false, false
-	if !indomitable {
-		id, survivor = strings.CutSuffix(id, srd521.SurvivorEntry)
-	}
-	if !indomitable && !survivor {
+	// An entry ending in ":survivor" or ":stroke-of-luck" is the
+	// declaration's ID plus a standing choice to act on a known failure.
+	// Indomitable is chosen after the failure instead (failed_save.go).
+	id, survivor := strings.CutSuffix(intent.EntryID, srd521.SurvivorEntry)
+	luck := false
+	if !survivor {
 		// The Rogue's standing choice to turn a failure's d20 into a 20.
 		id, luck = strings.CutSuffix(id, srd521.StrokeOfLuckEntry)
 	}
@@ -209,12 +207,6 @@ func prepareSaveDamage(ctx context.Context, database statedb.DBTX, campaign doma
 		p.Reason = err.Error()
 		return result, nil
 	}
-	if indomitable {
-		if reason := srd521.IndomitableReason(sheet, effect.DCKnown); reason != "" {
-			p.Reason = reason
-			return result, nil
-		}
-	}
 	if survivor {
 		if reason := srd521.SurvivorReason(sheet, effect.DCKnown); reason != "" {
 			p.Reason = reason
@@ -248,10 +240,25 @@ func prepareSaveDamage(ctx context.Context, database statedb.DBTX, campaign doma
 		sources = append(sources, "srd-5.2.1:character/feature/paladin/aura-of-protection")
 	}
 	p.SourceIDs = append([]string{"srd-5.2.1:content/d20-tests/saving-throws", "srd-5.2.1:content/damage/saving-throws-and-damage"}, sources...)
-	if indomitable {
-		current, maximum := srd521.IndomitableUsesLeft(sheet)
-		p.Options = append(p.Options, fmt.Sprintf("Indomitable: if this save fails, you reroll it with a bonus equal to your Fighter level and must use the new roll, even if it is worse. That spends 1 of %d uses (%d remain). A success, or a save that fails without a roll, spends none.", maximum, current))
-		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/fighter/indomitable")
+	// Features that act on a known failure wait for it: the save's damage
+	// then waits for the player's choice.
+	if effect.DCKnown && !survivor && !luck {
+		held, err := srd521.DecodeHeldInspiration(pc.Stats)
+		if err != nil {
+			p.Reason = err.Error()
+			return result, nil
+		}
+		now, err := ReadSpellClock(ctx, database, campaign.ID)
+		if err != nil {
+			return nil, err
+		}
+		if options := srd521.FailedSaveOptions(sheet, held, now); options != nil {
+			labels := []string{}
+			for _, o := range options[:len(options)-1] {
+				labels = append(labels, srd521.FailedSaveLabel(o))
+			}
+			p.Options = append(p.Options, fmt.Sprintf("If this save fails, no damage applies until you choose %s, or accept the failure.", strings.Join(labels, " or ")))
+		}
 	}
 	if survivor {
 		p.Options = append(p.Options, fmt.Sprintf("Disciplined Survivor: if this save fails, you spend 1 Focus Point (you have %d) and reroll it, and you must use the new roll, even if it is worse. A success, or a save that fails without a roll, spends none.", srd521.FocusLeft(sheet)))

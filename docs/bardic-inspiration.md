@@ -28,8 +28,9 @@ hour. Nothing is rolled.
   Anything unreadable fails closed.
 - **In an encounter** the Bard needs its own turn, no pending reaction and its
   Bonus Action, which the action spends. Outside one no budget is tracked.
-- **Not covered.** The recipient spending the die on a d20 Test. The die is held
-  and persisted only.
+- **Spending it.** The recipient can add the die to a failed declared saving
+  throw with a known DC, in the [failed save window](failed-save-window.md).
+  Spending it on an ability check or attack roll is not covered.
 
 ## Font of Inspiration (#521)
 

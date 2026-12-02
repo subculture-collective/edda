@@ -204,7 +204,7 @@ Every choice here is for the isolated Monk only.
   Bludgeoning, Piercing or Slashing; the redirect keeps the attack's type.
   A saving throw effect is never deflected.
 - **Disciplined Survivor** (level 14, entry suffix `:survivor` on the declared
-  saving throw, like Indomitable): if the save fails with a known DC, 1 Focus
+  saving throw, chosen before the roll): if the save fails with a known DC, 1 Focus
   Point buys a new roll that stands even if it is worse. A success or an
   automatic failure spends nothing. The Monk is also proficient in every saving
   throw. Strength and Dexterity keep the Monk class's proficiency, so the

@@ -16,9 +16,12 @@ import (
 
 // resolveDeclaredSaveDamage rolls the declared effect's damage and the
 // character's saving throw, and in the same transaction consumes the
-// declaration and applies the damage through the shared pipeline. Nothing here
-// accepts a die, a damage amount or a halved amount.
-func resolveDeclaredSaveDamage(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, stats []byte, entry string, prepared *game.StoredAction, sheet *srd521.CharacterSheet, dice srd521.Dice) (*srd521.SaveDamageReceipt, error) {
+// declaration and applies the damage through the shared pipeline. A save that
+// fails with a known DC, when the character has a feature that acts on it,
+// waits instead: the failed save window holds the rolled damage and nothing
+// is applied until the character chooses. Nothing here accepts a die, a
+// damage amount or a halved amount.
+func resolveDeclaredSaveDamage(ctx context.Context, tx pgx.Tx, campaignID, actorID, actionID uuid.UUID, stats []byte, entry string, prepared *game.StoredAction, sheet *srd521.CharacterSheet, dice srd521.Dice) (*srd521.SaveDamageReceipt, error) {
 	declared := prepared.SaveDamage
 	if declared == nil {
 		return nil, ErrActionRefresh
@@ -33,19 +36,11 @@ func resolveDeclaredSaveDamage(ctx context.Context, tx pgx.Tx, campaignID, actor
 	if effect.Bless, err = game.BlessCastID(ctx, tx, campaignID, actorID, prepared.Clock); err != nil {
 		return nil, err
 	}
-	effect.Indomitable = strings.HasSuffix(entry, srd521.IndomitableEntry)
 	effect.Survivor = strings.HasSuffix(entry, srd521.SurvivorEntry)
 	effect.StrokeOfLuck = strings.HasSuffix(entry, srd521.StrokeOfLuckEntry)
 	r, err := srd521.ResolveSaveDamage(sheet, effect, dice)
 	if err != nil {
 		return nil, err
-	}
-	if r.Indomitable != nil {
-		// The spent count is the maximum less what remains after this use.
-		_, maximum := srd521.IndomitableUsesLeft(sheet)
-		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,indomitable_spent}',to_jsonb($3::int)),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, actorID, campaignID, maximum-r.Indomitable.UsesAfter); err != nil {
-			return nil, err
-		}
 	}
 	if r.StrokeOfLuck != nil {
 		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,luck_spent}','1'::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, actorID, campaignID); err != nil {
@@ -66,10 +61,39 @@ func resolveDeclaredSaveDamage(ctx context.Context, tx pgx.Tx, campaignID, actor
 	if tag.RowsAffected() != 1 {
 		return nil, ErrActionRefresh
 	}
-	// The effect is one damage source: one Concentration save.
-	damage, err := damagePlayer(ctx, tx, campaignID, actorID, srd521.DamagePart{Type: r.DamageType, Amount: r.SaveDamage}, false, "save-damage-"+declared.ID, nil, dice)
+	// A known failure with a feature that acts on it waits for the player. A
+	// standing choice already acted on the failure, so it opens no window.
+	if r.Survivor == nil && r.StrokeOfLuck == nil {
+		held, err := srd521.DecodeHeldInspiration(stats)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		now, err := game.ReadSpellClock(ctx, tx, campaignID)
+		if err != nil {
+			return nil, err
+		}
+		options := srd521.FailedSaveOptions(sheet, held, now)
+		if w, ok := srd521.OpenFailedSave(r, actionID.String(), declared.ID, options); ok {
+			encoded, err := json.Marshal(w)
+			if err != nil {
+				return nil, err
+			}
+			if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{`+srd521.FailedSaveKey+`}',$3::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, actorID, campaignID, encoded); err != nil {
+				return nil, err
+			}
+			r.Waiting = options
+			return r, nil
+		}
+	}
+	return r, applySaveDamage(ctx, tx, campaignID, actorID, declared.ID, r, dice)
+}
+
+// applySaveDamage applies a settled declared save's damage through the shared
+// pipeline: one damage source, so one Concentration save.
+func applySaveDamage(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, declarationID string, r *srd521.SaveDamageReceipt, dice srd521.Dice) error {
+	damage, err := damagePlayer(ctx, tx, campaignID, actorID, srd521.DamagePart{Type: r.DamageType, Amount: r.SaveDamage}, false, "save-damage-"+declarationID, nil, dice)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	r.Damage, r.Resistance = damage.Taken, damage.Resistance
 	r.HPBefore, r.HPAfter = damage.HPBefore, damage.HP
@@ -80,7 +104,52 @@ func resolveDeclaredSaveDamage(ctx context.Context, tx pgx.Tx, campaignID, actor
 		r.Concentration = damage.Concentration[0]
 	}
 	r.ZeroHP = damage.ZeroHP
-	return r, nil
+	return nil
+}
+
+// resolveFailedSave settles the character's failed save window with the chosen
+// option, saves what it spent, closes the window and applies the damage.
+func resolveFailedSave(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, prepared *game.StoredAction, sheet *srd521.CharacterSheet, choice string, dice srd521.Dice) (*srd521.SaveDamageReceipt, error) {
+	var stats []byte
+	if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, actorID, campaignID).Scan(&stats); err != nil {
+		return nil, err
+	}
+	w, err := srd521.DecodeFailedSave(stats)
+	if err != nil || w == nil || prepared.FailedSave == nil || w.CheckID != prepared.FailedSave.CheckID {
+		return nil, ErrActionRefresh
+	}
+	conditions, err := srd521.DecodeConditions(stats)
+	if err != nil {
+		return nil, ErrActionRefresh
+	}
+	held, err := srd521.DecodeHeldInspiration(stats)
+	if err != nil {
+		return nil, ErrActionRefresh
+	}
+	bless, err := game.BlessCastID(ctx, tx, campaignID, actorID, prepared.Clock)
+	if err != nil {
+		return nil, err
+	}
+	r, err := srd521.ResolveFailedSave(sheet, *w, choice, conditions, bless, held, prepared.Clock, dice)
+	if err != nil {
+		return nil, ErrActionRefresh
+	}
+	if r.Indomitable != nil {
+		// The spent count is the maximum less what remains after this use.
+		_, maximum := srd521.IndomitableUsesLeft(sheet)
+		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,indomitable_spent}',to_jsonb($3::int)),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, actorID, campaignID, maximum-r.Indomitable.UsesAfter); err != nil {
+			return nil, err
+		}
+	}
+	// The window closes, and a rolled Bardic Inspiration die is expended.
+	clear := `stats-'` + srd521.FailedSaveKey + `'`
+	if r.Inspiration != nil {
+		clear = `(stats-'` + srd521.FailedSaveKey + `')-'` + srd521.HeldInspirationKey + `'`
+	}
+	if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=`+clear+`,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, actorID, campaignID); err != nil {
+		return nil, err
+	}
+	return r, applySaveDamage(ctx, tx, campaignID, actorID, w.DeclarationID, r, dice)
 }
 
 // PreviewSaveDamage prepares the acting character's declared saving throw
@@ -98,6 +167,24 @@ func (e *Engine) PreviewSaveDamage(ctx context.Context, campaignID uuid.UUID) (*
 		intent.EntryID = pending.ID
 	}
 	prepared, err := game.PrepareStoredAction(ctx, e.baseDB, c, pc, intent, false)
+	if err != nil {
+		return nil, err
+	}
+	return prepared.Preview, nil
+}
+
+// PreviewFailedSave prepares one choice on the acting character's failed
+// declared saving throw for the TUI: indomitable, bardic-inspiration or
+// accept.
+func (e *Engine) PreviewFailedSave(ctx context.Context, campaignID uuid.UUID, choice string) (*game.ActionPreview, error) {
+	if e.baseDB == nil {
+		return nil, ErrActionRefresh
+	}
+	c, pc, err := e.actingSnapshot(ctx, campaignID)
+	if err != nil {
+		return nil, err
+	}
+	prepared, err := game.PrepareStoredAction(ctx, e.baseDB, c, pc, game.ActionIntent{ActorID: pc.ID, Kind: srd521.FailedSaveChoice, EntryID: choice}, false)
 	if err != nil {
 		return nil, err
 	}

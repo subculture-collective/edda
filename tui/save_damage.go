@@ -12,6 +12,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"git.subcult.tv/subculture-collective/edda/tui/narrative"
 )
 
@@ -19,6 +20,15 @@ type saveDamageEngine interface {
 	PreviewSaveDamage(context.Context, uuid.UUID) (*game.ActionPreview, error)
 	ConfirmAction(context.Context, uuid.UUID, engine.PreparedAction) (*engine.TurnResult, error)
 }
+
+// failedSaveEngine previews a choice on a failed saving throw whose damage
+// waits.
+type failedSaveEngine interface {
+	PreviewFailedSave(context.Context, uuid.UUID, string) (*game.ActionPreview, error)
+}
+
+// failedSaveChoices are the words /saving-throw takes after a known failure.
+var failedSaveChoices = []string{srd521.FailedSaveIndomitable, srd521.FailedSaveInspiration, srd521.FailedSaveAccept}
 
 type saveDamagePreparedMsg struct {
 	preview *game.ActionPreview
@@ -30,7 +40,7 @@ type saveDamageConfirmedMsg struct {
 	err    error
 }
 
-const saveDamageUsage = "Use /saving-throw to preview the declared effect you save against; then /confirm-saving-throw or /cancel-saving-throw. It takes no arguments."
+const saveDamageUsage = "Use /saving-throw to preview the declared effect you save against; then /confirm-saving-throw or /cancel-saving-throw. After a failure that waits for your choice, use /saving-throw indomitable, /saving-throw bardic-inspiration or /saving-throw accept."
 
 // updateSaveDamage handles the declared saving throw commands and their
 // results. It reports whether the message belonged to them.
@@ -75,7 +85,10 @@ func (a *App) submitSaveDamage(fields []string) tea.Cmd {
 	if !ok {
 		return nil
 	}
-	if len(fields) != 1 {
+	choice := ""
+	if len(fields) == 2 && fields[0] == "/saving-throw" && slices.Contains(failedSaveChoices, fields[1]) {
+		choice = fields[1]
+	} else if len(fields) != 1 {
 		a.systemSay(saveDamageUsage)
 		return nil
 	}
@@ -100,6 +113,18 @@ func (a *App) submitSaveDamage(fields []string) tea.Cmd {
 	if a.saveDamageRequest != nil {
 		a.systemSay("Confirm/retry or cancel the pending saving throw first.")
 		return nil
+	}
+	if choice != "" {
+		fe, ok := a.engine.(failedSaveEngine)
+		if !ok {
+			a.systemSay(saveDamageUsage)
+			return nil
+		}
+		a.turnBusy = true
+		return func() tea.Msg {
+			preview, err := fe.PreviewFailedSave(ctx, campaign, choice)
+			return saveDamagePreparedMsg{preview, err}
+		}
 	}
 	a.turnBusy = true
 	return func() tea.Msg {

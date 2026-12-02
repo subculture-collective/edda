@@ -66,7 +66,8 @@ Poisoner's Kit, which the Rogue fixture does not carry.
 **Uncanny Dodge.** The hit waits in the same window as Deflect Attacks, before
 any damage. Declining takes the hit and spends no Reaction.
 
-**Stroke of Luck.** The player chooses it before the roll, like Indomitable.
+**Stroke of Luck.** The player chooses it before the roll (Indomitable is now
+chosen after a known failure; Stroke of Luck is not yet).
 It needs a known DC. A success or a save that fails without a roll spends
 nothing. A 20 is not an automatic success: the save succeeds only if 20 plus
 the modifiers meets the DC. A Short or Long Rest gives the use back.

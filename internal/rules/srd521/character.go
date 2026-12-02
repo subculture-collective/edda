@@ -105,6 +105,9 @@ type CharacterSheet struct {
 	// TemporaryHP is the character's pool of Temporary Hit Points
 	// (buff_state.go). It is not part of HP.
 	TemporaryHP int `json:"temporary_hp,omitempty"`
+	// FailedSave is a failed declared saving throw whose damage waits for the
+	// character's choice (failed_save.go).
+	FailedSave *WaitingFailedSave `json:"failed_save,omitempty"`
 	// TemporaryHPOffer is a grant of Temporary Hit Points waiting for the
 	// character's keep-or-replace choice; 0 when none waits.
 	TemporaryHPOffer int `json:"temporary_hp_offer,omitempty"`
@@ -284,6 +287,11 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	// The held flag is shown only; an unreadable one shows as not held, and the
 	// Heroic Inspiration action refuses it.
 	sheet.HeroicInspiration, _ = DecodeHeroicInspiration(stats)
+	// A failed save whose damage waits is shown for the choice; an unreadable
+	// one shows nothing, and the choice action refuses it.
+	if w, err := DecodeFailedSave(stats); err == nil && w != nil {
+		sheet.FailedSave = &WaitingFailedSave{Ability: w.Receipt.Ability, Total: w.Receipt.Check.Total, DC: *w.Receipt.DC}
+	}
 	if adjusted {
 		if hp > maxHP {
 			return nil, fmt.Errorf("invalid saved Hit Point vitals")

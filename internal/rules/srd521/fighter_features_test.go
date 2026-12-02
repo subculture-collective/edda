@@ -1,6 +1,7 @@
 package srd521
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -136,18 +137,38 @@ func TestFighterAttackCounts(t *testing.T) {
 	}
 }
 
-func TestIndomitableRerollsAKnownFailureAndKeepsTheNewRoll(t *testing.T) {
-	// Fighter 9: Dexterity 14 gives a +2 save; Indomitable adds +9. 2d6 rolls
-	// 6 and 5 (11). DC 15: the first d20 is 8 (total 10) and fails.
-	effect := SaveDamage{Ability: "dexterity", DC: 15, DCKnown: true, DamageType: "fire", DiceCount: 2, DieSides: 6, Indomitable: true}
-	_, sheet := fighterSheet(t, 9, 50, nil)
-	r, err := ResolveSaveDamage(sheet, effect, &zeroFaces{6, 5, 8, 7})
+// failedSave rolls the declared effect and opens its window with options.
+func failedSave(t *testing.T, sheet *CharacterSheet, effect SaveDamage, held *HeldInspiration, faces ...int) (*SaveDamageReceipt, *FailedSave) {
+	t.Helper()
+	dice := zeroFaces(faces)
+	r, err := ResolveSaveDamage(sheet, effect, &dice)
 	if err != nil {
 		t.Fatal(err)
 	}
+	w, ok := OpenFailedSave(r, "c1", "s1", FailedSaveOptions(sheet, held, 0))
+	if !ok {
+		return r, nil
+	}
+	return r, w
+}
+
+func TestIndomitableRerollsAKnownFailureAndKeepsTheNewRoll(t *testing.T) {
+	// Fighter 9: Dexterity 14 gives a +2 save; Indomitable adds +9. 2d6 rolls
+	// 6 and 5 (11). DC 15: the first d20 is 8 (total 10) and fails, and the
+	// damage waits for the choice.
+	effect := SaveDamage{Ability: "dexterity", DC: 15, DCKnown: true, DamageType: "fire", DiceCount: 2, DieSides: 6}
+	_, sheet := fighterSheet(t, 9, 50, nil)
+	if got := FailedSaveOptions(sheet, nil, 0); !slices.Equal(got, []string{FailedSaveIndomitable, FailedSaveAccept}) {
+		t.Fatalf("options: %v", got)
+	}
+	first, w := failedSave(t, sheet, effect, nil, 6, 5, 8)
+	if w == nil || first.Outcome != "failure" || first.Check.Total != 10 || first.Indomitable != nil {
+		t.Fatalf("first: %+v %+v", first, w)
+	}
 	// The new d20 is 7: 7 + 2 + 9 = 18 against DC 15 succeeds.
-	if r.Outcome != "success" || r.Check.Total != 18 || r.Indomitable == nil || r.Indomitable.Original.Total != 10 || r.Indomitable.Bonus != 9 || r.Indomitable.UsesBefore != 1 || r.Indomitable.UsesAfter != 0 || r.SaveDamage != 5 {
-		t.Fatalf("success: %+v %+v", r, r.Indomitable)
+	r, err := ResolveFailedSave(sheet, *w, FailedSaveIndomitable, Conditions{}, "", nil, 0, &zeroFaces{7})
+	if err != nil || r.Outcome != "success" || r.Check.Total != 18 || r.Indomitable == nil || r.Indomitable.Original.Total != 10 || r.Indomitable.Bonus != 9 || r.Indomitable.UsesBefore != 1 || r.Indomitable.UsesAfter != 0 || r.SaveDamage != 5 {
+		t.Fatalf("success: %+v %+v %v", r, r.Indomitable, err)
 	}
 	if !strings.Contains(r.Narrative("Aldric"), "Indomitable: the failed save (total 10) is rerolled with +9; the new roll (total 18) stands") {
 		t.Errorf("narrative: %s", r.Narrative("Aldric"))
@@ -155,38 +176,49 @@ func TestIndomitableRerollsAKnownFailureAndKeepsTheNewRoll(t *testing.T) {
 	if r.Check.Modifier.Value != 11 {
 		t.Errorf("modifier: %+v", r.Check.Modifier)
 	}
+	// The window's own receipt is unchanged by resolving it.
+	if w.Receipt.Check.Total != 10 || w.Receipt.Indomitable != nil {
+		t.Fatal("the window changed")
+	}
 
 	// The new roll stands even when worse: DC 20, first d20 12 (total 14), the
 	// reroll d20 1 gives 1 + 2 + 9 = 12.
 	effect.DC = 20
-	_, sheet = fighterSheet(t, 9, 50, nil)
-	if r, err = ResolveSaveDamage(sheet, effect, &zeroFaces{6, 5, 12, 1}); err != nil || r.Outcome != "failure" || r.Check.Total != 12 || r.Indomitable.Original.Total != 14 || r.SaveDamage != 11 {
+	_, w = failedSave(t, sheet, effect, nil, 6, 5, 12)
+	if r, err = ResolveFailedSave(sheet, *w, FailedSaveIndomitable, Conditions{}, "", nil, 0, &zeroFaces{1}); err != nil || r.Outcome != "failure" || r.Check.Total != 12 || r.Indomitable.Original.Total != 14 || r.SaveDamage != 11 {
 		t.Fatalf("worse reroll: %+v %v", r, err)
+	}
+	// Accepting keeps the failure and spends nothing.
+	if r, err = ResolveFailedSave(sheet, *w, FailedSaveAccept, Conditions{}, "", nil, 0, nil); err != nil || r.Outcome != "failure" || r.Indomitable != nil || r.SaveDamage != 11 || r.Check.Total != 14 {
+		t.Fatalf("accept: %+v %v", r, err)
 	}
 }
 
-func TestIndomitableIsNotSpentUnlessAKnownFailureIsRerolled(t *testing.T) {
-	effect := SaveDamage{Ability: "dexterity", DC: 15, DCKnown: true, DamageType: "fire", DiceCount: 1, DieSides: 6, Indomitable: true}
-	// A success rolls once and keeps the use.
+func TestIndomitableIsNotOfferedUnlessAKnownFailureWasRolled(t *testing.T) {
+	effect := SaveDamage{Ability: "dexterity", DC: 15, DCKnown: true, DamageType: "fire", DiceCount: 1, DieSides: 6}
 	_, sheet := fighterSheet(t, 9, 50, nil)
-	if r, err := ResolveSaveDamage(sheet, effect, &zeroFaces{3, 19}); err != nil || r.Indomitable != nil || r.Outcome != "success" {
-		t.Fatalf("success: %+v %v", r, err)
+	// A success opens no window.
+	if r, w := failedSave(t, sheet, effect, nil, 3, 19); w != nil || r.Outcome != "success" {
+		t.Fatalf("success: %+v", r)
 	}
 	// An automatic failure is not rerolled: a new roll would fail too.
-	effect.Conditions = Conditions{Unconscious: true, Prone: true}
-	if r, err := ResolveSaveDamage(sheet, effect, &zeroFaces{3}); err != nil || r.Indomitable != nil || r.AutoFail != "Unconscious" || r.Outcome != "failure" {
-		t.Fatalf("auto-fail: %+v %v", r, err)
+	auto := effect
+	auto.Conditions = Conditions{Unconscious: true, Prone: true}
+	if r, w := failedSave(t, sheet, auto, nil, 3); w != nil || r.AutoFail != "Unconscious" || r.Outcome != "failure" {
+		t.Fatalf("auto-fail: %+v", r)
 	}
-	effect.Conditions = Conditions{}
-	// A choice not made rerolls nothing.
-	effect.Indomitable = false
-	if r, err := ResolveSaveDamage(sheet, effect, &zeroFaces{3, 2}); err != nil || r.Indomitable != nil || r.Outcome != "failure" {
-		t.Fatalf("not chosen: %+v %v", r, err)
+	// A hidden DC opens none either: the outcome is unknown.
+	hidden := effect
+	hidden.DCKnown = false
+	if _, w := failedSave(t, sheet, hidden, nil, 3, 2); w != nil {
+		t.Fatal("hidden DC opened a window")
 	}
 }
 
 func TestIndomitableNegatives(t *testing.T) {
-	effect := SaveDamage{Ability: "dexterity", DC: 15, DCKnown: true, DamageType: "fire", DiceCount: 1, DieSides: 6, Indomitable: true}
+	effect := SaveDamage{Ability: "dexterity", DC: 15, DCKnown: true, DamageType: "fire", DiceCount: 1, DieSides: 6}
+	_, fighter := fighterSheet(t, 9, 50, nil)
+	_, open := failedSave(t, fighter, effect, nil, 3, 2)
 	for name, tc := range map[string]struct {
 		class  string
 		level  int
@@ -208,13 +240,20 @@ func TestIndomitableNegatives(t *testing.T) {
 		if reason := IndomitableReason(sheet, !tc.hidden); !strings.Contains(reason, tc.want) {
 			t.Errorf("%s: reason %q", name, reason)
 		}
-		e := effect
-		e.DCKnown = !tc.hidden
-		// A failed first roll with the standing choice refuses instead of
-		// spending: the resolver never rerolls without the feature.
-		if _, err := ResolveSaveDamage(sheet, e, &zeroFaces{3, 2, 19}); err == nil {
+		if tc.hidden {
+			continue
+		}
+		// No feature, no window; and a forged choice on a window refuses
+		// instead of rerolling.
+		if FailedSaveOptions(sheet, nil, 0) != nil {
+			t.Errorf("%s: offered", name)
+		}
+		if _, err := ResolveFailedSave(sheet, *open, FailedSaveIndomitable, Conditions{}, "", nil, 0, &zeroFaces{19}); err == nil {
 			t.Errorf("%s: rerolled", name)
 		}
+	}
+	if _, err := ResolveFailedSave(fighter, *open, "reroll-twice", Conditions{}, "", nil, 0, &zeroFaces{19}); err == nil {
+		t.Error("an unknown choice")
 	}
 	// Indomitable never rerolls an ability check: it has no check entry point.
 	_, sheet := fighterSheet(t, 9, 50, nil)
