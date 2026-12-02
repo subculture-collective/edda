@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
@@ -255,4 +256,100 @@ func TestIntegrationDarkOnesOwnLuckOnAFailedSave(t *testing.T) {
 	if got := f.resources(f.sheet())[srd521.FeatureDarkOnesOwnLuck]; got != "2/3" {
 		t.Fatalf("uses after %q", got)
 	}
+}
+
+// #1593: a Warlock 17 makes four Eldritch Blast beams, each its own attack
+// roll and 1d10 Force damage, at one creature or several; the entries must
+// match the beams. Agonizing Blast adds Charisma to each beam.
+func TestIntegrationEldritchBlastBeams(t *testing.T) {
+	e := newWarlockEnv(t, "Eldritch Blast", warlockOptions{level: 17, charisma: 16}, "eldritch-blast")
+	a := e.creature("Ghoul A", 200, 60, "none")
+	b := e.creature("Ghoul B", 200, 90, "none")
+	before := campaignSnapshot(t, e.campaign)
+	p := e.prepare(e.spell("eldritch-blast", 0))
+	if !p.Available || slices.ContainsFunc(p.Costs, func(c game.ActionCost) bool { return strings.HasPrefix(c.ResourceID, "spell-slot") }) || campaignSnapshot(t, e.campaign) != before || e.dice.calls != 0 {
+		t.Fatalf("preview: %+v", p)
+	}
+	// d20 12 + 9 hits Armor Class 14; each d10 shows 10.
+	e.dice.face = 12
+	four := e.request(e.spell("eldritch-blast", 0), a)
+	for _, targets := range [][]uuid.UUID{{a, b}, {a, b, a}, {a, b, a, b, a}} {
+		bad := four
+		bad.ActionID, bad.TargetIDs = uuid.New(), targets
+		e.refused(bad)
+	}
+	calls := e.dice.calls
+	hit := receiptAs[srd521.CohortCastReceipt](t, e.confirmTwice(four))
+	if len(hit.Results) != 4 || len(hit.Dice) != 4 || hit.Total != 40 || e.hp(a) != "160" || e.dice.calls-calls != 8 || !strings.HasPrefix(hit.Results[3].Outcome, "beam 4: hit") || !strings.Contains(hit.Results[0].Outcome, "10 force damage") || e.warlockLedger().PactSlotsSpent != 0 {
+		t.Fatalf("beams: %+v hp=%s rolls=%d", hit, e.hp(a), e.dice.calls-calls)
+	}
+	// Beams may be split between creatures.
+	split := e.cast("eldritch-blast", 0, a, b, b, a)
+	if e.hp(a) != "140" || e.hp(b) != "180" || len(split.Results) != 4 {
+		t.Fatalf("split: %+v a=%s b=%s", split, e.hp(a), e.hp(b))
+	}
+
+	// Warlock 4 makes one beam; with Agonizing Blast it adds Charisma +3.
+	low := newWarlockEnv(t, "One beam", warlockOptions{level: 4, charisma: 16, invocations: []string{"agonizing-blast:eldritch-blast"}}, "eldritch-blast")
+	foe := low.creature("Ghoul", 200, 60, "none")
+	low.dice.face = 12
+	low.refused(low.request(low.spell("eldritch-blast", 0), foe, foe))
+	one := low.cast("eldritch-blast", 0, foe)
+	if len(one.Results) != 1 || one.Total != 13 || low.hp(foe) != "187" || !strings.Contains(one.Results[0].Outcome, "Agonizing Blast") {
+		t.Fatalf("one beam: %+v hp=%s", one, low.hp(foe))
+	}
+}
+
+// #1490: Magical Cunning's rite restores up to half the Pact Magic slots,
+// rounded up, once until a Long Rest, and commits once under failures, races
+// and replays. An encounter's 6-second turns can't hold the 1-minute rite.
+func TestIntegrationMagicalCunningRestoresPactSlotsOnce(t *testing.T) {
+	rite := game.ActionIntent{Kind: srd521.FeatureMagicalCunning}
+	// Not at Warlock 1, and nothing to restore with every slot unspent.
+	f := newResourceTable(t, "warlock", 1, 16)
+	f.spend(map[string]any{"pact_slots_spent": 1})
+	f.refused(rite, "Warlock of level 2 or more")
+	f = newResourceTable(t, "warlock", 11, 16)
+	f.refused(rite, "No Pact Magic slot is expended")
+	f.spend(map[string]any{"pact_slots_spent": 3})
+	for _, intent := range []game.ActionIntent{{Kind: srd521.FeatureMagicalCunning, SlotLevel: 5}, {Kind: srd521.FeatureMagicalCunning, EntryID: "x"}, {Kind: srd521.FeatureMagicalCunning, Ability: "charisma"}} {
+		if p := f.previewIntent(intent); p.Available {
+			t.Fatalf("%+v was offered", intent)
+		}
+	}
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(rite)
+	if !p.Available || p.Costs[0] != (game.ActionCost{ResourceID: srd521.FeatureMagicalCunning, Amount: 1}) || !strings.Contains(strings.Join(p.Options, " "), "regain 2 expended level 5") || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	request := f.request(p, uuid.Nil)
+	f.rollsBack(request, nil, actionStages...)
+	request, result := f.races(request)
+	receipt := receiptAs[srd521.MagicalCunningReceipt](t, result)
+	if receipt.Regained != 2 || receipt.SlotsBefore != 0 || receipt.SlotsAfter != 2 || receipt.SlotLevel != 5 {
+		t.Fatalf("receipt: %+v", receipt)
+	}
+	if got := f.ledger(); got.PactSlotsSpent != 1 || got.MagicalCunningSpent != 1 {
+		t.Fatalf("saved: %+v", got)
+	}
+	f.replays(request, result)
+	if got := f.ledger(); got.PactSlotsSpent != 1 {
+		t.Fatalf("a replay restored again: %+v", got)
+	}
+	// A second rite waits for a Long Rest; a Short Rest restores the slots only.
+	f.spend(map[string]any{"pact_slots_spent": 3, "magical_cunning_spent": 1})
+	f.refused(rite, "finish a Long Rest")
+	f.restOnce(game.ActionIntent{Kind: srd521.ShortRest})
+	if got := f.ledger(); got.PactSlotsSpent != 0 || got.MagicalCunningSpent != 1 {
+		t.Fatalf("after a Short Rest: %+v", got)
+	}
+	f.restOnce(game.ActionIntent{Kind: srd521.LongRest})
+	if got := f.ledger(); got.MagicalCunningSpent != 0 {
+		t.Fatalf("after a Long Rest: %+v", got)
+	}
+	// An active encounter refuses the 1-minute rite.
+	f.spend(map[string]any{"pact_slots_spent": 1})
+	f.openFoe()
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	f.refused(rite, "takes 1 minute")
 }

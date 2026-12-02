@@ -29,7 +29,7 @@ func TestWarlockSpellListIsThePrintedList(t *testing.T) {
 	if counts != WarlockSpellCounts {
 		t.Fatalf("per level %v", counts)
 	}
-	for id, want := range map[string]bool{"eldritch-blast": true, "chill-touch": true, "hex": true, "charm-person": true, "circle-of-death": true, "power-word-kill": true, "mage-armor": false, "cure-wounds": false, "fireball": false} {
+	for id, want := range map[string]bool{"eldritch-blast": true, "chill-touch": true, "hex": true, "charm-person": true, "circle-of-death": true, "power-word-kill": true, "mind-spike": true, "mage-armor": false, "cure-wounds": false, "fireball": false, "speak-with-dead": false} {
 		if _, got := WarlockListSpell(id); got != want {
 			t.Errorf("%s on the list: %t", id, got)
 		}
@@ -91,7 +91,8 @@ func TestWarlockTableAndPactMagicSlots(t *testing.T) {
 		}
 		got := resourceMap(sheet)
 		slot := "spell-slot-" + itoa(PactSlotLevel(level))
-		if got[slot] != itoa(PactSlots(level))+"/"+itoa(PactSlots(level)) || len(got) != 1 {
+		// Magical Cunning's once-per-Long-Rest use joins at level 2.
+		if got[slot] != itoa(PactSlots(level))+"/"+itoa(PactSlots(level)) || len(got) != min(level, 2) || (level >= 2 && got[FeatureMagicalCunning] != "1/1") {
 			t.Fatalf("level %d resources %v", level, got)
 		}
 		if !slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == FeaturePactMagic && !c.Playable }) {
@@ -358,7 +359,7 @@ func TestDarkOnesBlessingTemporaryHitPoints(t *testing.T) {
 	for _, c := range g.sheet().Capabilities {
 		rows = append(rows, c.ID)
 	}
-	if !slices.Equal(rows, []string{FeatureEldritchInvocations, FeaturePactMagic, FiendPatron, FeatureDarkOnesBlessing, "fiend-spells", FeatureDarkOnesOwnLuck}) {
+	if !slices.Equal(rows, []string{FeatureEldritchInvocations, FeaturePactMagic, FeatureMagicalCunning, FiendPatron, FeatureDarkOnesBlessing, "fiend-spells", FeatureDarkOnesOwnLuck}) {
 		t.Fatalf("rows %v", rows)
 	}
 	g = resourceBuild(t, "warlock", 2, 14)
@@ -433,5 +434,93 @@ func TestDarkOnesOwnLuckOnAFailedSave(t *testing.T) {
 	}
 	if _, err := Lifecycle(&g.build, g.sheet(), LongRest, "", "long", 100, nil); err != nil || g.build.Features.OwnLuckSpent != 0 {
 		t.Fatalf("long rest %v %+v", err, g.build.Features)
+	}
+}
+
+// #1593: Eldritch Blast makes one beam, two at character level 5, three at 11
+// and four at 17. Each beam is its own attack that rolls one d10 of Force
+// damage whatever the level, and Agonizing Blast adds Charisma to each beam.
+func TestEldritchBlastBeams(t *testing.T) {
+	for level, want := range map[int]int{1: 1, 4: 1, 5: 2, 10: 2, 11: 3, 16: 3, 17: 4, 20: 4} {
+		if got := EldritchBlastBeams(level); got != want {
+			t.Errorf("level %d: %d beams, want %d", level, got, want)
+		}
+	}
+	if !IsStrikeSpell(EldritchBlastSpell) || StrikeCount(EldritchBlastSpell, 0) != 0 {
+		t.Fatal("Eldritch Blast is not a strike spell scaled by level")
+	}
+	g := warlockCaster(resourceBuild(t, "warlock", 17, 16), []string{"agonizing-blast:eldritch-blast"}, EldritchBlastSpell)
+	sheet := g.sheet()
+	if s := spellNamed(sheet, EldritchBlastSpell); s == nil || len(s.SlotLevels) != 0 || !s.Playable {
+		t.Fatalf("Eldritch Blast %+v", s)
+	}
+	spell := circle(t, EldritchBlastSpell)
+	// A level 17 beam still rolls one d10: 10 Force, plus 3 from Agonizing Blast.
+	hit, err := ResolveSpellAttack(sheet, spell, 17, 10, IncomingAttack{}, &waveDice{faces: []int{15, 10}})
+	if err != nil || hit.DamageType != "force" || len(hit.DamageDice) != 1 || hit.Damage != 13 || hit.AgonizingBlast != 3 {
+		t.Fatalf("beam %+v %v", hit, err)
+	}
+	// A Critical Hit doubles the die, not Agonizing Blast.
+	crit, _ := ResolveSpellAttack(sheet, spell, 17, 30, IncomingAttack{}, &waveDice{faces: []int{20, 4, 5}})
+	if len(crit.DamageDice) != 2 || crit.Damage != 4+5+3 {
+		t.Fatalf("critical beam %+v", crit)
+	}
+	// Without Agonizing Blast the beam deals its die alone.
+	plain := warlockCaster(resourceBuild(t, "warlock", 17, 16), nil, EldritchBlastSpell).sheet()
+	if beam, _ := ResolveSpellAttack(plain, spell, 17, 10, IncomingAttack{}, &waveDice{faces: []int{15, 10}}); beam.Damage != 10 || beam.AgonizingBlast != 0 {
+		t.Fatalf("plain beam %+v", beam)
+	}
+}
+
+// #1490: Magical Cunning restores expended Pact Magic slots up to half the
+// maximum, rounded up, once until a Long Rest.
+func TestMagicalCunningRestoresHalfThePactSlots(t *testing.T) {
+	for _, c := range []struct{ maximum, expended, want int }{{3, 3, 2}, {1, 1, 1}, {2, 2, 1}, {4, 4, 2}, {4, 1, 1}, {3, 0, 0}} {
+		if got := MagicalCunningRegain(c.maximum, c.expended); got != c.want {
+			t.Errorf("%d of %d expended: regains %d, want %d", c.expended, c.maximum, got, c.want)
+		}
+	}
+	// A Warlock 1 has no Magical Cunning.
+	g := resourceBuild(t, "warlock", 1, 16)
+	g.build.Features.PactSlotsSpent = 1
+	if b := g.fresh(); MagicalCunningReason(&b, g.sheet()) == "" {
+		t.Fatal("Magical Cunning at Warlock 1")
+	}
+	g.build.Features.MagicalCunningSpent = 1
+	if _, err := g.project(); err == nil {
+		t.Fatal("a Warlock 1 spent Magical Cunning")
+	}
+	// A Warlock 11 has three level 5 slots; with all three spent it regains two.
+	g = resourceBuild(t, "warlock", 11, 16)
+	if got := resourceMap(g.sheet()); got[FeatureMagicalCunning] != "1/1" {
+		t.Fatalf("resources %v", got)
+	}
+	if b := g.fresh(); !strings.Contains(MagicalCunningReason(&b, g.sheet()), "No Pact Magic slot") {
+		t.Fatal("rite with no expended slot")
+	}
+	g.build.Features.PactSlotsSpent = 3
+	b := g.fresh()
+	r, err := UseMagicalCunning(&b, g.sheet())
+	if err != nil || r.Regained != 2 || r.SlotsBefore != 0 || r.SlotsAfter != 2 || r.SlotLevel != 5 || b.Features.PactSlotsSpent != 1 || b.Features.MagicalCunningSpent != 1 || !slices.Contains(r.SourceIDs, magicalCunningSource) {
+		t.Fatalf("rite %+v %v %+v", r, err, b.Features)
+	}
+	// A second rite before a Long Rest is refused, even with slots expended.
+	g.build.Features = b.Features
+	g.build.Features.PactSlotsSpent = 3
+	if b := g.fresh(); !strings.Contains(MagicalCunningReason(&b, g.sheet()), "Long Rest") {
+		t.Fatal("second rite")
+	}
+	// A Short Rest restores the slots but not the rite; a Long Rest restores both.
+	if _, err := Lifecycle(&g.build, g.sheet(), ShortRest, "", "short", 100, nil); err != nil || g.build.Features.MagicalCunningSpent != 1 || g.build.Features.PactSlotsSpent != 0 {
+		t.Fatalf("short rest %v %+v", err, g.build.Features)
+	}
+	if _, err := Lifecycle(&g.build, g.sheet(), LongRest, "", "long", 100, nil); err != nil || g.build.Features.MagicalCunningSpent != 0 {
+		t.Fatalf("long rest %v %+v", err, g.build.Features)
+	}
+	// Another class can't save the rite.
+	other := resourceBuild(t, "sorcerer", 5, 16)
+	other.build.Features.MagicalCunningSpent = 1
+	if _, err := other.project(); err == nil {
+		t.Fatal("a Sorcerer spent Magical Cunning")
 	}
 }

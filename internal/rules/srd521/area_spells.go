@@ -406,7 +406,8 @@ type AttackSpell struct {
 	Type   string
 	Ranged bool
 	Dice   int
-	// Fixed marks a spell whose higher slot adds rays, not damage dice.
+	// Fixed marks a spell whose higher slot or cantrip tier adds rays or
+	// beams, not damage dice.
 	Fixed bool
 }
 
@@ -423,6 +424,8 @@ var attackSpells = map[string]AttackSpell{
 	ChromaticOrbSpell: {Sides: 8, Ranged: true, Dice: 3},
 	// Scorching Ray's higher slot adds a ray; each ray is its own attack.
 	ScorchingRaySpell: {Sides: 6, Type: "fire", Ranged: true, Dice: 2, Fixed: true},
+	// Eldritch Blast's cantrip tiers add beams; each beam rolls one d10.
+	EldritchBlastSpell: {Sides: 10, Type: "force", Ranged: true, Dice: 1, Fixed: true},
 	// Sorcerous Burst's damage type is the caster's choice (SorcerousBurstTypes)
 	// and its 8s explode.
 	SorcerousBurstSpell: {Sides: 8, Ranged: true},
@@ -489,7 +492,7 @@ func ResolveChoiceSpellAttack(sheet *CharacterSheet, spell CohortSpell, level, s
 		return attack, err
 	}
 	count := CantripTier(level)
-	if spell.Level > 0 && cantrip.Fixed {
+	if cantrip.Fixed {
 		count = cantrip.Dice
 	} else if spell.Level > 0 {
 		count = cantrip.Dice + slot - spell.Level

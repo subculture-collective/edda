@@ -1,4 +1,4 @@
-# Warlock fixture, Pact Magic, invocations, Mystic Arcanum and the Fiend Patron (#1502, #1503, #1554, #1555, #1556, #1557, #1497, #1499)
+# Warlock fixture, Pact Magic, invocations, Mystic Arcanum and the Fiend Patron (#1502, #1503, #1554, #1555, #1556, #1557, #1497, #1499, #1490, #1593)
 
 Part of #2154. These run on the isolated [class feature fixtures](class-features.md):
 an entitled Warlock of any level from 1 to 20, built as in [class
@@ -19,6 +19,7 @@ none chosen or none spent:
 | Field | Meaning |
 |---|---|
 | `pact_slots_spent` | spent Pact Magic slots |
+| `magical_cunning_spent` | 1 once Magical Cunning's rite was performed since the last Long Rest |
 | `invocations` | chosen Eldritch Invocations: `armor-of-shadows`, `agonizing-blast:<cantrip>` |
 | `mystic_arcanum` | the Mystic Arcanum spells of levels 6, 7, 8 and 9, in that order |
 | `arcanum_6_spent` … `arcanum_9_spent` | 1 once that level's Mystic Arcanum spell was cast since the last Long Rest |
@@ -55,6 +56,27 @@ built from the spell records) within the table's Cantrips (2, 3 from level 4,
 4 from 10) and Prepared Spells (2 at level 1 to 15 at 19) counts, a leveled one
 no higher than the slot level.
 
+## Magical Cunning (#1490)
+
+From Warlock level 2, `magical-cunning` performs a 1-minute rite. At its end the
+Warlock regains expended Pact Magic slots, but no more than half its maximum,
+rounded up: a Warlock 11 with all three slots spent regains two, a Warlock 1
+would regain its one. The rite is listed as the `magical-cunning` resource, once
+until a Long Rest; a Short Rest restores the slots but not the rite. It is
+refused with no slot expended, after it was used, and during an active
+encounter, whose 6-second turns can't hold a 1-minute rite. It is not casting.
+The web client offers it with the other class features; the TUI lists it but
+has no command.
+
+## Eldritch Blast (#1593)
+
+Eldritch Blast is a cohort cantrip on the Warlock list. It makes one beam, two
+at character level 5, three at 11 and four at 17. Each beam is a separate
+ranged spell attack within 120 feet that deals 1d10 Force damage on a hit, so
+a higher level adds beams, never dice. The cast names one creature for every
+beam or one entry for each beam, as Scorching Ray does; any other number of
+entries is refused. See [the spell cohort](spell-cohort.md#darts-and-rays).
+
 ## Eldritch Invocations
 
 The table's count is 1 at level 1, then 3, 5, 6, 7, 8, 9 and 10 at levels 2, 5,
@@ -62,7 +84,8 @@ The table's count is 1 at level 1, then 3, 5, 6, 7, 8, 9 and 10 at levels 2, 5,
 
 - **Agonizing Blast** (#1502), from Warlock level 2: `agonizing-blast:<cantrip>`
   names a Warlock cantrip the Warlock knows that makes a damaging spell attack
-  Edda plays (Chill Touch, Poison Spray). The Charisma modifier is added once to
+  Edda plays (Chill Touch, Eldritch Blast, Poison Spray). With Eldritch Blast
+  it adds to each beam. The Charisma modifier is added once to
   that cantrip's damage roll on a hit; a Critical Hit doesn't double it, a
   negative modifier lowers the damage to at least 0, and other cantrips get
   nothing. It may be taken again for a different cantrip.
@@ -104,15 +127,15 @@ use left the option isn't offered. The receipt records the roll under
 
 ## Not covered
 
-- Eldritch Blast is not a cohort spell yet (its beams are #1593), so Agonizing
-  Blast covers Chill Touch and Poison Spray only.
+- Eldritch Blast against an object, and the invocations that change its
+  range or push its target.
 - Pact of the Blade (#1530, #1531, #1533): conjuring a weapon needs an
   inventory item the bond creates and removes, and its five-foot, one-minute
   ending needs tracked positions.
 - Dark One's Blessing when someone else reduces an enemy within 10 feet of the
   Warlock; Dark One's Own Luck on an ability check or a save that isn't a
-  declared one; Magical Cunning; Contact Patron; Fiend Spells; the other
-  invocations and Fiend Patron features.
+  declared one; Contact Patron; Fiend Spells; the other invocations and Fiend
+  Patron features.
 - Replacing cantrips, prepared spells, invocations and Mystic Arcanum spells on
   a level gain.
 
@@ -121,11 +144,13 @@ use left the option isn't offered. The receipt records the roll under
 - `internal/rules/srd521/warlock_test.go`: the list against the spell records,
   the table's columns, slots at every level, rests, casting, advancement,
   invocation prerequisites, Agonizing Blast, Armor of Shadows, Mystic Arcanum,
-  the Blessing's amount and Dark One's Own Luck.
+  the Blessing's amount, Dark One's Own Luck, Magical Cunning and Eldritch
+  Blast's beams.
 - `internal/handlers/warlock_integration_test.go` (PostgreSQL): inert previews,
   rollback at each write, racing and replayed confirmations, the Short Rest,
-  Armor of Shadows' Armor Class, Mystic Arcanum's use, the Blessing on a kill
-  and Dark One's Own Luck on a failed save.
+  Armor of Shadows' Armor Class, Mystic Arcanum's use, the Blessing on a kill,
+  Dark One's Own Luck on a failed save, Magical Cunning's rite and Eldritch
+  Blast's beams.
 - `tui/character/class_features_test.go`.
 
 ## Source

@@ -24,7 +24,7 @@ func isAfflictionSpell(id string) bool {
 // orb leaps to the next one, with its own attack and damage roll. Any other
 // spell attack has one target.
 func confirmSpellAttacks(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, plan *game.CohortPlan, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
-	if plan.Spell.ID == srd521.ScorchingRaySpell {
+	if plan.Spell.ID == srd521.ScorchingRaySpell || plan.Spell.ID == srd521.EldritchBlastSpell {
 		return confirmRays(ctx, tx, campaignID, pc, sheet, plan, targets, encounter, request, r, dice)
 	}
 	if plan.Spell.ID != srd521.ChromaticOrbSpell {

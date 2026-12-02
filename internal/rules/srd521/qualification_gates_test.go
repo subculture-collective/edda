@@ -72,6 +72,8 @@ type rosterScope struct {
 		Body    string   `json:"body"`
 	} `json:"gates"`
 	Rosters map[string][]string `json:"finite_protocol_rosters"`
+	// SpellOwners maps each Warlock consumed spell to its source keys.
+	SpellOwners map[string][]string `json:"spell_owners"`
 }
 
 func loadRosterScope(repo fs.FS, path string) (rosterScope, error) {
@@ -327,7 +329,7 @@ func TestQualificationGates(t *testing.T) {
 			want = warlockExecution
 		case 1736:
 			want = warlockConditions
-		case 1733:
+		case 1733, 1734, 1735:
 			want = append(append([]int{}, warlockExecution...), warlockConditions...)
 			slices.Sort(want)
 		}
@@ -337,7 +339,7 @@ func TestQualificationGates(t *testing.T) {
 		// The casting-output gates consume exactly the four shared casting
 		// adapters.
 		switch g.Issue {
-		case 1454, 1456, 1458, 2008, 2038, 2039, 2040:
+		case 1454, 1456, 1458, 2008, 2038, 2039, 2040, 1737:
 			want = []int{1447, 1448, 1449, 1450}
 		}
 		if fmt.Sprint(g.Inputs) != fmt.Sprint(want) {
@@ -436,19 +438,31 @@ func TestQualificationGates(t *testing.T) {
 			executionRoster = roster
 		}
 	}
-	cohort := gate(1733)
-	cohortKey, depends, cohortRoster := scopeGate(cohort.Title)
-	var required []string
-	for _, n := range cohort.Requires {
-		key, _, _ := scopeGate(gate(n).Title)
-		required = append(required, key)
+	// The three execution cohorts each consume both outputs, and their
+	// rosters partition the 244 execution consumers in order.
+	var cohorts []string
+	for _, n := range []int{1733, 1734, 1735} {
+		cohort := gate(n)
+		cohortKey, depends, cohortRoster := scopeGate(cohort.Title)
+		var required []string
+		for _, r := range cohort.Requires {
+			key, _, _ := scopeGate(gate(r).Title)
+			required = append(required, key)
+		}
+		slices.Sort(required)
+		if cohortKey != cohort.Roster || fmt.Sprint(cohort.Requires) != "[1732 1736]" || !slices.Equal(depends, required) {
+			t.Errorf("Warlock cohort %s depends on %v but requires %v (%v)", cohortKey, depends, cohort.Requires, required)
+		}
+		cohorts = append(cohorts, cohortRoster...)
 	}
-	slices.Sort(required)
-	if cohortKey != cohort.Roster || fmt.Sprint(cohort.Requires) != "[1732 1736]" || !slices.Equal(depends, required) {
-		t.Errorf("Warlock cohort %s depends on %v but requires %v (%v)", cohortKey, depends, cohort.Requires, required)
+	if !slices.Equal(cohorts, executionRoster) || len(slices.Compact(slices.Sorted(slices.Values(cohorts)))) != 244 {
+		t.Errorf("Warlock cohort rosters %d do not partition the %d-entry execution roster", len(cohorts), len(executionRoster))
 	}
-	if len(cohortRoster) != 90 || !slices.Equal(cohortRoster, executionRoster[:len(cohortRoster)]) {
-		t.Errorf("Warlock cohort roster %d is not a prefix of the %d-entry execution roster", len(cohortRoster), len(executionRoster))
+	// The casting gate consumes the four shared casting seams #1447-#1450 for
+	// exactly the proposal's 117 Warlock consumed spells.
+	casting := gate(1737)
+	if key, depends, _ := scopeGate(casting.Title); key != "casting-output" || fmt.Sprint(depends) != "[330:cast-components 330:cast-cost-privacy 330:cast-long-ritual 330:effect-time-span-stack]" || casting.Scope != warlockScopePath || casting.Consumers != len(warlock.SpellOwners) || casting.Consumers != 117 {
+		t.Errorf("Warlock casting gate %s depends on %v: %d consumers, %d spell owners", key, depends, casting.Consumers, len(warlock.SpellOwners))
 	}
 
 	// Each violation is rejected on its own.
