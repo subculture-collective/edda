@@ -330,6 +330,7 @@ func applyWave2Effects(sheet *CharacterSheet, effects []RangerEffect, recipient 
 			sheet.Capabilities = append(sheet.Capabilities, Capability{ID: c.spell, Label: c.label, SourceID: SourceID(c.spell)})
 		}
 	}
+	applyCoverageSenses(sheet, effects, recipient, now)
 	if e, ok := governingRangerEffect(effects, ProtectionFromPoisonSpell, recipient, now); ok {
 		sheet.Resistances = append(sheet.Resistances, ProtectionFromPoisonResistance(e.CastID))
 		sheet.Capabilities = append(sheet.Capabilities, Capability{ID: ProtectionFromPoisonSpell, Label: "Protection from Poison: Advantage on saving throws to avoid or end the Poisoned condition", SourceID: SourceID(ProtectionFromPoisonSpell)})

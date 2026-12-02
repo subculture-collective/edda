@@ -1,5 +1,7 @@
 package srd521
 
+import "slices"
+
 // The first spell-coverage wave (SRD 5.2.1 PDF pp. 111, 117, 139, 143, 160, 164
 // and 169-171; adapted, see Attribution): spells printed on several class lists
 // that the isolated spell cohort could list but not cast. Inflict Wounds is a
@@ -135,3 +137,23 @@ var healEnds = []string{ConditionBlinded, ConditionDeafened, ConditionPoisoned}
 
 // HealEndedConditions lists the conditions Heal ends on its target.
 func HealEndedConditions() []string { return append([]string(nil), healEnds...) }
+
+// SeeInvisibilitySense and TruesightSense are the sheet sense IDs the two sight
+// spells give. See Invisibility's sight has no range of its own (its Feet is 0).
+const (
+	SeeInvisibilitySense = "see-invisibility"
+	TruesightSense       = "truesight"
+)
+
+// applyCoverageSenses lists the senses a live See Invisibility and True Seeing
+// give the recipient: the encounter reads them as sight that sees Invisible
+// creatures, and Truesight also sees in Darkness (see combat/scene_light.go).
+func applyCoverageSenses(sheet *CharacterSheet, effects []RangerEffect, recipient string, now int) {
+	if _, ok := governingRangerEffect(effects, SeeInvisibilitySpell, recipient, now); ok {
+		sheet.Senses = append(sheet.Senses, SheetSense{ID: SeeInvisibilitySense, Label: "See Invisibility", Source: SourceID(SeeInvisibilitySpell)})
+	}
+	if e, ok := governingRangerEffect(effects, TrueSeeingSpell, recipient, now); ok {
+		sheet.Senses = slices.DeleteFunc(sheet.Senses, func(s SheetSense) bool { return s.ID == TruesightSense })
+		sheet.Senses = append(sheet.Senses, SheetSense{ID: TruesightSense, Label: "Truesight", Feet: e.Potency, Source: SourceID(TrueSeeingSpell)})
+	}
+}

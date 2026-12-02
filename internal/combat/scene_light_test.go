@@ -67,3 +67,64 @@ func TestSceneLightFeedsSight(t *testing.T) {
 		t.Fatal("Devil's Sight saw through fog")
 	}
 }
+
+// See Invisibility and Truesight see an Invisible creature as if it were
+// visible, Truesight within its range only, and Truesight also sees in
+// Darkness and magical Darkness but not through fog. Blinded sees nothing.
+func TestSeeInvisibleAndTruesight(t *testing.T) {
+	e, p, n := meleeEncounter(t, 30)
+	distance := 30
+	e.Space.DistanceFeet = &distance
+	addInstance(t, npcActor(e), srd521.ConditionInstance{ID: "invisibility-1", Condition: srd521.ConditionInvisible})
+	if e.PlayerSees(n) {
+		t.Fatal("an Invisible foe is seen with no sense")
+	}
+	e.Light = &SceneLight{SeesInvisible: []uuid.UUID{p}}
+	if attack, _, err := e.PlayerAttack(); err != nil || !e.PlayerSees(n) || len(attack.Disadvantage) != 0 || !npcActor(e).Has(srd521.ConditionInvisible) {
+		t.Fatalf("See Invisibility: %+v %v", attack, err)
+	}
+	// The foe's own attack on the player is unchanged: it has no such sense.
+	if incoming, err := e.IncomingAttack(); err != nil || len(incoming.Advantage)+len(incoming.Disadvantage) != 0 {
+		t.Fatalf("the foe's attack: %+v %v", incoming, err)
+	}
+	// Truesight reaches its range, 120 feet, and no farther.
+	e.Light = &SceneLight{Truesight: map[uuid.UUID]int{p: 120}}
+	far := 120
+	e.Space.DistanceFeet = &far
+	if !e.PlayerSees(n) {
+		t.Fatal("Truesight did not reach 120 feet")
+	}
+	far = 121
+	if e.PlayerSees(n) {
+		t.Fatal("Truesight reached beyond 120 feet")
+	}
+	// A foe with Truesight sees an Invisible player.
+	far = 60
+	addInstance(t, player(e), srd521.ConditionInstance{ID: "invisibility-2", Condition: srd521.ConditionInvisible})
+	if incoming, _ := e.IncomingAttack(); len(incoming.Disadvantage) == 0 {
+		t.Fatalf("no sense: %+v", incoming)
+	}
+	e.Light = &SceneLight{Truesight: map[uuid.UUID]int{n: 60}}
+	if incoming, _ := e.IncomingAttack(); len(incoming.Disadvantage) != 0 {
+		t.Fatalf("the foe's Truesight: %+v", incoming)
+	}
+	// Truesight sees in Darkness and in magical Darkness, not in fog.
+	e.Light = &SceneLight{Levels: map[uuid.UUID]string{n: LightDark}, Truesight: map[uuid.UUID]int{p: 60}}
+	e.Zone = &SpellZone{Spell: srd521.DarknessSpell, CasterID: p, Members: []uuid.UUID{n}}
+	if e.Unseen(n) {
+		t.Fatal("Truesight did not see into magical Darkness")
+	}
+	e.Zone = &SpellZone{Spell: srd521.FogCloudSpell, CasterID: p, Members: []uuid.UUID{n}}
+	if !e.Unseen(n) {
+		t.Fatal("Truesight saw through fog")
+	}
+	// A Blinded observer sees nothing, whatever its sense.
+	e.Zone = nil
+	e.Light = &SceneLight{SeesInvisible: []uuid.UUID{p}}
+	npcActor(e).Instances = nil
+	addInstance(t, npcActor(e), srd521.ConditionInstance{ID: "invisibility-3", Condition: srd521.ConditionInvisible})
+	addInstance(t, player(e), srd521.ConditionInstance{ID: "blind", Condition: srd521.ConditionBlinded})
+	if e.PlayerSees(n) {
+		t.Fatal("a Blinded observer saw")
+	}
+}

@@ -56,7 +56,7 @@ func (e *Encounter) Provoker() *EncounterActor {
 		return nil
 	}
 	seen, known := e.Sees(foe.ID.String(), player.ID.String())
-	if !known || !seen || !srd521.CanSee(e.combatant(*foe), e.seenBy(*player, *foe)) {
+	if !known || !seen || !srd521.CanSee(e.seenBy(*foe, *player), e.seenBy(*player, *foe)) {
 		return nil
 	}
 	return foe

@@ -1,5 +1,7 @@
 package srd521
 
+import "slices"
+
 // The second spell-coverage wave (SRD 5.2.1 PDF pp. 131, 135-136, 141, 143-144,
 // 160, 163 and 166-171; adapted, see Attribution): spells the shared Advantage
 // rider, the foe roll modifiers, light and sight, and summons made reachable.
@@ -36,4 +38,9 @@ func init() {
 	attackSpells[GuidingBoltSpell] = AttackSpell{Sides: 6, Type: "radiant", Ranged: true, Dice: GuidingBoltDice}
 	// Faerie Fire: a 20-foot Cube; each creature in it saves or is outlined.
 	areaSpells[FaerieFireSpell] = AreaSpell{Shape: "cube", SizeFeet: 20, Ability: "dexterity", Exposed: true}
+}
+
+// coverage2Spells lists every spell of this wave.
+func coverage2Spells() []CohortSpell {
+	return slices.Concat(coverage2AttackSpells, coverage2AreaSpells)
 }

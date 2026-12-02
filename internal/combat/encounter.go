@@ -1118,7 +1118,7 @@ func (e *Encounter) dodgeDisadvantage(a EncounterActor) string {
 			attacker = *e.npc()
 		}
 	}
-	if !a.Dodging || a.IsIncapacitated() || actorSpeed(a) == 0 || e.Space == nil || e.Space.LineOfSight == nil || !*e.Space.LineOfSight || e.Space.Cover == "total" || !srd521.CanSee(e.combatant(a), e.seenBy(attacker, a)) {
+	if !a.Dodging || a.IsIncapacitated() || actorSpeed(a) == 0 || e.Space == nil || e.Space.LineOfSight == nil || !*e.Space.LineOfSight || e.Space.Cover == "total" || !srd521.CanSee(e.seenBy(a, attacker), e.seenBy(attacker, a)) {
 		return ""
 	}
 	return DodgeDisadvantage

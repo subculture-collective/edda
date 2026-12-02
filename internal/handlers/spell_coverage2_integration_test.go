@@ -150,3 +150,87 @@ func TestIntegrationAdvantageRiderOnTheFoesAttackAndTheAllies(t *testing.T) {
 		t.Fatalf("a later attack: %+v", turn.NPC[0])
 	}
 }
+
+// #1395 and #1428: See Invisibility and True Seeing are sight the shared rule
+// reads in an encounter. Mira stands 5 feet from the Rival, which is Invisible.
+func TestIntegrationSeeInvisibilityAndTrueSeeingAreSight(t *testing.T) {
+	e := newCircleEnv(t, "Real sight")
+	e.entitle("see-invisibility", "true-seeing")
+	e.setClock(1000)
+	e.mushroomPowder(25)
+	rival := startWaveEncounter(t, e, false)
+	invisible := func(on bool) {
+		e.mutateEncounter(func(enc *combat.Encounter) {
+			for i := range enc.Actors {
+				if enc.Actors[i].ID == rival {
+					enc.Actors[i].Instances = nil
+					if on {
+						enc.Actors[i].Instances = []srd521.ConditionInstance{{ID: "invisibility-1", Condition: srd521.ConditionInvisible}}
+					}
+				}
+			}
+		})
+	}
+	disadvantage := func() []string {
+		e.t.Helper()
+		e.endTurnWith(3)
+		facts, _, err := e.encounter().PlayerAttack()
+		if err != nil {
+			e.t.Fatal(err)
+		}
+		return facts.Disadvantage
+	}
+	invisible(true)
+	if got := disadvantage(); len(got) == 0 {
+		t.Fatalf("without a sense, an Invisible foe: %v", got)
+	}
+	// The spells are cast outside the encounter, whose clock the fixture keeps.
+	e.mutateEncounter(func(enc *combat.Encounter) { enc.Status = "completed" })
+	e.cast("see-invisibility", 2, e.mira)
+	e.mutateEncounter(func(enc *combat.Encounter) { enc.Status = "active" })
+	got := disadvantage()
+	if len(got) != 0 || !e.actorOf(rival).Has(srd521.ConditionInvisible) {
+		t.Fatalf("with See Invisibility: %v, Invisible left: %v", got, e.actorOf(rival).Has(srd521.ConditionInvisible))
+	}
+}
+
+func TestIntegrationTrueSeeingRangeAndDarkness(t *testing.T) {
+	e := newCircleEnv(t, "Truesight")
+	e.entitle("true-seeing")
+	e.setClock(1000)
+	e.mushroomPowder(25)
+	rival := startWaveEncounter(t, e, false)
+	e.mutateEncounter(func(enc *combat.Encounter) { enc.Status = "completed" })
+	e.cast("true-seeing", 6, e.mira)
+	e.mutateEncounter(func(enc *combat.Encounter) {
+		enc.Status = "active"
+		for i := range enc.Actors {
+			if enc.Actors[i].ID == rival {
+				enc.Actors[i].Instances = []srd521.ConditionInstance{{ID: "invisibility-1", Condition: srd521.ConditionInvisible}}
+			}
+		}
+	})
+	e.endTurnWith(3)
+	disadvantage := func(feet int) []string {
+		e.t.Helper()
+		enc := e.encounter()
+		*enc.Space.DistanceFeet = feet
+		enc.Light = &combat.SceneLight{Levels: map[uuid.UUID]string{}, Truesight: map[uuid.UUID]int{e.mira: 120}}
+		facts, _, err := enc.PlayerAttack()
+		if err != nil {
+			e.t.Fatal(err)
+		}
+		return facts.Disadvantage
+	}
+	// Truesight 120 feet: the Invisible foe is seen at 120 and not at 125.
+	if got := disadvantage(120); len(got) != 0 {
+		t.Fatalf("at 120 feet: %v", got)
+	}
+	if got := disadvantage(125); len(got) == 0 {
+		t.Fatalf("at 125 feet: %v", got)
+	}
+	// The sense is on the sheet, and Darkness doesn't hide a creature in range.
+	if !slices.ContainsFunc(e.sheetOf(e.mira).Senses, func(s srd521.SheetSense) bool { return s.ID == "truesight" && s.Feet == 120 }) {
+		t.Fatalf("senses: %+v", e.sheetOf(e.mira).Senses)
+	}
+}

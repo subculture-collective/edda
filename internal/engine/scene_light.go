@@ -15,11 +15,8 @@ import (
 // player carries, the player's Darkvision and Devil's Sight, and each foe's
 // stat block Darkvision. Without a ruling the encounter reads no light.
 func (r *emanationRun) sceneLight(ctx context.Context, encounter *combat.Encounter, caster *areaCaster, now int) (*combat.SceneLight, error) {
-	levels, ok := game.ReadSceneLight(caster.Stats, caster.Location)
-	if !ok {
-		return nil, nil
-	}
-	light := &combat.SceneLight{Levels: map[uuid.UUID]string{}, Darkvision: map[uuid.UUID]int{}}
+	levels, ruled := game.ReadSceneLight(caster.Stats, caster.Location)
+	light := &combat.SceneLight{Levels: map[uuid.UUID]string{}, Darkvision: map[uuid.UUID]int{}, Truesight: map[uuid.UUID]int{}}
 	for _, a := range encounter.Actors {
 		if level, ok := levels[a.ID]; ok {
 			light.Levels[a.ID] = level
@@ -28,6 +25,9 @@ func (r *emanationRun) sceneLight(ctx context.Context, encounter *combat.Encount
 	emitter, err := game.ReadLightEmitter(ctx, r.tx, r.campaignID, domain.PlayerCharacter{ID: caster.ID, Stats: caster.Stats}, now, false)
 	if err != nil {
 		return nil, err
+	}
+	if !ruled {
+		emitter = nil
 	}
 	for id, level := range light.Levels {
 		distance := encounter.DistanceTo(id)
@@ -46,8 +46,13 @@ func (r *emanationRun) sceneLight(ctx context.Context, encounter *combat.Encount
 			return nil, err
 		}
 		for _, s := range sheet.Senses {
-			if s.ID == "darkvision" {
+			switch s.ID {
+			case "darkvision":
 				light.Darkvision[caster.ID] = max(light.Darkvision[caster.ID], s.Feet)
+			case srd521.TruesightSense:
+				light.Truesight[caster.ID] = max(light.Truesight[caster.ID], s.Feet)
+			case srd521.SeeInvisibilitySense:
+				light.SeesInvisible = append(light.SeesInvisible, caster.ID)
 			}
 		}
 		if srd521.HasFeature(sheet, srd521.FeatureDevilsSight) {
@@ -72,6 +77,14 @@ func (r *emanationRun) sceneLight(ctx context.Context, encounter *combat.Encount
 		if feet := monster.Senses.Special["darkvision"]; feet > 0 {
 			light.Darkvision[a.ID] = feet
 		}
+		if feet := monster.Senses.Special["truesight"]; feet > 0 {
+			light.Truesight[a.ID] = feet
+		}
+	}
+	// Without a light ruling only a sight that sees Invisible creatures or
+	// through Darkness counts; an encounter without one reads no light.
+	if !ruled && len(light.Truesight) == 0 && len(light.SeesInvisible) == 0 {
+		return nil, nil
 	}
 	return light, nil
 }
