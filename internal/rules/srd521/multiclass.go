@@ -213,7 +213,8 @@ var (
 // MulticlassPreparation returns how many spells a class prepares and the
 // highest spell level it may prepare, each from its own single-class table at
 // its own class level, never from the combined slots (PDF p. 25). Edda has the
-// Prepared Spells column of the Sorcerer, Ranger, Paladin and Wizard only.
+// Prepared Spells column of the Sorcerer, Ranger, Paladin, Wizard and Cleric
+// only.
 func MulticlassPreparation(class string, level int) (count, highest int, err error) {
 	c, err := multiclassRules()
 	if err != nil {
@@ -232,6 +233,8 @@ func MulticlassPreparation(class string, level int) (count, highest int, err err
 		count = paladinPrepared[level-1]
 	case "wizard":
 		count = WizardPreparedCount(level)
+	case "cleric":
+		count = ClericPreparedCount(level)
 	default:
 		return 0, 0, fmt.Errorf("the %s Prepared Spells column is unsupported", class)
 	}
@@ -456,6 +459,16 @@ func projectMulticlassFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP,
 		}
 		if count, highest, err := MulticlassPreparation(l.Class, l.Level); err == nil {
 			sheet.Capabilities = append(sheet.Capabilities, Capability{"prepared-spells-" + l.Class, fmt.Sprintf("%s prepares %d spells of levels 1 to %d (own %s level %d table, not the combined slots)", multiclassLabel(l.Class), count, highest, multiclassLabel(l.Class), l.Level), prefix + l.Class + "/spellcasting", false})
+		}
+	}
+	// A Cleric's own level 1 also gives its cantrips and Divine Order (PDF p.
+	// 36), listed like the other features: a later-class entry stores no Divine
+	// Order choice, so none is played.
+	for _, l := range levels {
+		if l.Class == "cleric" {
+			sheet.Capabilities = append(sheet.Capabilities,
+				Capability{"cantrips-cleric", fmt.Sprintf("Cleric knows %d cantrips (own Cleric level %d table)", ClericCantrips(l.Level), l.Level), clericSpellcastingSrc, false},
+				Capability{"divine-order-cleric", "Divine Order (Cleric 1: Protector or Thaumaturge; the choice is not stored by a later-class entry)", divineOrderSource, false})
 		}
 	}
 	for _, l := range levels[1:] {
