@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "supported": 125,
+   "supported": 128,
    "unavailable": 178,
-   "partial": 36
+   "partial": 33
   },
   "mechanic_keys": {
    "unavailable": 681,
-   "supported": 301,
-   "partial": 138
+   "supported": 307,
+   "partial": 132
   }
  },
  "deduplication": {
@@ -589,7 +589,7 @@
   {
    "item": "F02",
    "title": "Play spell riders and zone saves outside encounters",
-   "scope": "Ray of Frost slow, Shocking Grasp rider, Ray of Sickness poison, Ice Storm terrain, Stinking Cloud and Black Tentacles later saves, and Vitriolic Sphere delayed damage need turn order. Resolve them on the campaign clock outside encounters.",
+   "scope": "Chill Touch no-healing block, Ray of Frost slow, Shocking Grasp rider, Ray of Sickness poison, Ice Storm terrain, Stinking Cloud and Black Tentacles later saves, and Vitriolic Sphere delayed damage need turn order. Resolve them on the campaign clock outside encounters.",
    "records": [
     "srd-5.2.1:content/spells/ray-of-frost",
     "srd-5.2.1:content/spells/shocking-grasp",
@@ -597,10 +597,12 @@
     "srd-5.2.1:content/spells/ice-storm",
     "srd-5.2.1:content/spells/stinking-cloud",
     "srd-5.2.1:content/spells/black-tentacles",
-    "srd-5.2.1:content/spells/vitriolic-sphere"
+    "srd-5.2.1:content/spells/vitriolic-sphere",
+    "srd-5.2.1:content/spells/chill-touch"
    ],
    "pages": [
     113,
+    115,
     141,
     157,
     158,
@@ -612,11 +614,10 @@
   {
    "item": "F03",
    "title": "Resolve the targeting gaps of attack and area spells",
-   "scope": "Chain Lightning on objects, Chromatic Orb leap targets by source rule and its single-target cast, Chill Touch Undead rider, Blight and Sleep on non-creatures where the source allows, Ice Storm on the caster’s own characters, and Magic Missile against a creature with Shield.",
+   "scope": "Chain Lightning targets beyond the caster's own sight, Chromatic Orb leap targets by source rule and its single-target cast, Blight and Sleep on non-creatures where the source allows, Ice Storm on the caster’s own characters, and Magic Missile against a creature with Shield.",
    "records": [
     "srd-5.2.1:content/spells/chain-lightning",
     "srd-5.2.1:content/spells/chromatic-orb",
-    "srd-5.2.1:content/spells/chill-touch",
     "srd-5.2.1:content/spells/blight",
     "srd-5.2.1:content/spells/sleep",
     "srd-5.2.1:content/spells/ice-storm",
@@ -633,18 +634,12 @@
   },
   {
    "item": "F04",
-   "title": "Resolve the defensive and divination spell gaps",
-   "scope": "Shield against an Opportunity Attack hit, Invisibility ended by damage without an attack roll or cast, Mage Armor beside other base Armor Class formulas, and Divination about places and objects.",
+   "title": "Resolve the Shield window for an Opportunity Attack",
+   "scope": "Shield against an Opportunity Attack hit.",
    "records": [
-    "srd-5.2.1:content/spells/shield",
-    "srd-5.2.1:content/spells/invisibility",
-    "srd-5.2.1:content/spells/mage-armor",
-    "srd-5.2.1:content/spells/divination"
+    "srd-5.2.1:content/spells/shield"
    ],
    "pages": [
-    125,
-    143,
-    145,
     161
    ]
   },
@@ -1948,12 +1943,13 @@
      "internal/rules/srd521/arcane_spells_test.go:TestArcaneWaveSpellContracts"
     ],
     "integration": [
-     "internal/handlers/arcane_spells_wave1_integration_test.go:TestIntegrationChainLightning"
+     "internal/handlers/arcane_spells_wave1_integration_test.go:TestIntegrationChainLightning",
+     "internal/handlers/arcane_spells_wave1_integration_test.go:TestIntegrationChainLightningObjects"
     ]
    },
    "status": "partial",
    "gaps": [
-    "Chain Lightning does not target objects."
+    "Chain Lightning's other targets are offered from the caster's own sight and range, which is stricter than the source (they need only be within 30 feet of the first target)."
    ],
    "owners": [
     {
@@ -2068,11 +2064,11 @@
    },
    "status": "partial",
    "gaps": [
-    "Chill Touch's Undead rider and Chromatic Orb's cast without a ruling (one target) are not modelled further."
+    "Outside encounters no turn order ends the no-healing block, so a hit there does not track it."
    ],
    "owners": [
     {
-     "item": "F03",
+     "item": "F02",
      "tracker": 2349
     }
    ],
@@ -2111,7 +2107,7 @@
    "status": "partial",
    "gaps": [
     "Chromatic Orb's leap targets are offered from the caster's own sight and range, which is stricter than the source.",
-    "Chill Touch's Undead rider and Chromatic Orb's cast without a ruling (one target) are not modelled further."
+    "Chromatic Orb's cast without a ruling (one target) does not leap."
    ],
    "owners": [
     {
@@ -3459,16 +3455,7 @@
      "internal/handlers/detect_magic_integration_test.go:TestIntegrationDetectMagicMagicInitiate"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Not played: places and objects, and what Divination or scrying would then do."
-   ],
-   "owners": [
-    {
-     "item": "F04",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 125
   },
   {
@@ -6036,23 +6023,16 @@
     ],
     "tests": [
      "internal/rules/srd521/buff_state_test.go:TestBuffSpellsAreCohortSpellsOnTheirLists",
-     "internal/rules/srd521/bard_casting_test.go:TestMagicalDiscoveries"
+     "internal/rules/srd521/bard_casting_test.go:TestMagicalDiscoveries",
+     "internal/engine/invisibility_end_test.go:TestInvisibilityEndsOnCastsAndUnrolledDamage"
     ],
     "integration": [
      "internal/handlers/buff_state_integration_test.go:TestIntegrationInvisibilityEndsAfterAttackOrSpell",
-     "internal/handlers/warlock_integration_test.go:TestIntegrationWarlockPactMagicCastsAndRecoversOnAShortRest"
+     "internal/handlers/warlock_integration_test.go:TestIntegrationWarlockPactMagicCastsAndRecoversOnAShortRest",
+     "internal/handlers/reactions_light_integration_test.go:TestIntegrationHellishRebukeEndsInvisibility"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Damage dealt without an attack roll or a cast (for example a reaction's damage rider) does not end Invisibility."
-   ],
-   "owners": [
-    {
-     "item": "F04",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 143
   },
   {
@@ -6380,23 +6360,16 @@
     ],
     "tests": [
      "internal/rules/srd521/buff_state_test.go:TestMageArmorSetsTheUnarmoredBase",
-     "internal/rules/srd521/warlock_test.go:TestArmorOfShadowsCastsMageArmorWithoutASlot"
+     "internal/rules/srd521/warlock_test.go:TestArmorOfShadowsCastsMageArmorWithoutASlot",
+     "internal/rules/srd521/buff_state_test.go:TestMageArmorBesideAnotherBaseFormula"
     ],
     "integration": [
      "internal/handlers/buff_state_integration_test.go:TestIntegrationMageArmorAndDonningArmor",
-     "internal/handlers/warlock_integration_test.go:TestIntegrationArmorOfShadowsCastsMageArmorOnYourself"
+     "internal/handlers/warlock_integration_test.go:TestIntegrationArmorOfShadowsCastsMageArmorOnYourself",
+     "internal/handlers/buff_state_integration_test.go:TestIntegrationMageArmorBesideUnarmoredDefense"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Mage Armor on a creature whose Armor Class comes from another base formula (Unarmored Defense, Draconic Resilience) changes nothing."
-   ],
-   "owners": [
-    {
-     "item": "F04",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 145
   },
   {
@@ -11061,7 +11034,6 @@
     1254,
     1833,
     1834,
-    "F03",
     "F08",
     1327,
     1328,
@@ -11546,7 +11518,6 @@
     1037,
     1038,
     1040,
-    "F04",
     1595,
     1596,
     1597,
@@ -12476,7 +12447,6 @@
     1289,
     1290,
     1295,
-    "F04",
     1302,
     1303,
     1590,
@@ -13029,7 +12999,6 @@
     "F01",
     1358,
     1359,
-    "F04",
     1896,
     1897,
     1364,
@@ -13452,12 +13421,9 @@
    ]
   },
   "condition.invisibility-invisible": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "invisibility"
-   ],
-   "owners": [
-    "F04"
    ]
   },
   "condition.invisible": {
@@ -14438,7 +14404,7 @@
     "chill-touch"
    ],
    "owners": [
-    "F03"
+    "F02"
    ]
   },
   "damage.chosen-type": {
@@ -15739,12 +15705,9 @@
    ]
   },
   "defense.mage-armor-base-armor-class": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "mage-armor"
-   ],
-   "owners": [
-    "F04"
    ]
   },
   "defense.mirror-image-redirect": {
@@ -16065,12 +16028,9 @@
    ]
   },
   "divination.contact-god": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "divination"
-   ],
-   "owners": [
-    "F04"
    ]
   },
   "divination.contact-other-plane-questions": {
@@ -16084,12 +16044,9 @@
    ]
   },
   "divination.cumulative-no-answer-chance": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "divination"
-   ],
-   "owners": [
-    "F04"
    ]
   },
   "divination.gm-chosen-omen-table": {
@@ -16532,12 +16489,9 @@
    ]
   },
   "ending.invisibility-attack-damage-or-spell": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "invisibility"
-   ],
-   "owners": [
-    "F04"
    ]
   },
   "ending.light-recast": {
@@ -16550,12 +16504,9 @@
    ]
   },
   "ending.mage-armor-don-armor": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "mage-armor"
-   ],
-   "owners": [
-    "F04"
    ]
   },
   "ending.mage-hand-distance-or-recast": {
@@ -18810,7 +18761,7 @@
     "chill-touch"
    ],
    "owners": [
-    "F03"
+    "F02"
    ]
   },
   "restriction.creation-material-component": {
@@ -20086,7 +20037,6 @@
     "vicious-mockery"
    ],
    "owners": [
-    "F03",
     "F02",
     1085,
     1429,
@@ -20444,7 +20394,6 @@
     1340,
     1341,
     1342,
-    "F04",
     1064,
     1406
    ]

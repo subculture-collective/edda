@@ -98,6 +98,28 @@ func TestIntegrationHellishRebuke(t *testing.T) {
 	}
 }
 
+// #2349 F04: Hellish Rebuke is a cast, so it ends the Invisibility its caster
+// holds, though the reaction is not a cast of the encounter's own turn.
+func TestIntegrationHellishRebukeEndsInvisibility(t *testing.T) {
+	e := newWarlockEnv(t, "Hellish Rebuke", warlockOptions{level: 5, charisma: 16}, "hellish-rebuke", "invisibility")
+	startWaveEncounter(t, e, false)
+	e.cast("invisibility", 3, e.mira)
+	if e.concentrating() != "invisibility" || e.actorOf(e.mira).SpellInvisible != srd521.InvisibilitySource {
+		t.Fatalf("not Invisible: %q", e.concentrating())
+	}
+	// The foe attacks with Disadvantage; two 15s still hit Armor Class 11.
+	e.hitPlayer(15)
+	if !e.encounter().DamagedPending() || e.actorOf(e.mira).SpellInvisible != srd521.InvisibilitySource {
+		t.Fatalf("window: %+v", e.encounter().Reaction)
+	}
+	e.dice.face = 10
+	e.confirm(e.request(e.rebuke(3)))
+	e.dice.face = 3
+	if e.concentrating() != "" || e.actorOf(e.mira).SpellInvisible != "" {
+		t.Fatalf("Hellish Rebuke left Invisibility: %q", e.concentrating())
+	}
+}
+
 // #1505 and the scene's light: a foe in ruled Darkness can't be seen without
 // Darkvision in range, so Hellish Rebuke's window doesn't open; Devil's Sight
 // sees it, even in a magical Darkness, which Darkvision can't.

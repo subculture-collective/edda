@@ -280,6 +280,47 @@ func TestIntegrationChainLightning(t *testing.T) {
 	}
 }
 
+// #2349 F03: a Chain Lightning target can be an object (PDF p. 114). It has no
+// Dexterity score, so it fails the save without a roll and takes the whole roll.
+func TestIntegrationChainLightningObjects(t *testing.T) {
+	e := newCircleEnv(t, "Chain Lightning")
+	e.entitle("chain-lightning")
+	e.promote()
+	first := e.creature("First", 200, 100, "none")
+	other := e.creature("Other", 200, 110, "none")
+	crate := e.object("Crate", 120, false, false)
+	farCrate := e.object("Far crate", 151, false, false)
+	e.chain(map[uuid.UUID][]uuid.UUID{first: {crate, other}, crate: {first, other}})
+
+	// Only an object within 150 feet is offered, as a creature is.
+	p := e.prepare(e.spell("chain-lightning", 6))
+	offered := func(id uuid.UUID) bool {
+		return slices.ContainsFunc(p.Targets, func(t game.ActionTarget) bool { return t.ID == id })
+	}
+	if !p.Available || !offered(crate) || offered(farCrate) {
+		t.Fatalf("preview: %+v", p.Targets)
+	}
+	// A bolt leaps to the object from the first creature. 10d8 shows 3 on each
+	// die: the object takes all 30 with no save, the creatures fail their saves.
+	bolt := receiptAs[srd521.CohortCastReceipt](t, e.confirm(e.request(e.spell("chain-lightning", 6), first, crate, other)))
+	if bolt.Total != 30 || len(bolt.Results) != 3 || e.hp(first) != "170" || e.hp(other) != "170" || !strings.Contains(bolt.Results[1].Outcome, "no Dexterity score and fails the save without a roll: takes 30 lightning damage") {
+		t.Fatalf("object leap: %+v", bolt)
+	}
+	// The first bolt may strike an object too; later targets still need the
+	// first target's link, and the object can be targeted only once.
+	e.refill()
+	e.dice.face = 20
+	for _, targets := range [][]uuid.UUID{{crate, first, farCrate}, {first, crate, crate}} {
+		bad := e.request(e.spell("chain-lightning", 6), targets...)
+		bad.ActionID = uuid.New()
+		e.refused(bad)
+	}
+	first4 := receiptAs[srd521.CohortCastReceipt](t, e.confirm(e.request(e.spell("chain-lightning", 6), crate, first, other)))
+	if first4.Total != 80 || !strings.Contains(first4.Results[0].Outcome, "takes 80 lightning damage") || !strings.Contains(first4.Results[1].Outcome, "succeeds") || e.hp(first) != "130" {
+		t.Fatalf("first bolt on an object: %+v hp=%s", first4, e.hp(first))
+	}
+}
+
 func TestIntegrationBlindnessDeafness(t *testing.T) {
 	e := newCircleEnv(t, "Blindness Deafness")
 	e.entitle("blindness-deafness")

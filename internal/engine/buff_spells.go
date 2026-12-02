@@ -214,11 +214,25 @@ func confirmBuff(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 // option that casts nothing (sense again, dismiss, move a mark) does not.
 func endsInvisibility(intent game.ActionIntent) bool {
 	switch intent.Kind {
-	case srd521.MartialAttack, combat.EncounterUnarmed, combat.EncounterBonusUnarmed, combat.EncounterReact, combat.EncounterDetonatePalm:
+	case srd521.MartialAttack, combat.EncounterUnarmed, combat.EncounterBonusUnarmed, combat.EncounterReact, combat.EncounterDetonatePalm, combat.EncounterHellishRebuke:
 		return true
 	case srd521.SpellCast:
 		_, choice, ok := srd521.ParseCohortEntry(intent.EntryID)
 		return !ok || !srd521.FollowUp(choice) || choice == srd521.FlameAttack
+	}
+	return false
+}
+
+// dealtDamageWithoutRoll reports a confirmed action that is neither an attack
+// roll nor a cast but dealt damage, which also ends Invisibility on its actor:
+// a Deflect Attacks redirect whose target took damage, or a Channel Divinity
+// use that damaged a creature (Divine Spark, Sear Undead).
+func dealtDamageWithoutRoll(receipt any) bool {
+	switch r := receipt.(type) {
+	case *srd521.DeflectReceipt:
+		return r.Redirect != nil && r.Redirect.Taken > 0
+	case *srd521.ChannelReceipt:
+		return slices.ContainsFunc(r.Results, func(x srd521.ChannelResult) bool { return x.Damage > 0 })
 	}
 	return false
 }

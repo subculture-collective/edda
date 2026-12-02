@@ -124,6 +124,50 @@ func TestDecodeTempHPOfferIsStrict(t *testing.T) {
 	}
 }
 
+// TestMageArmorBesideAnotherBaseFormula checks that a creature keeps one base
+// Armor Class formula: Mage Armor's 13 replaces Unarmored Defense or Draconic
+// Resilience only when it gives a higher total, and a Shield still adds.
+func TestMageArmorBesideAnotherBaseFormula(t *testing.T) {
+	effect := RangerEffect{Spell: MageArmorSpell, CastID: "cast", CasterID: "wizard", Potency: MageArmorBaseAC, StartedAt: 100, ExpiresAt: 100 + 8*3600}
+	dex := func(n int) Term { return term("dexterity", n, "character/ability-modifiers") }
+	barbarian := func(con int, extra ...Term) []Term {
+		return append([]Term{{Label: "Unarmored Defense base", Value: 10, SourceID: barbarianUnarmoredDefenseSource}, dex(2), term("constitution (Unarmored Defense)", con, "barbarian/unarmored-defense")}, extra...)
+	}
+	monk := func(wis int) []Term {
+		return []Term{{Label: "Unarmored Defense base", Value: 10, SourceID: unarmoredDefenseSource}, dex(2), term("wisdom (Unarmored Defense)", wis, "monk/unarmored-defense")}
+	}
+	subclass, _ := classSubclass("sorcerer")
+	draconic := func(cha int) []Term {
+		return []Term{{Label: "Draconic Resilience base Armor Class", Value: 10, SourceID: subclass.FeatureSourceID("draconic-resilience")}, dex(2), term("charisma", cha, "character/ability-modifiers")}
+	}
+	for _, c := range []struct {
+		name  string
+		terms []Term
+		want  int
+		label string
+	}{
+		{"Barbarian with Constitution +1: Mage Armor 15 beats 13", barbarian(1), 15, "Mage Armor base Armor Class"},
+		{"Barbarian with Constitution +3 ties and keeps its formula", barbarian(3), 15, "Unarmored Defense base"},
+		{"Barbarian with Constitution +4 keeps its higher formula", barbarian(4), 16, "Unarmored Defense base"},
+		{"Barbarian with Constitution +1 and a Shield", barbarian(1, term("Shield", 2, "armor/shield")), 17, "Mage Armor base Armor Class"},
+		{"Monk with Wisdom +1", monk(1), 15, "Mage Armor base Armor Class"},
+		{"Monk with Wisdom +5 keeps its formula", monk(5), 17, "Unarmored Defense base"},
+		{"Draconic Sorcerer with Charisma +2", draconic(2), 15, "Mage Armor base Armor Class"},
+		{"Draconic Sorcerer with Charisma +4 keeps its formula", draconic(4), 16, "Draconic Resilience base Armor Class"},
+	} {
+		s := &CharacterSheet{Defenses: map[string]Value{"armor-class": derived(c.terms...)}}
+		ApplyRangerEffects(s, []RangerEffect{effect}, "pc", 200)
+		ac := s.Defenses["armor-class"]
+		sum := 0
+		for _, term := range ac.Derivation {
+			sum += term.Value
+		}
+		if ac.Value != c.want || sum != ac.Value || ac.Derivation[0].Label != c.label {
+			t.Errorf("%s: %+v", c.name, ac)
+		}
+	}
+}
+
 func TestMageArmorSetsTheUnarmoredBase(t *testing.T) {
 	sheet := func(terms ...Term) *CharacterSheet {
 		return &CharacterSheet{Defenses: map[string]Value{"armor-class": derived(terms...)}}

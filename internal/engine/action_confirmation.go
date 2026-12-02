@@ -1595,7 +1595,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	}
 	// Invisibility ends on its target right after it attacks, deals damage or
 	// casts a spell: after this action, which kept its benefit.
-	if endsInvisibility(request.Intent) {
+	if endsInvisibility(request.Intent) || dealtDamageWithoutRoll(receipt) {
 		if err := endInvisibilityOn(ctx, tx, campaignID, pc.ID, request.ActionID); err != nil {
 			return nil, err
 		}

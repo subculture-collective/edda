@@ -32,8 +32,8 @@ and the cohort document lists no gap for it.
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Spell records | 125 | 36 | 178 | 339 |
-| Mechanic keys | 301 | 138 | 681 | 1,120 |
+| Spell records | 128 | 33 | 178 | 339 |
+| Mechanic keys | 307 | 132 | 681 | 1,120 |
 
 Of the records that resolve, 156 go through the shared spell cohort
 (`CohortSpellByID`). Five more run only in bounded fixtures and are partial:
@@ -52,15 +52,15 @@ tracker items come first; their numbers are in the JSON.
   the Wizard (#2153), Sorcerer (#2151), Warlock (#2154), Ranger (#2155),
   Paladin (#2156), Cleric (#2159) and Druid (#2157) trackers, plus #382, #359,
   #2051 and #184.
-- 59 records, which no open item owned, are owned by eleven new
+- 56 records, which no open item owned, are owned by eleven new
   one-PR items in tracker [#2349](https://github.com/subculture-collective/edda/issues/2349):
 
 | Item | Scope |
 | --- | --- |
 | F01 | Turn-tracked conditions outside encounters: Blindness/Deafness, Charm Person, Charm Monster, Hold Person, Hold Monster, Power Word Stun, Sleep |
-| F02 | Riders and zone saves outside encounters: Ray of Frost, Shocking Grasp, Ray of Sickness, Ice Storm, Stinking Cloud, Black Tentacles, Vitriolic Sphere |
-| F03 | Targeting gaps: Chain Lightning, Chromatic Orb, Chill Touch, Blight, Sleep, Ice Storm, Magic Missile |
-| F04 | Defensive and divination gaps: Shield, Invisibility, Mage Armor, Divination |
+| F02 | Riders and zone saves outside encounters: Chill Touch, Ray of Frost, Shocking Grasp, Ray of Sickness, Ice Storm, Stinking Cloud, Black Tentacles, Vitriolic Sphere |
+| F03 | Targeting gaps: Chain Lightning, Chromatic Orb, Blight, Sleep, Ice Storm, Magic Missile |
+| F04 | Shield against an Opportunity Attack hit |
 | F05 | Spirit Guardians through the shared cohort |
 | F06 | Restoration and revival: Mass Heal, Regenerate, Reincarnate, Resurrection, True Resurrection, Heroes’ Feast |
 | F07 | Wards and holy areas: Antilife Shell, Forbiddance, Hallow, Holy Aura, Sanctuary, Divine Word |

@@ -146,6 +146,25 @@ func TestIntegrationMageArmorAndDonningArmor(t *testing.T) {
 	}
 }
 
+// A Barbarian's Unarmored Defense is a base formula: Mage Armor replaces it
+// only when its own total is higher (#2349 F04).
+func TestIntegrationMageArmorBesideUnarmoredDefense(t *testing.T) {
+	e := newCircleEnv(t, "Mage Armor")
+	e.entitle("mage-armor")
+	raw, err := os.ReadFile("../rules/srd521/testdata/barbarian7_features.json")
+	e.must(err)
+	// Dexterity +2 and Constitution +2 give 10 + 2 + 2 = 14; Mage Armor 13 + 2.
+	grog := e.character("Grog", raw, 7, 68, 23000)
+	e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_spell_target}',$2::jsonb) WHERE id=$1`, grog, e.encode(e.targetRuling(5, "none", true)))
+	if ac := e.sheetOf(grog).Defenses["armor-class"].Value; ac != 14 {
+		t.Fatalf("Unarmored Defense AC %d", ac)
+	}
+	e.cast("mage-armor", 1, grog)
+	if ac := e.sheetOf(grog).Defenses["armor-class"]; ac.Value != 15 || ac.Derivation[0].Label != "Mage Armor base Armor Class" {
+		t.Fatalf("Mage Armor AC %+v", ac)
+	}
+}
+
 func TestIntegrationInvisibilityEndsAfterAttackOrSpell(t *testing.T) {
 	e := newCircleEnv(t, "Invisibility")
 	e.entitle("invisibility", "greater-invisibility")

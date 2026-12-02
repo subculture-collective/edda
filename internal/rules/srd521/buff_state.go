@@ -262,19 +262,51 @@ func AbsorbTempHP(current *TempHP, damage int) (*TempHP, int) {
 	return &left, absorbed
 }
 
-// applyMageArmor replaces the unarmored base Armor Class of 10 with Mage
-// Armor's 13. Dexterity and a Shield still add. A sheet with armor, or with
-// another base formula, has no such term and keeps its Armor Class.
+// applyMageArmor sets the base Armor Class to Mage Armor's 13. Dexterity and a
+// Shield still add. A sheet with armor has no such term and keeps its Armor
+// Class. A creature has one base formula (SRD 5.2.1 PDF p. 145), so beside
+// Unarmored Defense or Draconic Resilience the spell replaces that formula
+// only when its own total is higher.
 func applyMageArmor(sheet *CharacterSheet) {
 	ac := sheet.Defenses["armor-class"]
 	i := slices.IndexFunc(ac.Derivation, func(t Term) bool { return t.SourceID == prefix+"armor/unarmored" })
 	if i < 0 {
+		applyMageArmorOverFormula(sheet, ac)
 		return
 	}
 	ac.Derivation = slices.Clone(ac.Derivation)
 	ac.Value += MageArmorBaseAC - ac.Derivation[i].Value
 	ac.Derivation[i] = term("Mage Armor base Armor Class", MageArmorBaseAC, "spells/mage-armor")
 	sheet.Defenses["armor-class"] = ac
+}
+
+// applyMageArmorOverFormula swaps an Unarmored Defense (Barbarian, Monk) or
+// Draconic Resilience formula for Mage Armor's base, keeping every term that
+// is not part of the formula, and only when that is the higher Armor Class.
+func applyMageArmorOverFormula(sheet *CharacterSheet, ac Value) {
+	draconic := ""
+	if subclass, ok := classSubclass("sorcerer"); ok {
+		draconic = subclass.FeatureSourceID("draconic-resilience")
+	}
+	formula := func(t Term) bool {
+		return t.SourceID == barbarianUnarmoredDefenseSource || t.SourceID == unarmoredDefenseSource || (draconic != "" && t.SourceID == draconic)
+	}
+	i := slices.IndexFunc(ac.Derivation, formula)
+	if i < 0 {
+		return
+	}
+	// Draconic Resilience adds Charisma beside the Dexterity every base has.
+	drops := ac.Derivation[i].SourceID == draconic && draconic != ""
+	terms := []Term{term("Mage Armor base Armor Class", MageArmorBaseAC, "spells/mage-armor")}
+	for _, t := range ac.Derivation {
+		if formula(t) || (drops && t.Label == "charisma") {
+			continue
+		}
+		terms = append(terms, t)
+	}
+	if mage := derived(terms...); mage.Value > ac.Value {
+		sheet.Defenses["armor-class"] = mage
+	}
 }
 
 // WearsNoArmor reports a character whose saved build wears no armor. A Shield

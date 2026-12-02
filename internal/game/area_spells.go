@@ -703,7 +703,15 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 			plan.MaxTargets = srd521.ChainLightningTargets(slot)
 		}
 		if sees {
-			plan.Targets, err = readCohortCreatures(ctx, database, campaign, pc, ranged, lock)
+			if plan.Targets, err = readCohortCreatures(ctx, database, campaign, pc, ranged, lock); err != nil {
+				break
+			}
+			// A target can be an object (PDF p. 114): a known one the caster
+			// sees within range, the same way a creature is offered.
+			var objects []CohortTarget
+			if objects, err = readCohortObjects(ctx, database, campaign, pc, nil, ranged, lock); err == nil {
+				plan.Targets = append(plan.Targets, objects...)
+			}
 		}
 	case attacks || srd521.CreatureSave(spell.ID) || spell.ID == srd521.MagicMissileSpell:
 		if srd521.IsStrikeSpell(spell.ID) {

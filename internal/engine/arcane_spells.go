@@ -62,6 +62,12 @@ func confirmChainLightning(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	}
 	r.Dice, r.Total = roll.Dice, roll.Total
 	for _, t := range targets {
+		if t.Kind == "object" && t.Object != nil {
+			// An object has no Dexterity score, so it fails the save without a
+			// roll (PDF p. 187) and takes the whole roll.
+			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: fmt.Sprintf("has no Dexterity score and fails the save without a roll: takes %d lightning damage", srd521.ChainSave(roll.Total, false))})
+			continue
+		}
 		if t.Kind != "creature" {
 			return ErrActionRefresh
 		}
