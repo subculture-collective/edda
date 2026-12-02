@@ -13,8 +13,9 @@ import (
 // Finesse, Heavy, Reach, Range and Versatile (one hand). The attack uses
 // Strength, Dexterity for a Ranged weapon, or the higher of the two with
 // Finesse, and adds the Proficiency Bonus when the attacker's class training
-// covers the weapon. Loading weapons are not played: one shot per action
-// would need its own budget.
+// covers the weapon. The attack's choices (+two-hands, +throw) derive the
+// weapon the roll uses, see AttackWeapon. Loading and Ammunition weapons
+// spend one piece of ammunition per shot (see AmmunitionIDs).
 
 // Weapon is one row of the pinned Weapons table.
 type Weapon struct {
@@ -23,6 +24,10 @@ type Weapon struct {
 	// Name is its printed name; SourceID its Weapons table entry.
 	Name, SourceID string
 	ItemWeapon
+	// BothHands says a Versatile weapon is held in two hands for this attack,
+	// and Thrown that this attack throws it. Both come from AttackWeapon, never
+	// from the table.
+	BothHands, Thrown bool
 }
 
 // Has reports a weapon property, such as "finesse".
@@ -40,8 +45,9 @@ func (w Weapon) ReachFeet() int {
 	return 5
 }
 
-// TwoHanded reports a weapon that needs two hands to attack with.
-func (w Weapon) TwoHanded() bool { return w.Has("two-handed") }
+// TwoHanded reports a weapon that needs two hands to attack with: a Two-Handed
+// weapon, or a Versatile one gripped in both.
+func (w Weapon) TwoHanded() bool { return w.Has("two-handed") || w.BothHands }
 
 var (
 	weaponsOnce  sync.Once
@@ -50,7 +56,7 @@ var (
 )
 
 // LookupWeapon returns the pinned Weapons table row of an srd521_id. The
-// table is the reviewed source batches #247-#249.
+// table is the reviewed source batches #247-#250.
 func LookupWeapon(id string) (Weapon, bool) {
 	weaponsOnce.Do(func() {
 		weaponsTable = map[string]Weapon{}
@@ -78,9 +84,15 @@ func LookupWeapon(id string) (Weapon, bool) {
 			weaponsErr = err
 			return
 		}
+		b250, err := LoadItems250()
+		if err != nil {
+			weaponsErr = err
+			return
+		}
 		add(weaponFamilies(b247.Families, func(d *ItemDetails247) *ItemWeapon { return d.Weapon }))
 		add(weaponFamilies(b248.Families, func(d *ItemDetails248) *ItemWeapon { return d.Weapon }))
 		add(weaponFamilies(b249.Families, func(d *ItemDetails249) *ItemWeapon { return d.Weapon }))
+		add(weaponFamilies(b250.Families, func(d *ItemDetails250) *ItemWeapon { return d.Weapon }))
 	})
 	if weaponsErr != nil {
 		return Weapon{}, false
@@ -237,9 +249,10 @@ const (
 
 // WeaponRangeAt resolves w's reach or range at distance feet. foeThreatens
 // says the creature within 5 feet sees the attacker and is not Incapacitated.
+// A thrown weapon makes a ranged attack at its Thrown range.
 func WeaponRangeAt(w Weapon, distance int, foeThreatens bool) WeaponRange {
 	var r WeaponRange
-	if !w.Ranged() {
+	if !w.Ranged() && !w.Thrown {
 		if reach := w.ReachFeet(); distance > reach {
 			r.Reason = fmt.Sprintf("Out of reach: the %s reaches %d feet.", w.Name, reach)
 		}
@@ -275,20 +288,97 @@ func HeavyDisadvantage(sheet *CharacterSheet, w Weapon) string {
 }
 
 // WeaponPlayableReason names why w can't be attacked with in Edda yet, or "".
+// A weapon needs dice or the flat damage the table prints for the Blowgun.
 func WeaponPlayableReason(w Weapon) string {
-	if w.Has("loading") || w.Damage.Dice < 1 {
-		return fmt.Sprintf("The %s has the Loading property, which Edda does not play yet.", w.Name)
+	if w.Damage.Dice < 1 && w.Damage.Flat < 1 {
+		return fmt.Sprintf("The %s deals no damage Edda can roll yet.", w.Name)
 	}
 	return ""
 }
 
-// WeaponLabel is the receipt's weapon name: a Versatile weapon says it is
-// used in one hand.
+// WeaponLabel is the receipt's weapon name: a Versatile weapon says how many
+// hands hold it, and a thrown weapon that it is thrown.
 func WeaponLabel(w Weapon) string {
-	if w.Has("versatile") {
+	switch {
+	case w.Thrown:
+		return w.Name + " (thrown)"
+	case w.BothHands:
+		return w.Name + " (two hands)"
+	case w.Has("versatile"):
 		return w.Name + " (one hand)"
 	}
 	return w.Name
+}
+
+// WeaponBaseLabel is a receipt's weapon name without WeaponLabel's suffix.
+func WeaponBaseLabel(label string) string {
+	for _, suffix := range []string{" (one hand)", " (two hands)", " (thrown)"} {
+		if strings.HasSuffix(label, suffix) {
+			return strings.TrimSuffix(label, suffix)
+		}
+	}
+	return label
+}
+
+// AttackWeapon is the weapon an attack rolls once its choices are made:
+// +two-hands grips a Versatile weapon in both hands, which rolls its two-handed
+// die (PDF p. 91), and +throw throws a Thrown weapon at its Thrown range. A
+// choice the weapon can't make leaves it unchanged; WeaponChoiceReason says why.
+func AttackWeapon(w Weapon, o WeaponOptions) Weapon {
+	if o.TwoHands && WeaponChoiceReason(w, o) == "" {
+		w.Damage.Dice, w.Damage.Sides, w.BothHands = w.VersatileDamage.Dice, w.VersatileDamage.Sides, true
+	}
+	if o.Throw && WeaponChoiceReason(w, o) == "" {
+		w.Thrown = true
+	}
+	return w
+}
+
+// WeaponChoiceReason names why w can't be gripped or thrown as o asks, or "".
+func WeaponChoiceReason(w Weapon, o WeaponOptions) string {
+	switch {
+	case o.TwoHands && o.Throw:
+		return "Choose to throw the weapon or to grip it in two hands, not both."
+	case o.TwoHands && (!w.Has("versatile") || w.VersatileDamage.Dice < 1):
+		return fmt.Sprintf("The %s is not Versatile.", w.Name)
+	case o.Throw && !w.Has("thrown"):
+		return fmt.Sprintf("The %s doesn't have the Thrown property.", w.Name)
+	}
+	return ""
+}
+
+// AmmunitionIDs are the srd521_ids of the item rows that hold w's ammunition,
+// or nil for a weapon that needs none. The Sling's bullets and the firearms'
+// bullets are different items.
+func AmmunitionIDs(w Weapon) []string {
+	if !w.Has("ammunition") {
+		return nil
+	}
+	switch w.Ammunition {
+	case "arrow":
+		return []string{"arrows"}
+	case "bolt":
+		return []string{"bolts"}
+	case "needle":
+		return []string{"needles"}
+	case "bullet":
+		if w.ID == "sling" {
+			return []string{"bullets-sling"}
+		}
+		return []string{"bullets-firearm"}
+	}
+	return nil
+}
+
+// LoadingShotReason names why a Loading weapon can't fire another shot of the
+// Attack action already taken: it fires one piece of ammunition per action,
+// whatever the number of attacks, and attacksLeft counts the attacks that
+// action still allows.
+func LoadingShotReason(w Weapon, firedThisAction bool, attacksLeft int) string {
+	if w.Has("loading") && firedThisAction && attacksLeft > 0 {
+		return fmt.Sprintf("The %s has the Loading property: it fires only one shot per action, whatever the number of attacks.", w.Name)
+	}
+	return ""
 }
 
 // ResolveWeaponAttack resolves one attack roll with w and its damage: the
@@ -319,9 +409,15 @@ func resolveWeaponAttack(sheet *CharacterSheet, w Weapon, armorClass int, facts 
 		bonus := MagicWeaponTerm(facts.MagicWeapon)
 		modifier, damage = derived(append(modifier.Derivation, bonus)...), damage+bonus.Value
 	}
+	// The Blowgun's printed damage is a flat 1, with no dice to double.
+	damage += w.Damage.Flat
 	r, err := resolveAttackRollN(sheet.RulesVersion, WeaponLabel(w), withExhaustion(sheet, modifier), damage, w.Damage.Dice, w.Damage.Sides, w.Damage.Type, armorClass, facts, dice)
 	if err != nil {
 		return nil, err
+	}
+	if w.Damage.Dice == 0 {
+		r.SourceIDs = slices.DeleteFunc(r.SourceIDs, func(id string) bool { return id == prefix+"rules-glossary/unarmed-strike" })
+		r.SourceIDs = append(r.SourceIDs, w.SourceID, prefix+"damage/critical-hits")
 	}
 	for i, source := range r.SourceIDs {
 		if source == prefix+"weapons/longsword" {

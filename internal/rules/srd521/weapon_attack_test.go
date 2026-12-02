@@ -34,7 +34,7 @@ func TestLookupWeaponReadsThePinnedTable(t *testing.T) {
 			t.Errorf("%s: %+v", id, w)
 		}
 	}
-	if len(weaponsTable) != 36 {
+	if len(weaponsTable) != 38 {
 		t.Fatalf("weapons=%d", len(weaponsTable))
 	}
 	if _, ok := LookupWeapon("lightsaber"); ok {
@@ -123,8 +123,10 @@ func TestWeaponAbilityRangeAndProperties(t *testing.T) {
 	if WeaponHandsReason(mustWeapon(t, "greatsword"), 0, true) == "" || WeaponHandsReason(mustWeapon(t, "greatsword"), 1, false) == "" || WeaponHandsReason(mustWeapon(t, "greatsword"), 0, false) != "" || WeaponHandsReason(mustWeapon(t, "longsword"), 0, true) != "" {
 		t.Fatal("hands")
 	}
-	if WeaponPlayableReason(mustWeapon(t, "light-crossbow")) == "" || WeaponPlayableReason(mustWeapon(t, "blowgun")) == "" || WeaponPlayableReason(bow) != "" {
-		t.Fatal("loading")
+	for _, id := range []string{"light-crossbow", "hand-crossbow", "heavy-crossbow", "blowgun", "musket", "pistol", "whip", "shortbow"} {
+		if reason := WeaponPlayableReason(mustWeapon(t, id)); reason != "" {
+			t.Errorf("%s: %s", id, reason)
+		}
 	}
 }
 
@@ -146,8 +148,130 @@ func TestResolveWeaponAttackRollsTheWeaponsDice(t *testing.T) {
 	if err != nil || r.Weapon != "Longsword (one hand)" || r.Damage != 11 || !slices.Contains(r.SourceIDs, prefix+"weapons/longsword") {
 		t.Fatalf("%+v %v", r, err)
 	}
-	if _, err := ResolveWeaponAttack(sheet, mustWeapon(t, "musket"), 10, IncomingAttack{}, &zeroFaces{10, 8}); err == nil {
-		t.Fatal("Loading weapon attacked")
+	// The Blowgun's printed damage is a flat 1 plus the ability modifier, with no
+	// dice to roll or double.
+	blowgun := mustWeapon(t, "blowgun")
+	dexterity := sheet.Abilities["dexterity"].Modifier.Value
+	r, err = ResolveWeaponAttack(sheet, blowgun, 5, IncomingAttack{}, &zeroFaces{10})
+	if err != nil || r.Weapon != "Blowgun" || r.Damage != 1+dexterity || len(r.DamageDice) != 0 || r.DamageType != "piercing" || !slices.Contains(r.SourceIDs, blowgun.SourceID) || slices.Contains(r.SourceIDs, prefix+"rules-glossary/unarmed-strike") {
+		t.Fatalf("%+v %v", r, err)
+	}
+	r, err = ResolveWeaponAttack(sheet, blowgun, 30, IncomingAttack{}, &zeroFaces{20})
+	if err != nil || r.Outcome != "critical-hit" || r.Damage != 1+dexterity {
+		t.Fatalf("a critical hit doubles dice only: %+v %v", r, err)
+	}
+	// The Heavy Crossbow and the Whip come from batch #250.
+	r, err = ResolveWeaponAttack(sheet, mustWeapon(t, "heavy-crossbow"), 5, IncomingAttack{}, &zeroFaces{10, 6})
+	if err != nil || r.Weapon != "Heavy Crossbow" || len(r.DamageDice) != 1 || r.DamageType != "piercing" {
+		t.Fatalf("%+v %v", r, err)
+	}
+	r, err = ResolveWeaponAttack(sheet, mustWeapon(t, "whip"), 5, IncomingAttack{}, &zeroFaces{10, 3})
+	if err != nil || r.Weapon != "Whip" || r.DamageDice[0] != 4 && len(r.DamageDice) != 1 || r.DamageType != "slashing" {
+		t.Fatalf("%+v %v", r, err)
+	}
+}
+
+func TestVersatileWeaponInTwoHands(t *testing.T) {
+	sheet := resourceBuild(t, "fighter", 5, 10).sheet()
+	longsword := mustWeapon(t, "longsword")
+	_, options, ok := ParseWeaponEntry("id+two-hands")
+	if !ok || !options.TwoHands || options.Throw {
+		t.Fatalf("%+v %t", options, ok)
+	}
+	two := AttackWeapon(longsword, options)
+	if !two.BothHands || two.Damage.Dice != 1 || two.Damage.Sides != 10 || !two.TwoHanded() || WeaponLabel(two) != "Longsword (two hands)" || WeaponBaseLabel(WeaponLabel(two)) != "Longsword" {
+		t.Fatalf("%+v", two)
+	}
+	// Gripped in two hands it needs the same free hands as a Two-Handed weapon.
+	if WeaponHandsReason(two, 0, true) == "" || WeaponHandsReason(two, 1, false) == "" || WeaponHandsReason(two, 0, false) != "" || WeaponHandsReason(longsword, 0, true) != "" {
+		t.Fatal("hands")
+	}
+	// d20 10 + 3 + 3 = 16 hits AC 15; the d10 rolls 6, plus Strength 3.
+	r, err := ResolveWeaponAttack(sheet, two, 15, IncomingAttack{}, &zeroFaces{10, 6})
+	if err != nil || r.Weapon != "Longsword (two hands)" || r.Total != 16 || !slices.Equal(r.DamageDice, []int{6}) || r.Damage != 9 {
+		t.Fatalf("%+v %v", r, err)
+	}
+	// Every Versatile weapon rolls its own two-handed die; the table row is untouched.
+	for id, sides := range map[string]int{"battleaxe": 10, "longsword": 10, "quarterstaff": 8, "spear": 8, "trident": 10, "war-pick": 10, "warhammer": 10} {
+		w := mustWeapon(t, id)
+		got := AttackWeapon(w, options)
+		if got.Damage.Sides != sides || w.Damage.Sides >= sides || w.BothHands {
+			t.Errorf("%s: %+v from %+v", id, got.Damage, w.Damage)
+		}
+	}
+	for id, w := range map[string]Weapon{"mace": mustWeapon(t, "mace"), "greatsword": mustWeapon(t, "greatsword")} {
+		if WeaponChoiceReason(w, options) == "" || AttackWeapon(w, options).BothHands {
+			t.Errorf("%s gripped in two hands", id)
+		}
+	}
+	if _, _, ok := ParseWeaponEntry("id+two-hands+throw"); !ok {
+		t.Fatal("parse")
+	} else if _, both, _ := ParseWeaponEntry("id+two-hands+throw"); WeaponChoiceReason(longsword, both) == "" {
+		t.Fatal("two hands and a throw")
+	}
+	if _, _, ok := ParseWeaponEntry("id+two-hands+two-hands"); ok {
+		t.Fatal("repeated grip")
+	}
+	// Great Weapon Fighting counts a Versatile weapon held in two hands.
+	if gwf := savageSheet(t); !GreatWeaponFightingApplies(gwf, two) || GreatWeaponFightingApplies(gwf, longsword) {
+		t.Fatal("Great Weapon Fighting")
+	}
+}
+
+func TestThrownWeaponAttacksAtItsThrownRange(t *testing.T) {
+	sheet := resourceBuild(t, "fighter", 5, 10).sheet()
+	_, options, _ := ParseWeaponEntry("id+throw")
+	for _, id := range []string{"dagger", "dart", "handaxe", "javelin", "light-hammer", "spear", "trident"} {
+		w := mustWeapon(t, id)
+		thrown := AttackWeapon(w, options)
+		if !thrown.Thrown || WeaponLabel(thrown) != w.Name+" (thrown)" || WeaponBaseLabel(WeaponLabel(thrown)) != w.Name {
+			t.Errorf("%s: %+v", id, thrown)
+		}
+		if WeaponRangeAt(thrown, w.Range.LongFeet, false).Reason != "" || WeaponRangeAt(thrown, w.Range.LongFeet+5, false).Reason == "" {
+			t.Errorf("%s: long range %d", id, w.Range.LongFeet)
+		}
+		if d := WeaponRangeAt(thrown, w.Range.NormalFeet+5, false).Disadvantage; !slices.Equal(d, []string{LongRangeDisadvantage}) {
+			t.Errorf("%s: beyond normal range %v", id, d)
+		}
+		if d := WeaponRangeAt(thrown, 5, true).Disadvantage; !slices.Equal(d, []string{CloseRangeDisadvantage}) {
+			t.Errorf("%s: a hostile creature within 5 feet %v", id, d)
+		}
+	}
+	// The same weapon in the hand still reaches 5 feet only.
+	javelin := mustWeapon(t, "javelin")
+	if WeaponRangeAt(javelin, 20, false).Reason == "" || WeaponRangeAt(AttackWeapon(javelin, options), 20, false).Reason != "" {
+		t.Fatal("range")
+	}
+	// A thrown Javelin keeps Strength: only Finesse or a Ranged weapon uses Dexterity.
+	if WeaponAbility(sheet, AttackWeapon(javelin, options)) != "strength" {
+		t.Fatal("ability")
+	}
+	// A Heavy weapon, the Mace and the Greatsword can't be thrown.
+	for _, id := range []string{"mace", "greatsword", "longsword", "shortbow"} {
+		w := mustWeapon(t, id)
+		if WeaponChoiceReason(w, options) == "" || AttackWeapon(w, options).Thrown {
+			t.Errorf("%s thrown", id)
+		}
+	}
+	r, err := ResolveWeaponAttack(sheet, AttackWeapon(javelin, options), 15, IncomingAttack{}, &zeroFaces{10, 3})
+	if err != nil || r.Weapon != "Javelin (thrown)" || r.Total != 16 || r.Damage != 3+3 {
+		t.Fatalf("%+v %v", r, err)
+	}
+}
+
+func TestAmmunitionAndLoading(t *testing.T) {
+	for id, want := range map[string][]string{
+		"shortbow": {"arrows"}, "longbow": {"arrows"}, "light-crossbow": {"bolts"}, "hand-crossbow": {"bolts"}, "heavy-crossbow": {"bolts"},
+		"blowgun": {"needles"}, "sling": {"bullets-sling"}, "musket": {"bullets-firearm"}, "pistol": {"bullets-firearm"}, "dagger": nil, "longsword": nil,
+	} {
+		if got := AmmunitionIDs(mustWeapon(t, id)); !slices.Equal(got, want) {
+			t.Errorf("%s: %v want %v", id, got, want)
+		}
+	}
+	crossbow, bow := mustWeapon(t, "light-crossbow"), mustWeapon(t, "shortbow")
+	// One shot per action: no second shot while the Attack action has attacks left.
+	if LoadingShotReason(crossbow, true, 1) == "" || LoadingShotReason(crossbow, true, 0) != "" || LoadingShotReason(crossbow, false, 1) != "" || LoadingShotReason(bow, true, 1) != "" {
+		t.Fatal("loading")
 	}
 }
 

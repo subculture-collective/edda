@@ -959,7 +959,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt = attack
 		tool = "srd_attack"
-		label = strings.TrimSuffix(attack.Weapon, " (one hand)")
+		label = srd521.WeaponBaseLabel(attack.Weapon)
 		narrative = text + " One fixture Attack action recorded."
 		if kind := game.SpendKind(request.Intent); kind == combat.EncounterLightAttack || kind == combat.EncounterNickAttack {
 			narrative = text
@@ -983,7 +983,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		receipt, tool, label = attack, "srd_attack", strings.TrimSuffix(attack.Weapon, " (one hand)")
+		receipt, tool, label = attack, "srd_attack", srd521.WeaponBaseLabel(attack.Weapon)
 		narrative = text + " Savage Attacker is spent for this turn."
 	} else if request.Intent.Kind == combat.EncounterUnarmed {
 		strike, err := confirmUnarmed(ctx, tx, campaignID, pc, prepared, sheet, encounter, request, dice)
@@ -1869,6 +1869,16 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		payload["foe_fortitude"] = saves
 		for _, save := range saves {
 			narrative += save.Note()
+		}
+	}
+	// The end of the encounter hands back thrown weapons and some ammunition.
+	if startedActive && encounter != nil && encounter.Status != "active" {
+		recovered, err := recoverWeaponGear(ctx, tx, campaignID, pc.ID)
+		if err != nil {
+			return nil, err
+		}
+		if recovered {
+			narrative += " You pick up your thrown weapons and find half the ammunition you spent."
 		}
 	}
 	encoded, err := json.Marshal(payload)

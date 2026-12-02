@@ -15,11 +15,18 @@ func weaponOption(sheet *srd521.CharacterSheet, w srd521.Weapon) string {
 	if w.Ranged() {
 		reach = fmt.Sprintf("ranged, %d/%d feet", w.Range.NormalFeet, w.Range.LongFeet)
 	}
+	if w.Thrown {
+		reach = fmt.Sprintf("thrown, %d/%d feet", w.Range.NormalFeet, w.Range.LongFeet)
+	}
 	hands := "one hand"
 	if w.TwoHanded() {
 		hands = "two hands"
 	}
-	text := fmt.Sprintf("%s, %s, %s: %dd%d + %s %s; critical hit: %dd%d + %s.", w.Name, hands, reach, w.Damage.Dice, w.Damage.Sides, ability, w.Damage.Type, 2*w.Damage.Dice, w.Damage.Sides, ability)
+	damage, critical := fmt.Sprintf("%dd%d + %s", w.Damage.Dice, w.Damage.Sides, ability), fmt.Sprintf("%dd%d + %s", 2*w.Damage.Dice, w.Damage.Sides, ability)
+	if w.Damage.Dice == 0 {
+		damage, critical = fmt.Sprintf("%d + %s", w.Damage.Flat, ability), fmt.Sprintf("%d + %s", w.Damage.Flat, ability)
+	}
+	text := fmt.Sprintf("%s, %s, %s: %s %s; critical hit: %s.", w.Name, hands, reach, damage, w.Damage.Type, critical)
 	if w.Has("finesse") {
 		text += " Finesse uses the higher of Strength and Dexterity."
 	}

@@ -94,6 +94,9 @@ type StoredAction struct {
 	// Weapon is the attacking weapon's SRD id: the Fighter's longsword or the
 	// isolated Rogue's dagger.
 	Weapon string
+	// Ammo is the stack of ammunition the attack spends one piece of, if the
+	// weapon needs any.
+	Ammo *AmmoPlan
 	// Counterspell is the eligible reactor: of a Cure Wounds self cast it will
 	// suspend, or of the pending attempt a decision closes.
 	Counterspell *CounterspellReactor
@@ -184,13 +187,14 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	}
 	var properties []byte
 	var updated time.Time
-	rows, err := database.Query(ctx, `SELECT properties,updated_at FROM items WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND item_type='weapon' AND equipped AND quantity>0`+locking, dbutil.ToPgtype(itemID), dbutil.ToPgtype(campaign.ID), dbutil.ToPgtype(pc.ID))
+	var stack int
+	rows, err := database.Query(ctx, `SELECT properties,updated_at,quantity FROM items WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND item_type='weapon' AND equipped AND quantity>0`+locking, dbutil.ToPgtype(itemID), dbutil.ToPgtype(campaign.ID), dbutil.ToPgtype(pc.ID))
 	if err != nil {
 		return nil, err
 	}
 	found := rows.Next()
 	if found {
-		err = rows.Scan(&properties, &updated)
+		err = rows.Scan(&properties, &updated, &stack)
 	}
 	rows.Close()
 	if err != nil {
@@ -205,10 +209,12 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	if !found || json.Unmarshal(properties, &item) != nil {
 		return result, nil
 	}
-	weapon, known := srd521.LookupWeapon(item.ID)
+	table, known := srd521.LookupWeapon(item.ID)
 	if !known {
 		return result, nil
 	}
+	// +two-hands and +throw change the weapon this attack rolls.
+	weapon := srd521.AttackWeapon(table, options)
 	result.Weapon = item.ID
 	result.Targets, err = readMartialTargets(ctx, database, campaign, pc, lock)
 	if err != nil {
@@ -232,6 +238,21 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	}
 	if reason := srd521.WeaponPlayableReason(weapon); reason != "" {
 		preview.Reason = reason
+		return result, nil
+	}
+	if reason := srd521.WeaponChoiceReason(table, options); reason != "" {
+		preview.Reason = reason
+		return result, nil
+	}
+	// A thrown weapon is out of the hand until the fight ends; the rest of a
+	// stack is still there.
+	if stack-ThrownAway(properties) < 1 {
+		preview.Reason = fmt.Sprintf("Every %s you carry is thrown: you can pick it up when the fight ends.", weapon.Name)
+		return result, nil
+	}
+	if result.Ammo, preview.Reason, err = readAmmunition(ctx, database, campaign.ID, pc.ID, weapon, lock); err != nil {
+		return nil, err
+	} else if preview.Reason != "" {
 		return result, nil
 	}
 	held, err := ReadHeldObjects(ctx, database, campaign.ID, pc.ID, lock)
@@ -404,6 +425,7 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		}
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/warlock/invocations/pact-of-the-blade")
 	}
+	preview.Options = append(preview.Options, weaponGearNotes(weapon, result.Ammo)...)
 	if result.MagicWeapon > 0 {
 		preview.Options = append(preview.Options, fmt.Sprintf("Magic Weapon: +%d to this weapon's attack and damage rolls.", result.MagicWeapon))
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/spells/magic-weapon")

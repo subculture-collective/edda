@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "unavailable": 462,
-   "supported": 19,
-   "partial": 32
+   "unavailable": 450,
+   "supported": 40,
+   "partial": 23
   },
   "mechanic_keys": {
-   "unavailable": 1200,
-   "partial": 126,
-   "supported": 9
+   "unavailable": 1181,
+   "partial": 114,
+   "supported": 40
   }
  },
  "deduplication": {
@@ -50,10 +50,7 @@
    2121
   ],
   "blocked_by_items": [
-   "I01",
-   "I02",
    "I03",
-   "I04",
    "I05",
    "I06",
    "I07",
@@ -208,47 +205,10 @@
  },
  "followups": [
   {
-   "item": "I01",
-   "title": "Throw Thrown weapons",
-   "scope": "Attack with a Thrown weapon at its listed range, move it out of the hand and recover it after the encounter. Keeps the shared weapon attack.",
-   "records": [
-    "srd-5.2.1:content/items/dagger/variant/standard",
-    "srd-5.2.1:content/items/dart/variant/standard",
-    "srd-5.2.1:content/items/handaxe/variant/standard",
-    "srd-5.2.1:content/items/javelin/variant/standard",
-    "srd-5.2.1:content/items/light-hammer/variant/standard",
-    "srd-5.2.1:content/items/spear/variant/standard",
-    "srd-5.2.1:content/items/trident/variant/standard"
-   ],
-   "pages": [
-    91
-   ]
-  },
-  {
-   "item": "I02",
-   "title": "Use Versatile weapons in two hands",
-   "scope": "Roll the two-handed damage die when the wielder holds nothing else, with the same hand checks as Two-Handed.",
-   "records": [
-    "srd-5.2.1:content/items/battleaxe/variant/standard",
-    "srd-5.2.1:content/items/longsword/variant/standard",
-    "srd-5.2.1:content/items/quarterstaff/variant/standard",
-    "srd-5.2.1:content/items/spear/variant/standard",
-    "srd-5.2.1:content/items/trident/variant/standard",
-    "srd-5.2.1:content/items/war-pick/variant/standard",
-    "srd-5.2.1:content/items/warhammer/variant/standard"
-   ],
-   "pages": [
-    91
-   ]
-  },
-  {
    "item": "I03",
    "title": "Count and spend ammunition",
    "scope": "Spend one piece of ammunition per attack, recover half after the fight, and read quivers and cases as ammunition stores.",
    "records": [
-    "srd-5.2.1:content/items/longbow/variant/standard",
-    "srd-5.2.1:content/items/shortbow/variant/standard",
-    "srd-5.2.1:content/items/sling/variant/standard",
     "srd-5.2.1:content/items/ammunition/variant/arrows",
     "srd-5.2.1:content/items/ammunition/variant/bolts",
     "srd-5.2.1:content/items/ammunition/variant/bullets-firearm",
@@ -265,28 +225,11 @@
    ]
   },
   {
-   "item": "I04",
-   "title": "Play the Loading property",
-   "scope": "One shot per action, Bonus Action or Reaction with a Loading weapon, using the ammunition count from I03. The weapons are refused today.",
-   "records": [
-    "srd-5.2.1:content/items/blowgun/variant/standard",
-    "srd-5.2.1:content/items/hand-crossbow/variant/standard",
-    "srd-5.2.1:content/items/light-crossbow/variant/standard",
-    "srd-5.2.1:content/items/musket/variant/standard",
-    "srd-5.2.1:content/items/pistol/variant/standard",
-    "srd-5.2.1:content/items/heavy-crossbow/variant/standard"
-   ],
-   "pages": [
-    91
-   ]
-  },
-  {
    "item": "I05",
    "title": "Add the Whip and the mounted Lance",
    "scope": "Read batch #250 (Whip, Heavy Crossbow) into the weapons table and play the Lance as one-handed only while mounted, using the mount facts of #274.",
    "records": [
-    "srd-5.2.1:content/items/lance/variant/standard",
-    "srd-5.2.1:content/items/whip/variant/standard"
+    "srd-5.2.1:content/items/lance/variant/standard"
    ],
    "pages": [
     91
@@ -9117,31 +9060,27 @@
      "internal/rules/srd521/weapon_attack.go:ResolveWeaponAttack",
      "internal/rules/srd521/weapon_attack.go:WeaponHandsReason",
      "internal/rules/srd521/weapon_attack.go:HeavyDisadvantage",
-     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt"
+     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt",
+     "internal/rules/srd521/weapon_attack.go:AttackWeapon",
+     "internal/rules/srd521/weapon_attack.go:WeaponChoiceReason"
     ],
     "tests": [
      "internal/rules/srd521/weapon_attack_test.go:TestLookupWeaponReadsThePinnedTable",
      "internal/rules/srd521/weapon_attack_test.go:TestWeaponAbilityRangeAndProperties",
      "internal/rules/srd521/weapon_attack_test.go:TestResolveWeaponAttackRollsTheWeaponsDice",
      "internal/rules/srd521/weapon_mastery_test.go:TestWeaponMasteryRequiresWeaponFeatureAndChoice",
-     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack"
+     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack",
+     "internal/rules/srd521/weapon_attack_test.go:TestVersatileWeaponInTwoHands"
     ],
     "integration": [
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponRangeAndTraining",
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasteryGraze",
-     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex"
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationVersatileWeaponInTwoHands"
     ]
    },
-   "gaps": [
-    "The Versatile two-handed damage die is not played; the weapon is always used in one hand."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I02",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/blowgun/variant/standard",
@@ -9162,13 +9101,37 @@
     "ammunition.needle",
     "mastery.vex"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I04",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "weapon-attack",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/weapon_attack.go:LookupWeapon",
+     "internal/rules/srd521/weapon_attack.go:ResolveWeaponAttack",
+     "internal/rules/srd521/weapon_attack.go:WeaponHandsReason",
+     "internal/rules/srd521/weapon_attack.go:HeavyDisadvantage",
+     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt",
+     "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
+     "internal/game/weapon_gear.go:readAmmunition",
+     "internal/engine/weapon_attack.go:spendWeaponGear",
+     "internal/engine/weapon_attack.go:recoverWeaponGear",
+     "internal/rules/srd521/weapon_attack.go:LoadingShotReason"
+    ],
+    "tests": [
+     "internal/rules/srd521/weapon_attack_test.go:TestLookupWeaponReadsThePinnedTable",
+     "internal/rules/srd521/weapon_attack_test.go:TestWeaponAbilityRangeAndProperties",
+     "internal/rules/srd521/weapon_attack_test.go:TestResolveWeaponAttackRollsTheWeaponsDice",
+     "internal/rules/srd521/weapon_mastery_test.go:TestWeaponMasteryRequiresWeaponFeatureAndChoice",
+     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack",
+     "internal/rules/srd521/weapon_attack_test.go:TestAmmunitionAndLoading"
+    ],
+    "integration": [
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponRangeAndTraining",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasteryGraze",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationLoadingWeaponSpendsAmmunitionAndFindsHalfAfterTheFight"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/club/variant/standard",
@@ -9237,33 +9200,36 @@
      "internal/rules/srd521/weapon_attack.go:ResolveWeaponAttack",
      "internal/rules/srd521/weapon_attack.go:WeaponHandsReason",
      "internal/rules/srd521/weapon_attack.go:HeavyDisadvantage",
-     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt"
+     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt",
+     "internal/rules/srd521/weapon_attack.go:AttackWeapon",
+     "internal/engine/weapon_attack.go:spendWeaponGear",
+     "internal/engine/weapon_attack.go:recoverWeaponGear",
+     "internal/game/weapon_gear.go:ThrownAway"
     ],
     "tests": [
      "internal/rules/srd521/weapon_attack_test.go:TestLookupWeaponReadsThePinnedTable",
      "internal/rules/srd521/weapon_attack_test.go:TestWeaponAbilityRangeAndProperties",
      "internal/rules/srd521/weapon_attack_test.go:TestResolveWeaponAttackRollsTheWeaponsDice",
      "internal/rules/srd521/weapon_mastery_test.go:TestWeaponMasteryRequiresWeaponFeatureAndChoice",
-     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack"
+     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack",
+     "internal/rules/srd521/weapon_attack_test.go:TestThrownWeaponAttacksAtItsThrownRange"
     ],
     "integration": [
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponRangeAndTraining",
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasteryGraze",
-     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex"
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationThrownWeaponLeavesTheHandUntilTheEncounterEnds",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationThrownStackRunsOutInTheEncounter"
     ]
    },
    "gaps": [
-    "Throwing it is not played: the attack is a melee attack and the weapon never leaves the hand (docs/weapon-mastery-and-dodge.md, Not covered)."
+    "The bounded Dagger item #1719 of the Warlock gear tracker still owns this record; throwing it, the Light extra attack and Nick are played."
    ],
    "status": "partial",
    "owners": [
     {
      "issue": 1719,
      "tracker": 2154
-    },
-    {
-     "item": "I01",
-     "tracker": 2357
     }
    ]
   },
@@ -9292,31 +9258,30 @@
      "internal/rules/srd521/weapon_attack.go:ResolveWeaponAttack",
      "internal/rules/srd521/weapon_attack.go:WeaponHandsReason",
      "internal/rules/srd521/weapon_attack.go:HeavyDisadvantage",
-     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt"
+     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt",
+     "internal/rules/srd521/weapon_attack.go:AttackWeapon",
+     "internal/engine/weapon_attack.go:spendWeaponGear",
+     "internal/engine/weapon_attack.go:recoverWeaponGear",
+     "internal/game/weapon_gear.go:ThrownAway"
     ],
     "tests": [
      "internal/rules/srd521/weapon_attack_test.go:TestLookupWeaponReadsThePinnedTable",
      "internal/rules/srd521/weapon_attack_test.go:TestWeaponAbilityRangeAndProperties",
      "internal/rules/srd521/weapon_attack_test.go:TestResolveWeaponAttackRollsTheWeaponsDice",
      "internal/rules/srd521/weapon_mastery_test.go:TestWeaponMasteryRequiresWeaponFeatureAndChoice",
-     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack"
+     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack",
+     "internal/rules/srd521/weapon_attack_test.go:TestThrownWeaponAttacksAtItsThrownRange"
     ],
     "integration": [
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponRangeAndTraining",
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasteryGraze",
-     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex"
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationThrownWeaponLeavesTheHandUntilTheEncounterEnds",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationThrownStackRunsOutInTheEncounter"
     ]
    },
-   "gaps": [
-    "A thrown Dart attacks at range, but it is not tracked leaving the hand or recovered."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I01",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/flail/variant/standard",
@@ -9589,13 +9554,37 @@
     "ammunition.bolt",
     "mastery.vex"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I04",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "weapon-attack",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/weapon_attack.go:LookupWeapon",
+     "internal/rules/srd521/weapon_attack.go:ResolveWeaponAttack",
+     "internal/rules/srd521/weapon_attack.go:WeaponHandsReason",
+     "internal/rules/srd521/weapon_attack.go:HeavyDisadvantage",
+     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt",
+     "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
+     "internal/game/weapon_gear.go:readAmmunition",
+     "internal/engine/weapon_attack.go:spendWeaponGear",
+     "internal/engine/weapon_attack.go:recoverWeaponGear",
+     "internal/rules/srd521/weapon_attack.go:LoadingShotReason"
+    ],
+    "tests": [
+     "internal/rules/srd521/weapon_attack_test.go:TestLookupWeaponReadsThePinnedTable",
+     "internal/rules/srd521/weapon_attack_test.go:TestWeaponAbilityRangeAndProperties",
+     "internal/rules/srd521/weapon_attack_test.go:TestResolveWeaponAttackRollsTheWeaponsDice",
+     "internal/rules/srd521/weapon_mastery_test.go:TestWeaponMasteryRequiresWeaponFeatureAndChoice",
+     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack",
+     "internal/rules/srd521/weapon_attack_test.go:TestAmmunitionAndLoading"
+    ],
+    "integration": [
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponRangeAndTraining",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasteryGraze",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationLoadingWeaponSpendsAmmunitionAndFindsHalfAfterTheFight"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/handaxe/variant/standard",
@@ -9622,31 +9611,30 @@
      "internal/rules/srd521/weapon_attack.go:ResolveWeaponAttack",
      "internal/rules/srd521/weapon_attack.go:WeaponHandsReason",
      "internal/rules/srd521/weapon_attack.go:HeavyDisadvantage",
-     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt"
+     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt",
+     "internal/rules/srd521/weapon_attack.go:AttackWeapon",
+     "internal/engine/weapon_attack.go:spendWeaponGear",
+     "internal/engine/weapon_attack.go:recoverWeaponGear",
+     "internal/game/weapon_gear.go:ThrownAway"
     ],
     "tests": [
      "internal/rules/srd521/weapon_attack_test.go:TestLookupWeaponReadsThePinnedTable",
      "internal/rules/srd521/weapon_attack_test.go:TestWeaponAbilityRangeAndProperties",
      "internal/rules/srd521/weapon_attack_test.go:TestResolveWeaponAttackRollsTheWeaponsDice",
      "internal/rules/srd521/weapon_mastery_test.go:TestWeaponMasteryRequiresWeaponFeatureAndChoice",
-     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack"
+     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack",
+     "internal/rules/srd521/weapon_attack_test.go:TestThrownWeaponAttacksAtItsThrownRange"
     ],
     "integration": [
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponRangeAndTraining",
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasteryGraze",
-     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex"
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationThrownWeaponLeavesTheHandUntilTheEncounterEnds",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationThrownStackRunsOutInTheEncounter"
     ]
    },
-   "gaps": [
-    "Throwing it is not played: the attack is a melee attack and the weapon never leaves the hand (docs/weapon-mastery-and-dodge.md, Not covered)."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I01",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/javelin/variant/standard",
@@ -9672,31 +9660,30 @@
      "internal/rules/srd521/weapon_attack.go:ResolveWeaponAttack",
      "internal/rules/srd521/weapon_attack.go:WeaponHandsReason",
      "internal/rules/srd521/weapon_attack.go:HeavyDisadvantage",
-     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt"
+     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt",
+     "internal/rules/srd521/weapon_attack.go:AttackWeapon",
+     "internal/engine/weapon_attack.go:spendWeaponGear",
+     "internal/engine/weapon_attack.go:recoverWeaponGear",
+     "internal/game/weapon_gear.go:ThrownAway"
     ],
     "tests": [
      "internal/rules/srd521/weapon_attack_test.go:TestLookupWeaponReadsThePinnedTable",
      "internal/rules/srd521/weapon_attack_test.go:TestWeaponAbilityRangeAndProperties",
      "internal/rules/srd521/weapon_attack_test.go:TestResolveWeaponAttackRollsTheWeaponsDice",
      "internal/rules/srd521/weapon_mastery_test.go:TestWeaponMasteryRequiresWeaponFeatureAndChoice",
-     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack"
+     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack",
+     "internal/rules/srd521/weapon_attack_test.go:TestThrownWeaponAttacksAtItsThrownRange"
     ],
     "integration": [
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponRangeAndTraining",
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasteryGraze",
-     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex"
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationThrownWeaponLeavesTheHandUntilTheEncounterEnds",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationThrownStackRunsOutInTheEncounter"
     ]
    },
-   "gaps": [
-    "Throwing it is not played: the attack is a melee attack and the weapon never leaves the hand (docs/weapon-mastery-and-dodge.md, Not covered)."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I01",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/lance/variant/standard",
@@ -9770,13 +9757,37 @@
     "ammunition.bolt",
     "mastery.slow"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I04",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "weapon-attack",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/weapon_attack.go:LookupWeapon",
+     "internal/rules/srd521/weapon_attack.go:ResolveWeaponAttack",
+     "internal/rules/srd521/weapon_attack.go:WeaponHandsReason",
+     "internal/rules/srd521/weapon_attack.go:HeavyDisadvantage",
+     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt",
+     "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
+     "internal/game/weapon_gear.go:readAmmunition",
+     "internal/engine/weapon_attack.go:spendWeaponGear",
+     "internal/engine/weapon_attack.go:recoverWeaponGear",
+     "internal/rules/srd521/weapon_attack.go:LoadingShotReason"
+    ],
+    "tests": [
+     "internal/rules/srd521/weapon_attack_test.go:TestLookupWeaponReadsThePinnedTable",
+     "internal/rules/srd521/weapon_attack_test.go:TestWeaponAbilityRangeAndProperties",
+     "internal/rules/srd521/weapon_attack_test.go:TestResolveWeaponAttackRollsTheWeaponsDice",
+     "internal/rules/srd521/weapon_mastery_test.go:TestWeaponMasteryRequiresWeaponFeatureAndChoice",
+     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack",
+     "internal/rules/srd521/weapon_attack_test.go:TestAmmunitionAndLoading"
+    ],
+    "integration": [
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponRangeAndTraining",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasteryGraze",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationLoadingWeaponSpendsAmmunitionAndFindsHalfAfterTheFight"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/light-hammer/variant/standard",
@@ -9803,31 +9814,30 @@
      "internal/rules/srd521/weapon_attack.go:ResolveWeaponAttack",
      "internal/rules/srd521/weapon_attack.go:WeaponHandsReason",
      "internal/rules/srd521/weapon_attack.go:HeavyDisadvantage",
-     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt"
+     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt",
+     "internal/rules/srd521/weapon_attack.go:AttackWeapon",
+     "internal/engine/weapon_attack.go:spendWeaponGear",
+     "internal/engine/weapon_attack.go:recoverWeaponGear",
+     "internal/game/weapon_gear.go:ThrownAway"
     ],
     "tests": [
      "internal/rules/srd521/weapon_attack_test.go:TestLookupWeaponReadsThePinnedTable",
      "internal/rules/srd521/weapon_attack_test.go:TestWeaponAbilityRangeAndProperties",
      "internal/rules/srd521/weapon_attack_test.go:TestResolveWeaponAttackRollsTheWeaponsDice",
      "internal/rules/srd521/weapon_mastery_test.go:TestWeaponMasteryRequiresWeaponFeatureAndChoice",
-     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack"
+     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack",
+     "internal/rules/srd521/weapon_attack_test.go:TestThrownWeaponAttacksAtItsThrownRange"
     ],
     "integration": [
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponRangeAndTraining",
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasteryGraze",
-     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex"
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationThrownWeaponLeavesTheHandUntilTheEncounterEnds",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationThrownStackRunsOutInTheEncounter"
     ]
    },
-   "gaps": [
-    "Throwing it is not played: the attack is a melee attack and the weapon never leaves the hand (docs/weapon-mastery-and-dodge.md, Not covered)."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I01",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/longbow/variant/standard",
@@ -9856,31 +9866,29 @@
      "internal/rules/srd521/weapon_attack.go:ResolveWeaponAttack",
      "internal/rules/srd521/weapon_attack.go:WeaponHandsReason",
      "internal/rules/srd521/weapon_attack.go:HeavyDisadvantage",
-     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt"
+     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt",
+     "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
+     "internal/game/weapon_gear.go:readAmmunition",
+     "internal/engine/weapon_attack.go:spendWeaponGear",
+     "internal/engine/weapon_attack.go:recoverWeaponGear"
     ],
     "tests": [
      "internal/rules/srd521/weapon_attack_test.go:TestLookupWeaponReadsThePinnedTable",
      "internal/rules/srd521/weapon_attack_test.go:TestWeaponAbilityRangeAndProperties",
      "internal/rules/srd521/weapon_attack_test.go:TestResolveWeaponAttackRollsTheWeaponsDice",
      "internal/rules/srd521/weapon_mastery_test.go:TestWeaponMasteryRequiresWeaponFeatureAndChoice",
-     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack"
+     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack",
+     "internal/rules/srd521/weapon_attack_test.go:TestAmmunitionAndLoading"
     ],
     "integration": [
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponRangeAndTraining",
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasteryGraze",
-     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex"
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationLoadingWeaponSpendsAmmunitionAndFindsHalfAfterTheFight"
     ]
    },
-   "gaps": [
-    "Ammunition is not counted, spent or recovered."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I03",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/longsword/variant/standard",
@@ -9906,31 +9914,27 @@
      "internal/rules/srd521/weapon_attack.go:ResolveWeaponAttack",
      "internal/rules/srd521/weapon_attack.go:WeaponHandsReason",
      "internal/rules/srd521/weapon_attack.go:HeavyDisadvantage",
-     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt"
+     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt",
+     "internal/rules/srd521/weapon_attack.go:AttackWeapon",
+     "internal/rules/srd521/weapon_attack.go:WeaponChoiceReason"
     ],
     "tests": [
      "internal/rules/srd521/weapon_attack_test.go:TestLookupWeaponReadsThePinnedTable",
      "internal/rules/srd521/weapon_attack_test.go:TestWeaponAbilityRangeAndProperties",
      "internal/rules/srd521/weapon_attack_test.go:TestResolveWeaponAttackRollsTheWeaponsDice",
      "internal/rules/srd521/weapon_mastery_test.go:TestWeaponMasteryRequiresWeaponFeatureAndChoice",
-     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack"
+     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack",
+     "internal/rules/srd521/weapon_attack_test.go:TestVersatileWeaponInTwoHands"
     ],
     "integration": [
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponRangeAndTraining",
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasteryGraze",
-     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex"
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationVersatileWeaponInTwoHands"
     ]
    },
-   "gaps": [
-    "The Versatile two-handed damage die is not played; the weapon is always used in one hand."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I02",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/mace/variant/standard",
@@ -10074,13 +10078,37 @@
     "ammunition.bullet",
     "mastery.slow"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I04",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "weapon-attack",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/weapon_attack.go:LookupWeapon",
+     "internal/rules/srd521/weapon_attack.go:ResolveWeaponAttack",
+     "internal/rules/srd521/weapon_attack.go:WeaponHandsReason",
+     "internal/rules/srd521/weapon_attack.go:HeavyDisadvantage",
+     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt",
+     "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
+     "internal/game/weapon_gear.go:readAmmunition",
+     "internal/engine/weapon_attack.go:spendWeaponGear",
+     "internal/engine/weapon_attack.go:recoverWeaponGear",
+     "internal/rules/srd521/weapon_attack.go:LoadingShotReason"
+    ],
+    "tests": [
+     "internal/rules/srd521/weapon_attack_test.go:TestLookupWeaponReadsThePinnedTable",
+     "internal/rules/srd521/weapon_attack_test.go:TestWeaponAbilityRangeAndProperties",
+     "internal/rules/srd521/weapon_attack_test.go:TestResolveWeaponAttackRollsTheWeaponsDice",
+     "internal/rules/srd521/weapon_mastery_test.go:TestWeaponMasteryRequiresWeaponFeatureAndChoice",
+     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack",
+     "internal/rules/srd521/weapon_attack_test.go:TestAmmunitionAndLoading"
+    ],
+    "integration": [
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponRangeAndTraining",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasteryGraze",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationLoadingWeaponSpendsAmmunitionAndFindsHalfAfterTheFight"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/pike/variant/standard",
@@ -10144,13 +10172,37 @@
     "ammunition.bullet",
     "mastery.vex"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I04",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "weapon-attack",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/weapon_attack.go:LookupWeapon",
+     "internal/rules/srd521/weapon_attack.go:ResolveWeaponAttack",
+     "internal/rules/srd521/weapon_attack.go:WeaponHandsReason",
+     "internal/rules/srd521/weapon_attack.go:HeavyDisadvantage",
+     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt",
+     "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
+     "internal/game/weapon_gear.go:readAmmunition",
+     "internal/engine/weapon_attack.go:spendWeaponGear",
+     "internal/engine/weapon_attack.go:recoverWeaponGear",
+     "internal/rules/srd521/weapon_attack.go:LoadingShotReason"
+    ],
+    "tests": [
+     "internal/rules/srd521/weapon_attack_test.go:TestLookupWeaponReadsThePinnedTable",
+     "internal/rules/srd521/weapon_attack_test.go:TestWeaponAbilityRangeAndProperties",
+     "internal/rules/srd521/weapon_attack_test.go:TestResolveWeaponAttackRollsTheWeaponsDice",
+     "internal/rules/srd521/weapon_mastery_test.go:TestWeaponMasteryRequiresWeaponFeatureAndChoice",
+     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack",
+     "internal/rules/srd521/weapon_attack_test.go:TestAmmunitionAndLoading"
+    ],
+    "integration": [
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponRangeAndTraining",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasteryGraze",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationLoadingWeaponSpendsAmmunitionAndFindsHalfAfterTheFight"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/quarterstaff/variant/standard",
@@ -10176,31 +10228,27 @@
      "internal/rules/srd521/weapon_attack.go:ResolveWeaponAttack",
      "internal/rules/srd521/weapon_attack.go:WeaponHandsReason",
      "internal/rules/srd521/weapon_attack.go:HeavyDisadvantage",
-     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt"
+     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt",
+     "internal/rules/srd521/weapon_attack.go:AttackWeapon",
+     "internal/rules/srd521/weapon_attack.go:WeaponChoiceReason"
     ],
     "tests": [
      "internal/rules/srd521/weapon_attack_test.go:TestLookupWeaponReadsThePinnedTable",
      "internal/rules/srd521/weapon_attack_test.go:TestWeaponAbilityRangeAndProperties",
      "internal/rules/srd521/weapon_attack_test.go:TestResolveWeaponAttackRollsTheWeaponsDice",
      "internal/rules/srd521/weapon_mastery_test.go:TestWeaponMasteryRequiresWeaponFeatureAndChoice",
-     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack"
+     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack",
+     "internal/rules/srd521/weapon_attack_test.go:TestVersatileWeaponInTwoHands"
     ],
     "integration": [
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponRangeAndTraining",
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasteryGraze",
-     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex"
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationVersatileWeaponInTwoHands"
     ]
    },
-   "gaps": [
-    "The Versatile two-handed damage die is not played; the weapon is always used in one hand."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I02",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/rapier/variant/standard",
@@ -10311,31 +10359,29 @@
      "internal/rules/srd521/weapon_attack.go:ResolveWeaponAttack",
      "internal/rules/srd521/weapon_attack.go:WeaponHandsReason",
      "internal/rules/srd521/weapon_attack.go:HeavyDisadvantage",
-     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt"
+     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt",
+     "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
+     "internal/game/weapon_gear.go:readAmmunition",
+     "internal/engine/weapon_attack.go:spendWeaponGear",
+     "internal/engine/weapon_attack.go:recoverWeaponGear"
     ],
     "tests": [
      "internal/rules/srd521/weapon_attack_test.go:TestLookupWeaponReadsThePinnedTable",
      "internal/rules/srd521/weapon_attack_test.go:TestWeaponAbilityRangeAndProperties",
      "internal/rules/srd521/weapon_attack_test.go:TestResolveWeaponAttackRollsTheWeaponsDice",
      "internal/rules/srd521/weapon_mastery_test.go:TestWeaponMasteryRequiresWeaponFeatureAndChoice",
-     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack"
+     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack",
+     "internal/rules/srd521/weapon_attack_test.go:TestAmmunitionAndLoading"
     ],
     "integration": [
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponRangeAndTraining",
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasteryGraze",
-     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex"
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationLoadingWeaponSpendsAmmunitionAndFindsHalfAfterTheFight"
     ]
    },
-   "gaps": [
-    "Ammunition is not counted, spent or recovered."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I03",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/shortsword/variant/standard",
@@ -10445,31 +10491,29 @@
      "internal/rules/srd521/weapon_attack.go:ResolveWeaponAttack",
      "internal/rules/srd521/weapon_attack.go:WeaponHandsReason",
      "internal/rules/srd521/weapon_attack.go:HeavyDisadvantage",
-     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt"
+     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt",
+     "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
+     "internal/game/weapon_gear.go:readAmmunition",
+     "internal/engine/weapon_attack.go:spendWeaponGear",
+     "internal/engine/weapon_attack.go:recoverWeaponGear"
     ],
     "tests": [
      "internal/rules/srd521/weapon_attack_test.go:TestLookupWeaponReadsThePinnedTable",
      "internal/rules/srd521/weapon_attack_test.go:TestWeaponAbilityRangeAndProperties",
      "internal/rules/srd521/weapon_attack_test.go:TestResolveWeaponAttackRollsTheWeaponsDice",
      "internal/rules/srd521/weapon_mastery_test.go:TestWeaponMasteryRequiresWeaponFeatureAndChoice",
-     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack"
+     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack",
+     "internal/rules/srd521/weapon_attack_test.go:TestAmmunitionAndLoading"
     ],
     "integration": [
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponRangeAndTraining",
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasteryGraze",
-     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex"
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationLoadingWeaponSpendsAmmunitionAndFindsHalfAfterTheFight"
     ]
    },
-   "gaps": [
-    "Ammunition is not counted, spent or recovered."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I03",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/spear/variant/standard",
@@ -10497,36 +10541,33 @@
      "internal/rules/srd521/weapon_attack.go:ResolveWeaponAttack",
      "internal/rules/srd521/weapon_attack.go:WeaponHandsReason",
      "internal/rules/srd521/weapon_attack.go:HeavyDisadvantage",
-     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt"
+     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt",
+     "internal/rules/srd521/weapon_attack.go:AttackWeapon",
+     "internal/engine/weapon_attack.go:spendWeaponGear",
+     "internal/engine/weapon_attack.go:recoverWeaponGear",
+     "internal/game/weapon_gear.go:ThrownAway",
+     "internal/rules/srd521/weapon_attack.go:WeaponChoiceReason"
     ],
     "tests": [
      "internal/rules/srd521/weapon_attack_test.go:TestLookupWeaponReadsThePinnedTable",
      "internal/rules/srd521/weapon_attack_test.go:TestWeaponAbilityRangeAndProperties",
      "internal/rules/srd521/weapon_attack_test.go:TestResolveWeaponAttackRollsTheWeaponsDice",
      "internal/rules/srd521/weapon_mastery_test.go:TestWeaponMasteryRequiresWeaponFeatureAndChoice",
-     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack"
+     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack",
+     "internal/rules/srd521/weapon_attack_test.go:TestThrownWeaponAttacksAtItsThrownRange",
+     "internal/rules/srd521/weapon_attack_test.go:TestVersatileWeaponInTwoHands"
     ],
     "integration": [
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponRangeAndTraining",
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasteryGraze",
-     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex"
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationThrownWeaponLeavesTheHandUntilTheEncounterEnds",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationThrownStackRunsOutInTheEncounter",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationVersatileWeaponInTwoHands"
     ]
    },
-   "gaps": [
-    "Throwing it is not played: the attack is a melee attack and the weapon never leaves the hand (docs/weapon-mastery-and-dodge.md, Not covered).",
-    "The Versatile two-handed damage die is not played; the weapon is always used in one hand."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I01",
-     "tracker": 2357
-    },
-    {
-     "item": "I02",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/trident/variant/standard",
@@ -10554,36 +10595,33 @@
      "internal/rules/srd521/weapon_attack.go:ResolveWeaponAttack",
      "internal/rules/srd521/weapon_attack.go:WeaponHandsReason",
      "internal/rules/srd521/weapon_attack.go:HeavyDisadvantage",
-     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt"
+     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt",
+     "internal/rules/srd521/weapon_attack.go:AttackWeapon",
+     "internal/engine/weapon_attack.go:spendWeaponGear",
+     "internal/engine/weapon_attack.go:recoverWeaponGear",
+     "internal/game/weapon_gear.go:ThrownAway",
+     "internal/rules/srd521/weapon_attack.go:WeaponChoiceReason"
     ],
     "tests": [
      "internal/rules/srd521/weapon_attack_test.go:TestLookupWeaponReadsThePinnedTable",
      "internal/rules/srd521/weapon_attack_test.go:TestWeaponAbilityRangeAndProperties",
      "internal/rules/srd521/weapon_attack_test.go:TestResolveWeaponAttackRollsTheWeaponsDice",
      "internal/rules/srd521/weapon_mastery_test.go:TestWeaponMasteryRequiresWeaponFeatureAndChoice",
-     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack"
+     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack",
+     "internal/rules/srd521/weapon_attack_test.go:TestThrownWeaponAttacksAtItsThrownRange",
+     "internal/rules/srd521/weapon_attack_test.go:TestVersatileWeaponInTwoHands"
     ],
     "integration": [
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponRangeAndTraining",
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasteryGraze",
-     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex"
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationThrownWeaponLeavesTheHandUntilTheEncounterEnds",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationThrownStackRunsOutInTheEncounter",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationVersatileWeaponInTwoHands"
     ]
    },
-   "gaps": [
-    "Throwing it is not played: the attack is a melee attack and the weapon never leaves the hand (docs/weapon-mastery-and-dodge.md, Not covered).",
-    "The Versatile two-handed damage die is not played; the weapon is always used in one hand."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I01",
-     "tracker": 2357
-    },
-    {
-     "item": "I02",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/war-pick/variant/standard",
@@ -10609,31 +10647,27 @@
      "internal/rules/srd521/weapon_attack.go:ResolveWeaponAttack",
      "internal/rules/srd521/weapon_attack.go:WeaponHandsReason",
      "internal/rules/srd521/weapon_attack.go:HeavyDisadvantage",
-     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt"
+     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt",
+     "internal/rules/srd521/weapon_attack.go:AttackWeapon",
+     "internal/rules/srd521/weapon_attack.go:WeaponChoiceReason"
     ],
     "tests": [
      "internal/rules/srd521/weapon_attack_test.go:TestLookupWeaponReadsThePinnedTable",
      "internal/rules/srd521/weapon_attack_test.go:TestWeaponAbilityRangeAndProperties",
      "internal/rules/srd521/weapon_attack_test.go:TestResolveWeaponAttackRollsTheWeaponsDice",
      "internal/rules/srd521/weapon_mastery_test.go:TestWeaponMasteryRequiresWeaponFeatureAndChoice",
-     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack"
+     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack",
+     "internal/rules/srd521/weapon_attack_test.go:TestVersatileWeaponInTwoHands"
     ],
     "integration": [
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponRangeAndTraining",
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasteryGraze",
-     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex"
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationVersatileWeaponInTwoHands"
     ]
    },
-   "gaps": [
-    "The Versatile two-handed damage die is not played; the weapon is always used in one hand."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I02",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/warhammer/variant/standard",
@@ -10659,31 +10693,27 @@
      "internal/rules/srd521/weapon_attack.go:ResolveWeaponAttack",
      "internal/rules/srd521/weapon_attack.go:WeaponHandsReason",
      "internal/rules/srd521/weapon_attack.go:HeavyDisadvantage",
-     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt"
+     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt",
+     "internal/rules/srd521/weapon_attack.go:AttackWeapon",
+     "internal/rules/srd521/weapon_attack.go:WeaponChoiceReason"
     ],
     "tests": [
      "internal/rules/srd521/weapon_attack_test.go:TestLookupWeaponReadsThePinnedTable",
      "internal/rules/srd521/weapon_attack_test.go:TestWeaponAbilityRangeAndProperties",
      "internal/rules/srd521/weapon_attack_test.go:TestResolveWeaponAttackRollsTheWeaponsDice",
      "internal/rules/srd521/weapon_mastery_test.go:TestWeaponMasteryRequiresWeaponFeatureAndChoice",
-     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack"
+     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack",
+     "internal/rules/srd521/weapon_attack_test.go:TestVersatileWeaponInTwoHands"
     ],
     "integration": [
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponRangeAndTraining",
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasteryGraze",
-     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex"
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationVersatileWeaponInTwoHands"
     ]
    },
-   "gaps": [
-    "The Versatile two-handed damage die is not played; the weapon is always used in one hand."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I02",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/whip/variant/standard",
@@ -10702,13 +10732,30 @@
     "property.reach",
     "mastery.slow"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I05",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "weapon-attack",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/weapon_attack.go:LookupWeapon",
+     "internal/rules/srd521/weapon_attack.go:ResolveWeaponAttack",
+     "internal/rules/srd521/weapon_attack.go:WeaponHandsReason",
+     "internal/rules/srd521/weapon_attack.go:HeavyDisadvantage",
+     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt"
+    ],
+    "tests": [
+     "internal/rules/srd521/weapon_attack_test.go:TestLookupWeaponReadsThePinnedTable",
+     "internal/rules/srd521/weapon_attack_test.go:TestWeaponAbilityRangeAndProperties",
+     "internal/rules/srd521/weapon_attack_test.go:TestResolveWeaponAttackRollsTheWeaponsDice",
+     "internal/rules/srd521/weapon_mastery_test.go:TestWeaponMasteryRequiresWeaponFeatureAndChoice",
+     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack"
+    ],
+    "integration": [
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponRangeAndTraining",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasteryGraze",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/heavy-crossbow/variant/standard",
@@ -10731,13 +10778,37 @@
     "ammunition.bolt",
     "mastery.push"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I04",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "weapon-attack",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/weapon_attack.go:LookupWeapon",
+     "internal/rules/srd521/weapon_attack.go:ResolveWeaponAttack",
+     "internal/rules/srd521/weapon_attack.go:WeaponHandsReason",
+     "internal/rules/srd521/weapon_attack.go:HeavyDisadvantage",
+     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt",
+     "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
+     "internal/game/weapon_gear.go:readAmmunition",
+     "internal/engine/weapon_attack.go:spendWeaponGear",
+     "internal/engine/weapon_attack.go:recoverWeaponGear",
+     "internal/rules/srd521/weapon_attack.go:LoadingShotReason"
+    ],
+    "tests": [
+     "internal/rules/srd521/weapon_attack_test.go:TestLookupWeaponReadsThePinnedTable",
+     "internal/rules/srd521/weapon_attack_test.go:TestWeaponAbilityRangeAndProperties",
+     "internal/rules/srd521/weapon_attack_test.go:TestResolveWeaponAttackRollsTheWeaponsDice",
+     "internal/rules/srd521/weapon_mastery_test.go:TestWeaponMasteryRequiresWeaponFeatureAndChoice",
+     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack",
+     "internal/rules/srd521/weapon_attack_test.go:TestAmmunitionAndLoading"
+    ],
+    "integration": [
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponRangeAndTraining",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasteryGraze",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationLoadingWeaponSpendsAmmunitionAndFindsHalfAfterTheFight"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/breastplate/variant/standard",
@@ -12269,7 +12340,25 @@
     "trait.storage-bought-separately",
     "trait.stored-in-quiver"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
+     "internal/game/weapon_gear.go:readAmmunition",
+     "internal/engine/weapon_attack.go:spendWeaponGear",
+     "internal/engine/weapon_attack.go:recoverWeaponGear"
+    ],
+    "tests": [
+     "internal/rules/srd521/weapon_attack_test.go:TestAmmunitionAndLoading"
+    ],
+    "integration": [
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationLoadingWeaponSpendsAmmunitionAndFindsHalfAfterTheFight"
+    ]
+   },
+   "gaps": [
+    "A weapon attack spends one piece from the stack and half of those spent in an encounter come back, but the bundle amounts, buying in listed amounts and storage in a quiver, case or pouch are not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I03",
@@ -12293,7 +12382,25 @@
     "trait.storage-bought-separately",
     "trait.stored-in-case"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
+     "internal/game/weapon_gear.go:readAmmunition",
+     "internal/engine/weapon_attack.go:spendWeaponGear",
+     "internal/engine/weapon_attack.go:recoverWeaponGear"
+    ],
+    "tests": [
+     "internal/rules/srd521/weapon_attack_test.go:TestAmmunitionAndLoading"
+    ],
+    "integration": [
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationLoadingWeaponSpendsAmmunitionAndFindsHalfAfterTheFight"
+    ]
+   },
+   "gaps": [
+    "A weapon attack spends one piece from the stack and half of those spent in an encounter come back, but the bundle amounts, buying in listed amounts and storage in a quiver, case or pouch are not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I03",
@@ -12317,7 +12424,25 @@
     "trait.storage-bought-separately",
     "trait.stored-in-pouch"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
+     "internal/game/weapon_gear.go:readAmmunition",
+     "internal/engine/weapon_attack.go:spendWeaponGear",
+     "internal/engine/weapon_attack.go:recoverWeaponGear"
+    ],
+    "tests": [
+     "internal/rules/srd521/weapon_attack_test.go:TestAmmunitionAndLoading"
+    ],
+    "integration": [
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationLoadingWeaponSpendsAmmunitionAndFindsHalfAfterTheFight"
+    ]
+   },
+   "gaps": [
+    "A weapon attack spends one piece from the stack and half of those spent in an encounter come back, but the bundle amounts, buying in listed amounts and storage in a quiver, case or pouch are not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I03",
@@ -12341,7 +12466,25 @@
     "trait.storage-bought-separately",
     "trait.stored-in-pouch"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
+     "internal/game/weapon_gear.go:readAmmunition",
+     "internal/engine/weapon_attack.go:spendWeaponGear",
+     "internal/engine/weapon_attack.go:recoverWeaponGear"
+    ],
+    "tests": [
+     "internal/rules/srd521/weapon_attack_test.go:TestAmmunitionAndLoading"
+    ],
+    "integration": [
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationLoadingWeaponSpendsAmmunitionAndFindsHalfAfterTheFight"
+    ]
+   },
+   "gaps": [
+    "A weapon attack spends one piece from the stack and half of those spent in an encounter come back, but the bundle amounts, buying in listed amounts and storage in a quiver, case or pouch are not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I03",
@@ -12365,7 +12508,25 @@
     "trait.storage-bought-separately",
     "trait.stored-in-pouch"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
+     "internal/game/weapon_gear.go:readAmmunition",
+     "internal/engine/weapon_attack.go:spendWeaponGear",
+     "internal/engine/weapon_attack.go:recoverWeaponGear"
+    ],
+    "tests": [
+     "internal/rules/srd521/weapon_attack_test.go:TestAmmunitionAndLoading"
+    ],
+    "integration": [
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationLoadingWeaponSpendsAmmunitionAndFindsHalfAfterTheFight"
+    ]
+   },
+   "gaps": [
+    "A weapon attack spends one piece from the stack and half of those spent in an encounter come back, but the bundle amounts, buying in listed amounts and storage in a quiver, case or pouch are not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I03",
@@ -15494,46 +15655,37 @@
    ]
   },
   "ammunition.arrow": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "longbow/variant/standard",
     "shortbow/variant/standard"
    ],
-   "owners": [
-    "I03"
-   ]
+   "owners": []
   },
   "ammunition.bolt": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "hand-crossbow/variant/standard",
     "light-crossbow/variant/standard",
     "heavy-crossbow/variant/standard"
    ],
-   "owners": [
-    "I04"
-   ]
+   "owners": []
   },
   "ammunition.bullet": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "musket/variant/standard",
     "pistol/variant/standard",
     "sling/variant/standard"
    ],
-   "owners": [
-    "I04",
-    "I03"
-   ]
+   "owners": []
   },
   "ammunition.needle": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "blowgun/variant/standard"
    ],
-   "owners": [
-    "I04"
-   ]
+   "owners": []
   },
   "area.30-feet": {
    "status": "unavailable",
@@ -18413,13 +18565,11 @@
    ]
   },
   "damage.1-piercing": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "blowgun/variant/standard"
    ],
-   "owners": [
-    "I04"
-   ]
+   "owners": []
   },
   "damage.1d10-piercing": {
    "status": "partial",
@@ -18430,8 +18580,7 @@
     "heavy-crossbow/variant/standard"
    ],
    "owners": [
-    "I05",
-    "I04"
+    "I05"
    ]
   },
   "damage.1d10-slashing": {
@@ -18443,13 +18592,11 @@
    "owners": []
   },
   "damage.1d12-piercing": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "musket/variant/standard"
    ],
-   "owners": [
-    "I04"
-   ]
+   "owners": []
   },
   "damage.1d12-slashing": {
    "status": "supported",
@@ -18459,16 +18606,13 @@
    "owners": []
   },
   "damage.1d4-bludgeoning": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "club/variant/standard",
     "light-hammer/variant/standard",
     "sling/variant/standard"
    ],
-   "owners": [
-    "I01",
-    "I03"
-   ]
+   "owners": []
   },
   "damage.1d4-piercing": {
    "status": "partial",
@@ -18477,32 +18621,27 @@
     "dart/variant/standard"
    ],
    "owners": [
-    1719,
-    "I01"
+    1719
    ]
   },
   "damage.1d4-slashing": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "sickle/variant/standard",
     "whip/variant/standard"
    ],
-   "owners": [
-    "I05"
-   ]
+   "owners": []
   },
   "damage.1d6-bludgeoning": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "mace/variant/standard",
     "quarterstaff/variant/standard"
    ],
-   "owners": [
-    "I02"
-   ]
+   "owners": []
   },
   "damage.1d6-piercing": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "hand-crossbow/variant/standard",
     "javelin/variant/standard",
@@ -18510,36 +18649,27 @@
     "shortsword/variant/standard",
     "spear/variant/standard"
    ],
-   "owners": [
-    "I04",
-    "I01",
-    "I03",
-    "I02"
-   ]
+   "owners": []
   },
   "damage.1d6-slashing": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "handaxe/variant/standard",
     "scimitar/variant/standard"
    ],
-   "owners": [
-    "I01"
-   ]
+   "owners": []
   },
   "damage.1d8-bludgeoning": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "flail/variant/standard",
     "greatclub/variant/standard",
     "warhammer/variant/standard"
    ],
-   "owners": [
-    "I02"
-   ]
+   "owners": []
   },
   "damage.1d8-piercing": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "light-crossbow/variant/standard",
     "longbow/variant/standard",
@@ -18548,22 +18678,15 @@
     "trident/variant/standard",
     "war-pick/variant/standard"
    ],
-   "owners": [
-    "I04",
-    "I03",
-    "I01",
-    "I02"
-   ]
+   "owners": []
   },
   "damage.1d8-slashing": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "battleaxe/variant/standard",
     "longsword/variant/standard"
    ],
-   "owners": [
-    "I02"
-   ]
+   "owners": []
   },
   "damage.2d6-bludgeoning": {
    "status": "supported",
@@ -19240,7 +19363,7 @@
    ]
   },
   "damage.two-handed-1d10": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "battleaxe/variant/standard",
     "longsword/variant/standard",
@@ -19248,21 +19371,15 @@
     "war-pick/variant/standard",
     "warhammer/variant/standard"
    ],
-   "owners": [
-    "I02",
-    "I01"
-   ]
+   "owners": []
   },
   "damage.two-handed-1d8": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "quarterstaff/variant/standard",
     "spear/variant/standard"
    ],
-   "owners": [
-    "I02",
-    "I01"
-   ]
+   "owners": []
   },
   "damage.weapon-bonus": {
    "status": "unavailable",
@@ -23218,12 +23335,8 @@
     "shield/variant/standard"
    ],
    "owners": [
-    "I02",
-    "I04",
     1719,
-    "I01",
     "I05",
-    "I03",
     "I06"
    ]
   },
@@ -23393,25 +23506,21 @@
     "sickle/variant/standard"
    ],
    "owners": [
-    1719,
-    "I01"
+    1719
    ]
   },
   "mastery.push": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "greatclub/variant/standard",
     "pike/variant/standard",
     "warhammer/variant/standard",
     "heavy-crossbow/variant/standard"
    ],
-   "owners": [
-    "I02",
-    "I04"
-   ]
+   "owners": []
   },
   "mastery.sap": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "flail/variant/standard",
     "longsword/variant/standard",
@@ -23420,13 +23529,10 @@
     "spear/variant/standard",
     "war-pick/variant/standard"
    ],
-   "owners": [
-    "I02",
-    "I01"
-   ]
+   "owners": []
   },
   "mastery.slow": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "club/variant/standard",
     "javelin/variant/standard",
@@ -23436,12 +23542,7 @@
     "sling/variant/standard",
     "whip/variant/standard"
    ],
-   "owners": [
-    "I01",
-    "I04",
-    "I03",
-    "I05"
-   ]
+   "owners": []
   },
   "mastery.topple": {
    "status": "partial",
@@ -23453,13 +23554,11 @@
     "trident/variant/standard"
    ],
    "owners": [
-    "I02",
-    "I05",
-    "I01"
+    "I05"
    ]
   },
   "mastery.vex": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "blowgun/variant/standard",
     "dart/variant/standard",
@@ -23470,11 +23569,7 @@
     "shortbow/variant/standard",
     "shortsword/variant/standard"
    ],
-   "owners": [
-    "I04",
-    "I01",
-    "I03"
-   ]
+   "owners": []
   },
   "measure.additional-dim-light-20-feet": {
    "status": "unavailable",
@@ -23641,7 +23736,7 @@
    ]
   },
   "measure.bundle-amount-10-pieces": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "ammunition/variant/bullets-firearm"
    ],
@@ -23659,7 +23754,7 @@
    ]
   },
   "measure.bundle-amount-20-pieces": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "ammunition/variant/arrows",
     "ammunition/variant/bolts",
@@ -23670,7 +23765,7 @@
    ]
   },
   "measure.bundle-amount-50-pieces": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "ammunition/variant/needles"
    ],
@@ -24629,7 +24724,7 @@
    ]
   },
   "property.ammunition": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "blowgun/variant/standard",
     "hand-crossbow/variant/standard",
@@ -24641,10 +24736,7 @@
     "sling/variant/standard",
     "heavy-crossbow/variant/standard"
    ],
-   "owners": [
-    "I04",
-    "I03"
-   ]
+   "owners": []
   },
   "property.arrow-of-restraint": {
    "status": "unavailable",
@@ -24686,9 +24778,7 @@
    ],
    "owners": [
     "I20",
-    1719,
-    "I01",
-    "I05"
+    1719
    ]
   },
   "property.giants-bane": {
@@ -24714,9 +24804,7 @@
     "heavy-crossbow/variant/standard"
    ],
    "owners": [
-    "I05",
-    "I03",
-    "I04"
+    "I05"
    ]
   },
   "property.light": {
@@ -24732,9 +24820,7 @@
     "sickle/variant/standard"
    ],
    "owners": [
-    1719,
-    "I01",
-    "I04"
+    1719
    ]
   },
   "property.lightning-bolt": {
@@ -24747,7 +24833,7 @@
    ]
   },
   "property.loading": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "blowgun/variant/standard",
     "hand-crossbow/variant/standard",
@@ -24756,9 +24842,7 @@
     "pistol/variant/standard",
     "heavy-crossbow/variant/standard"
    ],
-   "owners": [
-    "I04"
-   ]
+   "owners": []
   },
   "property.luck": {
    "status": "unavailable",
@@ -24794,9 +24878,7 @@
     "trident/variant/standard"
    ],
    "owners": [
-    1719,
-    "I01",
-    "I02"
+    1719
    ]
   },
   "property.thrown-20-60": {
@@ -24836,9 +24918,7 @@
     "heavy-crossbow/variant/standard"
    ],
    "owners": [
-    "I05",
-    "I04",
-    "I03"
+    "I05"
    ]
   },
   "property.two-handed-unless-mounted": {
@@ -24851,7 +24931,7 @@
    ]
   },
   "property.versatile": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "battleaxe/variant/standard",
     "longsword/variant/standard",
@@ -24861,10 +24941,7 @@
     "war-pick/variant/standard",
     "warhammer/variant/standard"
    ],
-   "owners": [
-    "I02",
-    "I01"
-   ]
+   "owners": []
   },
   "property.wish": {
    "status": "unavailable",
@@ -24903,22 +24980,18 @@
    ]
   },
   "range.100-400": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "heavy-crossbow/variant/standard"
    ],
-   "owners": [
-    "I04"
-   ]
+   "owners": []
   },
   "range.150-600": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "longbow/variant/standard"
    ],
-   "owners": [
-    "I03"
-   ]
+   "owners": []
   },
   "range.20-60": {
    "status": "partial",
@@ -24931,61 +25004,46 @@
     "trident/variant/standard"
    ],
    "owners": [
-    1719,
-    "I01",
-    "I02"
+    1719
    ]
   },
   "range.25-100": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "blowgun/variant/standard"
    ],
-   "owners": [
-    "I04"
-   ]
+   "owners": []
   },
   "range.30-120": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "hand-crossbow/variant/standard",
     "javelin/variant/standard",
     "sling/variant/standard"
    ],
-   "owners": [
-    "I04",
-    "I01",
-    "I03"
-   ]
+   "owners": []
   },
   "range.30-90": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "pistol/variant/standard"
    ],
-   "owners": [
-    "I04"
-   ]
+   "owners": []
   },
   "range.40-120": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "musket/variant/standard"
    ],
-   "owners": [
-    "I04"
-   ]
+   "owners": []
   },
   "range.80-320": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "light-crossbow/variant/standard",
     "shortbow/variant/standard"
    ],
-   "owners": [
-    "I04",
-    "I03"
-   ]
+   "owners": []
   },
   "reaction.armor-class-bonus-5": {
    "status": "unavailable",
@@ -27445,7 +27503,7 @@
    ]
   },
   "trait.bought-in-listed-amounts": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "ammunition/variant/arrows",
     "ammunition/variant/bolts",
@@ -27929,7 +27987,7 @@
    ]
   },
   "trait.required-by-weapon-with-ammunition-property": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "ammunition/variant/arrows",
     "ammunition/variant/bolts",
@@ -28043,7 +28101,7 @@
    ]
   },
   "trait.storage-bought-separately": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "ammunition/variant/arrows",
     "ammunition/variant/bolts",
@@ -28056,7 +28114,7 @@
    ]
   },
   "trait.stored-in-case": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "ammunition/variant/bolts"
    ],
@@ -28065,7 +28123,7 @@
    ]
   },
   "trait.stored-in-pouch": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "ammunition/variant/bullets-firearm",
     "ammunition/variant/bullets-sling",
@@ -28076,7 +28134,7 @@
    ]
   },
   "trait.stored-in-quiver": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "ammunition/variant/arrows"
    ],
@@ -28271,7 +28329,7 @@
    ]
   },
   "trait.weapon-description-specifies-ammunition-type": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "ammunition/variant/arrows",
     "ammunition/variant/bolts",
@@ -28844,12 +28902,8 @@
     "heavy-crossbow/variant/standard"
    ],
    "owners": [
-    "I02",
-    "I04",
     1719,
-    "I01",
-    "I05",
-    "I03"
+    "I05"
    ]
   },
   "weapon.energy-arrow-force-damage": {
@@ -28890,11 +28944,7 @@
     "heavy-crossbow/variant/standard"
    ],
    "owners": [
-    "I02",
-    "I04",
-    "I05",
-    "I03",
-    "I01"
+    "I05"
    ]
   },
   "weapon.melee": {
@@ -28930,9 +28980,7 @@
     "whip/variant/standard"
    ],
    "owners": [
-    "I02",
     1719,
-    "I01",
     "I05"
    ]
   },
@@ -28946,7 +28994,7 @@
    ]
   },
   "weapon.ranged": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "blowgun/variant/standard",
     "dart/variant/standard",
@@ -28959,11 +29007,7 @@
     "sling/variant/standard",
     "heavy-crossbow/variant/standard"
    ],
-   "owners": [
-    "I04",
-    "I01",
-    "I03"
-   ]
+   "owners": []
   },
   "weapon.simple": {
    "status": "partial",
@@ -28984,11 +29028,7 @@
     "spear/variant/standard"
    ],
    "owners": [
-    1719,
-    "I01",
-    "I04",
-    "I02",
-    "I03"
+    1719
    ]
   },
   "window.10-minutes-after-drinking": {

@@ -22,6 +22,8 @@ import (
 //	cleave-<creature ID>        Cleave's second creature, if the attack hits
 //	light                       the Light property's extra attack, a Bonus Action
 //	nick                        the same extra attack as part of the Attack action (Nick)
+//	two-hands                   a Versatile weapon gripped in both hands: its two-handed die
+//	throw                       a Thrown weapon thrown at its Thrown range; it leaves the hand
 type WeaponOptions struct {
 	NoMastery bool
 	// Divine is Divine Strike's chosen damage type, or "".
@@ -48,6 +50,9 @@ type WeaponOptions struct {
 	// Light and Nick mark the Light property's extra attack, made with the
 	// Bonus Action or, with Nick, as part of the Attack action.
 	Light, Nick bool
+	// TwoHands grips a Versatile weapon in both hands; Throw throws a Thrown
+	// weapon (see AttackWeapon).
+	TwoHands, Throw bool
 }
 
 // ParseWeaponEntry splits a weapon attack's entry into the item ID and its
@@ -66,6 +71,10 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 		switch part {
 		case "no-mastery":
 			o.NoMastery = true
+		case "two-hands":
+			o.TwoHands = true
+		case "throw":
+			o.Throw = true
 		case "light":
 			o.Light = true
 		case "nick":
