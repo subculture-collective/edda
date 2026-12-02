@@ -20,6 +20,7 @@ class makes the build unreadable.
 | Level | Capability rows |
 |---|---|
 | 1 | Lay On Hands, Spellcasting (slots; casts only with the [cast entitlement](#spellcasting-855)) |
+| 3 | Channel Divinity (a pool of uses; no effect spends one yet) |
 | 5 | Extra Attack |
 | 6 | Aura of Protection |
 | 10 | Aura of Courage |
@@ -29,8 +30,17 @@ class makes the build unreadable.
 
 The fixture shows the half caster slots (the table of the [Ranger](ranger.md),
 which has the same slots) as spell slot resources. Weapon Mastery, Fighting
-Style, Channel Divinity, the subclass and every other Paladin feature are not on
-the fixture.
+Style, the subclass and every other Paladin feature are not on the fixture.
+
+## Channel Divinity (#864)
+
+From Paladin level 3 the fixture has one Channel Divinity pool shared by every
+class effect: two uses at levels 3 to 10 and three from 11. The ledger field is
+`features.channel_divinity_spent`. A Short Rest regains one expended use, a Long
+Rest all of them, and a build that spends a use before level 3 or more than the
+pool is unreadable. A Fighter, a Cleric or any other class has none. **Limit:**
+no effect spends a use yet. Divine Sense, Abjure Foes and the Devotion options
+are not done, so the pool is tracked and shown but nothing consumes it.
 
 ## Hit Points and advancement (#851)
 
@@ -278,8 +288,10 @@ These cast through the same cohort path and use [turn effects](turn-effects.md).
 
 ## Not covered
 
-The remaining Paladin spells (Protection from Evil and Good and the Bless
-extension) and the other feature and
-level applications of #846 stay in their own items. The web offers Lay On Hands
+The Bless extension (#905, Bless runs on its own Cleric fixture path),
+Find Steed, Banishment, Zone of Truth, Magic Circle, Locate Creature, Beacon of
+Hope, Geas and the other feature and level applications of #846 stay in their
+own items. The [Paladin wave 3 spells](spell-cohort.md#paladin-tracker-spells-wave-3)
+are in the spell cohort document. The web offers Lay On Hands
 and the cohort spell panel; the terminal lists the capabilities, casts through
 `/spell` and says it has no encounter command.

@@ -437,6 +437,33 @@ the multi-creature area work, and Fly, Haste and Invisibility, Mage Armor and
 False Life need buff state. Knock, Mage Hand, Minor Illusion, Detect Thoughts and
 Comprehend Languages need object, space or free-text facts Edda doesn't hold.
 
+## Paladin tracker spells (wave 3)
+
+Part of the Paladin tracker (#2156). Each is a cohort spell: a caster whose
+printed list names it casts it through this path. Paladin-list spells here are
+Protection from Evil and Good, Purify Food and Drink, Prayer of Healing,
+Protection from Poison, Create Food and Water, Raise Dead and Dispel Evil and
+Good. Commune, Flame Strike and Thaumaturgy are Cleric spells, so the Cleric
+fixture casts them. Source: SRD 5.2.1 PDF pp. 112-175, adapted.
+
+| Spell | Resolves as |
+|---|---|
+| Flame Strike (#953) | Area spell: a 10-foot-radius Cylinder at a ruled point within 60 feet. Dexterity save, 5d6 Fire and 5d6 Radiant, half of each on a success; +1d6 of each for every slot level above 5. Each type meets its own Resistance. Creatures only, as for Ice Storm. |
+| Thaumaturgy (#959) | Cantrip, Verbal. One option per cast: `eyes`, `voice`, `fire`, `tremors` (1 minute) or `hand`, `sound` (instant). At most three one-minute effects live across casts; a fourth is refused, never swapped for an older one. A live `voice` gives Advantage on Charisma (Intimidation) checks and on no other check. Outside encounters only. |
+| Commune (#952) | 1 minute or Ritual, incense (no price). The GM's `srd521_commune` ruling holds one to three answers of at most 80 plain characters; the receipt shows them in order. Each casting after the first since a Long Rest risks no answer, 25 percent more each time, as for Divination. Outside encounters only. |
+| Protection from Poison (#927) | Magic action, touch, 1 hour. Ends the Poisoned condition from every source through the shared ending adapter and leaves other conditions. For the hour the target has Poison Resistance on its sheet. The Advantage on saves to avoid or end Poisoned is listed on the sheet and kept in `ProtectionFromPoisonSaveAdvantage`; no Edda path asks a character for a saving throw against Poisoned yet. |
+| Raise Dead (#947, #948) | 1 hour, a diamond worth 500+ GP consumed, touch, outside encounters only. The target is a character or remains with a recorded death (not old age) of at most 10 days, not counting Gentle Repose days, and a full `srd521_resurrection` ruling: `undead_at_death` false, `spirit_willing` true, `vital_parts_intact` true. Any other ruling, or none, offers nothing and says no more. It returns with 1 Hit Point, ends the Poisoned condition, restores no body part, and gives a character a -4 penalty (`srd521_raise_dead_penalty`) on every D20 Test, as a term in the modifier like Exhaustion's and never as Disadvantage. Each of that character's own completed Long Rests removes one point, and the key goes at 0. A Short Rest, a stopped rest and another creature's rest change nothing. Death Saving Throws take no penalty, as for Exhaustion. NPC remains return with no penalty, since no NPC rolls are tracked. |
+| Prayer of Healing (#925) | 10 minutes (`ten-minutes` casting), Verbal, 30 feet, up to five of the owner's characters. One 2d8 plus casting modifier roll, +1d8 per slot level above 2, heals each. Each recipient gets `srd521_prayer_lock` and can't benefit again until its own Long Rest completes. The Short Rest benefit of the spell (#926) is not applied. Outside encounters only. |
+| Protection from Evil and Good (#913), Dispel Evil and Good (#942) | Concentration wards. The first needs a Holy Water item (`srd521_id: holy-water`, 25+ GP) it consumes and names one willing recipient; the second is on the caster and needs no priced component. A foe whose pinned stat block is a listed type (Aberration, Celestial, Elemental, Fey, Fiend, Undead; Dispel Evil and Good omits Aberration) has Disadvantage on its attack roll against the ward's holder, read from the casters' saved Concentration. The Charmed and Frightened refusal is `ProtectionBlocksCondition`. **Limit:** encounter foes are Bandits and Beasts, so no foe of a listed type exists yet and the Disadvantage is read but never rolled. Dispel Evil and Good's Break Enchantment and Dismissal actions (#943, #944) are not done. |
+| Create Food and Water (#933) | Magic action, 30 feet, level 3. Needs the GM's `srd521_placement` ruling (visible, unoccupied, at most 30 feet). The receipt states 45 pounds of food, 30 gallons of water, spoilage after 24 hours and no sale value. Edda tracks neither food nor water, so nothing is saved. |
+| Purify Food and Drink (#914) | Magic action or Ritual, 10 feet. Reads the GM's `srd521_provisions` ruling: a Sphere of exactly 5 feet within 10 feet and one to twenty entries (`kind`, `taint`, `magical`). Poison and rot leave nonmagical entries and the ruling is rewritten clean; magical entries and creatures are untouched. |
+
+**Warding Bond (#931).** The bond already ended at 0 Hit Points and on a
+dismissal or recast. It also ends for good, in the same transaction as the next
+damage to its target, when the two are in different scenes or the target's ruling
+places it more than 60 feet away, so it does not resume when they come back
+together. A separation that no damage follows is read live, as before.
+
 ## Obscured areas and sight
 
 A zone's obscurement is read by the shared sight rule (`srd521.CanSee` and
@@ -532,5 +559,5 @@ Tests: `spell_cohort_test.go`, `life_spells_test.go`, `area_spells_test.go`,
 `combat/spell_zones_test.go`, `circle_wave2_integration_test.go`, `spell_cohort_integration_test.go`,
 `spell_life_integration_test.go`, `circle_spells_integration_test.go`,
 `arcane_spells_test.go`, `combat/afflictions_test.go`,
-`arcane_spells_wave1_integration_test.go`, `buff_state_test.go`, `buff_state_integration_test.go`, `arcane_spells_wave3_test.go`, `arcane_spells_wave3_integration_test.go`, `ranger_spells_test.go`, `ranger_spells_wave2_test.go`, `ranger_cohort_test.go`, `ranger_spells_integration_test.go`, `ranger_spells_wave2_integration_test.go`,
+`arcane_spells_wave1_integration_test.go`, `buff_state_test.go`, `buff_state_integration_test.go`, `arcane_spells_wave3_test.go`, `arcane_spells_wave3_integration_test.go`, `paladin_spells_wave3_test.go`, `paladin_wave3_integration_test.go`, `ranger_spells_test.go`, `ranger_spells_wave2_test.go`, `ranger_cohort_test.go`, `ranger_spells_integration_test.go`, `ranger_spells_wave2_integration_test.go`,
 `tui/spell_test.go` and `frontend/tests/browser/spell-cohort.spec.ts`.
