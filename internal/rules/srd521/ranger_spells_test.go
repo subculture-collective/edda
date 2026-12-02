@@ -349,7 +349,7 @@ func TestHuntersMark(t *testing.T) {
 	if extra, err := RollHuntersMark("miss", cohortFace(4)); err != nil || extra != nil {
 		t.Fatalf("miss: %+v %v", extra, err)
 	}
-	if extra, err := RollHuntersMarkOn(mark(1), "wolf", 100, "hit", cohortFace(4)); err != nil || extra != nil {
+	if extra, err := RollHuntersMarkOn(mark(1), "wolf", 100, "hit", HuntersMarkDie, cohortFace(4)); err != nil || extra != nil {
 		t.Fatalf("another creature: %+v %v", extra, err)
 	}
 	// The saved Concentration is valid at each duration with exactly one mark, and

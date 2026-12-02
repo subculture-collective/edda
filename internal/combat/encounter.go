@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
@@ -311,6 +312,16 @@ type TurnBudget struct {
 	PrimalStrikeUsed bool `json:"primal_strike_used,omitempty"`
 	// CleaveUsed says the Cleave mastery made its extra attack this turn.
 	CleaveUsed bool `json:"cleave_used,omitempty"`
+	// ColossusSlayerUsed says the Hunter's Colossus Slayer dealt damage this
+	// turn, whoever's turn it is.
+	ColossusSlayerUsed bool `json:"colossus_slayer_used,omitempty"`
+	// HordeBreakerUsed says the Hunter made Horde Breaker's second attack on
+	// this turn of its own, and Attacked lists the creatures it attacked this
+	// turn (Horde Breaker needs one it has not).
+	// Attacked holds those creatures' IDs, space-separated; a string keeps the
+	// budget comparable.
+	HordeBreakerUsed bool   `json:"horde_breaker_used,omitempty"`
+	Attacked         string `json:"attacked,omitempty"`
 	// LoadingFired says a Loading weapon already fired its one shot in the
 	// Attack action under way.
 	LoadingFired bool `json:"loading_fired,omitempty"`
@@ -463,6 +474,18 @@ func NewEncounter(player, foe EncounterActor, dexterity int, dice srd521.Dice, a
 		actors[0], actors[1] = foe, player
 	}
 	return &Encounter{Reaction: &ReactionState{Available: true}, ID: uuid.New(), Status: "active", Round: 1, Actors: actors, Budget: TurnBudget{Action: true, BonusAction: true, Movement: actorSpeed(actors[0])}}, nil
+}
+
+// NoteAttacked records that the player attacked creature id this turn.
+func (e *Encounter) NoteAttacked(id uuid.UUID) {
+	if !e.AttackedThisTurn(id) {
+		e.Budget.Attacked += " " + id.String()
+	}
+}
+
+// AttackedThisTurn reports that the player attacked creature id this turn.
+func (e *Encounter) AttackedThisTurn(id uuid.UUID) bool {
+	return strings.Contains(e.Budget.Attacked, id.String())
 }
 
 // Active returns the actor whose turn owns the budget.

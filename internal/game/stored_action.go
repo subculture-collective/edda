@@ -398,6 +398,14 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		preview.Options = append(preview.Options, fmt.Sprintf("Primal Strike: once on your turn in an encounter, a hit deals an extra %dd8 %s damage, doubled on a Critical Hit.", srd521.PrimalStrikeDice(srd521.DruidLevel(sheet)), options.Primal))
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/druid/elemental-fury")
 	}
+	if srd521.HasHunterFeature(sheet, srd521.FeatureColossusSlayer) {
+		preview.Options = append(preview.Options, "Colossus Slayer: once per turn, a hit on a creature that is missing Hit Points deals an extra 1d8 damage of the weapon's type, doubled on a Critical Hit.")
+		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:character/choice/ranger/hunter/hunters-prey")
+	}
+	if options.Horde != "" {
+		preview.Options = append(preview.Options, "Horde Breaker: once on each of your turns, this attack is followed by another with the same weapon against the chosen different creature within 5 feet of the first target and within the weapon's range, one you have not attacked this turn. It costs no extra action and needs no hit.")
+		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:character/choice/ranger/hunter/hunters-prey")
+	}
 	if options.Peerless {
 		preview.Options = append(preview.Options, "Peerless Aim: if this attack roll misses, it hits instead. It can't be used again until the start of your next turn, and it is spent only by a miss.")
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/feats/boon-of-combat-prowess")

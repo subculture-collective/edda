@@ -50,6 +50,12 @@ type AttackReceipt struct {
 	// DivineStrike is the Cleric's extra damage: a separate damage part, not
 	// included in Damage.
 	DivineStrike *ExtraDamage `json:"divine_strike,omitempty"`
+	// ColossusSlayer is the Hunter's extra 1d8 damage of the weapon's type: a
+	// separate damage part, not included in Damage.
+	ColossusSlayer *ExtraDamage `json:"colossus_slayer,omitempty"`
+	// HordeBreaker is the Hunter's second attack with the same weapon against a
+	// different creature near the first (horde_breaker.go in the engine).
+	HordeBreaker *AttackReceipt `json:"horde_breaker,omitempty"`
 	// Lifedrinker is the extra 1d6 a Warlock's pact weapon hit dealt, and
 	// LifedrinkerHealed the Hit Points a Hit Die it spent restored.
 	Lifedrinker *ExtraDamage `json:"lifedrinker,omitempty"`

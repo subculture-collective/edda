@@ -501,6 +501,7 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	if err != nil {
 		return nil, err
 	}
+	preciseHunter(&facts, &sources, sheet, t.ID, now)
 	slot := r.SlotLevel
 	if plan.Choice == srd521.CohortRepeat {
 		slot = plan.RepeatSlot
@@ -563,7 +564,7 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	parts := []srd521.DamagePart{{Type: cantrip.Type, Amount: attack.Damage}}
 	// Hunter's Mark or Hex: a hit on the marked creature adds 1d6 Force or Necrotic damage.
 	rider, _ := srd521.MarkRiderOn(sheet.Concentration, t.ID.String(), now)
-	mark, err := srd521.RollHuntersMarkOn(sheet.Concentration, t.ID.String(), now, attack.Outcome, dice)
+	mark, err := srd521.RollHuntersMarkOn(sheet.Concentration, t.ID.String(), now, attack.Outcome, srd521.HuntersMarkDieOf(sheet), dice)
 	if err == nil && mark == nil {
 		mark, err = srd521.RollHexOn(sheet.Concentration, t.ID.String(), now, attack.Outcome, dice)
 	}
