@@ -354,11 +354,17 @@ It follows SRD 5.2.1 PDF p. 18:
   Concentration saves, Warding Bond's shared damage and the receipt still use
   the whole damage. Death Ward and the 0 HP rules see only the rest. A pool
   that reaches 0 is removed.
-- Pools never add together. A new grant replaces the pool only when it is
-  higher; otherwise the creature keeps its own, and the receipt says which
-  (`kept`: `new` or `old`). **Edda adaptation:** the source lets the creature
-  choose; Edda always records keeping the higher, which is never a worse
-  choice for a pool with no other ending.
+- Pools never add together, and the creature chooses which to keep. A grant
+  to a character with no pool becomes its pool (`kept`: `new`). A grant to a
+  character that has one changes nothing yet (`kept`: `pending`): it waits in
+  `stats.srd521_temp_hp_offer`, shown as the sheet's `temporary_hp_offer`.
+  The action `temp-hp-choice` with `entry_id` `keep` or `replace` settles it
+  and records the choice in a `TempHPChoiceReceipt`; a lower pool may replace
+  a higher one. The choice takes no action and rolls nothing; in an encounter
+  it needs the character's own turn. Until then damage still takes the pool
+  held. A newer grant replaces a waiting one, and a completed Long Rest ends
+  both. The web action panel offers the choice while one waits; the TUI has no
+  command.
 - Receiving Temporary Hit Points is not healing: HP, the 0 HP state and
   healing triggers are untouched, and nothing caps the pool at the Hit Point
   maximum. Healing never refills it.

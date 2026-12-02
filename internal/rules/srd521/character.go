@@ -105,6 +105,9 @@ type CharacterSheet struct {
 	// TemporaryHP is the character's pool of Temporary Hit Points
 	// (buff_state.go). It is not part of HP.
 	TemporaryHP int `json:"temporary_hp,omitempty"`
+	// TemporaryHPOffer is a grant of Temporary Hit Points waiting for the
+	// character's keep-or-replace choice; 0 when none waits.
+	TemporaryHPOffer int `json:"temporary_hp_offer,omitempty"`
 	// RageDamage is the isolated Barbarian's Rage Damage.
 	RageDamage int `json:"rage_damage,omitempty"`
 	// MonkLevel is the class level of the isolated Monk fixture.

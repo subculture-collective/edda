@@ -225,7 +225,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, ErrActionRefresh
 		}
 	}
-	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != srd521.EndConcentration && !srd521.IsCounterspell(request.Intent.Kind) {
+	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != srd521.EndConcentration && request.Intent.Kind != srd521.TempHPChoice && !srd521.IsCounterspell(request.Intent.Kind) {
 		var spendErr error
 		if request.Intent.Kind == srd521.SpellCast {
 			spendErr = prepared.SpendCast(encounter, pc.ID, request.Intent)
@@ -621,6 +621,17 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = tireless, "srd_encounter", "Tireless"
 		narrative = fmt.Sprintf("Tireless with a Magic action: 1d8 (%d) %+d. You %s. %d Tireless uses remain.", tireless.Die, tireless.Wisdom, tempHPOutcome(tireless.TempHP), tireless.UsesAfter)
+	} else if request.Intent.Kind == srd521.TempHPChoice {
+		choice, err := confirmTempHPChoice(ctx, tx, campaignID, pc, request.Intent.EntryID)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = choice, "srd_temp_hp_choice", "Temporary Hit Points"
+		if choice.Kept == srd521.KeptNew {
+			narrative = fmt.Sprintf("Temporary Hit Points: you take the %d new ones, replacing your %d. Pools never add together.", choice.Offered, choice.Held)
+		} else {
+			narrative = fmt.Sprintf("Temporary Hit Points: you keep your %d and let the %d new ones go. Pools never add together.", choice.Held, choice.Offered)
+		}
 	} else if request.Intent.Kind == srd521.FlexibleToPoints || request.Intent.Kind == srd521.FlexibleToSlot {
 		var envelope struct {
 			Build srd521.Build `json:"srd521"`

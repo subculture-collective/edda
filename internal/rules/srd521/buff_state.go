@@ -132,34 +132,100 @@ type TempHPReceipt struct {
 	Granted int    `json:"granted"`
 	Before  int    `json:"before"`
 	After   int    `json:"after"`
-	// Kept is "new" when the new pool replaced the old one and "old" when the
-	// creature kept the pool it had. Pools never add together.
+	// Kept is "new" when the creature had no pool and takes the new one, and
+	// "pending" when it already had one: the new grant then waits as an offer
+	// until the creature chooses which pool to keep (ChooseTempHP). Pools
+	// never add together.
 	Kept string `json:"kept"`
 }
 
-// Kept values of a TempHPReceipt.
+// Kept values of a TempHPReceipt and a TempHPChoiceReceipt.
 const (
-	KeptNew = "new"
-	KeptOld = "old"
+	KeptNew     = "new"
+	KeptOld     = "old"
+	KeptPending = "pending"
 )
 
+// TempHPOfferKey holds a grant waiting for the creature's keep-or-replace
+// choice in its stats.
+const TempHPOfferKey = "srd521_temp_hp_offer"
+
 // GrantTempHP gives amount Temporary Hit Points from source at campaign second
-// now. Pools don't add together: the creature keeps the higher, and its own
-// when they are equal. Receiving them is not healing.
-func GrantTempHP(current *TempHP, amount int, source string, now int) (*TempHP, TempHPReceipt, error) {
+// now. A creature with no pool takes them. One that has a pool keeps it for
+// now, and the grant comes back as an offer: the creature decides which pool
+// to keep (ChooseTempHP). Pools never add together. Receiving them is not
+// healing.
+func GrantTempHP(current *TempHP, amount int, source string, now int) (pool, offer *TempHP, r TempHPReceipt, err error) {
 	grant := TempHP{Amount: amount, Source: source, GrantedAt: now}
 	if !grant.valid() || (current != nil && !current.valid()) {
-		return nil, TempHPReceipt{}, fmt.Errorf("invalid Temporary Hit Point grant")
+		return nil, nil, TempHPReceipt{}, fmt.Errorf("invalid Temporary Hit Point grant")
 	}
-	r := TempHPReceipt{Source: source, Granted: amount, After: amount, Kept: KeptNew}
+	r = TempHPReceipt{Source: source, Granted: amount, After: amount, Kept: KeptNew}
 	if current != nil {
-		r.Before = current.Amount
-		if current.Amount >= amount {
-			r.After, r.Kept = current.Amount, KeptOld
-			return current, r, nil
-		}
+		r.Before, r.After, r.Kept = current.Amount, current.Amount, KeptPending
+		return current, &grant, r, nil
 	}
-	return &grant, r, nil
+	return &grant, nil, r, nil
+}
+
+// DecodeTempHPOffer strictly reads a waiting grant; missing is none.
+func DecodeTempHPOffer(stats []byte) (*TempHP, error) {
+	var envelope map[string]json.RawMessage
+	if len(stats) == 0 || json.Unmarshal(stats, &envelope) != nil || len(envelope[TempHPOfferKey]) == 0 || string(envelope[TempHPOfferKey]) == "null" {
+		return nil, nil
+	}
+	d := json.NewDecoder(bytes.NewReader(envelope[TempHPOfferKey]))
+	d.DisallowUnknownFields()
+	var offer TempHP
+	if d.Decode(&offer) != nil || !offer.valid() {
+		return nil, fmt.Errorf("invalid saved Temporary Hit Point offer")
+	}
+	return &offer, nil
+}
+
+// The keep-or-replace choice on a waiting grant of Temporary Hit Points.
+const (
+	TempHPChoice  = "temp-hp-choice"
+	TempHPKeep    = "keep"
+	TempHPReplace = "replace"
+)
+
+// TempHPChoiceReceipt records which pool the creature kept.
+type TempHPChoiceReceipt struct {
+	RulesVersion string `json:"rules_version"`
+	Kind         string `json:"kind"`
+	Choice       string `json:"choice"`
+	// Held is the pool the creature had when it chose (0 when damage spent
+	// it meanwhile), Offered the waiting grant and After the pool it has now.
+	Held    int    `json:"held"`
+	Offered int    `json:"offered"`
+	After   int    `json:"after"`
+	Kept    string `json:"kept"`
+	Source  string `json:"source"`
+	// SourceIDs are the rule and the offered grant's source.
+	SourceIDs []string `json:"source_ids"`
+}
+
+// ChooseTempHP settles a waiting grant: keep the pool held, or replace it with
+// the offer. Either way the offer ends and nothing adds together.
+func ChooseTempHP(current, offer *TempHP, choice string) (*TempHP, *TempHPChoiceReceipt, error) {
+	if offer == nil || !offer.valid() || (current != nil && !current.valid()) {
+		return nil, nil, fmt.Errorf("no Temporary Hit Points are waiting for a choice")
+	}
+	r := &TempHPChoiceReceipt{RulesVersion: "srd-5.2.1", Kind: TempHPChoice, Choice: choice, Offered: offer.Amount, Source: offer.Source, SourceIDs: []string{TempHPSource, offer.Source}}
+	if current != nil {
+		r.Held = current.Amount
+	}
+	switch choice {
+	case TempHPKeep:
+		r.After, r.Kept = r.Held, KeptOld
+		return current, r, nil
+	case TempHPReplace:
+		r.After, r.Kept = offer.Amount, KeptNew
+		kept := *offer
+		return &kept, r, nil
+	}
+	return nil, nil, fmt.Errorf("choose to keep your Temporary Hit Points or replace them")
 }
 
 // AbsorbTempHP takes damage from the pool first. It returns the pool left (nil
@@ -235,18 +301,19 @@ type TirelessReceipt struct {
 
 // UseTireless spends one use as a Magic action and gives the Ranger 1d8 plus
 // its Wisdom modifier Temporary Hit Points, at least 1. It changes only b and
-// returns the pool to save.
-func UseTireless(b *Build, sheet *CharacterSheet, pool *TempHP, now int, dice Dice) (*TempHP, *TirelessReceipt, error) {
+// returns the pool to save, and the offer to save when the Ranger already had
+// a pool.
+func UseTireless(b *Build, sheet *CharacterSheet, pool *TempHP, now int, dice Dice) (*TempHP, *TempHP, *TirelessReceipt, error) {
 	if reason := TirelessReason(sheet); reason != "" || b == nil || b.Features == nil {
-		return nil, nil, fmt.Errorf("Tireless unavailable: %s", reason)
+		return nil, nil, nil, fmt.Errorf("Tireless unavailable: %s", reason)
 	}
 	left, _ := resourceUses(sheet, FeatureTireless)
 	wisdom := sheet.Abilities["wisdom"].Modifier.Value
 	die := dice.Intn(8) + 1
-	after, grant, err := GrantTempHP(pool, max(1, die+wisdom), tirelessSource, now)
+	after, offer, grant, err := GrantTempHP(pool, max(1, die+wisdom), tirelessSource, now)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	b.Features.TirelessSpent++
-	return after, &TirelessReceipt{RulesVersion: "srd-5.2.1", Kind: TirelessKind, Die: die, Wisdom: wisdom, UsesBefore: left, UsesAfter: left - 1, TempHP: grant, SourceIDs: []string{tirelessSource, TempHPSource}}, nil
+	return after, offer, &TirelessReceipt{RulesVersion: "srd-5.2.1", Kind: TirelessKind, Die: die, Wisdom: wisdom, UsesBefore: left, UsesAfter: left - 1, TempHP: grant, SourceIDs: []string{tirelessSource, TempHPSource}}, nil
 }
