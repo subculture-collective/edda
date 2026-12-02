@@ -332,6 +332,10 @@ func TestQualificationGates(t *testing.T) {
 		case 1733, 1734, 1735:
 			want = append(append([]int{}, warlockExecution...), warlockConditions...)
 			slices.Sort(want)
+		case 1738:
+			// The source grant record and choices (#1486) and the Pact of the
+			// Blade bond (#1530).
+			want = []int{1486, 1530}
 		}
 		if g.Issue == 2042 || g.Issue == 2043 || g.Issue == 2044 {
 			want = []int{61, 64, 65, 66, 67, 353}
@@ -465,6 +469,31 @@ func TestQualificationGates(t *testing.T) {
 		t.Errorf("Warlock casting gate %s depends on %v: %d consumers, %d spell owners", key, depends, casting.Consumers, len(warlock.SpellOwners))
 	}
 
+	// The provenance gate's consumers are exactly the proposal's tasks that
+	// depend on its output.
+	provenance := gate(1738)
+	var proposal struct {
+		Tasks []struct {
+			Depends []string `json:"depends"`
+		} `json:"tasks"`
+	}
+	raw, err := fs.ReadFile(repo, warlockScopePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, &proposal); err != nil {
+		t.Fatal(err)
+	}
+	dependents := 0
+	for _, task := range proposal.Tasks {
+		if slices.Contains(task.Depends, "provenance-output") {
+			dependents++
+		}
+	}
+	if key, _, _ := scopeGate(provenance.Title); key != "provenance-output" || provenance.Consumers != dependents || dependents != 30 {
+		t.Errorf("Warlock provenance gate %s: %d consumers, %d dependent tasks", key, provenance.Consumers, dependents)
+	}
+
 	// Each violation is rejected on its own.
 	for name, mutate := range map[string]func(*qualificationManifest){
 		"missing test": func(m *qualificationManifest) {
@@ -502,7 +531,7 @@ func TestQualificationGates(t *testing.T) {
 		},
 		"source pin": func(m *qualificationManifest) { m.SourceSHA256 = "0" },
 		"required gate not qualified": func(m *qualificationManifest) {
-			m.Gates[len(m.Gates)-1].Requires = []int{1738}
+			m.Gates[len(m.Gates)-1].Requires = []int{630}
 		},
 		"gate requires itself": func(m *qualificationManifest) {
 			g := &m.Gates[len(m.Gates)-1]

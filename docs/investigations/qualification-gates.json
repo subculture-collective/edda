@@ -679,6 +679,72 @@
         "internal/handlers/paladin_wave2_integration_test.go:TestIntegrationRestoringTouchEndsNamedConditionsInOneReceipt",
         "internal/handlers/source_conditions_integration_test.go:TestIntegrationTrustedConditionEnd"
       ]
+    },
+    "1486": {
+      "title": "Implement Warlock eldritch invocations",
+      "pr": 2335,
+      "outputs": [
+        "per-source Warlock grant record: each grant names creation, a later entry, one of the twenty Warlock levels, the Pact Magic choices, one Eldritch Invocation (the Pact of the Tome's book and the Pact of the Blade's bond included) or the Fiend Patron as its one source instance",
+        "Warlock creation grants previewed through the #430 creation provenance, and later-entry grants through the multiclass prerequisites and proficiencies",
+        "invocation, cantrip and prepared spell choices within the Warlock table's counts, one replacement of each kind per Warlock level, and no replacement of an invocation another needs or of another source's spell",
+        "Pact of the Tome's three cantrips and two level 1 Rituals and the Fiend Spells, prepared apart from the class counts",
+        "removal of one source's grants without touching another's, and a replayed, raced or rolled-back choice applied once"
+      ],
+      "code": [
+        "internal/rules/srd521/warlock_grants.go:WarlockGrants",
+        "internal/rules/srd521/warlock_grants.go:WithoutWarlockSource",
+        "internal/rules/srd521/warlock_grants.go:WarlockCreationGrants",
+        "internal/rules/srd521/warlock_grants.go:WarlockEntryGrants",
+        "internal/rules/srd521/warlock_grants.go:ApplyWarlockChoice",
+        "internal/rules/srd521/warlock_grants.go:ResolveWarlockChoice",
+        "internal/engine/pact_blade.go:confirmWarlockChoice"
+      ],
+      "tests": [
+        "internal/rules/srd521/warlock_grants_test.go:TestWarlockCreationAndLaterEntryGrants",
+        "internal/rules/srd521/warlock_grants_test.go:TestWarlockGrantRecordNamesEachSource",
+        "internal/rules/srd521/warlock_grants_test.go:TestWarlockChoiceRemovesOnlyItsSource",
+        "internal/rules/srd521/warlock_grants_test.go:TestWarlockPreparationChoices",
+        "internal/rules/srd521/warlock_grants_test.go:TestPactOfTheTome",
+        "internal/rules/srd521/warlock_grants_test.go:TestFiendSpells"
+      ],
+      "integration": [
+        "internal/handlers/warlock_grants_integration_test.go:TestIntegrationWarlockChoicesKeepEachSourcesGrants",
+        "internal/handlers/warlock_grants_integration_test.go:TestIntegrationReplacingPactOfTheBladeEndsTheBond"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ],
+      "documents": [
+        "docs/warlock-features.md"
+      ]
+    },
+    "1530": {
+      "title": "Implement Warlock blade bond",
+      "pr": 2335,
+      "outputs": [
+        "Pact of the Blade conjures a Simple or Martial Melee weapon as a marked inventory item and records the bond under its invocation",
+        "the bonded weapon's proficiency and Charisma in the shared weapon attack",
+        "a new bond, a dismissal or losing the invocation ends the bond and the conjured weapon disappears"
+      ],
+      "code": [
+        "internal/rules/srd521/pact_blade.go:BondPactWeapon",
+        "internal/rules/srd521/pact_blade.go:PactWeaponModifier",
+        "internal/engine/pact_blade.go:resolvePactBlade",
+        "internal/engine/pact_blade.go:savePactWeapon"
+      ],
+      "tests": [
+        "internal/rules/srd521/warlock_grants_test.go:TestPactOfTheBladeBond"
+      ],
+      "integration": [
+        "internal/handlers/warlock_grants_integration_test.go:TestIntegrationPactOfTheBladeConjuresAttacksAndEnds",
+        "internal/handlers/warlock_grants_integration_test.go:TestIntegrationReplacingPactOfTheBladeEndsTheBond"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ],
+      "documents": [
+        "docs/warlock-features.md"
+      ]
     }
   },
   "gates": [
@@ -1058,6 +1124,18 @@
       "unblocks": "Warlock casting of its 117 consumed spell identities through the shared cast components, cost privacy, long Ritual and effect time span adapters: Pact Magic, Eldritch Blast's beams and Contact Patron"
     },
     {
+      "issue": 1738,
+      "tracker": 2154,
+      "title": "Qualify finite Warlock source grant provenance",
+      "inputs": [
+        1486,
+        1530
+      ],
+      "scope": "docs/investigations/issue-331-native-proposal.json",
+      "consumers": 30,
+      "unblocks": "the 30 Warlock tasks that depend on provenance-output: core traits, skills, equipment, creation, later entry, Eldritch Invocations, preparation, Fiend Spells, Pact of the Blade proficiency and focus, Pact of the Tome preparation and the twenty levels"
+    },
+    {
       "issue": 1734,
       "tracker": 2154,
       "title": "Qualify Warlock execution cohort 2",
@@ -1131,17 +1209,6 @@
     }
   ],
   "skipped": [
-    {
-      "issue": 1738,
-      "tracker": 2154,
-      "title": "Qualify finite Warlock source grant provenance",
-      "missing": [
-        "per-source Warlock grant instances: the Warlock fixture (#2332) saves invocations, Mystic Arcanum spells and the Fiend Patron as plain choices with no source instance, and no grant record names creation, later entry, any of the twenty levels, an Eldritch Invocation, Pact of the Tome, Pact of the Blade or the Fiend Patron as its source",
-        "Warlock creation and later-entry grants: the #430 provenance covers first-character skill proficiencies only, and no Warlock entry preview exists",
-        "Pact of the Tome and Pact of the Blade grants: neither invocation is played, so nothing they grant exists to trace",
-        "removal of one source's grants without touching another's, and a replayed grant applied once, with PostgreSQL integration tests"
-      ]
-    },
     {
       "issue": 630,
       "tracker": 2157,
