@@ -3,6 +3,8 @@ package engine
 import (
 	"context"
 	"fmt"
+	"slices"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
@@ -86,11 +88,59 @@ func thirstingGate(sheet *srd521.CharacterSheet, encounter *combat.Encounter, pa
 	case b.PactExtra && !pactWeapon:
 		return ErrActionRefresh
 	case b.PactExtra:
-		b.PactExtra = false
+		// Devouring Blade's third attack is for the pact weapon too.
+		b.PactExtra = b.Attacks > 0
 	case pactWeapon && b.Attacks > 0:
 		b.PactExtra = true
 	default:
 		b.Attacks = 0
 	}
 	return nil
+}
+
+// eldritchSmite expends one Pact Magic slot after a pact weapon hit and rolls
+// Eldritch Smite's Force damage onto the attack. It returns a note for the
+// hit's text when the smite doesn't apply.
+func eldritchSmite(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, pactWeapon bool, attack *srd521.AttackReceipt, encounter *combat.Encounter, dice srd521.Dice) (string, error) {
+	reason := "Eldritch Smite needs your turn in an encounter."
+	if activeEncounter(encounter) {
+		reason = srd521.EldritchSmiteReason(sheet, pactWeapon, attack, encounter.Active().ID == pc.ID, encounter.Budget.EldritchSmiteUsed)
+	}
+	if reason != "" {
+		return " " + reason, nil
+	}
+	tag, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,pact_slots_spent}',to_jsonb(COALESCE((stats#>>'{srd521,features,pact_slots_spent}')::int,0)+1)),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND COALESCE((stats#>>'{srd521,features,pact_slots_spent}')::int,0)<$3`, pc.ID, campaignID, srd521.PactSlots(srd521.WarlockLevel(sheet)))
+	if err != nil {
+		return "", err
+	}
+	if tag.RowsAffected() != 1 {
+		return "", ErrActionRefresh
+	}
+	if err := srd521.ApplyEldritchSmite(sheet, attack, dice); err != nil {
+		return "", err
+	}
+	encounter.Budget.EldritchSmiteUsed = true
+	return "", nil
+}
+
+// eldritchSmiteProne knocks a Huge or smaller creature that Eldritch Smite hit
+// Prone, and returns the note for the hit's text.
+func eldritchSmiteProne(target *game.MartialTarget, encounter *combat.Encounter, attack *srd521.AttackReceipt) string {
+	foe := encounterActor(encounter, target.ID)
+	size, err := target.TargetSize()
+	switch {
+	case foe == nil:
+		return " Eldritch Smite: the creature is down, so it isn't knocked Prone."
+	case err != nil:
+		return " Eldritch Smite needs the creature's size, which is not known, so it isn't knocked Prone."
+	case !srd521.EldritchSmiteProneSize(size):
+		return " Eldritch Smite can't knock a Gargantuan creature Prone."
+	case slices.ContainsFunc(target.ConditionImmunities(), func(c string) bool { return strings.EqualFold(c, "prone") }):
+		return " Eldritch Smite: the creature can't be knocked Prone."
+	case foe.Prone:
+		return " Eldritch Smite: the creature is already Prone."
+	}
+	foe.Prone, attack.EldritchSmiteProne = true, true
+	attack.SourceIDs = append(attack.SourceIDs, "srd-5.2.1:content/rules-glossary/prone")
+	return fmt.Sprintf(" Eldritch Smite knocks %s Prone.", target.Name)
 }

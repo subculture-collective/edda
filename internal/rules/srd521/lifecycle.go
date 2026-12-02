@@ -72,6 +72,10 @@ type EffectReceipt struct {
 	// it gave a Short Rest's benefits instead.
 	Resumed           int `json:"resumed,omitempty"`
 	StoppedAfterHours int `json:"stopped_after_hours,omitempty"`
+	// Resilience is the damage type Fiendish Resilience chose as the rest
+	// finished, and ResilienceBefore the type it replaced.
+	Resilience       string `json:"fiendish_resilience,omitempty"`
+	ResilienceBefore string `json:"fiendish_resilience_before,omitempty"`
 	// TempHPRemoved is the Temporary Hit Points a completed Long Rest ended.
 	TempHPRemoved int `json:"temporary_hp_removed,omitempty"`
 	// Exhaustion is the Exhaustion level a completed rest removed.

@@ -63,6 +63,10 @@ func weaponOptionsReason(sheet *srd521.CharacterSheet, w srd521.Weapon, mastery 
 		return "Lifedrinker needs the isolated Warlock of level 9 or higher that chose it."
 	case o.Lifedrinker && !pact:
 		return "Lifedrinker works only with your bonded pact weapon."
+	case o.EldritchSmite && !srd521.HasFeature(sheet, srd521.FeatureEldritchSmite):
+		return "Eldritch Smite needs the isolated Warlock of level 5 or higher that chose it."
+	case o.EldritchSmite && !pact:
+		return "Eldritch Smite works only with your bonded pact weapon."
 	case o.Pact != "" && !pact:
 		return "Necrotic, Psychic or Radiant damage needs your bonded pact weapon."
 	case o.Pact != "" && o.Force:

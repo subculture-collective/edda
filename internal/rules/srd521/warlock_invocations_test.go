@@ -35,6 +35,15 @@ func TestMoreInvocationPrerequisites(t *testing.T) {
 		{9, []string{"pact-of-the-blade", "lifedrinker"}, false, "a type is chosen"},
 		{9, []string{"lifedrinker:psychic"}, false, "needs Pact of the Blade"},
 		{5, []string{"pact-of-the-blade", "lifedrinker:radiant"}, false, "Lifedrinker needs level 9"},
+		{12, []string{"pact-of-the-blade", "thirsting-blade", "devouring-blade"}, true, ""},
+		{11, []string{"pact-of-the-blade", "thirsting-blade", "devouring-blade"}, false, "Devouring Blade needs level 12"},
+		{12, []string{"pact-of-the-blade", "devouring-blade"}, false, "needs Thirsting Blade"},
+		{5, []string{"pact-of-the-blade", "eldritch-smite"}, true, ""},
+		{4, []string{"pact-of-the-blade", "eldritch-smite"}, false, "Eldritch Smite needs level 5"},
+		{5, []string{"eldritch-smite"}, false, "needs Pact of the Blade"},
+		{15, []string{"witch-sight"}, true, ""},
+		{14, []string{"witch-sight"}, false, "Witch Sight needs level 15"},
+		{15, []string{"witch-sight", "witch-sight"}, false, "not repeatable"},
 	} {
 		g := warlockCaster(resourceBuild(t, "warlock", c.level, 16), c.invocations, ChillTouchSpell, EldritchBlastSpell, CharmPersonSpell)
 		_, err := g.project()
@@ -292,5 +301,94 @@ func TestThirstingBladeAttacks(t *testing.T) {
 	plain.build.Features.PactWeapon = "longsword"
 	if sheet := plain.sheet(); sheet.AttacksPerAction() != 1 {
 		t.Fatalf("plain: %d", sheet.AttacksPerAction())
+	}
+}
+
+// #1506: Devouring Blade replaces Thirsting Blade's extra attack with two:
+// three pact weapon attacks in all, never four.
+func TestDevouringBladeAttacks(t *testing.T) {
+	g := warlockCaster(resourceBuild(t, "warlock", 12, 16), []string{"pact-of-the-blade", "thirsting-blade", "devouring-blade"}, ChillTouchSpell)
+	g.build.Features.PactWeapon = "longsword"
+	sheet := g.sheet()
+	if ThirstingAttacks(sheet) != 3 || sheet.AttacksPerAction() != 3 || !ThirstingOnly(sheet) {
+		t.Fatalf("attacks %d/%d", ThirstingAttacks(sheet), sheet.AttacksPerAction())
+	}
+	if _, ok := capability(sheet, FeatureDevouring); !ok {
+		t.Fatal("no Devouring Blade row")
+	}
+	// Without the bond it makes one attack.
+	unbonded := warlockCaster(resourceBuild(t, "warlock", 12, 16), []string{"pact-of-the-blade", "thirsting-blade", "devouring-blade"}, ChillTouchSpell)
+	if n := unbonded.sheet().AttacksPerAction(); n != 1 {
+		t.Fatalf("unbonded: %d", n)
+	}
+}
+
+// #1508: Eldritch Smite rolls 1d8 plus 1d8 per Pact Magic slot level of Force
+// damage on a pact weapon hit, once per turn, and needs a slot left.
+func TestEldritchSmiteRules(t *testing.T) {
+	g := warlockCaster(resourceBuild(t, "warlock", 5, 16), []string{"pact-of-the-blade", "eldritch-smite"}, ChillTouchSpell)
+	g.build.Features.PactWeapon = "longsword"
+	sheet := g.sheet()
+	hit, crit, miss := &AttackReceipt{Outcome: "hit", Damage: 7}, &AttackReceipt{Outcome: "critical-hit", Damage: 14}, &AttackReceipt{Outcome: "miss"}
+	for _, c := range []struct {
+		r         *AttackReceipt
+		pact      bool
+		own, used bool
+		want      string
+	}{{hit, true, true, false, ""}, {miss, true, true, false, "needs a hit"}, {hit, false, true, false, "bonded pact weapon"}, {hit, true, false, false, "own turn"}, {hit, true, true, true, "already used"}} {
+		if got := EldritchSmiteReason(sheet, c.pact, c.r, c.own, c.used); (c.want == "") != (got == "") || !strings.Contains(got, c.want) {
+			t.Errorf("%+v: %q", c, got)
+		}
+	}
+	// Warlock 5's slot is level 3: 4d8.
+	if err := ApplyEldritchSmite(sheet, hit, cohortFace(5)); err != nil || hit.EldritchSmite == nil || len(hit.EldritchSmite.Dice) != 4 || hit.EldritchSmite.Damage != 20 || hit.EldritchSmite.DamageType != "force" || hit.EldritchSmiteSlot != 3 || hit.Damage != 7 {
+		t.Fatalf("hit: %+v %v", hit, err)
+	}
+	if err := ApplyEldritchSmite(sheet, crit, cohortFace(5)); err != nil || len(crit.EldritchSmite.Dice) != 8 || crit.Damage != 14 {
+		t.Fatalf("critical: %+v %v", crit, err)
+	}
+	// With both slots spent there is nothing to expend.
+	g.build.Features.PactSlotsSpent = 2
+	if got := EldritchSmiteReason(g.sheet(), true, &AttackReceipt{Outcome: "hit"}, true, false); !strings.Contains(got, "slot") {
+		t.Fatalf("no slot: %q", got)
+	}
+	for size, ok := range map[string]bool{"medium": true, "huge": true, "gargantuan": false} {
+		if EldritchSmiteProneSize(size) != ok {
+			t.Errorf("%s: %v", size, !ok)
+		}
+	}
+	plain := warlockCaster(resourceBuild(t, "warlock", 5, 16), []string{"pact-of-the-blade"}, ChillTouchSpell)
+	plain.build.Features.PactWeapon = "longsword"
+	if EldritchSmiteReason(plain.sheet(), true, &AttackReceipt{Outcome: "hit"}, true, false) == "" {
+		t.Fatal("a smite without the invocation")
+	}
+	if _, rest, ok := ParseWeaponEntry("x+eldritch-smite-prone"); !ok || !rest.EldritchSmite || !rest.SmiteProne {
+		t.Fatalf("entry %+v", rest)
+	}
+	if _, _, ok := ParseWeaponEntry("x+eldritch-smite+eldritch-smite-prone"); ok {
+		t.Fatal("two smites in one entry")
+	}
+}
+
+// #1529: Witch Sight gives Truesight 30 feet from Warlock level 15.
+func TestWitchSightTruesight(t *testing.T) {
+	g := resourceBuild(t, "warlock", 15, 16)
+	g.build.Features.Invocations = []string{"witch-sight"}
+	var feet []int
+	for _, s := range g.sheet().Senses {
+		if s.ID == TruesightSense {
+			feet = append(feet, s.Feet)
+		}
+	}
+	if !slices.Equal(feet, []int{30}) {
+		t.Fatalf("truesight %v", feet)
+	}
+	if _, ok := capability(g.sheet(), FeatureWitchSight); !ok {
+		t.Fatal("no Witch Sight row")
+	}
+	for _, s := range resourceBuild(t, "warlock", 15, 16).sheet().Senses {
+		if s.ID == TruesightSense {
+			t.Fatal("Truesight without the invocation")
+		}
 	}
 }

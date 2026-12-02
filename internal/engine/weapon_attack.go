@@ -280,6 +280,13 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			divineNote += " " + reason
 		}
 	}
+	if options.EldritchSmite {
+		note, err := eldritchSmite(ctx, tx, campaignID, pc, sheet, prepared.PactWeapon, attack, encounter, dice)
+		if err != nil {
+			return nil, "", err
+		}
+		divineNote += note
+	}
 	if options.Overwhelming {
 		if err := srd521.ApplyOverwhelming(sheet, attack); err != nil {
 			divineNote += " " + err.Error()
@@ -294,7 +301,7 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		return nil, "", err
 	}
 	attack.Damage, attack.Resistance = taken, resisted
-	for _, part := range []*srd521.ExtraDamage{attack.RadiantStrikes, attack.ColossusSlayer, attack.DivineStrike, attack.PrimalStrike, attack.Lifedrinker, attack.Overwhelming} {
+	for _, part := range []*srd521.ExtraDamage{attack.RadiantStrikes, attack.ColossusSlayer, attack.DivineStrike, attack.PrimalStrike, attack.Lifedrinker, attack.EldritchSmite, attack.Overwhelming} {
 		if part != nil && hp > 0 {
 			if hp, part.Taken, part.Resistance, err = damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: part.DamageType, Amount: part.Damage}, encounter); err != nil {
 				return nil, "", err
@@ -322,6 +329,9 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	}
 	if active {
 		encounter.SetHP(target.ID, hp)
+	}
+	if attack.EldritchSmite != nil && options.SmiteProne && hp > 0 {
+		divineNote += eldritchSmiteProne(target, encounter, attack)
 	}
 	// A Paladin that casts may smite right after a melee weapon hit on its own
 	// turn, as after an Unarmed Strike hit.
@@ -357,6 +367,9 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	}
 	if os := attack.Overwhelming; os != nil {
 		text += fmt.Sprintf(" Overwhelming Strike adds %d %s damage; it takes %d.", os.Damage, os.DamageType, os.Taken)
+	}
+	if es := attack.EldritchSmite; es != nil {
+		text += fmt.Sprintf(" Eldritch Smite expends a level %d Pact Magic slot and adds %d (%s) Force damage; it takes %d.", attack.EldritchSmiteSlot, es.Damage, joinFaces(es.Dice), es.Taken)
 	}
 	if ps := attack.PrimalStrike; ps != nil {
 		text += fmt.Sprintf(" Primal Strike adds %d (%s) %s damage; it takes %d.", ps.Damage, joinFaces(ps.Dice), strings.ToUpper(ps.DamageType[:1])+ps.DamageType[1:], ps.Taken)

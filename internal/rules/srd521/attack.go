@@ -59,6 +59,12 @@ type AttackReceipt struct {
 	// Lifedrinker is the extra 1d6 a Warlock's pact weapon hit dealt, and
 	// LifedrinkerHealed the Hit Points a Hit Die it spent restored.
 	Lifedrinker *ExtraDamage `json:"lifedrinker,omitempty"`
+	// EldritchSmite is the Force damage a Warlock's Eldritch Smite dealt with
+	// the Pact Magic slot of level EldritchSmiteSlot it expended, and
+	// EldritchSmiteProne says the smite knocked the target Prone.
+	EldritchSmite      *ExtraDamage `json:"eldritch_smite,omitempty"`
+	EldritchSmiteSlot  int          `json:"eldritch_smite_slot,omitempty"`
+	EldritchSmiteProne bool         `json:"eldritch_smite_prone,omitempty"`
 	// Overwhelming is the Boon of Irresistible Offense's extra damage on a
 	// natural 20: a separate damage part, not included in Damage.
 	Overwhelming *ExtraDamage `json:"overwhelming_strike,omitempty"`

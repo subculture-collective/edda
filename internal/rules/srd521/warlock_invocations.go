@@ -21,6 +21,9 @@ const (
 	FeatureRepelling     = "repelling-blast"
 	FeatureThirsting     = "thirsting-blade"
 	FeatureLifedrinker   = "lifedrinker"
+	FeatureDevouring     = "devouring-blade"
+	FeatureEldritchSmite = "eldritch-smite"
+	FeatureWitchSight    = "witch-sight"
 
 	// CohortVigor casts False Life on yourself without a slot (Fiendish Vigor).
 	CohortVigor = "vigor"
@@ -35,6 +38,9 @@ const (
 	repellingSource     = prefix + "warlock/invocations/repelling-blast"
 	thirstingSource     = prefix + "warlock/invocations/thirsting-blade"
 	lifedrinkerSource   = prefix + "warlock/invocations/lifedrinker"
+	devouringSource     = prefix + "warlock/invocations/devouring-blade"
+	eldritchSmiteSource = prefix + "warlock/invocations/eldritch-smite"
+	witchSightSource    = prefix + "warlock/invocations/witch-sight"
 
 	// EldritchSpearFeetPerLevel is the range Eldritch Spear adds for each
 	// Warlock level, and EldritchSpearMinimumFeet the printed range a cantrip
@@ -49,6 +55,16 @@ const (
 	// ThirstingBladeLevel and LifedrinkerLevel are the Warlock levels they need.
 	ThirstingBladeLevel = 5
 	LifedrinkerLevel    = 9
+	// EldritchSmiteLevel, DevouringBladeLevel and WitchSightLevel are the
+	// Warlock levels Eldritch Smite, Devouring Blade and Witch Sight need.
+	EldritchSmiteLevel  = 5
+	DevouringBladeLevel = 12
+	WitchSightLevel     = 15
+	// WitchSightFeet is the range of Witch Sight's Truesight.
+	WitchSightFeet = 30
+	// EldritchSmiteDie is the extra damage die; the smite rolls one plus one
+	// for each level of the expended Pact Magic slot.
+	EldritchSmiteDie = 8
 	// InvocationMinimumLevel is the Warlock level the invocations of level 2 need.
 	InvocationMinimumLevel = 2
 	// LifedrinkerDie is the extra damage die.
@@ -62,6 +78,7 @@ var LifedrinkerTypes = []string{"necrotic", "psychic", "radiant"}
 var invocationLevels = map[string]int{
 	FeatureEldritchSpear: InvocationMinimumLevel, FeatureFiendishVigor: InvocationMinimumLevel, FeatureDevilsSight: InvocationMinimumLevel,
 	FeatureRepelling: InvocationMinimumLevel, FeatureThirsting: ThirstingBladeLevel, FeatureLifedrinker: LifedrinkerLevel,
+	FeatureEldritchSmite: EldritchSmiteLevel, FeatureDevouring: DevouringBladeLevel, FeatureWitchSight: WitchSightLevel,
 }
 
 // moreInvocationReason names why a Warlock can't hold one of these
@@ -70,7 +87,7 @@ var invocationLevels = map[string]int{
 func moreInvocationReason(b *Build, level int, invocation string) (reason string, ok bool) {
 	id, choice, _ := strings.Cut(invocation, ":")
 	switch id {
-	case FeatureEldritchMind, FeatureDevilsSight, FeatureFiendishVigor, FeatureThirsting:
+	case FeatureEldritchMind, FeatureDevilsSight, FeatureFiendishVigor, FeatureThirsting, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight:
 		if choice != "" {
 			return fmt.Sprintf("Eldritch Invocation %q takes no choice.", invocation), true
 		}
@@ -102,7 +119,7 @@ func moreInvocationReason(b *Build, level int, invocation string) (reason string
 
 // invocationName is an invocation's name for a refusal.
 func invocationName(id string) string {
-	return map[string]string{FeatureEldritchSpear: "Eldritch Spear", FeatureRepelling: "Repelling Blast", FeatureFiendishVigor: "Fiendish Vigor", FeatureDevilsSight: "Devil’s Sight", FeatureThirsting: "Thirsting Blade", FeatureLifedrinker: "Lifedrinker", FeatureEldritchMind: "Eldritch Mind"}[id]
+	return map[string]string{FeatureEldritchSpear: "Eldritch Spear", FeatureRepelling: "Repelling Blast", FeatureFiendishVigor: "Fiendish Vigor", FeatureDevilsSight: "Devil’s Sight", FeatureThirsting: "Thirsting Blade", FeatureLifedrinker: "Lifedrinker", FeatureEldritchMind: "Eldritch Mind", FeatureDevouring: "Devouring Blade", FeatureEldritchSmite: "Eldritch Smite", FeatureWitchSight: "Witch Sight"}[id]
 }
 
 // projectMoreInvocation adds the capability row of one of these invocations.
@@ -130,6 +147,13 @@ func projectMoreInvocation(sheet *CharacterSheet, invocation string) {
 		add("Thirsting Blade (attack twice with your pact weapon when you take the Attack action)", thirstingSource)
 	case FeatureLifedrinker:
 		add("Lifedrinker (once per turn a pact weapon hit deals 1d6 more "+damageLabel(choice)+" damage; you may spend a Hit Die to heal)", lifedrinkerSource)
+	case FeatureDevouring:
+		add("Devouring Blade (Thirsting Blade's Extra Attack makes two extra attacks with your pact weapon: three in all)", devouringSource)
+	case FeatureEldritchSmite:
+		add("Eldritch Smite (once per turn on a pact weapon hit, expend a Pact Magic slot: 1d8 Force damage plus 1d8 per slot level, and you may knock a Huge or smaller target Prone)", eldritchSmiteSource)
+	case FeatureWitchSight:
+		add("Witch Sight (Truesight 30 feet)", witchSightSource)
+		sheet.Senses = append(sheet.Senses, SheetSense{ID: TruesightSense, Label: "Truesight (Witch Sight)", Feet: WitchSightFeet, Source: witchSightSource})
 	}
 }
 
@@ -245,20 +269,78 @@ func HitDiceLeft(sheet *CharacterSheet) int {
 }
 
 // ThirstingAttacks is how many attacks Thirsting Blade lets the Attack action
-// make with the bonded pact weapon: two, with the invocation and a bond, else 1.
+// make with the bonded pact weapon: two, with the invocation and a bond, and
+// three when Devouring Blade replaces its one extra attack with two; else 1.
 func ThirstingAttacks(sheet *CharacterSheet) int {
-	if HasFeature(sheet, FeatureThirsting) && slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool {
+	if !HasFeature(sheet, FeatureThirsting) || !slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool {
 		return strings.HasPrefix(c.ID, FeaturePactOfTheBlade+":") && c.Playable
 	}) {
-		return 2
+		return 1
 	}
-	return 1
+	if HasFeature(sheet, FeatureDevouring) {
+		return 3
+	}
+	return 2
 }
 
-// ThirstingOnly reports that Thirsting Blade alone gives the Warlock its second
-// attack. Another feature's Extra Attack applies to every weapon and doesn't
-// stack with it, so then the pact weapon rule is moot.
+// ThirstingOnly reports that Thirsting Blade (with Devouring Blade, its
+// replacement) alone gives the Warlock its extra attacks. Another feature's
+// Extra Attack applies to every weapon and doesn't stack with it, so then the
+// pact weapon rule is moot.
 func ThirstingOnly(sheet *CharacterSheet) bool {
 	other := max(FighterAttacks(sheet), RangerAttacks(sheet), BarbarianAttacks(sheet), PaladinAttacks(sheet))
-	return ThirstingAttacks(sheet) == 2 && other < 2 && !(IsMonkFixture(sheet) && HasFeature(sheet, FeatureExtraAttack))
+	return ThirstingAttacks(sheet) > 1 && other < 2 && !(IsMonkFixture(sheet) && HasFeature(sheet, FeatureExtraAttack))
+}
+
+// EldritchSmiteReason names why a hit gets no Eldritch Smite, or "": it needs
+// the invocation, a hit with the bonded pact weapon on the Warlock's own turn,
+// once per turn, and an unexpended Pact Magic slot.
+func EldritchSmiteReason(sheet *CharacterSheet, pactWeapon bool, r *AttackReceipt, ownTurn, usedThisTurn bool) string {
+	switch {
+	case !HasFeature(sheet, FeatureEldritchSmite):
+		return "Eldritch Smite needs the isolated Warlock of level 5 or higher that chose it."
+	case !pactWeapon:
+		return "Eldritch Smite works only with your bonded pact weapon."
+	case !ownTurn:
+		return "Eldritch Smite works only on your own turn."
+	case usedThisTurn:
+		return "Eldritch Smite was already used this turn."
+	case r == nil || r.Outcome == "miss":
+		return "Eldritch Smite needs a hit."
+	}
+	if left, _ := resourceUses(sheet, fmt.Sprintf("spell-slot-%d", PactSlotLevel(WarlockLevel(sheet)))); left < 1 {
+		return "Eldritch Smite expends a Pact Magic slot, and none is left."
+	}
+	return ""
+}
+
+// EldritchSmiteDice is how many d8 the smite rolls with a Pact Magic slot of
+// slotLevel: one plus one for each slot level.
+func EldritchSmiteDice(slotLevel int) int { return 1 + slotLevel }
+
+// ApplyEldritchSmite rolls the smite's Force damage as a separate damage part:
+// one d8 plus one per level of the Pact Magic slot, doubled on a Critical Hit.
+// It records the slot level; the caller expends the slot. Like the other
+// extra parts it is not added to r.Damage.
+func ApplyEldritchSmite(sheet *CharacterSheet, r *AttackReceipt, dice Dice) error {
+	slot := PactSlotLevel(WarlockLevel(sheet))
+	if slot < 1 {
+		return fmt.Errorf("Eldritch Smite needs a Pact Magic slot")
+	}
+	before := r.Damage
+	extra, err := rollExtra(r, EldritchSmiteDie, EldritchSmiteDice(slot), dice)
+	if err != nil {
+		return err
+	}
+	r.Damage = before
+	extra.DamageType = "force"
+	r.EldritchSmite, r.EldritchSmiteSlot = extra, slot
+	r.SourceIDs = append(r.SourceIDs, eldritchSmiteSource, pactMagicSource)
+	return nil
+}
+
+// EldritchSmiteProneSize reports a creature size Eldritch Smite may knock
+// Prone: Huge or smaller.
+func EldritchSmiteProneSize(size string) bool {
+	return slices.Contains([]string{"tiny", "small", "medium", "large", "huge"}, size)
 }

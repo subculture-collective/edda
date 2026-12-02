@@ -117,6 +117,22 @@ func prepareLifecycle(ctx context.Context, campaign domain.Campaign, pc domain.P
 // It rolls nothing. The 16-hour wait between Long Rests is checked with the
 // campaign clock by the caller.
 func prepareFeatureRest(sheet *srd521.CharacterSheet, b srd521.Build, intent ActionIntent, p *ActionPreview) {
+	if intent.Kind == srd521.ShortRest || intent.Kind == srd521.LongRest {
+		if reason := srd521.RestResilienceReason(&b, sheet, intent.EntryID); reason != "" {
+			p.Reason = reason
+			return
+		}
+		var resilience string
+		intent.EntryID, resilience, _ = srd521.SplitRestResilience(intent.EntryID)
+		if resilience != "" {
+			defer func() {
+				if p.Available {
+					p.Options = append(p.Options, fmt.Sprintf("Fiendish Resilience: as the rest finishes you choose %s; you have Resistance to %s damage until you choose a different type after a Short or Long Rest.", resilience, resilience))
+					p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/warlock/fiend-patron/fiendish-resilience")
+				}
+			}()
+		}
+	}
 	if intent.Kind == srd521.LongRest {
 		prepareFeatureLongRest(sheet, b, intent, p)
 		return

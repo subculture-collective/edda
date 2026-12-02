@@ -476,7 +476,7 @@ func TestEldritchBlastBeams(t *testing.T) {
 // maximum, rounded up, once until a Long Rest.
 func TestMagicalCunningRestoresHalfThePactSlots(t *testing.T) {
 	for _, c := range []struct{ maximum, expended, want int }{{3, 3, 2}, {1, 1, 1}, {2, 2, 1}, {4, 4, 2}, {4, 1, 1}, {3, 0, 0}} {
-		if got := MagicalCunningRegain(c.maximum, c.expended); got != c.want {
+		if got := MagicalCunningRegain(c.maximum, c.expended, false); got != c.want {
 			t.Errorf("%d of %d expended: regains %d, want %d", c.expended, c.maximum, got, c.want)
 		}
 	}
@@ -522,5 +522,39 @@ func TestMagicalCunningRestoresHalfThePactSlots(t *testing.T) {
 	other.build.Features.MagicalCunningSpent = 1
 	if _, err := other.project(); err == nil {
 		t.Fatal("a Sorcerer spent Magical Cunning")
+	}
+}
+
+// #1496: Eldritch Master makes Magical Cunning's rite restore every expended
+// Pact Magic slot, still once per Long Rest, and only at Warlock level 20.
+func TestEldritchMasterRestoresEveryPactSlot(t *testing.T) {
+	if MagicalCunningRegain(4, 4, true) != 4 || MagicalCunningRegain(4, 4, false) != 2 || MagicalCunningRegain(4, 0, true) != 0 {
+		t.Fatal("regain")
+	}
+	g := resourceBuild(t, "warlock", EldritchMasterLevel, 16)
+	if _, ok := capability(g.sheet(), FeatureEldritchMaster); !ok {
+		t.Fatal("no Eldritch Master row at level 20")
+	}
+	g.build.Features.PactSlotsSpent = 4
+	b := g.fresh()
+	r, err := UseMagicalCunning(&b, g.sheet())
+	if err != nil || r.Regained != 4 || r.SlotsAfter != 4 || b.Features.PactSlotsSpent != 0 || b.Features.MagicalCunningSpent != 1 || !slices.Contains(r.SourceIDs, eldritchMasterSource) {
+		t.Fatalf("rite %+v %v %+v", r, err, b.Features)
+	}
+	// The rite is still once per Long Rest.
+	g.build.Features = b.Features
+	g.build.Features.PactSlotsSpent = 4
+	if b := g.fresh(); !strings.Contains(MagicalCunningReason(&b, g.sheet()), "Long Rest") {
+		t.Fatal("second rite")
+	}
+	// A Warlock 19 regains two of four.
+	low := resourceBuild(t, "warlock", EldritchMasterLevel-1, 16)
+	if _, ok := capability(low.sheet(), FeatureEldritchMaster); ok {
+		t.Fatal("Eldritch Master at level 19")
+	}
+	low.build.Features.PactSlotsSpent = 4
+	b = low.fresh()
+	if r, err := UseMagicalCunning(&b, low.sheet()); err != nil || r.Regained != 2 || slices.Contains(r.SourceIDs, eldritchMasterSource) {
+		t.Fatalf("level 19 rite %+v %v", r, err)
 	}
 }

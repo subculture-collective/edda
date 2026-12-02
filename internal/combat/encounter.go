@@ -308,6 +308,8 @@ type TurnBudget struct {
 	PactExtra bool `json:"pact_extra,omitempty"`
 	// LifedrinkerUsed says the Warlock's Lifedrinker dealt damage this turn.
 	LifedrinkerUsed bool `json:"lifedrinker_used,omitempty"`
+	// EldritchSmiteUsed says the Warlock's Eldritch Smite was used this turn.
+	EldritchSmiteUsed bool `json:"eldritch_smite_used,omitempty"`
 	// PrimalStrikeUsed says the Druid's Primal Strike dealt damage this turn.
 	PrimalStrikeUsed bool `json:"primal_strike_used,omitempty"`
 	// CleaveUsed says the Cleave mastery made its extra attack this turn.

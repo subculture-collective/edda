@@ -19,6 +19,7 @@ import (
 //	overwhelming                    Boon of Irresistible Offense: extra damage on a natural 20
 //	peerless                        Boon of Combat Prowess: a miss becomes a hit
 //	lifedrinker, lifedrinker-heal   Lifedrinker's extra damage, and a Hit Die to heal
+//	eldritch-smite, eldritch-smite-prone   Eldritch Smite's Force damage, and the Prone condition
 //	cleave-<creature ID>        Cleave's second creature, if the attack hits
 //	horde-<creature ID>         Horde Breaker's second attack against another creature
 //	light                       the Light property's extra attack, a Bonus Action
@@ -41,6 +42,9 @@ type WeaponOptions struct {
 	// Lifedrinker asks for the invocation's extra damage on this hit, and
 	// LifedrinkerHeal also spends a Hit Die to heal.
 	Lifedrinker, LifedrinkerHeal bool
+	// EldritchSmite expends a Pact Magic slot on this hit for Eldritch
+	// Smite's Force damage, and SmiteProne also knocks the target Prone.
+	EldritchSmite, SmiteProne bool
 	// Overwhelming asks for the Boon of Irresistible Offense's extra damage
 	// when the attack roll's d20 is a 20.
 	Overwhelming bool
@@ -95,6 +99,8 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 			o.Peerless = true
 		case "lifedrinker", "lifedrinker-heal":
 			o.Lifedrinker, o.LifedrinkerHeal = true, part == "lifedrinker-heal"
+		case "eldritch-smite", "eldritch-smite-prone":
+			o.EldritchSmite, o.SmiteProne = true, part == "eldritch-smite-prone"
 		case "pact-necrotic", "pact-psychic", "pact-radiant":
 			o.Pact = strings.TrimPrefix(part, "pact-")
 		case "cunning-" + strings.TrimPrefix(part, "cunning-"):

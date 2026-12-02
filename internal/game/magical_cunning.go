@@ -51,11 +51,17 @@ func prepareMagicalCunning(ctx context.Context, database statedb.DBTX, campaign 
 	maximum := srd521.PactSlots(level)
 	slot := fmt.Sprintf("spell-slot-%d", srd521.PactSlotLevel(level))
 	left, _ := resourceOf(sheet, slot)
-	regain := srd521.MagicalCunningRegain(maximum, maximum-left)
+	master := srd521.HasFeature(sheet, srd521.FeatureEldritchMaster)
+	regain := srd521.MagicalCunningRegain(maximum, maximum-left, master)
+	limit := "at most half your maximum, rounded up"
 	p.CostStatus = "fixture-only"
 	p.Costs = []ActionCost{{ResourceID: srd521.FeatureMagicalCunning, Amount: 1}}
 	p.SourceIDs = []string{"srd-5.2.1:content/warlock/magical-cunning"}
-	p.Options = []string{fmt.Sprintf("Perform a 1-minute esoteric rite: at its end regain %d expended level %d Pact Magic %s (%d of %d remain now; at most half your maximum, rounded up). You can't do so again until you finish a Long Rest.", regain, srd521.PactSlotLevel(level), map[bool]string{true: "slot", false: "slots"}[regain == 1], left, maximum)}
+	if master {
+		limit = "Eldritch Master restores every expended slot"
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/warlock/eldritch-master")
+	}
+	p.Options = []string{fmt.Sprintf("Perform a 1-minute esoteric rite: at its end regain %d expended level %d Pact Magic %s (%d of %d remain now; %s). You can't do so again until you finish a Long Rest.", regain, srd521.PactSlotLevel(level), map[bool]string{true: "slot", false: "slots"}[regain == 1], left, maximum, limit)}
 	p.Available, p.Reason = true, ""
 	return result, nil
 }
