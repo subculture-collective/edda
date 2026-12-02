@@ -101,6 +101,7 @@ var circleSpells = []CohortSpell{
 	{ID: SleetStormSpell, Label: "Sleet Storm", Level: 3, Casting: CastingAction, Concentration: 60, RangeFeet: 150, Somatic: true, MaterialText: "a miniature umbrella"},
 	{ID: BlightSpell, Label: "Blight", Level: 4, Casting: CastingAction, RangeFeet: 30, Somatic: true},
 	{ID: IceStormSpell, Label: "Ice Storm", Level: 4, Casting: CastingAction, RangeFeet: 300, Somatic: true, MaterialText: "a mitten"},
+	{ID: WindWallSpell, Label: "Wind Wall", Level: 3, Casting: CastingAction, Concentration: 60, RangeFeet: 120, Somatic: true, MaterialText: "a fan and a feather"},
 	{ID: ConeOfColdSpell, Label: "Cone of Cold", Level: 5, Casting: CastingAction, Somatic: true, MaterialText: "a small crystal or glass cone"},
 	{ID: InsectPlagueSpell, Label: "Insect Plague", Level: 5, Casting: CastingAction, Concentration: 600, RangeFeet: 300, Somatic: true, MaterialText: "a locust"},
 }
@@ -154,6 +155,9 @@ var areaSpells = map[string]AreaSpell{
 	EntangleSpell:      {Shape: "square", SizeFeet: 20, Ability: "strength"},
 	SpikeGrowthSpell:   {Shape: "sphere", SizeFeet: 20},
 	AlarmSpell:         {Shape: "cube", SizeFeet: 20, UpTo: true},
+	// Wind Wall's length is up to 50 feet; its damage is rolled once, when it
+	// appears. The ruling must state a continuous path along the ground.
+	WindWallSpell: {Shape: "wall", SizeFeet: WindWallLengthFeet, UpTo: true, Ability: "strength", Damage: []DamageDice{{"bludgeoning", 4, 8}}, HalfOnSave: true},
 }
 
 // AreaSpellByID returns an area spell's contract.
@@ -324,6 +328,7 @@ var attackSpells = map[string]AttackSpell{
 	ShockingGraspSpell: {Sides: 8, Type: "lightning", Ranged: false},
 	RayOfSicknessSpell: {Sides: 8, Type: "poison", Ranged: true, Dice: 2},
 	PoisonSpraySpell:   {Sides: 12, Type: "poison", Ranged: true},
+	ProduceFlameSpell:  {Sides: 8, Type: "fire", Ranged: true},
 }
 
 // AttackSpellByID returns an attack cantrip's contract.

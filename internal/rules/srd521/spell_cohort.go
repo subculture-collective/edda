@@ -169,7 +169,7 @@ var LocateObjectKinds = strings.Fields("book coin document jewelry key ring tool
 
 // CohortSpellByID returns a cohort spell's contract.
 func CohortSpellByID(id string) (CohortSpell, bool) {
-	for _, s := range slices.Concat(cohortSpells, circleSpells, rangerCohortSpells) {
+	for _, s := range slices.Concat(cohortSpells, circleSpells, rangerCohortSpells, rangerWave2Spells) {
 		if s.ID == id {
 			return s, true
 		}
@@ -189,7 +189,7 @@ type SpellChoice struct {
 func (s CohortSpell) Choices() []SpellChoice {
 	out := append(circleChoices(s.ID), rangerChoices(s.ID)...)
 	// A Ritual with a mode of its own lists each mode as a Ritual in its choices.
-	if s.Ritual && s.ID != AlarmSpell {
+	if s.Ritual && s.ID != AlarmSpell && s.ID != LocateAnimalsOrPlants {
 		out = append(out, SpellChoice{CohortRitual, "Cast as a Ritual (10 minutes longer; no slot)", true})
 	}
 	switch s.ID {
@@ -224,7 +224,7 @@ func (s CohortSpell) Choices() []SpellChoice {
 
 // ChoiceRequired reports a spell that cannot be cast without a choice.
 func (s CohortSpell) ChoiceRequired() bool {
-	return s.ID == LocateObjectSpell || s.ID == GuidanceSpell || s.ID == ResistanceSpell || s.ID == GreaterRestoration || s.ID == LesserRestoration || s.ID == EnhanceAbilitySpell || s.ID == AlarmSpell
+	return s.ID == LocateObjectSpell || s.ID == GuidanceSpell || s.ID == ResistanceSpell || s.ID == GreaterRestoration || s.ID == LesserRestoration || s.ID == EnhanceAbilitySpell || s.ID == AlarmSpell || wave2ChoiceRequired(s.ID)
 }
 
 // ParseCohortEntry splits a spell entry and accepts only a listed choice.
@@ -247,7 +247,7 @@ func ParseCohortEntry(entry string) (CohortSpell, string, bool) {
 // FollowUp reports a choice that only reads or ends a live effect: no slot,
 // component or new effect.
 func FollowUp(choice string) bool {
-	return choice == CohortSense || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse
+	return choice == CohortSense || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish
 }
 
 // SpellCohortFixture stores the isolated caster's entitlement, its entitled
@@ -267,6 +267,8 @@ type SpellCohortFixture struct {
 	DruidicWarrior bool `json:"druidic_warrior,omitempty"`
 	// Alarms are the caster's live Alarm wards.
 	Alarms []AlarmWard `json:"alarms,omitempty"`
+	// Flame is the flame the caster's Produce Flame holds.
+	Flame *FlameEffect `json:"flame,omitempty"`
 }
 
 // WardingBondLink is the caster's one live Warding Bond.
@@ -324,7 +326,7 @@ func projectSpellCohortFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP
 	other := *c
 	other.SpellCohort, other.Concentration, other.Verbal, other.Somatic, other.Focus = nil, nil, false, false, false
 	class, ok := cohortClassOf(b)
-	if !ok || level < 1 || level > 20 || !f.Entitled || len(f.Spells) == 0 || other != (CastingBuild{}) || (f.DruidicWarrior && (class.id != "ranger" || level < 2)) || len(f.Alarms) > 16 || slices.ContainsFunc(f.Alarms, func(w AlarmWard) bool { return !w.valid() }) || (len(f.Alarms) > 0 && !slices.Contains(f.Spells, AlarmSpell)) || b.Wizard != nil || b.Bard != nil || b.Barbarian != nil || b.Features != nil || b.Advancement != nil || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil {
+	if !ok || level < 1 || level > 20 || !f.Entitled || len(f.Spells) == 0 || other != (CastingBuild{}) || (f.DruidicWarrior && (class.id != "ranger" || level < 2)) || len(f.Alarms) > 16 || slices.ContainsFunc(f.Alarms, func(w AlarmWard) bool { return !w.valid() }) || (len(f.Alarms) > 0 && !slices.Contains(f.Spells, AlarmSpell)) || (f.Flame != nil && (!f.Flame.valid() || !slices.Contains(f.Spells, ProduceFlameSpell))) || b.Wizard != nil || b.Bard != nil || b.Barbarian != nil || b.Features != nil || b.Advancement != nil || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil {
 		return nil, fmt.Errorf("supported spell cohort projection: the entitled isolated Cleric or Ranger fixture of total level 1 to 20 only")
 	}
 	sheet.Scope = fmt.Sprintf("%s-%d%s", class.id, level, cohortScopeSuffix)
@@ -416,6 +418,8 @@ func validCohortConcentration(c *Concentration) bool {
 		return slices.Contains(EnhanceAbilities, c.Choice) && len(c.RecipientIDs) >= 1 && len(c.RecipientIDs) <= EnhanceAbilityTargets(9)
 	case StoneskinSpell:
 		return c.Choice == "" && len(c.RecipientIDs) == 1
+	case ProtectionFromEnergySpell:
+		return slices.Contains(ProtectionTypes, c.Choice) && len(c.RecipientIDs) == 1
 	case PassWithoutTrace:
 		return c.Choice == "" && len(c.RecipientIDs) >= 1 && len(c.RecipientIDs) <= PassWithoutTraceMaxTargets
 	}
@@ -657,7 +661,25 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 		if choice == CohortDisperse {
 			c.Concentration, f.Area = nil, nil
 		}
+		if choice == CohortMove && (c.Concentration == nil || c.Concentration.Spell != HuntersMarkSpell || c.Concentration.StartedAt > now || c.Concentration.ExpiresAt <= now || len(c.Concentration.RecipientIDs) != 1) {
+			return nil, fmt.Errorf("a live Hunter's Mark is required")
+		}
+		if choice == CohortExtinguish {
+			if !f.Flame.Live(now) {
+				return nil, fmt.Errorf("no flame to dismiss")
+			}
+			f.Flame = nil
+		}
 		r.SlotsAfter, r.After = r.SlotsBefore, c.Concentration
+		return r, nil
+	case spell.ID == ProduceFlameSpell && choice == FlameAttack:
+		// Hurling the flame casts nothing: no slot, no component and no
+		// concentration changes, and the flame stays in the hand.
+		if slot != 0 || !f.Flame.Live(now) {
+			return nil, fmt.Errorf("no flame to hurl")
+		}
+		r.SlotsAfter, r.After = r.SlotsBefore, c.Concentration
+		r.Reason = "Produce Flame: hurl the flame (Magic action; the flame stays in your hand)."
 		return r, nil
 	case IsRitualChoice(choice):
 		// The timing adapter below refuses a slot.
@@ -709,7 +731,7 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	}
 	if spell.Concentration > 0 {
 		c.Concentration = &Concentration{ID: actionID, Spell: spell.ID, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + spell.ConcentrationFor(slot)}
-		if spell.ID == GuidanceSpell || spell.ID == ResistanceSpell || spell.ID == EnhanceAbilitySpell {
+		if spell.ID == GuidanceSpell || spell.ID == ResistanceSpell || spell.ID == EnhanceAbilitySpell || spell.ID == ProtectionFromEnergySpell {
 			c.Concentration.Choice = choice
 		}
 		if _, area := AreaSpellByID(spell.ID); area && spell.Concentration > 0 {
@@ -725,7 +747,7 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	switch {
 	case IsRitualChoice(choice):
 		cost = fmt.Sprintf("Ritual, 10 minutes longer, uninterrupted: a Magic action on each of %d turns while concentrating; no spell slot", timing.MagicActionTurns)
-	case spell.Casting == CastingBonusAction:
+	case spell.CastingFor(choice) == CastingBonusAction:
 		cost = "Bonus Action"
 	case spell.Casting == CastingMinute:
 		cost = fmt.Sprintf("one uninterrupted minute: a Magic action on each of %d turns while concentrating", timing.MagicActionTurns)

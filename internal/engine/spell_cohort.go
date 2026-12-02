@@ -31,6 +31,12 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, ErrActionRefresh
 		}
 	}
+	if plan.Choice == srd521.CohortExtinguish {
+		conditions, err := srd521.DecodeConditions(pc.Stats)
+		if err != nil || envelope.Build.Casting == nil || envelope.Build.Casting.SpellCohort == nil || srd521.FlameDismissal(envelope.Build.Casting.SpellCohort.Flame, pc.ID.String(), conditions.IsIncapacitated(), prepared.Clock) != "" {
+			return nil, ErrActionRefresh
+		}
+	}
 	r, err := srd521.BeginCohortCast(&envelope.Build, sheet, request.Intent.EntryID, request.Intent.SlotLevel, request.ActionID.String(), prepared.Clock)
 	if err != nil || len(targets) == 0 {
 		return nil, ErrActionRefresh
@@ -39,6 +45,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	fixture := casting.SpellCohort
 	first := targets[0]
 	spell, follow := plan.Spell, srd521.FollowUp(plan.Choice)
+	// Moving Hunter's Mark keeps its cast, duration and concentration.
+	if plan.Choice == srd521.CohortMove {
+		casting.Concentration.RecipientIDs = []string{first.ID.String()}
+	}
 	// These parts of the cast live in the caster's own saved state.
 	if !follow {
 		switch spell.ID {
@@ -64,7 +74,12 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 				excluded = append(excluded, c.ID.String())
 			}
 			fixture.Alarms = srd521.AddAlarm(fixture.Alarms, srd521.AlarmWard{CastID: request.ActionID.String(), Mode: srd521.AlarmMode(plan.Choice), SizeFeet: *ruled.Ruling.Size, Excluded: excluded, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.AlarmSeconds}, r.TimeAfter)
-		case srd521.EnhanceAbilitySpell, srd521.StoneskinSpell:
+		case srd521.ProduceFlameSpell:
+			// A new flame ends the caster's earlier one.
+			if plan.Choice == "" {
+				fixture.Flame = &srd521.FlameEffect{CastID: request.ActionID.String(), StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.ProduceFlameSeconds}
+			}
+		case srd521.EnhanceAbilitySpell, srd521.StoneskinSpell, srd521.ProtectionFromEnergySpell:
 			for _, t := range targets {
 				casting.Concentration.RecipientIDs = append(casting.Concentration.RecipientIDs, t.ID.String())
 			}
@@ -101,7 +116,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	case plan.Choice == srd521.CohortEnd:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Warding Bond", Outcome: "dismissed"})
 	case srd521.IsRangerSpell(spell.ID):
-		if err := confirmRanger(ctx, tx, campaignID, pc, prepared, targets, request, r); err != nil {
+		if err := confirmRanger(ctx, tx, campaignID, pc, prepared, sheet, targets, encounter, request, r, dice); err != nil {
 			return nil, err
 		}
 	case srd521.IsCircleSpell(spell.ID):
