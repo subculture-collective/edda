@@ -778,6 +778,21 @@ it('offers the isolated Rogue Steady Aim, its Dagger and Stroke of Luck', async 
   expect(previewCharacterAction).toHaveBeenLastCalledWith('rogue', { actor_id: 'hero', kind: 'save-damage-resolve', entry_id: 's1:stroke-of-luck' });
 });
 
+// A caster with Animate Dead commands its creatures with a Bonus Action.
+it('offers the Animate Dead command only to a caster with the spell', async () => {
+  const necromancer = { ...sheet, capabilities: [], spellcasting: { ability: 'intelligence', modifier: { value: 3, derivation: [] }, spells: [{ id: 'animate-dead', label: 'Animate Dead', known: true, prepared: true, components: ['verbal', 'somatic', 'material'], components_available: true, slot_levels: [3], source_id: 's' }] } } as unknown as CharacterSheetProjection;
+  const { unmount } = render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="dead" actorId="hero" sheet={necromancer} /></QueryClientProvider>);
+  const menu = screen.getByLabelText('Character action');
+  expect(Array.from((menu as HTMLSelectElement).options).map(option => option.value)).toEqual(expect.arrayContaining(['combat-command-undead:attack', 'combat-command-undead:dodge']));
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-command-undead', entry_id: 'attack' } });
+  await userEvent.selectOptions(menu, 'combat-command-undead:attack');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('dead', { actor_id: 'hero', kind: 'combat-command-undead', entry_id: 'attack' });
+  unmount();
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="plain" actorId="hero" sheet={sheet} /></QueryClientProvider>);
+  expect(Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value)).not.toContain('combat-command-undead:attack');
+});
+
 it('hides the Rogue entries from a character without them', () => {
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="plain" actorId="hero" sheet={{ ...sheet, save_damage: { id: 's1', dc: 15 } } as unknown as CharacterSheetProjection} /></QueryClientProvider>);
   const values = Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value);

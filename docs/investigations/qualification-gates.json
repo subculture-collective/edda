@@ -339,6 +339,346 @@
       "clients": [
         "frontend/tests/browser/spell-cohort.spec.ts"
       ]
+    },
+    "488": {
+      "title": "Resolve shared Charmed Frightened and Prone condition consumers",
+      "pr": 2280,
+      "outputs": [
+        "a Charmed creature cannot attack its charmer and the charmer has Advantage on social checks against it",
+        "a Frightened creature has Disadvantage on checks and attacks while it sees its source and cannot move closer to it",
+        "Prone gives Advantage to attacks from within 5 feet, Disadvantage from beyond, and Disadvantage to a Prone attacker",
+        "the creator of each instance is kept on the source-bound instance"
+      ],
+      "code": [
+        "internal/rules/srd521/condition_instances.go:ConditionAttack",
+        "internal/rules/srd521/condition_instances.go:SeesFearSource",
+        "internal/rules/srd521/condition_instances.go:ConditionCheck",
+        "internal/rules/srd521/condition_instances.go:CharmerSocialAdvantage",
+        "internal/rules/srd521/condition_instances.go:Conditions.CanApproach"
+      ],
+      "tests": [
+        "internal/rules/srd521/condition_instances_test.go:TestFrightenedAndCharmed",
+        "internal/rules/srd521/condition_instances_test.go:TestProneConsumers",
+        "internal/combat/condition_instances_test.go:TestFrightenedPlayerCannotApproachItsSource",
+        "internal/combat/condition_instances_test.go:TestCharmedCreaturesCannotAttackTheirCharmer"
+      ],
+      "integration": [
+        "internal/handlers/source_conditions_integration_test.go:TestIntegrationSourceBoundConditions"
+      ]
+    },
+    "504": {
+      "title": "End Paralyzed Poisoned and Stunned through trusted effect events",
+      "pr": 2280,
+      "outputs": [
+        "a trusted ConditionEndEvent ends the named conditions on one creature, built by the effect's own resolver and never decoded from client input",
+        "a source outside the ending list, or a condition the source does not name, is refused",
+        "the receipt lists the ended instances and every other condition or Incapacitated source stays",
+        "the engine ends them in the caller's transaction, refusing a foreign campaign, and a rolled-back transaction changes nothing"
+      ],
+      "code": [
+        "internal/rules/srd521/condition_instances.go:ConditionEndEvent",
+        "internal/rules/srd521/condition_instances.go:ResolveConditionEnd",
+        "internal/rules/srd521/condition_instances.go:ConditionEndReceipt",
+        "internal/engine/conditions.go:EndConditionsByEffect"
+      ],
+      "tests": [
+        "internal/rules/srd521/condition_instances_test.go:TestTrustedEffectEndsNamedConditions"
+      ],
+      "integration": [
+        "internal/handlers/source_conditions_integration_test.go:TestIntegrationTrustedConditionEnd"
+      ]
+    },
+    "727": {
+      "title": "Admit exact Paralyzed Poisoned and Restrained condition projections",
+      "pr": 2283,
+      "outputs": [
+        "a trusted source applies one source-bound Paralyzed, Poisoned or Restrained instance; each source keeps its own instance",
+        "condition immunity is read again at every application",
+        "Restrained gives Speed 0 and Disadvantage on attacks and Dexterity saves; Paralyzed makes the creature Incapacitated with automatic Strength and Dexterity save failures",
+        "the source that applied an instance expires only that instance"
+      ],
+      "code": [
+        "internal/rules/srd521/condition_admission.go:ResolveInstanceApply",
+        "internal/rules/srd521/condition_admission.go:ResolveInstanceExpiry",
+        "internal/rules/srd521/condition_admission.go:ConditionInstanceReceipt",
+        "internal/engine/conditions.go:ApplyConditionInstance",
+        "internal/engine/conditions.go:ExpireConditionInstance"
+      ],
+      "tests": [
+        "internal/rules/srd521/monk_test.go:TestConditionAdmissionProjections",
+        "internal/rules/srd521/condition_instances_test.go:TestParalyzedAndStunnedConsequences"
+      ],
+      "integration": [
+        "internal/handlers/monk_unarmed_integration_test.go:TestIntegrationConditionAdmissionSaves"
+      ]
+    },
+    "774": {
+      "title": "Resolve shared Heroic Inspiration through immediate owned typed-die windows",
+      "pr": 2286,
+      "outputs": [
+        "one durable held flag per character, read strictly, that never stockpiles",
+        "an immediate window on the d20 a confirmed ability check or saving throw just rolled, closed by the next action or a decline",
+        "the reroll keeps the new face, even a worse one; only registered die roles have an adapter, and any other die stays unavailable",
+        "use and decline persist the flag, the dice receipt and history in one confirmed action"
+      ],
+      "code": [
+        "internal/rules/srd521/heroic_inspiration.go:HeroicAdapter",
+        "internal/rules/srd521/heroic_inspiration.go:DecodeHeroicInspiration",
+        "internal/rules/srd521/heroic_inspiration.go:DecodeHeroicWindow",
+        "internal/rules/srd521/heroic_inspiration.go:OpenHeroicWindow",
+        "internal/rules/srd521/heroic_inspiration.go:ResolveHeroicInspiration",
+        "internal/rules/srd521/heroic_inspiration.go:GainHeroicInspiration",
+        "internal/game/heroic_inspiration.go:prepareHeroicInspiration"
+      ],
+      "tests": [
+        "internal/rules/srd521/heroic_inspiration_test.go:TestHeroicInspirationRerollKeepsTheWorseFaceAndBless",
+        "internal/rules/srd521/heroic_inspiration_test.go:TestHeroicInspirationWindowNeedsAHeldFlagAndOneReplaceableDie",
+        "internal/rules/srd521/heroic_inspiration_test.go:TestHeroicInspirationGainNeverStockpiles",
+        "internal/rules/srd521/heroic_inspiration_test.go:TestHeroicInspirationStateDecodesStrictly"
+      ],
+      "integration": [
+        "internal/handlers/heroic_inspiration_integration_test.go:TestIntegrationHeroicInspirationRerollsTheJustRolledD20",
+        "internal/handlers/heroic_inspiration_integration_test.go:TestIntegrationHeroicInspirationEndsWithTheNextActionOrADecline"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "777": {
+      "title": "Admit shared Stunned with source-bound consequences",
+      "pr": 2283,
+      "outputs": [
+        "a trusted source applies one source-bound Stunned instance that makes the creature Incapacitated without setting Speed to 0",
+        "a Stunned creature fails Strength and Dexterity saves automatically and attacks against it have Advantage",
+        "only the applying source expires its instance, and a foreign creature or an unknown instance is refused",
+        "a Stunned NPC takes no attack on its turn"
+      ],
+      "code": [
+        "internal/rules/srd521/condition_admission.go:ResolveInstanceApply",
+        "internal/rules/srd521/condition_admission.go:ResolveInstanceExpiry",
+        "internal/rules/srd521/condition_admission.go:ConditionInstanceReceipt",
+        "internal/engine/conditions.go:ApplyConditionInstance",
+        "internal/engine/conditions.go:ExpireConditionInstance"
+      ],
+      "tests": [
+        "internal/rules/srd521/monk_test.go:TestConditionAdmissionProjections",
+        "internal/rules/srd521/condition_instances_test.go:TestParalyzedAndStunnedConsequences"
+      ],
+      "integration": [
+        "internal/handlers/monk_unarmed_integration_test.go:TestIntegrationUnarmedStrike",
+        "internal/handlers/monk_unarmed_integration_test.go:TestIntegrationConditionAdmissionSaves"
+      ]
+    },
+    "778": {
+      "title": "Admit shared Grappled with escape drag and ending",
+      "pr": 2280,
+      "outputs": [
+        "a Grappled creature has Speed 0 and Disadvantage on attacks against anyone but its grappler",
+        "the escape action is an Athletics or Acrobatics check against the grappler's DC, which stays hidden",
+        "the grappler's size sets how far it drags the target",
+        "the grapple ends when its grappler is Incapacitated or the target leaves its reach, or by a successful escape; a failed escape keeps it"
+      ],
+      "code": [
+        "internal/rules/srd521/condition_instances.go:GrappleDragExtra",
+        "internal/rules/srd521/condition_instances.go:GrappleEndings",
+        "internal/rules/srd521/condition_instances.go:Conditions.CanApproach",
+        "internal/engine/grapple_escape.go:EscapeReceipt",
+        "internal/engine/grapple_escape.go:resolveEscape"
+      ],
+      "tests": [
+        "internal/rules/srd521/condition_instances_test.go:TestGrappledRules",
+        "internal/combat/condition_instances_test.go:TestGrappledPlayerSpeedEscapeAndEnding",
+        "internal/combat/condition_instances_test.go:TestGrapplerDragsItsTarget"
+      ],
+      "integration": [
+        "internal/handlers/source_conditions_integration_test.go:TestIntegrationSourceBoundConditions"
+      ]
+    },
+    "780": {
+      "title": "Resolve shared Dash from authoritative modified Speed",
+      "pr": 2277,
+      "outputs": [
+        "Dash adds the actor's current Speed to this turn's movement, so a Speed of 15 gives 30",
+        "the added movement ends with the turn and does not carry into the next",
+        "a Bonus Action Dash, as Cunning Action gives it, spends the Bonus Action instead of the action",
+        "the saved encounter budget keeps the Dash movement"
+      ],
+      "code": [
+        "internal/combat/encounter.go:EncounterDash",
+        "internal/combat/encounter.go:Encounter.Spend",
+        "internal/combat/encounter.go:TurnBudget",
+        "internal/combat/encounter.go:actorSpeed",
+        "internal/combat/opportunity.go:EncounterBonusDash"
+      ],
+      "tests": [
+        "internal/combat/turn_actions_test.go:TestDashAddsCurrentSpeedForThisTurnOnly",
+        "internal/combat/opportunity_test.go:TestBonusActionDashDisengageAndHide"
+      ],
+      "integration": [
+        "internal/handlers/encounter_integration_test.go:TestIntegrationEncounterTurns"
+      ]
+    },
+    "781": {
+      "title": "Resolve shared Disengage through current turn",
+      "pr": 2324,
+      "outputs": [
+        "Disengage spends the action and sets the current turn's Disengaged flag, so movement provokes no Opportunity Attack",
+        "the flag lasts through the current turn only and is gone the next turn",
+        "a second Disengage without an action is refused",
+        "a Bonus Action Disengage spends the Bonus Action, alone or with Dash"
+      ],
+      "code": [
+        "internal/combat/opportunity.go:EncounterDisengage",
+        "internal/combat/opportunity.go:DisengageSource",
+        "internal/combat/opportunity.go:EncounterBonusDisengage",
+        "internal/combat/opportunity.go:Encounter.Provoker",
+        "internal/combat/encounter.go:Encounter.Spend"
+      ],
+      "tests": [
+        "internal/combat/opportunity_test.go:TestDisengageLastsThroughTheCurrentTurnOnly",
+        "internal/combat/opportunity_test.go:TestBonusActionDashDisengageAndHide"
+      ],
+      "integration": [
+        "internal/handlers/opportunity_integration_test.go:TestIntegrationFoeOpportunityAttackAndCunningDisengage"
+      ]
+    },
+    "782": {
+      "title": "Resolve shared Dodge visibility and ending predicates",
+      "pr": 2277,
+      "outputs": [
+        "Dodge spends the action and gives attack rolls against the actor Disadvantage until the start of the actor's next turn",
+        "the Disadvantage applies only to an attacker the actor can see, and only while the actor is not Incapacitated and its Speed is not 0",
+        "an Incapacitated player cannot take the Dodge action",
+        "the NPC attack receipt names the Dodge Disadvantage and its source"
+      ],
+      "code": [
+        "internal/combat/encounter.go:EncounterDodge",
+        "internal/combat/encounter.go:DodgeDisadvantage",
+        "internal/combat/encounter.go:DodgeSource",
+        "internal/combat/encounter.go:Encounter.dodgeDisadvantage",
+        "internal/combat/encounter.go:Encounter.NPCAttackDisadvantage"
+      ],
+      "tests": [
+        "internal/combat/turn_actions_test.go:TestDodgeGivesVisibleAttacksDisadvantageUntilNextTurn",
+        "internal/combat/turn_actions_test.go:TestIncapacitatedPlayerCannotDodge",
+        "internal/combat/condition_instances_test.go:TestDodgeNeedsToSeeTheAttacker"
+      ],
+      "integration": [
+        "internal/handlers/encounter_integration_test.go:TestIntegrationSapAndDodge"
+      ]
+    },
+    "960": {
+      "title": "Admit shared Blinded with source-bound sight and attack consequences",
+      "pr": 2280,
+      "outputs": [
+        "a Blinded creature fails any check that requires sight",
+        "attacks against a Blinded creature have Advantage and its own attacks have Disadvantage",
+        "each Blinded instance keeps its own source, so another source's Blinded stays",
+        "a Blinded NPC's attacks and the player's attack against it carry the Blinded source"
+      ],
+      "code": [
+        "internal/rules/srd521/condition_instances.go:ConditionInstance",
+        "internal/rules/srd521/condition_instances.go:Conditions.WithInstance",
+        "internal/rules/srd521/condition_instances.go:ConditionAttack",
+        "internal/rules/srd521/condition_instances.go:ConditionCheck"
+      ],
+      "tests": [
+        "internal/rules/srd521/condition_instances_test.go:TestBlindedAttacksAndChecks",
+        "internal/combat/condition_instances_test.go:TestEncounterAttackRollsReadSourceBoundConditions"
+      ],
+      "integration": [
+        "internal/handlers/source_conditions_integration_test.go:TestIntegrationSourceBoundConditions"
+      ]
+    },
+    "961": {
+      "title": "Admit shared Deafened with source-bound hearing consequences",
+      "pr": 2280,
+      "outputs": [
+        "a Deafened creature fails any check that requires hearing, and other checks are unaffected",
+        "each Deafened instance keeps its own source",
+        "a trusted spell source admits Deafened as its own choice, separate from Blinded"
+      ],
+      "code": [
+        "internal/rules/srd521/condition_instances.go:ConditionInstance",
+        "internal/rules/srd521/condition_instances.go:CheckSenses",
+        "internal/rules/srd521/condition_instances.go:ConditionCheck"
+      ],
+      "tests": [
+        "internal/rules/srd521/condition_instances_test.go:TestDeafenedChecks",
+        "internal/rules/srd521/condition_instances_test.go:TestResolveCheckAppliesConditions"
+      ],
+      "integration": [
+        "internal/handlers/arcane_spells_wave1_integration_test.go:TestIntegrationBlindnessDeafness"
+      ]
+    },
+    "962": {
+      "title": "Admit shared Invisible with observer-specific sight and attack consequences",
+      "pr": 2280,
+      "outputs": [
+        "an Invisible attacker has Advantage and attacks against an Invisible target have Disadvantage",
+        "an observer that can see Invisible creatures negates both effects, so sight is observer-specific",
+        "an Invisible creature has Advantage on Initiative",
+        "a spell that makes a creature Invisible is read as an Invisible instance on its encounter actor"
+      ],
+      "code": [
+        "internal/rules/srd521/condition_instances.go:Combatant",
+        "internal/rules/srd521/condition_instances.go:CanSee",
+        "internal/rules/srd521/condition_instances.go:ConditionAttack"
+      ],
+      "tests": [
+        "internal/rules/srd521/condition_instances_test.go:TestInvisibleIsObserverSpecific",
+        "internal/combat/condition_instances_test.go:TestDodgeNeedsToSeeTheAttacker"
+      ],
+      "integration": [
+        "internal/handlers/buff_state_integration_test.go:TestIntegrationInvisibilityEndsAfterAttackOrSpell"
+      ]
+    },
+    "963": {
+      "title": "End exact trusted Blinded instances without clearing other sources",
+      "pr": 2305,
+      "outputs": [
+        "a trusted effect on the ending list ends one named Blinded instance; every other Blinded instance, other condition and Incapacitated source stays",
+        "a forged source, an unknown or foreign instance, an instance of another condition, or an event that names no instance or several is refused",
+        "the same ending cannot be replayed once the instance is gone",
+        "Restoring Touch ends the chosen instances in one receipt for pool points, and the engine ends them in the caller's transaction"
+      ],
+      "code": [
+        "internal/rules/srd521/condition_instances.go:ConditionEndEvent",
+        "internal/rules/srd521/condition_instances.go:ResolveConditionEnd",
+        "internal/rules/srd521/condition_instances.go:ConditionEndReceipt",
+        "internal/engine/conditions.go:EndConditionsByEffect"
+      ],
+      "tests": [
+        "internal/rules/srd521/paladin_test.go:TestRestoringTouchEndsOnlyTheNamedBlindedOrDeafenedInstance",
+        "internal/rules/srd521/paladin_test.go:TestRestoringTouchRefusesForgedOrUnlistedEndings"
+      ],
+      "integration": [
+        "internal/handlers/paladin_wave2_integration_test.go:TestIntegrationRestoringTouchEndsNamedConditionsInOneReceipt",
+        "internal/handlers/source_conditions_integration_test.go:TestIntegrationTrustedConditionEnd"
+      ]
+    },
+    "964": {
+      "title": "End exact trusted Deafened instances without clearing other sources",
+      "pr": 2305,
+      "outputs": [
+        "a trusted effect on the ending list ends one named Deafened instance; every other Deafened instance, other condition and Incapacitated source stays",
+        "a Deafened instance named as Blinded, a forged source, an unknown instance or an event that names several is refused",
+        "the engine ends the instance in the caller's transaction through the same trusted ending path as Blinded"
+      ],
+      "code": [
+        "internal/rules/srd521/condition_instances.go:ConditionEndEvent",
+        "internal/rules/srd521/condition_instances.go:ResolveConditionEnd",
+        "internal/rules/srd521/condition_instances.go:ConditionEndReceipt",
+        "internal/engine/conditions.go:EndConditionsByEffect"
+      ],
+      "tests": [
+        "internal/rules/srd521/paladin_test.go:TestRestoringTouchEndsOnlyTheNamedBlindedOrDeafenedInstance",
+        "internal/rules/srd521/paladin_test.go:TestRestoringTouchRefusesForgedOrUnlistedEndings"
+      ],
+      "integration": [
+        "internal/handlers/paladin_wave2_integration_test.go:TestIntegrationRestoringTouchEndsNamedConditionsInOneReceipt",
+        "internal/handlers/source_conditions_integration_test.go:TestIntegrationTrustedConditionEnd"
+      ]
     }
   },
   "gates": [
@@ -627,6 +967,81 @@
       "roster": "source-advancement-output",
       "consumers": 22,
       "unblocks": "Wizard slots, multiclass slots and the level 1 to 20 rows, which read the XP and Proficiency Bonus of the total level"
+    },
+    {
+      "issue": 1732,
+      "tracker": 2154,
+      "title": "Qualify finite Warlock dice target transaction and action outputs",
+      "inputs": [
+        61,
+        64,
+        65,
+        66,
+        67,
+        353,
+        774,
+        780,
+        781,
+        782
+      ],
+      "consumers": 244,
+      "unblocks": "the three Warlock execution cohorts #1733 to #1735, covering the 244 finite leaf consumers"
+    },
+    {
+      "issue": 1736,
+      "tracker": 2154,
+      "title": "Qualify finite Warlock bound condition outputs",
+      "inputs": [
+        487,
+        488,
+        504,
+        727,
+        777,
+        778,
+        960,
+        961,
+        962,
+        963,
+        964
+      ],
+      "consumers": 244,
+      "unblocks": "the three Warlock execution cohorts #1733 to #1735, whose consumers end or refuse on bound conditions"
+    },
+    {
+      "issue": 1733,
+      "tracker": 2154,
+      "title": "Qualify Warlock execution cohort 1",
+      "inputs": [
+        61,
+        64,
+        65,
+        66,
+        67,
+        353,
+        487,
+        488,
+        504,
+        727,
+        774,
+        777,
+        778,
+        780,
+        781,
+        782,
+        960,
+        961,
+        962,
+        963,
+        964
+      ],
+      "requires": [
+        1732,
+        1736
+      ],
+      "scope": "docs/investigations/issue-331-native-proposal.json",
+      "roster": "execution-cohort-1",
+      "consumers": 90,
+      "unblocks": "Warlock execution consumers ability-score-improvement through dark-ones-own-luck, the first 90 of the 244"
     }
   ],
   "skipped": [

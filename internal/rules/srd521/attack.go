@@ -75,6 +75,11 @@ type AttackReceipt struct {
 	Resistance *ResistanceReceipt `json:"resistance,omitempty"`
 	// ZeroHP records what this attack's damage did at or to 0 HP.
 	ZeroHP *ZeroHPReceipt `json:"zero_hp,omitempty"`
+	// Defense names the target's stat block Vulnerability or Immunity that
+	// changed the damage, and UndeadFortitude a Zombie's save against dropping
+	// to 0 Hit Points (summons.go).
+	Defense         string                  `json:"defense,omitempty"`
+	UndeadFortitude *UndeadFortitudeReceipt `json:"undead_fortitude,omitempty"`
 	// Mastery records the weapon's mastery property, when the attacker uses one.
 	Mastery *MasteryReceipt `json:"mastery,omitempty"`
 	// Deflect records the target's Deflect Attacks Reaction against this hit.

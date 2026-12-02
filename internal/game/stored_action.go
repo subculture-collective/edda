@@ -32,6 +32,10 @@ type MartialTarget struct {
 	// Ally marks a friendly NPC declared on the player's side ("side":
 	// "ally"). It is never a target; it joins its group's encounter.
 	Ally bool `json:",omitempty"`
+	// Summon is the creature's bond to the caster's spell, for a creature the
+	// player summoned and still controls. It joins the player's encounters as
+	// an ally, whatever their group (summons.go).
+	Summon *srd521.Summon `json:",omitempty"`
 	// WisdomRevision fingerprints a Wisdom saving throw ruling, so a changed
 	// one needs a new preview. The ruling itself stays server-only.
 	WisdomRevision string `json:",omitempty"`
@@ -39,7 +43,7 @@ type MartialTarget struct {
 	// PhysicalRevision does the same for the Strength and Dexterity ruling.
 	PhysicalRevision string `json:",omitempty"`
 
-	targetFacts, wisdomRuling, physicalRuling []byte
+	targetFacts, wisdomRuling, physicalRuling, summoned []byte
 }
 
 // StoredAction adds persisted equipment and legal fixture targets to preparation.
@@ -375,17 +379,19 @@ func readMartialTargets(ctx context.Context, database statedb.DBTX, campaign dom
 		locking = " FOR UPDATE"
 	}
 	result := []MartialTarget{}
-	targets, err := database.Query(ctx, `SELECT n.id,n.name,n.hp,n.properties->'srd521_target',n.properties->'srd521_wisdom_save',n.properties->'srd521_physical_saves' FROM npcs n WHERE n.campaign_id=$1 AND n.alive AND n.hp>0 AND n.location_id=$2 AND n.properties->'srd521_target'->>'profile' IN ('unarmored-fixture-v1','ordinary-spatial-fixture-v1','bandit-v1','wolf-v1','brown-bear-v1') AND n.properties->'srd521_target'->>'actor_id'=$3::text AND COALESCE(n.properties->'srd521_target'->>'hidden','false')='false' AND EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved)) ORDER BY n.id`+locking, dbutil.ToPgtype(campaign.ID), pc.CurrentLocationID, pc.ID.String())
+	targets, err := database.Query(ctx, `SELECT n.id,n.name,n.hp,n.properties->'srd521_target',n.properties->'srd521_wisdom_save',n.properties->'srd521_physical_saves',n.properties->'`+srd521.SummonKey+`' FROM npcs n WHERE n.campaign_id=$1 AND n.alive AND n.hp>0 AND n.location_id=$2 AND n.properties->'srd521_target'->>'profile' IN ('unarmored-fixture-v1','ordinary-spatial-fixture-v1','bandit-v1','wolf-v1','brown-bear-v1','`+summonTargetProfile+`') AND n.properties->'srd521_target'->>'actor_id'=$3::text AND COALESCE(n.properties->'srd521_target'->>'hidden','false')='false' AND EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved)) ORDER BY n.id`+locking, dbutil.ToPgtype(campaign.ID), pc.CurrentLocationID, pc.ID.String())
 	if err != nil {
 		return nil, err
 	}
 	defer targets.Close()
 	for targets.Next() {
 		var target MartialTarget
-		var facts, wisdom, physical []byte
-		if err := targets.Scan(&target.ID, &target.Name, &target.HP, &facts, &wisdom, &physical); err != nil {
+		var facts, wisdom, physical, summoned []byte
+		if err := targets.Scan(&target.ID, &target.Name, &target.HP, &facts, &wisdom, &physical, &summoned); err != nil {
 			return nil, err
 		}
+		// A summon is checked against the clock once the rows are read.
+		target.summoned = summoned
 		target.Space = fixtureSpace(facts)
 		target.targetFacts, target.wisdomRuling = facts, wisdom
 		if len(wisdom) > 0 {
@@ -435,6 +441,10 @@ func readMartialTargets(ctx context.Context, database statedb.DBTX, campaign dom
 		result = append(result, target)
 	}
 	if err := targets.Err(); err != nil {
+		return nil, err
+	}
+	targets.Close()
+	if result, err = keepControlledSummons(ctx, database, campaign, pc, result); err != nil {
 		return nil, err
 	}
 	if err := applyDoors(ctx, database, campaign, pc, result, lock); err != nil {

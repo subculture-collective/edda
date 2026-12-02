@@ -162,6 +162,7 @@ var cohortSpells = []CohortSpell{
 	{ID: SearingSmiteSpell, Label: "Searing Smite", Level: 1, Casting: CastingBonusAction, RangeFeet: 0},
 	{ID: ShiningSmiteSpell, Label: "Shining Smite", Level: 2, Casting: CastingBonusAction, Concentration: 60, RangeFeet: 0},
 	{ID: HeroismSpell, Label: "Heroism", Level: 1, Casting: CastingAction, Concentration: 60, RangeFeet: 5, Somatic: true},
+	{ID: AnimateDeadSpell, Label: "Animate Dead", Level: 3, Casting: CastingMinute, RangeFeet: AnimateDeadRangeFeet, Somatic: true, MaterialText: "a drop of blood, a piece of flesh, and a pinch of bone dust"},
 	{ID: GreaterRestoration, Label: "Greater Restoration", Level: 5, Casting: CastingAction, RangeFeet: 5, Somatic: true, MaterialText: "diamond dust worth 100+ GP, consumed", Costly: true},
 }
 
@@ -208,6 +209,8 @@ func (s CohortSpell) Choices() []SpellChoice {
 		out = append(out, SpellChoice{CohortSense, "Sense again while concentrating (no cost)", true})
 	case WardingBondSpell:
 		out = append(out, SpellChoice{CohortEnd, "Dismiss your Warding Bond (no action)", true})
+	case AnimateDeadSpell:
+		out = append(out, SpellChoice{ID: CohortReassert, Label: "Reassert control over creatures you animated with this spell"})
 	case GreaterRestoration:
 		out = append(out, SpellChoice{ID: ConditionCharmed, Label: "The Charmed condition"}, SpellChoice{ID: ConditionPetrified, Label: "The Petrified condition"}, SpellChoice{ID: GreaterRestorationExhaustion, Label: "One Exhaustion level"}, SpellChoice{ID: RestoreHPMaximum, Label: "One reduction to the Hit Point maximum"})
 	case GuidanceSpell:
