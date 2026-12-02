@@ -102,6 +102,36 @@ func (t MartialTarget) Sizes() (actor, target string, err error) {
 	return actor, target, nil
 }
 
+// TargetSize is the target's size alone, as Push and Trip read it: its "size"
+// fact, or its stat block's only size. Missing or conflicting facts need a
+// ruling.
+func (t MartialTarget) TargetSize() (string, error) {
+	clarify := fmt.Errorf("Clarify the creature's size.")
+	var facts struct {
+		Size string `json:"size"`
+	}
+	if len(t.targetFacts) > 0 && json.Unmarshal(t.targetFacts, &facts) != nil {
+		return "", clarify
+	}
+	size := facts.Size
+	block, err := t.statBlock()
+	if err != nil {
+		return "", clarify
+	}
+	if block != nil {
+		switch {
+		case size == "" && len(block.Sizes) == 1:
+			size = block.Sizes[0]
+		case !slices.Contains(block.Sizes, size):
+			return "", clarify
+		}
+	}
+	if _, err := srd521.PushSizeAllows(size); err != nil {
+		return "", clarify
+	}
+	return size, nil
+}
+
 // ConstitutionSave is the target's trusted Constitution saving throw modifier
 // from its pinned stat block, which a Stunning Strike needs. It is server-only.
 func (t MartialTarget) ConstitutionSave() (int, error) {

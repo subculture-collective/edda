@@ -104,12 +104,12 @@ nothing saves a recipient's choice yet.
 
 ## Radiant Strikes (#873)
 
-From Paladin level 11 every Unarmed Strike that hits an attack roll adds 1d8
+From Paladin level 11 every melee weapon or Unarmed Strike that hits an attack roll adds 1d8
 Radiant damage, twice the dice on a Critical Hit, with no once-per-turn limit. It
 is its own damage part: a Resistance to the strike's type does not reduce it, and
 the target's Radiant Resistance applies to it alone. A miss, a ranged weapon, a
-saving-throw effect and a Paladin below level 11 get nothing. A weapon attack is
-covered by `RadiantStrikesApplies` only; the fixture makes no weapon attack.
+saving-throw effect and a Paladin below level 11 get nothing. Weapon attacks go
+through the shared weapon attack, so Extra Attack gives two such hits a turn.
 
 ## Ending Blinded and Deafened (#963, #964)
 

@@ -94,6 +94,9 @@ type FeatureFixture struct {
 	CreatedSlots         []int `json:"created_slots,omitempty"`
 	SignatureFirstSpent  int   `json:"signature_first_spent,omitempty"`
 	SignatureSecondSpent int   `json:"signature_second_spent,omitempty"`
+	// BlessedStrikes is the level 7 or higher Cleric's recorded Blessed
+	// Strikes option: "divine-strike" or "potent-spellcasting".
+	BlessedStrikes string `json:"blessed_strikes,omitempty"`
 }
 
 type fixtureFeature struct{ id, label, source string }
@@ -263,6 +266,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	if (b.Class == "wizard") != (f.Spellbook != nil) || (b.Class != "sorcerer" && !sorcererFieldsEmpty(f)) {
 		return nil, fmt.Errorf("invalid class feature fixture resources")
 	}
+	if f.BlessedStrikes != "" && (b.Class != "cleric" || level < DivineStrikeLevel || (f.BlessedStrikes != BlessedStrikesDivine && f.BlessedStrikes != "potent-spellcasting")) {
+		return nil, fmt.Errorf("Blessed Strikes is a Cleric's level 7 choice of Divine Strike or Potent Spellcasting")
+	}
 	if b.Class == "sorcerer" {
 		if err := validateSorcererFeatures(level, f); err != nil {
 			return nil, err
@@ -367,6 +373,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 			// have no activation.
 			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, feature.Name, subclass.FeatureSourceID(feature.ID), b.Class == "sorcerer" && feature.ID == FeatureDragonWings})
 		}
+	}
+	if f.BlessedStrikes == BlessedStrikesDivine {
+		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureDivineStrike, fmt.Sprintf("Divine Strike (Blessed Strikes; once per turn, +%dd8 Necrotic or Radiant on a weapon hit)", DivineStrikeDice(level)), divineStrikeSource, true})
 	}
 	if len(f.Metamagic) > 0 {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{"metamagic-options", "Metamagic options: " + strings.Join(f.Metamagic, ", "), metamagicSource, false})

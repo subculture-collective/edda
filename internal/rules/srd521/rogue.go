@@ -53,6 +53,7 @@ const (
 // rogueCapabilities are the Rogue fixture's capability rows at level.
 func rogueCapabilities(level int, add func(minLevel int, id, label, source string)) {
 	add(1, FeatureSneakAttack, fmt.Sprintf("Sneak Attack (%dd6, once per turn; Finesse or Ranged weapon)", SneakAttackDice(level)), sneakAttackSource)
+	add(CunningStrikeLevel, FeatureCunningStrike, "Cunning Strike (forgo 1d6 of Sneak Attack for Trip or Withdraw)", cunningStrikeSource)
 	add(SteadyAimLevel, FeatureSteadyAim, "Steady Aim (Bonus Action; no movement this turn)", SteadyAimSource)
 	add(UncannyDodgeLevel, FeatureUncannyDodge, "Uncanny Dodge (Reaction; halve an attack's damage)", uncannyDodgeSource)
 	add(RogueEvasionLevel, FeatureEvasion, "Evasion", rogueEvasionSource)
@@ -94,8 +95,9 @@ func RogueWeaponProficient(w ItemWeapon) bool {
 // DaggerModifier is the Rogue's Dagger attack modifier: Finesse lets it use
 // the higher of Strength and Dexterity, plus Simple weapon proficiency.
 func DaggerModifier(sheet *CharacterSheet) Value {
-	ability := finesseAbility(sheet)
-	return derived(term(ability, sheet.Abilities[ability].Modifier.Value, "character/ability-modifiers"), Term{Label: "Rogue Simple weapon proficiency", Value: sheet.Proficiency.Value, SourceID: rogueCoreSource})
+	w, _ := LookupWeapon(Dagger)
+	v, _ := WeaponModifier(sheet, w)
+	return v
 }
 
 // finesseAbility is the higher of Strength and Dexterity; a tie uses Dexterity.
@@ -106,29 +108,15 @@ func finesseAbility(sheet *CharacterSheet) string {
 	return "dexterity"
 }
 
-// ResolveDaggerAgainst resolves the Rogue's one-handed Dagger melee attack:
-// 1d4 Piercing plus the Finesse ability. Callers validate the Rogue, the
-// equipped Dagger and the target.
+// ResolveDaggerAgainst resolves the Rogue's one-handed Dagger melee attack
+// through the shared weapon attack. Callers validate the Rogue, the equipped
+// Dagger and the target.
 func ResolveDaggerAgainst(sheet *CharacterSheet, armorClass int, facts IncomingAttack, dice Dice) (*AttackReceipt, error) {
-	if !IsRogueFixture(sheet) || armorClass < 1 || dice == nil {
+	w, ok := LookupWeapon(Dagger)
+	if !IsRogueFixture(sheet) || !ok {
 		return nil, fmt.Errorf("the isolated Rogue, a target and dice required")
 	}
-	modifier := DaggerModifier(sheet)
-	damage := sheet.Abilities[finesseAbility(sheet)].Modifier.Value
-	if facts.MagicWeapon > 0 {
-		bonus := MagicWeaponTerm(facts.MagicWeapon)
-		modifier, damage = derived(append(modifier.Derivation, bonus)...), damage+bonus.Value
-	}
-	r, err := resolveAttackRoll(sheet.RulesVersion, "Dagger", modifier, damage, 4, "piercing", armorClass, facts, dice)
-	if err != nil {
-		return nil, err
-	}
-	for i, source := range r.SourceIDs {
-		if source == prefix+"weapons/longsword" {
-			r.SourceIDs[i] = daggerSource
-		}
-	}
-	return r, nil
+	return ResolveWeaponAttack(sheet, w, armorClass, facts, dice)
 }
 
 // SneakAttackFacts are the facts Sneak Attack reads besides the roll. The
@@ -174,10 +162,17 @@ func SneakAttackReason(sheet *CharacterSheet, r *AttackReceipt, facts SneakAttac
 // own damage type and rolled twice on a Critical Hit. It returns false and
 // rolls nothing for a hit that does not qualify.
 func ApplySneakAttack(sheet *CharacterSheet, r *AttackReceipt, facts SneakAttackFacts, dice Dice) (bool, error) {
-	if SneakAttackReason(sheet, r, facts) != "" {
+	return ApplySneakAttackForgoing(sheet, r, facts, 0, dice)
+}
+
+// ApplySneakAttackForgoing is ApplySneakAttack with forgo d6s removed before
+// rolling, as Cunning Strike pays.
+func ApplySneakAttackForgoing(sheet *CharacterSheet, r *AttackReceipt, facts SneakAttackFacts, forgo int, dice Dice) (bool, error) {
+	count := SneakAttackDice(RogueLevel(sheet)) - forgo
+	if SneakAttackReason(sheet, r, facts) != "" || forgo < 0 || count < 1 {
 		return false, nil
 	}
-	extra, err := rollExtra(r, 6, SneakAttackDice(RogueLevel(sheet)), dice)
+	extra, err := rollExtra(r, 6, count, dice)
 	if err != nil {
 		return false, err
 	}

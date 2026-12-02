@@ -1,0 +1,242 @@
+package srd521
+
+import (
+	"os"
+	"slices"
+	"testing"
+)
+
+func mustWeapon(t *testing.T, id string) Weapon {
+	t.Helper()
+	w, ok := LookupWeapon(id)
+	if !ok {
+		t.Fatalf("no weapon %q", id)
+	}
+	return w
+}
+
+func TestLookupWeaponReadsThePinnedTable(t *testing.T) {
+	for id, want := range map[string]struct {
+		name               string
+		dice, sides        int
+		damage, mastery    string
+		reach, normal, far int
+	}{
+		"greatsword": {"Greatsword", 2, 6, "slashing", "graze", 5, 0, 0},
+		"glaive":     {"Glaive", 1, 10, "slashing", "graze", 10, 0, 0},
+		"shortbow":   {"Shortbow", 1, 6, "piercing", "vex", 5, 80, 320},
+		"dagger":     {"Dagger", 1, 4, "piercing", "nick", 5, 20, 60},
+	} {
+		w := mustWeapon(t, id)
+		if w.Name != want.name || w.Damage.Dice != want.dice || w.Damage.Sides != want.sides || w.Damage.Type != want.damage || w.Mastery != want.mastery || w.ReachFeet() != want.reach || w.Range.NormalFeet != want.normal || w.Range.LongFeet != want.far || w.SourceID != prefix+"weapons/"+id {
+			t.Errorf("%s: %+v", id, w)
+		}
+	}
+	if len(weaponsTable) != 36 {
+		t.Fatalf("weapons=%d", len(weaponsTable))
+	}
+	if _, ok := LookupWeapon("lightsaber"); ok {
+		t.Fatal("unknown weapon found")
+	}
+}
+
+func TestWeaponTrainingByClass(t *testing.T) {
+	longsword, rapier, scimitar, shortsword, club := mustWeapon(t, "longsword"), mustWeapon(t, "rapier"), mustWeapon(t, "scimitar"), mustWeapon(t, "shortsword"), mustWeapon(t, "club")
+	for class, want := range map[string][5]bool{
+		"fighter": {true, true, true, true, true},
+		"cleric":  {false, false, false, false, true},
+		"monk":    {false, false, true, true, true},
+		"rogue":   {false, true, true, true, true},
+	} {
+		for i, w := range []Weapon{longsword, rapier, scimitar, shortsword, club} {
+			if WeaponProficient(class, w.ItemWeapon) != want[i] {
+				t.Errorf("%s %s: %t", class, w.ID, !want[i])
+			}
+		}
+	}
+	fighter, err := Project(mustRead(t, "testdata/fighter1.json"), 1, 12, 12, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cleric, err := Project(mustRead(t, "testdata/cleric1.json"), 1, 1, 10, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if WeaponAttackerClass(fighter) != "fighter" || WeaponAttackerClass(cleric) != "" || WeaponAttackerClass(rogueBuild(t, 3).sheet()) != "rogue" || WeaponAttackerClass(resourceBuild(t, "bard", 3, 14).sheet()) != "" || WeaponAttackerClass(newFeatureBuild(t, "barbarian2").sheet()) != "barbarian" {
+		t.Fatal("attacker classes")
+	}
+	// The Cleric has no Longsword training: its Strength alone.
+	clericSheet := resourceBuild(t, "cleric", 7, 10).sheet()
+	if v, err := WeaponModifier(clericSheet, longsword); err != nil || v.Value != 3 || len(v.Derivation) != 1 {
+		t.Fatalf("untrained: %+v %v", v, err)
+	}
+	if v, _ := WeaponModifier(clericSheet, club); v.Value != 6 || v.Derivation[1].Label != "Cleric simple weapon proficiency" {
+		t.Fatalf("trained: %+v", v)
+	}
+	if _, err := WeaponModifier(cleric, club); err == nil {
+		t.Fatal("unknown training gave a modifier")
+	}
+}
+
+func mustRead(t *testing.T, path string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+func TestWeaponAbilityRangeAndProperties(t *testing.T) {
+	sheet := rogueBuild(t, 5).sheet() // Strength 10, Dexterity 16
+	if WeaponAbility(sheet, mustWeapon(t, "rapier")) != "dexterity" || WeaponAbility(sheet, mustWeapon(t, "shortbow")) != "dexterity" || WeaponAbility(sheet, mustWeapon(t, "mace")) != "strength" {
+		t.Fatal("abilities")
+	}
+	// Strength 10 under 13 makes a Heavy melee weapon roll with Disadvantage.
+	if HeavyDisadvantage(sheet, mustWeapon(t, "greatsword")) == "" || HeavyDisadvantage(sheet, mustWeapon(t, "longbow")) != "" || HeavyDisadvantage(sheet, mustWeapon(t, "mace")) != "" {
+		t.Fatal("heavy")
+	}
+	glaive, bow := mustWeapon(t, "glaive"), mustWeapon(t, "shortbow")
+	for _, tc := range []struct {
+		w            Weapon
+		distance     int
+		threat       bool
+		reason       bool
+		disadvantage []string
+	}{
+		{glaive, 10, true, false, nil},
+		{glaive, 15, true, true, nil},
+		{mustWeapon(t, "mace"), 10, true, true, nil},
+		{bow, 80, true, false, nil},
+		{bow, 85, true, false, []string{LongRangeDisadvantage}},
+		{bow, 325, true, true, nil},
+		{bow, 5, true, false, []string{CloseRangeDisadvantage}},
+		{bow, 5, false, false, nil},
+	} {
+		r := WeaponRangeAt(tc.w, tc.distance, tc.threat)
+		if (r.Reason != "") != tc.reason || !slices.Equal(r.Disadvantage, tc.disadvantage) {
+			t.Errorf("%s at %d: %+v", tc.w.ID, tc.distance, r)
+		}
+	}
+	if WeaponHandsReason(mustWeapon(t, "greatsword"), 0, true) == "" || WeaponHandsReason(mustWeapon(t, "greatsword"), 1, false) == "" || WeaponHandsReason(mustWeapon(t, "greatsword"), 0, false) != "" || WeaponHandsReason(mustWeapon(t, "longsword"), 0, true) != "" {
+		t.Fatal("hands")
+	}
+	if WeaponPlayableReason(mustWeapon(t, "light-crossbow")) == "" || WeaponPlayableReason(mustWeapon(t, "blowgun")) == "" || WeaponPlayableReason(bow) != "" {
+		t.Fatal("loading")
+	}
+}
+
+func TestResolveWeaponAttackRollsTheWeaponsDice(t *testing.T) {
+	sheet := resourceBuild(t, "fighter", 5, 10).sheet() // Strength 16, PB 3
+	w := mustWeapon(t, "greatsword")
+	// d20 10 + 3 + 3 = 16 hits AC 15; 2d6 of 4 and 5 + 3.
+	r, err := ResolveWeaponAttack(sheet, w, 15, IncomingAttack{}, &zeroFaces{10, 4, 5})
+	if err != nil || r.Weapon != "Greatsword" || r.Total != 16 || !slices.Equal(r.DamageDice, []int{4, 5}) || r.Damage != 12 || r.DamageType != "slashing" || !slices.Contains(r.SourceIDs, w.SourceID) || slices.Contains(r.SourceIDs, prefix+"weapons/longsword") {
+		t.Fatalf("%+v %v", r, err)
+	}
+	// A 20 doubles to 4d6.
+	r, err = ResolveWeaponAttack(sheet, w, 30, IncomingAttack{}, &zeroFaces{20, 1, 2, 3, 4})
+	if err != nil || r.Outcome != "critical-hit" || r.Damage != 13 {
+		t.Fatalf("%+v %v", r, err)
+	}
+	// The Longsword keeps its one-hand label through the shared attack.
+	r, err = ResolveLongswordAgainst(sheet, 10, IncomingAttack{}, &zeroFaces{10, 8})
+	if err != nil || r.Weapon != "Longsword (one hand)" || r.Damage != 11 || !slices.Contains(r.SourceIDs, prefix+"weapons/longsword") {
+		t.Fatalf("%+v %v", r, err)
+	}
+	if _, err := ResolveWeaponAttack(sheet, mustWeapon(t, "musket"), 10, IncomingAttack{}, &zeroFaces{10, 8}); err == nil {
+		t.Fatal("Loading weapon attacked")
+	}
+}
+
+func TestParseWeaponEntry(t *testing.T) {
+	for entry, want := range map[string]WeaponOptions{
+		"id":                                 {},
+		"id+no-mastery":                      {NoMastery: true},
+		"id+divine-necrotic":                 {Divine: "necrotic"},
+		"id+cunning-trip+no-mastery":         {Cunning: "trip", NoMastery: true},
+		"id+divine-radiant+cunning-withdraw": {Divine: "radiant", Cunning: "withdraw"},
+	} {
+		id, got, ok := ParseWeaponEntry(entry)
+		if !ok || id != "id" || got != want {
+			t.Errorf("%s: %q %+v %t", entry, id, got, ok)
+		}
+	}
+	for _, entry := range []string{"", "+no-mastery", "id+divine-fire", "id+cunning-poison", "id+no-mastery+no-mastery", "id+divine-radiant+divine-necrotic", "id+"} {
+		if _, _, ok := ParseWeaponEntry(entry); ok {
+			t.Errorf("%q accepted", entry)
+		}
+	}
+}
+
+func TestDivineStrike(t *testing.T) {
+	cleric := func(level int, choice string) *CharacterSheet {
+		f := resourceBuild(t, "cleric", level, 10)
+		f.build.Features.BlessedStrikes = choice
+		return f.sheet()
+	}
+	seven, fourteen := cleric(7, BlessedStrikesDivine), cleric(14, BlessedStrikesDivine)
+	if !HasFeature(seven, FeatureDivineStrike) || HasFeature(cleric(7, "potent-spellcasting"), FeatureDivineStrike) || HasFeature(resourceBuild(t, "cleric", 7, 10).sheet(), FeatureDivineStrike) {
+		t.Fatal("feature")
+	}
+	for _, bad := range []struct {
+		class  string
+		level  int
+		choice string
+	}{{"cleric", 6, BlessedStrikesDivine}, {"fighter", 7, BlessedStrikesDivine}, {"cleric", 7, "smite"}} {
+		f := resourceBuild(t, bad.class, bad.level, 10)
+		f.build.Features.BlessedStrikes = bad.choice
+		if _, err := f.project(); err == nil {
+			t.Errorf("%+v projected", bad)
+		}
+	}
+	hit := &AttackReceipt{Outcome: "hit", Damage: 5}
+	if DivineStrikeReason(seven, hit, true, false) != "" || DivineStrikeReason(seven, hit, false, false) == "" || DivineStrikeReason(seven, hit, true, true) == "" || DivineStrikeReason(seven, &AttackReceipt{Outcome: "miss"}, true, false) == "" {
+		t.Fatal("reasons")
+	}
+	if err := ApplyDivineStrike(seven, hit, "radiant", &zeroFaces{6}); err != nil || hit.DivineStrike.Damage != 6 || hit.Damage != 5 || hit.DivineStrike.DamageType != "radiant" {
+		t.Fatalf("%+v %v", hit.DivineStrike, err)
+	}
+	crit := &AttackReceipt{Outcome: "critical-hit"}
+	if err := ApplyDivineStrike(fourteen, crit, "necrotic", &zeroFaces{1, 2, 3, 4}); err != nil || len(crit.DivineStrike.Dice) != 4 || crit.DivineStrike.Damage != 10 {
+		t.Fatalf("%+v %v", crit.DivineStrike, err)
+	}
+	if ApplyDivineStrike(seven, &AttackReceipt{Outcome: "hit"}, "fire", &zeroFaces{1}) == nil {
+		t.Fatal("fire accepted")
+	}
+}
+
+func TestCunningStrike(t *testing.T) {
+	five := rogueBuild(t, 5).sheet() // Dexterity +3, PB 3
+	if CunningStrikeReason(five, CunningTrip) != "" || CunningStrikeReason(five, CunningWithdraw) != "" || CunningStrikeReason(five, "poison") == "" || CunningStrikeReason(rogueBuild(t, 4).sheet(), CunningTrip) == "" || CunningStrikeDC(five) != 14 {
+		t.Fatal("reasons")
+	}
+	// Forgoing one die: 3d6 becomes 2d6.
+	r := &AttackReceipt{Outcome: "hit", Advantage: []string{"Steady Aim"}}
+	applied, err := ApplySneakAttackForgoing(five, r, SneakAttackFacts{FinesseOrRanged: true, Creature: true}, CunningStrikeCost, &zeroFaces{3, 4})
+	if err != nil || !applied || len(r.SneakAttack.Dice) != 2 || r.Damage != 7 {
+		t.Fatalf("%+v %v", r, err)
+	}
+	if applied, _ := ApplySneakAttackForgoing(rogueBuild(t, 1).sheet(), &AttackReceipt{Outcome: "hit", Advantage: []string{"x"}}, SneakAttackFacts{FinesseOrRanged: true, Creature: true}, 1, &zeroFaces{}); applied {
+		t.Fatal("forgoing the only die applied")
+	}
+}
+
+func TestMasteryHelpers(t *testing.T) {
+	sheet := rogueBuild(t, 5).sheet() // Strength 10, Dexterity 16, PB 3
+	if GrazeDamage(sheet, mustWeapon(t, "greatsword")) != 0 || GrazeDamage(sheet, mustWeapon(t, "rapier")) != 3 || ToppleDC(sheet, mustWeapon(t, "quarterstaff")) != 11 || ToppleDC(sheet, mustWeapon(t, "rapier")) != 14 {
+		t.Fatal("graze or topple")
+	}
+	for size, want := range map[string]bool{"tiny": true, "large": true, "huge": false} {
+		if ok, err := PushSizeAllows(size); err != nil || ok != want {
+			t.Errorf("%s", size)
+		}
+	}
+	if _, err := PushSizeAllows(""); err == nil {
+		t.Fatal("unknown size")
+	}
+	r := &AttackReceipt{Weapon: "Warhammer (one hand)", Outcome: "hit"}
+	if m := NewMastery(MasteryPush, r); r.Mastery != m || !slices.Contains(r.SourceIDs, MasterySource(MasteryPush)) || MasteryPreview(MasteryVex) == "" {
+		t.Fatal("receipt")
+	}
+}

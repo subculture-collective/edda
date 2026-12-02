@@ -874,15 +874,44 @@ export interface AttackReceipt {
  damage_type: string;
  resistance?: ResistanceReceipt;
  mastery?: MasteryReceipt;
+ /** Extra damage dice included in damage. */
+ sneak_attack?: ExtraDamagePart;
+ /** Separate damage parts, not included in damage. */
+ radiant_strikes?: ExtraDamagePart;
+ divine_strike?: ExtraDamagePart;
+ hunters_mark?: ExtraDamagePart;
+ cunning_strike?: CunningStrikeReceipt;
  disadvantage?: string[];
  source_ids: string[];
 }
 
+export interface ExtraDamagePart {
+ dice: number[];
+ damage: number;
+ damage_type?: string;
+ taken?: number;
+}
+
 export interface MasteryReceipt {
- property: 'sap';
+ property: 'sap' | 'graze' | 'push' | 'slow' | 'topple' | 'vex';
  weapon: string;
  applied: boolean;
  effect: string;
+ /** A Graze miss's damage. */
+ damage?: number;
+ damage_type?: string;
+ /** Topple's Constitution saving throw. */
+ dc?: number;
+ source_ids: string[];
+}
+
+export interface CunningStrikeReceipt {
+ effect: 'trip' | 'withdraw';
+ forgone: number;
+ dc?: number;
+ applied: boolean;
+ moved_feet?: number;
+ note: string;
  source_ids: string[];
 }
 

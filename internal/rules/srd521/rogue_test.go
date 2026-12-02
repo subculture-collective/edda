@@ -21,12 +21,12 @@ func TestRogueFixtureFeaturesFollowTheClassTable(t *testing.T) {
 		1:  {FeatureSneakAttack},
 		2:  {FeatureSneakAttack},
 		3:  {FeatureSneakAttack, FeatureSteadyAim},
-		5:  {FeatureSneakAttack, FeatureSteadyAim, FeatureUncannyDodge},
-		7:  {FeatureSneakAttack, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureReliableTalent},
-		14: {FeatureSneakAttack, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureReliableTalent},
-		15: {FeatureSneakAttack, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureReliableTalent, FeatureSlipperyMind},
-		18: {FeatureSneakAttack, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureReliableTalent, FeatureSlipperyMind, FeatureElusive},
-		20: {FeatureSneakAttack, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureReliableTalent, FeatureSlipperyMind, FeatureElusive, FeatureStrokeOfLuck},
+		5:  {FeatureSneakAttack, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge},
+		7:  {FeatureSneakAttack, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureReliableTalent},
+		14: {FeatureSneakAttack, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureReliableTalent},
+		15: {FeatureSneakAttack, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureReliableTalent, FeatureSlipperyMind},
+		18: {FeatureSneakAttack, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureReliableTalent, FeatureSlipperyMind, FeatureElusive},
+		20: {FeatureSneakAttack, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureReliableTalent, FeatureSlipperyMind, FeatureElusive, FeatureStrokeOfLuck},
 	}
 	for level, features := range want {
 		sheet := rogueBuild(t, level).sheet()
@@ -174,7 +174,7 @@ func TestRogueDaggerUsesFinesse(t *testing.T) {
 	if r.Weapon != "Dagger" || r.Total != 16 || r.Damage != 5 || r.DamageType != "piercing" || !slices.Contains(r.SourceIDs, daggerSource) || slices.Contains(r.SourceIDs, prefix+"weapons/longsword") {
 		t.Fatalf("%+v", r)
 	}
-	if !hasTerm(DaggerModifier(sheet), prefix+"character/ability-modifiers") || DaggerModifier(sheet).Derivation[0].Label != "dexterity" {
+	if !hasTerm(DaggerModifier(sheet), prefix+"character/ability-modifiers") || DaggerModifier(sheet).Derivation[0].Label != "Dexterity" {
 		t.Fatalf("%+v", DaggerModifier(sheet))
 	}
 	if _, err := ResolveDaggerAgainst(newFeatureBuild(t, "monk7").sheet(), 12, IncomingAttack{}, &zeroFaces{10, 2}); err == nil {
