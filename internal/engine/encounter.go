@@ -7,6 +7,7 @@ import (
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
@@ -45,7 +46,8 @@ func playerSheet(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID) 
 }
 
 // npcResume is the pending hit an NPC's action continues from, after the
-// player's Deflect Attacks decision.
+// player's Deflect Attacks decision. With no attack, the action continues
+// from attack index, after the player's Reaction to an applied hit.
 type npcResume struct {
 	attack *srd521.AttackReceipt
 	index  int
@@ -245,7 +247,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			break
 		}
 		var attack *srd521.AttackReceipt
-		if resume != nil && i == resume.index {
+		if resume != nil && i == resume.index && resume.attack != nil {
 			attack = resume.attack
 		} else {
 			// The player's conditions and AC are read again for each attack: an
@@ -298,6 +300,14 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			if err := emanation.refresh(ctx, encounter); err != nil {
 				return nil, nil, err
 			}
+		}
+		// A hit that damaged the player may open its Reaction to the damage;
+		// the action resumes from the next attack.
+		if offered, err := offerDamaged(ctx, tx, campaignID, encounter, player, npc, attack, damage.Taken, i+1); err != nil || offered {
+			if offered {
+				emanation.recordSpeed(encounter)
+			}
+			return receipts, effects, err
 		}
 	}
 	if encounter.Status == "active" && encounter.NPCTactic == "withdraw" && !encounter.Budget.Dazed && !npc.Effects().SpeedZero && encounter.Space.Cover == "none" && *encounter.Space.DistanceFeet == 5 {
@@ -372,6 +382,17 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	if target.AttackerBless, err = rollBlessCast(ctx, tx, campaignID, npc.ID, encounter); err != nil {
 		return nil, 0, err
 	}
+	// Bane and Ray of Enfeeblement on the foe change its own roll. Its
+	// fixture Unarmed Strike uses Strength; a stat block attack does when
+	// Strength explains its bonus.
+	strength := true
+	switch {
+	case encounter.Bandit != nil && bandit != nil:
+		strength = srd521.BanditStrengthAttack(*bandit)
+	case encounter.Beast != nil:
+		strength = srd521.BeastStrengthAttack(*encounter.Beast, id)
+	}
+	foeRollEffects(encounter, npc.ID, strength, &target)
 	// A Sap hit gives only the NPC's next attack roll Disadvantage.
 	if sap := encounter.TakeSap(npc.ID); sap != "" {
 		target.Disadvantage = append(target.Disadvantage, sap)
@@ -404,11 +425,14 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 		if err != nil {
 			return nil, 0, ErrActionRefresh
 		}
-		attack, err = srd521.ResolveBeastAttack(*encounter.Beast, srd521.BeastAttack{ActionID: id, ArmorClass: ac, Advantage: advantage, Disadvantage: target.Disadvantage, TargetProne: player.Prone, CriticalOnHit: target.CriticalOnHit, AttackerBless: target.AttackerBless}, dice)
+		attack, err = srd521.ResolveBeastAttack(*encounter.Beast, srd521.BeastAttack{ActionID: id, ArmorClass: ac, Advantage: advantage, Disadvantage: target.Disadvantage, TargetProne: player.Prone, CriticalOnHit: target.CriticalOnHit, AttackerBless: target.AttackerBless, AttackerBane: target.AttackerBane}, dice)
 	default:
 		attack, err = srd521.ResolveFixtureUnarmedAgainst(ac, target, dice)
 	}
 	if err != nil {
+		return nil, 0, err
+	}
+	if err := enfeebleDamage(encounter, npc.ID, attack, dice); err != nil {
 		return nil, 0, err
 	}
 	attack.TargetID = player.ID.String()
@@ -508,5 +532,64 @@ func offerOpportunity(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, enco
 	}
 	encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: encounter.Active().ID, WeaponID: weapon, SpaceRevision: encounter.Space.Revision, Flee: flee}
 	emanation.recordSpeed(encounter)
+	return true, nil
+}
+
+// foeRollEffects adds to an attack roll the creature attacker makes what a
+// spell on it does: Bane's d4, and Ray of Enfeeblement's Disadvantage on a
+// Strength attack or, after a successful save, on its next attack roll.
+func foeRollEffects(encounter *combat.Encounter, attacker uuid.UUID, strength bool, incoming *srd521.IncomingAttack) {
+	incoming.AttackerBane = encounter.BaneOn(attacker)
+	if strength && encounter.Enfeebled(attacker) {
+		incoming.Disadvantage = append(incoming.Disadvantage, srd521.EnfeebledDisadvantage)
+	}
+	if encounter.TakeEnfeebledNext(attacker) {
+		incoming.Disadvantage = append(incoming.Disadvantage, srd521.EnfeebledNextDisadvantage)
+	}
+}
+
+// enfeebleDamage takes Ray of Enfeeblement's d8 from the damage roll of a hit
+// by a creature that failed its save.
+func enfeebleDamage(encounter *combat.Encounter, attacker uuid.UUID, attack *srd521.AttackReceipt, dice srd521.Dice) error {
+	if !encounter.Enfeebled(attacker) {
+		return nil
+	}
+	return srd521.ApplyEnfeeblement(attack, dice)
+}
+
+// offerDamaged opens the player's Reaction to a foe's hit that damaged it, and
+// reports whether it did: Hellish Rebuke against a creature it sees within 60
+// feet, or Berserker Retaliation against one within 5 feet. Nothing is spent
+// until the player answers.
+func offerDamaged(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, player, attacker *combat.EncounterActor, attack *srd521.AttackReceipt, taken, next int) (bool, error) {
+	if taken <= 0 || encounter.Status != "active" || encounter.Reaction == nil || !encounter.Reaction.Available || encounter.Reaction.Pending != nil || player.IsIncapacitated() || encounter.Space == nil {
+		return false, nil
+	}
+	pc := domain.PlayerCharacter{ID: player.ID}
+	if err := tx.QueryRow(ctx, `SELECT name,stats,level,hp,max_hp,experience,current_location_id FROM player_characters WHERE id=$1 AND campaign_id=$2`, player.ID, campaignID).Scan(&pc.Name, &pc.Stats, &pc.Level, &pc.HP, &pc.MaxHP, &pc.Experience, &pc.CurrentLocationID); err != nil {
+		return false, err
+	}
+	if pc.HP <= 0 {
+		return false, nil
+	}
+	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	if err != nil {
+		return false, nil
+	}
+	trigger := &combat.DamagedTrigger{Attack: attack, Index: next, Taken: taken}
+	if slot, _ := game.RebukeSlot(pc.Stats, sheet, 0); slot > 0 {
+		reason, err := game.RebukeTargetReason(ctx, tx, campaignID, pc, encounter, attacker.ID, true)
+		if err != nil {
+			return false, err
+		}
+		trigger.Rebuke = reason == ""
+	}
+	if trigger.Retaliate, err = game.RetaliationReady(ctx, tx, campaignID, sheet, pc.ID, encounter, attacker.ID); err != nil {
+		return false, err
+	}
+	if !trigger.Rebuke && !trigger.Retaliate {
+		return false, nil
+	}
+	encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: attacker.ID, SpaceRevision: encounter.Space.Revision, Damaged: trigger}
 	return true, nil
 }

@@ -496,6 +496,36 @@ only. Blight, Sleep and the attack cantrips target creatures only. A
 creature's movement into an area is a ruling change, not a step: Edda has no
 coordinates. An attack on an unseen creature is not offered.
 
+## Light and sight
+
+Part of #2154 and #2151. The caster's trusted `srd521_scene_light` ruling
+(`profile` `scene-light-v1`, `location_id`, `light`: creature ID to `bright`,
+`dim` or `dark`) states the light at each creature's space. The engine reads it
+each time it settles the encounter and keeps it as `Encounter.Light`, with:
+
+- the player's carried [Light](spell-actions.md#light-on-a-carried-object-264), which raises the light at the
+  player's space to Bright and at a foe's space within its reach;
+- the player's Darkvision (its sheet senses, the Darkvision spell or
+  `srd521_senses`) and Devil's Sight (#1505);
+- each foe's stat block Darkvision (the Wolf's and the Brown Bear's).
+
+Between the player and another creature the shared sight rule then treats
+Darkness as Heavily Obscured and Dim Light as Lightly Obscured. Darkvision in
+range sees Darkness as Dim Light and Dim Light as Bright. Devil's Sight sees
+normally in both within 120 feet. A Darkness spell's zone is Heavily Obscured
+magical Darkness: Darkvision can't see into it, and Devil's Sight can. A
+creature that can't be seen gets the same treatment as one in fog: attacks
+against it have Disadvantage, its attacks have Advantage, spells that need sight don't offer it, and
+Hellish Rebuke and Uncanny Dodge can't answer its hits. Casting Darkness with
+the caster ruled inside dispels a Continual Flame on an object it carries.
+
+An encounter without the ruling reads no light, so stored encounters play as
+before. Between two NPCs Edda keeps no sight ruling, so light doesn't change
+their attacks. **Not played:** Dancing Lights (#1281), whose lights move
+between points Edda has no coordinates for; Sunburst dispelling Darkness
+(#1413), which needs an overlap ruling between two areas; Blindsight and
+Truesight in the dark.
+
 ## Ranger spells
 
 `stats.srd521.casting.spell_cohort` with `profile` `ranger-spell-cohort-isolated-v1`
@@ -556,6 +586,11 @@ casts with a Pact Magic slot. Source: SRD 5.2.1 PDF pp. 140 and 149, adapted.
 | Spell | Resolves as |
 |---|---|
 | Hex (#1608, #1609, #1610) | A Bonus Action, Verbal, Somatic and the petrified eye of a newt (a focus covers it), one creature you can see within 90 feet, concentration up to 1 hour (4 hours with a level 2 slot, 8 hours with level 3 or 4, 24 hours with level 5 or more; a higher slot adds no dice). The cast names an ability (`hex:strength` and the other five). Every attack roll of yours that hits it adds 1d6 Necrotic, two dice on a Critical Hit, as its own damage instance, for weapon hits, Unarmed Strikes and spell attacks (each Eldritch Blast beam adds its own); Hunter's Mark does the same with Force and the two don't share a creature's mark. The creature has Disadvantage on ability checks with the chosen ability: the one check Edda rolls for a creature is its Strength (Athletics) check to break free of Ensnaring Strike, and a Hex that chose Strength gives it Disadvantage. When the cursed creature is at 0 Hit Points, `hex:move` is a Bonus Action that curses a new creature, with no slot, the same cast, ability and duration, and only on a later turn than the one the creature dropped on: the damage that killed it records its campaign second, and a move needs a later one. A creature that dropped without a record (killed by something Edda does not play) moves at once. |
+| Bane (#1581) | An Action, Concentration up to 1 minute: up to three creatures you see within 30 feet, one more for each slot level above 1, make a Charisma save (their ruled `charisma_save_modifier` in `srd521_spell_defense`; a creature without one is not offered). See [turn effects](turn-effects.md). Encounter only. |
+| Ray of Enfeeblement (#1631, #1632) | An Action, Concentration up to 1 minute: a creature you see within 60 feet makes a Constitution save; it is not a spell attack. See [turn effects](turn-effects.md). Encounter only. |
+| Hideous Laughter (#1611, #1612) | An Action, Concentration up to 1 minute: a creature you see within 30 feet, one more for each slot level above 1, makes a Wisdom save or has the Prone and Incapacitated conditions through a source-bound instance. See [turn effects](turn-effects.md). Encounter only. |
+| Hellish Rebuke (#1607) | A Reaction, cast only from the window a foe's damaging hit opens. See [reactions to a damaging hit](damage-reactions.md). |
+| Darkness (#1282) | An Action, Concentration up to 10 minutes: magical Darkness in a ruled 15-foot-radius Sphere at a point within 60 feet, held as a zone. See [light and sight](#light-and-sight). Making it from an object is not offered. |
 | Mind Spike (#1624) | An Action, Somatic only (no Verbal component), one creature you can see within 120 feet, concentration up to 1 hour. A Wisdom saving throw (its ruled `wisdom_save_modifier`): 3d8 Psychic, half on a success, +1d8 for each slot level above 2. The receipt tells a failed save that you always know its location while you concentrate and the two of you share a plane. **Not played (#1625):** no creature hides from you or turns Invisible against you in Edda, so that knowledge is stated, not enforced. |
 
 ## Clients and tests

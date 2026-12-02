@@ -1001,8 +1001,9 @@ export interface Encounter {
  delayed?: DelayedDamage[];
  /** Why the player's last Rage ended. */
  rage_ended?: string;
- // A pending reaction is an opportunity attack, or with deflect or cutting_words an NPC hit waiting for Deflect Attacks or Cutting Words.
- reaction?: { available: boolean; pending?: { id: string; target_id: string; weapon_id: string; space_revision: string; deflect?: { index: number; feature?: string; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; cutting_words?: { index: number; armor_class: number; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } } } };
+ // A pending reaction is an opportunity attack, or with deflect or cutting_words an NPC hit waiting for Deflect Attacks or Cutting Words,
+ // or with damaged an NPC hit already taken that Hellish Rebuke or Retaliation can answer.
+ reaction?: { available: boolean; pending?: { id: string; target_id: string; weapon_id: string; space_revision: string; damaged?: { index: number; taken: number; hellish_rebuke?: boolean; retaliation?: boolean; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; deflect?: { index: number; feature?: string; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; cutting_words?: { index: number; armor_class: number; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } } } };
  npc_tactic?: string;
  space?: { distance_feet: number | null; line_of_sight: boolean | null; cover: string; revision: string };
  id: string;

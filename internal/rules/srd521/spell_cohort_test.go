@@ -81,11 +81,11 @@ func TestSpellCohortNumbers(t *testing.T) {
 		}
 	}
 	// A level 5 failure deals 2d8; a success deals nothing.
-	failed, err := ResolveSacredFlame(5, 14, 0, "", cohortFace(8))
+	failed, err := ResolveSacredFlame(5, 14, 0, "", "", cohortFace(8))
 	if err != nil || failed.Damage != 16 || len(failed.Dice) != 2 {
 		t.Fatalf("failed save: %+v %v", failed, err)
 	}
-	if passed, err := ResolveSacredFlame(5, 8, 0, "", cohortFace(8)); err != nil || !passed.Success || passed.Damage != 0 {
+	if passed, err := ResolveSacredFlame(5, 8, 0, "", "", cohortFace(8)); err != nil || !passed.Success || passed.Damage != 0 {
 		t.Fatalf("passed save: %+v %v", passed, err)
 	}
 	if rolls, total, err := MassHealingWordRoll(4, 3, cohortFace(4)); err != nil || len(rolls) != 3 || total != 15 {

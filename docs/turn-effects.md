@@ -31,6 +31,10 @@ which its span runs out.
 | Cunning Strike: Poison and Knock Out (#1112, #1120) | target's turn end | A Constitution save against the Rogue's DC (the foe's stat block modifier is kept in the record); a success ends the effect and its Poisoned or Unconscious instance, a failure keeps it. 1 minute. Knock Out also ends when the target takes any damage. |
 | Cunning Strike: Daze (#1119) | target's next turn start | Sets `Budget.Dazed` and the record goes. See below. |
 | Shining Smite (#928) | none | Attack rolls against the target have Advantage and it can't benefit from Invisible. Concentration. |
+| Bane (#1581) | none | The target subtracts 1d4 from each attack roll and saving throw it makes (`bane` on the attack receipt). Ability checks are not affected. Concentration. |
+| Ray of Enfeeblement, failed save (#1632) | target's turn end | A Constitution save; a success ends it. Meanwhile its Strength attack rolls and Strength saves have Disadvantage, and each damage roll of its hits loses 1d8 (`enfeebled` on the receipt). Concentration. |
+| Ray of Enfeeblement, successful save (#1631) | none | Disadvantage on its next attack roll; the record runs out as the caster's next turn starts. |
+| Hideous Laughter (#1611, #1612) | target's turn end | A Wisdom save; a success ends it with its Incapacitated instance and the Prone the spell gave. Damage marks the record (`damaged`), and the save it owes, with Advantage, resolves when the engine next settles the encounter, within the same confirmation. The target doesn't stand up while it lasts. Concentration. |
 
 ## Command on an NPC turn
 
@@ -66,6 +70,14 @@ its next turn, and can do only one of a move, an action or a Bonus Action:
   where it stands and makes no move, including the Withdraw tactic's step.
 - **Out of reach** it moves toward the player with its Speed and takes no
   action that turn.
+
+**Strength attacks.** A foe's attack is Strength-based when Strength explains
+its bonus: the fixture's Unarmed Strike, the Wolf's Bite and the Brown Bear's
+attacks are; the Bandit's Scimitar and Light Crossbow are not. Bane and Ray of
+Enfeeblement change the saves Edda rolls through the shared spell, zone and
+turn-effect saver and Sacred Flame; class feature saves (Stunning Strike,
+Cunning Strike) don't read them yet. A spell that ends on a success ends on
+that creature only, as Hold Person and Phantasmal Killer do.
 
 **Limit.** A dazed Bandit out of reach of the player, even one with its Light
 Crossbow in range, moves instead of shooting. Obscure's Blinded ends as the

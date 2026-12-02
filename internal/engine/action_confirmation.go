@@ -243,7 +243,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, ErrActionRefresh
 		}
 	}
-	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != srd521.EndConcentration && request.Intent.Kind != srd521.TempHPChoice && request.Intent.Kind != srd521.FailedSaveChoice && !srd521.IsCounterspell(request.Intent.Kind) {
+	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterHellishRebuke && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != srd521.EndConcentration && request.Intent.Kind != srd521.TempHPChoice && request.Intent.Kind != srd521.FailedSaveChoice && !srd521.IsCounterspell(request.Intent.Kind) {
 		var spendErr error
 		if request.Intent.Kind == srd521.SpellCast {
 			spendErr = prepared.SpendCast(encounter, pc.ID, request.Intent)
@@ -846,9 +846,22 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if target == nil {
 			return nil, ErrActionRefresh
 		}
+		// damaged is the hit Berserker Retaliation answers, if it is one.
+		var damaged *combat.DamagedTrigger
 		if request.Intent.Kind == combat.EncounterReact {
 			if encounter.Reaction.Pending.TargetID != request.TargetID {
 				return nil, ErrActionRefresh
+			}
+			damaged = encounter.Reaction.Pending.Damaged
+			if damaged != nil {
+				weapons, err := game.RetaliationWeapons(ctx, tx, campaignID, pc.ID)
+				if err != nil {
+					return nil, err
+				}
+				id, err := uuid.Parse(request.Intent.EntryID)
+				if err != nil || !slices.Contains(weapons, id) {
+					return nil, ErrActionRefresh
+				}
 			}
 			if err := encounter.SpendReaction(); err != nil {
 				return nil, ErrActionRefresh
@@ -865,7 +878,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if kind := game.SpendKind(request.Intent); kind == combat.EncounterLightAttack || kind == combat.EncounterNickAttack {
 			narrative = text
 		}
-		if request.Intent.Kind == combat.EncounterReact {
+		if request.Intent.Kind == combat.EncounterReact && damaged != nil {
+			// The creature's action resumes after the attack.
+			narrative = "Retaliation. " + text + " One reaction spent; it recovers at the start of your next turn."
+			attack.SourceIDs = append(attack.SourceIDs, srd521.RetaliationSource)
+			resume = &npcResume{index: damaged.Index}
+			encounter.Reaction.Pending = nil
+		} else if request.Intent.Kind == combat.EncounterReact {
 			narrative = "Opportunity attack. " + text + " One reaction spent; it recovers at the start of your next turn."
 			if err := emanation.finishWithdrawal(ctx, encounter); err != nil {
 				return nil, err
@@ -887,6 +906,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = strike, "srd_encounter", "Unarmed Strike"
 		narrative = strike.Effect
+	} else if request.Intent.Kind == combat.EncounterHellishRebuke {
+		rebuke, text, next, err := confirmHellishRebuke(ctx, tx, campaignID, pc, sheet, encounter, request, prepared.Clock, dice)
+		if err != nil {
+			return nil, err
+		}
+		resume = &npcResume{index: next}
+		receipt, tool, label, narrative = rebuke, "srd_encounter", "Hellish Rebuke", text
 	} else if request.Intent.Kind == combat.EncounterUncannyDodge {
 		if encounter == nil || !encounter.UncannyDodgePending() {
 			return nil, ErrActionRefresh
@@ -958,7 +984,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	} else if request.Intent.Kind == combat.EncounterDecline {
 		tool = "srd_encounter"
 		label = "Decline reaction"
-		if encounter.CuttingWordsPending() {
+		if encounter.DamagedPending() {
+			resume = &npcResume{index: encounter.Reaction.Pending.Damaged.Index}
+			encounter.Reaction.Pending = nil
+			narrative = "Reaction to the damage declined. No reaction spent; the creature's turn resumes."
+		} else if encounter.CuttingWordsPending() {
 			pendingHit := encounter.Reaction.Pending.CuttingWords
 			resume = &npcResume{attack: pendingHit.Attack, index: pendingHit.Index}
 			encounter.Reaction.Pending = nil
@@ -1471,7 +1501,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if prepared.Sight != nil {
 		payload["sight"] = prepared.Sight
 	}
-	if request.Intent.Kind == combat.EncounterReact || request.Intent.Kind == combat.EncounterDeflect || request.Intent.Kind == combat.EncounterUncannyDodge || request.Intent.Kind == combat.EncounterCuttingWords {
+	if request.Intent.Kind == combat.EncounterReact || request.Intent.Kind == combat.EncounterDeflect || request.Intent.Kind == combat.EncounterUncannyDodge || request.Intent.Kind == combat.EncounterCuttingWords || request.Intent.Kind == combat.EncounterHellishRebuke {
 		payload["reaction_cost"] = 1
 	}
 	if request.Intent.Kind == combat.EncounterDecline {
@@ -1621,7 +1651,17 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if raging && encounter.PlayerRage() == nil && encounter.RageEnded != "" {
 			narrative += " Your Rage ended: " + encounter.RageEnded + "."
 		}
-		if encounter.DeflectPending() {
+		if encounter.DamagedPending() {
+			d := encounter.Reaction.Pending.Damaged
+			var answers []string
+			if d.Rebuke {
+				answers = append(answers, "Hellish Rebuke")
+			}
+			if d.Retaliate {
+				answers = append(answers, "Retaliation")
+			}
+			narrative += fmt.Sprintf(" You took %d %s damage from %s. Answer it with %s, or decline; no reaction has been spent.", d.Taken, d.Attack.DamageType, encounter.Active().Name, strings.Join(answers, " or "))
+		} else if encounter.DeflectPending() {
 			a := encounter.Reaction.Pending.Deflect.Attack
 			feature := "Deflect Attacks"
 			if encounter.UncannyDodgePending() {

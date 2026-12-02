@@ -179,7 +179,7 @@ var LocateObjectKinds = strings.Fields("book coin document jewelry key ring tool
 
 // CohortSpellByID returns a cohort spell's contract.
 func CohortSpellByID(id string) (CohortSpell, bool) {
-	for _, s := range slices.Concat(cohortSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells, paladinWave3Spells, warlockCohortSpells, warlockAreaSpells) {
+	for _, s := range slices.Concat(cohortSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells, paladinWave3Spells, warlockCohortSpells, warlockAreaSpells, warlockReactionSpells) {
 		if s.ID == id {
 			return s, true
 		}
@@ -581,14 +581,16 @@ func MassHealingWordRoll(slot, modifier int, dice Dice) ([]int, int, error) {
 type SacredFlameResult struct {
 	SaveDie   int
 	SaveBless *BlessRoll
-	Success   bool
-	Dice      []int
-	Damage    int
+	// SaveBane is the d4 a Bane on the creature took off its save.
+	SaveBane *BlessRoll
+	Success  bool
+	Dice     []int
+	Damage   int
 }
 
 // ResolveSacredFlame rolls the save against dc, then one d8 per cantrip tier
 // on a failure.
-func ResolveSacredFlame(level, dc, saveModifier int, bless string, dice Dice) (*SacredFlameResult, error) {
+func ResolveSacredFlame(level, dc, saveModifier int, bless, bane string, dice Dice) (*SacredFlameResult, error) {
 	rolls, _, err := RollCohortDice(1, 20, dice)
 	if err != nil {
 		return nil, err
@@ -597,7 +599,10 @@ func ResolveSacredFlame(level, dc, saveModifier int, bless string, dice Dice) (*
 	if r.SaveBless, err = rollBless(bless, dice); err != nil {
 		return nil, err
 	}
-	if r.Success = r.SaveDie+saveModifier+r.SaveBless.Bonus() >= dc; r.Success {
+	if r.SaveBane, err = rollBane(bane, dice); err != nil {
+		return nil, err
+	}
+	if r.Success = r.SaveDie+saveModifier+r.SaveBless.Bonus()-r.SaveBane.Bonus() >= dc; r.Success {
 		return r, nil
 	}
 	r.Dice, r.Damage, err = RollCohortDice(CantripTier(level), 8, dice)

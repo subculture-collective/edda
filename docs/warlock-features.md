@@ -81,8 +81,9 @@ entries is refused. See [the spell cohort](spell-cohort.md#darts-and-rays).
 
 ## Warlock spells
 
-Hex (#1608, #1609, #1610) and Mind Spike (#1624) are cohort spells on the
-Warlock list. See [the spell cohort](spell-cohort.md#warlock-spells).
+Hex (#1608, #1609, #1610), Mind Spike (#1624), Bane (#1581), Ray of
+Enfeeblement (#1631, #1632), Hideous Laughter (#1611, #1612), Hellish Rebuke
+(#1607) and Darkness are cohort spells on the Warlock list. See [the spell cohort](spell-cohort.md#warlock-spells).
 
 ## Eldritch Invocations
 
@@ -130,7 +131,9 @@ The table's count is 1 at level 1, then 3, 5, 6, 7, 8, 9 and 10 at levels 2, 5,
   Warlock's own turn in an encounter. `+lifedrinker-heal` also spends one Hit
   Die: the Warlock regains its roll plus Constitution modifier, at least 1. With
   no Hit Die left nothing is spent and nothing heals.
-- **Devil's Sight** (#1505) is not played: Edda has no Dim Light or Darkness.
+- **Devil's Sight** (#1505): in an encounter with a light ruling, the
+  Warlock sees normally in Dim Light and Darkness, magical Darkness included,
+  within 120 feet. See [light and sight](spell-cohort.md#light-and-sight).
 - **Pact of the Tome** (#1538): `pact-of-the-tome:<c1>,<c2>,<c3>+<r1>,<r2>`
   names the Book of Shadows: three distinct cantrips of any class list (the
   27 in `testdata/tome_spells.json`) and two distinct level 1 Ritual spells

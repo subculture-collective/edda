@@ -39,6 +39,10 @@ func (r *emanationRun) turnEffects(ctx context.Context, encounter *combat.Encoun
 			if err := r.ensnaringBurn(ctx, encounter, t); err != nil {
 				return err
 			}
+		case combat.TurnEffectEnfeebled, combat.TurnEffectLaughter:
+			if err := r.foeRollRepeat(ctx, encounter, t, false); err != nil {
+				return err
+			}
 		case combat.TurnEffectPoison, combat.TurnEffectKnockOut:
 			if err := r.cunningRepeat(ctx, encounter, t); err != nil {
 				return err
@@ -432,6 +436,8 @@ func ensnaredEscape(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encoun
 		if err != nil {
 			return false, err
 		}
+		// It is an ability check, which Bane doesn't reach.
+		saver.Save.Bane = ""
 		// A Hex that chose Strength gives the foe's Strength check Disadvantage.
 		hexNote := ""
 		if hexed, err := hexedAbility(ctx, tx, campaignID, encounter, foe.ID, "strength"); err != nil {

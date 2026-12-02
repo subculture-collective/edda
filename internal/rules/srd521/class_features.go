@@ -484,6 +484,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	// Every fixture level is 3 or more, so a chosen Berserker has Frenzy.
 	if f.Subclass == Berserker {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureFrenzy, "Frenzy (Path of the Berserker)", frenzySource, true})
+		if level >= RetaliationLevel {
+			sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureRetaliation, "Retaliation (Path of the Berserker; Reaction: one melee attack against a creature within 5 feet that damages you)", RetaliationSource, true})
+		}
 	}
 	if f.Subclass == CollegeOfLore {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureCuttingWords, "Cutting Words (Reaction; College of Lore)", cuttingWordsSource, true})

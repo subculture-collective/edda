@@ -67,6 +67,8 @@ func saverFor(ctx context.Context, tx pgx.Tx, campaignID, caster uuid.UUID, loca
 			s.Save.Modifier = facts.Defense.Wisdom
 		case ability == "strength" && facts.Defense != nil && facts.Defense.Strength != nil:
 			s.Save.Modifier = *facts.Defense.Strength
+		case ability == "charisma" && facts.Defense != nil && facts.Defense.Charisma != nil:
+			s.Save.Modifier = *facts.Defense.Charisma
 		default:
 			return nil, ErrActionRefresh
 		}
@@ -76,6 +78,10 @@ func saverFor(ctx context.Context, tx pgx.Tx, campaignID, caster uuid.UUID, loca
 			// spell, a zone or a turn effect is built here.
 			s.Save.AutoFail = actor.Conditions.AutoFailsSave(ability)
 			s.Save.Disadvantage = actor.TakeStaggered()
+			// Bane takes its d4 off the save; Ray of Enfeeblement gives a
+			// Strength save Disadvantage.
+			s.Save.Bane = encounter.BaneOn(id)
+			s.Save.Disadvantage = s.Save.Disadvantage || (ability == "strength" && encounter.Enfeebled(id))
 		}
 		return s, nil
 	}
@@ -287,6 +293,8 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 		return confirmSpellAttacks(ctx, tx, campaignID, pc, sheet, plan, targets, encounter, request, r, dice)
 	case spell.ID == srd521.ChainLightningSpell:
 		return confirmChainLightning(ctx, tx, campaignID, pc, targets, encounter, request, r, dc, dice)
+	case srd521.IsFoeRollSpell(spell.ID):
+		return confirmFoeRoll(ctx, tx, campaignID, pc, spell, targets, encounter, request, r, dc, dice)
 	case spell.ID == srd521.PhantasmalKillerSpell:
 		return confirmPhantasmal(ctx, tx, campaignID, pc, first, encounter, request, r, dc, dice)
 	case spell.ID == srd521.CommandSpell:
@@ -759,6 +767,16 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Alarm", Outcome: fmt.Sprintf("guards the ruled area, no larger than a 20-foot Cube (%d feet), for 8 hours; whenever a creature touches or enters it, %s. Designated not to set it off: %s", *ruled.Ruling.Size, alert, ruled.Names())})
 	case srd521.SpikeGrowthSpell:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Spike Growth", Outcome: fmt.Sprintf("the ruled %d-foot-radius Sphere of ground becomes Difficult Terrain for up to 10 minutes, camouflaged to look natural; ruled in it: %s", *ruled.Ruling.Size, ruled.Names())})
+	case srd521.DarknessSpell:
+		outcome := fmt.Sprintf("magical Darkness fills the ruled %d-foot-radius Sphere for up to 10 minutes: Darkvision can't see through it and nonmagical light can't illuminate it; ruled in it: %s", *ruled.Ruling.Size, ruled.Names())
+		dispelled, err := darknessDispels(ctx, tx, campaignID, pc, ruled)
+		if err != nil {
+			return err
+		}
+		if dispelled != "" {
+			outcome += "; " + dispelled
+		}
+		r.Results = append(r.Results, srd521.CohortResult{Target: "Darkness", Outcome: outcome})
 	case srd521.FogCloudSpell:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Fog Cloud", Outcome: fmt.Sprintf("a Heavily Obscured %d-foot-radius Sphere of fog fills the ruled area for up to 1 hour or until a strong wind disperses it; ruled in it: %s", *ruled.Ruling.Size, ruled.Names())})
 	case srd521.StinkingCloudSpell:
@@ -1062,4 +1080,23 @@ func confirmAnimalFriendship(ctx context.Context, tx pgx.Tx, campaignID uuid.UUI
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
 	}
 	return nil
+}
+
+// darknessDispels ends the light Darkness overlaps that a spell of level 2 or
+// lower made: a Continual Flame on an object the caster carries, when the
+// caster is ruled inside the area. (A cohort caster holds no Light cantrip.)
+// It returns what ended, or "".
+func darknessDispels(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, ruled *game.CohortArea) (string, error) {
+	inside := slices.ContainsFunc(ruled.Creatures, func(t game.CohortTarget) bool { return t.ID == pc.ID })
+	if !inside {
+		return "", nil
+	}
+	tag, err := tx.Exec(ctx, `UPDATE items SET properties=properties-'`+srd521.ContinualFlameKey+`',updated_at=clock_timestamp() WHERE campaign_id=$1 AND player_character_id=$2 AND properties ? '`+srd521.ContinualFlameKey+`'`, campaignID, pc.ID)
+	if err != nil {
+		return "", err
+	}
+	if tag.RowsAffected() > 0 {
+		return "the Continual Flame you carry is dispelled", nil
+	}
+	return "", nil
 }

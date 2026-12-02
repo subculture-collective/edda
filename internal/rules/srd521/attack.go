@@ -86,6 +86,12 @@ type AttackReceipt struct {
 	// Bless is the attacker's Bless d4, included in Total. It does not change
 	// the natural 1 and natural 20 rules.
 	Bless *BlessRoll `json:"bless,omitempty"`
+	// Bane is the d4 a Bane on the attacker subtracts from Total, under the
+	// same rules.
+	Bane *BlessRoll `json:"bane,omitempty"`
+	// Enfeebled is the d8 Ray of Enfeeblement subtracted from the damage roll;
+	// Damage is what remains.
+	Enfeebled *DamagePenalty `json:"enfeebled,omitempty"`
 	// Resistance names the target's halving of this damage; Damage is what
 	// the target takes after it.
 	Resistance *ResistanceReceipt `json:"resistance,omitempty"`
@@ -113,6 +119,8 @@ type IncomingAttack struct {
 	CriticalOnHit string
 	// AttackerBless names the live Bless cast on the attacking creature.
 	AttackerBless string
+	// AttackerBane names the live Bane cast on the attacking creature.
+	AttackerBane string
 	// MagicWeapon is a live Magic Weapon's bonus on the attacking weapon.
 	MagicWeapon int
 	// SpellAbility is the ability a live Shillelagh has the attack and damage
@@ -220,11 +228,18 @@ func resolveAttackRollN(version, weapon string, modifier Value, damageModifier, 
 	if r.Bless = bless; bless != nil {
 		r.SourceIDs = append(r.SourceIDs, blessSource)
 	}
+	bane, err := rollBane(target.AttackerBane, dice)
+	if err != nil {
+		return nil, err
+	}
+	if r.Bane = bane; bane != nil {
+		r.SourceIDs = append(r.SourceIDs, BaneSource)
+	}
 	if target.Sundering != 0 {
 		r.Modifier = derived(append(append([]Term(nil), r.Modifier.Derivation...), term("Sundering Blow", target.Sundering, "barbarian/improved-brutal-strike"))...)
 		r.SourceIDs = append(r.SourceIDs, improvedBrutalStrikeSource)
 	}
-	r.Total = r.Die + r.Modifier.Value + r.Bless.Bonus()
+	r.Total = r.Die + r.Modifier.Value + r.Bless.Bonus() - r.Bane.Bonus()
 	if r.Die == 1 || (r.Die != 20 && r.Total < armorClass) {
 		return r, nil
 	}
@@ -268,6 +283,9 @@ func targetSources(r *AttackReceipt, monster string) []string {
 	if r.Bless != nil {
 		sources = append(sources, blessSource)
 	}
+	if r.Bane != nil {
+		sources = append(sources, BaneSource)
+	}
 	if slices.Contains(r.SourceIDs, improvedBrutalStrikeSource) {
 		sources = append(sources, improvedBrutalStrikeSource)
 	}
@@ -278,10 +296,16 @@ func targetSources(r *AttackReceipt, monster string) []string {
 // an ordinary single roll without Bless.
 func (r *AttackReceipt) RollNote() string {
 	note := r.d20Note()
-	if r.Bless == nil {
-		return note
+	if r.Bless != nil {
+		note = strings.TrimSpace(fmt.Sprintf("%s Bless added %d (1d4).", note, r.Bless.Die))
 	}
-	return strings.TrimSpace(fmt.Sprintf("%s Bless added %d (1d4).", note, r.Bless.Die))
+	if r.Bane != nil {
+		note = strings.TrimSpace(fmt.Sprintf("%s Bane subtracted %d (1d4).", note, r.Bane.Die))
+	}
+	if e := r.Enfeebled; e != nil {
+		note = strings.TrimSpace(fmt.Sprintf("%s Ray of Enfeeblement subtracted %d (1d8) from the damage: %d to %d.", note, e.Die, e.Before, e.After))
+	}
+	return note
 }
 
 func (r *AttackReceipt) d20Note() string {

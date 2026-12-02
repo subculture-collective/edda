@@ -278,6 +278,9 @@ type ZoneRule struct {
 	// Triggers lists the moments a creature inside saves; none for a zone
 	// that only obscures.
 	Triggers []string
+	// MagicalDarkness marks Darkness: Darkvision can't see through it, and
+	// Devil's Sight can.
+	MagicalDarkness bool
 }
 
 var zoneRules = map[string]ZoneRule{
@@ -374,8 +377,10 @@ func CoverSaveBonus(ability, cover string) int {
 // AreaSave is one creature's saving throw facts. AutoFail and AutoSucceed come
 // from its conditions or its trusted traits and roll nothing.
 type AreaSave struct {
-	DC, Modifier          int
-	Bless                 string
+	DC, Modifier int
+	Bless        string
+	// Bane names a live Bane on the saving creature: its d4 is subtracted.
+	Bane                  string
 	AutoFail, AutoSucceed bool
 	// Advantage rolls the d20 twice and keeps the higher; Disadvantage keeps
 	// the lower. Both cancel.
@@ -399,11 +404,15 @@ func (s AreaSave) Resolve(dice Dice) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	bane, err := rollBane(s.Bane, dice)
+	if err != nil {
+		return false, err
+	}
 	pick := slices.Max(rolls)
 	if s.Disadvantage && !s.Advantage {
 		pick = slices.Min(rolls)
 	}
-	return pick+s.Modifier+bless.Bonus() >= s.DC, nil
+	return pick+s.Modifier+bless.Bonus()-bane.Bonus() >= s.DC, nil
 }
 
 // AttackSpell is one spell attack's damage: a cantrip rolls one die for each

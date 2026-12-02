@@ -91,7 +91,7 @@ func (e *Encounter) SuperiorOf(actor uuid.UUID) *srd521.SuperiorDefense {
 func (e *Encounter) PlayerSeesFoe() bool {
 	player, npc := e.player(), e.npc()
 	seen, known := e.Sees(player.ID.String(), npc.ID.String())
-	return known && seen && srd521.CanSee(e.combatant(*player), e.combatant(*npc))
+	return known && seen && srd521.CanSee(e.combatant(*player), e.seenBy(*npc, *player))
 }
 
 // FoeDistance is the declared distance to the NPC in feet, or -1 when unknown.

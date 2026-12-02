@@ -78,6 +78,14 @@ func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *
 		if label := encounter.AllyDodge(target, attacker); label != "" {
 			incoming.Disadvantage = append(incoming.Disadvantage, label)
 		}
+		strength := facts.Summon == nil
+		switch {
+		case facts.Bandit != nil:
+			strength = srd521.BanditStrengthAttack(*facts.Bandit)
+		case facts.Beast != nil:
+			strength = srd521.BeastStrengthAttack(*facts.Beast, id)
+		}
+		foeRollEffects(encounter, attacker, strength, &incoming)
 		var attack *srd521.AttackReceipt
 		switch {
 		case facts.Bandit != nil:
@@ -88,11 +96,14 @@ func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *
 		case facts.Summon != nil:
 			attack, err = srd521.ResolveSummonAttack(*facts.Summon, ac, incoming, dice)
 		case facts.Beast != nil:
-			attack, err = srd521.ResolveBeastAttack(*facts.Beast, srd521.BeastAttack{ActionID: id, ArmorClass: ac, Advantage: incoming.Advantage, Disadvantage: incoming.Disadvantage, TargetProne: t.Prone, CriticalOnHit: incoming.CriticalOnHit, Sundering: incoming.Sundering}, dice)
+			attack, err = srd521.ResolveBeastAttack(*facts.Beast, srd521.BeastAttack{ActionID: id, ArmorClass: ac, Advantage: incoming.Advantage, Disadvantage: incoming.Disadvantage, TargetProne: t.Prone, CriticalOnHit: incoming.CriticalOnHit, AttackerBane: incoming.AttackerBane, Sundering: incoming.Sundering}, dice)
 		default:
 			attack, err = srd521.ResolveFixtureUnarmedAgainst(ac, incoming, dice)
 		}
 		if err != nil {
+			return nil, err
+		}
+		if err := enfeebleDamage(encounter, attacker, attack, dice); err != nil {
 			return nil, err
 		}
 		attack.SourceIDs = append(attack.SourceIDs, conditions.SourceIDs...)

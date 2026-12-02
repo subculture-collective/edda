@@ -190,6 +190,12 @@ hit that turn and a hit on another creature's turn add nothing. The encounter
 budget records `frenzy_dealt`; the attack receipt records the dice under
 `frenzy`.
 
+## Retaliation (#464)
+
+From level 10, so on the level 18 fixture, a Berserker answers a foe's hit
+that damaged it from within 5 feet with one melee weapon attack, as its
+Reaction. See [reactions to a damaging hit](damage-reactions.md).
+
 ## Indomitable Might (#459)
 
 At level 18, when a Strength check or Strength saving throw totals less than

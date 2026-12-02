@@ -1,0 +1,77 @@
+package engine
+
+import (
+	"context"
+
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
+)
+
+// sceneLight builds the encounter's light from the caster's trusted scene
+// ruling: the ruled light at each creature's space, raised by a Light the
+// player carries, the player's Darkvision and Devil's Sight, and each foe's
+// stat block Darkvision. Without a ruling the encounter reads no light.
+func (r *emanationRun) sceneLight(ctx context.Context, encounter *combat.Encounter, caster *areaCaster, now int) (*combat.SceneLight, error) {
+	levels, ok := game.ReadSceneLight(caster.Stats, caster.Location)
+	if !ok {
+		return nil, nil
+	}
+	light := &combat.SceneLight{Levels: map[uuid.UUID]string{}, Darkvision: map[uuid.UUID]int{}}
+	for _, a := range encounter.Actors {
+		if level, ok := levels[a.ID]; ok {
+			light.Levels[a.ID] = level
+		}
+	}
+	emitter, err := game.ReadLightEmitter(ctx, r.tx, r.campaignID, domain.PlayerCharacter{ID: caster.ID, Stats: caster.Stats}, now, false)
+	if err != nil {
+		return nil, err
+	}
+	for id, level := range light.Levels {
+		distance := encounter.DistanceTo(id)
+		if id == caster.ID {
+			distance = 0
+		}
+		if emitter == nil || distance < 0 {
+			continue
+		}
+		if lit, raised := (combat.Space{DistanceFeet: &distance, Light: level}).Illuminated(emitter.BrightFeet, emitter.DimFeet); raised {
+			light.Levels[id] = lit.Light
+		}
+	}
+	if sheet, err := srd521.Project(caster.Stats, caster.Level, caster.HP, caster.MaxHP, caster.XP); err == nil {
+		if err := game.ApplyRangerSpellEffects(ctx, r.tx, r.campaignID, caster.ID, now, sheet); err != nil {
+			return nil, err
+		}
+		for _, s := range sheet.Senses {
+			if s.ID == "darkvision" {
+				light.Darkvision[caster.ID] = max(light.Darkvision[caster.ID], s.Feet)
+			}
+		}
+		if srd521.HasFeature(sheet, srd521.FeatureDevilsSight) {
+			light.DevilsSight = append(light.DevilsSight, caster.ID)
+		}
+	}
+	if senses := game.ReadSenses(caster.Stats); senses != nil {
+		light.Darkvision[caster.ID] = max(light.Darkvision[caster.ID], senses.DarkvisionFeet)
+	}
+	for _, a := range encounter.Actors {
+		if a.Player {
+			continue
+		}
+		var monster srd521.Monster
+		bandit, beast := encounter.FoeProfile(a.ID)
+		switch {
+		case bandit != nil:
+			monster, _, _ = bandit.Record()
+		case beast != nil:
+			monster, _ = beast.Pinned()
+		}
+		if feet := monster.Senses.Special["darkvision"]; feet > 0 {
+			light.Darkvision[a.ID] = feet
+		}
+	}
+	return light, nil
+}

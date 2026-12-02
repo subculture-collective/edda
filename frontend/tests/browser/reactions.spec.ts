@@ -51,3 +51,53 @@ for (const [width,height] of [[1366,768],[360,800]]) {
   });
  }
 }
+
+for (const [width,height] of [[1366,768],[360,800]]) {
+ for (const response of ['rebuke','retaliation']) {
+  test(`a damaging hit offers ${response} and confirms it at ${width}x${height}`,async({page,game})=>{
+   await page.setViewportSize({width,height});
+   const attack={weapon:'Unarmed Strike',outcome:'hit',die:15,total:17,damage:1,damage_type:'bludgeoning'};
+   const encounter: Encounter = {id:'encounter',status:'active',round:1,turn:1,actors:[{id:'hero',name:'Mira',player:true,hp:10,max_hp:11,initiative:20,initiative_die:19},{id:'foe',name:'Practice foe',player:false,hp:20,max_hp:20,initiative:19,initiative_die:19}],budget:{action:true,bonus_action:true,movement:30},space:{distance_feet:5,line_of_sight:true,cover:'none',revision:'scene'},reaction:{available:true,pending:{id:'trigger',target_id:'foe',weapon_id:'00000000-0000-0000-0000-000000000000',space_revision:'scene',damaged:{index:1,taken:1,hellish_rebuke:response==='rebuke',retaliation:response==='retaliation',attack}}}};
+   const sheet={...sheetFixture.sheet,resources:[...sheetFixture.sheet.resources,{id:'spell-slot-3',label:'Level 3 spell slots',current:2,maximum:2,source_id:'srd-5.2.1:content/warlock/pact-magic'}]};
+   const confirmations: {intent:{kind:string;slot_level?:number;entry_id?:string};action_id:string}[]=[];
+   const previews: string[]=[];
+   await page.route('**/campaigns/alpha',route=>route.fulfill({json:{...campaign(),rules_version:'srd-5.2.1',rules_mode:'crunch'}}));
+   await page.route('**/campaigns/alpha/character',route=>route.fulfill({json:{...character(),id:'hero',rules_version:'srd-5.2.1',sheet}}));
+   await page.route('**/api/v1/campaigns/alpha/character/inventory',route=>route.fulfill({json:[{id:'sword',campaign_id:'alpha',description:'Fixture sword',rarity:'common',name:'Longsword',item_type:'weapon',properties:{srd521_id:'longsword'},equipped:true,quantity:1}]}));
+   await page.route('**/campaigns/alpha/character/action-preview?**',route=>{
+    const url=new URL(route.request().url());
+    const kind=url.searchParams.get('kind')??'';
+    previews.push(url.search);
+    const rebuke=kind==='combat-hellish-rebuke';
+    return route.fulfill({json:{intent:{actor_id:'hero',kind,...(rebuke?{slot_level:3}:{}),...(kind==='combat-react'?{entry_id:'sword'}:{})},rules_version:'srd-5.2.1',expected_revision:'trigger-revision',available:true,encounter,targets:kind==='combat-react'?[{id:'foe',label:'Practice foe',distance_feet:5,reach_feet:5}]:[],options:[rebuke?'Hellish Rebuke: 4d10 Fire.':'Retaliation: one melee attack.'],costs:[{resource_id:'reaction',amount:1},...(rebuke?[{resource_id:'spell-slot-3',amount:1}]:[])],cost_status:'encounter',source_ids:[]}});
+   });
+   await page.route('**/campaigns/alpha/action?**',route=>route.fulfill({json:null}));
+   await page.route('**/campaigns/alpha/action/confirm',route=>{
+    confirmations.push(route.request().postDataJSON());
+    encounter.reaction={available:false};encounter.turn=0;encounter.round=2;
+    return route.fulfill({json:{action_id:confirmations[0].action_id,turn_number:4,narrative:'One reaction spent.',state_changes:[],resolution_events:[],combat_active:false}});
+   });
+   await signIn(page);await page.goto('/play/alpha');
+   const choice=page.getByRole('region',{name:'Reaction choice'});
+   await expect(choice).toContainText('hit you for 1 bludgeoning damage, which you have taken');
+   const button=page.getByRole('button',{name:response==='rebuke'?'Preview Hellish Rebuke':'Preview Retaliation with Longsword'});
+   await expectReachable(button);
+   await expectReachable(page.getByRole('button',{name:'Preview decline',exact:true}));
+   await expectDocumentFits(page);
+   await button.click();
+   const preview=page.getByRole('button',{name:'Preview action',exact:true});
+   await preview.scrollIntoViewIfNeeded();await preview.click();
+   await expect(page.getByText('Preview ready. No action has been performed.')).toBeVisible();
+   expect(confirmations).toEqual([]);
+   expect(previews.at(-1)).toContain(response==='rebuke'?'slot_level=3':'entry_id=sword');
+   const confirm=page.getByRole('button',{name:'Confirm action',exact:true});
+   await confirm.scrollIntoViewIfNeeded();await expectReachable(confirm);await expectDocumentFits(page);
+   await confirm.click();
+   await expect(choice).toHaveCount(0);
+   expect(confirmations).toHaveLength(1);
+   expect(confirmations[0].intent.kind).toBe(response==='rebuke'?'combat-hellish-rebuke':'combat-react');
+   if(response==='rebuke')expect(confirmations[0].intent.slot_level).toBe(3);
+   expect(game.actions).toEqual([]);
+  });
+ }
+}

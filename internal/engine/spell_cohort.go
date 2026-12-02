@@ -238,7 +238,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, err
 		}
 		dc := 8 + sheet.Proficiency.Value + sheet.Spellcasting.Modifier.Value
-		save, err := srd521.ResolveSacredFlame(plan.Level, dc, first.DexSave, bless, dice)
+		save, err := srd521.ResolveSacredFlame(plan.Level, dc, first.DexSave, bless, encounter.BaneOn(first.ID), dice)
 		if err != nil {
 			return nil, err
 		}

@@ -17,12 +17,20 @@ const (
 	FeatureBrutalStrike = "brutal-strike"
 	// FeatureFrenzy is the level 3 Path of the Berserker feature.
 	FeatureFrenzy = "frenzy"
+	// FeatureRetaliation is the level 10 Path of the Berserker feature: when a
+	// creature within 5 feet damages the Barbarian, its Reaction makes one
+	// melee attack against that creature.
+	FeatureRetaliation = "retaliation"
+	// RetaliationLevel is the Barbarian level that has it.
+	RetaliationLevel = 10
 	// Berserker is the one Barbarian subclass in the pinned source.
 	Berserker = "berserker"
 
 	primalKnowledgeSource = prefix + "barbarian/primal-knowledge"
 	brutalStrikeSource    = prefix + "barbarian/brutal-strike"
 	frenzySource          = subclassCatalogue + "feature/barbarian/berserker/frenzy"
+	// RetaliationSource is Retaliation's source key.
+	RetaliationSource = subclassCatalogue + "feature/barbarian/berserker/retaliation"
 
 	// PrimalKnowledgeStrength labels the Strength a check uses in place of
 	// the skill's ability.

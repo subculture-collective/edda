@@ -45,6 +45,12 @@ func rollBless(castID string, dice Dice) (*BlessRoll, error) {
 	return &BlessRoll{CastID: castID, Die: v + 1}, nil
 }
 
+// rollBane rolls the d4 a live Bane cast castID subtracts, or nothing when it
+// is empty.
+func rollBane(castID string, dice Dice) (*BlessRoll, error) {
+	return rollBless(castID, dice)
+}
+
 // Bonus is what the roll adds to a total; a nil roll adds nothing.
 func (r *BlessRoll) Bonus() int {
 	if r == nil {
