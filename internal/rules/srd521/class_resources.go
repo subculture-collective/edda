@@ -155,6 +155,18 @@ func classResources(class string, level, charisma int, f *FeatureFixture) []clas
 		if level >= StrokeOfLuckLevel {
 			add(FeatureStrokeOfLuck, "Stroke of Luck", strokeOfLuckSource, 1, &f.LuckSpent, recoversAll, recoversAll)
 		}
+	case "wizard":
+		// Each Signature Spell has its own free cast; a Short or Long Rest
+		// restores it.
+		if book := f.Spellbook; book != nil && len(book.Signature) == 2 {
+			for i, id := range book.Signature {
+				label := id
+				if listed, ok := WizardListSpell(id); ok {
+					label = listed.Name
+				}
+				add([]string{ResourceSignatureFirst, ResourceSignatureSecond}[i], "Signature Spells: "+label+" without a slot", signatureSource, 1, signatureSpent(f, i), recoversAll, recoversAll)
+			}
+		}
 	case "druid":
 		add(FeatureWildShape, "Wild Shape", wildShapeSource, WildShapeUses(level), &f.WildShapeSpent, recoversOne, recoversAll)
 	case "sorcerer":
@@ -211,7 +223,7 @@ func validateClassResources(class string, level, charisma int, f *FeatureFixture
 			return fmt.Errorf("invalid class feature fixture resources")
 		}
 	}
-	counters := []*int{&spent.SecondWindSpent, &spent.ActionSurgeSpent, &spent.IndomitableSpent, &spent.InspirationSpent, &spent.WildShapeSpent, &spent.SorceryPointsSpent, &spent.InnateSorcerySpent, &spent.RestorationSpent, &spent.DragonWingsSpent, &spent.LayOnHandsSpent, &spent.LuckSpent}
+	counters := []*int{&spent.SecondWindSpent, &spent.ActionSurgeSpent, &spent.IndomitableSpent, &spent.InspirationSpent, &spent.WildShapeSpent, &spent.SorceryPointsSpent, &spent.InnateSorcerySpent, &spent.RestorationSpent, &spent.DragonWingsSpent, &spent.LayOnHandsSpent, &spent.LuckSpent, &spent.SignatureFirstSpent, &spent.SignatureSecondSpent}
 	for i := range spent.SlotsSpent {
 		counters = append(counters, &spent.SlotsSpent[i])
 	}
@@ -260,6 +272,15 @@ func RecoverClassResources(b *Build, sheet *CharacterSheet, event *RechargeEvent
 		if *r.spent != before {
 			changes = append(changes, ResourceChange{r.id, r.label, r.maximum - before, r.maximum - *r.spent})
 		}
+	}
+	// A Long Rest takes away every slot Flexible Casting created.
+	if event.Event == LongRestCompleted {
+		for i, n := range b.Features.CreatedSlots {
+			if n > 0 {
+				changes = append(changes, ResourceChange{fmt.Sprintf("created-slot-%d", i+1), fmt.Sprintf("Created level %d spell slots", i+1), n, 0})
+			}
+		}
+		b.Features.CreatedSlots = nil
 	}
 	normalizeSlotsSpent(b.Features)
 	return changes

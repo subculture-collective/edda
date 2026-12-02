@@ -216,6 +216,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if intent.Kind == srd521.FontOfInspirationUse {
 		return prepareFontOfInspiration(ctx, database, campaign, pc, intent, lock)
 	}
+	if intent.Kind == srd521.FlexibleToPoints || intent.Kind == srd521.FlexibleToSlot {
+		return prepareFlexibleCasting(ctx, database, campaign, pc, intent)
+	}
 	if intent.Kind == srd521.TacticalMind || intent.Kind == srd521.HeroicInspiration {
 		return prepareStoredActionBase(ctx, database, campaign, pc, intent, lock, false)
 	}

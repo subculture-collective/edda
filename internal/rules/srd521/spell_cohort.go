@@ -185,6 +185,10 @@ func ParseCohortEntry(entry string) (CohortSpell, string, bool) {
 	if choice == "" {
 		return spell, "", true
 	}
+	// The caster's own access decides a free casting (CohortAccessReason).
+	if FreeCast(choice) {
+		return spell, choice, spell.Level > 0
+	}
 	return spell, choice, slices.ContainsFunc(spell.Choices(), func(c SpellChoice) bool { return c.ID == choice })
 }
 
@@ -241,9 +245,17 @@ func (f *SpellCohortFixture) slotsLeft() int {
 	return total
 }
 
-// IsSpellCohortFixture reports a sheet projected from this fixture.
+// IsSpellCohortFixture reports a sheet that casts through the cohort path:
+// the cohort Cleric, or a class feature Sorcerer or Wizard with the cast
+// entitlement (arcane_casting.go).
 func IsSpellCohortFixture(sheet *CharacterSheet) bool {
-	return sheet != nil && strings.HasPrefix(sheet.Scope, cohortScopePrefix) && strings.HasSuffix(sheet.Scope, cohortScopeSuffix)
+	if sheet == nil {
+		return false
+	}
+	if IsClassFeatureFixture(sheet) && sheet.Spellcasting != nil {
+		return strings.HasPrefix(sheet.Scope, "sorcerer-") || strings.HasPrefix(sheet.Scope, "wizard-")
+	}
+	return strings.HasPrefix(sheet.Scope, cohortScopePrefix) && strings.HasSuffix(sheet.Scope, cohortScopeSuffix)
 }
 
 // cohortLevel is the total character level of a projected cohort sheet.
@@ -553,14 +565,14 @@ type CohortResult struct {
 // longer casting takes the caster's concentration.
 func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, actionID string, now int) (*CohortCastReceipt, error) {
 	spell, choice, ok := ParseCohortEntry(entry)
-	if !ok || b == nil || b.Class != "cleric" || b.Casting == nil || b.Casting.SpellCohort == nil || !IsSpellCohortFixture(sheet) || sheet.HP.Value <= 0 || actionID == "" || now < 0 {
+	if !ok || b == nil || (b.Class != "cleric" && !isArcaneCaster(b)) || b.Casting == nil || b.Casting.SpellCohort == nil || !IsSpellCohortFixture(sheet) || sheet.HP.Value <= 0 || actionID == "" || now < 0 {
 		return nil, fmt.Errorf("spell cohort cast unavailable")
 	}
 	c, f := b.Casting, b.Casting.SpellCohort
-	if !slices.Contains(f.Spells, spell.ID) || (choice == "" && spell.ChoiceRequired()) {
+	if (choice == "" && spell.ChoiceRequired()) || CohortAccessReason(b, spell, choice, slot) != "" {
 		return nil, fmt.Errorf("spell is not entitled or needs a choice")
 	}
-	r := &CohortCastReceipt{RulesVersion: "srd-5.2.1", Kind: SpellCast, Spell: spell.ID, Label: spell.Label, Choice: choice, SlotsBefore: f.slotsLeft(), TimeBefore: now, TimeAfter: now, Before: c.Concentration, Results: []CohortResult{}, SourceIDs: []string{prefix + "spells/" + spell.ID}}
+	r := &CohortCastReceipt{RulesVersion: "srd-5.2.1", Kind: SpellCast, Spell: spell.ID, Label: spell.Label, Choice: choice, SlotsBefore: totalCastSlots(sheet), TimeBefore: now, TimeAfter: now, Before: c.Concentration, Results: []CohortResult{}, SourceIDs: []string{prefix + "spells/" + spell.ID}}
 	switch {
 	case FollowUp(choice):
 		if slot != 0 {
@@ -589,8 +601,10 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 		if slot != 0 {
 			return nil, fmt.Errorf("a cantrip spends no slot")
 		}
+	case FreeCast(choice):
+		// CohortAccessReason fixed the level and checked the free use.
 	default:
-		if slot < spell.Level || slot > 9 || f.Slots[slot-1] < 1 {
+		if slot < spell.Level || slot > 9 || CastSlotsLeft(sheet, slot) < 1 {
 			return nil, fmt.Errorf("slot unavailable")
 		}
 	}
@@ -610,9 +624,20 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	if timing.MagicActionTurns > 0 {
 		r.TimeAfter += timing.Seconds
 	}
-	if choice != CohortRitual && spell.Level > 0 {
-		f.Slots[slot-1]--
+	spent := 0
+	switch {
+	case choice == CohortRitual || spell.Level == 0:
+	case choice == CohortSignature:
+		*signatureSpent(b.Features, slices.Index(b.Features.Spellbook.Signature, spell.ID)) = 1
 		r.SlotLevel = slot
+	case choice == CohortMastery:
+		r.SlotLevel = slot
+	case isArcaneCaster(b):
+		spendFeatureSlot(b.Features, slot)
+		r.SlotLevel, spent = slot, 1
+	default:
+		f.Slots[slot-1]--
+		r.SlotLevel, spent = slot, 1
 	}
 	if r.TimeAfter != now || spell.Concentration > 0 {
 		c.Concentration = nil
@@ -631,7 +656,7 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	if c.Concentration != nil && c.Concentration.ExpiresAt <= r.TimeAfter {
 		c.Concentration = nil
 	}
-	r.SlotsAfter, r.After = f.slotsLeft(), c.Concentration
+	r.SlotsAfter, r.After = r.SlotsBefore-spent, c.Concentration
 	cost := "Magic action"
 	switch {
 	case choice == CohortRitual:
@@ -641,7 +666,16 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	case spell.Casting == CastingMinute:
 		cost = fmt.Sprintf("one uninterrupted minute: a Magic action on each of %d turns while concentrating", timing.MagicActionTurns)
 	}
-	if r.SlotLevel > 0 {
+	switch {
+	case choice == CohortMastery:
+		cost += fmt.Sprintf("; Spell Mastery at level %d, no spell slot", r.SlotLevel)
+		r.SourceIDs = append(r.SourceIDs, spellMasterySource)
+	case choice == CohortSignature:
+		cost += "; Signature Spells at level 3, no spell slot, until a Short or Long Rest"
+		r.SourceIDs = append(r.SourceIDs, signatureSource)
+	case choice == CohortRitual && b.Class == "wizard":
+		r.SourceIDs = append(r.SourceIDs, ritualAdeptSource)
+	case r.SlotLevel > 0:
 		cost += fmt.Sprintf("; one level %d slot", r.SlotLevel)
 	}
 	r.Reason = spell.Label + " (" + cost + ")."

@@ -11,7 +11,9 @@ Fireball, Fog Cloud, Freedom of Movement, Hold Person, Ice Storm, Insect Plague,
 Lesser Restoration, Lightning Bolt, Misty Step, Ray of Frost, Ray of Sickness,
 Shocking Grasp, Sleep, Sleet Storm, Stinking Cloud and Web. It is a
 test fixture: it grants no production class, level or spell eligibility. The
-older level 1 [Cure Wounds fixture](spell-actions.md) is unchanged.
+older level 1 [Cure Wounds fixture](spell-actions.md) is unchanged. The
+entitled class feature Sorcerer and Wizard cast the same spells through this
+path; see [Wizard and Sorcerer fixtures](wizard-and-sorcerer.md#casting-1179-1777-1785-1788).
 
 Source: SRD 5.2.1 PDF pp. 104-107, 111, 121-123, 135, 137-138, 145-148,
 158-159, 163 and 173, and the Circle spell entries on pp. 107-175, CC-BY-4.0; see [the conformance notes](srd-5.2.1-conformance.md). The
