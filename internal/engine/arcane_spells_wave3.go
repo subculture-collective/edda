@@ -30,7 +30,13 @@ func confirmUtility(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			return ErrActionRefresh
 		}
 		result(first, outcome)
-	case srd521.AugurySpell, srd521.DivinationSpell:
+	case srd521.ThaumaturgySpell:
+		outcome, _, ok := srd521.ThaumaturgyOutcome(plan.Choice)
+		if !ok {
+			return ErrActionRefresh
+		}
+		result(first, outcome)
+	case srd521.AugurySpell, srd521.DivinationSpell, srd521.CommuneSpell:
 		if spell.ID == srd521.DivinationSpell {
 			if err := consumeMaterial(ctx, tx, campaignID, pc.ID, plan.Material); err != nil {
 				return err
@@ -48,6 +54,13 @@ func confirmUtility(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		switch {
 		case none:
 			r.Results = append(r.Results, srd521.CohortResult{TargetID: first.ID.String(), Target: label, Outcome: fmt.Sprintf("no answer comes: this is casting %d of %s since your last Long Rest, with a %d percent chance of none", prior+1, spell.Label, srd521.NoAnswerPercent(prior))})
+		case spell.ID == srd521.CommuneSpell:
+			if !srd521.CommuneAnswers(plan.Answers) {
+				return ErrActionRefresh
+			}
+			for i, a := range plan.Answers {
+				r.Results = append(r.Results, srd521.CohortResult{TargetID: first.ID.String(), Target: fmt.Sprintf("Answer %d", i+1), Outcome: a})
+			}
 		case spell.ID == srd521.AugurySpell:
 			omen, ok := srd521.AuguryOmens[plan.Omen]
 			if !ok {

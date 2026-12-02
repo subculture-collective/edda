@@ -143,6 +143,14 @@ func applyBuffState(ctx context.Context, database statedb.DBTX, campaign, actor 
 	if len(fly) > 0 {
 		sheet.FlySpeed = srd521.FlySpeedFeet
 	}
+	var effects []byte
+	if err := database.QueryRow(ctx, `SELECT COALESCE(stats#>'{srd521,casting,spell_cohort,prestidigitation}','[]'::jsonb) FROM player_characters WHERE id=$1 AND campaign_id=$2`, actor, campaign).Scan(&effects); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	var thaumaturgy []srd521.PrestidigitationEffect
+	if json.Unmarshal(effects, &thaumaturgy) == nil && srd521.BoomingVoiceLive(thaumaturgy, now) {
+		sheet.BoomingVoice = true
+	}
 	source, err := SpellInvisibility(ctx, database, campaign, actor, now)
 	if err != nil {
 		return err

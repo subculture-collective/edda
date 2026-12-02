@@ -186,6 +186,11 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 		receipt.AdvantageFrom = []string{DangerSenseAdvantage}
 		receipt.SourceIDs = append(receipt.SourceIDs, dangerSenseSource)
 	}
+	if BoomingVoiceApplies(sheet.BoomingVoice, check) {
+		check.Advantage = true
+		receipt.AdvantageFrom = append(receipt.AdvantageFrom, BoomingVoiceAdvantage)
+		receipt.SourceIDs = append(receipt.SourceIDs, SourceID(ThaumaturgySpell))
+	}
 	if check.Kind == AbilityCheck && check.Enhanced != "" {
 		check.Advantage = true
 		receipt.AdvantageFrom = append(receipt.AdvantageFrom, EnhanceAdvantage)

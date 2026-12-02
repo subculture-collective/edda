@@ -102,12 +102,14 @@ func IsArcaneUtility(id string) bool {
 	case PrestidigitationSpell, AugurySpell, DivinationSpell, ContinualFlameSpell:
 		return true
 	}
-	return false
+	return IsPaladinWave3Utility(id)
 }
 
 // IsDivination reports Augury and Divination, which read a ruled answer and
 // can fail to give one on a repeated casting.
-func IsDivination(id string) bool { return id == AugurySpell || id == DivinationSpell }
+func IsDivination(id string) bool {
+	return id == AugurySpell || id == DivinationSpell || id == CommuneSpell
+}
 
 // IsRepeatSpell reports a spell with a repeat action while it is live.
 func IsRepeatSpell(id string) bool { return id == VampiricTouchSpell || id == SunbeamSpell }
@@ -157,6 +159,9 @@ var prestidigitationOptions = []prestidigitationOption{
 // PrestidigitationOutcome is what one option does, and whether it lasts, and
 // for how long.
 func PrestidigitationOutcome(choice string) (outcome string, lasting bool, seconds int, ok bool) {
+	if outcome, lasting, ok = ThaumaturgyOutcome(choice); ok {
+		return outcome, lasting, ThaumaturgyMinute, true
+	}
 	for _, o := range prestidigitationOptions {
 		if o.id == choice {
 			return o.outcome, o.lasting, o.seconds, true
@@ -197,7 +202,13 @@ func PrestidigitationRoom(effects []PrestidigitationEffect, choice string, now i
 	if !ok {
 		return "Prestidigitation has no such option."
 	}
-	if lasting && len(LivePrestidigitation(effects, now)) >= PrestidigitationMaxEffects {
+	n := 0
+	for _, e := range LivePrestidigitation(effects, now) {
+		if !IsThaumaturgyKind(e.Kind) {
+			n++
+		}
+	}
+	if lasting && n >= PrestidigitationMaxEffects {
 		return "Prestidigitation already has three noninstantaneous effects active; one must end first."
 	}
 	return ""
@@ -304,7 +315,7 @@ func VampiricHeal(dealt int) int { return max(0, dealt) / 2 }
 // validWave3 reports whether a fixture's saved wave 3 state is well formed for
 // the spells it is entitled to.
 func (f *SpellCohortFixture) validWave3() bool {
-	if len(f.Prestidigitation) > PrestidigitationMaxEffects || slices.ContainsFunc(f.Prestidigitation, func(e PrestidigitationEffect) bool { return !e.valid() }) {
+	if len(f.Prestidigitation) > PrestidigitationMaxEffects+ThaumaturgyMaxEffects || slices.ContainsFunc(f.Prestidigitation, func(e PrestidigitationEffect) bool { return !e.valid() }) {
 		return false
 	}
 	return f.Divinations.valid()

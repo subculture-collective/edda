@@ -104,6 +104,9 @@ type CharacterSheet struct {
 	SwimSpeed  int `json:"swim_speed,omitempty"`
 	// FlySpeed is the Fly Speed in feet a live Fly spell gives; 0 without one.
 	FlySpeed int `json:"fly_speed,omitempty"`
+	// BoomingVoice marks a live Thaumaturgy voice: Advantage on Charisma
+	// (Intimidation) checks.
+	BoomingVoice bool `json:"booming_voice,omitempty"`
 	// TemporaryHP is the character's pool of Temporary Hit Points
 	// (buff_state.go). It is not part of HP.
 	TemporaryHP int `json:"temporary_hp,omitempty"`

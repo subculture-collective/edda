@@ -146,6 +146,8 @@ type CohortPlan struct {
 	// Omen and Answer are the GM's ruled omen and reply Augury and Divination
 	// give, disclosed only on confirmation.
 	Omen, Answer string
+	// Answers are the GM's ruled answers Commune gives.
+	Answers []string
 	// RepeatSlot is the slot level a live Vampiric Touch or Sunbeam was cast
 	// with, which its repeat uses again.
 	RepeatSlot int
@@ -648,7 +650,7 @@ const cohortUnavailableEncounter = "This spell is available outside encounters o
 var cohortEncounterSpells = []string{srd521.SacredFlameSpell, srd521.MassHealingWord, srd521.CureWoundsSpell,
 	srd521.FogCloudSpell, srd521.HoldPersonSpell, srd521.FreedomOfMovementSpell, srd521.RayOfSicknessSpell, srd521.WebSpell, srd521.StinkingCloudSpell,
 	srd521.AcidSplashSpell, srd521.AnimalFriendshipSpell, srd521.HuntersMarkSpell, srd521.ProduceFlameSpell, srd521.PoisonSpraySpell, srd521.EntangleSpell, srd521.SpikeGrowthSpell, srd521.BlightSpell, srd521.BlurSpell, srd521.BurningHandsSpell, srd521.ConeOfColdSpell, srd521.FireBoltSpell,
-	srd521.FireballSpell, srd521.IceStormSpell, srd521.InsectPlagueSpell, srd521.LesserRestoration, srd521.LightningBoltSpell,
+	srd521.FireballSpell, srd521.FlameStrikeSpell, srd521.IceStormSpell, srd521.InsectPlagueSpell, srd521.LesserRestoration, srd521.LightningBoltSpell,
 	srd521.MistyStepSpell, srd521.RayOfFrostSpell, srd521.ShockingGraspSpell, srd521.SleepSpell, srd521.SleetStormSpell,
 	srd521.DivineSmiteSpell, srd521.DivineFavorSpell, srd521.SearingSmiteSpell, srd521.ShiningSmiteSpell, srd521.EnsnaringStrikeSpell, srd521.ShillelaghSpell, srd521.CommandSpell, srd521.HeroismSpell, srd521.PhantasmalKillerSpell,
 	srd521.BlindnessDeafnessSpell, srd521.ChainLightningSpell, srd521.CharmMonsterSpell, srd521.CharmPersonSpell, srd521.ChillTouchSpell,
@@ -814,6 +816,7 @@ var cohortRules = map[string]string{
 	srd521.FogCloudSpell:          "A Heavily Obscured Sphere of fog, 20-foot radius and 20 feet more for each slot level above 1, at a ruled point within 120 feet; concentration up to 1 hour. A ruled strong wind disperses it. In an encounter a creature ruled inside can't be seen, so attacks against it have Disadvantage and its own attacks Advantage.",
 	srd521.RayOfFrostSpell:        "A ranged spell attack within 60 feet: 1d8 Cold damage, one more die at total levels 5, 11 and 17, and the target's Speed drops 10 feet until the start of your next turn. Disadvantage within 5 feet of a foe.",
 	srd521.SleetStormSpell:        "A 20-foot-radius, 40-foot-high Cylinder of sleet at a ruled point within 150 feet, Heavily Obscured and Difficult Terrain; concentration up to 1 minute. A creature that enters it for the first time on a turn or starts its turn there makes a Dexterity saving throw or is knocked Prone and loses Concentration. Ruled-in flames are doused.",
+	srd521.FlameStrikeSpell:       "Each creature in a 10-foot-radius, 40-foot-high Cylinder at a ruled point within 60 feet makes a Dexterity saving throw, taking 5d6 Fire and 5d6 Radiant damage, or half of each on a success; +1d6 of each for every slot level above 5. Each type meets its own Resistance or Immunity. Creatures only.",
 	srd521.IceStormSpell:          "Each creature in a 20-foot-radius Cylinder at a ruled point within 300 feet makes a Dexterity saving throw, taking 2d10 Bludgeoning and 4d6 Cold damage, or half of each on a success; +1d10 Bludgeoning for each slot level above 4. The ground there is Difficult Terrain until the end of your next turn. Creatures only.",
 	srd521.ConeOfColdSpell:        "Each creature in a 60-foot Cone from you makes a Constitution saving throw, taking 8d8 Cold damage, or half on a success; +1d8 for each slot level above 5. A creature it kills becomes a frozen statue until it thaws.",
 	srd521.MistyStepSpell:         "A Bonus Action: teleport up to 30 feet to a ruled unoccupied space you can see. It provokes no Opportunity Attack.",
@@ -1214,7 +1217,11 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if spell.ID == srd521.WardingBondSpell {
 		worn = []bool{blocked == ""}
 	}
-	encoded, err := json.Marshal([]any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot})
+	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot}
+	if len(plan.Answers) > 0 {
+		revision = append(revision, plan.Answers)
+	}
+	encoded, err := json.Marshal(revision)
 	if err != nil {
 		return nil, err
 	}

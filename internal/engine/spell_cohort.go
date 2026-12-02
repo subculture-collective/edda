@@ -93,16 +93,20 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 				return nil, err
 			}
 			fixture.Bond = &srd521.WardingBondLink{CastID: request.ActionID.String(), TargetID: first.ID.String(), StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.WardingBondDurationSeconds}
-		case srd521.AugurySpell, srd521.DivinationSpell:
+		case srd521.AugurySpell, srd521.DivinationSpell, srd521.CommuneSpell:
 			var rest *int
 			if envelope.Build.Features != nil {
 				rest = envelope.Build.Features.LastLongRest
 			}
 			priorCasts = fixture.Divinations.Prior(spell.ID, rest)
 			fixture.Divinations = fixture.Divinations.Record(spell.ID, rest)
-		case srd521.PrestidigitationSpell:
+		case srd521.PrestidigitationSpell, srd521.ThaumaturgySpell:
 			if _, lasting, seconds, ok := srd521.PrestidigitationOutcome(plan.Choice); ok && lasting {
-				if srd521.PrestidigitationRoom(fixture.Prestidigitation, plan.Choice, r.TimeAfter) != "" {
+				room := srd521.PrestidigitationRoom(fixture.Prestidigitation, plan.Choice, r.TimeAfter)
+				if spell.ID == srd521.ThaumaturgySpell {
+					room = srd521.ThaumaturgyRoom(fixture.Prestidigitation, plan.Choice, r.TimeAfter)
+				}
+				if room != "" {
 					return nil, ErrActionRefresh
 				}
 				fixture.Prestidigitation = srd521.AddPrestidigitation(fixture.Prestidigitation, srd521.PrestidigitationEffect{CastID: request.ActionID.String(), Kind: plan.Choice, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + seconds}, r.TimeAfter)
