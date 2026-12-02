@@ -280,7 +280,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		conditions := game.ReadConditions(pc.Stats)
 		advantage, _ := srd521.InitiativeCircumstances(sheet, conditions)
 		// A derived Speed, such as Fast Movement's, becomes the turn's movement.
-		encounter, err = combat.NewEncounter(combat.EncounterActor{ID: pc.ID, Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Speed: sheet.WalkingSpeed(), AttacksPerAction: sheet.AttacksPerAction(), Conditions: conditions}, foe, sheet.Defenses["initiative"].Value, dice, advantage...)
+		encounter, err = combat.NewEncounter(combat.EncounterActor{ID: pc.ID, Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Speed: encounterSpeed(pc, sheet, prepared.Clock), AttacksPerAction: sheet.AttacksPerAction(), Conditions: conditions}, foe, sheet.Defenses["initiative"].Value, dice, advantage...)
 		if err != nil {
 			return nil, err
 		}
@@ -488,6 +488,20 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		narrative = fmt.Sprintf("Innate Sorcery with a Bonus Action: %d of %d uses remain. It lasts 1 minute, until campaign second %d. No concentration is needed.", innate.UsesAfter, innate.UsesBefore, innate.EndsAt)
 		if innate.PointsSpent > 0 {
 			narrative = fmt.Sprintf("Sorcery Incarnate: you spend %d Sorcery Points and a Bonus Action to activate Innate Sorcery. It lasts 1 minute, until campaign second %d. No concentration is needed.", innate.PointsSpent, innate.EndsAt)
+		}
+	} else if request.Intent.Kind == combat.EncounterDragonWings {
+		wings, err := resolveDragonWings(ctx, tx, campaignID, pc, sheet, encounter, request.Intent.EntryID, prepared.Clock)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = wings, "srd_encounter", "Dragon Wings"
+		switch request.Intent.EntryID {
+		case srd521.DragonWingsDismissEntry:
+			narrative = "You dismiss your Dragon Wings with no action. The use stays spent, and your Speed returns to your walking Speed."
+		case srd521.DragonWingsRestoreEntry:
+			narrative = fmt.Sprintf("You spend %d Sorcery Points with no action to restore your Dragon Wings use.", wings.PointsSpent)
+		default:
+			narrative = fmt.Sprintf("Dragon Wings with a Bonus Action: a %d-foot Fly Speed for 1 hour, until campaign second %d. Your Speed this encounter is %d feet.", wings.FlySpeedFeet, wings.EndsAt, wings.FlySpeedFeet)
 		}
 	} else if request.Intent.Kind == combat.EncounterRage {
 		rage, err := resolveRage(ctx, tx, campaignID, pc, sheet, encounter, request.ActionID, request.Intent.EntryID)

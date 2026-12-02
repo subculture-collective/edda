@@ -336,7 +336,7 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 				support = "supported on a declared save in the web client only"
 			case (capability.ID == srd521.FeatureDeflectAttacks || capability.ID == srd521.FeatureExtraAttack) && srd521.IsMonkFixture(sheet):
 				support = "supported in web client encounters; the TUI has none"
-			case capability.ID == srd521.FeatureInnateSorcery && srd521.IsClassFeatureFixture(sheet):
+			case (capability.ID == srd521.FeatureInnateSorcery || capability.ID == srd521.FeatureDragonWings) && srd521.IsClassFeatureFixture(sheet):
 				support = "supported in web client encounters; the TUI has none"
 			case (capability.ID == srd521.FeatureSecondWind || capability.ID == srd521.ActionSurge || capability.ID == srd521.FeatureExtraAttack) && srd521.IsClassFeatureFixture(sheet):
 				support = "supported in web client encounters; the TUI has none"
@@ -366,6 +366,9 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 		}
 		if len(book.Savant) > 0 {
 			add("Evocation Savant (added free): %s", strings.Join(book.Savant, ", "))
+		}
+		if len(book.Mastery) > 0 {
+			add("Spell Mastery (always prepared): %s", strings.Join(book.Mastery, ", "))
 		}
 		add("Casting these spells is not playable yet.")
 	}

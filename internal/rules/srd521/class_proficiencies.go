@@ -235,3 +235,32 @@ func PreviewClassOrigin(o ClassOrigin) (*ClassProvenance, error) {
 	}
 	return p, nil
 }
+
+// PrimalKnowledgeLevel is the Barbarian level of Primal Knowledge.
+const PrimalKnowledgeLevel = 3
+
+// PreviewPrimalKnowledgeSkill adds the one additional skill Primal Knowledge
+// gives a Barbarian of level 3 or more (PDF p. 29) to a previewed Barbarian
+// combination. It must be one of the six Barbarian class skills the character
+// does not already have: the source has no replacement for a duplicate, so an
+// owned skill is refused. The skill's source is recorded as Primal Knowledge,
+// and the combination can take it once. It returns a new combination and
+// changes nothing; the Strength substitution is a separate rule.
+func PreviewPrimalKnowledgeSkill(p *ClassProvenance, level int, chosen string) (*ClassProvenance, error) {
+	if p == nil || p.Class != "barbarian" || level < PrimalKnowledgeLevel || level > 20 {
+		return nil, fmt.Errorf("Primal Knowledge needs a Barbarian of level %d or more", PrimalKnowledgeLevel)
+	}
+	source := prefix + "barbarian/primal-knowledge"
+	switch {
+	case slices.ContainsFunc(p.Skills, func(s SkillProvenance) bool { return s.SourceID == source }):
+		return nil, fmt.Errorf("Primal Knowledge already gave a skill")
+	case !slices.Contains(BarbarianClassSkills, chosen):
+		return nil, fmt.Errorf("%q is not one of the Barbarian's class skills", chosen)
+	case slices.ContainsFunc(p.Skills, func(s SkillProvenance) bool { return s.Skill == chosen }):
+		return nil, fmt.Errorf("you already have a proficiency in %q", chosen)
+	}
+	next := *p
+	next.Skills = append(slices.Clone(p.Skills), SkillProvenance{chosen, SkillFromClass, source})
+	next.Proficiencies = slices.Clone(p.Proficiencies)
+	return &next, nil
+}

@@ -25,7 +25,11 @@ func TestMetamagicCountsFollowTheTable(t *testing.T) {
 	}
 	// Choose two at 2, two more at 10 and two more at 17.
 	g := sorcerer(t, 2, 10)
-	for level, picks := range map[int][]string{2: {"careful-spell", "twinned-spell"}, 10: {"subtle-spell", "quickened-spell"}, 17: {"seeking-spell", "distant-spell"}} {
+	for _, step := range []struct {
+		level int
+		picks []string
+	}{{2, []string{"careful-spell", "twinned-spell"}}, {10, []string{"subtle-spell", "quickened-spell"}}, {17, []string{"seeking-spell", "distant-spell"}}} {
+		level, picks := step.level, step.picks
 		if err := ChooseMetamagic(&g.build, level, picks); err != nil {
 			t.Fatalf("level %d: %v", level, err)
 		}

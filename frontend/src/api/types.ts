@@ -241,7 +241,7 @@ export interface CounterspellReceipt {
 }
 export interface CharacterSheetProjection {
   creation_choices?: { kind: string; entry_id: string; label: string }[];
-  spellbook?: { size: string; weight_lb: number; pages: number; appearance?: string; material?: string; cantrips: string[]; book: string[]; prepared: string[]; prepared_max: number; signature?: string[]; savant?: string[]; source_ids: string[] };
+  spellbook?: { size: string; weight_lb: number; pages: number; appearance?: string; material?: string; cantrips: string[]; book: string[]; prepared: string[]; prepared_max: number; signature?: string[]; savant?: string[]; mastery?: string[]; source_ids: string[] };
   coverage: RulesCoverage;
   pending_cast?: PendingCast;
  concentration?: Concentration;

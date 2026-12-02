@@ -414,6 +414,47 @@ it('offers Sorcerous Restoration only for expended points, up to half the level,
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="used" actorId="hero" sheet={used} /></QueryClientProvider>);
   expect(values().filter(v => v.includes('restore'))).toEqual([]);
 });
+it('offers Dragon Wings to manifest, dismiss and restore only when each applies', async () => {
+  const resource = (id: string, current: number, maximum: number) => ({ id, label: id, current, maximum, source_id: 's' });
+  const wings = { id: 'dragon-wings', label: 'Dragon Wings', source_id: 's', playable: true };
+  const draconic = { ...sheet, capabilities: [wings], resources: [resource('sorcery-points', 14, 14), resource('dragon-wings', 1, 1)] };
+  const values = () => Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options, option => option.value);
+  const { unmount } = render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="wings" actorId="hero" sheet={draconic} /></QueryClientProvider>);
+  expect(values().filter(v => v.startsWith('combat-dragon-wings'))).toEqual(['combat-dragon-wings']);
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-dragon-wings' } });
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'combat-dragon-wings');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('wings', { actor_id: 'hero', kind: 'combat-dragon-wings', ability: undefined });
+  unmount();
+  // Manifested wings can be dismissed; a spent use with 3 points can be restored.
+  const out = { ...draconic, capabilities: [wings, { id: 'dragon-wings-active', label: 'Dragon Wings manifested', source_id: 's', playable: false }], resources: [resource('sorcery-points', 3, 14), resource('dragon-wings', 0, 1)] };
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="wings-out" actorId="hero" sheet={out} /></QueryClientProvider>);
+  expect(values().filter(v => v.startsWith('combat-dragon-wings'))).toEqual(['combat-dragon-wings', 'combat-dragon-wings:dismiss', 'combat-dragon-wings:restore']);
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-dragon-wings', entry_id: 'restore' } });
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'combat-dragon-wings:restore');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('wings-out', { actor_id: 'hero', kind: 'combat-dragon-wings', entry_id: 'restore' });
+});
+it('lets a Wizard choose prepared spells and a cantrip swap for a finished Long Rest', async () => {
+  const book = { size: 'Tiny', weight_lb: 3, pages: 100, cantrips: ['acid-splash', 'light', 'mage-hand'], book: ['magic-missile', 'shield', 'sleep'], prepared: ['magic-missile', 'shield'], prepared_max: 4, source_ids: ['s'] };
+  const wizard = { ...sheet, scope: 'wizard-1-features-isolated-fixture', spellbook: book, resources: [{ id: 'hit-dice', label: 'Hit Dice', current: 1, maximum: 1, source_id: 's' }] };
+  vi.mocked(previewCharacterAction).mockResolvedValue({ ...ready, intent: { actor_id: 'hero', kind: 'rest-long' } });
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="book" actorId="hero" sheet={wizard} /></QueryClientProvider>);
+  expect(screen.queryByText('Change spells as this Long Rest finishes (optional)')).toBeNull();
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'rest-long');
+  expect(screen.getByText('Change spells as this Long Rest finishes (optional)')).toBeTruthy();
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('book', { actor_id: 'hero', kind: 'rest-long', entry_id: '' });
+  await userEvent.click(screen.getByLabelText('shield'));
+  await userEvent.click(screen.getByLabelText('sleep'));
+  await userEvent.selectOptions(screen.getByLabelText('Replace one cantrip'), 'light');
+  await userEvent.type(screen.getByLabelText('New Wizard cantrip (spell ID)'), 'fire-bolt');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('book', { actor_id: 'hero', kind: 'rest-long', entry_id: '+prepare=magic-missile,sleep+cantrip=light>fire-bolt' });
+  // A rest stopped early swaps no spells.
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'rest-long:stopped-after-3');
+  expect(screen.queryByText('Change spells as this Long Rest finishes (optional)')).toBeNull();
+});
 it('offers Brutal Strike and the Primal Knowledge escape to a Barbarian who has them', async () => {
   const barbarian = { ...sheet, capabilities: [{ id: 'reckless-attack', label: 'Reckless Attack', source_id: 's', playable: true }, { id: 'brutal-strike', label: 'Brutal Strike', source_id: 's', playable: true }, { id: 'primal-knowledge', label: 'Primal Knowledge', source_id: 's', playable: true }] };
   vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-escape', skill: 'acrobatics', ability: 'strength' } });

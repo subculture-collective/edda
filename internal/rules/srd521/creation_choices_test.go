@@ -37,7 +37,12 @@ func TestStartingEquipmentMatchesCatalogue(t *testing.T) {
 		}
 		for _, option := range record.Options {
 			id := path.Base(option.Key)
-			pack, ok := StartingEquipmentPackage(class, id)
+			// The Monk's package A holds the one tool the Monk is proficient in.
+			tool := ""
+			if class == "monk" && id == EquipmentPackageA {
+				tool = "lute"
+			}
+			pack, ok := StartingEquipmentFor(class, id, tool)
 			if !ok {
 				t.Fatalf("%s: no package %s", class, id)
 			}
@@ -46,6 +51,9 @@ func TestStartingEquipmentMatchesCatalogue(t *testing.T) {
 				want[path.Base(key)] = quantity
 			}
 			for _, item := range pack.Items {
+				if item.ID == tool && tool != "" {
+					item.ID = "chosen-proficient-tool"
+				}
 				got[item.ID] = item.Quantity
 			}
 			if !maps.Equal(want, got) {
@@ -53,7 +61,7 @@ func TestStartingEquipmentMatchesCatalogue(t *testing.T) {
 			}
 		}
 	}
-	for _, bad := range [][2]string{{"barbarian", "c"}, {"barbarian", ""}, {"fighter", "a"}, {"bard", "a"}} {
+	for _, bad := range [][2]string{{"barbarian", "c"}, {"barbarian", ""}, {"fighter", "a"}, {"bard", "a"}, {"monk", "a"}} {
 		if _, ok := StartingEquipmentPackage(bad[0], bad[1]); ok {
 			t.Fatalf("offered %v", bad)
 		}

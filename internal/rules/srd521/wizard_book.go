@@ -1,0 +1,277 @@
+package srd521
+
+import (
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+)
+
+// Wizard spellbook rules on the isolated fixture, part two (SRD 5.2.1 PDF pp.
+// 77-79; adapted, see Attribution): copying a found spell, replacing a lost
+// book, Spell Mastery selection, and what a finished Long Rest lets the Wizard
+// change. They change the saved spellbook only. Casting is not played.
+const (
+	// FoundHoursPerLevel and FoundGoldPerLevel are the time and gold to decipher
+	// and copy one found spell into the own book, for each spell level.
+	FoundHoursPerLevel = 2
+	FoundGoldPerLevel  = 50
+	// LostBookHoursPerLevel and LostBookGoldPerLevel price copying one prepared
+	// spell into a replacement book, for each spell level.
+	LostBookHoursPerLevel = 1
+	LostBookGoldPerLevel  = 10
+)
+
+// highestSlotLevel is the highest spell slot level a full caster of level has.
+func highestSlotLevel(level int) int {
+	highest := 0
+	for i, n := range FullCasterSlots(level) {
+		if n > 0 {
+			highest = i + 1
+		}
+	}
+	return highest
+}
+
+// CopyFoundSpellCost is the time and gold to copy a found spell of spellLevel.
+func CopyFoundSpellCost(spellLevel int) (hours, gold int) {
+	return spellLevel * FoundHoursPerLevel, spellLevel * FoundGoldPerLevel
+}
+
+// CopyFoundSpell copies a found Wizard spell, such as one on a spell scroll,
+// into the own book. It must be a level 1 or higher spell of the Wizard list,
+// of a level the Wizard can prepare, that the book does not hold. The offered
+// hours and gold must cover 2 hours and 50 GP per spell level. The scroll is
+// the caller's item and is not touched here. After it, the spell is prepared
+// like any other book spell.
+func CopyFoundSpell(b *Build, level int, spell string, hours, gold int) (*SpellCopy, error) {
+	s, err := wizardSpellbook(b, level)
+	if err != nil {
+		return nil, err
+	}
+	entry, ok := WizardListSpell(spell)
+	switch {
+	case !ok || entry.Level < 1:
+		return nil, fmt.Errorf("only a level 1 or higher Wizard spell can be copied into the book")
+	case entry.Level > highestSlotLevel(level):
+		return nil, fmt.Errorf("a level %d Wizard cannot prepare a level %d spell", level, entry.Level)
+	case slices.Contains(s.Book, spell):
+		return nil, fmt.Errorf("%q is already in the book", spell)
+	}
+	needHours, needGold := CopyFoundSpellCost(entry.Level)
+	if hours < needHours || gold < needGold {
+		return nil, fmt.Errorf("copying a found level %d spell takes %d hours and %d GP", entry.Level, needHours, needGold)
+	}
+	s.Book = append(slices.Clone(s.Book), spell)
+	return &SpellCopy{Spell: spell, Hours: needHours, Gold: needGold, SourceIDs: []string{wizardSpellcastingSource}}, nil
+}
+
+// LostBook is the public account of replacing a lost spellbook.
+type LostBook struct {
+	// Spells are the spells the new book holds.
+	Spells []string `json:"spells"`
+	Hours  int      `json:"hours"`
+	Gold   int      `json:"gold"`
+	// SourceIDs name the rule applied.
+	SourceIDs []string `json:"source_ids"`
+}
+
+// alwaysPrepared lists the spells the Wizard has prepared at all times: the
+// prepared list, then Signature and Mastery spells, which stay outside it.
+func (s *WizardSpellbook) alwaysPrepared() []string {
+	return slices.Concat(s.Prepared, s.Signature, s.Mastery)
+}
+
+// ReplaceLostBook reconstructs a lost spellbook from the spells the Wizard has
+// prepared, with the always prepared Signature and Mastery spells, at 1 hour
+// and 10 GP per spell level each. Every other spell the old book held is gone
+// until the Wizard finds it again. The offered hours and gold must cover the
+// price. The cantrips, prepared list and Savant record stay.
+func ReplaceLostBook(b *Build, level int, hours, gold int) (*LostBook, error) {
+	s, err := wizardSpellbook(b, level)
+	if err != nil {
+		return nil, err
+	}
+	keep := s.alwaysPrepared()
+	if len(keep) == 0 {
+		return nil, fmt.Errorf("a lost book can only be rebuilt from prepared spells, and none are prepared")
+	}
+	needHours, needGold := 0, 0
+	for _, id := range keep {
+		spell, _ := WizardListSpell(id)
+		needHours += spell.Level * LostBookHoursPerLevel
+		needGold += spell.Level * LostBookGoldPerLevel
+	}
+	if hours < needHours || gold < needGold {
+		return nil, fmt.Errorf("rebuilding the book takes %d hours and %d GP", needHours, needGold)
+	}
+	// Keep the old order for the spells that remain.
+	var next []string
+	for _, id := range s.Book {
+		if slices.Contains(keep, id) {
+			next = append(next, id)
+		}
+	}
+	s.Book = next
+	return &LostBook{Spells: slices.Clone(next), Hours: needHours, Gold: needGold, SourceIDs: []string{wizardSpellcastingSource}}, nil
+}
+
+// ChooseSpellMastery records the level 18 Wizard's Spell Mastery: one level 1
+// and one level 2 spell of its own book, each with an Action casting time.
+// They are always prepared and never count against the prepared list, so a
+// spell in the prepared list is refused. It can be done once.
+func ChooseSpellMastery(b *Build, level int, levelOne, levelTwo string) error {
+	s, err := wizardSpellbook(b, level)
+	if err != nil {
+		return err
+	}
+	if len(s.Mastery) != 0 || level < MasteryLevelMin {
+		return fmt.Errorf("choose Spell Mastery once, from Wizard level %d", MasteryLevelMin)
+	}
+	next := s.clone()
+	next.Mastery = []string{levelOne, levelTwo}
+	if err := validateWizardSpellbook(level, b.Features.Subclass, next); err != nil {
+		return err
+	}
+	s.Mastery = next.Mastery
+	return nil
+}
+
+// ReplaceCantrip swaps one known cantrip for another Wizard cantrip it does
+// not know. It is a Long Rest choice, made once by the caller per rest.
+func ReplaceCantrip(b *Build, level int, drop, add string) error {
+	s, err := wizardSpellbook(b, level)
+	if err != nil {
+		return err
+	}
+	next := s.clone()
+	i := slices.Index(next.Cantrips, drop)
+	if i < 0 || slices.Contains(next.Cantrips, add) {
+		return fmt.Errorf("replace a known cantrip with a Wizard cantrip you do not know")
+	}
+	next.Cantrips[i] = add
+	if err := validateWizardSpellbook(level, b.Features.Subclass, next); err != nil {
+		return err
+	}
+	s.Cantrips = next.Cantrips
+	return nil
+}
+
+// Long Rest choices a Wizard makes as the rest finishes (#1774, #1766). A
+// Long Rest entry is the usual entry, then optionally "+prepare=a,b,c" (the
+// new prepared list) and "+cantrip=old>new" (one cantrip replaced).
+const (
+	longRestPrepare = "+prepare="
+	longRestCantrip = "+cantrip="
+)
+
+// LongRestChoices are the Wizard's choices in a Long Rest entry.
+type LongRestChoices struct {
+	// Prepare is the new prepared list, when the Wizard changes it.
+	Prepare []string
+	// Drop and Add replace one cantrip, when set.
+	Drop, Add string
+}
+
+// None reports an entry with no Wizard choice.
+func (c LongRestChoices) None() bool { return len(c.Prepare) == 0 && c.Drop == "" }
+
+// LongRestEntry writes the one canonical spelling of a Long Rest entry with
+// the Wizard's choices.
+func LongRestEntry(base string, c LongRestChoices) string {
+	if len(c.Prepare) > 0 {
+		base += longRestPrepare + strings.Join(c.Prepare, ",")
+	}
+	if c.Drop != "" {
+		base += longRestCantrip + c.Drop + ">" + c.Add
+	}
+	return base
+}
+
+// ParseLongRestChoices splits a Long Rest entry into its rest part and the
+// Wizard's choices. Only the canonical spelling is read, and only a rest that
+// finishes carries choices.
+func ParseLongRestChoices(entry string) (base string, c LongRestChoices, ok bool) {
+	base, rest, found := strings.Cut(entry, "+")
+	if found {
+		rest = "+" + rest
+	}
+	if _, stopped, valid := ParseLongRestEntry(base); !valid || (found && stopped > 0) {
+		return "", c, false
+	}
+	if cantrip, after, ok := strings.Cut(rest, longRestCantrip); ok {
+		c.Drop, c.Add, ok = strings.Cut(after, ">")
+		if !ok || c.Drop == "" || c.Add == "" {
+			return "", LongRestChoices{}, false
+		}
+		rest = cantrip
+	}
+	if list, ok := strings.CutPrefix(rest, longRestPrepare); ok {
+		if c.Prepare = strings.Split(list, ","); slices.Contains(c.Prepare, "") {
+			return "", LongRestChoices{}, false
+		}
+	} else if rest != "" {
+		return "", LongRestChoices{}, false
+	}
+	misspelled := func(id string) bool { return id != "" && !spellIDPattern.MatchString(id) }
+	if entry != LongRestEntry(base, c) || slices.ContainsFunc(c.Prepare, misspelled) || misspelled(c.Drop) || misspelled(c.Add) {
+		return "", LongRestChoices{}, false
+	}
+	return base, c, true
+}
+
+// spellIDPattern is the spelling of a spell ID in a Long Rest entry.
+var spellIDPattern = regexp.MustCompile(`^[a-z0-9-]+$`)
+
+// applyLongRestChoices changes the Wizard's prepared list and cantrips as a
+// Long Rest finishes. A refused choice changes nothing.
+func applyLongRestChoices(b *Build, level int, c LongRestChoices) error {
+	if c.None() {
+		return nil
+	}
+	s, err := wizardSpellbook(b, level)
+	if err != nil {
+		return fmt.Errorf("only a Wizard changes its spells on a Long Rest")
+	}
+	saved := s.clone()
+	if len(c.Prepare) > 0 {
+		if err := PrepareSpells(b, level, c.Prepare); err != nil {
+			return err
+		}
+	}
+	if c.Drop != "" {
+		if err := ReplaceCantrip(b, level, c.Drop, c.Add); err != nil {
+			*s = *saved
+			return err
+		}
+	}
+	return nil
+}
+
+// LongRestChoiceReason names why the Wizard's choices in a Long Rest entry
+// would be refused, or "". It changes nothing.
+func LongRestChoiceReason(b *Build, sheet *CharacterSheet, entry string) string {
+	_, c, ok := ParseLongRestChoices(entry)
+	if !ok {
+		return "Choose an uninterrupted or resumed Long Rest, then the spells to prepare and a cantrip to replace."
+	}
+	if c.None() {
+		return ""
+	}
+	if b == nil || b.Features == nil || b.Features.Spellbook == nil || sheet == nil {
+		return "Only a Wizard changes its spells on a Long Rest."
+	}
+	probe := *b
+	features := *b.Features
+	features.Spellbook = b.Features.Spellbook.clone()
+	probe.Features = &features
+	if err := applyLongRestChoices(&probe, hitDiceLevel(sheet), c); err != nil {
+		return err.Error()
+	}
+	return ""
+}
+
+func hitDiceLevel(sheet *CharacterSheet) int {
+	_, level := hitDiceResource(sheet)
+	return level
+}
