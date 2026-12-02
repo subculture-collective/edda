@@ -59,6 +59,12 @@ type SpellDefense struct {
 	// offer the creature; false is a known invalid target (see
 	// srd521.InvalidTargetOutcome), offered like any other.
 	Humanoid *bool `json:"humanoid,omitempty"`
+	// Strength is optional: only Entangle reads it, and a creature without it
+	// can't be ruled into an Entangle's area.
+	Strength *int `json:"strength_save_modifier,omitempty"`
+	// Beast is optional, like Humanoid: Animal Friendship offers a creature that
+	// states it, and one that doesn't is unverified.
+	Beast *bool `json:"beast,omitempty"`
 }
 
 var defenseKeys = []string{"profile", "armor_class", "constitution_save_modifier", "wisdom_save_modifier", "plant", "sleeps", "exhaustion_immune"}
@@ -66,10 +72,10 @@ var defenseKeys = []string{"profile", "armor_class", "constitution_save_modifier
 // ParseSpellDefense reads one exact ruling.
 func ParseSpellDefense(raw []byte) (*SpellDefense, bool) {
 	var d SpellDefense
-	if !(exactFields(raw, defenseKeys...) || exactFields(raw, append(slices.Clone(defenseKeys), "humanoid")...)) || json.Unmarshal(raw, &d) != nil {
+	if !exactFieldsWith(raw, defenseKeys, "humanoid", "strength_save_modifier", "beast") || json.Unmarshal(raw, &d) != nil {
 		return nil, false
 	}
-	if d.Profile != defenseProfile || d.ArmorClass < 1 || d.ArmorClass > 40 || d.Constitution < -10 || d.Constitution > 20 || d.Wisdom < -10 || d.Wisdom > 20 {
+	if d.Profile != defenseProfile || d.ArmorClass < 1 || d.ArmorClass > 40 || d.Constitution < -10 || d.Constitution > 20 || d.Wisdom < -10 || d.Wisdom > 20 || (d.Strength != nil && (*d.Strength < -10 || *d.Strength > 20)) {
 		return nil, false
 	}
 	return &d, true
@@ -155,7 +161,7 @@ func ReadAreaRuling(stats []byte, location *uuid.UUID, spell srd521.CohortSpell,
 	if area.FromCaster {
 		reach = 0
 	}
-	if r.Profile != areaProfile || r.Location != *location || r.Hidden == nil || *r.Hidden || r.ClearPath == nil || !*r.ClearPath || r.Distance == nil || *r.Distance < 0 || *r.Distance > reach || r.Size == nil || *r.Size != area.SizeAt(spell.Level, slot) {
+	if r.Profile != areaProfile || r.Location != *location || r.Hidden == nil || *r.Hidden || r.ClearPath == nil || !*r.ClearPath || r.Distance == nil || *r.Distance < 0 || *r.Distance > reach || r.Size == nil || !area.AllowsSize(*r.Size, spell.Level, slot) {
 		return r, false
 	}
 	seen := map[uuid.UUID]bool{}
@@ -577,6 +583,30 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		plan.Targets = slices.DeleteFunc(found, func(t CohortTarget) bool {
 			return t.Defense == nil || srd521.StatedValidity(t.Defense.Humanoid) == srd521.TargetUnverified
 		})
+	case spell.ID == srd521.AnimalFriendshipSpell:
+		plan.MaxTargets = srd521.AnimalFriendshipTargets(slot)
+		var encounter *combat.Encounter
+		if encounter, err = ReadEncounter(ctx, database, campaign.ID); err != nil {
+			break
+		}
+		if encounter == nil || encounter.Status != "active" {
+			return "Animal Friendship needs an active encounter: a charmed creature's conditions are tracked only there.", nil
+		}
+		if !sees {
+			break
+		}
+		var found []CohortTarget
+		if found, err = readCohortCreatures(ctx, database, campaign, pc, ranged, lock); err != nil {
+			break
+		}
+		if found, err = withDefense(ctx, database, campaign.ID, found, lock); err != nil {
+			break
+		}
+		// A creature whose type is unstated is unverified and isn't offered. A
+		// ruled non-Beast is offered alike, so the offer never discloses it.
+		plan.Targets = slices.DeleteFunc(found, func(t CohortTarget) bool {
+			return t.Defense == nil || srd521.StatedValidity(t.Defense.Beast) == srd521.TargetUnverified
+		})
 	case spell.ID == srd521.FreedomOfMovementSpell:
 		plan.MaxTargets = srd521.FreedomOfMovementTargets(slot)
 		var found []CohortTarget
@@ -607,12 +637,27 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 			plan.Targets = nil
 		}
 	case hasArea:
-		needDefense := area.Ability == "constitution" || area.Ability == "wisdom"
+		if spell.ID == srd521.EntangleSpell {
+			encounter, err := ReadEncounter(ctx, database, campaign.ID)
+			if err != nil {
+				return "", err
+			}
+			if encounter == nil || encounter.Status != "active" {
+				return "Entangle needs an active encounter: a restrained creature's escape is tracked only there.", nil
+			}
+		}
+		needDefense := area.Ability == "constitution" || area.Ability == "wisdom" || area.Ability == "strength"
 		var reason string
 		if plan.Area, reason, err = readCohortArea(ctx, database, campaign, pc, spell, slot, needDefense, lock); err != nil || plan.Area == nil {
 			return reason, err
 		}
 		switch {
+		case spell.ID == srd521.EntangleSpell && slices.ContainsFunc(plan.Area.Creatures, func(t CohortTarget) bool {
+			return t.Kind == "creature" && t.Defense.Strength == nil
+		}):
+			// Entangle reads a Strength saving throw; a creature without a
+			// ruled modifier would be spared by a guess.
+			return unresolvedArea, nil
 		case spell.ID == srd521.SleepSpell:
 			for _, t := range plan.Area.Creatures {
 				if t.Kind == "creature" {
@@ -651,6 +696,13 @@ func circleEncounterLimit(plan *CohortPlan, encounter *combat.Encounter, pc doma
 		if plan.Teleport != nil && plan.Teleport.Foe == nil {
 			return "Misty Step needs its destination's distance from the foe ruled for an encounter."
 		}
+	case spell.ID == srd521.EntangleSpell && plan.Area != nil:
+		// The restraint is tracked for the encounter's creatures only.
+		for _, c := range plan.Area.Creatures {
+			if c.ID != pc.ID && !slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool { return a.ID == c.ID }) {
+				return "The ruled area names a creature this encounter doesn't track; its restraint needs adjudication."
+			}
+		}
 	case plan.Area != nil:
 		// A Cone or Line starts at the caster, so a creature it names can't be
 		// farther than its length.
@@ -676,7 +728,7 @@ func circleExcluded(plan *CohortPlan, encounter *combat.Encounter, pc domain.Pla
 		return t.ID != pc.ID
 	case spell.ID == srd521.LesserRestoration:
 		return t.Holder != pc.ID
-	case attacks || spell.ID == srd521.BlightSpell || spell.ID == srd521.HoldPersonSpell:
+	case attacks || spell.ID == srd521.BlightSpell || spell.ID == srd521.HoldPersonSpell || spell.ID == srd521.AnimalFriendshipSpell:
 		if t.Kind != "creature" {
 			return false
 		}

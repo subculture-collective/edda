@@ -127,6 +127,13 @@ func applyPlayerDamage(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.
 		if aura != nil {
 			resistances = append(resistances, srd521.AuraOfLifeResistance(aura.CastID))
 		}
+		stone, err := game.ReadCohortEffects(ctx, tx, campaignID, actorID, srd521.StoneskinSpell, now)
+		if err != nil {
+			return nil, err
+		}
+		if len(stone) > 0 {
+			resistances = append(resistances, srd521.StoneskinResistances(stone[0].Concentration.ID)...)
+		}
 		if rage := encounter.RageOf(actorID); rage != nil {
 			resistances = append(resistances, srd521.RageResistances(rage.ID)...)
 		}

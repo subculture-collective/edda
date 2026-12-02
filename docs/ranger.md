@@ -103,10 +103,17 @@ Fighter, Wizard or other subclass is refused. The sheet then lists Hunter's Lore
 and Hunter's Prey at 3, Defensive Tactics at 7, Superior Hunter's Prey at 11 and
 Superior Hunter's Defense at 15. Their effects are not played.
 
+## Spell casting
+
+Casting is a separate isolated caster, not this fixture: see [Ranger
+spells](spell-cohort.md#ranger-spells) (#1035, #1036, #1039, #1046, #1054, #1057,
+#1058, #1059, #1062, #1066, #1072, #1075, #1083, #1086). This fixture still has
+no `casting`.
+
 ## Not played
 
-Favored Enemy and Hunter's Mark, Weapon Mastery, the Fighting Style, Druidic
-Warrior's cantrips, casting, the ability score increases, Tireless, Nature's
+Favored Enemy and the Favored Enemy form of Hunter's Mark, Weapon Mastery, the Fighting Style, Druidic
+Warrior's cantrip choice, the ability score increases, Tireless, Nature's
 Veil, Feral Senses, Relentless Hunter, Precise Hunter, Foe Slayer, the Epic Boon
 and the Hunter's feature effects are not played.
 

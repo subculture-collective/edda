@@ -96,7 +96,11 @@ func resolveDeclaredFall(ctx context.Context, tx pgx.Tx, campaignID, actorID uui
 		if err != nil {
 			return nil, err
 		}
-		check, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: ability, Skill: skill, Guidance: guidance}, srd521.Difficulty{Value: srd521.FallWaterDC, PlayerKnown: true, OutcomeKnown: true}, dice)
+		enhanced, err := game.EnhanceAbilityCastID(ctx, tx, campaignID, actorID, ability, now)
+		if err != nil {
+			return nil, err
+		}
+		check, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: ability, Skill: skill, Guidance: guidance, Enhanced: enhanced}, srd521.Difficulty{Value: srd521.FallWaterDC, PlayerKnown: true, OutcomeKnown: true}, dice)
 		if err != nil {
 			return nil, err
 		}

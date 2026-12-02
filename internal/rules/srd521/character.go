@@ -93,6 +93,9 @@ type CharacterSheet struct {
 	// Speed is the walking Speed in feet, set only by a build whose Speed Edda
 	// derives; without it an encounter uses 30 feet.
 	Speed *Value `json:"speed,omitempty"`
+	// Senses are the senses a live spell gives the character, such as the
+	// Darkvision spell's 150 feet.
+	Senses []SheetSense `json:"senses,omitempty"`
 	// ClimbSpeed and SwimSpeed are the isolated Ranger's Roving Speeds in feet,
 	// equal to its Speed; 0 without the feature.
 	ClimbSpeed int `json:"climb_speed,omitempty"`
@@ -362,8 +365,8 @@ func projectBuild(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, erro
 		}
 		return projectFeatureFixture(sheet, b, level, hp, maxHP, xp)
 	}
-	// The spell cohort Cleric is projected only as its isolated fixture.
-	if b != nil && b.Class == "cleric" && b.Casting != nil && b.Casting.SpellCohort != nil {
+	// The spell cohort Cleric or Ranger is projected only as its isolated fixture.
+	if b != nil && (b.Class == "cleric" || b.Class == "ranger") && b.Casting != nil && b.Casting.SpellCohort != nil {
 		sheet, err := newSheet(b)
 		if err != nil {
 			return nil, err

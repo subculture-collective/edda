@@ -65,6 +65,8 @@ func saverFor(ctx context.Context, tx pgx.Tx, campaignID, caster uuid.UUID, loca
 			s.Save.Modifier = facts.Defense.Constitution
 		case ability == "wisdom" && facts.Defense != nil:
 			s.Save.Modifier = facts.Defense.Wisdom
+		case ability == "strength" && facts.Defense != nil && facts.Defense.Strength != nil:
+			s.Save.Modifier = *facts.Defense.Strength
 		default:
 			return nil, ErrActionRefresh
 		}
@@ -251,6 +253,8 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 			return err
 		}
 		result(first, "withers and dies; it makes no saving throw")
+	case spell.ID == srd521.AnimalFriendshipSpell:
+		return confirmAnimalFriendship(ctx, tx, campaignID, pc, targets, encounter, request, r, dc, dice)
 	case spell.ID == srd521.HoldPersonSpell:
 		return confirmHoldPerson(ctx, tx, campaignID, pc, targets, encounter, request, r, dc, dice)
 	case spell.ID == srd521.FreedomOfMovementSpell:
@@ -437,11 +441,24 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
 		return nil
 	}
-	h, err := damageAreaTarget(ctx, tx, campaignID, t.ID, false, []srd521.DamagePart{{Type: cantrip.Type, Amount: attack.Damage}}, "spell-"+request.ActionID.String(), encounter, dice)
+	parts := []srd521.DamagePart{{Type: cantrip.Type, Amount: attack.Damage}}
+	// Hunter's Mark: a hit on the marked creature adds 1d6 Force damage.
+	mark, err := srd521.RollHuntersMarkOn(sheet.Concentration, t.ID.String(), now, attack.Outcome, dice)
 	if err != nil {
 		return err
 	}
-	outcome += fmt.Sprintf(": takes %d %s damage", h.Taken, cantrip.Type) + h.Note
+	if mark != nil {
+		parts = append(parts, srd521.DamagePart{Type: "force", Amount: mark.Damage})
+	}
+	h, err := damageAreaTarget(ctx, tx, campaignID, t.ID, false, parts, "spell-"+request.ActionID.String(), encounter, dice)
+	if err != nil {
+		return err
+	}
+	if mark != nil {
+		outcome += fmt.Sprintf(": takes %d damage (%d %s, and %d Force from Hunter's Mark: %s)", h.Taken, attack.Damage, cantrip.Type, mark.Damage, joinFaces(mark.Dice)) + h.Note
+	} else {
+		outcome += fmt.Sprintf(": takes %d %s damage", h.Taken, cantrip.Type) + h.Note
+	}
 	switch spell.ID {
 	case srd521.RayOfFrostSpell:
 		if actor != nil {
@@ -563,6 +580,18 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		}
 	}
 	switch spell.ID {
+	case srd521.EntangleSpell:
+		if err := confirmEntangle(ctx, tx, campaignID, pc, ruled, encounter, request, r, dc, dice); err != nil {
+			return err
+		}
+	case srd521.AlarmSpell:
+		alert := "a handbell sounds for 10 seconds within 60 feet of the area"
+		if srd521.AlarmMode(plan.Choice) == srd521.AlarmMental {
+			alert = "a mental ping reaches you, and wakes you, while you are within 1 mile of the area"
+		}
+		r.Results = append(r.Results, srd521.CohortResult{Target: "Alarm", Outcome: fmt.Sprintf("guards the ruled area, no larger than a 20-foot Cube (%d feet), for 8 hours; whenever a creature touches or enters it, %s. Designated not to set it off: %s", *ruled.Ruling.Size, alert, ruled.Names())})
+	case srd521.SpikeGrowthSpell:
+		r.Results = append(r.Results, srd521.CohortResult{Target: "Spike Growth", Outcome: fmt.Sprintf("the ruled %d-foot-radius Sphere of ground becomes Difficult Terrain for up to 10 minutes, camouflaged to look natural; ruled in it: %s", *ruled.Ruling.Size, ruled.Names())})
 	case srd521.FogCloudSpell:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Fog Cloud", Outcome: fmt.Sprintf("a Heavily Obscured %d-foot-radius Sphere of fog fills the ruled area for up to 1 hour or until a strong wind disperses it; ruled in it: %s", *ruled.Ruling.Size, ruled.Names())})
 	case srd521.StinkingCloudSpell:
@@ -686,11 +715,15 @@ func confirmSleep(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 	return nil
 }
 
-// endZone ends the caster's live zone. A Web's Restrained instances go with it:
-// the webs are gone, so nobody is held by them.
+// endZone ends the caster's live zone. A Web's or Entangle's Restrained
+// instances go with it: the webs and plants are gone, so nobody is held by them.
 func endZone(e *combat.Encounter) {
 	if e.Zone != nil && e.Zone.Spell == srd521.WebSpell {
 		e.EndSource(srd521.WebSource)
+	}
+	// Entangle's plants disappear when the spell ends.
+	if e.Zone != nil && e.Zone.Spell == srd521.EntangleSpell {
+		e.EndSource(srd521.EntangleSource)
 	}
 	e.Zone = nil
 }
@@ -743,6 +776,102 @@ func confirmHoldPerson(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 		} else {
 			encounter.StartHold(t.ID, combat.HoldEffect{CastID: request.ActionID.String(), CasterID: pc.ID, DC: dc})
 			outcome += ": it has the Paralyzed condition, and saves again at the end of each of its turns"
+		}
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
+	}
+	return nil
+}
+
+// confirmEntangle makes each creature in the area when the spell is cast, other
+// than the caster, save (Strength). A failure is Restrained through the shared
+// condition adapter, unless it is immune; the restraint lasts until the spell
+// ends or the creature frees itself. The ground is Difficult Terrain through the
+// zone the cast starts.
+func confirmEntangle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, ruled *game.CohortArea, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
+	if !activeEncounter(encounter) {
+		return ErrActionRefresh
+	}
+	r.Results = append(r.Results, srd521.CohortResult{Target: "Entangle", Outcome: fmt.Sprintf("grasping plants turn the ruled 20-foot square into Difficult Terrain for up to 1 minute; a creature in it, other than you, saves or is Restrained; ruled in it: %s", ruled.Names())})
+	for _, t := range ruled.Creatures {
+		if t.ID == pc.ID {
+			continue
+		}
+		if encounterActor(encounter, t.ID) == nil {
+			return ErrActionRefresh
+		}
+		saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, t.ID, "strength", "none", dc, encounter)
+		if err != nil {
+			return err
+		}
+		ok, err := saver.Save.Resolve(dice)
+		if err != nil {
+			return err
+		}
+		if ok {
+			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: saveWord(true, "strength") + ": it is not restrained"})
+			continue
+		}
+		instance := srd521.ConditionInstance{ID: "entangle:" + request.ActionID.String(), Condition: srd521.ConditionRestrained, Source: srd521.EntangleSource}
+		applied, err := ApplyConditionInstance(ctx, tx, campaignID, t.ID, encounter, instance, dice)
+		if err != nil {
+			return err
+		}
+		outcome := saveWord(false, "strength")
+		if applied.Applied {
+			if encounter.Active().ID == t.ID {
+				encounter.StopIfPinned()
+			}
+			outcome += ": it has the Restrained condition until the spell ends or it frees itself with a Strength (Athletics) check"
+		} else {
+			outcome += ": it is immune to the Restrained condition"
+		}
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
+	}
+	return nil
+}
+
+// confirmAnimalFriendship rolls each chosen Beast's Wisdom save. A creature that
+// fails is Charmed by the caster through the shared condition adapter, unless it
+// is immune; the Charmed instance ends when the creature takes damage.
+func confirmAnimalFriendship(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
+	if !activeEncounter(encounter) {
+		return ErrActionRefresh
+	}
+	for _, t := range targets {
+		if t.Kind != "creature" || encounterActor(encounter, t.ID) == nil || t.Defense == nil {
+			return ErrActionRefresh
+		}
+		switch srd521.StatedValidity(t.Defense.Beast) {
+		case srd521.TargetUnverified:
+			return ErrActionRefresh
+		case srd521.TargetInvalid:
+			// The slot stays spent. The spell does nothing on a success, so the
+			// creature appears to succeed; no save is rolled.
+			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: srd521.InvalidTargetOutcome(saveWord(true, "wisdom")+": it is not charmed", true)})
+			continue
+		}
+		saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, t.ID, "wisdom", "none", dc, encounter)
+		if err != nil || saver.Defense == nil {
+			return cmpErr(err)
+		}
+		ok, err := saver.Save.Resolve(dice)
+		if err != nil {
+			return err
+		}
+		if ok {
+			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: saveWord(true, "wisdom") + ": it is not charmed"})
+			continue
+		}
+		instance := srd521.ConditionInstance{ID: "animal-friendship:" + request.ActionID.String() + ":" + t.ID.String(), Condition: srd521.ConditionCharmed, Source: srd521.AnimalFriendshipSource, Creator: pc.ID.String()}
+		applied, err := ApplyConditionInstance(ctx, tx, campaignID, t.ID, encounter, instance, dice)
+		if err != nil {
+			return err
+		}
+		outcome := saveWord(false, "wisdom")
+		if applied.Applied {
+			outcome += ": it is Charmed by you; damage to it ends the spell on it"
+		} else {
+			outcome += ": it is immune to the Charmed condition"
 		}
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
 	}

@@ -44,6 +44,30 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		switch spell.ID {
 		case srd521.GuidanceSpell, srd521.ResistanceSpell:
 			casting.Concentration.RecipientIDs = []string{first.ID.String()}
+		case srd521.HuntersMarkSpell:
+			casting.Concentration.RecipientIDs = []string{first.ID.String()}
+		case srd521.PassWithoutTrace:
+			// The caster is always in its own aura, chosen or not.
+			casting.Concentration.RecipientIDs = []string{pc.ID.String()}
+			for _, t := range targets {
+				if t.ID != pc.ID {
+					casting.Concentration.RecipientIDs = append(casting.Concentration.RecipientIDs, t.ID.String())
+				}
+			}
+		case srd521.AlarmSpell:
+			ruled := plan.Area
+			if ruled == nil || ruled.Ruling.Size == nil {
+				return nil, ErrActionRefresh
+			}
+			excluded := []string{}
+			for _, c := range ruled.Creatures {
+				excluded = append(excluded, c.ID.String())
+			}
+			fixture.Alarms = srd521.AddAlarm(fixture.Alarms, srd521.AlarmWard{CastID: request.ActionID.String(), Mode: srd521.AlarmMode(plan.Choice), SizeFeet: *ruled.Ruling.Size, Excluded: excluded, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.AlarmSeconds}, r.TimeAfter)
+		case srd521.EnhanceAbilitySpell, srd521.StoneskinSpell:
+			for _, t := range targets {
+				casting.Concentration.RecipientIDs = append(casting.Concentration.RecipientIDs, t.ID.String())
+			}
 		case srd521.WardingBondSpell:
 			// A new cast on either connected creature ends the earlier bond.
 			ids := []string{pc.ID.String(), first.ID.String()}
@@ -76,6 +100,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	switch {
 	case plan.Choice == srd521.CohortEnd:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Warding Bond", Outcome: "dismissed"})
+	case srd521.IsRangerSpell(spell.ID):
+		if err := confirmRanger(ctx, tx, campaignID, pc, prepared, targets, request, r); err != nil {
+			return nil, err
+		}
 	case srd521.IsCircleSpell(spell.ID):
 		if err := confirmCircle(ctx, tx, campaignID, pc, prepared, sheet, targets, encounter, request, r, dice); err != nil {
 			return nil, err

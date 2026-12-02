@@ -95,7 +95,7 @@ func Lifecycle(b *Build, sheet *CharacterSheet, kind, entry, actionID string, no
 		}
 		return nil, fmt.Errorf("the class feature fixture supports only a Short or Long Rest")
 	}
-	if b == nil || b.Class != "cleric" || b.Casting == nil || sheet == nil || sheet.Spellcasting == nil || sheet.HP.Value <= 0 || now < 0 {
+	if b == nil || (b.Class != "cleric" && !isCohortBuild(b)) || b.Casting == nil || sheet == nil || sheet.Spellcasting == nil || sheet.HP.Value <= 0 || now < 0 {
 		return nil, fmt.Errorf("conscious supported caster and campaign clock required")
 	}
 	// The Spirit Guardians fixture has no rest, preparation or other casting.

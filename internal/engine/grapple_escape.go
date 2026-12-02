@@ -21,7 +21,7 @@ var escapeSkills = map[string]string{"athletics": "strength", "acrobatics": "dex
 
 // resolveEscape rolls the active player's Strength (Athletics) or Dexterity
 // (Acrobatics) check against its first grapple's escape DC and ends that
-// grapple on a success. A web's Restrained condition takes Athletics only,
+// grapple on a success. A web's or Entangle's Restrained condition takes Athletics only,
 // against the caster's spell save DC. Freedom of Movement escapes a nonmagical
 // restraint with no check. The caller has already spent the action, or the 5
 // feet of movement.
@@ -40,9 +40,9 @@ func resolveEscape(encounter *combat.Encounter, sheet *srd521.CharacterSheet, sk
 		return nil, ErrActionRefresh
 	}
 	dc, glossary := grapple.EscapeDC, "grappled"
-	if grapple.Source == srd521.WebSource {
+	if srd521.EscapableSpellSource(grapple.Source) {
 		z := encounter.Zone
-		if skill != "athletics" || z == nil || grapple.ID != "web:"+z.CastID || z.DC < 1 {
+		if skill != "athletics" || z == nil || grapple.ID != srd521.EscapableInstancePrefix(grapple.Source)+z.CastID || z.DC < 1 {
 			return nil, ErrActionRefresh
 		}
 		dc, glossary = z.DC, "restrained"
