@@ -156,3 +156,34 @@ func TestTeleportMovesTheCasterWithoutProvokingAnything(t *testing.T) {
 	}
 	_ = p
 }
+
+func TestStaggeringBlowSpendsOnTheNextSaveAndStopsOpportunityAttacksUntilTheBarbariansTurn(t *testing.T) {
+	e, p, n := meleeEncounter(t, 30)
+	e.Stagger(n, p)
+	foe := npcActor(e)
+	if e.CanOpportunityAttack(n) || !e.CanOpportunityAttack(p) {
+		t.Fatal("the foe alone loses its Opportunity Attacks")
+	}
+	// The next saving throw has Disadvantage and spends the rider once.
+	if reason := foe.SaveConditions().SaveDisadvantage("strength"); reason != srd521.StaggeringBlowSave || foe.StaggeredSave {
+		t.Fatalf("first save: %q %+v", reason, foe)
+	}
+	if reason := foe.SaveConditions().SaveDisadvantage("strength"); reason != "" {
+		t.Fatalf("second save: %q", reason)
+	}
+	// A second blow renews the rider; spell saves spend it the same way.
+	e.Stagger(n, p)
+	if !foe.TakeStaggered() || foe.TakeStaggered() {
+		t.Fatal("TakeStaggered spends once")
+	}
+	// The suppression outlives the foe's own turn and ends when the Barbarian's
+	// next turn starts.
+	e.Advance()
+	if e.Active().ID != n || e.CanOpportunityAttack(n) {
+		t.Fatal("the foe's own turn start ended the rider")
+	}
+	e.Advance()
+	if e.Active().ID != p || !e.CanOpportunityAttack(n) || foe.StaggeredBy != uuid.Nil {
+		t.Fatalf("the Barbarian's turn: %+v", foe)
+	}
+}

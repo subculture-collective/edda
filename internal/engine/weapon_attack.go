@@ -321,7 +321,7 @@ func applyMastery(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 				return err
 			}
 			m.DC = srd521.ToppleDC(sheet, weapon)
-			if m.Save, err = srd521.ResolveTargetSaveOf("constitution", con, foe.Conditions, bless, m.DC, dice); err != nil {
+			if m.Save, err = srd521.ResolveTargetSaveOf("constitution", con, foe.SaveConditions(), bless, m.DC, dice); err != nil {
 				return err
 			}
 			if m.Save.Outcome == "failure" {
@@ -433,7 +433,7 @@ func cunningEffect(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 	if err != nil {
 		return err
 	}
-	if e.Save, err = srd521.ResolveTargetSaveOf(ability, modifier, foe.Conditions, bless, c.DC, dice); err != nil {
+	if e.Save, err = srd521.ResolveTargetSaveOf(ability, modifier, foe.SaveConditions(), bless, c.DC, dice); err != nil {
 		return err
 	}
 	if e.Save.Outcome != "failure" {

@@ -27,6 +27,21 @@ type Conditions struct {
 	Unconscious   bool `json:"unconscious,omitempty"`
 	// Instances holds the source-bound conditions; see ConditionInstance.
 	Instances []ConditionInstance `json:"instances,omitempty"`
+	// saveRider names a one-shot Disadvantage on the next saving throw, such
+	// as Staggering Blow's. It is set on a copy just before the roll and never
+	// saved.
+	saveRider string
+}
+
+// StaggeringBlowSave is the reason a Staggering Blow gives for Disadvantage on
+// the next saving throw.
+const StaggeringBlowSave = "Staggering Blow"
+
+// WithSaveRider returns c with Disadvantage on its next saving throw, for
+// reason. The copy is meant for one roll.
+func (c Conditions) WithSaveRider(reason string) Conditions {
+	c.saveRider = reason
+	return c
 }
 
 // IsIncapacitated reports the Incapacitated condition from any supported
@@ -164,7 +179,7 @@ func (c Conditions) SaveDisadvantage(ability string) string {
 	if ability == "dexterity" && c.Has(ConditionRestrained) {
 		return RestrainedSave
 	}
-	return ""
+	return c.saveRider
 }
 
 // UnavailableReason names why an incapacitated actor cannot take a choice, or

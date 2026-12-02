@@ -459,7 +459,7 @@ func (r *emanationRun) cunningRepeat(ctx context.Context, encounter *combat.Enco
 		encounter.EndAffliction(t.TargetID, t.ID)
 		return nil
 	}
-	save, err := srd521.ResolveTargetSaveOf(t.Ability, t.Amount, a.Conditions, "", t.DC, r.dice)
+	save, err := srd521.ResolveTargetSaveOf(t.Ability, t.Amount, a.SaveConditions(), "", t.DC, r.dice)
 	if err != nil {
 		return err
 	}

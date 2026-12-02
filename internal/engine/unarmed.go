@@ -246,7 +246,7 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		return nil, err
 	}
 	r.DC = srd521.UnarmedDC(sheet, choice.Ability())
-	if r.Save, err = srd521.ResolveTargetSave(saves, foe.Conditions, bless, r.DC, dice); err != nil {
+	if r.Save, err = srd521.ResolveTargetSave(saves, foe.SaveConditions(), bless, r.DC, dice); err != nil {
 		return nil, err
 	}
 	r.Applied = r.Save.Outcome == "failure"
@@ -300,8 +300,9 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 // applyBrutalEffect applies a hit's Brutal Strike effect: Forceful Blow pushes
 // the target 15 feet and may move the player toward it; Hamstring Blow takes 15
 // feet of its Speed until the player's next turn starts; Sundering Blow gives
-// another creature's next attack roll against it +5 until then. Staggering
-// Blow is recorded only.
+// another creature's next attack roll against it +5 until then; Staggering Blow
+// gives its next saving throw Disadvantage and stops its Opportunity Attacks
+// until then.
 func applyBrutalEffect(encounter *combat.Encounter, player, target uuid.UUID, choice srd521.UnarmedChoice) (string, error) {
 	switch choice.Brutal {
 	case srd521.BrutalForcefulBlow:
@@ -322,6 +323,9 @@ func applyBrutalEffect(encounter *combat.Encounter, player, target uuid.UUID, ch
 	case srd521.BrutalSunderingBlow:
 		encounter.Sunder(target, player)
 		return fmt.Sprintf("Sundering Blow: the next attack roll another creature makes against it before the start of your next turn has a +%d bonus.", combat.SunderingBonus), nil
+	case srd521.BrutalStaggeringBlow:
+		encounter.Stagger(target, player)
+		return "Staggering Blow: it has Disadvantage on the next saving throw it makes, and it can't make Opportunity Attacks until the start of your next turn.", nil
 	}
 	return srd521.BrutalEffectNames[choice.Brutal] + " is recorded but not applied yet.", nil
 }

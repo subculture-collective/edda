@@ -146,6 +146,12 @@ type EncounterActor struct {
 	// HamstrungBy is the Barbarian whose Hamstring Blow takes 15 feet of
 	// the actor's Speed until the start of that Barbarian's next turn.
 	HamstrungBy uuid.UUID `json:"hamstrung_by,omitempty"`
+	// StaggeredSave is a Staggering Blow's Disadvantage on this actor's next
+	// saving throw, kept until that save is rolled. StaggeredBy is the
+	// Barbarian whose Staggering Blow stops its Opportunity Attacks until the
+	// start of that Barbarian's next turn.
+	StaggeredSave bool      `json:"staggered_save,omitempty"`
+	StaggeredBy   uuid.UUID `json:"staggered_by,omitempty"`
 	// MasterySlowedBy is the player whose Slow mastery hit takes
 	// srd521.SlowFeet of the actor's Speed until the start of its next turn.
 	MasterySlowedBy uuid.UUID `json:"mastery_slowed_by,omitempty"`
