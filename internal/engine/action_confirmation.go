@@ -267,7 +267,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				held = encounter.Spend(pc.ID, combat.EncounterRetreat) != nil
 			}
 		} else {
-			spendErr = encounter.Spend(pc.ID, game.SpendKind(request.Intent))
+			spendErr = encounter.Spend(pc.ID, prepared.SpendKind(request.Intent))
 		}
 		if spendErr != nil {
 			return nil, ErrActionRefresh
@@ -1276,6 +1276,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			if err := saveSpellClock(ctx, tx, campaignID, effect.TimeAfter); err != nil {
 				return nil, err
 			}
+			// A rest that passes dawn recharges the campaign's wands.
+			if effect.ItemRecharges, err = rechargeAtDawn(ctx, tx, campaignID, effect.TimeBefore, effect.TimeAfter, dice); err != nil {
+				return nil, err
+			}
 		}
 		receipt = effect
 		tool = "srd_effect"
@@ -1306,6 +1310,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			}
 		} else {
 			narrative += fmt.Sprintf(" Time advanced %d seconds; HP %d to %d; slots %d to %d; Hit Dice %d to %d.", effect.TimeAfter-effect.TimeBefore, effect.HPBefore, effect.HPAfter, effect.SlotsBefore, effect.SlotsAfter, effect.HitDiceBefore, effect.HitDiceAfter)
+		}
+		for _, c := range effect.ItemRecharges {
+			narrative += fmt.Sprintf(" Dawn: the wand regains %d charges (%d to %d).", c.After-c.Before, c.Before, c.After)
 		}
 	} else if srd521.IsCounterspell(request.Intent.Kind) {
 		attempt, err := resolvePendingCast(ctx, tx, campaignID, pc, prepared, sheet, encounter, request.Intent.Kind, dice)
@@ -1354,6 +1361,16 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrativeTarget = targetName
 		}
 		narrative = fmt.Sprintf("%s casts Cure Wounds on %s using a level 1 slot: regains %d HP (%d to %d). Magic action recorded; %d level 1 slots remain.", pc.Name, narrativeTarget, cast.Healing, cast.HPBefore, cast.HPAfter, cast.SlotsAfter)
+	} else if srd521.IsItemActivation(request.Intent.Kind) {
+		item, err := confirmItemActivation(ctx, tx, campaignID, pc, sheet, prepared, request, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = item, "srd_item", item.Item
+		narrative = item.Reason
+		for _, c := range item.Recharges {
+			narrative += fmt.Sprintf(" Dawn: the wand regains %d charges (%d to %d).", c.After-c.Before, c.Before, c.After)
+		}
 	} else if request.Intent.Kind == srd521.ConsumableUse {
 		target := prepared.HealingTarget(request.TargetID)
 		hp, maxHP, targetName := pc.HP, pc.MaxHP, pc.Name

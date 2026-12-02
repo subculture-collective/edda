@@ -379,6 +379,11 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if active && (intent.Kind == srd521.DetectMagicStudy || (!result.IsCohortCast() && intent.Kind == srd521.SpellCast && intent.EntryID == srd521.DetectMagicID)) {
 		return unavailable("Detect Magic is available outside encounters only.")
 	}
+	// Only a Signal Whistle and a Ring of Jumping are used in an encounter;
+	// attunement takes a Short Rest.
+	if active && p.Available && srd521.IsItemActivation(intent.Kind) && (result.Item == nil || !result.Item.Encounter) {
+		return unavailable("That item action is available outside encounters only.")
+	}
 	// Rolling Initiative interrupts a rest, so none starts during an encounter.
 	if active && p.Available && (intent.Kind == srd521.ShortRest || intent.Kind == srd521.LongRest) {
 		return unavailable("Rolling Initiative interrupts a rest; finish the encounter first.")
@@ -947,7 +952,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			p.SourceIDs = append(p.SourceIDs, rageSource)
 		}
 
-	case srd521.EndConcentration, srd521.SpellCast, srd521.ConsumableUse:
+	case srd521.EndConcentration, srd521.SpellCast, srd521.ConsumableUse, srd521.ItemUse:
 	case combat.EncounterMove, combat.EncounterDash, combat.EncounterDodge, combat.EncounterDisengage, combat.EncounterHide, combat.EncounterEndTurn, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterStand, combat.EncounterDecline:
 		restoring := intent.Kind == combat.EncounterEndTurn && intent.EntryID != ""
 		cunning := intent.EntryID == combat.CunningActionEntry && (intent.Kind == combat.EncounterDash || intent.Kind == combat.EncounterDisengage || intent.Kind == combat.EncounterHide)
@@ -1156,7 +1161,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return unavailable(err.Error())
 		}
 	} else if intent.Kind != srd521.EndConcentration {
-		if err := copy.Spend(pc.ID, SpendKind(intent)); err != nil {
+		if err := copy.Spend(pc.ID, result.SpendKind(intent)); err != nil {
 			return unavailable(err.Error())
 		}
 	}
