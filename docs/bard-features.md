@@ -88,8 +88,13 @@ All four are Bard-list spells with a Verbal component only.
   loses the Charmed, Frightened, Paralyzed, Poisoned and Stunned conditions from
   every source, through the shared condition-ending adapter. Other conditions
   stay. A dying character is a valid target. It offers the Bard and its own
-  characters only, as the adapter serves characters. **Standing up from Prone
-  with the target's Reaction is not played.**
+  characters only, as the adapter serves characters. The option
+  `power-word-heal:stand` also has a Prone target spend its own Reaction to
+  stand up; it never stands on its own. It needs an active encounter, where the
+  only Reaction tracked is the player character's, so it is offered for the
+  Bard itself, Prone and with its Reaction available, and costs that Reaction.
+  A target still Incapacitated after the spell takes no Reaction: it stays
+  Prone and keeps the Reaction.
 - **Power Word Kill (#506).** A visible creature with 100 Hit Points or fewer
   dies, whatever its Resistances or Immunities, recorded as an instant death. One
   with more takes 12d12 Psychic damage after its Resistances. There is no

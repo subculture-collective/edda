@@ -30,6 +30,10 @@ const (
 // PowerWordHealConditions are the conditions Power Word Heal ends on its target.
 var PowerWordHealConditions = []string{ConditionCharmed, ConditionFrightened, ConditionParalyzed, ConditionPoisoned, ConditionStunned}
 
+// PowerWordHealStand is Power Word Heal's option that has a Prone target spend
+// its own Reaction to stand up. Standing is never automatic.
+const PowerWordHealStand = "stand"
+
 // PowerWordHealSource is the trusted source of Power Word Heal's ending.
 const PowerWordHealSource = prefix + "spells/power-word-heal"
 

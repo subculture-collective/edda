@@ -29,8 +29,11 @@ const (
 
 	// FeatureClericPotent is the capability row of the chosen Blessed Strikes
 	// Potent Spellcasting; FeatureDivineIntervention the level 10 row.
-	FeatureClericPotent       = "cleric-potent-spellcasting"
-	FeatureDivineIntervention = "divine-intervention"
+	FeatureClericPotent = "cleric-potent-spellcasting"
+	// FeatureClericImprovedPotent is the level 14 row: the chosen Potent
+	// Spellcasting also gives Temporary Hit Points (#573).
+	FeatureClericImprovedPotent = "cleric-improved-potent-spellcasting"
+	FeatureDivineIntervention   = "divine-intervention"
 	// ResourceDivineIntervention is the one use, back on a Long Rest.
 	ResourceDivineIntervention = "divine-intervention"
 	DivineOrderProtector       = "protector"
@@ -39,13 +42,26 @@ const (
 	// Intervention.
 	CohortIntervention = "intervention"
 
-	discipleOfLifeSource      = subclassCatalogue + "feature/cleric/life-domain/disciple-of-life"
-	blessedHealerSource       = subclassCatalogue + "feature/cleric/life-domain/blessed-healer"
-	supremeHealingSource      = subclassCatalogue + "feature/cleric/life-domain/supreme-healing"
-	lifeDomainSpellsSource    = subclassCatalogue + "feature/cleric/life-domain/life-domain-spells"
-	divineOrderSource         = prefix + "cleric/divine-order"
-	thaumaturgeSource         = prefix + "cleric/divine-order/thaumaturge"
-	ClericPotentSource        = prefix + "cleric/blessed-strikes/potent-spellcasting"
+	discipleOfLifeSource   = subclassCatalogue + "feature/cleric/life-domain/disciple-of-life"
+	blessedHealerSource    = subclassCatalogue + "feature/cleric/life-domain/blessed-healer"
+	supremeHealingSource   = subclassCatalogue + "feature/cleric/life-domain/supreme-healing"
+	lifeDomainSpellsSource = subclassCatalogue + "feature/cleric/life-domain/life-domain-spells"
+	divineOrderSource      = prefix + "cleric/divine-order"
+	thaumaturgeSource      = prefix + "cleric/divine-order/thaumaturge"
+	ClericPotentSource     = prefix + "cleric/blessed-strikes/potent-spellcasting"
+	// ImprovedBlessedStrikesLevel is the Cleric level that improves the
+	// chosen Blessed Strikes option; ImprovedPotentRangeFeet how far the
+	// Temporary Hit Points reach and ImprovedPotentMultiplier how many times
+	// the Wisdom modifier they are (PDF p. 38).
+	ImprovedBlessedStrikesLevel = 14
+	ImprovedPotentRangeFeet     = 60
+	ImprovedPotentMultiplier    = 2
+	// CohortPotentSelf and CohortPotentAlly are Sacred Flame's choices that
+	// also give the Temporary Hit Points to the Cleric or to one of its
+	// characters.
+	CohortPotentSelf          = "potent-self"
+	CohortPotentAlly          = "potent-ally"
+	ImprovedPotentSource      = prefix + "cleric/improved-blessed-strikes/potent-spellcasting"
 	divineInterventionSource  = prefix + "cleric/divine-intervention"
 	divineInterventionNothing = "Divine Intervention needs the isolated Cleric of level 10 or higher."
 )
@@ -233,6 +249,30 @@ func ClericPotentBonus(sheet *CharacterSheet, spell CohortSpell) int {
 	return sheet.Spellcasting.Modifier.Value
 }
 
+// ImprovedPotentChoices are the options of a Cleric cantrip that also gives
+// Temporary Hit Points. Only a Cleric with Improved Blessed Strikes is offered
+// them; every other caster's list leaves them out.
+func ImprovedPotentChoices(id string) []SpellChoice {
+	if id != SacredFlameSpell {
+		return nil
+	}
+	return []SpellChoice{
+		{ID: CohortPotentSelf, Label: "Improved Blessed Strikes: also give yourself Temporary Hit Points"},
+		{ID: CohortPotentAlly, Label: "Improved Blessed Strikes: also give one of your characters within 60 feet Temporary Hit Points"},
+	}
+}
+
+// ImprovedPotentTempHP is the Temporary Hit Points Improved Blessed Strikes'
+// Potent Spellcasting gives after a Cleric cantrip damaged a creature: twice
+// the Wisdom modifier, with no minimum. It is 0 when the sheet lacks the
+// feature, the spell is not a Cleric cantrip or the modifier is not positive.
+func ImprovedPotentTempHP(sheet *CharacterSheet, spell CohortSpell) int {
+	if !HasFeature(sheet, FeatureClericImprovedPotent) || sheet.Spellcasting == nil || !clericPotentCantrip(spell.ID) || spell.ID != SacredFlameSpell {
+		return 0
+	}
+	return max(0, ImprovedPotentMultiplier*sheet.Spellcasting.Modifier.Value)
+}
+
 // clericCastingCapabilities adds the casting rows of the Cleric fixture.
 func clericCastingCapabilities(level int, add func(int, string, string, string)) {
 	add(1, FeatureClericSpellcasting, "Spellcasting (Wisdom; slots, and casts when entitled)", clericSpellcastingSrc)
@@ -246,4 +286,7 @@ func projectClericPotent(sheet *CharacterSheet, level int, f *FeatureFixture) {
 		return
 	}
 	sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureClericPotent, "Potent Spellcasting (Blessed Strikes: add your Wisdom modifier to the damage of a Cleric cantrip)", ClericPotentSource, true})
+	if level >= ImprovedBlessedStrikesLevel {
+		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureClericImprovedPotent, "Improved Blessed Strikes (Potent Spellcasting: when a Cleric cantrip damages a creature, give yourself or another character within 60 feet Temporary Hit Points equal to twice your Wisdom modifier)", ImprovedPotentSource, true})
+	}
 }

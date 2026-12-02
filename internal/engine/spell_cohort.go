@@ -256,6 +256,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, err
 		}
 		outcome := "succeeds on the Dexterity save: no damage"
+		var improved *srd521.CohortResult
 		if !save.Success {
 			// Potent Spellcasting adds the Cleric's Wisdom modifier once to a
 			// Cleric cantrip's damage; a save that stops the damage stops it.
@@ -273,8 +274,33 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 				outcome += fmt.Sprintf(" (Potent Spellcasting adds your Wisdom modifier, %+d, to the damage)", potent)
 				r.SourceIDs = append(r.SourceIDs, srd521.ClericPotentSource)
 			}
+			// Improved Blessed Strikes: a creature took damage from the
+			// cantrip, so the Cleric's chosen option gives itself or one of its
+			// characters Temporary Hit Points, once for the cast. A save that
+			// stops the damage gives none, and nothing is added to a pool.
+			if plan.Choice == srd521.CohortPotentSelf || plan.Choice == srd521.CohortPotentAlly {
+				recipient := game.CohortTarget{ID: pc.ID, Name: pc.Name}
+				if plan.Choice == srd521.CohortPotentAlly {
+					if len(targets) != 2 || targets[1].Kind != "character" {
+						return nil, ErrActionRefresh
+					}
+					recipient = targets[1]
+				}
+				amount := srd521.ImprovedPotentTempHP(sheet, spell)
+				if taken > 0 && amount > 0 {
+					grant, err := grantTempHP(ctx, tx, campaignID, recipient.ID, amount, srd521.ImprovedPotentSource, now)
+					if err != nil {
+						return nil, err
+					}
+					r.SourceIDs = append(r.SourceIDs, srd521.ImprovedPotentSource)
+					improved = &srd521.CohortResult{TargetID: recipient.ID.String(), Target: recipient.Name, Outcome: tempHPOutcome(grant) + " (Improved Blessed Strikes: twice your Wisdom modifier)"}
+				}
+			}
 		}
 		result(first, outcome)
+		if improved != nil {
+			r.Results = append(r.Results, *improved)
+		}
 	case spell.ID == srd521.SpareTheDyingSpell:
 		if err := saveDeathSaves(ctx, tx, campaignID, first.ID, srd521.DeathSaves{Stable: true}); err != nil {
 			return nil, err

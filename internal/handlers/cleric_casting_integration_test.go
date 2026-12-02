@@ -199,6 +199,97 @@ func TestIntegrationPotentSpellcastingAddsWisdomToSacredFlame(t *testing.T) {
 	}
 }
 
+// #573: Improved Blessed Strikes (level 14, Potent Spellcasting) lets Sacred
+// Flame also give the Cleric or one of its characters Temporary Hit Points of
+// twice the Wisdom modifier, once, and only when a creature took damage.
+func TestIntegrationImprovedPotentSpellcastingGivesTemporaryHitPoints(t *testing.T) {
+	// Level 14, Wisdom 18 (+4): 3d8 at 3 each plus 4, and 2*4 Temporary Hit Points.
+	e := newClericEnv(t, "Cleric Improved Potent", clericOptions{level: 14, wisdom: 18, blessed: "potent-spellcasting"}, "sacred-flame")
+	foe := e.creature("Ghoul", 100, 30, "none")
+	sheet := e.sheetOf(e.mira)
+	if !srd521.HasFeature(sheet, srd521.FeatureClericImprovedPotent) {
+		t.Fatal("no Improved Blessed Strikes row")
+	}
+	var offered []string
+	for _, spell := range sheet.Spellcasting.Spells {
+		for _, c := range spell.Choices {
+			offered = append(offered, c.ID)
+		}
+	}
+	if !slices.Equal(offered, []string{"potent-self", "potent-ally"}) {
+		t.Fatalf("choices: %v", offered)
+	}
+
+	// A preview is inert and states what it will do.
+	before := campaignSnapshot(t, e.campaign)
+	if p := e.prepare(e.spell("sacred-flame:potent-self", 0)); !p.Available || campaignSnapshot(t, e.campaign) != before || e.dice.calls != 0 {
+		t.Fatalf("preview: %+v", p)
+	}
+
+	// Self: the damage, then 8 Temporary Hit Points for the Cleric.
+	request := e.request(e.spell("sacred-flame:potent-self", 0), foe)
+	first := e.confirm(request)
+	hit := receiptAs[srd521.CohortCastReceipt](t, first)
+	if hit.Total != 3+3+3+4 || e.hp(foe) != "87" || e.tempHP(e.mira) != "8" || len(hit.Results) != 2 || hit.Results[1].TargetID != e.mira.String() || !strings.Contains(hit.Results[1].Outcome, "8 Temporary Hit Points") || !slices.Contains(hit.SourceIDs, srd521.ImprovedPotentSource) {
+		t.Fatalf("self: %+v hp %s temp %s", hit, e.hp(foe), e.tempHP(e.mira))
+	}
+	// A retry returns the saved result and gives nothing again.
+	calls := e.dice.calls
+	if again := e.confirm(request); !sameTurnResult(first, again) || e.dice.calls != calls || e.tempHP(e.mira) != "8" || e.hp(foe) != "87" {
+		t.Fatalf("replay: temp %s hp %s", e.tempHP(e.mira), e.hp(foe))
+	}
+
+	// Another character: the creature first, then the recipient.
+	ally := e.request(e.spell("sacred-flame:potent-ally", 0), foe, e.bram)
+	if got := e.prepare(e.spell("sacred-flame:potent-ally", 0)); !got.Available || got.MaxTargets != 2 || len(got.Targets) != 2 {
+		t.Fatalf("ally preview: %+v", got)
+	}
+	for name, ids := range map[string][]uuid.UUID{"recipient first": {e.bram, foe}, "no recipient": {foe}, "two creatures": {foe, foe}, "only the character": {e.bram}} {
+		bad := ally
+		bad.ActionID, bad.TargetIDs = uuid.New(), ids
+		if _, err := e.engine().ConfirmAction(context.Background(), e.campaign, bad); !errors.Is(err, engine.ErrActionRefresh) {
+			t.Fatalf("%s confirmed: %v", name, err)
+		}
+	}
+	if e.tempHP(e.bram) != "0" || e.hp(foe) != "87" {
+		t.Fatalf("a refused cast changed state: temp %s hp %s", e.tempHP(e.bram), e.hp(foe))
+	}
+	given := receiptAs[srd521.CohortCastReceipt](t, e.confirm(ally))
+	if e.tempHP(e.bram) != "8" || e.hp(foe) != "74" || given.Results[1].TargetID != e.bram.String() {
+		t.Fatalf("ally: %+v temp %s", given, e.tempHP(e.bram))
+	}
+	// Pools never add together: a second grant waits as an offer for the choice.
+	e.cast("sacred-flame:potent-ally", 0, foe, e.bram)
+	if e.tempHP(e.bram) != "8" || e.scalar(`SELECT stats#>>'{srd521_temp_hp_offer,amount}' FROM player_characters WHERE id=$1`, e.bram) != "8" {
+		t.Fatalf("second grant: pool %s", e.tempHP(e.bram))
+	}
+
+	// A save that stops the damage gives nothing.
+	e.exec(`UPDATE player_characters SET stats=stats-'srd521_temp_hp'-'srd521_temp_hp_offer' WHERE id=$1`, e.mira)
+	e.dice.face = 20
+	missed := e.cast("sacred-flame:potent-self", 0, foe)
+	e.dice.face = 3
+	if e.tempHP(e.mira) != "0" || len(missed.Results) != 1 || missed.Total != 0 {
+		t.Fatalf("saved: %+v temp %s", missed, e.tempHP(e.mira))
+	}
+
+	// Nobody else is offered the options, and the plain cantrip is unchanged.
+	if p := e.prepare(e.spell("sacred-flame", 0)); !p.Available {
+		t.Fatalf("plain: %+v", p)
+	}
+	for name, o := range map[string]clericOptions{
+		"level 7":         {level: 7, wisdom: 18, blessed: "potent-spellcasting"},
+		"Divine Strike":   {level: 14, wisdom: 18, blessed: srd521.BlessedStrikesDivine},
+		"Wisdom modifier": {level: 14, wisdom: 10, blessed: "potent-spellcasting"},
+	} {
+		other := newClericEnv(t, "Cleric "+name, o, "sacred-flame")
+		other.creature("Ghoul", 100, 30, "none")
+		if p := other.prepare(other.spell("sacred-flame:potent-self", 0)); p.Available {
+			t.Errorf("%s: %+v", name, p)
+		}
+	}
+}
+
 // #574, #575: Divine Intervention casts one Cleric spell with no slot or
 // Material component, once until a Long Rest.
 func TestIntegrationDivineInterventionCastsWithNoSlot(t *testing.T) {

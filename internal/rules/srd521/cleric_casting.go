@@ -229,6 +229,9 @@ func projectClericCasting(sheet *CharacterSheet, b *Build, level int) error {
 			components = append(components, "material ("+spell.MaterialText+")")
 		}
 		choices := spell.Choices()
+		if HasFeature(sheet, FeatureClericImprovedPotent) {
+			choices = append(choices, ImprovedPotentChoices(id)...)
+		}
 		if divineInterventionSpell(b, level, spell) {
 			choices = append(choices, SpellChoice{ID: CohortIntervention, Label: "Divine Intervention: cast with no slot or Material component, once until a Long Rest", Slotless: false})
 		}

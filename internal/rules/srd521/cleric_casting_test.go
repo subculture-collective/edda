@@ -2,6 +2,7 @@ package srd521
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -412,6 +413,60 @@ func TestPotentSpellcastingAddsWisdomToClericCantripDamage(t *testing.T) {
 	g.build.Abilities["wisdom"] = 8
 	if got := ClericPotentBonus(g.sheet(), flame); got != -1 {
 		t.Errorf("Wisdom 8: %d", got)
+	}
+}
+
+// #573: Improved Blessed Strikes gives Temporary Hit Points of twice the
+// Wisdom modifier, with no minimum, to a Cleric of level 14 with Potent
+// Spellcasting, and its options are offered to no one else.
+func TestImprovedPotentSpellcastingIsTwiceWisdomAtLevelFourteen(t *testing.T) {
+	flame, _ := CohortSpellByID(SacredFlameSpell)
+	cure, _ := CohortSpellByID(CureWoundsSpell)
+	g := clericCaster(resourceBuild(t, "cleric", 14, 10), SacredFlameSpell, CureWoundsSpell)
+	g.build.Features.BlessedStrikes = "potent-spellcasting"
+	sheet := g.sheet()
+	if !HasFeature(sheet, FeatureClericImprovedPotent) || ImprovedPotentTempHP(sheet, flame) != 6 || ImprovedPotentTempHP(sheet, cure) != 0 {
+		t.Fatalf("level 14: %d", ImprovedPotentTempHP(sheet, flame))
+	}
+	choices := func(s *CharacterSheet) (out []string) {
+		for _, spell := range s.Spellcasting.Spells {
+			for _, c := range spell.Choices {
+				if strings.HasPrefix(c.ID, "potent-") {
+					out = append(out, spell.ID+":"+c.ID)
+				}
+			}
+		}
+		return out
+	}
+	if got := choices(sheet); !slices.Equal(got, []string{"sacred-flame:potent-self", "sacred-flame:potent-ally"}) {
+		t.Errorf("choices: %v", got)
+	}
+	if _, _, ok := ParseCohortEntry("sacred-flame:potent-self"); !ok {
+		t.Error("the entry does not parse")
+	}
+	if _, _, ok := ParseCohortEntry("cure-wounds:potent-self"); ok {
+		t.Error("Cure Wounds takes the option")
+	}
+	// A negative or zero modifier gives none.
+	g.build.Abilities["wisdom"] = 10
+	if got := ImprovedPotentTempHP(g.sheet(), flame); got != 0 {
+		t.Errorf("Wisdom 10: %d", got)
+	}
+	g.build.Abilities["wisdom"] = 8
+	if got := ImprovedPotentTempHP(g.sheet(), flame); got != 0 {
+		t.Errorf("Wisdom 8: %d", got)
+	}
+	// Not before level 13 or with Divine Strike chosen.
+	for name, level := range map[string]int{"level 13": 13, "Divine Strike": 14} {
+		other := clericCaster(resourceBuild(t, "cleric", level, 10), SacredFlameSpell)
+		other.build.Features.BlessedStrikes = "potent-spellcasting"
+		if name == "Divine Strike" {
+			other.build.Features.BlessedStrikes = BlessedStrikesDivine
+		}
+		s := other.sheet()
+		if HasFeature(s, FeatureClericImprovedPotent) || ImprovedPotentTempHP(s, flame) != 0 || len(choices(s)) != 0 {
+			t.Errorf("%s: %v", name, choices(s))
+		}
 	}
 }
 

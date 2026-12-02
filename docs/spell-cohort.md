@@ -654,7 +654,9 @@ Nothing here grants production casting.
 | Confusion (4) | A ruled Sphere (a 10-foot radius, 5 feet more for each slot level above 4; the `srd521_spell_areas` ruling states it) within 90 feet, Concentration up to 1 minute. Each ruled creature makes a Wisdom save. A foe that fails can't take Reactions (no Opportunity Attack) and rolls a d10 at the start of each of its turns: 1 to 6 no action and no move (a 1 also moves it in a random direction, which Edda has no map to apply), 7 or 8 no move and one attack, if the player is within its reach, otherwise no action, 9 or 10 its usual turn. At the end of each of its turns it saves again; a success ends the spell on it. A creature outside the encounter saves and the receipt says no turn order is tracked for it. An ally within a foe's reach is not a candidate for the 7-8 attack. |
 
 **Not done.** Dispel Magic, Remove Curse and Greater Restoration's remaining parts wait for
-open blockers (#355, #359, #625); Enlarge/Reduce needs creature sizes; Counterspell's player trigger
+open blockers (#355, #359, #625). Greater Restoration ends no curse or cursed-item Attunement
+(#625: Edda holds no curse on a character and no cursed item) and no ability-score reduction
+(#626: no reduction is recorded); Enlarge/Reduce needs creature sizes; Counterspell's player trigger
 (#1277, #1278) is its own window.
 
 ### Shield (#1399)
