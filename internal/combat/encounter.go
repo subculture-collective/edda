@@ -305,6 +305,9 @@ type TurnBudget struct {
 	PrimalStrikeUsed bool `json:"primal_strike_used,omitempty"`
 	// CleaveUsed says the Cleave mastery made its extra attack this turn.
 	CleaveUsed bool `json:"cleave_used,omitempty"`
+	// LoadingFired says a Loading weapon already fired its one shot in the
+	// Attack action under way.
+	LoadingFired bool `json:"loading_fired,omitempty"`
 	// LightWeapon is the item ID of the Light weapon the Attack action last
 	// attacked with this turn; LightUsed says the Light property's extra
 	// attack was made.
@@ -501,10 +504,10 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 			if !e.Budget.HasteAction {
 				return err
 			}
-			e.Budget.HasteAction, e.Budget.Attacks = false, 0
+			e.Budget.HasteAction, e.Budget.Attacks, e.Budget.LoadingFired = false, 0, false
 			break
 		}
-		e.Budget.Attacks = max(1, e.Active().AttacksPerAction) - 1
+		e.Budget.Attacks, e.Budget.LoadingFired = max(1, e.Active().AttacksPerAction)-1, false
 	case EncounterDetonatePalm:
 		if err := e.spendAction(true); err != nil {
 			return err

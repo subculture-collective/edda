@@ -61,6 +61,9 @@ const unarmedMenu = (capabilities: { id: string; playable: boolean }[], monkLeve
 // The SRD Light weapons, and those whose mastery property is Nick.
 const lightWeapons = ['club', 'dagger', 'handaxe', 'light-hammer', 'sickle', 'scimitar', 'shortsword', 'hand-crossbow'];
 const nickWeapons = ['dagger', 'light-hammer', 'sickle', 'scimitar'];
+// The SRD Versatile weapons (two-handed die) and Thrown weapons (ranged throw).
+const versatileWeapons = ['battleaxe', 'longsword', 'quarterstaff', 'spear', 'trident', 'war-pick', 'warhammer'];
+const thrownWeapons = ['dagger', 'dart', 'handaxe', 'javelin', 'light-hammer', 'spear', 'trident'];
 // The Cunning Strike effects the sheet's features allow, one or, with Improved
 // Cunning Strike, two. Poison also needs a Poisoner's Kit and the Devious
 // Strikes effects level 14; the server checks both.
@@ -74,7 +77,8 @@ const cunningChoices = (has: (id: string, playable?: boolean) => boolean) => {
 // The choices a weapon attack offers, as entry suffixes: declining a Weapon
 // Mastery property, Divine Strike's damage type, Cunning Strike effects,
 // Force damage from a Shillelagh the sheet can cast, the Boon of Irresistible
-// Offense's Overwhelming Strike, the Boon of Combat Prowess's Peerless Aim and, with a Light weapon,
+// Offense's Overwhelming Strike, the Boon of Combat Prowess's Peerless Aim, a
+// Versatile weapon in two hands, a Thrown weapon thrown and, with a Light weapon,
 // the Light property's extra attack (with Nick, part of the Attack action).
 // The server checks each.
 const weaponChoices = (capabilities: { id: string; playable: boolean }[], weapon = '', shillelagh = false) => {
@@ -87,6 +91,8 @@ const weaponChoices = (capabilities: { id: string; playable: boolean }[], weapon
     ...(capabilities.some(c => c.id.startsWith('boon-of-irresistible-offense-ability-') && c.playable) ? [['+overwhelming', ', Overwhelming Strike (on a natural 20)']] : []),
     ...cunningChoices(has),
     ...(['club', 'quarterstaff'].includes(weapon) && shillelagh ? [['+shillelagh-force', ', Force damage (live Shillelagh)']] : []),
+    ...(versatileWeapons.includes(weapon) ? [['+two-hands', ', held in two hands (its two-handed die)']] : []),
+    ...(thrownWeapons.includes(weapon) ? [['+throw', ', thrown at its Thrown range']] : []),
     ...(lightWeapons.includes(weapon) ? [['+light', ', the Light extra attack (Bonus Action)']] : []),
     ...(nickWeapons.includes(weapon) && has('weapon-mastery', false) ? [['+nick', ', the Light extra attack with Nick (part of the Attack action)']] : []),
   ];

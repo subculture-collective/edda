@@ -153,9 +153,12 @@ func TestIntegrationWeaponRangeAndTraining(t *testing.T) {
 	f.act(combat.EncounterStart, "", f.target, 18, 1)
 	mace := f.equip("mace", "Mace")
 	f.refused(attackIntent(mace), "Out of reach")
-	f.refused(attackIntent(f.equip("light-crossbow", "Light Crossbow")), "Loading")
+	// A weapon with ammunition needs a stack of it.
+	f.refused(attackIntent(f.equip("light-crossbow", "Light Crossbow")), "needs bolt ammunition")
 	// Shortbow at 30 feet: Dexterity +2 and Proficiency Bonus 3; d20 10 hits.
 	bow := f.equip("shortbow", "Shortbow")
+	f.refused(attackIntent(bow), "needs arrow ammunition")
+	f.ammunition("arrows", "Arrows", 20)
 	p := f.previewIntent(attackIntent(bow))
 	if !p.Available || p.Modifier.Value != 5 || !strings.Contains(strings.Join(p.Options, " "), "80/320") {
 		t.Fatalf("bow preview: %+v", p)
@@ -261,5 +264,155 @@ func TestIntegrationPaladinRadiantStrikesWithAWeapon(t *testing.T) {
 	}
 	if f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != 74 {
 		t.Fatal("two hits not dealt")
+	}
+}
+
+// ammunition gives the character a stack of ammunition and returns its ID.
+func (f *featureTable) ammunition(id, name string, quantity int) uuid.UUID {
+	f.t.Helper()
+	var item uuid.UUID
+	f.must(testPool.QueryRow(f.t.Context(), `INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,quantity,properties)VALUES($1,$2,$3,'misc','common',$4,jsonb_build_object('srd521_id',$5::text))RETURNING id`, f.campaign, f.actor, name, quantity, id).Scan(&item))
+	return item
+}
+
+func (f *featureTable) itemState(item uuid.UUID) (quantity, thrown, expended int) {
+	f.t.Helper()
+	f.must(testPool.QueryRow(f.t.Context(), `SELECT quantity,COALESCE((properties->>'srd521_thrown')::int,0),COALESCE((properties->>'srd521_expended')::int,0) FROM items WHERE id=$1`, item).Scan(&quantity, &thrown, &expended))
+	return
+}
+
+func TestIntegrationVersatileWeaponInTwoHands(t *testing.T) {
+	f := newMasteryTable(t, "Longsword")
+	longsword := f.equip("longsword", "Longsword")
+	p := f.previewIntent(attackIntent(longsword, "two-hands"))
+	options := strings.Join(p.Options, " ")
+	if !p.Available || !strings.Contains(options, "1d10 + Strength slashing") || !strings.Contains(options, "Two hands") {
+		t.Fatalf("preview: %+v", p)
+	}
+	// d20 15 hits; the d10 rolls 7 and Strength adds 3.
+	r := receiptAs[srd521.AttackReceipt](t, f.roll(f.request(p, f.target), 15, 7))
+	if r.Weapon != "Longsword (two hands)" || !slices.Equal(r.DamageDice, []int{7}) || r.Damage != 10 || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != 90 {
+		t.Fatalf("two hands: %+v", r)
+	}
+	// In one hand the same Longsword rolls its d8. The Wolf attacks with
+	// Disadvantage from the Longsword's Sap.
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 1, 1)
+	r = receiptAs[srd521.AttackReceipt](t, f.act(srd521.MartialAttack, longsword.String(), f.target, 15, 6))
+	if r.Weapon != "Longsword (one hand)" || r.Damage != 9 {
+		t.Fatalf("one hand: %+v", r)
+	}
+	// Two hands means no Shield and no second weapon; a weapon that is not
+	// Versatile can't be gripped that way.
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,shield}','true') WHERE id=$1`, f.actor)
+	f.refused(attackIntent(longsword, "two-hands"), "Two-Handed")
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,shield}','false') WHERE id=$1`, f.actor)
+	f.refused(attackIntent(f.equip("mace", "Mace"), "two-hands"), "not Versatile")
+}
+
+func TestIntegrationThrownWeaponLeavesTheHandUntilTheEncounterEnds(t *testing.T) {
+	f := newResourceTable(t, "fighter", 5, 10)
+	f.monkWolfFoe(20)
+	f.exec(`UPDATE npcs SET hp=100 WHERE id=$1`, f.target)
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	javelin := f.equip("javelin", "Javelin")
+	f.exec(`UPDATE items SET quantity=2 WHERE id=$1`, javelin)
+	// In the hand a Javelin reaches 5 feet; thrown it reaches 30/120.
+	f.refused(attackIntent(javelin), "Out of reach")
+	f.refused(attackIntent(javelin, "throw+two-hands"), "not both")
+	f.refused(attackIntent(f.equip("longsword", "Longsword"), "throw"), "doesn't have the Thrown property")
+	javelin = f.equip("javelin", "Javelin")
+	f.exec(`UPDATE items SET quantity=2 WHERE id=$1`, javelin)
+	p := f.previewIntent(attackIntent(javelin, "throw"))
+	if !p.Available || !strings.Contains(strings.Join(p.Options, " "), "30/120") {
+		t.Fatalf("preview: %+v", p)
+	}
+	// Strength +3 and simple weapon training +3; d20 15 hits, d6 4.
+	r := receiptAs[srd521.AttackReceipt](t, f.roll(f.request(p, f.target), 15, 4))
+	if r.Weapon != "Javelin (thrown)" || r.Total != 21 || r.Damage != 7 || len(r.Disadvantage) != 0 {
+		t.Fatalf("thrown: %+v", r)
+	}
+	if quantity, thrown, _ := f.itemState(javelin); quantity != 2 || thrown != 1 {
+		t.Fatalf("after one throw: quantity %d thrown %d", quantity, thrown)
+	}
+	// Extra Attack: the second Javelin kills the Wolf, which ends the
+	// encounter and brings both Javelins back to the hand.
+	f.exec(`UPDATE npcs SET hp=5 WHERE id=$1`, f.target)
+	result := f.act(srd521.MartialAttack, javelin.String()+"+throw", f.target, 15, 4)
+	if !strings.Contains(result.Narrative, "pick up your thrown weapons") {
+		t.Fatalf("narrative: %s", result.Narrative)
+	}
+	if f.encounter().Status == "active" {
+		t.Fatal("the Wolf is still fighting")
+	}
+	if quantity, thrown, _ := f.itemState(javelin); quantity != 2 || thrown != 0 {
+		t.Fatalf("after the encounter: quantity %d thrown %d", quantity, thrown)
+	}
+}
+
+func TestIntegrationThrownStackRunsOutInTheEncounter(t *testing.T) {
+	f := newResourceTable(t, "fighter", 5, 10)
+	f.monkWolfFoe(20)
+	f.exec(`UPDATE npcs SET hp=100 WHERE id=$1`, f.target)
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	spear := f.equip("spear", "Spear")
+	// The Spear is Thrown and Versatile; the one in the stack leaves the hand.
+	f.act(srd521.MartialAttack, spear.String()+"+throw", f.target, 15, 4)
+	if _, thrown, _ := f.itemState(spear); thrown != 1 {
+		t.Fatalf("thrown %d", thrown)
+	}
+	f.refused(attackIntent(spear, "throw"), "Every Spear you carry is thrown")
+	f.refused(attackIntent(spear), "Every Spear you carry is thrown")
+}
+
+func TestIntegrationLoadingWeaponSpendsAmmunitionAndFindsHalfAfterTheFight(t *testing.T) {
+	f := newResourceTable(t, "fighter", 5, 10)
+	f.monkWolfFoe(30)
+	f.exec(`UPDATE npcs SET hp=100 WHERE id=$1`, f.target)
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	crossbow := f.equip("light-crossbow", "Light Crossbow")
+	f.refused(attackIntent(crossbow), "needs bolt ammunition")
+	bolts := f.ammunition("bolts", "Crossbow bolts", 4)
+	// Quivers and bolts for another weapon are not bolts.
+	f.ammunition("arrows", "Arrows", 20)
+	p := f.previewIntent(attackIntent(crossbow))
+	notes := strings.Join(p.Options, " ")
+	if !p.Available || !strings.Contains(notes, "Ammunition: one piece of your Crossbow bolts") || !strings.Contains(notes, "Loading") {
+		t.Fatalf("preview: %+v", p)
+	}
+	// Dexterity +2 and simple weapon training +3; d20 10 hits, d8 4.
+	r := receiptAs[srd521.AttackReceipt](t, f.roll(f.request(p, f.target), 10, 4))
+	if r.Weapon != "Light Crossbow" || r.Total != 15 || r.Damage != 6 {
+		t.Fatalf("shot: %+v", r)
+	}
+	if quantity, _, expended := f.itemState(bolts); quantity != 3 || expended != 1 {
+		t.Fatalf("after one shot: quantity %d expended %d", quantity, expended)
+	}
+	// Extra Attack gives a second attack, but the Loading weapon fires one shot
+	// per action.
+	f.refused(attackIntent(crossbow), "one shot per action")
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 1)
+	f.act(srd521.MartialAttack, crossbow.String(), f.target, 10, 4)
+	if quantity, _, expended := f.itemState(bolts); quantity != 2 || expended != 2 {
+		t.Fatalf("after two shots: quantity %d expended %d", quantity, expended)
+	}
+	// With none left the weapon can't be fired.
+	f.exec(`UPDATE items SET quantity=0 WHERE id=$1`, bolts)
+	f.refused(attackIntent(crossbow), "needs bolt ammunition")
+	f.exec(`UPDATE items SET quantity=2 WHERE id=$1`, bolts)
+	// The third shot kills the Wolf. Three bolts are spent; one (half, rounded
+	// down) is found, so two remain.
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 1)
+	f.exec(`UPDATE npcs SET hp=3 WHERE id=$1`, f.target)
+	f.trusted(func(_ pgx.Tx, e *combat.Encounter) error {
+		distance := 30
+		e.Space.DistanceFeet = &distance
+		return nil
+	})
+	result := f.act(srd521.MartialAttack, crossbow.String(), f.target, 10, 4)
+	if f.encounter().Status == "active" || !strings.Contains(result.Narrative, "half the ammunition") {
+		t.Fatalf("the fight goes on: %s", result.Narrative)
+	}
+	if quantity, _, expended := f.itemState(bolts); quantity != 2 || expended != 0 {
+		t.Fatalf("after the fight: quantity %d expended %d", quantity, expended)
 	}
 }

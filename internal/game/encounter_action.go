@@ -612,10 +612,10 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				}
 			} else {
 				spatialErr = target.Space.Melee()
-				if weapon, ok := srd521.LookupWeapon(result.Weapon); ok && intent.Kind == srd521.MartialAttack {
-					// The weapon's reach, or its range for a Ranged weapon.
+				if weapon, ok := attackWeapon(result.Weapon, intent.EntryID); ok && intent.Kind == srd521.MartialAttack {
+					// The weapon's reach, or its range for a Ranged or thrown weapon.
 					option.ReachFeet = weapon.ReachFeet()
-					if weapon.Ranged() {
+					if weapon.Ranged() || weapon.Thrown {
 						option.ReachFeet = weapon.Range.LongFeet
 					}
 					_, spatialErr = WeaponSpace(target.Space, weapon, true)
@@ -934,10 +934,16 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return result, nil
 		}
 	case srd521.MartialAttack:
-		weapon, _ := srd521.LookupWeapon(result.Weapon)
+		weapon, _ := attackWeapon(result.Weapon, intent.EntryID)
 		sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 		if err != nil {
 			return unavailable(err.Error())
+		}
+		// A Loading weapon fires one shot per action, whatever Extra Attack gives.
+		if _, o, _ := srd521.ParseWeaponEntry(intent.EntryID); active && !o.Light && !o.Nick {
+			if reason := srd521.LoadingShotReason(weapon, encounter.Budget.LoadingFired, encounter.Budget.Attacks); reason != "" {
+				return unavailable(reason)
+			}
 		}
 		// The encounter's own account replaces the preview's Heavy note.
 		p.Options = slices.DeleteFunc(p.Options, func(o string) bool { return strings.HasPrefix(o, "Disadvantage: Heavy") })

@@ -37,7 +37,7 @@ func ReadHeldObjects(ctx context.Context, database statedb.DBTX, campaignID, act
 	if lock {
 		locking = " FOR UPDATE"
 	}
-	rows, err := database.Query(ctx, `SELECT id,name,item_type,COALESCE(properties->>'srd521_id','') FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND equipped ORDER BY name,id`+locking, dbutil.ToPgtype(campaignID), dbutil.ToPgtype(actorID))
+	rows, err := database.Query(ctx, `SELECT id,name,item_type,COALESCE(properties->>'srd521_id','') FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND equipped AND COALESCE((properties->>'srd521_thrown')::int,0)<GREATEST(quantity,1) ORDER BY name,id`+locking, dbutil.ToPgtype(campaignID), dbutil.ToPgtype(actorID))
 	if err != nil {
 		return h, err
 	}

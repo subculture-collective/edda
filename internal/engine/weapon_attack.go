@@ -20,11 +20,13 @@ import (
 // then the weapon's mastery property and the Cunning Strike effect. The caller
 // has spent the attack or Reaction. It returns the receipt and its narration.
 func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, sheet *srd521.CharacterSheet, encounter *combat.Encounter, request PreparedAction, target *game.MartialTarget, dice srd521.Dice) (*srd521.AttackReceipt, string, error) {
-	weapon, known := srd521.LookupWeapon(prepared.Weapon)
+	table, known := srd521.LookupWeapon(prepared.Weapon)
 	item, options, ok := srd521.ParseWeaponEntry(request.Intent.EntryID)
 	if !known || !ok {
 		return nil, "", ErrActionRefresh
 	}
+	// +two-hands and +throw change the weapon this attack rolls.
+	weapon := srd521.AttackWeapon(table, options)
 	ac, err := targetArmorClass(ctx, tx, campaignID, target, prepared.Clock)
 	if err != nil {
 		return nil, "", err
@@ -111,6 +113,13 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		encounter.PeerlessSpent = true
 	}
 	attack.TargetID, attack.Target = target.ID.String(), target.Name
+	if err := spendWeaponGear(ctx, tx, campaignID, pc.ID, item, weapon, prepared, active); err != nil {
+		return nil, "", err
+	}
+	// A Loading weapon has fired its one shot of this Attack action.
+	if active && weapon.Has("loading") && !extra {
+		encounter.Budget.LoadingFired = true
+	}
 	if active {
 		// The roll spends an open Studied Attacks window on this creature; a
 		// miss opens a new one.
@@ -636,6 +645,7 @@ func resolveSavageChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	}
 	weapon, known := srd521.LookupWeapon(window.Weapon)
 	_, options, ok := srd521.ParseWeaponEntry(window.Entry)
+	weapon = srd521.AttackWeapon(weapon, options)
 	target := preparedTarget(prepared, window.TargetID)
 	if !known || !ok || target == nil || srd521.ChooseSavageAttacker(window.Attack, srd521.SavageChoiceNumber(request.Intent.EntryID)) != nil {
 		return nil, "", ErrActionRefresh
@@ -651,4 +661,42 @@ func resolveSavageChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	}
 	chosen := window.Attack.SavageAttacker
 	return attack, fmt.Sprintf("Savage Attacker: you rolled %s and %s and use the %s roll. %s", joinFaces(chosen.Rolls[0].Dice), joinFaces(chosen.Rolls[1].Dice), map[int]string{1: "first", 2: "second"}[chosen.Chosen], text), nil
+}
+
+// spendWeaponGear takes the gear the attack used: a thrown weapon leaves the
+// hand for the rest of the encounter (outside one it is picked up at once), and
+// a weapon with ammunition spends one piece, which an encounter's end partly
+// gives back. The preview read the stacks under the same lock.
+func spendWeaponGear(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, item string, weapon srd521.Weapon, prepared *game.StoredAction, active bool) error {
+	if weapon.Thrown && active {
+		id, err := uuid.Parse(item)
+		if err != nil {
+			return ErrActionRefresh
+		}
+		tag, err := tx.Exec(ctx, `UPDATE items SET properties=jsonb_set(properties,'{`+game.ThrownKey+`}',to_jsonb(COALESCE((properties->>'`+game.ThrownKey+`')::int,0)+1)),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND quantity>COALESCE((properties->>'`+game.ThrownKey+`')::int,0)`, id, campaignID, actorID)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() != 1 {
+			return ErrActionRefresh
+		}
+	}
+	if ammo := prepared.Ammo; ammo != nil {
+		tag, err := tx.Exec(ctx, `UPDATE items SET quantity=quantity-1,properties=CASE WHEN $5 THEN jsonb_set(properties,'{`+game.ExpendedKey+`}',to_jsonb(COALESCE((properties->>'`+game.ExpendedKey+`')::int,0)+1)) ELSE properties END,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND quantity=$4 AND quantity>0`, ammo.ItemID, campaignID, actorID, ammo.Quantity, active)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() != 1 {
+			return ErrActionRefresh
+		}
+	}
+	return nil
+}
+
+// recoverWeaponGear ends what an encounter took: every thrown weapon is picked
+// up and half of each stack's expended ammunition, rounded down, is found. It
+// says whether anything came back.
+func recoverWeaponGear(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID) (bool, error) {
+	tag, err := tx.Exec(ctx, `UPDATE items SET quantity=quantity+COALESCE((properties->>'`+game.ExpendedKey+`')::int,0)/2,properties=properties-'`+game.ExpendedKey+`'-'`+game.ThrownKey+`',updated_at=clock_timestamp() WHERE campaign_id=$1 AND player_character_id=$2 AND (properties ? '`+game.ExpendedKey+`' OR properties ? '`+game.ThrownKey+`')`, campaignID, actorID)
+	return tag.RowsAffected() > 0, err
 }

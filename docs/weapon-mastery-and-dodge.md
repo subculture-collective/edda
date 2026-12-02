@@ -24,7 +24,9 @@ changes the weapon's die and the ability the attack rolls.
 - **Ability.** Strength for a melee weapon, Dexterity for a Ranged weapon, and
   the higher of the two with Finesse (a tie uses Dexterity).
 - **Damage.** The weapon's dice and type plus the same ability modifier; a
-  Critical Hit doubles the dice. A Versatile weapon is used in one hand.
+  Critical Hit doubles the dice. A Versatile weapon is used in one hand unless
+  the entry adds `+two-hands`. The Blowgun's printed damage is a flat 1, which a
+  Critical Hit does not double.
 - **Reach and range.** A melee weapon reaches 5 feet, or 10 with Reach. A
   Ranged weapon reaches its long range; beyond its normal range, or within 5
   feet of a foe that is not Incapacitated, the roll has Disadvantage.
@@ -36,6 +38,40 @@ changes the weapon's die and the ability the attack rolls.
   creature, and Divine Strike when chosen.
 
 The Longsword and the Rogue's Dagger go through the same attack.
+
+## Versatile, Thrown, ammunition and Loading (#2357)
+
+Part of #2357 (I01, I02, I04 and the spending half of I03).
+
+- **Two hands (`+two-hands`).** A Versatile weapon (Battleaxe, Longsword,
+  Quarterstaff, Spear, Trident, War Pick, Warhammer) rolls its two-handed die,
+  the d10 or d8 the table prints. It needs both hands, with the same checks as
+  a Two-Handed weapon: no Shield and no second weapon. Great Weapon Fighting
+  counts it. The receipt names the weapon "(two hands)".
+- **Throw (`+throw`).** A Thrown weapon (Dagger, Dart, Handaxe, Javelin, Light
+  Hammer, Spear, Trident) makes a ranged attack at its Thrown range, with the
+  ability its melee attack uses. Beyond its normal range, or with a hostile
+  creature within 5 feet, the roll has Disadvantage. It is not both thrown and
+  held in two hands. In an encounter the thrown weapon leaves the hand: a
+  stack of Javelins keeps the rest, and a character with only thrown weapons
+  has nothing to attack with. `properties.srd521_thrown` counts them, and the
+  end of the encounter picks them all up. Outside an encounter it is picked up
+  at once.
+- **Ammunition.** A weapon with the Ammunition property spends one piece from
+  the character's stack on each attack, hit or miss: `arrows` for the bows,
+  `bolts` for the crossbows, `needles` for the Blowgun, `bullets-sling` for the
+  Sling and `bullets-firearm` for the Musket and Pistol. With no stack, the
+  attack is refused. In an encounter, `properties.srd521_expended` counts the
+  pieces spent, and the end of the encounter finds half of them again, rounded
+  down. Outside an encounter nothing is found. Quivers and cases are not read.
+- **Loading.** A Loading weapon fires one shot per Attack action, whatever
+  Extra Attack gives; `Budget.LoadingFired` remembers it until the next Attack
+  action starts. The Light extra attack of the Hand Crossbow is a new Bonus
+  Action and is not blocked. A Reaction shot is not played: the Opportunity
+  Attack uses only the Longsword.
+
+The Whip and the Heavy Crossbow (batch #250) are in the table. The mounted
+Lance is still Two-Handed, because mounted combat (#274) is not modelled.
 
 ## Weapon mastery
 
@@ -112,9 +148,8 @@ throw happens inside an encounter yet, so that half has nothing to apply to.
 
 ## Not covered
 
-- Loading weapons (crossbows, Blowgun, Pistol, Musket): one shot per action
-  needs its own budget. Ammunition is not counted or spent.
-- Throwing a Thrown melee weapon, and using a Versatile weapon in two hands.
+- Quivers, cases and pouches as ammunition stores, and bundle amounts.
+- Poison and magic ammunition, and catching a thrown weapon.
 - The Opportunity Attack still uses only the Longsword.
 - Brutal Strike, Reckless Attack and Frenzy stay with the Unarmed Strike; the
   Monk's Martial Arts does not apply to a weapon attack.
