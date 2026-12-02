@@ -3,6 +3,7 @@
 package handlers_test
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -20,6 +21,10 @@ import (
 // passes a save and rolls the highest number on every damage die.
 
 // promoteTo makes Mira a Cleric of level 13 or 15 (spell save DC 16 or 17).
+// uuidPattern drops random IDs, which may contain any digits, before a
+// receipt is searched for a number it must not disclose.
+var uuidPattern = regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`)
+
 func (e *circleEnv) promoteTo(level int) {
 	e.t.Helper()
 	hp, xp, slots := 94, 120000, "[4,3,3,3,2,1,1,0,0]"
@@ -273,7 +278,7 @@ func TestIntegrationPowerWordStun(t *testing.T) {
 	e.refill()
 	e.exec(`UPDATE npcs SET hp=150 WHERE id=$1`, rival)
 	stun := e.cast("power-word-stun", 8, rival)
-	if !strings.HasPrefix(stun.Results[0].Outcome, "needs no saving throw: it is Stunned") || !e.actorOf(rival).HasFromSource(srd521.ConditionStunned, srd521.PowerWordStunSource) || strings.Contains(e.encode(stun), "150") || e.concentrating() != "" {
+	if !strings.HasPrefix(stun.Results[0].Outcome, "needs no saving throw: it is Stunned") || !e.actorOf(rival).HasFromSource(srd521.ConditionStunned, srd521.PowerWordStunSource) || strings.Contains(uuidPattern.ReplaceAllString(e.encode(stun), ""), "150") || e.concentrating() != "" {
 		t.Fatalf("150 Hit Points: %+v", stun)
 	}
 	// At the end of its turns it saves Constitution: a failure keeps it, a
