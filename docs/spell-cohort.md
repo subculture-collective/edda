@@ -113,7 +113,7 @@ listed fields; a missing, unknown, hidden or foreign-scene record is not used.
 | NPC row | `srd521_senses` | `profile` (`attacker-senses-v1`), `actor_id`, `location_id`, `blindsight_feet`, `truesight_feet`; added to the senses of its pinned stat block |
 | The caster | `srd521_teleport` | `profile` (`teleport-v1`), `location_id`, `hidden`, `distance_feet` (at most 30), `seen`, `occupied`, `foe_distance_feet` (the destination's distance from the encounter's other creature, or `null`) |
 | The caster | `srd521_strong_wind` | `profile` (`strong-wind-v1`), `location_id`, `cast_id` (the Fog Cloud it reaches) |
-| The caster | `srd521_spell_chain` | `profile` (`spell-chain-v1`), `location_id`, `links`: for each creature ID, the IDs of the other creatures within 30 feet of it (never itself, no repeats). Chain Lightning reads the links of its first target, Chromatic Orb those of the prior target. Without it neither can name a second creature |
+| The caster | `srd521_spell_chain` | `profile` (`spell-chain-v1`), `location_id`, `links`: for each creature ID, the IDs of the other creatures within 30 feet of it (never itself, no repeats). Chain Lightning reads the links of its first target, Chromatic Orb those of the prior target. Chain Lightning's links and first target may name objects (`srd521_object` NPC rows) as well. Without it neither can name a second creature |
 | Item | `srd521_id: black-pearl-powder`, `value_gp` | At least 500, carried by the caster; Circle of Death needs one and keeps it |
 | Item | `srd521_magical: false` | Required for Magic Weapon; an unstated weapon is not offered |
 | Item | `srd521_damage` | `profile` (`mending-v1`), `damage` (`break` or `tear`), `count` (1), `dimensions_inches` (three, each at most 12) |
@@ -256,7 +256,7 @@ through this path. The Cleric fixture can be entitled to them too.
 | Acid Arrow (2, Wizard only) | Encounter only. A ranged spell attack within 90 feet: 4d4 Acid now (a Critical Hit doubles it) and 2d4 Acid at the end of the target's next turn, saved as one pending event that records the slot. Each slot level above 2 adds 1d4 to both. A miss splashes for half of the initial damage and schedules nothing. Needs powdered rhubarb leaf (a focus covers it). The level 3 [Acid Arrow fixture](acid-arrow.md) is separate and still takes a level 2 slot only. |
 | Chill Touch | A melee spell attack against a creature within 5 feet: 1d10 Necrotic (2, 3 and 4 dice at total levels 5, 11 and 17). A hit also stops the target regaining Hit Points until the end of the caster's next turn; a healing spell cast on it in that time heals nothing. The block lasts only in an encounter. |
 | Chromatic Orb (1) | A ranged spell attack within 90 feet: 3d8 of a chosen type (`acid`, `cold`, `fire`, `lightning`, `poison`, `thunder`; the choice is required), +1d8 for each slot level above 1. Needs a diamond worth 50+ GP; it is not consumed. With a `srd521_spell_chain` ruling the cast takes `target_ids` in order, up to 1 + L creatures for a level L slot. After a hit whose damage dice show the same number twice the orb leaps to the next named creature, which must be in the prior creature's links, with a new attack and damage roll. A miss or no pair ends the chain and later creatures are untouched. Each creature appears once. |
-| Chain Lightning (6) | A visible creature within 150 feet and up to three others within 30 feet of the first (the first's links, not the last's). One 10d8 Lightning roll for all; each makes a Dexterity save, half on a success. A slot above 6 adds one more creature, not damage. Creatures only. |
+| Chain Lightning (6) | A visible creature within 150 feet and up to three others within 30 feet of the first (the first's links, not the last's). One 10d8 Lightning roll for all; each makes a Dexterity save, half on a success. A slot above 6 adds one more creature, not damage. A target can also be a known object (`srd521_object`) the caster sees within 150 feet, or one in the first target's links: it has no Dexterity score, so it fails the save without a roll and takes the whole roll, as receipt text like Shatter's objects. |
 | Blindness/Deafness (2) | Encounter only. A creature the caster sees within 120 feet makes a Constitution save or has the chosen Blinded or Deafened instance for 1 minute (10 rounds), with no Concentration. At the end of each of its turns it saves again; a success ends only the spell's own instance. `targets = slot - 1`. |
 | Charm Person (1), Charm Monster (4) | Encounter only. A Humanoid (Charm Person: the defense ruling must say `humanoid`, as for Hold Person) or any creature (Charm Monster) the caster sees within 30 feet makes a Wisdom save, with Advantage because the caster is fighting it, or has a Charmed instance tied to the caster for 1 hour. It can't attack the caster. Damage to it ends the spell, and only then does the creature know who charmed it: `srd521_charm_aware` on its row, never in a receipt. Charm Person charms L creatures with a level L slot; Charm Monster one, plus one for each level above 4. |
 
@@ -264,10 +264,11 @@ through this path. The Cleric fixture can be entitled to them too.
 while an encounter tracks turns, so none is cast outside one and none outlives
 the encounter. Edda has no attitude system, so "friendly" appears only in the
 receipt. Only damage dealt through the shared creature damage path ends a charm,
-and only the cohort spells word that ending. Chain Lightning does not target
-objects. Chromatic Orb's leap targets are offered from the caster's own sight and
-range, which is stricter than the source. Chill Touch's Undead rider and
-Chromatic Orb's cast without a ruling (one target) are not modelled further.
+and only the cohort spells word that ending. Chain Lightning's other targets and
+Chromatic Orb's leap targets are offered from the caster's own sight and range,
+which is stricter than the source. Chromatic Orb's cast without a ruling (one
+target) does not leap. The pinned Chill Touch (PDF p. 115) has no Undead rider;
+its no-healing block is tracked only in an encounter.
 
 Sleep's states are `source-bound` Incapacitated and Unconscious instances
 (see [source-bound conditions](source-bound-conditions.md)), so ending Sleep
@@ -391,8 +392,8 @@ target the caster and the owner's other living characters within touch
 | Spell | Resolves as |
 |---|---|
 | False Life (1) | Self. 2d4 + 4 Temporary Hit Points, +5 for each slot level above 1. |
-| Mage Armor (1) | A willing creature that wears no armor (its build's `armor` is `none`; a Shield is allowed). Saved in the character's effect store (`srd521_ranger_effects`, which now holds every non-concentration spell effect) for 8 hours. On the sheet the Unarmored base of 10 becomes 13; Dexterity and a Shield still add, and Barkskin's floor still applies after it. Casts don't combine. Equipping Chain Mail or a Chain Shirt removes it, and taking the armor off doesn't bring it back. |
-| Invisibility (2) | Concentration up to 1 hour; one creature, one more for each slot level above 2. The caster's Concentration lists the recipients, and the Invisible condition is read from it (`game.SpellInvisibility`), never saved on the creature, so it ends with the Concentration. Right after a recipient confirms an attack roll (weapon attack, Unarmed Strike, Opportunity Attack, Quivering Palm detonation) or casts a spell, the spell ends on that recipient only; a cast left with no recipient ends the caster's Concentration. The cast that grants it doesn't end it. |
+| Mage Armor (1) | A willing creature that wears no armor (its build's `armor` is `none`; a Shield is allowed). Saved in the character's effect store (`srd521_ranger_effects`, which now holds every non-concentration spell effect) for 8 hours. On the sheet the Unarmored base of 10 becomes 13; Dexterity and a Shield still add, and Barkskin's floor still applies after it. A creature has one base formula, so beside Unarmored Defense (Barbarian, Monk) or Draconic Resilience the spell replaces that formula, its ability modifier included, only when its total is higher; a tie keeps the creature's own formula. Casts don't combine. Equipping Chain Mail or a Chain Shirt removes it, and taking the armor off doesn't bring it back. |
+| Invisibility (2) | Concentration up to 1 hour; one creature, one more for each slot level above 2. The caster's Concentration lists the recipients, and the Invisible condition is read from it (`game.SpellInvisibility`), never saved on the creature, so it ends with the Concentration. Right after a recipient confirms an attack roll (weapon attack, Unarmed Strike, Opportunity Attack, Quivering Palm detonation) or casts a spell, the spell ends on that recipient only; a cast left with no recipient ends the caster's Concentration. The cast that grants it doesn't end it. A reaction cast (Hellish Rebuke), a Deflect Attacks redirect whose target took damage and a Channel Divinity use that damaged a creature (Divine Spark, Sear Undead) end it too. |
 | Greater Invisibility (4) | Concentration up to 1 minute; one creature. The same Invisible condition, which attacks and spells don't end. |
 | Fly (3) | Concentration up to 10 minutes; one willing creature, one more for each slot level above 3. The sheet's `fly_speed` is 60 while it lasts, and an encounter started under it gives the larger of the walking and Fly Speed as movement. |
 
@@ -404,11 +405,10 @@ also gives Advantage on Initiative when the encounter starts. The sheet lists a
 live Invisibility as the `spell-invisible` capability.
 
 **Not modelled.** Fly's fall when it ends (#1336): Edda has no altitude.
-Mage Armor on a creature whose Armor Class comes from another base formula
-(Unarmored Defense, Draconic Resilience) changes nothing. Damage dealt without
-an attack roll or a cast (for example a reaction's damage rider) does not end
-Invisibility. Creatures can't be targeted, and the invisible creature's gear
-is not tracked.
+Creatures can't be targeted, and the invisible creature's gear is not tracked.
+Damage that a spell cast before the Invisibility deals later (Acid Arrow's
+second damage) is that earlier cast's, so it ends nothing: an Edda reading of
+"deals damage", which the source leaves open.
 ## Third wave of Sorcerer and Wizard spells
 
 Part of the Sorcerer and Wizard trackers (#2151, #2153). Thunderwave, Sunbeam,
