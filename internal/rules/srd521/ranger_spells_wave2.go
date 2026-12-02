@@ -134,7 +134,7 @@ func wave2ChoiceRequired(id string) bool {
 
 // IsRangerSpell reports a spell the Ranger path of the cohort owns.
 func IsRangerSpell(id string) bool {
-	return slices.ContainsFunc(slices.Concat(rangerCohortSpells, rangerWave2Spells, rangerWave3Spells), func(s CohortSpell) bool { return s.ID == id })
+	return slices.ContainsFunc(slices.Concat(rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, warlockCohortSpells), func(s CohortSpell) bool { return s.ID == id })
 }
 
 // CastingFor is the spell's casting time for choice: hurling Produce Flame's

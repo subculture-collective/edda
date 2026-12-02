@@ -155,6 +155,10 @@ func confirmBuff(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	switch plan.Spell.ID {
 	case srd521.FalseLifeSpell:
 		r.Dice = []int{dice.Intn(4) + 1, dice.Intn(4) + 1}
+		// Fiendish Vigor takes the maximum of each die instead of rolling.
+		if plan.Choice == srd521.CohortVigor {
+			r.Dice = []int{4, 4}
+		}
 		r.Total = srd521.FalseLifeAmount(r.Dice[0]+r.Dice[1], r.SlotLevel)
 		grant, err := grantTempHP(ctx, tx, campaignID, pc.ID, r.Total, srd521.SourceID(srd521.FalseLifeSpell), r.TimeAfter)
 		if err != nil {

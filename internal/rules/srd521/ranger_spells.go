@@ -365,6 +365,9 @@ func (s CohortSpell) ConcentrationFor(slot int) int {
 	if s.ID == HuntersMarkSpell {
 		return HuntersMarkSeconds(slot)
 	}
+	if s.ID == HexSpell {
+		return HexSeconds(slot)
+	}
 	return s.Concentration
 }
 

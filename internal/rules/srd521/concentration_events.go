@@ -91,7 +91,7 @@ func ResolveConcentrationEvents(b *Build, sheet *CharacterSheet, events []Concen
 			}
 			saveSheet := *sheet
 			saveSheet.HP.Value = before
-			check, err := ResolveCheck(&saveSheet, Check{Kind: SavingThrow, Ability: "constitution", Bless: e.Bless}, Difficulty{Value: min(30, max(10, e.Damage/2)), PlayerKnown: true, OutcomeKnown: true}, dice)
+			check, err := ResolveCheck(&saveSheet, Check{Kind: SavingThrow, Ability: "constitution", Bless: e.Bless, Concentration: true}, Difficulty{Value: min(30, max(10, e.Damage/2)), PlayerKnown: true, OutcomeKnown: true}, dice)
 			if err != nil {
 				return nil, err
 			}

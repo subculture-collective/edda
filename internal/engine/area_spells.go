@@ -493,20 +493,24 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		return attack.DamageDice, nil
 	}
 	parts := []srd521.DamagePart{{Type: cantrip.Type, Amount: attack.Damage}}
-	// Hunter's Mark: a hit on the marked creature adds 1d6 Force damage.
+	// Hunter's Mark or Hex: a hit on the marked creature adds 1d6 Force or Necrotic damage.
+	rider, _ := srd521.MarkRiderOn(sheet.Concentration, t.ID.String(), now)
 	mark, err := srd521.RollHuntersMarkOn(sheet.Concentration, t.ID.String(), now, attack.Outcome, dice)
+	if err == nil && mark == nil {
+		mark, err = srd521.RollHexOn(sheet.Concentration, t.ID.String(), now, attack.Outcome, dice)
+	}
 	if err != nil {
 		return nil, err
 	}
 	if mark != nil {
-		parts = append(parts, srd521.DamagePart{Type: "force", Amount: mark.Damage})
+		parts = append(parts, srd521.DamagePart{Type: rider.DamageType, Amount: mark.Damage})
 	}
 	h, err := damageAreaTarget(ctx, tx, campaignID, t.ID, false, parts, "spell-"+request.ActionID.String(), encounter, dice)
 	if err != nil {
 		return nil, err
 	}
 	if mark != nil {
-		outcome += fmt.Sprintf(": takes %d damage (%d %s, and %d Force from Hunter's Mark: %s)", h.Taken, attack.Damage, cantrip.Type, mark.Damage, joinFaces(mark.Dice)) + h.Note
+		outcome += fmt.Sprintf(": takes %d damage (%d %s, and %d %s from %s: %s)", h.Taken, attack.Damage, cantrip.Type, mark.Damage, damageTypeLabel(rider.DamageType), rider.Label, joinFaces(mark.Dice)) + h.Note
 	} else {
 		outcome += fmt.Sprintf(": takes %d %s damage", h.Taken, cantrip.Type) + h.Note
 	}
@@ -569,6 +573,11 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			}
 		}
 	}
+	push, err := repellingBlast(ctx, tx, campaignID, sheet, spell, t.ID, attack.Outcome, encounter)
+	if err != nil {
+		return nil, err
+	}
+	outcome += push
 	r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
 	return attack.DamageDice, nil
 }

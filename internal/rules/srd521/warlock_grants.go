@@ -273,6 +273,8 @@ func WarlockGrants(b *Build, level int) []WarlockGrant {
 			add(GrantInvocation, instance, "cantrip-rider", choice, source)
 		case FeatureArmorOfShadows:
 			add(GrantInvocation, instance, "spell", MageArmorSpell, source)
+		case FeatureEldritchSpear, FeatureRepelling, FeatureFiendishVigor, FeatureLifedrinker:
+			moreInvocationGrants(func(kind, id string) { add(GrantInvocation, instance, kind, id, source) }, invocation)
 		case FeaturePactOfTheTome:
 			t, _ := parseTome(invocation)
 			for _, c := range t.Cantrips {
@@ -513,10 +515,18 @@ func warlockOpenChoices(b *Build, level int) []CreationChoice {
 	if len(b.Features.Invocations) < InvocationCount(level) {
 		try("invocation/"+FeatureArmorOfShadows, "Eldritch Invocation: Armor of Shadows")
 		try("invocation/"+FeaturePactOfTheBlade, "Eldritch Invocation: Pact of the Blade")
+		for _, id := range []string{FeatureEldritchMind, FeatureDevilsSight, FeatureFiendishVigor, FeatureThirsting} {
+			try("invocation/"+id, "Eldritch Invocation: "+invocationName(id))
+		}
+		for _, damageType := range LifedrinkerTypes {
+			try("invocation/"+FeatureLifedrinker+":"+damageType, "Eldritch Invocation: Lifedrinker ("+damageLabel(damageType)+")")
+		}
 		if isWarlockCaster(b) {
 			for _, id := range b.Casting.SpellCohort.Spells {
 				if listed, _ := WarlockListSpell(id); listed.Level == 0 {
 					try("invocation/"+FeatureAgonizingBlast+":"+id, "Eldritch Invocation: Agonizing Blast ("+listed.Name+")")
+					try("invocation/"+FeatureEldritchSpear+":"+id, "Eldritch Invocation: Eldritch Spear ("+listed.Name+")")
+					try("invocation/"+FeatureRepelling+":"+id, "Eldritch Invocation: Repelling Blast ("+listed.Name+")")
 				}
 			}
 		}

@@ -70,7 +70,7 @@ func CreatedSlotCost(level int) (points, minLevel int) {
 
 // FreeCast reports a choice that casts a leveled spell without a slot.
 func FreeCast(choice string) bool {
-	return choice == CohortMastery || choice == CohortSignature || choice == CohortNatural || choice == CohortShadows || choice == CohortArcanum
+	return choice == CohortMastery || choice == CohortSignature || choice == CohortNatural || choice == CohortShadows || choice == CohortVigor || choice == CohortArcanum
 }
 
 // isArcaneCaster reports a class feature Sorcerer or Wizard with the cast

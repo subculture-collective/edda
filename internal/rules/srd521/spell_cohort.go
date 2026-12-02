@@ -177,7 +177,7 @@ var LocateObjectKinds = strings.Fields("book coin document jewelry key ring tool
 
 // CohortSpellByID returns a cohort spell's contract.
 func CohortSpellByID(id string) (CohortSpell, bool) {
-	for _, s := range slices.Concat(cohortSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells, paladinWave3Spells) {
+	for _, s := range slices.Concat(cohortSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells, paladinWave3Spells, warlockCohortSpells) {
 		if s.ID == id {
 			return s, true
 		}
@@ -196,6 +196,7 @@ type SpellChoice struct {
 // Choices lists the spell's options. When Required, one must be chosen.
 func (s CohortSpell) Choices() []SpellChoice {
 	out := append(append(circleChoices(s.ID), rangerChoices(s.ID)...), paladinWave3Choices(s.ID)...)
+	out = append(out, warlockSpellChoices(s.ID)...)
 	// A Ritual with a mode of its own lists each mode as a Ritual in its choices.
 	if s.Ritual && s.ID != AlarmSpell && s.ID != LocateAnimalsOrPlants && s.ID != FindFamiliarSpell {
 		out = append(out, SpellChoice{CohortRitual, "Cast as a Ritual (10 minutes longer; no slot)", true})
@@ -240,7 +241,7 @@ func (s CohortSpell) Choices() []SpellChoice {
 
 // ChoiceRequired reports a spell that cannot be cast without a choice.
 func (s CohortSpell) ChoiceRequired() bool {
-	return s.ID == LocateObjectSpell || s.ID == GuidanceSpell || s.ID == ResistanceSpell || s.ID == GreaterRestoration || s.ID == LesserRestoration || s.ID == EnhanceAbilitySpell || s.ID == AlarmSpell || wave2ChoiceRequired(s.ID) || arcaneWave3ChoiceRequired(s.ID) || s.ID == ChromaticOrbSpell || s.ID == BlindnessDeafnessSpell || s.ID == SorcerousBurstSpell || s.ID == CommandSpell || s.ID == FindFamiliarSpell || paladinWave3ChoiceRequired(s.ID)
+	return s.ID == LocateObjectSpell || s.ID == GuidanceSpell || s.ID == ResistanceSpell || s.ID == GreaterRestoration || s.ID == LesserRestoration || s.ID == EnhanceAbilitySpell || s.ID == AlarmSpell || wave2ChoiceRequired(s.ID) || arcaneWave3ChoiceRequired(s.ID) || s.ID == ChromaticOrbSpell || s.ID == BlindnessDeafnessSpell || s.ID == SorcerousBurstSpell || s.ID == CommandSpell || s.ID == FindFamiliarSpell || paladinWave3ChoiceRequired(s.ID) || s.ID == HexSpell
 }
 
 // ParseCohortEntry splits a spell entry and accepts only a listed choice.
@@ -419,6 +420,9 @@ func validCohortConcentration(c *Concentration) bool {
 	spell, ok := CohortSpellByID(c.Spell)
 	if !ok || spell.Concentration == 0 || c.RecipientID != "" {
 		return false
+	}
+	if c.Spell == HexSpell {
+		return validHexConcentration(c)
 	}
 	if duration := c.ExpiresAt - c.StartedAt; c.Spell == HuntersMarkSpell {
 		if !slices.Contains([]int{HuntersMarkSeconds(1), HuntersMarkSeconds(3), HuntersMarkSeconds(5)}, duration) || len(c.RecipientIDs) != 1 || c.Choice != "" {
@@ -690,8 +694,8 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 		if choice == CohortDisperse {
 			c.Concentration, f.Area = nil, nil
 		}
-		if choice == CohortMove && (c.Concentration == nil || c.Concentration.Spell != HuntersMarkSpell || c.Concentration.StartedAt > now || c.Concentration.ExpiresAt <= now || len(c.Concentration.RecipientIDs) != 1) {
-			return nil, fmt.Errorf("a live Hunter's Mark is required")
+		if choice == CohortMove && (!IsMarkSpell(spell.ID) || c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.StartedAt > now || c.Concentration.ExpiresAt <= now || len(c.Concentration.RecipientIDs) != 1) {
+			return nil, fmt.Errorf("a live %s is required", spell.Label)
 		}
 		if choice == CohortExtinguish {
 			if !f.Flame.Live(now) {
@@ -762,7 +766,7 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	case choice == CohortArcanum:
 		*arcanumSpent(b.Features, slot) = 1
 		r.SlotLevel = slot
-	case choice == CohortShadows:
+	case choice == CohortShadows || choice == CohortVigor:
 		r.SlotLevel = slot
 	case isWarlockCaster(b):
 		// Every Pact Magic slot has the slot level; CastSlotsLeft checked it.
@@ -781,7 +785,7 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	}
 	if spell.Concentration > 0 {
 		c.Concentration = &Concentration{ID: actionID, Spell: spell.ID, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + spell.ConcentrationFor(slot)}
-		if spell.ID == GuidanceSpell || spell.ID == ResistanceSpell || spell.ID == EnhanceAbilitySpell || spell.ID == ProtectionFromEnergySpell {
+		if spell.ID == GuidanceSpell || spell.ID == ResistanceSpell || spell.ID == EnhanceAbilitySpell || spell.ID == ProtectionFromEnergySpell || spell.ID == HexSpell {
 			c.Concentration.Choice = choice
 		}
 		if _, area := AreaSpellByID(spell.ID); (area || IsRepeatSpell(spell.ID)) && spell.Concentration > 0 {
@@ -819,6 +823,9 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	case choice == CohortShadows:
 		cost += "; Armor of Shadows, on yourself, no spell slot"
 		r.SourceIDs = append(r.SourceIDs, armorOfShadowsSource)
+	case choice == CohortVigor:
+		cost += "; Fiendish Vigor, on yourself, no spell slot, the dice at their maximum"
+		r.SourceIDs = append(r.SourceIDs, fiendishVigorSource)
 	case r.SlotLevel > 0 && isWarlockCaster(b):
 		cost += fmt.Sprintf("; one level %d Pact Magic slot", r.SlotLevel)
 		r.SourceIDs = append(r.SourceIDs, pactMagicSource)

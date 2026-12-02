@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
@@ -78,6 +79,12 @@ func confirmRanger(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 				result(t, "is covered by it while within 30 feet of you")
 			}
 		}
+	case srd521.HexSpell:
+		if plan.Choice == srd521.CohortMove {
+			result(targets[0], "is now cursed by your Hex: the same cast, ability, duration and concentration, no new slot")
+			break
+		}
+		result(targets[0], fmt.Sprintf("is cursed for up to %d hours: each attack roll of yours that hits it deals 1d6 more Necrotic damage, and it has Disadvantage on %s ability checks", srd521.HexSeconds(r.SlotLevel)/3600, plan.Choice))
 	case srd521.HuntersMarkSpell:
 		if plan.Choice == srd521.CohortMove {
 			result(targets[0], "is now marked by your Hunter's Mark: the same cast, duration and concentration, no new slot")
@@ -122,17 +129,43 @@ func confirmRanger(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 	return nil
 }
 
-// huntersMarkDamage rolls the extra Force damage of the caster's live Hunter's
-// Mark for an attack roll that hit target, and deals it to the creature as its
-// own damage instance. It returns nil for a miss, an unmarked target or no mark.
-func huntersMarkDamage(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, sheet *srd521.CharacterSheet, target uuid.UUID, now int, outcome string, encounter *combat.Encounter, dice srd521.Dice) (*srd521.ExtraDamage, int, int, error) {
-	if !srd521.HuntersMarkMarks(sheet.Concentration, target.String(), now) {
-		return nil, 0, 0, nil
+// markHit is the extra damage of a live Hunter's Mark or Hex that a hit dealt.
+type markHit struct {
+	Extra *srd521.ExtraDamage
+	Rider srd521.MarkRider
+	HP    int
+	Taken int
+}
+
+// Note is the sentence a hit's text adds for the mark.
+func (m *markHit) Note() string {
+	return fmt.Sprintf(" %s adds %d (%s) %s damage; %d taken.", m.Rider.Label, m.Extra.Damage, joinFaces(m.Extra.Dice), damageTypeLabel(m.Rider.DamageType), m.Taken)
+}
+
+// Record stores the extra damage on the attack receipt under its own spell.
+func (m *markHit) Record(attack *srd521.AttackReceipt) {
+	if m.Rider.DamageType == "necrotic" {
+		attack.Hex = m.Extra
+		return
+	}
+	attack.HuntersMark = m.Extra
+}
+
+func damageTypeLabel(t string) string { return strings.ToUpper(t[:1]) + t[1:] }
+
+// huntersMarkDamage rolls the extra damage of the caster's live Hunter's Mark
+// (1d6 Force) or Hex (1d6 Necrotic) for an attack roll that hit target, and
+// deals it to the creature as its own damage instance. It returns nil for a
+// miss, an unmarked target or no mark.
+func huntersMarkDamage(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, sheet *srd521.CharacterSheet, target uuid.UUID, now int, outcome string, encounter *combat.Encounter, dice srd521.Dice) (*markHit, error) {
+	rider, ok := srd521.MarkRiderOn(sheet.Concentration, target.String(), now)
+	if !ok {
+		return nil, nil
 	}
 	extra, err := srd521.RollHuntersMark(outcome, dice)
 	if err != nil || extra == nil {
-		return nil, 0, 0, err
+		return nil, err
 	}
-	hp, taken, _, err := damageCreature(ctx, tx, campaignID, target, srd521.DamagePart{Type: "force", Amount: extra.Damage}, encounter)
-	return extra, hp, taken, err
+	hp, taken, _, err := damageCreature(ctx, tx, campaignID, target, srd521.DamagePart{Type: rider.DamageType, Amount: extra.Damage}, encounter)
+	return &markHit{Extra: extra, Rider: rider, HP: hp, Taken: taken}, err
 }

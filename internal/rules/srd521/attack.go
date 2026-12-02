@@ -62,6 +62,9 @@ type AttackReceipt struct {
 	// HuntersMark is the extra Force damage of a hit on the marked creature. It
 	// is a separate damage instance and is not included in Damage.
 	HuntersMark *ExtraDamage `json:"hunters_mark,omitempty"`
+	// Hex is the extra Necrotic damage of a hit on the cursed creature, a
+	// separate damage instance as well.
+	Hex *ExtraDamage `json:"hex,omitempty"`
 
 	// Advantage and Disadvantage list the durable facts that granted each.
 	// When only one applies, D20s holds both rolled dice and Die the kept one

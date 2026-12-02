@@ -42,6 +42,9 @@ type Check struct {
 	Sees   func(observer, creature string) (seen, known bool)
 	// Raging says the roller's Rage is active, from the server's encounter.
 	Raging bool
+	// Concentration marks a Constitution saving throw made to maintain
+	// Concentration.
+	Concentration bool
 }
 
 // Supported test kinds exclude attacks and death saving throws.
@@ -190,6 +193,11 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 		check.Advantage = true
 		receipt.AdvantageFrom = append(receipt.AdvantageFrom, BoomingVoiceAdvantage)
 		receipt.SourceIDs = append(receipt.SourceIDs, SourceID(ThaumaturgySpell))
+	}
+	if EldritchMindApplies(sheet, check) {
+		check.Advantage = true
+		receipt.AdvantageFrom = append(receipt.AdvantageFrom, EldritchMindAdvantage)
+		receipt.SourceIDs = append(receipt.SourceIDs, eldritchMindSource)
 	}
 	if check.Kind == AbilityCheck && check.Enhanced != "" {
 		check.Advantage = true

@@ -121,12 +121,13 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 				}
 			}
 			text := fmt.Sprintf("Unarmed Strike against %s: %s (total %d), %d %s damage.", target.Name, attack.Outcome, attack.Total, attack.Damage, attack.DamageType)
-			// Hunter's Mark: a hit on the marked creature adds 1d6 Force damage.
-			if extra, markedHP, dealt, err := huntersMarkDamage(ctx, tx, campaignID, sheet, target.ID, prepared.Clock, attack.Outcome, encounter, dice); err != nil {
+			// Hunter's Mark or Hex: a hit on the marked creature adds 1d6 Force or Necrotic damage.
+			if mark, err := huntersMarkDamage(ctx, tx, campaignID, sheet, target.ID, prepared.Clock, attack.Outcome, encounter, dice); err != nil {
 				return nil, "", err
-			} else if extra != nil {
-				attack.HuntersMark, hp = extra, markedHP
-				text += fmt.Sprintf(" Hunter's Mark adds %d (%s) Force damage; %d taken.", extra.Damage, joinFaces(extra.Dice), dealt)
+			} else if mark != nil {
+				mark.Record(attack)
+				hp = mark.HP
+				text += mark.Note()
 			}
 			if attack.RageDamage > 0 {
 				text += fmt.Sprintf(" It includes %d Rage Damage.", attack.RageDamage)
