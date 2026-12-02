@@ -53,9 +53,14 @@ const (
 	darkOnesBlessingSource = prefix + "warlock/fiend-patron/dark-ones-blessing"
 	darkOnesOwnLuckSource  = prefix + "warlock/fiend-patron/dark-ones-own-luck"
 	magicalCunningSource   = prefix + "warlock/magical-cunning"
+	eldritchMasterSource   = prefix + "warlock/eldritch-master"
 
 	// MagicalCunningLevel is the Warlock level of Magical Cunning.
 	MagicalCunningLevel = 2
+	// FeatureEldritchMaster and EldritchMasterLevel: from Warlock level 20
+	// Magical Cunning's rite restores every expended Pact Magic slot.
+	FeatureEldritchMaster = "eldritch-master"
+	EldritchMasterLevel   = 20
 
 	// DarkOnesOwnLuckLevel is the Fiend Patron's level for Dark One's Own Luck.
 	DarkOnesOwnLuckLevel = 6
@@ -183,6 +188,7 @@ func warlockCapabilities(level int, add func(int, string, string, string)) {
 	add(1, FeaturePactMagic, "Pact Magic (Charisma; slots of one level, back on a Short or Long Rest; casts when entitled)", pactMagicSource)
 	add(MagicalCunningLevel, FeatureMagicalCunning, "Magical Cunning (1-minute rite; once per Long Rest)", magicalCunningSource)
 	add(MysticArcanumLevel, FeatureMysticArcanum, "Mystic Arcanum (one spell of each level 6 to 9 without a slot, once per Long Rest)", mysticArcanumSource)
+	add(EldritchMasterLevel, FeatureEldritchMaster, "Eldritch Master (Magical Cunning restores all your expended Pact Magic slots)", eldritchMasterSource)
 }
 
 // warlockResources are the Pact Magic slots and the Mystic Arcanum casts.
@@ -345,7 +351,7 @@ func projectWarlockFeatures(sheet *CharacterSheet, level int, f *FeatureFixture)
 			if feature.ID == FeatureFiendishResilience {
 				name = projectResilience(sheet, f)
 			}
-			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, name, fiendPatron.FeatureSourceID(feature.ID), feature.ID == FeatureDarkOnesBlessing || feature.ID == FeatureDarkOnesOwnLuck || feature.ID == FeatureFiendSpells || (feature.ID == FeatureFiendishResilience && f.Resilience != "")})
+			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, name, fiendPatron.FeatureSourceID(feature.ID), feature.ID == FeatureDarkOnesBlessing || feature.ID == FeatureDarkOnesOwnLuck || feature.ID == FeatureFiendSpells || feature.ID == FeatureFiendishResilience})
 		}
 	}
 	for _, invocation := range f.Invocations {
@@ -359,7 +365,7 @@ func projectWarlockFeatures(sheet *CharacterSheet, level int, f *FeatureFixture)
 			sheet.Capabilities = append(sheet.Capabilities, Capability{invocation, "Agonizing Blast (" + label + ": add your Charisma modifier to its damage rolls)", agonizingBlastSource, true})
 		case FeatureArmorOfShadows:
 			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Armor of Shadows (cast Mage Armor on yourself without a slot)", armorOfShadowsSource, true})
-		case FeatureEldritchMind, FeatureEldritchSpear, FeatureFiendishVigor, FeatureDevilsSight, FeatureRepelling, FeatureThirsting, FeatureLifedrinker:
+		case FeatureEldritchMind, FeatureEldritchSpear, FeatureFiendishVigor, FeatureDevilsSight, FeatureRepelling, FeatureThirsting, FeatureLifedrinker, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight:
 			projectMoreInvocation(sheet, invocation)
 		case FeaturePactOfTheTome:
 			t, _ := parseTome(invocation)
@@ -578,8 +584,12 @@ type MagicalCunningReceipt struct {
 }
 
 // MagicalCunningRegain is how many expended Pact Magic slots the rite
-// restores: all of them, but no more than half the maximum, rounded up.
-func MagicalCunningRegain(maximum, expended int) int {
+// restores: all of them, but no more than half the maximum, rounded up. With
+// Eldritch Master (master) it restores every expended slot.
+func MagicalCunningRegain(maximum, expended int, master bool) int {
+	if master {
+		return expended
+	}
 	return min(expended, (maximum+1)/2)
 }
 
@@ -600,17 +610,22 @@ func MagicalCunningReason(b *Build, sheet *CharacterSheet) string {
 }
 
 // UseMagicalCunning finishes the rite: it restores expended Pact Magic slots
-// up to half the maximum, rounded up, and spends the use until a Long Rest.
-// It changes only b.
+// up to half the maximum, rounded up, or all of them with Eldritch Master, and
+// spends the use until a Long Rest. It changes only b.
 func UseMagicalCunning(b *Build, sheet *CharacterSheet) (*MagicalCunningReceipt, error) {
 	if reason := MagicalCunningReason(b, sheet); reason != "" {
 		return nil, fmt.Errorf("Magical Cunning unavailable: %s", reason)
 	}
 	level := WarlockLevel(sheet)
 	maximum := PactSlots(level)
-	regained := MagicalCunningRegain(maximum, b.Features.PactSlotsSpent)
+	master := HasFeature(sheet, FeatureEldritchMaster)
+	regained := MagicalCunningRegain(maximum, b.Features.PactSlotsSpent, master)
 	before := maximum - b.Features.PactSlotsSpent
 	b.Features.PactSlotsSpent -= regained
 	b.Features.MagicalCunningSpent = 1
-	return &MagicalCunningReceipt{RulesVersion: "srd-5.2.1", SlotLevel: PactSlotLevel(level), Regained: regained, SlotsBefore: before, SlotsAfter: before + regained, SlotsMaximum: maximum, SourceIDs: []string{magicalCunningSource, pactMagicSource}}, nil
+	sources := []string{magicalCunningSource, pactMagicSource}
+	if master {
+		sources = append(sources, eldritchMasterSource)
+	}
+	return &MagicalCunningReceipt{RulesVersion: "srd-5.2.1", SlotLevel: PactSlotLevel(level), Regained: regained, SlotsBefore: before, SlotsAfter: before + regained, SlotsMaximum: maximum, SourceIDs: sources}, nil
 }

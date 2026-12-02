@@ -67,6 +67,10 @@ func LongRestWait(last *int, now int) string {
 // spending Hit Dice, and emits RestCompleted. Edda models no Exhaustion or
 // reduced maximum HP or ability scores, so there are none to restore.
 func FeatureLongRest(b *Build, sheet *CharacterSheet, entry, actionID string, now int) (*EffectReceipt, error) {
+	if reason := RestResilienceReason(b, sheet, entry); reason != "" {
+		return nil, fmt.Errorf("Fiendish Resilience refused: %s", reason)
+	}
+	entry, resilience, _ := SplitRestResilience(entry)
 	base, choices, parsed := ParseLongRestChoices(entry)
 	resumed, stopped, ok := ParseLongRestEntry(base)
 	last := restingLastLongRest(b)
@@ -127,6 +131,9 @@ func FeatureLongRest(b *Build, sheet *CharacterSheet, entry, actionID string, no
 	}
 	r.HitDiceAfter = b.HitDice
 	recoverOnRest(b, sheet, r)
+	if err := applyRestResilience(b, sheet, resilience, r); err != nil {
+		return nil, err
+	}
 	return r, nil
 }
 
@@ -277,6 +284,11 @@ func restingFixture(sheet *CharacterSheet) bool {
 // FeatureShortRest completes one Short Rest for a class feature fixture under
 // the caller's transaction. It needs at least 1 HP.
 func FeatureShortRest(b *Build, sheet *CharacterSheet, entry, actionID string, now int, dice Dice) (*EffectReceipt, error) {
+	if reason := RestResilienceReason(b, sheet, entry); reason != "" {
+		return nil, fmt.Errorf("Fiendish Resilience refused: %s", reason)
+	}
+	// Fiendish Resilience's choice always comes last.
+	entry, resilience, _ := SplitRestResilience(entry)
 	entry, natural, naturalOK := ParseShortRestNaturalRecovery(entry)
 	if !naturalOK {
 		return nil, fmt.Errorf("unsupported Short Rest")
@@ -351,6 +363,9 @@ func FeatureShortRest(b *Build, sheet *CharacterSheet, entry, actionID string, n
 		}
 		r.SourceIDs = append(r.SourceIDs, memorizeSpellSource)
 		r.Reason += fmt.Sprintf(" Memorized %s in place of %s.", memorize.New, memorize.Old)
+	}
+	if err := applyRestResilience(b, sheet, resilience, r); err != nil {
+		return nil, err
 	}
 	return r, nil
 }

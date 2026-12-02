@@ -266,3 +266,52 @@ func TestPactCrossCasting(t *testing.T) {
 		}
 	}
 }
+
+// #1500: Fiendish Resilience is chosen through a finished Short or Long Rest's
+// entry; Force, two types and a Warlock without the feature are refused and
+// the rest changes nothing.
+func TestFiendishResilienceOnARest(t *testing.T) {
+	for _, c := range []struct {
+		entry, rest, damage string
+		ok                  bool
+	}{{"", "", "", true}, {"hit-dice-1+resilience=fire", "hit-dice-1", "fire", true}, {"+resilience=cold", "", "cold", true}, {"+resilience=", "", "", false}, {"+resilience=fire,cold", "", "", false}, {"+resilience=fire+resilience=cold", "", "", false}} {
+		rest, damage, ok := SplitRestResilience(c.entry)
+		if ok != c.ok || (ok && (rest != c.rest || damage != c.damage)) {
+			t.Errorf("%q: %q %q %v", c.entry, rest, damage, ok)
+		}
+	}
+	if RestResilienceEntry("hit-dice-1", "fire") != "hit-dice-1+resilience=fire" || RestResilienceEntry("x", "") != "x" {
+		t.Fatal("entry")
+	}
+	g := resourceBuild(t, "warlock", FiendishResilienceLevel, 16)
+	g.build.Features.Subclass = FiendPatron
+	r, err := FeatureShortRest(&g.build, g.sheet(), "+resilience=fire", "short-1", 100, nil)
+	if err != nil || r.Resilience != "fire" || r.ResilienceBefore != "" || g.build.Features.Resilience != "fire" || !slices.Contains(r.SourceIDs, fiendishResilienceSource) {
+		t.Fatalf("short rest %+v %v", r, err)
+	}
+	// A Long Rest's choice replaces Fire with Cold.
+	r, err = FeatureLongRest(&g.build, g.sheet(), "+resilience=cold", "long-1", 200000)
+	if err != nil || r.Resilience != "cold" || r.ResilienceBefore != "fire" || g.build.Features.Resilience != "cold" || !strings.Contains(r.Reason, "replacing fire") {
+		t.Fatalf("long rest %+v %v", r, err)
+	}
+	// Force and two types refuse the whole rest.
+	before := g.build.Features.Resilience
+	for _, entry := range []string{"+resilience=force", "+resilience=fire,cold", "hit-dice-1+resilience=radiance"} {
+		if RestResilienceReason(&g.build, g.sheet(), entry) == "" {
+			t.Errorf("%q has no reason", entry)
+		}
+		if _, err := FeatureShortRest(&g.build, g.sheet(), entry, "short-x", 300000, nil); err == nil || g.build.Features.Resilience != before {
+			t.Errorf("%q: %v %q", entry, err, g.build.Features.Resilience)
+		}
+	}
+	// A rest without a choice keeps Cold.
+	if _, err := FeatureShortRest(&g.build, g.sheet(), "", "short-2", 300000, nil); err != nil || g.build.Features.Resilience != "cold" {
+		t.Fatalf("plain rest %v %q", err, g.build.Features.Resilience)
+	}
+	// A Warlock 9 can't choose on a rest.
+	low := resourceBuild(t, "warlock", FiendishResilienceLevel-1, 16)
+	low.build.Features.Subclass = FiendPatron
+	if _, err := FeatureShortRest(&low.build, low.sheet(), "+resilience=fire", "short-3", 100, nil); err == nil || low.build.Features.Resilience != "" {
+		t.Fatalf("Warlock 9 chose on a rest: %v", err)
+	}
+}

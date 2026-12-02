@@ -515,7 +515,7 @@ func warlockOpenChoices(b *Build, level int) []CreationChoice {
 	if len(b.Features.Invocations) < InvocationCount(level) {
 		try("invocation/"+FeatureArmorOfShadows, "Eldritch Invocation: Armor of Shadows")
 		try("invocation/"+FeaturePactOfTheBlade, "Eldritch Invocation: Pact of the Blade")
-		for _, id := range []string{FeatureEldritchMind, FeatureDevilsSight, FeatureFiendishVigor, FeatureThirsting} {
+		for _, id := range []string{FeatureEldritchMind, FeatureDevilsSight, FeatureFiendishVigor, FeatureThirsting, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight} {
 			try("invocation/"+id, "Eldritch Invocation: "+invocationName(id))
 		}
 		for _, damageType := range LifedrinkerTypes {

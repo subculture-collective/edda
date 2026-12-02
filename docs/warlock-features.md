@@ -1,4 +1,4 @@
-# Warlock fixture, Pact Magic, invocations, Mystic Arcanum and the Fiend Patron (#1502, #1503, #1554, #1555, #1556, #1557, #1497, #1499, #1490, #1593, #1738, #1486, #1488, #1498, #1530, #1538, #1507, #1509, #1510, #1525, #1531, #1532, #1533, #1539, #1516, #1526, #1608, #1609, #1610, #1624, #1478, #1479, #1482, #1485, #1491, #1500)
+# Warlock fixture, Pact Magic, invocations, Mystic Arcanum and the Fiend Patron (#1502, #1503, #1554, #1555, #1556, #1557, #1497, #1499, #1490, #1593, #1738, #1486, #1488, #1498, #1530, #1538, #1507, #1509, #1510, #1525, #1531, #1532, #1533, #1539, #1516, #1526, #1608, #1609, #1610, #1624, #1478, #1479, #1482, #1485, #1491, #1500, #1496, #1506, #1508, #1529)
 
 Part of #2154. These run on the isolated [class feature fixtures](class-features.md):
 an entitled Warlock of any level from 1 to 20, built as in [class
@@ -20,7 +20,7 @@ none chosen or none spent:
 |---|---|
 | `pact_slots_spent` | spent Pact Magic slots |
 | `magical_cunning_spent` | 1 once Magical Cunning's rite was performed since the last Long Rest |
-| `invocations` | chosen Eldritch Invocations: `armor-of-shadows`, `agonizing-blast:<cantrip>`, `eldritch-mind`, `eldritch-spear:<cantrip>`, `repelling-blast:<cantrip>`, `fiendish-vigor`, `devils-sight`, `pact-of-the-blade`, `thirsting-blade`, `lifedrinker:<necrotic, psychic or radiant>`, `pact-of-the-tome:<c1>,<c2>,<c3>+<r1>,<r2>` |
+| `invocations` | chosen Eldritch Invocations: `armor-of-shadows`, `agonizing-blast:<cantrip>`, `eldritch-mind`, `eldritch-spear:<cantrip>`, `repelling-blast:<cantrip>`, `fiendish-vigor`, `devils-sight`, `pact-of-the-blade`, `thirsting-blade`, `lifedrinker:<necrotic, psychic or radiant>`, `devouring-blade`, `eldritch-smite`, `witch-sight`, `pact-of-the-tome:<c1>,<c2>,<c3>+<r1>,<r2>` |
 | `invocation_replaced_at`, `cantrip_replaced_at`, `spell_replaced_at` | the Warlock level at which it last replaced an invocation, a cantrip and a prepared spell |
 | `pact_weapon` | the weapon Pact of the Blade conjured and bonded |
 | `mystic_arcanum` | the Mystic Arcanum spells of levels 6, 7, 8 and 9, in that order |
@@ -67,7 +67,9 @@ would regain its one. The rite is listed as the `magical-cunning` resource, once
 until a Long Rest; a Short Rest restores the slots but not the rite. It is
 refused with no slot expended, after it was used, and during an active
 encounter, whose 6-second turns can't hold a 1-minute rite. It is not casting.
-The web client offers it with the other class features; the TUI lists it but
+From Warlock level 20, Eldritch Master (#1496) makes the rite restore every
+expended slot: a Warlock 20 with four spent regains four. It is still a
+1-minute rite once per Long Rest. The web client offers it with the other class features; the TUI lists it but
 has no command.
 
 ## Eldritch Blast (#1593)
@@ -131,6 +133,24 @@ The table's count is 1 at level 1, then 3, 5, 6, 7, 8, 9 and 10 at levels 2, 5,
   Warlock's own turn in an encounter. `+lifedrinker-heal` also spends one Hit
   Die: the Warlock regains its roll plus Constitution modifier, at least 1. With
   no Hit Die left nothing is spent and nothing heals.
+- **Devouring Blade** (#1506), from Warlock level 12, needs Thirsting Blade:
+  Thirsting Blade's one extra attack becomes two, so the Attack action makes
+  three attacks; the second and third must use the bonded pact weapon. A
+  fourth attack is refused, and another feature's Extra Attack doesn't add to
+  it.
+- **Eldritch Smite** (#1508), from Warlock level 5, needs Pact of the Blade: a
+  pact weapon hit that adds `+eldritch-smite` to its attack entry expends one
+  Pact Magic slot and deals an extra 1d8 Force damage plus 1d8 per slot level
+  (4d8 with a level 3 slot), doubled on a Critical Hit, as its own damage part.
+  `+eldritch-smite-prone` also gives a Huge or smaller creature the Prone
+  condition; a Gargantuan one is not knocked down. It works once per turn on
+  the Warlock's own turn in an encounter. A miss, another weapon, a second
+  smite that turn and no slot left expend nothing and say why. The slot is
+  spent as a resource, not to cast a spell.
+- **Witch Sight** (#1529), from Warlock level 15: the sheet lists Truesight 30
+  feet. The encounter's light ruling reads it as it reads True Seeing: within
+  30 feet the Warlock sees Invisible creatures and sees in Darkness, magical
+  Darkness included.
 - **Devil's Sight** (#1505): in an encounter with a light ruling, the
   Warlock sees normally in Dim Light and Darkness, magical Darkness included,
   within 120 feet. See [light and sight](spell-cohort.md#light-and-sight).
@@ -276,10 +296,14 @@ level alone.
 
 From Warlock level 10 the Fiend Patron saves `resilience`: one damage type
 other than Force. The sheet then has Resistance to that type until another is
-chosen. `srd521.ChooseFiendishResilience` sets it only when a Short or Long
-Rest has finished, and replaces the earlier type; Force, an unknown type or a
-list of types is refused. A rest without a new choice keeps the old type. No
-rest control calls the rule yet.
+chosen. The type is chosen as a Short or Long Rest finishes: the rest's entry
+ends with `+resilience=<type>` (`hit-dice-2+resilience=fire`). The new type
+replaces the earlier one, and the rest receipt records both under
+`fiendish_resilience` and `fiendish_resilience_before`. Force, an unknown type
+or a list of types refuses the whole rest before anything changes. A rest
+without a choice keeps the old type. A Long Rest stopped early gives a Short
+Rest's benefits, so it may choose too. The web client's Short and Long Rest
+forms offer the twelve types; the TUI has no rest command.
 
 ## Fiend Patron: Dark One's Blessing (#1497)
 
@@ -311,13 +335,15 @@ use left the option isn't offered. The receipt records the roll under
   the book is always on the fixture.
 - Devil's Sight (#1505), Lessons of the First Ones (#1515) and the invocations
   not listed above.
+- Eldritch Smite on an attack outside the Warlock's own turn, such as an
+  Opportunity Attack, and as a choice made after the hit is known: the
+  option is part of the attack entry, and a miss expends nothing.
 - Pact of the Chain: its Find Familiar forms need stat blocks not yet played.
 - Dark One's Blessing when someone else reduces an enemy within 10 feet of the
   Warlock; Dark One's Own Luck on an ability check or a save that isn't a
   declared one; Contact Patron; Fiend Spells; the other invocations and Fiend
   Patron features.
 - Replacing Mystic Arcanum spells on a level gain.
-- Choosing Fiendish Resilience from the Short and Long Rest controls.
 - Casting in the multiclass fixture: Pact Magic with Spellcasting is a rule only.
 
 ## Verification
@@ -351,6 +377,10 @@ use left the option isn't offered. The receipt records the roll under
   (PostgreSQL): Fiendish Vigor, Eldritch Spear, Repelling Blast, Hex, Mind
   Spike, the pact weapon's damage type, ending and Lifedrinker, and Thirsting
   Blade.
+- `internal/handlers/warlock_invocations_wave4_integration_test.go`
+  (PostgreSQL): Fiendish Resilience on a Short and a Long Rest, Eldritch
+  Master's rite, Devouring Blade's three attacks, Eldritch Smite's slot,
+  damage, Prone and once-per-turn limit, and Witch Sight's Truesight.
 - `tui/character/class_features_test.go`.
 
 ## Source

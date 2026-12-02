@@ -484,6 +484,23 @@ it('lets a Wizard choose prepared spells and a cantrip swap for a finished Long 
   await userEvent.selectOptions(screen.getByLabelText('Character action'), 'rest-long:stopped-after-3');
   expect(screen.queryByText('Change spells as this Long Rest finishes (optional)')).toBeNull();
 });
+it('lets a Fiend Patron Warlock choose Fiendish Resilience as a rest finishes', async () => {
+  const warlock = { ...sheet, scope: 'warlock-10-features-isolated-fixture', capabilities: [...sheet.capabilities, { id: 'fiendish-resilience', label: 'Fiendish Resilience', source_id: 's', playable: true }] };
+  vi.mocked(previewCharacterAction).mockResolvedValue({ ...ready, intent: { actor_id: 'hero', kind: 'rest-short' } });
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="fiend" actorId="hero" sheet={warlock} /></QueryClientProvider>);
+  expect(screen.queryByLabelText('Fiendish Resilience as this rest finishes (optional)')).toBeNull();
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'rest-short');
+  const types = Array.from((screen.getByLabelText('Fiendish Resilience as this rest finishes (optional)') as HTMLSelectElement).options, option => option.value);
+  expect(types).not.toContain('force');
+  expect(types).toHaveLength(13);
+  await userEvent.selectOptions(screen.getByLabelText('Fiendish Resilience as this rest finishes (optional)'), 'fire');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('fiend', { actor_id: 'hero', kind: 'rest-short', entry_id: '+resilience=fire' });
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'rest-long');
+  await userEvent.selectOptions(screen.getByLabelText('Fiendish Resilience as this rest finishes (optional)'), 'cold');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('fiend', { actor_id: 'hero', kind: 'rest-long', entry_id: '+resilience=cold' });
+});
 it('lets a level 18 Wizard replace one Spell Mastery spell as a Long Rest finishes', async () => {
   const book = { size: 'Tiny', weight_lb: 3, pages: 100, cantrips: ['light'], book: ['magic-missile', 'shield', 'sleep', 'fire-bolt'], prepared: ['shield'], prepared_max: 4, mastery: ['magic-missile', 'scorching-ray'], source_ids: ['s'] };
   const wizard = { ...sheet, scope: 'wizard-18-features-isolated-fixture', spellbook: book, resources: [{ id: 'hit-dice', label: 'Hit Dice', current: 18, maximum: 18, source_id: 's' }] };

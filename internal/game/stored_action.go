@@ -428,6 +428,11 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 			preview.Options = append(preview.Options, fmt.Sprintf("Lifedrinker: once on your turn in an encounter, a hit deals an extra 1d6 %s damage, doubled on a Critical Hit.%s", srd521.LifedrinkerType(sheet), map[bool]string{true: " It also spends one Hit Die: you regain its roll plus your Constitution modifier, at least 1.", false: ""}[options.LifedrinkerHeal]))
 			preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/warlock/invocations/lifedrinker")
 		}
+		if options.EldritchSmite {
+			slot := srd521.PactSlotLevel(srd521.WarlockLevel(sheet))
+			preview.Options = append(preview.Options, fmt.Sprintf("Eldritch Smite: once on your turn in an encounter, a hit expends one Pact Magic slot (level %d) to deal an extra %dd8 Force damage, doubled on a Critical Hit. A miss expends nothing.%s", slot, srd521.EldritchSmiteDice(slot), map[bool]string{true: " The target, if Huge or smaller, also has the Prone condition.", false: ""}[options.SmiteProne]))
+			preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/warlock/invocations/eldritch-smite")
+		}
 		if options.Pact != "" {
 			preview.Options = append(preview.Options, "Pact weapon damage: this attack deals "+options.Pact+" damage in place of the weapon's own type.")
 		}

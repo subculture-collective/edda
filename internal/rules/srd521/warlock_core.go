@@ -3,6 +3,7 @@ package srd521
 import (
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // Fiendish Resilience (SRD 5.2.1 PDF p. 76; adapted, see Attribution): when a
@@ -40,6 +41,15 @@ func validateResilience(f *FeatureFixture, level int) error {
 // finished, Force, an unknown type and a Warlock without the feature are
 // refused and change nothing.
 func ChooseFiendishResilience(b *Build, level int, damage string, restFinished bool) error {
+	if err := resilienceChoiceError(b, level, damage, restFinished); err != nil {
+		return err
+	}
+	b.Features.Resilience = damage
+	return nil
+}
+
+// resilienceChoiceError is why ChooseFiendishResilience would refuse, or nil.
+func resilienceChoiceError(b *Build, level int, damage string, restFinished bool) error {
 	if b == nil || b.Features == nil || b.Class != "warlock" || b.Features.Subclass != FiendPatron || level < FiendishResilienceLevel {
 		return fmt.Errorf("only a Fiend Patron Warlock of level %d or more has Fiendish Resilience", FiendishResilienceLevel)
 	}
@@ -49,7 +59,70 @@ func ChooseFiendishResilience(b *Build, level int, damage string, restFinished b
 	if !slices.Contains(resilienceTypes, damage) {
 		return fmt.Errorf("Fiendish Resilience chooses one damage type other than Force, not %q", damage)
 	}
-	b.Features.Resilience = damage
+	return nil
+}
+
+// restResilience is the part of a Short or Long Rest entry that chooses
+// Fiendish Resilience's damage type as the rest finishes. It always comes
+// last: "hit-dice-1+resilience=fire".
+const restResilience = "+resilience="
+
+// RestResilienceEntry adds a Fiendish Resilience choice to a rest entry; ""
+// chooses nothing.
+func RestResilienceEntry(entry, damage string) string {
+	if damage == "" {
+		return entry
+	}
+	return entry + restResilience + damage
+}
+
+// SplitRestResilience cuts the Fiendish Resilience choice off a Short or Long
+// Rest entry, returning the rest of the entry and the type ("" for none). A
+// choice that is empty or names more than one type is not read.
+func SplitRestResilience(entry string) (rest, damage string, ok bool) {
+	rest, damage, found := strings.Cut(entry, restResilience)
+	if !found {
+		return entry, "", true
+	}
+	if damage == "" || strings.ContainsAny(damage, "+=,> ") {
+		return "", "", false
+	}
+	return rest, damage, true
+}
+
+// RestResilienceReason names why a rest entry's Fiendish Resilience choice
+// would be refused, or "". It changes nothing.
+func RestResilienceReason(b *Build, sheet *CharacterSheet, entry string) string {
+	_, damage, ok := SplitRestResilience(entry)
+	switch {
+	case !ok:
+		return "Fiendish Resilience chooses exactly one damage type other than Force."
+	case damage == "":
+		return ""
+	}
+	if err := resilienceChoiceError(b, WarlockLevel(sheet), damage, true); err != nil {
+		return err.Error() + "."
+	}
+	return ""
+}
+
+// applyRestResilience sets the rest's Fiendish Resilience choice on a rest
+// that finished and records it on the receipt.
+func applyRestResilience(b *Build, sheet *CharacterSheet, damage string, r *EffectReceipt) error {
+	if damage == "" {
+		return nil
+	}
+	before := b.Features.Resilience
+	if err := ChooseFiendishResilience(b, WarlockLevel(sheet), damage, true); err != nil {
+		return err
+	}
+	r.Resilience, r.ResilienceBefore = damage, before
+	r.SourceIDs = append(r.SourceIDs, fiendishResilienceSource)
+	r.Reason += fmt.Sprintf(" Fiendish Resilience: Resistance to %s damage", damage)
+	if before != "" && before != damage {
+		r.Reason += fmt.Sprintf(", replacing %s", before)
+	}
+	r.Reason += "."
 	return nil
 }
 
