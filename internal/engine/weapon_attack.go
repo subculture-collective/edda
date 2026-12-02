@@ -237,6 +237,12 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, "", err
 		}
 	}
+	// An enlarged weapon deals an extra 1d4 on a hit (Enlarge).
+	if srd521.EnlargeAppliesToHit(sheet, attack.Outcome) {
+		if err := srd521.ApplyEnlargeDamage(sheet, attack, dice); err != nil {
+			return nil, "", err
+		}
+	}
 	divineNote := ""
 	if options.Divine != "" {
 		reason := "Divine Strike needs your turn in an encounter."
@@ -301,7 +307,7 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		return nil, "", err
 	}
 	attack.Damage, attack.Resistance = taken, resisted
-	for _, part := range []*srd521.ExtraDamage{attack.RadiantStrikes, attack.ColossusSlayer, attack.DivineStrike, attack.PrimalStrike, attack.Lifedrinker, attack.EldritchSmite, attack.Overwhelming} {
+	for _, part := range []*srd521.ExtraDamage{attack.RadiantStrikes, attack.Enlarge, attack.ColossusSlayer, attack.DivineStrike, attack.PrimalStrike, attack.Lifedrinker, attack.EldritchSmite, attack.Overwhelming} {
 		if part != nil && hp > 0 {
 			if hp, part.Taken, part.Resistance, err = damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: part.DamageType, Amount: part.Damage}, encounter); err != nil {
 				return nil, "", err
@@ -367,6 +373,9 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	}
 	if rs := attack.RadiantStrikes; rs != nil {
 		text += fmt.Sprintf(" Radiant Strikes adds %d (%s) Radiant damage; it takes %d.", rs.Damage, joinFaces(rs.Dice), rs.Taken)
+	}
+	if en := attack.Enlarge; en != nil {
+		text += fmt.Sprintf(" Enlarge adds %d (%s) %s damage; it takes %d.", en.Damage, joinFaces(en.Dice), en.DamageType, en.Taken)
 	}
 	if cs := attack.ColossusSlayer; cs != nil {
 		text += fmt.Sprintf(" Colossus Slayer adds %d (%s) %s damage; it takes %d.", cs.Damage, joinFaces(cs.Dice), cs.DamageType, cs.Taken)
@@ -478,7 +487,7 @@ func applyMastery(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 			m.Effect = "Push: the declared path is blocked, so the creature does not move."
 		}
 	case mastery == srd521.MasterySlow, mastery == srd521.MasteryVex:
-		if attack.Damage+partTaken(attack.RadiantStrikes)+partTaken(attack.ColossusSlayer)+partTaken(attack.DivineStrike)+partTaken(attack.PrimalStrike) <= 0 {
+		if attack.Damage+partTaken(attack.RadiantStrikes)+partTaken(attack.Enlarge)+partTaken(attack.ColossusSlayer)+partTaken(attack.DivineStrike)+partTaken(attack.PrimalStrike) <= 0 {
 			m.Effect = name + " needs the hit to deal damage."
 			break
 		}

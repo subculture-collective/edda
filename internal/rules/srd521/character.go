@@ -104,6 +104,11 @@ type CharacterSheet struct {
 	SwimSpeed  int `json:"swim_speed,omitempty"`
 	// FlySpeed is the Fly Speed in feet a live Fly spell gives; 0 without one.
 	FlySpeed int `json:"fly_speed,omitempty"`
+	// Size is the character's trusted size (SizeKey), one category larger while
+	// an Enlarge lasts; empty when no size is stated. EnlargedBy names the live
+	// Enlarge cast, empty without one.
+	Size       string `json:"size,omitempty"`
+	EnlargedBy string `json:"enlarged_by,omitempty"`
 	// BoomingVoice marks a live Thaumaturgy voice: Advantage on Charisma
 	// (Intimidation) checks.
 	BoomingVoice bool `json:"booming_voice,omitempty"`

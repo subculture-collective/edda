@@ -1,4 +1,4 @@
-# Wizard and Sorcerer fixtures (#1179, #1184, #1185, #1777, #1785, #1788, #1764, #1766, #1767, #1779, #1790, #1174, #1183, #1187, #1192, #1176, #1189, #1190, #1194, #1195, #1196, #1201, #1203, #1204, #1205, #1206, #1760, #1761, #1768, #1770, #1771, #1772, #1773, #1774, #1783, #1784, #1787, #1791, #1999, #2000, #2001, #2002, #2003, #1193, #1198, #1180, #1181, #1186, #1188, #1191)
+# Wizard and Sorcerer fixtures (#1288, #1307, #1402, #1179, #1184, #1185, #1777, #1785, #1788, #1764, #1766, #1767, #1779, #1790, #1174, #1183, #1187, #1192, #1176, #1189, #1190, #1194, #1195, #1196, #1201, #1203, #1204, #1205, #1206, #1760, #1761, #1768, #1770, #1771, #1772, #1773, #1774, #1783, #1784, #1787, #1791, #1999, #2000, #2001, #2002, #2003, #1193, #1198, #1180, #1181, #1186, #1188, #1191)
 
 Parts of #2153 (Wizard) and #2151 (Sorcerer). These run on the isolated
 [class feature fixtures](class-features.md): an entitled Wizard or Sorcerer of
@@ -347,7 +347,7 @@ the Wizard. The [second wave](spell-cohort.md#second-wave-of-sorcerer-and-wizard
 adds Disintegrate, Finger of Death, Freezing Sphere, Hold Monster, Magic Missile,
 Power Word Stun, Scorching Ray, Shatter, Sunburst and Vitriolic Sphere for both,
 Sorcerous Burst for the Sorcerer and Black Tentacles for the Wizard. The [buff spells](spell-cohort.md#buff-spells) add False Life, The
-Mage Armor, Invisibility, Fly and Greater Invisibility for both.
+Mage Armor, Invisibility, Fly and Greater Invisibility for both. The [fifth wave](spell-cohort.md#fifth-wave-sorcerer-spell-items-2151) adds Detect Thoughts and Enlarge/Reduce (Enlarge only) for both.
 [third wave](spell-cohort.md#third-wave-of-sorcerer-and-wizard-spells) adds
 Thunderwave, Sunbeam, Vampiric Touch, Flesh to Stone and Prestidigitation for
 both, finishes Shatter, and adds Augury, Divination and Continual Flame for the

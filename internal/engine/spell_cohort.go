@@ -97,7 +97,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			if plan.Choice == "" {
 				fixture.Flame = &srd521.FlameEffect{CastID: request.ActionID.String(), StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.ProduceFlameSeconds}
 			}
-		case srd521.EnhanceAbilitySpell, srd521.StoneskinSpell, srd521.ProtectionFromEnergySpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.ProtectionFromEvilAndGoodSpell:
+		case srd521.EnhanceAbilitySpell, srd521.StoneskinSpell, srd521.ProtectionFromEnergySpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.ProtectionFromEvilAndGoodSpell, srd521.EnlargeReduceSpell:
 			for _, t := range targets {
 				casting.Concentration.RecipientIDs = append(casting.Concentration.RecipientIDs, t.ID.String())
 			}
@@ -134,6 +134,21 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			}
 		}
 	}
+	// A Slowed caster's spell with a Somatic component fails 25 percent of the
+	// time: its gestures are too slow. The slot, action and components are
+	// spent either way; a failed spell starts and ends nothing.
+	var slow *srd521.SlowCastReceipt
+	if !follow && activeEncounter(encounter) && encounter.Slowed(pc.ID) {
+		rolled, err := srd521.RollSlowCast(spell.Somatic && !plan.Metamagic.Has("subtle-spell"), dice)
+		if err != nil {
+			return nil, err
+		}
+		slow, r.SlowCast = &rolled, &rolled
+		r.SourceIDs = append(r.SourceIDs, rolled.SourceIDs...)
+		if rolled.Failed {
+			casting.Concentration = r.Before
+		}
+	}
 	if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, pc.HP); err != nil {
 		return nil, err
 	}
@@ -149,6 +164,8 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		return err
 	}
 	switch {
+	case slow != nil && slow.Failed:
+		r.Results = append(r.Results, srd521.CohortResult{Target: "Casting", Outcome: fmt.Sprintf("Slow: your gestures are too slow (d100 %d, %d or less fails); the spell fails and nothing is refunded", slow.Percent, srd521.SlowSomaticFailurePercent)})
 	case plan.Choice == srd521.CohortEnd:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Warding Bond", Outcome: "dismissed"})
 	case spell.ID == srd521.EnsnaringStrikeSpell:
@@ -217,6 +234,15 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			outcome = "adjudicated magic is sensed within 30 feet; study visible auras with a Magic action"
 		}
 		result(first, outcome)
+	case spell.ID == srd521.DetectThoughtsSpell:
+		// Presence only: no name, place or thought is disclosed.
+		outcome := "no thoughts are sensed within 30 feet; this does not establish that none are present"
+		if n := len(plan.Findings); n == 1 {
+			outcome = "thoughts of a creature are sensed within 30 feet; their content is not read"
+		} else if n > 1 {
+			outcome = fmt.Sprintf("thoughts of %d creatures are sensed within 30 feet; their content is not read", n)
+		}
+		r.Results = append(r.Results, srd521.CohortResult{Target: "Senses", Outcome: outcome})
 	case spell.ID == srd521.DetectEvilGoodSpell || spell.ID == srd521.DetectPoisonSpell:
 		for _, f := range plan.Findings {
 			what := f.Facts.Subject

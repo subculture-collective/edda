@@ -203,6 +203,14 @@ func confirmBuff(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		for _, t := range targets {
 			result(t, "has a Fly Speed of 60 feet and can hover for up to 10 minutes while you concentrate")
 		}
+	case srd521.EnlargeReduceSpell:
+		for _, t := range targets {
+			grown, ok := srd521.EnlargedSize(srd521.CharacterSize(t.Raw))
+			if !ok || plan.Choice != srd521.EnlargeChoice {
+				return ErrActionRefresh
+			}
+			result(t, fmt.Sprintf("grows to %s for up to 1 minute while you concentrate: Advantage on Strength checks and Strength saving throws, and its weapons and Unarmed Strikes deal an extra 1d4 damage on a hit", grown))
+		}
 	default:
 		return ErrActionRefresh
 	}

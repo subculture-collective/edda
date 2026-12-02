@@ -673,10 +673,26 @@ var compassDirections = []string{"north", "northeast", "east", "southeast", "sou
 // creatureTypes are the types Detect Evil and Good senses.
 var creatureTypes = []string{"aberration", "celestial", "elemental", "fey", "fiend", "undead"}
 
+// holdingValue is the recorded coins' worth in Copper Pieces; nil is nothing.
+func holdingValue(h *CoinHolding) (int64, error) {
+	if h == nil {
+		return 0, nil
+	}
+	return h.Coins.ValueCP()
+}
+
 // SenseAllows reports whether a ruling is something the spell senses within 30
 // feet through an open path. Alignment is never a fact it reads.
 func SenseAllows(spell string, f SenseFacts) bool {
-	if f.Distance == nil || *f.Distance < 0 || *f.Distance > 30 || f.Barrier != "none" || !slices.Contains(compassDirections, f.Direction) {
+	if f.Distance == nil || *f.Distance < 0 || *f.Distance > 30 || !slices.Contains(compassDirections, f.Direction) {
+		return false
+	}
+	// Sense Thoughts reads its own barrier forms and senses only creatures
+	// with thoughts to sense; the other senses need an open path.
+	if spell == srd521.DetectThoughtsSpell {
+		return f.Sense == srd521.ThoughtsSense && srd521.ThoughtsSensed(f.Subject, *f.Distance, f.Barrier)
+	}
+	if f.Barrier != "none" {
 		return false
 	}
 	switch spell {
@@ -786,7 +802,7 @@ var cohortEncounterSpells = []string{srd521.SacredFlameSpell, srd521.MassHealing
 	srd521.ThunderwaveSpell, srd521.SunbeamSpell, srd521.VampiricTouchSpell, srd521.FleshToStoneSpell,
 	srd521.BaneSpell, srd521.RayOfEnfeeblementSpell, srd521.HideousLaughterSpell, srd521.DarknessSpell,
 	srd521.HealingWordSpell, srd521.PowerWordHealSpell, srd521.PowerWordKillSpell, srd521.ViciousMockerySpell,
-	srd521.InflictWoundsSpell, srd521.MoonbeamSpell}
+	srd521.InflictWoundsSpell, srd521.MoonbeamSpell, srd521.EnlargeReduceSpell}
 
 // smiteTargets is the creature the player's open smite window names: the one
 // it just hit. It needs an active encounter and an open window. Divine Smite
@@ -892,7 +908,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		case srd521.MassHealingWord, srd521.HealingWordSpell, srd521.PowerWordHealSpell:
 			return t.ID != pc.ID
 		// The encounter holds one player character, so a buff touches only it.
-		case srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell:
+		case srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.EnlargeReduceSpell:
 			return t.ID != pc.ID
 		case srd521.DivineFavorSpell, srd521.HeroismSpell, srd521.MirrorImageSpell, srd521.FireShieldSpell, srd521.ExpeditiousRetreatSpell, srd521.HasteSpell:
 			return t.ID != pc.ID
@@ -1187,6 +1203,16 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		} else if encounter == nil || encounter.Status != "active" {
 			blocked = "Heroism needs an active encounter: its Temporary Hit Points come at the start of your turns, which are tracked only there."
 		}
+	case spell.ID == srd521.DetectThoughtsSpell:
+		// Its Material component is a Copper Piece: any recorded coin pays, and
+		// the spell uses none up.
+		plan.Targets = []CohortTarget{self}
+		var reason string
+		if plan.Holding, reason, err = ReadCoinHolding(ctx, database, campaign.ID, pc.ID, lock); err == nil {
+			if value, valueErr := holdingValue(plan.Holding); reason != "" || valueErr != nil || value < 1 {
+				blocked = "Detect Thoughts needs a Copper Piece in your recorded coins; it is not used up."
+			}
+		}
 	case spell.ID == srd521.DetectMagicID || spell.ID == srd521.DetectEvilGoodSpell || spell.ID == srd521.DetectPoisonSpell || spell.ID == srd521.AuraOfLifeSpell || spell.ID == srd521.DivineFavorSpell || spell.ID == srd521.DispelEvilAndGoodSpell:
 		plan.Targets = []CohortTarget{self}
 	case spell.ID == srd521.DivineSmiteSpell || spell.ID == srd521.SearingSmiteSpell || spell.ID == srd521.ShiningSmiteSpell:
@@ -1445,7 +1471,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if metamagic != nil && blocked == "" {
 		blocked = metamagicBlocked(metamagic, plan, sheet)
 	}
-	if spell.ID == srd521.DetectEvilGoodSpell || spell.ID == srd521.DetectPoisonSpell {
+	if spell.ID == srd521.DetectEvilGoodSpell || spell.ID == srd521.DetectPoisonSpell || spell.ID == srd521.DetectThoughtsSpell {
 		if plan.Findings, err = readSenseFindings(ctx, database, campaign, pc, spell.ID, lock); err != nil {
 			return nil, err
 		}
@@ -1545,6 +1571,11 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			preview.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
 		case srd521.CohortFamiliarDismiss, srd521.CohortFamiliarDismissForever, srd521.CohortFamiliarReappear:
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
+		case srd521.CohortSense:
+			// Detect Thoughts senses again with a Magic action; the others are free.
+			if spell.ID == srd521.DetectThoughtsSpell {
+				preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
+			}
 		}
 		preview.Available, preview.Reason = blocked == "", blocked
 		return result, nil

@@ -125,6 +125,12 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 					return nil, "", err
 				}
 			}
+			// An Unarmed Strike of an enlarged creature deals an extra 1d4 on a hit.
+			if srd521.EnlargeAppliesToHit(sheet, attack.Outcome) {
+				if err := srd521.ApplyEnlargeDamage(sheet, attack, dice); err != nil {
+					return nil, "", err
+				}
+			}
 			attack.TargetID, attack.Target = r.TargetID, r.Target
 			hp, taken, resisted, err := damageCreature(withCriticalHit(ctx, attack.Outcome == "critical-hit"), tx, campaignID, target.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, encounter)
 			if err != nil {
@@ -133,6 +139,11 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			attack.Damage, attack.Resistance = taken, resisted
 			if radiant := attack.RadiantStrikes; radiant != nil && hp > 0 {
 				if hp, radiant.Taken, radiant.Resistance, err = damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: radiant.DamageType, Amount: radiant.Damage}, encounter); err != nil {
+					return nil, "", err
+				}
+			}
+			if en := attack.Enlarge; en != nil && hp > 0 {
+				if hp, en.Taken, en.Resistance, err = damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: en.DamageType, Amount: en.Damage}, encounter); err != nil {
 					return nil, "", err
 				}
 			}
@@ -158,6 +169,9 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			}
 			if rs := attack.RadiantStrikes; rs != nil {
 				text += fmt.Sprintf(" Radiant Strikes adds %d (%s) Radiant damage; it takes %d.", rs.Damage, joinFaces(rs.Dice), rs.Taken)
+			}
+			if en := attack.Enlarge; en != nil {
+				text += fmt.Sprintf(" Enlarge adds %d (%s) %s damage; it takes %d.", en.Damage, joinFaces(en.Dice), en.DamageType, en.Taken)
 			}
 			if note := attack.RollNote(); note != "" {
 				text += " " + note

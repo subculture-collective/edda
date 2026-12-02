@@ -40,6 +40,9 @@ type AttackReceipt struct {
 	// RadiantStrikes is the Paladin's extra Radiant damage: a separate damage
 	// part, not included in Damage.
 	RadiantStrikes *ExtraDamage `json:"radiant_strikes,omitempty"`
+	// Enlarge is the extra 1d4 an enlarged weapon or Unarmed Strike dealt on a
+	// hit (spell_coverage5.go), in the attack's own damage type.
+	Enlarge *ExtraDamage `json:"enlarge,omitempty"`
 	// DivineFavor is a live Divine Favor's extra Radiant damage on a weapon
 	// hit, also its own damage part (divine_smite.go).
 	DivineFavor *ExtraDamage `json:"divine_favor,omitempty"`
