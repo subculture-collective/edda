@@ -274,7 +274,7 @@ func (e *Encounter) DenyOpportunity(target uuid.UUID) {
 // Attack, as far as spells decide it.
 func (e *Encounter) CanOpportunityAttack(id uuid.UUID) bool {
 	a := e.actor(id)
-	return a != nil && !a.NoOpportunity && a.StaggeredBy == uuid.Nil && !e.Slowed(id)
+	return a != nil && !a.NoOpportunity && a.StaggeredBy == uuid.Nil && !e.Slowed(id) && !e.Confused(id)
 }
 
 // Stagger records the player's Staggering Blow on target: Disadvantage on the

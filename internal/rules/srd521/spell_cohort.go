@@ -179,7 +179,7 @@ var LocateObjectKinds = strings.Fields("book coin document jewelry key ring tool
 
 // CohortSpellByID returns a cohort spell's contract.
 func CohortSpellByID(id string) (CohortSpell, bool) {
-	for _, s := range slices.Concat(cohortSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells, paladinWave3Spells, warlockCohortSpells, warlockAreaSpells, warlockReactionSpells, bardCohortSpells, bardAreaSpells, coverageAreaSpells, coverageHealSpells, coverageEffectSpells, coverage2Spells()) {
+	for _, s := range slices.Concat(cohortSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells, paladinWave3Spells, warlockCohortSpells, warlockAreaSpells, warlockReactionSpells, bardCohortSpells, bardAreaSpells, coverageAreaSpells, coverageHealSpells, coverageEffectSpells, coverage2Spells(), coverage3Spells, coverage3AreaSpells) {
 		if s.ID == id {
 			return s, true
 		}
@@ -198,6 +198,7 @@ type SpellChoice struct {
 // Choices lists the spell's options. When Required, one must be chosen.
 func (s CohortSpell) Choices() []SpellChoice {
 	out := append(append(circleChoices(s.ID), rangerChoices(s.ID)...), paladinWave3Choices(s.ID)...)
+	out = append(out, coverage3Choices(s.ID)...)
 	out = append(out, warlockSpellChoices(s.ID)...)
 	// A Ritual with a mode of its own lists each mode as a Ritual in its choices.
 	if s.Ritual && s.ID != AlarmSpell && s.ID != LocateAnimalsOrPlants && s.ID != FindFamiliarSpell {
@@ -243,7 +244,7 @@ func (s CohortSpell) Choices() []SpellChoice {
 
 // ChoiceRequired reports a spell that cannot be cast without a choice.
 func (s CohortSpell) ChoiceRequired() bool {
-	return s.ID == LocateObjectSpell || s.ID == GuidanceSpell || s.ID == ResistanceSpell || s.ID == GreaterRestoration || s.ID == LesserRestoration || s.ID == EnhanceAbilitySpell || s.ID == AlarmSpell || wave2ChoiceRequired(s.ID) || arcaneWave3ChoiceRequired(s.ID) || s.ID == ChromaticOrbSpell || s.ID == BlindnessDeafnessSpell || s.ID == SorcerousBurstSpell || s.ID == CommandSpell || s.ID == FindFamiliarSpell || paladinWave3ChoiceRequired(s.ID) || s.ID == HexSpell
+	return s.ID == LocateObjectSpell || s.ID == GuidanceSpell || s.ID == ResistanceSpell || s.ID == GreaterRestoration || s.ID == LesserRestoration || s.ID == EnhanceAbilitySpell || s.ID == AlarmSpell || wave2ChoiceRequired(s.ID) || arcaneWave3ChoiceRequired(s.ID) || s.ID == ChromaticOrbSpell || s.ID == BlindnessDeafnessSpell || s.ID == SorcerousBurstSpell || s.ID == CommandSpell || s.ID == FindFamiliarSpell || paladinWave3ChoiceRequired(s.ID) || s.ID == HexSpell || s.ID == FireShieldSpell || s.ID == BestowCurseSpell
 }
 
 // ParseCohortEntry splits a spell entry and accepts only a listed choice.
@@ -431,6 +432,9 @@ func validCohortConcentration(c *Concentration) bool {
 			return false
 		}
 		return true
+	} else if c.Spell == BestowCurseSpell {
+		// 1 minute, or 10 minutes with a level 4 slot; the curse is in the encounter.
+		return (duration == BestowCurseSeconds(3) || duration == BestowCurseSeconds(4)) && c.Choice == "" && len(c.RecipientIDs) == 0
 	} else if duration != spell.Concentration {
 		return false
 	}

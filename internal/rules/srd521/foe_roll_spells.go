@@ -74,7 +74,7 @@ func LaughterTargets(slot int) int { return max(1, slot) }
 // IsFoeRollSpell reports a spell whose failed save leaves an effect on the
 // creature's own rolls: Bane, Ray of Enfeeblement and Hideous Laughter.
 func IsFoeRollSpell(id string) bool {
-	return id == BaneSpell || id == RayOfEnfeeblementSpell || id == HideousLaughterSpell
+	return id == BaneSpell || id == RayOfEnfeeblementSpell || id == HideousLaughterSpell || id == BestowCurseSpell
 }
 
 // FoeRollTargets is how many creatures one of these spells takes with slot.

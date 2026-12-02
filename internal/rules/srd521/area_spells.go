@@ -203,6 +203,8 @@ const (
 	EffectHypnotic = "hypnotic"
 	EffectFear     = "fear"
 	EffectSlow     = "slow"
+	// EffectConfusion is Confusion's turn table (spell_coverage3.go).
+	EffectConfusion = "confusion"
 )
 
 var areaSpells = map[string]AreaSpell{
@@ -264,7 +266,7 @@ func (a AreaSpell) SizeAt(spellLevel, slot int) int {
 
 // IsCircleSpell reports a spell this file owns.
 func IsCircleSpell(id string) bool {
-	return !IsArcaneUtility(id) && slices.ContainsFunc(slices.Concat(circleSpells, arcaneWave2Spells, arcaneWave3Spells, warlockAreaSpells, bardAreaSpells, coverageAreaSpells, coverage2AttackSpells, coverage2AreaSpells), func(s CohortSpell) bool { return s.ID == id })
+	return !IsArcaneUtility(id) && slices.ContainsFunc(slices.Concat(circleSpells, arcaneWave2Spells, arcaneWave3Spells, warlockAreaSpells, bardAreaSpells, coverageAreaSpells, coverage2AttackSpells, coverage2AreaSpells, coverage3AreaSpells), func(s CohortSpell) bool { return s.ID == id })
 }
 
 // SourceID is a spell's source ID.

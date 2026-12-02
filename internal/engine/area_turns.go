@@ -572,8 +572,7 @@ func (r *emanationRun) areaNarrative() string {
 // Truesight, from its pinned stat block or its trusted senses.
 func blurredAgainst(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, player, npc *combat.EncounterActor) (bool, error) {
 	var stats []byte
-	var location *uuid.UUID
-	if err := tx.QueryRow(ctx, `SELECT stats,current_location_id FROM player_characters WHERE id=$1 AND campaign_id=$2`, player.ID, campaignID).Scan(&stats, &location); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, player.ID, campaignID).Scan(&stats); err != nil {
 		return false, err
 	}
 	var envelope struct {
@@ -589,6 +588,18 @@ func blurredAgainst(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encoun
 	}
 	if c.Spell != srd521.BlurSpell || c.StartedAt > now || c.ExpiresAt <= now {
 		return false, nil
+	}
+	sees, err := npcSeesThroughIllusion(ctx, tx, campaignID, encounter, player, npc)
+	return !sees, err
+}
+
+// npcSeesThroughIllusion reports whether the NPC perceives the player with
+// Blindsight or Truesight, from its pinned stat block or its trusted senses:
+// Blur and Mirror Image don't fool it.
+func npcSeesThroughIllusion(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, player, npc *combat.EncounterActor) (bool, error) {
+	var location *uuid.UUID
+	if err := tx.QueryRow(ctx, `SELECT current_location_id FROM player_characters WHERE id=$1 AND campaign_id=$2`, player.ID, campaignID).Scan(&location); err != nil {
+		return false, err
 	}
 	var properties []byte
 	if err := tx.QueryRow(ctx, `SELECT properties FROM npcs WHERE id=$1 AND campaign_id=$2`, npc.ID, campaignID).Scan(&properties); err != nil && !errors.Is(err, pgx.ErrNoRows) {
@@ -614,5 +625,5 @@ func blurredAgainst(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encoun
 	if s == nil || s.Validate() != nil {
 		return false, ErrActionRefresh
 	}
-	return !srd521.SeesThroughBlur(senses.Blindsight, senses.Truesight, *s.DistanceFeet, *s.LineOfSight, s.Cover), nil
+	return srd521.SeesThroughBlur(senses.Blindsight, senses.Truesight, *s.DistanceFeet, *s.LineOfSight, s.Cover), nil
 }

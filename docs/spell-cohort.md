@@ -639,6 +639,30 @@ of #355. Jump's distance is movement Edda has no coordinates for (#1064).
 Tests: `spell_coverage2_test.go`, `combat/riders_test.go`, `combat/scene_light_test.go` and
 `spell_coverage2_integration_test.go`.
 
+## Third spell-coverage wave
+
+Part of #2151 and #2153. Source: SRD 5.2.1 PDF pp. 112, 117, 129, 132, 139 and 150, adapted under
+CC-BY-4.0; see [the conformance notes](srd-5.2.1-conformance.md). These spells are cohort spells that
+live in the encounter: a caster whose printed list names one casts it through the cohort path.
+Nothing here grants production casting.
+
+| Spell | What it does |
+|---|---|
+| Mirror Image (2) | Self, 1 minute, no Concentration, **encounter only**. Three duplicates (`TurnEffectMirrorImage`, `Amount` left). Each hit on the player by a foe's attack roll rolls a d6 for each duplicate left; any 3 or higher sends the hit to one duplicate, which is destroyed (`duplicate-hit`, no damage, no Reaction window), otherwise the player takes it. A miss rolls nothing. An attacker that is Blinded or perceives the player with Blindsight or Truesight is not fooled (receipt `bypassed`). The spell ends with the last duplicate; casting it again replaces the earlier duplicates. Area damage and other effects ignore the duplicates. |
+| Fire Shield (4) | Self, 10 minutes, no Concentration, **encounter only**; a warm shield (Resistance to Cold, 2d8 Fire eruption) or a chill shield (Resistance to Fire, 2d8 Cold). The Resistance joins the encounter's Resistances in the one damage path (`encounterResistances`). A foe that hits the player with a melee attack roll from within 5 feet (the Bandit's Light Crossbow is not melee), including an Opportunity Attack, takes the eruption through its own Resistances; no Reaction is spent. The light is in the preview text only. |
+| Expeditious Retreat (1) | Bonus Action, Concentration up to 10 minutes, **encounter only**. The cast takes the Dash action now (the Speed again in movement, no action spent), and while concentrating the Dash can be taken as a Bonus Action (`dash` intent with entry `expeditious-retreat`, the same cost path as Cunning Action). |
+| Haste (3) | The caster (the encounter holds one player), Concentration up to 1 minute, **encounter only**. Speed doubled (`EncounterActor.HasteSpell`), +2 Armor Class on every foe attack roll against it, Advantage on Dexterity saving throws it makes through the shared saver, and one extra action each turn, this turn too (`Budget.HasteAction`): one attack of the Attack action (Extra Attack gives none), Dash, Disengage or Hide. A Dash, Disengage or Hide spends the extra action first. **Not played:** Utilize (Edda has no Utilize action, so #1351 stays open) and the lethargy when the spell ends (Incapacitated, Speed 0 until the end of its next turn; #1352 stays open). A Dexterity save outside the shared saver, such as a declared saving throw, doesn't read the Advantage. |
+| Bestow Curse (3) | Touch (a foe the encounter holds within 5 feet), Concentration up to 1 minute, 10 minutes with a level 4 slot. A Wisdom save (the foe's ruled Wisdom save) or one curse of the caster's choice, a turn effect on the foe (`TurnEffectBestowCurse`): **an ability** (`:strength`, `:wisdom`...), Disadvantage on its saving throws with that ability (Edda rolls no NPC ability check); **`:attack`**, Disadvantage on its attack rolls against the player; **`:dodge`**, a Wisdom save at the start of each of its turns or it takes the Dodge action: no action, and attack rolls against it have Disadvantage and its Dexterity saves Advantage until its next turn; **`:necrotic`**, 1d8 Necrotic more (two dice on a Critical Hit) when the player's weapon attack, Unarmed Strike or spell attack hits it. A level 5 or higher slot (no Concentration, 8 hours or more) is refused: no effect outlives an encounter, so #1844 stays open. The damage of a saving-throw spell adds no Necrotic yet. |
+| Confusion (4) | A ruled Sphere (a 10-foot radius, 5 feet more for each slot level above 4; the `srd521_spell_areas` ruling states it) within 90 feet, Concentration up to 1 minute. Each ruled creature makes a Wisdom save. A foe that fails can't take Reactions (no Opportunity Attack) and rolls a d10 at the start of each of its turns: 1 to 6 no action and no move (a 1 also moves it in a random direction, which Edda has no map to apply), 7 or 8 no move and one attack, if the player is within its reach, otherwise no action, 9 or 10 its usual turn. At the end of each of its turns it saves again; a success ends the spell on it. A creature outside the encounter saves and the receipt says no turn order is tracked for it. An ally within a foe's reach is not a candidate for the 7-8 attack. |
+
+**Not done.** Shield needs a pending-hit window with its own web action; Ice Knife needs an attack and a
+ruled burst in one cast; Dispel Magic, Remove Curse and Greater Restoration's remaining parts wait for
+open blockers (#355, #359, #625); Enlarge/Reduce needs creature sizes; Counterspell's player trigger
+(#1277, #1278) is its own window.
+
+Tests: `spell_coverage3_test.go`, `combat/spell_buffs_test.go`, `engine/spell_coverage3_test.go` and
+`spell_coverage3_integration_test.go`.
+
 ## Clients and tests
 
 The web action panel offers a spell option, slot level and targets. The TUI
@@ -650,5 +674,5 @@ Tests: `spell_cohort_test.go`, `life_spells_test.go`, `area_spells_test.go`,
 `combat/spell_zones_test.go`, `circle_wave2_integration_test.go`, `spell_cohort_integration_test.go`,
 `spell_life_integration_test.go`, `circle_spells_integration_test.go`,
 `arcane_spells_test.go`, `combat/afflictions_test.go`,
-`arcane_spells_wave1_integration_test.go`, `buff_state_test.go`, `buff_state_integration_test.go`, `arcane_spells_wave3_test.go`, `arcane_spells_wave3_integration_test.go`, `paladin_spells_wave3_test.go`, `paladin_wave3_integration_test.go`, `ranger_spells_test.go`, `ranger_spells_wave2_test.go`, `ranger_cohort_test.go`, `ranger_spells_integration_test.go`, `ranger_spells_wave2_integration_test.go`, `warlock_spells_test.go`, `warlock_spells_integration_test.go`, `spell_coverage_test.go`, `spell_coverage_integration_test.go`, `spell_coverage2_test.go`, `spell_coverage2_integration_test.go`,
+`arcane_spells_wave1_integration_test.go`, `buff_state_test.go`, `buff_state_integration_test.go`, `arcane_spells_wave3_test.go`, `arcane_spells_wave3_integration_test.go`, `paladin_spells_wave3_test.go`, `paladin_wave3_integration_test.go`, `ranger_spells_test.go`, `ranger_spells_wave2_test.go`, `ranger_cohort_test.go`, `ranger_spells_integration_test.go`, `ranger_spells_wave2_integration_test.go`, `warlock_spells_test.go`, `warlock_spells_integration_test.go`, `spell_coverage_test.go`, `spell_coverage_integration_test.go`, `spell_coverage2_test.go`, `spell_coverage2_integration_test.go`, `spell_coverage3_test.go`, `spell_coverage3_integration_test.go`,
 `tui/spell_test.go` and `frontend/tests/browser/spell-cohort.spec.ts`.

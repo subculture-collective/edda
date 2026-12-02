@@ -203,6 +203,9 @@ type EncounterActor struct {
 	// SlowSpell says a failed Slow save halves the actor's Speed; the turn
 	// effect of the same name holds the rest of the spell.
 	SlowSpell bool `json:"slow_spell,omitempty"`
+	// HasteSpell says Haste doubles the actor's Speed; the turn effect of the
+	// same name holds the rest of the spell.
+	HasteSpell bool `json:"haste_spell,omitempty"`
 	// SunderedBy is the Barbarian whose Sundering Blow gives the next attack
 	// roll by another creature against this actor +5, until the start of that
 	// Barbarian's next turn.
@@ -235,6 +238,12 @@ func (e *Encounter) Public() *Encounter {
 
 // TurnBudget persists the current actor's remaining turn resources.
 type TurnBudget struct {
+	// OneAttack says the active creature makes only one attack this turn
+	// (Confusion's turn table).
+	OneAttack bool `json:"one_attack,omitempty"`
+	// HasteAction is Haste's extra action: one attack with the Attack action,
+	// Dash, Disengage or Hide.
+	HasteAction    bool `json:"haste_action,omitempty"`
 	SurgeAction    bool `json:"surge_action,omitempty"`
 	SurgeUsed      bool `json:"surge_used,omitempty"`
 	SpellSlotSpent bool `json:"spell_slot_spent,omitempty"`
@@ -421,7 +430,12 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 			break
 		}
 		if err := e.spendAction(true); err != nil {
-			return err
+			// Haste's extra action allows one attack, whatever Extra Attack gives.
+			if !e.Budget.HasteAction {
+				return err
+			}
+			e.Budget.HasteAction, e.Budget.Attacks = false, 0
+			break
 		}
 		e.Budget.Attacks = max(1, e.Active().AttacksPerAction) - 1
 	case EncounterDetonatePalm:
@@ -448,7 +462,11 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterEscape && e.escapable() == nil {
 			return fmt.Errorf("You are not Grappled.")
 		}
-		if err := e.spendAction(kind != srd521.SpellCast); err != nil {
+		// Haste's extra action is for these three, so it goes first: the
+		// action stays free for a full Attack action.
+		if hasteKind := kind == EncounterDash || kind == EncounterHide || kind == EncounterDisengage; hasteKind && e.Budget.HasteAction {
+			e.Budget.HasteAction = false
+		} else if err := e.spendAction(kind != srd521.SpellCast); err != nil {
 			return err
 		}
 		if kind == EncounterDash && !e.Budget.SpeedZero {
@@ -830,7 +848,7 @@ func (e *Encounter) NPCStood() string { return e.stood }
 // ResetBudget gives the active actor a fresh turn budget. A player who
 // regains Hit Points at the start of its turn gets its Speed back this way.
 func (e *Encounter) ResetBudget() {
-	e.Budget = TurnBudget{Action: true, BonusAction: true, Movement: actorSpeed(*e.Active())}
+	e.Budget = TurnBudget{Action: true, BonusAction: true, Movement: actorSpeed(*e.Active()), HasteAction: e.Active().Player && e.Hasted(e.Active().ID)}
 }
 
 // SetHP synchronizes a committed actor change and finishes the fixture when
@@ -891,6 +909,11 @@ func (e *Encounter) PlayerAttack() (srd521.IncomingAttack, []string, error) {
 	exposed := e.AdvantageAgainst(e.npc().ID, e.player().ID)
 	facts.Advantage = append(facts.Advantage, exposed.Labels...)
 	facts.SourceIDs = append(facts.SourceIDs, exposed.Sources...)
+	// A foe that took the Dodge action (Bestow Curse) is attacked with Disadvantage.
+	if reason := e.dodgeDisadvantage(*e.npc()); reason != "" {
+		facts.Disadvantage = append(facts.Disadvantage, reason)
+		facts.SourceIDs = append(facts.SourceIDs, DodgeSource)
+	}
 	if reason := e.vexAdvantage(e.npc().ID); reason != "" {
 		facts.Advantage = append(facts.Advantage, reason)
 		facts.SourceIDs = append(facts.SourceIDs, srd521.MasterySource(srd521.MasteryVex))
@@ -1262,6 +1285,9 @@ func actorSpeed(actor EncounterActor) int {
 	speed = max(0, speed-actor.SlowedFeet)
 	if actor.SlowSpell {
 		speed = srd521.HalvedSpeed(speed)
+	}
+	if actor.HasteSpell {
+		speed *= 2
 	}
 	return speed
 }

@@ -82,7 +82,9 @@ func saverFor(ctx context.Context, tx pgx.Tx, campaignID, caster uuid.UUID, loca
 			// Bane takes its d4 off the save; Ray of Enfeeblement gives a
 			// Strength save Disadvantage.
 			s.Save.Bane = encounter.BaneOn(id)
-			s.Save.Disadvantage = s.Save.Disadvantage || (ability == "strength" && encounter.Enfeebled(id))
+			s.Save.Disadvantage = s.Save.Disadvantage || (ability == "strength" && encounter.Enfeebled(id)) || encounter.CursedSave(id, ability)
+			// The Dodge action gives Advantage on Dexterity saving throws.
+			s.Save.Advantage = ability == "dexterity" && actor.Dodging && !actor.IsIncapacitated()
 		}
 		return s, nil
 	}
@@ -121,6 +123,8 @@ func saverFor(ctx context.Context, tx pgx.Tx, campaignID, caster uuid.UUID, loca
 	}
 	s.Character = true
 	s.Save.Modifier, s.Save.AutoFail = save.Value+bonus, conditions.AutoFailsSave(ability)
+	// Haste gives Advantage on Dexterity saving throws.
+	s.Save.Advantage = ability == "dexterity" && encounter.Hasted(id)
 	return s, nil
 }
 
@@ -297,7 +301,7 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 	case spell.ID == srd521.ChainLightningSpell:
 		return confirmChainLightning(ctx, tx, campaignID, pc, targets, encounter, request, r, dc, dice)
 	case srd521.IsFoeRollSpell(spell.ID):
-		return confirmFoeRoll(ctx, tx, campaignID, pc, spell, targets, encounter, request, r, dc, dice)
+		return confirmFoeRoll(ctx, tx, campaignID, pc, spell, plan.Choice, targets, encounter, request, r, dc, dice)
 	case spell.ID == srd521.PhantasmalKillerSpell:
 		return confirmPhantasmal(ctx, tx, campaignID, pc, first, encounter, request, r, dc, dice)
 	case spell.ID == srd521.CommandSpell:
@@ -542,6 +546,15 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	if mark != nil {
 		parts = append(parts, srd521.DamagePart{Type: rider.DamageType, Amount: mark.Damage})
 	}
+	// Bestow Curse's necrotic curse adds 1d8 Necrotic to a hit on the cursed.
+	curse, err := bestowCurseDamage(encounter, t.ID, attack.Outcome, dice)
+	if err != nil {
+		return nil, err
+	}
+	if curse != nil {
+		parts = append(parts, srd521.DamagePart{Type: "necrotic", Amount: curse.Damage})
+		outcome += fmt.Sprintf(" (Bestow Curse adds %d Necrotic: %s)", curse.Damage, joinFaces(curse.Dice))
+	}
 	h, err := damageAreaTarget(ctx, tx, campaignID, t.ID, false, parts, "spell-"+request.ActionID.String(), encounter, dice)
 	if err != nil {
 		return nil, err
@@ -758,6 +771,10 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		}
 	case srd521.EffectHypnotic:
 		if err := applyHypnoticPattern(ctx, tx, campaignID, pc, area, ruled, encounter, request, r, dc, dice); err != nil {
+			return err
+		}
+	case srd521.EffectConfusion:
+		if err := applyConfusion(ctx, tx, campaignID, pc, area, ruled, encounter, request, r, dc, dice); err != nil {
 			return err
 		}
 	case srd521.EffectFear:

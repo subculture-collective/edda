@@ -771,7 +771,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		// The encounter holds one player character, so a buff touches only it.
 		case srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell:
 			return t.ID != pc.ID
-		case srd521.DivineFavorSpell, srd521.HeroismSpell:
+		case srd521.DivineFavorSpell, srd521.HeroismSpell, srd521.MirrorImageSpell, srd521.FireShieldSpell, srd521.ExpeditiousRetreatSpell, srd521.HasteSpell:
 			return t.ID != pc.ID
 		case srd521.DivineSmiteSpell, srd521.SearingSmiteSpell, srd521.ShiningSmiteSpell, srd521.EnsnaringStrikeSpell:
 			return !other
@@ -974,6 +974,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	// blocked names a missing prerequisite other than a target.
 	blocked := ""
 	switch {
+	case srd521.IsCoverage3Spell(spell.ID):
+		blocked, err = prepareCoverage3(ctx, database, campaign, pc, plan)
 	case srd521.IsRangerSpell(spell.ID):
 		var handled bool
 		if blocked, handled, err = prepareWave2(ctx, database, campaign, pc, plan, intent.SlotLevel, lock); err == nil && !handled {

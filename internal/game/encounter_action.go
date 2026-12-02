@@ -957,8 +957,12 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		restoring := intent.Kind == combat.EncounterEndTurn && intent.EntryID != ""
 		cunning := intent.EntryID == combat.CunningActionEntry && (intent.Kind == combat.EncounterDash || intent.Kind == combat.EncounterDisengage || intent.Kind == combat.EncounterHide)
 		wind := intent.Kind == combat.EncounterDash && (intent.EntryID == srd521.StepOfTheWindEntry || intent.EntryID == srd521.StepOfTheWindFocusEntry)
-		if intent.EntryID != "" && !restoring && !cunning && !wind || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
+		retreat := intent.Kind == combat.EncounterDash && intent.EntryID == srd521.ExpeditiousRetreatEntry
+		if intent.EntryID != "" && !restoring && !cunning && !wind && !retreat || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
 			return unavailable("Choose a supported encounter action.")
+		}
+		if retreat && !encounter.Expeditious(encounter.Active().ID) {
+			return unavailable("Expeditious Retreat's Bonus Action Dash needs the spell, with your Concentration on it.")
 		}
 		if cunning || wind {
 			sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
@@ -1036,6 +1040,11 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				p.SourceIDs = append(p.SourceIDs, combat.DisengageSource)
 			}
 			p.SourceIDs = append(p.SourceIDs, srd521.StepOfTheWindSource)
+		}
+		if retreat {
+			p.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
+			p.Options = []string{fmt.Sprintf("Expeditious Retreat: Dash with your Bonus Action; %d feet are added to this turn's movement.", encounter.BaseSpeed())}
+			p.SourceIDs = append(p.SourceIDs, srd521.ExpeditiousRetreatSource)
 		}
 		if cunning {
 			p.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}

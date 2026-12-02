@@ -55,6 +55,14 @@ func (r *emanationRun) turnEffects(ctx context.Context, encounter *combat.Encoun
 			if err := r.fearTurn(ctx, encounter, t, at); err != nil {
 				return err
 			}
+		case combat.TurnEffectConfusion:
+			if err := r.confusionTurn(ctx, encounter, t, at); err != nil {
+				return err
+			}
+		case combat.TurnEffectBestowCurse:
+			if err := r.curseDodge(ctx, encounter, t); err != nil {
+				return err
+			}
 		case combat.TurnEffectCommand:
 			// The word is followed during the turn itself (commandedTurn).
 			encounter.EndTurnEffect(t.ID, t.TargetID)
@@ -117,6 +125,18 @@ func commandedTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	switch command {
 	case srd521.CommandGrovel:
 		npc.Prone = true
+	case srd521.ConfusionIdle:
+		// No move and no action: the turn is over.
+		return true, nil
+	case srd521.ConfusionAttack:
+		// One melee attack against a creature within reach, where it stands; with
+		// no one within reach it takes no action. The attack follows the turn.
+		return encounter.Space == nil || encounter.Space.Validate() != nil || encounter.Space.Melee() != nil, nil
+	case srd521.BestowCurseDodgeCommand:
+		// The Dodge action is the creature's whole action: it attacks no one,
+		// and attack rolls against it have Disadvantage until its next turn.
+		npc.Dodging = true
+		return true, nil
 	case srd521.CommandFlee, srd521.FearCommand:
 		// Fear's creature takes the Dash action first, unless there is nowhere
 		// to move.
@@ -569,4 +589,34 @@ func hexedAbility(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounte
 		return false, err
 	}
 	return slices.ContainsFunc(effects, func(e game.CohortEffect) bool { return e.Concentration.Choice == ability }), nil
+}
+
+// curseDodge is the Dodge curse of Bestow Curse at the start of the cursed
+// creature's turn: a Wisdom save, and on a failure it takes the Dodge action on
+// this turn (commandedTurn).
+func (r *emanationRun) curseDodge(ctx context.Context, encounter *combat.Encounter, t combat.TurnEffect) error {
+	if t.Choice != srd521.BestowCurseDodge {
+		return nil
+	}
+	caster, err := r.readAreaCaster(ctx, encounter)
+	if err != nil {
+		return err
+	}
+	saver, err := saverFor(ctx, r.tx, r.campaignID, t.CasterID, caster.Location, t.TargetID, t.Ability, "none", t.DC, encounter)
+	if err != nil {
+		return err
+	}
+	name := actorName(encounter, t.TargetID)
+	receipt := &srd521.AreaSaveReceipt{RulesVersion: "srd-5.2.1", CastID: t.ID, Spell: t.Spell, CreatureID: t.TargetID.String(), Creature: name, Trigger: srd521.ZoneTurnStart, SourceIDs: []string{srd521.BestowCurseSource}}
+	if receipt.Success, err = saver.Save.Resolve(r.dice); err != nil {
+		return err
+	}
+	if receipt.Success {
+		receipt.Reason = fmt.Sprintf("%s succeeds on the Wisdom save and acts as usual; the curse holds.", name)
+	} else {
+		encounter.Budget.Commanded = srd521.BestowCurseDodgeCommand
+		receipt.Reason = fmt.Sprintf("%s fails the Wisdom save and takes the Dodge action on this turn.", name)
+	}
+	r.areaSaves = append(r.areaSaves, receipt)
+	return nil
 }

@@ -514,6 +514,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				narrative = fmt.Sprintf("Cunning Action: Dash with a Bonus Action; %d feet added to this turn's movement.", encounter.BaseSpeed())
 			case srd521.StepOfTheWindEntry:
 				narrative = fmt.Sprintf("Step of the Wind: Dash with a Bonus Action; %d feet added to this turn's movement.", encounter.BaseSpeed())
+			case srd521.ExpeditiousRetreatEntry:
+				narrative = fmt.Sprintf("Expeditious Retreat: Dash with a Bonus Action; %d feet added to this turn's movement.", encounter.BaseSpeed())
 			case srd521.StepOfTheWindFocusEntry:
 				// The Bonus Action, Disengage and Dash were spent above.
 				focus := newFocusLedger(ctx, tx, campaignID, pc.ID, sheet)

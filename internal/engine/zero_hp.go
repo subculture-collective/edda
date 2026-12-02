@@ -91,6 +91,22 @@ func damagePlayer(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID,
 	return applyPlayerDamage(ctx, tx, campaignID, actorID, part, critical, source, encounter, dice, false)
 }
 
+// encounterResistances are the Resistances the encounter itself gives the
+// player: Rage, Superior Defense and a Fire Shield.
+func encounterResistances(encounter *combat.Encounter, actorID uuid.UUID) []srd521.ResistanceSource {
+	var out []srd521.ResistanceSource
+	if rage := encounter.RageOf(actorID); rage != nil {
+		out = append(out, srd521.RageResistances(rage.ID)...)
+	}
+	if cast, choice := encounter.FireShieldOf(actorID); cast != "" {
+		out = append(out, srd521.FireShieldResistances(cast, choice)...)
+	}
+	if superior := encounter.SuperiorOf(actorID); superior != nil {
+		out = append(out, srd521.SuperiorResistances(superior.StartRound)...)
+	}
+	return out
+}
+
 // applyPlayerDamage is damagePlayer. shared marks the damage a Warding Bond
 // caster takes: it is already the amount to apply.
 func applyPlayerDamage(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, part srd521.DamagePart, critical bool, source string, encounter *combat.Encounter, dice srd521.Dice, shared bool) (*playerDamage, error) {
@@ -152,12 +168,7 @@ func applyPlayerDamage(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.
 			return nil, err
 		}
 		resistances = append(resistances, protection...)
-		if rage := encounter.RageOf(actorID); rage != nil {
-			resistances = append(resistances, srd521.RageResistances(rage.ID)...)
-		}
-		if superior := encounter.SuperiorOf(actorID); superior != nil {
-			resistances = append(resistances, srd521.SuperiorResistances(superior.StartRound)...)
-		}
+		resistances = append(resistances, encounterResistances(encounter, actorID)...)
 		// A Petrified character has Resistance to all damage.
 		held, err := srd521.DecodeConditions(stats)
 		if actor := encounterActor(encounter, actorID); actor != nil {
