@@ -12,10 +12,12 @@ import (
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
+	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 // druidOptions are the saved choices of a class feature Druid in a circleEnv.
@@ -301,5 +303,83 @@ func TestIntegrationPrimalStrikeOnAWeaponAndABeastHit(t *testing.T) {
 	attacks := receiptAs[srd521.WildShapeAttackReceipt](t, bite)
 	if len(attacks.Attacks) != 1 || attacks.Attacks[0].Outcome != "hit" || attacks.Attacks[0].PrimalStrike == nil || attacks.Attacks[0].PrimalStrike.Taken != 6 || attacks.Attacks[0].PrimalStrike.DamageType != "thunder" || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != 100-attacks.Attacks[0].Damage-6 || !f.encounter().Budget.PrimalStrikeUsed {
 		t.Fatalf("bite: %+v %s", attacks, bite.Narrative)
+	}
+}
+
+// #673: a level 10 Circle of the Land Druid is immune to the Poisoned
+// condition and resists its current land's damage type; the two are separate.
+func TestIntegrationNaturesWardImmunityAndLandResistance(t *testing.T) {
+	f := newResourceTable(t, "druid", 10, 10)
+	f.openFoe()
+	f.spend(map[string]any{"subclass": srd521.CircleOfTheLand, "land": "arid"})
+	sheet := f.sheet()
+	if !srd521.HasFeature(sheet, srd521.FeatureNaturesWard) || len(sheet.Resistances) != 1 || sheet.Resistances[0].DamageType != "fire" {
+		t.Fatalf("sheet: %+v %+v", sheet.Capabilities, sheet.Resistances)
+	}
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	apply := func(condition, source string) *srd521.ConditionInstanceReceipt {
+		var receipt *srd521.ConditionInstanceReceipt
+		f.trusted(func(tx pgx.Tx, encounter *combat.Encounter) error {
+			var err error
+			receipt, err = engine.ApplyConditionInstance(context.Background(), tx, f.campaign, f.actor, encounter, srd521.ConditionInstance{ID: condition + "-test", Condition: condition, Source: source}, nil)
+			return err
+		})
+		return receipt
+	}
+	if r := apply(srd521.ConditionPoisoned, srd521.RayOfSicknessSource); r.Applied || f.encounter().Active().Conditions.Has(srd521.ConditionPoisoned) {
+		t.Fatalf("Poisoned applied: %+v", r)
+	}
+	// Another condition still applies: the immunity is to Poisoned only.
+	if r := apply(srd521.ConditionBlinded, srd521.BlindnessDeafnessSource); !r.Applied {
+		t.Fatalf("Blinded refused: %+v", r)
+	}
+	// A level 9 Druid has neither, and another land names another type.
+	for land, want := range map[string]string{"polar": "cold", "temperate": "lightning", "tropical": "poison"} {
+		f.spend(map[string]any{"land": land})
+		if got := f.sheet().Resistances; len(got) != 1 || got[0].DamageType != want {
+			t.Errorf("%s: %+v", land, got)
+		}
+	}
+	f.spend(map[string]any{"land": ""})
+	if got := f.sheet(); len(got.Resistances) != 0 || !srd521.HasFeature(got, srd521.FeatureNaturesWard) {
+		t.Fatalf("no land: %+v", got.Resistances)
+	}
+	low := newResourceTable(t, "druid", 9, 10)
+	low.spend(map[string]any{"subclass": srd521.CircleOfTheLand, "land": "arid"})
+	if got := low.sheet(); srd521.HasFeature(got, srd521.FeatureNaturesWard) || len(got.Resistances) != 0 {
+		t.Fatalf("level 9: %+v", got.Resistances)
+	}
+}
+
+// #671: Natural Recovery casts one prepared Circle spell with no slot, once
+// until a Long Rest, at the spell's own level.
+func TestIntegrationNaturalRecoveryFreeCast(t *testing.T) {
+	e := newDruidEnv(t, "Natural Recovery", druidOptions{level: 6, wisdom: 16, land: "arid"}, "cure-wounds")
+	resource := func() string {
+		for _, r := range e.sheetOf(e.mira).Resources {
+			if r.ID == srd521.ResourceNaturalRecovery {
+				return fmt.Sprintf("%d/%d", r.Current, r.Maximum)
+			}
+		}
+		return ""
+	}
+	if resource() != "1/1" {
+		t.Fatalf("resource %q", resource())
+	}
+	e.unavailable("blur:natural", 3, "level 2 only")
+	e.unavailable("cure-wounds:natural", 1, "not one of your prepared Circle spells")
+	e.unavailable("fire-bolt:natural", 0, "Choose one of the entitled spells")
+	p := e.prepare(e.spell("blur:natural", 2))
+	if !p.Available || slices.ContainsFunc(p.Costs, func(c game.ActionCost) bool { return strings.HasPrefix(c.ResourceID, "spell-slot") }) || !slices.Contains(p.Costs, game.ActionCost{ResourceID: srd521.ResourceNaturalRecovery, Amount: 1}) {
+		t.Fatalf("preview: %+v", p)
+	}
+	free := e.cast("blur:natural", 2, e.mira)
+	if free.SlotLevel != 2 || free.SlotsAfter != free.SlotsBefore || e.slotsSpent() != "" || resource() != "0/1" || !strings.Contains(free.Reason, "Natural Recovery at level 2, no spell slot") {
+		t.Fatalf("free cast: %+v spent %q resource %s", free, e.slotsSpent(), resource())
+	}
+	e.unavailable("blur:natural", 2, "since your last Long Rest")
+	// An ordinary cast with a slot is unaffected.
+	if paid := e.cast("blur", 2, e.mira); paid.SlotLevel != 2 || paid.SlotsAfter != paid.SlotsBefore-1 || e.slotsSpent() != "[0, 1]" {
+		t.Fatalf("paid cast: %+v spent %s", paid, e.slotsSpent())
 	}
 }

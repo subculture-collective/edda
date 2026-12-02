@@ -738,6 +738,9 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 		r.SlotLevel = slot
 	case choice == CohortMastery:
 		r.SlotLevel = slot
+	case choice == CohortNatural:
+		b.Features.NaturalRecoverySpent = 1
+		r.SlotLevel = slot
 	case isClassCaster(b):
 		spendFeatureSlot(b.Features, slot)
 		r.SlotLevel, spent = slot, 1
@@ -776,6 +779,9 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	case choice == CohortMastery:
 		cost += fmt.Sprintf("; Spell Mastery at level %d, no spell slot", r.SlotLevel)
 		r.SourceIDs = append(r.SourceIDs, spellMasterySource)
+	case choice == CohortNatural:
+		cost += fmt.Sprintf("; Natural Recovery at level %d, no spell slot, until a Long Rest", r.SlotLevel)
+		r.SourceIDs = append(r.SourceIDs, naturalRecoverySource)
 	case choice == CohortSignature:
 		cost += "; Signature Spells at level 3, no spell slot, until a Short or Long Rest"
 		r.SourceIDs = append(r.SourceIDs, signatureSource)

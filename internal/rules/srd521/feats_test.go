@@ -2,6 +2,7 @@ package srd521
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -362,5 +363,48 @@ func TestFeatSelectionRefusals(t *testing.T) {
 	creation, _, err := ResolveFeatSelection(fighter, &CharacterSheet{Scope: "fighter-1-creation-choices-isolated-fixture", CreationChoices: []CreationChoice{{SelectFeat, "background/savage-attacker", "", ""}}}, 1, "background/savage-attacker")
 	if err == nil || creation != nil {
 		t.Fatal("resolved on another fixture")
+	}
+}
+
+// #652, #661: a Druid's Ability Score Improvement grants are its class levels
+// 4, 8, 12 and 16, and level 19 gives an Epic Boon or another qualified feat.
+func TestDruidFeatOffersFollowItsClassLevels(t *testing.T) {
+	ids := func(level int) []string {
+		var out []string
+		for _, g := range featGrants("druid", level, &FeatSelectionFixture{}) {
+			out = append(out, g.ID)
+		}
+		return out
+	}
+	for level, want := range map[int][]string{
+		3:  nil,
+		4:  {"level-4"},
+		7:  {"level-4"},
+		8:  {"level-4", "level-8"},
+		12: {"level-4", "level-8", "level-12"},
+		16: {"level-4", "level-8", "level-12", "level-16"},
+		18: {"level-4", "level-8", "level-12", "level-16"},
+		19: {"level-4", "level-8", "level-12", "level-16", "level-19"},
+		20: {"level-4", "level-8", "level-12", "level-16", "level-19"},
+	} {
+		if got := ids(level); !slices.Equal(got, want) {
+			t.Errorf("level %d: %v, want %v", level, got, want)
+		}
+	}
+	// A level 19 Druid takes each earlier grant in order, then an Epic Boon
+	// that its Spellcasting feature qualifies it for.
+	b := featBuild(t, "druid", func(b *Build) { b.FeatSelection.Background, b.FeatSelection.Species = "", "" })
+	refuseFeat(t, b, 19, "level-19/boon-of-spell-recall/wisdom+1", "")
+	for _, level := range []int{4, 8, 12, 16} {
+		selectFeat(t, b, 19, fmt.Sprintf("level-%d/ability-score-improvement/constitution+1,wisdom+1", level))
+	}
+	// An Epic Boon is refused at an earlier level than 19, an ordinary feat is
+	// not offered at level 19 beyond its prerequisites, and a boon that isn't
+	// the Druid's to take stays out.
+	refuseFeat(t, b, 18, "level-19/boon-of-spell-recall/wisdom+1", "")
+	selectFeat(t, b, 19, "level-19/boon-of-spell-recall/wisdom+1")
+	sheet := mustFeatSheet(t, b, 19)
+	if sheet.Abilities["wisdom"].Score != 10+4+1 || sheet.Abilities["constitution"].Score != 15+4 {
+		t.Fatalf("scores: wisdom %d constitution %d", sheet.Abilities["wisdom"].Score, sheet.Abilities["constitution"].Score)
 	}
 }

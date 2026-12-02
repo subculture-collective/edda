@@ -20,8 +20,11 @@ const (
 	// CohortMastery casts a Spell Mastery spell at its own level with no slot;
 	// CohortSignature casts a Signature Spell at level 3 with no slot, once per
 	// Short or Long Rest for each spell.
-	CohortMastery      = "mastery"
-	CohortSignature    = "signature"
+	CohortMastery   = "mastery"
+	CohortSignature = "signature"
+	// CohortNatural casts a Circle of the Land Druid's prepared Circle spell
+	// at its own level with no slot (druid_circle.go).
+	CohortNatural      = "natural"
 	SignatureSlotLevel = 3
 
 	// FlexibleToPoints expends one slot for Sorcery Points (no action);
@@ -66,7 +69,9 @@ func CreatedSlotCost(level int) (points, minLevel int) {
 }
 
 // FreeCast reports a choice that casts a leveled spell without a slot.
-func FreeCast(choice string) bool { return choice == CohortMastery || choice == CohortSignature }
+func FreeCast(choice string) bool {
+	return choice == CohortMastery || choice == CohortSignature || choice == CohortNatural
+}
 
 // isArcaneCaster reports a class feature Sorcerer or Wizard with the cast
 // entitlement.
@@ -184,6 +189,9 @@ func CohortAccessReason(b *Build, spell CohortSpell, choice string, slot int) st
 func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string, slot int) string {
 	if !CohortEntitledAt(b, level, spell.ID) {
 		return spell.Label + " is not available to this caster."
+	}
+	if choice == CohortNatural {
+		return NaturalRecoveryCastReason(b, level, spell, slot)
 	}
 	if !isArcaneCaster(b) {
 		if FreeCast(choice) {

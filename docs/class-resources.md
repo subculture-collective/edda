@@ -176,11 +176,11 @@ the Druid level and below, cumulative within that table only:
 | Temperate | Misty Step, Shocking Grasp, Sleep | Lightning Bolt | Freedom of Movement | Tree Stride |
 | Tropical | Acid Splash, Ray of Sickness, Web | Stinking Cloud | Polymorph | Insect Plague |
 
-The land is the player's choice, not the map's biome. The table lists spells
-and casts nothing: a Druid has no prepared-spell or casting list here yet, so
-"outside the prepared count" is not yet testable, and each spell's own effect is
-separate work. Circle of the Land's other features (Land's Aid, Natural
-Recovery, Nature's Ward, Nature's Sanctuary) are listed but have no effect.
+The land is the player's choice, not the map's biome. With the Druid [cast
+entitlement](druid-features.md#spellcasting-637) the land's spells are always
+prepared and outside the prepared count. Natural Recovery's free cast and
+Nature's Ward are in [Druid features](druid-features.md#circle-of-the-land-671-673);
+Land's Aid, the Short Rest slot recovery and Nature's Sanctuary have no effect.
 
 ## Action Surge (#737)
 
@@ -238,8 +238,9 @@ Sorcerer](wizard-and-sorcerer.md).
 - Wild Shape: Pack Tactics, which needs a declared ally next to the target;
   the Beast's senses; Incapacitated from condition instances that bypass the
   trusted condition adapter; Wild Companion (no Find Familiar or summons exist
-  yet), Beast Spells (a Druid casts nothing here) and the rest of Circle of the
-  Land (Land's Aid, Natural Recovery, Nature's Ward, Nature's Sanctuary).
+  yet) and the rest of Circle of the Land (Land's Aid, the Short Rest slot
+  recovery, Nature's Sanctuary). Casting, Beast Spells and Elemental Fury are
+  in [Druid features](druid-features.md).
 - Casting, preparing spells or choosing spells for the Bard or the Druid.
 - Divine Strike (#570), skipped: it needs a Cleric weapon attack, and no fixture
   can make one.

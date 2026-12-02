@@ -217,7 +217,11 @@ func projectDruidCasting(sheet *CharacterSheet, b *Build, level int) error {
 		if spell.MaterialText != "" {
 			components = append(components, "material ("+spell.MaterialText+")")
 		}
-		sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, Spell{ID: id, Label: spell.Label, Known: true, Prepared: true, Playable: true, Components: components, ComponentsAvailable: b.Casting.CohortComponents(spell) == "", SlotLevels: levels, SourceID: prefix + "spells/" + id, Choices: spell.Choices(), ChoiceRequired: spell.ChoiceRequired()})
+		choices := spell.Choices()
+		if naturalRecoverySpell(b, level, spell) {
+			choices = append(choices, SpellChoice{ID: CohortNatural, Label: fmt.Sprintf("Natural Recovery: cast at level %d without a slot, once until a Long Rest", spell.Level)})
+		}
+		sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, Spell{ID: id, Label: spell.Label, Known: true, Prepared: true, Playable: true, Components: components, ComponentsAvailable: b.Casting.CohortComponents(spell) == "", SlotLevels: levels, SourceID: prefix + "spells/" + id, Choices: choices, ChoiceRequired: spell.ChoiceRequired()})
 	}
 	for i := range sheet.Capabilities {
 		if c := &sheet.Capabilities[i]; c.ID == FeatureDruidSpellcasting {

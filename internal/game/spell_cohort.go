@@ -1244,6 +1244,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case choice == srd521.CohortSignature:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: "signature-spells", Amount: 1})
 	case choice == srd521.CohortMastery:
+	case choice == srd521.CohortNatural:
+		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.ResourceNaturalRecovery, Amount: 1})
 	case srd521.CastSlotsLeft(sheet, intent.SlotLevel) < 1:
 		slotMissing = fmt.Sprintf("No level %d spell slot remains.", intent.SlotLevel)
 	default:

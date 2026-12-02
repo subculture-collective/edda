@@ -117,6 +117,9 @@ type FeatureFixture struct {
 	// ElementalFury is the level 7 or higher Druid's recorded Elemental Fury
 	// option: "potent-spellcasting" or "primal-strike" (elemental_fury.go).
 	ElementalFury string `json:"elemental_fury,omitempty"`
+	// NaturalRecoverySpent is 1 once the level 6 Circle of the Land Druid cast
+	// a Circle spell without a slot since the last Long Rest (druid_circle.go).
+	NaturalRecoverySpent int `json:"natural_recovery_spent,omitempty"`
 	// Land is the Circle of the Land Druid's chosen land, set as a Long Rest
 	// finishes (druid_circle.go).
 	Land string `json:"land,omitempty"`
@@ -438,6 +441,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		}
 	}
 	projectCircleLand(sheet, level, f)
+	projectNaturesWard(sheet, level, f)
 	projectElementalFury(sheet, level, f)
 	if f.BlessedStrikes == BlessedStrikesDivine {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureDivineStrike, fmt.Sprintf("Divine Strike (Blessed Strikes; once per turn, +%dd8 Necrotic or Radiant on a weapon hit)", DivineStrikeDice(level)), divineStrikeSource, true})

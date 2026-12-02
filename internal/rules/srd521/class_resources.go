@@ -175,6 +175,10 @@ func classResources(class string, level, charisma, wisdom int, f *FeatureFixture
 		}
 	case "druid":
 		add(FeatureWildShape, "Wild Shape", wildShapeSource, WildShapeUses(level), &f.WildShapeSpent, recoversOne, recoversAll)
+		// Natural Recovery's free cast comes back on a Long Rest only.
+		if f.Subclass == CircleOfTheLand && level >= NaturalRecoveryLevel {
+			add(ResourceNaturalRecovery, "Natural Recovery: cast a Circle spell without a slot", naturalRecoverySource, 1, &f.NaturalRecoverySpent, recoversNothing, recoversAll)
+		}
 		out = append(out, druidConversionResources(level, f)...)
 	case "sorcerer":
 		// Long Rest regains every Sorcery Point and Innate Sorcery use; a Short
@@ -230,7 +234,7 @@ func validateClassResources(class string, level, charisma, wisdom int, f *Featur
 			return fmt.Errorf("invalid class feature fixture resources")
 		}
 	}
-	counters := []*int{&spent.SecondWindSpent, &spent.ActionSurgeSpent, &spent.IndomitableSpent, &spent.InspirationSpent, &spent.WildShapeSpent, &spent.SorceryPointsSpent, &spent.InnateSorcerySpent, &spent.RestorationSpent, &spent.DragonWingsSpent, &spent.LayOnHandsSpent, &spent.LuckSpent, &spent.SignatureFirstSpent, &spent.SignatureSecondSpent, &spent.TirelessSpent, &spent.WildResurgenceSpent, &spent.NatureMagicianSpent}
+	counters := []*int{&spent.SecondWindSpent, &spent.ActionSurgeSpent, &spent.IndomitableSpent, &spent.InspirationSpent, &spent.WildShapeSpent, &spent.SorceryPointsSpent, &spent.InnateSorcerySpent, &spent.RestorationSpent, &spent.DragonWingsSpent, &spent.LayOnHandsSpent, &spent.LuckSpent, &spent.SignatureFirstSpent, &spent.SignatureSecondSpent, &spent.TirelessSpent, &spent.WildResurgenceSpent, &spent.NatureMagicianSpent, &spent.NaturalRecoverySpent}
 	for i := range spent.SlotsSpent {
 		counters = append(counters, &spent.SlotsSpent[i])
 	}

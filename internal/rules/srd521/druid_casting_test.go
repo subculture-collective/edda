@@ -266,3 +266,104 @@ func TestBeastSpellsCastInWildShapeExceptCostlyOrConsumedMaterials(t *testing.T)
 		t.Errorf("level 17 note: %q", note)
 	}
 }
+
+// #671: a level 6 Circle Druid casts one prepared Circle spell of level 1 or
+// higher with no slot, once until a Long Rest, at the spell's own level.
+func TestNaturalRecoveryCastsOneCircleSpellWithoutASlot(t *testing.T) {
+	g := druidCaster(circleBuild(t, 6, "arid"), CureWoundsSpell)
+	sheet := g.sheet()
+	if s := spellNamed(sheet, BurningHandsSpell); s == nil || !slices.ContainsFunc(s.Choices, func(c SpellChoice) bool { return c.ID == CohortNatural }) {
+		t.Fatalf("Burning Hands choices: %+v", s)
+	}
+	if s := spellNamed(sheet, FireBoltSpell); slices.ContainsFunc(s.Choices, func(c SpellChoice) bool { return c.ID == CohortNatural }) {
+		t.Fatal("a cantrip offers Natural Recovery")
+	}
+	if s := spellNamed(sheet, CureWoundsSpell); slices.ContainsFunc(s.Choices, func(c SpellChoice) bool { return c.ID == CohortNatural }) {
+		t.Fatal("a spell the Druid prepared itself offers Natural Recovery")
+	}
+	if got := resourceMap(sheet)[ResourceNaturalRecovery]; got != "1/1" {
+		t.Fatalf("resource %q", got)
+	}
+	natural := BurningHandsSpell + ":" + CohortNatural
+	b := g.fresh()
+	r, err := BeginCohortCast(&b, sheet, natural, 1, "cast-1", 100)
+	if err != nil || r.SlotLevel != 1 || r.SlotsAfter != r.SlotsBefore || b.Features.SlotsSpent != nil || b.Features.NaturalRecoverySpent != 1 {
+		t.Fatalf("free cast: %+v %v %+v", r, err, b.Features)
+	}
+	// The use is spent until a Long Rest; the slots stay for ordinary casts.
+	g.build.Features.NaturalRecoverySpent = 1
+	if _, err := BeginCohortCast(&b, g.sheet(), natural, 1, "cast-2", 100); err == nil {
+		t.Error("a second free cast")
+	}
+	if got := resourceMap(g.sheet())[ResourceNaturalRecovery]; got != "0/1" {
+		t.Fatalf("spent resource %q", got)
+	}
+	g.build.Features.NaturalRecoverySpent = 0
+	for name, c := range map[string]struct {
+		entry string
+		slot  int
+	}{
+		"an upcast":         {natural, 2},
+		"a cantrip":         {FireBoltSpell + ":" + CohortNatural, 0},
+		"a spell not held":  {FogCloudSpell + ":" + CohortNatural, 1},
+		"a Druid's own":     {CureWoundsSpell + ":" + CohortNatural, 1},
+		"a level 9 spell":   {"wall-of-stone:" + CohortNatural, 5},
+		"the Mastery name":  {BurningHandsSpell + ":" + CohortMastery, 1},
+		"no slot of a kind": {FireballSpell + ":" + CohortNatural, 2},
+	} {
+		b = g.fresh()
+		if _, err := BeginCohortCast(&b, g.sheet(), c.entry, c.slot, "cast-x", 100); err == nil {
+			t.Errorf("%s cast", name)
+		}
+	}
+	// Level 5, another subclass and no land have no Natural Recovery.
+	low := druidCaster(circleBuild(t, 5, "arid"), CureWoundsSpell)
+	b = low.fresh()
+	if _, err := BeginCohortCast(&b, low.sheet(), natural, 1, "cast-5", 100); err == nil {
+		t.Error("level 5 cast")
+	}
+	if got := resourceMap(low.sheet())[ResourceNaturalRecovery]; got != "" {
+		t.Errorf("level 5 resource %q", got)
+	}
+	plain := druidCaster(resourceBuild(t, "druid", 6, 10), CureWoundsSpell)
+	b = plain.fresh()
+	if _, err := BeginCohortCast(&b, plain.sheet(), CureWoundsSpell+":"+CohortNatural, 1, "cast-6", 100); err == nil {
+		t.Error("a Druid with no circle cast")
+	}
+	// A Long Rest restores it; a Short Rest does not.
+	g.build.Features.NaturalRecoverySpent = 1
+	short := g.fresh()
+	RecoverClassResources(&short, g.sheet(), &RechargeEvent{Event: RestCompleted})
+	if short.Features.NaturalRecoverySpent != 1 {
+		t.Fatal("a Short Rest restored the free cast")
+	}
+	long := g.fresh()
+	RecoverClassResources(&long, g.sheet(), &RechargeEvent{Event: LongRestCompleted})
+	if long.Features.NaturalRecoverySpent != 0 {
+		t.Fatal("a Long Rest did not restore the free cast")
+	}
+}
+
+func TestNaturesWardIsImmunityToPoisonedAndLandResistance(t *testing.T) {
+	for land, want := range map[string]string{"arid": "fire", "polar": "cold", "temperate": "lightning", "tropical": "poison"} {
+		sheet := circleBuild(t, 10, land).sheet()
+		if !HasFeature(sheet, FeatureNaturesWard) || len(sheet.Resistances) != 1 || sheet.Resistances[0].DamageType != want || NaturesWardResistance(land) != want {
+			t.Errorf("%s: %+v", land, sheet.Resistances)
+		}
+		if got := circleBuild(t, 9, land).sheet(); HasFeature(got, FeatureNaturesWard) || len(got.Resistances) != 0 {
+			t.Errorf("%s at level 9: %+v", land, got.Resistances)
+		}
+	}
+	// Without a land there is the immunity and no Resistance; another subclass
+	// and no subclass have neither.
+	none := circleBuild(t, 10, "").sheet()
+	if !HasFeature(none, FeatureNaturesWard) || len(none.Resistances) != 0 {
+		t.Fatalf("no land: %+v", none.Resistances)
+	}
+	if plain := resourceBuild(t, "druid", 10, 10).sheet(); HasFeature(plain, FeatureNaturesWard) || len(plain.Resistances) != 0 {
+		t.Fatalf("no subclass: %+v", plain.Resistances)
+	}
+	if NaturesWardResistance("swamp") != "" {
+		t.Error("an unknown land resists")
+	}
+}
