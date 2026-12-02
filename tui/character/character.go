@@ -260,6 +260,9 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 		if srd521.IsFeatSelectionFixture(sheet) {
 			heading = "Open feat grant (taken once)"
 		}
+		if sheet.CreationChoices[0].Kind == srd521.ChooseWarlock {
+			heading = "Open Warlock choice (replacements: /choose replace-invocation/OLD/NEW, replace-cantrip/…, replace-spell/…)"
+		}
 		lines = section(lines, heading)
 		for _, choice := range sheet.CreationChoices {
 			add("/choose %s: %s", choice.EntryID, choice.Label)
@@ -379,7 +382,7 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 				support = "supported in web client encounters; the TUI has none"
 			case (capability.ID == srd521.FeatureSecondWind || capability.ID == srd521.ActionSurge || capability.ID == srd521.FeatureExtraAttack) && srd521.IsClassFeatureFixture(sheet):
 				support = "supported in web client encounters; the TUI has none"
-			case slices.Contains([]string{srd521.FeatureBardicInspiration, srd521.FeatureFontOfInspiration, srd521.FeatureSuperiorInspiration, srd521.FeatureFontOfMagic, srd521.FeatureMagicalCunning}, capability.ID) && srd521.IsClassFeatureFixture(sheet):
+			case slices.Contains([]string{srd521.FeatureBardicInspiration, srd521.FeatureFontOfInspiration, srd521.FeatureSuperiorInspiration, srd521.FeatureFontOfMagic, srd521.FeatureMagicalCunning, srd521.FeaturePactOfTheBlade}, capability.ID) && srd521.IsClassFeatureFixture(sheet):
 				support = "web client only; the TUI has no command"
 			case capability.ID == srd521.FeatureIndomitable && srd521.IsClassFeatureFixture(sheet):
 				support = "supported on a declared save in the web client only"

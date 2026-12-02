@@ -86,6 +86,9 @@ type StoredAction struct {
 	// Poisoner's Kit on its person.
 	Shillelagh   bool
 	PoisonersKit bool
+	// PactWeapon says the attacking weapon is the Warlock's bonded Pact of
+	// the Blade weapon.
+	PactWeapon bool
 	// Weapon is the attacking weapon's SRD id: the Fighter's longsword or the
 	// isolated Rogue's dagger.
 	Weapon string
@@ -217,7 +220,7 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		return nil, err
 	}
 	if srd521.WeaponAttackerClass(sheet) == "" {
-		preview.Reason = "Weapon attacks need a character whose weapon training Edda knows: the Fighter, or an isolated Barbarian, Cleric, Druid, Fighter, Monk, Paladin, Ranger or Rogue."
+		preview.Reason = "Weapon attacks need a character whose weapon training Edda knows: the Fighter, or an isolated Barbarian, Cleric, Druid, Fighter, Monk, Paladin, Ranger, Rogue or Warlock."
 		return result, nil
 	}
 	if reason := srd521.WeaponPlayableReason(weapon); reason != "" {
@@ -277,6 +280,22 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 				modifier.Value += bonus.Value
 			}
 			abilityNote = fmt.Sprintf(" It uses your %s modifier, not Strength, for the attack and damage rolls.", strings.ToLower(srd521.AbilityLabel(ability)))
+		}
+	}
+	// The bonded pact weapon: proficiency, and Charisma when it is higher.
+	var pact struct {
+		Bonded bool `json:"srd521_pact_weapon"`
+	}
+	_ = json.Unmarshal(properties, &pact)
+	if result.PactWeapon = pact.Bonded && !result.Shillelagh && srd521.PactWeaponBonded(sheet, weapon.ID); result.PactWeapon {
+		if modifier, err = srd521.PactWeaponModifier(sheet, weapon); err != nil {
+			preview.Reason = err.Error()
+			return result, nil
+		}
+		if result.MagicWeapon > 0 {
+			bonus := srd521.MagicWeaponTerm(result.MagicWeapon)
+			modifier.Derivation = append(modifier.Derivation, bonus)
+			modifier.Value += bonus.Value
 		}
 	}
 	if slices.Contains(options.Cunning, srd521.CunningPoison) {
@@ -347,6 +366,10 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	if mastery != "" && !options.NoMastery {
 		preview.Options = append(preview.Options, srd521.MasteryPreview(mastery))
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/fighter/weapon-mastery", srd521.MasterySource(mastery))
+	}
+	if result.PactWeapon {
+		preview.Options = append(preview.Options, "Pact weapon: you are proficient with it, and its attack and damage rolls use your Charisma modifier when that is higher.")
+		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/warlock/invocations/pact-of-the-blade")
 	}
 	if result.MagicWeapon > 0 {
 		preview.Options = append(preview.Options, fmt.Sprintf("Magic Weapon: +%d to this weapon's attack and damage rolls.", result.MagicWeapon))

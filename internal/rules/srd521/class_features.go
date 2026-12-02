@@ -143,6 +143,14 @@ type FeatureFixture struct {
 	// MagicalCunningSpent is 1 once the Warlock performed Magical Cunning's
 	// rite since the last Long Rest (warlock.go).
 	MagicalCunningSpent int `json:"magical_cunning_spent,omitempty"`
+	// The Warlock levels at which it last replaced an invocation, a cantrip
+	// and a prepared spell: one of each per level gained (warlock_grants.go).
+	InvocationReplacedAt int `json:"invocation_replaced_at,omitempty"`
+	CantripReplacedAt    int `json:"cantrip_replaced_at,omitempty"`
+	SpellReplacedAt      int `json:"spell_replaced_at,omitempty"`
+	// PactWeapon is the weapon the Pact of the Blade conjured and bonded
+	// (pact_blade.go).
+	PactWeapon string `json:"pact_weapon,omitempty"`
 }
 
 type fixtureFeature struct{ id, label, source string }
@@ -518,6 +526,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		if err := projectWarlockCasting(sheet, b, level); err != nil {
 			return nil, err
 		}
+	}
+	if b.Class == "warlock" {
+		sheet.CreationChoices = warlockOpenChoices(b, level)
 	}
 	sheet.Progression = Progression{xp, table.xp, table.nextXP, prefix + "character/level-advancement"}
 	return sheet, nil

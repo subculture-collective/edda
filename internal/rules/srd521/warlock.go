@@ -234,7 +234,7 @@ func arcanumLevels(level int) int {
 
 // warlockFieldsEmpty reports a fixture with no Warlock field set.
 func warlockFieldsEmpty(f *FeatureFixture) bool {
-	return f.PactSlotsSpent == 0 && f.OwnLuckSpent == 0 && f.MagicalCunningSpent == 0 && len(f.Invocations) == 0 && len(f.MysticArcanum) == 0 && f.ArcanumSixSpent == 0 && f.ArcanumSevenSpent == 0 && f.ArcanumEightSpent == 0 && f.ArcanumNineSpent == 0
+	return f.PactSlotsSpent == 0 && f.OwnLuckSpent == 0 && f.MagicalCunningSpent == 0 && len(f.Invocations) == 0 && len(f.MysticArcanum) == 0 && f.ArcanumSixSpent == 0 && f.ArcanumSevenSpent == 0 && f.ArcanumEightSpent == 0 && f.ArcanumNineSpent == 0 && f.InvocationReplacedAt == 0 && f.CantripReplacedAt == 0 && f.SpellReplacedAt == 0 && f.PactWeapon == ""
 }
 
 // validateWarlockFeatures checks a Warlock's saved invocations and Mystic
@@ -249,6 +249,14 @@ func validateWarlockFeatures(b *Build, level int) error {
 			return fmt.Errorf("invalid class feature fixture resources")
 		}
 		return nil
+	}
+	for _, at := range []int{f.InvocationReplacedAt, f.CantripReplacedAt, f.SpellReplacedAt} {
+		if at < 0 || at > level {
+			return fmt.Errorf("invalid Warlock replacement level")
+		}
+	}
+	if f.PactWeapon != "" && (!slices.Contains(f.Invocations, FeaturePactOfTheBlade) || !PactWeaponOption(f.PactWeapon)) {
+		return fmt.Errorf("a pact weapon needs Pact of the Blade and a Simple or Martial Melee weapon")
 	}
 	if len(f.MysticArcanum) > arcanumLevels(level) {
 		return fmt.Errorf("Mystic Arcanum: one Warlock spell of each level from 6 at Warlock level 11, 7 at 13, 8 at 15 and 9 at 17")
@@ -276,10 +284,13 @@ func validateWarlockFeatures(b *Build, level int) error {
 func invocationReason(b *Build, level int, invocation string) string {
 	id, cantrip, _ := strings.Cut(invocation, ":")
 	switch id {
-	case FeatureArmorOfShadows:
+	case FeatureArmorOfShadows, FeaturePactOfTheBlade:
 		if cantrip == "" {
 			return ""
 		}
+	case FeaturePactOfTheTome:
+		t, _ := parseTome(invocation)
+		return tomeReason(b, t)
 	case FeatureAgonizingBlast:
 		if level < 2 {
 			return "Agonizing Blast needs Warlock level 2."
@@ -310,7 +321,7 @@ func hasInvocation(b *Build, invocation string) bool {
 
 // fiendPatron is the Fiend Patron and its features at their Warlock levels.
 // It is not a creation choice: only the class feature fixture saves it.
-var fiendPatron = Subclass{FiendPatron, "warlock", "Fiend Patron", []SubclassFeature{{FeatureDarkOnesBlessing, "Dark One’s Blessing (Temporary Hit Points when you reduce an enemy to 0 Hit Points)", 3}, {"fiend-spells", "Fiend Spells", 3}, {FeatureDarkOnesOwnLuck, "Dark One’s Own Luck (add 1d10 to a failed saving throw you see)", DarkOnesOwnLuckLevel}, {"fiendish-resilience", "Fiendish Resilience", 10}, {"hurl-through-hell", "Hurl Through Hell", 14}}, "/identity"}
+var fiendPatron = Subclass{FiendPatron, "warlock", "Fiend Patron", []SubclassFeature{{FeatureDarkOnesBlessing, "Dark One’s Blessing (Temporary Hit Points when you reduce an enemy to 0 Hit Points)", 3}, {FeatureFiendSpells, "Fiend Spells", 3}, {FeatureDarkOnesOwnLuck, "Dark One’s Own Luck (add 1d10 to a failed saving throw you see)", DarkOnesOwnLuckLevel}, {"fiendish-resilience", "Fiendish Resilience", 10}, {"hurl-through-hell", "Hurl Through Hell", 14}}, "/identity"}
 
 // projectWarlockFeatures lists the Fiend Patron's features at the Warlock's
 // level and each chosen invocation as capability rows. Dark One's Blessing,
@@ -320,7 +331,11 @@ func projectWarlockFeatures(sheet *CharacterSheet, level int, f *FeatureFixture)
 	if f.Subclass == FiendPatron {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{fiendPatron.ID, fiendPatron.Name, fiendPatron.SourceID(), false})
 		for _, feature := range fiendPatron.FeaturesAt(level) {
-			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, feature.Name, fiendPatron.FeatureSourceID(feature.ID), feature.ID == FeatureDarkOnesBlessing || feature.ID == FeatureDarkOnesOwnLuck})
+			name := feature.Name
+			if feature.ID == FeatureFiendSpells {
+				name += " (always prepared: " + strings.Join(FiendSpells(level), ", ") + "; the cohort spells among them cast with Pact Magic)"
+			}
+			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, name, fiendPatron.FeatureSourceID(feature.ID), feature.ID == FeatureDarkOnesBlessing || feature.ID == FeatureDarkOnesOwnLuck || feature.ID == FeatureFiendSpells})
 		}
 	}
 	for _, invocation := range f.Invocations {
@@ -334,6 +349,15 @@ func projectWarlockFeatures(sheet *CharacterSheet, level int, f *FeatureFixture)
 			sheet.Capabilities = append(sheet.Capabilities, Capability{invocation, "Agonizing Blast (" + label + ": add your Charisma modifier to its damage rolls)", agonizingBlastSource, true})
 		case FeatureArmorOfShadows:
 			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Armor of Shadows (cast Mage Armor on yourself without a slot)", armorOfShadowsSource, true})
+		case FeaturePactOfTheTome:
+			t, _ := parseTome(invocation)
+			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Pact of the Tome (Book of Shadows, a Spellcasting Focus; prepared: " + strings.Join(append(slices.Clone(t.Cantrips), t.Rituals...), ", ") + ")", pactOfTheTomeSource, true})
+		case FeaturePactOfTheBlade:
+			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Pact of the Blade (conjure a Simple or Martial Melee weapon and bond with it)", pactOfTheBladeSource, true})
+			if f.PactWeapon != "" {
+				w, _ := LookupWeapon(f.PactWeapon)
+				sheet.Capabilities = append(sheet.Capabilities, Capability{id + ":" + f.PactWeapon, "Pact weapon: " + w.Name + " (proficient; Charisma for attack and damage when higher; a Spellcasting Focus)", pactOfTheBladeSource, true})
+			}
 		}
 	}
 }
@@ -377,9 +401,10 @@ func validateWarlockCasting(b *Build, level int) error {
 }
 
 // warlockCastIDs are the cohort spells a Warlock can cast: its prepared
-// spells, Mage Armor through Armor of Shadows and its Mystic Arcanum spells.
-func warlockCastIDs(b *Build) []string {
-	ids := slices.Clone(b.Casting.SpellCohort.Spells)
+// spells, those its Book of Shadows and Fiend Spells prepare, Mage Armor
+// through Armor of Shadows and its Mystic Arcanum spells.
+func warlockCastIDs(b *Build, level int) []string {
+	ids := append(slices.Clone(b.Casting.SpellCohort.Spells), warlockAlwaysPrepared(b, level)...)
 	if hasInvocation(b, FeatureArmorOfShadows) {
 		ids = append(ids, MageArmorSpell)
 	}
@@ -387,16 +412,16 @@ func warlockCastIDs(b *Build) []string {
 }
 
 // warlockEntitled reports a cohort spell the Warlock can cast in some way.
-func warlockEntitled(b *Build, id string) bool {
-	return slices.Contains(warlockCastIDs(b), id)
+func warlockEntitled(b *Build, level int, id string) bool {
+	return slices.Contains(warlockCastIDs(b, level), id)
 }
 
 // WarlockAccessReason names why the Warlock can't cast the spell in the
 // chosen way, or "". Mage Armor through Armor of Shadows and a Mystic Arcanum
 // spell cast only their own way, at their own level, without a slot; a
 // prepared spell spends a Pact Magic slot of the slot level.
-func WarlockAccessReason(b *Build, spell CohortSpell, choice string, slot int) string {
-	prepared := slices.Contains(b.Casting.SpellCohort.Spells, spell.ID)
+func WarlockAccessReason(b *Build, level int, spell CohortSpell, choice string, slot int) string {
+	prepared := warlockHasPrepared(b, level, spell.ID)
 	arcanum := slices.Index(b.Features.MysticArcanum, spell.ID)
 	switch {
 	case choice == CohortShadows:
@@ -447,13 +472,13 @@ func projectWarlockCasting(sheet *CharacterSheet, b *Build, level int) error {
 	}
 	sheet.Spellcasting = &Spellcasting{Ability: "charisma", Modifier: sheet.Abilities["charisma"].Modifier, Spells: []Spell{}}
 	slot := PactSlotLevel(level)
-	ids := warlockCastIDs(b)
+	ids := warlockCastIDs(b, level)
 	for i, id := range ids {
 		spell, cohort := CohortSpellByID(id)
 		if !cohort || slices.Contains(ids[:i], id) {
 			continue
 		}
-		prepared := slices.Contains(b.Casting.SpellCohort.Spells, id)
+		prepared := warlockHasPrepared(b, level, id)
 		levels := []int{}
 		switch {
 		case !prepared:

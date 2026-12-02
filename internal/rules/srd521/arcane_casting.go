@@ -167,7 +167,7 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 		return false
 	}
 	if isWarlockCaster(b) {
-		return warlockEntitled(b, id)
+		return warlockEntitled(b, level, id)
 	}
 	if !isArcaneCaster(b) {
 		return slices.Contains(b.Casting.SpellCohort.Spells, id) || (isDruidCaster(b) && slices.Contains(druidAlwaysPrepared(b, level), id))
@@ -197,7 +197,7 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 		return NaturalRecoveryCastReason(b, level, spell, slot)
 	}
 	if isWarlockCaster(b) {
-		return WarlockAccessReason(b, spell, choice, slot)
+		return WarlockAccessReason(b, level, spell, choice, slot)
 	}
 	if !isArcaneCaster(b) {
 		if FreeCast(choice) {
