@@ -66,7 +66,7 @@ func TestIntegrationRangerEnsnaringStrike(t *testing.T) {
 	if !e.actorOf(rival).Has(srd521.ConditionRestrained) || len(effects) != 1 || effects[0].Dice != 2 || effects[0].DC != 16 || !effects[0].Concentration || e.concentrating() != "ensnaring-strike" || hp() != before || e.encounter().Active().Smite != nil || len(e.encounter().Afflictions) != 1 || cast.SlotLevel != 2 {
 		t.Fatalf("cast: %+v effects %+v", cast, effects)
 	}
-	if strings.Contains(e.encode(cast), "16") {
+	if strings.Contains(uuidPattern.ReplaceAllString(e.encode(cast), ""), "16") {
 		t.Fatalf("the DC leaked: %s", e.encode(cast))
 	}
 

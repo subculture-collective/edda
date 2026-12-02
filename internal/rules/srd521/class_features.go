@@ -104,6 +104,10 @@ type FeatureFixture struct {
 	// more chose for Bonus Proficiencies (bard_skills.go). They stay apart
 	// from the build's other skills so each keeps its one source.
 	LoreSkills []string `json:"lore_skills,omitempty"`
+	// KnownForms are the Druid's known Wild Shape Beast forms, and WildShape
+	// the form it took last (wild_shape.go).
+	KnownForms []string        `json:"known_forms,omitempty"`
+	WildShape  *WildShapeState `json:"wild_shape,omitempty"`
 }
 
 type fixtureFeature struct{ id, label, source string }
@@ -237,6 +241,11 @@ func (f *FeatureFixture) clone() FeatureFixture {
 	c.Spellbook = f.Spellbook.clone()
 	c.Metamagic = slices.Clone(f.Metamagic)
 	c.LoreSkills = slices.Clone(f.LoreSkills)
+	c.KnownForms = slices.Clone(f.KnownForms)
+	if f.WildShape != nil {
+		shape := *f.WildShape
+		c.WildShape = &shape
+	}
 	if f.DragonWingsUntil != nil {
 		until := *f.DragonWingsUntil
 		c.DragonWingsUntil = &until
@@ -297,6 +306,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		}
 	}
 	if err := validateBardSkills(level, b); err != nil {
+		return nil, err
+	}
+	if err := validateWildShape(b.Class, level, f); err != nil {
 		return nil, err
 	}
 	if b.Class == "wizard" {
@@ -364,6 +376,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	for _, feature := range table.features {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{feature.id, feature.label, prefix + feature.source, !capacityOnlyFeatures[feature.id]})
 	}
+	projectWildShape(sheet, f)
 	// Every fixture level is 3 or more, so a chosen Berserker has Frenzy.
 	if f.Subclass == Berserker {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureFrenzy, "Frenzy (Path of the Berserker)", frenzySource, true})

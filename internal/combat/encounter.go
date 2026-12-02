@@ -53,6 +53,12 @@ const (
 	// spend EncounterWingsFree, which is never an intent's kind.
 	EncounterDragonWings = "combat-dragon-wings"
 	EncounterWingsFree   = "dragon-wings-free"
+	// EncounterWildShape is the isolated Druid's Wild Shape: taking, replacing
+	// or leaving a form is a Bonus Action. An "attack:" entry is one of the
+	// form's attacks and spends EncounterWildShapeAttack, the Attack action,
+	// which is never an intent's kind.
+	EncounterWildShape       = "combat-wild-shape"
+	EncounterWildShapeAttack = "wild-shape-attack"
 	// EncounterDetonatePalm and EncounterForgoAttack are only what ending
 	// Quivering Palm's vibrations with an action, or by forgoing one attack of
 	// the Attack action, spends; they are never an intent's kind.
@@ -344,7 +350,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 			return fmt.Errorf("Action Surge already used this turn")
 		}
 		e.Budget.SurgeUsed, e.Budget.SurgeAction = true, true
-	case srd521.MartialAttack, EncounterUnarmed, EncounterForgoAttack:
+	case srd521.MartialAttack, EncounterUnarmed, EncounterForgoAttack, EncounterWildShapeAttack:
 		// A further attack of the Attack action already taken costs nothing.
 		if e.Budget.Attacks > 0 {
 			e.Budget.Attacks--
@@ -390,7 +396,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterDisengage {
 			e.Budget.Disengaged = true
 		}
-	case srd521.ConsumableUse, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterDragonWings:
+	case srd521.ConsumableUse, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterDragonWings, EncounterWildShape:
 		if !e.Budget.BonusAction {
 			return fmt.Errorf("bonus action already spent")
 		}

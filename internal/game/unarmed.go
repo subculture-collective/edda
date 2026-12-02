@@ -585,6 +585,10 @@ func SpendKind(intent ActionIntent) string {
 			return combat.EncounterForgoAttack
 		}
 	}
+	// A Wild Shape form's attack takes the Attack action.
+	if intent.Kind == combat.EncounterWildShape && strings.HasPrefix(intent.EntryID, srd521.WildShapeAttackPrefix) {
+		return combat.EncounterWildShapeAttack
+	}
 	// Dismissing Dragon Wings or restoring their use takes no action;
 	// manifesting them takes a Bonus Action.
 	if intent.Kind == combat.EncounterDragonWings && intent.EntryID != "" {

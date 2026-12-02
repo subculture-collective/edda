@@ -61,7 +61,7 @@ func resolveDragonWings(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 
 // encounterSpeed is the player's Speed when an encounter starts: the walking
 // Speed, or the Fly Speed of Dragon Wings still manifested at now when that is
-// more. A zero result keeps the encounter's default.
+// more, or the Speed of the Wild Shape form in force. A zero result keeps the encounter's default.
 func encounterSpeed(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, now int) int {
 	var envelope struct {
 		Build *srd521.Build `json:"srd521"`
@@ -69,6 +69,12 @@ func encounterSpeed(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, now
 	speed := sheet.WalkingSpeed()
 	if json.Unmarshal(pc.Stats, &envelope) == nil {
 		speed = max(speed, srd521.DragonWingsFlyAt(envelope.Build, sheet, now))
+		// A Wild Shape form's Speed replaces the Druid's.
+		if s := srd521.ActiveWildShape(envelope.Build, now); s != nil {
+			if m, _, err := srd521.WildShapeRecord(s.Form); err == nil {
+				speed = m.Speeds["walk"]
+			}
+		}
 	}
 	return speed
 }

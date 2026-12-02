@@ -24,6 +24,10 @@ func playerArmorClass(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.U
 	if err != nil {
 		return 0, err
 	}
+	// A Wild Shape form's Armor Class replaces the Druid's.
+	if err := applyWildShape(ctx, tx, campaignID, actorID, now, sheet); err != nil {
+		return 0, err
+	}
 	if err := game.ApplyFaithAC(ctx, tx, campaignID, actorID, now, sheet); err != nil {
 		return 0, err
 	}

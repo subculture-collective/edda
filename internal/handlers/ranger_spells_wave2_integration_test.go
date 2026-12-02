@@ -259,7 +259,7 @@ func TestIntegrationRangerLocateAnimalsOrPlants(t *testing.T) {
 		t.Fatalf("preview: %s", raw)
 	}
 	wolf := e.cast("locate-animals-or-plants:wolf", 2, e.mira)
-	if !strings.Contains(wolf.Results[0].Outcome, "900 feet") || !strings.Contains(wolf.Results[0].Outcome, "east") || strings.Contains(e.encode(wolf), "3000") {
+	if !strings.Contains(wolf.Results[0].Outcome, "900 feet") || !strings.Contains(wolf.Results[0].Outcome, "east") || strings.Contains(uuidPattern.ReplaceAllString(e.encode(wolf), ""), "3000") {
 		t.Fatalf("wolf: %+v", wolf)
 	}
 	// Beyond 5 miles, an absent kind: nothing, with no invention.
