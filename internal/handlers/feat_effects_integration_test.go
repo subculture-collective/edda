@@ -365,3 +365,26 @@ func TestIntegrationGrapplerPunchAndGrab(t *testing.T) {
 		t.Fatalf("advantage: %+v", p)
 	}
 }
+
+// #401: the level 19 Fighter's Boon of Truesight sees a foe in ruled Darkness
+// 60 feet away; at 61 feet, or without the boon, it does not.
+func TestIntegrationBoonOfTruesight(t *testing.T) {
+	for name, feats := range map[string][]map[string]any{"boon": {{"grant": "level-19", "feat": srd521.FeatBoonOfTruesight, "increases": map[string]int{"wisdom": 1}}}, "none": nil} {
+		f := newFeatEncounter(t, feats, nil)
+		f.exec(`UPDATE player_characters SET level=19,hp=156,max_hp=156,experience=305000,stats=jsonb_set(stats,'{srd521,hit_dice}','19') WHERE id=$1`, f.actor)
+		f.monkWolfFoe(60)
+		f.exec(`UPDATE npcs SET hp=100 WHERE id=$1`, f.target)
+		f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_scene_light}',jsonb_build_object('profile','scene-light-v1','location_id',current_location_id,'light',jsonb_build_object($2::text,'dark',$1::text,'bright'))) WHERE id=$1`, f.actor, f.target.String())
+		f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterStart}), f.target), 18, 1)
+		e := f.encounter()
+		if e.Light == nil || e.Unseen(f.target) != (name == "none") || (name == "boon" && e.Light.Truesight[f.actor] != srd521.BoonTruesightFeet) {
+			t.Fatalf("%s: light %+v", name, e.Light)
+		}
+		if name == "boon" {
+			e.Space.DistanceFeet = new(61)
+			if !e.Unseen(f.target) {
+				t.Fatal("Truesight reached 61 feet")
+			}
+		}
+	}
+}

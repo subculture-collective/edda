@@ -459,3 +459,19 @@ func TestTwoWeaponFightingAddsModifierToLightExtraAttack(t *testing.T) {
 		t.Fatalf("ordinary: %+v %+v", a, b)
 	}
 }
+
+// #401: Boon of Truesight gives a 60-foot Truesight sense, which the
+// encounter's sight reads; without the boon there is none.
+func TestBoonOfTruesightAddsTruesight(t *testing.T) {
+	b := featBuild(t, "fighter", nil)
+	b.FeatSelection.Feats = append(b.FeatSelection.Feats, SelectedFeat{Grant: "level-19", Feat: FeatBoonOfTruesight, Increases: map[string]int{"wisdom": 1}})
+	sheet := mustFeatSheet(t, b, 19)
+	i := slices.IndexFunc(sheet.Senses, func(s SheetSense) bool { return s.ID == TruesightSense })
+	if i < 0 || sheet.Senses[i].Feet != 60 || !HasFeat(sheet, FeatBoonOfTruesight) {
+		t.Fatalf("senses %+v", sheet.Senses)
+	}
+	plain := featBuild(t, "fighter", nil)
+	if s := mustFeatSheet(t, plain, 19); slices.ContainsFunc(s.Senses, func(s SheetSense) bool { return s.ID == TruesightSense }) {
+		t.Fatalf("Truesight without the boon: %+v", s.Senses)
+	}
+}

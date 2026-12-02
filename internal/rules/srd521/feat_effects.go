@@ -22,6 +22,10 @@ const (
 
 	// FeatAlert is the Alert feat's ID.
 	FeatAlert = "alert"
+	// FeatBoonOfTruesight is the Boon of Truesight's ID; it gives Truesight
+	// out to BoonTruesightFeet.
+	FeatBoonOfTruesight = "boon-of-truesight"
+	BoonTruesightFeet   = 60
 
 	// ArcheryBonus is the Ranged weapon attack bonus of the Archery feat.
 	ArcheryBonus = 2
@@ -138,6 +142,11 @@ func applyFeatEffects(sheet *CharacterSheet, b *Build) error {
 		initiative := sheet.Defenses["initiative"]
 		sheet.Defenses["initiative"] = derived(append(initiative.Derivation, Term{Label: "Alert Initiative Proficiency", Value: pb, SourceID: alertSource})...)
 	}
+	// Boon of Truesight: Truesight with a range of 60 feet, read by the
+	// encounter's sight like True Seeing's (combat/scene_light.go).
+	if have(FeatBoonOfTruesight) {
+		sheet.Senses = append(sheet.Senses, SheetSense{ID: TruesightSense, Label: "Truesight (Boon of Truesight)", Feet: BoonTruesightFeet, Source: prefix + "feats/boon-of-truesight"})
+	}
 	ac, err := featArmorClass(sheet, f, b.Class, have("defense"))
 	if err != nil {
 		return err
@@ -145,7 +154,7 @@ func applyFeatEffects(sheet *CharacterSheet, b *Build) error {
 	sheet.Defenses["armor-class"] = ac
 	for i, c := range sheet.Capabilities {
 		switch strings.TrimPrefix(c.ID, "feat-") {
-		case "alert", "skilled", "magic-initiate", "archery", "defense", "two-weapon-fighting", FeatSavageAttacker, FeatGreatWeaponFighting, FeatGrappler:
+		case "alert", "skilled", "magic-initiate", "archery", "defense", "two-weapon-fighting", FeatSavageAttacker, FeatGreatWeaponFighting, FeatGrappler, FeatBoonOfTruesight:
 			sheet.Capabilities[i].Playable = true
 		}
 	}
