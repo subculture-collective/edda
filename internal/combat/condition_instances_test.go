@@ -187,3 +187,94 @@ func TestGrapplerDragsItsTarget(t *testing.T) {
 		t.Fatalf("tiny drag cost %d", e.MoveCost())
 	}
 }
+
+// Aura of Courage (#872): the Paladin's Frightened instance has no effect while
+// it is not Incapacitated, is kept, and takes effect again when the aura ends.
+func TestAuraOfCourageSuppressesTheFrightenedInstanceWithoutDeletingIt(t *testing.T) {
+	e, p, n := meleeEncounter(t, 30)
+	ten := 10
+	e.Space.DistanceFeet = &ten
+	player(e).Courage = true
+	addInstance(t, player(e), srd521.ConditionInstance{ID: "f", Condition: srd521.ConditionFrightened, Creator: n.String()})
+	if err := e.Spend(p, EncounterApproach); err != nil {
+		t.Fatalf("a Paladin in its aura could not approach: %v", err)
+	}
+	attack, _, err := e.PlayerAttack()
+	if err != nil || len(attack.Disadvantage) != 0 {
+		t.Fatalf("attack %+v %v", attack, err)
+	}
+	if !player(e).Has(srd521.ConditionFrightened) {
+		t.Fatal("the instance was deleted")
+	}
+	// An Incapacitated Paladin's aura is inactive: the instance applies again.
+	player(e).Incapacitated = true
+	if reason := player(e).CanApproach(n.String()); reason == "" {
+		t.Error("an Incapacitated Paladin is still immune")
+	}
+	player(e).Incapacitated = false
+	// Without the feature the same instance applies.
+	player(e).Courage = false
+	if attack, _, _ = e.PlayerAttack(); !slices.Equal(attack.Disadvantage, []string{srd521.AttackerFrightened}) {
+		t.Fatalf("without Aura of Courage %+v", attack)
+	}
+}
+
+// The smite window (#911) opens at a hit on the player's own turn, names the
+// creature hit, and closes with anything but a Bonus Action spell.
+func TestSmiteWindowOpensAtAHitAndClosesWithAnythingElse(t *testing.T) {
+	e, p, n := meleeEncounter(t, 30)
+	if e.SmiteWindowOpen() != nil {
+		t.Fatal("a window before any hit")
+	}
+	e.OpenSmite(p, srd521.StrikeUnarmed)
+	e.OpenSmite(uuid.New(), srd521.StrikeUnarmed)
+	if w := e.SmiteWindowOpen(); w != nil {
+		t.Fatalf("a window on the player or a stranger: %+v", w)
+	}
+	e.OpenSmite(n, srd521.StrikeUnarmed)
+	w := e.SmiteWindowOpen()
+	if w == nil || w.TargetID != n || w.Kind != srd521.StrikeUnarmed {
+		t.Fatalf("window %+v", w)
+	}
+	// A Bonus Action spell keeps it for the smite that follows; the smite closes it.
+	if err := e.Spend(p, srd521.ConsumableUse); err != nil {
+		t.Fatal(err)
+	}
+	if e.SmiteWindowOpen() == nil {
+		t.Fatal("a Bonus Action closed the window before its own smite")
+	}
+	e.CloseSmite()
+	if e.SmiteWindowOpen() != nil {
+		t.Fatal("the smite did not close it")
+	}
+	// Another attack, movement and the turn's end each close it.
+	for _, kind := range []string{EncounterUnarmed, EncounterMove, EncounterEndTurn} {
+		e, p, n := meleeEncounter(t, 30)
+		e.OpenSmite(n, srd521.StrikeMeleeWeapon)
+		if err := e.Spend(p, kind); err != nil {
+			t.Fatalf("%s: %v", kind, err)
+		}
+		if e.SmiteWindowOpen() != nil {
+			t.Errorf("%s left the window open", kind)
+		}
+	}
+	// A window from an earlier turn is stale.
+	e, p, n = meleeEncounter(t, 30)
+	e.OpenSmite(n, srd521.StrikeUnarmed)
+	e.Round++
+	if e.SmiteWindowOpen() != nil {
+		t.Error("a window outlived its turn")
+	}
+	// On the NPC's turn the player has no window, and nothing opens one.
+	e, _, n = meleeEncounter(t, 30)
+	e.OpenSmite(n, srd521.StrikeUnarmed)
+	e.Advance()
+	if e.SmiteWindowOpen() != nil {
+		t.Error("a window on another creature's turn")
+	}
+	player(e).Smite = nil
+	e.OpenSmite(n, srd521.StrikeUnarmed)
+	if player(e).Smite != nil {
+		t.Errorf("opened on the NPC's turn: %+v", player(e).Smite)
+	}
+}

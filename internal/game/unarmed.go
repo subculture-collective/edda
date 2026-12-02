@@ -34,6 +34,16 @@ func (t MartialTarget) statBlock() (*srd521.Monster, error) {
 	return nil, nil
 }
 
+// CreatureType is the target's creature type from its pinned stat block, such
+// as "humanoid" or "beast", or "" when it is unknown.
+func (t MartialTarget) CreatureType() string {
+	block, err := t.statBlock()
+	if err != nil || block == nil {
+		return ""
+	}
+	return srd521.CreatureTypeOf(block.Type)
+}
+
 // PhysicalSaves is the target's trusted Strength and Dexterity saving throw
 // modifiers: from its pinned stat block, or from an exact reserved ruling when
 // it has none. It is server-only.

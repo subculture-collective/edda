@@ -1,10 +1,10 @@
-# Paladin fixture and features (#851, #852, #853, #856, #859, #868, #870, #873, #963, #964)
+# Paladin fixture and features (#851, #852, #853, #854, #855, #856, #859, #868, #870, #872, #873, #874, #875, #910, #911, #963, #964)
 
 Part of #2156. These run on the isolated [class feature
 fixtures](class-features.md): an entitled Paladin of any level from 1 to 20,
 built like the Fighter in [class resources](class-resources.md). No player can
-reach one, and nothing here adds class creation, multiclass entry, spellcasting
-or production eligibility. Source facts are adapted from SRD 5.2.1 PDF pp. 23,
+reach one, and nothing here adds class creation, production multiclass entry,
+spellcasting or other production eligibility. Source facts are adapted from SRD 5.2.1 PDF pp. 23,
 53–56 and 92–99.
 
 ## Entry
@@ -19,13 +19,18 @@ class makes the build unreadable.
 
 | Level | Capability rows |
 |---|---|
-| 1 | Lay On Hands |
+| 1 | Lay On Hands, Spellcasting (slots; casts only with the [cast entitlement](#spellcasting-855)) |
 | 5 | Extra Attack |
 | 6 | Aura of Protection |
+| 10 | Aura of Courage |
 | 11 | Radiant Strikes |
+| 14 | Restoring Touch |
+| 18 | Aura Expansion |
 
-Spellcasting, Weapon Mastery, Fighting Style, Channel Divinity, the subclass and
-every other Paladin feature are not on the fixture.
+The fixture shows the half caster slots (the table of the [Ranger](ranger.md),
+which has the same slots) as spell slot resources. Weapon Mastery, Fighting
+Style, Channel Divinity, the subclass and every other Paladin feature are not on
+the fixture.
 
 ## Hit Points and advancement (#851)
 
@@ -50,8 +55,8 @@ level, are in `internal/rules/srd521/testdata/paladin_spell_list.json` with leve
 school, casting time and the Ritual, Concentration and Material flags.
 `PaladinSpellList` and `PaladinListSpell` read it. A test checks every entry
 against the pinned spell records. Divine Smite is a member; the Cleric's Sacred
-Flame and every cantrip are not. Membership grants no casting: no spell runs from
-the list. Blessed Warrior and Oath of Devotion spells are separate exceptions,
+Flame and every cantrip are not. Membership grants no casting by itself: a spell runs only when the
+[cast entitlement](#spellcasting-855) prepares it. Blessed Warrior and Oath of Devotion spells are separate exceptions,
 and the four-class #503 list is unchanged.
 
 ## Lay On Hands (#859)
@@ -74,7 +79,7 @@ together, and a replayed confirmation returns the saved receipt.
 the action touches is the Paladin itself. `srd521.ResolveLayOnHands` already takes
 any target within touch, with its own Hit Points and conditions, but nothing
 offers another creature, and the action is not available outside an encounter.
-Restoring Touch shares this pool but is not implemented (#874).
+Restoring Touch (#874, below) shares this pool.
 
 ## Extra Attack (#868)
 
@@ -95,8 +100,14 @@ give nothing, and an ability check never takes it.
 creature that is the Paladin or its ally, within 10 feet, of a Paladin of level 6
 or more who is not Incapacitated. An unknown distance reaches no one. A creature
 in two auras must choose exactly one by Paladin ID, never both, and a choice that
-names an aura that does not reach it is refused. The 30-foot radius at level 18
-(#875) is not modelled.
+names an aura that does not reach it is refused. From Paladin level 18 the radius
+is 30 feet (#875).
+
+A level 18 Paladin's Emanation is one 30-foot aura that replaces the 10-foot one
+(`srd521.AuraRadius`): never a second aura and never 10 + 30. Aura of Courage
+and every other feature that reads the aura's membership use the same
+`auraReaches`, so the larger radius and an Incapacitated source reach them too.
+A source at 31 feet, or a level 17 Paladin's source at 11, reaches no one.
 
 **Limit.** The encounter has no ally, so only the Paladin's own saves use the aura
 in play. `ChooseAura` and the recipient choice are rules functions with tests;
@@ -111,13 +122,140 @@ the target's Radiant Resistance applies to it alone. A miss, a ranged weapon, a
 saving-throw effect and a Paladin below level 11 get nothing. Weapon attacks go
 through the shared weapon attack, so Extra Attack gives two such hits a turn.
 
-## Ending Blinded and Deafened (#963, #964)
+## Aura of Courage (#872)
 
-Restoring Touch is a trusted source for Blinded and Deafened; see [source-bound
-conditions](source-bound-conditions.md#ending-conditions-through-a-trusted-effect).
+From Paladin level 10, the Paladin and its allies in its Aura of Protection are
+immune to the Frightened condition while the aura is active
+(`srd521.CourageImmune`, which reads `auraReaches`). An enemy, a creature outside
+the radius, an Incapacitated Paladin's aura, an unknown distance and a Paladin
+below level 10 give no immunity.
+
+A creature that is already Frightened and is in the aura has no effect from it
+(`srd521.SuppressFrightened`), and the instance is **not deleted**: its source,
+creator and expiry stay, so it applies again, from the same source, when the
+creature leaves the aura or the aura goes inactive. In play:
+
+- `ResolveCheck` ignores a Frightened instance on the Paladin's own ability
+  checks while its own aura covers it.
+- The encounter actor carries `courage` from its sheet at the start.
+  `Encounter.combatant` and `CanApproach` read its conditions without the
+  Frightened instances, so a Frightened instance no longer gives the attack
+  Disadvantage or stops the Paladin from approaching.
+- `engine.ApplyConditionInstance` refuses a new Frightened instance on a Paladin
+  with `courage` that is not Incapacitated.
+
+**Limits.** The two-actor encounter has no ally, so only the Paladin's own aura is
+read in play; `CourageImmune` takes any source list. A Paladin outside an
+encounter has no `courage` flag, so a new Frightened instance is not refused
+there, although its checks still ignore it. Edda records no Frightened source
+that the aura could suppress for an NPC.
+
+## Restoring Touch (#874)
+
+From Paladin level 14, a Lay On Hands use may also end one or more instances of
+Blinded, Charmed, Deafened, Frightened, Paralyzed and Stunned (not Restrained,
+Poisoned, Exhaustion or any other condition), at 5 pool points for each. Those
+points heal nothing. The entry names each instance:
+
+```
+heal-3+end:<instance id>+end:<instance id>
+heal-max+poison+end:<instance id>
+end:<instance id>
+```
+
+An entry holds an optional `heal-N` or `heal-max`, then `poison` and any number
+of `end:<id>`, each once. `heal-max` heals what is missing, up to the pool left
+after every removal. The pool, the Hit Points and every ended instance save in one
+receipt (`restoring_ended` has one `ConditionEndReceipt` for each), and a failure
+saves none. Another instance of the same condition, an Incapacitated flag from
+another source and every other condition stay. The server refuses an instance
+the target does not have, one named twice, a condition outside the six, an entry
+the pool cannot pay and any ending before level 14. `ResolveConditionEnd` ends
+exactly one named instance per event for the Restoring Touch source, as it does
+for Lesser Restoration, and Blinded and Deafened keep their own trusted endings
+(#963, #964; see [source-bound
+conditions](source-bound-conditions.md#ending-conditions-through-a-trusted-effect)).
+
+**Limit.** The web panel does not list the Paladin's instances, so its Lay On
+Hands options still name only healing and Poisoned; the entries above are for a
+client that knows the instance IDs. The encounter has no creature but the
+Paladin to touch.
+
+## Multiclass entry (#854)
+
+The isolated [multiclass fixture](character-advancement.md#multiclass-entry-431-509-555-636-822-1219) admits the Paladin as its
+first class or as the class it enters. Entering needs Strength and Charisma 13
+together, plus every current class's own prerequisite; either at 12 fails
+independently. The entry gives a d10 Hit Die (the fixed 6 plus Constitution, or a
+roll), Martial weapons, Light and Medium armor and Shields, and the Paladin's
+level 1 features only: no Heavy armor, no Simple weapons, no saving throws,
+skills or equipment, and no feature from the character level. Its slots add half
+its Paladin level, rounded up, to the multiclass caster level; with no other
+caster the single-class Paladin table applies. It prepares spells from its own
+Paladin level (`PaladinPreparedCount`), never from the combined slots, and Extra
+Attack counts once with any other class's.
+
+## Spellcasting (#855)
+
+A Paladin of the class feature fixture casts through the same [spell
+cohort](spell-cohort.md) preview and confirmation path as the cohort Cleric, the
+Sorcerer and the Wizard. The entitlement is `stats.srd521.casting.spell_cohort`
+with profile `paladin-cast-isolated-v1`, `isolated_entitlement` and the prepared
+`spells`, beside `verbal`, `somatic` and `focus` (the Holy Symbol). No public API
+writes it, and it holds no slots.
+
+| Rule | Paladin |
+|---|---|
+| Ability | Charisma. Spell attack bonus is Proficiency Bonus plus Charisma; save DC is 8 plus both. Charisma 16 at level 2 gives attack +5 and DC 13, never Wisdom. |
+| Slots | The half caster table in the class feature ledger (level 1: 2, level 5: 4 and 2, level 17: 4, 3, 3, 3 and 1). |
+| Prepared | At most `PaladinPreparedCount(level)` distinct spells (2 at level 1, 6 at level 5, 15 at level 20), each on the printed Paladin list ([#856](#spell-list-856)), a cohort spell and of a level the Paladin has slots for. |
+| Focus | A Holy Symbol replaces only a Material component that has no price and isn't consumed. Costly or consumed components (Gentle Repose, Warding Bond, Revivify, Greater Restoration) need the owned item. |
+| Components | Verbal, Somatic with a free hand, and armor training, through the shared adapters. One slotted spell on a turn. |
+| Rituals | A prepared spell with the Ritual tag casts as a Ritual: no slot, 10 minutes longer, no upcast, and no Ritual Adept feature. |
+| No free casts | Spell Mastery and Signature Spells are the Wizard's; the Paladin has none. |
+
+The cohort spells on the Paladin list that it can prepare today are Cure Wounds,
+Detect Evil and Good, Detect Magic, Detect Poison and Disease, Aid, Gentle
+Repose, Lesser Restoration, Locate Object, Magic Weapon, Warding Bond, Revivify,
+Aura of Life, Death Ward, Greater Restoration, Divine Smite and Divine Favor.
+Casting Detect Magic with a class slot, or as a prepared Ritual, is the Paladin
+extension of the Detect Magic study (#906): it behaves as the Cleric's does, and
+no Magic Initiate free use is read or recharged.
+
+## Divine Smite and Divine Favor (#911, #910)
+
+Both are Paladin-only: a Cleric's cohort entitlement does not give them.
+
+**Divine Smite** is a Bonus Action cast with Verbal only, immediately after a
+hit with a melee weapon or an Unarmed Strike. It deals 2d8 Radiant, 1d8 more to a
+Fiend or Undead, and 1d8 more for each slot level above 1 (a level 2 slot is 3d8,
+4d8 against a Fiend). Edda has no map or turn log of its own to prove a hit, so
+the server keeps a **smite window**: the Unarmed Strike's hit on the Paladin's
+own turn opens one on the creature it hit (`Encounter.OpenSmite`). The window
+closes when the Paladin spends anything but a Bonus Action spell, makes another
+attack, ends the turn, or casts the smite. A miss, a reaction attack, a late
+cast, a spent Bonus Action, another turn and an unknown creature type all leave
+the cast unavailable. The target's creature type comes from its pinned stat
+block; an NPC without one fails closed. The damage is its own Radiant part, so
+the target's Resistance applies to it alone, and a Critical Hit does not double
+it.
+
+**Divine Favor** is a Bonus Action cast with no Concentration. It saves
+`stats.srd521_divine_favor` (one minute) and adds 1d4 Radiant to each weapon
+attack that hits (`ApplyDivineFavor`), with no once-per-turn limit. An Unarmed
+Strike and a spell attack get nothing. A new cast replaces the earlier one.
+
+**Limits.** The fixture attacks only with the Unarmed Strike, so Divine Favor has
+no hit in play yet: `DivineFavorApplies` and `ApplyDivineFavor` are rules
+functions with tests, and the attack path that generalises weapon attacks must
+call them and `Encounter.OpenSmite(target, srd521.StrikeMeleeWeapon)` after a
+hit. Only the two-actor encounter casts a smite. Searing Smite and Shining Smite
+(#916, #928) reuse the window but are not implemented.
 
 ## Not covered
 
-Paladin spells and the 54 feature and level applications of #846 stay in their own
-items. The web offers Lay On Hands; the terminal lists the capabilities and says
-it has no encounter command.
+The remaining Paladin spells (Command, Heroism, Protection from Evil and Good,
+Searing Smite, Shining Smite and the Bless extension) and the other feature and
+level applications of #846 stay in their own items. The web offers Lay On Hands
+and the cohort spell panel; the terminal lists the capabilities, casts through
+`/spell` and says it has no encounter command.

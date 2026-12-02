@@ -147,6 +147,11 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			}
 			text += srd521.ResistanceNote(attack.Resistance)
 			encounter.SetHP(target.ID, hp)
+			// A Paladin that casts may smite right after this hit (Divine Smite,
+			// Searing Smite): the window opens at the hit the server saw.
+			if own && srd521.SmiteHit(attack.Outcome) && srd521.HasFeature(sheet, srd521.FeaturePaladinSpellcasting) {
+				encounter.OpenSmite(target.ID, srd521.StrikeUnarmed)
+			}
 			if b := attack.BrutalStrike; b != nil && encounter.Status == "active" {
 				note, err := applyBrutalEffect(encounter, pc.ID, target.ID, choice)
 				if err != nil {

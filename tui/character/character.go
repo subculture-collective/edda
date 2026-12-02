@@ -336,6 +336,12 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 				support = "supported in web client encounters; the TUI has none"
 			case capability.ID == srd521.FeatureAuraOfProtection && srd521.IsPaladinFixture(sheet):
 				support = "supported on your saving throws"
+			case capability.ID == srd521.FeatureAuraOfCourage && srd521.IsPaladinFixture(sheet):
+				support = "supported on your ability checks and in web client encounters; the TUI has no encounter command"
+			case capability.ID == srd521.FeatureRestoringTouch && srd521.IsPaladinFixture(sheet):
+				support = "supported in web client encounters; the TUI has none"
+			case capability.ID == srd521.FeatureAuraExpansion && srd521.IsPaladinFixture(sheet):
+				support = "the 30-foot radius is a rule; only your own aura is read in play"
 			case capability.ID == srd521.FeatureDisciplinedSurvivor && srd521.IsMonkFixture(sheet):
 				support = "supported on a declared save in the web client only"
 			case (capability.ID == srd521.FeatureDeflectAttacks || capability.ID == srd521.FeatureExtraAttack) && srd521.IsMonkFixture(sheet):

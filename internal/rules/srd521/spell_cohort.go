@@ -157,6 +157,8 @@ var cohortSpells = []CohortSpell{
 	{ID: AuraOfLifeSpell, Label: "Aura of Life", Level: 4, Casting: CastingAction, Concentration: 600, RangeFeet: AuraOfLifeRadiusFeet},
 	{ID: DeathWardSpell, Label: "Death Ward", Level: 4, Casting: CastingAction, RangeFeet: 5, Somatic: true},
 	{ID: MassCureWoundsSpell, Label: "Mass Cure Wounds", Level: 5, Casting: CastingAction, RangeFeet: 60, Somatic: true, MaxTargets: 6},
+	{ID: DivineSmiteSpell, Label: "Divine Smite", Level: 1, Casting: CastingBonusAction, RangeFeet: 0},
+	{ID: DivineFavorSpell, Label: "Divine Favor", Level: 1, Casting: CastingBonusAction, RangeFeet: 0, Somatic: true},
 	{ID: GreaterRestoration, Label: "Greater Restoration", Level: 5, Casting: CastingAction, RangeFeet: 5, Somatic: true, MaterialText: "diamond dust worth 100+ GP, consumed", Costly: true},
 }
 
@@ -305,14 +307,14 @@ func (f *SpellCohortFixture) slotsLeft() int {
 }
 
 // IsSpellCohortFixture reports a sheet that casts through the cohort path:
-// the cohort Cleric, or a class feature Sorcerer or Wizard with the cast
-// entitlement (arcane_casting.go).
+// the cohort Cleric, or a class feature Sorcerer, Wizard or Paladin with the
+// cast entitlement (arcane_casting.go, paladin_casting.go).
 func IsSpellCohortFixture(sheet *CharacterSheet) bool {
 	if sheet == nil {
 		return false
 	}
 	if IsClassFeatureFixture(sheet) && sheet.Spellcasting != nil {
-		return strings.HasPrefix(sheet.Scope, "sorcerer-") || strings.HasPrefix(sheet.Scope, "wizard-")
+		return strings.HasPrefix(sheet.Scope, "sorcerer-") || strings.HasPrefix(sheet.Scope, "wizard-") || strings.HasPrefix(sheet.Scope, "paladin-")
 	}
 	return CohortClass(sheet) != ""
 }
@@ -633,7 +635,7 @@ type CohortResult struct {
 // longer casting takes the caster's concentration.
 func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, actionID string, now int) (*CohortCastReceipt, error) {
 	spell, choice, ok := ParseCohortEntry(entry)
-	if !ok || b == nil || b.Casting == nil || b.Casting.SpellCohort == nil || (!isCohortBuild(b) && !isArcaneCaster(b)) || !IsSpellCohortFixture(sheet) || sheet.HP.Value <= 0 || actionID == "" || now < 0 {
+	if !ok || b == nil || b.Casting == nil || b.Casting.SpellCohort == nil || (!isCohortBuild(b) && !isClassCaster(b)) || !IsSpellCohortFixture(sheet) || sheet.HP.Value <= 0 || actionID == "" || now < 0 {
 		return nil, fmt.Errorf("spell cohort cast unavailable")
 	}
 	c, f := b.Casting, b.Casting.SpellCohort
@@ -718,7 +720,7 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 		r.SlotLevel = slot
 	case choice == CohortMastery:
 		r.SlotLevel = slot
-	case isArcaneCaster(b):
+	case isClassCaster(b):
 		spendFeatureSlot(b.Features, slot)
 		r.SlotLevel, spent = slot, 1
 	default:

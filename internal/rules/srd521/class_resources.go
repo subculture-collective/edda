@@ -123,7 +123,7 @@ type classResource struct {
 }
 
 // classSlotClasses are the fixture classes with the full caster slot table.
-var classSlotClasses = []string{"bard", "cleric", "wizard", "sorcerer", "ranger"}
+var classSlotClasses = []string{"bard", "cleric", "wizard", "sorcerer", "ranger", "paladin"}
 
 // classResources lists the use counters and spell slots the fixture's class
 // has at level. The spent counters point into f. A class without the table
@@ -184,13 +184,13 @@ func classResources(class string, level, charisma int, f *FeatureFixture) []clas
 		}
 	}
 	if slices.Contains(classSlotClasses, class) {
-		source := map[string]string{"bard": bardSpellcastingSource, "cleric": clericSpellcastingSrc, "wizard": wizardSpellcastingSource, "sorcerer": sorcererSpellcastingSource, "ranger": rangerSpellcastingSource}[class]
+		source := map[string]string{"bard": bardSpellcastingSource, "cleric": clericSpellcastingSrc, "wizard": wizardSpellcastingSource, "sorcerer": sorcererSpellcastingSource, "ranger": rangerSpellcastingSource, "paladin": paladinSpellcastingSrc}[class]
 		// Pad first: the pointers below must not move.
 		for len(f.SlotsSpent) < 9 {
 			f.SlotsSpent = append(f.SlotsSpent, 0)
 		}
 		slots := FullCasterSlots(level)
-		if class == "ranger" {
+		if class == "ranger" || class == "paladin" {
 			slots = RangerSlots(level)
 		}
 		for i, maximum := range slots {

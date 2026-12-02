@@ -197,11 +197,21 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 		receipt.SourceIDs = append(receipt.SourceIDs, rageSource)
 	}
 	if check.Kind == AbilityCheck && check.Conditions != nil {
-		autoFail, disadvantage, sources, err := ConditionCheck(Combatant{ID: check.Roller, Conditions: *check.Conditions}, check.Senses, check.Sees)
+		held := *check.Conditions
+		courage := SelfCourage(sheet, check.Conditions)
+		if courage {
+			// Aura of Courage: a Frightened instance has no effect while the
+			// Paladin is in its own aura; it is not deleted.
+			held = SuppressFrightened(held)
+		}
+		autoFail, disadvantage, sources, err := ConditionCheck(Combatant{ID: check.Roller, Conditions: held}, check.Senses, check.Sees)
 		if err != nil {
 			return nil, err
 		}
 		receipt.SourceIDs = append(receipt.SourceIDs, sources...)
+		if courage && check.Conditions.Has(ConditionFrightened) {
+			receipt.SourceIDs = append(receipt.SourceIDs, auraOfCourageSource)
+		}
 		if autoFail != "" {
 			receipt.AutomaticFailure = autoFail
 			if difficulty.PlayerKnown {

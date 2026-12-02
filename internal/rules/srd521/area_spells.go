@@ -351,7 +351,7 @@ func ResolveSlotSpellAttack(sheet *CharacterSheet, spell CohortSpell, level, slo
 	if !ok || !IsSpellCohortFixture(sheet) || sheet.Spellcasting == nil || armorClass < 1 || dice == nil || (spell.Level == 0) != (slot == 0) || (slot != 0 && (slot < spell.Level || slot > 9)) {
 		return nil, fmt.Errorf("unsupported spell attack")
 	}
-	modifier := derived(term("Wisdom", sheet.Spellcasting.Modifier.Value, "character/ability-modifiers"), term("Spell attack proficiency", sheet.Proficiency.Value, CohortClass(sheet)+"/spellcasting"))
+	modifier := derived(term(strings.ToUpper(sheet.Spellcasting.Ability[:1])+sheet.Spellcasting.Ability[1:], sheet.Spellcasting.Modifier.Value, "character/ability-modifiers"), term("Spell attack proficiency", sheet.Proficiency.Value, CohortClass(sheet)+"/spellcasting"))
 	attack, err := resolveAttackRoll(sheet.RulesVersion, spell.Label, modifier, 0, 0, cantrip.Type, armorClass, facts, dice)
 	if err != nil {
 		return nil, err
