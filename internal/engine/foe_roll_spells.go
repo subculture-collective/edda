@@ -183,6 +183,9 @@ func confirmHellishRebuke(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 	if err != nil {
 		return nil, "", 0, ErrActionRefresh
 	}
+	if err := srd521.RecallSpellSlot(&envelope.Build, sheet, r, dice); err != nil {
+		return nil, "", 0, err
+	}
 	if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, pc.HP); err != nil {
 		return nil, "", 0, err
 	}

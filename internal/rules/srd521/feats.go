@@ -109,7 +109,7 @@ var feats = []feat{
 	{id: "boon-of-dimensional-travel", name: "Boon of Dimensional Travel", category: FeatEpicBoon, minLevel: 19, increase: 1, cap: 30, abilities: everyAbility, effect: "Blink Steps teleport you up to 30 feet right after an Attack or Magic action."},
 	{id: "boon-of-fate", name: "Boon of Fate", category: FeatEpicBoon, minLevel: 19, increase: 1, cap: 30, abilities: everyAbility},
 	{id: "boon-of-irresistible-offense", name: "Boon of Irresistible Offense", category: FeatEpicBoon, minLevel: 19, increase: 1, cap: 30, abilities: []string{"strength", "dexterity"}},
-	{id: "boon-of-spell-recall", name: "Boon of Spell Recall", category: FeatEpicBoon, minLevel: 19, spellcasting: true, increase: 1, cap: 30, abilities: []string{"intelligence", "wisdom", "charisma"}},
+	{id: "boon-of-spell-recall", name: "Boon of Spell Recall", category: FeatEpicBoon, minLevel: 19, spellcasting: true, increase: 1, cap: 30, abilities: []string{"intelligence", "wisdom", "charisma"}, effect: "Each cast with a level 1 to 4 spell slot rolls a d4; the slot is not expended if it shows the slot's level."},
 	{id: "boon-of-the-night-spirit", name: "Boon of the Night Spirit", category: FeatEpicBoon, minLevel: 19, increase: 1, cap: 30, abilities: everyAbility, effect: "In Dim Light or Darkness you can merge with the shadows with a Bonus Action and resist all damage but Psychic and Radiant."},
 	{id: "boon-of-truesight", name: "Boon of Truesight", category: FeatEpicBoon, minLevel: 19, increase: 1, cap: 30, abilities: everyAbility},
 }

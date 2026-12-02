@@ -1400,6 +1400,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		slotMissing = fmt.Sprintf("No level %d spell slot remains.", intent.SlotLevel)
 	default:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: fmt.Sprintf("spell-slot-%d", intent.SlotLevel), Amount: 1})
+		if srd521.SpellRecallApplies(sheet, intent.SlotLevel) {
+			preview.Options = append(preview.Options, fmt.Sprintf("Boon of Spell Recall: confirming rolls a d4; if it shows %d, the slot is not expended.", intent.SlotLevel))
+		}
 	}
 	// Preparation, a Ritual from the spellbook and the free castings.
 	if reason := srd521.CohortAccessReasonAt(&envelope.Build, srd521.CasterClassLevel(sheet), spell, choice, intent.SlotLevel); slotMissing == "" && reason != "" {

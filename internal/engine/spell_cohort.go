@@ -42,6 +42,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	if err != nil || len(targets) == 0 {
 		return nil, ErrActionRefresh
 	}
+	// The Boon of Spell Recall's die comes before any die of the spell.
+	if err := srd521.RecallSpellSlot(&envelope.Build, sheet, r, dice); err != nil {
+		return nil, err
+	}
 	casting := envelope.Build.Casting
 	fixture := casting.SpellCohort
 	first := targets[0]

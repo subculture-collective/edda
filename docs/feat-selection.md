@@ -1,4 +1,4 @@
-# Feat selection and effects (#384, #389, #385, #386, #388, #390, #391, #392, #394, #395, #396, #398, #400, #401)
+# Feat selection and effects (#384, #389, #385, #386, #388, #390, #391, #392, #394, #395, #396, #398, #399, #400, #401)
 
 An isolated, explicitly entitled test character selects SRD 5.2.1 feats for
 the grants its own class levels, background and species give (PDF pp. 83,
@@ -126,10 +126,11 @@ can't stack it.
 | Savage Attacker | Once per turn, on a weapon hit on the player's own turn, the weapon's damage dice are rolled twice and the player chooses either roll. See [Savage Attacker and Great Weapon Fighting](savage-attacker.md). |
 | Great Weapon Fighting | On a Melee weapon with the Two-Handed property, each 1 or 2 on a damage die counts as a 3. See the same page. |
 | Grappler | See [Grappler](#grappler-390). |
-| Boon of Combat Prowess | Peerless Aim turns a miss into a hit; see [Epic Boons](#epic-boons-395-396-398-400). |
+| Boon of Combat Prowess | Peerless Aim turns a miss into a hit; see [Epic Boons](#epic-boons-395-396-398-399-400). |
 | Boon of Dimensional Travel | Blink Steps teleport right after an Attack or Magic action. |
 | Boon of Irresistible Offense | Overcome Defenses and Overwhelming Strike. |
 | Boon of the Night Spirit | Merge with Shadows and Shadowy Form. |
+| Boon of Spell Recall | Free Casting: each cast with a level 1 to 4 slot rolls a d4; see [Epic Boons](#epic-boons-395-396-398-399-400). |
 | Boon of Truesight | Truesight out to 60 feet, listed as a sheet sense. The encounter reads it with a trusted scene light ruling, as it reads True Seeing: a foe in Darkness 60 feet away is seen, one 61 feet away is not. |
 
 The fixture can now start an encounter and attack with a weapon, so these
@@ -175,9 +176,8 @@ The web lists Punch and Grab with the other Unarmed Strike choices.
 These benefits are recorded on the sheet and nothing more:
 
 - Magic Initiate's casting, when the fixture has no cast entitlement.
-- Boon of Fate's Improve Fate (#397) and Boon of Spell Recall (#399): no
-  playable effect. Fate needs a window on every D20 Test within 60 feet, and
-  Spell Recall waits for the spell mechanics of #277.
+- Boon of Fate's Improve Fate (#397): no playable effect. It needs a window on
+  every D20 Test within 60 feet.
 
 ## Magic Initiate casting (#386)
 
@@ -218,7 +218,7 @@ cohort can't cast yet is listed but not playable.
   while a change is open; the terminal's `/choose` takes it, and the web has no
   form for it yet.
 
-## Epic Boons (#395, #396, #398, #400)
+## Epic Boons (#395, #396, #398, #399, #400)
 
 Each Epic Boon takes its +1 ability increase as above and, in the isolated
 fixture at level 19, adds one effect to the shared systems. Every effect is
@@ -254,6 +254,21 @@ except the encounter state named below.
   doesn't count); it is a separate damage part, resisted or ignored as the
   attack is, and a Critical Hit doesn't double it. Unarmed Strikes and spell
   attack rolls don't offer it.
+- **Boon of Spell Recall: Free Casting (#399).** Intelligence, Wisdom or
+  Charisma +1, and the class's Spellcasting feature (the Sorcerer's, the
+  Wizard's and the other Spellcasting classes'; Magic Initiate and Pact Magic
+  don't supply it). In a fixture that also holds the [Magic Initiate cast
+  entitlement](#magic-initiate-casting-386), each cast that expends a spell
+  slot of level 1 to 4 rolls a d4 when it is confirmed, right after the slot is
+  spent and before any die of the spell. If the d4 shows the slot's level, the
+  slot is given back and the receipt says so; otherwise it stays spent. The
+  preview rolls nothing and says what confirming does. A cantrip, a Ritual, the
+  free casting of a Magic Initiate spell and a slot of level 5 or higher roll
+  nothing. The die, the slot level and whether the slot was kept are saved in
+  the cast receipt (`spell_recall`), so a retry, reload or reconnect shows the
+  same die and never rolls again, and the slot, die and receipt commit or roll
+  back together. It applies to every cohort cast the fixture makes, Shield and
+  Hellish Rebuke included.
 - **Boon of the Night Spirit (#400).** Both effects read a trusted ruling of the
   light at the character's own space (`srd521_scene_light`, raised by a Light the
   character carries). A space the ruling doesn't name has unknown light and gets
@@ -291,5 +306,8 @@ every write, replay, conflicting and stale requests, two racing confirmations
 and reload; the same fixtures take composed Skilled and Magic Initiate entries
 (preview writes nothing, rollback at every write, replay, conflict, a refused
 repeat, and the terminal's preview), start an encounter with Alert's Initiative
-and attack with Archery. Browser tests at desktop and phone width cover the menu, preview,
+and attack with Archery. Boon of Spell Recall has rules tests for every slot
+level and die face, the cases that roll nothing and the Spellcasting
+prerequisite, and PostgreSQL tests for the saved die, replay, rollback at every
+write and two racing confirmations. Browser tests at desktop and phone width cover the menu, preview,
 a lost confirmation and reload; terminal tests cover the sheet and commands.

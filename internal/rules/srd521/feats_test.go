@@ -408,3 +408,66 @@ func TestDruidFeatOffersFollowItsClassLevels(t *testing.T) {
 		t.Fatalf("scores: wisdom %d constitution %d", sheet.Abilities["wisdom"].Score, sheet.Abilities["constitution"].Score)
 	}
 }
+
+// #1193, #1198: a Sorcerer's Ability Score Improvement grants are its class
+// levels 4, 8, 12 and 16, each taken on its own, and level 19 gives an Epic
+// Boon or another qualified feat. The Sorcerer has Spellcasting, so Boon of
+// Spell Recall is offered; Boon of Dimensional Travel is not chosen for it.
+func TestSorcererFeatOffersFollowItsClassLevels(t *testing.T) {
+	ids := func(level int) []string {
+		var out []string
+		for _, g := range featGrants("sorcerer", level, &FeatSelectionFixture{}) {
+			out = append(out, g.ID)
+		}
+		return out
+	}
+	for level, want := range map[int][]string{
+		3:  nil,
+		4:  {"level-4"},
+		5:  {"level-4"},
+		8:  {"level-4", "level-8"},
+		14: {"level-4", "level-8", "level-12"},
+		18: {"level-4", "level-8", "level-12", "level-16"},
+		19: {"level-4", "level-8", "level-12", "level-16", "level-19"},
+		20: {"level-4", "level-8", "level-12", "level-16", "level-19"},
+	} {
+		if got := ids(level); !slices.Equal(got, want) {
+			t.Errorf("level %d: %v, want %v", level, got, want)
+		}
+	}
+	b := featBuild(t, "sorcerer", func(b *Build) { b.FeatSelection.Background, b.FeatSelection.Species = "", "" })
+	// Nothing is chosen for the character, and no grant is open before its level.
+	if sheet := mustFeatSheet(t, b, 19); len(sheet.FeatGrants) != 5 || len(sheet.FeatGrants[0].Feat) != 0 {
+		t.Fatalf("grants: %+v", sheet.FeatGrants)
+	}
+	refuseFeat(t, b, 5, "level-8/ability-score-improvement/charisma+2", "")
+	// Each grant is its own: the same feat repeats, +2 to one score.
+	for _, level := range []int{4, 8, 12, 16} {
+		selectFeat(t, b, 19, fmt.Sprintf("level-%d/ability-score-improvement/charisma+2", level))
+		refuseFeat(t, b, 19, fmt.Sprintf("level-%d/ability-score-improvement/charisma+2", level), "")
+	}
+	// Charisma 8 + 4 x 2 = 16. The open Epic Boon grant lists the Sorcerer's
+	// qualified boons, Spell Recall and Dimensional Travel alike, and nothing
+	// chooses one.
+	sheet := mustFeatSheet(t, b, 19)
+	offered := strings.Join(entries(sheet), " ")
+	if sheet.Abilities["charisma"].Score != 16 || !strings.Contains(offered, "level-19/boon-of-spell-recall/charisma+1") || !strings.Contains(offered, "level-19/boon-of-dimensional-travel/charisma+1") || strings.Contains(offered, "boon-of-irresistible-offense/charisma") {
+		t.Fatalf("charisma %d, entries %v", sheet.Abilities["charisma"].Score, entries(sheet))
+	}
+	// At level 18 the boon is refused; at 19 an unqualified boon is too
+	// (Irresistible Offense raises Strength or Dexterity only), and nothing is
+	// chosen automatically.
+	refuseFeat(t, b, 18, "level-19/boon-of-spell-recall/charisma+1", "")
+	refuseFeat(t, b, 19, "level-19/boon-of-irresistible-offense/charisma+1", "")
+	// Another qualified feat is as good as a boon.
+	alternative := featBuild(t, "sorcerer", func(c *Build) {
+		c.FeatSelection.Background, c.FeatSelection.Species = "", ""
+		c.FeatSelection.Feats = slices.Clone(b.FeatSelection.Feats)
+	})
+	selectFeat(t, alternative, 19, "level-19/alert")
+	selectFeat(t, b, 19, "level-19/boon-of-spell-recall/charisma+1")
+	sheet = mustFeatSheet(t, b, 19)
+	if sheet.Abilities["charisma"].Score != 17 || !slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == "feat-boon-of-spell-recall" && c.Playable }) {
+		t.Fatalf("sheet: charisma %d", sheet.Abilities["charisma"].Score)
+	}
+}

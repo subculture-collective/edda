@@ -947,7 +947,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		resume = &npcResume{index: next}
 		receipt, tool, label, narrative = rebuke, "srd_encounter", "Hellish Rebuke", text
 	} else if request.Intent.Kind == combat.EncounterShield {
-		shield, text, next, err := confirmShield(ctx, tx, campaignID, pc, sheet, encounter, request, prepared.Clock)
+		shield, text, next, err := confirmShield(ctx, tx, campaignID, pc, sheet, encounter, request, prepared.Clock, dice)
 		if err != nil {
 			return nil, err
 		}
