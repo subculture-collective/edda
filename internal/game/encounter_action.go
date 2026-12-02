@@ -644,6 +644,19 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			p.Targets = append(p.Targets, option)
 		}
 		result.Targets = legal
+		// Hunter's Lore: the defenses of a creature your own Hunter's Mark is on,
+		// from its trusted stat block, for the targets you can attack.
+		if intent.Kind == srd521.MartialAttack || intent.Kind == combat.EncounterUnarmed {
+			if sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil {
+				for _, t := range legal {
+					block, _ := t.statBlock()
+					if lore := srd521.HuntersLoreFor(sheet, t.ID.String(), result.Clock, block); lore != nil {
+						p.Options = append(p.Options, lore.Text(t.Name))
+						p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:character/feature/ranger/hunter/hunters-lore")
+					}
+				}
+			}
+		}
 		if item, options, ok := srd521.ParseWeaponEntry(intent.EntryID); ok && intent.Kind == srd521.MartialAttack && (options.Light || options.Nick) {
 			switch {
 			case !active:
@@ -659,6 +672,19 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				return unavailable("Cleave needs an encounter with a second foe.")
 			case err != nil || !slices.ContainsFunc(legal, func(t MartialTarget) bool { return t.ID == second }):
 				return unavailable("The Cleave target must be another foe within your reach.")
+			}
+		}
+		if _, options, ok := srd521.ParseWeaponEntry(intent.EntryID); ok && intent.Kind == srd521.MartialAttack && options.Horde != "" {
+			second, err := uuid.Parse(options.Horde)
+			switch {
+			case !active || !encounter.Multi():
+				return unavailable("Horde Breaker needs an encounter with a second foe.")
+			case err != nil || !slices.ContainsFunc(legal, func(t MartialTarget) bool { return t.ID == second }):
+				return unavailable("The Horde Breaker target must be another foe within the weapon's range.")
+			case encounter.Budget.HordeBreakerUsed:
+				return unavailable("Horde Breaker was already used this turn.")
+			case encounter.AttackedThisTurn(second):
+				return unavailable("You already attacked that creature this turn.")
 			}
 		}
 		if len(legal) == 0 {

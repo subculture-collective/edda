@@ -169,7 +169,13 @@ func huntersMarkDamage(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, she
 	var err error
 	switch {
 	case ok:
-		extra, err = srd521.RollHuntersMark(outcome, dice)
+		// A Ranger with Foe Slayer rolls a d10 for its own Hunter's Mark; a Hex
+		// stays a d6.
+		die := srd521.HuntersMarkDie
+		if rider.Label == "Hunter's Mark" {
+			die = srd521.HuntersMarkDieOf(sheet)
+		}
+		extra, err = srd521.RollHuntersMarkDie(outcome, die, dice)
 	case activeEncounter(encounter) && encounter.Cursed(target) == srd521.BestowCurseNecrotic:
 		// Bestow Curse's necrotic curse: the caster's concentration is on the
 		// curse, so no Hex or Hunter's Mark competes with it.

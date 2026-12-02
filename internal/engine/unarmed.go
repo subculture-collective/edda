@@ -69,6 +69,10 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			if facts.AttackerBless, err = game.BlessCastID(ctx, tx, campaignID, pc.ID, prepared.Clock); err != nil {
 				return nil, "", err
 			}
+			preciseHunter(&facts, &conditionSources, sheet, target.ID, prepared.Clock)
+			if encounter.Active().ID == pc.ID {
+				encounter.NoteAttacked(target.ID)
+			}
 			if choice.Brutal != "" {
 				// Brutal Strike forgoes every Advantage on a roll without
 				// Disadvantage.

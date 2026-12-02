@@ -391,6 +391,12 @@ func HuntersMarkMarks(c *Concentration, target string, now int) bool {
 // attack as well as a weapon attack, and it is not limited to once per turn.
 // A miss adds nothing.
 func RollHuntersMark(outcome string, dice Dice) (*ExtraDamage, error) {
+	return RollHuntersMarkDie(outcome, HuntersMarkDie, dice)
+}
+
+// RollHuntersMarkDie is RollHuntersMark with the die of the caster's own mark:
+// a d10 for a Ranger with Foe Slayer (HuntersMarkDieOf), never an extra die.
+func RollHuntersMarkDie(outcome string, die int, dice Dice) (*ExtraDamage, error) {
 	count := 0
 	switch outcome {
 	case "hit":
@@ -400,7 +406,7 @@ func RollHuntersMark(outcome string, dice Dice) (*ExtraDamage, error) {
 	default:
 		return nil, nil
 	}
-	rolls, total, err := RollCohortDice(count, HuntersMarkDie, dice)
+	rolls, total, err := RollCohortDice(count, die, dice)
 	if err != nil {
 		return nil, err
 	}
@@ -409,11 +415,11 @@ func RollHuntersMark(outcome string, dice Dice) (*ExtraDamage, error) {
 
 // RollHuntersMarkOn rolls Hunter's Mark's extra damage when the caster's live
 // Concentration marks target; it returns nil when it does not, or on a miss.
-func RollHuntersMarkOn(c *Concentration, target string, now int, outcome string, dice Dice) (*ExtraDamage, error) {
+func RollHuntersMarkOn(c *Concentration, target string, now int, outcome string, die int, dice Dice) (*ExtraDamage, error) {
 	if !HuntersMarkMarks(c, target, now) {
 		return nil, nil
 	}
-	return RollHuntersMark(outcome, dice)
+	return RollHuntersMarkDie(outcome, die, dice)
 }
 
 // AnimalFriendshipTargets is how many Beasts Animal Friendship can target with

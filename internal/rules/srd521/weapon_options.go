@@ -20,6 +20,7 @@ import (
 //	peerless                        Boon of Combat Prowess: a miss becomes a hit
 //	lifedrinker, lifedrinker-heal   Lifedrinker's extra damage, and a Hit Die to heal
 //	cleave-<creature ID>        Cleave's second creature, if the attack hits
+//	horde-<creature ID>         Horde Breaker's second attack against another creature
 //	light                       the Light property's extra attack, a Bonus Action
 //	nick                        the same extra attack as part of the Attack action (Nick)
 //	two-hands                   a Versatile weapon gripped in both hands: its two-handed die
@@ -47,6 +48,9 @@ type WeaponOptions struct {
 	Peerless bool
 	// Cleave is the ID of the second creature a Cleave hit attacks, or "".
 	Cleave string
+	// Horde is the ID of the creature Horde Breaker's second attack with the same
+	// weapon is made against, or "".
+	Horde string
 	// Light and Nick mark the Light property's extra attack, made with the
 	// Bonus Action or, with Nick, as part of the Attack action.
 	Light, Nick bool
@@ -99,6 +103,10 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 				return "", o, false
 			}
 			o.Cunning = append(o.Cunning, effect)
+		case "horde-" + strings.TrimPrefix(part, "horde-"):
+			if o.Horde = strings.TrimPrefix(part, "horde-"); o.Horde == "" {
+				return "", o, false
+			}
 		case "cleave-" + strings.TrimPrefix(part, "cleave-"):
 			if o.Cleave = strings.TrimPrefix(part, "cleave-"); o.Cleave == "" {
 				return "", o, false

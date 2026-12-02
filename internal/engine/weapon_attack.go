@@ -75,6 +75,7 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	}
 	facts.MagicWeapon = prepared.MagicWeapon
 	facts.PactWeapon = prepared.PactWeapon
+	preciseHunter(&facts, &factSources, sheet, target.ID, prepared.Clock)
 	// A live Shillelagh: its die in place of the weapon's, Force damage if
 	// chosen, and the spellcasting ability in place of Strength.
 	if prepared.Shillelagh {
@@ -132,6 +133,9 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 			window = &combat.RollWindow{Action: combat.RollWeaponAttack, Options: choices, TargetID: target.ID, Entry: request.Intent.EntryID, Kind: request.Intent.Kind, Weapon: prepared.Weapon, Shillelagh: prepared.Shillelagh, PoisonersKit: prepared.PoisonersKit, MagicWeapon: facts.MagicWeapon, PactWeapon: facts.PactWeapon, SpellAbility: facts.SpellAbility, CriticalOnHit: facts.CriticalOnHit, Attack: attack}
 		}
 	}
+	if own {
+		encounter.NoteAttacked(target.ID)
+	}
 	if active {
 		// The roll spends an open Studied Attacks window on this creature; a
 		// miss opens a new one, once a waiting miss stands.
@@ -149,9 +153,27 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		}
 	}
 	if window != nil && encounter.OpenRoll(*window) {
-		return attack, fmt.Sprintf("%s attack against %s: miss (total %d). Choose a feature that acts on the miss, or accept it; nothing that follows the miss has happened yet.", weapon.Name, target.Name, attack.Total), nil
+		return attack, fmt.Sprintf("%s attack against %s: miss (total %d). Choose a feature that acts on the miss, or accept it; nothing that follows the miss has happened yet.", weapon.Name, target.Name, attack.Total) + hordeWaits(options), nil
 	}
-	return holdOrFinishHit(ctx, tx, campaignID, pc, prepared, sheet, encounter, request, target, weapon, options, request.Intent.EntryID, request.Intent.Kind, attack, dice)
+	finished, text, err := holdOrFinishHit(ctx, tx, campaignID, pc, prepared, sheet, encounter, request, target, weapon, options, request.Intent.EntryID, request.Intent.Kind, attack, dice)
+	if err != nil || options.Horde == "" {
+		return finished, text, err
+	}
+	// Horde Breaker follows a finished attack; a Savage Attacker choice holds it.
+	if active := encounter.Active(); active.Savage != nil || active.Roll != nil {
+		return finished, text + hordeWaits(options), nil
+	}
+	note, err := applyHordeBreaker(ctx, tx, campaignID, pc, prepared, sheet, encounter, request, target, options.Horde, finished, dice)
+	return finished, text + note, err
+}
+
+// hordeWaits is the note on an attack that waits for a choice before Horde
+// Breaker's second attack: the second attack is not made.
+func hordeWaits(options srd521.WeaponOptions) string {
+	if options.Horde == "" {
+		return ""
+	}
+	return " Horde Breaker's second attack is not made while the attack waits for a choice."
 }
 
 // holdOrFinishHit carries a rolled weapon attack on: Great Weapon Fighting
@@ -263,12 +285,16 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			divineNote += " " + err.Error()
 		}
 	}
+	// Colossus Slayer reads the creature's Hit Points before this hit lands.
+	if err := applyColossusSlayer(sheet, encounter, target, attack, dice); err != nil {
+		return nil, "", err
+	}
 	hp, taken, resisted, err := damageCreature(withCriticalHit(ctx, attack.Outcome == "critical-hit"), tx, campaignID, target.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, encounter)
 	if err != nil {
 		return nil, "", err
 	}
 	attack.Damage, attack.Resistance = taken, resisted
-	for _, part := range []*srd521.ExtraDamage{attack.RadiantStrikes, attack.DivineStrike, attack.PrimalStrike, attack.Lifedrinker, attack.Overwhelming} {
+	for _, part := range []*srd521.ExtraDamage{attack.RadiantStrikes, attack.ColossusSlayer, attack.DivineStrike, attack.PrimalStrike, attack.Lifedrinker, attack.Overwhelming} {
 		if part != nil && hp > 0 {
 			if hp, part.Taken, part.Resistance, err = damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: part.DamageType, Amount: part.Damage}, encounter); err != nil {
 				return nil, "", err
@@ -322,6 +348,9 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	}
 	if rs := attack.RadiantStrikes; rs != nil {
 		text += fmt.Sprintf(" Radiant Strikes adds %d (%s) Radiant damage; it takes %d.", rs.Damage, joinFaces(rs.Dice), rs.Taken)
+	}
+	if cs := attack.ColossusSlayer; cs != nil {
+		text += fmt.Sprintf(" Colossus Slayer adds %d (%s) %s damage; it takes %d.", cs.Damage, joinFaces(cs.Dice), cs.DamageType, cs.Taken)
 	}
 	if ds := attack.DivineStrike; ds != nil {
 		text += fmt.Sprintf(" Divine Strike adds %d (%s) %s damage; it takes %d.", ds.Damage, joinFaces(ds.Dice), map[string]string{"radiant": "Radiant", "necrotic": "Necrotic"}[ds.DamageType], ds.Taken)
@@ -427,7 +456,7 @@ func applyMastery(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 			m.Effect = "Push: the declared path is blocked, so the creature does not move."
 		}
 	case mastery == srd521.MasterySlow, mastery == srd521.MasteryVex:
-		if attack.Damage+partTaken(attack.RadiantStrikes)+partTaken(attack.DivineStrike)+partTaken(attack.PrimalStrike) <= 0 {
+		if attack.Damage+partTaken(attack.RadiantStrikes)+partTaken(attack.ColossusSlayer)+partTaken(attack.DivineStrike)+partTaken(attack.PrimalStrike) <= 0 {
 			m.Effect = name + " needs the hit to deal damage."
 			break
 		}
