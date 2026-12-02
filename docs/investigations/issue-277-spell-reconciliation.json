@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "supported": 137,
-   "unavailable": 165,
-   "partial": 37
+   "supported": 135,
+   "unavailable": 164,
+   "partial": 40
   },
   "mechanic_keys": {
-   "unavailable": 644,
-   "supported": 330,
-   "partial": 146
+   "unavailable": 642,
+   "supported": 324,
+   "partial": 154
   }
  },
  "deduplication": {
@@ -55,6 +55,7 @@
    919,
    920,
    921,
+   926,
    932,
    934,
    935,
@@ -64,6 +65,7 @@
    939,
    940,
    941,
+   944,
    945,
    946,
    949,
@@ -3398,16 +3400,28 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/paladin_spells_wave3.go:DispelEvilAndGoodSpell"
+     "internal/rules/srd521/paladin_spells_wave3.go:DispelEvilAndGoodSpell",
+     "internal/rules/srd521/paladin_spells_wave4.go:DispelBreakInstances"
     ],
     "tests": [
-     "internal/rules/srd521/paladin_spells_wave3_test.go:TestEvilWardTypes"
+     "internal/rules/srd521/paladin_spells_wave3_test.go:TestEvilWardTypes",
+     "internal/rules/srd521/paladin_spells_wave4_test.go:TestDispelBreakInstancesFollowTheCreatorsType"
     ],
     "integration": [
-     "internal/handlers/paladin_wave3_integration_test.go:TestIntegrationEvilWards"
+     "internal/handlers/paladin_wave3_integration_test.go:TestIntegrationEvilWards",
+     "internal/handlers/paladin_wave4_integration_test.go:TestIntegrationDispelEvilAndGoodBreakEnchantment"
     ]
    },
-   "status": "supported",
+   "status": "partial",
+   "gaps": [
+    "Not played: Dismissal (#944), possession (Edda has no possession state), and Break Enchantment outside an encounter, where a creator's creature type is not known."
+   ],
+   "owners": [
+    {
+     "issue": 944,
+     "tracker": 2156
+    }
+   ],
    "source_page": 124
   },
   {
@@ -6360,7 +6374,22 @@
     "concentration.source-duration",
     "components.material"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/paladin_spells_wave4.go:LocateCreatureSpell"
+    ],
+    "tests": [
+     "internal/rules/srd521/paladin_spells_wave4_test.go:TestLocateCreatureContractAndChoices"
+    ],
+    "integration": [
+     "internal/handlers/paladin_wave4_integration_test.go:TestIntegrationLocateCreature"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Not played: where a creature is, whether it moves, a lead in the path and another form come only from the GM's ruling on the creature (`srd521_locate_creature`); Edda records neither the caster's familiarity nor its sightings, so both are rulings too."
+   ],
    "owners": [
     {
      "issue": 941,
@@ -7591,14 +7620,27 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/paladin_spells_wave3.go:PrayerOfHealingSpell"
+     "internal/rules/srd521/paladin_spells_wave3.go:PrayerOfHealingSpell",
+     "internal/rules/srd521/prayer_rest.go:ApplyPrayerRestBenefit"
     ],
-    "tests": [],
+    "tests": [
+     "internal/rules/srd521/prayer_rest_test.go:TestPrayerRestBenefitRecoversOneChannelUse"
+    ],
     "integration": [
-     "internal/handlers/paladin_wave3_integration_test.go:TestIntegrationPrayerOfHealing"
+     "internal/handlers/paladin_wave3_integration_test.go:TestIntegrationPrayerOfHealing",
+     "internal/handlers/paladin_wave4_integration_test.go:TestIntegrationPrayerOfHealingShortRestBenefit"
     ]
    },
-   "status": "supported",
+   "status": "partial",
+   "gaps": [
+    "Not played: the Hit Dice a Short Rest may spend; the spell gives the resource recoveries only."
+   ],
+   "owners": [
+    {
+     "issue": 926,
+     "tracker": 2156
+    }
+   ],
    "source_page": 154
   },
   {
@@ -11346,7 +11388,7 @@
    ]
   },
   "blocker.locate-creature-form-or-lead": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "locate-creature"
    ],
@@ -11675,6 +11717,7 @@
     1917,
     1918,
     "F08",
+    926,
     1943,
     1944,
     1945
@@ -12536,6 +12579,7 @@
     1289,
     1290,
     1295,
+    944,
     1302,
     1303,
     1590,
@@ -13035,6 +13079,7 @@
     1285,
     1289,
     1290,
+    944,
     1047,
     1048,
     1296,
@@ -15885,7 +15930,7 @@
    ]
   },
   "detect.locate-creature": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "locate-creature"
    ],
@@ -15909,9 +15954,12 @@
    ]
   },
   "disadvantage.attacks-against-caster-by-listed-types": {
-   "status": "supported",
+   "status": "partial",
    "records": [
     "dispel-evil-and-good"
+   ],
+   "owners": [
+    944
    ]
   },
   "disadvantage.hex-ability-checks": {
@@ -17022,9 +17070,12 @@
    ]
   },
   "healing.prayer-of-healing": {
-   "status": "supported",
+   "status": "partial",
    "records": [
     "prayer-of-healing"
+   ],
+   "owners": [
+    926
    ]
   },
   "healing.regenerate-initial": {
@@ -17669,9 +17720,12 @@
    ]
   },
   "limit.prayer-of-healing-per-long-rest": {
-   "status": "supported",
+   "status": "partial",
    "records": [
     "prayer-of-healing"
+   ],
+   "owners": [
+    926
    ]
   },
   "limit.prestidigitation-active-effects": {
@@ -18720,9 +18774,12 @@
    ]
   },
   "rest.prayer-of-healing-short-rest": {
-   "status": "supported",
+   "status": "partial",
    "records": [
     "prayer-of-healing"
+   ],
+   "owners": [
+    926
    ]
   },
   "restoration.greater-restoration-heal-wish": {
@@ -19082,6 +19139,7 @@
     939,
     940,
     "F10",
+    944,
     "F07"
    ]
   },
@@ -20242,6 +20300,7 @@
     1880,
     1881,
     "F02",
+    926,
     "F05",
     1434,
     1435,
@@ -20687,15 +20746,21 @@
    ]
   },
   "special.break-enchantment": {
-   "status": "supported",
+   "status": "partial",
    "records": [
     "dispel-evil-and-good"
+   ],
+   "owners": [
+    944
    ]
   },
   "special.dismissal": {
-   "status": "supported",
+   "status": "partial",
    "records": [
     "dispel-evil-and-good"
+   ],
+   "owners": [
+    944
    ]
   },
   "speed.flesh-to-stone-zero": {

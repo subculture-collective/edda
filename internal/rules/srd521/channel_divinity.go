@@ -160,7 +160,7 @@ const (
 // ChannelEntryClass is the class whose fixture an entry belongs to.
 func ChannelEntryClass(entry string) string {
 	switch ChannelEntryBase(entry) {
-	case ChannelDivineSense, ChannelAbjureFoes:
+	case ChannelDivineSense, ChannelAbjureFoes, ChannelSacredWeapon:
 		return "paladin"
 	case ChannelDivineSpark, ChannelTurnUndead, ChannelPreserve:
 		return "cleric"
@@ -180,7 +180,7 @@ func ChannelEntryBase(entry string) string {
 
 // channelSubclassPlayable are the subclass features with an action or effect
 // the fixtures play; the rest are recorded but have no activation.
-var channelSubclassPlayable = map[string]bool{"disciple-of-life": true, "preserve-life": true, "blessed-healer": true, "supreme-healing": true, "aura-of-devotion": true, "holy-nimbus": true}
+var channelSubclassPlayable = map[string]bool{"disciple-of-life": true, "preserve-life": true, "blessed-healer": true, "supreme-healing": true, "aura-of-devotion": true, "holy-nimbus": true, FeatureSacredWeapon: true}
 
 // projectChannelSubclass adds the chosen Life Domain's or Oath of Devotion's
 // capability rows at the class's own level.

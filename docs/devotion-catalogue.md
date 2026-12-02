@@ -10,7 +10,7 @@ The five preparation rows retain both spells at Paladin levels 3, 5, 9, 13, and
 Attack action timing, one held Melee weapon, one Channel Divinity use, ten-minute
 duration, Charisma attack bonus with a +1 minimum, normal/Radiant choice on each
 hit, 20-foot Bright Light plus 20 feet of Dim Light, and all three termination
-conditions. Aura of Devotion retains self/allied Charmed immunity and suppression
+conditions. [Channel Divinity](channel-divinity.md#sacred-weapon-878) plays it. Aura of Devotion retains self/allied Charmed immunity and suppression
 for an already Charmed ally entering the aura. Smite of Protection retains the
 Divine Smite casting trigger, self/allied Half Cover within the aura, and expiry
 at the start of the Paladin's next turn. Holy Nimbus retains Bonus Action timing,

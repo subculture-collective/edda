@@ -55,8 +55,8 @@ func resolveWildShape(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc d
 		}
 		if r.Equipment == srd521.EquipmentFall {
 			// Each equipped item falls in the Druid's space: unequipped, still
-			// the Druid's. A weapon let go of loses its Shillelagh.
-			rows, err := tx.Query(ctx, `UPDATE items SET equipped=false,properties=properties-'`+srd521.ShillelaghKey+`',updated_at=clock_timestamp() WHERE campaign_id=$1 AND player_character_id=$2 AND equipped RETURNING id::text`, db.ToPgUUID(campaignID), db.ToPgUUID(pc.ID))
+			// the Druid's. A weapon let go of loses its Shillelagh and its Sacred Weapon.
+			rows, err := tx.Query(ctx, `UPDATE items SET equipped=false,properties=properties-'`+srd521.ShillelaghKey+`'-'`+srd521.SacredWeaponKey+`',updated_at=clock_timestamp() WHERE campaign_id=$1 AND player_character_id=$2 AND equipped RETURNING id::text`, db.ToPgUUID(campaignID), db.ToPgUUID(pc.ID))
 			if err != nil {
 				return nil, err
 			}

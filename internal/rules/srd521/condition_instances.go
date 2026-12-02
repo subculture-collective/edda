@@ -450,13 +450,16 @@ type ConditionEndEvent struct {
 }
 
 // endsOneInstance lists the effects that end exactly one named instance.
-var endsOneInstance = map[string]bool{prefix + "spells/lesser-restoration": true, restoringTouchSource: true}
+var endsOneInstance = map[string]bool{prefix + "spells/lesser-restoration": true, restoringTouchSource: true, DispelBreakSource: true}
 
 // endingEffects lists each trusted effect and the conditions it may end. A
 // source outside this list, or a condition it does not name, is refused.
 var endingEffects = map[string][]string{
 	prefix + "spells/power-word-heal":     {ConditionCharmed, ConditionFrightened, ConditionParalyzed, ConditionPoisoned, ConditionStunned},
 	prefix + "spells/greater-restoration": {ConditionCharmed, ConditionPetrified},
+	// Dispel Evil and Good's Break Enchantment ends one chosen instance per
+	// event, only from a creature of one of its types (DispelBreakInstances).
+	DispelBreakSource: {ConditionCharmed, ConditionFrightened},
 	// Mindless Rage ends both as a Berserker's Rage begins.
 	MindlessRageSource:                   {ConditionCharmed, ConditionFrightened},
 	HealSource:                           {ConditionBlinded, ConditionDeafened, ConditionPoisoned},

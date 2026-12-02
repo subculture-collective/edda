@@ -75,6 +75,7 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	}
 	facts.MagicWeapon = prepared.MagicWeapon
 	facts.PactWeapon = prepared.PactWeapon
+	facts.SacredWeapon = prepared.SacredWeapon
 	preciseHunter(&facts, &factSources, sheet, target.ID, prepared.Clock)
 	// A live Shillelagh: its die in place of the weapon's, Force damage if
 	// chosen, and the spellcasting ability in place of Strength.
@@ -91,6 +92,14 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 			return nil, "", ErrActionRefresh
 		}
 		weapon.Damage.Type = options.Pact
+	}
+	// A live Sacred Weapon's hit deals Radiant damage instead of the weapon's own
+	// type when chosen for this attack.
+	if options.Sacred {
+		if prepared.SacredWeapon == 0 {
+			return nil, "", ErrActionRefresh
+		}
+		weapon.Damage.Type = "radiant"
 	}
 	resolve := srd521.ResolveWeaponAttack
 	if extra {
@@ -747,6 +756,9 @@ func resolveSavageChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	}
 	if window.Shillelagh {
 		weapon = srd521.ShillelaghAttack(weapon, pc.Level, options.Force)
+	}
+	if options.Sacred {
+		weapon.Damage.Type = "radiant"
 	}
 	encounter.CloseSavage()
 	prepared.PoisonersKit = window.PoisonersKit

@@ -127,11 +127,11 @@ func TestOathOfDevotionAndLifeDomainOnTheFixtures(t *testing.T) {
 			t.Errorf("%s subclass at level 2 projected", tc.class)
 		}
 	}
-	// Devotion's Aura is a playable capability; its spells and weapon are only recorded.
+	// Devotion's Aura and Sacred Weapon are playable capabilities; its spells are only recorded.
 	f := resourceBuild(t, "paladin", 7, 16)
 	f.build.Features.Subclass = OathOfDevotion
 	sheet := f.sheet()
-	if !HasFeature(sheet, FeatureAuraOfDevotion) || HasFeature(sheet, "sacred-weapon") {
+	if !HasFeature(sheet, FeatureAuraOfDevotion) || !HasFeature(sheet, FeatureSacredWeapon) {
 		t.Errorf("playable rows: %v", sheet.Capabilities)
 	}
 	// Without the oath there is no Aura of Devotion.

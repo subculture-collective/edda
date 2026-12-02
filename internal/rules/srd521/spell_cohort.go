@@ -46,6 +46,8 @@ const (
 	CohortRitualPrefix = "ritual-"
 	CohortSense        = "sense"
 	CohortEnd          = "end"
+	// CohortBreak is Dispel Evil and Good's Break Enchantment function.
+	CohortBreak = "break-enchantment"
 	// RestoreHPMaximum is Greater Restoration ending one reduction to a Hit
 	// Point maximum.
 	RestoreHPMaximum = "hit-point-maximum"
@@ -210,12 +212,20 @@ func (s CohortSpell) Choices() []SpellChoice {
 	switch s.ID {
 	case DetectEvilGoodSpell, DetectPoisonSpell:
 		out = append(out, SpellChoice{CohortSense, "Sense again while concentrating (no cost)", true})
+	case LocateCreatureSpell:
+		out = append(out, SpellChoice{ID: "specific", Label: "A specific creature familiar to you"})
+		for _, kind := range LocateCreatureKinds {
+			out = append(out, SpellChoice{ID: "nearest-" + kind, Label: "The nearest creature of type " + kind})
+		}
+		out = append(out, SpellChoice{CohortSense, "Sense again while concentrating (no cost)", true})
 	case LocateObjectSpell:
 		out = append(out, SpellChoice{ID: "specific", Label: "A specific object you have seen within 30 feet"})
 		for _, kind := range LocateObjectKinds {
 			out = append(out, SpellChoice{ID: "nearest-" + kind, Label: "The nearest " + kind})
 		}
 		out = append(out, SpellChoice{CohortSense, "Sense again while concentrating (no cost)", true})
+	case DispelEvilAndGoodSpell:
+		out = append(out, SpellChoice{CohortBreak, "Break Enchantment: end the Charmed and Frightened conditions a Celestial, Elemental, Fey, Fiend or Undead gave a creature you touch (Magic action; ends the spell)", true})
 	case WardingBondSpell:
 		out = append(out, SpellChoice{CohortEnd, "Dismiss your Warding Bond (no action)", true})
 	case AnimateDeadSpell:
@@ -249,7 +259,7 @@ func (s CohortSpell) Choices() []SpellChoice {
 
 // ChoiceRequired reports a spell that cannot be cast without a choice.
 func (s CohortSpell) ChoiceRequired() bool {
-	return s.ID == LocateObjectSpell || s.ID == GuidanceSpell || s.ID == ResistanceSpell || s.ID == GreaterRestoration || s.ID == LesserRestoration || s.ID == EnhanceAbilitySpell || s.ID == AlarmSpell || wave2ChoiceRequired(s.ID) || arcaneWave3ChoiceRequired(s.ID) || s.ID == ChromaticOrbSpell || s.ID == BlindnessDeafnessSpell || s.ID == SorcerousBurstSpell || s.ID == CommandSpell || s.ID == FindFamiliarSpell || paladinWave3ChoiceRequired(s.ID) || s.ID == HexSpell || s.ID == FireShieldSpell || s.ID == BestowCurseSpell || s.ID == EnlargeReduceSpell
+	return s.ID == LocateObjectSpell || s.ID == LocateCreatureSpell || s.ID == GuidanceSpell || s.ID == ResistanceSpell || s.ID == GreaterRestoration || s.ID == LesserRestoration || s.ID == EnhanceAbilitySpell || s.ID == AlarmSpell || wave2ChoiceRequired(s.ID) || arcaneWave3ChoiceRequired(s.ID) || s.ID == ChromaticOrbSpell || s.ID == BlindnessDeafnessSpell || s.ID == SorcerousBurstSpell || s.ID == CommandSpell || s.ID == FindFamiliarSpell || paladinWave3ChoiceRequired(s.ID) || s.ID == HexSpell || s.ID == FireShieldSpell || s.ID == BestowCurseSpell || s.ID == EnlargeReduceSpell
 }
 
 // ParseCohortEntry splits a spell entry and accepts only a listed choice.
@@ -277,7 +287,7 @@ func ParseCohortEntry(entry string) (CohortSpell, string, bool) {
 // FollowUp reports a choice that only reads or ends a live effect: no slot,
 // component or new effect.
 func FollowUp(choice string) bool {
-	return FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke
+	return FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak
 }
 
 // SpellCohortFixture stores the isolated caster's entitlement, its entitled
@@ -321,6 +331,8 @@ type WardingBondLink struct {
 type LocateSearch struct {
 	ObjectID string `json:"object_id,omitempty"`
 	Kind     string `json:"kind,omitempty"`
+	// Creature marks Locate Creature's search: a creature, not an object.
+	Creature bool `json:"creature,omitempty"`
 }
 
 // clericSlots is the Cleric table's spell slots by level (PDF p. 36).
@@ -738,7 +750,7 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 		if slot != 0 {
 			return nil, fmt.Errorf("no slot is spent")
 		}
-		if choice == CohortSense && (c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.ExpiresAt <= now) {
+		if (choice == CohortSense || choice == CohortBreak) && (c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.ExpiresAt <= now) {
 			return nil, fmt.Errorf("%s concentration required", spell.Label)
 		}
 		if choice == CohortEnd {

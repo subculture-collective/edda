@@ -206,6 +206,13 @@ func ChannelUnavailableReason(sheet *CharacterSheet, entry string) string {
 		if level < DivineSenseLevel {
 			return fmt.Sprintf("Divine Sense needs Paladin level %d.", DivineSenseLevel)
 		}
+	case ChannelSacredWeapon:
+		if !HasFeature(sheet, FeatureSacredWeapon) {
+			return "Sacred Weapon needs the Oath of Devotion."
+		}
+		if _, ok := SacredWeaponItem(entry); !ok {
+			return "Choose sacred-weapon:<weapon item id>."
+		}
 	case ChannelAbjureFoes:
 		if level < AbjureFoesLevel {
 			return fmt.Sprintf("Abjure Foes needs Paladin level %d.", AbjureFoesLevel)

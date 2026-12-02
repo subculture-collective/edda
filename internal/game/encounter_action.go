@@ -915,6 +915,15 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return result, nil
 		}
 	case combat.EncounterChannelDivinity:
+		if srd521.ChannelEntryBase(intent.EntryID) == srd521.ChannelSacredWeapon {
+			if err := prepareSacredWeapon(ctx, database, campaign, pc, intent, encounter, p, lock); err != nil {
+				return nil, err
+			}
+			if !p.Available {
+				return result, nil
+			}
+			break
+		}
 		if prepareChannelDivinity(pc, intent, encounter, p); !p.Available {
 			return result, nil
 		}
