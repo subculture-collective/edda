@@ -70,6 +70,7 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		return nil, "", err
 	}
 	facts.MagicWeapon = prepared.MagicWeapon
+	facts.PactWeapon = prepared.PactWeapon
 	// A live Shillelagh: its die in place of the weapon's, Force damage if
 	// chosen, and the spellcasting ability in place of Strength.
 	if prepared.Shillelagh {

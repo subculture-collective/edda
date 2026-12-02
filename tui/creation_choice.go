@@ -39,7 +39,7 @@ type creationChoiceConfirmedMsg struct {
 }
 
 const (
-	creationChoiceUsage = "Starting equipment, subclass and feats: /choices lists the open options; /choose NAME previews one; then /confirm-choice or /cancel-choice. Each is chosen once."
+	creationChoiceUsage = "Starting equipment, subclass, feats and Warlock choices: /choices lists the open options; /choose NAME previews one; then /confirm-choice or /cancel-choice. Each is chosen once."
 	noCreationChoices   = "No starting equipment, subclass or feat choice is open for this character. Only isolated SRD test characters have one; the Human Cleric takes its equipment in the web app's Crunch setup."
 )
 

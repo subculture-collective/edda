@@ -1,4 +1,4 @@
-# Warlock fixture, Pact Magic, invocations, Mystic Arcanum and the Fiend Patron (#1502, #1503, #1554, #1555, #1556, #1557, #1497, #1499, #1490, #1593)
+# Warlock fixture, Pact Magic, invocations, Mystic Arcanum and the Fiend Patron (#1502, #1503, #1554, #1555, #1556, #1557, #1497, #1499, #1490, #1593, #1738, #1486, #1488, #1498, #1530, #1538)
 
 Part of #2154. These run on the isolated [class feature fixtures](class-features.md):
 an entitled Warlock of any level from 1 to 20, built as in [class
@@ -20,7 +20,9 @@ none chosen or none spent:
 |---|---|
 | `pact_slots_spent` | spent Pact Magic slots |
 | `magical_cunning_spent` | 1 once Magical Cunning's rite was performed since the last Long Rest |
-| `invocations` | chosen Eldritch Invocations: `armor-of-shadows`, `agonizing-blast:<cantrip>` |
+| `invocations` | chosen Eldritch Invocations: `armor-of-shadows`, `agonizing-blast:<cantrip>`, `pact-of-the-blade`, `pact-of-the-tome:<c1>,<c2>,<c3>+<r1>,<r2>` |
+| `invocation_replaced_at`, `cantrip_replaced_at`, `spell_replaced_at` | the Warlock level at which it last replaced an invocation, a cantrip and a prepared spell |
+| `pact_weapon` | the weapon Pact of the Blade conjured and bonded |
 | `mystic_arcanum` | the Mystic Arcanum spells of levels 6, 7, 8 and 9, in that order |
 | `arcanum_6_spent` … `arcanum_9_spent` | 1 once that level's Mystic Arcanum spell was cast since the last Long Rest |
 | `subclass` | `fiend-patron`, from level 3 |
@@ -92,7 +94,93 @@ The table's count is 1 at level 1, then 3, 5, 6, 7, 8, 9 and 10 at levels 2, 5,
 - **Armor of Shadows** (#1503): `mage-armor:shadows` casts Mage Armor on the
   Warlock itself at level 1 without a slot. Mage Armor has no other casting for
   the Warlock, and another character is never offered.
-- Every other invocation, Pact of the Blade included, is refused for now.
+- **Pact of the Tome** (#1538): `pact-of-the-tome:<c1>,<c2>,<c3>+<r1>,<r2>`
+  names the Book of Shadows: three distinct cantrips of any class list (the
+  27 in `testdata/tome_spells.json`) and two distinct level 1 Ritual spells
+  (the 11 there), none already prepared. They are prepared Warlock spells
+  outside the Cantrips and Prepared Spells counts. The grant record lists the
+  book as a Spellcasting Focus, but Material components still read the
+  fixture's `focus` flag. The cohort ones cast like the Warlock's other spells:
+  a leveled one spends a Pact Magic slot, or casts as a Ritual. The book is
+  always on the fixture; losing it and conjuring a new one are not played.
+- **Pact of the Blade** (#1530): see [below](#pact-of-the-blade-1530).
+- Every other invocation is refused for now.
+
+## Choosing and replacing (#1486, #1488)
+
+The `warlock-choice` action changes the saved choices one at a time, through
+the same preview, confirmation and receipt as [creation
+choices](creation-choices.md). Its entry is one of:
+
+| Entry | Effect |
+|---|---|
+| `invocation/<invocation>` | learn an invocation while fewer than the table's count are held |
+| `replace-invocation/<old>/<new>` | replace one invocation |
+| `cantrip/<spell>`, `spell/<spell>` | prepare a cohort Warlock cantrip or spell while fewer than the table's counts are held |
+| `replace-cantrip/<old>/<new>`, `replace-spell/<old>/<new>` | replace one class cantrip or prepared spell |
+
+Each kind of replacement happens once per Warlock level: the level is saved in
+`invocation_replaced_at`, `cantrip_replaced_at` or `spell_replaced_at`, and
+the next one waits for the next level. The new choice must be one the Warlock
+qualifies for. An invocation is not repeated, except Agonizing Blast with
+another cantrip; an invocation another one needs can't be replaced, and
+Agonizing Blast's cantrip can't be replaced while it names it. A spell another
+source prepared (the Book of Shadows, Fiend Spells) is never replaced or
+prepared twice. The sheet lists what may be learned now as open choices; the
+web client offers them, and in the TUI `/choose` takes any entry, replacements
+and the Book of Shadows included. Replacing Pact of the Blade ends the bond and
+the weapon disappears.
+
+## Source grants (#1738)
+
+`srd521.WarlockGrants` is the Warlock's grant record. Each grant names the one
+source instance that gave it:
+
+| Instance | Grants |
+|---|---|
+| `level-1` … `level-20` | that level's features, the table's new counts, and its Mystic Arcanum spell (levels 11, 13, 15, 17) |
+| `pact-magic` | the prepared cantrips and spells |
+| `invocation/<entry>` | the invocation and what it gives: Agonizing Blast's cantrip, Armor of Shadows' Mage Armor, the Book of Shadows' spells and focus, the pact weapon's bond, proficiency and focus |
+| `fiend-patron` | the subclass, its features at the level and the Fiend Spells |
+
+`WarlockCreationGrants` previews a first-class Warlock through the shared
+[creation provenance](creation-choices.md#barbarian-skill-provenance-430): the
+Warlock's skills (two of Arcana, Deception, History, Intimidation,
+Investigation, Nature and Religion), Wisdom and Charisma saves, Simple weapons
+and Light armor name `creation`; the background's and species' grants keep
+their own. `WarlockEntryGrants` previews a later entry: Charisma 13 and every
+other class's primary ability, then the d8 and Light armor, under
+`later-entry`. Both only preview: no path creates or enters a Warlock.
+
+Every grant is derived from choices saved under their own source, so removing
+one source's choice removes exactly its grants: `WithoutWarlockSource` of the
+record before a replacement equals the record after it without the new
+source. A confirmed choice's receipt lists the grants it added and removed. A
+replayed confirmation returns that receipt and grants nothing again.
+
+## Fiend Spells (#1498)
+
+From Warlock level 3 the Fiend Patron always has Burning Hands, Command,
+Scorching Ray and Suggestion prepared; Fireball and Stinking Cloud join at 5,
+Fire Shield and Wall of Fire at 7, Geas and Insect Plague at 9. They don't
+count against Prepared Spells. Burning Hands, Command, Scorching Ray,
+Fireball, Stinking Cloud and Insect Plague are cohort spells and cast with
+Pact Magic slots; the others are listed only.
+
+## Pact of the Blade (#1530)
+
+With the `pact-of-the-blade` invocation, the `pact-of-the-blade` action with a
+Simple or Martial Melee weapon's ID conjures that weapon in hand: an equipped
+item marked `srd521_pact_weapon`. While bonded the Warlock is proficient with
+it and its attack and damage rolls use Charisma
+when that modifier is higher than the weapon's own ability. Conjuring again
+ends the first bond and that weapon disappears; `end` dismisses the bond.
+Conjuring takes a Bonus Action, which is played only outside an encounter for
+now. The web client offers the conjuring and the dismissal; the TUI lists the
+capability. Bonding with a magic weapon, the Necrotic, Psychic or Radiant
+damage choice, the bond ending at death and the 5-foot, 1-minute ending are
+not played, and like the book the weapon is a Spellcasting Focus in the grant
+record only.
 
 ## Mystic Arcanum (#1554, #1555, #1556, #1557)
 
@@ -129,15 +217,14 @@ use left the option isn't offered. The receipt records the roll under
 
 - Eldritch Blast against an object, and the invocations that change its
   range or push its target.
-- Pact of the Blade (#1530, #1531, #1533): conjuring a weapon needs an
-  inventory item the bond creates and removes, and its five-foot, one-minute
-  ending needs tracked positions.
+- Pact of the Blade in an encounter, its magic weapon bond, damage type
+  choice, ending at death and five-foot, one-minute ending.
+- Pact of the Chain: its Find Familiar forms need stat blocks not yet played.
 - Dark One's Blessing when someone else reduces an enemy within 10 feet of the
   Warlock; Dark One's Own Luck on an ability check or a save that isn't a
   declared one; Contact Patron; Fiend Spells; the other invocations and Fiend
   Patron features.
-- Replacing cantrips, prepared spells, invocations and Mystic Arcanum spells on
-  a level gain.
+- Replacing Mystic Arcanum spells on a level gain.
 
 ## Verification
 
@@ -146,6 +233,12 @@ use left the option isn't offered. The receipt records the roll under
   invocation prerequisites, Agonizing Blast, Armor of Shadows, Mystic Arcanum,
   the Blessing's amount, Dark One's Own Luck, Magical Cunning and Eldritch
   Blast's beams.
+- `internal/rules/srd521/warlock_grants_test.go`: creation and later-entry
+  grants, the grant record of every source, removal of one source, choices
+  and replacements, Pact of the Tome, Fiend Spells and the blade bond.
+- `internal/handlers/warlock_grants_integration_test.go` (PostgreSQL): the
+  choice and the bond under rollback, races, replays and stale revisions;
+  the pact weapon's attack; replacing Pact of the Blade.
 - `internal/handlers/warlock_integration_test.go` (PostgreSQL): inert previews,
   rollback at each write, racing and replayed confirmations, the Short Rest,
   Armor of Shadows' Armor Class, Mystic Arcanum's use, the Blessing on a kill,

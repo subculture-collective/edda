@@ -1,0 +1,158 @@
+{
+ "cantrips": [
+  {
+   "id": "acid-splash",
+   "name": "Acid Splash"
+  },
+  {
+   "id": "chill-touch",
+   "name": "Chill Touch"
+  },
+  {
+   "id": "dancing-lights",
+   "name": "Dancing Lights"
+  },
+  {
+   "id": "druidcraft",
+   "name": "Druidcraft"
+  },
+  {
+   "id": "eldritch-blast",
+   "name": "Eldritch Blast"
+  },
+  {
+   "id": "elementalism",
+   "name": "Elementalism"
+  },
+  {
+   "id": "fire-bolt",
+   "name": "Fire Bolt"
+  },
+  {
+   "id": "guidance",
+   "name": "Guidance"
+  },
+  {
+   "id": "light",
+   "name": "Light"
+  },
+  {
+   "id": "mage-hand",
+   "name": "Mage Hand"
+  },
+  {
+   "id": "mending",
+   "name": "Mending"
+  },
+  {
+   "id": "message",
+   "name": "Message"
+  },
+  {
+   "id": "minor-illusion",
+   "name": "Minor Illusion"
+  },
+  {
+   "id": "poison-spray",
+   "name": "Poison Spray"
+  },
+  {
+   "id": "prestidigitation",
+   "name": "Prestidigitation"
+  },
+  {
+   "id": "produce-flame",
+   "name": "Produce Flame"
+  },
+  {
+   "id": "ray-of-frost",
+   "name": "Ray of Frost"
+  },
+  {
+   "id": "resistance",
+   "name": "Resistance"
+  },
+  {
+   "id": "sacred-flame",
+   "name": "Sacred Flame"
+  },
+  {
+   "id": "shillelagh",
+   "name": "Shillelagh"
+  },
+  {
+   "id": "shocking-grasp",
+   "name": "Shocking Grasp"
+  },
+  {
+   "id": "sorcerous-burst",
+   "name": "Sorcerous Burst"
+  },
+  {
+   "id": "spare-the-dying",
+   "name": "Spare the Dying"
+  },
+  {
+   "id": "starry-wisp",
+   "name": "Starry Wisp"
+  },
+  {
+   "id": "thaumaturgy",
+   "name": "Thaumaturgy"
+  },
+  {
+   "id": "true-strike",
+   "name": "True Strike"
+  },
+  {
+   "id": "vicious-mockery",
+   "name": "Vicious Mockery"
+  }
+ ],
+ "rituals": [
+  {
+   "id": "alarm",
+   "name": "Alarm"
+  },
+  {
+   "id": "comprehend-languages",
+   "name": "Comprehend Languages"
+  },
+  {
+   "id": "detect-magic",
+   "name": "Detect Magic"
+  },
+  {
+   "id": "detect-poison-and-disease",
+   "name": "Detect Poison and Disease"
+  },
+  {
+   "id": "find-familiar",
+   "name": "Find Familiar"
+  },
+  {
+   "id": "floating-disk",
+   "name": "Floating Disk"
+  },
+  {
+   "id": "identify",
+   "name": "Identify"
+  },
+  {
+   "id": "illusory-script",
+   "name": "Illusory Script"
+  },
+  {
+   "id": "purify-food-and-drink",
+   "name": "Purify Food and Drink"
+  },
+  {
+   "id": "speak-with-animals",
+   "name": "Speak with Animals"
+  },
+  {
+   "id": "unseen-servant",
+   "name": "Unseen Servant"
+  }
+ ]
+}

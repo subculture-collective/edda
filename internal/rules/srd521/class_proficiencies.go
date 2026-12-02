@@ -77,6 +77,8 @@ var classTraitTable = map[string]classTraits{
 		skills: []string{"athletics", "insight", "intimidation", "medicine", "persuasion", "religion"}},
 	"monk": {hitDie: 8, saves: []string{"strength", "dexterity"}, weapons: []string{"simple", "martial-light"}, armor: []string{},
 		skills: []string{"acrobatics", "athletics", "history", "insight", "religion", "stealth"}, toolChoice: true},
+	"warlock": {hitDie: 8, saves: []string{"wisdom", "charisma"}, weapons: []string{"simple"}, armor: []string{"light"},
+		skills: []string{"arcana", "deception", "history", "intimidation", "investigation", "nature", "religion"}},
 	// The Rogue's martial training covers only weapons with Finesse or Light
 	// (RogueWeaponProficient).
 	"rogue": {hitDie: 8, saves: []string{"dexterity", "intelligence"}, weapons: []string{"simple", "martial-finesse-or-light"}, armor: []string{"light"}, tools: []string{"thieves-tools"},

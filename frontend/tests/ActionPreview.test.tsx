@@ -571,6 +571,26 @@ it('offers the isolated Warlock Magical Cunning only with the playable capabilit
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="pact" actorId="hero" sheet={{ ...warlock, capabilities: [] }} /></QueryClientProvider>);
   expect(Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options, option => option.value)).not.toContain('magical-cunning');
 });
+it('sends a Warlock choice whole and offers Pact of the Blade only with the invocation', async () => {
+  const warlock = {
+    ...sheet, scope: 'warlock-3-features-isolated-fixture',
+    capabilities: [{ id: 'pact-of-the-blade', label: 'Pact of the Blade', source_id: 's', playable: true }, { id: 'pact-of-the-blade:longsword', label: 'Pact weapon: Longsword', source_id: 's', playable: true }],
+    creation_choices: [{ kind: 'warlock-choice', entry_id: 'invocation/agonizing-blast:eldritch-blast', label: 'Eldritch Invocation: Agonizing Blast (Eldritch Blast)' }],
+  } as unknown as CharacterSheetProjection;
+  vi.mocked(previewCharacterAction).mockResolvedValue({ ...ready, intent: { actor_id: 'hero', kind: 'warlock-choice', entry_id: 'invocation/agonizing-blast:eldritch-blast' } });
+  const { unmount } = render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="pact" actorId="hero" sheet={warlock} /></QueryClientProvider>);
+  const menu = screen.getByLabelText('Character action');
+  await userEvent.selectOptions(menu, 'warlock-choice:invocation/agonizing-blast:eldritch-blast');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('pact', { actor_id: 'hero', kind: 'warlock-choice', entry_id: 'invocation/agonizing-blast:eldritch-blast' });
+  await userEvent.selectOptions(menu, 'pact-of-the-blade:war-pick');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('pact', { actor_id: 'hero', kind: 'pact-of-the-blade', entry_id: 'war-pick' });
+  expect(Array.from((menu as HTMLSelectElement).options, option => option.value)).toContain('pact-of-the-blade:end');
+  unmount();
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="pact" actorId="hero" sheet={{ ...warlock, capabilities: [], creation_choices: [] }} /></QueryClientProvider>);
+  expect(Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options, option => option.value).some(value => value.startsWith('pact-of-the-blade'))).toBe(false);
+});
 it('lets a Circle of the Land Druid replace a known form and choose a land as a Long Rest finishes', async () => {
   const druid = {
     ...sheet, scope: 'druid-8-features-isolated-fixture',

@@ -1,0 +1,102 @@
+package engine
+
+import (
+	"context"
+	"encoding/json"
+
+	"git.subcult.tv/subculture-collective/edda/internal/db"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+// resolvePactBlade bonds the locked Warlock with a newly conjured weapon or
+// dismisses its bond. The weapon conjured earlier disappears either way, and
+// the new one is an equipped inventory item marked as the pact weapon.
+func resolvePactBlade(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, entry string) (*srd521.PactBladeReceipt, error) {
+	var stats []byte
+	if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID)).Scan(&stats); err != nil {
+		return nil, err
+	}
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	if err := json.Unmarshal(stats, &envelope); err != nil || envelope.Build.Features == nil {
+		return nil, ErrActionRefresh
+	}
+	receipt, err := srd521.BondPactWeapon(&envelope.Build, entry)
+	if err != nil {
+		return nil, ErrActionRefresh
+	}
+	if err := savePactWeapon(ctx, tx, campaignID, pc.ID, envelope.Build.Features); err != nil {
+		return nil, err
+	}
+	return receipt, nil
+}
+
+// savePactWeapon saves the Warlock's feature ledger and makes its items match
+// the bond: the conjured weapon of an ended bond disappears, and a new bond's
+// weapon appears in hand.
+func savePactWeapon(ctx context.Context, tx pgx.Tx, campaignID, pcID uuid.UUID, features *srd521.FeatureFixture) error {
+	saved, err := json.Marshal(features)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features}',$3::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, db.ToPgUUID(pcID), db.ToPgUUID(campaignID), saved); err != nil {
+		return err
+	}
+	var current string
+	if err := tx.QueryRow(ctx, `SELECT COALESCE((SELECT properties->>'srd521_id' FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND jsonb_exists(properties,$3) LIMIT 1),'')`, db.ToPgUUID(campaignID), db.ToPgUUID(pcID), srd521.PactWeaponKey).Scan(&current); err != nil {
+		return err
+	}
+	if current == features.PactWeapon {
+		return nil
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND jsonb_exists(properties,$3)`, db.ToPgUUID(campaignID), db.ToPgUUID(pcID), srd521.PactWeaponKey); err != nil {
+		return err
+	}
+	if features.PactWeapon == "" {
+		return nil
+	}
+	w, _ := srd521.LookupWeapon(features.PactWeapon)
+	properties, err := json.Marshal(map[string]any{"srd521_id": w.ID, srd521.PactWeaponKey: true})
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,properties,equipped,quantity) VALUES($1,$2,$3,'weapon','common',$4,true,1)`, db.ToPgUUID(campaignID), db.ToPgUUID(pcID), w.Name+" (pact weapon)", properties)
+	return err
+}
+
+// confirmWarlockChoice saves a Warlock choice the locked row still allows:
+// the invocations, prepared spells and replacement levels, and the pact
+// weapon when the choice ended its bond.
+func confirmWarlockChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, receipt *srd521.CreationChoiceReceipt) (*srd521.CreationChoiceReceipt, error) {
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
+		return nil, err
+	}
+	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	if err != nil {
+		return nil, ErrActionRefresh
+	}
+	again, next, err := srd521.ResolveWarlockChoice(&envelope.Build, sheet, receipt.Choice)
+	if err != nil || again.Reason != receipt.Reason {
+		return nil, ErrActionRefresh
+	}
+	if next.Casting != nil {
+		casting, err := json.Marshal(next.Casting)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,casting}',$3::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID), casting); err != nil {
+			return nil, err
+		}
+	}
+	if err := savePactWeapon(ctx, tx, campaignID, pc.ID, next.Features); err != nil {
+		return nil, err
+	}
+	return again, nil
+}

@@ -111,6 +111,9 @@ type IncomingAttack struct {
 	// SpellAbility is the ability a live Shillelagh has the attack and damage
 	// rolls use in place of Strength, or "".
 	SpellAbility string
+	// PactWeapon says the weapon is the attacker's bonded Pact of the Blade
+	// weapon: proficiency, and Charisma when it is higher.
+	PactWeapon bool
 	// Sundering is a Sundering Blow's bonus to this attack roll by another
 	// creature against the Barbarian's target.
 	Sundering int

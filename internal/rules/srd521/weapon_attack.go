@@ -175,11 +175,22 @@ func attackAbility(sheet *CharacterSheet, w Weapon, facts IncomingAttack) string
 	if facts.SpellAbility != "" {
 		return facts.SpellAbility
 	}
+	if facts.PactWeapon {
+		if ability := PactWeaponAbility(sheet, w); ability != "" {
+			return ability
+		}
+	}
 	return WeaponAbility(sheet, w)
 }
 
 // weaponModifierWith is WeaponModifier with the attack's ability chosen.
 func weaponModifierWith(sheet *CharacterSheet, w Weapon, ability string) (Value, error) {
+	return weaponModifierFor(sheet, w, ability, false)
+}
+
+// weaponModifierFor is weaponModifierWith for a weapon that may be the bonded
+// pact weapon, whose bond gives proficiency with it.
+func weaponModifierFor(sheet *CharacterSheet, w Weapon, ability string, pact bool) (Value, error) {
 	class := WeaponAttackerClass(sheet)
 	if class == "" {
 		return Value{}, fmt.Errorf("this character's weapon training is unknown")
@@ -187,6 +198,8 @@ func weaponModifierWith(sheet *CharacterSheet, w Weapon, ability string) (Value,
 	terms := []Term{term(abilityLabels[ability], sheet.Abilities[ability].Modifier.Value, "character/ability-modifiers")}
 	if WeaponProficient(class, w.ItemWeapon) {
 		terms = append(terms, Term{Label: fmt.Sprintf("%s %s weapon proficiency", featureClassLabels[class], w.ProficiencyCategory), Value: sheet.Proficiency.Value, SourceID: prefix + class + "/core-traits"})
+	} else if pact && PactWeaponBonded(sheet, w.ID) {
+		terms = append(terms, Term{Label: "Pact of the Blade proficiency", Value: sheet.Proficiency.Value, SourceID: pactOfTheBladeSource})
 	}
 	// Archery adds to attack rolls with Ranged weapons only (PDF p. 87).
 	if w.Ranged() && HasFeat(sheet, "archery") {
@@ -298,7 +311,7 @@ func resolveWeaponAttack(sheet *CharacterSheet, w Weapon, armorClass int, facts 
 	if reason := WeaponPlayableReason(w); reason != "" {
 		return nil, fmt.Errorf("%s", reason)
 	}
-	modifier, err := weaponModifierWith(sheet, w, attackAbility(sheet, w, facts))
+	modifier, err := weaponModifierFor(sheet, w, attackAbility(sheet, w, facts), facts.PactWeapon)
 	if err != nil {
 		return nil, err
 	}

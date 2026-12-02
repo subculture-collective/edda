@@ -778,6 +778,20 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = rite, "srd_encounter", "Magical Cunning"
 		narrative = fmt.Sprintf("Magical Cunning: after a 1-minute rite, %d expended level %d Pact Magic slots return (%d of %d now). You can't perform the rite again until you finish a Long Rest.", rite.Regained, rite.SlotLevel, rite.SlotsAfter, rite.SlotsMaximum)
+	} else if request.Intent.Kind == srd521.FeaturePactOfTheBlade {
+		bond, err := resolvePactBlade(ctx, tx, campaignID, pc, request.Intent.EntryID)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = bond, "srd_encounter", "Pact of the Blade"
+		if bond.Weapon == "" {
+			narrative = fmt.Sprintf("Pact of the Blade: the bond with your %s ends and the weapon disappears.", bond.Ended)
+		} else {
+			narrative = fmt.Sprintf("Pact of the Blade: a %s appears in your hand, bonded to you.", bond.Weapon)
+			if bond.Ended != "" {
+				narrative += fmt.Sprintf(" The %s you bonded before disappears.", bond.Ended)
+			}
+		}
 	} else if request.Intent.Kind == srd521.FontOfInspirationUse {
 		font, err := resolveFontOfInspiration(ctx, tx, campaignID, pc, sheet, request.Intent.SlotLevel)
 		if err != nil {

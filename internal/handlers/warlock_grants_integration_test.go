@@ -1,0 +1,227 @@
+//go:build integration
+
+package handlers_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/engine"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
+)
+
+const integrationTome = "pact-of-the-tome:fire-bolt,guidance,light+detect-magic,alarm"
+
+// choiceStages are the writes of a Warlock choice.
+var choiceStages = [][2]string{{"player_characters", "UPDATE"}, {"turn_attempts", "INSERT"}, {"session_logs", "INSERT"}}
+
+// newWarlockTable is a class feature Warlock of level with Charisma 16, the
+// cast entitlement for spells and these saved feature fields.
+func newWarlockTable(t *testing.T, level int, features map[string]any, spells ...string) *featureTable {
+	t.Helper()
+	f := newResourceTable(t, "warlock", level, 16)
+	f.spend(features)
+	casting := map[string]any{"verbal": true, "somatic": true, "focus": true, "prepared": false, "shield_prepared": false, "slots": 0, "spell_cohort": map[string]any{"profile": srd521.WarlockCastProfile, "isolated_entitlement": true, "spells": spells, "slots": []int{0, 0, 0, 0, 0, 0, 0, 0, 0}}}
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,casting}',$2::jsonb) WHERE id=$1`, f.actor, encodeJSON(t, casting))
+	return f
+}
+
+// savedBuild is the Warlock's saved build.
+func (f *featureTable) savedBuild() srd521.Build {
+	f.t.Helper()
+	var raw string
+	f.must(testPool.QueryRow(context.Background(), `SELECT (stats->'srd521')::text FROM player_characters WHERE id=$1`, f.actor).Scan(&raw))
+	var b srd521.Build
+	f.must(json.Unmarshal([]byte(raw), &b))
+	return b
+}
+
+// pactItems lists the saved pact weapons' srd521 ids.
+func (f *featureTable) pactItems() []string {
+	f.t.Helper()
+	rows, err := testPool.Query(context.Background(), `SELECT properties->>'srd521_id' FROM items WHERE player_character_id=$1 AND jsonb_exists(properties,'srd521_pact_weapon') AND equipped ORDER BY 1`, f.actor)
+	f.must(err)
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var id string
+		f.must(rows.Scan(&id))
+		out = append(out, id)
+	}
+	f.must(rows.Err())
+	return out
+}
+
+func warlockChoice(entry string) game.ActionIntent {
+	return game.ActionIntent{Kind: srd521.ChooseWarlock, EntryID: entry}
+}
+
+// #1738, #1486, #1488: a Warlock choice saves once under failures, races and
+// replays; replacing an invocation removes only its own grants, and each
+// kind of replacement happens once per Warlock level.
+func TestIntegrationWarlockChoicesKeepEachSourcesGrants(t *testing.T) {
+	f := newWarlockTable(t, 5, map[string]any{"invocations": []string{srd521.FeatureArmorOfShadows, integrationTome, "agonizing-blast:eldritch-blast"}, "subclass": srd521.FiendPatron}, "eldritch-blast", "chill-touch", "hold-person")
+	sheet := f.sheet()
+	if !slices.ContainsFunc(sheet.CreationChoices, func(c srd521.CreationChoice) bool {
+		return c.Kind == srd521.ChooseWarlock && c.EntryID == "invocation/pact-of-the-blade"
+	}) {
+		t.Fatalf("menu: %+v", sheet.CreationChoices)
+	}
+	for _, refused := range []struct{ entry, want string }{
+		{"invocation/armor-of-shadows", "already have"},
+		{"invocation/devils-sight", "not played yet"},
+		{"spell/cure-wounds", "not a Warlock spell"},
+		{"replace-cantrip/fire-bolt/poison-spray", "another source's spell"},
+		{"replace-cantrip/eldritch-blast/poison-spray", "Agonizing Blast"},
+	} {
+		f.refused(warlockChoice(refused.entry), refused.want)
+	}
+
+	// Learning Pact of the Blade: the preview writes nothing; each write
+	// rolls back; racing confirmations commit once; a replay regrants nothing.
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(warlockChoice("invocation/pact-of-the-blade"))
+	if !p.Available || campaignSnapshot(t, f.campaign) != before || !strings.Contains(strings.Join(p.Options, " "), "invocation pact-of-the-blade") {
+		t.Fatalf("preview: %+v", p)
+	}
+	request := f.request(p, uuid.Nil)
+	f.rollsBack(request, nil, choiceStages...)
+	request, result := f.races(request)
+	receipt := receiptAs[srd521.CreationChoiceReceipt](t, result)
+	if receipt.Warlock == nil || len(receipt.Warlock.Added) != 1 || receipt.Warlock.Added[0].Instance != "invocation/pact-of-the-blade" || len(receipt.Warlock.Removed) != 0 {
+		t.Fatalf("receipt: %+v", receipt.Warlock)
+	}
+	f.replays(request, result)
+	if got := f.ledger().Invocations; len(got) != 4 || got[3] != srd521.FeaturePactOfTheBlade {
+		t.Fatalf("invocations %v", got)
+	}
+
+	// Replacing the Tome removes exactly the Tome's grants.
+	old := f.savedBuild()
+	grants := srd521.WarlockGrants(&old, 5)
+	replace := "replace-invocation/" + integrationTome + "/agonizing-blast:chill-touch"
+	request = f.request(f.previewIntent(warlockChoice(replace)), uuid.Nil)
+	f.rollsBack(request, nil, choiceStages...)
+	request, result = f.races(request)
+	f.replays(request, result)
+	receipt = receiptAs[srd521.CreationChoiceReceipt](t, result)
+	if len(receipt.Warlock.Removed) != 7 || len(receipt.Warlock.Added) != 2 {
+		t.Fatalf("replacement: %+v", receipt.Warlock)
+	}
+	saved := f.savedBuild()
+	after := srd521.WarlockGrants(&saved, 5)
+	if !slices.Equal(srd521.WithoutWarlockSource(after, "invocation/agonizing-blast:chill-touch"), srd521.WithoutWarlockSource(grants, "invocation/"+integrationTome)) {
+		t.Fatalf("other sources changed:\n%+v\n%+v", after, grants)
+	}
+	if saved.Features.InvocationReplacedAt != 5 || saved.Features.Subclass != srd521.FiendPatron || !slices.Equal(saved.Casting.SpellCohort.Spells, old.Casting.SpellCohort.Spells) {
+		t.Fatalf("saved %+v", saved.Features)
+	}
+	f.refused(warlockChoice("replace-invocation/armor-of-shadows/"+integrationTome), "already replaced an invocation at Warlock level 5")
+
+	// A prepared spell is learned and replaced once per level; a stale
+	// preview is refused after another choice changed the build.
+	stale := f.request(f.previewIntent(warlockChoice("spell/invisibility")), uuid.Nil)
+	r := f.request(f.previewIntent(warlockChoice("replace-spell/hold-person/misty-step")), uuid.Nil)
+	f.roll(r)
+	if _, err := f.featureEngine().ConfirmAction(context.Background(), f.campaign, stale); !errors.Is(err, engine.ErrActionRefresh) {
+		t.Fatalf("stale confirmation: %v", err)
+	}
+	f.roll(f.request(f.previewIntent(warlockChoice("spell/invisibility")), uuid.Nil))
+	f.refused(warlockChoice("replace-spell/misty-step/hold-person"), "already replaced a prepared spell")
+	saved = f.savedBuild()
+	if got := saved.Casting.SpellCohort.Spells; !slices.Equal(got, []string{"eldritch-blast", "chill-touch", "misty-step", "invisibility"}) || saved.Features.SpellReplacedAt != 5 {
+		t.Fatalf("spells %v", got)
+	}
+	// The saved Fiend Spells and book are still castable as before: Fireball
+	// from the Fiend Patron.
+	if s := f.sheet(); !slices.ContainsFunc(s.Spellcasting.Spells, func(sp srd521.Spell) bool { return sp.ID == "fireball" && sp.Prepared }) {
+		t.Fatal("Fireball lost")
+	}
+	var kept bool
+	f.must(testPool.QueryRow(context.Background(), `SELECT stats->'custom'->>'keep'='7' FROM player_characters WHERE id=$1`, f.actor).Scan(&kept))
+	if !kept {
+		t.Fatal("unrelated JSON lost")
+	}
+}
+
+// #1530, #1531, #1532, #1533: Pact of the Blade conjures a weapon item and
+// bonds with it; a new bond, a dismissal and losing the invocation end it and
+// the weapon disappears. With the bond the Warlock attacks with Charisma and
+// proficiency.
+func TestIntegrationPactOfTheBladeConjuresAttacksAndEnds(t *testing.T) {
+	f := newWarlockTable(t, 3, map[string]any{"invocations": []string{srd521.FeaturePactOfTheBlade}}, "eldritch-blast", "chill-touch")
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,abilities,charisma}','18') WHERE id=$1`, f.actor)
+	bond := func(entry string) game.ActionIntent {
+		return game.ActionIntent{Kind: srd521.FeaturePactOfTheBlade, EntryID: entry}
+	}
+	f.refused(bond("longbow"), "Simple or Martial Melee")
+	f.refused(bond(srd521.PactBladeEnd), "no pact weapon")
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(bond("longsword"))
+	if !p.Available || campaignSnapshot(t, f.campaign) != before || !strings.Contains(strings.Join(p.Options, " "), "Conjure a Longsword") {
+		t.Fatalf("preview: %+v", p)
+	}
+	request := f.request(p, uuid.Nil)
+	f.rollsBack(request, nil, [2]string{"player_characters", "UPDATE"}, [2]string{"items", "INSERT"}, [2]string{"turn_attempts", "INSERT"}, [2]string{"session_logs", "INSERT"})
+	request, result := f.races(request)
+	f.replays(request, result)
+	if got := f.pactItems(); !slices.Equal(got, []string{"longsword"}) || f.ledger().PactWeapon != "longsword" {
+		t.Fatalf("after the bond: %v %+v", got, f.ledger())
+	}
+	// A new bond ends the first; a dismissal ends the bond.
+	receipt := receiptAs[srd521.PactBladeReceipt](t, f.roll(f.request(f.previewIntent(bond("greatsword")), uuid.Nil)))
+	if receipt.Ended != "longsword" || !slices.Equal(f.pactItems(), []string{"greatsword"}) {
+		t.Fatalf("rebond: %+v %v", receipt, f.pactItems())
+	}
+	f.roll(f.request(f.previewIntent(bond(srd521.PactBladeEnd)), uuid.Nil))
+	if len(f.pactItems()) != 0 || f.ledger().PactWeapon != "" {
+		t.Fatalf("dismissed: %v", f.pactItems())
+	}
+
+	// Bonded with a Longsword, the Warlock attacks with Charisma 18 (+4) and
+	// the bond's proficiency (+2) instead of Strength 16 (+3) alone.
+	f.roll(f.request(f.previewIntent(bond("longsword")), uuid.Nil))
+	var item uuid.UUID
+	f.must(testPool.QueryRow(context.Background(), `SELECT id FROM items WHERE player_character_id=$1 AND jsonb_exists(properties,'srd521_pact_weapon')`, f.actor).Scan(&item))
+	f.monkWolfFoe(5)
+	f.exec(`UPDATE npcs SET hp=100 WHERE id=$1`, f.target)
+	f.act(combat.EncounterStart, item.String(), f.target, 18, 1)
+	attack := f.previewIntent(attackIntent(item))
+	if !attack.Available || attack.Modifier.Value != 6 || !strings.Contains(strings.Join(attack.Options, " "), "Pact weapon") {
+		t.Fatalf("attack preview: %+v", attack)
+	}
+	hit := receiptAs[srd521.AttackReceipt](t, f.act(srd521.MartialAttack, item.String(), f.target, 15, 4))
+	if hit.Modifier.Value != 6 || hit.Total != 21 || hit.DamageModifier != 4 || hit.Damage != 8 {
+		t.Fatalf("attack: %+v", hit)
+	}
+	// Conjuring in the encounter would spend a Bonus Action.
+	f.refused(bond("greatsword"), "Bonus Action")
+}
+
+// #1533, #1738: replacing Pact of the Blade ends its bond and the weapon
+// disappears; nothing else changes.
+func TestIntegrationReplacingPactOfTheBladeEndsTheBond(t *testing.T) {
+	f := newWarlockTable(t, 3, map[string]any{"invocations": []string{srd521.FeaturePactOfTheBlade, srd521.FeatureArmorOfShadows}}, "eldritch-blast", "chill-touch")
+	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: srd521.FeaturePactOfTheBlade, EntryID: "longsword"}), uuid.Nil))
+	var plain uuid.UUID
+	f.must(testPool.QueryRow(context.Background(), `INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,equipped,properties)VALUES($1,$2,'Dagger','weapon','common',false,'{"srd521_id":"dagger"}')RETURNING id`, f.campaign, f.actor).Scan(&plain))
+	request := f.request(f.previewIntent(warlockChoice("replace-invocation/pact-of-the-blade/agonizing-blast:eldritch-blast")), uuid.Nil)
+	f.rollsBack(request, nil, [2]string{"player_characters", "UPDATE"}, [2]string{"items", "DELETE"}, [2]string{"turn_attempts", "INSERT"})
+	receipt := receiptAs[srd521.CreationChoiceReceipt](t, f.roll(request))
+	if len(f.pactItems()) != 0 || f.ledger().PactWeapon != "" || !slices.ContainsFunc(receipt.Warlock.Removed, func(g srd521.WarlockGrant) bool { return g.Kind == "proficiency" && g.ID == "longsword" }) {
+		t.Fatalf("after replacement: %v %+v", f.pactItems(), receipt.Warlock)
+	}
+	if n := f.number(`SELECT count(*) FROM items WHERE id=$1`, plain); n != 1 {
+		t.Fatal("an ordinary weapon disappeared")
+	}
+	if got := f.ledger().Invocations; !slices.Equal(got, []string{srd521.FeatureArmorOfShadows, "agonizing-blast:eldritch-blast"}) {
+		t.Fatalf("invocations %v", got)
+	}
+}
