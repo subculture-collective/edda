@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
@@ -211,5 +212,99 @@ func TestIntegrationArcheryAddsToRangedAttackRolls(t *testing.T) {
 	r := receiptAs[srd521.AttackReceipt](t, f.roll(f.request(p, f.target), 9, 3))
 	if r.Total != 14 || r.Outcome != "hit" {
 		t.Fatalf("bow: %+v", r)
+	}
+}
+
+// #385: Alert's Initiative Swap. The Fighter (d20 7 + 1 + Alert's 2 = 10)
+// rolls after the foe (15 + 2) and before the friendly Hound (1 + 2). The
+// window holds the foe's first turn until the swap; then the foe and the Hound
+// act before the Fighter.
+func TestIntegrationAlertInitiativeSwap(t *testing.T) {
+	f := newFeatEncounter(t, []map[string]any{{"grant": "background", "feat": "alert"}}, nil)
+	ally := f.addNPC("Hound", 30)
+	f.wolfFacts(f.target, 100, 30, "foe", ally)
+	f.wolfFacts(ally, 30, 10, "ally")
+	start := f.previewIntent(game.ActionIntent{Kind: combat.EncounterStart})
+	result := f.roll(f.request(start, f.target), 7, 15, 1)
+	e := f.encounter()
+	if !e.AlertSwap || e.Active().Player || e.Active().Ally || len(npcReceipts(t, result)) != 0 || !strings.Contains(result.Narrative, "Alert: before the first turn") {
+		t.Fatalf("start: %+v %s", e.Actors, result.Narrative)
+	}
+
+	// Nothing else is available while the window waits, and the window
+	// refuses a foe, an unknown ID and an Incapacitated ally.
+	if p := f.previewIntent(game.ActionIntent{Kind: combat.EncounterEndTurn}); p.Available || !strings.Contains(p.Reason, "Alert") {
+		t.Fatalf("end turn: %+v", p)
+	}
+	for _, entry := range []string{f.target.String(), uuid.NewString(), "", "first"} {
+		if p := f.previewIntent(game.ActionIntent{Kind: combat.EncounterAlertSwap, EntryID: entry}); p.Available {
+			t.Fatalf("swap with %q: %+v", entry, p)
+		}
+	}
+	setIncapacitated := func(on bool) {
+		f.trusted(func(_ pgx.Tx, e *combat.Encounter) error {
+			for i := range e.Actors {
+				if e.Actors[i].Ally {
+					e.Actors[i].Incapacitated = on
+				}
+			}
+			return nil
+		})
+	}
+	setIncapacitated(true)
+	if p := f.previewIntent(game.ActionIntent{Kind: combat.EncounterAlertSwap, EntryID: ally.String()}); p.Available {
+		t.Fatalf("incapacitated ally: %+v", p)
+	}
+	setIncapacitated(false)
+
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(game.ActionIntent{Kind: combat.EncounterAlertSwap, EntryID: ally.String()})
+	if !p.Available || len(p.Targets) != 1 || p.Targets[0].ID != ally || !strings.Contains(p.Options[0], "you take 3 and Hound takes 10") || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	request := f.request(p, uuid.Nil)
+	// The foe bites the Hound it is engaged with (d20 15, d6 4) and the Hound
+	// bites back (d20 15, d6 6).
+	faces := []int{15, 4, 15, 6}
+	f.rollsBack(request, faces, [2]string{"turn_attempts", "INSERT"}, [2]string{"session_logs", "INSERT"}, [2]string{"campaigns", "UPDATE"})
+	request, result = f.races(request, faces...)
+	f.replays(request, result)
+	e = f.encounter()
+	order := []int{}
+	for _, a := range e.Actors {
+		order = append(order, a.Initiative)
+	}
+	if e.AlertSwap || !e.Active().Player || !slices.Equal(order, []int{17, 10, 3}) || !e.Actors[1].Ally || len(npcReceipts(t, result)) != 2 || !strings.Contains(result.Narrative, "swap Initiative with Hound (10 and 3)") {
+		t.Fatalf("swap: %+v %s", e.Actors, result.Narrative)
+	}
+	if p := f.previewIntent(game.ActionIntent{Kind: combat.EncounterAlertSwap, EntryID: combat.AlertKeep}); p.Available {
+		t.Fatal("a second swap")
+	}
+
+	// Without an ally, or without Alert, no window opens.
+	for name, feats := range map[string][]map[string]any{"no ally": {{"grant": "background", "feat": "alert"}}, "no Alert": nil} {
+		g := newFeatEncounter(t, feats, nil)
+		if name == "no Alert" {
+			hound := g.addNPC("Hound", 30)
+			g.wolfFacts(g.target, 100, 30, "foe", hound)
+			g.wolfFacts(hound, 30, 10, "ally")
+			g.roll(g.request(g.previewIntent(game.ActionIntent{Kind: combat.EncounterStart}), g.target), 7, 1, 1)
+		} else {
+			g.roll(g.request(g.previewIntent(game.ActionIntent{Kind: combat.EncounterStart}), g.target), 7, 1)
+		}
+		if g.encounter().AlertSwap {
+			t.Fatalf("%s: window opened", name)
+		}
+	}
+
+	// Keeping the order lets the waiting foe act.
+	k := newFeatEncounter(t, []map[string]any{{"grant": "background", "feat": "alert"}}, nil)
+	hound := k.addNPC("Hound", 30)
+	k.wolfFacts(k.target, 100, 30, "foe", hound)
+	k.wolfFacts(hound, 30, 10, "ally")
+	k.roll(k.request(k.previewIntent(game.ActionIntent{Kind: combat.EncounterStart}), k.target), 7, 15, 1)
+	kept := k.roll(k.request(k.previewIntent(game.ActionIntent{Kind: combat.EncounterAlertSwap, EntryID: combat.AlertKeep}), uuid.Nil), 15, 4)
+	if e := k.encounter(); e.AlertSwap || !e.Active().Player || !strings.Contains(kept.Narrative, "keep the rolled Initiative order") || len(npcReceipts(t, kept)) != 1 {
+		t.Fatalf("keep: %+v %s", e.Actors, kept.Narrative)
 	}
 }

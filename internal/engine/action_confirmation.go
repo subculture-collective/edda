@@ -243,7 +243,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, ErrActionRefresh
 		}
 	}
-	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterHellishRebuke && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != srd521.EndConcentration && request.Intent.Kind != srd521.TempHPChoice && request.Intent.Kind != srd521.FailedSaveChoice && !srd521.IsCounterspell(request.Intent.Kind) {
+	// While Alert's Initiative Swap window is open, only its answer is taken.
+	if encounter != nil && encounter.AlertSwap != (request.Intent.Kind == combat.EncounterAlertSwap) {
+		return nil, ErrActionRefresh
+	}
+	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterAlertSwap && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterHellishRebuke && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != srd521.EndConcentration && request.Intent.Kind != srd521.TempHPChoice && request.Intent.Kind != srd521.FailedSaveChoice && !srd521.IsCounterspell(request.Intent.Kind) {
 		var spendErr error
 		if request.Intent.Kind == srd521.SpellCast {
 			spendErr = prepared.SpendCast(encounter, pc.ID, request.Intent)
@@ -368,6 +372,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, err
 			}
 		}
+		// Alert's Initiative Swap waits between the roll and the first turn.
+		if srd521.HasFeat(sheet, srd521.FeatAlert) {
+			encounter.OpenAlertSwap()
+		}
 		// Rolling Initiative is the event Superior Inspiration answers.
 		if superior, err = resolveSuperiorInspiration(ctx, tx, campaignID, pc, sheet); err != nil {
 			return nil, err
@@ -386,6 +394,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			if allies > 0 {
 				narrative = fmt.Sprintf("Initiative rolled for the encounter with %d %s and %d %s.", len(foes)-allies, map[bool]string{true: "foe", false: "foes"}[len(foes)-allies == 1], allies, map[bool]string{true: "ally", false: "allies"}[allies == 1]) + initiativeNote(encounter) + turnOrderNote(encounter)
 			}
+		}
+		if encounter.AlertSwap {
+			narrative += " Alert: before the first turn, swap your Initiative with a willing ally or keep the rolled order."
 		}
 		if superior != nil && superior.Regained > 0 {
 			narrative += fmt.Sprintf(" Superior Inspiration: %d Bardic Inspiration %s regained (%d now).", superior.Regained, map[bool]string{true: "use", false: "uses"}[superior.Regained == 1], superior.UsesAfter)
@@ -951,6 +962,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			}
 			narrative += text
 		}
+	} else if request.Intent.Kind == combat.EncounterAlertSwap {
+		swap, err := resolveAlertSwap(encounter, request.Intent.EntryID)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		receipt, tool, label = swap, "srd_encounter", "Alert Initiative Swap"
+		narrative = swap.narrative()
 	} else if request.Intent.Kind == combat.EncounterCuttingWords {
 		if encounter == nil || !encounter.CuttingWordsPending() || encounter.SpendCuttingWords() != nil {
 			return nil, ErrActionRefresh

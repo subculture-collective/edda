@@ -20,6 +20,9 @@ const (
 	defenseSource = prefix + "feats/defense"
 	twfSource     = prefix + "feats/two-weapon-fighting"
 
+	// FeatAlert is the Alert feat's ID.
+	FeatAlert = "alert"
+
 	// ArcheryBonus is the Ranged weapon attack bonus of the Archery feat.
 	ArcheryBonus = 2
 	// DefenseBonus is the Armor Class bonus of the Defense feat.

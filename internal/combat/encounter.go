@@ -351,6 +351,9 @@ type Encounter struct {
 	TurnEffects []TurnEffect `json:"turn_effects,omitempty"`
 	// Light is the scene's trusted light ruling (scene_light.go).
 	Light *SceneLight `json:"light,omitempty"`
+	// AlertSwap is Alert's Initiative Swap window, open between rolling
+	// Initiative and the first turn (alert.go).
+	AlertSwap bool `json:"alert_swap,omitempty"`
 	// Focus is the foe whose facts are Space, Bandit, Beast and NPCTactic;
 	// Target is the foe the player last aimed at. Both stay empty with one
 	// foe (foes.go).
