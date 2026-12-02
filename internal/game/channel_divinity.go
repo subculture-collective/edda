@@ -183,7 +183,11 @@ func prepareChannelDivinity(pc domain.PlayerCharacter, intent ActionIntent, enco
 			unavailable("No creature is ruled within 30 feet.")
 			return
 		}
-		p.Options = []string{pool + " Choose the Undead within 30 feet: each makes a Wisdom saving throw or has the Frightened and Incapacitated conditions for 1 minute. The effect ends early on a target that takes any damage. A chosen creature that is not Undead is not affected."}
+		p.Options = []string{pool + " Choose the Undead within 30 feet: each makes a Wisdom saving throw or has the Frightened and Incapacitated conditions for 1 minute, and tries to move as far from you as it can on its turns. The effect ends early on a target that takes any damage, when you are Incapacitated or die, and after 1 minute. A chosen creature that is not Undead is not affected."}
+		if srd521.TurnUndeadSear(entry) {
+			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:character/feature/cleric/sear-undead")
+			p.Options = append(p.Options, fmt.Sprintf("Sear Undead: roll %dd8 Radiant once (your Wisdom modifier, at least 1); each Undead that fails the save takes that damage. The damage does not end Turn Undead.", srd521.SearUndeadDice(sheet.Abilities["wisdom"].Modifier.Value)))
+		}
 	case srd521.ChannelPreserve:
 		if !prepareChannelPreserve(pc, sheet, entry, encounter, level, pool, p) {
 			return

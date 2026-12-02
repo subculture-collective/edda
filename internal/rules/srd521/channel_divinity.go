@@ -14,6 +14,9 @@ const (
 	FeatureTurnUndead  = "turn-undead"
 	FeatureSearUndead  = "sear-undead"
 
+	// SearUndeadOption is the Turn Undead entry's option that adds Sear Undead.
+	SearUndeadOption = "sear"
+
 	// SearUndeadLevel is the Cleric level that adds Wisdom-modifier d8 Radiant
 	// damage to Turn Undead.
 	SearUndeadLevel = 5

@@ -67,6 +67,18 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	if encounter.Multi() && encounter.Active().HP <= 0 {
 		return receipts, effects, emanation.endTurn(ctx, encounter)
 	}
+	// An Undead that failed Turn Undead's save tries to move as far from the
+	// Cleric as it can; the Incapacitated condition it also has leaves it no
+	// action, so its turn ends after the move.
+	if encounter.Budget.Turned {
+		if _, err := commandedTurn(ctx, tx, campaignID, encounter, emanation, srd521.CommandFlee); err != nil {
+			return nil, nil, err
+		}
+		if encounter.Reaction.Pending != nil {
+			return receipts, effects, nil
+		}
+		return receipts, effects, emanation.endTurn(ctx, encounter)
+	}
 	// An Incapacitated creature takes no action and holds its position. A
 	// Prone one that can acts first by standing up.
 	if encounter.Active().IsIncapacitated() {

@@ -11,12 +11,14 @@ import (
 	"strings"
 	"testing"
 
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 // clericOptions are the saved choices of a class feature Cleric in a
@@ -130,7 +132,9 @@ func TestIntegrationLifeDomainHealing(t *testing.T) {
 	e := newClericEnv(t, "Life healing", clericOptions{level: 6, wisdom: 16, subclass: srd521.LifeDomain}, "detect-magic")
 	e.exec(`UPDATE player_characters SET hp=2 WHERE id=$1`, e.bram)
 	e.exec(`UPDATE player_characters SET hp=10 WHERE id=$1`, e.mira)
-	hp := func(id fmt.Stringer) string { return e.scalar(`SELECT hp::text FROM player_characters WHERE id=$1`, id) }
+	hp := func(id fmt.Stringer) string {
+		return e.scalar(`SELECT hp::text FROM player_characters WHERE id=$1`, id)
+	}
 
 	// Cure Wounds is a Life Domain spell: always prepared, no prepared list.
 	heal := e.cast("cure-wounds", 2, e.bram)
@@ -235,7 +239,7 @@ func TestIntegrationDivineInterventionCastsWithNoSlot(t *testing.T) {
 }
 
 func (e *circleEnv) featureCounter(key string) string {
-	return e.scalar(`SELECT COALESCE(stats#>>'{srd521,features,` + key + `}','0') FROM player_characters WHERE id=$1`, e.mira)
+	return e.scalar(`SELECT COALESCE(stats#>>'{srd521,features,`+key+`}','0') FROM player_characters WHERE id=$1`, e.mira)
 }
 
 // newClericTable is a class feature Cleric of level with the cast entitlement
@@ -309,4 +313,98 @@ func TestIntegrationClericChoicesSaveOnceAndFollowTheRest(t *testing.T) {
 		t.Fatalf("prepared: %v %+v", got, saved.Features.SpellsPreparedRest)
 	}
 	f.refused(clericChoice("prepare-spells/command"), "Long Rest")
+}
+
+// #566: Sear Undead adds one shared Radiant roll to Turn Undead, dealt to each
+// Undead that fails the save and to no other, with no extra action or use; its
+// damage does not end the Turn Undead effect.
+func TestIntegrationSearUndeadDamagesEachUndeadThatFailsOnce(t *testing.T) {
+	// Level 4 is too low.
+	young, _ := channelTable(t, "cleric", 4, 10, "")
+	young.refused(channel("turn-undead:sear"), "Sear Undead needs Cleric level 5")
+	young.refused(channel("turn-undead:sooner"), "Choose turn-undead or turn-undead:sear")
+
+	// Level 7, Wisdom +1: one d8. DC 12 against the Skeleton's save of -1.
+	f, skeleton := channelTable(t, "cleric", 7, 10, "")
+	p := f.previewIntent(channel("turn-undead:sear"))
+	if !p.Available || !containsCost(p.Costs, "magic-action", 1) || !strings.Contains(strings.Join(p.Options, " "), "Sear Undead: roll 1d8 Radiant once") {
+		t.Fatalf("preview: %+v", p)
+	}
+	request := f.request(p, uuid.Nil)
+	request.TargetIDs = []uuid.UUID{f.target, skeleton}
+	// The save d20 shows 2 (fails), then the one d8 shows 4.
+	result := f.roll(request, 2, 4)
+	turn := receiptAs[srd521.ChannelReceipt](t, result)
+	if len(turn.Results) != 2 || !slices.Equal(turn.Dice, []int{4}) || turn.Total != 4 || turn.Results[1].Damage != 4 || turn.Results[0].Damage != 0 || !strings.Contains(turn.Results[1].Outcome, "takes 4 radiant damage from Sear Undead") || f.channelSpent() != 1 {
+		t.Fatalf("receipt: %+v", turn)
+	}
+	// The Skeleton had 5 Hit Points and still holds both conditions: Sear's
+	// damage did not end the effect.
+	held := f.actor2(skeleton)
+	if held.HP != 1 || !held.Conditions.HasFromSource(srd521.ConditionIncapacitated, srd521.TurnUndeadConditionSource) || len(f.encounter().Afflictions) != 2 {
+		t.Fatalf("skeleton: hp %d %+v afflictions %+v", held.HP, held.Conditions, f.encounter().Afflictions)
+	}
+	if wolf := f.actor2(f.target); wolf.HP != 100-0 && wolf.HP <= 0 {
+		t.Fatalf("wolf: %d", wolf.HP)
+	}
+
+	// A save that succeeds takes no damage and gets no condition.
+	g, skeleton2 := channelTable(t, "cleric", 7, 10, "")
+	request = g.request(g.previewIntent(channel("turn-undead:sear")), uuid.Nil)
+	request.TargetIDs = []uuid.UUID{skeleton2}
+	turn = receiptAs[srd521.ChannelReceipt](t, g.roll(request, 20))
+	if turn.Results[0].Damage != 0 || len(turn.Dice) != 0 || g.actor2(skeleton2).HP != 5 || len(g.encounter().Afflictions) != 0 {
+		t.Fatalf("saved: %+v", turn)
+	}
+	// Ordinary Turn Undead rolls no Sear dice.
+	h, skeleton3 := channelTable(t, "cleric", 7, 10, "")
+	request = h.request(h.previewIntent(channel("turn-undead")), uuid.Nil)
+	request.TargetIDs = []uuid.UUID{skeleton3}
+	turn = receiptAs[srd521.ChannelReceipt](t, h.roll(request, 2))
+	if turn.Results[0].Damage != 0 || len(turn.Dice) != 0 || h.actor2(skeleton3).HP != 5 {
+		t.Fatalf("plain: %+v", turn)
+	}
+}
+
+// #565: an Undead still turned moves as far from the Cleric as it can on its
+// turn and takes no action; the effect ends when the Cleric is Incapacitated
+// or dies, and later damage ends it as before.
+func TestIntegrationTurnedCreatureMovesAwayUntilTheEffectEnds(t *testing.T) {
+	turned := func(f *featureTable) {
+		f.trusted(func(_ pgx.Tx, e *combat.Encounter) error {
+			for i := range e.Actors {
+				if e.Actors[i].ID == f.target {
+					e.Actors[i].Conditions.Instances = append(e.Actors[i].Conditions.Instances, srd521.ConditionInstance{ID: "turn-undead:x:incapacitated", Condition: srd521.ConditionIncapacitated, Source: srd521.TurnUndeadConditionSource})
+				}
+			}
+			e.StartAffliction(combat.Affliction{CastID: "x:incapacitated", Spell: srd521.TurnUndeadSpell, CasterID: f.actor, TargetID: f.target, InstanceID: "turn-undead:x:incapacitated", Source: srd521.TurnUndeadConditionSource, DamageEnds: true}, srd521.ChannelFearRounds)
+			return nil
+		})
+	}
+	f, _ := channelTable(t, "cleric", 7, 10, "")
+	turned(f)
+	// The turned creature starts to flee from 5 feet: the player's Opportunity
+	// Attack decision comes first, as for Command's Flee. It makes no attack.
+	turn := f.act(combat.EncounterEndTurn, "", uuid.Nil)
+	pending := f.encounter().Reaction.Pending
+	if !strings.Contains(turn.Narrative, "is turned: on this turn it moves as far from the Cleric as it can") || len(payloadOf(t, turn).NPC) != 0 || pending == nil || !pending.Flee || pending.TargetID != f.target {
+		t.Fatalf("turn: %s npc %+v pending %+v", turn.Narrative, payloadOf(t, turn).NPC, pending)
+	}
+
+	// The Cleric Incapacitated ends the effect on its next turn start; the
+	// creature then does what it would: it is not turned.
+	g, _ := channelTable(t, "cleric", 7, 10, "")
+	turned(g)
+	g.trusted(func(_ pgx.Tx, e *combat.Encounter) error {
+		for i := range e.Actors {
+			if e.Actors[i].Player {
+				e.Actors[i].Conditions.Instances = append(e.Actors[i].Conditions.Instances, srd521.ConditionInstance{ID: "stunned", Condition: srd521.ConditionIncapacitated, Source: "srd-5.2.1:content/test"})
+			}
+		}
+		return nil
+	})
+	turn = g.act(combat.EncounterEndTurn, "", uuid.Nil, 1)
+	if strings.Contains(turn.Narrative, "is turned:") || !strings.Contains(turn.Narrative, "Turn Undead ends on") || len(g.encounter().Afflictions) != 0 || g.actor2(g.target).Conditions.HasFromSource(srd521.ConditionIncapacitated, srd521.TurnUndeadConditionSource) {
+		t.Fatalf("incapacitated Cleric: %s afflictions %+v", turn.Narrative, g.encounter().Afflictions)
+	}
 }

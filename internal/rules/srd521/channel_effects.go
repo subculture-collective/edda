@@ -76,6 +76,16 @@ type ChannelReceipt struct {
 	SourceIDs []string `json:"source_ids"`
 }
 
+// TurnUndeadSear reports a Turn Undead entry that also uses Sear Undead:
+// "turn-undead:sear".
+func TurnUndeadSear(entry string) bool { return entry == ChannelTurnUndead+":"+SearUndeadOption }
+
+// TurnUndeadEntryValid reports the plain Turn Undead entry or the Sear Undead
+// one.
+func TurnUndeadEntryValid(entry string) bool {
+	return entry == ChannelTurnUndead || TurnUndeadSear(entry)
+}
+
 // SparkMode reads a Divine Spark entry such as "divine-spark:heal".
 func SparkMode(entry string) (string, bool) {
 	base, mode, found := strings.Cut(entry, ":")
@@ -201,6 +211,12 @@ func ChannelUnavailableReason(sheet *CharacterSheet, entry string) string {
 			return fmt.Sprintf("Abjure Foes needs Paladin level %d.", AbjureFoesLevel)
 		}
 	case ChannelDivineSpark, ChannelTurnUndead:
+		if ChannelEntryBase(entry) == ChannelTurnUndead && !TurnUndeadEntryValid(entry) {
+			return "Choose turn-undead or turn-undead:sear."
+		}
+		if TurnUndeadSear(entry) && level < SearUndeadLevel {
+			return fmt.Sprintf("Sear Undead needs Cleric level %d.", SearUndeadLevel)
+		}
 		if level < ClericChannelDivinityLevel {
 			return fmt.Sprintf("%s needs Cleric level %d.", map[string]string{ChannelDivineSpark: "Divine Spark", ChannelTurnUndead: "Turn Undead"}[ChannelEntryBase(entry)], ClericChannelDivinityLevel)
 		}

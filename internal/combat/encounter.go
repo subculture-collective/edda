@@ -270,6 +270,9 @@ type TurnBudget struct {
 	// Dazed says the active creature failed Cunning Strike's Daze save: this
 	// turn it has only one of a move, an action or a Bonus Action.
 	Dazed bool `json:"dazed,omitempty"`
+	// Turned says the active creature is held by Turn Undead: on this turn it
+	// moves as far from the Cleric as it can (engine/channel_divinity.go).
+	Turned bool `json:"turned,omitempty"`
 	// StunUsed says the Monk already used Stunning Strike this turn.
 	StunUsed bool `json:"stun_used,omitempty"`
 	// SavageUsed says Savage Attacker rolled twice on a hit this turn.

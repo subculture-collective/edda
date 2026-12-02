@@ -127,7 +127,7 @@ func channelSense(encounter *combat.Encounter, r *srd521.ChannelReceipt) string 
 // channelFear makes one creature save and, on a failure, gives it the
 // Frightened condition (and Incapacitated for Turn Undead) until damage, for
 // 1 minute. It returns the result.
-func channelFear(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, encounter *combat.Encounter, id uuid.UUID, spell, source string, incapacitate bool, dc int, request PreparedAction, dice srd521.Dice) (srd521.ChannelResult, error) {
+func channelFear(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, encounter *combat.Encounter, id uuid.UUID, spell, source string, incapacitate bool, dc int, sear *searUndead, request PreparedAction, dice srd521.Dice) (srd521.ChannelResult, error) {
 	a := encounterActor(encounter, id)
 	if a == nil || a.Player || a.HP <= 0 {
 		return srd521.ChannelResult{}, ErrActionRefresh
@@ -145,6 +145,28 @@ func channelFear(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	if saved {
 		result.Outcome = saveWord(true, "wisdom") + ": no effect"
 		return result, nil
+	}
+	// Sear Undead's one roll damages each Undead that failed, before the
+	// conditions: its damage does not end Turn Undead, later damage does.
+	var searNote string
+	if sear != nil {
+		if !sear.rolled {
+			rolls, total, err := srd521.RollCohortDice(sear.count, 8, dice)
+			if err != nil {
+				return result, err
+			}
+			sear.rolls, sear.total, sear.rolled = rolls, total, true
+		}
+		hurt, err := damageAreaTarget(ctx, tx, campaignID, id, false, []srd521.DamagePart{{Type: "radiant", Amount: sear.total}}, "sear-undead-"+request.ActionID.String(), encounter, dice)
+		if err != nil {
+			return result, err
+		}
+		result.Damage = hurt.Taken
+		searNote = fmt.Sprintf(" and takes %d radiant damage from Sear Undead%s", hurt.Taken, hurt.Note)
+		if after := encounterActor(encounter, id); after == nil || after.HP <= 0 || !activeEncounter(encounter) {
+			result.Outcome = saveWord(false, "wisdom") + searNote + " and falls"
+			return result, nil
+		}
 	}
 	conditions := []string{srd521.ConditionFrightened}
 	if incapacitate {
@@ -170,11 +192,11 @@ func channelFear(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	}
 	switch {
 	case len(given) == 0:
-		result.Outcome = saveWord(false, "wisdom") + ": it is immune to the condition"
+		result.Outcome = saveWord(false, "wisdom") + searNote + ": it is immune to the condition"
 	case spell == srd521.AbjureFoesSpell:
 		result.Outcome = saveWord(false, "wisdom") + ": it is Frightened for 1 minute or until it takes damage, and on its turns can do only one of moving, taking an action or taking a Bonus Action"
 	default:
-		result.Outcome = saveWord(false, "wisdom") + ": it is " + strings.Join(given, " and ") + " for 1 minute, until it takes damage"
+		result.Outcome = saveWord(false, "wisdom") + searNote + ": it is " + strings.Join(given, " and ") + " for 1 minute, until it takes damage"
 	}
 	return result, nil
 }
@@ -190,7 +212,7 @@ func channelAbjure(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 		if !encounter.IsFoe(id) {
 			return "", ErrActionRefresh
 		}
-		result, err := channelFear(ctx, tx, campaignID, pc, encounter, id, srd521.AbjureFoesSpell, srd521.AbjureFoesConditionSource, false, dc, request, dice)
+		result, err := channelFear(ctx, tx, campaignID, pc, encounter, id, srd521.AbjureFoesSpell, srd521.AbjureFoesConditionSource, false, dc, nil, request, dice)
 		if err != nil {
 			return "", err
 		}
@@ -200,6 +222,15 @@ func channelAbjure(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 	return "Abjure Foes with a Magic action: " + strings.Join(lines, "; ") + ".", nil
 }
 
+// searUndead is Sear Undead's one shared roll: rolled with the first Undead that
+// fails its save, and dealt to each one that fails.
+type searUndead struct {
+	count  int
+	rolled bool
+	rolls  []int
+	total  int
+}
+
 // channelTurnUndead plays Turn Undead on each chosen creature: one that is not
 // Undead is not affected and rolls nothing.
 func channelTurnUndead(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, encounter *combat.Encounter, ids []uuid.UUID, request PreparedAction, r *srd521.ChannelReceipt, dice srd521.Dice) (string, error) {
@@ -207,10 +238,18 @@ func channelTurnUndead(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 		return "", ErrActionRefresh
 	}
 	dc := srd521.ChannelSaveDC(sheet, "wisdom")
+	var sear *searUndead
+	if srd521.TurnUndeadSear(request.Intent.EntryID) {
+		sear = &searUndead{count: srd521.SearUndeadDice(sheet.Abilities["wisdom"].Modifier.Value)}
+	}
 	var lines []string
 	for _, id := range ids {
 		a := encounterActor(encounter, id)
 		if a == nil || a.Player || a.HP <= 0 {
+			// An earlier Sear Undead may have ended the encounter.
+			if sear != nil && sear.rolled && !activeEncounter(encounter) {
+				break
+			}
 			return "", ErrActionRefresh
 		}
 		if !srd521.IsUndead(game.ChannelCreatureType(encounter, id)) {
@@ -219,14 +258,16 @@ func channelTurnUndead(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			lines = append(lines, result.Target+" "+result.Outcome)
 			continue
 		}
-		result, err := channelFear(ctx, tx, campaignID, pc, encounter, id, srd521.TurnUndeadSpell, srd521.TurnUndeadConditionSource, true, dc, request, dice)
+		result, err := channelFear(ctx, tx, campaignID, pc, encounter, id, srd521.TurnUndeadSpell, srd521.TurnUndeadConditionSource, true, dc, sear, request, dice)
 		if err != nil {
 			return "", err
 		}
 		r.Results = append(r.Results, result)
 		lines = append(lines, result.Target+" "+result.Outcome)
 	}
-	r.Note = "A turned creature's movement away from you is not played."
+	if sear != nil && sear.rolled {
+		r.Dice, r.Total = sear.rolls, sear.total
+	}
 	return "Turn Undead with a Magic action: " + strings.Join(lines, "; ") + ".", nil
 }
 
@@ -379,4 +420,25 @@ func pcOffers(encounter *combat.Encounter, pc domain.PlayerCharacter, sheet *srd
 		}
 	}
 	return out
+}
+
+// turnUndeadTurn ends Turn Undead on every creature whose Cleric is
+// Incapacitated or dead, each condition instance of this effect only, and marks
+// an Undead that is still turned: on its turn it moves as far from the Cleric
+// as it can.
+func (r *emanationRun) turnUndeadTurn(encounter *combat.Encounter, creature uuid.UUID) {
+	for _, a := range slices.Clone(encounter.Afflictions) {
+		if a.Spell != srd521.TurnUndeadSpell {
+			continue
+		}
+		if caster := encounterActor(encounter, a.CasterID); caster == nil || caster.HP <= 0 || caster.IsIncapacitated() {
+			if gone := encounter.EndAffliction(a.TargetID, a.CastID); gone != nil {
+				r.areaNotes = append(r.areaNotes, fmt.Sprintf("Turn Undead ends on %s: the Cleric is Incapacitated or dead.", actorName(encounter, a.TargetID)))
+			}
+		}
+	}
+	if slices.ContainsFunc(encounter.Afflictions, func(a combat.Affliction) bool { return a.Spell == srd521.TurnUndeadSpell && a.TargetID == creature }) && encounter.IsFoe(creature) {
+		encounter.Budget.Turned = true
+		r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s is turned: on this turn it moves as far from the Cleric as it can.", actorName(encounter, creature)))
+	}
 }
