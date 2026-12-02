@@ -71,6 +71,7 @@ export interface CheckReceipt {
   automatic_failure?: string;
   /** Indomitable Might: the Strength score replaced this rolled total. */
   indomitable_might?: { rolled_total: number; score: number };
+  reliable_talent?: { rolled: number; used: number };
   outcome: 'unknown' | 'success' | 'failure';
   source_ids: string[];
 }
@@ -93,6 +94,8 @@ export interface SaveDamageReceipt {
   indomitable?: { original: CheckReceipt; bonus: number; uses_before: number; uses_after: number };
   /** A failed save the Monk rerolled with Focus; `check` is the new roll that stands. */
   survivor?: { original: CheckReceipt; focus_before: number; focus_after: number };
+  /** A failed save whose d20 the Rogue's Stroke of Luck turned into 20; `check` is the new total. */
+  stroke_of_luck?: { original: CheckReceipt };
   concentration?: EffectReceipt; zero_hp?: ZeroHPReceipt; source_ids: string[];
 }
 export interface Spellcasting {
@@ -938,7 +941,7 @@ export interface Encounter {
  /** Why the player's last Rage ended. */
  rage_ended?: string;
  // A pending reaction is an opportunity attack, or with deflect or cutting_words an NPC hit waiting for Deflect Attacks or Cutting Words.
- reaction?: { available: boolean; pending?: { id: string; target_id: string; weapon_id: string; space_revision: string; deflect?: { index: number; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; cutting_words?: { index: number; armor_class: number; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } } } };
+ reaction?: { available: boolean; pending?: { id: string; target_id: string; weapon_id: string; space_revision: string; deflect?: { index: number; feature?: string; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; cutting_words?: { index: number; armor_class: number; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } } } };
  npc_tactic?: string;
  space?: { distance_feet: number | null; line_of_sight: boolean | null; cover: string; revision: string };
  id: string;

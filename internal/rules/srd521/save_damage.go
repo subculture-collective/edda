@@ -50,6 +50,9 @@ type SaveDamage struct {
 	// Survivor is the Monk's standing choice to reroll this save with
 	// Disciplined Survivor if it fails (monk_features.go).
 	Survivor bool
+	// StrokeOfLuck is the Rogue's standing choice to turn this save's d20
+	// into a 20 if it fails with a DC the player knows (rogue.go).
+	StrokeOfLuck bool
 }
 
 // Validate accepts one damage type, rolled with one kind of die, against one
@@ -76,6 +79,14 @@ func SaveForHalfDamage(ability string, rolled int, success, hasEvasion bool) int
 		return rolled / 2
 	}
 	return rolled
+}
+
+// EvasionSource is the Monk's or the Rogue's Evasion.
+func EvasionSource(sheet *CharacterSheet) string {
+	if IsRogueFixture(sheet) {
+		return rogueEvasionSource
+	}
+	return evasionSource
 }
 
 // EvasionApplies reports a Dexterity save for half that Evasion changes: the
@@ -109,6 +120,8 @@ type SaveDamageReceipt struct {
 	Indomitable *IndomitableReroll `json:"indomitable,omitempty"`
 	// Survivor records a failed save the Monk rerolled with Focus.
 	Survivor *SurvivorReroll `json:"survivor,omitempty"`
+	// StrokeOfLuck records a failed save whose d20 the Rogue turned into 20.
+	StrokeOfLuck *StrokeOfLuck `json:"stroke_of_luck,omitempty"`
 	// Concentration is the caster's Constitution save after the damage.
 	Concentration *EffectReceipt `json:"concentration,omitempty"`
 	// ZeroHP records dropping to 0 HP: Unconscious, or death by massive damage.
@@ -174,6 +187,15 @@ func ResolveSaveDamage(sheet *CharacterSheet, effect SaveDamage, dice Dice) (*Sa
 			r.Survivor, r.Check, success = reroll, rerolled, ok
 			r.SourceIDs = append(r.SourceIDs, survivorSource)
 		}
+		if !success && effect.StrokeOfLuck {
+			if reason := StrokeOfLuckReason(sheet, effect.DCKnown); reason != "" {
+				return nil, fmt.Errorf("%s", reason)
+			}
+			luck := &StrokeOfLuck{Original: *r.Check, SourceIDs: []string{strokeOfLuckSource}}
+			r.StrokeOfLuck = luck
+			r.Check, success = strokeOfLuck(r.Check, effect.DC)
+			r.SourceIDs = append(r.SourceIDs, strokeOfLuckSource)
+		}
 	}
 	r.Outcome = "failure"
 	if success {
@@ -181,7 +203,7 @@ func ResolveSaveDamage(sheet *CharacterSheet, effect SaveDamage, dice Dice) (*Sa
 	}
 	r.Evasion = EvasionApplies(sheet, effect.Ability, effect.Conditions)
 	if r.Evasion {
-		r.SourceIDs = append(r.SourceIDs, evasionSource)
+		r.SourceIDs = append(r.SourceIDs, EvasionSource(sheet))
 	}
 	r.SaveDamage = SaveForHalfDamage(effect.Ability, r.Rolled, success, r.Evasion)
 	r.Damage = r.SaveDamage
@@ -234,6 +256,9 @@ func (r *SaveDamageReceipt) Narrative(name string) string {
 			fmt.Fprintf(&b, " Bless added %d (1d4).", r.Check.Bless.Die)
 		}
 		b.WriteString(r.Indomitable.IndomitableNote(r.Check))
+		if l := r.StrokeOfLuck; l != nil {
+			fmt.Fprintf(&b, " Stroke of Luck: the failed save (total %d) counts its d20 as 20, for a total of %d.", l.Original.Total, r.Check.Total)
+		}
 		if s := r.Survivor; s != nil {
 			fmt.Fprintf(&b, " Disciplined Survivor: the failed save (total %d) is rerolled; the new roll (total %d) stands. Focus Points %d to %d.", s.Original.Total, r.Check.Total, s.FocusBefore, s.FocusAfter)
 		}

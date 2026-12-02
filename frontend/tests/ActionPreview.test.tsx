@@ -675,3 +675,32 @@ it('hides Lay On Hands from a sheet without the feature', () => {
   const values = Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value);
   expect(values.some(value => value.startsWith('combat-lay-on-hands'))).toBe(false);
 });
+
+// The isolated Rogue's Steady Aim, Dagger attack and Stroke of Luck.
+it('offers the isolated Rogue Steady Aim, its Dagger and Stroke of Luck', async () => {
+  const rogue = {
+    ...sheet, scope: 'rogue-20-features-isolated-fixture',
+    capabilities: ['sneak-attack', 'steady-aim', 'stroke-of-luck'].map(id => ({ id, label: id, source_id: 's', playable: true })),
+    resources: [{ id: 'hit-dice', label: 'Hit Dice (d8)', current: 20, maximum: 20, source_id: 's' }, { id: 'stroke-of-luck', label: 'Stroke of Luck', current: 1, maximum: 1, source_id: 's' }],
+    save_damage: { id: 's1', ability: 'wisdom', dc: 20, damage_type: 'psychic', dice_count: 2, die_sides: 6 },
+  } as unknown as CharacterSheetProjection;
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="rogue" actorId="hero" sheet={rogue} /></QueryClientProvider>);
+  const menu = screen.getByLabelText('Character action');
+  const values = Array.from((menu as HTMLSelectElement).options).map(option => option.value);
+  expect(values).toEqual(expect.arrayContaining(['combat-steady-aim', 'save-damage-resolve:stroke-of-luck']));
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-steady-aim' } });
+  await userEvent.selectOptions(menu, 'combat-steady-aim');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('rogue', { actor_id: 'hero', kind: 'combat-steady-aim' });
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'save-damage-resolve', entry_id: 's1:stroke-of-luck' } });
+  await userEvent.selectOptions(menu, 'save-damage-resolve:stroke-of-luck');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('rogue', { actor_id: 'hero', kind: 'save-damage-resolve', entry_id: 's1:stroke-of-luck' });
+});
+
+it('hides the Rogue entries from a character without them', () => {
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="plain" actorId="hero" sheet={{ ...sheet, save_damage: { id: 's1', dc: 15 } } as unknown as CharacterSheetProjection} /></QueryClientProvider>);
+  const values = Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value);
+  expect(values).not.toContain('combat-steady-aim');
+  expect(values).not.toContain('save-damage-resolve:stroke-of-luck');
+});

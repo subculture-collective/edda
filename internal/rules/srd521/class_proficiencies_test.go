@@ -238,8 +238,10 @@ func TestClassTraitsMatchCatalogue(t *testing.T) {
 		if skills.Select != traits.classSkillCount() || !slices.Equal(skills.OptionKeys, want) {
 			t.Errorf("%s skills: %d %v", class, skills.Select, skills.OptionKeys)
 		}
-		if traits.tools != nil && !slices.Contains(root.RequiredMechanics, backgroundKey+"tools/herbalism-kit") {
-			t.Errorf("%s tools: %v", class, root.RequiredMechanics)
+		for _, tool := range traits.tools {
+			if !slices.Contains(root.RequiredMechanics, backgroundKey+"tools/"+tool) && !slices.Contains(root.RequiredMechanics, backgroundKey+class+"/tools/"+tool) {
+				t.Errorf("%s tools: %v", class, root.RequiredMechanics)
+			}
 		}
 		if traits.toolChoice {
 			tools := choices["srd-5.2.1:character/choice/monk/tools"]

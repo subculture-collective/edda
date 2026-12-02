@@ -22,6 +22,7 @@ export function CheckReceipt({ receipt }: { readonly receipt: Receipt }) {
       {receipt.modifier.derivation.map((term, index) => <li key={index}>{term.label}: {term.value}<small className="block break-all text-pewter">{term.source_id}</small></li>)}
     </ul>
     <p>Total: {receipt.total}</p>
+    {receipt.reliable_talent && <p>Reliable Talent: the d20 rolled {receipt.reliable_talent.rolled} and counts as {receipt.reliable_talent.used}.</p>}
     {receipt.indomitable_might && <p>Indomitable Might: your Strength score {receipt.indomitable_might.score} replaced the rolled total {receipt.indomitable_might.rolled_total}.</p>}
     <p>{receipt.dc === undefined ? 'DC undisclosed' : `DC: ${receipt.dc}`}</p>
     <p className="capitalize">{outcome}</p>

@@ -166,6 +166,7 @@ var creationChoiceClasses = map[string]creationChoiceClass{
 	"monk":      {"Monk", 8, 5, []string{"strength", "dexterity"}},
 	"paladin":   {"Paladin", 10, 6, []string{"wisdom", "charisma"}},
 	"ranger":    {"Ranger", 10, 6, []string{"strength", "dexterity"}},
+	"rogue":     {"Rogue", 8, 5, []string{"dexterity", "intelligence"}},
 	"sorcerer":  {"Sorcerer", 6, 4, []string{"constitution", "charisma"}},
 	"wizard":    {"Wizard", 6, 4, []string{"intelligence", "wisdom"}},
 }

@@ -77,6 +77,10 @@ var classTraitTable = map[string]classTraits{
 		skills: []string{"athletics", "insight", "intimidation", "medicine", "persuasion", "religion"}},
 	"monk": {hitDie: 8, saves: []string{"strength", "dexterity"}, weapons: []string{"simple", "martial-light"}, armor: []string{},
 		skills: []string{"acrobatics", "athletics", "history", "insight", "religion", "stealth"}, toolChoice: true},
+	// The Rogue's martial training covers only weapons with Finesse or Light
+	// (RogueWeaponProficient).
+	"rogue": {hitDie: 8, saves: []string{"dexterity", "intelligence"}, weapons: []string{"simple", "martial-finesse-or-light"}, armor: []string{"light"}, tools: []string{"thieves-tools"},
+		skills: []string{"acrobatics", "athletics", "deception", "insight", "intimidation", "investigation", "perception", "persuasion", "sleight-of-hand", "stealth"}, skillChoices: 4},
 }
 
 // monkTools are the Monk's tool options: one type of Artisan's Tools or one
@@ -174,7 +178,7 @@ func PreviewBarbarianOrigin(o BarbarianOrigin) (*BarbarianProvenance, error) {
 func PreviewClassOrigin(o ClassOrigin) (*ClassProvenance, error) {
 	traits, ok := classTraitTable[o.Class]
 	if !ok {
-		return nil, fmt.Errorf("unsupported class: Barbarian, Cleric, Druid, Fighter, Monk, Paladin or Ranger only")
+		return nil, fmt.Errorf("unsupported class: Barbarian, Cleric, Druid, Fighter, Monk, Paladin, Ranger or Rogue only")
 	}
 	bg, ok := originBackgrounds[o.Background]
 	if o.Species != "human" || !ok {

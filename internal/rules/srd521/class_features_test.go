@@ -125,7 +125,7 @@ func TestClassFeatureFixtureNeedsItsExplicitEntitlement(t *testing.T) {
 			"forged level":   func(f *featureBuild) { f.level = 8 },
 			"level six":      func(f *featureBuild) { f.level = 6 },
 			"level one":      func(f *featureBuild) { f.level = 1 },
-			"other class":    func(f *featureBuild) { f.build.Class = "rogue" },
+			"other class":    func(f *featureBuild) { f.build.Class = "paladin" },
 			"fighter":        func(f *featureBuild) { f.build.Class = "fighter" },
 			"casting":        func(f *featureBuild) { f.build.Casting = &CastingBuild{} },
 			"fighting style": func(f *featureBuild) { f.build.FightingStyle = "defense" },

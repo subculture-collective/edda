@@ -58,6 +58,9 @@ const (
 	// the Attack action, spends; they are never an intent's kind.
 	EncounterDetonatePalm = "detonate-quivering-palm"
 	EncounterForgoAttack  = "forgo-attack"
+	// EncounterSteadyAim is the isolated Rogue's Steady Aim, a Bonus Action
+	// taken before any movement this turn.
+	EncounterSteadyAim = "combat-steady-aim"
 )
 
 // StunAdvantage is the label of the Advantage a successful Stunning Strike
@@ -86,6 +89,10 @@ type EncounterActor struct {
 	// AttacksPerAction is how many attacks the actor's Attack action makes on
 	// its turn, from its sheet at the encounter start. Zero means one.
 	AttacksPerAction int `json:"attacks_per_action,omitempty"`
+	// Elusive says the player is the level 18 Rogue, from its sheet at the
+	// encounter start: no attack roll against it has Advantage unless it is
+	// Incapacitated.
+	Elusive bool `json:"elusive,omitempty"`
 	// Dodging is set by the Dodge action until the start of the actor's next
 	// turn. Dodge reads it with the actor's current conditions and Speed.
 	Dodging bool `json:"dodging,omitempty"`
@@ -161,6 +168,13 @@ type TurnBudget struct {
 	FrenzyDealt bool `json:"frenzy_dealt,omitempty"`
 	// StunUsed says the Monk already used Stunning Strike this turn.
 	StunUsed bool `json:"stun_used,omitempty"`
+	// SneakAttackUsed says the Rogue's Sneak Attack dealt damage this turn,
+	// whoever's turn it is.
+	SneakAttackUsed bool `json:"sneak_attack_used,omitempty"`
+	// SteadyAim says the Rogue's next attack roll this turn has Advantage;
+	// SpeedZero says Steady Aim left its Speed at 0 for the rest of the turn.
+	SteadyAim bool `json:"steady_aim,omitempty"`
+	SpeedZero bool `json:"speed_zero,omitempty"`
 	// Acted says the actor spent an action, Bonus Action, attack or movement
 	// this turn. Superior Defense is only chosen at the start of a turn.
 	Acted bool `json:"acted,omitempty"`
@@ -274,7 +288,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		if err := e.spendAction(kind != srd521.SpellCast); err != nil {
 			return err
 		}
-		if kind == EncounterDash {
+		if kind == EncounterDash && !e.Budget.SpeedZero {
 			e.Budget.Movement += actorSpeed(*e.Active())
 		}
 		if kind == EncounterDodge {
@@ -285,6 +299,14 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 			return fmt.Errorf("bonus action already spent")
 		}
 		e.Budget.BonusAction = false
+	case EncounterSteadyAim:
+		switch {
+		case !e.Budget.BonusAction:
+			return fmt.Errorf("bonus action already spent")
+		case e.Budget.Moved > 0:
+			return fmt.Errorf("Steady Aim needs you not to have moved this turn.")
+		}
+		e.Budget.BonusAction, e.Budget.SteadyAim, e.Budget.SpeedZero, e.Budget.Movement = false, true, true, 0
 	case EncounterStand:
 		half := e.StandCost()
 		if !e.Active().Prone {
@@ -564,7 +586,8 @@ func (e *Encounter) PlayerAttackRoll(attackRoll, reckless bool) error {
 		p.Reckless = true
 	}
 	if own && attackRoll {
-		e.Budget.AttackRolled = true
+		// Steady Aim gives only the next attack roll Advantage.
+		e.Budget.AttackRolled, e.Budget.SteadyAim = true, false
 	}
 	if r := p.Rage; r != nil {
 		// On another creature's turn the Rage reaches the end of the
@@ -656,6 +679,9 @@ func (e *Encounter) IncomingAttack() (srd521.IncomingAttack, error) {
 	if player.Reckless {
 		target.Advantage = append(target.Advantage, srd521.RecklessTarget)
 	}
+	if player.Elusive && !player.IsIncapacitated() {
+		target.Advantage = nil
+	}
 	return target, nil
 }
 
@@ -682,6 +708,10 @@ func (e *Encounter) PlayerAttack() (srd521.IncomingAttack, []string, error) {
 	if e.player().Reckless {
 		facts.Advantage = append(facts.Advantage, srd521.RecklessAdvantage)
 		facts.SourceIDs = append(facts.SourceIDs, srd521.RecklessSource)
+	}
+	if e.Active().Player && e.Budget.SteadyAim {
+		facts.Advantage = append(facts.Advantage, srd521.SteadyAimAdvantage)
+		facts.SourceIDs = append(facts.SourceIDs, srd521.SteadyAimSource)
 	}
 	return srd521.IncomingAttack{Advantage: facts.Advantage, Disadvantage: facts.Disadvantage, CriticalOnHit: facts.CriticalOnHit}, facts.SourceIDs, nil
 }

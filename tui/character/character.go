@@ -348,6 +348,12 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 				support = "web client only; the TUI has no command"
 			case capability.ID == srd521.FeatureIndomitable && srd521.IsClassFeatureFixture(sheet):
 				support = "supported on a declared save in the web client only"
+			case slices.Contains([]string{srd521.FeatureSneakAttack, srd521.FeatureSteadyAim, srd521.FeatureUncannyDodge, srd521.FeatureElusive}, capability.ID) && srd521.IsRogueFixture(sheet):
+				support = "supported in web client encounters; the TUI has none"
+			case capability.ID == srd521.FeatureStrokeOfLuck && srd521.IsRogueFixture(sheet):
+				support = "supported on a declared save in the web client only"
+			case capability.ID == srd521.FeatureReliableTalent && srd521.IsRogueFixture(sheet):
+				support = "supported on proficient skill checks"
 			case capability.ID == "tactical-mind":
 				support = "saved failed-check window only"
 			case capability.Playable:

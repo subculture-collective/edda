@@ -127,7 +127,7 @@ func saveDamageNotes(sheet *srd521.CharacterSheet, effect srd521.SaveDamage, con
 		} else {
 			notes = append(notes, "Evasion is unavailable while you are Incapacitated.")
 		}
-		sources = append(sources, "srd-5.2.1:content/monk/evasion")
+		sources = append(sources, srd521.EvasionSource(sheet))
 	}
 	for _, source := range sheet.Resistances {
 		if source.DamageType == effect.DamageType {
@@ -148,9 +148,13 @@ func prepareSaveDamage(ctx context.Context, database statedb.DBTX, campaign doma
 	// An entry ending in ":indomitable" is the declaration's ID plus the
 	// Fighter's standing choice to reroll a known failure.
 	id, indomitable := strings.CutSuffix(intent.EntryID, srd521.IndomitableEntry)
-	survivor := false
+	survivor, luck := false, false
 	if !indomitable {
 		id, survivor = strings.CutSuffix(id, srd521.SurvivorEntry)
+	}
+	if !indomitable && !survivor {
+		// The Rogue's standing choice to turn a failure's d20 into a 20.
+		id, luck = strings.CutSuffix(id, srd521.StrokeOfLuckEntry)
 	}
 	var effect srd521.SaveDamage
 	if found && declErr == nil {
@@ -217,6 +221,12 @@ func prepareSaveDamage(ctx context.Context, database statedb.DBTX, campaign doma
 			return result, nil
 		}
 	}
+	if luck {
+		if reason := srd521.StrokeOfLuckReason(sheet, effect.DCKnown); reason != "" {
+			p.Reason = reason
+			return result, nil
+		}
+	}
 	// An active Aura of Protection adds to a Paladin's own saving throw.
 	withAura := *sheet
 	aura := srd521.ApplyAuraOfProtection(&withAura, &conditions)
@@ -246,6 +256,10 @@ func prepareSaveDamage(ctx context.Context, database statedb.DBTX, campaign doma
 	if survivor {
 		p.Options = append(p.Options, fmt.Sprintf("Disciplined Survivor: if this save fails, you spend 1 Focus Point (you have %d) and reroll it, and you must use the new roll, even if it is worse. A success, or a save that fails without a roll, spends none.", srd521.FocusLeft(sheet)))
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/monk/disciplined-survivor")
+	}
+	if luck {
+		p.Options = append(p.Options, "Stroke of Luck: if this save fails, its d20 counts as a 20 and your modifiers are added again; the save succeeds only if that total meets the DC. That spends the use until you finish a Short or Long Rest. A success, or a save that fails without a roll, spends nothing.")
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rogue/stroke-of-luck")
 	}
 	p.Available, p.Reason = true, ""
 	result.SaveDamage = declared

@@ -242,6 +242,12 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 					emanation.recordSpeed(encounter)
 					return receipts, effects, nil
 				}
+				// The Rogue must see the attacker.
+				if srd521.CanUncannyDodge(sheet, attack, encounter.PlayerSeesFoe()) {
+					encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: npc.ID, SpaceRevision: encounter.Space.Revision, Deflect: &combat.DeflectTrigger{Attack: attack, Index: i, Feature: srd521.FeatureUncannyDodge}}
+					emanation.recordSpeed(encounter)
+					return receipts, effects, nil
+				}
 				// The Bard must see the attacker within 60 feet.
 				if srd521.CanCuttingWords(sheet, attack) && encounter.Space.SeenWithin(srd521.CuttingWordsRangeFeet) {
 					encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: npc.ID, SpaceRevision: encounter.Space.Revision, CuttingWords: &combat.CuttingWordsTrigger{Attack: attack, Index: i, ArmorClass: ac}}
@@ -312,6 +318,9 @@ func npcTurnNarrative(attacks []*srd521.AttackReceipt, effects []*srd521.EffectR
 		}
 		if d := attack.Deflect; d != nil {
 			narrative += fmt.Sprintf(" Deflect Attacks reduced %d to %d.", d.DamageBefore, d.DamageAfter)
+		}
+		if u := attack.UncannyDodge; u != nil {
+			narrative += fmt.Sprintf(" Uncanny Dodge halved %d to %d.", u.Before, u.After)
 		}
 		narrative += srd521.ResistanceNote(attack.Resistance)
 		if attack.ZeroHP != nil {
