@@ -45,6 +45,10 @@ func ReadEncounter(ctx context.Context, database statedb.DBTX, campaignID uuid.U
 	if encounter != nil && encounter.Reaction == nil {
 		encounter.Reaction = &combat.ReactionState{Available: true}
 	}
+	// A live Invisibility spell makes the player Invisible.
+	if err := MarkSpellInvisible(ctx, database, campaignID, encounter); err != nil {
+		return nil, err
+	}
 	return encounter, nil
 }
 
@@ -227,6 +231,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	}
 	if intent.Kind == srd521.FontOfInspirationUse {
 		return prepareFontOfInspiration(ctx, database, campaign, pc, intent, lock)
+	}
+	if intent.Kind == srd521.TirelessKind {
+		return prepareTireless(ctx, database, campaign, pc, intent)
 	}
 	if intent.Kind == srd521.FlexibleToPoints || intent.Kind == srd521.FlexibleToSlot {
 		return prepareFlexibleCasting(ctx, database, campaign, pc, intent)

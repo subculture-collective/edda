@@ -30,8 +30,9 @@ const (
 	SpikeGrowthSpell      = "spike-growth"
 	StoneskinSpell        = "stoneskin"
 
-	// RangerEffectsKey holds a character's live non-concentration Ranger spell
-	// effects: Longstrider, Barkskin and Darkvision.
+	// RangerEffectsKey holds a character's live non-concentration spell
+	// effects: Longstrider, Barkskin, Darkvision, the water spells and Mage
+	// Armor. The name stays for saved characters.
 	RangerEffectsKey = "srd521_ranger_effects"
 
 	// Alarm's explicit modes.
@@ -105,6 +106,8 @@ var rangerEffectRules = map[string]struct{ Potency, Seconds int }{
 	BarkskinSpell: {17, 3600},
 	// Darkvision: 150 feet.
 	DarkvisionSpell: {150, 8 * 3600},
+	// Mage Armor: a base Armor Class of 13 for 8 hours (buff_state.go).
+	MageArmorSpell: {MageArmorBaseAC, 8 * 3600},
 }
 
 // RangerEffectSeconds is a stored Ranger effect's duration.
@@ -197,6 +200,9 @@ func ApplyRangerEffects(sheet *CharacterSheet, effects []RangerEffect, recipient
 	if e, ok := governingRangerEffect(effects, DarkvisionSpell, recipient, now); ok {
 		sheet.Senses = slices.DeleteFunc(sheet.Senses, func(s SheetSense) bool { return s.ID == "darkvision" })
 		sheet.Senses = append(sheet.Senses, SheetSense{ID: "darkvision", Label: "Darkvision", Feet: e.Potency, Source: prefix + "spells/darkvision"})
+	}
+	if _, ok := governingRangerEffect(effects, MageArmorSpell, recipient, now); ok {
+		applyMageArmor(sheet)
 	}
 	if e, ok := governingRangerEffect(effects, BarkskinSpell, recipient, now); ok {
 		if ac := sheet.Defenses["armor-class"]; ac.Value < e.Potency {

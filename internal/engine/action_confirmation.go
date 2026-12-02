@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
@@ -300,9 +301,27 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		// The encounter takes ownership of the conditions saved outside it (for
 		// example Prone after a fall) until the encounter completes.
 		conditions := game.ReadConditions(pc.Stats)
-		advantage, _ := srd521.InitiativeCircumstances(sheet, conditions)
+		// A live Invisibility gives Advantage on Initiative too; it is read
+		// from its caster's Concentration, never saved on the actor.
+		initiative := conditions
+		invisible, err := game.SpellInvisibility(ctx, tx, campaignID, pc.ID, prepared.Clock)
+		if err != nil {
+			return nil, err
+		}
+		if invisible != "" {
+			initiative.Instances = append(slices.Clone(initiative.Instances), srd521.SpellInvisibleInstance(invisible))
+		}
+		advantage, _ := srd521.InitiativeCircumstances(sheet, initiative)
+		fly, err := game.ReadCohortEffects(ctx, tx, campaignID, pc.ID, srd521.FlySpell, prepared.Clock)
+		if err != nil {
+			return nil, err
+		}
+		speed := encounterSpeed(pc, sheet, prepared.Clock)
+		if len(fly) > 0 {
+			speed = max(speed, srd521.FlySpeedFeet)
+		}
 		// A derived Speed, such as Fast Movement's, becomes the turn's movement.
-		encounter, err = combat.NewEncounterWith(combat.EncounterActor{ID: pc.ID, Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Speed: encounterSpeed(pc, sheet, prepared.Clock), AttacksPerAction: sheet.AttacksPerAction(), Elusive: srd521.HasFeature(sheet, srd521.FeatureElusive), Courage: srd521.HasFeature(sheet, srd521.FeatureAuraOfCourage) && srd521.PaladinLevel(sheet) >= srd521.AuraOfCourageLevel, Conditions: conditions}, foes, sheet.Defenses["initiative"].Value, dice, advantage...)
+		encounter, err = combat.NewEncounterWith(combat.EncounterActor{ID: pc.ID, Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Speed: speed, AttacksPerAction: sheet.AttacksPerAction(), Elusive: srd521.HasFeature(sheet, srd521.FeatureElusive), Courage: srd521.HasFeature(sheet, srd521.FeatureAuraOfCourage) && srd521.PaladinLevel(sheet) >= srd521.AuraOfCourageLevel, Conditions: conditions}, foes, sheet.Defenses["initiative"].Value, dice, advantage...)
 		if err != nil {
 			return nil, err
 		}
@@ -587,6 +606,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = given, "srd_encounter", "Bardic Inspiration"
 		narrative = fmt.Sprintf("Bardic Inspiration with a Bonus Action: %s holds a d%d for one hour, until campaign second %d. %d Bardic Inspiration uses remain.", given.Target, given.Die, given.ExpiresAt, given.UsesAfter)
+	} else if request.Intent.Kind == srd521.TirelessKind {
+		tireless, err := confirmTireless(ctx, tx, campaignID, pc, sheet, prepared.Clock, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = tireless, "srd_encounter", "Tireless"
+		narrative = fmt.Sprintf("Tireless with a Magic action: 1d8 (%d) %+d. You %s. %d Tireless uses remain.", tireless.Die, tireless.Wisdom, tempHPOutcome(tireless.TempHP), tireless.UsesAfter)
 	} else if request.Intent.Kind == srd521.FlexibleToPoints || request.Intent.Kind == srd521.FlexibleToSlot {
 		var envelope struct {
 			Build srd521.Build `json:"srd521"`
@@ -780,6 +806,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		// Update only the authoritative equipment fields, preserving unknown metadata.
 		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(jsonb_set(stats,'{srd521,armor}',to_jsonb($1::text)),'{srd521,shield}',to_jsonb($2::boolean)),updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$4`, prepared.Build.Armor, prepared.Build.Shield, pc.ID, campaignID); err != nil {
 			return nil, err
+		}
+		// Donning armor ends Mage Armor; taking the armor off again doesn't
+		// bring it back.
+		if prepared.Build.Armor != "none" {
+			if err := endMageArmor(ctx, tx, campaignID, pc.ID); err != nil {
+				return nil, err
+			}
 		}
 		if equipment.Expired != nil {
 			if err := saveCaster(ctx, tx, campaignID, pc.ID, prepared.Build, pc.HP); err != nil {
@@ -1011,6 +1044,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, effect.HPAfter); err != nil {
 			return nil, err
 		}
+		// A completed Long Rest ends every pool of Temporary Hit Points.
+		if effect.TempHPRemoved, err = clearTempHPOnLongRest(ctx, tx, campaignID, pc.ID, effect); err != nil {
+			return nil, err
+		}
 		if effect.TimeAfter != effect.TimeBefore {
 			if err := saveSpellClock(ctx, tx, campaignID, effect.TimeAfter); err != nil {
 				return nil, err
@@ -1033,6 +1070,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			}
 			if effect.Wholeness != nil {
 				narrative += fmt.Sprintf(" Wholeness of Body uses %d to %d.", effect.Wholeness.Before, effect.Wholeness.After)
+			}
+			if effect.TempHPRemoved > 0 {
+				narrative += fmt.Sprintf(" %d Temporary Hit Points ended.", effect.TempHPRemoved)
 			}
 		} else {
 			narrative += fmt.Sprintf(" Time advanced %d seconds; HP %d to %d; slots %d to %d; Hit Dice %d to %d.", effect.TimeAfter-effect.TimeBefore, effect.HPBefore, effect.HPAfter, effect.SlotsBefore, effect.SlotsAfter, effect.HitDiceBefore, effect.HitDiceAfter)
@@ -1209,6 +1249,16 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if check.Guidance != nil {
 			narrative += fmt.Sprintf(" Guidance added %d (1d4).", check.Guidance.Die)
+		}
+	}
+	// Invisibility ends on its target right after it attacks, deals damage or
+	// casts a spell: after this action, which kept its benefit.
+	if endsInvisibility(request.Intent) {
+		if err := endInvisibilityOn(ctx, tx, campaignID, pc.ID, request.ActionID); err != nil {
+			return nil, err
+		}
+		if err := game.MarkSpellInvisible(ctx, tx, campaignID, encounter); err != nil {
+			return nil, err
 		}
 	}
 	payload := map[string]any{"receipt": receipt}

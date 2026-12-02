@@ -57,6 +57,10 @@ func TestRangerSlotCountsFollowTheTableAndRecoverOnALongRest(t *testing.T) {
 				want[fmt.Sprintf("spell-slot-%d", i+1)] = fmt.Sprintf("%d/%d", n, n)
 			}
 		}
+		// Tireless: Wisdom +1, so one use.
+		if level >= TirelessLevel {
+			want[FeatureTireless] = "1/1"
+		}
 		if got := resourceMap(rangerBuild(t, level).sheet()); fmt.Sprint(got) != fmt.Sprint(want) {
 			t.Errorf("level %d: %v, want %v", level, got, want)
 		}

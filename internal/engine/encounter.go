@@ -188,6 +188,11 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			// The player's conditions and AC are read again for each attack: an
 			// earlier Multiattack hit may have dropped it to 0 HP and Unconscious,
 			// with its Shield, or ended Shield of Faith.
+			// So is a live Invisibility, which the player's last action or
+			// an earlier hit's lost Concentration may have ended.
+			if err := game.MarkSpellInvisible(ctx, tx, campaignID, encounter); err != nil {
+				return nil, nil, err
+			}
 			target, err := encounter.IncomingAttack()
 			if err != nil {
 				return nil, nil, ErrActionRefresh

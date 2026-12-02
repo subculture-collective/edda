@@ -259,7 +259,8 @@ Charm Monster, Chain Lightning and Circle of Death for both, and Acid Arrow for
 the Wizard. The [second wave](spell-cohort.md#second-wave-of-sorcerer-and-wizard-spells)
 adds Disintegrate, Finger of Death, Freezing Sphere, Hold Monster, Magic Missile,
 Power Word Stun, Scorching Ray, Shatter, Sunburst and Vitriolic Sphere for both,
-Sorcerous Burst for the Sorcerer and Black Tentacles for the Wizard.
+Sorcerous Burst for the Sorcerer and Black Tentacles for the Wizard. The [buff spells](spell-cohort.md#buff-spells) add False Life,
+Mage Armor, Invisibility, Fly and Greater Invisibility for both.
 
 **Adding a spell.** Add its `CohortSpell` record (and its preview and
 confirmation, as for any cohort spell). If the printed Sorcerer or Wizard list

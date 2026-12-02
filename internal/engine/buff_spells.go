@@ -1,0 +1,257 @@
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+// saveTempHP saves a character's pool of Temporary Hit Points; nil removes it.
+func saveTempHP(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, pool *srd521.TempHP) error {
+	sql := `UPDATE player_characters SET stats=stats-'` + srd521.TempHPKey + `',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`
+	args := []any{actorID, campaignID}
+	if pool != nil {
+		encoded, err := json.Marshal(pool)
+		if err != nil {
+			return err
+		}
+		sql = `UPDATE player_characters SET stats=jsonb_set(stats,'{` + srd521.TempHPKey + `}',$3::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`
+		args = append(args, encoded)
+	}
+	tag, err := tx.Exec(ctx, sql, args...)
+	if err == nil && tag.RowsAffected() != 1 {
+		err = ErrActionRefresh
+	}
+	return err
+}
+
+// grantTempHP gives a character Temporary Hit Points in the caller's
+// transaction. Pools never add together: it keeps the higher. It is not
+// healing, so it leaves HP, the 0 HP state and every healing trigger alone.
+func grantTempHP(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, amount int, source string, now int) (srd521.TempHPReceipt, error) {
+	var stats []byte
+	if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, actorID, campaignID).Scan(&stats); err != nil {
+		return srd521.TempHPReceipt{}, err
+	}
+	current, err := srd521.DecodeTempHP(stats)
+	if err != nil {
+		return srd521.TempHPReceipt{}, ErrActionRefresh
+	}
+	after, r, err := srd521.GrantTempHP(current, amount, source, now)
+	if err != nil {
+		return r, ErrActionRefresh
+	}
+	if r.Kept == srd521.KeptNew {
+		err = saveTempHP(ctx, tx, campaignID, actorID, after)
+	}
+	return r, err
+}
+
+// tempHPOutcome describes a grant for a receipt.
+func tempHPOutcome(r srd521.TempHPReceipt) string {
+	if r.Kept == srd521.KeptOld {
+		return fmt.Sprintf("keeps its %d Temporary Hit Points, which are not fewer than the %d granted; pools never add together", r.Before, r.Granted)
+	}
+	if r.Before > 0 {
+		return fmt.Sprintf("has %d Temporary Hit Points, replacing its %d; pools never add together", r.After, r.Before)
+	}
+	return fmt.Sprintf("has %d Temporary Hit Points", r.After)
+}
+
+// clearTempHPOnLongRest removes a character's pool when a Long Rest completes
+// and returns how many Temporary Hit Points ended. A stopped Long Rest or a
+// Short Rest keeps them.
+func clearTempHPOnLongRest(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, effect *srd521.EffectReceipt) (int, error) {
+	if effect == nil || effect.Recharge == nil || effect.Recharge.Event != srd521.LongRestCompleted {
+		return 0, nil
+	}
+	var stats []byte
+	if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, actorID, campaignID).Scan(&stats); err != nil {
+		return 0, err
+	}
+	pool, err := srd521.DecodeTempHP(stats)
+	if err != nil {
+		return 0, ErrActionRefresh
+	}
+	if pool == nil {
+		return 0, nil
+	}
+	return pool.Amount, saveTempHP(ctx, tx, campaignID, actorID, nil)
+}
+
+// confirmBuff commits one buff spell's effect in the cast's transaction. The
+// concentration spells live in the caster's saved Concentration, which
+// confirmSpellCohort has already saved with its recipients.
+func confirmBuff(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, targets []game.CohortTarget, request PreparedAction, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
+	result := func(t game.CohortTarget, outcome string) {
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
+	}
+	switch plan.Spell.ID {
+	case srd521.FalseLifeSpell:
+		r.Dice = []int{dice.Intn(4) + 1, dice.Intn(4) + 1}
+		r.Total = srd521.FalseLifeAmount(r.Dice[0]+r.Dice[1], r.SlotLevel)
+		grant, err := grantTempHP(ctx, tx, campaignID, pc.ID, r.Total, srd521.SourceID(srd521.FalseLifeSpell), r.TimeAfter)
+		if err != nil {
+			return err
+		}
+		result(targets[0], tempHPOutcome(grant))
+	case srd521.MageArmorSpell:
+		for _, t := range targets {
+			if !srd521.WearsNoArmor(t.Raw) {
+				return ErrActionRefresh
+			}
+			effect := srd521.RangerEffect{Spell: srd521.MageArmorSpell, CastID: request.ActionID.String(), CasterID: pc.ID.String(), Potency: srd521.RangerEffectPotency(srd521.MageArmorSpell), StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.RangerEffectSeconds(srd521.MageArmorSpell)}
+			if err := storeRangerEffect(ctx, tx, campaignID, t.ID, effect, r.TimeAfter); err != nil {
+				return err
+			}
+			result(t, "has a base Armor Class of 13 plus its Dexterity modifier for 8 hours, until it dons armor")
+		}
+	case srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell:
+		for _, t := range targets {
+			outcome := "is Invisible for up to 1 minute while you concentrate"
+			if plan.Spell.ID == srd521.InvisibilitySpell {
+				outcome = "is Invisible for up to 1 hour while you concentrate; it ends on this creature right after it attacks, deals damage or casts a spell"
+			}
+			result(t, outcome)
+		}
+	case srd521.FlySpell:
+		for _, t := range targets {
+			result(t, "has a Fly Speed of 60 feet and can hover for up to 10 minutes while you concentrate")
+		}
+	default:
+		return ErrActionRefresh
+	}
+	return nil
+}
+
+// endsInvisibility reports a confirmed action that ends Invisibility on the
+// actor: an attack roll, damage it deals or a spell it casts. A follow-up
+// option that casts nothing (sense again, dismiss, move a mark) does not.
+func endsInvisibility(intent game.ActionIntent) bool {
+	switch intent.Kind {
+	case srd521.MartialAttack, combat.EncounterUnarmed, combat.EncounterBonusUnarmed, combat.EncounterReact, combat.EncounterDetonatePalm:
+		return true
+	case srd521.SpellCast:
+		_, choice, ok := srd521.ParseCohortEntry(intent.EntryID)
+		return !ok || !srd521.FollowUp(choice) || choice == srd521.FlameAttack
+	}
+	return false
+}
+
+// endInvisibilityOn ends every live Invisibility on actor, except one cast by
+// this very action: the spell ends on that target only. A cast left with no
+// target ends its caster's Concentration.
+func endInvisibilityOn(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, actionID uuid.UUID) error {
+	rows, err := tx.Query(ctx, `SELECT id,stats#>'{srd521,casting,concentration}' FROM player_characters WHERE campaign_id=$1 AND stats#>>'{srd521,casting,concentration,spell}'=$2 AND stats#>'{srd521,casting,concentration,recipient_ids}' ? $3 AND stats#>>'{srd521,casting,concentration,id}'<>$4 FOR UPDATE`, campaignID, srd521.InvisibilitySpell, actorID.String(), actionID.String())
+	if err != nil {
+		return err
+	}
+	type cast struct {
+		caster uuid.UUID
+		c      srd521.Concentration
+	}
+	var casts []cast
+	for rows.Next() {
+		var x cast
+		var raw []byte
+		if err := rows.Scan(&x.caster, &raw); err != nil {
+			rows.Close()
+			return err
+		}
+		if err := json.Unmarshal(raw, &x.c); err != nil {
+			rows.Close()
+			return err
+		}
+		casts = append(casts, x)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, x := range casts {
+		x.c.RecipientIDs = slices.DeleteFunc(x.c.RecipientIDs, func(id string) bool { return id == actorID.String() })
+		var tag interface{ RowsAffected() int64 }
+		if len(x.c.RecipientIDs) == 0 {
+			tag, err = tx.Exec(ctx, `UPDATE player_characters SET stats=stats#-'{srd521,casting,concentration}',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, x.caster, campaignID)
+		} else {
+			encoded, encodeErr := json.Marshal(x.c.RecipientIDs)
+			if encodeErr != nil {
+				return encodeErr
+			}
+			tag, err = tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,casting,concentration,recipient_ids}',$3::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, x.caster, campaignID, encoded)
+		}
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() != 1 {
+			return ErrActionRefresh
+		}
+	}
+	return nil
+}
+
+// endMageArmor removes every Mage Armor on a character that dons armor.
+func endMageArmor(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID) error {
+	var stats []byte
+	if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, actorID, campaignID).Scan(&stats); err != nil {
+		return err
+	}
+	stored, err := srd521.DecodeRangerEffects(stats)
+	if err != nil {
+		return ErrActionRefresh
+	}
+	kept := slices.DeleteFunc(slices.Clone(stored), func(e srd521.RangerEffect) bool { return e.Spell == srd521.MageArmorSpell })
+	if len(kept) == len(stored) {
+		return nil
+	}
+	encoded, err := json.Marshal(kept)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{`+srd521.RangerEffectsKey+`}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, encoded, actorID, campaignID)
+	return err
+}
+
+// confirmTireless spends one Tireless use as a Magic action and gives the
+// Ranger its Temporary Hit Points, in the caller's transaction.
+func confirmTireless(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, now int, dice srd521.Dice) (*srd521.TirelessReceipt, error) {
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	var stats []byte
+	if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, pc.ID, campaignID).Scan(&stats); err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal(stats, &envelope); err != nil {
+		return nil, err
+	}
+	pool, err := srd521.DecodeTempHP(stats)
+	if err != nil {
+		return nil, ErrActionRefresh
+	}
+	after, r, err := srd521.UseTireless(&envelope.Build, sheet, pool, now, dice)
+	if err != nil {
+		return nil, ErrActionRefresh
+	}
+	features, err := json.Marshal(envelope.Build.Features)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, features, pc.ID, campaignID); err != nil {
+		return nil, err
+	}
+	if r.TempHP.Kept == srd521.KeptNew {
+		if err := saveTempHP(ctx, tx, campaignID, pc.ID, after); err != nil {
+			return nil, err
+		}
+	}
+	return r, nil
+}

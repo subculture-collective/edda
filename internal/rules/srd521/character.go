@@ -100,6 +100,11 @@ type CharacterSheet struct {
 	// equal to its Speed; 0 without the feature.
 	ClimbSpeed int `json:"climb_speed,omitempty"`
 	SwimSpeed  int `json:"swim_speed,omitempty"`
+	// FlySpeed is the Fly Speed in feet a live Fly spell gives; 0 without one.
+	FlySpeed int `json:"fly_speed,omitempty"`
+	// TemporaryHP is the character's pool of Temporary Hit Points
+	// (buff_state.go). It is not part of HP.
+	TemporaryHP int `json:"temporary_hp,omitempty"`
 	// RageDamage is the isolated Barbarian's Rage Damage.
 	RageDamage int `json:"rage_damage,omitempty"`
 	// MonkLevel is the class level of the isolated Monk fixture.

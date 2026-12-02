@@ -86,7 +86,7 @@ func ApplyRangerSpellEffects(ctx context.Context, database statedb.DBTX, campaig
 	if inside {
 		srd521.ApplyPassWithoutTrace(sheet)
 	}
-	return nil
+	return applyBuffState(ctx, database, campaign, actor, now, sheet)
 }
 
 // insidePassWithoutTrace reports a character within a live Pass without Trace

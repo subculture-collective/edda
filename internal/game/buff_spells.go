@@ -1,0 +1,198 @@
+package game
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+func init() {
+	for id, text := range map[string]string{
+		srd521.FalseLifeSpell:           "Self: gain 2d4 + 4 Temporary Hit Points, 5 more for each slot level above 1. They don't add to a pool you already have: you keep the higher. Healing can't restore them, and they last until spent or until you finish a Long Rest.",
+		srd521.MageArmorSpell:           "A willing creature you touch that wears no armor has a base Armor Class of 13 plus its Dexterity modifier for 8 hours. Donning armor ends the spell. A Shield still adds. Fixture restriction: yourself and your own characters.",
+		srd521.InvisibilitySpell:        "A creature you touch (one more for each slot level above 2) is Invisible for up to 1 hour of concentration. The spell ends on a target right after it makes an attack roll, deals damage or casts a spell. Fixture restriction: yourself and your own characters.",
+		srd521.GreaterInvisibilitySpell: "A creature you touch is Invisible for up to 1 minute of concentration. Attacking or casting doesn't end it. Fixture restriction: yourself and your own characters.",
+		srd521.FlySpell:                 "A willing creature you touch (one more for each slot level above 3) has a Fly Speed of 60 feet and can hover for up to 10 minutes of concentration. Falling when the spell ends is not played: Edda has no altitude. Fixture restriction: yourself and your own characters.",
+	} {
+		cohortRules[id] = text
+	}
+}
+
+// prepareBuff offers a buff spell's targets: the caster, and the owner's other
+// living characters within touch. Mage Armor offers only those that wear no
+// armor, and Fly only willing ones.
+func prepareBuff(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan, slot, rangeFeet int, lock bool) (string, error) {
+	spell := plan.Spell
+	self := CohortTarget{ID: pc.ID, Kind: "self", Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Raw: pc.Stats}
+	plan.MaxTargets = srd521.BuffTargets(spell.ID, slot)
+	if spell.ID == srd521.FalseLifeSpell {
+		plan.Targets = []CohortTarget{self}
+		return "", nil
+	}
+	willing := spell.ID == srd521.FlySpell || spell.ID == srd521.MageArmorSpell
+	found, err := readCohortCharacters(ctx, database, campaign, pc, cohortNeeds{rangeFeet: rangeFeet, willing: willing}, lock)
+	if err != nil {
+		return "", err
+	}
+	for _, t := range append([]CohortTarget{self}, found...) {
+		if t.HP > 0 && (spell.ID != srd521.MageArmorSpell || srd521.WearsNoArmor(t.Raw)) {
+			plan.Targets = append(plan.Targets, t)
+		}
+	}
+	return "", nil
+}
+
+// ReadTempHP reads a character's pool of Temporary Hit Points. A creature that
+// is not a character has none.
+func ReadTempHP(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID) (*srd521.TempHP, error) {
+	var stats []byte
+	if err := database.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, actor, campaign).Scan(&stats); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return srd521.DecodeTempHP(stats)
+}
+
+// SpellInvisibility is the condition source of the live Invisibility or
+// Greater Invisibility that makes actor Invisible at campaign second now, or
+// "". The caster's saved Concentration is the authority, so the condition
+// ends with it.
+func SpellInvisibility(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, now int) (string, error) {
+	for _, spell := range []string{srd521.GreaterInvisibilitySpell, srd521.InvisibilitySpell} {
+		live, err := ReadCohortEffects(ctx, database, campaign, actor, spell, now)
+		if err != nil || len(live) > 0 {
+			return srd521.InvisibilitySourceOf(spell), err
+		}
+	}
+	return "", nil
+}
+
+// MarkSpellInvisible sets each player actor's Invisible condition from a live
+// Invisibility spell. It is read again every time, never saved.
+func MarkSpellInvisible(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, encounter *combat.Encounter) error {
+	if encounter == nil || encounter.Status != "active" {
+		return nil
+	}
+	now, ok := encounter.RollClock()
+	if !ok {
+		var err error
+		if now, err = ReadSpellClock(ctx, database, campaign); err != nil {
+			return err
+		}
+	}
+	for i, a := range encounter.Actors {
+		if !a.Player {
+			continue
+		}
+		source, err := SpellInvisibility(ctx, database, campaign, a.ID, now)
+		if err != nil {
+			return err
+		}
+		encounter.Actors[i].SpellInvisible = source
+	}
+	return nil
+}
+
+// applyBuffState lists a character's Temporary Hit Points, a live Fly Speed
+// and a live Invisibility on its sheet.
+func applyBuffState(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, now int, sheet *srd521.CharacterSheet) error {
+	pool, err := ReadTempHP(ctx, database, campaign, actor)
+	if err != nil {
+		return err
+	}
+	if pool != nil {
+		sheet.TemporaryHP = pool.Amount
+	}
+	fly, err := ReadCohortEffects(ctx, database, campaign, actor, srd521.FlySpell, now)
+	if err != nil {
+		return err
+	}
+	if len(fly) > 0 {
+		sheet.FlySpeed = srd521.FlySpeedFeet
+	}
+	source, err := SpellInvisibility(ctx, database, campaign, actor, now)
+	if err != nil {
+		return err
+	}
+	if source != "" {
+		label := "Invisible (Invisibility; ends after you attack, deal damage or cast a spell)"
+		if source == srd521.GreaterInvisibilitySource {
+			label = "Invisible (Greater Invisibility)"
+		}
+		sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: "spell-invisible", Label: label, SourceID: source})
+	}
+	return nil
+}
+
+// prepareTireless previews one Tireless use of the isolated Ranger: a Magic
+// action that gives it 1d8 plus its Wisdom modifier Temporary Hit Points. In
+// an active encounter it needs the Ranger's own turn and its action. It rolls
+// and writes nothing.
+func prepareTireless(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent) (*StoredAction, error) {
+	p, err := PrepareCharacterAction(ctx, campaign, pc, ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "wisdom"})
+	if err != nil {
+		return nil, err
+	}
+	result := &StoredAction{Preview: p}
+	p.Intent = intent
+	if !p.Available {
+		return result, nil
+	}
+	p.Available, p.Modifier, p.Targets = false, nil, []ActionTarget{}
+	p.Reason = "Tireless requires the isolated class feature Ranger of level 10 or more."
+	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	if err != nil || pc.UserID == uuid.Nil || pc.UserID != campaign.CreatedBy || intent.Ability != "" || intent.Skill != "" || intent.EntryID != "" || intent.SlotLevel != 0 {
+		return result, nil
+	}
+	if reason := srd521.TirelessReason(sheet); reason != "" {
+		p.Reason = reason
+		return result, nil
+	}
+	pool, err := srd521.DecodeTempHP(pc.Stats)
+	if err != nil {
+		p.Reason = "Your Temporary Hit Points are unreadable."
+		return result, nil
+	}
+	encounter, err := ReadEncounter(ctx, database, campaign.ID)
+	if err != nil {
+		return nil, err
+	}
+	if encounter != nil && encounter.Status == "active" {
+		switch {
+		case encounter.Reaction != nil && encounter.Reaction.Pending != nil:
+			p.Reason = "Choose or decline the pending reaction before continuing."
+			return result, nil
+		case !encounter.Active().Player || encounter.Active().ID != pc.ID:
+			p.Reason = "Tireless needs your own encounter turn."
+			return result, nil
+		case !encounter.Budget.Action:
+			p.Reason = "Your action is already spent this turn."
+			return result, nil
+		}
+		result.Encounter = encounter
+	}
+	if result.Clock, err = ReadSpellClock(ctx, database, campaign.ID); err != nil {
+		return nil, err
+	}
+	uses, _ := resourceOf(sheet, srd521.FeatureTireless)
+	wisdom := sheet.Abilities["wisdom"].Modifier.Value
+	held := 0
+	if pool != nil {
+		held = pool.Amount
+	}
+	p.CostStatus = "fixture-only"
+	p.SourceIDs = []string{"srd-5.2.1:content/ranger/tireless", srd521.TempHPSource}
+	p.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}, {ResourceID: srd521.FeatureTireless, Amount: 1}}
+	p.Options = []string{fmt.Sprintf("Magic action: gain 1d8 %+d Temporary Hit Points (at least 1). You hold %d; pools never add together, so you keep the higher. %d Tireless uses remain; a Long Rest restores them.", wisdom, held, uses)}
+	p.Available, p.Reason = true, ""
+	return result, nil
+}

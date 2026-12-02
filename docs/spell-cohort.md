@@ -327,6 +327,60 @@ is the player's own `escape` action; Edda's NPC does not try to break free.
 Sunburst ending magical Darkness and Magic Missile's Shield immunity have no
 model.
 
+## Temporary Hit Points
+
+Part of #2168 (#2067). A character's pool is saved as `stats.srd521_temp_hp`
+(`amount`, `source`, `granted_at`) and shown as the sheet's `temporary_hp`.
+It follows SRD 5.2.1 PDF p. 18:
+
+- Damage takes the pool first in the shared player damage path
+  (`applyPlayerDamage`), after Resistance; only the rest reaches Hit Points.
+  Concentration saves, Warding Bond's shared damage and the receipt still use
+  the whole damage. Death Ward and the 0 HP rules see only the rest. A pool
+  that reaches 0 is removed.
+- Pools never add together. A new grant replaces the pool only when it is
+  higher; otherwise the creature keeps its own, and the receipt says which
+  (`kept`: `new` or `old`). **Edda adaptation:** the source lets the creature
+  choose; Edda always records keeping the higher, which is never a worse
+  choice for a pool with no other ending.
+- Receiving Temporary Hit Points is not healing: HP, the 0 HP state and
+  healing triggers are untouched, and nothing caps the pool at the Hit Point
+  maximum. Healing never refills it.
+- A completed Long Rest of a class feature fixture removes the pool in its own
+  receipt (`temporary_hp_removed`). A stopped Long Rest and a Short Rest keep it.
+
+Only characters have a pool. No creature effect grants one, so the NPC damage
+path (`damageCreature`) has none to read.
+
+## Buff spells
+
+Part of the Sorcerer and Wizard trackers (#2151, #2153). These cohort spells
+are on both printed lists; the Cleric fixture can be entitled to them too. They
+target the caster and the owner's other living characters within touch
+(`srd521_spell_target` at 5 feet). In an encounter only the caster.
+
+| Spell | Resolves as |
+|---|---|
+| False Life (1) | Self. 2d4 + 4 Temporary Hit Points, +5 for each slot level above 1. |
+| Mage Armor (1) | A willing creature that wears no armor (its build's `armor` is `none`; a Shield is allowed). Saved in the character's effect store (`srd521_ranger_effects`, which now holds every non-concentration spell effect) for 8 hours. On the sheet the Unarmored base of 10 becomes 13; Dexterity and a Shield still add, and Barkskin's floor still applies after it. Casts don't combine. Equipping Chain Mail or a Chain Shirt removes it, and taking the armor off doesn't bring it back. |
+| Invisibility (2) | Concentration up to 1 hour; one creature, one more for each slot level above 2. The caster's Concentration lists the recipients, and the Invisible condition is read from it (`game.SpellInvisibility`), never saved on the creature, so it ends with the Concentration. Right after a recipient confirms an attack roll (weapon attack, Unarmed Strike, Opportunity Attack, Quivering Palm detonation) or casts a spell, the spell ends on that recipient only; a cast left with no recipient ends the caster's Concentration. The cast that grants it doesn't end it. |
+| Greater Invisibility (4) | Concentration up to 1 minute; one creature. The same Invisible condition, which attacks and spells don't end. |
+| Fly (3) | Concentration up to 10 minutes; one willing creature, one more for each slot level above 3. The sheet's `fly_speed` is 60 while it lasts, and an encounter started under it gives the larger of the walking and Fly Speed as movement. |
+
+In an encounter the player actor's `SpellInvisible` is filled from the live
+spell each time the encounter is read and before each NPC attack. The shared
+attack rule then gives NPC attacks Disadvantage and the player's attacks
+Advantage, unless the other creature can see Invisible creatures. A live spell
+also gives Advantage on Initiative when the encounter starts. The sheet lists a
+live Invisibility as the `spell-invisible` capability.
+
+**Not modelled.** Fly's fall when it ends (#1336): Edda has no altitude.
+Mage Armor on a creature whose Armor Class comes from another base formula
+(Unarmored Defense, Draconic Resilience) changes nothing. Damage dealt without
+an attack roll or a cast (for example a reaction's damage rider) does not end
+Invisibility. Creatures can't be targeted, and the invisible creature's gear
+is not tracked.
+
 ## Obscured areas and sight
 
 A zone's obscurement is read by the shared sight rule (`srd521.CanSee` and
@@ -421,5 +475,5 @@ Tests: `spell_cohort_test.go`, `life_spells_test.go`, `area_spells_test.go`,
 `combat/spell_zones_test.go`, `circle_wave2_integration_test.go`, `spell_cohort_integration_test.go`,
 `spell_life_integration_test.go`, `circle_spells_integration_test.go`,
 `arcane_spells_test.go`, `combat/afflictions_test.go`,
-`arcane_spells_wave1_integration_test.go`, `ranger_spells_test.go`, `ranger_spells_wave2_test.go`, `ranger_cohort_test.go`, `ranger_spells_integration_test.go`, `ranger_spells_wave2_integration_test.go`,
+`arcane_spells_wave1_integration_test.go`, `buff_state_test.go`, `buff_state_integration_test.go`, `ranger_spells_test.go`, `ranger_spells_wave2_test.go`, `ranger_cohort_test.go`, `ranger_spells_integration_test.go`, `ranger_spells_wave2_integration_test.go`,
 `tui/spell_test.go` and `frontend/tests/browser/spell-cohort.spec.ts`.
