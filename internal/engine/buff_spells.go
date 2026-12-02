@@ -74,6 +74,27 @@ func grantTempHP(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, 
 	return r, saveGrant(ctx, tx, campaignID, actorID, r, after, offer)
 }
 
+// refreshTempHP gives a character an automatic grant that keeps the higher
+// pool and asks no choice (srd521.RefreshTempHP), in the caller's transaction.
+func refreshTempHP(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, amount int, source string, now int) (srd521.TempHPReceipt, error) {
+	var stats []byte
+	if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, actorID, campaignID).Scan(&stats); err != nil {
+		return srd521.TempHPReceipt{}, err
+	}
+	current, err := srd521.DecodeTempHP(stats)
+	if err != nil {
+		return srd521.TempHPReceipt{}, ErrActionRefresh
+	}
+	after, r, err := srd521.RefreshTempHP(current, amount, source, now)
+	if err != nil {
+		return r, ErrActionRefresh
+	}
+	if r.Kept == srd521.KeptNew {
+		err = saveTempHP(ctx, tx, campaignID, actorID, after)
+	}
+	return r, err
+}
+
 // saveGrant saves a grant's new pool, or the offer that waits for a choice.
 func saveGrant(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, r srd521.TempHPReceipt, pool, offer *srd521.TempHP) error {
 	if r.Kept == srd521.KeptPending {
@@ -86,6 +107,9 @@ func saveGrant(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, r 
 func tempHPOutcome(r srd521.TempHPReceipt) string {
 	if r.Kept == srd521.KeptPending {
 		return fmt.Sprintf("already has %d Temporary Hit Points; pools never add together, so it chooses whether to keep them or take the %d new ones", r.Before, r.Granted)
+	}
+	if r.Kept == srd521.KeptOld {
+		return fmt.Sprintf("keeps its %d Temporary Hit Points, which are not fewer than the %d granted; pools never add together", r.Before, r.Granted)
 	}
 	return fmt.Sprintf("has %d Temporary Hit Points", r.After)
 }

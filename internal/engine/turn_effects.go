@@ -226,7 +226,8 @@ func confirmShiningSmite(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 }
 
 // heroismTurn gives Heroism's creature its Temporary Hit Points as its turn
-// starts. Pools never add together: it keeps the higher.
+// starts. Pools never add together: this automatic grant keeps the higher and
+// asks no keep-or-replace choice.
 func (r *emanationRun) heroismTurn(ctx context.Context, encounter *combat.Encounter, t combat.TurnEffect) error {
 	name := actorName(encounter, t.TargetID)
 	if t.Amount <= 0 {
@@ -237,7 +238,7 @@ func (r *emanationRun) heroismTurn(ctx context.Context, encounter *combat.Encoun
 	if err != nil {
 		return err
 	}
-	grant, err := grantTempHP(ctx, r.tx, r.campaignID, t.TargetID, t.Amount, srd521.SourceID(srd521.HeroismSpell), now)
+	grant, err := refreshTempHP(ctx, r.tx, r.campaignID, t.TargetID, t.Amount, srd521.SourceID(srd521.HeroismSpell), now)
 	if err != nil {
 		return err
 	}

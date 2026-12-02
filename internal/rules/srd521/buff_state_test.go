@@ -257,3 +257,17 @@ func TestTirelessGivesTemporaryHitPointsAndRecoversOnALongRest(t *testing.T) {
 		t.Fatal("a Fighter has Tireless")
 	}
 }
+
+func TestAutomaticTemporaryHitPointsKeepTheHigher(t *testing.T) {
+	ten := &TempHP{Amount: 10, Source: TempHPSource}
+	if pool, r, err := RefreshTempHP(ten, 3, SourceID(HeroismSpell), 6); err != nil || pool != ten || r.Kept != KeptOld || r.After != 10 {
+		t.Fatalf("lower: %+v %+v %v", pool, r, err)
+	}
+	one := &TempHP{Amount: 1, Source: TempHPSource}
+	if pool, r, err := RefreshTempHP(one, 3, SourceID(HeroismSpell), 6); err != nil || pool.Amount != 3 || r.Kept != KeptNew || r.Before != 1 {
+		t.Fatalf("higher: %+v %+v %v", pool, r, err)
+	}
+	if pool, r, err := RefreshTempHP(nil, 3, SourceID(HeroismSpell), 6); err != nil || pool.Amount != 3 || r.Kept != KeptNew {
+		t.Fatalf("none: %+v %+v %v", pool, r, err)
+	}
+}

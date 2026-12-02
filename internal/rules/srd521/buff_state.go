@@ -168,6 +168,24 @@ func GrantTempHP(current *TempHP, amount int, source string, now int) (pool, off
 	return &grant, nil, r, nil
 }
 
+// RefreshTempHP is an automatic grant that comes with no decision point, such
+// as Heroism's at each turn start: the creature keeps the higher pool, and its
+// own when they are equal (Kept "old" or "new"). A passive benefit opens no
+// keep-or-replace choice, which would add an activation the source does not
+// have.
+func RefreshTempHP(current *TempHP, amount int, source string, now int) (*TempHP, TempHPReceipt, error) {
+	pool, offer, r, err := GrantTempHP(current, amount, source, now)
+	if err != nil || r.Kept != KeptPending {
+		return pool, r, err
+	}
+	if offer.Amount > current.Amount {
+		r.After, r.Kept = offer.Amount, KeptNew
+		return offer, r, nil
+	}
+	r.Kept = KeptOld
+	return current, r, nil
+}
+
 // DecodeTempHPOffer strictly reads a waiting grant; missing is none.
 func DecodeTempHPOffer(stats []byte) (*TempHP, error) {
 	var envelope map[string]json.RawMessage

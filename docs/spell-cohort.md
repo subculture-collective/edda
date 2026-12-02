@@ -363,7 +363,9 @@ It follows SRD 5.2.1 PDF p. 18:
   a higher one. The choice takes no action and rolls nothing; in an encounter
   it needs the character's own turn. Until then damage still takes the pool
   held. A newer grant replaces a waiting one, and a completed Long Rest ends
-  both. The web action panel offers the choice while one waits; the TUI has no
+  both. An automatic grant with no decision point, Heroism's at each turn
+  start, keeps the higher pool instead (`RefreshTempHP`): asking each turn
+  would invent an activation the source does not have. The web action panel offers the choice while one waits; the TUI has no
   command.
 - Receiving Temporary Hit Points is not healing: HP, the 0 HP state and
   healing triggers are untouched, and nothing caps the pool at the Hit Point
