@@ -36,6 +36,12 @@ which its span runs out.
 | Stunning Strike, successful save (#2292) | none | An Advantage rider for one attack roll: the next attack roll against the target, until the start of the Monk's next turn. |
 | Fear | target's turn start and end | A Dash away from the caster at the start of its turn (`Budget.Commanded`); at the end of a turn without line of sight to the caster, a Wisdom save that ends the spell on a success. Its Frightened instance (`Choice`) goes with it. Concentration. |
 | Slow | target's turn end | A Wisdom save that ends the spell on a success. Meanwhile its Speed is halved (`EncounterActor.SlowSpell`), it takes -2 to Armor Class and Dexterity saves, takes no Reactions and makes one attack with a Multiattack. Concentration. |
+| Mirror Image (#1377, #1378) | none | `Amount` duplicates; a foe's hit on the player rolls a d6 for each and may hit one instead. No Concentration, 1 minute. See [spell cohort](spell-cohort.md#third-spell-coverage-wave). |
+| Fire Shield (#1324, #1325) | none | `Choice` warm or chill: Resistance to Cold or Fire and a 2d8 eruption on a foe's melee hit from within 5 feet. No Concentration, 10 minutes. |
+| Expeditious Retreat (#1313) | none | A Bonus Action Dash for the caster. Concentration, 10 minutes. |
+| Haste (#1350) | none | Speed doubled (`HasteSpell`), +2 Armor Class, Advantage on Dexterity saves and an extra action. Concentration. |
+| Bestow Curse (#1840 to #1843) | `dodge` curse: target's turn start | `Choice` is an ability, `attack`, `dodge` or `necrotic`. The Dodge curse saves at the start of each of its turns and, on a failure, sets `Budget.Commanded` to the Dodge action. Concentration. |
+| Confusion (#1274 to #1276) | target's turn start and end | The d10 table at the start (`Budget.Commanded`, `Budget.Dazed`, `Budget.OneAttack`), a Wisdom save at the end that ends the spell on a success; no Reactions. Concentration. |
 | Bane (#1581) | none | The target subtracts 1d4 from each attack roll and saving throw it makes (`bane` on the attack receipt). Ability checks are not affected. Concentration. |
 | Ray of Enfeeblement, failed save (#1632) | target's turn end | A Constitution save; a success ends it. Meanwhile its Strength attack rolls and Strength saves have Disadvantage, and each damage roll of its hits loses 1d8 (`enfeebled` on the receipt). Concentration. |
 | Ray of Enfeeblement, successful save (#1631) | none | Disadvantage on its next attack roll; the record runs out as the caster's next turn starts. |
