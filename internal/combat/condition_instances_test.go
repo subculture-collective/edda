@@ -278,3 +278,38 @@ func TestSmiteWindowOpensAtAHitAndClosesWithAnythingElse(t *testing.T) {
 		t.Errorf("opened on the NPC's turn: %+v", player(e).Smite)
 	}
 }
+
+// #390: Fast Wrestler drags a creature the grappler's size or smaller for
+// free; a larger one still costs the extra foot. Attack Advantage needs the
+// grapple to be the player's own.
+func TestGrapplerFeatDragAndAdvantage(t *testing.T) {
+	e, p, n := meleeEncounter(t, 30)
+	player(e).Size, player(e).Grappler = "medium", true
+	if err := e.Grapple(p, grapple(p, "g", srd521.GrappleHandMain)); err != nil {
+		t.Fatal(err)
+	}
+	for size, cost := range map[string]int{"medium": 5, "small": 5, "large": 10} {
+		npcActor(e).Size = size
+		if e.MoveCost() != cost {
+			t.Errorf("%s drag cost %d", size, e.MoveCost())
+		}
+	}
+	five := 5
+	e.Space.DistanceFeet = &five
+	facts, sources, err := e.PlayerAttack()
+	if err != nil || !slices.Contains(facts.Advantage, srd521.GrapplerAdvantage) || !slices.Contains(sources, srd521.GrapplerSource) {
+		t.Fatalf("advantage: %+v %v %v", facts, sources, err)
+	}
+	// Without the feat, or against a creature another grappler holds, none.
+	player(e).Grappler = false
+	if facts, _, _ := e.PlayerAttack(); slices.Contains(facts.Advantage, srd521.GrapplerAdvantage) {
+		t.Fatal("advantage without the feat")
+	}
+	e, _, n = meleeEncounter(t, 5)
+	player(e).Grappler = true
+	other := uuid.New()
+	npcActor(e).Conditions.Instances = append(npcActor(e).Conditions.Instances, grapple(other, "o", srd521.GrappleHandMain))
+	if facts, _, _ := e.PlayerAttack(); slices.Contains(facts.Advantage, srd521.GrapplerAdvantage) {
+		t.Fatalf("advantage from another grappler: %v", n)
+	}
+}

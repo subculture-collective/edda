@@ -1001,6 +1001,8 @@ export interface Encounter {
  delayed?: DelayedDamage[];
  /** Why the player's last Rage ended. */
  rage_ended?: string;
+ /** Alert's Initiative Swap waits between rolling Initiative and the first turn. */
+ alert_swap?: boolean;
  // A pending reaction is an opportunity attack, or with deflect or cutting_words an NPC hit waiting for Deflect Attacks or Cutting Words,
  // or with damaged an NPC hit already taken that Hellish Rebuke or Retaliation can answer.
  reaction?: { available: boolean; pending?: { id: string; target_id: string; weapon_id: string; space_revision: string; damaged?: { index: number; taken: number; hellish_rebuke?: boolean; retaliation?: boolean; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; deflect?: { index: number; feature?: string; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; cutting_words?: { index: number; armor_class: number; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } } } };
@@ -1010,7 +1012,7 @@ export interface Encounter {
  status: 'active' | 'completed';
  round: number;
  turn: number;
- actors: { id: string; name: string; player: boolean; hp?: number; max_hp?: number; initiative: number; initiative_die: number; initiative_roll?: InitiativeRoll; prone?: boolean; incapacitated?: boolean; unconscious?: boolean; instances?: { id: string; condition: string }[]; rage?: { id: string; start_round: number; round: number }; reckless?: boolean; savage?: SavageWindow }[];
+ actors: { id: string; name: string; player: boolean; ally?: boolean; hp?: number; max_hp?: number; initiative: number; initiative_die: number; initiative_roll?: InitiativeRoll; prone?: boolean; incapacitated?: boolean; unconscious?: boolean; instances?: { id: string; condition: string }[]; rage?: { id: string; start_round: number; round: number }; reckless?: boolean; savage?: SavageWindow }[];
  budget: { attacks?: number; surge_action?: boolean; surge_used?: boolean; spell_slot_spent?: boolean; action: boolean; bonus_action: boolean; movement: number; moved?: number };
 }
 

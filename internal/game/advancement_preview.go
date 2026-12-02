@@ -45,6 +45,9 @@ func prepareAdvancement(ctx context.Context, campaign domain.Campaign, pc domain
 		grants := srd521.MulticlassEntryGrants(&envelope.Build)
 		p.Options = []string{fmt.Sprintf("Enter %s at class level 1 (isolated multiclass fixture); character level %d to %d, Proficiency Bonus +%d to +%d. Gain one d%d Hit Die; keep current HP. Later-class proficiencies: %s. %s level 1 features only; no saving throws, other skills, tools, starting equipment or healing.", t.Label, t.From, t.From+1, srd521.ProficiencyBonus(t.From), srd521.ProficiencyBonus(t.From+1), t.Die, grants, t.Label)}
 		p.SourceIDs = []string{"srd-5.2.1:content/character/level-advancement", "srd-5.2.1:content/character/multiclassing", "srd-5.2.1:content/" + t.Class + "/core-traits"}
+	} else if t.Raise {
+		p.Options = []string{fmt.Sprintf("Raise %s from class level %d to %d (isolated multiclass fixture); character level %d to %d, Proficiency Bonus +%d to +%d. Gain one d%d Hit Die; keep current HP. %s level %d features only; no new proficiency, subclass, spell, other choice or healing.", t.Label, t.ClassLevel-1, t.ClassLevel, t.From, t.From+1, srd521.ProficiencyBonus(t.From), srd521.ProficiencyBonus(t.From+1), t.Die, t.Label, t.ClassLevel)}
+		p.SourceIDs = []string{"srd-5.2.1:content/character/level-advancement", "srd-5.2.1:content/character/multiclassing", "srd-5.2.1:content/" + t.Class + "/core-traits"}
 	} else if t.Legacy {
 		p.Options = []string{"Fighter 1 to 2; retain Defense and three weapon mastery choices. Gain one d10 Hit Die; keep current HP and spent Second Wind uses. Action Surge (one use; extra Action except Magic on your encounter turn) is available. Tactical Mind supports a saved failed check from the selected Edda Easy Strength (Athletics) DC 10 fixture."}
 		p.SourceIDs = []string{"srd-5.2.1:content/character/level-advancement", "srd-5.2.1:content/fighter/action-surge", "srd-5.2.1:content/fighter/tactical-mind"}

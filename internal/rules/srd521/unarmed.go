@@ -39,6 +39,9 @@ const (
 	UnarmedStun = "stun"
 	// UnarmedPalm starts a Quivering Palm if the strike hits.
 	UnarmedPalm = "palm"
+	// UnarmedGrab is the Grappler feat's Punch and Grab: a hit also grapples
+	// (grappler.go). It comes last.
+	UnarmedGrab = "grab"
 	// unarmedBrutal prefixes the Brutal Strike effect the attack chooses.
 	unarmedBrutal = "brutal-"
 )
@@ -64,6 +67,8 @@ type UnarmedChoice struct {
 	// toward the target after a Forceful Blow, in feet.
 	Brutal string
 	Follow int
+	// Grab is Punch and Grab.
+	Grab bool
 }
 
 // Ability is the ability the strike uses.
@@ -93,6 +98,10 @@ func ParseUnarmedEntry(entry string) (UnarmedChoice, bool) {
 	}
 	for _, part := range parts[1:] {
 		switch {
+		case c.Grab:
+			return UnarmedChoice{}, false
+		case part == UnarmedGrab:
+			c.Grab = true
 		case part == UnarmedDexterity && !c.Dexterity && !c.Bonus && !c.Flurry && !c.Stun && !c.Palm && c.Brutal == "":
 			c.Dexterity = true
 		case part == UnarmedBonus && !c.Bonus && !c.Flurry && !c.Stun && !c.Palm && c.Brutal == "":
@@ -121,7 +130,7 @@ func ParseUnarmedEntry(entry string) (UnarmedChoice, bool) {
 			return UnarmedChoice{}, false
 		}
 	}
-	if c.Reckless && c.Dexterity || c.Brutal != "" && (c.Option != UnarmedDamage || c.Dexterity) || (c.Flurry || c.Stun || c.Palm) && (c.Option != UnarmedDamage || c.Reckless) {
+	if c.Grab && (c.Option != UnarmedDamage || c.Bonus || c.Flurry || c.Stun || c.Palm || c.Brutal != "") || c.Reckless && c.Dexterity || c.Brutal != "" && (c.Option != UnarmedDamage || c.Dexterity) || (c.Flurry || c.Stun || c.Palm) && (c.Option != UnarmedDamage || c.Reckless) {
 		return UnarmedChoice{}, false
 	}
 	return c, true
@@ -271,7 +280,10 @@ type UnarmedReceipt struct {
 	Palm       *PalmReceipt        `json:"quivering_palm,omitempty"`
 	Focus      *FocusSpend         `json:"focus,omitempty"`
 	// Hand is the free hand a grapple now occupies.
-	Hand      string   `json:"hand,omitempty"`
+	Hand string `json:"hand,omitempty"`
+	// Grabbed reports Punch and Grab's grapple after the hit; DC and Save are
+	// its saving throw.
+	Grabbed   bool     `json:"grabbed,omitempty"`
 	Effect    string   `json:"effect"`
 	SourceIDs []string `json:"source_ids"`
 }

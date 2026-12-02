@@ -40,6 +40,9 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 	if !ok || (choice.MartialArts || choice.Dexterity || choice.Bonus) && !srd521.HasFeature(sheet, srd521.FeatureMartialArts) {
 		return nil, ErrActionRefresh
 	}
+	if choice.Grab && (!srd521.HasFeat(sheet, srd521.FeatGrappler) || encounter.Active().ID != pc.ID || encounter.Budget.PunchAndGrab) {
+		return nil, ErrActionRefresh
+	}
 	option := choice.Option
 	r := &srd521.UnarmedReceipt{RulesVersion: "srd-5.2.1", Kind: "unarmed-strike", Option: entry, TargetID: target.ID.String(), Target: target.Name, SourceIDs: []string{srd521.UnarmedSource}}
 	raging := encounter.RageOf(pc.ID) != nil
@@ -239,6 +242,18 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			}
 		}
 		r.Focus = focus.spent()
+		// Punch and Grab: the hit also grapples, once per turn.
+		if choice.Grab {
+			encounter.Budget.PunchAndGrab = true
+			if r.Applied && encounter.Status == "active" && foe.HP > 0 {
+				text, err := grab(ctx, tx, campaignID, pc, sheet, target, foe, player, encounter, request, choice, r, dice)
+				if err != nil {
+					return nil, err
+				}
+				r.Effect += " Punch and Grab: " + text
+				r.SourceIDs = append(r.SourceIDs, srd521.GrapplerSource)
+			}
+		}
 		if choice.Bonus {
 			r.Effect += " It took your Bonus Action."
 		}
@@ -247,16 +262,7 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		}
 		return r, nil
 	}
-	saves, err := target.PhysicalSaves()
-	if err != nil {
-		return nil, ErrActionRefresh
-	}
-	bless, err := rollBlessCast(ctx, tx, campaignID, target.ID, encounter)
-	if err != nil {
-		return nil, err
-	}
-	r.DC = srd521.UnarmedDC(sheet, choice.Ability())
-	if r.Save, err = srd521.ResolveTargetSave(saves, foe.SaveConditions(), bless, r.DC, dice); err != nil {
+	if err := targetSave(ctx, tx, campaignID, sheet, target, foe, encounter, choice, r, dice); err != nil {
 		return nil, err
 	}
 	r.Applied = r.Save.Outcome == "failure"
@@ -276,21 +282,9 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 	}
 	switch option {
 	case srd521.UnarmedGrapple:
-		held, err := game.ReadHeldObjects(ctx, tx, campaignID, pc.ID, true)
-		if err != nil {
+		if err := applyGrapple(ctx, tx, campaignID, pc, target, foe, player, encounter, request, r); err != nil {
 			return nil, err
 		}
-		if r.Hand, err = game.FreeHand(held, game.GrapplingHands(encounter, pc.ID)); err != nil {
-			return nil, ErrActionRefresh
-		}
-		// Dragging the grappled creature reads both sizes.
-		if player.Size, foe.Size, err = target.Sizes(); err != nil {
-			return nil, ErrActionRefresh
-		}
-		if err := encounter.Grapple(pc.ID, srd521.ConditionInstance{ID: "unarmed-" + request.ActionID.String(), Condition: srd521.ConditionGrappled, Source: srd521.UnarmedSource, Creator: pc.ID.String(), Hand: r.Hand, ReachFeet: 5, EscapeDC: r.DC}); err != nil {
-			return nil, ErrActionRefresh
-		}
-		r.SourceIDs = append(r.SourceIDs, "srd-5.2.1:content/rules-glossary/grappled")
 		r.Effect += fmt.Sprintf(" %s is Grappled by your %s hand.", target.Name, r.Hand)
 	case srd521.UnarmedShovePush:
 		if err := encounter.Push(); err != nil {
@@ -305,6 +299,64 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		return nil, ErrActionRefresh
 	}
 	return r, nil
+}
+
+// targetSave rolls the target's Strength or Dexterity saving throw against
+// the Unarmed Strike's DC, saving both on r.
+func targetSave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, sheet *srd521.CharacterSheet, target *game.MartialTarget, foe *combat.EncounterActor, encounter *combat.Encounter, choice srd521.UnarmedChoice, r *srd521.UnarmedReceipt, dice srd521.Dice) error {
+	saves, err := target.PhysicalSaves()
+	if err != nil {
+		return ErrActionRefresh
+	}
+	bless, err := rollBlessCast(ctx, tx, campaignID, target.ID, encounter)
+	if err != nil {
+		return err
+	}
+	r.DC = srd521.UnarmedDC(sheet, choice.Ability())
+	r.Save, err = srd521.ResolveTargetSave(saves, foe.SaveConditions(), bless, r.DC, dice)
+	return err
+}
+
+// applyGrapple grapples the target with a free hand after a failed save.
+func applyGrapple(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, target *game.MartialTarget, foe, player *combat.EncounterActor, encounter *combat.Encounter, request PreparedAction, r *srd521.UnarmedReceipt) error {
+	held, err := game.ReadHeldObjects(ctx, tx, campaignID, pc.ID, true)
+	if err != nil {
+		return err
+	}
+	if r.Hand, err = game.FreeHand(held, game.GrapplingHands(encounter, pc.ID)); err != nil {
+		return ErrActionRefresh
+	}
+	// Dragging the grappled creature reads both sizes.
+	if player.Size, foe.Size, err = target.Sizes(); err != nil {
+		return ErrActionRefresh
+	}
+	if err := encounter.Grapple(pc.ID, srd521.ConditionInstance{ID: "unarmed-" + request.ActionID.String(), Condition: srd521.ConditionGrappled, Source: srd521.UnarmedSource, Creator: pc.ID.String(), Hand: r.Hand, ReachFeet: 5, EscapeDC: r.DC}); err != nil {
+		return ErrActionRefresh
+	}
+	r.SourceIDs = append(r.SourceIDs, "srd-5.2.1:content/rules-glossary/grappled")
+	return nil
+}
+
+// grab is Punch and Grab's Grapple after the hit: the target's saving throw
+// and, on a failure, the grapple.
+func grab(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, target *game.MartialTarget, foe, player *combat.EncounterActor, encounter *combat.Encounter, request PreparedAction, choice srd521.UnarmedChoice, r *srd521.UnarmedReceipt, dice srd521.Dice) (string, error) {
+	if err := targetSave(ctx, tx, campaignID, sheet, target, foe, encounter, choice, r, dice); err != nil {
+		return "", err
+	}
+	text := fmt.Sprintf("it chose a %s saving throw against DC %d", map[string]string{"strength": "Strength", "dexterity": "Dexterity"}[r.Save.Ability], r.DC)
+	switch {
+	case r.Save.AutomaticFailure != "":
+		text += fmt.Sprintf(" and failed without a roll: %s.", r.Save.AutomaticFailure)
+	case r.Save.Outcome != "failure":
+		return text + " and succeeded, so it is not Grappled.", nil
+	default:
+		text += " and failed."
+	}
+	if err := applyGrapple(ctx, tx, campaignID, pc, target, foe, player, encounter, request, r); err != nil {
+		return "", err
+	}
+	r.Grabbed = true
+	return text + fmt.Sprintf(" %s is Grappled by your %s hand.", target.Name, r.Hand), nil
 }
 
 // applyBrutalEffect applies a hit's Brutal Strike effect: Forceful Blow pushes

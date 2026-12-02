@@ -243,7 +243,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, ErrActionRefresh
 		}
 	}
-	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterHellishRebuke && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != srd521.EndConcentration && request.Intent.Kind != srd521.TempHPChoice && request.Intent.Kind != srd521.FailedSaveChoice && !srd521.IsCounterspell(request.Intent.Kind) {
+	// While Alert's Initiative Swap window is open, only its answer is taken.
+	if encounter != nil && encounter.AlertSwap != (request.Intent.Kind == combat.EncounterAlertSwap) {
+		return nil, ErrActionRefresh
+	}
+	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterAlertSwap && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterHellishRebuke && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != srd521.EndConcentration && request.Intent.Kind != srd521.TempHPChoice && request.Intent.Kind != srd521.FailedSaveChoice && !srd521.IsCounterspell(request.Intent.Kind) {
 		var spendErr error
 		if request.Intent.Kind == srd521.SpellCast {
 			spendErr = prepared.SpendCast(encounter, pc.ID, request.Intent)
@@ -359,7 +363,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			speed = max(speed, srd521.FlySpeedFeet)
 		}
 		// A derived Speed, such as Fast Movement's, becomes the turn's movement.
-		encounter, err = combat.NewEncounterWith(combat.EncounterActor{ID: pc.ID, Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Speed: speed, Exhaustion: sheet.Exhaustion, AttacksPerAction: sheet.AttacksPerAction(), Elusive: srd521.HasFeature(sheet, srd521.FeatureElusive), Courage: srd521.HasFeature(sheet, srd521.FeatureAuraOfCourage) && srd521.PaladinLevel(sheet) >= srd521.AuraOfCourageLevel, Devotion: srd521.HasFeature(sheet, srd521.FeatureAuraOfDevotion) && srd521.PaladinLevel(sheet) >= srd521.AuraOfDevotionLevel, PoisonImmune: srd521.HasFeature(sheet, srd521.FeatureNaturesWard), Conditions: conditions}, foes, sheet.Defenses["initiative"].Value, dice, advantage...)
+		encounter, err = combat.NewEncounterWith(combat.EncounterActor{ID: pc.ID, Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Speed: speed, Exhaustion: sheet.Exhaustion, AttacksPerAction: sheet.AttacksPerAction(), Elusive: srd521.HasFeature(sheet, srd521.FeatureElusive), Courage: srd521.HasFeature(sheet, srd521.FeatureAuraOfCourage) && srd521.PaladinLevel(sheet) >= srd521.AuraOfCourageLevel, Devotion: srd521.HasFeature(sheet, srd521.FeatureAuraOfDevotion) && srd521.PaladinLevel(sheet) >= srd521.AuraOfDevotionLevel, PoisonImmune: srd521.HasFeature(sheet, srd521.FeatureNaturesWard), Grappler: srd521.HasFeat(sheet, srd521.FeatGrappler), Conditions: conditions}, foes, sheet.Defenses["initiative"].Value, dice, advantage...)
 		if err != nil {
 			return nil, err
 		}
@@ -367,6 +371,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			if err := saveConditions(ctx, tx, campaignID, pc.ID, game.Conditions{}); err != nil {
 				return nil, err
 			}
+		}
+		// Alert's Initiative Swap waits between the roll and the first turn.
+		if srd521.HasFeat(sheet, srd521.FeatAlert) {
+			encounter.OpenAlertSwap()
 		}
 		// Rolling Initiative is the event Superior Inspiration answers.
 		if superior, err = resolveSuperiorInspiration(ctx, tx, campaignID, pc, sheet); err != nil {
@@ -386,6 +394,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			if allies > 0 {
 				narrative = fmt.Sprintf("Initiative rolled for the encounter with %d %s and %d %s.", len(foes)-allies, map[bool]string{true: "foe", false: "foes"}[len(foes)-allies == 1], allies, map[bool]string{true: "ally", false: "allies"}[allies == 1]) + initiativeNote(encounter) + turnOrderNote(encounter)
 			}
+		}
+		if encounter.AlertSwap {
+			narrative += " Alert: before the first turn, swap your Initiative with a willing ally or keep the rolled order."
 		}
 		if superior != nil && superior.Regained > 0 {
 			narrative += fmt.Sprintf(" Superior Inspiration: %d Bardic Inspiration %s regained (%d now).", superior.Regained, map[bool]string{true: "use", false: "uses"}[superior.Regained == 1], superior.UsesAfter)
@@ -951,6 +962,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			}
 			narrative += text
 		}
+	} else if request.Intent.Kind == combat.EncounterAlertSwap {
+		swap, err := resolveAlertSwap(encounter, request.Intent.EntryID)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		receipt, tool, label = swap, "srd_encounter", "Alert Initiative Swap"
+		narrative = swap.narrative()
 	} else if request.Intent.Kind == combat.EncounterCuttingWords {
 		if encounter == nil || !encounter.CuttingWordsPending() || encounter.SpendCuttingWords() != nil {
 			return nil, ErrActionRefresh
@@ -1113,6 +1131,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		receipt, tool, label = advancement, "srd_advancement", advancement.Label()
 		if advancement.Entered != "" {
 			narrative = fmt.Sprintf("%s saved: %s HP choice, d%d value %d, maximum HP %d to %d. Current HP unchanged. Proficiency Bonus +%d from the character level; later-class proficiencies and level 1 features only.", label, advancement.Choice, srd521.MulticlassHitDie(advancement.Entered), advancement.Die, advancement.MaxHPBefore, advancement.MaxHPAfter, srd521.ProficiencyBonus(advancement.LevelAfter))
+		} else if advancement.Raised != "" {
+			narrative = fmt.Sprintf("%s saved: %s HP choice, d%d value %d, maximum HP %d to %d. Current HP unchanged. Proficiency Bonus +%d from the character level; features follow each class's own level.", label, advancement.Choice, srd521.MulticlassHitDie(advancement.Raised), advancement.Die, advancement.MaxHPBefore, advancement.MaxHPAfter, srd521.ProficiencyBonus(advancement.LevelAfter))
 		} else if advancement.Class == "" {
 			narrative = fmt.Sprintf("Fighter level 2 saved: %s HP choice, d10 value %d, maximum HP %d to %d. Current HP unchanged. Defense and weapon mastery choices retained. Action Surge available on your encounter turn; Tactical Mind supports a saved failed check from the selected Edda Easy Strength (Athletics) DC 10 fixture.", advancement.Choice, advancement.Die, advancement.MaxHPBefore, advancement.MaxHPAfter)
 		} else if advancement.Class == "barbarian" {

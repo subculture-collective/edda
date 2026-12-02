@@ -248,12 +248,22 @@ func IsMulticlassFixture(sheet *CharacterSheet) bool {
 	return sheet != nil && strings.HasPrefix(sheet.Scope, multiclassScopeHead) && strings.HasSuffix(sheet.Scope, multiclassScopeTail)
 }
 
-// multiclassLevels are the fixture's class levels, with the entered class at
-// level 1 once its advancement is saved.
+// raising reports whether the fixture's named class is one it already has:
+// advancing then raises that class by one level instead of entering it.
+func (m *MulticlassFixture) raising() bool {
+	return slices.ContainsFunc(m.Classes, func(l ClassLevel) bool { return l.Class == m.Enter.Class })
+}
+
+// multiclassLevels are the fixture's class levels once its advancement is
+// saved: the entered class at level 1, or the raised class one level higher.
 func multiclassLevels(b *Build) []ClassLevel {
 	levels := slices.Clone(b.Multiclass.Classes)
 	if b.Advancement != nil {
-		levels = append(levels, ClassLevel{b.Multiclass.Enter.Class, 1})
+		if i := slices.IndexFunc(levels, func(l ClassLevel) bool { return l.Class == b.Multiclass.Enter.Class }); i >= 0 {
+			levels[i].Level++
+		} else {
+			levels = append(levels, ClassLevel{b.Multiclass.Enter.Class, 1})
+		}
 	}
 	return levels
 }
@@ -277,7 +287,13 @@ func validateMulticlass(b *Build, level int) ([]ClassLevel, error) {
 	if _, ok := multiclassClasses[enter.Class]; !ok {
 		return nil, fmt.Errorf("entering %q is unsupported", enter.Class)
 	}
-	if enter.Class == "bard" {
+	raising := m.raising()
+	if raising {
+		// Raising a class it has grants no new skill or instrument.
+		if enter.Skill != "" || enter.Instrument != "" {
+			return nil, fmt.Errorf("raising a class it already has gains no skill or instrument")
+		}
+	} else if enter.Class == "bard" {
 		if _, ok := skillAbilities[enter.Skill]; !ok || slices.Contains(b.Skills, enter.Skill) || !slices.Contains(bardInstruments, enter.Instrument) {
 			return nil, fmt.Errorf("a Bard entry names one new skill and one Musical Instrument")
 		}
@@ -290,7 +306,7 @@ func validateMulticlass(b *Build, level int) ([]ClassLevel, error) {
 	} else if enter.Skill != "" || enter.Instrument != "" {
 		return nil, fmt.Errorf("only a Bard, Ranger or Rogue entry gains a skill, and only a Bard an instrument")
 	}
-	if a := b.Advancement; a != nil && (a.Entered != enter.Class || a.Level != level) {
+	if a := b.Advancement; a != nil && ((!raising && (a.Entered != enter.Class || a.Raised != "")) || (raising && (a.Raised != enter.Class || a.Entered != "")) || a.Level != level) {
 		return nil, fmt.Errorf("invalid saved advancement")
 	}
 	levels, total := multiclassLevels(b), 0
@@ -299,9 +315,6 @@ func validateMulticlass(b *Build, level int) ([]ClassLevel, error) {
 			return nil, fmt.Errorf("unsupported or repeated class level %s %d", l.Class, l.Level)
 		}
 		total += l.Level
-	}
-	if b.Advancement == nil && slices.ContainsFunc(levels, func(l ClassLevel) bool { return l.Class == enter.Class }) {
-		return nil, fmt.Errorf("the entered class must be a new class")
 	}
 	if total != level || level > 20 {
 		return nil, fmt.Errorf("class levels must add up to the character level")
@@ -359,7 +372,7 @@ func projectMulticlassFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP,
 	sheet.Scope = fmt.Sprintf("%s%d%s", multiclassScopeHead, level, multiclassScopeTail)
 	sheet.Proficiency = derived(term(fmt.Sprintf("Character level %d proficiency (all classes)", level), ProficiencyBonus(level), "character/proficiency"))
 	projected := *b
-	if b.Advancement != nil && (b.Multiclass.Enter.Class == "bard" || b.Multiclass.Enter.Class == "ranger" || b.Multiclass.Enter.Class == "rogue") {
+	if b.Advancement != nil && !b.Multiclass.raising() && (b.Multiclass.Enter.Class == "bard" || b.Multiclass.Enter.Class == "ranger" || b.Multiclass.Enter.Class == "rogue") {
 		projected.Skills = append(slices.Clone(b.Skills), b.Multiclass.Enter.Skill)
 	}
 	if err := projectAbilities(sheet, &projected, multiclassLabel(b.Class)+" (first class)", b.Class+"/core-traits", first.saves...); err != nil {
@@ -367,7 +380,10 @@ func projectMulticlassFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP,
 	}
 	con := sheet.Abilities["constitution"].Modifier.Value
 	terms := []Term{term(multiclassLabel(b.Class)+" first-level Hit Die", first.die, b.Class+"/core-traits"), term("constitution", con, "character/hit-points")}
-	dice := map[int]int{}
+	dice, advanced := map[int]int{}, -1
+	if b.Advancement != nil {
+		advanced = slices.IndexFunc(levels, func(l ClassLevel) bool { return l.Class == b.Multiclass.Enter.Class })
+	}
 	for i, l := range levels {
 		c := multiclassClasses[l.Class]
 		dice[c.die] += l.Level
@@ -375,7 +391,7 @@ func projectMulticlassFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP,
 		if i == 0 {
 			fixed--
 		}
-		if b.Advancement != nil && i == len(levels)-1 {
+		if i == advanced {
 			fixed--
 		}
 		if fixed > 0 {
@@ -388,7 +404,7 @@ func projectMulticlassFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP,
 		if err != nil {
 			return nil, err
 		}
-		saved.Label = multiclassLabel(b.Multiclass.Enter.Class) + " level 1 " + strings.TrimPrefix(saved.Label, fmt.Sprintf("Level %d HP ", level))
+		saved.Label = fmt.Sprintf("%s level %d %s", multiclassLabel(b.Multiclass.Enter.Class), levels[advanced].Level, strings.TrimPrefix(saved.Label, fmt.Sprintf("Level %d HP ", level)))
 		terms = append(terms, saved)
 	}
 	sheet.MaxHP = derived(terms...)
@@ -477,18 +493,26 @@ func multiclassArmorClass(sheet *CharacterSheet, levels []ClassLevel, chosen str
 	return derived(base...)
 }
 
-// multiclassTransition is the fixture's one entry into its named class, or
-// the reason it is unavailable.
+// multiclassTransition is the fixture's one advancement in its named class,
+// entering it at level 1 or raising a class it has by one level, or the reason
+// it is unavailable. Either way every class's own prerequisite applies once the
+// character has levels in more than one class (PDF p. 24).
 func multiclassTransition(b *Build, sheet *CharacterSheet, level int) (LevelTransition, error) {
 	if !IsMulticlassFixture(sheet) || b.Advancement != nil || level >= 20 {
-		return LevelTransition{}, fmt.Errorf("the isolated multiclass fixture enters its named class once, below level 20")
+		return LevelTransition{}, fmt.Errorf("the isolated multiclass fixture advances its named class once, below level 20")
 	}
-	class := b.Multiclass.Enter.Class
-	if err := MulticlassEligible(b.Abilities, append(classNames(b.Multiclass.Classes), class)...); err != nil {
-		return LevelTransition{}, err
+	class, raising := b.Multiclass.Enter.Class, b.Multiclass.raising()
+	if !raising || len(b.Multiclass.Classes) > 1 {
+		if err := MulticlassEligible(b.Abilities, append(classNames(b.Multiclass.Classes), class)...); err != nil {
+			return LevelTransition{}, err
+		}
+	}
+	classLevel := 1
+	if raising {
+		classLevel += b.Multiclass.Classes[slices.IndexFunc(b.Multiclass.Classes, func(l ClassLevel) bool { return l.Class == class })].Level
 	}
 	c := multiclassClasses[class]
-	return LevelTransition{class, multiclassLabel(class), level, c.die, c.fixed, []string{prefix + "character/level-advancement", multiclassSource, prefix + class + "/core-traits"}, false, true}, nil
+	return LevelTransition{class, multiclassLabel(class), level, c.die, c.fixed, []string{prefix + "character/level-advancement", multiclassSource, prefix + class + "/core-traits"}, false, !raising, raising, classLevel}, nil
 }
 
 // MulticlassEntryReason says why the multiclass fixture cannot enter its
@@ -524,7 +548,7 @@ func laterGrants(class string, enter MulticlassEntry) string {
 	if err != nil || len(grants) == 0 {
 		return "none"
 	}
-	if (class == "ranger" || class == "rogue") && enter.Class == class {
+	if (class == "ranger" || class == "rogue") && enter.Class == class && enter.Skill != "" {
 		grants = slices.Replace(slices.Clone(grants), slices.Index(grants, "class-skill"), slices.Index(grants, "class-skill")+1, enter.Skill+" skill")
 	}
 	return strings.Join(grants, ", ")

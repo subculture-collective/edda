@@ -5,12 +5,14 @@ package handlers_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
@@ -211,5 +213,178 @@ func TestIntegrationArcheryAddsToRangedAttackRolls(t *testing.T) {
 	r := receiptAs[srd521.AttackReceipt](t, f.roll(f.request(p, f.target), 9, 3))
 	if r.Total != 14 || r.Outcome != "hit" {
 		t.Fatalf("bow: %+v", r)
+	}
+}
+
+// #385: Alert's Initiative Swap. The Fighter (d20 7 + 1 + Alert's 2 = 10)
+// rolls after the foe (15 + 2) and before the friendly Hound (1 + 2). The
+// window holds the foe's first turn until the swap; then the foe and the Hound
+// act before the Fighter.
+func TestIntegrationAlertInitiativeSwap(t *testing.T) {
+	f := newFeatEncounter(t, []map[string]any{{"grant": "background", "feat": "alert"}}, nil)
+	ally := f.addNPC("Hound", 30)
+	f.wolfFacts(f.target, 100, 30, "foe", ally)
+	f.wolfFacts(ally, 30, 10, "ally")
+	start := f.previewIntent(game.ActionIntent{Kind: combat.EncounterStart})
+	result := f.roll(f.request(start, f.target), 7, 15, 1)
+	e := f.encounter()
+	if !e.AlertSwap || e.Active().Player || e.Active().Ally || len(npcReceipts(t, result)) != 0 || !strings.Contains(result.Narrative, "Alert: before the first turn") {
+		t.Fatalf("start: %+v %s", e.Actors, result.Narrative)
+	}
+
+	// Nothing else is available while the window waits, and the window
+	// refuses a foe, an unknown ID and an Incapacitated ally.
+	if p := f.previewIntent(game.ActionIntent{Kind: combat.EncounterEndTurn}); p.Available || !strings.Contains(p.Reason, "Alert") {
+		t.Fatalf("end turn: %+v", p)
+	}
+	for _, entry := range []string{f.target.String(), uuid.NewString(), "", "first"} {
+		if p := f.previewIntent(game.ActionIntent{Kind: combat.EncounterAlertSwap, EntryID: entry}); p.Available {
+			t.Fatalf("swap with %q: %+v", entry, p)
+		}
+	}
+	setIncapacitated := func(on bool) {
+		f.trusted(func(_ pgx.Tx, e *combat.Encounter) error {
+			for i := range e.Actors {
+				if e.Actors[i].Ally {
+					e.Actors[i].Incapacitated = on
+				}
+			}
+			return nil
+		})
+	}
+	setIncapacitated(true)
+	if p := f.previewIntent(game.ActionIntent{Kind: combat.EncounterAlertSwap, EntryID: ally.String()}); p.Available {
+		t.Fatalf("incapacitated ally: %+v", p)
+	}
+	setIncapacitated(false)
+
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(game.ActionIntent{Kind: combat.EncounterAlertSwap, EntryID: ally.String()})
+	if !p.Available || len(p.Targets) != 1 || p.Targets[0].ID != ally || !strings.Contains(p.Options[0], "you take 3 and Hound takes 10") || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	request := f.request(p, uuid.Nil)
+	// The foe bites the Hound it is engaged with (d20 15, d6 4) and the Hound
+	// bites back (d20 15, d6 6).
+	faces := []int{15, 4, 15, 6}
+	f.rollsBack(request, faces, [2]string{"turn_attempts", "INSERT"}, [2]string{"session_logs", "INSERT"}, [2]string{"campaigns", "UPDATE"})
+	request, result = f.races(request, faces...)
+	f.replays(request, result)
+	e = f.encounter()
+	order := []int{}
+	for _, a := range e.Actors {
+		order = append(order, a.Initiative)
+	}
+	if e.AlertSwap || !e.Active().Player || !slices.Equal(order, []int{17, 10, 3}) || !e.Actors[1].Ally || len(npcReceipts(t, result)) != 2 || !strings.Contains(result.Narrative, "swap Initiative with Hound (10 and 3)") {
+		t.Fatalf("swap: %+v %s", e.Actors, result.Narrative)
+	}
+	if p := f.previewIntent(game.ActionIntent{Kind: combat.EncounterAlertSwap, EntryID: combat.AlertKeep}); p.Available {
+		t.Fatal("a second swap")
+	}
+
+	// Without an ally, or without Alert, no window opens.
+	for name, feats := range map[string][]map[string]any{"no ally": {{"grant": "background", "feat": "alert"}}, "no Alert": nil} {
+		g := newFeatEncounter(t, feats, nil)
+		if name == "no Alert" {
+			hound := g.addNPC("Hound", 30)
+			g.wolfFacts(g.target, 100, 30, "foe", hound)
+			g.wolfFacts(hound, 30, 10, "ally")
+			g.roll(g.request(g.previewIntent(game.ActionIntent{Kind: combat.EncounterStart}), g.target), 7, 1, 1)
+		} else {
+			g.roll(g.request(g.previewIntent(game.ActionIntent{Kind: combat.EncounterStart}), g.target), 7, 1)
+		}
+		if g.encounter().AlertSwap {
+			t.Fatalf("%s: window opened", name)
+		}
+	}
+
+	// Keeping the order lets the waiting foe act.
+	k := newFeatEncounter(t, []map[string]any{{"grant": "background", "feat": "alert"}}, nil)
+	hound := k.addNPC("Hound", 30)
+	k.wolfFacts(k.target, 100, 30, "foe", hound)
+	k.wolfFacts(hound, 30, 10, "ally")
+	k.roll(k.request(k.previewIntent(game.ActionIntent{Kind: combat.EncounterStart}), k.target), 7, 15, 1)
+	kept := k.roll(k.request(k.previewIntent(game.ActionIntent{Kind: combat.EncounterAlertSwap, EntryID: combat.AlertKeep}), uuid.Nil), 15, 4)
+	if e := k.encounter(); e.AlertSwap || !e.Active().Player || !strings.Contains(kept.Narrative, "keep the rolled Initiative order") || len(npcReceipts(t, kept)) != 1 {
+		t.Fatalf("keep: %+v %s", e.Actors, kept.Narrative)
+	}
+}
+
+// #390: Grappler. The level 4 Fighter takes Grappler with Strength +1 (17):
+// attack +5, damage 4, Grapple DC 13. Punch and Grab hits (d20 15) and the
+// target fails its Strength save (d20 5), once per turn; later attack rolls
+// against it have Advantage, and dragging the same-size creature costs no
+// extra movement.
+func TestIntegrationGrapplerPunchAndGrab(t *testing.T) {
+	grappler := []map[string]any{{"grant": "background", "feat": "alert"}, {"grant": "versatile", "feat": srd521.FeatSavageAttacker}, {"grant": "fighting-style", "feat": "archery"}, {"grant": "level-4", "feat": "grappler", "increases": map[string]int{"strength": 1}}}
+	setup := func(feats []map[string]any) *featureTable {
+		f := newFeatEncounter(t, feats, nil)
+		f.exec(`UPDATE npcs SET hp=100,properties=$2 WHERE id=$1`, f.target, fmt.Sprintf(`{"srd521_target":{"profile":"ordinary-spatial-fixture-v1","actor_id":"%s","distance_feet":5,"line_of_sight":true,"cover":"none","size":"medium","actor_size":"medium"},"srd521_physical_saves":{"profile":"physical-saves-v1","strength":0,"dexterity":0}}`, f.actor))
+		f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterStart}), f.target), 18, 2)
+		return f
+	}
+	strike := func(entry string) game.ActionIntent {
+		return game.ActionIntent{Kind: combat.EncounterUnarmed, EntryID: entry}
+	}
+	punch := srd521.UnarmedDamage + "+" + srd521.UnarmedGrab
+
+	// Without the feat, Punch and Grab is refused.
+	f := setup(nil)
+	f.refused(strike(punch), "Grappler feat")
+	f.refused(strike(srd521.UnarmedDamage+"+bonus+grab"), "Choose Unarmed Strike")
+
+	f = setup(grappler)
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(strike(punch))
+	if !p.Available || p.Modifier == nil || p.Modifier.Value != 5 || !strings.Contains(strings.Join(p.Options, " "), "Punch and Grab (Grappler, once per turn)") || !strings.Contains(strings.Join(p.Options, " "), "DC 13") || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	request := f.request(p, f.target)
+	f.rollsBack(request, []int{15, 5}, actionStages[1:]...)
+	request, result := f.races(request, 15, 5)
+	f.replays(request, result)
+	r := receiptAs[srd521.UnarmedReceipt](t, result)
+	if r.Attack == nil || r.Attack.Damage != 4 || !r.Grabbed || r.DC != 13 || r.Save == nil || r.Save.Outcome != "failure" || !slices.Contains(r.SourceIDs, srd521.GrapplerSource) || !strings.Contains(r.Effect, "Punch and Grab") {
+		t.Fatalf("punch and grab: %+v", r)
+	}
+	foe := f.foe()
+	if len(foe.Instances) != 1 || foe.Instances[0].Condition != srd521.ConditionGrappled || foe.Instances[0].Creator != f.actor.String() || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != 96 {
+		t.Fatalf("grapple: %+v", foe.Instances)
+	}
+	// Once per turn, even with another Action.
+	f.trusted(func(_ pgx.Tx, e *combat.Encounter) error { e.Budget.Action = true; return nil })
+	f.refused(strike(punch), "already used Punch and Grab")
+
+	// Fast Wrestler: dragging the same-size creature costs 5 feet a step.
+	if move := f.previewIntent(game.ActionIntent{Kind: combat.EncounterMove}); !move.Available || move.Costs[0].Amount != 5 {
+		t.Fatalf("drag: %+v", move)
+	}
+	// Attack Advantage against the creature Grappled by you.
+	p = f.previewIntent(strike(srd521.UnarmedDamage))
+	if !p.Available || !strings.Contains(strings.Join(p.Options, " "), srd521.GrapplerAdvantage) || !slices.Contains(p.SourceIDs, srd521.GrapplerSource) {
+		t.Fatalf("advantage: %+v", p)
+	}
+}
+
+// #401: the level 19 Fighter's Boon of Truesight sees a foe in ruled Darkness
+// 60 feet away; at 61 feet, or without the boon, it does not.
+func TestIntegrationBoonOfTruesight(t *testing.T) {
+	for name, feats := range map[string][]map[string]any{"boon": {{"grant": "level-19", "feat": srd521.FeatBoonOfTruesight, "increases": map[string]int{"wisdom": 1}}}, "none": nil} {
+		f := newFeatEncounter(t, feats, nil)
+		f.exec(`UPDATE player_characters SET level=19,hp=156,max_hp=156,experience=305000,stats=jsonb_set(stats,'{srd521,hit_dice}','19') WHERE id=$1`, f.actor)
+		f.monkWolfFoe(60)
+		f.exec(`UPDATE npcs SET hp=100 WHERE id=$1`, f.target)
+		f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_scene_light}',jsonb_build_object('profile','scene-light-v1','location_id',current_location_id,'light',jsonb_build_object($2::text,'dark',$1::text,'bright'))) WHERE id=$1`, f.actor, f.target.String())
+		f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterStart}), f.target), 18, 1)
+		e := f.encounter()
+		if e.Light == nil || e.Unseen(f.target) != (name == "none") || (name == "boon" && e.Light.Truesight[f.actor] != srd521.BoonTruesightFeet) {
+			t.Fatalf("%s: light %+v", name, e.Light)
+		}
+		if name == "boon" {
+			e.Space.DistanceFeet = new(61)
+			if !e.Unseen(f.target) {
+				t.Fatal("Truesight reached 61 feet")
+			}
+		}
 	}
 }
