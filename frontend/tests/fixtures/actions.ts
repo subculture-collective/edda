@@ -51,6 +51,27 @@ export const startingEquipmentPreview = (): ActionPreview => ({
   available: true, targets: [], options: [barbarianPackage], costs: [], cost_status: 'fixture-only', source_ids: [barbarianChoiceSource],
 });
 
+const featEntry = 'level-4/ability-score-improvement/strength+1,constitution+1';
+const featReason = 'Ability Score Improvement for Fighter level 4 Ability Score Improvement: Strength +1, Constitution +1. Maximum HP 36 to 40 for every level; current HP unchanged. The feat is saved with its grant and can\'t be changed.';
+const featSources = ['srd-5.2.1:character/feature/fighter/ability-score-improvement', 'srd-5.2.1:character/feat/ability-score-improvement'];
+
+export const featSelectionPreview = (): ActionPreview => ({
+  intent: { actor_id: 'hero', kind: 'select-feat', entry_id: featEntry }, rules_version: 'srd-5.2.1', expected_revision: 'actor-v1:feat',
+  available: true, targets: [], options: [featReason], costs: [], cost_status: 'fixture-only', source_ids: featSources,
+});
+
+export const featSelectionResult = (actionID: string): TurnResult => ({
+  action_id: actionID, turn_number: 4, narrative: featReason, combat_active: false, state_changes: [],
+  resolution_events: [{
+    type: 'srd_creation_choice', label: 'Creation choice', outcome: 'Fighter feat: Ability Score Improvement',
+    details: { receipt: {
+      rules_version: 'srd-5.2.1', kind: 'select-feat', class: 'fighter', class_level: 4, choice: featEntry, name: 'Fighter feat: Ability Score Improvement',
+      source_ids: featSources, reason: featReason,
+      feat: { grant: 'level-4', grant_label: 'Fighter level 4 Ability Score Improvement', feat: 'ability-score-improvement', category: 'general', increases: { strength: 1, constitution: 1 }, scores_before: { strength: 16, constitution: 15 }, scores_after: { strength: 17, constitution: 16 }, max_hp_before: 36, max_hp_after: 40 },
+    } },
+  }],
+});
+
 export const startingEquipmentResult = (actionID: string): TurnResult => ({
   action_id: actionID, turn_number: 3, narrative: barbarianPackage, combat_active: false, state_changes: [],
   resolution_events: [{

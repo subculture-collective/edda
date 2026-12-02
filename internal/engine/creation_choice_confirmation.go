@@ -28,6 +28,9 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
 		return nil, err
 	}
+	if receipt.Kind == srd521.SelectFeat {
+		return receipt, confirmFeatSelection(ctx, tx, campaignID, pc, envelope.Build.FeatSelection, prepared.FeatChoice, receipt.Feat)
+	}
 	fixture := envelope.Build.CreationChoices
 	if fixture == nil {
 		return nil, ErrActionRefresh
@@ -105,4 +108,21 @@ func openCreationChoices(pc domain.PlayerCharacter) []srd521.CreationChoice {
 		return nil
 	}
 	return sheet.CreationChoices
+}
+
+// confirmFeatSelection saves the feat with its grant and the maximum Hit
+// Points its Constitution increase gives every level. Current HP is unchanged.
+func confirmFeatSelection(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, fixture *srd521.FeatSelectionFixture, chosen *srd521.SelectedFeat, selection *srd521.FeatSelection) error {
+	if fixture == nil || chosen == nil || selection == nil || selection.MaxHPBefore != pc.MaxHP {
+		return ErrActionRefresh
+	}
+	fixture.Feats = append(fixture.Feats, *chosen)
+	saved, err := json.Marshal(fixture)
+	if err != nil {
+		return err
+	}
+	// Only the feat entry and maximum HP change, so unknown build metadata is
+	// preserved.
+	_, err = tx.Exec(ctx, `UPDATE player_characters SET max_hp=$1,stats=jsonb_set(stats,'{srd521,feat_selection}',$2::jsonb),updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$4`, selection.MaxHPAfter, saved, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID))
+	return err
 }

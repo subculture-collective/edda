@@ -61,6 +61,9 @@ the choice can't be changed.
   Circle of the Land's four land spell lists are not granted: they depend on a
   later land choice.
 
+[Feat selection](feat-selection.md) uses the same preview, confirmation and
+receipt on its own isolated fixture.
+
 In the web app the options are in the sheet's action menu. In the TUI:
 `/choices`, `/choose <name>`, then `/confirm-choice` or `/cancel-choice`.
 

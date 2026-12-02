@@ -72,3 +72,13 @@ func TestSheetShowsJackOfAllTradesAndItsTerminalLimit(t *testing.T) {
 		"Jack of All Trades (half Proficiency Bonus, rounded down) +1 [bard/jack-of-all-trades]",
 	})
 }
+
+func TestSheetShowsFeatGrantsAndOpenFeats(t *testing.T) {
+	wantInView(t, fixtureRecord(t, "feat_selection.json", 4, 36, 2700), []string{
+		"Isolated feat selection test fixture.",
+		"Background origin feat (Soldier): open",
+		"Human Versatile origin feat: unavailable. Choose the earlier open feat first.",
+		"Open feat grant (taken once)",
+		"/choose background/savage-attacker: Background origin feat (Soldier): Savage Attacker",
+	}, "Open creation choice")
+}

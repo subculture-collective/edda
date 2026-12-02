@@ -2,6 +2,7 @@ package game
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
@@ -29,6 +30,25 @@ func prepareCreationChoice(ctx context.Context, database statedb.DBTX, campaign 
 	p.Reason = "This character has no open creation choice of that kind. Each starting equipment package or subclass is chosen once."
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || intent.Quantity != 0 || intent.Coins != nil || intent.Load != nil || intent.Craft != nil {
+		return result, nil
+	}
+	if intent.Kind == srd521.SelectFeat {
+		var envelope struct {
+			Build *srd521.Build `json:"srd521"`
+		}
+		if json.Unmarshal(pc.Stats, &envelope) != nil {
+			return result, nil
+		}
+		p.Reason = "This character has no open feat grant for that feat and choice."
+		receipt, chosen, err := srd521.ResolveFeatSelection(envelope.Build, sheet, pc.Level, intent.EntryID)
+		if err != nil {
+			return result, nil
+		}
+		result.CreationChoice, result.FeatChoice = receipt, chosen
+		p.Available, p.Reason = true, ""
+		p.Options = []string{receipt.Reason}
+		p.SourceIDs = receipt.SourceIDs
+		p.CostStatus = "fixture-only"
 		return result, nil
 	}
 	receipt, err := srd521.ResolveCreationChoice(sheet, strings.SplitN(sheet.Scope, "-", 2)[0], pc.Level, intent.Kind, intent.EntryID)

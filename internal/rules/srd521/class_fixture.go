@@ -75,11 +75,11 @@ func (f classFixture) maxHP(b *Build, level, constitution int) (Value, error) {
 	return derived(terms...), nil
 }
 
-// IsClassFixture reports a sheet projected from the isolated Bard, Barbarian or
-// creation choice fixture. None supports weapon attacks; only the Barbarian
+// IsClassFixture reports a sheet projected from the isolated Bard, Barbarian,
+// creation choice or feat selection fixture. None supports weapon attacks; only the Barbarian
 // advances (advancement.go).
 func IsClassFixture(sheet *CharacterSheet) bool {
-	return IsBardFixture(sheet) || IsBarbarianFixture(sheet) || IsCreationChoiceFixture(sheet)
+	return IsBardFixture(sheet) || IsBarbarianFixture(sheet) || IsCreationChoiceFixture(sheet) || IsFeatSelectionFixture(sheet)
 }
 
 // hasTerm reports a derivation that includes a term from source.
