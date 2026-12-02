@@ -1489,6 +1489,15 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			return nil, err
 		}
 	}
+	// One with Shadows needs the ruled light at the Warlock's own space.
+	var light []any
+	if choice == srd521.CohortOneShadows && blocked == "" {
+		level, ruled, err := PlayerLight(ctx, database, campaign.ID, pc.ID, pc.Stats, pc.CurrentLocationID, now)
+		if err != nil {
+			return nil, err
+		}
+		blocked, light = srd521.OneWithShadowsReason(level, ruled), []any{level, ruled}
+	}
 	result.Cohort = plan
 	for _, t := range plan.Targets {
 		label := t.Name
@@ -1550,6 +1559,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	if metamagic != nil {
 		revision = append(revision, metamagic.Plan, metamagic.Picks)
+	}
+	if light != nil {
+		revision = append(revision, light)
 	}
 	encoded, err := json.Marshal(revision)
 	if err != nil {
@@ -1624,7 +1636,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.ResourceDivineIntervention, Amount: 1})
 	case choice == srd521.CohortArcanum:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: fmt.Sprintf("mystic-arcanum-%d", spell.Level), Amount: 1})
-	case choice == srd521.CohortShadows || choice == srd521.CohortVigor:
+	case choice == srd521.CohortShadows || choice == srd521.CohortVigor || choice == srd521.CohortOneShadows:
+	case choice == srd521.CohortDepths:
+		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.FeatureGiftOfTheDepths, Amount: 1})
 	case isInitiateFree(choice):
 		list, _ := srd521.InitiateFreeList(choice)
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.ResourceInitiatePrefix + list, Amount: 1})

@@ -79,6 +79,8 @@ type EffectReceipt struct {
 	// finished, and ResilienceBefore the type it replaced.
 	Resilience       string `json:"fiendish_resilience,omitempty"`
 	ResilienceBefore string `json:"fiendish_resilience_before,omitempty"`
+	// Book is the Book of Shadows the rest conjured as it finished.
+	Book *BookReceipt `json:"book_of_shadows,omitempty"`
 	// TempHPRemoved is the Temporary Hit Points a completed Long Rest ended.
 	TempHPRemoved int `json:"temporary_hp_removed,omitempty"`
 	// Exhaustion is the Exhaustion level a completed rest removed.

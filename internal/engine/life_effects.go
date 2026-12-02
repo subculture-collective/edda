@@ -167,8 +167,11 @@ func recordDeath(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, 
 	if _, err = tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{`+srd521.DeathRecordKey+`}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, encoded, actorID, campaignID); err != nil {
 		return err
 	}
-	// A Warlock's pact weapon disappears when it dies.
-	return endPactBondAtDeath(ctx, tx, campaignID, actorID)
+	// A Warlock's pact weapon and Book of Shadows disappear when it dies.
+	if err := endPactBondAtDeath(ctx, tx, campaignID, actorID); err != nil {
+		return err
+	}
+	return endBookAtDeath(ctx, tx, campaignID, actorID)
 }
 
 // consumeMaterial uses up one of the prepared costly component.

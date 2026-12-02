@@ -239,6 +239,11 @@ func applyPlayerDamage(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.
 			return nil, err
 		}
 	}
+	if zero != nil && zero.Event == srd521.ZeroHPDropped && hp > 0 {
+		if after, zero, err = giftOfTheProtectors(ctx, tx, campaignID, actorID, after, zero); err != nil {
+			return nil, err
+		}
+	}
 	if _, err := tx.Exec(ctx, `UPDATE player_characters SET hp=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, after, actorID, campaignID); err != nil {
 		return nil, err
 	}
@@ -290,6 +295,44 @@ func applyPlayerDamage(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.
 		result.Resistance = srd521.WithShared(result.Resistance, note, damage)
 	}
 	return result, nil
+}
+
+// giftOfTheProtectors replaces a drop to 0 HP without dying outright with 1 HP
+// when the character's name is on the page of a Warlock's Book of Shadows in
+// this campaign and the page has not rescued anyone since that Warlock's last
+// Long Rest. The use is spent in the same transaction, so concurrent drops
+// rescue one creature at most. It returns the HP and 0 HP receipt to apply.
+// Only a drop of Hit Points counts: Temporary Hit Points are spent before it.
+func giftOfTheProtectors(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, after int, zero *srd521.ZeroHPReceipt) (int, *srd521.ZeroHPReceipt, error) {
+	rows, err := tx.Query(ctx, `SELECT id,stats->'srd521' FROM player_characters WHERE campaign_id=$1 AND stats#>'{srd521,features,book_names}' ? $2 ORDER BY id FOR UPDATE`, campaignID, actorID.String())
+	if err != nil {
+		return 0, nil, err
+	}
+	var warlock uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		var raw []byte
+		if err := rows.Scan(&id, &raw); err != nil {
+			rows.Close()
+			return 0, nil, err
+		}
+		var build srd521.Build
+		if json.Unmarshal(raw, &build) == nil && warlock == uuid.Nil && srd521.ProtectorsReason(&build, actorID.String()) == "" {
+			warlock = id
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil || warlock == uuid.Nil {
+		return after, zero, err
+	}
+	tag, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,protectors_spent}','1'),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND COALESCE((stats#>>'{srd521,features,protectors_spent}')::int,0)=0`, warlock, campaignID)
+	if err != nil {
+		return 0, nil, err
+	}
+	if tag.RowsAffected() != 1 {
+		return after, zero, nil
+	}
+	return 1, srd521.ProtectorsDrop(zero), nil
 }
 
 // relentlessRage offers a raging Barbarian of level 11 that dropped to 0 HP

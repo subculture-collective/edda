@@ -79,6 +79,7 @@ var invocationLevels = map[string]int{
 	FeatureEldritchSpear: InvocationMinimumLevel, FeatureFiendishVigor: InvocationMinimumLevel, FeatureDevilsSight: InvocationMinimumLevel,
 	FeatureRepelling: InvocationMinimumLevel, FeatureThirsting: ThirstingBladeLevel, FeatureLifedrinker: LifedrinkerLevel,
 	FeatureEldritchSmite: EldritchSmiteLevel, FeatureDevouring: DevouringBladeLevel, FeatureWitchSight: WitchSightLevel,
+	FeatureOneWithShadows: OneWithShadowsLevel, FeatureGiftOfTheDepths: GiftOfTheDepthsLevel, FeatureGiftOfTheProtectors: GiftOfTheProtectorsLevel,
 }
 
 // moreInvocationReason names why a Warlock can't hold one of these
@@ -87,7 +88,7 @@ var invocationLevels = map[string]int{
 func moreInvocationReason(b *Build, level int, invocation string) (reason string, ok bool) {
 	id, choice, _ := strings.Cut(invocation, ":")
 	switch id {
-	case FeatureEldritchMind, FeatureDevilsSight, FeatureFiendishVigor, FeatureThirsting, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight:
+	case FeatureEldritchMind, FeatureDevilsSight, FeatureFiendishVigor, FeatureThirsting, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths, FeatureGiftOfTheProtectors:
 		if choice != "" {
 			return fmt.Sprintf("Eldritch Invocation %q takes no choice.", invocation), true
 		}
@@ -111,6 +112,9 @@ func moreInvocationReason(b *Build, level int, invocation string) (reason string
 	if id == FeatureFiendishVigor && !isWarlockCaster(b) {
 		return "Fiendish Vigor needs Pact Magic: the Warlock's cast entitlement.", true
 	}
+	if id == FeatureOneWithShadows && !isWarlockCaster(b) {
+		return "One with Shadows needs Pact Magic: the Warlock's cast entitlement.", true
+	}
 	if need := invocationRequires[id]; need != "" && !slices.ContainsFunc(b.Features.Invocations, func(have string) bool { return invocationID(have) == need }) {
 		return fmt.Sprintf("%s needs the %s invocation.", invocationName(id), need), true
 	}
@@ -119,7 +123,7 @@ func moreInvocationReason(b *Build, level int, invocation string) (reason string
 
 // invocationName is an invocation's name for a refusal.
 func invocationName(id string) string {
-	return map[string]string{FeatureEldritchSpear: "Eldritch Spear", FeatureRepelling: "Repelling Blast", FeatureFiendishVigor: "Fiendish Vigor", FeatureDevilsSight: "Devil’s Sight", FeatureThirsting: "Thirsting Blade", FeatureLifedrinker: "Lifedrinker", FeatureEldritchMind: "Eldritch Mind", FeatureDevouring: "Devouring Blade", FeatureEldritchSmite: "Eldritch Smite", FeatureWitchSight: "Witch Sight"}[id]
+	return map[string]string{FeatureEldritchSpear: "Eldritch Spear", FeatureRepelling: "Repelling Blast", FeatureFiendishVigor: "Fiendish Vigor", FeatureDevilsSight: "Devil’s Sight", FeatureThirsting: "Thirsting Blade", FeatureLifedrinker: "Lifedrinker", FeatureEldritchMind: "Eldritch Mind", FeatureDevouring: "Devouring Blade", FeatureEldritchSmite: "Eldritch Smite", FeatureWitchSight: "Witch Sight", FeatureOneWithShadows: "One with Shadows", FeatureGiftOfTheDepths: "Gift of the Depths", FeatureGiftOfTheProtectors: "Gift of the Protectors"}[id]
 }
 
 // projectMoreInvocation adds the capability row of one of these invocations.
@@ -151,6 +155,15 @@ func projectMoreInvocation(sheet *CharacterSheet, invocation string) {
 		add("Devouring Blade (Thirsting Blade's Extra Attack makes two extra attacks with your pact weapon: three in all)", devouringSource)
 	case FeatureEldritchSmite:
 		add("Eldritch Smite (once per turn on a pact weapon hit, expend a Pact Magic slot: 1d8 Force damage plus 1d8 per slot level, and you may knock a Huge or smaller target Prone)", eldritchSmiteSource)
+	case FeatureOneWithShadows:
+		add("One with Shadows (while in Dim Light or Darkness, cast Invisibility on yourself without a slot)", oneWithShadowsSource)
+	case FeatureGiftOfTheDepths:
+		add("Gift of the Depths (breathe underwater; Swim Speed equal to your Speed; cast Water Breathing once without a slot until a Long Rest)", giftOfTheDepthsSource)
+		speed := sheet.Speed
+		if speed == nil {
+			speed = rangerSpeed(0, sheet.HP.Value)
+		}
+		sheet.Speed, sheet.SwimSpeed = speed, GiftOfTheDepthsSpeed(speed.Value)
 	case FeatureWitchSight:
 		add("Witch Sight (Truesight 30 feet)", witchSightSource)
 		sheet.Senses = append(sheet.Senses, SheetSense{ID: TruesightSense, Label: "Truesight (Witch Sight)", Feet: WitchSightFeet, Source: witchSightSource})

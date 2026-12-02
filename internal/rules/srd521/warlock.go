@@ -218,6 +218,14 @@ func warlockResources(level, charisma int, f *FeatureFixture, add func(string, s
 	if f.Subclass == FiendPatron && level >= HurlThroughHellLevel {
 		add(FeatureHurlThroughHell, "Hurl Through Hell (once per Long Rest; a Pact Magic slot restores it)", HurlThroughHellSource, 1, &f.HurlSpent, recoversNothing, recoversAll)
 	}
+	// Gift of the Depths casts Water Breathing once, and Gift of the
+	// Protectors' page rescues one creature once; a Long Rest restores each.
+	if invocationHeld(f.Invocations, FeatureGiftOfTheDepths) {
+		add(FeatureGiftOfTheDepths, "Gift of the Depths: Water Breathing without a slot (once per Long Rest)", giftOfTheDepthsSource, 1, &f.DepthsSpent, recoversNothing, recoversAll)
+	}
+	if invocationHeld(f.Invocations, FeatureGiftOfTheProtectors) {
+		add(FeatureGiftOfTheProtectors, "Gift of the Protectors: the page's rescue (once per Long Rest)", giftOfTheProtectorsSource, 1, &f.ProtectorsSpent, recoversNothing, recoversAll)
+	}
 }
 
 // arcanumSpent is the spent counter of the Mystic Arcanum spell of a level.
@@ -244,7 +252,7 @@ func arcanumLevels(level int) int {
 
 // warlockFieldsEmpty reports a fixture with no Warlock field set.
 func warlockFieldsEmpty(f *FeatureFixture) bool {
-	return f.PactSlotsSpent == 0 && f.Resilience == "" && f.OwnLuckSpent == 0 && f.HurlSpent == 0 && f.MagicalCunningSpent == 0 && len(f.Invocations) == 0 && len(f.MysticArcanum) == 0 && f.ArcanumSixSpent == 0 && f.ArcanumSevenSpent == 0 && f.ArcanumEightSpent == 0 && f.ArcanumNineSpent == 0 && f.InvocationReplacedAt == 0 && f.CantripReplacedAt == 0 && f.SpellReplacedAt == 0 && f.PactWeapon == ""
+	return f.PactSlotsSpent == 0 && f.Resilience == "" && f.OwnLuckSpent == 0 && f.HurlSpent == 0 && f.MagicalCunningSpent == 0 && len(f.Invocations) == 0 && len(f.MysticArcanum) == 0 && f.ArcanumSixSpent == 0 && f.ArcanumSevenSpent == 0 && f.ArcanumEightSpent == 0 && f.ArcanumNineSpent == 0 && f.InvocationReplacedAt == 0 && f.CantripReplacedAt == 0 && f.SpellReplacedAt == 0 && f.PactWeapon == "" && f.DepthsSpent == 0 && f.ProtectorsSpent == 0 && f.BookGone == 0 && len(f.BookNames) == 0
 }
 
 // validateWarlockFeatures checks a Warlock's saved invocations and Mystic
@@ -270,6 +278,9 @@ func validateWarlockFeatures(b *Build, level int) error {
 	}
 	if f.PactWeapon != "" && (!slices.Contains(f.Invocations, FeaturePactOfTheBlade) || !PactWeaponOption(f.PactWeapon)) {
 		return fmt.Errorf("a pact weapon needs Pact of the Blade and a Simple or Martial Melee weapon")
+	}
+	if err := validateBook(f); err != nil {
+		return err
 	}
 	if len(f.MysticArcanum) > arcanumLevels(level) {
 		return fmt.Errorf("Mystic Arcanum: one Warlock spell of each level from 6 at Warlock level 11, 7 at 13, 8 at 15 and 9 at 17")
@@ -369,11 +380,18 @@ func projectWarlockFeatures(sheet *CharacterSheet, level int, f *FeatureFixture)
 			sheet.Capabilities = append(sheet.Capabilities, Capability{invocation, "Agonizing Blast (" + label + ": add your Charisma modifier to its damage rolls)", agonizingBlastSource, true})
 		case FeatureArmorOfShadows:
 			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Armor of Shadows (cast Mage Armor on yourself without a slot)", armorOfShadowsSource, true})
-		case FeatureEldritchMind, FeatureEldritchSpear, FeatureFiendishVigor, FeatureDevilsSight, FeatureRepelling, FeatureThirsting, FeatureLifedrinker, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight:
+		case FeatureEldritchMind, FeatureEldritchSpear, FeatureFiendishVigor, FeatureDevilsSight, FeatureRepelling, FeatureThirsting, FeatureLifedrinker, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths:
 			projectMoreInvocation(sheet, invocation)
+		case FeatureGiftOfTheProtectors:
+			label := fmt.Sprintf("Gift of the Protectors (a page of your Book of Shadows holds up to %d names; the first named creature reduced to 0 HP but not killed outright drops to 1 HP instead, once until a Long Rest; %d now written)", BookCapacity(sheet), len(f.BookNames))
+			sheet.Capabilities = append(sheet.Capabilities, Capability{id, label, giftOfTheProtectorsSource, true})
 		case FeaturePactOfTheTome:
 			t, _ := parseTome(invocation)
-			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Pact of the Tome (Book of Shadows, a Spellcasting Focus; prepared: " + strings.Join(append(slices.Clone(t.Cantrips), t.Rituals...), ", ") + ")", pactOfTheTomeSource, true})
+			label := "Pact of the Tome (Book of Shadows, a Spellcasting Focus; prepared: " + strings.Join(append(slices.Clone(t.Cantrips), t.Rituals...), ", ") + ")"
+			if f.BookGone != 0 {
+				label = "Pact of the Tome (the Book of Shadows disappeared when you died; conjure another as a Short or Long Rest finishes)"
+			}
+			sheet.Capabilities = append(sheet.Capabilities, Capability{id, label, pactOfTheTomeSource, true})
 		case FeaturePactOfTheBlade:
 			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Pact of the Blade (conjure a Simple or Martial Melee weapon and bond with it)", pactOfTheBladeSource, true})
 			if f.PactWeapon != "" {
@@ -433,6 +451,12 @@ func warlockCastIDs(b *Build, level int) []string {
 	if hasInvocation(b, FeatureFiendishVigor) {
 		ids = append(ids, FalseLifeSpell)
 	}
+	if hasInvocation(b, FeatureOneWithShadows) {
+		ids = append(ids, InvisibilitySpell)
+	}
+	if hasInvocation(b, FeatureGiftOfTheDepths) {
+		ids = append(ids, WaterBreathingSpell)
+	}
 	return append(ids, b.Features.MysticArcanum...)
 }
 
@@ -463,6 +487,23 @@ func WarlockAccessReason(b *Build, level int, spell CohortSpell, choice string, 
 		if slot != spell.Level {
 			return "Fiendish Vigor casts False Life at level 1 without a slot."
 		}
+	case choice == CohortOneShadows:
+		if spell.ID != InvisibilitySpell || !hasInvocation(b, FeatureOneWithShadows) {
+			return "One with Shadows casts only Invisibility, for a Warlock that chose it."
+		}
+		if slot != spell.Level {
+			return "One with Shadows casts Invisibility at level 2 without a slot."
+		}
+	case choice == CohortDepths:
+		if spell.ID != WaterBreathingSpell || !hasInvocation(b, FeatureGiftOfTheDepths) {
+			return "Gift of the Depths casts only Water Breathing, for a Warlock that chose it."
+		}
+		if slot != spell.Level {
+			return "Gift of the Depths casts Water Breathing at level 3 without a slot."
+		}
+		if b.Features.DepthsSpent > 0 {
+			return "You have cast Water Breathing with Gift of the Depths since your last Long Rest."
+		}
 	case choice == CohortArcanum:
 		if arcanum < 0 {
 			return spell.Label + " is not one of your Mystic Arcanum spells."
@@ -479,6 +520,10 @@ func WarlockAccessReason(b *Build, level int, spell CohortSpell, choice string, 
 		return "Armor of Shadows casts Mage Armor without a slot; choose that casting."
 	case !prepared && spell.ID == FalseLifeSpell && !slices.Contains(b.Features.MysticArcanum, spell.ID):
 		return "Fiendish Vigor casts False Life without a slot; choose that casting."
+	case !prepared && spell.ID == InvisibilitySpell && !slices.Contains(b.Features.MysticArcanum, spell.ID):
+		return "One with Shadows casts Invisibility without a slot; choose that casting."
+	case !prepared && spell.ID == WaterBreathingSpell && !slices.Contains(b.Features.MysticArcanum, spell.ID):
+		return "Gift of the Depths casts Water Breathing without a slot; choose that casting."
 	case !prepared:
 		return "Mystic Arcanum casts " + spell.Label + " without a slot, once per Long Rest; choose that casting."
 	}
@@ -493,6 +538,12 @@ func warlockChoices(b *Build, spell CohortSpell) []SpellChoice {
 	}
 	if spell.ID == FalseLifeSpell && hasInvocation(b, FeatureFiendishVigor) {
 		out = append(out, SpellChoice{ID: CohortVigor, Label: "Fiendish Vigor: cast on yourself at level 1 without a slot, with the dice at their maximum"})
+	}
+	if spell.ID == InvisibilitySpell && hasInvocation(b, FeatureOneWithShadows) {
+		out = append(out, SpellChoice{ID: CohortOneShadows, Label: "One with Shadows: cast on yourself at level 2 without a slot, in Dim Light or Darkness"})
+	}
+	if spell.ID == WaterBreathingSpell && hasInvocation(b, FeatureGiftOfTheDepths) {
+		out = append(out, SpellChoice{ID: CohortDepths, Label: "Gift of the Depths: cast at level 3 without a slot, once until a Long Rest"})
 	}
 	if slices.Contains(b.Features.MysticArcanum, spell.ID) {
 		out = append(out, SpellChoice{ID: CohortArcanum, Label: fmt.Sprintf("Mystic Arcanum: cast at level %d without a slot, once until a Long Rest", spell.Level)})

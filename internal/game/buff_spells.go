@@ -36,9 +36,10 @@ func prepareBuff(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 	spell := plan.Spell
 	self := CohortTarget{ID: pc.ID, Kind: "self", Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Raw: pc.Stats}
 	plan.MaxTargets = srd521.BuffTargets(spell.ID, slot)
-	// Armor of Shadows casts Mage Armor on the Warlock itself only.
-	if spell.ID == srd521.FalseLifeSpell || plan.Choice == srd521.CohortShadows {
-		if spell.ID == srd521.FalseLifeSpell || srd521.WearsNoArmor(self.Raw) {
+	// Armor of Shadows casts Mage Armor, and One with Shadows Invisibility, on
+	// the Warlock itself only.
+	if spell.ID == srd521.FalseLifeSpell || plan.Choice == srd521.CohortShadows || plan.Choice == srd521.CohortOneShadows {
+		if spell.ID != srd521.MageArmorSpell || srd521.WearsNoArmor(self.Raw) {
 			plan.Targets = []CohortTarget{self}
 		}
 		return "", nil

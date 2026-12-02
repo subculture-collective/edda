@@ -126,3 +126,21 @@ func TestViewShowsWhereTheRogueFeaturesArePlayed(t *testing.T) {
 		"Stroke of Luck (a failed declared saving throw's d20 counts as 20) (supported on a declared",
 	)
 }
+
+func TestViewShowsGiftOfTheProtectorsAndTheDepths(t *testing.T) {
+	features := map[string]any{"profile": srd521.FeatureFixtureProfile, "isolated_entitlement": true, "armor_class": 14, "invocations": []string{"pact-of-the-tome:fire-bolt,guidance,light+detect-magic,alarm", "gift-of-the-protectors", "gift-of-the-depths"}}
+	stats, err := json.Marshal(map[string]any{"srd521": map[string]any{
+		"class": "warlock", "fighting_style": "", "skills": []string{"arcana"}, "armor": "none", "shield": false, "second_wind": 0, "hit_dice": 9,
+		"abilities": map[string]int{"strength": 16, "dexterity": 14, "constitution": 14, "intelligence": 10, "wisdom": 12, "charisma": 16},
+		"features":  features,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sheet, err := srd521.Project(stats, 9, 66, 66, 48000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := &game.CharacterRecord{PlayerCharacter: domain.PlayerCharacter{Name: "Fixture", Level: 9, HP: 66, MaxHP: 66, Status: "active", Stats: stats}, RulesVersion: "srd-5.2.1", Sheet: sheet}
+	assertShows(t, screen(record), "holds up to 3 names", "names are written in the web client", "Gift of the Depths (breathe underwater;")
+}
