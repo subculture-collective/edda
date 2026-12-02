@@ -358,6 +358,10 @@ func CheckModifier(sheet *CharacterSheet, check Check) (Value, []string, error) 
 	}
 	modifier.Derivation = append([]Term(nil), modifier.Derivation...)
 	sources := []string{prefix + source}
+	if sheet.Exhaustion > 0 {
+		modifier = withExhaustion(sheet, modifier)
+		sources = append(sources, exhaustionSource)
+	}
 	for _, id := range []string{jackOfAllTradesSource, primalKnowledgeSource} {
 		if hasTerm(modifier, id) {
 			sources = append(sources, id)

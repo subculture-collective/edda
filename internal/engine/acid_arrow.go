@@ -68,6 +68,10 @@ func damageCreature(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.
 	if err != nil {
 		return 0, 0, nil, err
 	}
+	// A Petrified creature has Resistance to all damage.
+	if actor := encounterActor(encounter, creatureID); actor != nil {
+		resistances = append(resistances, srd521.PetrifiedResistances(actor.Conditions)...)
+	}
 	damage, resisted, err := srd521.ApplyResistance(resistances, part)
 	if err != nil {
 		return 0, 0, nil, err

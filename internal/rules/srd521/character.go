@@ -105,6 +105,9 @@ type CharacterSheet struct {
 	// TemporaryHP is the character's pool of Temporary Hit Points
 	// (buff_state.go). It is not part of HP.
 	TemporaryHP int `json:"temporary_hp,omitempty"`
+	// Exhaustion is the character's Exhaustion level (exhaustion.go). Each
+	// level takes 2 from its D20 Tests and 5 feet from its Speed.
+	Exhaustion int `json:"exhaustion,omitempty"`
 	// FailedSave is a failed declared saving throw whose damage waits for the
 	// character's choice (failed_save.go).
 	FailedSave *WaitingFailedSave `json:"failed_save,omitempty"`
@@ -311,6 +314,13 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 		return nil, err
 	}
 	sheet.Resistances = append(sheet.Resistances, derivedResistances...)
+	exhaustion, err := DecodeExhaustion(stats)
+	if err != nil {
+		return nil, err
+	}
+	if sheet.Exhaustion = exhaustion.Level(); sheet.Exhaustion > 0 && sheet.Defenses != nil {
+		sheet.Defenses["initiative"] = withExhaustion(sheet, sheet.Defenses["initiative"])
+	}
 	return sheet, nil
 }
 

@@ -184,7 +184,7 @@ func TestRepeatCastsNothingAgain(t *testing.T) {
 
 func TestFleshToStoneIsAConcentrationAffliction(t *testing.T) {
 	a, ok := AfflictionByID(FleshToStoneSpell)
-	if !ok || a.Ability != "constitution" || a.Seconds != 60 || !a.Concentration || !a.SlowOnSave || !a.ConstructSucceeds || a.Repeat || a.NoSave || a.Humanoid || a.DamageEnds || a.Creator || a.Source != FleshToStoneSource {
+	if !ok || a.Ability != "constitution" || a.Seconds != 60 || !a.Concentration || !a.SlowOnSave || !a.ConstructSucceeds || !a.Repeat || a.NoSave || a.Humanoid || a.DamageEnds || a.Creator || a.Source != FleshToStoneSource {
 		t.Fatalf("affliction: %+v", a)
 	}
 	if AfflictionTargets(FleshToStoneSpell, 6) != 1 || AfflictionTargets(FleshToStoneSpell, 9) != 1 {

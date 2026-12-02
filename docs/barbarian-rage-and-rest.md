@@ -40,8 +40,8 @@ wait. An active encounter blocks the rest, because rolling Initiative
 interrupts it. The player declares the interruptions: Edda does not detect
 damage, spellcasting or exertion during downtime.
 
-Edda models no Exhaustion and no reduced maximum HP or ability scores, so a Long
-Rest has none to restore.
+A completed Long Rest removes one [Exhaustion](exhaustion.md) level. Edda
+models no reduced ability scores.
 
 ## Rage (#434)
 

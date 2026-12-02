@@ -11,7 +11,8 @@ and gains `instances`. Each `ConditionInstance` records:
 
 - `id`, unique on its holder;
 - `condition`: one of blinded, charmed, deafened, frightened, grappled,
-  incapacitated, invisible, paralyzed, poisoned, restrained, stunned, unconscious;
+  incapacitated, invisible, paralyzed, petrified, poisoned, restrained, stunned,
+  unconscious;
 - `source`: the trusted effect key that applied it (`srd-5.2.1:` keys only);
 - `creator`: the creature it is tied to, required for Charmed, Frightened and
   Grappled and refused for the others;
@@ -54,6 +55,7 @@ and NPC attacks.
 | Prone | unchanged: crawl, stand for half Speed, attack Advantage and Disadvantage by distance |
 | Grappled | Speed 0; Disadvantage on attacks against anyone but the grappler |
 | Paralyzed | Incapacitated, Speed 0, Strength and Dexterity saves fail, attacks against it Advantage, a hit within 5 feet is a Critical Hit |
+| Petrified | Incapacitated, Speed 0, attacks against it Advantage, Strength and Dexterity saves fail, Resistance to all damage (halved once), immune to Poisoned. Weight, gear and aging have no Edda state |
 | Restrained | Speed 0; own attacks Disadvantage; attacks against it Advantage; Disadvantage on Dexterity saves |
 | Stunned | Incapacitated, Strength and Dexterity saves fail, attacks against it Advantage |
 
@@ -98,7 +100,7 @@ player Charmed by the NPC can't attack it.
 `engine.EndConditionsByEffect` removes every instance of the conditions a
 trusted `ConditionEndEvent` names. Power Word Heal is listed for Charmed,
 Frightened, Paralyzed, Poisoned and Stunned, and Greater Restoration for
-Charmed. Lesser Restoration is listed for Blinded, Deafened, Paralyzed and
+Charmed and Petrified. Lesser Restoration is listed for Blinded, Deafened, Paralyzed and
 Poisoned, and is the one effect that ends a single instance: its event names an
 `InstanceID` and only that instance ends. An `InstanceID` on any other effect,
 or none on Lesser Restoration, is refused. Other sources, and other conditions,

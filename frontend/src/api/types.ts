@@ -277,6 +277,7 @@ export interface CharacterSheetProjection {
   speed?: DerivedValue;
   // Temporary Hit Points and a live Fly spell's Fly Speed, when present.
   temporary_hp?: number;
+  exhaustion?: number;
   temporary_hp_offer?: number;
   failed_save?: { ability: string; total: number; dc: number };
   fly_speed?: number;

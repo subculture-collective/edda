@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -418,6 +419,38 @@ func TestIntegrationSpellLife(t *testing.T) {
 		t.Fatalf("revived state: %q", got)
 	}
 
+	// #2063: the sixth Exhaustion level kills the character in the same
+	// transaction, and Revivify returns it with one level fewer.
+	heat := func(i int) srd521.ExhaustionLevel {
+		return srd521.ExhaustionLevel{ID: fmt.Sprintf("heat-%d", i), Source: "srd-5.2.1:content/test/heat"}
+	}
+	tx, err := testPool.Begin(ctx)
+	must(err)
+	for i := range 6 {
+		r, err := engine.GainExhaustion(ctx, tx, campaign, bram, nil, heat(i), clock())
+		must(err)
+		if r.After != i+1 || r.Died != (i == 5) {
+			t.Fatalf("gain %d: %+v", i, r)
+		}
+	}
+	if r, err := engine.GainExhaustion(ctx, tx, campaign, bram, nil, heat(5), clock()); err == nil && !r.Replay {
+		t.Fatal("a replayed gain was not a replay")
+	}
+	if _, err := engine.GainExhaustion(ctx, tx, campaign, bram, nil, heat(6), clock()); err == nil {
+		t.Fatal("a seventh level was added")
+	}
+	must(tx.Commit(ctx))
+	if got := scalar(`SELECT concat_ws(' ',hp,stats#>>'{srd521_death_saves,dead}',stats#>>'{srd521_death,cause}') FROM player_characters WHERE id=$1`, bram); got != "0 true exhaustion" {
+		t.Fatalf("death by Exhaustion: %q", got)
+	}
+	exec(`UPDATE items SET quantity=quantity+1 WHERE id=$1`, diamond)
+	refill()
+	back := cast("revivify", 3, bram)
+	if got := scalar(`SELECT jsonb_array_length(stats#>'{srd521_exhaustion,levels}')::text FROM player_characters WHERE id=$1`, bram); got != "5" || vitals(bram) != "1/12" || !strings.Contains(back.Results[0].Outcome, "Exhaustion level 5") {
+		t.Fatalf("revived from Exhaustion: %s %+v", got, back)
+	}
+	exec(`UPDATE player_characters SET stats=stats-'srd521_exhaustion' WHERE id=$1`, bram)
+
 	// Gentle Repose stops the revival deadline. Creature deaths are recorded
 	// by the damage that causes them.
 	refill()
@@ -575,7 +608,7 @@ func TestIntegrationSpellLife(t *testing.T) {
 		t.Fatalf("Charmed targets: %v", got)
 	}
 	if prepare(spell("greater-restoration:petrified", 5)).Available {
-		t.Fatal("Petrified is not supported")
+		t.Fatal("nobody is Petrified")
 	}
 	freed := cast("greater-restoration:charmed", 5, bram)
 	left, err := srd521.DecodeConditions([]byte(scalar(`SELECT stats::text FROM player_characters WHERE id=$1`, bram)))
@@ -583,6 +616,29 @@ func TestIntegrationSpellLife(t *testing.T) {
 	if left.Has(srd521.ConditionCharmed) || !left.Has(srd521.ConditionPoisoned) || !left.Prone || !left.Incapacitated || !strings.Contains(freed.Reason, "no longer Charmed") || strings.Contains(encode(freed), ghoul.String()) {
 		t.Fatalf("after Greater Restoration: %+v %+v", left, freed)
 	}
+	// #624: Petrified ends; Hit Points and the other conditions stay.
+	refill()
+	exec(`UPDATE items SET quantity=1 WHERE id=$1`, dust)
+	exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_conditions}',$2::jsonb) WHERE id=$1`, bram, encode(srd521.Conditions{Incapacitated: true, Instances: []srd521.ConditionInstance{srd521.FleshToStonePetrified("stone")}}))
+	hpBefore := vitals(bram)
+	unstone := cast("greater-restoration:petrified", 5, bram)
+	left, err = srd521.DecodeConditions([]byte(scalar(`SELECT stats::text FROM player_characters WHERE id=$1`, bram)))
+	must(err)
+	if left.Has(srd521.ConditionPetrified) || !left.Incapacitated || vitals(bram) != hpBefore || !strings.Contains(unstone.Results[0].Outcome, "no longer Petrified") {
+		t.Fatalf("Petrified: %+v %+v", left, unstone)
+	}
+	// #623: one Exhaustion level, never all of them.
+	refill()
+	exec(`UPDATE items SET quantity=1 WHERE id=$1`, dust)
+	exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_exhaustion}',$2::jsonb) WHERE id=$1`, bram, encode(srd521.Exhaustion{Levels: []srd521.ExhaustionLevel{heat(1), heat(2)}}))
+	if got := offered(prepare(spell("greater-restoration:exhaustion", 5))); !same(got, []uuid.UUID{bram}) {
+		t.Fatalf("Exhaustion targets: %v", got)
+	}
+	rested := cast("greater-restoration:exhaustion", 5, bram)
+	if got := scalar(`SELECT jsonb_array_length(stats#>'{srd521_exhaustion,levels}')::text FROM player_characters WHERE id=$1`, bram); got != "1" || !strings.Contains(rested.Results[0].Outcome, "2 to 1") {
+		t.Fatalf("Greater Restoration Exhaustion: %s %+v", got, rested)
+	}
+	exec(`UPDATE player_characters SET stats=stats-'srd521_exhaustion' WHERE id=$1`, bram)
 	state(bram, 4)
 	exec(`UPDATE player_characters SET hp=12 WHERE id=$1`, bram)
 

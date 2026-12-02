@@ -4,6 +4,7 @@ package handlers_test
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"slices"
 	"strings"
@@ -268,16 +269,32 @@ func TestIntegrationTirelessTemporaryHitPoints(t *testing.T) {
 		t.Fatalf("second offer: %d", offer())
 	}
 	// A Short Rest and a stopped Long Rest keep the pool; a completed Long
-	// Rest ends it and restores every use.
-	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: srd521.ShortRest}), uuid.Nil))
+	// Rest ends it and restores every use. Tireless takes one Exhaustion level
+	// on each Short Rest (#1001), and a completed Long Rest takes one too.
+	tired := srd521.Exhaustion{Levels: []srd521.ExhaustionLevel{{ID: "a", Source: "srd-5.2.1:content/test/heat"}, {ID: "b", Source: "srd-5.2.1:content/test/heat"}, {ID: "c", Source: "srd-5.2.1:content/test/heat"}}}
+	raw, err := json.Marshal(tired)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_exhaustion}',$2::jsonb) WHERE id=$1`, f.actor, raw)
+	exhaustion := func() int {
+		return f.number(`SELECT COALESCE(jsonb_array_length(stats#>'{srd521_exhaustion,levels}'),0) FROM player_characters WHERE id=$1`, f.actor)
+	}
+	short := f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: srd521.ShortRest}), uuid.Nil))
+	if exhaustion() != 2 || !strings.Contains(short.Narrative, "Exhaustion level 3 to 2") {
+		t.Fatalf("Short Rest with Tireless: %d %s", exhaustion(), short.Narrative)
+	}
 	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: srd521.LongRest, EntryID: "stopped-after-3"}), uuid.Nil))
-	if temp() != 7 || f.ledger().TirelessSpent != 3 {
-		t.Fatalf("after rests: temp=%d spent=%d", temp(), f.ledger().TirelessSpent)
+	if temp() != 7 || f.ledger().TirelessSpent != 3 || exhaustion() != 1 {
+		t.Fatalf("after rests: temp=%d spent=%d exhaustion=%d", temp(), f.ledger().TirelessSpent, exhaustion())
 	}
 	f.exec(`UPDATE campaign_time SET day=day+1 WHERE campaign_id=$1`, f.campaign)
 	rest := f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: srd521.LongRest}), uuid.Nil))
 	if temp() != 0 || offer() != 0 || f.ledger().TirelessSpent != 0 || receiptAs[srd521.EffectReceipt](t, rest).TempHPRemoved != 7 || !strings.Contains(rest.Narrative, "7 Temporary Hit Points ended") {
 		t.Fatalf("Long Rest: temp=%d %s", temp(), rest.Narrative)
+	}
+	if exhaustion() != 0 || f.number(`SELECT (stats ? 'srd521_exhaustion')::int FROM player_characters WHERE id=$1`, f.actor) != 0 || !strings.Contains(rest.Narrative, "Exhaustion level 1 to 0") {
+		t.Fatalf("Long Rest Exhaustion: %d %s", exhaustion(), rest.Narrative)
 	}
 	// A level 9 Ranger has no Tireless.
 	nine := newResourceTable(t, "ranger", 9, 8)

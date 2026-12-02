@@ -29,6 +29,11 @@ type Affliction struct {
 	Concentration bool `json:"concentration,omitempty"`
 	EndsRound     int  `json:"ends_round"`
 	EndsTurn      int  `json:"ends_turn"`
+	// Successes and Failures count Flesh to Stone's repeated saves; Petrified
+	// names the Petrified instance three failures gave.
+	Successes int    `json:"successes,omitempty"`
+	Failures  int    `json:"failures,omitempty"`
+	Petrified string `json:"petrified,omitempty"`
 }
 
 // StartAffliction records one affliction the engine has applied, which lasts
@@ -50,9 +55,52 @@ func (e *Encounter) EndAffliction(target uuid.UUID, castID string) *Affliction {
 	a := e.Afflictions[i]
 	e.Afflictions = slices.Delete(slices.Clone(e.Afflictions), i, i+1)
 	if actor := e.actor(target); actor != nil {
-		actor.Conditions, _ = actor.Without(func(c srd521.ConditionInstance) bool { return c.ID == a.InstanceID && c.Source == a.Source })
+		actor.Conditions, _ = actor.Without(func(c srd521.ConditionInstance) bool {
+			return (c.ID == a.InstanceID || (a.Petrified != "" && c.ID == a.Petrified)) && c.Source == a.Source
+		})
 	}
 	return &a
+}
+
+// TallyStone counts one Flesh to Stone repeated save on target and returns the
+// record and the outcome (srd521.FleshToStoneTally). After three failures the
+// record stops saving; the caller gives the Petrified instance and calls
+// Petrify.
+func (e *Encounter) TallyStone(target uuid.UUID, castID string, success bool) (*Affliction, string) {
+	i := slices.IndexFunc(e.Afflictions, func(a Affliction) bool { return a.TargetID == target && a.CastID == castID })
+	if i < 0 {
+		return nil, ""
+	}
+	a := &e.Afflictions[i]
+	var outcome string
+	a.Successes, a.Failures, outcome = srd521.FleshToStoneTally(a.Successes, a.Failures, success)
+	return a, outcome
+}
+
+// Petrify records the Petrified instance on target's Flesh to Stone record and
+// stops its repeated saves. The instance goes when the record ends.
+func (e *Encounter) Petrify(target uuid.UUID, castID, instanceID string) {
+	for i := range e.Afflictions {
+		if a := &e.Afflictions[i]; a.TargetID == target && a.CastID == castID {
+			a.Petrified, a.Ability = instanceID, ""
+		}
+	}
+}
+
+// PetrifyForever ends the Flesh to Stone record and its Restrained instance
+// but keeps the Petrified instance: the caster kept Concentration for the
+// whole duration, so only an effect such as Greater Restoration ends it. It
+// reports whether the record was there.
+func (e *Encounter) PetrifyForever(target uuid.UUID, castID string) bool {
+	i := slices.IndexFunc(e.Afflictions, func(a Affliction) bool { return a.TargetID == target && a.CastID == castID && a.Petrified != "" })
+	if i < 0 {
+		return false
+	}
+	a := e.Afflictions[i]
+	a.Petrified = ""
+	e.Afflictions[i] = a
+	e.EndAffliction(target, castID)
+	return true
 }
 
 // ExpireAfflictions ends the afflictions whose span has run out at the turn that
@@ -65,7 +113,9 @@ func (e *Encounter) ExpireAfflictions() []Affliction {
 		}
 	}
 	for _, a := range due {
-		e.EndAffliction(a.TargetID, a.CastID)
+		if !e.PetrifyForever(a.TargetID, a.CastID) {
+			e.EndAffliction(a.TargetID, a.CastID)
+		}
 	}
 	return due
 }

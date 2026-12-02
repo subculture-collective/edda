@@ -3,10 +3,12 @@
 package handlers_test
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
 
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
@@ -265,7 +267,7 @@ func TestIntegrationFleshToStone(t *testing.T) {
 	if !strings.Contains(cast.Results[0].Outcome, "fails the Constitution save: it is Restrained while you concentrate, for up to 1 minute") || !e.actorOf(rival).HasFromSource(srd521.ConditionRestrained, srd521.FleshToStoneSource) || e.concentrating() != "flesh-to-stone" || e.hp(rival) != "200" {
 		t.Fatalf("Flesh to Stone: %+v", cast)
 	}
-	if a := e.encounter().Afflictions; len(a) != 1 || !a[0].Concentration || a[0].Ability != "" || a[0].Spell != "flesh-to-stone" {
+	if a := e.encounter().Afflictions; len(a) != 1 || !a[0].Concentration || a[0].Ability != "constitution" || a[0].Spell != "flesh-to-stone" {
 		t.Fatalf("afflictions: %+v", a)
 	}
 	// Ending the concentration releases it at the next turn change.
@@ -298,6 +300,55 @@ func TestIntegrationFleshToStone(t *testing.T) {
 		t.Fatalf("Construct: %+v", golem)
 	}
 	_ = calls
+}
+
+// #1333, #1334, #1444: three failed repeated saves, not in a row, petrify the
+// creature; held for the whole minute, it stays Petrified.
+func TestIntegrationFleshToStonePetrifies(t *testing.T) {
+	e := newCircleEnv(t, "Flesh to Stone petrifies")
+	e.entitle("flesh-to-stone")
+	e.promoteTo(13)
+	rival := startWaveEncounter(t, e, false)
+	e.defense(rival, "construct", false)
+	e.cast("flesh-to-stone", 6, rival)
+	stone := func() combat.Affliction {
+		t.Helper()
+		a := e.encounter().Afflictions
+		if len(a) != 1 {
+			t.Fatalf("afflictions: %+v", a)
+		}
+		return a[0]
+	}
+	// Fail, succeed, fail: still Restrained, counting.
+	e.endTurnWith(3)
+	e.endTurnWith(20)
+	e.endTurnWith(3)
+	if a := stone(); a.Failures != 2 || a.Successes != 1 || a.Petrified != "" || e.actorOf(rival).Has(srd521.ConditionPetrified) {
+		t.Fatalf("after three saves: %+v", a)
+	}
+	e.endTurnWith(3)
+	a := stone()
+	rock := e.actorOf(rival)
+	if a.Failures != 3 || a.Petrified == "" || a.Ability != "" || !rock.Has(srd521.ConditionPetrified) || !rock.Has(srd521.ConditionRestrained) || !rock.IsIncapacitated() {
+		t.Fatalf("petrified: %+v %+v", a, rock.Conditions)
+	}
+	// Petrified halves the damage it takes, once. Fire Bolt hits with
+	// Advantage on a 20.
+	e.dice.face = 20
+	bolt := e.cast("fire-bolt", 0, rival)
+	e.dice.face = 3
+	if got, want := e.hp(rival), fmt.Sprint(200-bolt.Total/2); got != want {
+		t.Fatalf("Petrified damage: hp %s, want %s (%+v)", got, want, bolt)
+	}
+	// No more saves; ten rounds after the cast the spell ends and the creature
+	// stays Petrified, its Restrained gone.
+	for range 7 {
+		e.endTurnWith(3)
+	}
+	rock = e.actorOf(rival)
+	if len(e.encounter().Afflictions) != 0 || !rock.Has(srd521.ConditionPetrified) || rock.Has(srd521.ConditionRestrained) {
+		t.Fatalf("after the minute: %+v %+v", e.encounter().Afflictions, rock.Conditions)
+	}
 }
 
 func TestIntegrationPrestidigitation(t *testing.T) {

@@ -102,7 +102,7 @@ func ResolveAcidArrow(sheet *CharacterSheet, slotLevel, armorClass int, facts In
 	}
 	// The shared attack roll applies Advantage, Bless, natural 1 and 20 and
 	// the Critical Hit; the spell's damage dice follow.
-	attack, err := resolveAttackRoll(sheet.RulesVersion, "Acid Arrow", AcidArrowModifier(sheet), 0, 0, "acid", armorClass, facts, dice)
+	attack, err := resolveAttackRoll(sheet.RulesVersion, "Acid Arrow", withExhaustion(sheet, AcidArrowModifier(sheet)), 0, 0, "acid", armorClass, facts, dice)
 	if err != nil {
 		return nil, err
 	}

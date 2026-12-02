@@ -20,6 +20,7 @@ const (
 	ConditionGrappled   = "grappled"
 	ConditionInvisible  = "invisible"
 	ConditionParalyzed  = "paralyzed"
+	ConditionPetrified  = "petrified"
 	ConditionPoisoned   = "poisoned"
 	ConditionRestrained = "restrained"
 	ConditionStunned    = "stunned"
@@ -41,7 +42,7 @@ var sourceBound = map[string]bool{ConditionCharmed: true, ConditionFrightened: t
 var instanceConditions = map[string]bool{
 	ConditionIncapacitated: true, ConditionUnconscious: true,
 	ConditionBlinded: true, ConditionCharmed: true, ConditionDeafened: true, ConditionFrightened: true,
-	ConditionGrappled: true, ConditionInvisible: true, ConditionParalyzed: true, ConditionPoisoned: true, ConditionRestrained: true, ConditionStunned: true,
+	ConditionGrappled: true, ConditionInvisible: true, ConditionParalyzed: true, ConditionPetrified: true, ConditionPoisoned: true, ConditionRestrained: true, ConditionStunned: true,
 }
 
 // ConditionInstance is one source-bound condition. ID is unique on its holder.
@@ -193,6 +194,7 @@ const (
 	TargetUnconscious   = "target is Unconscious"
 	TargetParalyzed     = "target is Paralyzed"
 	TargetStunned       = "target is Stunned"
+	TargetPetrified     = "target is Petrified"
 	AttackerRestrained  = "attacker is Restrained"
 	TargetRestrained    = "target is Restrained"
 	TargetObscured      = "target is in a Heavily Obscured area and can't be seen"
@@ -327,6 +329,9 @@ func ConditionAttack(attacker, target Combatant, within bool, sees func(observer
 	if t.Has(ConditionStunned) {
 		add(true, TargetStunned, ConditionStunned)
 	}
+	if t.Has(ConditionPetrified) {
+		add(true, TargetPetrified, ConditionPetrified)
+	}
 	return f, nil
 }
 
@@ -450,9 +455,8 @@ var endsOneInstance = map[string]bool{prefix + "spells/lesser-restoration": true
 // endingEffects lists each trusted effect and the conditions it may end. A
 // source outside this list, or a condition it does not name, is refused.
 var endingEffects = map[string][]string{
-	prefix + "spells/power-word-heal": {ConditionCharmed, ConditionFrightened, ConditionParalyzed, ConditionPoisoned, ConditionStunned},
-	// Greater Restoration also ends Petrified, which Edda can't hold yet.
-	prefix + "spells/greater-restoration": {ConditionCharmed},
+	prefix + "spells/power-word-heal":     {ConditionCharmed, ConditionFrightened, ConditionParalyzed, ConditionPoisoned, ConditionStunned},
+	prefix + "spells/greater-restoration": {ConditionCharmed, ConditionPetrified},
 	prefix + "spells/lesser-restoration":  {ConditionBlinded, ConditionDeafened, ConditionParalyzed, ConditionPoisoned},
 	// Self-Restoration ends one of these on the Monk, never on another creature.
 	selfRestorationSource: {ConditionCharmed, ConditionFrightened, ConditionPoisoned},

@@ -110,6 +110,13 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 	// Restrained) goes with it.
 	for _, a := range slices.Clone(encounter.Afflictions) {
 		if a.Concentration && (!live || concentration.ID != a.CastID) {
+			// Flesh to Stone held for its whole minute leaves the creature
+			// Petrified until something ends that condition.
+			full := concentration != nil && concentration.ID == a.CastID && concentration.ExpiresAt <= now
+			if full && encounter.PetrifyForever(a.TargetID, a.CastID) {
+				r.areaNotes = append(r.areaNotes, fmt.Sprintf("Flesh to Stone ends, and %s stays Petrified: you concentrated for the whole minute.", actorName(encounter, a.TargetID)))
+				continue
+			}
 			if gone := encounter.EndAffliction(a.TargetID, a.CastID); gone != nil {
 				label := a.Spell
 				if spell, found := srd521.CohortSpellByID(a.Spell); found {
@@ -491,6 +498,10 @@ func (r *emanationRun) areaTurnStart(ctx context.Context, encounter *combat.Enco
 		label := a.Spell
 		if s, ok := srd521.CohortSpellByID(a.Spell); ok {
 			label = s.Label
+		}
+		if a.Petrified != "" {
+			r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s ends, and %s stays Petrified.", label, actorName(encounter, a.TargetID)))
+			continue
 		}
 		r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s ends on %s: its time has run out.", label, actorName(encounter, a.TargetID)))
 	}

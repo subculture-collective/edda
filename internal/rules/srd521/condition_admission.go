@@ -42,7 +42,9 @@ func ResolveInstanceApply(before Conditions, instance ConditionInstance, immunit
 		return nil, nil, fmt.Errorf("a grapple is applied by the encounter")
 	}
 	r := &ConditionInstanceReceipt{RulesVersion: "srd-5.2.1", Applied: true, Instance: instance, Before: before.Clone(), After: before.Clone(), SourceIDs: []string{instance.Source, prefix + "rules-glossary/" + instance.Condition}}
-	if slices.ContainsFunc(immunities, func(name string) bool { return strings.EqualFold(name, instance.Condition) }) {
+	// A Petrified creature is immune to the Poisoned condition.
+	petrifiedPoison := instance.Condition == ConditionPoisoned && before.Has(ConditionPetrified)
+	if petrifiedPoison || slices.ContainsFunc(immunities, func(name string) bool { return strings.EqualFold(name, instance.Condition) }) {
 		r.Applied, r.Immune = false, true
 		return r, nil, nil
 	}

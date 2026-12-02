@@ -43,7 +43,7 @@ const (
 	ZeroHPAuraOfLife = "aura-of-life"
 )
 
-var revivableCauses = []string{DeathByDamage, DeathByMassiveDamage, DeathBySaves, DeathByInstantEffect}
+var revivableCauses = []string{DeathByDamage, DeathByMassiveDamage, DeathBySaves, DeathByInstantEffect, DeathByExhaustion}
 
 // DeathRecord states when, in campaign seconds, a creature died and of what.
 type DeathRecord struct {

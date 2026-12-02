@@ -147,6 +147,15 @@ func applyPlayerDamage(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.
 		if superior := encounter.SuperiorOf(actorID); superior != nil {
 			resistances = append(resistances, srd521.SuperiorResistances(superior.StartRound)...)
 		}
+		// A Petrified character has Resistance to all damage.
+		held, err := srd521.DecodeConditions(stats)
+		if actor := encounterActor(encounter, actorID); actor != nil {
+			held, err = actor.Conditions, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		resistances = append(resistances, srd521.PetrifiedResistances(held)...)
 	}
 	damage, resisted, err := srd521.ApplyResistance(resistances, part)
 	if err != nil {
