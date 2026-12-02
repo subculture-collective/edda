@@ -113,10 +113,9 @@ func ConfusionTurn(d10 int) string {
 	return ConfusionIdle
 }
 
-// BestowCurseSeconds is how long the curse lasts with slot while the caster
-// concentrates: 1 minute, or 10 minutes with a level 4 slot. A level 5 or
-// higher slot needs no Concentration and lasts 8 hours or more, longer than an
-// encounter holds an effect, so Edda doesn't play it and this says 0.
+// BestowCurseSeconds is how long the caster concentrates on the curse with
+// slot: 1 minute, or 10 minutes with a level 4 slot. A level 5 or higher slot
+// needs no Concentration, so this says 0 for it (PDF p. 112).
 func BestowCurseSeconds(slot int) int {
 	switch slot {
 	case 3:
@@ -125,6 +124,24 @@ func BestowCurseSeconds(slot int) int {
 		return 600
 	}
 	return 0
+}
+
+// BestowCurseDuration is how long the curse lasts with slot: 1 minute (level 3
+// slot), 10 minutes (4), 8 hours (5 and 6), 24 hours (7 and 8), and until
+// dispelled with a level 9 slot, for which forever is true and seconds is 0. A
+// level below 3 or above 9 is no casting and says 0, false.
+func BestowCurseDuration(slot int) (seconds int, forever bool) {
+	switch {
+	case slot == 3 || slot == 4:
+		return BestowCurseSeconds(slot), false
+	case slot == 5 || slot == 6:
+		return 8 * 3600, false
+	case slot == 7 || slot == 8:
+		return 24 * 3600, false
+	case slot == 9:
+		return 0, true
+	}
+	return 0, false
 }
 
 // BestowCurseChoice reads a curse choice: an ability name, or one of the three

@@ -360,6 +360,11 @@ func HuntersMarkSeconds(slot int) int {
 	return 3600
 }
 
+// Concentrates reports a casting with slot that needs Concentration: a spell
+// with a Concentration duration, except Bestow Curse cast with a level 5 or
+// higher slot.
+func (s CohortSpell) Concentrates(slot int) bool { return s.ConcentrationFor(slot) > 0 }
+
 // ConcentrationFor is the spell's concentration duration when cast with slot.
 func (s CohortSpell) ConcentrationFor(slot int) int {
 	if s.ID == HuntersMarkSpell {

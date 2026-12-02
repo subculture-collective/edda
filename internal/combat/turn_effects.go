@@ -226,6 +226,9 @@ func (e *Encounter) EndTurnEffect(id string, target uuid.UUID) bool {
 	if a := e.actor(target); a != nil && t.Kind == TurnEffectSlow {
 		a.SlowSpell = false
 	}
+	if a := e.actor(target); a != nil && t.Kind == TurnEffectDance {
+		a.Dancing = false
+	}
 	if a := e.actor(target); a != nil && t.Kind == TurnEffectHaste {
 		a.HasteSpell = false
 		if e.Status == "active" && e.Active().ID == target {

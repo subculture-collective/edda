@@ -342,6 +342,11 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		preview.Reason = reason
 		return result, nil
 	}
+	minorSlot := srd521.MinorElementalsSlot(sheet.Concentration, now)
+	if options.Elemental != "" && minorSlot == 0 {
+		preview.Reason = "Conjure Minor Elementals' extra damage needs the spell live: cast it and keep concentrating on it."
+		return result, nil
+	}
 	preview.Modifier = &modifier
 	preview.Available = true
 	preview.Reason = ""
@@ -389,6 +394,14 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		}
 		preview.Options = append(preview.Options, fmt.Sprintf("Shillelagh: this weapon deals %dd%d %s damage in place of its own die.%s", dice, sides, damage, abilityNote))
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/spells/shillelagh")
+	}
+	if minorSlot > 0 {
+		if options.Elemental != "" {
+			preview.Options = append(preview.Options, fmt.Sprintf("Conjure Minor Elementals: a hit on a creature within 15 feet of you deals an extra %dd8 %s damage, doubled on a Critical Hit.", srd521.MinorElementalsDice(minorSlot), options.Elemental))
+		} else {
+			preview.Options = append(preview.Options, fmt.Sprintf("Conjure Minor Elementals is live: add +elemental-acid, +elemental-cold, +elemental-fire or +elemental-lightning to deal an extra %dd8 damage of that type on a hit within 15 feet of you.", srd521.MinorElementalsDice(minorSlot)))
+		}
+		preview.SourceIDs = append(preview.SourceIDs, srd521.MinorElementalsSource)
 	}
 	if options.Divine != "" {
 		preview.Options = append(preview.Options, fmt.Sprintf("Divine Strike: once on your turn in an encounter, a hit deals an extra %dd8 %s damage, doubled on a Critical Hit.", srd521.DivineStrikeDice(srd521.ClericLevel(sheet)), options.Divine))

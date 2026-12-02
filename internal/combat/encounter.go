@@ -242,6 +242,10 @@ type EncounterActor struct {
 	// HasteSpell says Haste doubles the actor's Speed; the turn effect of the
 	// same name holds the rest of the spell.
 	HasteSpell bool `json:"haste_spell,omitempty"`
+	// Dancing says Irresistible Dance made the actor spend all its movement
+	// dancing in place: its Speed is 0 until the turn effect of the same name
+	// ends.
+	Dancing bool `json:"dancing,omitempty"`
 	// SunderedBy is the Barbarian whose Sundering Blow gives the next attack
 	// roll by another creature against this actor +5, until the start of that
 	// Barbarian's next turn.
@@ -1511,7 +1515,7 @@ func actorSpeed(actor EncounterActor) int {
 	if actor.HasteSpell {
 		speed *= 2
 	}
-	if actor.Lethargic {
+	if actor.Lethargic || actor.Dancing {
 		speed = 0
 	}
 	return speed

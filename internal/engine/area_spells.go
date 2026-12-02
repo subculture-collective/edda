@@ -228,7 +228,7 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 	}
 	active := activeEncounter(encounter)
 	// A new concentration ends the caster's earlier zone, Sleep and Hold Person.
-	if active && spell.Concentration > 0 && !srd521.FollowUp(plan.Choice) && plan.Choice != srd521.CohortRepeat {
+	if active && spell.Concentrates(r.SlotLevel) && !srd521.FollowUp(plan.Choice) && plan.Choice != srd521.CohortRepeat {
 		endConcentrationEffects(encounter)
 	}
 	dc := srd521.SpellSaveDC(sheet)

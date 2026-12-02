@@ -14,7 +14,7 @@ import (
 )
 
 // confirmFoeRoll rolls each chosen creature's save against Bane, Ray of
-// Enfeeblement or Hideous Laughter and leaves the spell's turn effect on it
+// Enfeeblement, Hideous Laughter, Bestow Curse or Irresistible Dance and leaves the spell's turn effect on it
 // (combat.TurnEffect), bound to the caster's Concentration for up to 1 minute.
 func confirmFoeRoll(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, spell srd521.CohortSpell, choice string, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
 	if !activeEncounter(encounter) {
@@ -62,6 +62,12 @@ func confirmFoeRoll(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			}
 			encounter.AddTurnEffect(effect, rounds)
 			outcome += note
+		case spell.ID == srd521.IrresistibleDanceSpell && ok:
+			encounter.AddDance(t.ID, pc.ID, cast)
+			outcome += ": it dances comically until the end of its next turn and must spend all its movement dancing in place"
+		case spell.ID == srd521.IrresistibleDanceSpell:
+			// The Charmed condition and its repeated saves are #1897's.
+			outcome += ": the Charmed condition a failed save gives, with its dancing and repeated saves, is not played yet (#1897); it has no effect"
 		case ok:
 			outcome += ": it doesn't laugh"
 		default:
@@ -221,19 +227,24 @@ func confirmHellishRebuke(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 }
 
 // bestowCurse fills in the turn effect of a failed Bestow Curse save and words
-// what the curse does, for as many rounds as the slot's Concentration lasts.
+// what the curse does, for as many rounds as the slot's duration lasts. A slot
+// of level 5 or higher needs no Concentration (the effect isn't tied to it) and
+// lasts 8 hours, 24 hours or until dispelled, far longer than an encounter, so
+// the curse stays on the creature to the end of the encounter, which is as long
+// as Edda holds an effect.
 func bestowCurse(effect *combat.TurnEffect, choice string, slot, dc int) (string, int, error) {
-	seconds := srd521.BestowCurseSeconds(slot)
+	seconds, forever := srd521.BestowCurseDuration(slot)
 	kind, ability, ok := srd521.BestowCurseChoice(choice)
-	if seconds == 0 || !ok {
+	if (seconds == 0 && !forever) || !ok {
 		return "", 0, ErrActionRefresh
 	}
 	effect.Kind, effect.Choice = combat.TurnEffectBestowCurse, choice
+	effect.Concentration = srd521.BestowCurseSeconds(slot) > 0
 	rounds := seconds / 6
-	until := fmt.Sprintf(" while you concentrate, up to %d minutes", seconds/60)
-	if seconds == 60 {
-		until = " while you concentrate, up to 1 minute"
+	if forever {
+		rounds = bestowCurseForeverRounds
 	}
+	until := bestowCurseSpan(slot)
 	switch kind {
 	case "ability":
 		return ": it is cursed, with Disadvantage on " + ability + " ability checks and saving throws" + until, rounds, nil
@@ -244,4 +255,23 @@ func bestowCurse(effect *combat.TurnEffect, choice string, slot, dc int) (string
 		return ": it is cursed: at the start of each of its turns it makes a Wisdom saving throw or takes the Dodge action on that turn" + until, rounds, nil
 	}
 	return ": it is cursed: when you deal damage to it with an attack roll it takes 1d8 more Necrotic damage" + until, rounds, nil
+}
+
+// bestowCurseForeverRounds stands for a curse that lasts until dispelled (a
+// level 9 slot): ten days of rounds, more than any encounter lasts.
+const bestowCurseForeverRounds = 10 * 24 * 600
+
+// bestowCurseSpan words how long the curse lasts with slot.
+func bestowCurseSpan(slot int) string {
+	switch slot {
+	case 3:
+		return " while you concentrate, up to 1 minute"
+	case 4:
+		return " while you concentrate, up to 10 minutes"
+	case 5, 6:
+		return " for 8 hours with no Concentration (it lasts to the end of this encounter, the longest Edda holds an effect)"
+	case 7, 8:
+		return " for 24 hours with no Concentration (it lasts to the end of this encounter, the longest Edda holds an effect)"
+	}
+	return " until dispelled, with no Concentration (it lasts to the end of this encounter, the longest Edda holds an effect; nothing dispels it yet)"
 }

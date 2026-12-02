@@ -1,4 +1,4 @@
-# Wizard and Sorcerer fixtures (#1288, #1307, #1402, #1179, #1184, #1185, #1777, #1785, #1788, #1764, #1766, #1767, #1779, #1790, #1174, #1183, #1187, #1192, #1176, #1189, #1190, #1194, #1195, #1196, #1201, #1203, #1204, #1205, #1206, #1760, #1761, #1768, #1770, #1771, #1772, #1773, #1774, #1783, #1784, #1787, #1791, #1999, #2000, #2001, #2002, #2003, #1193, #1198, #1180, #1181, #1186, #1188, #1191)
+# Wizard and Sorcerer fixtures (#1288, #1307, #1402, #1179, #1184, #1185, #1777, #1785, #1788, #1764, #1766, #1767, #1779, #1790, #1174, #1183, #1187, #1192, #1176, #1189, #1190, #1194, #1195, #1196, #1201, #1203, #1204, #1205, #1206, #1760, #1761, #1768, #1770, #1771, #1772, #1773, #1774, #1783, #1784, #1787, #1791, #1999, #2000, #2001, #2002, #2003, #1193, #1198, #1180, #1181, #1186, #1188, #1191, #1775, #1776, #1789, #1844, #1896, #1853)
 
 Parts of #2153 (Wizard) and #2151 (Sorcerer). These run on the isolated
 [class feature fixtures](class-features.md): an entitled Wizard or Sorcerer of
@@ -351,7 +351,8 @@ Mage Armor, Invisibility, Fly and Greater Invisibility for both. The [fifth wave
 [third wave](spell-cohort.md#third-wave-of-sorcerer-and-wizard-spells) adds
 Thunderwave, Sunbeam, Vampiric Touch, Flesh to Stone and Prestidigitation for
 both, finishes Shatter, and adds Augury, Divination and Continual Flame for the
-Wizard.
+Wizard. The [sixth wave](spell-cohort.md#sixth-wave-wizard-spell-items-2153) adds
+Irresistible Dance and Conjure Minor Elementals for the Wizard.
 
 **Adding a spell.** Add its `CohortSpell` record (and its preview and
 confirmation, as for any cohort spell). If the printed Sorcerer or Wizard list
@@ -384,6 +385,51 @@ Spellcaster row. A completed Long Rest restores every expended slot once, with
 the Sorcery Points as a separate source in the same recharge event; a Short Rest,
 an interrupted rest and a repeated event restore nothing.
 `sorcerer_slots_test.go` holds the positive row and the negatives.
+
+## Wizard slots (#1775)
+
+A Wizard's slots come from its own class level in all nine columns of the printed
+table (Wizard 3 has four level 1 and two level 2 slots), never from the total
+character level, and there is no tenth column. A completed Long Rest restores every
+expended slot once; a Short Rest, an interrupted or previewed rest, a repeated
+event and elapsed time restore none. A Wizard 1 in a level 5 multiclass character
+has two level 1 slots and Proficiency Bonus 3 (the total level sets the bonus and
+the XP row, the class level sets the slots); the total-level row (4 and 2) is
+wrong. A level above 20, level 0, a negative level, a ledger with a level 10 slot
+or more spent than the table has do not project. This was already the behavior of
+`FullCasterSlots`, `projectMulticlassFixture` and `RecoverClassResources`;
+`wizard_slots_test.go` pins the rows, the positive case and the negatives.
+
+## Wizard multiclass slots (#1776)
+
+In a multiclass character the Wizard's levels count in full in the combined
+Spellcaster table. Each other class adds its own divisor with rounding up: a Paladin or
+Ranger adds half its level (Wizard 3 and Paladin 3 is caster level 5, slots 4, 3 and 2;
+Wizard 3 and Ranger 1 is caster level 4), a Warlock adds nothing and its Pact Magic
+slots never join the pool (Wizard 5 and Warlock 5 has the Wizard's own level 5 row,
+not the level 10 row, and no Pact resource on the sheet). With one Spellcasting class
+the class's own table applies. Preparation stays on the Wizard's own class level
+(`MulticlassPreparation`): a Wizard 2 in a level 6 character prepares as a
+single-class Wizard 2 does, spells of level 1 only, although the combined slots reach
+level 3. A Warlock, Fighter, Monk, Barbarian or Rogue has no preparation column, and a
+Wizard level outside 1 to 20 has none. Levels that are a bool, a fraction, a string or
+null, a class level above the total, a total above 20 and levels that do not add up to
+the character level are refused. This was already the behavior; `TestMulticlassWizardSlotsUseTheCombinedTable`,
+`TestMulticlassWizardPreparesFromItsOwnClassLevel` and `TestMulticlassWizardRejectsForgedLevels`
+pin it.
+
+## Signature Spells recovery (#1789)
+
+Each of the two Signature Spells has its own free cast (`signature-first` and
+`signature-second` resources, `signature_first_spent` and `signature_second_spent`).
+A completed Short Rest or Long Rest restores each spent one, and only those: with the
+first spent a rest restores the first and the second stays at 1 of 1. A Short Rest
+restores no slot with them. The same event twice restores nothing, and elapsed time,
+an interrupted or previewed rest, a missing or made-up event and a shared count do
+not: a ledger of 2 uses or a negative use does not project, and uses without chosen
+Signature Spells do not either. This was already the behavior of `RecoverClassResources`;
+`TestWizardSignatureRecoveryIsPerSpellAndRestOnly` pins the negatives and the
+PostgreSQL test in `arcane_casting_integration_test.go` already covers the rest.
 
 ## Long Rest spell changes (#1774, #1766, #1786)
 
@@ -466,8 +512,8 @@ tests pin those grants for the Sorcerer.
 - Casting a spell the cohort doesn't have, Arcane Recovery and the Draconic
   Spells outside the cohort. Elemental Affinity damage is still a rule function
   with no caller on the cast path; Metamagic is played as listed above.
-- The Wizard slot (#1775) and multiclass slot (#1776) qualifications. They
-  waited on #2005, and the multiclass fixture has no cast entitlement yet.
+- Casting from a multiclass fixture: it has the combined slots and the Wizard's
+  own preparation counts (below) but no cast entitlement and no spellbook.
 - Actions, receipts and saved history for copying a found spell, the lost book,
   Spell Mastery and replacing a Metamagic option. They are rule functions with unit tests.
   Sorcery Incarnate, Sorcerous Restoration, Dragon Wings and the Long Rest spell

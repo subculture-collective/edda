@@ -204,7 +204,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err := confirmAnimateDead(ctx, tx, campaignID, pc, plan, targets, request, r); err != nil {
 			return nil, err
 		}
-	case srd521.IsCoverage3Spell(spell.ID):
+	case srd521.IsCoverage3Spell(spell.ID) || srd521.IsCoverage6SelfSpell(spell.ID):
 		if err := confirmCoverage3(pc, plan, targets, encounter, request, r); err != nil {
 			return nil, err
 		}
