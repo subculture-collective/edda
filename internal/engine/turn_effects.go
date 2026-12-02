@@ -3,6 +3,7 @@ package engine
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -419,9 +420,12 @@ func ensnaredEscape(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encoun
 			return false, err
 		}
 		saver, err := saverFor(ctx, tx, campaignID, t.CasterID, caster.Location, foe.ID, "strength", "none", t.DC, encounter)
-		if err != nil {
-			// Its Strength modifier is unknown, so it can't try.
+		if errors.Is(err, ErrActionRefresh) {
+			// Its Strength modifier is not ruled, so it can't try.
 			return false, nil
+		}
+		if err != nil {
+			return false, err
 		}
 		ok, err := saver.Save.Resolve(emanation.dice)
 		if err != nil {
