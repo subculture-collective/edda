@@ -62,9 +62,6 @@ attack. A stored encounter's older `stun_advantage_by` still reads as a rider th
 lasts until the Monk's next turn; a new successful Stunning Strike save writes a
 rider, which any attacker's next roll spends, not the Monk's alone.
 
-**Not spent.** An Opportunity Attack and a Reaction attack do not spend a
-rider; the rider is read at the attack roll, and Edda reads it for the attacks above.
-
 ## Command on an NPC turn
 
 A foe that failed the Wisdom save follows the word at the start of its next
