@@ -46,6 +46,16 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	if err := srd521.RecallSpellSlot(&envelope.Build, sheet, r, dice); err != nil {
 		return nil, err
 	}
+	// Metamagic's points are spent with the cast; the preview checked the turn.
+	if m := plan.Metamagic; m != nil {
+		printed, _, _ := srd521.ParseCohortEntry(request.Intent.EntryID)
+		spent, err := srd521.SpendMetamagicCast(&envelope.Build, sheet, srd521.MetamagicOptionNames(m.Picks), srd521.MetamagicCast{Spell: printed})
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		m.Plan, m.Caster, r.Metamagic = spent, sheet, spent
+		r.SourceIDs = append(r.SourceIDs, spent.SourceIDs...)
+	}
 	casting := envelope.Build.Casting
 	fixture := casting.SpellCohort
 	first := targets[0]
@@ -575,6 +585,11 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	default:
 		return nil, ErrActionRefresh
 	}
+	if m := plan.Metamagic; m != nil {
+		if err := chargeSeeking(ctx, tx, campaignID, pc, m, r); err != nil {
+			return nil, err
+		}
+	}
 	for _, entry := range r.Results {
 		r.Reason += " " + entry.Target + ": " + strings.TrimSuffix(entry.Outcome, ".") + "."
 	}
@@ -714,5 +729,35 @@ func confirmDivineSmite(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, ta
 		outcome += ", including the extra die against a " + smite.CreatureType
 	}
 	r.Results = append(r.Results, srd521.CohortResult{TargetID: target.ID.String(), Target: target.Name, Outcome: outcome + srd521.ResistanceNote(resisted)})
+	return nil
+}
+
+// chargeSeeking spends Seeking Spell's point once it rerolled a miss, and
+// words the Metamagic the cast used. Only the spent counter changes, so the
+// effects' own writes to the caster stay.
+func chargeSeeking(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, m *game.CohortMetamagic, r *srd521.CohortCastReceipt) error {
+	if m.Seeking {
+		cost := srd521.MetamagicCosts["seeking-spell"]
+		tag, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,sorcery_points_spent}',to_jsonb(COALESCE((stats#>>'{srd521,features,sorcery_points_spent}')::int,0)+$1)),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, cost, pc.ID, campaignID)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() != 1 {
+			return ErrActionRefresh
+		}
+		m.Plan.PointsAfter -= cost
+	}
+	var used []string
+	for _, c := range m.Plan.Charges {
+		if c.Option == "seeking-spell" && !m.Seeking {
+			continue
+		}
+		used = append(used, fmt.Sprintf("%s (%d)", c.Option, c.Points))
+	}
+	if len(used) == 0 {
+		r.Reason += fmt.Sprintf(" Metamagic: Seeking Spell was not needed; Sorcery Points %d.", m.Plan.PointsAfter)
+		return nil
+	}
+	r.Reason += fmt.Sprintf(" Metamagic: %s; Sorcery Points %d to %d.", strings.Join(used, ", "), m.Plan.PointsBefore, m.Plan.PointsAfter)
 	return nil
 }

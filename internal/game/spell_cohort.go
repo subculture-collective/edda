@@ -156,6 +156,96 @@ type CohortPlan struct {
 	// RepeatSlot is the slot level a live Vampiric Touch or Sunbeam was cast
 	// with, which its repeat uses again.
 	RepeatSlot int
+	// Metamagic is the isolated Sorcerer's Metamagic on this cast, or nil.
+	Metamagic *CohortMetamagic
+}
+
+// CohortMetamagic is the Metamagic a Sorcerer's cast carries: the priced plan
+// and the options with the creatures they name. Seeking and Empowered record,
+// during the confirmation, that the option rolled again; each is used once.
+type CohortMetamagic struct {
+	Plan      *srd521.MetamagicPlan
+	Picks     []srd521.MetamagicPick
+	Seeking   bool
+	Empowered bool
+	// Caster is the caster's sheet during the confirmation, for the options
+	// that read its Charisma.
+	Caster *srd521.CharacterSheet `json:"-"`
+}
+
+// Has reports a chosen option.
+func (m *CohortMetamagic) Has(option string) bool {
+	return m != nil && srd521.HasMetamagic(m.Picks, option)
+}
+
+// Names reports whether the option names the creature.
+func (m *CohortMetamagic) Names(option string, id uuid.UUID) bool {
+	if m == nil {
+		return false
+	}
+	for _, p := range m.Picks {
+		if p.Option == option && slices.Contains(p.Targets, id.String()) {
+			return true
+		}
+	}
+	return false
+}
+
+// metamagicLabel is an option's printed name: "careful-spell" is Careful Spell.
+func metamagicLabel(option string) string {
+	words := strings.Split(option, "-")
+	for i, w := range words {
+		words[i] = strings.ToUpper(w[:1]) + w[1:]
+	}
+	return strings.Join(words, " ")
+}
+
+// metamagicBlocked names what the area's creatures leave missing for Careful
+// and Heightened Spell, or "".
+func metamagicBlocked(m *CohortMetamagic, plan *CohortPlan, sheet *srd521.CharacterSheet) string {
+	for _, p := range m.Picks {
+		if p.Option != "careful-spell" && p.Option != "heightened-spell" {
+			continue
+		}
+		limit := 1
+		if p.Option == "careful-spell" {
+			limit = srd521.MetamagicCharismaLimit(sheet)
+		}
+		label := metamagicLabel(p.Option)
+		if len(p.Targets) < 1 || len(p.Targets) > limit {
+			return fmt.Sprintf("%s names 1 to %d creatures in the area: %s=<creature id>[,…].", label, limit, p.Option)
+		}
+		for i, id := range p.Targets {
+			if plan.Area == nil || slices.Contains(p.Targets[:i], id) || !slices.ContainsFunc(plan.Area.Creatures, func(t CohortTarget) bool { return t.ID.String() == id }) {
+				return label + " names a creature that is not in the spell's area."
+			}
+		}
+	}
+	return ""
+}
+
+// metamagicOptions words the Metamagic for the preview.
+func metamagicOptions(m *CohortMetamagic) []string {
+	var charges []string
+	upfront := 0
+	for _, c := range m.Plan.Charges {
+		if c.Option == "seeking-spell" {
+			continue
+		}
+		charges = append(charges, fmt.Sprintf("%s (%d)", metamagicLabel(c.Option), c.Points))
+		upfront += c.Points
+	}
+	var out []string
+	if len(charges) > 0 {
+		out = append(out, fmt.Sprintf("Metamagic: %s; %d Sorcery Points, %d left.", strings.Join(charges, ", "), upfront, m.Plan.PointsBefore-upfront))
+	}
+	if m.Has("seeking-spell") {
+		out = append(out, "Seeking Spell: if the attack roll misses, 1 Sorcery Point rolls it again and the new roll is used.")
+	}
+	if m.Has("quickened-spell") {
+		out = append(out, "Quickened Spell: cast as a Bonus Action; you can't cast another level 1 or higher spell this turn.")
+	}
+	return out
 }
 
 // CohortMaterial is one owned item recorded as a costly component.
@@ -245,6 +335,13 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	// Letting go of a Flame Blade takes no action.
 	if s.Cohort.Choice == srd521.CohortRelease {
 		return nil
+	}
+	// After Quickened Spell, no level 1 or higher spell is cast this turn.
+	if encounter.Budget.Quickened && s.Cohort.Spell.Level > 0 && !srd521.FollowUp(s.Cohort.Choice) {
+		return errors.New("You used Quickened Spell this turn: you can't cast a level 1 or higher spell.")
+	}
+	if s.Cohort.Metamagic.Has("quickened-spell") {
+		encounter.Budget.Quickened = true
 	}
 	bonus := s.Cohort.Spell.CastingFor(s.Cohort.Choice) == srd521.CastingBonusAction
 	switch {
@@ -995,13 +1092,46 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if err != nil {
 		return nil, err
 	}
+	// Metamagic is priced against the spell as printed and the turn so far.
+	var metamagic *CohortMetamagic
+	picks := srd521.MetamagicPicks(intent.EntryID)
+	if len(picks) > 0 {
+		encounter, readErr := ReadEncounter(ctx, database, campaign.ID)
+		if readErr != nil {
+			return nil, readErr
+		}
+		active := encounter != nil && encounter.Status == "active"
+		cast := srd521.MetamagicCast{Spell: spell}
+		if active {
+			cast.LeveledSpellThisTurn, cast.QuickenedThisTurn = encounter.Budget.SpellSlotSpent, encounter.Budget.Quickened
+		}
+		priced, planErr := srd521.PlanMetamagic(&envelope.Build, sheet, srd521.MetamagicOptionNames(picks), cast)
+		switch {
+		case !spell.NeedsComponents(choice):
+			preview.Reason = "Metamagic modifies a spell as you cast it; this option casts nothing."
+			return result, nil
+		case planErr != nil:
+			preview.Reason = strings.ToUpper(planErr.Error()[:1]) + planErr.Error()[1:] + "."
+			return result, nil
+		case srd521.HasMetamagic(picks, "quickened-spell") && !active:
+			preview.Reason = "Quickened Spell changes the casting time, which only an active encounter tracks."
+			return result, nil
+		}
+		metamagic = &CohortMetamagic{Plan: priced, Picks: picks}
+		if metamagic.Has("quickened-spell") {
+			spell.Casting = srd521.CastingBonusAction
+		}
+	}
 	rangeFeet := srd521.CohortRange(spell, pc.Level)
 	// Improved Potent Spellcasting lengthens a Druid cantrip's range.
 	extended := srd521.PotentRange(sheet, spell, rangeFeet)
 	extended += srd521.EldritchSpearBonus(sheet, spell, rangeFeet)
+	if metamagic.Has("distant-spell") {
+		extended = srd521.DistantRange(extended)
+	}
 	spell.RangeFeet += extended - rangeFeet
 	rangeFeet = extended
-	plan := &CohortPlan{Spell: spell, Choice: choice, Level: pc.Level, MaxTargets: spell.MaxTargets}
+	plan := &CohortPlan{Spell: spell, Choice: choice, Level: pc.Level, MaxTargets: spell.MaxTargets, Metamagic: metamagic}
 	self := CohortTarget{ID: pc.ID, Kind: "self", Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Raw: pc.Stats}
 	characters := func(needs cohortNeeds) ([]CohortTarget, error) {
 		return readCohortCharacters(ctx, database, campaign, pc, needs, lock)
@@ -1312,6 +1442,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if err != nil {
 		return nil, err
 	}
+	if metamagic != nil && blocked == "" {
+		blocked = metamagicBlocked(metamagic, plan, sheet)
+	}
 	if spell.ID == srd521.DetectEvilGoodSpell || spell.ID == srd521.DetectPoisonSpell {
 		if plan.Findings, err = readSenseFindings(ctx, database, campaign, pc, spell.ID, lock); err != nil {
 			return nil, err
@@ -1388,6 +1521,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	if plan.Placement != nil || plan.Provisions != nil {
 		revision = append(revision, plan.Placement, plan.Provisions)
+	}
+	if metamagic != nil {
+		revision = append(revision, metamagic.Plan, metamagic.Picks)
 	}
 	encoded, err := json.Marshal(revision)
 	if err != nil {
@@ -1487,9 +1623,20 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case srd521.TrueSeeingSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.MushroomPowderID, Amount: 1})
 	}
+	if metamagic != nil {
+		upfront := metamagic.Plan.Total
+		if metamagic.Has("seeking-spell") {
+			upfront -= srd521.MetamagicCosts["seeking-spell"]
+		}
+		if upfront > 0 {
+			preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.ResourceSorceryPoints, Amount: upfront})
+		}
+		preview.Options = append(preview.Options, metamagicOptions(metamagic)...)
+		preview.SourceIDs = append(preview.SourceIDs, metamagic.Plan.SourceIDs...)
+	}
 	switch {
-	case spell.NeedsComponents(choice) && srd521.CohortBuildComponentsFor(&envelope.Build, spell, choice) != "":
-		preview.Reason = srd521.CohortBuildComponentsFor(&envelope.Build, spell, choice)
+	case spell.NeedsComponents(choice) && srd521.MetamagicComponentsFor(&envelope.Build, spell, choice, picks) != "":
+		preview.Reason = srd521.MetamagicComponentsFor(&envelope.Build, spell, choice, picks)
 	case slotMissing != "":
 		preview.Reason = slotMissing
 	case blocked != "":

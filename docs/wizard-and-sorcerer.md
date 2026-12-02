@@ -81,7 +81,7 @@ Elemental Affinity type and so on) are not executed.
 
 **Sorcery Points (#1183).** No pool at level 1; from level 2 the pool equals
 the Sorcerer level. A Long Rest restores all spent points once. A Short Rest
-restores none. Spending points on Metamagic is a rule function (below); Font of
+restores none. Metamagic spends points on a cast (below); Font of
 Magic conversions are the Flexible Casting actions below.
 
 **Innate Sorcery (#1187).** Two uses at every level. On the player's encounter
@@ -181,6 +181,7 @@ confirmation and receipt as the Bard's and Druid's (see
 | `learn-sorcerer-spell/<spell>` | prepare a Sorcerer spell of a level the Sorcerer has slots for while fewer than the table's Prepared Spells count are held (2 at level 1) |
 | `swap-sorcerer-cantrip/<old>/<new>` | replace one cantrip, once for each Sorcerer level (`features.sorcerer_cantrip_replaced_at`) |
 | `swap-sorcerer-spell/<old>/<new>` | replace one prepared spell, once for each Sorcerer level (`features.sorcerer_spell_replaced_at`) |
+| `learn-metamagic/<option>/<option>` | choose the two Metamagic options a level gives (2 at level 2, 4 at 10, 6 at 17); replacing one has no action yet |
 
 A spell must be on the printed Sorcerer list and in the spell cohort; the old
 spell must be held and of the same kind. A Long Rest gives no replacement: only a
@@ -225,9 +226,34 @@ Distant a range of 5 feet or more; Extended a duration of a minute or more) and,
 after Quickened Spell, any level 1 or higher spell the same turn. Transmuted and
 Twinned Spell are refused as not played. `EmpowerRolls` rerolls up to the Charisma
 modifier (at least 1) of the damage dice at the indices the Sorcerer names and keeps
-the new rolls. **Not reachable:** no cast action carries a Metamagic choice, so these
-are rule functions with unit tests (`sorcerer_wave2_test.go`) only; the other
-options' effects on a spell are not played.
+the new rolls.
+
+**Metamagic on a cast (#1191).** The isolated Sorcerer names its options after the
+cohort cast entry, each behind a `+`: `fire-bolt+seeking-spell+empowered-spell`,
+`burning-hands+careful-spell=<creature id>[,…]`, `burning-hands+heightened-spell=<creature id>`.
+A misspelled, unknown or repeated option makes the entry invalid. The preview prices
+the options with `PlanMetamagic`, adds a `sorcery-points` cost and writes nothing; the
+confirmation spends the points in the cast's transaction. Each option does what the
+SRD prints:
+
+| Option | Played on | Effect |
+|---|---|---|
+| Careful Spell | the area spells the area resolver rolls (`metamagicAreaSpells`) | up to the Charisma modifier (at least 1) of the creatures in the area succeed on the save without a roll and take no damage |
+| Distant Spell | any spell with a range of 5 feet or more | the range doubles; a Touch spell (5 feet) reaches 30 feet |
+| Empowered Spell | those area spells and the spell attacks the attack resolver rolls (`metamagicAttackSpells`) | the lowest damage dice below the die's average, up to the Charisma modifier, are rolled again once per cast and the new rolls kept |
+| Extended Spell | a concentration spell | the concentration lasts twice as long (24 hours at most) and its saves have Advantage |
+| Heightened Spell | those area spells | the named creature saves with Disadvantage |
+| Quickened Spell | an Action spell, in an active encounter | it costs the Bonus Action; no level 1 or higher spell follows that turn (`budget.quickened`), and none may come before it |
+| Seeking Spell | those spell attacks | a missed attack roll is rolled again, once, and the new roll used; its 1 point is spent only then |
+| Subtle Spell | any spell | no Verbal, Somatic or Material component, except a costly Material one |
+
+**Refused:** Transmuted and Twinned Spell (the cast path has no damage-type swap or
+second target); Careful, Heightened, Empowered and Seeking Spell on spells other
+than those listed (single-target save spells such as Disintegrate, Ice Knife's
+attack and area); Quickened Spell outside an encounter, where turns are not tracked;
+Metamagic on an option that casts nothing (a repeat, a follow-up). Tests:
+`metamagic_cast_test.go` and `internal/handlers/sorcerer_metamagic_integration_test.go`
+(PostgreSQL: inert preview, rollback, race, replay).
 
 ## Wizard book rules
 
@@ -438,12 +464,12 @@ tests pin those grants for the Sorcerer.
 ## Not covered
 
 - Casting a spell the cohort doesn't have, Arcane Recovery and the Draconic
-  Spells outside the cohort. Metamagic planning and Elemental Affinity damage are
-  still rule functions with no caller on the cast path.
+  Spells outside the cohort. Elemental Affinity damage is still a rule function
+  with no caller on the cast path; Metamagic is played as listed above.
 - The Wizard slot (#1775) and multiclass slot (#1776) qualifications. They
   waited on #2005, and the multiclass fixture has no cast entitlement yet.
 - Actions, receipts and saved history for copying a found spell, the lost book,
-  Spell Mastery and Metamagic selection. They are rule functions with unit tests.
+  Spell Mastery and replacing a Metamagic option. They are rule functions with unit tests.
   Sorcery Incarnate, Sorcerous Restoration, Dragon Wings and the Long Rest spell
   changes run through confirmed actions.
 
