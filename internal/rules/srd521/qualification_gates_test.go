@@ -1,0 +1,256 @@
+package srd521
+
+import (
+	"encoding/json"
+	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"io/fs"
+	"os"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+// qualificationManifest is docs/investigations/qualification-gates.json: the
+// finite prerequisite gates and the code and tests that witness each input.
+type qualificationManifest struct {
+	SchemaVersion int                           `json:"schema_version"`
+	SourceSHA256  string                        `json:"source_sha256"`
+	Attribution   string                        `json:"attribution"`
+	About         string                        `json:"about"`
+	Inputs        map[string]qualificationInput `json:"inputs"`
+	Gates         []qualificationGate           `json:"gates"`
+	Skipped       []qualificationSkip           `json:"skipped"`
+}
+
+type qualificationInput struct {
+	Title       string   `json:"title"`
+	PR          int      `json:"pr"`
+	Outputs     []string `json:"outputs"`
+	Code        []string `json:"code"`
+	Tests       []string `json:"tests"`
+	Integration []string `json:"integration"`
+	Clients     []string `json:"clients"`
+	Documents   []string `json:"documents"`
+}
+
+type qualificationGate struct {
+	Issue     int    `json:"issue"`
+	Tracker   int    `json:"tracker"`
+	Title     string `json:"title"`
+	Inputs    []int  `json:"inputs"`
+	Consumers int    `json:"consumers"`
+	Unblocks  string `json:"unblocks"`
+}
+
+type qualificationSkip struct {
+	Issue   int      `json:"issue"`
+	Tracker int      `json:"tracker"`
+	Title   string   `json:"title"`
+	Missing []string `json:"missing"`
+}
+
+func loadQualificationManifest(t *testing.T) qualificationManifest {
+	t.Helper()
+	data, err := os.ReadFile("../../../docs/investigations/qualification-gates.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dec := json.NewDecoder(strings.NewReader(string(data)))
+	dec.DisallowUnknownFields()
+	var m qualificationManifest
+	if err := dec.Decode(&m); err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+// goDeclarations lists a Go file's top-level names: functions, types,
+// constants and variables, with methods as Type.Method.
+func goDeclarations(repo fs.FS, path string) (map[string]bool, error) {
+	src, err := fs.ReadFile(repo, path)
+	if err != nil {
+		return nil, err
+	}
+	file, err := parser.ParseFile(token.NewFileSet(), path, src, parser.SkipObjectResolution)
+	if err != nil {
+		return nil, err
+	}
+	names := map[string]bool{}
+	for _, d := range file.Decls {
+		switch d := d.(type) {
+		case *ast.FuncDecl:
+			name := d.Name.Name
+			if d.Recv != nil && len(d.Recv.List) == 1 {
+				typ := d.Recv.List[0].Type
+				if star, ok := typ.(*ast.StarExpr); ok {
+					typ = star.X
+				}
+				if id, ok := typ.(*ast.Ident); ok {
+					name = id.Name + "." + name
+				}
+			}
+			names[name] = true
+		case *ast.GenDecl:
+			for _, s := range d.Specs {
+				switch s := s.(type) {
+				case *ast.TypeSpec:
+					names[s.Name.Name] = true
+				case *ast.ValueSpec:
+					for _, n := range s.Names {
+						names[n.Name] = true
+					}
+				}
+			}
+		}
+	}
+	return names, nil
+}
+
+// checkQualificationManifest refuses a gate whose inputs lack a runtime
+// output contract: every input needs code, unit tests and PostgreSQL
+// integration tests that exist, and every skip names what is missing.
+func checkQualificationManifest(repo fs.FS, m qualificationManifest) error {
+	if m.SchemaVersion != 1 || m.SourceSHA256 != "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87" || m.Attribution != "docs/srd-5.2.1-conformance.md" {
+		return fmt.Errorf("source pin or attribution changed")
+	}
+	if _, err := fs.Stat(repo, m.Attribution); err != nil {
+		return err
+	}
+	decls := map[string]map[string]bool{}
+	symbol := func(ref string, test bool) error {
+		path, name, ok := strings.Cut(ref, ":")
+		if !ok || !strings.HasSuffix(path, ".go") || name == "" || test != strings.HasSuffix(path, "_test.go") || (test && !strings.HasPrefix(name, "Test")) {
+			return fmt.Errorf("malformed witness %q", ref)
+		}
+		if decls[path] == nil {
+			names, err := goDeclarations(repo, path)
+			if err != nil {
+				return err
+			}
+			decls[path] = names
+		}
+		if !decls[path][name] {
+			return fmt.Errorf("witness %q is not declared", ref)
+		}
+		return nil
+	}
+	for key, in := range m.Inputs {
+		if n, err := strconv.Atoi(key); err != nil || n < 1 || in.Title == "" || in.PR < 1 {
+			return fmt.Errorf("input %q needs an issue number, title and merged PR", key)
+		}
+		if len(in.Outputs) == 0 || len(in.Code) == 0 || len(in.Tests) == 0 || len(in.Integration) == 0 {
+			return fmt.Errorf("input #%s has no runtime output contract", key)
+		}
+		for _, ref := range in.Code {
+			if err := symbol(ref, false); err != nil {
+				return fmt.Errorf("input #%s: %w", key, err)
+			}
+		}
+		for _, ref := range append(append([]string{}, in.Tests...), in.Integration...) {
+			if err := symbol(ref, true); err != nil {
+				return fmt.Errorf("input #%s: %w", key, err)
+			}
+		}
+		for _, ref := range in.Integration {
+			if !strings.HasPrefix(ref[strings.Index(ref, ":")+1:], "TestIntegration") {
+				return fmt.Errorf("input #%s: %q is not a PostgreSQL integration test", key, ref)
+			}
+		}
+		for _, path := range append(append([]string{}, in.Clients...), in.Documents...) {
+			if _, err := fs.Stat(repo, path); err != nil {
+				return fmt.Errorf("input #%s: %w", key, err)
+			}
+		}
+	}
+	seen := map[int]bool{}
+	for _, g := range m.Gates {
+		if g.Issue < 1 || seen[g.Issue] || g.Tracker < 1 || g.Title == "" || g.Consumers < 1 || g.Unblocks == "" || len(g.Inputs) == 0 {
+			return fmt.Errorf("gate #%d is incomplete or repeated", g.Issue)
+		}
+		seen[g.Issue] = true
+		for _, n := range g.Inputs {
+			if _, ok := m.Inputs[strconv.Itoa(n)]; !ok {
+				return fmt.Errorf("gate #%d consumes unknown input #%d", g.Issue, n)
+			}
+		}
+	}
+	for _, s := range m.Skipped {
+		if s.Issue < 1 || seen[s.Issue] || s.Tracker < 1 || s.Title == "" || len(s.Missing) == 0 {
+			return fmt.Errorf("skipped #%d must name its missing outputs and not also qualify", s.Issue)
+		}
+		seen[s.Issue] = true
+	}
+	return nil
+}
+
+func TestQualificationGates(t *testing.T) {
+	repo := os.DirFS("../../..")
+	m := loadQualificationManifest(t)
+	if err := checkQualificationManifest(repo, m); err != nil {
+		t.Fatal(err)
+	}
+	// The execution cohorts consume exactly the seven shared contracts; the
+	// Wizard cohort names no casting-mode input.
+	execution := []int{61, 64, 65, 66, 67, 273, 353}
+	for _, g := range m.Gates {
+		want := execution
+		switch g.Issue {
+		case 2041:
+			want = []int{61, 64, 65, 66, 67, 353}
+		case 1451:
+			want = []int{285}
+		case 1452:
+			want = []int{487}
+		}
+		if fmt.Sprint(g.Inputs) != fmt.Sprint(want) {
+			t.Errorf("gate #%d inputs %v, want %v", g.Issue, g.Inputs, want)
+		}
+	}
+
+	// Each violation is rejected on its own.
+	for name, mutate := range map[string]func(*qualificationManifest){
+		"missing test": func(m *qualificationManifest) {
+			in := m.Inputs["65"]
+			in.Tests = []string{"internal/rules/srd521/attack_test.go:TestNoSuchAttack"}
+			m.Inputs["65"] = in
+		},
+		"missing code": func(m *qualificationManifest) {
+			in := m.Inputs["353"]
+			in.Code = []string{"internal/rules/srd521/concentration_events.go:NoSuchResolver"}
+			m.Inputs["353"] = in
+		},
+		"no integration": func(m *qualificationManifest) {
+			in := m.Inputs["64"]
+			in.Integration = nil
+			m.Inputs["64"] = in
+		},
+		"unit test as integration": func(m *qualificationManifest) {
+			in := m.Inputs["61"]
+			in.Integration = []string{"internal/rules/srd521/check_test.go:TestResolveCheck"}
+			m.Inputs["61"] = in
+		},
+		"missing client": func(m *qualificationManifest) {
+			in := m.Inputs["66"]
+			in.Clients = []string{"frontend/tests/NoSuch.test.tsx"}
+			m.Inputs["66"] = in
+		},
+		"unknown input": func(m *qualificationManifest) { m.Gates[0].Inputs = append(m.Gates[0].Inputs, 99999) },
+		"repeated gate": func(m *qualificationManifest) { m.Gates = append(m.Gates, m.Gates[0]) },
+		"skip without missing outputs": func(m *qualificationManifest) {
+			m.Skipped[0].Missing = nil
+		},
+		"skipped and qualified": func(m *qualificationManifest) {
+			m.Skipped = append(m.Skipped, qualificationSkip{Issue: m.Gates[0].Issue, Tracker: 1, Title: "x", Missing: []string{"x"}})
+		},
+		"source pin": func(m *qualificationManifest) { m.SourceSHA256 = "0" },
+	} {
+		bad := loadQualificationManifest(t)
+		mutate(&bad)
+		if err := checkQualificationManifest(repo, bad); err == nil {
+			t.Errorf("%s accepted", name)
+		}
+	}
+}

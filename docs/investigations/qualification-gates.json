@@ -1,0 +1,361 @@
+{
+  "schema_version": 1,
+  "source_sha256": "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87",
+  "attribution": "docs/srd-5.2.1-conformance.md",
+  "about": "Finite prerequisite qualification for the class gates below. Each input is a merged prerequisite issue; its outputs are named by the code that produces them and the unit, PostgreSQL integration and client tests that exercise them. internal/rules/srd521/qualification_gates_test.go fails when a named file, symbol or test disappears. Qualification adds no runtime behaviour, class admission, consumer adapter or Full Rules promotion; each consumer still owns and qualifies its own adapter, and unqualified consumers stay unavailable.",
+  "inputs": {
+    "61": {
+      "title": "Resolve SRD checks and saving throws with inspectable dice receipts",
+      "pr": 123,
+      "outputs": [
+        "ability check and saving throw totals from the server SRD resolver",
+        "inspectable dice receipt with a player view that filters private envelopes",
+        "unsupported input rejected before any roll"
+      ],
+      "code": [
+        "internal/rules/srd521/check.go:ResolveCheck",
+        "internal/rules/srd521/check.go:CheckResolution.PlayerReceipt",
+        "internal/game/check.go:ResolveCharacterCheck"
+      ],
+      "tests": [
+        "internal/rules/srd521/check_test.go:TestResolveCheck",
+        "internal/rules/srd521/check_test.go:TestCheckReceiptDisclosure",
+        "internal/rules/srd521/check_test.go:TestCheckRejectsUnsupportedInputBeforeRolling",
+        "internal/handlers/srd_check_receipt_test.go:TestSRDReceiptProjectionFiltersPrivateEnvelopes"
+      ],
+      "integration": [
+        "internal/handlers/action_confirmation_integration_test.go:TestIntegrationPreparedActionConfirmation"
+      ],
+      "clients": [
+        "frontend/tests/CheckReceipt.test.tsx"
+      ]
+    },
+    "64": {
+      "title": "Confirm prepared actions once and reconcile the committed result",
+      "pr": 128,
+      "outputs": [
+        "inert preview: no dice or writes",
+        "confirmation revalidates actor, campaign, revision and target under the turn lock",
+        "dice receipt, result and history commit in one transaction",
+        "same action ID returns the saved receipt; a changed payload is rejected",
+        "one shared engine method serves HTTP, WebSocket and the trusted TUI"
+      ],
+      "code": [
+        "internal/engine/action_confirmation.go:Engine.ConfirmAction",
+        "internal/engine/action_confirmation.go:PreparedAction",
+        "internal/handlers/action_confirmation.go:ActionHandlers.ConfirmAction",
+        "internal/handlers/action_preview.go:CharacterHandlers.PreviewAction"
+      ],
+      "tests": [
+        "internal/game/check_test.go:TestCharacterCheckGuards"
+      ],
+      "integration": [
+        "internal/handlers/action_confirmation_integration_test.go:TestIntegrationPreparedActionConfirmation",
+        "internal/handlers/advancement_integration_test.go:TestIntegrationBarbarianAdvancementConcurrentConfirmationsCommitOnce",
+        "internal/handlers/tui_actor_integration_test.go:TestIntegrationTUIActors"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx",
+        "frontend/tests/browser/action-preview.spec.ts"
+      ]
+    },
+    "65": {
+      "title": "Play a martial attack through the interactive character sheet",
+      "pr": 132,
+      "outputs": [
+        "attack roll with Advantage and Disadvantage, hit or miss against a trusted Armor Class",
+        "damage receipt saved with the confirmed action"
+      ],
+      "code": [
+        "internal/rules/srd521/attack.go:ResolveLongsword",
+        "internal/rules/srd521/attack.go:ResolveLongswordAgainst",
+        "internal/rules/srd521/attack.go:AttackReceipt"
+      ],
+      "tests": [
+        "internal/rules/srd521/attack_test.go:TestLongswordFixture",
+        "internal/rules/srd521/attack_test.go:TestLongswordAdvantageDisadvantage"
+      ],
+      "integration": [
+        "internal/handlers/martial_action_integration_test.go:TestIntegrationMartialAction"
+      ],
+      "clients": [
+        "frontend/tests/AttackReceipt.test.tsx"
+      ]
+    },
+    "66": {
+      "title": "Track initiative and action economy in narrative combat",
+      "pr": 138,
+      "outputs": [
+        "authoritative initiative order and active actor",
+        "per-turn action, Bonus Action, Reaction and movement spending",
+        "turn advance events"
+      ],
+      "code": [
+        "internal/combat/encounter.go:NewEncounter",
+        "internal/combat/encounter.go:Encounter.Active",
+        "internal/combat/encounter.go:Encounter.Spend",
+        "internal/combat/encounter.go:Encounter.Advance"
+      ],
+      "tests": [
+        "internal/combat/encounter_test.go:TestEncounterEconomyAndInitiative",
+        "internal/combat/encounter_test.go:TestReactionConsentAndRecovery"
+      ],
+      "integration": [
+        "internal/handlers/encounter_integration_test.go:TestIntegrationEncounterTurns"
+      ],
+      "clients": [
+        "frontend/tests/browser/encounter.spec.ts"
+      ]
+    },
+    "67": {
+      "title": "Validate narrative combat targets, ranges and scene facts",
+      "pr": 140,
+      "outputs": [
+        "trusted target, exact distance and range validation",
+        "cover bonus and line of sight from declared scene facts",
+        "clarification instead of inference; private facts withheld"
+      ],
+      "code": [
+        "internal/combat/space.go:Space.Validate",
+        "internal/combat/space.go:Space.Melee",
+        "internal/combat/space.go:Space.CoverBonus",
+        "internal/combat/space.go:Space.SeenWithin"
+      ],
+      "tests": [
+        "internal/combat/space_test.go:TestSpatialRulings",
+        "internal/combat/space_test.go:TestMovementCopiesAndExactDistance"
+      ],
+      "integration": [
+        "internal/handlers/spatial_action_integration_test.go:TestIntegrationSpatialTargetsAndReload",
+        "internal/handlers/spatial_action_integration_test.go:TestIntegrationSpatialClarificationAndPrivacy"
+      ],
+      "clients": [
+        "frontend/tests/browser/encounter.spec.ts"
+      ]
+    },
+    "273": {
+      "title": "Split ritual casting and costly or consumed components",
+      "pr": 2052,
+      "outputs": [
+        "slot casting, slotless cantrip and Ritual casting (no slot, 10 minutes longer) for the isolated Cleric spell cohort",
+        "verbal, somatic, material, costly and consumed component checks",
+        "the decision itself (docs/investigations/issue-273-casting-modes-scope.json) supplies no executable mode; any other spell, item or scroll mode stays with its consumer and is unavailable until that consumer qualifies it"
+      ],
+      "code": [
+        "internal/rules/srd521/spell_cohort.go:BeginCohortCast",
+        "internal/rules/srd521/spell_cohort.go:CohortSpell.Choices",
+        "internal/rules/srd521/spell_cohort.go:CastingBuild.CohortComponents",
+        "internal/engine/spell_cohort.go:Engine.PreviewSpellCohort"
+      ],
+      "tests": [
+        "internal/rules/srd521/spell_cohort_test.go:TestBeginCohortCastCostsAndRefusals",
+        "internal/rules/srd521/spell_cohort_test.go:TestSpellCohortNumbers"
+      ],
+      "integration": [
+        "internal/handlers/spell_cohort_integration_test.go:TestIntegrationSpellCohort"
+      ],
+      "clients": [
+        "frontend/tests/browser/spell-cohort.spec.ts"
+      ],
+      "documents": [
+        "docs/investigations/issue-273-casting-modes-scope.json"
+      ]
+    },
+    "353": {
+      "title": "End the exact concentration cast on resolved damage and incapacitation events",
+      "pr": 2199,
+      "outputs": [
+        "Constitution save on resolved damage against the exact concentrating cast",
+        "concentration ends on a failed save, Incapacitated, Unconscious or death",
+        "unknown or foreign events fail closed"
+      ],
+      "code": [
+        "internal/rules/srd521/concentration_events.go:ResolveConcentrationEvents",
+        "internal/engine/concentration_events.go:ApplyConcentrationEvents"
+      ],
+      "tests": [
+        "internal/rules/srd521/concentration_events_test.go:TestConcentrationEventsSavesAndEndings",
+        "internal/rules/srd521/concentration_events_test.go:TestConcentrationEventsTwoSourcesThenUnconscious",
+        "internal/rules/srd521/concentration_events_test.go:TestConcentrationEventsFailClosed"
+      ],
+      "integration": [
+        "internal/handlers/concentration_events_integration_test.go:TestIntegrationConcentrationEventsAdapter",
+        "internal/handlers/concentration_events_integration_test.go:TestIntegrationConcentrationAfterFall"
+      ]
+    },
+    "285": {
+      "title": "Catalogue SRD advancement table source records",
+      "pr": 357,
+      "outputs": [
+        "the twenty PDF p. 23 rows: XP and Proficiency Bonus by character level",
+        "runtime XP and Proficiency Bonus selected by the post-transition total of the admitted classes, never a class row",
+        "zero, boolean, decimal, unknown-class, non-summing and level-21 operands rejected; a later class takes its fixed HP, not first-character HP"
+      ],
+      "code": [
+        "internal/rules/srd521/advancement.go:ProficiencyBonus",
+        "internal/rules/srd521/advancement.go:LevelTransition.XP",
+        "internal/rules/srd521/advancement.go:Advance",
+        "internal/rules/srd521/multiclass.go:MulticlassFixture"
+      ],
+      "tests": [
+        "internal/rules/srd521/catalogue_advancement_test.go:TestCharacterAdvancementSourceTable",
+        "internal/rules/srd521/catalogue_advancement_test.go:TestCharacterAdvancementStrictNumbers",
+        "internal/rules/srd521/multiclass_test.go:TestMulticlassEntry",
+        "internal/rules/srd521/qualification_advancement_test.go:TestQualifyAdvancementTableOperands"
+      ],
+      "integration": [
+        "internal/handlers/advancement_integration_test.go:TestIntegrationMulticlassEntry",
+        "internal/handlers/advancement_integration_test.go:TestIntegrationClassFixtureAdvancement"
+      ],
+      "clients": [
+        "frontend/tests/AdvancementReceipt.test.tsx",
+        "frontend/tests/browser/advancement.spec.ts"
+      ]
+    },
+    "487": {
+      "title": "Resolve shared Incapacitated and Unconscious condition admission",
+      "pr": 2202,
+      "outputs": [
+        "Incapacitated from the flag, Unconscious, Paralyzed or Stunned",
+        "no actions, Bonus Actions, Reactions or speech; Disadvantage on Initiative",
+        "the condition change ends concentration",
+        "an explicit unavailable reason for blocked choices"
+      ],
+      "code": [
+        "internal/rules/srd521/conditions.go:Conditions.IsIncapacitated",
+        "internal/rules/srd521/conditions.go:Conditions.Effects",
+        "internal/rules/srd521/conditions.go:Conditions.UnavailableReason",
+        "internal/rules/srd521/conditions.go:ResolveConditionChange",
+        "internal/engine/conditions.go:ApplyConditionChange"
+      ],
+      "tests": [
+        "internal/rules/srd521/conditions_test.go:TestConditionChangeIncapacitatedSources",
+        "internal/rules/srd521/conditions_test.go:TestConditionEffects",
+        "internal/rules/srd521/conditions_test.go:TestConditionUnavailableReason",
+        "internal/rules/srd521/conditions_test.go:TestConcentrationEndsOnConditionEvents",
+        "internal/game/conditions_test.go:TestConditionReason"
+      ],
+      "integration": [
+        "internal/handlers/conditions_integration_test.go:TestIntegrationConditionAdapter"
+      ]
+    }
+  },
+  "gates": [
+    {
+      "issue": 1097,
+      "tracker": 2158,
+      "title": "Qualify finite Rogue execution contracts",
+      "inputs": [61, 64, 65, 66, 67, 273, 353],
+      "consumers": 42,
+      "unblocks": "the Rogue class tracker: every Rogue feature and level item depends on this cohort"
+    },
+    {
+      "issue": 1453,
+      "tracker": 2151,
+      "title": "Qualify finite Sorcerer execution protocol cohort 1",
+      "inputs": [61, 64, 65, 66, 67, 273, 353],
+      "consumers": 80,
+      "unblocks": "Sorcerer spell consumers Alter Self through Fear"
+    },
+    {
+      "issue": 1455,
+      "tracker": 2151,
+      "title": "Qualify finite Sorcerer execution protocol cohort 2",
+      "inputs": [61, 64, 65, 66, 67, 273, 353],
+      "consumers": 80,
+      "unblocks": "Sorcerer spell consumers Fear through Shield"
+    },
+    {
+      "issue": 1457,
+      "tracker": 2151,
+      "title": "Qualify finite Sorcerer execution protocol cohort 3",
+      "inputs": [61, 64, 65, 66, 67, 273, 353],
+      "consumers": 51,
+      "unblocks": "Sorcerer spell consumers Silent Image through Summon Dragon, plus cast components, long Ritual and effect time spans"
+    },
+    {
+      "issue": 978,
+      "tracker": 2155,
+      "title": "Qualify finite Ranger shared execution dependency contracts",
+      "inputs": [61, 64, 65, 66, 67, 273, 353],
+      "consumers": 72,
+      "unblocks": "Ranger spellcasting, Hunter features and Ranger spell consumers"
+    },
+    {
+      "issue": 2041,
+      "tracker": 2153,
+      "title": "Qualify Wizard execution-output",
+      "inputs": [61, 64, 65, 66, 67, 353],
+      "consumers": 192,
+      "unblocks": "Wizard casting, the Evoker features (Sculpt Spells, Potent Cantrip, Empowered Evocation, Overchannel) and Wizard spell consumers"
+    },
+    {
+      "issue": 1451,
+      "tracker": 2151,
+      "title": "Qualify complete advancement table outputs for finite Sorcerer applications",
+      "inputs": [285],
+      "consumers": 20,
+      "unblocks": "the twenty Sorcerer level applications"
+    },
+    {
+      "issue": 1452,
+      "tracker": 2151,
+      "title": "Qualify exact Incapacitated outputs for finite Sorcerer consumers",
+      "inputs": [487],
+      "consumers": 19,
+      "unblocks": "Sorcerer consumers that end or refuse on Incapacitated, such as Hypnotic Pattern, Haste lethargy and Summon Dragon"
+    }
+  ],
+  "skipped": [
+    {
+      "issue": 2005,
+      "tracker": 2153,
+      "title": "Qualify Wizard source-advancement-output",
+      "missing": [
+        "a multiclass projection admitting Wizard levels: the gate's Wizard 1 / total 5 and Wizard 2 / total 6 operands cannot be built because multiclassClasses excludes the Wizard"
+      ]
+    },
+    {
+      "issue": 1738,
+      "tracker": 2154,
+      "title": "Qualify finite Warlock source grant provenance",
+      "missing": [
+        "any Warlock class fixture or grant: the #430 provenance covers creation skill proficiencies only",
+        "per-source grant instances for later entry, each of the twenty levels, Eldritch Invocations, Pact of the Tome, Pact of the Blade and the Fiend patron",
+        "removal of one source's grants without touching another's"
+      ]
+    },
+    {
+      "issue": 630,
+      "tracker": 2157,
+      "title": "Qualify exact Druid and Circle of the Land features and all twenty levels",
+      "missing": [
+        "blockers not done: #183, #279, #280, #631, #632"
+      ]
+    },
+    {
+      "issue": 631,
+      "tracker": 2157,
+      "title": "Qualify Druid feature entry and level application terminals",
+      "missing": [
+        "56 of 64 blockers not done, including Wild Shape #644-#649, Circle spells #666-#671 and level transitions #701-#721"
+      ]
+    },
+    {
+      "issue": 632,
+      "tracker": 2157,
+      "title": "Qualify exact Druid consumed spell and shared terminal contracts",
+      "missing": [
+        "32 of 77 blockers not done, including feats #384-#401, spell lists #503, spell-created creatures #181/#184/#185 and Wall of Stone, Polymorph and Web #681-#726"
+      ]
+    },
+    {
+      "issue": 628,
+      "tracker": 2159,
+      "title": "Qualify fourteen exact Life spell and restoration terminal contracts",
+      "missing": [
+        "Greater Restoration terminals not done: #621, #623, #624, #625, #626"
+      ]
+    }
+  ]
+}
