@@ -1,0 +1,142 @@
+# Equipment and magic-item reconciliation (#278)
+
+Observed 2026-12-02 against main `1497922a`. This spike, part of tracker #2163,
+reconciles every SRD 5.2.1 equipment and magic-item variant and every required
+mechanic key against the resolvers that run today. It is the item-side twin of
+the [spell reconciliation](issue-277-spell-reconciliation.md) (#277). It adds no
+playable support, and closing it qualifies nothing: gate #280 still decides
+qualification.
+
+The data is in [issue-278-item-reconciliation.json](issue-278-item-reconciliation.json).
+`TestItemReconciliation` (`internal/rules/srd521/item_reconciliation_test.go`)
+checks it against the 38 item source batches (`testdata/items_225.json` to
+`items_262.json`) and the Potion of Healing contract family
+(`testdata/item-families.json`): 413 families, 513 variants. The test fails when
+any of these happens:
+
+- a record or key drifts from the data (name, family, kind, page, data file or
+  required keys);
+- a cited code or test symbol disappears;
+- a weapon marked supported or partial stops resolving through `LookupWeapon`,
+  or becomes refused by `WeaponPlayableReason`;
+- a status or key count is wrong;
+- an unsupported record or key has no owner;
+- an owner does not block gate #280.
+
+## Status rules
+
+A record is one variant, such as `spell-scroll/variant/level-1`.
+
+| Status | Record | Mechanic key |
+| --- | --- | --- |
+| supported | A resolver plays every required key, its code and tests are cited, and no document names a gap | Every record that requires it is supported |
+| partial | It resolves with a named gap, or only in a bounded fixture or crafting procedure | Some of its records resolve |
+| unavailable | Nothing resolves it; the record is catalogue data only | None of its records resolve |
+
+Supported does not mean Full Rules. Buying, selling or crafting an item does
+not make it supported: those belong to the economy (#275) and crafting (#276)
+decisions.
+
+## Counts
+
+| | Supported | Partial | Unavailable | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Variants | 19 | 32 | 462 | 513 |
+| Mechanic keys | 9 | 126 | 1,200 | 1,335 |
+
+What runs today:
+
+- **Weapons** go through the shared weapon attack
+  ([weapon-mastery-and-dodge.md](../weapon-mastery-and-dodge.md)). Fifteen are
+  supported: Club, Flail, Glaive, Greataxe, Greatclub, Greatsword, Halberd,
+  Mace, Maul, Morningstar, Pike, Rapier, Scimitar, Shortsword and Sickle.
+  Sixteen are partial: throwing a Thrown weapon, Versatile in two hands,
+  ammunition and the mounted Lance are not played. The six Loading weapons are
+  refused, and the Whip and Heavy Crossbow (batch #250) are not in the weapons
+  table, so those are unavailable.
+- **Armor**: Chain Mail and the Shield have the equipment action for the Fighter
+  and Cleric builds; Chain Shirt and Leather Armor give Armor Class only on
+  fixture sheets. All four are partial. The other nine armors are unavailable.
+- **Tools**: Thieves' Tools (the Thief's object check) and the three crafting
+  tools (Smith's Tools, Woodcarver's Tools, Herbalism Kit) are partial.
+- **Gear**: the Signal Whistle, the three Holy Symbol variants (Bless's priced
+  component only) and the basic Potion of Healing are partial.
+- **Magic items** ([item-activation.md](../item-activation.md)): Cloak of
+  Protection, Ring of Protection, Gauntlets of Ogre Power and Ring of Jumping
+  are supported. The Wand of Magic Detection and the level 1 and 2 Spell Scrolls
+  are partial.
+
+Each partial record quotes its gap in the JSON.
+
+## Owners
+
+Every partial or unavailable record has at least one owner, and every key
+inherits the owners of its records that are not supported. Existing open
+tracker items come first:
+
+- the Warlock shared gear items #1718–#1731 (Leather Armor, Dagger, Orb focus,
+  Book, Scholar's Pack, Backpack, writing supplies, Lamp and Oil, Tinderbox,
+  Glass Bottle), all under gate #1747;
+- Hat of Disguise #2051 and Wand of Magic Missiles #2069 and #2070 (tracker
+  #2168);
+- the Light scroll #1134 (cantrip Spell Scroll), the Druidic Focus item #984,
+  and #2121 for every tool's Craft entries.
+
+39 unsupported records have an existing owner. The rest, and the gaps the
+existing owners do not cover, are owned by 49 new one-PR items in tracker
+[#2357](https://github.com/subculture-collective/edda/issues/2357)
+(Tracker: SRD equipment and magic item follow-ups from #278):
+
+| Item | Scope |
+| --- | --- |
+| I01–I05 | Weapons: Thrown, Versatile, ammunition, Loading, Whip and mounted Lance |
+| I06 | Wear any armor from the Armor table |
+| I07 | Tool Utilize checks for every tool |
+| I08–I15 | Adventuring gear: splash gear and coatings, area gear and restraints, light sources, survival gear, check-bonus gear, containers, packs and clothing, spellcasting focuses |
+| I16 | Ability-score items |
+| I17–I18 | Magic armor and shields |
+| I19–I22 | Magic weapons |
+| I23–I24 | Wands |
+| I25–I27 | Staffs and rods |
+| I28–I30 | Rings |
+| I31–I33 | Potions and oils, including the stronger Potions of Healing |
+| I34–I48 | Wondrous items by mechanic, including Ioun Stones (I48) |
+| I49 | Spell Scrolls of other spells, and copying into a spellbook |
+
+The item titles, scopes, pages and record lists are in the JSON `followups`
+array and in the tracker.
+
+## Deduplication
+
+- #181 (Find Familiar) and #185 (spell-created creatures) own no item records.
+  The summoning items (I40, I41) reuse #185's creature control.
+- The condition, timing and rest children (#268–#272) own no item records. Dawn
+  recharge reuses the item-activation dawn events and the rest exceptions of
+  #2072.
+- Mount and vehicle facts for the Lance and flying items come from #274.
+
+## Qualification gate
+
+`qualification_gate` in the JSON lists every owner as a blocker of #280: 18
+tracker items, follow-up items I01–I49 and tracker #2357. Read back on
+2026-12-02, #280 already has 100 native blocked-by relations, which is GitHub's
+limit; adding #2357 natively failed with "Source issue cannot have more than
+100 blocked-by relations". The JSON keeps the 100 native relations as read and
+is the mapping of record; a comment on #280 points to it. Unknown: whether the
+follow-up items will be split further when taken. Each split inherits its
+parent's gate edge.
+
+## Maintaining it
+
+When a pull request resolves an item or gap, update that record's status,
+evidence and owners in the JSON, and its keys, then run
+`go test ./internal/rules/srd521 -run TestItemReconciliation`. The checker does
+not fail when new support lands while a record is still marked unavailable, so
+concurrent item pull requests stay independent. Refresh the record then.
+
+This work includes material from the System Reference Document 5.2.1 ("SRD
+5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd,
+licensed under the Creative Commons Attribution 4.0 International License
+(https://creativecommons.org/licenses/by/4.0/legalcode). The JSON adapts only
+names, page numbers and mechanic key identifiers; see the
+[pin, license and attribution](../srd-5.2.1-conformance.md).
