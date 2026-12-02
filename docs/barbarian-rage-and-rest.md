@@ -189,6 +189,19 @@ effect under `brutal_strike`.
   Staggering Blow renews both.
 - **Sundering Blow (#456).** See [multi-creature encounters](multi-creature-encounters.md).
 
+## Weapon Mastery choices (#439)
+
+A Barbarian masters 2 kinds of Simple or Martial melee weapon, 3 from level 4 and
+4 from level 10 (`srd521.BarbarianMasteryKinds`). `ValidateBarbarianMastery`
+checks the choices against that row: the count must be exact, every weapon must
+be on the Weapons table as a Simple or Martial melee weapon whose mastery
+property Edda plays, and none may repeat; a ranged-only weapon is refused.
+`ReplaceBarbarianMastery` swaps exactly one choice, and only once a Long Rest has
+finished. This is choice storage only, like the Rogue's: the property each
+weapon gives comes from the table and is played by the weapon attacks that read
+it, and no weapon the character carries is mastered because of the choices. The
+Barbarian fixtures have no weapon attack, so nothing reads them yet.
+
 ## Improved Brutal Strike at level 17 (#458)
 
 From level 17 (the level 18 fixture, capability `improved-brutal-strike-17`)
