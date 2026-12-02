@@ -1,0 +1,485 @@
+package srd521
+
+import (
+	_ "embed"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+	"sync"
+)
+
+// The isolated Warlock (SRD 5.2.1 PDF pp. 71-76, 97 and 104-106; adapted,
+// see Attribution). A class feature Warlock of any level from 1 to 20 has
+// Pact Magic: a few slots, all of one level, that a Short or Long Rest
+// restores. With the cast entitlement it casts cohort spells through the same
+// preview and confirmation path as the Druid and the Sorcerer. Its Eldritch
+// Invocations and Mystic Arcanum spells are saved choices in the class
+// feature fixture. Nothing here adds class creation or production eligibility.
+const (
+	WarlockCastProfile = "warlock-cast-isolated-v1"
+
+	FeaturePactMagic           = "pact-magic"
+	FeatureEldritchInvocations = "eldritch-invocations"
+	FeatureMysticArcanum       = "mystic-arcanum"
+	// FeatureAgonizingBlast prefixes the capability row of each cantrip
+	// Agonizing Blast chose: "agonizing-blast:chill-touch".
+	FeatureAgonizingBlast   = "agonizing-blast"
+	FeatureArmorOfShadows   = "armor-of-shadows"
+	FeaturePactOfTheBlade   = "pact-of-the-blade"
+	FeatureDarkOnesBlessing = "dark-ones-blessing"
+
+	// FiendPatron is the Warlock subclass this fixture plays.
+	FiendPatron = "fiend-patron"
+
+	// CohortShadows casts Mage Armor on yourself without a slot (Armor of
+	// Shadows); CohortArcanum casts a Mystic Arcanum spell without a slot.
+	CohortShadows = "shadows"
+	CohortArcanum = "arcanum"
+
+	// MysticArcanumLevel is the Warlock level of the first Mystic Arcanum.
+	MysticArcanumLevel = 11
+
+	pactMagicSource        = prefix + "warlock/pact-magic"
+	invocationsSource      = prefix + "warlock/eldritch-invocations"
+	mysticArcanumSource    = prefix + "warlock/mystic-arcanum"
+	agonizingBlastSource   = prefix + "warlock/invocations/agonizing-blast"
+	armorOfShadowsSource   = prefix + "warlock/invocations/armor-of-shadows"
+	pactOfTheBladeSource   = prefix + "warlock/invocations/pact-of-the-blade"
+	darkOnesBlessingSource = prefix + "warlock/fiend-patron/dark-ones-blessing"
+)
+
+//go:embed testdata/warlock_spell_list.json
+var warlockSpellListJSON []byte
+
+// WarlockSpellCounts is the number of printed entries of spell levels 0 to 9.
+var WarlockSpellCounts = [10]int{7, 12, 10, 11, 5, 7, 4, 4, 5, 7}
+
+// The Warlock table's columns by level 1 to 20 (PDF p. 71).
+var (
+	warlockInvocations = [20]int{1, 3, 3, 3, 5, 5, 6, 6, 7, 7, 7, 8, 8, 8, 9, 9, 9, 10, 10, 10}
+	warlockCantrips    = [20]int{2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4}
+	warlockPrepared    = [20]int{2, 3, 4, 5, 6, 7, 8, 9, 10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 15, 15}
+	warlockSlots       = [20]int{1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4}
+	warlockSlotLevel   = [20]int{1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5}
+)
+
+// WarlockSpell is one printed Warlock list entry. Membership is list
+// metadata: it grants no casting by itself.
+type WarlockSpell struct {
+	ID            string `json:"id"`
+	Name          string `json:"name"`
+	Level         int    `json:"level"`
+	School        string `json:"school"`
+	CastingTime   string `json:"casting_time"`
+	Ritual        bool   `json:"ritual"`
+	Concentration bool   `json:"concentration"`
+	Material      bool   `json:"material"`
+}
+
+var warlockSpells = sync.OnceValues(func() (map[string]WarlockSpell, error) {
+	var list []WarlockSpell
+	if err := json.Unmarshal(warlockSpellListJSON, &list); err != nil {
+		return nil, fmt.Errorf("decode Warlock spell list: %w", err)
+	}
+	byID := make(map[string]WarlockSpell, len(list))
+	var counts [10]int
+	for _, s := range list {
+		if _, dup := byID[s.ID]; dup || s.ID == "" || s.Name == "" || s.School == "" || s.Level < 0 || s.Level > 9 {
+			return nil, fmt.Errorf("invalid Warlock spell list entry %q", s.ID)
+		}
+		counts[s.Level]++
+		byID[s.ID] = s
+	}
+	if counts != WarlockSpellCounts {
+		return nil, fmt.Errorf("Warlock spell list has %v entries per level, want %v", counts, WarlockSpellCounts)
+	}
+	return byID, nil
+})
+
+// WarlockListSpell returns the printed Warlock entry for a spell ID.
+func WarlockListSpell(id string) (WarlockSpell, bool) {
+	byID, err := warlockSpells()
+	if err != nil {
+		return WarlockSpell{}, false
+	}
+	s, ok := byID[id]
+	return s, ok
+}
+
+// WarlockSpellList returns the printed Warlock list, ordered by level then
+// ID. It is empty if the embedded list is invalid.
+func WarlockSpellList() []WarlockSpell {
+	byID, err := warlockSpells()
+	if err != nil {
+		return nil
+	}
+	out := make([]WarlockSpell, 0, len(byID))
+	for _, s := range byID {
+		out = append(out, s)
+	}
+	slices.SortFunc(out, func(a, b WarlockSpell) int {
+		if a.Level != b.Level {
+			return a.Level - b.Level
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
+	return out
+}
+
+// warlockColumn reads one column of the Warlock table, or 0 off the table.
+func warlockColumn(column [20]int, level int) int {
+	if level < 1 || level > 20 {
+		return 0
+	}
+	return column[level-1]
+}
+
+// InvocationCount is the Eldritch Invocations column for a Warlock level.
+func InvocationCount(level int) int { return warlockColumn(warlockInvocations, level) }
+
+// WarlockCantrips is the Cantrips column for a Warlock level.
+func WarlockCantrips(level int) int { return warlockColumn(warlockCantrips, level) }
+
+// WarlockPreparedCount is the Prepared Spells column for a Warlock level.
+func WarlockPreparedCount(level int) int { return warlockColumn(warlockPrepared, level) }
+
+// PactSlots is the Spell Slots column: how many Pact Magic slots a Warlock of
+// this level has.
+func PactSlots(level int) int { return warlockColumn(warlockSlots, level) }
+
+// PactSlotLevel is the Slot Level column: every Pact Magic slot has it.
+func PactSlotLevel(level int) int { return warlockColumn(warlockSlotLevel, level) }
+
+// WarlockLevel is the Warlock's class level, or 0 for any other sheet.
+func WarlockLevel(sheet *CharacterSheet) int { return fixtureClassLevel(sheet, "warlock") }
+
+// CasterClassLevel is the class level the cohort cast rules need: a Druid's
+// for its Circle spells, a Warlock's for its Mystic Arcanum, else 0.
+func CasterClassLevel(sheet *CharacterSheet) int {
+	return max(DruidLevel(sheet), WarlockLevel(sheet))
+}
+
+// isWarlockCaster reports a class feature Warlock with the cast entitlement.
+func isWarlockCaster(b *Build) bool {
+	return b != nil && b.Features != nil && b.Class == "warlock" && b.Casting != nil && b.Casting.SpellCohort != nil
+}
+
+// warlockCapabilities are the Warlock rows at level.
+func warlockCapabilities(level int, add func(int, string, string, string)) {
+	add(1, FeatureEldritchInvocations, "Eldritch Invocations (chosen invocations are listed below)", invocationsSource)
+	add(1, FeaturePactMagic, "Pact Magic (Charisma; slots of one level, back on a Short or Long Rest; casts when entitled)", pactMagicSource)
+	add(MysticArcanumLevel, FeatureMysticArcanum, "Mystic Arcanum (one spell of each level 6 to 9 without a slot, once per Long Rest)", mysticArcanumSource)
+}
+
+// warlockResources are the Pact Magic slots and the Mystic Arcanum casts.
+// Every Pact Magic slot has the same level, so the sheet lists them as that
+// level's spell slots; a Short Rest restores them all. Each Mystic Arcanum
+// spell has its own use that only a Long Rest restores.
+func warlockResources(level int, f *FeatureFixture, add func(string, string, string, int, *int, recoveryAmount, recoveryAmount)) {
+	slot := PactSlotLevel(level)
+	add(fmt.Sprintf("spell-slot-%d", slot), fmt.Sprintf("Pact Magic slots (level %d)", slot), pactMagicSource, PactSlots(level), &f.PactSlotsSpent, recoversAll, recoversAll)
+	for i, id := range f.MysticArcanum {
+		spellLevel := 6 + i
+		label := id
+		if listed, ok := WarlockListSpell(id); ok {
+			label = listed.Name
+		}
+		add(fmt.Sprintf("mystic-arcanum-%d", spellLevel), fmt.Sprintf("Mystic Arcanum: %s (level %d) without a slot", label, spellLevel), mysticArcanumSource, 1, arcanumSpent(f, spellLevel), recoversNothing, recoversAll)
+	}
+}
+
+// arcanumSpent is the spent counter of the Mystic Arcanum spell of a level.
+func arcanumSpent(f *FeatureFixture, spellLevel int) *int {
+	switch spellLevel {
+	case 6:
+		return &f.ArcanumSixSpent
+	case 7:
+		return &f.ArcanumSevenSpent
+	case 8:
+		return &f.ArcanumEightSpent
+	}
+	return &f.ArcanumNineSpent
+}
+
+// arcanumLevels is how many Mystic Arcanum spells a Warlock level has: one of
+// level 6 at Warlock level 11, then level 7 at 13, 8 at 15 and 9 at 17.
+func arcanumLevels(level int) int {
+	if level < MysticArcanumLevel {
+		return 0
+	}
+	return min(4, (level-MysticArcanumLevel)/2+1)
+}
+
+// warlockFieldsEmpty reports a fixture with no Warlock field set.
+func warlockFieldsEmpty(f *FeatureFixture) bool {
+	return f.PactSlotsSpent == 0 && len(f.Invocations) == 0 && len(f.MysticArcanum) == 0 && f.ArcanumSixSpent == 0 && f.ArcanumSevenSpent == 0 && f.ArcanumEightSpent == 0 && f.ArcanumNineSpent == 0
+}
+
+// validateWarlockFeatures checks a Warlock's saved invocations and Mystic
+// Arcanum spells. Each Mystic Arcanum spell is a Warlock spell of its own
+// level, one for each level the Warlock has reached. Invocations are distinct,
+// within the table's count, and each meets its prerequisite: Agonizing Blast
+// needs Warlock level 2 and names a damaging Warlock cantrip the Warlock knows.
+func validateWarlockFeatures(b *Build, level int) error {
+	f := b.Features
+	if b.Class != "warlock" {
+		if !warlockFieldsEmpty(f) {
+			return fmt.Errorf("invalid class feature fixture resources")
+		}
+		return nil
+	}
+	if len(f.MysticArcanum) > arcanumLevels(level) {
+		return fmt.Errorf("Mystic Arcanum: one Warlock spell of each level from 6 at Warlock level 11, 7 at 13, 8 at 15 and 9 at 17")
+	}
+	for i, id := range f.MysticArcanum {
+		if listed, ok := WarlockListSpell(id); !ok || listed.Level != 6+i {
+			return fmt.Errorf("Mystic Arcanum: %q is not a level %d Warlock spell", id, 6+i)
+		}
+	}
+	if len(f.Invocations) > InvocationCount(level) {
+		return fmt.Errorf("a Warlock of level %d has %d Eldritch Invocations", level, InvocationCount(level))
+	}
+	for i, invocation := range f.Invocations {
+		if slices.Contains(f.Invocations[:i], invocation) {
+			return fmt.Errorf("Eldritch Invocation %q chosen twice", invocation)
+		}
+		if reason := invocationReason(b, level, invocation); reason != "" {
+			return fmt.Errorf("%s", reason)
+		}
+	}
+	return nil
+}
+
+// invocationReason names why a Warlock can't hold an invocation, or "".
+func invocationReason(b *Build, level int, invocation string) string {
+	id, cantrip, _ := strings.Cut(invocation, ":")
+	switch id {
+	case FeatureArmorOfShadows:
+		if cantrip == "" {
+			return ""
+		}
+	case FeatureAgonizingBlast:
+		if level < 2 {
+			return "Agonizing Blast needs Warlock level 2."
+		}
+		if !agonizingCantrip(cantrip) {
+			return fmt.Sprintf("Agonizing Blast needs a Warlock cantrip that deals damage, not %q.", cantrip)
+		}
+		if !isWarlockCaster(b) || !slices.Contains(b.Casting.SpellCohort.Spells, cantrip) {
+			return fmt.Sprintf("Agonizing Blast needs a cantrip you know; %q is not one of yours.", cantrip)
+		}
+		return ""
+	}
+	return fmt.Sprintf("Eldritch Invocation %q is not played yet.", invocation)
+}
+
+// agonizingCantrip reports a Warlock cantrip that deals damage through a
+// spell attack Edda plays.
+func agonizingCantrip(id string) bool {
+	listed, onList := WarlockListSpell(id)
+	_, attack := AttackSpellByID(id)
+	return onList && listed.Level == 0 && attack
+}
+
+// hasInvocation reports a saved invocation of a Warlock.
+func hasInvocation(b *Build, invocation string) bool {
+	return b != nil && b.Features != nil && b.Class == "warlock" && slices.Contains(b.Features.Invocations, invocation)
+}
+
+// fiendPatron is the Fiend Patron and its features at their Warlock levels.
+// It is not a creation choice: only the class feature fixture saves it.
+var fiendPatron = Subclass{FiendPatron, "warlock", "Fiend Patron", []SubclassFeature{{FeatureDarkOnesBlessing, "Dark One’s Blessing (Temporary Hit Points when you reduce an enemy to 0 Hit Points)", 3}, {"fiend-spells", "Fiend Spells", 3}, {"dark-ones-own-luck", "Dark One’s Own Luck", 6}, {"fiendish-resilience", "Fiendish Resilience", 10}, {"hurl-through-hell", "Hurl Through Hell", 14}}, "/identity"}
+
+// projectWarlockFeatures lists the Fiend Patron's features at the Warlock's
+// level and each chosen invocation as capability rows. Dark One's Blessing,
+// Agonizing Blast and Armor of Shadows are playable; the other Fiend Patron
+// features are listed only.
+func projectWarlockFeatures(sheet *CharacterSheet, level int, f *FeatureFixture) {
+	if f.Subclass == FiendPatron {
+		sheet.Capabilities = append(sheet.Capabilities, Capability{fiendPatron.ID, fiendPatron.Name, fiendPatron.SourceID(), false})
+		for _, feature := range fiendPatron.FeaturesAt(level) {
+			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, feature.Name, fiendPatron.FeatureSourceID(feature.ID), feature.ID == FeatureDarkOnesBlessing})
+		}
+	}
+	for _, invocation := range f.Invocations {
+		id, cantrip, _ := strings.Cut(invocation, ":")
+		switch id {
+		case FeatureAgonizingBlast:
+			label := cantrip
+			if listed, ok := WarlockListSpell(cantrip); ok {
+				label = listed.Name
+			}
+			sheet.Capabilities = append(sheet.Capabilities, Capability{invocation, "Agonizing Blast (" + label + ": add your Charisma modifier to its damage rolls)", agonizingBlastSource, true})
+		case FeatureArmorOfShadows:
+			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Armor of Shadows (cast Mage Armor on yourself without a slot)", armorOfShadowsSource, true})
+		}
+	}
+}
+
+// validateWarlockCasting checks the cast entitlement of a class feature
+// Warlock of this level. The Pact Magic slots live in the feature ledger, so
+// the entitlement holds none. The prepared spells are distinct cohort spells
+// on the printed Warlock list within the table's Cantrips and Prepared Spells
+// counts, a leveled one no higher than the Pact Magic slot level.
+func validateWarlockCasting(b *Build, level int) error {
+	c := b.Casting
+	f := c.SpellCohort
+	other := *c
+	other.SpellCohort, other.Concentration, other.Verbal, other.Somatic, other.Focus = nil, nil, false, false, false
+	if !isWarlockCaster(b) || f.Profile != WarlockCastProfile || !f.Entitled || f.Slots != [9]int{} || f.Bond != nil || other != (CastingBuild{}) {
+		return fmt.Errorf("invalid Warlock cast entitlement")
+	}
+	cantrips, leveled := 0, 0
+	for i, id := range f.Spells {
+		_, cohort := CohortSpellByID(id)
+		listed, onList := WarlockListSpell(id)
+		if !cohort || !onList || slices.Contains(f.Spells[:i], id) || listed.Level > PactSlotLevel(level) {
+			return fmt.Errorf("invalid prepared Warlock spell %q", id)
+		}
+		if listed.Level == 0 {
+			cantrips++
+		} else {
+			leveled++
+		}
+	}
+	if cantrips > WarlockCantrips(level) || leveled > WarlockPreparedCount(level) {
+		return fmt.Errorf("too many prepared Warlock spells")
+	}
+	if c.Concentration != nil && !validCohortConcentration(c.Concentration) {
+		return fmt.Errorf("invalid saved concentration")
+	}
+	if !f.validWave3() {
+		return fmt.Errorf("invalid saved spell effects")
+	}
+	return nil
+}
+
+// warlockCastIDs are the cohort spells a Warlock can cast: its prepared
+// spells, Mage Armor through Armor of Shadows and its Mystic Arcanum spells.
+func warlockCastIDs(b *Build) []string {
+	ids := slices.Clone(b.Casting.SpellCohort.Spells)
+	if hasInvocation(b, FeatureArmorOfShadows) {
+		ids = append(ids, MageArmorSpell)
+	}
+	return append(ids, b.Features.MysticArcanum...)
+}
+
+// warlockEntitled reports a cohort spell the Warlock can cast in some way.
+func warlockEntitled(b *Build, id string) bool {
+	return slices.Contains(warlockCastIDs(b), id)
+}
+
+// WarlockAccessReason names why the Warlock can't cast the spell in the
+// chosen way, or "". Mage Armor through Armor of Shadows and a Mystic Arcanum
+// spell cast only their own way, at their own level, without a slot; a
+// prepared spell spends a Pact Magic slot of the slot level.
+func WarlockAccessReason(b *Build, spell CohortSpell, choice string, slot int) string {
+	prepared := slices.Contains(b.Casting.SpellCohort.Spells, spell.ID)
+	arcanum := slices.Index(b.Features.MysticArcanum, spell.ID)
+	switch {
+	case choice == CohortShadows:
+		if spell.ID != MageArmorSpell || !hasInvocation(b, FeatureArmorOfShadows) {
+			return "Armor of Shadows casts only Mage Armor, for a Warlock that chose it."
+		}
+		if slot != spell.Level {
+			return "Armor of Shadows casts Mage Armor at level 1 without a slot."
+		}
+	case choice == CohortArcanum:
+		if arcanum < 0 {
+			return spell.Label + " is not one of your Mystic Arcanum spells."
+		}
+		if slot != spell.Level {
+			return fmt.Sprintf("Mystic Arcanum casts %s at level %d only, without a slot.", spell.Label, spell.Level)
+		}
+		if *arcanumSpent(b.Features, spell.Level) > 0 {
+			return fmt.Sprintf("You have cast %s with Mystic Arcanum since your last Long Rest.", spell.Label)
+		}
+	case FreeCast(choice):
+		return spell.Label + " has no such free casting for this caster."
+	case !prepared && spell.ID == MageArmorSpell:
+		return "Armor of Shadows casts Mage Armor without a slot; choose that casting."
+	case !prepared:
+		return "Mystic Arcanum casts " + spell.Label + " without a slot, once per Long Rest; choose that casting."
+	}
+	return ""
+}
+
+// warlockChoices are the free castings a Warlock adds to a spell's choices.
+func warlockChoices(b *Build, spell CohortSpell) []SpellChoice {
+	var out []SpellChoice
+	if spell.ID == MageArmorSpell && hasInvocation(b, FeatureArmorOfShadows) {
+		out = append(out, SpellChoice{ID: CohortShadows, Label: "Armor of Shadows: cast on yourself at level 1 without a slot"})
+	}
+	if slices.Contains(b.Features.MysticArcanum, spell.ID) {
+		out = append(out, SpellChoice{ID: CohortArcanum, Label: fmt.Sprintf("Mystic Arcanum: cast at level %d without a slot, once until a Long Rest", spell.Level)})
+	}
+	return out
+}
+
+// projectWarlockCasting adds the entitled Warlock's spells to its class
+// feature sheet: Charisma as the casting ability, each castable cohort spell
+// with the Pact Magic slot level, their choices, and its saved concentration.
+func projectWarlockCasting(sheet *CharacterSheet, b *Build, level int) error {
+	if err := validateWarlockCasting(b, level); err != nil {
+		return err
+	}
+	sheet.Spellcasting = &Spellcasting{Ability: "charisma", Modifier: sheet.Abilities["charisma"].Modifier, Spells: []Spell{}}
+	slot := PactSlotLevel(level)
+	ids := warlockCastIDs(b)
+	for i, id := range ids {
+		spell, cohort := CohortSpellByID(id)
+		if !cohort || slices.Contains(ids[:i], id) {
+			continue
+		}
+		prepared := slices.Contains(b.Casting.SpellCohort.Spells, id)
+		levels := []int{}
+		switch {
+		case !prepared:
+			levels = append(levels, spell.Level)
+		case spell.Level > 0:
+			levels = append(levels, slot)
+		}
+		components := []string{"verbal"}
+		if spell.Somatic {
+			components = append(components, "somatic")
+		}
+		if spell.MaterialText != "" {
+			components = append(components, "material ("+spell.MaterialText+")")
+		}
+		choices := warlockChoices(b, spell)
+		if prepared {
+			choices = append(spell.Choices(), choices...)
+		}
+		sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, Spell{ID: id, Label: spell.Label, Known: true, Prepared: prepared, Playable: true, Components: components, ComponentsAvailable: b.Casting.CohortComponents(spell) == "", SlotLevels: levels, SourceID: prefix + "spells/" + id, Choices: choices, ChoiceRequired: spell.ChoiceRequired() || !prepared})
+	}
+	for i := range sheet.Capabilities {
+		if c := &sheet.Capabilities[i]; c.ID == FeaturePactMagic {
+			c.Label, c.Playable = fmt.Sprintf("Pact Magic (Charisma; %d level %d slots, back on a Short or Long Rest; the entitled cohort spells are playable)", PactSlots(level), slot), true
+		}
+	}
+	sheet.Concentration = b.Casting.Concentration
+	return nil
+}
+
+// AgonizingBlastBonus is the Charisma modifier Agonizing Blast adds to a
+// damage roll of the cantrip it chose, or 0.
+func AgonizingBlastBonus(sheet *CharacterSheet, spell CohortSpell) int {
+	if spell.Level != 0 || sheet.Spellcasting == nil || !HasFeature(sheet, FeatureAgonizingBlast+":"+spell.ID) {
+		return 0
+	}
+	return sheet.Abilities["charisma"].Modifier.Value
+}
+
+// DarkOnesBlessingTempHP is the Temporary Hit Points Dark One's Blessing
+// grants: the Charisma modifier plus the Warlock level, at least 1. It is 0
+// for a sheet without the feature.
+func DarkOnesBlessingTempHP(sheet *CharacterSheet) int {
+	if !HasFeature(sheet, FeatureDarkOnesBlessing) {
+		return 0
+	}
+	return max(1, sheet.Abilities["charisma"].Modifier.Value+WarlockLevel(sheet))
+}
+
+// DarkOnesBlessingSource is the feature's source ID.
+const DarkOnesBlessingSource = darkOnesBlessingSource

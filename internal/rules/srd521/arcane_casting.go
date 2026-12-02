@@ -70,7 +70,7 @@ func CreatedSlotCost(level int) (points, minLevel int) {
 
 // FreeCast reports a choice that casts a leveled spell without a slot.
 func FreeCast(choice string) bool {
-	return choice == CohortMastery || choice == CohortSignature || choice == CohortNatural
+	return choice == CohortMastery || choice == CohortSignature || choice == CohortNatural || choice == CohortShadows || choice == CohortArcanum
 }
 
 // isArcaneCaster reports a class feature Sorcerer or Wizard with the cast
@@ -166,6 +166,9 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 	if (id == DivineSmiteSpell || id == DivineFavorSpell || id == SearingSmiteSpell || id == ShiningSmiteSpell) && !isPaladinCaster(b) {
 		return false
 	}
+	if isWarlockCaster(b) {
+		return warlockEntitled(b, id)
+	}
 	if !isArcaneCaster(b) {
 		return slices.Contains(b.Casting.SpellCohort.Spells, id) || (isDruidCaster(b) && slices.Contains(druidAlwaysPrepared(b, level), id))
 	}
@@ -192,6 +195,9 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 	}
 	if choice == CohortNatural {
 		return NaturalRecoveryCastReason(b, level, spell, slot)
+	}
+	if isWarlockCaster(b) {
+		return WarlockAccessReason(b, spell, choice, slot)
 	}
 	if !isArcaneCaster(b) {
 		if FreeCast(choice) {

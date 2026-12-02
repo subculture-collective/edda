@@ -123,6 +123,18 @@ type FeatureFixture struct {
 	// Land is the Circle of the Land Druid's chosen land, set as a Long Rest
 	// finishes (druid_circle.go).
 	Land string `json:"land,omitempty"`
+	// PactSlotsSpent counts the Warlock's spent Pact Magic slots, all of one
+	// level. Invocations are its Eldritch Invocations ("armor-of-shadows",
+	// "agonizing-blast:<cantrip>"), MysticArcanum its spells of levels 6, 7, 8
+	// and 9 in order, and the Arcanum counters are 1 once that level's spell
+	// was cast since the last Long Rest (warlock.go).
+	PactSlotsSpent    int      `json:"pact_slots_spent,omitempty"`
+	Invocations       []string `json:"invocations,omitempty"`
+	MysticArcanum     []string `json:"mystic_arcanum,omitempty"`
+	ArcanumSixSpent   int      `json:"arcanum_6_spent,omitempty"`
+	ArcanumSevenSpent int      `json:"arcanum_7_spent,omitempty"`
+	ArcanumEightSpent int      `json:"arcanum_8_spent,omitempty"`
+	ArcanumNineSpent  int      `json:"arcanum_9_spent,omitempty"`
 }
 
 type fixtureFeature struct{ id, label, source string }
@@ -160,7 +172,7 @@ var featureFixtureLevels = map[string]map[int]featureFixtureLevel{
 	},
 }
 
-var featureClassLabels = map[string]string{"barbarian": "Barbarian", "monk": "Monk", "fighter": "Fighter", "bard": "Bard", "cleric": "Cleric", "druid": "Druid", "wizard": "Wizard", "sorcerer": "Sorcerer", "ranger": "Ranger", "paladin": "Paladin", "rogue": "Rogue"}
+var featureClassLabels = map[string]string{"barbarian": "Barbarian", "monk": "Monk", "fighter": "Fighter", "bard": "Bard", "cleric": "Cleric", "druid": "Druid", "wizard": "Wizard", "sorcerer": "Sorcerer", "ranger": "Ranger", "paladin": "Paladin", "rogue": "Rogue", "warlock": "Warlock"}
 
 // The Fighter, Bard, Cleric, Druid, Wizard, Sorcerer, Paladin and Rogue fixtures exist at every
 // level from 1 to 20. Proficiency Bonus and Experience Points follow the shared level table.
@@ -178,6 +190,7 @@ func init() {
 		"ranger":   {10, 6, []string{"strength", "dexterity"}},
 		"paladin":  {10, 6, []string{"wisdom", "charisma"}},
 		"rogue":    {8, 5, []string{"dexterity", "intelligence"}},
+		"warlock":  {8, 5, []string{"wisdom", "charisma"}},
 	} {
 		featureFixtureLevels[class] = map[int]featureFixtureLevel{}
 		for level := 1; level <= 20; level++ {
@@ -241,6 +254,8 @@ func classCapabilities(class string, level int) []fixtureFeature {
 		add(AuraExpansionLevel, FeatureAuraExpansion, "Aura Expansion (your auras reach 30 feet)", auraExpansionSource)
 	case "rogue":
 		rogueCapabilities(level, add)
+	case "warlock":
+		warlockCapabilities(level, add)
 	case "druid":
 		add(1, FeatureDruidSpellcasting, "Spellcasting (Wisdom; slots, and casts when entitled)", druidSpellcastingSource)
 		add(2, FeatureWildShape, "Wild Shape (capacity and recovery only)", wildShapeSource)
@@ -261,6 +276,8 @@ func (f *FeatureFixture) clone() FeatureFixture {
 	c.Metamagic = slices.Clone(f.Metamagic)
 	c.LoreSkills = slices.Clone(f.LoreSkills)
 	c.KnownForms = slices.Clone(f.KnownForms)
+	c.Invocations = slices.Clone(f.Invocations)
+	c.MysticArcanum = slices.Clone(f.MysticArcanum)
 	if f.WildShape != nil {
 		shape := *f.WildShape
 		c.WildShape = &shape
@@ -278,12 +295,12 @@ func (f *FeatureFixture) clone() FeatureFixture {
 
 // capacityOnlyFeatures are capability rows whose capacity and recovery are
 // playable but whose activation is not yet.
-var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureRangerSpellcasting: true, FeaturePaladinSpellcasting: true, FeatureDruidSpellcasting: true, FeatureDeftExplorer: true, FeatureRangerExpertise: true, FeatureRoving: true}
+var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureRangerSpellcasting: true, FeaturePaladinSpellcasting: true, FeatureDruidSpellcasting: true, FeaturePactMagic: true, FeatureDeftExplorer: true, FeatureRangerExpertise: true, FeatureRoving: true}
 
 // advancesAsFeatureFixture reports a class whose feature fixture may carry one
 // saved advancement (advancement.go).
 func advancesAsFeatureFixture(class string) bool {
-	return class == "fighter" || class == "bard" || class == "cleric" || class == "druid" || class == "paladin"
+	return class == "fighter" || class == "bard" || class == "cleric" || class == "druid" || class == "paladin" || class == "warlock"
 }
 
 // IsClassFeatureFixture reports a sheet projected from one of these fixtures.
@@ -302,7 +319,7 @@ func HasFeature(sheet *CharacterSheet, id string) bool {
 func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	f := b.Features
 	table, supported := featureFixtureLevels[b.Class][level]
-	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || (f.Subclass != "" && !((b.Class == "barbarian" && f.Subclass == Berserker) || (b.Class == "bard" && f.Subclass == CollegeOfLore) || (b.Class == "sorcerer" && f.Subclass == DraconicSorcery) || (b.Class == "wizard" && f.Subclass == Evoker) || (b.Class == "ranger" && f.Subclass == Hunter) || (b.Class == "druid" && f.Subclass == CircleOfTheLand)) || (f.Subclass != "" && level < subclassLevel)) || (b.Class != "barbarian" && (f.ArmorClass < 10 || f.ArmorClass > 30)) || (b.Casting != nil && !isClassCaster(b)) || b.Wizard != nil || (b.Advancement != nil && !advancesAsFeatureFixture(b.Class)) || b.FightingStyle != "" || b.Armor != "none" || (b.Shield && b.Class != "barbarian") || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || (b.Class != "wizard" && b.Class != "ranger" && b.Class != "bard" && len(b.Expertise) != 0) {
+	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || (f.Subclass != "" && !((b.Class == "barbarian" && f.Subclass == Berserker) || (b.Class == "bard" && f.Subclass == CollegeOfLore) || (b.Class == "sorcerer" && f.Subclass == DraconicSorcery) || (b.Class == "wizard" && f.Subclass == Evoker) || (b.Class == "ranger" && f.Subclass == Hunter) || (b.Class == "druid" && f.Subclass == CircleOfTheLand) || (b.Class == "warlock" && f.Subclass == FiendPatron)) || (f.Subclass != "" && level < subclassLevel)) || (b.Class != "barbarian" && (f.ArmorClass < 10 || f.ArmorClass > 30)) || (b.Casting != nil && !isClassCaster(b)) || b.Wizard != nil || (b.Advancement != nil && !advancesAsFeatureFixture(b.Class)) || b.FightingStyle != "" || b.Armor != "none" || (b.Shield && b.Class != "barbarian") || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || (b.Class != "wizard" && b.Class != "ranger" && b.Class != "bard" && len(b.Expertise) != 0) {
 		return nil, fmt.Errorf("supported class feature projection: the entitled isolated class feature fixture only")
 	}
 	if (b.Class == "wizard") != (f.Spellbook != nil) || (b.Class != "sorcerer" && !sorcererFieldsEmpty(f)) {
@@ -341,6 +358,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		return nil, err
 	}
 	if err := validateCircleLand(b.Class, level, f); err != nil {
+		return nil, err
+	}
+	if err := validateWarlockFeatures(b, level); err != nil {
 		return nil, err
 	}
 	if b.Class == "wizard" {
@@ -441,6 +461,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		}
 	}
 	projectCircleLand(sheet, level, f)
+	projectWarlockFeatures(sheet, level, f)
 	projectNaturesWard(sheet, level, f)
 	projectElementalFury(sheet, level, f)
 	if f.BlessedStrikes == BlessedStrikesDivine {
@@ -476,6 +497,11 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	}
 	if isDruidCaster(b) {
 		if err := projectDruidCasting(sheet, b, level); err != nil {
+			return nil, err
+		}
+	}
+	if isWarlockCaster(b) {
+		if err := projectWarlockCasting(sheet, b, level); err != nil {
 			return nil, err
 		}
 	}

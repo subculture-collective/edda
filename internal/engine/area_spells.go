@@ -513,6 +513,9 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	if attack.PotentSpellcasting != 0 {
 		outcome += fmt.Sprintf(" (Potent Spellcasting adds your Wisdom modifier, %+d, to the damage)", attack.PotentSpellcasting)
 	}
+	if attack.AgonizingBlast != 0 {
+		outcome += fmt.Sprintf(" (Agonizing Blast adds your Charisma modifier, %+d, to the damage)", attack.AgonizingBlast)
+	}
 	switch spell.ID {
 	case srd521.RayOfFrostSpell:
 		if actor != nil {

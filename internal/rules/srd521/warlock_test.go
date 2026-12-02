@@ -1,0 +1,369 @@
+package srd521
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// warlockCaster gives a class feature Warlock the cast entitlement with every
+// component available, Charisma 16 and these invocations.
+func warlockCaster(g *featureBuild, invocations []string, spells ...string) *featureBuild {
+	g.build.Casting = &CastingBuild{Verbal: true, Somatic: true, Focus: true, SpellCohort: &SpellCohortFixture{Profile: WarlockCastProfile, Entitled: true, Spells: spells}}
+	g.build.Features.Invocations = invocations
+	return g
+}
+
+func TestWarlockSpellListIsThePrintedList(t *testing.T) {
+	list := WarlockSpellList()
+	if len(list) != 72 {
+		t.Fatalf("%d entries", len(list))
+	}
+	var counts [10]int
+	for _, s := range list {
+		counts[s.Level]++
+	}
+	if counts != WarlockSpellCounts {
+		t.Fatalf("per level %v", counts)
+	}
+	for id, want := range map[string]bool{"eldritch-blast": true, "chill-touch": true, "hex": true, "charm-person": true, "circle-of-death": true, "power-word-kill": true, "mage-armor": false, "cure-wounds": false, "fireball": false} {
+		if _, got := WarlockListSpell(id); got != want {
+			t.Errorf("%s on the list: %t", id, got)
+		}
+	}
+	// Each entry matches its pinned spell record's level and lists.
+	if got := warlockRecords(t); len(got) != len(list) {
+		t.Fatalf("%d of %d entries match a Warlock spell record", len(got), len(list))
+	}
+}
+
+// warlockRecords are the pinned spell records that name the Warlock list.
+func warlockRecords(t *testing.T) []string {
+	t.Helper()
+	files, err := filepath.Glob("testdata/spells_*.json")
+	if err != nil || len(files) == 0 {
+		t.Fatal("no spell records", err)
+	}
+	var out []string
+	for _, file := range files {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var batch struct {
+			Records []struct {
+				ID    string   `json:"id"`
+				Level int      `json:"level"`
+				Lists []string `json:"lists"`
+			} `json:"records"`
+		}
+		if err := json.Unmarshal(raw, &batch); err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range batch.Records {
+			id := strings.TrimPrefix(r.ID, prefix+"spells/")
+			if listed, ok := WarlockListSpell(id); slices.Contains(r.Lists, "warlock") && ok && listed.Level == r.Level {
+				out = append(out, id)
+			}
+		}
+	}
+	return out
+}
+
+// #1489, #1487: the Warlock table's columns and its Pact Magic slots, all of
+// one level, listed as that level's spell slots.
+func TestWarlockTableAndPactMagicSlots(t *testing.T) {
+	for _, want := range []struct{ level, invocations, cantrips, prepared, slots, slotLevel int }{
+		{1, 1, 2, 2, 1, 1}, {2, 3, 2, 3, 2, 1}, {3, 3, 2, 4, 2, 2}, {5, 5, 3, 6, 2, 3}, {7, 6, 3, 8, 2, 4}, {9, 7, 3, 10, 2, 5}, {10, 7, 4, 10, 2, 5}, {11, 7, 4, 11, 3, 5}, {17, 9, 4, 14, 4, 5}, {20, 10, 4, 15, 4, 5},
+	} {
+		if InvocationCount(want.level) != want.invocations || WarlockCantrips(want.level) != want.cantrips || WarlockPreparedCount(want.level) != want.prepared || PactSlots(want.level) != want.slots || PactSlotLevel(want.level) != want.slotLevel {
+			t.Errorf("level %d columns", want.level)
+		}
+	}
+	for level := 1; level <= 20; level++ {
+		g := resourceBuild(t, "warlock", level, 16)
+		sheet := g.sheet()
+		if sheet.Scope != "warlock-"+itoa(level)+"-features-isolated-fixture" || sheet.Saves["charisma"].Value != 3+sheet.Proficiency.Value {
+			t.Fatalf("level %d sheet %s", level, sheet.Scope)
+		}
+		got := resourceMap(sheet)
+		slot := "spell-slot-" + itoa(PactSlotLevel(level))
+		if got[slot] != itoa(PactSlots(level))+"/"+itoa(PactSlots(level)) || len(got) != 1 {
+			t.Fatalf("level %d resources %v", level, got)
+		}
+		if !slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == FeaturePactMagic && !c.Playable }) {
+			t.Fatalf("level %d: Pact Magic is playable without the cast entitlement", level)
+		}
+	}
+	// More spent slots than the level has is unreadable.
+	g := resourceBuild(t, "warlock", 1, 16)
+	g.build.Features.PactSlotsSpent = 2
+	if _, err := g.project(); err == nil {
+		t.Fatal("two spent slots at level 1")
+	}
+}
+
+// #1487: a Short Rest restores every Pact Magic slot; a Long Rest does too.
+func TestPactMagicSlotsReturnOnAShortRest(t *testing.T) {
+	g := resourceBuild(t, "warlock", 11, 16)
+	g.build.Features.PactSlotsSpent = 3
+	g.build.Features.MysticArcanum = []string{CircleOfDeathSpell}
+	g.build.Features.ArcanumSixSpent = 1
+	r, err := Lifecycle(&g.build, g.sheet(), ShortRest, "", "short", 100, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.build.Features.PactSlotsSpent != 0 || g.build.Features.ArcanumSixSpent != 1 {
+		t.Fatalf("short rest ledger %+v", g.build.Features)
+	}
+	if want := []ResourceChange{{"spell-slot-5", "Pact Magic slots (level 5)", 0, 3}}; !slices.Equal(r.Recovered, want) || !slices.Contains(r.SourceIDs, pactMagicSource) {
+		t.Fatalf("short rest %+v", r)
+	}
+	g.build.Features.PactSlotsSpent = 1
+	if _, err := Lifecycle(&g.build, g.sheet(), LongRest, "", "long", 100, nil); err != nil {
+		t.Fatal(err)
+	}
+	if g.build.Features.PactSlotsSpent != 0 || g.build.Features.ArcanumSixSpent != 0 {
+		t.Fatalf("long rest ledger %+v", g.build.Features)
+	}
+}
+
+// #1487: a Warlock 5 casts Charm Person with Charisma at the Pact Magic slot
+// level, 3, using one of its two slots.
+func TestWarlockCastsWithPactMagic(t *testing.T) {
+	g := warlockCaster(resourceBuild(t, "warlock", 5, 16), nil, CharmPersonSpell, ChillTouchSpell, HoldPersonSpell)
+	sheet := g.sheet()
+	if sheet.Spellcasting.Ability != "charisma" || sheet.Spellcasting.Modifier.Value != 3 || !HasFeature(sheet, FeaturePactMagic) {
+		t.Fatalf("spellcasting %+v", sheet.Spellcasting)
+	}
+	if s := spellNamed(sheet, CharmPersonSpell); s == nil || !slices.Equal(s.SlotLevels, []int{3}) {
+		t.Fatalf("Charm Person %+v", s)
+	}
+	b := g.fresh()
+	r, err := BeginCohortCast(&b, sheet, CharmPersonSpell, 3, "cast-1", 100)
+	if err != nil || r.SlotLevel != 3 || r.SlotsBefore != 2 || r.SlotsAfter != 1 || b.Features.PactSlotsSpent != 1 || b.Features.SlotsSpent != nil || !slices.Contains(r.SourceIDs, pactMagicSource) {
+		t.Fatalf("Charm Person: %+v %v %+v", r, err, b.Features)
+	}
+	// No slot of another level exists.
+	for _, slot := range []int{1, 2, 4} {
+		b = g.fresh()
+		if _, err := BeginCohortCast(&b, sheet, CharmPersonSpell, slot, "cast-2", 100); err == nil {
+			t.Fatalf("cast at level %d", slot)
+		}
+	}
+	// An unprepared spell and a spell off the list are refused.
+	for _, entry := range []string{InvisibilitySpell, CureWoundsSpell} {
+		b = g.fresh()
+		if _, err := BeginCohortCast(&b, sheet, entry, 3, "cast-3", 100); err == nil {
+			t.Fatalf("%s cast", entry)
+		}
+	}
+	// With no slot left the cast is refused.
+	g.build.Features.PactSlotsSpent = 2
+	b = g.fresh()
+	if _, err := BeginCohortCast(&b, g.sheet(), CharmPersonSpell, 3, "cast-4", 100); err == nil {
+		t.Fatal("cast with no slot")
+	}
+	// A level 4 spell at Warlock 5, a spell off the list, too many spells.
+	for _, spells := range [][]string{{BlightSpell}, {CureWoundsSpell}, {CharmPersonSpell, HoldPersonSpell, InvisibilitySpell, MistyStepSpell, DetectMagicID, FlySpell, VampiricTouchSpell}, {ChillTouchSpell, PoisonSpraySpell, PrestidigitationSpell, ChillTouchSpell}} {
+		bad := warlockCaster(resourceBuild(t, "warlock", 5, 16), nil, spells...)
+		if _, err := bad.project(); err == nil {
+			t.Fatalf("prepared %v", spells)
+		}
+	}
+}
+
+// Advancing keeps a spent Pact Magic slot spent: the ledger counts slots, not
+// levels, so a Warlock 2 that becomes 3 still has one of two slots spent.
+func TestPactMagicLedgerSurvivesAdvancement(t *testing.T) {
+	g := resourceBuild(t, "warlock", 2, 16)
+	g.build.Features.PactSlotsSpent = 1
+	g.xp = clericLevelXP[3]
+	if _, err := Advance(&g.build, g.sheet(), 2, "fixed", nil); err != nil {
+		t.Fatal(err)
+	}
+	g.level, g.hp = 3, g.hp+7
+	if got := resourceMap(g.sheet()); got["spell-slot-2"] != "1/2" {
+		t.Fatalf("after advancement %v", got)
+	}
+}
+
+// #1486, #1502, #1503: invocations are distinct, within the table's count,
+// and meet their prerequisites.
+func TestEldritchInvocationChoices(t *testing.T) {
+	for _, bad := range []struct {
+		level       int
+		invocations []string
+	}{
+		{1, []string{"agonizing-blast:chill-touch"}},                                // level 2 needed
+		{2, []string{"agonizing-blast:prestidigitation"}},                           // deals no damage
+		{2, []string{"agonizing-blast:poison-spray"}},                               // not known
+		{2, []string{"agonizing-blast:fire-bolt"}},                                  // not a Warlock cantrip
+		{2, []string{"armor-of-shadows", "armor-of-shadows"}},                       // repeated
+		{2, []string{"pact-of-the-blade"}},                                          // not played yet
+		{1, []string{"armor-of-shadows", "agonizing-blast:chill-touch"}},            // over the count
+		{2, []string{"agonizing-blast:chill-touch", "agonizing-blast:chill-touch"}}, // same cantrip twice
+	} {
+		g := warlockCaster(resourceBuild(t, "warlock", bad.level, 16), bad.invocations, ChillTouchSpell, PrestidigitationSpell)
+		if _, err := g.project(); err == nil {
+			t.Errorf("level %d held %v", bad.level, bad.invocations)
+		}
+	}
+	// Without the cast entitlement no cantrip is known.
+	g := resourceBuild(t, "warlock", 2, 16)
+	g.build.Features.Invocations = []string{"agonizing-blast:chill-touch"}
+	if _, err := g.project(); err == nil {
+		t.Fatal("Agonizing Blast without a known cantrip")
+	}
+	g.build.Features.Invocations = []string{"armor-of-shadows"}
+	if sheet := g.sheet(); !HasFeature(sheet, FeatureArmorOfShadows) {
+		t.Fatal("Armor of Shadows row")
+	}
+	// Another class can't hold them.
+	wizard := resourceBuild(t, "wizard", 2, 16)
+	wizard.build.Features.Invocations = []string{"armor-of-shadows"}
+	if _, err := wizard.project(); err == nil {
+		t.Fatal("a Wizard with an invocation")
+	}
+}
+
+// #1502: Agonizing Blast adds the Charisma modifier once to the chosen
+// cantrip's damage roll, not doubled on a Critical Hit, and nothing to
+// another cantrip.
+func TestAgonizingBlastAddsCharismaToItsCantrip(t *testing.T) {
+	g := warlockCaster(resourceBuild(t, "warlock", 5, 16), []string{"agonizing-blast:chill-touch"}, ChillTouchSpell, PoisonSpraySpell)
+	sheet := g.sheet()
+	if !HasFeature(sheet, "agonizing-blast:chill-touch") {
+		t.Fatal("no Agonizing Blast row")
+	}
+	hit, err := ResolveSpellAttack(sheet, circle(t, ChillTouchSpell), 5, 10, IncomingAttack{}, &waveDice{faces: []int{12, 4, 5}})
+	if err != nil || hit.Damage != 4+5+3 || hit.AgonizingBlast != 3 || !slices.Contains(hit.SourceIDs, agonizingBlastSource) {
+		t.Fatalf("hit %+v %v", hit, err)
+	}
+	crit, _ := ResolveSpellAttack(sheet, circle(t, ChillTouchSpell), 5, 30, IncomingAttack{}, &waveDice{faces: []int{20, 1, 1, 1, 1}})
+	if crit.Damage != 4+3 {
+		t.Fatalf("critical hit %+v", crit)
+	}
+	miss, _ := ResolveSpellAttack(sheet, circle(t, ChillTouchSpell), 5, 30, IncomingAttack{}, &waveDice{faces: []int{2, 5}})
+	if miss.Damage != 0 || miss.AgonizingBlast != 0 {
+		t.Fatalf("miss %+v", miss)
+	}
+	other, _ := ResolveSpellAttack(sheet, circle(t, PoisonSpraySpell), 5, 10, IncomingAttack{}, &waveDice{faces: []int{12, 4, 5}})
+	if other.AgonizingBlast != 0 || other.Damage != 9 {
+		t.Fatalf("Poison Spray %+v", other)
+	}
+}
+
+// #1503: Armor of Shadows casts Mage Armor on yourself without a slot; Mage
+// Armor has no other casting for the Warlock.
+func TestArmorOfShadowsCastsMageArmorWithoutASlot(t *testing.T) {
+	g := warlockCaster(resourceBuild(t, "warlock", 1, 16), []string{"armor-of-shadows"}, CharmPersonSpell)
+	sheet := g.sheet()
+	s := spellNamed(sheet, MageArmorSpell)
+	if s == nil || s.Prepared || !slices.Equal(s.SlotLevels, []int{1}) || !s.ChoiceRequired || len(s.Choices) != 1 || s.Choices[0].ID != CohortShadows {
+		t.Fatalf("Mage Armor entry %+v", s)
+	}
+	b := g.fresh()
+	r, err := BeginCohortCast(&b, sheet, MageArmorSpell+":"+CohortShadows, 1, "cast-1", 100)
+	if err != nil || r.SlotLevel != 1 || r.SlotsAfter != r.SlotsBefore || b.Features.PactSlotsSpent != 0 || !slices.Contains(r.SourceIDs, armorOfShadowsSource) {
+		t.Fatalf("Armor of Shadows %+v %v", r, err)
+	}
+	for _, c := range []struct {
+		entry string
+		slot  int
+	}{{MageArmorSpell, 1}, {MageArmorSpell + ":" + CohortShadows, 2}, {CharmPersonSpell + ":" + CohortShadows, 1}} {
+		b = g.fresh()
+		if _, err := BeginCohortCast(&b, sheet, c.entry, c.slot, "cast-2", 100); err == nil {
+			t.Fatalf("%s at %d", c.entry, c.slot)
+		}
+	}
+	plain := warlockCaster(resourceBuild(t, "warlock", 1, 16), nil, CharmPersonSpell)
+	b = plain.fresh()
+	if _, err := BeginCohortCast(&b, plain.sheet(), MageArmorSpell+":"+CohortShadows, 1, "cast-3", 100); err == nil {
+		t.Fatal("Mage Armor without the invocation")
+	}
+}
+
+// #1554-#1557: a Warlock 17 holds one Mystic Arcanum spell of each level 6
+// to 9, each with its own use that only a Long Rest restores.
+func TestMysticArcanumCastsWithoutASlot(t *testing.T) {
+	g := warlockCaster(resourceBuild(t, "warlock", 17, 16), nil, CharmPersonSpell)
+	g.build.Features.MysticArcanum = []string{CircleOfDeathSpell, FingerOfDeathSpell, PowerWordStunSpell, "power-word-kill"}
+	sheet := g.sheet()
+	got := resourceMap(sheet)
+	for _, id := range []string{"mystic-arcanum-6", "mystic-arcanum-7", "mystic-arcanum-8", "mystic-arcanum-9"} {
+		if got[id] != "1/1" {
+			t.Fatalf("resources %v", got)
+		}
+	}
+	if s := spellNamed(sheet, CircleOfDeathSpell); s == nil || !slices.Equal(s.SlotLevels, []int{6}) || s.Choices[len(s.Choices)-1].ID != CohortArcanum {
+		t.Fatalf("Circle of Death %+v", s)
+	}
+	b := g.fresh()
+	r, err := BeginCohortCast(&b, sheet, CircleOfDeathSpell+":"+CohortArcanum, 6, "cast-1", 100)
+	if err != nil || r.SlotLevel != 6 || b.Features.ArcanumSixSpent != 1 || b.Features.ArcanumSevenSpent != 0 || b.Features.PactSlotsSpent != 0 || !slices.Contains(r.SourceIDs, mysticArcanumSource) {
+		t.Fatalf("Mystic Arcanum %+v %v %+v", r, err, b.Features)
+	}
+	// Spent, at a higher level, or with a Pact Magic slot: refused.
+	g.build.Features.ArcanumSixSpent = 1
+	spent := g.sheet()
+	for _, c := range []struct {
+		entry string
+		slot  int
+	}{{CircleOfDeathSpell + ":" + CohortArcanum, 6}, {FingerOfDeathSpell + ":" + CohortArcanum, 8}, {FingerOfDeathSpell, 7}, {FingerOfDeathSpell, 5}} {
+		b = g.fresh()
+		if _, err := BeginCohortCast(&b, spent, c.entry, c.slot, "cast-2", 100); err == nil {
+			t.Fatalf("%s at %d", c.entry, c.slot)
+		}
+	}
+	b = g.fresh()
+	if _, err := BeginCohortCast(&b, spent, FingerOfDeathSpell+":"+CohortArcanum, 7, "cast-3", 100); err != nil || b.Features.ArcanumSevenSpent != 1 {
+		t.Fatalf("Finger of Death %v %+v", err, b.Features)
+	}
+	// Choices off the table are unreadable.
+	for _, arcanum := range [][]string{{FingerOfDeathSpell}, {CircleOfDeathSpell, FingerOfDeathSpell, PowerWordStunSpell, "power-word-kill", "gate"}} {
+		bad := resourceBuild(t, "warlock", 17, 16)
+		bad.build.Features.MysticArcanum = arcanum
+		if _, err := bad.project(); err == nil {
+			t.Fatalf("arcanum %v", arcanum)
+		}
+	}
+	early := resourceBuild(t, "warlock", 12, 16)
+	early.build.Features.MysticArcanum = []string{CircleOfDeathSpell, FingerOfDeathSpell}
+	if _, err := early.project(); err == nil {
+		t.Fatal("a level 7 arcanum at Warlock 12")
+	}
+}
+
+// #1497: Dark One's Blessing grants the Charisma modifier plus the Warlock
+// level, at least 1, to a Fiend Patron Warlock of level 3 or more.
+func TestDarkOnesBlessingTemporaryHitPoints(t *testing.T) {
+	for _, c := range []struct {
+		level, charisma, want int
+		subclass              string
+	}{{3, 14, 5, FiendPatron}, {10, 18, 14, FiendPatron}, {3, 1, 1, FiendPatron}, {3, 14, 0, ""}, {2, 14, 0, ""}} {
+		g := resourceBuild(t, "warlock", c.level, c.charisma)
+		g.build.Features.Subclass = c.subclass
+		sheet := g.sheet()
+		if got := DarkOnesBlessingTempHP(sheet); got != c.want {
+			t.Errorf("level %d Charisma %d: %d, want %d", c.level, c.charisma, got, c.want)
+		}
+	}
+	g := resourceBuild(t, "warlock", 6, 14)
+	g.build.Features.Subclass = FiendPatron
+	var rows []string
+	for _, c := range g.sheet().Capabilities {
+		rows = append(rows, c.ID)
+	}
+	if !slices.Equal(rows, []string{FeatureEldritchInvocations, FeaturePactMagic, FiendPatron, FeatureDarkOnesBlessing, "fiend-spells", "dark-ones-own-luck"}) {
+		t.Fatalf("rows %v", rows)
+	}
+	g = resourceBuild(t, "warlock", 2, 14)
+	g.build.Features.Subclass = FiendPatron
+	if _, err := g.project(); err == nil || !strings.Contains(err.Error(), "class feature") {
+		t.Fatalf("Fiend Patron at level 2: %v", err)
+	}
+}
