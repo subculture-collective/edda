@@ -133,10 +133,22 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 			}
 		}
 	}
+	markNote := ""
+	if hp > 0 {
+		// Hunter's Mark: a hit on the marked creature adds 1d6 Force damage.
+		extra, markedHP, dealt, err := huntersMarkDamage(ctx, tx, campaignID, sheet, target.ID, prepared.Clock, attack.Outcome, encounter, dice)
+		if err != nil {
+			return nil, "", err
+		}
+		if extra != nil {
+			attack.HuntersMark, hp = extra, markedHP
+			markNote = fmt.Sprintf(" Hunter's Mark adds %d (%s) Force damage; %d taken.", extra.Damage, joinFaces(extra.Dice), dealt)
+		}
+	}
 	if active {
 		encounter.SetHP(target.ID, hp)
 	}
-	text := fmt.Sprintf("%s attack against %s: %s (total %d), %d %s damage.", weapon.Name, target.Name, attack.Outcome, attack.Total, attack.Damage, attack.DamageType)
+	text := fmt.Sprintf("%s attack against %s: %s (total %d), %d %s damage.", weapon.Name, target.Name, attack.Outcome, attack.Total, attack.Damage, attack.DamageType) + markNote
 	if attack.RageDamage > 0 {
 		text += fmt.Sprintf(" It includes %d Rage Damage.", attack.RageDamage)
 	}

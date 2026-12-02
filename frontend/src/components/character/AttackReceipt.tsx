@@ -13,6 +13,7 @@ export function AttackReceipt({ receipt }: { readonly receipt: Receipt }) {
  {receipt.sneak_attack && <p>Sneak Attack: {receipt.sneak_attack.dice.join(' + ')} = {receipt.sneak_attack.damage}, included above.</p>}
  {receipt.radiant_strikes && <p>Radiant Strikes: {receipt.radiant_strikes.dice.join(' + ')} = {receipt.radiant_strikes.damage} Radiant; it took {receipt.radiant_strikes.taken ?? 0}.</p>}
  {receipt.divine_strike && <p>Divine Strike: {receipt.divine_strike.dice.join(' + ')} = {receipt.divine_strike.damage} {receipt.divine_strike.damage_type}; it took {receipt.divine_strike.taken ?? 0}.</p>}
+ {receipt.hunters_mark && <p>Hunter's Mark: {receipt.hunters_mark.dice.join(' + ')} = {receipt.hunters_mark.damage} Force.</p>}
  {receipt.mastery && <p>Weapon Mastery ({receipt.mastery.property.charAt(0).toUpperCase() + receipt.mastery.property.slice(1)}): {receipt.mastery.effect}</p>}
  {receipt.cunning_strike && <p>{receipt.cunning_strike.note}</p>}
  <ul>{receipt.modifier.derivation.map((term, index) => <li key={index}>{term.label}: {term.value}</li>)}</ul>

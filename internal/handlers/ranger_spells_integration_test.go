@@ -666,6 +666,16 @@ func TestIntegrationRangerHuntersMark(t *testing.T) {
 	if strings.Contains(miss.Results[0].Outcome, "Hunter's Mark") || !strings.Contains(spray.Results[0].Outcome, "Hunter's Mark") || !strings.Contains(spray.Results[0].Outcome, "6 Force") {
 		t.Fatalf("spell attacks: miss=%+v hit=%+v", miss.Results, spray.Results)
 	}
+	// A weapon hit carries the mark too: an equipped Shortsword.
+	e.endTurnWith(3)
+	var sword uuid.UUID
+	e.must(testPool.QueryRow(context.Background(), `INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,equipped,properties)VALUES($1,$2,'Shortsword','weapon','common',true,'{"srd521_id":"shortsword"}')RETURNING id`, e.campaign, e.mira).Scan(&sword))
+	e.dice.face = 15
+	blade := receiptAs[srd521.AttackReceipt](t, e.confirm(e.request(game.ActionIntent{ActorID: e.mira, Kind: srd521.MartialAttack, EntryID: sword.String()}, rival)))
+	e.dice.face = 3
+	if blade.Weapon != "Shortsword" || blade.Outcome != "hit" || blade.HuntersMark == nil || blade.HuntersMark.Damage != 6 {
+		t.Fatalf("weapon hit: %+v", blade)
+	}
 	// Ending the concentration ends the mark.
 	e.action(srd521.EndConcentration)
 	e.endTurnWith(3)

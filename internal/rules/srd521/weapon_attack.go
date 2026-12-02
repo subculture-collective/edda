@@ -106,17 +106,17 @@ func weaponFamilies[D any](families []ItemSourceFamily[D], weapon func(*D) *Item
 }
 
 // WeaponAttackerClass is the class whose weapon training covers the sheet's
-// attacks: the class of an isolated class feature or Barbarian fixture, or
-// the Fighter for the original Fighter fixture. It is "" when the sheet's
-// training is unknown, such as a creation choice or Bard fixture, or a class
-// without a training row here.
+// attacks: the class of an isolated class feature, Barbarian or spell cohort
+// fixture, or the Fighter for the original Fighter fixture. It is "" when the
+// sheet's training is unknown, such as a creation choice or Bard fixture, or a
+// class without a training row here.
 func WeaponAttackerClass(sheet *CharacterSheet) string {
 	if sheet == nil || sheet.RulesVersion != "srd-5.2.1" {
 		return ""
 	}
 	class := ""
 	switch {
-	case IsClassFeatureFixture(sheet) || IsBarbarianFixture(sheet):
+	case IsClassFeatureFixture(sheet) || IsBarbarianFixture(sheet) || IsSpellCohortFixture(sheet):
 		class, _, _ = strings.Cut(sheet.Scope, "-")
 	case sheet.Spellcasting == nil && !IsClassFixture(sheet):
 		class = "fighter"

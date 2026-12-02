@@ -11,8 +11,9 @@ row of the pinned Weapons table (batches #247-#249, 36 weapons). The entry may
 add choices after a `+`: `+no-mastery`, `+divine-radiant` or
 `+divine-necrotic`, and `+cunning-trip` or `+cunning-withdraw`.
 
-- **Who attacks.** The original Fighter, and the isolated Barbarian, Cleric,
-  Druid, Fighter, Monk, Paladin, Ranger and Rogue fixtures. Their first-class
+- **Who attacks.** The original Fighter, the isolated Barbarian, Cleric,
+  Druid, Fighter, Monk, Paladin, Ranger and Rogue fixtures, and the Cleric,
+  Druid and Ranger spell cohort casters. Their first-class
   training decides whether the Proficiency Bonus is added; an untrained
   weapon attacks without it. Bard, Sorcerer, Wizard, creation-choice and
   spellcasting builds have no known training and are refused.
@@ -27,7 +28,8 @@ add choices after a `+`: `+no-mastery`, `+divine-radiant` or
 - **Two-Handed.** Refused while a Shield or another weapon is equipped.
 - **Riders.** Extra Attack counts each attack. Rage Damage applies to a
   Strength attack while raging, Sneak Attack to a Finesse or Ranged hit,
-  Radiant Strikes to a melee weapon hit, and Divine Strike when chosen.
+  Radiant Strikes to a melee weapon hit, Hunter's Mark to a hit on the marked
+  creature, and Divine Strike when chosen.
 
 The Longsword and the Rogue's Dagger go through the same attack.
 
