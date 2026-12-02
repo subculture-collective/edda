@@ -360,6 +360,11 @@ func TestBardChoicesFollowTheTable(t *testing.T) {
 			t.Errorf("a replacement at the next level: %v", err)
 		}
 	}
+	// Vicious Mockery is a Bard cantrip the fixture can cast.
+	next2, _, err := ApplyBardChoice(next, 4, "swap-bard-cantrip/"+MendingSpell+"/"+ViciousMockerySpell)
+	if err != nil || !slices.Contains(next2.Casting.SpellCohort.Spells, ViciousMockerySpell) || next2.Features.BardCantripReplacedAt != 4 {
+		t.Fatalf("cantrip replacement: %v", err)
+	}
 	// There is no whole-list rewrite after a rest.
 	if _, _, err := ApplyBardChoice(&b, 4, "prepare-spells/"+SleepSpell); err == nil {
 		t.Error("a whole-list rewrite")

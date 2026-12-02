@@ -397,6 +397,10 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	if sap := encounter.TakeSap(npc.ID); sap != "" {
 		target.Disadvantage = append(target.Disadvantage, sap)
 	}
+	// A failed Vicious Mockery save does too, until the end of its turn.
+	if mock := encounter.TakeMock(npc.ID); mock != "" {
+		target.Disadvantage = append(target.Disadvantage, mock)
+	}
 	if encounter.Haunted(npc.ID) {
 		target.Disadvantage = append(target.Disadvantage, srd521.PhantasmalDisadvantage)
 	}
@@ -441,6 +445,8 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 		switch reason {
 		case srd521.SapDisadvantage:
 			attack.SourceIDs = append(attack.SourceIDs, srd521.SapSource)
+		case srd521.ViciousMockeryDisadvantage:
+			attack.SourceIDs = append(attack.SourceIDs, srd521.ViciousMockerySource)
 		case combat.DodgeDisadvantage:
 			attack.SourceIDs = append(attack.SourceIDs, combat.DodgeSource)
 		case srd521.BlurDisadvantage:

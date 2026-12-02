@@ -317,6 +317,10 @@ type Encounter struct {
 	// attack roll. Its first attack roll consumes it; otherwise it ends at the
 	// start of the player's next turn.
 	Sapped *uuid.UUID `json:"sapped,omitempty"`
+	// Mocked are the creatures a Vicious Mockery gave Disadvantage on their
+	// next attack roll. A creature's first attack roll consumes it; otherwise it
+	// ends with that creature's next turn.
+	Mocked []uuid.UUID `json:"mocked,omitempty"`
 	// Vexed is the player's open Vex, if any.
 	Vexed *VexState `json:"vexed,omitempty"`
 	// RageEnded says why the player's last Rage ended.
@@ -601,6 +605,8 @@ func (e *Encounter) Advance() {
 	e.markDue()
 	e.expireStudied()
 	e.expireVex()
+	// Vicious Mockery ends at the end of the mocked creature's turn.
+	e.Mocked = slices.DeleteFunc(e.Mocked, func(id uuid.UUID) bool { return id == e.Active().ID })
 	if a := e.Active(); a.Player && a.Rage.EndsAfterTurn(e.Round) {
 		reason := "it was not extended on your turn"
 		if e.Round >= a.Rage.LastRound() {
@@ -1134,12 +1140,34 @@ func (e *Encounter) TakeSap(attacker uuid.UUID) string {
 	return srd521.SapDisadvantage
 }
 
+// Mock gives target Disadvantage on its next attack roll, once, as a failed
+// Vicious Mockery save does. A second mockery doesn't add to the first.
+func (e *Encounter) Mock(target uuid.UUID) {
+	if !slices.Contains(e.Mocked, target) {
+		e.Mocked = append(e.Mocked, target)
+	}
+}
+
+// TakeMock consumes the Vicious Mockery on attacker and returns its
+// Disadvantage label, or "" when attacker is not mocked.
+func (e *Encounter) TakeMock(attacker uuid.UUID) string {
+	i := slices.Index(e.Mocked, attacker)
+	if i < 0 {
+		return ""
+	}
+	e.Mocked = slices.Delete(e.Mocked, i, i+1)
+	return srd521.ViciousMockeryDisadvantage
+}
+
 // NPCAttackDisadvantage previews, without consuming anything, why the active
 // NPC's next attack roll has Disadvantage.
 func (e *Encounter) NPCAttackDisadvantage() []string {
 	var reasons []string
 	if e.Sapped != nil && *e.Sapped == e.Active().ID {
 		reasons = append(reasons, srd521.SapDisadvantage)
+	}
+	if slices.Contains(e.Mocked, e.Active().ID) {
+		reasons = append(reasons, srd521.ViciousMockeryDisadvantage)
 	}
 	for _, a := range e.Actors {
 		if a.Player {

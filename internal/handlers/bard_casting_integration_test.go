@@ -205,9 +205,11 @@ func TestIntegrationBardChoicesSaveOnceAndFollowTheTable(t *testing.T) {
 
 	// The cantrip replacement is separate, and learning a spell under the
 	// count needs no rest.
+	f.roll(f.request(f.previewIntent(bardChoice("swap-bard-cantrip/mending/vicious-mockery")), uuid.Nil))
+	f.refused(bardChoice("swap-bard-cantrip/vicious-mockery/mending"), "already replaced a cantrip at Bard level 4")
 	f.roll(f.request(f.previewIntent(bardChoice("learn-bard-spell/hold-person")), uuid.Nil))
 	saved = f.savedBuild()
-	if got := saved.Casting.SpellCohort.Spells; !slices.Equal(got, []string{"mending", "prestidigitation", "cure-wounds", "detect-magic", "heroism", "hold-person"}) {
+	if got := saved.Casting.SpellCohort.Spells; !slices.Equal(got, []string{"vicious-mockery", "prestidigitation", "cure-wounds", "detect-magic", "heroism", "hold-person"}) {
 		t.Fatalf("learned: %v", got)
 	}
 	// A stale preview is refused after another choice changed the build.
@@ -324,4 +326,48 @@ func TestIntegrationBardPowerWordKill(t *testing.T) {
 // longRest gives the Bard its slots back.
 func (e *circleEnv) longRest() {
 	e.exec(`UPDATE player_characters SET stats=stats #- '{srd521,features,slots_spent}' WHERE id=$1`, e.mira)
+}
+
+// #1645: Vicious Mockery saves Wisdom, deals Psychic damage that grows with the
+// caster's level, and gives the creature that fails Disadvantage on its next
+// attack roll, ending with its next turn. A success takes nothing.
+func TestIntegrationBardViciousMockery(t *testing.T) {
+	// Level 5, Charisma 16: DC 14; the creature's Wisdom save is +1.
+	e := newBardEnv(t, "Vicious Mockery", bardOptions{level: 5, charisma: 16}, "vicious-mockery", "cure-wounds")
+	ogre := e.creature("Ogre", 50, 40, "none")
+	far := e.creature("Distant", 50, 61, "none")
+	p := e.prepare(e.spell("vicious-mockery", 0))
+	if !p.Available || slices.ContainsFunc(p.Targets, func(t game.ActionTarget) bool { return t.ID == far }) || !slices.ContainsFunc(p.Targets, func(t game.ActionTarget) bool { return t.ID == ogre }) {
+		t.Fatalf("preview: %+v", p)
+	}
+	e.unavailable("vicious-mockery", 1, "spends no slot")
+	// A failed save (3 + 1 < 14) takes 2d6 (one more die at level 5).
+	hit := e.cast("vicious-mockery", 0, ogre)
+	if hit.Total != 6 || len(hit.Dice) != 2 || hit.SlotLevel != 0 || e.slotsSpent() != "" || e.hp(ogre) != "44" || !strings.Contains(hit.Results[0].Outcome, "fails the Wisdom save") || !strings.Contains(hit.Results[0].Outcome, "6 psychic") || !strings.Contains(hit.Results[0].Outcome, "Disadvantage") {
+		t.Fatalf("Vicious Mockery: %+v hp=%s spent=%q", hit, e.hp(ogre), e.slotsSpent())
+	}
+	// A success takes nothing and has no Disadvantage.
+	e.dice.face = 20
+	ok := e.cast("vicious-mockery", 0, ogre)
+	if e.hp(ogre) != "44" || !strings.Contains(ok.Results[0].Outcome, "succeeds on the Wisdom save") || strings.Contains(ok.Results[0].Outcome, "Disadvantage") {
+		t.Fatalf("success: %+v hp=%s", ok, e.hp(ogre))
+	}
+}
+
+func TestIntegrationBardViciousMockeryGivesDisadvantageUntilItsTurnEnds(t *testing.T) {
+	e := newBardEnv(t, "Vicious Mockery encounter", bardOptions{level: 5, charisma: 16}, "vicious-mockery")
+	rival := startWaveEncounter(t, e, false)
+	e.cast("vicious-mockery", 0, rival)
+	if got := e.encounter().Mocked; len(got) != 1 || got[0] != rival {
+		t.Fatalf("mocked: %v", e.encounter().Mocked)
+	}
+	// The rival's turn follows: its attack roll has Disadvantage, and the
+	// Disadvantage is gone with it.
+	turn := e.endTurnWith(3)
+	if got := e.encounter().Mocked; len(got) != 0 {
+		t.Fatalf("still mocked: %v", got)
+	}
+	if !strings.Contains(e.encode(turn), "Vicious Mockery") {
+		t.Fatalf("the rival's attack didn't show the Disadvantage: %s", e.encode(turn))
+	}
 }
