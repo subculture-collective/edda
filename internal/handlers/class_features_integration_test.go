@@ -288,8 +288,8 @@ func TestIntegrationFeralInstinctInitiative(t *testing.T) {
 	start := game.ActionIntent{Kind: combat.EncounterStart}
 	f := newFeatureTable(t, "barbarian7")
 
-	// The fixture starts without a weapon and has no supported attack.
-	if p := f.previewIntent(game.ActionIntent{Kind: srd521.MartialAttack, EntryID: f.weapon.String()}); p.Available || !strings.Contains(p.Reason, "Fighter fixture") {
+	// The Barbarian's Longsword reaches 5 feet; the foe is 15 feet away.
+	if p := f.previewIntent(game.ActionIntent{Kind: srd521.MartialAttack, EntryID: f.weapon.String()}); p.Available || len(p.Targets) != 1 || !strings.Contains(p.Targets[0].UnavailableReason, "Out of reach") {
 		t.Fatalf("attack: %+v", p)
 	}
 	before := campaignSnapshot(t, f.campaign)
