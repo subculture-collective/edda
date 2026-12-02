@@ -122,6 +122,7 @@ var subclasses = []Subclass{
 	{"circle-of-the-land", "druid", "Circle of the Land", []SubclassFeature{{"circle-of-the-land-spells", "Circle of the Land Spells", 3}, {"lands-aid", "Land's Aid", 3}, {"natural-recovery", "Natural Recovery", 6}, {"natures-ward", "Nature's Ward", 10}, {"natures-sanctuary", "Nature's Sanctuary", 14}}, ""},
 	{DraconicSorcery, "sorcerer", "Draconic Sorcery", []SubclassFeature{{"draconic-resilience", "Draconic Resilience", 3}, {"draconic-spells", "Draconic Spells", 3}, {"elemental-affinity", "Elemental Affinity", 6}, {"dragon-wings", "Dragon Wings", 14}, {"dragon-companion", "Dragon Companion", 18}}, "/identity"},
 	{Evoker, "wizard", "Evoker", []SubclassFeature{{"evocation-savant", "Evocation Savant", 3}, {"potent-cantrip", "Potent Cantrip", 3}, {"sculpt-spells", "Sculpt Spells", 6}, {"empowered-evocation", "Empowered Evocation", 10}, {"overchannel", "Overchannel", 14}}, "/identity"},
+	{Hunter, "ranger", "Hunter", []SubclassFeature{{"hunters-lore", "Hunter’s Lore", 3}, {"hunters-prey", "Hunter’s Prey", 3}, {"defensive-tactics", "Defensive Tactics", 7}, {"superior-hunters-prey", "Superior Hunter’s Prey", 11}, {"superior-hunters-defense", "Superior Hunter’s Defense", 15}}, "/identity"},
 	{"warrior-of-the-open-hand", "monk", "Warrior of the Open Hand", []SubclassFeature{{"open-hand-technique", "Open Hand Technique", 3}, {"wholeness-of-body", "Wholeness of Body", 6}, {"fleet-step", "Fleet Step", 11}, {"quivering-palm", "Quivering Palm", 17}}, "/identity"},
 }
 

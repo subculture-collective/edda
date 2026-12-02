@@ -26,7 +26,7 @@ func newResourceTable(t *testing.T, class string, level, charisma int) *featureT
 	f := &featureTable{spatialFixture: newSpatialFixture(t), faces: &fallFaces{}}
 	die, fixed := 8, 5
 	switch class {
-	case "fighter":
+	case "fighter", "ranger":
 		die, fixed = 10, 6
 	case "wizard", "sorcerer":
 		die, fixed = 6, 4

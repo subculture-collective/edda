@@ -54,7 +54,8 @@ type ClassLevel struct {
 }
 
 // MulticlassEntry is the class the fixture may enter. A Bard entry names its
-// one skill and one Musical Instrument (PDF p. 31).
+// one skill and one Musical Instrument (PDF p. 31); a Ranger entry names one
+// class skill (PDF p. 57).
 type MulticlassEntry struct {
 	Class      string `json:"class"`
 	Skill      string `json:"skill,omitempty"`
@@ -78,6 +79,7 @@ var multiclassClasses = map[string]multiclassClass{
 	"druid":     {8, 5, []string{"intelligence", "wisdom"}},
 	"monk":      {8, 5, []string{"strength", "dexterity"}},
 	"sorcerer":  {6, 4, []string{"constitution", "charisma"}},
+	"ranger":    {10, 6, []string{"strength", "dexterity"}},
 }
 
 var multiclassLabels = map[string]string{"paladin": "Paladin", "ranger": "Ranger", "warlock": "Warlock", "rogue": "Rogue"}
@@ -272,8 +274,13 @@ func validateMulticlass(b *Build, level int) ([]ClassLevel, error) {
 		if _, ok := skillAbilities[enter.Skill]; !ok || slices.Contains(b.Skills, enter.Skill) || !slices.Contains(bardInstruments, enter.Instrument) {
 			return nil, fmt.Errorf("a Bard entry names one new skill and one Musical Instrument")
 		}
+	} else if enter.Class == "ranger" {
+		// A Ranger entry names one new class skill (PDF p. 57) and no instrument.
+		if !slices.Contains(classTraitTable["ranger"].skills, enter.Skill) || slices.Contains(b.Skills, enter.Skill) || enter.Instrument != "" {
+			return nil, fmt.Errorf("a Ranger entry names one new Ranger class skill")
+		}
 	} else if enter.Skill != "" || enter.Instrument != "" {
-		return nil, fmt.Errorf("only a Bard entry gains a skill or instrument")
+		return nil, fmt.Errorf("only a Bard or Ranger entry gains a skill, and only a Bard an instrument")
 	}
 	if a := b.Advancement; a != nil && (a.Entered != enter.Class || a.Level != level) {
 		return nil, fmt.Errorf("invalid saved advancement")
@@ -344,7 +351,7 @@ func projectMulticlassFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP,
 	sheet.Scope = fmt.Sprintf("%s%d%s", multiclassScopeHead, level, multiclassScopeTail)
 	sheet.Proficiency = derived(term(fmt.Sprintf("Character level %d proficiency (all classes)", level), ProficiencyBonus(level), "character/proficiency"))
 	projected := *b
-	if b.Advancement != nil && b.Multiclass.Enter.Class == "bard" {
+	if b.Advancement != nil && (b.Multiclass.Enter.Class == "bard" || b.Multiclass.Enter.Class == "ranger") {
 		projected.Skills = append(slices.Clone(b.Skills), b.Multiclass.Enter.Skill)
 	}
 	if err := projectAbilities(sheet, &projected, multiclassLabel(b.Class)+" (first class)", b.Class+"/core-traits", first.saves...); err != nil {
@@ -508,6 +515,9 @@ func laterGrants(class string, enter MulticlassEntry) string {
 	grants, err := MulticlassProficiencies(class)
 	if err != nil || len(grants) == 0 {
 		return "none"
+	}
+	if class == "ranger" && enter.Class == "ranger" {
+		grants = slices.Replace(slices.Clone(grants), slices.Index(grants, "class-skill"), slices.Index(grants, "class-skill")+1, enter.Skill+" skill")
 	}
 	return strings.Join(grants, ", ")
 }

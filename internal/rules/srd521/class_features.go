@@ -115,7 +115,7 @@ var featureFixtureLevels = map[string]map[int]featureFixtureLevel{
 	},
 }
 
-var featureClassLabels = map[string]string{"barbarian": "Barbarian", "monk": "Monk", "fighter": "Fighter", "bard": "Bard", "cleric": "Cleric", "druid": "Druid", "wizard": "Wizard", "sorcerer": "Sorcerer"}
+var featureClassLabels = map[string]string{"barbarian": "Barbarian", "monk": "Monk", "fighter": "Fighter", "bard": "Bard", "cleric": "Cleric", "druid": "Druid", "wizard": "Wizard", "sorcerer": "Sorcerer", "ranger": "Ranger"}
 
 // The Fighter, Bard, Cleric, Druid, Wizard and Sorcerer fixtures exist at every
 // level from 1 to 20. Proficiency Bonus and Experience Points follow the shared level table.
@@ -130,6 +130,7 @@ func init() {
 		"druid":    {8, 5, []string{"intelligence", "wisdom"}},
 		"wizard":   {6, 4, []string{"intelligence", "wisdom"}},
 		"sorcerer": {6, 4, []string{"constitution", "charisma"}},
+		"ranger":   {10, 6, []string{"strength", "dexterity"}},
 	} {
 		featureFixtureLevels[class] = map[int]featureFixtureLevel{}
 		for level := 1; level <= 20; level++ {
@@ -172,6 +173,12 @@ func classCapabilities(class string, level int) []fixtureFeature {
 		add(SorceryPointsLevelMin, FeatureMetamagic, "Metamagic (options chosen; spending points is not playable)", metamagicSource)
 		add(SorcerousRestorationLevelMin, FeatureSorcerousRestoration, "Sorcerous Restoration (Short Rest: regain Sorcery Points)", sorcerousRestorationSource)
 		add(SorceryIncarnateLevelMin, FeatureSorceryIncarnate, "Sorcery Incarnate (2 Sorcery Points activate Innate Sorcery with no use left)", sorceryIncarnateSource)
+	case "ranger":
+		add(1, FeatureRangerSpellcasting, "Spellcasting (slots only; casting is not playable)", rangerSpellcastingSource)
+		add(deftExplorerLevelMin, FeatureDeftExplorer, "Deft Explorer (Expertise in one proficient skill; languages are not played)", deftExplorerSource)
+		add(extraAttackLevelMin, FeatureExtraAttack, "Extra Attack (two attacks with the Attack action on your turn)", rangerExtraAttackSource)
+		add(rovingLevelMin, FeatureRoving, "Roving (+10 feet Speed; Climb and Swim Speeds equal Speed)", rovingSource)
+		add(expertiseLevelMin, FeatureRangerExpertise, "Expertise (Expertise in two more proficient skills)", rangerExpertiseSource)
 	case "druid":
 		add(2, FeatureWildShape, "Wild Shape (capacity and recovery only)", wildShapeSource)
 		add(20, FeatureArchdruid, "Archdruid (Evergreen Wild Shape)", archdruidSource)
@@ -198,7 +205,7 @@ func (f *FeatureFixture) clone() FeatureFixture {
 
 // capacityOnlyFeatures are capability rows whose capacity and recovery are
 // playable but whose activation is not yet.
-var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureFontOfMagic: true}
+var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureFontOfMagic: true, FeatureRangerSpellcasting: true, FeatureDeftExplorer: true, FeatureRangerExpertise: true, FeatureRoving: true}
 
 // advancesAsFeatureFixture reports a class whose feature fixture may carry one
 // saved advancement (advancement.go).
@@ -222,7 +229,7 @@ func HasFeature(sheet *CharacterSheet, id string) bool {
 func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	f := b.Features
 	table, supported := featureFixtureLevels[b.Class][level]
-	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || (f.Subclass != "" && !((b.Class == "barbarian" && f.Subclass == Berserker) || (b.Class == "bard" && f.Subclass == CollegeOfLore) || (b.Class == "sorcerer" && f.Subclass == DraconicSorcery) || (b.Class == "wizard" && f.Subclass == Evoker)) || (f.Subclass != "" && level < subclassLevel)) || f.ArmorClass < 10 || f.ArmorClass > 30 || b.Casting != nil || b.Wizard != nil || (b.Advancement != nil && !advancesAsFeatureFixture(b.Class)) || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || (b.Class != "wizard" && len(b.Expertise) != 0) {
+	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || (f.Subclass != "" && !((b.Class == "barbarian" && f.Subclass == Berserker) || (b.Class == "bard" && f.Subclass == CollegeOfLore) || (b.Class == "sorcerer" && f.Subclass == DraconicSorcery) || (b.Class == "wizard" && f.Subclass == Evoker) || (b.Class == "ranger" && f.Subclass == Hunter)) || (f.Subclass != "" && level < subclassLevel)) || f.ArmorClass < 10 || f.ArmorClass > 30 || b.Casting != nil || b.Wizard != nil || (b.Advancement != nil && !advancesAsFeatureFixture(b.Class)) || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || (b.Class != "wizard" && b.Class != "ranger" && len(b.Expertise) != 0) {
 		return nil, fmt.Errorf("supported class feature projection: the entitled isolated class feature fixture only")
 	}
 	if (b.Class == "wizard") != (f.Spellbook != nil) || (b.Class != "sorcerer" && !sorcererFieldsEmpty(f)) {
@@ -230,6 +237,11 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	}
 	if b.Class == "sorcerer" {
 		if err := validateSorcererFeatures(level, f); err != nil {
+			return nil, err
+		}
+	}
+	if b.Class == "ranger" {
+		if err := validateRangerExpertise(level, b); err != nil {
 			return nil, err
 		}
 	}
@@ -264,6 +276,10 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	if b.Class == "sorcerer" && hasDraconicFeature(level, f.Subclass, "draconic-resilience") {
 		sheet.Defenses["armor-class"] = draconicResilienceAC(sheet)
 	}
+	if b.Class == "ranger" && level >= rovingLevelMin {
+		sheet.Speed = rangerSpeed(level, hp)
+		sheet.ClimbSpeed, sheet.SwimSpeed = sheet.Speed.Value, sheet.Speed.Value
+	}
 	sheet.Resources = []Resource{{"hit-dice", fmt.Sprintf("Hit Dice (d%d)", table.hitDie), b.HitDice, level, prefix + "character/hit-dice"}}
 	sheet.RageDamage = rageDamage[b.Class][level]
 	if rages > 0 {
@@ -287,7 +303,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	if f.Subclass == CollegeOfLore {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureCuttingWords, "Cutting Words (Reaction; College of Lore)", cuttingWordsSource, true})
 	}
-	if subclass, ok := classSubclass(b.Class); ok && f.Subclass == subclass.ID && (b.Class == "sorcerer" || b.Class == "wizard") {
+	if subclass, ok := classSubclass(b.Class); ok && f.Subclass == subclass.ID && (b.Class == "sorcerer" || b.Class == "wizard" || b.Class == "ranger") {
 		// The subclass and its features at the class's own level. The
 		// Draconic features come from running the catalogue's predicates.
 		sheet.Capabilities = append(sheet.Capabilities, Capability{subclass.ID, subclass.Name, subclass.SourceID(), false})
@@ -296,6 +312,12 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 			var err error
 			if granted, err = DraconicGrants(ClassStanding{Class: b.Class, Level: level}, f.Subclass); err != nil {
 				return nil, err
+			}
+		}
+		if b.Class == "ranger" {
+			// The chosen Hunter's identity runs the catalogue's class-level predicate.
+			if met, err := HunterIdentity(ClassStanding{Class: b.Class, Level: level}, f.Subclass); err != nil || !met {
+				return nil, fmt.Errorf("a Hunter needs Ranger level %d", subclassLevel)
 			}
 		}
 		for _, feature := range granted {
