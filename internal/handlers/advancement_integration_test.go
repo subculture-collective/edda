@@ -252,3 +252,67 @@ func TestIntegrationClassFixtureAdvancement(t *testing.T) {
 		})
 	}
 }
+
+// An isolated multiclass fixture enters its named class through the same
+// transaction: preview is inert and names an ineligible entry's reason, and
+// confirmation saves the later class's level 1 once.
+func TestIntegrationMulticlassEntry(t *testing.T) {
+	for _, tc := range []struct {
+		first, enter, choice string
+		level, hp            int
+		faces                []int
+		gain                 int
+		grant                string
+	}{
+		{"fighter", "monk", "fixed", 4, 36, nil, 7, "none"},
+		{"barbarian", "fighter", "roll", 4, 41, []int{10}, 12, "martial-weapons"},
+		{"cleric", "druid", "fixed", 3, 24, nil, 7, "light-armor, shields"},
+		{"fighter", "bard", "roll", 2, 20, []int{3}, 5, "perception skill, lute"},
+		{"fighter", "sorcerer", "fixed", 4, 36, nil, 6, "none"},
+	} {
+		t.Run(tc.first+"-"+tc.enter, func(t *testing.T) {
+			f := newResourceTable(t, "fighter", 1, 13)
+			enter := map[string]any{"class": tc.enter}
+			if tc.enter == "bard" {
+				enter["skill"], enter["instrument"] = "perception", "lute"
+			}
+			stats, err := json.Marshal(map[string]any{"srd521": map[string]any{
+				"class": tc.first, "fighting_style": "", "skills": []string{"athletics", "insight"}, "armor": "none", "shield": false, "second_wind": 0, "hit_dice": tc.level,
+				"abilities":  map[string]int{"strength": 16, "dexterity": 14, "constitution": 14, "intelligence": 10, "wisdom": 13, "charisma": 12},
+				"multiclass": map[string]any{"profile": srd521.MulticlassProfile, "isolated_entitlement": true, "classes": []map[string]any{{"class": tc.first, "level": tc.level}}, "enter": enter},
+			}, "custom": map[string]int{"keep": 7}})
+			f.must(err)
+			f.exec(`UPDATE player_characters SET stats=$2::jsonb,hp=1,max_hp=$3,level=$4,experience=$5 WHERE id=$1`, f.actor, string(stats), tc.hp, tc.level, classLevelXP[tc.level+1])
+			intent := game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: tc.choice}
+			if tc.enter == "bard" || tc.enter == "sorcerer" {
+				// Charisma 12 misses the entered class's prerequisite.
+				before := campaignSnapshot(t, f.campaign)
+				if p := f.previewIntent(intent); p.Available || !strings.Contains(p.Reason, "Charisma 13") || campaignSnapshot(t, f.campaign) != before {
+					t.Fatalf("ineligible preview=%+v", p)
+				}
+				f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,abilities,charisma}','13') WHERE id=$1`, f.actor)
+			}
+			before := campaignSnapshot(t, f.campaign)
+			p := f.previewIntent(intent)
+			if !p.Available || len(p.Options) != 2 || campaignSnapshot(t, f.campaign) != before || !strings.Contains(p.Options[0], "isolated multiclass fixture") || !strings.Contains(p.Options[0], tc.grant) {
+				t.Fatalf("preview=%+v", p)
+			}
+			request := f.request(p, uuid.Nil)
+			f.rollsBack(request, tc.faces, actionStages...)
+			request, result := f.races(request, tc.faces...)
+			f.replays(request, result)
+			receipt := receiptAs[srd521.AdvancementReceipt](t, result)
+			label := fmt.Sprintf("%s%s level 1 (character level %d)", strings.ToUpper(tc.enter[:1]), tc.enter[1:], tc.level+1)
+			if receipt.Entered != tc.enter || receipt.HPGain != tc.gain || receipt.LevelAfter != tc.level+1 || !strings.Contains(result.Narrative, label+" saved") {
+				t.Fatalf("receipt=%+v narrative=%q", receipt, result.Narrative)
+			}
+			sheet := f.sheet()
+			if f.hp() != 1 || sheet.MaxHP.Value != tc.hp+tc.gain || sheet.Proficiency.Value != srd521.ProficiencyBonus(tc.level+1) || !srd521.IsMulticlassFixture(sheet) || f.number(`SELECT level FROM player_characters WHERE id=$1`, f.actor) != tc.level+1 || f.number(`SELECT (stats->'custom'->>'keep')::int FROM player_characters WHERE id=$1`, f.actor) != 7 {
+				t.Fatalf("sheet=%+v", sheet)
+			}
+			if p := f.previewIntent(intent); p.Available {
+				t.Fatal("entered twice")
+			}
+		})
+	}
+}

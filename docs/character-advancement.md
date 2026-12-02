@@ -86,3 +86,48 @@ Rules tests cover each class, both choices, the Constitution change, missing XP
 and choices, level 20, forged levels and invalid saved choices. Isolated
 PostgreSQL tests cover each class with rollback at every write, two racing
 confirmations, replay and refusal to advance again.
+
+## Multiclass entry (#431, #509, #555, #636, #822, #1219)
+
+An isolated multiclass fixture (`srd521.multiclass`, profile
+`multiclass-isolated-v1`) lists its class levels, first class first, and names
+one new class it may enter. Entering it is the same `advance-level`
+transaction: the later class's level 1, at the next character level's XP. The
+supported classes are the Fighter, Barbarian, Bard, Cleric, Druid, Monk and
+Sorcerer; the Wizard, Paladin, Ranger, Rogue and Warlock fail closed.
+
+- **Prerequisites** (PDF p. 24): a score of 13 in the primary ability of every
+  current class and of the new one: Strength for the Barbarian, Charisma for the
+  Bard and Sorcerer, Wisdom for the Cleric and Druid, Strength or Dexterity for
+  the Fighter, Dexterity and Wisdom for the Monk. The values come from the #320
+  catalogue. The preview names the failed prerequisite. A single-class
+  character has no prerequisite.
+- **Level and Hit Points**: XP, Proficiency Bonus and the next threshold follow
+  the total character level; features follow each class's own level. The new
+  class adds its own Hit Die and either its fixed value or a roll, plus
+  Constitution (d12 or 7 Barbarian, d10 or 6 Fighter, d8 or 5 Bard, Cleric,
+  Druid and Monk, d6 or 4 Sorcerer). Hit Dice are listed by die.
+- **Reduced traits** (PDF p. 25): no saving throws, skills, Simple weapons, tools
+  or starting equipment from the later class. It gains only its multiclass
+  proficiencies: Barbarian Martial weapons and Shields; Bard Light armor, one
+  skill and one Musical Instrument, both named by the fixture; Cleric Light and
+  Medium armor and Shields; Druid Light armor and Shields; Fighter Light and
+  Medium armor, Shields and Martial weapons; Monk and Sorcerer none.
+- **Nonstacking features**: Extra Attack and Unarmored Defense are listed once.
+  A Barbarian and Monk fixture must choose one Unarmored Defense formula, which
+  the derived Armor Class uses.
+- **Spell slots** (PDF pp. 25-26): Spellcasting from one class uses that class's
+  own table. From two or more, the Bard, Cleric, Druid, Sorcerer and Wizard
+  levels and half the Paladin and Ranger levels (rounded up) give the caster
+  level on the Multiclass Spellcaster table. Warlock levels add nothing. Each
+  class prepares from its own table at its own level, never from the combined
+  slots; Edda has the Sorcerer, Ranger and Wizard Prepared Spells columns.
+
+The fixture lists features, proficiencies, slots and preparation only. None is
+playable, slots cannot be spent, Hit Dice cannot be spent on a Short Rest, and
+the fixture must be unarmored. Nothing grants production class admission. The
+web shows the entry receipt, but neither the web action menu nor the terminal
+offers the entry; it is reached through the shared engine. Rules tests cover
+each entry, both HP choices, ineligible scores, forged levels and unsupported
+classes. Isolated PostgreSQL tests cover rollback at every write, racing
+confirmations, replay and refusal to enter twice.

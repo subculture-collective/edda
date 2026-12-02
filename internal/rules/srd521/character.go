@@ -27,6 +27,8 @@ type Build struct {
 	Features *FeatureFixture `json:"features,omitempty"`
 	// Monk is the isolated Monk's entitlement.
 	Monk *MonkFixture `json:"monk,omitempty"`
+	// Multiclass is the isolated multiclass fixture's entitlement.
+	Multiclass *MulticlassFixture `json:"multiclass,omitempty"`
 	// CreationChoices is the isolated starting equipment or subclass
 	// entitlement.
 	CreationChoices *CreationChoiceFixture `json:"creation_choices,omitempty"`
@@ -297,6 +299,14 @@ func projectBuild(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, erro
 		return nil, fmt.Errorf("invalid SRD build data")
 	}
 	b := envelope.Build
+	// A multiclass entitlement is projected only as the isolated fixture.
+	if b != nil && b.Multiclass != nil {
+		sheet, err := newSheet(b)
+		if err != nil {
+			return nil, err
+		}
+		return projectMulticlassFixture(sheet, b, level, hp, maxHP, xp)
+	}
 	// A creation choice build is projected only as its isolated fixture.
 	if b != nil && b.CreationChoices != nil {
 		sheet, err := newSheet(b)
