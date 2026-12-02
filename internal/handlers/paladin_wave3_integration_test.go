@@ -147,7 +147,9 @@ func TestIntegrationProtectionFromPoison(t *testing.T) {
 	e.setClock(1000)
 	e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_conditions}',$2::jsonb) WHERE id=$1`, e.bram, `{"instances":[{"id":"p1","condition":"poisoned","source":"srd-5.2.1:content/spells/ray-of-sickness"},{"id":"p2","condition":"poisoned","source":"srd-5.2.1:content/spells/stinking-cloud"},{"id":"b1","condition":"blinded","source":"srd-5.2.1:content/spells/color-spray"}]}`)
 	warded := func(id uuid.UUID) bool {
-		return slices.ContainsFunc(e.sheetOf(id).Resistances, func(s srd521.ResistanceSource) bool { return s.Name == "Protection from Poison" && s.DamageType == "poison" })
+		return slices.ContainsFunc(e.sheetOf(id).Resistances, func(s srd521.ResistanceSource) bool {
+			return s.Name == "Protection from Poison" && s.DamageType == "poison"
+		})
 	}
 	before := campaignSnapshot(t, e.campaign)
 	if p := e.prepare(e.spell("protection-from-poison", 2)); !p.Available || e.dice.calls != 0 || campaignSnapshot(t, e.campaign) != before {
@@ -341,5 +343,38 @@ func TestIntegrationPrayerLockEndsWithTheCharactersLongRest(t *testing.T) {
 	f.restOnce(game.ActionIntent{Kind: srd521.LongRest})
 	if f.text(`SELECT (stats ? 'srd521_prayer_lock')::text FROM player_characters WHERE id=$1`, f.actor) != "false" {
 		t.Fatal("a Long Rest kept the lockout")
+	}
+}
+
+// holyWater gives the caster a flask of Holy Water of gp worth.
+func (e *circleEnv) holyWater(gp int) uuid.UUID {
+	e.t.Helper()
+	var id uuid.UUID
+	e.must(testPool.QueryRow(context.Background(), `INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,quantity,properties) VALUES($1,$2,'Holy Water','misc','common',1,$3::jsonb) RETURNING id`, e.campaign, e.mira, `{"srd521_id":"holy-water","value_gp":`+strconv.Itoa(gp)+`}`).Scan(&id))
+	return id
+}
+
+// #913, #942: both wards are concentration spells. Protection from Evil and
+// Good consumes priced Holy Water and names a recipient.
+func TestIntegrationEvilWards(t *testing.T) {
+	e := newCircleEnv(t, "Evil wards")
+	e.unavailable("protection-from-evil-and-good", 1, "Holy Water")
+	e.holyWater(24)
+	e.unavailable("protection-from-evil-and-good", 1, "Holy Water")
+	flask := e.holyWater(25)
+	p := e.prepare(e.spell("protection-from-evil-and-good", 1))
+	if !p.Available || len(p.Targets) != 2 || !containsCost(p.Costs, "holy-water", 1) {
+		t.Fatalf("preview: %+v", p)
+	}
+	cast := e.cast("protection-from-evil-and-good", 1, e.bram)
+	if cast.After == nil || cast.After.Spell != "protection-from-evil-and-good" || len(cast.After.RecipientIDs) != 1 || cast.After.RecipientIDs[0] != e.bram.String() || cast.After.ExpiresAt-cast.After.StartedAt != 600 || e.scalar(`SELECT quantity::text FROM items WHERE id=$1`, flask) != "0" {
+		t.Fatalf("Protection: %+v", cast)
+	}
+	// Dispel Evil and Good is the caster's own, for a minute, with no priced
+	// component; it replaces the earlier concentration.
+	e.unavailable("dispel-evil-and-good", 4, "level 5")
+	dispel := e.cast("dispel-evil-and-good", 5, e.mira)
+	if dispel.After == nil || dispel.After.Spell != "dispel-evil-and-good" || dispel.After.ExpiresAt-dispel.After.StartedAt != 60 || len(dispel.After.RecipientIDs) != 0 || dispel.Before == nil {
+		t.Fatalf("Dispel: %+v", dispel)
 	}
 }

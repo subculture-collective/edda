@@ -375,6 +375,13 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	if blurred {
 		target.Disadvantage = append(target.Disadvantage, srd521.BlurDisadvantage)
 	}
+	// Protection from Evil and Good and Dispel Evil and Good do too, against the
+	// creature types they name.
+	if warded, err := evilWardedAgainst(ctx, tx, campaignID, encounter, player); err != nil {
+		return nil, 0, err
+	} else if warded {
+		target.Disadvantage = append(target.Disadvantage, srd521.EvilWardDisadvantage)
+	}
 	var attack *srd521.AttackReceipt
 	switch {
 	case encounter.Bandit != nil:
@@ -402,6 +409,8 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 			attack.SourceIDs = append(attack.SourceIDs, combat.DodgeSource)
 		case srd521.BlurDisadvantage:
 			attack.SourceIDs = append(attack.SourceIDs, srd521.BlurSource)
+		case srd521.EvilWardDisadvantage:
+			attack.SourceIDs = append(attack.SourceIDs, srd521.SourceID(srd521.ProtectionFromEvilAndGoodSpell), srd521.SourceID(srd521.DispelEvilAndGoodSpell))
 		}
 	}
 	if attack.Condition == "prone-applied" {

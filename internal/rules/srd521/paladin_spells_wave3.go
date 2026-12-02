@@ -327,3 +327,54 @@ func PrayerOfHealingRoll(slot, modifier int, dice Dice) ([]int, int, error) {
 func init() {
 	paladinWave3Spells = append(paladinWave3Spells, CohortSpell{ID: PrayerOfHealingSpell, Label: "Prayer of Healing", Level: 2, Casting: CastingTenMinutes, RangeFeet: 30, MaxTargets: PrayerOfHealingMax})
 }
+
+// Protection from Evil and Good and Dispel Evil and Good (SRD 5.2.1 PDF pp.
+// 124 and 157; adapted). Protection from Evil and Good is a Magic action, V S M
+// (a flask of Holy Water worth 25+ GP, consumed), touch, Concentration up to 10
+// minutes, on a willing creature. Aberrations, Celestials, Elementals, Fey,
+// Fiends and Undead have Disadvantage on attack rolls against it, and can't
+// possess it or give it the Charmed or Frightened condition. Dispel Evil and
+// Good is a level 5 Magic action on the caster, V S M (powdered silver and
+// iron, which it does not price), Concentration up to 1 minute: Celestials,
+// Elementals, Fey, Fiends and Undead have Disadvantage on attack rolls against
+// the caster. Its Break Enchantment and Dismissal functions are not modelled.
+const (
+	ProtectionFromEvilAndGoodSpell = "protection-from-evil-and-good"
+	DispelEvilAndGoodSpell         = "dispel-evil-and-good"
+	HolyWaterID                    = "holy-water"
+	HolyWaterMinGP                 = 25
+
+	// EvilWardDisadvantage labels the Disadvantage either ward gives an attack.
+	EvilWardDisadvantage = "attacker is warded against by Protection from Evil and Good or Dispel Evil and Good"
+)
+
+// EvilWardTypes are the creature types a ward turns away.
+func EvilWardTypes(spell string) []string {
+	switch spell {
+	case ProtectionFromEvilAndGoodSpell:
+		return []string{"aberration", "celestial", "elemental", "fey", "fiend", "undead"}
+	case DispelEvilAndGoodSpell:
+		return []string{"celestial", "elemental", "fey", "fiend", "undead"}
+	}
+	return nil
+}
+
+// EvilWardApplies reports a live ward of spell that gives an attacker of the
+// stated creature type Disadvantage. An unknown type ("") gets none: an
+// attacker is never warded by guesswork.
+func EvilWardApplies(spell, attackerType string) bool {
+	return attackerType != "" && slices.Contains(EvilWardTypes(spell), attackerType)
+}
+
+// ProtectionBlocksCondition reports a condition a creature of a warded type
+// can't give a creature under Protection from Evil and Good: Charmed and
+// Frightened (possession has no Edda condition).
+func ProtectionBlocksCondition(attackerType, condition string) bool {
+	return EvilWardApplies(ProtectionFromEvilAndGoodSpell, attackerType) && (condition == ConditionCharmed || condition == ConditionFrightened)
+}
+
+func init() {
+	paladinWave3Spells = append(paladinWave3Spells,
+		CohortSpell{ID: ProtectionFromEvilAndGoodSpell, Label: "Protection from Evil and Good", Level: 1, Casting: CastingAction, Concentration: 600, RangeFeet: 5, Somatic: true, MaterialText: "a flask of Holy Water worth 25+ GP, consumed", Costly: true},
+		CohortSpell{ID: DispelEvilAndGoodSpell, Label: "Dispel Evil and Good", Level: 5, Casting: CastingAction, Concentration: 60, Somatic: true, MaterialText: "powdered silver and iron"})
+}

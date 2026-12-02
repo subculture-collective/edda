@@ -79,8 +79,8 @@ type EffectReceipt struct {
 	// RaiseDead is the change a completed Long Rest made to a revived
 	// character's penalty.
 	RaiseDead *RaiseDeadChange `json:"raise_dead_penalty,omitempty"`
-	Check      *CheckReceipt      `json:"check,omitempty"`
-	SourceIDs  []string           `json:"source_ids"`
+	Check     *CheckReceipt    `json:"check,omitempty"`
+	SourceIDs []string         `json:"source_ids"`
 }
 
 func IsLifecycle(kind string) bool {

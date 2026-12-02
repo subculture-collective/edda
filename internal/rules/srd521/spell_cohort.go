@@ -444,6 +444,8 @@ func validCohortConcentration(c *Concentration) bool {
 		return c.Choice == "" && len(c.RecipientIDs) >= 1 && len(c.RecipientIDs) <= PassWithoutTraceMaxTargets
 	case InvisibilitySpell, GreaterInvisibilitySpell, FlySpell:
 		return c.Choice == "" && len(c.RecipientIDs) >= 1 && len(c.RecipientIDs) <= BuffTargets(c.Spell, 9)
+	case ProtectionFromEvilAndGoodSpell:
+		return c.Choice == "" && len(c.RecipientIDs) == 1
 	}
 	return c.Choice == "" && len(c.RecipientIDs) == 0
 }
