@@ -16,7 +16,9 @@ type HideReceipt struct {
 	Check        srd521.CheckReceipt `json:"check"`
 	Hidden       bool                `json:"hidden"`
 	DiscoveryDC  int                 `json:"discovery_dc,omitempty"`
-	SourceIDs    []string            `json:"source_ids"`
+	// RollChoice is the feature the player chose on the failed check.
+	RollChoice *srd521.RollChoiceReceipt `json:"roll_choice,omitempty"`
+	SourceIDs  []string                  `json:"source_ids"`
 }
 
 // resolveHide rolls the active player's DC 15 Dexterity (Stealth) check. On

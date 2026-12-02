@@ -112,10 +112,19 @@ func TestIntegrationHide(t *testing.T) {
 	if f.playerActor().Hidden != nil {
 		t.Fatal("a rolled-back Hide took effect")
 	}
-	// 12 + 2 = 14 fails and changes nothing; the Action is still spent.
+	// 12 + 2 = 14 fails and changes nothing; the Action is still spent. The
+	// Fighter's Tactical Mind may act on the failure, so it waits until the
+	// Fighter accepts it.
 	failed := f.roll(f.request(p, uuid.Nil), 12)
 	if r := receiptAs[engine.HideReceipt](t, failed); r.Hidden || r.DiscoveryDC != 0 || r.Check.Total != 14 {
 		t.Fatalf("failed Hide: %+v", r)
+	}
+	if w := f.encounter().Active().Roll; w == nil || !slices.Equal(w.Options, []string{srd521.RollTactical, srd521.RollAccept}) {
+		t.Fatalf("Tactical Mind window: %+v", w)
+	}
+	accepted := receiptAs[engine.HideReceipt](t, f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterRollChoice, EntryID: srd521.RollAccept}), uuid.Nil)))
+	if accepted.Hidden || accepted.Check.Total != 14 || accepted.RollChoice == nil || accepted.RollChoice.Spent {
+		t.Fatalf("accepted Hide: %+v", accepted)
 	}
 	if player := f.playerActor(); player.Hidden != nil || player.Conditions.Has(srd521.ConditionInvisible) {
 		t.Fatalf("a failed Hide changed the player: %+v", player)

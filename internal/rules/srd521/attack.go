@@ -128,6 +128,9 @@ type AttackReceipt struct {
 	CuttingWords *CuttingWordsReceipt `json:"cutting_words,omitempty"`
 	// Shield records the target's Shield Reaction against this hit.
 	Shield *ShieldReceipt `json:"shield,omitempty"`
+	// RollChoice is the feature the attacker chose on its missed roll
+	// (roll_window.go).
+	RollChoice *RollChoiceReceipt `json:"roll_choice,omitempty"`
 	// Fate records the target's Improve Fate penalty to this roll.
 	Fate *FateReceipt `json:"improve_fate,omitempty"`
 	// MirrorImage records the d6s a target's Mirror Image duplicates rolled

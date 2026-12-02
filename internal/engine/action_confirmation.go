@@ -588,6 +588,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, err
 			}
 			receipt, label, narrative = hide, "Hide", hide.narrative()
+			if !hide.Hidden {
+				opened, err := openCheckWindow(pc, sheet, encounter, combat.RollHide, "", hide.Check, prepared.Clock)
+				if err != nil {
+					return nil, err
+				}
+				if opened {
+					narrative = fmt.Sprintf("Hide: Dexterity (Stealth) %d against DC %d fails. Choose a feature that acts on the failed check, or accept it.", hide.Check.Total, srd521.HideDC)
+				}
+			}
 			if request.Intent.EntryID == combat.CunningActionEntry {
 				narrative = "Cunning Action: Hide with a Bonus Action. " + narrative
 			}
@@ -602,7 +611,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			}
 			receipt, label = escape, "Escape grapple"
 			narrative = "Escape attempt: you are still Grappled."
+			waiting := false
+			if !escape.Escaped && request.Intent.Skill != srd521.FreeEscapeSkill {
+				if waiting, err = openCheckWindow(pc, sheet, encounter, combat.RollEscape, escape.Grapple, escape.Check, prepared.Clock); err != nil {
+					return nil, err
+				}
+			}
 			switch {
+			case waiting:
+				narrative = fmt.Sprintf("Escape attempt: your check (total %d) fails. Choose a feature that acts on the failed check, or accept it; you stay held until then.", escape.Check.Total)
 			case request.Intent.Skill == srd521.FreeEscapeSkill:
 				narrative = "Freedom of Movement: you spend 5 feet of movement and escape the nonmagical restraint automatically."
 			case strings.HasPrefix(escape.Grapple, "web:"):
@@ -985,6 +1002,14 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = attack, "srd_attack", srd521.WeaponBaseLabel(attack.Weapon)
 		narrative = text + " Savage Attacker is spent for this turn."
+	} else if request.Intent.Kind == combat.EncounterRollChoice {
+		// The player's choice on its own failed roll: the feature applies,
+		// then the roll's outcome.
+		rolled, rolledTool, rolledLabel, text, err := resolveRollChoice(ctx, tx, campaignID, pc, prepared, sheet, encounter, request, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label, narrative = rolled, rolledTool, rolledLabel, text
 	} else if request.Intent.Kind == combat.EncounterUnarmed {
 		strike, err := confirmUnarmed(ctx, tx, campaignID, pc, prepared, sheet, encounter, request, dice)
 		if err != nil {

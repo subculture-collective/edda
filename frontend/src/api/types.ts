@@ -996,6 +996,12 @@ export interface SavageWindow {
  target_id: string; entry: string; weapon: string;
  attack: { weapon: string; outcome: string; total: number; damage_modifier: number; savage_attacker: { rolls: WeaponDamageRoll[]; chosen: number } };
 }
+/** The player's open choice on its own failed roll: the miss or failure has no effect yet. */
+export interface RollWindow {
+ action: 'weapon-attack' | 'hide' | 'escape'; options: string[]; target_id?: string;
+ attack?: { weapon: string; outcome: string; total: number; die: number };
+ check?: { total: number; outcome: string; skill?: string };
+}
 export interface Encounter {
  emanation?: Emanation;
  delayed?: DelayedDamage[];
@@ -1012,7 +1018,7 @@ export interface Encounter {
  status: 'active' | 'completed';
  round: number;
  turn: number;
- actors: { id: string; name: string; player: boolean; ally?: boolean; hp?: number; max_hp?: number; initiative: number; initiative_die: number; initiative_roll?: InitiativeRoll; prone?: boolean; incapacitated?: boolean; unconscious?: boolean; instances?: { id: string; condition: string }[]; rage?: { id: string; start_round: number; round: number }; reckless?: boolean; savage?: SavageWindow }[];
+ actors: { id: string; name: string; player: boolean; ally?: boolean; hp?: number; max_hp?: number; initiative: number; initiative_die: number; initiative_roll?: InitiativeRoll; prone?: boolean; incapacitated?: boolean; unconscious?: boolean; instances?: { id: string; condition: string }[]; rage?: { id: string; start_round: number; round: number }; reckless?: boolean; savage?: SavageWindow; roll?: RollWindow }[];
  budget: { attacks?: number; surge_action?: boolean; surge_used?: boolean; spell_slot_spent?: boolean; action: boolean; bonus_action: boolean; movement: number; moved?: number };
 }
 
