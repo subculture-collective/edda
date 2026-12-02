@@ -225,6 +225,8 @@ type Encounter struct {
 	Sleep *SleepEffect     `json:"sleep,omitempty"`
 	Hold  *HoldEffect      `json:"hold,omitempty"`
 	Timed []TimedCondition `json:"timed,omitempty"`
+	// Afflictions are the fixed-span, non-Concentration conditions spells gave.
+	Afflictions []Affliction `json:"afflictions,omitempty"`
 
 	// clock and clockRound are set by SetClock and never saved.
 	clock, clockRound int

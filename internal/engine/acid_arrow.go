@@ -89,6 +89,10 @@ func damageCreature(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.
 	encounter.WakeOnDamage(creatureID)
 	// Damage also ends Animal Friendship on the creature that takes it.
 	encounter.EndFriendshipOnDamage(creatureID)
+	// Damage ends a charm on the creature, which then knows who charmed it.
+	if err == nil {
+		err = recordCharmEnded(ctx, tx, campaignID, encounter.EndOnDamage(creatureID))
+	}
 	return hp, damage, resisted, err
 }
 

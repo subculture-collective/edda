@@ -1,0 +1,225 @@
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+func isAfflictionSpell(id string) bool {
+	_, ok := srd521.AfflictionByID(id)
+	return ok
+}
+
+// confirmSpellAttacks resolves a spell attack cast. A Chromatic Orb names its
+// targets in order: after a hit whose damage dice show a repeated number the
+// orb leaps to the next one, with its own attack and damage roll. Any other
+// spell attack has one target.
+func confirmSpellAttacks(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, plan *game.CohortPlan, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
+	if plan.Spell.ID != srd521.ChromaticOrbSpell {
+		_, err := confirmSpellAttack(ctx, tx, campaignID, pc, sheet, plan, targets[0], encounter, request, r, dice)
+		return err
+	}
+	for i, t := range targets {
+		rolled, err := confirmSpellAttack(ctx, tx, campaignID, pc, sheet, plan, t, encounter, request, r, dice)
+		if err != nil {
+			return err
+		}
+		next := i + 1
+		leaps := srd521.ChromaticBounces(rolled)
+		switch {
+		case next < len(targets) && !leaps:
+			r.Results = append(r.Results, srd521.CohortResult{Target: "Chromatic Orb", Outcome: "the orb does not leap: it needs a hit whose damage dice show the same number twice"})
+			return nil
+		case next == len(targets) && leaps && len(targets) < srd521.ChromaticTargets(r.SlotLevel):
+			r.Results = append(r.Results, srd521.CohortResult{Target: "Chromatic Orb", Outcome: "the orb could leap, but you named no further creature"})
+		case next < len(targets):
+			r.Results = append(r.Results, srd521.CohortResult{Target: "Chromatic Orb", Outcome: "two damage dice match: the orb leaps to " + targets[next].Name + " with a new attack roll"})
+		}
+	}
+	return nil
+}
+
+// confirmChainLightning rolls 10d8 Lightning once and each chosen creature's
+// Dexterity save. The first creature and the others a ruled 30 feet from it are
+// validated when the targets are selected.
+func confirmChainLightning(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
+	spell, _ := srd521.CohortSpellByID(srd521.ChainLightningSpell)
+	roll, err := srd521.ChainDamage(spell, r.SlotLevel, dice)
+	if err != nil {
+		return err
+	}
+	r.Dice, r.Total = roll.Dice, roll.Total
+	for _, t := range targets {
+		if t.Kind != "creature" {
+			return ErrActionRefresh
+		}
+		saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, t.ID, "dexterity", "none", dc, encounter)
+		if err != nil {
+			return err
+		}
+		ok, err := saver.Save.Resolve(dice)
+		if err != nil {
+			return err
+		}
+		amount := srd521.ChainSave(roll.Total, ok)
+		h, err := damageAreaTarget(ctx, tx, campaignID, t.ID, saver.Character, []srd521.DamagePart{{Type: roll.Type, Amount: amount}}, "chain-"+request.ActionID.String(), encounter, dice)
+		if err != nil {
+			return err
+		}
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: fmt.Sprintf("%s: takes %d lightning damage", saveWord(ok, "dexterity"), h.Taken) + h.Note, HPBefore: h.HPBefore, HPAfter: h.HPAfter})
+	}
+	return nil
+}
+
+// confirmAffliction rolls each chosen creature's save. A creature that fails
+// gets the spell's source-bound condition through the shared adapter, and the
+// encounter records what ends it.
+func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
+	if !activeEncounter(encounter) {
+		return ErrActionRefresh
+	}
+	spell := plan.Spell
+	a, _ := srd521.AfflictionByID(spell.ID)
+	instance, ok := srd521.AfflictionInstance(spell.ID, plan.Choice, request.ActionID.String(), pc.ID.String())
+	if !ok {
+		return ErrActionRefresh
+	}
+	for _, t := range targets {
+		if t.Kind != "creature" || encounterActor(encounter, t.ID) == nil || t.Defense == nil {
+			return ErrActionRefresh
+		}
+		if a.Humanoid {
+			switch srd521.StatedValidity(t.Defense.Humanoid) {
+			case srd521.TargetUnverified:
+				return ErrActionRefresh
+			case srd521.TargetInvalid:
+				// The slot stays spent and the creature appears to save.
+				r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: srd521.InvalidTargetOutcome(saveWord(true, a.Ability)+": the spell has no effect on it", true)})
+				continue
+			}
+		}
+		saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, t.ID, a.Ability, "none", dc, encounter)
+		if err != nil || saver.Defense == nil {
+			return cmpErr(err)
+		}
+		// The target saves with Advantage while the caster or its allies are
+		// fighting it, which an active encounter means.
+		saver.Save.Advantage = a.DamageEnds
+		saved, err := saver.Save.Resolve(dice)
+		if err != nil {
+			return err
+		}
+		if saved {
+			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: saveWord(true, a.Ability) + ": no effect"})
+			continue
+		}
+		applied, err := ApplyConditionInstance(ctx, tx, campaignID, t.ID, encounter, instance, dice)
+		if err != nil {
+			return err
+		}
+		outcome := saveWord(false, a.Ability)
+		if !applied.Applied {
+			outcome += ": it is immune to the " + instance.Condition + " condition"
+		} else {
+			ability := ""
+			if a.Repeat {
+				ability = a.Ability
+			}
+			encounter.StartAffliction(combat.Affliction{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, TargetID: t.ID, InstanceID: instance.ID, Source: instance.Source, Ability: ability, DC: dc, DamageEnds: a.DamageEnds}, a.Seconds/6)
+			outcome += ": it " + srd521.AfflictionLine(spell.ID, plan.Choice)
+		}
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
+	}
+	return nil
+}
+
+// applyAreaCondition gives each ruled creature that fails its save
+// the Blinded condition until the end of the caster's next turn, as Ray of
+// Sickness does for Poisoned. Outside an encounter no turn order ends it.
+func applyAreaCondition(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, area srd521.AreaSpell, spellID string, ruled *game.CohortArea, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
+	for _, t := range ruled.Creatures {
+		saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, t.ID, area.Ability, t.Cover, dc, encounter)
+		if err != nil {
+			return err
+		}
+		saved, err := saver.Save.Resolve(dice)
+		if err != nil {
+			return err
+		}
+		outcome := saveWord(saved, area.Ability)
+		switch {
+		case saved:
+			outcome += ": no effect"
+		case encounterActor(encounter, t.ID) == nil:
+			outcome += fmt.Sprintf(": it has the %s condition until the end of your next turn (no turn order is tracked for it here)", area.Condition)
+		default:
+			instance := srd521.ConditionInstance{ID: spellID + ":" + request.ActionID.String(), Condition: area.Condition, Source: area.Source}
+			applied, err := ApplyConditionInstance(ctx, tx, campaignID, t.ID, encounter, instance, dice)
+			if err != nil {
+				return err
+			}
+			if applied.Applied {
+				encounter.AddTimed(combat.TimedCondition{HolderID: t.ID, InstanceID: instance.ID, Source: instance.Source, EndsOn: pc.ID, SkipApplied: true})
+				outcome += fmt.Sprintf(": it has the %s condition until the end of your next turn", area.Condition)
+			} else {
+				outcome += fmt.Sprintf(": it is immune to the %s condition", area.Condition)
+			}
+		}
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
+	}
+	return nil
+}
+
+// afflictionRepeat is an affected creature's save at the end of its turn. On a
+// success the spell ends on it, and only its own instance goes.
+func (r *emanationRun) afflictionRepeat(ctx context.Context, encounter *combat.Encounter, a combat.Affliction) error {
+	caster, err := r.readAreaCaster(ctx, encounter)
+	if err != nil {
+		return err
+	}
+	saver, err := saverFor(ctx, r.tx, r.campaignID, a.CasterID, caster.Location, a.TargetID, a.Ability, "none", a.DC, encounter)
+	if err != nil {
+		return err
+	}
+	ok, err := saver.Save.Resolve(r.dice)
+	if err != nil {
+		return err
+	}
+	name := actorName(encounter, a.TargetID)
+	label := a.Spell
+	if s, found := srd521.CohortSpellByID(a.Spell); found {
+		label = s.Label
+	}
+	receipt := &srd521.AreaSaveReceipt{RulesVersion: "srd-5.2.1", CastID: a.CastID, Spell: a.Spell, CreatureID: a.TargetID.String(), Creature: name, Trigger: "repeat", Success: ok, SourceIDs: []string{srd521.SourceID(a.Spell)}}
+	if ok {
+		encounter.EndAffliction(a.TargetID, a.CastID)
+		receipt.Reason = fmt.Sprintf("%s succeeds on the repeated %s save: %s ends on it.", name, abilityLabel(a.Ability), label)
+	} else {
+		receipt.Reason = fmt.Sprintf("%s fails the repeated %s save and the spell stays on it.", name, abilityLabel(a.Ability))
+	}
+	r.areaSaves = append(r.areaSaves, receipt)
+	return nil
+}
+
+// recordCharmEnded saves what a charmed creature knows once the charm ends: who
+// charmed it. Only the creature holds it; no receipt names it.
+func recordCharmEnded(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, ended []combat.Affliction) error {
+	for _, a := range ended {
+		raw, err := json.Marshal(srd521.CharmAwareness{CastID: a.CastID, CasterID: a.CasterID.String(), Spell: a.Spell})
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE npcs SET properties=jsonb_set(COALESCE(properties,'{}'::jsonb),'{`+srd521.CharmAwareKey+`}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, raw, a.TargetID, campaignID); err != nil {
+			return err
+		}
+	}
+	return nil
+}

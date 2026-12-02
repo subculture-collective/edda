@@ -318,6 +318,14 @@ func (r *emanationRun) areaTurnEnd(ctx context.Context, encounter *combat.Encoun
 			return err
 		}
 	}
+	for _, a := range encounter.AfflictionsOn(creature) {
+		if !activeEncounter(encounter) {
+			break
+		}
+		if err := r.afflictionRepeat(ctx, encounter, a); err != nil {
+			return err
+		}
+	}
 	if activeEncounter(encounter) {
 		for _, i := range encounter.EndTimed() {
 			r.areaNotes = append(r.areaNotes, fmt.Sprintf("The %s condition from %s ends.", i.Condition, srd521.ConcentrationLabel(i.Source[strings.LastIndex(i.Source, "/")+1:])))
@@ -417,6 +425,13 @@ func (r *emanationRun) areaTurnStart(ctx context.Context, encounter *combat.Enco
 		return err
 	}
 	creature := encounter.Active().ID
+	for _, a := range encounter.ExpireAfflictions() {
+		label := a.Spell
+		if s, ok := srd521.CohortSpellByID(a.Spell); ok {
+			label = s.Label
+		}
+		r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s ends on %s: its time has run out.", label, actorName(encounter, a.TargetID)))
+	}
 	if encounter.Collapsed() {
 		now, err := r.now(ctx, encounter)
 		if err != nil {

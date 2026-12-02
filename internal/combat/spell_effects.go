@@ -433,12 +433,13 @@ func (e *Encounter) StopIfPinned() {
 
 // EndSpellConditions removes the conditions that exist only while an encounter
 // tracks their turns: a web's Restrained, Stinking Cloud's and Ray of
-// Sickness's Poisoned and Hold Person's Paralyzed. A completed encounter calls
+// Sickness's Poisoned, Hold Person's Paralyzed, Color Spray's Blinded and the
+// afflictions of Blindness/Deafness and the charms. A completed encounter calls
 // it before it hands the player's conditions back, so none outlives the turn
 // order that would end it.
 func (e *Encounter) EndSpellConditions() {
-	for _, source := range []string{srd521.WebSource, srd521.EntangleSource, srd521.AnimalFriendshipSource, srd521.StinkingCloudSource, srd521.RayOfSicknessSource, srd521.HoldPersonSource} {
+	for _, source := range []string{srd521.WebSource, srd521.EntangleSource, srd521.AnimalFriendshipSource, srd521.StinkingCloudSource, srd521.RayOfSicknessSource, srd521.HoldPersonSource, srd521.ColorSpraySource, srd521.BlindnessDeafnessSource, srd521.CharmPersonSource, srd521.CharmMonsterSource} {
 		e.EndSource(source)
 	}
-	e.Hold = nil
+	e.Hold, e.Afflictions = nil, nil
 }

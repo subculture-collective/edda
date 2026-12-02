@@ -253,7 +253,10 @@ Frost, Shocking Grasp, Mending, Burning Hands, Detect Magic, Fog Cloud, Sleep,
 Ray of Sickness, Blur, Hold Person, Web, Misty Step, Magic Weapon, Fireball,
 Lightning Bolt, Sleet Storm, Stinking Cloud, Blight, Ice Storm and Cone of Cold
 for both, plus Gentle Repose and Locate Object for the Wizard and Insect Plague
-for the Sorcerer.
+for the Sorcerer. The [first wave](spell-cohort.md#first-wave-of-sorcerer-and-wizard-spells)
+adds Chill Touch, Charm Person, Chromatic Orb, Color Spray, Blindness/Deafness,
+Charm Monster, Chain Lightning and Circle of Death for both, and Acid Arrow for
+the Wizard.
 
 **Adding a spell.** Add its `CohortSpell` record (and its preview and
 confirmation, as for any cohort spell). If the printed Sorcerer or Wizard list

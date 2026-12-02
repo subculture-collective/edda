@@ -522,6 +522,16 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		return "", err
 	}
 	sees := !conditions.Has(srd521.ConditionBlinded)
+	// A priced Material component the cast needs and doesn't use up must be
+	// among the caster's recorded items.
+	if need, ok := srd521.OwnedComponentOf(spell.ID); ok {
+		if plan.Material, err = readCostlyItem(ctx, database, campaign.ID, pc.ID, need.ItemID, need.MinGP, lock); err != nil {
+			return "", err
+		}
+		if plan.Material == nil {
+			return fmt.Sprintf("%s needs %s you own recorded at %d GP or more; the cast doesn't use it up.", spell.Label, need.Text, need.MinGP), nil
+		}
+	}
 	_, attacks := srd521.AttackSpellByID(spell.ID)
 	area, hasArea := srd521.AreaSpellByID(spell.ID)
 	ranged := cohortNeeds{rangeFeet: rangeFeet, visible: true}
@@ -565,14 +575,17 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		if sees {
 			plan.Targets, err = readCohortPlants(ctx, database, campaign, pc, rangeFeet, lock)
 		}
-	case spell.ID == srd521.HoldPersonSpell:
+	case spell.ID == srd521.HoldPersonSpell || isAffliction(spell.ID):
 		plan.MaxTargets = srd521.HoldPersonTargets(slot)
+		if isAffliction(spell.ID) {
+			plan.MaxTargets = srd521.AfflictionTargets(spell.ID, slot)
+		}
 		var encounter *combat.Encounter
 		if encounter, err = ReadEncounter(ctx, database, campaign.ID); err != nil {
 			break
 		}
 		if encounter == nil || encounter.Status != "active" {
-			return "Hold Person needs an active encounter: a held creature's turns are tracked only there.", nil
+			return spell.Label + " needs an active encounter: an affected creature's turns are tracked only there.", nil
 		}
 		if !sees {
 			break
@@ -586,8 +599,12 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		}
 		// A creature whose type is unstated is unverified and isn't offered. A
 		// ruled non-Humanoid is offered alike, so the offer never discloses it.
+		humanoids := spell.ID == srd521.HoldPersonSpell
+		if a, ok := srd521.AfflictionByID(spell.ID); ok {
+			humanoids = a.Humanoid
+		}
 		plan.Targets = slices.DeleteFunc(found, func(t CohortTarget) bool {
-			return t.Defense == nil || srd521.StatedValidity(t.Defense.Humanoid) == srd521.TargetUnverified
+			return t.Defense == nil || (humanoids && srd521.StatedValidity(t.Defense.Humanoid) == srd521.TargetUnverified)
 		})
 	case spell.ID == srd521.AnimalFriendshipSpell:
 		plan.MaxTargets = srd521.AnimalFriendshipTargets(slot)
@@ -625,13 +642,38 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 				plan.Targets = append(plan.Targets, t)
 			}
 		}
+	case spell.ID == srd521.ChainLightningSpell:
+		plan.Chain, plan.ChainFromFirst, plan.Linked = ReadChainLinks(pc.Stats, pc.CurrentLocationID), true, true
+		plan.MaxTargets = 1
+		if len(plan.Chain) > 0 {
+			plan.MaxTargets = srd521.ChainLightningTargets(slot)
+		}
+		if sees {
+			plan.Targets, err = readCohortCreatures(ctx, database, campaign, pc, ranged, lock)
+		}
 	case attacks || spell.ID == srd521.BlightSpell:
+		if spell.ID == srd521.AcidArrowSpell {
+			var encounter *combat.Encounter
+			if encounter, err = ReadEncounter(ctx, database, campaign.ID); err != nil {
+				break
+			}
+			if encounter == nil || encounter.Status != "active" {
+				return "Acid Arrow needs an active encounter: its second damage waits for the end of the target's next turn.", nil
+			}
+		}
 		var found []CohortTarget
 		if found, err = readCohortCreatures(ctx, database, campaign, pc, ranged, lock); err != nil {
 			break
 		}
 		if plan.Targets, err = withDefense(ctx, database, campaign.ID, found, lock); err != nil {
 			break
+		}
+		if spell.ID == srd521.ChromaticOrbSpell {
+			// A leap needs a ruling of who stands within 30 feet of whom.
+			plan.Chain, plan.Linked = ReadChainLinks(pc.Stats, pc.CurrentLocationID), true
+			if len(plan.Chain) > 0 {
+				plan.MaxTargets = srd521.ChromaticTargets(slot)
+			}
 		}
 		if spell.ID == srd521.FireBoltSpell {
 			var objects []CohortTarget
@@ -734,7 +776,7 @@ func circleExcluded(plan *CohortPlan, encounter *combat.Encounter, pc domain.Pla
 		return t.ID != pc.ID
 	case spell.ID == srd521.LesserRestoration:
 		return t.Holder != pc.ID
-	case attacks || spell.ID == srd521.BlightSpell || spell.ID == srd521.HoldPersonSpell || spell.ID == srd521.AnimalFriendshipSpell:
+	case attacks || spell.ID == srd521.BlightSpell || spell.ID == srd521.HoldPersonSpell || spell.ID == srd521.AnimalFriendshipSpell || spell.ID == srd521.ChainLightningSpell || isAffliction(spell.ID):
 		if t.Kind != "creature" {
 			return false
 		}
@@ -788,4 +830,49 @@ func ReadCreatureFacts(ctx context.Context, database statedb.DBTX, campaignID, i
 	f.Dex = facts.DexSave
 	f.Defense, _ = ParseSpellDefense(defense)
 	return f, nil
+}
+
+// isAffliction reports a spell that gives a condition for a fixed span without
+// Concentration: Blindness/Deafness and the charms.
+func isAffliction(id string) bool {
+	_, ok := srd521.AfflictionByID(id)
+	return ok
+}
+
+const (
+	spellChainKey     = "srd521_spell_chain"
+	spellChainProfile = "spell-chain-v1"
+)
+
+// ReadChainLinks reads the caster's trusted ruling of who stands within 30
+// feet of whom, which Chain Lightning (of the first target) and Chromatic Orb
+// (of the prior target) read. A ruling that is missing, unknown, from another
+// scene or not exactly this shape is none. Every creature names the others
+// within 30 feet of it; a creature never names itself.
+func ReadChainLinks(stats []byte, location *uuid.UUID) map[uuid.UUID][]uuid.UUID {
+	var stored map[string]json.RawMessage
+	var f struct {
+		Profile  string                    `json:"profile"`
+		Location uuid.UUID                 `json:"location_id"`
+		Links    map[uuid.UUID][]uuid.UUID `json:"links"`
+	}
+	if location == nil || json.Unmarshal(stats, &stored) != nil || !exactFields(stored[spellChainKey], "profile", "location_id", "links") || json.Unmarshal(stored[spellChainKey], &f) != nil {
+		return nil
+	}
+	if f.Profile != spellChainProfile || f.Location != *location {
+		return nil
+	}
+	for id, near := range f.Links {
+		if slices.Contains(near, id) {
+			return nil
+		}
+		seen := map[uuid.UUID]bool{}
+		for _, n := range near {
+			if seen[n] {
+				return nil
+			}
+			seen[n] = true
+		}
+	}
+	return f.Links
 }
