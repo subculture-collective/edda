@@ -133,10 +133,13 @@ func ClericPreparedCount(level int) int {
 func validateClericFields(b *Build, level int) error {
 	f := b.Features
 	if b.Class != "cleric" {
-		if f.SpellsPreparedRest != nil || f.ClericCantripReplacedAt != 0 || f.DivineInterventionSpent != 0 {
+		if f.SpellsPreparedRest != nil || f.ClericCantripReplacedAt != 0 || f.DivineInterventionSpent != 0 || f.DivineOrder != "" {
 			return fmt.Errorf("invalid class feature fixture resources")
 		}
 		return nil
+	}
+	if f.DivineOrder != "" && f.DivineOrder != DivineOrderProtector && f.DivineOrder != DivineOrderThaumaturge {
+		return fmt.Errorf("the Divine Order is Protector or Thaumaturge")
 	}
 	if f.ClericCantripReplacedAt < 0 || f.ClericCantripReplacedAt > level || (f.SpellsPreparedRest != nil && (f.LastLongRest == nil || *f.SpellsPreparedRest < 0 || *f.SpellsPreparedRest > *f.LastLongRest)) {
 		return fmt.Errorf("invalid Cleric preparation record")

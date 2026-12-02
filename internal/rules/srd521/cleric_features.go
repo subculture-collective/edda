@@ -33,6 +33,8 @@ const (
 	FeatureDivineIntervention = "divine-intervention"
 	// ResourceDivineIntervention is the one use, back on a Long Rest.
 	ResourceDivineIntervention = "divine-intervention"
+	DivineOrderProtector       = "protector"
+	DivineOrderThaumaturge     = "thaumaturge"
 	// CohortIntervention casts an eligible Cleric spell with Divine
 	// Intervention.
 	CohortIntervention = "intervention"
@@ -41,6 +43,8 @@ const (
 	blessedHealerSource       = subclassCatalogue + "feature/cleric/life-domain/blessed-healer"
 	supremeHealingSource      = subclassCatalogue + "feature/cleric/life-domain/supreme-healing"
 	lifeDomainSpellsSource    = subclassCatalogue + "feature/cleric/life-domain/life-domain-spells"
+	divineOrderSource         = prefix + "cleric/divine-order"
+	thaumaturgeSource         = prefix + "cleric/divine-order/thaumaturge"
 	ClericPotentSource        = prefix + "cleric/blessed-strikes/potent-spellcasting"
 	divineInterventionSource  = prefix + "cleric/divine-intervention"
 	divineInterventionNothing = "Divine Intervention needs the isolated Cleric of level 10 or higher."
@@ -79,9 +83,33 @@ func clericAlwaysPrepared(b *Build, level int) []string {
 	return LifeDomainSpells(level)
 }
 
-// clericExtraCantrips is the extra Cleric cantrip the build's order gives. The
-// feature fixture records no Divine Order, so it gives none.
-func clericExtraCantrips(*Build) int { return 0 }
+// clericExtraCantrips is the extra Cleric cantrip the build's Divine Order
+// gives: one for a Thaumaturge, outside the table's Cantrips column.
+func clericExtraCantrips(b *Build) int {
+	if b != nil && b.Features != nil && b.Features.DivineOrder == DivineOrderThaumaturge {
+		return 1
+	}
+	return 0
+}
+
+// projectDivineOrder lists the chosen Divine Order, and for a Thaumaturge adds
+// the Wisdom modifier, at least +1, to its Intelligence (Arcana) and
+// Intelligence (Religion) checks. A Protector's weapon and armor training is
+// not played: the fixture wears no armor.
+func projectDivineOrder(sheet *CharacterSheet, f *FeatureFixture) {
+	switch f.DivineOrder {
+	case DivineOrderProtector:
+		sheet.Capabilities = append(sheet.Capabilities, Capability{DivineOrderProtector, "Protector (Divine Order: its martial weapon and heavy armor training is recorded, not played)", divineOrderSource, false})
+	case DivineOrderThaumaturge:
+		bonus := max(1, sheet.Abilities["wisdom"].Modifier.Value)
+		for _, skill := range []string{"arcana", "religion"} {
+			if value, ok := sheet.Skills[skill]; ok {
+				sheet.Skills[skill] = derived(append(value.Derivation, Term{Label: "Thaumaturge (Wisdom modifier, at least +1)", Value: bonus, SourceID: thaumaturgeSource})...)
+			}
+		}
+		sheet.Capabilities = append(sheet.Capabilities, Capability{DivineOrderThaumaturge, "Thaumaturge (Divine Order: one extra Cleric cantrip; add your Wisdom modifier, at least +1, to Arcana and Religion checks)", thaumaturgeSource, true})
+	}
+}
 
 // DiscipleOfLifeBonus is the extra Hit Points a spell cast with a slot of the
 // given level restores to each creature it heals, or 0. A cast with no slot

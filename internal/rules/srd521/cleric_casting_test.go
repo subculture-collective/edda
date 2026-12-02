@@ -557,3 +557,64 @@ func TestClericPreparationRecordsAreValidated(t *testing.T) {
 		t.Errorf("a valid record: %v", err)
 	}
 }
+
+// #560: a Thaumaturge prepares one extra Cleric cantrip outside the table's
+// count and adds its Wisdom modifier, at least +1, to Intelligence (Arcana)
+// and Intelligence (Religion) checks and no other.
+func TestThaumaturgeExtraCantripAndIntelligenceCheckBonus(t *testing.T) {
+	cantrips := []string{GuidanceSpell, SacredFlameSpell, ResistanceSpell, ThaumaturgySpell}
+	order := func(name string, wisdom int, spells ...string) *featureBuild {
+		g := clericCaster(resourceBuild(t, "cleric", 3, 10), spells...)
+		g.build.Abilities["wisdom"] = wisdom
+		g.build.Features.DivineOrder = name
+		return g
+	}
+	skill := func(g *featureBuild, name string) (int, []string) {
+		t.Helper()
+		got, sources, err := CheckModifier(g.sheet(), Check{Kind: AbilityCheck, Ability: skillAbilities[name], Skill: name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.Value, sources
+	}
+	// Four cantrips at level 3 need the order; the table's count is three.
+	if _, err := order("", 16, cantrips...).project(); err == nil {
+		t.Error("four cantrips with no order")
+	}
+	if _, err := order(DivineOrderProtector, 16, cantrips...).project(); err == nil {
+		t.Error("four cantrips as a Protector")
+	}
+	thaumaturge := order(DivineOrderThaumaturge, 16, cantrips...)
+	if sheet := thaumaturge.sheet(); !HasFeature(sheet, DivineOrderThaumaturge) || len(sheet.Spellcasting.Spells) != 4 {
+		t.Fatalf("Thaumaturge: %+v", sheet.Capabilities)
+	}
+	// Wisdom 16 is +3, added to Arcana and Religion and nothing else.
+	plain := order("", 16, cantrips[:3]...)
+	for _, name := range []string{"arcana", "religion", "history", "athletics", "insight"} {
+		got, sources := skill(thaumaturge, name)
+		base, _ := skill(plain, name)
+		want := 0
+		if name == "arcana" || name == "religion" {
+			want = 3
+		}
+		if got-base != want || slices.Contains(sources, thaumaturgeSource) != (want != 0) {
+			t.Errorf("%s: %d against %d without the order; sources %v", name, got, base, sources)
+		}
+	}
+	// A Wisdom modifier below +1 still adds +1.
+	low, base := order(DivineOrderThaumaturge, 8, cantrips[:3]...), order("", 8, cantrips[:3]...)
+	if got, _ := skill(low, "religion"); got-func() int { v, _ := skill(base, "religion"); return v }() != 1 {
+		t.Errorf("Wisdom 8: %d", got)
+	}
+	// The order exists for the Cleric only, and only these two.
+	for name, edit := range map[string]func(*featureBuild){
+		"another order": func(g *featureBuild) { g.build.Features.DivineOrder = "warden" },
+		"a Fighter's":   func(g *featureBuild) { g.build.Class, g.build.Features.DivineOrder = "fighter", DivineOrderThaumaturge },
+	} {
+		g := resourceBuild(t, "cleric", 3, 10)
+		edit(g)
+		if _, err := g.project(); err == nil {
+			t.Errorf("%s projected", name)
+		}
+	}
+}
