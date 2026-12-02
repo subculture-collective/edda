@@ -287,6 +287,12 @@ func TestQualificationGates(t *testing.T) {
 		if g.Issue == 2042 || g.Issue == 2043 || g.Issue == 2044 {
 			want = []int{61, 64, 65, 66, 67, 353}
 		}
+		// The casting-output gates consume exactly the four shared casting
+		// adapters.
+		switch g.Issue {
+		case 1454, 1456, 1458, 2008, 2038, 2039, 2040:
+			want = []int{1447, 1448, 1449, 1450}
+		}
 		if fmt.Sprint(g.Inputs) != fmt.Sprint(want) {
 			t.Errorf("gate #%d inputs %v, want %v", g.Issue, g.Inputs, want)
 		}
@@ -304,33 +310,46 @@ func TestQualificationGates(t *testing.T) {
 		if strings.HasPrefix(sg.Key, "execution-consumers-") && fmt.Sprint(sg.Depends) != "[execution-output]" {
 			t.Errorf("scope gate %s depends on %v", sg.Key, sg.Depends)
 		}
+		if strings.HasPrefix(sg.Key, "casting-consumers-") && fmt.Sprint(sg.Depends) != "[casting-output]" {
+			t.Errorf("scope gate %s depends on %v", sg.Key, sg.Depends)
+		}
 		if roster, err := scopeRoster(sg.Fixture); err == nil {
 			byKey[sg.Key] = roster
 		}
 	}
-	var consumers []string
-	for _, n := range []int{2042, 2043, 2044} {
-		var gate *qualificationGate
-		for i := range m.Gates {
-			if m.Gates[i].Issue == n {
-				gate = &m.Gates[i]
+	// The Wizard consumer gates of each output consume only that qualified
+	// output, and their rosters partition its roster in order, without overlap.
+	for _, family := range []struct {
+		name   string
+		output int
+		gates  []int
+		size   int
+	}{{"execution", 2041, []int{2042, 2043, 2044}, 192}, {"casting", 2008, []int{2038, 2039, 2040}, 183}} {
+		var consumers []string
+		for i, n := range family.gates {
+			var gate *qualificationGate
+			for j := range m.Gates {
+				if m.Gates[j].Issue == n {
+					gate = &m.Gates[j]
+				}
 			}
+			roster := fmt.Sprintf("%s-consumers-%d", family.name, i+1)
+			if gate == nil || fmt.Sprint(gate.Requires) != fmt.Sprintf("[%d]", family.output) || gate.Roster != roster {
+				t.Fatalf("gate #%d must require #%d and name roster %s", n, family.output, roster)
+			}
+			consumers = append(consumers, byKey[gate.Roster]...)
 		}
-		if gate == nil || fmt.Sprint(gate.Requires) != "[2041]" || gate.Roster != fmt.Sprintf("execution-consumers-%d", n-2041) {
-			t.Fatalf("gate #%d must require #2041 and name roster execution-consumers-%d", n, n-2041)
+		all := scope.Rosters[family.name]
+		if len(all) != family.size || fmt.Sprint(consumers) != fmt.Sprint(all) {
+			t.Errorf("Wizard %s consumer rosters %d do not partition the %d-entry %s roster", family.name, len(consumers), len(all), family.name)
 		}
-		consumers = append(consumers, byKey[gate.Roster]...)
-	}
-	executionRoster := scope.Rosters["execution"]
-	if len(executionRoster) != 192 || fmt.Sprint(consumers) != fmt.Sprint(executionRoster) {
-		t.Errorf("Wizard execution consumer rosters %d do not partition the %d-entry execution roster", len(consumers), len(executionRoster))
-	}
-	unique := map[string]bool{}
-	for _, c := range consumers {
-		unique[c] = true
-	}
-	if len(unique) != len(consumers) {
-		t.Errorf("Wizard execution consumer rosters overlap")
+		unique := map[string]bool{}
+		for _, c := range consumers {
+			unique[c] = true
+		}
+		if len(unique) != len(consumers) {
+			t.Errorf("Wizard %s consumer rosters overlap", family.name)
+		}
 	}
 
 	// Each violation is rejected on its own.

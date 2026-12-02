@@ -596,6 +596,10 @@ var cohortEncounterSpells = []string{srd521.SacredFlameSpell, srd521.MassHealing
 // current distance.
 func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc domain.PlayerCharacter) {
 	p, plan := result.Preview, result.Cohort
+	if timing, err := plan.Spell.CastTiming(plan.Choice, 0); err == nil && timing.MagicActionTurns > 0 {
+		p.Available, p.Reason = false, srd521.LongCastEncounterReason
+		return
+	}
 	if !slices.Contains(cohortEncounterSpells, plan.Spell.ID) && plan.Choice != srd521.CohortDisperse {
 		p.Available, p.Reason = false, cohortUnavailableEncounter
 		return
@@ -630,7 +634,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 var cohortRules = map[string]string{
 	srd521.SacredFlameSpell:       "A visible creature within 60 feet makes a Dexterity saving throw; Half and Three-Quarters Cover give no bonus, Total Cover blocks. Failure: Radiant damage, 1d8 and one more at total levels 5, 11 and 17. Success: no damage.",
 	srd521.SpareTheDyingSpell:     "A creature with 0 Hit Points that is not dead becomes Stable and regains nothing. Range 15 feet, doubling at total levels 5, 11 and 17. Fixture restriction: your own characters only.",
-	srd521.AidSpell:               "Up to three creatures gain 5 Hit Point maximum and current Hit Points, plus 5 for each slot level above 2, for 8 hours. A repeated cast heals only the increase. Fixture restriction: yourself and your own characters with Hit Points.",
+	srd521.AidSpell:               "Up to three creatures gain 5 Hit Point maximum and current Hit Points, plus 5 for each slot level above 2, for 8 hours. A repeated cast heals only the increase; Aid casts don't combine, so the most potent live one applies and a weaker one waits on its own 8 hours. Fixture restriction: yourself and your own characters with Hit Points.",
 	srd521.MassHealingWord:        "Up to six visible creatures within 60 feet regain one shared roll of 2d4 + Wisdom, plus 1d4 for each slot level above 3.",
 	srd521.DetectMagicID:          "Sense adjudicated magic within 30 feet through open paths; concentration up to 10 minutes. Study visible auras with a Magic action.",
 	srd521.DetectEvilGoodSpell:    "Learn where an Aberration, Celestial, Elemental, Fey, Fiend or Undead is within 30 feet, and where Hallow is active; 1 foot of stone, dirt or wood, 1 inch of metal or thin lead blocks it. Concentration up to 10 minutes. Alignment is never sensed.",
@@ -754,8 +758,11 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		blocked, err = prepareCircle(ctx, database, campaign, pc, plan, casting, intent.SlotLevel, rangeFeet, now, lock)
 	case choice == srd521.CohortEnd:
 		plan.Targets = []CohortTarget{self}
-		if bond := casting.SpellCohort.Bond; bond == nil || bond.ExpiresAt <= now {
-			blocked = "No Warding Bond to dismiss."
+		conditions, decodeErr := srd521.DecodeConditions(pc.Stats)
+		if decodeErr != nil {
+			blocked = "Your conditions are unreadable."
+		} else {
+			blocked = srd521.WardingBondDismissal(casting.SpellCohort.Bond, pc.ID.String(), conditions.IsIncapacitated(), now)
 		}
 	case choice == srd521.CohortSense:
 		plan.Targets = []CohortTarget{self}
@@ -831,9 +838,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		var found []CohortTarget
 		found, err = characters(cohortNeeds{rangeFeet: rangeFeet})
 		for _, t := range append([]CohortTarget{self}, found...) {
-			aid, decodeErr := srd521.DecodeAid(t.Raw)
-			// A stronger live Aid already covers this creature.
-			if decodeErr == nil && t.HP > 0 && (aid == nil || aid.ExpiresAt <= now || aid.Bonus <= srd521.AidBonus(intent.SlotLevel)) {
+			// A weaker Aid is offered too: it waits while a stronger one applies.
+			if _, decodeErr := srd521.DecodeAid(t.Raw); decodeErr == nil && t.HP > 0 {
 				plan.Targets = append(plan.Targets, t)
 			}
 		}
@@ -1004,8 +1010,6 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			return result, nil
 		}
 		switch choice {
-		case srd521.CohortEnd:
-			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
 		case srd521.CohortShake:
 			preview.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}
 		}
@@ -1020,7 +1024,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	switch {
 	case choice == srd521.CohortRitual:
 		preview.Costs = []ActionCost{}
-		preview.Options = append(preview.Options, "Ritual: no spell slot; casting takes its normal time plus 10 minutes of concentration, confirmed uninterrupted, and ends current concentration.")
+		preview.Options = append(preview.Options, "Ritual: no spell slot; casting takes its normal time plus 10 minutes, a Magic action on each turn while concentrating, confirmed uninterrupted, and ends current concentration.")
 	case spell.Casting == srd521.CastingMinute:
 		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: 1}}
 		preview.Options = append(preview.Options, "Confirm one uninterrupted minute of casting; it ends current concentration.")

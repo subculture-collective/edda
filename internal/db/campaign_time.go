@@ -49,17 +49,41 @@ func AdvanceCampaignTime(ctx context.Context, database DBTX, campaignID uuid.UUI
 	return day, hour, minute, ExpireAid(ctx, database, campaignID)
 }
 
-// expireAidSQL removes every Aid the campaign clock has ended: only its own
-// bonus leaves the Hit Point maximum, and current Hit Points are capped there.
+// expireAidSQL ends every applying Aid the campaign clock has passed. Its bonus
+// leaves the Hit Point maximum, and current Hit Points are capped there. Aid
+// casts don't combine (srd521.StackAid): the most potent of the character's
+// other live Aid casts, the latest of equal ones, then applies on its own clock
+// and its bonus returns to the maximum, without healing. Expired waiting casts
+// are dropped.
 const expireAidSQL = `
+WITH now AS (
+  SELECT (t.day-1)*86400 + t.hour*3600 + t.minute*60 + t.second AS s
+  FROM campaign_time t WHERE t.campaign_id = $1
+), waiting AS (
+  SELECT p.id, w.e, w.n
+  FROM player_characters p, now,
+       jsonb_array_elements(COALESCE(p.stats#>'{srd521_aid,suppressed}', '[]'::jsonb)) WITH ORDINALITY w(e, n)
+  WHERE p.campaign_id = $1 AND (p.stats#>>'{srd521_aid,expires_at}')::int <= now.s
+    AND (w.e->>'expires_at')::int > now.s
+), due AS (
+  SELECT p.id, (p.stats#>>'{srd521_aid,bonus}')::int AS old,
+         (SELECT w.n FROM waiting w WHERE w.id = p.id
+          ORDER BY (w.e->>'bonus')::int DESC, COALESCE((w.e->>'started_at')::int, 0) DESC, w.n DESC LIMIT 1) AS pick
+  FROM player_characters p, now
+  WHERE p.campaign_id = $1 AND (p.stats#>>'{srd521_aid,expires_at}')::int <= now.s
+), resumed AS (
+  SELECT d.id, d.old, w.e AS next,
+         (SELECT jsonb_agg(o.e ORDER BY o.n) FROM waiting o WHERE o.id = d.id AND o.n <> d.pick) AS rest
+  FROM due d LEFT JOIN waiting w ON w.id = d.id AND w.n = d.pick
+)
 UPDATE player_characters p
-SET max_hp = p.max_hp - (p.stats#>>'{srd521_aid,bonus}')::int,
-    hp = LEAST(p.hp, p.max_hp - (p.stats#>>'{srd521_aid,bonus}')::int),
-    stats = p.stats - 'srd521_aid',
+SET max_hp = p.max_hp - r.old + COALESCE((r.next->>'bonus')::int, 0),
+    hp = LEAST(p.hp, p.max_hp - r.old + COALESCE((r.next->>'bonus')::int, 0)),
+    stats = CASE WHEN r.next IS NULL THEN p.stats - 'srd521_aid'
+            ELSE jsonb_set(p.stats, '{srd521_aid}', r.next || CASE WHEN r.rest IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('suppressed', r.rest) END) END,
     updated_at = clock_timestamp()
-FROM campaign_time t
-WHERE p.campaign_id = $1 AND t.campaign_id = p.campaign_id
-  AND (p.stats#>>'{srd521_aid,expires_at}')::int <= (t.day-1)*86400 + t.hour*3600 + t.minute*60 + t.second
+FROM resumed r
+WHERE p.id = r.id AND p.campaign_id = $1
 `
 
 // ExpireAid ends the Aid effects the saved campaign clock has passed. Every

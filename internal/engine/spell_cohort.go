@@ -25,6 +25,12 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
 		return nil, err
 	}
+	if plan.Choice == srd521.CohortEnd {
+		conditions, err := srd521.DecodeConditions(pc.Stats)
+		if err != nil || envelope.Build.Casting == nil || envelope.Build.Casting.SpellCohort == nil || srd521.WardingBondDismissal(envelope.Build.Casting.SpellCohort.Bond, pc.ID.String(), conditions.IsIncapacitated(), prepared.Clock) != "" {
+			return nil, ErrActionRefresh
+		}
+	}
 	r, err := srd521.BeginCohortCast(&envelope.Build, sheet, request.Intent.EntryID, request.Intent.SlotLevel, request.ActionID.String(), prepared.Clock)
 	if err != nil || len(targets) == 0 {
 		return nil, ErrActionRefresh
@@ -158,14 +164,11 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			if err != nil {
 				return nil, ErrActionRefresh
 			}
-			gain := bonus
-			if previous != nil {
-				gain = bonus - previous.Bonus
-			}
+			next, gain := srd521.StackAid(previous, srd521.AidEffect{CastID: request.ActionID.String(), CasterID: pc.ID.String(), Bonus: bonus, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.AidDurationSeconds}, t.ID.String(), r.TimeAfter)
 			if gain < 0 {
 				return nil, ErrActionRefresh
 			}
-			effect, err := json.Marshal(srd521.AidEffect{CastID: request.ActionID.String(), CasterID: pc.ID.String(), Bonus: bonus, ExpiresAt: r.TimeAfter + srd521.AidDurationSeconds})
+			effect, err := json.Marshal(next)
 			if err != nil {
 				return nil, err
 			}
@@ -176,7 +179,11 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 				encounter.SetHP(t.ID, hp+gain)
 			}
 			after, maximum := hp+gain, maxHP+gain
-			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: fmt.Sprintf("Hit Point maximum %d to %d, current %d to %d, for 8 hours", maxHP, maximum, hp, after), HPBefore: &hp, HPAfter: &after})
+			outcome := fmt.Sprintf("Hit Point maximum %d to %d, current %d to %d, for 8 hours", maxHP, maximum, hp, after)
+			if next.CastID != request.ActionID.String() {
+				outcome = fmt.Sprintf("a stronger Aid already applies, so this one adds nothing now (Hit Points %d of %d); for its 8 hours it applies if that one ends first", hp, maxHP)
+			}
+			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome, HPBefore: &hp, HPAfter: &after})
 		}
 	case spell.ID == srd521.MassHealingWord || spell.ID == srd521.MassCureWoundsSpell || spell.ID == srd521.CureWoundsSpell:
 		roll := srd521.MassHealingWordRoll

@@ -255,11 +255,23 @@ func TestIntegrationSpellCohort(t *testing.T) {
 	if vitals(bram) != "15/22" {
 		t.Fatalf("upcast: %s", vitals(bram))
 	}
-	if slices.Contains(offered(prepare(spell("aid", 2))), bram) {
-		t.Fatal("a weaker Aid was offered over a stronger one")
+	// Aid casts don't combine: a weaker one a minute later adds nothing while
+	// the stronger applies, then applies on its own clock once it ends.
+	_, _, _, err = db.AdvanceCampaignTime(ctx, testPool, campaign, 0, 1)
+	must(err)
+	if !slices.Contains(offered(prepare(spell("aid", 2))), bram) {
+		t.Fatal("a weaker Aid was not offered")
+	}
+	if weaker := cast("aid", 2, bram); vitals(bram) != "15/22" || !strings.Contains(weaker.Results[0].Outcome, "stronger Aid already applies") {
+		t.Fatalf("a weaker Aid combined: %s %+v", vitals(bram), weaker)
 	}
 	// Any clock writer ends Aid, removing only its own bonus.
-	_, _, _, err = db.AdvanceCampaignTime(ctx, testPool, campaign, 8, 1)
+	_, _, _, err = db.AdvanceCampaignTime(ctx, testPool, campaign, 7, 59)
+	must(err)
+	if vitals(bram) != "15/17" || vitals(mira) != "80/80" || scalar(`SELECT stats#>>'{srd521_aid,bonus}' FROM player_characters WHERE id=$1`, bram) != "5" || scalar(`SELECT stats#>>'{srd521_aid,suppressed}' FROM player_characters WHERE id=$1`, bram) != "" {
+		t.Fatalf("the waiting Aid did not resume: %s %s", vitals(bram), vitals(mira))
+	}
+	_, _, _, err = db.AdvanceCampaignTime(ctx, testPool, campaign, 0, 1)
 	must(err)
 	if vitals(bram) != "12/12" || vitals(mira) != "80/80" || scalar(`SELECT stats->>'srd521_aid' FROM player_characters WHERE id=$1`, bram) != "" {
 		t.Fatalf("Aid did not expire: %s %s", vitals(bram), vitals(mira))
@@ -322,6 +334,15 @@ func TestIntegrationSpellCohort(t *testing.T) {
 	}
 	if check := receiptAs[srd521.CheckReceipt](t, confirm(save)); check.Modifier.Value != 2 || check.Total != 5 {
 		t.Fatalf("bonded save: %+v", check)
+	}
+	// Dismissing the bond costs no action, and an Incapacitated caster can't.
+	exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_conditions}','{"incapacitated":true}') WHERE id=$1`, mira)
+	if p := prepare(spell("warding-bond:end", 0)); p.Available || !strings.Contains(p.Reason, "Incapacitated") {
+		t.Fatalf("Incapacitated dismissal: %+v", p)
+	}
+	exec(`UPDATE player_characters SET stats=stats-'srd521_conditions' WHERE id=$1`, mira)
+	if p := prepare(spell("warding-bond:end", 0)); !p.Available || len(p.Costs) != 0 {
+		t.Fatalf("dismissal cost: %+v", p)
 	}
 	cast("warding-bond:end", 0, mira)
 	if scalar(`SELECT stats#>>'{srd521,casting,spell_cohort,warding_bond,target_id}' FROM player_characters WHERE id=$1`, mira) != "" {
@@ -441,7 +462,7 @@ func TestIntegrationSpellCohort(t *testing.T) {
 		t.Fatalf("slot Detect Magic: %+v", slotted)
 	}
 	ritual := cast("detect-magic:ritual", 0, mira)
-	if ritual.SlotsAfter != ritual.SlotsBefore || ritual.TimeAfter-ritual.TimeBefore != 606 || ritual.After.StartedAt != ritual.TimeAfter {
+	if ritual.SlotsAfter != ritual.SlotsBefore || ritual.TimeAfter-ritual.TimeBefore != 606 || ritual.After.StartedAt != ritual.TimeAfter || !strings.Contains(ritual.Reason, "Magic action on each of 101 turns") {
 		t.Fatalf("Ritual Detect Magic: %+v", ritual)
 	}
 	study := receiptAs[srd521.DetectMagicReceipt](t, confirm(request(game.ActionIntent{ActorID: mira, Kind: srd521.DetectMagicStudy})))

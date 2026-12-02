@@ -703,8 +703,17 @@ func confirmHoldPerson(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 		return ErrActionRefresh
 	}
 	for _, t := range targets {
-		if t.Kind != "creature" || encounterActor(encounter, t.ID) == nil || t.Defense == nil || !t.Defense.Humanoid {
+		if t.Kind != "creature" || encounterActor(encounter, t.ID) == nil || t.Defense == nil {
 			return ErrActionRefresh
+		}
+		switch srd521.StatedValidity(t.Defense.Humanoid) {
+		case srd521.TargetUnverified:
+			return ErrActionRefresh
+		case srd521.TargetInvalid:
+			// The slot stays spent. Hold Person does nothing on a success, so
+			// the creature appears to succeed; no save is rolled.
+			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: srd521.InvalidTargetOutcome(saveWord(true, "wisdom")+": it is not held", true)})
+			continue
 		}
 		saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, t.ID, "wisdom", "none", dc, encounter)
 		if err != nil || saver.Defense == nil {

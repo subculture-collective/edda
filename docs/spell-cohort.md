@@ -47,10 +47,33 @@ slot and Freedom of Movement from a level 5 slot (one more target for each slot
 level above the spell's); other casts take `target_id`. An area
 spell offers one target, the caster, labelled with what its ruled area holds.
 
-A Ritual spends no slot and advances 606 seconds (the action plus 10 minutes).
-Mending advances 60 seconds. Both end current concentration and are confirmed
-uninterrupted, like a rest. **Not modelled:** the per-turn Magic action of a
-longer casting and its interruption (PDF p. 105), so #906 stays open.
+The four shared casting adapters in
+[`cast_adapters.go`](../internal/rules/srd521/cast_adapters.go) decide
+components, slot cost, casting time and overlapping effects for every cohort
+cast:
+
+- **Components.** Verbal needs a voice, Somatic a free hand, and a Material
+  component a hand to reach it. A focus replaces only a Material component that
+  has no price and isn't consumed. Armor worn without training stops all
+  casting. A magic item's cast needs only the components the item states, and
+  a Spell Scroll needs the spell on the reader's list and no Material component;
+  no cohort cast uses those two channels yet.
+- **Slot cost.** In an encounter, only one spell slot can be expended to cast a
+  spell on a turn. A known invalid target still costs the slot (see Hold Person
+  below).
+- **Casting time.** A Ritual needs the Ritual tag, spends no slot, can't be cast
+  at a higher level and takes 10 minutes longer. It advances 606 seconds (the
+  action plus 10 minutes); Mending advances 60 seconds. A casting of 1 minute
+  or longer is a Magic action on each turn while concentrating. If either is
+  lost, the spell fails, no slot is spent and it starts over. Outside an
+  encounter the confirmation is the whole casting, uninterrupted, and a slot is
+  spent only when it completes. An encounter refuses such a casting, because
+  it can't hold one across turns yet. Both end current concentration.
+- **Overlapping effects.** Effects of the same spell don't combine: the most
+  potent one applies, or the latest of equally potent ones. An older one that
+  is still live applies again, on its own clock, when a newer one ends. A
+  caster can dismiss its own ongoing spell at no action cost, except while
+  Incapacitated.
 
 In the two-actor encounter only Sacred Flame (against the other creature),
 Mass Healing Word (self), Cure Wounds (self, or the other creature within 5
@@ -71,7 +94,7 @@ listed fields; a missing, unknown, hidden or foreign-scene record is not used.
 | NPC row | `srd521_sense` | `profile` (`sense-v1`), `actor_ids`, `location_id`, `hidden`, `distance_feet`, `direction`, `barrier`, `sense` (`creature-type`, `hallow`, `poison`, `poisonous-creature`, `magical-contagion`), `kind` |
 | NPC row for an object | `srd521_locate` | `profile` (`locate-object-v1`), `actor_ids`, `location_id` (the caster's), `kind`, `seen_within_30_feet`, `distance_feet`, `direction`, `moving`, `heading`, `lead_in_path` |
 | The caster | `srd521_spell_areas` | One ruling per area spell, keyed by spell ID: `profile` (`spell-area-v1`), `location_id`, `hidden`, `distance_feet`, `clear_path`, `size_feet`, `creature_ids`, `half_cover_ids`, `three_quarters_cover_ids` (both subsets of the creatures), `object_ids`; Web's ruling also states `anchor` (`anchored` between two solid masses, `surface` layered across a floor, wall or ceiling, or `unanchored`) |
-| Creature | `srd521_spell_defense` | `profile` (`spell-defense-v1`), `armor_class`, `constitution_save_modifier`, `wisdom_save_modifier`, `plant`, `sleeps`, `exhaustion_immune`, and optionally `humanoid` (Hold Person offers only a creature that states `true`) |
+| Creature | `srd521_spell_defense` | `profile` (`spell-defense-v1`), `armor_class`, `constitution_save_modifier`, `wisdom_save_modifier`, `plant`, `sleeps`, `exhaustion_immune`, and optionally `humanoid` (Hold Person offers a creature that states it, `true` or `false`; one that doesn't state it is not offered) |
 | NPC row for an object | `srd521_object` | `profile` (`object-v1`), `actor_ids`, `location_id`, `hidden`, `distance_feet`, `line_of_sight`, `cover`, `armor_class`, `flammable`, `attended` (worn or carried) |
 | NPC row for a plant | `srd521_plant` | `profile` (`plant-v1`), `actor_ids`, `location_id`, `hidden`, `distance_feet`, `line_of_sight`, `cover`, `magical` |
 | NPC row | `srd521_senses` | `profile` (`attacker-senses-v1`), `actor_id`, `location_id`, `blindsight_feet`, `truesight_feet`; added to the senses of its pinned stat block |
@@ -119,8 +142,11 @@ offered. Edda has no Exhaustion or Petrified state yet.
 ## Lasting effects
 
 - **Aid** is saved as `stats.srd521_aid`, and the saved Hit Point maximum
-  includes it. Both campaign clock writers call `db.ExpireAid`, which removes
-  only its bonus. A repeat heals only an increase; a weaker one is not offered.
+  includes it. A repeat heals only an increase. A weaker Aid is offered too: it
+  changes nothing while the stronger one lasts and waits in `suppressed`. Both
+  campaign clock writers call `db.ExpireAid`, which removes only the ended
+  Aid's bonus and then applies the strongest waiting one that is still live,
+  on its own clock, without healing.
 - **Guidance** adds 1d4 to ability checks that use its skill: sheet checks, the
   Athletics fixture, sight Perception and a fall's water-entry check.
 - **Resistance** takes 1d4 from the first damage of its type each turn, before
@@ -130,7 +156,8 @@ offered. Edda has no Exhaustion or Petrified state yet.
   location and the target's ruling is within 60 feet. It adds +1 AC and saving
   throws (including Death Saving Throws) and Resistance to all damage. The
   caster takes the same damage, which nothing reduces again. A drop to 0 Hit
-  Points, a dismissal or a new bond on either creature ends it.
+  Points, a dismissal or a new bond on either creature ends it. Dismissing it
+  costs no action, and an Incapacitated caster can't.
 - **Magic Weapon** is saved on the weapon and adds to the Fighter longsword's
   attack and damage rolls. A recast removes the earlier one.
 - **Gentle Repose** is appended to the remains' `srd521_gentle_repose`.
@@ -188,7 +215,7 @@ origin; it adds to Dexterity saves only.
 | Sleep | Encounter only. The chosen creatures save (Wisdom); one that doesn't sleep or is immune to Exhaustion succeeds without rolling. A failure is Incapacitated until the end of its next turn, then it saves again; a second failure makes it Unconscious (and Prone) for the duration. Damage ends it on that creature, as does `sleep:shake` within 5 feet. Only Sleep's own condition instances end. |
 | Stinking Cloud | Concentration up to 1 minute; a Heavily Obscured 20-foot-radius Sphere, no damage and no Difficult Terrain. A creature ruled inside that starts its turn there makes a Constitution save or has a Poisoned instance from the spell until the end of that turn, and can't take an action or a Bonus Action. It may still move and take a Reaction. A success leaves no condition. `stinking-cloud:disperse` works as Fog Cloud's. |
 | Web | Concentration up to 1 hour; a 20-foot Cube, Difficult Terrain and Lightly Obscured. The ruling's `anchor` decides it: `unanchored` webs collapse, and the spell, its Concentration and the Restrained conditions it gave end at the start of the caster's next turn; `surface` webs are 5 feet deep. A creature ruled inside that enters first on a turn or starts its turn there makes a Dexterity save (once per turn, and not again while the webs hold it) or has a Restrained instance from the spell. It ends when the creature is ruled out of the webs, the spell ends or the creature breaks free: the Escape action takes a Strength (Athletics) check against the caster's spell save DC; the receipt shows the outcome, not the DC. No appearance save. When the encounter ends, no web's Restrained condition is handed back to the character. **Not modelled:** webs burning away in fire. |
-| Hold Person | Encounter only. Concentration up to 1 minute; one Humanoid (its defense ruling says `humanoid`) the caster sees within 60 feet makes a Wisdom save or has a source-bound Paralyzed instance. At the end of each of its turns it saves again; a success ends the spell on it and removes only the spell's own instance, so another source of Paralyzed stays. A new Concentration or its end ends the spell on every target. A slot of level 3 or higher allows one more target for each level, but the two-actor encounter holds one creature. |
+| Hold Person | Encounter only. Concentration up to 1 minute; one Humanoid (its defense ruling says `humanoid`) the caster sees within 60 feet makes a Wisdom save or has a source-bound Paralyzed instance. A creature ruled `humanoid: false` is offered the same way; the cast spends the slot, rolls nothing and reads as a successful save, so the receipt never says why. At the end of each of its turns it saves again; a success ends the spell on it and removes only the spell's own instance, so another source of Paralyzed stays. A new Concentration or its end ends the spell on every target. A slot of level 3 or higher allows one more target for each level, but the two-actor encounter holds one creature. |
 | Ray of Sickness | A ranged spell attack within 60 feet: 2d8 Poison damage, 1d8 more for each slot level above 1. On a hit the target also has a Poisoned instance from the spell until the end of the caster's next turn (in an encounter). A miss does neither, and no saving throw is made. A creature immune to Poisoned takes the damage and no condition. |
 | Freedom of Movement | No Concentration; 1 hour. Willing creatures the caster touches (the caster and its owner's other characters, one more for each slot level above 4) get `srd521_freedom_of_movement` in their stats. While it is live: Difficult Terrain doesn't slow the creature in an encounter; a spell or other magical effect (a condition instance whose source is a spell) can neither give it Paralyzed or Restrained, and Ray of Frost's slow doesn't reduce its Speed; and in an encounter the Escape action's `free-movement` choice spends 5 feet of movement, with no check and no action, to leave a nonmagical Grappled or Restrained instance. A web is magical, so it is escaped by check alone. A Grappled creature's Speed is 0, so the 5 feet come from the Speed that leaving gives back, and only before the turn's other movement. The Swim Speed isn't modelled: Edda has no water movement. |
 | Insect Plague | The appearance save and damage, then a save where each creature ruled inside enters first on a turn or ends its turn, once per turn. |

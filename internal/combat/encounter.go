@@ -1,6 +1,7 @@
 package combat
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 
@@ -875,8 +876,8 @@ func (e *Encounter) NPCAttackDisadvantage() []string {
 // SpendSpell enforces the SRD one-spell-slot-per-turn limit independently of
 // action versus Bonus Action costs. It resets with the actor's turn budget.
 func (e *Encounter) SpendSpell(actor uuid.UUID, bonus bool) error {
-	if e.Budget.SpellSlotSpent {
-		return fmt.Errorf("one spell slot can be spent per turn")
+	if reason := srd521.OneSlotPerTurn(e.Budget.SpellSlotSpent); reason != "" {
+		return errors.New(reason)
 	}
 	kind := srd521.SpellCast
 	if bonus {
