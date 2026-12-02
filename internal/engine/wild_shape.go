@@ -171,7 +171,7 @@ func confirmWildShapeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 		if err != nil {
 			return nil, ErrActionRefresh
 		}
-		encounter.TakeStunAdvantage()
+		encounter.SpendAdvantageAgainst(target.ID, pc.ID)
 		encounter.EndHide(srd521.HideEndAttack)
 		attack.SourceIDs = append(attack.SourceIDs, conditionSources...)
 		attack.TargetID, attack.Target = r.TargetID, r.Target

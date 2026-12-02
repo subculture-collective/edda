@@ -393,6 +393,8 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 		strength = srd521.BeastStrengthAttack(*encounter.Beast, id)
 	}
 	foeRollEffects(encounter, npc.ID, strength, &target)
+	// An Advantage rider that lasts for one attack roll is spent by this one.
+	encounter.SpendAdvantageAgainst(player.ID, npc.ID)
 	// A Sap hit gives only the NPC's next attack roll Disadvantage.
 	if sap := encounter.TakeSap(npc.ID); sap != "" {
 		target.Disadvantage = append(target.Disadvantage, sap)

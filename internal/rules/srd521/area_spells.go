@@ -190,6 +190,10 @@ type AreaSpell struct {
 	// Objects marks damage that nonmagical objects in the area also take with no
 	// save (Shatter). The object's ruling must state whether it is magical.
 	Objects bool
+	// Exposed marks a spell whose failed save outlines the creature: attack
+	// rolls against it have Advantage and it can't benefit from the Invisible
+	// condition (Faerie Fire).
+	Exposed bool
 }
 
 var areaSpells = map[string]AreaSpell{
@@ -251,7 +255,7 @@ func (a AreaSpell) SizeAt(spellLevel, slot int) int {
 
 // IsCircleSpell reports a spell this file owns.
 func IsCircleSpell(id string) bool {
-	return !IsArcaneUtility(id) && slices.ContainsFunc(slices.Concat(circleSpells, arcaneWave2Spells, arcaneWave3Spells, warlockAreaSpells, bardAreaSpells, coverageAreaSpells), func(s CohortSpell) bool { return s.ID == id })
+	return !IsArcaneUtility(id) && slices.ContainsFunc(slices.Concat(circleSpells, arcaneWave2Spells, arcaneWave3Spells, warlockAreaSpells, bardAreaSpells, coverageAreaSpells, coverage2AttackSpells, coverage2AreaSpells), func(s CohortSpell) bool { return s.ID == id })
 }
 
 // SourceID is a spell's source ID.

@@ -106,6 +106,8 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		if srd521.StudiedAttacksOpens(sheet, attack.Outcome) {
 			encounter.StudyMiss(target.ID)
 		}
+		// An Advantage rider that lasts for one attack roll is spent by it.
+		encounter.SpendAdvantageAgainst(target.ID, pc.ID)
 		// An attack roll ends Hide's Invisible condition after the roll. A Thief's
 		// Stealth Attack holds it until the attack's Sneak Attack damage and the
 		// end of the turn decide.

@@ -110,6 +110,11 @@ type TurnEffect struct {
 	// Damaged marks a save the creature's damage triggered, which waits for
 	// the engine (Hideous Laughter).
 	Damaged bool `json:"damaged,omitempty"`
+	// Unmask and Sighted belong to the Advantage rider (TurnEffectExposed):
+	// the target can't benefit from the Invisible condition, and the Advantage
+	// is for attackers that can see it.
+	Unmask  bool `json:"unmask,omitempty"`
+	Sighted bool `json:"sighted,omitempty"`
 	// EndsRound and EndsTurn name the turn at whose start the span has run
 	// out.
 	EndsRound int `json:"ends_round"`
@@ -204,9 +209,13 @@ func (e *Encounter) EndConcentrationEffects(live string) []TurnEffect {
 	return ended
 }
 
-// Shining reports a creature under Shining Smite.
+// Shining reports a creature that can't benefit from the Invisible
+// condition: under Shining Smite, or under an Advantage rider that unmasks it
+// (Faerie Fire).
 func (e *Encounter) Shining(target uuid.UUID) bool {
-	return e != nil && slices.ContainsFunc(e.TurnEffects, func(t TurnEffect) bool { return t.Kind == TurnEffectShining && t.TargetID == target })
+	return e != nil && slices.ContainsFunc(e.TurnEffects, func(t TurnEffect) bool {
+		return t.TargetID == target && (t.Kind == TurnEffectShining || t.Kind == TurnEffectExposed && t.Unmask)
+	})
 }
 
 // shiningView is a creature's conditions as attacks read them: under Shining

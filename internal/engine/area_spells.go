@@ -474,7 +474,9 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	}
 	attack.SourceIDs = append(attack.SourceIDs, sources...)
 	if encounter != nil && encounter.Status == "active" {
-		// A spell attack roll ends Hide's Invisible condition after the roll.
+		// A spell attack roll spends an Advantage rider that lasts for one
+		// attack roll and ends Hide's Invisible condition after the roll.
+		encounter.SpendAdvantageAgainst(t.ID, pc.ID)
 		encounter.EndHide(srd521.HideEndAttack)
 	}
 	r.Dice, r.Total = append(r.Dice, attack.DamageDice...), r.Total+attack.Damage
@@ -554,6 +556,8 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			encounter.DenyOpportunity(t.ID)
 		}
 		outcome += "; it can't make Opportunity Attacks until the start of its next turn"
+	case srd521.GuidingBoltSpell:
+		outcome += guidingBoltRider(encounter, pc, t, request)
 	case srd521.AcidArrowSpell:
 		if delayed {
 			outcome += fmt.Sprintf("; %dd4 more Acid damage waits for the end of its next turn", 2+r.SlotLevel-srd521.AcidArrowSlotLevel)
@@ -730,6 +734,11 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	}
 	if area.Condition != "" && area.ConditionSeconds == 0 && !area.Lasting && !area.UntilStart {
 		if err := applyAreaCondition(ctx, tx, campaignID, pc, area, spell.ID, ruled, encounter, request, r, dc, dice); err != nil {
+			return err
+		}
+	}
+	if area.Exposed {
+		if err := applyFaerieFire(ctx, tx, campaignID, pc, area, ruled, encounter, request, r, dc, dice); err != nil {
 			return err
 		}
 	}

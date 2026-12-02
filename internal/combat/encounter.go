@@ -861,6 +861,7 @@ func (e *Encounter) IncomingAttack() (srd521.IncomingAttack, error) {
 		return target, err
 	}
 	target.Advantage, target.Disadvantage, target.CriticalOnHit = facts.Advantage, facts.Disadvantage, facts.CriticalOnHit
+	target.Advantage = append(target.Advantage, e.AdvantageAgainst(player.ID, npc.ID).Labels...)
 	if reason := e.dodgeDisadvantage(*player); reason != "" {
 		target.Disadvantage = append(target.Disadvantage, reason)
 	}
@@ -884,17 +885,12 @@ func (e *Encounter) PlayerAttack() (srd521.IncomingAttack, []string, error) {
 	if err != nil {
 		return srd521.IncomingAttack{}, nil, err
 	}
-	if npc := e.npc(); npc.StunAdvantageBy == e.player().ID {
-		facts.Advantage = append(facts.Advantage, StunAdvantage)
-		facts.SourceIDs = append(facts.SourceIDs, srd521.StunningStrikeSource)
-	}
+	exposed := e.AdvantageAgainst(e.npc().ID, e.player().ID)
+	facts.Advantage = append(facts.Advantage, exposed.Labels...)
+	facts.SourceIDs = append(facts.SourceIDs, exposed.Sources...)
 	if reason := e.vexAdvantage(e.npc().ID); reason != "" {
 		facts.Advantage = append(facts.Advantage, reason)
 		facts.SourceIDs = append(facts.SourceIDs, srd521.MasterySource(srd521.MasteryVex))
-	}
-	if e.Shining(e.npc().ID) {
-		facts.Advantage = append(facts.Advantage, ShiningAdvantage)
-		facts.SourceIDs = append(facts.SourceIDs, srd521.SourceID(srd521.ShiningSmiteSpell))
 	}
 	if e.StudiedTarget() {
 		facts.Advantage = append(facts.Advantage, srd521.StudiedAdvantage)

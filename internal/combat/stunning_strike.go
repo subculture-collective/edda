@@ -25,19 +25,10 @@ func (e *Encounter) StunSlow(target, monk uuid.UUID) (before, after int) {
 }
 
 // StunAdvantageFor gives the next attack roll against target Advantage until
-// the start of the monk's next turn.
+// the start of the monk's next turn: an Advantage rider (riders.go).
 func (e *Encounter) StunAdvantageFor(target, monk uuid.UUID) {
-	if a := e.actor(target); a != nil {
-		a.StunAdvantageBy = monk
-	}
-}
-
-// TakeStunAdvantage consumes the Advantage the player's attack roll took from
-// the target, once.
-func (e *Encounter) TakeStunAdvantage() {
-	if npc := e.npc(); npc.StunAdvantageBy == e.player().ID {
-		npc.StunAdvantageBy = uuid.Nil
-	}
+	round, turn := e.UntilTurnStartOf(monk)
+	e.AddAdvantageRider(TurnEffect{ID: "stunning-strike:" + monk.String(), Spell: srd521.StunningStrikeSource, CasterID: monk, TargetID: target, Choice: StunAdvantage, Amount: 1}, round, turn)
 }
 
 // StunnedUntilNextTurn records the Stunned instance of a failed save, which
