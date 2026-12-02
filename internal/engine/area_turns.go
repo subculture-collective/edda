@@ -101,8 +101,9 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 		r.areaNotes = append(r.areaNotes, fmt.Sprintf("Sleep ends on %s: its concentration ended.", actorName(encounter, target)))
 	}
 	if encounter.Hold != nil && (!live || concentration.ID != encounter.Hold.CastID) {
+		label := encounter.Hold.Label()
 		for _, id := range encounter.EndHolds() {
-			r.areaNotes = append(r.areaNotes, fmt.Sprintf("Hold Person ends on %s: its concentration ended.", actorName(encounter, id)))
+			r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s ends on %s: its concentration ended.", label, actorName(encounter, id)))
 		}
 	}
 	if h := encounter.Hail; h != nil && fixture != nil {
@@ -260,6 +261,35 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 				receipt.Reason += " It is not Restrained: spells and other magical effects can't restrain it, or it is immune."
 			}
 		}
+	case srd521.BlackTentaclesSpell:
+		if !ok {
+			rolls, err := srd521.RollAreaDamage(spell, 0, zone.Slot, r.dice)
+			if err != nil {
+				return err
+			}
+			h, err := damageAreaTarget(ctx, r.tx, r.campaignID, id, actor.Player, []srd521.DamagePart{{Type: rolls[0].Type, Amount: rolls[0].Total}}, fmt.Sprintf("zone-%s-%s", zone.CastID, key), encounter, r.dice)
+			if err != nil {
+				return err
+			}
+			receipt.Dice, receipt.Damage = rolls[0].Dice, h.Taken
+			receipt.Reason += fmt.Sprintf(" It takes %d bludgeoning damage.", h.Taken) + h.Note
+			// A creature the tentacles already hold stays Restrained by this one
+			// instance; a new one is not stacked.
+			if instance := tentacleInstance(zone.CastID); !slices.ContainsFunc(actor.Instances, func(i srd521.ConditionInstance) bool { return i.ID == instance.ID }) && activeEncounter(encounter) {
+				applied, err := ApplyConditionInstance(ctx, r.tx, r.campaignID, id, encounter, instance, r.dice)
+				if err != nil {
+					return err
+				}
+				if applied.Applied {
+					if encounter.Active().ID == id {
+						encounter.StopIfPinned()
+					}
+					receipt.Reason += " It has the Restrained condition until the spell ends or it frees itself."
+				} else {
+					receipt.Reason += " It is immune to the Restrained condition."
+				}
+			}
+		}
 	case srd521.InsectPlagueSpell:
 		rolls, err := srd521.RollAreaDamage(spell, 0, zone.Slot, r.dice)
 		if err != nil {
@@ -352,10 +382,15 @@ func (r *emanationRun) holdRepeat(ctx context.Context, encounter *combat.Encount
 		return err
 	}
 	name := actorName(encounter, creature)
-	receipt := &srd521.AreaSaveReceipt{RulesVersion: "srd-5.2.1", CastID: h.CastID, Spell: srd521.HoldPersonSpell, CreatureID: creature.String(), Creature: name, Trigger: "repeat", Success: ok, SourceIDs: []string{srd521.SourceID(srd521.HoldPersonSpell)}}
+	spell := srd521.HoldPersonSpell
+	if h.Spell != "" {
+		spell = h.Spell
+	}
+	label := h.Label()
+	receipt := &srd521.AreaSaveReceipt{RulesVersion: "srd-5.2.1", CastID: h.CastID, Spell: spell, CreatureID: creature.String(), Creature: name, Trigger: "repeat", Success: ok, SourceIDs: []string{srd521.SourceID(spell)}}
 	if ok {
 		encounter.EndHold(creature)
-		receipt.Reason = fmt.Sprintf("%s succeeds on the repeated Wisdom save: Hold Person ends on it.", name)
+		receipt.Reason = fmt.Sprintf("%s succeeds on the repeated Wisdom save: %s ends on it.", name, label)
 	} else {
 		receipt.Reason = fmt.Sprintf("%s fails the repeated Wisdom save and stays Paralyzed.", name)
 	}

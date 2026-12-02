@@ -575,8 +575,8 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		if sees {
 			plan.Targets, err = readCohortPlants(ctx, database, campaign, pc, rangeFeet, lock)
 		}
-	case spell.ID == srd521.HoldPersonSpell || isAffliction(spell.ID):
-		plan.MaxTargets = srd521.HoldPersonTargets(slot)
+	case srd521.IsHoldSpell(spell.ID) || isAffliction(spell.ID):
+		plan.MaxTargets = srd521.HoldTargets(spell.ID, slot)
 		if isAffliction(spell.ID) {
 			plan.MaxTargets = srd521.AfflictionTargets(spell.ID, slot)
 		}
@@ -651,7 +651,11 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		if sees {
 			plan.Targets, err = readCohortCreatures(ctx, database, campaign, pc, ranged, lock)
 		}
-	case attacks || spell.ID == srd521.BlightSpell:
+	case attacks || srd521.CreatureSave(spell.ID) || spell.ID == srd521.MagicMissileSpell:
+		if srd521.IsStrikeSpell(spell.ID) {
+			plan.Strikes = srd521.StrikeCount(spell.ID, slot)
+			plan.MaxTargets = plan.Strikes
+		}
 		if spell.ID == srd521.AcidArrowSpell {
 			var encounter *combat.Encounter
 			if encounter, err = ReadEncounter(ctx, database, campaign.ID); err != nil {
@@ -675,23 +679,23 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 				plan.MaxTargets = srd521.ChromaticTargets(slot)
 			}
 		}
-		if spell.ID == srd521.FireBoltSpell {
+		if spell.ID == srd521.FireBoltSpell || spell.ID == srd521.SorcerousBurstSpell {
 			var objects []CohortTarget
 			if objects, err = readCohortObjects(ctx, database, campaign, pc, nil, ranged, lock); err == nil {
 				plan.Targets = append(plan.Targets, objects...)
 			}
 		}
-		if spell.ID == srd521.BlightSpell && !sees {
+		if srd521.CreatureSave(spell.ID) && !sees {
 			plan.Targets = nil
 		}
 	case hasArea:
-		if spell.ID == srd521.EntangleSpell {
+		if restrains(spell.ID) {
 			encounter, err := ReadEncounter(ctx, database, campaign.ID)
 			if err != nil {
 				return "", err
 			}
 			if encounter == nil || encounter.Status != "active" {
-				return "Entangle needs an active encounter: a restrained creature's escape is tracked only there.", nil
+				return spell.Label + " needs an active encounter: a restrained creature's escape is tracked only there.", nil
 			}
 		}
 		needDefense := area.Ability == "constitution" || area.Ability == "wisdom" || area.Ability == "strength"
@@ -700,10 +704,10 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 			return reason, err
 		}
 		switch {
-		case spell.ID == srd521.EntangleSpell && slices.ContainsFunc(plan.Area.Creatures, func(t CohortTarget) bool {
+		case restrains(spell.ID) && slices.ContainsFunc(plan.Area.Creatures, func(t CohortTarget) bool {
 			return t.Kind == "creature" && t.Defense.Strength == nil
 		}):
-			// Entangle reads a Strength saving throw; a creature without a
+			// Entangle and Black Tentacles read a Strength saving throw; a creature without a
 			// ruled modifier would be spared by a guess.
 			return unresolvedArea, nil
 		case spell.ID == srd521.SleepSpell:
@@ -744,7 +748,7 @@ func circleEncounterLimit(plan *CohortPlan, encounter *combat.Encounter, pc doma
 		if plan.Teleport != nil && plan.Teleport.Foe == nil {
 			return "Misty Step needs its destination's distance from the foe ruled for an encounter."
 		}
-	case spell.ID == srd521.EntangleSpell && plan.Area != nil:
+	case restrains(spell.ID) && plan.Area != nil:
 		// The restraint is tracked for the encounter's creatures only.
 		for _, c := range plan.Area.Creatures {
 			if c.ID != pc.ID && !slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool { return a.ID == c.ID }) {
@@ -776,7 +780,7 @@ func circleExcluded(plan *CohortPlan, encounter *combat.Encounter, pc domain.Pla
 		return t.ID != pc.ID
 	case spell.ID == srd521.LesserRestoration:
 		return t.Holder != pc.ID
-	case attacks || spell.ID == srd521.BlightSpell || spell.ID == srd521.HoldPersonSpell || spell.ID == srd521.AnimalFriendshipSpell || spell.ID == srd521.ChainLightningSpell || isAffliction(spell.ID):
+	case attacks || srd521.CreatureSave(spell.ID) || srd521.IsHoldSpell(spell.ID) || spell.ID == srd521.MagicMissileSpell || spell.ID == srd521.AnimalFriendshipSpell || spell.ID == srd521.ChainLightningSpell || isAffliction(spell.ID):
 		if t.Kind != "creature" {
 			return false
 		}
@@ -830,6 +834,12 @@ func ReadCreatureFacts(ctx context.Context, database statedb.DBTX, campaignID, i
 	f.Dex = facts.DexSave
 	f.Defense, _ = ParseSpellDefense(defense)
 	return f, nil
+}
+
+// restrains reports an area spell that Restrains on a failed Strength save and
+// tracks the escape: Entangle and Black Tentacles.
+func restrains(id string) bool {
+	return id == srd521.EntangleSpell || id == srd521.BlackTentaclesSpell
 }
 
 // isAffliction reports a spell that gives a condition for a fixed span without

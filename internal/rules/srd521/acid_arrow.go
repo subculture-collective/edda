@@ -126,10 +126,15 @@ func ResolveAcidArrow(sheet *CharacterSheet, slotLevel, armorClass int, facts In
 // ResolveDelayedAcid rolls a due event's 2d4 once and returns the resolved
 // copy. Only an event whose turn ended can resolve.
 func ResolveDelayedAcid(event DelayedDamage, dice Dice) (DelayedDamage, error) {
-	if event.Spell != AcidArrowSpell || event.Phase != DelayedTargetTurnEnd || event.Status != DelayedDue || dice == nil {
+	if (event.Spell != AcidArrowSpell && event.Spell != VitriolicSphereSpell) || event.Phase != DelayedTargetTurnEnd || event.Status != DelayedDue || dice == nil {
 		return event, fmt.Errorf("no delayed Acid Arrow damage is due")
 	}
-	values, total, err := rollD4s(acidArrowTickDice+max(0, event.Slot-AcidArrowSlotLevel), dice)
+	count := acidArrowTickDice + max(0, event.Slot-AcidArrowSlotLevel)
+	if event.Spell == VitriolicSphereSpell {
+		// A higher slot adds to Vitriolic Sphere's first damage only.
+		count = VitriolicDelayedDice
+	}
+	values, total, err := rollD4s(count, dice)
 	if err != nil {
 		return event, err
 	}
@@ -141,6 +146,10 @@ func ResolveDelayedAcid(event DelayedDamage, dice Dice) (DelayedDamage, error) {
 // roll, or what is left after the Resistance the damage pipeline applied.
 func (d DelayedDamage) Taking(damage int, resisted *ResistanceReceipt) DelayedDamage {
 	d.Damage, d.Resistance = damage, resisted
-	d.Reason = fmt.Sprintf("At the end of %s's turn, Acid Arrow deals %d more Acid damage.%s", d.Target, damage, ResistanceNote(resisted))
+	label := "Acid Arrow"
+	if d.Spell == VitriolicSphereSpell {
+		label = "Vitriolic Sphere"
+	}
+	d.Reason = fmt.Sprintf("At the end of %s's turn, %s deals %d more Acid damage.%s", d.Target, label, damage, ResistanceNote(resisted))
 	return d
 }

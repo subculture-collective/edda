@@ -48,7 +48,9 @@ func (e *Encounter) Collapsed() bool {
 // HoldEffect is the caster's live Hold Person: the creatures it holds, each
 // with one Paralyzed instance from this cast, and the caster's save DC.
 type HoldEffect struct {
-	CastID   string      `json:"cast_id"`
+	CastID string `json:"cast_id"`
+	// Spell is the hold spell; empty means Hold Person.
+	Spell    string      `json:"spell,omitempty"`
 	CasterID uuid.UUID   `json:"caster_id"`
 	DC       int         `json:"dc"`
 	Targets  []uuid.UUID `json:"targets"`
@@ -56,7 +58,20 @@ type HoldEffect struct {
 
 // HoldInstance is the Paralyzed instance Hold Person gives one creature.
 func HoldInstance(castID string) srd521.ConditionInstance {
-	return srd521.ConditionInstance{ID: "hold-person:" + castID, Condition: srd521.ConditionParalyzed, Source: srd521.HoldPersonSource}
+	return HoldInstanceOf(srd521.HoldPersonSpell, castID)
+}
+
+// HoldInstanceOf is the Paralyzed instance a hold spell gives one creature.
+func HoldInstanceOf(spell, castID string) srd521.ConditionInstance {
+	return srd521.ConditionInstance{ID: spell + ":" + castID, Condition: srd521.ConditionParalyzed, Source: srd521.HoldSource(spell)}
+}
+
+// Label is the hold spell's name.
+func (h HoldEffect) Label() string {
+	if h.Spell == srd521.HoldMonsterSpell {
+		return "Hold Monster"
+	}
+	return "Hold Person"
 }
 
 // StartHold records that the caster holds target, whose instance the engine has
@@ -79,13 +94,22 @@ func (e *Encounter) EndHold(target uuid.UUID) bool {
 		return false
 	}
 	if a := e.actor(target); a != nil {
-		a.Conditions, _ = a.Without(func(i srd521.ConditionInstance) bool { return i.ID == HoldInstance(e.Hold.CastID).ID })
+		a.Conditions, _ = a.Without(func(i srd521.ConditionInstance) bool {
+			return i.ID == HoldInstanceOf(holdSpell(e.Hold), e.Hold.CastID).ID
+		})
 	}
 	e.Hold.Targets = slices.DeleteFunc(e.Hold.Targets, func(id uuid.UUID) bool { return id == target })
 	if len(e.Hold.Targets) == 0 {
 		e.Hold = nil
 	}
 	return true
+}
+
+func holdSpell(h *HoldEffect) string {
+	if h.Spell == "" {
+		return srd521.HoldPersonSpell
+	}
+	return h.Spell
 }
 
 // EndHolds ends Hold Person on every creature it holds and returns them.
@@ -438,7 +462,7 @@ func (e *Encounter) StopIfPinned() {
 // it before it hands the player's conditions back, so none outlives the turn
 // order that would end it.
 func (e *Encounter) EndSpellConditions() {
-	for _, source := range []string{srd521.WebSource, srd521.EntangleSource, srd521.AnimalFriendshipSource, srd521.StinkingCloudSource, srd521.RayOfSicknessSource, srd521.HoldPersonSource, srd521.ColorSpraySource, srd521.BlindnessDeafnessSource, srd521.CharmPersonSource, srd521.CharmMonsterSource} {
+	for _, source := range []string{srd521.WebSource, srd521.EntangleSource, srd521.BlackTentaclesSource, srd521.AnimalFriendshipSource, srd521.StinkingCloudSource, srd521.RayOfSicknessSource, srd521.HoldPersonSource, srd521.HoldMonsterSource, srd521.PowerWordStunSource, srd521.SunburstSource, srd521.ColorSpraySource, srd521.BlindnessDeafnessSource, srd521.CharmPersonSource, srd521.CharmMonsterSource} {
 		e.EndSource(source)
 	}
 	e.Hold, e.Afflictions = nil, nil

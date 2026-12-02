@@ -256,7 +256,10 @@ for both, plus Gentle Repose and Locate Object for the Wizard and Insect Plague
 for the Sorcerer. The [first wave](spell-cohort.md#first-wave-of-sorcerer-and-wizard-spells)
 adds Chill Touch, Charm Person, Chromatic Orb, Color Spray, Blindness/Deafness,
 Charm Monster, Chain Lightning and Circle of Death for both, and Acid Arrow for
-the Wizard.
+the Wizard. The [second wave](spell-cohort.md#second-wave-of-sorcerer-and-wizard-spells)
+adds Disintegrate, Finger of Death, Freezing Sphere, Hold Monster, Magic Missile,
+Power Word Stun, Scorching Ray, Shatter, Sunburst and Vitriolic Sphere for both,
+Sorcerous Burst for the Sorcerer and Black Tentacles for the Wizard.
 
 **Adding a spell.** Add its `CohortSpell` record (and its preview and
 confirmation, as for any cohort spell). If the printed Sorcerer or Wizard list

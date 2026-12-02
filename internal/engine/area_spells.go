@@ -255,8 +255,8 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 		result(first, "withers and dies; it makes no saving throw")
 	case spell.ID == srd521.AnimalFriendshipSpell:
 		return confirmAnimalFriendship(ctx, tx, campaignID, pc, targets, encounter, request, r, dc, dice)
-	case spell.ID == srd521.HoldPersonSpell:
-		return confirmHoldPerson(ctx, tx, campaignID, pc, targets, encounter, request, r, dc, dice)
+	case srd521.IsHoldSpell(spell.ID):
+		return confirmHoldPerson(ctx, tx, campaignID, pc, spell.ID, targets, encounter, request, r, dc, dice)
 	case spell.ID == srd521.FreedomOfMovementSpell:
 		for _, t := range targets {
 			effect, err := json.Marshal(srd521.FreedomOfMovementEffect{CastID: request.ActionID.String(), CasterID: pc.ID.String(), StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.FreedomOfMovementSeconds})
@@ -275,8 +275,10 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 			}
 			result(t, "is freed for 1 hour: Difficult Terrain doesn't slow it, spells and other magical effects can neither reduce its Speed nor give it the Paralyzed or Restrained condition, it has a Swim Speed equal to its Speed, and it can spend 5 feet of movement to escape a nonmagical restraint")
 		}
-	case spell.ID == srd521.BlightSpell:
-		return confirmBlight(ctx, tx, campaignID, pc, first, encounter, request, r, dc, dice)
+	case srd521.CreatureSave(spell.ID):
+		return confirmCreatureSave(ctx, tx, campaignID, pc, spell, first, encounter, request, r, dc, dice)
+	case spell.ID == srd521.MagicMissileSpell:
+		return confirmMissiles(ctx, tx, campaignID, pc, targets, encounter, request, r, dice)
 	case attacks:
 		return confirmSpellAttacks(ctx, tx, campaignID, pc, sheet, plan, targets, encounter, request, r, dice)
 	case spell.ID == srd521.ChainLightningSpell:
@@ -293,36 +295,46 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 	return nil
 }
 
-// confirmBlight rolls the Constitution save of one visible creature: a Plant
-// creature fails it automatically.
-func confirmBlight(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, t game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
-	spell, _ := srd521.CohortSpellByID(srd521.BlightSpell)
+// confirmCreatureSave rolls the save of one visible creature (Blight,
+// Disintegrate, Finger of Death). A Plant creature fails Blight's save
+// automatically.
+func confirmCreatureSave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, spell srd521.CohortSpell, t game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
+	area, _ := srd521.AreaSpellByID(spell.ID)
 	rolls, err := srd521.RollAreaDamage(spell, 0, r.SlotLevel, dice)
 	if err != nil {
 		return err
 	}
-	saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, t.ID, "constitution", "none", dc, encounter)
+	saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, t.ID, area.Ability, "none", dc, encounter)
 	if err != nil || saver.Character || saver.Defense == nil {
 		return cmpErr(err)
 	}
-	saver.Save.AutoFail = saver.Defense.Plant
+	plant := spell.ID == srd521.BlightSpell && saver.Defense.Plant
+	saver.Save.AutoFail = saver.Save.AutoFail || plant
 	ok, err := saver.Save.Resolve(dice)
 	if err != nil {
 		return err
 	}
-	area, _ := srd521.AreaSpellByID(srd521.BlightSpell)
 	r.Dice, r.Total = rolls[0].Dice, rolls[0].Total
 	amount := area.SaveDamage(rolls[0].Total, ok)
 	parts := []srd521.DamagePart{{Type: rolls[0].Type, Amount: amount}}
-	h, err := damageAreaTarget(ctx, tx, campaignID, t.ID, false, parts, "blight-"+request.ActionID.String(), encounter, dice)
+	h, err := damageAreaTarget(ctx, tx, campaignID, t.ID, false, parts, spell.ID+"-"+request.ActionID.String(), encounter, dice)
 	if err != nil {
 		return err
 	}
-	word := saveWord(ok, "constitution")
-	if saver.Defense.Plant {
+	word := saveWord(ok, area.Ability)
+	if plant {
 		word = "is a Plant creature and fails the Constitution save automatically"
 	}
-	r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: fmt.Sprintf("%s: takes %d necrotic damage", word, h.Taken) + h.Note})
+	outcome := fmt.Sprintf("%s: takes %d %s damage", word, h.Taken, rolls[0].Type) + h.Note
+	if spell.ID == srd521.DisintegrateSpell {
+		switch {
+		case amount == 0:
+			outcome = word + ": no effect"
+		case h.Killed:
+			outcome += "; it is reduced to 0 Hit Points and disintegrates: only fine dust remains, and its nonmagical worn and carried gear turns to dust with it"
+		}
+	}
+	r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
 	return nil
 }
 
@@ -371,7 +383,7 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	cantrip, _ := srd521.AttackSpellByID(spell.ID)
 	// Chromatic Orb's damage type is the caster's choice.
 	damageType := ""
-	if spell.ID == srd521.ChromaticOrbSpell {
+	if spell.ID == srd521.ChromaticOrbSpell || spell.ID == srd521.SorcerousBurstSpell {
 		damageType, cantrip.Type = plan.Choice, plan.Choice
 	}
 	now, err := damageClock(ctx, tx, campaignID, encounter)
@@ -581,6 +593,14 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 					parts = append(parts, srd521.DamagePart{Type: roll.Type, Amount: amount})
 				}
 			}
+			// A failed save may also leave later damage (scheduled before the
+			// damage, which can end the encounter) and a lasting condition.
+			var later string
+			if !ok && area.Later != nil {
+				if later, err = scheduleAreaLater(encounter, area, spell.ID, pc, t, request, r.SlotLevel); err != nil {
+					return err
+				}
+			}
 			h, err := damageAreaTarget(ctx, tx, campaignID, t.ID, saver.Character, parts, "area-"+request.ActionID.String(), encounter, dice)
 			if err != nil {
 				return err
@@ -593,6 +613,21 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 				outcome += fmt.Sprintf(": takes %s damage", damageList(parts))
 			}
 			outcome += h.Note
+			outcome += later
+			if !ok && area.Lasting {
+				note, err := applyTentacles(ctx, tx, campaignID, t, encounter, request.ActionID.String(), dice)
+				if err != nil {
+					return err
+				}
+				outcome += note
+			}
+			if !ok && area.ConditionSeconds > 0 {
+				note, err := applyLastingAreaCondition(ctx, tx, campaignID, pc, area, spell.ID, t, encounter, request, dc, dice)
+				if err != nil {
+					return err
+				}
+				outcome += note
+			}
 			entry := srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome, HPBefore: h.HPBefore, HPAfter: h.HPAfter}
 			if spell.ID == srd521.ConeOfColdSpell && h.Killed {
 				if err := freeze(ctx, tx, campaignID, t.ID, saver.Character, request); err != nil {
@@ -603,7 +638,7 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			r.Results = append(r.Results, entry)
 		}
 	}
-	if area.Condition != "" {
+	if area.Condition != "" && area.ConditionSeconds == 0 && !area.Lasting {
 		if err := applyAreaCondition(ctx, tx, campaignID, pc, area, spell.ID, ruled, encounter, request, r, dc, dice); err != nil {
 			return err
 		}
@@ -657,6 +692,8 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Wind Wall", Outcome: fmt.Sprintf("a wall of strong wind rises from the ground along the ruled continuous path, %d feet long, 15 feet high and 1 foot thick, for up to 1 minute; its damage was rolled once, as it appeared; ruled in it: %s", *ruled.Ruling.Size, ruled.Names())})
 	case srd521.InsectPlagueSpell:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Insect Plague", Outcome: "locusts fill the ruled Sphere, Lightly Obscured and Difficult Terrain, for up to 10 minutes"})
+	case srd521.BlackTentaclesSpell:
+		r.Results = append(r.Results, srd521.CohortResult{Target: "Black Tentacles", Outcome: fmt.Sprintf("squirming tentacles fill the ruled %d-foot square, Difficult Terrain, for up to 1 minute; a creature that enters or ends its turn there saves once per turn; ruled in it: %s", *ruled.Ruling.Size, ruled.Names())})
 	case srd521.IceStormSpell:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Ice Storm", Outcome: "the hailstones make the ruled Cylinder Difficult Terrain until the end of your next turn"})
 	}
@@ -667,7 +704,7 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	switch {
 	case srd521.ZoneSpell(spell.ID):
 		zone := &combat.SpellZone{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, Slot: r.SlotLevel, Members: members, Saved: map[string]string{}, Anchor: ruled.Ruling.Anchor, Round: encounter.Round, Turn: encounter.Turn, DC: dc}
-		if spell.ID == srd521.InsectPlagueSpell {
+		if spell.ID == srd521.InsectPlagueSpell || spell.ID == srd521.BlackTentaclesSpell {
 			// The appearance save counts as these creatures' save for the turn.
 			for _, id := range castSaved {
 				zone.Saved[id.String()] = turnKey(encounter)
@@ -765,6 +802,10 @@ func endZone(e *combat.Encounter) {
 	if e.Zone != nil && e.Zone.Spell == srd521.EntangleSpell {
 		e.EndSource(srd521.EntangleSource)
 	}
+	// So do Black Tentacles' tentacles.
+	if e.Zone != nil && e.Zone.Spell == srd521.BlackTentaclesSpell {
+		e.EndSource(srd521.BlackTentaclesSource)
+	}
 	e.Zone = nil
 }
 
@@ -777,7 +818,7 @@ func endConcentrationEffects(e *combat.Encounter) {
 
 // confirmHoldPerson rolls each chosen Humanoid's Wisdom save. A creature that
 // fails is Paralyzed through the shared condition adapter, unless it is immune.
-func confirmHoldPerson(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
+func confirmHoldPerson(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, spellID string, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
 	if !activeEncounter(encounter) {
 		return ErrActionRefresh
 	}
@@ -785,7 +826,12 @@ func confirmHoldPerson(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 		if t.Kind != "creature" || encounterActor(encounter, t.ID) == nil || t.Defense == nil {
 			return ErrActionRefresh
 		}
-		switch srd521.StatedValidity(t.Defense.Humanoid) {
+		// Hold Monster takes any creature; Hold Person a Humanoid only.
+		validity := srd521.TargetValid
+		if spellID == srd521.HoldPersonSpell {
+			validity = srd521.StatedValidity(t.Defense.Humanoid)
+		}
+		switch validity {
 		case srd521.TargetUnverified:
 			return ErrActionRefresh
 		case srd521.TargetInvalid:
@@ -806,7 +852,7 @@ func confirmHoldPerson(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: saveWord(true, "wisdom") + ": it is not held"})
 			continue
 		}
-		applied, err := ApplyConditionInstance(ctx, tx, campaignID, t.ID, encounter, combat.HoldInstance(request.ActionID.String()), dice)
+		applied, err := ApplyConditionInstance(ctx, tx, campaignID, t.ID, encounter, combat.HoldInstanceOf(spellID, request.ActionID.String()), dice)
 		if err != nil {
 			return err
 		}
@@ -814,7 +860,11 @@ func confirmHoldPerson(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 		if !applied.Applied {
 			outcome += ": it is immune to the Paralyzed condition"
 		} else {
-			encounter.StartHold(t.ID, combat.HoldEffect{CastID: request.ActionID.String(), CasterID: pc.ID, DC: dc})
+			hold := combat.HoldEffect{CastID: request.ActionID.String(), CasterID: pc.ID, DC: dc}
+			if spellID != srd521.HoldPersonSpell {
+				hold.Spell = spellID
+			}
+			encounter.StartHold(t.ID, hold)
 			outcome += ": it has the Paralyzed condition, and saves again at the end of each of its turns"
 		}
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
