@@ -213,6 +213,9 @@ type TurnBudget struct {
 	LightUsed   bool   `json:"light_used,omitempty"`
 	// Commanded is the Command the active creature follows this turn.
 	Commanded string `json:"commanded,omitempty"`
+	// Dazed says the active creature failed Cunning Strike's Daze save: this
+	// turn it has only one of a move, an action or a Bonus Action.
+	Dazed bool `json:"dazed,omitempty"`
 	// StunUsed says the Monk already used Stunning Strike this turn.
 	StunUsed bool `json:"stun_used,omitempty"`
 	// SneakAttackUsed says the Rogue's Sneak Attack dealt damage this turn,

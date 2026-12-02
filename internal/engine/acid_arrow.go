@@ -87,8 +87,10 @@ func damageCreature(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.
 	err = tx.QueryRow(ctx, `UPDATE npcs SET hp=GREATEST(0,hp-$1),alive=(hp-$1>0),properties=CASE WHEN alive AND hp-$1<=0 THEN jsonb_set(COALESCE(properties,'{}'::jsonb),'{`+srd521.DeathRecordKey+`}',$4::jsonb) ELSE properties END,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 RETURNING hp`, damage, creatureID, campaignID, death).Scan(&hp)
 	// Damage ends Sleep on the creature that takes it, and only Sleep.
 	encounter.WakeOnDamage(creatureID)
-	// Damage also ends Animal Friendship on the creature that takes it.
+	// Damage also ends Animal Friendship on the creature that takes it, and a
+	// Cunning Strike Knock Out.
 	encounter.EndFriendshipOnDamage(creatureID)
+	encounter.EndKnockOutOnDamage(creatureID)
 	// Damage ends a charm on the creature, which then knows who charmed it.
 	if err == nil {
 		err = recordCharmEnded(ctx, tx, campaignID, encounter.EndOnDamage(creatureID))

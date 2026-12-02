@@ -9,7 +9,11 @@ Properties, Mastery Properties) and 180-181 (Dash, Dodge); adapted, see
 `martial-attack` takes the ID of an equipped weapon whose `srd521_id` names a
 row of the pinned Weapons table (batches #247-#249, 36 weapons). The entry may
 add choices after a `+`: `+no-mastery`, `+divine-radiant` or
-`+divine-necrotic`, and `+cunning-trip` or `+cunning-withdraw`.
+`+divine-necrotic`, Cunning Strike's `+cunning-<effect>` (up to two with
+Improved Cunning Strike, see [the Rogue](rogue.md#features)), and
+`+shillelagh-force` on a Club or Quarterstaff under a live Shillelagh (see
+[Ranger spells](spell-cohort.md#ranger-spells)). A live Shillelagh also
+changes the weapon's die and the ability the attack rolls.
 
 - **Who attacks.** The original Fighter, the isolated Barbarian, Cleric,
   Druid, Fighter, Monk, Paladin, Ranger and Rogue fixtures, and the Cleric,

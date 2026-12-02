@@ -53,10 +53,12 @@ const (
 // rogueCapabilities are the Rogue fixture's capability rows at level.
 func rogueCapabilities(level int, add func(minLevel int, id, label, source string)) {
 	add(1, FeatureSneakAttack, fmt.Sprintf("Sneak Attack (%dd6, once per turn; Finesse or Ranged weapon)", SneakAttackDice(level)), sneakAttackSource)
-	add(CunningStrikeLevel, FeatureCunningStrike, "Cunning Strike (forgo 1d6 of Sneak Attack for Trip or Withdraw)", cunningStrikeSource)
+	add(CunningStrikeLevel, FeatureCunningStrike, "Cunning Strike (forgo Sneak Attack d6s for Poison, Trip or Withdraw)", cunningStrikeSource)
 	add(SteadyAimLevel, FeatureSteadyAim, "Steady Aim (Bonus Action; no movement this turn)", SteadyAimSource)
 	add(UncannyDodgeLevel, FeatureUncannyDodge, "Uncanny Dodge (Reaction; halve an attack's damage)", uncannyDodgeSource)
 	add(RogueEvasionLevel, FeatureEvasion, "Evasion", rogueEvasionSource)
+	add(ImprovedCunningStrikeLevel, FeatureImprovedCunningStrike, "Improved Cunning Strike (up to two Cunning Strike effects)", improvedStrikeSource)
+	add(DeviousStrikesLevel, FeatureDeviousStrikes, "Devious Strikes (Cunning Strike adds Daze, Knock Out and Obscure)", deviousStrikesSource)
 	add(ReliableTalentLevel, FeatureReliableTalent, "Reliable Talent (a proficient skill check's d20 of 9 or lower counts as 10)", reliableTalentSource)
 	add(SlipperyMindLevel, FeatureSlipperyMind, "Slippery Mind (Wisdom and Charisma saving throw proficiency)", slipperyMindSource)
 	add(ElusiveLevel, FeatureElusive, "Elusive (no attack roll against you has Advantage)", ElusiveSource)

@@ -23,10 +23,11 @@ func TestRogueFixtureFeaturesFollowTheClassTable(t *testing.T) {
 		3:  {FeatureSneakAttack, FeatureSteadyAim},
 		5:  {FeatureSneakAttack, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge},
 		7:  {FeatureSneakAttack, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureReliableTalent},
-		14: {FeatureSneakAttack, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureReliableTalent},
-		15: {FeatureSneakAttack, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureReliableTalent, FeatureSlipperyMind},
-		18: {FeatureSneakAttack, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureReliableTalent, FeatureSlipperyMind, FeatureElusive},
-		20: {FeatureSneakAttack, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureReliableTalent, FeatureSlipperyMind, FeatureElusive, FeatureStrokeOfLuck},
+		11: {FeatureSneakAttack, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureImprovedCunningStrike, FeatureReliableTalent},
+		14: {FeatureSneakAttack, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureImprovedCunningStrike, FeatureDeviousStrikes, FeatureReliableTalent},
+		15: {FeatureSneakAttack, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureImprovedCunningStrike, FeatureDeviousStrikes, FeatureReliableTalent, FeatureSlipperyMind},
+		18: {FeatureSneakAttack, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureImprovedCunningStrike, FeatureDeviousStrikes, FeatureReliableTalent, FeatureSlipperyMind, FeatureElusive},
+		20: {FeatureSneakAttack, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureImprovedCunningStrike, FeatureDeviousStrikes, FeatureReliableTalent, FeatureSlipperyMind, FeatureElusive, FeatureStrokeOfLuck},
 	}
 	for level, features := range want {
 		sheet := rogueBuild(t, level).sheet()

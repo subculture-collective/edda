@@ -38,6 +38,24 @@ const (
 	// meanwhile. It ends with the caster's Concentration.
 	TurnEffectPhantasmal = "phantasmal-killer"
 
+	// TurnEffectEnsnaring is Ensnaring Strike on its Restrained target: at the
+	// start of each of its turns it takes the spell's Piercing dice while the
+	// Restrained instance of the same cast is on it, then it tries to break
+	// free with a Strength (Athletics) check against the spell save DC. It
+	// ends with the caster's Concentration.
+	TurnEffectEnsnaring = "ensnaring-strike"
+	// TurnEffectPoison and TurnEffectKnockOut are the Cunning Strike effects
+	// that last: a Constitution save at the end of each of the target's turns
+	// (Amount is its modifier, DC the Rogue's), whose success ends the effect
+	// and the condition instance it gave (Choice is that instance's ID).
+	// Knock Out also ends when the target takes damage.
+	TurnEffectPoison   = "cunning-poison"
+	TurnEffectKnockOut = "cunning-knock-out"
+	// TurnEffectDaze is Cunning Strike's Daze on a creature that failed its
+	// Constitution save: on its next turn it has only one of a move, an action
+	// or a Bonus Action (Budget.Dazed), and the record goes as that turn starts.
+	TurnEffectDaze = "cunning-daze"
+
 	// ShiningAdvantage labels the Advantage Shining Smite gives attack rolls
 	// against its target.
 	ShiningAdvantage = "Shining Smite: the target sheds Bright Light, so attack rolls against it have Advantage"
@@ -189,4 +207,25 @@ func (e *Encounter) conditionsOf(a EncounterActor) srd521.Conditions {
 // Disadvantage.
 func (e *Encounter) Haunted(id uuid.UUID) bool {
 	return e != nil && slices.ContainsFunc(e.TurnEffects, func(t TurnEffect) bool { return t.Kind == TurnEffectPhantasmal && t.TargetID == id })
+}
+
+// KnockedOut reports a creature a Cunning Strike Knock Out holds Unconscious.
+func (e *Encounter) KnockedOut(target uuid.UUID) bool {
+	return e != nil && slices.ContainsFunc(e.TurnEffects, func(t TurnEffect) bool { return t.Kind == TurnEffectKnockOut && t.TargetID == target })
+}
+
+// EndKnockOutOnDamage ends Knock Out on a creature that took damage, with the
+// Unconscious instance it gave and no other, and returns its record.
+func (e *Encounter) EndKnockOutOnDamage(target uuid.UUID) *TurnEffect {
+	if e == nil {
+		return nil
+	}
+	for _, t := range slices.Clone(e.TurnEffects) {
+		if t.Kind == TurnEffectKnockOut && t.TargetID == target {
+			e.EndTurnEffect(t.ID, t.TargetID)
+			e.EndAffliction(t.TargetID, t.ID)
+			return &t
+		}
+	}
+	return nil
 }

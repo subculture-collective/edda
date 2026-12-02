@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -27,7 +28,7 @@ func weaponOption(sheet *srd521.CharacterSheet, w srd521.Weapon) string {
 
 // weaponOptionsReason names why the chosen options can't go with this attack,
 // or "".
-func weaponOptionsReason(sheet *srd521.CharacterSheet, w srd521.Weapon, mastery string, o srd521.WeaponOptions) string {
+func weaponOptionsReason(sheet *srd521.CharacterSheet, w srd521.Weapon, mastery string, o srd521.WeaponOptions, kit, shillelagh bool) string {
 	switch {
 	case o.NoMastery && mastery == "":
 		return "This weapon has no mastery property of yours to decline."
@@ -37,8 +38,10 @@ func weaponOptionsReason(sheet *srd521.CharacterSheet, w srd521.Weapon, mastery 
 		return srd521.LightAttackReason(w, mastery, o)
 	case o.Divine != "" && !srd521.HasFeature(sheet, srd521.FeatureDivineStrike):
 		return "Divine Strike needs the isolated Cleric of level 7 or higher that chose it for Blessed Strikes."
-	case o.Cunning != "":
-		if reason := srd521.CunningStrikeReason(sheet, o.Cunning); reason != "" {
+	case o.Force && !shillelagh:
+		return "Force damage needs a live Shillelagh on this Club or Quarterstaff."
+	case len(o.Cunning) > 0:
+		if reason := srd521.CunningStrikeReason(sheet, o.Cunning, kit); reason != "" {
 			return reason
 		}
 		if !w.Has("finesse") && !w.Ranged() {
@@ -48,13 +51,28 @@ func weaponOptionsReason(sheet *srd521.CharacterSheet, w srd521.Weapon, mastery 
 	return ""
 }
 
-// cunningPreview says what the chosen Cunning Strike effect does.
-func cunningPreview(sheet *srd521.CharacterSheet, effect string) string {
-	dice := srd521.SneakAttackDice(srd521.RogueLevel(sheet)) - srd521.CunningStrikeCost
-	if effect == srd521.CunningTrip {
-		return fmt.Sprintf("Cunning Strike (Trip): if Sneak Attack applies, it rolls %dd6, and a Large or smaller target makes a Dexterity saving throw against DC %d or has the Prone condition.", dice, srd521.CunningStrikeDC(sheet))
+// cunningPreview says what the chosen Cunning Strike effects do.
+func cunningPreview(sheet *srd521.CharacterSheet, effects []string) string {
+	dice := srd521.SneakAttackDice(srd521.RogueLevel(sheet)) - srd521.CunningStrikeDice(effects)
+	dc := srd521.CunningStrikeDC(sheet)
+	parts := make([]string, 0, len(effects))
+	for _, effect := range effects {
+		switch effect {
+		case srd521.CunningTrip:
+			parts = append(parts, fmt.Sprintf("Trip (1d6): a Large or smaller target makes a Dexterity saving throw against DC %d or has the Prone condition", dc))
+		case srd521.CunningWithdraw:
+			parts = append(parts, "Withdraw (1d6): you move up to half your Speed straight away from the target without provoking Opportunity Attacks")
+		case srd521.CunningPoison:
+			parts = append(parts, fmt.Sprintf("Poison (1d6, Poisoner's Kit): the target makes a Constitution saving throw against DC %d or has the Poisoned condition for 1 minute, saving again at the end of each of its turns", dc))
+		case srd521.CunningDaze:
+			parts = append(parts, fmt.Sprintf("Daze (2d6): the target makes a Constitution saving throw against DC %d or, on its next turn, can do only one of moving, taking an action or taking a Bonus Action", dc))
+		case srd521.CunningKnockOut:
+			parts = append(parts, fmt.Sprintf("Knock Out (6d6): the target makes a Constitution saving throw against DC %d or has the Unconscious condition for 1 minute or until it takes damage, saving again at the end of each of its turns", dc))
+		case srd521.CunningObscure:
+			parts = append(parts, fmt.Sprintf("Obscure (3d6): the target makes a Dexterity saving throw against DC %d or has the Blinded condition until the end of its next turn", dc))
+		}
 	}
-	return fmt.Sprintf("Cunning Strike (Withdraw): if Sneak Attack applies, it rolls %dd6, and you then move up to half your Speed straight away from the target without provoking Opportunity Attacks.", dice)
+	return fmt.Sprintf("Cunning Strike: if Sneak Attack applies, it rolls %dd6 and then: %s.", dice, strings.Join(parts, "; and "))
 }
 
 // WeaponSpace checks an attack with w against a target at space: the declared

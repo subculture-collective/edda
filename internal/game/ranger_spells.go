@@ -209,6 +209,22 @@ func prepareRanger(ctx context.Context, database statedb.DBTX, campaign domain.C
 		return nil
 	}
 	switch spell.ID {
+	case srd521.EnsnaringStrikeSpell:
+		var blocked string
+		var err error
+		plan.Targets, blocked, err = smiteTargets(ctx, database, campaign, pc, spell, lock)
+		return blocked, err
+	case srd521.ShillelaghSpell:
+		// A Club or Quarterstaff the caster holds: equipped, and its own.
+		held, err := readCohortItems(ctx, database, campaign, pc, `item_type='weapon' AND equipped AND properties->>'srd521_id' IN ('club','quarterstaff')`, nil, lock)
+		if err != nil {
+			return "", err
+		}
+		plan.Targets = held
+		if len(held) == 0 {
+			return "Shillelagh needs an equipped Club or Quarterstaff.", nil
+		}
+		return "", nil
 	case srd521.LongstriderSpell:
 		plan.MaxTargets = srd521.LongstriderTargets(slot)
 		return "", touching(false)

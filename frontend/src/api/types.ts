@@ -915,13 +915,15 @@ export interface MasteryReceipt {
 }
 
 export interface CunningStrikeReceipt {
- effect: 'trip' | 'withdraw';
+ /** The chosen effects, joined with +, the first one's fields below. */
+ effect: string;
  forgone: number;
  dc?: number;
  applied: boolean;
  moved_feet?: number;
  note: string;
  source_ids: string[];
+ effects?: { effect: string; applied: boolean; moved_feet?: number; note: string }[];
 }
 
 export interface HealingReceipt {

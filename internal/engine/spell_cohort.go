@@ -132,6 +132,34 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	switch {
 	case plan.Choice == srd521.CohortEnd:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Warding Bond", Outcome: "dismissed"})
+	case spell.ID == srd521.EnsnaringStrikeSpell:
+		dc := 8 + sheet.Proficiency.Value + sheet.Spellcasting.Modifier.Value
+		ended, err := confirmEnsnaringStrike(ctx, tx, campaignID, pc, first, encounter, request, r, dc, dice)
+		if err != nil {
+			return nil, err
+		}
+		if ended {
+			// The vines shriveled, or the creature can't be held: the spell
+			// ends at once, with its Concentration.
+			casting.Concentration, r.After = nil, nil
+			if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, pc.HP); err != nil {
+				return nil, err
+			}
+		}
+	case spell.ID == srd521.ShillelaghSpell:
+		// Casting it again ends the caster's earlier Shillelagh.
+		if _, err := tx.Exec(ctx, `UPDATE items SET properties=properties-'`+srd521.ShillelaghKey+`',updated_at=clock_timestamp() WHERE campaign_id=$1 AND properties#>>'{`+srd521.ShillelaghKey+`,caster_id}'=$2`, campaignID, pc.ID.String()); err != nil {
+			return nil, err
+		}
+		effect, err := json.Marshal(srd521.ShillelaghEffect{CastID: request.ActionID.String(), CasterID: pc.ID.String(), StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.ShillelaghSeconds})
+		if err != nil {
+			return nil, err
+		}
+		if err := exec(`UPDATE items SET properties=jsonb_set(properties,'{`+srd521.ShillelaghKey+`}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND player_character_id=$4 AND equipped AND properties->>'srd521_id' IN ('club','quarterstaff')`, effect, first.ID, campaignID, pc.ID); err != nil {
+			return nil, err
+		}
+		dice, sides := srd521.ShillelaghDie(pc.Level)
+		result(first, fmt.Sprintf("uses your spellcasting ability for its melee attack and damage rolls (when it is higher than Strength) and deals %dd%d in place of its damage die, as Force damage if you choose, for 1 minute", dice, sides))
 	case srd521.IsRangerSpell(spell.ID):
 		if err := confirmRanger(ctx, tx, campaignID, pc, prepared, sheet, targets, encounter, request, r, dice); err != nil {
 			return nil, err

@@ -27,6 +27,9 @@ which its span runs out.
 | Command (#907) | target's next turn start | Sets `Budget.Commanded`; the NPC turn follows the word, and the record goes. |
 | Heroism (#912) | creature's turn start | Temporary Hit Points equal to the caster's spellcasting modifier; pools keep the higher. Frightened immunity. Concentration. |
 | Phantasmal Killer (#1928) | target's turn end | A Wisdom save first; a failure deals the Psychic dice again, a success ends it. Concentration. |
+| Ensnaring Strike (#1055, #1056) | target's turn start | The slot's d6s of Piercing while the cast's Restrained instance is on it, then the foe's Strength (Athletics) check to break free as its action (see [Ranger spells](spell-cohort.md#ranger-spells)). Concentration. |
+| Cunning Strike: Poison and Knock Out (#1112, #1120) | target's turn end | A Constitution save against the Rogue's DC (the foe's stat block modifier is kept in the record); a success ends the effect and its Poisoned or Unconscious instance, a failure keeps it. 1 minute. Knock Out also ends when the target takes any damage. |
+| Cunning Strike: Daze (#1119) | target's next turn start | Sets `Budget.Dazed` and the record goes. See below. |
 | Shining Smite (#928) | none | Attack rolls against the target have Advantage and it can't benefit from Invisible. Concentration. |
 
 ## Command on an NPC turn
@@ -51,3 +54,20 @@ Disadvantage applies to the target's attack rolls (against the player and
 allies), not to NPC ability checks, which Edda does not roll. Heroism touches
 only the caster: no other character takes turns in the encounter, and an
 NPC ally has no pool of Temporary Hit Points.
+
+## Cunning Strike on an NPC turn
+
+A foe that failed Daze's Constitution save has `Budget.Dazed` at the start of
+its next turn, and can do only one of a move, an action or a Bonus Action:
+
+- **In reach** (within 5 feet, in sight and not behind Total Cover) it attacks
+  where it stands and makes no move, including the Withdraw tactic's step.
+- **Out of reach** it moves toward the player with its Speed and takes no
+  action that turn.
+
+**Limit.** A dazed Bandit out of reach of the player, even one with its Light
+Crossbow in range, moves instead of shooting. Obscure's Blinded ends as the
+creature's next turn ends, without a save. Poison and Knock Out save with the
+Constitution modifier of the stat block (so a foe without one is not
+affected, and the receipt says why), at the Rogue's save DC, which is never
+shown.

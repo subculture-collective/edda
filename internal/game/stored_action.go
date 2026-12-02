@@ -5,6 +5,8 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
@@ -75,6 +77,11 @@ type StoredAction struct {
 	Cohort *CohortPlan
 	// MagicWeapon is the live Magic Weapon bonus on the attacking weapon.
 	MagicWeapon int
+	// Shillelagh says the attacking Club or Quarterstaff carries the
+	// attacker's live Shillelagh; PoisonersKit that the attacker has a
+	// Poisoner's Kit on its person.
+	Shillelagh   bool
+	PoisonersKit bool
 	// Weapon is the attacking weapon's SRD id: the Fighter's longsword or the
 	// isolated Rogue's dagger.
 	Weapon string
@@ -247,7 +254,31 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		preview.Reason = err.Error()
 		return result, nil
 	}
-	if reason := weaponOptionsReason(sheet, weapon, mastery, options); reason != "" {
+	// A live Shillelagh on this weapon changes the attack and its damage.
+	result.Shillelagh = ShillelaghLive(properties, item.ID, pc.ID, now) && !weapon.Ranged()
+	var abilityNote string
+	if result.Shillelagh {
+		if ability := srd521.ShillelaghAbility(sheet); ability != "" {
+			changed, err := srd521.ShillelaghModifier(sheet, weapon, ability)
+			if err != nil {
+				preview.Reason = err.Error()
+				return result, nil
+			}
+			modifier = changed
+			if result.MagicWeapon > 0 {
+				bonus := srd521.MagicWeaponTerm(result.MagicWeapon)
+				modifier.Derivation = append(modifier.Derivation, bonus)
+				modifier.Value += bonus.Value
+			}
+			abilityNote = fmt.Sprintf(" It uses your %s modifier, not Strength, for the attack and damage rolls.", strings.ToLower(srd521.AbilityLabel(ability)))
+		}
+	}
+	if slices.Contains(options.Cunning, srd521.CunningPoison) {
+		if result.PoisonersKit, err = HasItem(ctx, database, campaign.ID, pc.ID, srd521.PoisonersKitID); err != nil {
+			return nil, err
+		}
+	}
+	if reason := weaponOptionsReason(sheet, weapon, mastery, options, result.PoisonersKit, result.Shillelagh); reason != "" {
 		preview.Reason = reason
 		return result, nil
 	}
@@ -277,9 +308,27 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		preview.Options = append(preview.Options, fmt.Sprintf("Sneak Attack: once per turn in an encounter, a hit with Advantage (and no Disadvantage) deals an extra %dd6 %s damage, doubled on a Critical Hit. So does a hit without Disadvantage while an ally of yours that is not Incapacitated is ruled within 5 feet of the target.", srd521.SneakAttackDice(srd521.RogueLevel(sheet)), weapon.Damage.Type))
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/rogue/sneak-attack")
 	}
-	if options.Cunning != "" {
+	if len(options.Cunning) > 0 {
 		preview.Options = append(preview.Options, cunningPreview(sheet, options.Cunning))
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/rogue/cunning-strike")
+		if len(options.Cunning) > 1 {
+			preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/rogue/improved-cunning-strike")
+		}
+		for _, effect := range options.Cunning {
+			if effect == srd521.CunningDaze || effect == srd521.CunningKnockOut || effect == srd521.CunningObscure {
+				preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/rogue/devious-strikes")
+				break
+			}
+		}
+	}
+	if result.Shillelagh {
+		dice, sides := srd521.ShillelaghDie(pc.Level)
+		damage := weapon.Damage.Type
+		if options.Force {
+			damage = "force"
+		}
+		preview.Options = append(preview.Options, fmt.Sprintf("Shillelagh: this weapon deals %dd%d %s damage in place of its own die.%s", dice, sides, damage, abilityNote))
+		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/spells/shillelagh")
 	}
 	if options.Divine != "" {
 		preview.Options = append(preview.Options, fmt.Sprintf("Divine Strike: once on your turn in an encounter, a hit deals an extra %dd8 %s damage, doubled on a Critical Hit.", srd521.DivineStrikeDice(srd521.ClericLevel(sheet)), options.Divine))
