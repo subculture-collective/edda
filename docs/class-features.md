@@ -7,7 +7,7 @@ the same fixtures are in [Barbarian Rage, rests and Indomitable
 Might](barbarian-rage-and-rest.md). This adds no class creation, advancement or
 production eligibility, and no other Barbarian or Monk feature. The same
 fixture also holds a Fighter, Bard, Cleric or Druid of any level; see [class
-resources](class-resources.md); a Wizard or Sorcerer is in [Wizard and Sorcerer](wizard-and-sorcerer.md); a Ranger is in [Ranger](ranger.md); a Paladin is in [Paladin features](paladin-features.md); the Cleric's and Paladin's Channel Divinity is in [Channel Divinity](channel-divinity.md); a Druid's casting is in [Druid features](druid-features.md); a Cleric's casting is in [Cleric features](cleric-features.md); a Rogue is in [Rogue](rogue.md); a Warlock is in [Warlock features](warlock-features.md).
+resources](class-resources.md); a Wizard or Sorcerer is in [Wizard and Sorcerer](wizard-and-sorcerer.md); a Ranger is in [Ranger](ranger.md); a Paladin is in [Paladin features](paladin-features.md); the Cleric's and Paladin's Channel Divinity is in [Channel Divinity](channel-divinity.md); a Druid's casting is in [Druid features](druid-features.md); a Cleric's casting is in [Cleric features](cleric-features.md); a Bard's casting is in [Bard features](bard-features.md); a Rogue is in [Rogue](rogue.md); a Warlock is in [Warlock features](warlock-features.md).
 
 ## Entry and authority
 
