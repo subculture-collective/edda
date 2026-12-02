@@ -335,7 +335,7 @@ func IsSpellCohortFixture(sheet *CharacterSheet) bool {
 		return false
 	}
 	if IsClassFeatureFixture(sheet) && sheet.Spellcasting != nil {
-		return strings.HasPrefix(sheet.Scope, "sorcerer-") || strings.HasPrefix(sheet.Scope, "wizard-") || strings.HasPrefix(sheet.Scope, "paladin-") || strings.HasPrefix(sheet.Scope, "druid-") || strings.HasPrefix(sheet.Scope, "warlock-")
+		return strings.HasPrefix(sheet.Scope, "sorcerer-") || strings.HasPrefix(sheet.Scope, "wizard-") || strings.HasPrefix(sheet.Scope, "paladin-") || strings.HasPrefix(sheet.Scope, "druid-") || strings.HasPrefix(sheet.Scope, "warlock-") || strings.HasPrefix(sheet.Scope, "cleric-")
 	}
 	return CohortClass(sheet) != ""
 }
@@ -742,7 +742,7 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	if err != nil {
 		return nil, err
 	}
-	if reason := CohortBuildComponents(b, spell); reason != "" {
+	if reason := CohortBuildComponentsFor(b, spell, choice); reason != "" {
 		return nil, fmt.Errorf("%s", reason)
 	}
 	// A confirmation outside an encounter is the whole casting, uninterrupted:
@@ -764,6 +764,9 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 		r.SlotLevel = slot
 	case choice == CohortNatural:
 		b.Features.NaturalRecoverySpent = 1
+		r.SlotLevel = slot
+	case choice == CohortIntervention:
+		b.Features.DivineInterventionSpent = 1
 		r.SlotLevel = slot
 	case choice == CohortArcanum:
 		*arcanumSpent(b.Features, slot) = 1
@@ -819,6 +822,9 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	case choice == CohortNatural:
 		cost += fmt.Sprintf("; Natural Recovery at level %d, no spell slot, until a Long Rest", r.SlotLevel)
 		r.SourceIDs = append(r.SourceIDs, naturalRecoverySource)
+	case choice == CohortIntervention:
+		cost += fmt.Sprintf("; Divine Intervention at level %d, no spell slot or Material component, until a Long Rest", r.SlotLevel)
+		r.SourceIDs = append(r.SourceIDs, divineInterventionSource)
 	case choice == CohortArcanum:
 		cost += fmt.Sprintf("; Mystic Arcanum at level %d, no spell slot, until a Long Rest", r.SlotLevel)
 		r.SourceIDs = append(r.SourceIDs, mysticArcanumSource)

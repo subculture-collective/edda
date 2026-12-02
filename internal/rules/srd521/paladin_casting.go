@@ -29,7 +29,7 @@ func isPaladinCaster(b *Build) bool {
 // class feature ledger: a Sorcerer, Wizard, Paladin or Druid with the cast
 // entitlement, or a Warlock that spends Pact Magic slots.
 func isClassCaster(b *Build) bool {
-	return isArcaneCaster(b) || isPaladinCaster(b) || isDruidCaster(b) || isWarlockCaster(b)
+	return isArcaneCaster(b) || isPaladinCaster(b) || isDruidCaster(b) || isWarlockCaster(b) || isClericCaster(b)
 }
 
 // PaladinPreparedCount is the Prepared Spells column of the Paladin table

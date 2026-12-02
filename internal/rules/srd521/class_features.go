@@ -128,6 +128,9 @@ type FeatureFixture struct {
 	// NaturalRecoverySpent is 1 once the level 6 Circle of the Land Druid cast
 	// a Circle spell without a slot since the last Long Rest (druid_circle.go).
 	NaturalRecoverySpent int `json:"natural_recovery_spent,omitempty"`
+	// DivineInterventionSpent is 1 once the level 10 Cleric used Divine
+	// Intervention since the last Long Rest (cleric_features.go).
+	DivineInterventionSpent int `json:"divine_intervention_spent,omitempty"`
 	// Land is the Circle of the Land Druid's chosen land, set as a Long Rest
 	// finishes (druid_circle.go).
 	Land string `json:"land,omitempty"`
@@ -324,7 +327,7 @@ func (f *FeatureFixture) clone() FeatureFixture {
 
 // capacityOnlyFeatures are capability rows whose capacity and recovery are
 // playable but whose activation is not yet.
-var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureRangerSpellcasting: true, FeaturePaladinSpellcasting: true, FeatureDruidSpellcasting: true, FeaturePactMagic: true, FeatureEldritchInvocations: true, FeatureMysticArcanum: true, FeatureDeftExplorer: true, FeatureRangerExpertise: true, FeatureRoving: true}
+var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureRangerSpellcasting: true, FeaturePaladinSpellcasting: true, FeatureDruidSpellcasting: true, FeatureClericSpellcasting: true, FeaturePactMagic: true, FeatureEldritchInvocations: true, FeatureMysticArcanum: true, FeatureDeftExplorer: true, FeatureRangerExpertise: true, FeatureRoving: true}
 
 // advancesAsFeatureFixture reports a class whose feature fixture may carry one
 // saved advancement (advancement.go).
@@ -502,6 +505,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	projectWarlockFeatures(sheet, level, f)
 	projectNaturesWard(sheet, level, f)
 	projectElementalFury(sheet, level, f)
+	if b.Class == "cleric" {
+		projectClericPotent(sheet, level, f)
+	}
 	if f.BlessedStrikes == BlessedStrikesDivine {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureDivineStrike, fmt.Sprintf("Divine Strike (Blessed Strikes; once per turn, +%dd8 Necrotic or Radiant on a weapon hit)", DivineStrikeDice(level)), divineStrikeSource, true})
 	}
@@ -535,6 +541,11 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	}
 	if isDruidCaster(b) {
 		if err := projectDruidCasting(sheet, b, level); err != nil {
+			return nil, err
+		}
+	}
+	if isClericCaster(b) {
+		if err := projectClericCasting(sheet, b, level); err != nil {
 			return nil, err
 		}
 	}

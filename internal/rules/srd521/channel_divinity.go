@@ -112,6 +112,7 @@ func clericCapabilities(level int, add func(int, string, string, string)) {
 	add(ClericChannelDivinityLevel, FeatureDivineSpark, "Divine Spark (Magic action; Channel Divinity: heal or damage another creature)", divineSparkSource)
 	add(ClericChannelDivinityLevel, FeatureTurnUndead, "Turn Undead (Magic action; Channel Divinity)", turnUndeadSource)
 	add(SearUndeadLevel, FeatureSearUndead, "Sear Undead (Turn Undead also deals Radiant damage)", searUndeadSource)
+	clericCastingCapabilities(level, add)
 }
 
 // DivineSparkDice is the number of d8 Divine Spark rolls: 1, 2 from level 7,

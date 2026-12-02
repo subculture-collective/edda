@@ -237,7 +237,12 @@ func channelSpark(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 	if !ok || len(ids) != 1 {
 		return "", ErrActionRefresh
 	}
-	rolls, total, err := srd521.ResolveDivineSpark(srd521.ClericLevel(sheet), sheet.Abilities["wisdom"].Modifier.Value, dice)
+	// Supreme Healing maximizes the healing dice, never the damage dice.
+	sparkDice := dice
+	if mode == srd521.SparkHeal {
+		sparkDice = srd521.HealingDice(sheet, dice)
+	}
+	rolls, total, err := srd521.ResolveDivineSpark(srd521.ClericLevel(sheet), sheet.Abilities["wisdom"].Modifier.Value, sparkDice)
 	if err != nil {
 		return "", err
 	}
