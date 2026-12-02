@@ -30,11 +30,40 @@ which its span runs out.
 | Ensnaring Strike (#1055, #1056) | target's turn start | The slot's d6s of Piercing while the cast's Restrained instance is on it, then the foe's Strength (Athletics) check to break free as its action (see [Ranger spells](spell-cohort.md#ranger-spells)). Concentration. |
 | Cunning Strike: Poison and Knock Out (#1112, #1120) | target's turn end | A Constitution save against the Rogue's DC (the foe's stat block modifier is kept in the record); a success ends the effect and its Poisoned or Unconscious instance, a failure keeps it. 1 minute. Knock Out also ends when the target takes any damage. |
 | Cunning Strike: Daze (#1119) | target's next turn start | Sets `Budget.Dazed` and the record goes. See below. |
-| Shining Smite (#928) | none | Attack rolls against the target have Advantage and it can't benefit from Invisible. Concentration. |
+| Shining Smite (#928) | none | An [Advantage rider](#the-advantage-rider): attack rolls against the target have Advantage and it can't benefit from Invisible. Concentration. |
+| Guiding Bolt | none | An Advantage rider for one attack roll: the next attack roll made against the target, until the end of the caster's next turn. |
+| Faerie Fire | none | An Advantage rider for each creature that failed its save: attack rolls against it have Advantage if the attacker can see it, and it can't benefit from Invisible. Concentration. |
+| Stunning Strike, successful save (#2292) | none | An Advantage rider for one attack roll: the next attack roll against the target, until the start of the Monk's next turn. |
+| Fear | target's turn start and end | A Dash away from the caster at the start of its turn (`Budget.Commanded`); at the end of a turn without line of sight to the caster, a Wisdom save that ends the spell on a success. Its Frightened instance (`Choice`) goes with it. Concentration. |
+| Slow | target's turn end | A Wisdom save that ends the spell on a success. Meanwhile its Speed is halved (`EncounterActor.SlowSpell`), it takes -2 to Armor Class and Dexterity saves, takes no Reactions and makes one attack with a Multiattack. Concentration. |
 | Bane (#1581) | none | The target subtracts 1d4 from each attack roll and saving throw it makes (`bane` on the attack receipt). Ability checks are not affected. Concentration. |
 | Ray of Enfeeblement, failed save (#1632) | target's turn end | A Constitution save; a success ends it. Meanwhile its Strength attack rolls and Strength saves have Disadvantage, and each damage roll of its hits loses 1d8 (`enfeebled` on the receipt). Concentration. |
 | Ray of Enfeeblement, successful save (#1631) | none | Disadvantage on its next attack roll; the record runs out as the caster's next turn starts. |
 | Hideous Laughter (#1611, #1612) | target's turn end | A Wisdom save; a success ends it with its Incapacitated instance and the Prone the spell gave. Damage marks the record (`damaged`), and the save it owes, with Advantage, resolves when the engine next settles the encounter, within the same confirmation. The target doesn't stand up while it lasts. Concentration. |
+
+## The Advantage rider
+
+Part of #2319 and #2292. One rule gives attack rolls against a creature Advantage
+until a stated end, for a foe, an ally or the player. The rider is a turn effect
+(`TurnEffectExposed`; Shining Smite keeps its own kind) with the spell or
+feature in `Spell`, the label an attack receipt shows in `Choice`, `Amount` 1 for
+a rider that lasts for one attack roll and 0 for one that lasts its span, `Sighted` for an
+Advantage only for an attacker that can see the creature, and `Unmask` for a
+creature that can't benefit from the Invisible condition. Its end is the caster's
+Concentration (`Concentration`) or a turn: `UntilTurnStartOf` and `UntilTurnEndOf`
+name the moment, which the engine's turn start expires.
+
+`Encounter.AdvantageAgainst(target, attacker)` is the one reader. The player's
+attack (`PlayerAttack`, so the preview shows the same Advantage), a foe's attack on the
+player (`IncomingAttack`) and an NPC's attack on an NPC (`npcStrike`) all call it, and
+`SpendAdvantageAgainst` spends a one-roll rider once a roll took it: the weapon attack,
+the Unarmed Strike, a Wild Shape attack, a spell attack and a foe's or an ally's
+attack. A stored encounter's older `stun_advantage_by` still reads as a rider that
+lasts until the Monk's next turn; a new successful Stunning Strike save writes a
+rider, which any attacker's next roll spends, not the Monk's alone.
+
+**Not spent.** An Opportunity Attack and a Reaction attack do not spend a
+rider; the rider is read at the attack roll, and Edda reads it for the attacks above.
 
 ## Command on an NPC turn
 
