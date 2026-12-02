@@ -662,7 +662,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		receipt, tool, label, narrative = shape, "srd_encounter", "Wild Shape", wildShapeNarrative(shape)
+		receipt, tool, label, narrative = shape, "srd_encounter", "Wild Shape", wildShapeNarrative(shape, pc.Level)
 	} else if request.Intent.Kind == combat.EncounterRage {
 		rage, err := resolveRage(ctx, tx, campaignID, pc, sheet, encounter, request.ActionID, request.Intent.EntryID)
 		if err != nil {

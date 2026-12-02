@@ -501,6 +501,13 @@ func ResolveChoiceSpellAttack(sheet *CharacterSheet, spell CohortSpell, level, s
 	if err == nil && spell.ID == SorcerousBurstSpell {
 		attack.DamageDice, attack.Damage, err = ExplodingBurst(attack.DamageDice, sheet.Spellcasting.Modifier.Value, dice)
 	}
+	// Potent Spellcasting adds the Wisdom modifier once to a Druid cantrip's
+	// damage, and a Critical Hit doesn't double it.
+	if bonus := PotentCantripBonus(sheet, spell); err == nil && bonus != 0 {
+		attack.PotentSpellcasting = bonus
+		attack.Damage = max(0, attack.Damage+bonus)
+		attack.SourceIDs = append(attack.SourceIDs, elementalFurySource)
+	}
 	return attack, err
 }
 

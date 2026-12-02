@@ -38,6 +38,10 @@ func weaponOptionsReason(sheet *srd521.CharacterSheet, w srd521.Weapon, mastery 
 		return srd521.LightAttackReason(w, mastery, o)
 	case o.Divine != "" && !srd521.HasFeature(sheet, srd521.FeatureDivineStrike):
 		return "Divine Strike needs the isolated Cleric of level 7 or higher that chose it for Blessed Strikes."
+	case o.Primal != "" && !srd521.HasFeature(sheet, srd521.FeaturePrimalStrike):
+		return "Primal Strike needs the isolated Druid of level 7 or higher that chose it for Elemental Fury."
+	case o.Divine != "" && o.Primal != "":
+		return "Choose one extra damage option for this attack."
 	case o.Force && !shillelagh:
 		return "Force damage needs a live Shillelagh on this Club or Quarterstaff."
 	case len(o.Cunning) > 0:

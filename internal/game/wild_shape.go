@@ -41,7 +41,12 @@ func prepareWildShape(pc domain.PlayerCharacter, intent ActionIntent, encounter 
 	p.CostStatus = "fixture-only"
 	p.SourceIDs = []string{source}
 	if isWildShapeAttack(intent) {
-		action, attacks, err := srd521.WildShapeAttacks(srd521.ActiveWildShape(envelope.Build, now), strings.TrimPrefix(intent.EntryID, srd521.WildShapeAttackPrefix))
+		actionID, primal, ok := srd521.ParseWildShapeAttackEntry(intent.EntryID)
+		if !ok {
+			unavailable("Choose one of your form's actions.")
+			return
+		}
+		action, attacks, err := srd521.WildShapeAttacks(srd521.ActiveWildShape(envelope.Build, now), actionID)
 		if err != nil {
 			unavailable(err.Error())
 			return
@@ -57,6 +62,14 @@ func prepareWildShape(pc domain.PlayerCharacter, intent ActionIntent, encounter 
 			p.Options = append(p.Options, "A hit on a creature within the stat block's size limit gives it the Prone condition. Pack Tactics is not applied: no ally of yours is declared next to the target.")
 		}
 		p.SourceIDs = append(p.SourceIDs, m.ID)
+		if primal != "" {
+			if !srd521.HasFeature(sheet, srd521.FeaturePrimalStrike) {
+				unavailable("Primal Strike needs the isolated Druid of level 7 or higher that chose it for Elemental Fury.")
+				return
+			}
+			p.Options = append(p.Options, fmt.Sprintf("Primal Strike: once on your turn, the first hit of this action deals an extra %dd8 %s damage, doubled on a Critical Hit.", srd521.PrimalStrikeDice(pc.Level), primal))
+			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/druid/elemental-fury")
+		}
 		if p.Options, p.SourceIDs, err = withAttackConditions(encounter, p.Options, p.SourceIDs); err != nil {
 			unavailable(err.Error())
 			return
@@ -90,7 +103,7 @@ func prepareWildShape(pc domain.PlayerCharacter, intent ActionIntent, encounter 
 	p.SourceIDs = append(p.SourceIDs, m.ID, srd521.TempHPSource)
 	p.Options = []string{
 		fmt.Sprintf("Wild Shape: with a Bonus Action, spend one use and become a %s for %d hours, until campaign second %d, or until you leave the form, use Wild Shape again, have the Incapacitated condition or die.", m.Name, hours, now+hours*3600),
-		fmt.Sprintf("You gain %d Temporary Hit Points (your Druid level); pools never add together. Your Armor Class becomes %d and your Speed %d feet; your Hit Points, mental scores and class features stay. You can't cast spells.", level, m.AC, m.Speeds["walk"]),
+		fmt.Sprintf("You gain %d Temporary Hit Points (your Druid level); pools never add together. Your Armor Class becomes %d and your Speed %d feet; your Hit Points, mental scores and class features stay. %s", level, m.AC, m.Speeds["walk"], srd521.WildShapeCastingNote(level)),
 	}
 	if equipment == srd521.EquipmentFall {
 		p.Options = append(p.Options, "Your equipped items fall in your space: they are unequipped and stay yours.")
@@ -120,7 +133,7 @@ func wildShapeGate(ctx context.Context, database statedb.DBTX, campaignID uuid.U
 		return "", err
 	}
 	if intent.Kind == srd521.SpellCast {
-		return "You can't cast spells while in a Wild Shape form.", nil
+		return srd521.BeastSpellsReason(pc.Level, intent.EntryID), nil
 	}
 	return "In a Wild Shape form you attack with the form's actions, not with weapons or your own Unarmed Strike.", nil
 }

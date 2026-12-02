@@ -11,6 +11,7 @@ import (
 //
 //	no-mastery                  decline the weapon's mastery property
 //	divine-radiant, divine-necrotic   Divine Strike's damage type
+//	primal-cold, primal-fire, primal-lightning, primal-thunder   Primal Strike's damage type
 //	cunning-<effect>            a Cunning Strike effect; with Improved Cunning
 //	                            Strike a second one: +cunning-trip+cunning-poison
 //	shillelagh-force            Force damage from a live Shillelagh
@@ -21,6 +22,8 @@ type WeaponOptions struct {
 	NoMastery bool
 	// Divine is Divine Strike's chosen damage type, or "".
 	Divine string
+	// Primal is Primal Strike's chosen damage type, or "".
+	Primal string
 	// Cunning lists the chosen Cunning Strike effects, in order.
 	Cunning []string
 	// Force chooses Force damage for a live Shillelagh's attack.
@@ -54,6 +57,8 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 			o.Nick = true
 		case "divine-radiant", "divine-necrotic":
 			o.Divine = strings.TrimPrefix(part, "divine-")
+		case "primal-cold", "primal-fire", "primal-lightning", "primal-thunder":
+			o.Primal = strings.TrimPrefix(part, "primal-")
 		case "shillelagh-force":
 			o.Force = true
 		case "cunning-" + strings.TrimPrefix(part, "cunning-"):

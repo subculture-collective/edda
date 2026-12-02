@@ -1,0 +1,1242 @@
+[
+ {
+  "id": "druidcraft",
+  "name": "Druidcraft",
+  "level": 0,
+  "school": "transmutation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "elementalism",
+  "name": "Elementalism",
+  "level": 0,
+  "school": "transmutation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "guidance",
+  "name": "Guidance",
+  "level": 0,
+  "school": "divination",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "mending",
+  "name": "Mending",
+  "level": 0,
+  "school": "transmutation",
+  "casting_time": "1-minute",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "message",
+  "name": "Message",
+  "level": 0,
+  "school": "transmutation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "poison-spray",
+  "name": "Poison Spray",
+  "level": 0,
+  "school": "necromancy",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "produce-flame",
+  "name": "Produce Flame",
+  "level": 0,
+  "school": "conjuration",
+  "casting_time": "bonus-action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "resistance",
+  "name": "Resistance",
+  "level": 0,
+  "school": "abjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "shillelagh",
+  "name": "Shillelagh",
+  "level": 0,
+  "school": "transmutation",
+  "casting_time": "bonus-action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "spare-the-dying",
+  "name": "Spare the Dying",
+  "level": 0,
+  "school": "necromancy",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "starry-wisp",
+  "name": "Starry Wisp",
+  "level": 0,
+  "school": "evocation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "animal-friendship",
+  "name": "Animal Friendship",
+  "level": 1,
+  "school": "enchantment",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "charm-person",
+  "name": "Charm Person",
+  "level": 1,
+  "school": "enchantment",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "create-or-destroy-water",
+  "name": "Create or Destroy Water",
+  "level": 1,
+  "school": "transmutation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "cure-wounds",
+  "name": "Cure Wounds",
+  "level": 1,
+  "school": "abjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "detect-magic",
+  "name": "Detect Magic",
+  "level": 1,
+  "school": "divination",
+  "casting_time": "action",
+  "ritual": true,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "detect-poison-and-disease",
+  "name": "Detect Poison and Disease",
+  "level": 1,
+  "school": "divination",
+  "casting_time": "action",
+  "ritual": true,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "entangle",
+  "name": "Entangle",
+  "level": 1,
+  "school": "conjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "faerie-fire",
+  "name": "Faerie Fire",
+  "level": 1,
+  "school": "evocation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "fog-cloud",
+  "name": "Fog Cloud",
+  "level": 1,
+  "school": "conjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "goodberry",
+  "name": "Goodberry",
+  "level": 1,
+  "school": "conjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "healing-word",
+  "name": "Healing Word",
+  "level": 1,
+  "school": "abjuration",
+  "casting_time": "bonus-action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "ice-knife",
+  "name": "Ice Knife",
+  "level": 1,
+  "school": "conjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "jump",
+  "name": "Jump",
+  "level": 1,
+  "school": "transmutation",
+  "casting_time": "bonus-action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "longstrider",
+  "name": "Longstrider",
+  "level": 1,
+  "school": "transmutation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "protection-from-evil-and-good",
+  "name": "Protection from Evil and Good",
+  "level": 1,
+  "school": "abjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "purify-food-and-drink",
+  "name": "Purify Food and Drink",
+  "level": 1,
+  "school": "transmutation",
+  "casting_time": "action",
+  "ritual": true,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "speak-with-animals",
+  "name": "Speak with Animals",
+  "level": 1,
+  "school": "divination",
+  "casting_time": "action",
+  "ritual": true,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "thunderwave",
+  "name": "Thunderwave",
+  "level": 1,
+  "school": "evocation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "aid",
+  "name": "Aid",
+  "level": 2,
+  "school": "abjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "animal-messenger",
+  "name": "Animal Messenger",
+  "level": 2,
+  "school": "enchantment",
+  "casting_time": "action",
+  "ritual": true,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "augury",
+  "name": "Augury",
+  "level": 2,
+  "school": "divination",
+  "casting_time": "1-minute",
+  "ritual": true,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "barkskin",
+  "name": "Barkskin",
+  "level": 2,
+  "school": "transmutation",
+  "casting_time": "bonus-action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "continual-flame",
+  "name": "Continual Flame",
+  "level": 2,
+  "school": "evocation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "darkvision",
+  "name": "Darkvision",
+  "level": 2,
+  "school": "transmutation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "enhance-ability",
+  "name": "Enhance Ability",
+  "level": 2,
+  "school": "transmutation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "enlarge-reduce",
+  "name": "Enlarge/Reduce",
+  "level": 2,
+  "school": "transmutation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "find-traps",
+  "name": "Find Traps",
+  "level": 2,
+  "school": "divination",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "flame-blade",
+  "name": "Flame Blade",
+  "level": 2,
+  "school": "evocation",
+  "casting_time": "bonus-action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "flaming-sphere",
+  "name": "Flaming Sphere",
+  "level": 2,
+  "school": "conjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "gust-of-wind",
+  "name": "Gust of Wind",
+  "level": 2,
+  "school": "evocation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "heat-metal",
+  "name": "Heat Metal",
+  "level": 2,
+  "school": "transmutation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "hold-person",
+  "name": "Hold Person",
+  "level": 2,
+  "school": "enchantment",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "lesser-restoration",
+  "name": "Lesser Restoration",
+  "level": 2,
+  "school": "abjuration",
+  "casting_time": "bonus-action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "locate-animals-or-plants",
+  "name": "Locate Animals or Plants",
+  "level": 2,
+  "school": "divination",
+  "casting_time": "action",
+  "ritual": true,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "locate-object",
+  "name": "Locate Object",
+  "level": 2,
+  "school": "divination",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "moonbeam",
+  "name": "Moonbeam",
+  "level": 2,
+  "school": "evocation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "pass-without-trace",
+  "name": "Pass without Trace",
+  "level": 2,
+  "school": "abjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "protection-from-poison",
+  "name": "Protection from Poison",
+  "level": 2,
+  "school": "abjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "spike-growth",
+  "name": "Spike Growth",
+  "level": 2,
+  "school": "transmutation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "call-lightning",
+  "name": "Call Lightning",
+  "level": 3,
+  "school": "conjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "conjure-animals",
+  "name": "Conjure Animals",
+  "level": 3,
+  "school": "conjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "daylight",
+  "name": "Daylight",
+  "level": 3,
+  "school": "evocation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "dispel-magic",
+  "name": "Dispel Magic",
+  "level": 3,
+  "school": "abjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "meld-into-stone",
+  "name": "Meld into Stone",
+  "level": 3,
+  "school": "transmutation",
+  "casting_time": "action",
+  "ritual": true,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "plant-growth",
+  "name": "Plant Growth",
+  "level": 3,
+  "school": "transmutation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "protection-from-energy",
+  "name": "Protection from Energy",
+  "level": 3,
+  "school": "abjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "revivify",
+  "name": "Revivify",
+  "level": 3,
+  "school": "necromancy",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "sleet-storm",
+  "name": "Sleet Storm",
+  "level": 3,
+  "school": "conjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "speak-with-plants",
+  "name": "Speak with Plants",
+  "level": 3,
+  "school": "transmutation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "water-breathing",
+  "name": "Water Breathing",
+  "level": 3,
+  "school": "transmutation",
+  "casting_time": "action",
+  "ritual": true,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "water-walk",
+  "name": "Water Walk",
+  "level": 3,
+  "school": "transmutation",
+  "casting_time": "action",
+  "ritual": true,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "wind-wall",
+  "name": "Wind Wall",
+  "level": 3,
+  "school": "evocation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "blight",
+  "name": "Blight",
+  "level": 4,
+  "school": "necromancy",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "charm-monster",
+  "name": "Charm Monster",
+  "level": 4,
+  "school": "enchantment",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "confusion",
+  "name": "Confusion",
+  "level": 4,
+  "school": "enchantment",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "conjure-minor-elementals",
+  "name": "Conjure Minor Elementals",
+  "level": 4,
+  "school": "conjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "conjure-woodland-beings",
+  "name": "Conjure Woodland Beings",
+  "level": 4,
+  "school": "conjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "control-water",
+  "name": "Control Water",
+  "level": 4,
+  "school": "transmutation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "divination",
+  "name": "Divination",
+  "level": 4,
+  "school": "divination",
+  "casting_time": "action",
+  "ritual": true,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "dominate-beast",
+  "name": "Dominate Beast",
+  "level": 4,
+  "school": "enchantment",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "fire-shield",
+  "name": "Fire Shield",
+  "level": 4,
+  "school": "evocation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "freedom-of-movement",
+  "name": "Freedom of Movement",
+  "level": 4,
+  "school": "abjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "giant-insect",
+  "name": "Giant Insect",
+  "level": 4,
+  "school": "conjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "hallucinatory-terrain",
+  "name": "Hallucinatory Terrain",
+  "level": 4,
+  "school": "illusion",
+  "casting_time": "10-minutes",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "ice-storm",
+  "name": "Ice Storm",
+  "level": 4,
+  "school": "evocation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "locate-creature",
+  "name": "Locate Creature",
+  "level": 4,
+  "school": "divination",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "polymorph",
+  "name": "Polymorph",
+  "level": 4,
+  "school": "transmutation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "stone-shape",
+  "name": "Stone Shape",
+  "level": 4,
+  "school": "transmutation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "stoneskin",
+  "name": "Stoneskin",
+  "level": 4,
+  "school": "transmutation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "wall-of-fire",
+  "name": "Wall of Fire",
+  "level": 4,
+  "school": "evocation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "antilife-shell",
+  "name": "Antilife Shell",
+  "level": 5,
+  "school": "abjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "awaken",
+  "name": "Awaken",
+  "level": 5,
+  "school": "transmutation",
+  "casting_time": "8-hours",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "commune-with-nature",
+  "name": "Commune with Nature",
+  "level": 5,
+  "school": "divination",
+  "casting_time": "1-minute",
+  "ritual": true,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "cone-of-cold",
+  "name": "Cone of Cold",
+  "level": 5,
+  "school": "evocation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "conjure-elemental",
+  "name": "Conjure Elemental",
+  "level": 5,
+  "school": "conjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "contagion",
+  "name": "Contagion",
+  "level": 5,
+  "school": "necromancy",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "geas",
+  "name": "Geas",
+  "level": 5,
+  "school": "enchantment",
+  "casting_time": "1-minute",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "greater-restoration",
+  "name": "Greater Restoration",
+  "level": 5,
+  "school": "abjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "insect-plague",
+  "name": "Insect Plague",
+  "level": 5,
+  "school": "conjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "mass-cure-wounds",
+  "name": "Mass Cure Wounds",
+  "level": 5,
+  "school": "abjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "planar-binding",
+  "name": "Planar Binding",
+  "level": 5,
+  "school": "abjuration",
+  "casting_time": "1-hour",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "reincarnate",
+  "name": "Reincarnate",
+  "level": 5,
+  "school": "necromancy",
+  "casting_time": "1-hour",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "scrying",
+  "name": "Scrying",
+  "level": 5,
+  "school": "divination",
+  "casting_time": "10-minutes",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "tree-stride",
+  "name": "Tree Stride",
+  "level": 5,
+  "school": "conjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "wall-of-stone",
+  "name": "Wall of Stone",
+  "level": 5,
+  "school": "evocation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "conjure-fey",
+  "name": "Conjure Fey",
+  "level": 6,
+  "school": "conjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "find-the-path",
+  "name": "Find the Path",
+  "level": 6,
+  "school": "divination",
+  "casting_time": "1-minute",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "flesh-to-stone",
+  "name": "Flesh to Stone",
+  "level": 6,
+  "school": "transmutation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "heal",
+  "name": "Heal",
+  "level": 6,
+  "school": "abjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "heroes-feast",
+  "name": "Heroes\u2019 Feast",
+  "level": 6,
+  "school": "conjuration",
+  "casting_time": "10-minutes",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "move-earth",
+  "name": "Move Earth",
+  "level": 6,
+  "school": "transmutation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "sunbeam",
+  "name": "Sunbeam",
+  "level": 6,
+  "school": "evocation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "transport-via-plants",
+  "name": "Transport via Plants",
+  "level": 6,
+  "school": "conjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "wall-of-thorns",
+  "name": "Wall of Thorns",
+  "level": 6,
+  "school": "conjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "wind-walk",
+  "name": "Wind Walk",
+  "level": 6,
+  "school": "transmutation",
+  "casting_time": "1-minute",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "fire-storm",
+  "name": "Fire Storm",
+  "level": 7,
+  "school": "evocation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "mirage-arcane",
+  "name": "Mirage Arcane",
+  "level": 7,
+  "school": "illusion",
+  "casting_time": "10-minutes",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "plane-shift",
+  "name": "Plane Shift",
+  "level": 7,
+  "school": "conjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "regenerate",
+  "name": "Regenerate",
+  "level": 7,
+  "school": "transmutation",
+  "casting_time": "1-minute",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "reverse-gravity",
+  "name": "Reverse Gravity",
+  "level": 7,
+  "school": "transmutation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "symbol",
+  "name": "Symbol",
+  "level": 7,
+  "school": "abjuration",
+  "casting_time": "1-minute",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "animal-shapes",
+  "name": "Animal Shapes",
+  "level": 8,
+  "school": "transmutation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": false
+ },
+ {
+  "id": "antipathy-sympathy",
+  "name": "Antipathy/Sympathy",
+  "level": 8,
+  "school": "enchantment",
+  "casting_time": "1-hour",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "befuddlement",
+  "name": "Befuddlement",
+  "level": 8,
+  "school": "enchantment",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "control-weather",
+  "name": "Control Weather",
+  "level": 8,
+  "school": "transmutation",
+  "casting_time": "10-minutes",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "earthquake",
+  "name": "Earthquake",
+  "level": 8,
+  "school": "transmutation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "incendiary-cloud",
+  "name": "Incendiary Cloud",
+  "level": 8,
+  "school": "conjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "sunburst",
+  "name": "Sunburst",
+  "level": 8,
+  "school": "evocation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "tsunami",
+  "name": "Tsunami",
+  "level": 8,
+  "school": "conjuration",
+  "casting_time": "1-minute",
+  "ritual": false,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "foresight",
+  "name": "Foresight",
+  "level": 9,
+  "school": "divination",
+  "casting_time": "1-minute",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ },
+ {
+  "id": "shapechange",
+  "name": "Shapechange",
+  "level": 9,
+  "school": "transmutation",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": true
+ },
+ {
+  "id": "storm-of-vengeance",
+  "name": "Storm of Vengeance",
+  "level": 9,
+  "school": "conjuration",
+  "casting_time": "action",
+  "ritual": false,
+  "concentration": true,
+  "material": false
+ },
+ {
+  "id": "true-resurrection",
+  "name": "True Resurrection",
+  "level": 9,
+  "school": "necromancy",
+  "casting_time": "1-hour",
+  "ritual": false,
+  "concentration": false,
+  "material": true
+ }
+]

@@ -228,6 +228,8 @@ type TurnBudget struct {
 	FrenzyDealt bool `json:"frenzy_dealt,omitempty"`
 	// DivineStrikeUsed says the Cleric's Divine Strike dealt damage this turn.
 	DivineStrikeUsed bool `json:"divine_strike_used,omitempty"`
+	// PrimalStrikeUsed says the Druid's Primal Strike dealt damage this turn.
+	PrimalStrikeUsed bool `json:"primal_strike_used,omitempty"`
 	// CleaveUsed says the Cleave mastery made its extra attack this turn.
 	CleaveUsed bool `json:"cleave_used,omitempty"`
 	// LightWeapon is the item ID of the Light weapon the Attack action last

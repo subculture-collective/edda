@@ -913,7 +913,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		return nil, err
 	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	if err != nil || !srd521.IsSpellCohortFixture(sheet) || pc.UserID != campaign.CreatedBy || !srd521.CohortEntitled(&envelope.Build, spell.ID) {
+	if err != nil || !srd521.IsSpellCohortFixture(sheet) || pc.UserID != campaign.CreatedBy || !srd521.CohortEntitledAt(&envelope.Build, srd521.DruidLevel(sheet), spell.ID) {
 		preview.Reason = spell.Label + " is not available to this caster."
 		return result, nil
 	}
@@ -923,6 +923,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		return nil, err
 	}
 	rangeFeet := srd521.CohortRange(spell, pc.Level)
+	// Improved Potent Spellcasting lengthens a Druid cantrip's range.
+	extended := srd521.PotentRange(sheet, spell, rangeFeet)
+	spell.RangeFeet += extended - rangeFeet
+	rangeFeet = extended
 	plan := &CohortPlan{Spell: spell, Choice: choice, Level: pc.Level, MaxTargets: spell.MaxTargets}
 	self := CohortTarget{ID: pc.ID, Kind: "self", Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Raw: pc.Stats}
 	characters := func(needs cohortNeeds) ([]CohortTarget, error) {
@@ -1246,7 +1250,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: fmt.Sprintf("spell-slot-%d", intent.SlotLevel), Amount: 1})
 	}
 	// Preparation, a Ritual from the spellbook and the free castings.
-	if reason := srd521.CohortAccessReason(&envelope.Build, spell, choice, intent.SlotLevel); slotMissing == "" && reason != "" {
+	if reason := srd521.CohortAccessReasonAt(&envelope.Build, srd521.DruidLevel(sheet), spell, choice, intent.SlotLevel); slotMissing == "" && reason != "" {
 		slotMissing = reason
 	}
 	switch spell.ID {
