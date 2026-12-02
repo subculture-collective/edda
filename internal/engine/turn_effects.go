@@ -55,6 +55,10 @@ func (r *emanationRun) turnEffects(ctx context.Context, encounter *combat.Encoun
 			if err := r.fearTurn(ctx, encounter, t, at); err != nil {
 				return err
 			}
+		case combat.TurnEffectConfusion:
+			if err := r.confusionTurn(ctx, encounter, t, at); err != nil {
+				return err
+			}
 		case combat.TurnEffectBestowCurse:
 			if err := r.curseDodge(ctx, encounter, t); err != nil {
 				return err
@@ -121,6 +125,13 @@ func commandedTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	switch command {
 	case srd521.CommandGrovel:
 		npc.Prone = true
+	case srd521.ConfusionIdle:
+		// No move and no action: the turn is over.
+		return true, nil
+	case srd521.ConfusionAttack:
+		// One melee attack against a creature within reach, where it stands; with
+		// no one within reach it takes no action. The attack follows the turn.
+		return encounter.Space == nil || encounter.Space.Validate() != nil || encounter.Space.Melee() != nil, nil
 	case srd521.BestowCurseDodgeCommand:
 		// The Dodge action is the creature's whole action: it attacks no one,
 		// and attack rolls against it have Disadvantage until its next turn.

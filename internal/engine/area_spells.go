@@ -773,6 +773,10 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		if err := applyHypnoticPattern(ctx, tx, campaignID, pc, area, ruled, encounter, request, r, dc, dice); err != nil {
 			return err
 		}
+	case srd521.EffectConfusion:
+		if err := applyConfusion(ctx, tx, campaignID, pc, area, ruled, encounter, request, r, dc, dice); err != nil {
+			return err
+		}
 	case srd521.EffectFear:
 		if err := applyFear(ctx, tx, campaignID, pc, area, ruled, encounter, request, r, dc, dice); err != nil {
 			return err

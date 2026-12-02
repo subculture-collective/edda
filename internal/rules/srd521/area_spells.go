@@ -203,6 +203,8 @@ const (
 	EffectHypnotic = "hypnotic"
 	EffectFear     = "fear"
 	EffectSlow     = "slow"
+	// EffectConfusion is Confusion's turn table (spell_coverage3.go).
+	EffectConfusion = "confusion"
 )
 
 var areaSpells = map[string]AreaSpell{

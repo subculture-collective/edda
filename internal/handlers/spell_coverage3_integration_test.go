@@ -10,6 +10,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
 )
 
 // The third spell-coverage wave runs through the spell cohort path, so these
@@ -287,4 +288,64 @@ func TestIntegrationBestowCurse(t *testing.T) {
 	if len(turn.NPC) != 1 || len(turn.Saves) != 1 || !turn.Saves[0].Success || e.actorOf(rival).Dodging {
 		t.Fatalf("saved: %+v saves %+v", turn.NPC, turn.Saves)
 	}
+}
+
+// Confusion (#1274 to #1276): a Wisdom save against 15 for each creature in the
+// ruled Sphere. The foe's turn-start d10 comes first in its turn's dice, then
+// its attack's d20, then its end-of-turn save's d20.
+func TestIntegrationConfusion(t *testing.T) {
+	e := newCircleEnv(t, "Confusion")
+	e.entitle(srd521.ConfusionSpell)
+	rival := startWaveEncounter(t, e, false)
+	// The Sphere is 10 feet in radius at a level 4 slot and 15 at level 5.
+	e.area("confusion", areaOptions{distance: 30, size: 10, creatures: []uuid.UUID{rival}})
+	cast := e.cast("confusion", 4, e.mira)
+	if !e.encounter().Confused(rival) || e.concentrating() != "confusion" || !strings.Contains(cast.Results[0].Outcome, "can't take Bonus Actions or Reactions") || e.encounter().CanOpportunityAttack(rival) {
+		t.Fatalf("cast: %+v", cast.Results)
+	}
+	// 2 to 6: no move and no action; the end-of-turn save (3) fails.
+	e.dice.queue = []int{4}
+	hp := e.playerHP()
+	turn := payloadOf(e.t, e.action(combat.EncounterEndTurn))
+	if len(turn.NPC) != 0 || e.playerHP() != hp || len(turn.Saves) != 2 || !slices.Equal(turn.Saves[0].Dice, []int{4}) || !strings.Contains(turn.Saves[0].Reason, "takes no action") || turn.Saves[1].Success || !e.encounter().Confused(rival) {
+		t.Fatalf("idle: %+v saves %+v", turn.NPC, turn.Saves)
+	}
+	// 7 or 8: no move, one melee attack on the creature within reach (the d20 15
+	// hits Armor Class 11; the damage's Concentration save, a 20, holds).
+	e.dice.queue = []int{7, 15, 20}
+	turn = payloadOf(e.t, e.action(combat.EncounterEndTurn))
+	if len(turn.NPC) != 1 || turn.NPC[0].Outcome != "hit" || e.playerHP() != hp-1 || !strings.Contains(turn.Saves[0].Reason, "one melee attack") {
+		t.Fatalf("attack: %+v saves %+v", turn.NPC, turn.Saves)
+	}
+
+	// 9 or 10: it chooses its behavior, which is its usual attack here (a 3 misses).
+	e.dice.queue = []int{9, 3}
+	turn = payloadOf(e.t, e.action(combat.EncounterEndTurn))
+	if len(turn.NPC) != 1 || turn.NPC[0].Outcome != "miss" || !strings.Contains(turn.Saves[0].Reason, "chooses its behavior") {
+		t.Fatalf("normal: %+v saves %+v", turn.NPC, turn.Saves)
+	}
+	// A success at the end of its turn ends the spell on it.
+	e.dice.queue = []int{10, 3, 20}
+	turn = payloadOf(e.t, e.action(combat.EncounterEndTurn))
+	if e.encounter().Confused(rival) || len(turn.Saves) != 2 || !turn.Saves[1].Success || !strings.Contains(turn.Saves[1].Reason, "Confusion ends on it") {
+		t.Fatalf("ended: %+v", turn.Saves)
+	}
+	// Ending the Concentration ends it too; a success on the first save is no effect.
+	e.refill()
+	e.area("confusion", areaOptions{distance: 30, size: 15, creatures: []uuid.UUID{rival}})
+	e.cast("confusion", 5, e.mira)
+	if !e.encounter().Confused(rival) {
+		t.Fatal("a level 5 slot did not confuse it")
+	}
+	e.action(srd521.EndConcentration)
+	if e.encounter().Confused(rival) {
+		t.Fatal("it outlived the Concentration")
+	}
+	e.endTurnWith(3)
+	e.refill()
+	e.dice.face = 20
+	if saved := e.cast("confusion", 5, e.mira); !strings.Contains(saved.Results[0].Outcome, "no effect") || e.encounter().Confused(rival) {
+		t.Fatalf("saved: %+v", saved.Results)
+	}
+	e.dice.face = 3
 }

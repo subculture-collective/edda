@@ -59,6 +59,18 @@ const (
 	// BestowCurseAttackDisadvantage labels the Disadvantage a cursed creature
 	// has on attack rolls against the caster.
 	BestowCurseAttackDisadvantage = "Bestow Curse: the attacker has Disadvantage on attack rolls against its caster"
+	// ConfusionSpell is a level 4 Action, Concentration up to 1 minute: each
+	// creature in a 10-foot-radius Sphere within 90 feet (5 feet more for each
+	// slot level above 4) makes a Wisdom saving throw. A creature that fails
+	// can't take Bonus Actions or Reactions and rolls a d10 at the start of each
+	// of its turns, and ends the spell on itself with a Wisdom save at the end
+	// of each turn.
+	ConfusionSpell  = "confusion"
+	ConfusionSource = prefix + "spells/confusion"
+	// The budget marks of the turn table's results: no action and no move, or
+	// one melee attack without moving.
+	ConfusionIdle   = "confusion-idle"
+	ConfusionAttack = "confusion-attack"
 	// ExpeditiousRetreatSource is the source of the Dash it grants.
 	ExpeditiousRetreatSource = prefix + "spells/expeditious-retreat"
 	// ExpeditiousRetreatEntry is the Dash intent's entry for the Bonus Action
@@ -78,6 +90,27 @@ var coverage3Spells = []CohortSpell{
 // caster touches, cast like Bane and Ray of Enfeeblement.
 var coverage3AreaSpells = []CohortSpell{
 	{ID: BestowCurseSpell, Label: "Bestow Curse", Level: 3, Casting: CastingAction, Concentration: 60, RangeFeet: 5, Somatic: true},
+	{ID: ConfusionSpell, Label: "Confusion", Level: 4, Casting: CastingAction, Concentration: 60, RangeFeet: 90, Somatic: true, MaterialText: "three nutshells"},
+}
+
+func init() {
+	// Confusion: a Sphere that grows by 5 feet for each slot level above 4.
+	areaSpells[ConfusionSpell] = AreaSpell{Shape: "sphere", SizeFeet: 10, SizePerSlot: 5, Ability: "wisdom", Effect: EffectConfusion}
+}
+
+// ConfusionTurn is what the d10 at the start of an affected creature's turn
+// decides: Idle for no move and no action (1 to 6; a 1 also moves it in a
+// random direction, which Edda has no map to apply), Attack for one melee
+// attack against a creature within reach and no move (7 and 8), and Normal when
+// the creature chooses its behavior (9 and 10).
+func ConfusionTurn(d10 int) string {
+	switch {
+	case d10 >= 9:
+		return "normal"
+	case d10 >= 7:
+		return ConfusionAttack
+	}
+	return ConfusionIdle
 }
 
 // BestowCurseSeconds is how long the curse lasts with slot while the caster

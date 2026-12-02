@@ -238,6 +238,9 @@ func (e *Encounter) Public() *Encounter {
 
 // TurnBudget persists the current actor's remaining turn resources.
 type TurnBudget struct {
+	// OneAttack says the active creature makes only one attack this turn
+	// (Confusion's turn table).
+	OneAttack bool `json:"one_attack,omitempty"`
 	// HasteAction is Haste's extra action: one attack with the Attack action,
 	// Dash, Disengage or Hide.
 	HasteAction    bool `json:"haste_action,omitempty"`

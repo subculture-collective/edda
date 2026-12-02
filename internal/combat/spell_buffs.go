@@ -28,6 +28,11 @@ const (
 	// "necrotic"). The Dodge curse saves at the start of each of its turns
 	// (Ability, DC). It ends with the caster's Concentration.
 	TurnEffectBestowCurse = "bestow-curse"
+	// TurnEffectConfusion is Confusion on a creature that failed its Wisdom
+	// save: no Bonus Action or Reaction, a d10 turn table at the start of each
+	// of its turns, and a Wisdom save at the end of each that ends the spell on
+	// a success. It ends with the caster's Concentration.
+	TurnEffectConfusion = "confusion"
 )
 
 // replaceTurnEffect ends the creature's earlier effect of kind: the spell
@@ -137,4 +142,9 @@ func (e *Encounter) Cursed(id uuid.UUID) string {
 func (e *Encounter) CursedSave(id uuid.UUID, ability string) bool {
 	curse := e.Cursed(id)
 	return curse != "" && curse == ability
+}
+
+// Confused reports a creature that failed Confusion's save.
+func (e *Encounter) Confused(id uuid.UUID) bool {
+	return e != nil && e.turnEffectOn(id, TurnEffectConfusion) != nil
 }
