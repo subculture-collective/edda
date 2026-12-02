@@ -95,11 +95,21 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	} else if own && request.Intent.Kind == srd521.MartialAttack && weapon.Has("light") {
 		encounter.Budget.LightWeapon = item
 	}
+	// Peerless Aim is asked for with the attack and spent only by a miss.
+	if options.Peerless {
+		if !active || srd521.PeerlessAimReason(sheet, encounter.PeerlessSpent) != "" {
+			return nil, "", ErrActionRefresh
+		}
+		facts.PeerlessAim = true
+	}
 	attack, err := resolve(sheet, weapon, ac, facts, dice)
 	if err != nil {
 		return nil, "", err
 	}
 	attack.SourceIDs = append(attack.SourceIDs, factSources...)
+	if attack.PeerlessAim {
+		encounter.PeerlessSpent = true
+	}
 	attack.TargetID, attack.Target = target.ID.String(), target.Name
 	if active {
 		// The roll spends an open Studied Attacks window on this creature; a

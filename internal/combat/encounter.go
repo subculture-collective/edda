@@ -349,6 +349,9 @@ type Encounter struct {
 	// next attack roll. A creature's first attack roll consumes it; otherwise it
 	// ends with that creature's next turn.
 	Mocked []uuid.UUID `json:"mocked,omitempty"`
+	// PeerlessSpent says the Boon of Combat Prowess turned a miss into a hit:
+	// it returns when the player's own turn starts.
+	PeerlessSpent bool `json:"peerless_spent,omitempty"`
 	// Vexed is the player's open Vex, if any.
 	Vexed *VexState `json:"vexed,omitempty"`
 	// RageEnded says why the player's last Rage ended.
@@ -668,6 +671,7 @@ func (e *Encounter) Advance() {
 	e.Active().Dodging, e.Active().Reckless = false, false
 	if e.Active().Player {
 		e.Sapped = nil
+		e.PeerlessSpent = false
 	}
 	if e.Active().Player && e.Reaction != nil {
 		e.Reaction.Available = true

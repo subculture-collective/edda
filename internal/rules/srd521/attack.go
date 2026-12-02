@@ -48,8 +48,10 @@ type AttackReceipt struct {
 	Lifedrinker *ExtraDamage `json:"lifedrinker,omitempty"`
 	// Overwhelming is the Boon of Irresistible Offense's extra damage on a
 	// natural 20: a separate damage part, not included in Damage.
-	Overwhelming      *ExtraDamage `json:"overwhelming_strike,omitempty"`
-	LifedrinkerHealed int          `json:"lifedrinker_healed,omitempty"`
+	Overwhelming *ExtraDamage `json:"overwhelming_strike,omitempty"`
+	// PeerlessAim says the Boon of Combat Prowess turned a miss into this hit.
+	PeerlessAim       bool `json:"peerless_aim,omitempty"`
+	LifedrinkerHealed int  `json:"lifedrinker_healed,omitempty"`
 	// GreatWeaponFighting records the weapon dice whose 1s and 2s counted as 3s
 	// (Raw is what was rolled); SavageAttacker the two rolls of a hit that
 	// used the feat. Both are included in Damage.
@@ -145,6 +147,9 @@ type IncomingAttack struct {
 	// Sundering is a Sundering Blow's bonus to this attack roll by another
 	// creature against the Barbarian's target.
 	Sundering int
+	// PeerlessAim turns a missed attack roll into a hit (Boon of Combat
+	// Prowess); the receipt says whether it did.
+	PeerlessAim bool
 }
 
 // MagicWeaponTerm is the weapon's Magic Weapon bonus to attack and damage.
@@ -254,7 +259,11 @@ func resolveAttackRollN(version, weapon string, modifier Value, damageModifier, 
 	}
 	r.Total = r.Die + r.Modifier.Value + r.Bless.Bonus() - r.Bane.Bonus()
 	if r.Die == 1 || (r.Die != 20 && r.Total < armorClass) {
-		return r, nil
+		if !target.PeerlessAim {
+			return r, nil
+		}
+		r.PeerlessAim = true
+		r.SourceIDs = append(r.SourceIDs, prowessSource)
 	}
 	r.Outcome = "hit"
 	count := damageCount
@@ -314,6 +323,9 @@ func (r *AttackReceipt) RollNote() string {
 	}
 	if r.Bane != nil {
 		note = strings.TrimSpace(fmt.Sprintf("%s Bane subtracted %d (1d4).", note, r.Bane.Die))
+	}
+	if r.PeerlessAim {
+		note = strings.TrimSpace(note + " Peerless Aim: the miss became a hit; it is spent until the start of your next turn.")
 	}
 	if e := r.Enfeebled; e != nil {
 		note = strings.TrimSpace(fmt.Sprintf("%s Ray of Enfeeblement subtracted %d (1d8) from the damage: %d to %d.", note, e.Die, e.Before, e.After))

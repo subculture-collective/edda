@@ -39,6 +39,8 @@ type WeaponOptions struct {
 	// Overwhelming asks for the Boon of Irresistible Offense's extra damage
 	// when the attack roll's d20 is a 20.
 	Overwhelming bool
+	// Peerless asks to turn a miss into a hit (Boon of Combat Prowess).
+	Peerless bool
 	// Cleave is the ID of the second creature a Cleave hit attacks, or "".
 	Cleave string
 	// Light and Nick mark the Light property's extra attack, made with the
@@ -74,6 +76,8 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 			o.Force = true
 		case "overwhelming":
 			o.Overwhelming = true
+		case "peerless":
+			o.Peerless = true
 		case "lifedrinker", "lifedrinker-heal":
 			o.Lifedrinker, o.LifedrinkerHeal = true, part == "lifedrinker-heal"
 		case "pact-necrotic", "pact-psychic", "pact-radiant":

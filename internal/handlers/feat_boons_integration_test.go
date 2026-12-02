@@ -104,3 +104,59 @@ func TestIntegrationBoonOfIrresistibleOffense(t *testing.T) {
 		t.Fatalf("resisted: %+v", r)
 	}
 }
+
+// #395: Peerless Aim turns a miss into a hit once until the start of the
+// player's next turn. It is asked for with the attack and spent only by a miss.
+func TestIntegrationBoonOfCombatProwess(t *testing.T) {
+	f := newBoonEncounter(t, srd521.FeatBoonOfCombatProwess, "strength", nil)
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	sword := f.equip("longsword", "Longsword")
+
+	// An attack that hits is not a trigger: nothing is spent. d20 15 + 11
+	// hits AC 12; d8 4 + 5.
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(attackIntent(sword, "peerless"))
+	if !p.Available || !strings.Contains(strings.Join(p.Options, " "), "if this attack roll misses, it hits instead") || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	hit := receiptAs[srd521.AttackReceipt](t, f.roll(f.request(p, f.target), 15, 4))
+	if hit.PeerlessAim || hit.Outcome != "hit" || f.encounter().PeerlessSpent {
+		t.Fatalf("a hit spent it: %+v", hit)
+	}
+
+	// A natural 1 is a miss that Peerless Aim turns into a hit: the weapon's
+	// d8 rolls once (6) with Strength +5, and the use is saved.
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 1)
+	hp := f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target)
+	request := f.request(f.previewIntent(attackIntent(sword, "peerless")), f.target)
+	f.rollsBack(request, []int{1, 6}, actionStages[1:]...)
+	if f.encounter().PeerlessSpent {
+		t.Fatal("a rolled-back confirmation spent the use")
+	}
+	request, result := f.races(request, 1, 6)
+	r := receiptAs[srd521.AttackReceipt](t, result)
+	if !r.PeerlessAim || r.Outcome != "hit" || r.Die != 1 || r.Damage != 11 || !strings.Contains(result.Narrative, "Peerless Aim: the miss became a hit") || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != hp-11 || !f.encounter().PeerlessSpent {
+		t.Fatalf("Peerless Aim: %+v %s", r, result.Narrative)
+	}
+	f.replays(request, result)
+
+	// While it is spent, the option is unavailable; the foe's turn that follows
+	// gives it back to no one.
+	if p := f.previewIntent(attackIntent(sword, "peerless")); p.Available || !strings.Contains(p.Reason, "spent until the start of your next turn") {
+		t.Fatalf("second use: %+v", p)
+	}
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 1)
+	// The player's own turn has started: refreshed, and used again.
+	if f.encounter().PeerlessSpent {
+		t.Fatal("not refreshed at the start of the player's turn")
+	}
+	again := receiptAs[srd521.AttackReceipt](t, f.act(srd521.MartialAttack, sword.String()+"+peerless", f.target, 1, 3))
+	if !again.PeerlessAim || again.Damage != 8 {
+		t.Fatalf("refreshed use: %+v", again)
+	}
+
+	// Without the boon the option is refused.
+	g := newBoonEncounter(t, srd521.FeatBoonOfTruesight, "strength", nil)
+	g.act(combat.EncounterStart, "", g.target, 18, 1)
+	g.refused(attackIntent(g.equip("longsword", "Longsword"), "peerless"), "Boon of Combat Prowess")
+}

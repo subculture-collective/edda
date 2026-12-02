@@ -379,6 +379,12 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if (active && encounter.AlertSwap) || intent.Kind == combat.EncounterAlertSwap {
 		return prepareAlertSwap(result, encounter, intent, unavailable)
 	}
+	// Peerless Aim is spent until the start of the player's next turn.
+	if active && p.Available && (intent.Kind == srd521.MartialAttack || intent.Kind == combat.EncounterReact) && encounter.PeerlessSpent {
+		if _, options, ok := srd521.ParseWeaponEntry(intent.EntryID); ok && options.Peerless {
+			return unavailable("Peerless Aim is spent until the start of your next turn.")
+		}
+	}
 	// Detect Magic has no encounter action-budget slice; it fails closed there.
 	if active && (intent.Kind == srd521.DetectMagicStudy || (!result.IsCohortCast() && intent.Kind == srd521.SpellCast && intent.EntryID == srd521.DetectMagicID)) {
 		return unavailable("Detect Magic is available outside encounters only.")
