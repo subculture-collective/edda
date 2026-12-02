@@ -106,6 +106,8 @@ type StoredAction struct {
 	CreationChoice *srd521.CreationChoiceReceipt
 	// FeatChoice is the previewed feat selection saved on confirmation.
 	FeatChoice *srd521.SelectedFeat
+	// Item is the item an item action uses or attunes to.
+	Item *ItemPlan
 
 	// encounterMembers are the encounter's currently legal creatures.
 	encounterMembers []MartialTarget
@@ -138,6 +140,9 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	}
 	if intent.Kind == srd521.SpellCast {
 		return prepareStoredSpell(ctx, database, campaign, pc, intent, lock)
+	}
+	if srd521.IsItemActivation(intent.Kind) {
+		return prepareItemActivation(ctx, database, campaign, pc, intent, lock)
 	}
 	if intent.Kind == srd521.ConsumableUse {
 		return prepareConsumable(ctx, database, campaign, pc, intent, lock)

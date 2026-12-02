@@ -1,0 +1,72 @@
+# Item actions
+
+Part of #2158. These confirmed actions use the [Thief's item rules](thief.md)
+on real item rows: `item-use`, `item-attune` and `item-unattune`. Each takes
+`entry_id` set to the item's id. `item-use` also accepts `<id>:fast-hands`. A
+preview rolls and writes nothing. A confirmation commits the item row, the
+effect, the clock and the history in one transaction, under the usual action
+receipt (`srd_item`, `ItemReceipt`).
+
+## Item state
+
+Item state lives in the row's `properties`, beside `srd521_id`. No migration
+was needed.
+
+| Key | Meaning |
+|---|---|
+| `srd521_attuned` | the owner is attuned to the item |
+| `srd521_charges` | a wand's charges. Missing means full (3), so wands saved earlier load unchanged |
+| `srd521_recharged` | the last 8 dawn events that recharged the wand |
+| `srd521_cursed` | a Short Rest can't end the attunement |
+| `srd521_scroll` | a Spell Scroll's `{spell, level}` |
+
+The item must be the actor's own, in its campaign, with quantity above 0. The
+row's `equipped` flag means worn (rings, cloak, gauntlets) or held (wand).
+
+## Actions
+
+- **Attune and end attunement**: one Short Rest (one hour) spent focusing on the
+  item. Edda can attune to the Cloak of Protection, Gauntlets of Ogre Power, Ring
+  of Jumping and Ring of Protection. The limit is three attuned items, or four
+  for a Thief with Use Magic Device. A second item of a kind, an item that is
+  already attuned and a cursed item's ending are refused. The hour recovers
+  nothing else; spend Hit Dice through `rest-short`. Not during an encounter.
+- **Worn items**: every sheet, encounter Armor Class and confirmation reads them
+  through `ApplyFaithAC`. Each worn, attuned Cloak and Ring of Protection adds +1
+  to Armor Class and saving throws. Worn, attuned Gauntlets of Ogre Power raise
+  Strength to 19. Unequipping an item removes exactly its bonus.
+- **Signal Whistle**: the Utilize action. It is heard out to 600 feet and is not
+  used up.
+- **Wand of Magic Detection**: the Magic action and one held charge. Use Magic
+  Device's 1d6 keeps the charge on a 6. The confirmation reports whether magic
+  is sensed within 30 feet. Not during an encounter.
+- **Ring of Jumping**: the Bonus Action, worn and attuned. It stores the Jump
+  spell's 1-minute effect on the wearer.
+- **Spell Scroll**: plays Detect Magic (level 1) and Aid (level 2, the reader
+  only). A Thief reads with Intelligence: level 1 always succeeds, and higher
+  levels need an Intelligence (Arcana) check against 10 + the level. Anyone else
+  needs the spell on their class's printed list, and a check with their
+  spellcasting ability for a scroll above their highest slot level. The scroll is
+  used up whether the reading succeeds or fails. Other spells are refused before
+  any roll. Not during an encounter.
+- **Fast Hands** (`:fast-hands`): a Thief uses the whistle or the wand with the
+  Bonus Action instead.
+
+In an encounter, `item-use` spends from the turn budget. The whistle spends the
+action, and Fast Hands or the ring spends the Bonus Action.
+
+## Dawn
+
+Dawn is 06:00 campaign time. When a rest or an attunement hour passes a dawn,
+each owned Wand of Magic Detection below 3 charges regains 1d3, once per dawn
+event. The receipt lists the recharges (`item_recharges` or `recharges`).
+
+## Limits
+
+- An item's Detect Magic holds no concentration and offers no follow-up study.
+- Clock changes from travel, crafting and other actions don't recharge wands.
+- Signal Whistle range isn't checked against a listener's position.
+- Spell Scrolls cast only Detect Magic and Aid. Other spells need the spell
+  cohort to accept a scroll caster.
+- The web action menu has a "Magic items" group. The terminal has no `/use`
+  command.

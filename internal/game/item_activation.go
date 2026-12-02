@@ -1,0 +1,308 @@
+package game
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"time"
+
+	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
+	"github.com/google/uuid"
+)
+
+// ItemPlan is the server-only part of an item action: the item row, the
+// actor's other attunements and what the use costs.
+type ItemPlan struct {
+	ItemID     uuid.UUID
+	Record     srd521.ItemRecord
+	Properties []byte
+	Quantity   int
+	// Attuned are the actor's attunements to its other items.
+	Attuned []srd521.Attunement
+	// Bonus says the use takes the Bonus Action; FastHands that the Thief's
+	// Fast Hands makes it one.
+	Bonus, FastHands bool
+	// Encounter says the use is open in an active encounter.
+	Encounter bool
+	// Scroll is a Spell Scroll's reading.
+	Scroll *srd521.ScrollRequest
+	// Aid is the reader's own stored Aid, for an Aid scroll.
+	Aid *srd521.AidEffect
+}
+
+// scrollSpells are the Spell Scroll spells whose effect an item action plays.
+var scrollSpells = map[string]int{srd521.DetectMagicID: 1, srd521.AidSpell: srd521.AidScrollLevel}
+
+// prepareItemActivation previews using, attuning to or ending attunement to
+// one owned item. It reads and fingerprints every item of the actor, rolls
+// nothing and writes nothing.
+func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, lock bool) (*StoredAction, error) {
+	preview, err := PrepareCharacterAction(ctx, campaign, pc, ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "wisdom"})
+	if err != nil {
+		return nil, err
+	}
+	preview.Intent = intent
+	result := &StoredAction{Preview: preview}
+	if !preview.Available {
+		return result, nil
+	}
+	preview.Available, preview.Modifier = false, nil
+	preview.Reason = "Choose one of your items."
+	entry, fastHands, ok := srd521.ParseItemEntry(intent.EntryID)
+	if !ok || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || (fastHands && intent.Kind != srd521.ItemUse) {
+		return result, nil
+	}
+	itemID, err := uuid.Parse(entry)
+	if err != nil {
+		return result, nil
+	}
+	locking := ""
+	if lock {
+		locking = " FOR UPDATE"
+	}
+	rows, err := database.Query(ctx, `SELECT id,properties,equipped,quantity,updated_at FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 ORDER BY id`+locking, dbutil.ToPgtype(campaign.ID), dbutil.ToPgtype(pc.ID))
+	if err != nil {
+		return nil, err
+	}
+	var seen []any
+	plan := &ItemPlan{ItemID: itemID, FastHands: fastHands}
+	found := false
+	for rows.Next() {
+		var id uuid.UUID
+		var properties []byte
+		var equipped bool
+		var quantity int
+		var updated time.Time
+		if err := rows.Scan(&id, &properties, &equipped, &quantity, &updated); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		seen = append(seen, id, string(properties), equipped, quantity, updated)
+		record, ok := srd521.DecodeItemRecord(id.String(), properties, true, equipped)
+		if !ok {
+			continue
+		}
+		if id == itemID {
+			found, plan.Record, plan.Properties, plan.Quantity = true, record, properties, quantity
+		} else if record.Attuned {
+			plan.Attuned = append(plan.Attuned, srd521.Attunement{Instance: record.Instance, Item: record.ID})
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if !found {
+		preview.Reason = "That is not one of your items."
+		return result, nil
+	}
+	if result.Clock, err = ReadSpellClock(ctx, database, campaign.ID); err != nil {
+		return nil, err
+	}
+	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	if err != nil {
+		preview.Reason = "Item actions are unavailable for this character build."
+		return result, nil
+	}
+	item := plan.Record
+	magic := item.ID == srd521.WandOfMagicDetectionID || (item.Scroll != nil && item.Scroll.Spell == srd521.DetectMagicID)
+	revision := "no-detect-magic"
+	if magic && intent.Kind == srd521.ItemUse {
+		if result.Magic, revision, err = readDetectMagicSubjects(ctx, database, campaign, pc, lock); err != nil {
+			return nil, err
+		}
+	}
+	encoded, err := json.Marshal([]any{preview.ExpectedRevision, itemID, fastHands, seen, result.Clock, revision})
+	if err != nil {
+		return nil, err
+	}
+	preview.ExpectedRevision = fmt.Sprintf("item-v1:%x", sha256.Sum256(encoded))
+	result.Item = plan
+	preview.Targets = []ActionTarget{{ID: pc.ID, Label: pc.Name + " (self)"}}
+	preview.CostStatus = "fixture-only"
+	reason := ""
+	switch intent.Kind {
+	case srd521.ItemAttune:
+		reason = srd521.AttuneReason(sheet, plan.Attuned, srd521.AttuneRequest{ItemFacts: item.ItemFacts, FocusedShortRest: true})
+		if item.Attuned {
+			reason = "You are already attuned to that item."
+		}
+		preview.Options = []string{fmt.Sprintf("Attune: spend a Short Rest (one hour) focusing on the item. You can be attuned to at most %d items; you are attuned to %d others. The hour recovers nothing else; spend Hit Dice with a Short Rest.", srd521.AttunementLimit(sheet), len(plan.Attuned))}
+		preview.Costs = []ActionCost{{ResourceID: "short-rest", Amount: 1}}
+		preview.SourceIDs = []string{"srd-5.2.1:content/magic-items/attunement", "srd-5.2.1:content/rules-glossary/short-rest"}
+	case srd521.ItemUnattune:
+		reason = srd521.UnattuneReason(item)
+		preview.Options = []string{"End attunement: spend a Short Rest (one hour) focusing on the item. The hour recovers nothing else."}
+		preview.Costs = []ActionCost{{ResourceID: "short-rest", Amount: 1}}
+		preview.SourceIDs = []string{"srd-5.2.1:content/magic-items/attunement", "srd-5.2.1:content/rules-glossary/short-rest"}
+	case srd521.ItemUse:
+		reason = prepareItemUse(pc, sheet, plan, result)
+	default:
+		return result, nil
+	}
+	if reason != "" {
+		preview.Reason = reason
+		return result, nil
+	}
+	preview.Available, preview.Reason = true, ""
+	return result, nil
+}
+
+// prepareItemUse fills the preview of one item use and names why it is
+// unavailable, or "".
+func prepareItemUse(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, plan *ItemPlan, result *StoredAction) string {
+	p, item := result.Preview, plan.Record
+	action := srd521.ItemActivation(item.ID)
+	if plan.FastHands {
+		if item.ID == srd521.RingOfJumpingID {
+			return "The ring already takes a Bonus Action."
+		}
+		if reason := srd521.FastHandsObjectReason(sheet, true, item.ID, action); reason != "" {
+			return reason
+		}
+		plan.Bonus = true
+	}
+	cost := func(action string) {
+		resource := action + "-action"
+		if plan.Bonus {
+			resource = "bonus-action"
+		}
+		p.Costs = append([]ActionCost{{ResourceID: resource, Amount: 1}}, p.Costs...)
+		if plan.FastHands {
+			p.Options = append(p.Options, "Fast Hands: Use an Object with your Bonus Action instead of an action.")
+			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rogue/thief/fast-hands")
+		}
+	}
+	switch item.ID {
+	case srd521.SignalWhistleID:
+		distance := srd521.SignalWhistleFeet
+		if reason := srd521.SignalWhistleReason(item.ItemFacts, srd521.ActionUtilize, &distance); reason != "" {
+			return reason
+		}
+		plan.Encounter = true
+		p.Options = []string{fmt.Sprintf("Blow the Signal Whistle: a high-pitched sound audible out to %d feet. The whistle is not used up.", srd521.SignalWhistleFeet)}
+		p.SourceIDs = []string{"srd-5.2.1:content/items/signal-whistle", "srd-5.2.1:content/rules-glossary/utilize"}
+		cost(srd521.ActionUtilize)
+	case srd521.WandOfMagicDetectionID:
+		if reason := srd521.WandReason(item.ItemFacts, srd521.ActionMagic); reason != "" {
+			return reason
+		}
+		p.Options = []string{fmt.Sprintf("Wand of Magic Detection: expend 1 of its %d charges to cast Detect Magic (no slot, no components): sense magic within 30 feet for up to 10 minutes. It regains 1d3 charges each dawn.", *item.Charges)}
+		if srd521.HasFeature(sheet, srd521.FeatureUseMagicDevice) {
+			p.Options = append(p.Options, "Use Magic Device: roll 1d6; on a 6 the charge is not expended.")
+		}
+		p.Options = append(p.Options, itemDetectMagicNote)
+		p.Costs = []ActionCost{{ResourceID: "item-charge:" + plan.ItemID.String(), Amount: srd521.WandChargeCost}}
+		p.SourceIDs = []string{"srd-5.2.1:content/items/wand-of-magic-detection", "srd-5.2.1:content/spells/detect-magic"}
+		cost(srd521.ActionMagic)
+	case srd521.RingOfJumpingID:
+		if reason := srd521.RingOfJumpingReason(item.ItemFacts, true, pc.ID.String(), pc.ID.String()); reason != "" {
+			return reason
+		}
+		plan.Bonus, plan.Encounter = true, true
+		p.Options = []string{"Ring of Jumping: cast Jump on yourself, no slot or components. For 1 minute you can jump up to 30 feet once on each of your turns by spending 10 feet of movement."}
+		p.SourceIDs = []string{"srd-5.2.1:content/items/ring-of-jumping", "srd-5.2.1:content/spells/jump"}
+		cost("bonus")
+	case srd521.SpellScrollID:
+		return prepareScroll(pc, sheet, plan, result)
+	case srd521.CloakOfProtectionID, srd521.RingOfProtectionID, srd521.GauntletsOfOgrePowerID:
+		return "This item has no action: it works while you wear it and are attuned to it."
+	default:
+		return "Edda does not activate that item."
+	}
+	return ""
+}
+
+// itemDetectMagicNote says what an item's Detect Magic keeps.
+const itemDetectMagicNote = "The confirmation reports whether magic is sensed now. Edda does not hold an item's Detect Magic as your concentration, so it ends no concentration of yours and offers no follow-up study."
+
+// prepareScroll previews reading a Spell Scroll of a spell whose effect the
+// item action plays.
+func prepareScroll(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, plan *ItemPlan, result *StoredAction) string {
+	p, item := result.Preview, plan.Record
+	if item.Scroll == nil {
+		return "The scroll's spell and level are not known."
+	}
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
+		return "Item actions are unavailable for this character build."
+	}
+	level, played := scrollSpells[item.Scroll.Spell]
+	req := srd521.ScrollRequest{ItemFacts: item.ItemFacts, Spell: item.Scroll.Spell, Level: item.Scroll.Level, EffectQualified: played && level == item.Scroll.Level, OnClassList: srd521.SpellOnClassList(envelope.Build.Class, item.Scroll.Spell), NormalMax: srd521.NormalCastMax(sheet)}
+	if sheet.Spellcasting != nil {
+		req.Ability = sheet.Spellcasting.Ability
+	}
+	if reason := srd521.ScrollReason(sheet, req); reason != "" {
+		return reason
+	}
+	plan.Scroll = &req
+	p.Costs = []ActionCost{{ResourceID: "item:" + plan.ItemID.String(), Amount: 1}, {ResourceID: "action", Amount: 1}}
+	p.SourceIDs = []string{"srd-5.2.1:content/items/spell-scroll", "srd-5.2.1:content/spells/" + req.Spell}
+	note := fmt.Sprintf("Read the Spell Scroll of %s (level %d): no slot or Material component; save DC %d, attack bonus +%d. The scroll is used up when the spell is cast.", req.Spell, req.Level, srd521.ScrollSaveDC(req.Level), srd521.ScrollAttackBonus(req.Level))
+	switch {
+	case srd521.HasFeature(sheet, srd521.FeatureUseMagicDevice) && srd521.ThiefScrollCheckDC(req.Level) > 0:
+		note += fmt.Sprintf(" Use Magic Device: Intelligence (Arcana) check, DC %d; on a failure the scroll disintegrates.", srd521.ThiefScrollCheckDC(req.Level))
+	case srd521.HasFeature(sheet, srd521.FeatureUseMagicDevice):
+		note += " Use Magic Device: you read it with Intelligence."
+	case req.Level > req.NormalMax:
+		note += fmt.Sprintf(" It is above the level you can cast: %s check, DC %d; on a failure the spell vanishes from the scroll.", srd521.AbilityLabel(req.Ability), 10+req.Level)
+	}
+	p.Options = []string{note}
+	switch req.Spell {
+	case srd521.DetectMagicID:
+		p.Options = append(p.Options, "Detect Magic: sense magic within 30 feet for up to 10 minutes. "+itemDetectMagicNote)
+	case srd521.AidSpell:
+		stored, err := srd521.DecodeAid(pc.Stats)
+		if err != nil {
+			return "Your stored Aid can't be read."
+		}
+		plan.Aid = stored
+		p.Options = append(p.Options, "Aid: your Hit Point maximum and current Hit Points rise by 5 for 8 hours. Fixture restriction: yourself only.")
+	}
+	return ""
+}
+
+// SpendKind is what the action spends in an encounter: an item use that takes
+// the Bonus Action spends that, and every other action spends its own kind.
+func (s *StoredAction) SpendKind(intent ActionIntent) string {
+	if s.Item != nil && s.Item.Bonus {
+		return srd521.ItemUseBonus
+	}
+	return SpendKind(intent)
+}
+
+// ApplyAttunedItems adds what the actor's worn, attuned items give: a Cloak
+// and a Ring of Protection +1 to Armor Class and saving throws each, and
+// Gauntlets of Ogre Power Strength 19. An item that is not equipped or not
+// attuned gives nothing, and the base stats are never written.
+func ApplyAttunedItems(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, sheet *srd521.CharacterSheet) error {
+	rows, err := database.Query(ctx, `SELECT id,properties FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND equipped AND properties->'`+srd521.ItemAttunedKey+`'='true'::jsonb ORDER BY id`, campaign, actor)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	var items []srd521.ItemFacts
+	for rows.Next() {
+		var id uuid.UUID
+		var properties []byte
+		if err := rows.Scan(&id, &properties); err != nil {
+			return err
+		}
+		if record, ok := srd521.DecodeItemRecord(id.String(), properties, true, true); ok {
+			items = append(items, record.ItemFacts)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if len(items) > 0 && sheet != nil {
+		*sheet = *srd521.WithGauntlets(srd521.WithProtectionItems(sheet, items), items)
+	}
+	return nil
+}

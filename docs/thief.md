@@ -10,9 +10,9 @@ reach either.
 **What this is.** These are rules: functions in `internal/rules/srd521` that
 take the sheet, trusted facts the caller states from durable server state, and
 an injectable `Dice`, and return a receipt-shaped value. Nothing here is an
-action in the web client or the terminal yet, except Supreme Sneak's Stealth
-Attack: no preview, confirmation, inventory write or history entry calls them.
-Each section says what is missing.
+action, except Supreme Sneak's Stealth Attack and the
+[item actions](item-activation.md), which use, attune to and recharge items
+stored on real item rows.
 
 ## Subclass (#1108)
 
