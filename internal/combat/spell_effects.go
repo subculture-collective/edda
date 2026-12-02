@@ -208,6 +208,9 @@ func (e *Encounter) Obscurement(id uuid.UUID) string {
 // Unseen reports a creature in a Heavily Obscured area, which sight can't
 // reach, so an attack or spell that needs to see it is not offered.
 func (e *Encounter) Unseen(id uuid.UUID) bool {
+	if p := e.player(); p != nil && p.ID != id {
+		return e.obscurementSeenBy(id, p.ID) == srd521.ObscurementHeavy
+	}
 	return e.Obscurement(id) == srd521.ObscurementHeavy
 }
 

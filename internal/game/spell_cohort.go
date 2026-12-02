@@ -662,7 +662,8 @@ var cohortEncounterSpells = []string{srd521.SacredFlameSpell, srd521.MassHealing
 	srd521.BlackTentaclesSpell, srd521.DisintegrateSpell, srd521.EldritchBlastSpell, srd521.FingerOfDeathSpell, srd521.FreezingSphereSpell, srd521.HoldMonsterSpell, srd521.MagicMissileSpell,
 	srd521.PowerWordStunSpell, srd521.ScorchingRaySpell, srd521.ShatterSpell, srd521.SorcerousBurstSpell, srd521.SunburstSpell, srd521.VitriolicSphereSpell,
 	srd521.MindSpikeSpell, srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.ProtectionFromPoisonSpell, srd521.ProtectionFromEvilAndGoodSpell, srd521.DispelEvilAndGoodSpell,
-	srd521.ThunderwaveSpell, srd521.SunbeamSpell, srd521.VampiricTouchSpell, srd521.FleshToStoneSpell}
+	srd521.ThunderwaveSpell, srd521.SunbeamSpell, srd521.VampiricTouchSpell, srd521.FleshToStoneSpell,
+	srd521.BaneSpell, srd521.RayOfEnfeeblementSpell, srd521.HideousLaughterSpell, srd521.DarknessSpell}
 
 // smiteTargets is the creature the player's open smite window names: the one
 // it just hit. It needs an active encounter and an open window. Divine Smite
@@ -788,6 +789,11 @@ var cohortRules = map[string]string{
 	srd521.ShillelaghSpell:                "Bonus Action, 1 minute, no Concentration: a Club or Quarterstaff you hold uses your spellcasting ability, not Strength, for its melee attack and damage rolls (the higher of the two), deals a d8 in place of its damage die (d10 from character level 5, d12 from 11, 2d6 from 17), and may deal Force damage. Casting it again ends it; so does letting go of the weapon.",
 	srd521.ShiningSmiteSpell:              "Bonus Action immediately after you hit a creature with a melee weapon or an Unarmed Strike, Concentration up to 1 minute: it takes 2d6 Radiant damage, and 1d6 more for each slot level above 2. While the spell lasts it sheds Bright Light in a 5-foot radius, attack rolls against it have Advantage, and it can't benefit from the Invisible condition. Encounter only.",
 	srd521.HeroismSpell:                   "A willing creature you touch, Concentration up to 1 minute: it is immune to the Frightened condition and gains Temporary Hit Points equal to your spellcasting ability modifier at the start of each of its turns; they don't add to a pool it already has. Fixture restriction: yourself, in an encounter.",
+	srd521.HellishRebukeSpell:             "A Reaction when a creature you can see within 60 feet damages you: it makes a Dexterity saving throw, taking 2d10 Fire damage on a failure or half on a success, 1d10 more for each slot level above 1. Encounter only, from the reaction window after the damaging hit.",
+	srd521.BaneSpell:                      "Up to three creatures you can see within 30 feet, one more for each slot level above 1, make a Charisma saving throw, Concentration up to 1 minute. A creature that fails subtracts 1d4 from each attack roll and saving throw it makes until the spell ends; ability checks are not affected. Encounter only: the creature's rolls are made there. A creature needs its ruled Charisma save.",
+	srd521.RayOfEnfeeblementSpell:         "A creature you can see within 60 feet makes a Constitution saving throw, Concentration up to 1 minute. Failure: Disadvantage on Strength-based D20 Tests and 1d8 subtracted from all its damage rolls; at the end of each of its turns it saves again, a success ending the spell. Success: its next attack roll before the start of your next turn has Disadvantage. Encounter only.",
+	srd521.HideousLaughterSpell:           "A creature you can see within 30 feet, one more for each slot level above 1, makes a Wisdom saving throw, Concentration up to 1 minute. Failure: the Prone and Incapacitated conditions for the duration, and it can't end Prone on itself. At the end of each of its turns and each time it takes damage it saves again, with Advantage after damage; a success ends the spell on it. Encounter only.",
+	srd521.DarknessSpell:                  "Magical Darkness fills a ruled 15-foot-radius Sphere at a point within 60 feet, Concentration up to 10 minutes. Darkvision can't see through it, nonmagical light can't illuminate it, and Devil's Sight can. A creature ruled inside can't be seen by one without Devil's Sight: attacks against it have Disadvantage and its own attacks Advantage. A Continual Flame on an object you carry is dispelled when you are ruled inside. Making the darkness from an object is not offered.",
 	srd521.PhantasmalKillerSpell:          "A creature you can see within 120 feet makes a Wisdom saving throw, Concentration up to 1 minute. Failure: 4d10 Psychic damage, and Disadvantage on ability checks and attack rolls for the duration; at the end of each of its turns it saves again, taking the damage again on a failure and ending the spell on a success. Success: half damage, and the spell ends. +1d10 for each slot level above 4. Encounter only.",
 	srd521.CommandSpell:                   "Each creature you can see within 60 feet, one for each slot level, makes a Wisdom saving throw or follows your one-word command on its next turn: Approach (it moves toward you and ends its turn within 5 feet of you), Drop (it drops what it holds and ends its turn), Flee (it spends its turn moving away from you), Grovel (it falls Prone and ends its turn) or Halt (it doesn't move and takes no action or Bonus Action). Encounter only.",
 	srd521.DivineFavorSpell:               "Bonus Action, no Concentration, 1 minute: each weapon attack that hits adds 1d4 Radiant damage. An Unarmed Strike is not a weapon attack, and a spell attack does not count.",
@@ -968,6 +974,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		blocked, err = prepareUtility(ctx, database, campaign, pc, plan, casting, rangeFeet, now, lock)
 	case srd521.IsCircleSpell(spell.ID):
 		blocked, err = prepareCircle(ctx, database, campaign, pc, plan, casting, intent.SlotLevel, rangeFeet, now, lock)
+	case spell.ID == srd521.HellishRebukeSpell:
+		// It is cast only from the reaction window a foe's damaging hit opens.
+		plan.Targets = []CohortTarget{self}
+		blocked = HellishRebukeWindowReason
 	case choice == srd521.CohortEnd:
 		plan.Targets = []CohortTarget{self}
 		conditions, decodeErr := srd521.DecodeConditions(pc.Stats)
@@ -1377,3 +1387,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	return result, nil
 }
+
+// HellishRebukeWindowReason refuses Hellish Rebuke outside the reaction window
+// a foe's damaging hit opens.
+const HellishRebukeWindowReason = "Hellish Rebuke is a Reaction to taking damage from a creature you can see within 60 feet: cast it from the reaction window after the damaging hit."

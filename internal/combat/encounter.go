@@ -333,6 +333,8 @@ type Encounter struct {
 	// TurnEffects are the effects that act when a creature's turn starts or
 	// ends (turn_effects.go).
 	TurnEffects []TurnEffect `json:"turn_effects,omitempty"`
+	// Light is the scene's trusted light ruling (scene_light.go).
+	Light *SceneLight `json:"light,omitempty"`
 	// Focus is the foe whose facts are Space, Bandit, Beast and NPCTactic;
 	// Target is the foe the player last aimed at. Both stay empty with one
 	// foe (foes.go).
@@ -803,7 +805,8 @@ func (e *Encounter) PlayerRage() *srd521.RageState {
 // stays Prone while its Speed is 0. The player chooses when to stand.
 func (e *Encounter) standNPC() {
 	actor := e.Active()
-	if e.Status != "active" || actor.Player || !actor.Prone || actor.Unconscious || actorSpeed(*actor) == 0 {
+	// Hideous Laughter's target can't end its Prone condition.
+	if e.Status != "active" || actor.Player || !actor.Prone || actor.Unconscious || actorSpeed(*actor) == 0 || e.turnEffectOn(actor.ID, TurnEffectLaughter) != nil {
 		return
 	}
 	e.Budget.Movement -= e.StandCost()
@@ -846,7 +849,7 @@ func (e *Encounter) IncomingAttack() (srd521.IncomingAttack, error) {
 		return target, fmt.Errorf("Clarify spatial facts before attacking.")
 	}
 	player, npc := e.player(), e.npc()
-	facts, err := srd521.ConditionAttack(e.combatant(*npc), e.combatant(*player), *e.Space.DistanceFeet <= 5, e.Sees)
+	facts, err := srd521.ConditionAttack(e.seenBy(*npc, *player), e.seenBy(*player, *npc), *e.Space.DistanceFeet <= 5, e.Sees)
 	if err != nil {
 		return target, err
 	}
@@ -870,7 +873,7 @@ func (e *Encounter) PlayerAttack() (srd521.IncomingAttack, []string, error) {
 	if e.Space == nil || e.Space.DistanceFeet == nil {
 		return srd521.IncomingAttack{}, nil, fmt.Errorf("Clarify spatial facts before attacking.")
 	}
-	facts, err := srd521.ConditionAttack(e.combatant(*e.player()), e.combatant(*e.npc()), *e.Space.DistanceFeet <= 5, e.Sees)
+	facts, err := srd521.ConditionAttack(e.seenBy(*e.player(), *e.npc()), e.seenBy(*e.npc(), *e.player()), *e.Space.DistanceFeet <= 5, e.Sees)
 	if err != nil {
 		return srd521.IncomingAttack{}, nil, err
 	}
@@ -1112,7 +1115,7 @@ func (e *Encounter) dodgeDisadvantage(a EncounterActor) string {
 			attacker = *e.npc()
 		}
 	}
-	if !a.Dodging || a.IsIncapacitated() || actorSpeed(a) == 0 || e.Space == nil || e.Space.LineOfSight == nil || !*e.Space.LineOfSight || e.Space.Cover == "total" || !srd521.CanSee(e.combatant(a), e.combatant(attacker)) {
+	if !a.Dodging || a.IsIncapacitated() || actorSpeed(a) == 0 || e.Space == nil || e.Space.LineOfSight == nil || !*e.Space.LineOfSight || e.Space.Cover == "total" || !srd521.CanSee(e.combatant(a), e.seenBy(attacker, a)) {
 		return ""
 	}
 	return DodgeDisadvantage

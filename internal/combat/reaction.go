@@ -18,6 +18,9 @@ const (
 	// EncounterUncannyDodge takes the Rogue's Uncanny Dodge Reaction against
 	// a pending hit, which waits in the same window as Deflect Attacks.
 	EncounterUncannyDodge = "combat-uncanny-dodge"
+	// EncounterHellishRebuke casts Hellish Rebuke as the Reaction to a foe's
+	// damaging hit; the intent's SlotLevel is the slot.
+	EncounterHellishRebuke = "combat-hellish-rebuke"
 )
 
 // ReactionTrigger suspends the NPC immediately before its voluntary withdrawal
@@ -37,6 +40,20 @@ type ReactionTrigger struct {
 	// CuttingWords is set instead when the hit waits for the Bard's Cutting
 	// Words decision. TargetID is then the attacker.
 	CuttingWords *CuttingWordsTrigger `json:"cutting_words,omitempty"`
+	// Damaged is set instead when a foe's hit has damaged the player, who may
+	// answer it with a Reaction. TargetID is then the attacker.
+	Damaged *DamagedTrigger `json:"damaged,omitempty"`
+}
+
+// DamagedTrigger is a foe's hit whose damage the player has taken. The hit
+// is already applied; Index is the attack the foe's action resumes from.
+// Rebuke and Retaliate say which Reactions qualified when the window opened.
+type DamagedTrigger struct {
+	Attack    *srd521.AttackReceipt `json:"attack"`
+	Index     int                   `json:"index"`
+	Taken     int                   `json:"taken"`
+	Rebuke    bool                  `json:"hellish_rebuke,omitempty"`
+	Retaliate bool                  `json:"retaliation,omitempty"`
 }
 
 // DeflectTrigger holds the rolled hit and its place in the NPC's action, so
@@ -99,10 +116,30 @@ func (e *Encounter) UncannyDodgePending() bool {
 	return e.DeflectPending() && e.Reaction.Pending.Deflect.Feature == srd521.FeatureUncannyDodge
 }
 
-// SpendReaction requires the exact pending ordinary opportunity-attack trigger.
+// DamagedPending reports a foe's damaging hit waiting for the player's
+// Reaction to it.
+func (e *Encounter) DamagedPending() bool {
+	return e.Reaction != nil && e.Reaction.Pending != nil && e.Reaction.Pending.Damaged != nil
+}
+
+// SpendRebuke spends the player's Reaction on Hellish Rebuke against the
+// pending damaging hit.
+func (e *Encounter) SpendRebuke() error {
+	if e.Status != "active" || e.Active().Player || e.Reaction == nil || !e.Reaction.Available || !e.DamagedPending() || !e.Reaction.Pending.Damaged.Rebuke {
+		return fmt.Errorf("No eligible reaction is pending.")
+	}
+	e.Reaction.Available = false
+	return nil
+}
+
+// SpendReaction requires the exact pending ordinary opportunity-attack trigger,
+// or a damaging hit Berserker Retaliation answers.
 // The shared engine validates equipment, current scene and target as well.
 func (e *Encounter) SpendReaction() error {
 	if e.Status != "active" || e.Active().Player || e.Reaction == nil || !e.Reaction.Available || e.Reaction.Pending == nil || e.Reaction.Pending.Deflect != nil || e.Reaction.Pending.CuttingWords != nil || e.Space == nil {
+		return fmt.Errorf("No eligible reaction is pending.")
+	}
+	if d := e.Reaction.Pending.Damaged; d != nil && !d.Retaliate {
 		return fmt.Errorf("No eligible reaction is pending.")
 	}
 	if e.Space.Revision != e.Reaction.Pending.SpaceRevision {

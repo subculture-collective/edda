@@ -68,6 +68,10 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 	if !activeEncounter(encounter) {
 		return nil
 	}
+	// Damage since the last settling owes Hideous Laughter's saves.
+	if err := r.laughterDamageSaves(ctx, encounter); err != nil || !activeEncounter(encounter) {
+		return err
+	}
 	caster, err := r.readAreaCaster(ctx, encounter)
 	if err != nil {
 		return err
@@ -79,6 +83,9 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 	}
 	now, err := r.now(ctx, encounter)
 	if err != nil {
+		return err
+	}
+	if encounter.Light, err = r.sceneLight(ctx, encounter, caster, now); err != nil {
 		return err
 	}
 	live := fixture != nil && concentration != nil && concentration.StartedAt <= now && concentration.ExpiresAt > now

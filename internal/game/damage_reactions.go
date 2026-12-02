@@ -1,0 +1,189 @@
+package game
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
+	"github.com/google/uuid"
+)
+
+// RebukeSlot is the lowest slot level at which the caster could cast Hellish
+// Rebuke now, or 0 with the reason it can't: the spell entitled and prepared,
+// a slot of that level left and the components at hand. slot 0 asks for any
+// level; another value checks that level only.
+func RebukeSlot(stats []byte, sheet *srd521.CharacterSheet, slot int) (int, string) {
+	spell, _ := srd521.CohortSpellByID(srd521.HellishRebukeSpell)
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	if json.Unmarshal(stats, &envelope) != nil || envelope.Build.Casting == nil || envelope.Build.Casting.SpellCohort == nil || !srd521.IsSpellCohortFixture(sheet) {
+		return 0, "Hellish Rebuke is not available to this caster."
+	}
+	b := &envelope.Build
+	levels := []int{slot}
+	if slot == 0 {
+		levels = []int{1, 2, 3, 4, 5, 6, 7, 8, 9}
+	}
+	reason := "No spell slot of level 1 or higher remains for Hellish Rebuke."
+	for _, level := range levels {
+		if access := srd521.CohortAccessReasonAt(b, srd521.CasterClassLevel(sheet), spell, "", level); access != "" {
+			reason = access
+			continue
+		}
+		if srd521.CastSlotsLeft(sheet, level) < 1 {
+			reason = fmt.Sprintf("No level %d spell slot remains.", level)
+			continue
+		}
+		if components := srd521.CohortBuildComponents(b, spell); components != "" {
+			return 0, components
+		}
+		return level, ""
+	}
+	return 0, reason
+}
+
+// RebukeTargetReason is why Hellish Rebuke can't answer attacker's hit: the
+// creature must be one the player sees within 60 feet, with its ruled
+// Dexterity saving throw. It is "" when it can.
+func RebukeTargetReason(ctx context.Context, database statedb.DBTX, campaignID uuid.UUID, pc domain.PlayerCharacter, encounter *combat.Encounter, attacker uuid.UUID, lock bool) (string, error) {
+	if !encounter.PlayerSees(attacker) || !encounter.SpaceOf(attacker).SeenWithin(srd521.HellishRebukeRangeFeet) {
+		return "Hellish Rebuke needs the creature that damaged you, seen within 60 feet.", nil
+	}
+	facts, err := ReadCreatureFacts(ctx, database, campaignID, attacker, pc.ID, pc.CurrentLocationID, lock)
+	if err != nil || facts == nil {
+		return "Hellish Rebuke needs the creature's ruled Dexterity saving throw.", err
+	}
+	return "", nil
+}
+
+// RetaliationWeapons are the equipped melee weapons Berserker Retaliation can
+// attack with.
+func RetaliationWeapons(ctx context.Context, database statedb.DBTX, campaignID, actor uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := database.Query(ctx, `SELECT id,COALESCE(properties->>'srd521_id','') FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND item_type='weapon' AND equipped AND quantity>0 ORDER BY id`, dbutil.ToPgtype(campaignID), dbutil.ToPgtype(actor))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		var srd string
+		if err := rows.Scan(&id, &srd); err != nil {
+			return nil, err
+		}
+		if w, ok := srd521.LookupWeapon(srd); ok && !w.Ranged() {
+			out = append(out, id)
+		}
+	}
+	return out, rows.Err()
+}
+
+// RetaliationReady reports a Berserker whose Retaliation can answer
+// attacker's hit: the feature, the creature within 5 feet on a clear melee
+// path, and an equipped melee weapon.
+func RetaliationReady(ctx context.Context, database statedb.DBTX, campaignID uuid.UUID, sheet *srd521.CharacterSheet, actor uuid.UUID, encounter *combat.Encounter, attacker uuid.UUID) (bool, error) {
+	if !srd521.HasFeature(sheet, srd521.FeatureRetaliation) {
+		return false, nil
+	}
+	if s := encounter.SpaceOf(attacker); s == nil || s.Melee() != nil {
+		return false, nil
+	}
+	weapons, err := RetaliationWeapons(ctx, database, campaignID, actor)
+	return len(weapons) > 0, err
+}
+
+// applyDamaged previews the player's answer to a foe's hit that has damaged
+// it: Hellish Rebuke, Berserker Retaliation (a melee attack through
+// combat-react) or declining.
+func applyDamaged(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, result *StoredAction, encounter *combat.Encounter, intent ActionIntent, lock bool) (*StoredAction, error) {
+	p := result.Preview
+	refuse := func(reason string) (*StoredAction, error) { p.Available, p.Reason = false, reason; return result, nil }
+	trigger := encounter.Reaction.Pending
+	d := trigger.Damaged
+	if intent.Kind != combat.EncounterHellishRebuke && intent.Kind != combat.EncounterReact && intent.Kind != combat.EncounterDecline {
+		return refuse("Choose or decline the pending reaction before continuing.")
+	}
+	if d.Attack == nil || intent.Ability != "" || intent.Skill != "" || encounter.Active().Player || encounter.Active().ID != trigger.TargetID {
+		return refuse("This reaction trigger is unavailable.")
+	}
+	attacker := encounter.Active()
+	hit := fmt.Sprintf("%s's %s hit you for %d %s damage, which you have taken.", attacker.Name, d.Attack.Weapon, d.Taken, d.Attack.DamageType)
+	p.CostStatus = "encounter"
+	p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/combat/reactions")
+	switch intent.Kind {
+	case combat.EncounterDecline:
+		if intent.EntryID != "" || intent.SlotLevel != 0 {
+			return refuse("Choose the supported reaction response.")
+		}
+		p.Modifier = nil
+		p.Targets = []ActionTarget{}
+		p.Costs = []ActionCost{}
+		p.Options = []string{hit + " Declining spends no Reaction; the creature's turn resumes."}
+		return result, nil
+	case combat.EncounterHellishRebuke:
+		p.Modifier = nil
+		p.Targets = []ActionTarget{}
+		p.SourceIDs = append(p.SourceIDs, srd521.SourceID(srd521.HellishRebukeSpell))
+		if intent.EntryID != "" || !d.Rebuke {
+			return refuse("Hellish Rebuke can't answer this hit.")
+		}
+		sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+		if err != nil {
+			return refuse("Action previews are unavailable for this character build.")
+		}
+		if intent.SlotLevel < 1 {
+			return refuse("Choose the spell slot for Hellish Rebuke.")
+		}
+		if _, reason := RebukeSlot(pc.Stats, sheet, intent.SlotLevel); reason != "" {
+			return refuse(reason)
+		}
+		if reason, err := RebukeTargetReason(ctx, database, campaign.ID, pc, encounter, attacker.ID, lock); err != nil || reason != "" {
+			p.Available, p.Reason = false, reason
+			return result, err
+		}
+		copy := *encounter
+		state := *encounter.Reaction
+		copy.Reaction = &state
+		if err := copy.SpendRebuke(); err != nil {
+			return refuse(err.Error())
+		}
+		p.Costs = []ActionCost{{ResourceID: "reaction", Amount: 1}, {ResourceID: fmt.Sprintf("spell-slot-%d", intent.SlotLevel), Amount: 1}}
+		p.Options = []string{fmt.Sprintf("%s Hellish Rebuke: %s makes a Dexterity saving throw, taking %dd10 Fire damage on a failure or half on a success.", hit, attacker.Name, srd521.HellishRebukeDice(intent.SlotLevel))}
+		return result, nil
+	}
+	// Berserker Retaliation: one melee attack against the creature.
+	if !d.Retaliate || intent.SlotLevel != 0 {
+		return refuse("Retaliation can't answer this hit.")
+	}
+	weapon, err := uuid.Parse(intent.EntryID)
+	if err != nil {
+		return refuse("Retaliation attacks with an equipped melee weapon.")
+	}
+	weapons, err := RetaliationWeapons(ctx, database, campaign.ID, pc.ID)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.Contains(weapons, weapon) {
+		return refuse("Retaliation attacks with an equipped melee weapon.")
+	}
+	copy := *encounter
+	state := *encounter.Reaction
+	copy.Reaction = &state
+	if err := copy.SpendReaction(); err != nil {
+		return refuse(err.Error())
+	}
+	p.Costs = []ActionCost{{ResourceID: "reaction", Amount: 1}}
+	p.Options = []string{hit + " Retaliation: one melee attack against it with your Reaction."}
+	p.SourceIDs = append(p.SourceIDs, srd521.RetaliationSource)
+	if p.Options, p.SourceIDs, err = withAttackConditions(encounter, p.Options, p.SourceIDs); err != nil {
+		return refuse(err.Error())
+	}
+	return result, nil
+}

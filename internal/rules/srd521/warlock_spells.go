@@ -38,6 +38,16 @@ var warlockCohortSpells = []CohortSpell{
 // the shared area path.
 var warlockAreaSpells = []CohortSpell{
 	{ID: MindSpikeSpell, Label: "Mind Spike", Level: 2, Casting: CastingAction, Concentration: 3600, RangeFeet: 120, Somatic: true, NoVerbal: true},
+	{ID: BaneSpell, Label: "Bane", Level: 1, Casting: CastingAction, Concentration: 60, RangeFeet: 30, Somatic: true, MaterialText: "a drop of blood"},
+	{ID: RayOfEnfeeblementSpell, Label: "Ray of Enfeeblement", Level: 2, Casting: CastingAction, Concentration: 60, RangeFeet: 60, Somatic: true},
+	{ID: HideousLaughterSpell, Label: "Hideous Laughter", Level: 1, Casting: CastingAction, Concentration: 60, RangeFeet: 30, Somatic: true, MaterialText: "a tart and a feather"},
+	{ID: DarknessSpell, Label: "Darkness", Level: 2, Casting: CastingAction, Concentration: 600, RangeFeet: 60, MaterialText: "bat fur and a piece of coal"},
+}
+
+// warlockReactionSpells are cast only as a Reaction, from the encounter's
+// reaction window.
+var warlockReactionSpells = []CohortSpell{
+	{ID: HellishRebukeSpell, Label: "Hellish Rebuke", Level: 1, Casting: CastingReaction, RangeFeet: HellishRebukeRangeFeet, Somatic: true},
 }
 
 // HexSeconds is how long Hex lasts with slot: 1 hour, 4 hours with a level 2

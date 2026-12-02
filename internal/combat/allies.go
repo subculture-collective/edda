@@ -111,7 +111,7 @@ func (e *Encounter) AllyFacts(id uuid.UUID) *FoeFacts {
 // conditions (Blinded, Invisible) take the benefit away. It is "" otherwise.
 func (e *Encounter) AllyDodge(target, attacker uuid.UUID) string {
 	t, a := e.actor(target), e.actor(attacker)
-	if t == nil || a == nil || !t.Ally || !t.Dodging || t.IsIncapacitated() || actorSpeed(*t) == 0 || !srd521.CanSee(e.combatant(*t), e.combatant(*a)) {
+	if t == nil || a == nil || !t.Ally || !t.Dodging || t.IsIncapacitated() || actorSpeed(*t) == 0 || !srd521.CanSee(e.combatant(*t), e.seenBy(*a, *t)) {
 		return ""
 	}
 	return DodgeDisadvantage

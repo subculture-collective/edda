@@ -68,6 +68,9 @@ type SpellDefense struct {
 	// Construct is optional the same way: Shatter and Flesh to Stone read it, and
 	// a creature that doesn't state it is not offered to them.
 	Construct *bool `json:"construct,omitempty"`
+	// Charisma is optional: Bane reads it, and a creature without it is not
+	// offered to Bane.
+	Charisma *int `json:"charisma_save_modifier,omitempty"`
 }
 
 var defenseKeys = []string{"profile", "armor_class", "constitution_save_modifier", "wisdom_save_modifier", "plant", "sleeps", "exhaustion_immune"}
@@ -75,7 +78,7 @@ var defenseKeys = []string{"profile", "armor_class", "constitution_save_modifier
 // ParseSpellDefense reads one exact ruling.
 func ParseSpellDefense(raw []byte) (*SpellDefense, bool) {
 	var d SpellDefense
-	if !exactFieldsWith(raw, defenseKeys, "humanoid", "strength_save_modifier", "beast", "construct") || json.Unmarshal(raw, &d) != nil {
+	if !exactFieldsWith(raw, defenseKeys, "humanoid", "strength_save_modifier", "beast", "construct", "charisma_save_modifier") || json.Unmarshal(raw, &d) != nil {
 		return nil, false
 	}
 	if d.Profile != defenseProfile || d.ArmorClass < 1 || d.ArmorClass > 40 || d.Constitution < -10 || d.Constitution > 20 || d.Wisdom < -10 || d.Wisdom > 20 || (d.Strength != nil && (*d.Strength < -10 || *d.Strength > 20)) {
@@ -602,9 +605,11 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		if sees {
 			plan.Targets, err = readCohortPlants(ctx, database, campaign, pc, rangeFeet, lock)
 		}
-	case srd521.IsHoldSpell(spell.ID) || isAffliction(spell.ID) || spell.ID == srd521.CommandSpell || spell.ID == srd521.PhantasmalKillerSpell:
+	case srd521.IsHoldSpell(spell.ID) || isAffliction(spell.ID) || spell.ID == srd521.CommandSpell || spell.ID == srd521.PhantasmalKillerSpell || srd521.IsFoeRollSpell(spell.ID):
 		plan.MaxTargets = srd521.HoldTargets(spell.ID, slot)
 		switch {
+		case srd521.IsFoeRollSpell(spell.ID):
+			plan.MaxTargets = srd521.FoeRollTargets(spell.ID, slot)
 		case isAffliction(spell.ID):
 			plan.MaxTargets = srd521.AfflictionTargets(spell.ID, slot)
 		case spell.ID == srd521.CommandSpell:
@@ -639,8 +644,10 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		if a, ok := srd521.AfflictionByID(spell.ID); ok {
 			constructs = a.ConstructSucceeds
 		}
+		// Bane needs the creature's ruled Charisma save.
+		charisma := spell.ID == srd521.BaneSpell
 		plan.Targets = slices.DeleteFunc(found, func(t CohortTarget) bool {
-			return t.Defense == nil || (humanoids && srd521.StatedValidity(t.Defense.Humanoid) == srd521.TargetUnverified) || (constructs && t.Defense.Construct == nil)
+			return t.Defense == nil || (humanoids && srd521.StatedValidity(t.Defense.Humanoid) == srd521.TargetUnverified) || (constructs && t.Defense.Construct == nil) || (charisma && t.Defense.Charisma == nil)
 		})
 	case spell.ID == srd521.AnimalFriendshipSpell:
 		plan.MaxTargets = srd521.AnimalFriendshipTargets(slot)
@@ -820,7 +827,7 @@ func circleExcluded(plan *CohortPlan, encounter *combat.Encounter, pc domain.Pla
 		return t.ID != pc.ID
 	case spell.ID == srd521.LesserRestoration:
 		return t.Holder != pc.ID
-	case attacks || srd521.CreatureSave(spell.ID) || srd521.IsHoldSpell(spell.ID) || spell.ID == srd521.MagicMissileSpell || spell.ID == srd521.AnimalFriendshipSpell || spell.ID == srd521.ChainLightningSpell || isAffliction(spell.ID) || spell.ID == srd521.CommandSpell || spell.ID == srd521.PhantasmalKillerSpell:
+	case attacks || srd521.CreatureSave(spell.ID) || srd521.IsHoldSpell(spell.ID) || spell.ID == srd521.MagicMissileSpell || spell.ID == srd521.AnimalFriendshipSpell || spell.ID == srd521.ChainLightningSpell || isAffliction(spell.ID) || spell.ID == srd521.CommandSpell || spell.ID == srd521.PhantasmalKillerSpell || srd521.IsFoeRollSpell(spell.ID):
 		if t.Kind != "creature" {
 			return false
 		}

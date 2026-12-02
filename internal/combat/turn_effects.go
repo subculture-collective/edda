@@ -56,6 +56,27 @@ const (
 	// or a Bonus Action (Budget.Dazed), and the record goes as that turn starts.
 	TurnEffectDaze = "cunning-daze"
 
+	// TurnEffectBane is Bane on a creature that failed its Charisma save: it
+	// subtracts 1d4 from each attack roll and saving throw it makes. It acts on
+	// no turn and ends with the caster's Concentration.
+	TurnEffectBane = "bane"
+	// TurnEffectEnfeebled is Ray of Enfeeblement on a creature that failed its
+	// Constitution save: Disadvantage on Strength-based D20 Tests, 1d8 off each
+	// of its damage rolls, and a Constitution save at the end of each of its
+	// turns that ends the spell on it. It ends with the caster's Concentration.
+	TurnEffectEnfeebled = "ray-of-enfeeblement"
+	// TurnEffectEnfeebledNext is Ray of Enfeeblement on a creature that
+	// succeeded: Disadvantage on the next attack roll it makes before the start
+	// of the caster's next turn. The roll spends it.
+	TurnEffectEnfeebledNext = "ray-of-enfeeblement-next"
+	// TurnEffectLaughter is Hideous Laughter on a creature that failed its
+	// Wisdom save: its Incapacitated instance (Choice) and Prone, which it can't
+	// end. It saves again at the end of each of its turns and, with Advantage,
+	// each time it takes damage (Damaged marks one waiting). A success ends the
+	// spell on it, with the Prone the spell gave (Amount 1). It ends with the
+	// caster's Concentration.
+	TurnEffectLaughter = "hideous-laughter"
+
 	// ShiningAdvantage labels the Advantage Shining Smite gives attack rolls
 	// against its target.
 	ShiningAdvantage = "Shining Smite: the target sheds Bright Light, so attack rolls against it have Advantage"
@@ -86,6 +107,9 @@ type TurnEffect struct {
 	// Concentration marks an effect that ends when the caster's Concentration
 	// on this cast ends.
 	Concentration bool `json:"concentration,omitempty"`
+	// Damaged marks a save the creature's damage triggered, which waits for
+	// the engine (Hideous Laughter).
+	Damaged bool `json:"damaged,omitempty"`
 	// EndsRound and EndsTurn name the turn at whose start the span has run
 	// out.
 	EndsRound int `json:"ends_round"`
@@ -134,7 +158,17 @@ func (e *Encounter) EndTurnEffect(id string, target uuid.UUID) bool {
 	if i < 0 {
 		return false
 	}
+	t := e.TurnEffects[i]
 	e.TurnEffects = slices.Delete(slices.Clone(e.TurnEffects), i, i+1)
+	// Hideous Laughter's conditions go with it, and only its own.
+	if a := e.actor(target); a != nil && t.Kind == TurnEffectLaughter {
+		a.Conditions, _ = a.Without(func(c srd521.ConditionInstance) bool {
+			return c.ID == t.Choice && c.Source == srd521.HideousLaughterSource
+		})
+		if t.Amount == 1 {
+			a.Prone = false
+		}
+	}
 	return true
 }
 
@@ -228,4 +262,69 @@ func (e *Encounter) EndKnockOutOnDamage(target uuid.UUID) *TurnEffect {
 		}
 	}
 	return nil
+}
+
+// turnEffectOn finds one kind of effect on a creature.
+func (e *Encounter) turnEffectOn(id uuid.UUID, kind string) *TurnEffect {
+	if e == nil {
+		return nil
+	}
+	for i := range e.TurnEffects {
+		if t := &e.TurnEffects[i]; t.Kind == kind && t.TargetID == id {
+			return t
+		}
+	}
+	return nil
+}
+
+// BaneOn names the live Bane cast on a creature, or "": its d4 comes off the
+// creature's attack rolls and saving throws.
+func (e *Encounter) BaneOn(id uuid.UUID) string {
+	if t := e.turnEffectOn(id, TurnEffectBane); t != nil {
+		return t.ID
+	}
+	return ""
+}
+
+// Enfeebled reports a creature that failed Ray of Enfeeblement's save.
+func (e *Encounter) Enfeebled(id uuid.UUID) bool {
+	return e.turnEffectOn(id, TurnEffectEnfeebled) != nil
+}
+
+// TakeEnfeebledNext spends Ray of Enfeeblement's Disadvantage on a creature's
+// next attack roll and reports whether there was one.
+func (e *Encounter) TakeEnfeebledNext(id uuid.UUID) bool {
+	t := e.turnEffectOn(id, TurnEffectEnfeebledNext)
+	if t == nil {
+		return false
+	}
+	return e.EndTurnEffect(t.ID, id)
+}
+
+// MarkLaughterDamaged marks the Hideous Laughter on a creature that took
+// damage: it saves again, with Advantage, when the engine next settles.
+func (e *Encounter) MarkLaughterDamaged(id uuid.UUID) {
+	if t := e.turnEffectOn(id, TurnEffectLaughter); t != nil {
+		t.Damaged = true
+	}
+}
+
+// LaughterDamaged lists the Hideous Laughter records whose damage save waits.
+func (e *Encounter) LaughterDamaged() []TurnEffect {
+	var out []TurnEffect
+	for _, t := range e.TurnEffects {
+		if t.Kind == TurnEffectLaughter && t.Damaged {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// ClearLaughterDamaged settles one waiting damage save.
+func (e *Encounter) ClearLaughterDamaged(id string, target uuid.UUID) {
+	for i := range e.TurnEffects {
+		if t := &e.TurnEffects[i]; t.ID == id && t.TargetID == target {
+			t.Damaged = false
+		}
+	}
 }
