@@ -32,7 +32,7 @@ type FoeStart struct {
 // order. Higher totals go first; equal totals keep the player first and the
 // foes in the given order. The first foe is the focus.
 func NewEncounterWith(player EncounterActor, foes []FoeStart, dexterity int, dice srd521.Dice, advantage ...string) (*Encounter, error) {
-	if len(foes) == 0 {
+	if len(foes) == 0 || foes[0].Actor.Ally {
 		return nil, fmt.Errorf("an encounter needs a foe")
 	}
 	e, err := NewEncounter(player, foes[0].Actor, dexterity, dice, advantage...)
@@ -72,20 +72,21 @@ func NewEncounterWith(player EncounterActor, foes []FoeStart, dexterity int, dic
 func (e *Encounter) Foes() []EncounterActor {
 	var foes []EncounterActor
 	for _, a := range e.Actors {
-		if !a.Player {
+		if !a.Player && !a.Ally {
 			foes = append(foes, a)
 		}
 	}
 	return foes
 }
 
-// Multi reports an encounter with more than one foe.
-func (e *Encounter) Multi() bool { return len(e.Foes()) > 1 }
+// Multi reports an encounter with more than one foe, or with an ally: any
+// encounter beyond the player and one foe.
+func (e *Encounter) Multi() bool { return len(e.Actors) > 2 }
 
 // Living reports a foe still in the fight.
 func (e *Encounter) Living(id uuid.UUID) bool {
 	a := e.actor(id)
-	return a != nil && !a.Player && a.HP > 0
+	return a != nil && !a.Player && !a.Ally && a.HP > 0
 }
 
 // FocusOn makes foe id the focus: the current focus's facts move to its actor
@@ -97,7 +98,7 @@ func (e *Encounter) FocusOn(id uuid.UUID) error {
 		return nil
 	}
 	next := e.actor(id)
-	if next == nil || next.Player || next.Foe == nil {
+	if next == nil || next.Player || next.Ally || next.Foe == nil {
 		return fmt.Errorf("that creature is not a foe in this encounter")
 	}
 	current.Foe = &FoeFacts{Space: e.Space, Bandit: e.Bandit, Beast: e.Beast, Tactic: e.NPCTactic}
@@ -134,7 +135,7 @@ func (e *Encounter) Refocus() {
 		return
 	}
 	for _, a := range e.Actors {
-		if !a.Player && a.HP > 0 {
+		if !a.Player && !a.Ally && a.HP > 0 {
 			_ = e.FocusOn(a.ID)
 			e.Target = a.ID
 			return
@@ -238,7 +239,7 @@ func (e *Encounter) nextTurn() {
 // defeated reports that no foe is left standing.
 func (e *Encounter) defeated() bool {
 	for _, a := range e.Actors {
-		if !a.Player && a.HP > 0 {
+		if !a.Player && !a.Ally && a.HP > 0 {
 			return false
 		}
 	}

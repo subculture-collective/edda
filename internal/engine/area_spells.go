@@ -391,6 +391,13 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		return nil, err
 	}
 	actor := encounterActor(encounter, t.ID)
+	// With several foes, each target's own facts are the focus while it is
+	// attacked, so a Chromatic Orb leap reads the creature it leaps to.
+	if actor != nil && encounter.Multi() && encounter.IsFoe(t.ID) {
+		if err := encounter.FocusOn(t.ID); err != nil {
+			return nil, ErrActionRefresh
+		}
+	}
 	var ac, cover int
 	switch {
 	case t.Kind == "object" && t.Object != nil:

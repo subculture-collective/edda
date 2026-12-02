@@ -2,6 +2,7 @@ package srd521
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -88,6 +89,9 @@ type IncomingAttack struct {
 	AttackerBless string
 	// MagicWeapon is a live Magic Weapon's bonus on the attacking weapon.
 	MagicWeapon int
+	// Sundering is a Sundering Blow's bonus to this attack roll by another
+	// creature against the Barbarian's target.
+	Sundering int
 }
 
 // MagicWeaponTerm is the weapon's Magic Weapon bonus to attack and damage.
@@ -184,6 +188,10 @@ func resolveAttackRollN(version, weapon string, modifier Value, damageModifier, 
 	if r.Bless = bless; bless != nil {
 		r.SourceIDs = append(r.SourceIDs, blessSource)
 	}
+	if target.Sundering != 0 {
+		r.Modifier = derived(append(append([]Term(nil), r.Modifier.Derivation...), term("Sundering Blow", target.Sundering, "barbarian/improved-brutal-strike"))...)
+		r.SourceIDs = append(r.SourceIDs, improvedBrutalStrikeSource)
+	}
 	r.Total = r.Die + r.Modifier.Value + r.Bless.Bonus()
 	if r.Die == 1 || (r.Die != 20 && r.Total < armorClass) {
 		return r, nil
@@ -227,6 +235,9 @@ func targetSources(r *AttackReceipt, monster string) []string {
 	}
 	if r.Bless != nil {
 		sources = append(sources, blessSource)
+	}
+	if slices.Contains(r.SourceIDs, improvedBrutalStrikeSource) {
+		sources = append(sources, improvedBrutalStrikeSource)
 	}
 	return sources
 }

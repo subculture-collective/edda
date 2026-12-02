@@ -616,6 +616,8 @@ func brutalEffectNote(encounter *combat.Encounter, choice srd521.UnarmedChoice) 
 		return note, nil
 	case srd521.BrutalHamstringBlow:
 		return "the target's Speed drops by 15 feet until the start of your next turn. A later Hamstring Blow replaces this one.", nil
+	case srd521.BrutalSunderingBlow:
+		return fmt.Sprintf("the next attack roll another creature, such as an ally, makes against the target before the start of your next turn has a +%d bonus; your own attacks don't use it.", combat.SunderingBonus), nil
 	}
 	return "Edda records this effect but does not apply it yet.", nil
 }

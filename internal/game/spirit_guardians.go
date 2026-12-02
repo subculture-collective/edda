@@ -260,7 +260,7 @@ func applySpiritGuardiansCast(pc domain.PlayerCharacter, result *StoredAction, e
 		return
 	}
 	for _, target := range candidates {
-		if !slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool { return !a.Player && a.ID == target.ID }) {
+		if !slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool { return !a.Player && !a.Ally && a.ID == target.ID }) {
 			continue
 		}
 		target.Space = *encounter.Space

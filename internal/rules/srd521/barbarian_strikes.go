@@ -33,8 +33,8 @@ const (
 
 // The Brutal Strike effects: Forceful Blow and Hamstring Blow from level 9,
 // Staggering Blow and Sundering Blow from level 13 (Improved Brutal Strike).
-// The encounter applies Forceful Blow and Hamstring Blow; it records the
-// level 13 choices without applying them yet (#455, #456).
+// The encounter applies Forceful Blow, Hamstring Blow and Sundering Blow
+// (#456); it records Staggering Blow without applying it yet (#455).
 const (
 	BrutalForcefulBlow   = "forceful-blow"
 	BrutalHamstringBlow  = "hamstring-blow"

@@ -137,8 +137,15 @@ type EncounterActor struct {
 	// saved state whenever an action is confirmed.
 	FreeMovement bool `json:"free_movement,omitempty"`
 	// Foe holds this foe's own facts while another foe is the encounter's
-	// focus (foes.go).
+	// focus (foes.go). An ally's facts always stay here.
 	Foe *FoeFacts `json:"foe,omitempty"`
+	// Ally marks a friendly NPC on the player's side (allies.go). It is never
+	// the focus, and the encounter does not wait for it to fall.
+	Ally bool `json:"ally,omitempty"`
+	// SunderedBy is the Barbarian whose Sundering Blow gives the next attack
+	// roll by another creature against this actor +5, until the start of that
+	// Barbarian's next turn.
+	SunderedBy uuid.UUID `json:"sundered_by,omitempty"`
 	// Conditions holds the actor's Prone, Incapacitated and Unconscious state
 	// and its source-bound condition instances, under the same JSON keys as
 	// stats.srd521_conditions. Standing from Prone costs half its speed.
