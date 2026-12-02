@@ -75,6 +75,15 @@ func ApplyConditionChange(ctx context.Context, tx pgx.Tx, campaignID, actorID uu
 			return nil, err
 		}
 	}
+	// Incapacitated ends a Wild Shape form at once.
+	if receipt.After.IsIncapacitated() && !before.IsIncapacitated() {
+		if receipt.WildShapeEnded, err = endWildShapeOnIncapacitated(ctx, tx, campaignID, actorID, stats, actor); err != nil {
+			return nil, err
+		}
+		if receipt.WildShapeEnded != "" {
+			receipt.SourceIDs = append(receipt.SourceIDs, "srd-5.2.1:character/feature/druid/wild-shape")
+		}
+	}
 	if actor != nil {
 		actor.Conditions = receipt.After
 		// Incapacitated ends a Rage at once.

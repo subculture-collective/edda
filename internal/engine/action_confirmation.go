@@ -174,6 +174,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if prepared.Encounter == nil || !prepared.Encounter.Multi() || !prepared.Encounter.Living(request.TargetID) {
 			return nil, ErrActionRefresh
 		}
+	} else if request.Intent.Kind == combat.EncounterWildShape {
+		// Only a form's attack names a target.
+		attack := game.SpendKind(request.Intent) == combat.EncounterWildShapeAttack
+		if attack != (request.TargetID != uuid.Nil) || attack && preparedTarget(prepared, request.TargetID) == nil {
+			return nil, ErrActionRefresh
+		}
 	} else if request.Intent.Kind != srd521.MartialAttack && request.Intent.Kind != combat.EncounterStart && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterUnarmed && request.TargetID != uuid.Nil {
 		return nil, ErrActionRefresh
 	}
@@ -226,7 +232,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	// A Counterspell decision spends nothing new: the casting time was spent
 	// when the attempt started.
 	// With several foes, the player's attack or move acts on the foe it names.
-	if encounter != nil && encounter.Status == "active" && encounter.Multi() && encounter.Active().ID == pc.ID && request.TargetID != uuid.Nil && (request.Intent.Kind == srd521.MartialAttack || request.Intent.Kind == combat.EncounterUnarmed || aimsMove(request.Intent.Kind)) {
+	if encounter != nil && encounter.Status == "active" && encounter.Multi() && encounter.Active().ID == pc.ID && request.TargetID != uuid.Nil && (request.Intent.Kind == srd521.MartialAttack || request.Intent.Kind == combat.EncounterUnarmed || request.Intent.Kind == combat.EncounterWildShape || aimsMove(request.Intent.Kind)) {
 		if !encounter.Living(request.TargetID) || encounter.Aim(request.TargetID) != nil {
 			return nil, ErrActionRefresh
 		}
@@ -644,6 +650,19 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		default:
 			narrative = fmt.Sprintf("Dragon Wings with a Bonus Action: a %d-foot Fly Speed for 1 hour, until campaign second %d. Your Speed this encounter is %d feet.", wings.FlySpeedFeet, wings.EndsAt, wings.FlySpeedFeet)
 		}
+	} else if request.Intent.Kind == combat.EncounterWildShape && request.TargetID != uuid.Nil {
+		attack, err := confirmWildShapeAttack(ctx, tx, campaignID, pc, prepared, encounter, request, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = attack, "srd_encounter", "Wild Shape attack"
+		narrative = attack.Effect
+	} else if request.Intent.Kind == combat.EncounterWildShape {
+		shape, err := resolveWildShape(ctx, tx, campaignID, pc, sheet, encounter, request.Intent.EntryID, prepared.Clock)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label, narrative = shape, "srd_encounter", "Wild Shape", wildShapeNarrative(shape)
 	} else if request.Intent.Kind == combat.EncounterRage {
 		rage, err := resolveRage(ctx, tx, campaignID, pc, sheet, encounter, request.ActionID, request.Intent.EntryID)
 		if err != nil {

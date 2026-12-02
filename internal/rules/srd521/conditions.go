@@ -205,7 +205,10 @@ type ConditionReceipt struct {
 	// Note names the unclassified items for the GM.
 	Note          string           `json:"note,omitempty"`
 	Concentration []*EffectReceipt `json:"concentration,omitempty"`
-	SourceIDs     []string         `json:"source_ids"`
+	// WildShapeEnded names the Wild Shape form the Incapacitated condition
+	// ended.
+	WildShapeEnded string   `json:"wild_shape_ended,omitempty"`
+	SourceIDs      []string `json:"source_ids"`
 }
 
 // ResolveConditionChange returns the receipt for change and the Concentration

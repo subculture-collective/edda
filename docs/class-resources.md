@@ -88,6 +88,36 @@ one as Initiative is rolled. With a use left it regains nothing. The encounter
 start receipt records the change under `wild_shape`, and the preview says so
 before confirmation.
 
+## Wild Shape forms (#644, #645, #649, part of #646, #647, #648 and #635)
+
+`features.known_forms` lists the Druid's known Beast forms. Only stat blocks
+Edda already runs qualify: `wolf` and `riding-horse` (Challenge Rating 1/4)
+and `brown-bear` (Challenge Rating 1, so from level 8). A level 2 Druid knows
+up to four forms of Challenge Rating 1/4 or lower, a level 4 Druid six of 1/2
+and a level 8 Druid eight of 1, Fly Speed allowed. A Druid with no saved form
+keeps the capacity-only row; one with a form gets a playable Wild Shape row.
+
+In an encounter the `combat-wild-shape` intent takes these entries:
+
+| Entry | Cost | Effect |
+| --- | --- | --- |
+| `<form>` | Bonus Action, one use | Take the form; equipment merges and has no effect |
+| `<form>:fall` | Bonus Action, one use | Take the form; every equipped item is unequipped and stays the Druid's |
+| `end` | Bonus Action | Leave the form; no healing, no refund |
+| `attack:<action>` | Attack action | The form's action against a target: Wolf `bite`, Brown Bear `multiattack` (Bite then Claw), Riding Horse `hooves` |
+
+Taking a form grants Temporary Hit Points equal to the Druid level through the
+shared keep-or-replace rule, and lasts half the Druid level in hours
+(`features.wild_shape.until`, campaign seconds). Taking another form replaces
+the current one. The form's Armor Class and Speeds replace the Druid's on the
+sheet, against foe attacks and in the encounter; Hit Points stay. Attacks use
+the stat block's printed bonus and damage, and the size-gated Prone rider
+applies to a declared size. `wear` is refused because the GM's practicality
+ruling is not recorded. While shaped, spellcasting, weapon attacks and the
+Druid's own Unarmed Strike are refused. A trusted Incapacitated condition
+change (including dropping to 0 Hit Points) ends the form, and the condition
+receipt names it in `wild_shape_ended`.
+
 ## Action Surge (#737)
 
 The fixture reads its uses from the sheet: one at levels 2 to 16 and two from 17.
@@ -141,8 +171,12 @@ Sorcerer](wizard-and-sorcerer.md).
 - Spending a held Bardic Inspiration die, which belongs to the recipient's own
   roll. Giving it, Font of Inspiration, Superior Inspiration and Cutting Words
   are in [Bardic Inspiration](bardic-inspiration.md).
-- Any Wild Shape form (#631 onward): only capacity and recovery exist, and the
-  sheet marks the feature as not playable.
+- Wild Shape: replacing a known form after a Long Rest; the form's ability
+  scores, saving throws and skills (#646 projects only Armor Class, Speed and
+  attacks); Pack Tactics, which needs a declared ally next to the target;
+  Incapacitated from condition instances that bypass the trusted condition
+  adapter; Wild Companion, slot and use conversions, Beast Spells and Circle of
+  the Land interactions.
 - Casting, preparing spells or choosing spells for the Bard, and any Druid slot
   column.
 - Divine Strike (#570), skipped: it needs a Cleric weapon attack, and no fixture

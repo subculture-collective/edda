@@ -186,6 +186,13 @@ func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.Pl
 	if err != nil {
 		return fmt.Errorf("read spell clock: %w", err)
 	}
+	// A Wild Shape form's Armor Class is the base Shield of Faith adds to.
+	var shaped struct {
+		Build *srd521.Build `json:"srd521"`
+	}
+	if json.Unmarshal(pc.Stats, &shaped) == nil {
+		srd521.ApplyWildShape(shaped.Build, sheet, now)
+	}
 	if err := ApplyFaithAC(ctx, database, campaignID, actor.ID, now, sheet); err != nil {
 		return fmt.Errorf("apply Shield of Faith: %w", err)
 	}
