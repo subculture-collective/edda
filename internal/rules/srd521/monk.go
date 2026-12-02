@@ -297,6 +297,11 @@ func ResolveDeflect(sheet *CharacterSheet, attack *AttackReceipt, dice Dice) (*D
 	r.Reduction = max(0, r.Die+r.Dexterity+r.MonkLevel)
 	r.DamageAfter = max(0, attack.Damage-r.Reduction)
 	attack.Damage, attack.Deflect = r.DamageAfter, r
+	// What the weapon part did not use reduces a foe's further damage parts.
+	for left, i := r.Reduction-(r.DamageBefore-r.DamageAfter), 0; i < len(attack.FoeExtra); i++ {
+		cut := min(left, attack.FoeExtra[i].Damage)
+		attack.FoeExtra[i].Damage, left = attack.FoeExtra[i].Damage-cut, left-cut
+	}
 	attack.SourceIDs = append(attack.SourceIDs, deflectAttacksSource)
 	return r, nil
 }

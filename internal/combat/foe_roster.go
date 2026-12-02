@@ -58,12 +58,44 @@ func (e *Encounter) FoeAttackNow() string {
 	if e.Foe == nil || e.Space == nil || e.Space.Validate() != nil || !*e.Space.LineOfSight || e.Space.Cover == "total" {
 		return ""
 	}
+	held := e.player().Conditions
 	for _, id := range e.Foe.Attacks() {
+		// An attack whose save rider gives a condition the player already has
+		// adds nothing: the Ghoul bites instead of clawing a Paralyzed target.
+		if rider, _ := e.Foe.Rider(id); rider != nil && held.Has(rider.Condition) {
+			continue
+		}
 		if _, a, err := e.Foe.FoeAttack(id); err == nil && srd521.FoeAttackLegal(a, *e.Space.DistanceFeet) {
 			return id
 		}
 	}
 	return ""
+}
+
+// FoeHoldPersonNow reports that the focus roster foe casts Hold Person on the
+// player as its Action this turn: a Cultist Fanatic with its daily use unspent,
+// whose Action is free, that the player sees within 60 feet. The player is a
+// Humanoid (Edda records no species) and is not already held or down.
+func (e *Encounter) FoeHoldPersonNow() bool {
+	foe := e.Active()
+	if e.Foe == nil || e.Space == nil || foe.ID != e.FocusFoe().ID || !e.Budget.Action || foe.HP <= 0 || e.Unseen(foe.ID) || !e.Space.SeenWithin(srd521.CounterspellRangeFeet) {
+		return false
+	}
+	player := e.player()
+	return player.HP > 0 && srd521.FoeCastsHoldPerson(*e.Foe, foe.UseSpent(srd521.FoeHoldPerson), true, player.Conditions.Has(srd521.ConditionParalyzed))
+}
+
+// NoteFortitude records an Undead Fortitude save for the confirmation's receipt.
+func (e *Encounter) NoteFortitude(r *srd521.UndeadFortitudeReceipt) {
+	e.foeFortitude = append(e.foeFortitude, r)
+}
+
+// Fortitudes are the Undead Fortitude saves this confirmation rolled, in order.
+func (e *Encounter) Fortitudes() []*srd521.UndeadFortitudeReceipt {
+	if e == nil {
+		return nil
+	}
+	return e.foeFortitude
 }
 
 // UseSpent reports a limited use the actor has spent in this encounter.

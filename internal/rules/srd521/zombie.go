@@ -192,3 +192,18 @@ func ResolveUndeadFortitude(p ZombieProfile, hp, damage int, damageType string, 
 	}
 	return r, nil
 }
+
+// Note words the save for a narrative, or "" when it was not triggered.
+func (r *UndeadFortitudeReceipt) Note() string {
+	switch {
+	case r == nil:
+		return ""
+	case r.Exception != "":
+		return fmt.Sprintf(" Undead Fortitude does not apply: %s.", r.Exception)
+	case !r.Triggered:
+		return ""
+	case r.Survived:
+		return fmt.Sprintf(" Undead Fortitude: Constitution saving throw (d20 %d %+d = %d against DC %d) succeeds; the Zombie drops to 1 Hit Point instead.", r.Die, r.SaveModifier, r.Total, r.DC)
+	}
+	return fmt.Sprintf(" Undead Fortitude: Constitution saving throw (d20 %d %+d = %d against DC %d) fails.", r.Die, r.SaveModifier, r.Total, r.DC)
+}

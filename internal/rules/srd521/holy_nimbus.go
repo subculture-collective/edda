@@ -9,8 +9,8 @@ import "fmt"
 // level 5 spell slot, with no action, restores it. While the nimbus lasts and
 // the aura is active, an enemy that starts its turn in the aura takes Radiant
 // damage equal to the Paladin's Charisma modifier plus Proficiency Bonus, and
-// the aura's Bright Light is sunlight (not played). The Fiend and Undead save
-// Advantage is not played yet either.
+// the aura's Bright Light is sunlight (not played). Holy Ward gives the
+// Paladin Advantage on saving throws forced by a Fiend or an Undead (#882).
 const (
 	FeatureHolyNimbus = "holy-nimbus"
 

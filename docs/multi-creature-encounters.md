@@ -55,8 +55,9 @@ ally.
 - A foe whose ruled distance to the player is more than 5 feet attacks the
   first living ally ruled within 5 feet of it, where it stands, instead of
   approaching the player. Otherwise it acts as before.
-- No cover or Pack Tactics ruling exists between two NPCs, so neither
-  applies to these attacks. Conditions apply as for any attack.
+- No cover ruling exists between two NPCs, so it does not apply to these
+  attacks. A foe beast's Pack Tactics reads another living foe ruled within 5
+  feet of its target. Conditions apply as for any attack.
 - Spirit Guardians leaves allies unaffected.
 - Sneak Attack (#1104) uses the ally route: a hit without Disadvantage on a
   foe that a living ally, not Incapacitated, is ruled within 5 feet of.
@@ -128,7 +129,7 @@ foes correctly:
 
 ## Next
 
-1. **Aura of Protection and Aura of Courage on allies** (#870, #872). Nothing
-   makes an ally save or become Frightened yet, so the auras have no effect
-   to apply until something does.
-2. Pack Tactics and cover between NPCs, from a trusted ruling.
+1. **Aura of Protection and Aura of Courage on allies** (#870, #872). A roster
+   foe's save rider is played against the player only ([foe roster](foe-roster.md)),
+   so nothing makes an ally save or become Frightened yet.
+2. Cover between NPCs, from a trusted ruling.

@@ -25,10 +25,27 @@ func foeStartOptions(target MartialTarget, m srd521.Monster) []string {
 			options = append(options, a.Text)
 		}
 	}
-	if target.Foe.Slug == srd521.FoePriestAcolyte {
-		options = append(options, "Divine Aid (1/Day): once it is missing Hit Points, it casts Healing Word on itself as a Bonus Action at the start of its turn. You may answer the casting with Counterspell.")
-	}
+	options = append(options, foeTraitOptions(target.Foe.Slug)...)
 	return options
+}
+
+// foeTraitOptions describe what a roster foe does beyond its attacks.
+func foeTraitOptions(slug string) []string {
+	switch slug {
+	case srd521.FoePriestAcolyte:
+		return []string{"Divine Aid (1/Day): once it is missing Hit Points, it casts Healing Word on itself as a Bonus Action at the start of its turn. You may answer the casting with Counterspell."}
+	case srd521.FoeZombie:
+		return []string{"Undead Fortitude: damage that would reduce it to 0 Hit Points makes it roll a Constitution saving throw (DC 5 + the damage) to drop to 1 Hit Point instead, unless the damage is Radiant or from a Critical Hit."}
+	case srd521.FoeGhoul:
+		return []string{"It claws while you are not Paralyzed, and bites twice (Multiattack) once you are. A Claw that hits forces a Constitution saving throw."}
+	case srd521.FoeImp:
+		return []string{"Magic Resistance: it has Advantage on saving throws against spells."}
+	case srd521.FoeCultistFanatic:
+		return []string{"Spellcasting (Hold Person, 1/Day): it casts Hold Person on you as its Action at the start of its turn if you see it within 60 feet and are not Paralyzed; you make a Wisdom saving throw against DC 12. You may answer the casting with Counterspell."}
+	case srd521.FoeAnimatedArmor:
+		return []string{"It is a Construct: its Constitution saving throw against Shatter has Disadvantage. Multiattack: it makes two Slam attacks."}
+	}
+	return nil
 }
 
 // foeTurnPreview previews the focus roster foe's next turn on a copy: it may
@@ -38,6 +55,9 @@ func foeTurnPreview(pc domain.PlayerCharacter, encounter *combat.Encounter) ([]s
 	m, err := turn.Foe.Record()
 	if err != nil {
 		return nil, err
+	}
+	if turn.FoeHoldPersonNow() {
+		return []string{fmt.Sprintf("The %s casts Hold Person on %s as its Action (1/Day). You may answer the casting with Counterspell; otherwise you make a Wisdom saving throw against DC 12 or have the Paralyzed condition. It does not attack this turn.", m.Name, pc.Name)}, nil
 	}
 	closed, id, err := turn.FoeTurn()
 	if err != nil {
@@ -54,6 +74,9 @@ func foeTurnPreview(pc domain.PlayerCharacter, encounter *combat.Encounter) ([]s
 	_, a, err := turn.Foe.FoeAttack(id)
 	if err != nil {
 		return nil, err
+	}
+	if n := turn.Foe.AttackCount(id); n > 1 {
+		return append(options, fmt.Sprintf("End turn resolves %d %s attacks (Multiattack): %s", n, m.Name, a.Text)), nil
 	}
 	return append(options, fmt.Sprintf("End turn resolves one %s %s", m.Name, a.Text)), nil
 }
@@ -87,8 +110,16 @@ func applyCounterspell(pc domain.PlayerCharacter, result *StoredAction, encounte
 	p.Targets = []ActionTarget{}
 	p.Costs = []ActionCost{}
 	p.CostStatus = "encounter"
-	p.SourceIDs = []string{srd521.SourceID(srd521.CounterspellSpell), srd521.SourceID(srd521.HealingWordSpell), "srd-5.2.1:content/combat/reactions"}
+	spell := trigger.FoeSpell
+	if spell == nil {
+		refuse("This reaction trigger is unavailable.")
+		return
+	}
+	p.SourceIDs = []string{srd521.SourceID(srd521.CounterspellSpell), srd521.SourceID(spell.Spell), "srd-5.2.1:content/combat/reactions"}
 	waiting := encounter.Active().Name + " is casting Healing Word on itself, which is waiting."
+	if spell.Spell == srd521.HoldPersonSpell {
+		waiting = encounter.Active().Name + " is casting Hold Person on you, which is waiting."
+	}
 	if intent.Kind == combat.EncounterDecline {
 		p.Options = []string{waiting + " Declining spends no Reaction or spell slot; the spell takes effect and the creature's turn goes on."}
 		return
@@ -126,21 +157,27 @@ func applyCounterspell(pc domain.PlayerCharacter, result *StoredAction, encounte
 // npcs.properties.srd521_target names a roster foe, or nil for any other
 // creature. A roster ruling whose record no longer matches is an error.
 func RosterBlock(target []byte) (*srd521.Monster, error) {
+	_, m, err := RosterFoe(target)
+	return m, err
+}
+
+// RosterFoe is RosterBlock with the foe's slug and revision.
+func RosterFoe(target []byte) (*srd521.FoeStatBlock, *srd521.Monster, error) {
 	var ruling struct {
 		Profile string               `json:"profile"`
 		Foe     *srd521.FoeStatBlock `json:"foe"`
 	}
 	if len(target) == 0 || json.Unmarshal(target, &ruling) != nil || ruling.Profile != srd521.FoeProfile {
-		return nil, nil
+		return nil, nil, nil
 	}
 	if ruling.Foe == nil {
-		return nil, fmt.Errorf("the roster foe names no stat block")
+		return nil, nil, fmt.Errorf("the roster foe names no stat block")
 	}
 	m, err := ruling.Foe.Record()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return &m, nil
+	return ruling.Foe, &m, nil
 }
 
 // withStatBlock lets a roster foe's pinned stat block answer what its spell
@@ -160,5 +197,6 @@ func withStatBlock(d *SpellDefense, target []byte) error {
 	d.Humanoid, d.Beast, d.Construct = &humanoid, &beast, &construct
 	d.Plant = kind == "plant"
 	d.ExhaustionImmune = slices.Contains(block.ConditionImmunities, "exhaustion")
+	d.MagicResistance, d.Type = srd521.MagicResistant(*block), kind
 	return nil
 }

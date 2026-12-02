@@ -1,4 +1,4 @@
-# Channel Divinity, Oath of Devotion and Life Domain (#561, #562, #563, #564, #580, #865, #866, #871, #879, #881, #883)
+# Channel Divinity, Oath of Devotion and Life Domain (#561, #562, #563, #564, #580, #865, #866, #871, #879, #881, #882, #883)
 
 Part of #2159 (Cleric) and #2156 (Paladin). These run on the isolated [class
 feature fixtures](class-features.md): an entitled Cleric or Paladin of any level
@@ -117,7 +117,7 @@ deleted, so it applies again from its own source when the aura goes inactive
 A new Charmed instance is refused. A Paladin of level 6, with no oath or with
 another oath gets nothing.
 
-## Holy Nimbus (#881, #883)
+## Holy Nimbus (#881, #882, #883)
 
 A level 20 Oath of Devotion Paladin has one Holy Nimbus use
 (`features.holy_nimbus_spent`, `holy_nimbus_until`). The intent `combat-holy-nimbus`:
@@ -132,6 +132,15 @@ A Long Rest restores the use; a Short Rest does not. While it shines and the
 Paladin is not Incapacitated, a foe whose turn starts within the aura (10 feet,
 30 from level 18) takes Radiant damage equal to the Charisma modifier plus
 Proficiency Bonus, after its Resistances.
+
+**Holy Ward** (#882) is automatic while the nimbus shines and the Paladin is
+not Incapacitated: a saving throw a Fiend or an Undead forces on the Paladin has
+Advantage (`ResolveCheck` with `ForcedByType`, and the shared creature save).
+It needs a forcing creature whose type Edda knows, which today is a roster foe
+(the Ghoul's Claw); a Humanoid's or a Construct's save, an ability check and a
+nimbus that has ended or been dismissed get nothing. The receipt lists
+`Holy Ward: Advantage on saves forced by a Fiend or Undead`. See the [foe
+roster](foe-roster.md#holy-ward).
 
 ## Limits
 

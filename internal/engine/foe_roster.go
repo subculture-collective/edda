@@ -17,25 +17,37 @@ import (
 
 // foeCasts starts the active roster foe's spell at the start of its turn: a
 // Priest Acolyte missing Hit Points casts Healing Word on itself with its
-// Bonus Action and spends Divine Aid. When the player could answer with
-// Counterspell, the spell waits for that decision and foeCasts reports true;
-// otherwise it resolves at once.
+// Bonus Action and spends Divine Aid; a Cultist Fanatic casts Hold Person on
+// the player with its Action. When the player could answer with Counterspell,
+// the spell waits for that decision and foeCasts reports true; otherwise it
+// resolves at once.
 func foeCasts(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, dice srd521.Dice) (bool, error) {
 	foe := encounter.Active()
-	if encounter.Foe == nil || foe.ID != encounter.FocusFoe().ID || !encounter.Budget.BonusAction || !srd521.FoeCastsHealingWord(*encounter.Foe, foe.HP, foe.MaxHP, foe.UseSpent(srd521.FoeHealingWord)) {
+	if encounter.Foe == nil || foe.ID != encounter.FocusFoe().ID {
 		return false, nil
 	}
-	encounter.Budget.BonusAction = false
-	foe.SpentUses = append(foe.SpentUses, srd521.FoeHealingWord)
+	var spell string
+	switch {
+	case encounter.Budget.BonusAction && srd521.FoeCastsHealingWord(*encounter.Foe, foe.HP, foe.MaxHP, foe.UseSpent(srd521.FoeHealingWord)):
+		spell = srd521.HealingWordSpell
+		encounter.Budget.BonusAction = false
+		foe.SpentUses = append(foe.SpentUses, srd521.FoeHealingWord)
+	case encounter.FoeHoldPersonNow():
+		spell = srd521.HoldPersonSpell
+		encounter.Budget.Action = false
+		foe.SpentUses = append(foe.SpentUses, srd521.FoeHoldPerson)
+	default:
+		return false, nil
+	}
 	ready, err := counterspellReady(ctx, tx, campaignID, encounter)
 	if err != nil {
 		return false, err
 	}
 	if ready {
-		encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: foe.ID, SpaceRevision: encounter.Space.Revision, FoeSpell: &combat.FoeSpellTrigger{Spell: srd521.HealingWordSpell}}
+		encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: foe.ID, SpaceRevision: encounter.Space.Revision, FoeSpell: &combat.FoeSpellTrigger{Spell: spell}}
 		return true, nil
 	}
-	_, err = settleFoeSpell(ctx, tx, campaignID, encounter, 0, dice)
+	_, err = settleFoeSpell(ctx, tx, campaignID, encounter, spell, 0, dice)
 	return false, err
 }
 
@@ -68,12 +80,26 @@ func counterspellReady(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, enc
 	return slot > 0, nil
 }
 
-// settleFoeSpell resolves the active foe's Healing Word once, against a
-// Counterspell with save DC dc (0 for none), and saves its healing.
-func settleFoeSpell(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, dc int, dice srd521.Dice) (*srd521.FoeSpellReceipt, error) {
+// settleFoeSpell resolves the active foe's spell once, against a Counterspell
+// with save DC dc (0 for none): Healing Word saves its healing, Hold Person
+// rolls the player's save.
+func settleFoeSpell(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, spell string, dc int, dice srd521.Dice) (*srd521.FoeSpellReceipt, error) {
 	foe := encounter.Active()
 	if encounter.Foe == nil {
 		return nil, ErrActionRefresh
+	}
+	if spell == srd521.HoldPersonSpell {
+		r, err := srd521.ResolveFoeHoldPerson(*encounter.Foe, foe.Name, foe.ID.String(), dc, dice)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		if !r.Countered {
+			if err := holdPlayer(ctx, tx, campaignID, encounter, foe, r, dice); err != nil {
+				return nil, err
+			}
+		}
+		encounter.NoteFoeSpell(r)
+		return r, nil
 	}
 	r, err := srd521.ResolveFoeHealingWord(*encounter.Foe, foe.Name, foe.ID.String(), foe.HP, foe.MaxHP, dc, dice)
 	if err != nil {
@@ -122,8 +148,9 @@ func confirmCounterspell(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	if err := saveCaster(ctx, tx, campaignID, pc.ID, build, pc.HP); err != nil {
 		return nil, "", nil, err
 	}
+	cast := encounter.Reaction.Pending.FoeSpell.Spell
 	encounter.Reaction.Pending = nil
-	spell, err := settleFoeSpell(ctx, tx, campaignID, encounter, dc, dice)
+	spell, err := settleFoeSpell(ctx, tx, campaignID, encounter, cast, dc, dice)
 	if err != nil {
 		return nil, "", nil, err
 	}
@@ -141,8 +168,9 @@ func confirmCounterspell(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 // declineCounterspell lets the pending foe spell take effect and resumes the
 // foe's turn.
 func declineCounterspell(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, dice srd521.Dice) (string, *npcResume, error) {
+	cast := encounter.Reaction.Pending.FoeSpell.Spell
 	encounter.Reaction.Pending = nil
-	spell, err := settleFoeSpell(ctx, tx, campaignID, encounter, 0, dice)
+	spell, err := settleFoeSpell(ctx, tx, campaignID, encounter, cast, 0, dice)
 	if err != nil {
 		return "", nil, err
 	}

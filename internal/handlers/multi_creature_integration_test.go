@@ -5,6 +5,7 @@ package handlers_test
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -105,8 +106,10 @@ func TestIntegrationMultiCreatureEncounterAndCleave(t *testing.T) {
 		t.Fatalf("second cleave: %+v", r.Mastery)
 	}
 
-	// Each Wolf takes its own turn in initiative order and misses (d20 1).
-	result = f.act(combat.EncounterEndTurn, "", uuid.Nil, 1, 1)
+	// Each Wolf takes its own turn in initiative order and misses (d20 1). The
+	// other Wolf is within 5 feet of the Fighter and not Incapacitated, so each
+	// has Pack Tactics: two d20s apiece.
+	result = f.act(combat.EncounterEndTurn, "", uuid.Nil, 1, 1, 1, 1)
 	e = f.encounter()
 	var npc struct {
 		Receipts []srd521.AttackReceipt `json:"npc_receipts"`
@@ -115,10 +118,16 @@ func TestIntegrationMultiCreatureEncounterAndCleave(t *testing.T) {
 	if len(npc.Receipts) != 2 || e.Round != 2 || !e.Active().Player || e.Focus != f.target || e.Budget.CleaveUsed {
 		t.Fatalf("npc turns: %d receipts, round %d: %s", len(npc.Receipts), e.Round, result.Narrative)
 	}
+	for _, r := range npc.Receipts {
+		if !slices.Contains(r.Advantage, combat.PackTacticsReason) {
+			t.Fatalf("no Pack Tactics between the Wolves: %+v", r.Advantage)
+		}
+	}
 
 	// A move names the foe it leaves; the other foe's distance keeps its ruling.
-	// Only the foe left behind makes an Opportunity Attack, and misses (d20 1).
-	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterRetreat}), second), 1)
+	// Only the foe left behind makes an Opportunity Attack, and misses (d20 1,
+	// twice: the first Wolf, within 5 feet of the Fighter, is its pack).
+	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterRetreat}), second), 1, 1)
 	e = f.encounter()
 	if e.DistanceTo(second) != 10 || e.DistanceTo(f.target) != 5 || e.Focus != second {
 		t.Fatalf("retreat: second %d first %d", e.DistanceTo(second), e.DistanceTo(f.target))

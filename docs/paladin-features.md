@@ -1,4 +1,4 @@
-# Paladin fixture and features (#851, #852, #853, #854, #855, #856, #859, #858, #865, #866, #868, #870, #871, #872, #873, #874, #875, #879, #881, #883, #910, #911, #963, #964)
+# Paladin fixture and features (#851, #852, #853, #854, #855, #856, #859, #858, #865, #866, #868, #870, #871, #872, #873, #874, #875, #879, #881, #882, #883, #910, #911, #963, #964)
 
 Part of #2156. These run on the isolated [class feature
 fixtures](class-features.md): an entitled Paladin of any level from 1 to 20,
@@ -43,11 +43,12 @@ pool is unreadable. A Fighter or any other class has none. Divine Sense (#865)
 and Abjure Foes (#871) spend a use; the Oath of Devotion's Sacred Weapon is not
 played. See [Channel Divinity](channel-divinity.md).
 
-## Oath of Devotion (#866, #879, #881, #883)
+## Oath of Devotion (#866, #879, #881, #882, #883)
 
 `features.subclass: "oath-of-devotion"` from Paladin level 3. Aura of Devotion
 (level 7) makes the Paladin and its allies in the aura immune to Charmed, and
-Holy Nimbus (level 20) burns enemies that start a turn in the aura. See [Channel
+Holy Nimbus (level 20) burns enemies that start a turn in the aura and gives the
+Paladin Advantage on saves forced by a Fiend or an Undead (Holy Ward). See [Channel
 Divinity](channel-divinity.md#aura-of-devotion-879).
 
 ## Spell slots (#858)

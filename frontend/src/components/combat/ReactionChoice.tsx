@@ -25,7 +25,7 @@ export function ReactionChoice({ campaignId, actorId, sheet, encounter }: {
  return <section aria-label="Reaction choice" className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
   <div className="min-h-0 flex-1 overflow-y-auto">
    <p role="status" className="text-sm text-champagne">{trigger.foe_spell
-    ? `${target?.name ?? 'The foe'} is casting Healing Word on itself, which is waiting. You may cast Counterspell, spending your reaction and a level 3 or higher spell slot: it makes a Constitution saving throw, and on a failure the spell has no effect. Or decline and let it take effect.`
+    ? `${target?.name ?? 'The foe'} is casting ${trigger.foe_spell.spell === 'hold-person' ? 'Hold Person on you' : 'Healing Word on itself'}, which is waiting. You may cast Counterspell, spending your reaction and a level 3 or higher spell slot: it makes a Constitution saving throw, and on a failure the spell has no effect. Or decline and let it take effect.`
     : trigger.shield
     ? `${target?.name ?? 'The foe'}'s ${trigger.shield.attack.weapon} ${trigger.shield.attack.outcome} (total ${trigger.shield.attack.total} against your Armor Class ${trigger.shield.armor_class}) for ${trigger.shield.attack.damage} ${trigger.shield.attack.damage_type} damage, which is waiting. You may cast Shield for +5 Armor Class until the start of your next turn, spending your reaction and a spell slot, or decline and take it.`
     : damaged

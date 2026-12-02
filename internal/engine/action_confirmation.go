@@ -212,6 +212,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if dice == nil {
 		dice = actionDice{}
 	}
+	// Damage to a Zombie rolls its Undead Fortitude save with these dice.
+	ctx = withFortitudeDice(ctx, dice)
 	label := preview.Intent.Ability
 	if preview.Intent.Skill != "" {
 		label = preview.Intent.Skill
@@ -1754,7 +1756,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			a := encounter.Reaction.Pending.Shield.Attack
 			narrative += fmt.Sprintf(" %s: %s (d20 %d + %d = %d), %d %s damage is waiting. Cast Shield or decline it; no damage has been applied and no reaction or slot spent.", a.Weapon, a.Outcome, a.Die, a.Modifier.Value, a.Total, a.Damage, a.DamageType)
 		} else if encounter.FoeSpellPending() {
-			narrative += " " + encounter.Active().Name + " is casting Healing Word on itself. Cast Counterspell or decline it; the spell has not taken effect and no reaction or slot is spent."
+			cast := " is casting Healing Word on itself."
+			if encounter.Reaction.Pending.FoeSpell.Spell == srd521.HoldPersonSpell {
+				cast = " is casting Hold Person on you."
+			}
+			narrative += " " + encounter.Active().Name + cast + " Cast Counterspell or decline it; the spell has not taken effect and no reaction or slot is spent."
 		} else if encounter.Reaction.Pending != nil {
 			narrative += " A visible foe is about to leave your reach. Choose an opportunity attack or decline; no reaction has been spent."
 		}
@@ -1771,6 +1777,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if blessing != nil {
 			payload["dark_ones_blessing"] = blessing
 			narrative += " Dark One's Blessing: your character " + tempHPOutcome(blessing.TempHP) + "."
+		}
+	}
+	// An Undead Fortitude save the damage of this action called for.
+	if saves := encounter.Fortitudes(); len(saves) > 0 {
+		payload["foe_fortitude"] = saves
+		for _, save := range saves {
+			narrative += save.Note()
 		}
 	}
 	encoded, err := json.Marshal(payload)

@@ -74,7 +74,7 @@ func shareBondDamage(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, bond 
 		}
 		return "", err
 	}
-	shared, err := applyPlayerDamage(ctx, tx, campaignID, bond.CasterID, srd521.DamagePart{Type: damageType, Amount: amount}, false, "warding-bond-"+source, nil, dice, true)
+	shared, err := applyPlayerDamage(ctx, tx, campaignID, bond.CasterID, srd521.DamagePart{Type: damageType, Amount: amount}, nil, false, "warding-bond-"+source, nil, dice, true)
 	if err != nil {
 		return "", err
 	}

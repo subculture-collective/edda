@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"slices"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
@@ -123,12 +124,17 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			return receipts, effects, emanation.endTurn(ctx, encounter)
 		}
 	}
-	// A Priest Acolyte missing Hit Points casts Healing Word on itself first;
-	// the player may answer the casting with Counterspell.
+	// A Priest Acolyte missing Hit Points casts Healing Word on itself first,
+	// and a Cultist Fanatic casts Hold Person on the player; the player may
+	// answer the casting with Counterspell.
 	if resume == nil && !cast {
 		if offered, err := foeCasts(ctx, tx, campaignID, encounter, dice); err != nil || offered {
 			return receipts, effects, err
 		}
+	}
+	// A foe whose Action went on a spell makes no attack.
+	if resume == nil && encounter.Foe != nil && !encounter.Budget.Action {
+		return receipts, effects, emanation.endTurn(ctx, encounter)
 	}
 	if encounter.Active().Prone {
 		_ = encounter.Spend(encounter.Active().ID, combat.EncounterStand)
@@ -184,7 +190,9 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	// A resumed action has already moved and spent its Action.
 	if resume != nil {
 		if encounter.Foe != nil {
-			foeAttack = encounter.FoeAttackNow()
+			if foeAttack = encounter.Budget.FoeAttack; foeAttack == "" {
+				foeAttack = encounter.FoeAttackNow()
+			}
 		}
 	} else if encounter.Foe != nil {
 		// Beyond its reach or range the foe walks first; it then makes the
@@ -197,6 +205,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		} else if foeAttack == "" {
 			return receipts, effects, emanation.endTurn(ctx, encounter)
 		}
+		encounter.Budget.FoeAttack = foeAttack
 	} else if encounter.Bandit != nil {
 		// Beyond Light Crossbow range the Bandit walks first; it then uses the
 		// weapon legal at the distance, or takes its turn without attacking.
@@ -225,7 +234,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		if encounter.Space.Melee() != nil {
 			return receipts, effects, emanation.endTurn(ctx, encounter)
 		}
-		if err := combat.BeastAttack(encounter.Beast, encounter.Space); err != nil {
+		if err := encounter.BeastAttackNow(); err != nil {
 			return nil, nil, ErrActionRefresh
 		}
 	} else if err := encounter.Space.Melee(); err != nil {
@@ -253,7 +262,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	}
 	attacks := []string{""}
 	if encounter.Foe != nil {
-		attacks = []string{foeAttack}
+		attacks = slices.Repeat([]string{foeAttack}, encounter.Foe.AttackCount(foeAttack))
 	}
 	if encounter.Beast != nil {
 		_, actions, err := encounter.Beast.Record()
@@ -339,7 +348,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			receipts = append(receipts, attack)
 			continue
 		}
-		damage, err := damagePlayer(ctx, tx, campaignID, player.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, attack.Outcome == "critical-hit", fmt.Sprintf("npc-attack-%d", i), encounter, dice)
+		damage, err := damagePlayerHit(ctx, tx, campaignID, player.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, extraParts(attack), attack.Outcome == "critical-hit", fmt.Sprintf("npc-attack-%d", i), encounter, dice)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -349,6 +358,13 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		}
 		attack.Damage, attack.Resistance = damage.Taken, damage.Resistance
 		attack.ZeroHP = damage.ZeroHP
+		// A hit with a save rider (the Ghoul's Claw) forces the save after its
+		// damage.
+		if attack.SaveRider != nil && encounter.Foe != nil {
+			if err := foeRider(ctx, tx, campaignID, encounter, npc, player, attack, damage.HP, dice); err != nil {
+				return nil, nil, err
+			}
+		}
 		// A Fire Shield erupts against a creature that hit its wearer in melee.
 		if err := fireShieldErupts(ctx, tx, campaignID, encounter, dice, npc, player, attack, meleeFoeAttack(bandit) && (encounter.Foe == nil || id == combat.MeleeAttack(encounter.Foe))); err != nil {
 			return nil, nil, err
@@ -387,7 +403,7 @@ func npcTurnNarrative(attacks []*srd521.AttackReceipt, effects []*srd521.EffectR
 	narrative := ""
 	saved := 0
 	for i, attack := range attacks {
-		narrative += fmt.Sprintf(" %s: %s (d20 %d + %d = %d), %d %s damage.", attack.Weapon, attack.Outcome, attack.Die, attack.Modifier.Value, attack.Total, attack.Damage, attack.DamageType)
+		narrative += fmt.Sprintf(" %s: %s (d20 %d + %d = %d), %d %s damage%s.", attack.Weapon, attack.Outcome, attack.Die, attack.Modifier.Value, attack.Total, attack.Damage, attack.DamageType, extraDamageNote(attack))
 		if note := attack.RollNote(); note != "" {
 			narrative += " " + note
 		}
@@ -413,6 +429,7 @@ func npcTurnNarrative(attacks []*srd521.AttackReceipt, effects []*srd521.EffectR
 		if attack.ZeroHP != nil {
 			narrative += " " + attack.ZeroHP.Reason
 		}
+		narrative += riderNote(attack, cmp.Or(attack.Target, "You"))
 		for ; saved < len(effects) && saved < len(after) && after[saved] == i+1; saved++ {
 			narrative += " " + effects[saved].Reason
 		}

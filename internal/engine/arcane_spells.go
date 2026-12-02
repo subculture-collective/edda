@@ -215,6 +215,15 @@ func applyAreaCondition(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 // afflictionRepeat is an affected creature's save at the end of its turn. On a
 // success the spell ends on it, and only its own instance goes.
 func (r *emanationRun) afflictionRepeat(ctx context.Context, encounter *combat.Encounter, a combat.Affliction) error {
+	// A spell a foe cast on the player lasts only while the foe concentrates:
+	// it ends with the foe, or when the foe is Incapacitated.
+	if a.FoeCast {
+		if foe := encounterActor(encounter, a.CasterID); foe == nil || foe.HP <= 0 || foe.IsIncapacitated() {
+			encounter.EndAffliction(a.TargetID, a.CastID)
+			r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s can no longer concentrate: the spell ends on %s.", actorName(encounter, a.CasterID), actorName(encounter, a.TargetID)))
+			return nil
+		}
+	}
 	caster, err := r.readAreaCaster(ctx, encounter)
 	if err != nil {
 		return err

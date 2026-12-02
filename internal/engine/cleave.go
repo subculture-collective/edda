@@ -85,7 +85,7 @@ func applyCleave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	if encounter.PlayerRage() != nil && srd521.WeaponAbility(sheet, weapon) == "strength" {
 		srd521.ApplyRageDamage(sheet, attack)
 	}
-	hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, second.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, encounter)
+	hp, taken, resisted, err := damageCreature(withCriticalHit(ctx, attack.Outcome == "critical-hit"), tx, campaignID, second.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, encounter)
 	if err != nil {
 		return err
 	}

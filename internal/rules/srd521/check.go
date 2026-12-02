@@ -48,6 +48,10 @@ type Check struct {
 	// Concentration marks a Constitution saving throw made to maintain
 	// Concentration.
 	Concentration bool
+	// ForcedByType is the creature type of the creature that forced a saving
+	// throw, and HolyNimbus says the roller's nimbus shines (Holy Ward, #882).
+	ForcedByType string
+	HolyNimbus   bool
 }
 
 // Supported test kinds exclude attacks and death saving throws.
@@ -201,6 +205,11 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 		check.Advantage = true
 		receipt.AdvantageFrom = append(receipt.AdvantageFrom, EldritchMindAdvantage)
 		receipt.SourceIDs = append(receipt.SourceIDs, eldritchMindSource)
+	}
+	if check.Kind == SavingThrow && HolyWardApplies(check.HolyNimbus, check.Conditions, check.ForcedByType) {
+		check.Advantage = true
+		receipt.AdvantageFrom = append(receipt.AdvantageFrom, HolyWardAdvantage)
+		receipt.SourceIDs = append(receipt.SourceIDs, holyNimbusSource)
 	}
 	if check.Kind == AbilityCheck && check.Enhanced != "" {
 		check.Advantage = true

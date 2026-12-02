@@ -404,8 +404,28 @@ type AreaSave struct {
 
 // Resolve rolls the save.
 func (s AreaSave) Resolve(dice Dice) (bool, error) {
+	r, err := s.Roll(dice)
+	return r.Success, err
+}
+
+// SaveRoll is the account of one rolled save: the d20s (the higher or lower of
+// two with Advantage or Disadvantage), the total and the outcome. Auto says
+// the save was decided by a condition or trait without a roll.
+type SaveRoll struct {
+	Dice    []int `json:"dice,omitempty"`
+	Die     int   `json:"die,omitempty"`
+	Total   int   `json:"total,omitempty"`
+	DC      int   `json:"dc"`
+	Success bool  `json:"success"`
+	Auto    bool  `json:"auto,omitempty"`
+}
+
+// Roll rolls the save and keeps its dice.
+func (s AreaSave) Roll(dice Dice) (SaveRoll, error) {
+	r := SaveRoll{DC: s.DC}
 	if s.AutoSucceed || s.AutoFail {
-		return s.AutoSucceed, nil
+		r.Success, r.Auto = s.AutoSucceed, true
+		return r, nil
 	}
 	count := 1
 	if s.Advantage != s.Disadvantage {
@@ -413,21 +433,24 @@ func (s AreaSave) Resolve(dice Dice) (bool, error) {
 	}
 	rolls, _, err := RollCohortDice(count, 20, dice)
 	if err != nil {
-		return false, err
+		return r, err
 	}
 	bless, err := rollBless(s.Bless, dice)
 	if err != nil {
-		return false, err
+		return r, err
 	}
 	bane, err := rollBane(s.Bane, dice)
 	if err != nil {
-		return false, err
+		return r, err
 	}
 	pick := slices.Max(rolls)
 	if s.Disadvantage && !s.Advantage {
 		pick = slices.Min(rolls)
 	}
-	return pick+s.Modifier+bless.Bonus()-bane.Bonus() >= s.DC, nil
+	r.Dice, r.Die = rolls, pick
+	r.Total = pick + s.Modifier + bless.Bonus() - bane.Bonus()
+	r.Success = r.Total >= s.DC
+	return r, nil
 }
 
 // AttackSpell is one spell attack's damage: a cantrip rolls one die for each

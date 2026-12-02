@@ -278,6 +278,9 @@ type TurnBudget struct {
 	Movement int `json:"movement"`
 	// Moved is the distance in feet stepped this turn.
 	Moved int `json:"moved,omitempty"`
+	// FoeAttack is the roster foe's attack its turn picked, kept so a turn
+	// that waits for the player's Reaction resumes with the same attack.
+	FoeAttack string `json:"foe_attack,omitempty"`
 	// AttackRolled says the actor made an attack roll this turn.
 	AttackRolled bool `json:"attack_rolled,omitempty"`
 	// FrenzyDealt says a Berserker's Frenzy damaged its first target this
@@ -403,6 +406,8 @@ type Encounter struct {
 	// foeSpells are the roster foe spells this confirmation resolved, for its
 	// narrative and receipt.
 	foeSpells []*srd521.FoeSpellReceipt
+	// foeFortitude are the Undead Fortitude saves this confirmation rolled.
+	foeFortitude []*srd521.UndeadFortitudeReceipt
 }
 
 // NewEncounter rolls the ordinary fixture's initiative without model input.

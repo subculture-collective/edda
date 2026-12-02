@@ -177,7 +177,7 @@ func confirmWildShapeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 		encounter.EndHide(srd521.HideEndAttack)
 		attack.SourceIDs = append(attack.SourceIDs, conditionSources...)
 		attack.TargetID, attack.Target = r.TargetID, r.Target
-		hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, encounter)
+		hp, taken, resisted, err := damageCreature(withCriticalHit(ctx, attack.Outcome == "critical-hit"), tx, campaignID, target.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, encounter)
 		if err != nil {
 			return nil, err
 		}
