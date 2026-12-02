@@ -12,7 +12,9 @@ step. Every supported foe attack has a 5-foot reach. The foe attacks only when:
 
 - it is standing (above 0 Hit Points) and has its Reaction;
 - it is not Incapacitated and not Charmed by the player;
-- no Shocking Grasp or Addle mark stops its Opportunity Attacks;
+- no Shocking Grasp or Addle mark stops its Opportunity Attacks, and no
+  Staggering Blow of the player's own is still in force (it ends when the
+  player's next turn starts);
 - it can see the player: the declared line of sight, no Total Cover, and no
   Blinded foe or Invisible (for example hidden) player;
 - the player has not taken Disengage this turn and is not dragging the foe in a

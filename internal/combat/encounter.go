@@ -73,6 +73,9 @@ const (
 	// with "+light" or "+nick", never an intent's kind.
 	EncounterLightAttack = "light-extra-attack"
 	EncounterNickAttack  = "nick-extra-attack"
+	// EncounterDamageChoice settles the player's Savage Attacker window
+	// (savage.go). It takes nothing from the turn.
+	EncounterDamageChoice = srd521.DamageChoice
 )
 
 // StunAdvantage is the label of the Advantage a successful Stunning Strike
@@ -120,6 +123,9 @@ type EncounterActor struct {
 	SpellInvisible string `json:"-"`
 	// Smite is the player's open Divine Smite window (smite.go).
 	Smite *SmiteWindow `json:"smite,omitempty"`
+	// Savage is the player's open Savage Attacker choice (savage.go): a hit's
+	// two damage rolls wait for the player, and no damage has applied yet.
+	Savage *SavageWindow `json:"savage,omitempty"`
 	// Dodging is set by the Dodge action until the start of the actor's next
 	// turn. Dodge reads it with the actor's current conditions and Speed.
 	Dodging bool `json:"dodging,omitempty"`
@@ -146,6 +152,12 @@ type EncounterActor struct {
 	// HamstrungBy is the Barbarian whose Hamstring Blow takes 15 feet of
 	// the actor's Speed until the start of that Barbarian's next turn.
 	HamstrungBy uuid.UUID `json:"hamstrung_by,omitempty"`
+	// StaggeredSave is a Staggering Blow's Disadvantage on this actor's next
+	// saving throw, kept until that save is rolled. StaggeredBy is the
+	// Barbarian whose Staggering Blow stops its Opportunity Attacks until the
+	// start of that Barbarian's next turn.
+	StaggeredSave bool      `json:"staggered_save,omitempty"`
+	StaggeredBy   uuid.UUID `json:"staggered_by,omitempty"`
 	// MasterySlowedBy is the player whose Slow mastery hit takes
 	// srd521.SlowFeet of the actor's Speed until the start of its next turn.
 	MasterySlowedBy uuid.UUID `json:"mastery_slowed_by,omitempty"`
@@ -230,6 +242,8 @@ type TurnBudget struct {
 	Dazed bool `json:"dazed,omitempty"`
 	// StunUsed says the Monk already used Stunning Strike this turn.
 	StunUsed bool `json:"stun_used,omitempty"`
+	// SavageUsed says Savage Attacker rolled twice on a hit this turn.
+	SavageUsed bool `json:"savage_used,omitempty"`
 	// SneakAttackUsed says the Rogue's Sneak Attack dealt damage this turn,
 	// whoever's turn it is.
 	SneakAttackUsed bool `json:"sneak_attack_used,omitempty"`
@@ -340,6 +354,11 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 	move := kind == EncounterMove || kind == EncounterApproach || kind == EncounterRetreat || kind == EncounterStand
 	if reason := e.Active().UnavailableReason(move); reason != "" && kind != EncounterEndTurn {
 		return fmt.Errorf("%s", reason)
+	}
+	// A Savage Attacker choice holds every other action: the hit's damage has
+	// not applied yet.
+	if w := e.Active().Savage; w != nil && kind != EncounterDamageChoice {
+		return fmt.Errorf("%s", SavageWaitingReason)
 	}
 	// Anything but a Bonus Action spell closes a smite window: the smite must
 	// follow its hit immediately. Another Bonus Action spends the Bonus Action
@@ -483,10 +502,14 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		}
 		e.Budget.ResurgenceUsed = true
 	case EncounterEndTurn, EncounterSuperior, EncounterEndPalm, EncounterWingsFree:
+	case EncounterDamageChoice:
+		if e.Active().Savage == nil {
+			return fmt.Errorf("No Savage Attacker choice is open.")
+		}
 	default:
 		return fmt.Errorf("unsupported encounter action")
 	}
-	if kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != srd521.WildResurgenceUse {
+	if kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != srd521.WildResurgenceUse && kind != EncounterDamageChoice {
 		e.Budget.Acted = true
 	}
 	e.EndGrapples()

@@ -43,6 +43,11 @@ type AttackReceipt struct {
 	// DivineStrike is the Cleric's extra damage: a separate damage part, not
 	// included in Damage.
 	DivineStrike *ExtraDamage `json:"divine_strike,omitempty"`
+	// GreatWeaponFighting records the weapon dice whose 1s and 2s counted as 3s
+	// (Raw is what was rolled); SavageAttacker the two rolls of a hit that
+	// used the feat. Both are included in Damage.
+	GreatWeaponFighting *WeaponDamageRoll      `json:"great_weapon_fighting,omitempty"`
+	SavageAttacker      *SavageAttackerReceipt `json:"savage_attacker,omitempty"`
 	// UncannyDodge records the Rogue's Reaction that halved this hit.
 	UncannyDodge *HalvedDamage `json:"uncanny_dodge,omitempty"`
 	// HuntersMark is the extra Force damage of a hit on the marked creature. It

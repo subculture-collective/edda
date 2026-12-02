@@ -22,3 +22,13 @@ it('shows a Graze miss, Divine Strike and Cunning Strike', () => {
   expect(screen.getByText('Divine Strike: 5 = 5 radiant; it took 5.')).toBeInTheDocument();
   expect(screen.getByText(/Cunning Strike \(Trip\)/)).toBeInTheDocument();
 });
+
+it('shows the two Savage Attacker rolls and Great Weapon Fighting', () => {
+  const waiting = { ...base, weapon: 'Greatsword', damage_dice: [3, 3], savage_attacker: { rolls: [{ dice: [3, 3], raw: [1, 2] }, { dice: [6, 4] }], chosen: 0 }, great_weapon_fighting: { dice: [3, 3], raw: [1, 2] } };
+  const { rerender } = render(<AttackReceipt receipt={waiting} />);
+  expect(screen.getByText(/Savage Attacker: the weapon dice rolled 3 \+ 3 and 6 \+ 4; the choice waits and no damage has applied yet\./)).toBeInTheDocument();
+  expect(screen.getByText('Great Weapon Fighting: rolled 1 + 2, each 1 or 2 counts as 3.')).toBeInTheDocument();
+  rerender(<AttackReceipt receipt={{ ...waiting, damage_dice: [6, 4], great_weapon_fighting: undefined, savage_attacker: { ...waiting.savage_attacker, chosen: 2 } }} />);
+  expect(screen.getByText(/you used the second roll\./)).toBeInTheDocument();
+  expect(screen.queryByText(/Great Weapon Fighting/)).not.toBeInTheDocument();
+});

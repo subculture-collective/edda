@@ -35,7 +35,7 @@ func resolveStun(ctx context.Context, tx pgx.Tx, campaignID, actionID uuid.UUID,
 		return nil, "", err
 	}
 	encounter.Budget.StunUsed = true
-	r, err := srd521.ResolveStunningStrike(sheet, modifier, foe.Conditions, bless, dice)
+	r, err := srd521.ResolveStunningStrike(sheet, modifier, foe.SaveConditions(), bless, dice)
 	if err != nil {
 		return nil, "", err
 	}
@@ -144,7 +144,7 @@ func resolveRedirect(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, sheet
 	if err := focus.spend(srd521.RedirectFocus); err != nil {
 		return "", err
 	}
-	r, err := srd521.ResolveRedirect(sheet, attack, saves["dexterity"], foe.Conditions, bless, dice)
+	r, err := srd521.ResolveRedirect(sheet, attack, saves["dexterity"], foe.SaveConditions(), bless, dice)
 	if err != nil {
 		return "", err
 	}
@@ -236,7 +236,7 @@ func detonatePalm(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 	if err != nil {
 		return nil, "", err
 	}
-	d, err := srd521.ResolvePalmDetonation(sheet, modifier, foe.Conditions, bless, dice)
+	d, err := srd521.ResolvePalmDetonation(sheet, modifier, foe.SaveConditions(), bless, dice)
 	if err != nil {
 		return nil, "", err
 	}
@@ -280,7 +280,7 @@ func resolveTechnique(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, shee
 			return nil, "", err
 		}
 	}
-	r, err := srd521.ResolveTechnique(sheet, technique, strike, modifier, foe.Conditions, bless, dice)
+	r, err := srd521.ResolveTechnique(sheet, technique, strike, modifier, foe.SaveConditions(), bless, dice)
 	if err != nil {
 		return nil, "", ErrActionRefresh
 	}

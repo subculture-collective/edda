@@ -71,7 +71,11 @@ func saverFor(ctx context.Context, tx pgx.Tx, campaignID, caster uuid.UUID, loca
 			return nil, ErrActionRefresh
 		}
 		if actor != nil {
+			// A pending Staggering Blow gives this save Disadvantage and is
+			// spent by it, whatever the spell is: every creature save of a
+			// spell, a zone or a turn effect is built here.
 			s.Save.AutoFail = actor.Conditions.AutoFailsSave(ability)
+			s.Save.Disadvantage = actor.TakeStaggered()
 		}
 		return s, nil
 	}
@@ -613,7 +617,7 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			}
 			// Shatter: a Construct saves with Disadvantage.
 			construct := area.ConstructDisadvantage && saver.Defense != nil && saver.Defense.Construct != nil && *saver.Defense.Construct
-			saver.Save.Disadvantage = construct
+			saver.Save.Disadvantage = saver.Save.Disadvantage || construct
 			ok, err := saver.Save.Resolve(dice)
 			if err != nil {
 				return err

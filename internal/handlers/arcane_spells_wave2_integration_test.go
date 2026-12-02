@@ -504,3 +504,26 @@ func TestIntegrationBlackTentacles(t *testing.T) {
 		t.Fatalf("after the spell: zone=%+v instances=%+v", e.encounter().Zone, e.actorOf(rival).Instances)
 	}
 }
+
+// A Staggering Blow's Disadvantage reaches a spell's creature save through the
+// shared saver, and the next save spends it.
+func TestIntegrationStaggeringBlowGivesASpellSaveDisadvantage(t *testing.T) {
+	e := newCircleEnv(t, "Staggering Blow spell save")
+	e.entitle("disintegrate")
+	e.promoteTo(13)
+	rival := startWaveEncounter(t, e, false)
+	e.mutateEncounter(func(enc *combat.Encounter) {
+		for i := range enc.Actors {
+			if enc.Actors[i].ID == rival {
+				enc.Actors[i].StaggeredSave = true
+			}
+		}
+	})
+	// Ten damage dice, then the Dexterity save's two d20s: 20 and 1 keep the
+	// 1, which fails; a single d20 of 20 would have passed.
+	e.dice.queue = append(slices.Repeat([]int{3}, 10), 20, 1)
+	dis := e.cast("disintegrate", 6, rival)
+	if !strings.Contains(dis.Results[0].Outcome, "fails the Dexterity save") || e.actorOf(rival).StaggeredSave {
+		t.Fatalf("staggered: %+v %+v", dis.Results, e.actorOf(rival))
+	}
+}

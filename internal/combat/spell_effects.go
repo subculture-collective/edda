@@ -271,7 +271,35 @@ func (e *Encounter) DenyOpportunity(target uuid.UUID) {
 // Attack, as far as spells decide it.
 func (e *Encounter) CanOpportunityAttack(id uuid.UUID) bool {
 	a := e.actor(id)
-	return a != nil && !a.NoOpportunity
+	return a != nil && !a.NoOpportunity && a.StaggeredBy == uuid.Nil
+}
+
+// Stagger records the player's Staggering Blow on target: Disadvantage on the
+// next saving throw it makes, and no Opportunity Attacks until the start of
+// by's next turn. A second blow renews both.
+func (e *Encounter) Stagger(target, by uuid.UUID) {
+	if a := e.actor(target); a != nil {
+		a.StaggeredSave, a.StaggeredBy = true, by
+	}
+}
+
+// TakeStaggered spends a pending Staggering Blow and reports whether there was
+// one: the next saving throw the actor rolls has Disadvantage.
+func (a *EncounterActor) TakeStaggered() bool {
+	staggered := a.StaggeredSave
+	a.StaggeredSave = false
+	return staggered
+}
+
+// SaveConditions are the actor's conditions for the saving throw it is about to
+// roll, with a pending Staggering Blow's Disadvantage, which this spends. Every
+// foe save that reads Conditions reads them through this method; spell saves
+// use TakeStaggered in saverFor.
+func (a *EncounterActor) SaveConditions() srd521.Conditions {
+	if a.TakeStaggered() {
+		return a.Conditions.WithSaveRider(srd521.StaggeringBlowSave)
+	}
+	return a.Conditions
 }
 
 // clearTurnStart ends the effects that last until the start of the active
@@ -287,6 +315,9 @@ func (e *Encounter) clearTurnStart() {
 		}
 		if e.Actors[i].SunderedBy == active {
 			e.Actors[i].SunderedBy = uuid.Nil
+		}
+		if e.Actors[i].StaggeredBy == active {
+			e.Actors[i].StaggeredBy = uuid.Nil
 		}
 		if e.Actors[i].MasterySlowedBy == active {
 			e.Actors[i].MasterySlowedBy = uuid.Nil

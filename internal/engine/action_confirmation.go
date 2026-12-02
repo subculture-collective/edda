@@ -814,6 +814,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, err
 			}
 		}
+	} else if request.Intent.Kind == combat.EncounterDamageChoice {
+		// The player's Savage Attacker choice: the chosen roll becomes the
+		// hit's weapon dice and the rest of the attack resolves.
+		attack, text, err := resolveSavageChoice(ctx, tx, campaignID, pc, prepared, sheet, encounter, request, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = attack, "srd_attack", strings.TrimSuffix(attack.Weapon, " (one hand)")
+		narrative = text + " Savage Attacker is spent for this turn."
 	} else if request.Intent.Kind == combat.EncounterUnarmed {
 		strike, err := confirmUnarmed(ctx, tx, campaignID, pc, prepared, sheet, encounter, request, dice)
 		if err != nil {

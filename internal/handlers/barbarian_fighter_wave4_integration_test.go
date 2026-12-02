@@ -4,6 +4,7 @@ package handlers_test
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -143,10 +144,24 @@ func TestIntegrationBrutalStrikeForcefulAndHamstringBlows(t *testing.T) {
 		t.Fatal("Hamstring Blow lasted into the player's turn")
 	}
 
-	// A level 13 effect is recorded with its damage and not applied.
+	// Staggering Blow (level 13): the foe has Disadvantage on its next saving
+	// throw and can't make Opportunity Attacks until the player's next turn.
 	hit = receiptAs[srd521.UnarmedReceipt](t, h.act(combat.EncounterUnarmed, "damage-reckless+brutal-staggering-blow", h.target, 15, 3))
-	if hit.Attack.BrutalStrike == nil || hit.Attack.BrutalStrike.Effect != srd521.BrutalStaggeringBlow || !strings.Contains(hit.Effect, "recorded but not applied") {
+	if hit.Attack.BrutalStrike == nil || hit.Attack.BrutalStrike.Effect != srd521.BrutalStaggeringBlow || !strings.Contains(hit.Effect, "Disadvantage on the next saving throw") {
 		t.Fatalf("staggering: %+v %s", hit.Attack, hit.Effect)
+	}
+	if foe := h.foe(); !foe.StaggeredSave || foe.StaggeredBy != h.actor {
+		t.Fatalf("staggered: %+v", foe)
+	}
+	// The next saving throw the foe makes rolls two d20s and spends the rider;
+	// the opportunity suppression stays until the player's next turn starts.
+	h.exec(`UPDATE npcs SET properties=properties||'{"srd521_physical_saves":{"profile":"physical-saves-v1","strength":0,"dexterity":0}}'::jsonb WHERE id=$1`, h.target)
+	grapple := receiptAs[srd521.UnarmedReceipt](t, h.act(combat.EncounterUnarmed, "grapple", h.target, 20, 1))
+	if grapple.Save == nil || grapple.Save.Mode != "disadvantage" || len(grapple.Save.Dice) != 2 || !slices.Contains(grapple.Save.DisadvantageFrom, srd521.StaggeringBlowSave) {
+		t.Fatalf("save: %+v", grapple.Save)
+	}
+	if foe := h.foe(); foe.StaggeredSave || foe.StaggeredBy != h.actor {
+		t.Fatalf("spent: %+v", foe)
 	}
 }
 

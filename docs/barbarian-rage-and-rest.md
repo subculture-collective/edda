@@ -167,8 +167,18 @@ effect under `brutal_strike`.
   never exceeds 15 feet. A Ray of Frost's slow is a separate effect and still
   applies.
 - **Staggering Blow and Sundering Blow (#454).** From level 13 (the level 18
-  fixture) these two join the choice; a strike still chooses one effect. Edda
-  records them with the damage but does not apply them yet (#455, #456).
+  fixture) these two join the choice; a strike still chooses one effect.
+- **Staggering Blow (#455).** The target has Disadvantage on the next saving
+  throw it makes, and it can't make Opportunity Attacks until the start of the
+  player's next turn. The two are separate: `staggered_save` on the encounter
+  actor is spent by the target's next saving throw of any kind (a spell, a
+  Grapple or Shove, a Stunning Strike, a Cunning Strike effect, a repeated save
+  at the end of its turn) and has no end otherwise; `staggered_by` ends when the
+  player's next turn starts. Every foe save reads its conditions through
+  `EncounterActor.SaveConditions`, and every spell save is built in `saverFor`,
+  so a new save path takes the Disadvantage by using one of them. A second
+  Staggering Blow renews both.
+- **Sundering Blow (#456).** See [multi-creature encounters](multi-creature-encounters.md).
 
 ## Frenzy (#462)
 
