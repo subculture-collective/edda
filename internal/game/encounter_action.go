@@ -647,6 +647,10 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			}
 		}
 		for _, ally := range result.Allies {
+			if ally.Summon != nil && ally.Summon.Familiar() {
+				p.Options = append(p.Options, fmt.Sprintf("%s, your familiar, fights on your side with its own initiative: on its turn it takes the Dodge action. It can't attack.", ally.Name))
+				continue
+			}
 			if ally.Summon != nil {
 				p.Options = append(p.Options, fmt.Sprintf("%s, the %s you made with Animate Dead, fights on your side with its own initiative: on its turn it follows your last command (a Bonus Action on your turn) or, with none, takes the Dodge action.", ally.Name, ally.Summon.Kind))
 				continue

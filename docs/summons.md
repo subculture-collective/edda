@@ -2,8 +2,8 @@
 
 A summoned creature is a creature a spell made. It is bound to its caster and
 to the cast that made it, fights on the caster's side, and keeps the stat block
-the spell names. Animate Dead is the first spell that makes one. SRD 5.2.1 PDF
-pp. 108, 325-326 and 343-344, adapted; see the
+the spell names. Animate Dead and Find Familiar make them. SRD 5.2.1 PDF
+pp. 108, 130, 300, 316, 325-326, 343-344 and 345-364, adapted; see the
 [source pin and attribution](srd-5.2.1-conformance.md).
 
 ## Data model
@@ -63,10 +63,71 @@ pp. 108, 325-326 and 343-344, adapted; see the
   command lasts until the encounter ends. General commands outside an
   encounter, such as guarding a corridor, are not modelled.
 
+## Small creatures (#1648-#1673, #1675-#1677)
+
+`internal/rules/srd521/small_creatures.go` pins 26 stat blocks: the 24
+Challenge Rating 0 Beasts of Find Familiar (Baboon, Badger, Bat, Cat, Crab,
+Deer, Eagle, Frog, Giant Fire Beetle, Goat, Hawk, Hyena, Jackal, Lizard,
+Octopus, Owl, Piranha, Rat, Raven, Scorpion, Seahorse, Spider, Vulture and
+Weasel), the Imp and the Pseudodragon. A table holds each block's printed
+values; the record loads only when it matches them and every mechanic key it
+requires is either run or listed as deferred. The Octopus's Ink Cloud, the
+Imp's Invisibility and the Pseudodragon's Sting are retained data and run
+nowhere.
+
+- `ResolveCreatureAttack` rolls one attack at an actual Armor Class. It reads
+  only facts the caller states: an ally ruled within 5 feet for Pack Tactics,
+  the target's Hit Points for the Piranha, how far the Goat charged. A Scorpion,
+  Spider or Imp hit also returns its separate poison damage.
+- `Creature` methods answer the traits: Damage (Resistance halves, rounded
+  down; Immunity), `Perceives`, `JumpFeet`, `ProvokesOpportunityAttack`,
+  `BreathesAir`, `SqueezesThrough`, `LightAt`, `Mimic`, `BubbleDash` and the
+  Imp's `ShapeShift`.
+- Only the Find Familiar forms reach an encounter: as familiars they use the
+  record's initiative, Speed and damage defenses. The other attacks, traits
+  and the Imp and Pseudodragon have no encounter consumer yet.
+
+## Find Familiar (#1711-#1716)
+
+- Cohort spell `find-familiar`: level 1, Wizard list, 1 hour or as a Ritual
+  (1 hour 10 minutes, no slot), 10 feet, V, S, M (burning incense worth 10+ GP,
+  consumed). A Wizard casts it from its book, prepared or as a Ritual.
+- **Form.** The choice is a pinned Beast form (`bat`), optionally with a creature
+  type that replaces Beast (`bat.fey`; Celestial, Fey or Fiend), and a `ritual-`
+  prefix for the Ritual. Another creature, such as a Snake, has no pinned owner
+  and is not offered.
+- **Where it appears.** A trusted `srd521_familiar_space` ruling in the
+  caster's stats
+  (`{"profile":"familiar-space-v1","location_id":...,"distance_feet":N,"line_of_sight":true,"unoccupied":true}`)
+  for the caster's scene. It is a standing ruling like the other scene
+  rulings, so the GM updates it when the space is taken. The cast needs it
+  within 10 feet; Reappear within 30.
+- **One familiar.** The first cast adds an NPC row (recorded as met, so it joins
+  encounters) with its bond and an ally ruling. A cast while the caster has a
+  familiar in any state (present, dismissed or at 0 Hit Points) changes that
+  row: the new form's printed Hit Points, no old form or type.
+- **Encounters.** It rolls its own initiative, takes the Dodge action on its
+  turn and can't attack: no Bonus Action command reaches it, and
+  `ResolveSummonAttack` refuses it. Damage to it uses its stat block.
+- **0 Hit Points.** It dies like any NPC and stays dead until the spell is cast
+  again; Reappear does not bring it back.
+- **Follow-up choices** cast nothing: `familiar-senses` (Bonus Action) shares
+  its special senses until the start of the caster's next turn and says
+  whether its ruled distance is within 100 feet for telepathy, and nothing of
+  what it sees; `familiar-dismiss` (Magic action) sends it to a pocket
+  dimension (the row has no location) and `familiar-reappear` (Magic action)
+  brings it back; `familiar-dismiss-forever` removes the bond. Anything it
+  wore or carried is not tracked: Edda keeps no inventory for an NPC.
+- **Touch delivery** (#1714) is the rule function `srd521.DeliverTouch`: a
+  Touch spell, a familiar within 100 feet and its own Reaction. No cast flow
+  calls it yet, so a Touch spell is still cast within 5 feet.
+
 ## Not done
 
-- Find Familiar, Wild Companion, Find Steed, the Summon spells and Animate
-  Objects. Each needs its own stat blocks and placement rulings.
+- Wild Companion, Find Steed, the Summon spells and Animate Objects. Each needs
+  its own stat blocks and placement rulings.
+- Pact of the Chain's familiar forms, the Imp's Invisibility (#1674), the
+  Pseudodragon's Sting (#1678), the Octopus's Ink Cloud (#1717).
 - Concentration-bound summons: no supported spell makes one yet.
 - The Skeleton's Shortbow is a rule function only: Edda has no ruled distance
   between two NPCs, so an ally attacks only within 5 feet.

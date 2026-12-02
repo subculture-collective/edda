@@ -140,8 +140,11 @@ func IsRangerSpell(id string) bool {
 // CastingFor is the spell's casting time for choice: hurling Produce Flame's
 // flame takes a Magic action, though casting it takes a Bonus Action.
 func (s CohortSpell) CastingFor(choice string) string {
-	if (s.ID == ProduceFlameSpell && choice == FlameAttack) || choice == CohortRepeat {
+	if (s.ID == ProduceFlameSpell && choice == FlameAttack) || choice == CohortRepeat || choice == CohortFamiliarDismiss || choice == CohortFamiliarDismissForever || choice == CohortFamiliarReappear {
 		return CastingAction
+	}
+	if choice == CohortFamiliarSenses {
+		return CastingBonusAction
 	}
 	return s.Casting
 }
