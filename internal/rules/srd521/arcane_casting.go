@@ -151,6 +151,9 @@ func CohortEntitled(b *Build, id string) bool {
 	if !ok || b == nil || b.Casting == nil || b.Casting.SpellCohort == nil {
 		return false
 	}
+	if (id == DivineSmiteSpell || id == DivineFavorSpell) && !isPaladinCaster(b) {
+		return false
+	}
 	if !isArcaneCaster(b) {
 		return slices.Contains(b.Casting.SpellCohort.Spells, id)
 	}

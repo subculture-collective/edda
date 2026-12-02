@@ -157,6 +157,8 @@ var cohortSpells = []CohortSpell{
 	{ID: AuraOfLifeSpell, Label: "Aura of Life", Level: 4, Casting: CastingAction, Concentration: 600, RangeFeet: AuraOfLifeRadiusFeet},
 	{ID: DeathWardSpell, Label: "Death Ward", Level: 4, Casting: CastingAction, RangeFeet: 5, Somatic: true},
 	{ID: MassCureWoundsSpell, Label: "Mass Cure Wounds", Level: 5, Casting: CastingAction, RangeFeet: 60, Somatic: true, MaxTargets: 6},
+	{ID: DivineSmiteSpell, Label: "Divine Smite", Level: 1, Casting: CastingBonusAction, RangeFeet: 0},
+	{ID: DivineFavorSpell, Label: "Divine Favor", Level: 1, Casting: CastingBonusAction, RangeFeet: 0, Somatic: true},
 	{ID: GreaterRestoration, Label: "Greater Restoration", Level: 5, Casting: CastingAction, RangeFeet: 5, Somatic: true, MaterialText: "diamond dust worth 100+ GP, consumed", Costly: true},
 }
 

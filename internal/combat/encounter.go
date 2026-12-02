@@ -98,6 +98,8 @@ type EncounterActor struct {
 	// Incapacitated its Frightened instances have no effect and none can be
 	// applied. The instances are not deleted.
 	Courage bool `json:"courage,omitempty"`
+	// Smite is the player's open Divine Smite window (smite.go).
+	Smite *SmiteWindow `json:"smite,omitempty"`
 	// Dodging is set by the Dodge action until the start of the actor's next
 	// turn. Dodge reads it with the actor's current conditions and Speed.
 	Dodging bool `json:"dodging,omitempty"`
@@ -272,6 +274,12 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 	move := kind == EncounterMove || kind == EncounterApproach || kind == EncounterRetreat || kind == EncounterStand
 	if reason := e.Active().UnavailableReason(move); reason != "" && kind != EncounterEndTurn {
 		return fmt.Errorf("%s", reason)
+	}
+	// Anything but a Bonus Action spell closes a smite window: the smite must
+	// follow its hit immediately. Another Bonus Action spends the Bonus Action
+	// the smite needs, so it cannot make a late smite possible.
+	if kind != srd521.ConsumableUse {
+		e.Active().Smite = nil
 	}
 	switch kind {
 	case srd521.ActionSurge:

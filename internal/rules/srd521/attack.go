@@ -32,6 +32,9 @@ type AttackReceipt struct {
 	// RadiantStrikes is the Paladin's extra Radiant damage: a separate damage
 	// part, not included in Damage.
 	RadiantStrikes *ExtraDamage `json:"radiant_strikes,omitempty"`
+	// DivineFavor is a live Divine Favor's extra Radiant damage on a weapon
+	// hit, also its own damage part (divine_smite.go).
+	DivineFavor *ExtraDamage `json:"divine_favor,omitempty"`
 	// SneakAttack is the Rogue's Sneak Attack dice included in Damage.
 	SneakAttack *ExtraDamage `json:"sneak_attack,omitempty"`
 	// CunningStrike is the Rogue's Cunning Strike on this hit.

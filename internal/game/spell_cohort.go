@@ -597,7 +597,35 @@ var cohortEncounterSpells = []string{srd521.SacredFlameSpell, srd521.MassHealing
 	srd521.FogCloudSpell, srd521.HoldPersonSpell, srd521.FreedomOfMovementSpell, srd521.RayOfSicknessSpell, srd521.WebSpell, srd521.StinkingCloudSpell,
 	srd521.AcidSplashSpell, srd521.AnimalFriendshipSpell, srd521.HuntersMarkSpell, srd521.ProduceFlameSpell, srd521.PoisonSpraySpell, srd521.EntangleSpell, srd521.SpikeGrowthSpell, srd521.BlightSpell, srd521.BlurSpell, srd521.BurningHandsSpell, srd521.ConeOfColdSpell, srd521.FireBoltSpell,
 	srd521.FireballSpell, srd521.IceStormSpell, srd521.InsectPlagueSpell, srd521.LesserRestoration, srd521.LightningBoltSpell,
-	srd521.MistyStepSpell, srd521.RayOfFrostSpell, srd521.ShockingGraspSpell, srd521.SleepSpell, srd521.SleetStormSpell}
+	srd521.MistyStepSpell, srd521.RayOfFrostSpell, srd521.ShockingGraspSpell, srd521.SleepSpell, srd521.SleetStormSpell,
+	srd521.DivineSmiteSpell, srd521.DivineFavorSpell}
+
+// smiteTargets is the creature the player's open smite window names: the one
+// it just hit. It needs an active encounter, an open window and a known
+// creature type.
+func smiteTargets(ctx context.Context, database statedb.DBTX, campaign domain.Campaign) ([]CohortTarget, string, error) {
+	const none = "Divine Smite needs a hit you made a moment ago with a melee weapon or an Unarmed Strike, before any other action."
+	encounter, err := ReadEncounter(ctx, database, campaign.ID)
+	if err != nil {
+		return nil, "", err
+	}
+	if encounter == nil || encounter.Status != "active" {
+		return nil, none, nil
+	}
+	window := encounter.SmiteWindowOpen()
+	if window == nil || !srd521.SmiteTriggerKind(window.Kind) {
+		return nil, none, nil
+	}
+	i := slices.IndexFunc(encounter.Actors, func(a combat.EncounterActor) bool { return !a.Player && a.ID == window.TargetID && a.HP > 0 })
+	if i < 0 {
+		return nil, none, nil
+	}
+	if (MartialTarget{Bandit: encounter.Bandit, Beast: encounter.Beast}).CreatureType() == "" {
+		return nil, "The target's creature type is unknown.", nil
+	}
+	actor := encounter.Actors[i]
+	return []CohortTarget{{ID: actor.ID, Kind: "creature", Name: actor.Name, Distance: max(0, encounter.FoeDistance())}}, "", nil
+}
 
 // applyCohortEncounter limits a cohort cast inside an active encounter: Sacred
 // Flame targets its other creature, Mass Healing Word only the caster, and Cure
@@ -636,6 +664,10 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 			return !other || s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover == "total" || encounter.Unseen(t.ID) || *s.DistanceFeet > srd521.ProduceFlameRange
 		case srd521.MassHealingWord:
 			return t.ID != pc.ID
+		case srd521.DivineFavorSpell:
+			return t.ID != pc.ID
+		case srd521.DivineSmiteSpell:
+			return !other
 		case srd521.CureWoundsSpell:
 			touching := encounter.Space != nil && encounter.Space.DistanceFeet != nil && *encounter.Space.DistanceFeet <= 5
 			return t.ID != pc.ID && !(other && touching)
@@ -652,6 +684,8 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 }
 
 var cohortRules = map[string]string{
+	srd521.DivineSmiteSpell:       "Bonus Action immediately after you hit a creature with a melee weapon or an Unarmed Strike: it takes 2d8 Radiant damage, 1d8 more if it is a Fiend or Undead, and 1d8 more for each slot level above 1. The hit must be one you just made on this turn, before anything else.",
+	srd521.DivineFavorSpell:       "Bonus Action, no Concentration, 1 minute: each weapon attack that hits adds 1d4 Radiant damage. An Unarmed Strike is not a weapon attack, and a spell attack does not count.",
 	srd521.SacredFlameSpell:       "A visible creature within 60 feet makes a Dexterity saving throw; Half and Three-Quarters Cover give no bonus, Total Cover blocks. Failure: Radiant damage, 1d8 and one more at total levels 5, 11 and 17. Success: no damage.",
 	srd521.SpareTheDyingSpell:     "A creature with 0 Hit Points that is not dead becomes Stable and regains nothing. Range 15 feet, doubling at total levels 5, 11 and 17. Fixture restriction: your own characters only.",
 	srd521.AidSpell:               "Up to three creatures gain 5 Hit Point maximum and current Hit Points, plus 5 for each slot level above 2, for 8 hours. A repeated cast heals only the increase; Aid casts don't combine, so the most potent live one applies and a weaker one waits on its own 8 hours. Fixture restriction: yourself and your own characters with Hit Points.",
@@ -794,8 +828,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		if c := casting.Concentration; c == nil || c.Spell != spell.ID || c.StartedAt > now || c.ExpiresAt <= now {
 			blocked = spell.Label + " concentration is required."
 		}
-	case spell.ID == srd521.DetectMagicID || spell.ID == srd521.DetectEvilGoodSpell || spell.ID == srd521.DetectPoisonSpell || spell.ID == srd521.AuraOfLifeSpell:
+	case spell.ID == srd521.DetectMagicID || spell.ID == srd521.DetectEvilGoodSpell || spell.ID == srd521.DetectPoisonSpell || spell.ID == srd521.AuraOfLifeSpell || spell.ID == srd521.DivineFavorSpell:
 		plan.Targets = []CohortTarget{self}
+	case spell.ID == srd521.DivineSmiteSpell:
+		plan.Targets, blocked, err = smiteTargets(ctx, database, campaign)
 	case spell.ID == srd521.CureWoundsSpell:
 		needs := cohortNeeds{rangeFeet: rangeFeet}
 		var found, creatures []CohortTarget

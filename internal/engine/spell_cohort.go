@@ -343,6 +343,20 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		result(first, fmt.Sprintf("adds 1d4 to %s checks for up to 1 minute", strings.ReplaceAll(plan.Choice, "-", " ")))
 	case spell.ID == srd521.ResistanceSpell:
 		result(first, fmt.Sprintf("reduces %s damage by 1d4 once per turn for up to 1 minute", plan.Choice))
+	case spell.ID == srd521.DivineSmiteSpell:
+		if err := confirmDivineSmite(ctx, tx, campaignID, first, encounter, r, dice); err != nil {
+			return nil, err
+		}
+	case spell.ID == srd521.DivineFavorSpell:
+		effect, err := json.Marshal(srd521.DivineFavorEffect{CastID: request.ActionID.String(), StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.DivineFavorDurationSeconds})
+		if err != nil {
+			return nil, err
+		}
+		// A new cast replaces the earlier one: the spell doesn't combine with itself.
+		if err := exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{`+srd521.DivineFavorKey+`}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, effect, pc.ID, campaignID); err != nil {
+			return nil, err
+		}
+		result(first, "your weapon attacks add 1d4 Radiant damage on a hit for 1 minute; an Unarmed Strike and a spell attack do not")
 	case spell.ID == srd521.MendingSpell:
 		if err := exec(`UPDATE items SET properties=properties-'srd521_damage',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND properties ? 'srd521_damage'`, first.ID, campaignID); err != nil {
 			return nil, err
@@ -411,4 +425,35 @@ func healCohortTarget(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, t ga
 func (e *Engine) PreviewSpellCohort(ctx context.Context, campaignID uuid.UUID, entry string, slot int) (*game.ActionPreview, error) {
 	return e.previewSpellFixture(ctx, campaignID, game.ActionIntent{Kind: srd521.SpellCast, EntryID: entry, SlotLevel: slot},
 		`jsonb_typeof(p.stats#>'{srd521,casting,spell_cohort}')='object'`, "/spell")
+}
+
+// confirmDivineSmite deals the smite's Radiant damage to the creature the
+// player's open window names, then closes the window. The window must still be
+// open: the hit, the target and the turn are the server's own record.
+func confirmDivineSmite(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, target game.CohortTarget, encounter *combat.Encounter, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
+	if encounter == nil || encounter.Status != "active" {
+		return ErrActionRefresh
+	}
+	window := encounter.SmiteWindowOpen()
+	if window == nil || window.TargetID != target.ID || !srd521.SmiteTriggerKind(window.Kind) {
+		return ErrActionRefresh
+	}
+	creatureType := game.MartialTarget{Bandit: encounter.Bandit, Beast: encounter.Beast}.CreatureType()
+	smite, err := srd521.ResolveDivineSmite(r.SlotLevel, creatureType, dice)
+	if err != nil {
+		return ErrActionRefresh
+	}
+	r.Dice, r.Total = smite.Dice, smite.Damage
+	hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: "radiant", Amount: smite.Damage}, encounter)
+	if err != nil {
+		return err
+	}
+	encounter.SetHP(target.ID, hp)
+	encounter.CloseSmite()
+	outcome := fmt.Sprintf("takes %d radiant damage (%dd8)", taken, len(smite.Dice))
+	if smite.TypeBonus {
+		outcome += ", including the extra die against a " + smite.CreatureType
+	}
+	r.Results = append(r.Results, srd521.CohortResult{TargetID: target.ID.String(), Target: target.Name, Outcome: outcome + srd521.ResistanceNote(resisted)})
+	return nil
 }
