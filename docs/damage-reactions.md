@@ -13,7 +13,7 @@ not Incapacitated, is above 0 Hit Points and one of the Reactions below
 qualifies, the foe's action stops and waits. The encounter saves the hit as
 `reaction.pending.damaged`: the attack, the damage taken, the attack its
 action resumes from, and which Reactions qualified (`hellish_rebuke`,
-`retaliation`). Nothing is spent while it waits, and every other action is
+`retaliation`, `hunters_defense`). Nothing is spent while it waits, and every other action is
 refused until the player answers.
 
 A miss, a hit that dealt no damage after Resistance and a hit nothing can
@@ -23,6 +23,7 @@ answer open no window, and the turn plays as before.
 |---|---|---|
 | Hellish Rebuke | `combat-hellish-rebuke` with `slot_level` | Reaction and one spell slot |
 | Retaliation | `combat-react` with an equipped melee weapon's item ID | Reaction |
+| Superior Hunter's Defense | `combat-hunters-defense` | Reaction |
 | Decline | `combat-decline-reaction` | none |
 
 After any answer the foe's action resumes from its next attack; a Multiattack

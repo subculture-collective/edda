@@ -118,6 +118,13 @@ type FeatureFixture struct {
 	// TirelessSpent counts the level 10 Ranger's spent Tireless uses
 	// (buff_state.go).
 	TirelessSpent int `json:"tireless_spent,omitempty"`
+	// NaturesVeilSpent counts the level 14 Ranger's spent Nature's Veil uses.
+	NaturesVeilSpent int `json:"natures_veil_spent,omitempty"`
+	// DefensiveTactics is the level 7 Hunter's one chosen option: "escape-the-horde"
+	// or "multiattack-defense" (ranger_features.go).
+	DefensiveTactics string `json:"defensive_tactics,omitempty"`
+	// DeftLanguages are the two languages Deft Explorer gave the Ranger.
+	DeftLanguages []string `json:"deft_languages,omitempty"`
 	// LoreSkills are the three skills a College of Lore Bard of level 3 or
 	// more chose for Bonus Proficiencies (bard_skills.go). They stay apart
 	// from the build's other skills so each keeps its one source.
@@ -332,6 +339,9 @@ func classCapabilities(class string, level int) []fixtureFeature {
 		add(rovingLevelMin, FeatureRoving, "Roving (+10 feet Speed; Climb and Swim Speeds equal Speed)", rovingSource)
 		add(expertiseLevelMin, FeatureRangerExpertise, "Expertise (Expertise in two more proficient skills)", rangerExpertiseSource)
 		add(TirelessLevel, FeatureTireless, "Tireless (Magic action: 1d8 + Wisdom Temporary Hit Points)", tirelessSource)
+		add(RelentlessHunterLevel, FeatureRelentlessHunter, "Relentless Hunter (damage can't break your Concentration on Hunter's Mark)", relentlessHunterSource)
+		add(NaturesVeilLevel, FeatureNaturesVeil, "Nature's Veil (Bonus Action: Invisible until the end of your next turn)", naturesVeilSource)
+		add(FeralSensesLevel, FeatureFeralSenses, "Feral Senses (Blindsight 30 feet)", feralSensesSource)
 		add(PreciseHunterLevel, FeaturePreciseHunter, preciseHunterLabel, preciseHunterSource)
 		add(ForeSlayerLevel, FeatureForeSlayer, foeSlayerLabel, foeSlayerSource)
 	case "cleric":
@@ -374,6 +384,7 @@ func (f *FeatureFixture) clone() FeatureFixture {
 	c.Invocations = slices.Clone(f.Invocations)
 	c.MysticArcanum = slices.Clone(f.MysticArcanum)
 	c.BookNames = slices.Clone(f.BookNames)
+	c.DeftLanguages = slices.Clone(f.DeftLanguages)
 	if f.WildShape != nil {
 		shape := *f.WildShape
 		c.WildShape = &shape
@@ -395,7 +406,7 @@ func (f *FeatureFixture) clone() FeatureFixture {
 
 // capacityOnlyFeatures are capability rows whose capacity and recovery are
 // playable but whose activation is not yet.
-var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureRangerSpellcasting: true, FeaturePaladinSpellcasting: true, FeatureDruidSpellcasting: true, FeatureClericSpellcasting: true, FeatureBardSpellcasting: true, FeatureMagicalSecrets: true, FeatureWordsOfCreation: true, FeatureCountercharm: true, FeaturePactMagic: true, FeatureEldritchInvocations: true, FeatureMysticArcanum: true, FeatureDeftExplorer: true, FeaturePreciseHunter: true, FeatureForeSlayer: true, FeatureRangerExpertise: true, FeatureRoving: true, FeatureRogueExpertise: true, FeatureThievesCant: true}
+var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureRangerSpellcasting: true, FeaturePaladinSpellcasting: true, FeatureDruidSpellcasting: true, FeatureClericSpellcasting: true, FeatureBardSpellcasting: true, FeatureMagicalSecrets: true, FeatureWordsOfCreation: true, FeatureCountercharm: true, FeaturePactMagic: true, FeatureEldritchInvocations: true, FeatureMysticArcanum: true, FeatureDeftExplorer: true, FeatureRelentlessHunter: true, FeatureFeralSenses: true, FeaturePreciseHunter: true, FeatureForeSlayer: true, FeatureRangerExpertise: true, FeatureRoving: true, FeatureRogueExpertise: true, FeatureThievesCant: true}
 
 // advancesAsFeatureFixture reports a class whose feature fixture may carry one
 // saved advancement (advancement.go).
@@ -461,6 +472,12 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		}
 	}
 	if err := validateHuntersPrey(b.Class, level, f.Subclass, f.HuntersPrey); err != nil {
+		return nil, err
+	}
+	if err := validateDefensiveTactics(b.Class, level, f.Subclass, f.DefensiveTactics); err != nil {
+		return nil, err
+	}
+	if err := validateDeftLanguages(b.Class, level, f.DeftLanguages); err != nil {
 		return nil, err
 	}
 	if err := validateBardSkills(level, b); err != nil {
@@ -609,6 +626,10 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		}
 	}
 	projectHuntersPrey(sheet, b.Class, f.Subclass, f.HuntersPrey)
+	projectDefensiveTactics(sheet, b.Class, level, f.Subclass, f.DefensiveTactics)
+	if b.Class == "ranger" {
+		projectFeralSenses(sheet, level)
+	}
 	projectChannelSubclass(sheet, b.Class, level, f)
 	projectCircleLand(sheet, level, f)
 	projectWarlockFeatures(sheet, level, f)

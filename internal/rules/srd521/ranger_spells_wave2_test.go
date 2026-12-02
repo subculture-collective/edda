@@ -218,14 +218,14 @@ func TestWaterEffectsAndNondetectionAreListedOnTheSheet(t *testing.T) {
 		// It ends at its duration.
 		after, _ := wave2Sheet(t, `["water-breathing","water-walk","nondetection"]`, 13)
 		ApplyRangerEffects(after, []RangerEffect{effect(spell, "a", 100)}, "mira", 100+seconds)
-		if len(after.Capabilities) != 0 {
+		if slices.ContainsFunc(after.Capabilities, func(c Capability) bool { return c.ID == spell }) {
 			t.Errorf("%s outlived its duration", spell)
 		}
 	}
 	// Casts don't stack: two casts list the effect once.
 	sheet, _ := wave2Sheet(t, `["water-walk"]`, 13)
 	ApplyRangerEffects(sheet, []RangerEffect{effect(WaterWalkSpell, "a", 100), effect(WaterWalkSpell, "b", 200)}, "mira", 300)
-	if len(sheet.Capabilities) != 1 {
+	if n := len(slices.DeleteFunc(slices.Clone(sheet.Capabilities), func(c Capability) bool { return c.ID != WaterWalkSpell })); n != 1 {
 		t.Fatalf("stacked: %+v", sheet.Capabilities)
 	}
 	// Water Breathing and Water Walk cover ten creatures; Nondetection one, by touch.
