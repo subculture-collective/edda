@@ -259,9 +259,10 @@ func (f *beastFixture) endBanditTurn(want string, rolls ...int) []srd521.AttackR
 
 func TestIntegrationBanditOutOfScimitarReach(t *testing.T) {
 	f := newBanditFixture(t, "scimitar", 5)
-	for range 2 {
-		f.confirm(f.request(f.prepare(combat.EncounterRetreat, ""), uuid.Nil))
-	}
+	// Leaving the Scimitar's reach provokes its Opportunity Attack, which
+	// misses (d20 1); the second step provokes nothing.
+	f.confirm(f.request(f.prepare(combat.EncounterRetreat, ""), uuid.Nil), 0)
+	f.confirm(f.request(f.prepare(combat.EncounterRetreat, ""), uuid.Nil))
 	// At 15 feet the Bandit shoots its Light Crossbow from where it stands.
 	r := f.endBanditTurn("Light Crossbow", 18, 2)
 	e := f.encounter()

@@ -285,9 +285,9 @@ extra feet for each 5 feet they move.
 
 - Ray of Frost takes 10 feet of Speed until the start of the caster's next
   turn, not the target's.
-- Shocking Grasp's rider ends at the start of the target's next turn. Edda's
-  NPC never makes an Opportunity Attack, so for an NPC target it is saved
-  state and a receipt line; the player's own Opportunity Attack honours it.
+- Shocking Grasp's rider ends at the start of the target's next turn. Until
+  then the target makes no Opportunity Attack when the player retreats out of
+  its reach; the player's own Opportunity Attack honours it too.
 - Ice Storm's Difficult Terrain ends at the end of the caster's next turn.
 - An Incapacitated NPC takes its turn without acting, and a Prone one stands
   up first when it can.

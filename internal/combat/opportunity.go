@@ -1,0 +1,70 @@
+package combat
+
+import (
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
+)
+
+// Opportunity Attacks against the player (SRD 5.2.1 PDF p. 181; adapted, see
+// Attribution): a foe that can see the player may take its Reaction to make
+// one melee attack when the player's own movement takes it out of the foe's
+// reach. Every supported foe attack has a 5-foot reach.
+
+const (
+	// EncounterDisengage is the Disengage action: the player's movement
+	// provokes no Opportunity Attack for the rest of the current turn.
+	EncounterDisengage = "combat-disengage"
+	// DisengageSource is the Disengage action's source.
+	DisengageSource = "srd-5.2.1:content/rules-glossary/disengage"
+	// OpportunitySource is the Opportunity Attacks rule's source.
+	OpportunitySource = "srd-5.2.1:content/combat/opportunity-attacks"
+	// CunningActionEntry is the entry of a Dash, Disengage or Hide intent that
+	// the Rogue takes with a Bonus Action (Cunning Action).
+	CunningActionEntry = "cunning-action"
+	// EncounterBonusDash, EncounterBonusDisengage and EncounterBonusHide are
+	// what Dash, Disengage or Hide taken with a Bonus Action spends (Cunning
+	// Action, Step of the Wind); EncounterBonusDashDisengage is paid Step of
+	// the Wind's Bonus Action that takes both Disengage and Dash. They are the
+	// cost of an intent's entry, never an intent's kind.
+	EncounterBonusDash          = "bonus-dash"
+	EncounterBonusDisengage     = "bonus-disengage"
+	EncounterBonusHide          = "bonus-hide"
+	EncounterBonusDashDisengage = "bonus-dash-disengage"
+)
+
+// opportunityReach is the reach of every supported foe's melee attack.
+const opportunityReach = 5
+
+// Provoker is the foe whose Opportunity Attack the active player's next
+// 5-foot retreat provokes, or nil. The step must take the player from within
+// the focus foe's reach to beyond it. The foe must be standing, have its
+// Reaction, not be Incapacitated or Charmed by the player, be free to make
+// Opportunity Attacks and see the player. Disengage this turn, a grapple the
+// player drags along and any unresolved spatial ruling provoke nothing.
+func (e *Encounter) Provoker() *EncounterActor {
+	if e.Status != "active" || !e.Active().Player || e.Budget.Disengaged || e.Space == nil || e.Space.Validate() != nil || e.dragging() {
+		return nil
+	}
+	if d := *e.Space.DistanceFeet; d > opportunityReach || d+5 <= opportunityReach {
+		return nil
+	}
+	player, foe := e.player(), e.npc()
+	if foe.Player || foe.Ally || foe.HP <= 0 || foe.ReactionSpent || foe.IsIncapacitated() || !e.CanOpportunityAttack(foe.ID) || e.NPCCharmed() {
+		return nil
+	}
+	if e.Space.Melee() != nil {
+		return nil
+	}
+	seen, known := e.Sees(foe.ID.String(), player.ID.String())
+	if !known || !seen || !srd521.CanSee(e.combatant(*foe), e.combatant(*player)) {
+		return nil
+	}
+	return foe
+}
+
+// SpendFoeReaction spends the foe's Reaction until the start of its next turn.
+func (e *Encounter) SpendFoeReaction(id uuid.UUID) {
+	if a := e.actor(id); a != nil && !a.Player {
+		a.ReactionSpent = true
+	}
+}

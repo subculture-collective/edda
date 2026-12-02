@@ -143,8 +143,17 @@ armor, no Shield and no equipped weapon.
 From Monk level 2 the sheet lists Focus Points equal to the Monk level and a
 Focus save DC of 8 + Wisdom + Proficiency Bonus (`focus_save_dc`). A level 1
 Monk has neither. Expended points are saved as `monk.focus_spent`. The choices below spend them;
-Patient Defense and Step of the Wind (#792, #793) are later items. A completed
+Patient Defense (#792) is a later item. A completed
 Short or Long Rest restores them all.
+
+## Step of the Wind (#793)
+
+From Monk level 2, `combat-dash` with the entry `step-of-the-wind` takes Dash
+with the Bonus Action and costs no Focus. The entry `step-of-the-wind-focus`
+spends 1 Focus Point for a Bonus Action that takes both Disengage and Dash:
+the turn's movement grows by the current Speed, and the Monk's movement
+provokes no Opportunity Attacks until the turn ends. The paid variant also
+doubles jump distance for the turn, but encounters have no jump to apply it to.
 
 ## Focus choices (#791, #795, #797, #802, #812, #814, #820)
 
@@ -175,8 +184,8 @@ Every choice here is for the isolated Monk only.
   moves the target straight away, so a push beyond 5 feet leaves the later
   strikes out of reach and they aren't made. A failed Topple makes it Prone.
   Addle stops its Opportunity Attacks until the start of its next turn (the same
-  mark as Shocking Grasp); no NPC in Edda makes Opportunity Attacks yet, so it
-  is recorded only. It doesn't block other Reactions.
+  mark as Shocking Grasp), so the target makes no Opportunity Attack when the
+  Monk retreats out of its reach. It doesn't block other Reactions.
 - **Stunning Strike** (level 5, `+stun`): once per turn, the first hit of the
   action spends 1 Focus Point; a miss spends nothing. The target needs a pinned
   stat block, which gives its Constitution save. It saves against the Focus save

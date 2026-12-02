@@ -17,8 +17,15 @@ const (
 	monksFocusSource      = prefix + "monk/monks-focus"
 	wholenessOfBodySource = subclassCatalogue + "feature/monk/warrior-of-the-open-hand/wholeness-of-body"
 
-	focusLevel     = 2
-	wholenessLevel = 6
+	focusLevel = 2
+
+	// StepOfTheWindEntry is the Dash intent's entry for free Step of the Wind
+	// (a Bonus Action Dash); StepOfTheWindFocusEntry pays 1 Focus Point for a
+	// Bonus Action that takes both Disengage and Dash (PDF p. 51).
+	StepOfTheWindEntry      = "step-of-the-wind"
+	StepOfTheWindFocusEntry = "step-of-the-wind-focus"
+	StepOfTheWindSource     = prefix + "monk/step-of-the-wind"
+	wholenessLevel          = 6
 )
 
 // FocusPoints is the Monk table's Focus Points at a Monk level: the level

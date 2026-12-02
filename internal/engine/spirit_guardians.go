@@ -349,13 +349,18 @@ func (r *emanationRun) recordSpeed(encounter *combat.Encounter) {
 // and returns control to the player. A changed or unclear path, or too little
 // movement, cancels the step rather than guessing.
 func (r *emanationRun) finishWithdrawal(ctx context.Context, encounter *combat.Encounter) error {
+	// A Command Flee keeps moving away as far as its movement allows.
+	flee := encounter.Reaction.Pending != nil && encounter.Reaction.Pending.Flee
 	encounter.Reaction.Pending = nil
 	if encounter.Status != "active" {
 		return nil
 	}
 	r.noteSpeed(encounter)
 	// Retaining position is safe when the step is refused.
-	if err := encounter.Spend(encounter.Active().ID, combat.EncounterRetreat); err == nil {
+	for first := true; first || flee; first = false {
+		if encounter.Status != "active" || encounter.Spend(encounter.Active().ID, combat.EncounterRetreat) != nil {
+			break
+		}
 		if err := r.stepped(ctx, encounter, srd521.TriggerCreatureEnters); err != nil {
 			return err
 		}

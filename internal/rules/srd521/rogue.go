@@ -8,11 +8,12 @@ import (
 
 // The isolated Rogue (SRD 5.2.1 PDF pp. 61-63; adapted, see Attribution): an
 // entitled class feature fixture of any level from 1 to 20 (class_features.go).
-// It plays Sneak Attack with a Dagger, Steady Aim, Uncanny Dodge, Evasion,
+// It plays Sneak Attack with a Dagger, Cunning Action, Steady Aim, Uncanny Dodge, Evasion,
 // Reliable Talent, Slippery Mind, Elusive and Stroke of Luck. It grants no
 // production class admission and no other Rogue feature.
 const (
 	FeatureSneakAttack    = "sneak-attack"
+	FeatureCunningAction  = "cunning-action"
 	FeatureSteadyAim      = "steady-aim"
 	FeatureUncannyDodge   = "uncanny-dodge"
 	FeatureReliableTalent = "reliable-talent"
@@ -21,6 +22,7 @@ const (
 	FeatureStrokeOfLuck   = "stroke-of-luck"
 
 	// The Rogue levels of the features after the first.
+	CunningActionLevel  = 2
 	SteadyAimLevel      = 3
 	UncannyDodgeLevel   = 5
 	RogueEvasionLevel   = 7
@@ -41,6 +43,7 @@ const (
 	rogueCoreSource      = prefix + "rogue/core-traits"
 	sneakAttackSource    = prefix + "rogue/sneak-attack"
 	SteadyAimSource      = prefix + "rogue/steady-aim"
+	CunningActionSource  = prefix + "rogue/cunning-action"
 	uncannyDodgeSource   = prefix + "rogue/uncanny-dodge"
 	rogueEvasionSource   = prefix + "rogue/evasion"
 	reliableTalentSource = prefix + "rogue/reliable-talent"
@@ -53,6 +56,7 @@ const (
 // rogueCapabilities are the Rogue fixture's capability rows at level.
 func rogueCapabilities(level int, add func(minLevel int, id, label, source string)) {
 	add(1, FeatureSneakAttack, fmt.Sprintf("Sneak Attack (%dd6, once per turn; Finesse or Ranged weapon)", SneakAttackDice(level)), sneakAttackSource)
+	add(CunningActionLevel, FeatureCunningAction, "Cunning Action (Bonus Action Dash, Disengage or Hide on your turn)", CunningActionSource)
 	add(CunningStrikeLevel, FeatureCunningStrike, "Cunning Strike (forgo Sneak Attack d6s for Poison, Trip or Withdraw)", cunningStrikeSource)
 	add(SteadyAimLevel, FeatureSteadyAim, "Steady Aim (Bonus Action; no movement this turn)", SteadyAimSource)
 	add(UncannyDodgeLevel, FeatureUncannyDodge, "Uncanny Dodge (Reaction; halve an attack's damage)", uncannyDodgeSource)

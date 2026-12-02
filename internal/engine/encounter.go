@@ -74,9 +74,14 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	}
 	// A creature that failed Command's save follows the word first.
 	if command := encounter.Budget.Commanded; command != "" {
-		done, err := commandedTurn(ctx, encounter, emanation, command)
+		done, err := commandedTurn(ctx, tx, campaignID, encounter, emanation, command)
 		if err != nil {
 			return nil, nil, err
+		}
+		// A Flee waits, before its first step out of reach, for the player's
+		// Opportunity Attack decision.
+		if encounter.Reaction.Pending != nil {
+			return receipts, effects, nil
 		}
 		if done || encounter.Status != "active" {
 			return receipts, effects, emanation.endTurn(ctx, encounter)
@@ -230,68 +235,10 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			// The player's conditions and AC are read again for each attack: an
 			// earlier Multiattack hit may have dropped it to 0 HP and Unconscious,
 			// with its Shield, or ended Shield of Faith.
-			// So is a live Invisibility, which the player's last action or
-			// an earlier hit's lost Concentration may have ended.
-			if err := game.MarkSpellInvisible(ctx, tx, campaignID, encounter); err != nil {
+			var ac int
+			var err error
+			if attack, ac, err = rollFoeAttack(ctx, tx, campaignID, encounter, dice, npc, player, bandit, id); err != nil {
 				return nil, nil, err
-			}
-			target, err := encounter.IncomingAttack()
-			if err != nil {
-				return nil, nil, ErrActionRefresh
-			}
-			ac, err := playerArmorClass(ctx, tx, campaignID, player.ID)
-			if err != nil {
-				return nil, nil, err
-			}
-			ac += encounter.Space.CoverBonus()
-			if target.AttackerBless, err = rollBlessCast(ctx, tx, campaignID, npc.ID, encounter); err != nil {
-				return nil, nil, err
-			}
-			// A Sap hit gives only the NPC's next attack roll Disadvantage.
-			if sap := encounter.TakeSap(npc.ID); sap != "" {
-				target.Disadvantage = append(target.Disadvantage, sap)
-			}
-			if encounter.Haunted(npc.ID) {
-				target.Disadvantage = append(target.Disadvantage, srd521.PhantasmalDisadvantage)
-			}
-			// Blur does too, unless the NPC perceives the player another way.
-			blurred, err := blurredAgainst(ctx, tx, campaignID, encounter, player, npc)
-			if err != nil {
-				return nil, nil, err
-			}
-			if blurred {
-				target.Disadvantage = append(target.Disadvantage, srd521.BlurDisadvantage)
-			}
-			switch {
-			case encounter.Bandit != nil:
-				attack, err = srd521.ResolveBanditAttackAgainst(*bandit, ac, target, dice)
-			case encounter.Beast != nil:
-				var advantage []string
-				advantage, err = encounter.BeastAdvantage()
-				if err != nil {
-					return nil, nil, ErrActionRefresh
-				}
-				attack, err = srd521.ResolveBeastAttack(*encounter.Beast, srd521.BeastAttack{ActionID: id, ArmorClass: ac, Advantage: advantage, Disadvantage: target.Disadvantage, TargetProne: player.Prone, CriticalOnHit: target.CriticalOnHit, AttackerBless: target.AttackerBless}, dice)
-			default:
-				attack, err = srd521.ResolveFixtureUnarmedAgainst(ac, target, dice)
-			}
-			if err != nil {
-				return nil, nil, err
-			}
-			attack.TargetID = player.ID.String()
-			attack.Target = player.Name
-			for _, reason := range attack.Disadvantage {
-				switch reason {
-				case srd521.SapDisadvantage:
-					attack.SourceIDs = append(attack.SourceIDs, srd521.SapSource)
-				case combat.DodgeDisadvantage:
-					attack.SourceIDs = append(attack.SourceIDs, combat.DodgeSource)
-				case srd521.BlurDisadvantage:
-					attack.SourceIDs = append(attack.SourceIDs, srd521.BlurSource)
-				}
-			}
-			if attack.Condition == "prone-applied" {
-				player.Prone = true
 			}
 			if encounter.Reaction.Available && !player.IsIncapacitated() {
 				sheet, err := playerSheet(ctx, tx, campaignID, player.ID)
@@ -340,16 +287,9 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	if encounter.Status == "active" && encounter.NPCTactic == "withdraw" && !encounter.Budget.Dazed && !npc.Effects().SpeedZero && encounter.Space.Cover == "none" && *encounter.Space.DistanceFeet == 5 {
 		// A voluntary step from five to ten feet is this fixture's one supported
 		// opportunity trigger. Suspend BEFORE movement, after the NPC's attack.
-		var weapon uuid.UUID
-		err := tx.QueryRow(ctx, `SELECT id FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND item_type='weapon' AND equipped AND quantity>0 AND properties->>'srd521_id'='longsword' ORDER BY id LIMIT 1 FOR UPDATE`, dbutil.ToPgtype(campaignID), dbutil.ToPgtype(player.ID)).Scan(&weapon)
-		if err != nil && err != pgx.ErrNoRows {
-			return nil, nil, err
-		}
-		// An Incapacitated player has no Reaction to take.
-		if err == nil && encounter.Reaction.Available && !player.IsIncapacitated() && encounter.CanOpportunityAttack(player.ID) {
-			encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: npc.ID, WeaponID: weapon, SpaceRevision: encounter.Space.Revision}
-			emanation.recordSpeed(encounter)
-			return receipts, effects, nil
+		offered, err := offerOpportunity(ctx, tx, campaignID, encounter, emanation, false)
+		if err != nil || offered {
+			return receipts, effects, err
 		}
 		return receipts, effects, emanation.finishWithdrawal(ctx, encounter)
 	}
@@ -392,4 +332,156 @@ func npcTurnNarrative(attacks []*srd521.AttackReceipt, effects []*srd521.EffectR
 		}
 	}
 	return narrative
+}
+
+// rollFoeAttack rolls the focus foe npc's attack id (a Beast's action ID, or
+// "" for the Bandit's chosen weapon or the fixture's Unarmed Strike) against
+// the player, without damage. It returns the attack and the Armor Class it
+// was rolled against. A live Invisibility is read again first, since the
+// player's last action or an earlier hit's lost Concentration may have ended
+// it.
+func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, dice srd521.Dice, npc, player *combat.EncounterActor, bandit *srd521.BanditProfile, id string) (*srd521.AttackReceipt, int, error) {
+	if err := game.MarkSpellInvisible(ctx, tx, campaignID, encounter); err != nil {
+		return nil, 0, err
+	}
+	target, err := encounter.IncomingAttack()
+	if err != nil {
+		return nil, 0, ErrActionRefresh
+	}
+	ac, err := playerArmorClass(ctx, tx, campaignID, player.ID)
+	if err != nil {
+		return nil, 0, err
+	}
+	ac += encounter.Space.CoverBonus()
+	if target.AttackerBless, err = rollBlessCast(ctx, tx, campaignID, npc.ID, encounter); err != nil {
+		return nil, 0, err
+	}
+	// A Sap hit gives only the NPC's next attack roll Disadvantage.
+	if sap := encounter.TakeSap(npc.ID); sap != "" {
+		target.Disadvantage = append(target.Disadvantage, sap)
+	}
+	if encounter.Haunted(npc.ID) {
+		target.Disadvantage = append(target.Disadvantage, srd521.PhantasmalDisadvantage)
+	}
+	// Blur does too, unless the NPC perceives the player another way.
+	blurred, err := blurredAgainst(ctx, tx, campaignID, encounter, player, npc)
+	if err != nil {
+		return nil, 0, err
+	}
+	if blurred {
+		target.Disadvantage = append(target.Disadvantage, srd521.BlurDisadvantage)
+	}
+	var attack *srd521.AttackReceipt
+	switch {
+	case encounter.Bandit != nil:
+		attack, err = srd521.ResolveBanditAttackAgainst(*bandit, ac, target, dice)
+	case encounter.Beast != nil:
+		var advantage []string
+		advantage, err = encounter.BeastAdvantage()
+		if err != nil {
+			return nil, 0, ErrActionRefresh
+		}
+		attack, err = srd521.ResolveBeastAttack(*encounter.Beast, srd521.BeastAttack{ActionID: id, ArmorClass: ac, Advantage: advantage, Disadvantage: target.Disadvantage, TargetProne: player.Prone, CriticalOnHit: target.CriticalOnHit, AttackerBless: target.AttackerBless}, dice)
+	default:
+		attack, err = srd521.ResolveFixtureUnarmedAgainst(ac, target, dice)
+	}
+	if err != nil {
+		return nil, 0, err
+	}
+	attack.TargetID = player.ID.String()
+	attack.Target = player.Name
+	for _, reason := range attack.Disadvantage {
+		switch reason {
+		case srd521.SapDisadvantage:
+			attack.SourceIDs = append(attack.SourceIDs, srd521.SapSource)
+		case combat.DodgeDisadvantage:
+			attack.SourceIDs = append(attack.SourceIDs, combat.DodgeSource)
+		case srd521.BlurDisadvantage:
+			attack.SourceIDs = append(attack.SourceIDs, srd521.BlurSource)
+		}
+	}
+	if attack.Condition == "prone-applied" {
+		player.Prone = true
+	}
+	return attack, ac, nil
+}
+
+// opportunityAttack resolves the Opportunity Attack the player's retreat
+// provokes from the focus foe, before the step: the foe spends its Reaction
+// and makes one melee attack from its stat block (the Bandit's Scimitar, a
+// Beast's first listed attack, the fixture's Unarmed Strike), and its damage
+// is applied. It returns the attack and the Concentration saves the damage
+// caused. The player's own Reactions to the hit are not offered.
+func opportunityAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, dice srd521.Dice, foe *combat.EncounterActor) (*srd521.AttackReceipt, []*srd521.EffectReceipt, error) {
+	var player *combat.EncounterActor
+	for i := range encounter.Actors {
+		if encounter.Actors[i].Player {
+			player = &encounter.Actors[i]
+		}
+	}
+	if player == nil {
+		return nil, nil, ErrActionRefresh
+	}
+	var bandit *srd521.BanditProfile
+	id := ""
+	switch {
+	case encounter.Bandit != nil:
+		melee := *encounter.Bandit
+		melee.ActionID = "scimitar"
+		if combat.BanditAttack(&melee, encounter.Space) != nil {
+			return nil, nil, ErrActionRefresh
+		}
+		bandit = &melee
+	case encounter.Beast != nil:
+		_, actions, err := encounter.Beast.Record()
+		if err != nil || len(actions) == 0 {
+			return nil, nil, ErrActionRefresh
+		}
+		id = actions[0].ID
+	}
+	encounter.SpendFoeReaction(foe.ID)
+	attack, _, err := rollFoeAttack(ctx, tx, campaignID, encounter, dice, foe, player, bandit, id)
+	if err != nil {
+		return nil, nil, err
+	}
+	attack.SourceIDs = append(attack.SourceIDs, combat.OpportunitySource)
+	damage, err := damagePlayer(ctx, tx, campaignID, player.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, attack.Outcome == "critical-hit", "npc-opportunity-attack", encounter, dice)
+	if err != nil {
+		return nil, nil, err
+	}
+	attack.Damage, attack.Resistance = damage.Taken, damage.Resistance
+	attack.ZeroHP = damage.ZeroHP
+	return attack, damage.Concentration, nil
+}
+
+// offerOpportunity suspends the active NPC before a voluntary step from 5 to
+// 10 feet for the player's Longsword Opportunity Attack decision, and reports
+// whether it did. flee marks a Command Flee, which keeps moving away after the
+// decision. The player needs an equipped Longsword, its Reaction and no
+// Incapacitated condition, and nothing may stop its Opportunity Attacks.
+func offerOpportunity(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, emanation *emanationRun, flee bool) (bool, error) {
+	if encounter.Status != "active" || encounter.Active().Player || encounter.Active().Effects().SpeedZero || encounter.Space == nil || encounter.Space.Validate() != nil || encounter.Space.Cover != "none" || *encounter.Space.DistanceFeet != 5 {
+		return false, nil
+	}
+	var player *combat.EncounterActor
+	for i := range encounter.Actors {
+		if encounter.Actors[i].Player {
+			player = &encounter.Actors[i]
+		}
+	}
+	if player == nil {
+		return false, ErrActionRefresh
+	}
+	var weapon uuid.UUID
+	err := tx.QueryRow(ctx, `SELECT id FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND item_type='weapon' AND equipped AND quantity>0 AND properties->>'srd521_id'='longsword' ORDER BY id LIMIT 1 FOR UPDATE`, dbutil.ToPgtype(campaignID), dbutil.ToPgtype(player.ID)).Scan(&weapon)
+	if err != nil && err != pgx.ErrNoRows {
+		return false, err
+	}
+	// An Incapacitated player has no Reaction to take.
+	if err != nil || !encounter.Reaction.Available || player.IsIncapacitated() || !encounter.CanOpportunityAttack(player.ID) {
+		return false, nil
+	}
+	encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: encounter.Active().ID, WeaponID: weapon, SpaceRevision: encounter.Space.Revision, Flee: flee}
+	emanation.recordSpeed(encounter)
+	return true, nil
 }

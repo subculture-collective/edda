@@ -217,6 +217,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	encounter := prepared.Encounter
 	// freedInstance is the restraint Freedom of Movement's escape just left.
 	var freedInstance *srd521.ConditionInstance
+	// opportunity is the foe's Opportunity Attack the player's retreat
+	// provoked, with the Concentration saves its damage caused; held says the
+	// hit left the player unable to make the step.
+	var opportunity *srd521.AttackReceipt
+	var opportunityEffects []*srd521.EffectReceipt
+	held := false
 	// A Counterspell decision spends nothing new: the casting time was spent
 	// when the attempt started.
 	// With several foes, the player's attack or move acts on the foe it names.
@@ -233,6 +239,20 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			var held srd521.ConditionInstance
 			if held, spendErr = encounter.SpendFreeEscape(pc.ID); spendErr == nil {
 				freedInstance = &held
+			}
+		} else if foe := encounter.Provoker(); request.Intent.Kind == combat.EncounterRetreat && foe != nil {
+			// Only a legal step provokes: it is checked on a copy first. The
+			// foe's attack comes before the step.
+			trial := *encounter
+			trial.Actors = append([]combat.EncounterActor(nil), encounter.Actors...)
+			if spendErr = trial.Spend(pc.ID, combat.EncounterRetreat); spendErr == nil {
+				var err error
+				if opportunity, opportunityEffects, err = opportunityAttack(ctx, tx, campaignID, encounter, dice, foe); err != nil {
+					return nil, err
+				}
+				// A hit that leaves the player unable to move ends the step
+				// where it stands.
+				held = encounter.Spend(pc.ID, combat.EncounterRetreat) != nil
 			}
 		} else {
 			spendErr = encounter.Spend(pc.ID, game.SpendKind(request.Intent))
@@ -262,7 +282,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 	}
 	// The caster's own step moves the Emanation with it.
-	if encounter != nil && (request.Intent.Kind == combat.EncounterMove || request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat) {
+	if encounter != nil && !held && (request.Intent.Kind == combat.EncounterMove || request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat) {
 		if err := emanation.stepped(ctx, encounter, srd521.TriggerEmanationMoved); err != nil {
 			return nil, err
 		}
@@ -445,7 +465,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = fallReceipt, "srd_fall", "Fall"
 		narrative = fallNarrative(pc.Name, fallReceipt)
-	} else if request.Intent.Kind == combat.EncounterEndTurn || request.Intent.Kind == combat.EncounterMove || request.Intent.Kind == combat.EncounterDash || request.Intent.Kind == combat.EncounterDodge || request.Intent.Kind == combat.EncounterHide || request.Intent.Kind == combat.EncounterEscape || request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat || request.Intent.Kind == combat.EncounterStand {
+	} else if request.Intent.Kind == combat.EncounterEndTurn || request.Intent.Kind == combat.EncounterMove || request.Intent.Kind == combat.EncounterDash || request.Intent.Kind == combat.EncounterDodge || request.Intent.Kind == combat.EncounterHide || request.Intent.Kind == combat.EncounterEscape || request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat || request.Intent.Kind == combat.EncounterStand || request.Intent.Kind == combat.EncounterDisengage {
 		if encounter == nil || encounter.Status != "active" {
 			return nil, ErrActionRefresh
 		}
@@ -455,8 +475,41 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat {
 			narrative = fmt.Sprintf("Moved 5 feet; target distance is now %d feet.", *encounter.Space.DistanceFeet)
 		}
+		if opportunity != nil {
+			after := make([]int, len(opportunityEffects))
+			for i := range after {
+				after[i] = 1
+			}
+			name := encounter.FocusFoe().Name
+			lead := fmt.Sprintf("Leaving its reach provokes an Opportunity Attack: %s spends its Reaction.", name)
+			if held {
+				narrative = lead + npcTurnNarrative([]*srd521.AttackReceipt{opportunity}, opportunityEffects, after) + " You can't move, so you stay where you are."
+			} else {
+				narrative = lead + npcTurnNarrative([]*srd521.AttackReceipt{opportunity}, opportunityEffects, after) + " " + narrative
+			}
+		}
+		if request.Intent.Kind == combat.EncounterDisengage {
+			narrative = "Disengage: your movement provokes no Opportunity Attacks for the rest of this turn."
+			if request.Intent.EntryID == combat.CunningActionEntry {
+				narrative = "Cunning Action: Disengage with a Bonus Action. Your movement provokes no Opportunity Attacks for the rest of this turn."
+			}
+		}
 		if request.Intent.Kind == combat.EncounterDash {
 			narrative = fmt.Sprintf("Dash: %d feet added to this turn's movement.", encounter.BaseSpeed())
+			switch request.Intent.EntryID {
+			case combat.CunningActionEntry:
+				narrative = fmt.Sprintf("Cunning Action: Dash with a Bonus Action; %d feet added to this turn's movement.", encounter.BaseSpeed())
+			case srd521.StepOfTheWindEntry:
+				narrative = fmt.Sprintf("Step of the Wind: Dash with a Bonus Action; %d feet added to this turn's movement.", encounter.BaseSpeed())
+			case srd521.StepOfTheWindFocusEntry:
+				// The Bonus Action, Disengage and Dash were spent above.
+				focus := newFocusLedger(ctx, tx, campaignID, pc.ID, sheet)
+				if err := focus.spend(1); err != nil {
+					return nil, err
+				}
+				receipt = map[string]any{"rules_version": "srd-5.2.1", "feature": srd521.StepOfTheWindFocusEntry, "focus": focus.spent(), "source_ids": []string{srd521.StepOfTheWindSource, combat.DisengageSource}}
+				narrative = fmt.Sprintf("Step of the Wind (1 Focus Point, %d left): Disengage and Dash with a Bonus Action; %d feet added to this turn's movement, and your movement provokes no Opportunity Attacks for the rest of this turn.", focus.left, encounter.BaseSpeed())
+			}
 		}
 		if request.Intent.Kind == combat.EncounterDodge {
 			narrative = "Dodge: until the start of your next turn, attack rolls against you from an attacker you can see have Disadvantage."
@@ -467,6 +520,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, err
 			}
 			receipt, label, narrative = hide, "Hide", hide.narrative()
+			if request.Intent.EntryID == combat.CunningActionEntry {
+				narrative = "Cunning Action: Hide with a Bonus Action. " + narrative
+			}
 		}
 		if request.Intent.Kind == combat.EncounterStand {
 			narrative = fmt.Sprintf("Stood up from Prone; %d feet of movement remain.", encounter.Budget.Movement)
@@ -1367,6 +1423,18 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 					}
 				}
 			}
+		}
+		// The Opportunity Attack the player's step provoked comes first.
+		if opportunity != nil {
+			npcReceipts = append([]*srd521.AttackReceipt{opportunity}, npcReceipts...)
+			shifted := make([]int, len(opportunityEffects), len(opportunityEffects)+len(concentrationAfter))
+			for i := range shifted {
+				shifted[i] = 1
+			}
+			for _, n := range concentrationAfter {
+				shifted = append(shifted, n+1)
+			}
+			concentrationReceipts, concentrationAfter = append(opportunityEffects, concentrationReceipts...), shifted
 		}
 		concentrationReceipts = append(concentrationReceipts, emanation.concentration...)
 		payload["npc_receipts"] = npcReceipts

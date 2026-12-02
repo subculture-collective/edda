@@ -31,6 +31,7 @@ Intelligence. The one saved counter is `luck_spent` (Stroke of Luck, level 20).
 | Feature | Level | What Edda plays |
 |---|---|---|
 | Sneak Attack (#1104) | 1 | An encounter hit with an equipped Finesse or Ranged weapon adds half the Rogue level, rounded up, in d6s of the weapon's damage type, doubled on a Critical Hit, once per turn |
+| Cunning Action (#1107) | 2 | Dash, Disengage or Hide with the Bonus Action on your turn: the entry `cunning-action` on `combat-dash`, `combat-disengage` or `combat-hide` |
 | Cunning Strike (#1111, #1112, #1113, #1114) | 5 | `+cunning-trip`, `+cunning-withdraw` or `+cunning-poison` on a weapon attack: forgo one Sneak Attack d6 for the effect |
 | Improved Cunning Strike (#1118) | 11 | A second, different effect on the same attack: `+cunning-trip+cunning-poison`; each effect's cost is paid |
 | Devious Strikes (#1119, #1120, #1121) | 14 | `+cunning-daze` (2d6), `+cunning-knock-out` (6d6) and `+cunning-obscure` (3d6) join the options |
@@ -100,7 +101,7 @@ the modifiers meets the DC. A Short or Long Rest gives the use back.
 - Stroke of Luck applies only to the declared saving throw, not to ability
   checks or attack rolls.
 - Object checks (#1138), Utilize (#1139), magic items and attunement
-  (#1140–#1148), Weapon Mastery, Cunning Action, Expertise, the Thief and every
+  (#1140–#1148), Weapon Mastery, Expertise, the Thief and every
   other Rogue feature.
 - A dazed Bandit out of reach moves rather than shoots (see [turn
   effects](turn-effects.md#cunning-strike-on-an-npc-turn)).
@@ -108,7 +109,7 @@ the modifiers meets the DC. A Short or Long Rest gives the use back.
 ## Controls
 
 - **Web.** The action menu lists each equipped weapon, with the Cunning Strike
-  effects (and pairs, from level 11) its features allow, Steady Aim, the Uncanny
+  effects (and pairs, from level 11) its features allow, Cunning Action's Dash, Disengage and Hide, Steady Aim, the Uncanny
   Dodge reaction and the Stroke of Luck saving throw entry.
 - **TUI.** The Character tab lists each feature and where it is played.
 

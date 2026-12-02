@@ -117,7 +117,8 @@ func TestIntegrationMultiCreatureEncounterAndCleave(t *testing.T) {
 	}
 
 	// A move names the foe it leaves; the other foe's distance keeps its ruling.
-	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterRetreat}), second))
+	// Only the foe left behind makes an Opportunity Attack, and misses (d20 1).
+	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterRetreat}), second), 1)
 	e = f.encounter()
 	if e.DistanceTo(second) != 10 || e.DistanceTo(f.target) != 5 || e.Focus != second {
 		t.Fatalf("retreat: second %d first %d", e.DistanceTo(second), e.DistanceTo(f.target))

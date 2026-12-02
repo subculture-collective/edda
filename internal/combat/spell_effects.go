@@ -292,7 +292,7 @@ func (e *Encounter) clearTurnStart() {
 			e.Actors[i].MasterySlowedBy = uuid.Nil
 		}
 	}
-	e.Active().NoOpportunity = false
+	e.Active().NoOpportunity, e.Active().ReactionSpent = false, false
 	for i := range e.Actors {
 		if e.Actors[i].StunAdvantageBy == active {
 			e.Actors[i].StunAdvantageBy = uuid.Nil

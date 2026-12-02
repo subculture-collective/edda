@@ -19,15 +19,15 @@ func rogueBuild(t *testing.T, level int) *featureBuild {
 func TestRogueFixtureFeaturesFollowTheClassTable(t *testing.T) {
 	want := map[int][]string{
 		1:  {FeatureSneakAttack},
-		2:  {FeatureSneakAttack},
-		3:  {FeatureSneakAttack, FeatureSteadyAim},
-		5:  {FeatureSneakAttack, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge},
-		7:  {FeatureSneakAttack, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureReliableTalent},
-		11: {FeatureSneakAttack, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureImprovedCunningStrike, FeatureReliableTalent},
-		14: {FeatureSneakAttack, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureImprovedCunningStrike, FeatureDeviousStrikes, FeatureReliableTalent},
-		15: {FeatureSneakAttack, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureImprovedCunningStrike, FeatureDeviousStrikes, FeatureReliableTalent, FeatureSlipperyMind},
-		18: {FeatureSneakAttack, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureImprovedCunningStrike, FeatureDeviousStrikes, FeatureReliableTalent, FeatureSlipperyMind, FeatureElusive},
-		20: {FeatureSneakAttack, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureImprovedCunningStrike, FeatureDeviousStrikes, FeatureReliableTalent, FeatureSlipperyMind, FeatureElusive, FeatureStrokeOfLuck},
+		2:  {FeatureSneakAttack, FeatureCunningAction},
+		3:  {FeatureSneakAttack, FeatureCunningAction, FeatureSteadyAim},
+		5:  {FeatureSneakAttack, FeatureCunningAction, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge},
+		7:  {FeatureSneakAttack, FeatureCunningAction, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureReliableTalent},
+		11: {FeatureSneakAttack, FeatureCunningAction, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureImprovedCunningStrike, FeatureReliableTalent},
+		14: {FeatureSneakAttack, FeatureCunningAction, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureImprovedCunningStrike, FeatureDeviousStrikes, FeatureReliableTalent},
+		15: {FeatureSneakAttack, FeatureCunningAction, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureImprovedCunningStrike, FeatureDeviousStrikes, FeatureReliableTalent, FeatureSlipperyMind},
+		18: {FeatureSneakAttack, FeatureCunningAction, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureImprovedCunningStrike, FeatureDeviousStrikes, FeatureReliableTalent, FeatureSlipperyMind, FeatureElusive},
+		20: {FeatureSneakAttack, FeatureCunningAction, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureImprovedCunningStrike, FeatureDeviousStrikes, FeatureReliableTalent, FeatureSlipperyMind, FeatureElusive, FeatureStrokeOfLuck},
 	}
 	for level, features := range want {
 		sheet := rogueBuild(t, level).sheet()
