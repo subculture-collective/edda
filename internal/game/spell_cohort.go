@@ -664,7 +664,8 @@ var cohortEncounterSpells = []string{srd521.SacredFlameSpell, srd521.MassHealing
 	srd521.MindSpikeSpell, srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.ProtectionFromPoisonSpell, srd521.ProtectionFromEvilAndGoodSpell, srd521.DispelEvilAndGoodSpell,
 	srd521.ThunderwaveSpell, srd521.SunbeamSpell, srd521.VampiricTouchSpell, srd521.FleshToStoneSpell,
 	srd521.BaneSpell, srd521.RayOfEnfeeblementSpell, srd521.HideousLaughterSpell, srd521.DarknessSpell,
-	srd521.HealingWordSpell, srd521.PowerWordHealSpell, srd521.PowerWordKillSpell, srd521.ViciousMockerySpell}
+	srd521.HealingWordSpell, srd521.PowerWordHealSpell, srd521.PowerWordKillSpell, srd521.ViciousMockerySpell,
+	srd521.InflictWoundsSpell, srd521.MoonbeamSpell}
 
 // smiteTargets is the creature the player's open smite window names: the one
 // it just hit. It needs an active encounter and an open window. Divine Smite
@@ -1010,6 +1011,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			creatures, err = readCohortCreatures(ctx, database, campaign, pc, needs, lock)
 		}
 		plan.Targets = append(append([]CohortTarget{self}, living(found)...), creatures...)
+	case spell.ID == srd521.HealSpell:
+		var found []CohortTarget
+		found, err = characters(cohortNeeds{rangeFeet: rangeFeet})
+		plan.Targets = append([]CohortTarget{self}, living(found)...)
 	case spell.ID == srd521.DeathWardSpell:
 		var found []CohortTarget
 		found, err = characters(cohortNeeds{rangeFeet: rangeFeet})
@@ -1386,6 +1391,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.IncenseID, Amount: 1})
 	case srd521.ContinualFlameSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RubyDustID, Amount: 1})
+	case srd521.TrueSeeingSpell:
+		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.MushroomPowderID, Amount: 1})
 	}
 	switch {
 	case spell.NeedsComponents(choice) && srd521.CohortBuildComponentsFor(&envelope.Build, spell, choice) != "":

@@ -457,6 +457,7 @@ var endsOneInstance = map[string]bool{prefix + "spells/lesser-restoration": true
 var endingEffects = map[string][]string{
 	prefix + "spells/power-word-heal":     {ConditionCharmed, ConditionFrightened, ConditionParalyzed, ConditionPoisoned, ConditionStunned},
 	prefix + "spells/greater-restoration": {ConditionCharmed, ConditionPetrified},
+	HealSource:                            {ConditionBlinded, ConditionDeafened, ConditionPoisoned},
 	prefix + "spells/lesser-restoration":  {ConditionBlinded, ConditionDeafened, ConditionParalyzed, ConditionPoisoned},
 	// Self-Restoration ends one of these on the Monk, never on another creature.
 	selfRestorationSource: {ConditionCharmed, ConditionFrightened, ConditionPoisoned},

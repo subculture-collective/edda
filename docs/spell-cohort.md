@@ -593,6 +593,24 @@ casts with a Pact Magic slot. Source: SRD 5.2.1 PDF pp. 140 and 149, adapted.
 | Darkness (#1282) | An Action, Concentration up to 10 minutes: magical Darkness in a ruled 15-foot-radius Sphere at a point within 60 feet, held as a zone. See [light and sight](#light-and-sight). Making it from an object is not offered. |
 | Mind Spike (#1624) | An Action, Somatic only (no Verbal component), one creature you can see within 120 feet, concentration up to 1 hour. A Wisdom saving throw (its ruled `wisdom_save_modifier`): 3d8 Psychic, half on a success, +1d8 for each slot level above 2. The receipt tells a failed save that you always know its location while you concentrate and the two of you share a plane. **Not played (#1625):** no creature hides from you or turns Invisible against you in Edda, so that knowledge is stated, not enforced. |
 
+## First spell-coverage wave
+
+Part of #2151, #2153 and #2163. Source: SRD 5.2.1 PDF pp. 111, 117, 139, 143,
+150, 160, 164 and 168-171, adapted under CC-BY-4.0; see
+[the conformance notes](srd-5.2.1-conformance.md). These spells are on several
+class lists and had no cohort record, so they could be listed but not prepared.
+An entitled caster whose printed list names one casts it through the cohort
+path. Nothing here grants production casting.
+
+| Spell | What it does |
+|---|---|
+| Inflict Wounds (1, Cleric) | An Action: a creature in touch (within 5 feet) makes a Constitution save, taking 2d10 Necrotic damage, or half on a success; +1d10 for each slot level above 1. It is an area-table entry like Blight, so it can be cast in an encounter at the foe the encounter declares within 5 feet. |
+| Moonbeam (2, Druid) | An Action, Concentration up to 1 minute: a ruled 5-foot-radius Cylinder within 120 feet, Dim Light (Lightly Obscured). A creature in it makes a Constitution save, taking 2d10 Radiant damage, or half on a success; +1d10 for each slot level above 2. It saves again when it enters first on a turn and when it ends its turn there, once per turn, like Insect Plague. **Not played:** moving the beam with a Magic action, and a shape-shifted creature reverting. |
+| Heal (6, Cleric and Druid) | An Action: one creature regains 70 Hit Points, 10 more for each slot level above 6, and its Blinded, Deafened and Poisoned conditions end from every source through the [condition-ending adapter](source-bound-conditions.md). It rolls nothing. Targets are the caster and its owner's other characters, the creatures that have saved conditions; a creature that is not a character is not offered. Outside encounters only. |
+| Comprehend Languages (1), Speak with Animals (1), See Invisibility (2), Tongues (3), Telepathic Bond (5), True Seeing (6), Jump (1) | A stored timed effect on each recipient that the sheet lists as a capability, like Water Breathing: 1 hour, except Speak with Animals (10 minutes) and Jump (1 minute). Comprehend Languages, Speak with Animals and Telepathic Bond can be cast as a Ritual. Self spells take the caster alone; Tongues, True Seeing and Jump take the caster and its owner's other characters in touch, and Telepathic Bond up to eight in sight within 30 feet. Jump touches one more creature for each slot level above 1 and is a Bonus Action. True Seeing consumes mushroom powder worth 25+ GP (`srd521_id: mushroom-powder`, `value_gp`). Outside encounters only. **Not played:** languages, written text, telepathy, sight and jumping. See Invisibility and True Seeing change no attack roll and Truesight is not applied to Invisible creatures, so #1395 and #1428 stay open; Jump's distance and once-per-turn limit are not enforced, so #1064 stays open. |
+
+Tests: `spell_coverage_test.go` and `spell_coverage_integration_test.go`.
+
 ## Clients and tests
 
 The web action panel offers a spell option, slot level and targets. The TUI
@@ -604,5 +622,5 @@ Tests: `spell_cohort_test.go`, `life_spells_test.go`, `area_spells_test.go`,
 `combat/spell_zones_test.go`, `circle_wave2_integration_test.go`, `spell_cohort_integration_test.go`,
 `spell_life_integration_test.go`, `circle_spells_integration_test.go`,
 `arcane_spells_test.go`, `combat/afflictions_test.go`,
-`arcane_spells_wave1_integration_test.go`, `buff_state_test.go`, `buff_state_integration_test.go`, `arcane_spells_wave3_test.go`, `arcane_spells_wave3_integration_test.go`, `paladin_spells_wave3_test.go`, `paladin_wave3_integration_test.go`, `ranger_spells_test.go`, `ranger_spells_wave2_test.go`, `ranger_cohort_test.go`, `ranger_spells_integration_test.go`, `ranger_spells_wave2_integration_test.go`, `warlock_spells_test.go`, `warlock_spells_integration_test.go`,
+`arcane_spells_wave1_integration_test.go`, `buff_state_test.go`, `buff_state_integration_test.go`, `arcane_spells_wave3_test.go`, `arcane_spells_wave3_integration_test.go`, `paladin_spells_wave3_test.go`, `paladin_wave3_integration_test.go`, `ranger_spells_test.go`, `ranger_spells_wave2_test.go`, `ranger_cohort_test.go`, `ranger_spells_integration_test.go`, `ranger_spells_wave2_integration_test.go`, `warlock_spells_test.go`, `warlock_spells_integration_test.go`, `spell_coverage_test.go`, `spell_coverage_integration_test.go`,
 `tui/spell_test.go` and `frontend/tests/browser/spell-cohort.spec.ts`.

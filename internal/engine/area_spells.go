@@ -814,6 +814,8 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Wind Wall", Outcome: fmt.Sprintf("a wall of strong wind rises from the ground along the ruled continuous path, %d feet long, 15 feet high and 1 foot thick, for up to 1 minute; its damage was rolled once, as it appeared; ruled in it: %s", *ruled.Ruling.Size, ruled.Names())})
 	case srd521.InsectPlagueSpell:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Insect Plague", Outcome: "locusts fill the ruled Sphere, Lightly Obscured and Difficult Terrain, for up to 10 minutes"})
+	case srd521.MoonbeamSpell:
+		r.Results = append(r.Results, srd521.CohortResult{Target: "Moonbeam", Outcome: "a silvery beam of pale light fills the ruled 5-foot-radius Cylinder with Dim Light, Lightly Obscured, for up to 1 minute; a creature that enters first on a turn or ends its turn there saves again once per turn; moving the beam is not played"})
 	case srd521.BlackTentaclesSpell:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Black Tentacles", Outcome: fmt.Sprintf("squirming tentacles fill the ruled %d-foot square, Difficult Terrain, for up to 1 minute; a creature that enters or ends its turn there saves once per turn; ruled in it: %s", *ruled.Ruling.Size, ruled.Names())})
 	case srd521.IceStormSpell:
@@ -826,7 +828,7 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	switch {
 	case srd521.ZoneSpell(spell.ID):
 		zone := &combat.SpellZone{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, Slot: r.SlotLevel, Members: members, Saved: map[string]string{}, Anchor: ruled.Ruling.Anchor, Round: encounter.Round, Turn: encounter.Turn, DC: dc}
-		if spell.ID == srd521.InsectPlagueSpell || spell.ID == srd521.BlackTentaclesSpell {
+		if spell.ID == srd521.InsectPlagueSpell || spell.ID == srd521.BlackTentaclesSpell || spell.ID == srd521.MoonbeamSpell {
 			// The appearance save counts as these creatures' save for the turn.
 			for _, id := range castSaved {
 				zone.Saved[id.String()] = turnKey(encounter)
