@@ -302,7 +302,7 @@ func resolveWeaponAttack(sheet *CharacterSheet, w Weapon, armorClass int, facts 
 		bonus := MagicWeaponTerm(facts.MagicWeapon)
 		modifier, damage = derived(append(modifier.Derivation, bonus)...), damage+bonus.Value
 	}
-	r, err := resolveAttackRollN(sheet.RulesVersion, WeaponLabel(w), modifier, damage, w.Damage.Dice, w.Damage.Sides, w.Damage.Type, armorClass, facts, dice)
+	r, err := resolveAttackRollN(sheet.RulesVersion, WeaponLabel(w), withExhaustion(sheet, modifier), damage, w.Damage.Dice, w.Damage.Sides, w.Damage.Type, armorClass, facts, dice)
 	if err != nil {
 		return nil, err
 	}

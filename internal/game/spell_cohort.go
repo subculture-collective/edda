@@ -845,7 +845,7 @@ var cohortRules = map[string]string{
 	srd521.SorcerousBurstSpell:    "A ranged spell attack against a creature or object within 120 feet: 1d8 damage of a type you choose (Acid, Cold, Fire, Lightning, Poison, Psychic or Thunder), with more dice at total levels 5, 11 and 17. Each d8 that shows an 8 lets you roll one more d8 and add it, up to your spellcasting modifier in extra dice for the cast.",
 	srd521.SunburstSpell:          "Each creature in a 60-foot-radius Sphere at a ruled point within 150 feet makes a Constitution saving throw, taking 12d6 Radiant damage and becoming Blinded for 1 minute on a failure, or half damage on a success. A Blinded creature saves again at the end of each of its turns. Encounter only for the Blinded condition.",
 	srd521.VitriolicSphereSpell:   "Each creature in a 20-foot-radius Sphere at a ruled point within 150 feet makes a Dexterity saving throw, taking 10d4 Acid damage now and 5d4 Acid damage at the end of its next turn on a failure, or half of the first damage and nothing later on a success; +2d4 to the first damage for each slot level above 4. The later damage waits only for a creature in the encounter.",
-	srd521.GreaterRestoration:     "A creature you touch loses one chosen effect. Offered here: the Charmed condition from every source, or one reduction to its Hit Point maximum, which heals nothing. Fixture restriction: yourself and your own characters. Consumes diamond dust worth 100+ GP.",
+	srd521.GreaterRestoration:     "A creature you touch loses one chosen effect. Offered here: the Charmed or Petrified condition from every source, one Exhaustion level, or one reduction to its Hit Point maximum, which heals nothing. Fixture restriction: yourself and your own characters. Consumes diamond dust worth 100+ GP.",
 }
 
 // living drops dead characters, and any whose 0-HP state is unreadable.
@@ -860,8 +860,14 @@ func living(characters []CohortTarget) []CohortTarget {
 // the Charmed condition, or each reduction to its Hit Point maximum
 // separately, so exactly one is chosen.
 func restorable(t CohortTarget, choice string) []CohortTarget {
-	if choice == srd521.ConditionCharmed {
-		if conditions, err := srd521.DecodeConditions(t.Raw); err == nil && conditions.Has(srd521.ConditionCharmed) {
+	if choice == srd521.ConditionCharmed || choice == srd521.ConditionPetrified {
+		if conditions, err := srd521.DecodeConditions(t.Raw); err == nil && conditions.Has(choice) {
+			return []CohortTarget{t}
+		}
+		return nil
+	}
+	if choice == srd521.GreaterRestorationExhaustion {
+		if e, err := srd521.DecodeExhaustion(t.Raw); err == nil && e.Level() > 0 {
 			return []CohortTarget{t}
 		}
 		return nil

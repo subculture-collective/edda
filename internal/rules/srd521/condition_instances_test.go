@@ -34,7 +34,7 @@ func TestConditionInstanceValidation(t *testing.T) {
 	ok := inst("a", ConditionGrappled, foe)
 	for name, bad := range map[string]ConditionInstance{
 		"no id":             {Condition: ConditionBlinded, Source: testSpell},
-		"unknown condition": {ID: "a", Condition: "petrified", Source: testSpell},
+		"unknown condition": {ID: "a", Condition: "exhausted", Source: testSpell},
 		"client source":     {ID: "a", Condition: ConditionBlinded, Source: "client:declared"},
 		"source-free flag":  {ID: "a", Condition: ConditionBlinded},
 		"charm no creator":  {ID: "a", Condition: ConditionCharmed, Source: testSpell},

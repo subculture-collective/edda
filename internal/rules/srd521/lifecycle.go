@@ -73,9 +73,11 @@ type EffectReceipt struct {
 	Resumed           int `json:"resumed,omitempty"`
 	StoppedAfterHours int `json:"stopped_after_hours,omitempty"`
 	// TempHPRemoved is the Temporary Hit Points a completed Long Rest ended.
-	TempHPRemoved int           `json:"temporary_hp_removed,omitempty"`
-	Check         *CheckReceipt `json:"check,omitempty"`
-	SourceIDs     []string      `json:"source_ids"`
+	TempHPRemoved int `json:"temporary_hp_removed,omitempty"`
+	// Exhaustion is the Exhaustion level a completed rest removed.
+	Exhaustion *ExhaustionReceipt `json:"exhaustion,omitempty"`
+	Check      *CheckReceipt      `json:"check,omitempty"`
+	SourceIDs  []string           `json:"source_ids"`
 }
 
 func IsLifecycle(kind string) bool {

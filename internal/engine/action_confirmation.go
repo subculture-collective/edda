@@ -326,7 +326,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			speed = max(speed, srd521.FlySpeedFeet)
 		}
 		// A derived Speed, such as Fast Movement's, becomes the turn's movement.
-		encounter, err = combat.NewEncounterWith(combat.EncounterActor{ID: pc.ID, Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Speed: speed, AttacksPerAction: sheet.AttacksPerAction(), Elusive: srd521.HasFeature(sheet, srd521.FeatureElusive), Courage: srd521.HasFeature(sheet, srd521.FeatureAuraOfCourage) && srd521.PaladinLevel(sheet) >= srd521.AuraOfCourageLevel, Conditions: conditions}, foes, sheet.Defenses["initiative"].Value, dice, advantage...)
+		encounter, err = combat.NewEncounterWith(combat.EncounterActor{ID: pc.ID, Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Speed: speed, Exhaustion: sheet.Exhaustion, AttacksPerAction: sheet.AttacksPerAction(), Elusive: srd521.HasFeature(sheet, srd521.FeatureElusive), Courage: srd521.HasFeature(sheet, srd521.FeatureAuraOfCourage) && srd521.PaladinLevel(sheet) >= srd521.AuraOfCourageLevel, Conditions: conditions}, foes, sheet.Defenses["initiative"].Value, dice, advantage...)
 		if err != nil {
 			return nil, err
 		}
@@ -1077,6 +1077,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if effect.TempHPRemoved, err = clearTempHPOnLongRest(ctx, tx, campaignID, pc.ID, effect); err != nil {
 			return nil, err
 		}
+		// A completed Long Rest, or Tireless on a Short Rest, removes one
+		// Exhaustion level.
+		if effect.Exhaustion, err = recoverExhaustionOnRest(ctx, tx, campaignID, pc.ID, sheet, effect); err != nil {
+			return nil, err
+		}
 		if effect.TimeAfter != effect.TimeBefore {
 			if err := saveSpellClock(ctx, tx, campaignID, effect.TimeAfter); err != nil {
 				return nil, err
@@ -1102,6 +1107,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			}
 			if effect.TempHPRemoved > 0 {
 				narrative += fmt.Sprintf(" %d Temporary Hit Points ended.", effect.TempHPRemoved)
+			}
+			if x := effect.Exhaustion; x != nil {
+				narrative += fmt.Sprintf(" Exhaustion level %d to %d.", x.Before, x.After)
 			}
 		} else {
 			narrative += fmt.Sprintf(" Time advanced %d seconds; HP %d to %d; slots %d to %d; Hit Dice %d to %d.", effect.TimeAfter-effect.TimeBefore, effect.HPBefore, effect.HPAfter, effect.SlotsBefore, effect.SlotsAfter, effect.HitDiceBefore, effect.HitDiceAfter)

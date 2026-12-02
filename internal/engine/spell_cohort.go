@@ -320,8 +320,21 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if _, err := ApplyConditionChange(ctx, tx, campaignID, first.ID, nil, srd521.ConditionChange{Condition: srd521.ConditionUnconscious}, dice); err != nil {
 			return nil, err
 		}
+		// A creature that died with Exhaustion returns with one level fewer. A
+		// ledger with only levels its sources keep can't be revived here.
+		outcome := consumed
+		exhaustion, removed, err := ReduceExhaustion(ctx, tx, campaignID, first.ID, nil, srd521.RevivifyExhaustionSource)
+		if err != nil {
+			return nil, err
+		}
+		if exhaustion.Before > 0 && !removed {
+			return nil, ErrActionRefresh
+		}
+		if removed {
+			outcome += fmt.Sprintf(". It returns with Exhaustion level %d, one fewer than it died with", exhaustion.After)
+		}
 		before, after := 0, 1
-		r.Results = append(r.Results, srd521.CohortResult{TargetID: first.ID.String(), Target: first.Name, Outcome: consumed, HPBefore: &before, HPAfter: &after})
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: first.ID.String(), Target: first.Name, Outcome: outcome, HPBefore: &before, HPAfter: &after})
 	case spell.ID == srd521.AuraOfLifeSpell:
 		result(first, "emits a 30-foot Aura of Life while you concentrate, for up to 10 minutes")
 	case spell.ID == srd521.DeathWardSpell:
@@ -348,6 +361,24 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 				return nil, ErrActionRefresh
 			}
 			outcome = "is no longer Charmed; other conditions remain"
+		case srd521.ConditionPetrified:
+			ended, err := EndConditionsByEffect(ctx, tx, campaignID, first.ID, nil, srd521.ConditionEndEvent{Source: "srd-5.2.1:content/spells/greater-restoration", Conditions: []string{srd521.ConditionPetrified}})
+			if err != nil {
+				return nil, err
+			}
+			if len(ended.Ended) == 0 {
+				return nil, ErrActionRefresh
+			}
+			outcome = "is no longer Petrified; its Hit Points stay as they are and other conditions remain"
+		case srd521.GreaterRestorationExhaustion:
+			exhaustion, removed, err := ReduceExhaustion(ctx, tx, campaignID, first.ID, nil, srd521.GreaterRestorationExhaustionSource)
+			if err != nil {
+				return nil, err
+			}
+			if !removed {
+				return nil, ErrActionRefresh
+			}
+			outcome = fmt.Sprintf("loses one Exhaustion level: %d to %d", exhaustion.Before, exhaustion.After)
 		case srd521.RestoreHPMaximum:
 			before, after, err := restoreHPMaximum(ctx, tx, campaignID, first.Holder, first.ID.String())
 			if err != nil {

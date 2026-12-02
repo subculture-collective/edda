@@ -30,10 +30,10 @@ type Conditions struct {
 }
 
 // IsIncapacitated reports the Incapacitated condition from any supported
-// source: the flag, Unconscious, or an Incapacitated, Paralyzed or Stunned
-// instance.
+// source: the flag, Unconscious, or an Incapacitated, Paralyzed, Petrified or
+// Stunned instance.
 func (c Conditions) IsIncapacitated() bool {
-	return c.Incapacitated || c.IsUnconscious() || c.Has(ConditionIncapacitated) || c.Has(ConditionParalyzed) || c.Has(ConditionStunned)
+	return c.Incapacitated || c.IsUnconscious() || c.Has(ConditionIncapacitated) || c.Has(ConditionParalyzed) || c.Has(ConditionPetrified) || c.Has(ConditionStunned)
 }
 
 // IsUnconscious reports the Unconscious condition from the flag or from a
@@ -104,19 +104,20 @@ func (c Conditions) Effects() ConditionEffects {
 		e.SourceIDs = append(e.SourceIDs, prefix+"rules-glossary/incapacitated")
 	}
 	paralyzed, stunned, restrained, unconscious := c.Has(ConditionParalyzed), c.Has(ConditionStunned), c.Has(ConditionRestrained), c.IsUnconscious()
-	if unconscious || paralyzed || restrained || c.Has(ConditionGrappled) {
+	petrified := c.Has(ConditionPetrified)
+	if unconscious || paralyzed || restrained || petrified || c.Has(ConditionGrappled) {
 		e.SpeedZero = true
 	}
-	if unconscious || paralyzed || stunned || restrained {
+	if unconscious || paralyzed || stunned || restrained || petrified {
 		e.AttackedAdvantage = true
 	}
-	if unconscious || paralyzed || stunned {
+	if unconscious || paralyzed || stunned || petrified {
 		e.AutoFailSaves = []string{"strength", "dexterity"}
 	}
 	if unconscious || paralyzed {
 		e.CriticalWithinFeet = 5
 	}
-	for _, name := range []string{ConditionParalyzed, ConditionStunned, ConditionGrappled, ConditionRestrained} {
+	for _, name := range []string{ConditionParalyzed, ConditionPetrified, ConditionStunned, ConditionGrappled, ConditionRestrained} {
 		if c.Has(name) {
 			e.SourceIDs = append(e.SourceIDs, prefix+"rules-glossary/"+name)
 		}
@@ -148,6 +149,8 @@ func (c Conditions) AutoFailCondition(ability string) string {
 		return "Unconscious"
 	case c.Has(ConditionParalyzed):
 		return "Paralyzed"
+	case c.Has(ConditionPetrified):
+		return "Petrified"
 	}
 	return "Stunned"
 }

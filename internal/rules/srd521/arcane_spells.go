@@ -110,8 +110,9 @@ var afflictions = map[string]Affliction{
 	PowerWordStunSpell: {Source: PowerWordStunSource, Ability: "constitution", Seconds: 3600, Repeat: true, NoSave: true},
 	// Flesh to Stone: Restrained for up to a minute of concentration; a creature
 	// that saves has its Speed taken until the start of the caster's next turn.
-	// The repeated saves and the Petrified end are not played.
-	FleshToStoneSpell: {Source: FleshToStoneSource, Ability: "constitution", Seconds: 60, Concentration: true, SlowOnSave: true, ConstructSucceeds: true},
+	// The Restrained creature saves at the end of each of its turns; see
+	// FleshToStoneTally.
+	FleshToStoneSpell: {Source: FleshToStoneSource, Ability: "constitution", Seconds: 60, Repeat: true, Concentration: true, SlowOnSave: true, ConstructSucceeds: true},
 }
 
 // AfflictionByID returns an affliction spell's contract.
@@ -176,11 +177,45 @@ func AfflictionLine(spell, choice string) string {
 	case PowerWordStunSpell:
 		return "is Stunned and saves again at the end of each of its turns"
 	case FleshToStoneSpell:
-		return "is Restrained while you concentrate, for up to 1 minute"
+		return "is Restrained while you concentrate, for up to 1 minute, and saves again at the end of each of its turns: three failures turn it to stone, three successes end the spell"
 	case CharmPersonSpell, CharmMonsterSpell:
 		return "is Charmed by you and regards you as a friendly acquaintance for up to 1 hour; it can't attack you, and your or your allies' damage ends it"
 	}
 	return ""
+}
+
+// Flesh to Stone's repeated saves (SRD 5.2.1 PDF p. 133). The successes and
+// failures need not be consecutive.
+const (
+	FleshToStoneSaves = 3
+	// StoneEnds is three successes: the spell ends on the creature.
+	StoneEnds = "ends"
+	// StonePetrifies is three failures: the creature is Petrified for the
+	// spell's duration.
+	StonePetrifies = "petrified"
+)
+
+// FleshToStoneTally counts one repeated save and returns the new counts and
+// StoneEnds, StonePetrifies or "" when the spell goes on.
+func FleshToStoneTally(successes, failures int, success bool) (int, int, string) {
+	if success {
+		successes++
+	} else {
+		failures++
+	}
+	switch {
+	case successes >= FleshToStoneSaves:
+		return successes, failures, StoneEnds
+	case failures >= FleshToStoneSaves:
+		return successes, failures, StonePetrifies
+	}
+	return successes, failures, ""
+}
+
+// FleshToStonePetrified is the Petrified instance three failed saves give, tied
+// to the cast.
+func FleshToStonePetrified(castID string) ConditionInstance {
+	return ConditionInstance{ID: FleshToStoneSpell + ":petrified:" + castID, Condition: ConditionPetrified, Source: FleshToStoneSource}
 }
 
 // ChillTouchBlocksHealing is the rider text of a Chill Touch hit.

@@ -233,11 +233,50 @@ func (r *emanationRun) afflictionRepeat(ctx context.Context, encounter *combat.E
 		label = s.Label
 	}
 	receipt := &srd521.AreaSaveReceipt{RulesVersion: "srd-5.2.1", CastID: a.CastID, Spell: a.Spell, CreatureID: a.TargetID.String(), Creature: name, Trigger: "repeat", Success: ok, SourceIDs: []string{srd521.SourceID(a.Spell)}}
+	if a.Spell == srd521.FleshToStoneSpell {
+		return r.stoneRepeat(ctx, encounter, a, receipt, ok)
+	}
 	if ok {
 		encounter.EndAffliction(a.TargetID, a.CastID)
 		receipt.Reason = fmt.Sprintf("%s succeeds on the repeated %s save: %s ends on it.", name, abilityLabel(a.Ability), label)
 	} else {
 		receipt.Reason = fmt.Sprintf("%s fails the repeated %s save and the spell stays on it.", name, abilityLabel(a.Ability))
+	}
+	r.areaSaves = append(r.areaSaves, receipt)
+	return nil
+}
+
+// stoneRepeat counts one Flesh to Stone repeated save. Three successes end the
+// spell on the creature; three failures turn it to stone: it gets the Petrified
+// condition, through the shared adapter, for the rest of the spell.
+func (r *emanationRun) stoneRepeat(ctx context.Context, encounter *combat.Encounter, a combat.Affliction, receipt *srd521.AreaSaveReceipt, ok bool) error {
+	record, outcome := encounter.TallyStone(a.TargetID, a.CastID, ok)
+	if record == nil {
+		return nil
+	}
+	word := "fails"
+	if ok {
+		word = "succeeds on"
+	}
+	receipt.Reason = fmt.Sprintf("%s %s the repeated Constitution save (%d successes, %d failures).", receipt.Creature, word, record.Successes, record.Failures)
+	switch outcome {
+	case srd521.StoneEnds:
+		encounter.EndAffliction(a.TargetID, a.CastID)
+		receipt.Reason += " Flesh to Stone ends on it."
+	case srd521.StonePetrifies:
+		instance := srd521.FleshToStonePetrified(a.CastID)
+		applied, err := ApplyConditionInstance(ctx, r.tx, r.campaignID, a.TargetID, encounter, instance, r.dice)
+		if err != nil {
+			return err
+		}
+		if applied.Applied {
+			encounter.Petrify(a.TargetID, a.CastID, instance.ID)
+			receipt.Reason += " It turns to stone and is Petrified while the spell lasts; if you concentrate for the whole minute, it stays Petrified until an effect such as Greater Restoration ends it."
+			receipt.SourceIDs = append(receipt.SourceIDs, applied.SourceIDs...)
+		} else {
+			encounter.EndAffliction(a.TargetID, a.CastID)
+			receipt.Reason += " It is immune to the Petrified condition, and the spell ends on it."
+		}
 	}
 	r.areaSaves = append(r.areaSaves, receipt)
 	return nil

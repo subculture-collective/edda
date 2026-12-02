@@ -92,6 +92,9 @@ type EncounterActor struct {
 	// the player's roll.
 	InitiativeRoll *srd521.InitiativeRoll `json:"initiative_roll,omitempty"`
 	Speed          int                    `json:"speed,omitempty"`
+	// Exhaustion is a character's Exhaustion level, copied from its ledger; each
+	// level takes 5 feet from every Speed.
+	Exhaustion int `json:"exhaustion,omitempty"`
 	// AttacksPerAction is how many attacks the actor's Attack action makes on
 	// its turn, from its sheet at the encounter start. Zero means one.
 	AttacksPerAction int `json:"attacks_per_action,omitempty"`
@@ -1130,5 +1133,6 @@ func actorSpeed(actor EncounterActor) int {
 	if actor.MasterySlowedBy != uuid.Nil {
 		speed -= srd521.SlowFeet
 	}
+	speed -= srd521.ExhaustionSpeedFeet(actor.Exhaustion)
 	return max(0, speed-actor.SlowedFeet)
 }
