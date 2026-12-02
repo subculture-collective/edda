@@ -129,6 +129,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if designated, ok = prepared.Designations(request.TargetIDs); !ok || request.TargetID != uuid.Nil {
 			return nil, ErrActionRefresh
 		}
+	} else if request.Intent.Kind == combat.EncounterChannelDivinity {
+		// Channel Divinity's creatures are checked against the preparation when
+		// the effect resolves.
 	} else if len(request.TargetIDs) != 0 {
 		return nil, ErrActionRefresh
 	} else if isAcidArrow(request.Intent) {
@@ -624,6 +627,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if n := len(laid.RestoringEnded); n > 0 {
 			narrative += fmt.Sprintf(" Restoring Touch ends %d condition instance(s) for %d points each, which heal nothing.", n, srd521.RestoringTouchCost)
 		}
+	} else if request.Intent.Kind == combat.EncounterChannelDivinity {
+		channel, narration, err := resolveChannelDivinity(ctx, tx, campaignID, pc, sheet, prepared, encounter, request, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label, narrative = channel, "srd_encounter", "Channel Divinity", narration
 	} else if request.Intent.Kind == combat.EncounterSuperior {
 		superior, err := resolveSuperior(ctx, tx, campaignID, pc, sheet, encounter)
 		if err != nil {

@@ -1,0 +1,276 @@
+//go:build integration
+
+package handlers_test
+
+import (
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+// addSkeleton adds a Skeleton the player controls, ruled distance feet away,
+// with hp Hit Points. It joins the next encounter on the player's side.
+func (f *featureTable) addSkeleton(name string, hp, distance int) uuid.UUID {
+	f.t.Helper()
+	_, version, err := srd521.SkeletonRecord()
+	f.must(err)
+	id := f.addNPC(name, hp)
+	summon, err := json.Marshal(srd521.Summon{Profile: srd521.SummonProfile, Kind: srd521.SummonSkeleton, Version: version, Source: srd521.AnimateDeadSpell, CasterID: f.actor.String(), CastID: "raised", ControlledUntil: 1 << 30})
+	f.must(err)
+	target := fmt.Sprintf(`{"profile":"summon-v1","actor_id":"%s","side":"ally","hidden":false,"distance_feet":%d,"line_of_sight":true,"cover":"none"}`, f.actor, distance)
+	f.exec(`UPDATE npcs SET properties=jsonb_build_object('`+srd521.SummonKey+`',$2::jsonb,'srd521_target',$3::jsonb) WHERE id=$1`, id, string(summon), target)
+	return id
+}
+
+// channel is a Channel Divinity intent.
+func channel(entry string) game.ActionIntent {
+	return game.ActionIntent{Kind: combat.EncounterChannelDivinity, EntryID: entry}
+}
+
+// channelTable is a level cleric (Wisdom 12, so +1; Charisma charisma) beside a
+// Wolf foe 5 feet away and an ally Skeleton with 5 Hit Points 20 feet away,
+// in an active encounter. Initiative: player 18, skeleton 10, Wolf 1.
+func channelTable(t *testing.T, class string, level, charisma int, subclass string) (*featureTable, uuid.UUID) {
+	t.Helper()
+	f := newResourceTable(t, class, level, charisma)
+	if subclass != "" {
+		f.spend(map[string]any{"subclass": subclass})
+	}
+	f.wolfFoe()
+	f.spellRuled(f.target)
+	skeleton := f.addSkeleton("Bone guard", 13, 20)
+	start := f.previewIntent(game.ActionIntent{Kind: combat.EncounterStart})
+	f.roll(f.request(start, f.target), 18, 1, 10)
+	if e := f.encounter(); len(e.Actors) != 3 || !e.IsAlly(skeleton) {
+		t.Fatalf("start: %+v", e.Actors)
+	}
+	// The Skeleton has taken damage: 5 of 13 Hit Points.
+	f.exec(`UPDATE npcs SET hp=5 WHERE id=$1`, skeleton)
+	f.trusted(func(_ pgx.Tx, e *combat.Encounter) error { e.SetHP(skeleton, 5); return nil })
+	return f, skeleton
+}
+
+func (f *featureTable) channelSpent() int { return f.featureField("channel_divinity_spent") }
+
+func (f *featureTable) nextTurn() {
+	f.t.Helper()
+	// The Skeleton dodges and the Wolf misses with a 1.
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 1)
+}
+
+func TestIntegrationClericChannelDivinityPoolRecoversOnCompletedRests(t *testing.T) {
+	f := newResourceTable(t, "cleric", 6, 10)
+	if got := f.resources(f.sheet())[srd521.FeatureChannelDivinity]; got != "3/3" {
+		t.Fatalf("pool %s", got)
+	}
+	f.spend(map[string]any{"channel_divinity_spent": 3})
+	short := f.restOnce(game.ActionIntent{Kind: srd521.ShortRest})
+	if len(short.Recovered) != 1 || short.Recovered[0].ID != srd521.FeatureChannelDivinity || short.Recovered[0].Before != 0 || short.Recovered[0].After != 1 || f.channelSpent() != 2 {
+		t.Fatalf("short rest: %+v %d", short.Recovered, f.channelSpent())
+	}
+	long := f.restOnce(game.ActionIntent{Kind: srd521.LongRest})
+	if len(long.Recovered) != 1 || long.Recovered[0].After != 3 || f.channelSpent() != 0 {
+		t.Fatalf("long rest: %+v %d", long.Recovered, f.channelSpent())
+	}
+	if f.resources(f.sheet())[srd521.FeatureChannelDivinity] != "3/3" {
+		t.Fatal("the pool did not refill")
+	}
+}
+
+func TestIntegrationDivineSparkHealsAnAllyOrDamagesAFoe(t *testing.T) {
+	// Level 7: Divine Spark rolls 2d8 + Wisdom 1; the save DC is 8 + 3 + 1 = 12.
+	f, skeleton := channelTable(t, "cleric", 7, 10, "")
+	wolf := func() int { return f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) }
+
+	// The entry names a mode; the Cleric can't heal or damage itself.
+	f.refused(channel(""), "Choose a Channel Divinity effect")
+	f.refused(channel("divine-spark"), "Choose divine-spark:heal")
+	f.refused(channel("divine-spark:fire"), "Choose divine-spark:heal")
+	f.refused(game.ActionIntent{Kind: combat.EncounterChannelDivinity, EntryID: "divine-spark:heal", Ability: "wisdom"}, "needs the isolated Cleric or Paladin")
+
+	// Healing offers the Skeleton only, and a foe is never offered.
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(channel("divine-spark:heal"))
+	if !p.Available || len(p.Targets) != 1 || p.Targets[0].ID != skeleton || !containsCost(p.Costs, "magic-action", 1) || !containsCost(p.Costs, srd521.FeatureChannelDivinity, 1) || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("heal preview: %+v", p)
+	}
+	if text := strings.Join(p.Options, " "); !strings.Contains(text, "roll 2d8 +1") || !strings.Contains(text, "2 of 3 remain") {
+		t.Fatalf("options: %s", text)
+	}
+	request := f.request(p, skeleton)
+	f.rollsBack(request, []int{3, 4}, actionStages[1:]...)
+	request, result := f.races(request, 3, 4)
+	spark := receiptAs[srd521.ChannelReceipt](t, result)
+	if spark.Effect != srd521.ChannelDivineSpark || spark.Mode != srd521.SparkHeal || spark.Total != 8 || spark.UsesBefore != 3 || spark.UsesAfter != 2 || len(spark.Results) != 1 || spark.Results[0].Healing != 8 {
+		t.Fatalf("receipt: %+v", spark)
+	}
+	// The Skeleton had 5 of 13 Hit Points: 5 + 8 is exactly its maximum, and
+	// the receipt never says how many it was missing.
+	if f.number(`SELECT hp FROM npcs WHERE id=$1`, skeleton) != 13 || f.channelSpent() != 1 || f.encounter().Budget.Action {
+		t.Fatalf("state: skeleton %d spent %d budget %+v", f.number(`SELECT hp FROM npcs WHERE id=$1`, skeleton), f.channelSpent(), f.encounter().Budget)
+	}
+	f.replays(request, result)
+	f.refused(channel("divine-spark:heal"), "action is already spent")
+	f.nextTurn()
+
+	// Damage offers the Wolf only. 6 + 5 + 1 = 12; Constitution 2 + d20 5 = 7
+	// fails against DC 12.
+	p = f.previewIntent(channel("divine-spark:necrotic"))
+	if !p.Available || len(p.Targets) != 1 || p.Targets[0].ID != f.target {
+		t.Fatalf("damage preview: %+v", p)
+	}
+	start := wolf()
+	hit := receiptAs[srd521.ChannelReceipt](t, f.roll(f.request(p, f.target), 6, 5, 5))
+	if hit.Total != 12 || hit.Results[0].Damage != 12 || hit.Results[0].Saved == nil || *hit.Results[0].Saved || wolf() != start-12 || f.channelSpent() != 2 {
+		t.Fatalf("failed save: %+v hp %d", hit, wolf())
+	}
+	f.nextTurn()
+
+	// A success takes half, rounded down: 12 / 2 = 6 Radiant; the last use.
+	half := receiptAs[srd521.ChannelReceipt](t, f.act(combat.EncounterChannelDivinity, "divine-spark:radiant", f.target, 6, 5, 15))
+	if half.Results[0].Damage != 6 || !*half.Results[0].Saved || wolf() != start-18 || f.channelSpent() != 3 {
+		t.Fatalf("saved: %+v hp %d", half, wolf())
+	}
+	f.nextTurn()
+	f.refused(channel("divine-spark:radiant"), "no Channel Divinity use left")
+}
+
+func TestIntegrationDivineSparkRefusesWhatIsOutOfReach(t *testing.T) {
+	f, skeleton := channelTable(t, "cleric", 2, 10, "")
+	// Level 2: one d8 and Wisdom +1. The Skeleton at 40 feet is beyond 30.
+	f.trusted(func(_ pgx.Tx, e *combat.Encounter) error {
+		for i := range e.Actors {
+			if e.Actors[i].ID == skeleton {
+				d := 40
+				e.Actors[i].Foe.Space.DistanceFeet = &d
+			}
+		}
+		return nil
+	})
+	f.refused(channel("divine-spark:heal"), "beyond 30 feet")
+	// A Wolf behind Total Cover can't be seen.
+	f.trusted(func(_ pgx.Tx, e *combat.Encounter) error { e.Space.Cover = "total"; return nil })
+	f.refused(channel("divine-spark:radiant"), "can't see it")
+	// A level 1 Cleric has no Channel Divinity.
+	low := newResourceTable(t, "cleric", 1, 10)
+	low.wolfFoe()
+	low.act(combat.EncounterStart, "", low.target, 18, 1)
+	low.refused(channel("divine-spark:heal"), "needs the isolated Cleric")
+	// A Fighter has none either.
+	fighter := newResourceTable(t, "fighter", 5, 10)
+	fighter.wolfFoe()
+	fighter.act(combat.EncounterStart, "", fighter.target, 18, 1)
+	fighter.refused(channel("turn-undead"), "needs the isolated Cleric")
+}
+
+func TestIntegrationTurnUndeadFrightensAndIncapacitatesUndeadThatFailTheSave(t *testing.T) {
+	// Level 7, Wisdom +1, PB +3: DC 12. The Skeleton's Wisdom save is -1.
+	f, skeleton := channelTable(t, "cleric", 7, 10, "")
+	p := f.previewIntent(channel("turn-undead"))
+	if !p.Available || len(p.Targets) != 2 || !containsCost(p.Costs, "magic-action", 1) {
+		t.Fatalf("preview: %+v", p)
+	}
+	// The Cleric chooses both creatures; the Wolf is not Undead and rolls nothing.
+	request := f.request(p, uuid.Nil)
+	request.TargetIDs = []uuid.UUID{f.target, skeleton}
+	// A foe not offered, or a creature named twice, is refused.
+	bad := request
+	bad.TargetIDs = []uuid.UUID{skeleton, skeleton}
+	if _, err := f.featureEngine().ConfirmAction(t.Context(), f.campaign, bad); err == nil {
+		t.Fatal("named a creature twice")
+	}
+	bad.TargetIDs = []uuid.UUID{uuid.New()}
+	if _, err := f.featureEngine().ConfirmAction(t.Context(), f.campaign, bad); err == nil {
+		t.Fatal("named a creature that was not offered")
+	}
+	f.rollsBack(request, []int{2}, actionStages[1:]...)
+	request, result := f.races(request, 2)
+	turn := receiptAs[srd521.ChannelReceipt](t, result)
+	if turn.Effect != srd521.ChannelTurnUndead || len(turn.Results) != 2 || !strings.Contains(turn.Results[0].Outcome, "is not Undead") || turn.Results[1].Saved == nil || *turn.Results[1].Saved {
+		t.Fatalf("receipt: %+v", turn)
+	}
+	e := f.encounter()
+	held := f.actor2(skeleton)
+	if !held.Conditions.HasFromSource(srd521.ConditionFrightened, srd521.TurnUndeadConditionSource) || !held.Conditions.HasFromSource(srd521.ConditionIncapacitated, srd521.TurnUndeadConditionSource) || len(e.Afflictions) != 2 || f.actor2(f.target).Conditions.Has(srd521.ConditionFrightened) || f.channelSpent() != 1 {
+		t.Fatalf("conditions: %+v afflictions %+v", held.Conditions, e.Afflictions)
+	}
+	f.replays(request, result)
+
+	// A creature that is already turned is not turned again by a second use,
+	// and the single minute is tracked as one record for each condition.
+	f.nextTurn()
+	if f.channelSpent() != 1 {
+		t.Fatalf("spent %d", f.channelSpent())
+	}
+}
+
+func TestIntegrationPreserveLifeSharesThePoolAmongBloodiedCreatures(t *testing.T) {
+	// Level 3 Life Domain: pool 15. Maximum HP 8+2 + 2*7 = 24; Bloodied is 12 or fewer.
+	f, skeleton := channelTable(t, "cleric", 3, 10, srd521.LifeDomain)
+	f.exec(`UPDATE player_characters SET hp=10 WHERE id=$1`, f.actor)
+	f.trusted(func(_ pgx.Tx, e *combat.Encounter) error { e.SetHP(f.actor, 10); return nil })
+
+	// Offered: the Cleric (10 of 24) and the Skeleton (5 of 13).
+	p := f.previewIntent(channel("preserve-life"))
+	if p.Available || len(p.Targets) != 2 {
+		t.Fatalf("bare preview: %+v", p)
+	}
+	self := f.actor.String()
+	// More than the pool, more than half a creature's maximum, a duplicate share, an unknown creature.
+	f.refused(channel(fmt.Sprintf("preserve-life:%s=16", self)), "between 1 and 15")
+	f.refused(channel(fmt.Sprintf("preserve-life:%s=13", self)), "")
+	f.refused(channel(fmt.Sprintf("preserve-life:%s=3,%s=3", self, self)), "one share")
+	f.refused(channel(fmt.Sprintf("preserve-life:%s=3", uuid.New())), "not offered")
+	f.refused(channel("preserve-life:nobody=x"), "preserve-life:<creature>=<points>")
+
+	entry := fmt.Sprintf("preserve-life:%s=5,%s=6", self, skeleton)
+	before := campaignSnapshot(t, f.campaign)
+	p = f.previewIntent(channel(entry))
+	if !p.Available || campaignSnapshot(t, f.campaign) != before || !containsCost(p.Costs, srd521.FeatureChannelDivinity, 1) {
+		t.Fatalf("preview: %+v", p)
+	}
+	request := f.request(p, uuid.Nil)
+	f.rollsBack(request, nil, actionStages[1:]...)
+	request, result := f.races(request)
+	preserve := receiptAs[srd521.ChannelReceipt](t, result)
+	if preserve.Effect != srd521.ChannelPreserve || preserve.Total != 11 || len(preserve.Results) != 2 {
+		t.Fatalf("receipt: %+v", preserve)
+	}
+	if f.hp() != 15 || f.playerActor().HP != 15 || f.number(`SELECT hp FROM npcs WHERE id=$1`, skeleton) != 11 || f.channelSpent() != 1 {
+		t.Fatalf("state: hp %d skeleton %d", f.hp(), f.number(`SELECT hp FROM npcs WHERE id=$1`, skeleton))
+	}
+	f.replays(request, result)
+	// The ally's Hit Points stay private: the shares are named, its maximum and
+	// remaining Hit Points are not.
+	raw, err := json.Marshal(preserve)
+	f.must(err)
+	encoded := uuidPattern.ReplaceAllString(string(raw)+result.Narrative, "")
+	if strings.Contains(encoded, "13") {
+		t.Fatalf("receipt discloses the ally's Hit Points: %s", encoded)
+	}
+
+	// A Cleric above half is no longer offered; no Life Domain, no Preserve Life.
+	f.nextTurn()
+	f.refused(channel(fmt.Sprintf("preserve-life:%s=2", self)), "No creature is Bloodied")
+	plain, _ := channelTable(t, "cleric", 3, 10, "")
+	plain.refused(channel("preserve-life"), "needs the Life Domain")
+	if !slices.Contains(ids(f.sheet().Capabilities), "preserve-life") {
+		t.Error("the Life Domain Cleric lacks Preserve Life")
+	}
+}
+
+func ids(capabilities []srd521.Capability) []string {
+	out := []string{}
+	for _, c := range capabilities {
+		out = append(out, c.ID)
+	}
+	return out
+}

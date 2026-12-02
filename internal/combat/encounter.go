@@ -38,6 +38,12 @@ const (
 	// EncounterLayOnHands is the isolated Paladin's Lay On Hands, a Bonus Action
 	// that touches the Paladin itself in this two-actor encounter.
 	EncounterLayOnHands = "combat-lay-on-hands"
+	// EncounterChannelDivinity is the isolated Cleric's or Paladin's Channel
+	// Divinity: the entry names the effect. Every effect takes the Magic action
+	// except Divine Sense, whose Bonus Action is EncounterChannelBonus, never an
+	// intent's kind.
+	EncounterChannelDivinity = "combat-channel-divinity"
+	EncounterChannelBonus    = "channel-divinity-bonus"
 	// EncounterSuperior is the Monk's Superior Defense at the start of its
 	// turn. It spends Focus and none of the turn's resources.
 	EncounterSuperior = "combat-superior-defense"
@@ -399,7 +405,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		if err := e.spendAction(true); err != nil {
 			return err
 		}
-	case srd521.TirelessKind:
+	case srd521.TirelessKind, EncounterChannelDivinity:
 		// A Magic action: Action Surge's extra action can't be one.
 		if err := e.spendAction(false); err != nil {
 			return err
@@ -431,7 +437,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterDisengage {
 			e.Budget.Disengaged = true
 		}
-	case srd521.ConsumableUse, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterDragonWings, EncounterWildShape, EncounterCommandUndead:
+	case srd521.ConsumableUse, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterDragonWings, EncounterWildShape, EncounterCommandUndead, EncounterChannelBonus:
 		if !e.Budget.BonusAction {
 			return fmt.Errorf("bonus action already spent")
 		}
