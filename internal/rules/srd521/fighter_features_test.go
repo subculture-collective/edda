@@ -109,10 +109,11 @@ func TestFighterAttackCounts(t *testing.T) {
 			t.Errorf("fighter %d: %d attacks, want %d", level, got, want)
 		}
 	}
-	// Nothing else gets them.
-	for _, name := range []string{"barbarian18", "monk7"} {
+	// The Fighter's count is its own: the level 18 Barbarian makes two attacks
+	// by its own Extra Attack (BarbarianAttacks), the level 7 Monk none yet.
+	for name, want := range map[string]int{"barbarian18": 2, "monk7": 1} {
 		sheet := newFeatureBuild(t, name).sheet()
-		if sheet.AttacksPerAction() != 1 || FighterAttacks(sheet) != 1 {
+		if sheet.AttacksPerAction() != want || FighterAttacks(sheet) != 1 {
 			t.Errorf("%s: %d", name, sheet.AttacksPerAction())
 		}
 	}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -76,8 +77,8 @@ func TestClassFeatureFixturesProjectOnlyTheirLevelFeatures(t *testing.T) {
 		hitDice, rage    string
 	}{
 		"barbarian2":  {scope: "barbarian-2-features-isolated-fixture", proficiency: 2, saves: map[string]int{"strength": 5, "constitution": 4, "dexterity": 2}, features: []string{FeatureRage, FeatureDangerSense, FeatureRecklessAttack}, hitDice: "hit-dice:2/2:Hit Dice (d12)", rage: "rage:2/2:Rage"},
-		"barbarian7":  {scope: "barbarian-7-features-isolated-fixture", proficiency: 3, saves: map[string]int{"strength": 6, "constitution": 5, "dexterity": 2}, features: []string{FeatureRage, FeatureDangerSense, FeatureRecklessAttack, FeaturePrimalKnowledge, FeatureFeralInstinct, FeatureInstinctivePounce}, hitDice: "hit-dice:7/7:Hit Dice (d12)", rage: "rage:4/4:Rage"},
-		"barbarian18": {scope: "barbarian-18-features-isolated-fixture", proficiency: 6, saves: map[string]int{"strength": 11, "constitution": 9, "dexterity": 2}, features: []string{FeatureRage, FeatureDangerSense, FeatureRecklessAttack, FeaturePrimalKnowledge, FeatureFeralInstinct, FeatureInstinctivePounce, FeatureBrutalStrike, FeatureRelentlessRage, FeatureImprovedBrutalStrike, FeaturePersistentRage, FeatureIndomitableMight}, hitDice: "hit-dice:18/18:Hit Dice (d12)", rage: "rage:6/6:Rage"},
+		"barbarian7":  {scope: "barbarian-7-features-isolated-fixture", proficiency: 3, saves: map[string]int{"strength": 6, "constitution": 5, "dexterity": 2}, features: []string{FeatureRage, FeatureDangerSense, FeatureRecklessAttack, FeaturePrimalKnowledge, FeatureExtraAttack, FeatureFeralInstinct, FeatureInstinctivePounce}, hitDice: "hit-dice:7/7:Hit Dice (d12)", rage: "rage:4/4:Rage"},
+		"barbarian18": {scope: "barbarian-18-features-isolated-fixture", proficiency: 6, saves: map[string]int{"strength": 11, "constitution": 9, "dexterity": 2}, features: []string{FeatureRage, FeatureDangerSense, FeatureRecklessAttack, FeaturePrimalKnowledge, FeatureExtraAttack, FeatureFeralInstinct, FeatureInstinctivePounce, FeatureBrutalStrike, FeatureRelentlessRage, FeatureImprovedBrutalStrike, FeaturePersistentRage, FeatureIndomitableMight}, hitDice: "hit-dice:18/18:Hit Dice (d12)", rage: "rage:6/6:Rage"},
 		"monk7":       {scope: "monk-7-features-isolated-fixture", proficiency: 3, saves: map[string]int{"strength": 3, "dexterity": 6, "constitution": 2}, features: []string{FeatureEvasion}, hitDice: "hit-dice:7/7:Hit Dice (d8)"},
 	} {
 		sheet := newFeatureBuild(t, name).sheet()
@@ -103,8 +104,13 @@ func TestClassFeatureFixturesProjectOnlyTheirLevelFeatures(t *testing.T) {
 		if !slices.Equal(features, want.features) || !slices.Equal(resources, slices.DeleteFunc([]string{want.hitDice, want.rage}, func(s string) bool { return s == "" })) {
 			t.Fatalf("%s features %v resources %+v", name, features, sheet.Resources)
 		}
-		// Armor Class is bound by the entitlement, never derived.
-		if ac := sheet.Defenses["armor-class"]; ac.Derivation[0].SourceID != IsolatedArmorClassSource || len(ac.Derivation) != 1 {
+		// A Barbarian's Armor Class is derived (Unarmored Defense: 10 + Dexterity
+		// + Constitution); the Monk's is bound by the entitlement.
+		ac := sheet.Defenses["armor-class"]
+		if strings.HasPrefix(name, "barbarian") && (ac.Value != 10+sheet.Abilities["dexterity"].Modifier.Value+sheet.Abilities["constitution"].Modifier.Value || len(ac.Derivation) != 3 || ac.Derivation[0].SourceID != barbarianUnarmoredDefenseSource) {
+			t.Fatalf("%s armor class %+v", name, ac)
+		}
+		if name == "monk7" && (ac.Derivation[0].SourceID != IsolatedArmorClassSource || len(ac.Derivation) != 1) {
 			t.Fatalf("%s armor class %+v", name, ac)
 		}
 	}
@@ -134,6 +140,10 @@ func TestClassFeatureFixtureNeedsItsExplicitEntitlement(t *testing.T) {
 			"forged rages":   func(f *featureBuild) { f.build.Features.RageSpent = 7 },
 			"negative rages": func(f *featureBuild) { f.build.Features.RageSpent = -1 },
 		} {
+			// A Barbarian derives its Armor Class and may carry a Shield.
+			if strings.HasPrefix(name, "barbarian") && (reason == "no armor class" || reason == "shield") {
+				continue
+			}
 			f := newFeatureBuild(t, name)
 			mutate(f)
 			if sheet, err := f.project(); err == nil {

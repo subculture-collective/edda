@@ -406,6 +406,10 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		return err
 	}
 	attack.SourceIDs = append(attack.SourceIDs, sources...)
+	if encounter != nil && encounter.Status == "active" {
+		// A spell attack roll ends Hide's Invisible condition after the roll.
+		encounter.EndHide(srd521.HideEndAttack)
+	}
 	r.Dice, r.Total = attack.DamageDice, attack.Damage
 	outcome := fmt.Sprintf("%s (d20 %d, total %d)", attack.Outcome, attack.Die, attack.Total)
 	if note := attack.RollNote(); note != "" {

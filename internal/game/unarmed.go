@@ -389,6 +389,8 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/monk/extra-attack")
 		if srd521.FighterAttacks(sheet) == attacks {
 			p.SourceIDs = append(p.SourceIDs[:len(p.SourceIDs)-1], "srd-5.2.1:content/fighter/extra-attack")
+		} else if srd521.BarbarianAttacks(sheet) == attacks {
+			p.SourceIDs = append(p.SourceIDs[:len(p.SourceIDs)-1], "srd-5.2.1:content/barbarian/extra-attack")
 		}
 	}
 	p.Costs = []ActionCost{{ResourceID: cost, Amount: 1}}
