@@ -208,8 +208,12 @@ func confirmSorcererChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	if err != nil {
 		return nil, err
 	}
+	metamagic, err := json.Marshal(append([]string{}, next.Features.Metamagic...))
+	if err != nil {
+		return nil, err
+	}
 	// Only these entries change, so unknown build metadata is preserved.
-	if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(jsonb_set(jsonb_set(stats,'{srd521,casting,spell_cohort,spells}',$3::jsonb),'{srd521,features,sorcerer_cantrip_replaced_at}',to_jsonb($4::int)),'{srd521,features,sorcerer_spell_replaced_at}',to_jsonb($5::int)),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID), spells, next.Features.SorcererCantripReplacedAt, next.Features.SorcererSpellReplacedAt); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(jsonb_set(jsonb_set(jsonb_set(stats,'{srd521,casting,spell_cohort,spells}',$3::jsonb),'{srd521,features,sorcerer_cantrip_replaced_at}',to_jsonb($4::int)),'{srd521,features,sorcerer_spell_replaced_at}',to_jsonb($5::int)),'{srd521,features,metamagic}',$6::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID), spells, next.Features.SorcererCantripReplacedAt, next.Features.SorcererSpellReplacedAt, metamagic); err != nil {
 		return nil, err
 	}
 	return again, nil

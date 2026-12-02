@@ -510,6 +510,27 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	if err != nil {
 		return nil, err
 	}
+	// Seeking Spell rolls a missed attack again, once, and keeps the new roll.
+	metamagicNote := ""
+	if m := plan.Metamagic; attack.Outcome == "miss" && m.Has("seeking-spell") && !m.Seeking {
+		m.Seeking, metamagicNote = true, fmt.Sprintf(" (Seeking Spell rolls the miss, d20 %d, again)", attack.Die)
+		if attack, err = srd521.ResolveChoiceSpellAttack(sheet, spell, plan.Level, slot, damageType, ac+cover, facts, dice); err != nil {
+			return nil, err
+		}
+	}
+	// Empowered Spell rolls the lowest damage dice of the first hit again.
+	if m := plan.Metamagic; attack.Outcome != "miss" && m.Has("empowered-spell") && !m.Empowered {
+		m.Empowered = true
+		if indices := srd521.EmpowerIndices(sheet, attack.DamageDice, cantrip.Sides); len(indices) > 0 {
+			e, err := srd521.EmpowerRolls(sheet, m.Plan, attack.DamageDice, cantrip.Sides, indices, dice)
+			if err != nil {
+				return nil, err
+			}
+			attack.Damage += e.Total - sumFaces(e.Before)
+			attack.DamageDice = e.After
+			metamagicNote += srd521.EmpowerNote(e)
+		}
+	}
 	attack.SourceIDs = append(attack.SourceIDs, sources...)
 	if encounter != nil && encounter.Status == "active" {
 		// A spell attack roll spends an Advantage rider that lasts for one
@@ -518,7 +539,7 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		encounter.EndHide(srd521.HideEndAttack)
 	}
 	r.Dice, r.Total = append(r.Dice, attack.DamageDice...), r.Total+attack.Damage
-	outcome := fmt.Sprintf("%s (d20 %d, total %d)", attack.Outcome, attack.Die, attack.Total)
+	outcome := fmt.Sprintf("%s (d20 %d, total %d)", attack.Outcome, attack.Die, attack.Total) + metamagicNote
 	if note := attack.RollNote(); note != "" {
 		outcome += " " + note
 	}
@@ -709,6 +730,9 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		if len(rolls) > 0 && potent != 0 {
 			rolls[0].Total = max(0, rolls[0].Total+potent)
 		}
+		if err := empowerArea(plan, area, rolls, r, dice); err != nil {
+			return err
+		}
 		for _, roll := range rolls {
 			r.Dice = append(r.Dice, roll.Dice...)
 			r.Total += roll.Total
@@ -723,14 +747,21 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			}
 			// Shatter: a Construct saves with Disadvantage.
 			construct := area.ConstructDisadvantage && saver.Defense != nil && saver.Defense.Construct != nil && *saver.Defense.Construct
-			saver.Save.Disadvantage = saver.Save.Disadvantage || construct
-			ok, err := saver.Save.Resolve(dice)
-			if err != nil {
-				return err
+			// Heightened Spell: the named creature saves with Disadvantage.
+			heightened := plan.Metamagic.Names("heightened-spell", t.ID)
+			saver.Save.Disadvantage = saver.Save.Disadvantage || construct || heightened
+			// Careful Spell: a protected creature succeeds without a roll and
+			// takes no damage on the success.
+			careful := plan.Metamagic.Names("careful-spell", t.ID)
+			ok := careful
+			if !careful {
+				if ok, err = saver.Save.Resolve(dice); err != nil {
+					return err
+				}
 			}
 			var parts []srd521.DamagePart
 			for _, roll := range rolls {
-				if amount := area.SaveDamage(roll.Total, ok); amount > 0 {
+				if amount := area.SaveDamage(roll.Total, ok); amount > 0 && !careful {
 					parts = append(parts, srd521.DamagePart{Type: roll.Type, Amount: amount})
 				}
 			}
@@ -750,6 +781,12 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			outcome := saveWord(ok, area.Ability)
 			if construct {
 				outcome += " (a Construct, with Disadvantage)"
+			}
+			switch {
+			case careful:
+				outcome += " (Careful Spell)"
+			case heightened:
+				outcome += " (Heightened Spell, with Disadvantage)"
 			}
 			if len(parts) == 0 {
 				outcome += ": no damage"
@@ -1224,4 +1261,47 @@ func darknessDispels(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc do
 		return "the Continual Flame you carry is dispelled", nil
 	}
 	return "", nil
+}
+
+func sumFaces(faces []int) int {
+	total := 0
+	for _, f := range faces {
+		total += f
+	}
+	return total
+}
+
+// empowerArea rolls again, once for the cast, the lowest damage dice of an
+// area spell under Empowered Spell: up to the Charisma modifier across its
+// damage rolls, keeping the new rolls.
+func empowerArea(plan *game.CohortPlan, area srd521.AreaSpell, rolls []srd521.DamageRoll, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
+	m := plan.Metamagic
+	if !m.Has("empowered-spell") || m.Empowered {
+		return nil
+	}
+	m.Empowered = true
+	left := srd521.MetamagicCharismaLimit(m.Caster)
+	note := ""
+	for i := range rolls {
+		indices := srd521.EmpowerIndices(m.Caster, rolls[i].Dice, area.Damage[i].Sides)
+		if len(indices) > left {
+			indices = indices[:left]
+		}
+		if len(indices) == 0 {
+			continue
+		}
+		left -= len(indices)
+		e, err := srd521.EmpowerRolls(m.Caster, m.Plan, rolls[i].Dice, area.Damage[i].Sides, indices, dice)
+		if err != nil {
+			return err
+		}
+		rolls[i].Total += e.Total - sumFaces(e.Before)
+		rolls[i].Dice = e.After
+		note += srd521.EmpowerNote(e)
+	}
+	if note == "" {
+		note = " (Empowered Spell: no damage die was below its average)"
+	}
+	r.Results = append(r.Results, srd521.CohortResult{Target: "Empowered Spell", Outcome: strings.TrimPrefix(strings.TrimSuffix(strings.TrimPrefix(note, " ("), ")"), "Empowered Spell ")})
+	return nil
 }

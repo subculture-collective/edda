@@ -13,14 +13,14 @@ import (
 // Incarnate may use two options (each paid in full), still adding Empowered or
 // Seeking Spell beside them. PlanMetamagic prices and checks a combination
 // without changing anything; SpendMetamagicPlan pays it again against the
-// current points. They are rule functions on the isolated Sorcerer: no cast
-// action carries a Metamagic choice yet, so nothing here is reachable by a
-// player.
+// current points. The isolated Sorcerer reaches them through a cast entry's
+// Metamagic suffix (metamagic_cast.go).
 //
 // Fail closed: Transmuted Spell and Twinned Spell need a damage type or a second
 // target the cast path cannot give, and Distant, Extended and Quickened Spell
 // need the spell's range, duration and casting time to match; any other
-// option is checked against the cohort spell's own record.
+// option is checked against the cohort spell's own record and the cast paths
+// that play it (metamagicPlayedOn).
 
 // MetamagicCast is the casting a plan modifies.
 type MetamagicCast struct {
@@ -97,7 +97,7 @@ func metamagicEligible(option string, cast MetamagicCast) string {
 	default:
 		return option + " is not played."
 	}
-	return ""
+	return metamagicPlayedOn(option, spell.ID)
 }
 
 // metamagicLimit is how many ordinary options a casting may take now: one, or

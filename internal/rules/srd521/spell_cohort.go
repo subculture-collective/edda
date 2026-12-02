@@ -251,7 +251,12 @@ func (s CohortSpell) ChoiceRequired() bool {
 }
 
 // ParseCohortEntry splits a spell entry and accepts only a listed choice.
+// Metamagic options after a "+" are split off first (SplitMetamagicEntry).
 func ParseCohortEntry(entry string) (CohortSpell, string, bool) {
+	entry, _, valid := SplitMetamagicEntry(entry)
+	if !valid {
+		return CohortSpell{}, "", false
+	}
 	id, choice, chosen := strings.Cut(entry, ":")
 	spell, ok := CohortSpellByID(id)
 	if !ok || (chosen && choice == "") {
@@ -433,6 +438,14 @@ func projectSpellCohortFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP
 // validCohortConcentration accepts the cohort's concentration spells with
 // their exact durations and choices.
 func validCohortConcentration(c *Concentration) bool {
+	// Extended Spell doubled the duration it was cast with. No cohort spell
+	// lasts over 12 hours, so the 24 hour cap never shortens it.
+	if c.Extended {
+		plain := *c
+		duration := c.ExpiresAt - c.StartedAt
+		plain.Extended, plain.ExpiresAt = false, c.StartedAt+duration/2
+		return duration%2 == 0 && validCohortConcentration(&plain)
+	}
 	spell, ok := CohortSpellByID(c.Spell)
 	if !ok || spell.Concentration == 0 || c.RecipientID != "" {
 		return false
@@ -674,10 +687,13 @@ type CohortCastReceipt struct {
 	Dice  []int `json:"dice,omitempty"`
 	Total int   `json:"total,omitempty"`
 	// Recall is the Boon of Spell Recall's die, when the cast rolled it.
-	Recall    *SpellRecallRoll `json:"spell_recall,omitempty"`
-	Results   []CohortResult   `json:"results"`
-	Reason    string           `json:"reason"`
-	SourceIDs []string         `json:"source_ids"`
+	Recall *SpellRecallRoll `json:"spell_recall,omitempty"`
+	// Metamagic is the Sorcerer's Metamagic on the cast and the points it
+	// spent.
+	Metamagic *MetamagicPlan `json:"metamagic,omitempty"`
+	Results   []CohortResult `json:"results"`
+	Reason    string         `json:"reason"`
+	SourceIDs []string       `json:"source_ids"`
 }
 
 // CohortResult is the cast's outcome for one target.
@@ -700,6 +716,10 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 		return nil, fmt.Errorf("spell cohort cast unavailable")
 	}
 	c, f := b.Casting, b.Casting.SpellCohort
+	picks := MetamagicPicks(entry)
+	if HasMetamagic(picks, "quickened-spell") {
+		spell.Casting = CastingBonusAction
+	}
 	if (choice == "" && spell.ChoiceRequired()) || CohortAccessReasonAt(b, CasterClassLevel(sheet), spell, choice, slot) != "" {
 		return nil, fmt.Errorf("spell is not entitled or needs a choice")
 	}
@@ -773,7 +793,7 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	if err != nil {
 		return nil, err
 	}
-	if reason := CohortBuildComponentsFor(b, spell, choice); reason != "" {
+	if reason := MetamagicComponentsFor(b, spell, choice, picks); reason != "" {
 		return nil, fmt.Errorf("%s", reason)
 	}
 	// A confirmation outside an encounter is the whole casting, uninterrupted:
@@ -824,6 +844,11 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	}
 	if spell.Concentration > 0 {
 		c.Concentration = &Concentration{ID: actionID, Spell: spell.ID, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + spell.ConcentrationFor(slot)}
+		// Extended Spell doubles the duration, to 24 hours at most.
+		if HasMetamagic(picks, "extended-spell") {
+			c.Concentration.ExpiresAt = r.TimeAfter + min(metamagicDayCap, 2*spell.ConcentrationFor(slot))
+			c.Concentration.Extended = true
+		}
 		if spell.ID == GuidanceSpell || spell.ID == ResistanceSpell || spell.ID == EnhanceAbilitySpell || spell.ID == ProtectionFromEnergySpell || spell.ID == HexSpell {
 			c.Concentration.Choice = choice
 		}

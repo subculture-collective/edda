@@ -16,6 +16,7 @@ import (
 //	learn-sorcerer-spell/<spell>          prepare a Sorcerer spell of a level the Sorcerer has slots for while fewer than the table's count are held
 //	swap-sorcerer-cantrip/<old>/<new>     replace one cantrip, once for each Sorcerer level
 //	swap-sorcerer-spell/<old>/<new>       replace one prepared spell, once for each Sorcerer level
+//	learn-metamagic/<option>/<option>     choose the two Metamagic options the level gives (2, 10 or 17)
 //
 // A Sorcerer has no rewrite after a rest: the Prepared Spells column grows with
 // level and each Sorcerer level gained allows one replacement of each kind. A
@@ -27,6 +28,9 @@ const (
 	ChooseSorcerer = "sorcerer-choice"
 
 	sorcererChoiceSource = sorcererSpellcastingSource
+
+	// learnMetamagic chooses the two Metamagic options a level gives.
+	learnMetamagic = "learn-metamagic"
 )
 
 // draconicSpells are the spells a Draconic Sorcerer always has prepared from
@@ -68,7 +72,7 @@ type SorcererChoice struct {
 // the player composes rather than picks from a menu.
 func ComposedSorcererEntry(entry string) bool {
 	verb, _, ok := strings.Cut(entry, "/")
-	return ok && slices.Contains([]string{"learn-sorcerer-cantrip", "learn-sorcerer-spell", "swap-sorcerer-cantrip", "swap-sorcerer-spell"}, verb)
+	return ok && slices.Contains([]string{"learn-sorcerer-cantrip", "learn-sorcerer-spell", "swap-sorcerer-cantrip", "swap-sorcerer-spell", learnMetamagic}, verb)
 }
 
 // isSorcererCaster reports a class feature Sorcerer with the cast entitlement.
@@ -129,11 +133,17 @@ func ApplySorcererChoice(b *Build, level int, entry string) (*Build, *SorcererCh
 	}
 	verb, rest, _ := strings.Cut(entry, "/")
 	parts := strings.Split(rest, "/")
-	swap := strings.HasPrefix(verb, "swap-")
-	if !ComposedSorcererEntry(entry) || slices.Contains(parts, "") || swap != (len(parts) == 2) || (!swap && len(parts) != 1) {
-		return nil, nil, fmt.Errorf("A Sorcerer choice is learn-sorcerer-cantrip/…, learn-sorcerer-spell/…, swap-sorcerer-cantrip/old/new or swap-sorcerer-spell/old/new.")
+	pair := strings.HasPrefix(verb, "swap-") || verb == learnMetamagic
+	if !ComposedSorcererEntry(entry) || slices.Contains(parts, "") || pair != (len(parts) == 2) || (!pair && len(parts) != 1) {
+		return nil, nil, fmt.Errorf("A Sorcerer choice is learn-sorcerer-cantrip/…, learn-sorcerer-spell/…, swap-sorcerer-cantrip/old/new, swap-sorcerer-spell/old/new or learn-metamagic/option/option.")
 	}
 	next := cloneWarlockBuild(b)
+	if verb == learnMetamagic {
+		if err := ChooseMetamagic(next, level, parts); err != nil {
+			return nil, nil, fmt.Errorf("Metamagic: %w.", err)
+		}
+		return next, &SorcererChoice{Entry: entry, Added: parts, Removed: []string{}}, nil
+	}
 	f, held := next.Features, &next.Casting.SpellCohort.Spells
 	always := sorcererAlwaysPrepared(b, level)
 	cantrips, leveled := sorcererHeld(*held, always)
@@ -214,6 +224,12 @@ func ResolveSorcererChoice(b *Build, sheet *CharacterSheet, entry string) (*Crea
 	} else {
 		reason += fmt.Sprintf(" adds %s.", strings.Join(choice.Added, ", "))
 	}
-	reason += " The always-prepared Draconic Spells and other sources' spells are unchanged."
-	return &CreationChoiceReceipt{RulesVersion: "srd-5.2.1", Kind: ChooseSorcerer, Class: "sorcerer", ClassLevel: level, Choice: entry, Name: "Sorcerer choice", SourceIDs: []string{sorcererChoiceSource}, Reason: reason, Sorcerer: choice}, next, nil
+	sources := []string{sorcererChoiceSource}
+	if strings.HasPrefix(entry, learnMetamagic+"/") {
+		reason = fmt.Sprintf("Sorcerer choice %s adds the Metamagic options %s.", entry, strings.Join(choice.Added, ", "))
+		sources = []string{metamagicSource}
+	} else {
+		reason += " The always-prepared Draconic Spells and other sources' spells are unchanged."
+	}
+	return &CreationChoiceReceipt{RulesVersion: "srd-5.2.1", Kind: ChooseSorcerer, Class: "sorcerer", ClassLevel: level, Choice: entry, Name: "Sorcerer choice", SourceIDs: sources, Reason: reason, Sorcerer: choice}, next, nil
 }

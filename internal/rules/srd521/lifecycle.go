@@ -28,6 +28,9 @@ type Concentration struct {
 	ReducedTurn string `json:"reduced_turn,omitempty"`
 	// SpiritGuardians holds that spell's committed operands and designation.
 	SpiritGuardians *SpiritGuardiansEffect `json:"spirit_guardians,omitempty"`
+	// Extended marks a spell Extended Spell lengthened: Advantage on the saves
+	// that keep its concentration.
+	Extended bool `json:"extended,omitempty"`
 }
 
 // EffectReceipt is a public, saved account of timing, costs and required checks.
