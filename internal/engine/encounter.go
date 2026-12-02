@@ -262,7 +262,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			if attack, ac, err = rollFoeAttack(ctx, tx, campaignID, encounter, dice, npc, player, bandit, id); err != nil {
 				return nil, nil, err
 			}
-			if encounter.Reaction.Available && !player.IsIncapacitated() {
+			if encounter.Reaction.Available && !player.IsIncapacitated() && !attackRedirected(attack) {
 				sheet, err := playerSheet(ctx, tx, campaignID, player.ID)
 				if err != nil {
 					return nil, nil, err
@@ -288,6 +288,11 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		}
 		// Each NPC attack is one damage source, so Multiattack saves per attack
 		// and each hit at 0 HP is its own Death Saving Throw failure.
+		// A hit that went to a duplicate does the player no damage.
+		if attackRedirected(attack) {
+			receipts = append(receipts, attack)
+			continue
+		}
 		damage, err := damagePlayer(ctx, tx, campaignID, player.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, attack.Outcome == "critical-hit", fmt.Sprintf("npc-attack-%d", i), encounter, dice)
 		if err != nil {
 			return nil, nil, err
@@ -298,6 +303,10 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		}
 		attack.Damage, attack.Resistance = damage.Taken, damage.Resistance
 		attack.ZeroHP = damage.ZeroHP
+		// A Fire Shield erupts against a creature that hit its wearer in melee.
+		if err := fireShieldErupts(ctx, tx, campaignID, encounter, dice, npc, player, attack, meleeFoeAttack(bandit)); err != nil {
+			return nil, nil, err
+		}
 		receipts = append(receipts, attack)
 		// Damage can end the caster's concentration, and with it the Emanation.
 		if encounter.Emanation != nil {
@@ -350,6 +359,7 @@ func npcTurnNarrative(attacks []*srd521.AttackReceipt, effects []*srd521.EffectR
 		if d := attack.Deflect; d != nil {
 			narrative += fmt.Sprintf(" Deflect Attacks reduced %d to %d.", d.DamageBefore, d.DamageAfter)
 		}
+		narrative += attack.MirrorImage.Note() + attack.FireShield.Note()
 		if u := attack.UncannyDodge; u != nil {
 			narrative += fmt.Sprintf(" Uncanny Dodge halved %d to %d.", u.Before, u.After)
 		}
@@ -382,7 +392,7 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	if err != nil {
 		return nil, 0, err
 	}
-	ac += encounter.Space.CoverBonus()
+	ac += encounter.Space.CoverBonus() + encounter.ArmorBonus(player.ID)
 	if target.AttackerBless, err = rollBlessCast(ctx, tx, campaignID, npc.ID, encounter); err != nil {
 		return nil, 0, err
 	}
@@ -461,7 +471,11 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 			attack.SourceIDs = append(attack.SourceIDs, srd521.SourceID(srd521.ProtectionFromEvilAndGoodSpell), srd521.SourceID(srd521.DispelEvilAndGoodSpell))
 		}
 	}
-	if attack.Condition == "prone-applied" {
+	// Mirror Image's duplicates can take the hit instead of the player.
+	if err := mirrorImageHit(ctx, tx, campaignID, encounter, dice, npc, player, attack); err != nil {
+		return nil, 0, err
+	}
+	if attack.Condition == "prone-applied" && !attackRedirected(attack) {
 		player.Prone = true
 	}
 	return attack, ac, nil
@@ -506,12 +520,18 @@ func opportunityAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, enc
 		return nil, nil, err
 	}
 	attack.SourceIDs = append(attack.SourceIDs, combat.OpportunitySource)
+	if attackRedirected(attack) {
+		return attack, nil, nil
+	}
 	damage, err := damagePlayer(ctx, tx, campaignID, player.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, attack.Outcome == "critical-hit", "npc-opportunity-attack", encounter, dice)
 	if err != nil {
 		return nil, nil, err
 	}
 	attack.Damage, attack.Resistance = damage.Taken, damage.Resistance
 	attack.ZeroHP = damage.ZeroHP
+	if err := fireShieldErupts(ctx, tx, campaignID, encounter, dice, foe, player, attack, true); err != nil {
+		return nil, nil, err
+	}
 	return attack, damage.Concentration, nil
 }
 

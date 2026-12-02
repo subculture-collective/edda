@@ -121,6 +121,8 @@ func saverFor(ctx context.Context, tx pgx.Tx, campaignID, caster uuid.UUID, loca
 	}
 	s.Character = true
 	s.Save.Modifier, s.Save.AutoFail = save.Value+bonus, conditions.AutoFailsSave(ability)
+	// Haste gives Advantage on Dexterity saving throws.
+	s.Save.Advantage = ability == "dexterity" && encounter.Hasted(id)
 	return s, nil
 }
 

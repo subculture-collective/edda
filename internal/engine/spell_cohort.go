@@ -172,6 +172,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err := confirmAnimateDead(ctx, tx, campaignID, pc, plan, targets, request, r); err != nil {
 			return nil, err
 		}
+	case srd521.IsCoverage3Spell(spell.ID):
+		if err := confirmCoverage3(pc, plan, targets, encounter, request, r); err != nil {
+			return nil, err
+		}
 	case srd521.IsRangerSpell(spell.ID):
 		if err := confirmRanger(ctx, tx, campaignID, pc, prepared, sheet, targets, encounter, request, r, dice); err != nil {
 			return nil, err

@@ -1,0 +1,117 @@
+package combat
+
+import (
+	"slices"
+
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
+)
+
+// Spells whose effect lives on the player in an encounter and is read when a
+// foe attacks it, or when it moves. Each is a turn effect on the caster.
+const (
+	// TurnEffectMirrorImage is Mirror Image: Amount duplicates remain, and the
+	// spell ends when the last is destroyed. It takes no Concentration.
+	TurnEffectMirrorImage = "mirror-image"
+	// TurnEffectFireShield is Fire Shield: Choice is the shield, warm or
+	// chill. It takes no Concentration.
+	TurnEffectFireShield = "fire-shield"
+	// TurnEffectExpeditious is Expeditious Retreat: while the caster
+	// concentrates, a Bonus Action Dash.
+	TurnEffectExpeditious = "expeditious-retreat"
+	// TurnEffectHaste is Haste on a creature: Speed doubled
+	// (EncounterActor.HasteSpell), +2 Armor Class, Advantage on Dexterity
+	// saving throws and a limited extra action. Concentration.
+	TurnEffectHaste = "haste"
+)
+
+// replaceTurnEffect ends the creature's earlier effect of kind: the spell
+// doesn't combine with itself.
+func (e *Encounter) replaceTurnEffect(target uuid.UUID, kind string) {
+	for _, t := range slices.Clone(e.TurnEffects) {
+		if t.Kind == kind && t.TargetID == target {
+			e.EndTurnEffect(t.ID, t.TargetID)
+		}
+	}
+}
+
+// AddSelfSpell records a spell effect of kind on the caster for rounds, in
+// place of the same kind from an earlier cast.
+func (e *Encounter) AddSelfSpell(t TurnEffect, rounds int) {
+	e.replaceTurnEffect(t.TargetID, t.Kind)
+	e.AddTurnEffect(t, rounds)
+}
+
+// MirrorImages is how many duplicates the creature has left.
+func (e *Encounter) MirrorImages(id uuid.UUID) int {
+	if t := e.turnEffectOn(id, TurnEffectMirrorImage); t != nil {
+		return t.Amount
+	}
+	return 0
+}
+
+// SetMirrorImages saves how many duplicates remain after a hit. None remaining
+// ends the spell.
+func (e *Encounter) SetMirrorImages(id uuid.UUID, left int) {
+	t := e.turnEffectOn(id, TurnEffectMirrorImage)
+	switch {
+	case t == nil:
+	case left <= 0:
+		e.EndTurnEffect(t.ID, id)
+	default:
+		t.Amount = left
+	}
+}
+
+// FireShieldOf is the creature's live Fire Shield, or "" for none: "warm" or
+// "chill".
+func (e *Encounter) FireShieldOf(id uuid.UUID) (cast, choice string) {
+	if e == nil || e.Status != "active" {
+		return "", ""
+	}
+	if t := e.turnEffectOn(id, TurnEffectFireShield); t != nil {
+		return t.ID, t.Choice
+	}
+	return "", ""
+}
+
+// Hasted reports a creature under Haste.
+func (e *Encounter) Hasted(id uuid.UUID) bool {
+	return e != nil && e.turnEffectOn(id, TurnEffectHaste) != nil
+}
+
+// ArmorBonus is what a live Haste adds to the creature's Armor Class: 2, or 0.
+func (e *Encounter) ArmorBonus(id uuid.UUID) int {
+	if e.Hasted(id) {
+		return srd521.HasteArmorBonus
+	}
+	return 0
+}
+
+// Expeditious reports a creature that concentrates on Expeditious Retreat.
+func (e *Encounter) Expeditious(id uuid.UUID) bool {
+	return e != nil && e.Status == "active" && e.turnEffectOn(id, TurnEffectExpeditious) != nil
+}
+
+// Hasten doubles the actor's Speed and gives it the movement the doubling adds
+// this turn, as Haste's cast does. Its record is the turn effect.
+func (e *Encounter) Hasten(id uuid.UUID) {
+	a := e.actor(id)
+	if a == nil || a.HasteSpell {
+		return
+	}
+	before := actorSpeed(*a)
+	a.HasteSpell = true
+	if e.Status == "active" && e.Active().ID == id {
+		e.Budget.Movement += actorSpeed(*a) - before
+		e.Budget.HasteAction = true
+	}
+}
+
+// GrantDash adds the active actor's Speed to this turn's movement, as the Dash
+// action does, without spending an action.
+func (e *Encounter) GrantDash() {
+	if e.Status == "active" && !e.Budget.SpeedZero {
+		e.Budget.Movement += actorSpeed(*e.Active())
+	}
+}
