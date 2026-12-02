@@ -60,7 +60,8 @@ func saverFor(ctx context.Context, tx pgx.Tx, campaignID, caster uuid.UUID, loca
 		s.Name, s.Defense = facts.Name, facts.Defense
 		switch {
 		case ability == "dexterity":
-			s.Save.Modifier = facts.Dex + bonus
+			// Slow takes 2 off its Dexterity saving throws.
+			s.Save.Modifier = facts.Dex + bonus - encounter.ArmorPenalty(id)
 		case ability == "constitution" && facts.Defense != nil:
 			s.Save.Modifier = facts.Defense.Constitution
 		case ability == "wisdom" && facts.Defense != nil:
@@ -305,6 +306,8 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 		return confirmAffliction(ctx, tx, campaignID, pc, plan, targets, encounter, request, r, dc, dice)
 	case spell.ID == srd521.SleepSpell:
 		return confirmSleep(ctx, tx, campaignID, pc, targets, encounter, request, r, dc, dice)
+	case spell.ID == srd521.SlowSpell:
+		return confirmSlow(ctx, tx, campaignID, pc, targets, encounter, request, r, dc, dice)
 	case hasArea:
 		return confirmArea(ctx, tx, campaignID, pc, plan, area, encounter, request, r, dc, srd521.PotentCantripBonus(sheet, spell), dice)
 	default:
@@ -466,6 +469,8 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if faith != nil {
 			ac += 2
 		}
+		// Slow takes 2 off its Armor Class.
+		ac -= encounter.ArmorPenalty(t.ID)
 	default:
 		return nil, ErrActionRefresh
 	}

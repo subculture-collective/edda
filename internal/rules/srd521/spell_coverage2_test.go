@@ -132,3 +132,17 @@ func TestHarmIsA14d6ConstitutionSaveThatAHigherSlotDoesNotGrow(t *testing.T) {
 		t.Errorf("reduction: %+v %v", r, err)
 	}
 }
+
+func TestSlowTakesSixCreaturesOfAFortyFootCube(t *testing.T) {
+	area, ok := AreaSpellByID(SlowSpell)
+	if !ok || area.Shape != "cube" || area.SizeFeet != 40 || area.Ability != "wisdom" || area.Effect != EffectSlow || len(area.Damage) != 0 {
+		t.Fatalf("Slow: %+v", area)
+	}
+	spell := circle(t, SlowSpell)
+	if spell.MaxTargets != 6 || SlowTargets != 6 || spell.RangeFeet != 120 || spell.Concentration != 60 || spell.Level != 3 {
+		t.Fatalf("spell: %+v", spell)
+	}
+	if HalvedSpeed(30) != 15 || HalvedSpeed(25) != 12 || SlowArmorPenalty != 2 {
+		t.Error("Speed is halved and Armor Class takes 2 off")
+	}
+}

@@ -120,6 +120,8 @@ func confirmAcidArrow(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc d
 	if err != nil {
 		return nil, err
 	}
+	// Slow takes 2 off its Armor Class.
+	ac -= encounter.ArmorPenalty(target.ID)
 	bless, err := game.BlessCastID(ctx, tx, campaignID, pc.ID, prepared.Clock)
 	if err != nil {
 		return nil, err

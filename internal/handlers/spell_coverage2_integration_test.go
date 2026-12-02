@@ -423,3 +423,57 @@ func TestIntegrationFearEndsWithConcentrationAndHoldsOnAFailure(t *testing.T) {
 		t.Fatal("Fear outlived its Concentration")
 	}
 }
+
+// #1401 and #1403: Slow takes up to six chosen creatures of a ruled Cube, each
+// with its own Wisdom save, and each saves again at the end of its turns. The
+// foe is 5 feet away with Armor Class 14 and Dexterity +1.
+func TestIntegrationSlow(t *testing.T) {
+	e := newCircleEnv(t, "Slow")
+	e.entitle(srd521.SlowSpell)
+	e.unavailable("slow", 3, "active encounter")
+	rival := startWaveEncounter(t, e, false)
+	e.area("slow", areaOptions{distance: 100, size: 40, creatures: []uuid.UUID{rival}})
+	e.unavailable("slow", 2, "level 3")
+	if p := e.prepare(e.spell("slow", 3)); !p.Available || p.MaxTargets > 1 || len(p.Targets) != 1 {
+		t.Fatalf("preview: %+v", p)
+	}
+	cast := e.cast("slow", 3, rival)
+	foe := e.actorOf(rival)
+	if !foe.SlowSpell || !e.encounter().Slowed(rival) || e.encounter().ArmorPenalty(rival) != 2 || e.concentrating() != "slow" || !strings.Contains(cast.Results[0].Outcome, "Speed is halved") {
+		t.Fatalf("cast: %+v %+v", cast.Results, foe)
+	}
+	// The penalty is on its Armor Class: 14 - 2 = 12, so d20 5 + 7 hits.
+	e.endTurnWith(3)
+	e.dice.face = 5
+	hit := e.cast("ray-of-frost", 0, rival)
+	e.dice.face = 3
+	if !strings.Contains(hit.Results[0].Outcome, "hit") {
+		t.Fatalf("Armor Class: %+v", hit.Results)
+	}
+	// Its end-of-turn save: a 3 + 1 fails and it stays slowed; a success ends
+	// only Slow on it, restoring its Speed.
+	held := e.endTurnWith(3)
+	if len(held.Saves) != 1 || held.Saves[0].Success || !e.encounter().Slowed(rival) {
+		t.Fatalf("held: %+v", held.Saves)
+	}
+	freed := e.endTurnWith(20)
+	if len(freed.Saves) != 1 || !freed.Saves[0].Success || e.encounter().Slowed(rival) || e.actorOf(rival).SlowSpell {
+		t.Fatalf("freed: %+v", freed.Saves)
+	}
+	// A creature that succeeds the first save is not slowed.
+	e.refill()
+	e.dice.face = 20
+	saved := e.cast("slow", 3, rival)
+	e.dice.face = 3
+	if !strings.Contains(saved.Results[0].Outcome, "no effect") || e.encounter().Slowed(rival) {
+		t.Fatalf("saved: %+v", saved.Results)
+	}
+	// Ending the Concentration ends it.
+	e.endTurnWith(3)
+	e.refill()
+	e.cast("slow", 3, rival)
+	e.action(srd521.EndConcentration)
+	if e.encounter().Slowed(rival) || e.actorOf(rival).SlowSpell {
+		t.Fatal("Slow outlived its Concentration")
+	}
+}

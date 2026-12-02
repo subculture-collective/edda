@@ -39,7 +39,7 @@ func (r *emanationRun) turnEffects(ctx context.Context, encounter *combat.Encoun
 			if err := r.ensnaringBurn(ctx, encounter, t); err != nil {
 				return err
 			}
-		case combat.TurnEffectEnfeebled, combat.TurnEffectLaughter:
+		case combat.TurnEffectEnfeebled, combat.TurnEffectLaughter, combat.TurnEffectSlow:
 			if err := r.foeRollRepeat(ctx, encounter, t, false); err != nil {
 				return err
 			}

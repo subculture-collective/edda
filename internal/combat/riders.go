@@ -178,3 +178,17 @@ func (e *Encounter) EndHypnotic(target uuid.UUID) []Affliction {
 	}
 	return ended
 }
+
+// Slowed reports a creature that failed a live Slow save.
+func (e *Encounter) Slowed(id uuid.UUID) bool {
+	return e != nil && e.turnEffectOn(id, TurnEffectSlow) != nil
+}
+
+// ArmorPenalty is what a live Slow takes off the creature's Armor Class (and
+// off its Dexterity saving throws): 2, or 0.
+func (e *Encounter) ArmorPenalty(id uuid.UUID) int {
+	if e.Slowed(id) {
+		return srd521.SlowArmorPenalty
+	}
+	return 0
+}

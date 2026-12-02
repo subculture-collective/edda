@@ -232,6 +232,10 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			attacks = append(attacks, a.ID)
 		}
 	}
+	// A slowed creature can make only one attack with its Attack action.
+	if encounter.Slowed(npc.ID) && len(attacks) > 1 {
+		attacks = attacks[:1]
+	}
 	// A creature Charmed by the player can't attack it.
 	if encounter.NPCCharmed() {
 		return receipts, effects, emanation.endTurn(ctx, encounter)

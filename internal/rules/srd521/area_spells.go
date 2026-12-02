@@ -202,6 +202,7 @@ const (
 	EffectExposed  = "exposed"
 	EffectHypnotic = "hypnotic"
 	EffectFear     = "fear"
+	EffectSlow     = "slow"
 )
 
 var areaSpells = map[string]AreaSpell{

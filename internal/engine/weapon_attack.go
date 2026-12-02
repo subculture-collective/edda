@@ -29,6 +29,8 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	if err != nil {
 		return nil, "", err
 	}
+	// Slow takes 2 off its Armor Class.
+	ac -= encounter.ArmorPenalty(target.ID)
 	active := encounter != nil && encounter.Status == "active"
 	own := active && encounter.Active().ID == pc.ID
 	heavy := srd521.HeavyDisadvantage(sheet, weapon)

@@ -59,6 +59,9 @@ func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *
 			attacks = append(attacks, a.ID)
 		}
 	}
+	if encounter.Slowed(attacker) && len(attacks) > 1 {
+		attacks = attacks[:1]
+	}
 	for _, id := range attacks {
 		a, t := encounterActor(encounter, attacker), encounterActor(encounter, target)
 		if a == nil || t == nil || t.HP <= 0 || encounter.Status != "active" {

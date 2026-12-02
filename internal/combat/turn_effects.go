@@ -88,6 +88,14 @@ const (
 	// Concentration.
 	TurnEffectFear = "fear"
 
+	// TurnEffectSlow is Slow on a creature that failed its Wisdom save: its
+	// Speed is halved (EncounterActor.SlowSpell), it takes a -2 penalty to
+	// Armor Class and Dexterity saving throws, it can't take Reactions and can
+	// make only one attack with the Attack action, and it saves again at the end
+	// of each of its turns, a success ending the spell on it. It ends with the
+	// caster's Concentration.
+	TurnEffectSlow = "slow"
+
 	// ShiningAdvantage labels the Advantage Shining Smite gives attack rolls
 	// against its target.
 	ShiningAdvantage = "Shining Smite: the target sheds Bright Light, so attack rolls against it have Advantage"
@@ -190,6 +198,9 @@ func (e *Encounter) EndTurnEffect(id string, target uuid.UUID) bool {
 		if t.Amount == 1 {
 			a.Prone = false
 		}
+	}
+	if a := e.actor(target); a != nil && t.Kind == TurnEffectSlow {
+		a.SlowSpell = false
 	}
 	return true
 }

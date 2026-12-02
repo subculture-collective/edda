@@ -196,3 +196,45 @@ func fearHolds(a *combat.EncounterActor, t combat.TurnEffect) bool {
 	}
 	return false
 }
+
+// confirmSlow rolls each chosen creature's Wisdom save. One that fails has its
+// Speed halved, takes a -2 penalty to Armor Class and Dexterity saving throws,
+// can't take Reactions and can make only one attack with its Attack action,
+// while the caster concentrates, up to 1 minute; it saves again at the end of
+// each of its turns, a success ending the spell on it. Only the encounter's foes
+// are offered: an NPC takes no Bonus Action or spell, so the one-action limit
+// and the Somatic spell failure have nothing to act on.
+func confirmSlow(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
+	if !activeEncounter(encounter) || len(targets) < 1 || len(targets) > srd521.SlowTargets {
+		return ErrActionRefresh
+	}
+	cast := request.ActionID.String()
+	for _, t := range targets {
+		a := encounterActor(encounter, t.ID)
+		if t.Kind != "creature" || a == nil || a.Player || a.Ally {
+			return ErrActionRefresh
+		}
+		saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, t.ID, "wisdom", "none", dc, encounter)
+		if err != nil || saver.Defense == nil {
+			return cmpErr(err)
+		}
+		saved, err := saver.Save.Resolve(dice)
+		if err != nil {
+			return err
+		}
+		outcome := saveWord(saved, "wisdom") + ": no effect"
+		if !saved {
+			encounter.AddTurnEffect(combat.TurnEffect{ID: cast, Kind: combat.TurnEffectSlow, Spell: srd521.SlowSpell, CasterID: pc.ID, TargetID: t.ID, At: combat.TurnEnd, Ability: "wisdom", DC: dc, Concentration: true}, srd521.EncounterRoundsPerMinute)
+			outcome = saveWord(false, "wisdom") + ": it takes a -2 penalty to Armor Class and Dexterity saving throws, can't take Reactions and can make only one attack with its Attack action while you concentrate, up to 1 minute"
+			if a.FreeMovement {
+				outcome += "; Freedom of Movement keeps its Speed from being reduced"
+			} else {
+				a.SlowSpell = true
+				outcome += "; its Speed is halved"
+			}
+			outcome += ". It saves again at the end of each of its turns, a success ending the spell on it"
+		}
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
+	}
+	return nil
+}

@@ -14,6 +14,15 @@ const (
 	// HypnoticPatternSpell and FearSpell save every creature in their area.
 	HypnoticPatternSpell = "hypnotic-pattern"
 	FearSpell            = "fear"
+	SlowSpell            = "slow"
+
+	// SlowTargets is how many creatures one Slow affects; its Cube is 40 feet.
+	SlowTargets = 6
+	// SlowArmorPenalty is the penalty to Armor Class and Dexterity saving
+	// throws a slowed creature takes.
+	SlowArmorPenalty = 2
+	// SlowSource is the trusted source of the Slow spell.
+	SlowSource = prefix + "spells/slow"
 
 	// HypnoticPatternSource and FearSource are the trusted sources of the
 	// condition instances those spells leave.
@@ -51,6 +60,8 @@ var coverage2AreaSpells = []CohortSpell{
 	// Hypnotic Pattern: a 30-foot Cube within 120 feet, Somatic and Material only.
 	{ID: HypnoticPatternSpell, Label: "Hypnotic Pattern", Level: 3, Casting: CastingAction, Concentration: 60, RangeFeet: 120, NoVerbal: true, Somatic: true, MaterialText: "a pinch of confetti"},
 	// Fear: a 30-foot Cone from the caster.
+	// Slow: up to six creatures of the caster's choice in a 40-foot Cube.
+	{ID: SlowSpell, Label: "Slow", Level: 3, Casting: CastingAction, Concentration: 60, RangeFeet: 120, Somatic: true, MaterialText: "a drop of molasses", MaxTargets: SlowTargets},
 	{ID: FearSpell, Label: "Fear", Level: 3, Casting: CastingAction, Concentration: 60, Somatic: true, MaterialText: "a white feather"},
 }
 
@@ -64,6 +75,7 @@ func init() {
 	// higher slot adds nothing. A failure also lowers the creature's Hit Point
 	// maximum by the damage it took.
 	areaSpells[HypnoticPatternSpell] = AreaSpell{Shape: "cube", SizeFeet: 30, Ability: "wisdom", Effect: EffectHypnotic}
+	areaSpells[SlowSpell] = AreaSpell{Shape: "cube", SizeFeet: 40, Ability: "wisdom", Effect: EffectSlow}
 	areaSpells[FearSpell] = AreaSpell{Shape: "cone", SizeFeet: 30, FromCaster: true, Ability: "wisdom", Effect: EffectFear}
 	areaSpells[HarmSpell] = AreaSpell{Shape: "creature", Ability: "constitution", Damage: []DamageDice{{"necrotic", 14, 6}}, HalfOnSave: true, Fixed: true}
 }

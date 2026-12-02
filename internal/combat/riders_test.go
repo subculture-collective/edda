@@ -63,3 +63,25 @@ func TestAdvantageRiderThatNeedsSightIgnoresAnAttackerThatCannotSee(t *testing.T
 		t.Fatalf("effects left: %+v", e.TurnEffects)
 	}
 }
+
+func TestSlowHalvesSpeedTakesArmorAndDropsReactions(t *testing.T) {
+	e, p, n := meleeEncounter(t, 30)
+	foe := e.actor(n)
+	if e.Slowed(n) || e.ArmorPenalty(n) != 0 || !e.CanOpportunityAttack(n) || actorSpeed(*foe) != 30 {
+		t.Fatal("a creature that isn't slowed is slowed")
+	}
+	foe.SlowSpell = true
+	e.AddTurnEffect(TurnEffect{ID: "cast", Kind: TurnEffectSlow, Spell: srd521.SlowSpell, CasterID: p, TargetID: n, At: TurnEnd, Ability: "wisdom", DC: 15, Concentration: true}, 10)
+	if !e.Slowed(n) || e.ArmorPenalty(n) != srd521.SlowArmorPenalty || e.CanOpportunityAttack(n) || actorSpeed(*foe) != 15 {
+		t.Fatalf("slowed: %v %d %v %d", e.Slowed(n), e.ArmorPenalty(n), e.CanOpportunityAttack(n), actorSpeed(*foe))
+	}
+	// The player is not slowed by a record on the foe.
+	if e.Slowed(p) || e.ArmorPenalty(p) != 0 {
+		t.Fatal("Slow leaked to the caster")
+	}
+	// Ending the effect restores everything it took.
+	e.EndTurnEffect("cast", n)
+	if e.Slowed(n) || foe.SlowSpell || actorSpeed(*foe) != 30 || !e.CanOpportunityAttack(n) {
+		t.Fatalf("after: %+v", foe)
+	}
+}

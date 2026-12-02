@@ -200,6 +200,9 @@ type EncounterActor struct {
 	// Ally marks a friendly NPC on the player's side (allies.go). It is never
 	// the focus, and the encounter does not wait for it to fall.
 	Ally bool `json:"ally,omitempty"`
+	// SlowSpell says a failed Slow save halves the actor's Speed; the turn
+	// effect of the same name holds the rest of the spell.
+	SlowSpell bool `json:"slow_spell,omitempty"`
 	// SunderedBy is the Barbarian whose Sundering Blow gives the next attack
 	// roll by another creature against this actor +5, until the start of that
 	// Barbarian's next turn.
@@ -1256,5 +1259,9 @@ func actorSpeed(actor EncounterActor) int {
 		speed -= srd521.SlowFeet
 	}
 	speed -= srd521.ExhaustionSpeedFeet(actor.Exhaustion)
-	return max(0, speed-actor.SlowedFeet)
+	speed = max(0, speed-actor.SlowedFeet)
+	if actor.SlowSpell {
+		speed = srd521.HalvedSpeed(speed)
+	}
+	return speed
 }

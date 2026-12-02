@@ -57,6 +57,8 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			if err != nil {
 				return nil, "", err
 			}
+			// Slow takes 2 off its Armor Class.
+			ac -= encounter.ArmorPenalty(target.ID)
 			facts, conditionSources, err := encounter.PlayerAttack()
 			if err != nil {
 				return nil, "", ErrActionRefresh

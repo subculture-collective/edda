@@ -160,6 +160,8 @@ func confirmWildShapeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 		if err != nil {
 			return nil, err
 		}
+		// Slow takes 2 off its Armor Class.
+		ac -= encounter.ArmorPenalty(target.ID)
 		facts, conditionSources, err := encounter.PlayerAttack()
 		if err != nil {
 			return nil, ErrActionRefresh
