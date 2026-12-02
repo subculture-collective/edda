@@ -11230,7 +11230,7 @@
     "internal/game/spell_preview.go": "15e97f6bb569b65fcbfdb50f93aa41385d9ab006da61963fc9839651d771a0c0",
     "frontend/src/components/character/RulesSheet.tsx": "bbdc90634ef5bc26b7e2174f2c2fae8d1576847097fbfaf1c2be77e6c2028090",
     "frontend/src/components/character/ActionPreviewPanel.tsx": "2013eb323c67e92e82b61f2550d76ffc50699d5cd03511f8c7a7d7aacab2769e",
-    "tui/character/character.go": "21ad56f0fd0c9f835185f0d118c37e280671bbd2cfae997a0908ce16a59c3062",
+    "tui/character/character.go": "22348018cbda634a12f2dbee6ecfd4ae9e67bb7ea13c57fc76bc49d3c062cb70",
     "frontend/src/data/srd-coverage.json": "59c68c92e5396d1faae922e8bcf93f54cf36611702e69637fe4b4f0280573e41",
     "tui/app.go": "cc504291d5e7d6374004d3d4534b8ced76f9d731c228d2c6adc5f607e7d0414b",
     "tui/faith_test.go": "5ab9e2b7602445d710fede20aa286afaf8e51436523eefb97dc81520e2e3a53d",
