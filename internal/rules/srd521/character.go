@@ -107,6 +107,9 @@ type CharacterSheet struct {
 	// BoomingVoice marks a live Thaumaturgy voice: Advantage on Charisma
 	// (Intimidation) checks.
 	BoomingVoice bool `json:"booming_voice,omitempty"`
+	// RaiseDeadPenalty is the penalty a revived character takes on every D20
+	// Test until its Long Rests remove it.
+	RaiseDeadPenalty int `json:"raise_dead_penalty,omitempty"`
 	// TemporaryHP is the character's pool of Temporary Hit Points
 	// (buff_state.go). It is not part of HP.
 	TemporaryHP int `json:"temporary_hp,omitempty"`
@@ -325,7 +328,14 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	if err != nil {
 		return nil, err
 	}
-	if sheet.Exhaustion = exhaustion.Level(); sheet.Exhaustion > 0 && sheet.Defenses != nil {
+	penalty, err := DecodeRaiseDeadPenalty(stats)
+	if err != nil {
+		return nil, err
+	}
+	if penalty != nil {
+		sheet.RaiseDeadPenalty = penalty.Penalty
+	}
+	if sheet.Exhaustion = exhaustion.Level(); (sheet.Exhaustion > 0 || sheet.RaiseDeadPenalty > 0) && sheet.Defenses != nil {
 		sheet.Defenses["initiative"] = withExhaustion(sheet, sheet.Defenses["initiative"])
 	}
 	return sheet, nil

@@ -3,10 +3,13 @@
 package handlers_test
 
 import (
+	"context"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
+	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
 )
@@ -173,5 +176,122 @@ func TestIntegrationProtectionFromPoison(t *testing.T) {
 	again := e.cast("protection-from-poison", 2, e.mira)
 	if !strings.Contains(again.Results[0].Outcome, "no Poisoned condition to end") || !warded(e.mira) {
 		t.Fatalf("again: %+v", again)
+	}
+}
+
+// diamond gives the caster a diamond of gp worth.
+func (e *circleEnv) diamond(gp int) uuid.UUID {
+	e.t.Helper()
+	var id uuid.UUID
+	e.must(testPool.QueryRow(context.Background(), `INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,quantity,properties) VALUES($1,$2,'Diamond','misc','common',1,$3::jsonb) RETURNING id`, e.campaign, e.mira, `{"srd521_id":"diamond","value_gp":`+strconv.Itoa(gp)+`}`).Scan(&id))
+	return id
+}
+
+// kill records Bram's death at campaign second diedAt with the given ruling.
+func (e *circleEnv) kill(diedAt int, ruling map[string]any) {
+	e.t.Helper()
+	e.exec(`UPDATE player_characters SET hp=0,stats=jsonb_set(jsonb_set(stats,'{srd521_death_saves}','{"failures":3,"dead":true}'::jsonb),'{srd521_death}',$2::jsonb) WHERE id=$1`, e.bram, e.encode(map[string]any{"profile": "death-v1", "died_at": diedAt, "cause": "damage"}))
+	if ruling != nil {
+		e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_resurrection}',$2::jsonb) WHERE id=$1`, e.bram, e.encode(ruling))
+	}
+}
+
+func resurrection(undead, willing, vital bool) map[string]any {
+	return map[string]any{"profile": "resurrection-v1", "undead_at_death": undead, "spirit_willing": willing, "vital_parts_intact": vital}
+}
+
+// #947, #948: Raise Dead returns a creature dead up to 10 days (Gentle Repose
+// days do not count) and takes a -4 penalty that each Long Rest reduces by 1.
+func TestIntegrationRaiseDead(t *testing.T) {
+	e := newCircleEnv(t, "Raise Dead")
+	const day = 86400
+	e.setClock(20 * day)
+	e.kill(20*day-9*day, resurrection(false, true, true))
+	e.unavailable("raise-dead", 5, "diamond")
+	e.diamond(499)
+	e.unavailable("raise-dead", 5, "diamond")
+	diamond := e.diamond(500)
+	e.unavailable("raise-dead", 4, "level 5")
+	if p := e.prepare(e.spell("raise-dead", 5)); !p.Available || len(p.Targets) != 1 || !strings.Contains(p.Targets[0].Label, "dead") {
+		t.Fatalf("a 9 day old death: %+v", p)
+	}
+	// Every fact is required and independently refuses.
+	for name, change := range map[string]func(){
+		"11 days":    func() { e.kill(20*day-11*day, resurrection(false, true, true)) },
+		"undead":     func() { e.kill(20*day-day, resurrection(true, true, true)) },
+		"refuses":    func() { e.kill(20*day-day, resurrection(false, false, true)) },
+		"no head":    func() { e.kill(20*day-day, resurrection(false, true, false)) },
+		"no ruling":  func() { e.kill(20*day-day, nil) },
+		"bad fields": func() { e.kill(20*day-day, map[string]any{"profile": "resurrection-v1", "undead_at_death": false}) },
+	} {
+		e.exec(`UPDATE player_characters SET stats=stats-'srd521_resurrection' WHERE id=$1`, e.bram)
+		change()
+		if p := e.prepare(e.spell("raise-dead", 5)); p.Available {
+			t.Fatalf("%s: offered", name)
+		}
+	}
+	// Days under Gentle Repose don't count: dead 15 days, 8 of them preserved.
+	e.kill(20*day-15*day, resurrection(false, true, true))
+	if p := e.prepare(e.spell("raise-dead", 5)); p.Available {
+		t.Fatal("15 days offered")
+	}
+	e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_gentle_repose}',$2::jsonb) WHERE id=$1`, e.bram, e.encode([]map[string]any{{"cast_id": uuid.NewString(), "started_at": 20*day - 14*day, "expires_at": 20*day - 6*day}}))
+	e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_poisoned_note}','1'::jsonb) WHERE id=$1`, e.bram)
+	e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_conditions}',$2::jsonb) WHERE id=$1`, e.bram, `{"instances":[{"id":"p1","condition":"poisoned","source":"srd-5.2.1:content/spells/ray-of-sickness"},{"id":"b1","condition":"blinded","source":"srd-5.2.1:content/spells/color-spray"}]}`)
+	before := campaignSnapshot(t, e.campaign)
+	preview := e.prepare(e.spell("raise-dead", 5))
+	if !preview.Available || e.dice.calls != 0 || campaignSnapshot(t, e.campaign) != before {
+		t.Fatalf("preview: %+v", preview)
+	}
+	if raw := e.encode(preview); strings.Contains(raw, "resurrection") || strings.Contains(raw, "died_at") {
+		t.Fatalf("preview disclosed a fact: %s", raw)
+	}
+	cast := e.cast("raise-dead", 5, e.bram)
+	if e.scalar(`SELECT hp::text FROM player_characters WHERE id=$1`, e.bram) != "1" || e.scalar(`SELECT quantity::text FROM items WHERE id=$1`, diamond) != "0" || !strings.Contains(cast.Results[0].Outcome, "-4 penalty") {
+		t.Fatalf("cast: %+v", cast)
+	}
+	if got := e.scalar(`SELECT string_agg(i->>'condition',',') FROM player_characters,jsonb_array_elements(stats#>'{srd521_conditions,instances}') i WHERE id=$1`, e.bram); got != "blinded" {
+		t.Fatalf("poison not neutralized or blindness lost: %q", got)
+	}
+	if got := e.scalar(`SELECT concat_ws(' ',stats->>'srd521_death',stats->>'srd521_resurrection',stats->>'srd521_gentle_repose') FROM player_characters WHERE id=$1`, e.bram); got != "" {
+		t.Fatalf("revival facts left: %q", got)
+	}
+	// The penalty takes 4 from every D20 Test, never as Disadvantage.
+	if sheet := e.sheetOf(e.bram); sheet.RaiseDeadPenalty != 4 {
+		t.Fatalf("sheet penalty: %d", sheet.RaiseDeadPenalty)
+	}
+	base := e.checkOf(e.mira, "ability-check", "strength", "athletics").Modifier.Value
+	penalised := e.checkOf(e.bram, "ability-check", "strength", "athletics")
+	if penalised.Mode != "ordinary" || !slices.Contains(penalised.SourceIDs, "srd-5.2.1:content/spells/raise-dead") || !slices.ContainsFunc(penalised.Modifier.Derivation, func(t srd521.Term) bool { return t.Value == -4 }) {
+		t.Fatalf("check: %+v (Mira %d)", penalised, base)
+	}
+}
+
+// #948: only the revived character's own completed Long Rest reduces the
+// penalty, by one each, and it ends at 0.
+func TestIntegrationRaiseDeadPenaltyEndsWithLongRests(t *testing.T) {
+	f := newResourceTable(t, "paladin", 5, 16)
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_raise_dead_penalty}',$2::jsonb) WHERE id=$1`, f.actor, `{"penalty":4,"cast_id":"c1"}`)
+	if f.sheet().RaiseDeadPenalty != 4 {
+		t.Fatalf("sheet: %d", f.sheet().RaiseDeadPenalty)
+	}
+	// A Short Rest changes nothing.
+	f.restOnce(game.ActionIntent{Kind: srd521.ShortRest})
+	if f.sheet().RaiseDeadPenalty != 4 {
+		t.Fatal("a Short Rest changed it")
+	}
+	for want := 3; want >= 0; want-- {
+		f.exec(`UPDATE player_characters SET stats=stats#-'{srd521,features,last_long_rest}' WHERE id=$1`, f.actor)
+		rest := f.restOnce(game.ActionIntent{Kind: srd521.LongRest})
+		if rest.RaiseDead == nil || rest.RaiseDead.After != want || f.sheet().RaiseDeadPenalty != want {
+			t.Fatalf("after a Long Rest: %+v sheet %d, want %d", rest.RaiseDead, f.sheet().RaiseDeadPenalty, want)
+		}
+	}
+	if f.text(`SELECT (stats ? 'srd521_raise_dead_penalty')::text FROM player_characters WHERE id=$1`, f.actor) != "false" {
+		t.Fatal("penalty kept at 0")
+	}
+	f.exec(`UPDATE player_characters SET stats=stats#-'{srd521,features,last_long_rest}' WHERE id=$1`, f.actor)
+	if rest := f.restOnce(game.ActionIntent{Kind: srd521.LongRest}); rest.RaiseDead != nil {
+		t.Fatalf("no penalty, yet: %+v", rest.RaiseDead)
 	}
 }

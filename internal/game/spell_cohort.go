@@ -853,6 +853,7 @@ var cohortRules = map[string]string{
 	srd521.SorcerousBurstSpell:    "A ranged spell attack against a creature or object within 120 feet: 1d8 damage of a type you choose (Acid, Cold, Fire, Lightning, Poison, Psychic or Thunder), with more dice at total levels 5, 11 and 17. Each d8 that shows an 8 lets you roll one more d8 and add it, up to your spellcasting modifier in extra dice for the cast.",
 	srd521.SunburstSpell:          "Each creature in a 60-foot-radius Sphere at a ruled point within 150 feet makes a Constitution saving throw, taking 12d6 Radiant damage and becoming Blinded for 1 minute on a failure, or half damage on a success. A Blinded creature saves again at the end of each of its turns. Encounter only for the Blinded condition.",
 	srd521.VitriolicSphereSpell:   "Each creature in a 20-foot-radius Sphere at a ruled point within 150 feet makes a Dexterity saving throw, taking 10d4 Acid damage now and 5d4 Acid damage at the end of its next turn on a failure, or half of the first damage and nothing later on a success; +2d4 to the first damage for each slot level above 4. The later damage waits only for a creature in the encounter.",
+	srd521.RaiseDeadSpell:         "A 1 hour casting: a dead creature you touch returns with 1 Hit Point if it died no more than 10 days ago (Gentle Repose days don't count), was not Undead when it died, its spirit is willing and its body keeps every part it needs to live. It neutralizes the poisons the creature died with and closes mortal wounds, restores no missing body part, and leaves a -4 penalty on every D20 Test that each of the creature's completed Long Rests reduces by 1. Consumes a diamond you own recorded at 500 GP or more. Outside encounters only.",
 	srd521.GreaterRestoration:     "A creature you touch loses one chosen effect. Offered here: the Charmed or Petrified condition from every source, one Exhaustion level, or one reduction to its Hit Point maximum, which heals nothing. Fixture restriction: yourself and your own characters. Consumes diamond dust worth 100+ GP.",
 }
 
@@ -1019,6 +1020,24 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		})
 		if plan.Material, err = readCostlyItem(ctx, database, campaign.ID, pc.ID, srd521.RevivifyDiamondID, srd521.RevivifyDiamondMinGP, lock); err == nil && plan.Material == nil {
 			blocked = "Revivify consumes a diamond you own recorded at 300 GP or more."
+		}
+	case spell.ID == srd521.RaiseDeadSpell:
+		var found, remains []CohortTarget
+		if found, err = characters(cohortNeeds{rangeFeet: rangeFeet}); err == nil {
+			remains, err = readCohortRemains(ctx, database, campaign, pc, 5, lock)
+		}
+		if err != nil {
+			break
+		}
+		// Only a creature known to be raisable is offered: a recorded death within
+		// ten days, and a full ruling of its state. A refusal never says which
+		// fact failed.
+		plan.Targets = slices.DeleteFunc(append(found, remains...), func(t CohortTarget) bool {
+			saves, decodeErr := srd521.DecodeDeathSaves(t.Raw)
+			return (t.Kind == "character" && (decodeErr != nil || !saves.Dead)) || !srd521.Raisable(t.Raw, now)
+		})
+		if plan.Material, err = readCostlyItem(ctx, database, campaign.ID, pc.ID, srd521.RevivifyDiamondID, srd521.RaiseDeadDiamondMinGP, lock); err == nil && plan.Material == nil {
+			blocked = "Raise Dead consumes a diamond you own recorded at 500 GP or more."
 		}
 	case spell.ID == srd521.AnimateDeadSpell:
 		err = prepareAnimateDead(ctx, database, campaign, pc, plan, intent.SlotLevel, now, lock)
@@ -1195,7 +1214,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			label += " (nonmagical plant)"
 		}
 		label += t.Detail
-		if spell.ID == srd521.RevivifySpell && t.Kind == "character" {
+		if (spell.ID == srd521.RevivifySpell || spell.ID == srd521.RaiseDeadSpell) && t.Kind == "character" {
 			label = t.Name + " (your character; dead)"
 		}
 		target := ActionTarget{ID: t.ID, Label: label}
@@ -1289,7 +1308,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		slotMissing = reason
 	}
 	switch spell.ID {
-	case srd521.RevivifySpell:
+	case srd521.RevivifySpell, srd521.RaiseDeadSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RevivifyDiamondID, Amount: 1})
 	case srd521.GreaterRestoration, srd521.StoneskinSpell, srd521.NondetectionSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RestorationDustID, Amount: 1})

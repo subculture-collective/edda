@@ -1,6 +1,7 @@
 package srd521
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 )
@@ -182,4 +183,105 @@ func ProtectionFromPoisonSaveAdvantage(warded bool, againstCondition string) boo
 // ProtectionFromPoisonResistance is the Poison Resistance of one live ward.
 func ProtectionFromPoisonResistance(castID string) ResistanceSource {
 	return ResistanceSource{ID: ProtectionFromPoisonSpell + "-" + castID, DamageType: "poison", Name: "Protection from Poison", Origin: "Protection from Poison", Ends: "after 1 hour"}
+}
+
+// Raise Dead (SRD 5.2.1 PDF p. 157; adapted): a 1 hour cast, V S, M (a diamond
+// worth 500+ GP, consumed), touch. A creature dead no longer than 10 days
+// returns with 1 Hit Point if it was not Undead when it died, its spirit is
+// willing and at liberty, and its body keeps every part it needs to live. The
+// spell neutralizes the poisons it died with and closes mortal wounds, restores
+// no missing part, and leaves a -4 penalty on every D20 Test that each
+// completed Long Rest reduces by 1.
+const (
+	RaiseDeadSpell          = "raise-dead"
+	RaiseDeadMaxSeconds     = 10 * 86400
+	RaiseDeadDiamondMinGP   = 500
+	RaiseDeadPenaltyInitial = 4
+
+	// ResurrectionKey holds the GM's ruling on a dead creature's state: whether
+	// it was Undead when it died, whether its spirit is willing and at liberty,
+	// and whether its body keeps its vital parts. The model can write none of
+	// it, and a creature with no such ruling can't be raised.
+	ResurrectionKey     = "srd521_resurrection"
+	resurrectionProfile = "resurrection-v1"
+	// RaiseDeadPenaltyKey holds a revived character's remaining penalty.
+	RaiseDeadPenaltyKey = "srd521_raise_dead_penalty"
+	raiseDeadSource     = prefix + "spells/raise-dead"
+)
+
+// Resurrection is the ruling on one dead creature. Each field is required.
+type Resurrection struct {
+	Profile       string `json:"profile"`
+	UndeadAtDeath *bool  `json:"undead_at_death"`
+	SpiritWilling *bool  `json:"spirit_willing"`
+	VitalParts    *bool  `json:"vital_parts_intact"`
+}
+
+// Raisable reports whether the creature whose stats or properties these are can
+// be raised at campaign second now: its death is recorded (not old age), at most
+// 10 days of it count (Gentle Repose days do not), and a full ruling says it
+// was not Undead, its spirit is willing and its body keeps its vital parts. Any
+// missing or unreadable fact is unknown, which fails closed.
+func Raisable(data []byte, now int) bool {
+	var death DeathRecord
+	if found, err := strictKey(data, DeathRecordKey, &death); !found || err != nil {
+		return false
+	}
+	var reposes []ReposeInterval
+	if _, err := strictKey(data, "srd521_gentle_repose", &reposes); err != nil {
+		return false
+	}
+	var facts Resurrection
+	if found, err := strictKey(data, ResurrectionKey, &facts); !found || err != nil || facts.Profile != resurrectionProfile || facts.UndeadAtDeath == nil || facts.SpiritWilling == nil || facts.VitalParts == nil {
+		return false
+	}
+	return !*facts.UndeadAtDeath && *facts.SpiritWilling && *facts.VitalParts && death.Profile == deathRecordProfile && slices.Contains(revivableCauses, death.Cause) && death.DiedAt >= 0 && death.DiedAt <= now && RevivalElapsed(death.DiedAt, now, reposes) <= RaiseDeadMaxSeconds
+}
+
+// RaiseDeadPenalty is a revived character's remaining penalty on every D20
+// Test, 4 at first and 1 less after each of its own completed Long Rests.
+type RaiseDeadPenalty struct {
+	Penalty int    `json:"penalty"`
+	CastID  string `json:"cast_id"`
+}
+
+// DecodeRaiseDeadPenalty strictly reads a stored penalty; missing is none.
+func DecodeRaiseDeadPenalty(stats []byte) (*RaiseDeadPenalty, error) {
+	var p RaiseDeadPenalty
+	found, err := strictKey(stats, RaiseDeadPenaltyKey, &p)
+	if !found {
+		return nil, nil
+	}
+	if err != nil || p.CastID == "" || p.Penalty < 1 || p.Penalty > RaiseDeadPenaltyInitial {
+		return nil, fmt.Errorf("invalid saved Raise Dead penalty")
+	}
+	return &p, nil
+}
+
+// RaiseDeadPenaltyTerm is the D20 Test term for a penalty of n.
+func RaiseDeadPenaltyTerm(n int) (Term, bool) {
+	if n <= 0 {
+		return Term{}, false
+	}
+	return Term{Label: fmt.Sprintf("Raise Dead penalty %d", n), Value: -n, SourceID: raiseDeadSource}, true
+}
+
+// AfterLongRest is the penalty after one more completed Long Rest: one less,
+// and none at 0.
+func (p *RaiseDeadPenalty) AfterLongRest() *RaiseDeadPenalty {
+	if p == nil || p.Penalty <= 1 {
+		return nil
+	}
+	return &RaiseDeadPenalty{Penalty: p.Penalty - 1, CastID: p.CastID}
+}
+
+func init() {
+	paladinWave3Spells = append(paladinWave3Spells, CohortSpell{ID: RaiseDeadSpell, Label: "Raise Dead", Level: 5, Casting: CastingHour, RangeFeet: 5, Somatic: true, MaterialText: "a diamond worth 500+ GP, consumed", Costly: true})
+	endingEffects[raiseDeadSource] = []string{ConditionPoisoned}
+}
+
+// RaiseDeadChange is one Long Rest's change to a Raise Dead penalty.
+type RaiseDeadChange struct {
+	Before int `json:"before"`
+	After  int `json:"after"`
 }

@@ -176,9 +176,16 @@ func ExhaustionSpeedFeet(level int) int { return 5 * max(0, level) }
 
 // withExhaustion adds the sheet's Exhaustion term to a D20 Test modifier.
 func withExhaustion(sheet *CharacterSheet, modifier Value) Value {
-	t, ok := ExhaustionTerm(sheet.Exhaustion)
-	if !ok {
+	terms := append([]Term(nil), modifier.Derivation...)
+	if t, ok := ExhaustionTerm(sheet.Exhaustion); ok {
+		terms = append(terms, t)
+	}
+	// A revived character's Raise Dead penalty takes from every D20 Test too.
+	if t, ok := RaiseDeadPenaltyTerm(sheet.RaiseDeadPenalty); ok {
+		terms = append(terms, t)
+	}
+	if len(terms) == len(modifier.Derivation) {
 		return modifier
 	}
-	return derived(append(append([]Term(nil), modifier.Derivation...), t)...)
+	return derived(terms...)
 }
