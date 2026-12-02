@@ -1113,6 +1113,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		receipt, tool, label = advancement, "srd_advancement", advancement.Label()
 		if advancement.Entered != "" {
 			narrative = fmt.Sprintf("%s saved: %s HP choice, d%d value %d, maximum HP %d to %d. Current HP unchanged. Proficiency Bonus +%d from the character level; later-class proficiencies and level 1 features only.", label, advancement.Choice, srd521.MulticlassHitDie(advancement.Entered), advancement.Die, advancement.MaxHPBefore, advancement.MaxHPAfter, srd521.ProficiencyBonus(advancement.LevelAfter))
+		} else if advancement.Raised != "" {
+			narrative = fmt.Sprintf("%s saved: %s HP choice, d%d value %d, maximum HP %d to %d. Current HP unchanged. Proficiency Bonus +%d from the character level; features follow each class's own level.", label, advancement.Choice, srd521.MulticlassHitDie(advancement.Raised), advancement.Die, advancement.MaxHPBefore, advancement.MaxHPAfter, srd521.ProficiencyBonus(advancement.LevelAfter))
 		} else if advancement.Class == "" {
 			narrative = fmt.Sprintf("Fighter level 2 saved: %s HP choice, d10 value %d, maximum HP %d to %d. Current HP unchanged. Defense and weapon mastery choices retained. Action Surge available on your encounter turn; Tactical Mind supports a saved failed check from the selected Edda Easy Strength (Athletics) DC 10 fixture.", advancement.Choice, advancement.Die, advancement.MaxHPBefore, advancement.MaxHPAfter)
 		} else if advancement.Class == "barbarian" {

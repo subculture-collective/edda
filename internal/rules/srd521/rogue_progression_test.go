@@ -1,6 +1,7 @@
 package srd521
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 )
@@ -392,5 +393,130 @@ func TestRogueLevelOneRow(t *testing.T) {
 	sheet.Progression.CurrentXP = 300
 	if r, err := Advance(&f.build, sheet, 1, "fixed", nil); err != nil || r.HPGain != 7 || r.LevelAfter != 2 {
 		t.Fatalf("%v %+v", err, r)
+	}
+}
+
+// #1150 and #1151 (#2158): the Rogue 1 to 2 and 2 to 3 rows, as a first class
+// and as a later class. XP and the live Proficiency Bonus follow the total
+// character level after the transition, never the Rogue's own row; the Hit Die
+// and features follow the Rogue level.
+func TestRogueLevelTwoAndThreeRows(t *testing.T) {
+	for _, tc := range []struct {
+		from, xp int
+		feature  string
+	}{{1, 300, FeatureCunningAction}, {2, 900, FeatureSteadyAim}} {
+		// Pure-class witness: total level from+1, PB 2, fixed 5 + 2.
+		f := rogueBuild(t, tc.from)
+		sheet := f.sheet()
+		sheet.Progression.CurrentXP = tc.xp - 1
+		if _, err := Advance(&f.build, sheet, tc.from, "fixed", nil); err == nil {
+			t.Fatalf("Rogue %d advanced at %d XP", tc.from, tc.xp-1)
+		}
+		sheet.Progression.CurrentXP = tc.xp
+		r, err := Advance(&f.build, sheet, tc.from, "fixed", nil)
+		if err != nil || r.HPGain != 7 || r.LevelAfter != tc.from+1 || r.Raised != "" {
+			t.Fatalf("Rogue %d: %v %+v", tc.from, err, r)
+		}
+		f.level, f.hp, f.xp = tc.from+1, f.hp+7, tc.xp
+		after := f.sheet()
+		if after.Proficiency.Value != 2 || after.Progression.LevelXP != tc.xp || !HasFeature(after, tc.feature) || SneakAttackDice(RogueLevel(after)) != (tc.from+2)/2 {
+			t.Errorf("Rogue %d: PB %d %+v %v", tc.from+1, after.Proficiency.Value, after.Progression, capabilityIDs(after))
+		}
+	}
+
+	// Later-class witnesses: Fighter 4 / Rogue 1 to Rogue 2 is total level 6
+	// (14,000 XP, PB 3); Fighter 4 / Rogue 2 to Rogue 3 is total level 7
+	// (23,000 XP, PB 3). Fighter 1 first-level 10 + 2, three Fighter levels
+	// of 6 + 2, and 5 + 2 for each Rogue level.
+	for _, tc := range []struct {
+		rogue, xp int
+		feature   string
+	}{{1, 14000, FeatureCunningAction}, {2, 23000, FeatureSteadyAim}} {
+		level, hp := 4+tc.rogue, 12+3*8+tc.rogue*7
+		b := multiclassBuild("rogue", ClassLevel{"fighter", 4}, ClassLevel{"rogue", tc.rogue})
+		b.Multiclass.Enter.Skill = ""
+		sheet, err := projectMulticlass(b, level, hp, clericLevelXP[level])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if sheet.Progression.NextLevelXP != tc.xp {
+			t.Fatalf("next XP %d", sheet.Progression.NextLevelXP)
+		}
+		// The Rogue table's own XP is not the character's.
+		sheet.Progression.CurrentXP = tc.xp - 1
+		if _, err := Advance(&b, sheet, level, "fixed", nil); err == nil {
+			t.Fatalf("Rogue %d raised below %d XP", tc.rogue, tc.xp)
+		}
+		sheet.Progression.CurrentXP = tc.xp
+		r, err := Advance(&b, sheet, level, "fixed", nil)
+		if err != nil || r.HPGain != 7 || r.Raised != "rogue" || r.Entered != "" || r.ClassLevel != tc.rogue+1 || r.LevelAfter != level+1 || b.HitDice != level+1 {
+			t.Fatalf("%v %+v", err, r)
+		}
+		if want := fmt.Sprintf("Rogue level %d (character level %d)", tc.rogue+1, level+1); r.Label() != want {
+			t.Errorf("label %q", r.Label())
+		}
+		after, err := projectMulticlass(b, level+1, hp+7, tc.xp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if after.Proficiency.Value != 3 || after.Progression.LevelXP != tc.xp || resourceMax(after, "hit-dice-d8") != tc.rogue+1 || resourceMax(after, "hit-dice-d10") != 4 || !slices.Contains(capabilityIDs(after), tc.feature) {
+			t.Errorf("Rogue %d: PB %d %+v %v", tc.rogue+1, after.Proficiency.Value, after.Progression, capabilityIDs(after))
+		}
+		// The saved advancement is the Rogue's, not a second entry.
+		if _, ok := SupportedTransition(&b, after, level+1); ok {
+			t.Error("advanced twice")
+		}
+		// A saved raise labelled as an entry, or a raise past the
+		// transition, does not project.
+		forged := b
+		saved := *b.Advancement
+		saved.Entered, saved.Raised = "rogue", ""
+		forged.Advancement = &saved
+		if _, err := projectMulticlass(forged, level+1, hp+7, tc.xp); err == nil {
+			t.Error("a raise saved as an entry projected")
+		}
+	}
+
+	// The later class consumes its own admission: Dexterity 12 refuses the
+	// raise and the fixture itself.
+	b := multiclassBuild("rogue", ClassLevel{"fighter", 4}, ClassLevel{"rogue", 1})
+	b.Multiclass.Enter.Skill = ""
+	b.Abilities["dexterity"] = 12
+	if _, err := projectMulticlass(b, 5, 12+24+7, 14000); err == nil {
+		t.Error("Rogue levels without Dexterity 13 projected")
+	}
+	// A rolled raise uses the Rogue's d8, never the Fighter's d10.
+	c := multiclassBuild("rogue", ClassLevel{"fighter", 4}, ClassLevel{"rogue", 1})
+	c.Multiclass.Enter.Skill = ""
+	s, err := projectMulticlass(c, 5, 43, 14000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, err := Advance(&c, s, 5, "roll", fixedDice(7)); err != nil || r.Die != 8 || r.HPGain != 10 {
+		t.Errorf("%v %+v", err, r)
+	}
+	if _, err := projectMulticlass(c, 6, 53, 14000); err != nil {
+		t.Errorf("rolled 8: %v", err)
+	}
+}
+
+// Raising the first class on the multiclass fixture: Fighter 4 / Rogue 1 to
+// Fighter 5 gains the Fighter's d10 and Extra Attack from Fighter level 5.
+func TestMulticlassRaisesTheFirstClass(t *testing.T) {
+	b := multiclassBuild("fighter", ClassLevel{"fighter", 4}, ClassLevel{"rogue", 1})
+	sheet, err := projectMulticlass(b, 5, 43, 14000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := Advance(&b, sheet, 5, "fixed", nil)
+	if err != nil || r.Raised != "fighter" || r.HPGain != 8 || r.Label() != "Fighter level 5 (character level 6)" {
+		t.Fatalf("%v %+v", err, r)
+	}
+	after, err := projectMulticlass(b, 6, 51, 14000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resourceMax(after, "hit-dice-d10") != 5 || !slices.Contains(capabilityIDs(after), FeatureExtraAttack) || slices.Contains(capabilityIDs(after), FeatureCunningAction) {
+		t.Errorf("%+v %v", after.Resources, capabilityIDs(after))
 	}
 }
