@@ -520,3 +520,107 @@ func TestMulticlassRaisesTheFirstClass(t *testing.T) {
 		t.Errorf("%+v %v", after.Resources, capabilityIDs(after))
 	}
 }
+
+// #1152-#1168 (#2158): the Rogue 3 to 4 through 19 to 20 rows, each as a first
+// class and, where the total stays at most 20, as a later class after Fighter
+// levels. XP and the live Proficiency Bonus follow the total character level
+// after the transition, the Hit Die (d8, fixed 5 + 2) and features the Rogue
+// level. The Ability Score Improvement and Epic Boon rows grant their feat
+// through the shared feat selection (TestClassFeatGrantsAndEpicBoons).
+func TestRogueLevelRowsFourThroughTwenty(t *testing.T) {
+	gained := map[int][]string{5: {FeatureCunningStrike, FeatureUncannyDodge}, 7: {FeatureEvasion, FeatureReliableTalent}, 11: {FeatureImprovedCunningStrike}, 14: {FeatureDeviousStrikes}, 15: {FeatureSlipperyMind}, 18: {FeatureElusive}, 20: {FeatureStrokeOfLuck}}
+	for _, tc := range []struct {
+		from, xp, pb             int
+		fighter, laterXP, latePB int
+	}{
+		{3, 2700, 2, 4, 34000, 3}, {4, 6500, 3, 4, 48000, 4}, {5, 14000, 3, 4, 64000, 4}, {6, 23000, 3, 4, 85000, 4},
+		{7, 34000, 3, 4, 100000, 4}, {8, 48000, 4, 4, 120000, 5}, {9, 64000, 4, 4, 140000, 5}, {10, 85000, 4, 4, 165000, 5},
+		{11, 100000, 4, 4, 195000, 5}, {12, 120000, 5, 4, 225000, 6}, {13, 140000, 5, 4, 265000, 6}, {14, 165000, 5, 4, 305000, 6},
+		{15, 195000, 5, 4, 355000, 6}, {16, 225000, 6, 1, 265000, 6}, {17, 265000, 6, 1, 305000, 6}, {18, 305000, 6, 1, 355000, 6},
+		{19, 355000, 6, 0, 0, 0},
+	} {
+		to := tc.from + 1
+		// Pure-class witness.
+		f := rogueBuild(t, tc.from)
+		sheet := f.sheet()
+		sheet.Progression.CurrentXP = tc.xp - 1
+		if _, err := Advance(&f.build, sheet, tc.from, "fixed", nil); err == nil {
+			t.Fatalf("Rogue %d advanced at %d XP", tc.from, tc.xp-1)
+		}
+		sheet.Progression.CurrentXP = tc.xp
+		r, err := Advance(&f.build, sheet, tc.from, "fixed", nil)
+		if err != nil || r.HPGain != 7 || r.LevelAfter != to || r.Raised != "" {
+			t.Fatalf("Rogue %d: %v %+v", tc.from, err, r)
+		}
+		f.level, f.hp, f.xp = to, f.hp+7, tc.xp
+		after := f.sheet()
+		if after.Proficiency.Value != tc.pb || after.Progression.LevelXP != tc.xp || SneakAttackDice(RogueLevel(after)) != (to+1)/2 {
+			t.Errorf("Rogue %d: PB %d %+v", to, after.Proficiency.Value, after.Progression)
+		}
+		for _, feature := range gained[to] {
+			if !HasFeature(after, feature) || HasFeature(sheet, feature) {
+				t.Errorf("Rogue %d: %s", to, feature)
+			}
+		}
+		// A forged Proficiency Bonus is not the live one.
+		if _, err := Project(f.stats(nil), to, f.hp, f.hp, tc.xp-1); err == nil {
+			t.Errorf("Rogue %d projected below its XP", to)
+		}
+
+		// Later-class witness: Fighter levels first (Fighter 1 at 10 + 2,
+		// later Fighter levels at 6 + 2), then the Rogue levels.
+		if tc.fighter == 0 {
+			// Any other class plus Rogue 20 passes 20: Fighter 1 / Rogue 19
+			// can't advance.
+			b := multiclassBuild("rogue", ClassLevel{"fighter", 1}, ClassLevel{"rogue", 19})
+			b.Multiclass.Enter.Skill = ""
+			s, err := projectMulticlass(b, 20, 12+19*7, 355000)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s.Progression.CurrentXP = 355000
+			if _, ok := SupportedTransition(&b, s, 20); ok {
+				t.Error("Fighter 1 / Rogue 19 advanced past level 20")
+			}
+			continue
+		}
+		level, hp := tc.fighter+tc.from, 12+(tc.fighter-1)*8+tc.from*7
+		b := multiclassBuild("rogue", ClassLevel{"fighter", tc.fighter}, ClassLevel{"rogue", tc.from})
+		b.Multiclass.Enter.Skill = ""
+		s, err := projectMulticlass(b, level, hp, clericLevelXP[level])
+		if err != nil {
+			t.Fatalf("Fighter %d / Rogue %d: %v", tc.fighter, tc.from, err)
+		}
+		if s.Progression.NextLevelXP != tc.laterXP {
+			t.Fatalf("Fighter %d / Rogue %d: next XP %d", tc.fighter, tc.from, s.Progression.NextLevelXP)
+		}
+		s.Progression.CurrentXP = tc.laterXP - 1
+		if _, err := Advance(&b, s, level, "fixed", nil); err == nil {
+			t.Fatalf("Rogue %d raised below %d XP", tc.from, tc.laterXP)
+		}
+		s.Progression.CurrentXP = tc.laterXP
+		r, err = Advance(&b, s, level, "fixed", nil)
+		if err != nil || r.HPGain != 7 || r.Raised != "rogue" || r.ClassLevel != to || r.LevelAfter != level+1 {
+			t.Fatalf("Fighter %d / Rogue %d: %v %+v", tc.fighter, tc.from, err, r)
+		}
+		later, err := projectMulticlass(b, level+1, hp+7, tc.laterXP)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if later.Proficiency.Value != tc.latePB || later.Progression.LevelXP != tc.laterXP || resourceMax(later, "hit-dice-d8") != to || resourceMax(later, "hit-dice-d10") != tc.fighter {
+			t.Errorf("Fighter %d / Rogue %d: PB %d %+v", tc.fighter, to, later.Proficiency.Value, later.Progression)
+		}
+		for _, feature := range gained[to] {
+			if !slices.Contains(capabilityIDs(later), feature) {
+				t.Errorf("Fighter %d / Rogue %d: %s", tc.fighter, to, feature)
+			}
+		}
+		// The later class consumes its own admission: Dexterity 12 refuses it.
+		noDex := multiclassBuild("rogue", ClassLevel{"fighter", tc.fighter}, ClassLevel{"rogue", tc.from})
+		noDex.Multiclass.Enter.Skill = ""
+		noDex.Abilities["dexterity"] = 12
+		if _, err := projectMulticlass(noDex, level, hp, clericLevelXP[level]); err == nil {
+			t.Errorf("Fighter %d / Rogue %d without Dexterity 13 projected", tc.fighter, tc.from)
+		}
+	}
+}

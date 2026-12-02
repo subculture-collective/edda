@@ -100,7 +100,9 @@ type InitiativeRecovery struct {
 	Rage         *UsesChange `json:"rage,omitempty"`
 	WildShape    *UsesChange `json:"wild_shape,omitempty"`
 	Focus        *UsesChange `json:"focus,omitempty"`
-	SourceIDs    []string    `json:"source_ids"`
+	// Fate is Boon of Fate's Improve Fate use regained (boon_fate.go).
+	Fate      *UsesChange `json:"improve_fate,omitempty"`
+	SourceIDs []string    `json:"source_ids"`
 }
 
 // PersistentRageReason names why Persistent Rage can't regain Rage uses as

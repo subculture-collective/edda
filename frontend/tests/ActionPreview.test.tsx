@@ -663,6 +663,26 @@ it('offers Cutting Words, not an opportunity attack, for a hit waiting for the B
   await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
   expect(vi.mocked(previewCharacterAction).mock.lastCall?.[1]).toMatchObject({ actor_id: 'hero', kind: 'combat-cutting-words', entry_id: 'attack' });
 });
+it('offers Improve Fate, not a Reaction, for a hit waiting for Boon of Fate', async () => {
+  const pending = { id: 'hit', target_id: 'foe', weapon_id: '00000000-0000-0000-0000-000000000000', space_revision: 'r', improve_fate: { index: 0, armor_class: 11, attack: { weapon: 'Bite', outcome: 'hit', die: 10, total: 14, damage: 7, damage_type: 'piercing' } } };
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-improve-fate', entry_id: 'penalty' }, available: false, reason: 'This Improve Fate trigger is unavailable.' });
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="fate" actorId="hero" sheet={sheet} reaction={{ available: true, pending }} /></QueryClientProvider>);
+  expect(screen.queryByRole('option', { name: /opportunity attack|Deflect|Cutting Words/i })).not.toBeInTheDocument();
+  expect(screen.getByRole('option', { name: /Decline Improve Fate/ })).toBeInTheDocument();
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'combat-improve-fate:penalty');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(vi.mocked(previewCharacterAction).mock.lastCall?.[1]).toMatchObject({ actor_id: 'hero', kind: 'combat-improve-fate', entry_id: 'penalty' });
+});
+it('offers Improve Fate on a failed save only while its use is left', () => {
+  const failed = { failed_save: { ability: 'constitution', total: 14, dc: 19 } };
+  const left = { ...sheet, ...failed, resources: [{ id: 'improve-fate', label: 'Improve Fate', current: 1, maximum: 1, source_id: 's' }] } as unknown as CharacterSheetProjection;
+  const { unmount } = render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="fate-save" actorId="hero" sheet={left} /></QueryClientProvider>);
+  expect(screen.getByRole('option', { name: 'Add 2d4 with Improve Fate' })).toHaveValue('failed-save-choice:boon-of-fate');
+  unmount();
+  const spent = { ...left, resources: [{ id: 'improve-fate', label: 'Improve Fate', current: 0, maximum: 1, source_id: 's' }] } as unknown as CharacterSheetProjection;
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="fate-spent" actorId="hero" sheet={spent} /></QueryClientProvider>);
+  expect(screen.queryByRole('option', { name: 'Add 2d4 with Improve Fate' })).not.toBeInTheDocument();
+});
 it('does not offer Monk choices to a sheet without the features', () => {
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="plain" actorId="hero" sheet={sheet} /></QueryClientProvider>);
   expect(screen.queryByRole('option', { name: /Martial Arts|Empowered Strikes|Self-Restoration/ })).not.toBeInTheDocument();

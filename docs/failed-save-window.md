@@ -38,6 +38,7 @@ Action `failed-save-choice` with `entry_id`:
 | `indomitable` | Rerolls the save with the Fighter level added; the new roll stands even if worse. Spends one use. |
 | `bardic-inspiration` | Rolls the held die and adds it to the failed total; the save succeeds if the new total meets the DC. The die is removed from the character when rolled, whatever the outcome. |
 | `dark-ones-own-luck` | A Fiend Patron Warlock of level 6 or more rolls 1d10 and adds it; the save succeeds if the new total meets the DC. Spends one use ([Warlock](warlock-features.md#fiend-patron-dark-ones-own-luck-1499)). |
+| `boon-of-fate` | Boon of Fate's Improve Fate rolls 2d4 and adds it; the save succeeds if the new total meets the DC. Spends its one use until Initiative or a finished rest ([Epic Boons](feat-selection.md#epic-boons-395-396-397-398-399-400)). |
 | `accept` | The failure stands. Nothing is rolled or spent. Always available, even after the die expired. |
 
 One choice closes the window: a die that still leaves the save failed does
@@ -51,7 +52,7 @@ transaction, and a retry with the same action ID returns the saved receipt.
 - **Web.** While a failed save waits, the action menu shows a group with the
   choices the character has; the preview says which are unavailable.
 - **TUI.** `/saving-throw indomitable`, `/saving-throw bardic-inspiration`,
-  `/saving-throw dark-ones-own-luck` or `/saving-throw accept` previews a choice; `/confirm-saving-throw` commits it.
+  `/saving-throw dark-ones-own-luck`, `/saving-throw boon-of-fate` or `/saving-throw accept` previews a choice; `/confirm-saving-throw` commits it.
 
 ## Not covered
 

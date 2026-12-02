@@ -54,6 +54,9 @@ type FeatSelectionFixture struct {
 	// as campaign seconds; the fixture rests only through the shared rest
 	// (short_rest.go).
 	LastLongRest *int `json:"last_long_rest,omitempty"`
+	// FateSpent says Boon of Fate's Improve Fate is spent until Initiative or
+	// a completed rest (boon_fate.go).
+	FateSpent bool `json:"fate_spent,omitempty"`
 }
 
 // SelectedFeat is one saved feat and the grant it used.
@@ -107,7 +110,7 @@ var feats = []feat{
 	{id: "two-weapon-fighting", name: "Two-Weapon Fighting", category: FeatFightingStyle, fightingStyle: true, effect: "The Light property's extra attack adds your ability modifier to its damage."},
 	{id: "boon-of-combat-prowess", name: "Boon of Combat Prowess", category: FeatEpicBoon, minLevel: 19, increase: 1, cap: 30, abilities: everyAbility, effect: "Peerless Aim turns a missed weapon attack into a hit, once until the start of your next turn."},
 	{id: "boon-of-dimensional-travel", name: "Boon of Dimensional Travel", category: FeatEpicBoon, minLevel: 19, increase: 1, cap: 30, abilities: everyAbility, effect: "Blink Steps teleport you up to 30 feet right after an Attack or Magic action."},
-	{id: "boon-of-fate", name: "Boon of Fate", category: FeatEpicBoon, minLevel: 19, increase: 1, cap: 30, abilities: everyAbility},
+	{id: "boon-of-fate", name: "Boon of Fate", category: FeatEpicBoon, minLevel: 19, increase: 1, cap: 30, abilities: everyAbility, effect: "Improve Fate adds 2d4 to your failed saving throw or subtracts it from a foe's hit within 60 feet, once until you roll Initiative or finish a Short or Long Rest."},
 	{id: "boon-of-irresistible-offense", name: "Boon of Irresistible Offense", category: FeatEpicBoon, minLevel: 19, increase: 1, cap: 30, abilities: []string{"strength", "dexterity"}},
 	{id: "boon-of-spell-recall", name: "Boon of Spell Recall", category: FeatEpicBoon, minLevel: 19, spellcasting: true, increase: 1, cap: 30, abilities: []string{"intelligence", "wisdom", "charisma"}, effect: "Each cast with a level 1 to 4 spell slot rolls a d4; the slot is not expended if it shows the slot's level."},
 	{id: "boon-of-the-night-spirit", name: "Boon of the Night Spirit", category: FeatEpicBoon, minLevel: 19, increase: 1, cap: 30, abilities: everyAbility, effect: "In Dim Light or Darkness you can merge with the shadows with a Bonus Action and resist all damage but Psychic and Radiant."},
@@ -156,6 +159,24 @@ var fightingStyleLevel = map[string]int{"fighter": 1, "paladin": 2, "ranger": 2}
 // spellcastingClasses have the Spellcasting feature from level 1.
 var spellcastingClasses = []string{"bard", "cleric", "druid", "paladin", "ranger", "sorcerer", "wizard"}
 
+// warlockFeatClass lets the feat fixture hold a Warlock, which has no creation
+// choice fixture (PDF p. 70: d8 Hit Die, Wisdom and Charisma saves).
+var warlockFeatClass = creationChoiceClass{"Warlock", 8, 5, []string{"wisdom", "charisma"}}
+
+// featClass is a class the feat selection fixture may hold.
+func featClass(class string) (creationChoiceClass, bool) {
+	if class == "warlock" {
+		return warlockFeatClass, true
+	}
+	c, ok := creationChoiceClasses[class]
+	return c, ok
+}
+
+func featClasses(class string) creationChoiceClass {
+	c, _ := featClass(class)
+	return c
+}
+
 // featGrants lists the fixture's grants in the order they are gained.
 func featGrants(class string, level int, f *FeatSelectionFixture) []FeatGrant {
 	var grants []FeatGrant
@@ -166,7 +187,7 @@ func featGrants(class string, level int, f *FeatSelectionFixture) []FeatGrant {
 	if f.Species == "human" {
 		grants = append(grants, FeatGrant{"versatile", "Human Versatile origin feat", FeatOrigin, "", subclassCatalogue + "species/human/versatile"})
 	}
-	label := creationChoiceClasses[class].label
+	label := featClasses(class).label
 	if l := fightingStyleLevel[class]; l > 0 && level >= l {
 		grants = append(grants, FeatGrant{"fighting-style", fmt.Sprintf("%s level %d Fighting Style", label, l), FeatFightingStyle, "", subclassCatalogue + "feature/" + class + "/fighting-style"})
 	}
@@ -362,7 +383,7 @@ func IsFeatSelectionFixture(sheet *CharacterSheet) bool {
 // any.
 func projectFeatSelectionFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	f := b.FeatSelection
-	class, known := creationChoiceClasses[b.Class]
+	class, known := featClass(b.Class)
 	_, background := originBackgrounds[f.Background]
 	if !known || level < 1 || level > 20 || f.Profile != FeatSelectionFixtureProfile || !f.Entitled || (f.Background != "" && !background) || (f.Species != "" && f.Species != "human") || b.CreationChoices != nil || b.Bard != nil || b.Barbarian != nil || featFixtureConflicts(b) || b.Armor != "none" || len(b.Expertise) > 0 {
 		return nil, fmt.Errorf("supported feat selection projection: the entitled isolated feat selection fixture only")
@@ -583,7 +604,7 @@ func ResolveFeatSelection(b *Build, sheet *CharacterSheet, level int, entry stri
 	if n := chosen.Increases["constitution"]; n > 0 {
 		// Every level's Hit Points take the new modifier, without healing. A
 		// maximum that Aid or a reduction adjusts is refused.
-		class := creationChoiceClasses[b.Class]
+		class := featClasses(b.Class)
 		hp := classFixture{class: b.Class, label: class.label, hitDie: class.hitDie, perLevel: class.perLevel}
 		before, err := hp.maxHP(b, level, abilityModifier(state.scores["constitution"]))
 		if err != nil || before.Value != sheet.MaxHP.Value {
@@ -595,7 +616,7 @@ func ResolveFeatSelection(b *Build, sheet *CharacterSheet, level int, entry stri
 		}
 		selection.MaxHPAfter = after.Value
 	}
-	label := creationChoiceClasses[b.Class].label
+	label := featClasses(b.Class).label
 	reason := fmt.Sprintf("%s for %s.", f.name, grant.Label)
 	if len(chosen.Increases) > 0 {
 		reason = fmt.Sprintf("%s for %s: %s.", f.name, grant.Label, increaseLabel(formatIncreases(chosen.Increases)))

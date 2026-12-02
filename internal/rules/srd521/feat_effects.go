@@ -150,6 +150,17 @@ func applyFeatEffects(sheet *CharacterSheet, b *Build) error {
 	if have(FeatBoonOfIrresistibleOffense) {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{irresistibleAbilityPrefix + irresistibleAbility(f), "Boon of Irresistible Offense: Overwhelming Strike adds the " + irresistibleAbility(f) + " score", irresistibleSource, true})
 	}
+	// Boon of Fate: one Improve Fate use (boon_fate.go).
+	if f.FateSpent && !have(FeatBoonOfFate) {
+		return fmt.Errorf("supported feat selection projection: Improve Fate spent without the Boon of Fate")
+	}
+	if have(FeatBoonOfFate) {
+		current := 1
+		if f.FateSpent {
+			current = 0
+		}
+		sheet.Resources = append(sheet.Resources, Resource{FateResource, "Improve Fate (Boon of Fate)", current, 1, fateSource})
+	}
 	ac, err := featArmorClass(sheet, f, b.Class, have("defense"))
 	if err != nil {
 		return err
@@ -157,7 +168,7 @@ func applyFeatEffects(sheet *CharacterSheet, b *Build) error {
 	sheet.Defenses["armor-class"] = ac
 	for i, c := range sheet.Capabilities {
 		switch strings.TrimPrefix(c.ID, "feat-") {
-		case "alert", "skilled", "magic-initiate", "archery", "defense", "two-weapon-fighting", FeatSavageAttacker, FeatGreatWeaponFighting, FeatGrappler, FeatBoonOfTruesight, FeatBoonOfIrresistibleOffense, FeatBoonOfCombatProwess, FeatBoonOfTheNightSpirit, FeatBoonOfDimensionalTravel, FeatBoonOfSpellRecall:
+		case "alert", "skilled", "magic-initiate", "archery", "defense", "two-weapon-fighting", FeatSavageAttacker, FeatGreatWeaponFighting, FeatGrappler, FeatBoonOfTruesight, FeatBoonOfIrresistibleOffense, FeatBoonOfCombatProwess, FeatBoonOfTheNightSpirit, FeatBoonOfDimensionalTravel, FeatBoonOfSpellRecall, FeatBoonOfFate:
 			sheet.Capabilities[i].Playable = true
 		}
 	}

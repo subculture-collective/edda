@@ -94,7 +94,13 @@ func recoverOnInitiative(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		}
 		r.SourceIDs = append(r.SourceIDs, "srd-5.2.1:content/monk/perfect-focus")
 	}
-	if r.Rage == nil && r.WildShape == nil && r.Focus == nil {
+	if r.Fate = srd521.RecoverFateOnInitiative(b); r.Fate != nil {
+		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats#-'{srd521,feat_selection,fate_spent}',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, pc.ID, campaignID); err != nil {
+			return nil, err
+		}
+		r.SourceIDs = append(r.SourceIDs, "srd-5.2.1:content/feats/boon-of-fate")
+	}
+	if r.Rage == nil && r.WildShape == nil && r.Focus == nil && r.Fate == nil {
 		return nil, nil
 	}
 	// Only the changed counters are merged; other saved fields stay.

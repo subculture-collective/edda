@@ -453,6 +453,6 @@ func resolveInitiateReplacement(b *Build, sheet *CharacterSheet, level int, part
 	}
 	reason := fmt.Sprintf("Magic Initiate (%s): replace the %s %s with %s at character level %d. The free use and the ability stay as they are; this selection can't change a spell again until the next level.", titleWord(rep.List), kind, magicInitiateName(rep.List, rep.SpellLevel, rep.Dropped), magicInitiateName(rep.List, rep.SpellLevel, rep.Added), level)
 	selection := &FeatSelection{Grant: InitiateReplaceGrant, GrantLabel: "Magic Initiate spell change", Feat: magicInitiateFeat, Category: FeatOrigin, Replacement: rep, MaxHPBefore: sheet.MaxHP.Value, MaxHPAfter: sheet.MaxHP.Value}
-	receipt := &CreationChoiceReceipt{RulesVersion: "srd-5.2.1", Kind: SelectFeat, Class: b.Class, ClassLevel: level, Choice: strings.Join(parts, "/"), Name: creationChoiceClasses[b.Class].label + " feat: Magic Initiate spell change", SourceIDs: []string{initiateSource}, Reason: reason, Feat: selection}
+	receipt := &CreationChoiceReceipt{RulesVersion: "srd-5.2.1", Kind: SelectFeat, Class: b.Class, ClassLevel: level, Choice: strings.Join(parts, "/"), Name: featClasses(b.Class).label + " feat: Magic Initiate spell change", SourceIDs: []string{initiateSource}, Reason: reason, Feat: selection}
 	return receipt, replaced, nil
 }
