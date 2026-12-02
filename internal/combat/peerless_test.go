@@ -59,3 +59,29 @@ func TestMergeWithShadowsEndsAfterTheNextActionBonusActionOrReaction(t *testing.
 		}
 	}
 }
+
+// Blink Steps follow only the Attack or Magic action just taken: a move, a
+// Bonus Action or any later spend closes the window.
+func TestBlinkStepsWindowOpensOnlyAfterAnAttackOrMagicAction(t *testing.T) {
+	for kind, opens := range map[string]bool{srd521.MartialAttack: true, srd521.SpellCast: true, EncounterDodge: false, srd521.ConsumableUse: false, EncounterEndTurn: false} {
+		e, p, _ := meleeEncounter(t, 5)
+		if e.Spend(p, EncounterBlinkSteps) == nil {
+			t.Fatalf("%s: the window was open before any action", kind)
+		}
+		if err := e.Spend(p, kind); err != nil {
+			t.Fatalf("%s: %v", kind, err)
+		}
+		if e.Budget.BlinkWindow != opens {
+			t.Fatalf("%s: window %v, want %v", kind, e.Budget.BlinkWindow, opens)
+		}
+		if opens {
+			if err := e.Spend(p, EncounterBlinkSteps); err != nil || e.Budget.BlinkWindow || e.Budget.Action != (kind == srd521.ConsumableUse) {
+				t.Fatalf("%s: blink %v window %v", kind, err, e.Budget.BlinkWindow)
+			}
+			// One teleport for the action.
+			if e.Spend(p, EncounterBlinkSteps) == nil {
+				t.Fatal("a second teleport")
+			}
+		}
+	}
+}

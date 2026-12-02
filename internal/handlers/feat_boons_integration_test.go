@@ -241,3 +241,79 @@ func TestIntegrationBoonOfTheNightSpirit(t *testing.T) {
 		}
 	}
 }
+
+// teleport rules a destination for Blink Steps; the same trusted ruling as
+// Misty Step's.
+func (f *featureTable) teleport(distance int, seen, occupied bool, foe int) {
+	f.t.Helper()
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_teleport}',jsonb_build_object('profile','teleport-v1','location_id',current_location_id,'hidden',false,'distance_feet',$2::int,'seen',$3::boolean,'occupied',$4::boolean,'foe_distance_feet',$5::int)) WHERE id=$1`, f.actor, distance, seen, occupied, foe)
+}
+
+// #396: Blink Steps teleport up to 30 feet to a ruled unoccupied, seen space,
+// immediately after an Attack or Magic action and never as a substitute for
+// walking away.
+func TestIntegrationBoonOfDimensionalTravel(t *testing.T) {
+	f := newBoonEncounter(t, srd521.FeatBoonOfDimensionalTravel, "strength", nil)
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	sword := f.equip("longsword", "Longsword")
+	blink := game.ActionIntent{Kind: combat.EncounterBlinkSteps}
+	const refused = "need a ruled unoccupied space you can see within 30 feet"
+
+	// Before any action, and with no ruling, there is nothing to follow.
+	f.teleport(30, true, false, 35)
+	f.refused(blink, "follow an Attack or Magic action immediately")
+	f.act(srd521.MartialAttack, sword.String(), f.target, 15, 4)
+	f.exec(`UPDATE player_characters SET stats=stats-'srd521_teleport' WHERE id=$1`, f.actor)
+	f.refused(blink, refused)
+	// A destination 31 feet away, occupied, unseen: the same refusal.
+	for name, args := range map[string][3]any{"31 feet": {31, true, false}, "occupied": {30, true, true}, "unseen": {30, false, false}} {
+		f.teleport(args[0].(int), args[1].(bool), args[2].(bool), 35)
+		if p := f.previewIntent(blink); p.Available || !strings.Contains(p.Reason, refused) {
+			t.Fatalf("%s: %+v", name, p)
+		}
+	}
+
+	// The ruled destination: the foe ends 35 feet away, with no Opportunity
+	// Attack and no cost; the preview is inert, and the ruling is spent.
+	f.teleport(30, true, false, 35)
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(blink)
+	if !p.Available || len(p.Costs) != 0 || !strings.Contains(strings.Join(p.Options, " "), "teleport 30 feet") || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	request := f.request(p, uuid.Nil)
+	f.rollsBack(request, nil, actionStages[1:]...)
+	if *f.encounter().Space.DistanceFeet != 5 {
+		t.Fatal("a rolled-back confirmation teleported")
+	}
+	request, result := f.races(request)
+	if d := *f.encounter().Space.DistanceFeet; d != 35 || len(npcReceipts(t, result)) != 0 || !strings.Contains(result.Narrative, "no Opportunity Attack") || f.number(`SELECT count(*) FROM player_characters WHERE id=$1 AND stats ? 'srd521_teleport'`, f.actor) != 0 {
+		t.Fatalf("blink: distance %d %s", d, result.Narrative)
+	}
+	f.replays(request, result)
+	// One teleport for the action, even with another ruling.
+	f.teleport(20, true, false, 25)
+	f.refused(blink, "follow an Attack or Magic action immediately")
+
+	// A move, or the end of the turn, closes the window: walking away is not
+	// the teleport.
+	g := newBoonEncounter(t, srd521.FeatBoonOfDimensionalTravel, "strength", nil)
+	g.act(combat.EncounterStart, "", g.target, 18, 1)
+	g.act(srd521.MartialAttack, g.equip("longsword", "Longsword").String(), g.target, 15, 4)
+	g.act(combat.EncounterRetreat, "", uuid.Nil, 1)
+	g.teleport(30, true, false, 35)
+	g.refused(blink, "follow an Attack or Magic action immediately")
+	// Another action that is neither an Attack nor a Magic action doesn't open it.
+	h := newBoonEncounter(t, srd521.FeatBoonOfDimensionalTravel, "strength", nil)
+	h.act(combat.EncounterStart, "", h.target, 18, 1)
+	h.act(combat.EncounterDodge, "", uuid.Nil)
+	h.teleport(30, true, false, 35)
+	h.refused(blink, "follow an Attack or Magic action immediately")
+
+	// Without the boon the action is refused.
+	k := newBoonEncounter(t, srd521.FeatBoonOfTruesight, "strength", nil)
+	k.act(combat.EncounterStart, "", k.target, 18, 1)
+	k.act(srd521.MartialAttack, k.equip("longsword", "Longsword").String(), k.target, 15, 4)
+	k.teleport(30, true, false, 35)
+	k.refused(blink, "requires the Boon of Dimensional Travel")
+}

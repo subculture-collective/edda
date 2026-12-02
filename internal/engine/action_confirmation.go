@@ -686,6 +686,17 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if innate.PointsSpent > 0 {
 			narrative = fmt.Sprintf("Sorcery Incarnate: you spend %d Sorcery Points and a Bonus Action to activate Innate Sorcery. It lasts 1 minute, until campaign second %d. No concentration is needed.", innate.PointsSpent, innate.EndsAt)
 		}
+	} else if request.Intent.Kind == combat.EncounterBlinkSteps {
+		tp, ok := game.ReadTeleport(pc.Stats, pc.CurrentLocationID)
+		if !ok || tp.Foe == nil || encounter == nil || encounter.Teleport(*tp.Foe) != nil {
+			return nil, ErrActionRefresh
+		}
+		// The ruling is spent with the teleport.
+		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats-'srd521_teleport',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, pc.ID, campaignID); err != nil {
+			return nil, err
+		}
+		receipt, tool, label = srd521.BlinkStepsReceipt(tp.Distance, *tp.Foe), "srd_encounter", "Blink Steps"
+		narrative = fmt.Sprintf("Blink Steps: you teleport %d feet to the ruled unoccupied space; no Opportunity Attack is provoked, and the foe is now %d feet away.", tp.Distance, *tp.Foe)
 	} else if request.Intent.Kind == combat.EncounterNightSpirit {
 		// The activation's Bonus Action was spent before the condition is
 		// given, so it can't end itself.

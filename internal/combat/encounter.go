@@ -71,7 +71,10 @@ const (
 	// EncounterNightSpirit is the Boon of the Night Spirit's Merge with
 	// Shadows: a Bonus Action.
 	EncounterNightSpirit = "combat-night-spirit"
-	EncounterWingsFree   = "dragon-wings-free"
+	// EncounterBlinkSteps is the Boon of Dimensional Travel's teleport, which
+	// follows an Attack or Magic action immediately and costs nothing.
+	EncounterBlinkSteps = "combat-blink-steps"
+	EncounterWingsFree  = "dragon-wings-free"
 	// EncounterWildShape is the isolated Druid's Wild Shape: taking, replacing
 	// or leaving a form is a Bonus Action. An "attack:" entry is one of the
 	// form's attacks and spends EncounterWildShapeAttack, the Attack action,
@@ -318,6 +321,9 @@ type TurnBudget struct {
 	// ResurgenceUsed says the Druid's Wild Resurgence gave a Wild Shape use for
 	// a slot this turn.
 	ResurgenceUsed bool `json:"resurgence_used,omitempty"`
+	// BlinkWindow says the player's last spend was an Attack or Magic action,
+	// so Blink Steps may follow it immediately; anything else closes it.
+	BlinkWindow bool `json:"blink_window,omitempty"`
 	// Acted says the actor spent an action, Bonus Action, attack or movement
 	// this turn. Superior Defense is only chosen at the start of a turn.
 	Acted bool `json:"acted,omitempty"`
@@ -587,6 +593,10 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		}
 		e.Budget.ResurgenceUsed = true
 	case EncounterEndTurn, EncounterSuperior, EncounterEndPalm, EncounterWingsFree, EncounterNimbusFree:
+	case EncounterBlinkSteps:
+		if !e.Budget.BlinkWindow {
+			return fmt.Errorf("Blink Steps follow an Attack or Magic action immediately.")
+		}
 	case EncounterDamageChoice:
 		if e.Active().Savage == nil {
 			return fmt.Errorf("No Savage Attacker choice is open.")
@@ -597,6 +607,8 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 	if kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != EncounterNimbusFree && kind != srd521.WildResurgenceUse && kind != EncounterDamageChoice {
 		e.Budget.Acted = true
 	}
+	// Blink Steps may only follow the Attack or Magic action just taken.
+	e.Budget.BlinkWindow = e.Active().Player && (kind == srd521.MartialAttack || kind == EncounterUnarmed || kind == EncounterWildShapeAttack || kind == srd521.SpellCast)
 	// Merge with Shadows ends immediately after any later action or Bonus
 	// Action; moving, ending the turn and the activation itself don't.
 	if e.Active().Player && kind != EncounterNightSpirit && !move && kind != EncounterEndTurn && kind != EncounterDamageChoice && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != EncounterNimbusFree && kind != srd521.WildResurgenceUse {
