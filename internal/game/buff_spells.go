@@ -17,11 +17,12 @@ import (
 
 func init() {
 	for id, text := range map[string]string{
-		srd521.FalseLifeSpell:           "Self: gain 2d4 + 4 Temporary Hit Points, 5 more for each slot level above 1. They don't add to a pool you already have: you then choose which pool to keep. Healing can't restore them, and they last until spent or until you finish a Long Rest.",
-		srd521.MageArmorSpell:           "A willing creature you touch that wears no armor has a base Armor Class of 13 plus its Dexterity modifier for 8 hours. Donning armor ends the spell. A Shield still adds. Fixture restriction: yourself and your own characters.",
-		srd521.InvisibilitySpell:        "A creature you touch (one more for each slot level above 2) is Invisible for up to 1 hour of concentration. The spell ends on a target right after it makes an attack roll, deals damage or casts a spell. Fixture restriction: yourself and your own characters.",
-		srd521.GreaterInvisibilitySpell: "A creature you touch is Invisible for up to 1 minute of concentration. Attacking or casting doesn't end it. Fixture restriction: yourself and your own characters.",
-		srd521.FlySpell:                 "A willing creature you touch (one more for each slot level above 3) has a Fly Speed of 60 feet and can hover for up to 10 minutes of concentration. Falling when the spell ends is not played: Edda has no altitude. Fixture restriction: yourself and your own characters.",
+		srd521.FalseLifeSpell:            "Self: gain 2d4 + 4 Temporary Hit Points, 5 more for each slot level above 1. They don't add to a pool you already have: you then choose which pool to keep. Healing can't restore them, and they last until spent or until you finish a Long Rest.",
+		srd521.MageArmorSpell:            "A willing creature you touch that wears no armor has a base Armor Class of 13 plus its Dexterity modifier for 8 hours. Donning armor ends the spell. A Shield still adds. Fixture restriction: yourself and your own characters.",
+		srd521.InvisibilitySpell:         "A creature you touch (one more for each slot level above 2) is Invisible for up to 1 hour of concentration. The spell ends on a target right after it makes an attack roll, deals damage or casts a spell. Fixture restriction: yourself and your own characters.",
+		srd521.GreaterInvisibilitySpell:  "A creature you touch is Invisible for up to 1 minute of concentration. Attacking or casting doesn't end it. Fixture restriction: yourself and your own characters.",
+		srd521.ProtectionFromPoisonSpell: "A creature you touch, for 1 hour: the Poisoned condition on it ends, and it has Advantage on saving throws to avoid or end the Poisoned condition and Resistance to Poison damage. Other conditions stay. Fixture restriction: yourself and your own characters.",
+		srd521.FlySpell:                  "A willing creature you touch (one more for each slot level above 3) has a Fly Speed of 60 feet and can hover for up to 10 minutes of concentration. Falling when the spell ends is not played: Edda has no altitude. Fixture restriction: yourself and your own characters.",
 	} {
 		cohortRules[id] = text
 	}

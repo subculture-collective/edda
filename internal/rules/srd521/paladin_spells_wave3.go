@@ -149,3 +149,37 @@ func paladinWave3Spell(id string) (CohortSpell, bool) {
 	}
 	return paladinWave3Spells[i], true
 }
+
+// Protection from Poison (SRD 5.2.1 PDF p. 157; adapted): a Magic action, V S,
+// touch, 1 hour, no Concentration. It ends the Poisoned condition on the
+// creature and for the hour gives it Advantage on saving throws to avoid or end
+// that condition and Resistance to Poison damage.
+const (
+	ProtectionFromPoisonSpell   = "protection-from-poison"
+	ProtectionFromPoisonSeconds = 3600
+	// ProtectionFromPoisonAdvantage labels the Advantage the ward gives.
+	ProtectionFromPoisonAdvantage = "Protection from Poison"
+)
+
+func init() {
+	rangerEffectRules[ProtectionFromPoisonSpell] = struct{ Potency, Seconds int }{1, ProtectionFromPoisonSeconds}
+	paladinWave3Spells = append(paladinWave3Spells, CohortSpell{ID: ProtectionFromPoisonSpell, Label: "Protection from Poison", Level: 2, Casting: CastingAction, RangeFeet: 5, Somatic: true})
+	buffSpellIDs = append(buffSpellIDs, ProtectionFromPoisonSpell)
+	endingEffects[SourceID(ProtectionFromPoisonSpell)] = []string{ConditionPoisoned}
+}
+
+// buffSpellIDs lists the buff-path spells that live in this wave's list, so
+// IsBuffSpell owns them.
+var buffSpellIDs []string
+
+// ProtectionFromPoisonSaveAdvantage reports Advantage on a saving throw made to
+// avoid or end the Poisoned condition for a creature under a live ward. A save
+// against anything else gets none.
+func ProtectionFromPoisonSaveAdvantage(warded bool, againstCondition string) bool {
+	return warded && againstCondition == ConditionPoisoned
+}
+
+// ProtectionFromPoisonResistance is the Poison Resistance of one live ward.
+func ProtectionFromPoisonResistance(castID string) ResistanceSource {
+	return ResistanceSource{ID: ProtectionFromPoisonSpell + "-" + castID, DamageType: "poison", Name: "Protection from Poison", Origin: "Protection from Poison", Ends: "after 1 hour"}
+}

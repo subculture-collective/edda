@@ -177,7 +177,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, err
 		}
 	case srd521.IsBuffSpell(spell.ID):
-		if err := confirmBuff(ctx, tx, campaignID, pc, plan, targets, request, r, dice); err != nil {
+		if err := confirmBuff(ctx, tx, campaignID, pc, plan, targets, encounter, request, r, dice); err != nil {
 			return nil, err
 		}
 	case srd521.IsArcaneUtility(spell.ID):

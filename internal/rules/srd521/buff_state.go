@@ -54,7 +54,7 @@ var buffSpells = []CohortSpell{
 
 // IsBuffSpell reports a spell this file owns.
 func IsBuffSpell(id string) bool {
-	return slices.ContainsFunc(buffSpells, func(s CohortSpell) bool { return s.ID == id })
+	return slices.ContainsFunc(buffSpells, func(s CohortSpell) bool { return s.ID == id }) || slices.Contains(buffSpellIDs, id)
 }
 
 // BuffTargets is how many creatures a buff spell touches with slot:

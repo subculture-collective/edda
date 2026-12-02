@@ -135,3 +135,43 @@ func TestIntegrationCommune(t *testing.T) {
 		t.Fatalf("third: %+v", third)
 	}
 }
+
+// #927: Protection from Poison ends the Poisoned condition from every source,
+// leaves other conditions, and for an hour gives Poison Resistance.
+func TestIntegrationProtectionFromPoison(t *testing.T) {
+	e := newRangerEnv(t, "Protection from Poison", "protection-from-poison")
+	e.unavailable("protection-from-poison", 1, "level 2")
+	e.setClock(1000)
+	e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_conditions}',$2::jsonb) WHERE id=$1`, e.bram, `{"instances":[{"id":"p1","condition":"poisoned","source":"srd-5.2.1:content/spells/ray-of-sickness"},{"id":"p2","condition":"poisoned","source":"srd-5.2.1:content/spells/stinking-cloud"},{"id":"b1","condition":"blinded","source":"srd-5.2.1:content/spells/color-spray"}]}`)
+	warded := func(id uuid.UUID) bool {
+		return slices.ContainsFunc(e.sheetOf(id).Resistances, func(s srd521.ResistanceSource) bool { return s.Name == "Protection from Poison" && s.DamageType == "poison" })
+	}
+	before := campaignSnapshot(t, e.campaign)
+	if p := e.prepare(e.spell("protection-from-poison", 2)); !p.Available || e.dice.calls != 0 || campaignSnapshot(t, e.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	cast := e.cast("protection-from-poison", 2, e.bram)
+	if !strings.Contains(cast.Results[0].Outcome, "no longer Poisoned") || cast.After != nil {
+		t.Fatalf("cast: %+v", cast)
+	}
+	remaining := e.scalar(`SELECT string_agg(i->>'condition',',') FROM player_characters,jsonb_array_elements(stats#>'{srd521_conditions,instances}') i WHERE id=$1`, e.bram)
+	if remaining != "blinded" {
+		t.Fatalf("conditions left: %q", remaining)
+	}
+	if !warded(e.bram) || warded(e.mira) {
+		t.Fatal("Poison Resistance not on exactly the target")
+	}
+	if !srd521.ProtectionFromPoisonSaveAdvantage(true, "poisoned") || srd521.ProtectionFromPoisonSaveAdvantage(true, "charmed") || srd521.ProtectionFromPoisonSaveAdvantage(false, "poisoned") {
+		t.Fatal("save advantage")
+	}
+	e.setClock(1000 + 3600)
+	if warded(e.bram) {
+		t.Fatal("outlived its hour")
+	}
+	// Nothing to end still casts: the ward is the rest of the spell.
+	e.refill()
+	again := e.cast("protection-from-poison", 2, e.mira)
+	if !strings.Contains(again.Results[0].Outcome, "no Poisoned condition to end") || !warded(e.mira) {
+		t.Fatalf("again: %+v", again)
+	}
+}

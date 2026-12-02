@@ -148,7 +148,7 @@ func clearTempHPOnLongRest(ctx context.Context, tx pgx.Tx, campaignID, actorID u
 // confirmBuff commits one buff spell's effect in the cast's transaction. The
 // concentration spells live in the caster's saved Concentration, which
 // confirmSpellCohort has already saved with its recipients.
-func confirmBuff(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, targets []game.CohortTarget, request PreparedAction, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
+func confirmBuff(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
 	result := func(t game.CohortTarget, outcome string) {
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
 	}
@@ -180,6 +180,21 @@ func confirmBuff(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			}
 			result(t, outcome)
 		}
+	case srd521.ProtectionFromPoisonSpell:
+		t := targets[0]
+		ended, err := EndConditionsByEffect(ctx, tx, campaignID, t.ID, encounter, srd521.ConditionEndEvent{Source: srd521.SourceID(srd521.ProtectionFromPoisonSpell), Conditions: []string{srd521.ConditionPoisoned}})
+		if err != nil {
+			return err
+		}
+		effect := srd521.RangerEffect{Spell: srd521.ProtectionFromPoisonSpell, CastID: request.ActionID.String(), CasterID: pc.ID.String(), Potency: srd521.RangerEffectPotency(srd521.ProtectionFromPoisonSpell), StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.ProtectionFromPoisonSeconds}
+		if err := storeRangerEffect(ctx, tx, campaignID, t.ID, effect, r.TimeAfter); err != nil {
+			return err
+		}
+		outcome := "has no Poisoned condition to end"
+		if len(ended.Ended) > 0 {
+			outcome = "is no longer Poisoned; other conditions remain"
+		}
+		result(t, outcome+". For 1 hour it has Advantage on saving throws to avoid or end the Poisoned condition and Resistance to Poison damage")
 	case srd521.FlySpell:
 		for _, t := range targets {
 			result(t, "has a Fly Speed of 60 feet and can hover for up to 10 minutes while you concentrate")
