@@ -56,3 +56,16 @@ it('shows no spellbook to a character without one', () => {
  render(<RulesSheet sheet={structuredClone(fixture.sheet) as CharacterSheetProjection} />);
  expect(screen.queryByLabelText('Spellbook')).not.toBeInTheDocument();
 });
+
+it('lists a feat grant’s saved choice and the entry its linked choices take', () => {
+ const sheet = structuredClone(fixture.sheet) as CharacterSheetProjection;
+ sheet.scope = 'cleric-1-feat-selection-isolated-fixture';
+ sheet.feat_grants = [
+  { grant: 'background', label: 'Background origin feat (Acolyte)', feat: 'skilled', name: 'Skilled', category: 'origin', detail: 'proficiency in Stealth, Perception, Thieves Tools', source_id: 'srd-5.2.1:character/origin/acolyte' },
+  { grant: 'versatile', label: 'Human Versatile origin feat', compose: ['versatile/magic-initiate/list=cleric|druid|wizard+ability=intelligence|wisdom|charisma+cantrips=ID,ID+spell=ID'], source_id: 'srd-5.2.1:character/species/human/versatile' },
+ ];
+ render(<RulesSheet sheet={sheet} />);
+ const feats = screen.getByRole('region', { name: 'Feats' });
+ expect(feats).toHaveTextContent('Background origin feat (Acolyte): Skilled (proficiency in Stealth, Perception, Thieves Tools)');
+ expect(feats).toHaveTextContent('Human Versatile origin feat: open. Its linked choices aren’t offered in the web app yet; the terminal takes /choose versatile/magic-initiate/list=cleric|druid|wizard+ability=intelligence|wisdom|charisma+cantrips=ID,ID+spell=ID');
+});

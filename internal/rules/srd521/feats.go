@@ -41,11 +41,15 @@ const (
 // Background is one of the four SRD backgrounds, whose origin feat is fixed;
 // a Human Species adds Versatile's origin feat of choice (PDF pp. 83 and 86).
 type FeatSelectionFixture struct {
-	Profile    string         `json:"profile"`
-	Entitled   bool           `json:"isolated_entitlement"`
-	Background string         `json:"background,omitempty"`
-	Species    string         `json:"species,omitempty"`
-	Feats      []SelectedFeat `json:"feats,omitempty"`
+	Profile    string `json:"profile"`
+	Entitled   bool   `json:"isolated_entitlement"`
+	Background string `json:"background,omitempty"`
+	Species    string `json:"species,omitempty"`
+	// Armor is the worn armor's srd521_id and Shield says a Shield is carried;
+	// both are the fixture's own, saved with the entitlement.
+	Armor  string         `json:"armor,omitempty"`
+	Shield bool           `json:"shield,omitempty"`
+	Feats  []SelectedFeat `json:"feats,omitempty"`
 }
 
 // SelectedFeat is one saved feat and the grant it used.
@@ -53,6 +57,10 @@ type SelectedFeat struct {
 	Grant     string         `json:"grant"`
 	Feat      string         `json:"feat"`
 	Increases map[string]int `json:"increases,omitempty"`
+	// Proficiencies are the three skills or tools a Skilled selection grants.
+	Proficiencies []string `json:"proficiencies,omitempty"`
+	// Spells is a Magic Initiate selection's list, ability and spells.
+	Spells *MagicInitiateChoice `json:"magic_initiate,omitempty"`
 }
 
 // feat is one catalogue feat. Repeatable feats may be taken more than once;
@@ -71,24 +79,28 @@ type feat struct {
 	increase, cap int
 	asi           bool
 	abilities     []string
-	// unsupported names the choice Edda can't record yet.
-	unsupported string
+	// multi names the feat whose several linked choices the entry's third part
+	// carries (feat_choices.go).
+	multi string
+	// effect says what the feat does on the sheet or in play, or "" when its
+	// benefits are only recorded.
+	effect string
 }
 
 var everyAbility = abilityNames
 
 // feats are the seventeen SRD feats (PDF pp. 87-88).
 var feats = []feat{
-	{id: "alert", name: "Alert", category: FeatOrigin},
-	{id: "magic-initiate", name: "Magic Initiate", category: FeatOrigin, repeatable: true, unsupported: "Magic Initiate needs its spell list, ability, two cantrips and level 1 spell chosen together; that choice isn't offered yet."},
+	{id: "alert", name: "Alert", category: FeatOrigin, effect: "Your Proficiency Bonus is added to your Initiative. Swapping Initiative with an ally isn't playable yet."},
+	{id: "magic-initiate", name: "Magic Initiate", category: FeatOrigin, repeatable: true, multi: magicInitiateFeat, effect: "Its list, ability and always-prepared spells are recorded in the feat list. Casting them and changing one at a new level aren't playable yet."},
 	{id: "savage-attacker", name: "Savage Attacker", category: FeatOrigin},
-	{id: "skilled", name: "Skilled", category: FeatOrigin, repeatable: true, unsupported: "Skilled needs three skills or tools chosen together; that choice isn't offered yet."},
+	{id: "skilled", name: "Skilled", category: FeatOrigin, repeatable: true, multi: skilledFeat, effect: "Its three proficiencies are added to the sheet."},
 	{id: "ability-score-improvement", name: "Ability Score Improvement", category: FeatGeneral, repeatable: true, minLevel: 4, asi: true, cap: 20, abilities: everyAbility},
 	{id: "grappler", name: "Grappler", category: FeatGeneral, minLevel: 4, strOrDex13: true, increase: 1, cap: 20, abilities: []string{"strength", "dexterity"}},
-	{id: "archery", name: "Archery", category: FeatFightingStyle, fightingStyle: true},
-	{id: "defense", name: "Defense", category: FeatFightingStyle, fightingStyle: true},
+	{id: "archery", name: "Archery", category: FeatFightingStyle, fightingStyle: true, effect: "Attack rolls with Ranged weapons get +2."},
+	{id: "defense", name: "Defense", category: FeatFightingStyle, fightingStyle: true, effect: "Armor Class gets +1 while you wear armor."},
 	{id: "great-weapon-fighting", name: "Great Weapon Fighting", category: FeatFightingStyle, fightingStyle: true},
-	{id: "two-weapon-fighting", name: "Two-Weapon Fighting", category: FeatFightingStyle, fightingStyle: true},
+	{id: "two-weapon-fighting", name: "Two-Weapon Fighting", category: FeatFightingStyle, fightingStyle: true, effect: "The Light property's extra attack adds your ability modifier to its damage."},
 	{id: "boon-of-combat-prowess", name: "Boon of Combat Prowess", category: FeatEpicBoon, minLevel: 19, increase: 1, cap: 30, abilities: everyAbility},
 	{id: "boon-of-dimensional-travel", name: "Boon of Dimensional Travel", category: FeatEpicBoon, minLevel: 19, increase: 1, cap: 30, abilities: everyAbility},
 	{id: "boon-of-fate", name: "Boon of Fate", category: FeatEpicBoon, minLevel: 19, increase: 1, cap: 30, abilities: everyAbility},
@@ -172,6 +184,9 @@ type featState struct {
 	level  int
 	scores map[string]int
 	taken  []SelectedFeat
+	// proficient holds every skill and tool the character is already
+	// proficient in, so Skilled never adds one twice.
+	proficient map[string]bool
 }
 
 // eligible returns why f can't be taken for grant, or "".
@@ -191,8 +206,6 @@ func (s featState) eligible(grant FeatGrant, f feat) string {
 		return f.name + " requires the Spellcasting feature."
 	case !f.repeatable && slices.ContainsFunc(s.taken, func(t SelectedFeat) bool { return t.Feat == f.id }):
 		return f.name + " can be taken only once."
-	case f.unsupported != "":
-		return f.unsupported
 	}
 	return ""
 }
@@ -267,6 +280,12 @@ func (s featState) choose(grants []FeatGrant, chosen SelectedFeat) (FeatGrant, f
 	if !slices.Contains(s.increaseOptions(f), formatIncreases(chosen.Increases)) {
 		return FeatGrant{}, feat{}, fmt.Errorf("%s does not allow those ability score increases", f.name)
 	}
+	if f.multi == "" && (len(chosen.Proficiencies) > 0 || chosen.Spells != nil) {
+		return FeatGrant{}, feat{}, fmt.Errorf("%s takes no further choice", f.name)
+	}
+	if err := s.validateChoice(f, chosen); err != nil {
+		return FeatGrant{}, feat{}, err
+	}
 	return grants[gi], f, nil
 }
 
@@ -275,15 +294,29 @@ func (s *featState) apply(chosen SelectedFeat) {
 	for a, n := range chosen.Increases {
 		s.scores[a] += n
 	}
+	for _, p := range chosen.Proficiencies {
+		s.proficient[p] = true
+	}
 	s.taken = append(s.taken, chosen)
 }
 
 // replayFeats validates every saved selection in order and returns the
 // resulting state. Base scores come from the build.
 func replayFeats(b *Build, level int) (featState, error) {
-	s := featState{class: b.Class, level: level, scores: maps.Clone(b.Abilities)}
+	s := featState{class: b.Class, level: level, scores: maps.Clone(b.Abilities), proficient: map[string]bool{}}
 	if s.scores == nil {
 		s.scores = map[string]int{}
+	}
+	for _, skill := range b.Skills {
+		s.proficient[skill] = true
+	}
+	for _, tool := range classTraitTable[b.Class].tools {
+		s.proficient[tool] = true
+	}
+	if bg, ok := originBackgrounds[b.FeatSelection.Background]; ok {
+		s.proficient[bg.tool] = bg.tool != ""
+		// The Soldier's tool is a Gaming Set.
+		s.proficient["gaming-set"] = s.proficient["gaming-set"] || b.FeatSelection.Background == "soldier"
 	}
 	grants := featGrants(b.Class, level, b.FeatSelection)
 	for _, chosen := range b.FeatSelection.Feats {
@@ -304,9 +337,15 @@ type FeatGrantStatus struct {
 	Name     string `json:"name,omitempty"`
 	Category string `json:"category,omitempty"`
 	// Increases are the saved ability score increases, as "strength+1".
-	Increases   string `json:"increases,omitempty"`
-	SourceID    string `json:"source_id"`
-	Unavailable string `json:"unavailable,omitempty"`
+	Increases string `json:"increases,omitempty"`
+	// Detail is a saved multi-part choice in words: Skilled's proficiencies or
+	// Magic Initiate's list, ability and spells.
+	Detail   string `json:"detail,omitempty"`
+	SourceID string `json:"source_id"`
+	// Compose lists the entries of an open grant's multi-part feats, which the
+	// terminal's /choose takes as typed.
+	Compose     []string `json:"compose,omitempty"`
+	Unavailable string   `json:"unavailable,omitempty"`
 }
 
 // IsFeatSelectionFixture reports a sheet projected from this fixture.
@@ -340,23 +379,30 @@ func projectFeatSelectionFixture(sheet *CharacterSheet, b *Build, level, hp, max
 	for _, grant := range grants {
 		status := FeatGrantStatus{Grant: grant.ID, Label: grant.Label, SourceID: grant.SourceID}
 		if i := slices.IndexFunc(f.Feats, func(t SelectedFeat) bool { return t.Grant == grant.ID }); i >= 0 {
-			chosen, _ := featByID(f.Feats[i].Feat)
-			status.Feat, status.Name, status.Category, status.Increases = chosen.id, chosen.name, chosen.category, formatIncreases(f.Feats[i].Increases)
+			saved := f.Feats[i]
+			chosen, _ := featByID(saved.Feat)
+			status.Feat, status.Name, status.Category, status.Increases, status.Detail = chosen.id, chosen.name, chosen.category, formatIncreases(saved.Increases), savedDetail(saved)
 			sheet.Capabilities = append(sheet.Capabilities, Capability{"feat-" + chosen.id, "Feat: " + chosen.name, chosen.SourceID(), false})
 			sheet.FeatGrants = append(sheet.FeatGrants, status)
 			continue
 		}
-		options := state.options(grant)
+		options, compose := state.options(grant), state.composable(grant)
 		switch {
-		case len(options) == 0:
+		case len(options) == 0 && len(compose) == 0:
 			status.Unavailable = state.unavailable(grant)
 		case offered:
 			status.Unavailable = "Choose the earlier open feat first."
 		default:
 			offered = true
 			sheet.CreationChoices = append(sheet.CreationChoices, options...)
+			for _, c := range compose {
+				status.Compose = append(status.Compose, grant.ID+"/"+c.id+"/"+choiceTemplate(c))
+			}
 		}
 		sheet.FeatGrants = append(sheet.FeatGrants, status)
+	}
+	if err := applyFeatEffects(sheet, b); err != nil {
+		return nil, err
 	}
 	return sheet, nil
 }
@@ -365,7 +411,7 @@ func projectFeatSelectionFixture(sheet *CharacterSheet, b *Build, level, hp, max
 func (s featState) options(grant FeatGrant) []CreationChoice {
 	var options []CreationChoice
 	for _, f := range feats {
-		if s.eligible(grant, f) != "" {
+		if f.multi != "" || s.eligible(grant, f) != "" {
 			continue
 		}
 		for _, inc := range s.increaseOptions(f) {
@@ -378,6 +424,47 @@ func (s featState) options(grant FeatGrant) []CreationChoice {
 		}
 	}
 	return options
+}
+
+// composable lists the multi-part feats grant offers now, each taken with an
+// entry the player composes.
+func (s featState) composable(grant FeatGrant) []feat {
+	var out []feat
+	for _, f := range feats {
+		if f.multi == "" || s.eligible(grant, f) != "" {
+			continue
+		}
+		if f.multi == magicInitiateFeat && s.magicInitiateLists() >= len(magicInitiateLists) {
+			continue
+		}
+		out = append(out, f)
+	}
+	return out
+}
+
+// magicInitiateLists counts the spell lists the saved selections use.
+func (s featState) magicInitiateLists() int {
+	n := 0
+	for _, t := range s.taken {
+		if t.Spells != nil {
+			n++
+		}
+	}
+	return n
+}
+
+// firstOpen is the grant whose feat is chosen next: the first without a saved
+// feat that offers any option.
+func (s featState) firstOpen(grants []FeatGrant) (FeatGrant, bool) {
+	for _, g := range grants {
+		if slices.ContainsFunc(s.taken, func(t SelectedFeat) bool { return t.Grant == g.ID }) {
+			continue
+		}
+		if len(s.options(g)) > 0 || len(s.composable(g)) > 0 {
+			return g, true
+		}
+	}
+	return FeatGrant{}, false
 }
 
 // unavailable explains a grant with no option: a fixed feat that can't be
@@ -406,6 +493,9 @@ type FeatSelection struct {
 	Feat       string         `json:"feat"`
 	Category   string         `json:"category"`
 	Increases  map[string]int `json:"increases,omitempty"`
+	// Proficiencies and Spells are Skilled's and Magic Initiate's choices.
+	Proficiencies []string             `json:"proficiencies,omitempty"`
+	Spells        *MagicInitiateChoice `json:"magic_initiate,omitempty"`
 	// ScoresBefore and ScoresAfter are the increased abilities only.
 	ScoresBefore map[string]int `json:"scores_before,omitempty"`
 	ScoresAfter  map[string]int `json:"scores_after,omitempty"`
@@ -417,15 +507,27 @@ type FeatSelection struct {
 // writes nothing; the caller saves Selected on the build and the new maximum
 // Hit Points.
 func ResolveFeatSelection(b *Build, sheet *CharacterSheet, level int, entry string) (*CreationChoiceReceipt, *SelectedFeat, error) {
-	if !IsFeatSelectionFixture(sheet) || b == nil || b.FeatSelection == nil || !slices.ContainsFunc(sheet.CreationChoices, func(c CreationChoice) bool { return c.Kind == SelectFeat && c.EntryID == entry }) {
+	if !IsFeatSelectionFixture(sheet) || b == nil || b.FeatSelection == nil {
 		return nil, nil, fmt.Errorf("unavailable feat selection")
 	}
 	parts := strings.Split(entry, "/")
 	if len(parts) < 2 || len(parts) > 3 {
 		return nil, nil, fmt.Errorf("unavailable feat selection")
 	}
+	named, known := featByID(parts[1])
+	multi := known && named.multi != ""
+	if !multi && !slices.ContainsFunc(sheet.CreationChoices, func(c CreationChoice) bool { return c.Kind == SelectFeat && c.EntryID == entry }) {
+		return nil, nil, fmt.Errorf("unavailable feat selection")
+	}
 	chosen := SelectedFeat{Grant: parts[0], Feat: parts[1]}
-	if len(parts) == 3 {
+	switch {
+	case multi && len(parts) == 3:
+		if err := parseFeatChoice(named, parts[2], &chosen); err != nil {
+			return nil, nil, err
+		}
+	case multi:
+		return nil, nil, fmt.Errorf("%s needs its choices: %s", named.name, choiceTemplate(named))
+	case len(parts) == 3:
 		increases, ok := parseIncreases(parts[2])
 		if !ok {
 			return nil, nil, fmt.Errorf("invalid ability score increases")
@@ -436,11 +538,16 @@ func ResolveFeatSelection(b *Build, sheet *CharacterSheet, level int, entry stri
 	if err != nil {
 		return nil, nil, err
 	}
-	grant, f, err := state.choose(featGrants(b.Class, level, b.FeatSelection), chosen)
+	grants := featGrants(b.Class, level, b.FeatSelection)
+	grant, f, err := state.choose(grants, chosen)
 	if err != nil {
 		return nil, nil, err
 	}
-	selection := &FeatSelection{Grant: grant.ID, GrantLabel: grant.Label, Feat: f.id, Category: f.category, Increases: chosen.Increases, MaxHPBefore: sheet.MaxHP.Value, MaxHPAfter: sheet.MaxHP.Value}
+	// Feats are taken in grant order, as the sheet lists them.
+	if open, ok := state.firstOpen(grants); !ok || open.ID != grant.ID {
+		return nil, nil, fmt.Errorf("choose the earlier open feat first")
+	}
+	selection := &FeatSelection{Grant: grant.ID, GrantLabel: grant.Label, Feat: f.id, Category: f.category, Increases: chosen.Increases, Proficiencies: chosen.Proficiencies, Spells: chosen.Spells, MaxHPBefore: sheet.MaxHP.Value, MaxHPAfter: sheet.MaxHP.Value}
 	if len(chosen.Increases) > 0 {
 		selection.ScoresBefore, selection.ScoresAfter = map[string]int{}, map[string]int{}
 		for a, n := range chosen.Increases {
@@ -470,10 +577,44 @@ func ResolveFeatSelection(b *Build, sheet *CharacterSheet, level int, entry stri
 			reason += fmt.Sprintf(" Maximum HP %d to %d for every level; current HP unchanged.", selection.MaxHPBefore, selection.MaxHPAfter)
 		}
 	}
-	if !f.asi {
-		reason += " Its other benefits are recorded on the sheet and aren't playable yet."
+	if detail := savedDetail(chosen); detail != "" {
+		reason = fmt.Sprintf("%s for %s: %s.", f.name, grant.Label, detail)
+	}
+	switch {
+	case f.asi:
+	case f.effect != "":
+		reason += " " + f.effect
+	default:
+		reason += " Its benefits are recorded on the sheet and aren't playable yet."
 	}
 	reason += " The feat is saved with its grant and can't be changed."
 	receipt := &CreationChoiceReceipt{RulesVersion: "srd-5.2.1", Kind: SelectFeat, Class: b.Class, ClassLevel: level, Choice: entry, Name: label + " feat: " + f.name, SourceIDs: []string{grant.SourceID, f.SourceID()}, Reason: reason, Feat: selection}
 	return receipt, &chosen, nil
+}
+
+// savedDetail puts a multi-part choice in words, or "".
+func savedDetail(chosen SelectedFeat) string {
+	switch {
+	case len(chosen.Proficiencies) > 0:
+		names := make([]string, len(chosen.Proficiencies))
+		for i, p := range chosen.Proficiencies {
+			names[i] = proficiencyName(p)
+		}
+		return "proficiency in " + strings.Join(names, ", ")
+	case chosen.Spells != nil:
+		m := chosen.Spells
+		return fmt.Sprintf("%s list, %s; cantrips %s and %s; level 1 %s; always prepared", strings.ToUpper(m.List[:1])+m.List[1:], strings.ToUpper(m.Ability[:1])+m.Ability[1:], magicInitiateName(m.List, 0, m.Cantrips[0]), magicInitiateName(m.List, 0, m.Cantrips[1]), magicInitiateName(m.List, 1, m.Spell))
+	}
+	return ""
+}
+
+// proficiencyName shows "sleight-of-hand" as "Sleight of Hand".
+func proficiencyName(id string) string {
+	words := strings.Split(id, "-")
+	for i, w := range words {
+		if i == 0 || !slices.Contains([]string{"of", "and"}, w) {
+			words[i] = strings.ToUpper(w[:1]) + w[1:]
+		}
+	}
+	return strings.Join(words, " ")
 }

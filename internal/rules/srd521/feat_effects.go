@@ -1,0 +1,150 @@
+package srd521
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"sync"
+)
+
+// Feat effects (SRD 5.2.1 PDF pp. 87-88; adapted, see Attribution). Each saved
+// feat of the isolated feat selection fixture is replayed on every projection
+// and changes the sheet only through the shared systems: skills, Initiative,
+// Armor Class and the weapon attack. A feat's effect is never saved, so a
+// removed feat removes it and a replay never stacks it.
+
+const (
+	alertSource   = prefix + "feats/alert"
+	skilledSource = prefix + "feats/skilled"
+	archerySource = prefix + "feats/archery"
+	defenseSource = prefix + "feats/defense"
+	twfSource     = prefix + "feats/two-weapon-fighting"
+
+	// ArcheryBonus is the Ranged weapon attack bonus of the Archery feat.
+	ArcheryBonus = 2
+	// DefenseBonus is the Armor Class bonus of the Defense feat.
+	DefenseBonus = 1
+)
+
+// FeatEffectCapability is the sheet capability a saved feat leaves.
+func featCapabilityID(id string) string { return "feat-" + id }
+
+// HasFeat reports a feat saved on the feat selection fixture's sheet.
+func HasFeat(sheet *CharacterSheet, id string) bool {
+	return IsFeatSelectionFixture(sheet) && slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == featCapabilityID(id) })
+}
+
+var (
+	armorOnce  sync.Once
+	armorTable map[string]ItemArmor
+)
+
+// lookupArmor returns the pinned Armor table row of an srd521_id; a Shield is
+// not Armor.
+func lookupArmor(id string) (ItemArmor, bool) {
+	armorOnce.Do(func() {
+		armorTable = map[string]ItemArmor{}
+		add := func(families []ItemSourceFamily[ItemArmor]) {
+			for _, f := range families {
+				if len(f.Variants) == 1 && f.Variants[0].Details != nil {
+					armorTable[strings.TrimPrefix(f.ID, prefix+"items/")] = *f.Variants[0].Details
+				}
+			}
+		}
+		if b, err := LoadItems251(); err == nil {
+			add(armorFamilies(b.Families, func(d *ItemDetails251) *ItemArmor { return d.Armor }))
+		}
+		if b, err := LoadItems252(); err == nil {
+			add(armorFamilies(b.Families, func(d *ItemDetails252) *ItemArmor { return d.Armor }))
+		}
+	})
+	a, ok := armorTable[id]
+	return a, ok && a.ArmorCategory != "shield"
+}
+
+func armorFamilies[D any](families []ItemSourceFamily[D], armor func(*D) *ItemArmor) []ItemSourceFamily[ItemArmor] {
+	out := make([]ItemSourceFamily[ItemArmor], 0, len(families))
+	for _, f := range families {
+		g := ItemSourceFamily[ItemArmor]{ID: f.ID, Name: f.Name, Presentations: f.Presentations}
+		for _, v := range f.Variants {
+			if v.Details != nil && armor(v.Details) != nil {
+				g.Variants = append(g.Variants, ItemSourceVariant[ItemArmor]{ID: v.ID, Name: v.Name, Details: armor(v.Details)})
+			}
+		}
+		out = append(out, g)
+	}
+	return out
+}
+
+// featArmorClass derives the fixture's Armor Class: unarmored 10 plus
+// Dexterity, or the worn armor's base with the Dexterity its row prints, plus
+// a Shield, plus Defense while armor is worn. The class must be trained in the
+// armor's category.
+func featArmorClass(sheet *CharacterSheet, f *FeatSelectionFixture, class string, defense bool) (Value, error) {
+	dex := sheet.Abilities["dexterity"].Modifier.Value
+	trained := classTraitTable[class].armor
+	if f.Armor == "" {
+		terms := []Term{term("Unarmored", 10, "armor/unarmored"), term("dexterity", dex, "character/ability-modifiers")}
+		return featShield(f, trained, terms)
+	}
+	armor, ok := lookupArmor(f.Armor)
+	if !ok || !slices.Contains(trained, armor.ArmorCategory) {
+		return Value{}, fmt.Errorf("supported feat selection armor: armor the class is trained in")
+	}
+	terms := []Term{term(f.Armor, armor.ArmorClass.Base, "armor/"+f.Armor)}
+	switch armor.ArmorClass.Dexterity {
+	case "full":
+		terms = append(terms, term("dexterity", dex, "armor/"+f.Armor))
+	case "capped":
+		terms = append(terms, term(fmt.Sprintf("dexterity (maximum %d)", armor.ArmorClass.DexterityMaximum), min(armor.ArmorClass.DexterityMaximum, dex), "armor/"+f.Armor))
+	}
+	if defense {
+		terms = append(terms, Term{Label: "Defense", Value: DefenseBonus, SourceID: defenseSource})
+	}
+	return featShield(f, trained, terms)
+}
+
+func featShield(f *FeatSelectionFixture, trained []string, terms []Term) (Value, error) {
+	if f.Shield {
+		if !slices.Contains(trained, "shields") {
+			return Value{}, fmt.Errorf("supported feat selection armor: armor the class is trained in")
+		}
+		terms = append(terms, term("Shield", 2, "armor/shield"))
+	}
+	return derived(terms...), nil
+}
+
+// applyFeatEffects adds every saved feat's effect to the sheet.
+func applyFeatEffects(sheet *CharacterSheet, b *Build) error {
+	f := b.FeatSelection
+	pb := sheet.Proficiency.Value
+	have := func(id string) bool {
+		return slices.ContainsFunc(f.Feats, func(t SelectedFeat) bool { return t.Feat == id })
+	}
+	for _, saved := range f.Feats {
+		for _, p := range saved.Proficiencies {
+			if !isSkilledSkill(p) {
+				continue
+			}
+			skill := sheet.Skills[p]
+			sheet.Skills[p] = derived(append(skill.Derivation, Term{Label: "Skilled proficiency", Value: pb, SourceID: skilledSource})...)
+		}
+	}
+	sheet.PassivePerception = ProjectPassivePerception(sheet.Skills["perception"])
+	if have("alert") {
+		initiative := sheet.Defenses["initiative"]
+		sheet.Defenses["initiative"] = derived(append(initiative.Derivation, Term{Label: "Alert Initiative Proficiency", Value: pb, SourceID: alertSource})...)
+	}
+	ac, err := featArmorClass(sheet, f, b.Class, have("defense"))
+	if err != nil {
+		return err
+	}
+	sheet.Defenses["armor-class"] = ac
+	for i, c := range sheet.Capabilities {
+		switch strings.TrimPrefix(c.ID, "feat-") {
+		case "alert", "skilled", "magic-initiate", "archery", "defense", "two-weapon-fighting":
+			sheet.Capabilities[i].Playable = true
+		}
+	}
+	return nil
+}

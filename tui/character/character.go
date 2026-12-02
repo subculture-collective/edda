@@ -239,10 +239,17 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 			switch {
 			case g.Feat != "" && g.Increases != "":
 				add("%s: %s (%s)", g.Label, g.Name, g.Increases)
+			case g.Feat != "" && g.Detail != "":
+				add("%s: %s (%s)", g.Label, g.Name, g.Detail)
 			case g.Feat != "":
 				add("%s: %s", g.Label, g.Name)
 			case g.Unavailable != "":
 				add("%s: unavailable. %s", g.Label, g.Unavailable)
+			case len(g.Compose) > 0:
+				add("%s: open", g.Label)
+				for _, entry := range g.Compose {
+					add("  Several linked choices: /choose %s", entry)
+				}
 			default:
 				add("%s: open", g.Label)
 			}

@@ -1,0 +1,215 @@
+//go:build integration
+
+package handlers_test
+
+import (
+	"context"
+	"encoding/json"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/google/uuid"
+
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/engine"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+)
+
+const skilledEntry = "versatile/skilled/stealth+perception+thieves-tools"
+
+func TestIntegrationSkilledComposedSelection(t *testing.T) {
+	c := newFeatTable(t, nil)
+	c.confirm(c.request(featIntent("background/savage-attacker"), uuid.Nil))
+	before := c.sheet()
+
+	// The entry is composed by the player: bad ones are unavailable with their
+	// rule, and previewing writes nothing.
+	for entry, want := range map[string]string{
+		"versatile/skilled/stealth+perception":             "exactly 3",
+		"versatile/skilled/athletics+perception+arcana":    "already proficient",
+		"versatile/skilled/stealth+perception+juggling":    "not a skill or tool",
+		"versatile/skilled":                                "needs its choices",
+		"level-4/skilled/stealth+perception+thieves-tools": "choose the earlier open feat first",
+		"background/skilled/stealth+perception+arcana":     "no open feat grant",
+	} {
+		if p := c.prepare(featIntent(entry)); p.Available || !strings.Contains(p.Reason, want) {
+			t.Fatalf("%s: available=%v reason %q, want %q", entry, p.Available, p.Reason, want)
+		}
+	}
+	// The terminal's preview takes the composed entry the same way.
+	if p, err := c.engine().PreviewCreationChoice(context.Background(), c.campaign, skilledEntry); err != nil || p == nil || !p.Available {
+		t.Fatalf("terminal preview: %+v %v", p, err)
+	}
+	if p, err := c.engine().PreviewCreationChoice(context.Background(), c.campaign, "versatile/skilled/stealth+perception"); err != nil || p == nil || p.Available || !strings.Contains(p.Reason, "exactly 3") {
+		t.Fatalf("terminal refusal: %+v %v", p, err)
+	}
+	if p, err := c.engine().PreviewCreationChoice(context.Background(), c.campaign, "versatile/alert/stealth"); err != nil || p != nil {
+		t.Fatalf("an unlisted simple entry previewed: %+v %v", p, err)
+	}
+	untouched := campaignSnapshot(t, c.campaign)
+	intent := featIntent(skilledEntry)
+	request := c.request(intent, uuid.Nil)
+	if campaignSnapshot(t, c.campaign) != untouched {
+		t.Fatal("the preview wrote")
+	}
+	c.rollsBack(request, nil, [2]string{"player_characters", "UPDATE"}, [2]string{"turn_attempts", "INSERT"}, [2]string{"session_logs", "INSERT"})
+	result := c.confirm(request)
+	receipt := choiceReceipt(t, result)
+	if receipt.Feat == nil || !slices.Equal(receipt.Feat.Proficiencies, []string{"stealth", "perception", "thieves-tools"}) || !strings.Contains(receipt.Reason, "proficiency in Stealth, Perception, Thieves Tools") {
+		t.Fatalf("receipt: %+v", receipt)
+	}
+	// Replay returns the same receipt; a conflicting reuse and a second use of
+	// the grant are refused without a change.
+	saved := campaignSnapshot(t, c.campaign)
+	replay := c.confirm(request)
+	if replay.TurnNumber != result.TurnNumber || campaignSnapshot(t, c.campaign) != saved {
+		t.Fatalf("replay: %+v", replay)
+	}
+	conflict := request
+	conflict.Intent.EntryID = "versatile/skilled/arcana+history+nature"
+	c.refused(conflict, engine.ErrActionIDConflict)
+	again := request
+	again.ActionID = uuid.New()
+	c.refused(again, engine.ErrActionRefresh)
+
+	// A reload shows each proficiency once, and the Fighting Style grant is
+	// next, so a second Skilled waits for it.
+	sheet := c.sheet()
+	for _, skill := range []string{"stealth", "perception"} {
+		if sheet.Skills[skill].Value != before.Skills[skill].Value+2 {
+			t.Fatalf("%s: %+v then %+v", skill, before.Skills[skill], sheet.Skills[skill])
+		}
+	}
+	if sheet.PassivePerception.Value.Value != before.PassivePerception.Value.Value+2 || sheet.FeatGrants[1].Detail != "proficiency in Stealth, Perception, Thieves Tools" {
+		t.Fatalf("sheet: %+v %+v", sheet.PassivePerception, sheet.FeatGrants[1])
+	}
+	if p := c.prepare(featIntent("level-4/skilled/acrobatics+history+smiths-tools")); p.Available || !strings.Contains(p.Reason, "earlier open feat") {
+		t.Fatalf("out of order: %+v", p)
+	}
+	c.confirm(c.request(featIntent("fighting-style/archery"), uuid.Nil))
+	c.confirm(c.request(featIntent("level-4/skilled/acrobatics+history+smiths-tools"), uuid.Nil))
+	if got := c.sheet(); got.Skills["acrobatics"].Value != before.Skills["acrobatics"].Value+2 || got.Skills["stealth"].Value != sheet.Skills["stealth"].Value {
+		t.Fatalf("repeat: %+v", got.Skills["acrobatics"])
+	}
+}
+
+func TestIntegrationMagicInitiateComposedSelection(t *testing.T) {
+	// A level 1 Acolyte Human Cleric: the background grant is Magic Initiate
+	// (Cleric); Versatile may take it again with another list.
+	c := newClassTable(t, "feat_selection.json", 1, 10, 0, func(b map[string]any) {
+		b["class"] = "cleric"
+		b["feat_selection"].(map[string]any)["background"] = "acolyte"
+	})
+	const first = "background/magic-initiate/list=cleric+ability=wisdom+cantrips=guidance,sacred-flame+spell=bless"
+	for entry, want := range map[string]string{
+		"background/magic-initiate/list=cleric+ability=wisdom+cantrips=guidance,fire-bolt+spell=bless": "not a cleric cantrip",
+		"background/magic-initiate/list=cleric+ability=wisdom+cantrips=guidance,light+spell=sleep":     "not a level 1 cleric spell",
+		"background/magic-initiate/list=cleric+ability=wisdom+cantrips=guidance,light":                 "needs list",
+		"versatile/magic-initiate/list=cleric+ability=wisdom+cantrips=guidance,light+spell=bless":      "earlier open feat",
+	} {
+		if p := c.prepare(featIntent(entry)); p.Available || !strings.Contains(p.Reason, want) {
+			t.Fatalf("%s: available=%v reason %q, want %q", entry, p.Available, p.Reason, want)
+		}
+	}
+	request := c.request(featIntent(first), uuid.Nil)
+	c.rollsBack(request, nil, [2]string{"player_characters", "UPDATE"}, [2]string{"turn_attempts", "INSERT"}, [2]string{"session_logs", "INSERT"})
+	// Two racing confirmations of the same grant commit once.
+	other := c.request(featIntent(first), uuid.Nil)
+	engines := []*engine.Engine{c.engine(), c.engine()}
+	errs := make([]error, 2)
+	var wait sync.WaitGroup
+	for i, r := range []engine.PreparedAction{request, other} {
+		wait.Add(1)
+		go func() {
+			defer wait.Done()
+			_, errs[i] = engines[i].ConfirmAction(context.Background(), c.campaign, r)
+		}()
+	}
+	wait.Wait()
+	if (errs[0] == nil) == (errs[1] == nil) {
+		t.Fatalf("errors: %v", errs)
+	}
+	sheet := c.sheet()
+	grant := sheet.FeatGrants[0]
+	if grant.Feat != "magic-initiate" || grant.Detail != "Cleric list, Wisdom; cantrips Guidance and Sacred Flame; level 1 Bless; always prepared" || sheet.Spellcasting != nil {
+		t.Fatalf("sheet: %+v", sheet.FeatGrants)
+	}
+	// The same list is refused, another list is saved, and the spells are not
+	// castable: Magic Initiate gives no playable spell yet.
+	if p := c.prepare(featIntent("versatile/magic-initiate/list=cleric+ability=charisma+cantrips=light,mending+spell=bane")); p.Available || !strings.Contains(p.Reason, "different spell list") {
+		t.Fatalf("repeated list: %+v", p)
+	}
+	result := c.confirm(c.request(featIntent("versatile/magic-initiate/list=druid+ability=wisdom+cantrips=druidcraft,shillelagh+spell=goodberry"), uuid.Nil))
+	if r := choiceReceipt(t, result); r.Feat.Spells == nil || r.Feat.Spells.List != "druid" {
+		t.Fatalf("receipt: %+v", r)
+	}
+	if p := c.prepare(game.ActionIntent{Kind: srd521.SpellCast, EntryID: "bless", SlotLevel: 1}); p.Available {
+		t.Fatalf("a Magic Initiate spell was castable: %+v", p)
+	}
+}
+
+// newFeatEncounter stores a level 4 Fighter with the saved feats, a Wolf and a
+// longbow, as the weapon attack tables do.
+func newFeatEncounter(t *testing.T, feats []map[string]any, edit func(map[string]any)) *featureTable {
+	t.Helper()
+	f := &featureTable{spatialFixture: newSpatialFixture(t), faces: &fallFaces{}}
+	build := map[string]any{
+		"class": "fighter", "fighting_style": "", "skills": []string{"athletics", "intimidation"}, "armor": "none", "shield": false, "second_wind": 0, "hit_dice": 4,
+		"abilities":      map[string]int{"strength": 16, "dexterity": 12, "constitution": 15, "intelligence": 10, "wisdom": 10, "charisma": 8},
+		"feat_selection": map[string]any{"profile": srd521.FeatSelectionFixtureProfile, "isolated_entitlement": true, "background": "criminal", "species": "human", "feats": feats},
+	}
+	if edit != nil {
+		edit(build["feat_selection"].(map[string]any))
+	}
+	stats, err := json.Marshal(map[string]any{"srd521": build})
+	f.must(err)
+	f.exec(`UPDATE player_characters SET stats=$2::jsonb,hp=36,max_hp=36,level=4,experience=2700 WHERE id=$1`, f.actor, stats)
+	f.monkWolfFoe(30)
+	f.exec(`UPDATE npcs SET hp=100 WHERE id=$1`, f.target)
+	return f
+}
+
+func TestIntegrationAlertAddsProficiencyBonusToInitiative(t *testing.T) {
+	alert := []map[string]any{{"grant": "background", "feat": "alert"}}
+	for name, feats := range map[string][]map[string]any{"with Alert": alert, "without": nil} {
+		f := newFeatEncounter(t, feats, nil)
+		p := f.previewIntent(game.ActionIntent{Kind: combat.EncounterStart})
+		if !p.Available {
+			t.Fatalf("%s: %+v", name, p)
+		}
+		// d20 7, then the Wolf's d20 4: Dexterity +1, plus Alert's +2.
+		result := f.roll(f.request(p, f.target), 7, 4)
+		player := 7 + 1
+		if feats != nil {
+			player += 2
+		}
+		var got int
+		for _, a := range f.encounter().Actors {
+			if a.Player {
+				got = a.Initiative
+			}
+		}
+		if got != player || !strings.Contains(result.Narrative, "Initiative") {
+			t.Fatalf("%s: initiative %d, want %d: %s %+v", name, got, player, result.Narrative, f.encounter().Actors)
+		}
+	}
+}
+
+func TestIntegrationArcheryAddsToRangedAttackRolls(t *testing.T) {
+	archery := []map[string]any{{"grant": "background", "feat": "alert"}, {"grant": "fighting-style", "feat": "archery"}}
+	f := newFeatEncounter(t, archery, nil)
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	bow := f.equip("shortbow", "Shortbow")
+	// Dexterity +1, Proficiency Bonus 2 and Archery 2.
+	p := f.previewIntent(attackIntent(bow))
+	if !p.Available || p.Modifier.Value != 5 || !slices.ContainsFunc(p.Modifier.Derivation, func(term srd521.Term) bool { return term.Label == "Archery" }) {
+		t.Fatalf("bow preview: %+v", p)
+	}
+	r := receiptAs[srd521.AttackReceipt](t, f.roll(f.request(p, f.target), 9, 3))
+	if r.Total != 14 || r.Outcome != "hit" {
+		t.Fatalf("bow: %+v", r)
+	}
+}

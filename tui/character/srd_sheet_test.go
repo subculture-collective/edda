@@ -82,3 +82,29 @@ func TestSheetShowsFeatGrantsAndOpenFeats(t *testing.T) {
 		"/choose background/savage-attacker: Background origin feat (Soldier): Savage Attacker",
 	}, "Open creation choice")
 }
+
+// featRecord projects an isolated feat selection build from its JSON.
+func featRecord(t *testing.T, stats string, level, hp int) *game.CharacterRecord {
+	t.Helper()
+	sheet, err := srd521.Project([]byte(stats), level, hp, hp, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &game.CharacterRecord{PlayerCharacter: domain.PlayerCharacter{Name: "Ives", Level: level, HP: hp, MaxHP: hp, Status: "active"}, RulesVersion: rulesVersionSRD, Sheet: sheet}
+}
+
+func TestSheetShowsComposedFeatEntriesAndSavedChoices(t *testing.T) {
+	const abilities = `"abilities":{"strength":10,"dexterity":12,"constitution":14,"intelligence":10,"wisdom":16,"charisma":8},"skills":["insight","religion"],"armor":"none","shield":false,"second_wind":0,"hit_dice":1,"fighting_style":""`
+	// An Acolyte's Magic Initiate has several linked choices, so the sheet
+	// names the entry shape for /choose instead of listing options.
+	open := `{"srd521":{"class":"cleric",` + abilities + `,"feat_selection":{"profile":"feat-selection-isolated-v1","isolated_entitlement":true,"background":"acolyte"}}}`
+	wantInView(t, featRecord(t, open, 1, 10), []string{
+		"Background origin feat (Acolyte): open",
+		"Several linked choices: /choose background/magic-initiate/list=cleric|druid|wizard+ability=intelligence|wisdom|charisma+cantrips=ID,ID+spell=ID",
+	}, "Open feat grant")
+	saved := `{"srd521":{"class":"cleric",` + abilities + `,"feat_selection":{"profile":"feat-selection-isolated-v1","isolated_entitlement":true,"background":"acolyte","feats":[{"grant":"background","feat":"magic-initiate","magic_initiate":{"list":"cleric","ability":"wisdom","cantrips":["guidance","sacred-flame"],"spell":"bless"}}]}}}`
+	wantInView(t, featRecord(t, saved, 1, 10), []string{
+		"Background origin feat (Acolyte): Magic Initiate (Cleric list, Wisdom; cantrips Guidance and Sacred Flame; level 1 Bless; always prepared)",
+		"Feat: Magic Initiate (supported)",
+	})
+}

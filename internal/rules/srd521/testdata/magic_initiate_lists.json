@@ -1,0 +1,404 @@
+{
+ "cleric": {
+  "0": [
+   {
+    "id": "guidance",
+    "name": "Guidance"
+   },
+   {
+    "id": "light",
+    "name": "Light"
+   },
+   {
+    "id": "mending",
+    "name": "Mending"
+   },
+   {
+    "id": "resistance",
+    "name": "Resistance"
+   },
+   {
+    "id": "sacred-flame",
+    "name": "Sacred Flame"
+   },
+   {
+    "id": "spare-the-dying",
+    "name": "Spare the Dying"
+   },
+   {
+    "id": "thaumaturgy",
+    "name": "Thaumaturgy"
+   }
+  ],
+  "1": [
+   {
+    "id": "bane",
+    "name": "Bane"
+   },
+   {
+    "id": "bless",
+    "name": "Bless"
+   },
+   {
+    "id": "command",
+    "name": "Command"
+   },
+   {
+    "id": "create-or-destroy-water",
+    "name": "Create or Destroy Water"
+   },
+   {
+    "id": "cure-wounds",
+    "name": "Cure Wounds"
+   },
+   {
+    "id": "detect-evil-and-good",
+    "name": "Detect Evil and Good"
+   },
+   {
+    "id": "detect-magic",
+    "name": "Detect Magic"
+   },
+   {
+    "id": "detect-poison-and-disease",
+    "name": "Detect Poison and Disease"
+   },
+   {
+    "id": "guiding-bolt",
+    "name": "Guiding Bolt"
+   },
+   {
+    "id": "healing-word",
+    "name": "Healing Word"
+   },
+   {
+    "id": "inflict-wounds",
+    "name": "Inflict Wounds"
+   },
+   {
+    "id": "protection-from-evil-and-good",
+    "name": "Protection from Evil and Good"
+   },
+   {
+    "id": "purify-food-and-drink",
+    "name": "Purify Food and Drink"
+   },
+   {
+    "id": "sanctuary",
+    "name": "Sanctuary"
+   },
+   {
+    "id": "shield-of-faith",
+    "name": "Shield of Faith"
+   }
+  ]
+ },
+ "druid": {
+  "0": [
+   {
+    "id": "druidcraft",
+    "name": "Druidcraft"
+   },
+   {
+    "id": "elementalism",
+    "name": "Elementalism"
+   },
+   {
+    "id": "guidance",
+    "name": "Guidance"
+   },
+   {
+    "id": "mending",
+    "name": "Mending"
+   },
+   {
+    "id": "message",
+    "name": "Message"
+   },
+   {
+    "id": "poison-spray",
+    "name": "Poison Spray"
+   },
+   {
+    "id": "produce-flame",
+    "name": "Produce Flame"
+   },
+   {
+    "id": "resistance",
+    "name": "Resistance"
+   },
+   {
+    "id": "shillelagh",
+    "name": "Shillelagh"
+   },
+   {
+    "id": "spare-the-dying",
+    "name": "Spare the Dying"
+   },
+   {
+    "id": "starry-wisp",
+    "name": "Starry Wisp"
+   }
+  ],
+  "1": [
+   {
+    "id": "animal-friendship",
+    "name": "Animal Friendship"
+   },
+   {
+    "id": "charm-person",
+    "name": "Charm Person"
+   },
+   {
+    "id": "create-or-destroy-water",
+    "name": "Create or Destroy Water"
+   },
+   {
+    "id": "cure-wounds",
+    "name": "Cure Wounds"
+   },
+   {
+    "id": "detect-magic",
+    "name": "Detect Magic"
+   },
+   {
+    "id": "detect-poison-and-disease",
+    "name": "Detect Poison and Disease"
+   },
+   {
+    "id": "entangle",
+    "name": "Entangle"
+   },
+   {
+    "id": "faerie-fire",
+    "name": "Faerie Fire"
+   },
+   {
+    "id": "fog-cloud",
+    "name": "Fog Cloud"
+   },
+   {
+    "id": "goodberry",
+    "name": "Goodberry"
+   },
+   {
+    "id": "healing-word",
+    "name": "Healing Word"
+   },
+   {
+    "id": "ice-knife",
+    "name": "Ice Knife"
+   },
+   {
+    "id": "jump",
+    "name": "Jump"
+   },
+   {
+    "id": "longstrider",
+    "name": "Longstrider"
+   },
+   {
+    "id": "protection-from-evil-and-good",
+    "name": "Protection from Evil and Good"
+   },
+   {
+    "id": "purify-food-and-drink",
+    "name": "Purify Food and Drink"
+   },
+   {
+    "id": "speak-with-animals",
+    "name": "Speak with Animals"
+   },
+   {
+    "id": "thunderwave",
+    "name": "Thunderwave"
+   }
+  ]
+ },
+ "wizard": {
+  "0": [
+   {
+    "id": "acid-splash",
+    "name": "Acid Splash"
+   },
+   {
+    "id": "chill-touch",
+    "name": "Chill Touch"
+   },
+   {
+    "id": "dancing-lights",
+    "name": "Dancing Lights"
+   },
+   {
+    "id": "elementalism",
+    "name": "Elementalism"
+   },
+   {
+    "id": "fire-bolt",
+    "name": "Fire Bolt"
+   },
+   {
+    "id": "light",
+    "name": "Light"
+   },
+   {
+    "id": "mage-hand",
+    "name": "Mage Hand"
+   },
+   {
+    "id": "mending",
+    "name": "Mending"
+   },
+   {
+    "id": "message",
+    "name": "Message"
+   },
+   {
+    "id": "minor-illusion",
+    "name": "Minor Illusion"
+   },
+   {
+    "id": "poison-spray",
+    "name": "Poison Spray"
+   },
+   {
+    "id": "prestidigitation",
+    "name": "Prestidigitation"
+   },
+   {
+    "id": "ray-of-frost",
+    "name": "Ray of Frost"
+   },
+   {
+    "id": "shocking-grasp",
+    "name": "Shocking Grasp"
+   },
+   {
+    "id": "true-strike",
+    "name": "True Strike"
+   }
+  ],
+  "1": [
+   {
+    "id": "alarm",
+    "name": "Alarm"
+   },
+   {
+    "id": "burning-hands",
+    "name": "Burning Hands"
+   },
+   {
+    "id": "charm-person",
+    "name": "Charm Person"
+   },
+   {
+    "id": "chromatic-orb",
+    "name": "Chromatic Orb"
+   },
+   {
+    "id": "color-spray",
+    "name": "Color Spray"
+   },
+   {
+    "id": "comprehend-languages",
+    "name": "Comprehend Languages"
+   },
+   {
+    "id": "detect-magic",
+    "name": "Detect Magic"
+   },
+   {
+    "id": "disguise-self",
+    "name": "Disguise Self"
+   },
+   {
+    "id": "expeditious-retreat",
+    "name": "Expeditious Retreat"
+   },
+   {
+    "id": "false-life",
+    "name": "False Life"
+   },
+   {
+    "id": "feather-fall",
+    "name": "Feather Fall"
+   },
+   {
+    "id": "find-familiar",
+    "name": "Find Familiar"
+   },
+   {
+    "id": "floating-disk",
+    "name": "Floating Disk"
+   },
+   {
+    "id": "fog-cloud",
+    "name": "Fog Cloud"
+   },
+   {
+    "id": "grease",
+    "name": "Grease"
+   },
+   {
+    "id": "hideous-laughter",
+    "name": "Hideous Laughter"
+   },
+   {
+    "id": "ice-knife",
+    "name": "Ice Knife"
+   },
+   {
+    "id": "identify",
+    "name": "Identify"
+   },
+   {
+    "id": "illusory-script",
+    "name": "Illusory Script"
+   },
+   {
+    "id": "jump",
+    "name": "Jump"
+   },
+   {
+    "id": "longstrider",
+    "name": "Longstrider"
+   },
+   {
+    "id": "mage-armor",
+    "name": "Mage Armor"
+   },
+   {
+    "id": "magic-missile",
+    "name": "Magic Missile"
+   },
+   {
+    "id": "protection-from-evil-and-good",
+    "name": "Protection from Evil and Good"
+   },
+   {
+    "id": "ray-of-sickness",
+    "name": "Ray of Sickness"
+   },
+   {
+    "id": "shield",
+    "name": "Shield"
+   },
+   {
+    "id": "silent-image",
+    "name": "Silent Image"
+   },
+   {
+    "id": "sleep",
+    "name": "Sleep"
+   },
+   {
+    "id": "thunderwave",
+    "name": "Thunderwave"
+   },
+   {
+    "id": "unseen-servant",
+    "name": "Unseen Servant"
+   }
+  ]
+ }
+}

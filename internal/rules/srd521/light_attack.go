@@ -32,5 +32,15 @@ func ResolveLightAttack(sheet *CharacterSheet, w Weapon, armorClass int, facts I
 	if sheet == nil || !w.Has("light") {
 		return nil, fmt.Errorf("a supported sheet and a Light weapon are required")
 	}
-	return resolveWeaponAttack(sheet, w, armorClass, facts, dice, min(0, sheet.Abilities[attackAbility(sheet, w, facts)].Modifier.Value))
+	modifier := sheet.Abilities[attackAbility(sheet, w, facts)].Modifier.Value
+	// Two-Weapon Fighting adds the modifier to this extra attack's damage
+	// (PDF p. 88); the Light property alone adds none unless it is negative.
+	if !HasFeat(sheet, "two-weapon-fighting") {
+		modifier = min(0, modifier)
+	}
+	r, err := resolveWeaponAttack(sheet, w, armorClass, facts, dice, modifier)
+	if err == nil && HasFeat(sheet, "two-weapon-fighting") {
+		r.SourceIDs = append(r.SourceIDs, twfSource)
+	}
+	return r, err
 }

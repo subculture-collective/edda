@@ -42,6 +42,10 @@ func prepareCreationChoice(ctx context.Context, database statedb.DBTX, campaign 
 		p.Reason = "This character has no open feat grant for that feat and choice."
 		receipt, chosen, err := srd521.ResolveFeatSelection(envelope.Build, sheet, pc.Level, intent.EntryID)
 		if err != nil {
+			// A composed entry's rules say what is wrong with it.
+			if srd521.ComposedFeatEntry(intent.EntryID) {
+				p.Reason = err.Error()
+			}
 			return result, nil
 		}
 		result.CreationChoice, result.FeatChoice = receipt, chosen

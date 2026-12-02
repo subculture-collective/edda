@@ -116,7 +116,7 @@ func WeaponAttackerClass(sheet *CharacterSheet) string {
 	}
 	class := ""
 	switch {
-	case IsClassFeatureFixture(sheet) || IsBarbarianFixture(sheet) || IsSpellCohortFixture(sheet):
+	case IsClassFeatureFixture(sheet) || IsBarbarianFixture(sheet) || IsSpellCohortFixture(sheet) || IsFeatSelectionFixture(sheet):
 		class, _, _ = strings.Cut(sheet.Scope, "-")
 	case sheet.Spellcasting == nil && !IsClassFixture(sheet):
 		class = "fighter"
@@ -187,6 +187,10 @@ func weaponModifierWith(sheet *CharacterSheet, w Weapon, ability string) (Value,
 	terms := []Term{term(abilityLabels[ability], sheet.Abilities[ability].Modifier.Value, "character/ability-modifiers")}
 	if WeaponProficient(class, w.ItemWeapon) {
 		terms = append(terms, Term{Label: fmt.Sprintf("%s %s weapon proficiency", featureClassLabels[class], w.ProficiencyCategory), Value: sheet.Proficiency.Value, SourceID: prefix + class + "/core-traits"})
+	}
+	// Archery adds to attack rolls with Ranged weapons only (PDF p. 87).
+	if w.Ranged() && HasFeat(sheet, "archery") {
+		terms = append(terms, Term{Label: "Archery", Value: ArcheryBonus, SourceID: archerySource})
 	}
 	return derived(terms...), nil
 }

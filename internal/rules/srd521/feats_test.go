@@ -318,14 +318,14 @@ func TestEpicBoonAndGrapplerIncreases(t *testing.T) {
 }
 
 func TestFeatSelectionRefusals(t *testing.T) {
-	// The Acolyte's Magic Initiate is unavailable with a reason, and blocks
-	// nothing after it.
+	// The Acolyte's Magic Initiate is composed, not listed: it is the first open
+	// grant, so the later grant waits for it.
 	b := featBuild(t, "cleric", func(b *Build) { b.FeatSelection.Background = "acolyte" })
 	sheet := mustFeatSheet(t, b, 1)
-	if !strings.Contains(sheet.FeatGrants[0].Unavailable, "Magic Initiate") || sheet.FeatGrants[1].Unavailable != "" || !slices.Equal(entries(sheet), []string{"versatile/alert", "versatile/savage-attacker"}) {
+	if len(sheet.FeatGrants[0].Compose) != 1 || !strings.HasPrefix(sheet.FeatGrants[0].Compose[0], "background/magic-initiate/list=") || sheet.FeatGrants[1].Unavailable != "Choose the earlier open feat first." || len(entries(sheet)) != 0 {
 		t.Fatalf("acolyte: %+v %v", sheet.FeatGrants, entries(sheet))
 	}
-	for _, forged := range []string{"background/magic-initiate", "versatile/skilled", "versatile/archery", "versatile/unknown", "versatile/ability-score-improvement/wisdom+2", "versatile", "fighting-style/defense", "level-4/alert"} {
+	for _, forged := range []string{"background/magic-initiate", "versatile/alert", "versatile/skilled", "versatile/archery", "versatile/unknown", "versatile/ability-score-improvement/wisdom+2", "versatile", "fighting-style/defense", "level-4/alert"} {
 		if _, _, err := ResolveFeatSelection(b, sheet, 1, forged); err == nil {
 			t.Fatalf("accepted %s", forged)
 		}
