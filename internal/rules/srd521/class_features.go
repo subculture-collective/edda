@@ -208,6 +208,7 @@ var (
 	relentless    = fixtureFeature{FeatureRelentlessRage, "Relentless Rage", "barbarian/relentless-rage"}
 	improved      = fixtureFeature{FeatureImprovedBrutalStrike, "Improved Brutal Strike", "barbarian/improved-brutal-strike"}
 	persistent    = fixtureFeature{FeaturePersistentRage, "Persistent Rage", "barbarian/persistent-rage"}
+	improved17    = fixtureFeature{FeatureImprovedBrutalStrike17, "Improved Brutal Strike (level 17: Brutal Strike deals 2d10; two different effects on one attack)", "barbarian/improved-brutal-strike-17"}
 	extraAttack   = fixtureFeature{FeatureExtraAttack, "Extra Attack (two attacks with the Attack action)", "barbarian/extra-attack"}
 )
 
@@ -215,7 +216,7 @@ var featureFixtureLevels = map[string]map[int]featureFixtureLevel{
 	"barbarian": {
 		2:  {12, 7, 2, 300, 900, []string{"strength", "constitution"}, []fixtureFeature{rage, dangerSense, reckless}},
 		7:  {12, 7, 3, 23000, 34000, []string{"strength", "constitution"}, []fixtureFeature{rage, dangerSense, reckless, primal, extraAttack, feralInstinct, pounce}},
-		18: {12, 7, 6, 265000, 305000, []string{"strength", "constitution"}, []fixtureFeature{rage, dangerSense, reckless, primal, extraAttack, feralInstinct, pounce, brutal, relentless, improved, persistent, indomitable}},
+		18: {12, 7, 6, 265000, 305000, []string{"strength", "constitution"}, []fixtureFeature{rage, dangerSense, reckless, primal, extraAttack, feralInstinct, pounce, brutal, relentless, improved, improved17, persistent, indomitable}},
 	},
 	"monk": {
 		7: {8, 5, 3, 23000, 34000, []string{"strength", "dexterity"}, []fixtureFeature{evasion}},
@@ -515,6 +516,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	// Every fixture level is 3 or more, so a chosen Berserker has Frenzy.
 	if f.Subclass == Berserker {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureFrenzy, "Frenzy (Path of the Berserker)", frenzySource, true})
+		if level >= MindlessRageLevel {
+			sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureMindlessRage, "Mindless Rage (Path of the Berserker; while Raging you are immune to Charmed and Frightened, and entering a Rage ends them)", MindlessRageSource, true})
+		}
 		if level >= RetaliationLevel {
 			sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureRetaliation, "Retaliation (Path of the Berserker; Reaction: one melee attack against a creature within 5 feet that damages you)", RetaliationSource, true})
 		}

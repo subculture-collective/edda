@@ -72,7 +72,7 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			if choice.Brutal != "" {
 				// Brutal Strike forgoes every Advantage on a roll without
 				// Disadvantage.
-				if srd521.BrutalStrikeReason(sheet, choice.Brutal, encounter.PlayerReckless(), facts.Disadvantage) != "" {
+				if srd521.BrutalStrikeReason(sheet, choice.Brutal, encounter.PlayerReckless(), facts.Disadvantage) != "" || (choice.Brutal2 != "" && srd521.BrutalSecondReason(sheet, choice.Brutal, choice.Brutal2) != "") {
 					return nil, "", ErrActionRefresh
 				}
 				facts.Advantage = nil
@@ -97,7 +97,7 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 				srd521.ApplyRageDamage(sheet, attack)
 			}
 			if choice.Brutal != "" {
-				if err := srd521.ApplyBrutalStrike(attack, choice.Brutal, dice); err != nil {
+				if err := srd521.ApplyBrutalStrikes(sheet, attack, brutalEffects(choice), dice); err != nil {
 					return nil, "", err
 				}
 			}
@@ -145,7 +145,7 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 				text += fmt.Sprintf(" It includes %d Rage Damage.", attack.RageDamage)
 			}
 			if b := attack.BrutalStrike; b != nil {
-				text += fmt.Sprintf(" Brutal Strike adds %d (%s) and applies %s.", b.Damage, joinFaces(b.Dice), srd521.BrutalEffectNames[b.Effect])
+				text += fmt.Sprintf(" Brutal Strike adds %d (%s) and applies %s.", b.Damage, joinFaces(b.Dice), brutalNames(brutalEffects(choice)))
 			} else if choice.Brutal != "" {
 				text += " Brutal Strike missed: no extra damage and no effect."
 			}
@@ -166,12 +166,18 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 				encounter.OpenSmite(target.ID, srd521.StrikeUnarmed)
 			}
 			if b := attack.BrutalStrike; b != nil && encounter.Status == "active" {
-				note, err := applyBrutalEffect(encounter, pc.ID, target.ID, choice)
-				if err != nil {
-					return nil, "", err
+				for _, effect := range brutalEffects(choice) {
+					one := choice
+					one.Brutal = effect
+					note, err := applyBrutalEffect(encounter, pc.ID, target.ID, one)
+					if err != nil {
+						return nil, "", err
+					}
+					text += " " + note
 				}
-				b.FollowFeet = choice.Follow
-				text += " " + note
+				if choice.Brutal == srd521.BrutalForcefulBlow || choice.Brutal2 == srd521.BrutalForcefulBlow {
+					b.FollowFeet = choice.Follow
+				}
 			}
 			return attack, text, nil
 		}
@@ -357,6 +363,26 @@ func grab(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.Player
 	}
 	r.Grabbed = true
 	return text + fmt.Sprintf(" %s is Grappled by your %s hand.", target.Name, r.Hand), nil
+}
+
+// brutalEffects are the Brutal Strike effects an entry chose, in order.
+func brutalEffects(choice srd521.UnarmedChoice) []string {
+	switch {
+	case choice.Brutal == "":
+		return nil
+	case choice.Brutal2 != "":
+		return []string{choice.Brutal, choice.Brutal2}
+	}
+	return []string{choice.Brutal}
+}
+
+// brutalNames lists effect display names joined with "and".
+func brutalNames(effects []string) string {
+	names := make([]string, len(effects))
+	for i, e := range effects {
+		names[i] = srd521.BrutalEffectNames[e]
+	}
+	return strings.Join(names, " and ")
 }
 
 // applyBrutalEffect applies a hit's Brutal Strike effect: Forceful Blow pushes

@@ -376,11 +376,28 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 			if reason := srd521.BrutalStrikeReason(sheet, choice.Brutal, attacker.PlayerReckless(), facts.Disadvantage); reason != "" {
 				return refuse(reason)
 			}
+			if choice.Brutal2 != "" {
+				if reason := srd521.BrutalSecondReason(sheet, choice.Brutal, choice.Brutal2); reason != "" {
+					return refuse(reason)
+				}
+			}
 			note, err := brutalEffectNote(encounter, choice)
 			if err != nil {
 				return refuse(err.Error())
 			}
-			p.Options = append(p.Options, fmt.Sprintf("Brutal Strike: you forgo Advantage, so this attack roll uses one d20. A hit deals an extra 1d10 damage of the same type (2d10 on a Critical Hit) and applies %s: %s", srd521.BrutalEffectNames[choice.Brutal], note))
+			dice := srd521.BrutalStrikeDice(sheet)
+			text := fmt.Sprintf("Brutal Strike: you forgo Advantage, so this attack roll uses one d20. A hit deals an extra %dd10 damage of the same type (%dd10 on a Critical Hit) and applies %s: %s", dice, 2*dice, srd521.BrutalEffectNames[choice.Brutal], note)
+			if choice.Brutal2 != "" {
+				second := choice
+				second.Brutal = choice.Brutal2
+				secondNote, err := brutalEffectNote(encounter, second)
+				if err != nil {
+					return refuse(err.Error())
+				}
+				text = fmt.Sprintf("Brutal Strike: you forgo Advantage, so this attack roll uses one d20. A hit deals an extra %dd10 damage of the same type (%dd10 on a Critical Hit) and applies two different effects, %s: %s and %s: %s", dice, 2*dice, srd521.BrutalEffectNames[choice.Brutal], note, srd521.BrutalEffectNames[choice.Brutal2], secondNote)
+				p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/barbarian/improved-brutal-strike-17")
+			}
+			p.Options = append(p.Options, text)
 			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/barbarian/brutal-strike")
 			if facts.CriticalOnHit != "" {
 				p.Options = append(p.Options, "Any hit is a Critical Hit ("+facts.CriticalOnHit+").")

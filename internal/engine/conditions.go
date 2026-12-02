@@ -206,6 +206,11 @@ func ApplyConditionInstance(ctx context.Context, tx pgx.Tx, campaignID, creature
 	if player && instance.Condition == srd521.ConditionPoisoned && actor != nil && actor.PoisonImmune {
 		immunities = append(immunities, srd521.ConditionPoisoned)
 	}
+	// Mindless Rage: a raging Berserker with it is immune to Charmed and
+	// Frightened. An instance already held was ended as the Rage began.
+	if player && (instance.Condition == srd521.ConditionCharmed || instance.Condition == srd521.ConditionFrightened) && actor != nil && actor.Rage != nil && actor.Rage.Mindless {
+		immunities = append(immunities, instance.Condition)
+	}
 	// Heroism: its creature is immune to Frightened while the spell lasts.
 	if instance.Condition == srd521.ConditionFrightened && actor != nil && encounter.Heroic(creatureID) {
 		immunities = append(immunities, srd521.ConditionFrightened)

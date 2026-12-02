@@ -189,6 +189,31 @@ effect under `brutal_strike`.
   Staggering Blow renews both.
 - **Sundering Blow (#456).** See [multi-creature encounters](multi-creature-encounters.md).
 
+## Improved Brutal Strike at level 17 (#458)
+
+From level 17 (the level 18 fixture, capability `improved-brutal-strike-17`)
+Brutal Strike's extra damage is 2d10 instead of 1d10, 4d10 on a Critical Hit,
+whether the strike names one effect or two; the die count is replaced, never
+added to. An entry may name a second, different effect with another
+`+brutal-<effect>` part (`damage-reckless+brutal-hamstring-blow+brutal-staggering-blow`;
+Forceful Blow's `+follow-N` may follow either). The effects are the same four,
+a repeated or third effect and a second effect below level 17 are refused, and
+the preview names both. One attack receipt records the dice once (`brutal_strike`
+holds `effect`, the first, and `effects`, both) and both effects apply in the
+same write as the hit, so a failure rolls both back. A miss deals and applies
+nothing.
+
+## Mindless Rage (#463)
+
+A Berserker of level 6 or more (`mindless-rage`, on the level 7 and 18
+fixtures) is immune to the Charmed and Frightened conditions while it rages.
+Entering a Rage ends every Charmed and Frightened instance it holds through
+the shared condition-ending adapter, so ending the Rage does not bring them
+back: the Rage state records `mindless`, the new instance is refused by the
+shared condition adapter while it lasts, and the Rage receipt lists
+`conditions_ended`. Other conditions are not affected. A plain Barbarian has
+none of this.
+
 ## Frenzy (#462)
 
 A level 7 or 18 fixture can carry `features.subclass: "berserker"`. Its first

@@ -679,7 +679,9 @@ func TestIntegrationRageAllowsNoSpellcasting(t *testing.T) {
 		t.Fatalf("Fire Bolt before the Rage: %+v", p)
 	}
 	forged := e.request(e.spell("fire-bolt", 0), rival)
-	e.mutateEncounter(func(enc *combat.Encounter) { enc.StartRage(&srd521.RageState{ID: "trusted", StartRound: enc.Round, Round: enc.Round}) })
+	e.mutateEncounter(func(enc *combat.Encounter) {
+		enc.StartRage(&srd521.RageState{ID: "trusted", StartRound: enc.Round, Round: enc.Round})
+	})
 	e.unavailable("fire-bolt", 0, "can't cast spells")
 	// A forged confirmation of the earlier preview is refused and changes nothing.
 	before := campaignSnapshot(t, e.campaign)

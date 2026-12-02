@@ -44,6 +44,18 @@ func resolveRage(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		return nil, err
 	}
 	encounter.StartRage(state)
+	// Mindless Rage: entering the Rage ends Charmed and Frightened outright
+	// rather than suspending them, so ending the Rage restores neither.
+	if state.Mindless {
+		ended, err := EndConditionsByEffect(ctx, tx, campaignID, pc.ID, encounter, srd521.ConditionEndEvent{Source: srd521.MindlessRageSource, Conditions: []string{srd521.ConditionCharmed, srd521.ConditionFrightened}})
+		if err != nil {
+			return nil, err
+		}
+		if ended != nil && len(ended.Ended) > 0 {
+			receipt.ConditionsEnded = ended.Ended
+			receipt.SourceIDs = append(receipt.SourceIDs, srd521.MindlessRageSource)
+		}
+	}
 	// A Barbarian can't maintain Concentration while Raging: entering a Rage
 	// ends the saved Concentration through the shared lifecycle. It rolls no
 	// save and changes nothing for a caster that holds none.

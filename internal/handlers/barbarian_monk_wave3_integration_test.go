@@ -165,14 +165,14 @@ func TestIntegrationBrutalStrikeAndFrenzy(t *testing.T) {
 	}
 	hp := f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target)
 	request := f.request(p, f.target)
-	faces := []int{15, 6, 1, 2, 3, 4}
+	faces := []int{15, 6, 6, 1, 2, 3, 4}
 	f.rollsBack(request, faces, actionStages[1:]...)
 	request, result := f.races(request, faces...)
 	hit := receiptAs[srd521.UnarmedReceipt](t, result)
 	// One d20 (Advantage forgone). 1 + Strength 5 + Rage Damage 4, Brutal
-	// Strike 6, Frenzy 1 + 2 + 3 + 4.
+	// Strike 2d10 (level 17) 6 + 6, Frenzy 1 + 2 + 3 + 4.
 	a := hit.Attack
-	if a == nil || len(a.D20s) != 0 || len(a.Advantage) != 0 || a.Damage != 26 || a.BrutalStrike == nil || a.BrutalStrike.Damage != 6 || a.BrutalStrike.Effect != srd521.BrutalHamstringBlow || a.Frenzy == nil || a.Frenzy.Damage != 10 || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != hp-26 {
+	if a == nil || len(a.D20s) != 0 || len(a.Advantage) != 0 || a.Damage != 32 || a.BrutalStrike == nil || a.BrutalStrike.Damage != 12 || a.BrutalStrike.Effect != srd521.BrutalHamstringBlow || a.Frenzy == nil || a.Frenzy.Damage != 10 || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != hp-32 {
 		t.Fatalf("strike: %+v %s", a, hit.Effect)
 	}
 	f.replays(request, result)
@@ -236,4 +236,93 @@ func (f *featureTable) grappledBy() {
 		}
 		return nil
 	})
+}
+
+// #463: a Berserker's Mindless Rage ends Charmed and Frightened as the Rage
+// begins, makes it immune to both while it lasts, and restores nothing when it
+// ends; other conditions are unaffected, and a plain Barbarian has none of it.
+func TestIntegrationMindlessRage(t *testing.T) {
+	ctx := context.Background()
+	f := newFeatureTable(t, "barbarian7")
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,subclass}','"berserker"') WHERE id=$1`, f.actor)
+	if !srd521.HasFeature(f.sheet(), srd521.FeatureMindlessRage) {
+		t.Fatal("a level 7 Berserker has Mindless Rage")
+	}
+	f.openFoe()
+	f.act(combat.EncounterStart, "", f.target, 18, 2, 1)
+	// Charmed and Frightened name the creature that caused them.
+	creator := func(condition string) string {
+		if condition == srd521.ConditionCharmed || condition == srd521.ConditionFrightened {
+			return f.target.String()
+		}
+		return ""
+	}
+	apply := func(id, condition string) *srd521.ConditionInstanceReceipt {
+		var receipt *srd521.ConditionInstanceReceipt
+		f.trusted(func(tx pgx.Tx, encounter *combat.Encounter) error {
+			var err error
+			receipt, err = engine.ApplyConditionInstance(ctx, tx, f.campaign, f.actor, encounter, srd521.ConditionInstance{ID: id, Condition: condition, Source: unarmedTestSource, Creator: creator(condition)}, nil)
+			return err
+		})
+		return receipt
+	}
+	for id, condition := range map[string]string{"charm": srd521.ConditionCharmed, "fear": srd521.ConditionFrightened, "blind": srd521.ConditionBlinded} {
+		if r := apply(id, condition); !r.Applied {
+			t.Fatalf("%s: %+v", condition, r)
+		}
+	}
+	// The preview rolls and writes nothing.
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(game.ActionIntent{Kind: combat.EncounterRage})
+	if !p.Available || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	request := f.request(p, uuid.Nil)
+	f.rollsBack(request, nil, actionStages[1:]...)
+	request, result := f.races(request)
+	rage := receiptAs[srd521.RageReceipt](t, result)
+	f.replays(request, result)
+	if len(rage.ConditionsEnded) != 2 || !slices.Contains(rage.SourceIDs, srd521.MindlessRageSource) {
+		t.Fatalf("receipt: %+v", rage)
+	}
+	// Charmed and Frightened are gone; Blinded stays.
+	c := f.encounter().Active().Conditions
+	if c.Has(srd521.ConditionCharmed) || c.Has(srd521.ConditionFrightened) || !c.Has(srd521.ConditionBlinded) {
+		t.Fatalf("conditions after the Rage began: %+v", c)
+	}
+	// While the Rage lasts neither can be applied again; another condition can.
+	for id, condition := range map[string]string{"charm2": srd521.ConditionCharmed, "fear2": srd521.ConditionFrightened} {
+		if r := apply(id, condition); r.Applied {
+			t.Fatalf("%s applied during the Rage", condition)
+		}
+	}
+	if r := apply("poison", srd521.ConditionPoisoned); !r.Applied {
+		t.Fatalf("Poisoned refused: %+v", r)
+	}
+	// Ending the Rage restores nothing, and the conditions can apply again.
+	f.trusted(func(_ pgx.Tx, encounter *combat.Encounter) error { encounter.EndRage("test"); return nil })
+	c = f.encounter().Active().Conditions
+	if c.Has(srd521.ConditionCharmed) || c.Has(srd521.ConditionFrightened) {
+		t.Fatalf("a condition came back: %+v", c)
+	}
+	if r := apply("fear3", srd521.ConditionFrightened); !r.Applied {
+		t.Fatalf("Frightened after the Rage: %+v", r)
+	}
+
+	// Without the Path of the Berserker there is no Mindless Rage: the
+	// conditions are neither ended nor refused.
+	plain := newFeatureTable(t, "barbarian7")
+	plain.openFoe()
+	plain.act(combat.EncounterStart, "", plain.target, 18, 2, 1)
+	if srd521.HasFeature(plain.sheet(), srd521.FeatureMindlessRage) {
+		t.Fatal("a plain Barbarian has Mindless Rage")
+	}
+	plain.trusted(func(tx pgx.Tx, encounter *combat.Encounter) error {
+		_, err := engine.ApplyConditionInstance(ctx, tx, plain.campaign, plain.actor, encounter, srd521.ConditionInstance{ID: "fear", Condition: srd521.ConditionFrightened, Source: unarmedTestSource, Creator: plain.target.String()}, nil)
+		return err
+	})
+	plain.act(combat.EncounterRage, "", uuid.Nil)
+	if !plain.encounter().Active().Conditions.Has(srd521.ConditionFrightened) {
+		t.Fatal("a plain Barbarian's Rage ended Frightened")
+	}
 }

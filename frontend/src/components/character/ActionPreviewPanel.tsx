@@ -41,6 +41,8 @@ const unarmedMenu = (capabilities: { id: string; playable: boolean }[], monkLeve
   const martialArts = has('martial-arts') ? base.filter(([id]) => id !== 'damage-reckless').flatMap(([id, label]) => [[`${id}+dex`, `${label}, using Dexterity`], [`${id}+bonus`, `${label} (Bonus Action)`], [`${id}+dex+bonus`, `${label}, using Dexterity (Bonus Action)`]]) : [];
   const effects = [['forceful-blow', 'Forceful Blow'], ['hamstring-blow', 'Hamstring Blow'], ...(has('improved-brutal-strike') ? [['staggering-blow', 'Staggering Blow'], ['sundering-blow', 'Sundering Blow']] : [])];
   const brutal = has('brutal-strike') ? effects.flatMap(([effect, label]) => [[`damage-reckless+brutal-${effect}`, `damage with Reckless Attack and Brutal Strike (${label})`], [`damage+brutal-${effect}`, `damage with Brutal Strike (${label}) after a Reckless Attack`]]) : [];
+  // Level 17 (Improved Brutal Strike): two different effects on one attack, for the same 2d10.
+  const pairs = has('improved-brutal-strike-17') ? effects.flatMap(([first, firstLabel], i) => effects.slice(i + 1).map(([second, secondLabel]) => [`damage-reckless+brutal-${first}+brutal-${second}`, `damage with Reckless Attack and Brutal Strike (${firstLabel} and ${secondLabel})`])) : [];
   // Forceful Blow may follow the pushed target by up to half the Speed.
   const follow = has('brutal-strike') ? [5, 10, 15, 20].map(feet => [`damage-reckless+brutal-forceful-blow+follow-${feet}`, `damage with Reckless Attack and Brutal Strike (Forceful Blow), then follow ${feet} feet`]) : [];
   // The Monk's Focus choices add to an Unarmed Strike that makes an attack roll.
@@ -54,7 +56,7 @@ const unarmedMenu = (capabilities: { id: string; playable: boolean }[], monkLeve
   ]);
   // Grappler's Punch and Grab: a hit also grapples, once per turn.
   const grab = has('feat-grappler') ? [['damage+grab', 'damage with Punch and Grab (Grappler)']] : [];
-  return [...base, ...martialArts, ...brutal, ...follow, ...focus, ...grab];
+  return [...base, ...martialArts, ...brutal, ...pairs, ...follow, ...focus, ...grab];
 };
 // The SRD Light weapons, and those whose mastery property is Nick.
 const lightWeapons = ['club', 'dagger', 'handaxe', 'light-hammer', 'sickle', 'scimitar', 'shortsword', 'hand-crossbow'];

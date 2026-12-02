@@ -66,7 +66,10 @@ type UnarmedChoice struct {
 	// Brutal is the chosen Brutal Strike effect, or "". Follow is the move
 	// toward the target after a Forceful Blow, in feet.
 	Brutal string
-	Follow int
+	// Brutal2 is the second, different Brutal Strike effect of a level 17
+	// Barbarian, or "".
+	Brutal2 string
+	Follow  int
 	// Grab is Punch and Grab.
 	Grab bool
 }
@@ -120,7 +123,9 @@ func ParseUnarmedEntry(entry string) (UnarmedChoice, bool) {
 			c.Techniques = append(c.Techniques, technique)
 		case strings.HasPrefix(part, unarmedBrutal) && c.Brutal == "" && slices.Contains(BrutalStrikeEffects, strings.TrimPrefix(part, unarmedBrutal)):
 			c.Brutal = strings.TrimPrefix(part, unarmedBrutal)
-		case c.Brutal == BrutalForcefulBlow && c.Follow == 0 && strings.HasPrefix(part, followPrefix):
+		case strings.HasPrefix(part, unarmedBrutal) && c.Brutal != "" && c.Brutal2 == "" && c.Follow == 0 && slices.Contains(BrutalStrikeEffects, strings.TrimPrefix(part, unarmedBrutal)) && strings.TrimPrefix(part, unarmedBrutal) != c.Brutal:
+			c.Brutal2 = strings.TrimPrefix(part, unarmedBrutal)
+		case (c.Brutal == BrutalForcefulBlow || c.Brutal2 == BrutalForcefulBlow) && c.Follow == 0 && strings.HasPrefix(part, followPrefix):
 			n, ok := parseFollow(part)
 			if !ok {
 				return UnarmedChoice{}, false
