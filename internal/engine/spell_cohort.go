@@ -311,6 +311,25 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			}
 			r.Results = append(r.Results, entry)
 		}
+	case spell.ID == srd521.PrayerOfHealingSpell:
+		if r.Dice, r.Total, err = srd521.PrayerOfHealingRoll(r.SlotLevel, sheet.Spellcasting.Modifier.Value, dice); err != nil {
+			return nil, err
+		}
+		lock, err := json.Marshal(srd521.PrayerLock{CastID: request.ActionID.String()})
+		if err != nil {
+			return nil, err
+		}
+		for _, t := range targets {
+			entry, err := healCohortTarget(ctx, tx, campaignID, t, r.Total, encounter, dice)
+			if err != nil {
+				return nil, err
+			}
+			if err := exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{`+srd521.PrayerLockKey+`}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, lock, t.ID, campaignID); err != nil {
+				return nil, err
+			}
+			entry.Outcome += "; it can't benefit from Prayer of Healing again until its own Long Rest completes"
+			r.Results = append(r.Results, entry)
+		}
 	case spell.ID == srd521.RevivifySpell || spell.ID == srd521.RaiseDeadSpell:
 		if err := consumeMaterial(ctx, tx, campaignID, pc.ID, plan.Material); err != nil {
 			return nil, err

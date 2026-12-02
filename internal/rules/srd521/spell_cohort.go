@@ -469,6 +469,8 @@ func (s CohortSpell) CastTiming(choice string, slot int) (CastTiming, error) {
 	switch s.Casting {
 	case CastingMinute:
 		normal = 60
+	case CastingTenMinutes:
+		normal = 600
 	case CastingHour:
 		normal = 3600
 	}
@@ -797,6 +799,8 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 		cost = "Bonus Action"
 	case spell.Casting == CastingMinute:
 		cost = fmt.Sprintf("one uninterrupted minute: a Magic action on each of %d turns while concentrating", timing.MagicActionTurns)
+	case spell.Casting == CastingTenMinutes:
+		cost = fmt.Sprintf("ten uninterrupted minutes: a Magic action on each of %d turns while concentrating", timing.MagicActionTurns)
 	case spell.Casting == CastingHour:
 		cost = fmt.Sprintf("one uninterrupted hour: a Magic action on each of %d turns while concentrating", timing.MagicActionTurns)
 	}

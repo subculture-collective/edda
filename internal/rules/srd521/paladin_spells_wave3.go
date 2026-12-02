@@ -285,3 +285,45 @@ type RaiseDeadChange struct {
 	Before int `json:"before"`
 	After  int `json:"after"`
 }
+
+// Prayer of Healing (SRD 5.2.1 PDF p. 154; adapted): a 10 minute cast, V only,
+// 30 feet, up to five creatures that stay in range for the whole casting. Each
+// regains 2d8 plus the casting modifier Hit Points, 1d8 more for each slot level
+// above 2, and may not benefit again until its own Long Rest completes. The
+// spell's Short Rest benefit (#926) is a separate shared transaction and is not
+// applied here.
+const (
+	PrayerOfHealingSpell = "prayer-of-healing"
+	PrayerOfHealingMax   = 5
+	// CastingTenMinutes is a casting time of 10 minutes.
+	CastingTenMinutes = "ten-minutes"
+	// PrayerLockKey holds, on a creature that benefited, the cast that locks it
+	// out until its own Long Rest completes.
+	PrayerLockKey = "srd521_prayer_lock"
+)
+
+// PrayerLock is one creature's lockout.
+type PrayerLock struct {
+	CastID string `json:"cast_id"`
+}
+
+// PrayerLocked reports a creature that benefited since its last Long Rest. An
+// unreadable record is locked: an unknown lockout is not an open one.
+func PrayerLocked(stats []byte) bool {
+	var l PrayerLock
+	found, _ := strictKey(stats, PrayerLockKey, &l)
+	return found
+}
+
+// PrayerOfHealingRoll rolls the one healing result every recipient regains.
+func PrayerOfHealingRoll(slot, modifier int, dice Dice) ([]int, int, error) {
+	if slot < 2 || slot > 9 {
+		return nil, 0, fmt.Errorf("Prayer of Healing takes a level 2 or higher slot")
+	}
+	rolls, total, err := RollCohortDice(2+slot-2, 8, dice)
+	return rolls, max(0, total+modifier), err
+}
+
+func init() {
+	paladinWave3Spells = append(paladinWave3Spells, CohortSpell{ID: PrayerOfHealingSpell, Label: "Prayer of Healing", Level: 2, Casting: CastingTenMinutes, RangeFeet: 30, MaxTargets: PrayerOfHealingMax})
+}

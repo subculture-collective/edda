@@ -853,6 +853,7 @@ var cohortRules = map[string]string{
 	srd521.SorcerousBurstSpell:    "A ranged spell attack against a creature or object within 120 feet: 1d8 damage of a type you choose (Acid, Cold, Fire, Lightning, Poison, Psychic or Thunder), with more dice at total levels 5, 11 and 17. Each d8 that shows an 8 lets you roll one more d8 and add it, up to your spellcasting modifier in extra dice for the cast.",
 	srd521.SunburstSpell:          "Each creature in a 60-foot-radius Sphere at a ruled point within 150 feet makes a Constitution saving throw, taking 12d6 Radiant damage and becoming Blinded for 1 minute on a failure, or half damage on a success. A Blinded creature saves again at the end of each of its turns. Encounter only for the Blinded condition.",
 	srd521.VitriolicSphereSpell:   "Each creature in a 20-foot-radius Sphere at a ruled point within 150 feet makes a Dexterity saving throw, taking 10d4 Acid damage now and 5d4 Acid damage at the end of its next turn on a failure, or half of the first damage and nothing later on a success; +2d4 to the first damage for each slot level above 4. The later damage waits only for a creature in the encounter.",
+	srd521.PrayerOfHealingSpell:   "A 10 minute casting: up to five of your own characters that stay within 30 feet for the whole casting each regain 2d8 plus your spellcasting modifier Hit Points, plus 1d8 for each slot level above 2, from one shared roll. A character can't benefit again until its own Long Rest completes. The spell's Short Rest benefit is not applied. Outside encounters only.",
 	srd521.RaiseDeadSpell:         "A 1 hour casting: a dead creature you touch returns with 1 Hit Point if it died no more than 10 days ago (Gentle Repose days don't count), was not Undead when it died, its spirit is willing and its body keeps every part it needs to live. It neutralizes the poisons the creature died with and closes mortal wounds, restores no missing body part, and leaves a -4 penalty on every D20 Test that each of the creature's completed Long Rests reduces by 1. Consumes a diamond you own recorded at 500 GP or more. Outside encounters only.",
 	srd521.GreaterRestoration:     "A creature you touch loses one chosen effect. Offered here: the Charmed or Petrified condition from every source, one Exhaustion level, or one reduction to its Hit Point maximum, which heals nothing. Fixture restriction: yourself and your own characters. Consumes diamond dust worth 100+ GP.",
 }
@@ -1074,6 +1075,16 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 				plan.Targets = append(plan.Targets, t)
 			}
 		}
+	case spell.ID == srd521.PrayerOfHealingSpell:
+		var found []CohortTarget
+		found, err = characters(cohortNeeds{rangeFeet: rangeFeet})
+		// Only living characters that have not benefited since their last Long
+		// Rest are offered; a refusal never names which one had.
+		for _, t := range append([]CohortTarget{self}, found...) {
+			if saves, decodeErr := srd521.DecodeDeathSaves(t.Raw); decodeErr == nil && !saves.Dead && !srd521.PrayerLocked(t.Raw) {
+				plan.Targets = append(plan.Targets, t)
+			}
+		}
 	case spell.ID == srd521.MassHealingWord:
 		needs := cohortNeeds{rangeFeet: rangeFeet, visible: true}
 		var found, creatures []CohortTarget
@@ -1276,6 +1287,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case spell.Casting == srd521.CastingMinute:
 		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: 1}}
 		preview.Options = append(preview.Options, "Confirm one uninterrupted minute of casting; it ends current concentration.")
+	case spell.Casting == srd521.CastingTenMinutes:
+		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: 10}}
+		preview.Options = append(preview.Options, "Confirm ten uninterrupted minutes of casting, with every recipient staying in range; it ends current concentration.")
 	case spell.Casting == srd521.CastingHour:
 		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: 60}}
 		preview.Options = append(preview.Options, "Confirm one uninterrupted hour of casting; it ends current concentration.")

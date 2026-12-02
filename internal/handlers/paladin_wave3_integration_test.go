@@ -295,3 +295,51 @@ func TestIntegrationRaiseDeadPenaltyEndsWithLongRests(t *testing.T) {
 		t.Fatalf("no penalty, yet: %+v", rest.RaiseDead)
 	}
 }
+
+// #925: Prayer of Healing heals up to five of the owner's characters from one
+// roll, and each is locked out until its own Long Rest completes.
+func TestIntegrationPrayerOfHealing(t *testing.T) {
+	e := newCircleEnv(t, "Prayer of Healing")
+	e.exec(`UPDATE player_characters SET hp=3 WHERE id=$1`, e.bram)
+	e.exec(`UPDATE player_characters SET hp=50 WHERE id=$1`, e.mira)
+	e.unavailable("prayer-of-healing", 1, "level 2")
+	before := campaignSnapshot(t, e.campaign)
+	p := e.prepare(e.spell("prayer-of-healing", 3))
+	if !p.Available || p.MaxTargets != 5 || len(p.Targets) != 2 || e.dice.calls != 0 || campaignSnapshot(t, e.campaign) != before || !containsCost(p.Costs, "campaign-minute", 10) {
+		t.Fatalf("preview: %+v", p)
+	}
+	// A level 3 slot rolls 3d8 (3 each) plus Wisdom +3 for every recipient.
+	cast := e.cast("prayer-of-healing", 3, e.mira, e.bram)
+	if cast.Total != 12 || len(cast.Dice) != 3 || cast.TimeAfter-cast.TimeBefore != 600 || len(cast.Results) != 2 {
+		t.Fatalf("cast: %+v", cast)
+	}
+	if e.scalar(`SELECT hp::text FROM player_characters WHERE id=$1`, e.bram) != "12" || e.scalar(`SELECT hp::text FROM player_characters WHERE id=$1`, e.mira) != "62" {
+		t.Fatal("Hit Points")
+	}
+	// Both are locked out now; a refusal doesn't say which.
+	e.unavailable("prayer-of-healing", 2, "No eligible known target")
+	// A Long Rest of its own opens the lock again: Bram's lock is cleared here,
+	// as that rest does, and only Bram is offered.
+	e.exec(`UPDATE player_characters SET stats=stats-'srd521_prayer_lock' WHERE id=$1`, e.bram)
+	if p := e.prepare(e.spell("prayer-of-healing", 2)); !p.Available || len(p.Targets) != 1 {
+		t.Fatalf("after Bram's rest: %+v", p)
+	}
+	// A dead character is never offered.
+	e.kill(0, resurrection(false, true, true))
+	e.unavailable("prayer-of-healing", 2, "No eligible known target")
+}
+
+// A Long Rest of the character's own ends the lockout.
+func TestIntegrationPrayerLockEndsWithTheCharactersLongRest(t *testing.T) {
+	f := newResourceTable(t, "paladin", 5, 16)
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_prayer_lock}',$2::jsonb) WHERE id=$1`, f.actor, `{"cast_id":"c1"}`)
+	f.restOnce(game.ActionIntent{Kind: srd521.ShortRest})
+	if f.text(`SELECT (stats ? 'srd521_prayer_lock')::text FROM player_characters WHERE id=$1`, f.actor) != "true" {
+		t.Fatal("a Short Rest ended the lockout")
+	}
+	f.exec(`UPDATE player_characters SET stats=stats#-'{srd521,features,last_long_rest}' WHERE id=$1`, f.actor)
+	f.restOnce(game.ActionIntent{Kind: srd521.LongRest})
+	if f.text(`SELECT (stats ? 'srd521_prayer_lock')::text FROM player_characters WHERE id=$1`, f.actor) != "false" {
+		t.Fatal("a Long Rest kept the lockout")
+	}
+}
