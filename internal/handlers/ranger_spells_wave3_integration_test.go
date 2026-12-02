@@ -128,6 +128,7 @@ func TestIntegrationRangerEnsnaringStrikeWindows(t *testing.T) {
 	e.endTurnWith(3)
 	e.exec(`UPDATE items SET equipped=false WHERE id=$1`, sword)
 	bow := e.rangerWeapon("shortbow", "Shortbow")
+	e.exec(`INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,quantity,properties)VALUES($1,$2,'Arrows','misc','common',20,'{"srd521_id":"arrows"}')`, e.campaign, e.mira)
 	e.attackWith(bow, rival)
 	if p := e.prepare(e.spell("ensnaring-strike", 1)); !p.Available {
 		t.Fatalf("ranged hit: %+v", p)

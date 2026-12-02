@@ -205,6 +205,7 @@ func TestIntegrationArcheryAddsToRangedAttackRolls(t *testing.T) {
 	f := newFeatEncounter(t, archery, nil)
 	f.act(combat.EncounterStart, "", f.target, 18, 1)
 	bow := f.equip("shortbow", "Shortbow")
+	f.ammunition("arrows", "Arrows", 20)
 	// Dexterity +1, Proficiency Bonus 2 and Archery 2.
 	p := f.previewIntent(attackIntent(bow))
 	if !p.Available || p.Modifier.Value != 5 || !slices.ContainsFunc(p.Modifier.Derivation, func(term srd521.Term) bool { return term.Label == "Archery" }) {
