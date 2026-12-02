@@ -55,7 +55,9 @@ keeps moving away as far as its Speed allows.
 ## Not covered
 
 - The player's own Reactions to the foe's Opportunity Attack hit (Deflect
-  Attacks, Uncanny Dodge, Cutting Words) are not offered.
+  Attacks, Uncanny Dodge, Cutting Words, Shield) are not offered: the hit is
+  rolled inside the retreat step, which has no way yet to wait for an answer and
+  resume.
 - Leaving reach by any move other than `combat-retreat` cannot happen in the
   distance model.
 - Feats such as Mobile are not in the pinned source.

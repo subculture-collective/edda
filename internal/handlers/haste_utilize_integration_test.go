@@ -25,7 +25,7 @@ func TestIntegrationHasteUtilizeSignalWhistle(t *testing.T) {
 	enc := f.encounter()
 	for _, a := range enc.Actors {
 		if a.Player {
-			enc.AddSelfSpell(combat.TurnEffect{ID: "haste", Kind: combat.TurnEffectHaste, Spell: srd521.HasteSpell, CasterID: a.ID, TargetID: a.ID, Concentration: true}, srd521.EncounterRoundsPerMinute)
+			enc.AddSelfSpell(combat.TurnEffect{ID: "haste", Kind: combat.TurnEffectHaste, Spell: srd521.HasteSpell, CasterID: a.ID, TargetID: a.ID}, srd521.EncounterRoundsPerMinute)
 			enc.Hasten(a.ID)
 		}
 	}
