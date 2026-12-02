@@ -321,6 +321,14 @@ type TurnBudget struct {
 	// SpeedZero says Steady Aim left its Speed at 0 for the rest of the turn.
 	SteadyAim bool `json:"steady_aim,omitempty"`
 	SpeedZero bool `json:"speed_zero,omitempty"`
+	// FleetStep says the Monk's Fleet Step window is open: its last spend was
+	// a Bonus Action other than Step of the Wind, and Step of the Wind may
+	// follow at once without a Bonus Action. Any other spend closes it.
+	FleetStep bool `json:"fleet_step,omitempty"`
+	// Passenger is the willing creature the Monk's paid Step of the Wind
+	// carries along until the turn ends. Its movement provokes no Opportunity
+	// Attacks.
+	Passenger string `json:"passenger,omitempty"`
 	// Disengaged says the active actor took the Disengage action this turn:
 	// its movement provokes no Opportunity Attack until the turn ends.
 	Disengaged bool `json:"disengaged,omitempty"`
@@ -465,6 +473,9 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 	if kind != srd521.ConsumableUse {
 		e.Active().Smite = nil
 	}
+	// Fleet Step's window holds only for the Step that immediately follows.
+	fleet := e.Budget.FleetStep && IsStepKind(kind)
+	e.Budget.FleetStep = false
 	switch kind {
 	case srd521.ActionSurge:
 		if e.Budget.SurgeUsed {
@@ -495,16 +506,21 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		if err := e.spendAction(false); err != nil {
 			return err
 		}
-	case EncounterBonusDash, EncounterBonusDisengage, EncounterBonusHide, EncounterBonusDashDisengage:
-		if !e.Budget.BonusAction {
+	case EncounterBonusDash, EncounterBonusDisengage, EncounterBonusHide, EncounterBonusDashDisengage, EncounterBonusDisengageDodge, EncounterStepDash, EncounterStepDashDisengage:
+		if !fleet && !e.Budget.BonusAction {
 			return fmt.Errorf("bonus action already spent")
 		}
-		e.Budget.BonusAction = false
-		if (kind == EncounterBonusDash || kind == EncounterBonusDashDisengage) && !e.Budget.SpeedZero {
+		if !fleet {
+			e.Budget.BonusAction = false
+		}
+		if (kind == EncounterBonusDash || kind == EncounterBonusDashDisengage || kind == EncounterStepDash || kind == EncounterStepDashDisengage) && !e.Budget.SpeedZero {
 			e.Budget.Movement += actorSpeed(*e.Active())
 		}
-		if kind == EncounterBonusDisengage || kind == EncounterBonusDashDisengage {
+		if kind == EncounterBonusDisengage || kind == EncounterBonusDashDisengage || kind == EncounterStepDashDisengage || kind == EncounterBonusDisengageDodge {
 			e.Budget.Disengaged = true
+		}
+		if kind == EncounterBonusDisengageDodge {
+			e.Active().Dodging = true
 		}
 	case srd521.SpellCast, srd521.ItemUse, EncounterUtilize, EncounterDash, EncounterDodge, EncounterHide, EncounterEscape, EncounterDisengage:
 		if kind == EncounterEscape && e.escapable() == nil {
@@ -724,6 +740,16 @@ func (e *Encounter) Advance() {
 	}
 	e.CheckRage()
 }
+
+// OpenFleetStep opens the Monk's Fleet Step window after a spend that took the
+// Bonus Action (it was free before) and was not Step of the Wind itself.
+func (e *Encounter) OpenFleetStep(bonusBefore bool, kind string) {
+	e.Budget.FleetStep = bonusBefore && !e.Budget.BonusAction && !IsStepKind(kind)
+}
+
+// StepFree says Step of the Wind would take no Bonus Action now: Fleet Step's
+// window is open.
+func (e *Encounter) StepFree() bool { return e.Budget.FleetStep }
 
 // StartRage saves the player's new Rage.
 func (e *Encounter) StartRage(r *srd521.RageState) {

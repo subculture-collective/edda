@@ -4,6 +4,8 @@ package handlers_test
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -180,5 +182,185 @@ func TestIntegrationCommandFleeOffersAnOpportunityAttack(t *testing.T) {
 	enc = e.encounter()
 	if !enc.Active().Player || enc.Reaction.Pending != nil || *enc.Space.DistanceFeet != 35 {
 		t.Fatalf("after the decline: distance %d %+v", *enc.Space.DistanceFeet, enc.Reaction)
+	}
+}
+
+// #792 (#2160): free Patient Defense is a Bonus Action Disengage; paid, for 1
+// Focus Point, it is Disengage and Dodge.
+func TestIntegrationPatientDefense(t *testing.T) {
+	f := monkFocusTable(t, 5)
+	free := game.ActionIntent{Kind: combat.EncounterDisengage, EntryID: srd521.PatientDefenseEntry}
+	paid := game.ActionIntent{Kind: combat.EncounterDisengage, EntryID: srd521.PatientDefenseFocusEntry}
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	focus := f.focusLeft()
+
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(free)
+	if !p.Available || len(p.Costs) != 1 || p.Costs[0].ResourceID != "bonus-action" || !slices.Contains(p.SourceIDs, srd521.PatientDefenseSource) || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("free preview: %+v", p)
+	}
+	f.roll(f.request(p, uuid.Nil))
+	if b := f.encounter().Budget; b.BonusAction || !b.Action || !b.Disengaged || f.playerActor().Dodging || f.focusLeft() != focus {
+		t.Fatalf("free defense: %+v focus %d", b, f.focusLeft())
+	}
+	f.refused(paid, "bonus action already spent")
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 2)
+
+	p = f.previewIntent(paid)
+	if !p.Available || len(p.Costs) != 2 || p.Costs[1].ResourceID != srd521.FeatureMonksFocus || !slices.Contains(p.SourceIDs, combat.DodgeSource) {
+		t.Fatalf("paid preview: %+v", p)
+	}
+	request := f.request(p, uuid.Nil)
+	f.rollsBack(request, nil, actionStages...)
+	request, result := f.races(request)
+	f.replays(request, result)
+	if b := f.encounter().Budget; b.BonusAction || !b.Action || !b.Disengaged || !f.playerActor().Dodging || f.focusLeft() != focus-1 {
+		t.Fatalf("paid defense: %+v focus %d %s", b, f.focusLeft(), result.Narrative)
+	}
+	hp := f.hp()
+	if r := f.act(combat.EncounterRetreat, "", uuid.Nil); len(opportunityReceipts(t, r)) != 0 || f.hp() != hp {
+		t.Fatalf("disengaged retreat provoked: %s", r.Narrative)
+	}
+
+	// The Wolf attacks a Dodging Monk with Disadvantage: two d20s, both miss.
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 2, 2)
+	if f.playerActor().Dodging {
+		t.Fatal("Dodge carried into the next turn")
+	}
+
+	// Without Focus Points only the free variant remains.
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,monk,focus_spent}','5') WHERE id=$1`, f.actor)
+	f.refused(paid, "Focus Point")
+	if !f.previewIntent(free).Available {
+		t.Fatal("free Patient Defense needs no Focus")
+	}
+}
+
+// #819 (#2160): a level 11 Warrior of the Open Hand may use Step of the Wind
+// right after a Bonus Action other than Step of the Wind, with no Bonus Action
+// of its own, once, and never in a chain.
+func TestIntegrationFleetStep(t *testing.T) {
+	f := newMonkTable(t, 11, experienceFor(11))
+	f.monkWolfFoe(5)
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(jsonb_set(stats,'{srd521,abilities,wisdom}','16'),'{srd521,monk}',stats->'srd521'->'monk'||'{"subclass":"warrior-of-the-open-hand"}'),hp=40 WHERE id=$1`, f.actor)
+	wholeness := game.ActionIntent{Kind: combat.EncounterWholeness}
+	free := game.ActionIntent{Kind: combat.EncounterDash, EntryID: srd521.StepOfTheWindEntry}
+	paid := game.ActionIntent{Kind: combat.EncounterDash, EntryID: srd521.StepOfTheWindFocusEntry}
+	if !srd521.HasFeature(f.sheet(), srd521.FeatureFleetStep) {
+		t.Fatal("a level 11 Open Hand Monk has Fleet Step")
+	}
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	speed := f.encounter().BaseSpeed()
+
+	// Step of the Wind first spends the Bonus Action, so no window follows it,
+	// and a second Step finds no Bonus Action.
+	f.act(combat.EncounterDash, srd521.StepOfTheWindEntry, uuid.Nil)
+	if b := f.encounter().Budget; b.BonusAction || b.FleetStep {
+		t.Fatalf("after Step of the Wind: %+v", b)
+	}
+	f.refused(free, "bonus action already spent")
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 2)
+
+	// Wholeness of Body takes the Bonus Action and opens the window.
+	f.act(combat.EncounterWholeness, "", uuid.Nil, 3)
+	if b := f.encounter().Budget; b.BonusAction || !b.FleetStep {
+		t.Fatalf("after Wholeness of Body: %+v", b)
+	}
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(free)
+	if !p.Available || len(p.Costs) != 1 || p.Costs[0].ResourceID != srd521.FeatureFleetStep || !slices.Contains(p.SourceIDs, srd521.FleetStepSource) || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("fleet preview: %+v", p)
+	}
+	// An action that is not a Step closes the window.
+	f.act(combat.EncounterMove, "", uuid.Nil)
+	if f.encounter().Budget.FleetStep {
+		t.Fatal("a move left the window open")
+	}
+	f.refused(free, "bonus action already spent")
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 2)
+
+	// Open again, the paid Step still spends its Focus Point and is the one
+	// Step of the window; no second Step or Bonus Action follows.
+	focus := f.focusLeft()
+	f.act(combat.EncounterWholeness, "", uuid.Nil, 3)
+	p = f.previewIntent(paid)
+	if !p.Available || len(p.Costs) != 2 || p.Costs[0].ResourceID != srd521.FeatureFleetStep || p.Costs[1].ResourceID != srd521.FeatureMonksFocus {
+		t.Fatalf("paid fleet preview: %+v", p)
+	}
+	movement := f.encounter().Budget.Movement
+	f.roll(f.request(p, uuid.Nil))
+	b := f.encounter().Budget
+	if b.BonusAction || b.FleetStep || !b.Disengaged || b.Movement != movement+speed || f.focusLeft() != focus-1 {
+		t.Fatalf("paid fleet step: %+v focus %d", b, f.focusLeft())
+	}
+	f.refused(free, "bonus action already spent")
+	f.refused(wholeness, "already spent")
+}
+
+// #808 (#2160): from level 10, paid Step of the Wind carries one willing ally
+// of Large or smaller size within 5 feet along until the turn ends. The Skeleton
+// ally is Medium.
+func TestIntegrationStepOfTheWindPassenger(t *testing.T) {
+	f := monkFocusTable(t, 10)
+	skeleton := f.addNPC("Skeleton", 13)
+	_, version, err := srd521.FoeRecord(srd521.FoeSkeleton)
+	f.must(err)
+	ruling := func(near string) {
+		f.exec(`UPDATE npcs SET properties=jsonb_build_object('srd521_target',$2::jsonb) WHERE id=$1`, skeleton,
+			fmt.Sprintf(`{"profile":%q,"actor_id":"%s","encounter_group":"pack","side":"ally","distance_feet":10,"line_of_sight":true,"cover":"none","within_5_feet":%s,"foe":{"slug":%q,"version":%q}}`, srd521.FoeProfile, f.actor, near, srd521.FoeSkeleton, version))
+	}
+	f.wolfFacts(f.target, 40, 5, "foe")
+	ruling(`["` + f.actor.String() + `"]`)
+	free := game.ActionIntent{Kind: combat.EncounterDash, EntryID: srd521.StepOfTheWindEntry}
+	paid := game.ActionIntent{Kind: combat.EncounterDash, EntryID: srd521.StepOfTheWindFocusEntry}
+	f.act(combat.EncounterStart, "", f.target, 18, 1, 1)
+
+	// Only the paid variant offers the ally, as an available target.
+	if p := f.previewIntent(free); !p.Available || len(p.Targets) != 0 {
+		t.Fatalf("free preview: %+v", p)
+	}
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(paid)
+	if !p.Available || len(p.Targets) != 1 || p.Targets[0].ID != skeleton || p.Targets[0].UnavailableReason != "" || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("paid preview: %+v", p)
+	}
+	// The free Step takes no passenger.
+	if _, err := f.featureEngine().ConfirmAction(t.Context(), f.campaign, f.request(f.previewIntent(free), skeleton)); !errors.Is(err, engine.ErrActionRefresh) {
+		t.Fatalf("free with a passenger: %v", err)
+	}
+	// A foe is not a willing passenger.
+	if _, err := f.featureEngine().ConfirmAction(t.Context(), f.campaign, f.request(p, f.target)); !errors.Is(err, engine.ErrActionRefresh) {
+		t.Fatalf("foe passenger: %v", err)
+	}
+	// An ally ruled beyond 5 feet is offered with its reason and refused.
+	ruling(`[]`)
+	far := f.previewIntent(paid)
+	if len(far.Targets) != 1 || !strings.Contains(far.Targets[0].UnavailableReason, "within 5 feet") {
+		t.Fatalf("far preview: %+v", far.Targets)
+	}
+	if _, err := f.featureEngine().ConfirmAction(t.Context(), f.campaign, f.request(far, skeleton)); !errors.Is(err, engine.ErrActionRefresh) {
+		t.Fatalf("far passenger: %v", err)
+	}
+	ruling(`["` + f.actor.String() + `"]`)
+	focus := f.focusLeft()
+	request := f.request(p, skeleton)
+	f.rollsBack(request, nil, actionStages...)
+	request, result := f.races(request)
+	f.replays(request, result)
+	if b := f.encounter().Budget; b.Passenger != skeleton.String() || !b.Disengaged || b.BonusAction || f.focusLeft() != focus-1 || !strings.Contains(result.Narrative, "Skeleton rides along") {
+		t.Fatalf("passenger: %+v focus %d %s", f.encounter().Budget, f.focusLeft(), result.Narrative)
+	}
+}
+
+// A creature ruled 6 feet away, an unknown ruling, a Huge or undeclared size
+// and an Incapacitated ally can't ride along.
+func TestPassengerSizeAndReach(t *testing.T) {
+	for size, ok := range map[string]bool{"tiny": true, "small": true, "medium": true, "large": true, "huge": false, "gargantuan": false} {
+		if reason := srd521.PassengerSizeReason([]string{size}); (reason == "") != ok {
+			t.Fatalf("%s: %q", size, reason)
+		}
+	}
+	if srd521.PassengerSizeReason(nil) == "" || srd521.PassengerSizeReason([]string{"medium", "huge"}) == "" {
+		t.Fatal("an undeclared size or a larger option is refused")
 	}
 }

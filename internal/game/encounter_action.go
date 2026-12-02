@@ -1019,15 +1019,20 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		cunning := intent.EntryID == combat.CunningActionEntry && (intent.Kind == combat.EncounterDash || intent.Kind == combat.EncounterDisengage || intent.Kind == combat.EncounterHide)
 		wind := intent.Kind == combat.EncounterDash && (intent.EntryID == srd521.StepOfTheWindEntry || intent.EntryID == srd521.StepOfTheWindFocusEntry)
 		retreat := intent.Kind == combat.EncounterDash && intent.EntryID == srd521.ExpeditiousRetreatEntry
-		if intent.EntryID != "" && !restoring && !cunning && !wind && !retreat || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
+		patient := intent.Kind == combat.EncounterDisengage && (intent.EntryID == srd521.PatientDefenseEntry || intent.EntryID == srd521.PatientDefenseFocusEntry)
+		if intent.EntryID != "" && !restoring && !cunning && !wind && !retreat && !patient || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
 			return unavailable("Choose a supported encounter action.")
 		}
 		if retreat && !encounter.Expeditious(encounter.Active().ID) {
 			return unavailable("Expeditious Retreat's Bonus Action Dash needs the spell, with your Concentration on it.")
 		}
-		if cunning || wind {
+		if cunning || wind || patient {
 			sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 			switch {
+			case patient && (err != nil || !srd521.HasFeature(sheet, srd521.FeatureMonksFocus)):
+				return unavailable("Patient Defense needs the isolated Monk of level 2 or more.")
+			case intent.EntryID == srd521.PatientDefenseFocusEntry && srd521.FocusLeft(sheet) < 1:
+				return unavailable("Patient Defense's Disengage and Dodge needs 1 Focus Point; none is left.")
 			case cunning && (err != nil || !srd521.HasFeature(sheet, srd521.FeatureCunningAction)):
 				return unavailable("Cunning Action needs the isolated Rogue of level 2 or more.")
 			case wind && (err != nil || !srd521.HasFeature(sheet, srd521.FeatureMonksFocus)):
@@ -1095,12 +1100,46 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		if wind {
 			p.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
 			p.Options = []string{fmt.Sprintf("Step of the Wind: Dash with your Bonus Action; %d feet are added to this turn's movement.", encounter.BaseSpeed())}
+			if encounter.StepFree() {
+				// Fleet Step: the Bonus Action just spent covers this Step.
+				p.Costs = []ActionCost{{ResourceID: srd521.FeatureFleetStep, Amount: 1}}
+				p.Options = []string{fmt.Sprintf("Fleet Step: Step of the Wind right after a Bonus Action, with no Bonus Action of its own; %d feet are added to this turn's movement.", encounter.BaseSpeed())}
+				p.SourceIDs = append(p.SourceIDs, srd521.FleetStepSource)
+			}
 			if intent.EntryID == srd521.StepOfTheWindFocusEntry {
+				// From Monk level 10 a willing ally of Large or smaller size
+				// within 5 feet may ride along; each living ally is offered
+				// with its own availability.
+				if monk, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil && srd521.StepPassengerReason(monk) == "" {
+					for _, a := range encounter.Actors {
+						if a.Ally && a.HP > 0 {
+							option := ActionTarget{ID: a.ID, Label: a.Name, UnavailableReason: encounter.PassengerReason(a.ID)}
+							if d := encounter.DistanceTo(a.ID); d >= 0 {
+								option.DistanceFeet = &d
+							}
+							p.Targets = append(p.Targets, option)
+						}
+					}
+				}
 				p.Costs = append(p.Costs, ActionCost{ResourceID: srd521.FeatureMonksFocus, Amount: 1})
 				p.Options = []string{fmt.Sprintf("Step of the Wind (1 Focus Point): Disengage and Dash with your Bonus Action. %d feet are added to this turn's movement, and your movement provokes no Opportunity Attacks for the rest of this turn. Your jump distance doubles for the turn, but encounters have no jump to apply it to.", encounter.BaseSpeed())}
+				if encounter.StepFree() {
+					p.Options = append(p.Options, "Fleet Step: this Step takes no Bonus Action of its own; the Focus Point is still spent.")
+				}
 				p.SourceIDs = append(p.SourceIDs, combat.DisengageSource)
 			}
 			p.SourceIDs = append(p.SourceIDs, srd521.StepOfTheWindSource)
+		}
+		if patient {
+			p.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
+			p.Options = []string{"Patient Defense: Disengage with your Bonus Action. Your movement provokes no Opportunity Attacks for the rest of this turn."}
+			p.SourceIDs = append(p.SourceIDs, combat.DisengageSource)
+			if intent.EntryID == srd521.PatientDefenseFocusEntry {
+				p.Costs = append(p.Costs, ActionCost{ResourceID: srd521.FeatureMonksFocus, Amount: 1})
+				p.Options = []string{"Patient Defense (1 Focus Point): Disengage and Dodge with your Bonus Action. Your movement provokes no Opportunity Attacks for the rest of this turn, and until the start of your next turn attack rolls against you from an attacker you can see have Disadvantage."}
+				p.SourceIDs = append(p.SourceIDs, combat.DodgeSource)
+			}
+			p.SourceIDs = append(p.SourceIDs, srd521.PatientDefenseSource)
 		}
 		if retreat {
 			p.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}

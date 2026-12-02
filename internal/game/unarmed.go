@@ -644,10 +644,20 @@ func SpendKind(intent ActionIntent) string {
 	// Disengage or Hide with the Bonus Action.
 	if intent.Kind == combat.EncounterDash {
 		switch intent.EntryID {
-		case srd521.StepOfTheWindEntry, srd521.ExpeditiousRetreatEntry:
+		case srd521.ExpeditiousRetreatEntry:
 			return combat.EncounterBonusDash
+		case srd521.StepOfTheWindEntry:
+			return combat.EncounterStepDash
 		case srd521.StepOfTheWindFocusEntry:
-			return combat.EncounterBonusDashDisengage
+			return combat.EncounterStepDashDisengage
+		}
+	}
+	if intent.Kind == combat.EncounterDisengage {
+		switch intent.EntryID {
+		case srd521.PatientDefenseEntry:
+			return combat.EncounterBonusDisengage
+		case srd521.PatientDefenseFocusEntry:
+			return combat.EncounterBonusDisengageDodge
 		}
 	}
 	if intent.EntryID == combat.CunningActionEntry {
