@@ -16,6 +16,8 @@ import (
 //	                            Strike a second one: +cunning-trip+cunning-poison
 //	shillelagh-force            Force damage from a live Shillelagh
 //	pact-necrotic, pact-psychic, pact-radiant   the bonded pact weapon's damage type
+//	overwhelming                    Boon of Irresistible Offense: extra damage on a natural 20
+//	peerless                        Boon of Combat Prowess: a miss becomes a hit
 //	lifedrinker, lifedrinker-heal   Lifedrinker's extra damage, and a Hit Die to heal
 //	cleave-<creature ID>        Cleave's second creature, if the attack hits
 //	light                       the Light property's extra attack, a Bonus Action

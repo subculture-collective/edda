@@ -607,11 +607,20 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 	if kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != EncounterNimbusFree && kind != srd521.WildResurgenceUse && kind != EncounterDamageChoice {
 		e.Budget.Acted = true
 	}
-	// Blink Steps may only follow the Attack or Magic action just taken.
-	e.Budget.BlinkWindow = e.Active().Player && (kind == srd521.MartialAttack || kind == EncounterUnarmed || kind == EncounterWildShapeAttack || kind == srd521.SpellCast)
+	// Spends that take no action leave Blink Steps' window and Merge with
+	// Shadows alone: the end of the turn, a free ending, a window's answer and
+	// the activation itself. Blink Steps may only follow the Attack or Magic
+	// action just taken, so any other action, a move included, closes it.
+	free := kind == EncounterEndTurn || kind == EncounterDamageChoice || kind == EncounterSuperior || kind == EncounterEndPalm || kind == EncounterWingsFree || kind == EncounterNimbusFree || kind == srd521.WildResurgenceUse
+	if !free && kind != EncounterBlinkSteps {
+		e.Budget.BlinkWindow = e.Active().Player && (kind == srd521.MartialAttack || kind == EncounterUnarmed || kind == EncounterWildShapeAttack || kind == srd521.SpellCast)
+	}
+	if kind == EncounterBlinkSteps {
+		e.Budget.BlinkWindow = false
+	}
 	// Merge with Shadows ends immediately after any later action or Bonus
-	// Action; moving, ending the turn and the activation itself don't.
-	if e.Active().Player && kind != EncounterNightSpirit && !move && kind != EncounterEndTurn && kind != EncounterDamageChoice && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != EncounterNimbusFree && kind != srd521.WildResurgenceUse {
+	// Action; moving doesn't end it.
+	if e.Active().Player && kind != EncounterNightSpirit && !move && !free {
 		e.EndMergedShadows()
 	}
 	e.EndGrapples()
