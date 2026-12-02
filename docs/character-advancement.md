@@ -94,21 +94,21 @@ An isolated multiclass fixture (`srd521.multiclass`, profile
 one new class it may enter. Entering it is the same `advance-level`
 transaction: the later class's level 1, at the next character level's XP. The
 supported classes are the Fighter, Barbarian, Bard, Cleric, Druid, Monk,
-Paladin, Ranger, Rogue, Sorcerer and Wizard; the Warlock fails closed. The
+Paladin, Ranger, Rogue, Sorcerer, Warlock and Wizard (#1485). The
 Wizard enters as levels, slots and its own Prepared Spells count only: the
 fixture has no spellbook and does not cast (#2005).
 
 - **Prerequisites** (PDF p. 24): a score of 13 in the primary ability of every
   current class and of the new one: Strength for the Barbarian, Strength and Charisma together for the Paladin, Charisma for the
   Bard and Sorcerer, Wisdom for the Cleric and Druid, Strength or Dexterity for
-  the Fighter, Dexterity for the Rogue, Dexterity and Wisdom for the Monk, Intelligence for the Wizard. The values come from the #320
+  the Fighter, Dexterity for the Rogue, Dexterity and Wisdom for the Monk, Intelligence for the Wizard, Charisma for the Warlock. The values come from the #320
   catalogue. The preview names the failed prerequisite. A single-class
   character has no prerequisite.
 - **Level and Hit Points**: XP, Proficiency Bonus and the next threshold follow
   the total character level; features follow each class's own level. The new
   class adds its own Hit Die and either its fixed value or a roll, plus
   Constitution (d12 or 7 Barbarian, d10 or 6 Fighter, Paladin and Ranger, d8 or 5 Bard, Cleric,
-  Druid, Monk and Rogue, d6 or 4 Sorcerer and Wizard). Hit Dice are listed by die.
+  Druid, Monk, Rogue and Warlock, d6 or 4 Sorcerer and Wizard). Hit Dice are listed by die.
 - **Reduced traits** (PDF p. 25): no saving throws, skills, Simple weapons, tools
   or starting equipment from the later class. It gains only its multiclass
   proficiencies: Barbarian Martial weapons and Shields; Bard Light armor, one
@@ -118,7 +118,8 @@ fixture has no spellbook and does not cast (#2005).
   Medium armor and Shields (never Heavy armor or Simple weapons); Ranger one named
   class skill, Light and Medium armor, Shields and Martial weapons; Rogue one named
   class skill (never a repeat, never Survival or another skill off its list),
-  Thieves' Tools and Light armor; Monk, Sorcerer and Wizard none.
+  Thieves' Tools and Light armor; Warlock Light armor and its level 1 features
+  (listed, not played); Monk, Sorcerer and Wizard none.
 - **Nonstacking features**: Extra Attack and Unarmored Defense are listed once.
   A Barbarian and Monk fixture must choose one Unarmored Defense formula, which
   the derived Armor Class uses.
@@ -128,6 +129,14 @@ fixture has no spellbook and does not cast (#2005).
   level on the Multiclass Spellcaster table. Warlock levels add nothing. Each
   class prepares from its own table at its own level, never from the combined
   slots; Edda has the Sorcerer, Ranger, Paladin, Wizard and Cleric Prepared Spells columns.
+  `srd521.MulticlassSlotCast` is the rule for Pact Magic with Spellcasting
+  (#1482): a Pact Magic slot casts a spell prepared through a Spellcasting class,
+  and a Spellcasting slot casts a prepared Warlock spell, each with a slot of at
+  least the spell's level and the spell's own class ability (Wizard 1 / Warlock
+  1: Magic Missile with the Pact slot uses Intelligence, Hex with a Wizard slot
+  uses Charisma). Both features must be real class features: a Magic Initiate
+  spell, a Mystic Arcanum spell, an unprepared spell, a cantrip and any other
+  resource are refused. The fixture casts nothing yet.
 
 A Cleric entered as a later class (#613) applies only its level 1: its
 Spellcasting, three cantrips and four prepared spells from the Cleric's own

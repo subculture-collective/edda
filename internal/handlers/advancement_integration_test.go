@@ -273,6 +273,7 @@ func TestIntegrationMulticlassEntry(t *testing.T) {
 		{"fighter", "sorcerer", "fixed", 4, 36, nil, 6, "none"},
 		{"fighter", "wizard", "fixed", 4, 36, nil, 6, "none"},
 		{"fighter", "rogue", "fixed", 4, 36, nil, 7, "perception skill, thieves-tools, light-armor"},
+		{"fighter", "warlock", "fixed", 4, 36, nil, 7, "light-armor"},
 	} {
 		t.Run(tc.first+"-"+tc.enter, func(t *testing.T) {
 			f := newResourceTable(t, "fighter", 1, 13)
@@ -291,9 +292,9 @@ func TestIntegrationMulticlassEntry(t *testing.T) {
 			f.must(err)
 			f.exec(`UPDATE player_characters SET stats=$2::jsonb,hp=1,max_hp=$3,level=$4,experience=$5 WHERE id=$1`, f.actor, string(stats), tc.hp, tc.level, classLevelXP[tc.level+1])
 			intent := game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: tc.choice}
-			if tc.enter == "bard" || tc.enter == "sorcerer" || tc.enter == "wizard" {
+			if tc.enter == "bard" || tc.enter == "sorcerer" || tc.enter == "wizard" || tc.enter == "warlock" {
 				// Charisma 12 or Intelligence 10 misses the entered class's prerequisite.
-				ability := map[string]string{"bard": "charisma", "sorcerer": "charisma", "wizard": "intelligence"}[tc.enter]
+				ability := map[string]string{"bard": "charisma", "sorcerer": "charisma", "wizard": "intelligence", "warlock": "charisma"}[tc.enter]
 				before := campaignSnapshot(t, f.campaign)
 				if p := f.previewIntent(intent); p.Available || !strings.Contains(p.Reason, strings.ToUpper(ability[:1])+ability[1:]+" 13") || campaignSnapshot(t, f.campaign) != before {
 					t.Fatalf("ineligible preview=%+v", p)

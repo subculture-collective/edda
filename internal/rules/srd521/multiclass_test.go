@@ -86,6 +86,8 @@ func TestMulticlassEntry(t *testing.T) {
 		{"cleric-ranger", "ranger", "roll", ClassLevel{"cleric", 3}, 24, 4, 7, map[int]int{8: 3, 10: 1}, []int{4, 2}, []int{4, 3}, "martial-weapons, perception skill, light-armor, medium-armor, shields"},
 		{"fighter-rogue", "rogue", "fixed", ClassLevel{"fighter", 4}, 36, 0, 7, map[int]int{10: 4, 8: 1}, nil, nil, "perception skill, thieves-tools, light-armor"},
 		{"fighter-rogue-roll", "rogue", "roll", ClassLevel{"fighter", 4}, 36, 0, 3, map[int]int{10: 4, 8: 1}, nil, nil, "perception skill, thieves-tools, light-armor"},
+		{"fighter-warlock", "warlock", "fixed", ClassLevel{"fighter", 4}, 36, 0, 7, map[int]int{10: 4, 8: 1}, nil, nil, "light-armor"},
+		{"fighter-warlock-roll", "warlock", "roll", ClassLevel{"fighter", 4}, 36, 0, 3, map[int]int{10: 4, 8: 1}, nil, nil, "light-armor"},
 		{"fighter-paladin", "paladin", "fixed", ClassLevel{"fighter", 4}, 36, 0, 8, map[int]int{10: 5}, nil, []int{2}, "martial-weapons, light-armor, medium-armor, shields"},
 		{"cleric-paladin", "paladin", "roll", ClassLevel{"cleric", 3}, 24, 4, 7, map[int]int{8: 3, 10: 1}, []int{4, 2}, []int{4, 3}, "martial-weapons, light-armor, medium-armor, shields"},
 		{"paladin-fighter", "fighter", "fixed", ClassLevel{"paladin", 4}, 36, 0, 8, map[int]int{10: 5}, []int{3}, []int{3}, "martial-weapons, light-armor, medium-armor, shields"},
@@ -359,7 +361,9 @@ func TestMulticlassEntryRejections(t *testing.T) {
 		{"sorcerer CHA 12", "sorcerer", ClassLevel{"fighter", 4}, low("charisma", 12), true},
 		{"wizard INT 12", "wizard", ClassLevel{"fighter", 4}, low("intelligence", 12), true},
 		{"current wizard INT 12", "fighter", ClassLevel{"wizard", 4}, low("intelligence", 12), true},
-		{"warlock entry", "warlock", ClassLevel{"fighter", 4}, nil, false},
+		{"warlock CHA 12", "warlock", ClassLevel{"fighter", 4}, low("charisma", 12), true},
+		{"current warlock CHA 12", "fighter", ClassLevel{"warlock", 4}, low("charisma", 12), true},
+		{"warlock entry with a skill", "warlock", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.Skill = "arcana" }, false},
 		{"paladin STR 12", "paladin", ClassLevel{"fighter", 4}, low("strength", 12), true},
 		{"paladin CHA 12", "paladin", ClassLevel{"fighter", 4}, low("charisma", 12), true},
 		{"paladin STR 12 and CHA 12", "paladin", ClassLevel{"fighter", 4}, func(b *Build) { b.Abilities["strength"], b.Abilities["charisma"] = 12, 12 }, true},
@@ -403,7 +407,7 @@ func TestMulticlassEntryRejections(t *testing.T) {
 			if tc.change != nil {
 				tc.change(&b)
 			}
-			hp := map[string]int{"fighter": 36, "barbarian": 41, "druid": 26, "paladin": 36, "wizard": 26, "rogue": 31}[tc.first.Class]
+			hp := map[string]int{"fighter": 36, "barbarian": 41, "druid": 26, "paladin": 36, "wizard": 26, "rogue": 31, "warlock": 31}[tc.first.Class]
 			if tc.first.Class == "druid" {
 				hp = 8 + 2 + 7
 				b.HitDice = 2
@@ -442,7 +446,7 @@ func TestMulticlassRejectsForgedLevels(t *testing.T) {
 		"sum":      {{"fighter", 4}, {"monk", 2}},
 		"repeated": {{"fighter", 2}, {"fighter", 3}},
 		"zero":     {{"fighter", 5}, {"monk", 0}},
-		"unknown":  {{"fighter", 4}, {"warlock", 1}},
+		"unknown":  {{"fighter", 4}, {"artificer", 1}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			b := multiclassBuild("cleric", classes...)

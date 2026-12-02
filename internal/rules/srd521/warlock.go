@@ -234,7 +234,7 @@ func arcanumLevels(level int) int {
 
 // warlockFieldsEmpty reports a fixture with no Warlock field set.
 func warlockFieldsEmpty(f *FeatureFixture) bool {
-	return f.PactSlotsSpent == 0 && f.OwnLuckSpent == 0 && f.MagicalCunningSpent == 0 && len(f.Invocations) == 0 && len(f.MysticArcanum) == 0 && f.ArcanumSixSpent == 0 && f.ArcanumSevenSpent == 0 && f.ArcanumEightSpent == 0 && f.ArcanumNineSpent == 0 && f.InvocationReplacedAt == 0 && f.CantripReplacedAt == 0 && f.SpellReplacedAt == 0 && f.PactWeapon == ""
+	return f.PactSlotsSpent == 0 && f.Resilience == "" && f.OwnLuckSpent == 0 && f.MagicalCunningSpent == 0 && len(f.Invocations) == 0 && len(f.MysticArcanum) == 0 && f.ArcanumSixSpent == 0 && f.ArcanumSevenSpent == 0 && f.ArcanumEightSpent == 0 && f.ArcanumNineSpent == 0 && f.InvocationReplacedAt == 0 && f.CantripReplacedAt == 0 && f.SpellReplacedAt == 0 && f.PactWeapon == ""
 }
 
 // validateWarlockFeatures checks a Warlock's saved invocations and Mystic
@@ -254,6 +254,9 @@ func validateWarlockFeatures(b *Build, level int) error {
 		if at < 0 || at > level {
 			return fmt.Errorf("invalid Warlock replacement level")
 		}
+	}
+	if err := validateResilience(f, level); err != nil {
+		return err
 	}
 	if f.PactWeapon != "" && (!slices.Contains(f.Invocations, FeaturePactOfTheBlade) || !PactWeaponOption(f.PactWeapon)) {
 		return fmt.Errorf("a pact weapon needs Pact of the Blade and a Simple or Martial Melee weapon")
@@ -323,8 +326,9 @@ func hasInvocation(b *Build, invocation string) bool {
 }
 
 // fiendPatron is the Fiend Patron and its features at their Warlock levels.
-// It is not a creation choice: only the class feature fixture saves it.
-var fiendPatron = Subclass{FiendPatron, "warlock", "Fiend Patron", []SubclassFeature{{FeatureDarkOnesBlessing, "Dark One’s Blessing (Temporary Hit Points when you reduce an enemy to 0 Hit Points)", 3}, {FeatureFiendSpells, "Fiend Spells", 3}, {FeatureDarkOnesOwnLuck, "Dark One’s Own Luck (add 1d10 to a failed saving throw you see)", DarkOnesOwnLuckLevel}, {"fiendish-resilience", "Fiendish Resilience", 10}, {"hurl-through-hell", "Hurl Through Hell", 14}}, "/identity"}
+// The creation choice fixture chooses it at Warlock level 3 (subclasses), and
+// the class feature fixture saves it.
+var fiendPatron = Subclass{FiendPatron, "warlock", "Fiend Patron", []SubclassFeature{{FeatureDarkOnesBlessing, "Dark One’s Blessing (Temporary Hit Points when you reduce an enemy to 0 Hit Points)", 3}, {FeatureFiendSpells, "Fiend Spells", 3}, {FeatureDarkOnesOwnLuck, "Dark One’s Own Luck (add 1d10 to a failed saving throw you see)", DarkOnesOwnLuckLevel}, {FeatureFiendishResilience, "Fiendish Resilience", FiendishResilienceLevel}, {"hurl-through-hell", "Hurl Through Hell", 14}}, "/identity"}
 
 // projectWarlockFeatures lists the Fiend Patron's features at the Warlock's
 // level and each chosen invocation as capability rows. Dark One's Blessing,
@@ -338,7 +342,10 @@ func projectWarlockFeatures(sheet *CharacterSheet, level int, f *FeatureFixture)
 			if feature.ID == FeatureFiendSpells {
 				name += " (always prepared: " + strings.Join(FiendSpells(level), ", ") + "; the cohort spells among them cast with Pact Magic)"
 			}
-			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, name, fiendPatron.FeatureSourceID(feature.ID), feature.ID == FeatureDarkOnesBlessing || feature.ID == FeatureDarkOnesOwnLuck || feature.ID == FeatureFiendSpells})
+			if feature.ID == FeatureFiendishResilience {
+				name = projectResilience(sheet, f)
+			}
+			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, name, fiendPatron.FeatureSourceID(feature.ID), feature.ID == FeatureDarkOnesBlessing || feature.ID == FeatureDarkOnesOwnLuck || feature.ID == FeatureFiendSpells || (feature.ID == FeatureFiendishResilience && f.Resilience != "")})
 		}
 	}
 	for _, invocation := range f.Invocations {

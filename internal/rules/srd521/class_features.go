@@ -163,6 +163,9 @@ type FeatureFixture struct {
 	// Land is the Circle of the Land Druid's chosen land, set as a Long Rest
 	// finishes (druid_circle.go).
 	Land string `json:"land,omitempty"`
+	// Resilience is the Fiend Patron Warlock's Fiendish Resilience damage
+	// type, chosen as a Short or Long Rest finishes (warlock_core.go).
+	Resilience string `json:"resilience,omitempty"`
 	// PactSlotsSpent counts the Warlock's spent Pact Magic slots, all of one
 	// level. Invocations are its Eldritch Invocations ("armor-of-shadows",
 	// "agonizing-blast:<cantrip>"), MysticArcanum its spells of levels 6, 7, 8
