@@ -241,7 +241,7 @@
     },
     "1447": {
       "title": "Resolve bounded cast components",
-      "pr": 0,
+      "pr": 2307,
       "outputs": [
         "one shared component adapter for class, magic item and Spell Scroll casts: Verbal needs a voice, Somatic a free hand, a Material component a hand to reach it",
         "a Spellcasting Focus replaces only an unpriced, unconsumed Material component; a priced or consumed one must be owned",
@@ -265,7 +265,7 @@
     },
     "1448": {
       "title": "Resolve bounded cast cost privacy",
-      "pr": 0,
+      "pr": 2307,
       "outputs": [
         "one spell slot expended to cast a spell per turn, through the encounter budget; other slot expenditures don't count",
         "a known private invalid target (Hold Person on a ruled non-Humanoid) is offered like a valid one; the confirmed cast spends the slot, rolls no save and shows the apparent successful save, never the reason",
@@ -291,7 +291,7 @@
     },
     "1449": {
       "title": "Resolve bounded cast long ritual",
-      "pr": 0,
+      "pr": 2307,
       "outputs": [
         "a Ritual needs the Ritual tag and the spell prepared, spends no slot, can't be upcast and takes 10 minutes longer",
         "a casting of 1 minute or longer is a Magic action on each turn while concentrating; losing either fails it with no slot spent, and it starts over",
@@ -317,7 +317,7 @@
     },
     "1450": {
       "title": "Resolve bounded effect time span stack",
-      "pr": 0,
+      "pr": 2307,
       "outputs": [
         "effects of the same spell don't combine: the most potent live one applies, the latest of equal ones, and an older live one applies again on its own clock when a newer one ends; an ended one never returns",
         "a caster dismisses its own ongoing spell at no action cost, not while Incapacitated; another caster's spell and an Instantaneous spell's consequences can't be dismissed, and other casts keep their recipient links",
