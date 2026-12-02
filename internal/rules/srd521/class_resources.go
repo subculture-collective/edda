@@ -150,6 +150,11 @@ func classResources(class string, level, charisma int, f *FeatureFixture) []clas
 		// Lay On Hands' pool is all one resource: a Long Rest refills it, a
 		// Short Rest does not.
 		add(FeatureLayOnHands, "Lay On Hands (pool)", layOnHandsSource, LayOnHandsPool(level), &f.LayOnHandsSpent, recoversNothing, recoversAll)
+	case "rogue":
+		// Stroke of Luck's one use comes back on a Short or Long Rest.
+		if level >= StrokeOfLuckLevel {
+			add(FeatureStrokeOfLuck, "Stroke of Luck", strokeOfLuckSource, 1, &f.LuckSpent, recoversAll, recoversAll)
+		}
 	case "druid":
 		add(FeatureWildShape, "Wild Shape", wildShapeSource, WildShapeUses(level), &f.WildShapeSpent, recoversOne, recoversAll)
 	case "sorcerer":
@@ -206,7 +211,7 @@ func validateClassResources(class string, level, charisma int, f *FeatureFixture
 			return fmt.Errorf("invalid class feature fixture resources")
 		}
 	}
-	counters := []*int{&spent.SecondWindSpent, &spent.ActionSurgeSpent, &spent.IndomitableSpent, &spent.InspirationSpent, &spent.WildShapeSpent, &spent.SorceryPointsSpent, &spent.InnateSorcerySpent, &spent.RestorationSpent, &spent.DragonWingsSpent, &spent.LayOnHandsSpent}
+	counters := []*int{&spent.SecondWindSpent, &spent.ActionSurgeSpent, &spent.IndomitableSpent, &spent.InspirationSpent, &spent.WildShapeSpent, &spent.SorceryPointsSpent, &spent.InnateSorcerySpent, &spent.RestorationSpent, &spent.DragonWingsSpent, &spent.LayOnHandsSpent, &spent.LuckSpent}
 	for i := range spent.SlotsSpent {
 		counters = append(counters, &spent.SlotsSpent[i])
 	}

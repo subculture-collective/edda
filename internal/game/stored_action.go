@@ -64,6 +64,9 @@ type StoredAction struct {
 	Cohort *CohortPlan
 	// MagicWeapon is the live Magic Weapon bonus on the attacking weapon.
 	MagicWeapon int
+	// Weapon is the attacking weapon's SRD id: the Fighter's longsword or the
+	// isolated Rogue's dagger.
+	Weapon string
 	// Counterspell is the eligible reactor: of a Cure Wounds self cast it will
 	// suspend, or of the pending attempt a decision closes.
 	Counterspell *CounterspellReactor
@@ -129,7 +132,7 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		return result, nil
 	}
 	preview.Available = false
-	preview.Reason = "Only an equipped SRD longsword and a prepared ordinary fixture target are supported."
+	preview.Reason = "Only an equipped SRD longsword, or the isolated Rogue's dagger, and a prepared ordinary fixture target are supported."
 	if intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
 		return result, nil
 	}
@@ -161,9 +164,10 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	var item struct {
 		ID string `json:"srd521_id"`
 	}
-	if !found || json.Unmarshal(properties, &item) != nil || item.ID != "longsword" {
+	if !found || json.Unmarshal(properties, &item) != nil || (item.ID != "longsword" && item.ID != srd521.Dagger) {
 		return result, nil
 	}
+	result.Weapon = item.ID
 	result.Targets, err = readMartialTargets(ctx, database, campaign, pc, lock)
 	if err != nil {
 		return nil, err
@@ -180,11 +184,19 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	if err != nil {
 		return nil, err
 	}
-	if sheet.Spellcasting != nil || srd521.IsClassFixture(sheet) || srd521.IsClassFeatureFixture(sheet) {
+	rogue := srd521.IsRogueFixture(sheet)
+	if rogue != (item.ID == srd521.Dagger) {
+		preview.Reason = "A Dagger attack needs the isolated Rogue, who has no Longsword proficiency."
+		return result, nil
+	}
+	if !rogue && (sheet.Spellcasting != nil || srd521.IsClassFixture(sheet) || srd521.IsClassFeatureFixture(sheet)) {
 		preview.Reason = "Martial attacks require the supported Fighter fixture."
 		return result, nil
 	}
 	modifier := srd521.LongswordModifier(sheet)
+	if rogue {
+		modifier = srd521.DaggerModifier(sheet)
+	}
 	now, err := ReadSpellClock(ctx, database, campaign.ID)
 	if err != nil {
 		return nil, err
@@ -201,6 +213,12 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	preview.Costs = []ActionCost{{ResourceID: "attack-action", Amount: 1}}
 	preview.CostStatus = "fixture-only"
 	preview.SourceIDs = []string{"srd-5.2.1:content/d20-tests/attack-rolls", "srd-5.2.1:content/weapons/longsword", "srd-5.2.1:content/damage/critical-hits"}
+	if rogue {
+		preview.Options = []string{"Dagger, one hand: Finesse uses the higher of Strength and Dexterity; 1d4 piercing; critical hit: 2d4."}
+		preview.SourceIDs[1] = "srd-5.2.1:content/weapons/dagger"
+		preview.Options = append(preview.Options, fmt.Sprintf("Sneak Attack: once per turn in an encounter, a hit with Advantage (and no Disadvantage) deals an extra %dd6 piercing damage, doubled on a Critical Hit. No ally of yours is in this encounter, so Advantage is the only way.", srd521.SneakAttackDice(srd521.RogueLevel(sheet))))
+		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/rogue/sneak-attack")
+	}
 	mastery, err := srd521.WeaponMastery(sheet, pc.Stats, "longsword")
 	if err != nil {
 		preview.Available, preview.Reason = false, err.Error()

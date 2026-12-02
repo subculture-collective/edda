@@ -192,7 +192,7 @@ func confirmChoiceOnce(t *testing.T, c *classTable, intent game.ActionIntent, st
 }
 
 func TestIntegrationStartingEquipmentChoice(t *testing.T) {
-	for class, hp := range map[string]int{"barbarian": 14, "druid": 10, "ranger": 12, "sorcerer": 8, "wizard": 8} {
+	for class, hp := range map[string]int{"barbarian": 14, "druid": 10, "ranger": 12, "rogue": 10, "sorcerer": 8, "wizard": 8} {
 		for _, id := range []string{"a", "b"} {
 			c := newChoiceTable(t, class, 1, hp, 0)
 			if sheet := c.sheet(); len(sheet.CreationChoices) != 2 {

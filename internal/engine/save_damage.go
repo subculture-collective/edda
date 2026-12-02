@@ -35,6 +35,7 @@ func resolveDeclaredSaveDamage(ctx context.Context, tx pgx.Tx, campaignID, actor
 	}
 	effect.Indomitable = strings.HasSuffix(entry, srd521.IndomitableEntry)
 	effect.Survivor = strings.HasSuffix(entry, srd521.SurvivorEntry)
+	effect.StrokeOfLuck = strings.HasSuffix(entry, srd521.StrokeOfLuckEntry)
 	r, err := srd521.ResolveSaveDamage(sheet, effect, dice)
 	if err != nil {
 		return nil, err
@@ -43,6 +44,11 @@ func resolveDeclaredSaveDamage(ctx context.Context, tx pgx.Tx, campaignID, actor
 		// The spent count is the maximum less what remains after this use.
 		_, maximum := srd521.IndomitableUsesLeft(sheet)
 		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,indomitable_spent}',to_jsonb($3::int)),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, actorID, campaignID, maximum-r.Indomitable.UsesAfter); err != nil {
+			return nil, err
+		}
+	}
+	if r.StrokeOfLuck != nil {
+		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,luck_spent}','1'::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, actorID, campaignID); err != nil {
 			return nil, err
 		}
 	}

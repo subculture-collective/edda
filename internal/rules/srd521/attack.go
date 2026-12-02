@@ -32,6 +32,10 @@ type AttackReceipt struct {
 	// RadiantStrikes is the Paladin's extra Radiant damage: a separate damage
 	// part, not included in Damage.
 	RadiantStrikes *ExtraDamage `json:"radiant_strikes,omitempty"`
+	// SneakAttack is the Rogue's Sneak Attack dice included in Damage.
+	SneakAttack *ExtraDamage `json:"sneak_attack,omitempty"`
+	// UncannyDodge records the Rogue's Reaction that halved this hit.
+	UncannyDodge *HalvedDamage `json:"uncanny_dodge,omitempty"`
 
 	// Advantage and Disadvantage list the durable facts that granted each.
 	// When only one applies, D20s holds both rolled dice and Die the kept one

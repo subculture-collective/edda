@@ -208,7 +208,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	var freedInstance *srd521.ConditionInstance
 	// A Counterspell decision spends nothing new: the casting time was spent
 	// when the attempt started.
-	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != srd521.EndConcentration && !srd521.IsCounterspell(request.Intent.Kind) {
+	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != srd521.EndConcentration && !srd521.IsCounterspell(request.Intent.Kind) {
 		var spendErr error
 		if request.Intent.Kind == srd521.SpellCast {
 			spendErr = prepared.SpendCast(encounter, pc.ID, request.Intent)
@@ -283,7 +283,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		conditions := game.ReadConditions(pc.Stats)
 		advantage, _ := srd521.InitiativeCircumstances(sheet, conditions)
 		// A derived Speed, such as Fast Movement's, becomes the turn's movement.
-		encounter, err = combat.NewEncounter(combat.EncounterActor{ID: pc.ID, Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Speed: encounterSpeed(pc, sheet, prepared.Clock), AttacksPerAction: sheet.AttacksPerAction(), Conditions: conditions}, foe, sheet.Defenses["initiative"].Value, dice, advantage...)
+		encounter, err = combat.NewEncounter(combat.EncounterActor{ID: pc.ID, Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Speed: encounterSpeed(pc, sheet, prepared.Clock), AttacksPerAction: sheet.AttacksPerAction(), Elusive: srd521.HasFeature(sheet, srd521.FeatureElusive), Conditions: conditions}, foe, sheet.Defenses["initiative"].Value, dice, advantage...)
 		if err != nil {
 			return nil, err
 		}
@@ -459,6 +459,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, err
 			}
 		}
+	} else if request.Intent.Kind == combat.EncounterSteadyAim {
+		// The Bonus Action, the Advantage and the Speed of 0 were spent above.
+		if encounter == nil || !srd521.HasFeature(sheet, srd521.FeatureSteadyAim) {
+			return nil, ErrActionRefresh
+		}
+		tool, label = "srd_encounter", "Steady Aim"
+		narrative = "Steady Aim with a Bonus Action: your next attack roll this turn has Advantage, and your Speed is 0 until the end of this turn."
 	} else if request.Intent.Kind == combat.EncounterWholeness {
 		healed, err := resolveWholeness(ctx, tx, campaignID, pc, sheet, encounter, dice)
 		if err != nil {
@@ -621,7 +628,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 		facts.MagicWeapon = prepared.MagicWeapon
-		attack, err := srd521.ResolveLongswordAgainst(sheet, ac, facts, dice)
+		resolve, weapon := srd521.ResolveLongswordAgainst, "Longsword"
+		if prepared.Weapon == srd521.Dagger {
+			resolve, weapon = srd521.ResolveDaggerAgainst, "Dagger"
+		}
+		attack, err := resolve(sheet, ac, facts, dice)
 		if err != nil {
 			return nil, err
 		}
@@ -646,6 +657,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if mastery == srd521.MasterySap {
 			srd521.ApplySap(attack, active)
 		}
+		// Sneak Attack needs a turn to count once in, so only an encounter
+		// has one. The Dagger has Finesse, and every target is a creature.
+		if active && prepared.Weapon == srd521.Dagger {
+			applied, err := srd521.ApplySneakAttack(sheet, attack, srd521.SneakAttackFacts{FinesseOrRanged: true, Creature: true, UsedThisTurn: encounter.Budget.SneakAttackUsed}, dice)
+			if err != nil {
+				return nil, err
+			}
+			encounter.Budget.SneakAttackUsed = encounter.Budget.SneakAttackUsed || applied
+		}
 		hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, encounter)
 		if err != nil {
 			return nil, err
@@ -659,8 +679,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt = attack
 		tool = "srd_attack"
-		label = "Longsword"
-		narrative = fmt.Sprintf("Longsword attack against %s: %s (total %d), %d slashing damage. One fixture Attack action recorded.", target.Name, attack.Outcome, attack.Total, attack.Damage)
+		label = weapon
+		narrative = fmt.Sprintf("%s attack against %s: %s (total %d), %d %s damage. One fixture Attack action recorded.", weapon, target.Name, attack.Outcome, attack.Total, attack.Damage, attack.DamageType)
+		if sneak := attack.SneakAttack; sneak != nil {
+			narrative += fmt.Sprintf(" Sneak Attack added %d (%dd6); it is spent for this turn.", sneak.Damage, len(sneak.Dice))
+		}
 		if request.Intent.Kind == combat.EncounterReact {
 			narrative = fmt.Sprintf("Opportunity attack against %s: %s (total %d), %d slashing damage. One reaction spent; it recovers at the start of your next turn.", target.Name, attack.Outcome, attack.Total, attack.Damage)
 			if err := emanation.finishWithdrawal(ctx, encounter); err != nil {
@@ -681,8 +704,21 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = strike, "srd_encounter", "Unarmed Strike"
 		narrative = strike.Effect
+	} else if request.Intent.Kind == combat.EncounterUncannyDodge {
+		if encounter == nil || !encounter.UncannyDodgePending() {
+			return nil, ErrActionRefresh
+		}
+		pendingHit := encounter.Reaction.Pending.Deflect
+		if !srd521.CanUncannyDodge(sheet, pendingHit.Attack, encounter.PlayerSeesFoe()) || encounter.SpendDeflect() != nil {
+			return nil, ErrActionRefresh
+		}
+		halved := srd521.ApplyUncannyDodge(pendingHit.Attack)
+		resume = &npcResume{attack: pendingHit.Attack, index: pendingHit.Index}
+		encounter.Reaction.Pending = nil
+		receipt, tool, label = halved, "srd_encounter", "Uncanny Dodge"
+		narrative = fmt.Sprintf("Uncanny Dodge: the hit's damage is halved from %d to %d, before any Resistance. One reaction spent.", halved.Before, halved.After)
 	} else if request.Intent.Kind == combat.EncounterDeflect {
-		if encounter == nil || !encounter.DeflectPending() {
+		if encounter == nil || !encounter.DeflectPending() || encounter.UncannyDodgePending() {
 			return nil, ErrActionRefresh
 		}
 		if err := encounter.SpendDeflect(); err != nil {
@@ -747,8 +783,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		} else if encounter.DeflectPending() {
 			pendingHit := encounter.Reaction.Pending.Deflect
 			resume = &npcResume{attack: pendingHit.Attack, index: pendingHit.Index}
-			encounter.Reaction.Pending = nil
 			narrative = "Deflect Attacks declined. No reaction spent; the waiting hit resolves."
+			if encounter.UncannyDodgePending() {
+				narrative = "Uncanny Dodge declined. No reaction spent; the waiting hit resolves."
+			}
+			encounter.Reaction.Pending = nil
 		} else {
 			narrative = "Opportunity attack declined. No reaction spent; the NPC withdrawal resumes."
 			if err := emanation.finishWithdrawal(ctx, encounter); err != nil {
@@ -1199,7 +1238,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if prepared.Sight != nil {
 		payload["sight"] = prepared.Sight
 	}
-	if request.Intent.Kind == combat.EncounterReact || request.Intent.Kind == combat.EncounterDeflect || request.Intent.Kind == combat.EncounterCuttingWords {
+	if request.Intent.Kind == combat.EncounterReact || request.Intent.Kind == combat.EncounterDeflect || request.Intent.Kind == combat.EncounterUncannyDodge || request.Intent.Kind == combat.EncounterCuttingWords {
 		payload["reaction_cost"] = 1
 	}
 	if request.Intent.Kind == combat.EncounterDecline {
@@ -1350,7 +1389,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if encounter.DeflectPending() {
 			a := encounter.Reaction.Pending.Deflect.Attack
-			narrative += fmt.Sprintf(" %s: %s (d20 %d + %d = %d), %d %s damage is waiting. Use Deflect Attacks or decline it; no damage has been applied and no reaction spent.", a.Weapon, a.Outcome, a.Die, a.Modifier.Value, a.Total, a.Damage, a.DamageType)
+			feature := "Deflect Attacks"
+			if encounter.UncannyDodgePending() {
+				feature = "Uncanny Dodge"
+			}
+			narrative += fmt.Sprintf(" %s: %s (d20 %d + %d = %d), %d %s damage is waiting. Use %s or decline it; no damage has been applied and no reaction spent.", a.Weapon, a.Outcome, a.Die, a.Modifier.Value, a.Total, a.Damage, a.DamageType, feature)
 		} else if encounter.CuttingWordsPending() {
 			a := encounter.Reaction.Pending.CuttingWords.Attack
 			narrative += fmt.Sprintf(" %s: %s (d20 %d + %d = %d), %d %s damage is waiting. Use Cutting Words or decline it; no damage has been applied and no reaction spent.", a.Weapon, a.Outcome, a.Die, a.Modifier.Value, a.Total, a.Damage, a.DamageType)

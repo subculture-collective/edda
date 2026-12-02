@@ -467,6 +467,10 @@ func applyDeflect(pc domain.PlayerCharacter, result *StoredAction, encounter *co
 	p := result.Preview
 	refuse := func(reason string) { p.Available, p.Reason = false, reason }
 	trigger := encounter.Reaction.Pending
+	if encounter.UncannyDodgePending() {
+		applyUncannyDodge(pc, result, encounter, intent)
+		return
+	}
 	if intent.Kind != combat.EncounterDeflect && intent.Kind != combat.EncounterDecline {
 		refuse("Choose or decline the pending reaction before continuing.")
 		return

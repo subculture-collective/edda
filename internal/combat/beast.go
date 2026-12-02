@@ -54,5 +54,9 @@ func (e *Encounter) BeastAdvantage() ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Elusive: no attack roll against the Rogue has Advantage.
+	if p := e.player(); p.Elusive && !p.IsIncapacitated() {
+		return []string{}, nil
+	}
 	return append(reasons, target.Advantage...), nil
 }

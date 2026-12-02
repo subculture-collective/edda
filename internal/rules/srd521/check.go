@@ -85,8 +85,11 @@ type CheckReceipt struct {
 	// IndomitableMight records a Strength total the Barbarian's Strength
 	// score replaced. Total is the score; the dice and modifier are kept.
 	IndomitableMight *ReplacedTotal `json:"indomitable_might,omitempty"`
-	Outcome          string         `json:"outcome"`
-	SourceIDs        []string       `json:"source_ids"`
+	// ReliableTalent records a kept d20 of 9 or lower that the Rogue's
+	// Reliable Talent treated as a 10. Dice keep the rolled value.
+	ReliableTalent *ReplacedDie `json:"reliable_talent,omitempty"`
+	Outcome        string       `json:"outcome"`
+	SourceIDs      []string     `json:"source_ids"`
 }
 
 // CheckResolution retains a private outcome for server adjudication. JSON
@@ -263,7 +266,15 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 			receipt.SourceIDs = append(receipt.SourceIDs, prefix+"spells/guidance")
 		}
 	}
-	receipt.Total = receipt.Dice[kept].Value + modifier.Value + receipt.Bless.Bonus() + receipt.Guidance.Bonus()
+	die := receipt.Dice[kept].Value
+	// Reliable Talent (PDF p. 63): a proficient skill check's d20 of 9 or
+	// lower counts as 10.
+	if die < 10 && reliableTalentApplies(sheet, check, modifier) {
+		receipt.ReliableTalent = &ReplacedDie{Rolled: die, Used: 10}
+		receipt.SourceIDs = append(receipt.SourceIDs, reliableTalentSource)
+		die = 10
+	}
+	receipt.Total = die + modifier.Value + receipt.Bless.Bonus() + receipt.Guidance.Bonus()
 	// Indomitable Might (PDF p. 30): a Strength check or save total below the
 	// Strength score uses the score. Edda always takes it: it never lowers
 	// the total.

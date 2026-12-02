@@ -15,6 +15,9 @@ const (
 	// EncounterCuttingWords takes the College of Lore Bard's Cutting Words
 	// Reaction against a pending hit; its entry names the roll reduced.
 	EncounterCuttingWords = srd521.CuttingWordsAction
+	// EncounterUncannyDodge takes the Rogue's Uncanny Dodge Reaction against
+	// a pending hit, which waits in the same window as Deflect Attacks.
+	EncounterUncannyDodge = "combat-uncanny-dodge"
 )
 
 // ReactionTrigger suspends the NPC immediately before its voluntary withdrawal
@@ -38,6 +41,9 @@ type ReactionTrigger struct {
 type DeflectTrigger struct {
 	Attack *srd521.AttackReceipt `json:"attack"`
 	Index  int                   `json:"index"`
+	// Feature is srd521.FeatureUncannyDodge when the Rogue's Uncanny Dodge,
+	// not the Monk's Deflect Attacks, answers the hit.
+	Feature string `json:"feature,omitempty"`
 }
 
 // CuttingWordsTrigger holds the rolled hit, its place in the NPC's action and
@@ -78,9 +84,16 @@ func (e *Encounter) CuttingWordsPending() bool {
 	return e.Reaction != nil && e.Reaction.Pending != nil && e.Reaction.Pending.CuttingWords != nil
 }
 
-// DeflectPending reports an NPC hit waiting for the Deflect Attacks decision.
+// DeflectPending reports an NPC hit waiting for the Deflect Attacks or the
+// Uncanny Dodge decision.
 func (e *Encounter) DeflectPending() bool {
 	return e.Reaction != nil && e.Reaction.Pending != nil && e.Reaction.Pending.Deflect != nil
+}
+
+// UncannyDodgePending reports an NPC hit waiting for the Uncanny Dodge
+// decision.
+func (e *Encounter) UncannyDodgePending() bool {
+	return e.DeflectPending() && e.Reaction.Pending.Deflect.Feature == srd521.FeatureUncannyDodge
 }
 
 // SpendReaction requires the exact pending ordinary opportunity-attack trigger.

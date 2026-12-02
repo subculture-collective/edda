@@ -101,3 +101,27 @@ func TestViewShowsTheWizardSpellbookAndSorcererResources(t *testing.T) {
 		assertShows(t, screen(record), tc.shows...)
 	}
 }
+
+func TestViewShowsWhereTheRogueFeaturesArePlayed(t *testing.T) {
+	stats, err := json.Marshal(map[string]any{"srd521": map[string]any{
+		"class": "rogue", "fighting_style": "", "skills": []string{"stealth"}, "armor": "none", "shield": false, "second_wind": 0, "hit_dice": 20,
+		"abilities": map[string]int{"strength": 10, "dexterity": 16, "constitution": 14, "intelligence": 10, "wisdom": 12, "charisma": 10},
+		"features":  map[string]any{"profile": srd521.FeatureFixtureProfile, "isolated_entitlement": true, "armor_class": 14},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sheet, err := srd521.Project(stats, 20, 143, 143, 355000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := &game.CharacterRecord{PlayerCharacter: domain.PlayerCharacter{Name: "Fixture", Level: 20, HP: 143, MaxHP: 143, Status: "active", Stats: stats}, RulesVersion: "srd-5.2.1", Sheet: sheet}
+	assertShows(t, screen(record),
+		"Sneak Attack (10d6, once per turn; Finesse or Ranged weapon) (supported in web client",
+		"Steady Aim (Bonus Action; no movement this turn) (supported in web client encounters; the TUI",
+		"Evasion (supported on /saving-throw)",
+		"Slippery Mind (Wisdom and Charisma saving throw proficiency) (supported)",
+		"Stroke of Luck 1/1",
+		"Stroke of Luck (a failed declared saving throw's d20 counts as 20) (supported on a declared",
+	)
+}

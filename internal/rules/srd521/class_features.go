@@ -82,6 +82,9 @@ type FeatureFixture struct {
 	ElementalAffinity string   `json:"elemental_affinity,omitempty"`
 	DragonWingsSpent  int      `json:"dragon_wings_spent,omitempty"`
 	DragonWingsUntil  *int     `json:"dragon_wings_until,omitempty"`
+	// LuckSpent is 1 once the Rogue's Stroke of Luck was used since the last
+	// Short or Long Rest (rogue.go).
+	LuckSpent int `json:"luck_spent,omitempty"`
 	// Spellbook is the Wizard fixture's saved spells.
 	Spellbook *WizardSpellbook `json:"spellbook,omitempty"`
 }
@@ -121,9 +124,9 @@ var featureFixtureLevels = map[string]map[int]featureFixtureLevel{
 	},
 }
 
-var featureClassLabels = map[string]string{"barbarian": "Barbarian", "monk": "Monk", "fighter": "Fighter", "bard": "Bard", "cleric": "Cleric", "druid": "Druid", "wizard": "Wizard", "sorcerer": "Sorcerer", "ranger": "Ranger", "paladin": "Paladin"}
+var featureClassLabels = map[string]string{"barbarian": "Barbarian", "monk": "Monk", "fighter": "Fighter", "bard": "Bard", "cleric": "Cleric", "druid": "Druid", "wizard": "Wizard", "sorcerer": "Sorcerer", "ranger": "Ranger", "paladin": "Paladin", "rogue": "Rogue"}
 
-// The Fighter, Bard, Cleric, Druid, Wizard, Sorcerer and Paladin fixtures exist at every
+// The Fighter, Bard, Cleric, Druid, Wizard, Sorcerer, Paladin and Rogue fixtures exist at every
 // level from 1 to 20. Proficiency Bonus and Experience Points follow the shared level table.
 func init() {
 	for class, spec := range map[string]struct {
@@ -138,6 +141,7 @@ func init() {
 		"sorcerer": {6, 4, []string{"constitution", "charisma"}},
 		"ranger":   {10, 6, []string{"strength", "dexterity"}},
 		"paladin":  {10, 6, []string{"wisdom", "charisma"}},
+		"rogue":    {8, 5, []string{"dexterity", "intelligence"}},
 	} {
 		featureFixtureLevels[class] = map[int]featureFixtureLevel{}
 		for level := 1; level <= 20; level++ {
@@ -193,6 +197,8 @@ func classCapabilities(class string, level int) []fixtureFeature {
 		add(PaladinExtraAttackLevel, FeatureExtraAttack, "Extra Attack", paladinExtraAttackSource)
 		add(AuraOfProtectionLevel, FeatureAuraOfProtection, "Aura of Protection (saving throws)", auraOfProtectionSource)
 		add(RadiantStrikesLevel, FeatureRadiantStrikes, "Radiant Strikes (+1d8 Radiant)", radiantStrikesSource)
+	case "rogue":
+		rogueCapabilities(level, add)
 	case "druid":
 		add(2, FeatureWildShape, "Wild Shape (capacity and recovery only)", wildShapeSource)
 		add(20, FeatureArchdruid, "Archdruid (Evergreen Wild Shape)", archdruidSource)
@@ -272,6 +278,14 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	sheet.Proficiency = derived(term(fmt.Sprintf("Level %d proficiency", level), table.proficiency, "character/proficiency"))
 	if err := projectAbilities(sheet, b, label, b.Class+"/core-traits", table.saves...); err != nil {
 		return nil, err
+	}
+	// Slippery Mind adds Wisdom and Charisma save proficiency once, at the
+	// live Proficiency Bonus.
+	if b.Class == "rogue" && level >= SlipperyMindLevel {
+		for _, name := range []string{"wisdom", "charisma"} {
+			save := sheet.Saves[name]
+			sheet.Saves[name] = derived(append(slices.Clone(save.Derivation), Term{Label: "Slippery Mind saving throw proficiency", Value: sheet.Proficiency.Value, SourceID: slipperyMindSource})...)
+		}
 	}
 	constitution := sheet.Abilities["constitution"].Modifier.Value
 	maximum, err := classFixture{class: b.Class, label: label, hitDie: table.hitDie, perLevel: table.fixedHP}.maxHP(b, level, constitution)

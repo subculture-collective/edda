@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// Class starting equipment (SRD 5.2.1 PDF pp. 28, 36, 41, 57, 64 and 77;
+// Class starting equipment (SRD 5.2.1 PDF pp. 28, 36, 41, 57, 61, 64 and 77;
 // adapted, see Attribution). A character takes exactly one of the class's two
 // packages. A package grants items and Gold Pieces only: no item is equipped by
 // it, and it grants no mastery, proficiency or item effect.
@@ -53,6 +53,7 @@ var classStartingEquipment = map[string]classEquipment{
 	"druid":     {[]EquipmentGrant{grant("leather-armor", "Leather Armor", "armor", 1), grant("shield", "Shield", "armor", 1), grant("sickle", "Sickle", "weapon", 1), grant("druidic-focus-quarterstaff", "Druidic Focus (Quarterstaff)", "weapon", 1), grant("explorers-pack", "Explorer's Pack", "misc", 1), grant("herbalism-kit", "Herbalism Kit", "misc", 1)}, 9, 50, 0},
 	"paladin":   {[]EquipmentGrant{grant("chain-mail", "Chain Mail", "armor", 1), grant("shield", "Shield", "armor", 1), grant("longsword", "Longsword", "weapon", 1), grant("javelin", "Javelin", "weapon", 6), grant("holy-symbol", "Holy Symbol", "misc", 1), grant("priests-pack", "Priest's Pack", "misc", 1)}, 9, 150, 0},
 	"ranger":    {[]EquipmentGrant{grant("studded-leather-armor", "Studded Leather Armor", "armor", 1), grant("scimitar", "Scimitar", "weapon", 1), grant("shortsword", "Shortsword", "weapon", 1), grant("longbow", "Longbow", "weapon", 1), grant("arrows", "Arrows", "misc", 20), grant("quiver", "Quiver", "misc", 1), grant("druidic-focus-sprig-of-mistletoe", "Druidic Focus (sprig of mistletoe)", "misc", 1), grant("explorers-pack", "Explorer's Pack", "misc", 1)}, 7, 150, 0},
+	"rogue":     {[]EquipmentGrant{grant("leather-armor", "Leather Armor", "armor", 1), grant("dagger", "Dagger", "weapon", 2), grant("shortsword", "Shortsword", "weapon", 1), grant("shortbow", "Shortbow", "weapon", 1), grant("arrows", "Arrows", "misc", 20), grant("quiver", "Quiver", "misc", 1), grant("thieves-tools", "Thieves' Tools", "misc", 1), grant("burglars-pack", "Burglar's Pack", "misc", 1)}, 8, 100, 0},
 	"sorcerer":  {[]EquipmentGrant{grant("spear", "Spear", "weapon", 1), grant("dagger", "Dagger", "weapon", 2), grant("arcane-focus-crystal", "Arcane Focus (crystal)", "misc", 1), grant("dungeoneers-pack", "Dungeoneer's Pack", "misc", 1)}, 28, 50, 0},
 	"wizard":    {[]EquipmentGrant{grant("dagger", "Dagger", "weapon", 2), grant("arcane-focus-quarterstaff", "Arcane Focus (Quarterstaff)", "weapon", 1), grant("robe", "Robe", "misc", 1), grant("spellbook", "Spellbook", "misc", 1), grant("scholars-pack", "Scholar's Pack", "misc", 1)}, 5, 55, 0},
 }
