@@ -44,6 +44,12 @@ const (
 	// intent's kind.
 	EncounterChannelDivinity = "combat-channel-divinity"
 	EncounterChannelBonus    = "channel-divinity-bonus"
+	// EncounterHolyNimbus is the Oath of Devotion Paladin's Holy Nimbus: a
+	// Bonus Action to manifest it. Ending it and restoring its use take no
+	// action; they are entries of this intent and spend EncounterNimbusFree,
+	// which is never an intent's kind.
+	EncounterHolyNimbus = "combat-holy-nimbus"
+	EncounterNimbusFree = "holy-nimbus-free"
 	// EncounterSuperior is the Monk's Superior Defense at the start of its
 	// turn. It spends Focus and none of the turn's resources.
 	EncounterSuperior = "combat-superior-defense"
@@ -437,7 +443,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterDisengage {
 			e.Budget.Disengaged = true
 		}
-	case srd521.ConsumableUse, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterDragonWings, EncounterWildShape, EncounterCommandUndead, EncounterChannelBonus:
+	case srd521.ConsumableUse, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterDragonWings, EncounterWildShape, EncounterCommandUndead, EncounterChannelBonus, EncounterHolyNimbus:
 		if !e.Budget.BonusAction {
 			return fmt.Errorf("bonus action already spent")
 		}
@@ -520,7 +526,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 			return fmt.Errorf("You already used Wild Resurgence this turn.")
 		}
 		e.Budget.ResurgenceUsed = true
-	case EncounterEndTurn, EncounterSuperior, EncounterEndPalm, EncounterWingsFree:
+	case EncounterEndTurn, EncounterSuperior, EncounterEndPalm, EncounterWingsFree, EncounterNimbusFree:
 	case EncounterDamageChoice:
 		if e.Active().Savage == nil {
 			return fmt.Errorf("No Savage Attacker choice is open.")
@@ -528,7 +534,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 	default:
 		return fmt.Errorf("unsupported encounter action")
 	}
-	if kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != srd521.WildResurgenceUse && kind != EncounterDamageChoice {
+	if kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != EncounterNimbusFree && kind != srd521.WildResurgenceUse && kind != EncounterDamageChoice {
 		e.Budget.Acted = true
 	}
 	e.EndGrapples()

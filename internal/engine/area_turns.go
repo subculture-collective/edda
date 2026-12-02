@@ -514,6 +514,9 @@ func (r *emanationRun) areaTurnStart(ctx context.Context, encounter *combat.Enco
 			break
 		}
 	}
+	if err := r.holyNimbusTurn(ctx, encounter, creature); err != nil || !activeEncounter(encounter) {
+		return err
+	}
 	for _, t := range encounter.ExpireTurnEffects() {
 		if s, ok := srd521.CohortSpellByID(t.Spell); ok && t.Kind == combat.TurnEffectSearing {
 			r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s ends on %s.", s.Label, actorName(encounter, t.TargetID)))

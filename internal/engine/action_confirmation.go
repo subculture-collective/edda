@@ -633,6 +633,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 		receipt, tool, label, narrative = channel, "srd_encounter", "Channel Divinity", narration
+	} else if request.Intent.Kind == combat.EncounterHolyNimbus {
+		nimbus, narration, err := resolveHolyNimbus(ctx, tx, campaignID, pc, sheet, encounter, request.Intent.EntryID, prepared.Clock)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label, narrative = nimbus, "srd_encounter", "Holy Nimbus", narration
 	} else if request.Intent.Kind == combat.EncounterSuperior {
 		superior, err := resolveSuperior(ctx, tx, campaignID, pc, sheet, encounter)
 		if err != nil {

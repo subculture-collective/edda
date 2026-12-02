@@ -217,3 +217,108 @@ func TestChannelEntryClassAndDice(t *testing.T) {
 		t.Error("dice and pool")
 	}
 }
+
+func nimbusBuild(t *testing.T, level int) *featureBuild {
+	t.Helper()
+	f := resourceBuild(t, "paladin", level, 16)
+	f.build.Features.Subclass = OathOfDevotion
+	return f
+}
+
+func TestHolyNimbusNeedsTheOathAtLevelTwenty(t *testing.T) {
+	for _, tc := range []struct {
+		level    int
+		subclass string
+		has      bool
+	}{{19, OathOfDevotion, false}, {20, OathOfDevotion, true}, {20, "", false}} {
+		f := resourceBuild(t, "paladin", tc.level, 16)
+		f.build.Features.Subclass = tc.subclass
+		sheet := f.sheet()
+		got := resourceMap(sheet)[FeatureHolyNimbus]
+		if tc.has != (got == "1/1") || tc.has != HasFeature(sheet, FeatureHolyNimbus) {
+			t.Errorf("level %d %q: pool %q", tc.level, tc.subclass, got)
+		}
+	}
+	// A saved nimbus on a Paladin without it is unreadable.
+	for name, mutate := range map[string]func(*FeatureFixture){
+		"spent": func(f *FeatureFixture) { f.HolyNimbusSpent = 1 },
+		"until": func(f *FeatureFixture) { until := 100; f.HolyNimbusUntil = &until },
+	} {
+		for _, level := range []int{19, 20} {
+			f := resourceBuild(t, "paladin", level, 16)
+			if level == 20 {
+				f.build.Features.Subclass = ""
+			} else {
+				f.build.Features.Subclass = OathOfDevotion
+			}
+			mutate(f.build.Features)
+			if _, err := f.project(); err == nil {
+				t.Errorf("%s at level %d with no right to it projected", name, level)
+			}
+		}
+	}
+}
+
+func TestHolyNimbusManifestEndRestore(t *testing.T) {
+	f := nimbusBuild(t, 20)
+	b := &f.build
+	sheet := f.sheet()
+	// Charisma +3, Proficiency Bonus +6.
+	if HolyNimbusDamage(sheet) != 9 {
+		t.Fatalf("damage %d", HolyNimbusDamage(sheet))
+	}
+	// Nothing to end or restore yet.
+	for _, entry := range []string{HolyNimbusDismissEntry, HolyNimbusRestoreEntry, "bogus"} {
+		if HolyNimbusReason(b, sheet, 100, entry) == "" {
+			t.Errorf("%q available at the start", entry)
+		}
+	}
+	r, err := UseHolyNimbus(b, sheet, 100, "")
+	if err != nil || r.EndsAt != 700 || b.Features.HolyNimbusSpent != 1 || *b.Features.HolyNimbusUntil != 700 {
+		t.Fatalf("manifest: %v %+v", err, r)
+	}
+	sheet = f.sheet()
+	// It shines for 10 minutes and not a second longer; it can't start twice.
+	if _, active := HolyNimbusActiveUntil(b, 699); !active {
+		t.Error("expired early")
+	}
+	if _, active := HolyNimbusActiveUntil(b, 700); active {
+		t.Error("shines past 10 minutes")
+	}
+	if HolyNimbusReason(b, sheet, 200, "") == "" {
+		t.Error("manifested while it shines")
+	}
+	// Ending it takes no action and keeps the use spent.
+	if _, err := UseHolyNimbus(b, sheet, 200, HolyNimbusDismissEntry); err != nil || b.Features.HolyNimbusUntil != nil || b.Features.HolyNimbusSpent != 1 {
+		t.Fatalf("end: %v %+v", err, b.Features)
+	}
+	if HolyNimbusReason(b, f.sheet(), 300, "") == "" {
+		t.Error("manifested with the use spent")
+	}
+	// A level 5 slot restores it once; the use can't be restored twice.
+	sheet = f.sheet()
+	slots := resourceMap(sheet)["spell-slot-5"]
+	r, err = UseHolyNimbus(b, sheet, 300, HolyNimbusRestoreEntry)
+	if err != nil || r.SlotSpent != 5 || b.Features.HolyNimbusSpent != 0 || b.Features.SlotsSpent[4] != 1 {
+		t.Fatalf("restore: %v %+v slots %s", err, r, slots)
+	}
+	if HolyNimbusReason(b, f.sheet(), 300, HolyNimbusRestoreEntry) == "" {
+		t.Error("restored an unspent use")
+	}
+	// With no level 5 slot left a restoration is refused.
+	b.Features.HolyNimbusSpent = 1
+	b.Features.SlotsSpent = []int{0, 0, 0, 0, 2}
+	if reason := HolyNimbusReason(b, f.sheet(), 300, HolyNimbusRestoreEntry); reason == "" {
+		t.Error("restored with no level 5 slot")
+	}
+	// A Long Rest restores the use; a Short Rest does not.
+	b.Features.SlotsSpent = nil
+	sheet = f.sheet()
+	if short := RecoverClassResources(b, sheet, &RechargeEvent{Event: RestCompleted}); b.Features.HolyNimbusSpent != 1 {
+		t.Fatalf("a Short Rest restored it: %+v", short)
+	}
+	RecoverClassResources(b, sheet, &RechargeEvent{Event: LongRestCompleted})
+	if b.Features.HolyNimbusSpent != 0 {
+		t.Error("a Long Rest did not restore it")
+	}
+}

@@ -154,6 +154,10 @@ func classResources(class string, level, charisma, wisdom int, f *FeatureFixture
 		// Channel Divinity is one shared class pool: a Short Rest regains one
 		// expended use, a Long Rest all of them.
 		add(FeatureChannelDivinity, "Channel Divinity", channelDivinitySource, ChannelDivinityUses(level), &f.ChannelDivinitySpent, recoversOne, recoversAll)
+		// Holy Nimbus' one use comes back on a Long Rest, or for a level 5 slot.
+		if f.Subclass == OathOfDevotion && level >= HolyNimbusLevel {
+			add(FeatureHolyNimbus, "Holy Nimbus", holyNimbusSource, 1, &f.HolyNimbusSpent, recoversNothing, recoversAll)
+		}
 	case "cleric":
 		add(FeatureChannelDivinity, "Channel Divinity", clericChannelSource, ClericChannelDivinityUses(level), &f.ChannelDivinitySpent, recoversOne, recoversAll)
 	case "rogue":
@@ -241,7 +245,7 @@ func validateClassResources(class string, level, charisma, wisdom int, f *Featur
 			return fmt.Errorf("invalid class feature fixture resources")
 		}
 	}
-	counters := []*int{&spent.SecondWindSpent, &spent.ActionSurgeSpent, &spent.IndomitableSpent, &spent.InspirationSpent, &spent.WildShapeSpent, &spent.SorceryPointsSpent, &spent.InnateSorcerySpent, &spent.RestorationSpent, &spent.DragonWingsSpent, &spent.LayOnHandsSpent, &spent.ChannelDivinitySpent, &spent.LuckSpent, &spent.SignatureFirstSpent, &spent.SignatureSecondSpent, &spent.TirelessSpent, &spent.WildResurgenceSpent, &spent.NatureMagicianSpent, &spent.NaturalRecoverySpent, &spent.PactSlotsSpent, &spent.ArcanumSixSpent, &spent.ArcanumSevenSpent, &spent.ArcanumEightSpent, &spent.ArcanumNineSpent, &spent.OwnLuckSpent, &spent.MagicalCunningSpent}
+	counters := []*int{&spent.SecondWindSpent, &spent.ActionSurgeSpent, &spent.IndomitableSpent, &spent.InspirationSpent, &spent.WildShapeSpent, &spent.SorceryPointsSpent, &spent.InnateSorcerySpent, &spent.RestorationSpent, &spent.DragonWingsSpent, &spent.LayOnHandsSpent, &spent.ChannelDivinitySpent, &spent.HolyNimbusSpent, &spent.LuckSpent, &spent.SignatureFirstSpent, &spent.SignatureSecondSpent, &spent.TirelessSpent, &spent.WildResurgenceSpent, &spent.NatureMagicianSpent, &spent.NaturalRecoverySpent, &spent.PactSlotsSpent, &spent.ArcanumSixSpent, &spent.ArcanumSevenSpent, &spent.ArcanumEightSpent, &spent.ArcanumNineSpent, &spent.OwnLuckSpent, &spent.MagicalCunningSpent}
 	for i := range spent.SlotsSpent {
 		counters = append(counters, &spent.SlotsSpent[i])
 	}

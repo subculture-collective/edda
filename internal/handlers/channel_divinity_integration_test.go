@@ -430,3 +430,89 @@ func TestIntegrationAuraOfDevotionSuppressesAndRefusesCharmed(t *testing.T) {
 		}
 	}
 }
+
+func holyNimbus(entry string) game.ActionIntent {
+	return game.ActionIntent{Kind: combat.EncounterHolyNimbus, EntryID: entry}
+}
+
+// #881 and #883: the level 20 Oath of Devotion Paladin manifests Holy Nimbus
+// with a Bonus Action, and an enemy that starts its turn in the aura takes
+// Charisma modifier plus Proficiency Bonus Radiant damage (3 + 6).
+func TestIntegrationHolyNimbusBurnsEnemiesThatStartTheirTurnInTheAura(t *testing.T) {
+	f := newResourceTable(t, "paladin", 20, 16)
+	f.spend(map[string]any{"subclass": srd521.OathOfDevotion})
+	f.wolfFoe()
+	wolf := func() int { return f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) }
+	f.refused(holyNimbus(""), "No supported encounter is active")
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	f.refused(holyNimbus("dismiss"), "no Holy Nimbus to end")
+	f.refused(holyNimbus("restore"), "use is not spent")
+	young := newResourceTable(t, "paladin", 19, 16)
+	young.spend(map[string]any{"subclass": srd521.OathOfDevotion})
+	young.wolfFoe()
+	young.act(combat.EncounterStart, "", young.target, 18, 1)
+	young.refused(holyNimbus(""), "level 20")
+
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(holyNimbus(""))
+	if !p.Available || !containsCost(p.Costs, "bonus-action", 1) || !containsCost(p.Costs, srd521.FeatureHolyNimbus, 1) || campaignSnapshot(t, f.campaign) != before || !strings.Contains(strings.Join(p.Options, " "), "takes 9 Radiant damage") {
+		t.Fatalf("preview: %+v", p)
+	}
+	request := f.request(p, uuid.Nil)
+	f.rollsBack(request, nil, actionStages[1:]...)
+	request, result := f.races(request)
+	nimbus := receiptAs[srd521.HolyNimbusReceipt](t, result)
+	if nimbus.EndsAt-nimbus.StartedAt != 600 || f.encounter().Budget.BonusAction || f.ledger().HolyNimbusSpent != 1 || f.ledger().HolyNimbusUntil == nil {
+		t.Fatalf("receipt %+v ledger %+v", nimbus, f.ledger())
+	}
+	f.replays(request, result)
+	f.refused(holyNimbus(""), "already shines")
+
+	// The Wolf starts its turn 5 feet away in the aura: it takes 9 Radiant.
+	start := wolf()
+	turn := f.act(combat.EncounterEndTurn, "", uuid.Nil, 1)
+	if wolf() != start-9 || !strings.Contains(turn.Narrative, "Holy Nimbus burns") {
+		t.Fatalf("wolf %d -> %d: %s", start, wolf(), turn.Narrative)
+	}
+	// A second manifestation while it shines is refused; ending it takes no
+	// action, keeps the use spent and stops the burning.
+	f.refused(holyNimbus(""), "already shines")
+	dismiss := f.act(combat.EncounterHolyNimbus, "dismiss", uuid.Nil)
+	if receiptAs[srd521.HolyNimbusReceipt](t, dismiss).Entry != "dismiss" || !f.encounter().Budget.BonusAction || f.ledger().HolyNimbusUntil != nil || f.ledger().HolyNimbusSpent != 1 {
+		t.Fatalf("dismiss: %+v", f.ledger())
+	}
+	f.refused(holyNimbus(""), "No Holy Nimbus use remains")
+	start = wolf()
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 1)
+	if wolf() != start {
+		t.Fatalf("the ended nimbus still burned: %d -> %d", start, wolf())
+	}
+
+	// A level 5 slot restores the use with no action; two slots are left.
+	restore := f.act(combat.EncounterHolyNimbus, "restore", uuid.Nil)
+	if receiptAs[srd521.HolyNimbusReceipt](t, restore).SlotSpent != 5 || f.ledger().HolyNimbusSpent != 0 || f.ledger().SlotsSpent[4] != 1 || !f.encounter().Budget.BonusAction {
+		t.Fatalf("restore: %+v", f.ledger())
+	}
+	f.refused(holyNimbus("restore"), "use is not spent")
+	f.act(combat.EncounterHolyNimbus, "", uuid.Nil)
+	if f.ledger().HolyNimbusSpent != 1 {
+		t.Fatal("manifest after restoring did not spend the use")
+	}
+}
+
+func TestIntegrationHolyNimbusIsInactiveWhileThePaladinIsIncapacitated(t *testing.T) {
+	f := newResourceTable(t, "paladin", 20, 16)
+	f.spend(map[string]any{"subclass": srd521.OathOfDevotion})
+	f.wolfFoe()
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	f.act(combat.EncounterHolyNimbus, "", uuid.Nil)
+	f.trusted(func(_ pgx.Tx, e *combat.Encounter) error {
+		e.Actors[0].Conditions.Incapacitated = true
+		return nil
+	})
+	start := f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target)
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 1)
+	if got := f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target); got != start {
+		t.Fatalf("an inactive aura burned: %d -> %d", start, got)
+	}
+}

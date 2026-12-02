@@ -63,8 +63,14 @@ type FeatureFixture struct {
 	// LayOnHandsSpent counts the Paladin's spent Lay On Hands pool points
 	// (paladin.go).
 	LayOnHandsSpent int `json:"lay_on_hands_spent,omitempty"`
-	// ChannelDivinitySpent counts the Paladin's spent Channel Divinity uses.
+	// ChannelDivinitySpent counts the spent Channel Divinity uses of the Paladin
+	// and the Cleric.
 	ChannelDivinitySpent int `json:"channel_divinity_spent,omitempty"`
+	// HolyNimbusSpent is 1 once the level 20 Oath of Devotion Paladin used its
+	// Holy Nimbus since the last Long Rest or restoration, and HolyNimbusUntil
+	// the campaign second the nimbus ends (holy_nimbus.go).
+	HolyNimbusSpent int  `json:"holy_nimbus_spent,omitempty"`
+	HolyNimbusUntil *int `json:"holy_nimbus_until,omitempty"`
 	// RelentlessUses counts Relentless Rage saving throws since the last
 	// rest; each raises the next DC by 5. PersistentRageUsed says Persistent
 	// Rage regained Rage uses since the last Long Rest.
@@ -305,6 +311,10 @@ func (f *FeatureFixture) clone() FeatureFixture {
 		until := *f.DragonWingsUntil
 		c.DragonWingsUntil = &until
 	}
+	if f.HolyNimbusUntil != nil {
+		until := *f.HolyNimbusUntil
+		c.HolyNimbusUntil = &until
+	}
 	if f.InnateSorceryUntil != nil {
 		until := *f.InnateSorceryUntil
 		c.InnateSorceryUntil = &until
@@ -371,6 +381,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		}
 	}
 	if err := validateBardSkills(level, b); err != nil {
+		return nil, err
+	}
+	if err := validateHolyNimbus(b.Class, level, f); err != nil {
 		return nil, err
 	}
 	if err := validateWildShape(b.Class, level, f); err != nil {

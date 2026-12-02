@@ -176,7 +176,7 @@ func ChannelEntryBase(entry string) string {
 
 // channelSubclassPlayable are the subclass features with an action or effect
 // the fixtures play; the rest are recorded but have no activation.
-var channelSubclassPlayable = map[string]bool{"disciple-of-life": true, "preserve-life": true, "blessed-healer": true, "supreme-healing": true, "aura-of-devotion": true}
+var channelSubclassPlayable = map[string]bool{"disciple-of-life": true, "preserve-life": true, "blessed-healer": true, "supreme-healing": true, "aura-of-devotion": true, "holy-nimbus": true}
 
 // projectChannelSubclass adds the chosen Life Domain's or Oath of Devotion's
 // capability rows at the class's own level.
