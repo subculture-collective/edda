@@ -48,8 +48,9 @@ type FeatureFixture struct {
 	// finished.
 	LastLongRest *int `json:"last_long_rest,omitempty"`
 	// Subclass is the Barbarian's Path of the Berserker, the Bard's College of
-	// Lore, the Sorcerer's Draconic Sorcery or the Wizard's Evoker, chosen at
-	// level 3 or later, or "".
+	// Lore, the Sorcerer's Draconic Sorcery, the Wizard's Evoker, the Ranger's
+	// Hunter or the Druid's Circle of the Land, chosen at level 3 or later, or
+	// "".
 	Subclass string `json:"subclass,omitempty"`
 	// The spent counters of the Fighter, Bard, Cleric and Druid fixtures
 	// (class_resources.go). SlotsSpent is the spent slots of levels 1 to 9.
@@ -108,6 +109,14 @@ type FeatureFixture struct {
 	// the form it took last (wild_shape.go).
 	KnownForms []string        `json:"known_forms,omitempty"`
 	WildShape  *WildShapeState `json:"wild_shape,omitempty"`
+	// WildResurgenceSpent and NatureMagicianSpent are 1 once the Druid's
+	// use-to-slot conversions were made since the last Long Rest
+	// (wild_resurgence.go).
+	WildResurgenceSpent int `json:"wild_resurgence_spent,omitempty"`
+	NatureMagicianSpent int `json:"nature_magician_spent,omitempty"`
+	// Land is the Circle of the Land Druid's chosen land, set as a Long Rest
+	// finishes (druid_circle.go).
+	Land string `json:"land,omitempty"`
 }
 
 type fixtureFeature struct{ id, label, source string }
@@ -228,6 +237,8 @@ func classCapabilities(class string, level int) []fixtureFeature {
 		rogueCapabilities(level, add)
 	case "druid":
 		add(2, FeatureWildShape, "Wild Shape (capacity and recovery only)", wildShapeSource)
+		add(WildResurgenceLevel, FeatureWildResurgence, "Wild Resurgence (with no Wild Shape use, a slot for a use; a use for a level 1 slot once per Long Rest; no action)", wildResurgenceSource)
+		add(NatureMagicianLevel, FeatureNatureMagician, "Nature Magician (Wild Shape uses for one slot, 2 levels each; no action)", archdruidSource)
 		add(20, FeatureArchdruid, "Archdruid (Evergreen Wild Shape)", archdruidSource)
 	}
 	return out
@@ -283,7 +294,7 @@ func HasFeature(sheet *CharacterSheet, id string) bool {
 func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	f := b.Features
 	table, supported := featureFixtureLevels[b.Class][level]
-	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || (f.Subclass != "" && !((b.Class == "barbarian" && f.Subclass == Berserker) || (b.Class == "bard" && f.Subclass == CollegeOfLore) || (b.Class == "sorcerer" && f.Subclass == DraconicSorcery) || (b.Class == "wizard" && f.Subclass == Evoker) || (b.Class == "ranger" && f.Subclass == Hunter)) || (f.Subclass != "" && level < subclassLevel)) || (b.Class != "barbarian" && (f.ArmorClass < 10 || f.ArmorClass > 30)) || (b.Casting != nil && !isClassCaster(b)) || b.Wizard != nil || (b.Advancement != nil && !advancesAsFeatureFixture(b.Class)) || b.FightingStyle != "" || b.Armor != "none" || (b.Shield && b.Class != "barbarian") || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || (b.Class != "wizard" && b.Class != "ranger" && b.Class != "bard" && len(b.Expertise) != 0) {
+	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || (f.Subclass != "" && !((b.Class == "barbarian" && f.Subclass == Berserker) || (b.Class == "bard" && f.Subclass == CollegeOfLore) || (b.Class == "sorcerer" && f.Subclass == DraconicSorcery) || (b.Class == "wizard" && f.Subclass == Evoker) || (b.Class == "ranger" && f.Subclass == Hunter) || (b.Class == "druid" && f.Subclass == CircleOfTheLand)) || (f.Subclass != "" && level < subclassLevel)) || (b.Class != "barbarian" && (f.ArmorClass < 10 || f.ArmorClass > 30)) || (b.Casting != nil && !isClassCaster(b)) || b.Wizard != nil || (b.Advancement != nil && !advancesAsFeatureFixture(b.Class)) || b.FightingStyle != "" || b.Armor != "none" || (b.Shield && b.Class != "barbarian") || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || (b.Class != "wizard" && b.Class != "ranger" && b.Class != "bard" && len(b.Expertise) != 0) {
 		return nil, fmt.Errorf("supported class feature projection: the entitled isolated class feature fixture only")
 	}
 	if (b.Class == "wizard") != (f.Spellbook != nil) || (b.Class != "sorcerer" && !sorcererFieldsEmpty(f)) {
@@ -291,6 +302,13 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	}
 	if f.BlessedStrikes != "" && (b.Class != "cleric" || level < DivineStrikeLevel || (f.BlessedStrikes != BlessedStrikesDivine && f.BlessedStrikes != "potent-spellcasting")) {
 		return nil, fmt.Errorf("Blessed Strikes is a Cleric's level 7 choice of Divine Strike or Potent Spellcasting")
+	}
+	if b.Class == "druid" {
+		if err := validateDruidConversions(level, f); err != nil {
+			return nil, err
+		}
+	} else if b.Class != "sorcerer" && len(f.CreatedSlots) != 0 {
+		return nil, fmt.Errorf("invalid class feature fixture resources")
 	}
 	if b.Class == "sorcerer" {
 		if err := validateSorcererFeatures(level, f); err != nil {
@@ -309,6 +327,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		return nil, err
 	}
 	if err := validateWildShape(b.Class, level, f); err != nil {
+		return nil, err
+	}
+	if err := validateCircleLand(b.Class, level, f); err != nil {
 		return nil, err
 	}
 	if b.Class == "wizard" {
@@ -385,7 +406,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureCuttingWords, "Cutting Words (Reaction; College of Lore)", cuttingWordsSource, true})
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureLoreProficiencies, "Bonus Proficiencies (College of Lore: three chosen skills)", loreProficienciesSource, true})
 	}
-	if subclass, ok := classSubclass(b.Class); ok && f.Subclass == subclass.ID && (b.Class == "sorcerer" || b.Class == "wizard" || b.Class == "ranger") {
+	if subclass, ok := classSubclass(b.Class); ok && f.Subclass == subclass.ID && (b.Class == "sorcerer" || b.Class == "wizard" || b.Class == "ranger" || b.Class == "druid") {
 		// The subclass and its features at the class's own level. The
 		// Draconic features come from running the catalogue's predicates.
 		sheet.Capabilities = append(sheet.Capabilities, Capability{subclass.ID, subclass.Name, subclass.SourceID(), false})
@@ -408,6 +429,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, feature.Name, subclass.FeatureSourceID(feature.ID), b.Class == "sorcerer" && feature.ID == FeatureDragonWings})
 		}
 	}
+	projectCircleLand(sheet, level, f)
 	if f.BlessedStrikes == BlessedStrikesDivine {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureDivineStrike, fmt.Sprintf("Divine Strike (Blessed Strikes; once per turn, +%dd8 Necrotic or Radiant on a weapon hit)", DivineStrikeDice(level)), divineStrikeSource, true})
 	}
@@ -422,7 +444,11 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	}
 	for i, n := range f.CreatedSlots {
 		if n > 0 {
-			sheet.Resources = append(sheet.Resources, Resource{fmt.Sprintf("created-slot-%d", i+1), fmt.Sprintf("Created level %d spell slots (gone after a Long Rest)", i+1), n, n, fontOfMagicSource})
+			source := fontOfMagicSource
+			if b.Class == "druid" {
+				source = wildResurgenceSource
+			}
+			sheet.Resources = append(sheet.Resources, Resource{fmt.Sprintf("created-slot-%d", i+1), fmt.Sprintf("Created level %d spell slots (gone after a Long Rest)", i+1), n, n, source})
 		}
 	}
 	if isArcaneCaster(b) {

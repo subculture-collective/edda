@@ -289,8 +289,9 @@ func LeaveWildShape(b *Build, now int) (*WildShapeReceipt, error) {
 }
 
 // ApplyWildShape projects the form in force at now onto the sheet: the
-// form's Armor Class and Speeds replace the Druid's, and its attacks are
-// listed. Hit Points, mental scores and class features stay.
+// form's Armor Class, Speeds, Strength, Dexterity and Constitution replace the
+// Druid's, its proficiencies are added (wild_shape_stats.go), and its attacks
+// are listed. Hit Points, mental scores and class features stay.
 func ApplyWildShape(b *Build, sheet *CharacterSheet, now int) {
 	s := ActiveWildShape(b, now)
 	if s == nil || !HasFeature(sheet, FeatureWildShape) {
@@ -305,6 +306,7 @@ func ApplyWildShape(b *Build, sheet *CharacterSheet, now int) {
 	speed := derived(term(m.Name+" Speed (Wild Shape)", m.Speeds["walk"], source))
 	sheet.Speed = &speed
 	sheet.ClimbSpeed, sheet.SwimSpeed, sheet.FlySpeed = m.Speeds["climb"], m.Speeds["swim"], m.Speeds["fly"]
+	applyBeastStatistics(sheet, m, source)
 	sheet.Capabilities = append(sheet.Capabilities, Capability{"wild-shape-active", fmt.Sprintf("Wild Shape: %s until campaign second %d (%d seconds left); you can't cast spells", m.Name, s.Until, s.Until-now), wildShapeSource, false})
 	for _, a := range wildShapeActions(m) {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{"wild-shape-attack:" + a.ID, m.Name + ": " + a.Name, m.ID, true})

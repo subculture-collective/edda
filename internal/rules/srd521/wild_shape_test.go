@@ -174,3 +174,80 @@ func TestWildShapeAttacksUseTheStatBlock(t *testing.T) {
 		t.Fatalf("hooves: %+v %v", r, err)
 	}
 }
+
+func TestWildShapeStatisticsReplacePhysicalScoresAndKeepMentalOnes(t *testing.T) {
+	// A level 2 Druid: Strength 16 (+3), Dexterity 14 (+2), Constitution 14
+	// (+2), Intelligence 10, Wisdom 12 (+1), Charisma 10; Proficiency Bonus +2;
+	// trained in Athletics, Arcana and History; saves Intelligence and Wisdom.
+	f := druidBuild(t, 2, "wolf")
+	plain := f.sheet()
+	if plain.Skills["athletics"].Value != 5 || plain.Saves["wisdom"].Value != 3 {
+		t.Fatalf("unshaped: athletics %d, Wisdom save %d", plain.Skills["athletics"].Value, plain.Saves["wisdom"].Value)
+	}
+	if _, _, _, err := AssumeWildShape(&f.build, plain, nil, "wolf", 100); err != nil {
+		t.Fatal(err)
+	}
+	sheet := f.sheet()
+	ApplyWildShape(&f.build, sheet, 200)
+	// The Wolf: Strength 14 (+2), Dexterity 15 (+2), Constitution 12 (+1).
+	for name, want := range map[string][2]int{"strength": {14, 2}, "dexterity": {15, 2}, "constitution": {12, 1}, "intelligence": {10, 0}, "wisdom": {12, 1}, "charisma": {10, 0}} {
+		if a := sheet.Abilities[name]; a.Score != want[0] || a.Modifier.Value != want[1] {
+			t.Errorf("%s: %+v, want %v", name, a, want)
+		}
+	}
+	// Retained proficiency at the Druid's own bonus on the Beast's modifier:
+	// Athletics +2 +2, not the Druid's own +3 +2; saves stay proficient.
+	for name, want := range map[string]int{"athletics": 4, "arcana": 2, "history": 2} {
+		if got := sheet.Skills[name].Value; got != want {
+			t.Errorf("%s: %d, want %d", name, got, want)
+		}
+	}
+	for name, want := range map[string]int{"strength": 2, "constitution": 1, "intelligence": 2, "wisdom": 3, "charisma": 0} {
+		if got := sheet.Saves[name].Value; got != want {
+			t.Errorf("%s save: %d, want %d", name, got, want)
+		}
+	}
+	// The Wolf's printed Perception +5 and Stealth +4 are gained: the Druid is
+	// not trained in either, so its own modifiers are +1 and +2.
+	if sheet.Skills["perception"].Value != 5 || sheet.Skills["stealth"].Value != 4 || sheet.PassivePerception.Value.Value != 15 {
+		t.Errorf("Wolf proficiencies: perception %d, stealth %d, passive %d", sheet.Skills["perception"].Value, sheet.Skills["stealth"].Value, sheet.PassivePerception.Value.Value)
+	}
+	// The Wolf's Dexterity modifier gives the sheet's Initiative; Hit Points stay.
+	if sheet.Defenses["initiative"].Value != 2 || sheet.HP.Value != f.hp || sheet.MaxHP.Value != f.hp {
+		t.Errorf("initiative %d, HP %d/%d", sheet.Defenses["initiative"].Value, sheet.HP.Value, sheet.MaxHP.Value)
+	}
+	// Retained modifiers keep their sources, and a Beast-printed value names the form.
+	if d := sheet.Skills["perception"].Derivation; len(d) != 1 || !strings.Contains(d[0].Label, "Wolf") {
+		t.Errorf("perception derivation: %+v", d)
+	}
+}
+
+func TestWildShapeUsesTheHigherModifierNeverBoth(t *testing.T) {
+	// A Wisdom 20 (+5) Druid trained in Perception: +5 +2 = +7 beats the
+	// Wolf's printed +5, and the two are never added.
+	f := druidBuild(t, 2, "wolf")
+	f.build.Abilities["wisdom"] = 20
+	f.build.Skills = append(f.build.Skills, "perception")
+	if _, _, _, err := AssumeWildShape(&f.build, f.sheet(), nil, "wolf", 100); err != nil {
+		t.Fatal(err)
+	}
+	sheet := f.sheet()
+	ApplyWildShape(&f.build, sheet, 200)
+	if got := sheet.Skills["perception"]; got.Value != 7 || len(got.Derivation) != 2 {
+		t.Errorf("perception: %+v", got)
+	}
+	if sheet.PassivePerception.Value.Value != 17 {
+		t.Errorf("passive Perception: %d", sheet.PassivePerception.Value.Value)
+	}
+	// The Brown Bear's Strength 17 (+3) and Perception +3 at level 8; an
+	// untrained Druid takes the printed +3 over its own +1.
+	f = druidBuild(t, 8, "brown-bear")
+	if _, _, _, err := AssumeWildShape(&f.build, f.sheet(), nil, "brown-bear", 100); err != nil {
+		t.Fatal(err)
+	}
+	sheet = f.sheet()
+	ApplyWildShape(&f.build, sheet, 200)
+	if sheet.Abilities["strength"].Score != 17 || sheet.Skills["perception"].Value != 3 || sheet.Skills["athletics"].Value != 3+3 {
+		t.Errorf("bear: strength %d perception %d athletics %d", sheet.Abilities["strength"].Score, sheet.Skills["perception"].Value, sheet.Skills["athletics"].Value)
+	}
+}

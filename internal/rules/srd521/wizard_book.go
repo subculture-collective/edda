@@ -184,14 +184,19 @@ func ReplaceCantrip(b *Build, level int, drop, add string) error {
 // Long Rest choices a Wizard makes as the rest finishes (#1774, #1766, #1786).
 // A Long Rest entry is the usual entry, then optionally "+prepare=a,b,c" (the
 // new prepared list), "+cantrip=old>new" (one cantrip replaced) and
-// "+mastery=old>new" (one Spell Mastery spell replaced), in that order.
+// "+mastery=old>new" (one Spell Mastery spell replaced), in that order. A
+// Druid may then add "+form=old>new" (one known Wild Shape form replaced) and
+// a Circle of the Land Druid "+land=<land>" (the current land).
 const (
 	longRestPrepare = "+prepare="
 	longRestCantrip = "+cantrip="
 	longRestMastery = "+mastery="
+	longRestForm    = "+form="
+	longRestLand    = "+land="
 )
 
-// LongRestChoices are the Wizard's choices in a Long Rest entry.
+// LongRestChoices are the Wizard's and the Druid's choices in a Long Rest
+// entry.
 type LongRestChoices struct {
 	// Prepare is the new prepared list, when the Wizard changes it.
 	Prepare []string
@@ -199,12 +204,20 @@ type LongRestChoices struct {
 	Drop, Add string
 	// MasteryDrop and MasteryAdd replace one Spell Mastery spell, when set.
 	MasteryDrop, MasteryAdd string
+	// FormDrop and FormAdd replace one known Wild Shape form, when set, and
+	// Land is the Circle of the Land Druid's chosen land.
+	FormDrop, FormAdd string
+	Land              string
 }
 
-// None reports an entry with no Wizard choice.
-func (c LongRestChoices) None() bool {
-	return len(c.Prepare) == 0 && c.Drop == "" && c.MasteryDrop == ""
+// None reports an entry with no choice.
+func (c LongRestChoices) None() bool { return !c.wizard() && !c.druid() }
+
+func (c LongRestChoices) wizard() bool {
+	return len(c.Prepare) > 0 || c.Drop != "" || c.MasteryDrop != ""
 }
+
+func (c LongRestChoices) druid() bool { return c.FormDrop != "" || c.Land != "" }
 
 // LongRestEntry writes the one canonical spelling of a Long Rest entry with
 // the Wizard's choices.
@@ -217,6 +230,12 @@ func LongRestEntry(base string, c LongRestChoices) string {
 	}
 	if c.MasteryDrop != "" {
 		base += longRestMastery + c.MasteryDrop + ">" + c.MasteryAdd
+	}
+	if c.FormDrop != "" {
+		base += longRestForm + c.FormDrop + ">" + c.FormAdd
+	}
+	if c.Land != "" {
+		base += longRestLand + c.Land
 	}
 	return base
 }
@@ -231,6 +250,19 @@ func ParseLongRestChoices(entry string) (base string, c LongRestChoices, ok bool
 	}
 	if _, stopped, valid := ParseLongRestEntry(base); !valid || (found && stopped > 0) {
 		return "", c, false
+	}
+	if before, after, ok := strings.Cut(rest, longRestLand); ok {
+		if c.Land = after; c.Land == "" {
+			return "", LongRestChoices{}, false
+		}
+		rest = before
+	}
+	if before, after, ok := strings.Cut(rest, longRestForm); ok {
+		c.FormDrop, c.FormAdd, ok = strings.Cut(after, ">")
+		if !ok || c.FormDrop == "" || c.FormAdd == "" {
+			return "", LongRestChoices{}, false
+		}
+		rest = before
 	}
 	if before, after, ok := strings.Cut(rest, longRestMastery); ok {
 		c.MasteryDrop, c.MasteryAdd, ok = strings.Cut(after, ">")
@@ -254,7 +286,7 @@ func ParseLongRestChoices(entry string) (base string, c LongRestChoices, ok bool
 		return "", LongRestChoices{}, false
 	}
 	misspelled := func(id string) bool { return id != "" && !spellIDPattern.MatchString(id) }
-	if entry != LongRestEntry(base, c) || slices.ContainsFunc(c.Prepare, misspelled) || misspelled(c.Drop) || misspelled(c.Add) || misspelled(c.MasteryDrop) || misspelled(c.MasteryAdd) {
+	if entry != LongRestEntry(base, c) || slices.ContainsFunc(c.Prepare, misspelled) || misspelled(c.Drop) || misspelled(c.Add) || misspelled(c.MasteryDrop) || misspelled(c.MasteryAdd) || misspelled(c.FormDrop) || misspelled(c.FormAdd) || misspelled(c.Land) {
 		return "", LongRestChoices{}, false
 	}
 	return base, c, true
@@ -267,6 +299,20 @@ var spellIDPattern = regexp.MustCompile(`^[a-z0-9-]+$`)
 // Long Rest finishes. A refused choice changes nothing.
 func applyLongRestChoices(b *Build, level int, c LongRestChoices) error {
 	if c.None() {
+		return nil
+	}
+	if c.druid() {
+		if b == nil || b.Features == nil {
+			return fmt.Errorf("only a Druid replaces a Wild Shape form or chooses a land on a Long Rest")
+		}
+		// A refused choice changes nothing: the Druid's ledger is restored.
+		saved := b.Features.clone()
+		if err := applyDruidLongRestChoices(b, level, c); err != nil {
+			*b.Features = saved
+			return err
+		}
+	}
+	if !c.wizard() {
 		return nil
 	}
 	s, err := wizardSpellbook(b, level)
@@ -299,17 +345,16 @@ func applyLongRestChoices(b *Build, level int, c LongRestChoices) error {
 func LongRestChoiceReason(b *Build, sheet *CharacterSheet, entry string) string {
 	_, c, ok := ParseLongRestChoices(entry)
 	if !ok {
-		return "Choose an uninterrupted or resumed Long Rest, then the spells to prepare and a cantrip to replace."
+		return "Choose an uninterrupted or resumed Long Rest, then the spells to prepare, a cantrip, a Wild Shape form to replace or a land."
 	}
 	if c.None() {
 		return ""
 	}
-	if b == nil || b.Features == nil || b.Features.Spellbook == nil || sheet == nil {
+	if b == nil || b.Features == nil || sheet == nil || (c.wizard() && b.Features.Spellbook == nil) {
 		return "Only a Wizard changes its spells on a Long Rest."
 	}
 	probe := *b
-	features := *b.Features
-	features.Spellbook = b.Features.Spellbook.clone()
+	features := b.Features.clone()
 	probe.Features = &features
 	if err := applyLongRestChoices(&probe, hitDiceLevel(sheet), c); err != nil {
 		return err.Error()
@@ -413,4 +458,21 @@ func MemorizeReason(b *Build, sheet *CharacterSheet, entry string) string {
 		return err.Error()
 	}
 	return ""
+}
+
+// applyDruidLongRestChoices replaces one known Wild Shape form and sets the
+// Circle of the Land Druid's land, in that order.
+func applyDruidLongRestChoices(b *Build, level int, c LongRestChoices) error {
+	if b == nil || b.Features == nil || b.Class != "druid" {
+		return fmt.Errorf("only a Druid replaces a Wild Shape form or chooses a land on a Long Rest")
+	}
+	if c.FormDrop != "" {
+		if err := ReplaceKnownForm(b, level, c.FormDrop, c.FormAdd); err != nil {
+			return err
+		}
+	}
+	if c.Land != "" {
+		return SelectLand(b, level, c.Land)
+	}
+	return nil
 }

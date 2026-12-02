@@ -26,6 +26,7 @@ const (
 	fontOfInspirationSource = prefix + "bard/font-of-inspiration"
 	bardSpellcastingSource  = prefix + "bard/spellcasting"
 	clericSpellcastingSrc   = prefix + "cleric/spellcasting"
+	druidSpellcastingSource = prefix + "druid/spellcasting"
 	wildShapeSource         = prefix + "druid/wild-shape"
 )
 
@@ -95,7 +96,7 @@ func BardicInspirationDie(level int) int {
 	return 6
 }
 
-// FullCasterSlots returns the spell slots a Bard, Cleric, Wizard or Sorcerer of level has, by
+// FullCasterSlots returns the spell slots a Bard, Cleric, Druid, Wizard or Sorcerer of level has, by
 // slot level 1 to 9; absent levels are 0 (PDF pp. 32 and 36).
 func FullCasterSlots(level int) [9]int {
 	if level < 1 || level > 20 {
@@ -123,7 +124,7 @@ type classResource struct {
 }
 
 // classSlotClasses are the fixture classes with the full caster slot table.
-var classSlotClasses = []string{"bard", "cleric", "wizard", "sorcerer", "ranger", "paladin"}
+var classSlotClasses = []string{"bard", "cleric", "druid", "wizard", "sorcerer", "ranger", "paladin"}
 
 // classResources lists the use counters and spell slots the fixture's class
 // has at level. The spent counters point into f. A class without the table
@@ -174,6 +175,7 @@ func classResources(class string, level, charisma, wisdom int, f *FeatureFixture
 		}
 	case "druid":
 		add(FeatureWildShape, "Wild Shape", wildShapeSource, WildShapeUses(level), &f.WildShapeSpent, recoversOne, recoversAll)
+		out = append(out, druidConversionResources(level, f)...)
 	case "sorcerer":
 		// Long Rest regains every Sorcery Point and Innate Sorcery use; a Short
 		// Rest regains none.
@@ -189,7 +191,7 @@ func classResources(class string, level, charisma, wisdom int, f *FeatureFixture
 		}
 	}
 	if slices.Contains(classSlotClasses, class) {
-		source := map[string]string{"bard": bardSpellcastingSource, "cleric": clericSpellcastingSrc, "wizard": wizardSpellcastingSource, "sorcerer": sorcererSpellcastingSource, "ranger": rangerSpellcastingSource, "paladin": paladinSpellcastingSrc}[class]
+		source := map[string]string{"bard": bardSpellcastingSource, "cleric": clericSpellcastingSrc, "druid": druidSpellcastingSource, "wizard": wizardSpellcastingSource, "sorcerer": sorcererSpellcastingSource, "ranger": rangerSpellcastingSource, "paladin": paladinSpellcastingSrc}[class]
 		// Pad first: the pointers below must not move.
 		for len(f.SlotsSpent) < 9 {
 			f.SlotsSpent = append(f.SlotsSpent, 0)
@@ -228,7 +230,7 @@ func validateClassResources(class string, level, charisma, wisdom int, f *Featur
 			return fmt.Errorf("invalid class feature fixture resources")
 		}
 	}
-	counters := []*int{&spent.SecondWindSpent, &spent.ActionSurgeSpent, &spent.IndomitableSpent, &spent.InspirationSpent, &spent.WildShapeSpent, &spent.SorceryPointsSpent, &spent.InnateSorcerySpent, &spent.RestorationSpent, &spent.DragonWingsSpent, &spent.LayOnHandsSpent, &spent.LuckSpent, &spent.SignatureFirstSpent, &spent.SignatureSecondSpent, &spent.TirelessSpent}
+	counters := []*int{&spent.SecondWindSpent, &spent.ActionSurgeSpent, &spent.IndomitableSpent, &spent.InspirationSpent, &spent.WildShapeSpent, &spent.SorceryPointsSpent, &spent.InnateSorcerySpent, &spent.RestorationSpent, &spent.DragonWingsSpent, &spent.LayOnHandsSpent, &spent.LuckSpent, &spent.SignatureFirstSpent, &spent.SignatureSecondSpent, &spent.TirelessSpent, &spent.WildResurgenceSpent, &spent.NatureMagicianSpent}
 	for i := range spent.SlotsSpent {
 		counters = append(counters, &spent.SlotsSpent[i])
 	}

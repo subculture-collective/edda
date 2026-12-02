@@ -240,6 +240,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if intent.Kind == srd521.FontOfInspirationUse {
 		return prepareFontOfInspiration(ctx, database, campaign, pc, intent, lock)
 	}
+	if IsWildResurgence(intent.Kind) {
+		return prepareWildResurgence(ctx, database, campaign, pc, intent)
+	}
 	if intent.Kind == srd521.TirelessKind {
 		return prepareTireless(ctx, database, campaign, pc, intent)
 	}

@@ -236,3 +236,44 @@ func applyWildShape(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUI
 	}
 	return nil
 }
+
+// resolveWildResurgence makes one Wild Resurgence or Nature Magician
+// conversion and saves the Wild Shape uses, the spent slots, the created slots
+// and the lock together. The caller already spent the turn's marker.
+func resolveWildResurgence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, kind string, slotLevel int) (*srd521.WildResurgenceReceipt, error) {
+	var stats []byte
+	if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID)).Scan(&stats); err != nil {
+		return nil, err
+	}
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	if err := json.Unmarshal(stats, &envelope); err != nil || envelope.Build.Features == nil {
+		return nil, ErrActionRefresh
+	}
+	// The sheet the preview used may be stale; the locked row decides.
+	current, err := srd521.Project(stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	if err != nil {
+		return nil, ErrActionRefresh
+	}
+	var receipt *srd521.WildResurgenceReceipt
+	switch kind {
+	case srd521.WildResurgenceUse:
+		receipt, err = srd521.UseWildResurgenceUse(&envelope.Build, current, slotLevel)
+	case srd521.WildResurgenceSlot:
+		receipt, err = srd521.UseWildResurgenceSlot(&envelope.Build, current, slotLevel)
+	default:
+		receipt, err = srd521.UseNatureMagician(&envelope.Build, current, slotLevel)
+	}
+	if err != nil {
+		return nil, ErrActionRefresh
+	}
+	features, err := json.Marshal(envelope.Build.Features)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features}',$3::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID), features); err != nil {
+		return nil, err
+	}
+	return receipt, nil
+}

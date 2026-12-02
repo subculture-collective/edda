@@ -175,7 +175,7 @@ func prepareFeatureLongRest(sheet *srd521.CharacterSheet, b srd521.Build, intent
 	base, choices, parsed := srd521.ParseLongRestChoices(intent.EntryID)
 	resumed, stopped, ok := srd521.ParseLongRestEntry(base)
 	if !parsed || !ok {
-		p.Reason = "Choose an uninterrupted, resumed or stopped Long Rest; a Wizard may add spells to prepare, one cantrip to replace and, at level 18, one Spell Mastery spell to replace to a rest that finishes."
+		p.Reason = "Choose an uninterrupted, resumed or stopped Long Rest; a Wizard may add spells to prepare, one cantrip to replace and, at level 18, one Spell Mastery spell to replace, and a Druid one known Wild Shape form to replace and, in the Circle of the Land, its land, to a rest that finishes."
 		return
 	}
 	if reason := srd521.LongRestChoiceReason(&b, sheet, intent.EntryID); reason != "" {
@@ -210,6 +210,12 @@ func prepareFeatureLongRest(sheet *srd521.CharacterSheet, b srd521.Build, intent
 		}
 		if choices.Drop != "" {
 			p.Options = append(p.Options, fmt.Sprintf("As the rest finishes, you replace the cantrip %s with %s.", choices.Drop, choices.Add))
+		}
+		if choices.FormDrop != "" {
+			p.Options = append(p.Options, fmt.Sprintf("As the rest finishes, you replace the known Wild Shape form %s with %s. Only one form is replaced per Long Rest.", choices.FormDrop, choices.FormAdd))
+		}
+		if choices.Land != "" {
+			p.Options = append(p.Options, fmt.Sprintf("As the rest finishes, your current land becomes %s: its spells at your Druid level and below are always prepared, outside the prepared count, and the previous land's spells go. Spells you prepared yourself stay.", choices.Land))
 		}
 		if choices.MasteryDrop != "" {
 			p.Options = append(p.Options, fmt.Sprintf("As the rest finishes, you replace the Spell Mastery spell %s with %s, a spell of the same level and an Action casting time from your spellbook. Only one Spell Mastery spell is replaced per Long Rest.", choices.MasteryDrop, choices.MasteryAdd))
