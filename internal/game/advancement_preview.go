@@ -21,7 +21,7 @@ func prepareAdvancement(ctx context.Context, campaign domain.Campaign, pc domain
 	}
 	p.Available = false
 	p.Modifier = nil
-	p.Reason = "Advance only a level 1 Fighter with 300 earned XP, the isolated level 4 Barbarian fixture with 6,500, or an isolated Fighter, Bard, Cleric, Druid, Monk, Paladin or Warlock fixture below level 20 with the next level's XP, once; choose fixed or rolled HP."
+	p.Reason = "Advance only a level 1 Fighter with 300 earned XP, the isolated level 4 Barbarian fixture with 6,500, or an isolated Fighter, Bard, Cleric, Druid, Monk, Paladin, Warlock or Rogue fixture below level 20 with the next level's XP, once; choose fixed or rolled HP."
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || (intent.EntryID != "fixed" && intent.EntryID != "roll") {
 		return result, nil

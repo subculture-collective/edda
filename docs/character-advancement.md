@@ -87,36 +87,38 @@ and choices, level 20, forged levels and invalid saved choices. Isolated
 PostgreSQL tests cover each class with rollback at every write, two racing
 confirmations, replay and refusal to advance again.
 
-## Multiclass entry (#431, #509, #555, #636, #822, #1219)
+## Multiclass entry (#431, #509, #555, #636, #822, #1102, #1219)
 
 An isolated multiclass fixture (`srd521.multiclass`, profile
 `multiclass-isolated-v1`) lists its class levels, first class first, and names
 one new class it may enter. Entering it is the same `advance-level`
 transaction: the later class's level 1, at the next character level's XP. The
 supported classes are the Fighter, Barbarian, Bard, Cleric, Druid, Monk,
-Paladin, Ranger, Sorcerer and Wizard; the Rogue and Warlock fail closed. The
+Paladin, Ranger, Rogue, Sorcerer and Wizard; the Warlock fails closed. The
 Wizard enters as levels, slots and its own Prepared Spells count only: the
 fixture has no spellbook and does not cast (#2005).
 
 - **Prerequisites** (PDF p. 24): a score of 13 in the primary ability of every
   current class and of the new one: Strength for the Barbarian, Strength and Charisma together for the Paladin, Charisma for the
   Bard and Sorcerer, Wisdom for the Cleric and Druid, Strength or Dexterity for
-  the Fighter, Dexterity and Wisdom for the Monk, Intelligence for the Wizard. The values come from the #320
+  the Fighter, Dexterity for the Rogue, Dexterity and Wisdom for the Monk, Intelligence for the Wizard. The values come from the #320
   catalogue. The preview names the failed prerequisite. A single-class
   character has no prerequisite.
 - **Level and Hit Points**: XP, Proficiency Bonus and the next threshold follow
   the total character level; features follow each class's own level. The new
   class adds its own Hit Die and either its fixed value or a roll, plus
   Constitution (d12 or 7 Barbarian, d10 or 6 Fighter, Paladin and Ranger, d8 or 5 Bard, Cleric,
-  Druid and Monk, d6 or 4 Sorcerer and Wizard). Hit Dice are listed by die.
+  Druid, Monk and Rogue, d6 or 4 Sorcerer and Wizard). Hit Dice are listed by die.
 - **Reduced traits** (PDF p. 25): no saving throws, skills, Simple weapons, tools
   or starting equipment from the later class. It gains only its multiclass
   proficiencies: Barbarian Martial weapons and Shields; Bard Light armor, one
   skill and one Musical Instrument, both named by the fixture; Cleric Light and
   Medium armor and Shields; Druid Light armor and Shields; Fighter Light and
   Medium armor, Shields and Martial weapons; Paladin Martial weapons, Light and
-  Medium armor and Shields (never Heavy armor or Simple weapons); Monk, Sorcerer
-  and Wizard none.
+  Medium armor and Shields (never Heavy armor or Simple weapons); Ranger one named
+  class skill, Light and Medium armor, Shields and Martial weapons; Rogue one named
+  class skill (never a repeat, never Survival or another skill off its list),
+  Thieves' Tools and Light armor; Monk, Sorcerer and Wizard none.
 - **Nonstacking features**: Extra Attack and Unarmored Defense are listed once.
   A Barbarian and Monk fixture must choose one Unarmored Defense formula, which
   the derived Armor Class uses.
@@ -150,6 +152,16 @@ the shared level table, not from the Fighter's eligibility. A d12, a fixed 7 or 
 a d8, a saved die that does not match the level and missing XP are refused. The
 first-level 10 HP is not applied on a later-class entry: the isolated multiclass
 entry still refuses the Paladin.
+
+## Rogue (#1098)
+
+The same `advance-level` transaction takes an isolated [Rogue](rogue.md) from
+any level 1 to 19 up one level once, at the next level's XP (PDF pp. 23 and 61).
+The first level took a d8 plus Constitution; each later level adds either a
+fixed 5 or a rolled d8, plus Constitution, never less than 1. A Constitution
+modifier change counts for every level without healing. Fixed 6 and a d10 are
+refused on the saved record. The isolated multiclass entry admits the Rogue (see
+above).
 
 ## Warlock
 

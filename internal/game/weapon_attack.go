@@ -80,6 +80,8 @@ func cunningPreview(sheet *srd521.CharacterSheet, effects []string) string {
 			parts = append(parts, fmt.Sprintf("Daze (2d6): the target makes a Constitution saving throw against DC %d or, on its next turn, can do only one of moving, taking an action or taking a Bonus Action", dc))
 		case srd521.CunningKnockOut:
 			parts = append(parts, fmt.Sprintf("Knock Out (6d6): the target makes a Constitution saving throw against DC %d or has the Unconscious condition for 1 minute or until it takes damage, saving again at the end of each of its turns", dc))
+		case srd521.CunningStealth:
+			parts = append(parts, "Stealth Attack (1d6, Supreme Sneak): if you are hidden, the attack roll does not end Hide's Invisible condition, which lasts only if you end this turn behind Three-Quarters or Total Cover")
 		case srd521.CunningObscure:
 			parts = append(parts, fmt.Sprintf("Obscure (3d6): the target makes a Dexterity saving throw against DC %d or has the Blinded condition until the end of its next turn", dc))
 		}

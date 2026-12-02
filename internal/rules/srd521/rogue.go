@@ -55,7 +55,10 @@ const (
 
 // rogueCapabilities are the Rogue fixture's capability rows at level.
 func rogueCapabilities(level int, add func(minLevel int, id, label, source string)) {
+	add(rogueExpertiseLevel, FeatureRogueExpertise, "Expertise (two proficient skills; two more at level 6)", rogueExpertiseSource)
 	add(1, FeatureSneakAttack, fmt.Sprintf("Sneak Attack (%dd6, once per turn; Finesse or Ranged weapon)", SneakAttackDice(level)), sneakAttackSource)
+	add(1, FeatureThievesCant, "Thieves’ Cant (and one more language)", thievesCantSource)
+	add(1, FeatureWeaponMastery, "Weapon Mastery (two kinds of weapon)", rogueMasterySource)
 	add(CunningActionLevel, FeatureCunningAction, "Cunning Action (Bonus Action Dash, Disengage or Hide on your turn)", CunningActionSource)
 	add(CunningStrikeLevel, FeatureCunningStrike, "Cunning Strike (forgo Sneak Attack d6s for Poison, Trip or Withdraw)", cunningStrikeSource)
 	add(SteadyAimLevel, FeatureSteadyAim, "Steady Aim (Bonus Action; no movement this turn)", SteadyAimSource)

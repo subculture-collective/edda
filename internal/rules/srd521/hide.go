@@ -10,7 +10,7 @@ import "slices"
 // when it makes a sound louder than a whisper, an enemy finds it, it makes an
 // attack roll or it casts a spell with a Verbal component. A 14 or lower fails
 // and changes nothing. Half Cover alone never allows it. Supreme Sneak owns its
-// own attack exception, which is not implemented here.
+// own attack exception (thief.go).
 const (
 	// HideDC is the Stealth check's Difficulty Class.
 	HideDC = 15

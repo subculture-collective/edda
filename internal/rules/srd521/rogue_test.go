@@ -18,16 +18,16 @@ func rogueBuild(t *testing.T, level int) *featureBuild {
 
 func TestRogueFixtureFeaturesFollowTheClassTable(t *testing.T) {
 	want := map[int][]string{
-		1:  {FeatureSneakAttack},
-		2:  {FeatureSneakAttack, FeatureCunningAction},
-		3:  {FeatureSneakAttack, FeatureCunningAction, FeatureSteadyAim},
-		5:  {FeatureSneakAttack, FeatureCunningAction, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge},
-		7:  {FeatureSneakAttack, FeatureCunningAction, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureReliableTalent},
-		11: {FeatureSneakAttack, FeatureCunningAction, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureImprovedCunningStrike, FeatureReliableTalent},
-		14: {FeatureSneakAttack, FeatureCunningAction, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureImprovedCunningStrike, FeatureDeviousStrikes, FeatureReliableTalent},
-		15: {FeatureSneakAttack, FeatureCunningAction, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureImprovedCunningStrike, FeatureDeviousStrikes, FeatureReliableTalent, FeatureSlipperyMind},
-		18: {FeatureSneakAttack, FeatureCunningAction, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureImprovedCunningStrike, FeatureDeviousStrikes, FeatureReliableTalent, FeatureSlipperyMind, FeatureElusive},
-		20: {FeatureSneakAttack, FeatureCunningAction, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureImprovedCunningStrike, FeatureDeviousStrikes, FeatureReliableTalent, FeatureSlipperyMind, FeatureElusive, FeatureStrokeOfLuck},
+		1:  {FeatureRogueExpertise, FeatureSneakAttack, FeatureThievesCant, FeatureWeaponMastery},
+		2:  {FeatureRogueExpertise, FeatureSneakAttack, FeatureThievesCant, FeatureWeaponMastery, FeatureCunningAction},
+		3:  {FeatureRogueExpertise, FeatureSneakAttack, FeatureThievesCant, FeatureWeaponMastery, FeatureCunningAction, FeatureSteadyAim},
+		5:  {FeatureRogueExpertise, FeatureSneakAttack, FeatureThievesCant, FeatureWeaponMastery, FeatureCunningAction, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge},
+		7:  {FeatureRogueExpertise, FeatureSneakAttack, FeatureThievesCant, FeatureWeaponMastery, FeatureCunningAction, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureReliableTalent},
+		11: {FeatureRogueExpertise, FeatureSneakAttack, FeatureThievesCant, FeatureWeaponMastery, FeatureCunningAction, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureImprovedCunningStrike, FeatureReliableTalent},
+		14: {FeatureRogueExpertise, FeatureSneakAttack, FeatureThievesCant, FeatureWeaponMastery, FeatureCunningAction, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureImprovedCunningStrike, FeatureDeviousStrikes, FeatureReliableTalent},
+		15: {FeatureRogueExpertise, FeatureSneakAttack, FeatureThievesCant, FeatureWeaponMastery, FeatureCunningAction, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureImprovedCunningStrike, FeatureDeviousStrikes, FeatureReliableTalent, FeatureSlipperyMind},
+		18: {FeatureRogueExpertise, FeatureSneakAttack, FeatureThievesCant, FeatureWeaponMastery, FeatureCunningAction, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureImprovedCunningStrike, FeatureDeviousStrikes, FeatureReliableTalent, FeatureSlipperyMind, FeatureElusive},
+		20: {FeatureRogueExpertise, FeatureSneakAttack, FeatureThievesCant, FeatureWeaponMastery, FeatureCunningAction, FeatureCunningStrike, FeatureSteadyAim, FeatureUncannyDodge, FeatureEvasion, FeatureImprovedCunningStrike, FeatureDeviousStrikes, FeatureReliableTalent, FeatureSlipperyMind, FeatureElusive, FeatureStrokeOfLuck},
 	}
 	for level, features := range want {
 		sheet := rogueBuild(t, level).sheet()
@@ -39,6 +39,10 @@ func TestRogueFixtureFeaturesFollowTheClassTable(t *testing.T) {
 			t.Errorf("level %d HP %d", level, sheet.MaxHP.Value)
 		}
 		for _, f := range features {
+			// Expertise and Thieves’ Cant are choices on the build, not played.
+			if f == FeatureRogueExpertise || f == FeatureThievesCant {
+				continue
+			}
 			if !HasFeature(sheet, f) {
 				t.Errorf("level %d: %s not playable", level, f)
 			}

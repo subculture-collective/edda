@@ -106,8 +106,12 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		if srd521.StudiedAttacksOpens(sheet, attack.Outcome) {
 			encounter.StudyMiss(target.ID)
 		}
-		// An attack roll ends Hide's Invisible condition after the roll.
-		encounter.EndHide(srd521.HideEndAttack)
+		// An attack roll ends Hide's Invisible condition after the roll. A Thief's
+		// Stealth Attack holds it until the attack's Sneak Attack damage and the
+		// end of the turn decide.
+		if !slices.Contains(options.Cunning, srd521.CunningStealth) || !encounter.HoldHide() {
+			encounter.EndHide(srd521.HideEndAttack)
+		}
 	}
 	// Great Weapon Fighting counts 1s and 2s on the weapon's dice as 3s. Savage
 	// Attacker then rolls them again once per turn and holds the hit, with no
@@ -303,6 +307,11 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		attack.SourceIDs = append(attack.SourceIDs, c.SourceIDs...)
 		text += " " + c.Note
 	}
+	// Stealth Attack rides on Sneak Attack damage: without any, Hide ends with
+	// the attack roll after all.
+	if active && slices.Contains(options.Cunning, srd521.CunningStealth) && attack.SneakAttack == nil {
+		encounter.ReleaseHold()
+	}
 	return attack, text, nil
 }
 
@@ -458,6 +467,17 @@ func cunningTargetSave(target *game.MartialTarget, ability string) (int, error) 
 // cunningEffect resolves one effect on the creature the hit struck.
 func cunningEffect(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, c *srd521.CunningStrikeReceipt, e *srd521.CunningEffect, encounter *combat.Encounter, foe *combat.EncounterActor, target *game.MartialTarget, actionID string, dice srd521.Dice) error {
 	label := "Cunning Strike (" + srd521.CunningLabel(e.Effect) + ")"
+	if e.Effect == srd521.CunningStealth {
+		// No saving throw: the attack roll left Hide in place, and the end of
+		// the turn decides whether it stays.
+		held := encounter.Active().Hidden != nil && encounter.Active().Hidden.StealthAttack
+		if e.Applied = held; held {
+			e.Note = label + ": you stay hidden if you end this turn behind Three-Quarters or Total Cover."
+		} else {
+			e.Note = label + ": you were not hidden, so there is nothing to keep."
+		}
+		return nil
+	}
 	if e.Effect == srd521.CunningWithdraw {
 		// Move as far as half the Speed and the declared path allow.
 		for feet := encounter.HalfSpeedFeet(); feet >= 5; feet -= 5 {

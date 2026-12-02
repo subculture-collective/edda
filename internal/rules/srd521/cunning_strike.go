@@ -24,6 +24,10 @@ import (
 //	Knock Out 6d6  Constitution save or Unconscious for 1 minute or until it
 //	               takes damage, a new save at the end of each of its turns
 //	Obscure   3d6  Dexterity save or Blinded until the end of its next turn
+//
+// The Thief's Supreme Sneak (level 9) adds Stealth Attack (1d6, no save): Hide's
+// Invisible condition survives the attack if the Rogue ends the turn behind
+// Three-Quarters or Total Cover (thief.go).
 const (
 	FeatureCunningStrike         = "cunning-strike"
 	FeatureImprovedCunningStrike = "improved-cunning-strike"
@@ -74,6 +78,8 @@ func CunningCost(effect string) int {
 		return 3
 	case CunningKnockOut:
 		return 6
+	case CunningStealth:
+		return 1
 	}
 	return 0
 }
@@ -85,7 +91,7 @@ func cunningDevious(effect string) bool {
 
 // CunningLabel is the effect's printed name.
 func CunningLabel(effect string) string {
-	return map[string]string{CunningTrip: "Trip", CunningWithdraw: "Withdraw", CunningPoison: "Poison", CunningDaze: "Daze", CunningKnockOut: "Knock Out", CunningObscure: "Obscure"}[effect]
+	return map[string]string{CunningTrip: "Trip", CunningWithdraw: "Withdraw", CunningPoison: "Poison", CunningDaze: "Daze", CunningKnockOut: "Knock Out", CunningObscure: "Obscure", CunningStealth: "Stealth Attack"}[effect]
 }
 
 // CunningSave is the ability of the effect's saving throw, or "" for none.
@@ -160,6 +166,8 @@ func CunningStrikeReason(sheet *CharacterSheet, effects []string, kit bool) stri
 			return "Choose each Cunning Strike effect once."
 		case cunningDevious(e) && !HasFeature(sheet, FeatureDeviousStrikes):
 			return CunningLabel(e) + " needs Devious Strikes, from Rogue level 14."
+		case e == CunningStealth && !thiefHas(sheet, FeatureSupremeSneak):
+			return "Stealth Attack needs the Thief's Supreme Sneak, from Rogue level 9."
 		case e == CunningPoison && !kit:
 			return "Poison needs a Poisoner's Kit on your person, and you carry none."
 		}

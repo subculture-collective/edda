@@ -3,8 +3,8 @@
 SRD 5.2.1 PDF p. 183 (adapted, see [the source pin and
 attribution](srd-5.2.1-conformance.md)). Hide is an encounter action,
 `combat-hide`, that costs the Action. It is open to any character the encounter
-projects, and adds no class eligibility. Supreme Sneak's own attack exception is
-not implemented.
+projects, and adds no class eligibility. The Thief's Stealth Attack holds it
+through an attack ([Thief](thief.md#supreme-sneak-1130)).
 
 ## Rule
 

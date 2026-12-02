@@ -57,10 +57,10 @@ const nickWeapons = ['dagger', 'light-hammer', 'sickle', 'scimitar'];
 // The Cunning Strike effects the sheet's features allow, one or, with Improved
 // Cunning Strike, two. Poison also needs a Poisoner's Kit and the Devious
 // Strikes effects level 14; the server checks both.
-const cunningLabels: Record<string, string> = { trip: 'Trip', withdraw: 'Withdraw', poison: 'Poison', daze: 'Daze', 'knock-out': 'Knock Out', obscure: 'Obscure' };
+const cunningLabels: Record<string, string> = { trip: 'Trip', withdraw: 'Withdraw', poison: 'Poison', daze: 'Daze', 'knock-out': 'Knock Out', obscure: 'Obscure', 'stealth-attack': 'Stealth Attack' };
 const cunningChoices = (has: (id: string, playable?: boolean) => boolean) => {
   if (!has('cunning-strike')) return [];
-  const effects = ['trip', 'withdraw', 'poison', ...(has('devious-strikes') ? ['daze', 'knock-out', 'obscure'] : [])];
+  const effects = ['trip', 'withdraw', 'poison', ...(has('devious-strikes') ? ['daze', 'knock-out', 'obscure'] : []), ...(has('supreme-sneak', false) ? ['stealth-attack'] : [])];
   const pairs = has('improved-cunning-strike') ? effects.flatMap((a, i) => effects.slice(i + 1).map(b => [a, b])) : [];
   return [...effects.map(a => [a]), ...pairs].map(chosen => [chosen.map(effect => `+cunning-${effect}`).join(''), `, Cunning Strike (${chosen.map(effect => cunningLabels[effect]).join(' and ')})`]);
 };

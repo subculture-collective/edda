@@ -388,6 +388,8 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 				support = "supported on a declared save in the web client only"
 			case slices.Contains([]string{srd521.FeatureSneakAttack, srd521.FeatureSteadyAim, srd521.FeatureUncannyDodge, srd521.FeatureElusive}, capability.ID) && srd521.IsRogueFixture(sheet):
 				support = "supported in web client encounters; the TUI has none"
+			case capability.ID == srd521.FeatureSupremeSneak && srd521.IsRogueFixture(sheet):
+				support = "Stealth Attack is a Cunning Strike choice in web client encounters; the TUI has none"
 			case capability.ID == srd521.FeatureStrokeOfLuck && srd521.IsRogueFixture(sheet):
 				support = "supported on a declared save in the web client only"
 			case capability.ID == srd521.FeatureReliableTalent && srd521.IsRogueFixture(sheet):

@@ -603,6 +603,7 @@ func (e *Encounter) Advance() {
 		return
 	}
 	e.markDue()
+	e.settleStealthAttack()
 	e.expireStudied()
 	e.expireVex()
 	// Vicious Mockery ends at the end of the mocked creature's turn.
