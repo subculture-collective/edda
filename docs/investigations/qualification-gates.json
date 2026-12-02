@@ -2,7 +2,7 @@
   "schema_version": 1,
   "source_sha256": "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87",
   "attribution": "docs/srd-5.2.1-conformance.md",
-  "about": "Finite prerequisite qualification for the class gates below. Each input is a merged prerequisite issue; its outputs are named by the code that produces them and the unit, PostgreSQL integration and client tests that exercise them. internal/rules/srd521/qualification_gates_test.go fails when a named file, symbol or test disappears. Qualification adds no runtime behaviour, class admission, consumer adapter or Full Rules promotion; each consumer still owns and qualifies its own adapter, and unqualified consumers stay unavailable.",
+  "about": "Finite prerequisite qualification for the class gates below. Each input is a merged prerequisite issue; its outputs are named by the code that produces them and the unit, PostgreSQL integration and client tests that exercise them. internal/rules/srd521/qualification_gates_test.go fails when a named file, symbol or test disappears. Qualification adds no runtime behaviour, class admission, consumer adapter or Full Rules promotion; each consumer still owns and qualifies its own adapter, and unqualified consumers stay unavailable. A gate that requires another gate consumes that gate's qualified outputs and qualifies only when it does; a roster names the gate in docs/investigations/issue-332-wizard-scope.json whose fixture lists the exact consumers, and the test checks the count and that the rosters partition the execution roster.",
   "inputs": {
     "61": {
       "title": "Resolve SRD checks and saving throws with inspectable dice receipts",
@@ -304,6 +304,36 @@
       "inputs": [487],
       "consumers": 19,
       "unblocks": "Sorcerer consumers that end or refuse on Incapacitated, such as Hypnotic Pattern, Haste lethargy and Summon Dragon"
+    },
+    {
+      "issue": 2042,
+      "tracker": 2153,
+      "title": "Qualify Wizard execution-consumers-1",
+      "inputs": [61, 64, 65, 66, 67, 353],
+      "requires": [2041],
+      "roster": "execution-consumers-1",
+      "consumers": 80,
+      "unblocks": "Wizard casting, the Evoker features (Sculpt Spells, Potent Cantrip, Empowered Evocation, Overchannel), the Commoner and Riding Horse forms and Wizard spell consumers Acid Arrow through Guards and Wards"
+    },
+    {
+      "issue": 2043,
+      "tracker": 2153,
+      "title": "Qualify Wizard execution-consumers-2",
+      "inputs": [61, 64, 65, 66, 67, 353],
+      "requires": [2041],
+      "roster": "execution-consumers-2",
+      "consumers": 80,
+      "unblocks": "Wizard spell consumers Guards and Wards through Sequester"
+    },
+    {
+      "issue": 2044,
+      "tracker": 2153,
+      "title": "Qualify Wizard execution-consumers-3",
+      "inputs": [61, 64, 65, 66, 67, 353],
+      "requires": [2041],
+      "roster": "execution-consumers-3",
+      "consumers": 32,
+      "unblocks": "Wizard spell consumers Sequester through Wall of Ice"
     }
   ],
   "skipped": [
@@ -355,6 +385,78 @@
       "title": "Qualify fourteen exact Life spell and restoration terminal contracts",
       "missing": [
         "Greater Restoration terminals not done: #621, #623, #624, #625, #626"
+      ]
+    },
+    {
+      "issue": 1454,
+      "tracker": 2151,
+      "title": "Qualify finite source casting outputs cohort 1",
+      "missing": [
+        "blockers not done: cast components #1447, cast cost privacy #1448, cast long Ritual #1449 and effect time span stack #1450, each a bounded implementation item with no runtime yet"
+      ]
+    },
+    {
+      "issue": 1456,
+      "tracker": 2151,
+      "title": "Qualify finite source casting outputs cohort 2",
+      "missing": [
+        "blockers not done: #1447, #1448, #1449, #1450"
+      ]
+    },
+    {
+      "issue": 1458,
+      "tracker": 2151,
+      "title": "Qualify finite source casting outputs cohort 3",
+      "missing": [
+        "blockers not done: #1447, #1448, #1449, #1450"
+      ]
+    },
+    {
+      "issue": 2038,
+      "tracker": 2153,
+      "title": "Qualify Wizard casting-consumers-1",
+      "missing": [
+        "casting-output #2008 not qualified: it needs the four casting outputs of #1447, #1448, #1449 and #1450"
+      ]
+    },
+    {
+      "issue": 2039,
+      "tracker": 2153,
+      "title": "Qualify Wizard casting-consumers-2",
+      "missing": [
+        "casting-output #2008 not qualified: it needs the four casting outputs of #1447, #1448, #1449 and #1450"
+      ]
+    },
+    {
+      "issue": 1094,
+      "tracker": 2158,
+      "title": "Qualify finite Rogue features contracts",
+      "missing": [
+        "40 of 40 blockers not done: Rogue features #1098-#1136 and #1143"
+      ]
+    },
+    {
+      "issue": 971,
+      "tracker": 2155,
+      "title": "Qualify finite Ranger class cohort",
+      "missing": [
+        "35 of 36 blockers not done: Ranger features #979-#981 and #983-#1014"
+      ]
+    },
+    {
+      "issue": 384,
+      "tracker": 2166,
+      "title": "Validate durable source-linked feat selections without granting class eligibility",
+      "missing": [
+        "feat selection itself: an implementation item, not a qualification. Its blockers are closed, but no SRD feat-selection action, grant validation, SRD feat identity on the sheet or web and TUI choice exists yet; the legacy campaign feats in internal/game/allocations.go are separate and must not alias SRD identities"
+      ]
+    },
+    {
+      "issue": 389,
+      "tracker": 2166,
+      "title": "Resolve source-exact Ability Score Improvement with durable deterministic fixtures",
+      "missing": [
+        "blocker not done: feat selection #384; no Ability Score Improvement application or retroactive Constitution HP exists yet"
       ]
     }
   ]
