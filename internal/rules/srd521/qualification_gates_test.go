@@ -37,12 +37,56 @@ type qualificationInput struct {
 }
 
 type qualificationGate struct {
-	Issue     int    `json:"issue"`
-	Tracker   int    `json:"tracker"`
-	Title     string `json:"title"`
-	Inputs    []int  `json:"inputs"`
+	Issue   int    `json:"issue"`
+	Tracker int    `json:"tracker"`
+	Title   string `json:"title"`
+	Inputs  []int  `json:"inputs"`
+	// Requires names gates whose qualified outputs this gate consumes; each
+	// must itself qualify in the manifest.
+	Requires []int `json:"requires"`
+	// Roster is the gate key in docs/investigations/issue-332-wizard-scope.json
+	// whose fixture lists the exact consumers.
+	Roster    string `json:"roster"`
 	Consumers int    `json:"consumers"`
 	Unblocks  string `json:"unblocks"`
+}
+
+const wizardScopePath = "docs/investigations/issue-332-wizard-scope.json"
+
+// wizardRosterScope is the part of the Wizard scope that names consumer rosters.
+type wizardRosterScope struct {
+	Gates []struct {
+		Key     string   `json:"key"`
+		Title   string   `json:"title"`
+		Depends []string `json:"depends"`
+		Fixture string   `json:"fixture"`
+	} `json:"gates"`
+	Rosters map[string][]string `json:"finite_protocol_rosters"`
+}
+
+func loadWizardScope(repo fs.FS) (wizardRosterScope, error) {
+	var scope wizardRosterScope
+	data, err := fs.ReadFile(repo, wizardScopePath)
+	if err != nil {
+		return scope, err
+	}
+	err = json.Unmarshal(data, &scope)
+	return scope, err
+}
+
+// scopeRoster returns the consumer roster a scope gate's fixture lists.
+func scopeRoster(fixture string) ([]string, error) {
+	_, list, ok := strings.Cut(fixture, "roster: ")
+	if !ok {
+		return nil, fmt.Errorf("fixture names no roster")
+	}
+	end := strings.Index(list, "]")
+	if end < 0 {
+		return nil, fmt.Errorf("unterminated roster")
+	}
+	var roster []string
+	err := json.Unmarshal([]byte(list[:end+1]), &roster)
+	return roster, err
 }
 
 type qualificationSkip struct {
@@ -177,6 +221,41 @@ func checkQualificationManifest(repo fs.FS, m qualificationManifest) error {
 			}
 		}
 	}
+	var scope *wizardRosterScope
+	for _, g := range m.Gates {
+		for _, n := range g.Requires {
+			if n == g.Issue || !seen[n] {
+				return fmt.Errorf("gate #%d requires #%d, which does not qualify here", g.Issue, n)
+			}
+		}
+		if g.Roster == "" {
+			continue
+		}
+		if scope == nil {
+			loaded, err := loadWizardScope(repo)
+			if err != nil {
+				return err
+			}
+			scope = &loaded
+		}
+		found := false
+		for _, sg := range scope.Gates {
+			if sg.Key != g.Roster {
+				continue
+			}
+			found = true
+			roster, err := scopeRoster(sg.Fixture)
+			if err != nil {
+				return fmt.Errorf("gate #%d roster %q: %w", g.Issue, g.Roster, err)
+			}
+			if sg.Title != g.Title || len(roster) != g.Consumers {
+				return fmt.Errorf("gate #%d does not match scope gate %q: %d consumers, title %q", g.Issue, g.Roster, len(roster), sg.Title)
+			}
+		}
+		if !found {
+			return fmt.Errorf("gate #%d names unknown roster %q", g.Issue, g.Roster)
+		}
+	}
 	for _, s := range m.Skipped {
 		if s.Issue < 1 || seen[s.Issue] || s.Tracker < 1 || s.Title == "" || len(s.Missing) == 0 {
 			return fmt.Errorf("skipped #%d must name its missing outputs and not also qualify", s.Issue)
@@ -205,9 +284,53 @@ func TestQualificationGates(t *testing.T) {
 		case 1452:
 			want = []int{487}
 		}
+		if g.Issue == 2042 || g.Issue == 2043 || g.Issue == 2044 {
+			want = []int{61, 64, 65, 66, 67, 353}
+		}
 		if fmt.Sprint(g.Inputs) != fmt.Sprint(want) {
 			t.Errorf("gate #%d inputs %v, want %v", g.Issue, g.Inputs, want)
 		}
+	}
+
+	// The three Wizard execution consumer gates consume only the qualified
+	// execution-output #2041, and their rosters partition its 192 consumers
+	// in order, without overlap.
+	scope, err := loadWizardScope(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byKey := map[string][]string{}
+	for _, sg := range scope.Gates {
+		if strings.HasPrefix(sg.Key, "execution-consumers-") && fmt.Sprint(sg.Depends) != "[execution-output]" {
+			t.Errorf("scope gate %s depends on %v", sg.Key, sg.Depends)
+		}
+		if roster, err := scopeRoster(sg.Fixture); err == nil {
+			byKey[sg.Key] = roster
+		}
+	}
+	var consumers []string
+	for _, n := range []int{2042, 2043, 2044} {
+		var gate *qualificationGate
+		for i := range m.Gates {
+			if m.Gates[i].Issue == n {
+				gate = &m.Gates[i]
+			}
+		}
+		if gate == nil || fmt.Sprint(gate.Requires) != "[2041]" || gate.Roster != fmt.Sprintf("execution-consumers-%d", n-2041) {
+			t.Fatalf("gate #%d must require #2041 and name roster execution-consumers-%d", n, n-2041)
+		}
+		consumers = append(consumers, byKey[gate.Roster]...)
+	}
+	executionRoster := scope.Rosters["execution"]
+	if len(executionRoster) != 192 || fmt.Sprint(consumers) != fmt.Sprint(executionRoster) {
+		t.Errorf("Wizard execution consumer rosters %d do not partition the %d-entry execution roster", len(consumers), len(executionRoster))
+	}
+	unique := map[string]bool{}
+	for _, c := range consumers {
+		unique[c] = true
+	}
+	if len(unique) != len(consumers) {
+		t.Errorf("Wizard execution consumer rosters overlap")
 	}
 
 	// Each violation is rejected on its own.
@@ -246,6 +369,15 @@ func TestQualificationGates(t *testing.T) {
 			m.Skipped = append(m.Skipped, qualificationSkip{Issue: m.Gates[0].Issue, Tracker: 1, Title: "x", Missing: []string{"x"}})
 		},
 		"source pin": func(m *qualificationManifest) { m.SourceSHA256 = "0" },
+		"required gate not qualified": func(m *qualificationManifest) {
+			m.Gates[len(m.Gates)-1].Requires = []int{2005}
+		},
+		"gate requires itself": func(m *qualificationManifest) {
+			g := &m.Gates[len(m.Gates)-1]
+			g.Requires = []int{g.Issue}
+		},
+		"roster count":   func(m *qualificationManifest) { m.Gates[len(m.Gates)-1].Consumers++ },
+		"unknown roster": func(m *qualificationManifest) { m.Gates[len(m.Gates)-1].Roster = "execution-consumers-9" },
 	} {
 		bad := loadQualificationManifest(t)
 		mutate(&bad)
