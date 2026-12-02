@@ -901,9 +901,14 @@ export interface AttackReceipt {
  divine_strike?: ExtraDamagePart;
  hunters_mark?: ExtraDamagePart;
  cunning_strike?: CunningStrikeReceipt;
+ /** The weapon dice Great Weapon Fighting counted 1s and 2s as 3s on (raw is what was rolled), and the two rolls of Savage Attacker; chosen is 0 while the choice waits. Both are included in damage. */
+ great_weapon_fighting?: WeaponDamageRoll;
+ savage_attacker?: { rolls: WeaponDamageRoll[]; chosen: number };
  disadvantage?: string[];
  source_ids: string[];
 }
+
+export interface WeaponDamageRoll { dice: number[]; raw?: number[] }
 
 export interface ExtraDamagePart {
  dice: number[];
@@ -986,6 +991,11 @@ export interface InitiativeRoll {
  mode: 'ordinary' | 'advantage' | 'disadvantage'; dice: { sides: number; value: number; kept: boolean }[];
  advantage?: string[]; disadvantage?: string[]; source_ids: string[];
 }
+/** The player's open Savage Attacker choice: no damage has applied yet. */
+export interface SavageWindow {
+ target_id: string; entry: string; weapon: string;
+ attack: { weapon: string; outcome: string; total: number; damage_modifier: number; savage_attacker: { rolls: WeaponDamageRoll[]; chosen: number } };
+}
 export interface Encounter {
  emanation?: Emanation;
  delayed?: DelayedDamage[];
@@ -999,7 +1009,7 @@ export interface Encounter {
  status: 'active' | 'completed';
  round: number;
  turn: number;
- actors: { id: string; name: string; player: boolean; hp?: number; max_hp?: number; initiative: number; initiative_die: number; initiative_roll?: InitiativeRoll; prone?: boolean; incapacitated?: boolean; unconscious?: boolean; instances?: { id: string; condition: string }[]; rage?: { id: string; start_round: number; round: number }; reckless?: boolean }[];
+ actors: { id: string; name: string; player: boolean; hp?: number; max_hp?: number; initiative: number; initiative_die: number; initiative_roll?: InitiativeRoll; prone?: boolean; incapacitated?: boolean; unconscious?: boolean; instances?: { id: string; condition: string }[]; rage?: { id: string; start_round: number; round: number }; reckless?: boolean; savage?: SavageWindow }[];
  budget: { attacks?: number; surge_action?: boolean; surge_used?: boolean; spell_slot_spent?: boolean; action: boolean; bonus_action: boolean; movement: number; moved?: number };
 }
 

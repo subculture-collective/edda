@@ -123,6 +123,8 @@ can't stack it.
 | Archery | +2 to attack rolls with Ranged weapons, in the shared weapon attack's modifier. Melee weapons get nothing. |
 | Defense | +1 Armor Class while armor is worn; a Shield alone or no armor gets nothing. |
 | Two-Weapon Fighting | The Light property's extra attack adds the ability modifier to its damage. Without the feat it adds only a negative one. |
+| Savage Attacker | Once per turn, on a weapon hit on the player's own turn, the weapon's damage dice are rolled twice and the player chooses either roll. See [Savage Attacker and Great Weapon Fighting](savage-attacker.md). |
+| Great Weapon Fighting | On a Melee weapon with the Two-Handed property, each 1 or 2 on a damage die counts as a 3. See the same page. |
 
 The fixture can now start an encounter and attack with a weapon, so these
 effects play in the ordinary encounter.
@@ -135,8 +137,7 @@ These benefits are recorded on the sheet and nothing more:
   turn; the encounter has no such window yet.
 - Magic Initiate's free cast, its slot casting, its Long Rest recovery and the
   replacement of one spell at a new level.
-- Savage Attacker, Great Weapon Fighting (which depends on it), Grappler's
-  benefits and every Epic Boon's other benefits.
+- Grappler's benefits and every Epic Boon's other benefits.
 
 ## Clients
 

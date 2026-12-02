@@ -100,6 +100,28 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		// An attack roll ends Hide's Invisible condition after the roll.
 		encounter.EndHide(srd521.HideEndAttack)
 	}
+	// Great Weapon Fighting counts 1s and 2s on the weapon's dice as 3s. Savage
+	// Attacker then rolls them again once per turn and holds the hit, with no
+	// damage, until the player chooses a roll.
+	srd521.ApplyGreatWeaponFighting(sheet, weapon, attack)
+	if own && srd521.SavageAttackerReason(sheet, attack, own, encounter.Budget.SavageUsed) == "" {
+		if err := srd521.OpenSavageAttacker(sheet, weapon, attack, dice); err != nil {
+			return nil, "", err
+		}
+		if encounter.OpenSavage(combat.SavageWindow{TargetID: target.ID, Entry: request.Intent.EntryID, Kind: request.Intent.Kind, Weapon: prepared.Weapon, Shillelagh: prepared.Shillelagh, PoisonersKit: prepared.PoisonersKit, Attack: attack}) {
+			rolls := attack.SavageAttacker.Rolls
+			return attack, fmt.Sprintf("%s attack against %s: %s (total %d). Savage Attacker: you rolled the weapon's damage dice twice, %s and %s. Choose which roll to use; no damage has applied yet.", weapon.Name, target.Name, attack.Outcome, attack.Total, joinFaces(rolls[0].Dice), joinFaces(rolls[1].Dice)), nil
+		}
+	}
+	return finishWeaponAttack(ctx, tx, campaignID, pc, prepared, sheet, encounter, request, target, weapon, options, attack, dice)
+}
+
+// finishWeaponAttack carries a rolled weapon hit through its damage riders,
+// its damage and the weapon's mastery. A Savage Attacker choice resumes here
+// once the player has chosen the roll to use.
+func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, sheet *srd521.CharacterSheet, encounter *combat.Encounter, request PreparedAction, target *game.MartialTarget, weapon srd521.Weapon, options srd521.WeaponOptions, attack *srd521.AttackReceipt, dice srd521.Dice) (*srd521.AttackReceipt, string, error) {
+	active := encounter != nil && encounter.Status == "active"
+	own := active && encounter.Active().ID == pc.ID
 	ability := srd521.WeaponAbility(sheet, weapon)
 	if active && encounter.PlayerRage() != nil && ability == "strength" {
 		srd521.ApplyRageDamage(sheet, attack)
@@ -505,4 +527,34 @@ func partTaken(part *srd521.ExtraDamage) int {
 		return 0
 	}
 	return part.Taken
+}
+
+// resolveSavageChoice settles the player's open Savage Attacker window with the
+// roll the entry names, then carries the hit through the rest of the attack.
+// The attack and its action were spent when the window opened.
+func resolveSavageChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, sheet *srd521.CharacterSheet, encounter *combat.Encounter, request PreparedAction, dice srd521.Dice) (*srd521.AttackReceipt, string, error) {
+	if encounter == nil {
+		return nil, "", ErrActionRefresh
+	}
+	window := encounter.SavageWindowOpen()
+	if window == nil || request.TargetID != uuid.Nil {
+		return nil, "", ErrActionRefresh
+	}
+	weapon, known := srd521.LookupWeapon(window.Weapon)
+	_, options, ok := srd521.ParseWeaponEntry(window.Entry)
+	target := preparedTarget(prepared, window.TargetID)
+	if !known || !ok || target == nil || srd521.ChooseSavageAttacker(window.Attack, srd521.SavageChoiceNumber(request.Intent.EntryID)) != nil {
+		return nil, "", ErrActionRefresh
+	}
+	if window.Shillelagh {
+		weapon = srd521.ShillelaghAttack(weapon, pc.Level, options.Force)
+	}
+	encounter.CloseSavage()
+	prepared.PoisonersKit = window.PoisonersKit
+	attack, text, err := finishWeaponAttack(ctx, tx, campaignID, pc, prepared, sheet, encounter, request, target, weapon, options, window.Attack, dice)
+	if err != nil {
+		return nil, "", err
+	}
+	chosen := window.Attack.SavageAttacker
+	return attack, fmt.Sprintf("Savage Attacker: you rolled %s and %s and use the %s roll. %s", joinFaces(chosen.Rolls[0].Dice), joinFaces(chosen.Rolls[1].Dice), map[int]string{1: "first", 2: "second"}[chosen.Chosen], text), nil
 }

@@ -7,6 +7,8 @@ export function AttackReceipt({ receipt }: { readonly receipt: Receipt }) {
  <p>Attack: d20 {receipt.die} + {receipt.modifier.value}{receipt.bless && ` + Bless ${receipt.bless.die}`} = {receipt.total}</p>
  <BlessDie bless={receipt.bless} />
  <p>Damage: {receipt.damage_dice.length ? receipt.damage_dice.join(' + ') : 'No damage dice'} + {receipt.damage_modifier} = {receipt.resistance?.before ?? receipt.damage}</p>
+ {receipt.savage_attacker && <p>Savage Attacker: the weapon dice rolled {receipt.savage_attacker.rolls.map(roll => roll.dice.join(' + ')).join(' and ')}{receipt.savage_attacker.chosen ? `; you used the ${receipt.savage_attacker.chosen === 1 ? 'first' : 'second'} roll.` : '; the choice waits and no damage has applied yet.'}</p>}
+ {receipt.great_weapon_fighting?.raw && <p>Great Weapon Fighting: rolled {receipt.great_weapon_fighting.raw.join(' + ')}, each 1 or 2 counts as 3.</p>}
  {!!receipt.rage_damage && <p>The modifier includes {receipt.rage_damage} Rage Damage.</p>}
  <ResistanceNote receipt={receipt.resistance} />
  {receipt.disadvantage && receipt.disadvantage.length > 0 && <p>Disadvantage: {receipt.disadvantage.join('; ')}</p>}
