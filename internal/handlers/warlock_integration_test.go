@@ -256,3 +256,45 @@ func TestIntegrationDarkOnesOwnLuckOnAFailedSave(t *testing.T) {
 		t.Fatalf("uses after %q", got)
 	}
 }
+
+// #1593: a Warlock 17 makes four Eldritch Blast beams, each its own attack
+// roll and 1d10 Force damage, at one creature or several; the entries must
+// match the beams. Agonizing Blast adds Charisma to each beam.
+func TestIntegrationEldritchBlastBeams(t *testing.T) {
+	e := newWarlockEnv(t, "Eldritch Blast", warlockOptions{level: 17, charisma: 16}, "eldritch-blast")
+	a := e.creature("Ghoul A", 200, 60, "none")
+	b := e.creature("Ghoul B", 200, 90, "none")
+	before := campaignSnapshot(t, e.campaign)
+	p := e.prepare(e.spell("eldritch-blast", 0))
+	if !p.Available || slices.ContainsFunc(p.Costs, func(c game.ActionCost) bool { return strings.HasPrefix(c.ResourceID, "spell-slot") }) || campaignSnapshot(t, e.campaign) != before || e.dice.calls != 0 {
+		t.Fatalf("preview: %+v", p)
+	}
+	// d20 12 + 9 hits Armor Class 14; each d10 shows 10.
+	e.dice.face = 12
+	four := e.request(e.spell("eldritch-blast", 0), a)
+	for _, targets := range [][]uuid.UUID{{a, b}, {a, b, a}, {a, b, a, b, a}} {
+		bad := four
+		bad.ActionID, bad.TargetIDs = uuid.New(), targets
+		e.refused(bad)
+	}
+	calls := e.dice.calls
+	hit := receiptAs[srd521.CohortCastReceipt](t, e.confirmTwice(four))
+	if len(hit.Results) != 4 || len(hit.Dice) != 4 || hit.Total != 40 || e.hp(a) != "160" || e.dice.calls-calls != 8 || !strings.HasPrefix(hit.Results[3].Outcome, "beam 4: hit") || !strings.Contains(hit.Results[0].Outcome, "10 force damage") || e.warlockLedger().PactSlotsSpent != 0 {
+		t.Fatalf("beams: %+v hp=%s rolls=%d", hit, e.hp(a), e.dice.calls-calls)
+	}
+	// Beams may be split between creatures.
+	split := e.cast("eldritch-blast", 0, a, b, b, a)
+	if e.hp(a) != "140" || e.hp(b) != "180" || len(split.Results) != 4 {
+		t.Fatalf("split: %+v a=%s b=%s", split, e.hp(a), e.hp(b))
+	}
+
+	// Warlock 4 makes one beam; with Agonizing Blast it adds Charisma +3.
+	low := newWarlockEnv(t, "One beam", warlockOptions{level: 4, charisma: 16, invocations: []string{"agonizing-blast:eldritch-blast"}}, "eldritch-blast")
+	foe := low.creature("Ghoul", 200, 60, "none")
+	low.dice.face = 12
+	low.refused(low.request(low.spell("eldritch-blast", 0), foe, foe))
+	one := low.cast("eldritch-blast", 0, foe)
+	if len(one.Results) != 1 || one.Total != 13 || low.hp(foe) != "187" || !strings.Contains(one.Results[0].Outcome, "Agonizing Blast") {
+		t.Fatalf("one beam: %+v hp=%s", one, low.hp(foe))
+	}
+}

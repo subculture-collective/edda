@@ -690,6 +690,9 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 	case attacks || srd521.CreatureSave(spell.ID) || spell.ID == srd521.MagicMissileSpell:
 		if srd521.IsStrikeSpell(spell.ID) {
 			plan.Strikes = srd521.StrikeCount(spell.ID, slot)
+			if spell.ID == srd521.EldritchBlastSpell {
+				plan.Strikes = srd521.EldritchBlastBeams(plan.Level)
+			}
 			plan.MaxTargets = plan.Strikes
 		}
 		if spell.ID == srd521.AcidArrowSpell {

@@ -15,6 +15,7 @@ import (
 const (
 	BlackTentaclesSpell  = "black-tentacles"
 	DisintegrateSpell    = "disintegrate"
+	EldritchBlastSpell   = "eldritch-blast"
 	FingerOfDeathSpell   = "finger-of-death"
 	FreezingSphereSpell  = "freezing-sphere"
 	HoldMonsterSpell     = "hold-monster"
@@ -79,8 +80,15 @@ func CreatureSave(id string) bool {
 }
 
 // IsStrikeSpell reports a spell whose casting is a number of separate strikes
-// (darts or rays), each at a creature the caster chooses.
-func IsStrikeSpell(id string) bool { return id == MagicMissileSpell || id == ScorchingRaySpell }
+// (darts, rays or beams), each at a creature the caster chooses.
+func IsStrikeSpell(id string) bool {
+	return id == MagicMissileSpell || id == ScorchingRaySpell || id == EldritchBlastSpell
+}
+
+// EldritchBlastBeams is how many beams Eldritch Blast makes for a caster of
+// this character level: one, and one more at levels 5, 11 and 17 (PDF
+// p. 127). Each beam is its own ranged spell attack dealing 1d10 Force.
+func EldritchBlastBeams(level int) int { return CantripTier(level) }
 
 // StrikeCount is how many darts or rays the spell makes with slot: three, and
 // one more for each slot level above the spell's own.
@@ -146,6 +154,7 @@ func ExplodingBurst(rolled []int, modifier int, dice Dice) ([]int, int, error) {
 // arcaneWave2Spells are the second wave's casting contracts.
 var arcaneWave2Spells = []CohortSpell{
 	{ID: BlackTentaclesSpell, Label: "Black Tentacles", Level: 4, Casting: CastingAction, Concentration: 60, RangeFeet: 90, Somatic: true, MaterialText: "a tentacle"},
+	{ID: EldritchBlastSpell, Label: "Eldritch Blast", Casting: CastingAction, RangeFeet: 120, Somatic: true},
 	{ID: DisintegrateSpell, Label: "Disintegrate", Level: 6, Casting: CastingAction, RangeFeet: 60, Somatic: true, MaterialText: "a lodestone and a pinch of dust"},
 	{ID: FingerOfDeathSpell, Label: "Finger of Death", Level: 7, Casting: CastingAction, RangeFeet: 60, Somatic: true},
 	{ID: FreezingSphereSpell, Label: "Freezing Sphere", Level: 6, Casting: CastingAction, RangeFeet: 300, Somatic: true, MaterialText: "a small crystal sphere"},

@@ -55,6 +55,15 @@ built from the spell records) within the table's Cantrips (2, 3 from level 4,
 4 from 10) and Prepared Spells (2 at level 1 to 15 at 19) counts, a leveled one
 no higher than the slot level.
 
+## Eldritch Blast (#1593)
+
+Eldritch Blast is a cohort cantrip on the Warlock list. It makes one beam, two
+at character level 5, three at 11 and four at 17. Each beam is a separate
+ranged spell attack within 120 feet that deals 1d10 Force damage on a hit, so
+a higher level adds beams, never dice. The cast names one creature for every
+beam or one entry for each beam, as Scorching Ray does; any other number of
+entries is refused. See [the spell cohort](spell-cohort.md#darts-and-rays).
+
 ## Eldritch Invocations
 
 The table's count is 1 at level 1, then 3, 5, 6, 7, 8, 9 and 10 at levels 2, 5,
@@ -62,7 +71,8 @@ The table's count is 1 at level 1, then 3, 5, 6, 7, 8, 9 and 10 at levels 2, 5,
 
 - **Agonizing Blast** (#1502), from Warlock level 2: `agonizing-blast:<cantrip>`
   names a Warlock cantrip the Warlock knows that makes a damaging spell attack
-  Edda plays (Chill Touch, Poison Spray). The Charisma modifier is added once to
+  Edda plays (Chill Touch, Eldritch Blast, Poison Spray). With Eldritch Blast
+  it adds to each beam. The Charisma modifier is added once to
   that cantrip's damage roll on a hit; a Critical Hit doesn't double it, a
   negative modifier lowers the damage to at least 0, and other cantrips get
   nothing. It may be taken again for a different cantrip.
@@ -104,8 +114,8 @@ use left the option isn't offered. The receipt records the roll under
 
 ## Not covered
 
-- Eldritch Blast is not a cohort spell yet (its beams are #1593), so Agonizing
-  Blast covers Chill Touch and Poison Spray only.
+- Eldritch Blast against an object, and the invocations that change its
+  range or push its target.
 - Pact of the Blade (#1530, #1531, #1533): conjuring a weapon needs an
   inventory item the bond creates and removes, and its five-foot, one-minute
   ending needs tracked positions.

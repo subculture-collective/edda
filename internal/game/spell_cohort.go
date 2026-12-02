@@ -138,7 +138,8 @@ type CohortPlan struct {
 	ChainFromFirst bool
 	// Linked marks a spell whose later targets must be linked.
 	Linked bool
-	// Strikes is how many darts or rays a Magic Missile or Scorching Ray cast
+	// Strikes is how many darts, rays or beams a Magic Missile, Scorching Ray
+	// or Eldritch Blast cast
 	// makes. A cast names one creature, which takes them all, or one entry for
 	// each strike, which may repeat a creature.
 	Strikes int
@@ -652,7 +653,7 @@ var cohortEncounterSpells = []string{srd521.SacredFlameSpell, srd521.MassHealing
 	srd521.DivineSmiteSpell, srd521.DivineFavorSpell, srd521.SearingSmiteSpell, srd521.ShiningSmiteSpell, srd521.EnsnaringStrikeSpell, srd521.ShillelaghSpell, srd521.CommandSpell, srd521.HeroismSpell, srd521.PhantasmalKillerSpell,
 	srd521.BlindnessDeafnessSpell, srd521.ChainLightningSpell, srd521.CharmMonsterSpell, srd521.CharmPersonSpell, srd521.ChillTouchSpell,
 	srd521.ChromaticOrbSpell, srd521.CircleOfDeathSpell, srd521.ColorSpraySpell, srd521.AcidArrowSpell,
-	srd521.BlackTentaclesSpell, srd521.DisintegrateSpell, srd521.FingerOfDeathSpell, srd521.FreezingSphereSpell, srd521.HoldMonsterSpell, srd521.MagicMissileSpell,
+	srd521.BlackTentaclesSpell, srd521.DisintegrateSpell, srd521.EldritchBlastSpell, srd521.FingerOfDeathSpell, srd521.FreezingSphereSpell, srd521.HoldMonsterSpell, srd521.MagicMissileSpell,
 	srd521.PowerWordStunSpell, srd521.ScorchingRaySpell, srd521.ShatterSpell, srd521.SorcerousBurstSpell, srd521.SunburstSpell, srd521.VitriolicSphereSpell,
 	srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell,
 	srd521.ThunderwaveSpell, srd521.SunbeamSpell, srd521.VampiricTouchSpell, srd521.FleshToStoneSpell}
@@ -838,6 +839,7 @@ var cohortRules = map[string]string{
 	srd521.CircleOfDeathSpell:     "Each creature in a 60-foot-radius Sphere at a ruled point within 150 feet makes a Constitution saving throw, taking 8d8 Necrotic damage, or half on a success; +2d8 for each slot level above 6. Consumes nothing: it needs powder of crushed black pearl you own worth 500+ GP.",
 	srd521.BlackTentaclesSpell:    "A 20-foot square of ground at a ruled point within 90 feet fills with tentacles and becomes Difficult Terrain; concentration up to 1 minute. Each creature in it makes a Strength saving throw, taking 3d6 Bludgeoning damage and becoming Restrained until the spell ends on a failure. A creature saves once per turn when it enters or ends its turn there. A Restrained creature can use an action for a Strength (Athletics) check against your spell save DC to break free. Encounter only.",
 	srd521.DisintegrateSpell:      "A creature you can see within 60 feet makes a Dexterity saving throw, taking 10d6 + 40 Force damage on a failure and nothing on a success; +3d6 for each slot level above 6. A creature this damage reduces to 0 Hit Points is disintegrated: nothing but fine dust remains. Creatures only; objects and force constructs are not offered.",
+	srd521.EldritchBlastSpell:     "A beam of crackling energy: a ranged spell attack against a creature you can see within 120 feet, dealing 1d10 Force damage on a hit. Two beams at character level 5, three at 11 and four at 17, each its own attack roll. Name one creature to send every beam at it, or one entry for each beam. Objects are not offered.",
 	srd521.FingerOfDeathSpell:     "A creature you can see within 60 feet makes a Constitution saving throw, taking 7d8 + 30 Necrotic damage on a failure and half on a success. The Humanoid it kills does not rise as a zombie here.",
 	srd521.FreezingSphereSpell:    "Each creature in a 60-foot-radius Sphere at a ruled point within 300 feet makes a Constitution saving throw, taking 10d6 Cold damage, or half on a success; +1d6 for each slot level above 6. Water is not frozen and the sphere is not held.",
 	srd521.HoldMonsterSpell:       "A creature you can see within 90 feet makes a Wisdom saving throw or is Paralyzed; concentration up to 1 minute. At the end of each of its turns it saves again, ending the spell on itself on a success. +1 target for each slot level above 5. Encounter only.",

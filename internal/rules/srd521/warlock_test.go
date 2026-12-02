@@ -435,3 +435,38 @@ func TestDarkOnesOwnLuckOnAFailedSave(t *testing.T) {
 		t.Fatalf("long rest %v %+v", err, g.build.Features)
 	}
 }
+
+// #1593: Eldritch Blast makes one beam, two at character level 5, three at 11
+// and four at 17. Each beam is its own attack that rolls one d10 of Force
+// damage whatever the level, and Agonizing Blast adds Charisma to each beam.
+func TestEldritchBlastBeams(t *testing.T) {
+	for level, want := range map[int]int{1: 1, 4: 1, 5: 2, 10: 2, 11: 3, 16: 3, 17: 4, 20: 4} {
+		if got := EldritchBlastBeams(level); got != want {
+			t.Errorf("level %d: %d beams, want %d", level, got, want)
+		}
+	}
+	if !IsStrikeSpell(EldritchBlastSpell) || StrikeCount(EldritchBlastSpell, 0) != 0 {
+		t.Fatal("Eldritch Blast is not a strike spell scaled by level")
+	}
+	g := warlockCaster(resourceBuild(t, "warlock", 17, 16), []string{"agonizing-blast:eldritch-blast"}, EldritchBlastSpell)
+	sheet := g.sheet()
+	if s := spellNamed(sheet, EldritchBlastSpell); s == nil || len(s.SlotLevels) != 0 || !s.Playable {
+		t.Fatalf("Eldritch Blast %+v", s)
+	}
+	spell := circle(t, EldritchBlastSpell)
+	// A level 17 beam still rolls one d10: 10 Force, plus 3 from Agonizing Blast.
+	hit, err := ResolveSpellAttack(sheet, spell, 17, 10, IncomingAttack{}, &waveDice{faces: []int{15, 10}})
+	if err != nil || hit.DamageType != "force" || len(hit.DamageDice) != 1 || hit.Damage != 13 || hit.AgonizingBlast != 3 {
+		t.Fatalf("beam %+v %v", hit, err)
+	}
+	// A Critical Hit doubles the die, not Agonizing Blast.
+	crit, _ := ResolveSpellAttack(sheet, spell, 17, 30, IncomingAttack{}, &waveDice{faces: []int{20, 4, 5}})
+	if len(crit.DamageDice) != 2 || crit.Damage != 4+5+3 {
+		t.Fatalf("critical beam %+v", crit)
+	}
+	// Without Agonizing Blast the beam deals its die alone.
+	plain := warlockCaster(resourceBuild(t, "warlock", 17, 16), nil, EldritchBlastSpell).sheet()
+	if beam, _ := ResolveSpellAttack(plain, spell, 17, 10, IncomingAttack{}, &waveDice{faces: []int{15, 10}}); beam.Damage != 10 || beam.AgonizingBlast != 0 {
+		t.Fatalf("plain beam %+v", beam)
+	}
+}

@@ -23,11 +23,15 @@ func creatureDown(ctx context.Context, tx pgx.Tx, campaignID, id uuid.UUID) bool
 	return err == nil && down
 }
 
-// confirmRays resolves Scorching Ray: one spell attack for each ray, in order,
-// each at its own creature. A ray at a creature an earlier ray already downed is
-// spent with no effect; no ray is aimed again.
+// confirmRays resolves Scorching Ray and Eldritch Blast: one spell attack for
+// each ray or beam, in order, each at its own creature. One at a creature an
+// earlier one already downed is spent with no effect; none is aimed again.
 func confirmRays(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, plan *game.CohortPlan, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
-	if len(targets) != srd521.StrikeCount(srd521.ScorchingRaySpell, r.SlotLevel) {
+	count, word := srd521.StrikeCount(srd521.ScorchingRaySpell, r.SlotLevel), "ray"
+	if plan.Spell.ID == srd521.EldritchBlastSpell {
+		count, word = srd521.EldritchBlastBeams(plan.Level), "beam"
+	}
+	if len(targets) != count {
 		return ErrActionRefresh
 	}
 	down := map[uuid.UUID]bool{}
@@ -36,14 +40,14 @@ func confirmRays(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			return ErrActionRefresh
 		}
 		if down[t.ID] {
-			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: fmt.Sprintf("ray %d: it is already down, so the ray is spent with no effect", i+1)})
+			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: fmt.Sprintf("%s %d: it is already down, so the %s is spent with no effect", word, i+1, word)})
 			continue
 		}
 		if _, err := confirmSpellAttack(ctx, tx, campaignID, pc, sheet, plan, t, encounter, request, r, dice); err != nil {
 			return err
 		}
 		last := &r.Results[len(r.Results)-1]
-		last.Outcome = fmt.Sprintf("ray %d: %s", i+1, last.Outcome)
+		last.Outcome = fmt.Sprintf("%s %d: %s", word, i+1, last.Outcome)
 		down[t.ID] = creatureDown(ctx, tx, campaignID, t.ID)
 	}
 	return nil
