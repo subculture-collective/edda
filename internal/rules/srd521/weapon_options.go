@@ -16,6 +16,7 @@ import (
 //	                            Strike a second one: +cunning-trip+cunning-poison
 //	shillelagh-force            Force damage from a live Shillelagh
 //	pact-necrotic, pact-psychic, pact-radiant   the bonded pact weapon's damage type
+//	elemental-acid, elemental-cold, elemental-fire, elemental-lightning   Conjure Minor Elementals' extra damage type
 //	overwhelming                    Boon of Irresistible Offense: extra damage on a natural 20
 //	peerless                        Boon of Combat Prowess: a miss becomes a hit
 //	lifedrinker, lifedrinker-heal   Lifedrinker's extra damage, and a Hit Die to heal
@@ -49,6 +50,9 @@ type WeaponOptions struct {
 	// Hurl uses Hurl Through Hell on a hit, and HurlSlot first expends a
 	// Pact Magic slot to restore its spent use.
 	Hurl, HurlSlot bool
+	// Elemental is the damage type of a live Conjure Minor Elementals' extra
+	// damage on this attack, or "".
+	Elemental string
 	// Overwhelming asks for the Boon of Irresistible Offense's extra damage
 	// when the attack roll's d20 is a 20.
 	Overwhelming bool
@@ -97,6 +101,8 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 			o.Primal = strings.TrimPrefix(part, "primal-")
 		case "shillelagh-force":
 			o.Force = true
+		case "elemental-acid", "elemental-cold", "elemental-fire", "elemental-lightning":
+			o.Elemental = strings.TrimPrefix(part, "elemental-")
 		case "overwhelming":
 			o.Overwhelming = true
 		case "peerless":

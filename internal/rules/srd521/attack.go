@@ -43,6 +43,10 @@ type AttackReceipt struct {
 	// Enlarge is the extra 1d4 an enlarged weapon or Unarmed Strike dealt on a
 	// hit (spell_coverage5.go), in the attack's own damage type.
 	Enlarge *ExtraDamage `json:"enlarge,omitempty"`
+	// MinorElementals is the extra Acid, Cold, Fire or Lightning damage a hit
+	// inside a live Conjure Minor Elementals Emanation dealt, a separate damage
+	// instance.
+	MinorElementals *ExtraDamage `json:"minor_elementals,omitempty"`
 	// DivineFavor is a live Divine Favor's extra Radiant damage on a weapon
 	// hit, also its own damage part (divine_smite.go).
 	DivineFavor *ExtraDamage `json:"divine_favor,omitempty"`

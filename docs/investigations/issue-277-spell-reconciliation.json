@@ -14,13 +14,13 @@
  "counts": {
   "records": {
    "supported": 137,
-   "unavailable": 167,
-   "partial": 35
+   "unavailable": 165,
+   "partial": 37
   },
   "mechanic_keys": {
-   "unavailable": 651,
+   "unavailable": 644,
    "supported": 330,
-   "partial": 139
+   "partial": 146
   }
  },
  "deduplication": {
@@ -1604,10 +1604,12 @@
      "internal/rules/srd521/spell_coverage3.go:BestowCurseSpell"
     ],
     "tests": [
-     "internal/rules/srd521/spell_coverage3_test.go:TestBestowCurseChoicesDurationsAndNecroticDamage"
+     "internal/rules/srd521/spell_coverage3_test.go:TestBestowCurseChoicesDurationsAndNecroticDamage",
+     "internal/rules/srd521/spell_coverage3_test.go:TestBestowCurseDurationFollowsTheSlot"
     ],
     "integration": [
-     "internal/handlers/spell_coverage3_integration_test.go:TestIntegrationBestowCurse"
+     "internal/handlers/spell_coverage3_integration_test.go:TestIntegrationBestowCurse",
+     "internal/handlers/spell_coverage3_integration_test.go:TestIntegrationBestowCurseHigherSlotNeedsNoConcentration"
     ]
    },
    "status": "supported",
@@ -2577,12 +2579,25 @@
     "scaling.per-slot",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_coverage6.go:ConjureMinorElementalsSpell"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_coverage6_test.go:TestConjureMinorElementalsContract",
+     "internal/rules/srd521/spell_coverage6_test.go:TestApplyMinorElementals"
+    ],
+    "integration": [
+     "internal/handlers/wizard_spells_integration_test.go:TestIntegrationConjureMinorElementalsAddsChosenDamage",
+     "internal/handlers/wizard_spells_integration_test.go:TestIntegrationConjureMinorElementalsEmanationAndConcentration"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Not played: spell attack rolls and Unarmed Strikes add no extra damage (only a weapon attack names the type), the Emanation's difficult terrain (#1854) and the elemental spirits (#1855)."
+   ],
    "owners": [
-    {
-     "issue": 1853,
-     "tracker": 2153
-    },
     {
      "issue": 1854,
      "tracker": 2153
@@ -6097,12 +6112,25 @@
     "save.irresistible-dance-action-repeat",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_coverage6.go:IrresistibleDanceSpell"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_coverage6_test.go:TestIrresistibleDanceContract",
+     "internal/combat/spell_buffs_test.go:TestIrresistibleDanceHoldsOneTurn"
+    ],
+    "integration": [
+     "internal/handlers/wizard_spells_integration_test.go:TestIntegrationIrresistibleDanceSuccess",
+     "internal/handlers/wizard_spells_integration_test.go:TestIntegrationIrresistibleDanceFailedSaveLeavesNoEffect"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Not played: the Charmed condition of a failed save, its dancing and the repeated Wisdom saves (#1897); a failed save leaves no effect."
+   ],
    "owners": [
-    {
-     "issue": 1896,
-     "tracker": 2153
-    },
     {
      "issue": 1897,
      "tracker": 2153
@@ -10837,12 +10865,11 @@
    ]
   },
   "area.emanation-15": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "conjure-minor-elementals"
    ],
    "owners": [
-    1853,
     1854,
     1855
    ]
@@ -12990,7 +13017,6 @@
     1850,
     1851,
     1852,
-    1853,
     1854,
     1855,
     1044,
@@ -13050,7 +13076,6 @@
     "F01",
     1358,
     1359,
-    1896,
     1897,
     1364,
     941,
@@ -13486,12 +13511,11 @@
    ]
   },
   "condition.irresistible-dance-charmed": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "irresistible-dance"
    ],
    "owners": [
-    1896,
     1897
    ]
   },
@@ -14460,7 +14484,6 @@
    ],
    "owners": [
     "F03",
-    1853,
     1854,
     1855
    ]
@@ -14548,12 +14571,11 @@
    ]
   },
   "damage.conjure-minor-elementals-extra": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "conjure-minor-elementals"
    ],
    "owners": [
-    1853,
     1854,
     1855
    ]
@@ -17937,12 +17959,11 @@
    ]
   },
   "movement.irresistible-dance-on-success": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "irresistible-dance"
    ],
    "owners": [
-    1896,
     1897
    ]
   },
@@ -19577,12 +19598,11 @@
    ]
   },
   "save.irresistible-dance-action-repeat": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "irresistible-dance"
    ],
    "owners": [
-    1896,
     1897
    ]
   },
@@ -20202,7 +20222,6 @@
     1850,
     1851,
     1852,
-    1853,
     1854,
     1855,
     1044,
@@ -20860,12 +20879,11 @@
    ]
   },
   "summon.elemental-spirits": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "conjure-minor-elementals"
    ],
    "owners": [
-    1853,
     1854,
     1855
    ]
@@ -21463,12 +21481,11 @@
    ]
   },
   "terrain.conjure-minor-elementals-difficult": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "conjure-minor-elementals"
    ],
    "owners": [
-    1853,
     1854,
     1855
    ]

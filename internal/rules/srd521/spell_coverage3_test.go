@@ -119,10 +119,11 @@ func TestBestowCurseChoicesDurationsAndNecroticDamage(t *testing.T) {
 			t.Errorf("%q is a curse", c)
 		}
 	}
-	// 1 minute, 10 minutes with a level 4 slot; a higher slot is not played.
-	for slot, want := range map[int]int{3: 60, 4: 600, 5: 0, 7: 0, 9: 0} {
-		if BestowCurseSeconds(slot) != want || spell.ConcentrationFor(slot) != want {
-			t.Errorf("slot %d lasts %d", slot, BestowCurseSeconds(slot))
+	// Concentration lasts 1 minute, or 10 minutes with a level 4 slot; a level 5
+	// or higher slot takes none (#1844).
+	for slot, want := range map[int]int{3: 60, 4: 600, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0} {
+		if BestowCurseSeconds(slot) != want || spell.ConcentrationFor(slot) != want || spell.Concentrates(slot) != (want > 0) {
+			t.Errorf("slot %d concentrates for %d", slot, BestowCurseSeconds(slot))
 		}
 	}
 	for _, c := range []struct {
@@ -136,5 +137,33 @@ func TestBestowCurseChoicesDurationsAndNecroticDamage(t *testing.T) {
 		case got != nil && (len(got.Dice) != c.dice || got.DamageType != "necrotic"):
 			t.Errorf("%s: %+v", c.outcome, got)
 		}
+	}
+}
+
+// Bestow Curse's duration with each slot (SRD 5.2.1 PDF p. 112): 1 minute,
+// 10 minutes, 8 hours (levels 5 and 6), 24 hours (7 and 8), until dispelled
+// (level 9). A level outside 3 to 9 is no casting (#1844).
+func TestBestowCurseDurationFollowsTheSlot(t *testing.T) {
+	for _, c := range []struct {
+		slot    int
+		seconds int
+		forever bool
+	}{{3, 60, false}, {4, 600, false}, {5, 8 * 3600, false}, {6, 8 * 3600, false}, {7, 24 * 3600, false}, {8, 24 * 3600, false}, {9, 0, true}, {2, 0, false}, {0, 0, false}, {10, 0, false}, {-1, 0, false}} {
+		seconds, forever := BestowCurseDuration(c.slot)
+		if seconds != c.seconds || forever != c.forever {
+			t.Errorf("slot %d lasts %d forever=%v, want %d %v", c.slot, seconds, forever, c.seconds, c.forever)
+		}
+	}
+	// Only the level 3 and 4 slots concentrate, so a level 5 casting keeps the
+	// caster's other Concentration and starts none of its own.
+	spell := mustCohort(t, BestowCurseSpell)
+	for slot := 3; slot <= 9; slot++ {
+		if spell.Concentrates(slot) != (slot <= 4) {
+			t.Errorf("slot %d concentrates=%v", slot, spell.Concentrates(slot))
+		}
+	}
+	// Another concentration spell is unchanged by the slot.
+	if hex := mustCohort(t, HexSpell); !hex.Concentrates(1) || !hex.Concentrates(9) {
+		t.Error("Hex stopped concentrating")
 	}
 }

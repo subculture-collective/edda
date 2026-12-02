@@ -3,6 +3,7 @@
 package handlers_test
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -212,7 +213,7 @@ func TestIntegrationBestowCurse(t *testing.T) {
 	if p := e.prepare(e.spell("bestow-curse", 3)); p.Available {
 		t.Fatalf("no choice: %+v", p)
 	}
-	e.unavailable("bestow-curse:attack", 5, "level 3 or 4")
+	e.unavailable("bestow-curse:attack", 2, "level 3")
 	// A success is no effect, and no curse is left.
 	e.dice.face = 20
 	if saved := e.cast("bestow-curse:attack", 3, rival); !strings.Contains(saved.Results[0].Outcome, "no effect") || e.encounter().Cursed(rival) != "" {
@@ -287,6 +288,59 @@ func TestIntegrationBestowCurse(t *testing.T) {
 	turn = e.endTurnWith(20)
 	if len(turn.NPC) != 1 || len(turn.Saves) != 1 || !turn.Saves[0].Success || e.actorOf(rival).Dodging {
 		t.Fatalf("saved: %+v saves %+v", turn.NPC, turn.Saves)
+	}
+}
+
+// Bestow Curse with a higher slot (#1844): a level 5 or 6 slot needs no
+// Concentration and lasts 8 hours, so the curse outlasts the caster's
+// Concentration on another spell and stays to the end of the encounter.
+func TestIntegrationBestowCurseHigherSlotNeedsNoConcentration(t *testing.T) {
+	for _, slot := range []int{5, 6} {
+		t.Run(fmt.Sprintf("slot %d", slot), func(t *testing.T) {
+			e := newCircleEnv(t, "Bestow Curse Higher Slot")
+			e.entitle(srd521.BestowCurseSpell, srd521.HeroismSpell)
+			rival := startWaveEncounter(t, e, false)
+			// Heroism's Concentration first: the higher curse does not end it.
+			e.cast("heroism", 1, e.mira)
+			if e.concentrating() != "heroism" {
+				t.Fatalf("heroism: %q", e.concentrating())
+			}
+			e.endTurnWith(3)
+			e.refill()
+			p := e.prepare(e.spell("bestow-curse:attack", slot))
+			if !p.Available || slices.ContainsFunc(p.Options, func(o string) bool { return strings.Contains(o, "Replaces your current concentration") }) {
+				t.Fatalf("preview: %+v", p)
+			}
+			cast := e.cast("bestow-curse:attack", slot, rival)
+			if !strings.Contains(cast.Results[0].Outcome, "8 hours with no Concentration") || cast.After == nil || cast.After.Spell != "heroism" {
+				t.Fatalf("level %d: %+v after %+v", slot, cast.Results, cast.After)
+			}
+			enc := e.encounter()
+			fx := enc.TurnEffectsOn(rival)
+			if enc.Cursed(rival) != srd521.BestowCurseAttack || len(fx) != 1 || fx[0].Concentration || fx[0].EndsRound-enc.Round != 4800 {
+				t.Fatalf("effect: %+v", fx)
+			}
+			if e.concentrating() != "heroism" {
+				t.Fatalf("the curse took the Concentration: %q", e.concentrating())
+			}
+			// Ending the Concentration on Heroism leaves the curse.
+			e.action(srd521.EndConcentration)
+			if e.encounter().Cursed(rival) != srd521.BestowCurseAttack {
+				t.Fatal("ending another Concentration lifted the curse")
+			}
+			// It still works: the foe's attack has Disadvantage.
+			turn := e.endTurnWith(15)
+			if len(turn.NPC) != 1 || !slices.Contains(turn.NPC[0].Disadvantage, srd521.BestowCurseAttackDisadvantage) {
+				t.Fatalf("curse attack: %+v", turn.NPC)
+			}
+			// A saved Wisdom save leaves nothing, whatever the slot.
+			e.refill()
+			e.dice.face = 20
+			if saved := e.cast("bestow-curse:dodge", slot, rival); !strings.Contains(saved.Results[0].Outcome, "no effect") {
+				t.Fatalf("saved: %+v", saved.Results)
+			}
+			e.dice.face = 3
+		})
 	}
 }
 

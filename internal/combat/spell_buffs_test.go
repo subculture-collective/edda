@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
 )
 
 func TestMirrorImagesCountDownAndEndTheSpell(t *testing.T) {
@@ -131,5 +132,45 @@ func TestBestowCurseNamesOneCurseAndOneAbility(t *testing.T) {
 	// It ends with the caster's Concentration.
 	if got := e.EndConcentrationEffects(""); len(got) != 1 || e.Cursed(n) != "" {
 		t.Fatalf("concentration: %+v", got)
+	}
+}
+
+// Irresistible Dance's success (#1896): the creature's Speed is 0 until the end
+// of its next turn, whichever side of the round the cast falls on, and then comes
+// back. A second cast does not extend it, and a creature outside the encounter
+// is not danced.
+func TestIrresistibleDanceHoldsOneTurn(t *testing.T) {
+	e, p, n := meleeEncounter(t, 30)
+	if e.Dancing(n) || e.actor(n).Dancing || actorSpeed(*e.actor(n)) != 30 {
+		t.Fatal("dancing before the spell")
+	}
+	// The player casts on its own turn: the foe's next turn is this round's.
+	e.AddDance(n, p, "dance")
+	if !e.Dancing(n) || actorSpeed(*e.actor(n)) != 0 || len(e.TurnEffects) != 1 {
+		t.Fatalf("dance: %+v speed %d", e.TurnEffects, actorSpeed(*e.actor(n)))
+	}
+	// A second cast on the same creature changes nothing; a stranger is no one.
+	e.AddDance(n, p, "again")
+	e.AddDance(uuid.New(), p, "nobody")
+	if len(e.TurnEffects) != 1 || e.TurnEffects[0].ID != "dance" {
+		t.Fatalf("recast: %+v", e.TurnEffects)
+	}
+	// The foe's turn starts with no movement, and the effect is still there.
+	e.Advance()
+	e.ExpireTurnEffects()
+	if e.Active().ID != n || e.Budget.Movement != 0 || !e.Dancing(n) {
+		t.Fatalf("foe turn: active %v movement %d dancing %v", e.Active().ID == n, e.Budget.Movement, e.Dancing(n))
+	}
+	// It ends as that turn ends: the player's next turn has it gone.
+	e.Advance()
+	e.ExpireTurnEffects()
+	if e.Dancing(n) || e.actor(n).Dancing || len(e.TurnEffects) != 0 || e.Active().ID != p {
+		t.Fatalf("after: %+v dancing %v", e.TurnEffects, e.actor(n).Dancing)
+	}
+	// Ending the effect early, as a fall does, clears the flag too.
+	e.AddDance(n, p, "second")
+	e.EndTurnEffect("second", n)
+	if e.actor(n).Dancing || e.Dancing(n) {
+		t.Fatal("the dance outlived its record")
 	}
 }

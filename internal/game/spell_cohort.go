@@ -910,7 +910,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		// The encounter holds one player character, so a buff touches only it.
 		case srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.EnlargeReduceSpell:
 			return t.ID != pc.ID
-		case srd521.DivineFavorSpell, srd521.HeroismSpell, srd521.MirrorImageSpell, srd521.FireShieldSpell, srd521.ExpeditiousRetreatSpell, srd521.HasteSpell:
+		case srd521.DivineFavorSpell, srd521.HeroismSpell, srd521.MirrorImageSpell, srd521.FireShieldSpell, srd521.ExpeditiousRetreatSpell, srd521.HasteSpell, srd521.ConjureMinorElementalsSpell:
 			return t.ID != pc.ID
 		case srd521.DivineSmiteSpell, srd521.SearingSmiteSpell, srd521.ShiningSmiteSpell, srd521.EnsnaringStrikeSpell:
 			return !other
@@ -1156,7 +1156,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	// blocked names a missing prerequisite other than a target.
 	blocked := ""
 	switch {
-	case srd521.IsCoverage3Spell(spell.ID):
+	case srd521.IsCoverage3Spell(spell.ID) || srd521.IsCoverage6SelfSpell(spell.ID):
 		blocked, err = prepareCoverage3(ctx, database, campaign, pc, plan)
 	case srd521.IsCoverage4Spell(spell.ID):
 		blocked, err = prepareCoverage4(ctx, database, campaign, pc, plan, casting, now, lock)
@@ -1616,7 +1616,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case spell.Casting == srd521.CastingHour:
 		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: 60}}
 		preview.Options = append(preview.Options, "Confirm one uninterrupted hour of casting; it ends current concentration.")
-	case spell.Concentration > 0 && choice != srd521.CohortRepeat:
+	case spell.Concentrates(intent.SlotLevel) && choice != srd521.CohortRepeat:
 		preview.Options = append(preview.Options, "Replaces your current concentration.")
 	}
 	slotMissing := ""

@@ -40,6 +40,10 @@ const (
 	// of its turns, and a Wisdom save at the end of each that ends the spell on
 	// a success. It ends with the caster's Concentration.
 	TurnEffectConfusion = "confusion"
+	// TurnEffectDance is Irresistible Dance on a creature that succeeded on its
+	// Wisdom save: it dances comically until the end of its next turn and spends
+	// all its movement dancing in place (EncounterActor.Dancing, a Speed of 0).
+	TurnEffectDance = "irresistible-dance"
 )
 
 // replaceTurnEffect ends the creature's earlier effect of kind: the spell
@@ -224,6 +228,37 @@ func (e *Encounter) AddLethargy(id uuid.UUID, instance string, thisTurn bool) {
 	a.Lethargic = true
 	if e.Status == "active" && e.Active().ID == id {
 		e.Budget.Movement, e.Budget.HasteAction = 0, false
+	}
+}
+
+// Dancing reports a creature held in place by Irresistible Dance.
+func (e *Encounter) Dancing(id uuid.UUID) bool {
+	return e != nil && e.turnEffectOn(id, TurnEffectDance) != nil
+}
+
+// AddDance records Irresistible Dance's success on a creature, until the end of
+// its next turn: that turn if it has yet to take it this round, else its
+// following one. Its Speed is 0 meanwhile, and a turn it is already in has no
+// movement left. A second cast does not extend it.
+func (e *Encounter) AddDance(id uuid.UUID, caster uuid.UUID, cast string) {
+	a := e.actor(id)
+	if a == nil || e.Dancing(id) {
+		return
+	}
+	index := slices.IndexFunc(e.Actors, func(o EncounterActor) bool { return o.ID == id })
+	round := e.Round
+	if index <= e.Turn {
+		round++
+	}
+	// The effect runs out as the turn after the creature's own starts.
+	end := TurnEffect{ID: cast, Kind: TurnEffectDance, Spell: srd521.IrresistibleDanceSpell, CasterID: caster, TargetID: id, EndsRound: round, EndsTurn: index + 1}
+	if index+1 >= len(e.Actors) {
+		end.EndsRound, end.EndsTurn = round+1, 0
+	}
+	e.TurnEffects = append(slices.Clone(e.TurnEffects), end)
+	a.Dancing = true
+	if e.Status == "active" && e.Active().ID == id {
+		e.Budget.Movement = 0
 	}
 }
 

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -179,7 +180,7 @@ var LocateObjectKinds = strings.Fields("book coin document jewelry key ring tool
 
 // CohortSpellByID returns a cohort spell's contract.
 func CohortSpellByID(id string) (CohortSpell, bool) {
-	for _, s := range slices.Concat(cohortSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells, paladinWave3Spells, warlockCohortSpells, warlockAreaSpells, warlockReactionSpells, reactionSpells, bardCohortSpells, bardAreaSpells, coverageAreaSpells, coverageHealSpells, coverageEffectSpells, coverage2Spells(), coverage3Spells, coverage3AreaSpells, coverage4Spells(), coverage5Spells) {
+	for _, s := range slices.Concat(cohortSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells, paladinWave3Spells, warlockCohortSpells, warlockAreaSpells, warlockReactionSpells, reactionSpells, bardCohortSpells, bardAreaSpells, coverageAreaSpells, coverageHealSpells, coverageEffectSpells, coverage2Spells(), coverage3Spells, coverage3AreaSpells, coverage4Spells(), coverage5Spells, coverage6Spells, coverage6AreaSpells) {
 		if s.ID == id {
 			return s, true
 		}
@@ -459,6 +460,9 @@ func validCohortConcentration(c *Concentration) bool {
 			return false
 		}
 		return true
+	} else if c.Spell == ConjureMinorElementalsSpell {
+		// 10 minutes, with the slot level it was cast with.
+		return duration == MinorElementalsSeconds && MinorElementalsSlot(&Concentration{Spell: c.Spell, StartedAt: c.StartedAt, ExpiresAt: c.ExpiresAt, Choice: c.Choice}, c.StartedAt) > 0 && len(c.RecipientIDs) == 0
 	} else if c.Spell == BestowCurseSpell {
 		// 1 minute, or 10 minutes with a level 4 slot; the curse is in the encounter.
 		return (duration == BestowCurseSeconds(3) || duration == BestowCurseSeconds(4)) && c.Choice == "" && len(c.RecipientIDs) == 0
@@ -846,21 +850,24 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 		f.Slots[slot-1]--
 		r.SlotLevel, spent = slot, 1
 	}
-	if r.TimeAfter != now || spell.Concentration > 0 {
+	if r.TimeAfter != now || spell.Concentrates(slot) {
 		c.Concentration = nil
 		f.Locate, f.Area = nil, nil
 	}
-	if spell.Concentration > 0 {
+	if spell.Concentrates(slot) {
 		c.Concentration = &Concentration{ID: actionID, Spell: spell.ID, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + spell.ConcentrationFor(slot)}
 		// Extended Spell doubles the duration, to 24 hours at most.
 		if HasMetamagic(picks, "extended-spell") {
 			c.Concentration.ExpiresAt = r.TimeAfter + min(metamagicDayCap, 2*spell.ConcentrationFor(slot))
 			c.Concentration.Extended = true
 		}
+		if spell.ID == ConjureMinorElementalsSpell {
+			c.Concentration.Choice = strconv.Itoa(slot)
+		}
 		if spell.ID == GuidanceSpell || spell.ID == ResistanceSpell || spell.ID == EnhanceAbilitySpell || spell.ID == ProtectionFromEnergySpell || spell.ID == HexSpell || spell.ID == EnlargeReduceSpell {
 			c.Concentration.Choice = choice
 		}
-		if _, area := AreaSpellByID(spell.ID); (area || IsRepeatSpell(spell.ID)) && spell.Concentration > 0 {
+		if _, area := AreaSpellByID(spell.ID); (area || IsRepeatSpell(spell.ID)) && spell.Concentrates(slot) {
 			f.Area = &AreaCast{CastID: actionID, SlotLevel: r.SlotLevel}
 		}
 		r.SourceIDs = append(r.SourceIDs, prefix+"rules-glossary/concentration")

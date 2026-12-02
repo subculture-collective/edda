@@ -1,0 +1,205 @@
+//go:build integration
+
+package handlers_test
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+// The Wizard spell items of tracker #2153 that the cohort carries. The table is
+// a level 11 Wizard (Intelligence 10: Proficiency Bonus 4, save DC 12, spell
+// attack +4; slots 4, 3, 3, 3, 2 and 1) with these spells in its book, facing the
+// spatial fixture's foe at 5 feet. The foe's Wisdom save is +1: a die shows its
+// face minus one, so face 3 fails DC 12 and face 20 succeeds.
+
+func newWizardCastTable(t *testing.T, spells ...string) *featureTable {
+	t.Helper()
+	f := newResourceTable(t, "wizard", 11, 10)
+	f.exec(`UPDATE items SET equipped=false WHERE player_character_id=$1`, f.actor)
+	f.openFoe()
+	book := append([]string{"magic-missile", "shield", "sleep"}, spells...)
+	cantrips := []string{"acid-splash", "chill-touch", "dancing-lights", "fire-bolt", "light"}
+	f.spend(map[string]any{"spellbook": map[string]any{"cantrips": cantrips, "book": book, "prepared": slices.Concat([]string{"magic-missile", "shield"}, spells)}})
+	f.entitleCasting([]string{}, nil)
+	f.spellRuled(f.target)
+	return f
+}
+
+// #1896: Irresistible Dance's successful save. The foe dances until the end of
+// its next turn and spends all its movement dancing in place (Speed 0 for that
+// turn); a failed save's Charmed condition is not played, so it leaves no effect.
+// The preview writes nothing; the cast commits once under failure, a race and a
+// replay.
+func TestIntegrationIrresistibleDanceSuccess(t *testing.T) {
+	f := newWizardCastTable(t, srd521.IrresistibleDanceSpell)
+	dance := castIntent(srd521.IrresistibleDanceSpell, 6)
+	// Outside an encounter its turns are not tracked; a slot below the spell's
+	// level and a slot that is not there are refused.
+	f.refused(dance, "active encounter")
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	f.refused(castIntent(srd521.IrresistibleDanceSpell, 5), "level 6")
+	f.refused(castIntent(srd521.IrresistibleDanceSpell+":attack", 6), "Choose one of the entitled spells")
+
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(dance)
+	if !p.Available || campaignSnapshot(t, f.campaign) != before || !strings.Contains(strings.Join(p.Options, " "), "Replaces your current concentration") || !slices.Contains(p.Costs, game.ActionCost{ResourceID: "spell-slot-6", Amount: 1}) {
+		t.Fatalf("preview: %+v", p)
+	}
+	request := f.request(p, f.target)
+	f.rollsBack(request, []int{20}, actionStages...)
+	request, result := f.races(request, 20)
+	receipt := receiptAs[srd521.CohortCastReceipt](t, result)
+	if len(receipt.Results) != 1 || !strings.Contains(receipt.Results[0].Outcome, "dances comically until the end of its next turn") || receipt.SlotLevel != 6 {
+		t.Fatalf("receipt: %+v", receipt)
+	}
+	f.replays(request, result)
+
+	enc := f.encounter()
+	if !enc.Dancing(f.target) || !f.foe().Dancing || f.concentrationOf() == nil || f.concentrationOf().Spell != srd521.IrresistibleDanceSpell {
+		t.Fatalf("dance: %+v concentration %+v", enc.TurnEffectsOn(f.target), f.concentrationOf())
+	}
+	// Its next turn has no movement; it ends as that turn does.
+	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterEndTurn}), uuid.Nil), 3)
+	if enc = f.encounter(); !enc.Active().Player || enc.Dancing(f.target) || f.foe().Dancing {
+		t.Fatalf("after its turn: dancing %v", enc.Dancing(f.target))
+	}
+}
+
+// A failed save leaves no effect: the Charmed condition is not played, the
+// receipt says so, and the spell still takes the slot and the Concentration.
+func TestIntegrationIrresistibleDanceFailedSaveLeavesNoEffect(t *testing.T) {
+	f := newWizardCastTable(t, srd521.IrresistibleDanceSpell)
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	receipt := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.previewIntent(castIntent(srd521.IrresistibleDanceSpell, 6)), f.target), 3))
+	if len(receipt.Results) != 1 || !strings.Contains(receipt.Results[0].Outcome, "not played yet (#1897)") || receipt.SlotLevel != 6 {
+		t.Fatalf("receipt: %+v", receipt)
+	}
+	if enc := f.encounter(); enc.Dancing(f.target) || f.foe().Dancing || len(enc.TurnEffectsOn(f.target)) != 0 || f.concentrationOf() == nil {
+		t.Fatalf("failed: %+v", enc.TurnEffectsOn(f.target))
+	}
+}
+
+// newMinorElementalsTable is a level 7 Druid (slots 4, 3, 3 and 1; Strength 16,
+// Proficiency Bonus 3) with the Quarterstaff in hand and Conjure Minor Elementals
+// prepared, facing the spatial fixture's foe at 5 feet. The Druid is the one
+// class of the spell's two that makes weapon attacks in Edda; the Wizard casts it
+// but its spell attack rolls add no damage yet.
+func newMinorElementalsTable(t *testing.T) (*featureTable, uuid.UUID) {
+	t.Helper()
+	f := newDruidChoiceTable(t, 7, map[string]any{}, srd521.ConjureMinorElementalsSpell)
+	f.openFoe()
+	staff := f.equip("quarterstaff", "Quarterstaff")
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	return f, staff
+}
+
+func (f *featureTable) foeHP() int { return f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) }
+
+// #1853: Conjure Minor Elementals adds 2d8 of the chosen type to a weapon attack
+// that hits a creature within 15 feet. Nothing is added without the live spell,
+// a named type, a hit or a target in the Emanation. The cast spends the slot and
+// the Concentration (saved with the slot level) once under failure, a race and a
+// replay, and the preview writes nothing.
+func TestIntegrationConjureMinorElementalsAddsChosenDamage(t *testing.T) {
+	f, staff := newMinorElementalsTable(t)
+	// Not live: the type is refused, and the plain attack offers no hint.
+	f.refused(attackIntent(staff, "elemental-fire"), "needs the spell live")
+	if p := f.previewIntent(attackIntent(staff)); !p.Available || strings.Contains(strings.Join(p.Options, " "), "Conjure Minor Elementals") {
+		t.Fatalf("plain preview: %+v", p)
+	}
+	spell := castIntent(srd521.ConjureMinorElementalsSpell, 4)
+	f.refused(castIntent(srd521.ConjureMinorElementalsSpell, 3), "level 4")
+	f.refused(castIntent(srd521.ConjureMinorElementalsSpell+":fire", 4), "Choose one of the entitled spells")
+
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(spell)
+	if !p.Available || campaignSnapshot(t, f.campaign) != before || !slices.Contains(p.Costs, game.ActionCost{ResourceID: "spell-slot-4", Amount: 1}) {
+		t.Fatalf("preview: %+v", p)
+	}
+	request := f.request(p, f.actor)
+	f.rollsBack(request, nil, actionStages...)
+	request, result := f.races(request)
+	receipt := receiptAs[srd521.CohortCastReceipt](t, result)
+	if len(receipt.Results) != 1 || !strings.Contains(receipt.Results[0].Outcome, "extra 2d8 Acid, Cold, Fire or Lightning damage") || receipt.SlotLevel != 4 {
+		t.Fatalf("receipt: %+v", receipt)
+	}
+	f.replays(request, result)
+	c := f.concentrationOf()
+	now := f.clock()
+	if c == nil || c.Spell != srd521.ConjureMinorElementalsSpell || c.Choice != "4" || c.ExpiresAt-c.StartedAt != 600 || srd521.MinorElementalsSlot(c, now) != 4 {
+		t.Fatalf("concentration: %+v", c)
+	}
+
+	// Its action is spent; the attack waits for the next turn.
+	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterEndTurn}), uuid.Nil), 3)
+	hint := f.previewIntent(attackIntent(staff))
+	if !hint.Available || !strings.Contains(strings.Join(hint.Options, " "), "+elemental-fire") {
+		t.Fatalf("hint: %+v", hint)
+	}
+	named := f.previewIntent(attackIntent(staff, "elemental-fire"))
+	if !named.Available || !strings.Contains(strings.Join(named.Options, " "), "extra 2d8 fire damage") {
+		t.Fatalf("named: %+v", named)
+	}
+
+	// A hit: d20 15, the staff's d6 3 (+3), then 2d8 of 5 and 6 in Fire.
+	hp := f.foeHP()
+	hit := receiptAs[srd521.AttackReceipt](t, f.act(srd521.MartialAttack, staff.String()+"+elemental-fire", f.target, 15, 3, 5, 6))
+	me := hit.MinorElementals
+	if me == nil || me.Damage != 11 || me.DamageType != "fire" || !slices.Equal(me.Dice, []int{5, 6}) || me.Taken != 11 || hit.Damage != 6 || f.foeHP() != hp-17 {
+		t.Fatalf("hit: %+v extra %+v hp %d -> %d", hit, me, hp, f.foeHP())
+	}
+	if !slices.Contains(hit.SourceIDs, srd521.MinorElementalsSource) {
+		t.Fatalf("sources: %v", hit.SourceIDs)
+	}
+	// Without a type nothing is added (the attack is a plain hit); a miss adds
+	// nothing even with one.
+	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterEndTurn}), uuid.Nil), 3)
+	hp = f.foeHP()
+	plain := receiptAs[srd521.AttackReceipt](t, f.act(srd521.MartialAttack, staff.String(), f.target, 15, 3))
+	if plain.MinorElementals != nil || f.foeHP() != hp-6 {
+		t.Fatalf("plain: %+v hp %d -> %d", plain, hp, f.foeHP())
+	}
+	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterEndTurn}), uuid.Nil), 3)
+	missed := receiptAs[srd521.AttackReceipt](t, f.act(srd521.MartialAttack, staff.String()+"+elemental-cold", f.target, 1))
+	if missed.MinorElementals != nil || missed.Outcome == "hit" {
+		t.Fatalf("miss: %+v", missed)
+	}
+}
+
+// A foe outside the Emanation takes nothing extra, and ending the Concentration
+// ends the effect (#1853).
+func TestIntegrationConjureMinorElementalsEmanationAndConcentration(t *testing.T) {
+	f, _ := newMinorElementalsTable(t)
+	jav := f.equip("javelin", "Javelin")
+	f.roll(f.request(f.previewIntent(castIntent(srd521.ConjureMinorElementalsSpell, 4)), f.actor))
+	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterEndTurn}), uuid.Nil), 3)
+	// The foe stands 20 feet off, outside the 15-foot Emanation: a thrown
+	// Javelin hits it and adds nothing.
+	f.trusted(func(_ pgx.Tx, e *combat.Encounter) error { d := 20; e.Space.DistanceFeet = &d; return nil })
+	hp := f.foeHP()
+	far := receiptAs[srd521.AttackReceipt](t, f.act(srd521.MartialAttack, jav.String()+"+throw+elemental-acid", f.target, 15, 3))
+	if far.MinorElementals != nil || f.foeHP() >= hp || f.foeHP() != hp-far.Damage {
+		t.Fatalf("far: %+v hp %d -> %d", far, hp, f.foeHP())
+	}
+	// The Emanation reaches 15 feet exactly; the foe at 20 feet makes no attack.
+	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterEndTurn}), uuid.Nil))
+	f.trusted(func(_ pgx.Tx, e *combat.Encounter) error { d := 15; e.Space.DistanceFeet = &d; return nil })
+	jav2 := f.alsoEquip("javelin", "Javelin")
+	edge := receiptAs[srd521.AttackReceipt](t, f.act(srd521.MartialAttack, jav2.String()+"+throw+elemental-lightning", f.target, 15, 3, 4, 4))
+	if edge.MinorElementals == nil || edge.MinorElementals.Damage != 8 || edge.MinorElementals.DamageType != "lightning" {
+		t.Fatalf("edge: %+v", edge)
+	}
+	// Ending the Concentration leaves the option unavailable.
+	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterEndTurn}), uuid.Nil))
+	f.exec(`UPDATE player_characters SET stats=stats#-'{srd521,casting,concentration}' WHERE id=$1`, f.actor)
+	spare := f.alsoEquip("quarterstaff", "Quarterstaff")
+	f.refused(attackIntent(spare, "elemental-fire"), "needs the spell live")
+}

@@ -615,9 +615,6 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		}
 	case srd521.IsHoldSpell(spell.ID) || isAffliction(spell.ID) || spell.ID == srd521.CommandSpell || spell.ID == srd521.PhantasmalKillerSpell || srd521.IsFoeRollSpell(spell.ID):
 		plan.MaxTargets = srd521.HoldTargets(spell.ID, slot)
-		if spell.ID == srd521.BestowCurseSpell && srd521.BestowCurseSeconds(slot) == 0 {
-			return "Bestow Curse cast with a level 5 or higher slot needs no Concentration and lasts 8 hours or more, longer than an encounter holds an effect: cast it with a level 3 or 4 slot.", nil
-		}
 		switch {
 		case srd521.IsFoeRollSpell(spell.ID):
 			plan.MaxTargets = srd521.FoeRollTargets(spell.ID, slot)

@@ -45,6 +45,12 @@ func confirmCoverage3(pc domain.PlayerCharacter, plan *game.CohortPlan, targets 
 		encounter.AddSelfSpell(effect, srd521.EncounterRoundsPerMinute)
 		encounter.Hasten(pc.ID)
 		outcome = "is hasted while you concentrate, up to 1 minute: Speed doubled, +2 Armor Class and Advantage on Dexterity saving throws"
+	case srd521.ConjureMinorElementalsSpell:
+		// The spirits live in the caster's saved Concentration (its Choice is the
+		// slot level) and are read on each weapon attack; a new Concentration
+		// ends the effects of the earlier one.
+		endConcentrationEffects(encounter)
+		outcome = fmt.Sprintf("is circled by elemental spirits in a 15-foot Emanation for up to 10 minutes while you concentrate: a weapon attack you make that hits a creature in it deals an extra %dd8 Acid, Cold, Fire or Lightning damage, the type chosen with the attack", srd521.MinorElementalsDice(r.SlotLevel))
 	default:
 		return ErrActionRefresh
 	}

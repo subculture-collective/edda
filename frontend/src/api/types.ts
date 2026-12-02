@@ -902,6 +902,7 @@ export interface AttackReceipt {
  /** Separate damage parts, not included in damage. */
  radiant_strikes?: ExtraDamagePart;
  enlarge?: ExtraDamagePart;
+ minor_elementals?: ExtraDamagePart;
  divine_strike?: ExtraDamagePart;
  hunters_mark?: ExtraDamagePart;
  cunning_strike?: CunningStrikeReceipt;
