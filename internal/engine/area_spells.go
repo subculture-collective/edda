@@ -287,6 +287,10 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 			return err
 		}
 		result(first, "withers and dies; it makes no saving throw")
+	case spell.ID == srd521.DragonsBreathSpell && plan.Choice != srd521.CohortRepeat:
+		result(first, "you can exhale a 15-foot Cone of "+plan.Choice+" with a Magic action while you concentrate, up to 1 minute: a Dexterity save, 3d6 "+plan.Choice+" damage on a failure and half on a success, 1d6 more for each slot level above 2")
+	case spell.ID == srd521.PrismaticSpraySpell:
+		return confirmPrismaticSpray(ctx, tx, campaignID, pc, plan, encounter, request, r, dc, dice)
 	case spell.ID == srd521.AnimalFriendshipSpell:
 		return confirmAnimalFriendship(ctx, tx, campaignID, pc, targets, encounter, request, r, dc, dice)
 	case srd521.IsHoldSpell(spell.ID):
@@ -723,6 +727,10 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		}
 		if rolls, err = srd521.RollAreaDamage(spell, plan.Level, slot, dice); err != nil {
 			return err
+		}
+		// Dragon's Breath deals the type its cast chose.
+		if spell.ID == srd521.DragonsBreathSpell && len(rolls) == 1 && plan.BreathType != "" {
+			rolls[0].Type = plan.BreathType
 		}
 		// Potent Spellcasting adds the Druid's Wisdom modifier once to the
 		// first damage type of a Druid cantrip; a save that stops the damage

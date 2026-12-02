@@ -99,6 +99,10 @@ type Affliction struct {
 	// ConstructSucceeds marks a spell a Construct passes without rolling; the
 	// creature's ruling must state whether it is one.
 	ConstructSucceeds bool
+	// FightAdvantage marks a save made with Advantage while the caster or its
+	// allies fight the creature, which an active encounter means, though the
+	// caster's damage doesn't end the spell (Dominate Person and Monster).
+	FightAdvantage bool
 }
 
 var afflictions = map[string]Affliction{
@@ -121,6 +125,16 @@ func AfflictionByID(id string) (Affliction, bool) {
 	return a, ok
 }
 
+// AfflictionSeconds is how long an affliction cast with slot lasts: the
+// spell's own span, or for the Dominate spells the span their slot gives.
+func AfflictionSeconds(spell string, slot int) int {
+	if IsDominateSpell(spell) {
+		return DominateSeconds(spell, slot)
+	}
+	a, _ := AfflictionByID(spell)
+	return a.Seconds
+}
+
 // AfflictionTargets is how many creatures an affliction spell takes with slot.
 func AfflictionTargets(spell string, slot int) int {
 	switch spell {
@@ -138,7 +152,7 @@ func AfflictionTargets(spell string, slot int) int {
 // the chosen Blinded or Deafened for Blindness/Deafness.
 func AfflictionCondition(spell, choice string) string {
 	switch spell {
-	case CharmPersonSpell, CharmMonsterSpell:
+	case CharmPersonSpell, CharmMonsterSpell, DominatePersonSpell, DominateMonsterSpell:
 		return ConditionCharmed
 	case PowerWordStunSpell:
 		return ConditionStunned
@@ -180,6 +194,8 @@ func AfflictionLine(spell, choice string) string {
 		return "is Restrained while you concentrate, for up to 1 minute, and saves again at the end of each of its turns: three failures turn it to stone, three successes end the spell"
 	case CharmPersonSpell, CharmMonsterSpell:
 		return "is Charmed by you and regards you as a friendly acquaintance for up to 1 hour; it can't attack you, and your or your allies' damage ends it"
+	case DominatePersonSpell, DominateMonsterSpell:
+		return "is Charmed by you while you concentrate, for the span your slot gives; your telepathic commands, the Reaction you may command and its save when it takes damage are not played yet"
 	}
 	return ""
 }

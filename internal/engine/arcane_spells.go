@@ -133,7 +133,7 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			}
 			// The target saves with Advantage while the caster or its allies are
 			// fighting it, which an active encounter means.
-			saver.Save.Advantage = a.DamageEnds
+			saver.Save.Advantage = a.DamageEnds || a.FightAdvantage
 			saver.Save.AutoSucceed = saver.Save.AutoSucceed || construct
 			if saved, err = saver.Save.Resolve(dice); err != nil {
 				return err
@@ -173,7 +173,7 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			if a.Repeat {
 				ability = a.Ability
 			}
-			encounter.StartAffliction(combat.Affliction{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, TargetID: t.ID, InstanceID: instance.ID, Source: instance.Source, Ability: ability, DC: dc, DamageEnds: a.DamageEnds, Concentration: a.Concentration}, a.Seconds/6)
+			encounter.StartAffliction(combat.Affliction{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, TargetID: t.ID, InstanceID: instance.ID, Source: instance.Source, Ability: ability, DC: dc, DamageEnds: a.DamageEnds, Concentration: a.Concentration}, srd521.AfflictionSeconds(spell.ID, r.SlotLevel)/6)
 			outcome += ": it " + srd521.AfflictionLine(spell.ID, plan.Choice)
 		}
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})

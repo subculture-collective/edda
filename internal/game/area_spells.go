@@ -572,8 +572,19 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		} else {
 			return spell.Label + " has no recorded slot level to use again.", nil
 		}
+		// Dragon's Breath exhales the type chosen at the cast, for the one
+		// creature it was given to.
+		if spell.ID == srd521.DragonsBreathSpell {
+			if plan.BreathType = srd521.DragonsBreathLive(c, pc.ID.String(), now); plan.BreathType == "" {
+				return spell.Label + " has no live breath to exhale.", nil
+			}
+		}
 	}
 	switch {
+	case spell.ID == srd521.DragonsBreathSpell && choice != srd521.CohortRepeat:
+		// The willing creature touched is the caster; the exhalation is its own
+		// Magic action later.
+		plan.Targets = []CohortTarget{self}
 	case choice == srd521.CohortShake || choice == srd521.CohortDisperse:
 		plan.Targets = []CohortTarget{self}
 		c := casting.Concentration

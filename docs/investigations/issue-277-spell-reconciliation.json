@@ -14,13 +14,13 @@
  "counts": {
   "records": {
    "supported": 135,
-   "unavailable": 164,
-   "partial": 40
+   "unavailable": 160,
+   "partial": 44
   },
   "mechanic_keys": {
-   "unavailable": 642,
+   "unavailable": 623,
    "supported": 324,
-   "partial": 154
+   "partial": 173
   }
  },
  "deduplication": {
@@ -3614,12 +3614,25 @@
     "scaling.duration-by-slot-table",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_coverage7.go:DominateMonsterSpell",
+     "internal/rules/srd521/spell_coverage7.go:DominateSeconds"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_coverage7_test.go:TestDominateMonsterContract",
+     "internal/rules/srd521/spell_coverage7_test.go:TestDominateConcentrationIsValidatedBySlot"
+    ],
+    "integration": [
+     "internal/handlers/sorcerer_spells_wave3_integration_test.go:TestIntegrationDominateMonsterCharmsAnyCreature"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Not played: the telepathic command and the Reaction it may command (#1297), and the save the target repeats whenever it takes damage (#1298)."
+   ],
    "owners": [
-    {
-     "issue": 1296,
-     "tracker": 2151
-    },
     {
      "issue": 1297,
      "tracker": 2151
@@ -3644,12 +3657,26 @@
     "scaling.duration-by-slot",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_coverage7.go:DominatePersonSpell",
+     "internal/rules/srd521/spell_coverage7.go:DominateSeconds"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_coverage7_test.go:TestDominatePersonContract",
+     "internal/rules/srd521/spell_coverage7_test.go:TestDominateConcentrationIsValidatedBySlot"
+    ],
+    "integration": [
+     "internal/handlers/sorcerer_spells_wave3_integration_test.go:TestIntegrationDominatePersonCharmsAHumanoid",
+     "internal/handlers/sorcerer_spells_wave3_integration_test.go:TestIntegrationDominatePersonEndsWithConcentration"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Not played: the telepathic command and the Reaction it may command (#1300), and the save the target repeats whenever it takes damage (#1301)."
+   ],
    "owners": [
-    {
-     "issue": 1299,
-     "tracker": 2151
-    },
     {
      "issue": 1300,
      "tracker": 2151
@@ -3675,12 +3702,25 @@
     "concentration.source-duration",
     "components.material"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_coverage7.go:DragonsBreathSpell",
+     "internal/rules/srd521/spell_coverage7.go:DragonsBreathLive"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_coverage7_test.go:TestDragonsBreathContract",
+     "internal/rules/srd521/spell_coverage7_test.go:TestDragonsBreathLive"
+    ],
+    "integration": [
+     "internal/handlers/sorcerer_spells_wave3_integration_test.go:TestIntegrationDragonsBreathGrantsABreath"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Not played: a recipient other than the caster; the breath is exhaled by the caster alone (#1303 keeps the other recipients)."
+   ],
    "owners": [
-    {
-     "issue": 1302,
-     "tracker": 2151
-    },
     {
      "issue": 1303,
      "tracker": 2151
@@ -7685,12 +7725,25 @@
     "roll.prismatic-spray-two-rays",
     "save.dexterity-prismatic-spray"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_coverage7.go:PrismaticSpraySpell",
+     "internal/rules/srd521/spell_coverage7.go:RollPrismaticRay"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_coverage7_test.go:TestPrismaticSprayContract",
+     "internal/rules/srd521/spell_coverage7_test.go:TestRollPrismaticRay"
+    ],
+    "integration": [
+     "internal/handlers/sorcerer_spells_wave3_integration_test.go:TestIntegrationPrismaticSprayRollsEachCreaturesRay"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Not played: rays 6 (Indigo, #1388), 7 (Violet, #1389) and 8 (roll twice, #1390); a creature that rolls one is unaffected."
+   ],
    "owners": [
-    {
-     "issue": 1387,
-     "tracker": 2151
-    },
     {
      "issue": 1388,
      "tracker": 2151
@@ -10630,25 +10683,29 @@
    "status": "supported",
    "records": [
     "expeditious-retreat"
-   ]
+   ],
+   "owners": []
   },
   "action.dash-on-cast": {
    "status": "supported",
    "records": [
     "expeditious-retreat"
-   ]
+   ],
+   "owners": []
   },
   "action.familiar-dismiss-and-recall": {
    "status": "supported",
    "records": [
     "find-familiar"
-   ]
+   ],
+   "owners": []
   },
   "action.haste-additional": {
    "status": "supported",
    "records": [
     "haste"
-   ]
+   ],
+   "owners": []
   },
   "action.magic-repeat-bolt": {
    "status": "unavailable",
@@ -10696,25 +10753,29 @@
    "status": "supported",
    "records": [
     "sunbeam"
-   ]
+   ],
+   "owners": []
   },
   "action.vampiric-touch-repeat": {
    "status": "supported",
    "records": [
     "vampiric-touch"
-   ]
+   ],
+   "owners": []
   },
   "advantage.guiding-bolt-next-attack": {
    "status": "supported",
    "records": [
     "guiding-bolt"
-   ]
+   ],
+   "owners": []
   },
   "advantage.haste-dexterity-saves": {
    "status": "supported",
    "records": [
     "haste"
-   ]
+   ],
+   "owners": []
   },
   "advantage.holy-aura-saving-throws": {
    "status": "unavailable",
@@ -10729,7 +10790,8 @@
    "status": "supported",
    "records": [
     "hunters-mark"
-   ]
+   ],
+   "owners": []
   },
   "alarm.faithful-hound-bark": {
    "status": "unavailable",
@@ -10810,7 +10872,6 @@
     "dragons-breath"
    ],
    "owners": [
-    1302,
     1303
    ]
   },
@@ -10818,13 +10879,15 @@
    "status": "supported",
    "records": [
     "fear"
-   ]
+   ],
+   "owners": []
   },
   "area.cone-60": {
    "status": "supported",
    "records": [
     "cone-of-cold"
-   ]
+   ],
+   "owners": []
   },
   "area.cube-100": {
    "status": "unavailable",
@@ -10920,19 +10983,22 @@
    "status": "supported",
    "records": [
     "aura-of-life"
-   ]
+   ],
+   "owners": []
   },
   "area.entangle-difficult-terrain": {
    "status": "supported",
    "records": [
     "entangle"
-   ]
+   ],
+   "owners": []
   },
   "area.fire-storm-cubes": {
    "status": "supported",
    "records": [
     "fire-storm"
-   ]
+   ],
+   "owners": []
   },
   "area.forcecage-prison-cage-or-box": {
    "status": "unavailable",
@@ -10987,19 +11053,22 @@
    "status": "supported",
    "records": [
     "fog-cloud"
-   ]
+   ],
+   "owners": []
   },
   "area.magical-darkness-emanation-15": {
    "status": "supported",
    "records": [
     "darkness"
-   ]
+   ],
+   "owners": []
   },
   "area.magical-darkness-sphere-15": {
    "status": "supported",
    "records": [
     "darkness"
-   ]
+   ],
+   "owners": []
   },
   "area.moves-10-feet-from-caster": {
    "status": "unavailable",
@@ -11035,13 +11104,15 @@
    "status": "supported",
    "records": [
     "shatter"
-   ]
+   ],
+   "owners": []
   },
   "area.sphere-10-radius": {
    "status": "supported",
    "records": [
     "confusion"
-   ]
+   ],
+   "owners": []
   },
   "area.sphere-20-radius": {
    "status": "partial",
@@ -11064,14 +11135,16 @@
    "status": "supported",
    "records": [
     "acid-splash"
-   ]
+   ],
+   "owners": []
   },
   "area.sphere-60-radius": {
    "status": "supported",
    "records": [
     "circle-of-death",
     "freezing-sphere"
-   ]
+   ],
+   "owners": []
   },
   "area.square-20-visible-ground": {
    "status": "partial",
@@ -11137,19 +11210,22 @@
    "status": "supported",
    "records": [
     "blur"
-   ]
+   ],
+   "owners": []
   },
   "attack.guiding-bolt-ranged-spell": {
    "status": "supported",
    "records": [
     "guiding-bolt"
-   ]
+   ],
+   "owners": []
   },
   "attack.ice-knife-ranged-spell": {
    "status": "supported",
    "records": [
     "ice-knife"
-   ]
+   ],
+   "owners": []
   },
   "attack.melee-spell": {
    "status": "partial",
@@ -11199,7 +11275,8 @@
    "status": "supported",
    "records": [
     "scorching-ray"
-   ]
+   ],
+   "owners": []
   },
   "attack.true-strike": {
    "status": "unavailable",
@@ -11349,7 +11426,8 @@
    "status": "supported",
    "records": [
     "wind-wall"
-   ]
+   ],
+   "owners": []
   },
   "binding.planar-binding": {
    "status": "unavailable",
@@ -11400,7 +11478,8 @@
    "status": "supported",
    "records": [
     "locate-object"
-   ]
+   ],
+   "owners": []
   },
   "blocker.message-barriers": {
    "status": "unavailable",
@@ -11415,13 +11494,15 @@
    "status": "supported",
    "records": [
     "guidance"
-   ]
+   ],
+   "owners": []
   },
   "bonus.pass-without-trace-stealth": {
    "status": "supported",
    "records": [
     "pass-without-trace"
-   ]
+   ],
+   "owners": []
   },
   "buff.foresight-attackers-disadvantage": {
    "status": "unavailable",
@@ -11447,7 +11528,8 @@
     "ensnaring-strike",
     "searing-smite",
     "shining-smite"
-   ]
+   ],
+   "owners": []
   },
   "cast.eight-hours": {
    "status": "unavailable",
@@ -11739,7 +11821,8 @@
    "status": "supported",
    "records": [
     "augury"
-   ]
+   ],
+   "owners": []
   },
   "charm.geas-command": {
    "status": "unavailable",
@@ -11795,13 +11878,15 @@
    "status": "supported",
    "records": [
     "enhance-ability"
-   ]
+   ],
+   "owners": []
   },
   "check.freezing-sphere-break-free": {
    "status": "supported",
    "records": [
     "freezing-sphere"
-   ]
+   ],
+   "owners": []
   },
   "check.glibness-charisma-15": {
    "status": "unavailable",
@@ -11990,7 +12075,8 @@
    "status": "supported",
    "records": [
     "command"
-   ]
+   ],
+   "owners": []
   },
   "choice.contagion-ability": {
    "status": "unavailable",
@@ -12022,12 +12108,11 @@
    ]
   },
   "choice.dragons-breath-damage-type": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "dragons-breath"
    ],
    "owners": [
-    1302,
     1303
    ]
   },
@@ -12163,7 +12248,8 @@
    "status": "supported",
    "records": [
     "find-familiar"
-   ]
+   ],
+   "owners": []
   },
   "combat.steed-ally-shared-initiative-controlled-mount": {
    "status": "unavailable",
@@ -12190,18 +12276,17 @@
    ]
   },
   "command.dominate-person-telepathic-link": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "dominate-person"
    ],
    "owners": [
-    1299,
     1300,
     1301
    ]
   },
   "command.dominate-reaction": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "dominate-beast",
     "dominate-monster"
@@ -12209,7 +12294,6 @@
    "owners": [
     1047,
     1048,
-    1296,
     1297,
     1298
    ]
@@ -12250,7 +12334,8 @@
    "status": "supported",
    "records": [
     "find-familiar"
-   ]
+   ],
+   "owners": []
   },
   "communication.message-whisper": {
    "status": "unavailable",
@@ -12309,7 +12394,8 @@
    "records": [
     "continual-flame",
     "find-familiar"
-   ]
+   ],
+   "owners": []
   },
   "components.cost-consumption": {
    "status": "unavailable",
@@ -12580,7 +12666,6 @@
     1290,
     1295,
     944,
-    1302,
     1303,
     1590,
     1591,
@@ -13082,13 +13167,10 @@
     944,
     1047,
     1048,
-    1296,
     1297,
     1298,
-    1299,
     1300,
     1301,
-    1302,
     1303,
     1304,
     1305,
@@ -13283,7 +13365,6 @@
    "owners": [
     1047,
     1048,
-    1296,
     1297,
     1298
    ]
@@ -13311,7 +13392,8 @@
    "status": "supported",
    "records": [
     "color-spray"
-   ]
+   ],
+   "owners": []
   },
   "condition.compulsion-charmed": {
    "status": "unavailable",
@@ -13326,7 +13408,8 @@
    "status": "supported",
    "records": [
     "confusion"
-   ]
+   ],
+   "owners": []
   },
   "condition.conjure-elemental-restrained": {
    "status": "unavailable",
@@ -13368,12 +13451,11 @@
    ]
   },
   "condition.dominate-person-charmed": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "dominate-person"
    ],
    "owners": [
-    1299,
     1300,
     1301
    ]
@@ -13392,7 +13474,8 @@
    "status": "supported",
    "records": [
     "ensnaring-strike"
-   ]
+   ],
+   "owners": []
   },
   "condition.eyebite-frightened-dash-away": {
    "status": "unavailable",
@@ -13434,25 +13517,29 @@
    "status": "supported",
    "records": [
     "faerie-fire"
-   ]
+   ],
+   "owners": []
   },
   "condition.fear-frightened-dash-away": {
    "status": "supported",
    "records": [
     "fear"
-   ]
+   ],
+   "owners": []
   },
   "condition.flesh-to-stone-petrified": {
    "status": "supported",
    "records": [
     "flesh-to-stone"
-   ]
+   ],
+   "owners": []
   },
   "condition.flesh-to-stone-restrained": {
    "status": "supported",
    "records": [
     "flesh-to-stone"
-   ]
+   ],
+   "owners": []
   },
   "condition.giant-insect-venomous-spew-poisoned": {
    "status": "unavailable",
@@ -13482,19 +13569,22 @@
    "status": "supported",
    "records": [
     "greater-invisibility"
-   ]
+   ],
+   "owners": []
   },
   "condition.haste-lethargy": {
    "status": "supported",
    "records": [
     "haste"
-   ]
+   ],
+   "owners": []
   },
   "condition.hideous-laughter-prone-incapacitated": {
    "status": "supported",
    "records": [
     "hideous-laughter"
-   ]
+   ],
+   "owners": []
   },
   "condition.hold-monster-paralyzed": {
    "status": "partial",
@@ -13527,7 +13617,8 @@
    "status": "supported",
    "records": [
     "hypnotic-pattern"
-   ]
+   ],
+   "owners": []
   },
   "condition.incapacitated": {
    "status": "unavailable",
@@ -13543,7 +13634,8 @@
    "status": "supported",
    "records": [
     "invisibility"
-   ]
+   ],
+   "owners": []
   },
   "condition.invisible": {
    "status": "unavailable",
@@ -13608,24 +13700,22 @@
    ]
   },
   "condition.prismatic-spray-indigo": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "prismatic-spray"
    ],
    "owners": [
-    1387,
     1388,
     1389,
     1390
    ]
   },
   "condition.prismatic-spray-violet": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "prismatic-spray"
    ],
    "owners": [
-    1387,
     1388,
     1389,
     1390
@@ -13731,7 +13821,8 @@
    "status": "supported",
    "records": [
     "shining-smite"
-   ]
+   ],
+   "owners": []
   },
   "condition.silence-deafened": {
    "status": "unavailable",
@@ -13766,7 +13857,8 @@
    "status": "supported",
    "records": [
     "sleet-storm"
-   ]
+   ],
+   "owners": []
   },
   "condition.stinking-cloud-poisoned": {
    "status": "partial",
@@ -13800,7 +13892,8 @@
    "status": "supported",
    "records": [
     "sunbeam"
-   ]
+   ],
+   "owners": []
   },
   "condition.sunburst-blinded": {
    "status": "partial",
@@ -13906,7 +13999,8 @@
    "status": "supported",
    "records": [
     "vicious-mockery"
-   ]
+   ],
+   "owners": []
   },
   "condition.web-restrained": {
    "status": "partial",
@@ -13922,7 +14016,8 @@
    "status": "supported",
    "records": [
     "weird"
-   ]
+   ],
+   "owners": []
   },
   "condition.wind-walk-reverting-stunned": {
    "status": "unavailable",
@@ -13937,7 +14032,8 @@
    "status": "supported",
    "records": [
     "flesh-to-stone"
-   ]
+   ],
+   "owners": []
   },
   "contingency.contingent-spell-limits": {
    "status": "unavailable",
@@ -14009,19 +14105,22 @@
    "status": "supported",
    "records": [
     "animate-dead"
-   ]
+   ],
+   "owners": []
   },
   "control.animate-dead-command": {
    "status": "supported",
    "records": [
     "animate-dead"
-   ]
+   ],
+   "owners": []
   },
   "control.animate-dead-reassert": {
    "status": "supported",
    "records": [
     "animate-dead"
-   ]
+   ],
+   "owners": []
   },
   "control.animate-objects-command": {
    "status": "unavailable",
@@ -14039,7 +14138,8 @@
    "status": "supported",
    "records": [
     "command"
-   ]
+   ],
+   "owners": []
   },
   "control.compulsion-direction": {
    "status": "unavailable",
@@ -14218,7 +14318,8 @@
    "status": "supported",
    "records": [
     "sacred-flame"
-   ]
+   ],
+   "owners": []
   },
   "cover.three-quarters": {
    "status": "unavailable",
@@ -14254,7 +14355,8 @@
    "status": "supported",
    "records": [
     "create-food-and-water"
-   ]
+   ],
+   "owners": []
   },
   "create.goodberry-berries": {
    "status": "partial",
@@ -14304,7 +14406,8 @@
    "status": "supported",
    "records": [
     "create-food-and-water"
-   ]
+   ],
+   "owners": []
   },
   "creation.simulacrum": {
    "status": "unavailable",
@@ -14362,56 +14465,65 @@
    "status": "supported",
    "records": [
     "animate-dead"
-   ]
+   ],
+   "owners": []
   },
   "creature.zombie-stat-block": {
    "status": "supported",
    "records": [
     "animate-dead"
-   ]
+   ],
+   "owners": []
   },
   "curse.ability-selection": {
    "status": "supported",
    "records": [
     "bestow-curse"
-   ]
+   ],
+   "owners": []
   },
   "curse.caster-damage-necrotic": {
    "status": "supported",
    "records": [
     "bestow-curse"
-   ]
+   ],
+   "owners": []
   },
   "curse.chosen-effect": {
    "status": "supported",
    "records": [
     "bestow-curse"
-   ]
+   ],
+   "owners": []
   },
   "curse.four-choices": {
    "status": "supported",
    "records": [
     "bestow-curse"
-   ]
+   ],
+   "owners": []
   },
   "curse.turn-start-wisdom-dodge": {
    "status": "supported",
    "records": [
     "bestow-curse"
-   ]
+   ],
+   "owners": []
   },
   "damage.acid": {
    "status": "supported",
    "records": [
     "acid-arrow",
     "acid-splash"
-   ]
+   ],
+   "owners": []
   },
   "damage.acid-splash": {
    "status": "supported",
    "records": [
     "acid-splash"
-   ]
+   ],
+   "owners": []
   },
   "damage.add-spellcasting-modifier": {
    "status": "unavailable",
@@ -14483,7 +14595,8 @@
    "status": "supported",
    "records": [
     "burning-hands"
-   ]
+   ],
+   "owners": []
   },
   "damage.call-lightning": {
    "status": "unavailable",
@@ -14546,7 +14659,8 @@
    "status": "supported",
    "records": [
     "circle-of-death"
-   ]
+   ],
+   "owners": []
   },
   "damage.cloudkill": {
    "status": "unavailable",
@@ -14562,7 +14676,8 @@
    "status": "supported",
    "records": [
     "cone-of-cold"
-   ]
+   ],
+   "owners": []
   },
   "damage.conjure-animals-pack": {
    "status": "unavailable",
@@ -14671,7 +14786,8 @@
    "status": "supported",
    "records": [
     "bestow-curse"
-   ]
+   ],
+   "owners": []
   },
   "damage.delayed-blast-fireball": {
    "status": "unavailable",
@@ -14727,27 +14843,29 @@
    "status": "supported",
    "records": [
     "divine-favor"
-   ]
+   ],
+   "owners": []
   },
   "damage.divine-smite": {
    "status": "supported",
    "records": [
     "divine-smite"
-   ]
+   ],
+   "owners": []
   },
   "damage.divine-smite-fiend-undead": {
    "status": "supported",
    "records": [
     "divine-smite"
-   ]
+   ],
+   "owners": []
   },
   "damage.dragons-breath": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "dragons-breath"
    ],
    "owners": [
-    1302,
     1303
    ]
   },
@@ -14777,19 +14895,22 @@
    "status": "supported",
    "records": [
     "eldritch-blast"
-   ]
+   ],
+   "owners": []
   },
   "damage.end-next-target-turn": {
    "status": "supported",
    "records": [
     "acid-arrow"
-   ]
+   ],
+   "owners": []
   },
   "damage.ensnaring-strike": {
    "status": "supported",
    "records": [
     "ensnaring-strike"
-   ]
+   ],
+   "owners": []
   },
   "damage.faithful-hound-bite": {
    "status": "unavailable",
@@ -14832,49 +14953,57 @@
    "status": "supported",
    "records": [
     "fire-bolt"
-   ]
+   ],
+   "owners": []
   },
   "damage.fire-shield-chill-retaliation": {
    "status": "supported",
    "records": [
     "fire-shield"
-   ]
+   ],
+   "owners": []
   },
   "damage.fire-shield-warm-retaliation": {
    "status": "supported",
    "records": [
     "fire-shield"
-   ]
+   ],
+   "owners": []
   },
   "damage.fire-storm": {
    "status": "supported",
    "records": [
     "fire-storm"
-   ]
+   ],
+   "owners": []
   },
   "damage.fireball": {
    "status": "supported",
    "records": [
     "fireball"
-   ]
+   ],
+   "owners": []
   },
   "damage.flame-blade": {
    "status": "supported",
    "records": [
     "flame-blade"
-   ]
+   ],
+   "owners": []
   },
   "damage.flame-strike-fire": {
    "status": "supported",
    "records": [
     "flame-strike"
-   ]
+   ],
+   "owners": []
   },
   "damage.flame-strike-radiant": {
    "status": "supported",
    "records": [
     "flame-strike"
-   ]
+   ],
+   "owners": []
   },
   "damage.flaming-sphere": {
    "status": "unavailable",
@@ -14900,7 +15029,8 @@
    "status": "supported",
    "records": [
     "freezing-sphere"
-   ]
+   ],
+   "owners": []
   },
   "damage.geas-psychic": {
    "status": "unavailable",
@@ -14969,13 +15099,15 @@
    "status": "supported",
    "records": [
     "guiding-bolt"
-   ]
+   ],
+   "owners": []
   },
   "damage.harm": {
    "status": "supported",
    "records": [
     "harm"
-   ]
+   ],
+   "owners": []
   },
   "damage.heat-metal": {
    "status": "unavailable",
@@ -14990,31 +15122,36 @@
    "status": "supported",
    "records": [
     "hellish-rebuke"
-   ]
+   ],
+   "owners": []
   },
   "damage.hex-extra": {
    "status": "supported",
    "records": [
     "hex"
-   ]
+   ],
+   "owners": []
   },
   "damage.hunters-mark-extra": {
    "status": "supported",
    "records": [
     "hunters-mark"
-   ]
+   ],
+   "owners": []
   },
   "damage.ice-knife-cold": {
    "status": "supported",
    "records": [
     "ice-knife"
-   ]
+   ],
+   "owners": []
   },
   "damage.ice-knife-piercing": {
    "status": "supported",
    "records": [
     "ice-knife"
-   ]
+   ],
+   "owners": []
   },
   "damage.ice-storm-bludgeoning": {
    "status": "partial",
@@ -15050,19 +15187,22 @@
    "status": "supported",
    "records": [
     "inflict-wounds"
-   ]
+   ],
+   "owners": []
   },
   "damage.insect-plague": {
    "status": "supported",
    "records": [
     "insect-plague"
-   ]
+   ],
+   "owners": []
   },
   "damage.lightning-bolt": {
    "status": "supported",
    "records": [
     "lightning-bolt"
-   ]
+   ],
+   "owners": []
   },
   "damage.magic-missile-dart": {
    "status": "partial",
@@ -15099,31 +15239,36 @@
    "status": "supported",
    "records": [
     "meteor-swarm"
-   ]
+   ],
+   "owners": []
   },
   "damage.meteor-swarm-fire": {
    "status": "supported",
    "records": [
     "meteor-swarm"
-   ]
+   ],
+   "owners": []
   },
   "damage.mind-spike": {
    "status": "supported",
    "records": [
     "mind-spike"
-   ]
+   ],
+   "owners": []
   },
   "damage.miss-half-initial-only": {
    "status": "supported",
    "records": [
     "acid-arrow"
-   ]
+   ],
+   "owners": []
   },
   "damage.moonbeam": {
    "status": "supported",
    "records": [
     "moonbeam"
-   ]
+   ],
+   "owners": []
   },
   "damage.necrotic": {
    "status": "partial",
@@ -15147,75 +15292,73 @@
    "status": "supported",
    "records": [
     "phantasmal-killer"
-   ]
+   ],
+   "owners": []
   },
   "damage.poison-spray": {
    "status": "supported",
    "records": [
     "poison-spray"
-   ]
+   ],
+   "owners": []
   },
   "damage.power-word-kill": {
    "status": "supported",
    "records": [
     "power-word-kill"
-   ]
+   ],
+   "owners": []
   },
   "damage.prismatic-spray-blue": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "prismatic-spray"
    ],
    "owners": [
-    1387,
     1388,
     1389,
     1390
    ]
   },
   "damage.prismatic-spray-green": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "prismatic-spray"
    ],
    "owners": [
-    1387,
     1388,
     1389,
     1390
    ]
   },
   "damage.prismatic-spray-orange": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "prismatic-spray"
    ],
    "owners": [
-    1387,
     1388,
     1389,
     1390
    ]
   },
   "damage.prismatic-spray-red": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "prismatic-spray"
    ],
    "owners": [
-    1387,
     1388,
     1389,
     1390
    ]
   },
   "damage.prismatic-spray-yellow": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "prismatic-spray"
    ],
    "owners": [
-    1387,
     1388,
     1389,
     1390
@@ -15320,7 +15463,8 @@
    "status": "supported",
    "records": [
     "produce-flame"
-   ]
+   ],
+   "owners": []
   },
   "damage.ray-of-frost": {
    "status": "partial",
@@ -15344,37 +15488,43 @@
    "status": "supported",
    "records": [
     "sacred-flame"
-   ]
+   ],
+   "owners": []
   },
   "damage.searing-smite-hit": {
    "status": "supported",
    "records": [
     "searing-smite"
-   ]
+   ],
+   "owners": []
   },
   "damage.searing-smite-turn": {
    "status": "supported",
    "records": [
     "searing-smite"
-   ]
+   ],
+   "owners": []
   },
   "damage.shatter": {
    "status": "supported",
    "records": [
     "shatter"
-   ]
+   ],
+   "owners": []
   },
   "damage.shatter-unattended-nonmagical-objects": {
    "status": "supported",
    "records": [
     "shatter"
-   ]
+   ],
+   "owners": []
   },
   "damage.shining-smite": {
    "status": "supported",
    "records": [
     "shining-smite"
-   ]
+   ],
+   "owners": []
   },
   "damage.shocking-grasp": {
    "status": "partial",
@@ -15389,13 +15539,15 @@
    "status": "supported",
    "records": [
     "sorcerous-burst"
-   ]
+   ],
+   "owners": []
   },
   "damage.sorcerous-burst-extra-die": {
    "status": "supported",
    "records": [
     "sorcerous-burst"
-   ]
+   ],
+   "owners": []
   },
   "damage.spike-growth": {
    "status": "partial",
@@ -15437,7 +15589,8 @@
    "status": "supported",
    "records": [
     "starry-wisp"
-   ]
+   ],
+   "owners": []
   },
   "damage.storm-of-vengeance-acid": {
    "status": "unavailable",
@@ -15488,7 +15641,8 @@
    "status": "supported",
    "records": [
     "sunbeam"
-   ]
+   ],
+   "owners": []
   },
   "damage.sunburst": {
    "status": "partial",
@@ -15531,7 +15685,8 @@
    "status": "supported",
    "records": [
     "thunderwave"
-   ]
+   ],
+   "owners": []
   },
   "damage.true-strike-upgrade": {
    "status": "unavailable",
@@ -15565,13 +15720,15 @@
    "status": "supported",
    "records": [
     "vampiric-touch"
-   ]
+   ],
+   "owners": []
   },
   "damage.vicious-mockery": {
    "status": "supported",
    "records": [
     "vicious-mockery"
-   ]
+   ],
+   "owners": []
   },
   "damage.vitriolic-sphere": {
    "status": "partial",
@@ -15661,7 +15818,8 @@
    "status": "supported",
    "records": [
     "warding-bond"
-   ]
+   ],
+   "owners": []
   },
   "damage.web-fire": {
    "status": "partial",
@@ -15677,19 +15835,22 @@
    "status": "supported",
    "records": [
     "weird"
-   ]
+   ],
+   "owners": []
   },
   "damage.weird-repeat": {
    "status": "supported",
    "records": [
     "weird"
-   ]
+   ],
+   "owners": []
   },
   "damage.wind-wall": {
    "status": "supported",
    "records": [
     "wind-wall"
-   ]
+   ],
+   "owners": []
   },
   "damage.wish-stress": {
    "status": "unavailable",
@@ -15723,37 +15884,43 @@
    "status": "supported",
    "records": [
     "power-word-kill"
-   ]
+   ],
+   "owners": []
   },
   "debuff.ray-of-enfeeblement-damage": {
    "status": "supported",
    "records": [
     "ray-of-enfeeblement"
-   ]
+   ],
+   "owners": []
   },
   "debuff.slow": {
    "status": "supported",
    "records": [
     "slow"
-   ]
+   ],
+   "owners": []
   },
   "defense.aura-of-life": {
    "status": "supported",
    "records": [
     "aura-of-life"
-   ]
+   ],
+   "owners": []
   },
   "defense.barkskin-minimum-ac": {
    "status": "supported",
    "records": [
     "barkskin"
-   ]
+   ],
+   "owners": []
   },
   "defense.blur": {
    "status": "supported",
    "records": [
     "blur"
-   ]
+   ],
+   "owners": []
   },
   "defense.conjure-animals-strength-advantage": {
    "status": "unavailable",
@@ -15781,37 +15948,43 @@
    "status": "supported",
    "records": [
     "haste"
-   ]
+   ],
+   "owners": []
   },
   "defense.mage-armor-base-armor-class": {
    "status": "supported",
    "records": [
     "mage-armor"
-   ]
+   ],
+   "owners": []
   },
   "defense.mirror-image-redirect": {
    "status": "supported",
    "records": [
     "mirror-image"
-   ]
+   ],
+   "owners": []
   },
   "defense.protection-from-energy-resistance": {
    "status": "supported",
    "records": [
     "protection-from-energy"
-   ]
+   ],
+   "owners": []
   },
   "defense.protection-from-poison": {
    "status": "supported",
    "records": [
     "protection-from-poison"
-   ]
+   ],
+   "owners": []
   },
   "defense.resistance-damage-reduction": {
    "status": "supported",
    "records": [
     "resistance"
-   ]
+   ],
+   "owners": []
   },
   "defense.retroactive-triggering-attack": {
    "status": "partial",
@@ -15862,25 +16035,29 @@
    "status": "supported",
    "records": [
     "stoneskin"
-   ]
+   ],
+   "owners": []
   },
   "defense.warding-bond-armor-class": {
    "status": "supported",
    "records": [
     "warding-bond"
-   ]
+   ],
+   "owners": []
   },
   "defense.warding-bond-resistance": {
    "status": "supported",
    "records": [
     "warding-bond"
-   ]
+   ],
+   "owners": []
   },
   "defense.warding-bond-saving-throws": {
    "status": "supported",
    "records": [
     "warding-bond"
-   ]
+   ],
+   "owners": []
   },
   "delivery.animal-messenger": {
    "status": "unavailable",
@@ -15896,13 +16073,15 @@
    "status": "supported",
    "records": [
     "find-familiar"
-   ]
+   ],
+   "owners": []
   },
   "descent.feather-fall-60-feet-per-round": {
    "status": "supported",
    "records": [
     "feather-fall"
-   ]
+   ],
+   "owners": []
   },
   "destruction.prismatic-wall-layers": {
    "status": "unavailable",
@@ -15927,7 +16106,8 @@
    "status": "supported",
    "records": [
     "locate-animals-or-plants"
-   ]
+   ],
+   "owners": []
   },
   "detect.locate-creature": {
    "status": "partial",
@@ -15942,7 +16122,8 @@
    "status": "supported",
    "records": [
     "locate-object"
-   ]
+   ],
+   "owners": []
   },
   "direction.gust-bonus-action": {
    "status": "unavailable",
@@ -15966,7 +16147,8 @@
    "status": "supported",
    "records": [
     "hex"
-   ]
+   ],
+   "owners": []
   },
   "disadvantage.holy-aura-attacks-against": {
    "status": "unavailable",
@@ -15991,19 +16173,22 @@
    "status": "supported",
    "records": [
     "phantasmal-killer"
-   ]
+   ],
+   "owners": []
   },
   "disadvantage.ray-of-enfeeblement-next-attack": {
    "status": "supported",
    "records": [
     "ray-of-enfeeblement"
-   ]
+   ],
+   "owners": []
   },
   "disadvantage.ray-of-enfeeblement-strength": {
    "status": "supported",
    "records": [
     "ray-of-enfeeblement"
-   ]
+   ],
+   "owners": []
   },
   "disintegrate.automatic-object-or-force-creation": {
    "status": "partial",
@@ -16080,37 +16265,43 @@
    "status": "supported",
    "records": [
     "darkness"
-   ]
+   ],
+   "owners": []
   },
   "dispel.strong-wind-disperses-fog": {
    "status": "supported",
    "records": [
     "fog-cloud"
-   ]
+   ],
+   "owners": []
   },
   "divination.augury-omen": {
    "status": "supported",
    "records": [
     "augury"
-   ]
+   ],
+   "owners": []
   },
   "divination.commune-cumulative-no-answer": {
    "status": "supported",
    "records": [
     "commune"
-   ]
+   ],
+   "owners": []
   },
   "divination.commune-yes-no": {
    "status": "supported",
    "records": [
     "commune"
-   ]
+   ],
+   "owners": []
   },
   "divination.contact-god": {
    "status": "supported",
    "records": [
     "divination"
-   ]
+   ],
+   "owners": []
   },
   "divination.contact-other-plane-questions": {
    "status": "unavailable",
@@ -16126,13 +16317,15 @@
    "status": "supported",
    "records": [
     "divination"
-   ]
+   ],
+   "owners": []
   },
   "divination.gm-chosen-omen-table": {
    "status": "supported",
    "records": [
     "augury"
-   ]
+   ],
+   "owners": []
   },
   "divination.scrying-creature": {
    "status": "unavailable",
@@ -16171,7 +16364,8 @@
    "status": "supported",
    "records": [
     "fear"
-   ]
+   ],
+   "owners": []
   },
   "duration.forbiddance-daily-30-day-permanence": {
    "status": "unavailable",
@@ -16308,61 +16502,71 @@
    "status": "supported",
    "records": [
     "druidcraft"
-   ]
+   ],
+   "owners": []
   },
   "effect.druidcraft-fire-play": {
    "status": "supported",
    "records": [
     "druidcraft"
-   ]
+   ],
+   "owners": []
   },
   "effect.druidcraft-sensory": {
    "status": "supported",
    "records": [
     "druidcraft"
-   ]
+   ],
+   "owners": []
   },
   "effect.druidcraft-weather-sensor": {
    "status": "supported",
    "records": [
     "druidcraft"
-   ]
+   ],
+   "owners": []
   },
   "effect.elementalism-beckon-air": {
    "status": "supported",
    "records": [
     "elementalism"
-   ]
+   ],
+   "owners": []
   },
   "effect.elementalism-beckon-earth": {
    "status": "supported",
    "records": [
     "elementalism"
-   ]
+   ],
+   "owners": []
   },
   "effect.elementalism-beckon-fire": {
    "status": "supported",
    "records": [
     "elementalism"
-   ]
+   ],
+   "owners": []
   },
   "effect.elementalism-beckon-water": {
    "status": "supported",
    "records": [
     "elementalism"
-   ]
+   ],
+   "owners": []
   },
   "effect.elementalism-sculpt-element": {
    "status": "supported",
    "records": [
     "elementalism"
-   ]
+   ],
+   "owners": []
   },
   "effect.ends-on-caster-or-ally-damage": {
    "status": "supported",
    "records": [
     "animal-friendship"
-   ]
+   ],
+   "owners": []
   },
   "effect.ends-on-forced-passage": {
    "status": "unavailable",
@@ -16377,7 +16581,8 @@
    "status": "supported",
    "records": [
     "freezing-sphere"
-   ]
+   ],
+   "owners": []
   },
   "effect.hallow-extra": {
    "status": "unavailable",
@@ -16430,7 +16635,8 @@
    "status": "supported",
    "records": [
     "magic-weapon"
-   ]
+   ],
+   "owners": []
   },
   "end.magic-action-dismiss": {
    "status": "unavailable",
@@ -16529,7 +16735,8 @@
    "status": "supported",
    "records": [
     "hypnotic-pattern"
-   ]
+   ],
+   "owners": []
   },
   "ending.imprisonment-trigger": {
    "status": "unavailable",
@@ -16571,7 +16778,8 @@
    "status": "supported",
    "records": [
     "invisibility"
-   ]
+   ],
+   "owners": []
   },
   "ending.light-recast": {
    "status": "partial",
@@ -16586,7 +16794,8 @@
    "status": "supported",
    "records": [
     "mage-armor"
-   ]
+   ],
+   "owners": []
   },
   "ending.mage-hand-distance-or-recast": {
    "status": "unavailable",
@@ -16615,7 +16824,8 @@
    "status": "supported",
    "records": [
     "magic-weapon"
-   ]
+   ],
+   "owners": []
   },
   "ending.mass-suggestion-damage-or-completion": {
    "status": "unavailable",
@@ -16686,7 +16896,8 @@
    "status": "supported",
    "records": [
     "power-word-heal"
-   ]
+   ],
+   "owners": []
   },
   "ending.project-image-damaged": {
    "status": "unavailable",
@@ -16703,7 +16914,8 @@
    "status": "supported",
    "records": [
     "protection-from-poison"
-   ]
+   ],
+   "owners": []
   },
   "ending.remove-curse": {
    "status": "unavailable",
@@ -16728,7 +16940,8 @@
    "status": "supported",
    "records": [
     "shillelagh"
-   ]
+   ],
+   "owners": []
   },
   "ending.sleep-damage-or-shake": {
    "status": "partial",
@@ -16744,7 +16957,8 @@
    "status": "supported",
    "records": [
     "sleet-storm"
-   ]
+   ],
+   "owners": []
   },
   "ending.suggestion-damage-or-completion": {
    "status": "unavailable",
@@ -16791,7 +17005,8 @@
    "status": "supported",
    "records": [
     "warding-bond"
-   ]
+   ],
+   "owners": []
   },
   "environment.breathe-underwater": {
    "status": "unavailable",
@@ -16876,13 +17091,15 @@
    "status": "supported",
    "records": [
     "ensnaring-strike"
-   ]
+   ],
+   "owners": []
   },
   "escape.entangle-athletics": {
    "status": "supported",
    "records": [
     "entangle"
-   ]
+   ],
+   "owners": []
   },
   "exemption.forbiddance-password": {
    "status": "unavailable",
@@ -16939,7 +17156,8 @@
    "status": "supported",
    "records": [
     "slow"
-   ]
+   ],
+   "owners": []
   },
   "form.alter-self-option": {
    "status": "unavailable",
@@ -16984,7 +17202,8 @@
    "status": "supported",
    "records": [
     "aura-of-life"
-   ]
+   ],
+   "owners": []
   },
   "healing.beacon-maximum-and-save-advantage": {
    "status": "unavailable",
@@ -17008,7 +17227,8 @@
    "status": "supported",
    "records": [
     "cure-wounds"
-   ]
+   ],
+   "owners": []
   },
   "healing.goodberry-eat": {
    "status": "partial",
@@ -17023,19 +17243,22 @@
    "status": "supported",
    "records": [
     "heal"
-   ]
+   ],
+   "owners": []
   },
   "healing.healing-word": {
    "status": "supported",
    "records": [
     "healing-word"
-   ]
+   ],
+   "owners": []
   },
   "healing.mass-cure-wounds": {
    "status": "supported",
    "records": [
     "mass-cure-wounds"
-   ]
+   ],
+   "owners": []
   },
   "healing.mass-heal-pool": {
    "status": "unavailable",
@@ -17050,7 +17273,8 @@
    "status": "supported",
    "records": [
     "mass-healing-word"
-   ]
+   ],
+   "owners": []
   },
   "healing.polymorph-temporary-hit-points": {
    "status": "unavailable",
@@ -17067,7 +17291,8 @@
    "status": "supported",
    "records": [
     "power-word-heal"
-   ]
+   ],
+   "owners": []
   },
   "healing.prayer-of-healing": {
    "status": "partial",
@@ -17100,7 +17325,8 @@
    "status": "supported",
    "records": [
     "spare-the-dying"
-   ]
+   ],
+   "owners": []
   },
   "healing.true-polymorph-temporary-hit-points": {
    "status": "unavailable",
@@ -17119,19 +17345,22 @@
    "status": "supported",
    "records": [
     "vampiric-touch"
-   ]
+   ],
+   "owners": []
   },
   "hit-points.aid-maximum-and-current": {
    "status": "supported",
    "records": [
     "aid"
-   ]
+   ],
+   "owners": []
   },
   "hit-points.maximum-cannot-be-reduced": {
    "status": "supported",
    "records": [
     "aura-of-life"
-   ]
+   ],
+   "owners": []
   },
   "hit-points.temporary-first-form": {
    "status": "unavailable",
@@ -17259,7 +17488,8 @@
    "status": "supported",
    "records": [
     "mirror-image"
-   ]
+   ],
+   "owners": []
   },
   "illusion.mislead-double": {
    "status": "unavailable",
@@ -17366,7 +17596,8 @@
    "status": "supported",
    "records": [
     "heroism"
-   ]
+   ],
+   "owners": []
   },
   "immunity.mind-blank-psychic-and-charmed": {
    "status": "unavailable",
@@ -17517,13 +17748,15 @@
    "status": "supported",
    "records": [
     "feather-fall"
-   ]
+   ],
+   "owners": []
   },
   "language.comprehend-literal-meaning": {
    "status": "supported",
    "records": [
     "comprehend-languages"
-   ]
+   ],
+   "owners": []
   },
   "language.one-known-by-caster": {
    "status": "unavailable",
@@ -17538,7 +17771,8 @@
    "status": "supported",
    "records": [
     "comprehend-languages"
-   ]
+   ],
+   "owners": []
   },
   "light.conjure-celestial-bright-light": {
    "status": "unavailable",
@@ -17553,7 +17787,8 @@
    "status": "supported",
    "records": [
     "continual-flame"
-   ]
+   ],
+   "owners": []
   },
   "light.dancing-lights": {
    "status": "unavailable",
@@ -17578,13 +17813,15 @@
    "status": "supported",
    "records": [
     "fire-shield"
-   ]
+   ],
+   "owners": []
   },
   "light.flame-blade": {
    "status": "supported",
    "records": [
     "flame-blade"
-   ]
+   ],
+   "owners": []
   },
   "light.flaming-sphere": {
    "status": "unavailable",
@@ -17610,7 +17847,8 @@
    "status": "supported",
    "records": [
     "moonbeam"
-   ]
+   ],
+   "owners": []
   },
   "light.prismatic-wall": {
    "status": "unavailable",
@@ -17635,25 +17873,29 @@
    "status": "supported",
    "records": [
     "produce-flame"
-   ]
+   ],
+   "owners": []
   },
   "light.shining-smite": {
    "status": "supported",
    "records": [
     "shining-smite"
-   ]
+   ],
+   "owners": []
   },
   "light.starry-wisp-revealed": {
    "status": "supported",
    "records": [
     "starry-wisp"
-   ]
+   ],
+   "owners": []
   },
   "light.sunbeam-sunlight": {
    "status": "supported",
    "records": [
     "sunbeam"
-   ]
+   ],
+   "owners": []
   },
   "limit.cube-5-feet": {
    "status": "unavailable",
@@ -17699,13 +17941,15 @@
    "status": "supported",
    "records": [
     "comprehend-languages"
-   ]
+   ],
+   "owners": []
   },
   "limit.one-familiar-only": {
    "status": "supported",
    "records": [
     "find-familiar"
-   ]
+   ],
+   "owners": []
   },
   "limit.one-steed-replaced-by-new-one": {
    "status": "unavailable",
@@ -17732,16 +17976,18 @@
    "status": "supported",
    "records": [
     "prestidigitation"
-   ]
+   ],
+   "owners": []
   },
   "limit.thaumaturgy-active-effects": {
    "status": "supported",
    "records": [
     "thaumaturgy"
-   ]
+   ],
+   "owners": []
   },
   "link.dominate-telepathic-command": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "dominate-beast",
     "dominate-monster"
@@ -17749,7 +17995,6 @@
    "owners": [
     1047,
     1048,
-    1296,
     1297,
     1298
    ]
@@ -17985,13 +18230,15 @@
    "status": "supported",
    "records": [
     "freedom-of-movement"
-   ]
+   ],
+   "owners": []
   },
   "movement.freedom-of-movement-swim-speed": {
    "status": "supported",
    "records": [
     "freedom-of-movement"
-   ]
+   ],
+   "owners": []
   },
   "movement.gust-closer-double-cost": {
    "status": "unavailable",
@@ -18052,7 +18299,8 @@
    "status": "supported",
    "records": [
     "moonbeam"
-   ]
+   ],
+   "owners": []
   },
   "movement.one-inch-opening": {
    "status": "unavailable",
@@ -18145,7 +18393,8 @@
    "status": "supported",
    "records": [
     "thunderwave"
-   ]
+   ],
+   "owners": []
   },
   "movement.tree-stride": {
    "status": "unavailable",
@@ -18178,7 +18427,8 @@
    "status": "supported",
    "records": [
     "water-walk"
-   ]
+   ],
+   "owners": []
   },
   "movement.wind-walk-descent": {
    "status": "unavailable",
@@ -18256,19 +18506,22 @@
    "status": "supported",
    "records": [
     "freezing-sphere"
-   ]
+   ],
+   "owners": []
   },
   "object.ignite-unattended-flammable": {
    "status": "supported",
    "records": [
     "burning-hands"
-   ]
+   ],
+   "owners": []
   },
   "object.meteor-swarm-damage-and-ignite": {
    "status": "supported",
    "records": [
     "meteor-swarm"
-   ]
+   ],
+   "owners": []
   },
   "object.no-nonmagical-unlock": {
    "status": "unavailable",
@@ -18314,7 +18567,8 @@
    "status": "supported",
    "records": [
     "faerie-fire"
-   ]
+   ],
+   "owners": []
   },
   "passage.passwall": {
    "status": "unavailable",
@@ -18330,7 +18584,8 @@
    "status": "supported",
    "records": [
     "raise-dead"
-   ]
+   ],
+   "owners": []
   },
   "penalty.resurrection-d20-tests": {
    "status": "unavailable",
@@ -18499,13 +18754,15 @@
    "status": "supported",
    "records": [
     "death-ward"
-   ]
+   ],
+   "owners": []
   },
   "protection.death-ward-negate-instant-death": {
    "status": "supported",
    "records": [
     "death-ward"
-   ]
+   ],
+   "owners": []
   },
   "protection.forbiddance-planar-travel-proofing": {
    "status": "unavailable",
@@ -18529,13 +18786,15 @@
    "status": "supported",
    "records": [
     "freedom-of-movement"
-   ]
+   ],
+   "owners": []
   },
   "protection.gentle-repose-decay-and-undeath": {
    "status": "supported",
    "records": [
     "gentle-repose"
-   ]
+   ],
+   "owners": []
   },
   "protection.magic-circle-possession-and-conditions": {
    "status": "unavailable",
@@ -18560,13 +18819,15 @@
    "status": "supported",
    "records": [
     "nondetection"
-   ]
+   ],
+   "owners": []
   },
   "protection.protection-from-evil-and-good": {
    "status": "supported",
    "records": [
     "protection-from-evil-and-good"
-   ]
+   ],
+   "owners": []
   },
   "protection.sanctuary": {
    "status": "unavailable",
@@ -18634,7 +18895,8 @@
    "status": "supported",
    "records": [
     "hellish-rebuke"
-   ]
+   ],
+   "owners": []
   },
   "reaction.hit-or-magic-missile": {
    "status": "partial",
@@ -18649,7 +18911,8 @@
    "status": "supported",
    "records": [
     "power-word-heal"
-   ]
+   ],
+   "owners": []
   },
   "read.thoughts": {
    "status": "partial",
@@ -18665,7 +18928,8 @@
    "status": "supported",
    "records": [
     "harm"
-   ]
+   ],
+   "owners": []
   },
   "remains.inert-cannot-be-revived": {
    "status": "unavailable",
@@ -18681,19 +18945,22 @@
    "status": "supported",
    "records": [
     "greater-restoration"
-   ]
+   ],
+   "owners": []
   },
   "remove.heal-conditions": {
    "status": "supported",
    "records": [
     "heal"
-   ]
+   ],
+   "owners": []
   },
   "remove.lesser-restoration": {
    "status": "supported",
    "records": [
     "lesser-restoration"
-   ]
+   ],
+   "owners": []
   },
   "remove.mass-heal-conditions": {
    "status": "unavailable",
@@ -18708,7 +18975,8 @@
    "status": "supported",
    "records": [
     "mending"
-   ]
+   ],
+   "owners": []
   },
   "repair.simulacrum": {
    "status": "unavailable",
@@ -18737,7 +19005,8 @@
    "status": "supported",
    "records": [
     "fire-shield"
-   ]
+   ],
+   "owners": []
   },
   "resistance.heroes-feast-poison": {
    "status": "unavailable",
@@ -18752,7 +19021,8 @@
    "status": "supported",
    "records": [
     "aura-of-life"
-   ]
+   ],
+   "owners": []
   },
   "response.gm-described-lore": {
    "status": "unavailable",
@@ -18893,7 +19163,8 @@
    "status": "supported",
    "records": [
     "confusion"
-   ]
+   ],
+   "owners": []
   },
   "restriction.shocking-grasp-opportunity-attacks": {
    "status": "partial",
@@ -18927,13 +19198,15 @@
    "status": "supported",
    "records": [
     "hex"
-   ]
+   ],
+   "owners": []
   },
   "retarget.hunters-mark-bonus-action": {
    "status": "supported",
    "records": [
     "hunters-mark"
-   ]
+   ],
+   "owners": []
   },
   "return.magic-jar": {
    "status": "unavailable",
@@ -18974,7 +19247,8 @@
    "status": "supported",
    "records": [
     "raise-dead"
-   ]
+   ],
+   "owners": []
   },
   "revive.reincarnate": {
    "status": "unavailable",
@@ -18998,7 +19272,8 @@
    "status": "supported",
    "records": [
     "revivify"
-   ]
+   ],
+   "owners": []
   },
   "revive.true-resurrection": {
    "status": "unavailable",
@@ -19013,7 +19288,8 @@
    "status": "supported",
    "records": [
     "faerie-fire"
-   ]
+   ],
+   "owners": []
   },
   "roll.attack-and-save-d4": {
    "status": "partial",
@@ -19028,13 +19304,15 @@
    "status": "supported",
    "records": [
     "bane"
-   ]
+   ],
+   "owners": []
   },
   "roll.bane": {
    "status": "supported",
    "records": [
     "bane"
-   ]
+   ],
+   "owners": []
   },
   "roll.bless": {
    "status": "partial",
@@ -19065,12 +19343,11 @@
    ]
   },
   "roll.prismatic-spray-two-rays": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "prismatic-spray"
    ],
    "owners": [
-    1387,
     1388,
     1389,
     1390
@@ -19103,7 +19380,7 @@
    ]
   },
   "save.advantage-when-fighting": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "dominate-beast",
     "dominate-monster"
@@ -19111,7 +19388,6 @@
    "owners": [
     1047,
     1048,
-    1296,
     1297,
     1298
    ]
@@ -19171,7 +19447,8 @@
    "status": "supported",
    "records": [
     "zone-of-truth"
-   ]
+   ],
+   "owners": []
   },
   "save.constitution": {
    "status": "partial",
@@ -19271,7 +19548,8 @@
    "status": "supported",
    "records": [
     "ray-of-enfeeblement"
-   ]
+   ],
+   "owners": []
   },
   "save.constitution-repeat-end-turn": {
    "status": "partial",
@@ -19286,7 +19564,8 @@
    "status": "supported",
    "records": [
     "flesh-to-stone"
-   ]
+   ],
+   "owners": []
   },
   "save.constitution-storm-of-vengeance": {
    "status": "unavailable",
@@ -19301,7 +19580,8 @@
    "status": "supported",
    "records": [
     "shatter"
-   ]
+   ],
+   "owners": []
   },
   "save.contagion-resist-ending-poisoned": {
    "status": "unavailable",
@@ -19374,7 +19654,6 @@
     1283,
     1284,
     1285,
-    1302,
     1303,
     1329,
     1330,
@@ -19437,12 +19716,11 @@
    ]
   },
   "save.dexterity-prismatic-spray": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "prismatic-spray"
    ],
    "owners": [
-    1387,
     1388,
     1389,
     1390
@@ -19482,7 +19760,8 @@
    "status": "supported",
    "records": [
     "sleet-storm"
-   ]
+   ],
+   "owners": []
   },
   "save.dexterity-storm-of-vengeance-lightning": {
    "status": "unavailable",
@@ -19494,12 +19773,11 @@
    ]
   },
   "save.dominate-person-repeat-on-damage": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "dominate-person"
    ],
    "owners": [
-    1299,
     1300,
     1301
    ]
@@ -19540,7 +19818,8 @@
    "status": "supported",
    "records": [
     "entangle"
-   ]
+   ],
+   "owners": []
   },
   "save.enthrall-wisdom-perception-penalty": {
    "status": "unavailable",
@@ -19567,13 +19846,15 @@
    "status": "supported",
    "records": [
     "fear"
-   ]
+   ],
+   "owners": []
   },
   "save.fear-wisdom": {
    "status": "supported",
    "records": [
     "fear"
-   ]
+   ],
+   "owners": []
   },
   "save.forcecage-teleport-or-planar-exit": {
    "status": "unavailable",
@@ -19591,7 +19872,8 @@
    "status": "supported",
    "records": [
     "grease"
-   ]
+   ],
+   "owners": []
   },
   "save.heat-metal-drop-object": {
    "status": "unavailable",
@@ -19606,7 +19888,8 @@
    "status": "supported",
    "records": [
     "hideous-laughter"
-   ]
+   ],
+   "owners": []
   },
   "save.hold-monster-repeat": {
    "status": "partial",
@@ -19702,7 +19985,8 @@
    "status": "supported",
    "records": [
     "phantasmal-killer"
-   ]
+   ],
+   "owners": []
   },
   "save.plant-automatic-failure": {
    "status": "partial",
@@ -19717,7 +20001,8 @@
    "status": "supported",
    "records": [
     "ray-of-enfeeblement"
-   ]
+   ],
+   "owners": []
   },
   "save.repeat-30-days": {
    "status": "unavailable",
@@ -19742,10 +20027,11 @@
    "status": "supported",
    "records": [
     "confusion"
-   ]
+   ],
+   "owners": []
   },
   "save.repeat-on-damage": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "dominate-beast",
     "dominate-monster"
@@ -19753,7 +20039,6 @@
    "owners": [
     1047,
     1048,
-    1296,
     1297,
     1298
    ]
@@ -19773,7 +20058,8 @@
    "status": "supported",
    "records": [
     "slow"
-   ]
+   ],
+   "owners": []
   },
   "save.strength": {
    "status": "unavailable",
@@ -19858,7 +20144,8 @@
    "status": "supported",
    "records": [
     "weird"
-   ]
+   ],
+   "owners": []
   },
   "save.wisdom": {
    "status": "partial",
@@ -19870,7 +20157,6 @@
    "owners": [
     1047,
     1048,
-    1296,
     1297,
     1298
    ]
@@ -19885,7 +20171,6 @@
    ],
    "owners": [
     "F01",
-    1299,
     1300,
     1301,
     1919,
@@ -20046,7 +20331,8 @@
    "status": "supported",
    "records": [
     "magic-weapon"
-   ]
+   ],
+   "owners": []
   },
   "scaling.bonus-per-slot": {
    "status": "supported",
@@ -20054,25 +20340,29 @@
     "aid",
     "false-life",
     "heal"
-   ]
+   ],
+   "owners": []
   },
   "scaling.cantrip-beams": {
    "status": "supported",
    "records": [
     "eldritch-blast"
-   ]
+   ],
+   "owners": []
   },
   "scaling.cantrip-die-upgrade": {
    "status": "supported",
    "records": [
     "shillelagh"
-   ]
+   ],
+   "owners": []
   },
   "scaling.cantrip-range-upgrade": {
    "status": "supported",
    "records": [
     "spare-the-dying"
-   ]
+   ],
+   "owners": []
   },
   "scaling.cantrip-upgrade": {
    "status": "partial",
@@ -20112,7 +20402,8 @@
    "status": "supported",
    "records": [
     "animate-dead"
-   ]
+   ],
+   "owners": []
   },
   "scaling.cube-size-per-slot": {
    "status": "unavailable",
@@ -20129,7 +20420,8 @@
    "status": "supported",
    "records": [
     "bestow-curse"
-   ]
+   ],
+   "owners": []
   },
   "scaling.duration-by-slot": {
    "status": "partial",
@@ -20141,7 +20433,6 @@
     "planar-binding"
    ],
    "owners": [
-    1299,
     1300,
     1301,
     1372,
@@ -20152,7 +20443,7 @@
    ]
   },
   "scaling.duration-by-slot-table": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "dominate-beast",
     "dominate-monster"
@@ -20160,7 +20451,6 @@
    "owners": [
     1047,
     1048,
-    1296,
     1297,
     1298
    ]
@@ -20289,7 +20579,6 @@
     1285,
     1295,
     "F10",
-    1302,
     1303,
     1329,
     1330,
@@ -20373,14 +20662,16 @@
    "status": "supported",
    "records": [
     "scorching-ray"
-   ]
+   ],
+   "owners": []
   },
   "scaling.radius-per-slot": {
    "status": "supported",
    "records": [
     "confusion",
     "fog-cloud"
-   ]
+   ],
+   "owners": []
   },
   "scaling.stat-block-by-slot": {
    "status": "unavailable",
@@ -20473,37 +20764,43 @@
    "status": "supported",
    "records": [
     "darkvision"
-   ]
+   ],
+   "owners": []
   },
   "sense.detect-evil-and-good": {
    "status": "supported",
    "records": [
     "detect-evil-and-good"
-   ]
+   ],
+   "owners": []
   },
   "sense.detect-magic": {
    "status": "supported",
    "records": [
     "detect-magic"
-   ]
+   ],
+   "owners": []
   },
   "sense.detect-magic-aura-school": {
    "status": "supported",
    "records": [
     "detect-magic"
-   ]
+   ],
+   "owners": []
   },
   "sense.detect-poison-and-disease": {
    "status": "supported",
    "records": [
     "detect-poison-and-disease"
-   ]
+   ],
+   "owners": []
   },
   "sense.familiar-eyes-and-ears-bonus-action": {
    "status": "supported",
    "records": [
     "find-familiar"
-   ]
+   ],
+   "owners": []
   },
   "sense.find-the-path-invalid-destinations": {
    "status": "unavailable",
@@ -20527,19 +20824,22 @@
    "status": "supported",
    "records": [
     "find-traps"
-   ]
+   ],
+   "owners": []
   },
   "sense.find-traps-presence": {
    "status": "supported",
    "records": [
     "find-traps"
-   ]
+   ],
+   "owners": []
   },
   "sense.hallow-active": {
    "status": "supported",
    "records": [
     "detect-evil-and-good"
-   ]
+   ],
+   "owners": []
   },
   "sense.mislead-through-double": {
    "status": "unavailable",
@@ -20576,13 +20876,15 @@
    "status": "supported",
    "records": [
     "true-seeing"
-   ]
+   ],
+   "owners": []
   },
   "senses.blindsight-truesight-immunity": {
    "status": "supported",
    "records": [
     "blur"
-   ]
+   ],
+   "owners": []
   },
   "senses.every-direction-and-darkvision-30": {
    "status": "unavailable",
@@ -20598,7 +20900,8 @@
    "status": "supported",
    "records": [
     "see-invisibility"
-   ]
+   ],
+   "owners": []
   },
   "sensor.arcane-eye": {
    "status": "unavailable",
@@ -20685,7 +20988,8 @@
    "status": "supported",
    "records": [
     "zone-of-truth"
-   ]
+   ],
+   "owners": []
   },
   "soul.free-and-willing": {
    "status": "unavailable",
@@ -20723,7 +21027,8 @@
    "status": "supported",
    "records": [
     "thunderwave"
-   ]
+   ],
+   "owners": []
   },
   "space.demiplane-room": {
    "status": "unavailable",
@@ -20767,7 +21072,8 @@
    "status": "supported",
    "records": [
     "flesh-to-stone"
-   ]
+   ],
+   "owners": []
   },
   "speed.fly-60-hover": {
    "status": "partial",
@@ -20782,13 +21088,15 @@
    "status": "supported",
    "records": [
     "haste"
-   ]
+   ],
+   "owners": []
   },
   "speed.longstrider": {
    "status": "supported",
    "records": [
     "longstrider"
-   ]
+   ],
+   "owners": []
   },
   "spell.guards-and-wards-other-effect": {
    "status": "unavailable",
@@ -20862,13 +21170,15 @@
    "status": "supported",
    "records": [
     "find-familiar"
-   ]
+   ],
+   "owners": []
   },
   "state.frozen-statue-until-thaws": {
    "status": "supported",
    "records": [
     "cone-of-cold"
-   ]
+   ],
+   "owners": []
   },
   "state.inert-while-vessel-undisturbed": {
    "status": "unavailable",
@@ -20918,7 +21228,8 @@
    "status": "supported",
    "records": [
     "animate-dead"
-   ]
+   ],
+   "owners": []
   },
   "summon.animate-objects": {
    "status": "unavailable",
@@ -20978,7 +21289,8 @@
    "status": "supported",
    "records": [
     "find-familiar"
-   ]
+   ],
+   "owners": []
   },
   "summon.find-steed": {
    "status": "unavailable",
@@ -21142,7 +21454,8 @@
    "status": "supported",
    "records": [
     "confusion"
-   ]
+   ],
+   "owners": []
   },
   "table.creation-materials": {
    "status": "unavailable",
@@ -21297,7 +21610,8 @@
    "status": "supported",
    "records": [
     "commune"
-   ]
+   ],
+   "owners": []
   },
   "target.eyebite-magic-action-retarget": {
    "status": "unavailable",
@@ -21376,19 +21690,22 @@
    "status": "supported",
    "records": [
     "aid"
-   ]
+   ],
+   "owners": []
   },
   "target.visible-beast": {
    "status": "supported",
    "records": [
     "animal-friendship"
-   ]
+   ],
+   "owners": []
   },
   "target.visible-creature": {
    "status": "supported",
    "records": [
     "command"
-   ]
+   ],
+   "owners": []
   },
   "target.visible-creatures-of-choice": {
    "status": "unavailable",
@@ -21433,7 +21750,8 @@
    "status": "supported",
    "records": [
     "barkskin"
-   ]
+   ],
+   "owners": []
   },
   "targets.willing-creatures-per-slot": {
    "status": "unavailable",
@@ -21470,7 +21788,8 @@
    "status": "supported",
    "records": [
     "misty-step"
-   ]
+   ],
+   "owners": []
   },
   "teleport.plane-shift": {
    "status": "unavailable",
@@ -21525,13 +21844,15 @@
    "status": "supported",
    "records": [
     "false-life"
-   ]
+   ],
+   "owners": []
   },
   "temporary-hit-points.heroism": {
    "status": "supported",
    "records": [
     "heroism"
-   ]
+   ],
+   "owners": []
   },
   "temporary-hp.first-shapechange-form": {
    "status": "unavailable",
@@ -21584,7 +21905,8 @@
    "status": "supported",
    "records": [
     "grease"
-   ]
+   ],
+   "owners": []
   },
   "terrain.ice-storm-difficult": {
    "status": "partial",
@@ -21600,7 +21922,8 @@
    "status": "supported",
    "records": [
     "insect-plague"
-   ]
+   ],
+   "owners": []
   },
   "terrain.move-earth-reshape": {
    "status": "unavailable",
@@ -21637,13 +21960,15 @@
    "status": "supported",
    "records": [
     "sleet-storm"
-   ]
+   ],
+   "owners": []
   },
   "terrain.speak-with-plants-change": {
    "status": "supported",
    "records": [
     "speak-with-plants"
-   ]
+   ],
+   "owners": []
   },
   "terrain.spike-growth": {
    "status": "partial",
@@ -21697,13 +22022,15 @@
    "status": "supported",
    "records": [
     "create-food-and-water"
-   ]
+   ],
+   "owners": []
   },
   "time.gentle-repose-extends-raising-limit": {
    "status": "supported",
    "records": [
     "gentle-repose"
-   ]
+   ],
+   "owners": []
   },
   "time.growth-120-days": {
    "status": "unavailable",
@@ -21729,13 +22056,15 @@
    "status": "supported",
    "records": [
     "mind-spike"
-   ]
+   ],
+   "owners": []
   },
   "tracks.pass-without-trace-none": {
    "status": "supported",
    "records": [
     "pass-without-trace"
-   ]
+   ],
+   "owners": []
   },
   "transformation.awaken": {
    "status": "unavailable",
@@ -21796,7 +22125,8 @@
    "status": "supported",
    "records": [
     "moonbeam"
-   ]
+   ],
+   "owners": []
   },
   "transformation.polymorph": {
    "status": "unavailable",
@@ -21993,7 +22323,8 @@
    "status": "supported",
    "records": [
     "divine-smite"
-   ]
+   ],
+   "owners": []
   },
   "trigger.programmed-illusion": {
    "status": "unavailable",
@@ -22059,19 +22390,22 @@
    "status": "supported",
    "records": [
     "prestidigitation"
-   ]
+   ],
+   "owners": []
   },
   "utility.purify-food-and-drink": {
    "status": "supported",
    "records": [
     "purify-food-and-drink"
-   ]
+   ],
+   "owners": []
   },
   "utility.speak-with-animals": {
    "status": "supported",
    "records": [
     "speak-with-animals"
-   ]
+   ],
+   "owners": []
   },
   "utility.speak-with-dead": {
    "status": "unavailable",
@@ -22087,31 +22421,36 @@
    "status": "supported",
    "records": [
     "speak-with-plants"
-   ]
+   ],
+   "owners": []
   },
   "utility.telepathic-bond": {
    "status": "supported",
    "records": [
     "telepathic-bond"
-   ]
+   ],
+   "owners": []
   },
   "utility.thaumaturgy": {
    "status": "supported",
    "records": [
     "thaumaturgy"
-   ]
+   ],
+   "owners": []
   },
   "utility.tongues": {
    "status": "supported",
    "records": [
     "tongues"
-   ]
+   ],
+   "owners": []
   },
   "utility.water-breathing": {
    "status": "supported",
    "records": [
     "water-breathing"
-   ]
+   ],
+   "owners": []
   },
   "utility.wish-alternative-effect": {
    "status": "unavailable",
@@ -22161,25 +22500,29 @@
    "status": "supported",
    "records": [
     "alarm"
-   ]
+   ],
+   "owners": []
   },
   "ward.alarm-audible": {
    "status": "supported",
    "records": [
     "alarm"
-   ]
+   ],
+   "owners": []
   },
   "ward.alarm-mental": {
    "status": "supported",
    "records": [
     "alarm"
-   ]
+   ],
+   "owners": []
   },
   "ward.exempt-creatures": {
    "status": "supported",
    "records": [
     "alarm"
-   ]
+   ],
+   "owners": []
   },
   "ward.guards-and-wards-area": {
    "status": "unavailable",
@@ -22293,25 +22636,29 @@
    "status": "supported",
    "records": [
     "flame-blade"
-   ]
+   ],
+   "owners": []
   },
   "weapon.shillelagh-damage-die": {
    "status": "supported",
    "records": [
     "shillelagh"
-   ]
+   ],
+   "owners": []
   },
   "weapon.shillelagh-damage-type-choice": {
    "status": "supported",
    "records": [
     "shillelagh"
-   ]
+   ],
+   "owners": []
   },
   "weapon.shillelagh-spellcasting-ability": {
    "status": "supported",
    "records": [
     "shillelagh"
-   ]
+   ],
+   "owners": []
   },
   "weather.control-weather-stage-change": {
    "status": "unavailable",
