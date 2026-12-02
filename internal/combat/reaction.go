@@ -102,6 +102,7 @@ func (e *Encounter) SpendDeflect() error {
 		return fmt.Errorf("No eligible reaction is pending.")
 	}
 	e.Reaction.Available = false
+	e.EndMergedShadows()
 	return nil
 }
 
@@ -111,6 +112,7 @@ func (e *Encounter) SpendCuttingWords() error {
 		return fmt.Errorf("No eligible reaction is pending.")
 	}
 	e.Reaction.Available = false
+	e.EndMergedShadows()
 	return nil
 }
 
@@ -158,6 +160,7 @@ func (e *Encounter) SpendRebuke() error {
 		return fmt.Errorf("No eligible reaction is pending.")
 	}
 	e.Reaction.Available = false
+	e.EndMergedShadows()
 	return nil
 }
 
@@ -178,5 +181,6 @@ func (e *Encounter) SpendReaction() error {
 		return err
 	}
 	e.Reaction.Available = false
+	e.EndMergedShadows()
 	return nil
 }

@@ -1,9 +1,12 @@
 package game
 
 import (
+	"context"
 	"encoding/json"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 	"github.com/google/uuid"
 )
 
@@ -37,4 +40,26 @@ func ReadSceneLight(stats []byte, location *uuid.UUID) (map[uuid.UUID]string, bo
 		}
 	}
 	return ruling.Light, true
+}
+
+// PlayerLight is the light at the character's own space: the trusted scene
+// ruling for its current location, raised by a Light it carries. It is
+// not ruled, and unknown, when the ruling doesn't name the character's space.
+func PlayerLight(ctx context.Context, database statedb.DBTX, campaignID, actorID uuid.UUID, stats []byte, location *uuid.UUID, now int) (string, bool, error) {
+	levels, ok := ReadSceneLight(stats, location)
+	level, named := levels[actorID]
+	if !ok || !named {
+		return "", false, nil
+	}
+	emitter, err := ReadLightEmitter(ctx, database, campaignID, domain.PlayerCharacter{ID: actorID, Stats: stats}, now, false)
+	if err != nil {
+		return "", false, err
+	}
+	if emitter != nil {
+		distance := 0
+		if lit, raised := (combat.Space{DistanceFeet: &distance, Light: level}).Illuminated(emitter.BrightFeet, emitter.DimFeet); raised {
+			level = lit.Light
+		}
+	}
+	return level, true, nil
 }

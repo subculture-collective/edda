@@ -686,6 +686,14 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if innate.PointsSpent > 0 {
 			narrative = fmt.Sprintf("Sorcery Incarnate: you spend %d Sorcery Points and a Bonus Action to activate Innate Sorcery. It lasts 1 minute, until campaign second %d. No concentration is needed.", innate.PointsSpent, innate.EndsAt)
 		}
+	} else if request.Intent.Kind == combat.EncounterNightSpirit {
+		// The activation's Bonus Action was spent before the condition is
+		// given, so it can't end itself.
+		if !encounter.MergeWithShadows() {
+			return nil, ErrActionRefresh
+		}
+		receipt, tool, label = srd521.NightSpiritReceipt(), "srd_encounter", "Merge with Shadows"
+		narrative = "Merge with Shadows with a Bonus Action: you have the Invisible condition until you take another action, Bonus Action or Reaction."
 	} else if request.Intent.Kind == combat.EncounterDragonWings {
 		wings, err := resolveDragonWings(ctx, tx, campaignID, pc, sheet, encounter, request.Intent.EntryID, prepared.Clock)
 		if err != nil {

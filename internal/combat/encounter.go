@@ -68,6 +68,9 @@ const (
 	// with Sorcery Points take no action; they are an entry of this intent, and
 	// spend EncounterWingsFree, which is never an intent's kind.
 	EncounterDragonWings = "combat-dragon-wings"
+	// EncounterNightSpirit is the Boon of the Night Spirit's Merge with
+	// Shadows: a Bonus Action.
+	EncounterNightSpirit = "combat-night-spirit"
 	EncounterWingsFree   = "dragon-wings-free"
 	// EncounterWildShape is the isolated Druid's Wild Shape: taking, replacing
 	// or leaving a form is a Bonus Action. An "attack:" entry is one of the
@@ -500,7 +503,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterDisengage {
 			e.Budget.Disengaged = true
 		}
-	case srd521.ConsumableUse, srd521.ItemUseBonus, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterDragonWings, EncounterWildShape, EncounterCommandUndead, EncounterChannelBonus, EncounterHolyNimbus:
+	case srd521.ConsumableUse, srd521.ItemUseBonus, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterDragonWings, EncounterWildShape, EncounterCommandUndead, EncounterChannelBonus, EncounterHolyNimbus, EncounterNightSpirit:
 		if !e.Budget.BonusAction {
 			return fmt.Errorf("bonus action already spent")
 		}
@@ -593,6 +596,11 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 	}
 	if kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != EncounterNimbusFree && kind != srd521.WildResurgenceUse && kind != EncounterDamageChoice {
 		e.Budget.Acted = true
+	}
+	// Merge with Shadows ends immediately after any later action or Bonus
+	// Action; moving, ending the turn and the activation itself don't.
+	if e.Active().Player && kind != EncounterNightSpirit && !move && kind != EncounterEndTurn && kind != EncounterDamageChoice && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != EncounterNimbusFree && kind != srd521.WildResurgenceUse {
+		e.EndMergedShadows()
 	}
 	e.EndGrapples()
 	return nil

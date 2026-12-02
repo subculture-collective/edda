@@ -3,6 +3,8 @@ package combat
 import (
 	"encoding/json"
 	"testing"
+
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 )
 
 // The Boon of Combat Prowess use returns only when the player's own turn
@@ -31,5 +33,29 @@ func TestPeerlessSpentReturnsAtThePlayersOwnTurnStart(t *testing.T) {
 	e.Advance()
 	if !e.Active().Player || e.PeerlessSpent || e.Round != 2 {
 		t.Fatalf("own turn: active player %v spent %v round %d", e.Active().Player, e.PeerlessSpent, e.Round)
+	}
+}
+
+// Merge with Shadows ends after a later action, Bonus Action or Reaction, not
+// after the activation, a move or the end of the turn.
+func TestMergeWithShadowsEndsAfterTheNextActionBonusActionOrReaction(t *testing.T) {
+	for _, kind := range []string{srd521.MartialAttack, EncounterDodge, EncounterBonusDash, EncounterRage} {
+		e, p, _ := meleeEncounter(t, 5)
+		if e.Active().ID != p || !e.MergeWithShadows() || e.MergeWithShadows() {
+			t.Fatalf("%s: merge", kind)
+		}
+		if err := e.Spend(p, EncounterNightSpirit); err != nil || !e.MergedWithShadows() {
+			t.Fatalf("the activation ended it: %v", err)
+		}
+		if err := e.Spend(p, EncounterMove); err != nil || !e.MergedWithShadows() {
+			t.Fatalf("moving ended it: %v", err)
+		}
+		if err := e.Spend(p, kind); err != nil {
+			t.Logf("%s: %v", kind, err)
+			continue
+		}
+		if e.MergedWithShadows() {
+			t.Fatalf("%s left it in place", kind)
+		}
 	}
 }

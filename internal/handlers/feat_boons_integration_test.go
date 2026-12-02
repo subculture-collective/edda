@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 )
 
@@ -159,4 +160,84 @@ func TestIntegrationBoonOfCombatProwess(t *testing.T) {
 	g := newBoonEncounter(t, srd521.FeatBoonOfTruesight, "strength", nil)
 	g.act(combat.EncounterStart, "", g.target, 18, 1)
 	g.refused(attackIntent(g.equip("longsword", "Longsword"), "peerless"), "Boon of Combat Prowess")
+}
+
+// light rules the light at the player's own space ("" removes the ruling).
+func (f *featureTable) light(level string) {
+	f.t.Helper()
+	if level == "" {
+		f.exec(`UPDATE player_characters SET stats=stats-'srd521_scene_light' WHERE id=$1`, f.actor)
+		return
+	}
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_scene_light}',jsonb_build_object('profile','scene-light-v1','location_id',current_location_id,'light',jsonb_build_object($1::text,$2::text))) WHERE id=$3`, f.actor.String(), level, f.actor)
+}
+
+func (f *featureTable) merged() bool { return f.encounter().MergedWithShadows() }
+
+// #400: Merge with Shadows is a Bonus Action in Dim Light or Darkness that
+// gives Invisible until the next action, Bonus Action or Reaction; Shadowy
+// Form halves every damage type but Psychic and Radiant in those lights.
+func TestIntegrationBoonOfTheNightSpirit(t *testing.T) {
+	f := newBoonEncounter(t, srd521.FeatBoonOfTheNightSpirit, "dexterity", nil)
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	nightSpirit := game.ActionIntent{Kind: combat.EncounterNightSpirit}
+
+	// Bright Light and an unruled space refuse, with the same words: the
+	// answer discloses nothing about the light that is there.
+	for _, light := range []string{"bright", ""} {
+		f.light(light)
+		f.refused(nightSpirit, "needs Dim Light or Darkness at your space, and Edda has no such ruling")
+	}
+	f.light("dim")
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(nightSpirit)
+	if !p.Available || len(p.Costs) != 1 || p.Costs[0].ResourceID != "bonus-action" || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	request := f.request(p, uuid.Nil)
+	f.rollsBack(request, nil, actionStages[1:]...)
+	if f.merged() {
+		t.Fatal("a rolled-back confirmation merged")
+	}
+	request, result := f.races(request)
+	// The activation's own Bonus Action doesn't end it.
+	if !f.merged() || f.encounter().Budget.BonusAction || !strings.Contains(result.Narrative, "Invisible condition") {
+		t.Fatalf("activation: merged=%v %s", f.merged(), result.Narrative)
+	}
+	f.replays(request, result)
+	f.refused(nightSpirit, "already merged")
+
+	// Moving doesn't end it; a later action does, at once.
+	f.act(combat.EncounterRetreat, "", uuid.Nil)
+	if !f.merged() {
+		t.Fatal("moving ended Merge with Shadows")
+	}
+	f.act(combat.EncounterDash, "", uuid.Nil)
+	if f.merged() {
+		t.Fatal("an action left Merge with Shadows in place")
+	}
+
+	// Shadowy Form: in Dim Light or Darkness the Wolf's bite (1d6 + 2
+	// Piercing; a 3) is halved, 5 to 2; in Bright Light and with unknown
+	// light it is not.
+	bite := func(light string) *srd521.ResistanceReceipt {
+		g := newBoonEncounter(t, srd521.FeatBoonOfTheNightSpirit, "dexterity", nil)
+		g.act(combat.EncounterStart, "", g.target, 18, 1)
+		g.light(light)
+		receipts := npcReceipts(t, g.act(combat.EncounterEndTurn, "", uuid.Nil, 15, 3))
+		if len(receipts) == 0 || receipts[0].Outcome == "miss" {
+			t.Fatalf("%s: the bite missed: %+v", light, receipts)
+		}
+		return receipts[0].Resistance
+	}
+	for _, light := range []string{"dim", "dark"} {
+		if r := bite(light); r == nil || r.Before != 5 || r.After != 2 || r.Applied[0].Source != "Shadowy Form" {
+			t.Fatalf("%s: %+v", light, r)
+		}
+	}
+	for _, light := range []string{"bright", ""} {
+		if r := bite(light); r != nil {
+			t.Fatalf("%q light halved the bite: %+v", light, r)
+		}
+	}
 }
