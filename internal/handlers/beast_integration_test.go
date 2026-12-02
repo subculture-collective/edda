@@ -412,9 +412,10 @@ func TestIntegrationProneOpportunityAttack(t *testing.T) {
 func TestIntegrationWolfApproachesOutOfReach(t *testing.T) {
 	f := newBeastFixture(t, "wolf-v1", "bite", `,"pack_ally":{"present":false}`)
 	f.confirm(f.request(f.prepare(combat.EncounterStart, f.weapon.String()), f.target), 18, 0)
-	for range 2 {
-		f.confirm(f.request(f.prepare(combat.EncounterRetreat, ""), uuid.Nil))
-	}
+	// Leaving the Wolf's reach provokes its Bite, which misses (d20 1); the
+	// second step provokes nothing.
+	f.confirm(f.request(f.prepare(combat.EncounterRetreat, ""), uuid.Nil), 0)
+	f.confirm(f.request(f.prepare(combat.EncounterRetreat, ""), uuid.Nil))
 	end := f.prepare(combat.EncounterEndTurn, "")
 	if !end.Available || !strings.Contains(strings.Join(end.Options, " "), "moves 10 feet") {
 		t.Fatalf("end=%+v", end)
@@ -428,8 +429,11 @@ func TestIntegrationWolfApproachesOutOfReach(t *testing.T) {
 	}
 	// Dash and retreat 60 feet to 65: 40 feet of movement leaves it at 25 feet,
 	// so the Wolf takes its turn without rolling an attack.
+	// The first step out of reach provokes the Wolf's Bite, which misses
+	// (d20 1).
 	f.confirm(f.request(f.prepare(combat.EncounterDash, ""), uuid.Nil))
-	for range 12 {
+	f.confirm(f.request(f.prepare(combat.EncounterRetreat, ""), uuid.Nil), 0)
+	for range 11 {
 		f.confirm(f.request(f.prepare(combat.EncounterRetreat, ""), uuid.Nil))
 	}
 	end = f.prepare(combat.EncounterEndTurn, "")

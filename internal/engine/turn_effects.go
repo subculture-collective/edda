@@ -104,14 +104,19 @@ func (r *emanationRun) searingBurn(ctx context.Context, encounter *combat.Encoun
 // commandedTurn plays the word an NPC that failed Command's save follows on
 // this turn. It reports whether the word ended the turn: an Approach that does
 // not bring it within 5 feet of the caster leaves the rest of its turn.
-func commandedTurn(ctx context.Context, encounter *combat.Encounter, emanation *emanationRun, command string) (bool, error) {
+func commandedTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, emanation *emanationRun, command string) (bool, error) {
 	npc := encounter.Active()
 	switch command {
 	case srd521.CommandGrovel:
 		npc.Prone = true
 	case srd521.CommandFlee:
 		// It moves as far away as its movement and the declared path allow.
+		// Its first step out of the player's reach waits for the player's
+		// Opportunity Attack decision; finishWithdrawal then moves it on.
 		emanation.noteSpeed(encounter)
+		if offered, err := offerOpportunity(ctx, tx, campaignID, encounter, emanation, true); err != nil || offered {
+			return false, err
+		}
 		for encounter.Status == "active" && encounter.Spend(npc.ID, combat.EncounterRetreat) == nil {
 			if err := emanation.stepped(ctx, encounter, srd521.TriggerCreatureEnters); err != nil {
 				return true, err

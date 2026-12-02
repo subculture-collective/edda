@@ -236,7 +236,8 @@ func TestIntegrationDivineSmiteWindowClosesOnAnythingElse(t *testing.T) {
 	if f.playerActor().Smite == nil {
 		t.Fatal("no window after a hit")
 	}
-	f.act(combat.EncounterRetreat, "", uuid.Nil)
+	// The step out of reach provokes the foe's Opportunity Attack (d20 1).
+	f.act(combat.EncounterRetreat, "", uuid.Nil, 1)
 	f.refused(smite, "needs a hit you made")
 }
 

@@ -134,6 +134,9 @@ type EncounterActor struct {
 	SlowedFeet    int       `json:"slowed_feet,omitempty"`
 	SlowedBy      uuid.UUID `json:"slowed_by,omitempty"`
 	NoOpportunity bool      `json:"no_opportunity,omitempty"`
+	// ReactionSpent says a foe took its Reaction, an Opportunity Attack, since
+	// the start of its last turn.
+	ReactionSpent bool `json:"reaction_spent,omitempty"`
 	// HamstrungBy is the Barbarian whose Hamstring Blow takes 15 feet of
 	// the actor's Speed until the start of that Barbarian's next turn.
 	HamstrungBy uuid.UUID `json:"hamstrung_by,omitempty"`
@@ -228,6 +231,9 @@ type TurnBudget struct {
 	// SpeedZero says Steady Aim left its Speed at 0 for the rest of the turn.
 	SteadyAim bool `json:"steady_aim,omitempty"`
 	SpeedZero bool `json:"speed_zero,omitempty"`
+	// Disengaged says the active actor took the Disengage action this turn:
+	// its movement provokes no Opportunity Attack until the turn ends.
+	Disengaged bool `json:"disengaged,omitempty"`
 	// Acted says the actor spent an action, Bonus Action, attack or movement
 	// this turn. Superior Defense is only chosen at the start of a turn.
 	Acted bool `json:"acted,omitempty"`
@@ -357,7 +363,18 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		if err := e.spendAction(false); err != nil {
 			return err
 		}
-	case srd521.SpellCast, EncounterDash, EncounterDodge, EncounterHide, EncounterEscape:
+	case EncounterBonusDash, EncounterBonusDisengage, EncounterBonusHide, EncounterBonusDashDisengage:
+		if !e.Budget.BonusAction {
+			return fmt.Errorf("bonus action already spent")
+		}
+		e.Budget.BonusAction = false
+		if (kind == EncounterBonusDash || kind == EncounterBonusDashDisengage) && !e.Budget.SpeedZero {
+			e.Budget.Movement += actorSpeed(*e.Active())
+		}
+		if kind == EncounterBonusDisengage || kind == EncounterBonusDashDisengage {
+			e.Budget.Disengaged = true
+		}
+	case srd521.SpellCast, EncounterDash, EncounterDodge, EncounterHide, EncounterEscape, EncounterDisengage:
 		if kind == EncounterEscape && e.escapable() == nil {
 			return fmt.Errorf("You are not Grappled.")
 		}
@@ -369,6 +386,9 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		}
 		if kind == EncounterDodge {
 			e.Active().Dodging = true
+		}
+		if kind == EncounterDisengage {
+			e.Budget.Disengaged = true
 		}
 	case srd521.ConsumableUse, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterDragonWings:
 		if !e.Budget.BonusAction {

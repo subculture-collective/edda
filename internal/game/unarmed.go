@@ -598,6 +598,26 @@ func SpendKind(intent ActionIntent) string {
 		}
 		return combat.EncounterLightAttack
 	}
+	// The Monk's Step of the Wind and the Rogue's Cunning Action take Dash,
+	// Disengage or Hide with the Bonus Action.
+	if intent.Kind == combat.EncounterDash {
+		switch intent.EntryID {
+		case srd521.StepOfTheWindEntry:
+			return combat.EncounterBonusDash
+		case srd521.StepOfTheWindFocusEntry:
+			return combat.EncounterBonusDashDisengage
+		}
+	}
+	if intent.EntryID == combat.CunningActionEntry {
+		switch intent.Kind {
+		case combat.EncounterDash:
+			return combat.EncounterBonusDash
+		case combat.EncounterDisengage:
+			return combat.EncounterBonusDisengage
+		case combat.EncounterHide:
+			return combat.EncounterBonusHide
+		}
+	}
 	if c, ok := srd521.ParseUnarmedEntry(intent.EntryID); intent.Kind == combat.EncounterUnarmed && ok && (c.Bonus || c.Flurry) {
 		return combat.EncounterBonusUnarmed
 	}
