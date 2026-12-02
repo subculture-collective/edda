@@ -27,6 +27,9 @@ type MartialTarget struct {
 	// Group is the declared encounter group: starting an encounter with one
 	// member brings in every legal member of its group.
 	Group string `json:",omitempty"`
+	// Ally marks a friendly NPC declared on the player's side ("side":
+	// "ally"). It is never a target; it joins its group's encounter.
+	Ally bool `json:",omitempty"`
 	// WisdomRevision fingerprints a Wisdom saving throw ruling, so a changed
 	// one needs a new preview. The ruling itself stays server-only.
 	WisdomRevision string `json:",omitempty"`
@@ -45,12 +48,15 @@ type StoredAction struct {
 	Heroic         *srd521.HeroicWindow
 	HealingTargets []HealingTarget
 	// Inspiration is the recipients a Bardic Inspiration die may go to.
-	Inspiration   []InspirationTarget
-	Equipment     *srd521.EquipmentReceipt
-	Build         *srd521.Build
-	Clock         int
-	Preview       *ActionPreview
-	Targets       []MartialTarget
+	Inspiration []InspirationTarget
+	Equipment   *srd521.EquipmentReceipt
+	Build       *srd521.Build
+	Clock       int
+	Preview     *ActionPreview
+	Targets     []MartialTarget
+	// Allies are the legal allies an encounter start brings in with their
+	// group.
+	Allies        []MartialTarget `json:",omitempty"`
 	Quantity      int
 	Encounter     *combat.Encounter
 	Sight         *combat.Sight
@@ -255,7 +261,7 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/weapons/properties/heavy")
 	}
 	if srd521.HasFeature(sheet, srd521.FeatureSneakAttack) && (weapon.Has("finesse") || weapon.Ranged()) {
-		preview.Options = append(preview.Options, fmt.Sprintf("Sneak Attack: once per turn in an encounter, a hit with Advantage (and no Disadvantage) deals an extra %dd6 %s damage, doubled on a Critical Hit. No ally of yours is in this encounter, so Advantage is the only way.", srd521.SneakAttackDice(srd521.RogueLevel(sheet)), weapon.Damage.Type))
+		preview.Options = append(preview.Options, fmt.Sprintf("Sneak Attack: once per turn in an encounter, a hit with Advantage (and no Disadvantage) deals an extra %dd6 %s damage, doubled on a Critical Hit. So does a hit without Disadvantage while an ally of yours that is not Incapacitated is ruled within 5 feet of the target.", srd521.SneakAttackDice(srd521.RogueLevel(sheet)), weapon.Damage.Type))
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/rogue/sneak-attack")
 	}
 	if options.Cunning != "" {
@@ -356,11 +362,12 @@ func readMartialTargets(ctx context.Context, database statedb.DBTX, campaign dom
 		var tactic struct {
 			Tactic string `json:"tactic"`
 			Group  string `json:"encounter_group"`
+			Side   string `json:"side"`
 		}
 		if err := json.Unmarshal(facts, &tactic); err == nil && tactic.Tactic == "withdraw" {
 			target.Tactic = "withdraw"
 		}
-		target.Group = tactic.Group
+		target.Group, target.Ally = tactic.Group, tactic.Side == "ally"
 		result = append(result, target)
 	}
 	if err := targets.Err(); err != nil {

@@ -664,7 +664,7 @@ func smiteTargets(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	if window == nil || !srd521.SmiteTriggerKind(window.Kind) {
 		return nil, none, nil
 	}
-	i := slices.IndexFunc(encounter.Actors, func(a combat.EncounterActor) bool { return !a.Player && a.ID == window.TargetID && a.HP > 0 })
+	i := slices.IndexFunc(encounter.Actors, func(a combat.EncounterActor) bool { return !a.Player && !a.Ally && a.ID == window.TargetID && a.HP > 0 })
 	if i < 0 {
 		return nil, none, nil
 	}
@@ -694,7 +694,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		return
 	}
 	plan.Targets = slices.DeleteFunc(plan.Targets, func(t CohortTarget) bool {
-		other := slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool { return !a.Player && a.ID == t.ID })
+		other := slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool { return !a.Player && !a.Ally && a.ID == t.ID })
 		if srd521.IsCircleSpell(plan.Spell.ID) {
 			return circleExcluded(plan, encounter, pc, t, other)
 		}

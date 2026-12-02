@@ -514,6 +514,13 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		legal := []MartialTarget{}
 		p.Targets = []ActionTarget{}
 		for _, target := range result.Targets {
+			// An ally is never a target. A start brings in its group's allies.
+			if target.Ally {
+				if intent.Kind == combat.EncounterStart && target.Group != "" && target.Space.Validate() == nil {
+					result.Allies = append(result.Allies, target)
+				}
+				continue
+			}
 			if active {
 				belongs := false
 				for _, actor := range encounter.Actors {
@@ -605,6 +612,11 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 					order = append(order, target.Group)
 				}
 				groups[target.Group] = append(groups[target.Group], target.Name)
+			}
+		}
+		for _, ally := range result.Allies {
+			if groups[ally.Group] != nil {
+				p.Options = append(p.Options, fmt.Sprintf("%s fights on your side with %s's group: on its turn it attacks a foe ruled within 5 feet of it, or holds; a foe engaged with it and not within 5 feet of you attacks it.", ally.Name, groups[ally.Group][0]))
 			}
 		}
 		for _, g := range order {

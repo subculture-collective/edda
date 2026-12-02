@@ -284,6 +284,19 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			}
 			foes = append(foes, foe)
 		}
+		// So does every legal ally of the group, after the foes.
+		allies := 0
+		for _, t := range prepared.Allies {
+			if target.Group == "" || t.Group != target.Group {
+				continue
+			}
+			ally, err := encounterFoe(t)
+			if err != nil {
+				return nil, ErrActionRefresh
+			}
+			ally.Actor.Ally = true
+			foes, allies = append(foes, ally), allies+1
+		}
 		// The encounter takes ownership of the conditions saved outside it (for
 		// example Prone after a fall) until the encounter completes.
 		conditions := game.ReadConditions(pc.Stats)
@@ -312,7 +325,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		tool = "srd_encounter"
 		narrative = "Initiative rolled for the two-actor encounter." + initiativeNote(encounter)
 		if encounter.Multi() {
-			narrative = fmt.Sprintf("Initiative rolled for the encounter with %d foes.", len(foes)) + initiativeNote(encounter) + turnOrderNote(encounter)
+			narrative = fmt.Sprintf("Initiative rolled for the encounter with %d foes.", len(foes)-allies) + initiativeNote(encounter) + turnOrderNote(encounter)
+			if allies > 0 {
+				narrative = fmt.Sprintf("Initiative rolled for the encounter with %d %s and %d %s.", len(foes)-allies, map[bool]string{true: "foe", false: "foes"}[len(foes)-allies == 1], allies, map[bool]string{true: "ally", false: "allies"}[allies == 1]) + initiativeNote(encounter) + turnOrderNote(encounter)
+			}
 		}
 		if superior != nil && superior.Regained > 0 {
 			narrative += fmt.Sprintf(" Superior Inspiration: %d Bardic Inspiration %s regained (%d now).", superior.Regained, map[bool]string{true: "use", false: "uses"}[superior.Regained == 1], superior.UsesAfter)

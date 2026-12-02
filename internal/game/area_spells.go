@@ -760,7 +760,8 @@ func circleEncounterLimit(plan *CohortPlan, encounter *combat.Encounter, pc doma
 		// farther than its length.
 		if area, _ := srd521.AreaSpellByID(spell.ID); area.FromCaster {
 			for _, c := range plan.Area.Creatures {
-				if slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool { return !a.Player && a.ID == c.ID }) && (distance < 0 || distance > *plan.Area.Ruling.Size) {
+				// Each foe's own declared distance from the caster.
+				if encounter.IsFoe(c.ID) && (encounter.DistanceTo(c.ID) < 0 || encounter.DistanceTo(c.ID) > *plan.Area.Ruling.Size) {
 					return "The ruled area no longer reaches the foe at the encounter's distance; it needs adjudication."
 				}
 			}
@@ -784,7 +785,8 @@ func circleExcluded(plan *CohortPlan, encounter *combat.Encounter, pc domain.Pla
 		if t.Kind != "creature" {
 			return false
 		}
-		s := encounter.Space
+		// Each foe's own declared distance, sight and cover.
+		s := encounter.SpaceOf(t.ID)
 		if !other || s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover == "total" || encounter.Unseen(t.ID) {
 			return true
 		}

@@ -299,8 +299,9 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 
 // applyBrutalEffect applies a hit's Brutal Strike effect: Forceful Blow pushes
 // the target 15 feet and may move the player toward it; Hamstring Blow takes 15
-// feet of its Speed until the player's next turn starts. The level 13 effects
-// are recorded only.
+// feet of its Speed until the player's next turn starts; Sundering Blow gives
+// another creature's next attack roll against it +5 until then. Staggering
+// Blow is recorded only.
 func applyBrutalEffect(encounter *combat.Encounter, player, target uuid.UUID, choice srd521.UnarmedChoice) (string, error) {
 	switch choice.Brutal {
 	case srd521.BrutalForcefulBlow:
@@ -318,6 +319,9 @@ func applyBrutalEffect(encounter *combat.Encounter, player, target uuid.UUID, ch
 	case srd521.BrutalHamstringBlow:
 		encounter.Hamstring(target, player)
 		return "Hamstring Blow: its Speed drops by 15 feet until the start of your next turn.", nil
+	case srd521.BrutalSunderingBlow:
+		encounter.Sunder(target, player)
+		return fmt.Sprintf("Sundering Blow: the next attack roll another creature makes against it before the start of your next turn has a +%d bonus.", combat.SunderingBonus), nil
 	}
 	return srd521.BrutalEffectNames[choice.Brutal] + " is recorded but not applied yet.", nil
 }

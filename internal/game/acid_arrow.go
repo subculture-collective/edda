@@ -88,7 +88,7 @@ func AcidArrowDisadvantage(encounter *combat.Encounter) []string {
 	reasons := encounter.PlayerAttackDisadvantage()
 	space := encounter.Space
 	for _, actor := range encounter.Actors {
-		if !actor.Player && !actor.IsIncapacitated() && space != nil && space.DistanceFeet != nil && *space.DistanceFeet <= 5 && space.LineOfSight != nil && *space.LineOfSight {
+		if !actor.Player && !actor.Ally && !actor.IsIncapacitated() && space != nil && space.DistanceFeet != nil && *space.DistanceFeet <= 5 && space.LineOfSight != nil && *space.LineOfSight {
 			reasons = append(reasons, "ranged attack within 5 feet of a foe")
 		}
 	}
@@ -106,7 +106,7 @@ func applyAcidArrowTarget(ctx context.Context, database statedb.DBTX, campaign d
 		return unavailable(acidArrowEncounterReason)
 	}
 	index := slices.IndexFunc(candidates, func(t MartialTarget) bool {
-		return slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool { return !a.Player && a.ID == t.ID })
+		return slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool { return !a.Player && !a.Ally && a.ID == t.ID })
 	})
 	if index < 0 || encounter.Space == nil {
 		return unavailable("The encounter target is unavailable; clarify scene membership.")

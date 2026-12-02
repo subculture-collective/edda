@@ -67,6 +67,10 @@ func (s Space) InEmanation() (bool, error) {
 // never a creature designated at the cast.
 func (e *Encounter) Affects(actor uuid.UUID) bool {
 	m := e.Emanation
+	// The caster leaves its allies unaffected.
+	if a := e.actor(actor); a != nil && a.Ally {
+		return false
+	}
 	return m != nil && actor != m.CasterID && !slices.Contains(m.UnaffectedIDs, actor)
 }
 

@@ -91,7 +91,7 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		if options.Cunning != "" && srd521.CunningStrikeReason(sheet, options.Cunning) == "" {
 			forgo = srd521.CunningStrikeCost
 		}
-		applied, err := srd521.ApplySneakAttackForgoing(sheet, attack, srd521.SneakAttackFacts{FinesseOrRanged: true, Creature: true, UsedThisTurn: encounter.Budget.SneakAttackUsed}, forgo, dice)
+		applied, err := srd521.ApplySneakAttackForgoing(sheet, attack, srd521.SneakAttackFacts{FinesseOrRanged: true, Creature: true, AllyWithinFive: encounter.AllyNear(target.ID), UsedThisTurn: encounter.Budget.SneakAttackUsed}, forgo, dice)
 		if err != nil {
 			return nil, "", err
 		}

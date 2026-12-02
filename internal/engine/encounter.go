@@ -55,7 +55,7 @@ type npcResume struct {
 func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, dice srd521.Dice, effectsAfter *[]int, emanation *emanationRun, resume *npcResume) ([]*srd521.AttackReceipt, []*srd521.EffectReceipt, error) {
 	receipts := []*srd521.AttackReceipt{}
 	effects := []*srd521.EffectReceipt{}
-	if encounter.Status != "active" || encounter.Active().Player || encounter.Reaction.Pending != nil {
+	if encounter.Status != "active" || encounter.Active().Player || encounter.Active().Ally || encounter.Reaction.Pending != nil {
 		return receipts, effects, nil
 	}
 	// An Incapacitated creature takes no action and holds its position. A
@@ -77,6 +77,17 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	}
 	if err := encounter.Space.Validate(); err != nil {
 		return nil, nil, ErrActionRefresh
+	}
+	// A foe engaged with an ally while the player is out of its reach attacks
+	// the ally where it stands.
+	if resume == nil {
+		attacks, struck, err := foeAttacksAlly(ctx, tx, campaignID, encounter, dice)
+		if err != nil {
+			return nil, nil, err
+		}
+		if struck {
+			return attacks, effects, emanation.endTurn(ctx, encounter)
+		}
 	}
 	// Each approach step resolves a Spirit Guardians entry where it happens,
 	// before the next step is paid.

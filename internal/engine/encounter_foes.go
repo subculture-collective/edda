@@ -61,6 +61,22 @@ func resolveEncounterNPCs(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 	multi := encounter.Multi()
 	for first := true; first || (encounter.Status == "active" && !encounter.Active().Player && encounter.Reaction.Pending == nil); first = false {
 		active := encounter.Active().ID
+		if ally := encounter.Active(); ally.Ally && resume == nil && encounter.Status == "active" && encounter.Reaction.Pending == nil {
+			name := ally.Name
+			turn, note, err := resolveAllyTurn(ctx, tx, campaignID, encounter, dice, emanation)
+			if err != nil {
+				return nil, nil, nil, "", "", err
+			}
+			if len(turn) > 0 {
+				narrative += " " + name + " attacks " + turn[0].Target + ":" + npcTurnNarrative(turn, nil, nil)
+			}
+			narrative += note
+			receipts = append(receipts, turn...)
+			if encounter.Active().ID == active {
+				break
+			}
+			continue
+		}
 		if !encounter.Active().Player && resume == nil {
 			if err := encounter.FocusOn(active); err != nil {
 				return nil, nil, nil, "", "", ErrActionRefresh
@@ -79,7 +95,11 @@ func resolveEncounterNPCs(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 		}
 		resume = nil
 		if multi && len(turn) > 0 {
-			narrative += " " + name + ":"
+			if attacksAlly(encounter, turn[0]) {
+				narrative += " " + name + " attacks " + turn[0].Target + ":"
+			} else {
+				narrative += " " + name + ":"
+			}
 		}
 		narrative += npcTurnNarrative(turn, turnEffects, turnAfter)
 		for _, n := range turnAfter {
@@ -94,4 +114,14 @@ func resolveEncounterNPCs(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 		}
 	}
 	return receipts, effects, after, narrative, moved, nil
+}
+
+// attacksAlly reports an attack aimed at one of the player's allies.
+func attacksAlly(encounter *combat.Encounter, attack *srd521.AttackReceipt) bool {
+	for _, a := range encounter.Actors {
+		if a.Ally && a.ID.String() == attack.TargetID {
+			return true
+		}
+	}
+	return false
 }
