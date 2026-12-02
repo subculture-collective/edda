@@ -3,14 +3,17 @@
 package handlers_test
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 // alsoEquip equips one more weapon beside the ones already equipped.
@@ -247,5 +250,182 @@ func TestIntegrationShiningSmiteGivesAdvantageWhileConcentrating(t *testing.T) {
 	strike = receiptAs[srd521.UnarmedReceipt](t, f.act(combat.EncounterUnarmed, "damage", f.target, 15))
 	if slices.Contains(strike.Attack.Advantage, combat.ShiningAdvantage) || f.encounter().Shining(f.target) {
 		t.Fatalf("after: %+v effects %+v", strike.Attack, f.encounter().TurnEffects)
+	}
+}
+
+// #912 (#2156): Heroism gives Temporary Hit Points equal to the Charisma
+// modifier (+3) at the start of each of the Paladin's turns, without stacking,
+// and immunity to Frightened while it concentrates.
+func TestIntegrationHeroismAtEachTurnStart(t *testing.T) {
+	f := newResourceTable(t, "paladin", 5, 16)
+	f.entitlePaladinCasting(srd521.HeroismSpell, srd521.CureWoundsSpell)
+	f.refused(game.ActionIntent{Kind: srd521.SpellCast, EntryID: srd521.HeroismSpell, SlotLevel: 1}, "active encounter")
+	f.wolfFoe()
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	pool := func() int {
+		return f.number(`SELECT COALESCE((stats->'`+srd521.TempHPKey+`'->>'amount')::int,0) FROM player_characters WHERE id=$1`, f.actor)
+	}
+
+	p := f.cast(srd521.HeroismSpell, 1)
+	if !p.Available || len(p.Targets) != 1 || p.Targets[0].ID != f.actor {
+		t.Fatalf("preview: %+v", p)
+	}
+	request := f.request(p, f.actor)
+	f.rollsBack(request, nil, actionStages...)
+	request, result := f.races(request)
+	effects := f.encounter().TurnEffectsOn(f.actor)
+	// Nothing at the cast: the first pool comes as the next turn starts.
+	if len(effects) != 1 || effects[0].Amount != 3 || !effects[0].Concentration || pool() != 0 || !strings.Contains(receiptAs[srd521.CohortCastReceipt](t, result).Results[0].Outcome, "3 Temporary Hit Points") {
+		t.Fatalf("cast: %+v pool %d", effects, pool())
+	}
+	f.replays(request, result)
+
+	// The Wolf misses (d20 1); the Paladin's turn starts with 3.
+	turn := f.act(combat.EncounterEndTurn, "", uuid.Nil, 1)
+	if pool() != 3 || !strings.Contains(turn.Narrative, "Heroism") {
+		t.Fatalf("first turn: pool %d %s", pool(), turn.Narrative)
+	}
+	// They never stack: another turn start keeps 3, and a spent pool refills.
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 1)
+	if pool() != 3 {
+		t.Fatalf("stacked: %d", pool())
+	}
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{`+srd521.TempHPKey+`,amount}','1') WHERE id=$1`, f.actor)
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 1)
+	if pool() != 3 {
+		t.Fatalf("refill: %d", pool())
+	}
+
+	// Immune to Frightened while it lasts.
+	fear := srd521.ConditionInstance{ID: "fear", Condition: srd521.ConditionFrightened, Source: "srd-5.2.1:content/spells/fear", Creator: "00000000-0000-4000-8000-000000000001"}
+	apply := func() *srd521.ConditionInstanceReceipt {
+		var receipt *srd521.ConditionInstanceReceipt
+		f.trusted(func(tx pgx.Tx, encounter *combat.Encounter) error {
+			var err error
+			receipt, err = engine.ApplyConditionInstance(t.Context(), tx, f.campaign, f.actor, encounter, fear, f.faces)
+			return err
+		})
+		return receipt
+	}
+	if r := apply(); r.Applied {
+		t.Fatalf("Frightened under Heroism: %+v", r)
+	}
+	// Once the Concentration ends, the next turn start ends the spell: no pool
+	// and no immunity.
+	f.exec(`UPDATE player_characters SET stats=(stats#-'{srd521,casting,concentration}')-'`+srd521.TempHPKey+`' WHERE id=$1`, f.actor)
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 1)
+	if pool() != 0 || f.encounter().Heroic(f.actor) {
+		t.Fatalf("after Concentration: pool %d effects %+v", pool(), f.encounter().TurnEffects)
+	}
+	if r := apply(); !r.Applied {
+		t.Fatalf("still immune: %+v", r)
+	}
+}
+
+// #1927, #1928 and #1929 (#2153): Phantasmal Killer on the cohort path. Mira
+// (spell save DC 15) entitles it; the rival's Wisdom save is +1.
+func TestIntegrationPhantasmalKiller(t *testing.T) {
+	e := newCircleEnv(t, "Phantasmal Killer")
+	e.entitle(srd521.PhantasmalKillerSpell)
+	e.unavailable("phantasmal-killer", 4, "active encounter")
+	rival := startWaveEncounter(t, e, false)
+	e.unavailable("phantasmal-killer", 3, "level 4")
+
+	// A failed save (3 + 1): 4d10 showing 3 each, and the spell stays on it.
+	cast := e.cast("phantasmal-killer", 4, rival)
+	if cast.Total != 12 || len(cast.Dice) != 4 || e.hp(rival) != "188" || !strings.Contains(cast.Results[0].Outcome, "Disadvantage on ability checks and attack rolls") || !e.encounter().Haunted(rival) || e.concentrating() != "phantasmal-killer" {
+		t.Fatalf("cast: %+v hp %s", cast, e.hp(rival))
+	}
+	// Its attack has Disadvantage; at the end of its turn it fails again and
+	// takes the damage again.
+	turn := e.endTurnWith(3)
+	if len(turn.NPC) != 1 || !slices.Contains(turn.NPC[0].Disadvantage, srd521.PhantasmalDisadvantage) || len(turn.Saves) != 1 || turn.Saves[0].Trigger != "turn-end" || turn.Saves[0].Success || turn.Saves[0].Damage != 12 || e.hp(rival) != "176" {
+		t.Fatalf("repeat: %+v %+v hp %s", turn.NPC, turn.Saves, e.hp(rival))
+	}
+	// A success ends it without damage.
+	turn = e.endTurnWith(20)
+	if len(turn.Saves) != 1 || !turn.Saves[0].Success || turn.Saves[0].Damage != 0 || e.hp(rival) != "176" || e.encounter().Haunted(rival) {
+		t.Fatalf("ending save: %+v hp %s", turn.Saves, e.hp(rival))
+	}
+
+	// A successful first save halves the damage (4d10 at 10 each) and ends the spell.
+	e.refill()
+	e.dice.face = 20
+	if saved := e.cast("phantasmal-killer", 4, rival); saved.Total != 40 || e.hp(rival) != "156" || e.encounter().Haunted(rival) || !strings.Contains(saved.Results[0].Outcome, "the spell ends") {
+		t.Fatalf("saved: %+v hp %s", saved, e.hp(rival))
+	}
+	e.dice.face = 3
+	e.endTurnWith(3)
+
+	// A level 5 slot rolls 5d10; ending Concentration ends the spell.
+	e.refill()
+	if up := e.cast("phantasmal-killer", 5, rival); len(up.Dice) != 5 || up.Total != 15 {
+		t.Fatalf("upcast: %+v", up)
+	}
+	e.action(srd521.EndConcentration)
+	if e.encounter().Haunted(rival) {
+		t.Fatalf("after Concentration: %+v", e.encounter().TurnEffects)
+	}
+}
+
+// #859 extension (#2156): Lay On Hands on an ally within 5 feet, with its Hit
+// Points kept private. Level 5: a pool of 25.
+func TestIntegrationLayOnHandsOnAnAlly(t *testing.T) {
+	f := newResourceTable(t, "paladin", 5, 10)
+	ally := f.addNPC("Hound", 30)
+	var far uuid.UUID
+	f.must(testPool.QueryRow(t.Context(), `INSERT INTO npcs(campaign_id,name,hp,location_id) SELECT campaign_id,'Mastiff',30,location_id FROM npcs WHERE id=$1 RETURNING id`, f.target).Scan(&far))
+	f.exec(`INSERT INTO session_logs(campaign_id,turn_number,player_input,input_type,llm_response,npcs_involved)VALUES($1,3,'Look','game_action','A mastiff is here.',ARRAY[$2]::uuid[])`, f.campaign, far)
+	f.wolfFacts(f.target, 40, 5, "foe", ally)
+	f.wolfFacts(ally, 30, 5, "ally")
+	f.wolfFacts(far, 30, 10, "ally")
+	f.act(combat.EncounterStart, "", f.target, 18, 1, 1, 1)
+	// The ally is wounded; it starts below its maximum.
+	f.trusted(func(_ pgx.Tx, e *combat.Encounter) error {
+		for i := range e.Actors {
+			if e.Actors[i].ID == ally {
+				e.Actors[i].HP = e.Actors[i].MaxHP - 6
+			}
+		}
+		return nil
+	})
+	f.exec(`UPDATE npcs SET hp=(SELECT hp FROM npcs WHERE id=$1)-6 WHERE id=$1`, ally)
+	allyHP := func() int { return f.number(`SELECT hp FROM npcs WHERE id=$1`, ally) }
+	start := allyHP()
+
+	// The Paladin at full Hit Points can't heal itself, but each creature is
+	// offered with its own availability; the far ally is out of touch.
+	p := f.previewIntent(f.layOnHands("heal-4"))
+	reasons := map[uuid.UUID]string{}
+	for _, target := range p.Targets {
+		reasons[target.ID] = target.UnavailableReason
+	}
+	if !p.Available || len(p.Targets) != 3 || reasons[ally] != "" || !strings.Contains(reasons[far], "within 5 feet") || !strings.Contains(reasons[f.actor], "missing only 0") || strings.Contains(strings.Join(p.Options, " "), fmt.Sprint(start)) {
+		t.Fatalf("preview: %+v", p)
+	}
+	// heal-max would read the ally's private Hit Points; a refusal never says
+	// how many it is missing.
+	if p := f.previewIntent(f.layOnHands("heal-max")); p.Available || len(p.Targets) != 3 {
+		t.Fatalf("heal-max: %+v", p)
+	}
+	if p := f.previewIntent(f.layOnHands("heal-7")); p.Available || strings.Contains(p.Targets[1].UnavailableReason+p.Targets[2].UnavailableReason, "missing only") {
+		t.Fatalf("over-healing: %+v", p)
+	}
+
+	request := f.request(p, ally)
+	f.rollsBack(request, nil, actionStages[1:]...)
+	request, result := f.races(request)
+	laid := receiptAs[srd521.LayOnHandsReceipt](t, result)
+	if laid.Healing != 4 || laid.Spent != 4 || laid.TargetID != ally.String() || laid.HPBefore != 0 || laid.HPAfter != 0 || allyHP() != start+4 || f.poolSpent() != 4 || !strings.Contains(result.Narrative, "on Hound") {
+		t.Fatalf("receipt: %+v hp %d %s", laid, allyHP(), result.Narrative)
+	}
+	f.replays(request, result)
+	// The out-of-touch ally and a foe are refused at confirmation too.
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 1, 1)
+	for _, id := range []uuid.UUID{far, f.target} {
+		r := f.request(f.previewIntent(f.layOnHands("heal-1")), id)
+		if _, err := f.featureEngine().ConfirmAction(t.Context(), f.campaign, r); err == nil {
+			t.Fatalf("touched %s", id)
+		}
 	}
 }

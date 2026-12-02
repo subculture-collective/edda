@@ -1,0 +1,53 @@
+# Turn effects
+
+Part of #2156 and #2153. Some effects act when one creature's own turn starts
+or ends: a repeated save, damage, Temporary Hit Points, or a turn the creature
+must spend a certain way. The encounter keeps these as
+`Encounter.TurnEffects` (`combat.TurnEffect`). Each record names the cast, the
+spell, the caster, the creature it is on (the player, a foe or an ally), the
+moment (`start` or `end`), any save ability and DC, damage dice, a fixed
+amount, a choice, whether the caster's Concentration owns it, and the turn at
+which its span runs out.
+
+- At the start of a turn, records whose span has run out end, and so do the
+  records on a fallen foe. Then each `start` record on the creature whose turn
+  it is resolves. At the end of a turn each `end` record resolves. The engine
+  does this in `areaTurnStart` and `areaTurnEnd` (`engine/turn_effects.go`),
+  next to the zone, Hold, Sleep and affliction saves.
+- A record bound to Concentration ends when the caster's Concentration on that
+  cast ends or another Concentration replaces it (`syncAreas`).
+- A newer record from the same cast on the same creature replaces the older.
+- Older spells keep their own records (Hold, Sleep, afflictions, zones), so
+  stored encounters load and play unchanged. An encounter without
+  `turn_effects` saves none.
+
+| Spell | Moment | What it does |
+|---|---|---|
+| Searing Smite (#916, #917) | target's turn start | The slot's d6 Fire first, then a Constitution save; a success ends it. 1 minute. |
+| Command (#907) | target's next turn start | Sets `Budget.Commanded`; the NPC turn follows the word, and the record goes. |
+| Heroism (#912) | creature's turn start | Temporary Hit Points equal to the caster's spellcasting modifier; pools keep the higher. Frightened immunity. Concentration. |
+| Phantasmal Killer (#1928) | target's turn end | A Wisdom save first; a failure deals the Psychic dice again, a success ends it. Concentration. |
+| Shining Smite (#928) | none | Attack rolls against the target have Advantage and it can't benefit from Invisible. Concentration. |
+
+## Command on an NPC turn
+
+A foe that failed the Wisdom save follows the word at the start of its next
+turn:
+
+- **Grovel**: it has the Prone condition and its turn ends.
+- **Halt** and **Drop**: its turn ends without moving or acting. Edda tracks
+  no object an NPC holds, so Drop drops nothing.
+- **Flee**: it moves straight away from the caster as far as its movement and
+  the declared path allow, and its turn ends.
+- **Approach**: it moves toward the caster; if it ends within 5 feet its turn
+  ends, otherwise the rest of its turn plays as usual.
+
+Command offers foes the caster can see within 60 feet, one for each slot
+level, and only the five words.
+
+**Limits.** Flee's movement offers no Opportunity Attack. A Prone foe still
+stands up as its turn starts before it follows Halt. Phantasmal Killer's
+Disadvantage applies to the target's attack rolls (against the player and
+allies), not to NPC ability checks, which Edda does not roll. Heroism touches
+only the caster: no other character takes turns in the encounter, and an
+NPC ally has no pool of Temporary Hit Points.

@@ -13,10 +13,12 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// resolveLayOnHands touches the Paladin itself in the active encounter, whose
-// Bonus Action the caller already spent. The spent pool points, the new Hit
-// Points and the ended Poisoned instances save together.
-func resolveLayOnHands(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, encounter *combat.Encounter, entry string) (*srd521.LayOnHandsReceipt, error) {
+// resolveLayOnHands touches the Paladin itself or a living ally within 5 feet
+// in the active encounter, whose Bonus Action the caller already spent. The
+// spent pool points, the new Hit Points and the ended condition instances save
+// together. An ally's Hit Points stay private: its receipt records the healing,
+// not its Hit Points.
+func resolveLayOnHands(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, encounter *combat.Encounter, entry string, touched uuid.UUID) (*srd521.LayOnHandsReceipt, error) {
 	if encounter == nil || encounter.Status != "active" {
 		return nil, ErrActionRefresh
 	}
@@ -26,8 +28,11 @@ func resolveLayOnHands(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
 		return nil, err
 	}
-	target, ok := game.LayOnHandsTargetOf(pc, sheet, encounter)
+	target, ok := game.LayOnHandsTargetOf(pc, sheet, encounter, touched)
 	if !ok {
+		return nil, ErrActionRefresh
+	}
+	if e, parsed := srd521.ParseLayOnHandsRestoring(entry); !target.Self && (!parsed || e.HealMax) {
 		return nil, ErrActionRefresh
 	}
 	plan, err := srd521.LayOnHandsPlanOf(sheet, target, entry)
@@ -38,15 +43,28 @@ func resolveLayOnHands(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 	if err != nil {
 		return nil, ErrActionRefresh
 	}
+	id, _ := uuid.Parse(target.ID)
 	r.Target = pc.Name
-	if _, err := tx.Exec(ctx, `UPDATE player_characters SET hp=$1,stats=jsonb_set(stats,'{srd521,features,lay_on_hands_spent}',to_jsonb($2::int)),updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$4`, r.HPAfter, envelope.Build.Features.LayOnHandsSpent, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID)); err != nil {
+	pcHP := r.HPAfter
+	if !target.Self {
+		r.Target, pcHP = encounterActor(encounter, id).Name, pc.HP
+		tag, err := tx.Exec(ctx, `UPDATE npcs SET hp=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND alive`, r.HPAfter, id, db.ToPgUUID(campaignID))
+		if err == nil && tag.RowsAffected() != 1 {
+			err = ErrActionRefresh
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	if _, err := tx.Exec(ctx, `UPDATE player_characters SET hp=$1,stats=jsonb_set(stats,'{srd521,features,lay_on_hands_spent}',to_jsonb($2::int)),updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$4`, pcHP, envelope.Build.Features.LayOnHandsSpent, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID)); err != nil {
 		return nil, err
 	}
-	encounter.SetHP(pc.ID, r.HPAfter)
-	for i := range encounter.Actors {
-		if encounter.Actors[i].Player && encounter.Actors[i].ID == pc.ID {
-			encounter.Actors[i].Conditions = r.ConditionsPost
-		}
+	encounter.SetHP(id, r.HPAfter)
+	if a := encounterActor(encounter, id); a != nil {
+		a.Conditions = r.ConditionsPost
+	}
+	if !target.Self {
+		r.HPBefore, r.HPAfter = 0, 0
 	}
 	return r, nil
 }

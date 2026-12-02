@@ -70,6 +70,9 @@ func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *
 		if encounter.Shining(target) {
 			incoming.Advantage = append(incoming.Advantage, combat.ShiningAdvantage)
 		}
+		if encounter.Haunted(attacker) {
+			incoming.Disadvantage = append(incoming.Disadvantage, srd521.PhantasmalDisadvantage)
+		}
 		var attack *srd521.AttackReceipt
 		switch {
 		case facts.Bandit != nil:

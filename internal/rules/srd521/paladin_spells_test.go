@@ -92,3 +92,18 @@ func TestLightAttackReason(t *testing.T) {
 		t.Fatal("light and nick together")
 	}
 }
+
+// #1927 and #1929: Phantasmal Killer is 4d10 Psychic, 1d10 more for each slot
+// level above 4.
+func TestPhantasmalKillerDice(t *testing.T) {
+	if PhantasmalDice(4) != 4 || PhantasmalDice(6) != 6 {
+		t.Fatal("dice")
+	}
+	if _, _, err := RollPhantasmal(3, &seqDice{faces: []int{1}}); err == nil {
+		t.Fatal("a level 3 slot")
+	}
+	spell, ok := CohortSpellByID(PhantasmalKillerSpell)
+	if !ok || spell.Level != 4 || spell.Concentration != 60 || spell.RangeFeet != 120 || !spell.Somatic || spell.MaterialText != "" {
+		t.Fatalf("contract: %+v", spell)
+	}
+}

@@ -377,6 +377,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err := confirmSearingSmite(ctx, tx, campaignID, pc, first, encounter, request, r, dc, dice); err != nil {
 			return nil, err
 		}
+	case spell.ID == srd521.HeroismSpell:
+		if err := confirmHeroism(pc, sheet, targets, encounter, request, r); err != nil {
+			return nil, err
+		}
 	case spell.ID == srd521.ShiningSmiteSpell:
 		if err := confirmShiningSmite(ctx, tx, campaignID, pc, first, encounter, request, r, dice); err != nil {
 			return nil, err

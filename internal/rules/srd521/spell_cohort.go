@@ -161,6 +161,7 @@ var cohortSpells = []CohortSpell{
 	{ID: DivineFavorSpell, Label: "Divine Favor", Level: 1, Casting: CastingBonusAction, RangeFeet: 0, Somatic: true},
 	{ID: SearingSmiteSpell, Label: "Searing Smite", Level: 1, Casting: CastingBonusAction, RangeFeet: 0},
 	{ID: ShiningSmiteSpell, Label: "Shining Smite", Level: 2, Casting: CastingBonusAction, Concentration: 60, RangeFeet: 0},
+	{ID: HeroismSpell, Label: "Heroism", Level: 1, Casting: CastingAction, Concentration: 60, RangeFeet: 5, Somatic: true},
 	{ID: GreaterRestoration, Label: "Greater Restoration", Level: 5, Casting: CastingAction, RangeFeet: 5, Somatic: true, MaterialText: "diamond dust worth 100+ GP, consumed", Costly: true},
 }
 

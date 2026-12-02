@@ -25,6 +25,14 @@ func (r *emanationRun) turnEffects(ctx context.Context, encounter *combat.Encoun
 			if err := r.searingBurn(ctx, encounter, t); err != nil {
 				return err
 			}
+		case combat.TurnEffectPhantasmal:
+			if err := r.phantasmalRepeat(ctx, encounter, t); err != nil {
+				return err
+			}
+		case combat.TurnEffectHeroism:
+			if err := r.heroismTurn(ctx, encounter, t); err != nil {
+				return err
+			}
 		case combat.TurnEffectCommand:
 			// The word is followed during the turn itself (commandedTurn).
 			encounter.EndTurnEffect(t.ID, t.TargetID)
@@ -214,5 +222,126 @@ func confirmShiningSmite(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		outcome += "; while you concentrate, up to 1 minute, it sheds Bright Light in a 5-foot radius, attack rolls against it have Advantage, and it can't benefit from the Invisible condition"
 	}
 	r.Results = append(r.Results, srd521.CohortResult{TargetID: target.ID.String(), Target: target.Name, Outcome: outcome})
+	return nil
+}
+
+// heroismTurn gives Heroism's creature its Temporary Hit Points as its turn
+// starts. Pools never add together: it keeps the higher.
+func (r *emanationRun) heroismTurn(ctx context.Context, encounter *combat.Encounter, t combat.TurnEffect) error {
+	name := actorName(encounter, t.TargetID)
+	if t.Amount <= 0 {
+		r.areaNotes = append(r.areaNotes, fmt.Sprintf("Heroism gives %s no Temporary Hit Points: the caster's spellcasting modifier is not positive.", name))
+		return nil
+	}
+	now, err := r.now(ctx, encounter)
+	if err != nil {
+		return err
+	}
+	grant, err := grantTempHP(ctx, r.tx, r.campaignID, t.TargetID, t.Amount, srd521.SourceID(srd521.HeroismSpell), now)
+	if err != nil {
+		return err
+	}
+	r.areaNotes = append(r.areaNotes, fmt.Sprintf("Heroism: %s %s.", name, tempHPOutcome(grant)))
+	return nil
+}
+
+// confirmHeroism leaves Heroism on each touched creature in the encounter,
+// bound to this cast's Concentration.
+func confirmHeroism(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt) error {
+	if !activeEncounter(encounter) || sheet.Spellcasting == nil {
+		return ErrActionRefresh
+	}
+	// A new Concentration ends the caster's earlier concentration effects.
+	endConcentrationEffects(encounter)
+	amount := srd521.HeroismTempHP(sheet.Spellcasting.Modifier.Value)
+	for _, t := range targets {
+		if a := encounterActor(encounter, t.ID); a == nil || !a.Player || t.ID != pc.ID {
+			return ErrActionRefresh
+		}
+		encounter.AddTurnEffect(combat.TurnEffect{ID: request.ActionID.String(), Kind: combat.TurnEffectHeroism, Spell: srd521.HeroismSpell, CasterID: pc.ID, TargetID: t.ID, At: combat.TurnStart, Amount: amount, Concentration: true}, srd521.EncounterRoundsPerMinute)
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: fmt.Sprintf("is immune to the Frightened condition and gains %d Temporary Hit Points at the start of each of its turns, while you concentrate, up to 1 minute", amount)})
+	}
+	return nil
+}
+
+// phantasmalRepeat is Phantasmal Killer at the end of the target's turn: the
+// Wisdom save first; a failure deals the Psychic dice again, a success ends
+// the spell.
+func (r *emanationRun) phantasmalRepeat(ctx context.Context, encounter *combat.Encounter, t combat.TurnEffect) error {
+	caster, err := r.readAreaCaster(ctx, encounter)
+	if err != nil {
+		return err
+	}
+	saver, err := saverFor(ctx, r.tx, r.campaignID, t.CasterID, caster.Location, t.TargetID, t.Ability, "none", t.DC, encounter)
+	if err != nil {
+		return err
+	}
+	name := actorName(encounter, t.TargetID)
+	receipt := &srd521.AreaSaveReceipt{RulesVersion: "srd-5.2.1", CastID: t.ID, Spell: t.Spell, CreatureID: t.TargetID.String(), Creature: name, Trigger: srd521.ZoneTurnEnd, SourceIDs: []string{srd521.SourceID(t.Spell)}}
+	if receipt.Success, err = saver.Save.Resolve(r.dice); err != nil {
+		return err
+	}
+	if receipt.Success {
+		encounter.EndTurnEffect(t.ID, t.TargetID)
+		receipt.Reason = fmt.Sprintf("%s succeeds on the repeated Wisdom save: Phantasmal Killer ends on it.", name)
+		r.areaSaves = append(r.areaSaves, receipt)
+		return nil
+	}
+	rolls, total, err := srd521.RollCohortDice(t.Dice, t.Sides, r.dice)
+	if err != nil {
+		return err
+	}
+	hp, taken, resisted, err := damageCreature(ctx, r.tx, r.campaignID, t.TargetID, srd521.DamagePart{Type: t.DamageType, Amount: total}, encounter)
+	if err != nil {
+		return err
+	}
+	encounter.SetHP(t.TargetID, hp)
+	receipt.Dice, receipt.Damage = rolls, taken
+	receipt.Reason = fmt.Sprintf("%s fails the repeated Wisdom save and takes %d psychic damage (%s)%s.", name, taken, joinFaces(rolls), srd521.ResistanceNote(resisted))
+	if hp <= 0 {
+		encounter.EndTurnEffect(t.ID, t.TargetID)
+	}
+	r.areaSaves = append(r.areaSaves, receipt)
+	return nil
+}
+
+// confirmPhantasmal rolls the target's Wisdom save and the Psychic dice: all of
+// them on a failure, which leaves the spell on it, half on a success, which
+// ends the spell.
+func confirmPhantasmal(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, t game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
+	if !activeEncounter(encounter) || t.Kind != "creature" || encounterActor(encounter, t.ID) == nil || t.Defense == nil {
+		return ErrActionRefresh
+	}
+	saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, t.ID, "wisdom", "none", dc, encounter)
+	if err != nil || saver.Defense == nil {
+		return cmpErr(err)
+	}
+	ok, err := saver.Save.Resolve(dice)
+	if err != nil {
+		return err
+	}
+	rolls, total, err := srd521.RollPhantasmal(r.SlotLevel, dice)
+	if err != nil {
+		return ErrActionRefresh
+	}
+	r.Dice, r.Total = rolls, total
+	amount := total
+	if ok {
+		amount = total / 2
+	}
+	hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, t.ID, srd521.DamagePart{Type: "psychic", Amount: amount}, encounter)
+	if err != nil {
+		return err
+	}
+	encounter.SetHP(t.ID, hp)
+	outcome := fmt.Sprintf("%s: takes %d psychic damage", saveWord(ok, "wisdom"), taken) + srd521.ResistanceNote(resisted)
+	switch {
+	case ok:
+		outcome += ", and the spell ends"
+	case hp > 0 && activeEncounter(encounter):
+		encounter.AddTurnEffect(combat.TurnEffect{ID: request.ActionID.String(), Kind: combat.TurnEffectPhantasmal, Spell: srd521.PhantasmalKillerSpell, CasterID: pc.ID, TargetID: t.ID, At: combat.TurnEnd, Ability: "wisdom", DC: dc, Dice: len(rolls), Sides: srd521.PhantasmalSides, DamageType: "psychic", Concentration: true}, srd521.EncounterRoundsPerMinute)
+		outcome += "; it has Disadvantage on ability checks and attack rolls, and at the end of each of its turns it saves again, taking the damage again on a failure"
+	}
+	r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
 	return nil
 }

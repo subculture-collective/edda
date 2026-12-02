@@ -17,6 +17,12 @@ import "fmt"
 // in a 5-foot radius, attack rolls against it have Advantage, and it can't
 // benefit from the Invisible condition.
 //
+// Heroism (SRD 5.2.1 PDF p. 140; adapted): a level 1 Action cast, Verbal and
+// Somatic, on a willing creature the caster touches, with Concentration for up
+// to 1 minute. The creature is immune to the Frightened condition and, at the
+// start of each of its turns, gains Temporary Hit Points equal to the caster's
+// spellcasting ability modifier; a modifier of 0 or less gives none.
+//
 // Command (SRD 5.2.1 PDF p. 116; adapted): an Action cast with Verbal only.
 // Each creature the caster can see within 60 feet, one for each slot level,
 // makes a Wisdom saving throw or follows the one-word command on its next
@@ -25,6 +31,7 @@ const (
 	SearingSmiteSpell = "searing-smite"
 	ShiningSmiteSpell = "shining-smite"
 	CommandSpell      = "command"
+	HeroismSpell      = "heroism"
 
 	SearingSmiteSides   = 6
 	SearingSmiteSeconds = 60
@@ -60,6 +67,11 @@ func RollShiningSmite(slot int, dice Dice) ([]int, int, error) {
 	}
 	return RollCohortDice(ShiningSmiteDice(slot), SearingSmiteSides, dice)
 }
+
+// HeroismTempHP is the Temporary Hit Points Heroism gives at the start of each
+// of its creature's turns: the caster's spellcasting ability modifier, with no
+// minimum.
+func HeroismTempHP(modifier int) int { return max(0, modifier) }
 
 // CommandTargets is how many creatures a Command with the slot affects.
 func CommandTargets(slot int) int { return max(1, slot) }

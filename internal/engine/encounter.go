@@ -224,6 +224,9 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			if sap := encounter.TakeSap(npc.ID); sap != "" {
 				target.Disadvantage = append(target.Disadvantage, sap)
 			}
+			if encounter.Haunted(npc.ID) {
+				target.Disadvantage = append(target.Disadvantage, srd521.PhantasmalDisadvantage)
+			}
 			// Blur does too, unless the NPC perceives the player another way.
 			blurred, err := blurredAgainst(ctx, tx, campaignID, encounter, player, npc)
 			if err != nil {

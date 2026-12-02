@@ -405,7 +405,7 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 		e.Active().Prone = false
 	case EncounterMove, EncounterApproach, EncounterRetreat:
 		if kind == EncounterApproach {
-			if reason := e.Active().CanApproach(e.other().ID.String()); reason != "" {
+			if reason := e.conditionsOf(*e.Active()).CanApproach(e.other().ID.String()); reason != "" {
 				return fmt.Errorf("%s", reason)
 			}
 		}
@@ -577,7 +577,7 @@ func (e *Encounter) FreeMove(kind string, feet int, feature string) error {
 		return fmt.Errorf("%s", reason)
 	}
 	if kind == EncounterApproach {
-		if reason := a.CanApproach(e.other().ID.String()); reason != "" {
+		if reason := e.conditionsOf(*a).CanApproach(e.other().ID.String()); reason != "" {
 			return fmt.Errorf("%s", reason)
 		}
 	}
@@ -815,7 +815,7 @@ func (e *Encounter) NPCCharmed() bool {
 // obscurement of the live zone it stands in. No supported record grants a sense
 // that sees Invisible creatures or through a Heavily Obscured area.
 func (e *Encounter) combatant(a EncounterActor) srd521.Combatant {
-	return srd521.Combatant{ID: a.ID.String(), Conditions: e.shiningView(a.ID, a.effectiveConditions()), Obscurement: e.Obscurement(a.ID)}
+	return srd521.Combatant{ID: a.ID.String(), Conditions: e.conditionsOf(a), Obscurement: e.Obscurement(a.ID)}
 }
 
 // effectiveConditions is the actor's conditions as its rules read them: an

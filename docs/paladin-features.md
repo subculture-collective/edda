@@ -75,10 +75,13 @@ turn, its Bonus Action and 1 Hit Point; the preview is inert and states the cost
 The pool, Hit Points, ended Poisoned instances and the spent Bonus Action save
 together, and a replayed confirmation returns the saved receipt.
 
-**Limit.** The two-actor encounter has no allied participant, so the only creature
-the action touches is the Paladin itself. `srd521.ResolveLayOnHands` already takes
-any target within touch, with its own Hit Points and conditions, but nothing
-offers another creature, and the action is not available outside an encounter.
+**On an ally.** The request's `target_id` names the touched creature: the
+Paladin (or none) or a living ally ruled within 5 feet. The preview lists each
+with its own availability, and the web asks which one. An ally's Hit Points
+are private: on an ally the entry must name its points (`heal-N`, not
+`heal-max`), a refusal never says how many it is missing, and the receipt and
+narrative give the healing, not its Hit Points. A foe and a creature outside
+the encounter are refused. The action is not available outside an encounter.
 Restoring Touch (#874, below) shares this pool.
 
 ## Extra Attack (#868)
@@ -249,13 +252,34 @@ Strike and a spell attack get nothing. A new cast replaces the earlier one.
 no hit in play yet: `DivineFavorApplies` and `ApplyDivineFavor` are rules
 functions with tests, and the attack path that generalises weapon attacks must
 call them and `Encounter.OpenSmite(target, srd521.StrikeMeleeWeapon)` after a
-hit. Only the two-actor encounter casts a smite. Searing Smite and Shining Smite
-(#916, #928) reuse the window but are not implemented.
+hit. Searing Smite and Shining Smite reuse the window (below).
+
+## Searing Smite, Shining Smite, Heroism and Command (#916, #917, #928, #912, #907)
+
+These cast through the same cohort path and use [turn effects](turn-effects.md).
+
+- **Searing Smite** (level 1, Bonus Action, Verbal, no Concentration) follows
+  an open smite window: the slot's d6 Fire on the hit (2d6 at level 2), then
+  the same dice at the start of each of the target's turns, followed by a
+  Constitution save that ends it on a success. It needs the target's ruled
+  Constitution save. Paladin only.
+- **Shining Smite** (level 2, Bonus Action, Verbal, Concentration up to 1
+  minute) follows the same window: 2d6 Radiant, 1d6 more for each slot level
+  above 2. Until it ends, attack rolls against the target (the player's
+  weapon, Unarmed Strike and spell attacks, and allies' attacks) have
+  Advantage and its Invisible instances are ignored, not deleted. Paladin only.
+- **Heroism** (level 1, Action, Concentration up to 1 minute) touches the
+  Paladin in an encounter: immune to Frightened, and Temporary Hit Points equal
+  to the Charisma modifier at the start of each of its turns, with no minimum.
+  Pools keep the higher, so they never stack.
+- **Command** (level 1, Action, Verbal) makes each chosen foe it can see within
+  60 feet, one per slot level, save Wisdom or follow Approach, Drop, Flee,
+  Grovel or Halt on its next turn.
 
 ## Not covered
 
-The remaining Paladin spells (Command, Heroism, Protection from Evil and Good,
-Searing Smite, Shining Smite and the Bless extension) and the other feature and
+The remaining Paladin spells (Protection from Evil and Good and the Bless
+extension) and the other feature and
 level applications of #846 stay in their own items. The web offers Lay On Hands
 and the cohort spell panel; the terminal lists the capabilities, casts through
 `/spell` and says it has no encounter command.

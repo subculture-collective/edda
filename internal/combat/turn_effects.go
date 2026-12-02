@@ -28,6 +28,15 @@ const (
 	// against it have Advantage and it can't benefit from the Invisible
 	// condition. It acts on no turn and ends with the caster's Concentration.
 	TurnEffectShining = "shining-smite"
+	// TurnEffectHeroism is Heroism on a creature: Temporary Hit Points (Amount)
+	// at the start of each of its turns and immunity to Frightened, while the
+	// caster concentrates.
+	TurnEffectHeroism = "heroism"
+	// TurnEffectPhantasmal is Phantasmal Killer: a Wisdom save at the end of
+	// each of the target's turns, its Psychic dice on a failure, the end of the
+	// spell on a success. The target has Disadvantage on attack rolls
+	// meanwhile. It ends with the caster's Concentration.
+	TurnEffectPhantasmal = "phantasmal-killer"
 
 	// ShiningAdvantage labels the Advantage Shining Smite gives attack rolls
 	// against its target.
@@ -52,6 +61,8 @@ type TurnEffect struct {
 	Dice       int    `json:"dice,omitempty"`
 	Sides      int    `json:"sides,omitempty"`
 	DamageType string `json:"damage_type,omitempty"`
+	// Amount is a fixed quantity, such as Heroism's Temporary Hit Points.
+	Amount int `json:"amount,omitempty"`
 	// Choice is the caster's choice, such as Command's word.
 	Choice string `json:"choice,omitempty"`
 	// Concentration marks an effect that ends when the caster's Concentration
@@ -155,4 +166,27 @@ func (e *Encounter) shiningView(id uuid.UUID, c srd521.Conditions) srd521.Condit
 	}
 	visible, _ := c.Clone().Without(func(i srd521.ConditionInstance) bool { return i.Condition == srd521.ConditionInvisible })
 	return visible
+}
+
+// Heroic reports a creature under Heroism, which is immune to Frightened.
+func (e *Encounter) Heroic(target uuid.UUID) bool {
+	return e != nil && slices.ContainsFunc(e.TurnEffects, func(t TurnEffect) bool { return t.Kind == TurnEffectHeroism && t.TargetID == target })
+}
+
+// conditionsOf is a creature's conditions as the rules read them in this
+// encounter: its own view (Aura of Courage, a spell's Invisible), Frightened
+// suppressed under Heroism, and Invisible under Shining Smite. No instance is
+// deleted.
+func (e *Encounter) conditionsOf(a EncounterActor) srd521.Conditions {
+	c := a.effectiveConditions()
+	if e.Heroic(a.ID) {
+		c = srd521.SuppressFrightened(c)
+	}
+	return e.shiningView(a.ID, c)
+}
+
+// Haunted reports a creature under Phantasmal Killer, whose attack rolls have
+// Disadvantage.
+func (e *Encounter) Haunted(id uuid.UUID) bool {
+	return e != nil && slices.ContainsFunc(e.TurnEffects, func(t TurnEffect) bool { return t.Kind == TurnEffectPhantasmal && t.TargetID == id })
 }

@@ -332,6 +332,17 @@ is the player's own `escape` action; Edda's NPC does not try to break free.
 Sunburst ending magical Darkness and Magic Missile's Shield immunity have no
 model.
 
+## Phantasmal Killer
+
+Part of the Wizard tracker (#2153; #1927, #1928, #1929). Level 4, Action,
+Verbal and Somatic, Concentration up to 1 minute, a creature the caster sees
+within 120 feet. It is cast like Hold Monster: the creature needs its ruled
+Wisdom save. A failure deals 4d10 Psychic (1d10 more for each slot level above
+4) and leaves a [turn effect](turn-effects.md): its attack rolls have
+Disadvantage, and at the end of each of its turns it saves again, taking the
+damage again on a failure and ending the spell on a success. A first success
+halves the damage and ends the spell. Encounter only.
+
 ## Temporary Hit Points
 
 Part of #2168 (#2067). A character's pool is saved as `stats.srd521_temp_hp`

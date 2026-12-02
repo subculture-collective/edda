@@ -124,7 +124,11 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 		liveID = concentration.ID
 	}
 	for _, t := range encounter.EndConcentrationEffects(liveID) {
-		r.areaNotes = append(r.areaNotes, fmt.Sprintf("Shining Smite ends on %s: its concentration ended.", actorName(encounter, t.TargetID)))
+		label := t.Spell
+		if s, ok := srd521.CohortSpellByID(t.Spell); ok {
+			label = s.Label
+		}
+		r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s ends on %s: its concentration ended.", label, actorName(encounter, t.TargetID)))
 	}
 	if h := encounter.Hail; h != nil && fixture != nil {
 		if ruling, ok := ruleFor(caster, srd521.IceStormSpell, 4); ok {

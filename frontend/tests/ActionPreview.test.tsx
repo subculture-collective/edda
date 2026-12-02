@@ -687,6 +687,21 @@ it('offers the isolated Paladin Lay On Hands with its choice as the entry', asyn
   expect(previewCharacterAction).toHaveBeenLastCalledWith('paladin', { actor_id: 'hero', kind: 'combat-lay-on-hands', entry_id: 'heal-max+poison' });
 });
 
+// The touched creature is chosen from the preview: the Paladin or an ally.
+it('asks which creature Lay On Hands touches', async () => {
+  const paladin = { ...sheet, scope: 'paladin-5-features-isolated-fixture', capabilities: [{ id: 'lay-on-hands', label: 'Lay On Hands', source_id: 's', playable: true }], resources: [{ id: 'lay-on-hands', label: 'Lay On Hands (pool)', current: 25, maximum: 25, source_id: 's' }] } as unknown as CharacterSheetProjection;
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-lay-on-hands', entry_id: 'heal-5' }, targets: [{ id: 'hero', label: 'Yourself', unavailable_reason: 'the creature is missing only 0 Hit Points' }, { id: 'hound', label: 'Hound', distance_feet: 5 }], costs: [{ resource_id: 'bonus-action', amount: 1 }, { resource_id: 'lay-on-hands', amount: 5 }] });
+  vi.mocked(confirmCharacterAction).mockResolvedValueOnce({ action_id: 'laid', turn_number: 1, narrative: 'Lay On Hands with a Bonus Action on Hound.', state_changes: [], combat_active: true, resolution_events: [] });
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="paladin" actorId="hero" sheet={paladin} /></QueryClientProvider>);
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'combat-lay-on-hands:heal-5');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(await screen.findByRole('button', { name: 'Confirm action' })).toBeDisabled();
+  await userEvent.selectOptions(screen.getByLabelText('Creature to touch'), 'hound');
+  await userEvent.click(screen.getByRole('button', { name: 'Confirm action' }));
+  expect(await screen.findByText('Action saved.')).toBeVisible();
+  expect(vi.mocked(confirmCharacterAction).mock.calls[0][1]).toMatchObject({ target_id: 'hound', intent: { kind: 'combat-lay-on-hands', entry_id: 'heal-5' } });
+});
+
 it('hides Lay On Hands from a sheet without the feature', () => {
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="fighter" actorId="hero" sheet={{ ...sheet, scope: 'fighter-3-features-isolated-fixture' } as unknown as CharacterSheetProjection} /></QueryClientProvider>);
   const values = Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value);
