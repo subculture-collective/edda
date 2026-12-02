@@ -14,7 +14,7 @@ test fixture: it grants no production class, level or spell eligibility.
 The class feature Sorcerer, Wizard and [Paladin](paladin-features.md#spellcasting-855)
 cast cohort spells through the same path with their own entitlement and slots;
 the Paladin also casts Divine Smite and Divine Favor, which no other class can
-prepare. The class feature [Druid](druid-features.md#spellcasting-637) casts with Wisdom from
+prepare. The class feature [Cleric](cleric-features.md#spellcasting-556-503) casts with Wisdom from the printed Cleric list and its Life Domain spells. The class feature [Druid](druid-features.md#spellcasting-637) casts with Wisdom from
 the printed Druid list and its Circle of the Land spells. The class feature [Warlock](warlock-features.md#pact-magic) casts with Charisma
 from its Pact Magic slots. An
 entitled test Ranger casts the [Ranger spells](#ranger-spells) below and any cohort
