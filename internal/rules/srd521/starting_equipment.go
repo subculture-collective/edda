@@ -6,16 +6,18 @@ import (
 	"strings"
 )
 
-// Class starting equipment (SRD 5.2.1 PDF pp. 28, 36, 41, 57, 61, 64 and 77;
-// adapted, see Attribution). A character takes exactly one of the class's two
-// packages. A package grants items and Gold Pieces only: no item is equipped by
+// Class starting equipment (SRD 5.2.1 PDF pp. 28, 36, 41, 47, 57, 61, 64 and
+// 77; adapted, see Attribution). A character takes exactly one of the class's
+// packages: two, or the Fighter's three. A package grants items and Gold Pieces only: no item is equipped by
 // it, and it grants no mastery, proficiency or item effect.
 
 const (
 	// EquipmentPackageA is the class's item package; EquipmentPackageB is
-	// Gold Pieces only.
+	// Gold Pieces only, except for the Fighter, whose B is a second item
+	// package and whose EquipmentPackageC is Gold Pieces only.
 	EquipmentPackageA = "a"
 	EquipmentPackageB = "b"
+	EquipmentPackageC = "c"
 )
 
 // EquipmentGrant is one inventory record a package adds. ID is the catalogue's
@@ -42,6 +44,12 @@ type classEquipment struct {
 	tool int
 }
 
+// altStartingEquipment is a second item package B, the Fighter's (PDF p. 47).
+// A class that has one takes its Gold Pieces only package as C.
+var altStartingEquipment = map[string]EquipmentPackage{
+	"fighter": {Items: []EquipmentGrant{grant("studded-leather-armor", "Studded Leather Armor", "armor", 1), grant("scimitar", "Scimitar", "weapon", 1), grant("shortsword", "Shortsword", "weapon", 1), grant("longbow", "Longbow", "weapon", 1), grant("arrows", "Arrows", "misc", 20), grant("quiver", "Quiver", "misc", 1), grant("dungeoneers-pack", "Dungeoneer's Pack", "misc", 1)}, Gold: 11},
+}
+
 func grant(id, name, itemType string, quantity int) EquipmentGrant {
 	return EquipmentGrant{ID: id, Name: name, ItemType: itemType, Quantity: quantity}
 }
@@ -55,6 +63,7 @@ var classStartingEquipment = map[string]classEquipment{
 	"ranger":    {[]EquipmentGrant{grant("studded-leather-armor", "Studded Leather Armor", "armor", 1), grant("scimitar", "Scimitar", "weapon", 1), grant("shortsword", "Shortsword", "weapon", 1), grant("longbow", "Longbow", "weapon", 1), grant("arrows", "Arrows", "misc", 20), grant("quiver", "Quiver", "misc", 1), grant("druidic-focus-sprig-of-mistletoe", "Druidic Focus (sprig of mistletoe)", "misc", 1), grant("explorers-pack", "Explorer's Pack", "misc", 1)}, 7, 150, 0},
 	"rogue":     {[]EquipmentGrant{grant("leather-armor", "Leather Armor", "armor", 1), grant("dagger", "Dagger", "weapon", 2), grant("shortsword", "Shortsword", "weapon", 1), grant("shortbow", "Shortbow", "weapon", 1), grant("arrows", "Arrows", "misc", 20), grant("quiver", "Quiver", "misc", 1), grant("thieves-tools", "Thieves' Tools", "misc", 1), grant("burglars-pack", "Burglar's Pack", "misc", 1)}, 8, 100, 0},
 	"sorcerer":  {[]EquipmentGrant{grant("spear", "Spear", "weapon", 1), grant("dagger", "Dagger", "weapon", 2), grant("arcane-focus-crystal", "Arcane Focus (crystal)", "misc", 1), grant("dungeoneers-pack", "Dungeoneer's Pack", "misc", 1)}, 28, 50, 0},
+	"fighter":   {[]EquipmentGrant{grant("chain-mail", "Chain Mail", "armor", 1), grant("greatsword", "Greatsword", "weapon", 1), grant("flail", "Flail", "weapon", 1), grant("javelin", "Javelin", "weapon", 8), grant("dungeoneers-pack", "Dungeoneer's Pack", "misc", 1)}, 4, 155, 0},
 	"wizard":    {[]EquipmentGrant{grant("dagger", "Dagger", "weapon", 2), grant("arcane-focus-quarterstaff", "Arcane Focus (Quarterstaff)", "weapon", 1), grant("robe", "Robe", "misc", 1), grant("spellbook", "Spellbook", "misc", 1), grant("scholars-pack", "Scholar's Pack", "misc", 1)}, 5, 55, 0},
 }
 
@@ -84,10 +93,39 @@ func StartingEquipmentFor(class, id, tool string) (EquipmentPackage, bool) {
 			items = slices.Insert(items, equipment.tool, grant(tool, toolName(tool), "misc", 1))
 		}
 		return EquipmentPackage{ID: id, Items: items, Gold: equipment.gold}, true
-	case ok && id == EquipmentPackageB && tool == "":
+	case ok && id == EquipmentPackageB && tool == "" && hasAlt(class):
+		alt := altStartingEquipment[class]
+		return EquipmentPackage{ID: id, Items: slices.Clone(alt.Items), Gold: alt.Gold}, true
+	case ok && tool == "" && id == goldPackage(class):
 		return EquipmentPackage{ID: id, Items: []EquipmentGrant{}, Gold: equipment.other}, true
 	}
 	return EquipmentPackage{}, false
+}
+
+func hasAlt(class string) bool {
+	_, ok := altStartingEquipment[class]
+	return ok
+}
+
+// goldPackage is the ID of the class's Gold Pieces only package.
+func goldPackage(class string) string {
+	if hasAlt(class) {
+		return EquipmentPackageC
+	}
+	return EquipmentPackageB
+}
+
+// StartingEquipmentIDs lists the class's package IDs in order: a and b, or a,
+// b and c for the Fighter.
+func StartingEquipmentIDs(class string) []string {
+	_, ok := classStartingEquipment[class]
+	switch {
+	case !ok:
+		return nil
+	case hasAlt(class):
+		return []string{EquipmentPackageA, EquipmentPackageB, EquipmentPackageC}
+	}
+	return []string{EquipmentPackageA, EquipmentPackageB}
 }
 
 // toolName is a tool's display name: Artisan's Tools and Cook's Utensils take

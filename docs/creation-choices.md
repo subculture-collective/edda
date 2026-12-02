@@ -1,6 +1,6 @@
 # Starting equipment and subclass choices
 
-Class starting equipment (#433, #554, #635, #785, #982, #1762, #1177) and the level 3
+Class starting equipment (#433, #554, #635, #730, #785, #982, #1762, #1177) and the level 3
 subclass (#442, #517, #567, #651), from SRD 5.2.1 PDF pp. 28–43, 57, 64 and 77.
 CC-BY-4.0 attribution and Edda's adaptations are in
 [SRD 5.2.1 conformance](srd-5.2.1-conformance.md).
@@ -10,7 +10,7 @@ CC-BY-4.0 attribution and Edda's adaptations are in
 | Choice | Who |
 | --- | --- |
 | Cleric package `a` or `b` | Every player, in SRD 5.2.1 creation of the Human Acolyte Cleric (web and API) |
-| Barbarian, Druid, Ranger, Sorcerer or Wizard package | Entitled level 1 test characters only |
+| Barbarian, Druid, Fighter, Ranger, Sorcerer or Wizard package | Entitled level 1 test characters only |
 | Path of the Berserker, College of Lore, Life Domain, Circle of the Land, Warrior of the Open Hand, Draconic Sorcery, Evoker | Entitled level 3 test characters only |
 
 Creation admits only the Human Soldier Fighter and the Human Acolyte Cleric. Each
@@ -118,6 +118,20 @@ third package, a tool and a changed quantity or amount are never offered. The
 package grants inventory and gold only. A test compares both packages with the
 pinned Paladin catalogue. The Paladin has no subclass choice here, so the fixture
 exists at level 1 only. The one-package and atomic confirmation rules above apply.
+
+## Fighter starting equipment (#730)
+
+The Fighter has three packages (PDF p. 47). A is Chain Mail, a Greatsword, a
+Flail, 8 Javelins, a Dungeoneer's Pack and 4 GP; B is Studded Leather Armor, a
+Scimitar, a Shortsword, a Longbow, 20 Arrows, a Quiver, a Dungeoneer's Pack and
+11 GP; C is 155 GP. The level 1 creation fixture offers `a`, `b` and `c`, and
+the player takes exactly one; the others close with it. A pack is one inventory
+record, as for every class; its contents are not split out. The packages grant
+inventory and gold only: nothing is equipped and no item effect applies. A test
+compares all three with the pinned Fighter catalogue. The supported Human
+Soldier Fighter creation is unchanged and takes no package; this is the test
+fixture only. The Fighter has no subclass choice here, so the fixture exists at
+level 1 only.
 
 ## First-class traits and orders (#432, #553, #559, #634, #641, #729, #784)
 

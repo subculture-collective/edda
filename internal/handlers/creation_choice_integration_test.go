@@ -192,10 +192,11 @@ func confirmChoiceOnce(t *testing.T, c *classTable, intent game.ActionIntent, st
 }
 
 func TestIntegrationStartingEquipmentChoice(t *testing.T) {
-	for class, hp := range map[string]int{"barbarian": 14, "druid": 10, "ranger": 12, "rogue": 10, "sorcerer": 8, "wizard": 8} {
-		for _, id := range []string{"a", "b"} {
+	for class, hp := range map[string]int{"barbarian": 14, "druid": 10, "fighter": 12, "ranger": 12, "rogue": 10, "sorcerer": 8, "wizard": 8} {
+		ids := srd521.StartingEquipmentIDs(class)
+		for _, id := range ids {
 			c := newChoiceTable(t, class, 1, hp, 0)
-			if sheet := c.sheet(); len(sheet.CreationChoices) != 2 {
+			if sheet := c.sheet(); len(sheet.CreationChoices) != len(ids) {
 				t.Fatalf("%s sheet: %+v", class, sheet.CreationChoices)
 			}
 			pack, ok := srd521.StartingEquipmentPackage(class, id)
@@ -216,10 +217,11 @@ func TestIntegrationStartingEquipmentChoice(t *testing.T) {
 			if records != len(pack.Items)+1 || units != want || gold != pack.Gold || worn != 0 {
 				t.Fatalf("%s %s: records=%d units=%d gold=%d worn=%d", class, id, records, units, gold, worn)
 			}
-			// The other package is gone with the one taken.
-			other := map[string]string{"a": "b", "b": "a"}[id]
-			if preview := c.prepare(game.ActionIntent{Kind: srd521.ChooseStartingEquipment, EntryID: other}); preview.Available {
-				t.Fatalf("%s offered both: %+v", class, preview)
+			// The other packages are gone with the one taken.
+			for _, other := range ids {
+				if preview := c.prepare(game.ActionIntent{Kind: srd521.ChooseStartingEquipment, EntryID: other}); other != id && preview.Available {
+					t.Fatalf("%s offered two: %+v", class, preview)
+				}
 			}
 		}
 	}

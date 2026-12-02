@@ -13,7 +13,8 @@ import (
 // grant no class eligibility and no feature effect.
 
 const (
-	// ChooseStartingEquipment takes package "a" or "b" (the entry ID).
+	// ChooseStartingEquipment takes package "a" or "b", or the Fighter's "a",
+	// "b" or "c" (the entry ID).
 	ChooseStartingEquipment = "starting-equipment"
 	// ChooseSubclass takes the subclass the entry ID names.
 	ChooseSubclass = "choose-subclass"
@@ -163,6 +164,7 @@ var creationChoiceClasses = map[string]creationChoiceClass{
 	"bard":      {"Bard", 8, 5, []string{"dexterity", "charisma"}},
 	"cleric":    {"Cleric", 8, 5, []string{"wisdom", "charisma"}},
 	"druid":     {"Druid", 8, 5, []string{"intelligence", "wisdom"}},
+	"fighter":   {"Fighter", 10, 6, []string{"strength", "constitution"}},
 	"monk":      {"Monk", 8, 5, []string{"strength", "dexterity"}},
 	"paladin":   {"Paladin", 10, 6, []string{"wisdom", "charisma"}},
 	"ranger":    {"Ranger", 10, 6, []string{"strength", "dexterity"}},
@@ -243,7 +245,7 @@ func projectCreationChoiceFixture(sheet *CharacterSheet, b *Build, level, hp, ma
 	sheet.Scope = fmt.Sprintf("%s-%d%s", b.Class, level, creationChoiceScopeSuffix)
 	switch {
 	case kind == ChooseStartingEquipment && f.EquipmentPackage == "":
-		for _, id := range []string{EquipmentPackageA, EquipmentPackageB} {
+		for _, id := range StartingEquipmentIDs(b.Class) {
 			tool := ""
 			if id == EquipmentPackageA {
 				tool = f.Tool
