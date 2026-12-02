@@ -93,6 +93,39 @@ func ReadWardingBond(ctx context.Context, database statedb.DBTX, campaign, targe
 	return nil, rows.Err()
 }
 
+// SeparatedWardingBonds lists the casters whose Warding Bond on target has
+// ended because the two are no longer together: in different scenes, or with
+// the target's ruling placing it more than 60 feet from the caster. A missing
+// or unreadable ruling is unknown, which does not end it. The caller removes
+// each link in its own transaction, so the bond does not resume when the two
+// come within 60 feet again.
+func SeparatedWardingBonds(ctx context.Context, database statedb.DBTX, campaign, target uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := database.Query(ctx, `SELECT c.id,t.stats->'`+spellTargetKey+`',t.current_location_id,c.current_location_id FROM player_characters c JOIN player_characters t ON t.id=$2 AND t.campaign_id=c.campaign_id WHERE c.campaign_id=$1 AND c.stats#>>'{srd521,casting,spell_cohort,warding_bond,target_id}'=$3 ORDER BY c.id`, campaign, target, target.String())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []uuid.UUID
+	for rows.Next() {
+		var caster uuid.UUID
+		var ruling []byte
+		var targetAt, casterAt *uuid.UUID
+		if err := rows.Scan(&caster, &ruling, &targetAt, &casterAt); err != nil {
+			return nil, err
+		}
+		switch {
+		case targetAt != nil && casterAt != nil && *targetAt != *casterAt:
+			out = append(out, caster)
+		case targetAt == nil:
+		default:
+			if f, ok := parseSpellTarget(ruling, caster, targetAt, false); ok && *f.Distance > srd521.WardingBondRangeFeet {
+				out = append(out, caster)
+			}
+		}
+	}
+	return out, rows.Err()
+}
+
 // ApplyWardingBond adds the bond's +1 to the target's AC and saving throws,
 // once, and lists its Resistances.
 func ApplyWardingBond(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, now int, sheet *srd521.CharacterSheet) error {

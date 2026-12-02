@@ -378,3 +378,66 @@ func TestIntegrationEvilWards(t *testing.T) {
 		t.Fatalf("Dispel: %+v", dispel)
 	}
 }
+
+// ring gives owner an equipped platinum ring of gp worth.
+func (e *circleEnv) ring(owner uuid.UUID, gp int) {
+	e.t.Helper()
+	e.exec(`INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,quantity,equipped,properties) VALUES($1,$2,'Platinum ring','misc','common',1,true,$3::jsonb)`, e.campaign, owner, `{"srd521_id":"platinum-ring","value_gp":`+strconv.Itoa(gp)+`}`)
+}
+
+// fall makes actor fall feet and returns its receipt.
+func (e *circleEnv) fall(actor uuid.UUID, feet int) srd521.FallReceipt {
+	e.t.Helper()
+	id := uuid.NewString()
+	e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_fall}',$2::jsonb) WHERE id=$1`, actor, e.encode(map[string]any{"id": id, "height_feet": feet, "landing": "solid", "flying": false, "onto_creature": false, "fall_prevention": false}))
+	return receiptAs[srd521.FallReceipt](e.t, e.confirm(e.request(game.ActionIntent{ActorID: actor, Kind: srd521.FallResolve, EntryID: id})))
+}
+
+// #931: a Warding Bond ends for good when its caster drops to 0 Hit Points or
+// when the two come apart, and never resumes.
+func TestIntegrationWardingBondEndsForGood(t *testing.T) {
+	e := newCircleEnv(t, "Warding Bond ends")
+	e.ring(e.mira, 50)
+	e.ring(e.bram, 50)
+	bonded := func() bool {
+		return e.scalar(`SELECT stats#>>'{srd521,casting,spell_cohort,warding_bond,target_id}' FROM player_characters WHERE id=$1`, e.mira) != ""
+	}
+	warded := func() bool {
+		return slices.ContainsFunc(e.sheetOf(e.bram).Resistances, func(s srd521.ResistanceSource) bool { return s.Name == "Warding Bond" })
+	}
+	e.cast("warding-bond", 2, e.bram)
+	if !bonded() || !warded() {
+		t.Fatal("no bond")
+	}
+	// Beyond 60 feet the bond protects nothing, and the next damage to Bram ends
+	// it for good: within 60 feet again it does not resume.
+	e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_spell_target}',$2::jsonb) WHERE id=$1`, e.bram, e.encode(e.targetRuling(61, "none", true)))
+	if warded() {
+		t.Fatal("bond at 61 feet")
+	}
+	e.fall(e.bram, 10)
+	e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_spell_target}',$2::jsonb) WHERE id=$1`, e.bram, e.encode(e.targetRuling(5, "none", true)))
+	if bonded() || warded() {
+		t.Fatal("the bond resumed after the two came together again")
+	}
+	// A bond that holds shares damage; the caster falling to 0 Hit Points ends it,
+	// and healing her does not bring it back.
+	e.exec(`UPDATE player_characters SET hp=12,stats=stats-'srd521_conditions' WHERE id=$1`, e.bram)
+	e.refill()
+	e.cast("warding-bond", 2, e.bram)
+	e.exec(`UPDATE player_characters SET hp=1 WHERE id=$1`, e.mira)
+	e.fall(e.mira, 20)
+	if e.scalar(`SELECT hp::text FROM player_characters WHERE id=$1`, e.mira) != "0" || bonded() {
+		t.Fatalf("caster at 0 HP: bonded=%v", bonded())
+	}
+	e.exec(`UPDATE player_characters SET hp=40,stats=(stats-'srd521_death_saves')-'srd521_conditions' WHERE id=$1`, e.mira)
+	if bonded() || warded() {
+		t.Fatal("the bond came back when the caster was healed")
+	}
+	// A new cast on either creature replaces the older bond: only one remains.
+	e.refill()
+	e.cast("warding-bond", 2, e.bram)
+	if !bonded() || !warded() {
+		t.Fatal("recast")
+	}
+}
