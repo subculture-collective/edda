@@ -38,14 +38,19 @@ func storeRangerEffect(ctx context.Context, tx pgx.Tx, campaignID, recipient uui
 }
 
 // confirmRanger commits one Ranger spell's effect in the cast's transaction.
-func confirmRanger(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, targets []game.CohortTarget, request PreparedAction, r *srd521.CohortCastReceipt) error {
+func confirmRanger(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, sheet *srd521.CharacterSheet, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
 	plan := prepared.Cohort
 	spell := plan.Spell
 	result := func(t game.CohortTarget, outcome string) {
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
 	}
 	switch spell.ID {
-	case srd521.LongstriderSpell, srd521.BarkskinSpell, srd521.DarkvisionSpell:
+	case srd521.LongstriderSpell, srd521.BarkskinSpell, srd521.DarkvisionSpell, srd521.WaterBreathingSpell, srd521.WaterWalkSpell, srd521.NondetectionSpell:
+		if spell.ID == srd521.NondetectionSpell {
+			if err := consumeMaterial(ctx, tx, campaignID, pc.ID, plan.Material); err != nil {
+				return err
+			}
+		}
 		for _, t := range targets {
 			effect := srd521.RangerEffect{Spell: spell.ID, CastID: request.ActionID.String(), CasterID: pc.ID.String(), Potency: srd521.RangerEffectPotency(spell.ID), StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.RangerEffectSeconds(spell.ID)}
 			if err := storeRangerEffect(ctx, tx, campaignID, t.ID, effect, r.TimeAfter); err != nil {
@@ -56,6 +61,12 @@ func confirmRanger(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 				result(t, "gains +10 feet of Speed for 1 hour")
 			case srd521.BarkskinSpell:
 				result(t, "has an Armor Class of 17 if it is lower, for 1 hour")
+			case srd521.WaterBreathingSpell:
+				result(t, "can breathe underwater for 24 hours and keeps its normal respiration")
+			case srd521.WaterWalkSpell:
+				result(t, "can move across liquid surfaces as if they were harmless solid ground for 1 hour; a Bonus Action passes from a surface into the liquid and back, and lava's heat still hurts")
+			case srd521.NondetectionSpell:
+				result(t, "can't be targeted by Divination magic or perceived through magical scrying sensors for 8 hours. Diamond dust consumed")
 			default:
 				result(t, "has Darkvision out to 150 feet for 8 hours")
 			}
@@ -68,6 +79,10 @@ func confirmRanger(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 			}
 		}
 	case srd521.HuntersMarkSpell:
+		if plan.Choice == srd521.CohortMove {
+			result(targets[0], "is now marked by your Hunter's Mark: the same cast, duration and concentration, no new slot")
+			break
+		}
 		result(targets[0], fmt.Sprintf("is marked for up to %d hours: each attack roll of yours that hits it deals 1d6 more Force damage", srd521.HuntersMarkSeconds(r.SlotLevel)/3600))
 	case srd521.EnhanceAbilitySpell:
 		for _, t := range targets {
@@ -102,7 +117,7 @@ func confirmRanger(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 			r.Results = append(r.Results, srd521.CohortResult{Target: "Traps", Outcome: "none is sensed within 120 feet in your line of sight; this does not establish that none is present"})
 		}
 	default:
-		return ErrActionRefresh
+		return confirmWave2(ctx, tx, campaignID, pc, prepared, sheet, targets, encounter, request, r, dice)
 	}
 	return nil
 }

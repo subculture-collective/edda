@@ -615,6 +615,8 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			outcome += fmt.Sprintf("; %d exposed flames are doused", doused)
 		}
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Sleet Storm", Outcome: outcome})
+	case srd521.WindWallSpell:
+		r.Results = append(r.Results, srd521.CohortResult{Target: "Wind Wall", Outcome: fmt.Sprintf("a wall of strong wind rises from the ground along the ruled continuous path, %d feet long, 15 feet high and 1 foot thick, for up to 1 minute; its damage was rolled once, as it appeared; ruled in it: %s", *ruled.Ruling.Size, ruled.Names())})
 	case srd521.InsectPlagueSpell:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Insect Plague", Outcome: "locusts fill the ruled Sphere, Lightly Obscured and Difficult Terrain, for up to 10 minutes"})
 	case srd521.IceStormSpell:

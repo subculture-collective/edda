@@ -126,6 +126,9 @@ type AreaRuling struct {
 	// Anchor is a Web's ruled anchoring: anchored between two solid masses,
 	// layered across a surface, or unanchored. No other spell states it.
 	Anchor string `json:"anchor,omitempty"`
+	// Grounded is a Wind Wall's ruled continuous path along the ground: no
+	// gap, nothing floating. No other spell states it.
+	Grounded *bool `json:"grounded,omitempty"`
 }
 
 // Cover is the cover the area's origin has against one creature.
@@ -154,7 +157,10 @@ func ReadAreaRuling(stats []byte, location *uuid.UUID, spell srd521.CohortSpell,
 	if spell.ID == srd521.WebSpell {
 		keys = append(keys, "anchor")
 	}
-	if !exactFields(raw, keys...) || json.Unmarshal(raw, &r) != nil || (spell.ID == srd521.WebSpell && !slices.Contains([]string{srd521.WebAnchored, srd521.WebSurface, srd521.WebUnanchored}, r.Anchor)) {
+	if spell.ID == srd521.WindWallSpell {
+		keys = append(keys, "grounded")
+	}
+	if !exactFields(raw, keys...) || json.Unmarshal(raw, &r) != nil || (spell.ID == srd521.WebSpell && !slices.Contains([]string{srd521.WebAnchored, srd521.WebSurface, srd521.WebUnanchored}, r.Anchor)) || (spell.ID == srd521.WindWallSpell && (r.Grounded == nil || !*r.Grounded)) {
 		return r, false
 	}
 	reach := spell.RangeFeet

@@ -66,11 +66,6 @@ var rangerCohortSpells = []CohortSpell{
 	{ID: StoneskinSpell, Label: "Stoneskin", Level: 4, Casting: CastingAction, Concentration: 3600, RangeFeet: 5, Somatic: true, MaterialText: "diamond dust worth 100+ GP, consumed", Costly: true},
 }
 
-// IsRangerSpell reports a spell the Ranger path of the cohort owns.
-func IsRangerSpell(id string) bool {
-	return slices.ContainsFunc(rangerCohortSpells, func(s CohortSpell) bool { return s.ID == id })
-}
-
 // rangerChoices are the Ranger spells' explicit options.
 func rangerChoices(id string) []SpellChoice {
 	switch id {
@@ -88,7 +83,7 @@ func rangerChoices(id string) []SpellChoice {
 			{ID: CohortRitualPrefix + AlarmMental, Label: "Mental, cast as a Ritual (10 minutes longer; no slot)", Slotless: true},
 		}
 	}
-	return nil
+	return wave2Choices(id)
 }
 
 // EnhanceAbilities are the abilities Enhance Ability can name: not Constitution.
@@ -189,6 +184,7 @@ func ApplyRangerEffects(sheet *CharacterSheet, effects []RangerEffect, recipient
 	if sheet == nil || len(effects) == 0 {
 		return
 	}
+	applyWave2Effects(sheet, effects, recipient, now)
 	if e, ok := governingRangerEffect(effects, LongstriderSpell, recipient, now); ok {
 		speed := derived(term("Walking Speed", walkingSpeedDefault, "character/speed"))
 		if sheet.Speed != nil {

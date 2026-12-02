@@ -74,6 +74,11 @@ func ApplyRangerSpellEffects(ctx context.Context, database statedb.DBTX, campaig
 	if len(stone) > 0 {
 		sheet.Resistances = append(sheet.Resistances, srd521.StoneskinResistances(stone[0].Concentration.ID)...)
 	}
+	protection, err := ProtectionResistances(ctx, database, campaign, actor, now)
+	if err != nil {
+		return err
+	}
+	sheet.Resistances = append(sheet.Resistances, protection...)
 	inside, err := insidePassWithoutTrace(ctx, database, campaign, actor, now)
 	if err != nil {
 		return err

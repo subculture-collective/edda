@@ -124,6 +124,13 @@ type CohortPlan struct {
 	Teleport *Teleport
 	// Traps are the traps Find Traps senses, disclosed only on confirmation.
 	Traps []TrapFinding
+	// Weather is the ruled forecast Druidcraft's Weather Sensor shows, and
+	// Found the closest Beast or Plant Locate Animals or Plants finds. Both
+	// are disclosed only on confirmation.
+	Weather string
+	Found   *srd521.NatureFind
+	// PlantEvents are what Speak with Plants hears.
+	PlantEvents []srd521.PlantEvent
 }
 
 // CohortMaterial is one owned item recorded as a costly component.
@@ -205,7 +212,7 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	if s.Cohort.Choice == srd521.CohortDisperse {
 		return nil
 	}
-	bonus := s.Cohort.Spell.Casting == srd521.CastingBonusAction
+	bonus := s.Cohort.Spell.CastingFor(s.Cohort.Choice) == srd521.CastingBonusAction
 	switch {
 	case intent.SlotLevel > 0:
 		return encounter.SpendSpell(actor, bonus)
@@ -588,7 +595,7 @@ const cohortUnavailableEncounter = "This spell is available outside encounters o
 // a Fog Cloud can always be chosen.
 var cohortEncounterSpells = []string{srd521.SacredFlameSpell, srd521.MassHealingWord, srd521.CureWoundsSpell,
 	srd521.FogCloudSpell, srd521.HoldPersonSpell, srd521.FreedomOfMovementSpell, srd521.RayOfSicknessSpell, srd521.WebSpell, srd521.StinkingCloudSpell,
-	srd521.AcidSplashSpell, srd521.AnimalFriendshipSpell, srd521.HuntersMarkSpell, srd521.PoisonSpraySpell, srd521.EntangleSpell, srd521.SpikeGrowthSpell, srd521.BlightSpell, srd521.BlurSpell, srd521.BurningHandsSpell, srd521.ConeOfColdSpell, srd521.FireBoltSpell,
+	srd521.AcidSplashSpell, srd521.AnimalFriendshipSpell, srd521.HuntersMarkSpell, srd521.ProduceFlameSpell, srd521.PoisonSpraySpell, srd521.EntangleSpell, srd521.SpikeGrowthSpell, srd521.BlightSpell, srd521.BlurSpell, srd521.BurningHandsSpell, srd521.ConeOfColdSpell, srd521.FireBoltSpell,
 	srd521.FireballSpell, srd521.IceStormSpell, srd521.InsectPlagueSpell, srd521.LesserRestoration, srd521.LightningBoltSpell,
 	srd521.MistyStepSpell, srd521.RayOfFrostSpell, srd521.ShockingGraspSpell, srd521.SleepSpell, srd521.SleetStormSpell}
 
@@ -619,6 +626,14 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		case srd521.HuntersMarkSpell:
 			s := encounter.Space
 			return !other || s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover == "total" || encounter.Unseen(t.ID) || *s.DistanceFeet > srd521.CohortRange(plan.Spell, 0)
+		case srd521.ProduceFlameSpell:
+			// Making or dismissing the flame is the caster's own; hurling it
+			// needs a creature the caster can see within 60 feet.
+			if plan.Choice != srd521.FlameAttack {
+				return t.ID != pc.ID
+			}
+			s := encounter.Space
+			return !other || s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover == "total" || encounter.Unseen(t.ID) || *s.DistanceFeet > srd521.ProduceFlameRange
 		case srd521.MassHealingWord:
 			return t.ID != pc.ID
 		case srd521.CureWoundsSpell:
@@ -760,7 +775,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	blocked := ""
 	switch {
 	case srd521.IsRangerSpell(spell.ID):
-		blocked, err = prepareRanger(ctx, database, campaign, pc, plan, intent.SlotLevel, rangeFeet, lock)
+		var handled bool
+		if blocked, handled, err = prepareWave2(ctx, database, campaign, pc, plan, intent.SlotLevel, lock); err == nil && !handled {
+			blocked, err = prepareRanger(ctx, database, campaign, pc, plan, intent.SlotLevel, rangeFeet, lock)
+		}
 	case srd521.IsCircleSpell(spell.ID):
 		blocked, err = prepareCircle(ctx, database, campaign, pc, plan, casting, intent.SlotLevel, rangeFeet, now, lock)
 	case choice == srd521.CohortEnd:
@@ -1003,7 +1021,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if spell.ID == srd521.WardingBondSpell {
 		worn = []bool{blocked == ""}
 	}
-	encoded, err := json.Marshal([]any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.Teleport, plan.Traps, now})
+	encoded, err := json.Marshal([]any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now})
 	if err != nil {
 		return nil, err
 	}
@@ -1019,12 +1037,14 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		switch choice {
 		case srd521.CohortShake:
 			preview.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}
+		case srd521.CohortMove:
+			preview.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
 		}
 		preview.Available, preview.Reason = blocked == "", blocked
 		return result, nil
 	}
 	action := "magic-action"
-	if spell.Casting == srd521.CastingBonusAction {
+	if spell.CastingFor(choice) == srd521.CastingBonusAction {
 		action = "bonus-action"
 	}
 	preview.Costs = []ActionCost{{ResourceID: action, Amount: 1}}
@@ -1061,11 +1081,11 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	switch spell.ID {
 	case srd521.RevivifySpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RevivifyDiamondID, Amount: 1})
-	case srd521.GreaterRestoration, srd521.StoneskinSpell:
+	case srd521.GreaterRestoration, srd521.StoneskinSpell, srd521.NondetectionSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RestorationDustID, Amount: 1})
 	}
 	switch {
-	case casting.CohortComponents(spell) != "":
+	case spell.NeedsComponents(choice) && casting.CohortComponents(spell) != "":
 		preview.Reason = casting.CohortComponents(spell)
 	case slotMissing != "":
 		preview.Reason = slotMissing

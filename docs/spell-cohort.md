@@ -311,16 +311,29 @@ cast adapters.
 | Entangle | Encounter only. A ruled 20-foot square within 90 feet, concentration up to 1 minute, Difficult Terrain. Each creature in it when you cast, other than you, makes a Strength save (its `strength_save_modifier` in `srd521_spell_defense` must be ruled) or has a source-bound Restrained instance until the spell ends. The Escape action is a Strength (Athletics) check against your spell save DC, as for Web. A creature entering later is not restrained. |
 | Spike Growth | A ruled 20-foot-radius Sphere within 150 feet, concentration up to 10 minutes, Difficult Terrain in an encounter. **Not played:** the damage for moving through it and the Search to notice the camouflaged ground (#1084). |
 | Alarm | A 1-minute casting or a Ritual (`alarm:audible`, `alarm:mental`, `alarm:ritual-audible`, `alarm:ritual-mental`; the Ritual takes 10 minutes longer and no slot). The ruled cube is up to 20 feet (`size_feet` 1 to 20) within 30 feet; the creatures it names are designated not to set it off. The ward lasts 8 hours and is saved in the caster's entitlement (`alarms`). `AlarmWard.Trigger` says what a creature touching or entering sets off; **nothing calls it yet**, because Edda has no map to move a creature into the area. |
-| Hunter's Mark | A Bonus Action, one visible creature within 90 feet, concentration 1 hour (8 hours with a level 3 or 4 slot, 24 with level 5 or more). Every attack roll that hits it adds 1d6 Force, two dice on a Critical Hit, as a separate damage instance: Unarmed Strike and the spell attack cantrips. Not once per turn. **Not played:** the Advantage to find the creature and moving the mark (#1063). |
+| Hunter's Mark | A Bonus Action, one visible creature within 90 feet, concentration 1 hour (8 hours with a level 3 or 4 slot, 24 with level 5 or more). Every attack roll that hits it adds 1d6 Force, two dice on a Critical Hit, as a separate damage instance: Unarmed Strike and the spell attack cantrips. Not once per turn. **Not played:** the Advantage to find the creature. Moving the mark is `hunters-mark:move`, below. |
 | Animal Friendship | Encounter only. One Beast (one more per slot level above 1) makes a Wisdom save or has a source-bound Charmed instance from you. Damage to it ends it. A creature must state `beast` in its defense ruling; one that doesn't is not offered, and `beast: false` is offered like any other, spends the slot and reads as a successful save. The charm ends with the encounter. |
 | Pass without Trace | Concentration up to 1 hour. You and the creatures you chose have +10 on Dexterity (Stealth) while inside a 30-foot Emanation. Membership is read live from each character's `srd521_spell_target` ruling (30 feet, not behind Total Cover). No Hide or Invisible condition; no other check changes. |
+| Druidcraft | Druid cantrip (Druidic Warrior). Explicit option: `weather` (a Tiny forecast sign for 1 round, only from a ruled `srd521_weather` forecast), `bloom`, `sensory` or `fire`. No damage, no state. |
+| Elementalism | Druid cantrip (Druidic Warrior). Explicit option: `air`, `earth`, `fire`, `water`, or `sculpt-<dirt, sand, fire, smoke, mist, water>`. Receipts only: the effect is harmless, nothing persists, and no stone, metal or held door is touched. |
+| Produce Flame | Druid cantrip (Druidic Warrior). Casting is a Bonus Action: a flame in the caster's hand for 10 minutes, saved as `flame` in the entitlement (a new cast replaces it). `produce-flame:attack` is a Magic action ranged spell attack within 60 feet for 1d8 Fire (more dice at total levels 5, 11 and 17); it casts nothing, so it needs no components, and the flame stays. `produce-flame:extinguish` dismisses it with no action unless the caster is Incapacitated. |
+| Protection from Energy | Concentration up to 1 hour, one willing creature (yourself or your own characters). `protection-from-energy:<acid, cold, fire, lightning or thunder>`; Resistance to that type, read live from the caster's concentration in the sheet and the damage path. Casts of the spell don't combine: the latest governs. |
+| Water Breathing and Water Walk | Up to ten willing creatures you can see within 30 feet (your own characters), 24 hours and 1 hour; a Ritual takes no slot. Saved as `srd521_ranger_effects` and listed on the sheet as capabilities that play nothing: water and liquids are not simulated. |
+| Nondetection | One willing creature (yourself or your own characters) for 8 hours; consumes diamond dust recorded at 25+ GP. Listed on the sheet like the water spells. **Not played:** places and objects, and what Divination or scrying would then do. |
+| Locate Animals or Plants | Name a kind from a fixed list (`bear boar deer snake spider wolf` and the Plants `fern mushroom oak pine`), as an action or a Ritual (`ritual-<kind>`). Reads `srd521_locate_nature` (`locate-nature-v1`: `location_id`, `finds` of `kind`, `direction`, `distance_feet`) and answers the closest of that kind within 5 miles, or none. It never names an individual, and an unreadable ruling finds nothing. |
+| Speak with Plants | Self, 10 minutes. Reads `srd521_plant_facts` (`plant-facts-v1`: `location_id`, `events` of `hours_ago`, `event`) and tells what happened in the past day only, or nothing. **Not played:** changing a plant's Difficult Terrain (#1082). |
+| Wind Wall | An area spell: a ruled wall up to 50 feet long (`size_feet`) within 120 feet, concentration up to 1 minute. The ruling must also state `grounded: true`, one continuous path along the ground. Each creature ruled in it makes a Strength save (its `strength_save_modifier` must be ruled) for 4d8 Bludgeoning, half on a success, +1d8 for each slot level above 3, once, when it appears. **Not played:** the barrier against gases, flyers and projectiles (#1091). |
+| Hunter's Mark, move | `hunters-mark:move`: a Bonus Action, no slot and no components. Available only when the marked creature is at 0 Hit Points and the mark is live; the same reason is given for any other case. It marks one visible creature within 90 feet and keeps the cast, its duration and the concentration. |
 
-Skipped: Animal Messenger (needs a free-text message and a visited destination), Ensnaring Strike
-and Shillelagh (the fixture has no weapon), Gust of Wind, Jump and Silence.
+Not yet resolved: Animal Messenger and Message (free text), Ensnaring Strike and Shillelagh
+(weapons), Gust of Wind, Jump, Silence, Plant Growth, Meld into Stone, Conjure Animals, Conjure
+Woodland Beings, Dominate Beast, Starry Wisp, Commune with Nature, Goodberry eating and Spike
+Growth damage. They need movement, a map, free text, a turn-by-turn effect or a new item action.
 
 New trusted facts: `srd521_trap` (above), an optional `beast` and
-`strength_save_modifier` in `srd521_spell_defense`, and the Alarm ruling in the
-caster's `srd521_spell_areas.alarm` (same fields as the other areas).
+`strength_save_modifier` in `srd521_spell_defense`, `grounded` in the Wind Wall ruling, and the
+Alarm ruling in the caster's `srd521_spell_areas.alarm` (same fields as the other areas). The
+caster's own stats also hold `srd521_weather`, `srd521_locate_nature` and `srd521_plant_facts`.
 
 ## Clients and tests
 
@@ -332,5 +345,5 @@ Tests: `spell_cohort_test.go`, `life_spells_test.go`, `area_spells_test.go`,
 `area_spells_wave2_test.go`, `combat/spell_effects_test.go`,
 `combat/spell_zones_test.go`, `circle_wave2_integration_test.go`, `spell_cohort_integration_test.go`,
 `spell_life_integration_test.go`, `circle_spells_integration_test.go`,
-`ranger_spells_test.go`, `ranger_cohort_test.go`, `ranger_spells_integration_test.go`,
+`ranger_spells_test.go`, `ranger_spells_wave2_test.go`, `ranger_cohort_test.go`, `ranger_spells_integration_test.go`, `ranger_spells_wave2_integration_test.go`,
 `tui/spell_test.go` and `frontend/tests/browser/spell-cohort.spec.ts`.
