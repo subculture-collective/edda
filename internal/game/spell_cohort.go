@@ -161,6 +161,8 @@ type CohortPlan struct {
 	// RepeatSlot is the slot level a live Vampiric Touch or Sunbeam was cast
 	// with, which its repeat uses again.
 	RepeatSlot int
+	// BreathType is the damage type of a live Dragon's Breath's exhalation.
+	BreathType string
 	// Metamagic is the isolated Sorcerer's Metamagic on this cast, or nil.
 	Metamagic *CohortMetamagic
 }
@@ -208,6 +210,11 @@ func metamagicLabel(option string) string {
 // metamagicBlocked names what the area's creatures leave missing for Careful
 // and Heightened Spell, or "".
 func metamagicBlocked(m *CohortMetamagic, plan *CohortPlan, sheet *srd521.CharacterSheet) string {
+	// Each creature rolls its own ray and damage, so there is no one roll to
+	// roll again.
+	if plan.Spell.ID == srd521.PrismaticSpraySpell && m.Has("empowered-spell") {
+		return "Empowered Spell is not played with Prismatic Spray: each creature rolls its own ray and damage."
+	}
 	for _, p := range m.Picks {
 		if p.Option != "careful-spell" && p.Option != "heightened-spell" {
 			continue
@@ -1656,7 +1663,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if spell.ID == srd521.WardingBondSpell {
 		worn = []bool{blocked == ""}
 	}
-	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot}
+	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot, plan.BreathType}
 	if len(plan.Answers) > 0 {
 		revision = append(revision, plan.Answers)
 	}

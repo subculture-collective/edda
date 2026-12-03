@@ -102,6 +102,11 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			for _, t := range targets {
 				casting.Concentration.RecipientIDs = append(casting.Concentration.RecipientIDs, t.ID.String())
 			}
+		case srd521.DragonsBreathSpell:
+			// The grant is the caster's own; exhaling again keeps it.
+			if plan.Choice != srd521.CohortRepeat {
+				casting.Concentration.RecipientIDs = []string{pc.ID.String()}
+			}
 		case srd521.WardingBondSpell:
 			// A new cast on either connected creature ends the earlier bond.
 			ids := []string{pc.ID.String(), first.ID.String()}

@@ -376,6 +376,9 @@ func (s CohortSpell) ConcentrationFor(slot int) int {
 	if s.ID == BestowCurseSpell {
 		return BestowCurseSeconds(slot)
 	}
+	if IsDominateSpell(s.ID) {
+		return DominateSeconds(s.ID, slot)
+	}
 	return s.Concentration
 }
 

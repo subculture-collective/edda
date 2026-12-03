@@ -32,10 +32,10 @@ and the cohort document lists no gap for it.
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Spell records | 135 | 40 | 164 | 339 |
-| Mechanic keys | 324 | 154 | 642 | 1,120 |
+| Spell records | 135 | 44 | 160 | 339 |
+| Mechanic keys | 324 | 173 | 623 | 1,120 |
 
-Of the records that resolve, 170 go through the shared spell cohort
+Of the records that resolve, 174 go through the shared spell cohort
 (`CohortSpellByID`). Five more run only in bounded fixtures and are partial:
 Bless (#352), Counterspell (#356), Light (#264), Shield of Faith (the lifecycle
 fixture) and Spirit Guardians (#2058, #2059). Generic keys such as
