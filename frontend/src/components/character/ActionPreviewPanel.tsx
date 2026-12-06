@@ -160,6 +160,11 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
   const requestRef = useRef(pending);
   const restoredActionId = useRef(pending?.action_id);
   const [completed, setCompleted] = useState<TurnResponse | null>(null);
+  const [selection, setSelection] = useState(initialPreview?.intent.skill ? `skill:${initialPreview.intent.skill}` : initialSelection);
+  const [providedPreview, setProvidedPreview] = useState(initialPreview);
+  // A preview can be the only source of a reaction entry, and choosing it discards that preview.
+  const [chosenReaction, setChosenReaction] = useState<NonNullable<Encounter['reaction']>['pending']>();
+  const preview = useMutation({ mutationFn: (request: () => ReturnType<typeof previewCharacterAction>) => request() });
   const finish = (result: TurnResponse) => {
     setCompleted(result);
     setPending(null);
@@ -203,10 +208,6 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
       }
     },
   });
-  const [selection, setSelection] = useState(initialPreview?.intent.skill ? `skill:${initialPreview.intent.skill}` : initialSelection);
-  const [providedPreview, setProvidedPreview] = useState(initialPreview);
-  // A preview can be the only source of a reaction entry, and choosing it discards that preview.
-  const [chosenReaction, setChosenReaction] = useState<NonNullable<Encounter['reaction']>['pending']>();
   const selectRef = useRef<HTMLSelectElement>(null);
   // The isolated Barbarian and Monk start encounters without a weapon and have no Fighter entries.
   const isFeatureFixture = sheet.scope.endsWith('-features-isolated-fixture');
@@ -300,7 +301,6 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
       ...(kind === 'skill' ? { skill: name } : kind.startsWith('equipment-') || kind === 'entry' || kind === 'martial-attack' || kind === 'combat-start' || kind === 'combat-react' || kind === 'combat-cutting-words' || kind === 'combat-improve-fate' || kind === 'consumable-use' || kind === 'ally-aid' || kind === 'spell-cast' || kind === 'rest-short' || kind === 'rest-long' || kind === 'combat-rage' || kind === 'combat-second-wind' || kind === 'combat-lay-on-hands' || kind === 'advance-level' || kind === 'tactical-mind' || kind === 'ability-check-fixture' || kind === 'door-open' || kind === 'travel-hour' || kind === 'combat-unarmed-strike' || kind === 'combat-deflect' || kind === 'heroic-inspiration' || kind === 'temp-hp-choice' || kind === 'failed-save-choice' || kind === 'combat-damage-choice' || kind === 'combat-roll-choice' || kind === 'combat-alert-swap' || ((kind === 'combat-end-turn' || kind === 'combat-end-quivering-palm' || kind === 'combat-dragon-wings' || kind === 'combat-dash' || kind === 'combat-disengage' || kind === 'combat-hide') && name) || isCreationChoice(kind) ? { entry_id: name } : { ability: name }),
     });
   };
-  const preview = useMutation({ mutationFn: (request: () => ReturnType<typeof previewCharacterAction>) => request() });
   const result = preview.data ?? (pending ? undefined : providedPreview);
   // A selection belongs to one preview revision; a changed preview starts empty.
   const [picked, setPicked] = useState<{ revision: string; ids: string[] }>({ revision: '', ids: [] });
