@@ -14,10 +14,11 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
-      # A pseudo-version inside the charmbracelet/x repository. Dependabot
-      # offers the repository's v0.1.0 tag, which has no exp/teatest package,
-      # and fails the whole job (2026-12-06). Update it by hand.
-      - dependency-name: github.com/charmbracelet/x/exp/teatest
+      # charmbracelet/x modules are pre-1.0 and move with bubbletea, lipgloss
+      # and huh; update them by hand. On 2026-12-06 x/ansi 0.12 broke
+      # x/cellbuf 0.0.13 (#2382), and for exp/teatest Dependabot offers the
+      # repository's v0.1.0 tag, which has no such package, failing the job.
+      - dependency-name: github.com/charmbracelet/x/*
 
   - package-ecosystem: npm
     directory: /frontend
