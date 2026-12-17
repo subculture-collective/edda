@@ -38,10 +38,23 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, ErrActionRefresh
 		}
 	}
+	// The locked preparation authorized this particular held Orb for this
+	// cast only. Never save its equipment position as a fixture focus bit.
+	usedOrb := plan.ArcaneOrb != uuid.Nil
+	if usedOrb {
+		envelope.Build.Casting.Focus = true
+	}
 	r, err := srd521.BeginCohortCast(&envelope.Build, sheet, request.Intent.EntryID, request.Intent.SlotLevel, request.ActionID.String(), prepared.Clock)
+	if usedOrb {
+		envelope.Build.Casting.Focus = false
+	}
 	if err != nil || len(targets) == 0 {
 		return nil, ErrActionRefresh
 	}
+	if usedOrb {
+		r.SourceIDs = append(r.SourceIDs, game.ArcaneOrbSource)
+	}
+
 	// The Boon of Spell Recall's die comes before any die of the spell.
 	if err := srd521.RecallSpellSlot(&envelope.Build, sheet, r, dice); err != nil {
 		return nil, err
