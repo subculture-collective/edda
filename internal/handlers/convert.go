@@ -11,6 +11,7 @@ import (
 
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 	"git.subcult.tv/subculture-collective/edda/pkg/api"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -148,11 +149,7 @@ func questToResponse(q statedb.Quest, objs []statedb.QuestObjective) api.QuestRe
 }
 
 func itemToResponse(i statedb.Item) api.ItemResponse {
-	properties := unmarshalJSONMap(i.Properties)
-	if properties["srd521_id"] == srd521.MissileWandID {
-		delete(properties, srd521.ItemChargesKey)
-		delete(properties, srd521.ItemRechargedKey)
-	}
+	properties := game.PlayerItemProperties(i.Properties)
 	return api.ItemResponse{
 		ID:                dbutil.FromPgtype(i.ID).String(),
 		CampaignID:        dbutil.FromPgtype(i.CampaignID).String(),

@@ -448,6 +448,12 @@ func (s *stubQuerier) ListPlayerKnownLocations(_ context.Context, _ pgtype.UUID)
 func (s *stubQuerier) ListPlayerVisitedLocations(_ context.Context, _ pgtype.UUID) ([]statedb.Location, error) {
 	return nil, nil
 }
+func (s *stubQuerier) ListCampaignQuestNotes(_ context.Context, _ pgtype.UUID) ([]statedb.ListCampaignQuestNotesRow, error) {
+	return nil, nil
+}
+func (s *stubQuerier) ListCampaignQuestHistory(_ context.Context, _ pgtype.UUID) ([]statedb.ListCampaignQuestHistoryRow, error) {
+	return nil, nil
+}
 func (s *stubQuerier) ListQuestHistory(_ context.Context, _ pgtype.UUID) ([]statedb.QuestHistory, error) {
 	return nil, nil
 }

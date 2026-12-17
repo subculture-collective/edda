@@ -43,3 +43,14 @@ command to type. The TUI never switches characters for you.
 `internal/engine/actor.go` holds the rule. `tui/actor_test.go` covers the
 prefix, and `internal/handlers/tui_actor_integration_test.go` (PostgreSQL)
 covers which character each preview selects.
+
+## Reading campaign records
+
+Inventory shows the current character’s player-visible item properties.
+In Quests, press `t` to cycle through quest types and `s` to cycle through
+statuses. Both filters apply together. Press `c` to clear them or `d` to
+show or hide notes and history for matching quests. Times are in UTC.
+
+After a web change, press `r` in Inventory or Quests to reload all three
+data tabs for this campaign. The terminal does not poll. If the read fails,
+the previous data stays visible with a warning. Press `r` to retry.

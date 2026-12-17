@@ -318,3 +318,30 @@ func TestTeatest_TabsFillAtStartUp(t *testing.T) {
 	tm.Send(tea.KeyMsg{Type: tea.KeyCtrlC})
 	tm.WaitFinished(t, finalTimeout)
 }
+
+func TestManualRefreshFromRecordsTabs(t *testing.T) {
+	for _, tab := range []ViewState{ViewInventory, ViewQuestLog} {
+		mock := &recordsMock{mockGameEngine: &mockGameEngine{}, records: campaignRecords("BEFORE")}
+		app := startedRecordsApp(t, mock)
+		app.router.GoToTab(int(tab))
+		refresh := func() {
+			next, cmd := app.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
+			if cmd == nil {
+				t.Fatal("missing refresh")
+			}
+			next, cmd = next.Update(cmd())
+			app = reread(t, next, cmd)
+		}
+		mock.err = errors.New("private diagnostic")
+		refresh()
+		if v := app.View(); !strings.Contains(v, "BEFORE") || !strings.Contains(v, "Could not refresh") || strings.Contains(v, "private diagnostic") {
+			t.Fatal(v)
+		}
+		mock.err = nil
+		mock.records = campaignRecords("AFTER")
+		refresh()
+		if v := app.View(); !strings.Contains(v, "AFTER") || strings.Contains(v, "BEFORE") || len(mock.asked) != 3 || mock.asked[0] != mock.asked[2] {
+			t.Fatal(v)
+		}
+	}
+}

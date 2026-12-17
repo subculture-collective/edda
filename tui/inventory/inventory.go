@@ -6,13 +6,16 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
-	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"git.subcult.tv/subculture-collective/edda/tui/msgs"
 	"git.subcult.tv/subculture-collective/edda/tui/scrollbox"
 	"git.subcult.tv/subculture-collective/edda/tui/styles"
@@ -73,8 +76,13 @@ func (m *Model) Init() tea.Cmd { return nil }
 // parent App can return focus to the narrative view. Other messages scroll a
 // list that does not fit.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	if key, ok := msg.(tea.KeyMsg); ok && key.Type == tea.KeyEsc {
-		return m, func() tea.Msg { return msgs.NavigateBackMsg{} }
+	if key, ok := msg.(tea.KeyMsg); ok {
+		switch key.String() {
+		case "r":
+			return m, func() tea.Msg { return msgs.RefreshRecordsMsg{} }
+		case "esc":
+			return m, func() tea.Msg { return msgs.NavigateBackMsg{} }
+		}
 	}
 	return m, m.box.Update(msg, m.content(), m.width, m.height)
 }
@@ -86,7 +94,7 @@ func (m Model) View() string {
 
 // content renders everything inside the box.
 func (m Model) content() string {
-	lines := []string{styles.Header.Render("🎒 Inventory"), ""}
+	lines := []string{styles.Header.Render("🎒 Inventory  ·  r refresh"), ""}
 	if m.notice != "" {
 		lines = append(lines, styles.SystemMessage.Render(m.notice))
 	}
@@ -116,10 +124,14 @@ func itemLines(item domain.Item) []string {
 		details = append(details, "equipped")
 	}
 	lines := []string{styles.SubHeader.Render(name) + styles.Muted.Render("  "+strings.Join(details, " · "))}
-	var identity struct {
-		ID string `json:"srd521_id"`
+	fields := game.PlayerItemProperties(item.Properties)
+	for _, key := range slices.Sorted(maps.Keys(fields)) {
+		value, err := json.Marshal(fields[key])
+		if err == nil {
+			lines = append(lines, styles.Body.Render("  "+strconv.Quote(key)+": "+string(value)))
+		}
 	}
-	if json.Unmarshal(item.Properties, &identity) == nil && identity.ID == srd521.MissileWandID {
+	if fields["srd521_id"] == srd521.MissileWandID {
 		lines = append(lines, fmt.Sprintf("  /spell wand:%s:1 lists targets. Use 1, 2 or 3 charges.", item.ID))
 	}
 	if item.Description != "" {

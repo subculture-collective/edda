@@ -129,3 +129,12 @@ func TestRarityRankKnowsCatalogueRarities(t *testing.T) {
 		}
 	}
 }
+
+func TestPlayerProperties(t *testing.T) {
+	m := New()
+	m.Show([]domain.Item{{Name: "Wand", Quantity: 1, Properties: []byte(`{"srd521_id":"wand-of-magic-missiles","srd521_charges":5,"srd521_recharged":1,"range":{"feet":120},"label":"\u001b[2J"}`)}})
+	v := m.View()
+	if !strings.Contains(v, "feet") || !strings.Contains(v, "120") || strings.Contains(v, "srd521_charges") || strings.Contains(v, "srd521_recharged") || strings.Contains(v, "\x1b[2J") {
+		t.Fatal(v)
+	}
+}
