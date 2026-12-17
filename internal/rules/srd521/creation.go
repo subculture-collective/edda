@@ -10,6 +10,7 @@ import (
 // SupportedBuild records fixed character-creation choices supported by
 // the SRD 5.2.1 rules path. It names every choice that affects the projection.
 type SupportedBuild struct {
+	ScorePolicy   ScorePolicy `json:"-"`
 	Origin        string
 	Class         string
 	Background    string
@@ -107,6 +108,10 @@ func (b *SupportedBuild) Stats() ([]byte, error) {
 		"origin":         b.Origin, "background": b.Background, "origin_feat": b.OriginFeat,
 		"species_feat": b.SpeciesFeat, "tool": b.Tool, "weapon_mastery": b.WeaponMastery,
 		"equipment": b.Equipment, "remaining_gold": b.Gold,
+	}
+	if b.ScorePolicy.Standard || b.ScorePolicy.PointCost {
+		delete(creation, "ability_scores")
+		creation["pending_scores"] = scoreSelection{b.ScorePolicy, OriginRecord{Version: "5.2.1", Background: strings.ToLower(b.Background)}}
 	}
 	if b.EquipmentPackage != "" {
 		creation["equipment_package"] = b.EquipmentPackage

@@ -343,7 +343,7 @@ type CreationChoiceReceipt struct {
 // It writes nothing; Apply saves it on a build.
 func ResolveCreationChoice(sheet *CharacterSheet, class string, level int, kind, entry string) (*CreationChoiceReceipt, error) {
 	i := slices.IndexFunc(sheet.CreationChoices, func(c CreationChoice) bool { return c.Kind == kind && c.EntryID == entry })
-	if !IsCreationChoiceFixture(sheet) || i < 0 {
+	if i < 0 || (!IsCreationChoiceFixture(sheet) && kind != ChooseOrigin) {
 		return nil, fmt.Errorf("unavailable creation choice")
 	}
 	receipt := &CreationChoiceReceipt{RulesVersion: "srd-5.2.1", Kind: kind, Class: class, ClassLevel: level, Choice: entry}

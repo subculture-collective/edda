@@ -222,3 +222,48 @@ func TestTUIOriginPreviewConfirmRetryAndCancel(t *testing.T) {
 	send("/choices")
 	shows(m.results[0])
 }
+
+func TestTUIStartingScores(t *testing.T) {
+	b, err := srd521.SupportedBuildForConcept("Human Cleric", "Acolyte")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.ScorePolicy = srd521.ScorePolicy{PointCost: true}
+	stats, err := b.Stats()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sheet, err := srd521.Project(stats, 1, 10, 10, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &creationChoiceMock{choices: sheet.CreationChoices}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 150, Height: 60})
+	a = model.(App)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/choices")
+	if !strings.Contains(a.narrativeView().View(), "Use Point Cost (27 points)") {
+		t.Fatal("missing policy option")
+	}
+	send("/choose method-point-cost")
+	send("/cancel-choice")
+	if a.creationChoiceRequest != nil {
+		t.Fatal("cancel kept request")
+	}
+	send("/choose method-point-cost")
+	if a.creationChoiceRequest == nil || a.creationChoiceRequest.Intent.EntryID != "method-point-cost" {
+		t.Fatal("missing selection")
+	}
+	send("/confirm-choice")
+	if a.creationChoiceRequest != nil {
+		t.Fatal("confirmation still pending")
+	}
+}

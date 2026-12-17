@@ -483,3 +483,85 @@ func TestIntegrationSRDCasterCreationCanCast(t *testing.T) {
 		t.Fatal(cast.Narrative)
 	}
 }
+
+func TestIntegrationSupportedScoreChoices(t *testing.T) {
+	ctx := context.Background()
+	q := statedb.New(testPool)
+	for _, tc := range []struct {
+		class, background, method, adjustment string
+		values                                []int
+		hp                                    int
+	}{
+		{"Fighter", "Soldier", "standard", "increase-strength-2-constitution-1", []int{15, 14, 13, 8, 10, 12}, 12},
+		{"Cleric", "Acolyte", "point-cost", "increase-all-three", []int{8, 8, 8, 15, 15, 15}, 7},
+	} {
+		t.Run(tc.class, func(t *testing.T) {
+			input := creationInput(testUserID)
+			input.RulesVersion = domain.RulesVersionSRD521
+			input.CharacterProfile = &world.CharacterProfile{Name: "Mira", Concept: "Human " + tc.class, Background: tc.background}
+			input.ScorePolicy = srd521.ScorePolicy{Standard: tc.method == "standard", PointCost: tc.method == "point-cost"}
+			result, err := world.NewOrchestrator(&creationProvider{t: t}, q).Run(ctx, input, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _, _ = testPool.Exec(ctx, "DELETE FROM campaigns WHERE id=$1", result.Campaign.ID) })
+			pcs, err := q.GetPlayerCharacterByCampaign(ctx, result.Campaign.ID)
+			if err != nil || len(pcs) != 1 {
+				t.Fatal(err)
+			}
+			c := &classTable{t: t, campaign: dbutil.FromPgtype(result.Campaign.ID), actor: dbutil.FromPgtype(pcs[0].ID), queries: q, dice: &lifecycleIntegrationDice{}}
+			intent := func(id string) game.ActionIntent { return game.ActionIntent{Kind: srd521.ChooseOrigin, EntryID: id} }
+			if options := c.sheet().CreationChoices; len(options) != 1 || options[0].EntryID != "method-"+tc.method {
+				t.Fatalf("policy: %+v", options)
+			}
+			if c.prepare(intent("roll-abilities")).Available {
+				t.Fatal("roll admitted")
+			}
+			request := c.request(intent("method-"+tc.method), uuid.Nil)
+			c.confirm(request)
+			c.confirm(request)
+			conflict := request
+			conflict.Intent.EntryID = "roll-abilities"
+			c.refused(conflict, engine.ErrActionIDConflict)
+			for i, name := range []string{"strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"} {
+				if c.prepare(intent("assign-" + name + "-16")).Available {
+					t.Fatal("16 offered")
+				}
+				c.confirm(c.request(intent(fmt.Sprintf("assign-%s-%d", name, tc.values[i])), uuid.Nil))
+			}
+			if c.prepare(intent("increase-strength-2-wisdom-1")).Available {
+				t.Fatal("unlisted adjustment")
+			}
+			final := c.request(intent(tc.adjustment), uuid.Nil)
+			c.rollsBack(final, nil, [2]string{"player_characters", "UPDATE"}, [2]string{"turn_attempts", "INSERT"}, [2]string{"session_logs", "INSERT"})
+			other := final
+			other.ActionID = uuid.New()
+			done := make(chan error, 2)
+			for _, req := range []engine.PreparedAction{final, other} {
+				e := c.engine()
+				go func() { _, err := e.ConfirmAction(ctx, c.campaign, req); done <- err }()
+			}
+			first, second := <-done, <-done
+			// The losing engine can observe either the turn lock or the committed revision.
+			loser := errors.Join(first, second)
+			if (first == nil) == (second == nil) || (!errors.Is(loser, engine.ErrActionRefresh) && !errors.Is(loser, engine.ErrTurnInProgress)) {
+				t.Fatalf("concurrent confirmations %v %v", first, second)
+			}
+			var count int
+			c.must(testPool.QueryRow(ctx, "SELECT count(*) FROM turn_attempts WHERE campaign_id=$1 AND id IN ($2,$3)", c.campaign, final.ActionID, other.ActionID).Scan(&count))
+			if count != 1 {
+				t.Fatalf("saved %d final attempts", count)
+			}
+			var winner uuid.UUID
+			c.must(testPool.QueryRow(ctx, "SELECT id FROM turn_attempts WHERE campaign_id=$1 AND id IN ($2,$3)", c.campaign, final.ActionID, other.ActionID).Scan(&winner))
+			final.ActionID = winner
+			c.confirm(final)
+			final.ActionID = uuid.New()
+			c.refused(final, engine.ErrActionRefresh)
+			sheet := c.sheet()
+			if len(sheet.CreationChoices) != 0 || sheet.HP.Value != tc.hp || sheet.MaxHP.Value != tc.hp || !strings.Contains(sheet.StartingScores, tc.background) {
+				t.Fatalf("hp=%d scores=%s", sheet.HP.Value, sheet.StartingScores)
+			}
+		})
+	}
+}

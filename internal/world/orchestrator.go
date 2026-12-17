@@ -28,8 +28,10 @@ type OrchestratorResult struct {
 
 // OrchestratorInput bundles the player's choices from the creation wizard.
 type OrchestratorInput struct {
-	Name             string // LLM-generated or picked from proposals
-	Summary          string // campaign description/summary
+	// Isolated setup only. Public world requests cannot grant this policy.
+	ScorePolicy      srd521.ScorePolicy `json:"-"`
+	Name             string             // LLM-generated or picked from proposals
+	Summary          string             // campaign description/summary
 	Profile          *CampaignProfile
 	CharacterProfile *CharacterProfile
 	SpawnPackage     *CharacterSpawnPackage
@@ -100,6 +102,7 @@ func (o *Orchestrator) Run(ctx context.Context, input OrchestratorInput, progres
 		if err != nil {
 			return nil, err
 		}
+		supportedBuild.ScorePolicy = input.ScorePolicy
 		// SRD equipment comes from the validated catalogue build, never legacy
 		// client-authored starter grants. Keep only the narrative spawn context.
 		if input.SpawnPackage != nil {

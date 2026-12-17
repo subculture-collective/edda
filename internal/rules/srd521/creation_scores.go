@@ -30,7 +30,19 @@ func fixedAssignment(class string) (AbilityRecord, error) {
 }
 
 func (a AbilityRecord) adjustmentSource() string {
-	return "srd-5.2.1:mechanic/backgrounds/" + a.Background + "/ability-increases/all-three-1"
+	key := "all-three-1"
+	if len(a.Increases) == 2 {
+		var major, minor string
+		for name, n := range a.Increases {
+			if n == 2 {
+				major = name
+			} else {
+				minor = name
+			}
+		}
+		key = major + "-2-" + minor + "-1"
+	}
+	return "srd-5.2.1:mechanic/backgrounds/" + a.Background + "/ability-increases/" + key
 }
 
 type startingScores struct {
@@ -71,8 +83,16 @@ func startingScoreSummary(raw json.RawMessage, class string) string {
 	}
 	a, err := fixedAssignment(class)
 	r := creation.Scores
-	if err != nil || creation.Origin != "Human" || strings.ToLower(creation.Background) != a.Background || r.Method != a.Method || r.Source != a.adjustmentSource() || !maps.Equal(r.Base, a.Base) || !maps.Equal(r.Increases, a.Increases) {
+	if err != nil || creation.Origin != "Human" || strings.ToLower(creation.Background) != a.Background || r.Method != "standard" && r.Method != "point-cost" {
 		return ""
+	}
+	a.Base, a.Method, a.Increases = r.Base, r.Method, r.Increases
+	if _, err := a.Scores(); err != nil || r.Source != a.adjustmentSource() {
+		return ""
+	}
+	method := "Standard Array"
+	if a.Method == "point-cost" {
+		method = "Point Cost"
 	}
 	var terms []string
 	for _, name := range abilityNames {
@@ -82,5 +102,5 @@ func startingScoreSummary(raw json.RawMessage, class string) string {
 		}
 		terms = append(terms, term)
 	}
-	return fmt.Sprintf("Starting scores (Standard Array, %s): %s", creation.Background, strings.Join(terms, ", "))
+	return fmt.Sprintf("Starting scores (%s, %s): %s", method, creation.Background, strings.Join(terms, ", "))
 }
