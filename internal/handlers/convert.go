@@ -46,6 +46,7 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	// A declared effect's DC can be unknown to the player: clients read only
 	// the sheet's projection of it.
 	delete(stats, "srd521_save_damage")
+	delete(stats, "srd521_resourceful_recipient")
 	if creation, ok := stats["srd521_creation"].(map[string]any); ok {
 		delete(creation, "pending_scores")
 		if scores, ok := creation["ability_scores"].(map[string]any); ok {
@@ -55,6 +56,10 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	// Origin rolls are private. Only the authenticated character read adds
 	// a validated summary, never the raw record or its approval state.
 	if build, ok := stats["srd521"].(map[string]any); ok {
+		if feat, ok := build["feat_selection"].(map[string]any); ok {
+			delete(feat, "human_choice")
+			delete(feat, "background_choice")
+		}
 		if choices, ok := build["creation_choices"].(map[string]any); ok {
 			delete(choices, "origin")
 		}

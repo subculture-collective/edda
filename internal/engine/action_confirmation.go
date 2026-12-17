@@ -1464,7 +1464,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
 			return nil, err
 		}
-		effect, err := srd521.Lifecycle(&envelope.Build, sheet, request.Intent.Kind, request.Intent.EntryID, request.ActionID.String(), prepared.Clock, dice)
+		entry := request.Intent.EntryID
+		if request.Intent.Kind == srd521.LongRest && (entry == srd521.ResourcefulRest || entry == srd521.ResourcefulShare) {
+			entry = ""
+		}
+		effect, err := srd521.Lifecycle(&envelope.Build, sheet, request.Intent.Kind, entry, request.ActionID.String(), prepared.Clock, dice)
 		if err != nil {
 			return nil, ErrActionRefresh
 		}
@@ -1474,6 +1478,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, effect.HPAfter); err != nil {
 			return nil, err
+		}
+		if effect.Recharge != nil && effect.Recharge.Event == srd521.LongRestCompleted && envelope.Build.FeatSelection.Resourceful() {
+			if err := applyResourceful(ctx, tx, campaignID, pc, prepared.ResourcefulRecipient); err != nil {
+				return nil, err
+			}
 		}
 		// A completed Long Rest ends every pool of Temporary Hit Points.
 		if effect.TempHPRemoved, err = clearTempHPOnLongRest(ctx, tx, campaignID, pc.ID, effect); err != nil {

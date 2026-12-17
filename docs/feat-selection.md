@@ -38,6 +38,26 @@ Initiate to Cleric and Sage fixes it to Wizard. The existing linked choice
 below still collects the ability and spells in the terminal. Other grants
 keep their own list choices. Previously recorded lists remain readable.
 
+## Human choices in the isolated fixture
+
+An entitled first-level fixture can include `"human_choice":{"version":"5.2.1"}`
+with no species or size yet. Finish a pending background package first.
+Use the action menu or `/choose human/small/insight` to preview one of the
+two sizes and one skill. Confirmation records the Human size in `srd521_size`,
+grants Skillful once and opens Versatile through the normal feat owner.
+It chooses no feat by default. A legacy Human label alone changes nothing.
+
+For Resourceful (SRD 5.2.1 pp. 8 and 86), use the Long Rest action or
+`/choose resourceful-rest`. A completed Long Rest grants Heroic Inspiration.
+A stopped rest grants none. If already holding one, the character keeps it.
+To offer the extra gain, an isolated fixture can declare another owned player
+character in the same campaign by storing its UUID in the server-only
+`srd521_resourceful_recipient` field at the top level of the actor's stats.
+Preview `/choose resourceful-share` or its action menu entry. The preview
+names the eligible recipient. The server locks and checks both characters
+again at confirmation. No recipient list is exposed. A recipient who already
+holds Inspiration cannot receive another. Declining to share loses the excess.
+
 ## Grants
 
 Each grant is derived from the fixture, never from the client, and takes one
