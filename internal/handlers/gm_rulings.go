@@ -11,6 +11,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/auth"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 )
@@ -18,6 +19,7 @@ import (
 // rulingEngine declares server-owned facts for the campaign owner acting as
 // game master. These routes are registered through CampaignRoutes.
 type rulingEngine interface {
+	PublishBackground(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, srd521.AuthoredBackground) error
 	SetAlignmentApproval(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string, bool) error
 	DeclareRoute(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, []byte) (*engine.RouteRuling, error)
 	DeclareFall(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, game.DeclaredFall) (*game.DeclaredFall, error)
@@ -137,4 +139,35 @@ func (h *ActionHandlers) SetAlignmentApproval(w http.ResponseWriter, r *http.Req
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// PublishBackground records one immutable GM publication. Its UUID makes
+// delivery retries safe, and cannot address a printed background.
+func (h *ActionHandlers) PublishBackground(w http.ResponseWriter, r *http.Request) {
+	campaign, user, gm, ok := h.rulingRequest(w, r)
+	if !ok {
+		return
+	}
+	var request struct {
+		Version    uuid.UUID                 `json:"version_id"`
+		Source     string                    `json:"source_version"`
+		Definition srd521.AuthoredBackground `json:"definition"`
+	}
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 65536))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&request) != nil || decoder.Decode(new(any)) != io.EOF || request.Version == uuid.Nil || request.Source != "5.2.1" {
+		writeError(w, http.StatusUnprocessableEntity, "invalid background publication")
+		return
+	}
+	err := gm.PublishBackground(r.Context(), campaign, user, request.Version, request.Definition)
+	switch {
+	case err == nil:
+		w.WriteHeader(http.StatusNoContent)
+	case errors.Is(err, engine.ErrActionIDConflict):
+		writeError(w, http.StatusConflict, "background version already published")
+	case errors.Is(err, srd521.ErrAuthoredBackground):
+		writeError(w, http.StatusUnprocessableEntity, "invalid background publication")
+	default:
+		h.writeRulingError(w, err, "campaign not found")
+	}
 }

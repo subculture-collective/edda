@@ -150,6 +150,18 @@ func prepareCreationChoice(ctx context.Context, database statedb.DBTX, campaign 
 		p.CostStatus = "fixture-only"
 		return result, nil
 	}
+	if intent.Kind == srd521.ChooseOrigin && strings.HasPrefix(intent.EntryID, "background/gm/") {
+		if pc.Level != 1 || pc.HP != pc.MaxHP || pc.Experience != 0 {
+			return result, nil
+		}
+		result.CampaignBackground, err = CampaignBackgroundChoices(ctx, database, campaign.ID, pc.Stats, sheet, intent.EntryID)
+		if err != nil {
+			return nil, err
+		}
+		if result.CampaignBackground == nil {
+			return result, nil
+		}
+	}
 	receipt, err := srd521.ResolveCreationChoice(sheet, strings.SplitN(sheet.Scope, "-", 2)[0], pc.Level, intent.Kind, intent.EntryID)
 	if err != nil {
 		return result, nil

@@ -2,6 +2,8 @@ package srd521
 
 import (
 	"errors"
+	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"unicode"
@@ -79,4 +81,113 @@ func (b AuthoredBackground) Scores(a AbilityRecord) (map[string]int, error) {
 		return nil, ErrAuthoredBackground
 	}
 	return a.scoresFor([3]string(b.Abilities))
+}
+
+// CampaignBackground is an isolated pre-adjustment build. The assigned
+// scores and any dice are trusted fixture inputs. Only the selected immutable
+// publication is retained on confirmation.
+type CampaignBackground struct {
+	Assignment AbilityRecord       `json:"assignment"`
+	Version    string              `json:"version,omitempty"`
+	Definition *AuthoredBackground `json:"definition,omitempty"`
+}
+
+func (c CampaignBackground) source() string {
+	return subclassCatalogue + "campaign-background/" + c.Version
+}
+
+func (c CampaignBackground) resolve(entry string) (BackgroundPackage, map[string]int, string, error) {
+	invalid := func() (BackgroundPackage, map[string]int, string, error) {
+		return BackgroundPackage{}, nil, "", ErrAuthoredBackground
+	}
+	d := c.Definition
+	if d == nil || c.Version == "" {
+		return invalid()
+	}
+	suffix, ok := strings.CutPrefix(entry, "background/gm/"+c.Version+"/")
+	if !ok || len(suffix) != 5 || suffix[1] != '/' {
+		return invalid()
+	}
+	option := suffix[:1]
+	pack, err := d.equipment()
+	if err != nil {
+		return invalid()
+	}
+	switch option {
+	case EquipmentPackageA:
+	case EquipmentPackageB:
+		pack = EquipmentPackage{ID: option, Gold: 50}
+	default:
+		return invalid()
+	}
+	a := c.Assignment
+	a.Increases = map[string]int{}
+	var labels []string
+	for i, name := range d.Abilities {
+		n := int(suffix[2+i]) - '0'
+		if n != 0 {
+			a.Increases[name] = n
+			labels = append(labels, fmt.Sprintf("%s +%d", name, n))
+		}
+	}
+	scores, err := a.scoresFor([3]string(d.Abilities))
+	if err != nil {
+		return invalid()
+	}
+	tool, _ := EquipmentListingFor(d.Tool)
+	id := strings.TrimSuffix(strings.TrimPrefix(d.Tool, "srd-5.2.1:content/items/"), "/variant/standard")
+	grants := []CreationGrant{}
+	for _, skill := range d.Skills {
+		grants = append(grants, CreationGrant{"skill", skill, SkillFromBackground, c.source()})
+	}
+	grants = append(grants, CreationGrant{"tool", id, SkillFromBackground, c.source()})
+	label := fmt.Sprintf("%s %s: %s. %s. Skills: %s. Tool: %s. Feat: %s.", d.Name, strings.ToUpper(option), pack.Summary(), strings.Join(labels, ", "), strings.Join(d.Skills, ", "), tool.Name, proficiencyName(d.Feat))
+	return BackgroundPackage{Background: "campaign", Feat: d.Feat, Proficiencies: grants, Equipment: pack}, scores, label, nil
+}
+
+func (c CampaignBackground) Options() []CreationChoice {
+	var out []CreationChoice
+	for _, o := range []string{"a", "b"} {
+		for _, n := range []string{"111", "210", "201", "120", "021", "102", "012"} {
+			entry := "background/gm/" + c.Version + "/" + o + "/" + n
+			if _, _, label, err := c.resolve(entry); err == nil {
+				out = append(out, CreationChoice{Kind: ChooseOrigin, EntryID: entry, Label: label})
+			}
+		}
+	}
+	return out
+}
+
+func (b *Build) PendingCampaignBackground() *CampaignBackground {
+	if b == nil || b.FeatSelection == nil {
+		return nil
+	}
+	f := b.FeatSelection
+	if !f.Entitled || f.Profile != FeatSelectionFixtureProfile || f.BackgroundChoice == nil || f.BackgroundChoice.Entry != "" || !f.backgroundValid(1) {
+		return nil
+	}
+	return f.BackgroundChoice.Campaign
+}
+
+func (b *Build) SelectCampaignBackground(entry string, published CampaignBackground) (EquipmentPackage, int, error) {
+	c := b.PendingCampaignBackground()
+	if c == nil || !maps.Equal(c.Assignment.Base, b.Abilities) {
+		return EquipmentPackage{}, 0, ErrAuthoredBackground
+	}
+	published.Assignment = c.Assignment
+	p, scores, _, err := published.resolve(entry)
+	if err != nil {
+		return EquipmentPackage{}, 0, err
+	}
+	f := b.FeatSelection
+	*c = published
+	f.Background = p.Background
+	f.BackgroundChoice.Entry = entry
+	f.BackgroundChoice.Grants = p.Proficiencies
+	if p.Feat != "magic-initiate" && p.Feat != "skilled" {
+		f.Feats = []SelectedFeat{{Grant: "background", Feat: p.Feat}}
+	}
+	delta := abilityModifier(scores["constitution"]) - abilityModifier(b.Abilities["constitution"])
+	b.Abilities = scores
+	return p.Equipment, delta, nil
 }

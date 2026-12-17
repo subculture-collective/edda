@@ -9,9 +9,10 @@ import (
 // BackgroundChoice exists only on explicitly entitled feat fixtures. A blank
 // entry opens the first-level choice. A recorded entry never opens again.
 type BackgroundChoice struct {
-	Version string          `json:"version"`
-	Entry   string          `json:"entry,omitempty"`
-	Grants  []CreationGrant `json:"grants,omitempty"`
+	Campaign *CampaignBackground `json:"campaign,omitempty"`
+	Version  string              `json:"version"`
+	Entry    string              `json:"entry,omitempty"`
+	Grants   []CreationGrant     `json:"grants,omitempty"`
 }
 
 func backgroundEntry(entry string) (BackgroundPackage, bool) {
@@ -71,6 +72,25 @@ func (f *FeatSelectionFixture) backgroundValid(level int) bool {
 	if c.Version != "5.2.1" {
 		return false
 	}
+	if a := c.Campaign; a != nil {
+		if a.Assignment.Background != "" || len(a.Assignment.Increases) != 0 {
+			return false
+		}
+		if c.Entry == "" {
+			if a.Version != "" || a.Definition != nil {
+				return false
+			}
+		} else {
+			p, _, _, err := a.resolve(c.Entry)
+			if err != nil || f.Background != "campaign" || !slices.Equal(c.Grants, p.Proficiencies) {
+				return false
+			}
+			if len(f.Feats) == 0 {
+				return p.Feat == "magic-initiate" || p.Feat == "skilled"
+			}
+			return f.Feats[0].Grant == "background" && f.Feats[0].Feat == p.Feat
+		}
+	}
 	if c.Entry == "" {
 		return level == 1 && f.Background == "" && len(c.Grants) == 0 && len(f.Feats) == 0
 	}
@@ -90,7 +110,7 @@ func (f *FeatSelectionFixture) backgroundValid(level int) bool {
 // Magic Initiate remains an open fixed grant until its nested choices are made.
 func (f *FeatSelectionFixture) SelectBackground(entry string) (EquipmentPackage, error) {
 	p, ok := backgroundEntry(entry)
-	if !ok || f == nil || !f.Entitled || f.Profile != FeatSelectionFixtureProfile || f.BackgroundChoice == nil || f.BackgroundChoice.Entry != "" || !f.backgroundValid(1) {
+	if !ok || f == nil || !f.Entitled || f.Profile != FeatSelectionFixtureProfile || f.BackgroundChoice == nil || f.BackgroundChoice.Campaign != nil || f.BackgroundChoice.Entry != "" || !f.backgroundValid(1) {
 		return EquipmentPackage{}, fmt.Errorf("background unavailable")
 	}
 	f.Background = p.Background

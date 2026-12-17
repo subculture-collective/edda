@@ -312,7 +312,16 @@ func PrivateOriginResults(stats []byte) []string {
 	if f := envelope.Build.FeatSelection; f != nil && f.Profile == FeatSelectionFixtureProfile && f.Entitled {
 		var records []string
 		if f.BackgroundChoice != nil && f.backgroundValid(1) {
-			if pack, ok := backgroundEntry(f.BackgroundChoice.Entry); ok {
+			if c := f.BackgroundChoice.Campaign; c != nil {
+				if f.BackgroundChoice.Entry == "" {
+					return []string{"Choose a published campaign background. If none is available, ask the GM to publish one."}
+				}
+				_, _, label, err := c.resolve(f.BackgroundChoice.Entry)
+				if err != nil {
+					return nil
+				}
+				records = append(records, label)
+			} else if pack, ok := backgroundEntry(f.BackgroundChoice.Entry); ok {
 				records = append(records, pack.summary())
 			} else {
 				return []string{"Choose one background and its starting equipment."}

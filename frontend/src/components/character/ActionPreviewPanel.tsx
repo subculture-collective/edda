@@ -419,6 +419,11 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
           <p className="break-all text-pewter">{result.rules_version} · {result.expected_revision}</p>
         </details>
       </> : <><p>{result.reason}</p>{statesOwnCosts(result.intent.kind) && !!result.options.length && <p className="wrap-break-word">{result.options.join(' ')}</p>}{result.intent.kind === 'travel-hour' && <TravelDestinations targets={result.targets} />}</>}
+      {result.intent.kind === 'choose-origin' && result.intent.entry_id?.startsWith('background/gm/') && !pending && !completed && (
+        <button type="button" className="min-h-11 px-4 text-gold" onClick={() => {
+          setSelection(''); setProvidedPreview(undefined); preview.reset(); selectRef.current?.focus();
+        }}>Cancel background choice</button>
+      )}
       {result.available && !completed && <button type="button" disabled={confirmation.isPending || (needsTarget(result.intent.kind) && !isGuardians(result.intent) && !(choosesSeveral(result) ? recipients.length : target) && !pending)} className="min-h-11 border border-gold px-4 text-gold disabled:opacity-50" onClick={() => {
         const request = requestRef.current ?? { action_id: crypto.randomUUID(), expected_revision: result.expected_revision, intent: result.intent, ...(choosesSeveral(result) ? { target_ids: recipients } : result.intent.kind === 'saving-throw' ? { target_id: actorId } : result.intent.kind === 'combat-react' ? { target_id: trigger?.target_id } : needsTarget(result.intent.kind) ? { target_id: target } : {}) };
         requestRef.current = request; setPending(request);
