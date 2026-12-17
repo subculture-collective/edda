@@ -497,6 +497,8 @@ func TestIntegrationSupportedScoreChoices(t *testing.T) {
 		{"Cleric", "Acolyte", "random", "increase-all-three", []int{15, 3, 18, 15, 3, 18}, 12},
 		{"Fighter", "Soldier", "standard", "increase-strength-2-constitution-1", []int{15, 14, 13, 8, 10, 12}, 12},
 		{"Cleric", "Acolyte", "point-cost", "increase-all-three", []int{8, 8, 8, 15, 15, 15}, 7},
+		{"Fighter", "Soldier", "point-cost", "increase-all-three", []int{8, 8, 8, 8, 8, 8}, 9},
+		{"Fighter", "Soldier", "standard", "increase-all-three", []int{15, 14, 13, 8, 10, 12}, 12},
 	} {
 		t.Run(tc.class+"/"+tc.method, func(t *testing.T) {
 			input := creationInput(testUserID)
@@ -617,6 +619,34 @@ func TestIntegrationSupportedScoreChoices(t *testing.T) {
 			if len(sheet.CreationChoices) != 0 || sheet.HP.Value != tc.hp || sheet.MaxHP.Value != tc.hp || !strings.Contains(sheet.StartingScores, tc.background) {
 				t.Fatalf("hp=%d scores=%s", sheet.HP.Value, sheet.StartingScores)
 			}
+			if tc.class == "Fighter" && tc.method == "point-cost" {
+				for _, name := range []string{"strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"} {
+					want := 8
+					if name == "strength" || name == "dexterity" || name == "constitution" {
+						want++
+					}
+					if sheet.Abilities[name].Score != want {
+						t.Fatal("unspent points changed", name)
+					}
+				}
+			}
+			if tc.class == "Fighter" && tc.method == "standard" && tc.adjustment == "increase-all-three" {
+				// Restoring a stale policy alongside a complete standard assignment
+				// used to reopen creation because the scores exactly match the defaults.
+				if sheet.Abilities["strength"].Score != 16 || sheet.Abilities["dexterity"].Score != 15 || sheet.Abilities["constitution"].Score != 14 {
+					t.Fatal("all-three adjustment missing")
+				}
+				_, err := testPool.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_creation,pending_scores}',($2::jsonb)#>'{srd521_creation,pending_scores}') WHERE id=$1`, c.actor, pcs[0].Stats)
+				c.must(err)
+				before := campaignSnapshot(t, c.campaign)
+				if c.prepare(intent("method-standard")).Available {
+					t.Fatal("stale policy restored generation")
+				}
+				if before != campaignSnapshot(t, c.campaign) {
+					t.Fatal("preview wrote")
+				}
+			}
+
 		})
 	}
 }
