@@ -23,11 +23,17 @@ type packRequest struct {
 type advancementEngine interface {
 	PreviewAdvancement(context.Context, uuid.UUID, string) (*game.ActionPreview, error)
 }
+type weaponAttackEngine interface {
+	PreviewWeaponAttack(context.Context, uuid.UUID, uuid.UUID, string) (*game.ActionPreview, error)
+}
 type toolEngine interface {
 	PreviewTool(context.Context, uuid.UUID, uuid.UUID, int) (*game.ActionPreview, error)
 }
 
 func (r *packRequest) command() string {
+	if r.Intent.Kind == srd521.MartialAttack {
+		return "weapon-attack"
+	}
 	if r.Intent.Kind == srd521.AdvanceLevel {
 		return "advance"
 	}
@@ -40,6 +46,10 @@ func (r *packRequest) command() string {
 type packEngine interface {
 	PreviewPack(context.Context, uuid.UUID, uuid.UUID) (*game.ActionPreview, error)
 	ConfirmAction(context.Context, uuid.UUID, engine.PreparedAction) (*engine.TurnResult, error)
+}
+type weaponAttackPreparedMsg struct {
+	packPreparedMsg
+	target uuid.UUID
 }
 type packPreparedMsg struct {
 	campaign uuid.UUID
@@ -54,6 +64,47 @@ type packConfirmedMsg struct {
 
 func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 	switch m := msg.(type) {
+	case weaponAttackPreparedMsg:
+		if m.campaign != dbutil.FromPgtype(a.campaign.ID) {
+			return nil, true
+		}
+		a.turnBusy = false
+		if m.err != nil || m.p == nil {
+			a.systemSay("Could not preview weapon attack.")
+			return nil, true
+		}
+		if !m.p.Available {
+			a.systemSay(m.p.Reason)
+			return nil, true
+		}
+		if m.target == uuid.Nil {
+			var known []string
+			for _, target := range m.p.Targets {
+				if target.UnavailableReason == "" {
+					known = append(known, target.Label+" ("+target.ID.String()+")")
+				}
+			}
+			if len(known) == 0 {
+				a.systemSay("No known available weapon target.")
+				return nil, true
+			}
+			a.systemSay("Known weapon targets: " + strings.Join(known, ", ") + ". Run /weapon-attack ITEM-ID TARGET-ID [light|nick] to preview confirmation.")
+			return nil, true
+		}
+		for _, target := range m.p.Targets {
+			if target.ID != m.target {
+				continue
+			}
+			if target.UnavailableReason != "" {
+				a.systemSay(target.UnavailableReason)
+				return nil, true
+			}
+			a.records.pack = &packRequest{engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: m.p.ExpectedRevision, Intent: m.p.Intent, TargetID: target.ID}, m.campaign}
+			a.systemSay(target.Label + ": " + strings.Join(m.p.Options, " ") + " /confirm-weapon-attack or /cancel-weapon-attack")
+			return nil, true
+		}
+		a.systemSay("That target is unavailable.")
+		return nil, true
 	case packPreparedMsg:
 		if m.campaign != dbutil.FromPgtype(a.campaign.ID) {
 			return nil, true
@@ -93,7 +144,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, false
 		}
 		switch f[0] {
-		case "/unpack", "/confirm-unpack", "/cancel-unpack", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance":
+		case "/unpack", "/confirm-unpack", "/cancel-unpack", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack":
 		default:
 			return nil, false
 		}
@@ -117,6 +168,34 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 				}, true
 			}
 			a.systemSay("Use /confirm-" + cmd + " or /cancel-" + cmd + ".")
+			return nil, true
+		}
+		if f[0] == "/weapon-attack" {
+			if attack, supported := a.engine.(weaponAttackEngine); supported && len(f) >= 2 && len(f) <= 4 {
+				item, itemErr := uuid.Parse(f[1])
+				var target uuid.UUID
+				var targetErr error
+				mode := ""
+				if len(f) == 3 && (f[2] == "light" || f[2] == "nick") {
+					mode = f[2]
+				} else if len(f) >= 3 {
+					target, targetErr = uuid.Parse(f[2])
+					if target == uuid.Nil {
+						targetErr = errors.New("missing target")
+					}
+				}
+				if len(f) == 4 {
+					mode = f[3]
+				}
+				if itemErr == nil && targetErr == nil && item != uuid.Nil && (mode == "" || mode == "light" || mode == "nick") {
+					a.turnBusy = true
+					return func() tea.Msg {
+						p, err := attack.PreviewWeaponAttack(ctx, campaign, item, mode)
+						return weaponAttackPreparedMsg{packPreparedMsg{campaign, p, err}, target}
+					}, true
+				}
+			}
+			a.systemSay("Use /weapon-attack EQUIPPED-ITEM-ID [KNOWN-TARGET-ID] [light|nick]. Omit the target ID to list eligible targets.")
 			return nil, true
 		}
 		if f[0] == "/advance" {

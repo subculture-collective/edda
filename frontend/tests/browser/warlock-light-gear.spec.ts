@@ -1,0 +1,55 @@
+import { test, expect, signIn } from './fixtures';
+import { character } from '../fixtures/data';
+import fixture from '../fixtures/srd-check-sheet.json' with { type: 'json' };
+
+for (const width of [1440, 390]) {
+  test(`Sickle Light attack uses the known target and recovers its receipt at ${width}px`, async ({ page, game }) => {
+    void game;
+    await page.setViewportSize({ width, height: 844 });
+    const intent = { actor_id: 'hero', kind: 'martial-attack', entry_id: 'sickle+light' };
+    let saved: { action_id: string; narrative: string } | null = null;
+    let confirmations = 0;
+    await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: { ...character(), rules_version: 'srd-5.2.1', sheet: { ...fixture.sheet, scope: 'warlock-1-features-isolated-fixture', capabilities: [] } } }));
+    await page.route('**/api/v1/campaigns/alpha/character/inventory', route => route.fulfill({ json: [{ id: 'sickle', campaign_id: 'alpha', player_character_id: 'hero', name: 'Sickle', description: '', rarity: 'common', item_type: 'weapon', properties: { srd521_id: 'sickle' }, equipped: true, quantity: 1 }] }));
+    await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => {
+      const params = new URL(route.request().url()).searchParams;
+      expect(params.get('kind')).toBe(intent.kind);
+      expect(params.get('entry_id')).toBe(intent.entry_id);
+      return route.fulfill({ json: { intent, rules_version: 'srd-5.2.1', expected_revision: 'scoped-sickle-light', available: true, targets: [{ id: 'wolf', label: 'Known wolf', distance_feet: 5, reach_feet: 5 }], options: ['Light: extra Sickle attack without a positive Strength modifier.'], costs: [{ resource_id: 'bonus-action', amount: 1 }], cost_status: 'encounter', source_ids: [] } });
+    });
+    let restored = false;
+    await page.route('**/api/v1/campaigns/alpha/action?*', route => {
+      if (saved) {
+        expect(new URL(route.request().url()).searchParams.get('action_id')).toBe(saved.action_id);
+        restored = true;
+      }
+      return route.fulfill({ json: saved ? { result: { ...saved, turn_number: 3, combat_active: false, state_changes: [], resolution_events: [] } } : null });
+    });
+    await page.route('**/api/v1/campaigns/alpha/action/confirm', route => {
+      const request = route.request().postDataJSON();
+      expect(request.intent).toEqual(intent);
+      expect(request.target_id).toBe('wolf');
+      confirmations += 1;
+      saved = { action_id: request.action_id, narrative: 'Light: Sickle hits for 4 slashing.' };
+      return route.abort('failed');
+    });
+    await signIn(page);
+    await page.goto('/play/alpha');
+    const tab = page.getByRole('tab', { name: 'Character', exact: true });
+    await tab.click();
+    await page.getByLabel('Character action').selectOption('martial-attack:sickle+light');
+    await page.getByRole('button', { name: 'Preview action', exact: true }).click();
+    const confirm = page.getByRole('button', { name: 'Confirm action', exact: true });
+    await expect(confirm).toBeDisabled();
+    await page.getByLabel('Attack target').selectOption('wolf');
+    expect(confirmations).toBe(0);
+    await confirm.click();
+    await expect(page.getByText(/Could not confirm delivery/)).toBeVisible();
+    await page.reload();
+    await tab.click();
+    await expect.poll(() => restored).toBe(true);
+    expect(confirmations).toBe(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}
+
