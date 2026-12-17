@@ -187,3 +187,23 @@ func TestStaggeringBlowSpendsOnTheNextSaveAndStopsOpportunityAttacksUntilTheBarb
 		t.Fatalf("the Barbarian's turn: %+v", foe)
 	}
 }
+
+func TestOverlappingDifficultTerrainStep(t *testing.T) {
+	e, p, n := meleeEncounter(t, 30)
+	e.Hail = &SpellHail{CasterID: n, Members: []uuid.UUID{p}, Round: e.Round, Turn: e.Turn}
+	e.Zone = &SpellZone{Spell: srd521.SleetStormSpell, Members: []uuid.UUID{p}}
+	for _, remaining := range []int{9, 10, 11} {
+		e.Budget.Movement = remaining
+		if cost := e.MoveCost(); cost != 10 {
+			t.Fatalf("overlapping terrain costs %d", cost)
+		}
+		err := e.Spend(p, EncounterMove)
+		want := remaining
+		if remaining >= 10 {
+			want -= 10
+		}
+		if (err != nil) != (remaining < 10) || e.Budget.Movement != want {
+			t.Fatalf("start %d: remaining %d, error %v", remaining, e.Budget.Movement, err)
+		}
+	}
+}

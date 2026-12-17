@@ -146,6 +146,29 @@ for (const width of [1440, 390]) {
     await feedShows(page, 'Saved travel receipt', 'Travelled from Gate to Wood');
   });
 
+  test(`reviews terrain cost and recovers the step receipt at ${width}px`, async ({ page, game }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const note = 'Difficult Terrain: this 5-foot step costs 10 feet of movement in total.';
+    const narrative = 'Moved 5 feet through Difficult Terrain for 10 feet of movement without changing distance.';
+    const { requests } = await serve(page, {
+      sheet: () => ({}),
+      preview: () => ({ options: [note], costs: [{ resource_id: 'movement-feet', amount: 10 }] }),
+      confirm: () => ({ narrative, resolution_events: [], lost: true }),
+    });
+    await signIn(page); await page.goto('/play/alpha'); await openSheet(page);
+    await page.getByLabel('Character action').selectOption('combat-move');
+    await previewAction(page);
+    await expect(sheetPanel(page)).toContainText(note);
+    expect(requests).toHaveLength(0); expect(game.actions).toEqual([]);
+    await confirmButton(page).click();
+    await expect(page.getByRole('alert')).toContainText('Could not confirm delivery');
+    await page.reload(); await openSheet(page);
+    await expect(sheetPanel(page)).toContainText(narrative);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toMatchObject({ intent: { actor_id: 'hero', kind: 'combat-move' } });
+    await fits(page);
+  });
+
   test(`stands up from a saved Prone condition at ${width}px`, async ({ page, game }) => {
     await page.setViewportSize({ width, height: 844 });
     let prone = true;

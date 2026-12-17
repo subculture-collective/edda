@@ -365,7 +365,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			movement := intent.Kind == combat.EncounterMove || intent.Kind == combat.EncounterApproach || intent.Kind == combat.EncounterRetreat
 			posture := intent.Kind == combat.EncounterMount || intent.Kind == combat.EncounterDropProne || intent.Kind == combat.EncounterStand || intent.Kind == combat.EncounterMove && intent.EntryID == "crawl"
 			for _, actor := range p.Encounter.Actors {
-				if movement && actor.ID == pc.ID && actor.IsProne() {
+				if movement && actor.ID == pc.ID && (actor.IsProne() || p.Encounter.Difficult(pc.ID)) {
 					posture = true
 				}
 			}
@@ -1148,9 +1148,6 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return unavailable("Movement uses the encounter's saved facts.")
 		}
 		crawl := intent.Kind == combat.EncounterMove && intent.EntryID == "crawl"
-		if (intent.Kind == combat.EncounterMove || intent.Kind == combat.EncounterApproach || intent.Kind == combat.EncounterRetreat) && encounter.Active().Has(srd521.ConditionProne) && encounter.Difficult(pc.ID) {
-			return unavailable("Crawling through Difficult Terrain is unavailable.")
-		}
 		if crawl && !encounter.Active().IsProne() {
 			return unavailable("Crawling requires being Prone.")
 		}
@@ -1200,9 +1197,13 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 		if intent.Kind == combat.EncounterMove || intent.Kind == combat.EncounterApproach || intent.Kind == combat.EncounterRetreat {
 			p.Costs = []ActionCost{{ResourceID: "movement-feet", Amount: encounter.MoveCost()}}
-			p.Options = []string{"Spend 5 feet of movement without changing distance."}
+			p.Options = []string{fmt.Sprintf("Spend %d feet of movement without changing distance.", encounter.MoveCost())}
 			if intent.Kind != combat.EncounterMove {
 				p.Options = []string{"Change the declared exact distance by 5 feet on a clear path."}
+			}
+			if encounter.Difficult(pc.ID) {
+				p.Options = append(p.Options, fmt.Sprintf("Difficult Terrain: this 5-foot step costs %d feet of movement in total.", encounter.MoveCost()))
+				p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/difficult-terrain")
 			}
 			if foe := encounter.Provoker(); intent.Kind == combat.EncounterRetreat && foe != nil {
 				p.Options = append(p.Options, fmt.Sprintf("This step leaves %s's reach and provokes an Opportunity Attack: before you move, it spends its Reaction on one melee attack against you. Disengage first to avoid it.", foe.Name))

@@ -165,3 +165,71 @@ func movementHTTP(t *testing.T, c *classTable) func(string, string, string, int)
 		return raw
 	}
 }
+
+func TestIntegrationTerrainStep(t *testing.T) {
+	c := newClassTable(t, "fighter1.json", 1, 12, 0, nil)
+	weapon := c.item("Longsword", "weapon", `{"srd521_id":"longsword"}`, true)
+	foe := c.foe(60, "none")
+	c.confirm(c.request(game.ActionIntent{Kind: combat.EncounterStart, EntryID: weapon.String()}, foe), 14, 0)
+	ctx := engine.WithActor(context.Background(), c.actor)
+	read := func() *combat.Encounter {
+		e, err := game.ReadEncounter(ctx, testPool, c.campaign)
+		c.must(err)
+		return e
+	}
+	e := read()
+	e.Hail = &combat.SpellHail{CasterID: foe, Members: []uuid.UUID{c.actor}, Round: e.Round, Turn: e.Turn}
+	e.Zone = &combat.SpellZone{CasterID: foe, Spell: "sleet-storm", Members: []uuid.UUID{c.actor}}
+	data, err := json.Marshal(e)
+	c.must(err)
+	c.exec(`UPDATE session_logs SET tool_calls=(SELECT jsonb_agg(CASE WHEN x->'Result' ? 'encounter' THEN jsonb_set(x,'{Result,encounter}',$2::jsonb) ELSE x END) FROM jsonb_array_elements(tool_calls) x) WHERE campaign_id=$1 AND tool_calls::text LIKE '%"encounter":%'`, c.campaign, string(data))
+	call := movementHTTP(t, c)
+	path := "/character/action-preview?actor_id=" + c.actor.String() + "&kind=" + combat.EncounterMove
+	call("GET", path+"&terrain=clear", "", 400)
+	before := campaignSnapshot(t, c.campaign)
+	var p game.ActionPreview
+	c.must(json.Unmarshal([]byte(call("GET", path, "", 200)), &p))
+	if !p.Available || len(p.Costs) != 1 || p.Costs[0].Amount != 10 || before != campaignSnapshot(t, c.campaign) {
+		t.Fatal(p.Reason, p.Costs)
+	}
+	req := engine.PreparedAction{ActionID: uuid.New(), Intent: p.Intent, ExpectedRevision: p.ExpectedRevision}
+	step, err := c.engine().PreviewStep(ctx, c.campaign)
+	c.must(err)
+	if !step.Available || step.ExpectedRevision != p.ExpectedRevision || len(step.Costs) != 1 || step.Costs[0].Amount != 10 || step.Encounter != nil {
+		t.Fatal("terminal step differs")
+	}
+	foreign := req
+	foreign.Intent.ActorID = uuid.New()
+	c.refused(foreign, engine.ErrActionRefresh)
+	c.rollsBack(req, nil, [2]string{"turn_attempts", "INSERT"}, [2]string{"session_logs", "INSERT"})
+	body, err := json.Marshal(req)
+	c.must(err)
+	for range 2 {
+		raw := call("POST", "/action/confirm", string(body), 200)
+		if !strings.Contains(raw, "10 feet of movement") || read().Budget.Movement != 20 {
+			t.Fatal("step receipt", raw)
+		}
+	}
+	req.ActionID = uuid.New()
+	c.refused(req, engine.ErrActionRefresh)
+	c.confirm(c.request(game.ActionIntent{Kind: combat.EncounterDropProne}, uuid.Nil))
+	crawl, err := c.engine().PreviewCrawl(ctx, c.campaign)
+	c.must(err)
+	if !crawl.Available || len(crawl.Costs) != 1 || crawl.Costs[0].Amount != 15 {
+		t.Fatal(crawl.Reason, crawl.Costs)
+	}
+	errs := make(chan error, 2)
+	for range 2 {
+		eng := c.engine()
+		go func() {
+			_, err := eng.ConfirmAction(ctx, c.campaign, engine.PreparedAction{ActionID: uuid.New(), Intent: crawl.Intent, ExpectedRevision: crawl.ExpectedRevision})
+			errs <- err
+		}()
+	}
+	if (<-errs == nil) == (<-errs == nil) || read().Budget.Movement != 5 {
+		t.Fatal("expected one crawl")
+	}
+	if next, err := c.engine().PreviewCrawl(ctx, c.campaign); err != nil || next.Available {
+		t.Fatal("overspend")
+	}
+}

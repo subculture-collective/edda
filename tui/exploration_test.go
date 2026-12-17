@@ -176,8 +176,8 @@ func (m *explorationMock) PreviewCrawl(context.Context, uuid.UUID) (*game.Action
 	return &game.ActionPreview{Available: true, ExpectedRevision: "crawl", Intent: game.ActionIntent{Kind: combat.EncounterMove, EntryID: "crawl"}, Options: []string{"Crawl 5 feet."}}, nil
 }
 func TestTUIPosture(t *testing.T) {
-	for control, kind := range map[string]string{"stand": combat.EncounterStand, "drop-prone": combat.EncounterDropProne, "crawl": combat.EncounterMove} {
-		m := &explorationMock{prone: control != "drop-prone"}
+	for control, kind := range map[string]string{"stand": combat.EncounterStand, "drop-prone": combat.EncounterDropProne, "crawl": combat.EncounterMove, "step": combat.EncounterMove} {
+		m := &explorationMock{prone: control != "drop-prone" && control != "step"}
 		u := newExplorationTUI(t, m)
 		u.send("/" + control)
 		u.send("/cancel-" + control)
@@ -265,4 +265,8 @@ func TestTUIForestCheckConfirmation(t *testing.T) {
 	if len(m.requests) != 1 || m.requests[0].TargetID != m.wood || m.requests[0].Intent.Skill != "" || m.requests[0].Intent.EntryID != "normal" {
 		t.Fatal("expected one server-resolved travel request")
 	}
+}
+
+func (m *explorationMock) PreviewStep(context.Context, uuid.UUID) (*game.ActionPreview, error) {
+	return &game.ActionPreview{Available: true, ExpectedRevision: "step", Intent: game.ActionIntent{Kind: combat.EncounterMove}, Options: []string{"Difficult Terrain: this 5-foot step costs 10 feet of movement in total."}}, nil
 }
