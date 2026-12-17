@@ -324,8 +324,8 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     setSelection(''); setProvidedPreview(undefined); setTarget(''); preview.reset();
   }, [selection, pending, preview, sheet, inventory.data, trigger]);
   return <section aria-label="Action preview" className="space-y-3 border-y border-gold/20 py-4">
-    {!!sheet.origin_results?.length && <section aria-label="Your origin rolls">
-      <h3>Your origin rolls</h3>
+    {!!sheet.origin_results?.length && <section aria-label="Your origin records">
+      <h3>Your origin records</h3>
       <ul>{sheet.origin_results.map((line, i) => <li key={i}>{line}</li>)}</ul>
     </section>}
     <h3 className="font-heading text-gold">Preview a character action</h3>

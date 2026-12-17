@@ -124,3 +124,24 @@ func TestOriginAssignmentMethods(t *testing.T) {
 		}
 	}
 }
+
+func TestOriginLanguageSourceCompatibility(t *testing.T) {
+	rows, complete, err := CreationLanguages([]LanguageStep{{"Dwarvish", 4}, {"Halfling", 11}})
+	if err != nil || !complete || len(rows) != 3 || rows[1].Language != "Dwarvish" || rows[2].Language != "Halfling" {
+		t.Fatal(rows, err)
+	}
+	saved := slices.Clone(rows)
+	for i, row := range rows {
+		if row.SourceID != "srd-5.2.1:mechanic/languages/character-creation-tables" {
+			t.Fatal(row)
+		}
+		saved[i].SourceID = prefix + "languages/character-creation-tables"
+	}
+	if !matchingLanguageSources(rows, saved) {
+		t.Fatal("legacy source rejected")
+	}
+	saved[1].SourceID += "x"
+	if matchingLanguageSources(rows, saved) {
+		t.Fatal("unknown source accepted")
+	}
+}
