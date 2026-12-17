@@ -152,6 +152,7 @@ func (h *CharacterHandlers) GetCharacterInventory(w http.ResponseWriter, r *http
 	for _, item := range items {
 		view := itemToResponse(item)
 		view.CanUnpack, view.ClothingTraits = game.EquipmentHints(r.Context(), h.Pool, campaign, pcs[len(pcs)-1], item)
+		view.ToolTasks = game.ToolHints(r.Context(), h.Pool, campaign, pcs[len(pcs)-1], item)
 		resp = append(resp, view)
 	}
 	writeJSON(w, http.StatusOK, resp)

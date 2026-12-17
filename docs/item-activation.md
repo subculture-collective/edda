@@ -95,3 +95,21 @@ seconds from midnight on day one. A new ruling supersedes the old one.
 Set `plane_has_dawn` to true and omit `at` to restore normal dawn.
 Rulings never advance time. The Wand of Magic Detection retains its own
 1d3 rule. This fixture adds no learned spell or public rules admission.
+
+## Tool Utilize checks (I07)
+
+Outside encounters, the character sheet and terminal inventory offer the
+listed tasks for an owned tool. In the terminal, use `/utilize ITEM-ID N`
+with the displayed task number, then `/confirm-utilize` or `/cancel-utilize`.
+The item-use entry is the inventory UUID followed by `:utilize-N`. The
+server reloads the item and derives the task, ability and DC from the
+SRD 5.2.1 tool tables on pages 93–94. A display name alone is insufficient.
+A carried tool assigned to transport must be retrieved first.
+
+Exact proficiency grants count once. A named gaming set or instrument
+qualifies only its own variant. A family-only selection does not identify
+a variant. Existing Expertise grants apply to skills only. Reliable Talent
+applies to proficient Rogue tool rolls. The saved receipt reports the check
+against the public printed DC. It grants no crafted item, hidden information
+or automatic change to an object. The Thief object action keeps its own
+trusted target and DC. Craft entries remain under #2121.

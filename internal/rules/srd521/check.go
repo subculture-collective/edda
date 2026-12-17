@@ -42,7 +42,9 @@ type Check struct {
 	Sees   func(observer, creature string) (seen, known bool)
 	// Tool names a tool the roller uses for this ability check. A Rogue
 	// proficient with Thieves’ Tools adds its Proficiency Bonus (thief.go).
-	Tool string
+	Tool          string
+	trainedTool   bool
+	catalogueTool bool
 	// Raging says the roller's Rage is active, from the server's encounter.
 	Raging bool
 	// Concentration marks a Constitution saving throw made to maintain
@@ -387,8 +389,12 @@ func CheckModifier(sheet *CharacterSheet, check Check) (Value, []string, error) 
 		return Value{}, nil, fmt.Errorf("unsupported test kind")
 	}
 	modifier.Derivation = append([]Term(nil), modifier.Derivation...)
-	if check.Kind == AbilityCheck && check.Skill == "" && check.Tool == ThievesToolsID && thievesToolsProficient(sheet) {
-		modifier = derived(append(modifier.Derivation, Term{Label: "Thieves’ Tools proficiency", Value: sheet.Proficiency.Value, SourceID: prefix + "character/tool-proficiency"})...)
+	if check.Kind == AbilityCheck && check.Skill == "" && (check.trainedTool || !check.catalogueTool && check.Tool == ThievesToolsID && thievesToolsProficient(sheet)) {
+		label := "Thieves’ Tools proficiency"
+		if check.catalogueTool {
+			label = "Tool proficiency"
+		}
+		modifier = derived(append(modifier.Derivation, Term{Label: label, Value: sheet.Proficiency.Value, SourceID: prefix + "character/tool-proficiency"})...)
 	}
 	sources := []string{prefix + source}
 	if sheet.Exhaustion > 0 {

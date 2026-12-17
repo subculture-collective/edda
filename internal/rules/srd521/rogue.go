@@ -66,7 +66,7 @@ func rogueCapabilities(level int, add func(minLevel int, id, label, source strin
 	add(RogueEvasionLevel, FeatureEvasion, "Evasion", rogueEvasionSource)
 	add(ImprovedCunningStrikeLevel, FeatureImprovedCunningStrike, "Improved Cunning Strike (up to two Cunning Strike effects)", improvedStrikeSource)
 	add(DeviousStrikesLevel, FeatureDeviousStrikes, "Devious Strikes (Cunning Strike adds Daze, Knock Out and Obscure)", deviousStrikesSource)
-	add(ReliableTalentLevel, FeatureReliableTalent, "Reliable Talent (a proficient skill check's d20 of 9 or lower counts as 10)", reliableTalentSource)
+	add(ReliableTalentLevel, FeatureReliableTalent, "Reliable Talent (a proficient skill or tool check's d20 of 9 or lower counts as 10)", reliableTalentSource)
 	add(SlipperyMindLevel, FeatureSlipperyMind, "Slippery Mind (Wisdom and Charisma saving throw proficiency)", slipperyMindSource)
 	add(ElusiveLevel, FeatureElusive, "Elusive (no attack roll against you has Advantage)", ElusiveSource)
 	add(StrokeOfLuckLevel, FeatureStrokeOfLuck, "Stroke of Luck (a failed declared saving throw's d20 counts as 20)", strokeOfLuckSource)
@@ -243,10 +243,10 @@ type ReplacedDie struct {
 	Used   int `json:"used"`
 }
 
-// reliableTalentApplies reports an ability check whose skill the Rogue is
-// proficient in. Tool checks are not rolled by Edda.
+// reliableTalentApplies reports an ability check whose skill or tool the Rogue is
+// proficient in.
 func reliableTalentApplies(sheet *CharacterSheet, check Check, modifier Value) bool {
-	return check.Kind == AbilityCheck && check.Skill != "" && HasFeature(sheet, FeatureReliableTalent) && (hasTerm(modifier, prefix+"character/skill-proficiencies") || hasTerm(modifier, prefix+"character/expertise"))
+	return check.Kind == AbilityCheck && (check.Skill != "" || check.trainedTool) && HasFeature(sheet, FeatureReliableTalent) && (hasTerm(modifier, prefix+"character/skill-proficiencies") || hasTerm(modifier, prefix+"character/expertise") || hasTerm(modifier, prefix+"character/tool-proficiency"))
 }
 
 // StrokeOfLuckEntry is the suffix of a declared saving throw's entry that

@@ -134,6 +134,9 @@ func itemLines(item domain.Item) []string {
 	if fields["srd521_id"] == srd521.MissileWandID {
 		lines = append(lines, fmt.Sprintf("  /spell wand:%s:1 lists targets. Use 1, 2 or 3 charges.", item.ID))
 	}
+	for i, label := range item.ToolTasks {
+		lines = append(lines, styles.Body.Render(fmt.Sprintf("  /utilize %s %d — %s", item.ID, i+1, label)))
+	}
 	if item.CanUnpack {
 		lines = append(lines, styles.Body.Render("  /unpack "+item.ID.String()))
 	}

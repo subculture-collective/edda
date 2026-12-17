@@ -7,8 +7,8 @@ import (
 )
 
 // The tool entries (SRD 5.2.1 pp. 93-94) payload shared by the tool catalogue
-// batches. A record describes one printed entry. It is not read by any check,
-// crafting or proficiency resolver.
+// batches. A record describes one printed entry. Utilize reads these tasks independently of the
+// crafting resolver.
 
 // ItemTool is one tool entry. Tasks and craft targets are keys that follow the
 // printed wording; they do not link to other records.

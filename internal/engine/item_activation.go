@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
@@ -26,6 +27,23 @@ func confirmItemActivation(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	if item.Attuned {
 		r.AttunedBefore++
 		r.AttunedAfter++
+	}
+	if u := plan.Tool; u != nil {
+		check := u.Check
+		enhanced, err := game.EnhanceAbilityCastID(ctx, tx, campaignID, pc.ID, check.Ability, now)
+		if err != nil {
+			return nil, err
+		}
+		check.Enhanced = enhanced
+		resolution, err := srd521.ResolveCheck(sheet, check, srd521.Difficulty{Value: u.DC, PlayerKnown: true, OutcomeKnown: true}, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt := resolution.PlayerReceipt()
+		r.Utilize, r.Task, r.Action, r.Item = &receipt, u.Task, "utilize", u.Name
+		r.SourceIDs = append([]string{u.Identity}, receipt.SourceIDs...)
+		r.Reason = fmt.Sprintf("%s: %s. %s check %d vs DC %d, %s.", u.Name, strings.ReplaceAll(u.Task, "-", " "), check.Ability, receipt.Total, u.DC, receipt.Outcome)
+		return r, nil
 	}
 	if plan.Pack != nil {
 		return unpackEquipment(ctx, tx, campaignID, pc.ID, plan, request, r)

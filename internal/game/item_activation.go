@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 // ItemPlan is the server-only part of an item action: the item row, the
 // actor's other attunements and what the use costs.
 type ItemPlan struct {
+	Tool         *srd521.ToolRoll
 	Pack         *srd521.EquipmentPack
 	MissileLevel int
 	ItemID       uuid.UUID
@@ -57,7 +59,12 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 	preview.Available, preview.Modifier = false, nil
 	preview.Reason = "Choose one of your items."
 	rawEntry, unpack := strings.CutSuffix(intent.EntryID, ":unpack")
-	if unpack && (intent != (ActionIntent{ActorID: pc.ID, Kind: srd521.ItemUse, EntryID: intent.EntryID}) || strings.Contains(rawEntry, ":")) {
+	rawEntry, index, utilize := strings.Cut(rawEntry, ":utilize-")
+	n, parseErr := strconv.Atoi(index)
+	if utilize && (unpack || parseErr != nil || n < 1 || strconv.Itoa(n) != index) {
+		return result, nil
+	}
+	if (unpack || utilize) && (intent != (ActionIntent{ActorID: pc.ID, Kind: srd521.ItemUse, EntryID: intent.EntryID}) || strings.Contains(rawEntry, ":")) {
 		return result, nil
 	}
 	itemEntry, charges, missiles := strings.Cut(rawEntry, ":missiles-")
@@ -76,6 +83,7 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 	if err != nil {
 		return result, nil
 	}
+	var toolID string
 	locking := ""
 	if lock {
 		locking = " FOR UPDATE"
@@ -105,6 +113,9 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 		}
 		if id == itemID {
 			found, plan.Record, plan.Properties, plan.Quantity = true, record, properties, quantity
+			if utilize {
+				toolID = ownedTool(properties, kind, rarity)
+			}
 			if unpack {
 				plan.Pack = OwnedPack(properties, kind, rarity, quantity, equipped)
 			}
@@ -142,6 +153,24 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 	}
 	preview.ExpectedRevision = fmt.Sprintf("item-v1:%x", sha256.Sum256(encoded))
 	result.Item = plan
+	if utilize {
+		preview.Reason = "That tool task is unavailable."
+		if itemID.String() != rawEntry {
+			return result, nil
+		}
+		plan.Tool = srd521.PrepareToolRoll(toolID, n, pc.Stats, sheet)
+		if plan.Tool == nil {
+			return result, nil
+		}
+		transports, err := ReadTransports(ctx, database, campaign.ID, lock)
+		if err != nil {
+			return nil, err
+		}
+		if carrierOf(transports, itemID) == nil {
+			previewTool(preview, plan.Tool, sheet)
+		}
+		return result, nil
+	}
 	if unpack {
 		preview.Reason = "That pack is unavailable."
 		if plan.Pack == nil || intent.EntryID != itemID.String()+":unpack" {
