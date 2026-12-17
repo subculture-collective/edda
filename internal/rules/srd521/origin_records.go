@@ -150,6 +150,7 @@ var languageRows = [...]int{1, 2, 3, 3, 4, 4, 5, 6, 7, 8, 8, 9}
 var pointCosts = [...]int{0, 1, 2, 3, 4, 5, 7, 9}
 
 type OriginRecord struct {
+	Alignment  string               `json:"alignment,omitempty"`
 	Method     string               `json:"method,omitempty"`
 	Assigned   []int                `json:"assigned,omitempty"`
 	Adjustment map[string]int       `json:"adjustment,omitempty"`
@@ -178,6 +179,13 @@ func (o OriginRecord) options() ([]CreationChoice, error) {
 	}
 	if len(o.History) > 0 && !slices.Equal(records, o.Languages) || len(o.History) == 0 && len(o.Languages) > 0 {
 		return nil, errors.New("invalid language provenance")
+	}
+	if o.Alignment == "" {
+		for _, name := range alignments {
+			add(alignmentEntry(name), "Record "+name)
+		}
+	} else if !AlignmentAllowed(o.Alignment, true) {
+		return nil, errors.New("invalid alignment")
 	}
 	if !complete {
 		for _, name := range StandardLanguages[1:] {
@@ -214,7 +222,7 @@ func (o OriginRecord) options() ([]CreationChoice, error) {
 
 // Confirm rechecks the open option and consumes dice only inside the owner's
 // transaction. A rejected roll leaves the receiver unchanged.
-func (o *OriginRecord) Confirm(entry string, dice Dice) error {
+func (o *OriginRecord) Confirm(entry string, dice Dice, approved bool) error {
 	choices, err := o.options()
 	i := slices.IndexFunc(choices, func(c CreationChoice) bool { return c.EntryID == entry })
 	if err != nil || i < 0 {
@@ -223,6 +231,13 @@ func (o *OriginRecord) Confirm(entry string, dice Dice) error {
 	next, _ := o.assignments()
 	if n, ok := next[entry]; ok {
 		*o = n
+		return nil
+	}
+	if name := AlignmentChoice(entry); name != "" {
+		if !AlignmentAllowed(name, approved) {
+			return errors.New("unavailable alignment")
+		}
+		o.Alignment = name
 		return nil
 	}
 	switch entry {
@@ -255,4 +270,18 @@ func (o *OriginRecord) Confirm(entry string, dice Dice) error {
 	}
 	o.Languages, _, err = CreationLanguages(o.History)
 	return err
+}
+
+var alignments = []string{"Lawful Good", "Neutral Good", "Chaotic Good", "Lawful Neutral", "Neutral", "Chaotic Neutral", "Lawful Evil", "Neutral Evil", "Chaotic Evil"}
+
+func alignmentEntry(name string) string {
+	return "alignment-" + strings.ToLower(strings.ReplaceAll(name, " ", "-"))
+}
+func AlignmentChoice(entry string) string {
+	for _, name := range alignments {
+		if alignmentEntry(name) == entry {
+			return name
+		}
+	}
+	return ""
 }

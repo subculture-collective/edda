@@ -14,7 +14,7 @@ const startingCoinRecordReason = "This character already has a coin record; star
 
 // prepareCreationChoice previews one open starting equipment or subclass option
 // of an isolated creation choice fixture. It writes nothing.
-func prepareCreationChoice(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent) (*StoredAction, error) {
+func prepareCreationChoice(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, lock bool) (*StoredAction, error) {
 	p, err := PrepareCharacterAction(ctx, campaign, pc, ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "strength"})
 	if err != nil {
 		return nil, err
@@ -153,6 +153,23 @@ func prepareCreationChoice(ctx context.Context, database statedb.DBTX, campaign 
 	receipt, err := srd521.ResolveCreationChoice(sheet, strings.SplitN(sheet.Scope, "-", 2)[0], pc.Level, intent.Kind, intent.EntryID)
 	if err != nil {
 		return result, nil
+	}
+	if intent.Kind == srd521.ChooseOrigin {
+		if name := srd521.AlignmentChoice(intent.EntryID); name != "" && !srd521.AlignmentAllowed(name, false) {
+			query := `SELECT EXISTS(SELECT 1 FROM srd521_alignment_approval WHERE campaign_id=$1 AND actor_id=$2 AND alignment=$3`
+			if lock {
+				query += " FOR SHARE"
+			}
+			var approved bool
+			if err := database.QueryRow(ctx, query+")", campaign.ID, pc.ID, name).Scan(&approved); err != nil {
+				return nil, err
+			}
+			if !approved {
+				p.Reason = "This alignment is unavailable for this character."
+				return result, nil
+			}
+			result.AlignmentApproved = approved
+		}
 	}
 	if intent.Kind == srd521.ChooseStartingEquipment {
 		// A second coin record would make the character's coins unreadable.

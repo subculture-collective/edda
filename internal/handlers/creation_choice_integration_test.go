@@ -485,3 +485,46 @@ func TestIntegrationOriginRolls(t *testing.T) {
 		t.Fatal("reroll offered")
 	}
 }
+
+func TestIntegrationOriginAssignment(t *testing.T) {
+	c := newClassTable(t, "creation_choice.json", 1, 14, 0, func(b map[string]any) {
+		b["creation_choices"].(map[string]any)["origin"] = srd521.OriginRecord{Version: "5.2.1", Background: "soldier"}
+	})
+	intent := func(entry string) game.ActionIntent {
+		return game.ActionIntent{Kind: srd521.ChooseOrigin, EntryID: entry}
+	}
+	evil := intent("alignment-lawful-evil")
+	if c.prepare(evil).Available {
+		t.Fatal("unapproved")
+	}
+	approve := func() {
+		_, err := testPool.Exec(context.Background(), "INSERT INTO srd521_alignment_approval VALUES($1,$2,'Lawful Evil')", c.campaign, c.actor)
+		c.must(err)
+	}
+	approve()
+	if c.prepare(intent("alignment-neutral-evil")).Available {
+		t.Fatal("approval crossed alignments")
+	}
+	request := c.request(evil, uuid.Nil)
+	_, err := testPool.Exec(context.Background(), "DELETE FROM srd521_alignment_approval WHERE campaign_id=$1", c.campaign)
+	c.must(err)
+	c.refused(request, engine.ErrActionRefresh)
+	approve()
+	result := c.confirm(c.request(evil, uuid.Nil))
+	raw, err := json.Marshal(result.AppliedToolCalls)
+	c.must(err)
+	if strings.Contains(strings.ToLower(string(raw)), "evil") || c.prepare(intent("alignment-neutral")).Available {
+		t.Fatal("alignment disclosed or reopened")
+	}
+	for _, id := range []string{"method-standard", "assign-strength-15", "assign-dexterity-14", "assign-constitution-10", "assign-intelligence-8", "assign-wisdom-13", "assign-charisma-12"} {
+		c.confirm(c.request(intent(id), uuid.Nil))
+	}
+	final := c.request(intent("increase-strength-2-dexterity-1"), uuid.Nil)
+	c.rollsBack(final, nil, [2]string{"player_characters", "UPDATE"}, [2]string{"session_logs", "INSERT"})
+	c.confirm(final)
+	c.confirm(final)
+	sheet := c.sheet()
+	if sheet.MaxHP.Value != 12 || sheet.HP.Value != 12 || sheet.Abilities["strength"].Modifier.Value != 3 || sheet.Abilities["dexterity"].Modifier.Value != 2 {
+		t.Fatal("wrong adjusted projection")
+	}
+}

@@ -351,7 +351,9 @@ func ResolveCreationChoice(sheet *CharacterSheet, class string, level int, kind,
 		receipt.Name = "Origin choice"
 		receipt.Reason = sheet.CreationChoices[i].Label
 		receipt.SourceIDs = []string{languageTableSource}
-		if entry != "roll-language" && !strings.HasPrefix(entry, "language-") {
+		if AlignmentChoice(entry) != "" {
+			receipt.SourceIDs = nil
+		} else if entry != "roll-language" && !strings.HasPrefix(entry, "language-") {
 			receipt.SourceIDs = []string{prefix + "character/ability-modifiers"}
 		}
 		return receipt, nil

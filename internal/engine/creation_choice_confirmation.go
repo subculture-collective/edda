@@ -52,7 +52,7 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	}
 	assigning := fixture.Origin != nil && len(fixture.Origin.Adjustment) == 0
 	if receipt.Kind == srd521.ChooseOrigin {
-		if fixture.Origin == nil || fixture.Origin.Confirm(receipt.Choice, dice) != nil {
+		if fixture.Origin == nil || fixture.Origin.Confirm(receipt.Choice, dice, prepared.AlignmentApproved) != nil {
 			return nil, ErrActionRefresh
 		}
 		receipt.Choice = ""
