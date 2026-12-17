@@ -70,8 +70,12 @@ Part of #2357 (I01, I02, I04 and the spending half of I03).
   Action and is not blocked. A Reaction shot is not played: the Opportunity
   Attack uses only the Longsword.
 
-The Whip and the Heavy Crossbow (batch #250) are in the table. The mounted
-Lance is still Two-Handed, because mounted combat (#274) is not modelled.
+The Whip and the Heavy Crossbow (batch #250) are in the table. The Lance (batch
+#248, p. 91) needs two hands on foot. A rider on a confirmed Riding Horse
+may attack with one hand and keep a Shield. This applies both to controlled
+and independent horses. Dismounting ends the exception even though the horse
+keeps its turn budget. The one-handed attack keeps Heavy, Reach and Topple
+and cannot benefit from Great Weapon Fighting. No client flag grants a mount.
 
 ## Weapon mastery
 

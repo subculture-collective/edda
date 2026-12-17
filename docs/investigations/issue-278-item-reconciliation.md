@@ -41,19 +41,19 @@ decisions.
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Variants | 40 | 23 | 450 | 513 |
-| Mechanic keys | 40 | 114 | 1,181 | 1,335 |
+| Variants | 41 | 22 | 450 | 513 |
+| Mechanic keys | 47 | 107 | 1,181 | 1,335 |
 
 What runs today:
 
 - **Weapons** go through the shared weapon attack
-  ([weapon-mastery-and-dodge.md](../weapon-mastery-and-dodge.md)). Thirty-six
-  are supported: every weapon of the table except the Dagger and the Lance,
+  ([weapon-mastery-and-dodge.md](../weapon-mastery-and-dodge.md)). Thirty-seven
+  are supported: every weapon of the table except the Dagger,
   including the Thrown and Versatile weapons, the Whip, the bows and the Sling,
   and the six Loading weapons with their ammunition (I01, I02 and I04, and the
   weapon part of I03 and I05). The Dagger is partial only because the bounded
-  Dagger item #1719 still owns it. The mounted Lance is partial: mounted combat
-  is not modelled (I05). The five Ammunition variants are partial: a shot spends
+  Dagger item #1719 still owns it. The Lance uses the confirmed Riding Horse
+  relation for its one-handed exception (I05). The five Ammunition variants are partial: a shot spends
   one piece and an encounter returns half, but bundle amounts, buying and
   storage in a quiver, case or pouch are not played (I03).
 - **Armor**: Chain Mail and the Shield have the equipment action for the Fighter
@@ -120,8 +120,8 @@ array and in the tracker.
 ## Qualification gate
 
 `qualification_gate` in the JSON lists every owner as a blocker of #280: 18
-tracker items, the follow-up items that still own a record (I01, I02 and I04
-were removed once their records were supported, 2026-12-02) and tracker #2357. Read back on
+tracker items, the follow-up items that still own a record (I01, I02, I04 and I05
+were removed once their records were supported) and tracker #2357. Read back on
 2026-12-02, #280 already has 100 native blocked-by relations, which is GitHub's
 limit; adding #2357 natively failed with "Source issue cannot have more than
 100 blocked-by relations". The JSON keeps the 100 native relations as read and

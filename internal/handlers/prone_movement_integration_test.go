@@ -126,7 +126,7 @@ func TestIntegrationProneHTTP(t *testing.T) {
 	}
 }
 
-func movementHTTP(t *testing.T, c *classTable) func(string, string, string, int) string {
+func campaignActionHTTP(t *testing.T, c *classTable) func(string, string, string, int) string {
 	logger := log.New(io.Discard)
 	ch := &handlers.CharacterHandlers{Queries: c.queries, Pool: testPool, Logger: logger}
 	owner := &handlers.CampaignHandlers{Queries: c.queries, Logger: logger}
@@ -148,7 +148,15 @@ func movementHTTP(t *testing.T, c *classTable) func(string, string, string, int)
 		if rec.Code != status {
 			t.Fatalf("%s: %d %.160s", path, rec.Code, rec.Body.String())
 		}
-		raw := rec.Body.String()
+		return rec.Body.String()
+	}
+}
+
+func movementHTTP(t *testing.T, c *classTable) func(string, string, string, int) string {
+	call := campaignActionHTTP(t, c)
+	return func(method, path, body string, status int) string {
+		t.Helper()
+		raw := call(method, path, body, status)
 		for _, field := range []string{`"encounter":{`, `"distance_feet"`, `"instances"`, `"speed"`, `"riding_horse"`, `"mounted_turn"`, `"appropriate_anatomy"`, `"willing"`} {
 			if strings.Contains(raw, field) {
 				t.Fatalf("%s disclosed %s", path, field)

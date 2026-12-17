@@ -163,3 +163,20 @@ func (e *Encounter) spendMount(kind string) error {
 	e.Mount = &m
 	return nil
 }
+
+// RidingHorse checks the current rider relation after the encounter's
+// membership and spaces have been refreshed. A dismount retains a budget,
+// and an independent horse has no controlled turn. Neither determines grip.
+func (e *Encounter) RidingHorse(id uuid.UUID) bool {
+	if e == nil || e.Status != "active" || id == uuid.Nil || e.Mount == nil || e.Mount.Rider != id || e.Mount.Horse == uuid.Nil {
+		return false
+	}
+	rider, horse := e.actor(id), e.actor(e.Mount.Horse)
+	if rider == nil || !rider.Player || rider.HP <= 0 || horse == nil || !horse.Ally || horse.HP <= 0 || horse.Foe == nil || horse.Foe.Horse == nil || horse.Foe.Space == nil || horse.Foe.Space.Validate() != nil {
+		return false
+	}
+	facts := horse.Foe.Horse
+	eligibility := srd521.MountEligibility{RiderSize: rider.Size, MountSize: horse.Size, Willing: facts.Willing, AppropriateAnatomy: facts.Anatomy, DistanceFeet: horse.Foe.Space.DistanceFeet}
+	_, err := eligibility.RidingHorse(facts.Form)
+	return err == nil
+}

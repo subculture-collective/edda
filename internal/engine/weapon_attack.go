@@ -26,7 +26,7 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		return nil, "", ErrActionRefresh
 	}
 	// +two-hands and +throw change the weapon this attack rolls.
-	weapon := srd521.AttackWeapon(table, options)
+	weapon := srd521.AttackWeapon(table, options).ForRider(prepared.MountedLance)
 	ac, err := targetArmorClass(ctx, tx, campaignID, target, prepared.Clock)
 	if err != nil {
 		return nil, "", err
