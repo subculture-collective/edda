@@ -37,6 +37,9 @@ func (r *packRequest) command() string {
 	if r.Intent.Kind == srd521.AdvanceLevel {
 		return "advance"
 	}
+	if strings.Contains(r.Intent.EntryID, ":write-") {
+		return "write-pages"
+	}
 	if strings.Contains(r.Intent.EntryID, ":utilize-") {
 		return "utilize"
 	}
@@ -111,7 +114,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		a.turnBusy = false
 		if m.err != nil || m.p == nil || !m.p.Available {
-			if m.p != nil && m.p.Intent.Kind == srd521.AdvanceLevel {
+			if m.p != nil && (m.p.Intent.Kind == srd521.AdvanceLevel || strings.Contains(m.p.Intent.EntryID, ":write-")) {
 				a.systemSay(m.p.Reason)
 			} else {
 				a.systemSay("Action unavailable. Refresh and preview again.")
@@ -144,7 +147,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, false
 		}
 		switch f[0] {
-		case "/unpack", "/confirm-unpack", "/cancel-unpack", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack":
+		case "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack":
 		default:
 			return nil, false
 		}
@@ -168,6 +171,23 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 				}, true
 			}
 			a.systemSay("Use /confirm-" + cmd + " or /cancel-" + cmd + ".")
+			return nil, true
+		}
+		if f[0] == "/write-pages" {
+			writer, supported := a.engine.(interface {
+				PreviewWriting(context.Context, uuid.UUID, uuid.UUID, int) (*game.ActionPreview, error)
+			})
+			if supported && len(f) == 3 && (f[2] == "1" || f[2] == "10") {
+				if id, err := uuid.Parse(f[1]); err == nil {
+					pages, _ := strconv.Atoi(f[2])
+					a.turnBusy = true
+					return func() tea.Msg {
+						p, err := writer.PreviewWriting(ctx, campaign, id, pages)
+						return packPreparedMsg{campaign, p, err}
+					}, true
+				}
+			}
+			a.systemSay("Use /write-pages PARCHMENT-ID 1 or /write-pages PARCHMENT-ID 10.")
 			return nil, true
 		}
 		if f[0] == "/weapon-attack" {

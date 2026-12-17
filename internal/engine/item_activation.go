@@ -28,6 +28,9 @@ func confirmItemActivation(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 		r.AttunedBefore++
 		r.AttunedAfter++
 	}
+	if plan.Writing != nil {
+		return writePages(ctx, tx, campaignID, pc.ID, plan, r)
+	}
 	if u := plan.Tool; u != nil {
 		check := u.Check
 		enhanced, err := game.EnhanceAbilityCastID(ctx, tx, campaignID, pc.ID, check.Ability, now)

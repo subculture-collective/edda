@@ -20,6 +20,7 @@ import (
 // ItemPlan is the server-only part of an item action: the item row, the
 // actor's other attunements and what the use costs.
 type ItemPlan struct {
+	Writing      *WritingPlan
 	Tool         *srd521.ToolRoll
 	Pack         *srd521.EquipmentPack
 	MissileLevel int
@@ -58,7 +59,11 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 	}
 	preview.Available, preview.Modifier = false, nil
 	preview.Reason = "Choose one of your items."
-	rawEntry, unpack := strings.CutSuffix(intent.EntryID, ":unpack")
+	rawEntry, count, writing := strings.Cut(intent.EntryID, ":write-")
+	if writing && ((count != "1" && count != "10") || strings.Contains(rawEntry, ":") || intent != (ActionIntent{ActorID: pc.ID, Kind: srd521.ItemUse, EntryID: intent.EntryID})) {
+		return result, nil
+	}
+	rawEntry, unpack := strings.CutSuffix(rawEntry, ":unpack")
 	rawEntry, index, utilize := strings.Cut(rawEntry, ":utilize-")
 	n, parseErr := strconv.Atoi(index)
 	if utilize && (unpack || parseErr != nil || n < 1 || strconv.Itoa(n) != index) {
@@ -94,6 +99,15 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 	}
 	var seen []any
 	plan := &ItemPlan{ItemID: itemID, FastHands: fastHands}
+	var supplies []writingItem
+	if writing {
+		if rawEntry != itemID.String() {
+			rows.Close()
+			return result, nil
+		}
+		pages, _ := strconv.Atoi(count)
+		plan.Writing = &WritingPlan{Pages: pages}
+	}
 	found := false
 	for rows.Next() {
 		var id uuid.UUID
@@ -110,6 +124,12 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 		record, ok := srd521.DecodeItemRecord(id.String(), properties, true, equipped)
 		if !ok {
 			continue
+		}
+		if writing {
+			identity, used := writingSupply(properties, kind, rarity, equipped)
+			if identity != "" {
+				supplies = append(supplies, writingItem{id, identity, quantity, used})
+			}
 		}
 		if id == itemID {
 			found, plan.Record, plan.Properties, plan.Quantity = true, record, properties, quantity
@@ -147,12 +167,38 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 			return nil, err
 		}
 	}
+	if writing {
+		e, err := ReadEncounter(ctx, database, campaign.ID)
+		if err != nil {
+			return nil, err
+		}
+		if e != nil && e.Status == "active" {
+			preview.Reason = "Write outside an encounter."
+			return result, nil
+		}
+		carriers, err := ReadTransports(ctx, database, campaign.ID, lock)
+		if err != nil {
+			return nil, err
+		}
+		lit := ""
+		if light := readLightEffect(pc.Stats); light.Active(result.Clock) {
+			lit = light.ItemID
+		}
+		for _, supply := range supplies {
+			plan.Writing.consider(supply, itemID, carriers, lit)
+		}
+		seen = append(seen, intent.EntryID, plan.Writing)
+	}
 	encoded, err := json.Marshal([]any{preview.ExpectedRevision, itemID, fastHands, seen, result.Clock, revision})
 	if err != nil {
 		return nil, err
 	}
 	preview.ExpectedRevision = fmt.Sprintf("item-v1:%x", sha256.Sum256(encoded))
 	result.Item = plan
+	if writing {
+		plan.Writing.preview(preview)
+		return result, nil
+	}
 	if utilize {
 		preview.Reason = "That tool task is unavailable."
 		if itemID.String() != rawEntry {

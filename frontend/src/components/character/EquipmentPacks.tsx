@@ -11,18 +11,22 @@ export function EquipmentPacks(props: InventoryProps) {
   return <>
     <InventoryAction {...props} mode="unpack" />
     <InventoryAction {...props} mode="tool check" />
+    <InventoryAction {...props} mode="writing" />
   </>;
 }
 
-function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode: 'unpack' | 'tool check' }) {
+function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode: 'unpack' | 'tool check' | 'writing' }) {
   const unpack = mode === 'unpack';
   const client = useQueryClient();
   const inventory = useQuery({ queryKey: ['campaign', campaignId, 'inventory'], queryFn: () => getCampaignCharacterInventory(campaignId) });
   const choices = inventory.data?.filter(item => item.player_character_id === actorId).flatMap(item => {
+    if (mode === 'writing') return item.can_write ? (item.quantity >= 10 ? [1, 10] : [1]).map(n => ({
+      entry: item.id + ':write-' + n, label: item.name + ' — ' + n + (n === 1 ? ' sheet' : ' sheets'),
+    })) : [];
     if (unpack) return item.can_unpack ? [{ entry: item.id + ':unpack', label: item.name }] : [];
     return item.tool_tasks?.map((task, index) => ({ entry: item.id + ':utilize-' + (index + 1), label: item.name + ' — ' + task })) ?? [];
   }) ?? [];
-  const key = `edda:${unpack ? 'pack' : 'tool'}:${campaignId}:${actorId}`;
+  const key = `edda:${unpack ? 'pack' : mode === 'writing' ? 'writing' : 'tool'}:${campaignId}:${actorId}`;
   const [pending, setPending] = useState<PreparedAction | null>(() => {
     try { return JSON.parse(sessionStorage.getItem(key) ?? 'null') as PreparedAction | null; } catch { return null; }
   });
@@ -37,9 +41,9 @@ function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode:
   const finish = useCallback((result: TurnResponse) => {
     clear();
     setSaved(result);
-    publishConfirmedAction(campaignId, result, unpack ? 'Unpack equipment' : 'Roll tool check');
+    publishConfirmedAction(campaignId, result, unpack ? 'Unpack equipment' : mode === 'writing' ? 'Write on parchment' : 'Roll tool check');
     void client.invalidateQueries({ queryKey: ['campaign', campaignId] });
-  }, [campaignId, clear, client, unpack]);
+  }, [campaignId, clear, client, mode, unpack]);
   useEffect(() => {
     if (!pending || restored.current !== pending.action_id) return;
     let active = true;
@@ -58,7 +62,7 @@ function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode:
   const p = preview.data;
   if (!choices.length && !pending && !saved && !p) return null;
   const button = 'min-h-11 border border-gold px-4 text-gold disabled:opacity-50';
-  return <section className="mb-3 space-y-2" aria-label={unpack ? 'Equipment packs' : 'Tool checks'}>
+  return <section className="mb-3 space-y-2" aria-label={unpack ? 'Equipment packs' : mode === 'writing' ? 'Writing supplies' : 'Tool checks'}>
     {saved && <section role="region" aria-label={`Saved ${mode} result`}>{saved.narrative}</section>}
     {!pending && !p?.available && choices.map(item => <button key={item.entry} type="button" className={button}
       disabled={preview.isPending} onClick={() => {

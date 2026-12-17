@@ -137,6 +137,9 @@ func itemLines(item domain.Item) []string {
 	for i, label := range item.ToolTasks {
 		lines = append(lines, styles.Body.Render(fmt.Sprintf("  /utilize %s %d — %s", item.ID, i+1, label)))
 	}
+	if item.CanWrite {
+		lines = append(lines, styles.Body.Render("  /write-pages "+item.ID.String()+" 1 (or 10)"))
+	}
 	if item.CanUnpack {
 		lines = append(lines, styles.Body.Render("  /unpack "+item.ID.String()))
 	}

@@ -395,6 +395,7 @@ export interface QuestResponse {
 }
 
 export interface ItemResponse {
+  can_write?: boolean;
   can_unpack?: boolean;
   tool_tasks?: string[];
   clothing_traits?: string[];
