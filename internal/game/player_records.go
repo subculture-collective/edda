@@ -163,17 +163,6 @@ func ProjectCharacterSheet(ctx context.Context, database statedb.DBTX, pc stated
 	sheet.DeathSaves = ZeroHPState(pc.Stats, int(pc.Hp))
 	sheet.Prone = ReadConditions(pc.Stats).IsProne()
 	if database != nil {
-		encounter, loadErr := ReadEncounter(ctx, database, dbutil.FromPgtype(pc.CampaignID))
-		if loadErr != nil {
-			return nil, fmt.Errorf("%w: %w", ErrSheetLoadFailed, loadErr)
-		}
-		if encounter != nil && encounter.Status == "active" {
-			for _, a := range encounter.Actors {
-				if a.Player && a.ID == dbutil.FromPgtype(pc.ID) {
-					sheet.Prone = a.Has(srd521.ConditionProne)
-				}
-			}
-		}
 		if err := applySavedEffects(ctx, database, pc, sheet); err != nil {
 			return nil, fmt.Errorf("%w: %w", ErrSheetLoadFailed, err)
 		}
@@ -185,6 +174,17 @@ func ProjectCharacterSheet(ctx context.Context, database statedb.DBTX, pc stated
 		}
 		if sheet.Crafting, err = ReadSheetCrafting(ctx, database, dbutil.FromPgtype(pc.CampaignID), playerCharacterToDomain(pc)); err != nil {
 			return nil, fmt.Errorf("%w: %w", ErrSheetLoadFailed, err)
+		}
+		encounter, loadErr := ReadEncounter(ctx, database, dbutil.FromPgtype(pc.CampaignID))
+		if loadErr != nil {
+			return nil, fmt.Errorf("%w: %w", ErrSheetLoadFailed, loadErr)
+		}
+		if encounter != nil && encounter.Status == "active" {
+			for _, a := range encounter.Actors {
+				if a.Player && a.ID == dbutil.FromPgtype(pc.ID) {
+					sheet.Prone = a.Has(srd521.ConditionProne)
+				}
+			}
 		}
 	}
 	return sheet, nil
