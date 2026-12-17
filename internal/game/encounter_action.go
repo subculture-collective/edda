@@ -357,6 +357,19 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 
 	defer func() {
 		if p.Encounter != nil {
+			// Posture needs only the actor's costs and options. The encounter
+			// contains private positions, conditions and speeds even after Public.
+			movement := intent.Kind == combat.EncounterMove || intent.Kind == combat.EncounterApproach || intent.Kind == combat.EncounterRetreat
+			posture := intent.Kind == combat.EncounterDropProne || intent.Kind == combat.EncounterStand || intent.Kind == combat.EncounterMove && intent.EntryID == "crawl"
+			for _, actor := range p.Encounter.Actors {
+				if movement && actor.ID == pc.ID && actor.IsProne() {
+					posture = true
+				}
+			}
+			if posture {
+				p.Encounter = nil
+				return
+			}
 			p.Encounter = p.Encounter.Public()
 		}
 	}()
@@ -1083,6 +1096,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return unavailable("Movement uses the encounter's saved facts.")
 		}
 		crawl := intent.Kind == combat.EncounterMove && intent.EntryID == "crawl"
+		if (intent.Kind == combat.EncounterMove || intent.Kind == combat.EncounterApproach || intent.Kind == combat.EncounterRetreat) && encounter.Active().Has(srd521.ConditionProne) && encounter.Difficult(pc.ID) {
+			return unavailable("Crawling through Difficult Terrain is unavailable.")
+		}
 		if crawl && !encounter.Active().IsProne() {
 			return unavailable("Crawling requires being Prone.")
 		}

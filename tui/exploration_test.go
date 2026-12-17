@@ -175,8 +175,8 @@ func (m *explorationMock) PreviewCrawl(context.Context, uuid.UUID) (*game.Action
 	return &game.ActionPreview{Available: true, ExpectedRevision: "crawl", Intent: game.ActionIntent{Kind: combat.EncounterMove, EntryID: "crawl"}, Options: []string{"Crawl 5 feet."}}, nil
 }
 func TestTUIPosture(t *testing.T) {
-	for control, kind := range map[string]string{"drop-prone": combat.EncounterDropProne, "crawl": combat.EncounterMove} {
-		m := &explorationMock{}
+	for control, kind := range map[string]string{"stand": combat.EncounterStand, "drop-prone": combat.EncounterDropProne, "crawl": combat.EncounterMove} {
+		m := &explorationMock{prone: control != "drop-prone"}
 		u := newExplorationTUI(t, m)
 		u.send("/" + control)
 		u.send("/cancel-" + control)
@@ -185,9 +185,15 @@ func TestTUIPosture(t *testing.T) {
 			t.Fatal("cancel")
 		}
 		u.send("/" + control)
+		m.fail = true
 		u.send("/confirm-" + control)
 		if len(m.requests) != 1 || m.requests[0].Intent.Kind != kind {
 			t.Fatal(m.requests)
+		}
+		m.fail = false
+		u.send("/confirm-" + control)
+		if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) {
+			t.Fatal("changed request on retry", control)
 		}
 	}
 }

@@ -4,6 +4,15 @@ package handlers_test
 
 import (
 	"context"
+	"encoding/json"
+	"io"
+	"net/http/httptest"
+	"strings"
+
+	"git.subcult.tv/subculture-collective/edda/internal/auth"
+	"git.subcult.tv/subculture-collective/edda/internal/handlers"
+	"github.com/charmbracelet/log"
+	"github.com/go-chi/chi/v5"
 	"testing"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
@@ -87,5 +96,58 @@ func TestIntegrationProneCompeting(t *testing.T) {
 	c.confirm(c.request(stand.Intent, uuid.Nil))
 	if c.sheet().Prone {
 		t.Fatal("stale Prone")
+	}
+}
+
+func TestIntegrationProneHTTP(t *testing.T) {
+	c := newClassTable(t, "fighter1.json", 1, 12, 0, nil)
+	weapon := c.item("Longsword", "weapon", `{"srd521_id":"longsword"}`, true)
+	foe := c.foe(60, "none")
+	c.confirm(c.request(game.ActionIntent{Kind: combat.EncounterStart, EntryID: weapon.String()}, foe), 14, 0)
+	logger := log.New(io.Discard)
+	ch := &handlers.CharacterHandlers{Queries: c.queries, Pool: testPool, Logger: logger}
+	owner := &handlers.CampaignHandlers{Queries: c.queries, Logger: logger}
+	call := func(method, path, body string, status int) string {
+		t.Helper()
+		ah := &handlers.ActionHandlers{Engine: c.engine(), Queries: c.queries, Logger: logger}
+		router := chi.NewRouter()
+		router.Use(auth.NewNoOpMiddleware(testUserID).Authenticate)
+		router.Route("/campaigns/{id}", func(r chi.Router) {
+			routes := owner.CampaignRoutes(r)
+			routes.Get("/character/action-preview", ch.PreviewAction)
+			routes.Get("/history", owner.GetSessionHistory)
+			routes.Post("/action/confirm", handlers.AnyRulesWrite, ah.ConfirmAction)
+		})
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, httptest.NewRequest(method, "/campaigns/"+c.campaign.String()+path, strings.NewReader(body)))
+		if rec.Code != status {
+			t.Fatalf("%s: %d %.160s", path, rec.Code, rec.Body.String())
+		}
+		raw := rec.Body.String()
+		for _, field := range []string{`"encounter":{`, `"distance_feet"`, `"instances"`, `"speed"`} {
+			if strings.Contains(raw, field) {
+				t.Fatalf("%s disclosed %s", path, field)
+			}
+		}
+		return raw
+	}
+	for _, kind := range []string{combat.EncounterDropProne, combat.EncounterMove, combat.EncounterStand} {
+		path := "/character/action-preview?actor_id=" + c.actor.String() + "&kind=" + kind
+		call("GET", path+"&speed=60", "", 400)
+		before := campaignSnapshot(t, c.campaign)
+		var p game.ActionPreview
+		c.must(json.Unmarshal([]byte(call("GET", path, "", 200)), &p))
+		if !p.Available || p.Intent.Kind != kind || p.Encounter != nil || before != campaignSnapshot(t, c.campaign) {
+			t.Fatal(kind, p.Reason)
+		}
+		body, err := json.Marshal(engine.PreparedAction{ActionID: uuid.New(), Intent: p.Intent, ExpectedRevision: p.ExpectedRevision})
+		c.must(err)
+		call("POST", "/action/confirm", string(body), 200)
+		call("GET", "/history", "", 200)
+		saved := campaignSnapshot(t, c.campaign)
+		call("POST", "/action/confirm", string(body), 200)
+		if saved != campaignSnapshot(t, c.campaign) || c.sheet().Prone != (kind != combat.EncounterStand) {
+			t.Fatal("replay", kind)
+		}
 	}
 }

@@ -1,11 +1,11 @@
 package combat
 
 import (
+	"reflect"
 	"testing"
 
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
-	"reflect"
 )
 
 func TestProneMovement(t *testing.T) {
@@ -39,24 +39,39 @@ func TestProneMovement(t *testing.T) {
 		{ID: "web", Condition: "restrained", Source: "srd-5.2.1:web"},
 		{ID: "grab", Condition: "grappled", Source: "srd-5.2.1:grab", Creator: n.String(), Hand: "main", ReachFeet: 5, EscapeDC: 12},
 	} {
-		e := newTurn(40)
-		a := e.Active()
-		held, err := a.WithInstance(instance)
-		if err != nil {
-			t.Fatal(err)
+		for _, speed := range []int{30, 40} {
+			e := newTurn(speed)
+			a := e.Active()
+			held, err := a.WithInstance(instance)
+			if err != nil {
+				t.Fatal(err)
+			}
+			a.Conditions = held
+			if e.Spend(p, EncounterDropProne) == nil {
+				t.Fatal("dropped at zero")
+			}
+			a.Prone = true
+			if e.Spend(p, EncounterStand) == nil || !a.Has(instance.Condition) || !a.Prone {
+				t.Fatal("stood at zero")
+			}
+			a.Conditions, _ = a.Without(func(i srd521.ConditionInstance) bool { return i.ID == instance.ID })
+			if e.Spend(p, EncounterStand) != nil || e.Budget.Movement != speed/2 {
+				t.Fatal("release")
+			}
 		}
-		a.Conditions = held
-		if e.Spend(p, EncounterDropProne) == nil {
-			t.Fatal("dropped at zero")
-		}
-		a.Prone = true
-		if e.Spend(p, EncounterStand) == nil || !a.Has(instance.Condition) || !a.Prone {
-			t.Fatal("stood at zero")
-		}
-		a.Conditions, _ = a.Without(func(i srd521.ConditionInstance) bool { return i.ID == instance.ID })
-		if e.Spend(p, EncounterStand) != nil || e.Budget.Movement != 20 {
-			t.Fatal("release")
-		}
+	}
+	slowed := newTurn(40)
+	slowed.Active().MasterySlowedBy = n
+	if slowed.Spend(p, EncounterDropProne) != nil || slowed.StandCost() != 15 {
+		t.Fatal("current reduced Speed")
+	}
+	short := newTurn(30)
+	if short.Spend(p, EncounterDropProne) != nil || short.Spend(p, EncounterMove) != nil || short.Spend(p, EncounterMove) != nil {
+		t.Fatal("two crawls")
+	}
+	short.Hail = &SpellHail{CasterID: n, Members: []uuid.UUID{p}}
+	if short.Budget.Movement != 10 || short.Spend(p, EncounterMove) == nil || short.Spend(p, EncounterStand) == nil || short.Budget.Movement != 10 || !short.Active().IsProne() {
+		t.Fatal("overspent movement")
 	}
 	e := newTurn(30)
 	if e.Spend(p, EncounterDropProne) != nil || e.Spend(p, EncounterMove) != nil || e.Budget.Movement != 20 {
