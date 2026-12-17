@@ -78,4 +78,3 @@ export function MulticlassAdvancement({ campaignId, actorId }: { campaignId: str
     {confirm.isError && <p role="alert">{pending ? 'Could not confirm delivery. Retry the same advancement.' : 'Advancement changed. Preview again.'}</p>}
   </section>;
 }
-
