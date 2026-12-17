@@ -1,4 +1,5 @@
 import { OwnerRulings } from './OwnerRulings';
+import { EquipmentPacks } from './EquipmentPacks';
 import { MissileWand } from './MissileWand';
 import { useContext } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -58,6 +59,7 @@ export function CharacterSheet({ campaignId, className, initialPreview }: Charac
     return <HudPanel title={character.name} accent="vitals" className={className}>
       <p className="mb-3 text-sm text-pewter">{character.description} · HP {character.hp} / {character.max_hp}</p>
       {character.status === "active" && campaign?.campaign?.id === activeCampaignId && <OwnerRulings key={activeCampaignId + character.id} campaign={campaign.campaign} actor={character.id} />}
+      {character.sheet && activeCampaignId && <EquipmentPacks key={"pack" + activeCampaignId + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet && activeCampaignId && <MissileWand key={activeCampaignId + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet ? <RulesSheet sheet={character.sheet} campaignId={activeCampaignId} actorId={character.id} initialPreview={initialPreview} /> : <p role="status">{character.sheet_unavailable ?? 'Rules projection unavailable for this build.'}</p>}
     </HudPanel>;

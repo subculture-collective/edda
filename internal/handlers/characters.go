@@ -144,9 +144,15 @@ func (h *CharacterHandlers) GetCharacterInventory(w http.ResponseWriter, r *http
 		return
 	}
 
+	var campaign statedb.Campaign
+	if h.Pool != nil {
+		campaign, _ = h.Queries.GetCampaignByID(r.Context(), dbutil.ToPgtype(campaignID))
+	}
 	resp := make([]api.ItemResponse, 0, len(items))
 	for _, item := range items {
-		resp = append(resp, itemToResponse(item))
+		view := itemToResponse(item)
+		view.CanUnpack, view.ClothingTraits = game.EquipmentHints(r.Context(), h.Pool, campaign, pcs[len(pcs)-1], item)
+		resp = append(resp, view)
 	}
 	writeJSON(w, http.StatusOK, resp)
 }

@@ -40,6 +40,7 @@ const (
 
 // recordViews are the tabs that show the campaign's records.
 type recordViews struct {
+	pack      *packRequest
 	poll      *recordPoll
 	gm        gmControls
 	character *character.Model
@@ -65,7 +66,7 @@ func changesRecords(msg tea.Msg) bool {
 	switch msg.(type) {
 	case msgs.RefreshRecordsMsg, gmSavedMsg, turnProcessedMsg, surgeConfirmedMsg, tacticalConfirmedMsg, faithConfirmedMsg,
 		lightConfirmedMsg, detectMagicConfirmedMsg, fallConfirmedMsg, deathSaveConfirmedMsg,
-		explorationConfirmedMsg, coinConfirmedMsg, guardiansConfirmedMsg, loadConfirmedMsg,
+		explorationConfirmedMsg, coinConfirmedMsg, packConfirmedMsg, guardiansConfirmedMsg, loadConfirmedMsg,
 		saveDamageConfirmedMsg:
 		return true
 	}

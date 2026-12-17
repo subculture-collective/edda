@@ -41,8 +41,8 @@ decisions.
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Variants | 41 | 22 | 450 | 513 |
-| Mechanic keys | 47 | 107 | 1,181 | 1,335 |
+| Variants | 50 | 23 | 440 | 513 |
+| Mechanic keys | 83 | 115 | 1,137 | 1,335 |
 
 What runs today:
 
@@ -67,6 +67,8 @@ What runs today:
   Protection, Ring of Protection, Gauntlets of Ogre Power and Ring of Jumping
   are supported. The Wand of Magic Detection and the level 1 and 2 Spell Scrolls
   are partial.
+
+- **Equipment packs and clothing** (I14). Unpacking consumes one pack and grants its listed stacks in the same transaction. Clothing traits describe admission requirements without granting entry. Scholar’s Pack still needs Warlock qualification (#1724).
 
 Each partial record quotes its gap in the JSON.
 

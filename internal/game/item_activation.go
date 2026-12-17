@@ -19,6 +19,7 @@ import (
 // ItemPlan is the server-only part of an item action: the item row, the
 // actor's other attunements and what the use costs.
 type ItemPlan struct {
+	Pack         *srd521.EquipmentPack
 	MissileLevel int
 	ItemID       uuid.UUID
 	Record       srd521.ItemRecord
@@ -55,7 +56,11 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 	}
 	preview.Available, preview.Modifier = false, nil
 	preview.Reason = "Choose one of your items."
-	itemEntry, charges, missiles := strings.Cut(intent.EntryID, ":missiles-")
+	rawEntry, unpack := strings.CutSuffix(intent.EntryID, ":unpack")
+	if unpack && (intent != (ActionIntent{ActorID: pc.ID, Kind: srd521.ItemUse, EntryID: intent.EntryID}) || strings.Contains(rawEntry, ":")) {
+		return result, nil
+	}
+	itemEntry, charges, missiles := strings.Cut(rawEntry, ":missiles-")
 	level := 0
 	if missiles {
 		level = map[string]int{"1": 1, "2": 2, "3": 3}[charges]
@@ -75,7 +80,7 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 	if lock {
 		locking = " FOR UPDATE"
 	}
-	rows, err := database.Query(ctx, `SELECT id,properties,equipped,quantity,updated_at FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 ORDER BY id`+locking, dbutil.ToPgtype(campaign.ID), dbutil.ToPgtype(pc.ID))
+	rows, err := database.Query(ctx, `SELECT id,properties,equipped,quantity,updated_at,item_type,rarity FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 ORDER BY id`+locking, dbutil.ToPgtype(campaign.ID), dbutil.ToPgtype(pc.ID))
 	if err != nil {
 		return nil, err
 	}
@@ -88,7 +93,8 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 		var equipped bool
 		var quantity int
 		var updated time.Time
-		if err := rows.Scan(&id, &properties, &equipped, &quantity, &updated); err != nil {
+		var kind, rarity string
+		if err := rows.Scan(&id, &properties, &equipped, &quantity, &updated, &kind, &rarity); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -99,6 +105,9 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 		}
 		if id == itemID {
 			found, plan.Record, plan.Properties, plan.Quantity = true, record, properties, quantity
+			if unpack {
+				plan.Pack = OwnedPack(properties, kind, rarity, quantity, equipped)
+			}
 		} else if record.Attuned {
 			plan.Attuned = append(plan.Attuned, srd521.Attunement{Instance: record.Instance, Item: record.ID})
 		}
@@ -133,6 +142,29 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 	}
 	preview.ExpectedRevision = fmt.Sprintf("item-v1:%x", sha256.Sum256(encoded))
 	result.Item = plan
+	if unpack {
+		preview.Reason = "That pack is unavailable."
+		if plan.Pack == nil || intent.EntryID != itemID.String()+":unpack" {
+			return result, nil
+		}
+		transports, err := ReadTransports(ctx, database, campaign.ID, lock)
+		if err != nil {
+			return nil, err
+		}
+		if carrierOf(transports, itemID) != nil {
+			return result, nil
+		}
+		if light := readLightEffect(pc.Stats); light.Active(result.Clock) && light.ItemID == itemID.String() {
+			return result, nil
+		}
+		preview.Available, preview.Reason = true, ""
+		preview.Targets = nil
+		preview.Options = []string{"Unpack one " + plan.Pack.Name + " into your inventory: " + plan.Pack.Summary() + "."}
+		preview.SourceIDs = []string{plan.Pack.Identity}
+		preview.Costs = []ActionCost{{ResourceID: "pack:" + itemID.String(), Amount: 1}}
+		preview.CostStatus = "fixture-only"
+		return result, nil
+	}
 	if missiles {
 		return prepareMissileWand(ctx, database, campaign, pc, result, level, lock)
 	}

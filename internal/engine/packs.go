@@ -1,0 +1,51 @@
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+
+	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+func (e *Engine) PreviewPack(ctx context.Context, campaign, id uuid.UUID) (*game.ActionPreview, error) {
+	prepared, err := e.previewActorAction(ctx, campaign, game.ActionIntent{Kind: srd521.ItemUse, EntryID: id.String() + ":unpack"})
+	if err != nil {
+		return nil, err
+	}
+	return prepared.Preview, nil
+}
+
+func unpackEquipment(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, plan *game.ItemPlan, request PreparedAction, r *srd521.ItemReceipt) (*srd521.ItemReceipt, error) {
+	p := plan.Pack
+	if request.Intent.Kind != srd521.ItemUse || request.Intent.EntryID != plan.ItemID.String()+":unpack" || plan.Quantity < 1 {
+		return nil, ErrActionRefresh
+	}
+	query := `UPDATE items SET quantity=quantity-1,updated_at=clock_timestamp()`
+	if plan.Quantity == 1 {
+		query = "DELETE FROM items"
+	}
+	tag, err := tx.Exec(ctx, query+` WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND quantity=$4 AND NOT equipped`, plan.ItemID, campaign, actor, plan.Quantity)
+	if err != nil {
+		return nil, err
+	}
+	if tag.RowsAffected() != 1 {
+		return nil, ErrActionRefresh
+	}
+	for _, child := range p.Contents {
+		properties, err := json.Marshal(map[string]any{"srd521_id": child.Item, "srd521_acquisition": map[string]any{"kind": "unpack", "receipt": request.ActionID, "unit": child.Unit}})
+		if err != nil {
+			return nil, err
+		}
+		if _, err = tx.Exec(ctx, `INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,properties,equipped,quantity) VALUES($1,$2,$3,'misc','common',$4,false,$5)`, campaign, actor, child.Name, properties, child.Quantity); err != nil {
+			return nil, err
+		}
+	}
+	r.Item, r.Action, r.Unpacked = p.Name, "unpack", p
+	r.SourceIDs = []string{p.Identity}
+	r.Reason = fmt.Sprintf("Unpacked %s into your inventory: %s.", p.Name, p.Summary())
+	return r, nil
+}
