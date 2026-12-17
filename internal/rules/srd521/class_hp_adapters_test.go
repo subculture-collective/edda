@@ -55,3 +55,45 @@ func TestClassHPAdapters(t *testing.T) {
 		})
 	}
 }
+
+// Every adjacent row uses the chosen class's die, including the last
+// transition to total 20. Reject forged saved fixed gains and die faces.
+func TestClassHPAdaptersAdjacentRows(t *testing.T) {
+	for _, tc := range []struct {
+		class      string
+		die, fixed int
+	}{{"ranger", 10, 6}, {"wizard", 6, 4}, {"sorcerer", 6, 4}, {"warlock", 8, 5}} {
+		for from := 1; from < 20; from++ {
+			b := multiclassBuild(tc.class, ClassLevel{tc.class, from})
+			b.Multiclass.Enter.Skill = ""
+			hp := tc.die + 2 + (from-1)*(tc.fixed+2)
+			xp := clericLevelXP[from+1]
+			sheet, err := projectMulticlass(b, from, hp, xp)
+			if err != nil {
+				t.Fatalf("%s %d: %v", tc.class, from, err)
+			}
+			r, err := Advance(&b, sheet, from, "fixed", nil)
+			if err != nil || r.HPGain != tc.fixed+2 || r.ClassLevel != from+1 || b.HitDice != from+1 {
+				t.Fatalf("%s %d: %+v %v", tc.class, from, r, err)
+			}
+			after, err := projectMulticlass(b, from+1, hp+r.HPGain, xp)
+			if err != nil || resourceMax(after, fmt.Sprintf("hit-dice-d%d", tc.die)) != from+1 {
+				t.Fatalf("%s %d: %v", tc.class, from, err)
+			}
+			for _, wrong := range []int{4, 5, 6, tc.die} {
+				if wrong == tc.fixed {
+					continue
+				}
+				b.Advancement.Die = wrong
+				if _, err := projectMulticlass(b, from+1, hp+wrong+2, xp); err == nil {
+					t.Fatalf("%s accepted fixed %d", tc.class, wrong)
+				}
+			}
+			b.Advancement.Choice = "roll"
+			b.Advancement.Die = tc.die + 1
+			if _, err := projectMulticlass(b, from+1, hp+tc.die+3, xp); err == nil {
+				t.Fatal("out-of-range die")
+			}
+		}
+	}
+}
