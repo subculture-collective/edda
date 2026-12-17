@@ -224,7 +224,11 @@ func TestTUIMount(t *testing.T) {
 }
 
 func (m *explorationMock) PreviewRest(_ context.Context, _ uuid.UUID, kind string) (*game.ActionPreview, error) {
-	return &game.ActionPreview{Available: true, ExpectedRevision: "rest", Intent: game.ActionIntent{Kind: kind}}, nil
+	kind, entry, _ := strings.Cut(kind, "+")
+	if entry != "" {
+		entry = "+" + entry
+	}
+	return &game.ActionPreview{Available: true, ExpectedRevision: "rest", Intent: game.ActionIntent{Kind: kind, EntryID: entry}}, nil
 }
 func TestTUIRest(t *testing.T) {
 	m := &explorationMock{}
@@ -269,4 +273,23 @@ func TestTUIForestCheckConfirmation(t *testing.T) {
 
 func (m *explorationMock) PreviewStep(context.Context, uuid.UUID) (*game.ActionPreview, error) {
 	return &game.ActionPreview{Available: true, ExpectedRevision: "step", Intent: game.ActionIntent{Kind: combat.EncounterMove}, Options: []string{"Difficult Terrain: this 5-foot step costs 10 feet of movement in total."}}, nil
+}
+
+func TestTUIBookRest(t *testing.T) {
+	m := &explorationMock{}
+	u := newExplorationTUI(t, m)
+	const entry = "book=mending,minor-illusion,message:identify,alarm"
+	u.send("/rest short " + entry)
+	u.send("/cancel-rest")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel spent a rest")
+	}
+	u.send("/rest long " + entry)
+	m.fail = true
+	u.send("/confirm-rest")
+	m.fail = false
+	u.send("/confirm-rest")
+	if len(m.requests) != 2 || m.requests[0].Intent.Kind != srd521.LongRest || m.requests[0].Intent.EntryID != "+"+entry || !reflect.DeepEqual(m.requests[0], m.requests[1]) {
+		t.Fatalf("rest retry: %+v", m.requests)
+	}
 }

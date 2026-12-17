@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -103,10 +104,14 @@ func rechargeMissileWands(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, c 
 
 // PreviewRest prepares the ordinary rest action. Only the server clock can trigger recharge.
 func (e *Engine) PreviewRest(ctx context.Context, campaign uuid.UUID, kind string) (*game.ActionPreview, error) {
-	if kind != srd521.ShortRest && kind != srd521.LongRest {
+	kind, entry, _ := strings.Cut(kind, "+")
+	if (kind != srd521.ShortRest && kind != srd521.LongRest) || (entry != "" && !strings.HasPrefix(entry, "book=")) {
 		return nil, ErrActionRefresh
 	}
-	p, err := e.previewActorAction(ctx, campaign, game.ActionIntent{Kind: kind})
+	if entry != "" {
+		entry = "+" + entry
+	}
+	p, err := e.previewActorAction(ctx, campaign, game.ActionIntent{Kind: kind, EntryID: entry})
 	if err != nil {
 		return nil, err
 	}

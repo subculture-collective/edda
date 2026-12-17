@@ -45,7 +45,7 @@ const (
 var explorationUsage = map[string]string{
 	doorControl:   "Use /door to list the doors you know here, /door <number> to preview opening one; then /confirm-door or /cancel-door.",
 	travelControl: "Use /travel slow, /travel normal or /travel fast to list destinations, then /travel <pace> <number> to preview one hour of travel; then /confirm-travel or /cancel-travel.",
-	restControl:   "Use /rest short or /rest long, then /confirm-rest or /cancel-rest.",
+	restControl:   "Use /rest short or /rest long, optionally book=CANTRIP,CANTRIP,CANTRIP:RITUAL,RITUAL, then /confirm-rest or /cancel-rest.",
 	mountControl:  "Use /mount ride, independent, dismount, move, dash, dodge or disengage, then /confirm-mount or /cancel-mount.",
 	dropControl:   "Use /drop-prone, then /confirm-drop-prone or /cancel-drop-prone.",
 	stepControl:   "Use /step, then /confirm-step or /cancel-step.",
@@ -189,11 +189,14 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 	}
 	choice := ""
 	if control == restControl {
-		if len(args) != 1 || (args[0] != "short" && args[0] != "long") {
+		if len(args) < 1 || len(args) > 2 || (args[0] != "short" && args[0] != "long") || (len(args) == 2 && !strings.HasPrefix(args[1], "book=")) {
 			a.systemSay(usage)
 			return nil
 		}
 		choice, numbers = "rest-"+args[0], nil
+		if len(args) == 2 {
+			choice += "+" + args[1]
+		}
 	}
 	if control == mountControl {
 		if len(args) != 1 || game.MountChoice(args[0]) == "" {
