@@ -11222,21 +11222,21 @@
     280
   ],
   "evidence_hashes": {
-    "internal/rules/srd521/creation.go": "59786f6c601f402c6825c103ad5d746d6a1e17e2ba1163d7104a7ceedbb59be3",
-    "internal/rules/srd521/character.go": "10b4944d5ce63f14fe4b8c1588bb0b5c02ee4f0dcb376b22ca255cca1238aac9",
+    "internal/rules/srd521/creation.go": "04af5000f473f2fb06509eaee55613540e80dde56700873a357f1711e83138f6",
+    "internal/rules/srd521/character.go": "a93b9154bc87f686c39f8518b817aa9bddb72339c40b75b23c7a5985e38509fa",
     "internal/rules/srd521/advancement.go": "90f6a593a2030aa9cd424183558adc9d36a3bdfc3895f96e6c3eefbce83d2768",
     "internal/rules/srd521/catalogue.go": "c916b598cc5aa4be8550330b5eaf8e1f09c23bb894ec1fa98f354efbb2eb10dd",
     "internal/game/ally_spell.go": "6206d13d535b9222974275168fd7857e35d6861dd2e3985ef7609a0f73b29e68",
     "internal/game/spell_preview.go": "15e97f6bb569b65fcbfdb50f93aa41385d9ab006da61963fc9839651d771a0c0",
-    "frontend/src/components/character/RulesSheet.tsx": "1b18d724d967bcb67346de786be9efeecb1b462d980f93c42097cc31b572f368",
+    "frontend/src/components/character/RulesSheet.tsx": "c2e533ad16b6dd381f363e8f41bad4de00e19df63f9c70d6d04bf211e34033f3",
     "frontend/src/components/character/ActionPreviewPanel.tsx": "b4c9a3e2897a22ea346e3dd3bbb0b540d718c793959e862833cb3157c4592c66",
-    "tui/character/character.go": "c7da7b83351a5e07f0de6085f6a15a112a805da5da4a854bfce66a1f135cb7b1",
+    "tui/character/character.go": "559c0e2b4c4e5695fb8803249062b8e711f287752a164a91785625dddca75591",
     "frontend/src/data/srd-coverage.json": "59c68c92e5396d1faae922e8bcf93f54cf36611702e69637fe4b4f0280573e41",
     "tui/app.go": "cc504291d5e7d6374004d3d4534b8ced76f9d731c228d2c6adc5f607e7d0414b",
     "tui/faith_test.go": "5ab9e2b7602445d710fede20aa286afaf8e51436523eefb97dc81520e2e3a53d",
     "internal/rules/srd521/catalogue_cleric_test.go": "7f3216c5cdaeb920da1efa6978396311fd1f45eabfcb968abbf62f0e57145dce",
     "internal/rules/srd521/catalogue_life_domain_test.go": "adc0202e5cc969eb218ef185d0b623fc4a7361fc8aa023aa100c8f878a1120e4",
-    "internal/rules/srd521/creation_test.go": "143b105f48ff7488bfddf2d4da5c0fbe149f9e553ad866289f34ddef21627172"
+    "internal/rules/srd521/creation_test.go": "fff9c23b014e1b114b04dd5e8cfefface9eb1f35eb55918a8a4bb23b73e858a1"
   },
   "qualification_gate": {
     "key": "qualification-gate",

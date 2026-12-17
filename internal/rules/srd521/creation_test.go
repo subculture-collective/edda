@@ -1,6 +1,11 @@
 package srd521
 
-import "testing"
+import (
+	"encoding/json"
+	"slices"
+	"strings"
+	"testing"
+)
 
 func TestNewSupportedMartialBuild(t *testing.T) {
 	build, err := NewSupportedMartialBuild("Human", "Fighter", "Soldier")
@@ -50,5 +55,55 @@ func TestSupportedCasterCreation(t *testing.T) {
 		if _, err := SupportedBuildForConcept(tc.concept, tc.background); err == nil {
 			t.Fatalf("accepted %+v", tc)
 		}
+	}
+}
+
+func TestStartingScoreSources(t *testing.T) {
+	for _, tc := range []struct {
+		class, background string
+		hp                int
+	}{{"Fighter", "Soldier", 12}, {"Cleric", "Acolyte", 10}} {
+		b, err := SupportedBuildForConcept("Human "+tc.class, tc.background)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := b.Stats()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var envelope map[string]any
+		if err = json.Unmarshal(data, &envelope); err != nil {
+			t.Fatal(err)
+		}
+		creation := envelope["srd521_creation"].(map[string]any)
+		record := creation["ability_scores"].(map[string]any)
+		source := record["source_id"].(string)
+		if choice, ok := catalogueRecords(t, "character-backgrounds.json")[backgroundID+"choice/"+strings.ToLower(tc.background)+"/ability-increases"]; !ok || !slices.Contains(choice.OptionKeys, source) {
+			t.Fatal("missing catalogue choice")
+		}
+		if source != backgroundKey+"backgrounds/"+strings.ToLower(tc.background)+"/ability-increases/all-three-1" {
+			t.Fatal(source)
+		}
+		b.Abilities["wisdom"]++
+		if _, err = b.Stats(); err == nil {
+			t.Fatal("altered score accepted")
+		}
+		check := func() {
+			raw, err := json.Marshal(envelope)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sheet, err := Project(raw, 1, tc.hp, tc.hp, 0)
+			if err != nil || sheet.StartingScores != "" || sheet.MaxHP.Value != tc.hp {
+				t.Fatalf("untrusted or legacy record changed projection: %v", err)
+			}
+		}
+		record["source_id"] = "wrong"
+		check()
+		record["source_id"] = source
+		record["base"].(map[string]any)["strength"] = 20
+		check()
+		delete(creation, "ability_scores")
+		check()
 	}
 }

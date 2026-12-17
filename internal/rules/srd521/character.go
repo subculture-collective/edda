@@ -80,11 +80,12 @@ type Progression struct {
 
 // CharacterSheet is derived on the server; clients display values and sources.
 type CharacterSheet struct {
-	OriginResults []string       `json:"origin_results,omitempty"`
-	Coverage      CoverageReport `json:"coverage"`
-	Concentration *Concentration `json:"concentration,omitempty"`
-	RulesVersion  string         `json:"rules_version"`
-	Scope         string         `json:"scope"`
+	StartingScores string         `json:"starting_scores,omitempty"`
+	OriginResults  []string       `json:"origin_results,omitempty"`
+	Coverage       CoverageReport `json:"coverage"`
+	Concentration  *Concentration `json:"concentration,omitempty"`
+	RulesVersion   string         `json:"rules_version"`
+	Scope          string         `json:"scope"`
 	// HeroicInspiration reports the character holds Heroic Inspiration.
 	HeroicInspiration bool               `json:"heroic_inspiration,omitempty"`
 	Abilities         map[string]Ability `json:"abilities"`
@@ -349,7 +350,8 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 
 func projectBuild(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	var envelope struct {
-		Build *Build `json:"srd521"`
+		Creation json.RawMessage `json:"srd521_creation"`
+		Build    *Build          `json:"srd521"`
 	}
 	if err := json.Unmarshal(stats, &envelope); err != nil {
 		return nil, fmt.Errorf("invalid SRD build data")
@@ -576,6 +578,7 @@ func projectBuild(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, erro
 		sheet.Resources = append(sheet.Resources, Resource{"action-surge", "Action Surge", ActionSurgeUses(b), 1, prefix + "fighter/action-surge"})
 		sheet.Capabilities = append(sheet.Capabilities, Capability{"action-surge", "Action Surge", prefix + "fighter/action-surge", SupportsActionSurge(stats, level)}, Capability{"tactical-mind", "Tactical Mind", prefix + "fighter/tactical-mind", false})
 	}
+	sheet.StartingScores = startingScoreSummary(envelope.Creation, b.Class)
 	return sheet, nil
 }
 

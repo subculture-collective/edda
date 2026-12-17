@@ -58,11 +58,17 @@ func NewSupportedMartialBuild(origin, class, background string) (*SupportedBuild
 		strings.ToLower(strings.TrimSpace(background)) != "soldier" {
 		return nil, fmt.Errorf("SRD 5.2.1 currently supports the Human Soldier Fighter build")
 	}
+	assignment, err := fixedAssignment("fighter")
+	if err != nil {
+		return nil, err
+	}
+	scores, err := assignment.Scores()
+	if err != nil {
+		return nil, err
+	}
 	return &SupportedBuild{
 		Origin: "Human", Class: "Fighter", Background: "Soldier",
-		// Standard Array fighter assignment (15, 14, 13, 8, 10, 12), then
-		// Soldier's +1 to each of Strength, Dexterity, and Constitution.
-		Abilities: map[string]int{"strength": 16, "dexterity": 15, "constitution": 14, "intelligence": 8, "wisdom": 10, "charisma": 12},
+		Abilities: scores,
 		// Soldier grants Athletics and Intimidation; Fighter adds Perception
 		// and Survival; Human's Skillful trait adds Insight. Human's Versatile
 		// trait grants Skilled, selecting History, Medicine, and Nature.
@@ -83,6 +89,10 @@ func (b *SupportedBuild) Stats() ([]byte, error) {
 	if b == nil {
 		return nil, fmt.Errorf("supported build is required")
 	}
+	record, err := b.startingScores()
+	if err != nil {
+		return nil, err
+	}
 	mechanics := Build{Class: "fighter", FightingStyle: "defense", Abilities: b.Abilities, Skills: b.Proficiencies, Armor: "chain-mail", Shield: true, SecondWind: 2, HitDice: 1}
 	if b.Class == "Cleric" {
 		mechanics = Build{Class: "cleric", Abilities: b.Abilities, Skills: b.Proficiencies, Armor: "none", HitDice: 1, Casting: &CastingBuild{Prepared: true, Slots: 2, Verbal: true, Somatic: true, Choices: b.CastingChoices(), ShieldPrepared: true, Focus: true}}
@@ -93,7 +103,8 @@ func (b *SupportedBuild) Stats() ([]byte, error) {
 		}
 	}
 	creation := map[string]any{
-		"origin": b.Origin, "background": b.Background, "origin_feat": b.OriginFeat,
+		"ability_scores": record,
+		"origin":         b.Origin, "background": b.Background, "origin_feat": b.OriginFeat,
 		"species_feat": b.SpeciesFeat, "tool": b.Tool, "weapon_mastery": b.WeaponMastery,
 		"equipment": b.Equipment, "remaining_gold": b.Gold,
 	}
@@ -115,8 +126,16 @@ func MartialBuildForConcept(concept, background string) (*SupportedBuild, error)
 // SupportedBuildForConcept uses the same fixed catalogue for web and TUI setup.
 func SupportedBuildForConcept(concept, background string) (*SupportedBuild, error) {
 	if strings.EqualFold(strings.TrimSpace(concept), "human cleric") && strings.EqualFold(strings.TrimSpace(background), "acolyte") {
+		assignment, err := fixedAssignment("cleric")
+		if err != nil {
+			return nil, err
+		}
+		scores, err := assignment.Scores()
+		if err != nil {
+			return nil, err
+		}
 		build := &SupportedBuild{Origin: "Human", Class: "Cleric", Background: "Acolyte",
-			Abilities:     map[string]int{"strength": 10, "dexterity": 12, "constitution": 14, "intelligence": 9, "wisdom": 16, "charisma": 14},
+			Abilities:     scores,
 			Proficiencies: []string{"insight", "religion", "medicine", "persuasion", "perception", "athletics", "survival", "nature"},
 			OriginFeat:    "Magic Initiate (Cleric; Wisdom)", SpeciesFeat: "Skilled (Athletics, Survival, Nature)", Tool: "Calligrapher's Supplies",
 		}
