@@ -70,3 +70,28 @@ event. The receipt lists the recharges (`item_recharges` or `recharges`).
   cohort to accept a scroll caster.
 - The web action menu has a "Magic items" group. The terminal has no `/use`
   command.
+
+### Wand of Magic Missiles (#2069, #2070)
+
+The held, single-item SRD fixture uses the existing item charge record.
+The web character sheet and TUI (`/spell wand:<item UUID>:1`, or levels 2 and 3)
+prepare an item use. Select one visible target per dart, including repeats.
+The TUI also accepts one target for all darts. Use `/confirm-spell` or
+`/cancel-spell`. The server spends charges and resolves the existing Magic
+Missile effect together. A last-charge roll of 1 destroys the wand after
+the cast. Charge counts, private rolls and recharge records stay server-side.
+
+A confirmed action that advances campaign time across dawn recharges
+surviving wands by 1d6 + 1, capped at seven. Rest alone leaves charges
+unchanged. Use `/rest short` or `/rest long` followed by `/confirm-rest` or
+`/cancel-rest` on a supported character. Retry an uncertain delivery with
+the same confirmation. Players have no separate recharge action.
+
+The campaign owner can PUT a ruling to
+`/campaigns/{id}/missile-wand/dawn` with a fresh UUID in `id` and
+`plane_has_dawn` set to false to suppress normal dawn for this source.
+An optional `at` schedules one explicit GM event in future campaign
+seconds from midnight on day one. A new ruling supersedes the old one.
+Set `plane_has_dawn` to true and omit `at` to restore normal dawn.
+Rulings never advance time. The Wand of Magic Detection retains its own
+1d3 rule. This fixture adds no learned spell or public rules admission.

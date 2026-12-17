@@ -839,6 +839,20 @@ func healSpellRecipients(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 // PreviewSpellCohort prepares a spell cohort cast for the acting character for
 // the TUI. Targets stay a separate explicit selection.
 func (e *Engine) PreviewSpellCohort(ctx context.Context, campaignID uuid.UUID, entry string, slot int) (*game.ActionPreview, error) {
+	if wand, ok := strings.CutPrefix(entry, "wand:"); ok {
+		if slot != 0 {
+			return nil, ErrActionRefresh
+		}
+		id, n, found := strings.Cut(wand, ":")
+		if !found || strings.Contains(id, ":") {
+			return nil, ErrActionRefresh
+		}
+		prepared, err := e.previewActorAction(ctx, campaignID, game.ActionIntent{Kind: srd521.ItemUse, EntryID: id + ":missiles-" + n})
+		if err != nil {
+			return nil, err
+		}
+		return prepared.Preview, nil
+	}
 	return e.previewSpellFixture(ctx, campaignID, game.ActionIntent{Kind: srd521.SpellCast, EntryID: entry, SlotLevel: slot},
 		`jsonb_typeof(p.stats#>'{srd521,casting,spell_cohort}')='object'`, "/spell")
 }

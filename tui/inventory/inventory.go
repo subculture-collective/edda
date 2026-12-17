@@ -4,7 +4,9 @@ package inventory
 
 import (
 	"cmp"
+	"encoding/json"
 	"fmt"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"slices"
 	"strings"
 
@@ -114,6 +116,12 @@ func itemLines(item domain.Item) []string {
 		details = append(details, "equipped")
 	}
 	lines := []string{styles.SubHeader.Render(name) + styles.Muted.Render("  "+strings.Join(details, " · "))}
+	var identity struct {
+		ID string `json:"srd521_id"`
+	}
+	if json.Unmarshal(item.Properties, &identity) == nil && identity.ID == srd521.MissileWandID {
+		lines = append(lines, fmt.Sprintf("  /spell wand:%s:1 lists targets. Use 1, 2 or 3 charges.", item.ID))
+	}
 	if item.Description != "" {
 		lines = append(lines, styles.Body.Render("  "+item.Description))
 	}

@@ -23,6 +23,9 @@ type spellMock struct {
 
 func (m *spellMock) PreviewSpellCohort(_ context.Context, _ uuid.UUID, entry string, slot int) (*game.ActionPreview, error) {
 	m.entry, m.slot = entry, slot
+	if strings.HasPrefix(entry, "wand:") {
+		return &game.ActionPreview{Available: true, ExpectedRevision: "wand", Intent: game.ActionIntent{Kind: srd521.ItemUse, EntryID: strings.Split(entry, ":")[1] + ":missiles-1"}, Targets: m.targets, MaxTargets: 3}, nil
+	}
 	return &game.ActionPreview{Available: true, ExpectedRevision: "spell", Intent: game.ActionIntent{Kind: srd521.SpellCast, EntryID: entry, SlotLevel: slot}, Targets: m.targets, MaxTargets: m.max, Options: []string{"Aid."}}, nil
 }
 
@@ -82,6 +85,25 @@ func TestTUISpellSelectCancelConfirmAndRetry(t *testing.T) {
 	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.spellRequest != nil {
 		t.Fatal("retry identity changed")
 	}
+	wand := "/spell wand:" + uuid.NewString() + ":1"
+	send(wand + " 1 2")
+	if a.spellRequest != nil {
+		t.Fatal("incomplete distribution")
+	}
+	send(wand + " 1 2 1")
+	send("/cancel-spell")
+	if a.spellRequest != nil || len(m.requests) != 2 {
+		t.Fatal("wand cancellation")
+	}
+	send(wand + " 1 2 1")
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 4 || !reflect.DeepEqual(m.requests[2], m.requests[3]) || !reflect.DeepEqual(m.requests[2].TargetIDs, append(want, want[0])) {
+		t.Fatal("wand retry")
+	}
+	m.requests = m.requests[:2]
 	// A single-target spell sends one target.
 	m.max = 0
 	send("/spell guidance:athletics 2")

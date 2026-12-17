@@ -103,7 +103,7 @@ func (a *App) submitSpell(fields []string) tea.Cmd {
 	for _, arg := range args[1:] {
 		value, isSlot := strings.CutPrefix(arg, "slot=")
 		number, err := strconv.Atoi(value)
-		if err != nil || number < 1 || (isSlot && (slot != 0 || number > 9)) || (!isSlot && slices.Contains(picks, number)) {
+		if err != nil || number < 1 || (isSlot && (slot != 0 || number > 9)) || (!isSlot && !strings.HasPrefix(entry, "wand:") && slices.Contains(picks, number)) {
 			a.systemSay(spellUsage)
 			return nil
 		}
@@ -141,6 +141,10 @@ func (a *App) spellPrepared(msg spellPreparedMsg) {
 			lines = append(lines, fmt.Sprintf("%d. %s", i+1, target.Label))
 		}
 		a.systemSay(strings.Join(lines, "\n") + "\nNothing spent. " + spellUsage)
+		return
+	}
+	if strings.Contains(preview.Intent.EntryID, ":missiles-") && len(msg.picks) != 1 && len(msg.picks) != limit {
+		a.systemSay("Choose one target for all darts or one target per dart.")
 		return
 	}
 	if len(msg.picks) > limit {

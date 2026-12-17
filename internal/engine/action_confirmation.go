@@ -1344,6 +1344,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		} else {
 			narrative = fmt.Sprintf("%s saved: %s HP choice, d%d value %d, maximum HP %d to %d. Current HP unchanged. Proficiency Bonus +%d; features and resources derived from the new level.", label, advancement.Choice, srd521.AdvancementHitDie(advancement.Class), advancement.Die, advancement.MaxHPBefore, advancement.MaxHPAfter, srd521.ProficiencyBonus(advancement.LevelAfter))
 		}
+	} else if prepared.Item != nil && prepared.Item.MissileLevel > 0 {
+		wand, err := confirmMissileWand(ctx, tx, campaignID, pc, prepared, sheet, cohortTargets, encounter, request, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label, narrative = wand, "srd_missile_wand", "Wand of Magic Missiles", wand.Reason
 	} else if prepared.IsCohortCast() {
 		cast, err := confirmSpellCohort(ctx, tx, campaignID, pc, prepared, sheet, cohortTargets, encounter, request, dice)
 		if err != nil {
@@ -1735,7 +1741,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	}
 	// Invisibility ends on its target right after it attacks, deals damage or
 	// casts a spell: after this action, which kept its benefit.
-	if endsInvisibility(request.Intent) || dealtDamageWithoutRoll(receipt) {
+	if tool == "srd_missile_wand" || endsInvisibility(request.Intent) || dealtDamageWithoutRoll(receipt) {
 		if err := endInvisibilityOn(ctx, tx, campaignID, pc.ID, request.ActionID); err != nil {
 			return nil, err
 		}
@@ -1974,6 +1980,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if recovered {
 			narrative += " You pick up your thrown weapons and find half the ammunition you spent."
+		}
+	}
+	if prepared.MissileClock != nil {
+		recharges, err := rechargeMissileWands(ctx, tx, campaignID, prepared.MissileClock, dice)
+		if err != nil {
+			return nil, err
+		}
+		if len(recharges) > 0 {
+			payload["missile_recharges"] = recharges
 		}
 	}
 	encoded, err := json.Marshal(payload)

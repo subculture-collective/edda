@@ -84,6 +84,14 @@ func DecodeItemRecord(instance string, properties []byte, owned, equipped bool) 
 		return ItemRecord{}, false
 	}
 	r := ItemRecord{ItemFacts: ItemFacts{Instance: instance, ID: p.ID, Owned: owned, Held: equipped, Worn: equipped, Attuned: p.Attuned, Charges: p.Charges, Recharged: p.Recharged}, Cursed: p.Cursed, Scroll: p.Scroll}
+	if p.ID == MissileWandID && r.Charges == nil {
+		var fields map[string]json.RawMessage
+		if json.Unmarshal(properties, &fields) != nil || fields[ItemChargesKey] != nil {
+			return ItemRecord{}, false
+		}
+		full := MissileWandMax
+		r.Charges = &full
+	}
 	if p.ID == WandOfMagicDetectionID && r.Charges == nil {
 		full := WandMaxCharges
 		r.Charges = &full

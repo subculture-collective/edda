@@ -148,6 +148,11 @@ func questToResponse(q statedb.Quest, objs []statedb.QuestObjective) api.QuestRe
 }
 
 func itemToResponse(i statedb.Item) api.ItemResponse {
+	properties := unmarshalJSONMap(i.Properties)
+	if properties["srd521_id"] == srd521.MissileWandID {
+		delete(properties, srd521.ItemChargesKey)
+		delete(properties, srd521.ItemRechargedKey)
+	}
 	return api.ItemResponse{
 		ID:                dbutil.FromPgtype(i.ID).String(),
 		CampaignID:        dbutil.FromPgtype(i.CampaignID).String(),
@@ -156,7 +161,7 @@ func itemToResponse(i statedb.Item) api.ItemResponse {
 		Description:       i.Description.String,
 		ItemType:          i.ItemType,
 		Rarity:            i.Rarity,
-		Properties:        unmarshalJSONMap(i.Properties),
+		Properties:        properties,
 		Equipped:          i.Equipped,
 		Quantity:          int(i.Quantity),
 	}
