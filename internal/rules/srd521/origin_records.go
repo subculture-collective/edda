@@ -296,10 +296,22 @@ func AlignmentChoice(entry string) string {
 // Never attach these lines to an action receipt, discovery or history.
 func PrivateOriginResults(stats []byte) []string {
 	var envelope struct {
-		Build Build `json:"srd521"`
+		Build    Build           `json:"srd521"`
+		Creation json.RawMessage `json:"srd521_creation"`
 	}
 	if json.Unmarshal(stats, &envelope) != nil {
 		return nil
+	}
+	if len(envelope.Creation) > 0 {
+		var c struct {
+			Scores *startingScores `json:"ability_scores"`
+		}
+		if pending, _, err := scoreOptions(envelope.Creation, &envelope.Build); err == nil && pending != nil {
+			return privateScoreLines(pending.Record.Rolls)
+		}
+		if json.Unmarshal(envelope.Creation, &c) == nil && c.Scores != nil && c.Scores.Method == "random" && startingScoreSummary(envelope.Creation, envelope.Build.Class) != "" {
+			return privateScoreLines(c.Scores.Rolls)
+		}
 	}
 	f := envelope.Build.CreationChoices
 	if f == nil || !f.Entitled || f.Profile != CreationChoiceFixtureProfile || f.Origin == nil {
@@ -321,9 +333,13 @@ func PrivateOriginResults(stats []byte) []string {
 		}
 		seen[step.Language] = true
 	}
-	if totals, err := RolledScores(o.Rolls); err == nil {
+	return append(lines, privateScoreLines(o.Rolls)...)
+}
+func privateScoreLines(rolls []int) []string {
+	var lines []string
+	if totals, err := RolledScores(rolls); err == nil {
 		for i, total := range totals {
-			lines = append(lines, fmt.Sprintf("4d6: %v → %d", o.Rolls[i*4:i*4+4], total))
+			lines = append(lines, fmt.Sprintf("4d6: %v → %d", rolls[i*4:i*4+4], total))
 		}
 	}
 	return lines

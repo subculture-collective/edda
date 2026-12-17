@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -492,14 +493,16 @@ func TestIntegrationSupportedScoreChoices(t *testing.T) {
 		values                                []int
 		hp                                    int
 	}{
+		{"Fighter", "Soldier", "random", "increase-all-three", []int{15, 3, 18, 15, 3, 18}, 14},
+		{"Cleric", "Acolyte", "random", "increase-all-three", []int{15, 3, 18, 15, 3, 18}, 12},
 		{"Fighter", "Soldier", "standard", "increase-strength-2-constitution-1", []int{15, 14, 13, 8, 10, 12}, 12},
 		{"Cleric", "Acolyte", "point-cost", "increase-all-three", []int{8, 8, 8, 15, 15, 15}, 7},
 	} {
-		t.Run(tc.class, func(t *testing.T) {
+		t.Run(tc.class+"/"+tc.method, func(t *testing.T) {
 			input := creationInput(testUserID)
 			input.RulesVersion = domain.RulesVersionSRD521
 			input.CharacterProfile = &world.CharacterProfile{Name: "Mira", Concept: "Human " + tc.class, Background: tc.background}
-			input.ScorePolicy = srd521.ScorePolicy{Standard: tc.method == "standard", PointCost: tc.method == "point-cost"}
+			input.ScorePolicy = srd521.ScorePolicy{Standard: tc.method == "standard", PointCost: tc.method == "point-cost", Random: tc.method == "random"}
 			result, err := world.NewOrchestrator(&creationProvider{t: t}, q).Run(ctx, input, nil)
 			if err != nil {
 				t.Fatal(err)
@@ -511,17 +514,69 @@ func TestIntegrationSupportedScoreChoices(t *testing.T) {
 			}
 			c := &classTable{t: t, campaign: dbutil.FromPgtype(result.Campaign.ID), actor: dbutil.FromPgtype(pcs[0].ID), queries: q, dice: &lifecycleIntegrationDice{}}
 			intent := func(id string) game.ActionIntent { return game.ActionIntent{Kind: srd521.ChooseOrigin, EntryID: id} }
-			if options := c.sheet().CreationChoices; len(options) != 1 || options[0].EntryID != "method-"+tc.method {
+			compete := func(final engine.PreparedAction, rolls []int) engine.PreparedAction {
+				t.Helper()
+				c.dice.calls, c.dice.values = 0, slices.Clone(rolls)
+				other := final
+				other.ActionID = uuid.New()
+				done := make(chan error, 2)
+				for _, req := range []engine.PreparedAction{final, other} {
+					e := c.engine()
+					go func() { _, err := e.ConfirmAction(ctx, c.campaign, req); done <- err }()
+				}
+				first, second := <-done, <-done
+				// The losing engine can observe either the turn lock or the committed revision.
+				loser := errors.Join(first, second)
+				if (first == nil) == (second == nil) || (!errors.Is(loser, engine.ErrActionRefresh) && !errors.Is(loser, engine.ErrTurnInProgress)) {
+					t.Fatalf("concurrent confirmations %v %v", first, second)
+				}
+				var count int
+				c.must(testPool.QueryRow(ctx, "SELECT count(*) FROM turn_attempts WHERE campaign_id=$1 AND id IN ($2,$3)", c.campaign, final.ActionID, other.ActionID).Scan(&count))
+				if count != 1 {
+					t.Fatalf("saved %d final attempts", count)
+				}
+				var winner uuid.UUID
+				c.must(testPool.QueryRow(ctx, "SELECT id FROM turn_attempts WHERE campaign_id=$1 AND id IN ($2,$3)", c.campaign, final.ActionID, other.ActionID).Scan(&winner))
+				final.ActionID = winner
+				if c.dice.calls != len(rolls) {
+					t.Fatalf("used %d dice across competing confirmations", c.dice.calls)
+				}
+				return final
+			}
+			entry := "method-" + tc.method
+			var dice []int
+			if tc.method == "random" {
+				entry = "roll-abilities"
+				dice = slices.Repeat([]int{5, 4, 3, 0, 0, 0, 0, 0, 5, 5, 5, 1}, 2)
+			}
+			if options := c.sheet().CreationChoices; len(options) != 1 || options[0].EntryID != entry {
 				t.Fatalf("policy: %+v", options)
 			}
-			if c.prepare(intent("roll-abilities")).Available {
-				t.Fatal("roll admitted")
+			before := campaignSnapshot(t, c.campaign)
+			request := c.request(intent(entry), uuid.Nil)
+			if c.dice.calls != 0 || before != campaignSnapshot(t, c.campaign) {
+				t.Fatal("preview consumed dice or wrote")
 			}
-			request := c.request(intent("method-"+tc.method), uuid.Nil)
-			c.confirm(request)
-			c.confirm(request)
+			if tc.method == "random" {
+				c.rollsBack(request, dice, [2]string{"player_characters", "UPDATE"}, [2]string{"turn_attempts", "INSERT"}, [2]string{"session_logs", "INSERT"})
+			}
+			request = compete(request, dice)
+			resultRoll := c.confirm(request)
+			replay := c.confirm(request)
+			if resultRoll.TurnNumber != replay.TurnNumber || c.prepare(intent("roll-abilities")).Available {
+				t.Fatal("method reopened")
+			}
+			if tc.method == "random" {
+				lines := c.sheet().OriginResults
+				if len(lines) != 6 || lines[0] != "4d6: [6 5 4 1] → 15" || lines[1] != "4d6: [1 1 1 1] → 3" || lines[2] != "4d6: [6 6 6 2] → 18" {
+					t.Fatal(lines)
+				}
+				if c.prepare(intent("assign-strength-14")).Available {
+					t.Fatal("forged total")
+				}
+			}
 			conflict := request
-			conflict.Intent.EntryID = "roll-abilities"
+			conflict.Intent.EntryID = "invalid-method"
 			c.refused(conflict, engine.ErrActionIDConflict)
 			for i, name := range []string{"strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"} {
 				if c.prepare(intent("assign-" + name + "-16")).Available {
@@ -534,30 +589,30 @@ func TestIntegrationSupportedScoreChoices(t *testing.T) {
 			}
 			final := c.request(intent(tc.adjustment), uuid.Nil)
 			c.rollsBack(final, nil, [2]string{"player_characters", "UPDATE"}, [2]string{"turn_attempts", "INSERT"}, [2]string{"session_logs", "INSERT"})
-			other := final
-			other.ActionID = uuid.New()
-			done := make(chan error, 2)
-			for _, req := range []engine.PreparedAction{final, other} {
-				e := c.engine()
-				go func() { _, err := e.ConfirmAction(ctx, c.campaign, req); done <- err }()
-			}
-			first, second := <-done, <-done
-			// The losing engine can observe either the turn lock or the committed revision.
-			loser := errors.Join(first, second)
-			if (first == nil) == (second == nil) || (!errors.Is(loser, engine.ErrActionRefresh) && !errors.Is(loser, engine.ErrTurnInProgress)) {
-				t.Fatalf("concurrent confirmations %v %v", first, second)
-			}
-			var count int
-			c.must(testPool.QueryRow(ctx, "SELECT count(*) FROM turn_attempts WHERE campaign_id=$1 AND id IN ($2,$3)", c.campaign, final.ActionID, other.ActionID).Scan(&count))
-			if count != 1 {
-				t.Fatalf("saved %d final attempts", count)
-			}
-			var winner uuid.UUID
-			c.must(testPool.QueryRow(ctx, "SELECT id FROM turn_attempts WHERE campaign_id=$1 AND id IN ($2,$3)", c.campaign, final.ActionID, other.ActionID).Scan(&winner))
-			final.ActionID = winner
+			final = compete(final, nil)
 			c.confirm(final)
 			final.ActionID = uuid.New()
 			c.refused(final, engine.ErrActionRefresh)
+			if tc.method == "random" {
+				lines := c.sheet().OriginResults
+				tui, err := c.engine().OriginResults(engine.WithActor(ctx, c.actor), c.campaign)
+				if err != nil || len(lines) != 6 || !slices.Equal(tui, lines) {
+					t.Fatal("lost dice after assignment", err)
+				}
+				var leaked bool
+				c.must(testPool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM session_logs WHERE campaign_id=$1 AND concat(player_input,llm_response,tool_calls::text) ~* '4d6|origin_results|rolls|roll-abilities|assign-strength')`, c.campaign).Scan(&leaked))
+				if leaked {
+					t.Fatal("dice or private choice in history")
+				}
+				router := chi.NewRouter()
+				router.Use(auth.NewNoOpMiddleware(uuid.New()).Authenticate)
+				router.Get("/campaigns/{id}/character", (&handlers.CharacterHandlers{Queries: q, Pool: testPool}).GetCharacter)
+				w := httptest.NewRecorder()
+				router.ServeHTTP(w, httptest.NewRequest("GET", "/campaigns/"+c.campaign.String()+"/character", nil))
+				if w.Code != 404 || strings.Contains(w.Body.String(), "4d6") {
+					t.Fatal("foreign read", w.Code)
+				}
+			}
 			sheet := c.sheet()
 			if len(sheet.CreationChoices) != 0 || sheet.HP.Value != tc.hp || sheet.MaxHP.Value != tc.hp || !strings.Contains(sheet.StartingScores, tc.background) {
 				t.Fatalf("hp=%d scores=%s", sheet.HP.Value, sheet.StartingScores)

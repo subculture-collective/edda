@@ -11,6 +11,7 @@ import (
 // ScorePolicy is supplied only by trusted creation setup, never a profile.
 // Its zero value retains the existing fixed assignment.
 type ScorePolicy struct {
+	Random    bool `json:"random,omitempty"`
 	Standard  bool `json:"standard"`
 	PointCost bool `json:"point_cost"`
 }
@@ -21,7 +22,7 @@ type scoreSelection struct {
 }
 
 func (s scoreSelection) allows(method string) bool {
-	return method == "standard" && s.Policy.Standard || method == "point-cost" && s.Policy.PointCost
+	return method == "random" && s.Policy.Random || method == "standard" && s.Policy.Standard || method == "point-cost" && s.Policy.PointCost
 }
 
 func scoreOptions(raw json.RawMessage, b *Build) (*scoreSelection, []CreationChoice, error) {
@@ -37,7 +38,7 @@ func scoreOptions(raw json.RawMessage, b *Build) (*scoreSelection, []CreationCho
 	o := s.Record
 	a, err := fixedAssignment(b.Class)
 	invalid := errors.New("unsupported starting score selection")
-	if err != nil || c.Origin != "Human" || strings.ToLower(c.Background) != a.Background || o.Background != a.Background || o.Version != "5.2.1" || len(o.Adjustment) > 0 || len(o.History) > 0 || len(o.Languages) > 0 || len(o.Rolls) > 0 || o.Alignment != "" || o.Method != "" && !s.allows(o.Method) {
+	if err != nil || c.Origin != "Human" || strings.ToLower(c.Background) != a.Background || o.Background != a.Background || o.Version != "5.2.1" || len(o.Adjustment) > 0 || len(o.History) > 0 || len(o.Languages) > 0 || o.Alignment != "" || o.Method != "" && !s.allows(o.Method) {
 		return nil, nil, invalid
 	}
 	defaults, err := a.Scores()
@@ -54,6 +55,10 @@ func scoreOptions(raw json.RawMessage, b *Build) (*scoreSelection, []CreationCho
 	}
 	var choices []CreationChoice
 	for _, option := range options {
+		if option.EntryID == "roll-abilities" && s.Policy.Random && o.Method == "" {
+			choices = append(choices, option)
+			continue
+		}
 		n, ok := next[option.EntryID]
 		if !ok || !s.allows(n.Method) {
 			continue
@@ -82,7 +87,7 @@ func scoreOptions(raw json.RawMessage, b *Build) (*scoreSelection, []CreationCho
 
 // AdvanceStartingScores replays only a server-offered step. The final step
 // replaces the provisional scores and removes the entitlement in one write.
-func AdvanceStartingScores(stats []byte, entry string) ([]byte, int, error) {
+func AdvanceStartingScores(stats []byte, entry string, dice Dice) ([]byte, int, error) {
 	var env map[string]json.RawMessage
 	var b Build
 	var creation map[string]json.RawMessage
@@ -98,8 +103,13 @@ func AdvanceStartingScores(stats []byte, entry string) ([]byte, int, error) {
 		if option.EntryID != entry {
 			continue
 		}
-		next, _ := pending.Record.assignments()
-		o := next[entry]
+		o := pending.Record
+		if entry == "roll-abilities" && dice == nil {
+			return nil, 0, invalid
+		}
+		if err := o.Confirm(entry, dice, false); err != nil {
+			return nil, 0, err
+		}
 		delta := 0
 		if len(o.Adjustment) == 0 {
 			pending.Record = o
@@ -127,7 +137,7 @@ func AdvanceStartingScores(stats []byte, entry string) ([]byte, int, error) {
 				base[name] = o.Assigned[i]
 			}
 			a := AbilityRecord{Method: o.Method, Background: o.Background, Base: base, Increases: o.Adjustment}
-			creation["ability_scores"], err = json.Marshal(startingScores{a.Method, base, a.Increases, a.adjustmentSource()})
+			creation["ability_scores"], err = json.Marshal(startingScores{Method: a.Method, Base: base, Increases: a.Increases, Source: a.adjustmentSource(), Rolls: o.Rolls})
 			delete(creation, "pending_scores")
 		}
 		if err != nil {

@@ -173,3 +173,19 @@ the pinned class catalogues. The preview stores nothing and is not reached by
 any web or terminal path. It covers a first class only; the narrower grants of
 a later class (multiclassing) are not modelled, and class creation stays behind
 each class's qualification gate.
+
+## Ability scores and the public creation boundary
+
+Public creation keeps the fixed Standard Array for the Human Soldier Fighter and
+Human Acolyte Cleric. A profile cannot grant a score policy. Issue #2095
+requires isolated qualification, and #337 has no completed admission decision.
+Promoting these options needs a separate decision about who can set the
+campaign policy before creation and how clients discover it.
+
+For isolated verification, trusted world setup supplies a score policy. The
+character action menu and TUI `/choices` show the allowed methods. Confirming
+Random Generation commits six groups of four server dice. The owner can read
+the dice and the highest-three totals from the character sheet or `/choices`
+after reconnecting. Each assignment consumes one matching total. Confirming
+the background adjustment saves the assignment with its original dice and
+removes the pending choice. A retry cannot generate a second set.

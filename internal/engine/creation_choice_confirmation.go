@@ -47,7 +47,7 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 		return receipt, confirmFeatSelection(ctx, tx, campaignID, pc, envelope.Build.FeatSelection, prepared.FeatChoice, receipt.Feat)
 	}
 	if receipt.Kind == srd521.ChooseOrigin && envelope.Build.CreationChoices == nil {
-		saved, delta, err := srd521.AdvanceStartingScores(pc.Stats, receipt.Choice)
+		saved, delta, err := srd521.AdvanceStartingScores(pc.Stats, receipt.Choice, dice)
 		maximum := pc.MaxHP + delta
 		if err != nil || pc.Level != 1 || pc.Experience != 0 || pc.HP != pc.MaxHP {
 			return nil, ErrActionRefresh
@@ -218,8 +218,8 @@ func (e *Engine) OriginResults(ctx context.Context, campaignID uuid.UUID) ([]str
 	if err != nil {
 		return nil, err
 	}
-	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	if campaign.Status != domain.CampaignStatusActive || campaign.RulesVersion != domain.RulesVersionSRD521 || err != nil || !srd521.IsCreationChoiceFixture(sheet) || pc.Status != "active" {
+	_, err = srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	if campaign.Status != domain.CampaignStatusActive || campaign.RulesVersion != domain.RulesVersionSRD521 || err != nil || pc.Status != "active" {
 		return nil, nil
 	}
 	return srd521.PrivateOriginResults(pc.Stats), nil
