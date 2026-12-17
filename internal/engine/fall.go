@@ -69,6 +69,16 @@ func (e *Engine) PreviewStand(ctx context.Context, campaignID uuid.UUID) (*game.
 func (e *Engine) PreviewDropProne(ctx context.Context, campaignID uuid.UUID) (*game.ActionPreview, error) {
 	return e.previewPosture(ctx, campaignID, combat.EncounterDropProne)
 }
+func (e *Engine) PreviewStep(ctx context.Context, campaignID uuid.UUID) (*game.ActionPreview, error) {
+	if e.baseDB == nil {
+		return nil, ErrActionRefresh
+	}
+	prepared, err := e.previewActorAction(ctx, campaignID, game.ActionIntent{Kind: combat.EncounterMove})
+	if err != nil {
+		return nil, err
+	}
+	return prepared.Preview, nil
+}
 func (e *Engine) PreviewCrawl(ctx context.Context, campaignID uuid.UUID) (*game.ActionPreview, error) {
 	return e.previewPosture(ctx, campaignID, combat.EncounterMove)
 }

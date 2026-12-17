@@ -135,10 +135,24 @@ func TestIntegrationBookOfShadowsIsConjuredAsARestFinishes(t *testing.T) {
 	if !p.Available || !strings.Contains(strings.Join(p.Options, " "), "every name on it is gone") || campaignSnapshot(t, f.campaign) != before {
 		t.Fatalf("preview: %+v", p)
 	}
+	terminal, err := f.engine().PreviewRest(engine.WithActor(context.Background(), f.actor), f.campaign, srd521.ShortRest+"+book="+newBook)
+	if err != nil || terminal == nil || !terminal.Available || terminal.Intent.EntryID != p.Intent.EntryID || terminal.ExpectedRevision != p.ExpectedRevision || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("terminal preview: %+v, %v", terminal, err)
+	}
+
 	// Casting from the old book works until the rest.
 	if s := spellOf(f.sheet(), "fire-bolt"); s == nil || !s.Prepared {
 		t.Fatalf("the first book's spell: %+v", s)
 	}
+	// Detect Magic is prepared by the old book, not the Warlock's ordinary
+	// spell list. The normal Ritual path costs time without a Pact slot.
+	ritualEntry := srd521.DetectMagicID + ":" + srd521.CohortRitual
+	f.refused(boonCast(ritualEntry, 1), "spends no slot")
+	ritual := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.cast(ritualEntry, 0), f.actor)))
+	if ritual.TimeAfter-ritual.TimeBefore != 606 || ritual.SlotsAfter != ritual.SlotsBefore || f.ledger().PactSlotsSpent != 0 {
+		t.Fatalf("book Ritual: %+v", ritual)
+	}
+
 	rest := f.restOnce(short("+book=" + newBook))
 	if rest.Book == nil || rest.Book.NamesCleared != 1 || !slices.Equal(rest.Book.Before, []string{"fire-bolt", "guidance", "light", "detect-magic", "alarm"}) || !strings.Contains(rest.Reason, "Book of Shadows") {
 		t.Fatalf("rest: %+v", rest)

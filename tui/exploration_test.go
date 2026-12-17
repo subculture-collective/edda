@@ -176,8 +176,8 @@ func (m *explorationMock) PreviewCrawl(context.Context, uuid.UUID) (*game.Action
 	return &game.ActionPreview{Available: true, ExpectedRevision: "crawl", Intent: game.ActionIntent{Kind: combat.EncounterMove, EntryID: "crawl"}, Options: []string{"Crawl 5 feet."}}, nil
 }
 func TestTUIPosture(t *testing.T) {
-	for control, kind := range map[string]string{"stand": combat.EncounterStand, "drop-prone": combat.EncounterDropProne, "crawl": combat.EncounterMove} {
-		m := &explorationMock{prone: control != "drop-prone"}
+	for control, kind := range map[string]string{"stand": combat.EncounterStand, "drop-prone": combat.EncounterDropProne, "crawl": combat.EncounterMove, "step": combat.EncounterMove} {
+		m := &explorationMock{prone: control != "drop-prone" && control != "step"}
 		u := newExplorationTUI(t, m)
 		u.send("/" + control)
 		u.send("/cancel-" + control)
@@ -224,7 +224,11 @@ func TestTUIMount(t *testing.T) {
 }
 
 func (m *explorationMock) PreviewRest(_ context.Context, _ uuid.UUID, kind string) (*game.ActionPreview, error) {
-	return &game.ActionPreview{Available: true, ExpectedRevision: "rest", Intent: game.ActionIntent{Kind: kind}}, nil
+	kind, entry, _ := strings.Cut(kind, "+")
+	if entry != "" {
+		entry = "+" + entry
+	}
+	return &game.ActionPreview{Available: true, ExpectedRevision: "rest", Intent: game.ActionIntent{Kind: kind, EntryID: entry}}, nil
 }
 func TestTUIRest(t *testing.T) {
 	m := &explorationMock{}
@@ -264,5 +268,45 @@ func TestTUIForestCheckConfirmation(t *testing.T) {
 	u.send("/confirm-travel")
 	if len(m.requests) != 1 || m.requests[0].TargetID != m.wood || m.requests[0].Intent.Skill != "" || m.requests[0].Intent.EntryID != "normal" {
 		t.Fatal("expected one server-resolved travel request")
+	}
+}
+
+func (m *explorationMock) PreviewStep(context.Context, uuid.UUID) (*game.ActionPreview, error) {
+	return &game.ActionPreview{Available: true, ExpectedRevision: "step", Intent: game.ActionIntent{Kind: combat.EncounterMove}, Options: []string{"Difficult Terrain: this 5-foot step costs 10 feet of movement in total."}}, nil
+}
+
+func TestTUIBookRest(t *testing.T) {
+	m := &explorationMock{}
+	u := newExplorationTUI(t, m)
+	const entry = "book=mending,minor-illusion,message:identify,alarm"
+	u.send("/rest short " + entry)
+	u.send("/cancel-rest")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel spent a rest")
+	}
+	u.send("/rest long " + entry)
+	m.fail = true
+	u.send("/confirm-rest")
+	m.fail = false
+	u.send("/confirm-rest")
+	if len(m.requests) != 2 || m.requests[0].Intent.Kind != srd521.LongRest || m.requests[0].Intent.EntryID != "+"+entry || !reflect.DeepEqual(m.requests[0], m.requests[1]) {
+		t.Fatalf("rest retry: %+v", m.requests)
+	}
+}
+
+func TestTUIStepAndCrawlRequireMatchingConfirmation(t *testing.T) {
+	for _, pair := range [][2]string{{"crawl", "step"}, {"step", "crawl"}} {
+		m := &explorationMock{prone: pair[0] == "crawl"}
+		u := newExplorationTUI(t, m)
+		u.send("/" + pair[0])
+		u.send("/confirm-" + pair[1])
+		u.send("/cancel-" + pair[1])
+		if len(m.requests) != 0 {
+			t.Fatal("confirmed the wrong move")
+		}
+		u.send("/confirm-" + pair[0])
+		if len(m.requests) != 1 {
+			t.Fatal("lost pending move")
+		}
 	}
 }

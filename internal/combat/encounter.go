@@ -1505,8 +1505,8 @@ func (e *Encounter) SpendSpell(actor uuid.UUID, bonus bool) error {
 }
 
 // MoveCost is the movement one 5-foot step costs the active actor. A Prone
-// actor crawls: each foot costs 1 extra foot. The fixture declares no
-// Difficult Terrain, so the 2-extra-feet case never arises.
+// actor crawls: each foot costs 1 extra foot. Difficult Terrain adds one more
+// foot per foot, even when multiple effects overlap.
 // A grappler dragging the creature it grapples pays 1 extra foot per foot
 // unless that creature is Tiny or two sizes smaller; unknown sizes count as
 // paying it here, and Spend refuses the move until they are declared.

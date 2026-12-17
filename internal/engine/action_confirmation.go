@@ -102,6 +102,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		return nil, err
 	}
 	preview := prepared.Preview
+	moving := request.Intent.Kind == combat.EncounterMove || request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat
+	terrainStep := moving && prepared.Encounter != nil && prepared.Encounter.Difficult(pc.ID)
 	if !preview.Available || preview.ExpectedRevision != request.ExpectedRevision {
 		return nil, ErrActionRefresh
 	}
@@ -321,7 +323,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 	}
 	// The caster's own step moves the Emanation with it.
-	if encounter != nil && !held && (request.Intent.Kind == combat.EncounterMove || request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat) {
+	if encounter != nil && !held && moving {
 		if err := emanation.stepped(ctx, encounter, srd521.TriggerEmanationMoved); err != nil {
 			return nil, err
 		}
@@ -526,6 +528,17 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat {
 			narrative = fmt.Sprintf("Moved 5 feet; target distance is now %d feet.", *encounter.Space.DistanceFeet)
+		}
+		if !held && terrainStep {
+			cost := preview.Costs[0].Amount
+			if request.Intent.Kind == combat.EncounterMove && !encounter.Active().IsProne() {
+				narrative = fmt.Sprintf("Moved 5 feet through Difficult Terrain for %d feet of movement without changing distance.", cost)
+			} else if request.Intent.Kind != combat.EncounterMove {
+				narrative += fmt.Sprintf(" Spent %d feet of movement in Difficult Terrain.", cost)
+			}
+			if !encounter.Active().IsProne() || request.Intent.Kind != combat.EncounterMove {
+				receipt = map[string]any{"rules_version": "srd-5.2.1", "movement_spent": cost, "source_ids": preview.SourceIDs}
+			}
 		}
 		if opportunity != nil {
 			after := make([]int, len(opportunityEffects))
