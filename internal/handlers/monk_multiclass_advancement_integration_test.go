@@ -3,6 +3,7 @@
 package handlers_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -43,7 +44,26 @@ func TestIntegrationMonkMulticlassRaise(t *testing.T) {
 			if !p.Available || len(p.Options) != 2 || campaignSnapshot(t, f.campaign) != before || !strings.Contains(p.Options[0], fmt.Sprintf("Raise Monk from class level %d to %d", tc.monk, tc.monk+1)) {
 				t.Fatalf("preview=%+v", p)
 			}
+			terminal, err := f.featureEngine().PreviewAdvancement(context.Background(), f.campaign, tc.choice)
+			if err != nil || terminal == nil || !terminal.Available || terminal.ExpectedRevision != p.ExpectedRevision || !strings.Contains(terminal.Options[0], "Raise Monk from class level 1 to 2") {
+				t.Fatalf("terminal preview does not use the shared Monk transition: %+v, %v", terminal, err)
+			}
 			request := f.request(p, uuid.Nil)
+			for _, tc := range []struct {
+				name  string
+				stale bool
+			}{{"stale revision", true}, {"foreign actor", false}} {
+				bad := request
+				bad.ActionID = uuid.New()
+				if tc.stale {
+					bad.ExpectedRevision = "stale"
+				} else {
+					bad.Intent.ActorID = uuid.New()
+				}
+				if _, err := f.featureEngine().ConfirmAction(context.Background(), f.campaign, bad); err == nil || campaignSnapshot(t, f.campaign) != before {
+					t.Fatalf("%s was not rejected without writes: %v", tc.name, err)
+				}
+			}
 			f.rollsBack(request, tc.faces, actionStages...)
 			request, result := f.races(request, tc.faces...)
 			f.replays(request, result)
@@ -58,6 +78,15 @@ func TestIntegrationMonkMulticlassRaise(t *testing.T) {
 			}
 			if sheet.MonkLevel != 2 || sheet.Speed == nil || sheet.Speed.Value != 40 || sheet.FocusSaveDC == nil || sheet.FocusSaveDC.Value != 12 || srd521.FocusLeft(sheet) != 2 {
 				t.Fatalf("Monk row 2 was not projected independently of level 6: %+v", sheet)
+			}
+			foundDie := false
+			for _, cap := range sheet.Capabilities {
+				if cap.ID == srd521.FeatureMartialArts && strings.Contains(cap.Label, "d6") {
+					foundDie = true
+				}
+			}
+			if !foundDie {
+				t.Fatal("Monk row 2 Martial Arts d6 missing")
 			}
 			if p := f.previewIntent(intent); p.Available {
 				t.Fatal("raised twice")
