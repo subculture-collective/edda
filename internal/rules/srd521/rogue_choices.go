@@ -26,7 +26,7 @@ const (
 	rogueExpertiseSource = prefix + "rogue/expertise"
 	thievesCantSource    = prefix + "rogue/thieves-cant"
 	rogueMasterySource   = prefix + "rogue/weapon-mastery"
-	languageTableSource  = prefix + "languages/character-creation-tables"
+	languageTableSource  = "srd-5.2.1:mechanic/languages/character-creation-tables"
 
 	rogueExpertiseLevel     = 1
 	rogueMoreExpertiseLevel = 6
@@ -40,7 +40,7 @@ const (
 var RogueExpertiseRecommended = []string{"sleight-of-hand", "stealth"}
 
 // StandardLanguages and RareLanguages are the character creation language
-// tables (PDF p. 18). Common is always known and is never a choice.
+// tables (PDF p. 20). Common is always known and is never a choice.
 var (
 	StandardLanguages = []string{"Common", "Common Sign Language", "Draconic", "Dwarvish", "Elvish", "Giant", "Gnomish", "Goblin", "Halfling", "Orc"}
 	RareLanguages     = []string{"Abyssal", "Celestial", "Deep Speech", "Druidic", "Infernal", "Primordial", "Sylvan", ThievesCant, "Undercommon"}

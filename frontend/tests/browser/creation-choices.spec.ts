@@ -117,7 +117,7 @@ for (const width of [1440, 390]) {
           scope: scores || roll ? 'fighter-1-chain-mail-defense-read-only' : 'barbarian-1-creation-choices-isolated-fixture',
           capabilities: [], creation_choices: (scores || roll) && saved ? [] : [choice],
           starting_scores: scores && saved ? 'Starting scores (Standard Array, Soldier): STR 15 + 2' : undefined,
-          origin_results: roll && saved ? ['4d6: [6 5 4 1] → 15'] : !scores && saved ? ['d12: 10 — Halfling', 'd12: 11 — Halfling (repeat, no new language)'] : [],
+          origin_results: roll && saved ? ['4d6: [6 5 4 1] → 15'] : !scores && saved ? ['d12: 10 — Halfling', 'd12: 11 — Halfling (repeat, no new language)', 'Languages (communicate, read and write): Common, Halfling', 'Alignment: Neutral Good'] : [],
         },
       } }));
       await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route =>
@@ -143,12 +143,17 @@ for (const width of [1440, 390]) {
       await page.reload();
       await tab.click();
       if (roll) {
-        await expect(page.getByRole('region', { name: 'Your origin rolls' })).toContainText('[6 5 4 1] → 15');
+        await expect(page.getByRole('region', { name: 'Your origin records' })).toContainText('[6 5 4 1] → 15');
         await expect(menu.locator('option[value="choose-origin:roll-abilities"]')).toHaveCount(0);
       } else if (scores) {
         await expect(page.getByText(/Starting scores .*STR 15/)).toBeVisible();
         await expect(menu.locator('option[value^="choose-origin:"]')).toHaveCount(0);
-      } else await expect(page.getByRole('region', { name: 'Your origin rolls' })).toContainText('11 — Halfling (repeat, no new language)');
+      } else {
+        const records = page.getByRole('region', { name: 'Your origin records' });
+        await expect(records).toContainText('11 — Halfling (repeat, no new language)');
+        await expect(records).toContainText('Common, Halfling');
+        await expect(records).toContainText('Alignment: Neutral Good');
+      }
       expect(confirmations).toBe(1);
       expect(game.actions).toEqual([]);
       expect(await fitsWidth(page)).toBe(true);

@@ -215,12 +215,14 @@ func TestTUIOriginPreviewConfirmRetryAndCancel(t *testing.T) {
 	m.choices = nil
 	send("/choices")
 	shows("No starting equipment, subclass or feat choice is open")
-	m.results = []string{"d12: 11 — Halfling (repeat, no new language)"}
+	m.results = []string{"d12: 11 — Halfling (repeat, no new language)", "Languages (communicate, read and write): Common, Halfling", "Alignment: Neutral Good"}
 	a = NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
 	model, _ = a.Update(tea.WindowSizeMsg{Width: 400, Height: 80})
 	a = model.(App)
 	send("/choices")
 	shows(m.results[0])
+	shows("Common, Halfling")
+	shows("Alignment: Neutral Good")
 }
 
 func TestTUIStartingScores(t *testing.T) {

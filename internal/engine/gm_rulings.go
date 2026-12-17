@@ -206,3 +206,49 @@ func (e *Engine) DeclareFall(ctx context.Context, campaignID, ownerID, actorID u
 	}
 	return &fall, nil
 }
+
+// SetAlignmentApproval changes one private GM fact, never the character's
+// alignment. The owner must still confirm a choice through the usual action.
+func (e *Engine) SetAlignmentApproval(ctx context.Context, campaignID, ownerID, actorID uuid.UUID, alignment string, approved bool) error {
+	if ownerID == uuid.Nil || actorID == uuid.Nil {
+		return ErrRulingNotFound
+	}
+	tx, done, err := e.beginRuling(ctx, campaignID, ownerID)
+	if err != nil {
+		return err
+	}
+	defer done()
+	campaign, pc, err := game.ReadActionSnapshot(ctx, tx, campaignID, actorID, ownerID, true)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrRulingNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if !srd521.AlignmentAllowed(alignment, true) || srd521.AlignmentAllowed(alignment, false) {
+		return RulingRefusal{Reason: "This alignment does not accept a ruling."}
+	}
+	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	if err != nil || campaign.Status != domain.CampaignStatusActive || pc.Status != "active" || !srd521.IsCreationChoiceFixture(sheet) {
+		return ErrRulingNotFound
+	}
+	open := false
+	for _, choice := range sheet.CreationChoices {
+		if choice.Kind == srd521.ChooseOrigin && srd521.AlignmentChoice(choice.EntryID) == alignment {
+			open = true
+			break
+		}
+	}
+	if !open {
+		return ErrRulingNotFound
+	}
+	query := `DELETE FROM srd521_alignment_approval WHERE campaign_id=$1 AND actor_id=$2 AND alignment=$3`
+	if approved {
+		query = `INSERT INTO srd521_alignment_approval(campaign_id,actor_id,alignment) VALUES($1,$2,$3) ON CONFLICT DO NOTHING`
+	}
+	if _, err = tx.Exec(ctx, query, campaignID, actorID, alignment); err != nil {
+		return err
+	}
+	// Private facts never enter the session log.
+	return tx.Commit(ctx)
+}

@@ -178,7 +178,7 @@ func (o OriginRecord) options() ([]CreationChoice, error) {
 	add := func(id, label string) {
 		choices = append(choices, CreationChoice{Kind: ChooseOrigin, EntryID: id, Label: label})
 	}
-	if len(o.History) > 0 && !slices.Equal(records, o.Languages) || len(o.History) == 0 && len(o.Languages) > 0 {
+	if len(o.History) > 0 && !matchingLanguageSources(records, o.Languages) || len(o.History) == 0 && len(o.Languages) > 0 {
 		return nil, errors.New("invalid language provenance")
 	}
 	if o.Alignment == "" {
@@ -333,7 +333,17 @@ func PrivateOriginResults(stats []byte) []string {
 		}
 		seen[step.Language] = true
 	}
-	return append(lines, privateScoreLines(o.Rolls)...)
+	lines = append(lines, privateScoreLines(o.Rolls)...)
+	languages, _, _ := CreationLanguages(o.History)
+	names := make([]string, 0, len(languages))
+	for _, l := range languages {
+		names = append(names, l.Language)
+	}
+	lines = append(lines, "Languages (communicate, read and write): "+strings.Join(names, ", "))
+	if o.Alignment != "" {
+		lines = append(lines, "Alignment: "+o.Alignment)
+	}
+	return lines
 }
 func privateScoreLines(rolls []int) []string {
 	var lines []string
@@ -343,4 +353,15 @@ func privateScoreLines(rolls []int) []string {
 		}
 	}
 	return lines
+}
+
+// Before #2097 the same table used the content prefix. Accept only that
+// exact alias on reload. New confirmations use the shared mechanic key.
+func matchingLanguageSources(expected, saved []LanguageProvenance) bool {
+	return slices.EqualFunc(expected, saved, func(want, got LanguageProvenance) bool {
+		if got.SourceID == prefix+"languages/character-creation-tables" {
+			got.SourceID = languageTableSource
+		}
+		return want == got
+	})
 }
