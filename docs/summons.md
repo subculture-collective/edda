@@ -133,3 +133,25 @@ nowhere.
   between two NPCs, so an ally attacks only within 5 feet.
 - The TUI has no command entry for the Bonus Action command; the web offers it
   to a caster with Animate Dead on its sheet.
+
+## Offline spell-created creature catalogue (#184)
+
+`LoadSpellCreatures` reads the versioned spell batches in
+`internal/rules/srd521/testdata`. Each record keeps the original spell and
+its required mechanics. The block adds dependencies for the caster and cast,
+shared initiative, control, actions, traits and end conditions. The four
+records adapt the [pinned SRD 5.2.1](srd-5.2.1-conformance.md) under CC BY 4.0.
+
+| Creature | PDF page | Spell batch | Slot levels | Source of the mechanical block |
+| --- | ---: | ---: | --- | --- |
+| Animated Object | 109 | 196 | 5–9 | Objects.AnimatedObject with size costs and extra Slam dice in Objects |
+| Otherworldly Steed | 131 | 205 | 2–9 | OtherworldlySteed with type and lifecycle in Steed |
+| Giant Insect | 136 | 207 | 4–9 | Insect.GiantInsect with cast-time forms in Insect |
+| Draconic Spirit | 166 | 221 | 5–9 | SummonDragon.StatBlock with casting and commands in SummonDragon |
+
+`CheckInputs` verifies the slot level and presence of caster numbers needed
+by the whole block. A zero modifier is distinct from an absent modifier.
+Find Steed is instantaneous. Its companion persists under the disappearance
+and replacement rules, independently of the three concentration durations.
+All four blocks remain unavailable. No action, NPC, encounter, spell or
+campaign state is created by this catalogue. #185 owns the lifecycle planning.
