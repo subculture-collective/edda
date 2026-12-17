@@ -83,6 +83,10 @@ func (e *Engine) beginRuling(ctx context.Context, campaignID, ownerID uuid.UUID)
 // recordRuling appends the ruling to the session log as a meta entry and
 // commits it with the fact it records.
 func recordRuling(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, tool string, args any, text string) error {
+	return recordSceneRuling(ctx, tx, campaignID, tool, args, text, []uuid.UUID{})
+}
+
+func recordSceneRuling(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, tool string, args any, text string, involved []uuid.UUID) error {
 	encoded, err := json.Marshal(args)
 	if err != nil {
 		return err
@@ -91,7 +95,7 @@ func recordRuling(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, tool str
 	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO session_logs(campaign_id,turn_number,player_input,input_type,llm_response,tool_calls) SELECT $1,COALESCE(MAX(turn_number),0)+1,'GM ruling','meta',$2,$3 FROM session_logs WHERE campaign_id=$1`, db.ToPgUUID(campaignID), text, calls); err != nil {
+	if _, err := tx.Exec(ctx, `INSERT INTO session_logs(campaign_id,turn_number,player_input,input_type,llm_response,tool_calls,npcs_involved) SELECT $1,COALESCE(MAX(turn_number),0)+1,'GM ruling','meta',$2,$3,$4::uuid[] FROM session_logs WHERE campaign_id=$1`, db.ToPgUUID(campaignID), text, calls, involved); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE campaigns SET updated_at=clock_timestamp() WHERE id=$1`, db.ToPgUUID(campaignID)); err != nil {
@@ -251,4 +255,86 @@ func (e *Engine) SetAlignmentApproval(ctx context.Context, campaignID, ownerID, 
 	}
 	// Private facts never enter the session log.
 	return tx.Commit(ctx)
+}
+
+func (e *Engine) RulingScene(ctx context.Context, campaign, owner, actor uuid.UUID) (*game.RulingScene, error) {
+	if owner == uuid.Nil {
+		return nil, ErrRulingNotFound
+	}
+	if actor == uuid.Nil {
+		var err error
+		actor, err = e.currentCharacterID(ctx, campaign)
+		if err != nil {
+			return nil, ErrRulingNotFound
+		}
+	}
+	c, pc, err := game.ReadActionSnapshot(ctx, e.baseDB, campaign, actor, owner, false)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrRulingNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if c.RulesVersion != domain.RulesVersionSRD521 || c.Status != domain.CampaignStatusActive || pc.Status != "active" {
+		return nil, ErrRulingNotFound
+	}
+	scene := &game.RulingScene{Actor: actor, Name: pc.Name, Location: pc.CurrentLocationID}
+	if err := scene.LoadExits(ctx, e.baseDB, campaign); err != nil {
+		return nil, err
+	}
+	return scene, nil
+}
+
+// DeclareDoor creates a known ordinary object, never reclassifies a creature.
+// Its history link is part of the same transaction as the object.
+func (e *Engine) DeclareDoor(ctx context.Context, campaign, owner uuid.UUID, d game.DoorDeclaration) (uuid.UUID, error) {
+	if owner == uuid.Nil {
+		return uuid.Nil, ErrRulingNotFound
+	}
+	facts, err := d.Facts()
+	if err != nil {
+		return uuid.Nil, RulingRefusal{Reason: err.Error()}
+	}
+	tx, done, err := e.beginRuling(ctx, campaign, owner)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	defer done()
+	c, pc, err := game.ReadActionSnapshot(ctx, tx, campaign, d.Actor, owner, true)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.Nil, ErrRulingNotFound
+	}
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if c.Status != domain.CampaignStatusActive || pc.Status != "active" || pc.CurrentLocationID == nil || *pc.CurrentLocationID != d.Location {
+		return uuid.Nil, ErrRulingNotFound
+	}
+	encounter, err := game.ReadEncounter(ctx, tx, campaign)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if encounter != nil && encounter.Status == "active" {
+		return uuid.Nil, conflict("Declare doors outside an encounter.")
+	}
+	props, err := json.Marshal(map[string]any{"srd521_door": facts})
+	if err != nil {
+		return uuid.Nil, err
+	}
+	var id uuid.UUID
+	err = tx.QueryRow(ctx, `INSERT INTO npcs(campaign_id,name,hp,location_id,properties)
+ SELECT $1,$2,1,$3,$4::jsonb FROM locations WHERE campaign_id=$1 AND id=$3
+ AND NOT EXISTS(SELECT 1 FROM npcs WHERE campaign_id=$1 AND location_id=$3
+ AND lower(name)=lower($2) AND properties#>>'{srd521_door,actor_id}'=$5
+ AND properties#>>'{srd521_door,hidden}'='false') RETURNING id`, campaign, d.Name, d.Location, props, d.Actor.String()).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.Nil, conflict("Check the current scene and choose a distinct door name.")
+	}
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if err := recordSceneRuling(ctx, tx, campaign, "gm_declare_door", d, "GM ruling: declared an ordinary door.", []uuid.UUID{id}); err != nil {
+		return uuid.Nil, err
+	}
+	return id, nil
 }

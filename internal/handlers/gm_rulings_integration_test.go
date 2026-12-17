@@ -5,6 +5,7 @@ package handlers_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -87,6 +88,8 @@ func TestIntegrationGMRulings(t *testing.T) {
 		router.Use(auth.NewNoOpMiddleware(user).Authenticate)
 		router.Route("/campaigns/{id}", func(r chi.Router) {
 			campaignRoutes := owner.CampaignRoutes(r)
+			campaignRoutes.Get("/rulings/scene", ah.RulingScene)
+			campaignRoutes.Post("/rulings/doors", handlers.AnyRulesWrite, ah.DeclareDoor)
 			campaignRoutes.Put("/locations/{lid}/routes/{to}", handlers.AnyRulesWrite, ah.DeclareRoute)
 			campaignRoutes.Post("/character/fall", handlers.AnyRulesWrite, ah.DeclareFall)
 		})
@@ -206,6 +209,75 @@ func TestIntegrationGMRulings(t *testing.T) {
 	if len(logs) != 2 || !strings.HasPrefix(logs[0], "meta:GM ruling: the route from Gate to Wood") || !strings.Contains(logs[0], `"Tool": "gm_declare_route"`) {
 		t.Fatalf("route audit: %q", logs)
 	}
+
+	t.Run("scene and ordinary door", func(t *testing.T) {
+		hidden := location(campaign, "Hidden exit")
+		_, err := testPool.Exec(ctx, `UPDATE locations SET player_known=false,player_visited=false WHERE id=$1`, hidden)
+		must(err)
+		connect(campaign, gate, hidden, false)
+		base := "/campaigns/" + campaign.String() + "/rulings/"
+		scene := base + "scene?actor_id=" + actor.String()
+		before := state()
+		refused(call(strangerRouter, "GET", scene, ""), 404, "", before)
+		refused(call(ownerRouter, "GET", base+"scene?actor_id="+foreignActor.String(), ""), 404, "", before)
+		var choices game.RulingScene
+		read := call(ownerRouter, "GET", scene, "")
+		must(json.Unmarshal(read.Body.Bytes(), &choices))
+		if read.Code != 200 || len(choices.Exits) != 2 || choices.Location == nil || *choices.Location != gate || state() != before || strings.Contains(read.Body.String(), "Marsh") || strings.Contains(read.Body.String(), "Hidden exit") {
+			t.Fatal(read.Body.String())
+		}
+		body := fmt.Sprintf(`{"actor_id":%q,"location_id":%q,"name":"Oak gate","state":"closed","locked":false,"hidden":false,"distance_feet":5}`, actor, gate)
+		post := func(body string) *httptest.ResponseRecorder { return call(ownerRouter, "POST", base+"doors", body) }
+		refused(call(strangerRouter, "POST", base+"doors", body), 404, "", before)
+		refused(post(strings.Replace(body, actor.String(), foreignActor.String(), 1)), 404, "", before)
+		refused(post(strings.Replace(body, gate.String(), wood.String(), 1)), 404, "", before)
+		for _, bad := range []string{strings.Replace(body, "false", "true", 1), strings.Replace(body, `"hidden":false`, `"hidden":true`, 1), strings.Replace(body, `"locked":false,`, "", 1), strings.Replace(body, "closed", "stuck", 1), strings.Replace(body, "Oak gate", `Oak\nsecret`, 1), strings.Replace(body, "}", `,"trap":true}`, 1)} {
+			refused(post(bad), 422, "", before)
+		}
+		restore := rejectHistory(t, "declared an ordinary door")
+		failed := post(body)
+		restore()
+		refused(failed, 500, "", before)
+		count := func() int {
+			var n int
+			must(testPool.QueryRow(ctx, `SELECT count(*) FROM npcs WHERE campaign_id=$1 AND properties?'srd521_door'`, campaign).Scan(&n))
+			return n
+		}
+		if count() != 0 {
+			t.Fatal("orphan door")
+		}
+		results := make(chan *httptest.ResponseRecorder, 2)
+		for range 2 {
+			go func() { results <- post(body) }()
+		}
+		one, two := <-results, <-results
+		if two.Code == 201 {
+			one, two = two, one
+		}
+		if one.Code != 201 || two.Code != 409 || count() != 1 || state().Logs != before.Logs+1 {
+			t.Fatal(one.Code, one.Body.String(), two.Code, two.Body.String())
+		}
+		var saved struct {
+			ID uuid.UUID `json:"id"`
+		}
+		must(json.Unmarshal(one.Body.Bytes(), &saved))
+		refused(post(body), 409, "", state())
+		doors, p, err := e.PreviewDoor(engine.WithActor(ctx, actor), campaign, 1)
+		must(err)
+		if len(doors) != 1 || doors[0].ID != saved.ID.String() || p == nil || !p.Available {
+			t.Fatalf("door: %+v %+v", doors, p)
+		}
+		if web := prepare(p.Intent); web.ExpectedRevision != p.ExpectedRevision {
+			t.Fatal("door preview mismatch")
+		}
+		_, err = e.ConfirmAction(ctx, campaign, engine.PreparedAction{ActionID: uuid.New(), Intent: p.Intent, ExpectedRevision: p.ExpectedRevision})
+		must(err)
+		doors, _, err = e.PreviewDoor(engine.WithActor(ctx, actor), campaign, 0)
+		must(err)
+		if len(doors) != 1 || doors[0].State != "open" {
+			t.Fatal("door did not open")
+		}
+	})
 
 	// A declared fall gets a server ID and resolves through the fall preview.
 	rec := call(ownerRouter, http.MethodPost, fallPath(campaign), fall(actor, solid30))

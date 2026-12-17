@@ -87,6 +87,9 @@ func (a *App) explorationRequest(control string) **engine.PreparedAction {
 // updateExploration handles the door, travel and stand commands and their
 // results. It reports whether the message belonged to them.
 func (a *App) updateExploration(msg tea.Msg) (tea.Cmd, bool) {
+	if cmd, handled := a.updateRulings(msg); handled {
+		return cmd, true
+	}
 	switch msg := msg.(type) {
 	case explorationPreparedMsg:
 		a.turnBusy = false

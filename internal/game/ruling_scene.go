@@ -1,0 +1,66 @@
+package game
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
+	"github.com/google/uuid"
+)
+
+// RulingScene contains only the actor's scene and unambiguous known exits.
+// No undeclared route facts or hidden destination names are returned.
+type RulingScene struct {
+	Actor    uuid.UUID    `json:"actor_id"`
+	Name     string       `json:"name"`
+	Location *uuid.UUID   `json:"location_id"`
+	Exits    []RulingExit `json:"exits"`
+}
+type RulingExit struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+}
+
+func (s *RulingScene) LoadExits(ctx context.Context, db statedb.DBTX, campaign uuid.UUID) error {
+	s.Exits = []RulingExit{}
+	if s.Location == nil {
+		return nil
+	}
+	rows, err := readTravelRoutes(ctx, db, campaign, *s.Location, false)
+	if err != nil {
+		return err
+	}
+	for i, r := range rows {
+		if i > 0 && rows[i-1].ToID == r.ToID || i+1 < len(rows) && rows[i+1].ToID == r.ToID {
+			continue
+		}
+		s.Exits = append(s.Exits, RulingExit{ID: r.ToID, Name: r.To})
+	}
+	return nil
+}
+
+type DoorDeclaration struct {
+	Actor    uuid.UUID `json:"actor_id"`
+	Location uuid.UUID `json:"location_id"`
+	Name     string    `json:"name"`
+	State    string    `json:"state"`
+	Distance *int      `json:"distance_feet"`
+	Hidden   *bool     `json:"hidden"`
+	Locked   *bool     `json:"locked"`
+}
+
+func (d DoorDeclaration) Facts() (srd521.DoorFacts, error) {
+	if d.Actor == uuid.Nil || d.Location == uuid.Nil || d.Name == "" || strings.TrimSpace(d.Name) != d.Name || utf8.RuneCountInString(d.Name) > 80 || strings.IndexFunc(d.Name, func(r rune) bool { return !unicode.IsPrint(r) }) >= 0 {
+		return srd521.DoorFacts{}, errors.New("Choose an actor, scene and printable door name of 1–80 characters.")
+	}
+	raw, err := json.Marshal(srd521.DoorFacts{Profile: srd521.DoorFactsProfile, ActorID: d.Actor.String(), Hidden: d.Hidden, Locked: d.Locked, State: d.State, DistanceFeet: d.Distance})
+	if err != nil {
+		return srd521.DoorFacts{}, err
+	}
+	return srd521.ParseDoorFacts(raw)
+}

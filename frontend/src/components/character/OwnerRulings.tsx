@@ -1,0 +1,117 @@
+import { useContext, useRef, useState, type FormEvent } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AuthContext } from '../../context/auth';
+import { apiFetch } from '../../api/client';
+import { buildCampaignPath } from '../../api/routes';
+import type { CampaignResponse } from '../../api/types';
+
+interface Scene {
+  actor_id: string;
+  name: string;
+  location_id: string | null;
+  exits: { id: string; name: string }[];
+}
+interface Draft {
+  path: string;
+  method: 'POST' | 'PUT';
+  body: Record<string, unknown>;
+  summary: string;
+}
+const terrains = ['arctic', 'coastal', 'desert', 'forest', 'grassland', 'hill', 'mountain', 'swamp', 'underdark', 'urban'];
+const field = 'block w-full min-h-11 rounded border border-pewter bg-midnight px-2';
+const button = 'min-h-11 rounded border border-gold px-3 text-gold disabled:opacity-50';
+
+export function OwnerRulings({ campaign, actor }: { campaign: CampaignResponse; actor: string }) {
+  const auth = useContext(AuthContext);
+  const [open, setOpen] = useState(false);
+  if (!auth?.user?.id || auth.user.id !== campaign.created_by || campaign.status !== 'active' || campaign.rules_version !== 'srd-5.2.1') return null;
+  return <section aria-label="GM rulings" className="my-3">
+    <button type="button" className={button} aria-expanded={open} onClick={() => setOpen(!open)}>GM rulings</button>
+    {open && <RulingForm campaign={campaign.id} actor={actor} />}
+  </section>;
+}
+
+function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
+  const client = useQueryClient();
+  const [kind, setKind] = useState('door');
+  const [draft, setDraft] = useState<Draft>();
+  const sending = useRef(false);
+  const path = (...segments: string[]) => buildCampaignPath(campaign, ...segments);
+  const scene = useQuery({
+    queryKey: ['campaign', campaign, 'gm-scene', actor],
+    queryFn: () => apiFetch<Scene>(path('rulings', 'scene') + '?actor_id=' + encodeURIComponent(actor)),
+    retry: false, gcTime: 0,
+  });
+  const save = useMutation({
+    mutationFn: (d: Draft) => apiFetch(d.path, { method: d.method, body: d.body }),
+    retry: false,
+    onSettled: () => {
+      sending.current = false;
+      setDraft(undefined);
+      void client.invalidateQueries({ queryKey: ['campaign', campaign] });
+    },
+  });
+  if (scene.isPending) return <p role="status">Loading the scene…</p>;
+  if (scene.isError || scene.data.actor_id !== actor) return <p role="alert">GM scene unavailable.</p>;
+  const { location_id, exits, name } = scene.data;
+  function review(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const values = new FormData(event.currentTarget);
+    const value = (key: string) => String(values.get(key) ?? '');
+    const feet = Number(value('feet'));
+    const state = value('state');
+    const door = value('door').trim();
+    const landing = value('landing');
+    const to = exits.find(exit => exit.id === value('exit'));
+    const terrain = value('terrain');
+    const road = value('road') === 'yes';
+    save.reset();
+    if (kind === 'door' && location_id && door) {
+      setDraft({ method: 'POST', path: path('rulings', 'doors'),
+        body: { actor_id: actor, location_id, name: door, state, locked: false, hidden: false, distance_feet: feet },
+        summary: `Declare ${door} for ${name}, ${state}, known and unlocked, ${feet} feet away.` });
+    } else if (kind === 'route' && to && location_id) {
+      setDraft({ method: 'PUT', path: path('locations', location_id, 'routes', to.id),
+        body: { profile: 'travel-route-v1', distance_feet: feet, terrain, good_road: road },
+        summary: `Set the route to ${to.name} to ${feet} feet of ${terrain}, ${road ? 'with' : 'without'} a good road.` });
+    } else if (kind === 'fall') {
+      setDraft({ method: 'POST', path: path('character', 'fall'),
+        body: { actor_id: actor, height_feet: feet, landing, flying: false, onto_creature: false, fall_prevention: false },
+        summary: `Declare a ${feet}-foot fall for ${name} onto ${landing === 'water' ? 'water' : 'solid ground'}. No flight, creature below or fall prevention. Damage is resolved separately.` });
+    }
+  }
+  return <div className="mt-3 space-y-3 text-sm">
+    {save.isSuccess && <p role="status">Ruling recorded.</p>}
+    {save.isError && <p role="alert">Ruling unconfirmed. Check history before trying again.</p>}
+    {draft ? <>
+      <p className="wrap-anywhere">{draft.summary}</p>
+      <p>This adds a history turn and closes any open Tactical Mind window.</p>
+      <button type="button" disabled={save.isPending} className={button} onClick={() => {
+        if (!sending.current) { sending.current = true; save.mutate(draft); }
+      }}>Confirm ruling</button>
+      <button type="button" disabled={save.isPending} className={button} onClick={() => setDraft(undefined)}>Cancel ruling</button>
+    </> : <form onSubmit={review} className="space-y-2">
+      <label className="block">Ruling for {name}
+        <select className={field} value={kind} onChange={e => { setKind(e.target.value); save.reset(); }}>
+          <option value="door">Ordinary door</option><option value="route">Travel route</option><option value="fall">Declared fall</option>
+        </select>
+      </label>
+      {kind !== 'fall' && !location_id ? <p>Current location required.</p> : kind === 'route' && !exits.length ? <p>No unambiguous known exits.</p> :
+        <div key={kind} className="space-y-2">
+          {kind === 'door' && <>
+            <p>Declare a known, unlocked door at this location.</p>
+            <label className="block">Door name<input className={field} required maxLength={80} pattern=".*\S.*" name="door" /></label>
+            <label className="block">Door state<select className={field} required name="state"><option value="">Choose state</option><option>closed</option><option>open</option></select></label>
+          </>}
+          {kind === 'route' && <>
+            <label className="block">Destination<select className={field} required name="exit"><option value="">Choose destination</option>{exits.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+            <label className="block">Terrain<select className={field} required name="terrain"><option value="">Choose terrain</option>{terrains.map(t => <option key={t}>{t}</option>)}</select></label>
+            <label className="block">Good road<select className={field} required name="road"><option value="">Choose road quality</option><option value="yes">Yes</option><option value="no">No</option></select></label>
+          </>}
+          {kind === 'fall' && <label className="block">Landing<select className={field} required name="landing"><option value="">Choose landing</option><option value="solid">Solid ground</option><option value="water">Water</option></select></label>}
+          <label className="block">{kind === 'fall' ? 'Height' : 'Distance'} in feet<input className={field} type="number" name="feet" required min={kind === 'route' ? 1 : 0} step={1} max={Number.MAX_SAFE_INTEGER} /></label>
+          <button className={button} type="submit">Review ruling</button>
+        </div>}
+    </form>}
+  </div>;
+}

@@ -652,6 +652,7 @@ func (l Launcher) loadingView(msg string) string {
 // transitionToApp creates the main App model and returns it as the new model.
 func (l Launcher) transitionToApp(c statedb.Campaign, scene *world.SceneResult) (tea.Model, tea.Cmd) {
 	app := NewAppWithEngine(l.cfg, c, l.ctx, l.engine, l.logBuf)
+	app.enableRulings(dbutil.FromPgtype(l.user.ID))
 	// Bubble Tea reports the terminal size only at startup and on resize, so
 	// the app has to take it from the launcher.
 	app.resize(l.width, l.height)
