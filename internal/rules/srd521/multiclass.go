@@ -451,7 +451,28 @@ func projectMulticlassFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP,
 	// and Unarmored Defense come once, however many classes give them.
 	sheet.Capabilities = []Capability{}
 	for _, l := range levels {
+		if l.Class == "monk" {
+			// Use the Monk row, independently of total-level proficiency. The
+			// isolated multiclass fixture lists features; it does not activate
+			// single-class Monk action paths.
+			sheet.MonkLevel = l.Level
+			if bonus := UnarmoredMovementFeet(l.Level); bonus > 0 {
+				speed := derived(term("Walking Speed (Human fixture)", humanSpeedFeet, "species/human"), Term{Label: "Unarmored Movement", Value: bonus, SourceID: unarmoredMovementSource})
+				if hp == 0 {
+					speed = derived(append(speed.Derivation, term("Unconscious: Speed is 0", -speed.Value, "rules-glossary/unconscious"))...)
+				}
+				sheet.Speed = &speed
+			}
+			if points := FocusPoints(l.Level); points > 0 {
+				sheet.Resources = append(sheet.Resources, Resource{FeatureMonksFocus, "Focus Points", points, points, monksFocusSource})
+				dc := derived(Term{Label: "Monk's Focus base", Value: 8, SourceID: monksFocusSource}, term("wisdom", sheet.Abilities["wisdom"].Modifier.Value, "character/ability-modifiers"), term("Proficiency Bonus", sheet.Proficiency.Value, "character/proficiency"))
+				sheet.FocusSaveDC = &dc
+			}
+		}
 		for _, f := range multiclassFeatures(l.Class, l.Level) {
+			if l.Class == "monk" && f.id == FeatureMartialArts {
+				f.label += fmt.Sprintf(" (d%d)", MartialArtsDie(l.Level))
+			}
 			if i := slices.IndexFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == f.id }); i >= 0 {
 				sheet.Capabilities[i].Label += fmt.Sprintf("; %s's does not stack", multiclassLabel(l.Class))
 				continue
