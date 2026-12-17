@@ -19,6 +19,25 @@ wear does not project. `background` is one of
 `acolyte`, `criminal`, `sage` or `soldier`; `species` may be `human`.
 `testdata/feat_selection.json` is a level 4 Soldier Human Fighter.
 
+## Choosing a background on an isolated first-level sheet
+
+An entitled fixture without a background or prior feats can opt into the SRD
+5.2.1 background choice (PDF pp. 19–20, 83 and 94) by including
+`"background_choice": {"version":"5.2.1"}` in `feat_selection`. This is a
+server-owned fixture setting. Existing characters do not receive a package.
+
+Use the character action menu or `/choices` and preview one entry, for
+example `/choose background/soldier/a/dragonchess`. Either package requires
+one Gaming Set for a Soldier. Package A supplies the same set. Package B
+supplies 50 GP alone. Confirming writes the inventory, coins, source-linked
+proficiencies and background in the same transaction. No item is equipped.
+The owner can reload the saved choice without granting it again.
+
+Alert and Savage Attacker are recorded immediately. Acolyte fixes Magic
+Initiate to Cleric and Sage fixes it to Wizard. The existing linked choice
+below still collects the ability and spells in the terminal. Other grants
+keep their own list choices. Previously recorded lists remain readable.
+
 ## Grants
 
 Each grant is derived from the fixture, never from the client, and takes one

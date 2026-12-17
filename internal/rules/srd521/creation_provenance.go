@@ -60,13 +60,20 @@ func (f *CreationChoiceFixture) projectGrants(b *Build, level int) bool {
 		}
 		seen[g] = true
 	}
-	b.Skills = slices.Clone(b.Skills)
-	for _, g := range f.Grants {
-		if g.Kind == "skill" && !slices.Contains(b.Skills, g.ID) {
-			b.Skills = append(b.Skills, g.ID)
+	b.Skills = trainedCreationSkills(b.Skills, f.Grants)
+	return true
+}
+
+// Fixed grants share the same effective skill set regardless of source.
+// Repeated selections within the original class list remain invalid.
+func trainedCreationSkills(base []string, grants []CreationGrant) []string {
+	skills := slices.Clone(base)
+	for _, g := range grants {
+		if g.Kind == "skill" && !slices.Contains(skills, g.ID) {
+			skills = append(skills, g.ID)
 		}
 	}
-	return true
+	return skills
 }
 
 // WithoutSource returns the surviving facts without mutating saved state.

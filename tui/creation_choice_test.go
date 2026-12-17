@@ -148,6 +148,7 @@ func TestTUIOriginPreviewConfirmRetryAndCancel(t *testing.T) {
 	m := &creationChoiceMock{choices: []srd521.CreationChoice{
 		{Kind: srd521.ChooseOrigin, EntryID: "roll-language", Label: "Roll a language"},
 		{Kind: srd521.ChooseOrigin, EntryID: "language-orc", Label: "Choose Orc"},
+		{Kind: srd521.ChooseOrigin, EntryID: "background/soldier/a/dragonchess", Label: "Soldier A: Gaming Set (Dragonchess), 14 GP"},
 	}}
 	m.fail = true
 	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
@@ -194,8 +195,9 @@ func TestTUIOriginPreviewConfirmRetryAndCancel(t *testing.T) {
 	if a.creationChoiceRequest != nil {
 		t.Fatal("cancel kept the request")
 	}
-	send("/choose language-orc")
-	if a.creationChoiceRequest == nil || a.creationChoiceRequest.Intent.EntryID != "language-orc" {
+	send("/choose background/soldier/a/dragonchess")
+	shows("Gaming Set (Dragonchess)")
+	if a.creationChoiceRequest == nil || a.creationChoiceRequest.Intent.EntryID != "background/soldier/a/dragonchess" {
 		t.Fatalf("request: %+v", a.creationChoiceRequest)
 	}
 	send("/choose roll-language")
@@ -215,7 +217,7 @@ func TestTUIOriginPreviewConfirmRetryAndCancel(t *testing.T) {
 	m.choices = nil
 	send("/choices")
 	shows("No starting equipment, subclass or feat choice is open")
-	m.results = []string{"d12: 11 — Halfling (repeat, no new language)", "Languages (communicate, read and write): Common, Halfling", "Alignment: Neutral Good"}
+	m.results = []string{"d12: 11 — Halfling (repeat, no new language)", "Languages (communicate, read and write): Common, Halfling", "Alignment: Neutral Good", "Soldier A: Gaming Set (Dragonchess), 14 GP"}
 	a = NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
 	model, _ = a.Update(tea.WindowSizeMsg{Width: 400, Height: 80})
 	a = model.(App)
@@ -223,6 +225,7 @@ func TestTUIOriginPreviewConfirmRetryAndCancel(t *testing.T) {
 	shows(m.results[0])
 	shows("Common, Halfling")
 	shows("Alignment: Neutral Good")
+	shows("Soldier A: Gaming Set (Dragonchess), 14 GP")
 }
 
 func TestTUIStartingScores(t *testing.T) {

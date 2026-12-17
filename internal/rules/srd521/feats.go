@@ -41,10 +41,11 @@ const (
 // Background is one of the four SRD backgrounds, whose origin feat is fixed;
 // a Human Species adds Versatile's origin feat of choice (PDF pp. 83 and 86).
 type FeatSelectionFixture struct {
-	Profile    string `json:"profile"`
-	Entitled   bool   `json:"isolated_entitlement"`
-	Background string `json:"background,omitempty"`
-	Species    string `json:"species,omitempty"`
+	BackgroundChoice *BackgroundChoice `json:"background_choice,omitempty"`
+	Profile          string            `json:"profile"`
+	Entitled         bool              `json:"isolated_entitlement"`
+	Background       string            `json:"background,omitempty"`
+	Species          string            `json:"species,omitempty"`
 	// Armor is the worn armor's srd521_id and Shield says a Shield is carried;
 	// both are the fixture's own, saved with the entitlement.
 	Armor  string         `json:"armor,omitempty"`
@@ -338,6 +339,11 @@ func replayFeats(b *Build, level int) (featState, error) {
 	for _, tool := range classTraitTable[b.Class].tools {
 		s.proficient[tool] = true
 	}
+	if c := b.FeatSelection.BackgroundChoice; c != nil {
+		for _, g := range c.Grants {
+			s.proficient[g.ID] = true
+		}
+	}
 	if bg, ok := originBackgrounds[b.FeatSelection.Background]; ok {
 		s.proficient[bg.tool] = bg.tool != ""
 		// The Soldier's tool is a Gaming Set.
@@ -385,7 +391,7 @@ func projectFeatSelectionFixture(sheet *CharacterSheet, b *Build, level, hp, max
 	f := b.FeatSelection
 	class, known := featClass(b.Class)
 	_, background := originBackgrounds[f.Background]
-	if !known || level < 1 || level > 20 || f.Profile != FeatSelectionFixtureProfile || !f.Entitled || (f.Background != "" && !background) || (f.Species != "" && f.Species != "human") || b.CreationChoices != nil || b.Bard != nil || b.Barbarian != nil || featFixtureConflicts(b) || b.Armor != "none" || len(b.Expertise) > 0 {
+	if !f.backgroundValid(level) || !known || level < 1 || level > 20 || f.Profile != FeatSelectionFixtureProfile || !f.Entitled || (f.Background != "" && !background) || (f.Species != "" && f.Species != "human") || b.CreationChoices != nil || b.Bard != nil || b.Barbarian != nil || featFixtureConflicts(b) || b.Armor != "none" || len(b.Expertise) > 0 {
 		return nil, fmt.Errorf("supported feat selection projection: the entitled isolated feat selection fixture only")
 	}
 	state, err := replayFeats(b, level)
@@ -395,11 +401,19 @@ func projectFeatSelectionFixture(sheet *CharacterSheet, b *Build, level, hp, max
 	raised := func(name string, _ int) int { return state.scores[name] }
 	table := classFixtureLevel{ProficiencyBonus(level), experienceByLevel[level-1], experienceByLevel[min(level, 19)]}
 	shared := classFixture{class: b.Class, label: class.label, hitDie: class.hitDie, perLevel: class.perLevel, saves: class.saves, levels: map[int]classFixtureLevel{level: table}, raise: raised}
-	if err := shared.project(sheet, b, level, hp, maxHP, xp); err != nil {
+	projected := *b
+	if c := f.BackgroundChoice; c != nil {
+		projected.Skills = trainedCreationSkills(b.Skills, c.Grants)
+	}
+	if err := shared.project(sheet, &projected, level, hp, maxHP, xp); err != nil {
 		return nil, err
 	}
 	sheet.Scope = fmt.Sprintf("%s-%d%s", b.Class, level, featSelectionScopeSuffix)
 	grants := featGrants(b.Class, level, f)
+	if c := f.BackgroundChoice; c != nil && c.Entry == "" {
+		sheet.CreationChoices = backgroundChoices()
+		grants = nil
+	}
 	offered := false
 	for _, grant := range grants {
 		status := FeatGrantStatus{Grant: grant.ID, Label: grant.Label, SourceID: grant.SourceID}
@@ -553,6 +567,9 @@ type FeatSelection struct {
 func ResolveFeatSelection(b *Build, sheet *CharacterSheet, level int, entry string) (*CreationChoiceReceipt, *SelectedFeat, error) {
 	if !IsFeatSelectionFixture(sheet) || b == nil || b.FeatSelection == nil {
 		return nil, nil, fmt.Errorf("unavailable feat selection")
+	}
+	if c := b.FeatSelection.BackgroundChoice; c != nil && c.Entry == "" {
+		return nil, nil, fmt.Errorf("choose a background first")
 	}
 	parts := strings.Split(entry, "/")
 	if len(parts) < 2 || len(parts) > 3 {

@@ -103,21 +103,22 @@ for (const width of [1440, 390]) {
 }
 
 for (const width of [1440, 390]) {
-  for (const scenario of ['score assignment', 'origin roll', 'ability roll']) {
+  for (const scenario of ['score assignment', 'origin roll', 'ability roll', 'background']) {
+    const background = scenario === 'background';
     const scores = scenario === 'score assignment';
     const roll = scenario === 'ability roll';
     test(`${scenario} survives lost delivery without a second confirmation at ${width}px`, async ({ page, game }) => {
       await page.setViewportSize({ width, height: 844 });
-      const intent = { actor_id: 'hero', kind: 'choose-origin', entry_id: roll ? 'roll-abilities' : scores ? 'increase-strength-2-constitution-1' : 'roll-language' };
-      const choice = { ...intent, label: roll ? 'Roll six sets of 4d6' : scores ? 'Soldier adjustment: strength +2, constitution +1' : 'Roll a standard language' };
+      const intent = { actor_id: 'hero', kind: 'choose-origin', entry_id: background ? 'background/soldier/a/dragonchess' : roll ? 'roll-abilities' : scores ? 'increase-strength-2-constitution-1' : 'roll-language' };
+      const choice = { ...intent, label: background ? 'Soldier A: Spear, Shortbow, Arrows (20), Gaming Set (Dragonchess), Healer\'s Kit, Quiver, Traveler\'s Clothes, 14 GP. Proficiencies: Athletics, Intimidation, Gaming Set (Dragonchess). Feat: Savage Attacker.' : roll ? 'Roll six sets of 4d6' : scores ? 'Soldier adjustment: strength +2, constitution +1' : 'Roll a standard language' };
       let confirmations = 0;
       let saved: unknown = null;
       await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: {
         ...character(), rules_version: 'srd-5.2.1', sheet: { ...fixture.sheet,
-          scope: scores || roll ? 'fighter-1-chain-mail-defense-read-only' : 'barbarian-1-creation-choices-isolated-fixture',
-          capabilities: [], creation_choices: (scores || roll) && saved ? [] : [choice],
+          scope: background ? 'fighter-1-feat-selection-isolated-fixture' : scores || roll ? 'fighter-1-chain-mail-defense-read-only' : 'barbarian-1-creation-choices-isolated-fixture',
+          capabilities: [], creation_choices: (background || scores || roll) && saved ? [] : [choice],
           starting_scores: scores && saved ? 'Starting scores (Standard Array, Soldier): STR 15 + 2' : undefined,
-          origin_results: roll && saved ? ['4d6: [6 5 4 1] → 15'] : !scores && saved ? ['d12: 10 — Halfling', 'd12: 11 — Halfling (repeat, no new language)', 'Languages (communicate, read and write): Common, Halfling', 'Alignment: Neutral Good'] : [],
+          origin_results: background ? [saved ? choice.label : 'Choose one background and its starting equipment.'] : roll && saved ? ['4d6: [6 5 4 1] → 15'] : !scores && saved ? ['d12: 10 — Halfling', 'd12: 11 — Halfling (repeat, no new language)', 'Languages (communicate, read and write): Common, Halfling', 'Alignment: Neutral Good'] : [],
         },
       } }));
       await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route =>
@@ -142,7 +143,10 @@ for (const width of [1440, 390]) {
       await expect(page.getByRole('alert').filter({ hasText: 'Could not confirm delivery' })).toBeVisible();
       await page.reload();
       await tab.click();
-      if (roll) {
+      if (background) {
+        await expect(page.getByRole('region', { name: 'Your origin records' })).toContainText(choice.label);
+        await expect(menu.locator('option[value^="choose-origin:background/"]')).toHaveCount(0);
+      } else if (roll) {
         await expect(page.getByRole('region', { name: 'Your origin records' })).toContainText('[6 5 4 1] → 15');
         await expect(menu.locator('option[value="choose-origin:roll-abilities"]')).toHaveCount(0);
       } else if (scores) {

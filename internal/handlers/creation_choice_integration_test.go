@@ -647,3 +647,114 @@ func TestIntegrationOriginDescriptiveRecords(t *testing.T) {
 		}
 	}
 }
+
+func backgroundTable(t *testing.T) *classTable {
+	return newClassTable(t, "feat_selection.json", 1, 12, 0, func(b map[string]any) {
+		f := b["feat_selection"].(map[string]any)
+		delete(f, "background")
+		f["background_choice"] = map[string]string{"version": "5.2.1"}
+	})
+}
+
+func TestIntegrationBackgroundPackages(t *testing.T) {
+	for _, name := range []string{"acolyte", "criminal", "sage", "soldier"} {
+		for _, id := range []string{"a", "b"} {
+			t.Run(name+"/"+id, func(t *testing.T) {
+				c := backgroundTable(t)
+				before := c.sheet()
+				if len(before.CreationChoices) != 14 {
+					t.Fatalf("menu: %d", len(before.CreationChoices))
+				}
+				entry := "background/" + name + "/" + id
+				set := ""
+				if name == "soldier" {
+					set = "dragonchess"
+					entry += "/" + set
+				}
+				pack, ok := srd521.ResolveBackgroundPackage(name, id, set)
+				if !ok {
+					t.Fatal(entry)
+				}
+				ctx := engine.WithActor(context.Background(), c.actor)
+				preview, err := c.engine().PreviewCreationChoice(ctx, c.campaign, entry)
+				c.must(err)
+				if preview == nil || !preview.Available || !strings.Contains(preview.Options[0], pack.Equipment.Summary()) || len(characterItems(t, c.campaign)) != 0 {
+					t.Fatalf("preview %+v", preview)
+				}
+				req := c.request(preview.Intent, uuid.Nil)
+				if entry == "background/soldier/a/dragonchess" {
+					c.rollsBack(req, nil, [2]string{"player_characters", "UPDATE"}, [2]string{"items", "INSERT"}, [2]string{"turn_attempts", "INSERT"}, [2]string{"session_logs", "INSERT"})
+				}
+				turn := c.confirm(req)
+				if c.confirm(req).TurnNumber != turn.TurnNumber {
+					t.Fatal("retry")
+				}
+				conflict := req
+				conflict.Intent.EntryID = "background/invalid"
+				c.refused(conflict, engine.ErrActionIDConflict)
+				got := characterItems(t, c.campaign)
+				want := []string{fmt.Sprintf("Coin Pouch (%d GP) x1 misc {\"srd521_gold\": %d}", pack.Equipment.Gold, pack.Equipment.Gold)}
+				for _, item := range pack.Equipment.Items {
+					want = append(want, fmt.Sprintf("%s x%d %s {\"srd521_id\": %q}", item.Name, item.Quantity, item.ItemType, item.ID))
+				}
+				slices.Sort(want)
+				slices.Sort(got)
+				if !slices.Equal(got, want) {
+					t.Fatalf("items %v want %v", got, want)
+				}
+				after := c.sheet()
+				if len(after.OriginResults) != 1 || after.OriginResults[0] != preview.Options[0] || c.prepare(preview.Intent).Available {
+					t.Fatal("reload", after.OriginResults)
+				}
+				if len(after.FeatGrants) == 0 || after.FeatGrants[0].Grant != "background" {
+					t.Fatal("missing feat")
+				}
+				if _, list, nested := strings.Cut(pack.Feat, "/"); nested {
+					if len(after.FeatGrants[0].Compose) != 1 || !strings.Contains(after.FeatGrants[0].Compose[0], "list="+list+"+") {
+						t.Fatal("wrong list")
+					}
+				} else if after.FeatGrants[0].Feat != pack.Feat {
+					t.Fatal("wrong feat")
+				}
+				for _, g := range pack.Proficiencies[:2] {
+					delta := after.Proficiency.Value
+					if name == "soldier" {
+						delta = 0
+					}
+					if after.Skills[g.ID].Value != before.Skills[g.ID].Value+delta {
+						t.Fatal("skill", g.ID)
+					}
+				}
+				var leaked bool
+				c.must(testPool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM session_logs WHERE campaign_id=$1 AND concat(player_input,llm_response,tool_calls::text) ~* 'soldier|sage|acolyte|criminal|dragonchess')`, c.campaign).Scan(&leaked))
+				if leaked {
+					t.Fatal("private background disclosed")
+				}
+			})
+		}
+	}
+}
+
+func TestIntegrationBackgroundCompeting(t *testing.T) {
+	c := backgroundTable(t)
+	intent := func(entry string) game.ActionIntent {
+		return game.ActionIntent{Kind: srd521.ChooseOrigin, EntryID: "background/" + entry}
+	}
+	for _, bad := range []string{"soldier/a", "soldier/b/other", "sage/a/b", "unknown/b", "acolyte/a/", "criminal/a+b"} {
+		if c.prepare(intent(bad)).Available {
+			t.Fatal(bad)
+		}
+	}
+	if c.prepare(featIntent("versatile/alert")).Available {
+		t.Fatal("bypassed choice")
+	}
+	requests := []engine.PreparedAction{c.request(intent("criminal/b"), uuid.Nil), c.request(intent("sage/b"), uuid.Nil)}
+	errs := make(chan error, 2)
+	for _, req := range requests {
+		e := c.engine()
+		go func() { _, err := e.ConfirmAction(context.Background(), c.campaign, req); errs <- err }()
+	}
+	if (<-errs == nil) == (<-errs == nil) || len(characterItems(t, c.campaign)) != 1 {
+		t.Fatal("expected one commit")
+	}
+}

@@ -351,7 +351,12 @@ func ResolveCreationChoice(sheet *CharacterSheet, class string, level int, kind,
 		receipt.Name = "Origin choice"
 		receipt.Reason = sheet.CreationChoices[i].Label
 		receipt.SourceIDs = []string{languageTableSource}
-		if AlignmentChoice(entry) != "" {
+		if strings.HasPrefix(entry, "background/") {
+			if !IsFeatSelectionFixture(sheet) {
+				return nil, fmt.Errorf("unavailable background")
+			}
+			receipt.SourceIDs = nil
+		} else if AlignmentChoice(entry) != "" {
 			receipt.SourceIDs = nil
 		} else if entry != "roll-language" && !strings.HasPrefix(entry, "language-") {
 			receipt.SourceIDs = []string{prefix + "character/ability-modifiers"}

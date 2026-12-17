@@ -571,3 +571,52 @@ func TestClassFeatGrantsAndEpicBoons(t *testing.T) {
 		})
 	}
 }
+
+func TestBackgroundChoiceReplayBoundaries(t *testing.T) {
+	newBuild := func() *Build {
+		return featBuild(t, "fighter", func(b *Build) {
+			f := b.FeatSelection
+			f.Background = ""
+			f.BackgroundChoice = &BackgroundChoice{Version: "5.2.1"}
+		})
+	}
+	b := newBuild()
+	b.FeatSelection.Armor = "invalid"
+	if _, err := featSheet(t, b, 1); err == nil {
+		t.Fatal("pending background bypassed armor checks")
+	}
+	b = newBuild()
+	if _, err := featSheet(t, b, 2); err == nil {
+		t.Fatal("new choice after first level")
+	}
+	b = newBuild()
+	if _, err := b.FeatSelection.SelectBackground("background/soldier/a/dice"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.FeatSelection.SelectBackground("background/sage/b"); err == nil {
+		t.Fatal("second choice")
+	}
+	for _, choice := range mustFeatSheet(t, b, 2).CreationChoices {
+		if choice.Kind == ChooseOrigin {
+			t.Fatal("reopened")
+		}
+	}
+	for _, edit := range []func(*FeatSelectionFixture){
+		func(f *FeatSelectionFixture) { f.BackgroundChoice.Grants[0].ID = "stealth" },
+		func(f *FeatSelectionFixture) { f.BackgroundChoice.Grants[2].ID = "gaming-set/variant/dice" },
+		func(f *FeatSelectionFixture) { f.BackgroundChoice.Grants[1].SourceID = "other" },
+		func(f *FeatSelectionFixture) { f.BackgroundChoice.Version = "legacy" },
+		func(f *FeatSelectionFixture) { f.Feats[0].Feat = "alert" },
+		func(f *FeatSelectionFixture) { f.Background = "sage" },
+		func(f *FeatSelectionFixture) { f.Entitled = false },
+	} {
+		b := newBuild()
+		if _, err := b.FeatSelection.SelectBackground("background/soldier/a/dragonchess"); err != nil {
+			t.Fatal(err)
+		}
+		edit(b.FeatSelection)
+		if _, err := featSheet(t, b, 1); err == nil {
+			t.Fatal("forged choice")
+		}
+	}
+}
