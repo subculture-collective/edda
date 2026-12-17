@@ -30,9 +30,15 @@ func scoreOptions(raw json.RawMessage, b *Build) (*scoreSelection, []CreationCho
 		Origin     string          `json:"origin"`
 		Background string          `json:"background"`
 		Pending    *scoreSelection `json:"pending_scores"`
+		Final      json.RawMessage `json:"ability_scores"`
 	}
 	if len(raw) == 0 || json.Unmarshal(raw, &c) != nil || c.Pending == nil {
 		return nil, nil, nil
+	}
+	// The provisional abilities can also be a legal final assignment.
+	// Never use matching numeric values as permission to reopen a saved method.
+	if len(c.Final) != 0 {
+		return nil, nil, errors.New("conflicting starting score records")
 	}
 	s := c.Pending
 	o := s.Record
