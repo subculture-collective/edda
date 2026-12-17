@@ -369,7 +369,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 					posture = true
 				}
 			}
-			if posture {
+			// Lance grip needs the private mount relation only on the server.
+			// Its player-facing preview already lists legal targets and reach.
+			if posture || (result.lance != nil && p.Encounter.Mount != nil) {
 				p.Encounter = nil
 				return
 			}
@@ -508,6 +510,14 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return nil, err
 		}
 		p.ExpectedRevision = fmt.Sprintf("space-v1:%x", sha256.Sum256(encoded))
+	}
+	if grip := result.lance; grip != nil && p.Available {
+		result.MountedLance = encounter.RidingHorse(pc.ID)
+		weapon := grip.weapon.ForRider(result.MountedLance)
+		if reason := srd521.WeaponHandsReason(weapon, grip.others, grip.shield); reason != "" {
+			return unavailable(reason)
+		}
+		p.Options[0] = weaponOption(grip.sheet, weapon)
 	}
 	if intent.Kind == srd521.ActionSurge {
 		// These ownership inputs are read again under the confirmation's actor

@@ -16,10 +16,15 @@ import (
 
 func horseTable(t *testing.T) (*classTable, uuid.UUID) {
 	t.Helper()
+	return horseTableAt(t, 60)
+}
+
+func horseTableAt(t *testing.T, distance int) (*classTable, uuid.UUID) {
+	t.Helper()
 	c := newClassTable(t, "fighter1.json", 1, 12, 0, nil)
 	c.exec(`UPDATE player_characters SET stats=stats||'{"srd521_size":"medium"}' WHERE id=$1`, c.actor)
 	weapon := c.item("Longsword", "weapon", `{"srd521_id":"longsword"}`, true)
-	foe := c.foe(60, "none")
+	foe := c.foe(distance, "none")
 	horse := c.foe(5, "none")
 	_, revision, err := srd521.FormRecord(srd521.RidingHorseForm)
 	c.must(err)
@@ -210,5 +215,107 @@ func TestIntegrationRidingHorseHTTP(t *testing.T) {
 	c.must(err)
 	if p.Available || tui.Available || p.Reason == "" || p.Reason != tui.Reason {
 		t.Fatal("different disabled reasons")
+	}
+}
+
+func TestIntegrationMountedLance(t *testing.T) {
+	for _, mode := range []string{"ride", "independent"} {
+		t.Run(mode, func(t *testing.T) {
+			c, horse := horseTableAt(t, 10)
+			c.exec(`UPDATE items SET equipped=false WHERE player_character_id=$1`, c.actor)
+			lance := c.item("Lance", "weapon", `{"srd521_id":"lance","mounted":true}`, true)
+			attack := attackIntent(lance)
+			if p := c.prepare(attack); p.Available || !strings.Contains(p.Reason, "Two-Handed") {
+				t.Fatal(p.Reason)
+			}
+			c.confirm(c.request(mountIntent(mode), uuid.Nil))
+			before := campaignSnapshot(t, c.campaign)
+			p := c.prepare(attack)
+			if !p.Available || !strings.Contains(strings.Join(p.Options, " "), "Lance, one hand, melee, reach 10 feet") || campaignSnapshot(t, c.campaign) != before {
+				t.Fatal(p.Reason, p.Options)
+			}
+			e, err := game.ReadEncounter(context.Background(), testPool, c.campaign)
+			c.must(err)
+			if !e.RidingHorse(c.actor) || e.RidingHorse(uuid.New()) {
+				t.Fatal("wrong rider")
+			}
+			target := e.FocusFoe().ID
+			req := c.request(attack, target)
+			c.confirm(c.request(mountIntent("dismount"), uuid.Nil))
+			c.refused(req, engine.ErrActionRefresh)
+			if c.prepare(attack).Available {
+				t.Fatal("dismounted lance with shield")
+			}
+			c.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,shield}','false') WHERE id=$1`, c.actor)
+			if foot := c.prepare(attack); !foot.Available || !strings.Contains(strings.Join(foot.Options, " "), "Lance, two hands") {
+				t.Fatal(foot.Reason, foot.Options)
+			}
+			if e.RidingHorse(horse) {
+				t.Fatal("horse is not its own rider")
+			}
+		})
+	}
+}
+
+func TestIntegrationMountedLanceAttack(t *testing.T) {
+	c, horse := horseTableAt(t, 10)
+	c.exec(`UPDATE items SET equipped=false WHERE player_character_id=$1`, c.actor)
+	lance := c.item("Lance", "weapon", `{"srd521_id":"lance"}`, true)
+	attack := attackIntent(lance)
+	c.confirm(c.request(mountIntent("ride"), uuid.Nil))
+	e, err := game.ReadEncounter(context.Background(), testPool, c.campaign)
+	c.must(err)
+	req := c.request(attack, e.FocusFoe().ID)
+	call := campaignActionHTTP(t, c)
+	path := "/character/action-preview?actor_id=" + c.actor.String() + "&kind=martial-attack&entry_id=" + lance.String()
+	call("GET", path+"&mounted=true", "", 400)
+	var p game.ActionPreview
+	raw := call("GET", path, "", 200)
+	for _, field := range []string{horse.String(), "Chestnut", `"encounter":{`, `"riding_horse"`, `"mounted_turn"`, `"appropriate_anatomy"`, `"willing"`} {
+		if strings.Contains(raw, field) {
+			t.Fatalf("disclosed %s", field)
+		}
+	}
+	c.must(json.Unmarshal([]byte(raw), &p))
+	// A weapon preview, unlike a movement choice, shows the legal target's distance.
+	if len(p.Targets) != 1 || p.Targets[0].ID != e.FocusFoe().ID || p.Targets[0].DistanceFeet == nil || *p.Targets[0].DistanceFeet != 10 {
+		t.Fatal(p.Targets)
+	}
+	if !p.Available || p.ExpectedRevision != req.ExpectedRevision || !strings.Contains(strings.Join(p.Options, " "), "Lance, one hand") {
+		t.Fatal(p.Reason, p.Options)
+	}
+	foreign, _ := horseTableAt(t, 10)
+	if foreign.prepare(attack).Available {
+		t.Fatal("foreign lance admitted")
+	}
+	c.rollsBack(req, []int{15, 7}, [2]string{"session_logs", "INSERT"})
+	result := c.confirm(req, 15, 7)
+	hit := receiptAs[srd521.AttackReceipt](t, result)
+	if hit.Weapon != "Lance" || hit.DamageType != "piercing" || hit.Damage != 11 || len(hit.DamageDice) != 1 || hit.DamageDice[0] != 8 || !sameTurnResult(result, c.confirm(req)) {
+		t.Fatal(hit)
+	}
+	saved, err := game.ReadEncounter(context.Background(), testPool, c.campaign)
+	c.must(err)
+	if !saved.RidingHorse(c.actor) || saved.Budget.Action || saved.Mount.Horse != horse {
+		t.Fatal("lost rider or failed to spend action")
+	}
+}
+
+func TestIntegrationMountedLanceRevoked(t *testing.T) {
+	c, horse := horseTableAt(t, 10)
+	c.exec(`UPDATE items SET equipped=false WHERE player_character_id=$1`, c.actor)
+	lance := c.item("Lance", "weapon", `{"srd521_id":"lance"}`, true)
+	c.confirm(c.request(mountIntent("independent"), uuid.Nil))
+	attack := attackIntent(lance)
+	e, err := game.ReadEncounter(context.Background(), testPool, c.campaign)
+	c.must(err)
+	req := c.request(attack, e.FocusFoe().ID)
+	c.exec(`UPDATE npcs SET properties=jsonb_set(properties,'{srd521_target,hidden}','true') WHERE id=$1`, horse)
+	c.refused(req, engine.ErrActionRefresh)
+	p := c.prepare(attack)
+	raw, err := json.Marshal(p)
+	c.must(err)
+	if p.Available || strings.Contains(string(raw), horse.String()) || strings.Contains(string(raw), "Chestnut") || strings.Contains(string(raw), "riding_horse") {
+		t.Fatal("hidden mount disclosed")
 	}
 }

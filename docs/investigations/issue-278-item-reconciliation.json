@@ -14,13 +14,13 @@
  "counts": {
   "records": {
    "unavailable": 450,
-   "supported": 40,
-   "partial": 23
+   "supported": 41,
+   "partial": 22
   },
   "mechanic_keys": {
    "unavailable": 1181,
-   "partial": 114,
-   "supported": 40
+   "partial": 107,
+   "supported": 47
   }
  },
  "deduplication": {
@@ -51,7 +51,6 @@
   ],
   "blocked_by_items": [
    "I03",
-   "I05",
    "I06",
    "I07",
    "I08",
@@ -222,17 +221,6 @@
     94,
     96,
     99
-   ]
-  },
-  {
-   "item": "I05",
-   "title": "Add the Whip and the mounted Lance",
-   "scope": "Read batch #250 (Whip, Heavy Crossbow) into the weapons table and play the Lance as one-handed only while mounted, using the mount facts of #274.",
-   "records": [
-    "srd-5.2.1:content/items/lance/variant/standard"
-   ],
-   "pages": [
-    91
    ]
   },
   {
@@ -9711,31 +9699,31 @@
      "internal/rules/srd521/weapon_attack.go:ResolveWeaponAttack",
      "internal/rules/srd521/weapon_attack.go:WeaponHandsReason",
      "internal/rules/srd521/weapon_attack.go:HeavyDisadvantage",
-     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt"
+     "internal/rules/srd521/weapon_attack.go:WeaponRangeAt",
+     "internal/combat/mounted.go:Encounter.RidingHorse",
+     "internal/rules/srd521/weapon_attack.go:Weapon.ForRider",
+     "internal/game/encounter_action.go:prepareStoredAction",
+     "internal/engine/weapon_attack.go:confirmWeaponAttack"
     ],
     "tests": [
      "internal/rules/srd521/weapon_attack_test.go:TestLookupWeaponReadsThePinnedTable",
      "internal/rules/srd521/weapon_attack_test.go:TestWeaponAbilityRangeAndProperties",
      "internal/rules/srd521/weapon_attack_test.go:TestResolveWeaponAttackRollsTheWeaponsDice",
      "internal/rules/srd521/weapon_mastery_test.go:TestWeaponMasteryRequiresWeaponFeatureAndChoice",
-     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack"
+     "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack",
+     "internal/rules/srd521/weapon_attack_test.go:TestLanceGrip"
     ],
     "integration": [
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponRangeAndTraining",
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasteryGraze",
-     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex"
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex",
+     "internal/handlers/mounted_integration_test.go:TestIntegrationMountedLance",
+     "internal/handlers/mounted_integration_test.go:TestIntegrationMountedLanceAttack",
+     "internal/handlers/mounted_integration_test.go:TestIntegrationMountedLanceRevoked"
     ]
    },
-   "gaps": [
-    "Two-Handed unless mounted is played as always Two-Handed; mounted combat is not modelled."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I05",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/light-crossbow/variant/standard",
@@ -18572,16 +18560,14 @@
    "owners": []
   },
   "damage.1d10-piercing": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "lance/variant/standard",
     "pike/variant/standard",
     "pistol/variant/standard",
     "heavy-crossbow/variant/standard"
    ],
-   "owners": [
-    "I05"
-   ]
+   "owners": []
   },
   "damage.1d10-slashing": {
    "status": "supported",
@@ -23336,7 +23322,6 @@
    ],
    "owners": [
     1719,
-    "I05",
     "I06"
    ]
   },
@@ -23545,7 +23530,7 @@
    "owners": []
   },
   "mastery.topple": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "battleaxe/variant/standard",
     "lance/variant/standard",
@@ -23553,9 +23538,7 @@
     "quarterstaff/variant/standard",
     "trident/variant/standard"
    ],
-   "owners": [
-    "I05"
-   ]
+   "owners": []
   },
   "mastery.vex": {
    "status": "supported",
@@ -24791,7 +24774,7 @@
    ]
   },
   "property.heavy": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "glaive/variant/standard",
     "greataxe/variant/standard",
@@ -24803,9 +24786,7 @@
     "pike/variant/standard",
     "heavy-crossbow/variant/standard"
    ],
-   "owners": [
-    "I05"
-   ]
+   "owners": []
   },
   "property.light": {
    "status": "partial",
@@ -24854,7 +24835,7 @@
    ]
   },
   "property.reach": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "glaive/variant/standard",
     "halberd/variant/standard",
@@ -24862,9 +24843,7 @@
     "pike/variant/standard",
     "whip/variant/standard"
    ],
-   "owners": [
-    "I05"
-   ]
+   "owners": []
   },
   "property.thrown": {
    "status": "partial",
@@ -24901,7 +24880,7 @@
    ]
   },
   "property.two-handed": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "glaive/variant/standard",
     "greataxe/variant/standard",
@@ -24917,18 +24896,14 @@
     "shortbow/variant/standard",
     "heavy-crossbow/variant/standard"
    ],
-   "owners": [
-    "I05"
-   ]
+   "owners": []
   },
   "property.two-handed-unless-mounted": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "lance/variant/standard"
    ],
-   "owners": [
-    "I05"
-   ]
+   "owners": []
   },
   "property.versatile": {
    "status": "supported",
@@ -28902,8 +28877,7 @@
     "heavy-crossbow/variant/standard"
    ],
    "owners": [
-    1719,
-    "I05"
+    1719
    ]
   },
   "weapon.energy-arrow-force-damage": {
@@ -28916,7 +28890,7 @@
    ]
   },
   "weapon.martial": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "battleaxe/variant/standard",
     "blowgun/variant/standard",
@@ -28943,9 +28917,7 @@
     "whip/variant/standard",
     "heavy-crossbow/variant/standard"
    ],
-   "owners": [
-    "I05"
-   ]
+   "owners": []
   },
   "weapon.melee": {
    "status": "partial",
@@ -28980,8 +28952,7 @@
     "whip/variant/standard"
    ],
    "owners": [
-    1719,
-    "I05"
+    1719
    ]
   },
   "weapon.no-string": {

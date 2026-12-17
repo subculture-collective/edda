@@ -8,6 +8,13 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 )
 
+type lanceGrip struct {
+	weapon srd521.Weapon
+	sheet  *srd521.CharacterSheet
+	others int
+	shield bool
+}
+
 // weaponOption describes an attack with w for its preview.
 func weaponOption(sheet *srd521.CharacterSheet, w srd521.Weapon) string {
 	ability := map[string]string{"strength": "Strength", "dexterity": "Dexterity"}[srd521.WeaponAbility(sheet, w)]

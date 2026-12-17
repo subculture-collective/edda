@@ -28,6 +28,7 @@ type Weapon struct {
 	// and Thrown that this attack throws it. Both come from AttackWeapon, never
 	// from the table.
 	BothHands, Thrown bool
+	mountedGrip       bool
 }
 
 // Has reports a weapon property, such as "finesse".
@@ -45,9 +46,16 @@ func (w Weapon) ReachFeet() int {
 	return 5
 }
 
+// ForRider applies the printed exception to this attack only (p. 91).
+// Keep the pinned table and the other weapon properties unchanged.
+func (w Weapon) ForRider(mounted bool) Weapon {
+	w.mountedGrip = mounted && w.ID == "lance" && w.TwoHandedException == "unless-mounted"
+	return w
+}
+
 // TwoHanded reports a weapon that needs two hands to attack with: a Two-Handed
 // weapon, or a Versatile one gripped in both.
-func (w Weapon) TwoHanded() bool { return w.Has("two-handed") || w.BothHands }
+func (w Weapon) TwoHanded() bool { return (w.Has("two-handed") && !w.mountedGrip) || w.BothHands }
 
 var (
 	weaponsOnce  sync.Once
@@ -224,6 +232,9 @@ func weaponModifierFor(sheet *CharacterSheet, w Weapon, ability string, pact boo
 // other things it holds, or "". A Two-Handed weapon needs both hands: no
 // Shield and no second weapon.
 func WeaponHandsReason(w Weapon, otherWeapons int, shield bool) string {
+	if w.mountedGrip && (otherWeapons > 1 || (otherWeapons > 0 && shield)) {
+		return "A mounted Lance still needs one free hand."
+	}
 	if w.TwoHanded() && (otherWeapons > 0 || shield) {
 		return fmt.Sprintf("The %s is Two-Handed: put away your Shield and other weapons first.", w.Name)
 	}

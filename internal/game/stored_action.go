@@ -102,6 +102,9 @@ type StoredAction struct {
 	// Weapon is the attacking weapon's SRD id: the Fighter's longsword or the
 	// isolated Rogue's dagger.
 	Weapon string
+	// Check the Lance after refreshing the encounter's public members.
+	lance        *lanceGrip
+	MountedLance bool
 	// Ammo is the stack of ammunition the attack spends one piece of, if the
 	// weapon needs any.
 	Ammo *AmmoPlan
@@ -279,7 +282,9 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 			others++
 		}
 	}
-	if reason := srd521.WeaponHandsReason(weapon, others, shield); reason != "" {
+	if weapon.TwoHandedException == "unless-mounted" {
+		result.lance = &lanceGrip{weapon: weapon, sheet: sheet, others: others, shield: shield}
+	} else if reason := srd521.WeaponHandsReason(weapon, others, shield); reason != "" {
 		preview.Reason = reason
 		return result, nil
 	}

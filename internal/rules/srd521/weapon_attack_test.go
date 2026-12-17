@@ -24,10 +24,13 @@ func TestLookupWeaponReadsThePinnedTable(t *testing.T) {
 		damage, mastery    string
 		reach, normal, far int
 	}{
-		"greatsword": {"Greatsword", 2, 6, "slashing", "graze", 5, 0, 0},
-		"glaive":     {"Glaive", 1, 10, "slashing", "graze", 10, 0, 0},
-		"shortbow":   {"Shortbow", 1, 6, "piercing", "vex", 5, 80, 320},
-		"dagger":     {"Dagger", 1, 4, "piercing", "nick", 5, 20, 60},
+		"lance":          {"Lance", 1, 10, "piercing", "topple", 10, 0, 0},
+		"whip":           {"Whip", 1, 4, "slashing", "slow", 10, 0, 0},
+		"heavy-crossbow": {"Heavy Crossbow", 1, 10, "piercing", "push", 5, 100, 400},
+		"greatsword":     {"Greatsword", 2, 6, "slashing", "graze", 5, 0, 0},
+		"glaive":         {"Glaive", 1, 10, "slashing", "graze", 10, 0, 0},
+		"shortbow":       {"Shortbow", 1, 6, "piercing", "vex", 5, 80, 320},
+		"dagger":         {"Dagger", 1, 4, "piercing", "nick", 5, 20, 60},
 	} {
 		w := mustWeapon(t, id)
 		if w.Name != want.name || w.Damage.Dice != want.dice || w.Damage.Sides != want.sides || w.Damage.Type != want.damage || w.Mastery != want.mastery || w.ReachFeet() != want.reach || w.Range.NormalFeet != want.normal || w.Range.LongFeet != want.far || w.SourceID != prefix+"weapons/"+id {
@@ -166,7 +169,7 @@ func TestResolveWeaponAttackRollsTheWeaponsDice(t *testing.T) {
 		t.Fatalf("%+v %v", r, err)
 	}
 	r, err = ResolveWeaponAttack(sheet, mustWeapon(t, "whip"), 5, IncomingAttack{}, &zeroFaces{10, 3})
-	if err != nil || r.Weapon != "Whip" || r.DamageDice[0] != 4 && len(r.DamageDice) != 1 || r.DamageType != "slashing" {
+	if err != nil || r.Weapon != "Whip" || len(r.DamageDice) != 1 || r.DamageDice[0] != 3 || r.DamageType != "slashing" {
 		t.Fatalf("%+v %v", r, err)
 	}
 }
@@ -437,5 +440,17 @@ func TestMasteryHelpers(t *testing.T) {
 	r := &AttackReceipt{Weapon: "Warhammer (one hand)", Outcome: "hit"}
 	if m := NewMastery(MasteryPush, r); r.Mastery != m || !slices.Contains(r.SourceIDs, MasterySource(MasteryPush)) || MasteryPreview(MasteryVex) == "" {
 		t.Fatal("receipt")
+	}
+}
+
+func TestLanceGrip(t *testing.T) {
+	w := mustWeapon(t, "lance")
+	riding := w.ForRider(true)
+	sheet := savageSheet(t)
+	if riding.TwoHanded() || !w.TwoHanded() || !mustWeapon(t, "lance").TwoHanded() || !mustWeapon(t, "pike").ForRider(true).TwoHanded() || !riding.Has("heavy") || riding.ReachFeet() != 10 || riding.Damage.Sides != 10 || riding.Mastery != "topple" {
+		t.Fatal(riding)
+	}
+	if WeaponHandsReason(riding, 0, true) != "" || WeaponHandsReason(riding, 1, true) == "" || WeaponHandsReason(w, 0, true) == "" || GreatWeaponFightingApplies(sheet, riding) || !GreatWeaponFightingApplies(sheet, w) {
+		t.Fatal("wrong hand or fighting style requirement")
 	}
 }
