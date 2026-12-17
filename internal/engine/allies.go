@@ -117,7 +117,7 @@ func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *
 		case facts.Foe != nil:
 			attack, err = srd521.ResolveFoeAttack(*facts.Foe, id, ac, 5, incoming, dice)
 		case facts.Beast != nil:
-			attack, err = srd521.ResolveBeastAttack(*facts.Beast, srd521.BeastAttack{ActionID: id, ArmorClass: ac, Advantage: incoming.Advantage, Disadvantage: incoming.Disadvantage, TargetProne: t.Prone, CriticalOnHit: incoming.CriticalOnHit, AttackerBane: incoming.AttackerBane, Sundering: incoming.Sundering}, dice)
+			attack, err = srd521.ResolveBeastAttack(*facts.Beast, srd521.BeastAttack{ActionID: id, ArmorClass: ac, Advantage: incoming.Advantage, Disadvantage: incoming.Disadvantage, TargetProne: t.IsProne(), CriticalOnHit: incoming.CriticalOnHit, AttackerBane: incoming.AttackerBane, Sundering: incoming.Sundering}, dice)
 		default:
 			attack, err = srd521.ResolveFixtureUnarmedAgainst(ac, incoming, dice)
 		}

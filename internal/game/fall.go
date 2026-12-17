@@ -251,7 +251,12 @@ func prepareProneStand(ctx context.Context, campaign domain.Campaign, pc domain.
 		p.Reason = "Choose a supported encounter action."
 		return result, nil
 	}
-	if !ReadConditions(pc.Stats).IsProne() {
+	conditions := ReadConditions(pc.Stats)
+	if conditions.Effects().SpeedZero {
+		p.Reason = "Your Speed is 0, so you can't stand up."
+		return result, nil
+	}
+	if !conditions.IsProne() {
 		p.Reason = "No supported encounter is active."
 		return result, nil
 	}

@@ -1109,7 +1109,7 @@ func (e *Encounter) PlayerRage() *srd521.RageState {
 func (e *Encounter) standNPC() {
 	actor := e.Active()
 	// Hideous Laughter's target can't end its Prone condition.
-	if e.Status != "active" || actor.Player || !actor.IsProne() || actor.Unconscious || actorSpeed(*actor) == 0 || e.turnEffectOn(actor.ID, TurnEffectLaughter) != nil {
+	if e.Status != "active" || actor.Player || !actor.Prone || actor.Has(srd521.ConditionProne) || actor.Unconscious || actorSpeed(*actor) == 0 || e.turnEffectOn(actor.ID, TurnEffectLaughter) != nil {
 		return
 	}
 	e.Budget.Movement -= e.StandCost()

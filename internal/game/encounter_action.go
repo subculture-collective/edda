@@ -1079,6 +1079,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 
 	case srd521.EndConcentration, srd521.SpellCast, srd521.ConsumableUse, srd521.ItemUse:
 	case combat.EncounterMove, combat.EncounterDash, combat.EncounterDodge, combat.EncounterDisengage, combat.EncounterHide, combat.EncounterEndTurn, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterDropProne, combat.EncounterStand, combat.EncounterDecline:
+		if (intent.Kind == combat.EncounterMove || intent.Kind == combat.EncounterStand || intent.Kind == combat.EncounterDropProne) && (intent.Quantity != 0 || intent.Coins != nil || intent.Craft != nil || intent.Load != nil) {
+			return unavailable("Movement uses the encounter's saved facts.")
+		}
 		crawl := intent.Kind == combat.EncounterMove && intent.EntryID == "crawl"
 		if crawl && !encounter.Active().IsProne() {
 			return unavailable("Crawling requires being Prone.")

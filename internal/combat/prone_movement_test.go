@@ -1,10 +1,11 @@
 package combat
 
 import (
+	"testing"
+
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
 	"reflect"
-	"testing"
 )
 
 func TestProneMovement(t *testing.T) {

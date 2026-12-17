@@ -549,7 +549,7 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 		if err != nil {
 			return nil, 0, ErrActionRefresh
 		}
-		attack, err = srd521.ResolveBeastAttack(*encounter.Beast, srd521.BeastAttack{ActionID: id, ArmorClass: ac, Advantage: advantage, Disadvantage: target.Disadvantage, TargetProne: player.Prone, CriticalOnHit: target.CriticalOnHit, AttackerBless: target.AttackerBless, AttackerBane: target.AttackerBane}, dice)
+		attack, err = srd521.ResolveBeastAttack(*encounter.Beast, srd521.BeastAttack{ActionID: id, ArmorClass: ac, Advantage: advantage, Disadvantage: target.Disadvantage, TargetProne: player.IsProne(), CriticalOnHit: target.CriticalOnHit, AttackerBless: target.AttackerBless, AttackerBane: target.AttackerBane}, dice)
 	case encounter.Foe != nil:
 		attack, err = srd521.ResolveFoeAttack(*encounter.Foe, id, ac, *encounter.Space.DistanceFeet, target, dice)
 	default:

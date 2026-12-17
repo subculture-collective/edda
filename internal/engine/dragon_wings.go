@@ -66,22 +66,30 @@ func resolveDragonWings(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	return r, nil
 }
 
-// encounterSpeed is the player's Speed when an encounter starts: the walking
-// Speed, or the Fly Speed of Dragon Wings still manifested at now when that is
-// more, or the Speed of the Wild Shape form in force. A zero result keeps the encounter's default.
-func encounterSpeed(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, now int) int {
+// encounterSpeeds preserves the walking allowance when Fly or Dragon Wings
+// supplies a larger movement budget. Wild Shape replaces the walking form.
+func encounterSpeeds(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, now int, fly bool) (speed, walkBeforeFlight int) {
 	var envelope struct {
 		Build *srd521.Build `json:"srd521"`
 	}
-	speed := sheet.WalkingSpeed()
+	walk := sheet.WalkingSpeed()
+	flight := 0
 	if json.Unmarshal(pc.Stats, &envelope) == nil {
-		speed = max(speed, srd521.DragonWingsFlyAt(envelope.Build, sheet, now))
-		// A Wild Shape form's Speed replaces the Druid's.
-		if s := srd521.ActiveWildShape(envelope.Build, now); s != nil {
-			if m, _, err := srd521.WildShapeRecord(s.Form); err == nil {
-				speed = m.Speeds["walk"]
+		flight = srd521.DragonWingsFlyAt(envelope.Build, sheet, now)
+		if shape := srd521.ActiveWildShape(envelope.Build, now); shape != nil {
+			if form, _, err := srd521.WildShapeRecord(shape.Form); err == nil {
+				walk, flight = form.Speeds["walk"], 0
 			}
 		}
 	}
-	return speed
+	if fly {
+		flight = max(flight, srd521.FlySpeedFeet)
+	}
+	if flight <= walk {
+		return walk, 0
+	}
+	if walk == 0 {
+		walk = 30
+	}
+	return flight, walk
 }

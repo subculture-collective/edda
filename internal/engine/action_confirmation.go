@@ -381,29 +381,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		speed := encounterSpeed(pc, sheet, prepared.Clock)
-		walk := sheet.WalkingSpeed()
-		if walk == 0 {
-			walk = 30
-		}
-		var walkBeforeFlight int
-		if speed > walk {
-			var envelope struct {
-				Build *srd521.Build `json:"srd521"`
-			}
-			if json.Unmarshal(pc.Stats, &envelope) == nil && srd521.DragonWingsFlyAt(envelope.Build, sheet, prepared.Clock) > walk {
-				walkBeforeFlight = walk
-			}
-		}
-		if len(fly) > 0 && speed < srd521.FlySpeedFeet && walkBeforeFlight == 0 {
-			walkBeforeFlight = speed
-			if speed == 0 {
-				walkBeforeFlight = 30
-			}
-		}
-		if len(fly) > 0 {
-			speed = max(speed, srd521.FlySpeedFeet)
-		}
+		speed, walkBeforeFlight := encounterSpeeds(pc, sheet, prepared.Clock, len(fly) > 0)
 		// A derived Speed, such as Fast Movement's, becomes the turn's movement.
 		encounter, err = combat.NewEncounterWith(combat.EncounterActor{ID: pc.ID, Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Speed: speed, WalkBeforeFlight: walkBeforeFlight, Exhaustion: sheet.Exhaustion, AttacksPerAction: sheet.AttacksPerAction(), Elusive: srd521.HasFeature(sheet, srd521.FeatureElusive), Courage: srd521.HasFeature(sheet, srd521.FeatureAuraOfCourage) && srd521.PaladinLevel(sheet) >= srd521.AuraOfCourageLevel, Devotion: srd521.HasFeature(sheet, srd521.FeatureAuraOfDevotion) && srd521.PaladinLevel(sheet) >= srd521.AuraOfDevotionLevel, PoisonImmune: srd521.HasFeature(sheet, srd521.FeatureNaturesWard), Grappler: srd521.HasFeat(sheet, srd521.FeatGrappler), Conditions: conditions}, foes, sheet.Defenses["initiative"].Value, dice, advantage...)
 		if err != nil {
@@ -541,6 +519,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		tool = "srd_encounter"
 		label = request.Intent.Kind
 		narrative = "Spent 5 feet of movement without changing distance."
+		if request.Intent.Kind == combat.EncounterMove && encounter.Active().IsProne() {
+			cost := encounter.MoveCost()
+			receipt = map[string]any{"rules_version": "srd-5.2.1", "condition": "prone", "movement_spent": cost, "source_ids": preview.SourceIDs}
+			narrative = fmt.Sprintf("Crawled 5 feet for %d feet of movement without changing distance.", cost)
+		}
 		if request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat {
 			narrative = fmt.Sprintf("Moved 5 feet; target distance is now %d feet.", *encounter.Space.DistanceFeet)
 		}

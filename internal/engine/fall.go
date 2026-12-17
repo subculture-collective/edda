@@ -50,6 +50,20 @@ func (e *Engine) PreviewFall(ctx context.Context, campaignID uuid.UUID, skill st
 
 // PreviewStand uses the same movement budget and condition owner as the web.
 func (e *Engine) PreviewStand(ctx context.Context, campaignID uuid.UUID) (*game.ActionPreview, error) {
+	if e.baseDB == nil {
+		return nil, ErrActionRefresh
+	}
+	encounter, err := game.ReadEncounter(ctx, e.baseDB, campaignID)
+	if err != nil {
+		return nil, err
+	}
+	if encounter != nil && encounter.Status == "active" {
+		for _, a := range encounter.Actors {
+			if a.Player && a.Prone && !a.Has(srd521.ConditionProne) {
+				return &game.ActionPreview{Reason: "An encounter is active; stand up from the web client on your turn."}, nil
+			}
+		}
+	}
 	return e.previewPosture(ctx, campaignID, combat.EncounterStand)
 }
 func (e *Engine) PreviewDropProne(ctx context.Context, campaignID uuid.UUID) (*game.ActionPreview, error) {

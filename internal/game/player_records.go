@@ -170,7 +170,7 @@ func ProjectCharacterSheet(ctx context.Context, database statedb.DBTX, pc stated
 		if encounter != nil && encounter.Status == "active" {
 			for _, a := range encounter.Actors {
 				if a.Player && a.ID == dbutil.FromPgtype(pc.ID) {
-					sheet.Prone = a.IsProne()
+					sheet.Prone = a.Has(srd521.ConditionProne)
 				}
 			}
 		}
