@@ -130,6 +130,7 @@ type App struct {
 	travelRequest *engine.PreparedAction
 	standRequest  *engine.PreparedAction
 	dropRequest   *engine.PreparedAction
+	mountRequest  *engine.PreparedAction
 	crawlRequest  *engine.PreparedAction
 	// deathSaveRequest is the previewed Death Saving Throw awaiting confirmation.
 	deathSaveRequest *engine.PreparedAction

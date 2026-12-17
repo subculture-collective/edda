@@ -1,6 +1,7 @@
 package game
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -19,6 +20,7 @@ import (
 
 // MartialTarget is a server-only, explicitly ordinary fixture target.
 type MartialTarget struct {
+	Horse  *combat.HorseFacts `json:",omitempty"`
 	ID     uuid.UUID
 	Name   string
 	HP     int
@@ -547,6 +549,7 @@ func readMartialTargets(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 		var profile struct {
 			Profile string                `json:"profile"`
+			Horse   json.RawMessage       `json:"riding_horse"`
 			Bandit  *srd521.BanditProfile `json:"bandit"`
 			Beast   *srd521.BeastProfile  `json:"beast"`
 			Foe     *srd521.FoeStatBlock  `json:"foe"`
@@ -592,6 +595,21 @@ func readMartialTargets(ctx context.Context, database statedb.DBTX, campaign dom
 			target.Tactic = "withdraw"
 		}
 		target.Group, target.Ally = tactic.Group, tactic.Side == "ally"
+		if len(profile.Horse) > 0 {
+			var horse combat.HorseFacts
+			decoder := json.NewDecoder(bytes.NewReader(profile.Horse))
+			decoder.DisallowUnknownFields()
+			if decoder.Decode(&horse) != nil {
+				continue
+			}
+			if !target.Ally || target.Group == "" || profile.Profile != "ordinary-spatial-fixture-v1" || len(summoned) > 0 || target.HP > horse.Form.HP {
+				continue
+			}
+			if _, err := horse.Record(); err != nil {
+				continue
+			}
+			target.Horse = &horse
+		}
 		result = append(result, target)
 	}
 	if err := targets.Err(); err != nil {

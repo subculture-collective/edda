@@ -512,7 +512,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = fallReceipt, "srd_fall", "Fall"
 		narrative = fallNarrative(pc.Name, fallReceipt)
-	} else if request.Intent.Kind == combat.EncounterEndTurn || request.Intent.Kind == combat.EncounterMove || request.Intent.Kind == combat.EncounterDash || request.Intent.Kind == combat.EncounterDodge || request.Intent.Kind == combat.EncounterHide || request.Intent.Kind == combat.EncounterEscape || request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat || request.Intent.Kind == combat.EncounterDropProne || request.Intent.Kind == combat.EncounterStand || request.Intent.Kind == combat.EncounterDisengage {
+	} else if request.Intent.Kind == combat.EncounterEndTurn || request.Intent.Kind == combat.EncounterMove || request.Intent.Kind == combat.EncounterDash || request.Intent.Kind == combat.EncounterDodge || request.Intent.Kind == combat.EncounterHide || request.Intent.Kind == combat.EncounterEscape || request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat || request.Intent.Kind == combat.EncounterMount || request.Intent.Kind == combat.EncounterDropProne || request.Intent.Kind == combat.EncounterStand || request.Intent.Kind == combat.EncounterDisengage {
 		if encounter == nil || encounter.Status != "active" {
 			return nil, ErrActionRefresh
 		}
@@ -623,6 +623,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			if request.Intent.EntryID == combat.CunningActionEntry {
 				narrative = "Cunning Action: Hide with a Bonus Action. " + narrative
 			}
+		}
+		if request.Intent.Kind == combat.EncounterMount {
+			narrative = game.MountChoice(request.Intent.EntryID)
+			receipt = map[string]any{"rules_version": "srd-5.2.1", "choice": request.Intent.EntryID, "costs": preview.Costs, "source_ids": preview.SourceIDs}
 		}
 		if request.Intent.Kind == combat.EncounterDropProne {
 			narrative = "Dropped Prone without spending an action or movement."

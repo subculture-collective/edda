@@ -1,0 +1,165 @@
+package combat
+
+import (
+	"errors"
+
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
+)
+
+const EncounterMount = "combat-mount"
+
+// HorseFacts comes only from an explicitly declared, visible encounter ally.
+// The Riding Horse is domesticated (#2076). No inventory identity is read.
+type HorseFacts struct {
+	Form    srd521.FormSnapshot `json:"form"`
+	Willing bool                `json:"willing"`
+	Anatomy bool                `json:"appropriate_anatomy"`
+}
+
+func (h HorseFacts) Record() (srd521.Monster, error) {
+	if h.Form.Form != srd521.RidingHorseForm {
+		return srd521.Monster{}, errors.New("unsupported mount")
+	}
+	current, err := srd521.NewFormSnapshot(h.Form.Form, h.Form.Revision, h.Form.Size)
+	if err != nil || current != h.Form {
+		return srd521.Monster{}, errors.New("invalid Riding Horse record")
+	}
+	m, _, err := srd521.FormRecord(h.Form.Form)
+	return m, err
+}
+
+// MountedTurn remains after dismount to prevent a second action on remount.
+type MountedTurn struct {
+	Horse              uuid.UUID  `json:"horse"`
+	Rider              uuid.UUID  `json:"rider"`
+	Controlled         bool       `json:"controlled"`
+	OriginalInitiative int        `json:"original_initiative"`
+	Round              int        `json:"round"`
+	Budget             TurnBudget `json:"budget"`
+}
+
+func (e *Encounter) resetHorse() {
+	m := e.Mount
+	if m == nil || !m.Controlled || e.Active().ID != m.Rider || m.Round == e.Round {
+		return
+	}
+	if a := e.actor(m.Horse); a != nil {
+		next := *m
+		next.Round = e.Round
+		next.Budget = TurnBudget{Action: true, Movement: actorSpeed(*a)}
+		e.Mount = &next
+		a.Dodging = false
+	}
+}
+
+func (e *Encounter) MountCost() (int, error) {
+	speed, left, err := e.walkingBudget()
+	if err != nil {
+		return 0, err
+	}
+	return srd521.MountMovementCost(speed, left)
+}
+
+func (e *Encounter) spendMount(kind string) error {
+	unavailable := errors.New("No eligible Riding Horse is available for that choice.")
+	rider := e.Active()
+	if !rider.Player || rider.IsIncapacitated() {
+		return unavailable
+	}
+	var horse *EncounterActor
+	for i := range e.Actors {
+		a := &e.Actors[i]
+		if a.Ally && a.HP > 0 && a.Foe != nil && a.Foe.Horse != nil {
+			if horse != nil {
+				return unavailable
+			}
+			horse = a
+		}
+	}
+	if horse == nil || horse.ID == uuid.Nil || horse.Foe.Space == nil || horse.Foe.Space.Validate() != nil {
+		return unavailable
+	}
+	facts := horse.Foe.Horse
+	if horse.Speed != facts.Form.Speed || horse.Size != facts.Form.Size {
+		return unavailable
+	}
+	eligibility := srd521.MountEligibility{RiderSize: rider.Size, MountSize: horse.Size, Willing: facts.Willing, AppropriateAnatomy: facts.Anatomy, DistanceFeet: horse.Foe.Space.DistanceFeet}
+	if kind != "dismount" {
+		if _, err := eligibility.RidingHorse(facts.Form); err != nil {
+			return unavailable
+		}
+	} else if _, err := facts.Record(); err != nil {
+		return unavailable
+	}
+	var m MountedTurn
+	if e.Mount != nil {
+		m = *e.Mount
+		if m.Horse != horse.ID {
+			return unavailable
+		}
+	}
+	switch kind {
+	case EncounterMount, "mount-independent", "dismount":
+		cost, err := e.MountCost()
+		if err != nil {
+			return err
+		}
+		if kind == "dismount" {
+			if m.Rider != rider.ID {
+				return unavailable
+			}
+			if m.Controlled {
+				horse.Initiative = m.OriginalInitiative
+			}
+			m.Rider = uuid.Nil
+			m.Controlled = false
+		} else {
+			if m.Rider != uuid.Nil {
+				return unavailable
+			}
+			m.Horse, m.Rider, m.OriginalInitiative = horse.ID, rider.ID, horse.Initiative
+			m.Controlled = kind == EncounterMount
+			if m.Controlled {
+				horse.Initiative = rider.Initiative
+				if m.Round != e.Round {
+					m.Round = e.Round
+					m.Budget = TurnBudget{Action: true, Movement: actorSpeed(*horse)}
+					// A horse whose independent turn already occurred cannot act twice.
+					for i := 0; i < e.Turn; i++ {
+						if e.Actors[i].ID == horse.ID {
+							m.Budget = TurnBudget{}
+						}
+					}
+				}
+			}
+		}
+		e.Budget.Movement -= cost
+	default:
+		if !m.Controlled || m.Rider != rider.ID || m.Round != e.Round {
+			return unavailable
+		}
+		action := map[string]string{"horse-dash": EncounterDash, "horse-disengage": EncounterDisengage, "horse-dodge": EncounterDodge, "horse-move": EncounterMove}[kind]
+		if action == "" {
+			return unavailable
+		}
+		turn := *e
+		turn.Actors = append([]EncounterActor(nil), e.Actors...)
+		for i, a := range turn.Actors {
+			if a.ID == horse.ID {
+				turn.Turn = i
+			}
+		}
+		turn.Budget = m.Budget
+		if action == EncounterMove && turn.MoveCost() != 5 {
+			return unavailable
+		}
+		if err := turn.Spend(horse.ID, action); err != nil {
+			return errors.New("The Riding Horse cannot spend that movement or action.")
+		}
+		m.Budget = turn.Budget
+		horse.Dodging = turn.Active().Dodging
+	}
+	e.Mount = &m
+	return nil
+}

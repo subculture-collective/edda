@@ -21,6 +21,9 @@ import (
 // creature has 10.
 func creatureArmorClass(facts combat.FoeFacts) (int, error) {
 	switch {
+	case facts.Horse != nil:
+		m, err := facts.Horse.Record()
+		return m.AC, err
 	case facts.Bandit != nil:
 		m, _, err := facts.Bandit.Record()
 		return m.AC, err
@@ -107,6 +110,12 @@ func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *
 		foeRollEffects(encounter, attacker, strength, &incoming)
 		var attack *srd521.AttackReceipt
 		switch {
+		case facts.Horse != nil:
+			m, recordErr := facts.Horse.Record()
+			if recordErr != nil {
+				return nil, ErrActionRefresh
+			}
+			attack, err = srd521.ResolveFormAttack(srd521.FormProfile{Form: srd521.RidingHorseForm, Version: facts.Horse.Form.Revision, ActionID: m.Actions[0].ID}, ac, incoming, dice)
 		case facts.Bandit != nil:
 			if facts.Bandit.ActionID == "light-crossbow" {
 				incoming.Disadvantage = append(incoming.Disadvantage, "ranged attack within 5 feet of a foe")

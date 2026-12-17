@@ -21,6 +21,13 @@ func aimsMove(kind string) bool {
 // block's initiative modifier and Speed.
 func encounterFoe(t game.MartialTarget) (combat.FoeStart, error) {
 	foe := combat.EncounterActor{ID: t.ID, Name: t.Name, HP: t.HP, MaxHP: t.HP}
+	if t.Horse != nil {
+		m, err := t.Horse.Record()
+		if err != nil {
+			return combat.FoeStart{}, err
+		}
+		foe.Size, foe.Speed, foe.MaxHP, foe.Initiative = t.Horse.Form.Size, t.Horse.Form.Speed, m.HP.Average, m.Initiative.Modifier
+	}
 	if t.Bandit != nil {
 		m, _, err := t.Bandit.Record()
 		if err != nil {
@@ -60,7 +67,7 @@ func encounterFoe(t game.MartialTarget) (combat.FoeStart, error) {
 		summon = &bond
 	}
 	space := t.Space
-	return combat.FoeStart{Actor: foe, Facts: combat.FoeFacts{Space: &space, Bandit: t.Bandit, Beast: t.Beast, Foe: t.Foe, Tactic: t.Tactic, Summon: summon}}, nil
+	return combat.FoeStart{Actor: foe, Facts: combat.FoeFacts{Horse: t.Horse, Space: &space, Bandit: t.Bandit, Beast: t.Beast, Foe: t.Foe, Tactic: t.Tactic, Summon: summon}}, nil
 }
 
 // turnOrderNote lists the encounter's turn order with each initiative total.
@@ -155,4 +162,12 @@ func attacksAlly(encounter *combat.Encounter, attack *srd521.AttackReceipt) bool
 		}
 	}
 	return false
+}
+
+func (e *Engine) PreviewMount(ctx context.Context, campaign uuid.UUID, choice string) (*game.ActionPreview, error) {
+	prepared, err := e.previewActorAction(ctx, campaign, game.ActionIntent{Kind: combat.EncounterMount, EntryID: choice})
+	if err != nil {
+		return nil, err
+	}
+	return prepared.Preview, nil
 }
