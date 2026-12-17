@@ -302,6 +302,12 @@ func PrivateOriginResults(stats []byte) []string {
 	if json.Unmarshal(stats, &envelope) != nil {
 		return nil
 	}
+	if f := envelope.Build.FeatSelection; f != nil && f.Profile == FeatSelectionFixtureProfile && f.Entitled && f.BackgroundChoice != nil && f.backgroundValid(1) {
+		if pack, ok := backgroundEntry(f.BackgroundChoice.Entry); ok {
+			return []string{pack.summary()}
+		}
+		return []string{"Choose one background and its starting equipment."}
+	}
 	if len(envelope.Creation) > 0 {
 		var c struct {
 			Scores *startingScores `json:"ability_scores"`

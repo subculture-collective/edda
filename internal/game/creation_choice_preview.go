@@ -171,7 +171,7 @@ func prepareCreationChoice(ctx context.Context, database statedb.DBTX, campaign 
 			result.AlignmentApproved = approved
 		}
 	}
-	if intent.Kind == srd521.ChooseStartingEquipment {
+	if intent.Kind == srd521.ChooseStartingEquipment || (intent.Kind == srd521.ChooseOrigin && strings.HasPrefix(intent.EntryID, "background/")) {
 		// A second coin record would make the character's coins unreadable.
 		var coins bool
 		if err := database.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND jsonb_exists(properties,'srd521_gold'))`, campaign.ID, pc.ID).Scan(&coins); err != nil {

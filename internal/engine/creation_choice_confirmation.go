@@ -46,6 +46,30 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	if receipt.Kind == srd521.SelectFeat {
 		return receipt, confirmFeatSelection(ctx, tx, campaignID, pc, envelope.Build.FeatSelection, prepared.FeatChoice, receipt.Feat)
 	}
+	if receipt.Kind == srd521.ChooseOrigin && envelope.Build.FeatSelection != nil {
+		f := envelope.Build.FeatSelection
+		pack, err := f.SelectBackground(receipt.Choice)
+		if err != nil || pc.Level != 1 {
+			return nil, ErrActionRefresh
+		}
+		saved, err := json.Marshal(f)
+		if err != nil {
+			return nil, err
+		}
+		var updated []byte
+		if err = tx.QueryRow(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,feat_selection}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 RETURNING stats`, saved, pc.ID, campaignID).Scan(&updated); err != nil {
+			return nil, err
+		}
+		if _, err = srd521.Project(updated, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err != nil {
+			return nil, ErrActionRefresh
+		}
+		if err = grantCreationEquipment(ctx, tx, campaignID, pc, pack.Items, pack.Gold); err != nil {
+			return nil, err
+		}
+		receipt.Choice = ""
+		receipt.Reason = "Background recorded."
+		return receipt, nil
+	}
 	if receipt.Kind == srd521.ChooseOrigin && envelope.Build.CreationChoices == nil {
 		saved, delta, err := srd521.AdvanceStartingScores(pc.Stats, receipt.Choice, dice)
 		maximum := pc.MaxHP + delta
@@ -100,22 +124,26 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	if receipt.Kind != srd521.ChooseStartingEquipment {
 		return receipt, nil
 	}
-	records := append([]srd521.EquipmentGrant(nil), receipt.Items...)
-	records = append(records, srd521.EquipmentGrant{Name: fmt.Sprintf("Coin Pouch (%d GP)", receipt.GoldPieces), ItemType: "misc", Quantity: 1})
+	return receipt, grantCreationEquipment(ctx, tx, campaignID, pc, receipt.Items, receipt.GoldPieces)
+}
+
+func grantCreationEquipment(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, items []srd521.EquipmentGrant, gold int) error {
+	records := append([]srd521.EquipmentGrant(nil), items...)
+	records = append(records, srd521.EquipmentGrant{Name: fmt.Sprintf("Coin Pouch (%d GP)", gold), ItemType: "misc", Quantity: 1})
 	for i, record := range records {
 		properties := map[string]any{"srd521_id": record.ID}
-		if i == len(receipt.Items) {
-			properties = map[string]any{"srd521_gold": receipt.GoldPieces}
+		if i == len(items) {
+			properties = map[string]any{"srd521_gold": gold}
 		}
 		encoded, err := json.Marshal(properties)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,properties,equipped,quantity) VALUES($1,$2,$3,$4,'common',$5,false,$6)`, db.ToPgUUID(campaignID), db.ToPgUUID(pc.ID), record.Name, record.ItemType, encoded, record.Quantity); err != nil {
-			return nil, fmt.Errorf("add starting equipment %s: %w", record.Name, err)
+			return fmt.Errorf("add starting equipment %s: %w", record.Name, err)
 		}
 	}
-	return receipt, nil
+	return nil
 }
 
 // CreationChoices lists the acting character's open starting equipment or
