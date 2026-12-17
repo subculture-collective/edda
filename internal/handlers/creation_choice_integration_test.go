@@ -528,3 +528,26 @@ func TestIntegrationOriginAssignment(t *testing.T) {
 		t.Fatal("wrong adjusted projection")
 	}
 }
+
+func TestIntegrationOriginConcurrent(t *testing.T) {
+	c := newClassTable(t, "creation_choice.json", 1, 14, 0, func(b map[string]any) {
+		b["creation_choices"].(map[string]any)["origin"] = srd521.OriginRecord{Version: "5.2.1", Background: "sage"}
+	})
+	var requests []engine.PreparedAction
+	for _, id := range []string{"language-orc", "language-elvish"} {
+		requests = append(requests, c.request(game.ActionIntent{Kind: srd521.ChooseOrigin, EntryID: id}, uuid.Nil))
+	}
+	errs := make(chan error, 2)
+	for _, request := range requests {
+		e := c.engine()
+		go func() { _, err := e.ConfirmAction(context.Background(), c.campaign, request); errs <- err }()
+	}
+	if (<-errs == nil) == (<-errs == nil) {
+		t.Fatal("expected exactly one language confirmation")
+	}
+	var n int
+	c.must(testPool.QueryRow(context.Background(), "SELECT jsonb_array_length(stats#>'{srd521,creation_choices,origin,languages}') FROM player_characters WHERE id=$1", c.actor).Scan(&n))
+	if n != 2 {
+		t.Fatalf("expected Common plus one grant, got %d", n)
+	}
+}

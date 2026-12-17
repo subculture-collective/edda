@@ -1032,3 +1032,21 @@ it('offers Cunning Strike pairs, Devious Strikes effects and Shillelagh Force', 
   expect(options).toContain('martial-attack:club+shillelagh-force');
   expect(options).not.toContain('martial-attack:mace+shillelagh-force');
 });
+
+it('retries an origin roll without supplying a die or changing identity', async () => {
+  const intent = { actor_id: 'hero', kind: 'choose-origin', entry_id: 'roll-language' };
+  vi.mocked(previewCharacterAction).mockResolvedValue({ ...ready, intent });
+  vi.mocked(confirmCharacterAction).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ action_id: 'saved', turn_number: 1, narrative: 'Recorded check.', state_changes: [], resolution_events: [], combat_active: false });
+  const origin = { ...sheet, scope: 'barbarian-1-creation-choices-isolated-fixture', creation_choices: [{ kind: 'choose-origin', entry_id: 'roll-language', label: 'Roll a language' }] } as unknown as CharacterSheetProjection;
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="origin-test" actorId="hero" sheet={origin} /></QueryClientProvider>);
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'choose-origin:roll-language');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Confirm action' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('ID is retained');
+  const request = vi.mocked(confirmCharacterAction).mock.calls[0][1];
+  expect(request.expected_revision).toBe(ready.expected_revision);
+  expect(request.intent).toEqual(intent);
+  await userEvent.click(screen.getByRole('button', { name: 'Retry same action' }));
+  expect(await screen.findByText('Action saved.')).toBeVisible();
+  expect(vi.mocked(confirmCharacterAction).mock.calls[1][1]).toEqual(request);
+});

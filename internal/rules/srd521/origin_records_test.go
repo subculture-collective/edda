@@ -100,3 +100,27 @@ func TestOriginLanguageHistory(t *testing.T) {
 		t.Fatal("alignment")
 	}
 }
+
+func TestOriginAssignmentMethods(t *testing.T) {
+	for _, method := range []string{"point-cost", "random"} {
+		o := OriginRecord{Version: "5.2.1", Background: "sage", Method: method}
+		if method == "random" {
+			o.Rolls = slices.Repeat([]int{1, 2, 3, 3}, 6)
+		}
+		for _, name := range abilityNames {
+			if err := o.Confirm("assign-"+name+"-8", nil, false); err != nil {
+				t.Fatal(method, err)
+			}
+		}
+		if err := o.Confirm("increase-all-three", nil, false); err != nil {
+			t.Fatal(err)
+		}
+		scores, err := o.FinalScores()
+		if err != nil || scores["constitution"] != 9 || scores["strength"] != 8 {
+			t.Fatal(scores, err)
+		}
+		if o.Confirm("increase-all-three", nil, false) == nil {
+			t.Fatal("duplicate adjustment")
+		}
+	}
+}
