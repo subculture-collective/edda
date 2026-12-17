@@ -107,10 +107,11 @@ func TestIntegrationMagicInitiateComposedSelection(t *testing.T) {
 	})
 	const first = "background/magic-initiate/list=cleric+ability=wisdom+cantrips=guidance,sacred-flame+spell=bless"
 	for entry, want := range map[string]string{
-		"background/magic-initiate/list=cleric+ability=wisdom+cantrips=guidance,fire-bolt+spell=bless": "not a cleric cantrip",
-		"background/magic-initiate/list=cleric+ability=wisdom+cantrips=guidance,light+spell=sleep":     "not a level 1 cleric spell",
-		"background/magic-initiate/list=cleric+ability=wisdom+cantrips=guidance,light":                 "needs list",
-		"versatile/magic-initiate/list=cleric+ability=wisdom+cantrips=guidance,light+spell=bless":      "earlier open feat",
+		"background/magic-initiate/list=wizard+ability=intelligence+cantrips=fire-bolt,mage-hand+spell=shield": "requires the cleric spell list",
+		"background/magic-initiate/list=cleric+ability=wisdom+cantrips=guidance,fire-bolt+spell=bless":         "not a cleric cantrip",
+		"background/magic-initiate/list=cleric+ability=wisdom+cantrips=guidance,light+spell=sleep":             "not a level 1 cleric spell",
+		"background/magic-initiate/list=cleric+ability=wisdom+cantrips=guidance,light":                         "needs list",
+		"versatile/magic-initiate/list=cleric+ability=wisdom+cantrips=guidance,light+spell=bless":              "earlier open feat",
 	} {
 		if p := c.prepare(featIntent(entry)); p.Available || !strings.Contains(p.Reason, want) {
 			t.Fatalf("%s: available=%v reason %q, want %q", entry, p.Available, p.Reason, want)
@@ -387,5 +388,30 @@ func TestIntegrationBoonOfTruesight(t *testing.T) {
 				t.Fatal("Truesight reached 61 feet")
 			}
 		}
+	}
+}
+
+func TestIntegrationSageBackgroundList(t *testing.T) {
+	c := newClassTable(t, "feat_selection.json", 1, 10, 0, func(b map[string]any) {
+		b["class"] = "cleric"
+		b["feat_selection"].(map[string]any)["background"] = "sage"
+	})
+	const cleric = "magic-initiate/list=cleric+ability=wisdom+cantrips=guidance,sacred-flame+spell=bless"
+	const wizard = "magic-initiate/list=wizard+ability=intelligence+cantrips=fire-bolt,mage-hand+spell=shield"
+	if p := c.prepare(featIntent("background/" + cleric)); p.Available || !strings.Contains(p.Reason, "requires the wizard spell list") {
+		t.Fatal(p.Reason)
+	}
+	if entries := c.sheet().FeatGrants[0].Compose; len(entries) != 1 || !strings.HasPrefix(entries[0], "background/magic-initiate/list=wizard+") {
+		t.Fatal(entries)
+	}
+	req := c.request(featIntent("background/"+wizard), uuid.Nil)
+	if c.confirm(req).TurnNumber != c.confirm(req).TurnNumber {
+		t.Fatal("repeated grant")
+	}
+	if !strings.Contains(c.sheet().FeatGrants[0].Detail, "Wizard list") {
+		t.Fatal("lost list")
+	}
+	if p := c.prepare(featIntent("versatile/" + cleric)); !p.Available {
+		t.Fatal(p.Reason)
 	}
 }

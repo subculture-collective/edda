@@ -100,7 +100,7 @@ func TestSheetShowsComposedFeatEntriesAndSavedChoices(t *testing.T) {
 	open := `{"srd521":{"class":"cleric",` + abilities + `,"feat_selection":{"profile":"feat-selection-isolated-v1","isolated_entitlement":true,"background":"acolyte"}}}`
 	wantInView(t, featRecord(t, open, 1, 10), []string{
 		"Background origin feat (Acolyte): open",
-		"Several linked choices: /choose background/magic-initiate/list=cleric|druid|wizard+ability=intelligence|wisdom|charisma+cantrips=ID,ID+spell=ID",
+		"Several linked choices: /choose background/magic-initiate/list=cleric+ability=intelligence|wisdom|charisma+cantrips=ID,ID+spell=ID",
 	}, "Open feat grant")
 	saved := `{"srd521":{"class":"cleric",` + abilities + `,"feat_selection":{"profile":"feat-selection-isolated-v1","isolated_entitlement":true,"background":"acolyte","feats":[{"grant":"background","feat":"magic-initiate","magic_initiate":{"list":"cleric","ability":"wisdom","cantrips":["guidance","sacred-flame"],"spell":"bless"}}]}}}`
 	wantInView(t, featRecord(t, saved, 1, 10), []string{

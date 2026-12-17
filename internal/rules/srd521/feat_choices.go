@@ -130,12 +130,29 @@ func formatFeatChoice(f feat, chosen SelectedFeat) string {
 }
 
 // choiceTemplate is the entry shape a multi-part feat takes, for the sheet.
-func choiceTemplate(f feat) string {
+// Background fixes the list for a new selection only. Independent grants
+// and replacements of spells in previously saved lists retain their rules.
+func (fixture *FeatSelectionFixture) fixedInitiateList(grant string) string {
+	if grant != "background" {
+		return ""
+	}
+	name, list, _ := strings.Cut(originBackgrounds[fixture.Background].feat, "/")
+	if name != magicInitiateFeat {
+		return ""
+	}
+	return list
+}
+
+func (fixture *FeatSelectionFixture) choiceTemplate(grant string, f feat) string {
 	switch f.multi {
 	case skilledFeat:
 		return "skill-or-tool+skill-or-tool+skill-or-tool"
 	case magicInitiateFeat:
-		return "list=cleric|druid|wizard+ability=intelligence|wisdom|charisma+cantrips=ID,ID+spell=ID"
+		list := fixture.fixedInitiateList(grant)
+		if list == "" {
+			list = "cleric|druid|wizard"
+		}
+		return "list=" + list + "+ability=intelligence|wisdom|charisma+cantrips=ID,ID+spell=ID"
 	}
 	return ""
 }

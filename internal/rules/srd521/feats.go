@@ -424,7 +424,7 @@ func projectFeatSelectionFixture(sheet *CharacterSheet, b *Build, level, hp, max
 			offered = true
 			sheet.CreationChoices = append(sheet.CreationChoices, options...)
 			for _, c := range compose {
-				status.Compose = append(status.Compose, grant.ID+"/"+c.id+"/"+choiceTemplate(c))
+				status.Compose = append(status.Compose, grant.ID+"/"+c.id+"/"+f.choiceTemplate(grant.ID, c))
 			}
 		}
 		sheet.FeatGrants = append(sheet.FeatGrants, status)
@@ -573,7 +573,7 @@ func ResolveFeatSelection(b *Build, sheet *CharacterSheet, level int, entry stri
 			return nil, nil, err
 		}
 	case multi:
-		return nil, nil, fmt.Errorf("%s needs its choices: %s", named.name, choiceTemplate(named))
+		return nil, nil, fmt.Errorf("%s needs its choices: %s", named.name, b.FeatSelection.choiceTemplate(chosen.Grant, named))
 	case len(parts) == 3:
 		increases, ok := parseIncreases(parts[2])
 		if !ok {
@@ -589,6 +589,9 @@ func ResolveFeatSelection(b *Build, sheet *CharacterSheet, level int, entry stri
 	grant, f, err := state.choose(grants, chosen)
 	if err != nil {
 		return nil, nil, err
+	}
+	if list := b.FeatSelection.fixedInitiateList(grant.ID); list != "" && (chosen.Spells == nil || chosen.Spells.List != list) {
+		return nil, nil, fmt.Errorf("this background requires the %s spell list", list)
 	}
 	// Feats are taken in grant order, as the sheet lists them.
 	if open, ok := state.firstOpen(grants); !ok || open.ID != grant.ID {
