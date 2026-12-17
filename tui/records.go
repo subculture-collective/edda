@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"errors"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/google/uuid"
@@ -23,6 +24,7 @@ type recordsEngine interface {
 
 // recordsLoadedMsg answers one read of the campaign's records.
 type recordsLoadedMsg struct {
+	session *recordPoll
 	// read numbers the reads, so a late answer cannot replace a newer one.
 	read    int
 	records *game.PlayerRecords
@@ -38,6 +40,7 @@ const (
 
 // recordViews are the tabs that show the campaign's records.
 type recordViews struct {
+	poll      *recordPoll
 	gm        gmControls
 	character *character.Model
 	inventory *inventory.Model
@@ -76,23 +79,34 @@ func (a App) readRecords() tea.Cmd {
 	if !ok {
 		return nil
 	}
+	poll := a.records.poll
 	ctx, campaign, read := a.ctx, dbutil.FromPgtype(a.campaign.ID), a.recordsRead
 	return func() tea.Msg {
-		records, err := reader.PlayerRecords(ctx, campaign)
-		return recordsLoadedMsg{read: read, records: records, err: err}
+		readCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		records, err := reader.PlayerRecords(readCtx, campaign)
+		return recordsLoadedMsg{session: poll, read: read, records: records, err: err}
 	}
 }
 
 // rereadRecords starts a read that replaces any still on its way.
 func (a *App) rereadRecords() tea.Cmd {
 	a.recordsRead++
+	if p := a.records.poll; p != nil {
+		// Mark a running snapshot obsolete and fold any burst into one follow-up.
+		if p.busy {
+			return nil
+		}
+		p.busy = true
+		p.running = a.recordsRead
+	}
 	a.recordsFailed = false
 	return a.readRecords()
 }
 
 // showRecords puts the answer to the latest read on the data tabs.
 func (a *App) showRecords(msg recordsLoadedMsg) {
-	if msg.read != a.recordsRead {
+	if msg.session != a.records.poll || msg.read != a.recordsRead {
 		return
 	}
 	if msg.err != nil {
