@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -48,6 +49,26 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	}
 	if receipt.Kind == srd521.ChooseOrigin && envelope.Build.FeatSelection != nil {
 		f := envelope.Build.FeatSelection
+		if strings.HasPrefix(receipt.Choice, "human/") {
+			size, err := f.SelectHuman(receipt.Choice)
+			if err != nil || pc.Level != 1 {
+				return nil, ErrActionRefresh
+			}
+			saved, err := json.Marshal(f)
+			if err != nil {
+				return nil, err
+			}
+			var updated []byte
+			if err = tx.QueryRow(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,feat_selection}',$1::jsonb)||jsonb_build_object('srd521_size',$4::text),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 RETURNING stats`, saved, pc.ID, campaignID, size).Scan(&updated); err != nil {
+				return nil, err
+			}
+			if _, err = srd521.Project(updated, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err != nil {
+				return nil, ErrActionRefresh
+			}
+			receipt.Choice = ""
+			receipt.Reason = "Origin choice recorded."
+			return receipt, nil
+		}
 		pack, err := f.SelectBackground(receipt.Choice)
 		if err != nil || pc.Level != 1 {
 			return nil, ErrActionRefresh

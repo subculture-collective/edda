@@ -371,7 +371,30 @@ func projectBuild(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, erro
 		if err != nil {
 			return nil, err
 		}
-		return projectFeatSelectionFixture(sheet, b, level, hp, maxHP, xp)
+		if b.FeatSelection.HumanChoice != nil {
+			size := CharacterSize(stats)
+			if !b.FeatSelection.humanValid(level, size) {
+				return nil, fmt.Errorf("invalid Human origin")
+			}
+			if size != "" {
+				sheet.Size = size
+				speed := derived(Term{Label: "Human walking Speed", Value: 30, SourceID: humanSource})
+				sheet.Speed = &speed
+			}
+		}
+		sheet, err = projectFeatSelectionFixture(sheet, b, level, hp, maxHP, xp)
+		if err == nil && b.FeatSelection.Resourceful() {
+			sheet.CreationChoices = append(sheet.CreationChoices, CreationChoice{Kind: LongRest, EntryID: ResourcefulRest, Label: "Long Rest with Resourceful"})
+			if held, e := DecodeHeroicInspiration(stats); e == nil && held {
+				var declaration struct {
+					Recipient string `json:"srd521_resourceful_recipient"`
+				}
+				if json.Unmarshal(stats, &declaration) == nil && declaration.Recipient != "" {
+					sheet.CreationChoices = append(sheet.CreationChoices, CreationChoice{Kind: LongRest, EntryID: ResourcefulShare, Label: "Long Rest and offer the extra Heroic Inspiration to your declared party member"})
+				}
+			}
+		}
+		return sheet, err
 	}
 	// A creation choice build is projected only as its isolated fixture.
 	if b != nil && b.CreationChoices != nil {

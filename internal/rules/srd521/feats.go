@@ -41,6 +41,7 @@ const (
 // Background is one of the four SRD backgrounds, whose origin feat is fixed;
 // a Human Species adds Versatile's origin feat of choice (PDF pp. 83 and 86).
 type FeatSelectionFixture struct {
+	HumanChoice      *HumanChoice      `json:"human_choice,omitempty"`
 	BackgroundChoice *BackgroundChoice `json:"background_choice,omitempty"`
 	Profile          string            `json:"profile"`
 	Entitled         bool              `json:"isolated_entitlement"`
@@ -339,6 +340,9 @@ func replayFeats(b *Build, level int) (featState, error) {
 	for _, tool := range classTraitTable[b.Class].tools {
 		s.proficient[tool] = true
 	}
+	if h := b.FeatSelection.HumanChoice; h != nil && h.Skill != nil {
+		s.proficient[h.Skill.ID] = true
+	}
 	if c := b.FeatSelection.BackgroundChoice; c != nil {
 		for _, g := range c.Grants {
 			s.proficient[g.ID] = true
@@ -405,6 +409,9 @@ func projectFeatSelectionFixture(sheet *CharacterSheet, b *Build, level, hp, max
 	if c := f.BackgroundChoice; c != nil {
 		projected.Skills = trainedCreationSkills(b.Skills, c.Grants)
 	}
+	if h := f.HumanChoice; h != nil && h.Skill != nil {
+		projected.Skills = trainedCreationSkills(projected.Skills, []CreationGrant{*h.Skill})
+	}
 	if err := shared.project(sheet, &projected, level, hp, maxHP, xp); err != nil {
 		return nil, err
 	}
@@ -412,6 +419,9 @@ func projectFeatSelectionFixture(sheet *CharacterSheet, b *Build, level, hp, max
 	grants := featGrants(b.Class, level, f)
 	if c := f.BackgroundChoice; c != nil && c.Entry == "" {
 		sheet.CreationChoices = backgroundChoices()
+		grants = nil
+	} else if h := f.HumanChoice; h != nil && h.Skill == nil {
+		sheet.CreationChoices = humanChoices()
 		grants = nil
 	}
 	offered := false
@@ -567,6 +577,9 @@ type FeatSelection struct {
 func ResolveFeatSelection(b *Build, sheet *CharacterSheet, level int, entry string) (*CreationChoiceReceipt, *SelectedFeat, error) {
 	if !IsFeatSelectionFixture(sheet) || b == nil || b.FeatSelection == nil {
 		return nil, nil, fmt.Errorf("unavailable feat selection")
+	}
+	if h := b.FeatSelection.HumanChoice; h != nil && h.Skill == nil {
+		return nil, nil, fmt.Errorf("choose size and Skillful first")
 	}
 	if c := b.FeatSelection.BackgroundChoice; c != nil && c.Entry == "" {
 		return nil, nil, fmt.Errorf("choose a background first")
