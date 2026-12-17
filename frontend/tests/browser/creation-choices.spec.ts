@@ -103,16 +103,17 @@ for (const width of [1440, 390]) {
 }
 
 for (const width of [1440, 390]) {
-  for (const scenario of ['score assignment', 'origin roll', 'ability roll', 'background', 'human', 'resourceful']) {
+  for (const scenario of ['score assignment', 'origin roll', 'ability roll', 'background', 'human', 'resourceful', 'campaign background']) {
     const human = scenario === 'human';
     const share = scenario === 'resourceful';
-    const background = scenario === 'background';
+    const authored = scenario === 'campaign background';
+    const background = scenario === 'background' || authored;
     const scores = scenario === 'score assignment';
     const roll = scenario === 'ability roll';
     test(`${scenario} survives lost delivery without a second confirmation at ${width}px`, async ({ page, game }) => {
       await page.setViewportSize({ width, height: 844 });
-      const intent = { actor_id: 'hero', kind: share ? 'rest-long' : 'choose-origin', entry_id: share ? 'resourceful-share' : human ? 'human/small/insight' : background ? 'background/soldier/a/dragonchess' : roll ? 'roll-abilities' : scores ? 'increase-strength-2-constitution-1' : 'roll-language' };
-      const choice = { ...intent, label: share ? 'Long Rest and offer the extra Heroic Inspiration to your declared party member' : human ? 'Small Human (Humanoid), Speed 30 feet. Skillful: Insight. Choose one Origin feat with Versatile.' : background ? 'Soldier A: Spear, Shortbow, Arrows (20), Gaming Set (Dragonchess), Healer\'s Kit, Quiver, Traveler\'s Clothes, 14 GP. Proficiencies: Athletics, Intimidation, Gaming Set (Dragonchess). Feat: Savage Attacker.' : roll ? 'Roll six sets of 4d6' : scores ? 'Soldier adjustment: strength +2, constitution +1' : 'Roll a standard language' };
+      const intent = { actor_id: 'hero', kind: share ? 'rest-long' : 'choose-origin', entry_id: authored ? 'background/gm/b90cdb50-ec1f-4001-86cc-53483fb94dcb/a/210' : share ? 'resourceful-share' : human ? 'human/small/insight' : background ? 'background/soldier/a/dragonchess' : roll ? 'roll-abilities' : scores ? 'increase-strength-2-constitution-1' : 'roll-language' };
+      const choice = { ...intent, label: authored ? 'Deckhand A: Navigator’s Tools, 25 GP. strength +2, dexterity +1. Skills: athletics, perception. Tool: Navigator’s Tools. Feat: Skilled.' : share ? 'Long Rest and offer the extra Heroic Inspiration to your declared party member' : human ? 'Small Human (Humanoid), Speed 30 feet. Skillful: Insight. Choose one Origin feat with Versatile.' : background ? 'Soldier A: Spear, Shortbow, Arrows (20), Gaming Set (Dragonchess), Healer\'s Kit, Quiver, Traveler\'s Clothes, 14 GP. Proficiencies: Athletics, Intimidation, Gaming Set (Dragonchess). Feat: Savage Attacker.' : roll ? 'Roll six sets of 4d6' : scores ? 'Soldier adjustment: strength +2, constitution +1' : 'Roll a standard language' };
       let confirmations = 0;
       let saved: unknown = null;
       await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: {
@@ -140,6 +141,14 @@ for (const width of [1440, 390]) {
       const menu = page.getByLabel('Character action');
       await menu.selectOption(`${intent.kind}:${intent.entry_id}`);
       await page.getByRole('button', { name: 'Preview action', exact: true }).click();
+      if (authored) {
+        await page.getByRole('button', { name: 'Cancel background choice' }).press('Enter');
+        await expect(menu).toBeFocused();
+        await expect(menu).toHaveValue('');
+        expect(confirmations).toBe(0);
+        await menu.selectOption(`choose-origin:${intent.entry_id}`);
+        await page.getByRole('button', { name: 'Preview action', exact: true }).click();
+      }
       await expect(page.getByText(/Halfling|6 5 4 1/)).toHaveCount(0);
       await page.getByRole('button', { name: 'Confirm action', exact: true }).press('Enter');
       await expect(page.getByRole('alert').filter({ hasText: 'Could not confirm delivery' })).toBeVisible();

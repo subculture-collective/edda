@@ -66,3 +66,46 @@ request with `false` to revoke before confirmation. Both operations return
 The ruling grants no entitlement. The player still confirms through the shared
 action path, which rechecks approval. The private sheet shows saved alignment
 and languages, including Common, without showing the ruling.
+
+## Published campaign backgrounds
+
+The campaign owner acting as GM publishes one immutable version with
+`PUT /campaigns/{id}/backgrounds`. For example, this Deckhand package includes
+Navigator’s Tools worth 25 GP and 25 GP in coins.
+
+```json
+{
+  "version_id": "b90cdb50-ec1f-4001-86cc-53483fb94dcb",
+  "source_version": "5.2.1",
+  "definition": {
+    "name": "Deckhand",
+    "abilities": ["strength", "dexterity", "wisdom"],
+    "feat": "skilled",
+    "skills": ["athletics", "perception"],
+    "tool": "srd-5.2.1:content/items/navigators-tools/variant/standard",
+    "items": [
+      {"identity": "srd-5.2.1:content/items/navigators-tools/variant/standard", "quantity": 1}
+    ],
+    "gold": 25
+  }
+}
+```
+
+The GM supplies catalogue variant IDs. The server calculates the total in
+copper pieces and rejects armor, Shields, Martial weapons and unlisted costs.
+A successful request or exact replay returns 204. Reusing the UUID with a
+changed definition returns 409. Use a fresh UUID for a revision or a customized
+printed background. Existing characters keep the selected version.
+
+Publication alone grants nothing. The isolated level-one feat fixture needs
+a pending `background_choice` at version `5.2.1` with a server-supplied
+`campaign.assignment` containing the score method, base scores matching the
+build and any trusted rolls. The player chooses a package or 50 GP and a legal
+score increase in the character action menu or through `/choices`. For example,
+`/choose background/gm/b90cdb50-ec1f-4001-86cc-53483fb94dcb/a/210` previews
+the package with +2 Strength and +1 Dexterity. Use `/cancel-choice` or
+`/confirm-choice`. Skilled and Magic Initiate retain their existing linked
+feat choices. Public character creation does not supply this fixture.
+
+Rules adapted from SRD 5.2.1 pp. 19, 83 and 192–193 under CC BY 4.0.
+See [attribution and adaptation notice](srd-5.2.1-conformance.md).

@@ -48,9 +48,16 @@ func RolledScores(dice []int) ([]int, error) {
 
 // Scores validates the entire assignment before applying one background.
 func (a AbilityRecord) Scores() (map[string]int, error) {
-	invalid := errors.New("invalid creation ability assignment")
 	allowed, ok := backgroundAbilities[a.Background]
-	if !ok || len(a.Base) != 6 || a.Method != "random" && len(a.Rolls) > 0 {
+	if !ok {
+		return nil, errors.New("invalid creation ability assignment")
+	}
+	return a.scoresFor(allowed)
+}
+
+func (a AbilityRecord) scoresFor(allowed [3]string) (map[string]int, error) {
+	invalid := errors.New("invalid creation ability assignment")
+	if len(a.Base) != 6 || a.Method != "random" && len(a.Rolls) > 0 {
 		return nil, invalid
 	}
 	var expected []int
@@ -305,7 +312,16 @@ func PrivateOriginResults(stats []byte) []string {
 	if f := envelope.Build.FeatSelection; f != nil && f.Profile == FeatSelectionFixtureProfile && f.Entitled {
 		var records []string
 		if f.BackgroundChoice != nil && f.backgroundValid(1) {
-			if pack, ok := backgroundEntry(f.BackgroundChoice.Entry); ok {
+			if c := f.BackgroundChoice.Campaign; c != nil {
+				if f.BackgroundChoice.Entry == "" {
+					return []string{"Choose a published campaign background. If none is available, ask the GM to publish one."}
+				}
+				_, _, label, err := c.resolve(f.BackgroundChoice.Entry)
+				if err != nil {
+					return nil
+				}
+				records = append(records, label)
+			} else if pack, ok := backgroundEntry(f.BackgroundChoice.Entry); ok {
 				records = append(records, pack.summary())
 			} else {
 				return []string{"Choose one background and its starting equipment."}

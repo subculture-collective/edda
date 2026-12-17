@@ -182,7 +182,9 @@ func featClasses(class string) creationChoiceClass {
 // featGrants lists the fixture's grants in the order they are gained.
 func featGrants(class string, level int, f *FeatSelectionFixture) []FeatGrant {
 	var grants []FeatGrant
-	if bg, ok := originBackgrounds[f.Background]; ok {
+	if c := f.BackgroundChoice; c != nil && c.Campaign != nil && c.Campaign.Definition != nil {
+		grants = append(grants, FeatGrant{"background", "Campaign background origin feat", FeatOrigin, c.Campaign.Definition.Feat, c.Campaign.source()})
+	} else if bg, ok := originBackgrounds[f.Background]; ok {
 		id, _, _ := strings.Cut(bg.feat, "/")
 		grants = append(grants, FeatGrant{"background", "Background origin feat (" + strings.ToUpper(f.Background[:1]) + f.Background[1:] + ")", FeatOrigin, id, subclassCatalogue + "origin/" + f.Background})
 	}
@@ -395,6 +397,20 @@ func projectFeatSelectionFixture(sheet *CharacterSheet, b *Build, level, hp, max
 	f := b.FeatSelection
 	class, known := featClass(b.Class)
 	_, background := originBackgrounds[f.Background]
+	if c := f.BackgroundChoice; c != nil && c.Campaign != nil {
+		scores := c.Campaign.Assignment.Base
+		if c.Entry != "" {
+			_, adjusted, _, err := c.Campaign.resolve(c.Entry)
+			if err != nil {
+				return nil, err
+			}
+			scores = adjusted
+			background = true
+		}
+		if !maps.Equal(scores, b.Abilities) {
+			return nil, ErrAuthoredBackground
+		}
+	}
 	if !f.backgroundValid(level) || !known || level < 1 || level > 20 || f.Profile != FeatSelectionFixtureProfile || !f.Entitled || (f.Background != "" && !background) || (f.Species != "" && f.Species != "human") || b.CreationChoices != nil || b.Bard != nil || b.Barbarian != nil || featFixtureConflicts(b) || b.Armor != "none" || len(b.Expertise) > 0 {
 		return nil, fmt.Errorf("supported feat selection projection: the entitled isolated feat selection fixture only")
 	}
@@ -418,7 +434,9 @@ func projectFeatSelectionFixture(sheet *CharacterSheet, b *Build, level, hp, max
 	sheet.Scope = fmt.Sprintf("%s-%d%s", b.Class, level, featSelectionScopeSuffix)
 	grants := featGrants(b.Class, level, f)
 	if c := f.BackgroundChoice; c != nil && c.Entry == "" {
-		sheet.CreationChoices = backgroundChoices()
+		if c.Campaign == nil {
+			sheet.CreationChoices = backgroundChoices()
+		}
 		grants = nil
 	} else if h := f.HumanChoice; h != nil && h.Skill == nil {
 		sheet.CreationChoices = humanChoices()

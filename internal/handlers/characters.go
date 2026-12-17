@@ -70,6 +70,12 @@ func (h *CharacterHandlers) GetCharacter(w http.ResponseWriter, r *http.Request)
 		}
 		if campaign.Status == "active" {
 			response.Sheet.OriginResults = results
+			if pc.Level == 1 && pc.Hp == pc.MaxHp && pc.Experience == 0 {
+				if _, err := game.CampaignBackgroundChoices(r.Context(), h.Pool, campaignID, pc.Stats, response.Sheet, ""); err != nil {
+					writeError(w, http.StatusInternalServerError, "could not load character choices")
+					return
+				}
+			}
 		}
 		w.Header().Set("Cache-Control", "private, no-store")
 	}

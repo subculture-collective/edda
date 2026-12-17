@@ -69,7 +69,17 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 			receipt.Reason = "Origin choice recorded."
 			return receipt, nil
 		}
-		pack, err := f.SelectBackground(receipt.Choice)
+		var pack srd521.EquipmentPackage
+		var err error
+		delta := 0
+		if c := prepared.CampaignBackground; c != nil {
+			if pc.HP != pc.MaxHP || pc.Experience != 0 {
+				return nil, ErrActionRefresh
+			}
+			pack, delta, err = envelope.Build.SelectCampaignBackground(receipt.Choice, *c)
+		} else {
+			pack, err = f.SelectBackground(receipt.Choice)
+		}
 		if err != nil || pc.Level != 1 {
 			return nil, ErrActionRefresh
 		}
@@ -78,7 +88,18 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 			return nil, err
 		}
 		var updated []byte
-		if err = tx.QueryRow(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,feat_selection}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 RETURNING stats`, saved, pc.ID, campaignID).Scan(&updated); err != nil {
+		if prepared.CampaignBackground != nil {
+			scores, marshalErr := json.Marshal(envelope.Build.Abilities)
+			if marshalErr != nil {
+				return nil, marshalErr
+			}
+			err = tx.QueryRow(ctx, `UPDATE player_characters SET stats=jsonb_set(jsonb_set(stats,'{srd521,feat_selection}',$1::jsonb),'{srd521,abilities}',$4::jsonb),hp=hp+$5,max_hp=max_hp+$5,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 RETURNING stats`, saved, pc.ID, campaignID, scores, delta).Scan(&updated)
+			pc.HP += delta
+			pc.MaxHP += delta
+		} else {
+			err = tx.QueryRow(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,feat_selection}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 RETURNING stats`, saved, pc.ID, campaignID).Scan(&updated)
+		}
+		if err != nil {
 			return nil, err
 		}
 		if _, err = srd521.Project(updated, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err != nil {
@@ -177,7 +198,7 @@ func (e *Engine) CreationChoices(ctx context.Context, campaignID uuid.UUID) ([]s
 	if err != nil {
 		return nil, err
 	}
-	return openCreationChoices(pc), nil
+	return e.openCreationChoices(ctx, campaignID, pc)
 }
 
 // PreviewCreationChoice previews the open option an entry ID names. It returns
@@ -190,7 +211,11 @@ func (e *Engine) PreviewCreationChoice(ctx context.Context, campaignID uuid.UUID
 	if err != nil {
 		return nil, err
 	}
-	for _, choice := range openCreationChoices(pc) {
+	choices, err := e.openCreationChoices(ctx, campaignID, pc)
+	if err != nil {
+		return nil, err
+	}
+	for _, choice := range choices {
 		if choice.EntryID == entry {
 			prepared, err := game.PrepareStoredAction(ctx, e.baseDB, campaign, pc, game.ActionIntent{ActorID: pc.ID, Kind: choice.Kind, EntryID: choice.EntryID}, false)
 			if err != nil {
@@ -229,12 +254,17 @@ func (e *Engine) PreviewCreationChoice(ctx context.Context, campaignID uuid.UUID
 
 // openCreationChoices reads the options from the projected sheet; a build with
 // no sheet has none.
-func openCreationChoices(pc domain.PlayerCharacter) []srd521.CreationChoice {
+func (e *Engine) openCreationChoices(ctx context.Context, campaignID uuid.UUID, pc domain.PlayerCharacter) ([]srd521.CreationChoice, error) {
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil {
-		return nil
+		return nil, nil
 	}
-	return sheet.CreationChoices
+	if pc.Level == 1 && pc.HP == pc.MaxHP && pc.Experience == 0 {
+		if _, err := game.CampaignBackgroundChoices(ctx, e.baseDB, campaignID, pc.Stats, sheet, ""); err != nil {
+			return nil, err
+		}
+	}
+	return sheet.CreationChoices, nil
 }
 
 // confirmFeatSelection saves the feat with its grant and the maximum Hit
