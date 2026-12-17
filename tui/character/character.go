@@ -318,6 +318,9 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 	}
 
 	lines = section(lines, "Abilities and saves")
+	if sheet.StartingScores != "" {
+		add("%s", sheet.StartingScores)
+	}
 	for _, name := range abilityOrder {
 		ability := sheet.Abilities[name]
 		add("%s %d (%+d), save %+d", words(name), ability.Score, ability.Modifier.Value, sheet.Saves[name].Value)

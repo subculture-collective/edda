@@ -247,6 +247,7 @@ export interface CounterspellReceipt {
   check?: CheckReceipt; spell?: SpellReceipt; source_ids: string[];
 }
 export interface CharacterSheetProjection {
+  starting_scores?: string;
   origin_results?: string[];
   creation_choices?: { kind: string; entry_id: string; label: string }[];
   // The feat selection fixture's grants: the saved feat or why none is open.

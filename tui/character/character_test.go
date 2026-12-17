@@ -206,3 +206,20 @@ func TestViewSaysWhenTheRulesSheetIsUnavailable(t *testing.T) {
 		})
 	}
 }
+
+func TestStartingScoresOnCharacterSheet(t *testing.T) {
+	b, err := srd521.SupportedBuildForConcept("Human Fighter", "Soldier")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stats, err := b.Stats()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sheet, err := srd521.Project(stats, 1, 12, 12, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view := screen(&game.CharacterRecord{PlayerCharacter: domain.PlayerCharacter{Name: "Fighter", Level: 1, HP: 12, MaxHP: 12, Status: "active", Stats: stats}, RulesVersion: "srd-5.2.1", Sheet: sheet})
+	assertShows(t, view, "Standard Array, Soldier", "STR 15 + 1", "CON 13 + 1")
+}

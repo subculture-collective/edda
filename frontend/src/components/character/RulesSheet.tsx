@@ -52,6 +52,7 @@ export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialP
       {Object.entries(sheet.defenses).map(([name,value]) => <RuleValue key={name} label={name} value={value} />)}
     </dl>
     <h3 className="font-heading text-gold">Abilities and saves</h3>
+    {sheet.starting_scores && <p>{sheet.starting_scores}</p>}
     <dl className="grid gap-3 sm:grid-cols-2">{Object.entries(sheet.abilities).map(([name,ability]) => <div key={name}>
       <p className="capitalize">{name}: {ability.score}</p>
       <RuleValue label={`${name} modifier`} value={ability.modifier} />

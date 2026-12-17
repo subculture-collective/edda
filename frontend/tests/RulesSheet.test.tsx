@@ -69,3 +69,12 @@ it('lists a feat grant’s saved choice and the entry its linked choices take', 
  expect(feats).toHaveTextContent('Background origin feat (Acolyte): Skilled (proficiency in Stealth, Perception, Thieves Tools)');
  expect(feats).toHaveTextContent('Human Versatile origin feat: open. Its linked choices aren’t offered in the web app yet; the terminal takes /choose versatile/magic-initiate/list=cleric|druid|wizard+ability=intelligence|wisdom|charisma+cantrips=ID,ID+spell=ID');
 });
+
+it('shows the saved starting assignment only when supplied by the server', () => {
+  const sheet = fixture.sheet as unknown as CharacterSheetProjection;
+  const summary = 'Starting scores (Standard Array, Soldier): STR 15 + 1, DEX 14 + 1, CON 13 + 1, INT 8, WIS 10, CHA 12';
+  const { rerender } = render(<RulesSheet sheet={{ ...sheet, starting_scores: summary }} />);
+  expect(screen.getByText(summary)).toBeVisible();
+  rerender(<RulesSheet sheet={sheet} />);
+  expect(screen.queryByText(summary)).toBeNull();
+});

@@ -274,6 +274,9 @@ func TestIntegrationSRDMartialCreationPersistsOnlySupportedBuild(t *testing.T) {
 	if pc[0].Status != "active" || pc[0].Hp != 12 || pc[0].MaxHp != 12 {
 		t.Fatalf("character state = %+v", pc[0])
 	}
+	if reloaded, err := srd521.Project(pc[0].Stats, 1, int(pc[0].Hp), int(pc[0].MaxHp), 0); err != nil || !strings.Contains(reloaded.StartingScores, "Soldier): STR 15 + 1, DEX 14 + 1, CON 13 + 1") {
+		t.Fatalf("starting score record missing after reload: %v", err)
+	}
 	if !strings.Contains(string(pc[0].Stats), "Lawful Good") {
 		t.Fatal("descriptive guided choices were lost")
 	}
@@ -442,6 +445,9 @@ func TestIntegrationSRDCasterCreationCanCast(t *testing.T) {
 	sheet, err := srd521.Project(pc.Stats, 1, int(pc.Hp), int(pc.MaxHp), 0)
 	if err != nil || sheet.Spellcasting.Modifier.Value != 3 || sheet.Resources[0].Current != 2 {
 		t.Fatalf("sheet=%+v err=%v", sheet, err)
+	}
+	if reloaded, err := srd521.Project(pc.Stats, 1, int(pc.Hp), int(pc.MaxHp), 0); err != nil || !strings.Contains(reloaded.StartingScores, "Acolyte): STR 10, DEX 12, CON 14, INT 8 + 1, WIS 15 + 1, CHA 13 + 1") {
+		t.Fatalf("starting score record missing after reload: %v", err)
 	}
 	items, err := q.ListItemsByPlayer(ctx, statedb.ListItemsByPlayerParams{CampaignID: result.Campaign.ID, PlayerCharacterID: pc.ID})
 	if err != nil || len(items) != 6 {
