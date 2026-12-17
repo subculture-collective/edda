@@ -48,9 +48,16 @@ func RolledScores(dice []int) ([]int, error) {
 
 // Scores validates the entire assignment before applying one background.
 func (a AbilityRecord) Scores() (map[string]int, error) {
-	invalid := errors.New("invalid creation ability assignment")
 	allowed, ok := backgroundAbilities[a.Background]
-	if !ok || len(a.Base) != 6 || a.Method != "random" && len(a.Rolls) > 0 {
+	if !ok {
+		return nil, errors.New("invalid creation ability assignment")
+	}
+	return a.scoresFor(allowed)
+}
+
+func (a AbilityRecord) scoresFor(allowed [3]string) (map[string]int, error) {
+	invalid := errors.New("invalid creation ability assignment")
+	if len(a.Base) != 6 || a.Method != "random" && len(a.Rolls) > 0 {
 		return nil, invalid
 	}
 	var expected []int
