@@ -17,7 +17,7 @@ import (
 // confirmCreationChoice saves the previewed choice on the isolated build and,
 // for starting equipment, adds the package's records and its one coin record.
 // The caller's transaction also records the receipt and history.
-func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction) (*srd521.CreationChoiceReceipt, error) {
+func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, dice srd521.Dice) (*srd521.CreationChoiceReceipt, error) {
 	receipt := prepared.CreationChoice
 	if receipt == nil {
 		return nil, ErrActionRefresh
@@ -50,7 +50,15 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	if fixture == nil {
 		return nil, ErrActionRefresh
 	}
-	receipt.Apply(fixture)
+	if receipt.Kind == srd521.ChooseOrigin {
+		if fixture.Origin == nil || fixture.Origin.Confirm(receipt.Choice, dice) != nil {
+			return nil, ErrActionRefresh
+		}
+		receipt.Choice = ""
+		receipt.Reason = "Origin choice recorded."
+	} else {
+		receipt.Apply(fixture)
+	}
 	saved, err := json.Marshal(fixture)
 	if err != nil {
 		return nil, err

@@ -436,3 +436,52 @@ func TestIntegrationOriginProvenance(t *testing.T) {
 		})
 	}
 }
+
+func TestIntegrationOriginRolls(t *testing.T) {
+	c := newClassTable(t, "creation_choice.json", 1, 14, 0, func(b map[string]any) {
+		b["creation_choices"].(map[string]any)["origin"] = srd521.OriginRecord{Version: "5.2.1", Background: "soldier"}
+	})
+	read := func() srd521.OriginRecord {
+		var data []byte
+		c.must(testPool.QueryRow(context.Background(), "SELECT stats->'srd521'->'creation_choices'->'origin' FROM player_characters WHERE id=$1", c.actor).Scan(&data))
+		var record srd521.OriginRecord
+		c.must(json.Unmarshal(data, &record))
+		return record
+	}
+	choose := func(entry string, dice ...int) {
+		t.Helper()
+		before := campaignSnapshot(t, c.campaign)
+		request := c.request(game.ActionIntent{Kind: srd521.ChooseOrigin, EntryID: entry}, uuid.Nil)
+		if before != campaignSnapshot(t, c.campaign) {
+			t.Fatal("preview wrote")
+		}
+		c.rollsBack(request, dice, [2]string{"player_characters", "UPDATE"}, [2]string{"turn_attempts", "INSERT"}, [2]string{"session_logs", "INSERT"})
+		result := c.confirm(request, dice...)
+		saved := campaignSnapshot(t, c.campaign)
+		replay := c.confirm(request)
+		if result.TurnNumber != replay.TurnNumber || saved != campaignSnapshot(t, c.campaign) || choiceReceipt(t, replay).Choice != "" {
+			t.Fatal("replayed or disclosed private choice")
+		}
+		conflict := request
+		conflict.Intent.EntryID = "language-orc"
+		c.refused(conflict, engine.ErrActionIDConflict)
+	}
+	choose("roll-language", 9)
+	choose("roll-language", 10)
+	if got := read().History; !slices.Equal(got, []srd521.LanguageStep{{Language: "Halfling", Roll: 10}, {Language: "Halfling", Roll: 11}}) {
+		t.Fatalf("duplicate roll: %+v", got)
+	}
+	choose("language-dwarvish")
+	if c.prepare(game.ActionIntent{Kind: srd521.ChooseOrigin, EntryID: "roll-language"}).Available {
+		t.Fatal("third extra language")
+	}
+	choose("roll-abilities", slices.Repeat([]int{0, 2, 4, 5}, 6)...)
+	record := read()
+	records, done, err := srd521.CreationLanguages(record.History)
+	if err != nil || !done || records[2].Language != "Dwarvish" || !slices.Equal(record.Rolls, slices.Repeat([]int{1, 3, 5, 6}, 6)) {
+		t.Fatalf("reload: %+v", record)
+	}
+	if c.prepare(game.ActionIntent{Kind: srd521.ChooseOrigin, EntryID: "roll-abilities"}).Available {
+		t.Fatal("reroll offered")
+	}
+}

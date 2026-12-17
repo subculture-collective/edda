@@ -3,6 +3,7 @@ package srd521
 import (
 	"errors"
 	"slices"
+	"strings"
 )
 
 // SRD 5.2.1 pp. 20–22, 83 (adapted, see Attribution). These are
@@ -109,7 +110,7 @@ type LanguageStep struct {
 // CreationLanguages replays a partial history. A repeated roll consumes a
 // step but leaves the slot open. The caller must require complete to finish.
 func CreationLanguages(history []LanguageStep) (records []LanguageProvenance, complete bool, err error) {
-	rows := [...]int{1, 2, 3, 3, 4, 4, 5, 6, 7, 8, 8, 9}
+	rows := languageRows
 	records = []LanguageProvenance{{"Common", "creation", languageTableSource}}
 	for _, step := range history {
 		index := slices.Index(StandardLanguages, step.Language)
@@ -136,4 +137,86 @@ func AlignmentAllowed(name string, approved bool) bool {
 		return approved
 	}
 	return false
+}
+
+const ChooseOrigin = "choose-origin"
+
+var languageRows = [...]int{1, 2, 3, 3, 4, 4, 5, 6, 7, 8, 8, 9}
+
+// OriginRecord is stored only on the explicitly entitled creation fixture.
+// The background is a preselected identity, never a request for equipment.
+type OriginRecord struct {
+	Version    string         `json:"version"`
+	Background string         `json:"background"`
+	History    []LanguageStep `json:"history,omitempty"`
+	Rolls      []int          `json:"rolls,omitempty"`
+}
+
+func languageEntry(name string) string {
+	return "language-" + strings.ToLower(strings.ReplaceAll(name, " ", "-"))
+}
+
+func (o OriginRecord) options() ([]CreationChoice, error) {
+	if _, ok := originBackgrounds[o.Background]; !ok || o.Version != "5.2.1" {
+		return nil, errors.New("unsupported origin")
+	}
+	records, complete, err := CreationLanguages(o.History)
+	if err != nil {
+		return nil, err
+	}
+	var choices []CreationChoice
+	add := func(id, label string) {
+		choices = append(choices, CreationChoice{Kind: ChooseOrigin, EntryID: id, Label: label})
+	}
+	if !complete {
+		for _, name := range StandardLanguages[1:] {
+			if len(records) == 2 && name == records[1].Language {
+				continue
+			}
+			add(languageEntry(name), "Choose "+name)
+		}
+		add("roll-language", "Roll 1d12 for a standard language. A repeated roll leaves the choice open.")
+	}
+	if len(o.Rolls) == 0 {
+		add("roll-abilities", "Roll six sets of 4d6 once, keeping the highest three in each set.")
+	} else if _, err := RolledScores(o.Rolls); err != nil {
+		return nil, err
+	}
+	return choices, nil
+}
+
+// Confirm rechecks the open option and consumes dice only inside the owner's
+// transaction. A rejected roll leaves the receiver unchanged.
+func (o *OriginRecord) Confirm(entry string, dice Dice) error {
+	choices, err := o.options()
+	i := slices.IndexFunc(choices, func(c CreationChoice) bool { return c.EntryID == entry })
+	if err != nil || i < 0 {
+		return errors.New("unavailable origin choice")
+	}
+	switch entry {
+	case "roll-abilities":
+		rolls := make([]int, 24)
+		for i := range rolls {
+			rolls[i] = dice.Intn(6) + 1
+		}
+		if _, err := RolledScores(rolls); err != nil {
+			return err
+		}
+		o.Rolls = rolls
+	case "roll-language":
+		roll := dice.Intn(12) + 1
+		if roll < 1 || roll > 12 {
+			return errors.New("invalid language roll")
+		}
+		o.History = append(o.History, LanguageStep{StandardLanguages[languageRows[roll-1]], roll})
+	default:
+		for _, name := range StandardLanguages[1:] {
+			if languageEntry(name) == entry {
+				o.History = append(o.History, LanguageStep{Language: name})
+				return nil
+			}
+		}
+		return errors.New("unavailable language")
+	}
+	return nil
 }
