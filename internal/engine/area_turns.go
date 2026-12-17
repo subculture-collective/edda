@@ -295,7 +295,7 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 	case srd521.GreaseSpell:
 		switch {
 		case ok:
-		case actor.Prone:
+		case actor.IsProne():
 			receipt.Reason += " It is already Prone."
 		default:
 			actor.Prone = true

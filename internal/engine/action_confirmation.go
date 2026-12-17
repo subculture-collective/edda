@@ -381,12 +381,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		speed := encounterSpeed(pc, sheet, prepared.Clock)
-		if len(fly) > 0 {
-			speed = max(speed, srd521.FlySpeedFeet)
-		}
+		speed, walkBeforeFlight := encounterSpeeds(pc, sheet, prepared.Clock, len(fly) > 0)
 		// A derived Speed, such as Fast Movement's, becomes the turn's movement.
-		encounter, err = combat.NewEncounterWith(combat.EncounterActor{ID: pc.ID, Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Speed: speed, Exhaustion: sheet.Exhaustion, AttacksPerAction: sheet.AttacksPerAction(), Elusive: srd521.HasFeature(sheet, srd521.FeatureElusive), Courage: srd521.HasFeature(sheet, srd521.FeatureAuraOfCourage) && srd521.PaladinLevel(sheet) >= srd521.AuraOfCourageLevel, Devotion: srd521.HasFeature(sheet, srd521.FeatureAuraOfDevotion) && srd521.PaladinLevel(sheet) >= srd521.AuraOfDevotionLevel, PoisonImmune: srd521.HasFeature(sheet, srd521.FeatureNaturesWard), Grappler: srd521.HasFeat(sheet, srd521.FeatGrappler), Conditions: conditions}, foes, sheet.Defenses["initiative"].Value, dice, advantage...)
+		encounter, err = combat.NewEncounterWith(combat.EncounterActor{ID: pc.ID, Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Speed: speed, WalkBeforeFlight: walkBeforeFlight, Exhaustion: sheet.Exhaustion, AttacksPerAction: sheet.AttacksPerAction(), Elusive: srd521.HasFeature(sheet, srd521.FeatureElusive), Courage: srd521.HasFeature(sheet, srd521.FeatureAuraOfCourage) && srd521.PaladinLevel(sheet) >= srd521.AuraOfCourageLevel, Devotion: srd521.HasFeature(sheet, srd521.FeatureAuraOfDevotion) && srd521.PaladinLevel(sheet) >= srd521.AuraOfDevotionLevel, PoisonImmune: srd521.HasFeature(sheet, srd521.FeatureNaturesWard), Grappler: srd521.HasFeat(sheet, srd521.FeatGrappler), Conditions: conditions}, foes, sheet.Defenses["initiative"].Value, dice, advantage...)
 		if err != nil {
 			return nil, err
 		}
@@ -451,10 +448,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 	} else if request.Intent.Kind == combat.EncounterStand && !startedActive {
 		standing := game.ReadConditions(pc.Stats)
-		if !standing.Prone {
+		if !standing.IsProne() {
 			return nil, ErrActionRefresh
 		}
-		standing.Prone = false
+		standing.EndProne()
 		if err := saveConditions(ctx, tx, campaignID, pc.ID, standing); err != nil {
 			return nil, err
 		}
@@ -515,13 +512,18 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = fallReceipt, "srd_fall", "Fall"
 		narrative = fallNarrative(pc.Name, fallReceipt)
-	} else if request.Intent.Kind == combat.EncounterEndTurn || request.Intent.Kind == combat.EncounterMove || request.Intent.Kind == combat.EncounterDash || request.Intent.Kind == combat.EncounterDodge || request.Intent.Kind == combat.EncounterHide || request.Intent.Kind == combat.EncounterEscape || request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat || request.Intent.Kind == combat.EncounterStand || request.Intent.Kind == combat.EncounterDisengage {
+	} else if request.Intent.Kind == combat.EncounterEndTurn || request.Intent.Kind == combat.EncounterMove || request.Intent.Kind == combat.EncounterDash || request.Intent.Kind == combat.EncounterDodge || request.Intent.Kind == combat.EncounterHide || request.Intent.Kind == combat.EncounterEscape || request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat || request.Intent.Kind == combat.EncounterDropProne || request.Intent.Kind == combat.EncounterStand || request.Intent.Kind == combat.EncounterDisengage {
 		if encounter == nil || encounter.Status != "active" {
 			return nil, ErrActionRefresh
 		}
 		tool = "srd_encounter"
 		label = request.Intent.Kind
 		narrative = "Spent 5 feet of movement without changing distance."
+		if request.Intent.Kind == combat.EncounterMove && encounter.Active().IsProne() {
+			cost := encounter.MoveCost()
+			receipt = map[string]any{"rules_version": "srd-5.2.1", "condition": "prone", "movement_spent": cost, "source_ids": preview.SourceIDs}
+			narrative = fmt.Sprintf("Crawled 5 feet for %d feet of movement without changing distance.", cost)
+		}
 		if request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat {
 			narrative = fmt.Sprintf("Moved 5 feet; target distance is now %d feet.", *encounter.Space.DistanceFeet)
 		}
@@ -622,7 +624,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				narrative = "Cunning Action: Hide with a Bonus Action. " + narrative
 			}
 		}
+		if request.Intent.Kind == combat.EncounterDropProne {
+			narrative = "Dropped Prone without spending an action or movement."
+			receipt = map[string]any{"rules_version": "srd-5.2.1", "condition": "prone", "after": true, "movement_spent": 0, "source_ids": preview.SourceIDs}
+		}
 		if request.Intent.Kind == combat.EncounterStand {
+			receipt = map[string]any{"rules_version": "srd-5.2.1", "condition": "prone", "after": false, "movement_spent": encounter.StandCost(), "source_ids": preview.SourceIDs}
 			narrative = fmt.Sprintf("Stood up from Prone; %d feet of movement remain.", encounter.Budget.Movement)
 		}
 		if request.Intent.Kind == combat.EncounterEscape {

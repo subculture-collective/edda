@@ -12,16 +12,17 @@ import (
 )
 
 const (
-	EncounterStart    = "combat-start"
-	EncounterEndTurn  = "combat-end-turn"
-	EncounterMove     = "combat-move"
-	EncounterDash     = "combat-dash"
-	EncounterApproach = "combat-approach"
-	EncounterRetreat  = "combat-retreat"
-	EncounterStand    = "combat-stand"
-	EncounterDodge    = "combat-dodge"
-	EncounterHide     = "combat-hide"
-	EncounterEscape   = "combat-escape"
+	EncounterStart     = "combat-start"
+	EncounterEndTurn   = "combat-end-turn"
+	EncounterMove      = "combat-move"
+	EncounterDash      = "combat-dash"
+	EncounterApproach  = "combat-approach"
+	EncounterRetreat   = "combat-retreat"
+	EncounterDropProne = "combat-drop-prone"
+	EncounterStand     = "combat-stand"
+	EncounterDodge     = "combat-dodge"
+	EncounterHide      = "combat-hide"
+	EncounterEscape    = "combat-escape"
 	// EncounterRage enters or extends the isolated Barbarian's Rage with a
 	// Bonus Action.
 	EncounterRage = "combat-rage"
@@ -146,6 +147,9 @@ type EncounterActor struct {
 	// the player's roll.
 	InitiativeRoll *srd521.InitiativeRoll `json:"initiative_roll,omitempty"`
 	Speed          int                    `json:"speed,omitempty"`
+	// WalkBeforeFlight preserves walking Speed when a higher Fly Speed
+	// supplies the turn budget. Zero keeps the legacy walking-only model.
+	WalkBeforeFlight int `json:"walk_before_flight,omitempty"`
 	// Exhaustion is a character's Exhaustion level, copied from its ledger; each
 	// level takes 5 feet from every Speed.
 	Exhaustion int `json:"exhaustion,omitempty"`
@@ -291,6 +295,8 @@ func (e *Encounter) Public() *Encounter {
 
 // TurnBudget persists the current actor's remaining turn resources.
 type TurnBudget struct {
+	Righted         bool `json:"righted,omitempty"`
+	SpecialMovement bool `json:"special_movement,omitempty"`
 	// OneAttack says the active creature makes only one attack this turn
 	// (Confusion's turn table).
 	OneAttack bool `json:"one_attack,omitempty"`
@@ -573,7 +579,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 	if e.Status != "active" || e.Active().ID != actor || (e.Active().HP <= 0 && kind != EncounterEndTurn) {
 		return fmt.Errorf("not this actor's turn")
 	}
-	move := kind == EncounterMove || kind == EncounterApproach || kind == EncounterRetreat || kind == EncounterStand
+	move := kind == EncounterMove || kind == EncounterApproach || kind == EncounterRetreat || kind == EncounterStand || kind == EncounterDropProne
 	if reason := e.Active().UnavailableReason(move); reason != "" && kind != EncounterEndTurn {
 		return fmt.Errorf("%s", reason)
 	}
@@ -692,20 +698,47 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 			return fmt.Errorf("Steady Aim needs you not to have moved this turn.")
 		}
 		e.Budget.BonusAction, e.Budget.SteadyAim, e.Budget.SpeedZero, e.Budget.Movement = false, true, true, 0
+	case EncounterDropProne:
+		if e.Active().IsProne() {
+			return fmt.Errorf("You are already Prone.")
+		}
+		speed, _, err := e.walkingBudget()
+		if err != nil {
+			return err
+		}
+		if speed == 0 {
+			return fmt.Errorf("Your Speed is 0, so you can't drop Prone.")
+		}
+		after, err := e.Active().WithInstance(srd521.ConditionInstance{ID: "drop-prone:" + actor.String(), Condition: srd521.ConditionProne, Source: srd521.DropProneSource})
+		if err != nil {
+			return err
+		}
+		e.Active().Conditions = after
 	case EncounterStand:
-		half := e.StandCost()
-		if !e.Active().Prone {
+		if e.Budget.SpecialMovement {
+			return fmt.Errorf("Standing after using a special speed isn't supported this turn.")
+		}
+		speed, left, err := e.walkingBudget()
+		if err != nil {
+			return err
+		}
+		half := speed / 2
+		if !e.Active().IsProne() {
 			return fmt.Errorf("You are not Prone.")
 		}
-		if actorSpeed(*e.Active()) == 0 {
+		if speed == 0 {
 			return fmt.Errorf("Your Speed is 0, so you can't stand up.")
 		}
-		if e.Budget.Movement < half {
+		if left < half {
 			return fmt.Errorf("Standing up requires %d feet of movement.", half)
 		}
+		e.Budget.Righted = true
 		e.Budget.Movement -= half
-		e.Active().Prone = false
+		e.Active().EndProne()
 	case EncounterMove, EncounterApproach, EncounterRetreat:
+		if e.Active().WalkBeforeFlight > 0 && e.Budget.Righted {
+			return fmt.Errorf("Using a special speed after standing isn't supported this turn.")
+		}
 		if kind == EncounterApproach {
 			if reason := e.conditionsOf(*e.Active()).CanApproach(e.other().ID.String()); reason != "" {
 				return fmt.Errorf("%s", reason)
@@ -724,7 +757,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 			return fmt.Errorf("Inside Spirit Guardians, Speed is %d: %d feet of movement are left this turn, and this step needs %d.", srd521.HalvedSpeed(e.BaseSpeed()), max(0, left), cost)
 		}
 		if e.Budget.Movement < cost {
-			if e.Active().Prone {
+			if e.Active().IsProne() {
 				return fmt.Errorf("Crawling 5 feet while Prone costs %d feet of movement; stand up or end your turn.", cost)
 			}
 			return fmt.Errorf("insufficient movement")
@@ -742,6 +775,9 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 			e.Space = &space
 		}
 		e.Budget.Movement -= cost
+		if e.Active().WalkBeforeFlight > 0 {
+			e.Budget.SpecialMovement = true
+		}
 		e.Budget.Moved += 5
 	case srd521.WildResurgenceUse:
 		// Once on each of the Druid's turns, with no action.
@@ -771,14 +807,14 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 	default:
 		return fmt.Errorf("unsupported encounter action")
 	}
-	if kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != EncounterNimbusFree && kind != EncounterSacredFree && kind != EncounterPresenceFree && kind != srd521.WildResurgenceUse && kind != EncounterDamageChoice && kind != EncounterRollChoice {
+	if kind != EncounterDropProne && kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != EncounterNimbusFree && kind != EncounterSacredFree && kind != EncounterPresenceFree && kind != srd521.WildResurgenceUse && kind != EncounterDamageChoice && kind != EncounterRollChoice {
 		e.Budget.Acted = true
 	}
 	// Spends that take no action leave Blink Steps' window and Merge with
 	// Shadows alone: the end of the turn, a free ending, a window's answer and
 	// the activation itself. Blink Steps may only follow the Attack or Magic
 	// action just taken, so any other action, a move included, closes it.
-	free := kind == EncounterEndTurn || kind == EncounterDamageChoice || kind == EncounterRollChoice || kind == EncounterSuperior || kind == EncounterEndPalm || kind == EncounterWingsFree || kind == EncounterNimbusFree || kind == EncounterSacredFree || kind == EncounterPresenceFree || kind == srd521.WildResurgenceUse
+	free := kind == EncounterDropProne || kind == EncounterEndTurn || kind == EncounterDamageChoice || kind == EncounterRollChoice || kind == EncounterSuperior || kind == EncounterEndPalm || kind == EncounterWingsFree || kind == EncounterNimbusFree || kind == EncounterSacredFree || kind == EncounterPresenceFree || kind == srd521.WildResurgenceUse
 	if !free && kind != EncounterBlinkSteps {
 		e.Budget.BlinkWindow = e.Active().Player && (kind == srd521.MartialAttack || kind == EncounterUnarmed || kind == EncounterWildShapeAttack || kind == srd521.SpellCast)
 	}
@@ -1073,11 +1109,11 @@ func (e *Encounter) PlayerRage() *srd521.RageState {
 func (e *Encounter) standNPC() {
 	actor := e.Active()
 	// Hideous Laughter's target can't end its Prone condition.
-	if e.Status != "active" || actor.Player || !actor.Prone || actor.Unconscious || actorSpeed(*actor) == 0 || e.turnEffectOn(actor.ID, TurnEffectLaughter) != nil {
+	if e.Status != "active" || actor.Player || !actor.Prone || actor.Has(srd521.ConditionProne) || actor.Unconscious || actorSpeed(*actor) == 0 || e.turnEffectOn(actor.ID, TurnEffectLaughter) != nil {
 		return
 	}
 	e.Budget.Movement -= e.StandCost()
-	actor.Prone = false
+	actor.EndProne()
 	e.stood = actor.Name
 }
 
@@ -1478,7 +1514,7 @@ func (e *Encounter) MoveCost() int {
 
 func (e *Encounter) moveCost() (int, error) {
 	cost := 5
-	if e.Active().Prone {
+	if e.Active().IsProne() {
 		cost += 5
 	}
 	if e.Difficult(e.Active().ID) {
@@ -1503,14 +1539,34 @@ func (e *Encounter) moveCost() (int, error) {
 // The conditions' Advantage is in PlayerAttack.
 func (e *Encounter) PlayerAttackDisadvantage() []string {
 	attack, _, err := e.PlayerAttack()
-	if err != nil && e.player().Prone {
+	if err != nil && e.player().IsProne() {
 		return []string{srd521.AttackerProne}
 	}
 	return attack.Disadvantage
 }
 
 // StandCost is the movement the active actor spends to end its Prone condition.
-func (e *Encounter) StandCost() int { return actorSpeed(*e.Active()) / 2 }
+func (e *Encounter) StandCost() int { speed, _, _ := e.walkingBudget(); return speed / 2 }
+
+func (e *Encounter) walkingBudget() (int, int, error) {
+	if e.Budget.SpeedZero {
+		return 0, 0, nil
+	}
+	halved, err := e.Halved(e.Active().ID)
+	if err != nil {
+		return 0, 0, err
+	}
+	actor := *e.Active()
+	if actor.WalkBeforeFlight > 0 {
+		actor.Speed = actor.WalkBeforeFlight
+	}
+	speed := actorSpeed(actor)
+	left := srd521.SwitchingMovementLeft(e.Budget.Movement-(e.BaseSpeed()-speed), speed, halved)
+	if halved {
+		speed = srd521.HalvedSpeed(speed)
+	}
+	return speed, left, nil
+}
 
 // actorSpeed keeps historical fixtures at 30 feet while honoring pinned actors.
 // An Unconscious, Paralyzed or Grappled actor's Speed is 0.

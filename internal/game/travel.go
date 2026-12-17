@@ -149,7 +149,7 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 		p.Reason = "Resolve the declared fall before travelling."
 		return result, nil
 	}
-	if ReadConditions(pc.Stats).Prone {
+	if ReadConditions(pc.Stats).IsProne() {
 		p.Reason = "Stand up from Prone before travelling."
 		return result, nil
 	}
