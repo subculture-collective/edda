@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"errors"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"strconv"
 	"strings"
 
@@ -19,11 +20,17 @@ type packRequest struct {
 	engine.PreparedAction
 	campaign uuid.UUID
 }
+type advancementEngine interface {
+	PreviewAdvancement(context.Context, uuid.UUID, string) (*game.ActionPreview, error)
+}
 type toolEngine interface {
 	PreviewTool(context.Context, uuid.UUID, uuid.UUID, int) (*game.ActionPreview, error)
 }
 
 func (r *packRequest) command() string {
+	if r.Intent.Kind == srd521.AdvanceLevel {
+		return "advance"
+	}
 	if strings.Contains(r.Intent.EntryID, ":utilize-") {
 		return "utilize"
 	}
@@ -53,7 +60,11 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		a.turnBusy = false
 		if m.err != nil || m.p == nil || !m.p.Available {
-			a.systemSay("Item unavailable. Refresh inventory.")
+			if m.p != nil && m.p.Intent.Kind == srd521.AdvanceLevel {
+				a.systemSay(m.p.Reason)
+			} else {
+				a.systemSay("Action unavailable. Refresh and preview again.")
+			}
 			return nil, true
 		}
 		a.records.pack = &packRequest{engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: m.p.ExpectedRevision, Intent: m.p.Intent}, m.campaign}
@@ -67,7 +78,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 		switch {
 		case errors.Is(m.err, engine.ErrActionRefresh):
 			a.records.pack = nil
-			a.systemSay("Inventory changed. Preview again.")
+			a.systemSay("Action state changed. Preview again.")
 		case m.err != nil || m.result == nil:
 			if p := a.records.pack; p != nil {
 				a.systemSay("Delivery uncertain. Retry with /confirm-" + p.command())
@@ -82,7 +93,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, false
 		}
 		switch f[0] {
-		case "/unpack", "/confirm-unpack", "/cancel-unpack", "/utilize", "/confirm-utilize", "/cancel-utilize":
+		case "/unpack", "/confirm-unpack", "/cancel-unpack", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance":
 		default:
 			return nil, false
 		}
@@ -95,7 +106,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			cmd := p.command()
 			if f[0] == "/cancel-"+cmd && len(f) == 1 {
 				a.records.pack = nil
-				a.systemSay("Item prompt dismissed.")
+				a.systemSay("Action prompt dismissed.")
 				return nil, true
 			}
 			if f[0] == "/confirm-"+cmd && len(f) == 1 {
@@ -106,6 +117,18 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 				}, true
 			}
 			a.systemSay("Use /confirm-" + cmd + " or /cancel-" + cmd + ".")
+			return nil, true
+		}
+		if f[0] == "/advance" {
+			advance, supported := a.engine.(advancementEngine)
+			if supported && len(f) == 2 && (f[1] == "fixed" || f[1] == "roll") {
+				a.turnBusy = true
+				return func() tea.Msg {
+					p, err := advance.PreviewAdvancement(ctx, campaign, f[1])
+					return packPreparedMsg{campaign, p, err}
+				}, true
+			}
+			a.systemSay("Use /advance fixed or /advance roll.")
 			return nil, true
 		}
 		if f[0] == "/utilize" && len(f) == 3 {
