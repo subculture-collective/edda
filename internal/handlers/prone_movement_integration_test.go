@@ -104,33 +104,7 @@ func TestIntegrationProneHTTP(t *testing.T) {
 	weapon := c.item("Longsword", "weapon", `{"srd521_id":"longsword"}`, true)
 	foe := c.foe(60, "none")
 	c.confirm(c.request(game.ActionIntent{Kind: combat.EncounterStart, EntryID: weapon.String()}, foe), 14, 0)
-	logger := log.New(io.Discard)
-	ch := &handlers.CharacterHandlers{Queries: c.queries, Pool: testPool, Logger: logger}
-	owner := &handlers.CampaignHandlers{Queries: c.queries, Logger: logger}
-	call := func(method, path, body string, status int) string {
-		t.Helper()
-		ah := &handlers.ActionHandlers{Engine: c.engine(), Queries: c.queries, Logger: logger}
-		router := chi.NewRouter()
-		router.Use(auth.NewNoOpMiddleware(testUserID).Authenticate)
-		router.Route("/campaigns/{id}", func(r chi.Router) {
-			routes := owner.CampaignRoutes(r)
-			routes.Get("/character/action-preview", ch.PreviewAction)
-			routes.Get("/history", owner.GetSessionHistory)
-			routes.Post("/action/confirm", handlers.AnyRulesWrite, ah.ConfirmAction)
-		})
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, httptest.NewRequest(method, "/campaigns/"+c.campaign.String()+path, strings.NewReader(body)))
-		if rec.Code != status {
-			t.Fatalf("%s: %d %.160s", path, rec.Code, rec.Body.String())
-		}
-		raw := rec.Body.String()
-		for _, field := range []string{`"encounter":{`, `"distance_feet"`, `"instances"`, `"speed"`} {
-			if strings.Contains(raw, field) {
-				t.Fatalf("%s disclosed %s", path, field)
-			}
-		}
-		return raw
-	}
+	call := movementHTTP(t, c)
 	for _, kind := range []string{combat.EncounterDropProne, combat.EncounterMove, combat.EncounterStand} {
 		path := "/character/action-preview?actor_id=" + c.actor.String() + "&kind=" + kind
 		call("GET", path+"&speed=60", "", 400)
@@ -149,5 +123,35 @@ func TestIntegrationProneHTTP(t *testing.T) {
 		if saved != campaignSnapshot(t, c.campaign) || c.sheet().Prone != (kind != combat.EncounterStand) {
 			t.Fatal("replay", kind)
 		}
+	}
+}
+
+func movementHTTP(t *testing.T, c *classTable) func(string, string, string, int) string {
+	logger := log.New(io.Discard)
+	ch := &handlers.CharacterHandlers{Queries: c.queries, Pool: testPool, Logger: logger}
+	owner := &handlers.CampaignHandlers{Queries: c.queries, Logger: logger}
+	return func(method, path, body string, status int) string {
+		t.Helper()
+		ah := &handlers.ActionHandlers{Engine: c.engine(), Queries: c.queries, Logger: logger}
+		router := chi.NewRouter()
+		router.Use(auth.NewNoOpMiddleware(testUserID).Authenticate)
+		router.Route("/campaigns/{id}", func(r chi.Router) {
+			routes := owner.CampaignRoutes(r)
+			routes.Get("/character/action-preview", ch.PreviewAction)
+			routes.Get("/history", owner.GetSessionHistory)
+			routes.Post("/action/confirm", handlers.AnyRulesWrite, ah.ConfirmAction)
+		})
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, httptest.NewRequest(method, "/campaigns/"+c.campaign.String()+path, strings.NewReader(body)))
+		if rec.Code != status {
+			t.Fatalf("%s: %d %.160s", path, rec.Code, rec.Body.String())
+		}
+		raw := rec.Body.String()
+		for _, field := range []string{`"encounter":{`, `"distance_feet"`, `"instances"`, `"speed"`, `"riding_horse"`, `"mounted_turn"`, `"appropriate_anatomy"`, `"willing"`} {
+			if strings.Contains(raw, field) {
+				t.Fatalf("%s disclosed %s", path, field)
+			}
+		}
+		return raw
 	}
 }

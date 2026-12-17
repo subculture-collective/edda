@@ -635,6 +635,18 @@ func applyDeflect(pc domain.PlayerCharacter, result *StoredAction, encounter *co
 // with "+bonus", like a Flurry of Blows, spends the Bonus Action, not the
 // Attack action.
 func SpendKind(intent ActionIntent) string {
+	if intent.Kind == combat.EncounterMount {
+		switch intent.EntryID {
+		case "ride":
+			return combat.EncounterMount
+		case "independent":
+			return "mount-independent"
+		case "dismount":
+			return "dismount"
+		default:
+			return "horse-" + intent.EntryID
+		}
+	}
 	// Ending Quivering Palm's vibrations harmlessly takes nothing; detonating
 	// them takes the action, or one attack of the Attack action.
 	if intent.Kind == combat.EncounterEndPalm {

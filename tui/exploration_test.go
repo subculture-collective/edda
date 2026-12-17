@@ -197,3 +197,27 @@ func TestTUIPosture(t *testing.T) {
 		}
 	}
 }
+
+func (m *explorationMock) PreviewMount(_ context.Context, _ uuid.UUID, choice string) (*game.ActionPreview, error) {
+	return &game.ActionPreview{Available: true, ExpectedRevision: "ride", Intent: game.ActionIntent{Kind: combat.EncounterMount, EntryID: choice}}, nil
+}
+func TestTUIMount(t *testing.T) {
+	m := &explorationMock{}
+	u := newExplorationTUI(t, m)
+	u.send("/mount ride")
+	u.send("/cancel-mount")
+	u.send("/confirm-mount")
+	u.send("/mount attack")
+	u.send("/confirm-mount")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel or attack")
+	}
+	u.send("/mount ride")
+	m.fail = true
+	u.send("/confirm-mount")
+	m.fail = false
+	u.send("/confirm-mount")
+	if len(m.requests) != 2 || m.requests[0].Intent.EntryID != "ride" || !reflect.DeepEqual(m.requests[0], m.requests[1]) {
+		t.Fatal("retry")
+	}
+}

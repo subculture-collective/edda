@@ -16,6 +16,7 @@ import (
 
 // FoeFacts are one foe's declared facts while another foe is the focus.
 type FoeFacts struct {
+	Horse  *HorseFacts           `json:"riding_horse,omitempty"`
 	Space  *Space                `json:"space,omitempty"`
 	Bandit *srd521.BanditProfile `json:"bandit,omitempty"`
 	Beast  *srd521.BeastProfile  `json:"beast,omitempty"`
@@ -234,6 +235,9 @@ func (e *Encounter) nextTurn() {
 		if e.Turn == len(e.Actors) {
 			e.Turn = 0
 			e.Round++
+		}
+		if m := e.Mount; m != nil && e.Active().ID == m.Horse && (m.Controlled || m.Round == e.Round) {
+			continue
 		}
 		if a := e.Active(); a.Player || a.HP > 0 || !e.Multi() {
 			return

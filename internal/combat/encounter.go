@@ -278,6 +278,7 @@ type EncounterActor struct {
 func (e *Encounter) Public() *Encounter {
 	copy := *e
 	copy.NPCTactic = ""
+	copy.Mount = nil
 	copy.Actors = append([]EncounterActor(nil), e.Actors...)
 	for i := range copy.Actors {
 		copy.Actors[i].Conditions = copy.Actors[i].Conditions.Clone()
@@ -286,6 +287,7 @@ func (e *Encounter) Public() *Encounter {
 		}
 		if f := copy.Actors[i].Foe; f != nil {
 			parked := *f
+			parked.Horse = nil
 			parked.Tactic = ""
 			copy.Actors[i].Foe = &parked
 		}
@@ -405,6 +407,7 @@ type TurnBudget struct {
 // Encounter is the supported two-actor fixture, separate from legacy combat.
 // Initiative is rolled once. Equal totals put the player first (declared tie choice).
 type Encounter struct {
+	Mount  *MountedTurn          `json:"mounted_turn,omitempty"`
 	Bandit *srd521.BanditProfile `json:"bandit,omitempty"`
 	Beast  *srd521.BeastProfile  `json:"beast,omitempty"`
 	// Foe is a roster stat block (docs/foe-roster.md).
@@ -698,6 +701,8 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 			return fmt.Errorf("Steady Aim needs you not to have moved this turn.")
 		}
 		e.Budget.BonusAction, e.Budget.SteadyAim, e.Budget.SpeedZero, e.Budget.Movement = false, true, true, 0
+	case EncounterMount, "mount-independent", "dismount", "horse-dash", "horse-disengage", "horse-dodge", "horse-move":
+		return e.spendMount(kind)
 	case EncounterDropProne:
 		if e.Active().IsProne() {
 			return fmt.Errorf("You are already Prone.")
@@ -1123,6 +1128,7 @@ func (e *Encounter) NPCStood() string { return e.stood }
 // ResetBudget gives the active actor a fresh turn budget. A player who
 // regains Hit Points at the start of its turn gets its Speed back this way.
 func (e *Encounter) ResetBudget() {
+	e.resetHorse()
 	e.Budget = TurnBudget{Action: true, BonusAction: true, Movement: actorSpeed(*e.Active()), HasteAction: e.Active().Player && e.Hasted(e.Active().ID)}
 }
 

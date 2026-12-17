@@ -21,6 +21,7 @@ import (
 type explorationEngine interface {
 	PreviewDoor(context.Context, uuid.UUID, int) ([]srd521.SheetDoor, *game.ActionPreview, error)
 	PreviewTravel(context.Context, uuid.UUID, string) (*game.ActionPreview, error)
+	PreviewMount(context.Context, uuid.UUID, string) (*game.ActionPreview, error)
 	PreviewDropProne(context.Context, uuid.UUID) (*game.ActionPreview, error)
 	PreviewCrawl(context.Context, uuid.UUID) (*game.ActionPreview, error)
 	PreviewStand(context.Context, uuid.UUID) (*game.ActionPreview, error)
@@ -32,6 +33,7 @@ const (
 	doorControl   = "door"
 	travelControl = "travel"
 	standControl  = "stand"
+	mountControl  = "mount"
 	dropControl   = "drop-prone"
 	crawlControl  = "crawl"
 )
@@ -39,12 +41,13 @@ const (
 var explorationUsage = map[string]string{
 	doorControl:   "Use /door to list the doors you know here, /door <number> to preview opening one; then /confirm-door or /cancel-door.",
 	travelControl: "Use /travel slow, /travel normal or /travel fast to list destinations, then /travel <pace> <number> to preview one hour of travel; then /confirm-travel or /cancel-travel.",
+	mountControl:  "Use /mount ride, independent, dismount, move, dash, dodge or disengage, then /confirm-mount or /cancel-mount.",
 	dropControl:   "Use /drop-prone, then /confirm-drop-prone or /cancel-drop-prone.",
 	crawlControl:  "Use /crawl, then /confirm-crawl or /cancel-crawl.",
 	standControl:  "Use /stand to preview standing from Prone; then /confirm-stand or /cancel-stand.",
 }
 
-var explorationLabel = map[string]string{doorControl: "Opening the door", travelControl: "Travel", dropControl: "Dropping Prone", crawlControl: "Crawling", standControl: "Standing up"}
+var explorationLabel = map[string]string{mountControl: "Mounted action", doorControl: "Opening the door", travelControl: "Travel", dropControl: "Dropping Prone", crawlControl: "Crawling", standControl: "Standing up"}
 
 // explorationPreparedMsg answers one preview command. number is the 1-based
 // door or destination chosen; zero lists the choices.
@@ -68,6 +71,8 @@ func (a *App) explorationRequest(control string) **engine.PreparedAction {
 		return &a.doorRequest
 	case travelControl:
 		return &a.travelRequest
+	case mountControl:
+		return &a.mountRequest
 	case dropControl:
 		return &a.dropRequest
 	case crawlControl:
@@ -105,7 +110,7 @@ func (a *App) updateExploration(msg tea.Msg) (tea.Cmd, bool) {
 		if len(fields) == 0 {
 			return nil, false
 		}
-		for _, control := range []string{doorControl, travelControl, standControl, dropControl, crawlControl} {
+		for _, control := range []string{doorControl, travelControl, standControl, dropControl, crawlControl, mountControl} {
 			if slices.Contains([]string{"/" + control, "/confirm-" + control, "/cancel-" + control}, fields[0]) {
 				return a.submitExploration(control, fields[0], fields[1:]), true
 			}
@@ -161,7 +166,15 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 			return nil
 		}
 	}
-	posture := control == standControl || control == dropControl || control == crawlControl
+	choice := ""
+	if control == mountControl {
+		if len(args) != 1 || game.MountChoice(args[0]) == "" {
+			a.systemSay(usage)
+			return nil
+		}
+		choice, numbers = args[0], nil
+	}
+	posture := control == mountControl || control == standControl || control == dropControl || control == crawlControl
 	if len(numbers) > 1 || (posture && len(numbers) != 0) {
 		a.systemSay(usage)
 		return nil
@@ -186,6 +199,8 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 			prepared.doors, prepared.preview, prepared.err = se.PreviewDoor(ctx, campaign, prepared.number)
 		case travelControl:
 			prepared.preview, prepared.err = se.PreviewTravel(ctx, campaign, pace)
+		case mountControl:
+			prepared.preview, prepared.err = se.PreviewMount(ctx, campaign, choice)
 		case dropControl:
 			prepared.preview, prepared.err = se.PreviewDropProne(ctx, campaign)
 		case crawlControl:
