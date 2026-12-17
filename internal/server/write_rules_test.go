@@ -29,6 +29,7 @@ var campaignWriteRules = map[string]handlers.WriteRule{
 	"DELETE /":                                 handlers.LegacyRulesWrite,
 	"PUT /character/name":                      handlers.AnyRulesWrite,
 	"POST /character/action-preview":           handlers.AnyRulesWrite,
+	"PUT /missile-wand/dawn":                   handlers.AnyRulesWrite,
 	"POST /character/fall":                     handlers.AnyRulesWrite,
 	"PUT /character/alignment-approval":        handlers.AnyRulesWrite,
 	"PUT /backgrounds":                         handlers.AnyRulesWrite,

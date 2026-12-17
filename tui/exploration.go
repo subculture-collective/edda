@@ -21,6 +21,7 @@ import (
 type explorationEngine interface {
 	PreviewDoor(context.Context, uuid.UUID, int) ([]srd521.SheetDoor, *game.ActionPreview, error)
 	PreviewTravel(context.Context, uuid.UUID, string) (*game.ActionPreview, error)
+	PreviewRest(context.Context, uuid.UUID, string) (*game.ActionPreview, error)
 	PreviewMount(context.Context, uuid.UUID, string) (*game.ActionPreview, error)
 	PreviewDropProne(context.Context, uuid.UUID) (*game.ActionPreview, error)
 	PreviewCrawl(context.Context, uuid.UUID) (*game.ActionPreview, error)
@@ -33,6 +34,7 @@ const (
 	doorControl   = "door"
 	travelControl = "travel"
 	standControl  = "stand"
+	restControl   = "rest"
 	mountControl  = "mount"
 	dropControl   = "drop-prone"
 	crawlControl  = "crawl"
@@ -41,13 +43,14 @@ const (
 var explorationUsage = map[string]string{
 	doorControl:   "Use /door to list the doors you know here, /door <number> to preview opening one; then /confirm-door or /cancel-door.",
 	travelControl: "Use /travel slow, /travel normal or /travel fast to list destinations, then /travel <pace> <number> to preview one hour of travel; then /confirm-travel or /cancel-travel.",
+	restControl:   "Use /rest short or /rest long, then /confirm-rest or /cancel-rest.",
 	mountControl:  "Use /mount ride, independent, dismount, move, dash, dodge or disengage, then /confirm-mount or /cancel-mount.",
 	dropControl:   "Use /drop-prone, then /confirm-drop-prone or /cancel-drop-prone.",
 	crawlControl:  "Use /crawl, then /confirm-crawl or /cancel-crawl.",
 	standControl:  "Use /stand to preview standing from Prone; then /confirm-stand or /cancel-stand.",
 }
 
-var explorationLabel = map[string]string{mountControl: "Mounted action", doorControl: "Opening the door", travelControl: "Travel", dropControl: "Dropping Prone", crawlControl: "Crawling", standControl: "Standing up"}
+var explorationLabel = map[string]string{restControl: "Rest", mountControl: "Mounted action", doorControl: "Opening the door", travelControl: "Travel", dropControl: "Dropping Prone", crawlControl: "Crawling", standControl: "Standing up"}
 
 // explorationPreparedMsg answers one preview command. number is the 1-based
 // door or destination chosen; zero lists the choices.
@@ -69,7 +72,7 @@ func (a *App) explorationRequest(control string) **engine.PreparedAction {
 	switch control {
 	case doorControl:
 		return &a.doorRequest
-	case travelControl:
+	case travelControl, restControl:
 		return &a.travelRequest
 	case mountControl:
 		return &a.mountRequest
@@ -110,7 +113,7 @@ func (a *App) updateExploration(msg tea.Msg) (tea.Cmd, bool) {
 		if len(fields) == 0 {
 			return nil, false
 		}
-		for _, control := range []string{doorControl, travelControl, standControl, dropControl, crawlControl, mountControl} {
+		for _, control := range []string{doorControl, travelControl, standControl, dropControl, crawlControl, mountControl, restControl} {
 			if slices.Contains([]string{"/" + control, "/confirm-" + control, "/cancel-" + control}, fields[0]) {
 				return a.submitExploration(control, fields[0], fields[1:]), true
 			}
@@ -131,6 +134,16 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 	}
 	ctx, campaign, usage := a.ctx, dbutil.FromPgtype(a.campaign.ID), explorationUsage[control]
 	pending := a.explorationRequest(control)
+	// Rest and travel both advance the campaign clock. Resolve the first
+	// pending journey or rest before starting or confirming the other.
+	if *pending != nil && (control == travelControl || control == restControl) {
+		kind := (*pending).Intent.Kind
+		rest := kind == srd521.LongRest || kind == srd521.ShortRest
+		if rest != (control == restControl) {
+			a.systemSay("Confirm or cancel the pending rest or travel first.")
+			return nil
+		}
+	}
 	switch command {
 	case "/cancel-" + control:
 		if len(args) != 0 {
@@ -167,6 +180,13 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 		}
 	}
 	choice := ""
+	if control == restControl {
+		if len(args) != 1 || (args[0] != "short" && args[0] != "long") {
+			a.systemSay(usage)
+			return nil
+		}
+		choice, numbers = "rest-"+args[0], nil
+	}
 	if control == mountControl {
 		if len(args) != 1 || game.MountChoice(args[0]) == "" {
 			a.systemSay(usage)
@@ -174,7 +194,7 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 		}
 		choice, numbers = args[0], nil
 	}
-	posture := control == mountControl || control == standControl || control == dropControl || control == crawlControl
+	posture := control == restControl || control == mountControl || control == standControl || control == dropControl || control == crawlControl
 	if len(numbers) > 1 || (posture && len(numbers) != 0) {
 		a.systemSay(usage)
 		return nil
@@ -199,6 +219,8 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 			prepared.doors, prepared.preview, prepared.err = se.PreviewDoor(ctx, campaign, prepared.number)
 		case travelControl:
 			prepared.preview, prepared.err = se.PreviewTravel(ctx, campaign, pace)
+		case restControl:
+			prepared.preview, prepared.err = se.PreviewRest(ctx, campaign, choice)
 		case mountControl:
 			prepared.preview, prepared.err = se.PreviewMount(ctx, campaign, choice)
 		case dropControl:

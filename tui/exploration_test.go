@@ -221,3 +221,31 @@ func TestTUIMount(t *testing.T) {
 		t.Fatal("retry")
 	}
 }
+
+func (m *explorationMock) PreviewRest(_ context.Context, _ uuid.UUID, kind string) (*game.ActionPreview, error) {
+	return &game.ActionPreview{Available: true, ExpectedRevision: "rest", Intent: game.ActionIntent{Kind: kind}}, nil
+}
+func TestTUIRest(t *testing.T) {
+	m := &explorationMock{}
+	u := newExplorationTUI(t, m)
+	u.send("/rest long")
+	u.send("/cancel-rest")
+	u.send("/rest dawn")
+	u.send("/confirm-rest")
+	if len(m.requests) != 0 {
+		t.Fatal("unrequested rest")
+	}
+	u.send("/rest short")
+	u.send("/confirm-travel")
+	u.send("/cancel-travel")
+	if len(m.requests) != 0 {
+		t.Fatal("confirmed rest as travel")
+	}
+	m.fail = true
+	u.send("/confirm-rest")
+	m.fail = false
+	u.send("/confirm-rest")
+	if len(m.requests) != 2 || m.requests[0].Intent.Kind != srd521.ShortRest || !reflect.DeepEqual(m.requests[0], m.requests[1]) {
+		t.Fatal("rest retry")
+	}
+}

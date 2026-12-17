@@ -95,6 +95,9 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		result.Preview.Reason = held
 	}
 	if result.Preview.Available {
+		if err := bindMissileClock(ctx, database, campaign.ID, result, lock); err != nil {
+			return nil, err
+		}
 		if err := applyBlessNote(ctx, database, campaign.ID, pc.ID, result.Preview); err != nil {
 			return nil, err
 		}

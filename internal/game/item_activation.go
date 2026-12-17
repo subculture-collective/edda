@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
@@ -18,10 +19,11 @@ import (
 // ItemPlan is the server-only part of an item action: the item row, the
 // actor's other attunements and what the use costs.
 type ItemPlan struct {
-	ItemID     uuid.UUID
-	Record     srd521.ItemRecord
-	Properties []byte
-	Quantity   int
+	MissileLevel int
+	ItemID       uuid.UUID
+	Record       srd521.ItemRecord
+	Properties   []byte
+	Quantity     int
 	// Attuned are the actor's attunements to its other items.
 	Attuned []srd521.Attunement
 	// Bonus says the use takes the Bonus Action; FastHands that the Thief's
@@ -53,7 +55,15 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 	}
 	preview.Available, preview.Modifier = false, nil
 	preview.Reason = "Choose one of your items."
-	entry, fastHands, ok := srd521.ParseItemEntry(intent.EntryID)
+	itemEntry, charges, missiles := strings.Cut(intent.EntryID, ":missiles-")
+	level := 0
+	if missiles {
+		level = map[string]int{"1": 1, "2": 2, "3": 3}[charges]
+		if level == 0 || intent != (ActionIntent{Kind: srd521.ItemUse, ActorID: pc.ID, EntryID: intent.EntryID}) || strings.Contains(itemEntry, ":") {
+			return result, nil
+		}
+	}
+	entry, fastHands, ok := srd521.ParseItemEntry(itemEntry)
 	if !ok || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || (fastHands && intent.Kind != srd521.ItemUse) {
 		return result, nil
 	}
@@ -123,6 +133,9 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 	}
 	preview.ExpectedRevision = fmt.Sprintf("item-v1:%x", sha256.Sum256(encoded))
 	result.Item = plan
+	if missiles {
+		return prepareMissileWand(ctx, database, campaign, pc, result, level, lock)
+	}
 	preview.Targets = []ActionTarget{{ID: pc.ID, Label: pc.Name + " (self)"}}
 	preview.CostStatus = "fixture-only"
 	reason := ""

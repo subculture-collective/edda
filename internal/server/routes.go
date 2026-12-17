@@ -163,6 +163,7 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 						// legacy campaigns itself.
 						campaign.Post("/character/fall", handlers.AnyRulesWrite, actionH.DeclareFall)
 						campaign.Put("/character/alignment-approval", handlers.AnyRulesWrite, actionH.SetAlignmentApproval)
+						campaign.Put("/missile-wand/dawn", handlers.AnyRulesWrite, actionH.SetMissileDawn)
 						campaign.Put("/backgrounds", handlers.AnyRulesWrite, actionH.PublishBackground)
 						campaign.Post("/economy/charges", handlers.AnyRulesWrite, actionH.OpenCharge)
 						campaign.Post("/economy/offers", handlers.AnyRulesWrite, actionH.OpenOffer)

@@ -1,3 +1,4 @@
+import { MissileWand } from './MissileWand';
 import { useContext } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
@@ -55,6 +56,7 @@ export function CharacterSheet({ campaignId, className, initialPreview }: Charac
   if (character.rules_version === 'srd-5.2.1') {
     return <HudPanel title={character.name} accent="vitals" className={className}>
       <p className="mb-3 text-sm text-pewter">{character.description} · HP {character.hp} / {character.max_hp}</p>
+      {character.sheet && activeCampaignId && <MissileWand key={activeCampaignId + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet ? <RulesSheet sheet={character.sheet} campaignId={activeCampaignId} actorId={character.id} initialPreview={initialPreview} /> : <p role="status">{character.sheet_unavailable ?? 'Rules projection unavailable for this build.'}</p>}
     </HudPanel>;
   }

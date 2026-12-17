@@ -171,3 +171,35 @@ func (h *ActionHandlers) PublishBackground(w http.ResponseWriter, r *http.Reques
 		h.writeRulingError(w, err, "campaign not found")
 	}
 }
+
+// SetMissileDawn records the GM's plane ruling without changing time or
+// activating an item. The engine checks the authenticated campaign owner.
+func (h *ActionHandlers) SetMissileDawn(w http.ResponseWriter, r *http.Request) {
+	campaign, user, gm, ok := h.rulingRequest(w, r)
+	if !ok {
+		return
+	}
+	service, ok := gm.(interface {
+		SetMissileDawn(context.Context, uuid.UUID, uuid.UUID, game.MissileDawn) error
+	})
+	if !ok {
+		writeError(w, 503, "GM rulings unavailable")
+		return
+	}
+	var req struct {
+		ID           uuid.UUID `json:"id"`
+		PlaneHasDawn *bool     `json:"plane_has_dawn"`
+		At           int       `json:"at"`
+	}
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+	d.DisallowUnknownFields()
+	if d.Decode(&req) != nil || d.Decode(new(any)) != io.EOF || req.PlaneHasDawn == nil {
+		writeError(w, 422, "invalid dawn ruling")
+		return
+	}
+	if err := service.SetMissileDawn(r.Context(), campaign, user, game.MissileDawn{ID: req.ID, PlaneHasDawn: *req.PlaneHasDawn, At: req.At}); err != nil {
+		h.writeRulingError(w, err, "campaign not found")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
