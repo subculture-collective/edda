@@ -46,6 +46,13 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	// A declared effect's DC can be unknown to the player: clients read only
 	// the sheet's projection of it.
 	delete(stats, "srd521_save_damage")
+	// Origin rolls are private. Only the authenticated character read adds
+	// a validated summary, never the raw record or its approval state.
+	if build, ok := stats["srd521"].(map[string]any); ok {
+		if choices, ok := build["creation_choices"].(map[string]any); ok {
+			delete(choices, "origin")
+		}
+	}
 	abilities := parseAbilities(pc.Abilities)
 
 	return api.CharacterResponse{

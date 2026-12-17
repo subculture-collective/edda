@@ -5,7 +5,11 @@ package handlers_test
 import (
 	"context"
 	"encoding/json"
+	"git.subcult.tv/subculture-collective/edda/internal/auth"
+	"git.subcult.tv/subculture-collective/edda/internal/handlers"
+	"github.com/go-chi/chi/v5"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"sync"
@@ -476,6 +480,35 @@ func TestIntegrationOriginRolls(t *testing.T) {
 		t.Fatal("third extra language")
 	}
 	choose("roll-abilities", slices.Repeat([]int{0, 2, 4, 5}, 6)...)
+	// Reconnect through fresh HTTP and trusted TUI reads.
+	lines := c.sheet().OriginResults
+	if len(lines) != 8 || !strings.Contains(lines[1], "repeat") || !strings.Contains(lines[2], "→ 14") {
+		t.Fatal(lines)
+	}
+	e := c.engine()
+	private, err := e.OriginResults(engine.WithActor(context.Background(), c.actor), c.campaign)
+	if err != nil || !slices.Equal(private, lines) {
+		t.Fatal(private, err)
+	}
+	other := newChoiceTable(t, "barbarian", 1, 14, 0)
+	for _, pair := range [][2]uuid.UUID{{other.actor, c.campaign}, {c.actor, other.campaign}, {other.actor, other.campaign}} {
+		if got, _ := e.OriginResults(engine.WithActor(context.Background(), pair[0]), pair[1]); len(got) != 0 {
+			t.Fatal("foreign results")
+		}
+	}
+	router := chi.NewRouter()
+	router.Use(auth.NewNoOpMiddleware(uuid.New()).Authenticate)
+	router.Get("/campaigns/{id}/character", (&handlers.CharacterHandlers{Queries: c.queries, Pool: testPool}).GetCharacter)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest("GET", "/campaigns/"+c.campaign.String()+"/character", nil))
+	if w.Code != 404 || strings.Contains(w.Body.String(), "Halfling") {
+		t.Fatal("unauthorized character read", w.Code)
+	}
+	var leaked bool
+	c.must(testPool.QueryRow(context.Background(), `SELECT EXISTS(SELECT 1 FROM session_logs WHERE campaign_id=$1 AND concat(player_input,llm_response,tool_calls::text) ~* 'Halfling|Dwarvish|origin_results|roll-language|roll-abilities')`, c.campaign).Scan(&leaked))
+	if leaked {
+		t.Fatal("origin result in public history")
+	}
 	record := read()
 	records, done, err := srd521.CreationLanguages(record.History)
 	if err != nil || !done || records[2].Language != "Dwarvish" || !slices.Equal(record.Rolls, slices.Repeat([]int{1, 3, 5, 6}, 6)) {

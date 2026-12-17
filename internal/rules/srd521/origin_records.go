@@ -1,6 +1,7 @@
 package srd521
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -203,7 +204,13 @@ func (o OriginRecord) options() ([]CreationChoice, error) {
 	for _, id := range slices.Sorted(maps.Keys(next)) {
 		label := strings.ReplaceAll(id, "-", " ")
 		if strings.HasPrefix(id, "increase-") {
-			label = fmt.Sprintf("%s adjustment: %v", o.Background, next[id].Adjustment)
+			var changes []string
+			for _, ability := range abilityNames {
+				if n := next[id].Adjustment[ability]; n > 0 {
+					changes = append(changes, fmt.Sprintf("%s +%d", ability, n))
+				}
+			}
+			label = o.Background + " adjustment: " + strings.Join(changes, ", ")
 		}
 		if id == "method-standard" {
 			label = "Use Standard Array"
@@ -215,7 +222,6 @@ func (o OriginRecord) options() ([]CreationChoice, error) {
 	}
 	if o.Method == "" {
 		add("roll-abilities", "Roll six sets of 4d6 once, keeping the highest three in each set.")
-
 	}
 	return choices, nil
 }
@@ -284,4 +290,41 @@ func AlignmentChoice(entry string) string {
 		}
 	}
 	return ""
+}
+
+// PrivateOriginResults requires an owner-authorized, projected fixture.
+// Never attach these lines to an action receipt, discovery or history.
+func PrivateOriginResults(stats []byte) []string {
+	var envelope struct {
+		Build Build `json:"srd521"`
+	}
+	if json.Unmarshal(stats, &envelope) != nil {
+		return nil
+	}
+	f := envelope.Build.CreationChoices
+	if f == nil || !f.Entitled || f.Profile != CreationChoiceFixtureProfile || f.Origin == nil {
+		return nil
+	}
+	o := f.Origin
+	if _, err := o.options(); err != nil {
+		return nil
+	}
+	var lines []string
+	seen := map[string]bool{}
+	for _, step := range o.History {
+		if step.Roll != 0 {
+			line := fmt.Sprintf("d12: %d — %s", step.Roll, step.Language)
+			if seen[step.Language] {
+				line += " (repeat, no new language)"
+			}
+			lines = append(lines, line)
+		}
+		seen[step.Language] = true
+	}
+	if totals, err := RolledScores(o.Rolls); err == nil {
+		for i, total := range totals {
+			lines = append(lines, fmt.Sprintf("4d6: %v → %d", o.Rolls[i*4:i*4+4], total))
+		}
+	}
+	return lines
 }

@@ -13,10 +13,15 @@ import (
 )
 
 type creationChoiceMock struct {
+	results []string
 	tacticalMock
 	choices  []srd521.CreationChoice
 	refusal  string
 	previews []string
+}
+
+func (m *creationChoiceMock) OriginResults(context.Context, uuid.UUID) ([]string, error) {
+	return m.results, nil
 }
 
 func (m *creationChoiceMock) CreationChoices(context.Context, uuid.UUID) ([]srd521.CreationChoice, error) {
@@ -210,4 +215,10 @@ func TestTUIOriginPreviewConfirmRetryAndCancel(t *testing.T) {
 	m.choices = nil
 	send("/choices")
 	shows("No starting equipment, subclass or feat choice is open")
+	m.results = []string{"d12: 11 — Halfling (repeat, no new language)"}
+	a = NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ = a.Update(tea.WindowSizeMsg{Width: 400, Height: 80})
+	a = model.(App)
+	send("/choices")
+	shows(m.results[0])
 }

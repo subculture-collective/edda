@@ -197,3 +197,16 @@ func confirmFeatSelection(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 	_, err = tx.Exec(ctx, `UPDATE player_characters SET max_hp=$1,stats=jsonb_set(stats,'{srd521,feat_selection}',$2::jsonb),updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$4`, selection.MaxHPAfter, saved, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID))
 	return err
 }
+
+// OriginResults is for the trusted TUI, using the same actor as /choices.
+func (e *Engine) OriginResults(ctx context.Context, campaignID uuid.UUID) ([]string, error) {
+	campaign, pc, err := e.actingSnapshot(ctx, campaignID)
+	if err != nil {
+		return nil, err
+	}
+	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	if campaign.Status != domain.CampaignStatusActive || campaign.RulesVersion != domain.RulesVersionSRD521 || err != nil || !srd521.IsCreationChoiceFixture(sheet) || pc.Status != "active" {
+		return nil, nil
+	}
+	return srd521.PrivateOriginResults(pc.Stats), nil
+}
