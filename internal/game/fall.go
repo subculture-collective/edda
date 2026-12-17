@@ -207,7 +207,7 @@ func prepareFall(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 	if count > 0 {
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/prone")
 	}
-	if conditions.Prone {
+	if conditions.IsProne() {
 		p.Options = append(p.Options, "You are already Prone.")
 	}
 	if feather {
@@ -251,7 +251,7 @@ func prepareProneStand(ctx context.Context, campaign domain.Campaign, pc domain.
 		p.Reason = "Choose a supported encounter action."
 		return result, nil
 	}
-	if !ReadConditions(pc.Stats).Prone {
+	if !ReadConditions(pc.Stats).IsProne() {
 		p.Reason = "No supported encounter is active."
 		return result, nil
 	}

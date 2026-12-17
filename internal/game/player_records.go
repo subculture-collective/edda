@@ -161,8 +161,19 @@ func ProjectCharacterSheet(ctx context.Context, database statedb.DBTX, pc stated
 	sheet.Fall = PendingFall(pc.Stats)
 	sheet.SaveDamage = PendingSaveDamage(pc.Stats)
 	sheet.DeathSaves = ZeroHPState(pc.Stats, int(pc.Hp))
-	sheet.Prone = ReadConditions(pc.Stats).Prone
+	sheet.Prone = ReadConditions(pc.Stats).IsProne()
 	if database != nil {
+		encounter, loadErr := ReadEncounter(ctx, database, dbutil.FromPgtype(pc.CampaignID))
+		if loadErr != nil {
+			return nil, fmt.Errorf("%w: %w", ErrSheetLoadFailed, loadErr)
+		}
+		if encounter != nil && encounter.Status == "active" {
+			for _, a := range encounter.Actors {
+				if a.Player && a.ID == dbutil.FromPgtype(pc.ID) {
+					sheet.Prone = a.IsProne()
+				}
+			}
+		}
 		if err := applySavedEffects(ctx, database, pc, sheet); err != nil {
 			return nil, fmt.Errorf("%w: %w", ErrSheetLoadFailed, err)
 		}

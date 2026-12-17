@@ -129,6 +129,8 @@ type App struct {
 	doorRequest   *engine.PreparedAction
 	travelRequest *engine.PreparedAction
 	standRequest  *engine.PreparedAction
+	dropRequest   *engine.PreparedAction
+	crawlRequest  *engine.PreparedAction
 	// deathSaveRequest is the previewed Death Saving Throw awaiting confirmation.
 	deathSaveRequest *engine.PreparedAction
 	// creationChoiceRequest is the previewed starting equipment or subclass

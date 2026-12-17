@@ -48,20 +48,25 @@ func (e *Engine) PreviewFall(ctx context.Context, campaignID uuid.UUID, skill st
 	return prepared.Preview, nil
 }
 
-// PreviewStand prepares standing from a saved Prone condition for the acting
-// character for the TUI, which plays no encounter turns.
+// PreviewStand uses the same movement budget and condition owner as the web.
 func (e *Engine) PreviewStand(ctx context.Context, campaignID uuid.UUID) (*game.ActionPreview, error) {
+	return e.previewPosture(ctx, campaignID, combat.EncounterStand)
+}
+func (e *Engine) PreviewDropProne(ctx context.Context, campaignID uuid.UUID) (*game.ActionPreview, error) {
+	return e.previewPosture(ctx, campaignID, combat.EncounterDropProne)
+}
+func (e *Engine) PreviewCrawl(ctx context.Context, campaignID uuid.UUID) (*game.ActionPreview, error) {
+	return e.previewPosture(ctx, campaignID, combat.EncounterMove)
+}
+func (e *Engine) previewPosture(ctx context.Context, campaignID uuid.UUID, kind string) (*game.ActionPreview, error) {
 	if e.baseDB == nil {
 		return nil, ErrActionRefresh
 	}
-	encounter, err := game.ReadEncounter(ctx, e.baseDB, campaignID)
-	if err != nil {
-		return nil, err
+	intent := game.ActionIntent{Kind: kind}
+	if kind == combat.EncounterMove {
+		intent.EntryID = "crawl"
 	}
-	if encounter != nil && encounter.Status == "active" {
-		return &game.ActionPreview{Reason: "An encounter is active; stand up from the web client on your turn."}, nil
-	}
-	prepared, err := e.previewActorAction(ctx, campaignID, game.ActionIntent{Kind: combat.EncounterStand})
+	prepared, err := e.previewActorAction(ctx, campaignID, intent)
 	if err != nil {
 		return nil, err
 	}
@@ -117,7 +122,7 @@ func resolveDeclaredFall(ctx context.Context, tx pgx.Tx, campaignID, actorID uui
 		}
 		feather = effect.Live(now)
 	}
-	r, err := srd521.ResolveFall(srd521.Fall{HeightFeet: *fall.HeightFeet, Landing: fall.Landing, Halved: halved, HP: hp, ProneBefore: conditions.Prone, Resistances: sheet.Resistances, SlowFall: reduction, FeatherFall: feather}, dice)
+	r, err := srd521.ResolveFall(srd521.Fall{HeightFeet: *fall.HeightFeet, Landing: fall.Landing, Halved: halved, HP: hp, ProneBefore: conditions.IsProne(), Resistances: sheet.Resistances, SlowFall: reduction, FeatherFall: feather}, dice)
 	if err != nil {
 		return nil, err
 	}
@@ -131,7 +136,9 @@ func resolveDeclaredFall(ctx context.Context, tx pgx.Tx, campaignID, actorID uui
 	if water != nil {
 		r.SourceIDs = append(r.SourceIDs, water.SourceIDs...)
 	}
-	conditions.Prone = r.ProneAfter
+	if !conditions.IsProne() {
+		conditions.Prone = r.ProneAfter
+	}
 	encoded, err := json.Marshal(conditions)
 	if err != nil {
 		return nil, err

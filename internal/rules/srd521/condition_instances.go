@@ -21,6 +21,7 @@ const (
 	ConditionInvisible  = "invisible"
 	ConditionParalyzed  = "paralyzed"
 	ConditionPetrified  = "petrified"
+	ConditionProne      = "prone"
 	ConditionPoisoned   = "poisoned"
 	ConditionRestrained = "restrained"
 	ConditionStunned    = "stunned"
@@ -40,6 +41,7 @@ const trustedSourcePrefix = "srd-5.2.1:"
 var sourceBound = map[string]bool{ConditionCharmed: true, ConditionFrightened: true, ConditionGrappled: true}
 
 var instanceConditions = map[string]bool{
+	ConditionProne:         true,
 	ConditionIncapacitated: true, ConditionUnconscious: true,
 	ConditionBlinded: true, ConditionCharmed: true, ConditionDeafened: true, ConditionFrightened: true,
 	ConditionGrappled: true, ConditionInvisible: true, ConditionParalyzed: true, ConditionPetrified: true, ConditionPoisoned: true, ConditionRestrained: true, ConditionStunned: true,
@@ -311,13 +313,13 @@ func ConditionAttack(attacker, target Combatant, within bool, sees func(observer
 	if t.Has(ConditionRestrained) {
 		add(true, TargetRestrained, ConditionRestrained)
 	}
-	if a.Prone {
+	if a.IsProne() {
 		add(false, AttackerProne, "prone")
 	}
 	switch {
-	case t.Prone && within:
+	case t.IsProne() && within:
 		add(true, TargetProneWithin, "prone")
-	case t.Prone:
+	case t.IsProne():
 		add(false, TargetProneBeyond, "prone")
 	}
 	if t.IsUnconscious() {
@@ -524,4 +526,17 @@ func ResolveConditionEnd(before Conditions, event ConditionEndEvent) (*Condition
 		r.SourceIDs = append(r.SourceIDs, prefix+"rules-glossary/"+name)
 	}
 	return r, nil
+}
+
+// DropProneSource identifies the voluntary drop (SRD 5.2.1 p. 14).
+const DropProneSource = "srd-5.2.1:content/rules-glossary/prone"
+
+// IsProne reads both legacy state and independent sources. A read never
+// invents provenance for an old flag.
+func (c Conditions) IsProne() bool { return c.Prone || c.Has(ConditionProne) }
+
+// EndProne ends the condition itself (p. 186), preserving unrelated sources.
+func (c *Conditions) EndProne() {
+	*c, _ = c.Without(func(i ConditionInstance) bool { return i.Condition == ConditionProne })
+	c.Prone = false
 }

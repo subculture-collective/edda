@@ -67,7 +67,7 @@ func standWithReaction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, t g
 	if encounter != nil && encounter.Status == "active" {
 		i = slices.IndexFunc(encounter.Actors, func(a combat.EncounterActor) bool { return a.Player && a.ID == t.ID })
 	}
-	if i < 0 || !encounter.Actors[i].Prone || encounter.Reaction == nil || !encounter.Reaction.Available || encounter.Reaction.Pending != nil {
+	if i < 0 || !encounter.Actors[i].IsProne() || encounter.Reaction == nil || !encounter.Reaction.Available || encounter.Reaction.Pending != nil {
 		return "", ErrActionRefresh
 	}
 	var stats []byte
@@ -78,11 +78,11 @@ func standWithReaction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, t g
 	if conditions.IsIncapacitated() {
 		return "is still Incapacitated, so it can't use its Reaction and stays Prone", nil
 	}
-	conditions.Prone = false
+	conditions.EndProne()
 	if err := saveConditions(ctx, tx, campaignID, t.ID, conditions); err != nil {
 		return "", err
 	}
-	encounter.Actors[i].Prone = false
+	encounter.Actors[i].EndProne()
 	encounter.Reaction.Available = false
 	return "spends its Reaction to stand up from Prone", nil
 }

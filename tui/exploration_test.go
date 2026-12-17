@@ -167,3 +167,27 @@ func TestTUIStandPreviewAndConfirm(t *testing.T) {
 		t.Fatalf("stand confirm: %+v", m.requests)
 	}
 }
+
+func (m *explorationMock) PreviewDropProne(context.Context, uuid.UUID) (*game.ActionPreview, error) {
+	return &game.ActionPreview{Available: true, ExpectedRevision: "drop", Intent: game.ActionIntent{Kind: combat.EncounterDropProne}, Options: []string{"Drop Prone."}}, nil
+}
+func (m *explorationMock) PreviewCrawl(context.Context, uuid.UUID) (*game.ActionPreview, error) {
+	return &game.ActionPreview{Available: true, ExpectedRevision: "crawl", Intent: game.ActionIntent{Kind: combat.EncounterMove, EntryID: "crawl"}, Options: []string{"Crawl 5 feet."}}, nil
+}
+func TestTUIPosture(t *testing.T) {
+	for control, kind := range map[string]string{"drop-prone": combat.EncounterDropProne, "crawl": combat.EncounterMove} {
+		m := &explorationMock{}
+		u := newExplorationTUI(t, m)
+		u.send("/" + control)
+		u.send("/cancel-" + control)
+		u.send("/confirm-" + control)
+		if len(m.requests) != 0 {
+			t.Fatal("cancel")
+		}
+		u.send("/" + control)
+		u.send("/confirm-" + control)
+		if len(m.requests) != 1 || m.requests[0].Intent.Kind != kind {
+			t.Fatal(m.requests)
+		}
+	}
+}

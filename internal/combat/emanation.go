@@ -152,6 +152,7 @@ func (e *Encounter) SetActiveSpeed(speed int) {
 	if speed > 0 {
 		now = speed
 	}
+	a.WalkBeforeFlight = 0
 	a.Speed = speed
 	e.Budget.Movement = max(0, e.Budget.Movement+now-was)
 }

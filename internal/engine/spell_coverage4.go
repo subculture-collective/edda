@@ -141,7 +141,7 @@ func applyGrease(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	r.Results = append(r.Results, srd521.CohortResult{Target: "Grease", Outcome: "nonflammable grease covers the ruled 10-foot square of ground, Difficult Terrain, for 1 minute; a creature that enters first on a turn or ends its turn there saves or falls Prone; ruled in it: " + ruled.Names()})
 	for _, t := range ruled.Creatures {
 		a := encounterActor(encounter, t.ID)
-		if a != nil && a.Prone {
+		if a != nil && a.IsProne() {
 			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: "is already Prone: no save"})
 			continue
 		}

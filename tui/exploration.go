@@ -21,25 +21,30 @@ import (
 type explorationEngine interface {
 	PreviewDoor(context.Context, uuid.UUID, int) ([]srd521.SheetDoor, *game.ActionPreview, error)
 	PreviewTravel(context.Context, uuid.UUID, string) (*game.ActionPreview, error)
+	PreviewDropProne(context.Context, uuid.UUID) (*game.ActionPreview, error)
+	PreviewCrawl(context.Context, uuid.UUID) (*game.ActionPreview, error)
 	PreviewStand(context.Context, uuid.UUID) (*game.ActionPreview, error)
 	ConfirmAction(context.Context, uuid.UUID, engine.PreparedAction) (*engine.TurnResult, error)
 }
 
-// The three exploration controls: opening a known door, one hour of travel and
-// standing from a saved Prone condition. Each keeps its own pending request.
+// Each exploration or posture control keeps its own pending request.
 const (
 	doorControl   = "door"
 	travelControl = "travel"
 	standControl  = "stand"
+	dropControl   = "drop-prone"
+	crawlControl  = "crawl"
 )
 
 var explorationUsage = map[string]string{
 	doorControl:   "Use /door to list the doors you know here, /door <number> to preview opening one; then /confirm-door or /cancel-door.",
 	travelControl: "Use /travel slow, /travel normal or /travel fast to list destinations, then /travel <pace> <number> to preview one hour of travel; then /confirm-travel or /cancel-travel.",
-	standControl:  "Use /stand to preview standing from Prone outside an encounter; then /confirm-stand or /cancel-stand.",
+	dropControl:   "Use /drop-prone, then /confirm-drop-prone or /cancel-drop-prone.",
+	crawlControl:  "Use /crawl, then /confirm-crawl or /cancel-crawl.",
+	standControl:  "Use /stand to preview standing from Prone; then /confirm-stand or /cancel-stand.",
 }
 
-var explorationLabel = map[string]string{doorControl: "Opening the door", travelControl: "Travel", standControl: "Standing up"}
+var explorationLabel = map[string]string{doorControl: "Opening the door", travelControl: "Travel", dropControl: "Dropping Prone", crawlControl: "Crawling", standControl: "Standing up"}
 
 // explorationPreparedMsg answers one preview command. number is the 1-based
 // door or destination chosen; zero lists the choices.
@@ -63,6 +68,10 @@ func (a *App) explorationRequest(control string) **engine.PreparedAction {
 		return &a.doorRequest
 	case travelControl:
 		return &a.travelRequest
+	case dropControl:
+		return &a.dropRequest
+	case crawlControl:
+		return &a.crawlRequest
 	}
 	return &a.standRequest
 }
@@ -96,7 +105,7 @@ func (a *App) updateExploration(msg tea.Msg) (tea.Cmd, bool) {
 		if len(fields) == 0 {
 			return nil, false
 		}
-		for _, control := range []string{doorControl, travelControl, standControl} {
+		for _, control := range []string{doorControl, travelControl, standControl, dropControl, crawlControl} {
 			if slices.Contains([]string{"/" + control, "/confirm-" + control, "/cancel-" + control}, fields[0]) {
 				return a.submitExploration(control, fields[0], fields[1:]), true
 			}
@@ -152,7 +161,8 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 			return nil
 		}
 	}
-	if len(numbers) > 1 || (control == standControl && len(numbers) != 0) {
+	posture := control == standControl || control == dropControl || control == crawlControl
+	if len(numbers) > 1 || (posture && len(numbers) != 0) {
 		a.systemSay(usage)
 		return nil
 	}
@@ -165,7 +175,7 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 		prepared.number = number
 	}
 	// Listing is read-only, so it stays open while a request is pending.
-	if *pending != nil && (control == standControl || prepared.number > 0) {
+	if *pending != nil && (posture || prepared.number > 0) {
 		a.systemSay("Confirm/retry or cancel the pending " + control + " action first.")
 		return nil
 	}
@@ -176,6 +186,10 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 			prepared.doors, prepared.preview, prepared.err = se.PreviewDoor(ctx, campaign, prepared.number)
 		case travelControl:
 			prepared.preview, prepared.err = se.PreviewTravel(ctx, campaign, pace)
+		case dropControl:
+			prepared.preview, prepared.err = se.PreviewDropProne(ctx, campaign)
+		case crawlControl:
+			prepared.preview, prepared.err = se.PreviewCrawl(ctx, campaign)
 		default:
 			prepared.preview, prepared.err = se.PreviewStand(ctx, campaign)
 		}

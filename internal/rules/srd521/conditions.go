@@ -57,7 +57,7 @@ func (c Conditions) IsUnconscious() bool { return c.Unconscious || c.Has(Conditi
 
 // Validate refuses a state the supported rules cannot produce.
 func (c Conditions) Validate() error {
-	if c.IsUnconscious() && !c.Prone {
+	if c.IsUnconscious() && !c.IsProne() {
 		return fmt.Errorf("an Unconscious actor is Prone; this condition state requires adjudication")
 	}
 	return validateInstances(c.Instances)
@@ -251,7 +251,7 @@ func ResolveConditionChange(before Conditions, change ConditionChange) (*Conditi
 		return nil, nil, fmt.Errorf("unsupported condition %q", change.Condition)
 	}
 	r := &ConditionReceipt{RulesVersion: "srd-5.2.1", Condition: change.Condition, Applied: change.Apply, Changed: !after.Equal(before), Before: before, After: after, SourceIDs: []string{source}}
-	if change.Condition == ConditionUnconscious && change.Apply && !before.Prone {
+	if change.Condition == ConditionUnconscious && change.Apply && !before.IsProne() {
 		r.SourceIDs = append(r.SourceIDs, prefix+"rules-glossary/prone")
 	}
 	var events []ConcentrationEvent

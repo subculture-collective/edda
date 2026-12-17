@@ -953,7 +953,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 	}
 	if plan.Spell.ID == srd521.PowerWordHealSpell && plan.Choice == srd521.PowerWordHealStand {
 		i := slices.IndexFunc(encounter.Actors, func(a combat.EncounterActor) bool { return a.Player })
-		if i < 0 || !encounter.Actors[i].Prone || encounter.Reaction == nil || !encounter.Reaction.Available || encounter.Reaction.Pending != nil {
+		if i < 0 || !encounter.Actors[i].IsProne() || encounter.Reaction == nil || !encounter.Reaction.Available || encounter.Reaction.Pending != nil {
 			p.Available, p.Reason = false, "Standing up needs a Prone target with its Reaction available."
 			return
 		}

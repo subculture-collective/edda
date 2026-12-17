@@ -34,7 +34,14 @@ func resolveDragonWings(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	case "":
 		r, err = srd521.ManifestDragonWings(&envelope.Build, sheet, now)
 		if err == nil {
-			encounter.SetActiveSpeed(max(sheet.WalkingSpeed(), srd521.DragonWingsFlySpeed))
+			walk := sheet.WalkingSpeed()
+			if walk == 0 {
+				walk = 30
+			}
+			encounter.SetActiveSpeed(max(walk, srd521.DragonWingsFlySpeed))
+			if walk < srd521.DragonWingsFlySpeed {
+				encounter.Active().WalkBeforeFlight = walk
+			}
 		}
 	case srd521.DragonWingsDismissEntry:
 		r, err = srd521.DismissDragonWings(&envelope.Build, sheet, now)
