@@ -68,6 +68,9 @@ func run(args []string) int {
 		return 1
 	}
 	defer pool.Close()
+	// Cancel outstanding campaign reads before Close waits for connections.
+	ctx, cancelSession := context.WithCancel(ctx)
+	defer cancelSession()
 
 	queries := statedb.New(pool)
 	provider, err := newLLMProvider(cfg)

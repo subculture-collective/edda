@@ -658,6 +658,11 @@ func (l Launcher) transitionToApp(c statedb.Campaign, scene *world.SceneResult) 
 	app.resize(l.width, l.height)
 	app.seedOpeningScene(scene)
 	l.openingScene = nil
+	// The CLI log panel supplies a single heartbeat for the session.
+	if _, ok := app.engine.(recordsEngine); ok && l.logBuf != nil {
+		live := startLiveRecords(app)
+		return live, live.Init()
+	}
 	return app, app.Init()
 }
 

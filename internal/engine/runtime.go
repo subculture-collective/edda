@@ -262,6 +262,16 @@ func (e *Engine) GetGameState(ctx context.Context, campaignID uuid.UUID) (*GameS
 // PlayerRecords reads the saved character, inventory and quests. It is not part
 // of GameEngine: only a client that draws these beside the narrative needs it.
 func (e *Engine) PlayerRecords(ctx context.Context, campaignID uuid.UUID) (*game.PlayerRecords, error) {
+	// A web commit between the character and quest reads must not produce
+	// a mixed snapshot. The TUI runs on a pool, never a turn transaction.
+	if pool, ok := e.baseDB.(*pgxpool.Pool); ok {
+		tx, err := pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+		if err != nil {
+			return nil, err
+		}
+		defer tx.Rollback(ctx)
+		return game.LoadPlayerRecords(ctx, statedb.New(tx), tx, campaignID)
+	}
 	return game.LoadPlayerRecords(ctx, e.queries, e.baseDB, campaignID)
 }
 

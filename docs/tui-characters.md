@@ -52,5 +52,8 @@ statuses. Both filters apply together. Press `c` to clear them or `d` to
 show or hide notes and history for matching quests. Times are in UTC.
 
 After a web change, press `r` in Inventory or Quests to reload all three
-data tabs for this campaign. The terminal does not poll. If the read fails,
+data tabs for this campaign. While Character, Inventory or Quests
+is open, the CLI also refreshes every 30 seconds. After failures it waits
+up to four minutes between attempts. Manual refresh skips the wait.
+If the read fails,
 the previous data stays visible with a warning. Press `r` to retry.

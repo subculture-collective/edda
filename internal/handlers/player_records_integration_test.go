@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/charmbracelet/log"
@@ -44,6 +45,7 @@ func TestIntegrationPlayerRecordsMatchTheWebRoutes(t *testing.T) {
 	router.Get("/campaigns/{id}/character/inventory", characters.GetCharacterInventory)
 	router.Get("/campaigns/{id}/character/feats", characters.GetCharacterFeats)
 	router.Get("/campaigns/{id}/character/skills", characters.GetCharacterSkills)
+	router.Post("/campaigns/{id}/quests/{qid}/notes", world.CreateQuestNote)
 	router.Get("/campaigns/{id}/quests/{qid}/notes", world.ListQuestNotes)
 	router.Get("/campaigns/{id}/quests/{qid}/history", world.ListQuestHistory)
 	router.Get("/campaigns/{id}/quests", world.ListQuests)
@@ -177,6 +179,28 @@ func TestIntegrationPlayerRecordsMatchTheWebRoutes(t *testing.T) {
 					}
 				}
 			}
+			// A web edit races a terminal read. That read may see either
+			// revision, but the following one must see the committed note.
+			written := make(chan int, 1)
+			go func() {
+				rec := httptest.NewRecorder()
+				router.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, base+"/quests/"+quests[0].ID+"/notes", strings.NewReader(`{"content":"web edit"}`)))
+				written <- rec.Code
+			}()
+			during, err := gameEngine.PlayerRecords(ctx, dbutil.FromPgtype(c.ID))
+			if status := <-written; status != http.StatusCreated {
+				t.Fatalf("web edit returned %d", status)
+			}
+			must(err)
+			after, err := gameEngine.PlayerRecords(ctx, dbutil.FromPgtype(c.ID))
+			must(err)
+			if n := len(during.Quests[0].Notes); n < 1 || n > 2 {
+				t.Fatalf("unexpected concurrent note count %d", n)
+			}
+			if len(records.Quests[0].Notes) != 1 || len(after.Quests[0].Notes) != 2 || after.Quests[0].Notes[0].Text != "web edit" || len(after.Quests[1].Notes) != 1 {
+				t.Fatal("web change missing or applied to wrong snapshot")
+			}
+
 		})
 	}
 
