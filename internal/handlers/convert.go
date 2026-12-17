@@ -48,6 +48,9 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, "srd521_save_damage")
 	if creation, ok := stats["srd521_creation"].(map[string]any); ok {
 		delete(creation, "pending_scores")
+		if scores, ok := creation["ability_scores"].(map[string]any); ok {
+			delete(scores, "rolls")
+		}
 	}
 	// Origin rolls are private. Only the authenticated character read adds
 	// a validated summary, never the raw record or its approval state.

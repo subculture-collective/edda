@@ -228,7 +228,7 @@ func TestTUIStartingScores(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b.ScorePolicy = srd521.ScorePolicy{PointCost: true}
+	b.ScorePolicy = srd521.ScorePolicy{PointCost: true, Random: true}
 	stats, err := b.Stats()
 	if err != nil {
 		t.Fatal(err)
@@ -253,6 +253,11 @@ func TestTUIStartingScores(t *testing.T) {
 	if !strings.Contains(a.narrativeView().View(), "Use Point Cost (27 points)") {
 		t.Fatal("missing policy option")
 	}
+	send("/choose roll-abilities")
+	if a.creationChoiceRequest == nil || a.creationChoiceRequest.Intent.EntryID != "roll-abilities" {
+		t.Fatal("missing roll preview")
+	}
+	send("/cancel-choice")
 	send("/choose method-point-cost")
 	send("/cancel-choice")
 	if a.creationChoiceRequest != nil {

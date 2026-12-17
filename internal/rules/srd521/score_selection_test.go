@@ -13,7 +13,7 @@ func TestScoreSelectionLimits(t *testing.T) {
 	}
 	step := func(id string, valid bool) {
 		t.Helper()
-		next, _, err := AdvanceStartingScores(stats, id)
+		next, _, err := AdvanceStartingScores(stats, id, nil)
 		if (err == nil) != valid {
 			t.Fatalf("%s: %v", id, err)
 		}

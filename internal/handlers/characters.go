@@ -58,14 +58,18 @@ func (h *CharacterHandlers) GetCharacter(w http.ResponseWriter, r *http.Request)
 		}
 	}
 	pc := pcs[len(pcs)-1]
-	if response.Sheet != nil && srd521.IsCreationChoiceFixture(response.Sheet) {
+	var results []string
+	if response.Sheet != nil {
+		results = srd521.PrivateOriginResults(pc.Stats)
+	}
+	if response.Sheet != nil && (srd521.IsCreationChoiceFixture(response.Sheet) || len(results) > 0) {
 		user, ok := auth.UserFromContext(r.Context())
 		if !ok || user == uuid.Nil || user != dbutil.FromPgtype(pc.UserID) || user != dbutil.FromPgtype(campaign.CreatedBy) || pc.Status != "active" {
 			writeError(w, http.StatusNotFound, "character unavailable")
 			return
 		}
 		if campaign.Status == "active" {
-			response.Sheet.OriginResults = srd521.PrivateOriginResults(pc.Stats)
+			response.Sheet.OriginResults = results
 		}
 		w.Header().Set("Cache-Control", "private, no-store")
 	}

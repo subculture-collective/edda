@@ -46,6 +46,7 @@ func (a AbilityRecord) adjustmentSource() string {
 }
 
 type startingScores struct {
+	Rolls     []int          `json:"rolls,omitempty"`
 	Method    string         `json:"method"`
 	Base      map[string]int `json:"base"`
 	Increases map[string]int `json:"increases"`
@@ -64,7 +65,7 @@ func (b *SupportedBuild) startingScores() (startingScores, error) {
 	if err != nil || b.Origin != "Human" || strings.ToLower(b.Background) != a.Background || !maps.Equal(scores, b.Abilities) {
 		return startingScores{}, errors.New("creation scores do not match supported background")
 	}
-	return startingScores{a.Method, a.Base, a.Increases, a.adjustmentSource()}, nil
+	return startingScores{Method: a.Method, Base: a.Base, Increases: a.Increases, Source: a.adjustmentSource()}, nil
 }
 
 // Legacy characters have no record. Never infer a method from current
@@ -83,14 +84,18 @@ func startingScoreSummary(raw json.RawMessage, class string) string {
 	}
 	a, err := fixedAssignment(class)
 	r := creation.Scores
-	if err != nil || creation.Origin != "Human" || strings.ToLower(creation.Background) != a.Background || r.Method != "standard" && r.Method != "point-cost" {
+	if err != nil || creation.Origin != "Human" || strings.ToLower(creation.Background) != a.Background || r.Method != "standard" && r.Method != "point-cost" && r.Method != "random" {
 		return ""
 	}
+	a.Rolls = r.Rolls
 	a.Base, a.Method, a.Increases = r.Base, r.Method, r.Increases
 	if _, err := a.Scores(); err != nil || r.Source != a.adjustmentSource() {
 		return ""
 	}
 	method := "Standard Array"
+	if a.Method == "random" {
+		method = "Random Generation"
+	}
 	if a.Method == "point-cost" {
 		method = "Point Cost"
 	}

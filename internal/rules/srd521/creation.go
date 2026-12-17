@@ -109,7 +109,7 @@ func (b *SupportedBuild) Stats() ([]byte, error) {
 		"species_feat": b.SpeciesFeat, "tool": b.Tool, "weapon_mastery": b.WeaponMastery,
 		"equipment": b.Equipment, "remaining_gold": b.Gold,
 	}
-	if b.ScorePolicy.Standard || b.ScorePolicy.PointCost {
+	if b.ScorePolicy.Standard || b.ScorePolicy.PointCost || b.ScorePolicy.Random {
 		delete(creation, "ability_scores")
 		creation["pending_scores"] = scoreSelection{b.ScorePolicy, OriginRecord{Version: "5.2.1", Background: strings.ToLower(b.Background)}}
 	}
