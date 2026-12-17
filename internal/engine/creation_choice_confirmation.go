@@ -17,7 +17,7 @@ import (
 // confirmCreationChoice saves the previewed choice on the isolated build and,
 // for starting equipment, adds the package's records and its one coin record.
 // The caller's transaction also records the receipt and history.
-func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction) (*srd521.CreationChoiceReceipt, error) {
+func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, dice srd521.Dice) (*srd521.CreationChoiceReceipt, error) {
 	receipt := prepared.CreationChoice
 	if receipt == nil {
 		return nil, ErrActionRefresh
@@ -50,10 +50,34 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	if fixture == nil {
 		return nil, ErrActionRefresh
 	}
-	receipt.Apply(fixture)
+	assigning := fixture.Origin != nil && len(fixture.Origin.Adjustment) == 0
+	if receipt.Kind == srd521.ChooseOrigin {
+		if fixture.Origin == nil || fixture.Origin.Confirm(receipt.Choice, dice, prepared.AlignmentApproved) != nil {
+			return nil, ErrActionRefresh
+		}
+		receipt.Choice = ""
+		receipt.Reason = "Origin choice recorded."
+	} else {
+		receipt.Apply(fixture)
+	}
 	saved, err := json.Marshal(fixture)
 	if err != nil {
 		return nil, err
+	}
+	if assigning && len(fixture.Origin.Adjustment) > 0 {
+		scores, err := fixture.Origin.FinalScores()
+		if err != nil || pc.HP != pc.MaxHP {
+			return nil, ErrActionRefresh
+		}
+		abilities, err := json.Marshal(scores)
+		if err != nil {
+			return nil, err
+		}
+		// The isolated level-one Barbarian starts at full HP. Apply the
+		// Constitution delta once, in the same write as the source record.
+		maximum := pc.MaxHP + scores["constitution"]/2 - envelope.Build.Abilities["constitution"]/2
+		_, err = tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(jsonb_set(stats,'{srd521,creation_choices}',$1::jsonb),'{srd521,abilities}',$2::jsonb),hp=$3,max_hp=$3,updated_at=clock_timestamp() WHERE id=$4 AND campaign_id=$5`, saved, abilities, maximum, pc.ID, campaignID)
+		return receipt, err
 	}
 	// Only the choice entry changes, so unknown build metadata is preserved.
 	if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,creation_choices}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, saved, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID)); err != nil {
@@ -172,4 +196,17 @@ func confirmFeatSelection(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 	// preserved.
 	_, err = tx.Exec(ctx, `UPDATE player_characters SET max_hp=$1,stats=jsonb_set(stats,'{srd521,feat_selection}',$2::jsonb),updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$4`, selection.MaxHPAfter, saved, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID))
 	return err
+}
+
+// OriginResults is for the trusted TUI, using the same actor as /choices.
+func (e *Engine) OriginResults(ctx context.Context, campaignID uuid.UUID) ([]string, error) {
+	campaign, pc, err := e.actingSnapshot(ctx, campaignID)
+	if err != nil {
+		return nil, err
+	}
+	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	if campaign.Status != domain.CampaignStatusActive || campaign.RulesVersion != domain.RulesVersionSRD521 || err != nil || !srd521.IsCreationChoiceFixture(sheet) || pc.Status != "active" {
+		return nil, nil
+	}
+	return srd521.PrivateOriginResults(pc.Stats), nil
 }

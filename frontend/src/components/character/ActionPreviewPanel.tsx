@@ -99,7 +99,7 @@ const weaponChoices = (capabilities: { id: string; playable: boolean }[], weapon
 };
 const selfRestorationChoices = ['charmed', 'frightened', 'poisoned'];
 // The one-time starting equipment and subclass choices a sheet still offers.
-const creationChoiceLabels: Record<string, string> = { 'starting-equipment': 'Confirm starting equipment', 'choose-subclass': 'Confirm subclass', 'choose-blessed-strikes': 'Confirm Blessed Strikes', 'choose-elemental-fury': 'Confirm Elemental Fury', 'select-feat': 'Confirm feat', 'warlock-choice': 'Confirm Warlock choice' };
+const creationChoiceLabels: Record<string, string> = { 'choose-origin': 'Confirm origin choice', 'starting-equipment': 'Confirm starting equipment', 'choose-subclass': 'Confirm subclass', 'choose-blessed-strikes': 'Confirm Blessed Strikes', 'choose-elemental-fury': 'Confirm Elemental Fury', 'select-feat': 'Confirm feat', 'warlock-choice': 'Confirm Warlock choice' };
 // The Simple and Martial Melee weapons Pact of the Blade may conjure; the server validates the choice.
 const pactWeapons: [string, string][] = [['club', 'Club'], ['dagger', 'Dagger'], ['greatclub', 'Greatclub'], ['handaxe', 'Handaxe'], ['javelin', 'Javelin'], ['light-hammer', 'Light Hammer'], ['mace', 'Mace'], ['quarterstaff', 'Quarterstaff'], ['sickle', 'Sickle'], ['spear', 'Spear'], ['battleaxe', 'Battleaxe'], ['flail', 'Flail'], ['glaive', 'Glaive'], ['greataxe', 'Greataxe'], ['greatsword', 'Greatsword'], ['halberd', 'Halberd'], ['lance', 'Lance'], ['longsword', 'Longsword'], ['maul', 'Maul'], ['morningstar', 'Morningstar'], ['pike', 'Pike'], ['rapier', 'Rapier'], ['scimitar', 'Scimitar'], ['shortsword', 'Shortsword'], ['trident', 'Trident'], ['war-pick', 'War Pick'], ['warhammer', 'Warhammer']];
 const isCreationChoice = (kind: string) => Object.hasOwn(creationChoiceLabels, kind);
@@ -324,6 +324,10 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     setSelection(''); setProvidedPreview(undefined); setTarget(''); preview.reset();
   }, [selection, pending, preview, sheet, inventory.data, trigger]);
   return <section aria-label="Action preview" className="space-y-3 border-y border-gold/20 py-4">
+    {!!sheet.origin_results?.length && <section aria-label="Your origin rolls">
+      <h3>Your origin rolls</h3>
+      <ul>{sheet.origin_results.map((line, i) => <li key={i}>{line}</li>)}</ul>
+    </section>}
     <h3 className="font-heading text-gold">Preview a character action</h3>
     <p className="text-sm text-pewter">Inspect an action without rolling dice or changing resources, time or history.</p>
     <label className="block text-sm">Character action

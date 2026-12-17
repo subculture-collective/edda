@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"git.subcult.tv/subculture-collective/edda/internal/auth"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -54,6 +56,18 @@ func (h *CharacterHandlers) GetCharacter(w http.ResponseWriter, r *http.Request)
 			// What is wrong with the saved build. It holds no internal detail.
 			response.SheetUnavailable = err.Error()
 		}
+	}
+	pc := pcs[len(pcs)-1]
+	if response.Sheet != nil && srd521.IsCreationChoiceFixture(response.Sheet) {
+		user, ok := auth.UserFromContext(r.Context())
+		if !ok || user == uuid.Nil || user != dbutil.FromPgtype(pc.UserID) || user != dbutil.FromPgtype(campaign.CreatedBy) || pc.Status != "active" {
+			writeError(w, http.StatusNotFound, "character unavailable")
+			return
+		}
+		if campaign.Status == "active" {
+			response.Sheet.OriginResults = srd521.PrivateOriginResults(pc.Stats)
+		}
+		w.Header().Set("Cache-Control", "private, no-store")
 	}
 	writeJSON(w, http.StatusOK, response)
 }

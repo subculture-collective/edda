@@ -1260,7 +1260,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrative += " " + srd521.ConcentrationLabel(equipment.Expired.Spell) + " expired."
 		}
 	} else if srd521.IsCreationChoice(request.Intent.Kind) {
-		choice, err := confirmCreationChoice(ctx, tx, campaignID, pc, prepared)
+		choice, err := confirmCreationChoice(ctx, tx, campaignID, pc, prepared, dice)
 		if err != nil {
 			return nil, err
 		}

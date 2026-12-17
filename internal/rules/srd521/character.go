@@ -80,6 +80,7 @@ type Progression struct {
 
 // CharacterSheet is derived on the server; clients display values and sources.
 type CharacterSheet struct {
+	OriginResults []string       `json:"origin_results,omitempty"`
 	Coverage      CoverageReport `json:"coverage"`
 	Concentration *Concentration `json:"concentration,omitempty"`
 	RulesVersion  string         `json:"rules_version"`

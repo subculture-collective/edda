@@ -24,6 +24,7 @@ type creationChoiceEngine interface {
 }
 
 type creationChoicesMsg struct {
+	results []string
 	choices []srd521.CreationChoice
 	err     error
 }
@@ -53,10 +54,10 @@ func (a *App) updateCreationChoice(msg tea.Msg) (tea.Cmd, bool) {
 		switch {
 		case msg.err != nil:
 			a.systemSay("Creation choices are unavailable for this campaign's character.")
-		case len(msg.choices) == 0:
+		case len(msg.choices) == 0 && len(msg.results) == 0:
 			a.systemSay(noCreationChoices)
 		default:
-			lines := []string{}
+			lines := msg.results
 			for _, choice := range msg.choices {
 				lines = append(lines, fmt.Sprintf("/choose %s: %s", choice.EntryID, choice.Label))
 			}
@@ -144,7 +145,13 @@ func (a *App) submitCreationChoice(fields []string) tea.Cmd {
 	if fields[0] == "/choices" {
 		return func() tea.Msg {
 			choices, err := se.CreationChoices(ctx, campaign)
-			return creationChoicesMsg{choices, err}
+			var results []string
+			if reader, ok := se.(interface {
+				OriginResults(context.Context, uuid.UUID) ([]string, error)
+			}); ok && err == nil {
+				results, err = reader.OriginResults(ctx, campaign)
+			}
+			return creationChoicesMsg{results, choices, err}
 		}
 	}
 	entry := strings.ToLower(fields[1])

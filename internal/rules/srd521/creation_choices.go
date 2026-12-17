@@ -2,6 +2,7 @@ package srd521
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 )
@@ -38,7 +39,7 @@ const (
 // IsCreationChoice identifies the one-time creation choices and the feat
 // selection, which share their preview, confirmation and receipt.
 func IsCreationChoice(kind string) bool {
-	return kind == ChooseStartingEquipment || kind == ChooseSubclass || kind == ChooseBlessedStrikes || kind == ChooseElementalFury || kind == SelectFeat || kind == ChooseWarlock || kind == ChooseCleric || kind == ChooseBard || kind == ChooseDruid || kind == ChooseSorcerer
+	return kind == ChooseOrigin || kind == ChooseStartingEquipment || kind == ChooseSubclass || kind == ChooseBlessedStrikes || kind == ChooseElementalFury || kind == SelectFeat || kind == ChooseWarlock || kind == ChooseCleric || kind == ChooseBard || kind == ChooseDruid || kind == ChooseSorcerer
 }
 
 // powerChoice is the one option a class takes at level 7. Only the chosen
@@ -79,6 +80,7 @@ func (f *CreationChoiceFixture) chosen(class string) string {
 
 // CreationChoiceFixture is the isolated entitlement and the choice saved on it.
 type CreationChoiceFixture struct {
+	Origin *OriginRecord `json:"origin,omitempty"`
 	// Trusted fixture state only. Both package options checkpoint the same
 	// pre-existing facts. Neither equipment nor client input supplies grants.
 	PendingGrants    []CreationGrant `json:"pending_grants,omitempty"`
@@ -256,6 +258,23 @@ func projectCreationChoiceFixture(sheet *CharacterSheet, b *Build, level, hp, ma
 	// Armor Class is not derived: some of these classes replace the unarmored
 	// formula, and a starting package equips nothing.
 	sheet.Scope = fmt.Sprintf("%s-%d%s", b.Class, level, creationChoiceScopeSuffix)
+	if f.Origin != nil {
+		if level != 1 || b.Class != "barbarian" || f.EquipmentPackage != "" || len(f.PendingGrants) != 0 || len(f.Grants) != 0 {
+			return nil, unsupported
+		}
+		if len(f.Origin.Adjustment) > 0 {
+			scores, err := f.Origin.FinalScores()
+			if err != nil || !maps.Equal(scores, b.Abilities) {
+				return nil, unsupported
+			}
+		}
+		options, err := f.Origin.options()
+		if err != nil {
+			return nil, unsupported
+		}
+		sheet.CreationChoices = options
+		return sheet, nil
+	}
 	switch {
 	case kind == ChooseStartingEquipment && f.EquipmentPackage == "":
 		for _, id := range StartingEquipmentIDs(b.Class) {
@@ -328,6 +347,17 @@ func ResolveCreationChoice(sheet *CharacterSheet, class string, level int, kind,
 		return nil, fmt.Errorf("unavailable creation choice")
 	}
 	receipt := &CreationChoiceReceipt{RulesVersion: "srd-5.2.1", Kind: kind, Class: class, ClassLevel: level, Choice: entry}
+	if kind == ChooseOrigin {
+		receipt.Name = "Origin choice"
+		receipt.Reason = sheet.CreationChoices[i].Label
+		receipt.SourceIDs = []string{languageTableSource}
+		if AlignmentChoice(entry) != "" {
+			receipt.SourceIDs = nil
+		} else if entry != "roll-language" && !strings.HasPrefix(entry, "language-") {
+			receipt.SourceIDs = []string{prefix + "character/ability-modifiers"}
+		}
+		return receipt, nil
+	}
 	label := creationChoiceClasses[class].label
 	if kind == ChooseStartingEquipment {
 		pack, ok := StartingEquipmentFor(class, entry, sheet.CreationChoices[i].Tool)
@@ -368,6 +398,8 @@ func ResolveCreationChoice(sheet *CharacterSheet, class string, level int, kind,
 // Apply saves the confirmed choice on the isolated build.
 func (r *CreationChoiceReceipt) Apply(f *CreationChoiceFixture) {
 	switch r.Kind {
+	case ChooseOrigin:
+		return // requires trusted dice at confirmation
 	case ChooseStartingEquipment:
 		if f.EquipmentPackage == "" && len(f.PendingGrants) > 0 {
 			f.Grants = slices.Clone(f.PendingGrants)

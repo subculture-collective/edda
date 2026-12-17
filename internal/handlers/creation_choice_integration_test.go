@@ -5,7 +5,11 @@ package handlers_test
 import (
 	"context"
 	"encoding/json"
+	"git.subcult.tv/subculture-collective/edda/internal/auth"
+	"git.subcult.tv/subculture-collective/edda/internal/handlers"
+	"github.com/go-chi/chi/v5"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"sync"
@@ -434,5 +438,149 @@ func TestIntegrationOriginProvenance(t *testing.T) {
 				t.Fatalf("remaining species proficiency = %d", got)
 			}
 		})
+	}
+}
+
+func TestIntegrationOriginRolls(t *testing.T) {
+	c := newClassTable(t, "creation_choice.json", 1, 14, 0, func(b map[string]any) {
+		b["creation_choices"].(map[string]any)["origin"] = srd521.OriginRecord{Version: "5.2.1", Background: "soldier"}
+	})
+	read := func() srd521.OriginRecord {
+		var data []byte
+		c.must(testPool.QueryRow(context.Background(), "SELECT stats->'srd521'->'creation_choices'->'origin' FROM player_characters WHERE id=$1", c.actor).Scan(&data))
+		var record srd521.OriginRecord
+		c.must(json.Unmarshal(data, &record))
+		return record
+	}
+	choose := func(entry string, dice ...int) {
+		t.Helper()
+		before := campaignSnapshot(t, c.campaign)
+		request := c.request(game.ActionIntent{Kind: srd521.ChooseOrigin, EntryID: entry}, uuid.Nil)
+		if before != campaignSnapshot(t, c.campaign) {
+			t.Fatal("preview wrote")
+		}
+		c.rollsBack(request, dice, [2]string{"player_characters", "UPDATE"}, [2]string{"turn_attempts", "INSERT"}, [2]string{"session_logs", "INSERT"})
+		result := c.confirm(request, dice...)
+		saved := campaignSnapshot(t, c.campaign)
+		replay := c.confirm(request)
+		if result.TurnNumber != replay.TurnNumber || saved != campaignSnapshot(t, c.campaign) || choiceReceipt(t, replay).Choice != "" {
+			t.Fatal("replayed or disclosed private choice")
+		}
+		conflict := request
+		conflict.Intent.EntryID = "language-orc"
+		c.refused(conflict, engine.ErrActionIDConflict)
+	}
+	choose("roll-language", 9)
+	choose("roll-language", 10)
+	if got := read().History; !slices.Equal(got, []srd521.LanguageStep{{Language: "Halfling", Roll: 10}, {Language: "Halfling", Roll: 11}}) {
+		t.Fatalf("duplicate roll: %+v", got)
+	}
+	choose("language-dwarvish")
+	if c.prepare(game.ActionIntent{Kind: srd521.ChooseOrigin, EntryID: "roll-language"}).Available {
+		t.Fatal("third extra language")
+	}
+	choose("roll-abilities", slices.Repeat([]int{0, 2, 4, 5}, 6)...)
+	// Reconnect through fresh HTTP and trusted TUI reads.
+	lines := c.sheet().OriginResults
+	if len(lines) != 8 || !strings.Contains(lines[1], "repeat") || !strings.Contains(lines[2], "→ 14") {
+		t.Fatal(lines)
+	}
+	e := c.engine()
+	private, err := e.OriginResults(engine.WithActor(context.Background(), c.actor), c.campaign)
+	if err != nil || !slices.Equal(private, lines) {
+		t.Fatal(private, err)
+	}
+	other := newChoiceTable(t, "barbarian", 1, 14, 0)
+	for _, pair := range [][2]uuid.UUID{{other.actor, c.campaign}, {c.actor, other.campaign}, {other.actor, other.campaign}} {
+		if got, _ := e.OriginResults(engine.WithActor(context.Background(), pair[0]), pair[1]); len(got) != 0 {
+			t.Fatal("foreign results")
+		}
+	}
+	router := chi.NewRouter()
+	router.Use(auth.NewNoOpMiddleware(uuid.New()).Authenticate)
+	router.Get("/campaigns/{id}/character", (&handlers.CharacterHandlers{Queries: c.queries, Pool: testPool}).GetCharacter)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest("GET", "/campaigns/"+c.campaign.String()+"/character", nil))
+	if w.Code != 404 || strings.Contains(w.Body.String(), "Halfling") {
+		t.Fatal("unauthorized character read", w.Code)
+	}
+	var leaked bool
+	c.must(testPool.QueryRow(context.Background(), `SELECT EXISTS(SELECT 1 FROM session_logs WHERE campaign_id=$1 AND concat(player_input,llm_response,tool_calls::text) ~* 'Halfling|Dwarvish|origin_results|roll-language|roll-abilities')`, c.campaign).Scan(&leaked))
+	if leaked {
+		t.Fatal("origin result in public history")
+	}
+	record := read()
+	records, done, err := srd521.CreationLanguages(record.History)
+	if err != nil || !done || records[2].Language != "Dwarvish" || !slices.Equal(record.Rolls, slices.Repeat([]int{1, 3, 5, 6}, 6)) {
+		t.Fatalf("reload: %+v", record)
+	}
+	if c.prepare(game.ActionIntent{Kind: srd521.ChooseOrigin, EntryID: "roll-abilities"}).Available {
+		t.Fatal("reroll offered")
+	}
+}
+
+func TestIntegrationOriginAssignment(t *testing.T) {
+	c := newClassTable(t, "creation_choice.json", 1, 14, 0, func(b map[string]any) {
+		b["creation_choices"].(map[string]any)["origin"] = srd521.OriginRecord{Version: "5.2.1", Background: "soldier"}
+	})
+	intent := func(entry string) game.ActionIntent {
+		return game.ActionIntent{Kind: srd521.ChooseOrigin, EntryID: entry}
+	}
+	evil := intent("alignment-lawful-evil")
+	if c.prepare(evil).Available {
+		t.Fatal("unapproved")
+	}
+	approve := func() {
+		_, err := testPool.Exec(context.Background(), "INSERT INTO srd521_alignment_approval VALUES($1,$2,'Lawful Evil')", c.campaign, c.actor)
+		c.must(err)
+	}
+	approve()
+	if c.prepare(intent("alignment-neutral-evil")).Available {
+		t.Fatal("approval crossed alignments")
+	}
+	request := c.request(evil, uuid.Nil)
+	_, err := testPool.Exec(context.Background(), "DELETE FROM srd521_alignment_approval WHERE campaign_id=$1", c.campaign)
+	c.must(err)
+	c.refused(request, engine.ErrActionRefresh)
+	approve()
+	result := c.confirm(c.request(evil, uuid.Nil))
+	raw, err := json.Marshal(result.AppliedToolCalls)
+	c.must(err)
+	if strings.Contains(strings.ToLower(string(raw)), "evil") || c.prepare(intent("alignment-neutral")).Available {
+		t.Fatal("alignment disclosed or reopened")
+	}
+	for _, id := range []string{"method-standard", "assign-strength-15", "assign-dexterity-14", "assign-constitution-10", "assign-intelligence-8", "assign-wisdom-13", "assign-charisma-12"} {
+		c.confirm(c.request(intent(id), uuid.Nil))
+	}
+	final := c.request(intent("increase-strength-2-dexterity-1"), uuid.Nil)
+	c.rollsBack(final, nil, [2]string{"player_characters", "UPDATE"}, [2]string{"session_logs", "INSERT"})
+	c.confirm(final)
+	c.confirm(final)
+	sheet := c.sheet()
+	if sheet.MaxHP.Value != 12 || sheet.HP.Value != 12 || sheet.Abilities["strength"].Modifier.Value != 3 || sheet.Abilities["dexterity"].Modifier.Value != 2 {
+		t.Fatal("wrong adjusted projection")
+	}
+}
+
+func TestIntegrationOriginConcurrent(t *testing.T) {
+	c := newClassTable(t, "creation_choice.json", 1, 14, 0, func(b map[string]any) {
+		b["creation_choices"].(map[string]any)["origin"] = srd521.OriginRecord{Version: "5.2.1", Background: "sage"}
+	})
+	var requests []engine.PreparedAction
+	for _, id := range []string{"language-orc", "language-elvish"} {
+		requests = append(requests, c.request(game.ActionIntent{Kind: srd521.ChooseOrigin, EntryID: id}, uuid.Nil))
+	}
+	errs := make(chan error, 2)
+	for _, request := range requests {
+		e := c.engine()
+		go func() { _, err := e.ConfirmAction(context.Background(), c.campaign, request); errs <- err }()
+	}
+	if (<-errs == nil) == (<-errs == nil) {
+		t.Fatal("expected exactly one language confirmation")
+	}
+	var n int
+	c.must(testPool.QueryRow(context.Background(), "SELECT jsonb_array_length(stats#>'{srd521,creation_choices,origin,languages}') FROM player_characters WHERE id=$1", c.actor).Scan(&n))
+	if n != 2 {
+		t.Fatalf("expected Common plus one grant, got %d", n)
 	}
 }

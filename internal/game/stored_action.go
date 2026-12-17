@@ -51,7 +51,8 @@ type MartialTarget struct {
 // StoredAction adds persisted equipment and legal fixture targets to preparation.
 // Only its Preview is public. Targets deliberately exclude arbitrary NPC stats.
 type StoredAction struct {
-	Tactical *TacticalWindow
+	AlignmentApproved bool `json:"-"`
+	Tactical          *TacticalWindow
 	// Heroic is the open Heroic Inspiration window a use or decline resolves.
 	Heroic *srd521.HeroicWindow
 	// FailedSave is the failed declared saving throw a choice settles.
@@ -134,7 +135,7 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		return prepareEquipment(ctx, database, campaign, pc, intent, lock)
 	}
 	if srd521.IsCreationChoice(intent.Kind) {
-		return prepareCreationChoice(ctx, database, campaign, pc, intent)
+		return prepareCreationChoice(ctx, database, campaign, pc, intent, lock)
 	}
 	if intent.Kind == srd521.AdvanceLevel {
 		return prepareAdvancement(ctx, campaign, pc, intent)
