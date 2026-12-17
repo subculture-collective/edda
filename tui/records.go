@@ -37,6 +37,7 @@ const (
 
 // recordViews are the tabs that show the campaign's records.
 type recordViews struct {
+	gm        gmControls
 	character *character.Model
 	inventory *inventory.Model
 	quests    *quest.Model
@@ -58,7 +59,7 @@ func (v recordViews) notify(notice string) {
 // failed one counts too: its effects may have been saved before the failure.
 func changesRecords(msg tea.Msg) bool {
 	switch msg.(type) {
-	case turnProcessedMsg, surgeConfirmedMsg, tacticalConfirmedMsg, faithConfirmedMsg,
+	case gmSavedMsg, turnProcessedMsg, surgeConfirmedMsg, tacticalConfirmedMsg, faithConfirmedMsg,
 		lightConfirmedMsg, detectMagicConfirmedMsg, fallConfirmedMsg, deathSaveConfirmedMsg,
 		explorationConfirmedMsg, coinConfirmedMsg, guardiansConfirmedMsg, loadConfirmedMsg,
 		saveDamageConfirmedMsg:

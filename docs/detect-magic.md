@@ -84,3 +84,15 @@ This work includes material from the System Reference Document 5.2.1 (“SRD
 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd,
 licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 Spell facts are adapted into Edda's structured rules.
+
+## Doors and barriers
+
+Door state alone cannot determine the barrier for Detect Magic (SRD 5.2.1,
+p. 123). An ordinary door records open or closed state, lock status and
+distance from the actor. It records neither material nor thickness, and it
+does not identify which magical bearers lie behind it. A closed door need
+not meet any blocking threshold. Opening one need not clear other barriers.
+
+Keep using the explicit barrier on each bearer. Declaring or opening a door
+does not change that fact. The door link used for martial sight establishes
+no material or thickness for this spell.

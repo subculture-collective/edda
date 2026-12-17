@@ -1,0 +1,171 @@
+package tui
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strconv"
+	"strings"
+
+	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
+	"git.subcult.tv/subculture-collective/edda/internal/engine"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"git.subcult.tv/subculture-collective/edda/tui/narrative"
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/google/uuid"
+)
+
+type gmEngine interface {
+	RulingScene(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (*game.RulingScene, error)
+	DeclareDoor(context.Context, uuid.UUID, uuid.UUID, game.DoorDeclaration) (uuid.UUID, error)
+	DeclareFall(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, game.DeclaredFall) (*game.DeclaredFall, error)
+	DeclareRoute(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, []byte) (*engine.RouteRuling, error)
+}
+
+type gmControls struct {
+	owner   uuid.UUID
+	scene   *game.RulingScene
+	pending tea.Cmd
+}
+type gmSceneMsg struct {
+	scene *game.RulingScene
+	err   error
+}
+type gmSavedMsg struct{ err error }
+
+func (a *App) enableRulings(user uuid.UUID) {
+	if user != uuid.Nil && user == dbutil.FromPgtype(a.campaign.CreatedBy) && a.campaign.RulesVersion == "srd-5.2.1" && a.campaign.Status == "active" {
+		a.records.gm.owner = user
+		a.systemSay("Campaign owner: /gm lists known exits and ruling commands.")
+	}
+}
+
+const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only)"
+
+func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
+	g := &a.records.gm
+	switch m := msg.(type) {
+	case gmSceneMsg:
+		a.turnBusy = false
+		g.scene = m.scene
+		if m.err != nil || g.scene == nil {
+			a.systemSay("GM scene unavailable.")
+			return nil, true
+		}
+		text := "GM scene for " + g.scene.Name + ". "
+		for i, x := range g.scene.Exits {
+			text += fmt.Sprintf("%d. %s. ", i+1, x.Name)
+		}
+		a.systemSay(text + gmHelp)
+		return nil, true
+	case gmSavedMsg:
+		a.turnBusy = false
+		if m.err != nil {
+			a.systemSay("Ruling not confirmed. Check history and refresh with /gm before trying again.")
+		} else {
+			a.systemSay("GM ruling recorded. Use /gm to refresh.")
+		}
+		return nil, true
+	case narrative.SubmitMsg:
+		fields := strings.Fields(m.Input)
+		if len(fields) == 0 || (fields[0] != "/gm" && fields[0] != "/confirm-gm" && fields[0] != "/cancel-gm") {
+			return nil, false
+		}
+		if a.turnBusy {
+			return nil, true
+		}
+		service, ok := a.engine.(gmEngine)
+		if !ok || g.owner == uuid.Nil || g.owner != dbutil.FromPgtype(a.campaign.CreatedBy) {
+			a.systemSay("GM controls unavailable.")
+			return nil, true
+		}
+		campaign, owner, ctx := dbutil.FromPgtype(a.campaign.ID), g.owner, a.ctx
+		if len(fields) == 1 && fields[0] == "/cancel-gm" {
+			g.pending = nil
+			a.systemSay("Ruling dismissed.")
+			return nil, true
+		}
+		if len(fields) == 1 && fields[0] == "/confirm-gm" && g.pending != nil {
+			cmd := g.pending
+			g.pending = nil
+			g.scene = nil
+			a.turnBusy = true
+			return cmd, true
+		}
+		if g.pending != nil {
+			a.systemSay("Use /confirm-gm or /cancel-gm first.")
+			return nil, true
+		}
+		if fields[0] != "/gm" {
+			a.systemSay("No ruling prepared.")
+			return nil, true
+		}
+		if len(fields) == 1 {
+			a.turnBusy = true
+			return func() tea.Msg {
+				s, err := service.RulingScene(ctx, campaign, owner, uuid.Nil)
+				return gmSceneMsg{s, err}
+			}, true
+		}
+		if g.scene == nil {
+			a.systemSay("Load the current scene with /gm first.")
+			return nil, true
+		}
+		s := g.scene
+		summary := ""
+		switch {
+		case fields[1] == "route" && len(fields) == 6 && s.Location != nil:
+			i, err := strconv.Atoi(fields[2])
+			feet, parse := strconv.Atoi(fields[3])
+			if err != nil || parse != nil || i < 1 || i > len(s.Exits) || (fields[5] != "road" && fields[5] != "no-road") {
+				break
+			}
+			road := fields[5] == "road"
+			raw, _ := json.Marshal(srd521.TravelRoute{Profile: srd521.TravelRouteProfile, DistanceFeet: &feet, Terrain: fields[4], GoodRoad: &road})
+			if _, err := game.ParseTravelRoute(raw); err != nil {
+				break
+			}
+			dest := s.Exits[i-1]
+			summary = fmt.Sprintf("Route to %s, %d feet, %s, %s", dest.Name, feet, fields[4], fields[5])
+			g.pending = func() tea.Msg {
+				_, err := service.DeclareRoute(ctx, campaign, owner, *s.Location, dest.ID, raw)
+				return gmSavedMsg{err}
+			}
+		case fields[1] == "door" && len(fields) >= 5 && s.Location != nil:
+			feet, err := strconv.Atoi(fields[3])
+			if err != nil {
+				break
+			}
+			no := false
+			d := game.DoorDeclaration{Actor: s.Actor, Location: *s.Location, Name: strings.Join(fields[4:], " "), State: fields[2], Distance: &feet, Locked: &no, Hidden: &no}
+			if _, err := d.Facts(); err != nil {
+				break
+			}
+			summary = fmt.Sprintf("Known unlocked door %s, %s, %d feet away", d.Name, d.State, feet)
+			g.pending = func() tea.Msg { _, err := service.DeclareDoor(ctx, campaign, owner, d); return gmSavedMsg{err} }
+		case fields[1] == "fall" && len(fields) == 4:
+			feet, err := strconv.Atoi(fields[2])
+			if err != nil {
+				break
+			}
+			no := false
+			d := game.DeclaredFall{HeightFeet: &feet, Landing: fields[3], Flying: &no, OntoCreature: &no, FallPrevention: &no}
+			if d.Validate() != nil {
+				break
+			}
+			summary = fmt.Sprintf("Fall %d feet onto %s, no flight, creature or fall prevention", feet, d.Landing)
+			g.pending = func() tea.Msg {
+				_, err := service.DeclareFall(ctx, campaign, owner, s.Actor, d)
+				return gmSavedMsg{err}
+			}
+		}
+		if g.pending == nil {
+			a.systemSay(gmHelp)
+		} else {
+			a.systemSay("Review for " + s.Name + ": " + summary + ". Adds a history turn and closes any open Tactical Mind window. /confirm-gm or /cancel-gm.")
+		}
+		return nil, true
+	}
+	return nil, false
+}

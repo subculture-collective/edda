@@ -1,14 +1,44 @@
 # GM rulings
 
 Some SRD 5.2.1 facts are rulings the game master makes, not facts the model
-may invent: the distance, terrain and road of a travel route, and a fall. The
-campaign owner acts as game master and declares them through two HTTP routes.
+may invent: the distance, terrain and road of a travel route, a known ordinary door, and a fall. The
+campaign owner acts as game master and declares them through the web character sheet, trusted TUI or HTTP routes.
 No model tool writes them.
 
 | Route | Body | Writes |
 | --- | --- | --- |
 | `PUT /campaigns/{id}/locations/{from}/routes/{to}` | the [route facts](travel-segments.md#route-facts) object | `location_connections.srd521_route` on the one connection from `from` to `to`, or a bidirectional connection from `to` to `from` |
 | `POST /campaigns/{id}/character/fall` | `actor_id` and the [declared fall](declared-fall.md#declaration) facts without `id` | `player_characters.stats.srd521_fall`, with an `id` the server assigns |
+| `GET /campaigns/{id}/rulings/scene?actor_id={actor}` | none | Read only. Current location and unambiguous known exits for the owner’s active character. |
+| `POST /campaigns/{id}/rulings/doors` | `actor_id`, `location_id`, `name`, `state`, `distance_feet`, `hidden: false`, `locked: false` | One ordinary scene object and its history link. |
+
+## Owner controls
+
+Open **GM rulings** on the web character sheet. Select the ruling, enter
+the facts, and review before confirming. Cancel discards the draft. A
+confirmed fall still needs a separate player action to resolve damage.
+
+In the trusted TUI, the launcher checks the signed-in local user against
+the campaign owner. Use `/gm` to request the current character and numbered
+known exits, then enter one of these commands.
+
+- `/gm route 1 5280 forest no-road` sets the route to exit 1. Use `road`
+  for a good road. The [terrain list](travel-segments.md#route-facts) applies.
+- `/gm fall 30 solid` declares a 30-foot fall. Choose `solid` or `water`
+  only when there is no flight, landing on a creature or fall prevention.
+- `/gm door closed 5 Oak gate` declares a known, unlocked door five feet
+  away. Choose `closed` or `open` and a distinct name in this scene.
+
+Use `/confirm-gm` or `/cancel-gm`. Reading the scene and reviewing a
+draft do not write facts or advance history. After uncertain delivery,
+check history and reload the scene before preparing a new declaration.
+The ruling routes do not provide action-receipt replay.
+
+A door declaration creates a new `ordinary-door-v1` object at the named
+actor’s current location outside encounters. The door and its
+`npcs_involved` history reference commit together. The existing door
+action checks reach and state when the player tries to open it.
+[Detect Magic](detect-magic.md#doors-and-barriers) uses independent facts.
 
 ## Coin rulings
 
@@ -30,7 +60,7 @@ until a ruling is disclosed.
 
 ## Checks
 
-- Both routes sit behind the campaign ownership check: another user's campaign returns
+- The routes sit behind the campaign ownership check: another user's campaign returns
   404 and writes nothing. A location, connection or character outside the
   campaign also returns 404.
 - Rulings apply only to SRD 5.2.1 campaigns; a legacy campaign returns 422.
@@ -43,15 +73,21 @@ until a ruling is disclosed.
 
 ## Audit
 
-Each route or fall ruling takes the campaign turn lock and, in the same transaction as the
+Each route, door or fall ruling takes the campaign turn lock and, in the same transaction as the
 fact, adds a `meta` entry to the session log. Its text states the ruling, for
 example "GM ruling: the route from Gate to Wood is 5280 feet of forest terrain
 with no road.", and its tool call `gm_declare_route` or `gm_declare_fall`
 carries the stored facts.
 
+Door declarations use `gm_declare_door` and a generic public audit message.
+The existing Tactical Mind check requires the original check to remain the
+latest session-log turn. Recording a ruling therefore closes an open window.
+These controls retain that behavior. Whether rulings should count as turns
+remains a separate policy question.
+
 ## Not supported
 
-There is no web or TUI form yet; the routes are the interface. World creation
+World creation
 does not declare route facts, and the model cannot propose a ruling.
 
 ## Private alignment approval

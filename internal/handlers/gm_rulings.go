@@ -19,6 +19,8 @@ import (
 // rulingEngine declares server-owned facts for the campaign owner acting as
 // game master. These routes are registered through CampaignRoutes.
 type rulingEngine interface {
+	RulingScene(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (*game.RulingScene, error)
+	DeclareDoor(context.Context, uuid.UUID, uuid.UUID, game.DoorDeclaration) (uuid.UUID, error)
 	PublishBackground(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, srd521.AuthoredBackground) error
 	SetAlignmentApproval(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string, bool) error
 	DeclareRoute(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, []byte) (*engine.RouteRuling, error)
@@ -202,4 +204,40 @@ func (h *ActionHandlers) SetMissileDawn(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *ActionHandlers) RulingScene(w http.ResponseWriter, r *http.Request) {
+	campaign, user, gm, ok := h.rulingRequest(w, r)
+	if !ok {
+		return
+	}
+	actor, err := uuid.Parse(r.URL.Query().Get("actor_id"))
+	if err != nil || actor == uuid.Nil {
+		writeError(w, 400, "invalid actor")
+		return
+	}
+	scene, err := gm.RulingScene(r.Context(), campaign, user, actor)
+	if err != nil {
+		h.writeRulingError(w, err, "scene not found")
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, 200, scene)
+}
+
+func (h *ActionHandlers) DeclareDoor(w http.ResponseWriter, r *http.Request) {
+	campaign, user, gm, ok := h.rulingRequest(w, r)
+	if !ok {
+		return
+	}
+	var d game.DoorDeclaration
+	if !decodeRuling(w, r, &d) {
+		return
+	}
+	id, err := gm.DeclareDoor(r.Context(), campaign, user, d)
+	if err != nil {
+		h.writeRulingError(w, err, "scene not found")
+		return
+	}
+	writeJSON(w, 201, map[string]uuid.UUID{"id": id})
 }
