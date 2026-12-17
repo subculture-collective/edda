@@ -579,6 +579,16 @@ func projectBuild(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, erro
 		sheet.Capabilities = append(sheet.Capabilities, Capability{"action-surge", "Action Surge", prefix + "fighter/action-surge", SupportsActionSurge(stats, level)}, Capability{"tactical-mind", "Tactical Mind", prefix + "fighter/tactical-mind", false})
 	}
 	sheet.StartingScores = startingScoreSummary(envelope.Creation, b.Class)
+	if level == 1 && xp == 0 && hp == maxHP {
+		pending, options, err := scoreOptions(envelope.Creation, b)
+		if err != nil {
+			return nil, err
+		}
+		if pending != nil {
+			sheet.CreationChoices = options
+			sheet.StartingScores = "Starting scores are provisional until the background adjustment is confirmed."
+		}
+	}
 	return sheet, nil
 }
 

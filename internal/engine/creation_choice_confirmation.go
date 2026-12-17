@@ -46,6 +46,20 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	if receipt.Kind == srd521.SelectFeat {
 		return receipt, confirmFeatSelection(ctx, tx, campaignID, pc, envelope.Build.FeatSelection, prepared.FeatChoice, receipt.Feat)
 	}
+	if receipt.Kind == srd521.ChooseOrigin && envelope.Build.CreationChoices == nil {
+		saved, delta, err := srd521.AdvanceStartingScores(pc.Stats, receipt.Choice)
+		maximum := pc.MaxHP + delta
+		if err != nil || pc.Level != 1 || pc.Experience != 0 || pc.HP != pc.MaxHP {
+			return nil, ErrActionRefresh
+		}
+		if _, err = srd521.Project(saved, 1, maximum, maximum, 0); err != nil {
+			return nil, ErrActionRefresh
+		}
+		_, err = tx.Exec(ctx, `UPDATE player_characters SET stats=$1::jsonb,hp=$2,max_hp=$2,updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$4`, saved, maximum, pc.ID, campaignID)
+		receipt.Choice = ""
+		receipt.Reason = "Starting score choice recorded."
+		return receipt, err
+	}
 	fixture := envelope.Build.CreationChoices
 	if fixture == nil {
 		return nil, ErrActionRefresh

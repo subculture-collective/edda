@@ -103,43 +103,50 @@ for (const width of [1440, 390]) {
 }
 
 for (const width of [1440, 390]) {
-  test(`origin roll survives lost delivery without a second confirmation at ${width}px`, async ({ page, game }) => {
-    await page.setViewportSize({ width, height: 844 });
-    const intent = { actor_id: 'hero', kind: 'choose-origin', entry_id: 'roll-language' };
-    const choice = { ...intent, label: 'Roll a standard language' };
-    let confirmations = 0;
-    let saved: unknown = null;
-    await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: {
-      ...character(), rules_version: 'srd-5.2.1', sheet: { ...fixture.sheet,
-        scope: 'barbarian-1-creation-choices-isolated-fixture', capabilities: [], creation_choices: [choice],
-        origin_results: saved ? ['d12: 10 — Halfling', 'd12: 11 — Halfling (repeat, no new language)'] : [],
-      },
-    } }));
-    await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route =>
-      route.fulfill({ json: { ...startingEquipmentPreview(), intent, options: [choice.label], source_ids: [] } }));
-    await page.route('**/api/v1/campaigns/alpha/action?*', route => route.fulfill({ json: saved ? { result: saved } : null }));
-    await page.route('**/api/v1/campaigns/alpha/action/confirm', route => {
-      const request = route.request().postDataJSON();
-      expect(request.intent).toEqual(intent);
-      confirmations++;
-      saved = { action_id: request.action_id, turn_number: 4, narrative: 'Origin choice recorded.', combat_active: false, state_changes: [], resolution_events: [] };
-      return route.abort('failed');
+  for (const scores of [true, false]) {
+    test(`${scores ? 'score assignment' : 'origin roll'} survives lost delivery without a second confirmation at ${width}px`, async ({ page, game }) => {
+      await page.setViewportSize({ width, height: 844 });
+      const intent = { actor_id: 'hero', kind: 'choose-origin', entry_id: scores ? 'increase-strength-2-constitution-1' : 'roll-language' };
+      const choice = { ...intent, label: scores ? 'Soldier adjustment: strength +2, constitution +1' : 'Roll a standard language' };
+      let confirmations = 0;
+      let saved: unknown = null;
+      await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: {
+        ...character(), rules_version: 'srd-5.2.1', sheet: { ...fixture.sheet,
+          scope: scores ? 'fighter-1-chain-mail-defense-read-only' : 'barbarian-1-creation-choices-isolated-fixture',
+          capabilities: [], creation_choices: scores && saved ? [] : [choice],
+          starting_scores: scores && saved ? 'Starting scores (Standard Array, Soldier): STR 15 + 2' : undefined,
+          origin_results: !scores && saved ? ['d12: 10 — Halfling', 'd12: 11 — Halfling (repeat, no new language)'] : [],
+        },
+      } }));
+      await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route =>
+        route.fulfill({ json: { ...startingEquipmentPreview(), intent, options: [choice.label], source_ids: [] } }));
+      await page.route('**/api/v1/campaigns/alpha/action?*', route => route.fulfill({ json: saved ? { result: saved } : null }));
+      await page.route('**/api/v1/campaigns/alpha/action/confirm', route => {
+        const request = route.request().postDataJSON();
+        expect(request.intent).toEqual(intent);
+        confirmations++;
+        saved = { action_id: request.action_id, turn_number: 4, narrative: 'Origin choice recorded.', combat_active: false, state_changes: [], resolution_events: [] };
+        return route.abort('failed');
+      });
+      await signIn(page);
+      await page.goto('/play/alpha');
+      const tab = page.getByRole('tab', { name: 'Character', exact: true });
+      await tab.click();
+      const menu = page.getByLabel('Character action');
+      await menu.selectOption(`choose-origin:${intent.entry_id}`);
+      await page.getByRole('button', { name: 'Preview action', exact: true }).click();
+      await expect(page.getByText(/Halfling/)).toHaveCount(0);
+      await page.getByRole('button', { name: 'Confirm action', exact: true }).press('Enter');
+      await expect(page.getByRole('alert').filter({ hasText: 'Could not confirm delivery' })).toBeVisible();
+      await page.reload();
+      await tab.click();
+      if (scores) {
+        await expect(page.getByText(/Starting scores .*STR 15/)).toBeVisible();
+        await expect(menu.locator('option[value^="choose-origin:"]')).toHaveCount(0);
+      } else await expect(page.getByRole('region', { name: 'Your origin rolls' })).toContainText('11 — Halfling (repeat, no new language)');
+      expect(confirmations).toBe(1);
+      expect(game.actions).toEqual([]);
+      expect(await fitsWidth(page)).toBe(true);
     });
-    await signIn(page);
-    await page.goto('/play/alpha');
-    const tab = page.getByRole('tab', { name: 'Character', exact: true });
-    await tab.click();
-    const menu = page.getByLabel('Character action');
-    await menu.selectOption('choose-origin:roll-language');
-    await page.getByRole('button', { name: 'Preview action', exact: true }).click();
-    await expect(page.getByText(/Halfling/)).toHaveCount(0);
-    await page.getByRole('button', { name: 'Confirm action', exact: true }).press('Enter');
-    await expect(page.getByRole('alert').filter({ hasText: 'Could not confirm delivery' })).toBeVisible();
-    await page.reload();
-    await tab.click();
-    await expect(page.getByRole('region', { name: 'Your origin rolls' })).toContainText('11 — Halfling (repeat, no new language)');
-    expect(confirmations).toBe(1);
-    expect(game.actions).toEqual([]);
-    expect(await fitsWidth(page)).toBe(true);
-  });
+  }
 }
