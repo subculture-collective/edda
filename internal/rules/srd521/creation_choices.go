@@ -79,9 +79,13 @@ func (f *CreationChoiceFixture) chosen(class string) string {
 
 // CreationChoiceFixture is the isolated entitlement and the choice saved on it.
 type CreationChoiceFixture struct {
-	Profile          string `json:"profile"`
-	Entitled         bool   `json:"isolated_entitlement"`
-	EquipmentPackage string `json:"equipment_package,omitempty"`
+	// Trusted fixture state only. Both package options checkpoint the same
+	// pre-existing facts. Neither equipment nor client input supplies grants.
+	PendingGrants    []CreationGrant `json:"pending_grants,omitempty"`
+	Grants           []CreationGrant `json:"grants,omitempty"`
+	Profile          string          `json:"profile"`
+	Entitled         bool            `json:"isolated_entitlement"`
+	EquipmentPackage string          `json:"equipment_package,omitempty"`
 	// Tool is the Monk's proficient Artisan's Tools or Musical Instrument; its
 	// package A holds that one tool (#785). No other class has one.
 	Tool     string `json:"tool,omitempty"`
@@ -242,7 +246,11 @@ func projectCreationChoiceFixture(sheet *CharacterSheet, b *Build, level, hp, ma
 	}
 	table := classFixtureLevel{2 + (level-1)/4, experienceByLevel[level-1], experienceByLevel[min(level, 19)]}
 	shared := classFixture{class: b.Class, label: class.label, hitDie: class.hitDie, perLevel: class.perLevel, saves: class.saves, levels: map[int]classFixtureLevel{level: table}}
-	if err := shared.project(sheet, b, level, hp, maxHP, xp); err != nil {
+	projected := *b
+	if !f.projectGrants(&projected, level) {
+		return nil, unsupported
+	}
+	if err := shared.project(sheet, &projected, level, hp, maxHP, xp); err != nil {
 		return nil, err
 	}
 	// Armor Class is not derived: some of these classes replace the unarmored
@@ -361,6 +369,10 @@ func ResolveCreationChoice(sheet *CharacterSheet, class string, level int, kind,
 func (r *CreationChoiceReceipt) Apply(f *CreationChoiceFixture) {
 	switch r.Kind {
 	case ChooseStartingEquipment:
+		if f.EquipmentPackage == "" && len(f.PendingGrants) > 0 {
+			f.Grants = slices.Clone(f.PendingGrants)
+			f.PendingGrants = nil
+		}
 		f.EquipmentPackage = r.Choice
 	case ChooseBlessedStrikes:
 		f.BlessedStrikes = r.Choice

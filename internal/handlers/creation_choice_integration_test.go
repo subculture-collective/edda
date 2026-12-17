@@ -308,6 +308,11 @@ func TestIntegrationBlessedStrikesAndElementalFuryChooseOnlyOne(t *testing.T) {
 
 func TestIntegrationCreationChoiceConcurrentConfirmationsCommitOnce(t *testing.T) {
 	c := newChoiceTable(t, "ranger", 1, 12, 0)
+	concurrentCreation(t, c)
+}
+
+func concurrentCreation(t *testing.T, c *classTable) {
+	t.Helper()
 	first := c.request(game.ActionIntent{Kind: srd521.ChooseStartingEquipment, EntryID: "a"}, uuid.Nil)
 	second := c.request(game.ActionIntent{Kind: srd521.ChooseStartingEquipment, EntryID: "b"}, uuid.Nil)
 	engines := []*engine.Engine{c.engine(), c.engine()}
@@ -379,5 +384,55 @@ func TestIntegrationMonkStartingEquipmentHoldsTheProficientTool(t *testing.T) {
 		if preview := c.prepare(game.ActionIntent{Kind: srd521.ChooseStartingEquipment, EntryID: entry}); preview.Available {
 			t.Fatalf("%q was offered: %+v", entry, preview)
 		}
+	}
+}
+
+func TestIntegrationOriginProvenance(t *testing.T) {
+	facts := []srd521.CreationGrant{
+		{Kind: "skill", ID: "perception", Source: "species", SourceID: "isolated/species/1"},
+		{Kind: "skill", ID: "perception", Source: "background", SourceID: "isolated/background/1"},
+		{Kind: "language", ID: "elvish", Source: "language", SourceID: "isolated/language/1"},
+		{Kind: "language", ID: "elvish", Source: "class", SourceID: "isolated/class/1"},
+	}
+	for _, mode := range []string{"replay", "concurrent"} {
+		t.Run(mode, func(t *testing.T) {
+			c := newClassTable(t, "creation_choice.json", 1, 14, 0, func(b map[string]any) {
+				b["creation_choices"].(map[string]any)["pending_grants"] = facts
+			})
+			if c.sheet().Skills["perception"].Value != 0 {
+				t.Fatal("pending facts applied")
+			}
+			if mode == "concurrent" {
+				concurrentCreation(t, c)
+			} else {
+				receipt := confirmChoiceOnce(t, c, game.ActionIntent{Kind: srd521.ChooseStartingEquipment, EntryID: "a"}, [2]string{"items", "INSERT"})
+				data, err := json.Marshal(receipt)
+				if err != nil || strings.Contains(string(data), "isolated/") {
+					t.Fatal("private grant in receipt or invalid receipt")
+				}
+			}
+			var data []byte
+			c.must(testPool.QueryRow(context.Background(), "SELECT stats->'srd521'->'creation_choices' FROM player_characters WHERE id=$1", c.actor).Scan(&data))
+			var f srd521.CreationChoiceFixture
+			c.must(json.Unmarshal(data, &f))
+			if len(f.PendingGrants) != 0 || !slices.Equal(f.Grants, facts) {
+				t.Fatalf("saved sources: %+v", f)
+			}
+			if got := c.sheet().Skills["perception"].Value; got != 2 {
+				t.Fatalf("reloaded Perception = %d", got)
+			}
+			f.Grants = f.WithoutSource("isolated/background/1")
+			if !slices.Equal(f.Grants, []srd521.CreationGrant{facts[0], facts[2], facts[3]}) {
+				t.Fatal("removed unrelated grants")
+			}
+			// Replace only fixture state, as a trusted owner would. No player removal command.
+			data, err := json.Marshal(f)
+			c.must(err)
+			_, err = testPool.Exec(context.Background(), "UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,creation_choices}',$1::jsonb) WHERE id=$2", data, c.actor)
+			c.must(err)
+			if got := c.sheet().Skills["perception"].Value; got != 2 {
+				t.Fatalf("remaining species proficiency = %d", got)
+			}
+		})
 	}
 }
