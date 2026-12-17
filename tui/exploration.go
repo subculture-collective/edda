@@ -81,9 +81,7 @@ func (a *App) explorationRequest(control string) **engine.PreparedAction {
 		return &a.mountRequest
 	case dropControl:
 		return &a.dropRequest
-	case stepControl:
-		return &a.stepRequest
-	case crawlControl:
+	case stepControl, crawlControl:
 		return &a.crawlRequest
 	}
 	return &a.standRequest
@@ -142,6 +140,10 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 	}
 	ctx, campaign, usage := a.ctx, dbutil.FromPgtype(a.campaign.ID), explorationUsage[control]
 	pending := a.explorationRequest(control)
+	if *pending != nil && (control == stepControl || control == crawlControl) && ((*pending).Intent.EntryID == "crawl") != (control == crawlControl) {
+		a.systemSay("Confirm or cancel the pending step or crawl first.")
+		return nil
+	}
 	// Rest and travel both advance the campaign clock. Resolve the first
 	// pending journey or rest before starting or confirming the other.
 	if *pending != nil && (control == travelControl || control == restControl) {

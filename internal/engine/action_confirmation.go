@@ -102,7 +102,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		return nil, err
 	}
 	preview := prepared.Preview
-	terrainStep := prepared.Encounter != nil && prepared.Encounter.Difficult(pc.ID) && (request.Intent.Kind == combat.EncounterMove || request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat)
+	moving := request.Intent.Kind == combat.EncounterMove || request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat
+	terrainStep := moving && prepared.Encounter != nil && prepared.Encounter.Difficult(pc.ID)
 	if !preview.Available || preview.ExpectedRevision != request.ExpectedRevision {
 		return nil, ErrActionRefresh
 	}
@@ -322,7 +323,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 	}
 	// The caster's own step moves the Emanation with it.
-	if encounter != nil && !held && (request.Intent.Kind == combat.EncounterMove || request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat) {
+	if encounter != nil && !held && moving {
 		if err := emanation.stepped(ctx, encounter, srd521.TriggerEmanationMoved); err != nil {
 			return nil, err
 		}

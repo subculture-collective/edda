@@ -293,3 +293,20 @@ func TestTUIBookRest(t *testing.T) {
 		t.Fatalf("rest retry: %+v", m.requests)
 	}
 }
+
+func TestTUIStepAndCrawlRequireMatchingConfirmation(t *testing.T) {
+	for _, pair := range [][2]string{{"crawl", "step"}, {"step", "crawl"}} {
+		m := &explorationMock{prone: pair[0] == "crawl"}
+		u := newExplorationTUI(t, m)
+		u.send("/" + pair[0])
+		u.send("/confirm-" + pair[1])
+		u.send("/cancel-" + pair[1])
+		if len(m.requests) != 0 {
+			t.Fatal("confirmed the wrong move")
+		}
+		u.send("/confirm-" + pair[0])
+		if len(m.requests) != 1 {
+			t.Fatal("lost pending move")
+		}
+	}
+}
