@@ -24,7 +24,10 @@ func heldArcaneOrb(ctx context.Context, database statedb.DBTX, campaign uuid.UUI
 	}
 	rows, err := database.Query(ctx, `SELECT id FROM items
 		WHERE campaign_id=$1 AND player_character_id=$2 AND equipped AND item_type='misc' AND quantity=1
-		AND CASE WHEN properties ? 'srd521_item' THEN properties->>'srd521_item'=$3 ELSE properties->>'srd521_id'='arcane-focus-orb' END
+		AND rarity='common'
+  AND ((properties->>'srd521_item'=$3 AND NOT properties ? 'srd521_id')
+    OR (properties->>'srd521_id'='arcane-focus-orb' AND NOT properties ? 'srd521_item'))
+  AND (properties - 'srd521_item' - 'srd521_id' - 'srd521_acquisition')='{}'::jsonb
 		ORDER BY id`, campaign, pc.ID, ArcaneOrbSource)
 	if err != nil {
 		return uuid.Nil, err
