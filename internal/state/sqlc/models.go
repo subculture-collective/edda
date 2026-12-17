@@ -382,6 +382,13 @@ type Srd521AlignmentApproval struct {
 	Alignment  string
 }
 
+type Srd521Background struct {
+	CampaignID    pgtype.UUID
+	VersionID     pgtype.UUID
+	SourceVersion string
+	Definition    []byte
+}
+
 type Srd521CoinReceipt struct {
 	ActionID    pgtype.UUID
 	CampaignID  pgtype.UUID

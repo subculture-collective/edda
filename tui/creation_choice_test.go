@@ -148,6 +148,7 @@ func TestTUIOriginPreviewConfirmRetryAndCancel(t *testing.T) {
 	m := &creationChoiceMock{choices: []srd521.CreationChoice{
 		{Kind: srd521.ChooseOrigin, EntryID: "roll-language", Label: "Roll a language"},
 		{Kind: srd521.ChooseOrigin, EntryID: "language-orc", Label: "Choose Orc"},
+		{Kind: srd521.ChooseOrigin, EntryID: "background/gm/b90cdb50-ec1f-4001-86cc-53483fb94dcb/a/210", Label: "Deckhand A: Navigator’s Tools, 25 GP"},
 		{Kind: srd521.ChooseOrigin, EntryID: "background/soldier/a/dragonchess", Label: "Soldier A: Gaming Set (Dragonchess), 14 GP"},
 	}}
 	m.fail = true
@@ -195,6 +196,9 @@ func TestTUIOriginPreviewConfirmRetryAndCancel(t *testing.T) {
 	if a.creationChoiceRequest != nil {
 		t.Fatal("cancel kept the request")
 	}
+	send("/choose background/gm/b90cdb50-ec1f-4001-86cc-53483fb94dcb/a/210")
+	shows("Deckhand A")
+	send("/cancel-choice")
 	send("/choose background/soldier/a/dragonchess")
 	shows("Gaming Set (Dragonchess)")
 	if a.creationChoiceRequest == nil || a.creationChoiceRequest.Intent.EntryID != "background/soldier/a/dragonchess" {
