@@ -174,10 +174,12 @@ export interface DoorReceipt {
  distance_feet: number; reach_feet: number; reason: string; source_ids: string[];
 }
 export interface TravelPlan {
+ check_label?: string; check_dc?: number; check_skill?: string;
  pace: 'slow' | 'normal' | 'fast'; maximum_pace: string; distance_feet: number; terrain: string; good_road: boolean;
  miles_per_hour: number; seconds: number; effects: string[];
 }
 export interface TravelReceipt {
+ check?: CheckReceipt;
  rules_version: string; kind: string; reason: string; route_id: string; from_id: string; from: string; to_id: string; to: string;
  plan: TravelPlan; time_before: number; time_after: number; day_travel_before: number; day_travel_after: number;
  expired?: Concentration; source_ids: string[];

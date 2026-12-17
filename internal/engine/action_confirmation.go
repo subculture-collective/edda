@@ -1414,7 +1414,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		receipt, tool, label = door, "srd_door", "Open door"
 		narrative = door.Reason
 	} else if request.Intent.Kind == srd521.TravelHour {
-		travel, err := confirmTravel(ctx, tx, campaignID, pc, prepared, request)
+		travel, err := confirmTravel(ctx, tx, campaignID, pc, prepared, request, sheet, dice)
 		if err != nil {
 			return nil, err
 		}

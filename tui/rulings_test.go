@@ -59,14 +59,17 @@ func TestTUIOwnerRulings(t *testing.T) {
 	u.a.enableRulings(m.owner)
 	u.send("/gm")
 	u.shows("1. Wood")
-	for _, bad := range []string{"/gm route 2 1 forest road", "/gm fall 5 acid", "/gm door locked 5 Vault", "/gm door closed -1 Oak"} {
+	for _, bad := range []string{"/gm route 2 1 forest road", "/gm route 1 5280 forest no-road track-known-trail", "/gm route 1 5280 forest no-road search-known-trail 15", "/gm fall 5 acid", "/gm door locked 5 Vault", "/gm door closed -1 Oak"} {
 		u.send(bad)
 		u.send("/confirm-gm")
 	}
-	for i, cmd := range []string{"/gm door closed 5 Oak gate", "/gm route 1 5280 forest no-road", "/gm fall 30 solid"} {
+	for i, cmd := range []string{"/gm door closed 5 Oak gate", "/gm route 1 5280 forest no-road", "/gm fall 30 solid", "/gm route 1 5280 forest no-road track-known-trail 13"} {
 		u.send("/gm")
 		u.send(cmd)
 		u.shows("Tactical Mind")
+		if i == 3 {
+			u.shows("DC 13")
+		}
 		u.send("/cancel-gm")
 		u.send("/confirm-gm")
 		u.send(cmd)

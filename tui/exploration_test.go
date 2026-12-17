@@ -18,6 +18,7 @@ import (
 type explorationMock struct {
 	tacticalMock
 	wood, peak uuid.UUID
+	declared   string
 	prone      bool
 	previews   []string
 }
@@ -36,7 +37,7 @@ func (m *explorationMock) PreviewDoor(_ context.Context, _ uuid.UUID, number int
 
 func (m *explorationMock) PreviewTravel(_ context.Context, _ uuid.UUID, pace string) (*game.ActionPreview, error) {
 	m.previews = append(m.previews, pace)
-	return &game.ActionPreview{Available: true, ExpectedRevision: "travel", Intent: game.ActionIntent{Kind: srd521.TravelHour, EntryID: pace}, Options: []string{"Travel one segment."}, Targets: []game.ActionTarget{{ID: m.wood, Label: "Wood: 1.00 miles"}, {ID: m.peak, Label: "Peak: 2.00 miles", UnavailableReason: "mountain terrain allows at most a slow pace"}}}, nil
+	return &game.ActionPreview{Available: true, ExpectedRevision: "travel", Intent: game.ActionIntent{Kind: srd521.TravelHour, EntryID: pace}, Options: []string{"Travel one segment."}, Targets: []game.ActionTarget{{ID: m.wood, Label: "Wood: 1.00 miles" + m.declared}, {ID: m.peak, Label: "Peak: 2.00 miles", UnavailableReason: "mountain terrain allows at most a slow pace"}}}, nil
 }
 
 func (m *explorationMock) PreviewStand(context.Context, uuid.UUID) (*game.ActionPreview, error) {
@@ -247,5 +248,21 @@ func TestTUIRest(t *testing.T) {
 	u.send("/confirm-rest")
 	if len(m.requests) != 2 || m.requests[0].Intent.Kind != srd521.ShortRest || !reflect.DeepEqual(m.requests[0], m.requests[1]) {
 		t.Fatal("rest retry")
+	}
+}
+
+func TestTUIForestCheckConfirmation(t *testing.T) {
+	m := &explorationMock{wood: uuid.New(), declared: ". Search known trail, Wisdom (perception) +1 against DC 15"}
+	u := newExplorationTUI(t, m)
+	u.send("/travel normal 1")
+	u.shows("Search known trail, Wisdom (perception) +1 against DC 15")
+	u.send("/cancel-travel")
+	if u.a.travelRequest != nil || len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	u.send("/travel normal 1")
+	u.send("/confirm-travel")
+	if len(m.requests) != 1 || m.requests[0].TargetID != m.wood || m.requests[0].Intent.Skill != "" || m.requests[0].Intent.EntryID != "normal" {
+		t.Fatal("expected one server-resolved travel request")
 	}
 }

@@ -211,6 +211,15 @@ func (e *Engine) PreviewCreationChoice(ctx context.Context, campaignID uuid.UUID
 	if err != nil {
 		return nil, err
 	}
+	// Only this named action family uses the choice confirmation UI. The
+	// regular book preview checks ownership, permission, and page state.
+	if bookEntry, ok := strings.CutPrefix(entry, "protectors/"); ok {
+		prepared, err := game.PrepareStoredAction(ctx, e.baseDB, campaign, pc, game.ActionIntent{ActorID: pc.ID, Kind: srd521.WarlockBookAction, EntryID: bookEntry}, false)
+		if err != nil {
+			return nil, err
+		}
+		return prepared.Preview, nil
+	}
 	choices, err := e.openCreationChoices(ctx, campaignID, pc)
 	if err != nil {
 		return nil, err

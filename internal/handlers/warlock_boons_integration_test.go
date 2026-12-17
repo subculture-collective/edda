@@ -3,11 +3,13 @@
 package handlers_test
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
@@ -197,6 +199,12 @@ func TestIntegrationGiftOfTheProtectorsPage(t *testing.T) {
 	if !p.Available || campaignSnapshot(t, f.campaign) != before || !strings.Contains(strings.Join(p.Options, " "), "0 of 3 names") {
 		t.Fatalf("preview: %+v", p)
 	}
+	terminal, err := f.engine().PreviewCreationChoice(engine.WithActor(context.Background(), f.actor), f.campaign, "protectors/"+write(friend).EntryID)
+	if err != nil || terminal == nil || !terminal.Available || terminal.Intent.Kind != p.Intent.Kind || terminal.Intent.EntryID != p.Intent.EntryID || terminal.Intent.ActorID != p.Intent.ActorID || terminal.ExpectedRevision != p.ExpectedRevision || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("terminal preview differs from HTTP: %+v, %v", terminal, err)
+	}
+	p = terminal
+
 	request := f.request(p, uuid.Nil)
 	f.rollsBack(request, nil, actionStages...)
 	request, result := f.races(request)

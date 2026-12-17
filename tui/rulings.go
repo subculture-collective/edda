@@ -41,7 +41,7 @@ func (a *App) enableRulings(user uuid.UUID) {
 	}
 }
 
-const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only)"
+const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only)"
 
 func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 	g := &a.records.gm
@@ -115,19 +115,34 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 		s := g.scene
 		summary := ""
 		switch {
-		case fields[1] == "route" && len(fields) == 6 && s.Location != nil:
+		case fields[1] == "route" && len(fields) >= 6 && len(fields) <= 8 && s.Location != nil:
 			i, err := strconv.Atoi(fields[2])
 			feet, parse := strconv.Atoi(fields[3])
 			if err != nil || parse != nil || i < 1 || i > len(s.Exits) || (fields[5] != "road" && fields[5] != "no-road") {
 				break
 			}
 			road := fields[5] == "road"
-			raw, _ := json.Marshal(srd521.TravelRoute{Profile: srd521.TravelRouteProfile, DistanceFeet: &feet, Terrain: fields[4], GoodRoad: &road})
+			route := srd521.TravelRoute{Profile: srd521.TravelRouteProfile, DistanceFeet: &feet, Terrain: fields[4], GoodRoad: &road}
+			if len(fields) >= 7 {
+				route.ForestCheck = fields[6]
+			}
+			if len(fields) == 8 {
+				dc, err := strconv.Atoi(fields[7])
+				if err != nil {
+					break
+				}
+				route.TrackingDC = &dc
+			}
+			raw, _ := json.Marshal(route)
 			if _, err := game.ParseTravelRoute(raw); err != nil {
 				break
 			}
 			dest := s.Exits[i-1]
 			summary = fmt.Sprintf("Route to %s, %d feet, %s, %s", dest.Name, feet, fields[4], fields[5])
+			if route.ForestCheck != "" {
+				plan, _ := srd521.PlanTravel(route, srd521.PaceSlow)
+				summary += fmt.Sprintf(". Public check: %s (%s), DC %d", plan.CheckLabel, plan.CheckSkill, plan.CheckDC)
+			}
 			g.pending = func() tea.Msg {
 				_, err := service.DeclareRoute(ctx, campaign, owner, *s.Location, dest.ID, raw)
 				return gmSavedMsg{err}

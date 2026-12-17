@@ -332,3 +332,77 @@ func TestIntegrationTravelSegment(t *testing.T) {
 	must(err)
 	unavailable(travel(srd521.PaceNormal), "travel record is unreadable")
 }
+
+func TestIntegrationForestChecks(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		purpose, extra, skill string
+		face, dc              int
+	}{
+		{"navigation", "", "survival", 13, 15},
+		{"search-known-trail", "", "perception", 14, 15},
+		{"track-known-trail", `,"tracking_dc":13`, "survival", 12, 13},
+	} {
+		t.Run(tc.purpose, func(t *testing.T) {
+			f := newResourceTable(t, "fighter", 1, 13)
+			var from uuid.UUID
+			f.must(testPool.QueryRow(ctx, `SELECT current_location_id FROM player_characters WHERE id=$1`, f.actor).Scan(&from))
+			dest, secret := uuid.New(), uuid.New()
+			f.exec(`INSERT INTO locations(id,campaign_id,name,player_known) VALUES($1,$3,'Forest',true),($2,$3,'Hidden Fort',false)`, dest, secret, f.campaign)
+			f.exec(`INSERT INTO location_connections(campaign_id,from_location_id,to_location_id) VALUES($1,$2,$3),($1,$2,$4)`, f.campaign, from, dest, secret)
+			e := f.featureEngine()
+			facts := []byte(`{"profile":"travel-route-v1","distance_feet":5280,"terrain":"forest","good_road":false,"forest_check":"` + tc.purpose + `"` + tc.extra + `}`)
+			if _, err := e.DeclareRoute(ctx, f.campaign, uuid.New(), from, dest, facts); err == nil {
+				t.Fatal("foreign owner")
+			}
+			_, err := e.DeclareRoute(ctx, f.campaign, testUserID, from, secret, facts)
+			f.must(err)
+			_, err = e.DeclareRoute(ctx, f.campaign, testUserID, from, dest, facts)
+			f.must(err)
+			intent := game.ActionIntent{Kind: srd521.TravelHour, EntryID: srd521.PaceNormal}
+			before := campaignSnapshot(t, f.campaign)
+			p := f.previewIntent(intent)
+			terminal, err := e.PreviewTravel(ctx, f.campaign, intent.EntryID)
+			f.must(err)
+			raw, err := json.Marshal(p)
+			f.must(err)
+			if !p.Available || len(p.Targets) != 1 || p.Targets[0].ID != dest || !strings.Contains(p.Targets[0].Label, tc.skill) || !jsonEqual(t, p.Targets, terminal.Targets) || strings.Contains(string(raw), "Hidden Fort") || strings.Contains(string(raw), secret.String()) || campaignSnapshot(t, f.campaign) != before || f.faces.calls != 0 {
+				t.Fatalf("preview %+v", p)
+			}
+			req := f.request(p, dest)
+			bad := req
+			bad.Intent.ActorID = uuid.New()
+			if _, err := e.ConfirmAction(ctx, f.campaign, bad); err == nil {
+				t.Fatal("foreign actor")
+			}
+			bad = req
+			bad.TargetID = secret
+			if _, err := e.ConfirmAction(ctx, f.campaign, bad); err == nil {
+				t.Fatal("hidden target")
+			}
+			bad = req
+			bad.Intent.Skill = "survival"
+			if _, err := e.ConfirmAction(ctx, f.campaign, bad); err == nil {
+				t.Fatal("client skill")
+			}
+			_, err = e.DeclareRoute(ctx, f.campaign, testUserID, from, dest, []byte(strings.Replace(string(facts), "5280", "5279", 1)))
+			f.must(err)
+			if _, err := e.ConfirmAction(ctx, f.campaign, req); !errors.Is(err, engine.ErrActionRefresh) || f.faces.calls != 0 {
+				t.Fatalf("stale route: %v", err)
+			}
+			req = f.request(f.previewIntent(intent), dest)
+			f.rollsBack(req, []int{tc.face}, [2]string{"locations", "UPDATE"}, [2]string{"session_logs", "INSERT"})
+			winner, result := f.races(req, tc.face)
+			f.replays(winner, result)
+			saved, err := f.featureEngine().GetActionReceipt(ctx, f.campaign, winner.ActionID)
+			f.must(err)
+			if saved == nil || saved.Result == nil {
+				t.Fatal("missing travel receipt")
+			}
+			r := receiptAs[srd521.TravelReceipt](t, saved.Result)
+			if r.Check == nil || r.Check.Skill != tc.skill || r.Check.DC == nil || *r.Check.DC != tc.dc || r.Check.Total != tc.face+1 || r.ToID != dest.String() || r.TimeAfter-r.TimeBefore != 1200 || !strings.Contains(r.Reason, r.Check.Outcome) || strings.Contains(r.Reason, "Hidden Fort") {
+				t.Fatalf("receipt %+v check %+v", r, r.Check)
+			}
+		})
+	}
+}

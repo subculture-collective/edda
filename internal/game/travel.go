@@ -20,11 +20,13 @@ import (
 // TravelOption is one known destination reached by one connection from the
 // actor's location, with the plan derived from its declared route facts.
 type TravelOption struct {
-	RouteID uuid.UUID
-	ToID    uuid.UUID
-	To      string
-	Plan    *srd521.TravelPlan
-	Reason  string
+	Roll       *srd521.Check
+	CheckBonus int
+	RouteID    uuid.UUID
+	ToID       uuid.UUID
+	To         string
+	Plan       *srd521.TravelPlan
+	Reason     string
 }
 
 // TravelOption returns only an available destination in this snapshot.
@@ -95,6 +97,15 @@ func travelLabel(option TravelOption) string {
 	if option.Reason == "" {
 		label += fmt.Sprintf("; %s at a %s pace", travelDuration(plan.Seconds), plan.Pace)
 	}
+	if option.Roll != nil {
+		label += fmt.Sprintf(". %s, Wisdom (%s) %+d against DC %d", plan.CheckLabel, plan.CheckSkill, option.CheckBonus, plan.CheckDC)
+		if option.Roll.Guidance != "" {
+			label += " plus Guidance"
+		}
+		if option.Roll.Enhanced != "" {
+			label += " with Enhance Ability"
+		}
+	}
 	return label
 }
 
@@ -118,7 +129,7 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 	}
 	p.Available, p.Modifier, p.Options = false, nil, []string{}
 	p.Reason = "Choose a fast, normal or slow pace for one hour of travel."
-	if intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
+	if intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || intent.Quantity != 0 || intent.Coins != nil || intent.Load != nil || intent.Craft != nil {
 		return result, nil
 	}
 	if pc.CurrentLocationID == nil {
@@ -163,6 +174,14 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 		return result, nil
 	}
 	travelled := day.TravelledOn(result.Clock)
+	// All routes share one actor and departure time. Read each skill's
+	// current modifiers once, even when many exits require the same check.
+	type forestPreview struct {
+		roll   *srd521.Check
+		bonus  int
+		reason string
+	}
+	checks := map[string]forestPreview{}
 	count := map[uuid.UUID]int{}
 	for _, row := range rows {
 		count[row.ToID]++
@@ -190,6 +209,45 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 				option.Reason = fmt.Sprintf("Travel beyond 8 hours a day requires Extended Travel saving throws, which are not supported; %s travelled today.", travelDuration(travelled))
 			}
 		}
+		if option.Reason == "" && option.Plan.CheckSkill != "" {
+			skill := option.Plan.CheckSkill
+			info, seen := checks[skill]
+			if !seen {
+				sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+				if err != nil {
+					return nil, err
+				}
+				check := option.Plan.ForestRoll()
+				conditions, err := srd521.DecodeConditions(pc.Stats)
+				if err != nil {
+					return nil, err
+				}
+				check.Conditions = &conditions
+				check.Roller = pc.ID.String()
+				if srd521.SelfCourage(sheet, &conditions) {
+					conditions = srd521.SuppressFrightened(conditions)
+				}
+				_, _, _, conditionErr := srd521.ConditionCheck(srd521.Combatant{ID: check.Roller, Conditions: conditions}, check.Senses, nil)
+				check.Guidance, err = GuidanceCastID(ctx, database, campaign.ID, pc.ID, check.Skill, result.Clock)
+				if err != nil {
+					return nil, err
+				}
+				check.Enhanced, err = EnhanceAbilityCastID(ctx, database, campaign.ID, pc.ID, "wisdom", result.Clock)
+				if err != nil {
+					return nil, err
+				}
+				modifier, _, err := srd521.CheckModifier(sheet, check)
+				if conditionErr != nil || err != nil || sheet.UntrainedArmorBlocks("wisdom") != "" {
+					info.reason = "The declared Wisdom check is unavailable."
+				} else {
+					info.roll = &check
+					info.bonus = modifier.Value
+					p.ExpectedRevision = fmt.Sprintf("forest-v1:%x", sha256.Sum256([]byte(p.ExpectedRevision+"|"+check.Guidance+"|"+check.Enhanced)))
+				}
+				checks[skill] = info
+			}
+			option.Roll, option.CheckBonus, option.Reason = info.roll, info.bonus, info.reason
+		}
 		if containsTravel(result.Travel, row.ToID) {
 			continue // An ambiguous destination is listed once.
 		}
@@ -209,6 +267,9 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 	}
 	p.Reason = ""
 	p.Options = []string{fmt.Sprintf("Travel one segment of at most one hour at a %s pace (%d miles an hour). Pace effect while travelling: %s. No checks are made during the segment; navigation, weather, food and water, forced march and random encounters are not modelled.", pace, srd521.TravelMilesPerHour(pace), strings.Join(srd521.TravelPaceEffects(pace), "; "))}
+	if len(checks) > 0 {
+		p.Options[0] = fmt.Sprintf("Travel at a %s pace. Roll only the selected route’s declared check at departure. The result is recorded for the GM. Either outcome takes you to the known destination. %s.", pace, strings.Join(srd521.TravelPaceEffects(pace), ". "))
+	}
 	p.CostStatus = "fixture-only"
 	p.SourceIDs = srd521.TravelSourceIDs()
 	return result, nil

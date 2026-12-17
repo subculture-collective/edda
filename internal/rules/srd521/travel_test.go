@@ -108,3 +108,55 @@ func TestTravelDayCounter(t *testing.T) {
 		t.Fatal("travel day counter")
 	}
 }
+
+// SRD 5.2.1 pp. 12 and 192. A tracking DC is a separate GM fact.
+func TestForestChecks(t *testing.T) {
+	sheet := checkSheet(t)
+	for _, tc := range []struct {
+		purpose, skill string
+		dc             int
+	}{{"navigation", "survival", 15}, {"search-known-trail", "perception", 15}, {"track-known-trail", "survival", 13}} {
+		r := route(5280, "forest", true)
+		r.ForestCheck = tc.purpose
+		if tc.dc != 15 {
+			r.TrackingDC = &tc.dc
+		}
+		for _, pace := range TravelPaces {
+			p, err := PlanTravel(r, pace)
+			if err != nil || p.CheckSkill != tc.skill || p.CheckDC != tc.dc {
+				t.Fatalf("%s: %+v %v", tc.purpose, p, err)
+			}
+			check := p.ForestRoll()
+			mod, _, err := CheckModifier(sheet, check)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, total := range []int{tc.dc - 1, tc.dc} {
+				face := total - mod.Value - 1
+				d := &sequenceDice{values: []int{face}}
+				switch pace {
+				case PaceFast:
+					d.values = append(d.values, 19)
+				case PaceSlow:
+					d.values = append(d.values, 0)
+				}
+				result, err := ResolveCheck(sheet, check, Difficulty{Value: p.CheckDC, PlayerKnown: true, OutcomeKnown: true}, d)
+				if err != nil || result.Success() != (total >= tc.dc) || d.calls != len(d.values) || result.PlayerReceipt().Total != total {
+					t.Fatalf("%s %s total %d: %+v %v", tc.purpose, pace, total, result, err)
+				}
+			}
+		}
+	}
+	dc := 15
+	for _, tc := range []struct {
+		terrain, purpose string
+		dc               *int
+	}{{"hill", "navigation", nil}, {"forest", "track-known-trail", nil}, {"forest", "navigation", &dc}, {"forest", "search-known-trail", &dc}, {"forest", "secret", nil}, {"forest", "", &dc}} {
+		r := route(5280, tc.terrain, false)
+		r.ForestCheck = tc.purpose
+		r.TrackingDC = tc.dc
+		if _, err := PlanTravel(r, PaceNormal); err == nil {
+			t.Fatalf("accepted %+v", tc)
+		}
+	}
+}

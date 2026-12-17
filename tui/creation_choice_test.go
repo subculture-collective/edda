@@ -30,6 +30,9 @@ func (m *creationChoiceMock) CreationChoices(context.Context, uuid.UUID) ([]srd5
 
 func (m *creationChoiceMock) PreviewCreationChoice(_ context.Context, _ uuid.UUID, entry string) (*game.ActionPreview, error) {
 	m.previews = append(m.previews, entry)
+	if book, ok := strings.CutPrefix(entry, "protectors/"); ok {
+		return &game.ActionPreview{Available: m.refusal == "", Reason: m.refusal, ExpectedRevision: "book-revision", Intent: game.ActionIntent{Kind: srd521.WarlockBookAction, EntryID: book}}, nil
+	}
 	for _, choice := range m.choices {
 		if choice.EntryID == entry {
 			return &game.ActionPreview{Available: m.refusal == "", Reason: m.refusal, ExpectedRevision: "choice", Intent: game.ActionIntent{Kind: choice.Kind, EntryID: entry}, Options: []string{"Take " + choice.Label + "."}}, nil
@@ -311,5 +314,42 @@ func TestTUIHumanRestChoice(t *testing.T) {
 	send("/confirm-choice")
 	if a.creationChoiceRequest != nil {
 		t.Fatal("unconfirmed")
+	}
+}
+
+func TestTUIProtectorsWriteCancelAndEraseRetry(t *testing.T) {
+	m := &creationChoiceMock{}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	id := uuid.NewString()
+	send("/choose protectors/write/" + id)
+	if r := a.creationChoiceRequest; r == nil || r.Intent.Kind != srd521.WarlockBookAction || r.Intent.EntryID != "write/"+id {
+		t.Fatalf("write: %+v", r)
+	}
+	send("/cancel-choice")
+	if a.creationChoiceRequest != nil || len(m.requests) != 0 {
+		t.Fatal("cancel committed a write")
+	}
+	send("/choose protectors/erase/" + id)
+	m.fail = true
+	send("/confirm-choice")
+	m.fail = false
+	send("/confirm-choice")
+	if len(m.requests) != 2 || a.creationChoiceRequest != nil {
+		t.Fatalf("confirmation count/state: %+v", m.requests)
+	}
+	first, second := m.requests[0], m.requests[1]
+	if first.ActionID != second.ActionID || first.ExpectedRevision != "book-revision" ||
+		first.Intent.Kind != srd521.WarlockBookAction || first.Intent.EntryID != "erase/"+id ||
+		second.Intent.EntryID != first.Intent.EntryID || second.ExpectedRevision != first.ExpectedRevision {
+		t.Fatalf("erase retry changed: %+v %+v", first, second)
 	}
 }
