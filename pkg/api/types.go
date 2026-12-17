@@ -148,6 +148,8 @@ type QuestResponse struct {
 // ItemResponse describes an item returned by the API.
 // PlayerCharacterID is omitted when absent.
 type ItemResponse struct {
+	CanUnpack         bool           `json:"can_unpack,omitempty"`
+	ClothingTraits    []string       `json:"clothing_traits,omitempty"`
 	ID                string         `json:"id"`
 	CampaignID        string         `json:"campaign_id"`
 	PlayerCharacterID *string        `json:"player_character_id,omitempty"`

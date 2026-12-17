@@ -73,7 +73,7 @@ func confirmEconomy(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		operands["lifestyle_choice"] = record
 	}
 	if plan.Grant != nil {
-		// The identity alone enables nothing: no resolver reads srd521_item.
+		// The inventory owner validates purchased packs before unpacking.
 		members := map[string]any{
 			"srd521_item":        plan.Grant.Identity,
 			"srd521_acquisition": map[string]any{"kind": "purchase", "receipt": request.ActionID, "price_cp": plan.PriceCP},

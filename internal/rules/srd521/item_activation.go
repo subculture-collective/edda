@@ -211,10 +211,11 @@ func NormalCastMax(sheet *CharacterSheet) int {
 
 // ItemReceipt is one confirmed item action.
 type ItemReceipt struct {
-	RulesVersion string `json:"rules_version"`
-	Kind         string `json:"kind"`
-	ItemID       string `json:"item_id"`
-	Item         string `json:"item"`
+	Unpacked     *EquipmentPack `json:"unpacked,omitempty"`
+	RulesVersion string         `json:"rules_version"`
+	Kind         string         `json:"kind"`
+	ItemID       string         `json:"item_id"`
+	Item         string         `json:"item"`
 	// Action is the action the use took: utilize, magic, bonus or short-rest.
 	Action     string `json:"action"`
 	FastHands  bool   `json:"fast_hands,omitempty"`

@@ -52,6 +52,9 @@ var coinCommands = []string{"/coins", "/pay", "/lifestyle", "/provision", "/buy"
 // updateCoins handles the coin commands and their results. It reports whether
 // the message belonged to them.
 func (a *App) updateCoins(msg tea.Msg) (tea.Cmd, bool) {
+	if cmd, ok := a.updatePack(msg); ok {
+		return cmd, true
+	}
 	switch msg := msg.(type) {
 	case coinStateMsg:
 		a.turnBusy = false

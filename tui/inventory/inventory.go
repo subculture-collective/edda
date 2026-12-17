@@ -134,6 +134,12 @@ func itemLines(item domain.Item) []string {
 	if fields["srd521_id"] == srd521.MissileWandID {
 		lines = append(lines, fmt.Sprintf("  /spell wand:%s:1 lists targets. Use 1, 2 or 3 charges.", item.ID))
 	}
+	if item.CanUnpack {
+		lines = append(lines, styles.Body.Render("  /unpack "+item.ID.String()))
+	}
+	for _, trait := range item.ClothingTraits {
+		lines = append(lines, styles.Body.Render("  "+strings.ReplaceAll(trait, "-", " ")))
+	}
 	if item.Description != "" {
 		lines = append(lines, styles.Body.Render("  "+item.Description))
 	}

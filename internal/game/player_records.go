@@ -108,7 +108,9 @@ func LoadPlayerRecords(ctx context.Context, queries statedb.Querier, database st
 			return nil, fmt.Errorf("read inventory: %w", err)
 		}
 		for _, item := range items {
-			records.Inventory = append(records.Inventory, itemToDomain(item))
+			view := itemToDomain(item)
+			view.CanUnpack, view.ClothingTraits = EquipmentHints(ctx, database, campaign, pc, item)
+			records.Inventory = append(records.Inventory, view)
 		}
 	}
 
@@ -262,4 +264,24 @@ func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.Pl
 		return fmt.Errorf("read exploration choices: %w", err)
 	}
 	return nil
+}
+
+// EquipmentHints derives inventory controls from the same owner and preview
+// used by confirmation. Failed reads leave the inventory usable without actions.
+func EquipmentHints(ctx context.Context, db statedb.DBTX, campaign statedb.Campaign, pc statedb.PlayerCharacter, item statedb.Item) (bool, []string) {
+	if campaign.RulesVersion != string(domain.RulesVersionSRD521) || item.CampaignID != campaign.ID || item.PlayerCharacterID != pc.ID || item.Quantity < 1 {
+		return false, nil
+	}
+	id := ReadItemIdentity(item.Properties)
+	if id.Unreadable {
+		return false, nil
+	}
+	if traits := srd521.ClothingTraits(id.Identity); len(traits) > 0 {
+		return false, traits
+	}
+	if db == nil || OwnedPack(item.Properties, item.ItemType, item.Rarity, int(item.Quantity), item.Equipped) == nil {
+		return false, nil
+	}
+	action, err := PrepareStoredAction(ctx, db, campaignToDomain(campaign), playerCharacterToDomain(pc), ActionIntent{ActorID: dbutil.FromPgtype(pc.ID), Kind: srd521.ItemUse, EntryID: dbutil.FromPgtype(item.ID).String() + ":unpack"}, false)
+	return err == nil && action != nil && action.Preview != nil && action.Preview.Available, nil
 }

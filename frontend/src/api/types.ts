@@ -393,6 +393,8 @@ export interface QuestResponse {
 }
 
 export interface ItemResponse {
+  can_unpack?: boolean;
+  clothing_traits?: string[];
   id: string;
   campaign_id: string;
   player_character_id?: string;

@@ -1,0 +1,51 @@
+package tui
+
+import (
+	"context"
+	"reflect"
+
+	"testing"
+
+	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"git.subcult.tv/subculture-collective/edda/tui/narrative"
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/google/uuid"
+)
+
+type packMock struct{ tacticalMock }
+
+func (m *packMock) PreviewPack(_ context.Context, _, id uuid.UUID) (*game.ActionPreview, error) {
+	return &game.ActionPreview{Available: true, ExpectedRevision: "revision", Intent: game.ActionIntent{Kind: srd521.ItemUse, EntryID: id.String() + ":unpack"}}, nil
+}
+func TestTUIUnpack(t *testing.T) {
+	m := &packMock{}
+	m.fail = true
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 400, Height: 80})
+	a = model.(App)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+
+	id := uuid.New().String()
+	send("/unpack " + id)
+	send("/cancel-unpack")
+	send("/confirm-unpack")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	send("/unpack " + id)
+	send("/confirm-unpack")
+	m.fail = false
+	send("/confirm-unpack")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].Intent.EntryID != id+":unpack" || a.records.pack != nil {
+		t.Fatal("unpack retry", m.requests)
+	}
+}

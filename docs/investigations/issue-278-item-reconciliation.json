@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "unavailable": 450,
-   "supported": 41,
-   "partial": 22
+   "unavailable": 440,
+   "supported": 50,
+   "partial": 23
   },
   "mechanic_keys": {
-   "unavailable": 1181,
-   "partial": 107,
-   "supported": 47
+   "unavailable": 1137,
+   "partial": 115,
+   "supported": 83
   }
  },
  "deduplication": {
@@ -59,7 +59,6 @@
    "I11",
    "I12",
    "I13",
-   "I14",
    "I15",
    "I16",
    "I17",
@@ -434,28 +433,6 @@
     98,
     99,
     100
-   ]
-  },
-  {
-   "item": "I14",
-   "title": "Equipment packs and clothing",
-   "scope": "Unpack each pack into its listed contents once, and record the admission traits of Fine Clothes, Traveler's Clothes and the Robe.",
-   "records": [
-    "srd-5.2.1:content/items/burglars-pack/variant/standard",
-    "srd-5.2.1:content/items/clothes-fine/variant/standard",
-    "srd-5.2.1:content/items/clothes-travelers/variant/standard",
-    "srd-5.2.1:content/items/diplomats-pack/variant/standard",
-    "srd-5.2.1:content/items/dungeoneers-pack/variant/standard",
-    "srd-5.2.1:content/items/entertainers-pack/variant/standard",
-    "srd-5.2.1:content/items/explorers-pack/variant/standard",
-    "srd-5.2.1:content/items/priests-pack/variant/standard",
-    "srd-5.2.1:content/items/robe/variant/standard",
-    "srd-5.2.1:content/items/scholars-pack/variant/standard"
-   ],
-   "pages": [
-    96,
-    97,
-    99
    ]
   },
   {
@@ -12920,13 +12897,21 @@
     "content.tinderbox-1-item",
     "content.waterskin-1-item"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I14",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": [],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/packs.go:PackFor",
+     "internal/engine/packs.go:unpackEquipment"
+    ],
+    "tests": [
+     "internal/rules/srd521/packs_test.go:TestEquipmentPackCatalogue"
+    ],
+    "integration": [
+     "internal/handlers/packs_integration_test.go:TestIntegrationEquipmentPacks"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/caltrops/variant/standard",
@@ -13100,13 +13085,21 @@
     "trait.expensive-fabrics-with-expertly-crafted-details",
     "trait.required-for-admission-to-some-events-and-locations"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I14",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": [],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/packs.go:ClothingTraits",
+     "internal/game/player_records.go:EquipmentHints"
+    ],
+    "tests": [
+     "internal/rules/srd521/packs_test.go:TestEquipmentPackCatalogue"
+    ],
+    "integration": [
+     "internal/handlers/packs_integration_test.go:TestIntegrationEquipmentPackInventory"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/clothes-travelers/variant/standard",
@@ -13119,13 +13112,21 @@
     "item.gear",
     "trait.resilient-garments-for-travel-in-various-environments"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I14",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": [],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/packs.go:ClothingTraits",
+     "internal/game/player_records.go:EquipmentHints"
+    ],
+    "tests": [
+     "internal/rules/srd521/packs_test.go:TestEquipmentPackCatalogue"
+    ],
+    "integration": [
+     "internal/handlers/packs_integration_test.go:TestIntegrationEquipmentPackInventory"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/component-pouch/variant/standard",
@@ -13206,13 +13207,21 @@
     "content.perfume-1-item",
     "content.tinderbox-1-item"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I14",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": [],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/packs.go:PackFor",
+     "internal/engine/packs.go:unpackEquipment"
+    ],
+    "tests": [
+     "internal/rules/srd521/packs_test.go:TestEquipmentPackCatalogue"
+    ],
+    "integration": [
+     "internal/handlers/packs_integration_test.go:TestIntegrationEquipmentPacks"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/druidic-focus/variant/sprig-of-mistletoe",
@@ -13309,13 +13318,21 @@
     "content.torch-10-item",
     "content.waterskin-1-item"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I14",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": [],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/packs.go:PackFor",
+     "internal/engine/packs.go:unpackEquipment"
+    ],
+    "tests": [
+     "internal/rules/srd521/packs_test.go:TestEquipmentPackCatalogue"
+    ],
+    "integration": [
+     "internal/handlers/packs_integration_test.go:TestIntegrationEquipmentPacks"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/entertainers-pack/variant/standard",
@@ -13337,13 +13354,21 @@
     "content.tinderbox-1-item",
     "content.waterskin-1-item"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I14",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": [],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/packs.go:PackFor",
+     "internal/engine/packs.go:unpackEquipment"
+    ],
+    "tests": [
+     "internal/rules/srd521/packs_test.go:TestEquipmentPackCatalogue"
+    ],
+    "integration": [
+     "internal/handlers/packs_integration_test.go:TestIntegrationEquipmentPacks"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/explorers-pack/variant/standard",
@@ -13363,13 +13388,21 @@
     "content.torch-10-item",
     "content.waterskin-1-item"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I14",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": [],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/packs.go:PackFor",
+     "internal/engine/packs.go:unpackEquipment"
+    ],
+    "tests": [
+     "internal/rules/srd521/packs_test.go:TestEquipmentPackCatalogue"
+    ],
+    "integration": [
+     "internal/handlers/packs_integration_test.go:TestIntegrationEquipmentPacks"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/flask/variant/standard",
@@ -14129,13 +14162,21 @@
     "content.robe-1-item",
     "content.tinderbox-1-item"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I14",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": [],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/packs.go:PackFor",
+     "internal/engine/packs.go:unpackEquipment"
+    ],
+    "tests": [
+     "internal/rules/srd521/packs_test.go:TestEquipmentPackCatalogue"
+    ],
+    "integration": [
+     "internal/handlers/packs_integration_test.go:TestIntegrationEquipmentPacks"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/quiver/variant/standard",
@@ -14210,13 +14251,21 @@
     "trait.vocational-or-ceremonial-significance",
     "trait.required-colors-or-symbols-for-admission-to-some-events-and-locations"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I14",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": [],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/packs.go:ClothingTraits",
+     "internal/game/player_records.go:EquipmentHints"
+    ],
+    "tests": [
+     "internal/rules/srd521/packs_test.go:TestEquipmentPackCatalogue"
+    ],
+    "integration": [
+     "internal/handlers/packs_integration_test.go:TestIntegrationEquipmentPackInventory"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/rope/variant/standard",
@@ -14281,17 +14330,29 @@
     "content.parchment-10-sheet",
     "content.tinderbox-1-item"
    ],
-   "status": "unavailable",
+   "status": "partial",
    "owners": [
     {
      "issue": 1724,
      "tracker": 2154
-    },
-    {
-     "item": "I14",
-     "tracker": 2357
     }
-   ]
+   ],
+   "gaps": [
+    "Warlock starting equipment qualification remains with #1724."
+   ],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/packs.go:PackFor",
+     "internal/engine/packs.go:unpackEquipment"
+    ],
+    "tests": [
+     "internal/rules/srd521/packs_test.go:TestEquipmentPackCatalogue"
+    ],
+    "integration": [
+     "internal/handlers/packs_integration_test.go:TestIntegrationEquipmentPacks"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/shovel/variant/standard",
@@ -17038,7 +17099,7 @@
    ]
   },
   "content.backpack-1-item": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "burglars-pack/variant/standard",
     "dungeoneers-pack/variant/standard",
@@ -17048,343 +17109,278 @@
     "scholars-pack/variant/standard"
    ],
    "owners": [
-    "I14",
     1724
    ]
   },
   "content.ball-bearings-1-item": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "burglars-pack/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "content.bedroll-1-item": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "entertainers-pack/variant/standard",
     "explorers-pack/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "content.bell-1-item": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "burglars-pack/variant/standard",
     "entertainers-pack/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "content.blanket-1-item": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "priests-pack/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "content.book-1-item": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "scholars-pack/variant/standard"
    ],
    "owners": [
-    1724,
-    "I14"
+    1724
    ]
   },
   "content.caltrops-1-item": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "dungeoneers-pack/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "content.candle-10-item": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "burglars-pack/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "content.case-map-or-scroll-2-item": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "diplomats-pack/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "content.chest-1-item": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "diplomats-pack/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "content.clothes-fine-1-item": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "diplomats-pack/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "content.costume-3-item": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "entertainers-pack/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "content.crowbar-1-item": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "burglars-pack/variant/standard",
     "dungeoneers-pack/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "content.holy-water-1-item": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "priests-pack/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "content.ink-1-item": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "diplomats-pack/variant/standard",
     "scholars-pack/variant/standard"
    ],
    "owners": [
-    "I14",
     1724
    ]
   },
   "content.ink-pen-1-item": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "scholars-pack/variant/standard"
    ],
    "owners": [
-    1724,
-    "I14"
+    1724
    ]
   },
   "content.ink-pen-5-item": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "diplomats-pack/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "content.lamp-1-item": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "diplomats-pack/variant/standard",
     "priests-pack/variant/standard",
     "scholars-pack/variant/standard"
    ],
    "owners": [
-    "I14",
     1724
    ]
   },
   "content.lantern-bullseye-1-item": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "entertainers-pack/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "content.lantern-hooded-1-item": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "burglars-pack/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "content.mirror-1-item": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "entertainers-pack/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "content.oil-10-flask": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "scholars-pack/variant/standard"
    ],
    "owners": [
-    1724,
-    "I14"
+    1724
    ]
   },
   "content.oil-2-flask": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "dungeoneers-pack/variant/standard",
     "explorers-pack/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "content.oil-4-flask": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "diplomats-pack/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "content.oil-7-flask": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "burglars-pack/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "content.oil-8-flask": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "entertainers-pack/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "content.paper-5-sheet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "diplomats-pack/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "content.parchment-10-sheet": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "scholars-pack/variant/standard"
    ],
    "owners": [
-    1724,
-    "I14"
+    1724
    ]
   },
   "content.parchment-5-sheet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "diplomats-pack/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "content.perfume-1-item": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "diplomats-pack/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "content.rations-10-day": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "dungeoneers-pack/variant/standard",
     "explorers-pack/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "content.rations-5-day": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "burglars-pack/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "content.rations-7-day": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "priests-pack/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "content.rations-9-day": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "entertainers-pack/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "content.robe-1-item": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "priests-pack/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "content.rope-1-item": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "burglars-pack/variant/standard",
     "dungeoneers-pack/variant/standard",
     "explorers-pack/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "content.tinderbox-1-item": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "burglars-pack/variant/standard",
     "diplomats-pack/variant/standard",
@@ -17395,31 +17391,26 @@
     "scholars-pack/variant/standard"
    ],
    "owners": [
-    "I14",
     1724
    ]
   },
   "content.torch-10-item": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "dungeoneers-pack/variant/standard",
     "explorers-pack/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "content.waterskin-1-item": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "burglars-pack/variant/standard",
     "dungeoneers-pack/variant/standard",
     "entertainers-pack/variant/standard",
     "explorers-pack/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "cover.ignored-against-sworn-enemy": {
    "status": "unavailable",
@@ -22117,7 +22108,6 @@
     "I12",
     1723,
     1731,
-    "I14",
     "I10",
     984,
     1726,
@@ -27667,13 +27657,11 @@
    ]
   },
   "trait.expensive-fabrics-with-expertly-crafted-details": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "clothes-fine/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "trait.extinguish-and-rekindle-until-total-duration-burned": {
    "status": "unavailable",
@@ -27975,31 +27963,25 @@
    ]
   },
   "trait.required-colors-or-symbols-for-admission-to-some-events-and-locations": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "robe/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "trait.required-for-admission-to-some-events-and-locations": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "clothes-fine/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "trait.resilient-garments-for-travel-in-various-environments": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "clothes-travelers/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "trait.restrained-if-attached-to-fixed-chain-or-hook": {
    "status": "unavailable",
@@ -28286,13 +28268,11 @@
    ]
   },
   "trait.vocational-or-ceremonial-significance": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "robe/variant/standard"
    ],
-   "owners": [
-    "I14"
-   ]
+   "owners": []
   },
   "trait.watertight": {
    "status": "unavailable",

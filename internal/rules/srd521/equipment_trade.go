@@ -36,6 +36,7 @@ type EquipmentListing struct {
 
 	// The row's printed weight; for armor, its table category; for a weapon,
 	// its proficiency category and attack kind.
+	gear        *ItemGear
 	weight      tableWeight
 	armor       string
 	proficiency string

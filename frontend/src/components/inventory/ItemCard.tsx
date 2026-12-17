@@ -45,6 +45,7 @@ export function ItemCard({ item, className }: ItemCardProps) {
       </div>
 
       <p className="mt-4 text-sm leading-6 text-champagne/70">{item.description || 'No description provided.'}</p>
+      {item.clothing_traits?.map(trait => <p key={trait}>{trait.replaceAll("-", " ")}</p>)}
 
       <div className="mt-5 space-y-3">
         <div className="flex items-center gap-3">

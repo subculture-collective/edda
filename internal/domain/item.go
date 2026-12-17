@@ -19,6 +19,8 @@ const (
 )
 
 type Item struct {
+	CanUnpack         bool     `json:"-"`
+	ClothingTraits    []string `json:"-"`
 	ID                uuid.UUID
 	CampaignID        uuid.UUID
 	PlayerCharacterID *uuid.UUID
