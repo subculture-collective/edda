@@ -43,7 +43,7 @@ until a ruling is disclosed.
 
 ## Audit
 
-Each ruling takes the campaign turn lock and, in the same transaction as the
+Each route or fall ruling takes the campaign turn lock and, in the same transaction as the
 fact, adds a `meta` entry to the session log. Its text states the ruling, for
 example "GM ruling: the route from Gate to Wood is 5280 feet of forest terrain
 with no road.", and its tool call `gm_declare_route` or `gm_declare_fall`
@@ -53,3 +53,16 @@ carries the stored facts.
 
 There is no web or TUI form yet; the routes are the interface. World creation
 does not declare route facts, and the model cannot propose a ruling.
+
+## Private alignment approval
+
+The campaign owner acting as GM can use
+`PUT /campaigns/{id}/character/alignment-approval` with
+`{"actor_id":"<character UUID>","alignment":"Lawful Evil","approved":true}`.
+Only an active isolated creation fixture with the exact choice still open
+accepts a ruling for Lawful Evil, Neutral Evil or Chaotic Evil. Repeat the
+request with `false` to revoke before confirmation. Both operations return
+204 on success and take the campaign turn lock without publishing a log entry.
+The ruling grants no entitlement. The player still confirms through the shared
+action path, which rechecks approval. The private sheet shows saved alignment
+and languages, including Common, without showing the ruling.

@@ -18,6 +18,7 @@ import (
 // rulingEngine declares server-owned facts for the campaign owner acting as
 // game master. These routes are registered through CampaignRoutes.
 type rulingEngine interface {
+	SetAlignmentApproval(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string, bool) error
 	DeclareRoute(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, []byte) (*engine.RouteRuling, error)
 	DeclareFall(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, game.DeclaredFall) (*game.DeclaredFall, error)
 }
@@ -112,4 +113,28 @@ func (h *ActionHandlers) writeRulingError(w http.ResponseWriter, err error, miss
 		h.Logger.Error("GM ruling", "error", err)
 		writeError(w, http.StatusInternalServerError, "failed to record the ruling")
 	}
+}
+
+// SetAlignmentApproval handles PUT /campaigns/{id}/character/alignment-approval.
+func (h *ActionHandlers) SetAlignmentApproval(w http.ResponseWriter, r *http.Request) {
+	campaign, user, rulings, ok := h.rulingRequest(w, r)
+	if !ok {
+		return
+	}
+	var request struct {
+		ActorID   uuid.UUID `json:"actor_id"`
+		Alignment string    `json:"alignment"`
+		Approved  *bool     `json:"approved"`
+	}
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&request) != nil || decoder.Decode(new(any)) != io.EOF || request.ActorID == uuid.Nil || request.Approved == nil {
+		writeError(w, http.StatusUnprocessableEntity, "invalid alignment ruling")
+		return
+	}
+	if err := rulings.SetAlignmentApproval(r.Context(), campaign, user, request.ActorID, request.Alignment, *request.Approved); err != nil {
+		h.writeRulingError(w, err, "character not found")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
