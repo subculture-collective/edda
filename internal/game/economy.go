@@ -278,6 +278,22 @@ func (e *economyPreparation) chargePayment(ctx context.Context) error {
 		if err := json.Unmarshal(record.Facts, &facts); err != nil {
 			return err
 		}
+		if offer := facts.Service; offer != nil {
+			if e.pc.CurrentLocationID == nil || *e.pc.CurrentLocationID != offer.LocationID {
+				return e.refuse(noChargeReason)
+			}
+			quote, err := QuoteService(ctx, e.database, e.campaign.ID, *offer)
+			if err != nil || quote.PriceCP != facts.PriceCP || quote.Label != facts.Label {
+				return e.refuse("Service unavailable.")
+			}
+			e.preview.SourceIDs = append(e.preview.SourceIDs, srd521.ServicesSource)
+			// #618 accepts only a player caster with a qualified build and an
+			// owned diamond. An offered NPC cannot substitute the payer's build.
+			if offer.Kind == "spellcasting" {
+				e.say("Revivify quote: %s including the diamond.", srd521.FormatCoinValue(quote.PriceCP))
+				return e.refuse("This service cannot cast through a hired caster. No payment is taken.")
+			}
+		}
 		e.say("GM charge %q: %s.", facts.Label, srd521.FormatCoinValue(facts.PriceCP))
 		if ok, err := e.pay(ctx, facts.PriceCP); err != nil || !ok {
 			return err
@@ -286,6 +302,11 @@ func (e *economyPreparation) chargePayment(ctx context.Context) error {
 		e.plan.Receipt.Reason = "A GM charge was paid with named coins."
 		e.plan.Receipt.SourceIDs = []string{srd521.CoinSourceID}
 		e.plan.Narrative = e.pc.Name + " paid a GM charge."
+		if facts.Service != nil {
+			e.plan.Receipt.SourceIDs = append(e.plan.Receipt.SourceIDs, srd521.ServicesSource)
+			e.plan.Receipt.Reason = "A hireling agreement was paid with named coins."
+			e.plan.Narrative = e.pc.Name + " paid for a hireling agreement."
+		}
 		return nil
 	}
 	return e.refuse(noChargeReason)
@@ -739,6 +760,15 @@ func ReadSheetEconomy(ctx context.Context, database statedb.DBTX, campaignID uui
 		var facts ChargeFacts
 		if err := json.Unmarshal(record.Facts, &facts); err != nil {
 			return nil, err
+		}
+		if offer := facts.Service; offer != nil {
+			if pc.CurrentLocationID == nil || *pc.CurrentLocationID != offer.LocationID {
+				continue
+			}
+			quote, err := QuoteService(ctx, database, campaignID, *offer)
+			if err != nil || quote.PriceCP != facts.PriceCP || quote.Label != facts.Label {
+				continue
+			}
 		}
 		out.Charge = &srd521.PendingCharge{ID: record.ID.String(), Label: facts.Label, PriceCP: facts.PriceCP}
 	}

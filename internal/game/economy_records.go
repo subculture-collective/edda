@@ -43,8 +43,9 @@ type EconomyRecord struct {
 
 // ChargeFacts is one exact amount the GM asks one character to pay.
 type ChargeFacts struct {
-	PriceCP int64  `json:"price_cp"`
-	Label   string `json:"label"`
+	Service *ServiceOffer `json:"service,omitempty"`
+	PriceCP int64         `json:"price_cp"`
+	Label   string        `json:"label"`
 }
 
 const maxChargeLabel = 80

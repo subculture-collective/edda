@@ -85,6 +85,14 @@ func TestTUICoinPreviewConfirmRetryCancelAndTrade(t *testing.T) {
 	}
 	m.refusal = ""
 
+	m.state.Charge.Label = "skilled · 3 days at 500 CP each"
+	send("/coins")
+	shows("skilled · 3 days at 500 CP each")
+	send("/pay 15gp")
+	send("/cancel-coins")
+	if a.coinRequest != nil || len(m.requests) != 0 {
+		t.Fatal("dismissed agreement paid")
+	}
 	send("/pay 2pp change 5gp")
 	want := srd521.CoinTender{Paid: srd521.Coins{PP: 2}, Change: srd521.Coins{GP: 5}}
 	if a.coinRequest == nil || len(m.requests) != 0 || a.coinRequest.Intent.Kind != srd521.CoinPayment || *a.coinRequest.Intent.Coins != want {

@@ -15,6 +15,7 @@ import (
 // economyRulingEngine records the GM facts behind coin actions. These routes
 // are registered through CampaignRoutes.
 type economyRulingEngine interface {
+	SetSettlement(context.Context, uuid.UUID, uuid.UUID, game.Settlement) error
 	OpenMagicPolicy(context.Context, uuid.UUID, uuid.UUID) (*game.EconomyRecord, error)
 	OpenCharge(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, game.ChargeFacts) (*game.EconomyRecord, error)
 	OpenOffer(context.Context, uuid.UUID, uuid.UUID, game.OfferFacts) (*game.EconomyRecord, error)
@@ -148,6 +149,22 @@ func (h *ActionHandlers) WithdrawEconomyRecord(w http.ResponseWriter, r *http.Re
 	}
 	if err := rulings.WithdrawEconomyRecord(r.Context(), campaignID, user, recordID); err != nil {
 		h.writeRulingError(w, err, "record not found")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *ActionHandlers) SetSettlement(w http.ResponseWriter, r *http.Request) {
+	campaign, user, gm, ok := h.economyRulingRequest(w, r)
+	if !ok {
+		return
+	}
+	var s game.Settlement
+	if !decodeRuling(w, r, &s) {
+		return
+	}
+	if err := gm.SetSettlement(r.Context(), campaign, user, s); err != nil {
+		h.writeRulingError(w, err, "scene not found")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

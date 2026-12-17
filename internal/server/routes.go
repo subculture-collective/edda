@@ -166,6 +166,7 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 						campaign.Put("/missile-wand/dawn", handlers.AnyRulesWrite, actionH.SetMissileDawn)
 						campaign.Put("/backgrounds", handlers.AnyRulesWrite, actionH.PublishBackground)
 						campaign.Post("/economy/charges", handlers.AnyRulesWrite, actionH.OpenCharge)
+						campaign.Put("/economy/settlement", handlers.AnyRulesWrite, actionH.SetSettlement)
 						campaign.Post("/economy/offers", handlers.AnyRulesWrite, actionH.OpenOffer)
 						campaign.Post("/economy/valuables", handlers.AnyRulesWrite, actionH.OpenValuable)
 						campaign.Post("/economy/lifestyle-periods", handlers.AnyRulesWrite, actionH.OpenLifestylePeriod)

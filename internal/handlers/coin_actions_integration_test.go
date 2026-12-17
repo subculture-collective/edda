@@ -58,6 +58,12 @@ func newCoinFixture(t *testing.T, stats []byte, pouch string) *coinFixture {
 	if pouch != "" {
 		f.pouch = f.item("Coin Pouch (29 GP)", "misc", pouch, false, 1)
 	}
+	f.bindCoinRoutes()
+	return f
+}
+
+func (f *coinFixture) bindCoinRoutes() {
+	q := statedb.New(testPool)
 	e, err := engine.New(testPool, nil, config.LLMConfig{})
 	f.must(err)
 	logger := log.New(io.Discard)
@@ -73,6 +79,7 @@ func newCoinFixture(t *testing.T, stats []byte, pouch string) *coinFixture {
 			campaignRoutes.Get("/character/action-preview", characters.PreviewAction)
 			campaignRoutes.Post("/action/confirm", handlers.AnyRulesWrite, actions.ConfirmAction)
 			campaignRoutes.Post("/economy/charges", handlers.AnyRulesWrite, actions.OpenCharge)
+			campaignRoutes.Put("/economy/settlement", handlers.AnyRulesWrite, actions.SetSettlement)
 			campaignRoutes.Post("/economy/offers", handlers.AnyRulesWrite, actions.OpenOffer)
 			campaignRoutes.Post("/economy/valuables", handlers.AnyRulesWrite, actions.OpenValuable)
 			campaignRoutes.Post("/economy/lifestyle-periods", handlers.AnyRulesWrite, actions.OpenLifestylePeriod)
@@ -95,7 +102,6 @@ func newCoinFixture(t *testing.T, stats []byte, pouch string) *coinFixture {
 		return router
 	}
 	f.router, f.stranger = routes(testUserID), routes(uuid.New())
-	return f
 }
 
 func fighterStats(t *testing.T) []byte {

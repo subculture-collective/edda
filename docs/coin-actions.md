@@ -1,4 +1,4 @@
-# Coin actions (#2083, #2084, #2086, #2085)
+# Coin actions (#2083–#2088)
 
 A character has one coin holding. Seven confirmed actions use it: paying a GM
 charge, buying, selling, choosing a lifestyle, buying food, drink or lodging,
@@ -56,7 +56,8 @@ campaigns. See [GM rulings](gm-rulings.md).
 
 | Route | Body |
 | --- | --- |
-| `POST /campaigns/{id}/economy/charges` | `actor_id`, `price_cp`, `label` (one open charge per character) |
+| `POST /campaigns/{id}/economy/charges` | `actor_id` and either `price_cp` plus `label` or a `service` object (one open charge per character) |
+| `PUT /campaigns/{id}/economy/settlement` | `location_id` and `class` (village, town or city) |
 | `POST /campaigns/{id}/economy/offers` | `location_id`, `direction` (`sells` or `buys`, as the other party), `identity`; for a magic item also `price_cp`, and `base` if it incorporates an item |
 | `POST /campaigns/{id}/economy/magic-item-policy` | `{}`; deleting the record turns the policy off |
 | `GET /campaigns/{id}/economy/magic-item-guide` | query `identity`, and `base` where needed; writes nothing |
@@ -118,6 +119,58 @@ without the amount.
   `/lifestyle`, `/provision`, `/buy` or `/sell`, followed by `/confirm-coins`
   or `/cancel-coins`. Write coins as `2pp 5gp change 1sp`.
 
+## Service offers
+
+For a willing hireling the GM opens a charge at the payer’s current location.
+For example, three days of skilled work at 5 GP per day cost 15 GP.
+
+```json
+{
+  "actor_id": "<payer UUID>",
+  "service": {
+    "location_id": "<scene UUID>",
+    "kind": "skilled",
+    "proficient": true,
+    "units": 3,
+    "rate_cp": 500
+  }
+}
+```
+
+The minimum daily rates are 200 CP for skilled work requiring a proficiency
+and 20 CP for untrained work. A messenger costs at least 2 CP per mile.
+Use whole days or miles. Use `proficient: false` with `untrained` or
+`messenger`. The GM can withdraw the agreement through the records route.
+The payer uses the GM charge on the character sheet or `/pay 15gp`, then
+confirms or cancels. Only confirmation consumes the agreement. Hiring
+creates no actor, combat ally or ability check.
+
+For a Revivify quote the GM first records the settlement class. The latest
+ruling for that campaign and location applies. Supply `location_id`,
+`kind: "spellcasting"`, `caster_id` (a living local NPC), `spell: "revivify"`
+and `component_cp` (at least 30000). The town or city quote adds the
+diamond’s value once to 300 GP. A village has no level 3 price.
+The existing resolver requires a player caster's qualified build and owned
+diamond. The offered NPC cannot satisfy that contract. Both clients refuse
+the cast before payment. Other spell levels have price calculations only.
+
+### Qualification evidence
+
+The [pinned English SRD](srd-5.2.1-conformance.md) supplies coin values and
+weight (p. 89), lifestyle and provision rows (pp. 101–102), hirelings and
+spell service rows (p. 102), component examples (pp. 142 and 159), and
+rarity values (pp. 205–206).
+
+- `TestIntegrationEconomyComposition` checks the private tender and change
+  against each previous balance. The sword costs 2 PP less 5 GP change,
+  the Modest week 7 GP, ale 4 CP and one skilled day 4 EP. The original
+  2,556 CP becomes 152 CP after four receipts.
+- `TestIntegrationEconomyCompositionCreation` uses the isolated Barbarian
+  starting-equipment choice and follows its 75 GP pouch through payment.
+- The equipment, lifestyle, magic trade and service tests exercise sales,
+  exclusions, inclusion marks, independent GM pricing and caster refusal.
+  The service test uses the refusal alternative in #2087 and #2088.
+
 ## Edda adaptations
 
 - An offer and a charge each cover one deal; the confirmed action uses it up.
@@ -142,7 +195,7 @@ without the amount.
 
 ## Not supported
 
-Default magic-item prices, magic-item effects, scribing, services,
+Default magic-item prices, magic-item effects, scribing, hired spell execution,
 mount and vehicle purchases, banking, debt, refunds, coin exchange and character
 carrying capacity. Only a ship repair advances campaign time. No clock opens or
 closes a lifestyle period.
