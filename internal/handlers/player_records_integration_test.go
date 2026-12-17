@@ -44,6 +44,8 @@ func TestIntegrationPlayerRecordsMatchTheWebRoutes(t *testing.T) {
 	router.Get("/campaigns/{id}/character/inventory", characters.GetCharacterInventory)
 	router.Get("/campaigns/{id}/character/feats", characters.GetCharacterFeats)
 	router.Get("/campaigns/{id}/character/skills", characters.GetCharacterSkills)
+	router.Get("/campaigns/{id}/quests/{qid}/notes", world.ListQuestNotes)
+	router.Get("/campaigns/{id}/quests/{qid}/history", world.ListQuestHistory)
 	router.Get("/campaigns/{id}/quests", world.ListQuests)
 	router.Get("/campaigns/{id}/quests/{qid}", world.GetQuest)
 
@@ -62,9 +64,16 @@ func TestIntegrationPlayerRecordsMatchTheWebRoutes(t *testing.T) {
 
 	// Another campaign's quest and item must not appear.
 	other := newCampaign("Other", "legacy")
-	_, err = q.CreateQuest(ctx, statedb.CreateQuestParams{CampaignID: other.ID, Title: "Foreign quest", QuestType: "short_term", Status: "active"})
+	foreign, err := q.CreateQuest(ctx, statedb.CreateQuestParams{CampaignID: other.ID, Title: "Foreign quest", QuestType: "short_term", Status: "active"})
 	must(err)
 
+	addDetails := func(id pgtype.UUID, text string) {
+		_, err := q.CreateQuestNote(ctx, statedb.CreateQuestNoteParams{QuestID: id, Content: text})
+		must(err)
+		_, err = q.CreateQuestHistoryEntry(ctx, statedb.CreateQuestHistoryEntryParams{QuestID: id, Snapshot: `{"title":"` + text + `"}`})
+		must(err)
+	}
+	addDetails(foreign.ID, "private")
 	for _, rules := range []string{"legacy", "srd-5.2.1"} {
 		t.Run(rules, func(t *testing.T) {
 			c := newCampaign("Records "+rules, rules)
@@ -91,6 +100,7 @@ func TestIntegrationPlayerRecordsMatchTheWebRoutes(t *testing.T) {
 			for _, status := range []string{"completed", "active"} {
 				quest, err := q.CreateQuest(ctx, statedb.CreateQuestParams{CampaignID: c.ID, Title: status + " debt", QuestType: "short_term", Status: status})
 				must(err)
+				addDetails(quest.ID, status)
 				for i, description := range []string{"second", "first"} {
 					_, err = q.CreateObjective(ctx, statedb.CreateObjectiveParams{QuestID: quest.ID, Description: description, OrderIndex: int32(1 - i)})
 					must(err)
@@ -150,6 +160,14 @@ func TestIntegrationPlayerRecordsMatchTheWebRoutes(t *testing.T) {
 				var full api.QuestResponse
 				get("/quests/"+listed.ID, &full)
 				quest := records.Quests[i]
+				var notes []api.QuestNoteResponse
+				var history []api.QuestHistoryEntry
+				get("/quests/"+listed.ID+"/notes", &notes)
+				get("/quests/"+listed.ID+"/history", &history)
+				if len(notes) != 1 || len(history) != 1 || len(quest.Notes) != 1 || len(quest.History) != 1 || quest.Notes[0].Text != notes[0].Content || quest.History[0].Text != history[0].Snapshot || notes[0].Content != full.Status {
+					t.Fatal("quest details differ from scoped web routes")
+				}
+
 				if quest.ID.String() != full.ID || quest.Title != full.Title || string(quest.Status) != full.Status || len(quest.Objectives) != 2 || len(full.Objectives) != 2 {
 					t.Fatalf("quest %d = %+v, web %+v", i, quest, full)
 				}

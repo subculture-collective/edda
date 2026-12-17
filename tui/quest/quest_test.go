@@ -105,3 +105,37 @@ func TestViewSaysWhenThereAreNoQuests(t *testing.T) {
 		t.Fatalf("want %q:\n%s", "No quests yet", view)
 	}
 }
+
+func TestQuestFiltersDetailsAndReload(t *testing.T) {
+	m := New()
+	key := func(k string) { m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)}) }
+	rows := []game.QuestRecord{
+		{Quest: domain.Quest{Title: "Bridge", QuestType: "short_term", Status: "active"}, Notes: []game.QuestEntry{{Text: "cross\x1b[2J"}}, History: []game.QuestEntry{{Text: `{"title":"Old bridge"}`}}},
+		{Quest: domain.Quest{Title: "Tower", QuestType: "long_term", Status: "active"}},
+		{Quest: domain.Quest{Title: "Garden", QuestType: "short_term", Status: "failed"}},
+	}
+	m.Show(rows)
+	if strings.Contains(m.View(), "cross") {
+		t.Fatal("details open initially")
+	}
+	key("t")
+	key("s")
+	key("d")
+	if v := m.View(); !strings.Contains(v, "cross") || !strings.Contains(v, "Old bridge") || strings.Contains(v, "\x1b[2J") || strings.Contains(v, "Tower") || strings.Contains(v, "Garden") {
+		t.Fatal(v)
+	}
+	key("s")
+	if !strings.Contains(m.View(), "No matching") {
+		t.Fatal(m.View())
+	}
+	rows[0].Status = "completed"
+	rows[0].Notes = nil
+	m.Show(rows)
+	if v := m.View(); !strings.Contains(v, "Showing 1 of 3") || strings.Contains(v, "cross") {
+		t.Fatal(v)
+	}
+	key("c")
+	if !strings.Contains(m.View(), "Showing 3 of 3") {
+		t.Fatal(m.View())
+	}
+}

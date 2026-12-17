@@ -4,3 +4,6 @@ package msgs
 // NavigateBackMsg is emitted when the user presses Escape to return to the
 // narrative view.
 type NavigateBackMsg struct{}
+
+// RefreshRecordsMsg requests a fresh read of the current campaign.
+type RefreshRecordsMsg struct{}

@@ -234,6 +234,12 @@ func (m *mockQuerier) ListCampaignsByUser(_ context.Context, _ pgtype.UUID) ([]s
 	return nil, nil
 }
 
+func (m *mockQuerier) ListCampaignQuestNotes(_ context.Context, _ pgtype.UUID) ([]statedb.ListCampaignQuestNotesRow, error) {
+	return nil, nil
+}
+func (m *mockQuerier) ListCampaignQuestHistory(_ context.Context, _ pgtype.UUID) ([]statedb.ListCampaignQuestHistoryRow, error) {
+	return nil, nil
+}
 func (m *mockQuerier) ListQuestHistory(_ context.Context, _ pgtype.UUID) ([]statedb.QuestHistory, error) {
 	return nil, nil
 }

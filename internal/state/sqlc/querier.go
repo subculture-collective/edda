@@ -85,6 +85,8 @@ type Querier interface {
 	ListActiveQuests(ctx context.Context, campaignID pgtype.UUID) ([]Quest, error)
 	ListAliveNPCsByLocation(ctx context.Context, arg ListAliveNPCsByLocationParams) ([]Npc, error)
 	ListBeliefSystemsByCampaign(ctx context.Context, campaignID pgtype.UUID) ([]BeliefSystem, error)
+	ListCampaignQuestHistory(ctx context.Context, campaignID pgtype.UUID) ([]ListCampaignQuestHistoryRow, error)
+	ListCampaignQuestNotes(ctx context.Context, campaignID pgtype.UUID) ([]ListCampaignQuestNotesRow, error)
 	ListCampaignsByUser(ctx context.Context, createdBy pgtype.UUID) ([]Campaign, error)
 	ListCulturesByCampaign(ctx context.Context, campaignID pgtype.UUID) ([]Culture, error)
 	ListCulturesByLanguage(ctx context.Context, languageID pgtype.UUID) ([]Culture, error)

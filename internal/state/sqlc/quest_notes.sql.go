@@ -73,6 +73,72 @@ func (q *Queries) DeleteQuestNote(ctx context.Context, arg DeleteQuestNoteParams
 	return err
 }
 
+const listCampaignQuestHistory = `-- name: ListCampaignQuestHistory :many
+SELECT h.quest_id, h.snapshot, h.created_at
+FROM quest_history h JOIN quests q ON q.id = h.quest_id
+WHERE q.campaign_id = $1
+ORDER BY h.created_at DESC, h.id
+`
+
+type ListCampaignQuestHistoryRow struct {
+	QuestID   pgtype.UUID
+	Snapshot  string
+	CreatedAt pgtype.Timestamptz
+}
+
+func (q *Queries) ListCampaignQuestHistory(ctx context.Context, campaignID pgtype.UUID) ([]ListCampaignQuestHistoryRow, error) {
+	rows, err := q.db.Query(ctx, listCampaignQuestHistory, campaignID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCampaignQuestHistoryRow
+	for rows.Next() {
+		var i ListCampaignQuestHistoryRow
+		if err := rows.Scan(&i.QuestID, &i.Snapshot, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCampaignQuestNotes = `-- name: ListCampaignQuestNotes :many
+SELECT n.quest_id, n.content, n.created_at
+FROM quest_notes n JOIN quests q ON q.id = n.quest_id
+WHERE q.campaign_id = $1
+ORDER BY n.created_at DESC, n.id
+`
+
+type ListCampaignQuestNotesRow struct {
+	QuestID   pgtype.UUID
+	Content   string
+	CreatedAt pgtype.Timestamptz
+}
+
+func (q *Queries) ListCampaignQuestNotes(ctx context.Context, campaignID pgtype.UUID) ([]ListCampaignQuestNotesRow, error) {
+	rows, err := q.db.Query(ctx, listCampaignQuestNotes, campaignID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCampaignQuestNotesRow
+	for rows.Next() {
+		var i ListCampaignQuestNotesRow
+		if err := rows.Scan(&i.QuestID, &i.Content, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listQuestHistory = `-- name: ListQuestHistory :many
 SELECT id, quest_id, snapshot, created_at
 FROM quest_history

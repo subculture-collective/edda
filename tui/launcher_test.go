@@ -402,6 +402,12 @@ func (n *noopQuerier) ListPlayerKnownLocations(_ context.Context, _ pgtype.UUID)
 func (n *noopQuerier) ListPlayerVisitedLocations(_ context.Context, _ pgtype.UUID) ([]statedb.Location, error) {
 	return nil, nil
 }
+func (n *noopQuerier) ListCampaignQuestNotes(_ context.Context, _ pgtype.UUID) ([]statedb.ListCampaignQuestNotesRow, error) {
+	return nil, nil
+}
+func (n *noopQuerier) ListCampaignQuestHistory(_ context.Context, _ pgtype.UUID) ([]statedb.ListCampaignQuestHistoryRow, error) {
+	return nil, nil
+}
 func (n *noopQuerier) ListQuestHistory(_ context.Context, _ pgtype.UUID) ([]statedb.QuestHistory, error) {
 	return nil, nil
 }

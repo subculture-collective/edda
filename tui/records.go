@@ -12,6 +12,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/logging"
 	"git.subcult.tv/subculture-collective/edda/tui/character"
 	"git.subcult.tv/subculture-collective/edda/tui/inventory"
+	"git.subcult.tv/subculture-collective/edda/tui/msgs"
 	"git.subcult.tv/subculture-collective/edda/tui/quest"
 )
 
@@ -55,11 +56,11 @@ func (v recordViews) notify(notice string) {
 	v.quests.Notify(notice)
 }
 
-// changesRecords reports whether msg ends a turn or a confirmed action. A
+// changesRecords reports whether msg requests a refresh or ends a turn or a confirmed action. A
 // failed one counts too: its effects may have been saved before the failure.
 func changesRecords(msg tea.Msg) bool {
 	switch msg.(type) {
-	case gmSavedMsg, turnProcessedMsg, surgeConfirmedMsg, tacticalConfirmedMsg, faithConfirmedMsg,
+	case msgs.RefreshRecordsMsg, gmSavedMsg, turnProcessedMsg, surgeConfirmedMsg, tacticalConfirmedMsg, faithConfirmedMsg,
 		lightConfirmedMsg, detectMagicConfirmedMsg, fallConfirmedMsg, deathSaveConfirmedMsg,
 		explorationConfirmedMsg, coinConfirmedMsg, guardiansConfirmedMsg, loadConfirmedMsg,
 		saveDamageConfirmedMsg:

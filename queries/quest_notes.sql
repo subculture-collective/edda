@@ -23,3 +23,15 @@ SELECT id, quest_id, snapshot, created_at
 FROM quest_history
 WHERE quest_id = sqlc.arg(quest_id)
 ORDER BY created_at DESC;
+
+-- name: ListCampaignQuestNotes :many
+SELECT n.quest_id, n.content, n.created_at
+FROM quest_notes n JOIN quests q ON q.id = n.quest_id
+WHERE q.campaign_id = sqlc.arg(campaign_id)
+ORDER BY n.created_at DESC, n.id;
+
+-- name: ListCampaignQuestHistory :many
+SELECT h.quest_id, h.snapshot, h.created_at
+FROM quest_history h JOIN quests q ON q.id = h.quest_id
+WHERE q.campaign_id = sqlc.arg(campaign_id)
+ORDER BY h.created_at DESC, h.id;

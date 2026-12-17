@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -43,7 +44,27 @@ type CharacterRecord struct {
 // QuestRecord is a quest with its objectives in order.
 type QuestRecord struct {
 	domain.Quest
-	Objectives []domain.QuestObjective
+	Objectives     []domain.QuestObjective
+	Notes, History []QuestEntry
+}
+
+// QuestEntry is a saved note or history snapshot, newest first.
+type QuestEntry struct {
+	CreatedAt time.Time
+	Text      string
+}
+
+// PlayerItemProperties returns the item fields visible in both player clients.
+func PlayerItemProperties(raw []byte) map[string]any {
+	var fields map[string]any
+	if json.Unmarshal(raw, &fields) != nil {
+		return map[string]any{}
+	}
+	if fields["srd521_id"] == srd521.MissileWandID {
+		delete(fields, srd521.ItemChargesKey)
+		delete(fields, srd521.ItemRechargedKey)
+	}
+	return fields
 }
 
 // LoadPlayerRecords reads the campaign's records. database may be nil, which
@@ -111,8 +132,26 @@ func LoadPlayerRecords(ctx context.Context, queries statedb.Querier, database st
 		id := dbutil.FromPgtype(objective.QuestID)
 		byQuest[id] = append(byQuest[id], questObjectiveToDomain(objective))
 	}
+	notes, err := queries.ListCampaignQuestNotes(ctx, pgID)
+	if err != nil {
+		return nil, fmt.Errorf("read quest notes: %w", err)
+	}
+	history, err := queries.ListCampaignQuestHistory(ctx, pgID)
+	if err != nil {
+		return nil, fmt.Errorf("read quest history: %w", err)
+	}
+	notesByQuest := make(map[pgtype.UUID][]QuestEntry)
+	for _, n := range notes {
+		notesByQuest[n.QuestID] = append(notesByQuest[n.QuestID], QuestEntry{n.CreatedAt.Time, n.Content})
+	}
+	historyByQuest := make(map[pgtype.UUID][]QuestEntry)
+	for _, h := range history {
+		historyByQuest[h.QuestID] = append(historyByQuest[h.QuestID], QuestEntry{h.CreatedAt.Time, h.Snapshot})
+	}
 	for _, quest := range quests {
 		record := QuestRecord{Quest: questToDomain(quest)}
+		record.Notes = notesByQuest[quest.ID]
+		record.History = historyByQuest[quest.ID]
 		record.Objectives = byQuest[record.ID]
 		records.Quests = append(records.Quests, record)
 	}
