@@ -211,6 +211,8 @@ func NormalCastMax(sheet *CharacterSheet) int {
 
 // ItemReceipt is one confirmed item action.
 type ItemReceipt struct {
+	Utilize      *CheckReceipt  `json:"utilize,omitempty"`
+	Task         string         `json:"task,omitempty"`
 	Unpacked     *EquipmentPack `json:"unpacked,omitempty"`
 	RulesVersion string         `json:"rules_version"`
 	Kind         string         `json:"kind"`

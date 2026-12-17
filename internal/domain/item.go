@@ -19,6 +19,7 @@ const (
 )
 
 type Item struct {
+	ToolTasks         []string `json:"-"`
 	CanUnpack         bool     `json:"-"`
 	ClothingTraits    []string `json:"-"`
 	ID                uuid.UUID

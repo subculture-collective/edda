@@ -49,3 +49,11 @@ func unpackEquipment(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, 
 	r.Reason = fmt.Sprintf("Unpacked %s into your inventory: %s.", p.Name, p.Summary())
 	return r, nil
 }
+
+func (e *Engine) PreviewTool(ctx context.Context, campaign, id uuid.UUID, index int) (*game.ActionPreview, error) {
+	prepared, err := e.previewActorAction(ctx, campaign, game.ActionIntent{Kind: srd521.ItemUse, EntryID: fmt.Sprintf("%s:utilize-%d", id, index)})
+	if err != nil {
+		return nil, err
+	}
+	return prepared.Preview, nil
+}

@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "unavailable": 440,
-   "supported": 50,
-   "partial": 23
+   "unavailable": 407,
+   "supported": 67,
+   "partial": 39
   },
   "mechanic_keys": {
-   "unavailable": 1137,
-   "partial": 115,
-   "supported": 83
+   "unavailable": 1042,
+   "partial": 200,
+   "supported": 93
   }
  },
  "deduplication": {
@@ -52,7 +52,6 @@
   "blocked_by_items": [
    "I03",
    "I06",
-   "I07",
    "I08",
    "I09",
    "I10",
@@ -243,54 +242,6 @@
    ],
    "pages": [
     92
-   ]
-  },
-  {
-   "item": "I07",
-   "title": "Roll tool Utilize checks",
-   "scope": "One tool check resolver: the tool's ability, its printed Utilize DCs, proficiency (and Expertise where granted), and the tool's presence in the inventory. Craft entries stay with #2121.",
-   "records": [
-    "srd-5.2.1:content/items/alchemists-supplies/variant/standard",
-    "srd-5.2.1:content/items/brewers-supplies/variant/standard",
-    "srd-5.2.1:content/items/calligraphers-supplies/variant/standard",
-    "srd-5.2.1:content/items/carpenters-tools/variant/standard",
-    "srd-5.2.1:content/items/cartographers-tools/variant/standard",
-    "srd-5.2.1:content/items/cobblers-tools/variant/standard",
-    "srd-5.2.1:content/items/cooks-utensils/variant/standard",
-    "srd-5.2.1:content/items/disguise-kit/variant/standard",
-    "srd-5.2.1:content/items/forgery-kit/variant/standard",
-    "srd-5.2.1:content/items/gaming-set/variant/dice",
-    "srd-5.2.1:content/items/gaming-set/variant/dragonchess",
-    "srd-5.2.1:content/items/gaming-set/variant/playing-cards",
-    "srd-5.2.1:content/items/gaming-set/variant/three-dragon-ante",
-    "srd-5.2.1:content/items/glassblowers-tools/variant/standard",
-    "srd-5.2.1:content/items/herbalism-kit/variant/standard",
-    "srd-5.2.1:content/items/jewelers-tools/variant/standard",
-    "srd-5.2.1:content/items/leatherworkers-tools/variant/standard",
-    "srd-5.2.1:content/items/masons-tools/variant/standard",
-    "srd-5.2.1:content/items/musical-instrument/variant/bagpipes",
-    "srd-5.2.1:content/items/musical-instrument/variant/drum",
-    "srd-5.2.1:content/items/musical-instrument/variant/dulcimer",
-    "srd-5.2.1:content/items/musical-instrument/variant/flute",
-    "srd-5.2.1:content/items/musical-instrument/variant/horn",
-    "srd-5.2.1:content/items/musical-instrument/variant/lute",
-    "srd-5.2.1:content/items/musical-instrument/variant/lyre",
-    "srd-5.2.1:content/items/musical-instrument/variant/pan-flute",
-    "srd-5.2.1:content/items/musical-instrument/variant/shawm",
-    "srd-5.2.1:content/items/musical-instrument/variant/viol",
-    "srd-5.2.1:content/items/navigators-tools/variant/standard",
-    "srd-5.2.1:content/items/painters-supplies/variant/standard",
-    "srd-5.2.1:content/items/poisoners-kit/variant/standard",
-    "srd-5.2.1:content/items/potters-tools/variant/standard",
-    "srd-5.2.1:content/items/smiths-tools/variant/standard",
-    "srd-5.2.1:content/items/thieves-tools/variant/standard",
-    "srd-5.2.1:content/items/tinkers-tools/variant/standard",
-    "srd-5.2.1:content/items/weavers-tools/variant/standard",
-    "srd-5.2.1:content/items/woodcarvers-tools/variant/standard"
-   ],
-   "pages": [
-    93,
-    94
    ]
   },
   {
@@ -11174,17 +11125,33 @@
     "craft.paper",
     "craft.perfume"
    ],
-   "status": "unavailable",
+   "status": "partial",
    "owners": [
     {
      "issue": 2121,
      "tracker": 2167
-    },
-    {
-     "item": "I07",
-     "tracker": 2357
     }
-   ]
+   ],
+   "gaps": [
+    "Full Craft entries remain with #2121."
+   ],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/brewers-supplies/variant/standard",
@@ -11202,17 +11169,33 @@
     "utilize.identify-alcohol-dc-10",
     "craft.antitoxin"
    ],
-   "status": "unavailable",
+   "status": "partial",
    "owners": [
     {
      "issue": 2121,
      "tracker": 2167
-    },
-    {
-     "item": "I07",
-     "tracker": 2357
     }
-   ]
+   ],
+   "gaps": [
+    "Full Craft entries remain with #2121."
+   ],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/calligraphers-supplies/variant/standard",
@@ -11230,17 +11213,33 @@
     "craft.ink",
     "craft.spell-scroll"
    ],
-   "status": "unavailable",
+   "status": "partial",
    "owners": [
     {
      "issue": 2121,
      "tracker": 2167
-    },
-    {
-     "item": "I07",
-     "tracker": 2357
     }
-   ]
+   ],
+   "gaps": [
+    "Full Craft entries remain with #2121."
+   ],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/carpenters-tools/variant/standard",
@@ -11265,17 +11264,33 @@
     "craft.portable-ram",
     "craft.torch"
    ],
-   "status": "unavailable",
+   "status": "partial",
    "owners": [
     {
      "issue": 2121,
      "tracker": 2167
-    },
-    {
-     "item": "I07",
-     "tracker": 2357
     }
-   ]
+   ],
+   "gaps": [
+    "Full Craft entries remain with #2121."
+   ],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/cartographers-tools/variant/standard",
@@ -11292,17 +11307,33 @@
     "utilize.draft-map-of-small-area-dc-15",
     "craft.map"
    ],
-   "status": "unavailable",
+   "status": "partial",
    "owners": [
     {
      "issue": 2121,
      "tracker": 2167
-    },
-    {
-     "item": "I07",
-     "tracker": 2357
     }
-   ]
+   ],
+   "gaps": [
+    "Full Craft entries remain with #2121."
+   ],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/cobblers-tools/variant/standard",
@@ -11319,17 +11350,33 @@
     "utilize.modify-footwear-to-give-advantage-on-wearers-next-dexterity-acrobatics-check-dc-10",
     "craft.climbers-kit"
    ],
-   "status": "unavailable",
+   "status": "partial",
    "owners": [
     {
      "issue": 2121,
      "tracker": 2167
-    },
-    {
-     "item": "I07",
-     "tracker": 2357
     }
-   ]
+   ],
+   "gaps": [
+    "Full Craft entries remain with #2121."
+   ],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/cooks-utensils/variant/standard",
@@ -11347,17 +11394,33 @@
     "utilize.detect-spoiled-or-poisoned-food-dc-15",
     "craft.rations"
    ],
-   "status": "unavailable",
+   "status": "partial",
    "owners": [
     {
      "issue": 2121,
      "tracker": 2167
-    },
-    {
-     "item": "I07",
-     "tracker": 2357
     }
-   ]
+   ],
+   "gaps": [
+    "Full Craft entries remain with #2121."
+   ],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/disguise-kit/variant/standard",
@@ -11374,17 +11437,33 @@
     "utilize.apply-makeup-dc-10",
     "craft.costume"
    ],
-   "status": "unavailable",
+   "status": "partial",
    "owners": [
     {
      "issue": 2121,
      "tracker": 2167
-    },
-    {
-     "item": "I07",
-     "tracker": 2357
     }
-   ]
+   ],
+   "gaps": [
+    "Full Craft entries remain with #2121."
+   ],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/forgery-kit/variant/standard",
@@ -11401,13 +11480,25 @@
     "utilize.mimic-10-or-fewer-words-of-someone-elses-handwriting-dc-15",
     "utilize.duplicate-wax-seal-dc-20"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I07",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": [],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/gaming-set/variant/dice",
@@ -11424,13 +11515,25 @@
     "utilize.discern-whether-someone-is-cheating-dc-10",
     "utilize.win-game-dc-20"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I07",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": [],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/gaming-set/variant/dragonchess",
@@ -11447,13 +11550,25 @@
     "utilize.discern-whether-someone-is-cheating-dc-10",
     "utilize.win-game-dc-20"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I07",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": [],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/gaming-set/variant/playing-cards",
@@ -11470,13 +11585,25 @@
     "utilize.discern-whether-someone-is-cheating-dc-10",
     "utilize.win-game-dc-20"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I07",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": [],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/gaming-set/variant/three-dragon-ante",
@@ -11493,13 +11620,25 @@
     "utilize.discern-whether-someone-is-cheating-dc-10",
     "utilize.win-game-dc-20"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I07",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": [],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/glassblowers-tools/variant/standard",
@@ -11519,17 +11658,33 @@
     "craft.spyglass",
     "craft.vial"
    ],
-   "status": "unavailable",
+   "status": "partial",
    "owners": [
     {
      "issue": 2121,
      "tracker": 2167
-    },
-    {
-     "item": "I07",
-     "tracker": 2357
     }
-   ]
+   ],
+   "gaps": [
+    "Full Craft entries remain with #2121."
+   ],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/herbalism-kit/variant/standard",
@@ -11549,36 +11704,40 @@
     "craft.healers-kit",
     "craft.potion-of-healing"
    ],
-   "resolver": "crafting-procedure",
+   "resolver": "item-action",
    "evidence": {
     "code": [
      "internal/rules/srd521/crafting_procedures.go:ToolCraftCovers",
      "internal/rules/srd521/crafting_procedures.go:describeNonmagical",
-     "internal/rules/srd521/crafting_procedures.go:describeBrewing"
+     "internal/rules/srd521/crafting_procedures.go:describeBrewing",
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
     ],
     "tests": [
      "internal/rules/srd521/crafting_test.go:TestToolCraftEntries",
      "internal/rules/srd521/crafting_test.go:TestNonmagicalCrafting",
-     "internal/rules/srd521/crafting_test.go:TestPotionBrewing"
+     "internal/rules/srd521/crafting_test.go:TestPotionBrewing",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
     ],
     "integration": [
      "internal/handlers/crafting_integration_test.go:TestIntegrationNonmagicalCrafting",
-     "internal/handlers/crafting_integration_test.go:TestIntegrationPotionBrewing"
+     "internal/handlers/crafting_integration_test.go:TestIntegrationPotionBrewing",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
     ]
    },
-   "gaps": [
-    "Crafting makes only the basic Potion of Healing with it; its other Craft entries and its Utilize checks are not played."
-   ],
    "status": "partial",
    "owners": [
     {
      "issue": 2121,
      "tracker": 2167
-    },
-    {
-     "item": "I07",
-     "tracker": 2357
     }
+   ],
+   "gaps": [
+    "Full Craft entries remain with #2121."
    ]
   },
   {
@@ -11597,17 +11756,33 @@
     "craft.arcane-focus",
     "craft.holy-symbol"
    ],
-   "status": "unavailable",
+   "status": "partial",
    "owners": [
     {
      "issue": 2121,
      "tracker": 2167
-    },
-    {
-     "item": "I07",
-     "tracker": 2357
     }
-   ]
+   ],
+   "gaps": [
+    "Full Craft entries remain with #2121."
+   ],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/leatherworkers-tools/variant/standard",
@@ -11635,17 +11810,33 @@
     "craft.quiver",
     "craft.waterskin"
    ],
-   "status": "unavailable",
+   "status": "partial",
    "owners": [
     {
      "issue": 2121,
      "tracker": 2167
-    },
-    {
-     "item": "I07",
-     "tracker": 2357
     }
-   ]
+   ],
+   "gaps": [
+    "Full Craft entries remain with #2121."
+   ],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/masons-tools/variant/standard",
@@ -11662,17 +11853,33 @@
     "utilize.chisel-symbol-or-hole-in-stone-dc-10",
     "craft.block-and-tackle"
    ],
-   "status": "unavailable",
+   "status": "partial",
    "owners": [
     {
      "issue": 2121,
      "tracker": 2167
-    },
-    {
-     "item": "I07",
-     "tracker": 2357
     }
-   ]
+   ],
+   "gaps": [
+    "Full Craft entries remain with #2121."
+   ],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/musical-instrument/variant/bagpipes",
@@ -11689,13 +11896,25 @@
     "utilize.play-known-tune-dc-10",
     "utilize.improvise-song-dc-15"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I07",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": [],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/musical-instrument/variant/drum",
@@ -11712,13 +11931,25 @@
     "utilize.play-known-tune-dc-10",
     "utilize.improvise-song-dc-15"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I07",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": [],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/musical-instrument/variant/dulcimer",
@@ -11735,13 +11966,25 @@
     "utilize.play-known-tune-dc-10",
     "utilize.improvise-song-dc-15"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I07",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": [],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/musical-instrument/variant/flute",
@@ -11758,13 +12001,25 @@
     "utilize.play-known-tune-dc-10",
     "utilize.improvise-song-dc-15"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I07",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": [],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/musical-instrument/variant/horn",
@@ -11781,13 +12036,25 @@
     "utilize.play-known-tune-dc-10",
     "utilize.improvise-song-dc-15"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I07",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": [],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/musical-instrument/variant/lute",
@@ -11804,13 +12071,25 @@
     "utilize.play-known-tune-dc-10",
     "utilize.improvise-song-dc-15"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I07",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": [],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/musical-instrument/variant/lyre",
@@ -11827,13 +12106,25 @@
     "utilize.play-known-tune-dc-10",
     "utilize.improvise-song-dc-15"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I07",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": [],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/musical-instrument/variant/pan-flute",
@@ -11850,13 +12141,25 @@
     "utilize.play-known-tune-dc-10",
     "utilize.improvise-song-dc-15"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I07",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": [],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/musical-instrument/variant/shawm",
@@ -11873,13 +12176,25 @@
     "utilize.play-known-tune-dc-10",
     "utilize.improvise-song-dc-15"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I07",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": [],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/musical-instrument/variant/viol",
@@ -11896,13 +12211,25 @@
     "utilize.play-known-tune-dc-10",
     "utilize.improvise-song-dc-15"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I07",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": [],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/navigators-tools/variant/standard",
@@ -11919,13 +12246,25 @@
     "utilize.plot-course-dc-10",
     "utilize.determine-position-by-stargazing-dc-15"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I07",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": [],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/painters-supplies/variant/standard",
@@ -11943,17 +12282,33 @@
     "craft.druidic-focus",
     "craft.holy-symbol"
    ],
-   "status": "unavailable",
+   "status": "partial",
    "owners": [
     {
      "issue": 2121,
      "tracker": 2167
-    },
-    {
-     "item": "I07",
-     "tracker": 2357
     }
-   ]
+   ],
+   "gaps": [
+    "Full Craft entries remain with #2121."
+   ],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/poisoners-kit/variant/standard",
@@ -11970,17 +12325,33 @@
     "utilize.detect-poisoned-object-dc-10",
     "craft.basic-poison"
    ],
-   "status": "unavailable",
+   "status": "partial",
    "owners": [
     {
      "issue": 2121,
      "tracker": 2167
-    },
-    {
-     "item": "I07",
-     "tracker": 2357
     }
-   ]
+   ],
+   "gaps": [
+    "Full Craft entries remain with #2121."
+   ],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/potters-tools/variant/standard",
@@ -11998,17 +12369,33 @@
     "craft.jug",
     "craft.lamp"
    ],
-   "status": "unavailable",
+   "status": "partial",
    "owners": [
     {
      "issue": 2121,
      "tracker": 2167
-    },
-    {
-     "item": "I07",
-     "tracker": 2357
     }
-   ]
+   ],
+   "gaps": [
+    "Full Craft entries remain with #2121."
+   ],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/smiths-tools/variant/standard",
@@ -12037,36 +12424,40 @@
     "craft.iron-spikes",
     "craft.sling-bullets"
    ],
-   "resolver": "crafting-procedure",
+   "resolver": "item-action",
    "evidence": {
     "code": [
      "internal/rules/srd521/crafting_procedures.go:ToolCraftCovers",
      "internal/rules/srd521/crafting_procedures.go:describeNonmagical",
-     "internal/rules/srd521/crafting_procedures.go:describeBrewing"
+     "internal/rules/srd521/crafting_procedures.go:describeBrewing",
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
     ],
     "tests": [
      "internal/rules/srd521/crafting_test.go:TestToolCraftEntries",
      "internal/rules/srd521/crafting_test.go:TestNonmagicalCrafting",
-     "internal/rules/srd521/crafting_test.go:TestPotionBrewing"
+     "internal/rules/srd521/crafting_test.go:TestPotionBrewing",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
     ],
     "integration": [
      "internal/handlers/crafting_integration_test.go:TestIntegrationNonmagicalCrafting",
-     "internal/handlers/crafting_integration_test.go:TestIntegrationPotionBrewing"
+     "internal/handlers/crafting_integration_test.go:TestIntegrationPotionBrewing",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
     ]
    },
-   "gaps": [
-    "Crafting makes only Light Hammer and Plate Armor with it; its other Craft entries and its Utilize checks are not played."
-   ],
    "status": "partial",
    "owners": [
     {
      "issue": 2121,
      "tracker": 2167
-    },
-    {
-     "item": "I07",
-     "tracker": 2357
     }
+   ],
+   "gaps": [
+    "Full Craft entries remain with #2121."
    ]
   },
   {
@@ -12084,27 +12475,28 @@
     "utilize.pick-lock-dc-15",
     "utilize.disarm-trap-dc-15"
    ],
-   "resolver": "bounded-fixture",
+   "resolver": "item-action",
    "evidence": {
     "code": [
-     "internal/rules/srd521/thief.go:ResolveObjectCheck"
+     "internal/rules/srd521/thief.go:ResolveObjectCheck",
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
     ],
     "tests": [
      "internal/rules/srd521/thief_test.go:TestFastHandsObjectCheckAgainstTheTrustedDC",
-     "internal/rules/srd521/thief_test.go:TestObjectChecksRefuseUnknownForeignAndWrongObjects"
+     "internal/rules/srd521/thief_test.go:TestObjectChecksRefuseUnknownForeignAndWrongObjects",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
     ],
-    "integration": []
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
    },
-   "gaps": [
-    "Only the Thief's object check uses it, against a DC from a trusted fixture rather than the tool's printed DC 15; no Utilize action outside that check."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I07",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/tinkers-tools/variant/standard",
@@ -12133,17 +12525,33 @@
     "craft.signal-whistle",
     "craft.tinderbox"
    ],
-   "status": "unavailable",
+   "status": "partial",
    "owners": [
     {
      "issue": 2121,
      "tracker": 2167
-    },
-    {
-     "item": "I07",
-     "tracker": 2357
     }
-   ]
+   ],
+   "gaps": [
+    "Full Craft entries remain with #2121."
+   ],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/weavers-tools/variant/standard",
@@ -12172,17 +12580,33 @@
     "craft.tent",
     "craft.travelers-clothes"
    ],
-   "status": "unavailable",
+   "status": "partial",
    "owners": [
     {
      "issue": 2121,
      "tracker": 2167
-    },
-    {
-     "item": "I07",
-     "tracker": 2357
     }
-   ]
+   ],
+   "gaps": [
+    "Full Craft entries remain with #2121."
+   ],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
+    ],
+    "tests": [
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
+    ],
+    "integration": [
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/woodcarvers-tools/variant/standard",
@@ -12208,36 +12632,40 @@
     "craft.ink-pen",
     "craft.needles"
    ],
-   "resolver": "crafting-procedure",
+   "resolver": "item-action",
    "evidence": {
     "code": [
      "internal/rules/srd521/crafting_procedures.go:ToolCraftCovers",
      "internal/rules/srd521/crafting_procedures.go:describeNonmagical",
-     "internal/rules/srd521/crafting_procedures.go:describeBrewing"
+     "internal/rules/srd521/crafting_procedures.go:describeBrewing",
+     "internal/rules/srd521/utilize.go:PrepareToolRoll",
+     "internal/rules/srd521/check.go:ResolveCheck",
+     "internal/engine/item_activation.go:confirmItemActivation"
     ],
     "tests": [
      "internal/rules/srd521/crafting_test.go:TestToolCraftEntries",
      "internal/rules/srd521/crafting_test.go:TestNonmagicalCrafting",
-     "internal/rules/srd521/crafting_test.go:TestPotionBrewing"
+     "internal/rules/srd521/crafting_test.go:TestPotionBrewing",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
+     "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"
     ],
     "integration": [
      "internal/handlers/crafting_integration_test.go:TestIntegrationNonmagicalCrafting",
-     "internal/handlers/crafting_integration_test.go:TestIntegrationPotionBrewing"
+     "internal/handlers/crafting_integration_test.go:TestIntegrationPotionBrewing",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilize",
+     "internal/handlers/utilize_integration_test.go:TestIntegrationToolUtilizeHTTP"
     ]
    },
-   "gaps": [
-    "Crafting makes only Longbow with it; its other Craft entries and its Utilize checks are not played."
-   ],
    "status": "partial",
    "owners": [
     {
      "issue": 2121,
      "tracker": 2167
-    },
-    {
-     "item": "I07",
-     "tracker": 2357
     }
+   ],
+   "gaps": [
+    "Full Craft entries remain with #2121."
    ]
   },
   {
@@ -14800,7 +15228,7 @@
    ]
   },
   "ability.charisma": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "disguise-kit/variant/standard",
     "musical-instrument/variant/bagpipes",
@@ -14815,8 +15243,7 @@
     "musical-instrument/variant/viol"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "ability.constitution-plus-2-maximum-20": {
@@ -14859,8 +15286,7 @@
     "woodcarvers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "ability.dexterity-increase-2": {
@@ -14920,8 +15346,7 @@
     "potters-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "ability.intelligence-score-19": {
@@ -14965,8 +15390,7 @@
     "smiths-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "ability.strength-20": {
@@ -15030,7 +15454,7 @@
    ]
   },
   "ability.wisdom": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "cartographers-tools/variant/standard",
     "cooks-utensils/variant/standard",
@@ -15042,8 +15466,7 @@
     "painters-supplies/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "action.action": {
@@ -17422,23 +17845,21 @@
    ]
   },
   "craft.acid": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "alchemists-supplies/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.alchemists-fire": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "alchemists-supplies/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.antitoxin": {
@@ -17448,8 +17869,7 @@
     "herbalism-kit/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.any-melee-weapon-except-club-greatclub-quarterstaff-whip": {
@@ -17458,8 +17878,7 @@
     "smiths-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.arcane-focus": {
@@ -17469,8 +17888,7 @@
     "woodcarvers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.arrows": {
@@ -17479,18 +17897,16 @@
     "woodcarvers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.backpack": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "leatherworkers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.ball-bearings": {
@@ -17499,78 +17915,70 @@
     "smiths-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.barrel": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "carpenters-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.basic-poison": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "poisoners-kit/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.basket": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "weavers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.bedroll": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "weavers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.bell": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "tinkers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.blanket": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "weavers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.block-and-tackle": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "masons-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.bolts": {
@@ -17579,8 +17987,7 @@
     "woodcarvers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.bucket": {
@@ -17589,18 +17996,16 @@
     "smiths-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.bullseye-lantern": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "tinkers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.caltrops": {
@@ -17609,8 +18014,7 @@
     "smiths-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.candle": {
@@ -17619,8 +18023,7 @@
     "herbalism-kit/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.chain": {
@@ -17629,28 +18032,25 @@
     "smiths-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.chest": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "carpenters-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.climbers-kit": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "cobblers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.club": {
@@ -17660,38 +18060,34 @@
     "woodcarvers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.component-pouch": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "alchemists-supplies/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.costume": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "disguise-kit/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.crossbow-bolt-case": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "leatherworkers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.crowbar": {
@@ -17700,8 +18096,7 @@
     "smiths-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.druidic-focus": {
@@ -17711,18 +18106,16 @@
     "woodcarvers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.fine-clothes": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "weavers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.firearm-bullets": {
@@ -17731,28 +18124,25 @@
     "smiths-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.flask": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "tinkers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.glass-bottle": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "glassblowers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.grappling-hook": {
@@ -17761,8 +18151,7 @@
     "smiths-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.greatclub": {
@@ -17772,8 +18161,7 @@
     "woodcarvers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.healers-kit": {
@@ -17782,8 +18170,7 @@
     "herbalism-kit/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.heavy-armor": {
@@ -17792,59 +18179,53 @@
     "smiths-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.hide-armor": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "leatherworkers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.holy-symbol": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "jewelers-tools/variant/standard",
     "painters-supplies/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.hooded-lantern": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "tinkers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.hunting-trap": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "tinkers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.ink": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "calligraphers-supplies/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.ink-pen": {
@@ -17853,8 +18234,7 @@
     "woodcarvers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.iron-pot": {
@@ -17863,8 +18243,7 @@
     "smiths-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.iron-spikes": {
@@ -17873,98 +18252,88 @@
     "smiths-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.jug": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "potters-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.ladder": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "carpenters-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.lamp": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "potters-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.leather-armor": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "leatherworkers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.lock": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "tinkers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.magnifying-glass": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "glassblowers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.manacles": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "tinkers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.map": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "cartographers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.map-or-scroll-case": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "leatherworkers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.medium-armor-except-hide": {
@@ -17973,28 +18342,25 @@
     "smiths-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.mirror": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "tinkers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.musket": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "tinkers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.needles": {
@@ -18003,98 +18369,88 @@
     "woodcarvers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.net": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "weavers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.oil": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "alchemists-supplies/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.padded-armor": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "weavers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.paper": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "alchemists-supplies/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.parchment": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "leatherworkers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.perfume": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "alchemists-supplies/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.pistol": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "tinkers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.pole": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "carpenters-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.portable-ram": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "carpenters-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.potion-of-healing": {
@@ -18103,18 +18459,16 @@
     "herbalism-kit/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.pouch": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "leatherworkers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.quarterstaff": {
@@ -18124,18 +18478,16 @@
     "woodcarvers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.quiver": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "leatherworkers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.ranged-weapons-except-pistol-musket-sling": {
@@ -18144,78 +18496,70 @@
     "woodcarvers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.rations": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "cooks-utensils/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.robe": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "weavers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.rope": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "weavers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.sack": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "weavers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.shovel": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "tinkers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.signal-whistle": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "tinkers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.sling": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "leatherworkers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.sling-bullets": {
@@ -18224,118 +18568,106 @@
     "smiths-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.spell-scroll": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "calligraphers-supplies/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.spyglass": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "glassblowers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.string": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "weavers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.studded-leather-armor": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "leatherworkers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.tent": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "weavers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.tinderbox": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "tinkers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.torch": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "carpenters-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.travelers-clothes": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "weavers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.vial": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "glassblowers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.waterskin": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "leatherworkers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "craft.whip": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "leatherworkers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "creation.time-and-cost-by-golem": {
@@ -27121,8 +27453,7 @@
     "woodcarvers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "tool.other-tools": {
@@ -27150,8 +27481,7 @@
     "thieves-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "tool.proficiency": {
@@ -27196,8 +27526,7 @@
     "woodcarvers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "tool.utilize": {
@@ -27242,8 +27571,7 @@
     "woodcarvers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "training.trained-with-this-armor": {
@@ -28344,33 +28672,30 @@
    ]
   },
   "utilize.add-design-to-leather-item-dc-10": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "leatherworkers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "utilize.apply-makeup-dc-10": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "disguise-kit/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "utilize.assemble-tiny-item-composed-of-scrap-which-falls-apart-in-1-minute-dc-20": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "tinkers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "utilize.carve-pattern-in-wood-dc-10": {
@@ -28379,137 +28704,119 @@
     "woodcarvers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "utilize.chisel-symbol-or-hole-in-stone-dc-10": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "masons-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "utilize.detect-poisoned-drink-dc-15": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "brewers-supplies/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "utilize.detect-poisoned-object-dc-10": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "poisoners-kit/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "utilize.detect-spoiled-or-poisoned-food-dc-15": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "cooks-utensils/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "utilize.determine-position-by-stargazing-dc-15": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "navigators-tools/variant/standard"
    ],
-   "owners": [
-    "I07"
-   ]
+   "owners": []
   },
   "utilize.disarm-trap-dc-15": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "thieves-tools/variant/standard"
    ],
-   "owners": [
-    "I07"
-   ]
+   "owners": []
   },
   "utilize.discern-gems-value-dc-15": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "jewelers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "utilize.discern-what-ceramic-object-held-in-past-24-hours-dc-15": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "potters-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "utilize.discern-what-glass-object-held-in-past-24-hours-dc-15": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "glassblowers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "utilize.discern-whether-someone-is-cheating-dc-10": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "gaming-set/variant/dice",
     "gaming-set/variant/dragonchess",
     "gaming-set/variant/playing-cards",
     "gaming-set/variant/three-dragon-ante"
    ],
-   "owners": [
-    "I07"
-   ]
+   "owners": []
   },
   "utilize.draft-map-of-small-area-dc-15": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "cartographers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "utilize.duplicate-wax-seal-dc-20": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "forgery-kit/variant/standard"
    ],
-   "owners": [
-    "I07"
-   ]
+   "owners": []
   },
   "utilize.identify-alcohol-dc-10": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "brewers-supplies/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "utilize.identify-plant-dc-10": {
@@ -28518,32 +28825,29 @@
     "herbalism-kit/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "utilize.identify-substance-dc-15": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "alchemists-supplies/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "utilize.improve-foods-flavor-dc-10": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "cooks-utensils/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "utilize.improvise-song-dc-15": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "musical-instrument/variant/bagpipes",
     "musical-instrument/variant/drum",
@@ -28556,60 +28860,51 @@
     "musical-instrument/variant/shawm",
     "musical-instrument/variant/viol"
    ],
-   "owners": [
-    "I07"
-   ]
+   "owners": []
   },
   "utilize.mend-tear-in-clothing-dc-10": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "weavers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "utilize.mimic-10-or-fewer-words-of-someone-elses-handwriting-dc-15": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "forgery-kit/variant/standard"
    ],
-   "owners": [
-    "I07"
-   ]
+   "owners": []
   },
   "utilize.modify-footwear-to-give-advantage-on-wearers-next-dexterity-acrobatics-check-dc-10": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "cobblers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "utilize.paint-recognizable-image-of-something-youve-seen-dc-10": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "painters-supplies/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "utilize.pick-lock-dc-15": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "thieves-tools/variant/standard"
    ],
-   "owners": [
-    "I07"
-   ]
+   "owners": []
   },
   "utilize.play-known-tune-dc-10": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "musical-instrument/variant/bagpipes",
     "musical-instrument/variant/drum",
@@ -28622,18 +28917,14 @@
     "musical-instrument/variant/shawm",
     "musical-instrument/variant/viol"
    ],
-   "owners": [
-    "I07"
-   ]
+   "owners": []
   },
   "utilize.plot-course-dc-10": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "navigators-tools/variant/standard"
    ],
-   "owners": [
-    "I07"
-   ]
+   "owners": []
   },
   "utilize.pry-open-door-or-container-dc-20": {
    "status": "partial",
@@ -28641,60 +28932,53 @@
     "smiths-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "utilize.seal-or-pry-open-door-or-container-dc-20": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "carpenters-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "utilize.sew-tiny-design-dc-10": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "weavers-tools/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "utilize.start-fire-dc-15": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "alchemists-supplies/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "utilize.win-game-dc-20": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "gaming-set/variant/dice",
     "gaming-set/variant/dragonchess",
     "gaming-set/variant/playing-cards",
     "gaming-set/variant/three-dragon-ante"
    ],
-   "owners": [
-    "I07"
-   ]
+   "owners": []
   },
   "utilize.write-text-with-impressive-flourishes-that-guard-against-forgery-dc-15": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "calligraphers-supplies/variant/standard"
    ],
    "owners": [
-    2121,
-    "I07"
+    2121
    ]
   },
   "vehicle.air-supply": {

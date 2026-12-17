@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -18,6 +19,17 @@ type packRequest struct {
 	engine.PreparedAction
 	campaign uuid.UUID
 }
+type toolEngine interface {
+	PreviewTool(context.Context, uuid.UUID, uuid.UUID, int) (*game.ActionPreview, error)
+}
+
+func (r *packRequest) command() string {
+	if strings.Contains(r.Intent.EntryID, ":utilize-") {
+		return "utilize"
+	}
+	return "unpack"
+}
+
 type packEngine interface {
 	PreviewPack(context.Context, uuid.UUID, uuid.UUID) (*game.ActionPreview, error)
 	ConfirmAction(context.Context, uuid.UUID, engine.PreparedAction) (*engine.TurnResult, error)
@@ -41,11 +53,12 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		a.turnBusy = false
 		if m.err != nil || m.p == nil || !m.p.Available {
-			a.systemSay("Pack unavailable. Refresh inventory.")
+			a.systemSay("Item unavailable. Refresh inventory.")
 			return nil, true
 		}
 		a.records.pack = &packRequest{engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: m.p.ExpectedRevision, Intent: m.p.Intent}, m.campaign}
-		a.systemSay(strings.Join(m.p.Options, " ") + " /confirm-unpack or /cancel-unpack")
+		cmd := a.records.pack.command()
+		a.systemSay(strings.Join(m.p.Options, " ") + " /confirm-" + cmd + " or /cancel-" + cmd)
 	case packConfirmedMsg:
 		if m.campaign != dbutil.FromPgtype(a.campaign.ID) {
 			return nil, true
@@ -56,14 +69,21 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			a.records.pack = nil
 			a.systemSay("Inventory changed. Preview again.")
 		case m.err != nil || m.result == nil:
-			a.systemSay("Delivery uncertain. Retry with /confirm-unpack.")
+			if p := a.records.pack; p != nil {
+				a.systemSay("Delivery uncertain. Retry with /confirm-" + p.command())
+			}
 		default:
 			a.records.pack = nil
 			a.systemSay(m.result.Narrative)
 		}
 	case narrative.SubmitMsg:
 		f := strings.Fields(strings.ToLower(m.Input))
-		if len(f) == 0 || (f[0] != "/unpack" && f[0] != "/confirm-unpack" && f[0] != "/cancel-unpack") {
+		if len(f) == 0 {
+			return nil, false
+		}
+		switch f[0] {
+		case "/unpack", "/confirm-unpack", "/cancel-unpack", "/utilize", "/confirm-utilize", "/cancel-utilize":
+		default:
 			return nil, false
 		}
 		se, ok := a.engine.(packEngine)
@@ -71,21 +91,34 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, true
 		}
 		ctx, campaign := a.ctx, dbutil.FromPgtype(a.campaign.ID)
-		if f[0] == "/cancel-unpack" && len(f) == 1 {
-			a.records.pack = nil
-			a.systemSay("Unpack prompt dismissed.")
-			return nil, true
-		}
 		if p := a.records.pack; p != nil && p.campaign == campaign {
-			if f[0] == "/confirm-unpack" && len(f) == 1 {
+			cmd := p.command()
+			if f[0] == "/cancel-"+cmd && len(f) == 1 {
+				a.records.pack = nil
+				a.systemSay("Item prompt dismissed.")
+				return nil, true
+			}
+			if f[0] == "/confirm-"+cmd && len(f) == 1 {
 				a.turnBusy = true
 				return func() tea.Msg {
 					r, err := se.ConfirmAction(ctx, campaign, p.PreparedAction)
 					return packConfirmedMsg{campaign, r, err}
 				}, true
 			}
-			a.systemSay("Use /confirm-unpack or /cancel-unpack.")
+			a.systemSay("Use /confirm-" + cmd + " or /cancel-" + cmd + ".")
 			return nil, true
+		}
+		if f[0] == "/utilize" && len(f) == 3 {
+			id, err := uuid.Parse(f[1])
+			index, e := strconv.Atoi(f[2])
+			tools, ok := a.engine.(toolEngine)
+			if ok && err == nil && e == nil && index > 0 && strconv.Itoa(index) == f[2] {
+				a.turnBusy = true
+				return func() tea.Msg {
+					p, err := tools.PreviewTool(ctx, campaign, id, index)
+					return packPreparedMsg{campaign, p, err}
+				}, true
+			}
 		}
 		if f[0] == "/unpack" && len(f) == 2 {
 			if id, err := uuid.Parse(f[1]); err == nil {
@@ -93,7 +126,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 				return func() tea.Msg { p, err := se.PreviewPack(ctx, campaign, id); return packPreparedMsg{campaign, p, err} }, true
 			}
 		}
-		a.systemSay("Use /unpack ITEM-ID from inventory.")
+		a.systemSay("Use /unpack ITEM-ID or /utilize ITEM-ID TASK-NUMBER from inventory.")
 	default:
 		return nil, false
 	}

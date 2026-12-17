@@ -41,8 +41,8 @@ decisions.
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Variants | 50 | 23 | 440 | 513 |
-| Mechanic keys | 83 | 115 | 1,137 | 1,335 |
+| Variants | 67 | 39 | 407 | 513 |
+| Mechanic keys | 93 | 200 | 1,042 | 1,335 |
 
 What runs today:
 
@@ -59,8 +59,8 @@ What runs today:
 - **Armor**: Chain Mail and the Shield have the equipment action for the Fighter
   and Cleric builds; Chain Shirt and Leather Armor give Armor Class only on
   fixture sheets. All four are partial. The other nine armors are unavailable.
-- **Tools**: Thieves' Tools (the Thief's object check) and the three crafting
-  tools (Smith's Tools, Woodcarver's Tools, Herbalism Kit) are partial.
+- **Tools** (I07). All 37 variants use their printed Utilize tasks, ability and
+  DC. The 20 with outstanding Craft entries remain partial under #2121.
 - **Gear**: the Signal Whistle, the three Holy Symbol variants (Bless's priced
   component only) and the basic Potion of Healing are partial.
 - **Magic items** ([item-activation.md](../item-activation.md)): Cloak of

@@ -49,3 +49,38 @@ func TestTUIUnpack(t *testing.T) {
 		t.Fatal("unpack retry", m.requests)
 	}
 }
+
+func (m *packMock) PreviewTool(_ context.Context, _, id uuid.UUID, n int) (*game.ActionPreview, error) {
+	return &game.ActionPreview{Available: n == 2, ExpectedRevision: "tool", Intent: game.ActionIntent{Kind: srd521.ItemUse, EntryID: id.String() + ":utilize-2"}}, nil
+}
+func TestTUIUtilize(t *testing.T) {
+	m := &packMock{}
+	m.fail = true
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 400, Height: 80})
+	a = model.(App)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+
+	id := uuid.New().String()
+	send("/utilize " + id + " 2")
+	send("/cancel-utilize")
+	send("/confirm-utilize")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	send("/utilize " + id + " 2")
+	send("/confirm-utilize")
+	m.fail = false
+	send("/confirm-utilize")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].Intent.EntryID != id+":utilize-2" || a.records.pack != nil {
+		t.Fatal("unpack retry", m.requests)
+	}
+}

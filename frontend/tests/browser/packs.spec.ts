@@ -50,3 +50,51 @@ for (const width of [1440, 390]) {
     expect(confirmations).toBe(1);
   });
 }
+
+for (const width of [1440, 390]) {
+  test(`roll tool check, cancel and reconnect at ${width}px`, async ({ page, game }) => {
+    void game;
+    await page.setViewportSize({ width, height: 844 });
+    const intent = { actor_id: 'hero', kind: 'item-use', entry_id: 'pack:utilize-1' };
+    await page.route('**/api/v1/campaigns/alpha/character/inventory', route => route.fulfill({ json: [
+      { id: 'pack', tool_tasks: ['pick lock (dexterity DC 15)'], name: 'Tools', item_type: 'misc', rarity: 'uncommon', description: 'A wand.', campaign_id: 'alpha', player_character_id: 'hero', quantity: 1, equipped: false, properties: {} },
+    ] }));
+    let confirmations = 0;
+    let saved: unknown = null;
+    await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: {
+      ...character(), rules_version: 'srd-5.2.1', sheet: { ...fixture.sheet, prone: false },
+    } }));
+    await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => {
+      const query = new URL(route.request().url()).searchParams;
+      expect(query.get('kind')).toBe(intent.kind);
+      expect(query.get('entry_id')).toBe(intent.entry_id);
+      return route.fulfill({ json: { ...startingEquipmentPreview(), intent, max_targets: 3, targets: [{ id: 'a', label: 'First' }, { id: 'b', label: 'Second' }], options: ['Pick lock DC 15?'], costs: [], source_ids: [] } });
+    });
+    await page.route('**/api/v1/campaigns/alpha/action?*', route => route.fulfill({ json: saved ? { result: saved } : null }));
+    await page.route('**/api/v1/campaigns/alpha/action/confirm', route => {
+      const request = route.request().postDataJSON();
+      expect(request.intent).toEqual(intent);
+      expect(request.target_ids).toBeUndefined();
+      confirmations++;
+      saved = { action_id: request.action_id, turn_number: 4, narrative: 'Check saved.', combat_active: true, state_changes: [], resolution_events: [] };
+      return route.abort('failed');
+    });
+    await signIn(page);
+    await page.goto('/play/alpha');
+    const tab = page.getByRole('tab', { name: 'Character', exact: true });
+    await tab.click();
+
+    const open = page.getByRole('button', { name: 'Preview tool check Tools' });
+    await open.click();
+    await expect(page.getByText('Pick lock DC 15?')).toBeVisible();
+    await page.getByText('Cancel tool check').click();
+    expect(confirmations).toBe(0);
+    await open.click();
+    await page.getByText('Confirm tool check').click();
+    await expect(page.getByText('Retry tool check')).toBeVisible();
+    await page.reload();
+    await tab.click();
+    await expect(page.getByRole('region', { name: 'Saved tool check result' })).toContainText('Check saved.');
+    expect(confirmations).toBe(1);
+  });
+}

@@ -125,12 +125,7 @@ func (l *EquipmentListing) readRow(details any) error {
 				Name string `json:"name"`
 			} `json:"measures"`
 		} `json:"gear"`
-		Tool *struct {
-			Weight struct {
-				Listed bool  `json:"listed"`
-				Pounds int64 `json:"pounds"`
-			} `json:"weight"`
-		} `json:"tool"`
+		Tool *ItemTool `json:"tool"`
 	}
 	if err := json.Unmarshal(data, &row); err != nil {
 		return err
@@ -153,7 +148,8 @@ func (l *EquipmentListing) readRow(details any) error {
 			l.weight.bundle = l.weight.bundle || m.Name == "bundle-amount"
 		}
 	case row.Tool != nil:
-		l.weight = tableWeight{listed: row.Tool.Weight.Listed && row.Tool.Weight.Pounds > 0, pounds: WholePounds(row.Tool.Weight.Pounds)}
+		l.tool = row.Tool
+		l.weight = tableWeight{listed: row.Tool.Weight.Listed && row.Tool.Weight.Pounds > 0, pounds: WholePounds(int64(row.Tool.Weight.Pounds))}
 	default:
 		return errors.New("the row has no weighed payload")
 	}
