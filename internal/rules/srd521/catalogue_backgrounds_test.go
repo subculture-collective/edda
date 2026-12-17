@@ -121,6 +121,41 @@ func TestBackgroundsExactSourceChoices(t *testing.T) {
 			if eq.Select != 1 || eq.ParentID != root.ID || !reflect.DeepEqual(eq.OptionKeys, eqKeys) || !reflect.DeepEqual(eq.Options, []CharacterChoiceOption{{Key: eqKeys[0], Quantities: quantities}, {Key: eqKeys[1], Quantities: map[string]int{backgroundKey + "equipment/currency/gp": 50}}}) {
 				t.Fatal("exact equipment alternatives")
 			}
+			// Check the server-derived output against both source alternatives.
+			set, tool := "", tc.tool
+			if tc.slug == "soldier" {
+				set, tool = "dragonchess", "gaming-set/variant/dragonchess"
+			}
+			for i, option := range []string{"a", "b"} {
+				got, ok := ResolveBackgroundPackage(tc.slug, option, set)
+				if !ok || got.Background != tc.slug || got.Feat != tc.feat || got.Equipment.ID != option || !reflect.DeepEqual(got.Proficiencies, []CreationGrant{
+					{"skill", tc.skills[0], SkillFromBackground, root.ID},
+					{"skill", tc.skills[1], SkillFromBackground, root.ID},
+					{"tool", tool, SkillFromBackground, root.ID},
+				}) {
+					t.Fatalf("fixed grants: %+v", got)
+				}
+				amounts := map[string]int{backgroundKey + "equipment/currency/gp": got.Equipment.Gold}
+				for _, item := range got.Equipment.Items {
+					key := item.ID
+					switch key {
+					case "book":
+						key = "book/" + strings.TrimSuffix(strings.TrimPrefix(item.Name, "Book ("), ")")
+					case "parchment":
+						key = "parchment/sheets"
+					case "clothes-travelers":
+						key = "travelers-clothes"
+					case "ammunition/variant/arrows":
+						key = "arrow"
+					case "gaming-set/variant/dragonchess":
+						key = "gaming-set/selected"
+					}
+					amounts[backgroundKey+"equipment/"+key] += item.Quantity
+				}
+				if !reflect.DeepEqual(amounts, eq.Options[i].Quantities) {
+					t.Fatalf("package %s: %v", option, amounts)
+				}
+			}
 			expectedChoices := []string{ability.ID, eq.ID}
 			if tc.slug == "soldier" {
 				gaming := get("choice", "/gaming-set")
@@ -275,5 +310,20 @@ func TestBackgroundsLeaveFixedRuntimeUnchanged(t *testing.T) {
 	}
 	if coverageBefore.Coverage() != coverageAfter.Coverage() || coverageAfter.FullSupportEligible(repo) {
 		t.Fatal("coverage promoted")
+	}
+}
+
+func TestBackgroundPackageDecisions(t *testing.T) {
+	for _, set := range []string{"dice", "dragonchess", "playing-cards", "three-dragon-ante"} {
+		a, ok := ResolveBackgroundPackage("soldier", "a", set)
+		b, bok := ResolveBackgroundPackage("soldier", "b", set)
+		if !ok || !bok || a.Proficiencies[2].ID != "gaming-set/variant/"+set || a.Equipment.Items[3].ID != a.Proficiencies[2].ID || !reflect.DeepEqual(a.Proficiencies, b.Proficiencies) || len(b.Equipment.Items) != 0 || b.Equipment.Gold != 50 {
+			t.Fatal(set, a, b)
+		}
+	}
+	for _, args := range [][3]string{{"soldier", "b", ""}, {"soldier", "a", "chess"}, {"sage", "a", "dice"}, {"criminal", "a+b", ""}, {"acolyte", "c", ""}, {"unknown", "b", ""}, {"soldier", "a", "dragonchess/dice"}} {
+		if _, ok := ResolveBackgroundPackage(args[0], args[1], args[2]); ok {
+			t.Fatal(args)
+		}
 	}
 }
