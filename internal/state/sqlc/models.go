@@ -376,6 +376,12 @@ type SkillDefinition struct {
 	CreatedAt   pgtype.Timestamptz
 }
 
+type Srd521AlignmentApproval struct {
+	CampaignID pgtype.UUID
+	ActorID    pgtype.UUID
+	Alignment  string
+}
+
 type Srd521CoinReceipt struct {
 	ActionID    pgtype.UUID
 	CampaignID  pgtype.UUID
