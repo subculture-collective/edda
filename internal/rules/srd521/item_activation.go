@@ -83,7 +83,17 @@ func DecodeItemRecord(instance string, properties []byte, owned, equipped bool) 
 	if json.Unmarshal(properties, &p) != nil {
 		return ItemRecord{}, false
 	}
-	r := ItemRecord{ItemFacts: ItemFacts{Instance: instance, ID: p.ID, Owned: owned, Held: equipped, Worn: equipped, Attuned: p.Attuned, Charges: p.Charges, Recharged: p.Recharged}, Cursed: p.Cursed, Scroll: p.Scroll}
+	r := ItemRecord{ItemFacts: ItemFacts{Instance: instance, ID: p.ID, Owned: owned, Attuned: p.Attuned, Charges: p.Charges, Recharged: p.Recharged}, Cursed: p.Cursed, Scroll: p.Scroll}
+	// Equipped alone cannot tell whether an object is held or worn. Only
+	// assign the position required by an existing item activation or benefit.
+	if equipped && owned {
+		switch p.ID {
+		case MissileWandID, WandOfMagicDetectionID:
+			r.Held = true
+		case CloakOfProtectionID, GauntletsOfOgrePowerID, RingOfJumpingID, RingOfProtectionID:
+			r.Worn = true
+		}
+	}
 	if p.ID == MissileWandID && r.Charges == nil {
 		var fields map[string]json.RawMessage
 		if json.Unmarshal(properties, &fields) != nil || fields[ItemChargesKey] != nil {

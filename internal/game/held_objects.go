@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 	"github.com/google/uuid"
 )
@@ -19,10 +20,9 @@ type HeldItem struct {
 
 // HeldObjects is what becoming Unconscious does to a character's equipped
 // items (SRD 5.2.1 p. 191: an Unconscious creature drops whatever it is
-// holding). Drop holds weapons and Shields. Unclassified holds equipped items
-// that are neither weapons nor armor, such as a torch or an amulet: they may be
-// held or worn, so they stay equipped for the GM to decide. Worn armor is in
-// neither. BuildShield is the build's Shield, from which the sheet's AC comes.
+// holding). Drop lists equipped weapons and Shields, plus known held magic
+// items for Unconscious. Unclassified items stay equipped for adjudication.
+// Worn items appear in neither list. BuildShield is the build's Shield, from which the sheet's AC comes.
 type HeldObjects struct {
 	Drop, Unclassified []HeldItem
 	BuildShield        bool
@@ -32,12 +32,22 @@ type HeldObjects struct {
 // classifies them. An armor record without srd521_id is a Shield when its
 // name says so; other armor counts as worn.
 func ReadHeldObjects(ctx context.Context, database statedb.DBTX, campaignID, actorID uuid.UUID, lock bool) (HeldObjects, error) {
+	return readHeldObjects(ctx, database, campaignID, actorID, lock, false)
+}
+
+// ReadUnconsciousObjects includes the equipment positions established by
+// magic item rules. Attack and grapple admission keep their separate scope.
+func ReadUnconsciousObjects(ctx context.Context, database statedb.DBTX, campaignID, actorID uuid.UUID, lock bool) (HeldObjects, error) {
+	return readHeldObjects(ctx, database, campaignID, actorID, lock, true)
+}
+
+func readHeldObjects(ctx context.Context, database statedb.DBTX, campaignID, actorID uuid.UUID, lock, unconscious bool) (HeldObjects, error) {
 	var h HeldObjects
 	locking := ""
 	if lock {
 		locking = " FOR UPDATE"
 	}
-	rows, err := database.Query(ctx, `SELECT id,name,item_type,COALESCE(properties->>'srd521_id','') FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND equipped AND COALESCE((properties->>'srd521_thrown')::int,0)<GREATEST(quantity,1) ORDER BY name,id`+locking, dbutil.ToPgtype(campaignID), dbutil.ToPgtype(actorID))
+	rows, err := database.Query(ctx, `SELECT id,name,item_type,COALESCE(properties->>'srd521_id',''),quantity,properties FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND equipped AND COALESCE((properties->>'srd521_thrown')::int,0)<GREATEST(quantity,1) ORDER BY name,id`+locking, dbutil.ToPgtype(campaignID), dbutil.ToPgtype(actorID))
 	if err != nil {
 		return h, err
 	}
@@ -45,7 +55,9 @@ func ReadHeldObjects(ctx context.Context, database statedb.DBTX, campaignID, act
 	for rows.Next() {
 		var item HeldItem
 		var kind, key string
-		if err := rows.Scan(&item.ID, &item.Name, &kind, &key); err != nil {
+		var quantity int
+		var properties []byte
+		if err := rows.Scan(&item.ID, &item.Name, &kind, &key, &quantity, &properties); err != nil {
 			return h, err
 		}
 		item.Shield = kind == "armor" && (key == "shield" || key == "" && strings.Contains(strings.ToLower(item.Name), "shield"))
@@ -53,6 +65,18 @@ func ReadHeldObjects(ctx context.Context, database statedb.DBTX, campaignID, act
 		case kind == "weapon", item.Shield:
 			h.Drop = append(h.Drop, item)
 		case kind != "armor":
+			// Never infer a position from a label, arbitrary flags or a stack.
+			if unconscious && kind == "misc" && quantity == 1 {
+				if record, ok := srd521.DecodeItemRecord(item.ID.String(), properties, true, true); ok && record.ID == key {
+					if record.Held {
+						h.Drop = append(h.Drop, item)
+						continue
+					}
+					if record.Worn {
+						continue
+					}
+				}
+			}
 			h.Unclassified = append(h.Unclassified, item)
 		}
 	}

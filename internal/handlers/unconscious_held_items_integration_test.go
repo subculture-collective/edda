@@ -4,6 +4,8 @@ package handlers_test
 
 import (
 	"context"
+	"errors"
+	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"slices"
 	"strings"
 	"testing"
@@ -85,7 +87,7 @@ func TestIntegrationUnconsciousDropsUnkeyedShield(t *testing.T) {
 			want := []string{f.weapon.String(), shield.String()}
 			slices.Sort(want)
 			zero := becomeUnconscious(t, f, repair, func(options string) {
-				if !strings.Contains(options, "drop Longsword and Wooden Shield,") {
+				if !strings.Contains(options, "drop Longsword and Wooden Shield.") {
 					t.Fatalf("repair preview: %s", options)
 				}
 			})
@@ -107,9 +109,9 @@ func TestIntegrationRepairPreviewNamesHeldItems(t *testing.T) {
 		build        bool
 		want         string
 	}{
-		{"no Shield", "", false, "drop Longsword,"},
-		{"build-only Shield", "", true, "drop Longsword and a Shield,"},
-		{"Shield item", "Shield", true, "drop Longsword and Shield,"},
+		{"no Shield", "", false, "drop Longsword."},
+		{"build-only Shield", "", true, "drop Longsword and a Shield."},
+		{"Shield item", "Shield", true, "drop Longsword and Shield."},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newZeroFixture(t)
@@ -128,9 +130,99 @@ func TestIntegrationRepairPreviewNamesHeldItems(t *testing.T) {
 			f.must(err)
 			_, err = testPool.Exec(context.Background(), `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,shield}','false') WHERE id=$1`, f.actor)
 			f.must(err)
-			if p := f.preview(srd521.DeathSave, "", ""); !strings.Contains(p.Options[0], "you fall Prone and Concentration ends") {
+			if p := f.preview(srd521.DeathSave, "", ""); !strings.Contains(p.Options[0], "you fall Prone.") || strings.Contains(p.Options[0], "Concentration ends") {
 				t.Fatalf("nothing held: %+v", p)
 			}
 		})
+	}
+}
+
+func TestIntegrationUnconsciousKnownPositions(t *testing.T) {
+	for _, repair := range []bool{true, false} {
+		f := newZeroFixture(t)
+		wand := equipItem(t, f.campaign, f.actor, "Oak", "misc", `{"srd521_id":"wand-of-magic-missiles","srd521_charges":2,"custom":"keep"}`)
+		ring := equipItem(t, f.campaign, f.actor, "Silver", "misc", `{"srd521_id":"ring-of-jumping"}`)
+		unknown := equipItem(t, f.campaign, f.actor, "Wand", "misc", `{"held":true}`)
+		foreign := newZeroFixture(t)
+		other := equipItem(t, foreign.campaign, foreign.actor, "Elsewhere", "misc", `{"srd521_id":"wand-of-magic-detection"}`)
+		r := becomeUnconscious(t, f, repair, func(options string) {
+			if !strings.Contains(options, "drop Longsword, Oak and a Shield.") || strings.Contains(options, "Silver") || strings.Contains(options, "Elsewhere") || strings.Contains(options, "Concentration ends") || !itemEquipped(t, wand) {
+				t.Fatal(options)
+			}
+		})
+		if !slices.Equal(r.Condition.Dropped, []string{f.weapon.String(), wand.String()}) || !slices.Equal(r.Condition.Unclassified, []string{unknown.String()}) || itemEquipped(t, wand) || !itemEquipped(t, ring) || !itemEquipped(t, unknown) || !itemEquipped(t, other) {
+			t.Fatal(r.Condition)
+		}
+		var kept bool
+		f.must(testPool.QueryRow(context.Background(), `SELECT properties->>'custom'='keep' AND properties->>'srd521_charges'='2' AND player_character_id=$2 FROM items WHERE id=$1`, wand, f.actor).Scan(&kept))
+		if !kept {
+			t.Fatal("drop changed ownership or properties")
+		}
+	}
+}
+
+func TestIntegrationRepairIdentity(t *testing.T) {
+	ctx := context.Background()
+	f := newZeroFixture(t)
+	f.setHP(0)
+	first := equipItem(t, f.campaign, f.actor, "Oak", "misc", `{"srd521_id":"wand-of-magic-detection"}`)
+	p := f.preview(srd521.DeathSave, "", "")
+	_, err := testPool.Exec(ctx, `UPDATE items SET equipped=false WHERE id=$1`, first)
+	f.must(err)
+	second := equipItem(t, f.campaign, f.actor, "Oak", "misc", `{"srd521_id":"wand-of-magic-detection"}`)
+	if _, _, err = f.confirmWith(p); !errors.Is(err, engine.ErrActionRefresh) || !itemEquipped(t, second) || !itemEquipped(t, f.weapon) || f.zero().conditions.Unconscious {
+		t.Fatalf("stale repair: %v", err)
+	}
+	request, result, err := f.confirmWith(f.preview(srd521.DeathSave, "", ""))
+	f.must(err)
+	_, err = testPool.Exec(ctx, `UPDATE items SET equipped=true WHERE id=$1`, second)
+	f.must(err)
+	replay, err := f.replayEngine().ConfirmAction(ctx, f.campaign, request)
+	f.must(err)
+	if !itemEquipped(t, second) || replay.Narrative != result.Narrative || f.faces.calls != 0 {
+		t.Fatal("replay applied a second drop")
+	}
+}
+
+func TestIntegrationRepairLiveConcentration(t *testing.T) {
+	c := newConcentrationFixture(t)
+	f := &fallFixture{spatialFixture: &spatialFixture{t: t, campaign: c.campaign, actor: c.caster}, faces: &fallFaces{}}
+	f.setHP(0)
+	p := f.preview(srd521.DeathSave, "", "")
+	if !p.Available || !strings.Contains(p.Options[0], "Concentration ends.") {
+		t.Fatal(p)
+	}
+	if _, cast, links, _, _ := c.state(); cast == "" || links != 1 {
+		t.Fatal("preview ended cast")
+	}
+	_, result, err := f.confirmWith(p)
+	f.must(err)
+	r := deathSaveReceipt(t, result)
+	if _, cast, links, other, _ := c.state(); cast != "" || links != 0 || other != 1 || len(r.Condition.Concentration) != 1 || f.faces.calls != 0 {
+		t.Fatal(r)
+	}
+}
+
+func TestIntegrationRepairExpiredConcentration(t *testing.T) {
+	c := newConcentrationFixture(t)
+	f := &fallFixture{spatialFixture: &spatialFixture{t: t, campaign: c.campaign, actor: c.caster}, faces: &fallFaces{}}
+	f.setHP(0)
+	_, err := testPool.Exec(context.Background(), `INSERT INTO campaign_time(campaign_id,day,hour,minute,second) VALUES($1,1,8,10,0) ON CONFLICT(campaign_id) DO UPDATE SET day=1,hour=8,minute=10,second=0`, c.campaign)
+	f.must(err)
+	p := f.preview(srd521.DeathSave, "", "")
+	if !p.Available || strings.Contains(p.Options[0], "Concentration ends") {
+		t.Fatal(p)
+	}
+}
+
+func TestIntegrationUnconsciousAmbiguousWands(t *testing.T) {
+	f := newZeroFixture(t)
+	stack := equipItem(t, f.campaign, f.actor, "Stack", "misc", `{"srd521_id":"wand-of-magic-detection"}`)
+	_, err := testPool.Exec(context.Background(), `UPDATE items SET quantity=2 WHERE id=$1`, stack)
+	f.must(err)
+	bad := equipItem(t, f.campaign, f.actor, "Broken", "misc", `{"srd521_id":"wand-of-magic-missiles","srd521_charges":"unknown"}`)
+	r := becomeUnconscious(t, f, false, nil)
+	if !slices.Equal(r.Condition.Unclassified, []string{bad.String(), stack.String()}) || !itemEquipped(t, bad) || !itemEquipped(t, stack) {
+		t.Fatal(r.Condition)
 	}
 }

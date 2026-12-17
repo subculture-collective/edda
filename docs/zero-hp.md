@@ -13,7 +13,7 @@ damage source through one engine function in the confirmation transaction:
 - Damage that drops the character from above 0 HP to 0 HP kills it when the
   remaining damage is at least its HP maximum. Otherwise the character gains
   the Unconscious condition through `ApplyConditionChange`, which also makes it
-  Prone, drops held weapons and a Shield, and ends Concentration. The sheet
+  Prone, drops known held items, and ends Concentration. The sheet
   derives the Shield's AC from the build, so the build's Shield goes even when
   no item record holds it. The receipt's `dropped` lists item records only.
   See [Held items](#held-items).
@@ -32,6 +32,12 @@ objects on the ground.
 - Equipped weapons and Shields drop. An armor record without `srd521_id`
   (older or hand-made rows) is a Shield when its name contains "shield";
   other armor counts as worn and stays equipped.
+- For a single equipped misc item, the server derives held or worn from
+  the saved SRD identity and existing item rules. Wands of Magic Detection
+  and Magic Missiles drop. A Cloak of Protection, Gauntlets of Ogre Power,
+  Ring of Jumping or Ring of Protection stays worn. Attunement and charges
+  are unchanged. Item names and free-form held or worn flags cannot supply
+  this classification.
 - Any other equipped item (misc, consumable or quest, such as a torch or an
   amulet) may be held or worn, and Edda cannot tell which. It stays equipped,
   and the condition receipt lists it in `unclassified` with a `note` that the
@@ -41,7 +47,9 @@ objects on the ground.
   does on any object. The emitter needs the object in the caster's inventory,
   not equipped, so a dropped lit weapon still lights the character's space.
 - The repair preview names what drops and what stays unclassified. It
-  mentions a Shield only when the character has one.
+  mentions a Shield only when the character has one. It announces the end
+  of Concentration only for the actor’s own active cast at campaign time.
+  Replacing a held item invalidates the preview even if its name is unchanged.
 
 ## Attacks against an Unconscious player
 
@@ -100,7 +108,7 @@ choice is `death-save`. Inside an active encounter `death-save` is refused;
 the character can end its turn, or decline a pending opportunity attack (an
 older build could offer one, and the turn cannot end while it waits).
 Confirming `death-save` once applies Unconscious through
-`ApplyConditionChange`, which makes it Prone, drops held weapons and a Shield
+`ApplyConditionChange`, which makes it Prone, drops known held items
 (see [Held items](#held-items)), and ends Concentration. It rolls nothing and takes no time; its `srd_death_save` receipt has the event
 `unconscious-repair`. The next `death-save` rolls the first save. A repair on
 load would write state from a read, and a data migration could not end

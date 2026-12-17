@@ -107,3 +107,16 @@ func TestNormalCastMax(t *testing.T) {
 		t.Fatal("a non-caster casts")
 	}
 }
+
+func TestDecodedEquipmentPosition(t *testing.T) {
+	for id, want := range map[string]string{MissileWandID: "held", WandOfMagicDetectionID: "held", RingOfProtectionID: "worn", RingOfJumpingID: "worn", CloakOfProtectionID: "worn", GauntletsOfOgrePowerID: "worn", "torch": "", "": ""} {
+		for _, owned := range []bool{true, false} {
+			for _, equipped := range []bool{true, false} {
+				r, ok := DecodeItemRecord("instance", []byte(`{"srd521_id":"`+id+`","held":true,"worn":true}`), owned, equipped)
+				if !ok || r.Held != (owned && equipped && want == "held") || r.Worn != (owned && equipped && want == "worn") {
+					t.Fatalf("%s owned %t equipped %t: %+v", id, owned, equipped, r)
+				}
+			}
+		}
+	}
+}
