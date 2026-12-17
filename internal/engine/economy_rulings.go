@@ -84,6 +84,26 @@ func rulingCharacter(ctx context.Context, tx pgx.Tx, campaignID, ownerID, actorI
 // OpenCharge records one exact price the character is asked to pay.
 func (e *Engine) OpenCharge(ctx context.Context, campaignID, ownerID, actorID uuid.UUID, facts game.ChargeFacts) (*game.EconomyRecord, error) {
 	return e.openEconomyRecord(ctx, campaignID, ownerID, game.RecordCharge, func(tx pgx.Tx) (*uuid.UUID, string, any, error) {
+		if facts.Service != nil {
+			if facts.PriceCP != 0 || facts.Label != "" || facts.Service.LocationID == uuid.Nil {
+				return nil, "", nil, RulingRefusal{Reason: "supply only service terms"}
+			}
+			if err := rulingCharacter(ctx, tx, campaignID, ownerID, actorID); err != nil {
+				return nil, "", nil, err
+			}
+			var here bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM player_characters p JOIN locations l ON l.id=p.current_location_id AND l.campaign_id=p.campaign_id WHERE p.id=$1 AND p.campaign_id=$2 AND l.id=$3)`, actorID, campaignID, facts.Service.LocationID).Scan(&here); err != nil {
+				return nil, "", nil, err
+			}
+			if !here {
+				return nil, "", nil, ErrRulingNotFound
+			}
+			quote, err := game.QuoteService(ctx, tx, campaignID, *facts.Service)
+			if err != nil {
+				return nil, "", nil, RulingRefusal{Reason: "invalid or unavailable service offer"}
+			}
+			return &actorID, "", quote, nil
+		}
 		if err := facts.Validate(); err != nil {
 			return nil, "", nil, RulingRefusal{Reason: err.Error()}
 		}
@@ -306,4 +326,24 @@ func (e *Engine) CoinState(ctx context.Context, campaignID uuid.UUID) (*srd521.S
 		return nil, err
 	}
 	return game.ReadSheetEconomy(ctx, e.baseDB, campaignID, pc)
+}
+
+// SetSettlement records the current settlement class for one campaign scene.
+func (e *Engine) SetSettlement(ctx context.Context, campaign, owner uuid.UUID, s game.Settlement) error {
+	if s.LocationID == uuid.Nil || (s.Class != "village" && s.Class != "town" && s.Class != "city") {
+		return RulingRefusal{Reason: "invalid settlement"}
+	}
+	tx, done, err := e.beginRuling(ctx, campaign, owner)
+	if err != nil {
+		return err
+	}
+	defer done()
+	var ok bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM locations WHERE campaign_id=$1 AND id=$2)`, campaign, s.LocationID).Scan(&ok); err != nil {
+		return err
+	}
+	if !ok {
+		return ErrRulingNotFound
+	}
+	return recordRuling(ctx, tx, campaign, game.SettlementTool, s, "The GM recorded a settlement.")
 }
