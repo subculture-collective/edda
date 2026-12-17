@@ -61,7 +61,14 @@ func (a *App) updateCreationChoice(msg tea.Msg) (tea.Cmd, bool) {
 			for _, choice := range msg.choices {
 				lines = append(lines, fmt.Sprintf("/choose %s: %s", choice.EntryID, choice.Label))
 			}
-			a.systemSay(strings.Join(lines, "\n") + "\nEach choice is taken once.")
+			footer := "Each choice is taken once."
+			for _, choice := range msg.choices {
+				if choice.Kind == srd521.LongRest {
+					footer = "Origin choices are made once. Preview a Long Rest to check its availability."
+					break
+				}
+			}
+			a.systemSay(strings.Join(lines, "\n") + "\n" + footer)
 		}
 		return nil, true
 	case creationChoicePreparedMsg:

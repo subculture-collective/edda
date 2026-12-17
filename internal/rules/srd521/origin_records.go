@@ -309,11 +309,22 @@ func PrivateOriginResults(stats []byte) []string {
 	if json.Unmarshal(stats, &envelope) != nil {
 		return nil
 	}
-	if f := envelope.Build.FeatSelection; f != nil && f.Profile == FeatSelectionFixtureProfile && f.Entitled && f.BackgroundChoice != nil && f.backgroundValid(1) {
-		if pack, ok := backgroundEntry(f.BackgroundChoice.Entry); ok {
-			return []string{pack.summary()}
+	if f := envelope.Build.FeatSelection; f != nil && f.Profile == FeatSelectionFixtureProfile && f.Entitled {
+		var records []string
+		if f.BackgroundChoice != nil && f.backgroundValid(1) {
+			if pack, ok := backgroundEntry(f.BackgroundChoice.Entry); ok {
+				records = append(records, pack.summary())
+			} else {
+				return []string{"Choose one background and its starting equipment."}
+			}
 		}
-		return []string{"Choose one background and its starting equipment."}
+		if h := f.HumanChoice; h != nil && f.humanValid(1, CharacterSize(stats)) {
+			if h.Skill == nil {
+				return append(records, "Choose a Human size and one Skillful proficiency.")
+			}
+			records = append(records, humanSummary(CharacterSize(stats), h.Skill.ID))
+		}
+		return records
 	}
 	if len(envelope.Creation) > 0 {
 		var c struct {

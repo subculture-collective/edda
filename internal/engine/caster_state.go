@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"git.subcult.tv/subculture-collective/edda/internal/db"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -114,3 +115,32 @@ func saveSpellClock(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, now int)
 
 // Old self-only saves accepted opaque effect IDs before normalized persistence.
 func validCastID(id string) bool { _, err := uuid.Parse(id); return err == nil }
+
+// applyResourceful runs only after the rest owner emitted LongRestCompleted.
+// Preparation locked both characters and verified the recipient lacks the flag.
+func applyResourceful(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, actor domain.PlayerCharacter, recipient uuid.UUID) error {
+	held, err := srd521.DecodeHeroicInspiration(actor.Stats)
+	if err != nil {
+		return ErrActionRefresh
+	}
+	var other *bool
+	if recipient != uuid.Nil {
+		other = new(bool)
+	}
+	gain := srd521.GainHeroicInspiration(held, other)
+	if gain.Lost {
+		return nil
+	}
+	id := actor.ID
+	if gain.Transferred {
+		id = recipient
+	}
+	tag, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats||'{"srd521_heroic_inspiration":true}'::jsonb,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND user_id=$3 AND status='active' AND COALESCE(stats->>'srd521_heroic_inspiration','false')='false'`, id, campaign, actor.UserID)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return ErrActionRefresh
+	}
+	return nil
+}

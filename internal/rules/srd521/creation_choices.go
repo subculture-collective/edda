@@ -351,7 +351,7 @@ func ResolveCreationChoice(sheet *CharacterSheet, class string, level int, kind,
 		receipt.Name = "Origin choice"
 		receipt.Reason = sheet.CreationChoices[i].Label
 		receipt.SourceIDs = []string{languageTableSource}
-		if strings.HasPrefix(entry, "background/") {
+		if strings.HasPrefix(entry, "background/") || strings.HasPrefix(entry, "human/") {
 			if !IsFeatSelectionFixture(sheet) {
 				return nil, fmt.Errorf("unavailable background")
 			}

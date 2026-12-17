@@ -277,3 +277,35 @@ func TestTUIStartingScores(t *testing.T) {
 		t.Fatal("confirmation still pending")
 	}
 }
+
+func TestTUIHumanRestChoice(t *testing.T) {
+	m := &creationChoiceMock{choices: []srd521.CreationChoice{{Kind: srd521.LongRest, EntryID: srd521.ResourcefulShare, Label: "Give the extra Heroic Inspiration"}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 180, Height: 60})
+	a = model.(App)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/choices")
+	if !strings.Contains(a.narrativeView().View(), "/choose resourceful-share") {
+		t.Fatal("missing share")
+	}
+	send("/choose resourceful-share")
+	if a.creationChoiceRequest == nil || a.creationChoiceRequest.Intent.Kind != srd521.LongRest {
+		t.Fatal("not a rest")
+	}
+	send("/cancel-choice")
+	if a.creationChoiceRequest != nil {
+		t.Fatal("cancel")
+	}
+	send("/choose resourceful-share")
+	send("/confirm-choice")
+	if a.creationChoiceRequest != nil {
+		t.Fatal("unconfirmed")
+	}
+}
