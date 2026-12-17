@@ -50,6 +50,7 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	if fixture == nil {
 		return nil, ErrActionRefresh
 	}
+	assigning := fixture.Origin != nil && len(fixture.Origin.Adjustment) == 0
 	if receipt.Kind == srd521.ChooseOrigin {
 		if fixture.Origin == nil || fixture.Origin.Confirm(receipt.Choice, dice) != nil {
 			return nil, ErrActionRefresh
@@ -62,6 +63,21 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	saved, err := json.Marshal(fixture)
 	if err != nil {
 		return nil, err
+	}
+	if assigning && len(fixture.Origin.Adjustment) > 0 {
+		scores, err := fixture.Origin.FinalScores()
+		if err != nil || pc.HP != pc.MaxHP {
+			return nil, ErrActionRefresh
+		}
+		abilities, err := json.Marshal(scores)
+		if err != nil {
+			return nil, err
+		}
+		// The isolated level-one Barbarian starts at full HP. Apply the
+		// Constitution delta once, in the same write as the source record.
+		maximum := pc.MaxHP + scores["constitution"]/2 - envelope.Build.Abilities["constitution"]/2
+		_, err = tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(jsonb_set(stats,'{srd521,creation_choices}',$1::jsonb),'{srd521,abilities}',$2::jsonb),hp=$3,max_hp=$3,updated_at=clock_timestamp() WHERE id=$4 AND campaign_id=$5`, saved, abilities, maximum, pc.ID, campaignID)
+		return receipt, err
 	}
 	// Only the choice entry changes, so unknown build metadata is preserved.
 	if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,creation_choices}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, saved, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID)); err != nil {

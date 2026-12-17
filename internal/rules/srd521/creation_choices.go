@@ -2,6 +2,7 @@ package srd521
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 )
@@ -261,6 +262,12 @@ func projectCreationChoiceFixture(sheet *CharacterSheet, b *Build, level, hp, ma
 		if level != 1 || b.Class != "barbarian" || f.EquipmentPackage != "" || len(f.PendingGrants) != 0 || len(f.Grants) != 0 {
 			return nil, unsupported
 		}
+		if len(f.Origin.Adjustment) > 0 {
+			scores, err := f.Origin.FinalScores()
+			if err != nil || !maps.Equal(scores, b.Abilities) {
+				return nil, unsupported
+			}
+		}
 		options, err := f.Origin.options()
 		if err != nil {
 			return nil, unsupported
@@ -344,7 +351,7 @@ func ResolveCreationChoice(sheet *CharacterSheet, class string, level int, kind,
 		receipt.Name = "Origin choice"
 		receipt.Reason = sheet.CreationChoices[i].Label
 		receipt.SourceIDs = []string{languageTableSource}
-		if entry == "roll-abilities" {
+		if entry != "roll-language" && !strings.HasPrefix(entry, "language-") {
 			receipt.SourceIDs = []string{prefix + "character/ability-modifiers"}
 		}
 		return receipt, nil

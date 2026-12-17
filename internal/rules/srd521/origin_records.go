@@ -2,6 +2,8 @@ package srd521
 
 import (
 	"errors"
+	"fmt"
+	"maps"
 	"slices"
 	"strings"
 )
@@ -65,7 +67,7 @@ func (a AbilityRecord) Scores() (map[string]int, error) {
 	default:
 		return nil, invalid
 	}
-	costs := [...]int{0, 1, 2, 3, 4, 5, 7, 9}
+
 	spent, total := 0, 0
 	var assigned []int
 	out := map[string]int{}
@@ -78,7 +80,7 @@ func (a AbilityRecord) Scores() (map[string]int, error) {
 			if score < 8 || score > 15 {
 				return nil, invalid
 			}
-			spent += costs[score-8]
+			spent += pointCosts[score-8]
 		}
 		assigned = append(assigned, score)
 		out[name] = score
@@ -145,11 +147,17 @@ var languageRows = [...]int{1, 2, 3, 3, 4, 4, 5, 6, 7, 8, 8, 9}
 
 // OriginRecord is stored only on the explicitly entitled creation fixture.
 // The background is a preselected identity, never a request for equipment.
+var pointCosts = [...]int{0, 1, 2, 3, 4, 5, 7, 9}
+
 type OriginRecord struct {
-	Version    string         `json:"version"`
-	Background string         `json:"background"`
-	History    []LanguageStep `json:"history,omitempty"`
-	Rolls      []int          `json:"rolls,omitempty"`
+	Method     string               `json:"method,omitempty"`
+	Assigned   []int                `json:"assigned,omitempty"`
+	Adjustment map[string]int       `json:"adjustment,omitempty"`
+	Languages  []LanguageProvenance `json:"languages,omitempty"`
+	Version    string               `json:"version"`
+	Background string               `json:"background"`
+	History    []LanguageStep       `json:"history,omitempty"`
+	Rolls      []int                `json:"rolls,omitempty"`
 }
 
 func languageEntry(name string) string {
@@ -168,6 +176,9 @@ func (o OriginRecord) options() ([]CreationChoice, error) {
 	add := func(id, label string) {
 		choices = append(choices, CreationChoice{Kind: ChooseOrigin, EntryID: id, Label: label})
 	}
+	if len(o.History) > 0 && !slices.Equal(records, o.Languages) || len(o.History) == 0 && len(o.Languages) > 0 {
+		return nil, errors.New("invalid language provenance")
+	}
 	if !complete {
 		for _, name := range StandardLanguages[1:] {
 			if len(records) == 2 && name == records[1].Language {
@@ -177,10 +188,26 @@ func (o OriginRecord) options() ([]CreationChoice, error) {
 		}
 		add("roll-language", "Roll 1d12 for a standard language. A repeated roll leaves the choice open.")
 	}
-	if len(o.Rolls) == 0 {
-		add("roll-abilities", "Roll six sets of 4d6 once, keeping the highest three in each set.")
-	} else if _, err := RolledScores(o.Rolls); err != nil {
+	next, err := o.assignments()
+	if err != nil {
 		return nil, err
+	}
+	for _, id := range slices.Sorted(maps.Keys(next)) {
+		label := strings.ReplaceAll(id, "-", " ")
+		if strings.HasPrefix(id, "increase-") {
+			label = fmt.Sprintf("%s adjustment: %v", o.Background, next[id].Adjustment)
+		}
+		if id == "method-standard" {
+			label = "Use Standard Array"
+		}
+		if id == "method-point-cost" {
+			label = "Use Point Cost (27 points)"
+		}
+		add(id, label)
+	}
+	if o.Method == "" {
+		add("roll-abilities", "Roll six sets of 4d6 once, keeping the highest three in each set.")
+
 	}
 	return choices, nil
 }
@@ -193,6 +220,11 @@ func (o *OriginRecord) Confirm(entry string, dice Dice) error {
 	if err != nil || i < 0 {
 		return errors.New("unavailable origin choice")
 	}
+	next, _ := o.assignments()
+	if n, ok := next[entry]; ok {
+		*o = n
+		return nil
+	}
 	switch entry {
 	case "roll-abilities":
 		rolls := make([]int, 24)
@@ -202,7 +234,9 @@ func (o *OriginRecord) Confirm(entry string, dice Dice) error {
 		if _, err := RolledScores(rolls); err != nil {
 			return err
 		}
+		o.Method = "random"
 		o.Rolls = rolls
+		return nil
 	case "roll-language":
 		roll := dice.Intn(12) + 1
 		if roll < 1 || roll > 12 {
@@ -213,10 +247,12 @@ func (o *OriginRecord) Confirm(entry string, dice Dice) error {
 		for _, name := range StandardLanguages[1:] {
 			if languageEntry(name) == entry {
 				o.History = append(o.History, LanguageStep{Language: name})
-				return nil
+				o.Languages, _, err = CreationLanguages(o.History)
+				return err
 			}
 		}
 		return errors.New("unavailable language")
 	}
-	return nil
+	o.Languages, _, err = CreationLanguages(o.History)
+	return err
 }
