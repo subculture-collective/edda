@@ -206,3 +206,44 @@ func TestIntegrationPreparedActionConfirmation(t *testing.T) {
 		t.Fatalf("resource changed %+v %v", stored, err)
 	}
 }
+
+func TestIntegrationBackgroundHTTP(t *testing.T) {
+	c := backgroundTable(t)
+	cfg := config.Config{}
+	cfg.Server.JWTSecret = "background-test"
+	router := server.NewRouterWithProvider(log.New(io.Discard), c.engine(), c.queries, nil, testPool, testUserID, cfg, nil)
+	call := func(user uuid.UUID, method, path, body string, code int) string {
+		t.Helper()
+		token, err := auth.GenerateToken(user, cfg.Server.JWTSecret, time.Hour)
+		c.must(err)
+		req := httptest.NewRequest(method, "/api/v1/campaigns/"+c.campaign.String()+path, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+token)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != code {
+			t.Fatalf("%d %s", w.Code, w.Body.String())
+		}
+		return w.Body.String()
+	}
+	path := "/character/action-preview?kind=choose-origin&actor_id=" + c.actor.String() + "&entry_id=background%2Fsoldier%2Fa%2Fdragonchess"
+	if strings.Contains(call(uuid.New(), "GET", path, "", 404), "dragonchess") {
+		t.Fatal("private option")
+	}
+	var preview game.ActionPreview
+	c.must(json.Unmarshal([]byte(call(testUserID, "GET", path, "", 200)), &preview))
+	if !preview.Available || len(characterItems(t, c.campaign)) != 0 {
+		t.Fatal(preview.Reason)
+	}
+	raw, err := json.Marshal(engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: preview.ExpectedRevision, Intent: preview.Intent})
+	c.must(err)
+	call(testUserID, "POST", "/action/confirm", string(raw[:len(raw)-1])+`,"gold":500}`, 400)
+	call(uuid.New(), "POST", "/action/confirm", string(raw), 404)
+	for range 2 {
+		if strings.Contains(call(testUserID, "POST", "/action/confirm", string(raw), 200), "dragonchess") {
+			t.Fatal("receipt leaked")
+		}
+	}
+	if len(characterItems(t, c.campaign)) != 8 || !strings.Contains(call(testUserID, "GET", "/character", "", 200), "Gaming Set (Dragonchess)") {
+		t.Fatal("reload")
+	}
+}
