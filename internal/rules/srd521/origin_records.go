@@ -323,7 +323,11 @@ func PrivateOriginResults(stats []byte) []string {
 		var c struct {
 			Scores *startingScores `json:"ability_scores"`
 		}
-		if pending, _, err := scoreOptions(envelope.Creation, &envelope.Build); err == nil && pending != nil {
+		pending, _, err := scoreOptions(envelope.Creation, &envelope.Build)
+		if err != nil {
+			return nil
+		}
+		if pending != nil {
 			return privateScoreLines(pending.Record.Rolls)
 		}
 		if json.Unmarshal(envelope.Creation, &c) == nil && c.Scores != nil && c.Scores.Method == "random" && startingScoreSummary(envelope.Creation, envelope.Build.Class) != "" {
