@@ -65,6 +65,28 @@ still accepted; the preview lists it as unavailable.
 - Two connections to the same destination make it ambiguous and unavailable.
 - A bidirectional connection uses the same facts in both directions.
 
+## Forest checks (#2414 T07 and T08)
+
+The owner can add one public check to an existing forest route in GM
+rulings. The optional `forest_check` field takes one of these values.
+
+- `navigation` uses Wisdom (Survival) against the forest Navigation DC of 15.
+- `search-known-trail` uses Wisdom (Perception) against the forest Search DC of 15.
+- `track-known-trail` requires a separate owner ruling with an integer
+  `tracking_dc` from 1 to 30. It uses Wisdom (Survival). Search supplies no
+  default for tracking.
+
+The skill assignments and timing are explicit Edda fixture choices. The
+owner declares a public task on a known route. For example, use
+`/gm route 1 5280 forest no-road track-known-trail 13` and review it before
+`/confirm-gm`. Replacing a route without a check clears its declaration.
+
+The player selects a destination and pace. Confirmation rolls once at
+departure, using that pace and the actor's current check modifiers. Both
+outcomes complete the segment. The saved result is available for GM
+adjudication. It never reveals new destinations, redirects the party or
+creates a trail. The check and travel share one transaction and receipt.
+
 ## Rules
 
 - One hour covers 4 miles at Fast, 3 at Normal and 2 at Slow. A route longer
@@ -76,7 +98,7 @@ still accepted; the preview lists it as unavailable.
 - The pace effect is shown in the preview and receipt: Fast gives
   Disadvantage on Wisdom (Perception or Survival) and Dexterity (Stealth)
   checks, Normal on Dexterity (Stealth) checks, and Slow gives Advantage on
-  Wisdom (Perception or Survival) checks. No checks are made during a segment.
+  Wisdom (Perception or Survival) checks. Routes without a declared check roll nothing.
 - `stats.srd521_travel = {"day": N, "seconds": S}` counts travel on the
   current campaign day. A segment that would pass 8 hours is unavailable,
   because Extended Travel saving throws are not modelled. A malformed record
@@ -94,5 +116,5 @@ in the receipt, as a wait or rest does.
 ## Not supported
 
 Forced march and Extended Travel, mounts, vehicles, flying or special
-movement, slower travelers in a group, navigation, foraging, weather, food and
+movement, slower travelers in a group, getting lost, foraging, weather, food and
 water, and random encounters. The legacy `move_player` tool is unchanged.

@@ -85,7 +85,7 @@ for (const width of [1440, 390]) {
   test(`travels one segment at a chosen pace at ${width}px`, async ({ page, game }) => {
     await page.setViewportSize({ width, height: 844 });
     const targets = [
-      { id: 'wood', label: 'Wood: 1.00 miles (5280 feet), forest, no road; maximum pace normal; 20 min 00 s at a normal pace' },
+      { id: 'wood', label: 'Wood: 1.00 miles (5280 feet), forest, no road; maximum pace normal; 20 min 00 s at a normal pace. Navigation, Wisdom (survival) +2 against DC 15' },
       { id: 'peak', label: 'Peak: 2.00 miles (10560 feet), mountain, no road; maximum pace slow', unavailable_reason: 'mountain terrain allows at most a slow pace' },
     ];
     const { previews, requests } = await serve(page, {
@@ -94,7 +94,10 @@ for (const width of [1440, 390]) {
         ? { available: false, reason: 'No known route can be travelled within one hour at a fast pace.', targets: targets.map(target => ({ ...target, unavailable_reason: 'too fast' })) }
         : { targets, options: ['Travel one segment of at most one hour at a normal pace.'] },
       confirm: () => {
-        const receipt = { rules_version: 'srd-5.2.1', kind: 'travel-hour', reason: 'Travelled.', route_id: 'r1', from_id: 'gate', from: 'Gate', to_id: 'wood', to: 'Wood', plan: { pace: 'normal', maximum_pace: 'normal', distance_feet: 5280, terrain: 'forest', good_road: false, miles_per_hour: 3, seconds: 1200, effects: ['Disadvantage on Dexterity (Stealth) checks'] }, time_before: 3600, time_after: 4800, day_travel_before: 0, day_travel_after: 1200, expired: { id: 'c', spell: 'shield-of-faith', started_at: 3500, expires_at: 4100 }, source_ids: ['travel'] };
+        const receipt = { rules_version: 'srd-5.2.1', kind: 'travel-hour', reason: 'Travelled.', route_id: 'r1', from_id: 'gate', from: 'Gate', to_id: 'wood', to: 'Wood',
+          check: { rules_version: 'srd-5.2.1', kind: 'ability-check', ability: 'wisdom', skill: 'survival', mode: 'ordinary',
+            dice: [{ sides: 20, value: 13, kept: true }], modifier: { value: 2, derivation: [] }, total: 15, dc: 15, outcome: 'success', source_ids: ['travel'] },
+          plan: { check_label: 'Navigation', check_dc: 15, check_skill: 'survival', pace: 'normal', maximum_pace: 'normal', distance_feet: 5280, terrain: 'forest', good_road: false, miles_per_hour: 3, seconds: 1200, effects: ['Disadvantage on Dexterity (Stealth) checks'] }, time_before: 3600, time_after: 4800, day_travel_before: 0, day_travel_after: 1200, expired: { id: 'c', spell: 'shield-of-faith', started_at: 3500, expires_at: 4100 }, source_ids: ['travel'] };
         return { narrative: 'Travelled to Wood.', resolution_events: [{ type: 'srd_travel', label: 'Travel', outcome: 'arrived at Wood', details: { receipt } }], lost: true };
       },
     });
@@ -116,6 +119,7 @@ for (const width of [1440, 390]) {
     await expect(confirmButton(page)).toBeDisabled();
     const destination = page.getByRole('combobox', { name: /^Destination/ });
     await expect(destination.locator('option[value="peak"]')).toBeDisabled();
+    await expect(page.getByLabel('Travel destinations')).toContainText('Navigation, Wisdom (survival) +2 against DC 15');
     await destination.selectOption('wood');
     expect(requests).toEqual([]); expect(game.actions).toEqual([]);
     await confirmButton(page).click();
@@ -132,6 +136,11 @@ for (const width of [1440, 390]) {
     await expect(receipt).toContainText('Campaign time Day 1, 01:00:00 → Day 1, 01:20:00. Travel today 0 min 00 s → 20 min 00 s.');
     await expect(receipt).toContainText('Disadvantage on Dexterity (Stealth) checks.');
     await expect(receipt).toContainText('Shield of Faith expired on the way.');
+    await expect(receipt).toContainText('Navigation');
+    await expect(receipt).not.toContainText('No checks were made');
+    await receipt.getByText(/survival check: 15/).click();
+    await expect(receipt.getByText('d20: 13 (kept)')).toBeVisible();
+    await expect(receipt.getByText('DC: 15')).toBeVisible();
     expect(requests).toHaveLength(1);
     await fits(page);
     await feedShows(page, 'Saved travel receipt', 'Travelled from Gate to Wood');

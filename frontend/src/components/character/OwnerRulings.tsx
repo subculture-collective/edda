@@ -34,6 +34,8 @@ export function OwnerRulings({ campaign, actor }: { campaign: CampaignResponse; 
 function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
   const client = useQueryClient();
   const [kind, setKind] = useState('door');
+  const [forest, setForest] = useState(false);
+  const [tracking, setTracking] = useState(false);
   const [draft, setDraft] = useState<Draft>();
   const sending = useRef(false);
   const path = (...segments: string[]) => buildCampaignPath(campaign, ...segments);
@@ -47,6 +49,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
     retry: false,
     onSettled: () => {
       sending.current = false;
+      setForest(false); setTracking(false);
       setDraft(undefined);
       void client.invalidateQueries({ queryKey: ['campaign', campaign] });
     },
@@ -65,6 +68,11 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
     const to = exits.find(exit => exit.id === value('exit'));
     const terrain = value('terrain');
     const road = value('road') === 'yes';
+    const check = value('forest_check');
+    const dc = Number(value('tracking_dc'));
+    const checkSummary = check === 'track-known-trail' ? `Track a known trail at DC ${dc} (Survival).`
+      : check === 'navigation' ? 'Navigation at DC 15 (Survival).'
+      : check === 'search-known-trail' ? 'Search a known trail at DC 15 (Perception).' : 'No route check.';
     save.reset();
     if (kind === 'door' && location_id && door) {
       setDraft({ method: 'POST', path: path('rulings', 'doors'),
@@ -72,8 +80,9 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
         summary: `Declare ${door} for ${name}, ${state}, known and unlocked, ${feet} feet away.` });
     } else if (kind === 'route' && to && location_id) {
       setDraft({ method: 'PUT', path: path('locations', location_id, 'routes', to.id),
-        body: { profile: 'travel-route-v1', distance_feet: feet, terrain, good_road: road },
-        summary: `Set the route to ${to.name} to ${feet} feet of ${terrain}, ${road ? 'with' : 'without'} a good road.` });
+        body: { profile: 'travel-route-v1', distance_feet: feet, terrain, good_road: road,
+          ...(check && { forest_check: check }), ...(check === 'track-known-trail' && { tracking_dc: dc }) },
+        summary: `Set the route to ${to.name} to ${feet} feet of ${terrain}, ${road ? 'with' : 'without'} a good road. ${checkSummary}` });
     } else if (kind === 'fall') {
       setDraft({ method: 'POST', path: path('character', 'fall'),
         body: { actor_id: actor, height_feet: feet, landing, flying: false, onto_creature: false, fall_prevention: false },
@@ -89,10 +98,10 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
       <button type="button" disabled={save.isPending} className={button} onClick={() => {
         if (!sending.current) { sending.current = true; save.mutate(draft); }
       }}>Confirm ruling</button>
-      <button type="button" disabled={save.isPending} className={button} onClick={() => setDraft(undefined)}>Cancel ruling</button>
+      <button type="button" disabled={save.isPending} className={button} onClick={() => { setDraft(undefined); setForest(false); setTracking(false); }}>Cancel ruling</button>
     </> : <form onSubmit={review} className="space-y-2">
       <label className="block">Ruling for {name}
-        <select className={field} value={kind} onChange={e => { setKind(e.target.value); save.reset(); }}>
+        <select className={field} value={kind} onChange={e => { setKind(e.target.value); setForest(false); setTracking(false); save.reset(); }}>
           <option value="door">Ordinary door</option><option value="route">Travel route</option><option value="fall">Declared fall</option>
         </select>
       </label>
@@ -105,7 +114,16 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
           </>}
           {kind === 'route' && <>
             <label className="block">Destination<select className={field} required name="exit"><option value="">Choose destination</option>{exits.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
-            <label className="block">Terrain<select className={field} required name="terrain"><option value="">Choose terrain</option>{terrains.map(t => <option key={t}>{t}</option>)}</select></label>
+            <label className="block">Terrain<select className={field} required name="terrain" onChange={e => { setForest(e.target.value === 'forest'); setTracking(false); }}><option value="">Choose terrain</option>{terrains.map(t => <option key={t}>{t}</option>)}</select></label>
+            {forest && <label className="block">Public forest check
+              <select className={field} name="forest_check" onChange={e => setTracking(e.target.value === 'track-known-trail')}>
+                <option value="">None</option>
+                <option value="navigation">Navigation · Survival · DC 15</option>
+                <option value="search-known-trail">Search a known trail · Perception · DC 15</option>
+                <option value="track-known-trail">Track a known trail · Survival · GM sets DC</option>
+              </select>
+            </label>}
+            {forest && tracking && <label className="block">Public tracking DC (1–30)<input className={field} required type="number" min={1} max={30} step={1} name="tracking_dc" /></label>}
             <label className="block">Good road<select className={field} required name="road"><option value="">Choose road quality</option><option value="yes">Yes</option><option value="no">No</option></select></label>
           </>}
           {kind === 'fall' && <label className="block">Landing<select className={field} required name="landing"><option value="">Choose landing</option><option value="solid">Solid ground</option><option value="water">Water</option></select></label>}

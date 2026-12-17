@@ -55,6 +55,8 @@ const feetPerMile = 5280
 // TravelRoute is the declared fact set for one connection. Nothing is inferred
 // from the connection's travel_time prose.
 type TravelRoute struct {
+	ForestCheck  string `json:"forest_check,omitempty"`
+	TrackingDC   *int   `json:"tracking_dc,omitempty"`
 	Profile      string `json:"profile"`
 	DistanceFeet *int   `json:"distance_feet"`
 	Terrain      string `json:"terrain"`
@@ -63,6 +65,9 @@ type TravelRoute struct {
 
 // TravelPlan is the derived, inspectable result of one route at one pace.
 type TravelPlan struct {
+	CheckLabel   string   `json:"check_label,omitempty"`
+	CheckDC      int      `json:"check_dc,omitempty"`
+	CheckSkill   string   `json:"check_skill,omitempty"`
 	Pace         string   `json:"pace"`
 	MaximumPace  string   `json:"maximum_pace"`
 	DistanceFeet int      `json:"distance_feet"`
@@ -104,6 +109,27 @@ func PlanTravel(route TravelRoute, pace string) (*TravelPlan, error) {
 	}
 	maximum = TravelPaces[step]
 	plan := &TravelPlan{Pace: pace, MaximumPace: maximum, DistanceFeet: *route.DistanceFeet, Terrain: route.Terrain, GoodRoad: *route.GoodRoad, MilesPerHour: mph, Effects: TravelPaceEffects(pace)}
+	// The route owner declares a public check along an already known route.
+	// The Travel Terrain table gives Navigation and Search DCs, but no
+	// universal tracking DC. A separate ruling must name that check and DC.
+	if route.ForestCheck != "" || route.TrackingDC != nil {
+		if route.Terrain != "forest" || (route.TrackingDC != nil && route.ForestCheck != "track-known-trail") {
+			return nil, TravelUnresolved{"Unsupported forest check declaration."}
+		}
+		switch route.ForestCheck {
+		case "navigation":
+			plan.CheckLabel, plan.CheckSkill, plan.CheckDC = "Navigation", "survival", 15
+		case "search-known-trail":
+			plan.CheckLabel, plan.CheckSkill, plan.CheckDC = "Search known trail", "perception", 15
+		case "track-known-trail":
+			if route.TrackingDC == nil || *route.TrackingDC <= 0 || *route.TrackingDC > 30 {
+				return nil, TravelUnresolved{"Tracking requires an explicit public DC from 1 to 30."}
+			}
+			plan.CheckLabel, plan.CheckSkill, plan.CheckDC = "Track known trail (GM ruling)", "survival", *route.TrackingDC
+		default:
+			return nil, TravelUnresolved{"Unknown forest check."}
+		}
+	}
 	if slices.Index(TravelPaces, pace) > step {
 		return plan, fmt.Errorf("%s terrain allows at most a %s pace", route.Terrain, maximum)
 	}
@@ -135,6 +161,7 @@ func (d *TravelDay) TravelledOn(now int) int {
 
 // TravelReceipt is the public, saved account of one travel segment.
 type TravelReceipt struct {
+	Check           *CheckReceipt  `json:"check,omitempty"`
 	RulesVersion    string         `json:"rules_version"`
 	Kind            string         `json:"kind"`
 	Reason          string         `json:"reason"`
@@ -155,4 +182,9 @@ type TravelReceipt struct {
 // TravelSourceIDs are the pinned sections used by a travel segment.
 func TravelSourceIDs() []string {
 	return []string{prefix + "playing-the-game/travel-pace", prefix + "gameplay-toolbox/travel-pace", prefix + "gameplay-toolbox/travel-terrain"}
+}
+
+// ForestRoll uses the pace at departure (SRD 5.2.1 pp. 12, 192).
+func (p TravelPlan) ForestRoll() Check {
+	return Check{Kind: AbilityCheck, Ability: "wisdom", Skill: p.CheckSkill, Advantage: p.Pace == PaceSlow, Disadvantage: p.Pace == PaceFast}
 }

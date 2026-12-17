@@ -43,9 +43,12 @@ for (const width of [390, 1440]) {
     await kind.selectOption('route');
     await form.getByLabel('Destination').selectOption('wood');
     await form.getByLabel('Terrain').selectOption('forest');
+    await form.getByLabel('Public forest check').selectOption('track-known-trail');
+    await form.getByLabel('Public tracking DC').fill('13');
     await form.getByLabel('Good road').selectOption('no');
     await form.getByLabel('Distance in feet').fill('5280');
     await review.click();
+    await expect(form).toContainText('Track a known trail at DC 13');
     await confirm.click();
     await expect(form).toContainText('Ruling recorded');
     await kind.selectOption('fall');
@@ -56,7 +59,7 @@ for (const width of [390, 1440]) {
     await expect(form).toContainText('Ruling recorded');
     expect(writes).toEqual([
       ['/rulings/doors', 'POST', { actor_id: 'hero', location_id: 'gate', name: 'Oak gate', state: 'closed', locked: false, hidden: false, distance_feet: 5 }],
-      ['/locations/gate/routes/wood', 'PUT', { profile: 'travel-route-v1', distance_feet: 5280, terrain: 'forest', good_road: false }],
+      ['/locations/gate/routes/wood', 'PUT', { profile: 'travel-route-v1', distance_feet: 5280, terrain: 'forest', good_road: false, forest_check: 'track-known-trail', tracking_dc: 13 }],
       ['/character/fall', 'POST', { actor_id: 'hero', height_feet: 35, landing: 'water', flying: false, onto_creature: false, fall_prevention: false }],
     ]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
