@@ -82,7 +82,7 @@ func ZeroHPTurnReason(stats []byte, hp int, encounter *combat.Encounter) string 
 // advances campaign time by one 6-second round. Inside an active encounter
 // the save is rolled at the start of the player's turn instead.
 // Preparation never rolls.
-func prepareDeathSave(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent) (*StoredAction, error) {
+func prepareDeathSave(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, lock bool) (*StoredAction, error) {
 	choices := intent.EntryID != "" || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0
 	result, saves, conditions, ok, err := prepareZeroHPAction(ctx, database, campaign, pc, intent, choices, zeroHPReasons{
 		Choices:   "A Death Saving Throw takes no choices.",
@@ -108,20 +108,37 @@ func prepareDeathSave(ctx context.Context, database statedb.DBTX, campaign domai
 	if !conditions.Unconscious {
 		// An older build left the character at 0 HP without Unconscious.
 		// Confirming applies it once; the next confirmation rolls the save.
-		held, err := ReadHeldObjects(ctx, database, campaign.ID, pc.ID, false)
+		held, err := ReadUnconsciousObjects(ctx, database, campaign.ID, pc.ID, lock)
 		if err != nil {
 			return nil, err
 		}
-		effects := "you fall Prone and Concentration ends."
+		var saved struct {
+			Build srd521.Build `json:"srd521"`
+		}
+		if err := json.Unmarshal(pc.Stats, &saved); err != nil {
+			return nil, err
+		}
+		effects := "you fall Prone"
 		if dropped := held.Dropped(); dropped != "" {
-			effects = "you fall Prone, drop " + dropped + ", and Concentration ends."
+			effects += " and drop " + dropped
+		}
+		effects += "."
+		if casting := saved.Build.Casting; casting != nil {
+			if c := casting.Concentration; c != nil && c.StartedAt <= result.Clock && result.Clock < c.ExpiresAt {
+				effects += " Concentration ends."
+			}
 		}
 		if note := held.Note(); note != "" {
 			effects += " " + note
 		}
 		p.Options = []string{"Your character is at 0 HP without the Unconscious condition, which earlier versions of Edda did not apply. Confirming applies Unconscious now: " + effects + " Nothing is rolled and no time passes; Death Saving Throws follow with this action."}
-		// The revision covers what the preview says drops.
-		p.ExpectedRevision = fmt.Sprintf("unconscious-repair-v1:%x", sha256.Sum256(append(encoded, p.Options[0]...)))
+		// Include identities too. Swapping two identically named objects
+		// must invalidate a pending confirmation.
+		encoded, err = json.Marshal([]any{p.ExpectedRevision, held, p.Options[0]})
+		if err != nil {
+			return nil, err
+		}
+		p.ExpectedRevision = fmt.Sprintf("unconscious-repair-v1:%x", sha256.Sum256(encoded))
 		p.SourceIDs = []string{"srd-5.2.1:content/damage/falling-unconscious", "srd-5.2.1:content/rules-glossary/unconscious"}
 	} else if aura != nil {
 		p.Options = []string{"Aura of Life: you start this turn at 0 HP in an ally's aura and regain 1 HP. No Death Saving Throw or recovery time is rolled. Campaign time advances one 6-second round."}

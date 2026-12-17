@@ -95,7 +95,7 @@ func TestIntegrationUnconsciousDropsShieldFromAC(t *testing.T) {
 				// An older build left the character at 0 HP without Unconscious.
 				f.setHP(0)
 				p := f.preview(srd521.DeathSave, "", "")
-				want := map[bool]string{true: "drop Longsword and Shield,", false: "drop Longsword and a Shield,"}[tc.record]
+				want := map[bool]string{true: "drop Longsword and Shield.", false: "drop Longsword and a Shield."}[tc.record]
 				if !p.Available || !strings.Contains(p.Options[0], want) {
 					t.Fatalf("repair preview: %+v", p)
 				}

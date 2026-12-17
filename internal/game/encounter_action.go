@@ -216,7 +216,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		return prepareSaveDamage(ctx, database, campaign, pc, intent)
 	}
 	if intent.Kind == srd521.DeathSave {
-		return prepareDeathSave(ctx, database, campaign, pc, intent)
+		return prepareDeathSave(ctx, database, campaign, pc, intent, lock)
 	}
 	if srd521.IsCounterspell(intent.Kind) {
 		return prepareCounterspell(ctx, database, campaign, pc, intent, lock)
