@@ -114,6 +114,7 @@ type LocatedObject struct {
 
 // CohortPlan is the server-only part of a prepared cohort cast.
 type CohortPlan struct {
+	ArcaneOrb  uuid.UUID
 	Spell      srd521.CohortSpell
 	Choice     string
 	Level      int
@@ -1223,6 +1224,14 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	spell.RangeFeet += extended - rangeFeet
 	rangeFeet = extended
 	plan := &CohortPlan{Spell: spell, Choice: choice, Level: pc.Level, MaxTargets: spell.MaxTargets, Metamagic: metamagic}
+	if !casting.Focus && arcaneOrbCanSupply(&envelope.Build, spell, choice) {
+		plan.ArcaneOrb, err = heldArcaneOrb(ctx, database, campaign.ID, pc, lock)
+		if err != nil {
+			return nil, err
+		}
+		casting.Focus = plan.ArcaneOrb != uuid.Nil
+	}
+
 	self := CohortTarget{ID: pc.ID, Kind: "self", Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Raw: pc.Stats}
 	characters := func(needs cohortNeeds) ([]CohortTarget, error) {
 		return readCohortCharacters(ctx, database, campaign, pc, needs, lock)
@@ -1676,6 +1685,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if light != nil {
 		revision = append(revision, light)
 	}
+	if plan.ArcaneOrb != uuid.Nil {
+		revision = append(revision, plan.ArcaneOrb)
+	}
+
 	encoded, err := json.Marshal(revision)
 	if err != nil {
 		return nil, err
@@ -1684,6 +1697,11 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	preview.CostStatus = "fixture-only"
 	preview.SourceIDs = []string{"srd-5.2.1:content/spells/" + spell.ID}
 	preview.Options = []string{spell.Label + ": " + cohortRules[spell.ID]}
+	if plan.ArcaneOrb != uuid.Nil {
+		preview.Options = append(preview.Options, "Your held arcane focus Orb supplies the unpriced Material component.")
+		preview.SourceIDs = append(preview.SourceIDs, ArcaneOrbSource)
+	}
+
 	if srd521.FollowUp(choice) {
 		if intent.SlotLevel != 0 {
 			preview.Reason = "This option spends no slot."

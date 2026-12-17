@@ -199,7 +199,7 @@ func confirmChoiceOnce(t *testing.T, c *classTable, intent game.ActionIntent, st
 }
 
 func TestIntegrationStartingEquipmentChoice(t *testing.T) {
-	for class, hp := range map[string]int{"barbarian": 14, "druid": 10, "fighter": 12, "ranger": 12, "rogue": 10, "sorcerer": 8, "wizard": 8} {
+	for class, hp := range map[string]int{"barbarian": 14, "druid": 10, "fighter": 12, "ranger": 12, "rogue": 10, "sorcerer": 8, "warlock": 10, "wizard": 8} {
 		ids := srd521.StartingEquipmentIDs(class)
 		for _, id := range ids {
 			c := newChoiceTable(t, class, 1, hp, 0)

@@ -3,10 +3,12 @@
 package handlers_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
@@ -155,4 +157,116 @@ func TestIntegrationMindSpikeDamagesAndConcentrates(t *testing.T) {
 	if want := 188 - saved.Total/2; e.parseHP(e.hp(foe)) != want || strings.Contains(saved.Results[0].Outcome, "you always know") {
 		t.Fatalf("saved: %+v hp=%s", saved, e.hp(foe))
 	}
+}
+
+func TestIntegrationHeldArcaneOrbSuppliesOnlyHexMaterial(t *testing.T) {
+	e := newWarlockEnv(t, "Held Orb", warlockOptions{level: 5, charisma: 16}, "hex")
+	const hex = "hex:strength"
+	e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,casting,focus}','false') WHERE id=$1`, e.mira)
+	target := e.creature("Rival", 80, 30, "none")
+	e.unavailable(hex, 3, "Material component or a Spellcasting Focus")
+	orb, impostor, foreign, blocker := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	insert := func(id, actor uuid.UUID, name, kind, record string, held bool) {
+		e.exec(`INSERT INTO items(id,campaign_id,player_character_id,name,item_type,rarity,properties,equipped,quantity)
+			VALUES($1,$2,$3,$4,$5,'common',$6::jsonb,$7,1)`, id, e.campaign, actor, name, kind, record, held)
+	}
+	insert(orb, e.mira, "Orb", "misc", `{"srd521_id":"arcane-focus-orb"}`, false)
+	insert(impostor, e.mira, "Arcane Focus (Orb)", "misc", `{}`, true)
+	insert(foreign, e.bram, "Orb", "misc", `{"srd521_id":"arcane-focus-orb"}`, true)
+	e.unavailable(hex, 3, "Material component or a Spellcasting Focus")
+	e.exec(`UPDATE items SET equipped=false WHERE id=$1`, impostor)
+	e.exec(`UPDATE items SET equipped=true WHERE id=$1`, orb)
+	e.exec(`UPDATE items SET properties=properties||jsonb_build_object('srd521_item',$2::text) WHERE id=$1`, orb, game.ArcaneOrbSource)
+	e.unavailable(hex, 3, "Material component or a Spellcasting Focus")
+	e.exec(`UPDATE items SET properties=properties-'srd521_item',quantity=2 WHERE id=$1`, orb)
+	e.unavailable(hex, 3, "Material component or a Spellcasting Focus")
+	e.exec(`UPDATE items SET quantity=1,rarity='rare' WHERE id=$1`, orb)
+	e.unavailable(hex, 3, "Material component or a Spellcasting Focus")
+	e.exec(`UPDATE items SET rarity='common' WHERE id=$1`, orb)
+	insert(blocker, e.mira, "Sword", "weapon", `{}`, true)
+	shield := uuid.New()
+	insert(shield, e.mira, "Shield", "armor", `{"srd521_id":"shield"}`, true)
+	e.unavailable(hex, 3, "Material component or a Spellcasting Focus")
+	e.exec(`UPDATE items SET equipped=false WHERE id=$1`, shield)
+	e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,casting,verbal}','false') WHERE id=$1`, e.mira)
+	e.unavailable(hex, 3, "verbal component")
+	e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,casting,verbal}','true') WHERE id=$1`, e.mira)
+	// The canonical trade variant is equivalent to the starting equipment
+	// identity, without treating a mislabeled focus or other variant as an Orb.
+	e.exec(`UPDATE items SET properties=jsonb_build_object('srd521_item',$2::text) WHERE id=$1`, orb, game.ArcaneOrbSource)
+
+	before := campaignSnapshot(t, e.campaign)
+	p := e.prepare(e.spell(hex, 3))
+	if !p.Available || !slices.Contains(p.SourceIDs, game.ArcaneOrbSource) || campaignSnapshot(t, e.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	terminal, err := e.engine().PreviewSpellCohort(engine.WithActor(t.Context(), e.mira), e.campaign, hex, 3)
+	e.must(err)
+	if terminal == nil || !terminal.Available || terminal.ExpectedRevision != p.ExpectedRevision {
+		t.Fatalf("terminal preview: %+v", terminal)
+	}
+
+	request := e.request(e.spell(hex, 3), target)
+	e.exec(`UPDATE items SET equipped=false WHERE id=$1`, orb)
+	if _, err := e.engine().ConfirmAction(t.Context(), e.campaign, request); err == nil {
+		t.Fatal("stale Orb preview spent the spell")
+	}
+	e.exec(`UPDATE items SET equipped=true WHERE id=$1`, orb)
+	request = e.request(e.spell(hex, 3), target)
+	restore := rejectHistory(t, "Hex")
+	if _, err := e.engine().ConfirmAction(t.Context(), e.campaign, request); err == nil {
+		restore()
+		t.Fatal("expected history insertion failure")
+	}
+	restore()
+	if e.warlockLedger().PactSlotsSpent != 0 || e.concentrating() == "hex" {
+		t.Fatal("failed confirmation spent slot or kept Hex")
+	}
+	second := request
+	second.ActionID = uuid.New()
+	type result struct {
+		request engine.PreparedAction
+		turn    *engine.TurnResult
+		err     error
+	}
+	results := make(chan result, 2)
+	for _, req := range []engine.PreparedAction{request, second} {
+		en := e.engine()
+		go func() {
+			turn, err := en.ConfirmAction(t.Context(), e.campaign, req)
+			results <- result{req, turn, err}
+		}()
+	}
+	winner, loser := <-results, <-results
+	if winner.err != nil {
+		winner, loser = loser, winner
+	}
+	if winner.err != nil || loser.err == nil {
+		t.Fatalf("expected exactly one commit: %v / %v", winner.err, loser.err)
+	}
+	request, first := winner.request, winner.turn
+	r := receiptAs[srd521.CohortCastReceipt](t, first)
+	saved := campaignSnapshot(t, e.campaign)
+	replay := e.confirm(request)
+	if !slices.Contains(r.SourceIDs, game.ArcaneOrbSource) || r.After == nil || r.After.Spell != "hex" ||
+		e.warlockLedger().PactSlotsSpent != 1 || replay.TurnNumber != first.TurnNumber || campaignSnapshot(t, e.campaign) != saved ||
+		e.scalar(`SELECT stats#>>'{srd521,casting,focus}' FROM player_characters WHERE id=$1`, e.mira) != "false" {
+		t.Fatalf("orb receipt or saved state: %+v", r)
+	}
+}
+
+func TestIntegrationArcaneOrbDoesNotSupplyPricedConsumedMaterial(t *testing.T) {
+	e := newWarlockEnv(t, "Orb is not powder", warlockOptions{level: 11, charisma: 16, arcanum: []string{srd521.TrueSeeingSpell}}, "hex")
+	e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,casting,focus}','false') WHERE id=$1`, e.mira)
+	e.exec(`INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,properties,equipped,quantity)
+		VALUES($1,$2,'Orb','misc','common','{"srd521_id":"arcane-focus-orb"}',true,1)`, e.campaign, e.mira)
+	e.unavailable(srd521.TrueSeeingSpell+":"+srd521.CohortArcanum, 6, "mushroom powder")
+}
+
+func TestIntegrationArcaneOrbDoesNotGrantClericArcaneFocus(t *testing.T) {
+	e := newClericEnv(t, "Cleric's Orb", clericOptions{level: 3, wisdom: 16}, "aid")
+	e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,casting,focus}','false') WHERE id=$1`, e.mira)
+	e.exec(`INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,properties,equipped,quantity)
+		VALUES($1,$2,'Orb','misc','common','{"srd521_id":"arcane-focus-orb"}',true,1)`, e.campaign, e.mira)
+	e.unavailable("aid", 2, "Material component or a Spellcasting Focus")
 }
