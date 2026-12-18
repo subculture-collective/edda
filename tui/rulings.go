@@ -27,17 +27,17 @@ type gmEngine interface {
 }
 
 type gmControls struct {
-	owner             uuid.UUID
-	scene             *game.RulingScene
-	pending           tea.Cmd
-	druidic           *engine.DruidicRequest
-	age               *engine.BodyAgeRequest
-	beastSpeech       *engine.BeastSpeechRequest
-	illusionRequest   *engine.PreparedAction
-	imageStudyRequest *engine.PreparedAction
-	imageTouchRequest *engine.PreparedAction
-	majorStudyRequest *engine.PreparedAction
-	majorTouchRequest *engine.PreparedAction
+	owner              uuid.UUID
+	scene              *game.RulingScene
+	pending            tea.Cmd
+	druidic            *engine.DruidicRequest
+	age                *engine.BodyAgeRequest
+	beastSpeech        *engine.BeastSpeechRequest
+	illusionRequest    *engine.PreparedAction
+	imageStudyRequest  *engine.PreparedAction
+	imageTouchRequest  *engine.PreparedAction
+	majorStudyRequest  *engine.PreparedAction
+	majorTouchRequest  *engine.PreparedAction
 	silentStudyRequest *engine.PreparedAction
 	silentTouchRequest *engine.PreparedAction
 }

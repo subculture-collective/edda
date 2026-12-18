@@ -790,7 +790,7 @@ type CohortCastReceipt struct {
 	MisleadDouble     *MisleadDouble            `json:"mislead_double,omitempty"`
 	MisleadBehavior   *MisleadBehavior          `json:"mislead_behavior,omitempty"`
 	MisleadPerception *MisleadPerception        `json:"mislead_perception,omitempty"`
-	SilentImage   *MajorImageCastReceipt    `json:"silent_image,omitempty"`
+	SilentImage       *MajorImageCastReceipt    `json:"silent_image,omitempty"`
 	// Dice is the one effect roll: Sacred Flame damage or Mass Healing Word.
 	Dice  []int `json:"dice,omitempty"`
 	Total int   `json:"total,omitempty"`
