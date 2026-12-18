@@ -31,6 +31,7 @@ type gmControls struct {
 	pending tea.Cmd
 	druidic *engine.DruidicRequest
 	age     *engine.BodyAgeRequest
+	beastSpeech *engine.BeastSpeechRequest
 }
 type gmSceneMsg struct {
 	scene *game.RulingScene
@@ -71,6 +72,9 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 		return cmd, true
 	}
 	if cmd, handled := a.updateBodyAge(msg); handled {
+		return cmd, true
+	}
+	if cmd, handled := a.updateBeastSpeech(msg); handled {
 		return cmd, true
 	}
 	g := &a.records.gm
