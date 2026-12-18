@@ -133,16 +133,24 @@ func ChooseSignatureSpells(b *Build, level int, ids []string) error {
 	return nil
 }
 
-// ChooseEvocationSavant adds two Wizard Evocation spells of level 2 or less to
-// the Evoker's book at no time or gold cost. It prepares neither and can be
-// done once.
+// ChooseEvocationSavant adds the Evocation Savant spells earned with the
+// Wizard's own new spell-slot levels. At level 3 it adds two spells of level 2
+// or less; later new slot levels add one, up to that new slot level. They cost
+// neither time nor gold, and are not prepared.
 func ChooseEvocationSavant(b *Build, level int, ids []string) error {
 	s, err := wizardSpellbook(b, level)
 	if err != nil {
 		return err
 	}
-	if b.Features.Subclass != Evoker || len(s.Savant) != 0 || len(ids) != savantSpells {
-		return fmt.Errorf("an Evoker chooses two Evocation spells, once")
+	want := evocationSavantCount(level)
+	need := savantSpells
+	if level >= 5 && level <= 17 && level%2 == 1 && len(s.Savant) == want-1 {
+		need = 1
+	} else if level != savantLevelMin || len(s.Savant) != 0 {
+		return fmt.Errorf("choose Evocation Savant spells only when this Wizard gains a new spell-slot level")
+	}
+	if b.Features.Subclass != Evoker || want == 0 || len(ids) != need {
+		return fmt.Errorf("choose the Evocation Savant spells earned at Wizard level %d", level)
 	}
 	next := s.clone()
 	for _, id := range ids {
@@ -151,12 +159,22 @@ func ChooseEvocationSavant(b *Build, level int, ids []string) error {
 		}
 		next.Book = append(next.Book, id)
 	}
-	next.Savant = slices.Clone(ids)
+	next.Savant = append(slices.Clone(next.Savant), ids...)
 	if err := validateWizardSpellbook(level, b.Features.Subclass, next); err != nil {
 		return err
 	}
 	*s = *next
 	return nil
+}
+
+// evocationSavantCount is the cumulative number of free spells the Evoker has
+// earned: two with its level 2 slots at Wizard 3, then one with each new own
+// spell-slot level. Multiclass slots never count here.
+func evocationSavantCount(level int) int {
+	if level < savantLevelMin {
+		return 0
+	}
+	return highestSlotLevel(level)
 }
 
 // validateSignatureAndSavant checks the saved Signature and Savant spells.
@@ -175,14 +193,15 @@ func validateSignatureAndSavant(level int, subclass string, s *WizardSpellbook, 
 		}
 	}
 	if len(s.Savant) != 0 {
-		if subclass != Evoker || level < savantLevelMin || len(s.Savant) != savantSpells {
-			return invalid("Evocation Savant gives two spells to an Evoker of level %d or more", savantLevelMin)
+		if subclass != Evoker || level < savantLevelMin || (len(s.Savant) != savantSpells && len(s.Savant) != evocationSavantCount(level)) {
+			return invalid("Evocation Savant records are an initial pair or all spells earned through Wizard level %d", level)
 		}
 		// A Savant spell stays on record after a lost book (#1772) leaves it
 		// out of the book, so the choice is not given again.
 		for i, id := range s.Savant {
-			if spell, _ := WizardListSpell(id); spell.School != "evocation" || spell.Level < 1 || spell.Level > savantSpellMaxLevel || slices.Contains(s.Savant[:i], id) {
-				return invalid("Evocation Savant spell %q is not a distinct Evocation spell of level %d or less", id, savantSpellMaxLevel)
+			maxLevel := max(savantSpellMaxLevel, i+1)
+			if spell, _ := WizardListSpell(id); spell.School != "evocation" || spell.Level < 1 || spell.Level > maxLevel || slices.Contains(s.Savant[:i], id) {
+				return invalid("Evocation Savant spell %q is not a distinct Evocation spell of level %d or less", id, maxLevel)
 			}
 		}
 	}

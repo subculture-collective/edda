@@ -1470,6 +1470,20 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		// Save only the fields owned by this transition. Unknown build and
 		// feature metadata must survive advancement.
 		patch := map[string]any{"advancement": envelope.Build.Advancement, "hit_dice": envelope.Build.HitDice}
+		if advancement.WizardChoices != "" && advancement.Entered == "" && advancement.Raised == "" {
+			b := &envelope.Build
+			patch["expertise"] = b.Expertise
+			book, err := json.Marshal(b.Features.Spellbook)
+			if err != nil {
+				return nil, err
+			}
+			if err := guarded(ctx, tx, `UPDATE player_characters SET stats=jsonb_set(
+    jsonb_set(stats,'{srd521,features,subclass}',to_jsonb($1::text)),
+    '{srd521,features,spellbook}',(stats#>'{srd521,features,spellbook}') || $2::jsonb)
+    WHERE id=$3 AND campaign_id=$4`, b.Features.Subclass, book, pc.ID, campaignID); err != nil {
+				return nil, err
+			}
+		}
 		if advancement.Entered == "" && advancement.Raised == "" && (advancement.BardChoices != "" || advancement.ClericChoices != "" || advancement.SorcererChoices != "") {
 			b := &envelope.Build
 			f := b.Features
@@ -1548,6 +1562,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrative = fmt.Sprintf("%s saved: %s HP choice, d12 value %d, maximum HP %d to %d. Current HP unchanged. Proficiency Bonus +3; Fast Movement derived from the new level.", label, advancement.Choice, advancement.Die, advancement.MaxHPBefore, advancement.MaxHPAfter)
 		} else {
 			narrative = fmt.Sprintf("%s saved: %s HP choice, d%d value %d, maximum HP %d to %d. Current HP unchanged. Proficiency Bonus +%d; features and resources derived from the new level.", label, advancement.Choice, srd521.AdvancementHitDie(advancement.Class), advancement.Die, advancement.MaxHPBefore, advancement.MaxHPAfter, srd521.ProficiencyBonus(advancement.LevelAfter))
+		}
+		if advancement.WizardChoices != "" {
+			narrative += " Wizard spellbook and prepared spells updated."
 		}
 		if advancement.ClericChoices != "" {
 			narrative += " " + advancement.ClericChoices

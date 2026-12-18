@@ -132,6 +132,8 @@ type CharacterSheet struct {
 	TemporaryHPOffer int `json:"temporary_hp_offer,omitempty"`
 	// RageDamage is the isolated Barbarian's Rage Damage.
 	RageDamage int `json:"rage_damage,omitempty"`
+	// WizardLevel records the confirmed class level for mixed Wizard casts.
+	WizardLevel int `json:"wizard_level,omitempty"`
 	// MonkLevel is the class level of the isolated Monk fixture.
 	MonkLevel int `json:"monk_level,omitempty"`
 	// FocusSaveDC is the isolated Monk's Focus save DC from Monk level 2.
@@ -146,6 +148,7 @@ type CharacterSheet struct {
 	Defenses             map[string]Value    `json:"defenses"`
 	Resources            []Resource          `json:"resources"`
 	Capabilities         []Capability        `json:"capabilities"`
+	WizardLevelChoices   []CasterLevelChoice `json:"wizard_level_choices,omitempty"`
 	ClericLevelChoices   []CasterLevelChoice `json:"cleric_level_choices,omitempty"`
 	SorcererLevelChoices []CasterLevelChoice `json:"sorcerer_level_choices,omitempty"`
 	BardLevelChoices     []CasterLevelChoice `json:"bard_level_choices,omitempty"`

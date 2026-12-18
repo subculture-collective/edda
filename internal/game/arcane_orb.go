@@ -11,43 +11,49 @@ import (
 
 const ArcaneOrbSource = "srd-5.2.1:content/items/arcane-focus/variant/orb"
 
-// heldArcaneOrb reads one source-identified, equipped singleton. Its own
+const WizardBookFocusSource = "srd-5.2.1:character/feature/wizard/spellcasting"
+
+// heldArcaneFocus reads one source-identified, equipped singleton. Its own
 // hand supplies the Material and Somatic components; other equipped objects
-// and grapple hands must leave room for it. Never infer an Orb from its name.
-func heldArcaneOrb(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc domain.PlayerCharacter, lock bool) (uuid.UUID, error) {
+// and grapple hands must leave room for it. A book must still be held by its original Wizard.
+func heldArcaneFocus(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc domain.PlayerCharacter, lock, wizard bool) (uuid.UUID, string, error) {
 	held, err := ReadHeldObjects(ctx, database, campaign, pc.ID, lock)
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil, "", err
 	}
 	if len(held.Unclassified) == 0 {
-		return uuid.Nil, nil
+		return uuid.Nil, "", nil
 	}
-	rows, err := database.Query(ctx, `SELECT id FROM items
+	rows, err := database.Query(ctx, `SELECT id, properties->>'srd521_id'='spellbook' IS TRUE FROM items
 		WHERE campaign_id=$1 AND player_character_id=$2 AND equipped AND item_type='misc' AND quantity=1
 		AND rarity='common'
-  AND ((properties->>'srd521_item'=$3 AND NOT properties ? 'srd521_id')
+  AND (((properties->>'srd521_item'=$3 AND NOT properties ? 'srd521_id')
     OR (properties->>'srd521_id'='arcane-focus-orb' AND NOT properties ? 'srd521_item'))
   AND (properties - 'srd521_item' - 'srd521_id' - 'srd521_acquisition')='{}'::jsonb
-		ORDER BY id`, campaign, pc.ID, ArcaneOrbSource)
+  OR ($4 AND properties=jsonb_build_object('srd521_id','spellbook','srd521_wizard_owner',player_character_id::text)))
+		ORDER BY id`, campaign, pc.ID, ArcaneOrbSource, wizard)
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil, "", err
 	}
 	var ids []uuid.UUID
+	books := make(map[uuid.UUID]bool)
 	for rows.Next() {
 		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
+		var book bool
+		if err := rows.Scan(&id, &book); err != nil {
 			rows.Close()
-			return uuid.Nil, err
+			return uuid.Nil, "", err
 		}
 		ids = append(ids, id)
+		books[id] = book
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil || len(ids) == 0 {
-		return uuid.Nil, err
+		return uuid.Nil, "", err
 	}
 	encounter, err := ReadEncounter(ctx, database, campaign)
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil, "", err
 	}
 	var grappling []string
 	if encounter != nil && encounter.Status == "active" {
@@ -66,11 +72,14 @@ func heldArcaneOrb(ctx context.Context, database statedb.DBTX, campaign uuid.UUI
 		}
 		if found {
 			if _, err := FreeHand(other, grappling); err == nil {
-				return id, nil
+				if books[id] {
+					return id, WizardBookFocusSource, nil
+				}
+				return id, ArcaneOrbSource, nil
 			}
 		}
 	}
-	return uuid.Nil, nil
+	return uuid.Nil, "", nil
 }
 
 func arcaneOrbCanSupply(b *srd521.Build, spell srd521.CohortSpell, choice string) bool {

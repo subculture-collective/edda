@@ -25,6 +25,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
 		return nil, err
 	}
+	srd521.BindWizardCasting(&envelope.Build, sheet)
 	srd521.InitiateCastSheet(sheet, &envelope.Build, request.Intent.EntryID)
 	if plan.Choice == srd521.CohortEnd {
 		conditions, err := srd521.DecodeConditions(pc.Stats)
@@ -41,10 +42,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	if envelope.Build.Casting == nil || envelope.Build.Casting.SpellCohort == nil {
 		return nil, ErrActionRefresh
 	}
-	// The locked preparation authorized this particular held Orb for this
+	// The locked preparation authorized this particular held focus for this
 	// cast only. Never save its equipment position as a fixture focus bit.
-	usedOrb := plan.ArcaneOrb != uuid.Nil
-	if usedOrb {
+	usedFocus := plan.ArcaneFocus != uuid.Nil
+	if usedFocus {
 		envelope.Build.Casting.Focus = true
 	}
 	// Beginning a concentration cast stages auxiliary spell state as well as
@@ -52,7 +53,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	priorArea := envelope.Build.Casting.SpellCohort.Area
 	priorLocate := envelope.Build.Casting.SpellCohort.Locate
 	r, err := srd521.BeginCohortCast(&envelope.Build, sheet, request.Intent.EntryID, request.Intent.SlotLevel, request.ActionID.String(), prepared.Clock)
-	if usedOrb {
+	if usedFocus {
 		envelope.Build.Casting.Focus = false
 	}
 	if err != nil || len(targets) == 0 {
@@ -77,8 +78,8 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		r.SourceIDs = append(r.SourceIDs, srd521.FamiliarTouchSource)
 		r.Reason += " Your familiar spent its own Reaction to deliver the touch."
 	}
-	if usedOrb {
-		r.SourceIDs = append(r.SourceIDs, game.ArcaneOrbSource)
+	if usedFocus {
+		r.SourceIDs = append(r.SourceIDs, plan.ArcaneFocusSource)
 	}
 
 	// The Boon of Spell Recall's die comes before any die of the spell.

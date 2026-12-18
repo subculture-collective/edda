@@ -111,6 +111,11 @@ func validateArcaneCasting(b *Build, level int) error {
 	if b.Class == "wizard" && len(f.Spells) != 0 {
 		return fmt.Errorf("a Wizard casts from its spellbook")
 	}
+	// These Wizards acquire their focus through inventory. Only the held-item
+	// check during a cast can supply it, never a saved fixture flag.
+	if b.Class == "wizard" && (b.Multiclass != nil || b.Features.WizardTraining) && c.Focus {
+		return fmt.Errorf("a Wizard must hold an eligible focus or their own spellbook")
+	}
 	slots := FullCasterSlots(level)
 	always := sorcererAlwaysPrepared(b, level)
 	cantrips, leveled := 0, 0

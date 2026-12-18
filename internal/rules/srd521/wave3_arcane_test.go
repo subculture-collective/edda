@@ -332,9 +332,9 @@ func TestLostBookKeepsSignatureAndSavantRecords(t *testing.T) {
 	}
 	g.build.Features.Subclass = Evoker
 	savants := spellsOf(b, 2, "evocation", 2)
-	if err := ChooseEvocationSavant(&g.build, 20, savants); err != nil {
-		t.Fatal(err)
-	}
+	// The initial Savant pair was earned at Wizard 3 and carried forward.
+	b.Savant = slices.Clone(savants)
+	b.Book = append(b.Book, savants...)
 	b.Prepared = b.Prepared[:1]
 	// The prepared spell is level 1; both Signature spells are level 3.
 	lost, err := ReplaceLostBook(&g.build, 20, 7, 70)
@@ -348,7 +348,7 @@ func TestLostBookKeepsSignatureAndSavantRecords(t *testing.T) {
 		t.Errorf("the rebuilt book: %v", err)
 	}
 	// The free Savant choice stays used: it cannot be taken again.
-	if err := ChooseEvocationSavant(&g.build, 20, savants); err == nil {
+	if !slices.Equal(b.Savant, savants) || ChooseEvocationSavant(&g.build, 20, savants) == nil {
 		t.Error("the Savant choice was given again")
 	}
 }

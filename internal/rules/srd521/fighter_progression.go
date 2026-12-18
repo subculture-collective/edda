@@ -191,6 +191,9 @@ func BindAdvancementChoice(b *Build, level int, entry string) (string, error) {
 	if parts[0] != "fixed" && parts[0] != "roll" {
 		return "", fmt.Errorf("choose fixed or rolled HP")
 	}
+	if isArcaneCaster(b) && b.Class == "wizard" {
+		return parts[0], bindWizardStep(b, level, parts[1:])
+	}
 	if isClericCaster(b) {
 		return parts[0], bindClericStep(b, level, parts[1:])
 	}

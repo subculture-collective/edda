@@ -124,32 +124,33 @@ type LocatedObject struct {
 
 // CohortPlan is the server-only part of a prepared cohort cast.
 type CohortPlan struct {
-	FamiliarTouch    *FamiliarTouchPlan
-	MajorImage       *srd521.MajorImageRuling
-	Illusion         *srd521.MinorIllusionRuling
-	ArcaneOrb        uuid.UUID
-	SurfaceThought   *SurfaceThought
-	Spell            srd521.CohortSpell
-	Choice           string
-	Level            int
-	MaxTargets       int
-	Targets          []CohortTarget
-	Findings         []CohortFinding
-	Objects          []LocatedObject
-	Holding          *CoinHolding
-	Message          *MessageState
-	WordsPair        *WordsPair
-	MagicAura        *MagicAuraPlan
-	Sending          *SendingState
-	Script           *ScriptPlan
-	DispelLinks      map[uuid.UUID][]DispelLink
-	DispelHigher     bool
-	ThoughtAttention *ThoughtAttention
-	EvokerPotentSave bool
-	MajorImageMove   *MajorImageMovePlan
-	DisguiseSelf     *srd521.DisguiseRuling
-	Seeming          []SeemingTargetPlan
-	FlamingSphere    *FlamingSpherePlan
+	FamiliarTouch     *FamiliarTouchPlan
+	MajorImage        *srd521.MajorImageRuling
+	Illusion          *srd521.MinorIllusionRuling
+	ArcaneFocus       uuid.UUID
+	ArcaneFocusSource string
+	SurfaceThought    *SurfaceThought
+	Spell             srd521.CohortSpell
+	Choice            string
+	Level             int
+	MaxTargets        int
+	Targets           []CohortTarget
+	Findings          []CohortFinding
+	Objects           []LocatedObject
+	Holding           *CoinHolding
+	Message           *MessageState
+	WordsPair         *WordsPair
+	MagicAura         *MagicAuraPlan
+	Sending           *SendingState
+	Script            *ScriptPlan
+	DispelLinks       map[uuid.UUID][]DispelLink
+	DispelHigher      bool
+	ThoughtAttention  *ThoughtAttention
+	EvokerPotentSave  bool
+	MajorImageMove    *MajorImageMovePlan
+	DisguiseSelf      *srd521.DisguiseRuling
+	Seeming           []SeemingTargetPlan
+	FlamingSphere     *FlamingSpherePlan
 	// Material is the owned costly component the cast consumes.
 	Material           *CohortMaterial
 	Lore               *srd521.LegendLoreSubject
@@ -1366,6 +1367,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		return nil, err
 	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	if err == nil {
+		srd521.BindWizardCasting(&envelope.Build, sheet)
+	}
 	if err != nil || !srd521.IsSpellCohortFixture(sheet) || pc.UserID != campaign.CreatedBy || !srd521.CohortEntitledFor(&envelope.Build, srd521.CohortCastingLevel(sheet, spell), spell, choice) {
 		preview.Reason = spell.Label + " is not available to this caster."
 		if err == nil && choice == srd521.CohortIntervention {
@@ -1513,11 +1517,11 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	rangeFeet = extended
 	plan := &CohortPlan{EvokerPotentSave: srd521.EvokerPotentSaveEligible(sheet, spell), Spell: spell, Choice: choice, Level: pc.Level, MaxTargets: spell.MaxTargets, Metamagic: metamagic}
 	if !casting.Focus && arcaneOrbCanSupply(&envelope.Build, spell, choice) {
-		plan.ArcaneOrb, err = heldArcaneOrb(ctx, database, campaign.ID, pc, lock)
+		plan.ArcaneFocus, plan.ArcaneFocusSource, err = heldArcaneFocus(ctx, database, campaign.ID, pc, lock, envelope.Build.Class == "wizard" && envelope.Build.Features.Spellbook != nil)
 		if err != nil {
 			return nil, err
 		}
-		casting.Focus = plan.ArcaneOrb != uuid.Nil
+		casting.Focus = plan.ArcaneFocus != uuid.Nil
 	}
 
 	self := CohortTarget{ID: pc.ID, Kind: "self", Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Raw: pc.Stats}
@@ -2326,8 +2330,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if plan.DispelLinks != nil {
 		revision = append(revision, plan.DispelLinks, plan.DispelHigher)
 	}
-	if plan.ArcaneOrb != uuid.Nil {
-		revision = append(revision, plan.ArcaneOrb)
+	if plan.ArcaneFocus != uuid.Nil {
+		revision = append(revision, plan.ArcaneFocus, plan.ArcaneFocusSource)
 	}
 
 	encoded, err := json.Marshal(revision)
@@ -2459,9 +2463,13 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if metamagic != nil && metamagic.Plan.ExtendsSpell(spell.ID) && spell.Concentrates(intent.SlotLevel) {
 		preview.Options = append(preview.Options, "Extended Spell doubles this cast's Concentration duration and gives Advantage on every save to maintain it.")
 	}
-	if plan.ArcaneOrb != uuid.Nil {
-		preview.Options = append(preview.Options, "Your held arcane focus Orb supplies the unpriced Material component.")
-		preview.SourceIDs = append(preview.SourceIDs, ArcaneOrbSource)
+	if plan.ArcaneFocus != uuid.Nil {
+		focus := "arcane focus Orb"
+		if plan.ArcaneFocusSource == WizardBookFocusSource {
+			focus = "spellbook"
+		}
+		preview.Options = append(preview.Options, "Your held "+focus+" supplies the unpriced Material component.")
+		preview.SourceIDs = append(preview.SourceIDs, plan.ArcaneFocusSource)
 	}
 
 	if srd521.FollowUp(choice) {

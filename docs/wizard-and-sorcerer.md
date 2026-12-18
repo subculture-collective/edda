@@ -4,8 +4,8 @@ Parts of #2153 (Wizard) and #2151 (Sorcerer). These run on the isolated
 [class feature fixtures](class-features.md): an entitled Wizard or Sorcerer of
 any level from 1 to 20, built the same way as the Fighter, Bard, Cleric and
 Druid in [class resources](class-resources.md). No player can reach them.
-Nothing here adds class creation, advancement or production eligibility. A
-fixture casts only with the cast entitlement below.
+[Character advancement](character-advancement.md) describes the isolated
+entry and level choices. Casting requires the entitlement below.
 
 ## Entry
 
@@ -28,7 +28,7 @@ Extra `features` fields:
 | `restoration_spent` | Sorcerer | 1 once Sorcerous Restoration was used since the last Long Rest |
 | `elemental_affinity` | Draconic Sorcerer, level 6 | `acid`, `cold`, `fire`, `lightning` or `poison` |
 | `dragon_wings_spent`, `dragon_wings_until` | Draconic Sorcerer, level 14 | the spent use, and the campaign second the wings end |
-| `spellbook.signature`, `spellbook.savant`, `spellbook.mastery` | Wizard | Signature Spells (level 20), the Evoker's two free spells and the level 18 Spell Mastery pair |
+| `spellbook.signature`, `spellbook.savant`, `spellbook.mastery` | Wizard | Signature Spells (level 20), the Evoker's earned free spells and the level 18 Spell Mastery pair |
 
 The Wizard's Scholar Expertise is the build's existing `expertise` list. A
 Sorcerer may not have a spellbook, and a Wizard may not have Sorcerer fields.
@@ -280,9 +280,10 @@ These change the saved spellbook only; there is no action for them yet.
   book spells for a level 20 Wizard, once. They are always prepared and never count
   against the prepared list; a spell in both lists is refused. Casting them and their
   recovery are not played. Spell Mastery (#1784) is a separate item and is not here.
-- **Evocation Savant (#1791).** `ChooseEvocationSavant` adds two Wizard Evocation
-  spells of level 2 or less to an Evoker's book at no cost, once, from level 3. It
-  prepares neither.
+- **Evocation Savant (#1791, #1792)** adds two free Wizard Evocation spells
+  of level 1 or 2 at Wizard 3. At Wizard 5, 7, 9, 11, 13, 15 and 17, the rule
+  adds one more spell of any level the Wizard's own slots allow. Each addition
+  stays in the record. Preparing a spell uses a separate choice.
 
 - **Copy a found spell (#1770).** `CopyFoundSpell` adds a level 1 or higher Wizard
   spell from found text, such as a spell scroll, to the own book at 2 hours and 50
@@ -408,6 +409,16 @@ or more spent than the table has do not project. This was already the behavior o
 `FullCasterSlots`, `projectMulticlassFixture` and `RecoverClassResources`;
 `wizard_slots_test.go` pins the rows, the positive case and the negatives.
 
+## Wizard casting and focus (#1765)
+
+A confirmed Fighter/Wizard entry with the arcane casting entitlement uses
+Intelligence and total character proficiency. The shared resolver checks
+the spell list, preparation or ritual access, components, timing and slot
+costs. A Wizard can hold an Arcane Focus Orb or their own equipped spellbook
+for an unpriced, unconsumed material component. The server checks the
+original owner recorded on the book and rechecks the held item at confirmation.
+An item name alone gives no casting permission.
+
 ## Wizard multiclass slots (#1776)
 
 In a multiclass character the Wizard's levels count in full in the combined
@@ -520,8 +531,8 @@ tests pin those grants for the Sorcerer.
 - Casting a spell the cohort doesn't have, Arcane Recovery and the Draconic
   Spells outside the cohort. Elemental Affinity damage is still a rule function
   with no caller on the cast path; Metamagic is played as listed above.
-- Casting from a multiclass fixture: it has the combined slots and the Wizard's
-  own preparation counts (below) but no cast entitlement and no spellbook.
+- Casting from mixed spellcasting classes. The isolated Fighter/Wizard
+  uses the Wizard as its sole spellcasting class.
 - Actions, receipts and saved history for copying a found spell, the lost book,
   Spell Mastery and replacing a Metamagic option. They are rule functions with unit tests.
   Sorcery Incarnate, Sorcerous Restoration, Dragon Wings and the Long Rest spell
