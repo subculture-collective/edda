@@ -251,6 +251,7 @@ func TestIntegrationSubclassChoice(t *testing.T) {
 		"bard":      {24, "college-of-lore", []string{"bonus-proficiencies", "cutting-words"}, "berserker"},
 		"cleric":    {24, "life-domain", []string{"disciple-of-life", "life-domain-spells", "preserve-life"}, "circle-of-the-land"},
 		"druid":     {24, "circle-of-the-land", []string{"circle-of-the-land-spells", "lands-aid"}, "college-of-lore"},
+		"fighter":   {28, "champion", []string{"improved-critical", "remarkable-athlete"}, "thief"},
 		"ranger":    {28, "hunter", []string{"hunters-lore", "hunters-prey"}, "berserker"},
 		"rogue":     {24, "thief", []string{"fast-hands", "second-story-work"}, "berserker"},
 		"sorcerer":  {20, "draconic-sorcery", []string{"draconic-resilience", "draconic-spells"}, "evoker"},
@@ -258,7 +259,7 @@ func TestIntegrationSubclassChoice(t *testing.T) {
 		"wizard":    {20, "evoker", []string{"evocation-savant", "potent-cantrip"}, "draconic-sorcery"},
 	} {
 		c := newChoiceTable(t, class, 3, want.hp, 900)
-		for _, entry := range []string{"", "champion", want.foreign} {
+		for _, entry := range []string{"", "unsupported-subclass", want.foreign} {
 			if preview := c.prepare(game.ActionIntent{Kind: srd521.ChooseSubclass, EntryID: entry}); preview.Available {
 				t.Fatalf("%s offered %q: %+v", class, entry, preview)
 			}
@@ -756,5 +757,33 @@ func TestIntegrationBackgroundCompeting(t *testing.T) {
 	}
 	if (<-errs == nil) == (<-errs == nil) || len(characterItems(t, c.campaign)) != 1 {
 		t.Fatal("expected one commit")
+	}
+}
+
+func TestIntegrationChampionCompetingChoice(t *testing.T) {
+	c := newChoiceTable(t, "fighter", 3, 28, 900)
+	first := c.request(game.ActionIntent{Kind: srd521.ChooseSubclass, EntryID: "champion"}, uuid.Nil)
+	foreign := first
+	foreign.ActionID, foreign.Intent.ActorID = uuid.New(), uuid.New()
+	c.refused(foreign, engine.ErrActionRefresh)
+	second := first
+	second.ActionID = uuid.New()
+	var wg sync.WaitGroup
+	errs := make([]error, 2)
+	for i, r := range []engine.PreparedAction{first, second} {
+		wg.Go(func() {
+			_, errs[i] = c.engine().ConfirmAction(t.Context(), c.campaign, r)
+		})
+	}
+	wg.Wait()
+	if (errs[0] == nil) == (errs[1] == nil) {
+		t.Fatalf("competing Champion confirmations: %v", errs)
+	}
+	if errs[0] != nil {
+		first = second
+	}
+	receipt := choiceReceipt(t, c.confirm(first))
+	if receipt.Choice != "champion" || receipt.ClassLevel != 3 || len(receipt.GrantIDs) != 2 {
+		t.Fatalf("Champion receipt: %+v", receipt)
 	}
 }

@@ -124,6 +124,7 @@ type Subclass struct {
 // subclasses holds each feature gated only by class level. The Circle of the
 // Land's four land spell lists depend on a later land choice, not on a level.
 var subclasses = []Subclass{
+	{"champion", "fighter", "Champion", []SubclassFeature{{"improved-critical", "Improved Critical", 3}, {"remarkable-athlete", "Remarkable Athlete", 3}, {"additional-fighting-style", "Additional Fighting Style", 7}, {"heroic-warrior", "Heroic Warrior", 10}, {"superior-critical", "Superior Critical", 15}, {"survivor", "Survivor", 18}}, ""},
 	{"berserker", "barbarian", "Path of the Berserker", []SubclassFeature{{"frenzy", "Frenzy", 3}, {"mindless-rage", "Mindless Rage", 6}, {"retaliation", "Retaliation", 10}, {"intimidating-presence", "Intimidating Presence", 14}}, ""},
 	{"college-of-lore", "bard", "College of Lore", []SubclassFeature{{"bonus-proficiencies", "Bonus Proficiencies", 3}, {"cutting-words", "Cutting Words", 3}, {"magical-discoveries", "Magical Discoveries", 6}, {"peerless-skill", "Peerless Skill", 14}}, ""},
 	{"life-domain", "cleric", "Life Domain", []SubclassFeature{{"disciple-of-life", "Disciple of Life", 3}, {"life-domain-spells", "Life Domain Spells", 3}, {"preserve-life", "Preserve Life", 3}, {"blessed-healer", "Blessed Healer", 6}, {"supreme-healing", "Supreme Healing", 17}}, ""},
@@ -211,6 +212,11 @@ func projectCreationChoiceFixture(sheet *CharacterSheet, b *Build, level, hp, ma
 	class, known := creationChoiceClasses[b.Class]
 	kind := creationChoiceKind(b.Class, level)
 	power, hasPower := powerChoices[b.Class]
+	// Higher-level Champion fixtures represent a choice already made at
+	// Fighter 3. They cannot select a subclass or gain public admission.
+	if b.Class == "fighter" && level > subclassLevel && level <= 20 && f != nil && f.Subclass == "champion" {
+		kind = ChooseSubclass
+	}
 	// A Druid at level 15 holds only the level 7 choice, already made.
 	improved := b.Class == "druid" && level == improvedFuryLevel && f != nil && f.ElementalFury != ""
 	if improved {
