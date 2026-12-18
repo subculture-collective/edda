@@ -21,10 +21,12 @@ for (const width of [1440,390]) {
   });
   await signIn(page);await page.goto('/play/alpha');await page.getByRole('tab',{name:'Character',exact:true}).click();
   await page.getByLabel('Character action').selectOption('spell-cast:identify');
-  await page.getByRole('button',{name:'Preview action',exact:true}).click();expect(entry).toBe('identify');expect(slot).toBe('1');
+  await page.getByRole('button',{name:'Preview action',exact:true}).click();
+  await expect.poll(() => entry).toBe('identify');expect(slot).toBe('1');
   await page.getByLabel('Spell option').selectOption('ritual');
   await expect(page.getByLabel('Spell slot level')).toHaveCount(0);
-  await page.getByRole('button',{name:'Preview action',exact:true}).click();expect(entry).toBe('identify:ritual');expect(slot).toBe('');
+  await page.getByRole('button',{name:'Preview action',exact:true}).click();
+  await expect.poll(() => entry).toBe('identify:ritual');expect(slot).toBe('');
   await expect(page.getByText('Current charges: 3')).toHaveCount(0);expect(confirms).toBe(0);expect(game.actions).toEqual([]);
   await page.getByLabel('Spell target').selectOption('wand');await page.getByRole('button',{name:'Confirm action',exact:true}).click();
   await expect(page.getByRole('alert')).toContainText('Could not confirm delivery');

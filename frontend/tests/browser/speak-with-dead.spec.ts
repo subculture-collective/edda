@@ -24,10 +24,12 @@ for (const width of [1440,390]) {
   await signIn(page);await page.goto('/play/alpha');await page.getByRole('tab',{name:'Character',exact:true}).click();
   await page.getByLabel('Character action').selectOption('spell-cast:speak-with-dead');
   await page.getByLabel('Spell option').selectOption(other);
-  await page.getByRole('button',{name:'Preview action',exact:true}).click();expect(entry).toBe('speak-with-dead:'+other);
+  await page.getByRole('button',{name:'Preview action',exact:true}).click();
+  await expect.poll(() => entry).toBe('speak-with-dead:'+other);
   await page.getByLabel('Spell option').selectOption(question);
   await expect(page.getByLabel('Spell slot level')).toHaveCount(0);
-  await page.getByRole('button',{name:'Preview action',exact:true}).click();expect(entry).toBe('speak-with-dead:'+question);expect(slot).toBe('');
+  await page.getByRole('button',{name:'Preview action',exact:true}).click();
+  await expect.poll(() => entry).toBe('speak-with-dead:'+question);expect(slot).toBe('');
   await expect(page.getByText('PRIVATE-ANSWER')).toHaveCount(0);expect(confirms).toBe(0);expect(game.actions).toEqual([]);
   await page.getByLabel('Spell target').selectOption('corpse');await page.getByRole('button',{name:'Confirm action',exact:true}).click();
   await expect(page.getByRole('alert')).toContainText('Could not confirm delivery');

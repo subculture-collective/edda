@@ -21,7 +21,8 @@ for (const width of [1440,390]) {
   await page.getByLabel('Character action').selectOption('spell-cast:find-familiar');
   await expect(page.getByLabel('Spell slot level')).toHaveCount(0);
   await page.getByLabel('Spell option').selectOption('chain-bat.fey');await expect(page.getByLabel('Spell slot level')).toHaveCount(0);
-  await page.getByRole('button',{name:'Preview action',exact:true}).click();expect(entry).toBe('find-familiar:chain-bat.fey');expect(slot).toBe('');
+  await page.getByRole('button',{name:'Preview action',exact:true}).click();
+  await expect.poll(() => entry).toBe('find-familiar:chain-bat.fey');expect(slot).toBe('');
   expect(confirms).toBe(0);expect(game.actions).toEqual([]);
   await page.getByLabel('Spell target').selectOption('hero');await page.getByRole('button',{name:'Confirm action',exact:true}).click();
   await expect(page.getByRole('alert')).toContainText('Could not confirm delivery');

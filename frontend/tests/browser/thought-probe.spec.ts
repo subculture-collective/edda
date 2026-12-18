@@ -26,10 +26,10 @@ for (const width of [1440,390]) {
   await page.getByLabel('Character action').selectOption('spell-cast:detect-thoughts');
   await page.getByLabel('Spell option').selectOption(other);
   await page.getByRole('button',{name:'Preview action',exact:true}).click();
-  expect(entry).toBe('detect-thoughts:'+other);
+  await expect.poll(() => entry).toBe('detect-thoughts:'+other);
   await page.getByLabel('Spell option').selectOption(subject);
   await page.getByRole('button',{name:'Preview action',exact:true}).click();
-  expect(entry).toBe('detect-thoughts:'+subject);
+  await expect.poll(() => entry).toBe('detect-thoughts:'+subject);
   expect(confirms).toBe(0);expect(game.actions).toEqual([]);
   await expect(page.getByText('Fear of a secret door is foremost.')).toHaveCount(0);
   await page.getByLabel('Spell target').selectOption('contact-opaque');
