@@ -120,6 +120,15 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	}
 	// A foe held by Ensnaring Strike spends its action trying to break free.
 	if resume == nil {
+		spent, err := collectDance(ctx, tx, campaignID, encounter, emanation)
+		if err != nil {
+			return nil, nil, err
+		}
+		if spent {
+			return receipts, effects, emanation.endTurn(ctx, encounter)
+		}
+	}
+	if resume == nil {
 		spent, err := ensnaredEscape(ctx, tx, campaignID, encounter, emanation)
 		if err != nil {
 			return nil, nil, err

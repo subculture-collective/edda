@@ -23,8 +23,16 @@ func confirmFoeRoll(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 	ability := srd521.FoeRollSave(spell.ID)
 	cast := request.ActionID.String()
 	for _, t := range targets {
-		if t.Kind != "creature" || encounterActor(encounter, t.ID) == nil || t.Defense == nil {
+		actor := encounterActor(encounter, t.ID)
+		if t.Kind != "creature" || actor == nil || t.Defense == nil || (spell.ID == srd521.IrresistibleDanceSpell && (actor.Player || actor.Ally || actor.HP <= 0)) {
 			return ErrActionRefresh
+		}
+		// In a multi-foe encounter the condition owner's immunity comes from
+		// the selected foe's pinned profile, never that of a different focus.
+		if spell.ID == srd521.IrresistibleDanceSpell && encounter.Multi() {
+			if err := encounter.FocusOn(t.ID); err != nil {
+				return ErrActionRefresh
+			}
 		}
 		saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, t.ID, ability, "none", dc, encounter)
 		if err != nil || saver.Defense == nil {
@@ -66,8 +74,18 @@ func confirmFoeRoll(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			encounter.AddDance(t.ID, pc.ID, cast)
 			outcome += ": it dances comically until the end of its next turn and must spend all its movement dancing in place"
 		case spell.ID == srd521.IrresistibleDanceSpell:
-			// The Charmed condition and its repeated saves are #1897's.
-			outcome += ": the Charmed condition a failed save gives, with its dancing and repeated saves, is not played yet (#1897); it has no effect"
+			instance := srd521.ConditionInstance{ID: "irresistible-dance:" + cast, Condition: srd521.ConditionCharmed, Source: srd521.SourceID(spell.ID), Creator: pc.ID.String()}
+			applied, err := ApplyConditionInstance(ctx, tx, campaignID, t.ID, encounter, instance, dice)
+			if err != nil {
+				return err
+			}
+			if !applied.Applied {
+				outcome += ": it is immune to the Charmed condition"
+				break
+			}
+			effect.Kind, effect.Ability, effect.DC, effect.Choice = combat.TurnEffectDanceFailure, "wisdom", dc, instance.ID
+			encounter.AddTurnEffect(effect, srd521.EncounterRoundsPerMinute)
+			outcome += ": while Charmed, it dances in place, has Disadvantage on Dexterity saving throws and attack rolls, and other creatures have Advantage on attacks against it. On each of its turns it can spend its action to repeat the Wisdom save, ending the spell on itself on success"
 		case ok:
 			outcome += ": it doesn't laugh"
 		default:

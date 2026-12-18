@@ -233,7 +233,11 @@ func (e *Encounter) AddLethargy(id uuid.UUID, instance string, thisTurn bool) {
 
 // Dancing reports a creature held in place by Irresistible Dance.
 func (e *Encounter) Dancing(id uuid.UUID) bool {
-	return e != nil && e.turnEffectOn(id, TurnEffectDance) != nil
+	if e == nil {
+		return false
+	}
+	a := e.actor(id)
+	return e.turnEffectOn(id, TurnEffectDance) != nil || (a != nil && a.HasFromSource(srd521.ConditionCharmed, srd521.SourceID(srd521.IrresistibleDanceSpell)))
 }
 
 // AddDance records Irresistible Dance's success on a creature, until the end of

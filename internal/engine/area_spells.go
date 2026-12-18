@@ -80,7 +80,7 @@ func saverFor(ctx context.Context, tx pgx.Tx, campaignID, caster uuid.UUID, loca
 			// spent by it, whatever the spell is: every creature save of a
 			// spell, a zone or a turn effect is built here.
 			s.Save.AutoFail = actor.Conditions.AutoFailsSave(ability)
-			s.Save.Disadvantage = actor.TakeStaggered()
+			s.Save.Disadvantage = actor.TakeStaggered() || (ability == "dexterity" && actor.HasFromSource(srd521.ConditionCharmed, srd521.SourceID(srd521.IrresistibleDanceSpell)))
 			// Bane takes its d4 off the save; Ray of Enfeeblement gives a
 			// Strength save Disadvantage.
 			s.Save.Bane = encounter.BaneOn(id)

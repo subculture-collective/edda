@@ -666,6 +666,15 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		// Bane needs the creature's ruled Charisma save.
 		charisma := spell.ID == srd521.BaneSpell
 		plan.Targets = slices.DeleteFunc(found, func(t CohortTarget) bool {
+			if spell.ID == srd521.IrresistibleDanceSpell {
+				if !encounter.Living(t.ID) {
+					return true
+				}
+				space := encounter.SpaceOf(t.ID)
+				if space == nil || space.Validate() != nil || !*space.LineOfSight || space.Cover == "total" || *space.DistanceFeet > rangeFeet {
+					return true
+				}
+			}
 			return t.Defense == nil || (humanoids && srd521.StatedValidity(t.Defense.Humanoid) == srd521.TargetUnverified) || (constructs && t.Defense.Construct == nil) || (charisma && t.Defense.Charisma == nil)
 		})
 	case spell.ID == srd521.AnimalFriendshipSpell:

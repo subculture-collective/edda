@@ -179,6 +179,9 @@ func (c Conditions) SaveDisadvantage(ability string) string {
 	if ability == "dexterity" && c.Has(ConditionRestrained) {
 		return RestrainedSave
 	}
+	if ability == "dexterity" && c.HasFromSource(ConditionCharmed, SourceID(IrresistibleDanceSpell)) {
+		return "Irresistible Dance"
+	}
 	return c.saveRider
 }
 

@@ -662,7 +662,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterBonusDisengageDodge {
 			e.Active().Dodging = true
 		}
-	case srd521.SpellCast, srd521.ItemUse, EncounterUtilize, EncounterDash, EncounterDodge, EncounterHide, EncounterEscape, EncounterDisengage:
+	case EncounterCollectSelf, srd521.SpellCast, srd521.ItemUse, EncounterUtilize, EncounterDash, EncounterDodge, EncounterHide, EncounterEscape, EncounterDisengage:
 		if kind == EncounterEscape && e.escapable() == nil {
 			return fmt.Errorf("You are not Grappled.")
 		}
@@ -1605,7 +1605,7 @@ func actorSpeed(actor EncounterActor) int {
 	if actor.HasteSpell {
 		speed *= 2
 	}
-	if actor.Lethargic || actor.Dancing {
+	if actor.Lethargic || actor.Dancing || actor.HasFromSource(srd521.ConditionCharmed, srd521.SourceID(srd521.IrresistibleDanceSpell)) {
 		speed = 0
 	}
 	return speed
