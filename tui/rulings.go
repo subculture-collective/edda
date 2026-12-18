@@ -26,11 +26,11 @@ type gmEngine interface {
 }
 
 type gmControls struct {
-	owner   uuid.UUID
-	scene   *game.RulingScene
-	pending tea.Cmd
-	druidic *engine.DruidicRequest
-	age     *engine.BodyAgeRequest
+	owner       uuid.UUID
+	scene       *game.RulingScene
+	pending     tea.Cmd
+	druidic     *engine.DruidicRequest
+	age         *engine.BodyAgeRequest
 	beastSpeech *engine.BeastSpeechRequest
 }
 type gmSceneMsg struct {

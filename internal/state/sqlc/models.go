@@ -389,6 +389,23 @@ type Srd521Background struct {
 	Definition    []byte
 }
 
+type Srd521BeastSpeechReceipt struct {
+	CampaignID  pgtype.UUID
+	ActorID     pgtype.UUID
+	ActionID    pgtype.UUID
+	RequestHash []byte
+	Receipt     []byte
+}
+
+type Srd521BeastSpeechRuling struct {
+	CampaignID pgtype.UUID
+	ActorID    pgtype.UUID
+	BeastID    pgtype.UUID
+	LocationID pgtype.UUID
+	Revision   pgtype.UUID
+	Ruling     []byte
+}
+
 type Srd521CoinReceipt struct {
 	ActionID    pgtype.UUID
 	CampaignID  pgtype.UUID

@@ -211,15 +211,15 @@ func NormalCastMax(sheet *CharacterSheet) int {
 
 // ItemReceipt is one confirmed item action.
 type ItemReceipt struct {
-	Lamp         *LampReceipt   `json:"lamp,omitempty"`
-	Utilize      *CheckReceipt  `json:"utilize,omitempty"`
-	Task         string         `json:"task,omitempty"`
-	Unpacked     *EquipmentPack `json:"unpacked,omitempty"`
-	RulesVersion string         `json:"rules_version"`
-	Kind         string         `json:"kind"`
-	ItemID       string         `json:"item_id"`
-	Item         string         `json:"item"`
-	RationStack  *UnpackedRationStack `json:"ration_stack,omitempty"`
+	Lamp           *LampReceipt         `json:"lamp,omitempty"`
+	Utilize        *CheckReceipt        `json:"utilize,omitempty"`
+	Task           string               `json:"task,omitempty"`
+	Unpacked       *EquipmentPack       `json:"unpacked,omitempty"`
+	RulesVersion   string               `json:"rules_version"`
+	Kind           string               `json:"kind"`
+	ItemID         string               `json:"item_id"`
+	Item           string               `json:"item"`
+	RationStack    *UnpackedRationStack `json:"ration_stack,omitempty"`
 	WaterskinStack *UnpackedRationStack `json:"waterskin_stack,omitempty"`
 	// Action is the action the use took: utilize, magic, bonus or short-rest.
 	Action     string `json:"action"`

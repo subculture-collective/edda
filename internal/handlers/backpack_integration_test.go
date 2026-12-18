@@ -156,3 +156,52 @@ func TestIntegrationBackpackStaleVolume(t *testing.T) {
 	f.must(f.engine().DeclareBackpackVolume(f.ctx, f.campaign, testUserID, f.actor, item, 200))
 	f.refused(req, engine.ErrActionRefresh)
 }
+
+func TestIntegrationMountedBackpackNutrition(t *testing.T) {
+	table, ration, _ := nutritionFixture(t, "small")
+	e := table.featureEngine()
+	f := &coinFixture{ctx: t.Context(), t: t, actor: table.actor, campaign: table.campaign}
+	f.bindCoinRoutes()
+	scene := func() *game.RulingScene {
+		s, err := e.RulingScene(f.ctx, f.campaign, testUserID, f.actor)
+		f.must(err)
+		if s.Nutrition == nil {
+			t.Fatal("missing nutrition")
+		}
+		return s
+	}
+	s := scene()
+	skin := s.Nutrition.Waterskins[0].ID
+	bag := f.item("Backpack", "misc", bought(srd521.BackpackIdentity), false, 1)
+	horse := f.declare("animals", "Riding horse", "horse-riding", f.actor)
+	f.confirm(f.loadReady(loadQuery(horse, bag)))
+	// The catalogue does not give unpacked supplies exact cargo weights.
+	// Even a stale saved manifest must prevent using its nested supplies.
+	ids, err := json.Marshal([]uuid.UUID{ration, skin})
+	f.must(err)
+	table.exec(`UPDATE srd521_transports SET state=jsonb_set(state,'{arrangement,cargo,0,contents}',$2::jsonb),revision=revision+1 WHERE id=$1`, horse, string(ids))
+	s = scene()
+	if len(s.Nutrition.Rations)+len(s.Nutrition.Waterskins) != 0 {
+		t.Fatal("mounted supplies still offered")
+	}
+	yes, n := true, 4
+	d := game.NutritionDeclaration{Actor: f.actor, Location: *s.Location, Revision: s.Nutrition.Revision, WholeDay: &yes, Quarters: &n, Item: &ration}
+	before := campaignSnapshot(t, f.campaign)
+	if _, err := e.DeclareNutritionDay(f.ctx, f.campaign, testUserID, d); err == nil {
+		t.Fatal("ate mounted ration")
+	}
+	d.Item = nil
+	d.Quarters = nil
+	d.Water = &game.WaterDeclaration{Pints: &n, Source: "spring", Available: n, Waterskin: &skin, Empty: &yes, Fills: []int{4}}
+	if _, err := e.DeclareNutritionDay(f.ctx, f.campaign, testUserID, d); err == nil {
+		t.Fatal("drank from mounted skin")
+	}
+	if campaignSnapshot(t, f.campaign) != before {
+		t.Fatal("refusal mutated campaign")
+	}
+	f.confirm(f.loadReady(loadQuery(horse)))
+	s = scene()
+	if len(s.Nutrition.Rations) != 1 || len(s.Nutrition.Waterskins) != 1 {
+		t.Fatal("unloaded supplies unavailable")
+	}
+}

@@ -224,13 +224,7 @@ func readNutritionItems(ctx context.Context, db statedb.DBTX, campaign, actor uu
 	}
 	out := []NutritionRation{}
 	for _, r := range rations {
-		carried := true
-		for _, tr := range transports {
-			if tr.State.Arrangement != nil && slices.ContainsFunc(tr.State.Arrangement.Cargo, func(c CargoEntry) bool { return c.ItemID == r.ID }) {
-				carried = false
-			}
-		}
-		if !carried || !exactFields(r.Properties, "srd521_id", "srd521_acquisition") {
+		if carrierOf(transports, r.ID) != nil || !exactFields(r.Properties, "srd521_id", "srd521_acquisition") {
 			continue
 		}
 		var props struct {
