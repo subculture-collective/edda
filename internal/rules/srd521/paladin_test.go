@@ -45,7 +45,7 @@ func TestPaladinFixtureProjectsEveryLevel(t *testing.T) {
 		for _, row := range []struct {
 			level int
 			id    string
-		}{{5, FeatureExtraAttack}, {3, FeatureChannelDivinity}, {6, FeatureAuraOfProtection}, {10, FeatureAuraOfCourage}, {11, FeatureRadiantStrikes}, {14, FeatureRestoringTouch}, {18, FeatureAuraExpansion}} {
+		}{{5, FeatureExtraAttack}, {3, FeatureChannelDivinity}, {6, FeatureAuraOfProtection}, {10, FeatureAuraOfCourage}, {11, FeatureRadiantStrikes}, {14, FeatureRestoringTouch}, {18, FeatureAuraExpansion}, {1, FeatureWeaponMastery}} {
 			if level >= row.level {
 				want = append(want, row.id)
 			}

@@ -6177,12 +6177,14 @@
     ],
     "integration": [
      "internal/handlers/wizard_spells_integration_test.go:TestIntegrationIrresistibleDanceSuccess",
-     "internal/handlers/wizard_spells_integration_test.go:TestIntegrationIrresistibleDanceFailedSaveLeavesNoEffect"
+     "internal/handlers/wizard_spells_integration_test.go:TestIntegrationIrresistibleDanceFailureRepeat",
+     "internal/handlers/wizard_spells_integration_test.go:TestIntegrationIrresistibleDanceCharmImmune",
+     "internal/handlers/wizard_spells_integration_test.go:TestIntegrationIrresistibleDanceConcentrationReplacement"
     ]
    },
    "status": "partial",
    "gaps": [
-    "Not played: the Charmed condition of a failed save, its dancing and the repeated Wisdom saves (#1897); a failed save leaves no effect."
+    "The failed-save and repeat-action path (#1897) is limited to the encounter foe. The isolated Wizard fixture supports concentration replacement and expiry but lacks a voluntary end control."
    ],
    "owners": [
     {
