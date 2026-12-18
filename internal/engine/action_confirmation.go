@@ -2459,7 +2459,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 		historyCalls, err = marshalAppliedToolCalls([]AppliedToolCall{{Tool: tool, Result: safe}})
-		if err!=nil{return nil,err}
+		if err != nil {
+			return nil, err
+		}
 	}
 	if prepared.SeemingObservation != nil || prepared.SeemingDismiss != nil {
 		historyNarrative = "A private visual source action was confirmed."
