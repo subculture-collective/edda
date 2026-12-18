@@ -11,6 +11,9 @@ interface Scene {
   location_id: string | null;
   exits: { id: string; name: string }[];
   movement_revision?: string;
+
+  travel_party?: { revision: string; location_id: string; member_ids: string[] };
+  travel_party_choices?: { id: string; name: string }[];
 }
 interface Draft {
   path: string;
@@ -57,7 +60,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
   });
   if (scene.isPending) return <p role="status">Loading the scene…</p>;
   if (scene.isError || scene.data.actor_id !== actor) return <p role="alert">GM scene unavailable.</p>;
-  const { location_id, exits, name, movement_revision } = scene.data;
+  const { location_id, exits, name, movement_revision, travel_party, travel_party_choices } = scene.data;
   function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
@@ -89,6 +92,15 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
       setDraft({ method: 'POST', path: path('rulings', 'movement-step'),
         body: { actor_id: actor, location_id, revision: movement_revision, mode, check },
         summary: `For ${name}, the next 5-foot ${mode} step: check ${check}. The movement is resolved separately.` });
+
+    } else if (kind === 'party' && location_id) {
+      const member_ids = values.getAll('members').map(String);
+      if (!member_ids.includes(actor)) member_ids.push(actor);
+      const names = (travel_party_choices ?? []).filter(x => member_ids.includes(x.id)).map(x => x.name);
+      setDraft({ method: 'POST', path: path('rulings', 'travel-party'),
+        body: { actor_id: actor, location_id, member_ids,
+          expected_revision: travel_party?.revision ?? '00000000-0000-0000-0000-000000000000' },
+        summary: `Enroll ${names.join(', ')} as the walking travel party. Only these characters will move together; others stay behind. This replaces any earlier roster.` });
     } else if (kind === 'fall') {
       setDraft({ method: 'POST', path: path('character', 'fall'),
         body: { actor_id: actor, height_feet: feet, landing, flying: false, onto_creature: false, fall_prevention: false },
@@ -108,7 +120,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
     </> : <form onSubmit={review} className="space-y-2">
       <label className="block">Ruling for {name}
         <select className={field} value={kind} onChange={e => { setKind(e.target.value); setForest(false); setTracking(false); save.reset(); }}>
-          <option value="door">Ordinary door</option><option value="route">Travel route</option><option value="fall">Declared fall</option>{movement_revision && <option value="movement">Next movement step</option>}
+          <option value="door">Ordinary door</option><option value="route">Travel route</option><option value="fall">Declared fall</option>{movement_revision && <option value="movement">Next movement step</option>}<option value="party">Enrolled walking travel party</option>
         </select>
       </label>
       {kind !== 'fall' && !location_id ? <p>Current location required.</p> : kind === 'route' && !exits.length ? <p>No unambiguous known exits.</p> :
@@ -137,7 +149,14 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
             <label className="block">Surface or water check<select className={field} required name="movement_check"><option value="">Choose ruling</option><option value="not-required">Not required</option><option value="required-unresolved">Required, not resolved</option><option value="required-passed">Required and successfully adjudicated</option></select></label>
           </>}
           {kind === 'fall' && <label className="block">Landing<select className={field} required name="landing"><option value="">Choose landing</option><option value="solid">Solid ground</option><option value="water">Water</option></select></label>}
-          {kind !== 'movement' && <label className="block">{kind === 'fall' ? 'Height' : 'Distance'} in feet<input className={field} type="number" name="feet" required min={kind === 'route' ? 1 : 0} step={1} max={Number.MAX_SAFE_INTEGER} /></label>}
+          {kind === 'party' && <fieldset>
+            <legend>Explicit travellers at this location</legend>
+            {(travel_party_choices ?? []).map(x => <label key={x.id} className="flex items-center min-h-11 gap-2">
+              <input type="checkbox" name="members" value={x.id} defaultChecked={x.id === actor} disabled={x.id === actor} />{x.name}
+            </label>)}
+            <p>The current actor must travel. Other characters are not enrolled unless checked. Unknown or unsupported Speeds prevent enrollment.</p>
+          </fieldset>}
+          {kind !== 'movement' && kind !== 'party' && <label className="block">{kind === 'fall' ? 'Height' : 'Distance'} in feet<input className={field} type="number" name="feet" required min={kind === 'route' ? 1 : 0} step={1} max={Number.MAX_SAFE_INTEGER} /></label>}
           <button className={button} type="submit">Review ruling</button>
         </div>}
     </form>}

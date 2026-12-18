@@ -86,6 +86,8 @@ type StoredAction struct {
 	Fall          *DeclaredFall
 	SaveDamage    *DeclaredSaveDamage
 	Travel        []TravelOption
+	TravelParty   *TravelParty        `json:"-"`
+	TravelMembers []TravelPartyMember `json:"-"`
 	// Cohort is the server-only part of a spell cohort cast.
 	Cohort *CohortPlan
 	// MagicWeapon is the live Magic Weapon bonus on the attacking weapon.

@@ -36,7 +36,7 @@ const actorUsage = "Action commands act as your current (newest) character. Put 
 var actorCommands = map[string]bool{
 	"/spirit-guardians": false, "/guardians": false,
 	"/acid-arrow": false, "/bless": false, "/counterspell": false, "/death-save": false, "/spell": false,
-	"/detect-magic": false, "/study-detect-magic": false, "/door": false, "/travel": false, "/stand": false, "/drop-prone": false, "/crawl": false, "/step": false, "/mount": false, "/rest": false,
+	"/detect-magic": false, "/study-detect-magic": false, "/door": false, "/travel": false, "/gm": false, "/stand": false, "/drop-prone": false, "/crawl": false, "/step": false, "/mount": false, "/rest": false,
 	"/saving-throw": false, "/fall": false, "/light": false, "/cover-light": false, "/uncover-light": false, "/dismiss-light": false,
 	"/unpack":  false,
 	"/utilize": false,

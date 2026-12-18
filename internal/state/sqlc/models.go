@@ -479,6 +479,13 @@ type Srd521Transport struct {
 	UpdatedAt   pgtype.Timestamptz
 }
 
+type Srd521TravelParty struct {
+	CampaignID pgtype.UUID
+	LocationID pgtype.UUID
+	Revision   pgtype.UUID
+	MemberIds  []pgtype.UUID
+}
+
 type Srd521VesselDamage struct {
 	EventID    pgtype.UUID
 	CampaignID pgtype.UUID

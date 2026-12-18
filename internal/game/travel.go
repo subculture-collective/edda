@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
@@ -164,6 +165,30 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 		p.Reason = "Stand up from Prone before travelling."
 		return result, nil
 	}
+	party, err := ReadTravelParty(ctx, database, campaign.ID, lock)
+	if err != nil {
+		return nil, err
+	}
+	if party != nil && slices.Contains(party.Members, pc.ID) {
+		if party.Location != *pc.CurrentLocationID {
+			p.Reason = "Refresh the enrolled party ruling."
+			return result, nil
+		}
+		members, reason, err := ReadPartyMembers(ctx, database, campaign, party, result.Clock, lock)
+		if err != nil {
+			return nil, err
+		}
+		if reason != "" {
+			p.Reason = reason
+			return result, nil
+		}
+		result.TravelParty, result.TravelMembers = party, members
+		raw, err := json.Marshal([]any{p.ExpectedRevision, party, members})
+		if err != nil {
+			return nil, err
+		}
+		p.ExpectedRevision = fmt.Sprintf("party-v1:%x", sha256.Sum256(raw))
+	}
 	pace := intent.EntryID
 	if pace != srd521.PaceFast && pace != srd521.PaceNormal && pace != srd521.PaceSlow {
 		return result, nil
@@ -198,6 +223,13 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 			option.Reason = "Route facts include unknown or malformed fields, such as mounts or vehicles, which are not supported."
 		default:
 			plan, err := srd521.PlanTravel(route, pace)
+			forcedSlow := slices.ContainsFunc(result.TravelMembers, func(m TravelPartyMember) bool { return m.Current*2 <= m.Normal })
+			if forcedSlow && plan != nil {
+				plan.MaximumPace = srd521.PaceSlow
+				if pace != srd521.PaceSlow {
+					err = fmt.Errorf("An enrolled traveller is at half Speed or less; only a Slow pace is available.")
+				}
+			}
 			option.Plan = plan
 			if err != nil {
 				option.Reason = err.Error()
@@ -207,6 +239,13 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 				}
 			} else if travelled+plan.Seconds > srd521.TravelDaySeconds {
 				option.Reason = fmt.Sprintf("Travel beyond 8 hours a day requires Extended Travel saving throws, which are not supported; %s travelled today.", travelDuration(travelled))
+			}
+		}
+		if option.Reason == "" && len(result.TravelMembers) > 0 {
+			for _, member := range result.TravelMembers {
+				if member.Day.TravelledOn(result.Clock)+option.Plan.Seconds > srd521.TravelDaySeconds {
+					option.Reason = "An enrolled traveller would exceed the supported eight-hour travel limit."
+				}
 			}
 		}
 		if option.Reason == "" && option.Plan.CheckSkill != "" {
@@ -269,6 +308,9 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 	p.Options = []string{fmt.Sprintf("Travel one segment of at most one hour at a %s pace (%d miles an hour). Pace effect while travelling: %s. No checks are made during the segment; navigation, weather, food and water, forced march and random encounters are not modelled.", pace, srd521.TravelMilesPerHour(pace), strings.Join(srd521.TravelPaceEffects(pace), "; "))}
 	if len(checks) > 0 {
 		p.Options[0] = fmt.Sprintf("Travel at a %s pace. Roll only the selected route’s declared check at departure. The result is recorded for the GM. Either outcome takes you to the known destination. %s.", pace, strings.Join(srd521.TravelPaceEffects(pace), ". "))
+	}
+	if result.TravelParty != nil {
+		p.Options = append(p.Options, fmt.Sprintf("Move all %d explicitly enrolled travellers together; other characters stay in place.", len(result.TravelMembers)))
 	}
 	p.CostStatus = "fixture-only"
 	p.SourceIDs = srd521.TravelSourceIDs()
