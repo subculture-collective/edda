@@ -164,6 +164,7 @@ type CohortPlan struct {
 	Clairvoyance       *ClairvoyancePlan
 	ArcaneSword        *ArcaneSwordRuling
 	ArcaneSwordMark    *srd521.ArcaneSwordMark
+	Hallucinatory  *HallucinatoryPlan
 	// Area is the ruled area of an area spell, and Teleport Misty Step's
 	// destination.
 	Area     *CohortArea
@@ -1182,6 +1183,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 
 var cohortRules = map[string]string{
 	srd521.ArcaneSwordSpell:               "A spectral sword hovers at an authorized point within 90 feet while you concentrate, up to 1 minute. Its first melee spell attack reaches 5 feet from the sword, for 4d12 plus your spellcasting modifier Force on a hit. Retain the 250+ GP miniature sword. On later encounter turns choose a visible destination within 30 feet of the sword and repeat its attack as a Bonus Action.",
+	srd521.HallucinatoryTerrainSpell:      "In ten minutes, alter a known natural 150-foot cube within 300 feet to look, sound, and smell like another natural terrain for 24 hours. No tactile, travel, equipment, structure or creature changes. An authorized witness in the cube only perceives its qualified senses.",
 	srd521.SendingSpell:                   "Send up to 25 words privately to a creature you have met or that a firsthand witness described. The recipient understands and can reply immediately. Different-plane delivery can fail (5%); you learn if it does.",
 	srd521.MessageSpell:                   "Send a staged private whisper to one authorized creature within 120 feet. Only that recipient hears it and can reply privately within one round.",
 	srd521.MagicAuraSpell:                 "Touch a willing creature or an object not worn or carried. The illusion lasts 24 hours, or until dispelled after applying it to the same target on 30 consecutive campaign days.",
@@ -1522,6 +1524,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		blocked, err = prepareBuff(ctx, database, campaign, pc, plan, intent.SlotLevel, rangeFeet, lock)
 	case spell.ID == srd521.ArcaneSwordSpell:
 		blocked, err = prepareArcaneSword(ctx, database, campaign, pc, plan, now, lock)
+	case spell.ID == srd521.HallucinatoryTerrainSpell:
+		blocked, err = prepareHallucinatoryTerrain(ctx, database, campaign, pc, plan, now, lock)
 	case spell.ID == srd521.PrivateSanctumSpell:
 		blocked, err = preparePrivateSanctum(ctx, database, campaign, pc, plan, intent.SlotLevel, now, lock)
 	case srd521.IsArcaneUtility(spell.ID):
@@ -2177,6 +2181,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	if plan.ArcaneSword != nil {
 		revision = append(revision, plan.ArcaneSword, plan.ArcaneSwordMark)
+	}
+	if plan.Hallucinatory != nil {
+		revision = append(revision, plan.Hallucinatory)
 	}
 	if plan.PrivateSanctum != nil {
 		revision = append(revision, plan.PrivateSanctum)

@@ -180,6 +180,9 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 	if id == ArcaneSwordSpell && b.Class != "wizard" && b.Class != "bard" {
 		return false
 	}
+	if id == HallucinatoryTerrainSpell && !slices.Contains([]string{"bard", "druid", "warlock", "wizard"}, b.Class) {
+		return false
+	}
 	if id == ScryingSpell && !slices.Contains([]string{"bard", "cleric", "druid", "warlock", "wizard"}, b.Class) {
 		return false
 	}
@@ -294,6 +297,12 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 	if spell.ID == ArcaneSwordSpell && choice == ArcaneSwordRepeat {
 		if slot != 0 {
 			return "Repeating Arcane Sword takes no slot."
+		}
+		return ""
+	}
+	if spell.ID == HallucinatoryTerrainSpell && choice == HallucinatoryWitness {
+		if slot != 0 {
+			return "The terrain witness review needs no slot."
 		}
 		return ""
 	}

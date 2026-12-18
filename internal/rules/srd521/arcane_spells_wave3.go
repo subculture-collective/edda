@@ -93,6 +93,7 @@ var arcaneWave3Spells = []CohortSpell{
 	{ID: MisleadSpell, Label: "Mislead", Level: 5, Casting: CastingAction, NoVerbal: true, Somatic: true, Concentration: 3600},
 	{ID: ClairvoyanceSpell, Label: "Clairvoyance", Level: 3, Casting: CastingTenMinutes, RangeFeet: ClairvoyanceRangeFeet, Somatic: true, Costly: true, Concentration: ClairvoyanceSeconds, MaterialText: "a jeweled horn or glass eye worth 100+ GP, retained"},
 	{ID: ArcaneSwordSpell, Label: "Arcane Sword", Level: 7, Casting: CastingAction, RangeFeet: ArcaneSwordRange, Somatic: true, Costly: true, Concentration: 60, MaterialText: "a miniature sword worth 250+ GP, retained"},
+	{ID: HallucinatoryTerrainSpell, Label: "Hallucinatory Terrain", Level: 4, Casting: CastingTenMinutes, RangeFeet: HallucinatoryTerrainRange, Somatic: true, MaterialText: "a mushroom"},
 	{ID: ScryingSpell, Label: "Scrying", Level: 5, Casting: CastingTenMinutes, Somatic: true, Costly: true, Concentration: 600, MaterialText: "a focus worth 1,000+ GP, retained"},
 	{ID: PrivateSanctumSpell, Label: "Private Sanctum", Level: 4, Casting: CastingTenMinutes, RangeFeet: PrivateSanctumReach, Somatic: true, MaterialText: "a thin sheet of lead"},
 	{ID: ProgrammedIllusionSpell, Label: "Programmed Illusion", Level: 6, Casting: CastingAction, RangeFeet: ProgrammedIllusionRange, Somatic: true, Costly: true, MaterialText: "jade dust worth 25+ GP, retained"},
@@ -144,6 +145,8 @@ func arcaneWave3Choices(id string) []SpellChoice {
 		return []SpellChoice{{ID: ClairvoyanceSeeing, Label: "Seeing (retained 100+ GP glass eye)"}, {ID: ClairvoyanceHearing, Label: "Hearing (retained 100+ GP jeweled horn)"}, {ID: ClairvoyancePerceive, Label: "Perceive through the selected sense (no action or slot)", Slotless: true}, {ID: ClairvoyanceSwitch, Label: "Switch sense (Bonus Action; no slot)", Slotless: true}}
 	case ArcaneSwordSpell:
 		return []SpellChoice{{ID: ArcaneSwordRepeat, Label: "Move and attack again (Bonus Action; no slot)", Slotless: true}}
+	case HallucinatoryTerrainSpell:
+		return []SpellChoice{{ID: HallucinatoryWitness, Label: "Read a known witness’s authorized terrain impressions (no action or slot)", Slotless: true}}
 	case MagicMouthSpell:
 		return []SpellChoice{{ID: MagicMouthTrigger, Label: "Resolve an observed trigger (no action or slot)", Slotless: true}}
 	case IllusoryScriptSpell:
