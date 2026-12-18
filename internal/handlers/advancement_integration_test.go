@@ -291,6 +291,9 @@ func TestIntegrationMulticlassEntry(t *testing.T) {
 				choices := sorcererMulticlassChoices(1)
 				enter["sorcerer_cantrips"], enter["sorcerer_spells"] = choices.SorcererCantrips, choices.SorcererSpells
 			}
+			if tc.enter == "wizard" {
+				enter["wizard_spellbook"] = wizardMulticlassChoices(1).WizardSpellbook
+			}
 			if tc.enter == "rogue" {
 				enter["skill"] = "perception"
 			}
