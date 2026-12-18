@@ -3,25 +3,6 @@ import { character } from '../fixtures/data';
 import fixture from '../fixtures/srd-check-sheet.json' with { type: 'json' };
 
 for (const width of [1440, 390]) {
-  test(`isolated Barbarian levels 1 through 19 offer fixed and rolled advancement at ${width}px`, async ({ page, game }) => {
-    await page.setViewportSize({ width, height: 844 });
-    let level = 1;
-    await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: { ...character(), rules_version: 'srd-5.2.1', sheet: { ...fixture.sheet, scope: `barbarian-${level}-features-isolated-fixture`, progression: { ...fixture.sheet.progression, current_xp: 999999, next_level_xp: 1 } } } }));
-    await signIn(page); await page.goto('/play/alpha');
-    await page.getByRole('tab', { name: 'Character', exact: true }).click();
-    const menu = page.getByLabel('Character action');
-    for (level = 1; level < 20; level++) {
-      await page.reload();
-      await page.getByRole('tab', { name: 'Character', exact: true }).click();
-      await expect(menu.locator('option[value="advance-level:fixed"]')).toHaveText(`Barbarian level ${level + 1} · fixed HP (7 + Constitution)`);
-      await expect(menu.locator('option[value="advance-level:roll"]')).toHaveText(`Barbarian level ${level + 1} · roll d12 HP`);
-    }
-    expect(game.actions).toEqual([]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  });
-}
-
-for (const width of [1440, 390]) {
   test(`isolated Barbarian 19 to 20 cancels and recovers Primal Champion at ${width}px`, async ({ page, game }) => {
     await page.setViewportSize({ width, height: 844 });
     let level = 19, confirmations = 0;

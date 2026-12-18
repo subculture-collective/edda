@@ -1,5 +1,5 @@
 import { test, expect, signIn } from './fixtures';
-import { character } from '../fixtures/data';
+import { character, timestamp } from '../fixtures/data';
 import fixture from '../fixtures/srd-check-sheet.json' with { type: 'json' };
 
 for (const width of [1440, 390]) {
@@ -110,6 +110,40 @@ for (const width of [1440, 390]) for (const label of ['Cleric', 'Rogue']) {
     await page.reload(); await page.getByRole('tab', { name: 'Character', exact: true }).click();
     await expect(page.getByLabel('Character action').locator('option[value="advance-level:fixed"]')).toHaveCount(0);
     expect(confirmations).toBe(1);
+    expect(game.actions).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}
+
+for (const { label, fixed, die } of [
+  { label: 'Monk', fixed: 5, die: 8 },
+  { label: 'Barbarian', fixed: 7, die: 12 },
+]) for (const width of [1440, 390]) {
+  test(`isolated ${label} levels 1 through 19 offer fixed and rolled advancement at ${width}px`, async ({ page, game }) => {
+    await page.setViewportSize({ width, height: 844 });
+    let level = 1;
+    await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: {
+      ...character(), level, rules_version: 'srd-5.2.1',
+      sheet: {
+        ...fixture.sheet, scope: `${label.toLowerCase()}-${level}-features-isolated-fixture`,
+        progression: { ...fixture.sheet.progression, current_xp: 999999, next_level_xp: 1 },
+      },
+    } }));
+    await signIn(page); await page.goto('/play/alpha');
+    await page.getByRole('tab', { name: 'Character', exact: true }).click();
+    await expect.poll(() => game.sockets.length).toBe(1);
+    const menu = page.getByLabel('Character action');
+    for (; level < 20; level++) {
+      // A completed turn refreshes the sheet without reloading the entire app.
+      if (level > 1) {
+        game.sockets[0].send(JSON.stringify({
+          type: 'result', timestamp: new Date(Date.parse(timestamp) + level * 1000).toISOString(),
+          payload: { narrative: `Reached ${label} level ${level}.`, state_changes: [], choices: [] },
+        }));
+      }
+      await expect(menu.locator('option[value="advance-level:fixed"]')).toHaveText(`${label} level ${level + 1} · fixed HP (${fixed} + Constitution)`);
+      await expect(menu.locator('option[value="advance-level:roll"]')).toHaveText(`${label} level ${level + 1} · roll d${die} HP`);
+    }
     expect(game.actions).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
