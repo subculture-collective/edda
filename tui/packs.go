@@ -37,6 +37,9 @@ func (r *packRequest) command() string {
 	if r.Intent.Kind == srd521.AdvanceLevel {
 		return "advance"
 	}
+	if strings.HasSuffix(r.Intent.EntryID, ":consult") {
+		return "consult"
+	}
 	if strings.Contains(r.Intent.EntryID, ":write-") {
 		return "write-pages"
 	}
@@ -114,7 +117,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		a.turnBusy = false
 		if m.err != nil || m.p == nil || !m.p.Available {
-			if m.p != nil && (m.p.Intent.Kind == srd521.AdvanceLevel || strings.Contains(m.p.Intent.EntryID, ":write-")) {
+			if m.p != nil && (m.p.Intent.Kind == srd521.AdvanceLevel || strings.HasSuffix(m.p.Intent.EntryID, ":consult") || strings.Contains(m.p.Intent.EntryID, ":write-")) {
 				a.systemSay(m.p.Reason)
 			} else {
 				a.systemSay("Action unavailable. Refresh and preview again.")
@@ -147,7 +150,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, false
 		}
 		switch f[0] {
-		case "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack":
+		case "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack":
 		default:
 			return nil, false
 		}
@@ -171,6 +174,22 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 				}, true
 			}
 			a.systemSay("Use /confirm-" + cmd + " or /cancel-" + cmd + ".")
+			return nil, true
+		}
+		if f[0] == "/consult" {
+			reader, supported := a.engine.(interface {
+				PreviewConsult(context.Context, uuid.UUID, uuid.UUID) (*game.ActionPreview, error)
+			})
+			if supported && len(f) == 2 {
+				if id, err := uuid.Parse(f[1]); err == nil {
+					a.turnBusy = true
+					return func() tea.Msg {
+						p, err := reader.PreviewConsult(ctx, campaign, id)
+						return packPreparedMsg{campaign, p, err}
+					}, true
+				}
+			}
+			a.systemSay("Use /consult BOOK-ID from inventory.")
 			return nil, true
 		}
 		if f[0] == "/write-pages" {

@@ -43,6 +43,7 @@ type Check struct {
 	// Tool names a tool the roller uses for this ability check. A Rogue
 	// proficient with Thieves’ Tools adds its Proficiency Bonus (thief.go).
 	Tool          string
+	bookSkill     string
 	trainedTool   bool
 	catalogueTool bool
 	// Raging says the roller's Rage is active, from the server's encounter.
@@ -397,6 +398,14 @@ func CheckModifier(sheet *CharacterSheet, check Check) (Value, []string, error) 
 		modifier = derived(append(modifier.Derivation, Term{Label: label, Value: sheet.Proficiency.Value, SourceID: prefix + "character/tool-proficiency"})...)
 	}
 	sources := []string{prefix + source}
+	if check.bookSkill != "" {
+		if check.Kind != AbilityCheck || check.Ability != "intelligence" || check.Skill != check.bookSkill {
+			return Value{}, nil, fmt.Errorf("book consultation requires the declared Intelligence check")
+		}
+		id := EquipmentIdentityForSlug("book")
+		modifier = derived(append(modifier.Derivation, Term{Label: "Consulted accurate nonfiction", Value: 5, SourceID: id})...)
+		sources = append(sources, id)
+	}
 	if sheet.Exhaustion > 0 {
 		sources = append(sources, exhaustionSource)
 	}
