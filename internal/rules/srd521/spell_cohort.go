@@ -330,7 +330,7 @@ func ParseCohortEntry(entry string) (CohortSpell, string, bool) {
 // component or new effect.
 func FollowUp(choice string) bool {
 	_, contactQuestion := ContactQuestion(choice)
-	return choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == PrivateSanctumStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak
+	return ClairvoyanceFollowUp(choice) || choice == ArcaneSwordRepeat || choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == PrivateSanctumStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || MisleadFollowUp(choice) || choice == SilentImageMove || choice == MajorImageMove || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak
 }
 
 // SpellCohortFixture stores the isolated caster's entitlement, its entitled
@@ -556,6 +556,8 @@ func validCohortConcentration(c *Concentration) bool {
 		return slices.Contains(ProtectionTypes, c.Choice) && len(c.RecipientIDs) == 1
 	case PassWithoutTrace:
 		return c.Choice == "" && len(c.RecipientIDs) >= 1 && len(c.RecipientIDs) <= PassWithoutTraceMaxTargets
+	case MisleadSpell:
+		return c.Choice == "" && len(c.RecipientIDs) <= 1
 	case InvisibilitySpell, GreaterInvisibilitySpell, FlySpell:
 		return c.Choice == "" && len(c.RecipientIDs) >= 1 && len(c.RecipientIDs) <= BuffTargets(c.Spell, 9)
 	case ProtectionFromEvilAndGoodSpell:
@@ -768,22 +770,29 @@ type DispelCheck struct {
 }
 
 type CohortCastReceipt struct {
-	BefuddlementSave *BefuddlementSaveReceipt  `json:"befuddlement_save,omitempty"`
-	RulesVersion     string                    `json:"rules_version"`
-	Kind             string                    `json:"kind"`
-	Spell            string                    `json:"spell"`
-	Label            string                    `json:"label"`
-	Choice           string                    `json:"choice,omitempty"`
-	SlotLevel        int                       `json:"slot_level"`
-	SlotsBefore      int                       `json:"slots_before"`
-	SlotsAfter       int                       `json:"slots_after"`
-	TimeBefore       int                       `json:"time_before"`
-	TimeAfter        int                       `json:"time_after"`
-	Before           *Concentration            `json:"before,omitempty"`
-	After            *Concentration            `json:"after,omitempty"`
-	DispelChecks     []DispelCheck             `json:"dispel_checks,omitempty"`
-	Dispelled        []DispelledLink           `json:"dispelled,omitempty"`
-	MinorIllusion    *MinorIllusionCastReceipt `json:"minor_illusion,omitempty"`
+	BefuddlementSave  *BefuddlementSaveReceipt  `json:"befuddlement_save,omitempty"`
+	RulesVersion      string                    `json:"rules_version"`
+	Kind              string                    `json:"kind"`
+	Spell             string                    `json:"spell"`
+	Label             string                    `json:"label"`
+	Choice            string                    `json:"choice,omitempty"`
+	SlotLevel         int                       `json:"slot_level"`
+	SlotsBefore       int                       `json:"slots_before"`
+	SlotsAfter        int                       `json:"slots_after"`
+	TimeBefore        int                       `json:"time_before"`
+	TimeAfter         int                       `json:"time_after"`
+	Before            *Concentration            `json:"before,omitempty"`
+	After             *Concentration            `json:"after,omitempty"`
+	DispelChecks      []DispelCheck             `json:"dispel_checks,omitempty"`
+	Dispelled         []DispelledLink           `json:"dispelled,omitempty"`
+	MinorIllusion     *MinorIllusionCastReceipt `json:"minor_illusion,omitempty"`
+	MajorImage        *MajorImageCastReceipt    `json:"major_image,omitempty"`
+	MisleadDouble     *MisleadDouble            `json:"mislead_double,omitempty"`
+	MisleadBehavior   *MisleadBehavior          `json:"mislead_behavior,omitempty"`
+	MisleadPerception *MisleadPerception        `json:"mislead_perception,omitempty"`
+	SilentImage       *MajorImageCastReceipt    `json:"silent_image,omitempty"`
+	ArcaneSword       *ArcaneSwordMark          `json:"arcane_sword,omitempty"`
+	DisguiseSelf      *MajorImageCastReceipt    `json:"disguise_self,omitempty"`
 	// Dice is the one effect roll: Sacred Flame damage or Mass Healing Word.
 	Dice  []int `json:"dice,omitempty"`
 	Total int   `json:"total,omitempty"`
@@ -811,13 +820,14 @@ type CohortCastReceipt struct {
 
 // CohortResult is the cast's outcome for one target.
 type CohortResult struct {
-	TargetID   string `json:"target_id,omitempty"`
-	Target     string `json:"target"`
-	Outcome    string `json:"outcome"`
-	HPBefore   *int   `json:"hp_before,omitempty"`
-	HPAfter    *int   `json:"hp_after,omitempty"`
-	Heightened bool   `json:"heightened,omitempty"`
-	DamageDice []int  `json:"damage_dice,omitempty"`
+	TargetID      string               `json:"target_id,omitempty"`
+	Target        string               `json:"target"`
+	Outcome       string               `json:"outcome"`
+	HPBefore      *int                 `json:"hp_before,omitempty"`
+	HPAfter       *int                 `json:"hp_after,omitempty"`
+	Heightened    bool                 `json:"heightened,omitempty"`
+	DamageDice    []int                `json:"damage_dice,omitempty"`
+	PrayerHitDice *PrayerHitDiceResult `json:"prayer_hit_dice,omitempty"`
 }
 
 // BeginCohortCast validates the caster, spends the slot, advances casting time
@@ -847,8 +857,11 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 		if slot != 0 {
 			return nil, fmt.Errorf("no slot is spent")
 		}
-		if (choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortBreak) && (c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.ExpiresAt <= now) {
+		if (ClairvoyanceFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == CohortBreak) && (c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.ExpiresAt <= now) {
 			return nil, fmt.Errorf("%s concentration required", spell.Label)
+		}
+		if (choice == SilentImageMove || choice == MajorImageMove) && (choice != DepictionMoveChoice(spell.ID) || c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.StartedAt > now || c.Concentration.ExpiresAt <= now) {
+			return nil, fmt.Errorf("live Major Image concentration required")
 		}
 		if choice == CohortEnd {
 			if f.Bond == nil || f.Bond.ExpiresAt <= now {

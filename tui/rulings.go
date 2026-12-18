@@ -27,15 +27,21 @@ type gmEngine interface {
 }
 
 type gmControls struct {
-	owner             uuid.UUID
-	scene             *game.RulingScene
-	pending           tea.Cmd
-	druidic           *engine.DruidicRequest
-	age               *engine.BodyAgeRequest
-	beastSpeech       *engine.BeastSpeechRequest
-	illusionRequest   *engine.PreparedAction
-	imageStudyRequest *engine.PreparedAction
-	imageTouchRequest *engine.PreparedAction
+	owner                uuid.UUID
+	scene                *game.RulingScene
+	pending              tea.Cmd
+	druidic              *engine.DruidicRequest
+	age                  *engine.BodyAgeRequest
+	beastSpeech          *engine.BeastSpeechRequest
+	illusionRequest      *engine.PreparedAction
+	imageStudyRequest    *engine.PreparedAction
+	imageTouchRequest    *engine.PreparedAction
+	majorStudyRequest    *engine.PreparedAction
+	majorTouchRequest    *engine.PreparedAction
+	silentStudyRequest   *engine.PreparedAction
+	silentTouchRequest   *engine.PreparedAction
+	disguiseStudyRequest *engine.PreparedAction
+	disguiseTouchRequest *engine.PreparedAction
 }
 type gmSceneMsg struct {
 	scene *game.RulingScene
@@ -74,7 +80,7 @@ func (a *App) enableRulings(user uuid.UUID) {
 	}
 }
 
-const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm backpack-volume ITEM-ID MILLIFTCUBED · /gm movement walk|climb|swim not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm hearing (private current listener contacts) · /gm illusion JSON (sound or image declaration; then /confirm-gm) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm food 0 | /gm food 1|2|3 NUMBER discard | /gm food 4 NUMBER · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat"
+const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm backpack-volume ITEM-ID MILLIFTCUBED · /gm movement walk|climb|swim not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm script-read ITEM-ID FEET readable|unreadable clear|blocked known-effect|unknown-effect · /gm hearing (private current listener contacts) · /gm illusion JSON (sound or image declaration; then /confirm-gm) · /gm major-image JSON (sensory depiction; then /confirm-gm) · /gm major-image-move JSON (current live move; then /confirm-gm) · /gm silent-image or /gm silent-image-move JSON (visual-only source; then /confirm-gm) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm food 0 | /gm food 1|2|3 NUMBER discard | /gm food 4 NUMBER · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat · /gm oil-square FEET current|step [creature IDs]"
 
 func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 	if cmd, handled := a.updateDruidic(msg); handled {
@@ -177,6 +183,12 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		for i, o := range g.scene.WeatherFlames {
 			text += fmt.Sprintf("Flame %d. %s (%s). ", i+1, o.Name, o.Mode)
+		}
+		if g.scene.OilSquareRevision != "" {
+			text += "Known Oil square: use /gm oil-square FEET current|step [creature IDs]. "
+			for _, c := range g.scene.OilSquareChoices {
+				text += fmt.Sprintf("%s (%s). ", c.Name, c.ID)
+			}
 		}
 		if g.scene.IceRevision != "" {
 			text += fmt.Sprintf("Ice occupancy tracked: %t, currently on ice: %t. ", g.scene.IceTracked, g.scene.IceOccupied)
@@ -306,6 +318,19 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 		s := g.scene
 		summary := ""
 		switch {
+		case fields[1] == "script-read" && len(fields) == 7 && s.Location != nil:
+			reader, ok := a.engine.(interface {
+				SetScriptRead(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, srd521.ScriptReadRuling) error
+			})
+			item, err := uuid.Parse(fields[2])
+			feet, parse := strconv.Atoi(fields[3])
+			if !ok || err != nil || parse != nil || item == uuid.Nil || feet < 0 || (fields[4] != "readable" && fields[4] != "unreadable") || (fields[5] != "clear" && fields[5] != "blocked") || (fields[6] != "known-effect" && fields[6] != "unknown-effect") {
+				break
+			}
+			readable, clear, known := fields[4] == "readable", fields[5] == "clear", fields[6] == "known-effect"
+			ruling := srd521.ScriptReadRuling{Profile: "illusory-script-read-v1", Location: *s.Location, Item: item, Readable: &readable, Distance: &feet, ClearPath: &clear, EffectKnown: &known}
+			summary = fmt.Sprintf("Record this writing's measured reading distance: %d feet; %s; %s path; %s. This does not cast a spell.", feet, fields[4], fields[5], fields[6])
+			g.pending = func() tea.Msg { return gmSavedMsg{reader.SetScriptRead(ctx, campaign, owner, s.Actor, ruling)} }
 		case fields[1] == "backpack-volume" && len(fields) == 4:
 			reader, ok := a.engine.(interface {
 				DeclareBackpackVolume(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, int64) error
@@ -461,6 +486,84 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 				r, err := service.DeclareNutritionDay(ctx, campaign, owner, d)
 				return gmFoodSavedMsg{r, err}
 			}
+		case fields[1] == "silent-image-move" && len(fields) >= 3 && s.Location != nil:
+			var d srd521.MajorImageMoveRuling
+			raw := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(m.Input), "/gm silent-image-move"))
+			svc, ok := a.engine.(interface {
+				SetSilentImageMoveRuling(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, srd521.MajorImageMoveRuling) error
+			})
+			decoder := json.NewDecoder(strings.NewReader(raw))
+			decoder.DisallowUnknownFields()
+			if decoder.Decode(&d) != nil || decoder.Decode(new(any)) != io.EOF || !ok || d.Destination.Scene != *s.Location || d.Destination.SpellID() != srd521.SilentImageSpell || !d.Destination.ValidMove() {
+				break
+			}
+			summary = "Authorize the current Silent Image's next visual destination; confirm its Magic action separately"
+			g.pending = func() tea.Msg { return gmSavedMsg{svc.SetSilentImageMoveRuling(ctx, campaign, owner, s.Actor, d)} }
+		case fields[1] == "disguise-audience" && len(fields) >= 3 && s.Location != nil:
+			var d srd521.DisguiseAudience
+			raw := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(m.Input), "/gm disguise-audience"))
+			svc, ok := a.engine.(interface {
+				SetDisguiseAudience(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, srd521.DisguiseAudience) error
+			})
+			decoder := json.NewDecoder(strings.NewReader(raw))
+			decoder.DisallowUnknownFields()
+			if decoder.Decode(&d) != nil || decoder.Decode(new(any)) != io.EOF || !ok || d.Scene != *s.Location || !d.Valid() {
+				break
+			}
+			summary = "Authorize or revoke observers of the exact still-live body disguise"
+			g.pending = func() tea.Msg { return gmSavedMsg{svc.SetDisguiseAudience(ctx, campaign, owner, s.Actor, d)} }
+		case fields[1] == "disguise-self" && len(fields) >= 3 && s.Location != nil:
+			var d srd521.DisguiseRuling
+			raw := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(m.Input), "/gm disguise-self"))
+			svc, ok := a.engine.(interface {
+				SetDisguiseSelfRuling(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, srd521.DisguiseRuling) error
+			})
+			decoder := json.NewDecoder(strings.NewReader(raw))
+			decoder.DisallowUnknownFields()
+			if decoder.Decode(&d) != nil || decoder.Decode(new(any)) != io.EOF || !ok || d.Scene != *s.Location || !d.Valid() {
+				break
+			}
+			summary = "Authorize witnessed body and apparent personal gear; cast separately"
+			g.pending = func() tea.Msg { return gmSavedMsg{svc.SetDisguiseSelfRuling(ctx, campaign, owner, s.Actor, d)} }
+		case fields[1] == "silent-image" && len(fields) >= 3 && s.Location != nil:
+			var d srd521.MajorImageRuling
+			raw := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(m.Input), "/gm silent-image"))
+			svc, ok := a.engine.(interface {
+				SetSilentImageRuling(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, srd521.MajorImageRuling) error
+			})
+			decoder := json.NewDecoder(strings.NewReader(raw))
+			decoder.DisallowUnknownFields()
+			if decoder.Decode(&d) != nil || decoder.Decode(new(any)) != io.EOF || !ok || d.Scene != *s.Location || d.SpellID() != srd521.SilentImageSpell || !d.Valid() {
+				break
+			}
+			summary = "Authorize a visual-only Silent Image at the chosen point; cast separately"
+			g.pending = func() tea.Msg { return gmSavedMsg{svc.SetSilentImageRuling(ctx, campaign, owner, s.Actor, d)} }
+		case fields[1] == "major-image-move" && len(fields) >= 3 && s.Location != nil:
+			var d srd521.MajorImageMoveRuling
+			raw := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(m.Input), "/gm major-image-move"))
+			svc, ok := a.engine.(interface {
+				SetMajorImageMoveRuling(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, srd521.MajorImageMoveRuling) error
+			})
+			decoder := json.NewDecoder(strings.NewReader(raw))
+			decoder.DisallowUnknownFields()
+			if decoder.Decode(&d) != nil || decoder.Decode(new(any)) != io.EOF || !ok || d.Destination.Scene != *s.Location || !d.Destination.ValidMove() {
+				break
+			}
+			summary = "Authorize the current cast's next moved depiction; the actual Magic action is separately confirmed"
+			g.pending = func() tea.Msg { return gmSavedMsg{svc.SetMajorImageMoveRuling(ctx, campaign, owner, s.Actor, d)} }
+		case fields[1] == "major-image" && len(fields) >= 3 && s.Location != nil:
+			var d srd521.MajorImageRuling
+			raw := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(m.Input), "/gm major-image"))
+			svc, ok := a.engine.(interface {
+				SetMajorImageRuling(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, srd521.MajorImageRuling) error
+			})
+			decoder := json.NewDecoder(strings.NewReader(raw))
+			decoder.DisallowUnknownFields()
+			if decoder.Decode(&d) != nil || decoder.Decode(new(any)) != io.EOF || !ok || d.Scene != *s.Location || !d.Valid() {
+				break
+			}
+			summary = "Record the current sensory depiction declaration; the level 3 spell is confirmed separately"
+			g.pending = func() tea.Msg { return gmSavedMsg{svc.SetMajorImageRuling(ctx, campaign, owner, s.Actor, d)} }
 		case fields[1] == "illusion" && len(fields) >= 3 && s.Location != nil:
 			var d srd521.MinorIllusionRuling
 			raw := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(m.Input), "/gm illusion"))
@@ -756,6 +859,37 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			}
 			summary = fmt.Sprintf("Known unlocked door %s, %s, %d feet away", d.Name, d.State, feet)
 			g.pending = func() tea.Msg { _, err := service.DeclareDoor(ctx, campaign, owner, d); return gmSavedMsg{err} }
+		case fields[1] == "oil-square" && len(fields) >= 4 && s.Location != nil && s.OilSquareRevision != "":
+			service, ok := service.(interface {
+				DeclareOilSquare(context.Context, uuid.UUID, uuid.UUID, game.OilSquareRuling) error
+			})
+			if !ok {
+				break
+			}
+			feet, err := strconv.Atoi(fields[2])
+			if err != nil || fields[3] != "current" && fields[3] != "step" {
+				break
+			}
+			members := []uuid.UUID{}
+			valid := true
+			for _, arg := range fields[4:] {
+				id, err := uuid.Parse(arg)
+				if err != nil {
+					valid = false
+					break
+				}
+				members = append(members, id)
+			}
+			if !valid {
+				break
+			}
+			level := true
+			d := game.OilSquareRuling{Actor: s.Actor, Location: *s.Location, Revision: s.OilSquareRevision, Square: s.OilSquareID, Distance: &feet, Level: &level, Size: 5, Members: members, Step: fields[3] == "step"}
+			if d.Validate() != nil {
+				break
+			}
+			summary = fmt.Sprintf("Confirm actual level 5-foot Oil square, %d feet, %s membership of %d known creatures", feet, fields[3], len(members))
+			g.pending = func() tea.Msg { return gmSavedMsg{service.DeclareOilSquare(ctx, campaign, owner, d)} }
 		case fields[1] == "ice" && len(fields) == 4 && s.Location != nil && s.IceRevision != "":
 			movement, ok := service.(interface {
 				DeclareMovementStep(context.Context, uuid.UUID, uuid.UUID, game.MovementRuling) error

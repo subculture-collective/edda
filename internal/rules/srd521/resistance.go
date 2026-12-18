@@ -156,8 +156,9 @@ type ResistanceReceipt struct {
 	SourceIDs    []string         `json:"source_ids"`
 	// Reduced is the Resistance cantrip's reduction of this instance, and
 	// Shared the account of Warding Bond dealing it to the bond's caster.
-	Reduced *DamageReduction `json:"reduced,omitempty"`
-	Shared  string           `json:"shared,omitempty"`
+	Reduced  *DamageReduction `json:"reduced,omitempty"`
+	Shared   string           `json:"shared,omitempty"`
+	OilExtra int              `json:"oil_extra,omitempty"`
 }
 
 // DamageReduction is the 1d4 the Resistance cantrip took from damage of its

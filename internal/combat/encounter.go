@@ -417,6 +417,7 @@ type TurnBudget struct {
 type Encounter struct {
 	// Actual current location precipitation is re-read from its GM owner.
 	SceneWeather                  string       `json:"-"`
+	OilSquare                     *OilSquare   `json:"oil_square,omitempty"`
 	Ice                           *SlipperyIce `json:"slippery_ice,omitempty"`
 	iceStep                       string
 	iceStepKind                   string
@@ -1236,7 +1237,13 @@ func (e *Encounter) PlayerAttack() (srd521.IncomingAttack, []string, error) {
 	if e.Space == nil || e.Space.DistanceFeet == nil {
 		return srd521.IncomingAttack{}, nil, fmt.Errorf("Clarify spatial facts before attacking.")
 	}
-	facts, err := srd521.ConditionAttack(e.seenBy(*e.player(), *e.npc()), e.seenBy(*e.npc(), *e.player()), *e.Space.DistanceFeet <= 5, e.Sees)
+	return e.PlayerAttackFrom(*e.Space.DistanceFeet)
+}
+
+// PlayerAttackFrom uses the attack origin solely for proximity-dependent
+// attack effects. Caster sight and every condition keep their original owner.
+func (e *Encounter) PlayerAttackFrom(distance int) (srd521.IncomingAttack, []string, error) {
+	facts, err := srd521.ConditionAttack(e.seenBy(*e.player(), *e.npc()), e.seenBy(*e.npc(), *e.player()), distance <= 5, e.Sees)
 	if err != nil {
 		return srd521.IncomingAttack{}, nil, err
 	}
@@ -1619,6 +1626,13 @@ func (e *Encounter) PlayerAttackDisadvantage() []string {
 
 // StandCost is the movement the active actor spends to end its Prone condition.
 func (e *Encounter) StandCost() int { speed, _, _ := e.walkingBudget(); return speed / 2 }
+
+// CurrentWalkingSpeed is the active actor's effective walking Speed, not its
+// remaining Movement or a greater substitute such as Fly Speed.
+func (e *Encounter) CurrentWalkingSpeed() (int, error) {
+	speed, _, err := e.walkingBudget()
+	return speed, err
+}
 
 func (e *Encounter) walkingBudget() (int, int, error) {
 	if e.Budget.SpeedZero {

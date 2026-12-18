@@ -20,6 +20,8 @@ import (
 // ItemPlan is the server-only part of an item action: the item row, the
 // actor's other attunements and what the use costs.
 type ItemPlan struct {
+	HeldSummons  *HeldSummonsPlan
+	OilSquare    *OilSquarePlan
 	Lamp         *LampPlan
 	Goodberry    *GoodberryPlan
 	Book         *BookConsultation
@@ -62,6 +64,12 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 	}
 	preview.Available, preview.Modifier = false, nil
 	preview.Reason = "Choose one of your items."
+	if gem, found := strings.CutSuffix(intent.EntryID, InstantSummonsCrushSuffix); found {
+		return prepareHeldSummons(ctx, database, campaign, pc, intent, result, gem, lock)
+	}
+	if strings.HasSuffix(intent.EntryID, srd521.OilSquarePour) || strings.HasSuffix(intent.EntryID, srd521.OilSquareIgnite) {
+		return prepareOilSquare(ctx, database, campaign, pc, intent, result, lock)
+	}
 	rawBerry, giveBerry := strings.CutSuffix(intent.EntryID, ":give")
 	rawBerry, eatBerry := strings.CutSuffix(rawBerry, ":eat")
 	if giveBerry || eatBerry {
@@ -414,7 +422,7 @@ func (s *StoredAction) SpendKind(intent ActionIntent) string {
 		return srd521.ItemUseBonus
 	}
 	// A Utilize may be paid for with Haste's extra action.
-	if s.Item != nil && intent.Kind == srd521.ItemUse && (s.Item.Lamp != nil || srd521.ItemActivation(s.Item.Record.ID) == srd521.ActionUtilize) {
+	if s.Item != nil && intent.Kind == srd521.ItemUse && (s.Item.Lamp != nil || s.Item.OilSquare != nil || srd521.ItemActivation(s.Item.Record.ID) == srd521.ActionUtilize) {
 		return combat.EncounterUtilize
 	}
 	return SpendKind(intent)

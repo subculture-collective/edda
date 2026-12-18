@@ -68,6 +68,9 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 	if !activeEncounter(encounter) {
 		return nil
 	}
+	if err := r.syncOilSquare(ctx, encounter); err != nil || !activeEncounter(encounter) {
+		return err
+	}
 	// Damage since the last settling owes Hideous Laughter's saves.
 	if err := r.laughterDamageSaves(ctx, encounter); err != nil || !activeEncounter(encounter) {
 		return err
@@ -412,6 +415,9 @@ func (c *areaCaster) hpNow(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID)
 // the end of Ice Storm's terrain at the end of the caster's next turn.
 func (r *emanationRun) areaTurnEnd(ctx context.Context, encounter *combat.Encounter) error {
 	if err := r.syncAreas(ctx, encounter); err != nil || !activeEncounter(encounter) {
+		return err
+	}
+	if err := r.oilTurnEnd(ctx, encounter); err != nil || !activeEncounter(encounter) {
 		return err
 	}
 	creature := encounter.Active().ID

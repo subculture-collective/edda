@@ -18,6 +18,9 @@ import (
 // for attunement the Short Rest's hour and the dawns it passes.
 func confirmItemActivation(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, prepared *game.StoredAction, request PreparedAction, dice srd521.Dice) (*srd521.ItemReceipt, error) {
 	plan := prepared.Item
+	if plan != nil && plan.OilSquare != nil {
+		return confirmOilSquare(ctx, tx, campaignID, pc, prepared, request)
+	}
 	if plan != nil && plan.Goodberry != nil {
 		return confirmGoodberry(ctx, tx, campaignID, pc, prepared, request)
 	}
@@ -30,6 +33,9 @@ func confirmItemActivation(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	if item.Attuned {
 		r.AttunedBefore++
 		r.AttunedAfter++
+	}
+	if plan.HeldSummons != nil {
+		return confirmHeldSummons(ctx, tx, campaignID, pc.ID, plan.HeldSummons, r)
 	}
 	if plan.Lamp != nil {
 		return confirmLamp(ctx, tx, campaignID, pc.ID, plan.Lamp, r)

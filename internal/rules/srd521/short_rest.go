@@ -344,20 +344,9 @@ func FeatureShortRest(b *Build, sheet *CharacterSheet, entry, actionID string, n
 		return nil, fmt.Errorf("Memorize Spell refused: %s", reason)
 	}
 	r := &EffectReceipt{RulesVersion: "srd-5.2.1", Kind: ShortRest, TimeBefore: now, TimeAfter: now + 3600, HPBefore: sheet.HP.Value, HPAfter: sheet.HP.Value, HitDiceBefore: b.HitDice, SourceIDs: []string{prefix + "rules-glossary/short-rest", prefix + "character/hit-dice"}}
-	constitution := sheet.Abilities["constitution"].Modifier.Value
-	for range spend {
-		if r.HPAfter >= sheet.MaxHP.Value {
-			break
-		}
-		v := dice.Intn(sides)
-		if v < 0 || v >= sides {
-			return nil, fmt.Errorf("invalid d%d", sides)
-		}
-		r.HealingDice = append(r.HealingDice, v+1)
-		b.HitDice--
-		r.HPAfter = min(sheet.MaxHP.Value, r.HPAfter+max(1, v+1+constitution))
+	if err := spendRestHitDice(b, sheet, spend, sides, r, dice); err != nil {
+		return nil, err
 	}
-	r.HitDiceAfter = b.HitDice
 	r.Reason = fmt.Sprintf("Completed one-hour Short Rest; spent %d of %d chosen d%d Hit Dice.", len(r.HealingDice), spend, sides)
 	if len(r.HealingDice) < spend {
 		r.Reason += " HP reached its maximum, so the rest were kept."
@@ -393,4 +382,23 @@ func FeatureShortRest(b *Build, sheet *CharacterSheet, entry, actionID string, n
 		return nil, err
 	}
 	return r, nil
+}
+
+// spendRestHitDice records only actual Hit Dice rolled, with no recovery or elapsed time.
+func spendRestHitDice(b *Build, sheet *CharacterSheet, spend, sides int, r *EffectReceipt, dice Dice) error {
+	constitution := sheet.Abilities["constitution"].Modifier.Value
+	for range spend {
+		if r.HPAfter >= sheet.MaxHP.Value {
+			break
+		}
+		v := dice.Intn(sides)
+		if v < 0 || v >= sides {
+			return fmt.Errorf("invalid d%d", sides)
+		}
+		r.HealingDice = append(r.HealingDice, v+1)
+		b.HitDice--
+		r.HPAfter = min(sheet.MaxHP.Value, r.HPAfter+max(1, v+1+constitution))
+	}
+	r.HitDiceAfter = b.HitDice
+	return nil
 }

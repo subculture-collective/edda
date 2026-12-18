@@ -32,8 +32,14 @@ type toolEngine interface {
 }
 
 func (r *packRequest) command() string {
+	if strings.HasSuffix(r.Intent.EntryID, srd521.OilSquarePour) || strings.HasSuffix(r.Intent.EntryID, srd521.OilSquareIgnite) {
+		return "oil-space"
+	}
 	if strings.HasSuffix(r.Intent.EntryID, ":eat") || strings.HasSuffix(r.Intent.EntryID, ":give") {
 		return "berry"
+	}
+	if r.Intent.Kind == srd521.OilDouse {
+		return "oil-douse"
 	}
 	if srd521.IsEquipment(r.Intent.Kind) {
 		return "armor"
@@ -55,6 +61,9 @@ func (r *packRequest) command() string {
 	}
 	if r.Intent.Kind == srd521.AdvanceLevel {
 		return "advance"
+	}
+	if strings.HasSuffix(r.Intent.EntryID, game.InstantSummonsCrushSuffix) {
+		return "crush-summons"
 	}
 	if strings.Contains(r.Intent.EntryID, ":lamp-") {
 		return "lamp"
@@ -109,6 +118,9 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 		if strings.HasSuffix(m.p.Intent.EntryID, ":give") {
 			command, what, usage = "berry", "Goodberry recipient", "/berry-give BERRY-ID TARGET-ID"
 		}
+		if m.p.Intent.Kind == srd521.OilDouse {
+			command, what, usage = "oil-douse", "Oil", "/oil-douse OIL-ID TARGET-ID"
+		}
 		if m.p.Intent.Kind == combat.EncounterUnarmed {
 			command, what, usage = "champion-unarmed", "Champion Unarmed Strike", "/champion-unarmed TARGET-ID"
 		}
@@ -149,7 +161,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		a.turnBusy = false
 		if m.err != nil || m.p == nil || !m.p.Available {
-			if m.p != nil && (srd521.IsEquipment(m.p.Intent.Kind) || m.p.Intent.Kind == srd521.AdvanceLevel || m.p.Intent.Kind == combat.EncounterEndTurn || m.p.Intent.Kind == srd521.HeroicWarrior || strings.HasSuffix(m.p.Intent.EntryID, ":consult") || strings.Contains(m.p.Intent.EntryID, ":write-") || strings.HasSuffix(m.p.Intent.EntryID, ":eat") || strings.HasSuffix(m.p.Intent.EntryID, ":give") || strings.Contains(m.p.Intent.EntryID, ":lamp-")) {
+			if m.p != nil && (strings.HasSuffix(m.p.Intent.EntryID, srd521.OilSquarePour) || strings.HasSuffix(m.p.Intent.EntryID, srd521.OilSquareIgnite) || srd521.IsEquipment(m.p.Intent.Kind) || m.p.Intent.Kind == srd521.AdvanceLevel || m.p.Intent.Kind == combat.EncounterEndTurn || m.p.Intent.Kind == srd521.HeroicWarrior || strings.HasSuffix(m.p.Intent.EntryID, ":consult") || strings.Contains(m.p.Intent.EntryID, ":write-") || strings.HasSuffix(m.p.Intent.EntryID, ":eat") || strings.HasSuffix(m.p.Intent.EntryID, ":give") || strings.Contains(m.p.Intent.EntryID, ":lamp-")) {
 				a.systemSay(m.p.Reason)
 			} else {
 				a.systemSay("Action unavailable. Refresh and preview again.")
@@ -182,7 +194,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, false
 		}
 		switch f[0] {
-		case "/berry-eat", "/berry-give", "/confirm-berry", "/cancel-berry", "/lamp", "/confirm-lamp", "/cancel-lamp", "/don", "/doff", "/confirm-armor", "/cancel-armor", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack", "/champion-initiative", "/confirm-champion-initiative", "/cancel-champion-initiative", "/champion-unarmed", "/confirm-champion-unarmed", "/cancel-champion-unarmed", "/champion-end-turn", "/confirm-champion-end-turn", "/cancel-champion-end-turn", "/heroic-warrior", "/confirm-heroic-warrior", "/cancel-heroic-warrior":
+		case "/oil-douse", "/confirm-oil-douse", "/cancel-oil-douse", "/berry-eat", "/berry-give", "/confirm-berry", "/cancel-berry", "/crush-summons", "/confirm-crush-summons", "/cancel-crush-summons", "/oil-space", "/confirm-oil-space", "/cancel-oil-space", "/lamp", "/confirm-lamp", "/cancel-lamp", "/don", "/doff", "/confirm-armor", "/cancel-armor", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack", "/champion-initiative", "/confirm-champion-initiative", "/cancel-champion-initiative", "/champion-unarmed", "/confirm-champion-unarmed", "/cancel-champion-unarmed", "/champion-end-turn", "/confirm-champion-end-turn", "/cancel-champion-end-turn", "/heroic-warrior", "/confirm-heroic-warrior", "/cancel-heroic-warrior":
 		default:
 			return nil, false
 		}
@@ -206,6 +218,38 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 				}, true
 			}
 			a.systemSay("Use /confirm-" + cmd + " or /cancel-" + cmd + ".")
+			return nil, true
+		}
+		if f[0] == "/crush-summons" {
+			reader, ok := a.engine.(interface {
+				PreviewHeldSummons(context.Context, uuid.UUID, uuid.UUID) (*game.ActionPreview, error)
+			})
+			if ok && len(f) == 2 {
+				if id, err := uuid.Parse(f[1]); err == nil {
+					a.turnBusy = true
+					return func() tea.Msg {
+						p, err := reader.PreviewHeldSummons(ctx, campaign, id)
+						return packPreparedMsg{campaign, p, err}
+					}, true
+				}
+			}
+			a.systemSay("Use /crush-summons SAPPHIRE-ID.")
+			return nil, true
+		}
+		if f[0] == "/oil-space" {
+			reader, ok := a.engine.(interface {
+				PreviewOilSquare(context.Context, uuid.UUID, uuid.UUID, bool) (*game.ActionPreview, error)
+			})
+			if ok && len(f) == 3 && (f[2] == "pour" || f[2] == "ignite") {
+				if id, err := uuid.Parse(f[1]); err == nil && id != uuid.Nil {
+					a.turnBusy = true
+					return func() tea.Msg {
+						p, err := reader.PreviewOilSquare(ctx, campaign, id, f[2] == "ignite")
+						return packPreparedMsg{campaign, p, err}
+					}, true
+				}
+			}
+			a.systemSay("Use /oil-space ITEM-ID pour|ignite.")
 			return nil, true
 		}
 		if f[0] == "/lamp" {
@@ -247,6 +291,30 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 				}
 			}
 			a.systemSay("Use /berry-eat BERRY-ID or /berry-give BERRY-ID [TARGET-ID].")
+			return nil, true
+		}
+		if f[0] == "/oil-douse" {
+			reader, ok := a.engine.(interface {
+				PreviewOilDouse(context.Context, uuid.UUID, uuid.UUID) (*game.ActionPreview, error)
+			})
+			if ok && (len(f) == 2 || len(f) == 3) {
+				id, err := uuid.Parse(f[1])
+				var target uuid.UUID
+				if len(f) == 3 && err == nil {
+					target, err = uuid.Parse(f[2])
+					if target == uuid.Nil {
+						err = errors.New("missing target")
+					}
+				}
+				if err == nil && id != uuid.Nil {
+					a.turnBusy = true
+					return func() tea.Msg {
+						p, err := reader.PreviewOilDouse(ctx, campaign, id)
+						return weaponAttackPreparedMsg{packPreparedMsg{campaign, p, err}, target}
+					}, true
+				}
+			}
+			a.systemSay("Use /oil-douse OIL-ID [KNOWN-TARGET-ID]. Omit target to list eligible creatures and agreed objects.")
 			return nil, true
 		}
 		if f[0] == "/don" || f[0] == "/doff" {

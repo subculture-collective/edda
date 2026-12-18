@@ -534,7 +534,7 @@ owner's private travel record shows actual minutes and weighted charge.
 
 A qualified Bard or Warlock Mystic Arcanum grants one hour of Glibness to its own caster. Immediately after the caster's actual confirmed Charisma check, choose `/spell glibness:glibness-replace` or `/spell glibness:glibness-keep`; replacement changes only the kept rolled number to 15, retaining its original dice and all modifiers, and takes no action or slot. No decision is forced. The truth-magic effect remains unqualified.
 
-Instant Summons marks: `PUT /character/instant-summons` is the owner-only source for continuous touch of separate, individually recorded sapphires and exact longest dimensions of the caster's known source-weighed objects. A valid spell (one minute or eleven as a Ritual) binds a unique unused 1,000+ GP sapphire to an object no heavier than 10 pounds or longer than 6 feet; both rows retain private source mark IDs and the gem remains physical, though it cannot mark again. The mark has no scheduled expiry. Recall and held-object disclosure are separate unqualified effects.
+Instant Summons marks: `PUT /character/instant-summons` is the owner-only source for continuous touch of separate, individually recorded sapphires and exact longest dimensions of the caster's known source-weighed objects. A valid spell (one minute or eleven as a Ritual) binds a unique unused 1,000+ GP sapphire to an object no heavier than 10 pounds or longer than 6 feet; both rows retain private source mark IDs and the gem remains physical, though it cannot mark again. The mark has no scheduled expiry. Recall remains unavailable. The carried-object branch is described below.
 
 ### Burning creature hazard (SRD 5.2.1 pp.12, 178)
 
@@ -925,3 +925,42 @@ after that boundary. **Review your illusion’s current phase** reports the
 caster’s saved state without replaying its performance. The game does not
 generate audio or interpret scripts as instructions. Contact-based discovery
 and Study remain separate.
+### Agreed Glass Bottle (bounded Shatter and Fire Bolt target)
+
+The campaign owner can POST `/rulings/glass-bottle` with `actor_id`,
+`location_id`, `object_id` and profile `tiny-fragile-glass-bottle-13-2-v1`.
+This confirms one previously known, visible, nonmagical, unattended scene
+object with explicit AC 13 as a Tiny fragile Glass Bottle (2 HP). Its printed
+capacity is 1½ pints; this adapter neither fills it nor tracks liquid. It does
+not infer material, capacity, liquid contents, or hit points for other glass
+objects. Shatter now damages this exact object persistently and a bottle at
+zero HP no longer appears among spell targets. A second ruling cannot
+replace the profile or reset HP. The damage receipt does not publish GM-only
+object properties. Ordinary Shatter spell confirmation is unchanged; no general
+object action, filling, spilled-liquid effects, alternate
+rolled HP selector, or True Polymorph mode is supplied. #1731 remains open.
+
+The same profile now accepts actual Fire Bolt damage and Oil target
+dousing. It has no ability scores, so Oil uses the pinned automatic
+failed-save rule; the source adds exactly 5 Fire only on actual damage
+before the saved coating expires. Generic world data does not expose raw
+object HP or coating receipts.
+### Instant Summons: another character carrying the marked object
+
+The owner can confirm an accepted physical handoff of the caster's existing
+marked singleton with `POST /rulings/summons-handoff`: supply
+`from_actor_id`, `to_actor_id`, `object_id`, the actors' common saved
+`location_id`, and `accepted: true`. Both actors must be active, co-located,
+and out of an encounter. The object must be a carried, unequipped singleton
+with the caster's mark; it cannot be loaded cargo. This records the actual
+item transfer, not a player request to transfer arbitrary equipment.
+
+The caster can then use **Marked sapphires** or `/crush-summons SAPPHIRE-ID`
+and confirm. This Magic action speaks the object's name, consumes the gem,
+and privately reports the actual other character and current saved location
+without moving the item. The spell mark ends and unrelated inscriptions stay.
+This bounded branch does not infer NPC inventory, cargo, unknown carriers,
+unheld stashes, in-encounter disclosure, or the separate recall effect.
+### Known level Oil square
+
+The `/rulings/oil-square` owner route (TUI `/gm oil-square FEET current|step [creature IDs]`) binds the adjudicated five-foot level square to its current location, encounter revision, and actual known membership. The declaration never consumes or ignites Oil. Initial membership is current, later declarations identify the same square; a next-step ruling may change only the walking actor's membership, never invent NPC movement. Changing current observed burning membership settles on an actual end-turn action. The server binds each ruling to its own private receipt, rejects forged/stale/replayed writes, and exposes known names only.

@@ -5,8 +5,10 @@ package handlers_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -50,13 +52,45 @@ func TestIntegrationPrayerOfHealingShortRestBenefit(t *testing.T) {
 	ser := e.paladin("Ser", 3, 7)
 	// The Fighter fixture is not a class feature fixture: it heals and gets no rest.
 	e.exec(`UPDATE player_characters SET hp=3 WHERE id=$1`, e.bram)
+	full := e.paladin("Full", 1, 7)
+	e.exec(`UPDATE player_characters SET hp=max_hp WHERE id=$1`, full)
 	before := campaignSnapshot(t, e.campaign)
 	p := e.prepare(e.spell("prayer-of-healing", 2))
+	spend := map[uuid.UUID]int{ser: 2, full: 1}
+	for _, target := range p.Targets {
+		if spend[target.ID] > 0 && target.PrayerHitDice != 11 {
+			t.Fatalf("actual available dice weren't offered: %+v", target)
+		}
+	}
 	if !p.Available || e.dice.calls != 0 || campaignSnapshot(t, e.campaign) != before {
 		t.Fatalf("preview wrote or rolled: %+v", p)
 	}
 	// A failed history write leaves everything as it was.
-	req := e.request(e.spell("prayer-of-healing", 2), ser, e.bram, e.mira)
+	req := e.request(e.spell("prayer-of-healing", 2), ser, e.bram, e.mira, full)
+	for _, invalid := range []map[uuid.UUID]int{{uuid.New(): 1}, {ser: 12}, {e.bram: 1}, {ser: 0}} {
+		req.PrayerHitDice = invalid
+		if _, err := e.engine().ConfirmAction(context.Background(), e.campaign, req); !errors.Is(err, engine.ErrActionRefresh) || campaignSnapshot(t, e.campaign) != before {
+			t.Fatalf("invalid spend committed: %v", err)
+		}
+	}
+	fresh := req
+	fresh.PrayerHitDice = spend
+	e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,hit_dice}','10') WHERE id=$1`, ser)
+	if _, err := e.engine().ConfirmAction(context.Background(), e.campaign, fresh); !errors.Is(err, engine.ErrActionRefresh) {
+		t.Fatalf("stale spend preview: %v", err)
+	}
+	e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,hit_dice}','11') WHERE id=$1`, ser)
+	before = campaignSnapshot(t, e.campaign)
+	req = e.request(e.spell("prayer-of-healing", 2), ser, e.bram, e.mira, full)
+	req.PrayerHitDice = spend
+	for _, stage := range []uuid.UUID{e.mira, ser} {
+		restore := rejectWriteTo(t, stage)
+		_, failure := e.engine().ConfirmAction(context.Background(), e.campaign, req)
+		restore()
+		if failure == nil || campaignSnapshot(t, e.campaign) != before {
+			t.Fatalf("cost/recipient write failure partially committed: %v", failure)
+		}
+	}
 	restore := rejectHistory(t, "Prayer of Healing")
 	_, failure := e.engine().ConfirmAction(context.Background(), e.campaign, req)
 	restore()
@@ -66,7 +100,27 @@ func TestIntegrationPrayerOfHealingShortRestBenefit(t *testing.T) {
 	if got := e.features(ser); got.ChannelDivinitySpent != 3 {
 		t.Fatalf("rollback kept a recovered use: %+v", got)
 	}
-	cast := receiptAs[srd521.CohortCastReceipt](t, e.confirm(req))
+	type raced struct {
+		result *engine.TurnResult
+		err    error
+	}
+	results := make(chan raced, 2)
+	sameEngine := e.engine()
+	for range 2 {
+		go func() {
+			result, err := sameEngine.ConfirmAction(context.Background(), e.campaign, req)
+			results <- raced{result, err}
+		}()
+	}
+	one, two := <-results, <-results
+	if one.err != nil {
+		one, two = two, one
+	}
+	if one.err != nil || (two.err != nil && !errors.Is(two.err, engine.ErrTurnInProgress)) ||
+		(two.err == nil && !sameTurnResult(one.result, two.result)) {
+		t.Fatalf("same-ID concurrent cast: %v / %v", one.err, two.err)
+	}
+	cast := receiptAs[srd521.CohortCastReceipt](t, one.result)
 	got := e.features(ser)
 	if got.ChannelDivinitySpent != 2 || got.LayOnHandsSpent != 7 {
 		t.Fatalf("Short Rest benefit: %+v", got)
@@ -75,7 +129,17 @@ func TestIntegrationPrayerOfHealingShortRestBenefit(t *testing.T) {
 	for _, r := range cast.Results {
 		if r.TargetID == ser.String() {
 			serEntry = r.Outcome
+			dice := r.PrayerHitDice
+			if dice == nil || dice.Chosen != 2 || dice.Sides != 10 || len(dice.Rolls) != 2 || dice.Rolls[0] != 3 || dice.After != 9 || dice.HPBefore != 39 || dice.HPAfter != 49 {
+				t.Fatalf("Hit Dice: %+v", dice)
+			}
 		}
+		if r.TargetID == full.String() && (r.PrayerHitDice == nil || r.PrayerHitDice.After != 11 || len(r.PrayerHitDice.Rolls) != 0) {
+			t.Fatalf("full target spent dice: %+v", r.PrayerHitDice)
+		}
+	}
+	if e.scalar(`SELECT hp::text || ':' || (stats#>>'{srd521,hit_dice}') FROM player_characters WHERE id=$1`, ser) != "49:9" {
+		t.Fatal("Hit Dice spend did not persist")
 	}
 	if !strings.Contains(serEntry, "Short Rest") || !strings.Contains(serEntry, "Channel Divinity 0 to 1") {
 		t.Fatalf("result: %+v", cast.Results)
@@ -84,13 +148,22 @@ func TestIntegrationPrayerOfHealingShortRestBenefit(t *testing.T) {
 		t.Fatal("the Fighter fixture was changed")
 	}
 	// Casting time is 10 minutes only; no Long Rest is recorded.
-	if cast.TimeAfter-cast.TimeBefore != 600 || got.LastLongRest != nil {
+	if cast.TimeAfter-cast.TimeBefore != 600 || got.LastLongRest != nil ||
+		e.scalar(`SELECT ((day-1)*86400+hour*3600+minute*60+second)::text FROM campaign_time WHERE campaign_id=$1`, e.campaign) != strconv.Itoa(cast.TimeAfter) {
 		t.Fatalf("clock: %+v", cast)
 	}
 	// A replay returns the committed result and recovers nothing more.
 	again := e.confirm(req)
 	if !sameTurnResult(e.confirm(req), again) || e.features(ser).ChannelDivinitySpent != 2 {
 		t.Fatalf("replay recovered again: %+v", e.features(ser))
+	}
+	if !sameTurnResult(one.result, again) {
+		t.Fatal("durable cast receipt changed")
+	}
+	changed := req
+	changed.PrayerHitDice = map[uuid.UUID]int{ser: 1, full: 1}
+	if _, err := e.engine().ConfirmAction(context.Background(), e.campaign, changed); !errors.Is(err, engine.ErrActionIDConflict) {
+		t.Fatalf("changed same-ID request: %v", err)
 	}
 	// The lock keeps the same character from benefiting twice before a Long Rest.
 	e.unavailable("prayer-of-healing", 2, "No eligible known target")

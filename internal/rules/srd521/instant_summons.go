@@ -86,3 +86,9 @@ func DecodeSummonsMarks(raw []byte) ([]InstantSummonsMark, error) {
 	}
 	return marks, nil
 }
+
+type HeldSummonsReceipt struct {
+	Object   string `json:"object"`
+	Carrier  string `json:"carrier"`
+	Location string `json:"location"`
+}

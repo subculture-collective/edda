@@ -94,7 +94,7 @@ func ReadTempHPOffer(ctx context.Context, database statedb.DBTX, campaign, actor
 // "". The caster's saved Concentration is the authority, so the condition
 // ends with it.
 func SpellInvisibility(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, now int) (string, error) {
-	for _, spell := range []string{srd521.GreaterInvisibilitySpell, srd521.InvisibilitySpell} {
+	for _, spell := range []string{srd521.GreaterInvisibilitySpell, srd521.InvisibilitySpell, srd521.MisleadSpell} {
 		live, err := ReadCohortEffects(ctx, database, campaign, actor, spell, now)
 		if err != nil || len(live) > 0 {
 			return srd521.InvisibilitySourceOf(spell), err
@@ -183,7 +183,9 @@ func applyBuffState(ctx context.Context, database statedb.DBTX, campaign, actor 
 	}
 	if source != "" {
 		label := "Invisible (Invisibility; ends after you attack, deal damage or cast a spell)"
-		if source == srd521.GreaterInvisibilitySource {
+		if source == srd521.SourceID(srd521.MisleadSpell) {
+			label = "Invisible (Mislead; ends after you attack, deal damage or cast a spell)"
+		} else if source == srd521.GreaterInvisibilitySource {
 			label = "Invisible (Greater Invisibility)"
 		}
 		sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: "spell-invisible", Label: label, SourceID: source})

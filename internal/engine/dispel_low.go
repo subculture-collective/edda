@@ -12,6 +12,9 @@ import (
 )
 
 func confirmDispelLow(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target game.CohortTarget, links []game.DispelLink, higher bool, sheet *srd521.CharacterSheet, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
+	if target.ScriptDispel != nil {
+		return confirmScriptDispel(ctx, tx, campaign, target, higher, sheet, r, dice)
+	}
 	if !game.DispelLinksSupported(links, higher) || target.Kind == "object" {
 		return ErrActionRefresh
 	}
@@ -66,5 +69,38 @@ func confirmDispelLow(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target
 		word = fmt.Sprintf("%d spell effects ended on this target", len(r.Dispelled))
 	}
 	r.Results = append(r.Results, srd521.CohortResult{TargetID: target.ID.String(), Target: target.Name, Outcome: word})
+	return nil
+}
+
+// confirmScriptDispel removes both scripts, keeping the physical item and
+// unrelated source properties. A higher-level effect uses the same ability
+// check owner as the creature-link Dispel path.
+func confirmScriptDispel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target game.CohortTarget, higher bool, sheet *srd521.CharacterSheet, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
+	p := target.ScriptDispel
+	if target.Kind != "script-effect" || p.Target.ID != target.ID || p.Target.Mark == nil || !p.Target.Mark.Live(r.TimeBefore) || p.CastLevel < 1 || p.CastLevel > 9 || p.CastLevel > 3 && !higher {
+		return ErrActionRefresh
+	}
+	if p.CastLevel > r.SlotLevel {
+		result, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: sheet.Spellcasting.Ability}, srd521.Difficulty{Value: 10 + p.CastLevel, OutcomeKnown: true}, dice)
+		if err != nil {
+			return err
+		}
+		check := result.PlayerReceipt()
+		r.DispelChecks = append(r.DispelChecks, srd521.DispelCheck{CastID: p.Target.Mark.CastID.String(), Spell: srd521.IllusoryScriptSpell, Check: check})
+		if !result.Success() {
+			r.Results = append(r.Results, srd521.CohortResult{TargetID: target.ID.String(), Target: target.Name, Outcome: "Dispel Magic check failed; the writing remains unchanged."})
+			return nil
+		}
+	}
+	tag, err := tx.Exec(ctx, `UPDATE items SET properties=properties-$4::text,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND quantity=1 AND properties=$5::jsonb`, target.ID, campaign, p.Target.Holder, srd521.ScriptItemKey, p.Target.Raw)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return ErrActionRefresh
+	}
+	r.SourceIDs = append(r.SourceIDs, srd521.ScriptSource)
+	r.Dispelled = append(r.Dispelled, srd521.DispelledLink{CastID: p.Target.Mark.CastID.String(), Spell: srd521.IllusoryScriptSpell, RecipientID: target.ID.String()})
+	r.Results = append(r.Results, srd521.CohortResult{TargetID: target.ID.String(), Target: target.Name, Outcome: "Both original and illusory writing disappear; the physical material remains."})
 	return nil
 }

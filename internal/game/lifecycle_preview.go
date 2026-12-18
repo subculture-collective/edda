@@ -120,18 +120,32 @@ func prepareLifecycle(ctx context.Context, campaign domain.Campaign, pc domain.P
 		p.Reason = wizardOnlyReason
 		return r, nil
 	}
-	// Scrying's class-native cast creates a real pending concentration link.
-	// Dismiss only that link through the existing lifecycle transaction; other
-	// class-feature spell lifecycle expansions remain independently qualified.
-	if srd521.IsClassFeatureFixture(sheet) && intent.Kind == srd521.EndConcentration && sheet.Concentration != nil && sheet.Concentration.Spell == srd521.ScryingSpell {
+	if srd521.IsClassFeatureFixture(sheet) && intent.Kind == srd521.EndConcentration && sheet.Concentration != nil && srd521.DepictionSpell(sheet.Concentration.Spell) {
 		conditions, e := srd521.DecodeConditions(pc.Stats)
 		if intent.EntryID != "" || e != nil || conditions.IsIncapacitated() {
-			p.Reason = "You cannot dismiss Scrying while Incapacitated."
+			p.Reason = "You cannot dismiss the image while Incapacitated."
 			return r, nil
 		}
 		p.Available, p.Reason, p.Modifier = true, "", nil
-		p.Options = []string{"End Scrying's pending concentration; no action or slot cost."}
-		p.SourceIDs = []string{"srd-5.2.1:content/rules-glossary/concentration", "srd-5.2.1:content/spells/scrying"}
+		p.Options = []string{"End the image concentration; no action or slot."}
+		p.SourceIDs = []string{srd521.SourceID(sheet.Concentration.Spell), "srd-5.2.1:content/rules-glossary/concentration"}
+		p.CostStatus = "fixture-only"
+		return r, nil
+	}
+	// Only explicitly qualified class-native concentration links can end here.
+	if srd521.IsClassFeatureFixture(sheet) && intent.Kind == srd521.EndConcentration && sheet.Concentration != nil && (sheet.Concentration.Spell == srd521.ScryingSpell || sheet.Concentration.Spell == srd521.MisleadSpell || sheet.Concentration.Spell == srd521.ClairvoyanceSpell) {
+		label := srd521.ConcentrationLabel(sheet.Concentration.Spell)
+		if sheet.Concentration.Spell == srd521.ClairvoyanceSpell {
+			label = "Clairvoyance"
+		}
+		conditions, e := srd521.DecodeConditions(pc.Stats)
+		if intent.EntryID != "" || e != nil || conditions.IsIncapacitated() {
+			p.Reason = fmt.Sprintf("You cannot dismiss %s while Incapacitated.", label)
+			return r, nil
+		}
+		p.Available, p.Reason, p.Modifier = true, "", nil
+		p.Options = []string{"End " + label + "'s concentration; no action or slot cost."}
+		p.SourceIDs = []string{"srd-5.2.1:content/rules-glossary/concentration", srd521.SourceID(sheet.Concentration.Spell)}
 		p.CostStatus = "fixture-only"
 		return r, nil
 	}

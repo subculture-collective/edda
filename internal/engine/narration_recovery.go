@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/db"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/llm"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
@@ -175,6 +176,12 @@ func (e *Engine) GetActionReceipt(ctx context.Context, campaignID, actionID uuid
 	if a.status == "completed" && strings.HasPrefix(a.input, "Prepared action: ") {
 		var prepared PreparedAction
 		if json.Unmarshal([]byte(strings.TrimPrefix(a.input, "Prepared action: ")), &prepared) == nil {
+			if strings.HasSuffix(prepared.Intent.EntryID, game.InstantSummonsCrushSuffix) && prepared.Intent.Kind == srd521.ItemUse {
+				if actor, named := ActorFromContext(ctx); named && actor != prepared.Intent.ActorID {
+					return nil, nil
+				}
+				r.PlayerInput = "Confirm marked sapphire (private)"
+			}
 			spell, _, ok := srd521.ParseCohortEntry(prepared.Intent.EntryID)
 			if ok && spell.ID == srd521.ViciousMockerySpell {
 				var privateHearing bool

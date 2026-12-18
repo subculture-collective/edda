@@ -226,7 +226,7 @@ func endsInvisibility(intent game.ActionIntent) bool {
 		return true
 	case srd521.SpellCast:
 		_, choice, ok := srd521.ParseCohortEntry(intent.EntryID)
-		return !ok || !srd521.FollowUp(choice) || choice == srd521.FlameAttack
+		return !ok || !srd521.FollowUp(choice) || choice == srd521.FlameAttack || choice == srd521.ArcaneSwordRepeat
 	}
 	return false
 }
@@ -248,8 +248,8 @@ func dealtDamageWithoutRoll(receipt any) bool {
 // endInvisibilityOn ends every live Invisibility on actor, except one cast by
 // this very action: the spell ends on that target only. A cast left with no
 // target ends its caster's Concentration.
-func endInvisibilityOn(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, actionID uuid.UUID) error {
-	rows, err := tx.Query(ctx, `SELECT id,stats#>'{srd521,casting,concentration}' FROM player_characters WHERE campaign_id=$1 AND stats#>>'{srd521,casting,concentration,spell}'=$2 AND stats#>'{srd521,casting,concentration,recipient_ids}' ? $3 AND stats#>>'{srd521,casting,concentration,id}'<>$4 FOR UPDATE`, campaignID, srd521.InvisibilitySpell, actorID.String(), actionID.String())
+func endInvisibilityOn(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, actionID uuid.UUID, spells []string) error {
+	rows, err := tx.Query(ctx, `SELECT id,stats#>'{srd521,casting,concentration}' FROM player_characters WHERE campaign_id=$1 AND stats#>>'{srd521,casting,concentration,spell}' =ANY($2) AND stats#>'{srd521,casting,concentration,recipient_ids}' ? $3 AND stats#>>'{srd521,casting,concentration,id}'<>$4 FOR UPDATE`, campaignID, spells, actorID.String(), actionID.String())
 	if err != nil {
 		return err
 	}
@@ -278,7 +278,7 @@ func endInvisibilityOn(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.
 	for _, x := range casts {
 		x.c.RecipientIDs = slices.DeleteFunc(x.c.RecipientIDs, func(id string) bool { return id == actorID.String() })
 		var tag interface{ RowsAffected() int64 }
-		if len(x.c.RecipientIDs) == 0 {
+		if len(x.c.RecipientIDs) == 0 && x.c.Spell != srd521.MisleadSpell {
 			tag, err = tx.Exec(ctx, `UPDATE player_characters SET stats=stats#-'{srd521,casting,concentration}',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, x.caster, campaignID)
 		} else {
 			encoded, encodeErr := json.Marshal(x.c.RecipientIDs)

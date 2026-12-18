@@ -17,14 +17,20 @@ export function EquipmentPacks(props: InventoryProps) {
     <InventoryAction {...props} mode="lamp" />
     <InventoryAction {...props} mode="berry eat" />
     <InventoryAction {...props} mode="berry give" />
+    <InventoryAction {...props} mode="crush summons" />
+    <InventoryAction {...props} mode="oil pour" />
+    <InventoryAction {...props} mode="oil ignite" />
   </>;
 }
 
-function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode: 'unpack' | 'tool check' | 'writing' | 'consult' | 'armor' | 'lamp' | 'berry eat' | 'berry give' }) {
+function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode: 'unpack' | 'tool check' | 'writing' | 'consult' | 'armor' | 'lamp' | 'berry eat' | 'berry give' | 'crush summons' | 'oil pour' | 'oil ignite' }) {
   const unpack = mode === 'unpack';
   const [storage, label, action] = {
     'berry eat':['berry-eat','Eat Goodberry','Eat Goodberry'],
+    'crush summons':['crush-summons','Marked sapphires','Crush marked sapphire'],
     'berry give':['berry-give','Give Goodberry','Give Goodberry'],
+    'oil pour':['oil-space-pour','Pour ground Oil','Pour ground Oil'],
+    'oil ignite':['oil-space-ignite','Light ground Oil','Light ground Oil'],
     unpack: ['pack', 'Equipment packs', 'Unpack equipment'],
     writing: ['writing', 'Writing supplies', 'Write on parchment'],
     armor: ['armor', 'Leather Armor', 'Change armor'],
@@ -35,6 +41,11 @@ function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode:
   const client = useQueryClient();
   const inventory = useQuery({ queryKey: ['campaign', campaignId, 'inventory'], queryFn: () => getCampaignCharacterInventory(campaignId) });
   const choices = inventory.data?.filter(item => item.player_character_id === actorId).flatMap(item => {
+    if (mode === 'crush summons') return item.can_crush_summons ? [{entry:item.id+':crush-summons',label:item.name}] : [];
+    if(mode==='oil pour'||mode==='oil ignite'){
+      const slug=mode==='oil pour'?'oil':'tinderbox';
+      return item.quantity>0&&(item.properties.srd521_id===slug||item.properties.srd521_item==='srd-5.2.1:content/items/'+slug+'/variant/standard')?[{entry:item.id+(mode==='oil pour'?':oil-space-pour':':oil-space-ignite'),label:item.name}]:[];
+    }
     if (mode === 'lamp') {
       const props = item.properties;
       const lamp = item.quantity === 1 && (props.srd521_id === 'lamp' || props.srd521_item === 'srd-5.2.1:content/items/lamp/variant/standard');

@@ -467,7 +467,12 @@ func spellAttackFacts(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc d
 	var sources []string
 	if encounterActor(encounter, t.ID) != nil {
 		var err error
-		if facts, sources, err = encounter.PlayerAttack(); err != nil {
+		if t.SwordOrigin {
+			facts, sources, err = encounter.PlayerAttackFrom(t.Distance)
+		} else {
+			facts, sources, err = encounter.PlayerAttack()
+		}
+		if err != nil {
 			return facts, nil, ErrActionRefresh
 		}
 		if ranged {
@@ -501,7 +506,9 @@ func spellAttackArmorClass(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	case t.Kind == "creature" && t.Defense != nil:
 		ac, cover = t.Defense.ArmorClass, combat.Space{Cover: t.Cover}.CoverBonus()
 		if actor != nil {
-			cover = encounter.Space.CoverBonus()
+			if !t.SwordOrigin {
+				cover = encounter.Space.CoverBonus()
+			}
 			if encounter.Bandit != nil {
 				m, _, err := encounter.Bandit.Record()
 				if err != nil {
@@ -562,7 +569,7 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	}
 	preciseHunter(&facts, &sources, sheet, t.ID, now)
 	slot := r.SlotLevel
-	if plan.Choice == srd521.CohortRepeat {
+	if plan.Choice == srd521.CohortRepeat || plan.Choice == srd521.ArcaneSwordRepeat {
 		slot = plan.RepeatSlot
 	}
 	attack, err := srd521.ResolveChoiceSpellAttack(sheet, spell, plan.Level, slot, damageType, ac, facts, dice)
@@ -624,6 +631,33 @@ func finishResolvedSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.U
 	if note := attack.RollNote(); note != "" {
 		outcome += " " + note
 	}
+
+	if attack.Outcome == "miss" && t.Kind == "creature" && srd521.EvokerPotentAttackEligible(sheet, spell) {
+		count := srd521.CantripTier(plan.Level)
+		if cantrip.Fixed {
+			count = cantrip.Dice
+		}
+		rolled, total, err := srd521.RollCohortDice(count, cantrip.Sides, dice)
+		if err != nil {
+			return nil, err
+		}
+		half := total / 2
+		r.Dice = append(r.Dice, rolled...)
+		r.Total += half
+		r.SourceIDs = append(r.SourceIDs, srd521.EvokerPotentAttackSource)
+		taken := 0
+		note := ""
+		if half > 0 {
+			h, err := damageAreaTarget(ctx, tx, campaignID, t.ID, false, []srd521.DamagePart{{Type: cantrip.Type, Amount: half}}, "spell-"+request.ActionID.String(), encounter, dice)
+			if err != nil {
+				return nil, err
+			}
+			taken, note = h.Taken, h.Note
+		}
+		outcome += fmt.Sprintf(": Potent Cantrip deals %d %s damage (half, rounded down); no additional effect", taken, cantrip.Type) + note
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
+		return rolled, nil
+	}
 	if attack.Outcome == "miss" && spell.ID != srd521.AcidArrowSpell {
 		if spell.ID == srd521.IceKnifeSpell {
 			outcome += ": no Piercing damage"
@@ -650,6 +684,16 @@ func finishResolvedSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.U
 			outcome += "; it sheds Dim Light in a 10-foot radius until the end of your next turn"
 		}
 		if spell.ID == srd521.FireBoltSpell {
+			if t.GlassBottle != nil {
+				resolved, oil, err := applyAgreedGlassBottleDamage(ctx, tx, campaignID, t, []srd521.DamageRoll{{Type: cantrip.Type, Total: attack.Damage, Dice: attack.DamageDice}}, now)
+				if err != nil {
+					return nil, err
+				}
+				if oil {
+					r.SourceIDs = append(r.SourceIDs, srd521.OilDouseIdentity)
+				}
+				outcome += "; " + resolved
+			}
 			ignited, err := ignite(ctx, tx, campaignID, request, []game.CohortTarget{t})
 			if err != nil {
 				return nil, err
@@ -860,8 +904,13 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 				}
 			}
 			var parts []srd521.DamagePart
+			potentSave := ok && !careful && plan.EvokerPotentSave && spell.ID == srd521.AcidSplashSpell && r.SlotLevel == 0
 			for _, roll := range rolls {
-				if amount := area.SaveDamage(roll.Total, ok); amount > 0 && !careful {
+				amount := area.SaveDamage(roll.Total, ok)
+				if potentSave {
+					amount = roll.Total / 2
+				}
+				if amount > 0 && !careful {
 					parts = append(parts, srd521.DamagePart{Type: roll.Type, Amount: amount})
 				}
 			}
@@ -894,6 +943,12 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 				outcome += fmt.Sprintf(": takes %s damage", damageList(parts))
 			}
 			outcome += h.Note
+			if potentSave {
+				outcome += " (Potent Cantrip: half, rounded down, with no additional effect)"
+				if !slices.Contains(r.SourceIDs, srd521.EvokerPotentAttackSource) {
+					r.SourceIDs = append(r.SourceIDs, srd521.EvokerPotentAttackSource)
+				}
+			}
 			outcome += later
 			if !ok && area.Effect == srd521.EffectWeird && !h.Killed {
 				outcome += applyWeird(ctx, tx, campaignID, pc, t, encounter, request, dc, dice)
@@ -986,6 +1041,13 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 					taken = append(taken, fmt.Sprintf("%d %s", roll.Total, roll.Type))
 				}
 				outcome = "takes " + strings.Join(taken, " and ") + " damage"
+				if spell.ID == srd521.ShatterSpell && o.GlassBottle != nil {
+					resolved, _, err := applyAgreedGlassBottleDamage(ctx, tx, campaignID, o, rolls, r.TimeAfter)
+					if err != nil {
+						return err
+					}
+					outcome += "; " + resolved
+				}
 			}
 			r.Results = append(r.Results, srd521.CohortResult{TargetID: o.ID.String(), Target: o.Name, Outcome: outcome})
 		}

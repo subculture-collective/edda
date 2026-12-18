@@ -26,6 +26,8 @@ type PreparedAction struct {
 	TargetID         uuid.UUID         `json:"target_id,omitempty"`
 	// TargetIDs are the explicit recipients of a spell that takes several.
 	TargetIDs []uuid.UUID `json:"target_ids,omitempty"`
+	// PrayerHitDice is an optional maximum spend per selected owned recipient.
+	PrayerHitDice map[uuid.UUID]int `json:"prayer_hit_dice,omitempty"`
 }
 
 // ErrActionRefresh requires a fresh preview before another confirmation.
@@ -114,6 +116,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	var recipients []string
 	isGuardians := game.IsSpiritGuardiansCast(request.Intent)
 	var designated []string
+	if len(request.PrayerHitDice) != 0 && (prepared.Cohort == nil || prepared.Cohort.Spell.ID != srd521.PrayerOfHealingSpell) {
+		return nil, ErrActionRefresh
+	}
 	var cohortTargets []game.CohortTarget
 	if prepared.IsCohortCast() {
 		var ok bool
@@ -137,6 +142,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		// against the preparation when the effect resolves.
 	} else if len(request.TargetIDs) != 0 {
 		return nil, ErrActionRefresh
+	} else if request.Intent.Kind == srd521.OilDouse {
+		if prepared.OilDouse.Target(request.TargetID) == nil {
+			return nil, ErrActionRefresh
+		}
 	} else if isAcidArrow(request.Intent) {
 		if preparedTarget(prepared, request.TargetID) == nil {
 			return nil, ErrActionRefresh
@@ -316,8 +325,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	}
 	// resume continues an NPC action that waited on the player's Reaction.
 	var resume *npcResume
-	emanation := &emanationRun{tx: tx, campaignID: campaignID, actionID: request.ActionID, dice: dice}
+	emanation := &emanationRun{tx: tx, campaignID: campaignID, actionID: request.ActionID, dice: dice, oilMembership: prepared.OilMembership}
 	initialRound, initialTurn := 0, 0
+	oilDistance, oilMoved := -1, -1
+	if encounter != nil && encounter.OilSquare != nil && encounter.Space != nil && encounter.Space.DistanceFeet != nil {
+		oilDistance, oilMoved = *encounter.Space.DistanceFeet, encounter.Budget.Moved
+	}
 	if encounter != nil {
 		initialRound, initialTurn = encounter.Round, encounter.Turn
 		encounter.SetClock(prepared.Clock)
@@ -1749,6 +1762,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrativeTarget = targetName
 		}
 		narrative = fmt.Sprintf("%s casts Cure Wounds on %s using a level 1 slot: regains %d HP (%d to %d). Magic action recorded; %d level 1 slots remain.", pc.Name, narrativeTarget, cast.Healing, cast.HPBefore, cast.HPAfter, cast.SlotsAfter)
+	} else if request.Intent.Kind == srd521.OilDouse {
+		oil, err := confirmOilDouse(ctx, tx, campaignID, pc, prepared, encounter, request, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = oil, "srd_oil", "Oil dousing"
+		narrative = oil.Reason
 	} else if srd521.IsItemActivation(request.Intent.Kind) {
 		item, err := confirmItemActivation(ctx, tx, campaignID, pc, sheet, prepared, request, dice)
 		if err != nil {
@@ -1835,6 +1855,40 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		} else if !fixtureResolution.Success() {
 			narrative += " Inspect Tactical Mind to explicitly use or decline; no d10 rolled or Second Wind spent."
 		}
+	} else if prepared.DisguiseObservation != nil && prepared.DisguiseObservation.Touch {
+		touched, err := confirmDisguiseTouch(ctx, tx, campaignID, pc, prepared, request)
+		if err != nil {
+			return nil, err
+		}
+		receipt = touched
+		tool = "srd_illusion_interaction"
+		label = "Inspect apparent body"
+		narrative = touched.OutcomeText
+	} else if prepared.DisguiseObservation != nil {
+		check, err := confirmDisguiseStudy(ctx, tx, campaignID, pc, sheet, prepared, request, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt = check
+		label = "Study observed appearance"
+		narrative = check.OutcomeText
+	} else if prepared.MajorObservation != nil && prepared.MajorObservation.Touch {
+		touched, err := confirmMajorImageTouch(ctx, tx, campaignID, pc, prepared, request)
+		if err != nil {
+			return nil, err
+		}
+		receipt = touched
+		tool = "srd_illusion_interaction"
+		label = "Interact with observed depiction"
+		narrative = touched.OutcomeText
+	} else if prepared.MajorObservation != nil {
+		check, err := confirmMajorImageStudy(ctx, tx, campaignID, pc, sheet, prepared, request, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt = check
+		label = "Study observed depiction"
+		narrative = check.OutcomeText
 	} else if prepared.IllusionStudy != nil && prepared.IllusionStudy.Touch {
 		touched, err := confirmIllusionTouch(ctx, tx, campaignID, pc, prepared, request)
 		if err != nil {
@@ -1933,8 +1987,16 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	}
 	// Invisibility ends on its target right after it attacks, deals damage or
 	// casts a spell: after this action, which kept its benefit.
-	if tool == "srd_missile_wand" || endsInvisibility(request.Intent) || dealtDamageWithoutRoll(receipt) {
-		if err := endInvisibilityOn(ctx, tx, campaignID, pc.ID, request.ActionID); err != nil {
+	ordinaryReveal := tool == "srd_missile_wand" || endsInvisibility(request.Intent) || dealtDamageWithoutRoll(receipt)
+	var revealSpells []string
+	if ordinaryReveal {
+		revealSpells = append(revealSpells, srd521.InvisibilitySpell)
+	}
+	if revealsMislead(request.Intent, receipt, ordinaryReveal) {
+		revealSpells = append(revealSpells, srd521.MisleadSpell)
+	}
+	if len(revealSpells) != 0 {
+		if err := endInvisibilityOn(ctx, tx, campaignID, pc.ID, request.ActionID, revealSpells); err != nil {
 			return nil, err
 		}
 		if err := game.MarkSpellInvisible(ctx, tx, campaignID, encounter); err != nil {
@@ -2136,6 +2198,17 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if len(emanation.suffocationTicks) > 0 {
 			payload["suffocation_ticks"] = emanation.suffocationTicks
 		}
+		if activeEncounter(encounter) && encounter.OilSquare != nil {
+			if !encounter.OilSquareFixture() || oilDistance >= 0 && (encounter.Space.DistanceFeet == nil || *encounter.Space.DistanceFeet != oilDistance || encounter.Round == initialRound && encounter.Turn == initialTurn && request.Intent.Kind != combat.EncounterMove && encounter.Budget.Moved != oilMoved) {
+				return nil, fmt.Errorf("Oil square movement requires a new actual occupancy ruling")
+			}
+		}
+		if len(emanation.oilTicks) > 0 {
+			payload["oil_square_damage"] = emanation.oilTicks
+			for _, tick := range emanation.oilTicks {
+				narrative += " " + tick.Reason
+			}
+		}
 		if len(emanation.burningTicks) > 0 {
 			payload["burning_ticks"] = emanation.burningTicks
 		}
@@ -2322,12 +2395,19 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		return nil, err
 	}
 	historyNarrative, historyCalls := result.Narrative, calls
-	if prepared.Cohort != nil && (prepared.Cohort.Spell.ID == srd521.CommuneNatureSpell || prepared.Cohort.Spell.ID == srd521.ProgrammedIllusionSpell || prepared.Cohort.Spell.ID == srd521.PrivateSanctumSpell || prepared.Cohort.Spell.ID == srd521.IllusoryScriptSpell || prepared.Cohort.Spell.ID == srd521.LegendLoreSpell || prepared.Cohort.Spell.ID == srd521.IdentifySpell || prepared.Cohort.Spell.ID == srd521.ContactOtherPlaneSpell || prepared.Cohort.Spell.ID == srd521.SpeakDeadSpell || prepared.Cohort.Spell.ID == srd521.InstantSummonsSpell || prepared.Cohort.Spell.ID == srd521.MagicMouthSpell || prepared.Cohort.Spell.ID == srd521.ScryingSpell || (prepared.Cohort.SurfaceThought != nil || prepared.Cohort.Message != nil || prepared.Cohort.Sending != nil)) {
+	if prepared.Item != nil && prepared.Item.HeldSummons != nil {
+		historyNarrative = "A marked sapphire was crushed. Its findings are in the private action receipt."
+		historyCalls, err = marshalAppliedToolCalls([]AppliedToolCall{{Tool: tool, Result: nil}})
+		if err != nil {
+			return nil, err
+		}
+	}
+	if prepared.Cohort != nil && (prepared.Cohort.Spell.ID == srd521.CommuneNatureSpell || prepared.Cohort.Spell.ID == srd521.ArcaneSwordSpell || prepared.Cohort.Spell.ID == srd521.ClairvoyanceSpell || prepared.Cohort.Spell.ID == srd521.MisleadSpell || prepared.Cohort.Spell.ID == srd521.ProgrammedIllusionSpell || prepared.Cohort.Spell.ID == srd521.PrivateSanctumSpell || prepared.Cohort.Spell.ID == srd521.IllusoryScriptSpell || prepared.Cohort.Spell.ID == srd521.LegendLoreSpell || prepared.Cohort.Spell.ID == srd521.IdentifySpell || prepared.Cohort.Spell.ID == srd521.ContactOtherPlaneSpell || prepared.Cohort.Spell.ID == srd521.SpeakDeadSpell || prepared.Cohort.Spell.ID == srd521.InstantSummonsSpell || prepared.Cohort.Spell.ID == srd521.MagicMouthSpell || prepared.Cohort.Spell.ID == srd521.ScryingSpell || (prepared.Cohort.SurfaceThought != nil || prepared.Cohort.Message != nil || prepared.Cohort.Sending != nil)) {
 		historyNarrative = prepared.Cohort.Spell.Label + " confirmed. Its findings are available only in the private action receipt."
 		var state json.RawMessage
 		// The encounter is reloaded from session history. Keep its normal
 		// authoritative budget, not the private spell receipt.
-		if (prepared.Cohort.SurfaceThought != nil || prepared.Cohort.Message != nil || prepared.Cohort.Sending != nil || prepared.Cohort.Choice == srd521.MagicMouthTrigger) && encounter != nil && len(privateSnapshot) == 0 {
+		if (prepared.Cohort.Spell.ID == srd521.MisleadSpell || prepared.Cohort.Spell.ID == srd521.ArcaneSwordSpell || prepared.Cohort.Clairvoyance != nil || prepared.Cohort.SurfaceThought != nil || prepared.Cohort.Message != nil || prepared.Cohort.Sending != nil || prepared.Cohort.Choice == srd521.MagicMouthTrigger) && encounter != nil && len(privateSnapshot) == 0 {
 			state, err = json.Marshal(map[string]any{"encounter": encounter})
 			if err != nil {
 				return nil, err
@@ -2365,7 +2445,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 	}
-	if prepared.IllusionStudy != nil || (prepared.Cohort != nil && prepared.Cohort.Spell.ID == srd521.MinorIllusionSpell) {
+	if prepared.DisguiseObservation != nil || prepared.MajorObservation != nil || prepared.IllusionStudy != nil || (prepared.Cohort != nil && (prepared.Cohort.Spell.ID == srd521.DisguiseSelfSpell || prepared.Cohort.Spell.ID == srd521.MinorIllusionSpell || srd521.DepictionSpell(prepared.Cohort.Spell.ID))) {
 		historyNarrative = "A private sound action was confirmed."
 		historyCalls, err = marshalAppliedToolCalls([]AppliedToolCall{{Tool: tool, Result: nil}})
 		if err != nil {

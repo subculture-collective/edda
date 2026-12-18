@@ -587,3 +587,117 @@ func TestTUIMinorIllusionImageObservation(t *testing.T) {
 		t.Fatal("contact retry changed")
 	}
 }
+
+func (m *explorationMock) PreviewMajorImageObservation(_ context.Context, _ uuid.UUID, actor uuid.UUID) (*game.ActionPreview, error) {
+	m.previews = append(m.previews, actor.String())
+	return &game.ActionPreview{Intent: game.ActionIntent{ActorID: actor, Kind: srd521.MajorImageObserve}, Reason: "Current sensory observation only.", Options: []string{"A warm golden blaze."}}, nil
+}
+func TestTUIMajorImageReadOnlyObserver(t *testing.T) {
+	m := &explorationMock{}
+	u := newExplorationTUI(t, m)
+	actor := uuid.New()
+	u.send("/observe-major-image " + actor.String())
+	u.send("/confirm-observe-major-image")
+	if !slices.Contains(m.previews, actor.String()) || len(m.requests) != 0 || u.a.records.gm.imageStudyRequest != nil {
+		t.Fatal("observer selection or read-only violated")
+	}
+}
+
+func (m *explorationMock) PreviewMajorObservation(_ context.Context, _ uuid.UUID, actor uuid.UUID, mode string) (*game.ActionPreview, error) {
+	intent := game.ActionIntent{ActorID: actor, Kind: mode}
+	if mode == srd521.MajorImageStudy || mode == srd521.SilentImageStudy || mode == srd521.DisguiseStudy {
+		intent.Kind = srd521.AbilityCheck
+		intent.EntryID = mode
+	}
+	return &game.ActionPreview{Available: true, ExpectedRevision: "major-study", Intent: intent, Options: []string{"The figure is visible."}}, nil
+}
+func TestTUIMajorImageStudyAndContact(t *testing.T) {
+	m := &explorationMock{}
+	u := newExplorationTUI(t, m)
+	actor := uuid.New()
+	u.send("/study-major-image " + actor.String())
+	p := u.a.records.gm.majorStudyRequest
+	if p == nil || p.Intent.ActorID != actor || p.Intent.EntryID != srd521.MajorImageStudy {
+		t.Fatalf("Study %+v", p)
+	}
+	u.send("/cancel-study-major-image")
+	if len(m.requests) != 0 || u.a.records.gm.majorStudyRequest != nil {
+		t.Fatal("cancel committed")
+	}
+	u.send("/touch-major-image " + actor.String())
+	p = u.a.records.gm.majorTouchRequest
+	if p == nil || p.Intent.ActorID != actor || p.Intent.Kind != srd521.MajorImageTouch {
+		t.Fatalf("contact %+v", p)
+	}
+	m.fail = true
+	u.send("/confirm-touch-major-image")
+	m.fail = false
+	u.send("/confirm-touch-major-image")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || u.a.records.gm.majorTouchRequest != nil {
+		t.Fatal("retry identity")
+	}
+}
+
+func TestTUISilentImageStudyAndContact(t *testing.T) {
+	m := &explorationMock{}
+	u := newExplorationTUI(t, m)
+	actor := uuid.New()
+	u.send("/observe-silent-image " + actor.String())
+	u.send("/confirm-observe-silent-image")
+	if len(m.requests) != 0 || u.a.records.gm.silentStudyRequest != nil {
+		t.Fatal("observation committed")
+	}
+	u.send("/study-silent-image " + actor.String())
+	p := u.a.records.gm.silentStudyRequest
+	if p == nil || p.Intent.ActorID != actor || p.Intent.EntryID != srd521.SilentImageStudy {
+		t.Fatalf("study %+v", p)
+	}
+	u.send("/cancel-study-silent-image")
+	if len(m.requests) != 0 || u.a.records.gm.silentStudyRequest != nil {
+		t.Fatal("cancel committed")
+	}
+	u.send("/touch-silent-image " + actor.String())
+	p = u.a.records.gm.silentTouchRequest
+	if p == nil || p.Intent.ActorID != actor || p.Intent.Kind != srd521.SilentImageTouch {
+		t.Fatalf("contact %+v", p)
+	}
+	m.fail = true
+	u.send("/confirm-touch-silent-image")
+	m.fail = false
+	u.send("/confirm-touch-silent-image")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || u.a.records.gm.silentTouchRequest != nil {
+		t.Fatal("retry identity")
+	}
+}
+
+func TestTUIDisguiseSelfStudyAndContact(t *testing.T) {
+	m := &explorationMock{}
+	u := newExplorationTUI(t, m)
+	actor := uuid.New()
+	u.send("/observe-disguise-self " + actor.String())
+	u.send("/confirm-observe-disguise-self")
+	if len(m.requests) != 0 || u.a.records.gm.disguiseStudyRequest != nil {
+		t.Fatal("observation committed")
+	}
+	u.send("/study-disguise-self " + actor.String())
+	p := u.a.records.gm.disguiseStudyRequest
+	if p == nil || p.Intent.ActorID != actor || p.Intent.EntryID != srd521.DisguiseStudy {
+		t.Fatalf("study %+v", p)
+	}
+	u.send("/cancel-study-disguise-self")
+	if len(m.requests) != 0 || u.a.records.gm.disguiseStudyRequest != nil {
+		t.Fatal("cancel committed")
+	}
+	u.send("/touch-disguise-self " + actor.String())
+	p = u.a.records.gm.disguiseTouchRequest
+	if p == nil || p.Intent.ActorID != actor || p.Intent.Kind != srd521.DisguiseTouch {
+		t.Fatalf("contact %+v", p)
+	}
+	m.fail = true
+	u.send("/confirm-touch-disguise-self")
+	m.fail = false
+	u.send("/confirm-touch-disguise-self")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || u.a.records.gm.disguiseTouchRequest != nil {
+		t.Fatal("retry identity")
+	}
+}

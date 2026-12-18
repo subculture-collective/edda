@@ -69,7 +69,17 @@ func prepareDispelLow(ctx context.Context, db statedb.DBTX, campaign domain.Camp
 	if lock {
 		locking = " FOR UPDATE OF p"
 	}
+	script, err := readScriptDispel(ctx, db, campaign, pc, now, plan.DispelHigher, lock)
+	if err != nil {
+		return "", err
+	}
+	if script != nil {
+		plan.Targets = append(plan.Targets, *script)
+	}
 	for _, target := range plan.Targets {
+		if target.ScriptDispel != nil {
+			continue
+		}
 		rows, err := db.Query(ctx, `SELECT p.id,s.effect, r.cast_id IS NOT NULL,
 			EXISTS(SELECT 1 FROM turn_attempts a JOIN session_logs h ON h.campaign_id=a.campaign_id AND h.turn_number=a.turn_number
 				WHERE a.id::text=s.effect->>'id' AND a.campaign_id=p.campaign_id AND a.status='completed')

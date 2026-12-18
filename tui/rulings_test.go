@@ -265,3 +265,224 @@ func TestTUIMinorIllusionRuling(t *testing.T) {
 		t.Fatalf("ruling %+v", m.writes)
 	}
 }
+
+func (m *rulingMock) SetMajorImageRuling(_ context.Context, _, owner, actor uuid.UUID, d srd521.MajorImageRuling) error {
+	if owner == m.owner && actor == m.actor && d.Scene == m.from && d.Valid() {
+		m.writes = append(m.writes, "major-image")
+	}
+	return nil
+}
+func TestTUIMajorImageRuling(t *testing.T) {
+	m := &rulingMock{owner: uuid.New(), actor: uuid.New(), from: uuid.New(), to: uuid.New()}
+	u := newExplorationTUI(t, &m.explorationMock)
+	u.a.engine = m
+	u.a.campaign.CreatedBy = dbutil.ToPgtype(m.owner)
+	u.a.campaign.Status = "active"
+	u.a.campaign.RulesVersion = "srd-5.2.1"
+	u.a.enableRulings(m.owner)
+	u.send("/gm")
+	n := 120
+	yes := true
+	d := srd521.MajorImageRuling{Scene: m.from, Point: "Arch", Distance: &n, ClearPath: &yes, Visible: &yes, Kind: "phenomenon", Dimensions: []int{20, 20, 20}, Appearance: "Golden blaze", Sound: "Crackle", Smell: "Cedar smoke", Temperature: "warm", Observers: []uuid.UUID{m.to}}
+	raw, _ := json.Marshal(d)
+	u.send("/gm major-image " + string(raw))
+	u.send("/cancel-gm")
+	if len(m.writes) != 0 {
+		t.Fatal("cancel wrote")
+	}
+	u.send("/gm major-image " + string(raw))
+	u.send("/confirm-gm")
+	if len(m.writes) != 1 || m.writes[0] != "major-image" {
+		t.Fatalf("ruling %+v", m.writes)
+	}
+}
+
+func (m *rulingMock) SetMajorImageMoveRuling(_ context.Context, _, owner, actor uuid.UUID, d srd521.MajorImageMoveRuling) error {
+	if owner == m.owner && actor == m.actor && d.Destination.Scene == m.from && d.Destination.ValidMove() {
+		m.writes = append(m.writes, "major-image-move")
+	}
+	return nil
+}
+func TestTUIMajorImageMoveRuling(t *testing.T) {
+	m := &rulingMock{owner: uuid.New(), actor: uuid.New(), from: uuid.New(), to: uuid.New()}
+	u := newExplorationTUI(t, &m.explorationMock)
+	u.a.engine = m
+	u.a.campaign.CreatedBy = dbutil.ToPgtype(m.owner)
+	u.a.campaign.Status = "active"
+	u.a.campaign.RulesVersion = "srd-5.2.1"
+	u.a.enableRulings(m.owner)
+	u.send("/gm")
+	n := 120
+	no := false
+	cast := uuid.New()
+	d := srd521.MajorImageMoveRuling{Cast: cast, FromAction: cast, PriorPoint: "Old point", CurrentDistance: &n, Destination: srd521.MajorImageRuling{Scene: m.from, Point: "New point", Distance: &n, ClearPath: &no, Visible: &no, Kind: "creature", Dimensions: []int{6, 4, 3}, Appearance: "Walking figure", Sound: "Good evening", Smell: "Cedar", Temperature: "neutral", Observers: []uuid.UUID{m.to}}}
+	raw, _ := json.Marshal(d)
+	u.send("/gm major-image-move " + string(raw))
+	u.send("/cancel-gm")
+	if len(m.writes) != 0 {
+		t.Fatal("cancel wrote")
+	}
+	u.send("/gm major-image-move " + string(raw))
+	u.send("/confirm-gm")
+	if len(m.writes) != 1 || m.writes[0] != "major-image-move" {
+		t.Fatalf("ruling %+v", m.writes)
+	}
+}
+
+func (m *rulingMock) SetSilentImageRuling(_ context.Context, _, owner, actor uuid.UUID, d srd521.MajorImageRuling) error {
+	if owner == m.owner && actor == m.actor && d.Scene == m.from && d.Valid() {
+		m.writes = append(m.writes, "silent-image")
+	}
+	return nil
+}
+func TestTUISilentImageRuling(t *testing.T) {
+	m := &rulingMock{owner: uuid.New(), actor: uuid.New(), from: uuid.New(), to: uuid.New()}
+	u := newExplorationTUI(t, &m.explorationMock)
+	u.a.engine = m
+	u.a.campaign.CreatedBy = dbutil.ToPgtype(m.owner)
+	u.a.campaign.Status = "active"
+	u.a.campaign.RulesVersion = "srd-5.2.1"
+	u.a.enableRulings(m.owner)
+	u.send("/gm")
+	n := 60
+	yes := true
+	d := srd521.MajorImageRuling{Spell: srd521.SilentImageSpell, Scene: m.from, Point: "Arch", Distance: &n, ClearPath: &yes, Visible: &yes, Kind: "phenomenon", Dimensions: []int{15, 15, 15}, Appearance: "Golden blaze", Observers: []uuid.UUID{m.to}}
+	raw, _ := json.Marshal(d)
+	u.send("/gm silent-image " + string(raw))
+	u.send("/cancel-gm")
+	if len(m.writes) != 0 {
+		t.Fatal("cancel wrote")
+	}
+	u.send("/gm silent-image " + string(raw))
+	u.send("/confirm-gm")
+	if len(m.writes) != 1 || m.writes[0] != "silent-image" {
+		t.Fatalf("ruling %+v", m.writes)
+	}
+}
+
+func (m *rulingMock) SetSilentImageMoveRuling(_ context.Context, _, owner, actor uuid.UUID, d srd521.MajorImageMoveRuling) error {
+	if owner == m.owner && actor == m.actor && d.Destination.Scene == m.from && d.Destination.ValidMove() {
+		m.writes = append(m.writes, "silent-image-move")
+	}
+	return nil
+}
+func TestTUISilentImageMoveRuling(t *testing.T) {
+	m := &rulingMock{owner: uuid.New(), actor: uuid.New(), from: uuid.New(), to: uuid.New()}
+	u := newExplorationTUI(t, &m.explorationMock)
+	u.a.engine = m
+	u.a.campaign.CreatedBy = dbutil.ToPgtype(m.owner)
+	u.a.campaign.Status = "active"
+	u.a.campaign.RulesVersion = "srd-5.2.1"
+	u.a.enableRulings(m.owner)
+	u.send("/gm")
+	n := 60
+	no := false
+	cast := uuid.New()
+	d := srd521.MajorImageMoveRuling{Cast: cast, FromAction: cast, PriorPoint: "Old point", CurrentDistance: &n, Destination: srd521.MajorImageRuling{Spell: srd521.SilentImageSpell, Scene: m.from, Point: "New point", Distance: &n, ClearPath: &no, Visible: &no, Kind: "creature", Dimensions: []int{6, 4, 3}, Appearance: "Walking figure", Observers: []uuid.UUID{m.to}}}
+	raw, _ := json.Marshal(d)
+	u.send("/gm silent-image-move " + string(raw))
+	u.send("/cancel-gm")
+	if len(m.writes) != 0 {
+		t.Fatal("cancel wrote")
+	}
+	u.send("/gm silent-image-move " + string(raw))
+	u.send("/confirm-gm")
+	if len(m.writes) != 1 || m.writes[0] != "silent-image-move" {
+		t.Fatalf("ruling %+v", m.writes)
+	}
+}
+
+func (m *rulingMock) SetScriptRead(_ context.Context, _, owner, actor uuid.UUID, r srd521.ScriptReadRuling) error {
+	if owner == m.owner && actor == m.actor && r.Item == m.to && r.Valid(m.from) && r.ClearReadWithin(120) && *r.Distance == 120 && r.EffectKnown != nil && *r.EffectKnown {
+		m.writes = append(m.writes, "script-read")
+	}
+	return nil
+}
+func TestTUIScriptReadRuling(t *testing.T) {
+	m := &rulingMock{owner: uuid.New(), actor: uuid.New(), from: uuid.New(), to: uuid.New()}
+	u := newExplorationTUI(t, &m.explorationMock)
+	u.a.engine = m
+	u.a.campaign.CreatedBy = dbutil.ToPgtype(m.owner)
+	u.a.campaign.Status = "active"
+	u.a.campaign.RulesVersion = "srd-5.2.1"
+	u.a.enableRulings(m.owner)
+	u.send("/gm")
+	cmd := "/gm script-read " + m.to.String() + " 120 readable clear known-effect"
+	u.send(cmd)
+	u.send("/cancel-gm")
+	u.send("/confirm-gm")
+	if len(m.writes) != 0 {
+		t.Fatal("inert cancellation wrote")
+	}
+	u.send("/gm script-read " + m.to.String() + " -1 readable clear known-effect")
+	u.send("/confirm-gm")
+	if len(m.writes) != 0 {
+		t.Fatal("invalid measurement wrote")
+	}
+	u.send(cmd)
+	u.shows("120 feet")
+	u.send("/confirm-gm")
+	u.send("/confirm-gm")
+	if len(m.writes) != 1 || m.writes[0] != "script-read" {
+		t.Fatal(m.writes)
+	}
+}
+
+func (m *rulingMock) SetDisguiseSelfRuling(_ context.Context, _, owner, actor uuid.UUID, d srd521.DisguiseRuling) error {
+	if owner == m.owner && actor == m.actor && d.Scene == m.from && d.Valid() {
+		m.writes = append(m.writes, "disguise-self")
+	}
+	return nil
+}
+func TestTUIDisguiseSelfRuling(t *testing.T) {
+	m := &rulingMock{owner: uuid.New(), actor: uuid.New(), from: uuid.New(), to: uuid.New()}
+	u := newExplorationTUI(t, &m.explorationMock)
+	u.a.engine = m
+	u.a.campaign.CreatedBy = dbutil.ToPgtype(m.owner)
+	u.a.campaign.Status = "active"
+	u.a.campaign.RulesVersion = "srd-5.2.1"
+	u.a.enableRulings(m.owner)
+	u.send("/gm")
+	d := srd521.DisguiseRuling{Scene: m.from, Actual: srd521.DisguiseBody{HeightInches: 66, Arrangement: "two-arms-two-legs"}, Apparent: srd521.DisguiseBody{HeightInches: 78, Arrangement: "two-arms-two-legs"}, Appearance: "A merchant", Build: "heavier", Observers: []uuid.UUID{m.to}}
+	raw, _ := json.Marshal(d)
+	u.send("/gm disguise-self " + string(raw))
+	u.send("/cancel-gm")
+	if len(m.writes) != 0 {
+		t.Fatal("cancel wrote")
+	}
+	u.send("/gm disguise-self " + string(raw))
+	u.send("/confirm-gm")
+	if len(m.writes) != 1 || m.writes[0] != "disguise-self" {
+		t.Fatalf("ruling %+v", m.writes)
+	}
+}
+
+func (m *rulingMock) SetDisguiseAudience(_ context.Context, _, owner, actor uuid.UUID, d srd521.DisguiseAudience) error {
+	if owner == m.owner && actor == m.actor && d.Scene == m.from && d.Valid() {
+		m.writes = append(m.writes, "disguise-audience")
+	}
+	return nil
+}
+func TestTUIDisguiseAudienceRuling(t *testing.T) {
+	m := &rulingMock{owner: uuid.New(), actor: uuid.New(), from: uuid.New(), to: uuid.New()}
+	u := newExplorationTUI(t, &m.explorationMock)
+	u.a.engine = m
+	u.a.campaign.CreatedBy = dbutil.ToPgtype(m.owner)
+	u.a.campaign.Status = "active"
+	u.a.campaign.RulesVersion = "srd-5.2.1"
+	u.a.enableRulings(m.owner)
+	u.send("/gm")
+	d := srd521.DisguiseAudience{Cast: uuid.New(), Scene: m.from, Observers: []uuid.UUID{m.to}}
+
+	raw, _ := json.Marshal(d)
+	u.send("/gm disguise-audience " + string(raw))
+	u.send("/cancel-gm")
+	if len(m.writes) != 0 {
+		t.Fatal("cancel wrote")
+	}
+	u.send("/gm disguise-audience " + string(raw))
+	u.send("/confirm-gm")
+	if len(m.writes) != 1 || m.writes[0] != "disguise-audience" {
+		t.Fatalf("ruling %+v", m.writes)
+	}
+}

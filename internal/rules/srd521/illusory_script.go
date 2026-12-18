@@ -5,6 +5,7 @@ import (
 	"github.com/google/uuid"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 )
 
@@ -102,27 +103,43 @@ func DecodeScriptMark(raw []byte) (*ScriptMark, error) {
 }
 
 type ScriptReadRuling struct {
-	Profile  string    `json:"profile"`
-	Location uuid.UUID `json:"location_id"`
-	Item     uuid.UUID `json:"item_id"`
-	Readable *bool     `json:"readable"`
+	Profile     string    `json:"profile"`
+	Location    uuid.UUID `json:"location_id"`
+	Item        uuid.UUID `json:"item_id"`
+	Readable    *bool     `json:"readable"`
+	Distance    *int      `json:"distance_feet,omitempty"`
+	ClearPath   *bool     `json:"clear_path,omitempty"`
+	EffectKnown *bool     `json:"effect_known,omitempty"`
 }
 
 func (r ScriptReadRuling) Valid(loc uuid.UUID) bool {
-	return r.Profile == "illusory-script-read-v1" && loc != uuid.Nil && r.Location == loc && r.Item != uuid.Nil && r.Readable != nil
+	return r.Profile == "illusory-script-read-v1" && loc != uuid.Nil && r.Location == loc && r.Item != uuid.Nil && r.Readable != nil && ((r.Distance == nil && r.ClearPath == nil) || (r.Distance != nil && *r.Distance >= 0 && r.ClearPath != nil))
+}
+
+// ClearReadWithin requires explicit current measured range and unobstructed access.
+func (r ScriptReadRuling) ClearReadWithin(feet int) bool {
+	return r.Readable != nil && *r.Readable && r.Distance != nil && *r.Distance >= 0 && *r.Distance <= feet && r.ClearPath != nil && *r.ClearPath
 }
 
 // ScriptReadAccess is produced by the locked GM read owner, never supplied
 // by the player. A different holder or cast cannot inherit a reading grant.
 type ScriptReadAccess struct {
-	Ruling ScriptReadRuling `json:"ruling"`
-	Holder uuid.UUID        `json:"holder_id"`
-	CastID uuid.UUID        `json:"cast_id"`
+	Ruling        ScriptReadRuling `json:"ruling"`
+	Reader        uuid.UUID        `json:"reader_id,omitempty"`
+	ReaderUpdated time.Time        `json:"reader_updated,omitempty"`
+	HolderUpdated time.Time        `json:"holder_updated,omitempty"`
+	ItemUpdated   time.Time        `json:"item_updated,omitempty"`
+	Holder        uuid.UUID        `json:"holder_id"`
+	CastID        uuid.UUID        `json:"cast_id"`
 }
 type ScriptView struct{ Text, Handwriting, Language string }
 
 func (m ScriptMark) View(reader uuid.UUID, now int) ScriptView {
-	if reader == m.Caster || slices.Contains(m.Script.Readers, reader) || !m.Live(now) {
+	return m.ViewWithTruesight(reader, now, false)
+}
+
+func (m ScriptMark) ViewWithTruesight(reader uuid.UUID, now int, trueSight bool) ScriptView {
+	if trueSight || reader == m.Caster || slices.Contains(m.Script.Readers, reader) || !m.Live(now) {
 		return ScriptView{Text: m.Script.Original, Handwriting: m.CasterName + "'s original handwriting", Language: "original"}
 	}
 	if m.Script.Mode == "alternate" {

@@ -569,3 +569,20 @@ This adapts the pinned SRD 5.2.1 (PDF pp. 64-70 and 77-82; SHA-256
 isolated entitlement, the saved spellbook and the campaign-clock minute are
 Edda adaptations. See [the source pin, attribution and
 exclusions](srd-5.2.1-conformance.md).
+
+### Evoker Potent Cantrip: missed attack
+
+On the isolated Evoker's qualified damaging cantrip attack, a miss against
+a creature deals half of the ordinary damage dice, rounded down. A miss
+does not become a hit: Ray of Frost does not slow the target, and no hit
+rider or object effect is applied. A hit still uses the ordinary damage and
+rider. The damage dice use the cantrip's total-level scaling and go through
+the same typed damage owner and receipt. The separate successful-save
+clause is outside this implementation.
+
+The separate successful-save fixture is Acid Splash. Its existing
+Dexterity save still rolls normally for each creature in the trusted
+sphere. An Evoker's successful save takes half of the Acid Splash damage,
+rounded down, with no extra effect. A failed save retains ordinary full
+damage, and a successful save against a non-Evoker's Acid Splash still
+takes none. No leveled spells or other saving-throw routes are changed.
