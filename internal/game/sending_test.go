@@ -26,3 +26,14 @@ func TestSendingChoiceAndContact(t *testing.T) {
 		t.Fatal("hearsay accepted")
 	}
 }
+
+func TestSendingBlockExactDuration(t *testing.T) {
+	b := SendingBlock{Cast: uuid.New(), StartsAt: 20, ExpiresAt: 20 + 8*60*60}
+	if b.Active(19) || !b.Active(20) || !b.Active(b.ExpiresAt-1) || b.Active(b.ExpiresAt) {
+		t.Fatal("block did not cover exactly eight hours")
+	}
+	b.ExpiresAt++
+	if b.Active(20) {
+		t.Fatal("accepted invalid duration from stored facts")
+	}
+}

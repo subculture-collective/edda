@@ -4,6 +4,7 @@ import "fmt"
 
 const SendingSpell = "sending"
 const SendingWords = 25
+const SendingBlockSeconds = 8 * 60 * 60
 
 // SendingArrival rolls exactly one d20 for an explicit different-plane
 // contact. An unmodified 1 is the 5 percent delivery failure.

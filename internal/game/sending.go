@@ -49,10 +49,21 @@ type SendingDelivery struct {
 	PerceivedSender string    `json:"perceived_sender,omitempty"`
 }
 
+type SendingBlock struct {
+	Cast      uuid.UUID `json:"cast_id"`
+	StartsAt  int       `json:"starts_at"`
+	ExpiresAt int       `json:"expires_at"`
+}
+
+func (b SendingBlock) Active(now int) bool {
+	return b.Cast != uuid.Nil && b.StartsAt >= 0 && b.ExpiresAt-b.StartsAt == srd521.SendingBlockSeconds && b.StartsAt <= now && now < b.ExpiresAt
+}
+
 type SendingState struct {
-	Contact *SendingRuling   `json:"contact,omitempty"`
-	Draft   string           `json:"draft,omitempty"`
-	Last    *SendingDelivery `json:"delivery,omitempty"`
+	Blocks  map[uuid.UUID]SendingBlock `json:"blocks,omitempty"`
+	Contact *SendingRuling             `json:"contact,omitempty"`
+	Draft   string                     `json:"draft,omitempty"`
+	Last    *SendingDelivery           `json:"delivery,omitempty"`
 }
 
 func ReadSending(stats []byte) SendingState {

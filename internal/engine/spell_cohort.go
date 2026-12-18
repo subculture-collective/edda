@@ -311,6 +311,14 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if stage.Contact == nil || !stage.Contact.Valid() || first.ID != stage.Contact.Recipient || !game.ValidSending(stage.Draft) {
 			return nil, ErrActionRefresh
 		}
+		if stage.Blocks[first.ID].Active(r.TimeAfter) {
+			stage.Draft = ""
+			if err := saveSpellEnvelope(ctx, tx, campaignID, pc.ID, game.SendingStateKey, stage); err != nil {
+				return nil, err
+			}
+			r.Results = append(r.Results, srd521.CohortResult{Target: "Private delivery", Outcome: "Sending failed. The recipient has blocked your Sending spells."})
+			break
+		}
 		face, arrives, err := srd521.SendingArrival(*stage.Contact.SamePlane, dice)
 		if err != nil {
 			return nil, err

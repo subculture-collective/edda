@@ -111,19 +111,11 @@ func (e *Engine) GMSendingDelivery(ctx context.Context, campaign, owner, actor, 
 		if err != nil {
 			return nil, err
 		}
-		var turn int
-		if err = tx.QueryRow(ctx, `SELECT COALESCE(MAX(turn_number),0) FROM session_logs WHERE campaign_id=$1`, campaign).Scan(&turn); err != nil {
-			return nil, err
-		}
-		if now != d.SentAt || turn != d.Turn || d.Reply != "" || !game.ValidSending(*reply) {
+		if d.Reply != "" || !game.ValidSending(*reply) {
 			return nil, RulingRefusal{Reason: "An immediate reply is no longer available."}
 		}
-		target, to, err := game.SendingKnownCreature(ctx, tx, campaign, actor, recipient, true)
-		if err != nil {
+		if err := sendingRecipientInstant(ctx, tx, campaign, actor, d, now); err != nil {
 			return nil, err
-		}
-		if target == nil || to != d.To {
-			return nil, ErrRulingNotFound
 		}
 		d.Reply = *reply
 		if err := saveSpellEnvelope(ctx, tx, campaign, actor, game.SendingStateKey, s); err != nil {
@@ -134,4 +126,59 @@ func (e *Engine) GMSendingDelivery(ctx context.Context, campaign, owner, actor, 
 		return nil, err
 	}
 	return &game.SendingReceipt{Whisper: d.Whisper, Reply: d.Reply, PerceivedSender: d.PerceivedSender}, nil
+}
+
+func sendingRecipientInstant(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, d *game.SendingDelivery, now int) error {
+	var turn int
+	if err := tx.QueryRow(ctx, `SELECT COALESCE(MAX(turn_number),0) FROM session_logs WHERE campaign_id=$1`, campaign).Scan(&turn); err != nil {
+		return err
+	}
+	if now != d.SentAt || turn != d.Turn {
+		return RulingRefusal{Reason: "The immediate Sending response window has closed."}
+	}
+	target, to, err := game.SendingKnownCreature(ctx, tx, campaign, actor, d.Recipient, true)
+	if err != nil {
+		return err
+	}
+	if target == nil || to != d.To {
+		return ErrRulingNotFound
+	}
+	return nil
+}
+
+// BlockSending is the actual controller's choice for the exact envelope, not
+// a caster-set preference or a free-form GM declaration about a future cast.
+func (e *Engine) BlockSending(ctx context.Context, campaign, owner, actor, recipient, cast uuid.UUID) error {
+	tx, done, err := e.beginRuling(ctx, campaign, owner)
+	if err != nil {
+		return err
+	}
+	defer done()
+	pc, err := sendingActor(ctx, tx, campaign, owner, actor)
+	if err != nil {
+		return err
+	}
+	s := game.ReadSending(pc.Stats)
+	d := s.Last
+	if d == nil || d.Cast != cast || d.Recipient != recipient {
+		return ErrRulingNotFound
+	}
+	if current := s.Blocks[recipient]; current.Cast == cast {
+		return tx.Commit(ctx)
+	}
+	now, err := game.ReadSpellClock(ctx, tx, campaign)
+	if err != nil {
+		return err
+	}
+	if err := sendingRecipientInstant(ctx, tx, campaign, actor, d, now); err != nil {
+		return err
+	}
+	if s.Blocks == nil {
+		s.Blocks = make(map[uuid.UUID]game.SendingBlock)
+	}
+	s.Blocks[recipient] = game.SendingBlock{Cast: cast, StartsAt: now, ExpiresAt: now + srd521.SendingBlockSeconds}
+	if err := saveSpellEnvelope(ctx, tx, campaign, actor, game.SendingStateKey, s); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }

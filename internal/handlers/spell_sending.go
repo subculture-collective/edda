@@ -11,6 +11,7 @@ import (
 )
 
 type spellSendingEngine interface {
+	BlockSending(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) error
 	SetSendingContact(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, game.SendingContact) error
 	SetSendingDraft(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string) error
 	GMSendingDelivery(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, *string) (*game.SendingReceipt, error)
@@ -55,6 +56,12 @@ func (h *ActionHandlers) SpellSending(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		err = en.SetSendingDraft(r.Context(), campaign, owner, req.Actor, *req.Text)
+	case "block":
+		if req.Contact != nil || req.Text != nil || req.Recipient == uuid.Nil || req.Cast == uuid.Nil {
+			invalid()
+			return
+		}
+		err = en.BlockSending(r.Context(), campaign, owner, req.Actor, req.Recipient, req.Cast)
 	case "received", "reply":
 		if req.Contact != nil || req.Recipient == uuid.Nil || req.Cast == uuid.Nil || ((req.Mode == "reply") != (req.Text != nil)) {
 			invalid()

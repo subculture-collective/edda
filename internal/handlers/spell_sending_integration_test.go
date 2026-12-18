@@ -173,4 +173,67 @@ func TestIntegrationWizardSending(t *testing.T) {
 		t.Fatal("successful cast failed to deliver")
 	}
 
+	if rr := call(foreign, "block", args(f.target, "")); rr.Code < 400 {
+		t.Fatal("foreign controller blocked")
+	}
+	if rr := call(client, "block", args(witness, "")); rr.Code < 400 {
+		t.Fatal("wrong recipient blocked")
+	}
+	started := f.clock()
+	for k := 0; k < 2; k++ {
+		if rr := call(client, "block", args(f.target, "")); rr.Code != 204 {
+			t.Fatalf("block %d %s", rr.Code, rr.Body)
+		}
+	}
+	setClock := func(seconds int) {
+		f.exec(`UPDATE campaign_time SET day=1+($2::int/86400),hour=($2::int%86400)/3600,minute=($2::int%3600)/60,second=$2::int%60 WHERE campaign_id=$1`, f.campaign, seconds)
+	}
+	blocked := func(slot int) {
+		stage(whisper)
+		p = f.cast(srd521.SendingSpell, slot)
+		if !p.Available || strings.Contains(strings.ToLower(string(encodeJSON(t, p))), "blocked") {
+			t.Fatalf("revealed the block before payment %+v", p)
+		}
+		req = f.request(p, f.target)
+		f.rollsBack(req, nil, actionStages...)
+		req, result = f.races(req)
+		f.replays(req, result)
+		r = receiptAs[srd521.CohortCastReceipt](t, result)
+		if len(r.Dice) != 0 || r.SlotsBefore-r.SlotsAfter != 1 || !strings.Contains(result.Narrative, "has blocked your Sending") {
+			t.Fatalf("blocked result %+v", r)
+		}
+		if rr := call(client, "received", args(f.target, "")); rr.Code < 400 {
+			t.Fatal("blocked cast delivered")
+		}
+		if rr := call(client, "block", args(f.target, "")); rr.Code < 400 {
+			t.Fatal("failed delivery could block")
+		}
+	}
+	blocked(3)
+	setClock(started + srd521.SendingBlockSeconds - 1)
+	blocked(3)
+	original := contact
+	contact = game.SendingContact{Recipient: witness, Met: &yes, SamePlane: &yes, Recognizes: &yes}
+	stage(whisper)
+	req = f.request(f.cast(srd521.SendingSpell, 4), witness)
+	f.roll(req)
+	if rr := call(client, "received", args(witness, "")); rr.Code != 200 {
+		t.Fatalf("unrelated creature blocked: %d %s", rr.Code, rr.Body)
+	}
+	setClock(started + srd521.SendingBlockSeconds)
+	contact = original
+	stage(whisper)
+	req = f.request(f.cast(srd521.SendingSpell, 4), f.target)
+	result = f.roll(req, 20)
+	r = receiptAs[srd521.CohortCastReceipt](t, result)
+	if r.SlotsBefore-r.SlotsAfter != 1 || len(r.Dice) != 1 || r.Dice[0] != 20 {
+		t.Fatalf("duration does not end at 8h %+v", r)
+	}
+	if rr := call(client, "received", args(f.target, "")); rr.Code != 200 {
+		t.Fatalf("expiry prevented delivery: %d %s", rr.Code, rr.Body)
+	}
+	if n := f.number(`SELECT count(*) FROM session_logs WHERE campaign_id=$1 AND (llm_response LIKE '%has blocked%' OR tool_calls::text LIKE '%has blocked%')`, f.campaign); n != 0 {
+		t.Fatal("block leaked to public history")
+	}
+
 }

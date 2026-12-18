@@ -802,13 +802,19 @@ The ordinary spell preview and confirm (or `/spell sending slot=3 1`) commits
 one cast. Distance, shared language, visibility, and physical barriers don't
 gate Sending. An explicit different-plane contact rolls one d20: on a 1 the
 paid cast does not deliver, and only the caster’s private receipt reports the
-failure. Same-plane contact never makes this roll. Blocking is separate.
+failure. Same-plane contact never makes this roll.
 
 The GM, acting as the exact NPC recipient, may read with `mode: "received"`
 and the cast and recipient UUIDs. That receipt names the sender only if the
 recipient recognizes them. To reply immediately, use the same IDs and
 `mode: "reply"` with explicit `text`. An intervening confirmed action or
 elapsed campaign second closes the reply window. No reply is generated on the
-NPC's behalf. The Wizard uses the spell's **Read the private reply** option or
+NPC's behalf. The same recipient can use `mode: "block"` with the exact cast
+and recipient IDs immediately upon successful delivery. This blocks Sending
+from that caster to that recipient for exactly eight hours. A repeated block
+request for the same delivery never restarts the clock. The block is not
+shown in preview; if a subsequent cast is confirmed while blocked, it still
+spends its slot and privately reports that the sender is blocked. It does not
+deliver or roll for a different-plane failure. The Wizard uses the spell's **Read the private reply** option or
 `/spell sending:read-reply 1`; reading spends no action or slot. Neither text
 appears in public history or the public character record.
