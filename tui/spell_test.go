@@ -137,6 +137,40 @@ func TestTUISpellSelectCancelConfirmAndRetry(t *testing.T) {
 	}
 }
 
+func TestTUIIrresistibleDanceCancelAndRetry(t *testing.T) {
+	foe := uuid.New()
+	m := &spellMock{targets: []game.ActionTarget{{ID: foe, Label: "Known foe"}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/spell irresistible-dance slot=6 2")
+	if a.spellRequest != nil {
+		t.Fatal("unknown target admitted")
+	}
+	send("/spell irresistible-dance slot=6 1")
+	if a.spellRequest == nil || m.entry != "irresistible-dance" || m.slot != 6 {
+		t.Fatal("preview missing")
+	}
+	send("/cancel-spell")
+	if a.spellRequest != nil || len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	send("/spell irresistible-dance slot=6 1")
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if a.spellRequest != nil || len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].TargetID != foe {
+		t.Fatal("retry changed")
+	}
+}
+
 func TestTUIGiftOfTheDepthsCancelConfirmAndRetry(t *testing.T) {
 	self := uuid.New()
 	m := &spellMock{max: 10, targets: []game.ActionTarget{{ID: self, Label: "Self"}}}
@@ -174,7 +208,7 @@ func TestTUIGiftOfTheDepthsCancelConfirmAndRetry(t *testing.T) {
 }
 
 func TestTUIMetamagicCancelAndRetry(t *testing.T) {
-	for _, entry := range []string{"invisibility+subtle-spell", "blur+quickened-spell"} {
+	for _, entry := range []string{"invisibility+subtle-spell", "blur+quickened-spell", "hold-person+twinned-spell"} {
 		t.Run(entry, func(t *testing.T) {
 			self := uuid.New()
 			m := &spellMock{max: 2, targets: []game.ActionTarget{{ID: self, Label: "Self"}}}
@@ -190,6 +224,13 @@ func TestTUIMetamagicCancelAndRetry(t *testing.T) {
 			}
 
 			cmd := "/spell " + entry + " slot=2 1"
+			want := []uuid.UUID{self}
+			if strings.Contains(entry, "twinned-spell") {
+				second := uuid.New()
+				m.targets = append(m.targets, game.ActionTarget{ID: second, Label: "Other creature"})
+				want = append(want, second)
+				cmd += " 2"
+			}
 			send(cmd)
 			send("/cancel-spell")
 			if len(m.requests) != 0 || a.spellRequest != nil {
@@ -203,7 +244,7 @@ func TestTUIMetamagicCancelAndRetry(t *testing.T) {
 			if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.spellRequest != nil {
 				t.Fatalf("retry changed action: %+v", m.requests)
 			}
-			if r := m.requests[0]; r.Intent.EntryID != entry || r.Intent.SlotLevel != 2 || !reflect.DeepEqual(r.TargetIDs, []uuid.UUID{self}) {
+			if r := m.requests[0]; r.Intent.EntryID != entry || r.Intent.SlotLevel != 2 || !reflect.DeepEqual(r.TargetIDs, want) {
 				t.Fatalf("cast intent: %+v", r)
 			}
 		})
@@ -365,5 +406,170 @@ func TestTUICommuneNatureRitualConfirmation(t *testing.T) {
 	send("/confirm-spell")
 	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) {
 		t.Fatal("retry identity changed")
+	}
+}
+
+func TestTUILegendLoreNamedSubject(t *testing.T) {
+	m := &spellMock{targets: []game.ActionTarget{{ID: uuid.New(), Label: "Mira (self)"}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
+	a = model.(App)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	entry := "legend-lore:subject-" + uuid.NewString()
+	send("/spell " + entry + " slot=5 1")
+	if m.entry != entry || m.slot != 5 || a.spellRequest == nil {
+		t.Fatal("named subject preview")
+	}
+	send("/cancel-spell")
+	if len(m.requests) != 0 || a.spellRequest != nil {
+		t.Fatal("cancel committed")
+	}
+	send("/spell " + entry + " slot=5 1")
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) {
+		t.Fatal("retry identity changed")
+	}
+}
+
+func TestTUIIdentifyObjectRitual(t *testing.T) {
+	m := &spellMock{targets: []game.ActionTarget{{ID: uuid.New(), Label: "A wand"}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
+	a = model.(App)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/spell identify:ritual 1")
+	if m.entry != "identify:ritual" || m.slot != 0 || a.spellRequest == nil {
+		t.Fatal("ritual preview")
+	}
+	send("/cancel-spell")
+	if len(m.requests) != 0 || a.spellRequest != nil {
+		t.Fatal("cancel committed")
+	}
+	send("/spell identify:ritual 1")
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) {
+		t.Fatal("retry identity changed")
+	}
+}
+
+func TestTUIContactOtherPlaneQuestion(t *testing.T) {
+	m := &spellMock{targets: []game.ActionTarget{{ID: uuid.New(), Label: "Mira (self)"}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
+	a = model.(App)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	entry := "contact-other-plane:ask-" + uuid.NewString()
+	send("/spell " + entry + " 1")
+	if m.entry != entry || m.slot != 0 || a.spellRequest == nil {
+		t.Fatal("question preview")
+	}
+	send("/cancel-spell")
+	if len(m.requests) != 0 || a.spellRequest != nil {
+		t.Fatal("cancel committed")
+	}
+	send("/spell " + entry + " 1")
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) {
+		t.Fatal("retry identity changed")
+	}
+}
+
+func TestTUIPaladinBlessUsesFourRecipientIDs(t *testing.T) {
+	m := &spellMock{max: 4}
+	for _, label := range []string{"Self", "Known one", "Known two", "Known three", "Known four"} {
+		m.targets = append(m.targets, game.ActionTarget{ID: uuid.New(), Label: label})
+	}
+	model, _ := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil).Update(tea.WindowSizeMsg{Width: 200, Height: 60})
+	a := model.(App)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	const cmd = "/spell paladin-bless slot=2 1 2 3 4"
+	send("/spell paladin-bless slot=2 1 2 3 4 5")
+	if a.spellRequest != nil {
+		t.Fatal("five-recipient choice bound")
+	}
+	send(cmd)
+	send("/cancel-spell")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	send(cmd)
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) ||
+		m.requests[0].Intent.EntryID != srd521.PaladinBlessEntry || m.requests[0].Intent.SlotLevel != 2 || len(m.requests[0].TargetIDs) != 4 {
+		t.Fatalf("Bless retry: %+v", m.requests)
+	}
+}
+
+func TestTUIPrivateViciousMockeryToken(t *testing.T) {
+	token := uuid.New()
+	m := &spellMock{targets: []game.ActionTarget{{ID: token, Label: "Audible contact (5 ft)"}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/spell vicious-mockery 2")
+	if a.spellRequest != nil {
+		t.Fatal("unoffered contact selected")
+	}
+	send("/spell vicious-mockery 1")
+	if a.spellRequest == nil || m.entry != "vicious-mockery" || m.slot != 0 {
+		t.Fatal("missing private preview")
+	}
+	send("/cancel-spell")
+	if len(m.requests) != 0 || a.spellRequest != nil {
+		t.Fatal("private cancel committed")
+	}
+	send("/spell vicious-mockery 1")
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].TargetID != token || a.spellRequest != nil {
+		t.Fatal("private token changed on retry")
 	}
 }

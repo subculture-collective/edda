@@ -105,10 +105,10 @@ func rechargeMissileWands(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, c 
 // PreviewRest prepares the ordinary rest action. Only the server clock can trigger recharge.
 func (e *Engine) PreviewRest(ctx context.Context, campaign uuid.UUID, kind string) (*game.ActionPreview, error) {
 	kind, entry, _ := strings.Cut(kind, "+")
-	if kind == srd521.RangerMasteryChoice || strings.HasPrefix(entry, "weapon-mastery=") {
+	if srd521.IsWeaponMasteryChoice(kind) || strings.HasPrefix(entry, "weapon-mastery=") {
 		entry = strings.ReplaceAll(entry, "_", " ")
 	}
-	if (kind == srd521.HunterChoice || kind == srd521.RangerMasteryChoice) && entry != "" {
+	if (kind == srd521.HunterChoice || srd521.IsWeaponMasteryChoice(kind)) && entry != "" {
 		p, err := e.previewActorAction(ctx, campaign, game.ActionIntent{Kind: kind, EntryID: entry})
 		if err != nil {
 			return nil, err

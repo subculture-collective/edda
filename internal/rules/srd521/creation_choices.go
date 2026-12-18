@@ -313,6 +313,7 @@ func projectCreationChoiceFixture(sheet *CharacterSheet, b *Build, level, hp, ma
 			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, feature.Name, subclass.FeatureSourceID(feature.ID), subclass.ID == "champion" && (feature.ID == RemarkableAthlete || feature.ID == ImprovedCritical || feature.ID == SuperiorCritical || feature.ID == HeroicWarrior)})
 			if subclass.ID == "champion" && feature.ID == "survivor" {
 				sheet.Capabilities = append(sheet.Capabilities, Capability{HeroicRally, "Heroic Rally", heroicRallySource, true})
+				sheet.Capabilities = append(sheet.Capabilities, Capability{DefyDeath, "Defy Death", DefyDeathSource, true})
 			}
 		}
 	}

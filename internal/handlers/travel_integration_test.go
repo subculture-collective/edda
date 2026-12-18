@@ -260,7 +260,7 @@ func TestIntegrationTravelSegment(t *testing.T) {
 	}
 	var travelled srd521.TravelDay
 	must(json.Unmarshal([]byte(after.Travel), &travelled))
-	if travelled != (srd521.TravelDay{Day: before.Clock/86400 + 1, Seconds: 1200}) {
+	if !reflect.DeepEqual(travelled, srd521.TravelDay{Day: before.Clock/86400 + 1, Seconds: 1200}) {
 		t.Fatalf("travel record: %+v", travelled)
 	}
 	// Light keeps its exact absolute expiry; Shield of Faith ended on the way.

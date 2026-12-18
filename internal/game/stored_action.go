@@ -159,13 +159,16 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	if intent.Kind == srd521.LongRest {
 		return prepareResourceful(ctx, database, campaign, pc, intent, lock)
 	}
-	if srd521.IsLifecycle(intent.Kind) || intent.Kind == srd521.HunterChoice || intent.Kind == srd521.RangerMasteryChoice {
+	if srd521.IsLifecycle(intent.Kind) || intent.Kind == srd521.HunterChoice || srd521.IsWeaponMasteryChoice(intent.Kind) {
 		return prepareLifecycle(ctx, campaign, pc, intent)
 	}
 	if intent.Kind == srd521.DetectMagicStudy {
 		return prepareDetectMagic(ctx, database, campaign, pc, intent, lock)
 	}
 	if intent.Kind == srd521.SpellCast {
+		if intent.EntryID == srd521.PaladinBlessEntry {
+			return prepareBless(ctx, database, campaign, pc, intent, lock)
+		}
 		return prepareStoredSpell(ctx, database, campaign, pc, intent, lock)
 	}
 	if srd521.IsItemActivation(intent.Kind) {
@@ -351,7 +354,7 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		preview.Reason = "Radiant damage needs a live Sacred Weapon on this weapon."
 		return result, nil
 	}
-	mastery, err := srd521.WeaponMastery(sheet, pc.Stats, item.ID)
+	mastery, ordinaryMastery, err := srd521.WeaponMasteryForStrike(sheet, pc.Stats, item.ID, options.TacticalMaster)
 	if err != nil {
 		preview.Reason = err.Error()
 		return result, nil
@@ -510,6 +513,15 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	}
 	if srd521.IgnoresPhysicalResistance(sheet) {
 		preview.Options = append(preview.Options, "Overcome Defenses: your Bludgeoning, Piercing and Slashing damage ignores Resistance.")
+	}
+	if options.TacticalMaster != "" {
+		entry, err := json.Marshal([]string{preview.ExpectedRevision, intent.EntryID, ordinaryMastery, mastery})
+		if err != nil {
+			return nil, err
+		}
+		preview.ExpectedRevision = fmt.Sprintf("tactical-master-v1:%x", sha256.Sum256(entry))
+		preview.Options = append(preview.Options, fmt.Sprintf("Tactical Master: replace %s with %s for this attack only.", ordinaryMastery, mastery))
+		preview.SourceIDs = append(preview.SourceIDs, srd521.TacticalMasterSource)
 	}
 	if mastery != "" && !options.NoMastery {
 		preview.Options = append(preview.Options, srd521.MasteryPreview(mastery))

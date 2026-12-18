@@ -109,3 +109,43 @@ for (const width of [1440, 390]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }
+
+for (const width of [390,1440]) {
+  test(`Champion Defy Death keeps the existing 0 HP receipt at ${width}px`,async({page,game})=>{
+    await page.setViewportSize({width,height:844});
+    let posts=0;
+    let saved:unknown;
+    const reason='Defy Death: kept natural 18 on the Death Saving Throw. Regains 1 HP; Unconscious ends and Prone remains.';
+    await page.route('**/api/v1/campaigns/alpha/character',route=>route.fulfill({json:{...character(),level:18,hp:saved?1:0,max_hp:148,rules_version:'srd-5.2.1',sheet:{...fixture.sheet,scope:'fighter-18-creation-choices-isolated-fixture',hp:{value:saved?1:0,derivation:[]},death_saves:saved?{}:{failures:1},capabilities:[{id:'defy-death',label:'Defy Death',playable:true}]}}}));
+    await page.route('**/api/v1/campaigns/alpha/character/action-preview?*',route=>{
+      const q=new URL(route.request().url()).searchParams;
+      return route.fulfill({json:{...deathSavePreview(),intent:{actor_id:'hero',kind:q.get('kind')},options:['Defy Death: advantage; a kept natural 18–20 regains 1 HP.']}});
+    });
+    await page.route('**/api/v1/campaigns/alpha/action?*',route=>route.fulfill({json:saved?{result:saved}:null}));
+    await page.route('**/api/v1/campaigns/alpha/action/confirm',route=>{
+      const req=route.request().postDataJSON();
+      expect(req.intent).toEqual({actor_id:'hero',kind:'death-save'});
+      expect(req.target_id).toBeUndefined();
+      posts++;
+      const receipt={rules_version:'srd-5.2.1',event:'death-save',reason,die:18,outcome:'regain-1-hp',hp_before:0,hp_after:1,max_hp:148,before:{failures:1},after:{},source_ids:['survivor'],death_save_mode:'advantage',death_save_dice:[{sides:20,value:3},{sides:20,value:18,kept:true}]};
+      saved={action_id:req.action_id,turn_number:4,narrative:reason,combat_active:false,state_changes:[],resolution_events:[{type:'srd_death_save',label:'Death saving throw',outcome:'regain-1-hp',details:{receipt}}]};
+      return route.abort('failed');
+    });
+    await signIn(page);await page.goto('/play/alpha');
+    const tab=page.getByRole('tab',{name:'Character',exact:true});
+    await tab.click();
+    const actions=page.getByLabel('Character action');
+    const preview=page.getByRole('button',{name:'Preview action',exact:true});
+    await actions.selectOption('death-save');await preview.click();
+    await expect(page.getByRole('status').filter({hasText:'kept natural 18–20'})).toBeVisible();
+    await actions.selectOption('');
+    expect(posts).toBe(0);
+    await actions.selectOption('death-save');await preview.click();
+    await page.getByRole('button',{name:'Confirm action',exact:true}).press('Enter');
+    await expect(page.getByRole('alert')).toContainText('Could not confirm delivery');
+    await page.reload();await tab.click();
+    await expect(page.getByRole('tabpanel',{name:'Character',exact:true}).getByLabel('Saved 0 HP receipt')).toContainText(reason);
+    expect(posts).toBe(1);
+    expect(game.actions).toEqual([]);
+  });
+}

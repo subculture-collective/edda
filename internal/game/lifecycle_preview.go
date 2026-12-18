@@ -46,24 +46,34 @@ func prepareLifecycle(ctx context.Context, campaign domain.Campaign, pc domain.P
 	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
 		return nil, err
 	}
-	if intent.Kind == srd521.RangerMasteryChoice {
+	if srd521.IsWeaponMasteryChoice(intent.Kind) {
 		choices, err := srd521.MasteryChoices(pc.Stats)
 		if err != nil {
 			p.Reason = "Saved Weapon Mastery choices are invalid."
 			return r, nil
 		}
-		if intent.EntryID == "list" && srd521.IsClassFeatureFixture(sheet) && envelope.Build.Class == "ranger" {
+		if intent.EntryID == "list" && intent.Kind == srd521.PaladinMasteryChoice && srd521.PaladinMasteryCount(sheet) > 0 {
+			p.Reason = "Select two proficient Paladin weapon kinds, or replace one when a Long Rest completes."
+			p.Options = []string{"Available weapon kinds: " + strings.Join(srd521.PaladinMasteryWeapons(), ", ") + ".", "Current mastery: " + strings.Join(choices, ", ") + "."}
+			return r, nil
+		}
+		if intent.EntryID == "list" && intent.Kind == srd521.FighterMasteryChoice && srd521.FighterMasteryCount(sheet) > 0 {
+			p.Reason = fmt.Sprintf("Select %d proficient weapon kinds, or replace one when a Long Rest completes.", srd521.FighterMasteryCount(sheet))
+			p.Options = []string{"Available weapon kinds: " + strings.Join(srd521.FighterMasteryWeapons(), ", ") + ".", "Current mastery: " + strings.Join(choices, ", ") + "."}
+			return r, nil
+		}
+		if intent.EntryID == "list" && intent.Kind == srd521.RangerMasteryChoice && srd521.IsClassFeatureFixture(sheet) && envelope.Build.Class == "ranger" {
 			p.Reason = "Select two proficient weapon kinds, or replace one when a Long Rest completes."
 			p.Options = []string{"Available weapon kinds: " + strings.Join(srd521.RangerMasteryWeapons(), ", ") + ".", "Current mastery: " + strings.Join(choices, ", ") + "."}
 			return r, nil
 		}
-		next, err := srd521.RangerMasterySelection(sheet, choices, intent.EntryID, false)
+		next, source, err := srd521.SelectMastery(sheet, choices, intent.Kind, intent.EntryID, false)
 		if err != nil {
 			p.Reason = err.Error()
 			return r, nil
 		}
 		p.Available, p.Reason, p.Modifier = true, "", nil
-		p.SourceIDs = []string{srd521.RangerMasterySource}
+		p.SourceIDs = []string{source}
 		p.CostStatus = "fixture-only"
 		p.Options = []string{"Master " + strings.Join(next, " and ") + ". No rest or other action is spent."}
 		return r, nil
@@ -80,7 +90,7 @@ func prepareLifecycle(ctx context.Context, campaign domain.Campaign, pc domain.P
 				p.Reason = "Saved Weapon Mastery choices are invalid."
 				return r, nil
 			}
-			next, err := srd521.RangerMasterySelection(sheet, current, choice, true)
+			next, source, err := srd521.SelectMastery(sheet, current, "", choice, true)
 			if err != nil {
 				p.Reason = err.Error()
 				return r, nil
@@ -89,7 +99,7 @@ func prepareLifecycle(ctx context.Context, campaign domain.Campaign, pc domain.P
 			defer func() {
 				if p.Available {
 					p.Options = append(p.Options, "After the Long Rest, your mastered weapon kinds are "+strings.Join(next, " and ")+".")
-					p.SourceIDs = append(p.SourceIDs, srd521.RangerMasterySource)
+					p.SourceIDs = append(p.SourceIDs, source)
 				}
 			}()
 		}

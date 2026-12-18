@@ -203,6 +203,8 @@ func ProjectCharacterSheet(ctx context.Context, database statedb.DBTX, pc stated
 	if c := sheet.Concentration; c != nil {
 		c.SpellLabel = srd521.ConcentrationLabel(c.Spell)
 	}
+	actorForLore := playerCharacterToDomain(pc)
+	projectLoreChoices(sheet, pc.Stats, actorForLore.CurrentLocationID)
 	sheet.Fall = PendingFall(pc.Stats)
 	sheet.SaveDamage = PendingSaveDamage(pc.Stats)
 	sheet.DeathSaves = ZeroHPState(pc.Stats, int(pc.Hp))
@@ -242,6 +244,7 @@ func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.Pl
 	if err != nil {
 		return fmt.Errorf("read spell clock: %w", err)
 	}
+	projectContactChoices(pc.Stats, now, sheet)
 	// A Wild Shape form's Armor Class is the base Shield of Faith adds to.
 	var shaped struct {
 		Build *srd521.Build `json:"srd521"`

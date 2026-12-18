@@ -154,7 +154,13 @@ func (e *Engine) DeclareRoute(ctx context.Context, campaignID, ownerID, fromID, 
 	}
 	ruling := &RouteRuling{FromID: fromID, ToID: toID, Route: route}
 	text := fmt.Sprintf("GM ruling: the route from %s to %s is %d feet of %s terrain with %s.", from, to, *route.DistanceFeet, route.Terrain, road)
-	if route.ForestCheck != "" {
+	if route.SpecialHours != nil {
+		text += fmt.Sprintf(" Special movement: exact %d-hour leg.", *route.SpecialHours)
+	}
+	if route.Scale != "" {
+		text += fmt.Sprintf(" Explicit %s scale.", route.Scale)
+	}
+	if route.ForestCheck != "" || route.PaceCheck != nil {
 		plan, _ := srd521.PlanTravel(route, srd521.PaceSlow)
 		text += fmt.Sprintf(" Public check: %s (%s), DC %d.", plan.CheckLabel, plan.CheckSkill, plan.CheckDC)
 	}
@@ -288,6 +294,7 @@ func (e *Engine) RulingScene(ctx context.Context, campaign, owner, actor uuid.UU
 		return nil, ErrRulingNotFound
 	}
 	scene := &game.RulingScene{Actor: actor, Name: pc.Name, Location: pc.CurrentLocationID}
+	scene.TravelRecord, _ = game.ReadTravelDay(pc.Stats)
 	encounter, err := game.ReadEncounter(ctx, e.baseDB, campaign)
 	if err != nil {
 		return nil, err

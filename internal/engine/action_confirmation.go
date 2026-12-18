@@ -109,7 +109,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	}
 	// Only prepared targets can cross the confirmation boundary. Every
 	// recipient is validated here, before any write.
-	isBless := request.Intent.Kind == srd521.SpellCast && request.Intent.EntryID == srd521.BlessSpell
+	isBless := request.Intent.Kind == srd521.SpellCast && (request.Intent.EntryID == srd521.BlessSpell || request.Intent.EntryID == srd521.PaladinBlessEntry)
 	var recipients []string
 	isGuardians := game.IsSpiritGuardiansCast(request.Intent)
 	var designated []string
@@ -1475,7 +1475,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
 			return nil, err
 		}
-		cast := srd521.BlessCast{ActionID: request.ActionID.String(), Recipients: recipients, HolySymbol: prepared.HolySymbol, Now: prepared.Clock}
+		cast := srd521.BlessCast{SlotLevel: request.Intent.SlotLevel, ActionID: request.ActionID.String(), Recipients: recipients, HolySymbol: prepared.HolySymbol, Now: prepared.Clock}
 		for _, id := range request.TargetIDs {
 			cast.RecipientIDs = append(cast.RecipientIDs, id.String())
 		}
@@ -1508,12 +1508,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = effect, "srd_effect", "Spirit Guardians"
 		narrative = fmt.Sprintf("%s Level %d slots %d to %d.", effect.Reason, request.Intent.SlotLevel, effect.SlotsBefore, effect.SlotsAfter)
-	} else if request.Intent.Kind == srd521.RangerMasteryChoice {
-		change, err := saveRangerMastery(ctx, tx, campaignID, pc, sheet, request.Intent.EntryID, false)
+	} else if srd521.IsWeaponMasteryChoice(request.Intent.Kind) {
+		change, err := saveWeaponMastery(ctx, tx, campaignID, pc, sheet, request.Intent.Kind, request.Intent.EntryID, false)
 		if err != nil {
 			return nil, err
 		}
 		receipt, tool, label = change, "srd_ranger_mastery", "Ranger Weapon Mastery"
+		if request.Intent.Kind == srd521.FighterMasteryChoice {
+			tool, label = "srd_fighter_mastery", "Fighter Weapon Mastery"
+		}
 		narrative = "Mastered weapon kinds: " + strings.Join(change.After, " and ") + "."
 	} else if request.Intent.Kind == srd521.HunterChoice {
 		var envelope struct {
@@ -1573,7 +1576,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			if effect.Recharge == nil || effect.Recharge.Event != srd521.LongRestCompleted {
 				return nil, ErrActionRefresh
 			}
-			change, err := saveRangerMastery(ctx, tx, campaignID, pc, sheet, mastery, true)
+			change, err := saveWeaponMastery(ctx, tx, campaignID, pc, sheet, "", mastery, true)
 			if err != nil {
 				return nil, err
 			}
@@ -1589,6 +1592,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		// A completed Long Rest ends every pool of Temporary Hit Points.
 		if effect.TempHPRemoved, err = clearTempHPOnLongRest(ctx, tx, campaignID, pc.ID, effect); err != nil {
 			return nil, err
+		}
+		if effect.Recharge != nil && effect.Recharge.Event == srd521.LongRestCompleted {
+			if ended, err := endContactIncapacitation(ctx, tx, campaignID, pc.ID, nil); err != nil {
+				return nil, err
+			} else if ended {
+				effect.Reason += " Contact Other Plane incapacitation ends."
+			}
 		}
 		// A completed Long Rest, or Tireless on a Short Rest, removes one
 		// Exhaustion level.
@@ -2113,13 +2123,71 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		if len(recharges) > 0 {
+		if len(recharges) > 0 && !(prepared.Cohort != nil && prepared.Cohort.Spell.ID == srd521.IdentifySpell) {
 			payload["missile_recharges"] = recharges
 		}
+	}
+	if prepared.Cohort != nil && prepared.Cohort.Spell.ID == srd521.IdentifySpell {
+		r, ok := receipt.(*srd521.CohortCastReceipt)
+		if !ok {
+			return nil, ErrActionRefresh
+		}
+		identified, err := game.ReadIdentifyFinding(ctx, tx, campaignID, pc.ID, request.TargetID, r.TimeAfter, true)
+		if err != nil {
+			return nil, err
+		}
+		if identified == nil {
+			return nil, ErrActionRefresh
+		}
+		r.Identified = &identified.Info
+		outcome := identified.Info.Summary()
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: request.TargetID.String(), Target: identified.Info.Name, Outcome: outcome})
+		r.Reason += " " + outcome
+		narrative += " " + outcome
+	}
+	var privateSnapshot []byte
+	// While a private mockery rider waits, no intervening ordinary action
+	// may publish its raw association in the historical encounter payload.
+	if encounter != nil && len(encounter.PrivateMocked) > 0 {
+		var err error
+		privateSnapshot, err = json.Marshal(encounter)
+		if err != nil {
+			return nil, err
+		}
+		delete(payload, "encounter")
+	}
+	for _, target := range cohortTargets {
+		if target.HearingNPC == uuid.Nil {
+			continue
+		}
+		if request.Intent.Kind != srd521.SpellCast || prepared.Cohort == nil || prepared.Cohort.Spell.ID != srd521.ViciousMockerySpell || encounter == nil {
+			return nil, ErrActionRefresh
+		}
+		var err error
+		privateSnapshot, err = json.Marshal(encounter)
+		if err != nil {
+			return nil, err
+		}
+		delete(payload, "encounter")
 	}
 	encoded, err := json.Marshal(payload)
 	if err != nil {
 		return nil, err
+	}
+	// The raw private binding must never cross the result/history boundary.
+	for _, target := range cohortTargets {
+		if target.HearingNPC == uuid.Nil {
+			continue
+		}
+		if strings.Contains(string(encoded), target.HearingNPC.String()) || strings.Contains(narrative, target.HearingNPC.String()) {
+			return nil, ErrActionRefresh
+		}
+		if a := encounterActor(encounter, target.HearingNPC); a != nil && a.Name != "" {
+			quoted, _ := json.Marshal(a.Name)
+			if strings.Contains(string(encoded), string(quoted)) || strings.Contains(narrative, a.Name) {
+				return nil, ErrActionRefresh
+			}
+		}
 	}
 	var turn int
 	if err := tx.QueryRow(ctx, `SELECT COALESCE(MAX(turn_number),0)+1 FROM session_logs WHERE campaign_id=$1`, db.ToPgUUID(campaignID)).Scan(&turn); err != nil {
@@ -2135,6 +2203,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 	}
 	result := &TurnResult{ActionID: request.ActionID, TurnNumber: turn, Narrative: narrative, AppliedToolCalls: []AppliedToolCall{{Tool: tool, Result: encoded}}}
+	if len(privateSnapshot) > 0 {
+		result.CombatActive = encounter.Status == "active"
+	}
 	resultData, err := json.Marshal(result)
 	if err != nil {
 		return nil, err
@@ -2147,8 +2218,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		return nil, err
 	}
 	historyNarrative, historyCalls := result.Narrative, calls
-	if prepared.Cohort != nil && prepared.Cohort.Spell.ID == srd521.CommuneNatureSpell {
-		historyNarrative = "Commune with Nature confirmed. Its findings are available only in the private action receipt."
+	if prepared.Cohort != nil && (prepared.Cohort.Spell.ID == srd521.CommuneNatureSpell || prepared.Cohort.Spell.ID == srd521.LegendLoreSpell || prepared.Cohort.Spell.ID == srd521.IdentifySpell || prepared.Cohort.Spell.ID == srd521.ContactOtherPlaneSpell) {
+		historyNarrative = prepared.Cohort.Spell.Label + " confirmed. Its findings are available only in the private action receipt."
 		historyCalls, err = marshalAppliedToolCalls([]AppliedToolCall{{Tool: tool}})
 		if err != nil {
 			return nil, err
@@ -2156,6 +2227,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO session_logs(campaign_id,turn_number,player_input,input_type,llm_response,tool_calls) VALUES($1,$2,$3,'game_action',$4,$5)`, db.ToPgUUID(campaignID), turn, "Confirm "+label+" "+preview.Intent.Kind, historyNarrative, historyCalls); err != nil {
 		return nil, err
+	}
+	if len(privateSnapshot) > 0 {
+		if _, err := tx.Exec(ctx, `INSERT INTO srd521_private_encounter_snapshots(campaign_id,turn_number,action_id,actor_id,state) VALUES($1,$2,$3,$4,$5::jsonb)`, campaignID, turn, request.ActionID, pc.ID, privateSnapshot); err != nil {
+			return nil, err
+		}
 	}
 	if _, err := tx.Exec(ctx, `UPDATE campaigns SET updated_at=clock_timestamp() WHERE id=$1`, db.ToPgUUID(campaignID)); err != nil {
 		return nil, err

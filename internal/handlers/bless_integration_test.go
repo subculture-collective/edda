@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -485,5 +486,59 @@ func TestIntegrationBlessRecipients(t *testing.T) {
 	exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,casting,isolated_bless}','false') WHERE id=$1`, mira)
 	if p := prepare(blessIntent(mira)); p.Available || len(p.Targets) != 0 {
 		t.Fatalf("unentitled caster: %+v", p)
+	}
+}
+
+func TestIntegrationPaladinBlessOwnSlotAndFourRecipients(t *testing.T) {
+	f := newResourceTable(t, "paladin", 5, 16)
+	f.entitleCasting([]string{srd521.BlessSpell}, nil)
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,casting,spell_cohort,profile}','"paladin-cast-isolated-v1"') WHERE id=$1`, f.actor)
+	const entry = srd521.PaladinBlessEntry
+	ids := []uuid.UUID{f.actor}
+	for i := 0; i < 4; i++ {
+		var id uuid.UUID
+		facts := encodeJSON(t, map[string]any{"profile": "bless-isolated-v1", "actor_ids": []uuid.UUID{f.actor}, "location_id": f.location(), "hidden": false, "distance_feet": 30, "line_of_sight": true, "cover": "half"})
+		f.must(testPool.QueryRow(t.Context(), `INSERT INTO npcs(campaign_id,name,hp,alive,location_id,properties) VALUES($1,$2,37,true,$3,jsonb_build_object('srd521_bless',$4::jsonb)) RETURNING id`, f.campaign, fmt.Sprintf("Known %d", i), f.location(), facts).Scan(&id))
+		f.exec(`INSERT INTO session_logs(campaign_id,turn_number,player_input,input_type,llm_response,npcs_involved) SELECT $1::uuid,MAX(turn_number)+1,'Arrive','game_action','A creature waits.',$2::uuid[] FROM session_logs WHERE campaign_id=$1`, f.campaign, []uuid.UUID{id})
+		ids = append(ids, id)
+	}
+	f.refused(castIntent(entry, 2), "Holy Symbol")
+	symbol := f.item("Holy Symbol", `{"srd521_id":"holy-symbol","value_gp":4}`, true)
+	f.refused(castIntent(entry, 2), "Holy Symbol")
+	f.exec(`UPDATE items SET properties=jsonb_set(properties,'{value_gp}','5') WHERE id=$1`, symbol)
+	f.refused(castIntent(entry, 3), "no Paladin slot")
+	p := f.cast(entry, 2)
+	if !p.Available || p.MaxTargets != 4 || !slices.Contains(p.Costs, game.ActionCost{ResourceID: "spell-slot-2", Amount: 1}) {
+		t.Fatalf("Paladin Bless: %+v", p)
+	}
+	req := f.request(p, uuid.Nil)
+	req.TargetIDs = ids
+	before := campaignSnapshot(t, f.campaign)
+	if _, err := f.engine().ConfirmAction(t.Context(), f.campaign, req); err == nil || campaignSnapshot(t, f.campaign) != before {
+		t.Fatal("five-target request was not refused atomically")
+	}
+	req.TargetIDs = ids[:4]
+	f.rollsBack(req, nil, append(append([][2]string{}, actionStages...), [2]string{"concentration_recipients", "INSERT"})...)
+	req, result := f.races(req)
+	r := receiptAs[srd521.EffectReceipt](t, result)
+	if r.After == nil || r.After.BlessSlot != 2 || len(r.After.RecipientIDs) != 4 || f.ledger().SlotsSpent[1] != 1 ||
+		f.number(`SELECT count(*) FROM concentration_recipients WHERE cast_id=$1`, req.ActionID) != 4 {
+		t.Fatalf("actual cast: %+v", r)
+	}
+	f.replays(req, result)
+	for _, id := range ids[:4] {
+		effect, err := game.ReadBlessEffect(t.Context(), testPool, f.campaign, id, f.clock())
+		if err != nil || effect == nil || effect.ID != req.ActionID {
+			t.Fatalf("canonical link missing: %+v %v", effect, err)
+		}
+	}
+	ability := f.previewIntent(game.ActionIntent{Kind: srd521.AbilityCheck, Ability: "wisdom"})
+	if strings.Contains(strings.Join(ability.Options, " "), "Bless") {
+		t.Fatalf("Bless affected ability check: %+v", ability)
+	}
+	// Reprojection must retain the Paladin's own cast without a Cleric Casting.Choices fixture.
+	sheet := f.sheet()
+	if sheet.Concentration == nil || sheet.Concentration.BlessSlot != 2 {
+		t.Fatalf("reload: %+v", sheet.Concentration)
 	}
 }

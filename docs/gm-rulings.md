@@ -249,3 +249,222 @@ ritual casting eleven, outside encounters. Only the authenticated saved
 receipt gives the selected facts. A changed location or ruling invalidates
 the previous preview. This is a bounded isolated fixture, not public class
 admission.
+
+### Legend Lore (isolated caster fixture)
+
+The campaign owner can set the private subjects with
+`PUT /campaigns/{campaign-id}/character/legend-lore`:
+`{"actor_id":"<owned caster UUID>","ruling":{"profile":"legend-lore-v1","location_id":"<current location UUID>","subjects":[{"id":"<subject UUID>","subject":"Bronze crown","kind":"object","prior":"It last belonged to a queen","famous":true,"summary":"The accurate GM-ruled lore appropriate to that already-known context"}]}}`.
+A subject is a player-known name or description of a person, place or object.
+The GM explicitly supplies fame and a brief, accurate summary for famous
+subjects; it can be figurative. Prior knowledge is a GM-authorized fact already
+known to this character, not an inferred memory. More detailed prior knowledge
+allows the GM to supply a more precise summary. For an unfamous subject set
+`famous:false` and use an empty summary. The spell then fails with sad
+trombone notes, still spending its slot and consumed incense.
+
+The caster selects one of the ruled names in the shared spell options, or uses
+`/spell legend-lore:subject-<subject UUID> slot=5` in the terminal. Bare
+`/spell legend-lore` shows the authorized names and exact choice syntax.
+Confirm self after reviewing the 10-minute casting and the costs. The existing
+class source and slot tables govern eligibility. Incense worth at least
+250 GP is consumed. Four individually recorded ivory-strip items each worth
+at least 50 GP are retained; a bundle priced as one unit does not qualify.
+No private summary or fame appears in the preview, raw character response,
+or public session history. Only the authenticated saved receipt discloses
+the selected result. No public class admission is changed.
+
+### Identify (owned object fixture)
+
+The campaign owner can set the trusted continuous-touch ruling with
+`PUT /campaigns/{campaign-id}/character/identify-touch`:
+`{"actor_id":"<owned caster UUID>","ruling":{"profile":"identify-touch-v1","location_id":"<current location UUID>","items":[{"item_id":"<owned item UUID>","touch_seconds":660,"continuous":true}]}}`.
+This is an explicit authority that the caster can touch the object for the
+whole casting, not an inference from being in the same room. Normal casting
+takes 60 seconds and a Ritual 660 seconds. The source requires an owned
+pearl recorded as worth at least 100 GP; it is retained.
+
+The object adapter reads the real source-linked owned item: the Wands of
+Magic Missiles and Magic Detection, four existing attunement-required
+items, source-identified mundane objects, and live Goodberries created by
+the spell. It reads active object-bound Light, Continual Flame, Magic
+Weapon, and Shillelagh from their saved effect owners. Other magic item
+variants, malformed state, class-feature-bound objects and unknown source
+items remain unavailable: no guessed properties, charge count or source
+effect. Wands report their actual charges at casting completion, after the
+existing dawn recharge owner when applicable.
+Knowing an effect does not grant a new activation, item or character.
+
+Select Identify normally or as a Ritual and the known object in the shared
+web action panel. In the terminal use `/spell identify slot=1` or
+`/spell identify:ritual`, then select the numbered target and confirm.
+The preview names only known objects and costs; the authenticated private
+receipt reports magic properties, Attunement, actual charges, ongoing
+spells and creating spell. Public history contains no such findings.
+
+### Contact Other Plane (ordinary isolated Wizard/Warlock source)
+
+The campaign owner can authorize the other-planar entity and its true
+answers at `PUT /campaigns/{campaign-id}/character/contact-plane`:
+`{"actor_id":"<owned caster UUID>","ruling":{"profile":"contact-plane-v1","entity_id":"<entity UUID>","entity_kind":"long-dead-sage","other_plane":true,"questions":[{"id":"<question UUID>","question":"Is the gate open?","answer":"Yes"}]}}`.
+Entity kind may be `demigod`, `long-dead-sage`, or
+`knowledgeable-entity`. A GM-authorized answer is one word; an explicitly
+`misleading_word:true` ruling permits a short phrase when one word would
+mislead. No answer is guessed or shown before confirmation.
+
+Use the ordinary prepared spell and a qualifying slot, or its Ritual
+variant. Cast time is one or eleven minutes respectively; the caster then
+makes the real DC 15 Intelligence saving throw. Success opens exactly one
+minute of campaign time and a maximum of five confirmed questions. Select
+an authorized question using the shared spell options, or use
+`/spell contact-other-plane:ask-<question UUID>` and select self. Bare
+`/spell contact-other-plane` lists live question commands. Asking spends no
+slot or action. The caster can dismiss the active contact with no action
+while not Incapacitated. A changed GM answer invalidates an outstanding preview;
+the same entity and active cast remain required. Unknown or exhausted
+questions do not disclose any answer. Failed saves roll six d6 Psychic
+damage and apply a source-bound Incapacitated instance. Only that actor's
+actual completed Long Rest or a real Greater Restoration resolution on
+that recipient ends it; other sources remain. A Short Rest does not end
+it. Optional failed-save features without a supported resume contract
+remain unavailable in this fixture; no broad Contact Patron free-cast or
+automatic-success admission is added. Only private authenticated receipts
+contain the question and answer.
+
+
+### Exact scaled enrolled travel (T02)
+
+For an explicitly enrolled walking party, the GM may declare a connection as
+one exact printed travel scale rather than an ordinary route segment. The
+pinned SRD 5.2.1 p. 12 table states distinct distances per minute, hour and
+day; do not derive one by multiplying another:
+
+| Pace | One minute | One hour | One travel day |
+| --- | ---: | ---: | ---: |
+| Fast | 400 feet | 4 miles | 30 miles |
+| Normal | 300 feet | 3 miles | 24 miles |
+| Slow | 200 feet | 2 miles | 18 miles |
+
+A travel day spends eight travel hours (p. 192); this owner accepts only the
+exact distance for its selected scale and pace, not extrapolated partial
+units or a segment crossing a campaign-day boundary. Existing road and
+terrain caps, every enrolled member's Speed and the eight-hour limit remain
+enforced. T03 will own extended travel and day-splitting later.
+
+Choose **Route scale** and optionally one public departure pace check in the
+GM route form. In the TUI use
+`/gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC]`
+and confirm the ruling. This is separate from legacy forest navigation/search
+rulings. A route may have a single declared check, not both. The declaration
+binds the route facts, expected departure, clock and roster through the
+existing confirmation fingerprint.
+
+Use **Enrolled scaled travel** in the owner character panel, not the ordinary
+up-to-one-hour Travel menu. The TUI uses `/travel scaled:fast` (or
+`scaled:normal`, `scaled:slow`) and the offered destination number, then
+the same `/confirm-travel` or `/cancel-travel`. The route's choice labels
+state exact scale, duration, ability, skill and public DC. Preparation does
+not roll; the actual one declared departure check is resolved only inside
+the confirmed journey, with the shared check resolver and current effect
+sources. Fast disadvantages all three named checks, Normal disadvantages
+Stealth only and Slow advantages Perception/Survival only. Other advantages
+and disadvantages combine under the existing one/two-d20 rule, never stack
+extra dice. No unrelated check before or after inherits pace; no ongoing
+check or hidden DC is inferred. Receipt, movement, clock and individual
+travel ledgers commit together, with replay by the same action ID.
+
+### Extended travel by an enrolled walking party (T03)
+
+Use **Extended Travel** in the owner character panel, or
+`/travel extended:normal` (also `extended:fast` or `extended:slow`) with a
+known ordinary route of at most one hour. This explicit choice confirms the
+risk of Exhaustion. The ordinary and full-day scaled paths keep their
+existing eight-hour admission limits; no solo character or unenrolled
+absentee gains a new Extended Travel action.
+
+Each enrolled member's actual travelled seconds are recorded separately
+against the campaign calendar, not merely campaign time since morning. The
+first eight completed travel hours require no Extended Travel save. When
+the individual's ninth hour finishes, roll a Constitution save at DC 11;
+the tenth at DC 12, and each later completed extra hour raises the DC by one
+(PDF p. 192). A partial hour never rolls early. Failure calls the existing
+source-bound Exhaustion owner and adds exactly one level; success adds none.
+The save uses the individual's real sheet, conditions, and supported live
+modifiers at the boundary; pace effects affect ability checks, not this save.
+
+A segment that crosses midnight is split across the actual two calendar
+days. A completed extra hour at midnight belongs to the day it finished;
+the next day's elapsed travel starts from zero. Prior day totals and the
+individual saving throw receipts are archived, so changing pace, splitting a
+journey, reloading or retrying a confirmation cannot duplicate a save.
+Movement, elapsed campaign time, all individual travel ledgers, Exhaustion,
+and the action receipt commit atomically. The public action history displays
+only the actor's own save; the owner can inspect that selected character's
+private ledger in the Extended Travel control or trusted TUI `/gm` scene
+(use `/as NAME /gm` for another owned character). Other enrolled characters'
+rolls, outcomes and IDs are not repeated in the actor's public receipt.
+
+If a possible failure would require a mid-route pace change or stop, the
+whole unsupported route is unavailable before rolling: choose a safe Slow
+pace or a shorter declared segment with an actual endpoint. A creature that
+could reach Speed 0/death from this save likewise requires an interruption
+owner. No intermediate position, landing or split encounter is invented.
+This scoped fixture doesn't extend full-day routes, vehicles, mounts or
+other nonordinary movement. SRD5.2.1 p.192, with private ledger and
+explicit confirmation ownership as Edda adaptations.
+
+### Sustained high-Speed special movement (T04)
+
+The GM may explicitly declare a known **Special movement** route with a
+positive distance, terrain, road fact and one to eight whole travel hours.
+In the trusted TUI, `/gm route-special NUMBER FEET TERRAIN road|no-road HOURS`
+reviews that declaration. No ruling can assert a Speed, immunity or flight.
+Use the separate owner **Special movement travel** control or
+`/travel special:fast|special:normal|special:slow` with the destination number.
+
+The qualified source is a paid, active Riding Horse Wild Shape on every
+enrolled traveller. The pinned form's 60-foot walking Speed comes from the
+actual Druid transformation, not a mounted ride, Dash, one movement
+action or temporary assumed boost. Its source revision and the
+half-Druid-level duration must remain valid through the whole declared leg.
+Current Speed includes the actual Exhaustion reduction. Every enrolled
+member must have the same supported sustained high Speed; an ordinary
+walker cannot borrow another member's movement. An expired source or
+unqualified different speed requires a shorter declared route or a new
+actual source, not invented intermediate travel.
+
+SRD 5.2.1 p. 192 uses the normal rate of Speed divided by ten in miles per
+hour. For the explicitly declared number of hours, preserve the resulting
+normal distance exactly. Fast and Slow multiply that travel-day amount by
+four-thirds and two-thirds respectively, rounding down in miles only.
+At Speed 60, the normal rate is 6 mph and an eight-hour leg covers 48 miles
+(Normal), 64 (Fast) or 32 (Slow). At Speed 55 the normal rate is 5.5 mph,
+and eight-hour Fast/Slow distances floor to 58 and 29 miles. No minute
+rate or partial route is extrapolated from these daily fractions. One complete
+special movement block uses an unused calendar-day travel ledger; splitting
+and rounding the same day twice is unavailable.
+
+Road and terrain caps still apply. A real, source-bound Freedom of Movement
+casting (p. 134) lets a traveller move without the effect of Difficult
+Terrain during its one-hour duration. The p. 192 special movement exception
+can lift the terrain cap only if each member's actual effect covers the
+entire leg. A partial duration, other unsupported movement, or no such
+effect retains the ordinary cap. This does not infer actual flight, mount
+travel, special terrain hazards, or additional daily travel. Special legs
+remain within each member's eight travel hours and one calendar day; the
+separate Extended Travel route owner does not extend these legs.
+
+Preview is inert; confirmation fingerprints the source, current member
+state, route and arrival clock. Individual ledgers, shared clock and group
+location commit exactly once with the receipt. Source expiry before arrival
+fails closed without recalculating a guessed intermediate path.
+
+## Private hearing contacts and Vicious Mockery
+
+A GM can record that one active character hears a living creature in their exact current scene. Unlike an ordinary scene ruling, this fact does **not** identify the creature in campaign history. It is a listener-scoped, current observation, not a general target permission. Vicious Mockery can consume a current heard-only contact for a separately known encounter foe whose turns are tracked (#1645). An unknown or non-encounter creature is not offered by the spell because the private target's next attack and turn ending cannot otherwise be resolved. Its actual Wisdom save, damage and next-attack rider resolve normally, while the cast's public receipt omits the target's identity, the private token and private damage details. Pending private encounter state is restored separately from public history.
+
+- `POST /campaigns/{id}/rulings/hearing` (campaign owner) takes `listener_id`, `location_id`, `npc_id`, `distance_feet` (0–60), and explicit `clear_sound_path: true`. The listener must belong to the owner and both living actors must currently occupy that scene. In an encounter its exact declared distance and cover must agree; Total Cover is unsupported. No NPC identity or name is returned. Exact duplicate delivery returns the same random contact token.
+- `GET /campaigns/{id}/character/hearing-contacts?listener_id={actor}` returns only that actor's current contact tokens, generic labels and ruled distances, with `Cache-Control: no-store`. It does not return a target NPC identifier. The trusted terminal's `/gm hearing` reads the same projection for its selected actor. The owner-only web GM panel has a separate Private hearing contacts section; declarations show a generic review before confirmation and can be canceled or revoked.
+- `DELETE /campaigns/{id}/rulings/hearing/{token}?listener_id={actor}` revokes only that listener's token. Changed campaign, actor, target or active encounter revisions invalidate the previous token; a GM must re-declare the current fact. Deafened or Unconscious listeners see no contacts.
+
+The record is private and no model/player intent writes it. Only Vicious Mockery consumes the token; ordinary target enumeration and other spell permissions are unchanged.

@@ -17,7 +17,7 @@ func (e *Engine) PreviewWeaponAttack(ctx context.Context, campaign, item uuid.UU
 	if mode != "" {
 		for _, part := range strings.Split(mode, "+") {
 			switch part {
-			case "light", "nick", "throw", "finesse-strength", "finesse-dexterity", "elemental-acid", "elemental-cold", "elemental-fire", "elemental-lightning":
+			case "light", "nick", "throw", "finesse-strength", "finesse-dexterity", "elemental-acid", "elemental-cold", "elemental-fire", "elemental-lightning", "tactical-push", "tactical-sap", "tactical-slow":
 			default:
 				return nil, fmt.Errorf("unsupported weapon attack mode")
 			}
@@ -32,12 +32,12 @@ func (e *Engine) PreviewWeaponAttack(ctx context.Context, campaign, item uuid.UU
 		return nil, err
 	}
 	_, options, _ := srd521.ParseWeaponEntry(entry)
-	// Other weapons are available only for the existing qualified elemental
+	// Other weapons are available only for the qualified elemental or tactical
 	// choice. The shared stored-action preview validates ownership, spell
 	// state, weapon ability, encounter budget and target availability.
-	if a.Preview.Available && options.Elemental == "" && a.Weapon != "dagger" && a.Weapon != "sickle" {
+	if a.Preview.Available && options.Elemental == "" && !strings.Contains(mode, "tactical-") && a.Weapon != "dagger" && a.Weapon != "sickle" {
 		a.Preview.Available, a.Preview.Targets, a.Preview.Options, a.Preview.Costs = false, nil, nil, nil
-		a.Preview.Reason = "This terminal command supports Daggers, Sickles and qualified Minor Elementals weapon attacks."
+		a.Preview.Reason = "This terminal command supports Daggers, Sickles and qualified Tactical Master or Minor Elementals weapon attacks."
 	}
 	return a.Preview, nil
 }

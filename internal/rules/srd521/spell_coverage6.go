@@ -14,8 +14,9 @@ const (
 	// Verbal only, range 30 feet: one creature the caster sees makes a Wisdom
 	// saving throw. On a success the target dances comically until the end of
 	// its next turn and must spend all its movement dancing in place (#1896).
-	// The failed save's Charmed condition and its repeated saves are separate
-	// items (#1897) and are not played.
+	// On a failure, its source-bound Charmed state carries the dancing,
+	// attack and Dexterity save riders; the affected foe may use its action
+	// to repeat the Wisdom save (#1897).
 	IrresistibleDanceSpell  = "irresistible-dance"
 	IrresistibleDanceSource = prefix + "spells/irresistible-dance"
 	// IrresistibleDanceRangeFeet is the spell's range.

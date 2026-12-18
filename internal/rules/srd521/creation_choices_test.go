@@ -360,7 +360,7 @@ func TestHumanClericStartingEquipmentPackages(t *testing.T) {
 }
 
 func TestChampionFixtureSourceBoundaries(t *testing.T) {
-	for _, row := range []struct{ level, want int }{{3, 2}, {6, 2}, {7, 3}, {9, 3}, {10, 4}, {14, 4}, {15, 5}, {17, 5}, {18, 7}, {20, 7}} {
+	for _, row := range []struct{ level, want int }{{3, 2}, {6, 2}, {7, 3}, {9, 3}, {10, 4}, {14, 4}, {15, 5}, {17, 5}, {18, 8}, {20, 8}} {
 		b := creationBuild("fighter")
 		b.CreationChoices.Subclass = "champion"
 		v := creationVitals{row.level, 12 + 8*(row.level-1), experienceByLevel[row.level-1]}
@@ -369,7 +369,7 @@ func TestChampionFixtureSourceBoundaries(t *testing.T) {
 			t.Fatalf("Champion %d: %+v, %v", row.level, s, err)
 		}
 		for _, capability := range s.Capabilities {
-			if capability.Playable != (capability.ID == RemarkableAthlete || capability.ID == ImprovedCritical || capability.ID == SuperiorCritical || capability.ID == HeroicRally || capability.ID == HeroicWarrior) || !strings.Contains(capability.SourceID, "/fighter/champion") {
+			if capability.Playable != (capability.ID == RemarkableAthlete || capability.ID == ImprovedCritical || capability.ID == SuperiorCritical || capability.ID == HeroicRally || capability.ID == HeroicWarrior || capability.ID == DefyDeath) || !strings.Contains(capability.SourceID, "/fighter/champion") {
 				t.Fatalf("Champion %d source-only capability: %+v", row.level, capability)
 			}
 		}

@@ -419,7 +419,7 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		text += " " + note
 	}
 	text += srd521.ResistanceNote(attack.Resistance)
-	mastery, err := srd521.WeaponMastery(sheet, pc.Stats, weapon.ID)
+	mastery, ordinaryMastery, err := srd521.WeaponMasteryForStrike(sheet, pc.Stats, weapon.ID, options.TacticalMaster)
 	if err != nil {
 		return nil, "", ErrActionRefresh
 	}
@@ -430,6 +430,12 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	if mastery != "" && mastery != srd521.MasteryNick && !options.NoMastery && (mastery != srd521.MasteryCleave || options.Cleave != "") {
 		if err := applyMastery(ctx, tx, campaignID, pc, prepared, sheet, weapon, mastery, attack, encounter, target, active, live, options.Cleave, dice); err != nil {
 			return nil, "", err
+		}
+		if options.TacticalMaster != "" {
+			attack.Mastery.OriginalProperty = ordinaryMastery
+			attack.Mastery.SourceIDs = append(attack.Mastery.SourceIDs, srd521.TacticalMasterSource)
+			attack.SourceIDs = append(attack.SourceIDs, srd521.TacticalMasterSource)
+			text += fmt.Sprintf(" Tactical Master replaces %s with %s for this attack.", ordinaryMastery, mastery)
 		}
 		text += " " + attack.Mastery.Effect
 	}

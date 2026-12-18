@@ -86,7 +86,7 @@ export function MetamagicCast({ campaignId, actorId, casting, incarnate = false,
           {spell.slot_levels.map(level => <option key={level} value={level}>Level {level}</option>)}
         </select></label>}
       <label className="block">Metamagic option <select value={mode} onChange={event => { setMode(event.target.value); setWaive(""); setProtectedIDs([]); setHeightened(""); preview.reset(); }}>
-        <option value="subtle-spell">Subtle Spell</option><option value="distant-spell">Distant Spell</option><option value="careful-spell">Careful Spell</option><option value="quickened-spell">Quickened Spell</option>
+        <option value="subtle-spell">Subtle Spell</option><option value="distant-spell">Distant Spell</option><option value="careful-spell">Careful Spell</option><option value="quickened-spell">Quickened Spell</option><option value="twinned-spell">Twinned Spell</option>
         {incarnate && spellID === "burning-hands" && <option value="careful-heightened">Careful + Heightened (Sorcery Incarnate)</option>}
       </select></label>
       {apotheosis && <label className="block">Arcane Apotheosis waiver <select aria-label="Arcane Apotheosis waiver" value={waive}

@@ -15,8 +15,9 @@ import (
 
 type deathSaveMock struct {
 	tacticalMock
-	atZero   bool
-	previews int
+	atZero    bool
+	previews  int
+	defyDeath bool
 }
 
 func (m *deathSaveMock) PreviewDeathSave(context.Context, uuid.UUID) (*game.ActionPreview, error) {
@@ -24,7 +25,11 @@ func (m *deathSaveMock) PreviewDeathSave(context.Context, uuid.UUID) (*game.Acti
 	if !m.atZero {
 		return &game.ActionPreview{Reason: "Death Saving Throws are made only at 0 HP."}, nil
 	}
-	return &game.ActionPreview{Available: true, ExpectedRevision: "death-save", Intent: game.ActionIntent{Kind: srd521.DeathSave}, Options: []string{"Death Saving Throw: d20. Now 1 successes, 2 failures."}}, nil
+	note := "Death Saving Throw: d20. Now 1 successes, 2 failures."
+	if m.defyDeath {
+		note = "Defy Death grants Advantage; a kept natural 18–20 regains 1 HP."
+	}
+	return &game.ActionPreview{Available: true, ExpectedRevision: "death-save", Intent: game.ActionIntent{Kind: srd521.DeathSave}, Options: []string{note}}, nil
 }
 
 func TestTUIDeathSavePreviewCancelConfirmAndRetry(t *testing.T) {
@@ -71,5 +76,36 @@ func TestTUIDeathSavePreviewCancelConfirmAndRetry(t *testing.T) {
 	send("/confirm-death-save")
 	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.deathSaveRequest != nil || m.requests[0].Intent.Kind != srd521.DeathSave {
 		t.Fatal("retry identity changed")
+	}
+}
+
+func TestTUIDefyDeathPreviewCancelAndRetry(t *testing.T) {
+	m := &deathSaveMock{atZero: true, defyDeath: true}
+	m.fail = true
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
+	a = model.(App)
+	send := func(text string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: text})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/death-save")
+	if !strings.Contains(a.narrativeView().View(), "a kept natural 18–20 regains 1 HP") {
+		t.Fatal("missing source preview")
+	}
+	send("/cancel-death-save")
+	if len(m.requests) != 0 || a.deathSaveRequest != nil {
+		t.Fatal("cancel committed")
+	}
+	send("/death-save")
+	send("/confirm-death-save")
+	m.fail = false
+	send("/confirm-death-save")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.deathSaveRequest != nil {
+		t.Fatal("Defy Death retry changed")
 	}
 }

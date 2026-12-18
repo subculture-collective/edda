@@ -226,6 +226,11 @@ func (e *Encounter) EndTurnEffect(id string, target uuid.UUID) bool {
 	if a := e.actor(target); a != nil && t.Kind == TurnEffectSlow {
 		a.SlowSpell = false
 	}
+	if a := e.actor(target); a != nil && t.Kind == TurnEffectDanceFailure {
+		a.Conditions, _ = a.Without(func(c srd521.ConditionInstance) bool {
+			return c.ID == t.Choice && c.Source == srd521.SourceID(srd521.IrresistibleDanceSpell)
+		})
+	}
 	if a := e.actor(target); a != nil && t.Kind == TurnEffectDance {
 		a.Dancing = false
 	}

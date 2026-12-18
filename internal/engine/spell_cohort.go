@@ -62,7 +62,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	// Metamagic's points are spent with the cast; the preview checked the turn.
 	if m := plan.Metamagic; m != nil {
 		printed, _, _ := srd521.ParseCohortEntry(request.Intent.EntryID)
-		spent, err := srd521.SpendMetamagicCast(&envelope.Build, sheet, srd521.MetamagicOptionNames(m.Picks), srd521.MetamagicCast{Spell: printed, Waive: srd521.MetamagicWaiver(m.Picks), OwnUnspentTurn: encounter != nil && encounter.Status == "active" && encounter.Active().ID == pc.ID && !encounter.Budget.ApotheosisUsed})
+		spent, err := srd521.SpendMetamagicCast(&envelope.Build, sheet, srd521.MetamagicOptionNames(m.Picks), srd521.MetamagicCast{Spell: printed, PaidSlot: request.Intent.SlotLevel, Waive: srd521.MetamagicWaiver(m.Picks), OwnUnspentTurn: encounter != nil && encounter.Status == "active" && encounter.Active().ID == pc.ID && !encounter.Budget.ApotheosisUsed})
 		if err != nil {
 			return nil, ErrActionRefresh
 		}
@@ -636,6 +636,15 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			outcome = fmt.Sprintf("is restored: maximum %d to %d; current Hit Points do not change", before, after)
 		default:
 			return nil, ErrActionRefresh
+		}
+		target := first.ID
+		if first.Holder != uuid.Nil {
+			target = first.Holder
+		}
+		if ended, err := endContactIncapacitation(ctx, tx, campaignID, target, encounter); err != nil {
+			return nil, err
+		} else if ended {
+			outcome += "; the Contact Other Plane incapacitation ends"
 		}
 		result(first, outcome+". Diamond dust consumed")
 	case spell.ID == srd521.GentleReposeSpell:

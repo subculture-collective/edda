@@ -39,6 +39,8 @@ const (
 // CohortTarget is one server-only offered target of a cohort cast.
 type CohortTarget struct {
 	ID uuid.UUID
+	// HearingNPC is a server-only binding of the offered opaque token.
+	HearingNPC uuid.UUID `json:"-"`
 	// Kind is "self", "character", "creature", "remains", "item", "object" or
 	// "reduction".
 	Kind string
@@ -124,7 +126,11 @@ type CohortPlan struct {
 	Objects    []LocatedObject
 	Holding    *CoinHolding
 	// Material is the owned costly component the cast consumes.
-	Material *CohortMaterial
+	Material    *CohortMaterial
+	Lore        *srd521.LegendLoreSubject
+	IvoryStrips []CohortMaterial
+	Identify    []IdentifyFinding
+	Contact     *ContactPlan
 	// Area is the ruled area of an area spell, and Teleport Misty Step's
 	// destination.
 	Area     *CohortArea
@@ -367,6 +373,9 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	}
 	if !s.IsCohortCast() {
 		return encounter.SpendSpell(actor, intent.EntryID == "shield-of-faith")
+	}
+	if contactQuestionTarget(s, actor) {
+		return nil
 	}
 	// A strong wind disperses a cloud on its own; the caster spends nothing.
 	if s.Cohort.Choice == srd521.CohortDisperse {
@@ -963,6 +972,9 @@ func smiteTargets(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 // current distance.
 func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc domain.PlayerCharacter) {
 	p, plan := result.Preview, result.Cohort
+	if contactQuestionTarget(result, pc.ID) {
+		return
+	}
 	if timing, err := plan.Spell.CastTiming(plan.Choice, 0); err == nil && timing.MagicActionTurns > 0 {
 		p.Available, p.Reason = false, srd521.LongCastEncounterReason
 		return
@@ -1183,7 +1195,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	preview.Available, preview.Modifier = false, nil
 	preview.Reason = "Choose one of the entitled spells and its option."
 	spell, choice, ok := srd521.ParseCohortEntry(intent.EntryID)
-	if !ok || intent.Ability != "" || intent.Skill != "" || (choice == "" && spell.ChoiceRequired() && spell.ID != srd521.CommuneNatureSpell) {
+	if !ok || intent.Ability != "" || intent.Skill != "" || (choice == "" && spell.ChoiceRequired() && spell.ID != srd521.CommuneNatureSpell && spell.ID != srd521.LegendLoreSpell) {
 		return result, nil
 	}
 	var envelope struct {
@@ -1198,6 +1210,26 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		if err == nil && choice == srd521.CohortIntervention {
 			// Divine Intervention says what it needs.
 			preview.Reason = srd521.DivineInterventionReason(&envelope.Build, srd521.CasterClassLevel(sheet), spell, intent.SlotLevel)
+		}
+		return result, nil
+	}
+	if spell.ID == srd521.ContactOtherPlaneSpell && choice == "" && intent.SlotLevel == 0 {
+		if now, err := ReadSpellClock(ctx, database, campaign.ID); err != nil {
+			return nil, err
+		} else if choices := ContactChoices(pc.Stats, now); len(choices) > 0 {
+			preview.Reason = "Choose a live Contact Other Plane question:"
+			for _, c := range choices {
+				preview.Reason += " /spell contact-other-plane:" + c.ID + " — " + c.Label + "."
+			}
+			return result, nil
+		}
+	}
+	if spell.ID == srd521.LegendLoreSpell && choice == "" {
+		preview.Reason = "Choose a subject named or described in your private GM ruling."
+		if r := readLoreRuling(pc.Stats, pc.CurrentLocationID); r != nil {
+			for _, c := range r.Choices() {
+				preview.Reason += " /spell legend-lore:" + c.ID + " slot=5 — " + c.Label + "."
+			}
 		}
 		return result, nil
 	}
@@ -1223,7 +1255,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			return nil, readErr
 		}
 		active := encounter != nil && encounter.Status == "active"
-		cast := srd521.MetamagicCast{Spell: spell, Waive: srd521.MetamagicWaiver(picks)}
+		cast := srd521.MetamagicCast{Spell: spell, PaidSlot: intent.SlotLevel, Waive: srd521.MetamagicWaiver(picks)}
 		if active {
 			cast.OwnUnspentTurn = encounter.Active().ID == pc.ID && !encounter.Budget.ApotheosisUsed
 			cast.LeveledSpellThisTurn, cast.QuickenedThisTurn = encounter.Budget.LeveledCast || encounter.Budget.SpellSlotSpent, encounter.Budget.Quickened
@@ -1693,7 +1725,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			label = t.Name + " (your character; dead)"
 		}
 		target := ActionTarget{ID: t.ID, Label: label}
-		if t.Kind == "character" || t.Kind == "creature" {
+		if t.Kind == "character" || t.Kind == "creature" || t.Kind == "audible" {
 			distance := t.Distance
 			target.DistanceFeet, target.ReachFeet = &distance, rangeFeet
 		}
@@ -1716,6 +1748,15 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		worn = []bool{blocked == ""}
 	}
 	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot, plan.BreathType}
+	if plan.Spell.ID == srd521.ContactOtherPlaneSpell {
+		revision = append(revision, plan.Contact)
+	}
+	if plan.Spell.ID == srd521.IdentifySpell {
+		revision = append(revision, plan.Identify)
+	}
+	if plan.Spell.ID == srd521.LegendLoreSpell {
+		revision = append(revision, plan.Lore, plan.IvoryStrips)
+	}
 	if len(plan.Answers) > 0 {
 		revision = append(revision, plan.Answers)
 	}
@@ -1740,6 +1781,23 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	preview.CostStatus = "fixture-only"
 	preview.SourceIDs = []string{"srd-5.2.1:content/spells/" + spell.ID}
 	preview.Options = []string{spell.Label + ": " + cohortRules[spell.ID]}
+	if spell.ID == srd521.ContactOtherPlaneSpell {
+		if plan.Contact != nil && plan.Contact.Dismiss {
+			preview.Options = append(preview.Options, "Dismiss the live contact; no action or spell slot.")
+		} else if plan.Contact != nil && plan.Contact.Question != nil {
+			preview.Options = append(preview.Options, "Ask: "+plan.Contact.Question.Question)
+		} else {
+			for _, c := range ContactChoices(pc.Stats, now) {
+				preview.Options = append(preview.Options, "/spell contact-other-plane:"+c.ID+" — "+c.Label)
+			}
+		}
+	}
+	if plan.Lore != nil {
+		preview.Options = append(preview.Options, "Subject: "+plan.Lore.Subject+". Four individually valued ivory strips are retained.")
+		if plan.Lore.Prior != "" {
+			preview.Options = append(preview.Options, "Your prior knowledge: "+plan.Lore.Prior)
+		}
+	}
 	if plan.ArcaneOrb != uuid.Nil {
 		preview.Options = append(preview.Options, "Your held arcane focus Orb supplies the unpriced Material component.")
 		preview.SourceIDs = append(preview.SourceIDs, ArcaneOrbSource)
@@ -1840,7 +1898,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.HolyWaterID, Amount: 1})
 	case srd521.GreaterRestoration, srd521.StoneskinSpell, srd521.NondetectionSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RestorationDustID, Amount: 1})
-	case srd521.DivinationSpell, srd521.FindFamiliarSpell:
+	case srd521.LegendLoreSpell, srd521.DivinationSpell, srd521.FindFamiliarSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.IncenseID, Amount: 1})
 	case srd521.ContinualFlameSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RubyDustID, Amount: 1})
@@ -1856,6 +1914,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.ResourceSorceryPoints, Amount: upfront})
 		}
 		preview.Options = append(preview.Options, metamagicOptions(metamagic)...)
+		if level := metamagic.Plan.EffectiveLevel; level != 0 {
+			preview.Options = append(preview.Options, fmt.Sprintf("Twinned Spell: effective level %d for up to %d creatures; spend only the level %d slot.", level, plan.MaxTargets, intent.SlotLevel))
+		}
 		if careful != nil {
 			var protected []string
 			for _, target := range careful.Targets {

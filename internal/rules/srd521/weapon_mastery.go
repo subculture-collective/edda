@@ -48,8 +48,9 @@ var playedMasteries = map[string]bool{MasteryCleave: true, MasterySap: true, Mas
 
 // MasteryReceipt records what a weapon's mastery property did on one attack.
 type MasteryReceipt struct {
-	Property string `json:"property"`
-	Weapon   string `json:"weapon"`
+	Property         string `json:"property"`
+	OriginalProperty string `json:"original_property,omitempty"`
+	Weapon           string `json:"weapon"`
 	// Applied reports that the property took effect; Effect says how, or why not.
 	Applied bool   `json:"applied"`
 	Effect  string `json:"effect"`
@@ -102,6 +103,9 @@ func WeaponMastery(sheet *CharacterSheet, stats []byte, weapon string) (string, 
 	choices, err := MasteryChoices(stats)
 	if err != nil {
 		return "", err
+	}
+	if count := FighterMasteryCount(sheet); count != 0 && !correctMasteryKinds(choices, FighterMasteryWeapons(), count) {
+		return "", nil
 	}
 	if !slices.Contains(choices, w.Name) {
 		return "", nil

@@ -172,9 +172,10 @@ func PactSlotLevel(level int) int { return warlockColumn(warlockSlotLevel, level
 func WarlockLevel(sheet *CharacterSheet) int { return fixtureClassLevel(sheet, "warlock") }
 
 // CasterClassLevel is the class level the cohort cast rules need: a Druid's
-// for its Circle spells, a Warlock's for its Mystic Arcanum, else 0.
+// for its Circle spells, a Warlock's for its Mystic Arcanum, and a
+// Sorcerer's for its source-owned Draconic Spells.
 func CasterClassLevel(sheet *CharacterSheet) int {
-	return max(DruidLevel(sheet), WarlockLevel(sheet), ClericLevel(sheet), BardLevel(sheet), RangerCohortLevel(sheet))
+	return max(DruidLevel(sheet), WarlockLevel(sheet), ClericLevel(sheet), BardLevel(sheet), RangerCohortLevel(sheet), SorcererLevel(sheet))
 }
 
 // isWarlockCaster reports a class feature Warlock with the cast entitlement.

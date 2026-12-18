@@ -12,6 +12,7 @@ const (
 // Concentration identifies one caster-owned effect. Absolute campaign seconds
 // survive reloads; the action ID identifies precisely which effect was removed.
 type Concentration struct {
+	BlessSlot   int    `json:"bless_slot,omitempty"`
 	RecipientID string `json:"recipient_id,omitempty"`
 	// RecipientIDs are the one to three creatures one Bless cast affects.
 	RecipientIDs []string `json:"recipient_ids,omitempty"`

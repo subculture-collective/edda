@@ -10,15 +10,7 @@ const RangerMasteryChoice = "ranger-mastery-choice"
 const RangerMasterySource = subclassCatalogue + "choice/ranger/weapon-mastery"
 
 func RangerMasteryWeapons() []string {
-	LookupWeapon(Dagger)
-	var names []string
-	for _, w := range weaponsTable {
-		if WeaponProficient("ranger", w.ItemWeapon) && playedMasteries[w.Mastery] {
-			names = append(names, w.Name)
-		}
-	}
-	slices.Sort(names)
-	return slices.Compact(names)
+	return masteryWeapons("ranger")
 }
 
 func SplitRangerMasteryRest(entry string) (base, choice string, ok bool) {

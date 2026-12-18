@@ -9,6 +9,7 @@ import (
 
 	"git.subcult.tv/subculture-collective/edda/internal/db"
 	"git.subcult.tv/subculture-collective/edda/internal/llm"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -169,6 +170,23 @@ func (e *Engine) GetActionReceipt(ctx context.Context, campaignID, actionID uuid
 		return nil, err
 	}
 	r := &ActionReceipt{ActionID: a.id, PlayerInput: a.input, Status: a.status, TurnNumber: a.turn, NarrationAttempts: a.narrationAttempts}
+	// Keep the raw prepared input for internal same-ID confirmation matching,
+	// but the public/recovery projection does not expose an actor's hearing token.
+	if a.status == "completed" && strings.HasPrefix(a.input, "Prepared action: ") {
+		var prepared PreparedAction
+		if json.Unmarshal([]byte(strings.TrimPrefix(a.input, "Prepared action: ")), &prepared) == nil {
+			spell, _, ok := srd521.ParseCohortEntry(prepared.Intent.EntryID)
+			if ok && spell.ID == srd521.ViciousMockerySpell {
+				var privateHearing bool
+				if err := e.baseDB.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM srd521_private_encounter_snapshots WHERE campaign_id=$1 AND action_id=$2 AND turn_number=$3)`, campaignID, a.id, a.turn).Scan(&privateHearing); err != nil {
+					return nil, err
+				}
+				if privateHearing {
+					r.PlayerInput = "Confirm Vicious Mockery (private hearing contact)"
+				}
+			}
+		}
+	}
 	if err := json.Unmarshal(a.calls, &r.AppliedToolCalls); err != nil {
 		return nil, err
 	}

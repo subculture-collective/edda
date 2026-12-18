@@ -49,6 +49,16 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, "srd521_save_damage")
 	delete(stats, "srd521_resourceful_recipient")
 	delete(stats, srd521.CommuneNatureKey)
+	delete(stats, srd521.LegendLoreKey)
+	delete(stats, srd521.IdentifyTouchKey)
+	delete(stats, srd521.ContactRulingKey)
+	delete(stats, srd521.ContactWindowKey)
+	// Individual extended travel rolls and prior day ledgers are private
+	// to the acting character, not generic character or public world state.
+	if travel, ok := stats["srd521_travel"].(map[string]any); ok {
+		delete(travel, "saves")
+		delete(travel, "previous")
+	}
 	if creation, ok := stats["srd521_creation"].(map[string]any); ok {
 		delete(creation, "pending_scores")
 		if scores, ok := creation["ability_scores"].(map[string]any); ok {

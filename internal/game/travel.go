@@ -23,6 +23,9 @@ import (
 type TravelOption struct {
 	Roll       *srd521.Check
 	CheckBonus int
+	CheckSheet *srd521.CharacterSheet `json:"-"`
+	Advances   []TravelAdvance        `json:"-"`
+	Extended   bool                   `json:"-"`
 	RouteID    uuid.UUID
 	ToID       uuid.UUID
 	To         string
@@ -49,7 +52,7 @@ func ReadTravelDay(stats []byte) (*srd521.TravelDay, error) {
 	if err := json.Unmarshal(stats, &envelope); err != nil {
 		return nil, err
 	}
-	if t := envelope.Travel; t != nil && (t.Day < 1 || t.Seconds < 0 || t.Seconds > srd521.TravelDaySeconds) {
+	if t := envelope.Travel; t != nil && t.Validate() != nil {
 		return nil, errors.New("invalid travel record")
 	}
 	return envelope.Travel, nil
@@ -98,8 +101,31 @@ func travelLabel(option TravelOption) string {
 	if option.Reason == "" {
 		label += fmt.Sprintf("; %s at a %s pace", travelDuration(plan.Seconds), plan.Pace)
 	}
+	if plan.Scale != "" {
+		label += fmt.Sprintf("; exact %s scale", plan.Scale)
+	}
+	if plan.SpecialHours != 0 {
+		label += fmt.Sprintf("; sustained Speed %d feet, %.1f mph normal rate; %d-hour leg", plan.SpecialSpeed, plan.SpecialMPH, plan.SpecialHours)
+		if plan.TerrainException {
+			label += "; full-leg Difficult Terrain exception"
+		}
+	}
 	if option.Roll != nil {
-		label += fmt.Sprintf(". %s, Wisdom (%s) %+d against DC %d", plan.CheckLabel, plan.CheckSkill, option.CheckBonus, plan.CheckDC)
+		ability := "Wisdom"
+		if option.Roll.Ability == "dexterity" {
+			ability = "Dexterity"
+		}
+		label += fmt.Sprintf(". %s, %s (%s) %+d against DC %d", plan.CheckLabel, ability, plan.CheckSkill, option.CheckBonus, plan.CheckDC)
+		if plan.Scale != "" {
+			modifier := "no pace modifier"
+			if option.Roll.Advantage {
+				modifier = "pace Advantage"
+			}
+			if option.Roll.Disadvantage {
+				modifier = "pace Disadvantage"
+			}
+			label += "; " + modifier + " before other applicable circumstances"
+		}
 		if option.Roll.Guidance != "" {
 			label += " plus Guidance"
 		}
@@ -130,6 +156,15 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 	}
 	p.Available, p.Modifier, p.Options = false, nil, []string{}
 	p.Reason = "Choose a fast, normal or slow pace for one hour of travel."
+	if strings.HasPrefix(intent.EntryID, "special:") {
+		p.Reason = "Choose a pace for a declared sustained special movement leg."
+	}
+	if strings.HasPrefix(intent.EntryID, "extended:") {
+		p.Reason = "Choose a pace for the explicitly enrolled Extended Travel route."
+	}
+	if strings.HasPrefix(intent.EntryID, "scaled:") {
+		p.Reason = "Choose a fast, normal or slow pace for an explicitly scaled enrolled route."
+	}
 	if intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || intent.Quantity != 0 || intent.Coins != nil || intent.Load != nil || intent.Craft != nil {
 		return result, nil
 	}
@@ -189,7 +224,44 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 		}
 		p.ExpectedRevision = fmt.Sprintf("party-v1:%x", sha256.Sum256(raw))
 	}
+	special := strings.HasPrefix(intent.EntryID, "special:")
+	extended := strings.HasPrefix(intent.EntryID, "extended:")
+	scaled := strings.HasPrefix(intent.EntryID, "scaled:")
 	pace := intent.EntryID
+	switch {
+	case special:
+		pace = strings.TrimPrefix(pace, "special:")
+	case extended:
+		pace = strings.TrimPrefix(pace, "extended:")
+	case scaled:
+		pace = strings.TrimPrefix(pace, "scaled:")
+	}
+	if special && result.TravelParty == nil {
+		p.Reason = "Special movement requires an explicitly enrolled walking party."
+		return result, nil
+	}
+	for _, member := range result.TravelMembers {
+		if special && (member.Special == nil || member.Current <= 30) {
+			p.Reason = "Every enrolled traveller needs a supported sustained high-Speed source."
+			return result, nil
+		}
+		if !special && member.Special != nil {
+			p.Reason = "This party's sustained movement requires the separate Special movement travel action."
+			return result, nil
+		}
+	}
+	if extended && strings.HasPrefix(strings.TrimPrefix(intent.EntryID, "extended:"), "scaled:") {
+		p.Reason = "Extended Travel uses ordinary routes of at most one hour."
+		return result, nil
+	}
+	if extended && result.TravelParty == nil {
+		p.Reason = "Extended Travel requires an explicitly enrolled walking party."
+		return result, nil
+	}
+	if scaled && result.TravelParty == nil {
+		p.Reason = "Exact minute, hour and day scale require an explicitly enrolled walking travel party."
+		return result, nil
+	}
 	if pace != srd521.PaceFast && pace != srd521.PaceNormal && pace != srd521.PaceSlow {
 		return result, nil
 	}
@@ -203,10 +275,12 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 	// current modifiers once, even when many exits require the same check.
 	type forestPreview struct {
 		roll   *srd521.Check
+		sheet  *srd521.CharacterSheet
 		bonus  int
 		reason string
 	}
 	checks := map[string]forestPreview{}
+
 	count := map[uuid.UUID]int{}
 	for _, row := range rows {
 		count[row.ToID]++
@@ -214,15 +288,31 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 	for _, row := range rows {
 		option := TravelOption{RouteID: row.RouteID, ToID: row.ToID, To: row.To}
 		var route srd521.TravelRoute
+		parsed := len(row.Facts) > 0 && decodeTravelRoute(row.Facts, &route) == nil
+		if parsed && (((route.Scale != "") != scaled) || ((route.SpecialHours != nil) != special)) {
+			continue
+		}
+		if (scaled || special) && !parsed {
+			continue
+		}
 		switch {
 		case count[row.ToID] > 1:
 			option.Reason = "More than one route leads there; the route is ambiguous."
 		case len(row.Facts) == 0:
 			option.Reason = "Route distance, terrain and road are not declared; travel time prose is not an SRD distance."
-		case decodeTravelRoute(row.Facts, &route) != nil:
+		case !parsed:
 			option.Reason = "Route facts include unknown or malformed fields, such as mounts or vehicles, which are not supported."
 		default:
-			plan, err := srd521.PlanTravel(route, pace)
+			var plan *srd521.TravelPlan
+			var err error
+			if special {
+				plan, err = prepareSpecialTravel(route, pace, result.TravelMembers, result.Clock)
+			} else {
+				plan, err = srd521.PlanTravel(route, pace)
+			}
+			if err == nil && route.Scale == srd521.TravelScaleDay && result.Clock%86400+plan.Seconds >= 86400 {
+				err = fmt.Errorf("This scaled route would cross a campaign day boundary; split the trip or wait for the next day.")
+			}
 			forcedSlow := slices.ContainsFunc(result.TravelMembers, func(m TravelPartyMember) bool { return m.Current*2 <= m.Normal })
 			if forcedSlow && plan != nil {
 				plan.MaximumPace = srd521.PaceSlow
@@ -237,26 +327,42 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 				if errors.As(err, &unresolved) {
 					option.Plan = nil
 				}
-			} else if travelled+plan.Seconds > srd521.TravelDaySeconds {
+			} else if result.TravelParty == nil && travelled+plan.Seconds > srd521.TravelDaySeconds {
 				option.Reason = fmt.Sprintf("Travel beyond 8 hours a day requires Extended Travel saving throws, which are not supported; %s travelled today.", travelDuration(travelled))
 			}
 		}
 		if option.Reason == "" && len(result.TravelMembers) > 0 {
-			for _, member := range result.TravelMembers {
-				if member.Day.TravelledOn(result.Clock)+option.Plan.Seconds > srd521.TravelDaySeconds {
-					option.Reason = "An enrolled traveller would exceed the supported eight-hour travel limit."
-				}
+			advances, fingerprint, reason, err := prepareTravelAdvances(ctx, database, campaign, result.TravelMembers, result.Clock, option.Plan, extended)
+			if err != nil {
+				return nil, err
+			}
+			option.Extended = extended
+			option.Advances = advances
+			option.Reason = reason
+			if reason == "" && extended {
+				p.ExpectedRevision = fmt.Sprintf("extended-travel-v1:%x", sha256.Sum256(append([]byte(p.ExpectedRevision+"|"), fingerprint...)))
 			}
 		}
+
 		if option.Reason == "" && option.Plan.CheckSkill != "" {
 			skill := option.Plan.CheckSkill
-			info, seen := checks[skill]
+			key := skill
+			if option.Plan.Scale != "" {
+				key = "scaled:" + skill
+			}
+			info, seen := checks[key]
 			if !seen {
 				sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 				if err != nil {
 					return nil, err
 				}
-				check := option.Plan.ForestRoll()
+				check := option.Plan.TravelRoll()
+				if option.Plan.Scale != "" {
+					if err := ApplyRangerSpellEffects(ctx, database, campaign.ID, pc.ID, result.Clock, sheet); err != nil {
+						return nil, err
+					}
+					info.sheet = sheet
+				}
 				conditions, err := srd521.DecodeConditions(pc.Stats)
 				if err != nil {
 					return nil, err
@@ -271,37 +377,57 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 				if err != nil {
 					return nil, err
 				}
-				check.Enhanced, err = EnhanceAbilityCastID(ctx, database, campaign.ID, pc.ID, "wisdom", result.Clock)
+				check.Enhanced, err = EnhanceAbilityCastID(ctx, database, campaign.ID, pc.ID, check.Ability, result.Clock)
 				if err != nil {
 					return nil, err
 				}
 				modifier, _, err := srd521.CheckModifier(sheet, check)
-				if conditionErr != nil || err != nil || sheet.UntrainedArmorBlocks("wisdom") != "" {
+				if conditionErr != nil || err != nil || sheet.UntrainedArmorBlocks(check.Ability) != "" {
 					info.reason = "The declared Wisdom check is unavailable."
 				} else {
 					info.roll = &check
 					info.bonus = modifier.Value
-					p.ExpectedRevision = fmt.Sprintf("forest-v1:%x", sha256.Sum256([]byte(p.ExpectedRevision+"|"+check.Guidance+"|"+check.Enhanced)))
+					if option.Plan.Scale != "" {
+						raw, err := json.Marshal([]any{p.ExpectedRevision, check.Guidance, check.Enhanced, modifier})
+						if err != nil {
+							return nil, err
+						}
+						p.ExpectedRevision = fmt.Sprintf("pace-check-v1:%x", sha256.Sum256(raw))
+					} else {
+						p.ExpectedRevision = fmt.Sprintf("forest-v1:%x", sha256.Sum256([]byte(p.ExpectedRevision+"|"+check.Guidance+"|"+check.Enhanced)))
+					}
 				}
-				checks[skill] = info
+				checks[key] = info
 			}
-			option.Roll, option.CheckBonus, option.Reason = info.roll, info.bonus, info.reason
+			option.Roll, option.CheckBonus, option.Reason, option.CheckSheet = info.roll, info.bonus, info.reason, info.sheet
 		}
 		if containsTravel(result.Travel, row.ToID) {
 			continue // An ambiguous destination is listed once.
 		}
 		result.Travel = append(result.Travel, option)
-		p.Targets = append(p.Targets, ActionTarget{ID: option.ToID, Label: travelLabel(option), UnavailableReason: option.Reason})
+		p.Targets = append(p.Targets, ActionTarget{ID: option.ToID, Label: travelLabel(option) + option.extendedLabel(pc.ID), UnavailableReason: option.Reason})
 		if option.Reason == "" {
 			p.Available = true
 		}
 	}
-	if len(rows) == 0 {
+	if len(result.Travel) == 0 {
 		p.Reason = "No known connected route leads from here."
+		if scaled {
+			p.Reason = "No exact scaled route is declared from here."
+		}
+		if special {
+			p.Reason = "No special movement leg is declared from here."
+		}
 		return result, nil
 	}
 	if !p.Available {
 		p.Reason = "No known route can be travelled within one hour at a " + pace + " pace."
+		if scaled {
+			p.Reason = "No declared route matches the selected pace and exact scale."
+		}
+		if special {
+			p.Reason = "No declared special movement leg matches the sustained source, pace and exact duration."
+		}
 		return result, nil
 	}
 	p.Reason = ""
@@ -309,11 +435,23 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 	if len(checks) > 0 {
 		p.Options[0] = fmt.Sprintf("Travel at a %s pace. Roll only the selected route’s declared check at departure. The result is recorded for the GM. Either outcome takes you to the known destination. %s.", pace, strings.Join(srd521.TravelPaceEffects(pace), ". "))
 	}
+	if special {
+		p.Options[0] = "Travel on a declared whole-hour leg using every enrolled member's actual sustained Riding Horse Wild Shape walking Speed. The source must cover the entire interval. A full-interval Freedom of Movement may remove the terrain cap; no flight or temporary Speed boost is inferred. Normal miles per hour are Speed divided by ten; Fast and Slow fractions are rounded down in miles for the declared hours. " + strings.Join(srd521.TravelPaceEffects(pace), "; ") + "."
+	}
+	if extended {
+		p.Options[0] = "Confirm this ordinary route of at most one hour as Extended Travel. Every enrolled traveller's actual daily time is tracked separately. A completed hour beyond eight triggers an individual Constitution saving throw; failure adds one level of Exhaustion. Other travellers' saves are private. " + strings.Join(srd521.TravelPaceEffects(pace), "; ") + "."
+	}
+	if scaled {
+		p.Options[0] = "Choose a known route at the declared minute, hour or day scale. One exact printed distance is covered at its matching pace. Any declared check occurs at departure during this travel only; no pace effect applies to unrelated checks. " + strings.Join(srd521.TravelPaceEffects(pace), "; ") + "."
+	}
 	if result.TravelParty != nil {
 		p.Options = append(p.Options, fmt.Sprintf("Move all %d explicitly enrolled travellers together; other characters stay in place.", len(result.TravelMembers)))
 	}
 	p.CostStatus = "fixture-only"
 	p.SourceIDs = srd521.TravelSourceIDs()
+	if special {
+		p.SourceIDs = append(p.SourceIDs, srd521.SpecialTravelSource, srd521.RidingHorseID, "srd-5.2.1:character/feature/druid/wild-shape")
+	}
 	return result, nil
 }
 
@@ -344,6 +482,9 @@ func ParseTravelRoute(data []byte) (srd521.TravelRoute, error) {
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&route); err != nil || decoder.Decode(new(any)) != io.EOF {
 		return route, errors.New("Route facts include unknown or malformed fields, such as mounts or vehicles, which are not supported.")
+	}
+	if route.SpecialHours != nil {
+		return route, srd521.ValidateSpecialRoute(route)
 	}
 	var unresolved srd521.TravelUnresolved
 	if _, err := srd521.PlanTravel(route, srd521.PaceSlow); errors.As(err, &unresolved) {

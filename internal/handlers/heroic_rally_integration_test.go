@@ -145,7 +145,7 @@ func TestIntegrationHeroicRallyNeverFollowsRevival(t *testing.T) {
 	calls, err := json.Marshal([]map[string]any{{"Result": map[string]any{"encounter": enc}}})
 	c.must(err)
 	c.exec(`INSERT INTO session_logs(campaign_id,turn_number,player_input,input_type,llm_response,tool_calls) SELECT $1,MAX(turn_number)+1,'Trusted state','meta','',$2 FROM session_logs WHERE campaign_id=$1`, c.campaign, calls)
-	result := c.confirm(c.request(game.ActionIntent{Kind: combat.EncounterEndTurn}, uuid.Nil), 19)
+	result := c.confirm(c.request(game.ActionIntent{Kind: combat.EncounterEndTurn}, uuid.Nil), 1, 19)
 	if rallied(t, result) != nil || c.sheet().HP.Value != 1 {
 		t.Fatalf("Rally incorrectly followed revival: %s", result.Narrative)
 	}

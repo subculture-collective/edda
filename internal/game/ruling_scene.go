@@ -16,6 +16,7 @@ import (
 // RulingScene contains only the actor's scene and unambiguous known exits.
 // No undeclared route facts or hidden destination names are returned.
 type RulingScene struct {
+	TravelRecord     *srd521.TravelDay   `json:"travel_record,omitempty"`
 	Actor            uuid.UUID           `json:"actor_id"`
 	Name             string              `json:"name"`
 	Location         *uuid.UUID          `json:"location_id"`

@@ -179,7 +179,7 @@ func readBlessRecipients(ctx context.Context, database statedb.DBTX, campaign do
 // BlessRecipients validates the explicit selection against this preparation:
 // one to three distinct offered creatures. It returns their names in order.
 func (s *StoredAction) BlessRecipients(selected []uuid.UUID) ([]string, bool) {
-	if len(selected) < 1 || len(selected) > srd521.BlessMaxRecipients {
+	if len(selected) < 1 || len(selected) > max(s.Preview.MaxTargets, srd521.BlessMaxRecipients) {
 		return nil, false
 	}
 	names := make([]string, 0, len(selected))
@@ -212,7 +212,7 @@ func prepareBless(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	}
 	preview.Available, preview.Modifier = false, nil
 	preview.Reason = "Choose Bless with a level 1 slot."
-	if intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 1 {
+	if intent.Ability != "" || intent.Skill != "" || intent.SlotLevel < 1 || intent.SlotLevel > 5 {
 		return result, nil
 	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
@@ -225,9 +225,18 @@ func prepareBless(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
 		return nil, err
 	}
-	if !srd521.BlessEligible(&envelope.Build) || pc.UserID != campaign.CreatedBy {
+	paladin := srd521.PaladinBlessEligible(&envelope.Build, sheet)
+	if paladin != (intent.EntryID == srd521.PaladinBlessEntry) || (!paladin && (!srd521.BlessEligible(&envelope.Build) || intent.SlotLevel != 1)) || pc.UserID != campaign.CreatedBy {
 		preview.Reason = "Bless is not available to this caster."
 		return result, nil
+	}
+	limit, slots := srd521.BlessMaxRecipients, envelope.Build.Casting.Slots
+	if paladin {
+		if srd521.RangerSlots(srd521.PaladinLevel(sheet))[intent.SlotLevel-1] == 0 {
+			preview.Reason = "You have no Paladin slot of that level."
+			return result, nil
+		}
+		limit, slots = intent.SlotLevel+2, srd521.CastSlotsLeft(sheet, intent.SlotLevel)
 	}
 	symbol, err := readHolySymbol(ctx, database, campaign.ID, pc.ID, lock)
 	if err != nil {
@@ -244,6 +253,9 @@ func prepareBless(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	}
 	preview.ExpectedRevision = fmt.Sprintf("bless-v1:%x", sha256.Sum256(encoded))
 	preview.CostStatus = "fixture-only"
+	if paladin {
+		preview.MaxTargets = limit
+	}
 	preview.Targets = []ActionTarget{{ID: pc.ID, Label: pc.Name + " (self)"}}
 	for _, target := range result.HealingTargets {
 		preview.Targets = append(preview.Targets, ActionTarget{ID: target.ID, Label: target.Name + " (known creature)", DistanceFeet: target.Space.DistanceFeet, ReachFeet: srd521.BlessRangeFeet})
@@ -251,13 +263,18 @@ func prepareBless(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	preview.Options = []string{"Bless; Magic action; one level 1 slot; verbal and somatic components and your Holy Symbol worth at least 5 GP (not consumed). Choose one to three creatures within 30 feet with a clear path. Each adds 1d4 to every attack roll and saving throw while your concentration lasts, up to 60 seconds. Equal casts do not stack. Replaces your current concentration. Higher slots are unavailable."}
 	preview.Costs = []ActionCost{{ResourceID: "spell-slot-1", Amount: 1}, {ResourceID: "magic-action", Amount: 1}}
 	preview.SourceIDs = []string{"srd-5.2.1:content/spells/bless", "srd-5.2.1:content/rules-glossary/concentration", "srd-5.2.1:content/cleric/spellcasting"}
+	if paladin {
+		preview.Options = []string{fmt.Sprintf("Bless; one level %d Paladin slot and Magic action; choose one to %d known creatures within 30 feet with a clear path. Holy Symbol worth 5 GP or more, not consumed; d4 on attack rolls and saving throws while concentration lasts, up to 1 minute.", intent.SlotLevel, limit)}
+		preview.Costs = []ActionCost{{ResourceID: fmt.Sprintf("spell-slot-%d", intent.SlotLevel), Amount: 1}, {ResourceID: "magic-action", Amount: 1}}
+		preview.SourceIDs = []string{"srd-5.2.1:content/spells/bless", "srd-5.2.1:content/paladin/spellcasting", "srd-5.2.1:content/rules-glossary/concentration"}
+	}
 	switch {
 	case !envelope.Build.Casting.Verbal || !envelope.Build.Casting.Somatic:
 		preview.Reason = "Bless requires verbal and somatic components."
 	case symbol == nil:
 		preview.Reason = "Bless requires an owned Holy Symbol with a recorded value of at least 5 GP; a Spellcasting Focus cannot replace it."
-	case envelope.Build.Casting.Slots <= 0:
-		preview.Reason = "No level 1 spell slot remains."
+	case slots <= 0:
+		preview.Reason = fmt.Sprintf("No level %d spell slot remains.", intent.SlotLevel)
 	default:
 		preview.Available, preview.Reason = true, ""
 	}

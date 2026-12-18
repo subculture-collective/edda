@@ -76,17 +76,104 @@ func TestIntegrationIrresistibleDanceSuccess(t *testing.T) {
 	}
 }
 
-// A failed save leaves no effect: the Charmed condition is not played, the
-// receipt says so, and the spell still takes the slot and the Concentration.
-func TestIntegrationIrresistibleDanceFailedSaveLeavesNoEffect(t *testing.T) {
+// #1897: a failed save leaves the source Charm, no movement, and the
+// foe may use its action to repeat Wisdom. A success leaves unrelated Charm.
+func TestIntegrationIrresistibleDanceFailureRepeat(t *testing.T) {
 	f := newWizardCastTable(t, srd521.IrresistibleDanceSpell)
 	f.act(combat.EncounterStart, "", f.target, 18, 1)
-	receipt := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.previewIntent(castIntent(srd521.IrresistibleDanceSpell, 6)), f.target), 3))
-	if len(receipt.Results) != 1 || !strings.Contains(receipt.Results[0].Outcome, "not played yet (#1897)") || receipt.SlotLevel != 6 {
-		t.Fatalf("receipt: %+v", receipt)
+	// Live encounter distance and line of sight cannot be overridden by stale
+	// spell-target facts. Independently violate each, then restore the scene.
+	for _, bad := range []struct {
+		distance int
+		sight    bool
+	}{{35, true}, {5, false}} {
+		f.trusted(func(_ pgx.Tx, e *combat.Encounter) error {
+			e.Space.DistanceFeet = &bad.distance
+			e.Space.LineOfSight = &bad.sight
+			return nil
+		})
+		q := f.previewIntent(castIntent(srd521.IrresistibleDanceSpell, 6))
+		if slices.ContainsFunc(q.Targets, func(t game.ActionTarget) bool { return t.ID == f.target }) {
+			t.Fatal("out of range or unseen foe offered")
+		}
 	}
-	if enc := f.encounter(); enc.Dancing(f.target) || f.foe().Dancing || len(enc.TurnEffectsOn(f.target)) != 0 || f.concentrationOf() == nil {
-		t.Fatalf("failed: %+v", enc.TurnEffectsOn(f.target))
+	f.trusted(func(_ pgx.Tx, e *combat.Encounter) error {
+		d := 5
+		seen := true
+		e.Space.DistanceFeet = &d
+		e.Space.LineOfSight = &seen
+		return nil
+	})
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(castIntent(srd521.IrresistibleDanceSpell, 6))
+	terminal, err := f.featureEngine().PreviewSpellCohort(engine.WithActor(context.Background(), f.actor), f.campaign, srd521.IrresistibleDanceSpell, 6)
+	if err != nil || !terminal.Available || !reflect.DeepEqual(terminal.Intent, p.Intent) || !slices.Equal(terminal.Options, p.Options) || terminal.ExpectedRevision != p.ExpectedRevision || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("shared preview: terminal %+v, browser %+v, error %v", terminal, p, err)
+	}
+	request := f.request(p, f.target)
+	f.rollsBack(request, []int{3}, actionStages...)
+	request, result := f.races(request, 3)
+	f.replays(request, result)
+	receipt := receiptAs[srd521.CohortCastReceipt](t, result)
+	if len(receipt.Results) != 1 || !strings.Contains(receipt.Results[0].Outcome, "while Charmed") || receipt.SlotLevel != 6 {
+		t.Fatalf("cast %+v", receipt)
+	}
+	source := srd521.SourceID(srd521.IrresistibleDanceSpell)
+	if !f.encounter().Dancing(f.target) || !f.foe().HasFromSource(srd521.ConditionCharmed, source) || f.concentrationOf() == nil {
+		t.Fatal("missing sourced charm")
+	}
+	e := f.encounter()
+	attack, _, err := e.PlayerAttack()
+	if err != nil || !slices.Contains(attack.Advantage, "Irresistible Dance") {
+		t.Fatalf("incoming attack %+v %v", attack, err)
+	}
+	if f.foe().Conditions.SaveDisadvantage("dexterity") != "Irresistible Dance" || f.foe().Conditions.SaveDisadvantage("wisdom") != "" {
+		t.Fatal("wrong saving throw rider")
+	}
+	// Two successive triggered NPC actions repeat the save, not an attack,
+	// and do not move even if there is a clear path.
+	f.trusted(func(_ pgx.Tx, e *combat.Encounter) error { d := 15; e.Space.DistanceFeet = &d; return nil })
+	p = f.previewIntent(game.ActionIntent{Kind: combat.EncounterEndTurn})
+	turn := f.request(p, uuid.Nil)
+	f.rollsBack(turn, []int{3}, actionStages[1:]...)
+	turn, result = f.races(turn, 3)
+	f.replays(turn, result)
+	payload := payloadOf(t, result)
+	if len(payload.Saves) != 1 || payload.Saves[0].Success || payload.Saves[0].Trigger != "action" || len(payload.NPC) != 0 || !f.encounter().Dancing(f.target) || *f.encounter().Space.DistanceFeet != 15 {
+		t.Fatalf("failed repeat %+v", payload)
+	}
+	turn = f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterEndTurn}), uuid.Nil)
+	result = f.roll(turn, 20)
+	f.replays(turn, result)
+	payload = payloadOf(t, result)
+	if len(payload.Saves) != 1 || !payload.Saves[0].Success || payload.Saves[0].Trigger != "action" || len(payload.NPC) != 0 || f.encounter().Dancing(f.target) || f.foe().HasFromSource(srd521.ConditionCharmed, source) || *f.encounter().Space.DistanceFeet != 15 {
+		t.Fatalf("successful repeat %+v", payload)
+	}
+}
+
+func TestIntegrationIrresistibleDanceCharmImmune(t *testing.T) {
+	f := newWizardCastTable(t, srd521.IrresistibleDanceSpell)
+	f.rosterFoe(srd521.FoeAnimatedArmor)
+	f.spellRuled(f.target)
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	p := f.previewIntent(castIntent(srd521.IrresistibleDanceSpell, 6))
+	r := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(p, f.target), 3))
+	if !strings.Contains(r.Results[0].Outcome, "immune to the Charmed condition") || f.encounter().Dancing(f.target) || len(f.encounter().TurnEffectsOn(f.target)) != 0 {
+		t.Fatalf("immune %+v", r)
+	}
+}
+
+func TestIntegrationIrresistibleDanceConcentrationReplacement(t *testing.T) {
+	f := newWizardCastTable(t, srd521.IrresistibleDanceSpell, srd521.BlurSpell)
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	f.roll(f.request(f.previewIntent(castIntent(srd521.IrresistibleDanceSpell, 6)), f.target), 3)
+	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterEndTurn}), uuid.Nil), 3)
+	p := f.previewIntent(castIntent(srd521.BlurSpell, 2))
+	req := f.request(p, f.actor)
+	result := f.roll(req)
+	f.replays(req, result)
+	if f.concentrationOf() == nil || f.concentrationOf().Spell != srd521.BlurSpell || f.encounter().Dancing(f.target) || f.foe().HasFromSource(srd521.ConditionCharmed, srd521.IrresistibleDanceSource) {
+		t.Fatal("source survived concentration replacement")
 	}
 }
 

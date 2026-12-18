@@ -273,6 +273,16 @@ func ConditionAttack(attacker, target Combatant, within bool, sees func(observer
 		}
 	}
 	a, t := attacker.Conditions, target.Conditions
+	if a.HasFromSource(ConditionCharmed, SourceID(IrresistibleDanceSpell)) {
+		f.Disadvantage = append(f.Disadvantage, "Irresistible Dance")
+		f.SourceIDs = append(f.SourceIDs, SourceID(IrresistibleDanceSpell))
+	}
+	if t.HasFromSource(ConditionCharmed, SourceID(IrresistibleDanceSpell)) {
+		f.Advantage = append(f.Advantage, "Irresistible Dance")
+		if !slices.Contains(f.SourceIDs, SourceID(IrresistibleDanceSpell)) {
+			f.SourceIDs = append(f.SourceIDs, SourceID(IrresistibleDanceSpell))
+		}
+	}
 	if a.HasFrom(ConditionCharmed, target.ID) {
 		return f, fmt.Errorf("You are Charmed by this creature and can't attack it.")
 	}

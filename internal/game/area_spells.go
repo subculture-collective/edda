@@ -625,6 +625,9 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 			plan.Targets, err = readCohortPlants(ctx, database, campaign, pc, rangeFeet, lock)
 		}
 	case srd521.IsHoldSpell(spell.ID) || isAffliction(spell.ID) || spell.ID == srd521.CommandSpell || spell.ID == srd521.PhantasmalKillerSpell || srd521.IsFoeRollSpell(spell.ID):
+		if plan.Metamagic.Has("twinned-spell") {
+			slot = plan.Metamagic.Plan.EffectiveLevel
+		}
 		plan.MaxTargets = srd521.HoldTargets(spell.ID, slot)
 		switch {
 		case srd521.IsFoeRollSpell(spell.ID):
@@ -666,6 +669,15 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		// Bane needs the creature's ruled Charisma save.
 		charisma := spell.ID == srd521.BaneSpell
 		plan.Targets = slices.DeleteFunc(found, func(t CohortTarget) bool {
+			if spell.ID == srd521.IrresistibleDanceSpell {
+				if !encounter.Living(t.ID) {
+					return true
+				}
+				space := encounter.SpaceOf(t.ID)
+				if space == nil || space.Validate() != nil || !*space.LineOfSight || space.Cover == "total" || *space.DistanceFeet > rangeFeet {
+					return true
+				}
+			}
 			return t.Defense == nil || (humanoids && srd521.StatedValidity(t.Defense.Humanoid) == srd521.TargetUnverified) || (constructs && t.Defense.Construct == nil) || (charisma && t.Defense.Charisma == nil)
 		})
 	case spell.ID == srd521.AnimalFriendshipSpell:
@@ -770,6 +782,13 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		}
 		if srd521.CreatureSave(spell.ID) && !sees {
 			plan.Targets = nil
+		}
+		if spell.ID == srd521.ViciousMockerySpell {
+			contacts, err := privateMockeryTargets(ctx, database, campaign, pc, rangeFeet, lock)
+			if err != nil {
+				return "", err
+			}
+			plan.Targets = append(plan.Targets, contacts...)
 		}
 	case hasArea:
 		if restrains(spell.ID) {
@@ -881,6 +900,10 @@ func circleEncounterLimit(plan *CohortPlan, encounter *combat.Encounter, pc doma
 func circleExcluded(plan *CohortPlan, encounter *combat.Encounter, pc domain.PlayerCharacter, t CohortTarget, other bool) bool {
 	spell := plan.Spell
 	_, attacks := srd521.AttackSpellByID(spell.ID)
+	if t.HearingNPC != uuid.Nil {
+		space := encounter.SpaceOf(t.HearingNPC)
+		return spell.ID != srd521.ViciousMockerySpell || !encounter.Living(t.HearingNPC) || space == nil || space.Validate() != nil || space.Cover == "total" || *space.DistanceFeet > 60
+	}
 	switch {
 	case plan.Choice == srd521.CohortShake || plan.Choice == srd521.CohortDisperse:
 		return t.ID != pc.ID

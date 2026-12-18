@@ -185,7 +185,11 @@ jobs:
           docker run --rm --network none --entrypoint nginx "$image" -t
 
   frontend-behavior:
-    name: Frontend behavior
+    name: Frontend behavior (${{ matrix.shard }}/2)
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-24.04
@@ -204,21 +208,25 @@ jobs:
       - name: Install frontend dependencies
         run: corepack enable && pnpm install --frozen-lockfile
       - name: Lint the frontend
+        if: matrix.shard == 1
         run: pnpm lint
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
-      - name: Check frontend behavior
-        run: |
-          pnpm test
-          pnpm test:browser
-          pnpm build
+      - name: Check frontend units and types
+        if: matrix.shard == 1
+        run: pnpm test
+      - name: Check browser behavior
+        run: pnpm test:browser --shard=${{ matrix.shard }}/2
+      - name: Build the frontend
+        if: matrix.shard == 1
+        run: pnpm build
       # A test timeout names only the step that was running at the deadline;
       # the trace shows where the time went. Traces hold fixture data only.
       - name: Keep Playwright traces from a failed run
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: playwright-results-${{ github.run_attempt }}
+          name: playwright-results-${{ github.run_attempt }}-${{ matrix.shard }}
           path: frontend/test-results/
           if-no-files-found: ignore
           retention-days: 7

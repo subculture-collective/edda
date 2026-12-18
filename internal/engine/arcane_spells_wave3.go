@@ -24,6 +24,21 @@ func confirmUtility(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
 	}
 	switch spell.ID {
+	case srd521.ContactOtherPlaneSpell:
+		return confirmContactOtherPlane(ctx, tx, campaignID, pc, plan, request, r, dice)
+	case srd521.IdentifySpell:
+		// Final identification is read after the casting clock and existing dawn recharge.
+		if plan.Material == nil || len(plan.Identify) == 0 {
+			return ErrActionRefresh
+		}
+	case srd521.LegendLoreSpell:
+		if plan.Lore == nil || len(plan.IvoryStrips) != srd521.IvoryStripCount {
+			return ErrActionRefresh
+		}
+		if err := consumeMaterial(ctx, tx, campaignID, pc.ID, plan.Material); err != nil {
+			return err
+		}
+		r.Results = append(r.Results, srd521.CohortResult{Target: plan.Lore.Subject, Outcome: plan.Lore.Outcome()})
 	case srd521.PrestidigitationSpell:
 		outcome, _, _, ok := srd521.PrestidigitationOutcome(plan.Choice)
 		if !ok {
