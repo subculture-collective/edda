@@ -27,6 +27,7 @@ type CargoEntry struct {
 	Name     string        `json:"name"`
 	Quantity int           `json:"quantity"`
 	Weight   srd521.Pounds `json:"weight"`
+	Contents []uuid.UUID   `json:"contents,omitempty"`
 }
 
 // Arrangement is one committed pack load or hitch and its derived totals. Total
@@ -124,7 +125,7 @@ func hitchedTo(all []Transport, animal uuid.UUID) *Transport {
 // carrierOf returns the instance whose committed cargo holds the item, or nil.
 func carrierOf(all []Transport, item uuid.UUID) *Transport {
 	for i := range all {
-		if a := all[i].State.Arrangement; a != nil && slices.ContainsFunc(a.Cargo, func(c CargoEntry) bool { return c.ItemID == item }) {
+		if a := all[i].State.Arrangement; a != nil && slices.ContainsFunc(a.Cargo, func(c CargoEntry) bool { return c.ItemID == item || slices.Contains(c.Contents, item) }) {
 			return &all[i]
 		}
 	}
@@ -144,25 +145,26 @@ func TransportInUse(all []Transport, t Transport) string {
 
 // gearRecord is one owned inventory record as a possible load.
 type gearRecord struct {
-	ID         uuid.UUID
-	Name       string
-	Quantity   int
-	Equipped   bool
-	Properties []byte
+	ID              uuid.UUID
+	Name            string
+	Quantity        int
+	Equipped        bool
+	Properties      []byte
+	VolumeMilliCuFt int64
 }
 
 func readGear(ctx context.Context, database statedb.DBTX, campaignID, characterID uuid.UUID, lock bool) ([]gearRecord, error) {
 	locking := ""
 	if lock {
-		locking = " FOR UPDATE"
+		locking = " FOR UPDATE OF i"
 	}
-	rows, err := database.Query(ctx, `SELECT id,name,quantity,equipped,properties FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 ORDER BY name,id`+locking, campaignID, characterID)
+	rows, err := database.Query(ctx, `SELECT i.id,i.name,i.quantity,i.equipped,i.properties,COALESCE((p.stats->'srd521_backpack_volumes'->>i.id::text)::bigint,0) FROM items i JOIN player_characters p ON p.id=i.player_character_id AND p.campaign_id=i.campaign_id WHERE i.campaign_id=$1 AND i.player_character_id=$2 AND i.quantity>0 ORDER BY i.name,i.id`+locking, campaignID, characterID)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (gearRecord, error) {
 		var g gearRecord
-		err := row.Scan(&g.ID, &g.Name, &g.Quantity, &g.Equipped, &g.Properties)
+		err := row.Scan(&g.ID, &g.Name, &g.Quantity, &g.Equipped, &g.Properties, &g.VolumeMilliCuFt)
 		return g, err
 	})
 }
@@ -197,11 +199,11 @@ func outOfDate(all []Transport, t Transport, gear []gearRecord) (string, error) 
 		if i < 0 {
 			return entry.Name + " is no longer owned.", nil
 		}
-		weight, reason, err := gear[i].weigh()
+		weight, contents, reason, err := loadedGearWeight(gear, gear[i])
 		if err != nil {
 			return "", err
 		}
-		if reason != "" || gear[i].Quantity != entry.Quantity || weight != entry.Weight {
+		if reason != "" || gear[i].Quantity != entry.Quantity || weight != entry.Weight || !slices.Equal(contents, entry.Contents) {
 			return entry.Name + " changed after it was loaded.", nil
 		}
 	}
@@ -337,14 +339,21 @@ func prepareTransport(ctx context.Context, database statedb.DBTX, campaign domai
 		if other := carrierOf(all, id); other != nil && other.ID != target.ID {
 			return refuse(fmt.Sprintf("%s is already loaded on %s.", gear[i].Name, other.Title()))
 		}
-		weight, reason, err := gear[i].weigh()
+		packed, err := packedOwner(gear, id)
+		if err != nil {
+			return nil, err
+		}
+		if packed != uuid.Nil {
+			return refuse(gear[i].Name + " is inside a Backpack; load that Backpack rather than its contents.")
+		}
+		weight, contents, reason, err := loadedGearWeight(gear, gear[i])
 		if err != nil {
 			return nil, err
 		}
 		if reason != "" {
 			return refuse(gear[i].Name + ": " + reason)
 		}
-		cargo, weights = append(cargo, CargoEntry{ItemID: id, Name: gear[i].Name, Quantity: gear[i].Quantity, Weight: weight}), append(weights, weight)
+		cargo, weights = append(cargo, CargoEntry{ItemID: id, Name: gear[i].Name, Quantity: gear[i].Quantity, Weight: weight, Contents: contents}), append(weights, weight)
 		say("%d × %s: %s.", gear[i].Quantity, gear[i].Name, weight)
 	}
 
@@ -498,7 +507,14 @@ func ReadSheetTransports(ctx context.Context, database statedb.DBTX, campaignID,
 		}
 	}
 	for _, g := range gear {
-		weight, reason, err := g.weigh()
+		weight, _, reason, err := loadedGearWeight(gear, g)
+		packed, packErr := packedOwner(gear, g.ID)
+		if packErr != nil {
+			return nil, packErr
+		}
+		if packed != uuid.Nil {
+			reason = "Inside a Backpack; load the Backpack instead."
+		}
 		if err != nil {
 			return nil, err
 		}

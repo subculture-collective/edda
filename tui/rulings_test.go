@@ -205,3 +205,32 @@ func (m *rulingMock) DeclareWeather(_ context.Context, _, owner uuid.UUID, d gam
 	}
 	return &engine.WeatherRulingReceipt{Reason: "Known weather recorded."}, nil
 }
+
+func (m *rulingMock) DeclareBackpackVolume(_ context.Context, _, owner, actor, item uuid.UUID, volume int64) error {
+	if owner == m.owner && actor == m.actor && item == m.to && volume == 1000 {
+		m.writes = append(m.writes, "volume")
+	}
+	return nil
+}
+func TestTUIBackpackMeasurement(t *testing.T) {
+	m := &rulingMock{owner: uuid.New(), actor: uuid.New(), from: uuid.New(), to: uuid.New()}
+	u := newExplorationTUI(t, &m.explorationMock)
+	u.a.engine = m
+	u.a.campaign.CreatedBy = dbutil.ToPgtype(m.owner)
+	u.a.campaign.Status = "active"
+	u.a.campaign.RulesVersion = "srd-5.2.1"
+	u.a.enableRulings(m.owner)
+	u.send("/gm")
+	u.send("/gm backpack-volume " + m.to.String() + " 1000")
+	u.send("/cancel-gm")
+	u.send("/confirm-gm")
+	if len(m.writes) != 0 {
+		t.Fatal(m.writes)
+	}
+	u.send("/gm backpack-volume " + m.to.String() + " 1000")
+	u.send("/confirm-gm")
+	u.send("/confirm-gm")
+	if len(m.writes) != 1 {
+		t.Fatal(m.writes)
+	}
+}

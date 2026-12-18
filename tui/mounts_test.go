@@ -120,3 +120,39 @@ func TestTUIMountPreviewConfirmRetryCancelAndRepair(t *testing.T) {
 		t.Fatalf("repair confirmation: %+v", m.requests)
 	}
 }
+
+func TestTUIBackpackCapacityRetry(t *testing.T) {
+	bag, item := uuid.New(), uuid.New()
+	m := &mountMock{}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 400, Height: 80})
+	a = model.(App)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/backpack " + bag.String() + " " + item.String())
+	if a.loadRequest == nil || a.loadRequest.Intent.Kind != srd521.BackpackStore || a.loadRequest.Intent.EntryID != bag.String() || !reflect.DeepEqual(a.loadRequest.Intent.Load.Items, []uuid.UUID{item}) {
+		t.Fatal(a.loadRequest)
+	}
+	send("/cancel-load")
+	if len(m.requests) != 0 {
+		t.Fatal(m.requests)
+	}
+	send("/backpack " + bag.String() + " " + item.String())
+	m.fail = true
+	send("/confirm-load")
+	m.fail = false
+	send("/confirm-load")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) {
+		t.Fatal(m.requests)
+	}
+	send("/backpack " + bag.String())
+	if a.loadRequest == nil || len(a.loadRequest.Intent.Load.Items) != 0 {
+		t.Fatal(a.loadRequest)
+	}
+}

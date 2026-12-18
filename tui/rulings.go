@@ -26,17 +26,22 @@ type gmEngine interface {
 }
 
 type gmControls struct {
-	owner   uuid.UUID
-	scene   *game.RulingScene
-	pending tea.Cmd
-	druidic *engine.DruidicRequest
-	age     *engine.BodyAgeRequest
+	owner       uuid.UUID
+	scene       *game.RulingScene
+	pending     tea.Cmd
+	druidic     *engine.DruidicRequest
+	age         *engine.BodyAgeRequest
+	beastSpeech *engine.BeastSpeechRequest
 }
 type gmSceneMsg struct {
 	scene *game.RulingScene
 	err   error
 }
 type gmSavedMsg struct{ err error }
+type gmFoodSavedMsg struct {
+	receipt *game.NutritionReceipt
+	err     error
+}
 type gmHearingsMsg struct {
 	contacts []game.HearingContact
 	err      error
@@ -60,13 +65,16 @@ func (a *App) enableRulings(user uuid.UUID) {
 	}
 }
 
-const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm movement walk|climb|swim not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm hearing (private current listener contacts) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat"
+const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm backpack-volume ITEM-ID MILLIFTCUBED · /gm movement walk|climb|swim not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm hearing (private current listener contacts) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm food 0 | /gm food 1|2|3 NUMBER discard | /gm food 4 NUMBER · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat"
 
 func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 	if cmd, handled := a.updateDruidic(msg); handled {
 		return cmd, true
 	}
 	if cmd, handled := a.updateBodyAge(msg); handled {
+		return cmd, true
+	}
+	if cmd, handled := a.updateBeastSpeech(msg); handled {
 		return cmd, true
 	}
 	g := &a.records.gm
@@ -84,6 +92,28 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		for i, x := range g.scene.PartyChoices {
 			text += fmt.Sprintf("Traveller %d. %s. ", i+1, x.Name)
+		}
+		if food := g.scene.Nutrition; food != nil {
+			text += fmt.Sprintf("Daily food: campaign day %d; %d whole days without food. ", food.Day, food.ZeroStreak)
+			if food.WaterTracked {
+				text += "Daily water also must be settled at midnight. "
+			}
+			for i, skin := range food.Waterskins {
+				text += fmt.Sprintf("Waterskin %d: %s. ", i+1, skin.Name)
+			}
+			if food.Waterskins != nil || food.WaterTracked {
+				text += "/gm water FOOD PINTS [SKIN SOURCE AVAILABLE FILLS empty], where FOOD is skip, 0, or QUARTERS:RATION (partial disposal explicit as QUARTERS:RATION:discard); FILLS are comma-separated actual pints. "
+			}
+			if food.LastReason != "" {
+				if food.WaterTracked {
+					text += "Last private intake receipt: " + food.LastReason + " "
+				} else {
+					text += "Last private food receipt: " + food.LastReason + " "
+				}
+			}
+			for i, r := range food.Rations {
+				text += fmt.Sprintf("Ration %d: %s (%d day packages). ", i+1, r.Name, r.Quantity)
+			}
 		}
 		if d := g.scene.TravelRecord; d != nil {
 			days := append(append([]srd521.TravelPastDay(nil), d.Previous...), srd521.TravelPastDay{Day: d.Day, Seconds: d.Seconds, Saves: d.Saves, AltitudeSeconds: d.AltitudeSeconds})
@@ -159,6 +189,14 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			a.systemSay("GM ruling recorded. " + m.receipt.Reason + " Use /gm to refresh.")
 		}
 		return nil, true
+	case gmFoodSavedMsg:
+		a.turnBusy = false
+		if m.err != nil || m.receipt == nil {
+			a.systemSay("Food day unconfirmed. Refresh /gm and check the last private food receipt before trying again.")
+		} else {
+			a.systemSay("Food day settled. " + m.receipt.Reason + " Use /gm to refresh.")
+		}
+		return nil, true
 	case gmSavedMsg:
 		a.turnBusy = false
 		if m.err != nil {
@@ -227,6 +265,139 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 		s := g.scene
 		summary := ""
 		switch {
+		case fields[1] == "backpack-volume" && len(fields) == 4:
+			reader, ok := a.engine.(interface {
+				DeclareBackpackVolume(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, int64) error
+			})
+			id, err := uuid.Parse(fields[2])
+			volume, parse := strconv.ParseInt(fields[3], 10, 64)
+			if !ok || err != nil || parse != nil || id == uuid.Nil || volume <= 0 {
+				break
+			}
+			summary = fmt.Sprintf("Record the actual occupied unit volume of this item: %d thousandths of a cubic foot.", volume)
+			g.pending = func() tea.Msg {
+				return gmSavedMsg{reader.DeclareBackpackVolume(ctx, campaign, owner, s.Actor, id, volume)}
+			}
+
+		case fields[1] == "water" && (len(fields) == 4 || len(fields) == 9) && s.Location != nil && s.Nutrition != nil:
+			yes := true
+			n, err := strconv.Atoi(fields[3])
+			if err != nil {
+				break
+			}
+			d := game.NutritionDeclaration{Actor: s.Actor, Location: *s.Location, Revision: s.Nutrition.Revision, WholeDay: &yes, Water: &game.WaterDeclaration{Pints: &n}}
+			if fields[2] != "skip" {
+				parts := strings.Split(fields[2], ":")
+				q, err := strconv.Atoi(parts[0])
+				if err != nil || q < 0 || q > 4 {
+					break
+				}
+				d.Quarters = &q
+				if q == 0 {
+					if len(parts) != 1 {
+						break
+					}
+				} else {
+					if len(parts) < 2 {
+						break
+					}
+					i, err := strconv.Atoi(parts[1])
+					if err != nil || i < 1 || i > len(s.Nutrition.Rations) {
+						break
+					}
+					id := s.Nutrition.Rations[i-1].ID
+					d.Item = &id
+					if q < 4 {
+						if len(parts) != 3 || parts[2] != "discard" {
+							break
+						}
+						d.Discard = &yes
+					} else if len(parts) != 2 {
+						break
+					}
+				}
+			}
+			if n == 0 {
+				if len(fields) != 4 {
+					break
+				}
+			} else {
+				if len(fields) != 9 || fields[8] != "empty" {
+					break
+				}
+				i, err := strconv.Atoi(fields[4])
+				if err != nil || i < 1 || i > len(s.Nutrition.Waterskins) {
+					break
+				}
+				id := s.Nutrition.Waterskins[i-1].ID
+				d.Water.Waterskin = &id
+				d.Water.Source = fields[5]
+				a, err := strconv.Atoi(fields[6])
+				if err != nil {
+					break
+				}
+				d.Water.Available = a
+				d.Water.Empty = &yes
+				for _, piece := range strings.Split(fields[7], ",") {
+					k, err := strconv.Atoi(piece)
+					if err != nil {
+						k = -1
+					}
+					d.Water.Fills = append(d.Water.Fills, k)
+				}
+			}
+			service, ok := a.engine.(interface {
+				DeclareNutritionDay(context.Context, uuid.UUID, uuid.UUID, game.NutritionDeclaration) (*game.NutritionReceipt, error)
+			})
+			if !ok || d.Validate() != nil || s.Nutrition.Tracked && d.Quarters == nil {
+				break
+			}
+			summary = fmt.Sprintf("Settle day %d: actual food %s; %d of 8 required water pints, source %s measured %d pints, fills %v each fully drunk and waterskin empty afterward. Advance exactly to midnight; below half gains an Exhaustion level, full unlocks dehydration recovery only", s.Nutrition.Day, fields[2], n, d.Water.Source, d.Water.Available, d.Water.Fills)
+			g.pending = func() tea.Msg {
+				r, err := service.DeclareNutritionDay(ctx, campaign, owner, d)
+				return gmFoodSavedMsg{r, err}
+			}
+		case fields[1] == "food" && len(fields) >= 3 && len(fields) <= 5 && s.Location != nil && s.Nutrition != nil && !s.Nutrition.WaterTracked:
+			n, err := strconv.Atoi(fields[2])
+			if err != nil || n < 0 || n > 4 {
+				break
+			}
+			yes := true
+			d := game.NutritionDeclaration{Actor: s.Actor, Location: *s.Location, Revision: s.Nutrition.Revision, Quarters: &n, WholeDay: &yes}
+			if n == 0 {
+				if len(fields) != 3 {
+					break
+				}
+			} else {
+				if len(fields) < 4 {
+					break
+				}
+				i, err := strconv.Atoi(fields[3])
+				if err != nil || i < 1 || i > len(s.Nutrition.Rations) {
+					break
+				}
+				id := s.Nutrition.Rations[i-1].ID
+				d.Item = &id
+				if n < 4 {
+					if len(fields) != 5 || fields[4] != "discard" {
+						break
+					}
+					d.Discard = &yes
+				} else if len(fields) != 4 {
+					break
+				}
+			}
+			service, ok := a.engine.(interface {
+				DeclareNutritionDay(context.Context, uuid.UUID, uuid.UUID, game.NutritionDeclaration) (*game.NutritionReceipt, error)
+			})
+			if !ok || d.Validate() != nil {
+				break
+			}
+			summary = fmt.Sprintf("Settle all actual food on day %d, stable known Small/Medium actor, eat %d/4 of a daily ration, next midnight in %d seconds. Any partial package remainder is explicitly discarded; below half is DC 10 Constitution", s.Nutrition.Day, n, s.Nutrition.SecondsRemaining)
+			g.pending = func() tea.Msg {
+				r, err := service.DeclareNutritionDay(ctx, campaign, owner, d)
+				return gmFoodSavedMsg{r, err}
+			}
 		case fields[1] == "altitude" && len(fields) == 4 && s.Location != nil && s.AltitudeRevision != "" && (fields[3] == "native" || fields[3] == "not-native"):
 			feet, err := strconv.Atoi(fields[2])
 			native := fields[3] == "native"

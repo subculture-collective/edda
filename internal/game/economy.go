@@ -595,6 +595,10 @@ func (e *economyPreparation) sale(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	gear, err := readGear(ctx, e.database, e.campaign.ID, e.pc.ID, e.lock)
+	if err != nil {
+		return err
+	}
 	sales := []EconomySale{}
 	for _, item := range items {
 		identity := readItemIdentity(item.Properties)
@@ -602,6 +606,10 @@ func (e *economyPreparation) sale(ctx context.Context) error {
 			continue
 		}
 		equipped := item.Reason != ""
+		packed, err := BackpackItemReason(gear, item.ItemID)
+		if err != nil {
+			return err
+		}
 		item.Reason = ""
 		switch carrier := carrierOf(transports, item.ItemID); {
 		case identity.Unreadable:
@@ -614,6 +622,8 @@ func (e *economyPreparation) sale(ctx context.Context) error {
 			item.Reason = "Unequip it before selling it."
 		case carrier != nil:
 			item.Reason = "Unload it from " + carrier.Title() + " before selling it."
+		case packed != "":
+			item.Reason = packed
 		case valuable != nil && (item.Quantity != 1 || identity.Equipment):
 			item.Reason = "The recorded object changed; the GM must record it again."
 		}

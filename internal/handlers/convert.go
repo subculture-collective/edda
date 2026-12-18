@@ -62,6 +62,8 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, srd521.SpeakDeadTargetKey)
 	delete(stats, game.SwimHourKey)
 	delete(stats, game.SwimHistoryKey)
+	delete(stats, game.NutritionKey)
+	delete(stats, game.WaterKey)
 	delete(stats, game.AltitudeResidenceKey)
 	// Individual extended travel rolls and prior day ledgers are private
 	// to the acting character, not generic character or public world state.

@@ -157,3 +157,10 @@ func applyCoverageSenses(sheet *CharacterSheet, effects []RangerEffect, recipien
 		sheet.Senses = append(sheet.Senses, SheetSense{ID: TruesightSense, Label: "Truesight", Feet: e.Potency, Source: SourceID(TrueSeeingSpell)})
 	}
 }
+
+// SpeakWithAnimalsEffect identifies the authoritative spell instance and its
+// original duration for a receiver's next confirmed Beast interaction.
+func SpeakWithAnimalsEffect(effects []RangerEffect, actor string, now int) (RangerEffect, bool) {
+	e, ok := governingRangerEffect(effects, SpeakWithAnimalsSpell, actor, now)
+	return e, ok && e.CasterID == actor && e.ExpiresAt-e.StartedAt == RangerEffectSeconds(SpeakWithAnimalsSpell)
+}

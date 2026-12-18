@@ -176,3 +176,28 @@ forward without rounding early. This adds no immunity, resurrection, or
 change to a character's health or death state. In the terminal, use
 `/body-age` to read it or `/body-age ACTUAL BODY DAYS-PER-YEAR` to prepare
 the immutable baseline; then use `/confirm-body-age` or `/cancel-body-age`.
+
+### Speak with Animals: ruled conversations
+
+For ten minutes after a qualified self-cast, a known and visible Beast in the
+current scene can share GM-authorized observations made within the past day,
+provided the GM has ruled two-way speech possible. There is no new monster
+type or casting entitlement. This conversation fixture runs outside active
+encounters and never moves or commands the Beast.
+
+The campaign owner records a private ruling via
+`PUT /campaigns/{id}/character/beast-speech` with `actor_id`, `target_id` and
+a `ruling` containing `mutual_speech`, `voluntary_disclosure`, `attitude`,
+`perceptions` (each with a `campaign_second` and `text`), and `influence`
+options (each with the skill ID, a player-known `request` and the Beast's
+`posture`: willing, unwilling, or hesitant). Only exact roster Beasts already
+known to the selected character are eligible; the skill options are grounded
+in the SRD 5.2.1 Influence action. An Influence success only grants this
+ruling's permission to share the authored observations, not obedience or
+other behavior. A failed Influence approach cannot be retried for 24 hours.
+
+The character sheet shows supported conversations while the spell lasts.
+In the terminal use `/beast-speech` to list choices, then `/beast-speech NUMBER`
+or `/beast-speech NUMBER SKILL`, with `/confirm-beast-speech` or
+`/cancel-beast-speech`. Exact observations appear only in the confirmed
+actor's private receipt, not generic history.

@@ -341,6 +341,10 @@ func (e *Engine) RulingScene(ctx context.Context, campaign, owner, actor uuid.UU
 			scene.WeatherMode = weather.Mode
 		}
 	}
+	scene.Nutrition, err = game.PrepareNutritionPlan(ctx, e.baseDB, c, pc, encounter, false)
+	if err != nil {
+		return nil, err
+	}
 	now, err := game.ReadSpellClock(ctx, e.baseDB, campaign)
 	if err != nil {
 		return nil, err
