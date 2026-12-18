@@ -146,6 +146,7 @@ type CharacterSheet struct {
 	Defenses             map[string]Value    `json:"defenses"`
 	Resources            []Resource          `json:"resources"`
 	Capabilities         []Capability        `json:"capabilities"`
+	ClericLevelChoices   []CasterLevelChoice `json:"cleric_level_choices,omitempty"`
 	SorcererLevelChoices []CasterLevelChoice `json:"sorcerer_level_choices,omitempty"`
 	BardLevelChoices     []CasterLevelChoice `json:"bard_level_choices,omitempty"`
 	// FighterMasteryOptions lists unselected kinds only at a mastery increase.
