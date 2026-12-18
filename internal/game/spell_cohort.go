@@ -1137,7 +1137,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 }
 
 var cohortRules = map[string]string{
-	srd521.SendingSpell:                   "Send up to 25 words privately to an authorized same-plane creature you have met or that a firsthand witness described. The recipient understands and can reply immediately.",
+	srd521.SendingSpell:                   "Send up to 25 words privately to a creature you have met or that a firsthand witness described. The recipient understands and can reply immediately. Different-plane delivery can fail (5%); you learn if it does.",
 	srd521.MessageSpell:                   "Send a staged private whisper to one authorized creature within 120 feet. Only that recipient hears it and can reply privately within one round.",
 	srd521.MagicAuraSpell:                 "Touch a willing creature or an object not worn or carried. The illusion lasts 24 hours, or until dispelled after applying it to the same target on 30 consecutive campaign days.",
 	srd521.DivineSmiteSpell:               "Bonus Action immediately after you hit a creature with a melee weapon or an Unarmed Strike: it takes 2d8 Radiant damage, 1d8 more if it is a Fiend or Undead, and 1d8 more for each slot level above 1. The hit must be one you just made on this turn, before anything else.",

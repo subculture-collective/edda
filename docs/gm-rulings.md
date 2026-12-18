@@ -800,8 +800,9 @@ met the creature and described it to this Wizard. A draft uses
 `{"actor_id":"<Wizard UUID>","mode":"draft","text":"Up to 25 words."}`.
 The ordinary spell preview and confirm (or `/spell sending slot=3 1`) commits
 one cast. Distance, shared language, visibility, and physical barriers don't
-gate this same-plane mode. Different-plane rolls and target blocking are
-separate effects and remain unavailable here.
+gate Sending. An explicit different-plane contact rolls one d20: on a 1 the
+paid cast does not deliver, and only the caster’s private receipt reports the
+failure. Same-plane contact never makes this roll. Blocking is separate.
 
 The GM, acting as the exact NPC recipient, may read with `mode: "received"`
 and the cast and recipient UUIDs. That receipt names the sender only if the

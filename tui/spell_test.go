@@ -1188,3 +1188,30 @@ func TestTUIWizardSendingPrivateReplyRetry(t *testing.T) {
 		t.Fatalf("private reply %+v", m.requests)
 	}
 }
+
+func TestTUIWizardSendingPlaneRetry(t *testing.T) {
+	self := uuid.New()
+	m := &spellMock{targets: []game.ActionTarget{{ID: self, Label: "Self"}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/spell sending slot=3 1")
+	send("/cancel-spell")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	send("/spell sending slot=3 1")
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].Intent.EntryID != "sending" || m.requests[0].Intent.SlotLevel != 3 {
+		t.Fatalf("cross-plane cast %+v", m.requests)
+	}
+}

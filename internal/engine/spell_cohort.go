@@ -308,8 +308,23 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			r.Results = append(r.Results, srd521.CohortResult{Target: "Private reply", Outcome: stage.Last.Reply})
 			break
 		}
-		if stage.Contact == nil || first.ID != stage.Contact.Recipient || !game.ValidSending(stage.Draft) {
+		if stage.Contact == nil || !stage.Contact.Valid() || first.ID != stage.Contact.Recipient || !game.ValidSending(stage.Draft) {
 			return nil, ErrActionRefresh
+		}
+		face, arrives, err := srd521.SendingArrival(*stage.Contact.SamePlane, dice)
+		if err != nil {
+			return nil, err
+		}
+		if face != 0 {
+			r.Dice, r.Total = []int{face}, face
+		}
+		if !arrives {
+			stage.Draft = ""
+			if err := saveSpellEnvelope(ctx, tx, campaignID, pc.ID, game.SendingStateKey, stage); err != nil {
+				return nil, err
+			}
+			r.Results = append(r.Results, srd521.CohortResult{Target: "Private delivery", Outcome: "Sending did not reach the recipient."})
+			break
 		}
 		var lastTurn int
 		if err := tx.QueryRow(ctx, `SELECT COALESCE(MAX(turn_number),0) FROM session_logs WHERE campaign_id=$1`, campaignID).Scan(&lastTurn); err != nil {

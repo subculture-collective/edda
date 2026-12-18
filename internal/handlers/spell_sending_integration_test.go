@@ -63,7 +63,7 @@ func TestIntegrationWizardSending(t *testing.T) {
 	if rr := call(foreign, "contact", map[string]any{"contact": contact}); rr.Code < 400 {
 		t.Fatal("foreign authored contact")
 	}
-	for _, v := range []struct{ witness, plane, description *bool }{{&no, &yes, &yes}, {&yes, &no, &yes}, {&yes, &yes, &no}} {
+	for _, v := range []struct{ witness, plane, description *bool }{{&no, &yes, &yes}, {&yes, nil, &yes}, {&yes, &yes, &no}} {
 		c := contact
 		c.WitnessMet = v.witness
 		c.SamePlane = v.plane
@@ -91,7 +91,7 @@ func TestIntegrationWizardSending(t *testing.T) {
 	req, result := f.races(req)
 	f.replays(req, result)
 	r := receiptAs[srd521.CohortCastReceipt](t, result)
-	if r.SlotsBefore-r.SlotsAfter != 1 || r.After != nil || strings.Contains(result.Narrative, whisper) {
+	if r.SlotsBefore-r.SlotsAfter != 1 || len(r.Dice) != 0 || r.After != nil || strings.Contains(result.Narrative, whisper) {
 		t.Fatalf("slot/cost/privacy %+v", r)
 	}
 	args := func(target uuid.UUID, text string) map[string]any {
@@ -140,4 +140,37 @@ func TestIntegrationWizardSending(t *testing.T) {
 	if rr := call(client, "reply", args(f.target, reply)); rr.Code < 400 {
 		t.Fatal("reply accepted after intervening action")
 	}
+	contact.SamePlane = &no
+	stage(whisper)
+	before := campaignSnapshot(t, f.campaign)
+	p = f.cast(srd521.SendingSpell, 3)
+	if !p.Available || strings.Contains(string(encodeJSON(t, p)), whisper) || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("cross-plane preview %+v", p)
+	}
+	req = f.request(p, f.target)
+	f.rollsBack(req, []int{1}, actionStages...)
+	req, result = f.races(req, 1)
+	f.replays(req, result)
+	r = receiptAs[srd521.CohortCastReceipt](t, result)
+	if r.SlotsBefore-r.SlotsAfter != 1 || len(r.Dice) != 1 || r.Dice[0] != 1 || !strings.Contains(result.Narrative, "did not reach") {
+		t.Fatalf("failure %+v", r)
+	}
+	if rr := call(client, "received", args(f.target, "")); rr.Code < 400 || strings.Contains(rr.Body.String(), whisper) {
+		t.Fatal("failed cast wrote a recipient envelope")
+	}
+	if n := f.number(`SELECT count(*) FROM session_logs WHERE campaign_id=$1 AND (llm_response LIKE '%did not reach%' OR tool_calls::text LIKE '%did not reach%')`, f.campaign); n != 0 {
+		t.Fatal("failed cast leaked private outcome")
+	}
+	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: srd521.LongRest}), uuid.Nil))
+	stage(whisper)
+	req = f.request(f.cast(srd521.SendingSpell, 3), f.target)
+	result = f.roll(req, 2)
+	r = receiptAs[srd521.CohortCastReceipt](t, result)
+	if r.SlotsBefore-r.SlotsAfter != 1 || len(r.Dice) != 1 || r.Dice[0] != 2 {
+		t.Fatalf("first successful face %+v", r)
+	}
+	if rr := call(client, "received", args(f.target, "")); rr.Code != 200 || !strings.Contains(rr.Body.String(), whisper) {
+		t.Fatal("successful cast failed to deliver")
+	}
+
 }

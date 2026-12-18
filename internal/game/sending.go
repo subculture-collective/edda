@@ -24,7 +24,7 @@ type SendingContact struct {
 }
 
 func (c SendingContact) Valid() bool {
-	return c.Recipient != uuid.Nil && c.Met != nil && c.SamePlane != nil && *c.SamePlane && c.Recognizes != nil &&
+	return c.Recipient != uuid.Nil && c.Met != nil && c.SamePlane != nil && c.Recognizes != nil &&
 		(*c.Met && c.Witness == uuid.Nil && c.WitnessMet == nil && c.Described == nil ||
 			!*c.Met && c.Witness != uuid.Nil && c.Witness != c.Recipient && c.WitnessMet != nil && *c.WitnessMet && c.Described != nil && *c.Described)
 }
@@ -70,7 +70,7 @@ func ValidSending(s string) bool {
 }
 
 // SendingKnownCreature uses the existing trusted, actor-specific spell-target
-// identity plus campaign history. Same-plane does not require shared location,
+// identity plus campaign history. Sending does not require shared location,
 // sight, path or distance. Only the known label and presence enter the cast.
 func SendingKnownCreature(ctx context.Context, db statedb.DBTX, campaign, actor, target uuid.UUID, lock bool) (*CohortTarget, uuid.UUID, error) {
 	var t CohortTarget
