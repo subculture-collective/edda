@@ -5,7 +5,7 @@ import { confirmCharacterAction, publishConfirmedAction, readActionReceipt, type
 import { previewCharacterAction } from '../../api/characters';
 import type { Spellcasting, TurnResponse } from '../../api/types';
 
-export function MetamagicCast({ campaignId, actorId, casting }: { campaignId: string; actorId: string; casting: Spellcasting }) {
+export function MetamagicCast({ campaignId, actorId, casting, incarnate = false }: { campaignId: string; actorId: string; casting: Spellcasting; incarnate?: boolean }) {
   const client = useQueryClient();
   const key = `edda:metamagic:${campaignId}:${actorId}`;
   const [mode, setMode] = useState('subtle-spell');
@@ -13,6 +13,8 @@ export function MetamagicCast({ campaignId, actorId, casting }: { campaignId: st
   const [slot, setSlot] = useState(0);
   const [variant, setVariant] = useState('');
   const [targets, setTargets] = useState<string[]>([]);
+  const [heightened, setHeightened] = useState("");
+  const pair = mode === "careful-heightened";
   const [protectedIDs, setProtectedIDs] = useState<string[]>([]);
   const spells = casting.spells.filter(spell => spell.prepared && spell.playable);
   const spell = spells.find(spell => spell.id === spellID);
@@ -23,7 +25,7 @@ export function MetamagicCast({ campaignId, actorId, casting }: { campaignId: st
   const restored = useRef(pending?.action_id);
   const preview = useMutation({ mutationFn: (protectedTargets?: string[]) => previewCharacterAction(campaignId, {
     actor_id: actorId, kind: 'spell-cast',
-    entry_id: spellID + (variant ? ':' + variant : '') + '+' + mode + (protectedTargets?.length ? '=' + protectedTargets.join(',') : ''),
+    entry_id: spellID + (variant ? ':' + variant : '') + '+' + (pair ? 'careful-spell' : mode) + (protectedTargets?.length ? '=' + protectedTargets.join(',') : '') + (pair ? '+heightened-spell' + (protectedTargets?.length ? '=' + heightened : '') : ''),
     ...(slot ? { slot_level: slot } : {}),
 
   }) });
@@ -60,7 +62,7 @@ export function MetamagicCast({ campaignId, actorId, casting }: { campaignId: st
     <h3>Cast with Subtle Spell</h3>
     {saved && <section role="region" aria-label="Saved Metamagic cast">{saved.narrative}</section>}
     {!pending && !p?.available && <form className="space-y-2" onSubmit={event => {
-      event.preventDefault(); setSaved(undefined); setTargets([]); setProtectedIDs([]); confirm.reset(); preview.mutate(undefined);
+      event.preventDefault(); setSaved(undefined); setTargets([]); setProtectedIDs([]); setHeightened(""); confirm.reset(); preview.mutate(undefined);
     }}>
       <label className="block">Metamagic spell <select value={spellID} onChange={event => {
         const selected = spells.find(item => item.id === event.target.value);
@@ -81,14 +83,15 @@ export function MetamagicCast({ campaignId, actorId, casting }: { campaignId: st
         <label className="block">Metamagic slot <select value={slot} onChange={event => { setSlot(Number(event.target.value)); preview.reset(); }}>
           {spell.slot_levels.map(level => <option key={level} value={level}>Level {level}</option>)}
         </select></label>}
-      <label className="block">Metamagic option <select value={mode} onChange={event => { setMode(event.target.value); setProtectedIDs([]); preview.reset(); }}>
+      <label className="block">Metamagic option <select value={mode} onChange={event => { setMode(event.target.value); setProtectedIDs([]); setHeightened(""); preview.reset(); }}>
         <option value="subtle-spell">Subtle Spell</option><option value="distant-spell">Distant Spell</option><option value="careful-spell">Careful Spell</option><option value="quickened-spell">Quickened Spell</option>
+        {incarnate && spellID === "burning-hands" && <option value="careful-heightened">Careful + Heightened (Sorcery Incarnate)</option>}
       </select></label>
-      <button type="submit" className={button} disabled={preview.isPending || !spell || (!!spell.choice_required && !variant)}>Preview Metamagic cast</button>
+      <button type="submit" className={button} disabled={preview.isPending || !spell || (pair && spellID !== "burning-hands") || (!!spell.choice_required && !variant)}>Preview Metamagic cast</button>
     </form>}
     {preview.isError && <p role="alert">Could not preview this cast.</p>}
     {p && !p.available && <p>{p.reason}</p>}
-    {mode === 'careful-spell' && !pending && !p?.available && !!p?.careful_recipients?.targets.length && <>
+    {(mode === 'careful-spell' || pair) && !pending && !p?.available && !!p?.careful_recipients?.targets.length && <>
       <fieldset><legend>Protect up to {p.careful_recipients.limit} visible creatures</legend>
         {p.careful_recipients.targets.map(target => <label key={target.id} className="block">
           <input type="checkbox" checked={protectedIDs.includes(target.id)}
@@ -97,7 +100,11 @@ export function MetamagicCast({ campaignId, actorId, casting }: { campaignId: st
           {target.label}
         </label>)}
       </fieldset>
-      <button type="button" className={button} disabled={preview.isPending || !protectedIDs.length}
+      {pair && <label className="block">Heightened creature <select aria-label="Heightened creature" value={heightened} onChange={event => setHeightened(event.target.value)}>
+        <option value="">Choose one visible creature</option>
+        {p.careful_recipients.targets.map(target => <option key={target.id} value={target.id}>{target.label}</option>)}
+      </select></label>}
+      <button type="button" className={button} disabled={preview.isPending || !protectedIDs.length || (pair && !heightened)}
         onClick={() => preview.mutate(protectedIDs)}>Preview protected cast</button>
     </>}
     {p?.available && <>

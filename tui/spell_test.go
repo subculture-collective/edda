@@ -24,8 +24,8 @@ type spellMock struct {
 
 func (m *spellMock) PreviewSpellCohort(_ context.Context, _ uuid.UUID, entry string, slot int) (*game.ActionPreview, error) {
 	m.entry, m.slot = entry, slot
-	if m.careful != nil && strings.HasSuffix(entry, "+careful-spell") {
-		return &game.ActionPreview{Reason: "Choose visible creatures.", CarefulRecipients: m.careful}, nil
+	if m.careful != nil && (strings.HasSuffix(entry, "+careful-spell") || strings.HasSuffix(entry, "+careful-spell+heightened-spell")) {
+		return &game.ActionPreview{Reason: "Choose visible creatures.", Intent: game.ActionIntent{EntryID: entry}, CarefulRecipients: m.careful}, nil
 	}
 
 	if strings.HasPrefix(entry, "wand:") {
@@ -242,6 +242,48 @@ func TestTUICarefulSpellUsesVisibleRosterAndRetries(t *testing.T) {
 		t.Fatal("cancel committed")
 	}
 	send(bare + " protect=1 1")
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.spellRequest != nil {
+		t.Fatalf("retry: %+v", m.requests)
+	}
+}
+
+func TestTUIIncarnateChoosesTwoVisibilityScopedRecipients(t *testing.T) {
+	ally, foe, area := uuid.New(), uuid.New(), uuid.New()
+	m := &spellMock{targets: []game.ActionTarget{{ID: area, Label: "Ruled area"}}, careful: &game.CarefulRecipients{Limit: 1, Targets: []game.CarefulRecipient{{ID: ally, Label: "Visible ally"}, {ID: foe, Label: "Visible foe"}}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
+	a = model.(App)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	const bare = "/spell burning-hands+careful-spell+heightened-spell slot=1"
+	send(bare)
+	if a.spellRequest != nil || !strings.Contains(a.narrativeView().View(), "Visible ally") {
+		t.Fatal("discovery failed or prepared commit")
+	}
+	send(bare + " protect=1 heighten=3 1")
+	if a.spellRequest != nil {
+		t.Fatal("unknown selection was prepared")
+	}
+	send(bare + " protect=1 heighten=2 1")
+	if a.spellRequest == nil || a.spellRequest.TargetID != area || a.spellRequest.Intent.EntryID != "burning-hands+careful-spell="+ally.String()+"+heightened-spell="+foe.String() {
+		t.Fatalf("mapped action: %+v", a.spellRequest)
+	}
+	send("/cancel-spell")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	send(bare + " protect=1 heighten=2 1")
 	m.fail = true
 	send("/confirm-spell")
 	m.fail = false

@@ -216,6 +216,12 @@ func metamagicBlocked(m *CohortMetamagic, plan *CohortPlan, sheet *srd521.Charac
 	if plan.Spell.ID == srd521.PrismaticSpraySpell && m.Has("empowered-spell") {
 		return "Empowered Spell is not played with Prismatic Spray: each creature rolls its own ray and damage."
 	}
+	// Incarnate's client pair is qualified only for a spell with one saving
+	// throw, not for ongoing spells where Heightened must persist.
+	pair := m.Has("careful-spell") && m.Has("heightened-spell")
+	if pair && plan.Spell.ID != srd521.BurningHandsSpell {
+		return "This Careful and Heightened combination is qualified only for Burning Hands."
+	}
 	for _, p := range m.Picks {
 		if p.Option != "careful-spell" && p.Option != "heightened-spell" {
 			continue
@@ -228,10 +234,10 @@ func metamagicBlocked(m *CohortMetamagic, plan *CohortPlan, sheet *srd521.Charac
 		if len(p.Targets) < 1 || len(p.Targets) > limit {
 			return fmt.Sprintf("%s names 1 to %d creatures in the area: %s=<creature id>[,…].", label, limit, p.Option)
 		}
-		if p.Option == "careful-spell" && (careful == nil || slices.ContainsFunc(p.Targets, func(id string) bool {
+		if (p.Option == "careful-spell" || pair) && (careful == nil || slices.ContainsFunc(p.Targets, func(id string) bool {
 			return !slices.ContainsFunc(careful.Targets, func(target CarefulRecipient) bool { return target.ID.String() == id })
 		})) {
-			return "Careful Spell names a creature that is not in the spell's area or is not visible."
+			return label + " names a creature that is not in the spell's area or is not visible."
 		}
 
 		for i, id := range p.Targets {
@@ -1198,6 +1204,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if err != nil {
 		return nil, err
 	}
+	// This is a fresh projection, so attach only the Innate Sorcery effect
+	// active at the same authoritative clock used by confirmation.
+	srd521.ApplyInnateSorcery(&envelope.Build, sheet, now)
 	// Metamagic is priced against the spell as printed and the turn so far.
 	var metamagic *CohortMetamagic
 	picks := srd521.MetamagicPicks(intent.EntryID)
