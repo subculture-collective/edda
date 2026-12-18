@@ -27,13 +27,15 @@ type gmEngine interface {
 }
 
 type gmControls struct {
-	owner           uuid.UUID
-	scene           *game.RulingScene
-	pending         tea.Cmd
-	druidic         *engine.DruidicRequest
-	age             *engine.BodyAgeRequest
-	beastSpeech     *engine.BeastSpeechRequest
-	illusionRequest *engine.PreparedAction
+	owner             uuid.UUID
+	scene             *game.RulingScene
+	pending           tea.Cmd
+	druidic           *engine.DruidicRequest
+	age               *engine.BodyAgeRequest
+	beastSpeech       *engine.BeastSpeechRequest
+	illusionRequest   *engine.PreparedAction
+	imageStudyRequest *engine.PreparedAction
+	imageTouchRequest *engine.PreparedAction
 }
 type gmSceneMsg struct {
 	scene *game.RulingScene
@@ -43,6 +45,11 @@ type gmSavedMsg struct{ err error }
 type gmFoodSavedMsg struct {
 	receipt *game.NutritionReceipt
 	err     error
+}
+type gmMountSavedMsg struct {
+	receipt *game.MountReceipt
+	err     error
+	retry   tea.Cmd
 }
 type gmHearingsMsg struct {
 	contacts []game.HearingContact
@@ -67,7 +74,7 @@ func (a *App) enableRulings(user uuid.UUID) {
 	}
 }
 
-const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm backpack-volume ITEM-ID MILLIFTCUBED · /gm movement walk|climb|swim not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm hearing (private current listener contacts) · /gm illusion JSON (sound declaration; then /confirm-gm) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm food 0 | /gm food 1|2|3 NUMBER discard | /gm food 4 NUMBER · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat"
+const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm backpack-volume ITEM-ID MILLIFTCUBED · /gm movement walk|climb|swim not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm hearing (private current listener contacts) · /gm illusion JSON (sound or image declaration; then /confirm-gm) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm food 0 | /gm food 1|2|3 NUMBER discard | /gm food 4 NUMBER · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat"
 
 func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 	if cmd, handled := a.updateDruidic(msg); handled {
@@ -122,6 +129,23 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			for i, r := range food.Rations {
 				text += fmt.Sprintf("Ration %d: %s (%d day packages). ", i+1, r.Name, r.Quantity)
 			}
+		}
+		if m := g.scene.TravelMount; m != nil {
+			for i, x := range m.Animals {
+				text += fmt.Sprintf("Mount animal %d: %s. ", i+1, x.Name)
+			}
+			for i, x := range m.Horses {
+				text += fmt.Sprintf("Living horse %d: %s. ", i+1, x.Name)
+			}
+			if m.Binding == nil {
+				text += "/gm mount-bind ANIMAL-NUM HORSE-NUM same-mount. "
+			} else if m.CanRest {
+				text += "/gm mount-rest uninterrupted. "
+			}
+			if m.RestVerified {
+				text += "Actual mount Short Rest recorded. "
+			}
+			text += "Use /travel mounted:normal (or slow/fast) only with an unused actual rest for every enrolled mount. "
 		}
 		if d := g.scene.TravelRecord; d != nil {
 			days := append(append([]srd521.TravelPastDay(nil), d.Previous...), srd521.TravelPastDay{Day: d.Day, Seconds: d.Seconds, Saves: d.Saves, AltitudeSeconds: d.AltitudeSeconds})
@@ -203,6 +227,15 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			a.systemSay("Food day unconfirmed. Refresh /gm and check the last private food receipt before trying again.")
 		} else {
 			a.systemSay("Food day settled. " + m.receipt.Reason + " Use /gm to refresh.")
+		}
+		return nil, true
+	case gmMountSavedMsg:
+		a.turnBusy = false
+		if m.err != nil || m.receipt == nil {
+			g.pending = m.retry
+			a.systemSay("Mount event not confirmed. Retry /confirm-gm with the same event or /cancel-gm.")
+		} else {
+			a.systemSay(m.receipt.Reason)
 		}
 		return nil, true
 	case gmSavedMsg:
@@ -439,8 +472,48 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			if decoder.Decode(&d) != nil || decoder.Decode(new(any)) != io.EOF || !ok || d.Scene != *s.Location || !d.Valid() {
 				break
 			}
-			summary = "Record a current authorized illusory sound declaration; no sound is created until the cantrip is confirmed"
+			summary = "Record a current authorized illusion declaration; the effect is created only by the later cantrip"
 			g.pending = func() tea.Msg { return gmSavedMsg{svc.SetMinorIllusionRuling(ctx, campaign, owner, s.Actor, d)} }
+		case (fields[1] == "mount-bind" || fields[1] == "mount-rest") && s.TravelMount != nil && s.Location != nil:
+			m := s.TravelMount
+			yes := true
+			d := game.MountDeclaration{Event: uuid.New(), Actor: s.Actor, Location: *s.Location, Revision: m.Revision}
+			if fields[1] == "mount-bind" {
+				if len(fields) != 5 || fields[4] != "same-mount" || m.Binding != nil {
+					break
+				}
+				a, erra := strconv.Atoi(fields[2])
+				h, errh := strconv.Atoi(fields[3])
+				if erra != nil || errh != nil || a < 1 || a > len(m.Animals) || h < 1 || h > len(m.Horses) {
+					break
+				}
+				animal, horse := m.Animals[a-1].ID, m.Horses[h-1].ID
+				d.Kind = "bind"
+				d.Animal = &animal
+				d.Horse = &horse
+				d.SameMount = &yes
+				summary = "Bind actual owned animal and known living horse as the same mount; no travel or rest granted"
+			} else {
+				if len(fields) != 3 || fields[2] != "uninterrupted" || m.Binding == nil || !m.CanRest {
+					break
+				}
+				d.Kind = "rest"
+				d.Uninterrupted = &yes
+				summary = "Complete one actual uninterrupted stationary mount Short Rest; advance campaign clock precisely one hour, no HP change or Hit Dice"
+			}
+			svc, ok := a.engine.(interface {
+				DeclareTravelMount(context.Context, uuid.UUID, uuid.UUID, game.MountDeclaration) (*game.MountReceipt, error)
+			})
+			if !ok {
+				break
+			}
+			var cmd tea.Cmd
+			cmd = func() tea.Msg {
+				r, err := svc.DeclareTravelMount(ctx, campaign, owner, d)
+				return gmMountSavedMsg{r, err, cmd}
+			}
+			g.pending = cmd
+
 		case fields[1] == "altitude" && len(fields) == 4 && s.Location != nil && s.AltitudeRevision != "" && (fields[3] == "native" || fields[3] == "not-native"):
 			feet, err := strconv.Atoi(fields[2])
 			native := fields[3] == "native"

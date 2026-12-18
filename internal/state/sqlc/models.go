@@ -561,6 +561,26 @@ type Srd521Transport struct {
 	UpdatedAt   pgtype.Timestamptz
 }
 
+type Srd521TravelMountBinding struct {
+	ID          pgtype.UUID
+	CampaignID  pgtype.UUID
+	ActorID     pgtype.UUID
+	AnimalID    pgtype.UUID
+	HorseID     pgtype.UUID
+	Revision    pgtype.UUID
+	BoundAt     int32
+	LastRestID  pgtype.UUID
+	LastRestEnd pgtype.Int4
+}
+
+type Srd521TravelMountEvent struct {
+	EventID     pgtype.UUID
+	CampaignID  pgtype.UUID
+	ActorID     pgtype.UUID
+	RequestHash string
+	Receipt     []byte
+}
+
 type Srd521TravelParty struct {
 	CampaignID pgtype.UUID
 	LocationID pgtype.UUID

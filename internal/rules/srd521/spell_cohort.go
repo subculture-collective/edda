@@ -330,7 +330,7 @@ func ParseCohortEntry(entry string) (CohortSpell, string, bool) {
 // component or new effect.
 func FollowUp(choice string) bool {
 	_, contactQuestion := ContactQuestion(choice)
-	return choice == PrivateSanctumStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak
+	return choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == PrivateSanctumStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak
 }
 
 // SpellCohortFixture stores the isolated caster's entitlement, its entitled
@@ -793,19 +793,20 @@ type CohortCastReceipt struct {
 	// spent.
 	Metamagic *MetamagicPlan `json:"metamagic,omitempty"`
 	// SlowCast is the Somatic-failure draw of a Slowed caster's spell.
-	SlowCast       *SlowCastReceipt    `json:"slow_cast,omitempty"`
-	Identified     *IdentifiedObject   `json:"identified,omitempty"`
-	Scrying        *ScryingReceipt     `json:"scrying,omitempty"`
-	MouthPlayback  *MagicMouthPlayback `json:"magic_mouth_playback,omitempty"`
-	PrivateSanctum *SanctumWard        `json:"private_sanctum,omitempty"`
-	MagicMouth     *MagicMouthMark     `json:"magic_mouth,omitempty"`
-	InstantSummons *InstantSummonsMark `json:"instant_summons,omitempty"`
-	Glibness       *GlibnessReceipt    `json:"glibness,omitempty"`
-	Dead           *DeadReceipt        `json:"dead,omitempty"`
-	Contact        *ContactReceipt     `json:"contact,omitempty"`
-	Results        []CohortResult      `json:"results"`
-	Reason         string              `json:"reason"`
-	SourceIDs      []string            `json:"source_ids"`
+	SlowCast           *SlowCastReceipt    `json:"slow_cast,omitempty"`
+	Identified         *IdentifiedObject   `json:"identified,omitempty"`
+	Scrying            *ScryingReceipt     `json:"scrying,omitempty"`
+	MouthPlayback      *MagicMouthPlayback `json:"magic_mouth_playback,omitempty"`
+	PrivateSanctum     *SanctumWard        `json:"private_sanctum,omitempty"`
+	MagicMouth         *MagicMouthMark     `json:"magic_mouth,omitempty"`
+	InstantSummons     *InstantSummonsMark `json:"instant_summons,omitempty"`
+	Glibness           *GlibnessReceipt    `json:"glibness,omitempty"`
+	Dead               *DeadReceipt        `json:"dead,omitempty"`
+	Contact            *ContactReceipt     `json:"contact,omitempty"`
+	Results            []CohortResult      `json:"results"`
+	Reason             string              `json:"reason"`
+	SourceIDs          []string            `json:"source_ids"`
+	ProgrammedIllusion *ProgrammedPlayback `json:"programmed_illusion,omitempty"`
 }
 
 // CohortResult is the cast's outcome for one target.

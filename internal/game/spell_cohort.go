@@ -136,17 +136,18 @@ type CohortPlan struct {
 	DispelLinks    map[uuid.UUID][]DispelLink
 	DispelHigher   bool
 	// Material is the owned costly component the cast consumes.
-	Material       *CohortMaterial
-	Lore           *srd521.LegendLoreSubject
-	IvoryStrips    []CohortMaterial
-	Identify       []IdentifyFinding
-	Scrying        *ScryingPlan
-	PrivateSanctum *SanctumPlan
-	MagicMouth     *MagicMouthPlan
-	InstantSummons *InstantSummonsPlan
-	Glibness       *GlibnessPlan
-	Dead           *DeadPlan
-	Contact        *ContactPlan
+	Material           *CohortMaterial
+	Lore               *srd521.LegendLoreSubject
+	IvoryStrips        []CohortMaterial
+	Identify           []IdentifyFinding
+	Scrying            *ScryingPlan
+	PrivateSanctum     *SanctumPlan
+	MagicMouth         *MagicMouthPlan
+	InstantSummons     *InstantSummonsPlan
+	Glibness           *GlibnessPlan
+	Dead               *DeadPlan
+	Contact            *ContactPlan
+	ProgrammedIllusion *ProgrammedPlan
 	// Area is the ruled area of an area spell, and Teleport Misty Step's
 	// destination.
 	Area     *CohortArea
@@ -1364,8 +1365,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 		return result, nil
 	}
-	if spell.ID == srd521.MinorIllusionSpell && (envelope.Build.Class != "sorcerer" || choice != srd521.MinorIllusionSound || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
-		preview.Reason = "Only the isolated Sorcerer sound mode is available. Image and other variants are not qualified."
+	if spell.ID == srd521.MinorIllusionSpell && (envelope.Build.Class != "sorcerer" || (choice != srd521.MinorIllusionSound && choice != srd521.MinorIllusionImage) || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
+		preview.Reason = "Only the isolated Sorcerer sound or static object image modes are available. Other variants are not qualified."
 		return result, nil
 	}
 	if spell.ID == srd521.CommuneNatureSpell && choice == "" {
@@ -2111,6 +2112,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if plan.Spell.ID == srd521.MinorIllusionSpell {
 		revision = append(revision, plan.Illusion)
 	}
+	if plan.ProgrammedIllusion != nil {
+		revision = append(revision, plan.ProgrammedIllusion)
+	}
 	if plan.Spell.ID == srd521.MagicMouthSpell {
 		revision = append(revision, plan.MagicMouth)
 	}
@@ -2208,6 +2212,13 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	if spell.ID == srd521.ScryingSpell && plan.Scrying != nil {
 		preview.Options = append(preview.Options, fmt.Sprintf("Your declared subject: %s. Retain your focus (worth %d GP). Target's roll and facts remain private.", plan.Scrying.Subject.Name, plan.Scrying.Focus.ValueGP))
+	}
+	if spell.ID == srd521.ProgrammedIllusionSpell && plan.ProgrammedIllusion != nil {
+		if srd521.FollowUp(choice) {
+			preview.Options = []string{"Review or resolve the authorized illusion event. No action, spell slot or material is spent."}
+		} else {
+			preview.Options = append(preview.Options, fmt.Sprintf("Keep the jade dust (worth %d GP).", plan.Material.ValueGP))
+		}
 	}
 	if plan.PrivateSanctum != nil {
 		preview.Options = append(preview.Options, plan.PrivateSanctum.Cube.Description()+".")

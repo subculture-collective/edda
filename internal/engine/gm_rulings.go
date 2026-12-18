@@ -311,6 +311,10 @@ func (e *Engine) RulingScene(ctx context.Context, campaign, owner, actor uuid.UU
 	if err != nil {
 		return nil, err
 	}
+	scene.TravelMount, err = game.PrepareTravelMountPlan(ctx, e.baseDB, c, pc, encounter, false)
+	if err != nil {
+		return nil, err
+	}
 	scene.MovementRevision = game.MovementRulingRevision(pc, encounter)
 	scene.IceRevision = game.IceDeclarationRevision(pc, encounter)
 	if current, err := game.ReadMovementRuling(pc.Stats); err == nil && current != nil && current.Ice != "" {

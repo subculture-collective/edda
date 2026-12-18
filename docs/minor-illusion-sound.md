@@ -44,5 +44,36 @@ Trusted terminal: /gm to load the current caster scene, then
 
 Unknown geometry, NPC combat Studies, generic acoustic transmission, observers
 without current authorization, overlapping ambiguous sounds, cross-owner/
-scene facts, metamagic, and image mode (#1376) remain unavailable. This does
+scene facts, metamagic, and NPC or unruled image variants remain unavailable. This does
 not modify production caster admission or unrelated spell/class evidence.
+
+## Static object image (#1376)
+
+The same cast owner also accepts one mutually exclusive image declaration.
+Choose a static inert object kind (e.g. chest, crate, chair, statue) with
+each of three explicit whole-foot dimensions 1–5. The image has no sound,
+light, smell or other sensory output, no generated media or world object,
+no cover or obstruction, and never deals physical damage. It persists at
+the fixed point for the same one minute, including after caster movement.
+Any sound/image recast replaces the earlier illusion from that caster.
+
+The declaration now names visible observers; a separately explicit subset
+is attested to be within physical reach of the point. A current owned
+visible observer may use the separate Intelligence (Investigation) Study
+to discern the image, or, only when also authorized to reach it, explicitly
+confirm an ordinary physical interaction. Their hand passes through the
+image: the interaction rolls no dice, creates no object or damage, and
+records that observer alone as discerning the illusion. It does not imply
+an Action, an attack, or generic world geometry. Unruled contacts, hidden
+or Blinded observers, foreign or stale facts and mixed modes remain unavailable.
+The actual source-bound faint mark is verified against the observer's
+committed action; other observers and other casts are unchanged.
+
+Web uses the same GM control, selecting Object image, specifying 3 dimensions,
+visible and reachable observer IDs, then selecting Minor Illusion: Image
+in the spell action. For an observer choose Study visible object or
+Physically interact with visible object. TUI uses /gm illusion with an empty
+sound/volume/pattern/offsets and
+`"image":{"object":"chest","dimensions_feet":[5,5,5],"touch_observers":["UUID"]}`.
+Then /spell minor-illusion:image 1, /study-image UUID or /touch-image UUID
+and their matching /confirm or /cancel commands.

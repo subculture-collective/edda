@@ -27,6 +27,8 @@ func confirmUtility(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 	switch spell.ID {
 	case srd521.PrivateSanctumSpell:
 		return confirmPrivateSanctum(ctx, tx, campaignID, pc, plan, first, request, r)
+	case srd521.ProgrammedIllusionSpell:
+		return confirmProgrammedIllusion(ctx, tx, campaignID, pc, plan, first, request, r)
 	case srd521.MagicMouthSpell:
 		return confirmMagicMouth(ctx, tx, campaignID, pc, plan, first, request, r)
 	case srd521.InstantSummonsSpell:
