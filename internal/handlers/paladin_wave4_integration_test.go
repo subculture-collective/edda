@@ -5,6 +5,8 @@ package handlers_test
 import (
 	"context"
 	"encoding/json"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -123,7 +125,17 @@ func TestIntegrationLocateCreature(t *testing.T) {
 	if !specific.Available || len(specific.Targets) != 1 || specific.Targets[0].ID != hound || strings.Contains(specific.Targets[0].Label, "Secret") || campaignSnapshot(t, f.campaign) != before {
 		t.Fatalf("preview: %+v", specific)
 	}
-	if raw := f.encode(specific); strings.Contains(raw, "999") || strings.Contains(raw, "east") || strings.Contains(raw, "Secret") {
+	// The SHA-256 clock revision and UUIDs can contain "999" by chance.
+	// Verify those fields independently and scan every other field for leaks.
+	if specific.Intent.ActorID != f.actor || !regexp.MustCompile(`^clock-v1:[0-9a-f]{64}$`).MatchString(specific.ExpectedRevision) {
+		t.Fatal("unexpected preview actor or clock revision")
+	}
+	visible := *specific
+	visible.ExpectedRevision = ""
+	visible.Intent.ActorID = uuid.Nil
+	visible.Targets = slices.Clone(specific.Targets)
+	visible.Targets[0].ID = uuid.Nil // checked against hound above
+	if raw := strings.ToLower(f.encode(visible)); strings.Contains(raw, "999") || strings.Contains(raw, "east") || strings.Contains(raw, "north") || strings.Contains(raw, "secret") || strings.Contains(raw, stranger.String()) || strings.Contains(raw, "distance_feet") {
 		t.Fatalf("preview disclosed the ruling: %s", raw)
 	}
 	f.refused(game.ActionIntent{Kind: srd521.SpellCast, EntryID: srd521.LocateCreatureSpell + ":nearest-fiend", SlotLevel: 4}, "seen a creature of that kind")
