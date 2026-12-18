@@ -149,6 +149,7 @@ type QuestResponse struct {
 // PlayerCharacterID is omitted when absent.
 type ItemResponse struct {
 	CanConsult        bool           `json:"can_consult,omitempty"`
+	CanChangeLeather  bool           `json:"can_change_leather,omitempty"`
 	CanWrite          bool           `json:"can_write,omitempty"`
 	ToolTasks         []string       `json:"tool_tasks,omitempty"`
 	CanUnpack         bool           `json:"can_unpack,omitempty"`

@@ -13,14 +13,16 @@ export function EquipmentPacks(props: InventoryProps) {
     <InventoryAction {...props} mode="tool check" />
     <InventoryAction {...props} mode="writing" />
     <InventoryAction {...props} mode="consult" />
+    <InventoryAction {...props} mode="armor" />
   </>;
 }
 
-function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode: 'unpack' | 'tool check' | 'writing' | 'consult' }) {
+function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode: 'unpack' | 'tool check' | 'writing' | 'consult' | 'armor' }) {
   const unpack = mode === 'unpack';
   const [storage, label, action] = {
     unpack: ['pack', 'Equipment packs', 'Unpack equipment'],
     writing: ['writing', 'Writing supplies', 'Write on parchment'],
+    armor: ['armor', 'Leather Armor', 'Change armor'],
     consult: ['consult', 'Book checks', 'Consult book'],
     'tool check': ['tool', 'Tool checks', 'Roll tool check'],
   }[mode];
@@ -30,6 +32,7 @@ function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode:
     if (mode === 'writing') return item.can_write ? (item.quantity >= 10 ? [1, 10] : [1]).map(n => ({
       entry: item.id + ':write-' + n, label: item.name + ' — ' + n + (n === 1 ? ' sheet' : ' sheets'),
     })) : [];
+    if (mode === 'armor') return item.can_change_leather ? [{ entry: item.id, label: (item.equipped ? 'Remove ' : 'Don ') + item.name }] : [];
     if (mode === 'consult') return item.can_consult ? [{ entry: item.id + ':consult', label: item.name }] : [];
     if (unpack) return item.can_unpack ? [{ entry: item.id + ':unpack', label: item.name }] : [];
     return item.tool_tasks?.map((task, index) => ({ entry: item.id + ':utilize-' + (index + 1), label: item.name + ' — ' + task })) ?? [];
@@ -40,7 +43,7 @@ function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode:
   });
   const restored = useRef(pending?.action_id);
   const [saved, setSaved] = useState<TurnResponse>();
-  const preview = useMutation({ mutationFn: (entry: string) => previewCharacterAction(campaignId, { actor_id: actorId, kind: 'item-use', entry_id: entry }) });
+  const preview = useMutation({ mutationFn: (entry: string) => previewCharacterAction(campaignId, { actor_id: actorId, kind: mode === 'armor' ? (inventory.data?.find(i => i.id === entry)?.equipped ? 'equipment-remove' : 'equipment-equip') : 'item-use', entry_id: entry }) });
   const clear = useCallback(() => {
     setPending(null);
     restored.current = undefined;

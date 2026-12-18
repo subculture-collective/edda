@@ -25,7 +25,7 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 	}
 	p.Available = false
 	p.Modifier = nil
-	p.Reason = "Only owned ordinary chain mail or shield fixtures with supported training and free hands are available."
+	p.Reason = "Only owned ordinary Leather Armor, chain mail or shield fixtures with supported training and free hands are available."
 	if intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
 		return r, nil
 	}
@@ -76,7 +76,7 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 		key, _ := props["srd521_id"].(string)
 		if i.ID == id {
 			selected = i
-			if i.Type != "armor" || i.Rarity != "common" || i.Quantity != 1 || len(props) != 1 || (key != "chain-mail" && key != "shield") {
+			if i.Type != "armor" || i.Rarity != "common" || i.Quantity != 1 || len(props) != 1 || (key != "leather-armor" && key != "chain-mail" && key != "shield") {
 				return r, nil
 			}
 		}
@@ -89,7 +89,7 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 		switch {
 		// A creation Cleric's chain shirt stays worn; only chain mail and the
 		// Shield change.
-		case i.Type == "armor" && (key == "chain-mail" || key == "chain-shirt"):
+		case i.Type == "armor" && (key == "leather-armor" || key == "chain-mail" || key == "chain-shirt"):
 			armors[key]++
 		case i.Type == "armor" && key == "shield":
 			armors[key]++
@@ -100,7 +100,7 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 			return r, nil
 		}
 	}
-	if selected == nil || hands > 2 || armors["chain-mail"]+armors["chain-shirt"] > 1 || armors["shield"] > 1 {
+	if selected == nil || hands > 2 || armors["leather-armor"]+armors["chain-mail"]+armors["chain-shirt"] > 1 || armors["shield"] > 1 {
 		return r, nil
 	}
 	var e struct {
@@ -109,7 +109,7 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 	if err = json.Unmarshal(pc.Stats, &e); err != nil {
 		return nil, err
 	}
-	if (e.Build.Armor == "chain-mail") != (armors["chain-mail"] == 1) || (e.Build.Armor == "chain-shirt") != (armors["chain-shirt"] == 1) || e.Build.Shield != (armors["shield"] == 1) {
+	if (e.Build.Armor == "leather-armor") != (armors["leather-armor"] == 1) || (e.Build.Armor == "chain-mail") != (armors["chain-mail"] == 1) || (e.Build.Armor == "chain-shirt") != (armors["chain-shirt"] == 1) || e.Build.Shield != (armors["shield"] == 1) {
 		p.Reason = "Inventory and build disagree; equipment changes require a reconciled fixture."
 		return r, nil
 	}
@@ -164,9 +164,37 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 	p.CostStatus = "fixture-only"
 	p.Costs = []ActionCost{{ResourceID: "campaign-seconds", Amount: receipt.TimeAfter - now}}
 	p.Options = []string{fmt.Sprintf("%s %s; AC %d to %d; %d seconds of uninterrupted downtime. Shield: one Utilize action, accounted as six seconds outside combat.", intent.Kind, key, receipt.ACBefore, receipt.ACAfter, receipt.TimeAfter-now)}
+	if key == "leather-armor" {
+		carriers, err := ReadTransports(ctx, database, campaign.ID, lock)
+		if err != nil {
+			return nil, err
+		}
+		if carrierOf(carriers, id) != nil {
+			p.Available = false
+			p.Reason = "Retrieve Leather Armor from cargo first."
+			return r, nil
+		}
+		p.Options = []string{fmt.Sprintf("%s Leather Armor (11 + Dexterity modifier), AC %d to %d in 60 seconds. Light armor training from Warlock. No Strength requirement or Stealth penalty.", intent.Kind, receipt.ACBefore, receipt.ACAfter)}
+	}
 	if receipt.SpeedAfter != 0 {
 		p.Options = append(p.Options, fmt.Sprintf("Speed %d to %d feet.", receipt.SpeedBefore, receipt.SpeedAfter))
 	}
 	p.SourceIDs = receipt.SourceIDs
 	return r, nil
+}
+
+func LeatherHint(ctx context.Context, db statedb.DBTX, c statedb.Campaign, pc statedb.PlayerCharacter, item statedb.Item) bool {
+	if db == nil || item.ItemType != "armor" || item.PlayerCharacterID != pc.ID || item.CampaignID != c.ID {
+		return false
+	}
+	var props map[string]string
+	if json.Unmarshal(item.Properties, &props) != nil || props["srd521_id"] != "leather-armor" {
+		return false
+	}
+	kind := srd521.EquipmentEquip
+	if item.Equipped {
+		kind = srd521.EquipmentRemove
+	}
+	a, err := PrepareStoredAction(ctx, db, campaignToDomain(c), playerCharacterToDomain(pc), ActionIntent{ActorID: uuid.UUID(pc.ID.Bytes), Kind: kind, EntryID: uuid.UUID(item.ID.Bytes).String()}, false)
+	return err == nil && a != nil && a.Preview != nil && a.Preview.Available
 }
