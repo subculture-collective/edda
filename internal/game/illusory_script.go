@@ -10,14 +10,19 @@ import (
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"slices"
+	"strings"
+	"time"
 )
 
 type ScriptTarget struct {
-	ID     uuid.UUID
-	Holder uuid.UUID
-	Name   string
-	Raw    []byte
-	Mark   *srd521.ScriptMark
+	ID            uuid.UUID
+	Holder        uuid.UUID
+	HolderUpdated time.Time
+	ItemUpdated   time.Time
+	Name          string
+	Raw           []byte
+	Mark          *srd521.ScriptMark
 }
 type ScriptPlan struct {
 	Declaration *srd521.ScriptDeclaration
@@ -31,7 +36,7 @@ func ReadScriptTarget(ctx context.Context, db statedb.DBTX, campaign, item, loca
 		suffix = " FOR UPDATE OF i"
 	}
 	t := &ScriptTarget{ID: item}
-	err := db.QueryRow(ctx, `SELECT i.name,i.properties,p.id FROM items i JOIN player_characters p ON p.id=i.player_character_id AND p.campaign_id=i.campaign_id WHERE i.id=$1 AND i.campaign_id=$2 AND i.quantity=1 AND p.current_location_id=$3`+suffix, item, campaign, location).Scan(&t.Name, &t.Raw, &t.Holder)
+	err := db.QueryRow(ctx, `SELECT i.name,i.properties,p.id,p.updated_at,i.updated_at FROM items i JOIN player_characters p ON p.id=i.player_character_id AND p.campaign_id=i.campaign_id WHERE i.id=$1 AND i.campaign_id=$2 AND i.quantity=1 AND p.current_location_id=$3`+suffix, item, campaign, location).Scan(&t.Name, &t.Raw, &t.Holder, &t.HolderUpdated, &t.ItemUpdated)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -58,14 +63,64 @@ func ProjectScriptRead(ctx context.Context, db statedb.DBTX, campaign domain.Cam
 		return nil
 	}
 	r := access.Ruling
+	if r.Distance != nil && access.Reader != reader.ID {
+		return nil
+	}
 	t, err := ReadScriptTarget(ctx, db, campaign.ID, r.Item, r.Location, false)
 	if err != nil || t == nil {
 		return err
 	}
-	if t.Holder != access.Holder || t.Mark.CastID != access.CastID || t.Mark.Started > now {
+	if t.Holder != access.Holder || t.Mark.CastID != access.CastID || t.Mark.Started > now || r.Distance != nil && !currentScriptMeasurement(access, reader, t) {
 		return nil
 	}
-	view := t.Mark.View(reader.ID, now)
+	// Actual True Seeing source effects, not arbitrary sight declarations, can
+	// reveal the original only under the independently measured read authorization.
+	trueSight := false
+	if r.ClearReadWithin(120) && t.Mark.Live(now) {
+		level, err := scriptMarkSourceLevel(ctx, db, campaign.ID, t)
+		if err != nil {
+			return err
+		}
+		if level == 0 {
+			return nil
+		}
+		enc, err := ReadEncounter(ctx, db, campaign.ID)
+		if err != nil {
+			return err
+		}
+		if enc != nil && enc.Status == "active" {
+			return nil
+		} // measured scene facts are not live encounter positioning
+		effects, err := srd521.DecodeRangerEffects(reader.Stats)
+		if err != nil {
+			return err
+		}
+		for _, e := range effects {
+			if e.Spell == srd521.TrueSeeingSpell && e.StartedAt <= now && now < e.ExpiresAt && *r.Distance <= e.Potency {
+				cast, err := uuid.Parse(e.CastID)
+				if err != nil {
+					continue
+				}
+				caster, err := uuid.Parse(e.CasterID)
+				if err != nil {
+					continue
+				}
+				req, receipt, err := scriptSourceReceipt(ctx, db, campaign.ID, cast)
+				if err != nil {
+					return err
+				}
+				if req == nil {
+					continue
+				}
+				printed, _, ok := srd521.ParseCohortEntry(req.Intent.EntryID)
+				if ok && printed.ID == srd521.TrueSeeingSpell && req.Intent.ActorID == caster && req.Intent.SlotLevel == receipt.SlotLevel && receipt.Spell == srd521.TrueSeeingSpell && receipt.TimeAfter == e.StartedAt && receipt.SlotLevel >= 6 && slices.ContainsFunc(receipt.Results, func(x srd521.CohortResult) bool { return x.TargetID == reader.ID.String() }) {
+					trueSight = true
+					break
+				}
+			}
+		}
+	}
+	view := t.Mark.ViewWithTruesight(reader.ID, now, trueSight)
 	label := fmt.Sprintf("Illusory Script reading (%s): %s", t.Name, view.Text)
 	if view.Handwriting != "" {
 		label += fmt.Sprintf(" [%s; language: %s]", view.Handwriting, view.Language)
@@ -233,4 +288,96 @@ func ProjectScriptDismiss(ctx context.Context, db statedb.DBTX, campaign domain.
 		return nil
 	}
 	return rows.Err()
+}
+
+// sourceCastRequest preserves the original confirmed action provenance without
+// copying private text into a preview or a public history record.
+type scriptCastRequest struct {
+	ActionID  uuid.UUID    `json:"action_id"`
+	Intent    ActionIntent `json:"intent"`
+	TargetID  uuid.UUID    `json:"target_id"`
+	TargetIDs []uuid.UUID  `json:"target_ids"`
+}
+
+func scriptSourceReceipt(ctx context.Context, db statedb.DBTX, campaign, cast uuid.UUID) (*scriptCastRequest, *srd521.CohortCastReceipt, error) {
+	var input string
+	var raw []byte
+	err := db.QueryRow(ctx, `SELECT player_input,final_result#>'{AppliedToolCalls,0,Result,receipt}' FROM turn_attempts WHERE campaign_id=$1 AND id=$2 AND status='completed'`, campaign, cast).Scan(&input, &raw)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	encoded, ok := strings.CutPrefix(input, "Prepared action: ")
+	var req scriptCastRequest
+	var receipt srd521.CohortCastReceipt
+	if !ok || json.Unmarshal([]byte(encoded), &req) != nil || json.Unmarshal(raw, &receipt) != nil || req.ActionID != cast || req.Intent.Kind != srd521.SpellCast || receipt.RulesVersion != "srd-5.2.1" || (receipt.SlowCast != nil && receipt.SlowCast.Failed) {
+		return nil, nil, nil
+	}
+	return &req, &receipt, nil
+}
+
+// ScriptDispel is a private direct-effect target snapshot. It is not a
+// general inventory/creature spell catalogue; explicitly authorized actual
+// readable marks only. The successful spell removes the source's writing.
+type ScriptDispel struct {
+	Target    ScriptTarget
+	CastLevel int
+}
+
+func readScriptDispel(ctx context.Context, db statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, now int, higher, lock bool) (*CohortTarget, error) {
+	if pc.CurrentLocationID == nil {
+		return nil, nil
+	}
+	var access srd521.ScriptReadAccess
+	if !readContact(pc.Stats, srd521.ScriptReadKey, &access) || !access.Ruling.Valid(*pc.CurrentLocationID) || !access.Ruling.ClearReadWithin(120) || access.Ruling.EffectKnown == nil || !*access.Ruling.EffectKnown || access.Reader != pc.ID {
+		return nil, nil
+	}
+	t, err := ReadScriptTarget(ctx, db, campaign.ID, access.Ruling.Item, *pc.CurrentLocationID, lock)
+	if err != nil || t == nil {
+		return nil, err
+	}
+	if t.Holder != access.Holder || t.Mark.CastID != access.CastID || !t.Mark.Live(now) || !currentScriptMeasurement(access, pc, t) {
+		return nil, nil
+	}
+	enc, err := ReadEncounter(ctx, db, campaign.ID)
+	if err != nil {
+		return nil, err
+	}
+	if enc != nil && enc.Status == "active" {
+		return nil, nil
+	}
+	level, err := scriptMarkSourceLevel(ctx, db, campaign.ID, t)
+	if err != nil || level == 0 || level > 3 && !higher {
+		return nil, err
+	}
+	return &CohortTarget{ID: t.ID, Kind: "script-effect", Name: t.Name + " (Illusory Script effect)", Raw: t.Raw, Distance: *access.Ruling.Distance, ScriptDispel: &ScriptDispel{Target: *t, CastLevel: level}}, nil
+}
+
+func scriptMarkSourceLevel(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, t *ScriptTarget) (int, error) {
+	req, receipt, err := scriptSourceReceipt(ctx, db, campaign, t.Mark.CastID)
+	if err != nil || req == nil {
+		return 0, err
+	}
+	printed, choice, ok := srd521.ParseCohortEntry(req.Intent.EntryID)
+	if !ok || printed.ID != srd521.IllusoryScriptSpell || choice == srd521.ScriptDismiss || receipt.Spell != srd521.IllusoryScriptSpell || req.Intent.ActorID != t.Mark.Caster || req.TargetID != t.ID || len(req.TargetIDs) != 0 || req.Intent.SlotLevel != receipt.SlotLevel || receipt.TimeAfter != t.Mark.Started {
+		return 0, nil
+	}
+	expected := fmt.Sprintf("Your original script is written for ten days: %s. Your designated readers see the original; others see your chosen illusion. Ink is consumed.", t.Mark.Script.Original)
+	if len(receipt.Results) != 1 || receipt.Results[0].Outcome != expected || receipt.Results[0].Target != t.Mark.ItemName {
+		return 0, nil
+	}
+	level := receipt.SlotLevel
+	if level == 0 && srd521.IsRitualChoice(choice) {
+		level = 1
+	}
+	if level < 1 || level > 9 {
+		return 0, nil
+	}
+	return level, nil
+}
+
+func currentScriptMeasurement(access srd521.ScriptReadAccess, actor domain.PlayerCharacter, t *ScriptTarget) bool {
+	return access.Reader == actor.ID && !access.ReaderUpdated.IsZero() && !access.HolderUpdated.IsZero() && !access.ItemUpdated.IsZero() && actor.UpdatedAt.Equal(access.ReaderUpdated) && t.HolderUpdated.Equal(access.HolderUpdated) && t.ItemUpdated.Equal(access.ItemUpdated)
 }

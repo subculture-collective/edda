@@ -1758,3 +1758,35 @@ func TestTUIArcaneSwordRepeatCancelConfirmAndRetry(t *testing.T) {
 		t.Fatalf("source entry or targets changed: %+v", got)
 	}
 }
+
+func TestTUIScriptDirectDispelCancelAndRetry(t *testing.T) {
+	paper := uuid.New()
+	distance := 120
+	m := &spellMock{max: 1, targets: []game.ActionTarget{{ID: paper, Label: "Paper (Illusory Script effect)", DistanceFeet: &distance, ReachFeet: 120}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/spell dispel-magic slot=3 1")
+	if a.spellRequest == nil || m.entry != "dispel-magic" || m.slot != 3 {
+		t.Fatal("preview")
+	}
+	send("/cancel-spell")
+	if a.spellRequest != nil || len(m.requests) != 0 {
+		t.Fatal("cancel sent")
+	}
+	send("/spell dispel-magic slot=3 1")
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].TargetID != paper || a.spellRequest != nil {
+		t.Fatal("retry changed identity")
+	}
+}

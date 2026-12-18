@@ -78,7 +78,7 @@ func (a *App) enableRulings(user uuid.UUID) {
 	}
 }
 
-const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm backpack-volume ITEM-ID MILLIFTCUBED · /gm movement walk|climb|swim not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm hearing (private current listener contacts) · /gm illusion JSON (sound or image declaration; then /confirm-gm) · /gm major-image JSON (sensory depiction; then /confirm-gm) · /gm major-image-move JSON (current live move; then /confirm-gm) · /gm silent-image or /gm silent-image-move JSON (visual-only source; then /confirm-gm) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm food 0 | /gm food 1|2|3 NUMBER discard | /gm food 4 NUMBER · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat"
+const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm backpack-volume ITEM-ID MILLIFTCUBED · /gm movement walk|climb|swim not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm script-read ITEM-ID FEET readable|unreadable clear|blocked known-effect|unknown-effect · /gm hearing (private current listener contacts) · /gm illusion JSON (sound or image declaration; then /confirm-gm) · /gm major-image JSON (sensory depiction; then /confirm-gm) · /gm major-image-move JSON (current live move; then /confirm-gm) · /gm silent-image or /gm silent-image-move JSON (visual-only source; then /confirm-gm) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm food 0 | /gm food 1|2|3 NUMBER discard | /gm food 4 NUMBER · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat"
 
 func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 	if cmd, handled := a.updateDruidic(msg); handled {
@@ -310,6 +310,19 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 		s := g.scene
 		summary := ""
 		switch {
+		case fields[1] == "script-read" && len(fields) == 7 && s.Location != nil:
+			reader, ok := a.engine.(interface {
+				SetScriptRead(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, srd521.ScriptReadRuling) error
+			})
+			item, err := uuid.Parse(fields[2])
+			feet, parse := strconv.Atoi(fields[3])
+			if !ok || err != nil || parse != nil || item == uuid.Nil || feet < 0 || (fields[4] != "readable" && fields[4] != "unreadable") || (fields[5] != "clear" && fields[5] != "blocked") || (fields[6] != "known-effect" && fields[6] != "unknown-effect") {
+				break
+			}
+			readable, clear, known := fields[4] == "readable", fields[5] == "clear", fields[6] == "known-effect"
+			ruling := srd521.ScriptReadRuling{Profile: "illusory-script-read-v1", Location: *s.Location, Item: item, Readable: &readable, Distance: &feet, ClearPath: &clear, EffectKnown: &known}
+			summary = fmt.Sprintf("Record this writing's measured reading distance: %d feet; %s; %s path; %s. This does not cast a spell.", feet, fields[4], fields[5], fields[6])
+			g.pending = func() tea.Msg { return gmSavedMsg{reader.SetScriptRead(ctx, campaign, owner, s.Actor, ruling)} }
 		case fields[1] == "backpack-volume" && len(fields) == 4:
 			reader, ok := a.engine.(interface {
 				DeclareBackpackVolume(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, int64) error

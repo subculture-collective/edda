@@ -391,3 +391,39 @@ func TestTUISilentImageMoveRuling(t *testing.T) {
 		t.Fatalf("ruling %+v", m.writes)
 	}
 }
+
+func (m *rulingMock) SetScriptRead(_ context.Context, _, owner, actor uuid.UUID, r srd521.ScriptReadRuling) error {
+	if owner == m.owner && actor == m.actor && r.Item == m.to && r.Valid(m.from) && r.ClearReadWithin(120) && *r.Distance == 120 && r.EffectKnown != nil && *r.EffectKnown {
+		m.writes = append(m.writes, "script-read")
+	}
+	return nil
+}
+func TestTUIScriptReadRuling(t *testing.T) {
+	m := &rulingMock{owner: uuid.New(), actor: uuid.New(), from: uuid.New(), to: uuid.New()}
+	u := newExplorationTUI(t, &m.explorationMock)
+	u.a.engine = m
+	u.a.campaign.CreatedBy = dbutil.ToPgtype(m.owner)
+	u.a.campaign.Status = "active"
+	u.a.campaign.RulesVersion = "srd-5.2.1"
+	u.a.enableRulings(m.owner)
+	u.send("/gm")
+	cmd := "/gm script-read " + m.to.String() + " 120 readable clear known-effect"
+	u.send(cmd)
+	u.send("/cancel-gm")
+	u.send("/confirm-gm")
+	if len(m.writes) != 0 {
+		t.Fatal("inert cancellation wrote")
+	}
+	u.send("/gm script-read " + m.to.String() + " -1 readable clear known-effect")
+	u.send("/confirm-gm")
+	if len(m.writes) != 0 {
+		t.Fatal("invalid measurement wrote")
+	}
+	u.send(cmd)
+	u.shows("120 feet")
+	u.send("/confirm-gm")
+	u.send("/confirm-gm")
+	if len(m.writes) != 1 || m.writes[0] != "script-read" {
+		t.Fatal(m.writes)
+	}
+}

@@ -8,6 +8,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"time"
 )
 
 func (e *Engine) SetScriptRuling(ctx context.Context, campaign, owner, actor uuid.UUID, r srd521.ScriptDeclaration) error {
@@ -93,11 +94,22 @@ func (e *Engine) SetScriptRead(ctx context.Context, campaign, owner, actor uuid.
 	if t == nil {
 		return ErrRulingNotFound
 	}
-	raw, err := json.Marshal(srd521.ScriptReadAccess{Ruling: r, Holder: t.Holder, CastID: t.Mark.CastID})
+	// The explicit measured ruling is bound to the exact reader/holder/item
+	// state. Any changed row (including leaving and returning) needs fresh
+	// adjudication; this never infers that the same scene means the same range.
+	var revision time.Time
+	if err := tx.QueryRow(ctx, "SELECT clock_timestamp()").Scan(&revision); err != nil {
+		return err
+	}
+	access := srd521.ScriptReadAccess{Ruling: r, Reader: actor, Holder: t.Holder, CastID: t.Mark.CastID, ReaderUpdated: revision, HolderUpdated: t.HolderUpdated, ItemUpdated: t.ItemUpdated}
+	if t.Holder == actor {
+		access.HolderUpdated = revision
+	}
+	raw, err := json.Marshal(access)
 	if err != nil {
 		return err
 	}
-	if _, err = tx.Exec(ctx, "UPDATE player_characters SET stats=jsonb_set(stats,ARRAY[$3::text],$4::jsonb),updated_at=clock_timestamp() WHERE campaign_id=$1 AND id=$2", campaign, actor, srd521.ScriptReadKey, raw); err != nil {
+	if _, err = tx.Exec(ctx, "UPDATE player_characters SET stats=jsonb_set(stats,ARRAY[$3::text],$4::jsonb),updated_at=$5 WHERE campaign_id=$1 AND id=$2", campaign, actor, srd521.ScriptReadKey, raw, revision); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
