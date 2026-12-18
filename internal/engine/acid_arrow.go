@@ -73,7 +73,7 @@ func damageCreature(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.
 }
 
 type creatureDamageTarget struct {
- coatingRaw []byte
+	coatingRaw  []byte
 	hp          int
 	resistances []srd521.ResistanceSource
 	foe         *srd521.FoeStatBlock
@@ -96,7 +96,7 @@ func readCreatureDamageTarget(ctx context.Context, tx pgx.Tx, campaignID, creatu
 	if err != nil {
 		return nil, ErrActionRefresh
 	}
-	return &creatureDamageTarget{coatingRaw:coatingRaw,hp: hp, resistances: resistances, foe: foe, block: block}, nil
+	return &creatureDamageTarget{coatingRaw: coatingRaw, hp: hp, resistances: resistances, foe: foe, block: block}, nil
 }
 
 func (t *creatureDamageTarget) mitigate(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, part srd521.DamagePart, encounter *combat.Encounter) (int, *srd521.ResistanceReceipt, error) {
@@ -115,9 +115,11 @@ func (t *creatureDamageTarget) mitigate(ctx context.Context, tx pgx.Tx, campaign
 	if penetratesPhysical(ctx, part.Type) {
 		resistances = slices.DeleteFunc(resistances, func(s srd521.ResistanceSource) bool { return srd521.IsPhysicalDamage(s.DamageType) })
 	}
-	damage,resisted,err:=srd521.ApplyResistance(resistances, part)
- if err!=nil || damage==0 {return damage,resisted,err}
-if part.Type == "fire" {
+	damage, resisted, err := srd521.ApplyResistance(resistances, part)
+	if err != nil || damage == 0 {
+		return damage, resisted, err
+	}
+	if part.Type == "fire" {
 		coating, err := srd521.DecodeOilCoating(t.coatingRaw)
 		if err != nil {
 			return 0, nil, err
@@ -139,7 +141,7 @@ if part.Type == "fire" {
 			resisted = srd521.WithBurningOil(resisted, part.Amount, damage)
 		}
 	}
-	return damage,resisted,nil
+	return damage, resisted, nil
 }
 
 func (t *creatureDamageTarget) commit(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, damageType string, damage int, encounter *combat.Encounter) (int, int, error) {

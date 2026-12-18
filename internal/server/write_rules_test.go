@@ -87,6 +87,8 @@ var campaignWriteRules = map[string]handlers.WriteRule{
 	"POST /rulings/sunburst-overlap":           handlers.AnyRulesWrite,
 	"PUT /character/scrying-location":          handlers.AnyRulesWrite,
 	"PUT /character/seeming-audience":          handlers.AnyRulesWrite,
+	"PUT /character/summon-dragon":             handlers.AnyRulesWrite,
+	"POST /rulings/flaming-sphere":             handlers.AnyRulesWrite,
 	"PUT /character/commune-nature":            handlers.AnyRulesWrite,
 	"PUT /character/magic-aura-touch":          handlers.AnyRulesWrite,
 	"POST /rulings/travel-party":               handlers.AnyRulesWrite,

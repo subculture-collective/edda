@@ -146,7 +146,7 @@ type CohortPlan struct {
 	MajorImageMove   *MajorImageMovePlan
 	DisguiseSelf     *srd521.DisguiseRuling
 	Seeming          []SeemingTargetPlan
-	FlamingSphere  *FlamingSpherePlan
+	FlamingSphere    *FlamingSpherePlan
 	// Material is the owned costly component the cast consumes.
 	Material           *CohortMaterial
 	Lore               *srd521.LegendLoreSubject
@@ -1428,7 +1428,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	if spell.ID == srd521.MajorImageSpell && (envelope.Build.Class != "sorcerer" || !((choice == "" && intent.SlotLevel == 3) || (choice == srd521.MajorImageMove && intent.SlotLevel == 0)) || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
 		preview.Reason = "Major Image currently supports the isolated Sorcerer initial level 3 cast and its own slotless Magic movement. Slot 4+ persistence remains unavailable."
-		return result,nil
+		return result, nil
 	}
 	if spell.ID == srd521.FlamingSphereSpell && (envelope.Build.Class != "sorcerer" || choice != "" || intent.SlotLevel != 2 || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
 		preview.Reason = "Only the isolated Sorcerer level-two stationary placement is qualified."

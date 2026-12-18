@@ -118,7 +118,7 @@ func Lifecycle(b *Build, sheet *CharacterSheet, kind, entry, actionID string, no
 		if sheet == nil || sheet.HP.Value <= 0 || now < 0 || entry != "" {
 			return nil, fmt.Errorf("no qualified %s concentration to end", ConcentrationLabel(spell))
 		}
-		level := fmt.Sprint(max(5,b.Casting.Concentration.CastSlotLevel))
+		level := fmt.Sprint(max(5, b.Casting.Concentration.CastSlotLevel))
 		if spell == ClairvoyanceSpell {
 			level = "3"
 		}

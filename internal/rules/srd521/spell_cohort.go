@@ -804,7 +804,7 @@ type CohortCastReceipt struct {
 	Seeming              *SeemingCastReceipt       `json:"seeming,omitempty"`
 	HallucinatoryTerrain *HallucinatoryMark        `json:"hallucinatory_terrain,omitempty"`
 	TerrainPresentation  *TerrainPresentation      `json:"terrain_presentation,omitempty"`
-	FlamingSphere    *FlamingSphereCastReceipt `json:"flaming_sphere,omitempty"`
+	FlamingSphere        *FlamingSphereCastReceipt `json:"flaming_sphere,omitempty"`
 	// Dice is the one effect roll: Sacred Flame damage or Mass Healing Word.
 	Dice  []int `json:"dice,omitempty"`
 	Total int   `json:"total,omitempty"`
