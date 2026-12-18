@@ -371,3 +371,29 @@ func TestWarlockOpenChoices(t *testing.T) {
 		t.Fatalf("open %+v", c)
 	}
 }
+
+func TestMysticArcanumSourceChoicePreservesSpentTier(t *testing.T) {
+	b := warlockCaster(resourceBuild(t, "warlock", 16, 16), nil, CharmPersonSpell).fresh()
+	var err error
+	for _, id := range []string{CircleOfDeathSpell, FingerOfDeathSpell, PowerWordStunSpell} {
+		next, choice, e := ApplyWarlockChoice(&b, 16, "arcanum/"+id)
+		if e != nil || len(choice.Added) != 1 {
+			t.Fatalf("choice %v %v", choice, e)
+		}
+		b = *next
+	}
+	if _, _, err = ApplyWarlockChoice(&b, 16, "arcanum/"+PowerWordKillSpell); err == nil {
+		t.Fatal("level 9 granted at own 16")
+	}
+	b.Features.ArcanumSixSpent = 1
+	next, receipt, err := ApplyWarlockChoice(&b, 16, "replace-arcanum/"+CircleOfDeathSpell+"/"+TrueSeeingSpell)
+	if err != nil || next.Features.ArcanumSixSpent != 1 || next.Features.ArcanumReplacedAt != 16 || len(receipt.Removed) != 1 || receipt.Removed[0].Instance != "level-11" || receipt.Added[0].Instance != "level-11" {
+		t.Fatalf("source taken or refreshed: %+v %v", receipt, err)
+	}
+	if _, _, err = ApplyWarlockChoice(next, 16, "replace-arcanum/"+TrueSeeingSpell+"/"+CircleOfDeathSpell); err == nil {
+		t.Fatal("second replacement same level")
+	}
+	if _, _, err = ApplyWarlockChoice(next, 17, "replace-arcanum/"+TrueSeeingSpell+"/"+CircleOfDeathSpell); err != nil {
+		t.Fatal("earned next level didn't permit one replacement", err)
+	}
+}

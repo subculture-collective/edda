@@ -257,7 +257,7 @@ func arcanumLevels(level int) int {
 
 // warlockFieldsEmpty reports a fixture with no Warlock field set.
 func warlockFieldsEmpty(f *FeatureFixture) bool {
-	return f.ContactPatronSpent == 0 && f.PactSlotsSpent == 0 && f.Resilience == "" && f.OwnLuckSpent == 0 && f.HurlSpent == 0 && f.MagicalCunningSpent == 0 && len(f.Invocations) == 0 && len(f.MysticArcanum) == 0 && f.ArcanumSixSpent == 0 && f.ArcanumSevenSpent == 0 && f.ArcanumEightSpent == 0 && f.ArcanumNineSpent == 0 && f.InvocationReplacedAt == 0 && f.CantripReplacedAt == 0 && f.SpellReplacedAt == 0 && f.PactWeapon == "" && f.DepthsSpent == 0 && f.ProtectorsSpent == 0 && f.BookGone == 0 && len(f.BookNames) == 0
+	return f.ContactPatronSpent == 0 && f.PactSlotsSpent == 0 && f.Resilience == "" && f.OwnLuckSpent == 0 && f.HurlSpent == 0 && f.MagicalCunningSpent == 0 && len(f.Invocations) == 0 && len(f.MysticArcanum) == 0 && f.ArcanumSixSpent == 0 && f.ArcanumSevenSpent == 0 && f.ArcanumEightSpent == 0 && f.ArcanumNineSpent == 0 && f.InvocationReplacedAt == 0 && f.CantripReplacedAt == 0 && f.SpellReplacedAt == 0 && f.ArcanumReplacedAt == 0 && f.PactWeapon == "" && f.DepthsSpent == 0 && f.ProtectorsSpent == 0 && f.BookGone == 0 && len(f.BookNames) == 0
 }
 
 // validateWarlockFeatures checks a Warlock's saved invocations and Mystic
@@ -280,6 +280,9 @@ func validateWarlockFeatures(b *Build, level int) error {
 		if at < 0 || at > level {
 			return fmt.Errorf("invalid Warlock replacement level")
 		}
+	}
+	if f.ArcanumReplacedAt < 0 || f.ArcanumReplacedAt > level || (f.ArcanumReplacedAt != 0 && (f.ArcanumReplacedAt < MysticArcanumLevel || len(f.MysticArcanum) == 0)) {
+		return fmt.Errorf("invalid Mystic Arcanum replacement level")
 	}
 	if err := validateResilience(f, level); err != nil {
 		return err
