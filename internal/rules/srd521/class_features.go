@@ -334,6 +334,7 @@ func classCapabilities(class string, level int) []fixtureFeature {
 		add(SorceryPointsLevelMin, FeatureFontOfMagic, "Font of Magic (Sorcery Points; Flexible Casting)", fontOfMagicSource)
 		add(SorceryPointsLevelMin, FeatureMetamagic, "Metamagic (options chosen through the Sorcerer choice, applied on a cast)", metamagicSource)
 		add(SorcerousRestorationLevelMin, FeatureSorcerousRestoration, "Sorcerous Restoration (Short Rest: regain Sorcery Points)", sorcerousRestorationSource)
+		add(20, FeatureArcaneApotheosis, "Arcane Apotheosis (one Metamagic cost waived per own turn while Innate Sorcery is active)", apotheosisSource)
 		add(SorceryIncarnateLevelMin, FeatureSorceryIncarnate, "Sorcery Incarnate (2 Sorcery Points activate Innate Sorcery with no use left)", sorceryIncarnateSource)
 	case "ranger":
 		add(1, FeatureRangerSpellcasting, "Spellcasting (slots only; casting is not playable)", rangerSpellcastingSource)

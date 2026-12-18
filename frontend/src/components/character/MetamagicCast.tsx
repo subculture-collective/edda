@@ -5,7 +5,7 @@ import { confirmCharacterAction, publishConfirmedAction, readActionReceipt, type
 import { previewCharacterAction } from '../../api/characters';
 import type { Spellcasting, TurnResponse } from '../../api/types';
 
-export function MetamagicCast({ campaignId, actorId, casting, incarnate = false }: { campaignId: string; actorId: string; casting: Spellcasting; incarnate?: boolean }) {
+export function MetamagicCast({ campaignId, actorId, casting, incarnate = false, apotheosis = false }: { campaignId: string; actorId: string; casting: Spellcasting; incarnate?: boolean; apotheosis?: boolean }) {
   const client = useQueryClient();
   const key = `edda:metamagic:${campaignId}:${actorId}`;
   const [mode, setMode] = useState('subtle-spell');
@@ -13,6 +13,7 @@ export function MetamagicCast({ campaignId, actorId, casting, incarnate = false 
   const [slot, setSlot] = useState(0);
   const [variant, setVariant] = useState('');
   const [targets, setTargets] = useState<string[]>([]);
+  const [waive, setWaive] = useState("");
   const [heightened, setHeightened] = useState("");
   const pair = mode === "careful-heightened";
   const [protectedIDs, setProtectedIDs] = useState<string[]>([]);
@@ -23,9 +24,10 @@ export function MetamagicCast({ campaignId, actorId, casting, incarnate = false 
     try { return JSON.parse(sessionStorage.getItem(key) ?? 'null') as PreparedAction | null; } catch { return null; }
   });
   const restored = useRef(pending?.action_id);
+  const withWaiver = (option: string) => apotheosis && waive === option ? "free-" + option : option;
   const preview = useMutation({ mutationFn: (protectedTargets?: string[]) => previewCharacterAction(campaignId, {
     actor_id: actorId, kind: 'spell-cast',
-    entry_id: spellID + (variant ? ':' + variant : '') + '+' + (pair ? 'careful-spell' : mode) + (protectedTargets?.length ? '=' + protectedTargets.join(',') : '') + (pair ? '+heightened-spell' + (protectedTargets?.length ? '=' + heightened : '') : ''),
+    entry_id: spellID + (variant ? ':' + variant : '') + '+' + withWaiver(pair ? 'careful-spell' : mode) + (protectedTargets?.length ? '=' + protectedTargets.join(',') : '') + (pair ? '+' + withWaiver('heightened-spell') + (protectedTargets?.length ? '=' + heightened : '') : ''),
     ...(slot ? { slot_level: slot } : {}),
 
   }) });
@@ -83,10 +85,15 @@ export function MetamagicCast({ campaignId, actorId, casting, incarnate = false 
         <label className="block">Metamagic slot <select value={slot} onChange={event => { setSlot(Number(event.target.value)); preview.reset(); }}>
           {spell.slot_levels.map(level => <option key={level} value={level}>Level {level}</option>)}
         </select></label>}
-      <label className="block">Metamagic option <select value={mode} onChange={event => { setMode(event.target.value); setProtectedIDs([]); setHeightened(""); preview.reset(); }}>
+      <label className="block">Metamagic option <select value={mode} onChange={event => { setMode(event.target.value); setWaive(""); setProtectedIDs([]); setHeightened(""); preview.reset(); }}>
         <option value="subtle-spell">Subtle Spell</option><option value="distant-spell">Distant Spell</option><option value="careful-spell">Careful Spell</option><option value="quickened-spell">Quickened Spell</option>
         {incarnate && spellID === "burning-hands" && <option value="careful-heightened">Careful + Heightened (Sorcery Incarnate)</option>}
       </select></label>
+      {apotheosis && <label className="block">Arcane Apotheosis waiver <select aria-label="Arcane Apotheosis waiver" value={waive}
+        onChange={event => { setWaive(event.target.value); preview.reset(); }}>
+        <option value="">Pay normal Sorcery Points</option>
+        {(pair ? ['careful-spell', 'heightened-spell'] : [mode]).map(option => <option key={option} value={option}>{option.replaceAll('-', ' ')}</option>)}
+      </select></label>}
       <button type="submit" className={button} disabled={preview.isPending || !spell || (pair && spellID !== "burning-hands") || (!!spell.choice_required && !variant)}>Preview Metamagic cast</button>
     </form>}
     {preview.isError && <p role="alert">Could not preview this cast.</p>}

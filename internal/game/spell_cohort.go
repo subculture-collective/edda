@@ -265,7 +265,10 @@ func metamagicOptions(m *CohortMetamagic) []string {
 		out = append(out, fmt.Sprintf("Metamagic: %s; %d Sorcery Points, %d left.", strings.Join(charges, ", "), upfront, m.Plan.PointsBefore-upfront))
 	}
 	if m.Has("seeking-spell") {
-		out = append(out, "Seeking Spell: if the attack roll misses, 1 Sorcery Point rolls it again and the new roll is used.")
+		out = append(out, fmt.Sprintf("Seeking Spell: if the attack roll misses, reroll and use the new roll (%d Sorcery Points).", m.Plan.Cost("seeking-spell")))
+	}
+	if m.Plan.Waived != "" {
+		out = append(out, "Arcane Apotheosis waives "+metamagicLabel(m.Plan.Waived)+" once on this turn.")
 	}
 	if m.Has("quickened-spell") {
 		out = append(out, "Quickened Spell: cast as a Bonus Action; you can't cast another level 1 or higher spell this turn.")
@@ -1220,8 +1223,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			return nil, readErr
 		}
 		active := encounter != nil && encounter.Status == "active"
-		cast := srd521.MetamagicCast{Spell: spell}
+		cast := srd521.MetamagicCast{Spell: spell, Waive: srd521.MetamagicWaiver(picks)}
 		if active {
+			cast.OwnUnspentTurn = encounter.Active().ID == pc.ID && !encounter.Budget.ApotheosisUsed
 			cast.LeveledSpellThisTurn, cast.QuickenedThisTurn = encounter.Budget.LeveledCast || encounter.Budget.SpellSlotSpent, encounter.Budget.Quickened
 		}
 		priced, planErr := srd521.PlanMetamagic(&envelope.Build, sheet, srd521.MetamagicOptionNames(picks), cast)
@@ -1846,7 +1850,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if metamagic != nil {
 		upfront := metamagic.Plan.Total
 		if metamagic.Has("seeking-spell") {
-			upfront -= srd521.MetamagicCosts["seeking-spell"]
+			upfront -= metamagic.Plan.Cost("seeking-spell")
 		}
 		if upfront > 0 {
 			preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.ResourceSorceryPoints, Amount: upfront})

@@ -12,6 +12,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 // newMetamagicTable is a level 10 Sorcerer (Charisma 16: spell attack +7, save
@@ -424,4 +425,45 @@ func TestIntegrationIncarnateDoesNotBypassQuickenedTurn(t *testing.T) {
 	req.TargetIDs = []uuid.UUID{f.target}
 	f.roll(req, 1, 1, 1)
 	f.refused(castIntent(pair, 0), "cast a level 1")
+}
+
+func TestIntegrationArcaneApotheosisOwnTurnWaiver(t *testing.T) {
+	f := newSorcererTable(t, 20)
+	f.entitleCasting([]string{"burning-hands", "fire-bolt"}, nil)
+	f.spend(map[string]any{"metamagic": []string{"careful-spell", "heightened-spell", "subtle-spell", "quickened-spell", "distant-spell", "empowered-spell"}, "innate_sorcery_until": f.clock() + 60})
+	f.spellRuled(f.target)
+	area := map[string]any{"profile": "spell-area-v1", "location_id": f.location(), "hidden": false, "distance_feet": 0, "clear_path": true, "size_feet": 15, "creature_ids": []uuid.UUID{f.target}, "half_cover_ids": []uuid.UUID{}, "three_quarters_cover_ids": []uuid.UUID{}, "object_ids": []uuid.UUID{}}
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_spell_areas}',$2::jsonb) WHERE id=$1`, f.actor, encodeJSON(t, map[string]any{"burning-hands": area}))
+	const quick = "fire-bolt+free-subtle-spell"
+	pair := "burning-hands+careful-spell=" + f.target.String() + "+free-heightened-spell=" + f.target.String()
+	f.refused(castIntent(quick, 0), "own turn")
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	f.spend(map[string]any{"innate_sorcery_until": f.clock()})
+	f.refused(castIntent(quick, 0), "active Innate Sorcery")
+	f.spend(map[string]any{"innate_sorcery_until": f.clock() + 60})
+	own := f.encounter().Turn
+	f.trusted(func(_ pgx.Tx, e *combat.Encounter) error { e.Turn = (own + 1) % len(e.Actors); return nil })
+	f.refused(castIntent(quick, 0), "own turn")
+	f.trusted(func(_ pgx.Tx, e *combat.Encounter) error { e.Turn = own; return nil })
+	f.refused(castIntent("fire-bolt+free-subtle-spell+free-quickened-spell", 0), "entitled spells")
+	before := campaignSnapshot(t, f.campaign)
+	p := f.cast(pair, 1)
+	if !p.Available || !slices.Contains(p.Costs, game.ActionCost{ResourceID: srd521.ResourceSorceryPoints, Amount: 1}) || !slices.Contains(p.Costs, game.ActionCost{ResourceID: "spell-slot-1", Amount: 1}) || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("waiver preview: %+v", p)
+	}
+	req := f.request(p, f.actor)
+	f.rollsBack(req, []int{2, 2, 2}, actionStages...)
+	req, res := f.races(req, 2, 2, 2)
+	r := receiptAs[srd521.CohortCastReceipt](t, res)
+	if r.Metamagic == nil || r.Metamagic.Waived != "heightened-spell" || r.Metamagic.Total != 1 ||
+		!slices.Equal(r.Metamagic.Charges, []srd521.MetamagicCharge{{Option: "careful-spell", Points: 1}, {Option: "heightened-spell", Points: 0}}) ||
+		!f.encounter().Budget.ApotheosisUsed || f.sorceryPoints() != "19/20" {
+		t.Fatalf("waived receipt %+v; points %s", r.Metamagic, f.sorceryPoints())
+	}
+	f.replays(req, res)
+	f.refused(castIntent(quick, 0), "unused waiver")
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 1)
+	if p := f.cast(quick, 0); !p.Available || f.encounter().Budget.ApotheosisUsed {
+		t.Fatalf("next turn waiver: %+v", p)
+	}
 }
