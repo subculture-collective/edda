@@ -1,5 +1,6 @@
 import { useContext, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { PrivateHearingContacts } from './PrivateHearingContacts';
 import { AuthContext } from '../../context/auth';
 import { apiFetch } from '../../api/client';
 import { buildCampaignPath } from '../../api/routes';
@@ -194,5 +195,6 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
           <button className={button} type="submit">Review ruling</button>
         </div>}
     </form>}
+    {location_id && <PrivateHearingContacts key={campaign + ':' + actor + ':' + location_id} campaign={campaign} actor={actor} location={location_id} />}
   </div>;
 }

@@ -34,6 +34,13 @@ type gmSceneMsg struct {
 	err   error
 }
 type gmSavedMsg struct{ err error }
+type gmHearingsMsg struct {
+	contacts []game.HearingContact
+	err      error
+}
+type hearingProjection interface {
+	PreviewHearingContacts(context.Context, uuid.UUID) ([]game.HearingContact, error)
+}
 
 func (a *App) enableRulings(user uuid.UUID) {
 	if user != uuid.Nil && user == dbutil.FromPgtype(a.campaign.CreatedBy) && a.campaign.RulesVersion == "srd-5.2.1" && a.campaign.Status == "active" {
@@ -42,7 +49,7 @@ func (a *App) enableRulings(user uuid.UUID) {
 	}
 }
 
-const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm movement walk|climb|swim not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster)"
+const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm movement walk|climb|swim not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm hearing (private current listener contacts)"
 
 func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 	g := &a.records.gm
@@ -75,6 +82,22 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			}
 		}
 		a.systemSay(text + gmHelp)
+		return nil, true
+	case gmHearingsMsg:
+		a.turnBusy = false
+		if m.err != nil {
+			a.systemSay("Private hearing contacts unavailable.")
+			return nil, true
+		}
+		if len(m.contacts) == 0 {
+			a.systemSay("No current private hearing contacts.")
+			return nil, true
+		}
+		text := "Private hearing contacts: "
+		for i, c := range m.contacts {
+			text += fmt.Sprintf("%d. %s (token %s). ", i+1, c.Label, c.Token)
+		}
+		a.systemSay(text)
 		return nil, true
 	case gmSavedMsg:
 		a.turnBusy = false
@@ -123,6 +146,18 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			return func() tea.Msg {
 				s, err := service.RulingScene(ctx, campaign, owner, uuid.Nil)
 				return gmSceneMsg{s, err}
+			}, true
+		}
+		if len(fields) == 2 && fields[1] == "hearing" {
+			hearing, ok := a.engine.(hearingProjection)
+			if !ok {
+				a.systemSay("Private hearing contacts unavailable.")
+				return nil, true
+			}
+			a.turnBusy = true
+			return func() tea.Msg {
+				contacts, err := hearing.PreviewHearingContacts(ctx, campaign)
+				return gmHearingsMsg{contacts, err}
 			}, true
 		}
 		if g.scene == nil {

@@ -15,6 +15,8 @@ type rulingMock struct {
 	explorationMock
 	owner, actor, from, to uuid.UUID
 	reads                  int
+	hearingReads           int
+	hearing                []game.HearingContact
 	writes                 []string
 }
 
@@ -112,5 +114,31 @@ func TestTUIRuledMovementReceipt(t *testing.T) {
 	u.send("/confirm-step")
 	if len(m.requests) != 2 || m.requests[0].ActionID != m.requests[1].ActionID || m.requests[0].ExpectedRevision != "ruled-step" {
 		t.Fatal("movement retry did not preserve the exact action")
+	}
+}
+
+func (m *rulingMock) PreviewHearingContacts(_ context.Context, _ uuid.UUID) ([]game.HearingContact, error) {
+	m.hearingReads++
+	return m.hearing, nil
+}
+func TestTUIPrivateHearingProjection(t *testing.T) {
+	token := uuid.New()
+	m := &rulingMock{owner: uuid.New(), hearing: []game.HearingContact{{Token: token, Label: "Audible contact (15 ft)", DistanceFeet: 15}}}
+	u := newExplorationTUI(t, &m.explorationMock)
+	u.a.engine = m
+	u.a.campaign.CreatedBy = dbutil.ToPgtype(m.owner)
+	u.a.campaign.Status = "active"
+	u.a.campaign.RulesVersion = "srd-5.2.1"
+	u.a.enableRulings(uuid.New())
+	u.send("/gm hearing")
+	if m.hearingReads != 0 {
+		t.Fatal("foreign private projection")
+	}
+	u.a.enableRulings(m.owner)
+	u.send("/gm hearing")
+	u.shows("Audible contact (15 ft)")
+	u.shows(token.String())
+	if m.hearingReads != 1 || len(m.writes) != 0 {
+		t.Fatal("private projection wrote or called twice")
 	}
 }

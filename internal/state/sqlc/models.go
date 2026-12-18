@@ -465,6 +465,20 @@ type Srd521EconomyRecord struct {
 	UpdatedAt   pgtype.Timestamptz
 }
 
+type Srd521HearingContact struct {
+	Token             pgtype.UUID
+	CampaignID        pgtype.UUID
+	ListenerID        pgtype.UUID
+	NpcID             pgtype.UUID
+	LocationID        pgtype.UUID
+	CampaignRevision  pgtype.Timestamptz
+	ListenerRevision  pgtype.Timestamptz
+	NpcRevision       pgtype.Timestamptz
+	EncounterRevision string
+	DistanceFeet      int32
+	SourceVersion     string
+}
+
 type Srd521MagicMaterialCheck struct {
 	CampaignID  pgtype.UUID
 	ActionID    pgtype.UUID
