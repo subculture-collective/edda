@@ -419,6 +419,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				narrative = fmt.Sprintf("Initiative rolled for the encounter with %d %s and %d %s.", len(foes)-allies, map[bool]string{true: "foe", false: "foes"}[len(foes)-allies == 1], allies, map[bool]string{true: "ally", false: "allies"}[allies == 1]) + initiativeNote(encounter) + turnOrderNote(encounter)
 			}
 		}
+		if err := game.BindEncounterWeather(ctx, tx, campaignID, encounter); err != nil {
+			return nil, err
+		}
 		if encounter.AlertSwap {
 			narrative += " Alert: before the first turn, swap your Initiative with a willing ally or keep the rolled order."
 		}
@@ -1815,7 +1818,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: "wisdom", Skill: "perception", Guidance: guidance, Enhanced: enhanced, Disadvantage: prepared.Sight.Circumstance == combat.SightDisadvantage}, srd521.Difficulty{}, dice)
+		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: "wisdom", Skill: "perception", Guidance: guidance, Enhanced: enhanced, Disadvantage: prepared.Sight.Circumstance == combat.SightDisadvantage, Precipitation: prepared.SceneWeather.CheckMode()}, srd521.Difficulty{}, dice)
 		if err != nil {
 			return nil, err
 		}
@@ -1844,7 +1847,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: preview.Intent.Kind, Ability: preview.Intent.Ability, Skill: preview.Intent.Skill, Bless: bless, Guidance: guidance, Enhanced: enhanced, Conditions: &conditions}, srd521.Difficulty{}, dice)
+		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: preview.Intent.Kind, Ability: preview.Intent.Ability, Skill: preview.Intent.Skill, Bless: bless, Guidance: guidance, Enhanced: enhanced, Conditions: &conditions, Precipitation: func() string {
+			if preview.Intent.Kind == srd521.AbilityCheck && preview.Intent.Skill == "perception" {
+				return prepared.SceneWeather.CheckMode()
+			}
+			return ""
+		}()}, srd521.Difficulty{}, dice)
 		if err != nil {
 			return nil, err
 		}

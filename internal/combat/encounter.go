@@ -413,6 +413,8 @@ type TurnBudget struct {
 // Encounter is the supported two-actor fixture, separate from legacy combat.
 // Initiative is rolled once. Equal totals put the player first (declared tie choice).
 type Encounter struct {
+	// Actual current location precipitation is re-read from its GM owner.
+	SceneWeather string `json:"-"`
 	// ruledStepExtra is an ephemeral, owner-authorized movement surcharge.
 	// It is set from a revalidated next-step ruling before preview or confirm.
 	ruledStepExtra int

@@ -38,6 +38,10 @@ type RulingScene struct {
 	BurningObjects         []BurningObjectChoice     `json:"burning_objects,omitempty"`
 	BurningActive          bool                      `json:"burning_active,omitempty"`
 	BurningGroundAvailable bool                      `json:"burning_ground_available,omitempty"`
+	WeatherRevision        string                `json:"weather_revision,omitempty"`
+	WeatherMode            string                `json:"weather_mode,omitempty"`
+	WeatherFlames          []FlameChoice         `json:"weather_flames,omitempty"`
+	RainReady              bool                  `json:"rain_ready,omitempty"`
 }
 type RulingExit struct {
 	ID   uuid.UUID `json:"id"`

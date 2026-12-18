@@ -67,10 +67,11 @@ func ReadBurningHazard(stats []byte) (*BurningHazard, error) {
 }
 
 type BurningObjectChoice struct {
-	ID    uuid.UUID `json:"id"`
-	Name  string    `json:"name"`
-	Cast  uuid.UUID `json:"-"`
-	Stamp string    `json:"-"`
+	ID      uuid.UUID `json:"id"`
+	Name    string    `json:"name"`
+	Cast    uuid.UUID `json:"-"`
+	Stamp   string    `json:"-"`
+	Profile string    `json:"-"`
 }
 
 func BurningOwnTurn(pc domain.PlayerCharacter, enc *combat.Encounter) bool {
@@ -127,42 +128,51 @@ func ReadBurningObjects(ctx context.Context, db statedb.DBTX, c domain.Campaign,
 		if dec.Decode(&source) != nil || source.Cast == uuid.Nil {
 			continue
 		}
-		var calls []byte
-		if err := db.QueryRow(ctx, `SELECT calls FROM turn_attempts WHERE campaign_id=$1 AND id=$2 AND status='completed'`, c.ID, source.Cast).Scan(&calls); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				continue
-			}
+		committed, err := ValidIgnitionSource(ctx, db, c.ID, o.ID, source.Cast)
+		if err != nil {
 			return nil, err
-		}
-		// Verify the actual completed cast's target-specific ignition
-		// receipt, not merely the existence of an arbitrary action UUID.
-		var applied []struct{ Result json.RawMessage }
-		if json.Unmarshal(calls, &applied) != nil {
-			continue
-		}
-		committed := false
-		for _, call := range applied {
-			var payload struct {
-				Receipt *srd521.CohortCastReceipt `json:"receipt"`
-			}
-			if json.Unmarshal(call.Result, &payload) != nil || payload.Receipt == nil {
-				continue
-			}
-			receipt := payload.Receipt
-			if receipt.RulesVersion != "srd-5.2.1" || receipt.Kind != srd521.SpellCast || receipt.Spell == "" || !slices.Contains(receipt.SourceIDs, srd521.SourceID(receipt.Spell)) {
-				continue
-			}
-			for _, target := range receipt.Results {
-				if target.TargetID == o.ID.String() && (target.Outcome == "starts burning" || strings.HasSuffix(target.Outcome, "; it starts burning")) {
-					committed = true
-				}
-			}
 		}
 		if !committed {
 			continue
 		}
 		data, _ := json.Marshal([]any{o.Raw, o.UpdatedAt, raw})
-		out = append(out, BurningObjectChoice{ID: o.ID, Name: o.Name, Cast: source.Cast, Stamp: fmt.Sprintf("%x", sha256.Sum256(data))})
+		out = append(out, BurningObjectChoice{ID: o.ID, Name: o.Name, Cast: source.Cast, Profile: FlameProfile(o.Object), Stamp: fmt.Sprintf("%x", sha256.Sum256(data))})
 	}
 	return out, nil
+}
+
+// ValidIgnitionSource checks an actual completed target-specific ignition, including after the flame is extinguished.
+func ValidIgnitionSource(ctx context.Context, db statedb.DBTX, campaign, object, cast uuid.UUID) (bool, error) {
+	var calls []byte
+	if err := db.QueryRow(ctx, `SELECT calls FROM turn_attempts WHERE campaign_id=$1 AND id=$2 AND status='completed'`, campaign, cast).Scan(&calls); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, nil
+		}
+		return false, err
+	}
+	// Verify the actual completed cast's target-specific ignition
+	// receipt, not merely the existence of an arbitrary action UUID.
+	var applied []struct{ Result json.RawMessage }
+	if json.Unmarshal(calls, &applied) != nil {
+		return false, nil
+	}
+	committed := false
+	for _, call := range applied {
+		var payload struct {
+			Receipt *srd521.CohortCastReceipt `json:"receipt"`
+		}
+		if json.Unmarshal(call.Result, &payload) != nil || payload.Receipt == nil {
+			continue
+		}
+		receipt := payload.Receipt
+		if receipt.RulesVersion != "srd-5.2.1" || receipt.Kind != srd521.SpellCast || receipt.Spell == "" || !slices.Contains(receipt.SourceIDs, srd521.SourceID(receipt.Spell)) {
+			continue
+		}
+		for _, target := range receipt.Results {
+			if target.TargetID == object.String() && (target.Outcome == "starts burning" || strings.HasSuffix(target.Outcome, "; it starts burning")) {
+				committed = true
+			}
+		}
+	}
+	return committed, nil
 }

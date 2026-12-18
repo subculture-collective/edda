@@ -254,10 +254,14 @@ func (e *Encounter) EndSourceFor(holder uuid.UUID, source string) bool {
 // Obscurement is the obscurement of the area id stands in: the live zone it is
 // ruled inside, "" for none.
 func (e *Encounter) Obscurement(id uuid.UUID) string {
-	if e.Zone == nil || !slices.Contains(e.Zone.Members, id) {
-		return ""
+	level := ""
+	if e.Zone != nil && slices.Contains(e.Zone.Members, id) {
+		level = e.Zone.Rule().Obscurement
 	}
-	return e.Zone.Rule().Obscurement
+	if level != srd521.ObscurementHeavy && srd521.HeavyPrecipitation(e.SceneWeather) {
+		return srd521.ObscurementLight
+	}
+	return level
 }
 
 // Unseen reports a creature in a Heavily Obscured area, which sight can't

@@ -103,6 +103,13 @@ func prepareSightPerception(ctx context.Context, database statedb.DBTX, campaign
 	p.ExpectedRevision = fmt.Sprintf("sight-v1:%x", sha256.Sum256(encoded))
 	p.Targets = []ActionTarget{{ID: target.ID, Label: target.Name, DistanceFeet: target.Space.DistanceFeet}}
 	space, lit := illuminate(target.Space, emitter)
+	w, err := ReadScenePrecipitation(ctx, database, campaign.ID, pc.CurrentLocationID)
+	if err != nil {
+		return nil, err
+	}
+	if w.Heavy() && (space.Obscurement == combat.ObscurementNone || space.Obscurement == combat.ObscurementLight) {
+		space.Obscurement = combat.ObscurementLight
+	}
 	sight, err := space.Sight(senses)
 	if err != nil {
 		p.Reason = err.Error()

@@ -1768,6 +1768,50 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 		blocked, light = srd521.OneWithShadowsReason(level, ruled), []any{level, ruled}
 	}
+	// Actual rain either immediately douses a qualified open flame or
+	// requires its physical exposure classification before a new ignition.
+	// The independent magical flame effects don't enter this path.
+	var rainRevision []any
+	if blocked == "" {
+		if spell.ID == srd521.FireBoltSpell {
+			filtered := plan.Targets[:0]
+			skipped := false
+			for _, t := range plan.Targets {
+				if t.Kind == "object" && t.Object != nil && !t.Burning {
+					known, _, rev, err := RainIgnition(ctx, database, campaign.ID, t)
+					if err != nil {
+						return nil, err
+					}
+					rainRevision = append(rainRevision, rev)
+					if !known {
+						skipped = true
+						continue
+					}
+				}
+				filtered = append(filtered, t)
+			}
+			plan.Targets = filtered
+			if skipped && len(filtered) == 0 {
+				blocked = "Rain requires a known physical flame exposure ruling before igniting this object."
+			}
+		}
+		if area, ok := srd521.AreaSpellByID(spell.ID); ok && area.Ignites && plan.Area != nil {
+			for _, t := range plan.Area.Objects {
+				if t.Burning {
+					continue
+				}
+				known, _, rev, err := RainIgnition(ctx, database, campaign.ID, t)
+				if err != nil {
+					return nil, err
+				}
+				rainRevision = append(rainRevision, rev)
+				if !known {
+					blocked = "Rain requires known physical flame exposure for all ruled ignition objects."
+					break
+				}
+			}
+		}
+	}
 	result.Cohort = plan
 	for _, t := range plan.Targets {
 		label := t.Name
@@ -1853,6 +1897,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	if len(plan.Answers) > 0 {
 		revision = append(revision, plan.Answers)
+	}
+	if len(rainRevision) > 0 {
+		revision = append(revision, rainRevision)
 	}
 	if plan.Placement != nil || plan.Provisions != nil {
 		revision = append(revision, plan.Placement, plan.Provisions)

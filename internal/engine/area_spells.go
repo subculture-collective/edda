@@ -729,6 +729,16 @@ func ignite(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, request Prepar
 		if !o.Object.Ignites() || o.Burning {
 			continue
 		}
+		known, open, _, err := game.RainIgnition(ctx, tx, campaignID, o)
+		if err != nil {
+			return nil, err
+		}
+		if !known {
+			return nil, ErrActionRefresh
+		}
+		if open {
+			continue
+		} // Rain immediately extinguishes the exposed ordinary flame.
 		tag, err := tx.Exec(ctx, `UPDATE npcs SET properties=jsonb_set(properties,'{`+game.BurningKey+`}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND NOT properties ? '`+game.BurningKey+`'`, fmt.Sprintf(`{"cast_id":%q}`, request.ActionID), o.ID, campaignID)
 		if err != nil {
 			return nil, err

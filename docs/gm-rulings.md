@@ -585,3 +585,29 @@ adjudication before ordinary non-encounter actions. Underwater respiration,
 changing forms, ambiguous location/air changes and unsupported time/budget
 states are not inferred. The owner scene displays the actual remaining
 breath; raw source state is private.
+
+### Known flame exposure and whole-scene precipitation (SRD 5.2.1, p. 195)
+
+The campaign owner can classify an explicitly known, currently burning
+ordinary object as open or protected, after the server has verified its own
+completed target-specific ignition receipt. The ruling is tied to the actual
+object profile, location, previous ignition and current scene revision. A
+later ignition during heavy rain must have that same valid classification;
+an open flame cannot persist and an unresolved flame is unavailable. No
+flame is inferred from a room name, weather name or narrated fire.
+
+Once all ordinary flame exposure facts are resolved, the owner may explicitly
+adjudicate heavy rain throughout the current known location. Rain extinguishes
+classified open ordinary flames atomically; protected ordinary flames and
+separate magical flames remain. Heavy snow does not extinguish flames. The
+scene is lightly obscured (existing heavier obscurement takes precedence),
+and all Wisdom (Perception) checks have Disadvantage there, including
+non-sight checks; independent Advantage cancels it normally. Clearing heavy
+precipitation does not reignite flames. Unclassified or hidden burning
+objects and unresolved creature-fire exposure prevent adjudicating rain
+without disclosing those sources. This does not infer an outdoor weather
+system, storm duration, open/protected creature fire, or unknown geometry.
+
+Web: GM rulings → Known flame exposure / Whole-scene precipitation.
+TUI: /gm, /gm flame NUMBER open|protected, /gm weather
+clear|heavy-rain|heavy-snow whole-scene, then /confirm-gm or /cancel-gm.

@@ -55,6 +55,7 @@ type MartialTarget struct {
 type StoredAction struct {
 	SwimHour             *PreparedSwimHour `json:"-"`
 	MovementRuling       *MovementRuling   `json:"-"`
+	SceneWeather         *ScenePrecipitation `json:"-"`
 	MissileClock         *MissileClock
 	ResourcefulRecipient uuid.UUID                  `json:"-"`
 	CampaignBackground   *srd521.CampaignBackground `json:"-"`

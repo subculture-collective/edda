@@ -138,6 +138,7 @@ func npcToResponse(n statedb.Npc) api.NPCResponse {
 	// receipt then names the one that did.
 	delete(properties, srd521.ResistancesKey)
 	delete(properties, srd521.SpeakDeadTargetKey)
+	delete(properties, game.FlameExposureKey)
 	return api.NPCResponse{
 		ID:          dbutil.FromPgtype(n.ID).String(),
 		CampaignID:  dbutil.FromPgtype(n.CampaignID).String(),

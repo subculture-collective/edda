@@ -97,6 +97,9 @@ func (e *Encounter) obscurementSeenBy(target, observer uuid.UUID) string {
 	}
 	if devils && e.Zone != nil && e.Zone.Rule().MagicalDarkness {
 		zone = ""
+		if srd521.HeavyPrecipitation(e.SceneWeather) {
+			zone = srd521.ObscurementLight
+		}
 	}
 	if e.Light == nil {
 		return zone

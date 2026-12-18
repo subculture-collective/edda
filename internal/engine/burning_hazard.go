@@ -64,6 +64,13 @@ func (e *Engine) DeclareBurningContact(ctx context.Context, campaign, owner uuid
 		}
 		active.GroundRevision = ground
 	} else {
+		weather, err := game.ReadScenePrecipitation(ctx, tx, campaign, pc.CurrentLocationID)
+		if err != nil {
+			return nil, err
+		}
+		if weather != nil && weather.Mode == srd521.HeavyRain {
+			return nil, RulingRefusal{Reason: "Creature flame exposure during heavy rain needs a separate actual open/protected ruling."}
+		}
 		if active != nil {
 			return nil, RulingRefusal{Reason: "The creature is already burning; extinguish before another contact."}
 		}

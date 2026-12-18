@@ -43,6 +43,10 @@ type gmHearingsMsg struct {
 type hearingProjection interface {
 	PreviewHearingContacts(context.Context, uuid.UUID) ([]game.HearingContact, error)
 }
+type gmWeatherSavedMsg struct {
+	receipt *engine.WeatherRulingReceipt
+	err     error
+}
 type gmAirSavedMsg struct {
 	receipt *srd521.SuffocationReceipt
 	err     error
@@ -55,7 +59,7 @@ func (a *App) enableRulings(user uuid.UUID) {
 	}
 }
 
-const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm movement walk|climb|swim not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm hearing (private current listener contacts) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing"
+const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm movement walk|climb|swim not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm hearing (private current listener contacts) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene"
 
 func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 	if cmd, handled := a.updateDruidic(msg); handled {
@@ -108,6 +112,12 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 		if g.scene.BurningActive {
 			text += "You are Burning. "
 		}
+		for i, o := range g.scene.WeatherFlames {
+			text += fmt.Sprintf("Flame %d. %s (%s). ", i+1, o.Name, o.Mode)
+		}
+		if g.scene.WeatherRevision != "" {
+			text += fmt.Sprintf("Whole-scene precipitation %s, rain available: %t. ", g.scene.WeatherMode, g.scene.RainReady)
+		}
 		if air := g.scene.Air; air != nil {
 			text += fmt.Sprintf("Current breathing fact %s: %d seconds remaining of %d. ", air.Mode, air.Remaining, air.BreathSeconds)
 		}
@@ -128,6 +138,14 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			text += fmt.Sprintf("%d. %s (token %s). ", i+1, c.Label, c.Token)
 		}
 		a.systemSay(text)
+		return nil, true
+	case gmWeatherSavedMsg:
+		a.turnBusy = false
+		if m.err != nil || m.receipt == nil {
+			a.systemSay("Weather ruling not confirmed. Check history and refresh with /gm.")
+		} else {
+			a.systemSay("GM ruling recorded. " + m.receipt.Reason + " Use /gm to refresh.")
+		}
 		return nil, true
 	case gmAirSavedMsg:
 		a.turnBusy = false
@@ -251,6 +269,39 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			}
 			summary = fmt.Sprintf("Declare one continuous swimming hour at %d feet depth, with breathing throughout and water check %s; exposure is confirmed separately", depth, d.Check)
 			g.pending = func() tea.Msg { _, err := svc.DeclareSwimHour(ctx, campaign, owner, d); return gmSavedMsg{err} }
+		case (fields[1] == "flame" || fields[1] == "weather") && len(fields) == 4 && s.Location != nil && s.WeatherRevision != "":
+			svc, ok := a.engine.(interface {
+				DeclareWeather(context.Context, uuid.UUID, uuid.UUID, game.WeatherDeclaration) (*engine.WeatherRulingReceipt, error)
+			})
+			if !ok {
+				break
+			}
+			d := game.WeatherDeclaration{Actor: s.Actor, Location: *s.Location, Revision: s.WeatherRevision}
+			if fields[1] == "flame" {
+				n, err := strconv.Atoi(fields[2])
+				if err != nil || n < 1 || n > len(s.WeatherFlames) {
+					break
+				}
+				o := s.WeatherFlames[n-1]
+				d.Object = o.ID
+				d.Mode = fields[3]
+				summary = "Adjudicate " + o.Name + " flame exposure: " + d.Mode
+			} else {
+				if fields[3] != "whole-scene" || fields[2] == srd521.HeavyRain && !s.RainReady {
+					break
+				}
+				yes := true
+				d.WholeScene = &yes
+				d.Mode = fields[2]
+				summary = "Adjudicate whole-scene precipitation: " + d.Mode + "; rain only extinguishes open flames"
+			}
+			if d.Validate() != nil {
+				break
+			}
+			g.pending = func() tea.Msg {
+				r, err := svc.DeclareWeather(ctx, campaign, owner, d)
+				return gmWeatherSavedMsg{r, err}
+			}
 		case fields[1] == "air" && len(fields) == 3 && s.Location != nil && s.AirRevision != "":
 			mode := fields[2]
 			d := game.AirDeclaration{Actor: s.Actor, Location: *s.Location, Revision: s.AirRevision, Mode: mode}

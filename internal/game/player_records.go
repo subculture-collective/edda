@@ -274,6 +274,21 @@ func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.Pl
 		srd521.ApplyDragonWings(envelope.Build, sheet, now)
 		srd521.ProjectHolyNimbus(sheet, envelope.Build, now)
 	}
+	weather, err := ReadScenePrecipitation(ctx, database, campaignID, actor.CurrentLocationID)
+	if err != nil {
+		return err
+	}
+	if weather.Heavy() {
+		sources := []srd521.PerceptionSource{srd521.PrecipitationPerception(weather.Mode)}
+		enhanced, err := EnhanceAbilityCastID(ctx, database, campaignID, actor.ID, "wisdom", now)
+		if err != nil {
+			return err
+		}
+		if enhanced != "" {
+			sources = append(sources, srd521.PerceptionSource{Label: srd521.EnhanceAdvantage, SourceID: srd521.EnhanceSource, Effect: srd521.PerceptionAdvantage})
+		}
+		sheet.PassivePerception = srd521.ProjectPassivePerception(sheet.Skills["perception"], sources...)
+	}
 	if err := ApplyExploration(ctx, database, domain.Campaign{ID: campaignID}, actor, sheet); err != nil {
 		return fmt.Errorf("read exploration choices: %w", err)
 	}

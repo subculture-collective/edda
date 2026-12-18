@@ -312,6 +312,26 @@ func (e *Engine) RulingScene(ctx context.Context, campaign, owner, actor uuid.UU
 		return nil, err
 	}
 	scene.MovementRevision = game.MovementRulingRevision(pc, encounter)
+	if pc.CurrentLocationID != nil {
+		weather, err := game.ReadScenePrecipitation(ctx, e.baseDB, campaign, pc.CurrentLocationID)
+		if err != nil {
+			return nil, err
+		}
+		flames, err := game.ReadFlameChoices(ctx, e.baseDB, c, pc, false)
+		if err != nil {
+			return nil, err
+		}
+		_, ready, err := game.RainFlames(ctx, e.baseDB, campaign, *pc.CurrentLocationID, flames, false)
+		if err != nil {
+			return nil, err
+		}
+		scene.WeatherRevision = game.WeatherRevision(pc, encounter, weather, flames, ready)
+		scene.WeatherFlames = flames
+		scene.RainReady = ready
+		if weather != nil {
+			scene.WeatherMode = weather.Mode
+		}
+	}
 	now, err := game.ReadSpellClock(ctx, e.baseDB, campaign)
 	if err != nil {
 		return nil, err

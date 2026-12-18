@@ -76,6 +76,9 @@ func ReadEncounter(ctx context.Context, database statedb.DBTX, campaignID uuid.U
 	if err := MarkSpellInvisible(ctx, database, campaignID, encounter); err != nil {
 		return nil, err
 	}
+	if err := BindEncounterWeather(ctx, database, campaignID, encounter); err != nil {
+		return nil, err
+	}
 	return encounter, nil
 }
 
@@ -166,6 +169,26 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 					}
 				}
 			}
+		}
+	}
+	if result.Preview.Available {
+		w, err := ReadScenePrecipitation(ctx, database, campaign.ID, pc.CurrentLocationID)
+		if err != nil {
+			return nil, err
+		}
+		result.SceneWeather = w
+		_, sight := SightPerceptionTarget(intent.EntryID)
+		perception := intent.Kind == srd521.AbilityCheck && (intent.Skill == "perception" || sight)
+		if w != nil && (perception || intent.Kind == srd521.TravelHour || intent.Kind == srd521.SpellCast || encounter != nil && encounter.Status == "active") {
+			raw, err := json.Marshal([]any{result.Preview.ExpectedRevision, w})
+			if err != nil {
+				return nil, err
+			}
+			result.Preview.ExpectedRevision = fmt.Sprintf("weather-v1:%x", sha256.Sum256(raw))
+		}
+		if w.Heavy() && perception {
+			result.Preview.Options = append(result.Preview.Options, "Whole-scene "+w.Mode+": Disadvantage on all Wisdom (Perception) checks.")
+			result.Preview.SourceIDs = append(result.Preview.SourceIDs, srd521.PrecipitationSource)
 		}
 	}
 	if result.Preview.Available {
