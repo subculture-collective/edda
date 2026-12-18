@@ -77,6 +77,8 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, srd521.GlibnessStateKey)
 	delete(stats, srd521.GlibnessWindowKey)
 	delete(stats, srd521.InstantSummonsRulingKey)
+	delete(stats, srd521.PrivateSanctumPlacementKey)
+	delete(stats, srd521.PrivateSanctumWardsKey)
 	delete(stats, srd521.MagicMouthRulingKey)
 	delete(stats, srd521.MagicMouthObserveKey)
 	delete(stats, srd521.ScryingRulingKey)

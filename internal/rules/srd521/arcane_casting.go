@@ -174,6 +174,9 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 	if id == ScryingSpell && !slices.Contains([]string{"bard", "cleric", "druid", "warlock", "wizard"}, b.Class) {
 		return false
 	}
+	if id == PrivateSanctumSpell && (b.Class != "wizard" || !isArcaneCaster(b)) {
+		return false
+	}
 	if id == MagicMouthSpell && b.Class != "wizard" && b.Class != "bard" {
 		return false
 	}
@@ -275,6 +278,17 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 			return "A Magic Mouth trigger does not spend a spell slot."
 		}
 		return ""
+	}
+	if spell.ID == PrivateSanctumSpell {
+		if choice == PrivateSanctumStatus {
+			if slot != 0 {
+				return "Reviewing your ward spends no slot."
+			}
+			return ""
+		}
+		if slot != 4 {
+			return "Private Sanctum placement needs a level 4 slot; higher-slot dimensions are not supported."
+		}
 	}
 	if choice == CohortIntervention {
 		return DivineInterventionReason(b, level, spell, slot)

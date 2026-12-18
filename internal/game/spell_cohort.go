@@ -139,6 +139,7 @@ type CohortPlan struct {
 	IvoryStrips    []CohortMaterial
 	Identify       []IdentifyFinding
 	Scrying        *ScryingPlan
+	PrivateSanctum *SanctumPlan
 	MagicMouth     *MagicMouthPlan
 	InstantSummons *InstantSummonsPlan
 	Glibness       *GlibnessPlan
@@ -2084,6 +2085,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if plan.Spell.ID == srd521.ScryingSpell {
 		revision = append(revision, plan.Scrying)
 	}
+	if plan.PrivateSanctum != nil {
+		revision = append(revision, plan.PrivateSanctum)
+	}
 	if plan.Spell.ID == srd521.MagicMouthSpell {
 		revision = append(revision, plan.MagicMouth)
 	}
@@ -2177,6 +2181,12 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	preview.Options = []string{spell.Label + ": " + rules}
 	if spell.ID == srd521.ScryingSpell && plan.Scrying != nil {
 		preview.Options = append(preview.Options, fmt.Sprintf("Your declared subject: %s. Retain your focus (worth %d GP). Target's roll and facts remain private.", plan.Scrying.Subject.Name, plan.Scrying.Focus.ValueGP))
+	}
+	if plan.PrivateSanctum != nil {
+		preview.Options = append(preview.Options, plan.PrivateSanctum.Placement.SanctumCube.Description()+".")
+		if choice == srd521.PrivateSanctumStatus {
+			preview.Options = append(preview.Options, "Review the current duration of your ward. No action or slot.")
+		}
 	}
 	if choice == srd521.MagicMouthTrigger {
 		preview.Options = []string{"Resolve only the authorized current event for the marked object. No new cast or cost. Recitation is private to its authorized witness."}
