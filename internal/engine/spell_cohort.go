@@ -637,6 +637,15 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		default:
 			return nil, ErrActionRefresh
 		}
+		target := first.ID
+		if first.Holder != uuid.Nil {
+			target = first.Holder
+		}
+		if ended, err := endContactIncapacitation(ctx, tx, campaignID, target, encounter); err != nil {
+			return nil, err
+		} else if ended {
+			outcome += "; the Contact Other Plane incapacitation ends"
+		}
 		result(first, outcome+". Diamond dust consumed")
 	case spell.ID == srd521.GentleReposeSpell:
 		after := plan.Holding.Coins

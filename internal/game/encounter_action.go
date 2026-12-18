@@ -185,6 +185,10 @@ func conditionReason(stats []byte, hp int, encounter *combat.Encounter, intent A
 		return "", nil
 	}
 	switch intent.Kind {
+	case srd521.ShortRest, srd521.LongRest:
+		if hp > 0 && !conditions.IsUnconscious() && conditions.HasFromSource(srd521.ConditionIncapacitated, srd521.ContactOtherPlaneSource) {
+			return "", nil
+		}
 	case srd521.SaveDamageResolve, srd521.SavingThrow:
 		// A saving throw is not an action. Conditions decide how it rolls.
 		return "", nil

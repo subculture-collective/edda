@@ -301,3 +301,32 @@ web action panel. In the terminal use `/spell identify slot=1` or
 The preview names only known objects and costs; the authenticated private
 receipt reports magic properties, Attunement, actual charges, ongoing
 spells and creating spell. Public history contains no such findings.
+
+### Contact Other Plane (ordinary isolated Wizard/Warlock source)
+
+The campaign owner can authorize the other-planar entity and its true
+answers at `PUT /campaigns/{campaign-id}/character/contact-plane`:
+`{"actor_id":"<owned caster UUID>","ruling":{"profile":"contact-plane-v1","entity_id":"<entity UUID>","entity_kind":"long-dead-sage","other_plane":true,"questions":[{"id":"<question UUID>","question":"Is the gate open?","answer":"Yes"}]}}`.
+Entity kind may be `demigod`, `long-dead-sage`, or
+`knowledgeable-entity`. A GM-authorized answer is one word; an explicitly
+`misleading_word:true` ruling permits a short phrase when one word would
+mislead. No answer is guessed or shown before confirmation.
+
+Use the ordinary prepared spell and a qualifying slot, or its Ritual
+variant. Cast time is one or eleven minutes respectively; the caster then
+makes the real DC 15 Intelligence saving throw. Success opens exactly one
+minute of campaign time and a maximum of five confirmed questions. Select
+an authorized question using the shared spell options, or use
+`/spell contact-other-plane:ask-<question UUID>` and select self. Bare
+`/spell contact-other-plane` lists live question commands. Asking spends no
+slot or action. The caster can dismiss the active contact with no action
+while not Incapacitated. A changed GM answer invalidates an outstanding preview;
+the same entity and active cast remain required. Unknown or exhausted
+questions do not disclose any answer. Failed saves roll six d6 Psychic
+damage and apply a source-bound Incapacitated instance. Only that actor's
+actual completed Long Rest or a real Greater Restoration resolution on
+that recipient ends it; other sources remain. A Short Rest does not end
+it. Optional failed-save features without a supported resume contract
+remain unavailable in this fixture; no broad Contact Patron free-cast or
+automatic-success admission is added. Only private authenticated receipts
+contain the question and answer.

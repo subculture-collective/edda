@@ -171,6 +171,9 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 	if !ok || b == nil || b.Casting == nil || b.Casting.SpellCohort == nil {
 		return false
 	}
+	if id == ContactOtherPlaneSpell && b.Class != "wizard" && b.Class != "warlock" {
+		return false
+	}
 	if id == IdentifySpell && b.Class != "bard" && b.Class != "wizard" {
 		return false
 	}

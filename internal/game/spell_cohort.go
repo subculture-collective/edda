@@ -128,6 +128,7 @@ type CohortPlan struct {
 	Lore        *srd521.LegendLoreSubject
 	IvoryStrips []CohortMaterial
 	Identify    []IdentifyFinding
+	Contact     *ContactPlan
 	// Area is the ruled area of an area spell, and Teleport Misty Step's
 	// destination.
 	Area     *CohortArea
@@ -370,6 +371,9 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	}
 	if !s.IsCohortCast() {
 		return encounter.SpendSpell(actor, intent.EntryID == "shield-of-faith")
+	}
+	if contactQuestionTarget(s, actor) {
+		return nil
 	}
 	// A strong wind disperses a cloud on its own; the caster spends nothing.
 	if s.Cohort.Choice == srd521.CohortDisperse {
@@ -966,6 +970,9 @@ func smiteTargets(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 // current distance.
 func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc domain.PlayerCharacter) {
 	p, plan := result.Preview, result.Cohort
+	if contactQuestionTarget(result, pc.ID) {
+		return
+	}
 	if timing, err := plan.Spell.CastTiming(plan.Choice, 0); err == nil && timing.MagicActionTurns > 0 {
 		p.Available, p.Reason = false, srd521.LongCastEncounterReason
 		return
@@ -1203,6 +1210,17 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			preview.Reason = srd521.DivineInterventionReason(&envelope.Build, srd521.CasterClassLevel(sheet), spell, intent.SlotLevel)
 		}
 		return result, nil
+	}
+	if spell.ID == srd521.ContactOtherPlaneSpell && choice == "" && intent.SlotLevel == 0 {
+		if now, err := ReadSpellClock(ctx, database, campaign.ID); err != nil {
+			return nil, err
+		} else if choices := ContactChoices(pc.Stats, now); len(choices) > 0 {
+			preview.Reason = "Choose a live Contact Other Plane question:"
+			for _, c := range choices {
+				preview.Reason += " /spell contact-other-plane:" + c.ID + " — " + c.Label + "."
+			}
+			return result, nil
+		}
 	}
 	if spell.ID == srd521.LegendLoreSpell && choice == "" {
 		preview.Reason = "Choose a subject named or described in your private GM ruling."
@@ -1728,6 +1746,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		worn = []bool{blocked == ""}
 	}
 	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot, plan.BreathType}
+	if plan.Spell.ID == srd521.ContactOtherPlaneSpell {
+		revision = append(revision, plan.Contact)
+	}
 	if plan.Spell.ID == srd521.IdentifySpell {
 		revision = append(revision, plan.Identify)
 	}
@@ -1758,6 +1779,17 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	preview.CostStatus = "fixture-only"
 	preview.SourceIDs = []string{"srd-5.2.1:content/spells/" + spell.ID}
 	preview.Options = []string{spell.Label + ": " + cohortRules[spell.ID]}
+	if spell.ID == srd521.ContactOtherPlaneSpell {
+		if plan.Contact != nil && plan.Contact.Dismiss {
+			preview.Options = append(preview.Options, "Dismiss the live contact; no action or spell slot.")
+		} else if plan.Contact != nil && plan.Contact.Question != nil {
+			preview.Options = append(preview.Options, "Ask: "+plan.Contact.Question.Question)
+		} else {
+			for _, c := range ContactChoices(pc.Stats, now) {
+				preview.Options = append(preview.Options, "/spell contact-other-plane:"+c.ID+" — "+c.Label)
+			}
+		}
+	}
 	if plan.Lore != nil {
 		preview.Options = append(preview.Options, "Subject: "+plan.Lore.Subject+". Four individually valued ivory strips are retained.")
 		if plan.Lore.Prior != "" {

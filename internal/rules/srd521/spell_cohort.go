@@ -278,6 +278,11 @@ func ParseCohortEntry(entry string) (CohortSpell, string, bool) {
 	if choice == "" {
 		return spell, "", true
 	}
+	if id == ContactOtherPlaneSpell {
+		if _, valid := ContactQuestion(choice); valid || choice == ContactDismiss {
+			return spell, choice, true
+		}
+	}
 	if id == LegendLoreSpell {
 		_, valid := LegendLoreChoice(choice)
 		return spell, choice, valid
@@ -292,7 +297,8 @@ func ParseCohortEntry(entry string) (CohortSpell, string, bool) {
 // FollowUp reports a choice that only reads or ends a live effect: no slot,
 // component or new effect.
 func FollowUp(choice string) bool {
-	return FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak
+	_, contactQuestion := ContactQuestion(choice)
+	return contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak
 }
 
 // SpellCohortFixture stores the isolated caster's entitlement, its entitled
@@ -734,6 +740,7 @@ type CohortCastReceipt struct {
 	// SlowCast is the Somatic-failure draw of a Slowed caster's spell.
 	SlowCast   *SlowCastReceipt  `json:"slow_cast,omitempty"`
 	Identified *IdentifiedObject `json:"identified,omitempty"`
+	Contact    *ContactReceipt   `json:"contact,omitempty"`
 	Results    []CohortResult    `json:"results"`
 	Reason     string            `json:"reason"`
 	SourceIDs  []string          `json:"source_ids"`

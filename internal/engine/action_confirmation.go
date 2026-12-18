@@ -1590,6 +1590,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if effect.TempHPRemoved, err = clearTempHPOnLongRest(ctx, tx, campaignID, pc.ID, effect); err != nil {
 			return nil, err
 		}
+		if effect.Recharge != nil && effect.Recharge.Event == srd521.LongRestCompleted {
+			if ended, err := endContactIncapacitation(ctx, tx, campaignID, pc.ID, nil); err != nil {
+				return nil, err
+			} else if ended {
+				effect.Reason += " Contact Other Plane incapacitation ends."
+			}
+		}
 		// A completed Long Rest, or Tireless on a Short Rest, removes one
 		// Exhaustion level.
 		if effect.Exhaustion, err = recoverExhaustionOnRest(ctx, tx, campaignID, pc.ID, sheet, effect); err != nil {
@@ -2165,7 +2172,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		return nil, err
 	}
 	historyNarrative, historyCalls := result.Narrative, calls
-	if prepared.Cohort != nil && (prepared.Cohort.Spell.ID == srd521.CommuneNatureSpell || prepared.Cohort.Spell.ID == srd521.LegendLoreSpell || prepared.Cohort.Spell.ID == srd521.IdentifySpell) {
+	if prepared.Cohort != nil && (prepared.Cohort.Spell.ID == srd521.CommuneNatureSpell || prepared.Cohort.Spell.ID == srd521.LegendLoreSpell || prepared.Cohort.Spell.ID == srd521.IdentifySpell || prepared.Cohort.Spell.ID == srd521.ContactOtherPlaneSpell) {
 		historyNarrative = prepared.Cohort.Spell.Label + " confirmed. Its findings are available only in the private action receipt."
 		historyCalls, err = marshalAppliedToolCalls([]AppliedToolCall{{Tool: tool}})
 		if err != nil {
