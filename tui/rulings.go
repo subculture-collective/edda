@@ -28,6 +28,7 @@ type gmControls struct {
 	owner   uuid.UUID
 	scene   *game.RulingScene
 	pending tea.Cmd
+	druidic *engine.DruidicRequest
 }
 type gmSceneMsg struct {
 	scene *game.RulingScene
@@ -52,6 +53,9 @@ func (a *App) enableRulings(user uuid.UUID) {
 const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm movement walk|climb|swim not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm hearing (private current listener contacts) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION"
 
 func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
+	if cmd, handled := a.updateDruidic(msg); handled {
+		return cmd, true
+	}
 	g := &a.records.gm
 	switch m := msg.(type) {
 	case gmSceneMsg:

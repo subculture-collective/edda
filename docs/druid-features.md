@@ -143,3 +143,21 @@ other qualified feat at 19. A test now pins those grants for the Druid.
   not done here.
 - Nature's Ward's Poisoned immunity applies to condition instances applied
   during an encounter; the other condition paths keep their own rules.
+
+### Druidic inscriptions
+
+An isolated Druid knows Druidic and always prepares **Speak with Animals**.
+That spell does not use one of the Druid's ordinary prepared choices. It can
+use a spell slot or the usual Ritual timing. The spell’s effect is distinct
+from reading Druidic.
+
+In a known current scene outside an encounter, a character who knows Druidic
+can leave a short, hidden message. Other knowers in the same scene can see and
+read it without a check. A character who does not know Druidic can confirm an
+Intelligence (Investigation) search (DC 15); success shows only the presence of
+writing. Edda does not guess whether magic can decipher it. In the terminal
+use `/druidic`, `/druidic write MESSAGE`, or `/druidic search`; the latter two
+require `/confirm-druidic` and can be canceled with `/cancel-druidic`.
+
+The author, location, and reader are bound by the server. Generic history and
+other actors' receipts contain neither the message nor who found it.
