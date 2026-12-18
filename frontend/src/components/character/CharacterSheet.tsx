@@ -84,6 +84,8 @@ export function CharacterSheet({ campaignId, className, initialPreview }: Charac
       {activeCampaignId && character.sheet?.capabilities.some(c => c.id === 'remarkable-athlete' && c.playable) &&
         <ChampionInitiative key={'champion:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet?.scope.startsWith('multiclass-') && activeCampaignId && <MulticlassAdvancement key={'multiclassadvancement:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
+      {activeCampaignId && character.sheet?.scope.startsWith('fighter-') && character.sheet.capabilities.some(entry => entry.id === 'weapon-mastery' && entry.source_id?.endsWith('/fighter/weapon-mastery')) &&
+        <HunterChoices mastery fighterMasteryCount={character.level >= 16 ? 6 : character.level >= 10 ? 5 : character.level >= 4 ? 4 : 3} key={'fighter-mastery:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet?.scope.startsWith('ranger-') && character.sheet.scope.endsWith('-features-isolated-fixture') &&
         character.sheet.capabilities.some(entry => entry.id === 'weapon-mastery') &&
         <HunterChoices mastery key={'mastery:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}

@@ -1508,12 +1508,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = effect, "srd_effect", "Spirit Guardians"
 		narrative = fmt.Sprintf("%s Level %d slots %d to %d.", effect.Reason, request.Intent.SlotLevel, effect.SlotsBefore, effect.SlotsAfter)
-	} else if request.Intent.Kind == srd521.RangerMasteryChoice {
-		change, err := saveRangerMastery(ctx, tx, campaignID, pc, sheet, request.Intent.EntryID, false)
+	} else if srd521.IsWeaponMasteryChoice(request.Intent.Kind) {
+		change, err := saveWeaponMastery(ctx, tx, campaignID, pc, sheet, request.Intent.Kind, request.Intent.EntryID, false)
 		if err != nil {
 			return nil, err
 		}
 		receipt, tool, label = change, "srd_ranger_mastery", "Ranger Weapon Mastery"
+		if request.Intent.Kind == srd521.FighterMasteryChoice {
+			tool, label = "srd_fighter_mastery", "Fighter Weapon Mastery"
+		}
 		narrative = "Mastered weapon kinds: " + strings.Join(change.After, " and ") + "."
 	} else if request.Intent.Kind == srd521.HunterChoice {
 		var envelope struct {
@@ -1573,7 +1576,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			if effect.Recharge == nil || effect.Recharge.Event != srd521.LongRestCompleted {
 				return nil, ErrActionRefresh
 			}
-			change, err := saveRangerMastery(ctx, tx, campaignID, pc, sheet, mastery, true)
+			change, err := saveWeaponMastery(ctx, tx, campaignID, pc, sheet, "", mastery, true)
 			if err != nil {
 				return nil, err
 			}

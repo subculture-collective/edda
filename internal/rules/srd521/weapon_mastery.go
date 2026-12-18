@@ -103,6 +103,9 @@ func WeaponMastery(sheet *CharacterSheet, stats []byte, weapon string) (string, 
 	if err != nil {
 		return "", err
 	}
+	if count := FighterMasteryCount(sheet); count != 0 && !correctMasteryKinds(choices, FighterMasteryWeapons(), count) {
+		return "", nil
+	}
 	if !slices.Contains(choices, w.Name) {
 		return "", nil
 	}

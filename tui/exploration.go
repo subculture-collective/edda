@@ -45,7 +45,7 @@ const (
 var explorationUsage = map[string]string{
 	doorControl:   "Use /door to list the doors you know here, /door <number> to preview opening one; then /confirm-door or /cancel-door.",
 	travelControl: "Use /travel slow, /travel normal or /travel fast to list destinations, then /travel <pace> <number> to preview one hour of travel; then /confirm-travel or /cancel-travel.",
-	restControl:   "Use /rest short or /rest long, optionally book=CANTRIP,CANTRIP,CANTRIP:RITUAL,RITUAL, hunter=OPTION, (Short Rest only) arcane-recovery=1,2 or (Long Rest only) weapon-mastery=OLD>NEW. Use /rest hunter OPTION or /rest mastery FIRST SECOND for initial choices; /rest mastery list shows weapons; use underscores for spaces in weapon names, then /confirm-rest or /cancel-rest.",
+	restControl:   "Use /rest short or /rest long, optionally book=CANTRIP,CANTRIP,CANTRIP:RITUAL,RITUAL, hunter=OPTION, (Short Rest only) arcane-recovery=1,2 or (Long Rest only) weapon-mastery=OLD>NEW. Use /rest hunter OPTION or /rest mastery FIRST SECOND for initial Ranger choices; /rest fighter-mastery WEAPON WEAPON WEAPON [WEAPON ...] for the exact Fighter count; /rest mastery list shows weapons; use underscores for spaces in weapon names, then /confirm-rest or /cancel-rest.",
 	mountControl:  "Use /mount ride, independent, dismount, move, dash, dodge or disengage, then /confirm-mount or /cancel-mount.",
 	dropControl:   "Use /drop-prone, then /confirm-drop-prone or /cancel-drop-prone.",
 	stepControl:   "Use /step, then /confirm-step or /cancel-step.",
@@ -148,7 +148,7 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 	// pending journey or rest before starting or confirming the other.
 	if *pending != nil && (control == travelControl || control == restControl) {
 		kind := (*pending).Intent.Kind
-		rest := kind == srd521.LongRest || kind == srd521.ShortRest || kind == srd521.HunterChoice || kind == srd521.RangerMasteryChoice
+		rest := kind == srd521.LongRest || kind == srd521.ShortRest || kind == srd521.HunterChoice || srd521.IsWeaponMasteryChoice(kind)
 		if rest != (control == restControl) {
 			a.systemSay("Confirm or cancel the pending rest or travel first.")
 			return nil
@@ -193,6 +193,8 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 	if control == restControl {
 		if len(args) == 2 && args[0] == "hunter" {
 			choice, numbers = srd521.HunterChoice+"+"+args[1], nil
+		} else if len(args) >= 2 && args[0] == "fighter-mastery" && (len(args) == 2 && args[1] == "list" || len(args) >= 4 && len(args) <= 7) {
+			choice, numbers = srd521.FighterMasteryChoice+"+"+strings.Join(args[1:], ">"), nil
 		} else if len(args) == 2 && args[0] == "mastery" && args[1] == "list" {
 			choice, numbers = srd521.RangerMasteryChoice+"+list", nil
 		} else if len(args) == 3 && args[0] == "mastery" {
@@ -286,7 +288,7 @@ func (a *App) explorationPrepared(msg explorationPreparedMsg) {
 		}
 		target, destination = chosen.ID, " Destination: "+chosen.Label+"."
 	}
-	if !preview.Available && msg.control == restControl && preview.Intent.Kind == srd521.RangerMasteryChoice && preview.Intent.EntryID == "list" && len(preview.Options) > 0 {
+	if !preview.Available && msg.control == restControl && srd521.IsWeaponMasteryChoice(preview.Intent.Kind) && preview.Intent.EntryID == "list" && len(preview.Options) > 0 {
 		a.systemSay(strings.Join(preview.Options, " ") + " " + usage)
 		return
 	}

@@ -159,7 +159,7 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	if intent.Kind == srd521.LongRest {
 		return prepareResourceful(ctx, database, campaign, pc, intent, lock)
 	}
-	if srd521.IsLifecycle(intent.Kind) || intent.Kind == srd521.HunterChoice || intent.Kind == srd521.RangerMasteryChoice {
+	if srd521.IsLifecycle(intent.Kind) || intent.Kind == srd521.HunterChoice || srd521.IsWeaponMasteryChoice(intent.Kind) {
 		return prepareLifecycle(ctx, campaign, pc, intent)
 	}
 	if intent.Kind == srd521.DetectMagicStudy {

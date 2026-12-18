@@ -414,7 +414,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	}
 	unavailable := func(reason string) (*StoredAction, error) { p.Available = false; p.Reason = reason; return result, nil }
 	active := encounter != nil && encounter.Status == "active"
-	if active && (intent.Kind == srd521.HunterChoice || intent.Kind == srd521.RangerMasteryChoice) {
+	if active && (intent.Kind == srd521.HunterChoice || srd521.IsWeaponMasteryChoice(intent.Kind)) {
 		p.Encounter = nil
 		return unavailable("Make an initial class feature choice outside an encounter.")
 	}
