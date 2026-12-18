@@ -925,3 +925,17 @@ after that boundary. **Review your illusion’s current phase** reports the
 caster’s saved state without replaying its performance. The game does not
 generate audio or interpret scripts as instructions. Contact-based discovery
 and Study remain separate.
+### Agreed Glass Bottle (bounded Shatter target)
+
+The campaign owner can POST `/rulings/glass-bottle` with `actor_id`,
+`location_id`, `object_id` and profile `tiny-fragile-glass-bottle-13-2-v1`.
+This confirms one previously known, visible, nonmagical, unattended scene
+object with explicit AC 13 as a Tiny fragile Glass Bottle (2 HP). Its printed
+capacity is 1½ pints; this adapter neither fills it nor tracks liquid. It does
+not infer material, capacity, liquid contents, or hit points for other glass
+objects. Shatter now damages this exact object persistently and a bottle at
+zero HP no longer appears among spell targets. A second ruling cannot
+replace the profile or reset HP. The damage receipt does not publish GM-only
+object properties. Ordinary Shatter spell confirmation is unchanged; no new
+player-facing object action, filling, spilled-liquid effects, alternate
+rolled HP selector, or True Polymorph mode is supplied. #1731 remains open.

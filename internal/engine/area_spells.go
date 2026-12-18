@@ -1024,6 +1024,13 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 					taken = append(taken, fmt.Sprintf("%d %s", roll.Total, roll.Type))
 				}
 				outcome = "takes " + strings.Join(taken, " and ") + " damage"
+				if spell.ID == srd521.ShatterSpell && o.GlassBottle != nil {
+					resolved, err := applyAgreedGlassBottleDamage(ctx, tx, campaignID, o, rolls)
+					if err != nil {
+						return err
+					}
+					outcome += "; " + resolved
+				}
 			}
 			r.Results = append(r.Results, srd521.CohortResult{TargetID: o.ID.String(), Target: o.Name, Outcome: outcome})
 		}

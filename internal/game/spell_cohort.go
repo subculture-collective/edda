@@ -60,9 +60,10 @@ type CohortTarget struct {
 	Cover string
 	// Defense is a creature's trusted Armor Class and save facts, read only
 	// by the spells that need them. Object holds an object's facts.
-	Defense *SpellDefense
-	Object  *ObjectFacts
-	Burning bool
+	Defense     *SpellDefense
+	Object      *ObjectFacts
+	GlassBottle *GlassBottle
+	Burning     bool
 	// Instance is the condition instance a Lesser Restoration target names.
 	Instance string
 }
