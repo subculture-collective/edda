@@ -624,6 +624,33 @@ func finishResolvedSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.U
 	if note := attack.RollNote(); note != "" {
 		outcome += " " + note
 	}
+
+	if attack.Outcome == "miss" && t.Kind == "creature" && srd521.EvokerPotentAttackEligible(sheet, spell) {
+		count := srd521.CantripTier(plan.Level)
+		if cantrip.Fixed {
+			count = cantrip.Dice
+		}
+		rolled, total, err := srd521.RollCohortDice(count, cantrip.Sides, dice)
+		if err != nil {
+			return nil, err
+		}
+		half := total / 2
+		r.Dice = append(r.Dice, rolled...)
+		r.Total += half
+		r.SourceIDs = append(r.SourceIDs, srd521.EvokerPotentAttackSource)
+		taken := 0
+		note := ""
+		if half > 0 {
+			h, err := damageAreaTarget(ctx, tx, campaignID, t.ID, false, []srd521.DamagePart{{Type: cantrip.Type, Amount: half}}, "spell-"+request.ActionID.String(), encounter, dice)
+			if err != nil {
+				return nil, err
+			}
+			taken, note = h.Taken, h.Note
+		}
+		outcome += fmt.Sprintf(": Potent Cantrip deals %d %s damage (half, rounded down); no additional effect", taken, cantrip.Type) + note
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
+		return rolled, nil
+	}
 	if attack.Outcome == "miss" && spell.ID != srd521.AcidArrowSpell {
 		if spell.ID == srd521.IceKnifeSpell {
 			outcome += ": no Piercing damage"

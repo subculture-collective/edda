@@ -1489,3 +1489,46 @@ func TestTUIProgrammedIllusionTriggerCancelConfirmAndRetry(t *testing.T) {
 		t.Fatalf("source entry or targets changed: %+v", got)
 	}
 }
+
+
+type potentAttackMock struct{ spellMock }
+
+func (m *potentAttackMock) PreviewSpellCohort(ctx context.Context, campaign uuid.UUID, entry string, slot int) (*game.ActionPreview, error) {
+	p, err := m.spellMock.PreviewSpellCohort(ctx, campaign, entry, slot)
+	if p != nil && entry == "ray-of-frost" {
+		p.Options = []string{"Potent Cantrip: missed attacks against creatures deal half damage and no rider."}
+	}
+	return p, err
+}
+func TestTUIPotentRayMissPreviewCancelRetry(t *testing.T) {
+	m := &potentAttackMock{spellMock: spellMock{targets: []game.ActionTarget{{ID: uuid.New(), Label: "Known rival"}}}}
+	m.fail = true
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 240, Height: 60})
+	a = model.(App)
+	send := func(s string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: s})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/spell ray-of-frost 1")
+	if !strings.Contains(a.narrativeView().View(), "half damage and no rider") {
+		t.Fatal("source note missing")
+	}
+	send("/cancel-spell")
+	send("/confirm-spell")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel wrote")
+	}
+	send("/spell ray-of-frost 1")
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].TargetID != m.targets[0].ID {
+		t.Fatalf("retry changed the cast: %+v", m.requests)
+	}
+}

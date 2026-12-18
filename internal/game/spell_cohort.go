@@ -2218,6 +2218,11 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.SourceIDs = append(preview.SourceIDs, srd521.FamiliarTouchSource)
 		preview.Options = append(preview.Options, "Deliver this touch through your familiar. Spend its own Reaction, not yours, alongside the normal spell cast.")
 	}
+	if srd521.EvokerPotentAttackEligible(sheet, spell) {
+		preview.Options = append(preview.Options, "Potent Cantrip: a missed attack against a creature deals half damage, rounded down, and no rider. Objects are unaffected on a miss.")
+		preview.SourceIDs = append(preview.SourceIDs, srd521.EvokerPotentAttackSource)
+	}
+
 	if spell.ID == srd521.ScryingSpell && plan.Scrying != nil {
 		preview.Options = append(preview.Options, fmt.Sprintf("Your declared subject: %s. Retain your focus (worth %d GP). Target's roll and facts remain private.", plan.Scrying.Subject.Name, plan.Scrying.Focus.ValueGP))
 	}
