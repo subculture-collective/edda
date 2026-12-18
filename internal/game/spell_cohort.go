@@ -1106,7 +1106,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 	if plan.Spell.ID == srd521.DetectThoughtsSpell && plan.Choice == srd521.CohortSense {
 		return
 	}
-	if !slices.Contains(cohortEncounterSpells, plan.Spell.ID) && plan.Choice != srd521.CohortDisperse && plan.SurfaceThought == nil {
+	if !slices.Contains(cohortEncounterSpells, plan.Spell.ID) && plan.Choice != srd521.CohortDisperse && plan.SurfaceThought == nil && plan.Choice != srd521.CohortOtherworldlyLeap {
 		p.Available, p.Reason = false, cohortUnavailableEncounter
 		return
 	}
@@ -1177,7 +1177,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		case srd521.AlterSelfSpell, srd521.ArcaneEyeSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.MassHealingWord, srd521.HealingWordSpell, srd521.PowerWordHealSpell:
 			return t.ID != pc.ID
 		// The encounter holds one player character, so a buff touches only it.
-		case srd521.MisleadSpell, srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.EnlargeReduceSpell:
+		case srd521.JumpSpell, srd521.MisleadSpell, srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.EnlargeReduceSpell:
 			return t.ID != pc.ID
 		case srd521.DivineFavorSpell, srd521.DispelEvilAndGoodSpell, srd521.HeroismSpell, srd521.MirrorImageSpell, srd521.FireShieldSpell, srd521.ExpeditiousRetreatSpell, srd521.HasteSpell, srd521.ConjureMinorElementalsSpell:
 			return t.ID != pc.ID
@@ -2693,7 +2693,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case dragon.Free:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.FeatureDragonCompanion, Amount: 1})
 		preview.Options = append(preview.Options, "Cast at level 5 without a spell slot, once per Long Rest.")
-	case !srd521.ChainCast(choice) && choice != srd521.ContactPatronChoice && choice != srd521.CohortWhispersGrave && choice != srd521.CohortMaskOfManyFaces && choice != srd521.CohortMistyVisions && choice != srd521.CohortDistantRealms && (intent.SlotLevel < spell.Level || intent.SlotLevel > 9):
+	case !srd521.ChainCast(choice) && choice != srd521.ContactPatronChoice && choice != srd521.CohortWhispersGrave && choice != srd521.CohortMaskOfManyFaces && choice != srd521.CohortMistyVisions && choice != srd521.CohortDistantRealms && choice != srd521.CohortOtherworldlyLeap && (intent.SlotLevel < spell.Level || intent.SlotLevel > 9):
 		slotMissing = fmt.Sprintf("%s needs a level %d or higher slot.", spell.Label, spell.Level)
 	case choice == srd521.CohortSignature:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: "signature-spells", Amount: 1})
@@ -2720,6 +2720,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case choice == srd521.CohortMaskOfManyFaces:
 		preview.SourceIDs = append(preview.SourceIDs, srd521.MaskOfManyFacesSource)
 		preview.Options = append(preview.Options, "Mask of Many Faces: cast Disguise Self with its usual components and Magic action, no spell slot.")
+	case choice == srd521.CohortOtherworldlyLeap:
+		preview.SourceIDs = append(preview.SourceIDs, srd521.OtherworldlyLeapSource)
+		preview.Options = append(preview.Options, "Otherworldly Leap: cast Jump on yourself without a slot. Normal components and Bonus Action apply.")
 	case choice == srd521.CohortWhispersGrave:
 		preview.SourceIDs = append(preview.SourceIDs, srd521.WhispersGraveSource)
 		preview.Options = append(preview.Options, "Whispers of the Grave casts Speak with Dead without a spell slot. No separate undead control or action is created.")

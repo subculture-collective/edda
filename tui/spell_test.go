@@ -2396,3 +2396,42 @@ func TestTUIDistantRealmsCancelConfirmRetry(t *testing.T) {
 		t.Fatalf("source entry or targets changed: %+v", got)
 	}
 }
+
+func TestTUIOtherworldlyLeapCancelAndRetry(t *testing.T) {
+	m := &spellMock{max: 1}
+	for _, label := range []string{"Mira (self)"} {
+		m.targets = append(m.targets, game.ActionTarget{ID: uuid.New(), Label: label})
+	}
+	m.fail = true
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
+	a = model.(App)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	shows := func(want string) {
+		t.Helper()
+		if !strings.Contains(a.narrativeView().View(), want) {
+			t.Fatalf("missing %q:\n%s", want, a.narrativeView().View())
+		}
+	}
+	send("/spell jump:otherworldly-leap 1")
+	shows("Mira (self)")
+	send("/cancel-spell")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel spent an invocation")
+	}
+	send("/spell jump:otherworldly-leap 1")
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.entry != "jump:otherworldly-leap" || m.requests[0].TargetID != m.targets[0].ID {
+		t.Fatal(m.requests)
+	}
+}

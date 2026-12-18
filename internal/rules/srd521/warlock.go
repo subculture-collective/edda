@@ -451,7 +451,7 @@ func projectWarlockFeatures(sheet *CharacterSheet, level int, f *FeatureFixture)
 			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Mask of Many Faces (cast Disguise Self without a spell slot)", MaskOfManyFacesSource, true})
 		case FeatureArmorOfShadows:
 			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Armor of Shadows (cast Mage Armor on yourself without a slot)", armorOfShadowsSource, true})
-		case FeatureWhispersGrave, FeatureEldritchMind, FeatureEldritchSpear, FeatureFiendishVigor, FeatureDevilsSight, FeatureRepelling, FeatureThirsting, FeatureLifedrinker, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths:
+		case FeatureOtherworldlyLeap, FeatureWhispersGrave, FeatureEldritchMind, FeatureEldritchSpear, FeatureFiendishVigor, FeatureDevilsSight, FeatureRepelling, FeatureThirsting, FeatureLifedrinker, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths:
 			projectMoreInvocation(sheet, invocation)
 		case FeatureGiftOfTheProtectors:
 			label := fmt.Sprintf("Gift of the Protectors (a page of your Book of Shadows holds up to %d names; the first named creature reduced to 0 HP but not killed outright drops to 1 HP instead, once until a Long Rest; %d now written)", BookCapacity(sheet), len(f.BookNames))
@@ -548,6 +548,9 @@ func warlockCastIDs(b *Build, level int) []string {
 	if hasInvocation(b, FeatureWhispersGrave) && level >= WhispersGraveLevel {
 		ids = append(ids, SpeakDeadSpell)
 	}
+	if hasInvocation(b, FeatureOtherworldlyLeap) {
+		ids = append(ids, JumpSpell)
+	}
 	if hasInvocation(b, FeatureGiftOfTheDepths) {
 		ids = append(ids, WaterBreathingSpell)
 	}
@@ -600,6 +603,10 @@ func WarlockAccessReason(b *Build, level int, spell CohortSpell, choice string, 
 		}
 	case spell.ID == FindFamiliarSpell && !prepared:
 		return "Choose Pact of the Chain to cast Find Familiar without a spell slot."
+	case choice == CohortOtherworldlyLeap:
+		if spell.ID != JumpSpell || level < InvocationMinimumLevel || !hasInvocation(b, FeatureOtherworldlyLeap) || slot != 0 {
+			return "Otherworldly Leap casts only Jump for yourself with no slot."
+		}
 	case choice == CohortWhispersGrave:
 		if spell.ID != SpeakDeadSpell || level < WhispersGraveLevel || !hasInvocation(b, FeatureWhispersGrave) {
 			return "Whispers of the Grave requires Warlock level 7 and the chosen invocation, and casts only Speak with Dead."
@@ -680,6 +687,8 @@ func WarlockAccessReason(b *Build, level int, spell CohortSpell, choice string, 
 		return "Fiendish Vigor casts False Life without a slot; choose that casting."
 	case !prepared && spell.ID == InvisibilitySpell && !slices.Contains(b.Features.MysticArcanum, spell.ID):
 		return "One with Shadows casts Invisibility without a slot; choose that casting."
+	case spell.ID == JumpSpell && !prepared:
+		return "Otherworldly Leap casts Jump without a slot; choose that casting."
 	case spell.ID == SpeakDeadSpell && !prepared:
 		return "Choose Whispers of the Grave to cast Speak with Dead, without a spell slot."
 	case !prepared && spell.ID == WaterBreathingSpell && !slices.Contains(b.Features.MysticArcanum, spell.ID):
@@ -695,6 +704,9 @@ func warlockChoices(b *Build, spell CohortSpell) []SpellChoice {
 	var out []SpellChoice
 	if spell.ID == FindFamiliarSpell && hasInvocation(b, FeaturePactOfTheChain) {
 		out = append(out, chainCastChoices()...)
+	}
+	if spell.ID == JumpSpell && hasInvocation(b, FeatureOtherworldlyLeap) {
+		out = append(out, SpellChoice{ID: CohortOtherworldlyLeap, Label: "Otherworldly Leap: cast Jump on yourself without a slot", Slotless: true})
 	}
 	if spell.ID == SpeakDeadSpell && hasInvocation(b, FeatureWhispersGrave) {
 		out = append(out, SpellChoice{ID: CohortWhispersGrave, Label: "Whispers of the Grave: cast Speak with Dead without a spell slot", Slotless: true})
@@ -790,6 +802,9 @@ func projectWarlockCasting(sheet *CharacterSheet, b *Build, level int) error {
 		}
 		if id == FindFamiliarSpell && hasInvocation(b, FeaturePactOfTheChain) {
 			sourceID = PactOfTheChainSource
+		}
+		if id == JumpSpell && hasInvocation(b, FeatureOtherworldlyLeap) {
+			sourceID = OtherworldlyLeapSource
 		}
 		if id == SpeakDeadSpell && hasInvocation(b, FeatureWhispersGrave) {
 			sourceID = WhispersGraveSource

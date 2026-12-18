@@ -291,6 +291,8 @@ func WarlockGrants(b *Build, level int) []WarlockGrant {
 			add(GrantInvocation, instance, "spell", DisguiseSelfSpell, MaskOfManyFacesSource)
 		case FeatureArmorOfShadows:
 			add(GrantInvocation, instance, "spell", MageArmorSpell, source)
+		case FeatureOtherworldlyLeap:
+			add(GrantInvocation, instance, "spell", JumpSpell, OtherworldlyLeapSource)
 		case FeatureWhispersGrave, FeatureEldritchSpear, FeatureRepelling, FeatureFiendishVigor, FeatureLifedrinker:
 			moreInvocationGrants(func(kind, id string) { add(GrantInvocation, instance, kind, id, source) }, invocation)
 		case FeaturePactOfTheTome:
@@ -573,7 +575,7 @@ func warlockOpenChoices(b *Build, level int) []CreationChoice {
 		try("invocation/"+FeatureArmorOfShadows, "Eldritch Invocation: Armor of Shadows")
 		try("invocation/"+FeaturePactOfTheBlade, "Eldritch Invocation: Pact of the Blade")
 		try("invocation/"+FeaturePactOfTheChain, "Eldritch Invocation: Pact of the Chain")
-		for _, id := range []string{FeatureWhispersGrave, FeatureEldritchMind, FeatureDevilsSight, FeatureFiendishVigor, FeatureThirsting, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths, FeatureGiftOfTheProtectors} {
+		for _, id := range []string{FeatureOtherworldlyLeap, FeatureWhispersGrave, FeatureEldritchMind, FeatureDevilsSight, FeatureFiendishVigor, FeatureThirsting, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths, FeatureGiftOfTheProtectors} {
 			try("invocation/"+id, "Eldritch Invocation: "+invocationName(id))
 		}
 		for _, damageType := range LifedrinkerTypes {

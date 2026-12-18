@@ -1060,7 +1060,7 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 		r.SlotLevel = slot
 	case ChainCast(choice):
 		r.SlotLevel = spell.Level
-	case MyriadFormsCast(b, CohortCastingLevel(sheet, spell), spell, choice) || choice == CohortDistantRealms || choice == CohortMistyVisions || choice == CohortMaskOfManyFaces || choice == CohortWhispersGrave:
+	case MyriadFormsCast(b, CohortCastingLevel(sheet, spell), spell, choice) || choice == CohortDistantRealms || choice == CohortMistyVisions || choice == CohortMaskOfManyFaces || choice == CohortWhispersGrave || choice == CohortOtherworldlyLeap:
 		r.SlotLevel = spell.Level
 	case choice == ContactPatronChoice:
 		b.Features.ContactPatronSpent = 1
@@ -1139,6 +1139,9 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	case choice == CohortArcanum:
 		cost += fmt.Sprintf("; Mystic Arcanum at level %d, no spell slot, until a Long Rest", r.SlotLevel)
 		r.SourceIDs = append(r.SourceIDs, mysticArcanumSource)
+	case choice == CohortOtherworldlyLeap:
+		cost += "; Otherworldly Leap, on yourself, no spell slot"
+		r.SourceIDs = append(r.SourceIDs, OtherworldlyLeapSource)
 	case choice == CohortShadows:
 		cost += "; Armor of Shadows, on yourself, no spell slot"
 		r.SourceIDs = append(r.SourceIDs, armorOfShadowsSource)

@@ -982,3 +982,6 @@ Use the GM “Known ready fire fuel” ruling or `/gm tinderbox-fire NUMBER expo
 
 ### Bullseye Lantern directional cone
 Use the GM “Bullseye Lantern directional cone” ruling or `/gm bullseye NUMBER [target NUMBER ...]`. Select the actual carried lantern and known targets inside its actual directional beam; the server checks current target distances and binds the rule to the lantern and scene. Outside and unknown direction remain dark unless another source illuminates them. The ruling does not light the lantern or spend fuel. Its separate ignition and extinguishing use the normal lamp item confirmation, and its light ends with the actual fuel.
+
+### Otherworldly Leap
+An entitled Warlock of level 2 or higher who selected Otherworldly Leap may cast Jump on themself as a Bonus Action with its normal components and no spell slot. Use /spell jump:otherworldly-leap 1 and confirm. The existing Jump movement, expiry, and dismissal owners remain authoritative.
