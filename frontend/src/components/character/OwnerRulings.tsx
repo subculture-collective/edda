@@ -162,7 +162,9 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
       const mode = value('mode'), check = value('movement_check');
       setDraft({ method: 'POST', path: path('rulings', 'movement-step'),
         body: { actor_id: actor, location_id, revision: movement_revision, mode, check },
-        summary: `For ${name}, the next 5-foot ${mode} step: check ${check}. The movement is resolved separately.` });
+        summary: mode === 'acrobatic-wall' || mode === 'acrobatic-liquid'
+          ? `For ${name}, cross 10 feet of ${mode === 'acrobatic-wall' ? 'wall' : 'liquid'} and end on safe ground. Check ${check}. The player confirms movement separately.`
+          : `For ${name}, the next 5-foot ${mode} step: check ${check}. The movement is resolved separately.` });
 
     } else if(kind==='oil-square'&&location_id&&oil_square_revision){
       const distance=Number(value('oil_distance')), next_step=value('oil_membership')==='step', members=values.getAll('oil_member').map(String);
@@ -290,7 +292,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
             <label className="block">Good road<select className={field} required name="road"><option value="">Choose road quality</option><option value="yes">Yes</option><option value="no">No</option></select></label>
           </>}
           {kind === 'movement' && <>
-            <label className="block">Mode<select className={field} required name="mode"><option>walk</option><option>climb</option><option>swim</option></select></label>
+            <label className="block">Mode<select className={field} required name="mode"><option>walk</option><option>climb</option><option>swim</option><option value="acrobatic-wall">Acrobatic Movement: wall</option><option value="acrobatic-liquid">Acrobatic Movement: liquid</option></select></label>
             <label className="block">Surface or water check<select className={field} required name="movement_check"><option value="">Choose ruling</option><option value="not-required">Not required</option><option value="required-unresolved">Required, not resolved</option><option value="required-passed">Required and successfully adjudicated</option></select></label>
           </>}
           {kind === 'altitude' && <>

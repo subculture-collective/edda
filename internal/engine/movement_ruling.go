@@ -12,7 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// DeclareMovementStep adjudicates the next 5-foot step for the campaign
+// DeclareMovementStep adjudicates the next movement step for the campaign
 // owner's active player. It never changes movement or rolls a check.
 func (e *Engine) DeclareMovementStep(ctx context.Context, campaign, owner uuid.UUID, r game.MovementRuling) error {
 	if owner == uuid.Nil {

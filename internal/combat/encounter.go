@@ -431,6 +431,10 @@ type Encounter struct {
 	// ruledStepExtra is an ephemeral, owner-authorized movement surcharge.
 	// It is set from a revalidated next-step ruling before preview or confirm.
 	ruledStepExtra int
+	// ruledStepFeet is the GM-authorized ordinary movement distance. It is
+	// normally five feet; Acrobatic Movement uses ten feet to cross a wall or
+	// liquid surface and end on safe ground.
+	ruledStepFeet int
 	// jumpFeet comes from this action's live spell check. Never save it for reuse.
 	jumpFeet int
 
@@ -845,8 +849,10 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 			e.Budget.JumpUsed = true
 			e.jumpFeet = 0
 		} else {
-			e.Budget.Moved += 5
+			e.Budget.Moved += e.ruledMovementFeet()
 		}
+		e.ruledStepExtra = 0
+		e.ruledStepFeet = 0
 	case srd521.WildResurgenceUse:
 		// Once on each of the Druid's turns, with no action.
 		if e.Budget.ResurgenceUsed {
@@ -1618,12 +1624,13 @@ func (e *Encounter) moveCostFor(kind string) (int, error) {
 		}
 		return srd521.SpellJumpCost(e.jumpFeet, e.Budget.JumpUsed, e.Budget.Movement)
 	}
-	cost := 5 + e.ruledStepExtra
+	feet := e.ruledMovementFeet()
+	cost := feet + e.ruledStepExtra
 	if e.Active().IsProne() {
-		cost += 5
+		cost += feet
 	}
 	if e.Difficult(e.Active().ID) {
-		cost += 5
+		cost += feet
 	} else {
 		cost += e.minorElementalsGroundFeet(kind)
 	}
@@ -1636,9 +1643,16 @@ func (e *Encounter) moveCostFor(kind string) (int, error) {
 		if err != nil {
 			return cost, err
 		}
-		cost += 5 * extra
+		cost += feet * extra
 	}
 	return cost, nil
+}
+
+func (e *Encounter) ruledMovementFeet() int {
+	if e.ruledStepFeet > 0 {
+		return e.ruledStepFeet
+	}
+	return 5
 }
 
 // PlayerAttackDisadvantage names the durable facts that give the player's

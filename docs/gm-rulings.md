@@ -190,6 +190,13 @@ Prone combinations, and climbing/swimming along target-relative paths
 remain unavailable in this bounded movement slice. Jumps and landing
 geometry are not implemented here.
 
+The same form supports a 10-foot [Acrobatic Movement](monk-and-unarmed-strike.md#acrobatic-movement-805)
+crossing. Choose `acrobatic-wall` or `acrobatic-liquid` only when the Monk can
+finish on safe ground. In the terminal, use `/gm movement acrobatic-wall
+not-required` or `/gm movement acrobatic-liquid not-required` when the crossing
+requires no check. After `/confirm-gm`, the player uses `/step` to review the
+cost and `/confirm-step` or `/cancel-step` to decide.
+
 ### Enrolled walking travel party (T01)
 
 From the owner GM scene, select the enrolled walking travel party and explicitly

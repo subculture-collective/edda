@@ -114,6 +114,53 @@ func TestTUICreationChoicePreviewConfirmRetryAndCancel(t *testing.T) {
 	shows("No starting equipment, subclass or feat choice is open")
 }
 
+func TestTUIMonkOpenHandChoicePreviewConfirmRetryAndCancel(t *testing.T) {
+	m := &creationChoiceMock{choices: []srd521.CreationChoice{{Kind: srd521.ChooseSubclass, EntryID: "warrior-of-the-open-hand", Label: "Warrior of the Open Hand"}}}
+	m.fail = true
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 400, Height: 80})
+	a = model.(App)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	shows := func(want string) {
+		t.Helper()
+		if !strings.Contains(a.narrativeView().View(), want) {
+			t.Fatalf("missing %q:\n%s", want, a.narrativeView().View())
+		}
+	}
+	send("/choices")
+	shows("/choose warrior-of-the-open-hand: Warrior of the Open Hand")
+	send("/choose warrior-of-the-open-hand")
+	shows("/confirm-choice to save it")
+	send("/cancel-choice")
+	shows("nothing was saved")
+	if a.creationChoiceRequest != nil || len(m.requests) != 0 {
+		t.Fatal("cancel selected Open Hand")
+	}
+	send("/choose warrior-of-the-open-hand")
+	id := a.creationChoiceRequest.ActionID
+	send("/confirm-choice")
+	shows("Delivery uncertain")
+	if a.creationChoiceRequest == nil || a.creationChoiceRequest.ActionID != id {
+		t.Fatal("lost response changed Open Hand request")
+	}
+	m.fail = false
+	send("/confirm-choice")
+	if a.creationChoiceRequest != nil || len(m.requests) != 2 || m.requests[0].ActionID != m.requests[1].ActionID {
+		t.Fatal("Open Hand confirmation did not retry exactly once")
+	}
+	m.choices = nil
+	send("/choices")
+	shows("No starting equipment, subclass or feat choice is open")
+}
+
 func TestTUIChampionSelection(t *testing.T) {
 	m := &creationChoiceMock{choices: []srd521.CreationChoice{
 		{Kind: srd521.ChooseSubclass, EntryID: "champion", Label: "Champion"},

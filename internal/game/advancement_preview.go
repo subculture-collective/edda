@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -41,23 +42,42 @@ func prepareAdvancement(ctx context.Context, campaign domain.Campaign, pc domain
 		return result, nil
 	}
 	p.Available, p.Reason = true, ""
-	if t.Entry {
+	if t.Class == "monk" && !t.Entry {
+		level := t.ClassLevel
+		step := fmt.Sprintf("Monk %d to %d (isolated fixture)", t.From, level)
+		if t.Raise {
+			step = fmt.Sprintf("Raise Monk from class level %d to %d (isolated multiclass fixture), character level %d to %d", level-1, level, t.From, t.From+1)
+		}
+		summary := fmt.Sprintf("%s. Proficiency Bonus +%d to +%d. Gain one d8 Hit Die. Keep current HP and spent uses. Monk level %d requires %d total XP. Martial Arts d%d, maximum %d Focus Points, Unarmored Movement +%d feet without armor or a Shield.", step, srd521.ProficiencyBonus(t.From), srd521.ProficiencyBonus(t.From+1), level, t.XP(), srd521.MartialArtsDie(level), srd521.FocusPoints(level), srd521.UnarmoredMovementFeet(level))
+		var labels []string
+		for _, gain := range t.MonkGains(&envelope.Build) {
+			labels = append(labels, gain.Label)
+		}
+		if len(labels) > 0 {
+			summary += " This level adds " + strings.Join(labels, ", ") + "."
+		}
+		switch {
+		case t.Raise:
+			summary += " Multiclass fixtures only list these grants."
+		case level == 3:
+			summary += " Confirm your subclass separately after advancing."
+		case level == 4 || level == 8 || level == 12 || level == 16 || level == 19:
+			summary += " Feat selection requires the separate feat fixture."
+		}
+		p.Options = []string{summary}
+	} else if t.Entry {
 		grants := srd521.MulticlassEntryGrants(&envelope.Build)
 		p.Options = []string{fmt.Sprintf("Enter %s at class level 1 (isolated multiclass fixture); character level %d to %d, Proficiency Bonus +%d to +%d. Gain one d%d Hit Die; keep current HP. Later-class proficiencies: %s. %s level 1 features only; no saving throws, other skills, tools, starting equipment or healing.", t.Label, t.From, t.From+1, srd521.ProficiencyBonus(t.From), srd521.ProficiencyBonus(t.From+1), t.Die, grants, t.Label)}
-		p.SourceIDs = []string{"srd-5.2.1:content/character/level-advancement", "srd-5.2.1:content/character/multiclassing", "srd-5.2.1:content/" + t.Class + "/core-traits"}
 	} else if t.Raise {
 		p.Options = []string{fmt.Sprintf("Raise %s from class level %d to %d (isolated multiclass fixture); character level %d to %d, Proficiency Bonus +%d to +%d. Gain one d%d Hit Die; keep current HP. %s level %d features only; no new proficiency, subclass, spell, other choice or healing.", t.Label, t.ClassLevel-1, t.ClassLevel, t.From, t.From+1, srd521.ProficiencyBonus(t.From), srd521.ProficiencyBonus(t.From+1), t.Die, t.Label, t.ClassLevel)}
-		p.SourceIDs = []string{"srd-5.2.1:content/character/level-advancement", "srd-5.2.1:content/character/multiclassing", "srd-5.2.1:content/" + t.Class + "/core-traits"}
 	} else if t.Legacy {
 		p.Options = []string{"Fighter 1 to 2; retain Defense and three weapon mastery choices. Gain one d10 Hit Die; keep current HP and spent Second Wind uses. Action Surge (one use; extra Action except Magic on your encounter turn) is available. Tactical Mind supports a saved failed check from the selected Edda Easy Strength (Athletics) DC 10 fixture."}
-		p.SourceIDs = []string{"srd-5.2.1:content/character/level-advancement", "srd-5.2.1:content/fighter/action-surge", "srd-5.2.1:content/fighter/tactical-mind"}
 	} else if t.Class == "barbarian" {
 		p.Options = []string{"Barbarian 4 to 5 (isolated fixture); Proficiency Bonus +2 to +3. Gain one d12 Hit Die; keep current HP. Fast Movement is derived from the new level; no other feature, eligibility or healing is granted."}
-		p.SourceIDs = []string{"srd-5.2.1:content/character/level-advancement", "srd-5.2.1:content/barbarian/core-traits", "srd-5.2.1:content/barbarian/fast-movement"}
 	} else {
 		p.Options = []string{fmt.Sprintf("%s %d to %d (isolated fixture); Proficiency Bonus +%d to +%d. Gain one d%d Hit Die; keep current HP and spent feature uses. Features and resources are derived from the new level; no subclass, spell, other choice, eligibility or healing is granted.", t.Label, t.From, t.From+1, srd521.ProficiencyBonus(t.From), srd521.ProficiencyBonus(t.From+1), t.Die)}
-		p.SourceIDs = []string{"srd-5.2.1:content/character/level-advancement", "srd-5.2.1:content/" + t.Class + "/core-traits"}
 	}
+	p.SourceIDs = t.SourceIDs()
 	if intent.EntryID == "fixed" {
 		p.Options = append(p.Options, fmt.Sprintf("Fixed HP: %d + Constitution (minimum 1) added to maximum HP.", t.Fixed))
 	} else {

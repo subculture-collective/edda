@@ -151,6 +151,47 @@ for (const width of [1440, 390]) {
     expect(await fitsWidth(page)).toBe(true);
     expect(game.actions).toEqual([]);
   });
+  test(`selects Warrior of the Open Hand once after Monk level 3, surviving a lost response and reload, at ${width}px`, async ({ page, game }) => {
+    await page.setViewportSize({ width, height: 844 });
+    let taken = false;
+    let saved: unknown = null;
+    const previews: Record<string, string>[] = [];
+    const requests: { action_id: string; intent: object }[] = [];
+    const choices = [{ kind: 'choose-subclass', entry_id: 'warrior-of-the-open-hand', label: 'Warrior of the Open Hand' }];
+    await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: { ...character(), level: 3, hp: 24, max_hp: 24, rules_version: 'srd-5.2.1', sheet: { ...fixture.sheet, scope: 'monk-3-features-isolated-fixture', capabilities: taken ? [{ id: 'open-hand-technique', label: 'Open Hand Technique', playable: true }] : [], ...(taken ? {} : { creation_choices: choices }) } } }));
+    await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => {
+      previews.push(Object.fromEntries(new URL(route.request().url()).searchParams));
+      return route.fulfill({ json: { ...startingEquipmentPreview(), intent: { actor_id: 'hero', kind: 'choose-subclass', entry_id: 'warrior-of-the-open-hand' }, options: ['Choose Warrior of the Open Hand.'] } });
+    });
+    await page.route('**/api/v1/campaigns/alpha/action?*', route => route.fulfill({ json: saved ? { result: saved } : null }));
+    await page.route('**/api/v1/campaigns/alpha/action/confirm', route => {
+      const request = route.request().postDataJSON();
+      requests.push(request); taken = true;
+      saved = { ...startingEquipmentResult(request.action_id), resolution_events: [{ type: 'srd_creation_choice', label: 'Warrior of the Open Hand', outcome: 'Warrior of the Open Hand selected', details: { receipt: { rules_version: 'srd-5.2.1', kind: 'choose-subclass', class: 'monk', class_level: 3, choice: 'warrior-of-the-open-hand', name: 'Warrior of the Open Hand', grant_ids: ['srd-5.2.1:character/feature/monk/warrior-of-the-open-hand/open-hand-technique'], source_ids: [], reason: 'Warrior of the Open Hand selected' } } }] };
+      return route.abort('failed');
+    });
+    await signIn(page); await page.goto('/play/alpha'); await page.getByRole('tab', { name: 'Character', exact: true }).click();
+    const panel = page.getByRole('tabpanel', { name: 'Character', exact: true });
+    const actions = page.getByLabel('Character action');
+    await actions.selectOption('choose-subclass:warrior-of-the-open-hand');
+    await page.getByRole('button', { name: 'Preview action', exact: true }).click();
+    expect(previews.at(-1)).toEqual({ actor_id: 'hero', kind: 'choose-subclass', entry_id: 'warrior-of-the-open-hand' });
+    await expect(page.getByRole('status').getByText(/Warrior of the Open Hand/)).toBeVisible();
+    await actions.selectOption('');
+    await expect(page.getByRole('button', { name: 'Confirm action', exact: true })).toHaveCount(0);
+    expect(requests).toEqual([]);
+    await actions.selectOption('choose-subclass:warrior-of-the-open-hand');
+    await page.getByRole('button', { name: 'Preview action', exact: true }).click();
+    await page.getByRole('button', { name: 'Confirm action', exact: true }).press('Enter');
+    await expect(page.getByRole('alert').filter({ hasText: 'Could not confirm delivery' })).toBeVisible();
+    await page.reload(); await page.getByRole('tab', { name: 'Character', exact: true }).click();
+    await expect(panel.getByRole('region', { name: 'Saved creation choice receipt' })).toContainText('Warrior of the Open Hand');
+    await expect(panel.getByText('Open Hand Technique (supported)', { exact: true })).toBeVisible();
+    await expect(actions.locator('option[value^="choose-subclass:"]')).toHaveCount(0);
+    expect(requests).toHaveLength(1);
+    expect(await fitsWidth(page)).toBe(true);
+    expect(game.actions).toEqual([]);
+  });
 }
 
 for (const width of [1440, 390]) {

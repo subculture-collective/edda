@@ -73,12 +73,13 @@ func TestMonkFeaturesStartAtTheirLevelsAndExtraAttackNeverStacks(t *testing.T) {
 	// The SRD Monk table: Martial Arts and Unarmored Defense at 1; Monk's
 	// Focus (with Flurry of Blows), Unarmored Movement and Uncanny Metabolism
 	// at 2; Deflect Attacks at 3; Slow Fall at 4; Extra Attack and Stunning
-	// Strike at 5; Empowered Strikes at 6; Self-Restoration at 10.
+	// Strike at 5; Empowered Strikes at 6; Evasion at 7; Acrobatic Movement
+	// at 9; Heightened Focus and Self-Restoration at 10.
 	level2 := []string{FeatureMartialArts, FeatureUnarmoredDefense, "unarmored-movement", "monks-focus", "flurry-of-blows", "uncanny-metabolism"}
 	level3 := []string{FeatureMartialArts, FeatureUnarmoredDefense, "unarmored-movement", "deflect-attacks", "monks-focus", "flurry-of-blows", "uncanny-metabolism"}
 	level4 := []string{FeatureMartialArts, FeatureUnarmoredDefense, "unarmored-movement", "deflect-attacks", "slow-fall", "monks-focus", "flurry-of-blows", "uncanny-metabolism"}
 	level5 := []string{FeatureMartialArts, FeatureUnarmoredDefense, "unarmored-movement", "deflect-attacks", "slow-fall", FeatureExtraAttack, "monks-focus", "flurry-of-blows", "uncanny-metabolism", "stunning-strike"}
-	level11 := []string{FeatureMartialArts, FeatureUnarmoredDefense, "unarmored-movement", "deflect-attacks", "slow-fall", FeatureExtraAttack, "empowered-strikes", "monks-focus", "self-restoration", "flurry-of-blows", "uncanny-metabolism", "stunning-strike"}
+	level11 := []string{FeatureMartialArts, FeatureUnarmoredDefense, "unarmored-movement", "deflect-attacks", "slow-fall", FeatureExtraAttack, "empowered-strikes", "evasion", "acrobatic-movement", "monks-focus", "heightened-focus", "self-restoration", "flurry-of-blows", "uncanny-metabolism", "stunning-strike"}
 	for _, tc := range []struct {
 		level, xp, attacks, slowFall int
 		features                     []string

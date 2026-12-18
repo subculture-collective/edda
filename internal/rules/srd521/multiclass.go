@@ -284,7 +284,7 @@ func classNames(levels []ClassLevel) []string {
 func validateMulticlass(b *Build, level int) ([]ClassLevel, error) {
 	m := b.Multiclass
 	invalid := fmt.Errorf("supported multiclass projection: the entitled isolated multiclass fixture only")
-	if m.Profile != MulticlassProfile || !m.Entitled || len(m.Classes) == 0 || m.Classes[0].Class != b.Class || b.Casting != nil || b.Wizard != nil || b.Bard != nil || b.Barbarian != nil || b.Features != nil || b.Monk != nil || b.CreationChoices != nil || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || len(b.Expertise) != 0 {
+	if m.Profile != MulticlassProfile || !m.Entitled || len(m.Classes) == 0 || m.Classes[0].Class != b.Class || b.Casting != nil || b.Wizard != nil || b.Bard != nil || b.Barbarian != nil || b.Features != nil || b.Monk != nil || b.CreationChoices != nil || b.FeatSelection != nil || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || len(b.Expertise) != 0 {
 		return nil, invalid
 	}
 	enter := m.Enter
@@ -358,7 +358,7 @@ func multiclassFeatures(class string, level int) []fixtureFeature {
 		var out []fixtureFeature
 		for _, f := range monkFeatures {
 			if level >= f.level {
-				out = append(out, fixtureFeature{f.id, f.label, f.source[len(prefix):]})
+				out = append(out, fixtureFeature{f.id, f.label, f.source})
 			}
 		}
 		return out
@@ -456,6 +456,7 @@ func projectMulticlassFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP,
 			// isolated multiclass fixture lists features; it does not activate
 			// single-class Monk action paths.
 			sheet.MonkLevel = l.Level
+			projectMonkChoices(sheet, l.Level)
 			if bonus := UnarmoredMovementFeet(l.Level); bonus > 0 {
 				speed := derived(term("Walking Speed (Human fixture)", humanSpeedFeet, "species/human"), Term{Label: "Unarmored Movement", Value: bonus, SourceID: unarmoredMovementSource})
 				if hp == 0 {
@@ -470,14 +471,18 @@ func projectMulticlassFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP,
 			}
 		}
 		for _, f := range multiclassFeatures(l.Class, l.Level) {
-			if l.Class == "monk" && f.id == FeatureMartialArts {
+			// Monk features already carry full content or character catalogue IDs.
+			source := f.source
+			if l.Class != "monk" {
+				source = prefix + source
+			} else if f.id == FeatureMartialArts {
 				f.label += fmt.Sprintf(" (d%d)", MartialArtsDie(l.Level))
 			}
 			if i := slices.IndexFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == f.id }); i >= 0 {
 				sheet.Capabilities[i].Label += fmt.Sprintf("; %s's does not stack", multiclassLabel(l.Class))
 				continue
 			}
-			sheet.Capabilities = append(sheet.Capabilities, Capability{f.id, fmt.Sprintf("%s (%s %d)", f.label, multiclassLabel(l.Class), l.Level), prefix + f.source, false})
+			sheet.Capabilities = append(sheet.Capabilities, Capability{f.id, fmt.Sprintf("%s (%s %d)", f.label, multiclassLabel(l.Class), l.Level), source, false})
 		}
 		if count, highest, err := MulticlassPreparation(l.Class, l.Level); err == nil {
 			sheet.Capabilities = append(sheet.Capabilities, Capability{"prepared-spells-" + l.Class, fmt.Sprintf("%s prepares %d spells of levels 1 to %d (own %s level %d table, not the combined slots)", multiclassLabel(l.Class), count, highest, multiclassLabel(l.Class), l.Level), prefix + l.Class + "/spellcasting", false})
