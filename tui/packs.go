@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"errors"
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"strconv"
 	"strings"
@@ -33,6 +34,9 @@ type toolEngine interface {
 func (r *packRequest) command() string {
 	if srd521.IsEquipment(r.Intent.Kind) {
 		return "armor"
+	}
+	if r.Intent.Kind == combat.EncounterStart {
+		return "champion-initiative"
 	}
 	if r.Intent.Kind == srd521.MartialAttack {
 		return "weapon-attack"
@@ -79,12 +83,16 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		a.turnBusy = false
 		if m.err != nil || m.p == nil {
-			a.systemSay("Could not preview weapon attack.")
+			a.systemSay("Could not preview the targeted action.")
 			return nil, true
 		}
 		if !m.p.Available {
 			a.systemSay(m.p.Reason)
 			return nil, true
+		}
+		command, what, usage := "weapon-attack", "weapon", "/weapon-attack ITEM-ID TARGET-ID [light|nick|throw+finesse-strength|throw+finesse-dexterity]"
+		if m.p.Intent.Kind == combat.EncounterStart {
+			command, what, usage = "champion-initiative", "Champion Initiative", "/champion-initiative TARGET-ID"
 		}
 		if m.target == uuid.Nil {
 			var known []string
@@ -94,10 +102,10 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 				}
 			}
 			if len(known) == 0 {
-				a.systemSay("No known available weapon target.")
+				a.systemSay("No known available " + what + " target.")
 				return nil, true
 			}
-			a.systemSay("Known weapon targets: " + strings.Join(known, ", ") + ". Run /weapon-attack ITEM-ID TARGET-ID [light|nick|throw+finesse-strength|throw+finesse-dexterity] to preview confirmation.")
+			a.systemSay("Known " + what + " targets: " + strings.Join(known, ", ") + ". Run " + usage + " to preview confirmation.")
 			return nil, true
 		}
 		for _, target := range m.p.Targets {
@@ -109,7 +117,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 				return nil, true
 			}
 			a.records.pack = &packRequest{engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: m.p.ExpectedRevision, Intent: m.p.Intent, TargetID: target.ID}, m.campaign}
-			a.systemSay(target.Label + ": " + strings.Join(m.p.Options, " ") + " /confirm-weapon-attack or /cancel-weapon-attack")
+			a.systemSay(target.Label + ": " + strings.Join(m.p.Options, " ") + " /confirm-" + command + " or /cancel-" + command)
 			return nil, true
 		}
 		a.systemSay("That target is unavailable.")
@@ -153,7 +161,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, false
 		}
 		switch f[0] {
-		case "/don", "/doff", "/confirm-armor", "/cancel-armor", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack":
+		case "/don", "/doff", "/confirm-armor", "/cancel-armor", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack", "/champion-initiative", "/confirm-champion-initiative", "/cancel-champion-initiative":
 		default:
 			return nil, false
 		}
@@ -227,6 +235,25 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			}
 			a.systemSay("Use /write-pages PARCHMENT-ID 1 or /write-pages PARCHMENT-ID 10.")
 			return nil, true
+		}
+		if f[0] == "/champion-initiative" {
+			reader, supported := a.engine.(interface {
+				PreviewChampionInitiative(context.Context, uuid.UUID) (*game.ActionPreview, error)
+			})
+			var target uuid.UUID
+			var err error
+			if len(f) == 2 {
+				target, err = uuid.Parse(f[1])
+			}
+			if !supported || len(f) > 2 || err != nil || (len(f) == 2 && target == uuid.Nil) {
+				a.systemSay("Use /champion-initiative [KNOWN-TARGET-ID] to list or select a qualified target.")
+				return nil, true
+			}
+			a.turnBusy = true
+			return func() tea.Msg {
+				p, err := reader.PreviewChampionInitiative(ctx, campaign)
+				return weaponAttackPreparedMsg{packPreparedMsg{campaign, p, err}, target}
+			}, true
 		}
 		if f[0] == "/weapon-attack" {
 			if attack, supported := a.engine.(weaponAttackEngine); supported && len(f) >= 2 && len(f) <= 4 {

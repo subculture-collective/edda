@@ -1679,15 +1679,26 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		fixtureResolution, err = srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: "strength", Skill: "athletics", Guidance: guidance, Enhanced: enhanced}, srd521.Difficulty{Value: game.EasyAthleticsDC, PlayerKnown: true, OutcomeKnown: true}, dice)
+		champion := srd521.HasRemarkableAthlete(sheet)
+		var checkConditions *srd521.Conditions
+		if champion {
+			known := game.ReadConditions(pc.Stats)
+			checkConditions = &known
+		}
+		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: "strength", Skill: "athletics", Guidance: guidance, Enhanced: enhanced, Conditions: checkConditions}, srd521.Difficulty{Value: game.EasyAthleticsDC, PlayerKnown: true, OutcomeKnown: true}, dice)
 		if err != nil {
 			return nil, err
 		}
-		check := fixtureResolution.PlayerReceipt()
+		if !champion {
+			fixtureResolution = resolution
+		}
+		check := resolution.PlayerReceipt()
 		receipt = check
 		label = "Easy Strength (Athletics) fixture"
 		narrative = fmt.Sprintf("Edda bounded adjudication fixture: Easy Strength (Athletics), DC 10; total %d: %s. No scene effect or time cost applied.", check.Total, check.Outcome)
-		if !fixtureResolution.Success() {
+		if champion {
+			narrative += " Remarkable Athlete granted Advantage; Disadvantage cancels it."
+		} else if !fixtureResolution.Success() {
 			narrative += " Inspect Tactical Mind to explicitly use or decline; no d10 rolled or Second Wind spent."
 		}
 	} else if _, ok := game.SightPerceptionTarget(request.Intent.EntryID); ok && request.Intent.Kind == srd521.AbilityCheck {

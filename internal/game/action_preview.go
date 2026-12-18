@@ -141,6 +141,10 @@ func prepareCharacterAction(ctx context.Context, campaign domain.Campaign, pc do
 	if intent.Kind == srd521.SavingThrow {
 		preview.Targets = []ActionTarget{{ID: pc.ID, Label: pc.Name}}
 	}
+	if srd521.RemarkableAthletics(sheet, srd521.Check{Kind: intent.Kind, Ability: intent.Ability, Skill: intent.Skill}) {
+		preview.Options = []string{"Remarkable Athlete grants Advantage on this Strength (Athletics) check. Disadvantage cancels it."}
+		preview.SourceIDs = append(preview.SourceIDs, srd521.RemarkableAthleteSource)
+	}
 	// Unreadable conditions are unknown, so Danger Sense gives nothing.
 	if conditions, err := srd521.DecodeConditions(pc.Stats); err == nil && srd521.DangerSenseApplies(sheet, srd521.Check{Kind: intent.Kind, Ability: intent.Ability, Conditions: &conditions}) {
 		preview.Options = []string{"Advantage from Danger Sense (two d20s, keep the higher)"}
