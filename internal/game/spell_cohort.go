@@ -154,7 +154,7 @@ type CohortPlan struct {
 	ProgrammedIllusion *ProgrammedPlan
 	MisleadRuling      *MisleadRuling
 	MisleadDouble      *srd521.MisleadDouble
-	MisleadOperation *MisleadOperation
+	MisleadOperation   *MisleadOperation
 	// Area is the ruled area of an area spell, and Teleport Misty Step's
 	// destination.
 	Area     *CohortArea

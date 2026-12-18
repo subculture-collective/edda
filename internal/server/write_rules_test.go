@@ -67,6 +67,7 @@ var campaignWriteRules = map[string]handlers.WriteRule{
 	"PUT /character/mislead-space":             handlers.AnyRulesWrite,
 	"PUT /character/major-image":               handlers.AnyRulesWrite,
 	"PUT /character/major-image-move":          handlers.AnyRulesWrite,
+	"PUT /character/mislead-operation":         handlers.AnyRulesWrite,
 	"PUT /character/commune-nature":            handlers.AnyRulesWrite,
 	"PUT /character/magic-aura-touch":          handlers.AnyRulesWrite,
 	"POST /rulings/travel-party":               handlers.AnyRulesWrite,
