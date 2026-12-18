@@ -1351,7 +1351,6 @@ func TestTUIMinorElementalsGroundCastCancelConfirmAndRetry(t *testing.T) {
 	}
 }
 
-
 func TestTUIPrivateSanctumCubeCancelConfirmAndRetry(t *testing.T) {
 	self := uuid.New()
 	m := &spellMock{max: 10, targets: []game.ActionTarget{{ID: self, Label: "Self"}}}
@@ -1388,7 +1387,6 @@ func TestTUIPrivateSanctumCubeCancelConfirmAndRetry(t *testing.T) {
 	}
 }
 
-
 func TestTUIFamiliarTouchSpellRetry(t *testing.T) {
 	ally := uuid.New()
 	m := &spellMock{max: 1, targets: []game.ActionTarget{{ID: ally, Label: "Willing ally"}}}
@@ -1419,7 +1417,6 @@ func TestTUIFamiliarTouchSpellRetry(t *testing.T) {
 		t.Fatalf("retry %+v", m.requests)
 	}
 }
-
 
 func TestTUIPrivateSanctumExpansionCancelConfirmAndRetry(t *testing.T) {
 	self := uuid.New()
