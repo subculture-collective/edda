@@ -232,6 +232,7 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 						campaign.Post("/rulings/swim-hour", handlers.AnyRulesWrite, actionH.DeclareSwimHour)
 						campaign.Post("/rulings/nutrition-day", handlers.AnyRulesWrite, actionH.DeclareNutritionDay)
 						campaign.Post("/rulings/altitude", handlers.AnyRulesWrite, actionH.DeclareAltitude)
+						campaign.Post("/rulings/travel-mount", handlers.AnyRulesWrite, actionH.DeclareTravelMount)
 						campaign.Post("/rulings/burning-contact", handlers.AnyRulesWrite, actionH.DeclareBurningContact)
 						campaign.Post("/rulings/air", handlers.AnyRulesWrite, actionH.DeclareAir)
 						campaign.Post("/rulings/weather", handlers.AnyRulesWrite, actionH.DeclareWeather)

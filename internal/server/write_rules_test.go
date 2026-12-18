@@ -39,6 +39,7 @@ var campaignWriteRules = map[string]handlers.WriteRule{
 	"DELETE /rulings/hearing/{token}":          handlers.AnyRulesWrite,
 	"PUT /character/speak-with-dead":           handlers.AnyRulesWrite,
 	"POST /rulings/swim-hour":                  handlers.AnyRulesWrite,
+	"POST /rulings/travel-mount":               handlers.AnyRulesWrite,
 	"POST /rulings/altitude":                   handlers.AnyRulesWrite,
 	"PUT /character/instant-summons":           handlers.AnyRulesWrite,
 	"PUT /character/magic-mouth":               handlers.AnyRulesWrite,

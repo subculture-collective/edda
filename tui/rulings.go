@@ -46,6 +46,11 @@ type gmFoodSavedMsg struct {
 	receipt *game.NutritionReceipt
 	err     error
 }
+type gmMountSavedMsg struct {
+	receipt *game.MountReceipt
+	err     error
+	retry   tea.Cmd
+}
 type gmHearingsMsg struct {
 	contacts []game.HearingContact
 	err      error
@@ -124,6 +129,23 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			for i, r := range food.Rations {
 				text += fmt.Sprintf("Ration %d: %s (%d day packages). ", i+1, r.Name, r.Quantity)
 			}
+		}
+		if m := g.scene.TravelMount; m != nil {
+			for i, x := range m.Animals {
+				text += fmt.Sprintf("Mount animal %d: %s. ", i+1, x.Name)
+			}
+			for i, x := range m.Horses {
+				text += fmt.Sprintf("Living horse %d: %s. ", i+1, x.Name)
+			}
+			if m.Binding == nil {
+				text += "/gm mount-bind ANIMAL-NUM HORSE-NUM same-mount. "
+			} else if m.CanRest {
+				text += "/gm mount-rest uninterrupted. "
+			}
+			if m.RestVerified {
+				text += "Actual mount Short Rest recorded. "
+			}
+			text += "Increased mounted travel not yet available. "
 		}
 		if d := g.scene.TravelRecord; d != nil {
 			days := append(append([]srd521.TravelPastDay(nil), d.Previous...), srd521.TravelPastDay{Day: d.Day, Seconds: d.Seconds, Saves: d.Saves, AltitudeSeconds: d.AltitudeSeconds})
@@ -205,6 +227,15 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			a.systemSay("Food day unconfirmed. Refresh /gm and check the last private food receipt before trying again.")
 		} else {
 			a.systemSay("Food day settled. " + m.receipt.Reason + " Use /gm to refresh.")
+		}
+		return nil,true
+	case gmMountSavedMsg:
+		a.turnBusy = false
+		if m.err != nil || m.receipt == nil {
+			g.pending = m.retry
+			a.systemSay("Mount event not confirmed. Retry /confirm-gm with the same event or /cancel-gm.")
+		} else {
+			a.systemSay(m.receipt.Reason)
 		}
 		return nil, true
 	case gmSavedMsg:
@@ -443,6 +474,46 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			}
 			summary = "Record a current authorized illusion declaration; the effect is created only by the later cantrip"
 			g.pending = func() tea.Msg { return gmSavedMsg{svc.SetMinorIllusionRuling(ctx, campaign, owner, s.Actor, d)} }
+		case (fields[1] == "mount-bind" || fields[1] == "mount-rest") && s.TravelMount != nil && s.Location != nil:
+			m := s.TravelMount
+			yes := true
+			d := game.MountDeclaration{Event: uuid.New(), Actor: s.Actor, Location: *s.Location, Revision: m.Revision}
+			if fields[1] == "mount-bind" {
+				if len(fields) != 5 || fields[4] != "same-mount" || m.Binding != nil {
+					break
+				}
+				a, erra := strconv.Atoi(fields[2])
+				h, errh := strconv.Atoi(fields[3])
+				if erra != nil || errh != nil || a < 1 || a > len(m.Animals) || h < 1 || h > len(m.Horses) {
+					break
+				}
+				animal, horse := m.Animals[a-1].ID, m.Horses[h-1].ID
+				d.Kind = "bind"
+				d.Animal = &animal
+				d.Horse = &horse
+				d.SameMount = &yes
+				summary = "Bind actual owned animal and known living horse as the same mount; no travel or rest granted"
+			} else {
+				if len(fields) != 3 || fields[2] != "uninterrupted" || m.Binding == nil || !m.CanRest {
+					break
+				}
+				d.Kind = "rest"
+				d.Uninterrupted = &yes
+				summary = "Complete one actual uninterrupted stationary mount Short Rest; advance campaign clock precisely one hour, no HP change or Hit Dice"
+			}
+			svc, ok := a.engine.(interface {
+				DeclareTravelMount(context.Context, uuid.UUID, uuid.UUID, game.MountDeclaration) (*game.MountReceipt, error)
+			})
+			if !ok {
+				break
+			}
+			var cmd tea.Cmd
+			cmd = func() tea.Msg {
+				r, err := svc.DeclareTravelMount(ctx, campaign, owner, d)
+				return gmMountSavedMsg{r, err, cmd}
+			}
+			g.pending = cmd
+
 		case fields[1] == "altitude" && len(fields) == 4 && s.Location != nil && s.AltitudeRevision != "" && (fields[3] == "native" || fields[3] == "not-native"):
 			feet, err := strconv.Atoi(fields[2])
 			native := fields[3] == "native"
