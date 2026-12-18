@@ -7,6 +7,7 @@ import (
 
 	"testing"
 
+	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"git.subcult.tv/subculture-collective/edda/tui/narrative"
@@ -393,5 +394,52 @@ func TestTUIChampionUnarmed(t *testing.T) {
 	send("/confirm-champion-unarmed")
 	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].TargetID != m.target || a.records.pack != nil {
 		t.Fatal("sealed retry lost")
+	}
+}
+
+type championRallyMock struct{ packMock }
+
+func (m *championRallyMock) PreviewChampionEndTurn(context.Context, uuid.UUID) (*game.ActionPreview, error) {
+	return &game.ActionPreview{Available: true, ExpectedRevision: "rally", Intent: game.ActionIntent{Kind: "combat-end-turn"}, Options: []string{"End your turn"}}, nil
+}
+func (m *championRallyMock) ConfirmAction(ctx context.Context, c uuid.UUID, request engine.PreparedAction) (*engine.TurnResult, error) {
+	result, err := m.packMock.ConfirmAction(ctx, c, request)
+	if err == nil {
+		result.Narrative = "Heroic Rally restores 7 Hit Points at the start of your turn."
+	}
+	return result, err
+}
+
+func TestTUIChampionRallyTurn(t *testing.T) {
+	m := &championRallyMock{}
+	m.fail = true
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 170, Height: 55})
+	a = model.(App)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/champion-end-turn")
+	if !strings.Contains(a.narrativeView().View(), "End your turn") {
+		t.Fatal("end-turn preview missing")
+	}
+	send("/cancel-champion-end-turn")
+	if len(m.requests) != 0 || a.records.pack != nil {
+		t.Fatal("cancel wrote a turn")
+	}
+	send("/champion-end-turn")
+	send("/confirm-champion-end-turn")
+	m.fail = false
+	send("/confirm-champion-end-turn")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.records.pack != nil {
+		t.Fatal("lost receipt retry changed")
+	}
+	if !strings.Contains(a.narrativeView().View(), "Heroic Rally restores 7 Hit Points") {
+		t.Fatal("missing Heroic Rally receipt")
 	}
 }

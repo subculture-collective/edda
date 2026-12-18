@@ -1881,6 +1881,20 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
+		// This is the new own turn, not an ordinary action in its budget.
+		// The former turn's delayed effects have settled; an open Alert swap
+		// postpones the first turn. Rally runs before any 0 HP Death Save.
+		var rally *srd521.HeroicRallyReceipt
+		newTurn := encounter.Round != initialRound || encounter.Turn != initialTurn ||
+			request.Intent.Kind == combat.EncounterStart || request.Intent.Kind == combat.EncounterAlertSwap
+		if encounter.Status == "active" && !encounter.AlertSwap && newTurn && encounter.Active().Player {
+			if rally, err = heroicRallyOnTurnStart(ctx, tx, campaignID, encounter); err != nil {
+				return nil, err
+			}
+			if rally != nil {
+				payload["heroic_rally"] = rally
+			}
+		}
 		// A player turn that starts at 0 HP starts with a Death Saving Throw.
 		// A character an older build left without Unconscious gains it first.
 		var deathSave, repair *srd521.ZeroHPReceipt
@@ -1949,6 +1963,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		narrative += emanation.narrative(true)
 		for _, event := range delayed {
 			narrative += " " + event.Reason
+		}
+		if rally != nil {
+			narrative += " " + rally.Reason
 		}
 		if repair != nil {
 			narrative += " " + repair.Reason

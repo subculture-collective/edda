@@ -60,3 +60,21 @@ func TestResolutionEventsFollowResolutionOrder(t *testing.T) {
 		})
 	}
 }
+
+func TestHeroicRallyReceiptFollowsEarlierTurnEffects(t *testing.T) {
+	rally := &srd521.HeroicRallyReceipt{RulesVersion: "srd-5.2.1", Kind: srd521.HeroicRally, Turn: srd521.TurnIdentity{EncounterID: "enc", Round: 2, OwnerID: "hero", Sequence: 3}, HPBefore: 36, HPAfter: 43, Reason: "Rally heals 7"}
+	for _, tool := range []string{"srd_encounter", "srd_attack"} {
+		result := map[string]any{"heroic_rally": rally}
+		attack := &srd521.AttackReceipt{RulesVersion: "srd-5.2.1", Kind: srd521.MartialAttack, Weapon: "Bite", Outcome: "hit"}
+		if tool == "srd_encounter" {
+			result["npc_receipts"] = []*srd521.AttackReceipt{attack}
+			result["concentration_receipts"] = []*srd521.EffectReceipt{{RulesVersion: "srd-5.2.1", Reason: "Clock expiry"}}
+		} else {
+			result["receipt"] = attack
+		}
+		events := engineResolutionEventsToAPI([]engine.AppliedToolCall{{Tool: tool, Result: mustJSON(t, result)}})
+		if len(events) < 2 || events[0].Type != "srd_attack" || events[1].Type != "srd_heroic_rally" || events[1].Outcome != rally.Reason {
+			t.Fatalf("%s: %+v", tool, events)
+		}
+	}
+}
