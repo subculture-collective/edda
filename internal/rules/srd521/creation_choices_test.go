@@ -84,7 +84,7 @@ func TestStartingEquipmentMatchesCatalogue(t *testing.T) {
 // prerequisite.
 func TestSubclassFeaturesMatchCatalogueLevels(t *testing.T) {
 	for _, subclass := range subclasses {
-		records := catalogueRecords(t, "character-"+map[string]string{"barbarian": "berserker", "bard": "college-of-lore", "cleric": "life-domain", "druid": "circle-of-the-land", "monk": "open-hand", "paladin": "devotion", "sorcerer": "draconic", "wizard": "evoker", "ranger": "hunter", "rogue": "thief", "warlock": "fiend"}[subclass.Class]+".json")
+		records := catalogueRecords(t, "character-"+map[string]string{"barbarian": "berserker", "bard": "college-of-lore", "cleric": "life-domain", "druid": "circle-of-the-land", "fighter": "champion", "monk": "open-hand", "paladin": "devotion", "sorcerer": "draconic", "wizard": "evoker", "ranger": "hunter", "rogue": "thief", "warlock": "fiend"}[subclass.Class]+".json")
 		if _, ok := records[subclass.SourceID()]; !ok {
 			t.Fatalf("no catalogue subclass %s", subclass.SourceID())
 		}
@@ -186,7 +186,7 @@ func TestCreationChoiceResolvesOnceAndGrantsAtOrBelowClassLevel(t *testing.T) {
 				t.Fatalf("%s took %s", subclass.Class, other.ID)
 			}
 		}
-		for _, bad := range [][2]string{{ChooseSubclass, ""}, {ChooseSubclass, "champion"}, {ChooseStartingEquipment, "a"}, {ChooseStartingEquipment, subclass.ID}} {
+		for _, bad := range [][2]string{{ChooseSubclass, ""}, {ChooseSubclass, "battle-master"}, {ChooseStartingEquipment, "a"}, {ChooseStartingEquipment, subclass.ID}} {
 			if _, err := ResolveCreationChoice(sheet, subclass.Class, 3, bad[0], bad[1]); err == nil {
 				t.Fatalf("%s resolved %v", subclass.Class, bad)
 			}
@@ -207,7 +207,9 @@ func TestCreationChoiceResolvesOnceAndGrantsAtOrBelowClassLevel(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(after.CreationChoices) != 0 || len(after.Capabilities) != len(want)+1 || slices.ContainsFunc(after.Capabilities, func(c Capability) bool { return c.Playable }) {
+		if len(after.CreationChoices) != 0 || len(after.Capabilities) != len(want)+1 || slices.ContainsFunc(after.Capabilities, func(c Capability) bool {
+			return c.Playable != (subclass.ID == "champion" && (c.ID == ImprovedCritical || c.ID == RemarkableAthlete))
+		}) {
 			t.Fatalf("%s: %+v", subclass.ID, after.Capabilities)
 		}
 		if _, err := ResolveCreationChoice(after, subclass.Class, 3, ChooseSubclass, subclass.ID); err == nil {
@@ -280,7 +282,7 @@ func TestCreationChoiceFixtureRejectsUnsupportedBuilds(t *testing.T) {
 		"later equipment":           {"druid", 3, func(b *Build, _ *creationVitals) { b.CreationChoices.EquipmentPackage = "a" }},
 		"unknown saved package":     {"wizard", 1, func(b *Build, _ *creationVitals) { b.CreationChoices.EquipmentPackage = "c" }},
 		"unknown Fighter package":   {"fighter", 1, func(b *Build, _ *creationVitals) { b.CreationChoices.EquipmentPackage = "d" }},
-		"Fighter at level 3":        {"fighter", 3, func(*Build, *creationVitals) {}},
+		"unsupported Fighter path":  {"fighter", 3, func(b *Build, _ *creationVitals) { b.CreationChoices.Subclass = "battle-master" }},
 		"cleric equipment":          {"cleric", 1, func(*Build, *creationVitals) {}},
 		"bard equipment":            {"bard", 1, func(*Build, *creationVitals) {}},
 		"unsupported class":         {"wizard", 1, func(b *Build, _ *creationVitals) { b.Class = "monk" }},
@@ -353,6 +355,34 @@ func TestHumanClericStartingEquipmentPackages(t *testing.T) {
 	for _, choice := range []string{"a", "b"} {
 		if err := fighter.ChooseEquipment(choice); err == nil {
 			t.Fatalf("Fighter took Cleric package %s", choice)
+		}
+	}
+}
+
+func TestChampionFixtureSourceBoundaries(t *testing.T) {
+	for _, row := range []struct{ level, want int }{{3, 2}, {6, 2}, {7, 3}, {9, 3}, {10, 4}, {14, 4}, {15, 5}, {17, 5}, {18, 6}, {20, 6}} {
+		b := creationBuild("fighter")
+		b.CreationChoices.Subclass = "champion"
+		v := creationVitals{row.level, 12 + 8*(row.level-1), experienceByLevel[row.level-1]}
+		s, err := projectCreation(b, v)
+		if err != nil || len(s.CreationChoices) != 0 || len(s.Capabilities) != row.want+1 {
+			t.Fatalf("Champion %d: %+v, %v", row.level, s, err)
+		}
+		for _, capability := range s.Capabilities {
+			if capability.Playable != (capability.ID == RemarkableAthlete || capability.ID == ImprovedCritical || capability.ID == SuperiorCritical) || !strings.Contains(capability.SourceID, "/fighter/champion") {
+				t.Fatalf("Champion %d source-only capability: %+v", row.level, capability)
+			}
+		}
+	}
+	for _, bad := range []struct {
+		class, subclass string
+		level           int
+		entitled        bool
+	}{{"fighter", "champion", 2, true}, {"fighter", "", 15, true}, {"fighter", "thief", 3, true}, {"cleric", "champion", 3, true}, {"fighter", "champion", 3, false}} {
+		b := creationBuild(bad.class)
+		b.CreationChoices.Subclass, b.CreationChoices.Entitled = bad.subclass, bad.entitled
+		if s, err := projectCreation(b, creationVitals{bad.level, 12 + 8*(bad.level-1), experienceByLevel[bad.level-1]}); err == nil {
+			t.Fatalf("forged Champion state %+v projected %+v", bad, s)
 		}
 	}
 }

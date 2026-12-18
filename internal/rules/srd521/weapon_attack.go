@@ -137,6 +137,8 @@ func WeaponAttackerClass(sheet *CharacterSheet) string {
 	}
 	class := ""
 	switch {
+	case ChampionCriticalMinimum(sheet) < 20:
+		class = "fighter"
 	case IsClassFeatureFixture(sheet) || IsBarbarianFixture(sheet) || IsSpellCohortFixture(sheet) || IsFeatSelectionFixture(sheet):
 		class, _, _ = strings.Cut(sheet.Scope, "-")
 	case sheet.Spellcasting == nil && !IsClassFixture(sheet):
@@ -435,6 +437,7 @@ func resolveWeaponAttack(sheet *CharacterSheet, w Weapon, armorClass int, facts 
 	if facts.SacredWeapon > 0 {
 		modifier = derived(append(modifier.Derivation, SacredWeaponTerm(facts.SacredWeapon))...)
 	}
+	facts.championCriticalMinimum = ChampionCriticalMinimum(sheet)
 	// The Blowgun's printed damage is a flat 1, with no dice to double.
 	damage += w.Damage.Flat
 	r, err := resolveAttackRollN(sheet.RulesVersion, WeaponLabel(w), withExhaustion(sheet, modifier), damage, w.Damage.Dice, w.Damage.Sides, w.Damage.Type, armorClass, facts, dice)

@@ -553,6 +553,21 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				narrative = lead + npcTurnNarrative([]*srd521.AttackReceipt{opportunity}, opportunityEffects, after) + " " + narrative
 			}
 		}
+		if !held && moving && prepared.MovementRuling != nil {
+			if prepared.MovementRuling.Mode == "walk" {
+				if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats-'srd521_movement_step',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, pc.ID, campaignID); err != nil {
+					return nil, err
+				}
+			} else {
+				// The saved encounter movement revision now consumes the special
+				// step. Retain the old ruling to fail closed rather than assume
+				// the next step is ordinary walking. The GM may declare walk.
+
+				cost := preview.Costs[0].Amount
+				narrative = fmt.Sprintf("Moved 5 feet by %s for %d feet of movement.", prepared.MovementRuling.Mode, cost)
+				receipt = map[string]any{"rules_version": "srd-5.2.1", "movement_mode": prepared.MovementRuling.Mode, "movement_spent": cost, "source_ids": preview.SourceIDs}
+			}
+		}
 		if request.Intent.Kind == combat.EncounterDisengage {
 			narrative = "Disengage: your movement provokes no Opportunity Attacks for the rest of this turn."
 			switch request.Intent.EntryID {
@@ -1487,6 +1502,29 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = effect, "srd_effect", "Spirit Guardians"
 		narrative = fmt.Sprintf("%s Level %d slots %d to %d.", effect.Reason, request.Intent.SlotLevel, effect.SlotsBefore, effect.SlotsAfter)
+	} else if request.Intent.Kind == srd521.RangerMasteryChoice {
+		change, err := saveRangerMastery(ctx, tx, campaignID, pc, sheet, request.Intent.EntryID, false)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = change, "srd_ranger_mastery", "Ranger Weapon Mastery"
+		narrative = "Mastered weapon kinds: " + strings.Join(change.After, " and ") + "."
+	} else if request.Intent.Kind == srd521.HunterChoice {
+		var envelope struct {
+			Build srd521.Build `json:"srd521"`
+		}
+		if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
+			return nil, err
+		}
+		change, err := srd521.ApplyHunterChoice(&envelope.Build, sheet, request.Intent.EntryID, false)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, pc.HP); err != nil {
+			return nil, err
+		}
+		receipt, tool, label = change, "srd_hunter_choice", "Hunter option"
+		narrative = "Hunter option chosen: " + change.After + "."
 	} else if srd521.IsLifecycle(request.Intent.Kind) || (request.Intent.Kind == srd521.SpellCast && request.Intent.EntryID == "shield-of-faith") {
 		var envelope struct {
 			Build srd521.Build `json:"srd521"`
@@ -1498,9 +1536,25 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if request.Intent.Kind == srd521.LongRest && (entry == srd521.ResourcefulRest || entry == srd521.ResourcefulShare) {
 			entry = ""
 		}
+		var mastery string
+		entry, mastery, _ = srd521.SplitRangerMasteryRest(entry)
+		var hunter string
+		entry, hunter, _ = srd521.SplitHunterRest(entry)
 		effect, err := srd521.Lifecycle(&envelope.Build, sheet, request.Intent.Kind, entry, request.ActionID.String(), prepared.Clock, dice)
 		if err != nil {
 			return nil, ErrActionRefresh
+		}
+		if hunter != "" {
+			if effect.Recharge == nil {
+				return nil, ErrActionRefresh
+			}
+			change, err := srd521.ApplyHunterChoice(&envelope.Build, sheet, hunter, true)
+			if err != nil {
+				return nil, ErrActionRefresh
+			}
+			effect.HunterChoice = &change
+			effect.Reason += " Hunter option replaced: " + change.Before + " → " + change.After + "."
+			effect.SourceIDs = append(effect.SourceIDs, change.Source)
 		}
 		if request.Intent.Kind == srd521.SpellCast && request.TargetID != pc.ID {
 			envelope.Build.Casting.Concentration.RecipientID = request.TargetID.String()
@@ -1508,6 +1562,18 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, effect.HPAfter); err != nil {
 			return nil, err
+		}
+		if mastery != "" {
+			if effect.Recharge == nil || effect.Recharge.Event != srd521.LongRestCompleted {
+				return nil, ErrActionRefresh
+			}
+			change, err := saveRangerMastery(ctx, tx, campaignID, pc, sheet, mastery, true)
+			if err != nil {
+				return nil, err
+			}
+			effect.Reason += " Mastered weapon kinds: " + strings.Join(change.After, " and ") + "."
+			effect.SourceIDs = append(effect.SourceIDs, change.Source)
+			effect.WeaponMastery = change.After
 		}
 		if effect.Recharge != nil && effect.Recharge.Event == srd521.LongRestCompleted && envelope.Build.FeatSelection.Resourceful() {
 			if err := applyResourceful(ctx, tx, campaignID, pc, prepared.ResourcefulRecipient); err != nil {
@@ -1679,15 +1745,26 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		fixtureResolution, err = srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: "strength", Skill: "athletics", Guidance: guidance, Enhanced: enhanced}, srd521.Difficulty{Value: game.EasyAthleticsDC, PlayerKnown: true, OutcomeKnown: true}, dice)
+		champion := srd521.HasRemarkableAthlete(sheet)
+		var checkConditions *srd521.Conditions
+		if champion {
+			known := game.ReadConditions(pc.Stats)
+			checkConditions = &known
+		}
+		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: "strength", Skill: "athletics", Guidance: guidance, Enhanced: enhanced, Conditions: checkConditions}, srd521.Difficulty{Value: game.EasyAthleticsDC, PlayerKnown: true, OutcomeKnown: true}, dice)
 		if err != nil {
 			return nil, err
 		}
-		check := fixtureResolution.PlayerReceipt()
+		if !champion {
+			fixtureResolution = resolution
+		}
+		check := resolution.PlayerReceipt()
 		receipt = check
 		label = "Easy Strength (Athletics) fixture"
 		narrative = fmt.Sprintf("Edda bounded adjudication fixture: Easy Strength (Athletics), DC 10; total %d: %s. No scene effect or time cost applied.", check.Total, check.Outcome)
-		if !fixtureResolution.Success() {
+		if champion {
+			narrative += " Remarkable Athlete granted Advantage; Disadvantage cancels it."
+		} else if !fixtureResolution.Success() {
 			narrative += " Inspect Tactical Mind to explicitly use or decline; no d10 rolled or Second Wind spent."
 		}
 	} else if _, ok := game.SightPerceptionTarget(request.Intent.EntryID); ok && request.Intent.Kind == srd521.AbilityCheck {

@@ -283,6 +283,11 @@ func (e *Engine) RulingScene(ctx context.Context, campaign, owner, actor uuid.UU
 		return nil, ErrRulingNotFound
 	}
 	scene := &game.RulingScene{Actor: actor, Name: pc.Name, Location: pc.CurrentLocationID}
+	encounter, err := game.ReadEncounter(ctx, e.baseDB, campaign)
+	if err != nil {
+		return nil, err
+	}
+	scene.MovementRevision = game.MovementRulingRevision(pc, encounter)
 	if err := scene.LoadExits(ctx, e.baseDB, campaign); err != nil {
 		return nil, err
 	}

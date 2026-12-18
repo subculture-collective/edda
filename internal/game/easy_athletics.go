@@ -25,9 +25,11 @@ func prepareEasyAthletics(ctx context.Context, database statedb.DBTX, campaign d
 	if !p.Available {
 		return result, nil
 	}
+	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	champion := err == nil && srd521.HasRemarkableAthlete(sheet)
 	p.Available = false
-	p.Reason = "Edda's Easy Strength (Athletics) DC 10 fixture requires the owned existing Human Soldier Fighter 2 outside encounters; no custom fields."
-	if intent.Kind != srd521.AbilityCheck || intent.EntryID != EasyAthleticsEntry || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || !srd521.SupportsActionSurge(pc.Stats, pc.Level) || pc.UserID != campaign.CreatedBy {
+	p.Reason = "Edda's Easy Strength (Athletics) DC 10 fixture requires an owned Human Soldier Fighter 2 or isolated Champion outside encounters; no custom fields."
+	if intent.Kind != srd521.AbilityCheck || intent.EntryID != EasyAthleticsEntry || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || (!srd521.SupportsActionSurge(pc.Stats, pc.Level) && !champion) || pc.UserID != campaign.CreatedBy {
 		return result, nil
 	}
 	encounter, err := ReadEncounter(ctx, database, campaign.ID)
@@ -41,5 +43,8 @@ func prepareEasyAthletics(ctx context.Context, database statedb.DBTX, campaign d
 	p.Reason = ""
 	p.CostStatus = "fixture-only"
 	p.Options = []string{"Edda bounded adjudication fixture: Easy Strength (Athletics), disclosed fixed DC 10; one ordinary d20. Failure opens an explicit Tactical Mind choice; no d10 or Second Wind spent by this check. No scene effect or time cost."}
+	if champion {
+		p.Options = []string{"Edda Easy Strength (Athletics), disclosed DC 10. Remarkable Athlete grants Advantage; Disadvantage cancels it. No scene effect or time cost. Use /champion-initiative in the terminal to prepare Initiative."}
+	}
 	return result, nil
 }

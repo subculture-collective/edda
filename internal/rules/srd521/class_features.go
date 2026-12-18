@@ -148,6 +148,8 @@ type FeatureFixture struct {
 	// Natural Recovery on a Short Rest since the last Long Rest. It is apart
 	// from NaturalRecoverySpent (druid_natural_recovery.go).
 	NaturalRecoverySlotsSpent int `json:"natural_recovery_slots_spent,omitempty"`
+	// ArcaneRecoverySpent records the Wizard's single use until Long Rest.
+	ArcaneRecoverySpent int `json:"arcane_recovery_spent,omitempty"`
 	// DivineInterventionSpent is 1 once the level 10 Cleric used Divine
 	// Intervention since the last Long Rest (cleric_features.go).
 	DivineInterventionSpent int `json:"divine_intervention_spent,omitempty"`
@@ -322,6 +324,7 @@ func classCapabilities(class string, level int) []fixtureFeature {
 		add(superiorInspirationLevel, FeatureSuperiorInspiration, "Superior Inspiration (Initiative regains uses)", superiorInspirationSource)
 		bardCastingCapabilities(level, add)
 	case "wizard":
+		add(1, ResourceArcaneRecovery, "Arcane Recovery (study your spellbook on a Short Rest)", arcaneRecoverySource)
 		add(1, FeatureWizardSpellcasting, "Spellcasting (Wizard list and spellbook; casting is not playable)", wizardSpellcastingSource)
 		add(scholarLevelMin, FeatureScholar, "Scholar (Expertise in one proficient knowledge skill)", scholarSource)
 		add(MemorizeLevelMin, FeatureMemorizeSpell, "Memorize Spell (Short Rest: swap one prepared spell for another from the book)", memorizeSpellSource)
@@ -334,7 +337,7 @@ func classCapabilities(class string, level int) []fixtureFeature {
 		add(SorceryIncarnateLevelMin, FeatureSorceryIncarnate, "Sorcery Incarnate (2 Sorcery Points activate Innate Sorcery with no use left)", sorceryIncarnateSource)
 	case "ranger":
 		add(1, FeatureRangerSpellcasting, "Spellcasting (slots only; casting is not playable)", rangerSpellcastingSource)
-		add(deftExplorerLevelMin, FeatureDeftExplorer, "Deft Explorer (Expertise in one proficient skill; languages are not played)", deftExplorerSource)
+		add(deftExplorerLevelMin, FeatureDeftExplorer, "Deft Explorer (Expertise in one proficient skill and two languages)", deftExplorerSource)
 		add(extraAttackLevelMin, FeatureExtraAttack, "Extra Attack (two attacks with the Attack action on your turn)", rangerExtraAttackSource)
 		add(rovingLevelMin, FeatureRoving, "Roving (+10 feet Speed; Climb and Swim Speeds equal Speed)", rovingSource)
 		add(expertiseLevelMin, FeatureRangerExpertise, "Expertise (Expertise in two more proficient skills)", rangerExpertiseSource)
@@ -515,6 +518,18 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		return nil, err
 	}
 	labelLoreSkills(sheet, b)
+	if b.Class == "ranger" && len(f.DeftLanguages) == 2 && len(b.Expertise) > 0 {
+		skill := b.Expertise[0]
+		value := sheet.Skills[skill]
+		for i := range value.Derivation {
+			if value.Derivation[i].SourceID == prefix+"character/expertise" {
+				value.Derivation[i].Label = "Deft Explorer Expertise (2 × proficiency)"
+				value.Derivation[i].SourceID = deftExplorerSource
+			}
+		}
+		sheet.Skills[skill] = value
+		sheet.PassivePerception = ProjectPassivePerception(sheet.Skills["perception"])
+	}
 	// Slippery Mind adds Wisdom and Charisma save proficiency once, at the
 	// live Proficiency Bonus.
 	if b.Class == "rogue" && level >= SlipperyMindLevel {
@@ -572,7 +587,11 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	}
 	sheet.Capabilities = []Capability{}
 	for _, feature := range table.features {
-		sheet.Capabilities = append(sheet.Capabilities, Capability{feature.id, feature.label, prefix + feature.source, !capacityOnlyFeatures[feature.id]})
+		playable := !capacityOnlyFeatures[feature.id]
+		if feature.id == FeatureDeftExplorer {
+			playable = (len(b.Expertise) > 0 && len(f.DeftLanguages) == 2) || len(DeftChoiceOptions(b, sheet)) > 0
+		}
+		sheet.Capabilities = append(sheet.Capabilities, Capability{feature.id, feature.label, prefix + feature.source, playable})
 	}
 	projectWildShape(sheet, f)
 	// Every fixture level is 3 or more, so a chosen Berserker has Frenzy.
@@ -630,6 +649,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	projectHuntersPrey(sheet, b.Class, f.Subclass, f.HuntersPrey)
 	projectDefensiveTactics(sheet, b.Class, level, f.Subclass, f.DefensiveTactics)
 	if b.Class == "ranger" {
+		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureWeaponMastery, "Weapon Mastery (choose two weapon kinds)", RangerMasterySource, false})
 		projectFeralSenses(sheet, level)
 	}
 	projectChannelSubclass(sheet, b.Class, level, f)

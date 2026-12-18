@@ -5,6 +5,7 @@ package handlers_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -330,4 +331,40 @@ func hasCapability(sheet *srd521.CharacterSheet, id string) bool {
 // engineRequest confirms an available preview as it is.
 func engineRequest(p *game.ActionPreview) engine.PreparedAction {
 	return engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: p.ExpectedRevision, Intent: p.Intent}
+}
+
+func TestIntegrationTirelessShortRestExhaustion(t *testing.T) {
+	for _, level := range []int{9, 10} {
+		t.Run(fmt.Sprint(level), func(t *testing.T) {
+			f := newResourceTable(t, "ranger", level, 8)
+			f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,skills}','["athletics","perception","stealth","survival"]') || '{"srd521_exhaustion":{"levels":[{"id":"heat","source":"srd-5.2.1:content/test/heat"}]}}' WHERE id=$1`, f.actor)
+			rest := game.ActionIntent{Kind: srd521.ShortRest}
+			before := campaignSnapshot(t, f.campaign)
+			p := f.previewIntent(rest)
+			if !p.Available || campaignSnapshot(t, f.campaign) != before {
+				t.Fatalf("not an inert Short Rest preview: %+v", p)
+			}
+			req := f.request(p, uuid.Nil)
+			f.rollsBack(req, nil, actionStages...)
+			req, result := f.races(req)
+			r := receiptAs[srd521.EffectReceipt](t, result)
+			remaining := f.number(`SELECT COALESCE(jsonb_array_length(stats#>'{srd521_exhaustion,levels}'),0) FROM player_characters WHERE id=$1`, f.actor)
+			if level == 9 {
+				if r.Exhaustion != nil || remaining != 1 {
+					t.Fatalf("level 9 received Tireless: %+v", r.Exhaustion)
+				}
+			} else {
+				if r.Exhaustion == nil || r.Exhaustion.Source != srd521.TirelessExhaustionSource || r.Exhaustion.Before != 1 || r.Exhaustion.After != 0 || remaining != 0 {
+					t.Fatalf("level 10 did not remove one level: %+v", r.Exhaustion)
+				}
+			}
+			f.replays(req, result)
+			if level == 10 {
+				next := receiptAs[srd521.EffectReceipt](t, f.roll(f.request(f.previewIntent(rest), uuid.Nil)))
+				if next.Exhaustion != nil {
+					t.Fatalf("zero floor: %+v", next.Exhaustion)
+				}
+			}
+		})
+	}
 }

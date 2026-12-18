@@ -309,6 +309,9 @@ func PrivateOriginResults(stats []byte) []string {
 	if json.Unmarshal(stats, &envelope) != nil {
 		return nil
 	}
+	if b := &envelope.Build; b.Class == "ranger" && b.Features != nil && b.Features.Entitled && b.Features.Profile == FeatureFixtureProfile && len(b.Features.DeftLanguages) == 2 && len(b.Expertise) > 0 {
+		return []string{"Deft Explorer: Expertise in " + b.Expertise[0], "Deft Explorer languages: " + strings.Join(b.Features.DeftLanguages, ", ") + " (" + languageTableSource + ")"}
+	}
 	if f := envelope.Build.FeatSelection; f != nil && f.Profile == FeatSelectionFixtureProfile && f.Entitled {
 		var records []string
 		if f.BackgroundChoice != nil && f.backgroundValid(1) {

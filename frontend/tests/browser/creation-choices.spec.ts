@@ -100,6 +100,57 @@ for (const width of [1440, 390]) {
     expect(await fitsWidth(page)).toBe(true);
     expect(game.actions).toEqual([]);
   });
+  test(`selects Champion once, surviving a lost response and reload, at ${width}px`, async ({ page, game }) => {
+    await page.setViewportSize({ width, height: 844 });
+    let taken = false;
+    let lose = true;
+    let saved: unknown = null;
+    const previews: Record<string, string>[] = [];
+    const requests: { action_id: string; intent: object }[] = [];
+    const choices = [
+      { kind: 'choose-subclass', entry_id: 'champion', label: 'Champion' },
+    ];
+    await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: { ...character(), hp: 14, max_hp: 14, rules_version: 'srd-5.2.1', sheet: { ...fixture.sheet, scope: 'fighter-3-creation-choices-isolated-fixture', capabilities: [], ...(taken ? {} : { creation_choices: choices }) } } }));
+    await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => {
+      previews.push(Object.fromEntries(new URL(route.request().url()).searchParams));
+      return route.fulfill({ json: { ...startingEquipmentPreview(), intent: { actor_id: 'hero', kind: 'choose-subclass', entry_id: 'champion' }, options: ['Choose Champion.'] } });
+    });
+    await page.route('**/api/v1/campaigns/alpha/action?*', route => route.fulfill({ json: saved ? { result: saved } : null }));
+    await page.route('**/api/v1/campaigns/alpha/action/confirm', route => {
+      const request = route.request().postDataJSON();
+      requests.push(request);
+      taken = true;
+      saved = { ...startingEquipmentResult(request.action_id), resolution_events: [{ type: 'srd_creation_choice', label: 'Champion', outcome: 'Champion selected', details: { receipt: { rules_version: 'srd-5.2.1', kind: 'choose-subclass', class: 'fighter', class_level: 3, choice: 'champion', name: 'Champion', grant_ids: ['srd-5.2.1:character/feature/fighter/champion/improved-critical'], source_ids: [], reason: 'Champion selected' } } }] };
+      if (lose) { lose = false; return route.abort('failed'); }
+      return route.fulfill({ json: saved });
+    });
+    await signIn(page); await page.goto('/play/alpha'); await page.getByRole('tab', { name: 'Character', exact: true }).click();
+    const panel = page.getByRole('tabpanel', { name: 'Character', exact: true });
+    await expect(panel).toContainText('Level 3 Fighter fixture');
+    await expect(panel).toContainText('Preview and confirm the open choice');
+    const actions = page.getByLabel('Character action');
+    await actions.selectOption('choose-subclass:champion');
+    await page.getByRole('button', { name: 'Preview action', exact: true }).click();
+    expect(previews.at(-1)).toEqual({ actor_id: 'hero', kind: 'choose-subclass', entry_id: 'champion' });
+    await expect(page.getByRole('status').getByText(/Champion/)).toBeVisible();
+    // Choosing another action cancels the preview without a confirmation.
+    await actions.selectOption('');
+    await expect(page.getByRole('button', { name: 'Confirm action', exact: true })).toHaveCount(0);
+    expect(requests).toEqual([]);
+    await actions.selectOption('choose-subclass:champion');
+    await page.getByRole('button', { name: 'Preview action', exact: true }).click();
+    await page.getByRole('button', { name: 'Confirm action', exact: true }).press('Enter');
+    await expect(page.getByRole('alert').filter({ hasText: 'Could not confirm delivery' })).toBeVisible();
+    // The reload recovers the saved receipt without granting again.
+    await page.reload(); await page.getByRole('tab', { name: 'Character', exact: true }).click();
+    const receipt = panel.getByRole('region', { name: 'Saved creation choice receipt' });
+    await expect(receipt).toContainText('Champion');
+    await expect(panel).toContainText('Its choice is saved');
+    await expect(actions.locator('option[value^="choose-subclass:"]')).toHaveCount(0);
+    expect(requests).toHaveLength(1);
+    expect(await fitsWidth(page)).toBe(true);
+    expect(game.actions).toEqual([]);
+  });
 }
 
 for (const width of [1440, 390]) {

@@ -67,7 +67,12 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return nil, err
 		}
 	}
-	reason, err := conditionReason(pc.Stats, pc.HP, encounter, intent)
+	championInitiative := false
+	if intent.Kind == combat.EncounterStart && intent.EntryID == "" {
+		sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+		championInitiative = err == nil && srd521.HasRemarkableAthlete(sheet)
+	}
+	reason, err := conditionReason(pc.Stats, pc.HP, encounter, intent, championInitiative)
 	if err != nil {
 		reason = err.Error()
 	}
@@ -142,7 +147,7 @@ func untrainedArmorReason(pc domain.PlayerCharacter, intent ActionIntent) string
 // Unconscious (left by an older build) has only the Death Saving Throw that
 // repairs it or, in an active encounter, ending its turn and declining a
 // Reaction; the repair then runs when its next turn starts.
-func conditionReason(stats []byte, hp int, encounter *combat.Encounter, intent ActionIntent) (string, error) {
+func conditionReason(stats []byte, hp int, encounter *combat.Encounter, intent ActionIntent, championInitiative ...bool) (string, error) {
 	saves, err := srd521.DecodeDeathSaves(stats)
 	if err != nil {
 		return "", err
@@ -172,6 +177,12 @@ func conditionReason(stats []byte, hp int, encounter *combat.Encounter, intent A
 			return missingUnconsciousEncounterReason, nil
 		}
 		return missingUnconsciousReason, nil
+	}
+	// Rolling Initiative isn't an action; keep the existing death/unknown
+	// state refusals, but let an eligible conscious Champion roll and have
+	// Incapacitated cancel the feature's Advantage.
+	if intent.Kind == combat.EncounterStart && len(championInitiative) == 1 && championInitiative[0] && hp > 0 && !conditions.IsUnconscious() {
+		return "", nil
 	}
 	switch intent.Kind {
 	case srd521.SaveDamageResolve, srd521.SavingThrow:
@@ -276,7 +287,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		base.Kind = srd521.MartialAttack
 		if intent.Kind == combat.EncounterStart && (intent.EntryID == "" || intent.EntryID == srd521.PersistentRageEntry || intent.EntryID == srd521.UncannyMetabolismEntry) {
 			// A character with no supported attack starts without a weapon.
-			if sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil && (sheet.Spellcasting != nil || srd521.IsBarbarianFixture(sheet) || srd521.IsClassFeatureFixture(sheet) || srd521.IsFeatSelectionFixture(sheet)) {
+			if sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil && (sheet.Spellcasting != nil || srd521.IsBarbarianFixture(sheet) || srd521.IsClassFeatureFixture(sheet) || srd521.IsFeatSelectionFixture(sheet) || srd521.HasRemarkableAthlete(sheet)) {
 				base = ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "wisdom"}
 			}
 		}
@@ -366,7 +377,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			// Posture needs only the actor's costs and options. The encounter
 			// contains private positions, conditions and speeds even after Public.
 			movement := intent.Kind == combat.EncounterMove || intent.Kind == combat.EncounterApproach || intent.Kind == combat.EncounterRetreat
-			posture := intent.Kind == combat.EncounterMount || intent.Kind == combat.EncounterDropProne || intent.Kind == combat.EncounterStand || intent.Kind == combat.EncounterMove && intent.EntryID == "crawl"
+			posture := result.MovementRuling != nil || intent.Kind == combat.EncounterMount || intent.Kind == combat.EncounterDropProne || intent.Kind == combat.EncounterStand || intent.Kind == combat.EncounterMove && intent.EntryID == "crawl"
 			for _, actor := range p.Encounter.Actors {
 				if movement && actor.ID == pc.ID && (actor.IsProne() || p.Encounter.Difficult(pc.ID)) {
 					posture = true
@@ -399,6 +410,10 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	}
 	unavailable := func(reason string) (*StoredAction, error) { p.Available = false; p.Reason = reason; return result, nil }
 	active := encounter != nil && encounter.Status == "active"
+	if active && (intent.Kind == srd521.HunterChoice || intent.Kind == srd521.RangerMasteryChoice) {
+		p.Encounter = nil
+		return unavailable("Make an initial class feature choice outside an encounter.")
+	}
 	// While Alert's Initiative Swap waits, only its answer is available.
 	if (active && encounter.AlertSwap) || intent.Kind == combat.EncounterAlertSwap {
 		return prepareAlertSwap(result, encounter, intent, unavailable)
@@ -1200,10 +1215,20 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/monk/self-restoration", "srd-5.2.1:content/rules-glossary/"+intent.EntryID)
 		}
 		if intent.Kind == combat.EncounterMove || intent.Kind == combat.EncounterApproach || intent.Kind == combat.EncounterRetreat {
+			ruled, matching, err := ApplyMovementRuling(pc, encounter, intent)
+			if err != nil {
+				p.Encounter = nil
+				return unavailable(err.Error())
+			}
+			result.MovementRuling = ruled
 			p.Costs = []ActionCost{{ResourceID: "movement-feet", Amount: encounter.MoveCost()}}
 			p.Options = []string{fmt.Sprintf("Spend %d feet of movement without changing distance.", encounter.MoveCost())}
 			if intent.Kind != combat.EncounterMove {
 				p.Options = []string{"Change the declared exact distance by 5 feet on a clear path."}
+			}
+			if ruled != nil && ruled.Mode != "walk" {
+				p.Options = []string{fmt.Sprintf("GM-ruled %s: 5 feet costs %d movement; matching Speed: %t.", ruled.Mode, encounter.MoveCost(), matching)}
+				p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/"+map[string]string{"climb": "climbing", "swim": "swimming"}[ruled.Mode])
 			}
 			if encounter.Difficult(pc.ID) {
 				p.Options = append(p.Options, fmt.Sprintf("Difficult Terrain: this 5-foot step costs %d feet of movement in total.", encounter.MoveCost()))
@@ -1581,11 +1606,17 @@ func npcTurn(encounter *combat.Encounter) *combat.Encounter {
 func forecastInitiative(p *ActionPreview, pc domain.PlayerCharacter) {
 	superiorInspirationForecast(p, pc)
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	if err != nil || !srd521.HasFeature(sheet, srd521.FeatureFeralInstinct) {
+	if err != nil {
 		return
 	}
-	p.Options = append(p.Options, "Initiative: Advantage from Feral Instinct. You roll two d20s once and keep the higher.")
-	p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/barbarian/feral-instinct")
+	if srd521.HasRemarkableAthlete(sheet) {
+		p.Options = append(p.Options, "Initiative: Remarkable Athlete grants Advantage. Disadvantage cancels it.")
+		p.SourceIDs = append(p.SourceIDs, srd521.RemarkableAthleteSource)
+	}
+	if srd521.HasFeature(sheet, srd521.FeatureFeralInstinct) {
+		p.Options = append(p.Options, "Initiative: Advantage from Feral Instinct. You roll two d20s once and keep the higher.")
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/barbarian/feral-instinct")
+	}
 }
 
 // initiativeRecoveryNotes says what rolling Initiative gives back: Persistent

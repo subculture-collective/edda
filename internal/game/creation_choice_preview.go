@@ -55,6 +55,33 @@ func prepareCreationChoice(ctx context.Context, database statedb.DBTX, campaign 
 		p.CostStatus = "fixture-only"
 		return result, nil
 	}
+	if intent.Kind == srd521.ChooseRangerDeft {
+		var envelope struct {
+			Build *srd521.Build `json:"srd521"`
+		}
+		if json.Unmarshal(pc.Stats, &envelope) != nil {
+			return result, nil
+		}
+		if intent.EntryID == "" {
+			p.Options = append([]string{}, srd521.DeftChoiceOptions(envelope.Build, sheet)...)
+			p.Reason = "Select one proficient skill and two languages with Deft Explorer."
+			if len(p.Options) == 0 {
+				p.Reason = "No Deft Explorer choice is open."
+			}
+			return result, nil
+		}
+		receipt, _, err := srd521.ResolveRangerDeftChoice(envelope.Build, sheet, intent.EntryID)
+		if err != nil {
+			p.Reason = err.Error()
+			return result, nil
+		}
+		result.CreationChoice = receipt
+		p.Available, p.Reason = true, ""
+		p.Options = []string{receipt.Reason}
+		p.SourceIDs = receipt.SourceIDs
+		p.CostStatus = "fixture-only"
+		return result, nil
+	}
 	if intent.Kind == srd521.ChooseCleric {
 		var envelope struct {
 			Build *srd521.Build `json:"srd521"`

@@ -203,6 +203,7 @@ export interface FallReceipt {
  water_check?: CheckReceipt; concentration?: EffectReceipt; zero_hp?: ZeroHPReceipt; source_ids: string[];
 }
 export interface EffectReceipt {
+ exhaustion?: { before: number; after: number };
  action_surge_before?: number; action_surge_after?: number;
  rules_version: string; kind: string; reason: string;
  before?: Concentration; after?: Concentration;

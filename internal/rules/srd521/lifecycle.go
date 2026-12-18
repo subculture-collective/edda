@@ -52,6 +52,10 @@ type EffectReceipt struct {
 	HitDiceBefore     int            `json:"hit_dice_before"`
 	HitDiceAfter      int            `json:"hit_dice_after"`
 	HealingDie        int            `json:"healing_die,omitempty"`
+	// WeaponMastery records the confirmed new selection after replacement.
+	WeaponMastery []string `json:"weapon_mastery,omitempty"`
+	// HunterChoice records the replacement made on a completed rest.
+	HunterChoice *HunterChoiceChange `json:"hunter_choice,omitempty"`
 	// HealingDice are the Hit Dice a class feature fixture's Short Rest
 	// rolled, in order.
 	HealingDice []int `json:"healing_dice,omitempty"`

@@ -41,7 +41,7 @@ func (a *App) enableRulings(user uuid.UUID) {
 	}
 }
 
-const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only)"
+const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm movement walk|climb|swim not-required|required-unresolved|required-passed"
 
 func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 	g := &a.records.gm
@@ -159,6 +159,19 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			}
 			summary = fmt.Sprintf("Known unlocked door %s, %s, %d feet away", d.Name, d.State, feet)
 			g.pending = func() tea.Msg { _, err := service.DeclareDoor(ctx, campaign, owner, d); return gmSavedMsg{err} }
+		case fields[1] == "movement" && len(fields) == 4 && s.Location != nil && s.MovementRevision != "":
+			movement, ok := service.(interface {
+				DeclareMovementStep(context.Context, uuid.UUID, uuid.UUID, game.MovementRuling) error
+			})
+			if !ok {
+				break
+			}
+			d := game.MovementRuling{Actor: s.Actor, Location: *s.Location, Revision: s.MovementRevision, Mode: fields[2], Check: fields[3]}
+			if d.Validate() != nil {
+				break
+			}
+			summary = fmt.Sprintf("Next 5-foot %s step; check %s", d.Mode, d.Check)
+			g.pending = func() tea.Msg { return gmSavedMsg{movement.DeclareMovementStep(ctx, campaign, owner, d)} }
 		case fields[1] == "fall" && len(fields) == 4:
 			feet, err := strconv.Atoi(fields[2])
 			if err != nil {

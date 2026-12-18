@@ -125,7 +125,7 @@ type RollChoiceReceipt struct {
 	Before      int  `json:"total_before"`
 	After       int  `json:"total_after"`
 	Success     bool `json:"success"`
-	// Critical says an attack roll's new d20 is a 20.
+	// Critical says the natural attack roll meets the source threshold.
 	Critical bool `json:"critical,omitempty"`
 	// Spent says the feature's die or use was spent.
 	Spent     bool     `json:"spent"`
@@ -207,8 +207,12 @@ func ResolveRollChoice(sheet *CharacterSheet, roll FailedRoll, target int, choic
 	}
 	r.Success = r.After >= target
 	if roll.Kind == RollAttack {
-		r.Success = die == 20 || (die != 1 && r.After >= target)
-		r.Critical = die == 20
+		minimum := ChampionCriticalMinimum(sheet)
+		r.Critical = naturalCritical(die, minimum)
+		r.Success = r.Critical || (die != 1 && r.After >= target)
+		if r.Critical && die < 20 {
+			r.SourceIDs = append(r.SourceIDs, championCriticalSource(minimum))
+		}
 	}
 	// Peerless Skill and Tactical Mind spend their use only on a success.
 	if (choice == RollPeerless || choice == RollTactical) && r.Success {

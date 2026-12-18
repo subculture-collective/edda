@@ -311,3 +311,27 @@ func TestHuntersLoreDisclosesOnlyTheOwnMarkedCreaturesDefenses(t *testing.T) {
 		}
 	}
 }
+
+func TestHunterChoiceAuthorityUsesOwnLevelAndSubclass(t *testing.T) {
+	for _, row := range []struct {
+		level            int
+		subclass, choice string
+		available        bool
+	}{
+		{3, Hunter, FeatureColossusSlayer, true},
+		{6, Hunter, FeatureMultiattackDefense, false},
+		{7, Hunter, FeatureMultiattackDefense, true},
+		{7, "", FeatureHordeBreaker, false},
+		{7, Hunter, "superior-hunters-prey", false},
+	} {
+		f := hunterBuild(t, row.level, row.subclass, "")
+		sheet, err := f.project()
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = ApplyHunterChoice(&f.build, sheet, row.choice, false)
+		if (err == nil) != row.available {
+			t.Fatalf("%+v: %v", row, err)
+		}
+	}
+}

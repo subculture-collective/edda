@@ -165,9 +165,12 @@ type AttackReceipt struct {
 // it: reasons for Advantage and Disadvantage, and the reason a hit is a
 // Critical Hit (an Unconscious target within 5 feet).
 type IncomingAttack struct {
-	Advantage     []string
-	Disadvantage  []string
-	CriticalOnHit string
+	// Only the physical attack entry points set this from the authorized
+	// Champion projection. Spell and opponent rolls leave it unset.
+	championCriticalMinimum int
+	Advantage               []string
+	Disadvantage            []string
+	CriticalOnHit           string
 	// AttackerBless names the live Bless cast on the attacking creature.
 	AttackerBless string
 	// AttackerBane names the live Bane cast on the attacking creature.
@@ -297,7 +300,14 @@ func resolveAttackRollN(version, weapon string, modifier Value, damageModifier, 
 		r.SourceIDs = append(r.SourceIDs, improvedBrutalStrikeSource)
 	}
 	r.Total = r.Die + r.Modifier.Value + r.Bless.Bonus() - r.Bane.Bonus()
-	if r.Die == 1 || (r.Die != 20 && r.Total < armorClass) {
+	naturalCritical := naturalCritical(r.Die, target.championCriticalMinimum)
+	if r.Die >= 18 && r.Die < 20 && naturalCritical {
+		r.SourceIDs = append(r.SourceIDs, championCriticalSource(target.championCriticalMinimum))
+		if damageDie == 0 {
+			r.SourceIDs = append(r.SourceIDs, prefix+"damage/critical-hits")
+		}
+	}
+	if r.Die == 1 || (!naturalCritical && r.Total < armorClass) {
 		if !target.PeerlessAim {
 			return r, nil
 		}
@@ -306,11 +316,11 @@ func resolveAttackRollN(version, weapon string, modifier Value, damageModifier, 
 	}
 	r.Outcome = "hit"
 	count := damageCount
-	if r.Die == 20 || target.CriticalOnHit != "" {
+	if naturalCritical || target.CriticalOnHit != "" {
 		count *= 2
 		r.Outcome = "critical-hit"
 	}
-	if r.Die != 20 && target.CriticalOnHit != "" {
+	if !naturalCritical && target.CriticalOnHit != "" {
 		r.AutoCritical = target.CriticalOnHit
 		r.SourceIDs = append(r.SourceIDs, prefix+"rules-glossary/unconscious")
 	}

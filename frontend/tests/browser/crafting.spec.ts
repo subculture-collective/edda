@@ -122,3 +122,45 @@ for (const width of [1440, 390]) {
     await fits();
   });
 }
+
+const magicPlate = 'srd-5.2.1:content/items/armor-1-2-or-3/variant/plus-1';
+for (const width of [1440,390]) {
+  test(`magic crafting selects the incorporated Plate Armor payment at ${width}px`, async ({page,game}) => {
+    await page.setViewportSize({width,height:844});
+    let requests = 0;
+    let saved: unknown = null;
+    await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({json:{...character(), hp:12,max_hp:12,rules_version:'srd-5.2.1',sheet:{...fixture.sheet,
+      economy:{purse:{coins:coins({pp:400}),value_cp:400000,count:400,weight_pounds_numerator:8,weight_pounds_denominator:1}},
+      crafting:{day:1,options:[{product:magicPlate,name:'Armor, +1 (Plate Armor)',cost_cp:350000,days:50,assistants:true}],projects:[],assistants:[]}}}}));
+    await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => {
+      const params = Object.fromEntries(new URL(route.request().url()).searchParams);
+      expect(params.entry_id).toBe(magicPlate);
+      const intent = {actor_id:params.actor_id,kind:params.kind,entry_id:params.entry_id,coins:{paid:coins({pp:200}),change:coins({}),received:coins({})}};
+      return route.fulfill({json:{available:true,intent,rules_version:'srd-5.2.1',expected_revision:'economy-v1:fixture',targets:[],costs:[],source_ids:['crafting'],cost_status:'coins',
+        options:['This choice consumes the one owned, unequipped crafted Plate Armor at the start. Armor, +1 (Plate Armor): pay 2000 GP once, now.']}});
+    });
+    await page.route('**/api/v1/campaigns/alpha/action?*', route=>route.fulfill({json:saved?{result:saved}:null}));
+    await page.route('**/api/v1/campaigns/alpha/action/confirm', route=>{
+      requests++;
+      const request=route.request().postDataJSON();
+      expect(request.intent.coins.paid.pp).toBe(200);
+      saved={action_id:request.action_id,turn_number:2,combat_active:false,state_changes:[],narrative:'Mira started a crafting project: Armor, +1 (Plate Armor).',resolution_events:[]};
+      return route.abort('failed');
+    });
+    await signIn(page);
+    await page.goto('/play/alpha');
+    await page.getByRole('tab',{name:'Character',exact:true}).click();
+    await page.getByLabel('Character action').selectOption(`craft-start:${magicPlate}`);
+    await page.getByRole('textbox',{name:'Coins you hand over: PP',exact:true}).fill('200');
+    await page.getByRole('button',{name:'Preview action',exact:true}).click();
+    await expect(page.getByRole('status').getByText('consumes the one owned', {exact:false})).toBeVisible();
+    expect(game.actions).toEqual([]);
+    await page.getByRole('button',{name:'Confirm action',exact:true}).click();
+    await expect(page.getByRole('alert').filter({hasText:'Could not confirm delivery'})).toBeVisible();
+    await page.reload();
+    await page.getByRole('tab',{name:'Character',exact:true}).click();
+    await expect(page.getByText('Action saved.')).toBeVisible();
+    expect(requests).toBe(1);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  });
+}

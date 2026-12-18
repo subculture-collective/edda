@@ -16,10 +16,11 @@ import (
 // RulingScene contains only the actor's scene and unambiguous known exits.
 // No undeclared route facts or hidden destination names are returned.
 type RulingScene struct {
-	Actor    uuid.UUID    `json:"actor_id"`
-	Name     string       `json:"name"`
-	Location *uuid.UUID   `json:"location_id"`
-	Exits    []RulingExit `json:"exits"`
+	Actor            uuid.UUID    `json:"actor_id"`
+	Name             string       `json:"name"`
+	Location         *uuid.UUID   `json:"location_id"`
+	Exits            []RulingExit `json:"exits"`
+	MovementRevision string       `json:"movement_revision,omitempty"`
 }
 type RulingExit struct {
 	ID   uuid.UUID `json:"id"`

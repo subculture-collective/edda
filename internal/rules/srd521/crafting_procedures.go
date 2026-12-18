@@ -242,6 +242,7 @@ func CraftProcedures() []CraftProcedure {
 			Tools: nonmagicalCraftTools, Assistants: true,
 			RulingKinds: []string{RulingMaterialAvailability, RulingMaterialAmount, RulingDayCount, RulingExtraAssistants}, Describe: describeNonmagical},
 		{ID: ProcedurePotionBrewing, Products: []CraftOffering{{HealingPotionIdentity, "Potion of Healing"}}, Tools: []string{HerbalismKitIdentity}, Describe: describeBrewing},
+		magicCraftProcedure(),
 	}
 }
 

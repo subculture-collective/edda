@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"git.subcult.tv/subculture-collective/edda/tui/narrative"
@@ -223,9 +224,20 @@ func TestTUIMount(t *testing.T) {
 	}
 }
 
+func (m *explorationMock) ConfirmAction(ctx context.Context, campaign uuid.UUID, request engine.PreparedAction) (*engine.TurnResult, error) {
+	result, err := m.tacticalMock.ConfirmAction(ctx, campaign, request)
+	if err == nil && request.Intent.Kind == srd521.ShortRest {
+		result.Narrative = "Short Rest finished. Exhaustion level 2 to 1."
+	}
+	return result, err
+}
+
 func (m *explorationMock) PreviewRest(_ context.Context, _ uuid.UUID, kind string) (*game.ActionPreview, error) {
 	kind, entry, _ := strings.Cut(kind, "+")
-	if entry != "" {
+	if kind == srd521.RangerMasteryChoice && entry == "list" {
+		return &game.ActionPreview{Intent: game.ActionIntent{Kind: kind, EntryID: entry}, Options: []string{"Available weapon kinds: Dagger, Longsword."}}, nil
+	}
+	if entry != "" && kind != srd521.HunterChoice && kind != srd521.RangerMasteryChoice {
 		entry = "+" + entry
 	}
 	return &game.ActionPreview{Available: true, ExpectedRevision: "rest", Intent: game.ActionIntent{Kind: kind, EntryID: entry}}, nil
@@ -253,6 +265,7 @@ func TestTUIRest(t *testing.T) {
 	if len(m.requests) != 2 || m.requests[0].Intent.Kind != srd521.ShortRest || !reflect.DeepEqual(m.requests[0], m.requests[1]) {
 		t.Fatal("rest retry")
 	}
+	u.shows("Exhaustion level 2 to 1")
 }
 
 func TestTUIForestCheckConfirmation(t *testing.T) {
@@ -308,5 +321,70 @@ func TestTUIStepAndCrawlRequireMatchingConfirmation(t *testing.T) {
 		if len(m.requests) != 1 {
 			t.Fatal("lost pending move")
 		}
+	}
+}
+
+func TestTUIHunterChoicesUseSharedConfirmation(t *testing.T) {
+	m := &explorationMock{}
+	u := newExplorationTUI(t, m)
+	u.send("/rest hunter colossus-slayer")
+	u.send("/cancel-rest")
+	u.send("/confirm-rest")
+	if len(m.requests) != 0 {
+		t.Fatal("cancelled initial choice submitted")
+	}
+	u.send("/rest hunter colossus-slayer")
+	u.send("/confirm-rest")
+	u.send("/rest short hunter=horde-breaker")
+	m.fail = true
+	u.send("/confirm-rest")
+	m.fail = false
+	u.send("/confirm-rest")
+	if len(m.requests) != 3 || m.requests[0].Intent.Kind != srd521.HunterChoice || m.requests[0].Intent.EntryID != "colossus-slayer" ||
+		m.requests[1].Intent.Kind != srd521.ShortRest || m.requests[1].Intent.EntryID != "+hunter=horde-breaker" || !reflect.DeepEqual(m.requests[1], m.requests[2]) {
+		t.Fatalf("initial choice/Short Rest retry: %+v", m.requests)
+	}
+}
+
+func TestTUIRangerMasteryCommands(t *testing.T) {
+	m := &explorationMock{}
+	u := newExplorationTUI(t, m)
+	u.send("/rest mastery list")
+	u.shows("Available weapon kinds: Dagger")
+	u.send("/rest mastery Dagger Longsword")
+	u.send("/cancel-rest")
+	u.send("/confirm-rest")
+	if len(m.requests) != 0 {
+		t.Fatal("cancelled mastery submitted")
+	}
+	u.send("/rest mastery Dagger Longsword")
+	u.send("/confirm-rest")
+	u.send("/rest long weapon-mastery=Dagger>Greatsword")
+	m.fail = true
+	u.send("/confirm-rest")
+	m.fail = false
+	u.send("/confirm-rest")
+	if len(m.requests) != 3 || m.requests[0].Intent.Kind != srd521.RangerMasteryChoice ||
+		m.requests[0].Intent.EntryID != "Dagger>Longsword" || m.requests[1].Intent.Kind != srd521.LongRest ||
+		m.requests[1].Intent.EntryID != "+weapon-mastery=Dagger>Greatsword" || !reflect.DeepEqual(m.requests[1], m.requests[2]) {
+		t.Fatalf("initial mastery/Long Rest retry: %+v", m.requests)
+	}
+}
+
+func TestTUIArcaneRecovery(t *testing.T) {
+	m := &explorationMock{}
+	u := newExplorationTUI(t, m)
+	u.send("/rest short arcane-recovery=1,2")
+	u.send("/cancel-rest")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	u.send("/rest short arcane-recovery=1,2")
+	m.fail = true
+	u.send("/confirm-rest")
+	m.fail = false
+	u.send("/confirm-rest")
+	if len(m.requests) != 2 || m.requests[0].Intent.EntryID != "+arcane-recovery=1,2" || !reflect.DeepEqual(m.requests[0], m.requests[1]) {
+		t.Fatal("retry")
 	}
 }

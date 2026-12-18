@@ -22,6 +22,9 @@ func InitiativeCircumstances(sheet *CharacterSheet, conditions Conditions) (adva
 	if HasFeature(sheet, FeatureFeralInstinct) {
 		advantage = []string{FeralInstinctAdvantage}
 	}
+	if HasRemarkableAthlete(sheet) {
+		advantage = append(advantage, RemarkableAthleteAdvantage)
+	}
 	if conditions.Has(ConditionInvisible) {
 		advantage = append(advantage, InvisibleInitiative)
 	}
@@ -68,6 +71,9 @@ func RollInitiativeDie(advantage, disadvantage []string, dice Dice) (int, *Initi
 	for _, label := range advantage {
 		if label == FeralInstinctAdvantage {
 			sources = append(sources, feralInstinctSource)
+		}
+		if label == RemarkableAthleteAdvantage {
+			sources = append(sources, RemarkableAthleteSource)
 		}
 	}
 	if len(disadvantage) > 0 {

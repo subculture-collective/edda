@@ -1,8 +1,7 @@
-# Crafting projects (#2114, #2115, #2116)
+# Crafting projects (#2114, #2115, #2116, #2119)
 
 One durable record covers a crafting project: one start, a fixed number of
-workdays, one payment and one completion that creates one item. Two procedures
-use it: Crafting Nonmagical Items and Brewing Potions of Healing. Source: SRD
+workdays, one payment and one completion that creates one item. Three procedures use it: Crafting Nonmagical Items, Brewing Potions of Healing, and Crafting Magic Items. Source: SRD
 5.2.1 pp. 91–94, 99 and 103, with p. 207 for the 8-hour working day. The project
 record, the payment point and the bounds under [Edda
 adaptations](#edda-adaptations) are not SRD text.
@@ -21,6 +20,9 @@ character.
 | Longbow | `nonmagical-crafting` | Woodcarver's Tools | 25 GP | 5 |
 | Plate Armor | `nonmagical-crafting` | Smith's Tools | 750 GP | 150 |
 | Potion of Healing (basic) | `potion-brewing` | Herbalism Kit | 25 GP | 1 |
+| Armor, +1 (Plate Armor) | `magic-item-crafting` | Smith's Tools | 3500 GP, or 2000 GP plus the crafted base | 50 |
+| Potion of Resistance | `magic-item-crafting` | Herbalism Kit or Alchemist's Supplies | 100 GP | 5 |
+| Wand of Magic Detection | `magic-item-crafting` | Woodcarver's Tools | 200 GP | 10 |
 
 Nothing else can be made. A catalogue record or a tool's Craft entry makes no
 other item craftable; every other Craft entry belongs to the Craft roster spike
@@ -60,6 +62,22 @@ cost and the tool. They never change afterwards.
 
 The tool and every proficiency are checked again at each workday.
 
+**Magic items (SRD 5.2.1 pp. 206–207):** Every participant needs actual projected
+Arcana proficiency and the required category-tool proficiency. The crafter
+carries the tool. The GM availability ruling is required. The assistant count
+and non-whole shared days use the same explicit rulings as nonmagical crafting.
+The Wand's crafter needs Detect Magic prepared through the actual Cleric
+preparation owner on every workday. Record Wand workdays on the current campaign day only; the sheet cannot prove earlier preparation. This conservative Edda bound does not affect nonspell products. Potion of Resistance halves the Uncommon
+time and cost; Armor +1 consumes the full Rare cost. The armor start preview
+names both prices. Exact tender netting 3500 GP pays for the Plate Armor;
+tender netting 2000 GP instead consumes exactly one unambiguous owned,
+unequipped Plate Armor created by the nonmagical crafting ledger. The latter
+records the exact incorporated item ID in the private coin receipt. A name
+or a purchased ordinary armor does not establish crafted provenance. If more than one
+eligible crafted armor is present, incorporation is refused. The completion
+stores the magic catalogue identity, rarity, and base identity (for Plate
+Armor); no activation, attunement, charge or other effect is conferred.
+
 ## Intents
 
 Web and TUI use `game.PrepareStoredAction` and `engine.ConfirmAction`. Preview
@@ -89,7 +107,7 @@ campaigns. The campaign owner is the GM.
 
 | `kind` | `value` | Taken by |
 | --- | --- | --- |
-| `raw-material-availability` | `true` or `false` | nonmagical crafting; required |
+| `raw-material-availability` | `true` or `false` | nonmagical and magic-item crafting; required |
 | `day-count` | workdays | nonmagical crafting, when the shared time is not whole |
 | `raw-material-amount` | Copper Pieces | nonmagical crafting, when half the price is not whole (no listed product) |
 | `extra-assistants` | helpers beyond one | nonmagical crafting |
@@ -139,7 +157,7 @@ apart, in `srd521_coin_receipts`.
 
 ## Not supported
 
-Other products and Craft entries, scroll scribing, magic-item crafting, greater
+Other products and Craft entries, scroll scribing, other magic-item crafting, greater
 Potions of Healing, selling a crafted item, abandoning or refunding a project,
 rulings on a project that has already started, and character creation or
 advancement that records these tool proficiencies. Campaign export carries no

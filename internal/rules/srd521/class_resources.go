@@ -176,6 +176,7 @@ func classResources(class string, level, charisma, wisdom int, f *FeatureFixture
 			add(FeatureStrokeOfLuck, "Stroke of Luck", strokeOfLuckSource, 1, &f.LuckSpent, recoversAll, recoversAll)
 		}
 	case "wizard":
+		add(ResourceArcaneRecovery, "Arcane Recovery", arcaneRecoverySource, 1, &f.ArcaneRecoverySpent, recoversNothing, recoversAll)
 		// Each Signature Spell has its own free cast; a Short or Long Rest
 		// restores it.
 		if book := f.Spellbook; book != nil && len(book.Signature) == 2 {
@@ -260,7 +261,7 @@ func validateClassResources(class string, level, charisma, wisdom int, f *Featur
 			return fmt.Errorf("invalid class feature fixture resources")
 		}
 	}
-	counters := []*int{&spent.NaturesVeilSpent, &spent.SecondWindSpent, &spent.ActionSurgeSpent, &spent.IndomitableSpent, &spent.InspirationSpent, &spent.WildShapeSpent, &spent.SorceryPointsSpent, &spent.InnateSorcerySpent, &spent.RestorationSpent, &spent.DragonWingsSpent, &spent.LayOnHandsSpent, &spent.ChannelDivinitySpent, &spent.HolyNimbusSpent, &spent.LuckSpent, &spent.SignatureFirstSpent, &spent.SignatureSecondSpent, &spent.TirelessSpent, &spent.WildResurgenceSpent, &spent.NatureMagicianSpent, &spent.NaturalRecoverySpent, &spent.NaturalRecoverySlotsSpent, &spent.DivineInterventionSpent, &spent.PactSlotsSpent, &spent.ArcanumSixSpent, &spent.ArcanumSevenSpent, &spent.ArcanumEightSpent, &spent.ArcanumNineSpent, &spent.OwnLuckSpent, &spent.MagicalCunningSpent, &spent.HurlSpent, &spent.DepthsSpent, &spent.ProtectorsSpent, &spent.IntimidatingPresenceSpent}
+	counters := []*int{&spent.NaturesVeilSpent, &spent.SecondWindSpent, &spent.ActionSurgeSpent, &spent.IndomitableSpent, &spent.InspirationSpent, &spent.WildShapeSpent, &spent.SorceryPointsSpent, &spent.InnateSorcerySpent, &spent.RestorationSpent, &spent.DragonWingsSpent, &spent.LayOnHandsSpent, &spent.ChannelDivinitySpent, &spent.HolyNimbusSpent, &spent.LuckSpent, &spent.SignatureFirstSpent, &spent.SignatureSecondSpent, &spent.TirelessSpent, &spent.WildResurgenceSpent, &spent.NatureMagicianSpent, &spent.NaturalRecoverySpent, &spent.NaturalRecoverySlotsSpent, &spent.ArcaneRecoverySpent, &spent.DivineInterventionSpent, &spent.PactSlotsSpent, &spent.ArcanumSixSpent, &spent.ArcanumSevenSpent, &spent.ArcanumEightSpent, &spent.ArcanumNineSpent, &spent.OwnLuckSpent, &spent.MagicalCunningSpent, &spent.HurlSpent, &spent.DepthsSpent, &spent.ProtectorsSpent, &spent.IntimidatingPresenceSpent}
 	for i := range spent.SlotsSpent {
 		counters = append(counters, &spent.SlotsSpent[i])
 	}

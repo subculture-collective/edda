@@ -300,6 +300,10 @@ func FeatureShortRest(b *Build, sheet *CharacterSheet, entry, actionID string, n
 		return nil, fmt.Errorf("Book of Shadows refused: %s", reason)
 	}
 	entry, book, _ := SplitRestBook(entry)
+	entry, arcane, arcaneOK := ParseShortRestArcaneRecovery(entry)
+	if !arcaneOK {
+		return nil, fmt.Errorf("unsupported Arcane Recovery choice")
+	}
 	entry, natural, naturalOK := ParseShortRestNaturalRecovery(entry)
 	if !naturalOK {
 		return nil, fmt.Errorf("unsupported Short Rest")
@@ -330,6 +334,9 @@ func FeatureShortRest(b *Build, sheet *CharacterSheet, entry, actionID string, n
 	}
 	if reason := NaturalRecoveryRecoverReason(b, sheet, natural); reason != "" {
 		return nil, fmt.Errorf("Natural Recovery unavailable: %s", reason)
+	}
+	if reason := ArcaneRecoveryRecoverReason(b, sheet, arcane); reason != "" {
+		return nil, fmt.Errorf("Arcane Recovery unavailable: %s", reason)
 	}
 	// The Wizard studies its book as the rest finishes, so a refused swap
 	// refuses the whole rest before anything changes.
@@ -367,6 +374,10 @@ func FeatureShortRest(b *Build, sheet *CharacterSheet, entry, actionID string, n
 			total += l
 		}
 		r.Reason += fmt.Sprintf(" Natural Recovery: recovered %d expended spell slot(s) of combined level %d.", len(natural), total)
+	}
+	if len(arcane) > 0 {
+		applyArcaneRecovery(b, sheet, arcane, r)
+		r.Reason += fmt.Sprintf(" Arcane Recovery: studied your spellbook and recovered %d expended spell slot(s).", len(arcane))
 	}
 	if memorize != (MemorizeSwap{}) {
 		if err := MemorizeSpell(b, hitDiceLevel(sheet), memorize.Old, memorize.New); err != nil {

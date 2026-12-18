@@ -194,6 +194,11 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 		SourceIDs: sources,
 	}
 	// A feature's Advantage joins any other: it never adds a second extra die.
+	if RemarkableAthletics(sheet, check) {
+		check.Advantage = true
+		receipt.AdvantageFrom = append(receipt.AdvantageFrom, RemarkableAthleteAdvantage)
+		receipt.SourceIDs = append(receipt.SourceIDs, RemarkableAthleteSource)
+	}
 	if DangerSenseApplies(sheet, check) {
 		check.Advantage = true
 		receipt.AdvantageFrom = []string{DangerSenseAdvantage}

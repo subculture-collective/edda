@@ -114,6 +114,77 @@ func TestTUICreationChoicePreviewConfirmRetryAndCancel(t *testing.T) {
 	shows("No starting equipment, subclass or feat choice is open")
 }
 
+func TestTUIChampionSelection(t *testing.T) {
+	m := &creationChoiceMock{choices: []srd521.CreationChoice{
+		{Kind: srd521.ChooseSubclass, EntryID: "champion", Label: "Champion"},
+	}}
+	m.fail = true
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 400, Height: 80})
+	a = model.(App)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	shows := func(want string) {
+		t.Helper()
+		if !strings.Contains(a.narrativeView().View(), want) {
+			t.Fatalf("missing %q:\n%s", want, a.narrativeView().View())
+		}
+	}
+	send("/confirm-choice")
+	send("/choices")
+	shows("/choose champion: Champion")
+	for _, bad := range []string{"/choices now", "/choose", "/choose a b"} {
+		send(bad)
+		if a.creationChoiceRequest != nil || len(m.previews) != 0 {
+			t.Fatalf("%q previewed a choice", bad)
+		}
+	}
+	send("/choose thief")
+	shows("No open choice has that name.")
+	m.refusal = "This character already chose a subclass."
+	send("/choose champion")
+	shows("already chose a subclass")
+	if a.creationChoiceRequest != nil {
+		t.Fatal("unavailable preview held a request")
+	}
+	m.refusal = ""
+	send("/choose champion")
+	shows("/confirm-choice to save it")
+	send("/cancel-choice")
+	shows("nothing was saved")
+	if a.creationChoiceRequest != nil {
+		t.Fatal("cancel kept the request")
+	}
+	send("/choose Champion")
+	if a.creationChoiceRequest == nil || a.creationChoiceRequest.Intent.EntryID != "champion" {
+		t.Fatalf("request: %+v", a.creationChoiceRequest)
+	}
+	send("/choose champion")
+	shows("cancel the pending choice first")
+	// A lost confirmation keeps the same action ID for the retry.
+	id := a.creationChoiceRequest.ActionID
+	send("/confirm-choice")
+	shows("Delivery uncertain")
+	if a.creationChoiceRequest == nil || a.creationChoiceRequest.ActionID != id {
+		t.Fatal("retry lost its action ID")
+	}
+	m.fail = false
+	send("/confirm-choice")
+	if a.creationChoiceRequest != nil {
+		t.Fatal("confirmed request kept")
+	}
+	m.choices = nil
+	send("/choices")
+	shows("No starting equipment, subclass or feat choice is open")
+}
+
 // A feat option is chosen like any other: its entry names the grant, feat
 // and increases, and the preview states the change before it is saved.
 func TestTUIFeatSelectionPreviewAndConfirm(t *testing.T) {

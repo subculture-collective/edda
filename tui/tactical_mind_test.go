@@ -17,12 +17,16 @@ type tacticalMock struct {
 	mockGameEngine
 	requests []engine.PreparedAction
 	fail     bool
+	athlete  bool
 }
 
 func (m *tacticalMock) PreviewTacticalMind(_ context.Context, _ uuid.UUID, choice string) (*game.ActionPreview, error) {
 	return &game.ActionPreview{Available: true, ExpectedRevision: "tactical-rev", Intent: game.ActionIntent{ActorID: uuid.New(), Kind: "tactical-mind", EntryID: choice}, Options: []string{"one d10; Second Wind only on success"}}, nil
 }
 func (m *tacticalMock) PreviewEasyAthletics(context.Context, uuid.UUID) (*game.ActionPreview, error) {
+	if m.athlete {
+		return &game.ActionPreview{Available: true, ExpectedRevision: "champion-easy", Intent: game.ActionIntent{ActorID: uuid.New(), Kind: "ability-check", EntryID: game.EasyAthleticsEntry}, Options: []string{"Remarkable Athlete grants Advantage. Use /champion-initiative in the terminal to prepare Initiative."}}, nil
+	}
 	return &game.ActionPreview{Available: true, ExpectedRevision: "easy-rev", Intent: game.ActionIntent{ActorID: uuid.New(), Kind: "ability-check", EntryID: game.EasyAthleticsEntry}, Options: []string{"Edda bounded adjudication fixture: Easy Strength (Athletics), DC 10"}}, nil
 }
 func (m *tacticalMock) ConfirmAction(_ context.Context, _ uuid.UUID, r engine.PreparedAction) (*engine.TurnResult, error) {
@@ -93,5 +97,36 @@ func TestTUITacticalMindPreviewConfirmationRetry(t *testing.T) {
 	send("/cancel-tactical-mind")
 	if a.tacticalRequest != nil {
 		t.Fatal("cancel failed")
+	}
+}
+
+func TestTUIChampionAthletics(t *testing.T) {
+	m := &tacticalMock{athlete: true, fail: true}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 120, Height: 55})
+	a = model.(App)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/easy-athletics")
+	view := a.narrativeView().View()
+	if !strings.Contains(view, "Remarkable Athlete grants Advantage") || !strings.Contains(view, "/champion-initiative") {
+		t.Fatal(view)
+	}
+	send("/cancel-tactical-mind")
+	if len(m.requests) != 0 || a.tacticalRequest != nil {
+		t.Fatal("cancel wrote an action")
+	}
+	send("/easy-athletics")
+	send("/confirm-easy-athletics")
+	m.fail = false
+	send("/confirm-easy-athletics")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.tacticalRequest != nil {
+		t.Fatal("retry did not reuse exact request")
 	}
 }

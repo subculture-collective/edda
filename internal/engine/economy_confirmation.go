@@ -119,6 +119,9 @@ func confirmEconomy(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			return nil, err
 		}
 		operands["crafting_project_id"], operands["crafting_descriptor"], operands["crafting_rulings"] = projectID, plan.Craft.Descriptor, plan.Craft.Rulings
+		if plan.Craft.IncorporatedPlate != uuid.Nil {
+			operands["incorporated_plate_id"] = plan.Craft.IncorporatedPlate
+		}
 	}
 	encoded, err := json.Marshal(operands)
 	if err != nil {

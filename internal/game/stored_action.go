@@ -53,6 +53,7 @@ type MartialTarget struct {
 // StoredAction adds persisted equipment and legal fixture targets to preparation.
 // Only its Preview is public. Targets deliberately exclude arbitrary NPC stats.
 type StoredAction struct {
+	MovementRuling       *MovementRuling `json:"-"`
 	MissileClock         *MissileClock
 	ResourcefulRecipient uuid.UUID                  `json:"-"`
 	CampaignBackground   *srd521.CampaignBackground `json:"-"`
@@ -152,7 +153,7 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	if intent.Kind == srd521.LongRest {
 		return prepareResourceful(ctx, database, campaign, pc, intent, lock)
 	}
-	if srd521.IsLifecycle(intent.Kind) {
+	if srd521.IsLifecycle(intent.Kind) || intent.Kind == srd521.HunterChoice || intent.Kind == srd521.RangerMasteryChoice {
 		return prepareLifecycle(ctx, campaign, pc, intent)
 	}
 	if intent.Kind == srd521.DetectMagicStudy {
@@ -426,6 +427,10 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	}
 	preview.CostStatus = "fixture-only"
 	preview.SourceIDs = []string{"srd-5.2.1:content/d20-tests/attack-rolls", weapon.SourceID, "srd-5.2.1:content/damage/critical-hits"}
+	if note, source := srd521.ChampionCriticalPreview(sheet); note != "" {
+		preview.Options = append(preview.Options, note)
+		preview.SourceIDs = append(preview.SourceIDs, source)
+	}
 	if heavy := srd521.HeavyDisadvantage(sheet, weapon); heavy != "" {
 		preview.Options = append(preview.Options, "Disadvantage: "+heavy+".")
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/weapons/properties/heavy")

@@ -15,6 +15,18 @@ import (
 // descriptor and attaches the rulings it relied on, in the transaction of the
 // payment.
 func confirmCraftStart(ctx context.Context, tx pgx.Tx, campaignID, characterID uuid.UUID, plan *game.CraftStartPlan) (uuid.UUID, error) {
+	if plan.IncorporatedPlate != uuid.Nil {
+		if plan.Descriptor.Product.Identity != srd521.PlusOnePlateIdentity || plan.Descriptor.CostCP != srd521.MagicPlateMaterialsCP {
+			return uuid.Nil, ErrActionRefresh
+		}
+		tag, err := tx.Exec(ctx, `DELETE FROM items WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND quantity=1 AND NOT equipped AND properties->>'srd521_item'=$4`, plan.IncorporatedPlate, campaignID, characterID, srd521.PlateArmorIdentity)
+		if err != nil {
+			return uuid.Nil, err
+		}
+		if tag.RowsAffected() != 1 {
+			return uuid.Nil, ErrActionRefresh
+		}
+	}
 	descriptor, err := json.Marshal(plan.Descriptor)
 	if err != nil {
 		return uuid.Nil, err
@@ -82,12 +94,19 @@ func createCraftedItem(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pro
 	if product.Slug != "" {
 		members["srd521_id"] = product.Slug
 	}
+	if product.Base != "" {
+		members["srd521_base"] = product.Base
+	}
+	rarity := product.Rarity
+	if rarity == "" {
+		rarity = "common"
+	}
 	properties, err := json.Marshal(members)
 	if err != nil {
 		return uuid.Nil, err
 	}
 	var id uuid.UUID
-	if err := tx.QueryRow(ctx, `INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,equipped,quantity,properties) VALUES($1,$2,$3,$4,'common',false,1,$5) RETURNING id`, campaignID, project.CharacterID, product.Name, product.ItemType, properties).Scan(&id); err != nil {
+	if err := tx.QueryRow(ctx, `INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,equipped,quantity,properties) VALUES($1,$2,$3,$4,$5,false,1,$6) RETURNING id`, campaignID, project.CharacterID, product.Name, product.ItemType, rarity, properties).Scan(&id); err != nil {
 		return uuid.Nil, fmt.Errorf("create crafted item: %w", err)
 	}
 	return id, nil

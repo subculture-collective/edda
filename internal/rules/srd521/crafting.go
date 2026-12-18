@@ -43,7 +43,9 @@ type CraftProduct struct {
 	Name     string `json:"name"`
 	ItemType string `json:"item_type"`
 	// Slug is set only where an existing resolver reads the item by srd521_id.
-	Slug string `json:"slug,omitempty"`
+	Slug   string `json:"slug,omitempty"`
+	Rarity string `json:"rarity,omitempty"`
+	Base   string `json:"base,omitempty"`
 }
 
 // CraftDescriptor is what a procedure supplies for one project. The start saves
@@ -97,7 +99,9 @@ type CraftWorker struct {
 	ID   string
 	Name string
 	// ToolProficiency is the tool the character's creation record names.
-	ToolProficiency string
+	ToolProficiency     string
+	Arcana              bool
+	PreparedDetectMagic bool
 }
 
 func toolNameKey(name string) string {
@@ -112,6 +116,16 @@ func (w CraftWorker) ProficientWith(name string) bool {
 // CheckRequirements revalidates the saved tool and proficiency, at the start and
 // again at every workday. owned holds the identities of the crafter's items.
 func (d CraftDescriptor) CheckRequirements(workers []CraftWorker, owned []string) error {
+	if d.Procedure == ProcedureMagicCrafting {
+		for _, w := range workers {
+			if !w.Arcana {
+				return fmt.Errorf("%s has no recorded Arcana proficiency", w.Name)
+			}
+		}
+		if d.Product.Identity == MagicDetectionWandIdentity && (len(workers) == 0 || !workers[0].PreparedDetectMagic) {
+			return fmt.Errorf("the crafter must have Detect Magic prepared as a Cleric spell")
+		}
+	}
 	if d.Tool == "" {
 		return nil
 	}
@@ -296,7 +310,7 @@ func CraftProcedureFor(procedures []CraftProcedure, product string) (CraftProced
 }
 
 // UnqualifiedCraftReason is why any other product cannot be made.
-const UnqualifiedCraftReason = "Only the Light Hammer, Longbow, Plate Armor and Potion of Healing can be made. Every other Craft entry belongs to the Craft roster spike (#2121)."
+const UnqualifiedCraftReason = "Only the named qualified crafting products can be made. Other nonmagical Craft entries belong to the Craft roster spike (#2121); other magic items belong to the magic-item coverage spike (#2123); scroll scribing belongs to #2117."
 
 // SheetCraftOption is one product the character could start.
 type SheetCraftOption struct {

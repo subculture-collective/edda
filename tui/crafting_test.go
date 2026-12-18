@@ -121,3 +121,20 @@ func TestTUICraftingPreviewConfirmRetryAndCancel(t *testing.T) {
 	send("/craft")
 	shows("Nothing about crafting applies")
 }
+
+func TestTUIMagicCraftingTender(t *testing.T) {
+	state := &srd521.SheetCrafting{Options: []srd521.SheetCraftOption{{Product: srd521.PlusOnePlateIdentity, Name: "Armor, +1 (Plate Armor)", CostCP: 350000, Days: 50, Assistants: true}}}
+	for _, tc := range []struct {
+		command string
+		pp      int64
+	}{{"/make 1 350pp", 350}, {"/make 1 200pp", 200}} {
+		c, err := parseCraftCommand(strings.Fields(tc.command))
+		if err != nil {
+			t.Fatal(err)
+		}
+		intent, err := c.resolve(state)
+		if err != nil || intent.EntryID != srd521.PlusOnePlateIdentity || intent.Coins.Paid.PP != tc.pp {
+			t.Fatalf("%s: %+v %v", tc.command, intent, err)
+		}
+	}
+}
