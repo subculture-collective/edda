@@ -2358,6 +2358,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		return nil, err
 	}
 	historyNarrative, historyCalls := result.Narrative, calls
+	if prepared.Item != nil && prepared.Item.HeldSummons != nil {
+		historyNarrative = "A marked sapphire was crushed. Its findings are in the private action receipt."
+		historyCalls, err = marshalAppliedToolCalls([]AppliedToolCall{{Tool: tool, Result: nil}})
+		if err != nil {
+			return nil, err
+		}
+	}
 	if prepared.Cohort != nil && (prepared.Cohort.Spell.ID == srd521.CommuneNatureSpell || prepared.Cohort.Spell.ID == srd521.ClairvoyanceSpell || prepared.Cohort.Spell.ID == srd521.MisleadSpell || prepared.Cohort.Spell.ID == srd521.ProgrammedIllusionSpell || prepared.Cohort.Spell.ID == srd521.PrivateSanctumSpell || prepared.Cohort.Spell.ID == srd521.IllusoryScriptSpell || prepared.Cohort.Spell.ID == srd521.LegendLoreSpell || prepared.Cohort.Spell.ID == srd521.IdentifySpell || prepared.Cohort.Spell.ID == srd521.ContactOtherPlaneSpell || prepared.Cohort.Spell.ID == srd521.SpeakDeadSpell || prepared.Cohort.Spell.ID == srd521.InstantSummonsSpell || prepared.Cohort.Spell.ID == srd521.MagicMouthSpell || prepared.Cohort.Spell.ID == srd521.ScryingSpell || (prepared.Cohort.SurfaceThought != nil || prepared.Cohort.Message != nil || prepared.Cohort.Sending != nil)) {
 		historyNarrative = prepared.Cohort.Spell.Label + " confirmed. Its findings are available only in the private action receipt."
 		var state json.RawMessage

@@ -534,7 +534,7 @@ owner's private travel record shows actual minutes and weighted charge.
 
 A qualified Bard or Warlock Mystic Arcanum grants one hour of Glibness to its own caster. Immediately after the caster's actual confirmed Charisma check, choose `/spell glibness:glibness-replace` or `/spell glibness:glibness-keep`; replacement changes only the kept rolled number to 15, retaining its original dice and all modifiers, and takes no action or slot. No decision is forced. The truth-magic effect remains unqualified.
 
-Instant Summons marks: `PUT /character/instant-summons` is the owner-only source for continuous touch of separate, individually recorded sapphires and exact longest dimensions of the caster's known source-weighed objects. A valid spell (one minute or eleven as a Ritual) binds a unique unused 1,000+ GP sapphire to an object no heavier than 10 pounds or longer than 6 feet; both rows retain private source mark IDs and the gem remains physical, though it cannot mark again. The mark has no scheduled expiry. Recall and held-object disclosure are separate unqualified effects.
+Instant Summons marks: `PUT /character/instant-summons` is the owner-only source for continuous touch of separate, individually recorded sapphires and exact longest dimensions of the caster's known source-weighed objects. A valid spell (one minute or eleven as a Ritual) binds a unique unused 1,000+ GP sapphire to an object no heavier than 10 pounds or longer than 6 feet; both rows retain private source mark IDs and the gem remains physical, though it cannot mark again. The mark has no scheduled expiry. Recall remains unavailable. The carried-object branch is described below.
 
 ### Burning creature hazard (SRD 5.2.1 pp.12, 178)
 
@@ -945,3 +945,19 @@ dousing. It has no ability scores, so Oil uses the pinned automatic
 failed-save rule; the source adds exactly 5 Fire only on actual damage
 before the saved coating expires. Generic world data does not expose raw
 object HP or coating receipts.
+### Instant Summons: another character carrying the marked object
+
+The owner can confirm an accepted physical handoff of the caster's existing
+marked singleton with `POST /rulings/summons-handoff`: supply
+`from_actor_id`, `to_actor_id`, `object_id`, the actors' common saved
+`location_id`, and `accepted: true`. Both actors must be active, co-located,
+and out of an encounter. The object must be a carried, unequipped singleton
+with the caster's mark; it cannot be loaded cargo. This records the actual
+item transfer, not a player request to transfer arbitrary equipment.
+
+The caster can then use **Marked sapphires** or `/crush-summons SAPPHIRE-ID`
+and confirm. This Magic action speaks the object's name, consumes the gem,
+and privately reports the actual other character and current saved location
+without moving the item. The spell mark ends and unrelated inscriptions stay.
+This bounded branch does not infer NPC inventory, cargo, unknown carriers,
+unheld stashes, in-encounter disclosure, or the separate recall effect.

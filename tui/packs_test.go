@@ -684,3 +684,36 @@ func TestTUIOilDouseTargetRetry(t *testing.T) {
 		t.Fatal(m.requests)
 	}
 }
+
+func (m *packMock) PreviewHeldSummons(_ context.Context, _, gem uuid.UUID) (*game.ActionPreview, error) {
+	return &game.ActionPreview{Available: true, ExpectedRevision: "marked-gem", Intent: game.ActionIntent{Kind: srd521.ItemUse, EntryID: gem.String() + game.InstantSummonsCrushSuffix}, Options: []string{"Carrier findings are private."}}, nil
+}
+func TestTUICrushSummonsCancelAndRetry(t *testing.T) {
+	m := &packMock{}
+	m.fail = true
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 300, Height: 70})
+	a = model.(App)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	gem := uuid.New()
+	send("/crush-summons " + gem.String())
+	send("/cancel-crush-summons")
+	send("/confirm-crush-summons")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel spent gem")
+	}
+	send("/crush-summons " + gem.String())
+	send("/confirm-crush-summons")
+	m.fail = false
+	send("/confirm-crush-summons")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].Intent.EntryID != gem.String()+game.InstantSummonsCrushSuffix {
+		t.Fatalf("changed replay: %+v", m.requests)
+	}
+}

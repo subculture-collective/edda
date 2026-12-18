@@ -402,6 +402,7 @@ export interface ItemResponse {
   can_change_leather?: boolean;
   can_write?: boolean;
   can_unpack?: boolean;
+  can_crush_summons?: boolean;
   tool_tasks?: string[];
   clothing_traits?: string[];
   id: string;

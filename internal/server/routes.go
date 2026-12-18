@@ -242,6 +242,7 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 						campaign.Post("/rulings/travel-mount", handlers.AnyRulesWrite, actionH.DeclareTravelMount)
 						campaign.Post("/rulings/burning-contact", handlers.AnyRulesWrite, actionH.DeclareBurningContact)
 						campaign.Post("/rulings/glass-bottle", handlers.AnyRulesWrite, actionH.DeclareGlassBottle)
+						campaign.Post("/rulings/summons-handoff", handlers.AnyRulesWrite, actionH.DeclareSummonsHandoff)
 						campaign.Post("/rulings/air", handlers.AnyRulesWrite, actionH.DeclareAir)
 						campaign.Post("/rulings/weather", handlers.AnyRulesWrite, actionH.DeclareWeather)
 						campaign.Put("/locations/{lid}/routes/{to}", handlers.AnyRulesWrite, actionH.DeclareRoute)

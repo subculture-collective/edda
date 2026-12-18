@@ -31,6 +31,9 @@ func confirmItemActivation(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 		r.AttunedBefore++
 		r.AttunedAfter++
 	}
+	if plan.HeldSummons != nil {
+		return confirmHeldSummons(ctx, tx, campaignID, pc.ID, plan.HeldSummons, r)
+	}
 	if plan.Lamp != nil {
 		return confirmLamp(ctx, tx, campaignID, pc.ID, plan.Lamp, r)
 	}

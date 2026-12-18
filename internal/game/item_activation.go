@@ -20,6 +20,7 @@ import (
 // ItemPlan is the server-only part of an item action: the item row, the
 // actor's other attunements and what the use costs.
 type ItemPlan struct {
+	HeldSummons  *HeldSummonsPlan
 	Lamp         *LampPlan
 	Goodberry    *GoodberryPlan
 	Book         *BookConsultation
@@ -62,6 +63,9 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 	}
 	preview.Available, preview.Modifier = false, nil
 	preview.Reason = "Choose one of your items."
+	if gem, found := strings.CutSuffix(intent.EntryID, InstantSummonsCrushSuffix); found {
+		return prepareHeldSummons(ctx, database, campaign, pc, intent, result, gem, lock)
+	}
 	rawBerry, giveBerry := strings.CutSuffix(intent.EntryID, ":give")
 	rawBerry, eatBerry := strings.CutSuffix(rawBerry, ":eat")
 	if giveBerry || eatBerry {
