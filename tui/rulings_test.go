@@ -549,3 +549,32 @@ func TestTUISunburstOverlapCancelAndConfirm(t *testing.T) {
 		t.Fatal(m.writes)
 	}
 }
+
+func (m *rulingMock) SetSeemingAudience(_ context.Context, _, owner, actor uuid.UUID, d srd521.DisguiseAudience) error {
+	if owner == m.owner && actor == m.actor && d.Scene == m.from && d.Valid() {
+		m.writes = append(m.writes, "seeming-audience")
+	}
+	return nil
+}
+func TestTUISeemingAudienceRuling(t *testing.T) {
+	m := &rulingMock{owner: uuid.New(), actor: uuid.New(), from: uuid.New(), to: uuid.New()}
+	u := newExplorationTUI(t, &m.explorationMock)
+	u.a.engine = m
+	u.a.campaign.CreatedBy = dbutil.ToPgtype(m.owner)
+	u.a.campaign.Status = "active"
+	u.a.campaign.RulesVersion = "srd-5.2.1"
+	u.a.enableRulings(m.owner)
+	u.send("/gm")
+	d := srd521.DisguiseAudience{Cast: uuid.New(), Scene: m.from, Observers: []uuid.UUID{m.to}, TouchObservers: []uuid.UUID{m.to}}
+	raw, _ := json.Marshal(d)
+	u.send("/gm seeming-audience " + string(raw))
+	u.send("/cancel-gm")
+	if len(m.writes) != 0 {
+		t.Fatal("cancel wrote")
+	}
+	u.send("/gm seeming-audience " + string(raw))
+	u.send("/confirm-gm")
+	if len(m.writes) != 1 || m.writes[0] != "seeming-audience" {
+		t.Fatalf("writes %+v", m.writes)
+	}
+}

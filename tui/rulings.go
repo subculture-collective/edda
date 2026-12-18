@@ -42,6 +42,9 @@ type gmControls struct {
 	silentTouchRequest   *engine.PreparedAction
 	disguiseStudyRequest *engine.PreparedAction
 	disguiseTouchRequest *engine.PreparedAction
+	seemingStudyRequest   *engine.PreparedAction
+	seemingTouchRequest   *engine.PreparedAction
+	seemingDismissRequest *engine.PreparedAction
 }
 type gmSceneMsg struct {
 	scene *game.RulingScene
@@ -526,6 +529,19 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			}
 			summary = "Authorize or revoke observers of the exact still-live body disguise"
 			g.pending = func() tea.Msg { return gmSavedMsg{svc.SetDisguiseAudience(ctx, campaign, owner, s.Actor, d)} }
+		case fields[1] == "seeming-audience" && len(fields) >= 3 && s.Location != nil:
+			var d srd521.DisguiseAudience
+			raw := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(m.Input), "/gm seeming-audience"))
+			svc, ok := a.engine.(interface {
+				SetSeemingAudience(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, srd521.DisguiseAudience) error
+			})
+			decoder := json.NewDecoder(strings.NewReader(raw))
+			decoder.DisallowUnknownFields()
+			if decoder.Decode(&d) != nil || decoder.Decode(new(any)) != io.EOF || !ok || d.Scene != *s.Location || !d.Valid() {
+				break
+			}
+			summary = "Authorize or revoke observers of the exact live Seeming on this recipient"
+			g.pending = func() tea.Msg { return gmSavedMsg{svc.SetSeemingAudience(ctx, campaign, owner, s.Actor, d)} }
 		case fields[1] == "seeming" && len(fields) >= 3 && s.Location != nil:
 			var d srd521.SeemingRuling
 			raw := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(m.Input), "/gm seeming"))

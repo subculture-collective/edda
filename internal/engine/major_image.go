@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"slices"
+	"strings"
 )
 
 func confirmMajorImage(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, p *game.CohortPlan, req PreparedAction, sheet *srd521.CharacterSheet, r *srd521.CohortCastReceipt) error {
@@ -68,7 +69,16 @@ func (e *Engine) PreviewMajorImageObservation(ctx context.Context, campaign, act
 }
 func (e *Engine) PreviewMajorObservation(ctx context.Context, campaign, actor uuid.UUID, mode string) (*game.ActionPreview, error) {
 	intent := game.ActionIntent{ActorID: actor, Kind: mode}
-	if mode == srd521.MajorImageStudy || mode == srd521.SilentImageStudy || mode == srd521.DisguiseStudy {
+	if _, ok := srd521.ParseSeemingStudy(mode); ok {
+		intent.Kind = srd521.AbilityCheck
+		intent.EntryID = mode
+	} else if prefix, raw, ok := strings.Cut(mode, ":"); ok && (prefix == srd521.SeemingTouch || prefix == srd521.SeemingDismiss) {
+		if id, e := uuid.Parse(raw); e != nil || id == uuid.Nil {
+			return nil, ErrActionRefresh
+		}
+		intent.Kind = prefix
+		intent.EntryID = raw
+	} else if mode == srd521.MajorImageStudy || mode == srd521.SilentImageStudy || mode == srd521.DisguiseStudy {
 		intent.Kind = srd521.AbilityCheck
 		intent.EntryID = mode
 	} else if mode != srd521.MajorImageObserve && mode != srd521.MajorImageTouch && mode != srd521.SilentImageObserve && mode != srd521.SilentImageTouch && mode != srd521.DisguiseObserve && mode != srd521.DisguiseTouch && mode != srd521.SeemingObserve {

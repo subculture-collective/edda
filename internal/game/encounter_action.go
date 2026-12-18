@@ -356,7 +356,10 @@ func conditionReason(stats []byte, hp int, encounter *combat.Encounter, intent A
 }
 
 func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, lock bool) (*StoredAction, error) {
-	if intent.Kind == srd521.SeemingObserve {
+	if intent.Kind == srd521.SeemingDismiss {
+		return prepareSeemingDismiss(ctx, database, campaign, pc, intent, lock)
+	}
+	if _, ok, _ := srd521.SeemingObservationTarget(intent.Kind, intent.EntryID); intent.Kind == srd521.SeemingObserve || ok {
 		return prepareSeemingObservation(ctx, database, campaign, pc, intent, lock)
 	}
 	if srd521.IsDisguiseObservation(intent.Kind, intent.EntryID) {
