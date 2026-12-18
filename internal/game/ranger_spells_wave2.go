@@ -212,11 +212,11 @@ func prepareWave2(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		plan.Targets = []CohortTarget{self}
 		plan.PlantEvents = readPlantFacts(pc.Stats, pc.CurrentLocationID)
 	case spell.ID == srd521.ProtectionFromEnergySpell:
-		return "", true, others(cohortNeeds{rangeFeet: 5, willing: true})
+		return "", true, others(cohortNeeds{rangeFeet: spell.RangeFeet, willing: true})
 	case spell.ID == srd521.WaterBreathingSpell || spell.ID == srd521.WaterWalkSpell:
 		return "", true, others(cohortNeeds{rangeFeet: spell.RangeFeet, visible: true, willing: true})
 	case spell.ID == srd521.NondetectionSpell:
-		if err := others(cohortNeeds{rangeFeet: 5, willing: true}); err != nil {
+		if err := others(cohortNeeds{rangeFeet: spell.RangeFeet, willing: true}); err != nil {
 			return "", true, err
 		}
 		if plan.Material, err = readCostlyItem(ctx, database, campaign.ID, pc.ID, srd521.RestorationDustID, srd521.NondetectionDustMinGP, lock); err == nil && plan.Material == nil {
