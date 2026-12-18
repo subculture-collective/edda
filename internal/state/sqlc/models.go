@@ -465,6 +465,20 @@ type Srd521EconomyRecord struct {
 	UpdatedAt   pgtype.Timestamptz
 }
 
+type Srd521MagicMaterialCheck struct {
+	CampaignID  pgtype.UUID
+	ActionID    pgtype.UUID
+	RulingID    pgtype.UUID
+	CharacterID pgtype.UUID
+	Product     string
+	LocationID  pgtype.UUID
+	Settlement  string
+	Day         int32
+	Percentile  int32
+	Available   bool
+	Disclosed   bool
+}
+
 type Srd521Transport struct {
 	ID          pgtype.UUID
 	CampaignID  pgtype.UUID

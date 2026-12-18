@@ -159,7 +159,13 @@ func TestIntegrationMagicCraftingWand(t *testing.T) {
 	f.must(err)
 	product := srd521.MagicDetectionWandIdentity
 	f.item("Woodcarver’s Tools", "misc", `{"srd521_item":"`+srd521.WoodcarversToolIdentity+`"}`, false, 1)
-	f.craftRuling(product, srd521.RulingMaterialAvailability, "true")
+	materialEngine, dice := f.materialEngine(75)
+	f.must(materialEngine.SetSettlement(f.ctx, f.campaign, testUserID, game.Settlement{LocationID: f.market, Class: "city"}))
+	check, err := materialEngine.RecordCraftRuling(f.ctx, f.campaign, testUserID, f.materialRequest(product))
+	f.must(err)
+	if check.MaterialCheck == nil || !check.MaterialCheck.Available || dice.calls.Load() != 1 {
+		t.Fatal("wand material check", check)
+	}
 	project := f.startCraft(startQuery(product, "20pp"))
 	first := f.craftReady(workQuery(project, 1, 8))
 	f.rollsBack(first, craftDayStages...)

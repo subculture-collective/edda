@@ -45,3 +45,18 @@ func TestMagicCraftingRules(t *testing.T) {
 		t.Fatal("missing source table entries")
 	}
 }
+
+func TestMagicMaterialAvailability(t *testing.T) {
+	for _, tc := range []struct {
+		settlement         string
+		roll               int
+		available, invalid bool
+	}{
+		{"city", 75, true, false}, {"city", 76, false, false}, {"town", 25, true, false}, {"town", 26, false, false}, {"village", 25, true, false}, {"village", 26, false, false}, {"city", 0, false, true}, {"city", 101, false, true}, {"", 1, false, true}, {"wild", 1, false, true},
+	} {
+		available, err := MagicMaterialAvailability(tc.settlement, tc.roll)
+		if available != tc.available || (err != nil) != tc.invalid {
+			t.Fatalf("%+v got %v %v", tc, available, err)
+		}
+	}
+}

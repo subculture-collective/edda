@@ -126,3 +126,19 @@ func describeMagicCraft(p CraftProposal) (CraftDescriptor, error) {
 	}
 	return out, nil
 }
+
+// MagicMaterialAvailability implements the p.207 settlement chances. No
+// settlement or invalid percentile is adjudicated rather than inferred.
+func MagicMaterialAvailability(settlement string, percentile int) (bool, error) {
+	if percentile < 1 || percentile > 100 {
+		return false, fmt.Errorf("Invalid percentile.")
+	}
+	switch settlement {
+	case "city":
+		return percentile <= 75, nil
+	case "town", "village":
+		return percentile <= 25, nil
+	default:
+		return false, fmt.Errorf("The GM must record a settlement at the crafter’s location.")
+	}
+}
