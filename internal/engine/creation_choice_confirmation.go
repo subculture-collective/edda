@@ -170,28 +170,42 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	}
 	// Confirm the equipment and convert the isolated admission in one transaction.
 	// Keep the original choices alongside the active feature record.
-	if (fixture.BarbarianAdmission != nil || fixture.FighterAdmission != nil) && receipt.Kind == srd521.ChooseStartingEquipment {
-		pack, ok := srd521.StartingEquipmentFor(receipt.Class, receipt.Choice, "")
+	if (fixture.BarbarianAdmission != nil || fixture.FighterAdmission != nil || fixture.BardAdmission != nil) && receipt.Kind == srd521.ChooseStartingEquipment {
+		tool := ""
+		if receipt.Choice == srd521.EquipmentPackageA && fixture.BardAdmission != nil {
+			tool = fixture.BardAdmission.Instrument
+		}
+		pack, ok := srd521.StartingEquipmentFor(receipt.Class, receipt.Choice, tool)
 		if !ok || receipt.Class != envelope.Build.Class || pc.Level != 1 || pc.Experience != 0 || pc.HP != pc.MaxHP {
 			return nil, ErrActionRefresh
 		}
 		record := struct {
-			Origin    *srd521.OriginRecord `json:"origin"`
-			Class     srd521.ClassOrigin   `json:"class"`
-			Style     string               `json:"style,omitempty"`
-			Masteries []string             `json:"masteries"`
+			Origin      *srd521.OriginRecord `json:"origin"`
+			Class       srd521.ClassOrigin   `json:"class"`
+			Style       string               `json:"style,omitempty"`
+			Masteries   []string             `json:"masteries"`
+			Skills      []string             `json:"skills,omitempty"`
+			Instruments []string             `json:"instruments,omitempty"`
+			Instrument  string               `json:"instrument,omitempty"`
+			Spells      []string             `json:"spells,omitempty"`
 		}{Origin: fixture.Origin}
 		var features *srd521.FeatureFixture
+		var casting *srd521.CastingBuild
 		var err error
 		if a := fixture.FighterAdmission; a != nil {
 			features, err = fixture.FighterFeatureFixture(&envelope.Build, pc.Level)
 			record.Class, record.Style, record.Masteries = a.Origin, a.Style, a.Masteries
 			receipt.Reason = "Fighter level 1 admission confirmed with a d10 Hit Die, " + a.Style + ", Second Wind and Weapon Mastery. " + receipt.Name + "."
-		} else {
-			a := fixture.BarbarianAdmission
+		} else if a := fixture.BarbarianAdmission; a != nil {
 			features, err = fixture.BarbarianFeatureFixture(&envelope.Build, pc.Level)
 			record.Class, record.Masteries = a.Origin, a.Masteries
 			receipt.Reason = "Barbarian level 1 admission confirmed with a d12 Hit Die, Rage, Unarmored Defense and Weapon Mastery. " + receipt.Name + "."
+		} else {
+			a := fixture.BardAdmission
+			features, casting, err = fixture.BardFeatureFixture(&envelope.Build, pc.Level)
+			record.Class = a.Origin
+			record.Instruments, record.Instrument, record.Spells = a.Instruments, a.Instrument, a.Spells
+			receipt.Reason = "Bard level 1 admission confirmed with a d8 Hit Die, Bardic Inspiration and Spellcasting. " + receipt.Name + "."
 		}
 		if err != nil {
 			return nil, ErrActionRefresh
@@ -206,11 +220,24 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 		}
 		var updated []byte
 		key := "srd521_" + receipt.Class + "_admission"
-		if err = tx.QueryRow(ctx, `UPDATE player_characters SET stats=jsonb_set(
-			jsonb_set(stats,'{srd521,features}',$1::jsonb) #- '{srd521,creation_choices}',
-			ARRAY[$5::text],$2::jsonb),updated_at=clock_timestamp()
-			WHERE id=$3 AND campaign_id=$4 RETURNING stats`, encoded, admission, pc.ID, campaignID, key).Scan(&updated); err != nil {
-			return nil, err
+		if casting == nil {
+			if err = tx.QueryRow(ctx, `UPDATE player_characters SET stats=jsonb_set(
+				jsonb_set(stats,'{srd521,features}',$1::jsonb) #- '{srd521,creation_choices}',
+				ARRAY[$5::text],$2::jsonb),updated_at=clock_timestamp()
+				WHERE id=$3 AND campaign_id=$4 RETURNING stats`, encoded, admission, pc.ID, campaignID, key).Scan(&updated); err != nil {
+				return nil, err
+			}
+		} else {
+			encodedCasting, marshalErr := json.Marshal(casting)
+			if marshalErr != nil {
+				return nil, marshalErr
+			}
+			if err = tx.QueryRow(ctx, `UPDATE player_characters SET stats=jsonb_set(
+				jsonb_set(jsonb_set(stats,'{srd521,features}',$1::jsonb),'{srd521,casting}',$6::jsonb) #- '{srd521,creation_choices}',
+				ARRAY[$5::text],$2::jsonb),updated_at=clock_timestamp()
+				WHERE id=$3 AND campaign_id=$4 RETURNING stats`, encoded, admission, pc.ID, campaignID, key, encodedCasting).Scan(&updated); err != nil {
+				return nil, err
+			}
 		}
 		if _, err = srd521.Project(updated, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err != nil {
 			return nil, ErrActionRefresh

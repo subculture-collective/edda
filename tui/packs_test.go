@@ -100,6 +100,9 @@ func TestTUIUtilize(t *testing.T) {
 }
 
 func (m *packMock) PreviewAdvancement(_ context.Context, _ uuid.UUID, choice string) (*game.ActionPreview, error) {
+	if m.advancementClass == "bard" {
+		return &game.ActionPreview{Available: true, ExpectedRevision: "bard-advancement", Options: []string{"Bard 5 to 6. Magical Discoveries."}, Intent: game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: choice}}, nil
+	}
 	if m.advancementClass == "fighter" {
 		return &game.ActionPreview{Available: true, ExpectedRevision: "fighter-advancement", Options: []string{"Fighter 6 to 7", "Replace defense with archery. Additional Fighting Style: two-weapon-fighting."}, Intent: game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: choice}}, nil
 	}
@@ -118,6 +121,10 @@ func TestTUIFighterStyles(t *testing.T) {
 		testTUIAdvancement(t, hp+"+archery+two-weapon-fighting", "fighter-advancement", "fighter")
 	}
 }
+func TestTUIBardAdvancement(t *testing.T) {
+	testTUIAdvancement(t, "roll+learn-bard-spell/lesser-restoration+learn-discovery/fire-bolt+learn-discovery/entangle+swap-bard-cantrip/mending/true-strike", "bard-advancement", "bard")
+}
+
 func TestTUIMonkAdvancement(t *testing.T) {
 	for _, choice := range []string{"fixed", "roll"} {
 		t.Run(choice, func(t *testing.T) { testTUIAdvancement(t, choice, "monk-advancement", "monk") })

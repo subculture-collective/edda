@@ -294,7 +294,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if encounter != nil && request.Intent.Kind != combat.EncounterChampionCriticalMove {
 		encounter.ClearChampionCriticalMove(request.ActionID)
 	}
-	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterChampionCriticalMove && request.Intent.Kind != combat.EncounterAlertSwap && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterHellishRebuke && request.Intent.Kind != combat.EncounterHuntersDefense && request.Intent.Kind != combat.EncounterShield && request.Intent.Kind != combat.EncounterCounterspell && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != combat.EncounterFate && request.Intent.Kind != srd521.EndConcentration && request.Intent.Kind != srd521.SeemingDismiss && request.Intent.Kind != srd521.TempHPChoice && request.Intent.Kind != srd521.HeroicWarrior && request.Intent.Kind != srd521.FailedSaveChoice && !srd521.IsCounterspell(request.Intent.Kind) {
+	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterChampionCriticalMove && request.Intent.Kind != combat.EncounterAlertSwap && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterHellishRebuke && request.Intent.Kind != combat.EncounterHuntersDefense && request.Intent.Kind != combat.EncounterShield && request.Intent.Kind != combat.EncounterCounterspell && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != srd521.CountercharmAction && request.Intent.Kind != combat.EncounterFate && request.Intent.Kind != srd521.EndConcentration && request.Intent.Kind != srd521.SeemingDismiss && request.Intent.Kind != srd521.TempHPChoice && request.Intent.Kind != srd521.HeroicWarrior && request.Intent.Kind != srd521.FailedSaveChoice && !srd521.IsCounterspell(request.Intent.Kind) {
 		var spendErr error
 		bonusBefore := encounter.Budget.BonusAction
 		if request.Intent.Kind == srd521.SpellCast {
@@ -558,6 +558,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = saved, "srd_save_damage", "Failed saving throw"
 		narrative = saved.Narrative(pc.Name)
+	} else if request.Intent.Kind == srd521.CountercharmAction {
+		resolved, err := resolveCountercharm(ctx, tx, campaignID, pc.ID, pc.Stats, sheet, encounter, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = resolved, "srd_countercharm", "Countercharm"
+		narrative = countercharmNarrative(resolved)
 	} else if request.Intent.Kind == srd521.FallResolve {
 		fallReceipt, err := resolveDeclaredFall(ctx, tx, campaignID, pc.ID, pc.HP, pc.Stats, prepared.Fall, request.Intent.Skill, sheet, dice)
 		if err != nil {
@@ -1463,6 +1470,30 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		// Save only the fields owned by this transition. Unknown build and
 		// feature metadata must survive advancement.
 		patch := map[string]any{"advancement": envelope.Build.Advancement, "hit_dice": envelope.Build.HitDice}
+		if advancement.Class == "bard" && advancement.Entered == "" && advancement.BardChoices != "" {
+			b := &envelope.Build
+			f := b.Features
+			patch["expertise"] = b.Expertise
+			// Merge only the owned fields, retaining unknown feature, casting and
+			// cohort metadata as well as the live concentration and spent ledger.
+			features, err := json.Marshal(map[string]any{
+				"subclass": f.Subclass, "lore_skills": f.LoreSkills, "discoveries": f.Discoveries,
+				"bard_cantrip_replaced_at": f.BardCantripReplacedAt, "bard_spell_replaced_at": f.BardSpellReplacedAt,
+				"bard_discovery_replaced_at": f.BardDiscoveryReplacedAt,
+			})
+			if err != nil {
+				return nil, err
+			}
+			spells, err := json.Marshal(b.Casting.SpellCohort.Spells)
+			if err != nil {
+				return nil, err
+			}
+			if err := guarded(ctx, tx, `UPDATE player_characters SET stats=jsonb_set(
+				jsonb_set(stats,'{srd521,features}',(stats#>'{srd521,features}')||$1::jsonb),
+				'{srd521,casting,spell_cohort,spells}',$2::jsonb) WHERE id=$3 AND campaign_id=$4`, features, spells, pc.ID, campaignID); err != nil {
+				return nil, err
+			}
+		}
 		if f := envelope.Build.Features; f != nil && f.FighterChoices != nil {
 			choices, err := json.Marshal(f.FighterChoices)
 			if err != nil {
@@ -1501,6 +1532,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrative = fmt.Sprintf("%s saved: %s HP choice, d12 value %d, maximum HP %d to %d. Current HP unchanged. Proficiency Bonus +3; Fast Movement derived from the new level.", label, advancement.Choice, advancement.Die, advancement.MaxHPBefore, advancement.MaxHPAfter)
 		} else {
 			narrative = fmt.Sprintf("%s saved: %s HP choice, d%d value %d, maximum HP %d to %d. Current HP unchanged. Proficiency Bonus +%d; features and resources derived from the new level.", label, advancement.Choice, srd521.AdvancementHitDie(advancement.Class), advancement.Die, advancement.MaxHPBefore, advancement.MaxHPAfter, srd521.ProficiencyBonus(advancement.LevelAfter))
+		}
+		if advancement.BardChoices != "" {
+			narrative += " " + advancement.BardChoices
 		}
 		if advancement.FighterChoices != "" {
 			narrative += " " + advancement.FighterChoices

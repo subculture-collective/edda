@@ -280,3 +280,14 @@ func TestNPCRawOilAndGlassRedacted(t *testing.T) {
 		t.Fatal("unrelated visible fact lost")
 	}
 }
+
+func TestCountercharmEventOnlyExposesThePublicReceipt(t *testing.T) {
+	events := engineResolutionEventsToAPI([]engine.AppliedToolCall{{Tool: "srd_countercharm", Result: json.RawMessage(`{"receipt":{"rules_version":"srd-5.2.1","creature":"Mira","condition":"frightened","dice":[2,18],"die":18,"total":19,"success":true,"dc":14,"creator":"private-id"},"encounter":{"private":"private-encounter"}}`)}})
+	if len(events) != 1 || events[0].Type != "srd_countercharm" || events[0].Outcome != "success" {
+		t.Fatalf("unexpected events %+v", events)
+	}
+	data, err := json.Marshal(events)
+	if err != nil || strings.Contains(string(data), "private") || strings.Contains(string(data), `"dc"`) || !strings.Contains(string(data), `"dice":[2,18]`) {
+		t.Fatal("unexpected public save", string(data), err)
+	}
+}

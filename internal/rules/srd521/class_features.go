@@ -172,6 +172,9 @@ type FeatureFixture struct {
 	// PrimalOrder is the Druid's Primal Order, "magician" or "warden"
 	// (druid_casting.go).
 	PrimalOrder string `json:"primal_order,omitempty"`
+	// BardInstruments records the three first-class tool proficiencies.
+	// Neither an equipment grant nor casting alone establishes training.
+	BardInstruments []string `json:"bard_instruments,omitempty"`
 	// BardCantripReplacedAt, BardSpellReplacedAt and BardDiscoveryReplacedAt are
 	// the Bard level at which it last replaced a cantrip, a prepared spell and
 	// a Magical Discoveries spell (bard_prepare.go).
@@ -396,6 +399,7 @@ func (f *FeatureFixture) clone() FeatureFixture {
 	c.Metamagic = slices.Clone(f.Metamagic)
 	c.LoreSkills = slices.Clone(f.LoreSkills)
 	c.Discoveries = slices.Clone(f.Discoveries)
+	c.BardInstruments = slices.Clone(f.BardInstruments)
 	c.KnownForms = slices.Clone(f.KnownForms)
 	c.Invocations = slices.Clone(f.Invocations)
 	c.MysticArcanum = slices.Clone(f.MysticArcanum)
@@ -422,7 +426,7 @@ func (f *FeatureFixture) clone() FeatureFixture {
 
 // capacityOnlyFeatures are capability rows whose capacity and recovery are
 // playable but whose activation is not yet.
-var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureRangerSpellcasting: true, FeaturePaladinSpellcasting: true, FeatureDruidSpellcasting: true, FeatureClericSpellcasting: true, FeatureBardSpellcasting: true, FeatureMagicalSecrets: true, FeatureWordsOfCreation: true, FeatureCountercharm: true, FeaturePactMagic: true, FeatureContactPatron: true, FeatureEldritchInvocations: true, FeatureMysticArcanum: true, FeatureDeftExplorer: true, FeatureRelentlessHunter: true, FeatureFeralSenses: true, FeaturePreciseHunter: true, FeatureForeSlayer: true, FeatureRangerExpertise: true, FeatureRoving: true, FeatureRogueExpertise: true, FeatureThievesCant: true}
+var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureRangerSpellcasting: true, FeaturePaladinSpellcasting: true, FeatureDruidSpellcasting: true, FeatureClericSpellcasting: true, FeatureBardSpellcasting: true, FeatureMagicalSecrets: true, FeatureWordsOfCreation: true, FeaturePactMagic: true, FeatureContactPatron: true, FeatureEldritchInvocations: true, FeatureMysticArcanum: true, FeatureDeftExplorer: true, FeatureRelentlessHunter: true, FeatureFeralSenses: true, FeaturePreciseHunter: true, FeatureForeSlayer: true, FeatureRangerExpertise: true, FeatureRoving: true, FeatureRogueExpertise: true, FeatureThievesCant: true}
 
 // advancesAsFeatureFixture reports a class whose feature fixture may carry one
 // saved advancement (advancement.go).
@@ -775,6 +779,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		if err := projectBardCasting(sheet, b, level); err != nil {
 			return nil, err
 		}
+		projectBardProgression(sheet, b, level, xp)
 	}
 	if isWarlockCaster(b) {
 		if err := projectWarlockCasting(sheet, b, level); err != nil {

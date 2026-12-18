@@ -9,7 +9,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/google/uuid"
 
-	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
+	"git.subcult.tv/subculture-collective/edda/internal/db"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -25,6 +25,10 @@ type saveDamageEngine interface {
 // waits.
 type failedSaveEngine interface {
 	PreviewFailedSave(context.Context, uuid.UUID, string) (*game.ActionPreview, error)
+}
+
+type countercharmEngine interface {
+	PreviewCountercharm(context.Context, uuid.UUID) (*game.ActionPreview, error)
 }
 
 // failedSaveChoices are the words /saving-throw takes after a known failure.
@@ -67,7 +71,7 @@ func (a *App) updateSaveDamage(msg tea.Msg) (tea.Cmd, bool) {
 		return nil, true
 	case narrative.SubmitMsg:
 		fields := strings.Fields(msg.Input)
-		if len(fields) == 0 || !slices.Contains([]string{"/saving-throw", "/confirm-saving-throw", "/cancel-saving-throw"}, fields[0]) {
+		if len(fields) == 0 || !slices.Contains([]string{"/saving-throw", "/confirm-saving-throw", "/cancel-saving-throw", "/countercharm"}, fields[0]) {
 			return nil, false
 		}
 		return a.submitSaveDamage(fields), true
@@ -81,9 +85,21 @@ func (a *App) submitSaveDamage(fields []string) tea.Cmd {
 	if a.turnBusy {
 		return nil
 	}
-	se, ok := a.engine.(saveDamageEngine)
-	if !ok {
-		return nil
+	if fields[0] == "/countercharm" {
+		if len(fields) != 1 || a.saveDamageRequest != nil {
+			a.systemSay("Use /countercharm to preview the declared trigger, then /confirm-saving-throw or /cancel-saving-throw.")
+			return nil
+		}
+		ce, ok := a.engine.(countercharmEngine)
+		if !ok {
+			return nil
+		}
+		ctx, campaign := a.ctx, db.FromPgUUID(a.campaign.ID)
+		a.turnBusy = true
+		return func() tea.Msg {
+			preview, err := ce.PreviewCountercharm(ctx, campaign)
+			return saveDamagePreparedMsg{preview, err}
+		}
 	}
 	choice := ""
 	if len(fields) == 2 && fields[0] == "/saving-throw" && slices.Contains(failedSaveChoices, fields[1]) {
@@ -92,12 +108,18 @@ func (a *App) submitSaveDamage(fields []string) tea.Cmd {
 		a.systemSay(saveDamageUsage)
 		return nil
 	}
-	ctx, campaign := a.ctx, dbutil.FromPgtype(a.campaign.ID)
+	ctx, campaign := a.ctx, db.FromPgUUID(a.campaign.ID)
 	switch fields[0] {
 	case "/cancel-saving-throw":
 		a.saveDamageRequest = nil
 		a.systemSay("Saving throw confirmation dismissed. The effect stays declared.")
 		return nil
+	}
+	se, ok := a.engine.(saveDamageEngine)
+	if !ok {
+		return nil
+	}
+	switch fields[0] {
 	case "/confirm-saving-throw":
 		if a.saveDamageRequest == nil {
 			a.systemSay(saveDamageUsage)

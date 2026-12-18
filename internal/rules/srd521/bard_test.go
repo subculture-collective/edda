@@ -51,7 +51,7 @@ func TestJackOfAllTradesAddsHalfProficiencyRoundedDown(t *testing.T) {
 		if err != nil || result.PlayerReceipt().Total != 12+want || !slices.Contains(result.PlayerReceipt().SourceIDs, jackSource) {
 			t.Fatalf("level %d roll: %v %+v", level, err, result)
 		}
-		// Countercharm joins at level 7, listed but not playable.
+		// Countercharm joins at level 7 as a playable Reaction capability.
 		wantCapabilities := 1
 		if level >= countercharmLevel {
 			wantCapabilities = 2

@@ -1,6 +1,8 @@
 package srd521
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -14,12 +16,57 @@ import (
 // nothing here is read from client input.
 
 const (
+	// CountercharmAction confirms a server-declared Countercharm trigger.
+	CountercharmAction = "countercharm"
+	// CountercharmKey holds the bounded test-fixture trigger in the Bard's
+	// server-owned stats. No client endpoint writes this record.
+	CountercharmKey     = "srd521_countercharm"
 	FeatureCountercharm = "countercharm"
 	countercharmSource  = prefix + "bard/countercharm"
 	countercharmLevel   = 7
 	// CountercharmRangeFeet is how far from the Bard the creature may be.
 	CountercharmRangeFeet = 30
 )
+
+// PendingCountercharm is a server-declared failed saving throw against one
+// effect that would apply Charmed or Frightened. Encounter and TargetID bind
+// it to existing public encounter state; Modifier and DC never leave the
+// trusted action path before the save receipt is confirmed.
+type PendingCountercharm struct {
+	ID          string `json:"id"`
+	EncounterID string `json:"encounter_id"`
+	TargetID    string `json:"target_id"`
+	Condition   string `json:"condition"`
+	Ability     string `json:"ability"`
+	Modifier    int    `json:"modifier"`
+	DC          int    `json:"dc"`
+	Die         int    `json:"die"`
+	Source      string `json:"source"`
+	Creator     string `json:"creator"`
+}
+
+func (p PendingCountercharm) valid() bool {
+	return p.ID != "" && p.EncounterID != "" && p.TargetID != "" &&
+		(p.Condition == ConditionCharmed || p.Condition == ConditionFrightened) &&
+		slices.Contains(abilityNames, p.Ability) && p.Modifier >= -20 && p.Modifier <= 30 &&
+		p.Die >= 1 && p.Die <= 20 && p.DC >= 1 && p.DC <= 30 && p.Die+p.Modifier < p.DC &&
+		strings.HasPrefix(p.Source, trustedSourcePrefix) && p.Creator != ""
+}
+
+// DecodePendingCountercharm strictly reads a bounded trusted trigger.
+func DecodePendingCountercharm(stats []byte) (*PendingCountercharm, error) {
+	var envelope map[string]json.RawMessage
+	if len(stats) == 0 || json.Unmarshal(stats, &envelope) != nil || len(envelope[CountercharmKey]) == 0 || string(envelope[CountercharmKey]) == "null" {
+		return nil, nil
+	}
+	decoder := json.NewDecoder(bytes.NewReader(envelope[CountercharmKey]))
+	decoder.DisallowUnknownFields()
+	var pending PendingCountercharm
+	if decoder.Decode(&pending) != nil || !pending.valid() {
+		return nil, fmt.Errorf("unsupported Countercharm trigger")
+	}
+	return &pending, nil
+}
 
 // CountercharmTrigger is one failed save a trusted effect resolver offers.
 type CountercharmTrigger struct {
@@ -43,17 +90,22 @@ type CountercharmReceipt struct {
 	Creature     string `json:"creature"`
 	Condition    string `json:"condition"`
 	// Dice are the two fresh d20s; Die is the higher, which counts.
-	Dice      []int    `json:"dice"`
-	Die       int      `json:"die"`
-	Total     int      `json:"total"`
-	Success   bool     `json:"success"`
-	SourceIDs []string `json:"source_ids"`
+	Dice             []int    `json:"dice"`
+	Die              int      `json:"die"`
+	Total            int      `json:"total"`
+	Success          bool     `json:"success"`
+	ConditionApplied bool     `json:"condition_applied,omitempty"`
+	Immune           bool     `json:"immune,omitempty"`
+	SourceIDs        []string `json:"source_ids"`
 }
 
 // ResolveCountercharm rolls the replacement save with Advantage. The caller
 // applies Success to the effect that asked for the save.
 func ResolveCountercharm(sheet *CharacterSheet, t CountercharmTrigger, dice Dice) (*CountercharmReceipt, error) {
-	has := sheet != nil && IsBardFixture(sheet) && slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == FeatureCountercharm })
+	// Countercharm is a Bard class feature, not a property of the legacy
+	// isolated Bard fixture. The trusted caller has already projected the
+	// character, so the playable capability is the entitlement boundary.
+	has := sheet != nil && slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == FeatureCountercharm && c.Playable })
 	condition := strings.ToLower(t.Condition)
 	switch {
 	case !has:

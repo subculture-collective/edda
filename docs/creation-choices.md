@@ -111,6 +111,26 @@ other class. A Monk with no recorded tool is offered package B alone, and a Monk
 that took package B keeps the proficiency. Items start unequipped, and the
 one-package, one-coin-record and atomic confirmation rules above apply.
 
+## Bard first-class admission (#508, #529)
+
+The level 1 Bard fixture checks each skill against its source. A Human
+retains the two background skills and the Human Skillful choice, then
+selects three distinct class skills from all 18 skills. A duplicate
+proficiency blocks admission. The fixture also records three distinct
+musical instrument proficiencies, two cantrips and four level 1 spells
+from the Bard list. Each spell needs an implemented casting contract.
+
+Package A grants Leather Armor, two Daggers, one chosen Musical Instrument,
+an Entertainer's Pack and 19 GP. The instrument can differ from all three
+proficiencies. Package B grants 90 GP and requires no equipment instrument.
+Neither package equips an item automatically.
+
+Confirmation checks the entire selection again, grants exactly one package
+and activates the isolated Bard feature and casting records. The
+`srd521_bard_admission` record retains the origin, skills, instruments and
+initial spells. Cancelling leaves the fixture unchanged. A retry returns
+the saved receipt without granting another package.
+
 ## Paladin starting equipment (#853)
 
 The Paladin's package A (PDF p. 53) is Chain Mail, a Shield, a Longsword, 6

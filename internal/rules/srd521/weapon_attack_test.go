@@ -50,6 +50,7 @@ func TestWeaponTrainingByClass(t *testing.T) {
 	for class, want := range map[string][5]bool{
 		"fighter": {true, true, true, true, true},
 		"cleric":  {false, false, false, false, true},
+		"bard":    {false, false, false, false, true},
 		"monk":    {false, false, true, true, true},
 		"rogue":   {false, true, true, true, true},
 	} {

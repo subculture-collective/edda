@@ -60,6 +60,8 @@ type MulticlassEntry struct {
 	Class          string          `json:"class"`
 	Skill          string          `json:"skill,omitempty"`
 	Instrument     string          `json:"instrument,omitempty"`
+	BardCantrips   []string        `json:"bard_cantrips,omitempty"`
+	BardSpells     []string        `json:"bard_spells,omitempty"`
 	FighterChoices *FighterChoices `json:"fighter_choices,omitempty"`
 	Masteries      []string        `json:"masteries,omitempty"`
 }
@@ -100,6 +102,47 @@ func multiclassLabel(class string) string {
 
 // bardInstruments are the Musical Instruments a Bard entry may choose (PDF p. 94).
 var bardInstruments = monkTools[len(monkTools)-10:]
+
+// validBardEntrySpells keeps the later-class Bard's level-one preparation
+// separate from its combined multiclass slot table. Only spells with an
+// executable Bard cohort contract are accepted by this isolated fixture.
+func validBardEntrySpells(entry MulticlassEntry) bool {
+	if len(entry.BardCantrips) != BardCantrips(1) || len(entry.BardSpells) != BardPreparedCount(1) {
+		return false
+	}
+	seen := map[string]bool{}
+	for i, id := range slices.Concat(entry.BardCantrips, entry.BardSpells) {
+		listed, onList := BardListSpell(id)
+		_, executable := CohortSpellByID(id)
+		if !onList || !executable || seen[id] {
+			return false
+		}
+		if (i < len(entry.BardCantrips) && listed.Level != 0) || (i >= len(entry.BardCantrips) && listed.Level != 1) {
+			return false
+		}
+		seen[id] = true
+	}
+	return true
+}
+
+// BardEntrySummary is the player-safe preparation record for a Bard added as
+// a later class. The shared advancement receipt retains it beside the reduced
+// proficiencies and combined slots.
+func (t LevelTransition) BardEntrySummary(b *Build) string {
+	if !t.Entry || t.Class != "bard" || b == nil || b.Multiclass == nil || !validBardEntrySpells(b.Multiclass.Enter) {
+		return ""
+	}
+	entry := b.Multiclass.Enter
+	labels := func(ids []string) []string {
+		out := make([]string, 0, len(ids))
+		for _, id := range ids {
+			spell, _ := CohortSpellByID(id)
+			out = append(out, spell.Label)
+		}
+		return out
+	}
+	return fmt.Sprintf("Bard cantrips: %s. Prepared level-one spells: %s. Bard features: Bardic Inspiration and Spellcasting. Later-class proficiencies: %s.", strings.Join(labels(entry.BardCantrips), ", "), strings.Join(labels(entry.BardSpells), ", "), laterGrants("bard", entry))
+}
 
 func multiclassRecord(class string) (MulticlassClass, error) {
 	c, err := multiclassRules()
@@ -216,7 +259,7 @@ var (
 // MulticlassPreparation returns how many spells a class prepares and the
 // highest spell level it may prepare, each from its own single-class table at
 // its own class level, never from the combined slots (PDF p. 25). Edda has the
-// Prepared Spells column of the Sorcerer, Ranger, Paladin, Wizard and Cleric
+// Prepared Spells column of the Bard, Sorcerer, Ranger, Paladin, Wizard and Cleric
 // only.
 func MulticlassPreparation(class string, level int) (count, highest int, err error) {
 	c, err := multiclassRules()
@@ -228,6 +271,8 @@ func MulticlassPreparation(class string, level int) (count, highest int, err err
 		return 0, 0, fmt.Errorf("%s level %d has no Spellcasting slots", class, level)
 	}
 	switch class {
+	case "bard":
+		count = BardPreparedCount(level)
 	case "sorcerer":
 		count = sorcererPrepared[level-1]
 	case "ranger":
@@ -297,6 +342,11 @@ func validateMulticlass(b *Build, level int) ([]ClassLevel, error) {
 	if enter.FighterChoices != nil && (raising || enter.Class != "fighter" || !validFighterEntry(enter.FighterChoices)) {
 		return nil, fmt.Errorf("invalid Fighter entry choices")
 	}
+	if len(enter.BardCantrips) != 0 || len(enter.BardSpells) != 0 {
+		if raising || enter.Class != "bard" || !validBardEntrySpells(enter) {
+			return nil, fmt.Errorf("invalid Bard entry spells")
+		}
+	}
 	if len(enter.Masteries) > 0 && (raising || enter.Class != "barbarian" || ValidateBarbarianMastery(1, enter.Masteries) != nil) {
 		return nil, fmt.Errorf("invalid Barbarian entry mastery choices")
 	}
@@ -306,8 +356,8 @@ func validateMulticlass(b *Build, level int) ([]ClassLevel, error) {
 			return nil, fmt.Errorf("raising a class it already has gains no skill or instrument")
 		}
 	} else if enter.Class == "bard" {
-		if _, ok := skillAbilities[enter.Skill]; !ok || slices.Contains(b.Skills, enter.Skill) || !slices.Contains(bardInstruments, enter.Instrument) {
-			return nil, fmt.Errorf("a Bard entry names one new skill and one Musical Instrument")
+		if _, ok := skillAbilities[enter.Skill]; !ok || slices.Contains(b.Skills, enter.Skill) || !slices.Contains(bardInstruments, enter.Instrument) || !validBardEntrySpells(enter) {
+			return nil, fmt.Errorf("a Bard entry names one new skill, one Musical Instrument, two cantrips and four level-one spells")
 		}
 	} else if enter.Class == "ranger" || enter.Class == "rogue" {
 		// A Ranger or Rogue entry names one new class skill (PDF pp. 57 and 61)
@@ -459,6 +509,14 @@ func projectMulticlassFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP,
 	// and Unarmored Defense come once, however many classes give them.
 	sheet.Capabilities = []Capability{}
 	for _, l := range levels {
+		if l.Class == "bard" && b.Multiclass.Enter.Class == "bard" && b.Multiclass.Enter.BardCantrips != nil {
+			uses := BardicInspirationUses(sheet.Abilities["charisma"].Modifier.Value)
+			sheet.Resources = append(sheet.Resources, Resource{FeatureBardicInspiration, "Bardic Inspiration (d6)", uses, uses, bardicInspirationSource})
+			for _, id := range slices.Concat(b.Multiclass.Enter.BardCantrips, b.Multiclass.Enter.BardSpells) {
+				spell, _ := CohortSpellByID(id)
+				sheet.Capabilities = append(sheet.Capabilities, Capability{"prepared-spell-bard-" + id, "Bard entry spell: " + spell.Label, prefix + "spells/" + id, false})
+			}
+		}
 		if c := b.Multiclass.Enter.FighterChoices; l.Class == "fighter" && c != nil {
 			sheet.Resources = append(sheet.Resources, Resource{FeatureSecondWind, "Second Wind", 2, 2, secondWindSource})
 			sheet.Capabilities = append(sheet.Capabilities, FighterStyleCapabilities(c, 1, "")...)
@@ -576,6 +634,9 @@ func multiclassTransition(b *Build, sheet *CharacterSheet, level int) (LevelTran
 	if !raising && class == "fighter" && !validFighterEntry(b.Multiclass.Enter.FighterChoices) {
 		return LevelTransition{}, fmt.Errorf("entering Fighter requires one Fighting Style and three distinct mastery weapons")
 	}
+	if !raising && class == "bard" && !validBardEntrySpells(b.Multiclass.Enter) {
+		return LevelTransition{}, fmt.Errorf("entering Bard requires two cantrips and four level-one Bard spells")
+	}
 	if !raising && class == "barbarian" {
 		if err := ValidateBarbarianMastery(1, b.Multiclass.Enter.Masteries); err != nil {
 			return LevelTransition{}, err
@@ -586,7 +647,11 @@ func multiclassTransition(b *Build, sheet *CharacterSheet, level int) (LevelTran
 		classLevel += b.Multiclass.Classes[slices.IndexFunc(b.Multiclass.Classes, func(l ClassLevel) bool { return l.Class == class })].Level
 	}
 	c := multiclassClasses[class]
-	return LevelTransition{class, multiclassLabel(class), level, c.die, c.fixed, []string{prefix + "character/level-advancement", multiclassSource, prefix + class + "/core-traits"}, false, !raising, raising, classLevel}, nil
+	sources := []string{prefix + "character/level-advancement", multiclassSource, prefix + class + "/core-traits"}
+	if !raising && class == "bard" {
+		sources = append(sources, bardRowSources(1)...)
+	}
+	return LevelTransition{class, multiclassLabel(class), level, c.die, c.fixed, sources, false, !raising, raising, classLevel}, nil
 }
 
 // MulticlassEntryReason says why the multiclass fixture cannot enter its

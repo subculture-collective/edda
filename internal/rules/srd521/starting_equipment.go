@@ -39,8 +39,8 @@ type EquipmentPackage struct {
 type classEquipment struct {
 	items       []EquipmentGrant
 	gold, other int // Gold Pieces of package A and of package B.
-	// tool is the position of the chosen proficient tool among package A's
-	// items, or 0 when the package names none (the Monk's, PDF p. 49).
+	// tool is the position of the chosen instrument or tool among package A's
+	// items, or 0 when the package names none.
 	tool int
 }
 
@@ -55,6 +55,7 @@ func grant(id, name, itemType string, quantity int) EquipmentGrant {
 }
 
 var classStartingEquipment = map[string]classEquipment{
+	"bard":      {[]EquipmentGrant{grant("leather-armor", "Leather Armor", "armor", 1), grant("dagger", "Dagger", "weapon", 2), grant("entertainers-pack", "Entertainer's Pack", "misc", 1)}, 19, 90, 2},
 	"barbarian": {[]EquipmentGrant{grant("greataxe", "Greataxe", "weapon", 1), grant("handaxe", "Handaxe", "weapon", 4), grant("explorers-pack", "Explorer's Pack", "misc", 1)}, 15, 75, 0},
 	"monk":      {[]EquipmentGrant{grant("spear", "Spear", "weapon", 1), grant("dagger", "Dagger", "weapon", 5), grant("explorers-pack", "Explorer's Pack", "misc", 1)}, 11, 50, 2},
 	"cleric":    {[]EquipmentGrant{grant("chain-shirt", "Chain Shirt", "armor", 1), grant("shield", "Shield", "armor", 1), grant("mace", "Mace", "weapon", 1), grant("holy-symbol", "Holy Symbol", "misc", 1), grant("priests-pack", "Priest's Pack", "misc", 1)}, 7, 110, 0},
@@ -79,14 +80,14 @@ func StartingEquipmentPackage(class, id string) (EquipmentPackage, bool) {
 }
 
 // StartingEquipmentFor returns a copy of the class's package "a" or "b". The
-// Monk's package A holds one tool the Monk is proficient in, and tool names it:
-// one of the Monk's Artisan's Tools or Musical Instrument options. Every other
-// package takes no tool.
+// Monk's package A holds a proficient tool. The Bard's package A holds a
+// Musical Instrument chosen independently of the three proficiencies.
+// Every other package takes no tool.
 func StartingEquipmentFor(class, id, tool string) (EquipmentPackage, bool) {
 	equipment, ok := classStartingEquipment[class]
 	switch {
 	case ok && id == EquipmentPackageA:
-		if (equipment.tool != 0) != (tool != "") || (tool != "" && !slices.Contains(monkTools, tool)) {
+		if (equipment.tool != 0) != (tool != "") || (tool != "" && !validStartingTool(class, tool)) {
 			return EquipmentPackage{}, false
 		}
 		items := slices.Clone(equipment.items)
@@ -101,6 +102,10 @@ func StartingEquipmentFor(class, id, tool string) (EquipmentPackage, bool) {
 		return EquipmentPackage{ID: id, Items: []EquipmentGrant{}, Gold: equipment.other}, true
 	}
 	return EquipmentPackage{}, false
+}
+
+func validStartingTool(class, tool string) bool {
+	return (class == "monk" && slices.Contains(monkTools, tool)) || (class == "bard" && slices.Contains(bardInstruments, tool))
 }
 
 func hasAlt(class string) bool {

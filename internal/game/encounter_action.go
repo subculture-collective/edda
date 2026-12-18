@@ -480,6 +480,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if intent.Kind == srd521.FailedSaveChoice {
 		return prepareFailedSave(ctx, database, campaign, pc, intent)
 	}
+	if intent.Kind == srd521.CountercharmAction {
+		return prepareCountercharm(ctx, database, campaign, pc, intent)
+	}
 	if intent.Kind == srd521.TempHPChoice {
 		return prepareTempHPChoice(ctx, database, campaign, pc, intent)
 	}

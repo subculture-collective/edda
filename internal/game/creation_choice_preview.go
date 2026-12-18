@@ -193,7 +193,7 @@ func prepareCreationChoice(ctx context.Context, database statedb.DBTX, campaign 
 	if err != nil {
 		return result, nil
 	}
-	if intent.Kind == srd521.ChooseStartingEquipment && (receipt.Class == "barbarian" || receipt.Class == "fighter") {
+	if intent.Kind == srd521.ChooseStartingEquipment && (receipt.Class == "barbarian" || receipt.Class == "fighter" || receipt.Class == "bard") {
 		var envelope struct {
 			Build srd521.Build `json:"srd521"`
 		}
@@ -207,6 +207,11 @@ func prepareCreationChoice(ctx context.Context, database statedb.DBTX, campaign 
 		if f := envelope.Build.CreationChoices; f != nil && f.FighterAdmission != nil {
 			receipt.Reason += " Confirm Fighter level 1 with a d10 Hit Die, " + f.FighterAdmission.Style + ", Second Wind and Weapon Mastery for " + strings.Join(f.FighterAdmission.Masteries, " and ") + "."
 			receipt.SourceIDs = append(receipt.SourceIDs, "srd-5.2.1:character/level/fighter/1")
+		}
+		if f := envelope.Build.CreationChoices; f != nil && f.BardAdmission != nil {
+			a := f.BardAdmission
+			receipt.Reason += " Confirm Bard level 1 with a d8 Hit Die, Bardic Inspiration and Spellcasting. Class skills include " + strings.Join(a.Origin.ClassSkills, ", ") + ". Instrument proficiencies include " + strings.Join(a.Instruments, ", ") + ". Starting spells include " + strings.Join(a.Spells, ", ") + "."
+			receipt.SourceIDs = append(receipt.SourceIDs, "srd-5.2.1:character/level/bard/1")
 		}
 	}
 	if intent.Kind == srd521.ChooseOrigin {

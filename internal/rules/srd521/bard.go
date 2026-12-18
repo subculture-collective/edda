@@ -55,8 +55,7 @@ func projectBardFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp in
 		sheet.Capabilities = []Capability{{jackOfAllTradesFeature, "Jack of All Trades (skill checks without proficiency)", jackOfAllTradesSource, true}}
 	}
 	if level >= countercharmLevel {
-		// The Reaction has no live trigger in Edda yet, so it is not playable.
-		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureCountercharm, "Countercharm (Reaction; no trigger is playable yet)", countercharmSource, false})
+		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureCountercharm, "Countercharm (Reaction; reroll a failed Charmed or Frightened save within 30 feet with Advantage)", countercharmSource, true})
 	}
 	return sheet, nil
 }
