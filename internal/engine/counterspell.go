@@ -78,6 +78,7 @@ func resolvePendingCast(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	if r.Spell != nil && encounter != nil && encounter.Status == "active" {
 		encounter.SetHP(pc.ID, hp)
 		encounter.Budget.SpellSlotSpent = true
+		encounter.Budget.LeveledCast = true
 	}
 	return r, nil
 }

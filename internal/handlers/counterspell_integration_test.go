@@ -421,7 +421,7 @@ func TestIntegrationCounterspellWindow(t *testing.T) {
 	}
 	begin = request(cure, mira)
 	confirm(begin)
-	if e := encounter(); e.Budget.Action || e.Budget.SpellSlotSpent || !e.Budget.BonusAction {
+	if e := encounter(); e.Budget.LeveledCast || e.Budget.Action || e.Budget.SpellSlotSpent || !e.Budget.BonusAction {
 		t.Fatalf("pending budget: %+v", e.Budget)
 	}
 	if stored(game.ActionIntent{ActorID: mira, Kind: combat.EncounterEndTurn}).Preview.Available {
@@ -430,7 +430,7 @@ func TestIntegrationCounterspellWindow(t *testing.T) {
 	react.EntryID = begin.ActionID.String()
 	dice.values = []int{0}
 	confirm(request(react, uuid.Nil))
-	if e := encounter(); e.Budget.Action || e.Budget.SpellSlotSpent {
+	if e := encounter(); e.Budget.LeveledCast || e.Budget.Action || e.Budget.SpellSlotSpent {
 		t.Fatalf("countered budget: %+v", e.Budget)
 	}
 	// The unspent slot leaves a slotted Bonus Action spell open this turn.
@@ -448,7 +448,7 @@ func TestIntegrationCounterspellWindow(t *testing.T) {
 	decline.EntryID = begin.ActionID.String()
 	dice.values = []int{0, 0}
 	confirm(request(decline, uuid.Nil))
-	if e := encounter(); e.Budget.Action || !e.Budget.SpellSlotSpent {
+	if e := encounter(); !e.Budget.LeveledCast || e.Budget.Action || !e.Budget.SpellSlotSpent {
 		t.Fatalf("resolved budget: %+v", e.Budget)
 	}
 }

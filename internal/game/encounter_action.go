@@ -413,8 +413,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if active && (intent.Kind == srd521.DetectMagicStudy || (!result.IsCohortCast() && intent.Kind == srd521.SpellCast && intent.EntryID == srd521.DetectMagicID)) {
 		return unavailable("Detect Magic is available outside encounters only.")
 	}
-	// Only a Signal Whistle and a Ring of Jumping are used in an encounter;
-	// attunement takes a Short Rest.
+	if active && p.Available && encounter.Active().ID == pc.ID && encounter.Budget.Quickened && result.LeveledCastAttempt(intent.Kind) {
+		return unavailable("You used Quickened Spell this turn: you can't cast a level 1 or higher spell.")
+	}
 	if active && p.Available && srd521.IsItemActivation(intent.Kind) && (result.Item == nil || !result.Item.Encounter) {
 		return unavailable("That item action is available outside encounters only.")
 	}

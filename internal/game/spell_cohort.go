@@ -330,6 +330,18 @@ func IsCohortBuild(stats []byte) bool {
 // IsCohortCast reports a spell cast the spell cohort path prepared.
 func (s *StoredAction) IsCohortCast() bool { return s != nil && s.Cohort != nil }
 
+// LeveledCastAttempt uses the prepared source, never the requested slot.
+// Legacy encounter spells all go through SpendSpell. Follow-ups reuse a cast.
+func (s *StoredAction) LeveledCastAttempt(kind string) bool {
+	if kind == srd521.SpellCast {
+		return s.Cohort == nil || (s.Cohort.Spell.Level > 0 && !srd521.FollowUp(s.Cohort.Choice))
+	}
+	if kind != srd521.ItemUse || s.Item == nil {
+		return false
+	}
+	return s.Item.MissileLevel > 0 || s.Item.Record.ID == srd521.RingOfJumpingID || s.Item.Record.ID == srd521.WandOfMagicDetectionID || (s.Item.Scroll != nil && s.Item.Scroll.Level > 0)
+}
+
 // SpendCast takes a cast's casting time, and its one spell slot of the turn,
 // from the encounter budget. A cohort cantrip takes no slot.
 func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, intent ActionIntent) error {
@@ -348,10 +360,6 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	// Letting go of a Flame Blade takes no action.
 	if s.Cohort.Choice == srd521.CohortRelease {
 		return nil
-	}
-	// After Quickened Spell, no level 1 or higher spell is cast this turn.
-	if encounter.Budget.Quickened && s.Cohort.Spell.Level > 0 && !srd521.FollowUp(s.Cohort.Choice) {
-		return errors.New("You used Quickened Spell this turn: you can't cast a level 1 or higher spell.")
 	}
 	if s.Cohort.Metamagic.Has("quickened-spell") {
 		encounter.Budget.Quickened = true
@@ -1195,7 +1203,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		active := encounter != nil && encounter.Status == "active"
 		cast := srd521.MetamagicCast{Spell: spell}
 		if active {
-			cast.LeveledSpellThisTurn, cast.QuickenedThisTurn = encounter.Budget.SpellSlotSpent, encounter.Budget.Quickened
+			cast.LeveledSpellThisTurn, cast.QuickenedThisTurn = encounter.Budget.LeveledCast || encounter.Budget.SpellSlotSpent, encounter.Budget.Quickened
 		}
 		priced, planErr := srd521.PlanMetamagic(&envelope.Build, sheet, srd521.MetamagicOptionNames(picks), cast)
 		switch {
