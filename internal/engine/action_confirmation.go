@@ -2235,7 +2235,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		return nil, err
 	}
 	historyNarrative, historyCalls := result.Narrative, calls
-	if prepared.Cohort != nil && (prepared.Cohort.Spell.ID == srd521.CommuneNatureSpell || prepared.Cohort.Spell.ID == srd521.LegendLoreSpell || prepared.Cohort.Spell.ID == srd521.IdentifySpell || prepared.Cohort.Spell.ID == srd521.ContactOtherPlaneSpell || prepared.Cohort.Spell.ID == srd521.SpeakDeadSpell) {
+	if prepared.Cohort != nil && (prepared.Cohort.Spell.ID == srd521.CommuneNatureSpell || prepared.Cohort.Spell.ID == srd521.LegendLoreSpell || prepared.Cohort.Spell.ID == srd521.IdentifySpell || prepared.Cohort.Spell.ID == srd521.ContactOtherPlaneSpell || prepared.Cohort.Spell.ID == srd521.SpeakDeadSpell || prepared.Cohort.Spell.ID == srd521.InstantSummonsSpell) {
 		historyNarrative = prepared.Cohort.Spell.Label + " confirmed. Its findings are available only in the private action receipt."
 		historyCalls, err = marshalAppliedToolCalls([]AppliedToolCall{{Tool: tool}})
 		if err != nil {

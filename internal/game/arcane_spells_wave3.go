@@ -37,6 +37,7 @@ func init() {
 		srd521.ThaumaturgySpell:        "A Magic action, one option per cast: altered eyes, a booming voice (Advantage on Charisma (Intimidation) checks), fire play or harmless tremors for 1 minute, or an instant invisible hand on an unlocked door or window or a phantom sound. You keep at most three one-minute effects across casts; a fourth is refused until one ends. Outside encounters only.",
 		srd521.CreateFoodAndWaterSpell: "A Magic action: 45 pounds of bland but nourishing food of your choice and 30 gallons of clean water appear in an open space or container you can see within 30 feet, as the GM rules it. Uneaten food spoils after 24 hours, and nothing created is worth money. Edda tracks neither food nor water: the receipt states what appeared. Outside encounters only.",
 		srd521.PurifyFoodAndDrinkSpell: "A Magic action or a Ritual: poison and rot leave the nonmagical food and drink the GM rules to be in a 5-foot-radius Sphere within 10 feet. Magical food and drink, such as a potion, is unaffected, and the Poisoned condition on a creature is not cured. Outside encounters only.",
+		srd521.InstantSummonsSpell:     "Touch a source-weighed object of at most 10 pounds and longest dimension 6 feet, and a distinct unused 1,000+ GP sapphire continuously for one minute or eleven as a Ritual. It leaves an invisible mark on the object and invisible name on the retained sapphire; no scheduled expiry. Recall/held-disclosure remain unqualified.",
 		srd521.GlibnessSpell:           "A Magic action, Verbal only, grants one hour of Glibness on yourself. After each own Charisma check, optionally replace the kept rolled number with 15, not the total. No truth-magic protocol is qualified.",
 		srd521.SpeakDeadSpell:          "A Magic action grants a corpse within 10 feet the semblance of life for ten minutes, not its soul. Ask up to five private GM-authorized questions in languages it knew in life; no new, post-death, or future knowledge. Mouth and death type required; targeting within ten days causes failure.",
 		srd521.ContactOtherPlaneSpell:  "Spend one minute or eleven as a Ritual, then make a DC 15 Intelligence saving throw. On success, ask up to five GM-authorized questions within the next minute, no extra slot. On failure, take 6d6 Psychic damage and become Incapacitated until your completed Long Rest or Greater Restoration. Only the private receipt discloses an answer.",
@@ -155,6 +156,8 @@ func prepareUtility(ctx context.Context, database statedb.DBTX, campaign domain.
 		return "", err
 	}
 	switch spell.ID {
+	case srd521.InstantSummonsSpell:
+		return prepareInstantSummons(ctx, database, campaign, pc, plan, lock)
 	case srd521.GlibnessSpell:
 		return prepareGlibness(ctx, database, campaign, pc, plan, now)
 	case srd521.SpeakDeadSpell:

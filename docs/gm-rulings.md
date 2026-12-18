@@ -533,3 +533,5 @@ owner's private travel record shows actual minutes and weighted charge.
 ## Glibness
 
 A qualified Bard or Warlock Mystic Arcanum grants one hour of Glibness to its own caster. Immediately after the caster's actual confirmed Charisma check, choose `/spell glibness:glibness-replace` or `/spell glibness:glibness-keep`; replacement changes only the kept rolled number to 15, retaining its original dice and all modifiers, and takes no action or slot. No decision is forced. The truth-magic effect remains unqualified.
+
+Instant Summons marks: `PUT /character/instant-summons` is the owner-only source for continuous touch of separate, individually recorded sapphires and exact longest dimensions of the caster's known source-weighed objects. A valid spell (one minute or eleven as a Ritual) binds a unique unused 1,000+ GP sapphire to an object no heavier than 10 pounds or longer than 6 feet; both rows retain private source mark IDs and the gem remains physical, though it cannot mark again. The mark has no scheduled expiry. Recall and held-object disclosure are separate unqualified effects.

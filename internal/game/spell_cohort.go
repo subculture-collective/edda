@@ -126,13 +126,14 @@ type CohortPlan struct {
 	Objects    []LocatedObject
 	Holding    *CoinHolding
 	// Material is the owned costly component the cast consumes.
-	Material    *CohortMaterial
-	Lore        *srd521.LegendLoreSubject
-	IvoryStrips []CohortMaterial
-	Identify    []IdentifyFinding
-	Glibness    *GlibnessPlan
-	Dead        *DeadPlan
-	Contact     *ContactPlan
+	Material       *CohortMaterial
+	Lore           *srd521.LegendLoreSubject
+	IvoryStrips    []CohortMaterial
+	Identify       []IdentifyFinding
+	InstantSummons *InstantSummonsPlan
+	Glibness       *GlibnessPlan
+	Dead           *DeadPlan
+	Contact        *ContactPlan
 	// Area is the ruled area of an area spell, and Teleport Misty Step's
 	// destination.
 	Area     *CohortArea
@@ -1824,6 +1825,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		worn = []bool{blocked == ""}
 	}
 	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot, plan.BreathType}
+	if plan.Spell.ID == srd521.InstantSummonsSpell {
+		revision = append(revision, plan.InstantSummons)
+	}
 	if plan.Spell.ID == srd521.GlibnessSpell {
 		revision = append(revision, plan.Glibness)
 	}
@@ -1863,6 +1867,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	preview.CostStatus = "fixture-only"
 	preview.SourceIDs = []string{"srd-5.2.1:content/spells/" + spell.ID}
 	preview.Options = []string{spell.Label + ": " + cohortRules[spell.ID]}
+	if spell.ID == srd521.InstantSummonsSpell && plan.InstantSummons != nil {
+		preview.Options = append(preview.Options, fmt.Sprintf("Retain unused sapphire %s worth %d GP; this physical sapphire cannot be used for any other Instant Summons marking.", plan.InstantSummons.GemName, plan.InstantSummons.Gem.ValueGP))
+	}
 	if spell.ID == srd521.GlibnessSpell && plan.Glibness != nil && plan.Glibness.Window != nil {
 		die, _ := srd521.GlibnessKept(plan.Glibness.Window.Receipt)
 		preview.Options = append(preview.Options, fmt.Sprintf("Original kept d20 %d, total %d; replace with 15 for a total of %d only if you choose it.", die, plan.Glibness.Window.Receipt.Total, plan.Glibness.Window.Receipt.Total-die+15))

@@ -68,6 +68,7 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	}
 	delete(stats, srd521.GlibnessStateKey)
 	delete(stats, srd521.GlibnessWindowKey)
+	delete(stats, srd521.InstantSummonsRulingKey)
 	if creation, ok := stats["srd521_creation"].(map[string]any); ok {
 		delete(creation, "pending_scores")
 		if scores, ok := creation["ability_scores"].(map[string]any); ok {
