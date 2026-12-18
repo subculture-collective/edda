@@ -18,12 +18,14 @@ const (
 
 	FeatureUnarmoredDefense  = "unarmored-defense"
 	FeatureUnarmoredMovement = "unarmored-movement"
+	FeatureAcrobaticMovement = "acrobatic-movement"
 	FeatureDeflectAttacks    = "deflect-attacks"
 	FeatureSlowFall          = "slow-fall"
 	FeatureExtraAttack       = "extra-attack"
 	FeatureSelfRestoration   = "self-restoration"
 	FeatureBodyAndMind       = "body-and-mind"
 
+	AcrobaticMovementSource = subclassCatalogue + "feature/monk/acrobatic-movement"
 	unarmoredDefenseSource  = prefix + "monk/unarmored-defense"
 	unarmoredMovementSource = prefix + "monk/unarmored-movement"
 	deflectAttacksSource    = prefix + "monk/deflect-attacks"
@@ -67,11 +69,13 @@ type MonkFixture struct {
 	LastLongRest *int `json:"last_long_rest,omitempty"`
 }
 
-// monkFeatures lists each played feature from the Monk level that gains it.
-var monkFeatures = []struct {
+type monkFeature struct {
 	level             int
 	id, label, source string
-}{
+}
+
+// monkFeatures lists each played feature from the Monk level that gains it.
+var monkFeatures = []monkFeature{
 	{1, FeatureMartialArts, "Martial Arts", martialArtsSource},
 	{1, FeatureUnarmoredDefense, "Unarmored Defense", unarmoredDefenseSource},
 	{2, FeatureUnarmoredMovement, "Unarmored Movement", unarmoredMovementSource},
@@ -79,8 +83,12 @@ var monkFeatures = []struct {
 	{4, FeatureSlowFall, "Slow Fall", slowFallSource},
 	{5, FeatureExtraAttack, "Extra Attack", extraAttackSource},
 	{6, FeatureEmpoweredStrikes, "Empowered Strikes", empoweredStrikesSource},
+	{7, FeatureEvasion, "Evasion", evasionSource},
+	{9, FeatureAcrobaticMovement, "Acrobatic Movement", AcrobaticMovementSource},
 	{2, FeatureMonksFocus, "Monk's Focus", monksFocusSource},
+	{HeightenedFocusLevel, "heightened-focus", "Heightened Focus", prefix + "monk/heightened-focus"},
 	{10, FeatureSelfRestoration, "Self-Restoration", selfRestorationSource},
+	{DeflectAnyTypeLevel, "deflect-energy", "Deflect Energy", prefix + "monk/deflect-energy"},
 	{flurryLevel, FeatureFlurryOfBlows, "Flurry of Blows", flurrySource},
 	{metabolismLevel, FeatureUncannyMetabolism, "Uncanny Metabolism", metabolismSource},
 	{stunLevel, FeatureStunningStrike, "Stunning Strike", StunningStrikeSource},
@@ -131,7 +139,13 @@ func projectMonkFixture(sheet *CharacterSheet, b *Build, conditions Conditions, 
 	if b.Class != "monk" || f.Profile != MonkFixtureProfile || !f.Entitled || !validMonkUses(f, monkAbilities(b.Abilities, level), level) || b.Bard != nil || b.Barbarian != nil || b.CreationChoices != nil || martialOrCasterFields(&other) || len(b.Expertise) > 0 || level < 1 || level > 20 || (b.Armor != "none" && (b.Armor != "chain-mail" || b.Abilities["strength"] < 13)) {
 		return nil, fmt.Errorf("supported Monk projection: the entitled isolated fixture, unarmored or in chain mail, only")
 	}
-	table := classFixtureLevel{2 + (level-1)/4, experienceByLevel[level-1], experienceByLevel[min(level, 19)]}
+	if a := b.Advancement; a != nil && (a.Entered != "" || a.Raised != "") {
+		return nil, fmt.Errorf("a single-class Monk cannot have a multiclass advancement")
+	}
+	table := classFixtureLevel{ProficiencyBonus(level), clericLevelXP[level], 0}
+	if level < 20 {
+		table.nextXP = clericLevelXP[level+1]
+	}
 	raise := func(name string, score int) int {
 		if level >= bodyAndMindLevel && (name == "dexterity" || name == "wisdom") {
 			return BodyAndMindScore(score)
@@ -188,8 +202,17 @@ func projectMonkFixture(sheet *CharacterSheet, b *Build, conditions Conditions, 
 			continue
 		}
 		// Martial Arts, like both Unarmored features, needs no armor or Shield.
-		playable := unarmored || (feature.id != FeatureUnarmoredDefense && feature.id != FeatureUnarmoredMovement && feature.id != FeatureMartialArts)
+		playable := true
+		switch feature.id {
+		case FeatureMartialArts, FeatureUnarmoredDefense, FeatureUnarmoredMovement, FeatureAcrobaticMovement:
+			playable = unarmored
+		}
 		sheet.Capabilities = append(sheet.Capabilities, Capability{feature.id, feature.label, feature.source, playable})
+	}
+	projectMonkChoices(sheet, level)
+	if level == subclassLevel && f.Subclass == "" {
+		hand, _ := classSubclass("monk")
+		sheet.CreationChoices = []CreationChoice{{ChooseSubclass, hand.ID, hand.Name, ""}}
 	}
 	projectMonkResources(sheet, f, level)
 	return sheet, nil

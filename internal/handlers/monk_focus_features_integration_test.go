@@ -264,12 +264,12 @@ func TestIntegrationDisciplinedSurvivorRerollsAFailedSave(t *testing.T) {
 	hp := f.hp()
 	request := f.request(p, uuid.Nil)
 	// 2d6 rolls 6 and 5; the save d20 4 + 8 = 12 fails; the reroll d20 3 + 8 = 11
-	// is worse and still stands.
+	// is worse and still stands. Evasion halves 11 damage to 5 on failure.
 	faces := []int{6, 5, 4, 3}
 	f.rollsBack(request, faces, actionStages[1:]...)
 	request, result := f.races(request, faces...)
 	got := receiptAs[srd521.SaveDamageReceipt](t, result)
-	if got.Outcome != "failure" || got.Check.Total != 11 || got.Survivor == nil || got.Survivor.Original.Total != 12 || got.Survivor.FocusBefore != 14 || got.Survivor.FocusAfter != 13 || got.Damage != 11 || f.hp() != hp-11 || f.monkField("focus_spent") != 1 || f.declared() {
+	if got.Outcome != "failure" || got.Check.Total != 11 || got.Survivor == nil || got.Survivor.Original.Total != 12 || got.Survivor.FocusBefore != 14 || got.Survivor.FocusAfter != 13 || !got.Evasion || got.Rolled != 11 || got.Damage != 5 || f.hp() != hp-5 || f.monkField("focus_spent") != 1 || f.declared() {
 		t.Fatalf("receipt: %+v %+v hp %d", got, got.Survivor, f.hp())
 	}
 	f.replays(request, result)
@@ -277,7 +277,7 @@ func TestIntegrationDisciplinedSurvivorRerollsAFailedSave(t *testing.T) {
 	// A success spends nothing and rolls no second d20.
 	f.declare(declaration)
 	kept := receiptAs[srd521.SaveDamageReceipt](t, f.roll(f.request(f.previewIntent(survivor), uuid.Nil), 6, 5, 15))
-	if kept.Outcome != "success" || kept.Survivor != nil || f.monkField("focus_spent") != 1 {
+	if kept.Outcome != "success" || kept.Survivor != nil || !kept.Evasion || kept.Damage != 0 || f.hp() != hp-5 || f.monkField("focus_spent") != 1 {
 		t.Fatalf("success: %+v", kept)
 	}
 	// A save that fails without a roll, a hidden DC and no Focus Point spend nothing.

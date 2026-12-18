@@ -1470,12 +1470,15 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				p.Encounter = nil
 				return unavailable(err.Error())
 			}
-			if ruled != nil && ruled.Ice != "" {
-				valid, err := VerifyIceRulingSource(ctx, database, campaign.ID, ruled)
+			if ruled != nil && (ruled.Ice != "" || ruled.acrobatic()) {
+				valid, err := verifyMovementRulingSource(ctx, database, campaign.ID, ruled)
 				if err != nil {
 					return nil, err
 				}
 				if !valid {
+					if ruled.acrobatic() {
+						return unavailable("Acrobatic Movement needs a confirmed GM ruling for this crossing.")
+					}
 					return unavailable("The ice transition needs an actual confirmed GM ruling.")
 				}
 			}
@@ -1486,8 +1489,14 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				p.Options = []string{"Change the declared exact distance by 5 feet on a clear path."}
 			}
 			if ruled != nil && ruled.Mode != "walk" {
-				p.Options = []string{fmt.Sprintf("GM-ruled %s: 5 feet costs %d movement; matching Speed: %t.", ruled.Mode, encounter.MoveCost(), matching)}
-				p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/"+map[string]string{"climb": "climbing", "swim": "swimming"}[ruled.Mode])
+				if ruled.acrobatic() {
+					surface := map[string]string{"acrobatic-wall": "vertical surface", "acrobatic-liquid": "liquid"}[ruled.Mode]
+					p.Options = []string{fmt.Sprintf("GM-ruled Acrobatic Movement: cross 10 feet of %s on your turn and end on safe ground; it costs %d feet of movement.", surface, encounter.MoveCost())}
+					p.SourceIDs = append(p.SourceIDs, srd521.AcrobaticMovementSource)
+				} else {
+					p.Options = []string{fmt.Sprintf("GM-ruled %s: 5 feet costs %d movement; matching Speed: %t.", ruled.Mode, encounter.MoveCost(), matching)}
+					p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/"+map[string]string{"climb": "climbing", "swim": "swimming"}[ruled.Mode])
+				}
 			}
 			if ruled != nil && ruled.Ice != "" {
 				p.Options = append(p.Options, "GM-ruled ice transition: "+ruled.Ice+". A DC 10 Dexterity saving throw against Prone is required on first entry per turn or own turn start on ice.")
@@ -1499,7 +1508,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/gameplay-toolbox/slippery-ice")
 			}
 			if encounter.Difficult(pc.ID) {
-				p.Options = append(p.Options, fmt.Sprintf("Difficult Terrain: this 5-foot step costs %d feet of movement in total.", encounter.MoveCost()))
+				p.Options = append(p.Options, fmt.Sprintf("Difficult Terrain: this %d-foot step costs %d feet of movement in total.", ruled.StepFeet(), encounter.MoveCost()))
 				p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/difficult-terrain")
 			}
 			if foe := encounter.Provoker(); intent.Kind == combat.EncounterRetreat && foe != nil {

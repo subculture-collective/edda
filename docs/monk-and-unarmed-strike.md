@@ -70,6 +70,9 @@ ability score improvements other than Body and Mind.
 | Slow Fall | 4 | resolve a declared fall with `skill` `slow-fall`: the Reaction takes 5 × Monk level from the fall damage, before Resistance |
 | Extra Attack | 5 | one Attack action makes two attacks on the Monk's own turn |
 | Empowered Strikes | 6 | see below |
+| Evasion | 7 | on a Dexterity save for half damage, take none on success and half on failure unless Incapacitated |
+| Acrobatic Movement | 9 | cross a declared wall or liquid surface on the Monk's turn without falling during movement |
+| Deflect Energy | 13 | Deflect Attacks can answer any damage type |
 | Self-Restoration | 10 | see below |
 | Heightened Focus | 10 | Flurry of Blows makes three strikes (see Focus choices) |
 | Flurry of Blows | 2 | see Focus choices below |
@@ -327,24 +330,34 @@ It is false for a Monk with the feature and true otherwise. Edda has no hunger,
 thirst or Exhaustion, so nothing asks it yet; a future consumer must, and the
 exemption must neither remove Exhaustion nor stop another cause of it.
 
+## Acrobatic Movement (#805)
+
+An unarmored Monk of level 9 or higher without a Shield can cross a 10-foot
+vertical surface or liquid on their turn. The GM declares a crossing that
+ends on safe ground using [Next movement step](gm-rulings.md#climbing-and-swimming).
+The player previews the cost with Move or `/step` and confirms the crossing.
+A wall costs 20 feet without a matching Climb Speed. A liquid surface costs
+10 feet. Difficult Terrain adds another 10 feet in either case. The exception
+to falling lasts only during the crossing. It grants neither flight nor a
+place to stand on liquid.
+
 ## Web and TUI
 
 The web action menu offers the four Unarmed Strike choices, Martial Arts and
 Force choices the sheet has with their Dexterity and Bonus Action variants, the
 Focus choices the Monk has, Wholeness of Body, the rests, Slow Fall, Self-Restoration entries of End turn
 and, for a waiting hit, Deflect Attacks or decline. The rules sheet shows Focus
-Points and the Focus save DC. The TUI has no encounter actions, so only Slow
-Fall is playable there: `/fall slow-fall`, then `/confirm-fall`. Its Character
+Points and the Focus save DC. The TUI supports Acrobatic Movement through
+`/step` and Slow Fall through `/fall slow-fall`, then `/confirm-fall`. Its Character
 tab lists Focus Points, the Focus save DC and Wholeness of Body uses.
 
 ## Not covered
 
-- The Focus choices have no TUI controls, no browser (Playwright) specs and no
-  reconnect fixtures yet; the web client and its unit tests cover them.
+- The browser tests show Focus and confirm Wholeness of Body. Flurry of
+  Blows, Patient Defense and Step of the Wind still lack TUI controls and
+  browser reconnect tests.
 - A Quivering Palm can't be ended or detonated outside an encounter, or off the
   Monk's turn, and only a creature in the encounter can be detonated.
-- Acrobatic Movement (#805): Edda has no vertical surfaces, liquids, climbing or
-  swimming in its movement model.
 - Releasing a grapple, an NPC choosing to escape one, and encounters with more
   than two creatures.
 

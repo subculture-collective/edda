@@ -27,14 +27,26 @@ type MovementRuling struct {
 	IceID       *uuid.UUID `json:"ice_ruling_id,omitempty"`
 }
 
+func (r *MovementRuling) acrobatic() bool {
+	return r != nil && (r.Mode == "acrobatic-wall" || r.Mode == "acrobatic-liquid")
+}
+
+// StepFeet is the distance covered, before terrain and climbing costs.
+func (r *MovementRuling) StepFeet() int {
+	if r.acrobatic() {
+		return 10
+	}
+	return 5
+}
+
 func (r MovementRuling) Validate() error {
 	if r.Actor == uuid.Nil || r.Location == uuid.Nil || r.Revision == "" {
 		return errors.New("Choose the current actor, scene and movement revision.")
 	}
 	switch r.Mode {
-	case "walk", "climb", "swim":
+	case "walk", "climb", "swim", "acrobatic-wall", "acrobatic-liquid":
 	default:
-		return errors.New("Choose walk, climb or swim.")
+		return errors.New("choose walk, climb, swim, acrobatic-wall or acrobatic-liquid")
 	}
 	switch r.Check {
 	case "not-required", "required-unresolved", "required-passed":
@@ -145,21 +157,24 @@ func ApplyMovementRuling(pc domain.PlayerCharacter, e *combat.Encounter, intent 
 		return r, true, nil
 	}
 	if e.IceTracked() {
-		return nil, false, errors.New("Climb or swim needs a separate ice occupancy ruling.")
+		return nil, false, errors.New("this movement needs a separate ice occupancy ruling")
 	}
 	if intent.Kind != combat.EncounterMove || intent.EntryID != "" {
-		return nil, false, errors.New("The ruled climb or swim uses the ordinary next 5-foot step, without changing target distance.")
+		return nil, false, errors.New("use the ordinary move action without changing target distance for this ruling")
 	}
 	actor := e.Active()
 	if e.BaseSpeed() == 0 || e.Budget.SpeedZero {
 		return nil, false, errors.New("Speed is 0; that movement is unavailable.")
 	}
 	if actor.IsProne() || actor.WalkBeforeFlight != 0 || e.Mount != nil {
-		return nil, false, errors.New("Climbing or swimming while Prone, flying or mounted needs a separate ruling.")
+		return nil, false, errors.New("moving while Prone, flying or mounted needs a separate ruling")
 	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil {
 		return nil, false, errors.New("A qualified current Speed is required.")
+	}
+	if r.acrobatic() && !srd521.HasFeature(sheet, srd521.FeatureAcrobaticMovement) {
+		return nil, false, errors.New("this crossing needs an unarmored Monk of level 9 or higher without a Shield")
 	}
 	speed := sheet.WalkingSpeed()
 	if speed == 0 {
@@ -176,7 +191,11 @@ func ApplyMovementRuling(pc domain.PlayerCharacter, e *combat.Encounter, intent 
 		return nil, false, errors.New("Different movement speed budgets require a separate ruling.")
 	}
 	matching := sheet.ClimbSpeed
-	if r.Mode == "swim" {
+	switch r.Mode {
+	case "acrobatic-liquid":
+		// The Monk runs across the surface without swimming.
+		matching = speed
+	case "swim":
 		matching = sheet.SwimSpeed
 		if actor.FreeMovement {
 			matching = speed
@@ -185,14 +204,18 @@ func ApplyMovementRuling(pc domain.PlayerCharacter, e *combat.Encounter, intent 
 	if matching != 0 && matching != speed {
 		return nil, false, errors.New("Different movement speed budgets require a separate ruling.")
 	}
-	e.SetRuledMovement(matching != 0)
+	if r.acrobatic() {
+		e.SetAcrobaticMovement(matching == 0)
+	} else {
+		e.SetRuledMovement(matching != 0)
+	}
 	return r, matching != 0, nil
 }
 
-// VerifyIceRulingSource requires the campaign owner's actual recorded meta
+// verifyMovementRulingSource requires the campaign owner's actual recorded meta
 // event, rather than accepting an otherwise well-formed assertion in stats.
-func VerifyIceRulingSource(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, r *MovementRuling) (bool, error) {
-	if r == nil || r.Ice == "" || r.IceID == nil {
+func verifyMovementRulingSource(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, r *MovementRuling) (bool, error) {
+	if !r.acrobatic() && (r == nil || r.Ice == "" || r.IceID == nil) {
 		return false, nil
 	}
 	raw, err := json.Marshal(r)

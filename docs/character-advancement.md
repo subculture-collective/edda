@@ -76,16 +76,40 @@ not change. No subclass, spell, Ability Score Improvement or other level choice
 is made, and the fixture still grants no class eligibility. A Barbarian or the
 Evasion Monk on the shared feature fixture does not advance.
 
-These fixtures can be first-level class fixtures, so the transition is always
-from a first class: a later class's level 1 (multiclassing) is not supported.
-The web lists both choices on these fixtures once the XP is earned, and labels
-the receipt with the class and die. The terminal still has no advancement
-command.
+These fixtures advance their first class. The web lists both HP choices once
+the character has earned enough XP. The terminal also supports the isolated
+Monk through `/advance fixed` and `/advance roll`. Review the preview, then use
+`/confirm-advance` or `/cancel-advance` for that choice.
 
 Rules tests cover each class, both choices, the Constitution change, missing XP
 and choices, level 20, forged levels and invalid saved choices. Isolated
 PostgreSQL tests cover each class with rollback at every write, two racing
 confirmations, replay and refusal to advance again.
+
+## Monk levels 3 through 20 (#825–#842)
+
+Each fixture can advance once. The preview shows the next Monk row's Martial
+Arts die, Focus capacity, Unarmored Movement bonus and new grants. The receipt
+identifies the same row. The character keeps current HP and spent uses. For
+example, a Monk who spent two Focus Points at level 8 has seven left after
+advancing to level 9. Armor or a Shield still withholds the movement bonus.
+
+The level 3 subclass choice, level 4, 8, 12 and 16 feat choices and level 19
+Epic Boon choice appear separately on the sheet. Advancing never selects one
+for the player. After reaching Monk 3, use the web character menu or
+`/choose warrior-of-the-open-hand` followed by `/confirm-choice`. The choice
+grants Open Hand Technique once and keeps the saved HP decision and spent
+Focus. An isolated Monk who already chose Warrior of the Open Hand gains
+Wholeness of Body at 6, Fleet Step at 11 and Quivering Palm at 17. Feat
+selection remains a [separate fixture](feat-selection.md).
+Multiclass fixtures list class features without enabling their actions.
+
+A Fighter 4 / Monk 8 needs 120,000 XP to reach character level 13 and gains
+Proficiency Bonus +5. The Monk 9 row supplies a d8 Martial Arts die, nine
+Focus Points, +15 feet of Unarmored Movement and Acrobatic Movement. A Monk
+reaching level 9 as a single class needs 48,000 XP and has Proficiency Bonus
++4. The rules tests compare all 171 single-class and Fighter/Monk transitions
+to the pinned class and character tables. Each starts from a fresh fixture.
 
 ## Multiclass entry (#431, #509, #555, #636, #822, #1102, #1219)
 

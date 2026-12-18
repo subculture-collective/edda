@@ -155,6 +155,15 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 		receipt.Reason = "Starting score choice recorded."
 		return receipt, err
 	}
+	// On the playable Monk fixture, keep the advanced level, HP roll and
+	// spent Focus. Only the separately confirmed subclass changes.
+	if f := envelope.Build.Monk; f != nil && receipt.Kind == srd521.ChooseSubclass {
+		if pc.Level != 3 || f.Subclass != "" || receipt.Choice != srd521.OpenHand {
+			return nil, ErrActionRefresh
+		}
+		_, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,monk,subclass}',to_jsonb($1::text)),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, receipt.Choice, pc.ID, campaignID)
+		return receipt, err
+	}
 	fixture := envelope.Build.CreationChoices
 	if fixture == nil {
 		return nil, ErrActionRefresh

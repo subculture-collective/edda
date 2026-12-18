@@ -1,6 +1,9 @@
 package srd521
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // AdvanceLevel is the bounded level transition. EntryID selects HP.
 const AdvanceLevel = "advance-level"
@@ -61,6 +64,9 @@ type LevelTransition struct {
 	ClassLevel           int
 }
 
+// SourceIDs names the same rules for preview and confirmation.
+func (t LevelTransition) SourceIDs() []string { return slices.Clone(t.sources) }
+
 // XP returns the Experience Points the next level needs (PDF p. 23).
 func (t LevelTransition) XP() int { return clericLevelXP[t.From+1] }
 
@@ -90,7 +96,10 @@ func SupportedTransition(b *Build, sheet *CharacterSheet, level int) (LevelTrans
 	}
 	if b.Multiclass != nil {
 		t, err := multiclassTransition(b, sheet, level)
-		return t, err == nil
+		if err != nil {
+			return LevelTransition{}, false
+		}
+		return monkTransition(t, b, sheet)
 	}
 	if b.Advancement != nil {
 		return LevelTransition{}, false
@@ -104,7 +113,8 @@ func SupportedTransition(b *Build, sheet *CharacterSheet, level int) (LevelTrans
 	hd, ok := classHitDice[b.Class]
 	fixture := (b.Class == "monk" && b.Monk != nil && b.Features == nil) || (b.Class != "monk" && b.Features != nil && b.Monk == nil)
 	if ok && fixture && IsClassFeatureFixture(sheet) && sheet.Scope == fmt.Sprintf("%s-%d%s", b.Class, level, featureScopeSuffix) && level >= 1 && level < 20 {
-		return LevelTransition{b.Class, featureClassLabels[b.Class], level, hd[0], hd[1], []string{prefix + "character/level-advancement", prefix + b.Class + "/core-traits"}, false, false, false, 0}, true
+		t := LevelTransition{b.Class, featureClassLabels[b.Class], level, hd[0], hd[1], []string{prefix + "character/level-advancement", prefix + b.Class + "/core-traits"}, false, false, false, 0}
+		return monkTransition(t, b, sheet)
 	}
 	return LevelTransition{}, false
 }

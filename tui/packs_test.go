@@ -15,7 +15,10 @@ import (
 	"github.com/google/uuid"
 )
 
-type packMock struct{ tacticalMock }
+type packMock struct {
+	tacticalMock
+	advancementClass string
+}
 
 func (m *packMock) PreviewPack(_ context.Context, _, id uuid.UUID) (*game.ActionPreview, error) {
 	return &game.ActionPreview{Available: true, ExpectedRevision: "revision", Intent: game.ActionIntent{Kind: srd521.ItemUse, EntryID: id.String() + ":unpack"}}, nil
@@ -96,17 +99,23 @@ func TestTUIUtilize(t *testing.T) {
 }
 
 func (m *packMock) PreviewAdvancement(_ context.Context, _ uuid.UUID, choice string) (*game.ActionPreview, error) {
-	if choice == "roll" {
-		return &game.ActionPreview{Available: true, ExpectedRevision: "rogue-advancement", Options: []string{"Rogue 4 to 5", "Roll d8 HP"}, Intent: game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: choice}}, nil
+	if m.advancementClass == "rogue" {
+		return &game.ActionPreview{Available: true, ExpectedRevision: "rogue-advancement", Options: []string{"Raise Rogue from class level 4 to 5", "Roll d8 HP"}, Intent: game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: choice}}, nil
 	}
-	return &game.ActionPreview{Available: true, ExpectedRevision: "monk-advancement", Options: []string{"Raise Monk from class level 1 to 2"}, Intent: game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: choice}}, nil
+	return &game.ActionPreview{Available: true, ExpectedRevision: "monk-advancement", Options: []string{"Raise Monk from class level 8 to 9", map[string]string{"fixed": "Fixed HP: 5 + Constitution", "roll": "Roll d8 HP"}[choice]}, Intent: game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: choice}}, nil
 }
-func TestTUIMonkAdvancement(t *testing.T)  { testTUIAdvancement(t, "fixed", "monk-advancement") }
-func TestTUIRogueAdvancement(t *testing.T) { testTUIAdvancement(t, "roll", "rogue-advancement") }
+func TestTUIMonkAdvancement(t *testing.T) {
+	for _, choice := range []string{"fixed", "roll"} {
+		t.Run(choice, func(t *testing.T) { testTUIAdvancement(t, choice, "monk-advancement", "monk") })
+	}
+}
+func TestTUIRogueAdvancement(t *testing.T) {
+	testTUIAdvancement(t, "roll", "rogue-advancement", "rogue")
+}
 
-func testTUIAdvancement(t *testing.T, choice, revision string) {
+func testTUIAdvancement(t *testing.T, choice, revision, class string) {
 	t.Helper()
-	m := &packMock{}
+	m := &packMock{advancementClass: class}
 	m.fail = true
 	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
 	model, _ := a.Update(tea.WindowSizeMsg{Width: 400, Height: 80})

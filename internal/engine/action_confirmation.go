@@ -623,7 +623,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				// the next step is ordinary walking. The GM may declare walk.
 
 				cost := preview.Costs[0].Amount
-				narrative = fmt.Sprintf("Moved 5 feet by %s for %d feet of movement.", prepared.MovementRuling.Mode, cost)
+				narrative = fmt.Sprintf("Moved %d feet by %s for %d feet of movement.", prepared.MovementRuling.StepFeet(), prepared.MovementRuling.Mode, cost)
 				receipt = map[string]any{"rules_version": "srd-5.2.1", "movement_mode": prepared.MovementRuling.Mode, "movement_spent": cost, "source_ids": preview.SourceIDs}
 			}
 		}

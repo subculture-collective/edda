@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
@@ -23,6 +24,7 @@ type rulingMock struct {
 	air                    *game.SuffocationView
 	flameMode, weatherMode string
 	sunburstRevision       string
+	stepOption             string
 }
 
 func (m *rulingMock) RulingScene(_ context.Context, _, owner, _ uuid.UUID) (*game.RulingScene, error) {
@@ -55,7 +57,7 @@ func (m *rulingMock) DeclareMovementStep(_ context.Context, _, owner uuid.UUID, 
 	if owner == m.owner && d.Actor == m.actor && d.Location == m.from && d.Revision == "current-ice" && d.Ice == "enter" && d.IceStepKind == "combat-move" {
 		m.writes = append(m.writes, "ice")
 	}
-	if owner == m.owner && d.Actor == m.actor && d.Location == m.from && d.Revision == "current-step" && d.Mode == "swim" && d.Check == "required-passed" {
+	if owner == m.owner && d.Actor == m.actor && d.Location == m.from && d.Revision == "current-step" && (d.Mode == "swim" || d.Mode == "acrobatic-wall" || d.Mode == "acrobatic-liquid") && d.Check == "required-passed" {
 		m.writes = append(m.writes, "movement")
 	}
 	return nil
@@ -80,10 +82,14 @@ func TestTUIOwnerRulings(t *testing.T) {
 		u.send(bad)
 		u.send("/confirm-gm")
 	}
-	for i, cmd := range []string{"/gm door closed 5 Oak gate", "/gm route 1 5280 forest no-road", "/gm fall 30 solid", "/gm route 1 5280 forest no-road track-known-trail 13", "/gm movement swim required-passed", "/gm swim-hour 101 required-passed air", "/gm altitude 10000 not-native", "/gm route-altitude 1 5280 forest no-road 10000", "/gm burning 1 caught no-ground", "/gm burning-ground", "/gm air airless-nonwater", "/gm air choking", "/gm air breathing", "/gm flame 1 open", "/gm weather heavy-snow whole-scene", "/gm weather heavy-rain whole-scene", "/gm ice enter step"} {
+	for i, cmd := range []string{"/gm door closed 5 Oak gate", "/gm route 1 5280 forest no-road", "/gm fall 30 solid", "/gm route 1 5280 forest no-road track-known-trail 13", "/gm movement swim required-passed", "/gm movement acrobatic-wall required-passed", "/gm movement acrobatic-liquid required-passed", "/gm swim-hour 101 required-passed air", "/gm altitude 10000 not-native", "/gm route-altitude 1 5280 forest no-road 10000", "/gm burning 1 caught no-ground", "/gm burning-ground", "/gm air airless-nonwater", "/gm air choking", "/gm air breathing", "/gm flame 1 open", "/gm weather heavy-snow whole-scene", "/gm weather heavy-rain whole-scene", "/gm ice enter step"} {
 		u.send("/gm")
 		u.send(cmd)
 		u.shows("Tactical Mind")
+		if strings.HasPrefix(cmd, "/gm movement acrobatic-") {
+			u.shows("Next 10-foot")
+			u.shows("safe ground")
+		}
 		if i == 3 {
 			u.shows("DC 13")
 		}
@@ -102,7 +108,11 @@ func TestTUIOwnerRulings(t *testing.T) {
 }
 
 func (m *rulingMock) PreviewStep(context.Context, uuid.UUID) (*game.ActionPreview, error) {
-	return &game.ActionPreview{Available: true, ExpectedRevision: "ruled-step", Intent: game.ActionIntent{Kind: "combat-move"}, Options: []string{"GM-ruled swim: 5 feet costs 10 movement; matching Speed: false."}}, nil
+	option := m.stepOption
+	if option == "" {
+		option = "GM-ruled swim: 5 feet costs 10 movement; matching Speed: false."
+	}
+	return &game.ActionPreview{Available: true, ExpectedRevision: "ruled-step", Intent: game.ActionIntent{Kind: "combat-move"}, Options: []string{option}}, nil
 }
 
 func TestTUIRuledMovementReceipt(t *testing.T) {
@@ -122,6 +132,27 @@ func TestTUIRuledMovementReceipt(t *testing.T) {
 	u.send("/confirm-step")
 	if len(m.requests) != 2 || m.requests[0].ActionID != m.requests[1].ActionID || m.requests[0].ExpectedRevision != "ruled-step" {
 		t.Fatal("movement retry did not preserve the exact action")
+	}
+}
+
+func TestTUIAcrobaticWallReceipt(t *testing.T) {
+	m := &rulingMock{owner: uuid.New(), actor: uuid.New(), from: uuid.New(), to: uuid.New(), stepOption: "GM-ruled Acrobatic Movement: cross 10 feet of vertical surface on your turn and end on safe ground; it costs 20 feet of movement."}
+	u := newExplorationTUI(t, &m.explorationMock)
+	u.a.engine = m
+	u.send("/step")
+	u.shows("cross 10 feet of vertical surface")
+	u.shows("costs 20 feet of movement")
+	u.send("/cancel-step")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel spent acrobatic movement")
+	}
+	u.send("/step")
+	m.fail = true
+	u.send("/confirm-step")
+	m.fail = false
+	u.send("/confirm-step")
+	if len(m.requests) != 2 || m.requests[0].ActionID != m.requests[1].ActionID || m.requests[0].ExpectedRevision != "ruled-step" {
+		t.Fatal("acrobatic movement retry did not preserve the exact action")
 	}
 }
 
