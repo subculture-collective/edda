@@ -7,6 +7,7 @@ const duration = (seconds: number) => `${Math.floor(seconds / 60)} min ${String(
 
 // The route facts, travel time and clock all come from the server.
 type ExtendedReceipt = Receipt & {
+  plan: Receipt['plan'] & { special_hours?: number; special_speed?: number; special_mph?: number; terrain_exception?: boolean };
   extended_travel?: boolean;
   extended_saves?: { day: number; hour: number; dc: number; check: Check; exhaustion?: { before: number; after: number } }[];
 };
@@ -16,6 +17,7 @@ export function TravelReceipt({ receipt }: { readonly receipt: ExtendedReceipt }
   const dayChanged = Math.floor(receipt.time_before / 86400) !== Math.floor(receipt.time_after / 86400);
   return <section aria-label="Saved travel receipt" className="space-y-2 border border-jade/20 p-3 wrap-break-word">
     <p>Travelled from {receipt.from} to {receipt.to} at a {plan.pace} pace.</p>
+    {!!plan.special_hours && <p>Sustained Speed {plan.special_speed} feet, {plan.special_mph?.toFixed(1)} mph normal rate; exact {plan.special_hours}-hour leg.{plan.terrain_exception && ' Full-leg Difficult Terrain exception.'}</p>}
     <p>{(plan.distance_feet / 5280).toFixed(2)} miles ({plan.distance_feet} feet), {plan.terrain} terrain, {plan.good_road ? 'good road' : 'no road'}: {duration(plan.seconds)}.</p>
     <p>Campaign time {formatCampaignSeconds(receipt.time_before)} → {formatCampaignSeconds(receipt.time_after)}. {dayChanged ? `Departure day travel ${duration(receipt.day_travel_before)}; arrival day travel ${duration(receipt.day_travel_after)}.` : `Travel today ${duration(receipt.day_travel_before)} → ${duration(receipt.day_travel_after)}.`}</p>
     <p>Pace effect while travelling: {plan.effects.join('; ')}.</p>

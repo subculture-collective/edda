@@ -412,3 +412,49 @@ owner. No intermediate position, landing or split encounter is invented.
 This scoped fixture doesn't extend full-day routes, vehicles, mounts or
 other nonordinary movement. SRD5.2.1 p.192, with private ledger and
 explicit confirmation ownership as Edda adaptations.
+
+### Sustained high-Speed special movement (T04)
+
+The GM may explicitly declare a known **Special movement** route with a
+positive distance, terrain, road fact and one to eight whole travel hours.
+In the trusted TUI, `/gm route-special NUMBER FEET TERRAIN road|no-road HOURS`
+reviews that declaration. No ruling can assert a Speed, immunity or flight.
+Use the separate owner **Special movement travel** control or
+`/travel special:fast|special:normal|special:slow` with the destination number.
+
+The qualified source is a paid, active Riding Horse Wild Shape on every
+enrolled traveller. The pinned form's 60-foot walking Speed comes from the
+actual Druid transformation, not a mounted ride, Dash, one movement
+action or temporary assumed boost. Its source revision and the
+half-Druid-level duration must remain valid through the whole declared leg.
+Current Speed includes the actual Exhaustion reduction. Every enrolled
+member must have the same supported sustained high Speed; an ordinary
+walker cannot borrow another member's movement. An expired source or
+unqualified different speed requires a shorter declared route or a new
+actual source, not invented intermediate travel.
+
+SRD 5.2.1 p. 192 uses the normal rate of Speed divided by ten in miles per
+hour. For the explicitly declared number of hours, preserve the resulting
+normal distance exactly. Fast and Slow multiply that travel-day amount by
+four-thirds and two-thirds respectively, rounding down in miles only.
+At Speed 60, the normal rate is 6 mph and an eight-hour leg covers 48 miles
+(Normal), 64 (Fast) or 32 (Slow). At Speed 55 the normal rate is 5.5 mph,
+and eight-hour Fast/Slow distances floor to 58 and 29 miles. No minute
+rate or partial route is extrapolated from these daily fractions. One complete
+special movement block uses an unused calendar-day travel ledger; splitting
+and rounding the same day twice is unavailable.
+
+Road and terrain caps still apply. A real, source-bound Freedom of Movement
+casting (p. 134) lets a traveller move without the effect of Difficult
+Terrain during its one-hour duration. The p. 192 special movement exception
+can lift the terrain cap only if each member's actual effect covers the
+entire leg. A partial duration, other unsupported movement, or no such
+effect retains the ordinary cap. This does not infer actual flight, mount
+travel, special terrain hazards, or additional daily travel. Special legs
+remain within each member's eight travel hours and one calendar day; the
+separate Extended Travel route owner does not extend these legs.
+
+Preview is inert; confirmation fingerprints the source, current member
+state, route and arrival clock. Individual ledgers, shared clock and group
+location commit exactly once with the receipt. Source expiry before arrival
+fails closed without recalculating a guessed intermediate path.

@@ -18,10 +18,11 @@ interface TravelLog {
 }
 interface PrivateScene { actor_id: string; travel_record?: TravelLog }
 
-export function ScaledTravel({ campaignId, actorId, mode = 'scaled' }: { campaignId: string; actorId: string; mode?: 'scaled' | 'extended' }) {
+export function ScaledTravel({ campaignId, actorId, mode = 'scaled' }: { campaignId: string; actorId: string; mode?: 'scaled' | 'extended' | 'special' }) {
   const extended = mode === 'extended';
-  const label = extended ? 'Extended Travel' : 'Enrolled scaled travel';
-  const actionLabel = extended ? 'extended travel' : 'scaled travel';
+  const special = mode === 'special';
+  const label = extended ? 'Extended Travel' : special ? 'Special movement travel' : 'Enrolled scaled travel';
+  const actionLabel = extended ? 'extended travel' : special ? 'special movement travel' : 'scaled travel';
   const client = useQueryClient();
   const key = `edda:${mode}-travel:${campaignId}:${actorId}`;
   const [pending, setPending] = useState<PreparedAction | null>(() => {
@@ -74,7 +75,7 @@ export function ScaledTravel({ campaignId, actorId, mode = 'scaled' }: { campaig
   return <section className="mt-3 space-y-2" aria-label={label}>
     <button type="button" className={button} aria-expanded={open} onClick={() => setOpen(!open)}>{label}</button>
     {open && <>
-      <p>{extended ? 'Explicitly continue on ordinary enrolled walking routes of at most one hour. Every completed travel hour after eight may require an individual Constitution save: a failure gives one Exhaustion level. Other travellers’ rolls remain private.' : 'Use a GM-declared exact minute, hour, or eight-hour travel day for the enrolled walking party. Distances come from the matched route and pace.'}</p>
+      <p>{extended ? 'Explicitly continue on ordinary enrolled walking routes of at most one hour. Every completed travel hour after eight may require an individual Constitution save: a failure gives one Exhaustion level. Other travellers’ rolls remain private.' : special ? 'Use an explicitly declared whole-hour leg and a sustained qualifying walking form on every enrolled member. Speed, expiry and the full-interval terrain exception are resolved on the server.' : 'Use a GM-declared exact minute, hour, or eight-hour travel day for the enrolled walking party. Distances come from the matched route and pace.'}</p>
       {extended && record && <details><summary className="min-h-11 cursor-pointer">Your private travel record</summary>
         {[...(record.previous ?? []), record].map(day => <section key={day.day} className="my-2">
           <p>Day {day.day}: {Math.floor(day.seconds / 60)} minutes travelled.</p>
@@ -83,7 +84,7 @@ export function ScaledTravel({ campaignId, actorId, mode = 'scaled' }: { campaig
       </details>}
       {saved && <p role="status">{saved.narrative}</p>}
       {!pending && <>
-        <label className="block">{extended ? 'Extended travel pace' : 'Scaled travel pace'}
+        <label className="block">{extended ? 'Extended travel pace' : special ? 'Special movement pace' : 'Scaled travel pace'}
           <select ref={menu} className="block min-h-11 w-full bg-midnight" value={pace} disabled={preview.isPending} onChange={e => {
             setPace(e.target.value); setTarget(''); preview.reset(); confirm.reset(); setSaved(undefined);
           }}>
@@ -98,7 +99,7 @@ export function ScaledTravel({ campaignId, actorId, mode = 'scaled' }: { campaig
           <ul aria-label={`Declared ${actionLabel} destinations`}>
             {p.targets.map(t => <li key={t.id}>{t.label}{t.unavailable_reason && ` — Unavailable: ${t.unavailable_reason}`}</li>)}
           </ul>
-          {p.available && <label className="block">{extended ? 'Extended destination' : 'Scaled destination'}
+          {p.available && <label className="block">{extended ? 'Extended destination' : special ? 'Special movement destination' : 'Scaled destination'}
             <select className="block min-h-11 w-full bg-midnight" value={target} onChange={e => setTarget(e.target.value)}>
               <option value="">Choose destination</option>
               {p.targets.map(t => <option key={t.id} value={t.id} disabled={!!t.unavailable_reason}>{t.label}</option>)}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
@@ -174,6 +175,12 @@ func confirmTravel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain
 	}
 	receipt := &srd521.TravelReceipt{Check: check, RulesVersion: "srd-5.2.1", Kind: srd521.TravelHour, RouteID: option.RouteID.String(), FromID: pc.CurrentLocationID.String(), From: from, ToID: option.ToID.String(), To: option.To, Plan: *plan, TimeBefore: prepared.Clock, TimeAfter: after, DayTravelBefore: before, DayTravelAfter: dayAfter, SourceIDs: srd521.TravelSourceIDs()}
 	receipt.Expired = expired
+	if plan.SpecialHours != 0 {
+		receipt.SourceIDs = append(receipt.SourceIDs, srd521.SpecialTravelSource, srd521.RidingHorseID, "srd-5.2.1:character/feature/druid/wild-shape")
+		if plan.TerrainException {
+			receipt.SourceIDs = append(receipt.SourceIDs, srd521.SourceID(srd521.FreedomOfMovementSpell))
+		}
+	}
 	receipt.ExtendedTravel = option.Extended
 	receipt.ExtendedSaves = ownSaves
 	if option.Extended {
@@ -184,6 +191,17 @@ func confirmTravel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain
 		road = "a good road"
 	}
 	receipt.Reason = fmt.Sprintf("Travelled %.2f miles from %s to %s at a %s pace (%s terrain, %s): %d min %02d s; campaign time advanced once. Pace effect while travelling: %s. ", float64(plan.DistanceFeet)/5280, from, option.To, plan.Pace, plan.Terrain, road, plan.Seconds/60, plan.Seconds%60, strings.Join(plan.Effects, "; "))
+	if plan.SpecialHours != 0 {
+		receipt.Reason += fmt.Sprintf("Sustained Speed %d feet, %.1f mph normal rate; exact %d-hour leg. ", plan.SpecialSpeed, plan.SpecialMPH, plan.SpecialHours)
+		if plan.TerrainException {
+			receipt.Reason += "The full leg had the qualifying Difficult Terrain movement exception. "
+		}
+		if slices.ContainsFunc(prepared.TravelMembers, func(m game.TravelPartyMember) bool {
+			return m.Character.ID == pc.ID && m.Special != nil && m.Special.EndsAt == after
+		}) {
+			receipt.Reason += "Your Wild Shape ended upon arrival. "
+		}
+	}
 	if prepared.TravelParty != nil {
 		receipt.Reason += fmt.Sprintf("All %d enrolled travellers moved together. ", len(members))
 	}

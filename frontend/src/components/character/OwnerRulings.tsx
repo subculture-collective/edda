@@ -35,6 +35,7 @@ export function OwnerRulings({ campaign, actor }: { campaign: CampaignResponse; 
     {open && <RulingForm campaign={campaign.id} actor={actor} />}
     <ScaledTravel key={campaign.id + actor} campaignId={campaign.id} actorId={actor} />
     <ScaledTravel key={campaign.id + actor + "extended"} campaignId={campaign.id} actorId={actor} mode="extended" />
+    <ScaledTravel key={campaign.id + actor + "special"} campaignId={campaign.id} actorId={actor} mode="special" />
   </section>;
 }
 
@@ -80,6 +81,8 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
     const check = value('forest_check');
     const dc = Number(value('tracking_dc'));
     const exactScale = value('scale');
+    const specialHours = Number(value('special_hours'));
+    const special = exactScale === 'special';
     const paceSkill = value('pace_skill');
     const paceDC = Number(value('pace_dc'));
     const checkSummary = check === 'track-known-trail' ? `Track a known trail at DC ${dc} (Survival).`
@@ -94,8 +97,8 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
       setDraft({ method: 'PUT', path: path('locations', location_id, 'routes', to.id),
         body: { profile: 'travel-route-v1', distance_feet: feet, terrain, good_road: road,
           ...(check && { forest_check: check }), ...(check === 'track-known-trail' && { tracking_dc: dc }),
-          ...(exactScale && { scale: exactScale }), ...(exactScale && paceSkill && { pace_check: { skill: paceSkill, dc: paceDC } }) },
-        summary: `Set the route to ${to.name} to ${feet} feet of ${terrain}, ${road ? 'with' : 'without'} a good road. ${exactScale ? `Exact ${exactScale} scale; enrolled walking party only. ${paceSkill ? `Departure ${paceSkill} check at DC ${paceDC}.` : 'No route check.'}` : checkSummary}` });
+          ...(special && { special_hours: specialHours }), ...(exactScale && !special && { scale: exactScale }), ...(exactScale && !special && paceSkill && { pace_check: { skill: paceSkill, dc: paceDC } }) },
+        summary: `Set the route to ${to.name} to ${feet} feet of ${terrain}, ${road ? 'with' : 'without'} a good road. ${special ? `Special movement: exact ${specialHours}-hour leg; actual sustained source and terrain effects required.` : exactScale ? `Exact ${exactScale} scale; enrolled walking party only. ${paceSkill ? `Departure ${paceSkill} check at DC ${paceDC}.` : 'No route check.'}` : checkSummary}` });
     } else if (kind === 'movement' && location_id && movement_revision) {
       const mode = value('mode'), check = value('movement_check');
       setDraft({ method: 'POST', path: path('rulings', 'movement-step'),
@@ -148,9 +151,14 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
                 <option value="minute">Exact minute (200, 300, 400 feet)</option>
                 <option value="hour">Exact hour (2, 3, 4 miles)</option>
                 <option value="day">Exact day (18, 24, 30 miles; eight hours)</option>
+                <option value="special">Special movement (whole travel hours)</option>
               </select>
             </label>
-            {scale && <>
+            {scale === 'special' && <>
+              <p>Declare the known distance and one to eight whole hours. Speed and terrain exception come only from each traveller’s actual sustained source, not from this ruling. Use Special movement travel to preview.</p>
+              <label className="block">Special travel hours<input className={field} required name="special_hours" type="number" min={1} max={8} step={1} /></label>
+            </>}
+            {scale && scale !== 'special' && <>
               <p>Exact scale requires an enrolled walking party. Enter the matching printed distance in feet (5,280 feet per mile), then use Enrolled scaled travel (separate from the ordinary up-to-one-hour action).</p>
               <label className="block">Public departure pace check
                 <select className={field} name="pace_skill" value={paceCheck} onChange={e => setPaceCheck(e.target.value)}>

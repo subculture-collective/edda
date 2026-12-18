@@ -87,6 +87,7 @@ const feetPerMile = 5280
 // TravelRoute is the declared fact set for one connection. Nothing is inferred
 // from the connection's travel_time prose.
 type TravelRoute struct {
+	SpecialHours *int             `json:"special_hours,omitempty"`
 	Scale        string           `json:"scale,omitempty"`
 	PaceCheck    *TravelPaceCheck `json:"pace_check,omitempty"`
 	ForestCheck  string           `json:"forest_check,omitempty"`
@@ -99,19 +100,23 @@ type TravelRoute struct {
 
 // TravelPlan is the derived, inspectable result of one route at one pace.
 type TravelPlan struct {
-	Scale        string   `json:"scale,omitempty"`
-	CheckAbility string   `json:"check_ability,omitempty"`
-	CheckLabel   string   `json:"check_label,omitempty"`
-	CheckDC      int      `json:"check_dc,omitempty"`
-	CheckSkill   string   `json:"check_skill,omitempty"`
-	Pace         string   `json:"pace"`
-	MaximumPace  string   `json:"maximum_pace"`
-	DistanceFeet int      `json:"distance_feet"`
-	Terrain      string   `json:"terrain"`
-	GoodRoad     bool     `json:"good_road"`
-	MilesPerHour int      `json:"miles_per_hour"`
-	Seconds      int      `json:"seconds"`
-	Effects      []string `json:"effects"`
+	SpecialHours     int      `json:"special_hours,omitempty"`
+	SpecialSpeed     int      `json:"special_speed,omitempty"`
+	SpecialMPH       float64  `json:"special_mph,omitempty"`
+	TerrainException bool     `json:"terrain_exception,omitempty"`
+	Scale            string   `json:"scale,omitempty"`
+	CheckAbility     string   `json:"check_ability,omitempty"`
+	CheckLabel       string   `json:"check_label,omitempty"`
+	CheckDC          int      `json:"check_dc,omitempty"`
+	CheckSkill       string   `json:"check_skill,omitempty"`
+	Pace             string   `json:"pace"`
+	MaximumPace      string   `json:"maximum_pace"`
+	DistanceFeet     int      `json:"distance_feet"`
+	Terrain          string   `json:"terrain"`
+	GoodRoad         bool     `json:"good_road"`
+	MilesPerHour     int      `json:"miles_per_hour,omitempty"`
+	Seconds          int      `json:"seconds"`
+	Effects          []string `json:"effects"`
 }
 
 // TravelUnresolved is returned when a route's facts are missing or unknown.
@@ -122,6 +127,9 @@ func (e TravelUnresolved) Error() string { return e.Reason }
 // PlanTravel derives one segment, failing closed on undeclared or unknown
 // facts and on routes that one hour at the chosen pace cannot cover.
 func PlanTravel(route TravelRoute, pace string) (*TravelPlan, error) {
+	if route.SpecialHours != nil {
+		return nil, TravelUnresolved{"This route requires qualified special movement."}
+	}
 	if route.Profile != TravelRouteProfile || route.DistanceFeet == nil || route.GoodRoad == nil || route.Terrain == "" {
 		return nil, TravelUnresolved{"Route distance, terrain and road are not declared; travel time prose is not an SRD distance."}
 	}

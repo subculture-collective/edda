@@ -24,7 +24,14 @@ type TravelPartyChoice struct {
 	Name string    `json:"name"`
 }
 
+type SpecialMovement struct {
+	Form         string
+	Revision     string
+	EndsAt       int
+	TerrainUntil int
+}
 type TravelPartyMember struct {
+	Special         *SpecialMovement
 	Character       domain.PlayerCharacter
 	Normal, Current int
 	Day             *srd521.TravelDay
@@ -74,7 +81,8 @@ func ValidPartyIDs(ids []uuid.UUID) bool {
 }
 
 // ReadPartyMembers resolves actual saved characters, not GM-asserted speeds.
-// This walking fixture supports only usual 30-foot Speed and stable Exhaustion,
+// This walking fixture supports usual 30-foot Speed or the pinned sustained
+// Riding Horse Wild Shape and stable Exhaustion,
 // and rejects unresolved movement effects and extended/alternate speed travel.
 func ReadPartyMembers(ctx context.Context, db statedb.DBTX, campaign domain.Campaign, party *TravelParty, now int, lock bool) ([]TravelPartyMember, string, error) {
 	unavailable := "An enrolled traveller is unavailable or has moved; refresh the party ruling."
@@ -102,7 +110,7 @@ func ReadPartyMembers(ctx context.Context, db statedb.DBTX, campaign domain.Camp
 		}
 		reason := "An enrolled traveller has no supported, stable walking Speed."
 		sheet, err := srd521.Project(p.Stats, p.Level, p.HP, p.MaxHP, p.Experience)
-		if err != nil || sheet.Speed == nil || sheet.WalkingSpeed() != 30 {
+		if err != nil {
 			return nil, reason, nil
 		}
 		conditions, err := srd521.DecodeConditions(p.Stats)
@@ -115,14 +123,42 @@ func ReadPartyMembers(ctx context.Context, db statedb.DBTX, campaign domain.Camp
 		var envelope struct {
 			Build srd521.Build `json:"srd521"`
 		}
-		if json.Unmarshal(p.Stats, &envelope) != nil || srd521.ActiveWildShape(&envelope.Build, now) != nil || srd521.DragonWingsFlyAt(&envelope.Build, sheet, now) > 0 {
+		if json.Unmarshal(p.Stats, &envelope) != nil || srd521.DragonWingsFlyAt(&envelope.Build, sheet, now) > 0 {
+			return nil, reason, nil
+		}
+		normal := 30
+		var special *SpecialMovement
+		if form := srd521.ActiveWildShape(&envelope.Build, now); form != nil {
+			// Sustained, qualified transformation, not a combat step. The
+			// pinned Horse form is actual 60-foot walking Speed for hours.
+			m, rev, err := srd521.WildShapeRecord(form.Form)
+			hours, _ := srd521.WildShapeTerms(sheet)
+			if err != nil || form.Form != srd521.RidingHorseForm || form.Revision != rev || m.Speeds["walk"] != 60 || hours < 1 || form.Until-form.StartedAt != hours*3600 {
+				return nil, reason, nil
+			}
+			srd521.ApplyWildShape(&envelope.Build, sheet, now)
+			if sheet.Speed == nil || sheet.WalkingSpeed() != 60 || sheet.FlySpeed != 0 {
+				return nil, reason, nil
+			}
+			normal = 60
+			special = &SpecialMovement{Form: form.Form, Revision: form.Revision, EndsAt: form.Until}
+			// A separate actual Freedom of Movement casting can provide the
+			// terrain exception, only for the interval its effect covers.
+			effect, err := srd521.DecodeFreedomOfMovement(p.Stats)
+			if err != nil {
+				return nil, reason, nil
+			}
+			if effect.Live(now) {
+				special.TerrainUntil = effect.ExpiresAt
+			}
+		} else if sheet.Speed == nil || sheet.WalkingSpeed() != 30 {
 			return nil, reason, nil
 		}
 		// No live transient Speed increase, flight or combat-only spell crosses this walking contract.
 		if err := ApplyRangerSpellEffects(ctx, db, campaign.ID, id, now, sheet); err != nil {
 			return nil, reason, nil
 		}
-		if sheet.WalkingSpeed() != 30 || sheet.FlySpeed != 0 {
+		if sheet.WalkingSpeed() != normal || sheet.FlySpeed != 0 {
 			return nil, reason, nil
 		}
 		for _, spell := range []string{srd521.HasteSpell, srd521.SlowSpell} {
@@ -134,7 +170,7 @@ func ReadPartyMembers(ctx context.Context, db statedb.DBTX, campaign domain.Camp
 				return nil, reason, nil
 			}
 		}
-		current := max(0, 30-srd521.ExhaustionSpeedFeet(sheet.Exhaustion))
+		current := max(0, normal-srd521.ExhaustionSpeedFeet(sheet.Exhaustion))
 		// A creature at Speed 0 cannot walk, even at a Slow pace.
 		if current <= 0 {
 			return nil, reason, nil
@@ -143,7 +179,7 @@ func ReadPartyMembers(ctx context.Context, db statedb.DBTX, campaign domain.Camp
 		if err != nil {
 			return nil, "An enrolled traveller has an unreadable travel record.", nil
 		}
-		result = append(result, TravelPartyMember{p, 30, current, day})
+		result = append(result, TravelPartyMember{Special: special, Character: p, Normal: normal, Current: current, Day: day})
 	}
 	return result, "", nil
 }

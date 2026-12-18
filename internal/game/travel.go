@@ -104,6 +104,12 @@ func travelLabel(option TravelOption) string {
 	if plan.Scale != "" {
 		label += fmt.Sprintf("; exact %s scale", plan.Scale)
 	}
+	if plan.SpecialHours != 0 {
+		label += fmt.Sprintf("; sustained Speed %d feet, %.1f mph normal rate; %d-hour leg", plan.SpecialSpeed, plan.SpecialMPH, plan.SpecialHours)
+		if plan.TerrainException {
+			label += "; full-leg Difficult Terrain exception"
+		}
+	}
 	if option.Roll != nil {
 		ability := "Wisdom"
 		if option.Roll.Ability == "dexterity" {
@@ -150,6 +156,9 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 	}
 	p.Available, p.Modifier, p.Options = false, nil, []string{}
 	p.Reason = "Choose a fast, normal or slow pace for one hour of travel."
+	if strings.HasPrefix(intent.EntryID, "special:") {
+		p.Reason = "Choose a pace for a declared sustained special movement leg."
+	}
 	if strings.HasPrefix(intent.EntryID, "extended:") {
 		p.Reason = "Choose a pace for the explicitly enrolled Extended Travel route."
 	}
@@ -215,9 +224,32 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 		}
 		p.ExpectedRevision = fmt.Sprintf("party-v1:%x", sha256.Sum256(raw))
 	}
+	special := strings.HasPrefix(intent.EntryID, "special:")
 	extended := strings.HasPrefix(intent.EntryID, "extended:")
 	scaled := strings.HasPrefix(intent.EntryID, "scaled:")
-	pace := strings.TrimPrefix(strings.TrimPrefix(intent.EntryID, "extended:"), "scaled:")
+	pace := intent.EntryID
+	switch {
+	case special:
+		pace = strings.TrimPrefix(pace, "special:")
+	case extended:
+		pace = strings.TrimPrefix(pace, "extended:")
+	case scaled:
+		pace = strings.TrimPrefix(pace, "scaled:")
+	}
+	if special && result.TravelParty == nil {
+		p.Reason = "Special movement requires an explicitly enrolled walking party."
+		return result, nil
+	}
+	for _, member := range result.TravelMembers {
+		if special && (member.Special == nil || member.Current <= 30) {
+			p.Reason = "Every enrolled traveller needs a supported sustained high-Speed source."
+			return result, nil
+		}
+		if !special && member.Special != nil {
+			p.Reason = "This party's sustained movement requires the separate Special movement travel action."
+			return result, nil
+		}
+	}
 	if extended && strings.HasPrefix(strings.TrimPrefix(intent.EntryID, "extended:"), "scaled:") {
 		p.Reason = "Extended Travel uses ordinary routes of at most one hour."
 		return result, nil
@@ -257,10 +289,10 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 		option := TravelOption{RouteID: row.RouteID, ToID: row.ToID, To: row.To}
 		var route srd521.TravelRoute
 		parsed := len(row.Facts) > 0 && decodeTravelRoute(row.Facts, &route) == nil
-		if parsed && ((route.Scale != "") != scaled) {
+		if parsed && (((route.Scale != "") != scaled) || ((route.SpecialHours != nil) != special)) {
 			continue
 		}
-		if scaled && !parsed {
+		if (scaled || special) && !parsed {
 			continue
 		}
 		switch {
@@ -271,7 +303,13 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 		case !parsed:
 			option.Reason = "Route facts include unknown or malformed fields, such as mounts or vehicles, which are not supported."
 		default:
-			plan, err := srd521.PlanTravel(route, pace)
+			var plan *srd521.TravelPlan
+			var err error
+			if special {
+				plan, err = prepareSpecialTravel(route, pace, result.TravelMembers, result.Clock)
+			} else {
+				plan, err = srd521.PlanTravel(route, pace)
+			}
 			if err == nil && route.Scale == srd521.TravelScaleDay && result.Clock%86400+plan.Seconds >= 86400 {
 				err = fmt.Errorf("This scaled route would cross a campaign day boundary; split the trip or wait for the next day.")
 			}
@@ -377,6 +415,9 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 		if scaled {
 			p.Reason = "No exact scaled route is declared from here."
 		}
+		if special {
+			p.Reason = "No special movement leg is declared from here."
+		}
 		return result, nil
 	}
 	if !p.Available {
@@ -384,12 +425,18 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 		if scaled {
 			p.Reason = "No declared route matches the selected pace and exact scale."
 		}
+		if special {
+			p.Reason = "No declared special movement leg matches the sustained source, pace and exact duration."
+		}
 		return result, nil
 	}
 	p.Reason = ""
 	p.Options = []string{fmt.Sprintf("Travel one segment of at most one hour at a %s pace (%d miles an hour). Pace effect while travelling: %s. No checks are made during the segment; navigation, weather, food and water, forced march and random encounters are not modelled.", pace, srd521.TravelMilesPerHour(pace), strings.Join(srd521.TravelPaceEffects(pace), "; "))}
 	if len(checks) > 0 {
 		p.Options[0] = fmt.Sprintf("Travel at a %s pace. Roll only the selected route’s declared check at departure. The result is recorded for the GM. Either outcome takes you to the known destination. %s.", pace, strings.Join(srd521.TravelPaceEffects(pace), ". "))
+	}
+	if special {
+		p.Options[0] = "Travel on a declared whole-hour leg using every enrolled member's actual sustained Riding Horse Wild Shape walking Speed. The source must cover the entire interval. A full-interval Freedom of Movement may remove the terrain cap; no flight or temporary Speed boost is inferred. Normal miles per hour are Speed divided by ten; Fast and Slow fractions are rounded down in miles for the declared hours. " + strings.Join(srd521.TravelPaceEffects(pace), "; ") + "."
 	}
 	if extended {
 		p.Options[0] = "Confirm this ordinary route of at most one hour as Extended Travel. Every enrolled traveller's actual daily time is tracked separately. A completed hour beyond eight triggers an individual Constitution saving throw; failure adds one level of Exhaustion. Other travellers' saves are private. " + strings.Join(srd521.TravelPaceEffects(pace), "; ") + "."
@@ -402,6 +449,9 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 	}
 	p.CostStatus = "fixture-only"
 	p.SourceIDs = srd521.TravelSourceIDs()
+	if special {
+		p.SourceIDs = append(p.SourceIDs, srd521.SpecialTravelSource, srd521.RidingHorseID, "srd-5.2.1:character/feature/druid/wild-shape")
+	}
 	return result, nil
 }
 
@@ -432,6 +482,9 @@ func ParseTravelRoute(data []byte) (srd521.TravelRoute, error) {
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&route); err != nil || decoder.Decode(new(any)) != io.EOF {
 		return route, errors.New("Route facts include unknown or malformed fields, such as mounts or vehicles, which are not supported.")
+	}
+	if route.SpecialHours != nil {
+		return route, srd521.ValidateSpecialRoute(route)
 	}
 	var unresolved srd521.TravelUnresolved
 	if _, err := srd521.PlanTravel(route, srd521.PaceSlow); errors.As(err, &unresolved) {
