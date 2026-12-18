@@ -25,6 +25,38 @@ var TravelPaces = []string{PaceSlow, PaceNormal, PaceFast}
 // travelMilesPerHour is the Hour column of the Travel Pace table (p. 12).
 var travelMilesPerHour = map[string]int{PaceFast: 4, PaceNormal: 3, PaceSlow: 2}
 
+// TravelScale records the printed distance columns independently. Do not
+// multiply one column into another: 400 feet/minute is not 4 miles/hour.
+const (
+	TravelScaleMinute = "minute"
+	TravelScaleHour   = "hour"
+	TravelScaleDay    = "day"
+)
+
+var travelFeetPerMinute = map[string]int{PaceFast: 400, PaceNormal: 300, PaceSlow: 200}
+var travelMilesPerDay = map[string]int{PaceFast: 30, PaceNormal: 24, PaceSlow: 18}
+
+func TravelScaleDistance(pace, scale string) (feet, seconds int, ok bool) {
+	if _, ok = travelMilesPerHour[pace]; !ok {
+		return 0, 0, false
+	}
+	switch scale {
+	case TravelScaleMinute:
+		return travelFeetPerMinute[pace], 60, true
+	case TravelScaleHour:
+		return travelMilesPerHour[pace] * feetPerMile, 3600, true
+	case TravelScaleDay:
+		return travelMilesPerDay[pace] * feetPerMile, TravelDaySeconds, true
+	default:
+		return 0, 0, false
+	}
+}
+
+type TravelPaceCheck struct {
+	Skill string `json:"skill"`
+	DC    int    `json:"dc"`
+}
+
 // travelPaceEffects is the game effect of each pace (p. 12).
 var travelPaceEffects = map[string][]string{
 	PaceFast:   {"Disadvantage on Wisdom (Perception or Survival) checks", "Disadvantage on Dexterity (Stealth) checks"},
@@ -55,16 +87,20 @@ const feetPerMile = 5280
 // TravelRoute is the declared fact set for one connection. Nothing is inferred
 // from the connection's travel_time prose.
 type TravelRoute struct {
-	ForestCheck  string `json:"forest_check,omitempty"`
-	TrackingDC   *int   `json:"tracking_dc,omitempty"`
-	Profile      string `json:"profile"`
-	DistanceFeet *int   `json:"distance_feet"`
-	Terrain      string `json:"terrain"`
-	GoodRoad     *bool  `json:"good_road"`
+	Scale        string           `json:"scale,omitempty"`
+	PaceCheck    *TravelPaceCheck `json:"pace_check,omitempty"`
+	ForestCheck  string           `json:"forest_check,omitempty"`
+	TrackingDC   *int             `json:"tracking_dc,omitempty"`
+	Profile      string           `json:"profile"`
+	DistanceFeet *int             `json:"distance_feet"`
+	Terrain      string           `json:"terrain"`
+	GoodRoad     *bool            `json:"good_road"`
 }
 
 // TravelPlan is the derived, inspectable result of one route at one pace.
 type TravelPlan struct {
+	Scale        string   `json:"scale,omitempty"`
+	CheckAbility string   `json:"check_ability,omitempty"`
 	CheckLabel   string   `json:"check_label,omitempty"`
 	CheckDC      int      `json:"check_dc,omitempty"`
 	CheckSkill   string   `json:"check_skill,omitempty"`
@@ -108,7 +144,27 @@ func PlanTravel(route TravelRoute, pace string) (*TravelPlan, error) {
 		step++
 	}
 	maximum = TravelPaces[step]
-	plan := &TravelPlan{Pace: pace, MaximumPace: maximum, DistanceFeet: *route.DistanceFeet, Terrain: route.Terrain, GoodRoad: *route.GoodRoad, MilesPerHour: mph, Effects: TravelPaceEffects(pace)}
+	plan := &TravelPlan{Scale: route.Scale, Pace: pace, MaximumPace: maximum, DistanceFeet: *route.DistanceFeet, Terrain: route.Terrain, GoodRoad: *route.GoodRoad, MilesPerHour: mph, Effects: TravelPaceEffects(pace)}
+	// Explicit scale is a full single printed unit, never an inferred
+	// conversion from another column or an extrapolated partial day.
+	if route.Scale != "" {
+		if _, _, ok := TravelScaleDistance(pace, route.Scale); !ok {
+			return nil, TravelUnresolved{"Choose a minute, hour or day scale."}
+		}
+		if !slices.ContainsFunc(TravelPaces, func(other string) bool {
+			feet, _, _ := TravelScaleDistance(other, route.Scale)
+			return feet == plan.DistanceFeet
+		}) {
+			return nil, TravelUnresolved{"A scaled route needs one exact printed distance for its scale."}
+		}
+	}
+	if c := route.PaceCheck; c != nil {
+		if route.Scale == "" || route.ForestCheck != "" || route.TrackingDC != nil || c.DC < 1 || c.DC > 30 || !slices.Contains([]string{"perception", "survival", "stealth"}, c.Skill) {
+			return nil, TravelUnresolved{"An explicit scaled route may declare one public Perception, Survival or Stealth check (DC 1–30), not a second forest check."}
+		}
+		plan.CheckLabel, plan.CheckSkill, plan.CheckDC = "Travel pace check", c.Skill, c.DC
+		plan.CheckAbility, _ = AbilityForSkill(c.Skill)
+	}
 	// The route owner declares a public check along an already known route.
 	// The Travel Terrain table gives Navigation and Search DCs, but no
 	// universal tracking DC. A separate ruling must name that check and DC.
@@ -135,6 +191,14 @@ func PlanTravel(route TravelRoute, pace string) (*TravelPlan, error) {
 	}
 	if route.Terrain == "arctic" && pace == PaceFast {
 		return plan, fmt.Errorf("a fast pace in arctic terrain needs equipment such as skis, which is not modelled")
+	}
+	if route.Scale != "" {
+		feet, seconds, _ := TravelScaleDistance(pace, route.Scale)
+		if plan.DistanceFeet != feet {
+			return plan, fmt.Errorf("A %s pace covers exactly %d feet per declared %s; this route has a different distance.", pace, feet, route.Scale)
+		}
+		plan.Seconds = seconds
+		return plan, nil
 	}
 	if plan.DistanceFeet > mph*feetPerMile {
 		return plan, fmt.Errorf("the route is longer than %d miles, one hour at a %s pace", mph, pace)
@@ -186,5 +250,22 @@ func TravelSourceIDs() []string {
 
 // ForestRoll uses the pace at departure (SRD 5.2.1 pp. 12, 192).
 func (p TravelPlan) ForestRoll() Check {
-	return Check{Kind: AbilityCheck, Ability: "wisdom", Skill: p.CheckSkill, Advantage: p.Pace == PaceSlow, Disadvantage: p.Pace == PaceFast}
+	return p.TravelRoll()
+}
+
+// TravelRoll applies only the named skill inside this declared travel window.
+func (p TravelPlan) TravelRoll() Check {
+	ability := p.CheckAbility
+	if ability == "" {
+		ability = "wisdom"
+	}
+	check := Check{Kind: AbilityCheck, Ability: ability, Skill: p.CheckSkill}
+	switch p.CheckSkill {
+	case "perception", "survival":
+		check.Advantage = p.Pace == PaceSlow
+		check.Disadvantage = p.Pace == PaceFast
+	case "stealth":
+		check.Disadvantage = p.Pace == PaceFast || p.Pace == PaceNormal
+	}
+	return check
 }

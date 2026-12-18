@@ -154,7 +154,10 @@ func (e *Engine) DeclareRoute(ctx context.Context, campaignID, ownerID, fromID, 
 	}
 	ruling := &RouteRuling{FromID: fromID, ToID: toID, Route: route}
 	text := fmt.Sprintf("GM ruling: the route from %s to %s is %d feet of %s terrain with %s.", from, to, *route.DistanceFeet, route.Terrain, road)
-	if route.ForestCheck != "" {
+	if route.Scale != "" {
+		text += fmt.Sprintf(" Explicit %s scale.", route.Scale)
+	}
+	if route.ForestCheck != "" || route.PaceCheck != nil {
 		plan, _ := srd521.PlanTravel(route, srd521.PaceSlow)
 		text += fmt.Sprintf(" Public check: %s (%s), DC %d.", plan.CheckLabel, plan.CheckSkill, plan.CheckDC)
 	}

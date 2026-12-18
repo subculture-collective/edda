@@ -42,7 +42,7 @@ func (a *App) enableRulings(user uuid.UUID) {
 	}
 }
 
-const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm movement walk|climb|swim not-required|required-unresolved|required-passed · /gm party NUMBER [NUMBER...] (explicit walking roster)"
+const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm movement walk|climb|swim not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm party NUMBER [NUMBER...] (explicit walking roster)"
 
 func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 	g := &a.records.gm
@@ -147,6 +147,34 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			summary = "Enroll " + strings.Join(names, ", ") + " as the only walking travellers; replace any earlier roster"
 			g.pending = func() tea.Msg {
 				_, err := partyService.DeclareTravelParty(ctx, campaign, owner, d)
+				return gmSavedMsg{err}
+			}
+		case fields[1] == "route-scale" && (len(fields) == 7 || len(fields) == 9) && s.Location != nil:
+			i, err := strconv.Atoi(fields[2])
+			feet, parse := strconv.Atoi(fields[3])
+			if err != nil || parse != nil || i < 1 || i > len(s.Exits) || (fields[5] != "road" && fields[5] != "no-road") {
+				break
+			}
+			road := fields[5] == "road"
+			route := srd521.TravelRoute{Profile: srd521.TravelRouteProfile, DistanceFeet: &feet, Terrain: fields[4], GoodRoad: &road, Scale: fields[6]}
+			if len(fields) == 9 {
+				dc, err := strconv.Atoi(fields[8])
+				if err != nil {
+					break
+				}
+				route.PaceCheck = &srd521.TravelPaceCheck{Skill: fields[7], DC: dc}
+			}
+			raw, _ := json.Marshal(route)
+			if _, err := game.ParseTravelRoute(raw); err != nil {
+				break
+			}
+			dest := s.Exits[i-1]
+			summary = fmt.Sprintf("Route to %s, %d feet, %s, %s; exact %s scale, enrolled walking party only", dest.Name, feet, fields[4], fields[5], route.Scale)
+			if route.PaceCheck != nil {
+				summary += fmt.Sprintf(". Public %s departure check, DC %d.", route.PaceCheck.Skill, route.PaceCheck.DC)
+			}
+			g.pending = func() tea.Msg {
+				_, err := service.DeclareRoute(ctx, campaign, owner, *s.Location, dest.ID, raw)
 				return gmSavedMsg{err}
 			}
 		case fields[1] == "route" && len(fields) >= 6 && len(fields) <= 8 && s.Location != nil:

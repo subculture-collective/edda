@@ -330,3 +330,45 @@ it. Optional failed-save features without a supported resume contract
 remain unavailable in this fixture; no broad Contact Patron free-cast or
 automatic-success admission is added. Only private authenticated receipts
 contain the question and answer.
+
+
+### Exact scaled enrolled travel (T02)
+
+For an explicitly enrolled walking party, the GM may declare a connection as
+one exact printed travel scale rather than an ordinary route segment. The
+pinned SRD 5.2.1 p. 12 table states distinct distances per minute, hour and
+day; do not derive one by multiplying another:
+
+| Pace | One minute | One hour | One travel day |
+| --- | ---: | ---: | ---: |
+| Fast | 400 feet | 4 miles | 30 miles |
+| Normal | 300 feet | 3 miles | 24 miles |
+| Slow | 200 feet | 2 miles | 18 miles |
+
+A travel day spends eight travel hours (p. 192); this owner accepts only the
+exact distance for its selected scale and pace, not extrapolated partial
+units or a segment crossing a campaign-day boundary. Existing road and
+terrain caps, every enrolled member's Speed and the eight-hour limit remain
+enforced. T03 will own extended travel and day-splitting later.
+
+Choose **Route scale** and optionally one public departure pace check in the
+GM route form. In the TUI use
+`/gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC]`
+and confirm the ruling. This is separate from legacy forest navigation/search
+rulings. A route may have a single declared check, not both. The declaration
+binds the route facts, expected departure, clock and roster through the
+existing confirmation fingerprint.
+
+Use **Enrolled scaled travel** in the owner character panel, not the ordinary
+up-to-one-hour Travel menu. The TUI uses `/travel scaled:fast` (or
+`scaled:normal`, `scaled:slow`) and the offered destination number, then
+the same `/confirm-travel` or `/cancel-travel`. The route's choice labels
+state exact scale, duration, ability, skill and public DC. Preparation does
+not roll; the actual one declared departure check is resolved only inside
+the confirmed journey, with the shared check resolver and current effect
+sources. Fast disadvantages all three named checks, Normal disadvantages
+Stealth only and Slow advantages Perception/Survival only. Other advantages
+and disadvantages combine under the existing one/two-d20 rule, never stack
+extra dice. No unrelated check before or after inherits pace; no ongoing
+check or hidden DC is inferred. Receipt, movement, clock and individual
+travel ledgers commit together, with replay by the same action ID.

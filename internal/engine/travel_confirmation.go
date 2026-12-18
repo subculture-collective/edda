@@ -45,6 +45,9 @@ func confirmTravel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain
 	}
 	var check *srd521.CheckReceipt
 	if option.Roll != nil {
+		if option.CheckSheet != nil {
+			sheet = option.CheckSheet
+		}
 		resolution, err := srd521.ResolveCheck(sheet, *option.Roll, srd521.Difficulty{Value: plan.CheckDC, PlayerKnown: true, OutcomeKnown: true}, dice)
 		if err != nil {
 			return nil, err
@@ -120,7 +123,11 @@ func confirmTravel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain
 		receipt.Reason += fmt.Sprintf("All %d enrolled travellers moved together. ", len(members))
 	}
 	if check != nil {
-		receipt.Reason += fmt.Sprintf("%s, Wisdom (%s) %d against DC %d, %s.", plan.CheckLabel, check.Skill, check.Total, plan.CheckDC, check.Outcome)
+		ability := "Wisdom"
+		if check.Ability == "dexterity" {
+			ability = "Dexterity"
+		}
+		receipt.Reason += fmt.Sprintf("%s, %s (%s) %d against DC %d, %s.", plan.CheckLabel, ability, check.Skill, check.Total, plan.CheckDC, check.Outcome)
 	} else {
 		receipt.Reason += "No checks were made during the segment."
 	}

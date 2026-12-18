@@ -4,6 +4,7 @@ import { AuthContext } from '../../context/auth';
 import { apiFetch } from '../../api/client';
 import { buildCampaignPath } from '../../api/routes';
 import type { CampaignResponse } from '../../api/types';
+import { ScaledTravel } from './ScaledTravel';
 
 interface Scene {
   actor_id: string;
@@ -32,6 +33,7 @@ export function OwnerRulings({ campaign, actor }: { campaign: CampaignResponse; 
   return <section aria-label="GM rulings" className="my-3">
     <button type="button" className={button} aria-expanded={open} onClick={() => setOpen(!open)}>GM rulings</button>
     {open && <RulingForm campaign={campaign.id} actor={actor} />}
+    <ScaledTravel key={campaign.id + actor} campaignId={campaign.id} actorId={actor} />
   </section>;
 }
 
@@ -39,6 +41,8 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
   const client = useQueryClient();
   const [kind, setKind] = useState('door');
   const [forest, setForest] = useState(false);
+  const [scale, setScale] = useState('');
+  const [paceCheck, setPaceCheck] = useState('');
   const [tracking, setTracking] = useState(false);
   const [draft, setDraft] = useState<Draft>();
   const sending = useRef(false);
@@ -53,7 +57,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
     retry: false,
     onSettled: () => {
       sending.current = false;
-      setForest(false); setTracking(false);
+      setForest(false); setTracking(false); setScale(''); setPaceCheck('');
       setDraft(undefined);
       void client.invalidateQueries({ queryKey: ['campaign', campaign] });
     },
@@ -74,6 +78,9 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
     const road = value('road') === 'yes';
     const check = value('forest_check');
     const dc = Number(value('tracking_dc'));
+    const exactScale = value('scale');
+    const paceSkill = value('pace_skill');
+    const paceDC = Number(value('pace_dc'));
     const checkSummary = check === 'track-known-trail' ? `Track a known trail at DC ${dc} (Survival).`
       : check === 'navigation' ? 'Navigation at DC 15 (Survival).'
       : check === 'search-known-trail' ? 'Search a known trail at DC 15 (Perception).' : 'No route check.';
@@ -85,8 +92,9 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
     } else if (kind === 'route' && to && location_id) {
       setDraft({ method: 'PUT', path: path('locations', location_id, 'routes', to.id),
         body: { profile: 'travel-route-v1', distance_feet: feet, terrain, good_road: road,
-          ...(check && { forest_check: check }), ...(check === 'track-known-trail' && { tracking_dc: dc }) },
-        summary: `Set the route to ${to.name} to ${feet} feet of ${terrain}, ${road ? 'with' : 'without'} a good road. ${checkSummary}` });
+          ...(check && { forest_check: check }), ...(check === 'track-known-trail' && { tracking_dc: dc }),
+          ...(exactScale && { scale: exactScale }), ...(exactScale && paceSkill && { pace_check: { skill: paceSkill, dc: paceDC } }) },
+        summary: `Set the route to ${to.name} to ${feet} feet of ${terrain}, ${road ? 'with' : 'without'} a good road. ${exactScale ? `Exact ${exactScale} scale; enrolled walking party only. ${paceSkill ? `Departure ${paceSkill} check at DC ${paceDC}.` : 'No route check.'}` : checkSummary}` });
     } else if (kind === 'movement' && location_id && movement_revision) {
       const mode = value('mode'), check = value('movement_check');
       setDraft({ method: 'POST', path: path('rulings', 'movement-step'),
@@ -116,10 +124,10 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
       <button type="button" disabled={save.isPending} className={button} onClick={() => {
         if (!sending.current) { sending.current = true; save.mutate(draft); }
       }}>Confirm ruling</button>
-      <button type="button" disabled={save.isPending} className={button} onClick={() => { setDraft(undefined); setForest(false); setTracking(false); }}>Cancel ruling</button>
+      <button type="button" disabled={save.isPending} className={button} onClick={() => { setDraft(undefined); setForest(false); setTracking(false); setScale(''); setPaceCheck(''); }}>Cancel ruling</button>
     </> : <form onSubmit={review} className="space-y-2">
       <label className="block">Ruling for {name}
-        <select className={field} value={kind} onChange={e => { setKind(e.target.value); setForest(false); setTracking(false); save.reset(); }}>
+        <select className={field} value={kind} onChange={e => { setKind(e.target.value); setForest(false); setTracking(false); setScale(''); setPaceCheck(''); save.reset(); }}>
           <option value="door">Ordinary door</option><option value="route">Travel route</option><option value="fall">Declared fall</option>{movement_revision && <option value="movement">Next movement step</option>}<option value="party">Enrolled walking travel party</option>
         </select>
       </label>
@@ -133,7 +141,24 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
           {kind === 'route' && <>
             <label className="block">Destination<select className={field} required name="exit"><option value="">Choose destination</option>{exits.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
             <label className="block">Terrain<select className={field} required name="terrain" onChange={e => { setForest(e.target.value === 'forest'); setTracking(false); }}><option value="">Choose terrain</option>{terrains.map(t => <option key={t}>{t}</option>)}</select></label>
-            {forest && <label className="block">Public forest check
+            <label className="block">Route scale
+              <select className={field} name="scale" value={scale} onChange={e => { setScale(e.target.value); setPaceCheck(''); setTracking(false); }}>
+                <option value="">Ordinary segment (up to one hour)</option>
+                <option value="minute">Exact minute (200, 300, 400 feet)</option>
+                <option value="hour">Exact hour (2, 3, 4 miles)</option>
+                <option value="day">Exact day (18, 24, 30 miles; eight hours)</option>
+              </select>
+            </label>
+            {scale && <>
+              <p>Exact scale requires an enrolled walking party. Enter the matching printed distance in feet (5,280 feet per mile), then use Enrolled scaled travel (separate from the ordinary up-to-one-hour action).</p>
+              <label className="block">Public departure pace check
+                <select className={field} name="pace_skill" value={paceCheck} onChange={e => setPaceCheck(e.target.value)}>
+                  <option value="">None</option><option value="perception">Wisdom (Perception)</option><option value="survival">Wisdom (Survival)</option><option value="stealth">Dexterity (Stealth)</option>
+                </select>
+              </label>
+              {paceCheck && <label className="block">Public pace check DC (1–30)<input className={field} required type="number" min={1} max={30} step={1} name="pace_dc" /></label>}
+            </>}
+            {forest && !scale && <label className="block">Public forest check
               <select className={field} name="forest_check" onChange={e => setTracking(e.target.value === 'track-known-trail')}>
                 <option value="">None</option>
                 <option value="navigation">Navigation · Survival · DC 15</option>
@@ -141,7 +166,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
                 <option value="track-known-trail">Track a known trail · Survival · GM sets DC</option>
               </select>
             </label>}
-            {forest && tracking && <label className="block">Public tracking DC (1–30)<input className={field} required type="number" min={1} max={30} step={1} name="tracking_dc" /></label>}
+            {forest && !scale && tracking && <label className="block">Public tracking DC (1–30)<input className={field} required type="number" min={1} max={30} step={1} name="tracking_dc" /></label>}
             <label className="block">Good road<select className={field} required name="road"><option value="">Choose road quality</option><option value="yes">Yes</option><option value="no">No</option></select></label>
           </>}
           {kind === 'movement' && <>
