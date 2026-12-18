@@ -46,6 +46,18 @@ func prepareLifecycle(ctx context.Context, campaign domain.Campaign, pc domain.P
 	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
 		return nil, err
 	}
+	if intent.Kind == srd521.HunterChoice {
+		choice, err := srd521.ApplyHunterChoice(&envelope.Build, sheet, intent.EntryID, false)
+		if err != nil {
+			p.Reason = err.Error()
+			return r, nil
+		}
+		p.Available, p.Reason, p.Modifier = true, "", nil
+		p.CostStatus = "fixture-only"
+		p.SourceIDs = []string{choice.Source}
+		p.Options = []string{"Choose " + choice.After + " as the initial Hunter option."}
+		return r, nil
+	}
 	if srd521.IsWizardFixture(sheet) {
 		p.Reason = wizardOnlyReason
 		return r, nil
@@ -118,6 +130,25 @@ func prepareLifecycle(ctx context.Context, campaign domain.Campaign, pc domain.P
 // campaign clock by the caller.
 func prepareFeatureRest(sheet *srd521.CharacterSheet, b srd521.Build, intent ActionIntent, p *ActionPreview) {
 	if intent.Kind == srd521.ShortRest || intent.Kind == srd521.LongRest {
+		base, option, ok := srd521.SplitHunterRest(intent.EntryID)
+		if !ok || (option != "" && strings.HasPrefix(base, "stopped-after-")) {
+			p.Reason = "Hunter replacement requires a completed Short Rest or Long Rest and one option."
+			return
+		}
+		if option != "" {
+			change, err := srd521.ApplyHunterChoice(&b, sheet, option, true)
+			if err != nil {
+				p.Reason = err.Error()
+				return
+			}
+			intent.EntryID = base
+			defer func() {
+				if p.Available {
+					p.Options = append(p.Options, fmt.Sprintf("As the rest finishes, replace %s with %s.", change.Before, change.After))
+					p.SourceIDs = append(p.SourceIDs, change.Source)
+				}
+			}()
+		}
 		if reason := srd521.RestResilienceReason(&b, sheet, intent.EntryID); reason != "" {
 			p.Reason = reason
 			return

@@ -1487,6 +1487,22 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = effect, "srd_effect", "Spirit Guardians"
 		narrative = fmt.Sprintf("%s Level %d slots %d to %d.", effect.Reason, request.Intent.SlotLevel, effect.SlotsBefore, effect.SlotsAfter)
+	} else if request.Intent.Kind == srd521.HunterChoice {
+		var envelope struct {
+			Build srd521.Build `json:"srd521"`
+		}
+		if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
+			return nil, err
+		}
+		change, err := srd521.ApplyHunterChoice(&envelope.Build, sheet, request.Intent.EntryID, false)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, pc.HP); err != nil {
+			return nil, err
+		}
+		receipt, tool, label = change, "srd_hunter_choice", "Hunter option"
+		narrative = "Hunter option chosen: " + change.After + "."
 	} else if srd521.IsLifecycle(request.Intent.Kind) || (request.Intent.Kind == srd521.SpellCast && request.Intent.EntryID == "shield-of-faith") {
 		var envelope struct {
 			Build srd521.Build `json:"srd521"`
@@ -1498,9 +1514,23 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if request.Intent.Kind == srd521.LongRest && (entry == srd521.ResourcefulRest || entry == srd521.ResourcefulShare) {
 			entry = ""
 		}
+		var hunter string
+		entry, hunter, _ = srd521.SplitHunterRest(entry)
 		effect, err := srd521.Lifecycle(&envelope.Build, sheet, request.Intent.Kind, entry, request.ActionID.String(), prepared.Clock, dice)
 		if err != nil {
 			return nil, ErrActionRefresh
+		}
+		if hunter != "" {
+			if effect.Recharge == nil {
+				return nil, ErrActionRefresh
+			}
+			change, err := srd521.ApplyHunterChoice(&envelope.Build, sheet, hunter, true)
+			if err != nil {
+				return nil, ErrActionRefresh
+			}
+			effect.HunterChoice = &change
+			effect.Reason += " Hunter option replaced: " + change.Before + " → " + change.After + "."
+			effect.SourceIDs = append(effect.SourceIDs, change.Source)
 		}
 		if request.Intent.Kind == srd521.SpellCast && request.TargetID != pc.ID {
 			envelope.Build.Casting.Concentration.RecipientID = request.TargetID.String()

@@ -45,7 +45,7 @@ const (
 var explorationUsage = map[string]string{
 	doorControl:   "Use /door to list the doors you know here, /door <number> to preview opening one; then /confirm-door or /cancel-door.",
 	travelControl: "Use /travel slow, /travel normal or /travel fast to list destinations, then /travel <pace> <number> to preview one hour of travel; then /confirm-travel or /cancel-travel.",
-	restControl:   "Use /rest short or /rest long, optionally book=CANTRIP,CANTRIP,CANTRIP:RITUAL,RITUAL, then /confirm-rest or /cancel-rest.",
+	restControl:   "Use /rest short or /rest long, optionally book=CANTRIP,CANTRIP,CANTRIP:RITUAL,RITUAL or hunter=OPTION. Use /rest hunter OPTION for an initial Hunter choice, then /confirm-rest or /cancel-rest.",
 	mountControl:  "Use /mount ride, independent, dismount, move, dash, dodge or disengage, then /confirm-mount or /cancel-mount.",
 	dropControl:   "Use /drop-prone, then /confirm-drop-prone or /cancel-drop-prone.",
 	stepControl:   "Use /step, then /confirm-step or /cancel-step.",
@@ -148,7 +148,7 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 	// pending journey or rest before starting or confirming the other.
 	if *pending != nil && (control == travelControl || control == restControl) {
 		kind := (*pending).Intent.Kind
-		rest := kind == srd521.LongRest || kind == srd521.ShortRest
+		rest := kind == srd521.LongRest || kind == srd521.ShortRest || kind == srd521.HunterChoice
 		if rest != (control == restControl) {
 			a.systemSay("Confirm or cancel the pending rest or travel first.")
 			return nil
@@ -191,13 +191,17 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 	}
 	choice := ""
 	if control == restControl {
-		if len(args) < 1 || len(args) > 2 || (args[0] != "short" && args[0] != "long") || (len(args) == 2 && !strings.HasPrefix(args[1], "book=")) {
-			a.systemSay(usage)
-			return nil
-		}
-		choice, numbers = "rest-"+args[0], nil
-		if len(args) == 2 {
-			choice += "+" + args[1]
+		if len(args) == 2 && args[0] == "hunter" {
+			choice, numbers = srd521.HunterChoice+"+"+args[1], nil
+		} else {
+			if len(args) < 1 || len(args) > 2 || (args[0] != "short" && args[0] != "long") || (len(args) == 2 && !strings.HasPrefix(args[1], "book=") && !strings.HasPrefix(args[1], "hunter=")) {
+				a.systemSay(usage)
+				return nil
+			}
+			choice, numbers = "rest-"+args[0], nil
+			if len(args) == 2 {
+				choice += "+" + args[1]
+			}
 		}
 	}
 	if control == mountControl {

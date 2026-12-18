@@ -1,4 +1,5 @@
 import { ChampionInitiative } from './ChampionInitiative';
+import { HunterChoices } from './HunterChoices';
 import { DaggerAttack } from './DaggerAttack';
 import { MetamagicCast } from './MetamagicCast';
 import { BookOfShadows } from './BookOfShadows';
@@ -74,6 +75,10 @@ export function CharacterSheet({ campaignId, className, initialPreview }: Charac
       {activeCampaignId && character.sheet?.capabilities.some(c => c.id === 'remarkable-athlete' && c.playable) &&
         <ChampionInitiative key={'champion:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet?.scope.startsWith('multiclass-') && activeCampaignId && <MulticlassAdvancement key={activeCampaignId + character.id} campaignId={activeCampaignId} actorId={character.id} />}
+      {character.sheet?.scope.startsWith('ranger-') && character.sheet.scope.endsWith('-features-isolated-fixture') &&
+        character.sheet.capabilities.some(entry => entry.id === 'hunters-prey') &&
+        <HunterChoices key={'hunter:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id}
+          choices={['colossus-slayer', 'horde-breaker', ...(character.sheet.capabilities.some(entry => entry.id === 'defensive-tactics') ? ['escape-the-horde', 'multiattack-defense'] : [])]} />}
       {character.sheet ? <RulesSheet sheet={character.sheet} campaignId={activeCampaignId} actorId={character.id} initialPreview={initialPreview} /> : <p role="status">{character.sheet_unavailable ?? 'Rules projection unavailable for this build.'}</p>}
     </HudPanel>;
   }

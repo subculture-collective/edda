@@ -234,7 +234,7 @@ func (m *explorationMock) ConfirmAction(ctx context.Context, campaign uuid.UUID,
 
 func (m *explorationMock) PreviewRest(_ context.Context, _ uuid.UUID, kind string) (*game.ActionPreview, error) {
 	kind, entry, _ := strings.Cut(kind, "+")
-	if entry != "" {
+	if entry != "" && kind != srd521.HunterChoice {
 		entry = "+" + entry
 	}
 	return &game.ActionPreview{Available: true, ExpectedRevision: "rest", Intent: game.ActionIntent{Kind: kind, EntryID: entry}}, nil
@@ -318,5 +318,27 @@ func TestTUIStepAndCrawlRequireMatchingConfirmation(t *testing.T) {
 		if len(m.requests) != 1 {
 			t.Fatal("lost pending move")
 		}
+	}
+}
+
+func TestTUIHunterChoicesUseSharedConfirmation(t *testing.T) {
+	m := &explorationMock{}
+	u := newExplorationTUI(t, m)
+	u.send("/rest hunter colossus-slayer")
+	u.send("/cancel-rest")
+	u.send("/confirm-rest")
+	if len(m.requests) != 0 {
+		t.Fatal("cancelled initial choice submitted")
+	}
+	u.send("/rest hunter colossus-slayer")
+	u.send("/confirm-rest")
+	u.send("/rest short hunter=horde-breaker")
+	m.fail = true
+	u.send("/confirm-rest")
+	m.fail = false
+	u.send("/confirm-rest")
+	if len(m.requests) != 3 || m.requests[0].Intent.Kind != srd521.HunterChoice || m.requests[0].Intent.EntryID != "colossus-slayer" ||
+		m.requests[1].Intent.Kind != srd521.ShortRest || m.requests[1].Intent.EntryID != "+hunter=horde-breaker" || !reflect.DeepEqual(m.requests[1], m.requests[2]) {
+		t.Fatalf("initial choice/Short Rest retry: %+v", m.requests)
 	}
 }

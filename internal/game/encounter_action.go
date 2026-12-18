@@ -410,6 +410,10 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	}
 	unavailable := func(reason string) (*StoredAction, error) { p.Available = false; p.Reason = reason; return result, nil }
 	active := encounter != nil && encounter.Status == "active"
+	if active && intent.Kind == srd521.HunterChoice {
+		p.Encounter = nil
+		return unavailable("Choose the initial Hunter option outside an encounter.")
+	}
 	// While Alert's Initiative Swap waits, only its answer is available.
 	if (active && encounter.AlertSwap) || intent.Kind == combat.EncounterAlertSwap {
 		return prepareAlertSwap(result, encounter, intent, unavailable)
