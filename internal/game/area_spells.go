@@ -625,6 +625,9 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 			plan.Targets, err = readCohortPlants(ctx, database, campaign, pc, rangeFeet, lock)
 		}
 	case srd521.IsHoldSpell(spell.ID) || isAffliction(spell.ID) || spell.ID == srd521.CommandSpell || spell.ID == srd521.PhantasmalKillerSpell || srd521.IsFoeRollSpell(spell.ID):
+		if plan.Metamagic.Has("twinned-spell") {
+			slot = plan.Metamagic.Plan.EffectiveLevel
+		}
 		plan.MaxTargets = srd521.HoldTargets(spell.ID, slot)
 		switch {
 		case srd521.IsFoeRollSpell(spell.ID):

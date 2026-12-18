@@ -208,7 +208,7 @@ func TestTUIGiftOfTheDepthsCancelConfirmAndRetry(t *testing.T) {
 }
 
 func TestTUIMetamagicCancelAndRetry(t *testing.T) {
-	for _, entry := range []string{"invisibility+subtle-spell", "blur+quickened-spell"} {
+	for _, entry := range []string{"invisibility+subtle-spell", "blur+quickened-spell", "hold-person+twinned-spell"} {
 		t.Run(entry, func(t *testing.T) {
 			self := uuid.New()
 			m := &spellMock{max: 2, targets: []game.ActionTarget{{ID: self, Label: "Self"}}}
@@ -224,6 +224,13 @@ func TestTUIMetamagicCancelAndRetry(t *testing.T) {
 			}
 
 			cmd := "/spell " + entry + " slot=2 1"
+			want := []uuid.UUID{self}
+			if strings.Contains(entry, "twinned-spell") {
+				second := uuid.New()
+				m.targets = append(m.targets, game.ActionTarget{ID: second, Label: "Other creature"})
+				want = append(want, second)
+				cmd += " 2"
+			}
 			send(cmd)
 			send("/cancel-spell")
 			if len(m.requests) != 0 || a.spellRequest != nil {
@@ -237,7 +244,7 @@ func TestTUIMetamagicCancelAndRetry(t *testing.T) {
 			if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.spellRequest != nil {
 				t.Fatalf("retry changed action: %+v", m.requests)
 			}
-			if r := m.requests[0]; r.Intent.EntryID != entry || r.Intent.SlotLevel != 2 || !reflect.DeepEqual(r.TargetIDs, []uuid.UUID{self}) {
+			if r := m.requests[0]; r.Intent.EntryID != entry || r.Intent.SlotLevel != 2 || !reflect.DeepEqual(r.TargetIDs, want) {
 				t.Fatalf("cast intent: %+v", r)
 			}
 		})

@@ -16,8 +16,7 @@ import (
 // current points. The isolated Sorcerer reaches them through a cast entry's
 // Metamagic suffix (metamagic_cast.go).
 //
-// Fail closed: Transmuted Spell and Twinned Spell need a damage type or a second
-// target the cast path cannot give, and Distant, Extended and Quickened Spell
+// Fail closed: Transmuted Spell needs an owned damage type, and Distant, Extended and Quickened Spell
 // need the spell's range, duration and casting time to match; any other
 // option is checked against the cohort spell's own record and the cast paths
 // that play it (metamagicPlayedOn).
@@ -30,6 +29,7 @@ type MetamagicCast struct {
 	Waive          string
 	OwnUnspentTurn bool
 	Spell          CohortSpell
+	PaidSlot       int
 	// LeveledSpellThisTurn is true once the caster cast a level 1 or higher
 	// spell on this turn; QuickenedThisTurn is true once it used Quickened Spell
 	// on this turn.
@@ -56,8 +56,9 @@ type MetamagicPlan struct {
 	Incarnate bool `json:"incarnate,omitempty"`
 	// QuickenedLock is true when the plan holds Quickened Spell: the caster
 	// casts no other level 1 or higher spell this turn.
-	QuickenedLock bool     `json:"quickened_lock,omitempty"`
-	SourceIDs     []string `json:"source_ids"`
+	QuickenedLock  bool     `json:"quickened_lock,omitempty"`
+	EffectiveLevel int      `json:"effective_level,omitempty"`
+	SourceIDs      []string `json:"source_ids"`
 }
 
 // hasMetamagic reports a Sorcerer sheet that lists Metamagic. The row is
@@ -98,6 +99,16 @@ func metamagicEligible(option string, cast MetamagicCast) string {
 	case "extended-spell":
 		if spell.Concentration < 60 {
 			return spell.Label + " does not last 1 minute or more."
+		}
+	case "twinned-spell":
+		// These spells share the verified multi-creature Hold reducer.
+		// Do not assume another spell's catalogue scaling has a live owner.
+		if !IsHoldSpell(spell.ID) {
+			return "twinned-spell is not played on this spell's cast."
+		}
+		if cast.PaidSlot < spell.Level || cast.PaidSlot >= 9 ||
+			HoldTargets(spell.ID, cast.PaidSlot+1) != HoldTargets(spell.ID, cast.PaidSlot)+1 {
+			return spell.Label + " has no qualified higher-level additional creature at this paid slot."
 		}
 	case "subtle-spell":
 	default:
@@ -161,6 +172,9 @@ func PlanMetamagic(b *Build, sheet *CharacterSheet, options []string, cast Metam
 		}
 		plan.Charges = append(plan.Charges, MetamagicCharge{Option: option, Points: cost})
 		plan.Total += cost
+		if option == "twinned-spell" {
+			plan.EffectiveLevel = cast.PaidSlot + 1
+		}
 		plan.QuickenedLock = plan.QuickenedLock || option == "quickened-spell"
 	}
 	if limit := metamagicLimit(sheet); ordinary > limit {

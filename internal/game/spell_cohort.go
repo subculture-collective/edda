@@ -1255,7 +1255,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			return nil, readErr
 		}
 		active := encounter != nil && encounter.Status == "active"
-		cast := srd521.MetamagicCast{Spell: spell, Waive: srd521.MetamagicWaiver(picks)}
+		cast := srd521.MetamagicCast{Spell: spell, PaidSlot: intent.SlotLevel, Waive: srd521.MetamagicWaiver(picks)}
 		if active {
 			cast.OwnUnspentTurn = encounter.Active().ID == pc.ID && !encounter.Budget.ApotheosisUsed
 			cast.LeveledSpellThisTurn, cast.QuickenedThisTurn = encounter.Budget.LeveledCast || encounter.Budget.SpellSlotSpent, encounter.Budget.Quickened
@@ -1914,6 +1914,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.ResourceSorceryPoints, Amount: upfront})
 		}
 		preview.Options = append(preview.Options, metamagicOptions(metamagic)...)
+		if level := metamagic.Plan.EffectiveLevel; level != 0 {
+			preview.Options = append(preview.Options, fmt.Sprintf("Twinned Spell: effective level %d for up to %d creatures; spend only the level %d slot.", level, plan.MaxTargets, intent.SlotLevel))
+		}
 		if careful != nil {
 			var protected []string
 			for _, target := range careful.Targets {

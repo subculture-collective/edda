@@ -39,7 +39,7 @@ import (
 // Careful, Heightened and Empowered Spell are played on the area spells the
 // shared area resolver rolls (metamagicAreaSpells), Seeking and Empowered
 // Spell on the spell attacks the shared attack resolver rolls
-// (metamagicAttackSpells). Transmuted and Twinned Spell stay unplayed.
+// (metamagicAttackSpells). Transmuted Spell stays unplayed.
 
 // MetamagicPick is one option named on a cast, with the creatures it names.
 type MetamagicPick struct {
