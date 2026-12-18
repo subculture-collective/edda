@@ -171,6 +171,9 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 	if !ok || b == nil || b.Casting == nil || b.Casting.SpellCohort == nil {
 		return false
 	}
+	if id == ScryingSpell && !slices.Contains([]string{"bard", "cleric", "druid", "warlock", "wizard"}, b.Class) {
+		return false
+	}
 	if id == MagicMouthSpell && b.Class != "wizard" && b.Class != "bard" {
 		return false
 	}

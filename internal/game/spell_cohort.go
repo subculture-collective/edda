@@ -130,6 +130,7 @@ type CohortPlan struct {
 	Lore           *srd521.LegendLoreSubject
 	IvoryStrips    []CohortMaterial
 	Identify       []IdentifyFinding
+	Scrying        *ScryingPlan
 	MagicMouth     *MagicMouthPlan
 	InstantSummons *InstantSummonsPlan
 	Glibness       *GlibnessPlan
@@ -1826,6 +1827,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		worn = []bool{blocked == ""}
 	}
 	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot, plan.BreathType}
+	if plan.Spell.ID == srd521.ScryingSpell {
+		revision = append(revision, plan.Scrying)
+	}
 	if plan.Spell.ID == srd521.MagicMouthSpell {
 		revision = append(revision, plan.MagicMouth)
 	}
@@ -1871,6 +1875,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	preview.CostStatus = "fixture-only"
 	preview.SourceIDs = []string{"srd-5.2.1:content/spells/" + spell.ID}
 	preview.Options = []string{spell.Label + ": " + cohortRules[spell.ID]}
+	if spell.ID == srd521.ScryingSpell && plan.Scrying != nil {
+		preview.Options = append(preview.Options, fmt.Sprintf("Your declared subject: %s. Retain your focus (worth %d GP). Target's roll and facts remain private.", plan.Scrying.Subject.Name, plan.Scrying.Focus.ValueGP))
+	}
 	if spell.ID == srd521.MagicMouthSpell && plan.MagicMouth != nil {
 		d := plan.MagicMouth.Declaration
 		preview.Options = append(preview.Options, fmt.Sprintf("Confirm your spoken message (%d seconds): %s", d.DeliverySeconds, d.Message), fmt.Sprintf("Your %s trigger: %s; repeat: %t", d.TriggerSense, d.Trigger, *d.Repeat))

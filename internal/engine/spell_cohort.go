@@ -267,6 +267,17 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err := confirmBuff(ctx, tx, campaignID, pc, plan, targets, encounter, request, r, dice); err != nil {
 			return nil, err
 		}
+	case spell.ID == srd521.ScryingSpell:
+		ended, err := confirmScryingSave(ctx, tx, campaignID, pc, plan, request, sheet, r, dice)
+		if err != nil {
+			return nil, err
+		}
+		if ended {
+			casting.Concentration, r.After = nil, nil
+			if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, pc.HP); err != nil {
+				return nil, err
+			}
+		}
 	case srd521.IsArcaneUtility(spell.ID):
 		if err := confirmUtility(ctx, tx, campaignID, pc, plan, targets, request, r, priorCasts, dice); err != nil {
 			return nil, err
