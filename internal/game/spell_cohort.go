@@ -138,7 +138,7 @@ type CohortPlan struct {
 	DispelHigher     bool
 	ThoughtAttention *ThoughtAttention
 	EvokerPotentSave bool
-	MajorImageMove *MajorImageMovePlan
+	MajorImageMove   *MajorImageMovePlan
 	// Material is the owned costly component the cast consumes.
 	Material           *CohortMaterial
 	Lore               *srd521.LegendLoreSubject
