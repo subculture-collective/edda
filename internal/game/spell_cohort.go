@@ -157,8 +157,8 @@ type CohortPlan struct {
 	MisleadRuling      *MisleadRuling
 	MisleadDouble      *srd521.MisleadDouble
 	MisleadOperation   *MisleadOperation
-	Clairvoyance   *ClairvoyancePlan
-	ArcaneSword    *ArcaneSwordRuling
+	Clairvoyance       *ClairvoyancePlan
+	ArcaneSword        *ArcaneSwordRuling
 	// Area is the ruled area of an area spell, and Teleport Misty Step's
 	// destination.
 	Area     *CohortArea

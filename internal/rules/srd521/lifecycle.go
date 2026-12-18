@@ -123,7 +123,7 @@ func Lifecycle(b *Build, sheet *CharacterSheet, kind, entry, actionID string, no
 			level = "3"
 		}
 		left, _ := resourceUses(sheet, "spell-slot-"+level)
-		reason := ConcentrationLabel(spell)+" concentration ended voluntarily; no action or slot cost."
+		reason := ConcentrationLabel(spell) + " concentration ended voluntarily; no action or slot cost."
 		if spell == ClairvoyanceSpell {
 			reason = "Clairvoyance sensor concentration ended voluntarily; no action or slot cost."
 		}

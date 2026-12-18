@@ -135,7 +135,9 @@ func prepareLifecycle(ctx context.Context, campaign domain.Campaign, pc domain.P
 	// Only explicitly qualified class-native concentration links can end here.
 	if srd521.IsClassFeatureFixture(sheet) && intent.Kind == srd521.EndConcentration && sheet.Concentration != nil && (sheet.Concentration.Spell == srd521.ScryingSpell || sheet.Concentration.Spell == srd521.MisleadSpell || sheet.Concentration.Spell == srd521.ClairvoyanceSpell) {
 		label := srd521.ConcentrationLabel(sheet.Concentration.Spell)
-if sheet.Concentration.Spell == srd521.ClairvoyanceSpell {label="Clairvoyance"}
+		if sheet.Concentration.Spell == srd521.ClairvoyanceSpell {
+			label = "Clairvoyance"
+		}
 		conditions, e := srd521.DecodeConditions(pc.Stats)
 		if intent.EntryID != "" || e != nil || conditions.IsIncapacitated() {
 			p.Reason = fmt.Sprintf("You cannot dismiss %s while Incapacitated.", label)
