@@ -18,11 +18,12 @@ interface TravelLog {
 }
 interface PrivateScene { actor_id: string; travel_record?: TravelLog }
 
-export function ScaledTravel({ campaignId, actorId, mode = 'scaled' }: { campaignId: string; actorId: string; mode?: 'scaled' | 'extended' | 'special' }) {
+export function ScaledTravel({ campaignId, actorId, mode = 'scaled' }: { campaignId: string; actorId: string; mode?: 'scaled' | 'extended' | 'special' | 'mounted' }) {
   const extended = mode === 'extended';
   const special = mode === 'special';
-  const label = extended ? 'Extended Travel' : special ? 'Special movement travel' : 'Enrolled scaled travel';
-  const actionLabel = extended ? 'extended travel' : special ? 'special movement travel' : 'scaled travel';
+  const mounted=mode==='mounted';
+  const label = mounted?'Enrolled mounted hour':extended ? 'Extended Travel' : special ? 'Special movement travel' : 'Enrolled scaled travel';
+  const actionLabel = mounted?'mounted travel':extended ? 'extended travel' : special ? 'special movement travel' : 'scaled travel';
   const client = useQueryClient();
   const key = `edda:${mode}-travel:${campaignId}:${actorId}`;
   const [pending, setPending] = useState<PreparedAction | null>(() => {
@@ -75,7 +76,7 @@ export function ScaledTravel({ campaignId, actorId, mode = 'scaled' }: { campaig
   return <section className="mt-3 space-y-2" aria-label={label}>
     <button type="button" className={button} aria-expanded={open} onClick={() => setOpen(!open)}>{label}</button>
     {open && <>
-      <p>{extended ? 'Explicitly continue on ordinary enrolled walking routes of at most one hour. Every completed travel hour after eight may require an individual Constitution save: a failure gives one Exhaustion level. Other travellers’ rolls remain private.' : special ? 'Use an explicitly declared whole-hour leg and a sustained qualifying walking form on every enrolled member. Speed, expiry and the full-interval terrain exception are resolved on the server.' : 'Use a GM-declared exact minute, hour, or eight-hour travel day for the enrolled walking party. Distances come from the matched route and pace.'}</p>
+      <p>{mounted?'Ride one exact whole hour at double the printed pace distance. Every enrolled rider needs its own actual bound living horse and unused completed mount rest. A second increased hour requires real mount rest.':extended ? 'Explicitly continue on ordinary enrolled walking routes of at most one hour. Every completed travel hour after eight may require an individual Constitution save: a failure gives one Exhaustion level. Other travellers’ rolls remain private.' : special ? 'Use an explicitly declared whole-hour leg and a sustained qualifying walking form on every enrolled member. Speed, expiry and the full-interval terrain exception are resolved on the server.' : 'Use a GM-declared exact minute, hour, or eight-hour travel day for the enrolled walking party. Distances come from the matched route and pace.'}</p>
       {extended && record && <details><summary className="min-h-11 cursor-pointer">Your private travel record</summary>
         {[...(record.previous ?? []), record].map(day => <section key={day.day} className="my-2">
           <p>Day {day.day}: {Math.floor(day.seconds / 60)} minutes travelled.{!!day.altitude_seconds && ` ${Math.floor((day.seconds+day.altitude_seconds)/60)} minutes charged for daily travel limit.`}</p>
@@ -84,7 +85,7 @@ export function ScaledTravel({ campaignId, actorId, mode = 'scaled' }: { campaig
       </details>}
       {saved && <p role="status">{saved.narrative}</p>}
       {!pending && <>
-        <label className="block">{extended ? 'Extended travel pace' : special ? 'Special movement pace' : 'Scaled travel pace'}
+        <label className="block">{mounted?'Mounted travel pace':extended ? 'Extended travel pace' : special ? 'Special movement pace' : 'Scaled travel pace'}
           <select ref={menu} className="block min-h-11 w-full bg-midnight" value={pace} disabled={preview.isPending} onChange={e => {
             setPace(e.target.value); setTarget(''); preview.reset(); confirm.reset(); setSaved(undefined);
           }}>
@@ -99,7 +100,7 @@ export function ScaledTravel({ campaignId, actorId, mode = 'scaled' }: { campaig
           <ul aria-label={`Declared ${actionLabel} destinations`}>
             {p.targets.map(t => <li key={t.id}>{t.label}{t.unavailable_reason && ` — Unavailable: ${t.unavailable_reason}`}</li>)}
           </ul>
-          {p.available && <label className="block">{extended ? 'Extended destination' : special ? 'Special movement destination' : 'Scaled destination'}
+          {p.available && <label className="block">{mounted?'Mounted destination':extended ? 'Extended destination' : special ? 'Special movement destination' : 'Scaled destination'}
             <select className="block min-h-11 w-full bg-midnight" value={target} onChange={e => setTarget(e.target.value)}>
               <option value="">Choose destination</option>
               {p.targets.map(t => <option key={t.id} value={t.id} disabled={!!t.unavailable_reason}>{t.label}</option>)}

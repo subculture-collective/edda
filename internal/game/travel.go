@@ -108,6 +108,9 @@ func travelLabel(option TravelOption) string {
 	if plan.Scale != "" {
 		label += fmt.Sprintf("; exact %s scale", plan.Scale)
 	}
+	if plan.Mounted {
+		label += "; exact doubled mounted distance"
+	}
 	if plan.SpecialHours != 0 {
 		label += fmt.Sprintf("; sustained Speed %d feet, %.1f mph normal rate; %d-hour leg", plan.SpecialSpeed, plan.SpecialMPH, plan.SpecialHours)
 		if plan.TerrainException {
@@ -166,6 +169,9 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 	}
 	p.Available, p.Modifier, p.Options = false, nil, []string{}
 	p.Reason = "Choose a fast, normal or slow pace for one hour of travel."
+	if strings.HasPrefix(intent.EntryID, "mounted:") {
+		p.Reason = "Choose a pace for the explicitly enrolled mounted hour."
+	}
 	if strings.HasPrefix(intent.EntryID, "special:") {
 		p.Reason = "Choose a pace for a declared sustained special movement leg."
 	}
@@ -234,11 +240,14 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 		}
 		p.ExpectedRevision = fmt.Sprintf("party-v1:%x", sha256.Sum256(raw))
 	}
+	mounted := strings.HasPrefix(intent.EntryID, "mounted:")
 	special := strings.HasPrefix(intent.EntryID, "special:")
 	extended := strings.HasPrefix(intent.EntryID, "extended:")
 	scaled := strings.HasPrefix(intent.EntryID, "scaled:")
 	pace := intent.EntryID
 	switch {
+	case mounted:
+		pace = strings.TrimPrefix(pace, "mounted:")
 	case special:
 		pace = strings.TrimPrefix(pace, "special:")
 	case extended:
@@ -275,6 +284,37 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 	if pace != srd521.PaceFast && pace != srd521.PaceNormal && pace != srd521.PaceSlow {
 		return result, nil
 	}
+	if mounted {
+		if result.TravelParty == nil || !MountRestBoundary(result.Clock) {
+			p.Reason = "Mounted increased pace requires the enrolled party and one supported actual whole-hour clock interval."
+			return result, nil
+		}
+		seen := map[uuid.UUID]bool{}
+		facts := []any{p.ExpectedRevision}
+		for _, m := range result.TravelMembers {
+			if m.Special != nil || m.Current != m.Normal || m.Day.BurdenOn(result.Clock)+3600 > srd521.TravelDaySeconds {
+				p.Reason = "This mounted-hour fixture needs stable healthy riders within the ordinary daily travel interval."
+				return result, nil
+			}
+			mount, err := PrepareTravelMountPlan(ctx, database, campaign, m.Character, encounter, lock)
+			if err != nil {
+				return nil, err
+			}
+			if mount == nil || mount.Binding == nil || !mount.RestVerified || mount.Binding.RestID == nil || mount.Binding.RestEnd == nil || seen[mount.Binding.Horse] {
+				p.Reason = "Every enrolled rider needs a distinct actual living bound Riding Horse with an unused completed mount rest."
+				return result, nil
+			}
+			seen[mount.Binding.Horse] = true
+			result.TravelMounts = append(result.TravelMounts, *mount.Binding)
+			facts = append(facts, mount.Revision, *mount.Binding)
+		}
+		raw, err := json.Marshal(facts)
+		if err != nil {
+			return nil, err
+		}
+		p.ExpectedRevision = fmt.Sprintf("mounted-hour-v1:%x", sha256.Sum256(raw))
+	}
+
 	day, err := ReadTravelDay(pc.Stats)
 	if err != nil {
 		p.Reason = "This character's travel record is unreadable."
@@ -311,11 +351,13 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 		case len(row.Facts) == 0:
 			option.Reason = "Route distance, terrain and road are not declared; travel time prose is not an SRD distance."
 		case !parsed:
-			option.Reason = "Route facts include unknown or malformed fields, such as mounts or vehicles, which are not supported."
+			option.Reason = "Route facts include unknown or malformed fields, such as client-supplied mount or vehicle facts, which are not supported."
 		default:
 			var plan *srd521.TravelPlan
 			var err error
-			if special {
+			if mounted {
+				plan, err = srd521.PlanMountedHour(route, pace)
+			} else if special {
 				plan, err = prepareSpecialTravel(route, pace, result.TravelMembers, result.Clock)
 			} else {
 				plan, err = srd521.PlanTravel(route, pace)
@@ -488,6 +530,9 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 	if len(checks) > 0 {
 		p.Options[0] = fmt.Sprintf("Travel at a %s pace. Roll only the selected route’s declared check at departure. The result is recorded for the GM. Either outcome takes you to the known destination. %s.", pace, strings.Join(srd521.TravelPaceEffects(pace), ". "))
 	}
+	if mounted {
+		p.Options[0] = fmt.Sprintf("Travel exactly one whole hour at doubled %s mounted distance (%d miles) on distinct enrolled living bound Riding Horses. The ordinary terrain pace cap remains; every horse spends its actual prior completed rest proof and cannot use increased pace again until its next actual Short Rest. %s.", pace, 2*srd521.TravelMilesPerHour(pace), strings.Join(srd521.TravelPaceEffects(pace), "; "))
+	}
 	if special {
 		p.Options[0] = "Travel on a declared whole-hour leg using every enrolled member's actual sustained Riding Horse Wild Shape walking Speed. The source must cover the entire interval. A full-interval Freedom of Movement may remove the terrain cap; no flight or temporary Speed boost is inferred. Normal miles per hour are Speed divided by ten; Fast and Slow fractions are rounded down in miles for the declared hours. " + strings.Join(srd521.TravelPaceEffects(pace), "; ") + "."
 	}
@@ -502,6 +547,9 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 	}
 	p.CostStatus = "fixture-only"
 	p.SourceIDs = srd521.TravelSourceIDs()
+	if mounted {
+		p.SourceIDs = append(p.SourceIDs, MountSource, MountRestSource, srd521.RidingHorseID)
+	}
 	if slices.ContainsFunc(result.Travel, func(o TravelOption) bool { return o.Forage != nil && o.Reason == "" }) {
 		p.Options = append(p.Options, "The selected Forest Foraging declaration is a one-use DC 10 opportunity. Only success grants its exact ration yield; either outcome consumes the declaration and completes travel. Capacity is checked before any roll.")
 		p.SourceIDs = append(p.SourceIDs, srd521.PCCarrySource, srd521.EquipmentIdentityForSlug("rations"))
@@ -550,7 +598,7 @@ func ParseTravelRoute(data []byte) (srd521.TravelRoute, error) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&route); err != nil || decoder.Decode(new(any)) != io.EOF {
-		return route, errors.New("Route facts include unknown or malformed fields, such as mounts or vehicles, which are not supported.")
+		return route, errors.New("Route facts include unknown or malformed fields, such as client-supplied mount or vehicle facts, which are not supported.")
 	}
 	if route.ForageDeclaration != "" {
 		return route, errors.New("The server assigns a foraging declaration id.")

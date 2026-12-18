@@ -91,6 +91,7 @@ type StoredAction struct {
 	SaveDamage    *DeclaredSaveDamage
 	Travel        []TravelOption
 	TravelParty   *TravelParty        `json:"-"`
+	TravelMounts  []MountBinding      `json:"-"`
 	TravelMembers []TravelPartyMember `json:"-"`
 	// Cohort is the server-only part of a spell cohort cast.
 	Cohort        *CohortPlan

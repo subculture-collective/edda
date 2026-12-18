@@ -245,6 +245,13 @@ func VerifyTravelMountRest(ctx context.Context, db statedb.DBTX, campaign, actor
 	if json.Unmarshal(raw, &r) != nil || r.Event != *b.RestID || r.Kind != "rest" || r.Binding.ID != b.ID || r.Binding.Actor != actor || r.Binding.Horse != b.Horse || r.Binding.Animal != b.Animal || r.Binding.Revision != b.Revision || r.TimeAfter != *b.RestEnd || r.TimeAfter-r.TimeBefore != MountRestSeconds || r.TimeBefore < b.BoundAt {
 		return false, nil
 	}
+	var spent bool
+	if err := db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM srd521_travel_mount_events WHERE campaign_id=$1 AND receipt->>'kind'='mounted-use' AND receipt->>'spent_rest_id'=$2)`, campaign, r.Event.String()).Scan(&spent); err != nil {
+		return false, err
+	}
+	if spent {
+		return false, nil
+	}
 	var exists bool
 	err = db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM session_logs WHERE campaign_id=$1 AND input_type='meta' AND tool_calls->0->>'Tool'=$2 AND tool_calls->0->'Arguments'->>'event_id'=$3 AND tool_calls->0->'Arguments'->>'kind'='rest' AND tool_calls->0->'Arguments'->>'time_before'=$4 AND tool_calls->0->'Arguments'->>'time_after'=$5)`, campaign, TravelMountTool, r.Event.String(), fmt.Sprint(r.TimeBefore), fmt.Sprint(r.TimeAfter)).Scan(&exists)
 	return exists, err

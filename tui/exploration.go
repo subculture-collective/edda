@@ -55,7 +55,7 @@ var explorationUsage = map[string]string{
 	swimControl:       "Use /swim-hour to preview the declared continuous swimming interval, then /confirm-swim-hour or /cancel-swim-hour.",
 	burnControl:       "Use /extinguish-burning to preview the adjudicated self-roll; /confirm-extinguish-burning or /cancel-extinguish-burning.",
 	doorControl:       "Use /door to list the doors you know here, /door <number> to preview opening one; then /confirm-door or /cancel-door.",
-	travelControl:     "Use /travel slow|normal|fast for ordinary segments up to one hour, or /travel scaled:slow|scaled:normal|scaled:fast for an enrolled exact minute/hour/day route, or /travel extended:slow|extended:normal|extended:fast for explicit Extended Travel, or /travel special:slow|special:normal|special:fast for a sustained special movement leg. Add the destination number to preview; then /confirm-travel or /cancel-travel.",
+	travelControl: "Use /travel slow|normal|fast for ordinary segments up to one hour, or /travel scaled:slow|scaled:normal|scaled:fast for an enrolled exact minute/hour/day route, or /travel extended:slow|extended:normal|extended:fast for explicit Extended Travel, or /travel special:slow|special:normal|special:fast for a sustained special movement leg, or /travel mounted:slow|mounted:normal|mounted:fast for a whole-hour increased mounted route. Add the destination number to preview; then /confirm-travel or /cancel-travel.",
 	restControl:       "Use /rest short or /rest long, optionally book=CANTRIP,CANTRIP,CANTRIP:RITUAL,RITUAL, hunter=OPTION, (Short Rest only) arcane-recovery=1,2 or (Long Rest only) weapon-mastery=OLD>NEW. Use /rest hunter OPTION or /rest mastery FIRST SECOND for initial Ranger choices; /rest paladin-mastery FIRST SECOND or /rest fighter-mastery WEAPON WEAPON WEAPON [WEAPON ...] for the exact Fighter count; /rest mastery list shows weapons; use underscores for spaces in weapon names, then /confirm-rest or /cancel-rest.",
 	mountControl:      "Use /mount ride, independent, dismount, move, dash, dodge or disengage, then /confirm-mount or /cancel-mount.",
 	dropControl:       "Use /drop-prone, then /confirm-drop-prone or /cancel-drop-prone.",
@@ -420,7 +420,7 @@ func destinationList(preview *game.ActionPreview) string {
 }
 
 func travelPaceEntry(entry string) string {
-	for _, prefix := range []string{"scaled:", "extended:", "special:"} {
+	for _, prefix := range []string{"scaled:", "extended:", "special:", "mounted:"} {
 		if strings.HasPrefix(entry, prefix) {
 			return strings.TrimPrefix(entry, prefix)
 		}

@@ -204,6 +204,41 @@ func confirmTravel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain
 			}
 		}
 	}
+	if plan.Mounted {
+		if prepared.TravelParty == nil || len(prepared.TravelMounts) != len(members) || plan.Seconds != 3600 {
+			return nil, ErrActionRefresh
+		}
+		for _, b := range prepared.TravelMounts {
+			if b.RestID == nil || b.RestEnd == nil {
+				return nil, ErrActionRefresh
+			}
+			// The physically bound living mount arrives with its rider. The actual
+			// rest event remains historical, while its active proof is consumed once.
+			tag, err := tx.Exec(ctx, `UPDATE npcs SET location_id=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND location_id=$4 AND alive AND hp>0`, option.ToID, b.Horse, campaign, *pc.CurrentLocationID)
+			if err != nil {
+				return nil, err
+			}
+			if tag.RowsAffected() != 1 {
+				return nil, ErrActionRefresh
+			}
+			tag, err = tx.Exec(ctx, `UPDATE srd521_travel_mount_bindings SET revision=$1,last_rest_id=NULL,last_rest_end=NULL WHERE id=$2 AND campaign_id=$3 AND actor_id=$4 AND revision=$5 AND last_rest_id=$6 AND last_rest_end=$7`, uuid.New(), b.ID, campaign, b.Actor, b.Revision, *b.RestID, *b.RestEnd)
+			if err != nil {
+				return nil, err
+			}
+			if tag.RowsAffected() != 1 {
+				return nil, ErrActionRefresh
+			}
+			// Private immutable source use receipt: no hidden mount IDs in public route history.
+			used := map[string]any{"kind": "mounted-use", "binding_id": b.ID, "horse_id": b.Horse, "spent_rest_id": *b.RestID, "travel_action_id": request.ActionID, "from_location_id": *pc.CurrentLocationID, "to_location_id": option.ToID, "time_before": prepared.Clock, "time_after": after}
+			raw, err := json.Marshal(used)
+			if err != nil {
+				return nil, err
+			}
+			if _, err := tx.Exec(ctx, `INSERT INTO srd521_travel_mount_events(event_id,campaign_id,actor_id,request_hash,receipt) VALUES($1,$2,$3,$4,$5)`, uuid.New(), campaign, b.Actor, "mounted-use:"+request.ActionID.String()+":"+b.RestID.String(), raw); err != nil {
+				return nil, err
+			}
+		}
+	}
 	if party := prepared.TravelParty; party != nil {
 		tag, err := tx.Exec(ctx, `UPDATE srd521_travel_parties SET location_id=$1,revision=$2 WHERE campaign_id=$3 AND location_id=$4 AND revision=$5`, option.ToID, uuid.New(), campaign, party.Location, party.Revision)
 		if err != nil {
@@ -221,6 +256,10 @@ func confirmTravel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain
 	}
 	receipt := &srd521.TravelReceipt{Check: check, RulesVersion: "srd-5.2.1", Kind: srd521.TravelHour, RouteID: option.RouteID.String(), FromID: pc.CurrentLocationID.String(), From: from, ToID: option.ToID.String(), To: option.To, Plan: *plan, TimeBefore: prepared.Clock, TimeAfter: after, DayTravelBefore: before, DayTravelAfter: dayAfter, SourceIDs: srd521.TravelSourceIDs()}
 	receipt.Foraging = forageReceipt
+	if plan.Mounted {
+		receipt.MountedMountCount = len(prepared.TravelMounts)
+		receipt.SourceIDs = append(receipt.SourceIDs, game.MountSource, game.MountRestSource, srd521.RidingHorseID)
+	}
 	receipt.Expired = expired
 	if plan.AltitudeFeet != nil {
 		receipt.AltitudeMultiplier = ownAltitudeMultiplier
@@ -263,6 +302,9 @@ func confirmTravel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain
 		}) {
 			receipt.Reason += "Your Wild Shape ended upon arrival. "
 		}
+	}
+	if plan.Mounted {
+		receipt.Reason += fmt.Sprintf("All %d actual living mounts moved with their riders and spent their completed rest proof; another increased pace hour requires actual mount rest. ", receipt.MountedMountCount)
 	}
 	if prepared.TravelParty != nil {
 		receipt.Reason += fmt.Sprintf("All %d enrolled travellers moved together. ", len(members))

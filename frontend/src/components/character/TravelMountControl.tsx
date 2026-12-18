@@ -19,7 +19,7 @@ export function TravelMountControl({campaignId,actorId}:{campaignId:string;actor
   if(p.binding){if(!p.can_rest)return;setDraft({...base,kind:'rest',uninterrupted_stationary_rest:true})}else{const animal=p.animals.find(x=>x.id===data.get('animal')),horse=p.horses.find(x=>x.id===data.get('horse'));if(!animal||!horse)return;setDraft({...base,kind:'bind',animal_id:animal.id,horse_id:horse.id,same_mount:true})};save.reset();
  };
  return <section aria-label="Travel mount identity and rest" className="my-3 space-y-2 text-sm">
-   <h3 className="font-semibold">Travel mount identity and rest</h3><p>Actual living Riding Horse only. Increased mounted travel is not yet available.</p>
+   <h3 className="font-semibold">Travel mount identity and rest</h3><p>Actual living Riding Horse only. The separate mounted-hour route requires every enrolled mount’s unused completed actual rest.</p>
    {p.binding&&<p>Bound mount: {p.horses.find(h=>h.id===p.binding?.horse_id)?.name}. {p.rest_verified?'A completed actual Short Rest is recorded.':'No completed mount rest is recorded.'}</p>}
    {save.isSuccess&&<p role="status">{save.data.reason}</p>}
    {draft?<div className="space-y-2"><p>{draft.kind==='bind'?'Bind the selected actual owned animal and known living horse as the same mount. No movement or rest is granted.':'Complete one actual uninterrupted stationary Short Rest of this bound living mount, advancing the actual campaign clock exactly one hour. No Hit Dice spent or HP changed.'}</p>{save.isError&&<p role="alert">Delivery uncertain. Retry the same event to recover its saved receipt.</p>}

@@ -64,6 +64,7 @@ export function OwnerRulings({ campaign, actor }: { campaign: CampaignResponse; 
     {open && <TravelMountControl campaignId={campaign.id} actorId={actor} />}
     <ScaledTravel key={campaign.id + actor} campaignId={campaign.id} actorId={actor} />
     <ScaledTravel key={campaign.id + actor + "extended"} campaignId={campaign.id} actorId={actor} mode="extended" />
+    <ScaledTravel key={campaign.id+actor+"mounted"} campaignId={campaign.id} actorId={actor} mode="mounted"/>
     <ScaledTravel key={campaign.id + actor + "special"} campaignId={campaign.id} actorId={actor} mode="special" />
     <DeepWaterSwim key={campaign.id + actor + "swim"} campaignId={campaign.id} actorId={actor} />
  <IllusionSoundControl key={"sound:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>

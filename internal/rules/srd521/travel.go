@@ -103,6 +103,7 @@ type TravelRoute struct {
 
 // TravelPlan is the derived, inspectable result of one route at one pace.
 type TravelPlan struct {
+	Mounted          bool     `json:"mounted,omitempty"`
 	AltitudeFeet     *int     `json:"altitude_feet,omitempty"`
 	SpecialHours     int      `json:"special_hours,omitempty"`
 	SpecialSpeed     int      `json:"special_speed,omitempty"`
@@ -228,6 +229,40 @@ func PlanTravel(route TravelRoute, pace string) (*TravelPlan, error) {
 	return plan, nil
 }
 
+// PlanMountedHour is the distinct one whole hour of increased riding pace
+// (SRD p. 12). Actual mount and rest ownership is prepared by game; only the
+// selected terrain's ordinary cap and one exact doubled printed distance apply.
+func PlanMountedHour(route TravelRoute, pace string) (*TravelPlan, error) {
+	if route.Scale != "" || route.SpecialHours != nil || route.AltitudeFeet != nil || route.PaceCheck != nil || route.ForestCheck != "" || route.TrackingDC != nil || route.ForageRations != nil || route.ForageDeclaration != "" {
+		return nil, TravelUnresolved{"Mounted hour requires an ordinary declared route without unresolved altitude, forest or scaled effects."}
+	}
+	ordinary, secs, ok := TravelScaleDistance(pace, TravelScaleHour)
+	if !ok || secs != 3600 || route.DistanceFeet == nil {
+		return nil, TravelUnresolved{"Choose a known ordinary route and printed pace."}
+	}
+	actual := *route.DistanceFeet
+	if actual != 2*ordinary {
+		return nil, fmt.Errorf("Mounted %s pace covers exactly %d feet in one hour; this declared route has a different distance.", pace, 2*ordinary)
+	}
+	// Check actual declared terrain/road against its normal pace ceiling; the
+	// source doubles distance, not the allowed pace category.
+	route.DistanceFeet = &ordinary
+	plan, err := PlanTravel(route, pace)
+	if plan == nil {
+		return nil, err
+	}
+	plan.DistanceFeet = actual
+	plan.MilesPerHour *= 2
+	plan.Mounted = true
+	if err != nil {
+		return plan, err
+	}
+	if plan.Seconds != 3600 {
+		return nil, TravelUnresolved{"Mounted increased pace requires one whole hour."}
+	}
+	return plan, nil
+}
+
 // TravelDay is the server-owned record of travel time on one campaign day,
 // stored at stats.srd521_travel.
 type TravelDay struct {
@@ -257,6 +292,7 @@ func (d *TravelDay) BurdenOn(now int) int {
 
 // TravelReceipt is the public, saved account of one travel segment.
 type TravelReceipt struct {
+	MountedMountCount  int                  `json:"mounted_mount_count,omitempty"`
 	DayBurdenBefore    int                  `json:"day_burden_before,omitempty"`
 	DayBurdenAfter     int                  `json:"day_burden_after,omitempty"`
 	AltitudeMultiplier int                  `json:"altitude_multiplier,omitempty"`

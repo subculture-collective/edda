@@ -69,7 +69,7 @@ func (e *Engine) DeclareTravelMount(ctx context.Context, campaign, owner uuid.UU
 		if err := tx.QueryRow(ctx, `INSERT INTO srd521_travel_mount_bindings(campaign_id,actor_id,animal_id,horse_id,revision,bound_at) VALUES($1,$2,$3,$4,$5,$6) RETURNING id`, campaign, pc.ID, *d.Animal, *d.Horse, r.Binding.Revision, plan.Now).Scan(&r.Binding.ID); err != nil {
 			return nil, err
 		}
-		r.Reason = "Bound the actual living Riding Horse to its owned transport identity. Increased mounted travel is not yet available."
+		r.Reason = "Bound the actual living Riding Horse to its owned transport identity. Use the separately confirmed mounted-hour route only when every enrolled mount has an unused actual rest proof."
 	} else {
 		if plan.Binding == nil || !plan.CanRest {
 			return nil, conflict("No current bound healthy mount can complete the supported stationary Short Rest hour.")
@@ -90,7 +90,7 @@ func (e *Engine) DeclareTravelMount(ctx context.Context, campaign, owner uuid.UU
 		if err := saveSpellClock(ctx, tx, campaign, r.TimeAfter); err != nil {
 			return nil, err
 		}
-		r.Reason = fmt.Sprintf("Actual stationary Riding Horse Short Rest completed: one uninterrupted hour, campaign seconds %d to %d. No Hit Dice or HP change. Increased mounted travel is not yet available.", r.TimeBefore, r.TimeAfter)
+		r.Reason = fmt.Sprintf("Actual stationary Riding Horse Short Rest completed: one uninterrupted hour, campaign seconds %d to %d. No Hit Dice or HP change. Use the separately confirmed mounted-hour route only when every enrolled mount has an unused actual rest proof.", r.TimeBefore, r.TimeAfter)
 	}
 	raw, err := json.Marshal(r)
 	if err != nil {

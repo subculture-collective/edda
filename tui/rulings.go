@@ -145,7 +145,7 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			if m.RestVerified {
 				text += "Actual mount Short Rest recorded. "
 			}
-			text += "Increased mounted travel not yet available. "
+			text += "Use /travel mounted:normal (or slow/fast) only with an unused actual rest for every enrolled mount. "
 		}
 		if d := g.scene.TravelRecord; d != nil {
 			days := append(append([]srd521.TravelPastDay(nil), d.Previous...), srd521.TravelPastDay{Day: d.Day, Seconds: d.Seconds, Saves: d.Saves, AltitudeSeconds: d.AltitudeSeconds})
