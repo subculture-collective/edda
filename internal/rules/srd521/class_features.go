@@ -148,6 +148,8 @@ type FeatureFixture struct {
 	// Natural Recovery on a Short Rest since the last Long Rest. It is apart
 	// from NaturalRecoverySpent (druid_natural_recovery.go).
 	NaturalRecoverySlotsSpent int `json:"natural_recovery_slots_spent,omitempty"`
+	// ArcaneRecoverySpent records the Wizard's single use until Long Rest.
+	ArcaneRecoverySpent int `json:"arcane_recovery_spent,omitempty"`
 	// DivineInterventionSpent is 1 once the level 10 Cleric used Divine
 	// Intervention since the last Long Rest (cleric_features.go).
 	DivineInterventionSpent int `json:"divine_intervention_spent,omitempty"`
@@ -322,6 +324,7 @@ func classCapabilities(class string, level int) []fixtureFeature {
 		add(superiorInspirationLevel, FeatureSuperiorInspiration, "Superior Inspiration (Initiative regains uses)", superiorInspirationSource)
 		bardCastingCapabilities(level, add)
 	case "wizard":
+		add(1, ResourceArcaneRecovery, "Arcane Recovery (study your spellbook on a Short Rest)", arcaneRecoverySource)
 		add(1, FeatureWizardSpellcasting, "Spellcasting (Wizard list and spellbook; casting is not playable)", wizardSpellcastingSource)
 		add(scholarLevelMin, FeatureScholar, "Scholar (Expertise in one proficient knowledge skill)", scholarSource)
 		add(MemorizeLevelMin, FeatureMemorizeSpell, "Memorize Spell (Short Rest: swap one prepared spell for another from the book)", memorizeSpellSource)

@@ -3,11 +3,14 @@
 package handlers_test
 
 import (
+	"context"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
@@ -437,4 +440,50 @@ func TestIntegrationWizardMemorizesASpellOnAShortRest(t *testing.T) {
 	if book := w.ledger().Spellbook; !slices.Equal(book.Prepared, []string{"magic-missile", "sleep"}) {
 		t.Fatalf("plain rest changed the book: %+v", book)
 	}
+}
+
+func TestIntegrationWizardArcaneRecovery(t *testing.T) {
+	w := newResourceTable(t, "wizard", 5, 10)
+	w.spend(map[string]any{"slots_spent": []int{4, 3, 2}})
+	rest := func(entry string) game.ActionIntent { return game.ActionIntent{Kind: srd521.ShortRest, EntryID: entry} }
+	for _, invalid := range []string{"+arcane-recovery=2,2", "+arcane-recovery=6", "+arcane-recovery=2,1", "+arcane-recovery=", "+arcane-recovery=1,1,1,1"} {
+		before := campaignSnapshot(t, w.campaign)
+		if p := w.previewIntent(rest(invalid)); p.Available || before != campaignSnapshot(t, w.campaign) {
+			t.Fatalf("invalid %s: %+v", invalid, p)
+		}
+	}
+	// Studying the book is chosen explicitly; an ordinary rest recovers nothing.
+	plain := w.restOnce(rest(""))
+	if len(plain.Recovered) != 0 || w.ledger().ArcaneRecoverySpent != 0 {
+		t.Fatalf("plain rest: %+v", plain)
+	}
+	if got := w.resources(w.sheet()); got["arcane-recovery"] != "1/1" {
+		t.Fatalf("before: %v", got)
+	}
+	p := w.previewIntent(rest("+arcane-recovery=1,2"))
+	terminal, err := w.engine().PreviewRest(engine.WithActor(context.Background(), w.actor), w.campaign, srd521.ShortRest+"+arcane-recovery=1,2")
+	if err != nil || !terminal.Available || !reflect.DeepEqual(terminal.Intent, p.Intent) || terminal.ExpectedRevision != p.ExpectedRevision || !slices.Equal(terminal.Options, p.Options) {
+		t.Fatalf("trusted terminal preview: %+v %v; browser preview: %+v", terminal, err, p)
+	}
+	if !p.Available || !strings.Contains(strings.Join(p.Options, " "), "study your spellbook") {
+		t.Fatalf("preview: %+v", p)
+	}
+	done := w.restOnce(rest("+arcane-recovery=1,2"))
+	if !slices.Equal(w.ledger().SlotsSpent, []int{3, 2, 2}) || w.ledger().ArcaneRecoverySpent != 1 || len(done.Recovered) != 2 || !slices.Contains(done.SourceIDs, "srd-5.2.1:content/wizard/arcane-recovery") {
+		t.Fatalf("recovery: %+v ledger: %+v", done, w.ledger())
+	}
+	w.refused(rest("+arcane-recovery=1"), "already recovered")
+	if got := w.resources(w.sheet()); got["arcane-recovery"] != "0/1" {
+		t.Fatalf("after: %v", got)
+	}
+	w.restOnce(game.ActionIntent{Kind: srd521.LongRest})
+	if w.ledger().ArcaneRecoverySpent != 0 || len(w.ledger().SlotsSpent) != 0 {
+		t.Fatalf("long rest: %+v", w.ledger())
+	}
+	w.refused(rest("+arcane-recovery=1"), "Only 0")
+	w.spend(map[string]any{"slots_spent": []int{1}})
+	w.restOnce(rest("+arcane-recovery=1"))
+	other := newResourceTable(t, "sorcerer", 5, 16)
+	other.spend(map[string]any{"slots_spent": []int{1}})
+	other.refused(rest("+arcane-recovery=1"), "needs a Wizard")
 }

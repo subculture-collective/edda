@@ -45,7 +45,7 @@ const (
 var explorationUsage = map[string]string{
 	doorControl:   "Use /door to list the doors you know here, /door <number> to preview opening one; then /confirm-door or /cancel-door.",
 	travelControl: "Use /travel slow, /travel normal or /travel fast to list destinations, then /travel <pace> <number> to preview one hour of travel; then /confirm-travel or /cancel-travel.",
-	restControl:   "Use /rest short or /rest long, optionally book=CANTRIP,CANTRIP,CANTRIP:RITUAL,RITUAL, hunter=OPTION or (Long Rest only) weapon-mastery=OLD>NEW. Use /rest hunter OPTION or /rest mastery FIRST SECOND for initial choices; /rest mastery list shows weapons; use underscores for spaces in weapon names, then /confirm-rest or /cancel-rest.",
+	restControl:   "Use /rest short or /rest long, optionally book=CANTRIP,CANTRIP,CANTRIP:RITUAL,RITUAL, hunter=OPTION, (Short Rest only) arcane-recovery=1,2 or (Long Rest only) weapon-mastery=OLD>NEW. Use /rest hunter OPTION or /rest mastery FIRST SECOND for initial choices; /rest mastery list shows weapons; use underscores for spaces in weapon names, then /confirm-rest or /cancel-rest.",
 	mountControl:  "Use /mount ride, independent, dismount, move, dash, dodge or disengage, then /confirm-mount or /cancel-mount.",
 	dropControl:   "Use /drop-prone, then /confirm-drop-prone or /cancel-drop-prone.",
 	stepControl:   "Use /step, then /confirm-step or /cancel-step.",
@@ -198,7 +198,7 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 		} else if len(args) == 3 && args[0] == "mastery" {
 			choice, numbers = srd521.RangerMasteryChoice+"+"+args[1]+">"+args[2], nil
 		} else {
-			if len(args) < 1 || len(args) > 2 || (args[0] != "short" && args[0] != "long") || (len(args) == 2 && !strings.HasPrefix(args[1], "book=") && !strings.HasPrefix(args[1], "hunter=") && !strings.HasPrefix(args[1], "weapon-mastery=")) {
+			if len(args) < 1 || len(args) > 2 || (args[0] != "short" && args[0] != "long") || (len(args) == 2 && !strings.HasPrefix(args[1], "book=") && !strings.HasPrefix(args[1], "hunter=") && !strings.HasPrefix(args[1], "weapon-mastery=") && !(args[0] == "short" && strings.HasPrefix(args[1], "arcane-recovery="))) {
 				a.systemSay(usage)
 				return nil
 			}

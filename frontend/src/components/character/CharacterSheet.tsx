@@ -3,6 +3,7 @@ import { HunterChoices } from './HunterChoices';
 import { DeftExplorer } from './DeftExplorer';
 import { DaggerAttack } from './DaggerAttack';
 import { MetamagicCast } from './MetamagicCast';
+import { ArcaneRecovery } from './ArcaneRecovery';
 import { BookOfShadows } from './BookOfShadows';
 import { MulticlassAdvancement } from './MulticlassAdvancement';
 import { OwnerRulings } from './OwnerRulings';
@@ -67,6 +68,8 @@ export function CharacterSheet({ campaignId, className, initialPreview }: Charac
       <p className="mb-3 text-sm text-pewter">{character.description} · HP {character.hp} / {character.max_hp}</p>
       {character.status === "active" && campaign?.campaign?.id === activeCampaignId && <OwnerRulings key={activeCampaignId + character.id} campaign={campaign.campaign} actor={character.id} />}
       {character.sheet && activeCampaignId && <EquipmentPacks key={"pack" + activeCampaignId + character.id} campaignId={activeCampaignId} actorId={character.id} />}
+      {character.sheet?.capabilities.some(entry => entry.id === 'arcane-recovery' && entry.playable) &&
+        <ArcaneRecovery key={'arcane-recovery:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet?.capabilities.some(entry => entry.id === 'pact-of-the-tome' && entry.playable) &&
         <BookOfShadows key={activeCampaignId + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet && activeCampaignId && <MissileWand key={activeCampaignId + character.id} campaignId={activeCampaignId} actorId={character.id} />}

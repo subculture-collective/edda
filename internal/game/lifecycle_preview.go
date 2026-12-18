@@ -234,14 +234,19 @@ func prepareFeatureRest(sheet *srd521.CharacterSheet, b srd521.Build, intent Act
 		p.Reason = "This isolated fixture has only a Short Rest and a Long Rest."
 		return
 	}
-	entry, natural, naturalOK := srd521.ParseShortRestNaturalRecovery(intent.EntryID)
+	entry, arcane, arcaneOK := srd521.ParseShortRestArcaneRecovery(intent.EntryID)
+	entry, natural, naturalOK := srd521.ParseShortRestNaturalRecovery(entry)
 	base, memorize, parsed := srd521.ParseShortRestMemorize(entry)
 	spend, restore, ok := srd521.ParseShortRestEntry(base)
-	if !ok || !parsed || !naturalOK {
+	if !ok || !parsed || !naturalOK || !arcaneOK {
 		p.Reason = "Choose how many Hit Dice to spend, then optionally one prepared spell to replace and one spell of your book to memorize, or the expended spell slots a Circle of the Land Druid recovers."
 		return
 	}
 	if reason := srd521.MemorizeReason(&b, sheet, entry); reason != "" {
+		p.Reason = reason
+		return
+	}
+	if reason := srd521.ArcaneRecoveryRecoverReason(&b, sheet, arcane); reason != "" {
 		p.Reason = reason
 		return
 	}
@@ -281,6 +286,10 @@ func prepareFeatureRest(sheet *srd521.CharacterSheet, b srd521.Build, intent Act
 	if len(natural) > 0 {
 		p.Options = append(p.Options, fmt.Sprintf("Natural Recovery: when the rest finishes, recover expended spell slots of levels %s. It cannot be used again until a Long Rest, and the rest creates no slot that is not expended.", joinLevels(natural)))
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/druid/circle-of-the-land/natural-recovery")
+	}
+	if len(arcane) > 0 {
+		p.Options = append(p.Options, fmt.Sprintf("Arcane Recovery: study your spellbook as the rest finishes and recover expended slots of levels %s. Once until a Long Rest.", joinLevels(arcane)))
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/wizard/arcane-recovery")
 	}
 	if memorize != (srd521.MemorizeSwap{}) {
 		p.Options = append(p.Options, fmt.Sprintf("Memorize Spell: as the rest finishes, you study your spellbook and replace the prepared spell %s with %s.", memorize.Old, memorize.New))

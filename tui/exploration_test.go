@@ -370,3 +370,21 @@ func TestTUIRangerMasteryCommands(t *testing.T) {
 		t.Fatalf("initial mastery/Long Rest retry: %+v", m.requests)
 	}
 }
+
+func TestTUIArcaneRecovery(t *testing.T) {
+	m := &explorationMock{}
+	u := newExplorationTUI(t, m)
+	u.send("/rest short arcane-recovery=1,2")
+	u.send("/cancel-rest")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	u.send("/rest short arcane-recovery=1,2")
+	m.fail = true
+	u.send("/confirm-rest")
+	m.fail = false
+	u.send("/confirm-rest")
+	if len(m.requests) != 2 || m.requests[0].Intent.EntryID != "+arcane-recovery=1,2" || !reflect.DeepEqual(m.requests[0], m.requests[1]) {
+		t.Fatal("retry")
+	}
+}
