@@ -180,6 +180,8 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 						campaign.Put("/character/programmed-illusion", handlers.AnyRulesWrite, actionH.ProgrammedIllusionRuling)
 						campaign.Put("/character/major-image", handlers.AnyRulesWrite, actionH.SetMajorImageRuling)
 						campaign.Put("/character/major-image-move", handlers.AnyRulesWrite, actionH.SetMajorImageMoveRuling)
+						campaign.Put("/character/silent-image", handlers.AnyRulesWrite, actionH.SetSilentImageRuling)
+						campaign.Put("/character/silent-image-move", handlers.AnyRulesWrite, actionH.SetSilentImageMoveRuling)
 						campaign.Put("/character/scrying", handlers.AnyRulesWrite, actionH.SetScryingRuling)
 						campaign.Get("/character/druidic", actionH.Druidic)
 						campaign.Post("/character/druidic", handlers.AnyRulesWrite, actionH.Druidic)

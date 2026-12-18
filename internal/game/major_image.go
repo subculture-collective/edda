@@ -35,15 +35,16 @@ func validateMajorObserverIDs(ctx context.Context, db statedb.DBTX, campaign, ow
 	return true
 }
 func prepareMajorImage(ctx context.Context, db statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, p *CohortPlan) (string, error) {
-	if p.Choice == srd521.MajorImageMove {
+	spell := p.Spell.ID
+	if p.Choice == srd521.DepictionMoveChoice(spell) {
 		now, err := ReadSpellClock(ctx, db, campaign.ID)
 		if err != nil {
 			return "", err
 		}
-		m := ReadLiveMajorImage(ctx, db, campaign.ID, pc, now)
+		m := ReadLiveDepiction(ctx, db, campaign.ID, pc, now, spell)
 		var move srd521.MajorImageMoveRuling
-		if m == nil || pc.CurrentLocationID == nil || *pc.CurrentLocationID != m.Ruling.Scene || !readContact(pc.Stats, srd521.MajorImageMoveKey, &move) || !move.ValidFor(*m) || !ValidateMajorImageMoveObservers(ctx, db, campaign.ID, pc.UserID, pc.ID, move.Destination) {
-			return "Major Image movement needs its current cast and point, actual current and destination distances within 120 feet, and an authorized new depiction.", nil
+		if m == nil || pc.CurrentLocationID == nil || *pc.CurrentLocationID != m.Ruling.Scene || !readContact(pc.Stats, srd521.DepictionMoveKey(spell), &move) || !move.ValidFor(*m) || !ValidateMajorImageMoveObservers(ctx, db, campaign.ID, pc.UserID, pc.ID, move.Destination) {
+			return "The image movement needs its current cast and point, the actual source range, and an authorized new depiction.", nil
 		}
 		e, err := ReadEncounter(ctx, db, campaign.ID)
 		if err != nil {
@@ -56,11 +57,14 @@ func prepareMajorImage(ctx context.Context, db statedb.DBTX, campaign domain.Cam
 		return "", nil
 	}
 	var d srd521.MajorImageRuling
-	if pc.CurrentLocationID == nil || pc.UserID != campaign.CreatedBy || !readContact(pc.Stats, srd521.MajorImageRulingKey, &d) || d.Scene != *pc.CurrentLocationID || !ValidateMajorImageObservers(ctx, db, campaign.ID, pc.UserID, pc.ID, d) {
+	if pc.CurrentLocationID == nil || pc.UserID != campaign.CreatedBy || !readContact(pc.Stats, srd521.DepictionRulingKey(spell), &d) || d.Scene != *pc.CurrentLocationID || d.SpellID() != spell || !ValidateMajorImageObservers(ctx, db, campaign.ID, pc.UserID, pc.ID, d) {
+		if spell == srd521.SilentImageSpell {
+			return "Silent Image needs a current GM-ruled clear-path point within 60 feet, visual-only 15-foot cube and explicit observers.", nil
+		}
 		return "Major Image needs a current GM-attested visible clear-path point within 120 feet, a depiction no larger than 20 feet in each dimension, and explicit sensory observers.", nil
 	}
 	conditions, err := srd521.DecodeConditions(pc.Stats)
-	if err != nil || conditions.Has(srd521.ConditionBlinded) {
+	if err != nil || (spell == srd521.MajorImageSpell && conditions.Has(srd521.ConditionBlinded)) {
 		return "Major Image needs a point you can actually see.", nil
 	}
 	e, err := ReadEncounter(ctx, db, campaign.ID)
@@ -80,11 +84,14 @@ type MajorImageMovePlan struct {
 }
 
 func ReadLiveMajorImage(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, pc domain.PlayerCharacter, now int) *srd521.MajorImageMark {
+	return ReadLiveDepiction(ctx, db, campaign, pc, now, srd521.MajorImageSpell)
+}
+func ReadLiveDepiction(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, pc domain.PlayerCharacter, now int, spell string) *srd521.MajorImageMark {
 	var m srd521.MajorImageMark
 	var env struct {
 		Build srd521.Build `json:"srd521"`
 	}
-	if pc.Status != "active" || pc.HP <= 0 || !readContact(pc.Stats, srd521.MajorImageMarkKey, &m) || json.Unmarshal(pc.Stats, &env) != nil || env.Build.Casting == nil || m.Caster != pc.ID || !m.Live(env.Build.Casting.Concentration, now) || !verifiedMajorImage(ctx, db, campaign, m) {
+	if pc.Status != "active" || pc.HP <= 0 || !readContact(pc.Stats, srd521.DepictionMarkKey(spell), &m) || json.Unmarshal(pc.Stats, &env) != nil || env.Build.Casting == nil || m.Caster != pc.ID || m.Ruling.SpellID() != spell || !m.Live(env.Build.Casting.Concentration, now) || !verifiedMajorImage(ctx, db, campaign, m) {
 		return nil
 	}
 	conditions, err := srd521.DecodeConditions(pc.Stats)
@@ -94,10 +101,15 @@ func ReadLiveMajorImage(ctx context.Context, db statedb.DBTX, campaign uuid.UUID
 	return &m
 }
 func verifiedMajorImage(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, m srd521.MajorImageMark) bool {
+	spell := m.Ruling.SpellID()
+	receiptField := "major_image"
+	if spell == srd521.SilentImageSpell {
+		receiptField = "silent_image"
+	}
 	read := func(action uuid.UUID, entry string, slot int) (*srd521.MajorImageCastReceipt, bool) {
 		var input string
 		var raw []byte
-		if err := db.QueryRow(ctx, `SELECT player_input,final_result#>'{AppliedToolCalls,0,Result,receipt,major_image}' FROM turn_attempts WHERE campaign_id=$1 AND id=$2 AND status='completed'`, campaign, action).Scan(&input, &raw); err != nil {
+		if err := db.QueryRow(ctx, `SELECT player_input,final_result#>ARRAY['AppliedToolCalls','0','Result','receipt',$3::text] FROM turn_attempts WHERE campaign_id=$1 AND id=$2 AND status='completed'`, campaign, action, receiptField).Scan(&input, &raw); err != nil {
 			return nil, false
 		}
 		var req struct {
@@ -111,7 +123,7 @@ func verifiedMajorImage(ctx context.Context, db statedb.DBTX, campaign uuid.UUID
 		}
 		return &r, true
 	}
-	origin, ok := read(m.Cast, srd521.MajorImageSpell, 3)
+	origin, ok := read(m.Cast, spell, m.InitialSlot())
 	if !ok || origin.Latest != nil || origin.OriginDigest != "" {
 		return false
 	}
@@ -121,7 +133,7 @@ func verifiedMajorImage(ctx context.Context, db statedb.DBTX, campaign uuid.UUID
 	if origin.Digest != m.OriginDigest {
 		return false
 	}
-	current, ok := read(*m.Latest, srd521.MajorImageSpell+":"+srd521.MajorImageMove, 0)
+	current, ok := read(*m.Latest, spell+":"+srd521.DepictionMoveChoice(spell), 0)
 	return ok && current.Latest != nil && *current.Latest == *m.Latest && current.OriginDigest == m.OriginDigest && current.Digest == m.Digest()
 }
 
@@ -146,11 +158,12 @@ func verifiedMajorDiscerned(ctx context.Context, db statedb.DBTX, campaign, acto
 	}
 	var r srd521.MajorImageTouchReceipt
 	code, ok := strings.CutPrefix(input, "Prepared action: ")
-	return ok && json.Unmarshal([]byte(code), &req) == nil && json.Unmarshal(raw, &r) == nil && req.ActionID == f.Action && req.Intent.ActorID == actor && ((req.Intent.Kind == srd521.MajorImageTouch && req.Intent.EntryID == "") || (req.Intent.Kind == srd521.AbilityCheck && req.Intent.EntryID == srd521.MajorImageStudy)) && r.Cast == m.Cast && r.Discerned
+	return ok && json.Unmarshal([]byte(code), &req) == nil && json.Unmarshal(raw, &r) == nil && req.ActionID == f.Action && req.Intent.ActorID == actor && ((req.Intent.Kind == srd521.DepictionTouchKind(m.Ruling.SpellID()) && req.Intent.EntryID == "") || (req.Intent.Kind == srd521.AbilityCheck && req.Intent.EntryID == srd521.DepictionStudyEntry(m.Ruling.SpellID()))) && r.Cast == m.Cast && r.Discerned
 }
 func prepareMajorImageObservation(ctx context.Context, db statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, lock bool) (*StoredAction, error) {
-	study := intent.Kind == srd521.AbilityCheck && intent.EntryID == srd521.MajorImageStudy
-	touch := intent.Kind == srd521.MajorImageTouch
+	spell := srd521.DepictionObserverSpell(intent.Kind, intent.EntryID)
+	study := intent.Kind == srd521.AbilityCheck && intent.EntryID == srd521.DepictionStudyEntry(spell)
+	touch := intent.Kind == srd521.DepictionTouchKind(spell)
 	base := ActionIntent{ActorID: pc.ID, Kind: srd521.AbilityCheck, Ability: "wisdom"}
 	if study {
 		base.Ability = "intelligence"
@@ -173,11 +186,11 @@ func prepareMajorImageObservation(ctx context.Context, db statedb.DBTX, campaign
 	p.SourceIDs = []string{}
 	p.Costs = []ActionCost{}
 	p.Reason = "No current authorized sensory depiction is available in this scene."
-	if pc.CurrentLocationID == nil || pc.UserID != campaign.CreatedBy || pc.Status != "active" || pc.HP <= 0 || intent.ActorID != pc.ID || (!study && !touch && intent.Kind != srd521.MajorImageObserve) || (!study && intent.EntryID != "") || (study && ((intent.Ability != "" && intent.Ability != "intelligence") || (intent.Skill != "" && intent.Skill != "investigation"))) || (!study && (intent.Ability != "" || intent.Skill != "")) || intent.SlotLevel != 0 || intent.Quantity != 0 || intent.Coins != nil || intent.Load != nil || intent.Craft != nil {
+	if pc.CurrentLocationID == nil || pc.UserID != campaign.CreatedBy || pc.Status != "active" || pc.HP <= 0 || intent.ActorID != pc.ID || (!study && !touch && intent.Kind != srd521.MajorImageObserve && intent.Kind != srd521.SilentImageObserve) || (!study && intent.EntryID != "") || (study && ((intent.Ability != "" && intent.Ability != "intelligence") || (intent.Skill != "" && intent.Skill != "investigation"))) || (!study && (intent.Ability != "" || intent.Skill != "")) || intent.SlotLevel != 0 || intent.Quantity != 0 || intent.Coins != nil || intent.Load != nil || intent.Craft != nil {
 		return result, nil
 	}
 	conditions, err := srd521.DecodeConditions(pc.Stats)
-	if err != nil || conditions.IsIncapacitated() || ((study || touch) && conditions.Has(srd521.ConditionBlinded)) {
+	if err != nil || conditions.IsIncapacitated() || ((study || touch || spell == srd521.SilentImageSpell) && conditions.Has(srd521.ConditionBlinded)) {
 		return result, nil
 	}
 	if study || touch {
@@ -194,11 +207,11 @@ func prepareMajorImageObservation(ctx context.Context, db statedb.DBTX, campaign
 	if err != nil {
 		return nil, err
 	}
-	query := `SELECT id,stats->'srd521_major_image_mark',stats#>'{srd521,casting,concentration}',stats FROM player_characters WHERE campaign_id=$1 AND user_id=$2 AND id<>$3 AND status='active' AND hp>0 AND stats ? 'srd521_major_image_mark' ORDER BY id`
+	query := `SELECT id,stats->$4::text,stats#>'{srd521,casting,concentration}',stats FROM player_characters WHERE campaign_id=$1 AND user_id=$2 AND id<>$3 AND status='active' AND hp>0 AND stats ? $4::text ORDER BY id`
 	if lock {
 		query += " FOR UPDATE"
 	}
-	rows, err := db.Query(ctx, query, campaign.ID, pc.UserID, pc.ID)
+	rows, err := db.Query(ctx, query, campaign.ID, pc.UserID, pc.ID, srd521.DepictionMarkKey(spell))
 	if err != nil {
 		return nil, err
 	}
@@ -213,7 +226,7 @@ func prepareMajorImageObservation(ctx context.Context, db statedb.DBTX, campaign
 			return nil, err
 		}
 		casterConditions, e := srd521.DecodeConditions(casterStats)
-		if e == nil && !casterConditions.IsIncapacitated() && json.Unmarshal(mark, &m) == nil && json.Unmarshal(concentration, &c) == nil && m.Caster == id && m.Ruling.Scene == *pc.CurrentLocationID && m.Live(c, now) && m.PerceivedBy(pc.ID) && (!touch || m.Touchable(pc.ID)) {
+		if e == nil && !casterConditions.IsIncapacitated() && json.Unmarshal(mark, &m) == nil && json.Unmarshal(concentration, &c) == nil && m.Caster == id && m.Ruling.SpellID() == spell && m.Ruling.Scene == *pc.CurrentLocationID && m.Live(c, now) && m.PerceivedBy(pc.ID) && (!touch || m.Touchable(pc.ID)) {
 			possible = append(possible, m)
 		}
 	}
@@ -233,7 +246,7 @@ func prepareMajorImageObservation(ctx context.Context, db statedb.DBTX, campaign
 	}
 	m := views[0]
 	var discerned []srd521.MajorImageDiscerned
-	_ = readContact(pc.Stats, srd521.MajorImageDiscernedKey, &discerned)
+	_ = readContact(pc.Stats, srd521.DepictionDiscernedKey(spell), &discerned)
 	known := slices.ContainsFunc(discerned, func(f srd521.MajorImageDiscerned) bool {
 		return verifiedMajorDiscerned(ctx, db, campaign.ID, pc.ID, m, f)
 	})
@@ -241,13 +254,15 @@ func prepareMajorImageObservation(ctx context.Context, db statedb.DBTX, campaign
 		if !conditions.Has(srd521.ConditionBlinded) {
 			p.Options = append(p.Options, "You see through the depiction at "+m.Ruling.Point+".")
 		}
-		if !conditions.Has(srd521.ConditionDeafened) && m.Ruling.Sound != "none" {
+		if spell == srd521.MajorImageSpell && !conditions.Has(srd521.ConditionDeafened) && m.Ruling.Sound != "none" {
 			p.Options = append(p.Options, "Its sound is faint to you.")
 		}
-		if m.Ruling.Smell != "none" {
+		if spell == srd521.MajorImageSpell && m.Ruling.Smell != "none" {
 			p.Options = append(p.Options, "Its smell is faint to you.")
 		}
-		p.Options = append(p.Options, "Its apparent temperature is faint to you.")
+		if spell == srd521.MajorImageSpell {
+			p.Options = append(p.Options, "Its apparent temperature is faint to you.")
+		}
 		p.Reason = "You alone have discerned this casting."
 		return result, nil
 	}
@@ -256,13 +271,15 @@ func prepareMajorImageObservation(ctx context.Context, db statedb.DBTX, campaign
 	if !conditions.Has(srd521.ConditionBlinded) {
 		p.Options = append(p.Options, fmt.Sprintf("At %s, you see %s.", m.Ruling.Point, m.Ruling.Appearance))
 	}
-	if !conditions.Has(srd521.ConditionDeafened) && m.Ruling.Sound != "none" {
+	if spell == srd521.MajorImageSpell && !conditions.Has(srd521.ConditionDeafened) && m.Ruling.Sound != "none" {
 		p.Options = append(p.Options, "You hear "+m.Ruling.Sound+".")
 	}
-	if m.Ruling.Smell != "none" {
+	if spell == srd521.MajorImageSpell && m.Ruling.Smell != "none" {
 		p.Options = append(p.Options, "You smell "+m.Ruling.Smell+".")
 	}
-	p.Options = append(p.Options, "The apparent temperature is "+m.Ruling.Temperature+".")
+	if spell == srd521.MajorImageSpell {
+		p.Options = append(p.Options, "The apparent temperature is "+m.Ruling.Temperature+".")
+	}
 	if study || touch {
 		result.MajorObservation = &MajorObservationPlan{Mark: m, Now: now, Touch: touch}
 		result.Clock = now

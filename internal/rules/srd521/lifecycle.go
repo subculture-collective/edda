@@ -110,7 +110,7 @@ func Lifecycle(b *Build, sheet *CharacterSheet, kind, entry, actionID string, no
 	if b != nil && b.Class == "fighter" && b.Features == nil && b.FeatSelection == nil {
 		return RestActionSurge(b, sheet, kind, entry, now)
 	}
-	if kind == EndConcentration && entry == "" && CanDismissMajorImage(b, sheet, now) {
+	if kind == EndConcentration && entry == "" && (CanDismissMajorImage(b, sheet, now) || CanDismissSilentImage(b, sheet, now)) {
 		return DismissMajorImage(b, sheet, now), nil
 	}
 	if b != nil && b.Features != nil && b.Casting != nil && b.Casting.Concentration != nil && (b.Casting.Concentration.Spell == ScryingSpell || b.Casting.Concentration.Spell == MisleadSpell) && kind == EndConcentration {

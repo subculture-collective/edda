@@ -328,3 +328,66 @@ func TestTUIMajorImageMoveRuling(t *testing.T) {
 		t.Fatalf("ruling %+v", m.writes)
 	}
 }
+
+func (m *rulingMock) SetSilentImageRuling(_ context.Context, _, owner, actor uuid.UUID, d srd521.MajorImageRuling) error {
+	if owner == m.owner && actor == m.actor && d.Scene == m.from && d.Valid() {
+		m.writes = append(m.writes, "silent-image")
+	}
+	return nil
+}
+func TestTUISilentImageRuling(t *testing.T) {
+	m := &rulingMock{owner: uuid.New(), actor: uuid.New(), from: uuid.New(), to: uuid.New()}
+	u := newExplorationTUI(t, &m.explorationMock)
+	u.a.engine = m
+	u.a.campaign.CreatedBy = dbutil.ToPgtype(m.owner)
+	u.a.campaign.Status = "active"
+	u.a.campaign.RulesVersion = "srd-5.2.1"
+	u.a.enableRulings(m.owner)
+	u.send("/gm")
+	n := 60
+	yes := true
+	d := srd521.MajorImageRuling{Spell: srd521.SilentImageSpell, Scene: m.from, Point: "Arch", Distance: &n, ClearPath: &yes, Visible: &yes, Kind: "phenomenon", Dimensions: []int{15, 15, 15}, Appearance: "Golden blaze", Observers: []uuid.UUID{m.to}}
+	raw, _ := json.Marshal(d)
+	u.send("/gm silent-image " + string(raw))
+	u.send("/cancel-gm")
+	if len(m.writes) != 0 {
+		t.Fatal("cancel wrote")
+	}
+	u.send("/gm silent-image " + string(raw))
+	u.send("/confirm-gm")
+	if len(m.writes) != 1 || m.writes[0] != "silent-image" {
+		t.Fatalf("ruling %+v", m.writes)
+	}
+}
+
+func (m *rulingMock) SetSilentImageMoveRuling(_ context.Context, _, owner, actor uuid.UUID, d srd521.MajorImageMoveRuling) error {
+	if owner == m.owner && actor == m.actor && d.Destination.Scene == m.from && d.Destination.ValidMove() {
+		m.writes = append(m.writes, "silent-image-move")
+	}
+	return nil
+}
+func TestTUISilentImageMoveRuling(t *testing.T) {
+	m := &rulingMock{owner: uuid.New(), actor: uuid.New(), from: uuid.New(), to: uuid.New()}
+	u := newExplorationTUI(t, &m.explorationMock)
+	u.a.engine = m
+	u.a.campaign.CreatedBy = dbutil.ToPgtype(m.owner)
+	u.a.campaign.Status = "active"
+	u.a.campaign.RulesVersion = "srd-5.2.1"
+	u.a.enableRulings(m.owner)
+	u.send("/gm")
+	n := 60
+	no := false
+	cast := uuid.New()
+	d := srd521.MajorImageMoveRuling{Cast: cast, FromAction: cast, PriorPoint: "Old point", CurrentDistance: &n, Destination: srd521.MajorImageRuling{Spell: srd521.SilentImageSpell, Scene: m.from, Point: "New point", Distance: &n, ClearPath: &no, Visible: &no, Kind: "creature", Dimensions: []int{6, 4, 3}, Appearance: "Walking figure", Observers: []uuid.UUID{m.to}}}
+	raw, _ := json.Marshal(d)
+	u.send("/gm silent-image-move " + string(raw))
+	u.send("/cancel-gm")
+	if len(m.writes) != 0 {
+		t.Fatal("cancel wrote")
+	}
+	u.send("/gm silent-image-move " + string(raw))
+	u.send("/confirm-gm")
+	if len(m.writes) != 1 || m.writes[0] != "silent-image-move" {
+		t.Fatalf("ruling %+v", m.writes)
+	}
+}

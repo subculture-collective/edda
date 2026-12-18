@@ -120,15 +120,15 @@ func prepareLifecycle(ctx context.Context, campaign domain.Campaign, pc domain.P
 		p.Reason = wizardOnlyReason
 		return r, nil
 	}
-	if srd521.IsClassFeatureFixture(sheet) && intent.Kind == srd521.EndConcentration && sheet.Concentration != nil && sheet.Concentration.Spell == srd521.MajorImageSpell {
+	if srd521.IsClassFeatureFixture(sheet) && intent.Kind == srd521.EndConcentration && sheet.Concentration != nil && srd521.DepictionSpell(sheet.Concentration.Spell) {
 		conditions, e := srd521.DecodeConditions(pc.Stats)
 		if intent.EntryID != "" || e != nil || conditions.IsIncapacitated() {
-			p.Reason = "You cannot dismiss Major Image while Incapacitated."
+			p.Reason = "You cannot dismiss the image while Incapacitated."
 			return r, nil
 		}
 		p.Available, p.Reason, p.Modifier = true, "", nil
-		p.Options = []string{"End Major Image concentration; no action or slot."}
-		p.SourceIDs = []string{srd521.MajorImageSource, "srd-5.2.1:content/rules-glossary/concentration"}
+		p.Options = []string{"End the image concentration; no action or slot."}
+		p.SourceIDs = []string{srd521.SourceID(sheet.Concentration.Spell), "srd-5.2.1:content/rules-glossary/concentration"}
 		p.CostStatus = "fixture-only"
 		return r, nil
 	}

@@ -12,7 +12,8 @@ import (
 )
 
 func confirmMajorImage(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, p *game.CohortPlan, req PreparedAction, sheet *srd521.CharacterSheet, r *srd521.CohortCastReceipt) error {
-	if p.Choice == srd521.MajorImageMove {
+	spell := p.Spell.ID
+	if p.Choice == srd521.DepictionMoveChoice(spell) {
 		if p.MajorImageMove == nil || req.TargetID != pc.ID || r.SlotLevel != 0 || pc.CurrentLocationID == nil {
 			return ErrActionRefresh
 		}
@@ -33,22 +34,33 @@ func confirmMajorImage(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc do
 		if err := saveMajorMark(ctx, tx, campaign, pc.ID, m); err != nil {
 			return err
 		}
-		r.MajorImage = &srd521.MajorImageCastReceipt{Cast: m.Cast, End: m.Start + srd521.MajorImageSeconds, Digest: m.Digest(), Latest: m.Latest, OriginDigest: m.OriginDigest}
-		r.Results = append(r.Results, srd521.CohortResult{Target: "Depiction", Outcome: "The existing image moves to the newly authorized point and naturally changes its appearance and sound. Your original concentration and slot remain unchanged."})
+		setDepictionReceipt(r, spell, &srd521.MajorImageCastReceipt{Cast: m.Cast, End: m.Start + srd521.MajorImageSeconds, Digest: m.Digest(), Latest: m.Latest, OriginDigest: m.OriginDigest})
+		outcome := "The existing image moves to the newly authorized point and naturally changes its appearance. Your original concentration and slot remain unchanged."
+		if spell == srd521.MajorImageSpell {
+			outcome = "The existing image moves to the newly authorized point and naturally changes its appearance and sound. Your original concentration and slot remain unchanged."
+		}
+		r.Results = append(r.Results, srd521.CohortResult{Target: "Depiction", Outcome: outcome})
 		return nil
 	}
-	if p.MajorImage == nil || p.Choice != "" || r.SlotLevel != 3 || req.TargetID != pc.ID || pc.CurrentLocationID == nil || p.MajorImage.Scene != *pc.CurrentLocationID || !game.ValidateMajorImageObservers(ctx, tx, campaign, pc.UserID, pc.ID, *p.MajorImage) {
+	if p.MajorImage == nil || p.Choice != "" || !srd521.DepictionInitialSlot(spell, r.SlotLevel) || p.MajorImage.SpellID() != spell || req.TargetID != pc.ID || pc.CurrentLocationID == nil || p.MajorImage.Scene != *pc.CurrentLocationID || !game.ValidateMajorImageObservers(ctx, tx, campaign, pc.UserID, pc.ID, *p.MajorImage) {
 		return ErrActionRefresh
 	}
 	m := srd521.MajorImageMark{Cast: req.ActionID, Caster: pc.ID, Start: r.TimeAfter, DC: srd521.SpellSaveDC(sheet), Ruling: *p.MajorImage}
+	if spell == srd521.SilentImageSpell {
+		m.Slot = r.SlotLevel
+	}
 	if !m.Live(r.After, r.TimeAfter) {
 		return ErrActionRefresh
 	}
 	if err := saveMajorMark(ctx, tx, campaign, pc.ID, m); err != nil {
 		return err
 	}
-	r.MajorImage = &srd521.MajorImageCastReceipt{Cast: m.Cast, End: m.Start + srd521.MajorImageSeconds, Digest: m.Digest()}
-	r.Results = append(r.Results, srd521.CohortResult{Target: "Depiction", Outcome: "The fixed-point sensory image appears for up to 10 minutes while you concentrate. It creates no physical creature, object, damage, condition or obstacle."})
+	setDepictionReceipt(r, spell, &srd521.MajorImageCastReceipt{Cast: m.Cast, End: m.Start + srd521.MajorImageSeconds, Digest: m.Digest()})
+	outcome := "The fixed-point sensory image appears for up to 10 minutes while you concentrate. It creates no physical creature, object, damage, condition or obstacle."
+	if spell == srd521.SilentImageSpell {
+		outcome = "The visual-only image appears at the chosen point for up to 10 minutes while you concentrate. No sound, smell, temperature, physical obstacle or damage is created."
+	}
+	r.Results = append(r.Results, srd521.CohortResult{Target: "Depiction", Outcome: outcome})
 	return nil
 }
 func (e *Engine) PreviewMajorImageObservation(ctx context.Context, campaign, actor uuid.UUID) (*game.ActionPreview, error) {
@@ -56,10 +68,10 @@ func (e *Engine) PreviewMajorImageObservation(ctx context.Context, campaign, act
 }
 func (e *Engine) PreviewMajorObservation(ctx context.Context, campaign, actor uuid.UUID, mode string) (*game.ActionPreview, error) {
 	intent := game.ActionIntent{ActorID: actor, Kind: mode}
-	if mode == srd521.MajorImageStudy {
+	if mode == srd521.MajorImageStudy || mode == srd521.SilentImageStudy {
 		intent.Kind = srd521.AbilityCheck
 		intent.EntryID = mode
-	} else if mode != srd521.MajorImageObserve && mode != srd521.MajorImageTouch {
+	} else if mode != srd521.MajorImageObserve && mode != srd521.MajorImageTouch && mode != srd521.SilentImageObserve && mode != srd521.SilentImageTouch {
 		return nil, ErrActionRefresh
 	}
 	if actor == uuid.Nil {
@@ -88,28 +100,28 @@ func saveMajorMark(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, m 
 	if err != nil {
 		return err
 	}
-	return guarded(ctx, tx, "UPDATE player_characters SET stats=jsonb_set(stats,ARRAY[$3::text],$4::jsonb),updated_at=clock_timestamp() WHERE campaign_id=$1 AND id=$2", campaign, actor, srd521.MajorImageMarkKey, raw)
+	return guarded(ctx, tx, "UPDATE player_characters SET stats=jsonb_set(stats,ARRAY[$3::text],$4::jsonb),updated_at=clock_timestamp() WHERE campaign_id=$1 AND id=$2", campaign, actor, srd521.DepictionMarkKey(m.Ruling.SpellID()), raw)
 }
 func saveMajorDiscerned(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, m srd521.MajorImageMark, action uuid.UUID, now int) error {
-	var saved struct {
-		Found []srd521.MajorImageDiscerned `json:"srd521_major_image_discerned"`
-	}
-	if json.Unmarshal(pc.Stats, &saved) != nil {
+	var outer map[string]json.RawMessage
+	var found []srd521.MajorImageDiscerned
+	key := srd521.DepictionDiscernedKey(m.Ruling.SpellID())
+	if json.Unmarshal(pc.Stats, &outer) != nil || (len(outer[key]) > 0 && json.Unmarshal(outer[key], &found) != nil) {
 		return ErrActionRefresh
 	}
-	saved.Found = slices.DeleteFunc(saved.Found, func(f srd521.MajorImageDiscerned) bool { return f.End <= now || f.Cast == m.Cast })
-	if len(saved.Found) >= 16 {
+	found = slices.DeleteFunc(found, func(f srd521.MajorImageDiscerned) bool { return f.End <= now || f.Cast == m.Cast })
+	if len(found) >= 16 {
 		return ErrActionRefresh
 	}
-	saved.Found = append(saved.Found, srd521.MajorImageDiscerned{Cast: m.Cast, Action: action, End: m.Start + srd521.MajorImageSeconds})
-	raw, err := json.Marshal(saved.Found)
+	found = append(found, srd521.MajorImageDiscerned{Cast: m.Cast, Action: action, End: m.Start + srd521.MajorImageSeconds})
+	raw, err := json.Marshal(found)
 	if err != nil {
 		return err
 	}
-	return guarded(ctx, tx, "UPDATE player_characters SET stats=jsonb_set(stats,ARRAY[$3::text],$4::jsonb),updated_at=clock_timestamp() WHERE campaign_id=$1 AND id=$2", campaign, pc.ID, srd521.MajorImageDiscernedKey, raw)
+	return guarded(ctx, tx, "UPDATE player_characters SET stats=jsonb_set(stats,ARRAY[$3::text],$4::jsonb),updated_at=clock_timestamp() WHERE campaign_id=$1 AND id=$2", campaign, pc.ID, key, raw)
 }
 func confirmMajorImageStudy(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, p *game.StoredAction, req PreparedAction, dice srd521.Dice) (*srd521.MajorImageStudyReceipt, error) {
-	if p.MajorObservation == nil || p.MajorObservation.Touch || req.Intent.Kind != srd521.AbilityCheck || req.Intent.EntryID != srd521.MajorImageStudy || req.TargetID != uuid.Nil || req.Intent.ActorID != pc.ID {
+	if p.MajorObservation == nil || p.MajorObservation.Touch || req.Intent.Kind != srd521.AbilityCheck || req.Intent.EntryID != srd521.DepictionStudyEntry(p.MajorObservation.Mark.Ruling.SpellID()) || req.TargetID != uuid.Nil || req.Intent.ActorID != pc.ID {
 		return nil, ErrActionRefresh
 	}
 	m, now := p.MajorObservation.Mark, p.MajorObservation.Now
@@ -138,11 +150,14 @@ func confirmMajorImageStudy(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, 
 			return nil, err
 		}
 		r.OutcomeText = "You discern the illusion. You see through it and its other sensory qualities are faint to you alone."
+		if m.Ruling.SpellID() == srd521.SilentImageSpell {
+			r.OutcomeText = "You discern the visual illusion. You see through it; other observers do not."
+		}
 	}
 	return r, nil
 }
 func confirmMajorImageTouch(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, p *game.StoredAction, req PreparedAction) (*srd521.MajorImageTouchReceipt, error) {
-	if p.MajorObservation == nil || !p.MajorObservation.Touch || req.Intent.Kind != srd521.MajorImageTouch || req.Intent.ActorID != pc.ID || req.TargetID != uuid.Nil {
+	if p.MajorObservation == nil || !p.MajorObservation.Touch || req.Intent.Kind != srd521.DepictionTouchKind(p.MajorObservation.Mark.Ruling.SpellID()) || req.Intent.ActorID != pc.ID || req.TargetID != uuid.Nil {
 		return nil, ErrActionRefresh
 	}
 	m, now := p.MajorObservation.Mark, p.MajorObservation.Now
@@ -152,5 +167,17 @@ func confirmMajorImageTouch(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, 
 	if err := saveMajorDiscerned(ctx, tx, campaign, pc, m, req.ActionID, now); err != nil {
 		return nil, err
 	}
-	return &srd521.MajorImageTouchReceipt{Cast: m.Cast, Discerned: true, OutcomeText: "Your hand passes through the depiction; you see through it and its other sensory qualities are faint to you alone."}, nil
+	outcome := "Your hand passes through the depiction; you see through it and its other sensory qualities are faint to you alone."
+	if m.Ruling.SpellID() == srd521.SilentImageSpell {
+		outcome = "Your hand passes through the image; you see through it, while other observers do not."
+	}
+	return &srd521.MajorImageTouchReceipt{Cast: m.Cast, Discerned: true, OutcomeText: outcome}, nil
+}
+
+func setDepictionReceipt(r *srd521.CohortCastReceipt, spell string, receipt *srd521.MajorImageCastReceipt) {
+	if spell == srd521.SilentImageSpell {
+		r.SilentImage = receipt
+	} else {
+		r.MajorImage = receipt
+	}
 }

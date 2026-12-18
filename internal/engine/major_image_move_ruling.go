@@ -44,7 +44,7 @@ func (e *Engine) SetMajorImageMoveRuling(ctx context.Context, campaign, owner, a
 		return err
 	}
 	m := game.ReadLiveMajorImage(ctx, tx, campaign, pc, now)
-	if m == nil || r.Destination.Scene != *pc.CurrentLocationID || !r.ValidFor(*m) || !game.ValidateMajorImageMoveObservers(ctx, tx, campaign, owner, actor, r.Destination) {
+	if m == nil || r.Destination.SpellID() != srd521.MajorImageSpell || r.Destination.Scene != *pc.CurrentLocationID || !r.ValidFor(*m) || !game.ValidateMajorImageMoveObservers(ctx, tx, campaign, owner, actor, r.Destination) {
 		return RulingRefusal{Reason: "Invalid current Major Image movement ruling or observer."}
 	}
 	raw, err := json.Marshal(r)

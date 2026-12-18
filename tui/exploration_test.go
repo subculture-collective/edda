@@ -605,7 +605,7 @@ func TestTUIMajorImageReadOnlyObserver(t *testing.T) {
 
 func (m *explorationMock) PreviewMajorObservation(_ context.Context, _ uuid.UUID, actor uuid.UUID, mode string) (*game.ActionPreview, error) {
 	intent := game.ActionIntent{ActorID: actor, Kind: mode}
-	if mode == srd521.MajorImageStudy {
+	if mode == srd521.MajorImageStudy || mode == srd521.SilentImageStudy {
 		intent.Kind = srd521.AbilityCheck
 		intent.EntryID = mode
 	}
@@ -634,6 +634,38 @@ func TestTUIMajorImageStudyAndContact(t *testing.T) {
 	m.fail = false
 	u.send("/confirm-touch-major-image")
 	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || u.a.records.gm.majorTouchRequest != nil {
+		t.Fatal("retry identity")
+	}
+}
+
+func TestTUISilentImageStudyAndContact(t *testing.T) {
+	m := &explorationMock{}
+	u := newExplorationTUI(t, m)
+	actor := uuid.New()
+	u.send("/observe-silent-image " + actor.String())
+	u.send("/confirm-observe-silent-image")
+	if len(m.requests) != 0 || u.a.records.gm.silentStudyRequest != nil {
+		t.Fatal("observation committed")
+	}
+	u.send("/study-silent-image " + actor.String())
+	p := u.a.records.gm.silentStudyRequest
+	if p == nil || p.Intent.ActorID != actor || p.Intent.EntryID != srd521.SilentImageStudy {
+		t.Fatalf("study %+v", p)
+	}
+	u.send("/cancel-study-silent-image")
+	if len(m.requests) != 0 || u.a.records.gm.silentStudyRequest != nil {
+		t.Fatal("cancel committed")
+	}
+	u.send("/touch-silent-image " + actor.String())
+	p = u.a.records.gm.silentTouchRequest
+	if p == nil || p.Intent.ActorID != actor || p.Intent.Kind != srd521.SilentImageTouch {
+		t.Fatalf("contact %+v", p)
+	}
+	m.fail = true
+	u.send("/confirm-touch-silent-image")
+	m.fail = false
+	u.send("/confirm-touch-silent-image")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || u.a.records.gm.silentTouchRequest != nil {
 		t.Fatal("retry identity")
 	}
 }

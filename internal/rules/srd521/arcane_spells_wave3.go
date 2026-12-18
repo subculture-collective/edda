@@ -85,6 +85,7 @@ const DivinationAnswerMax = 200
 
 // arcaneWave3Spells are the third wave's casting contracts.
 var arcaneWave3Spells = []CohortSpell{
+	{ID: SilentImageSpell, Label: "Silent Image", Level: 1, Casting: CastingAction, RangeFeet: 60, Somatic: true, MaterialText: "a bit of fleece", Concentration: MajorImageSeconds},
 	{ID: MajorImageSpell, Label: "Major Image", Level: 3, Casting: CastingAction, RangeFeet: 120, Somatic: true, MaterialText: "a bit of fleece", Concentration: MajorImageSeconds},
 	{ID: MinorIllusionSpell, Label: "Minor Illusion", Casting: CastingAction, RangeFeet: 30, Somatic: true, NoVerbal: true, MaterialText: "a bit of fleece"},
 	{ID: MisleadSpell, Label: "Mislead", Level: 5, Casting: CastingAction, NoVerbal: true, Somatic: true, Concentration: 3600},
@@ -113,7 +114,7 @@ var arcaneWave3Spells = []CohortSpell{
 // answer or a small saved effect, not damage or a condition.
 func IsArcaneUtility(id string) bool {
 	switch id {
-	case MisleadSpell, MajorImageSpell, ProgrammedIllusionSpell, MinorIllusionSpell, PrivateSanctumSpell, IllusoryScriptSpell, ScryingSpell, MagicMouthSpell, InstantSummonsSpell, GlibnessSpell, SpeakDeadSpell, ContactOtherPlaneSpell, IdentifySpell, LegendLoreSpell, PrestidigitationSpell, AugurySpell, DivinationSpell, ContinualFlameSpell:
+	case SilentImageSpell, MisleadSpell, MajorImageSpell, ProgrammedIllusionSpell, MinorIllusionSpell, PrivateSanctumSpell, IllusoryScriptSpell, ScryingSpell, MagicMouthSpell, InstantSummonsSpell, GlibnessSpell, SpeakDeadSpell, ContactOtherPlaneSpell, IdentifySpell, LegendLoreSpell, PrestidigitationSpell, AugurySpell, DivinationSpell, ContinualFlameSpell:
 		return true
 	}
 	return IsPaladinWave3Utility(id)
@@ -144,6 +145,8 @@ func arcaneWave3Choices(id string) []SpellChoice {
 			{ID: PrivateSanctumExpand, Label: "Expand the cube by 100 feet per paid slot level above 4"},
 			{ID: PrivateSanctumStatus, Label: "Review your ward (no action or slot)", Slotless: true},
 		}
+	case SilentImageSpell:
+		return []SpellChoice{{ID: SilentImageMove, Label: "Move the live visual image (Magic action; no slot)", Slotless: true}}
 	case MajorImageSpell:
 		return []SpellChoice{{ID: MajorImageMove, Label: "Move or naturally alter the live image (Magic action; no slot)", Slotless: true}}
 	case MinorIllusionSpell:

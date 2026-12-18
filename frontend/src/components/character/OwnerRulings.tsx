@@ -69,6 +69,7 @@ export function OwnerRulings({ campaign, actor }: { campaign: CampaignResponse; 
     <ScaledTravel key={campaign.id + actor + "special"} campaignId={campaign.id} actorId={actor} mode="special" />
     <DeepWaterSwim key={campaign.id + actor + "swim"} campaignId={campaign.id} actorId={actor} />
  <MajorImageControl key={"major:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>
+ <MajorImageControl key={"silent:"+campaign.id+actor} campaignId={campaign.id} actorId={actor} source="silent"/>
  <IllusionSoundControl key={"sound:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>
  <BurningHazardControl key={"burning:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>
   </section>;

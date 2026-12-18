@@ -39,7 +39,7 @@ func (e *Engine) SetMajorImageRuling(ctx context.Context, campaign, owner, actor
 	if json.Unmarshal(pc.Stats, &envelope) != nil || !srd521.CohortEntitledAt(&envelope.Build, srd521.CasterClassLevel(sheet), srd521.MajorImageSpell) {
 		return ErrRulingNotFound
 	}
-	if r.Scene != *pc.CurrentLocationID || !game.ValidateMajorImageObservers(ctx, tx, campaign, owner, actor, r) {
+	if r.SpellID() != srd521.MajorImageSpell || r.Scene != *pc.CurrentLocationID || !game.ValidateMajorImageObservers(ctx, tx, campaign, owner, actor, r) {
 		return RulingRefusal{Reason: "Invalid Major Image ruling or observer."}
 	}
 	raw, err := json.Marshal(r)

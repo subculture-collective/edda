@@ -55,3 +55,29 @@ func TestMajorImageMoveRangeAndSource(t *testing.T) {
 		t.Fatal("range")
 	}
 }
+
+func TestSilentImageExactSource(t *testing.T) {
+	spell, ok := CohortSpellByID(SilentImageSpell)
+	if !ok || spell.Level != 1 || spell.RangeFeet != 60 || spell.Concentration != 600 || !spell.Somatic || spell.NoVerbal || spell.MaterialText == "" {
+		t.Fatalf("source %+v", spell)
+	}
+	n := 60
+	yes, no := true, false
+	old := 80
+	d := MajorImageRuling{Spell: SilentImageSpell, Scene: uuid.New(), Point: "Point", Distance: &n, ClearPath: &yes, Visible: &no, Kind: "creature", Dimensions: []int{15, 15, 15}, Appearance: "A figure", Observers: []uuid.UUID{uuid.New()}}
+	m := MajorImageMark{Cast: uuid.New(), Caster: uuid.New(), Start: 10, DC: 15, Ruling: d, Slot: 1}
+	c := &Concentration{ID: m.Cast.String(), Spell: SilentImageSpell, StartedAt: 10, ExpiresAt: 610}
+	if !m.Live(c, 609) || m.Live(c, 610) {
+		t.Fatal("source duration")
+	}
+	dest := d
+	dest.Point = "Another"
+	move := MajorImageMoveRuling{Cast: m.Cast, FromAction: m.Cast, PriorPoint: d.Point, CurrentDistance: &old, Destination: dest}
+	if !move.ValidFor(m) {
+		t.Fatal("old distance imposed")
+	}
+	d.Sound = "bell"
+	if d.Valid() {
+		t.Fatal("nonvisual")
+	}
+}

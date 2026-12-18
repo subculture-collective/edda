@@ -9,6 +9,94 @@ import (
 )
 
 const MajorImageSpell = "major-image"
+const SilentImageSpell = "silent-image"
+const SilentImageSource = prefix + "spells/silent-image"
+const SilentImageMove = "move-silent-image"
+const SilentImageObserve = "observe-silent-depiction"
+const SilentImageStudy = "study-silent-depiction"
+const SilentImageTouch = "interact-silent-depiction"
+const SilentImageRulingKey = "srd521_silent_image_ruling"
+const SilentImageMoveKey = "srd521_silent_image_move"
+const SilentImageMarkKey = "srd521_silent_image_mark"
+const SilentImageDiscernedKey = "srd521_silent_image_discerned"
+
+func DepictionSpell(id string) bool { return id == MajorImageSpell || id == SilentImageSpell }
+func DepictionMoveChoice(id string) string {
+	if id == SilentImageSpell {
+		return SilentImageMove
+	}
+	if id == MajorImageSpell {
+		return MajorImageMove
+	}
+	return ""
+}
+func DepictionStudyEntry(id string) string {
+	if id == SilentImageSpell {
+		return SilentImageStudy
+	}
+	if id == MajorImageSpell {
+		return MajorImageStudy
+	}
+	return ""
+}
+func DepictionTouchKind(id string) string {
+	if id == SilentImageSpell {
+		return SilentImageTouch
+	}
+	if id == MajorImageSpell {
+		return MajorImageTouch
+	}
+	return ""
+}
+func DepictionRulingKey(id string) string {
+	if id == SilentImageSpell {
+		return SilentImageRulingKey
+	}
+	if id == MajorImageSpell {
+		return MajorImageRulingKey
+	}
+	return ""
+}
+func DepictionMoveKey(id string) string {
+	if id == SilentImageSpell {
+		return SilentImageMoveKey
+	}
+	if id == MajorImageSpell {
+		return MajorImageMoveKey
+	}
+	return ""
+}
+func DepictionMarkKey(id string) string {
+	if id == SilentImageSpell {
+		return SilentImageMarkKey
+	}
+	if id == MajorImageSpell {
+		return MajorImageMarkKey
+	}
+	return ""
+}
+func DepictionDiscernedKey(id string) string {
+	if id == SilentImageSpell {
+		return SilentImageDiscernedKey
+	}
+	if id == MajorImageSpell {
+		return MajorImageDiscernedKey
+	}
+	return ""
+}
+func DepictionInitialSlot(id string, slot int) bool {
+	return (id == MajorImageSpell && slot == 3) || (id == SilentImageSpell && slot >= 1 && slot <= 9)
+}
+func DepictionObserverSpell(kind, entry string) string {
+	if kind == SilentImageObserve || kind == SilentImageTouch || (kind == AbilityCheck && entry == SilentImageStudy) {
+		return SilentImageSpell
+	}
+	if kind == MajorImageObserve || kind == MajorImageTouch || (kind == AbilityCheck && entry == MajorImageStudy) {
+		return MajorImageSpell
+	}
+	return ""
+}
+
 const MajorImageSource = prefix + "spells/major-image"
 const MajorImageObserve = "observe-scene-image"
 const MajorImageMove = "move-image"
@@ -36,19 +124,42 @@ type MajorImageRuling struct {
 	Temperature    string      `json:"temperature"`
 	Observers      []uuid.UUID `json:"observers"`
 	TouchObservers []uuid.UUID `json:"touch_observers,omitempty"`
+	Spell          string      `json:"spell,omitempty"`
 }
 
+func (d MajorImageRuling) SpellID() string {
+	if d.Spell == SilentImageSpell {
+		return SilentImageSpell
+	}
+	if d.Spell == "" {
+		return MajorImageSpell
+	}
+	return ""
+}
 func (d MajorImageRuling) Valid() bool     { return d.valid(true) }
 func (d MajorImageRuling) ValidMove() bool { return d.valid(false) }
 func (d MajorImageRuling) valid(placement bool) bool {
-	if d.Scene == uuid.Nil || !illusionText(d.Point) || d.Distance == nil || *d.Distance < 0 || *d.Distance > 120 || d.ClearPath == nil || (placement && !*d.ClearPath) || d.Visible == nil || (placement && !*d.Visible) || !slices.Contains([]string{"object", "creature", "phenomenon"}, d.Kind) || len(d.Dimensions) != 3 || !illusionText(d.Appearance) || !illusionText(d.Sound) || !illusionText(d.Smell) || !slices.Contains([]string{"cold", "cool", "neutral", "warm", "hot"}, d.Temperature) || len(d.Observers) < 1 || len(d.Observers) > 16 {
+	spell := d.SpellID()
+	limit, cube := 120, 20
+	if spell == SilentImageSpell {
+		limit, cube = 60, 15
+	}
+	if !DepictionSpell(spell) || d.Scene == uuid.Nil || !illusionText(d.Point) || d.Distance == nil || *d.Distance < 0 || *d.Distance > limit || d.ClearPath == nil || (placement && !*d.ClearPath) || d.Visible == nil || (placement && spell == MajorImageSpell && !*d.Visible) || !slices.Contains([]string{"object", "creature", "phenomenon"}, d.Kind) || len(d.Dimensions) != 3 || !illusionText(d.Appearance) || len(d.Observers) < 1 || len(d.Observers) > 16 {
+		return false
+	}
+	if spell == SilentImageSpell {
+		if d.Sound != "" || d.Smell != "" || d.Temperature != "" {
+			return false
+		}
+	} else if !illusionText(d.Sound) || !illusionText(d.Smell) || !slices.Contains([]string{"cold", "cool", "neutral", "warm", "hot"}, d.Temperature) {
 		return false
 	}
 	for _, v := range d.Dimensions {
-		if v < 1 || v > 20 {
+		if v < 1 || v > cube {
 			return false
 		}
 	}
+
 	seen := map[uuid.UUID]bool{}
 	for _, v := range d.Observers {
 		if v == uuid.Nil || seen[v] {
@@ -75,7 +186,7 @@ type MajorImageMoveRuling struct {
 }
 
 func (d MajorImageMoveRuling) ValidFor(m MajorImageMark) bool {
-	return d.Cast == m.Cast && d.FromAction == m.Action() && d.PriorPoint == m.Ruling.Point && d.CurrentDistance != nil && *d.CurrentDistance >= 0 && *d.CurrentDistance <= 120 && d.Destination.ValidMove() && d.Destination.Scene == m.Ruling.Scene && d.Destination.Point != m.Ruling.Point && d.Destination.Kind == m.Ruling.Kind && slices.Equal(d.Destination.Dimensions, m.Ruling.Dimensions) && d.Destination.Smell == m.Ruling.Smell && d.Destination.Temperature == m.Ruling.Temperature
+	return d.Cast == m.Cast && d.FromAction == m.Action() && d.PriorPoint == m.Ruling.Point && ((m.Ruling.SpellID() == MajorImageSpell && d.CurrentDistance != nil && *d.CurrentDistance >= 0 && *d.CurrentDistance <= 120) || (m.Ruling.SpellID() == SilentImageSpell && (d.CurrentDistance == nil || *d.CurrentDistance >= 0))) && d.Destination.SpellID() == m.Ruling.SpellID() && d.Destination.ValidMove() && d.Destination.Scene == m.Ruling.Scene && d.Destination.Point != m.Ruling.Point && d.Destination.Kind == m.Ruling.Kind && slices.Equal(d.Destination.Dimensions, m.Ruling.Dimensions) && d.Destination.Smell == m.Ruling.Smell && d.Destination.Temperature == m.Ruling.Temperature
 }
 
 type MajorImageMark struct {
@@ -86,10 +197,17 @@ type MajorImageMark struct {
 	Ruling       MajorImageRuling `json:"ruling"`
 	Latest       *uuid.UUID       `json:"latest_action_id,omitempty"`
 	OriginDigest string           `json:"origin_digest,omitempty"`
+	Slot         int              `json:"slot,omitempty"`
 }
 
+func (m MajorImageMark) InitialSlot() int {
+	if m.Ruling.SpellID() == SilentImageSpell {
+		return m.Slot
+	}
+	return 3
+}
 func (m MajorImageMark) Live(c *Concentration, now int) bool {
-	return ((m.Latest == nil && m.OriginDigest == "") || (m.Latest != nil && *m.Latest != uuid.Nil && *m.Latest != m.Cast && len(m.OriginDigest) == 64)) && m.Cast != uuid.Nil && m.Caster != uuid.Nil && m.Start >= 0 && m.DC >= 1 && m.DC <= 30 && ((m.Latest == nil && m.Ruling.Valid()) || (m.Latest != nil && m.Ruling.ValidMove())) && c != nil && c.ID == m.Cast.String() && c.Spell == MajorImageSpell && c.StartedAt == m.Start && c.ExpiresAt == m.Start+MajorImageSeconds && c.Choice == "" && len(c.RecipientIDs) == 0 && c.RecipientID == "" && !c.Extended && now >= m.Start && now < c.ExpiresAt
+	return ((m.Latest == nil && m.OriginDigest == "") || (m.Latest != nil && *m.Latest != uuid.Nil && *m.Latest != m.Cast && len(m.OriginDigest) == 64)) && m.Cast != uuid.Nil && m.Caster != uuid.Nil && m.Start >= 0 && m.DC >= 1 && m.DC <= 30 && ((m.Latest == nil && m.Ruling.Valid()) || (m.Latest != nil && m.Ruling.ValidMove())) && c != nil && c.ID == m.Cast.String() && DepictionInitialSlot(m.Ruling.SpellID(), m.InitialSlot()) && (m.Ruling.SpellID() != MajorImageSpell || m.Slot == 0) && c.Spell == m.Ruling.SpellID() && c.StartedAt == m.Start && c.ExpiresAt == m.Start+MajorImageSeconds && c.Choice == "" && len(c.RecipientIDs) == 0 && c.RecipientID == "" && !c.Extended && now >= m.Start && now < c.ExpiresAt
 }
 func (m MajorImageMark) PerceivedBy(actor uuid.UUID) bool {
 	return actor != m.Caster && slices.Contains(m.Ruling.Observers, actor)
@@ -117,16 +235,22 @@ type MajorImageCastReceipt struct {
 }
 
 func CanDismissMajorImage(b *Build, sheet *CharacterSheet, now int) bool {
+	return canDismissDepiction(b, sheet, now, MajorImageSpell)
+}
+func CanDismissSilentImage(b *Build, sheet *CharacterSheet, now int) bool {
+	return canDismissDepiction(b, sheet, now, SilentImageSpell)
+}
+func canDismissDepiction(b *Build, sheet *CharacterSheet, now int, id string) bool {
 	if b == nil || b.Class != "sorcerer" || b.Casting == nil || sheet == nil || !IsClassFeatureFixture(sheet) || sheet.HP.Value <= 0 {
 		return false
 	}
 	c := b.Casting.Concentration
-	spell, known := CohortSpellByID(MajorImageSpell)
-	return known && c != nil && c.Spell == MajorImageSpell && validMajorImageID(c.ID) && c.StartedAt <= now && now < c.ExpiresAt && c.ExpiresAt-c.StartedAt == MajorImageSeconds && c.Choice == "" && CohortEntitledFor(b, CasterClassLevel(sheet), spell, "")
+	spell, known := CohortSpellByID(id)
+	return known && c != nil && c.Spell == id && validMajorImageID(c.ID) && c.StartedAt <= now && now < c.ExpiresAt && c.ExpiresAt-c.StartedAt == MajorImageSeconds && c.Choice == "" && CohortEntitledFor(b, CasterClassLevel(sheet), spell, "")
 }
 func DismissMajorImage(b *Build, sheet *CharacterSheet, now int) *EffectReceipt {
 	c := b.Casting.Concentration
-	r := &EffectReceipt{RulesVersion: "srd-5.2.1", Kind: EndConcentration, Before: c, TimeBefore: now, TimeAfter: now, SlotsBefore: totalCastSlots(sheet), SlotsAfter: totalCastSlots(sheet), HPBefore: sheet.HP.Value, HPAfter: sheet.HP.Value, HitDiceBefore: b.HitDice, HitDiceAfter: b.HitDice, SourceIDs: []string{MajorImageSource, prefix + "rules-glossary/concentration"}, Reason: "Major Image concentration ended voluntarily; no action or spell slot."}
+	r := &EffectReceipt{RulesVersion: "srd-5.2.1", Kind: EndConcentration, Before: c, TimeBefore: now, TimeAfter: now, SlotsBefore: totalCastSlots(sheet), SlotsAfter: totalCastSlots(sheet), HPBefore: sheet.HP.Value, HPAfter: sheet.HP.Value, HitDiceBefore: b.HitDice, HitDiceAfter: b.HitDice, SourceIDs: []string{SourceID(c.Spell), prefix + "rules-glossary/concentration"}, Reason: "The image concentration ended voluntarily; no action or spell slot."}
 	b.Casting.Concentration = nil
 	return r
 }

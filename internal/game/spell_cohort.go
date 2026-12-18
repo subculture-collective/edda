@@ -1381,6 +1381,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 		return result, nil
 	}
+	if spell.ID == srd521.SilentImageSpell && (envelope.Build.Class != "sorcerer" || !((choice == "" && srd521.DepictionInitialSlot(spell.ID, intent.SlotLevel)) || (choice == srd521.SilentImageMove && intent.SlotLevel == 0)) || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
+		preview.Reason = "Silent Image requires the isolated Sorcerer slot or its actual slotless Magic movement."
+		return result, nil
+	}
 	if spell.ID == srd521.MajorImageSpell && (envelope.Build.Class != "sorcerer" || !((choice == "" && intent.SlotLevel == 3) || (choice == srd521.MajorImageMove && intent.SlotLevel == 0)) || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
 		preview.Reason = "Major Image currently supports the isolated Sorcerer initial level 3 cast and its own slotless Magic movement. Slot 4+ persistence remains unavailable."
 		return result, nil
@@ -2142,7 +2146,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if plan.PrivateSanctum != nil {
 		revision = append(revision, plan.PrivateSanctum)
 	}
-	if plan.Spell.ID == srd521.MajorImageSpell {
+	if srd521.DepictionSpell(plan.Spell.ID) {
 		revision = append(revision, plan.MajorImage, plan.MajorImageMove)
 	}
 	if plan.Spell.ID == srd521.MinorIllusionSpell {
@@ -2347,7 +2351,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			if plan.MisleadOperation != nil && plan.MisleadOperation.Route != nil {
 				preview.Options = append(preview.Options, fmt.Sprintf("Direct your double along the authorized %d-foot route and use your staged performance.", *plan.MisleadOperation.Route.Distance))
 			}
-		case srd521.MajorImageMove, srd521.CohortBreak:
+		case srd521.SilentImageMove, srd521.MajorImageMove, srd521.CohortBreak:
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
 		case srd521.CohortShake:
 			preview.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}
