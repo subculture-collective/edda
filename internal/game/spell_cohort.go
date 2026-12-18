@@ -146,6 +146,7 @@ type CohortPlan struct {
 	MajorImageMove   *MajorImageMovePlan
 	DisguiseSelf     *srd521.DisguiseRuling
 	Seeming          []SeemingTargetPlan
+	FlamingSphere  *FlamingSpherePlan
 	// Material is the owned costly component the cast consumes.
 	Material           *CohortMaterial
 	Lore               *srd521.LegendLoreSubject
@@ -1204,6 +1205,7 @@ var cohortRules = map[string]string{
 	srd521.BaneSpell:                      "Up to three creatures you can see within 30 feet, one more for each slot level above 1, make a Charisma saving throw, Concentration up to 1 minute. A creature that fails subtracts 1d4 from each attack roll and saving throw it makes until the spell ends; ability checks are not affected. Encounter only: the creature's rolls are made there. A creature needs its ruled Charisma save.",
 	srd521.RayOfEnfeeblementSpell:         "A creature you can see within 60 feet makes a Constitution saving throw, Concentration up to 1 minute. Failure: Disadvantage on Strength-based D20 Tests and 1d8 subtracted from all its damage rolls; at the end of each of its turns it saves again, a success ending the spell. Success: its next attack roll before the start of your next turn has Disadvantage. Encounter only.",
 	srd521.HideousLaughterSpell:           "A creature you can see within 30 feet, one more for each slot level above 1, makes a Wisdom saving throw, Concentration up to 1 minute. Failure: the Prone and Incapacitated conditions for the duration, and it can't end Prone on itself. At the end of each of its turns and each time it takes damage it saves again, with Advantage after damage; a success ends the spell on it. Encounter only.",
+	srd521.FlamingSphereSpell:             "Action, 60 feet, V/S/M wax, Concentration 1 minute. Stationary 5-foot-diameter sphere in actual unoccupied ground, Bright Light 20 feet and Dim Light 20 feet farther. Actual contact ignites known unattended flammable objects. Placement does not damage creatures. Movement and combat damage remain unavailable.",
 	srd521.DarknessSpell:                  "Magical Darkness fills a ruled 15-foot-radius Sphere at a point within 60 feet, Concentration up to 10 minutes. Darkvision can't see through it, nonmagical light can't illuminate it, and Devil's Sight can. A creature ruled inside can't be seen by one without Devil's Sight: attacks against it have Disadvantage and its own attacks Advantage. A Continual Flame on an object you carry is dispelled when you are ruled inside. Making the darkness from an object is not offered.",
 	srd521.PhantasmalKillerSpell:          "A creature you can see within 120 feet makes a Wisdom saving throw, Concentration up to 1 minute. Failure: 4d10 Psychic damage, and Disadvantage on ability checks and attack rolls for the duration; at the end of each of its turns it saves again, taking the damage again on a failure and ending the spell on a success. Success: half damage, and the spell ends. +1d10 for each slot level above 4. Encounter only.",
 	srd521.CommandSpell:                   "Each creature you can see within 60 feet, one for each slot level, makes a Wisdom saving throw or follows your one-word command on its next turn: Approach (it moves toward you and ends its turn within 5 feet of you), Drop (it drops what it holds and ends its turn), Flee (it spends its turn moving away from you), Grovel (it falls Prone and ends its turn) or Halt (it doesn't move and takes no action or Bonus Action). Encounter only.",
@@ -1425,6 +1427,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	if spell.ID == srd521.MajorImageSpell && (envelope.Build.Class != "sorcerer" || !((choice == "" && intent.SlotLevel == 3) || (choice == srd521.MajorImageMove && intent.SlotLevel == 0)) || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
 		preview.Reason = "Major Image currently supports the isolated Sorcerer initial level 3 cast and its own slotless Magic movement. Slot 4+ persistence remains unavailable."
+		return result,nil
+	}
+	if spell.ID == srd521.FlamingSphereSpell && (envelope.Build.Class != "sorcerer" || choice != "" || intent.SlotLevel != 2 || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
+		preview.Reason = "Only the isolated Sorcerer level-two stationary placement is qualified."
 		return result, nil
 	}
 	if spell.ID == srd521.MinorIllusionSpell && (envelope.Build.Class != "sorcerer" || (choice != srd521.MinorIllusionSound && choice != srd521.MinorIllusionImage) || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
@@ -1546,6 +1552,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 	case spell.ID == srd521.PrivateSanctumSpell:
 		blocked, err = preparePrivateSanctum(ctx, database, campaign, pc, plan, intent.SlotLevel, now, lock)
+	case spell.ID == srd521.FlamingSphereSpell:
+		blocked, err = prepareFlamingSphere(ctx, database, campaign, pc, plan, now, lock)
 	case srd521.IsArcaneUtility(spell.ID):
 		blocked, err = prepareUtility(ctx, database, campaign, pc, plan, casting, rangeFeet, now, lock)
 	case srd521.IsCircleSpell(spell.ID):
@@ -2201,6 +2209,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		worn = []bool{blocked == ""}
 	}
 	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.SunburstOverlap, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot, plan.BreathType}
+	if plan.FlamingSphere != nil {
+		revision = append(revision, plan.FlamingSphere)
+	}
 	if plan.FamiliarTouch != nil {
 		revision = append(revision, plan.FamiliarTouch)
 	}

@@ -117,6 +117,20 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return nil, err
 		}
 	}
+	if result.Preview.Available && intent.Kind == combat.EncounterStart {
+		clock, err := ReadSpellClock(ctx, database, campaign.ID)
+		if err != nil {
+			return nil, err
+		}
+		live, err := SceneHasLiveSphere(ctx, database, campaign.ID, pc, clock)
+		if err != nil {
+			return nil, err
+		}
+		if live {
+			result.Preview.Available = false
+			result.Preview.Reason = "Stationary Flaming Sphere combat damage and movement are not qualified; end its Concentration before beginning an encounter."
+		}
+	}
 	championInitiative := false
 	if intent.Kind == combat.EncounterStart && intent.EntryID == "" {
 		sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)

@@ -311,3 +311,26 @@ func (h *ActionHandlers) DeclareSunburstOverlap(w http.ResponseWriter, r *http.R
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
+func (h *ActionHandlers) DeclareFlamingSphere(w http.ResponseWriter, r *http.Request) {
+	campaign, user, gm, ok := h.rulingRequest(w, r)
+	if !ok {
+		return
+	}
+	service, ok := gm.(interface {
+		DeclareFlamingSphere(context.Context, uuid.UUID, uuid.UUID, game.FlamingSphereRuling) error
+	})
+	if !ok {
+		writeError(w, 503, "GM rulings unavailable")
+		return
+	}
+	var d game.FlamingSphereRuling
+	if !decodeRuling(w, r, &d) {
+		return
+	}
+	if err := service.DeclareFlamingSphere(r.Context(), campaign, user, d); err != nil {
+		h.writeRulingError(w, err, "Flaming Sphere scene not found")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

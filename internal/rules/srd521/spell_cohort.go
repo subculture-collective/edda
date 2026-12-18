@@ -191,6 +191,9 @@ var LocateObjectKinds = strings.Fields("book coin document jewelry key ring tool
 
 // CohortSpellByID returns a cohort spell's contract.
 func CohortSpellByID(id string) (CohortSpell, bool) {
+	if id == FlamingSphereSpell {
+		return FlamingSphereContract(), true
+	}
 	for _, s := range slices.Concat(cohortSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells, paladinWave3Spells, warlockCohortSpells, warlockAreaSpells, warlockReactionSpells, reactionSpells, bardCohortSpells, bardAreaSpells, coverageAreaSpells, coverageHealSpells, coverageEffectSpells, coverage2Spells(), coverage3Spells, coverage3AreaSpells, coverage4Spells(), coverage5Spells, coverage6Spells, coverage6AreaSpells, coverage7AreaSpells) {
 		if s.ID == id {
 			return s, true
@@ -800,6 +803,7 @@ type CohortCastReceipt struct {
 	Seeming              *SeemingCastReceipt       `json:"seeming,omitempty"`
 	HallucinatoryTerrain *HallucinatoryMark        `json:"hallucinatory_terrain,omitempty"`
 	TerrainPresentation  *TerrainPresentation      `json:"terrain_presentation,omitempty"`
+	FlamingSphere    *FlamingSphereCastReceipt `json:"flaming_sphere,omitempty"`
 	// Dice is the one effect roll: Sacred Flame damage or Mass Healing Word.
 	Dice  []int `json:"dice,omitempty"`
 	Total int   `json:"total,omitempty"`

@@ -83,7 +83,7 @@ func (a *App) enableRulings(user uuid.UUID) {
 	}
 }
 
-const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm backpack-volume ITEM-ID MILLIFTCUBED · /gm movement walk|climb|swim not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm script-read ITEM-ID FEET readable|unreadable clear|blocked known-effect|unknown-effect · /gm sunburst-overlap FEET · /gm hearing (private current listener contacts) · /gm illusion JSON (sound or image declaration; then /confirm-gm) · /gm major-image JSON (sensory depiction; then /confirm-gm) · /gm major-image-move JSON (current live move; then /confirm-gm) · /gm silent-image or /gm silent-image-move JSON (visual-only source; then /confirm-gm) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm food 0 | /gm food 1|2|3 NUMBER discard | /gm food 4 NUMBER · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat · /gm oil-square FEET current|step [creature IDs]"
+const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm backpack-volume ITEM-ID MILLIFTCUBED · /gm movement walk|climb|swim not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm script-read ITEM-ID FEET readable|unreadable clear|blocked known-effect|unknown-effect · /gm sunburst-overlap FEET · /gm hearing (private current listener contacts) · /gm illusion JSON (sound or image declaration; then /confirm-gm) · /gm major-image JSON (sensory depiction; then /confirm-gm) · /gm major-image-move JSON (current live move; then /confirm-gm) · /gm silent-image or /gm silent-image-move JSON (visual-only source; then /confirm-gm) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm food 0 | /gm food 1|2|3 NUMBER discard | /gm food 4 NUMBER · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat · /gm oil-square FEET current|step [creature IDs] · /gm flaming-sphere FEET [contact=NUMBER] [light=NUMBER:FEET]"
 
 func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 	if cmd, handled := a.updateDruidic(msg); handled {
@@ -195,6 +195,15 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		if g.scene.SunburstOverlapRevision != "" {
 			text += fmt.Sprintf("Current known Darkness slot %d. /gm sunburst-overlap FEET declares actual center separation. ", g.scene.SunburstDarknessSlot)
+		}
+		if g.scene.FlamingSphereRevision != "" {
+			text += "Stationary Flaming Sphere: /gm flaming-sphere FEET [contact=NUMBER] [light=NUMBER:FEET]. Confirm actual unoccupied ground. "
+			for i, o := range g.scene.FlamingSphereObjects {
+				text += fmt.Sprintf("contact %d: %s; ", i+1, o.Name)
+			}
+			for i, t := range g.scene.FlamingSphereTargets {
+				text += fmt.Sprintf("light %d: %s; ", i+1, t.Name)
+			}
 		}
 		if g.scene.IceRevision != "" {
 			text += fmt.Sprintf("Ice occupancy tracked: %t, currently on ice: %t. ", g.scene.IceTracked, g.scene.IceOccupied)
@@ -933,6 +942,49 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			}
 			summary = fmt.Sprintf("Confirm actual level 5-foot Oil square, %d feet, %s membership of %d known creatures", feet, fields[3], len(members))
 			g.pending = func() tea.Msg { return gmSavedMsg{service.DeclareOilSquare(ctx, campaign, owner, d)} }
+		case fields[1] == "flaming-sphere" && len(fields) >= 3 && s.Location != nil && s.FlamingSphereRevision != "":
+			service, ok := service.(interface {
+				DeclareFlamingSphere(context.Context, uuid.UUID, uuid.UUID, game.FlamingSphereRuling) error
+			})
+			if !ok {
+				break
+			}
+			feet, err := strconv.Atoi(fields[2])
+			if err != nil {
+				break
+			}
+			yes := true
+			d := game.FlamingSphereRuling{Actor: s.Actor, Location: *s.Location, Revision: s.FlamingSphereRevision, Distance: &feet, Diameter: 5, Ground: &yes, Unoccupied: &yes, ClearPath: &yes, Contacts: []uuid.UUID{}, LightTargets: []game.SphereLightTarget{}}
+			valid := true
+			for _, a := range fields[3:] {
+				if raw, ok := strings.CutPrefix(a, "contact="); ok {
+					n, err := strconv.Atoi(raw)
+					if err != nil || n < 1 || n > len(s.FlamingSphereObjects) {
+						valid = false
+						break
+					}
+					d.Contacts = append(d.Contacts, s.FlamingSphereObjects[n-1].ID)
+					continue
+				}
+				if raw, ok := strings.CutPrefix(a, "light="); ok {
+					idx, dist, sep := strings.Cut(raw, ":")
+					n, err := strconv.Atoi(idx)
+					f, derr := strconv.Atoi(dist)
+					if !sep || err != nil || derr != nil || n < 1 || n > len(s.FlamingSphereTargets) {
+						valid = false
+						break
+					}
+					d.LightTargets = append(d.LightTargets, game.SphereLightTarget{ID: s.FlamingSphereTargets[n-1].ID, Distance: f})
+					continue
+				}
+				valid = false
+				break
+			}
+			if !valid || d.Validate() != nil {
+				break
+			}
+			summary = fmt.Sprintf("Adjudicate actual empty ground and clear path, 5-foot-diameter stationary sphere %d feet away, %d touching objects and %d point-relative light distances.", feet, len(d.Contacts), len(d.LightTargets))
+			g.pending = func() tea.Msg { return gmSavedMsg{service.DeclareFlamingSphere(ctx, campaign, owner, d)} }
 		case fields[1] == "ice" && len(fields) == 4 && s.Location != nil && s.IceRevision != "":
 			movement, ok := service.(interface {
 				DeclareMovementStep(context.Context, uuid.UUID, uuid.UUID, game.MovementRuling) error

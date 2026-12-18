@@ -55,6 +55,8 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, game.OilSquareRulingKey)
 	delete(stats, "srd521_resourceful_recipient")
 	delete(stats, game.BurningHazardKey)
+	delete(stats, game.FlamingSphereRulingKey)
+	delete(stats, srd521.FlamingSphereKey)
 	delete(stats, game.SuffocationKey)
 	delete(stats, srd521.CommuneNatureKey)
 	delete(stats, game.MagicAuraKey)
