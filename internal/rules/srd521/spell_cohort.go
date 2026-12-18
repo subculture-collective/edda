@@ -773,8 +773,8 @@ type CohortCastReceipt struct {
 	TimeAfter        int                      `json:"time_after"`
 	Before           *Concentration           `json:"before,omitempty"`
 	After            *Concentration           `json:"after,omitempty"`
-	DispelChecks []DispelCheck   `json:"dispel_checks,omitempty"`
-	Dispelled    []DispelledLink `json:"dispelled,omitempty"`
+	DispelChecks     []DispelCheck            `json:"dispel_checks,omitempty"`
+	Dispelled        []DispelledLink          `json:"dispelled,omitempty"`
 	// Dice is the one effect roll: Sacred Flame damage or Mass Healing Word.
 	Dice  []int `json:"dice,omitempty"`
 	Total int   `json:"total,omitempty"`

@@ -129,10 +129,10 @@ type CohortPlan struct {
 	Message        *MessageState
 	WordsPair      *WordsPair
 	MagicAura      *MagicAuraPlan
-	Sending    *SendingState
-	Script     *ScriptPlan
-	DispelLinks map[uuid.UUID][]DispelLink
-	DispelHigher bool
+	Sending        *SendingState
+	Script         *ScriptPlan
+	DispelLinks    map[uuid.UUID][]DispelLink
+	DispelHigher   bool
 	// Material is the owned costly component the cast consumes.
 	Material       *CohortMaterial
 	Lore           *srd521.LegendLoreSubject
