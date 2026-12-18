@@ -1,6 +1,7 @@
 package game
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -9,17 +10,21 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 	"github.com/google/uuid"
 )
 
 const MovementRulingKey = "srd521_movement_step"
 
 type MovementRuling struct {
-	Actor    uuid.UUID `json:"actor_id"`
-	Location uuid.UUID `json:"location_id"`
-	Revision string    `json:"revision"`
-	Mode     string    `json:"mode"`
-	Check    string    `json:"check"`
+	Actor       uuid.UUID  `json:"actor_id"`
+	Location    uuid.UUID  `json:"location_id"`
+	Revision    string     `json:"revision"`
+	Mode        string     `json:"mode"`
+	Check       string     `json:"check"`
+	Ice         string     `json:"ice_transition,omitempty"`
+	IceStepKind string     `json:"ice_step_kind,omitempty"`
+	IceID       *uuid.UUID `json:"ice_ruling_id,omitempty"`
 }
 
 func (r MovementRuling) Validate() error {
@@ -36,6 +41,21 @@ func (r MovementRuling) Validate() error {
 	default:
 		return errors.New("Declare whether a check is required or already successfully adjudicated.")
 	}
+	if r.Ice != "" {
+		if r.IceStepKind != combat.EncounterMove && r.IceStepKind != combat.EncounterApproach && r.IceStepKind != combat.EncounterRetreat {
+			return errors.New("Select the actual next movement action.")
+		}
+		if r.Mode != "walk" || r.Check != "not-required" {
+			return errors.New("Ice uses a separate actual Dexterity save on an ordinary walking step.")
+		}
+		switch r.Ice {
+		case "enter", "stay", "leave", "outside":
+		default:
+			return errors.New("Invalid ice transition.")
+		}
+	} else if r.IceStepKind != "" || r.IceID != nil {
+		return errors.New("Unqualified ice step.")
+	}
 	return nil
 }
 
@@ -50,6 +70,24 @@ func MovementRulingRevision(pc domain.PlayerCharacter, e *combat.Encounter) stri
 		return ""
 	}
 	return fmt.Sprintf("movement-step-v1:%x", sha256.Sum256(b))
+}
+
+// IceDeclarationRevision consumes the owner review separately from the unchanged
+// actual positional revision. A new nonce makes even identical rulings stale.
+func IceDeclarationRevision(pc domain.PlayerCharacter, e *combat.Encounter) string {
+	pose := MovementRulingRevision(pc, e)
+	if pose == "" || e.AlertSwap || e.Reaction == nil || e.Reaction.Pending != nil || e.Multi() || e.Mount != nil || e.Active().WalkBeforeFlight != 0 {
+		return ""
+	}
+	current, err := ReadMovementRuling(pc.Stats)
+	if err != nil {
+		return ""
+	}
+	raw, err := json.Marshal([]any{pose, current})
+	if err != nil {
+		return ""
+	}
+	return fmt.Sprintf("ice-ruling-v1:%x", sha256.Sum256(raw))
 }
 
 func ReadMovementRuling(stats []byte) (*MovementRuling, error) {
@@ -77,6 +115,9 @@ func ApplyMovementRuling(pc domain.PlayerCharacter, e *combat.Encounter, intent 
 		return nil, false, errors.New("Movement ruling unreadable.")
 	}
 	if r == nil {
+		if e.IceTracked() {
+			return nil, false, errors.New("Ask the GM to adjudicate the next step across or away from known slippery ice.")
+		}
 		return nil, false, nil
 	}
 	if pc.CurrentLocationID == nil || r.Actor != pc.ID || r.Location != *pc.CurrentLocationID || r.Revision != MovementRulingRevision(pc, e) {
@@ -86,7 +127,25 @@ func ApplyMovementRuling(pc domain.PlayerCharacter, e *combat.Encounter, intent 
 		return nil, false, errors.New("The GM must adjudicate the required movement check before this step.")
 	}
 	if r.Mode == "walk" {
+		if r.Ice != "" || e.IceTracked() {
+			if r.IceStepKind != intent.Kind {
+				return nil, false, errors.New("Choose the exact GM-ruled ice movement action.")
+			}
+			if r.IceID == nil || *r.IceID == uuid.Nil {
+				return nil, false, errors.New("Ask the GM for an actual ice occupancy ruling.")
+			}
+			sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+			if err != nil || sheet.UntrainedArmorBlocks("dexterity") != "" || e.BaneOn(pc.ID) != "" || e.ArmorPenalty(pc.ID) != 0 {
+				return nil, false, errors.New("A supported Dexterity saving throw is required for slippery ice.")
+			}
+			if err := e.IceStep(pc.ID, *pc.CurrentLocationID, r.Ice, r.IceStepKind); err != nil {
+				return nil, false, err
+			}
+		}
 		return r, true, nil
+	}
+	if e.IceTracked() {
+		return nil, false, errors.New("Climb or swim needs a separate ice occupancy ruling.")
 	}
 	if intent.Kind != combat.EncounterMove || intent.EntryID != "" {
 		return nil, false, errors.New("The ruled climb or swim uses the ordinary next 5-foot step, without changing target distance.")
@@ -128,4 +187,19 @@ func ApplyMovementRuling(pc domain.PlayerCharacter, e *combat.Encounter, intent 
 	}
 	e.SetRuledMovement(matching != 0)
 	return r, matching != 0, nil
+}
+
+// VerifyIceRulingSource requires the campaign owner's actual recorded meta
+// event, rather than accepting an otherwise well-formed assertion in stats.
+func VerifyIceRulingSource(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, r *MovementRuling) (bool, error) {
+	if r == nil || r.Ice == "" || r.IceID == nil {
+		return false, nil
+	}
+	raw, err := json.Marshal(r)
+	if err != nil {
+		return false, err
+	}
+	var valid bool
+	err = db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM session_logs WHERE campaign_id=$1 AND input_type='meta' AND tool_calls->0->>'Tool'='gm_declare_movement_step' AND tool_calls->0->'Arguments'=$2::jsonb)`, campaign, raw).Scan(&valid)
+	return valid, err
 }

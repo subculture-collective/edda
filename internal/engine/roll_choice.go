@@ -45,6 +45,12 @@ func resolveRollChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 	if window == nil || request.TargetID != uuid.Nil {
 		return nil, "", "", "", ErrActionRefresh
 	}
+	if window.Action == combat.RollSpellDamage {
+		return resolveEmpoweredDecision(ctx, tx, campaignID, pc, prepared, sheet, encounter, request, window, dice)
+	}
+	if window.Action == combat.RollSpellAttack {
+		return resolveSeekingDecision(ctx, tx, campaignID, pc, prepared, sheet, encounter, request, window, dice)
+	}
 	facts, err := game.RollFacts(pc.Stats, prepared.Clock)
 	if err != nil || !slices.Contains(game.RollChoiceOptions(sheet, window, facts), request.Intent.EntryID) {
 		return nil, "", "", "", ErrActionRefresh

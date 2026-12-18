@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
@@ -59,7 +60,7 @@ func (a *App) enableRulings(user uuid.UUID) {
 	}
 }
 
-const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm movement walk|climb|swim not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm hearing (private current listener contacts) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene"
+const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm movement walk|climb|swim not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm hearing (private current listener contacts) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat"
 
 func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 	if cmd, handled := a.updateDruidic(msg); handled {
@@ -114,6 +115,9 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		for i, o := range g.scene.WeatherFlames {
 			text += fmt.Sprintf("Flame %d. %s (%s). ", i+1, o.Name, o.Mode)
+		}
+		if g.scene.IceRevision != "" {
+			text += fmt.Sprintf("Ice occupancy tracked: %t, currently on ice: %t. ", g.scene.IceTracked, g.scene.IceOccupied)
 		}
 		if g.scene.WeatherRevision != "" {
 			text += fmt.Sprintf("Whole-scene precipitation %s, rain available: %t. ", g.scene.WeatherMode, g.scene.RainReady)
@@ -465,6 +469,20 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			}
 			summary = fmt.Sprintf("Known unlocked door %s, %s, %d feet away", d.Name, d.State, feet)
 			g.pending = func() tea.Msg { _, err := service.DeclareDoor(ctx, campaign, owner, d); return gmSavedMsg{err} }
+		case fields[1] == "ice" && len(fields) == 4 && s.Location != nil && s.IceRevision != "":
+			movement, ok := service.(interface {
+				DeclareMovementStep(context.Context, uuid.UUID, uuid.UUID, game.MovementRuling) error
+			})
+			if !ok {
+				break
+			}
+			kind := map[string]string{"step": combat.EncounterMove, "approach": combat.EncounterApproach, "retreat": combat.EncounterRetreat}[fields[3]]
+			d := game.MovementRuling{Actor: s.Actor, Location: *s.Location, Revision: s.IceRevision, Mode: "walk", Check: "not-required", Ice: fields[2], IceStepKind: kind}
+			if d.Validate() != nil || s.IceOccupied && (d.Ice != "stay" && d.Ice != "leave") || !s.IceOccupied && (d.Ice != "enter" && (!s.IceTracked || d.Ice != "outside")) {
+				break
+			}
+			summary = fmt.Sprintf("Known ice transition %s on next five-foot %s; first entry on turn or own turn start DC 10 Dexterity save, failure Prone", d.Ice, fields[3])
+			g.pending = func() tea.Msg { return gmSavedMsg{movement.DeclareMovementStep(ctx, campaign, owner, d)} }
 		case fields[1] == "movement" && len(fields) == 4 && s.Location != nil && s.MovementRevision != "":
 			movement, ok := service.(interface {
 				DeclareMovementStep(context.Context, uuid.UUID, uuid.UUID, game.MovementRuling) error

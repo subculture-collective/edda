@@ -312,6 +312,15 @@ func (e *Engine) RulingScene(ctx context.Context, campaign, owner, actor uuid.UU
 		return nil, err
 	}
 	scene.MovementRevision = game.MovementRulingRevision(pc, encounter)
+	scene.IceRevision = game.IceDeclarationRevision(pc, encounter)
+	if current, err := game.ReadMovementRuling(pc.Stats); err == nil && current != nil && current.Ice != "" {
+		scene.MovementRevision = ""
+	}
+	if encounter.IceTracked() {
+		scene.IceTracked = true
+		scene.IceOccupied = encounter.Ice.Occupied
+		scene.MovementRevision = ""
+	}
 	if pc.CurrentLocationID != nil {
 		weather, err := game.ReadScenePrecipitation(ctx, e.baseDB, campaign, pc.CurrentLocationID)
 		if err != nil {

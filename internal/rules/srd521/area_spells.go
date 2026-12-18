@@ -548,6 +548,13 @@ func ResolveChoiceSpellAttack(sheet *CharacterSheet, spell CohortSpell, level, s
 	}
 	attack.Kind = SpellCast
 	attack.SourceIDs = targetSources(attack, prefix+"spells/"+spell.ID)
+	return finishSpellAttackDamage(sheet, spell, cantrip, level, slot, attack, dice)
+}
+
+// finishSpellAttackDamage takes an already resolved attack; only a hit rolls
+// damage, except the Acid Arrow splash specified by its own source.
+func finishSpellAttackDamage(sheet *CharacterSheet, spell CohortSpell, cantrip AttackSpell, level, slot int, attack *AttackReceipt, dice Dice) (*AttackReceipt, error) {
+	var err error
 	if attack.Outcome == "miss" {
 		if spell.ID != AcidArrowSpell {
 			return attack, nil

@@ -15,6 +15,9 @@ interface Scene {
   location_id: string | null;
   exits: { id: string; name: string }[];
   movement_revision?: string;
+  ice_revision?:string;
+  ice_tracked?:boolean;
+  ice_occupied?:boolean;
   weather_revision?:string;
   weather_mode?:string;
   weather_flames?:{id:string;name:string;mode?:string}[];
@@ -88,7 +91,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
   });
   if (scene.isPending) return <p role="status">Loading the scene…</p>;
   if (scene.isError || scene.data.actor_id !== actor) return <p role="alert">GM scene unavailable.</p>;
-  const { location_id, exits, name, travel_party, travel_party_choices, movement_revision, swim_revision, altitude_revision, altitude_residence, altitude_acclimated, altitude_residence_days, burning_revision, burning_objects, burning_active, burning_ground_available, air_revision, air_active_turn, air_recovery_available, air, weather_revision, weather_mode, weather_flames, rain_ready } = scene.data;
+  const { location_id, exits, name, travel_party, travel_party_choices, movement_revision, swim_revision, altitude_revision, altitude_residence, altitude_acclimated, altitude_residence_days, burning_revision, burning_objects, burning_active, burning_ground_available, air_revision, air_active_turn, air_recovery_available, air, weather_revision, weather_mode, weather_flames, rain_ready, ice_revision, ice_tracked, ice_occupied } = scene.data;
   function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
@@ -128,6 +131,10 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
         body: { actor_id: actor, location_id, revision: movement_revision, mode, check },
         summary: `For ${name}, the next 5-foot ${mode} step: check ${check}. The movement is resolved separately.` });
 
+    } else if (kind==='ice-step'&&location_id&&ice_revision) {
+      const ice_transition=value('ice_transition'),ice_step_kind=value('ice_step_kind');
+      if(!ice_transition||!ice_step_kind)return;
+      setDraft({method:'POST',path:path('rulings','movement-step'),body:{actor_id:actor,location_id,revision:ice_revision,mode:'walk',check:'not-required',ice_transition,ice_step_kind},summary:`Adjudicate ${name}'s actual next five-foot step (${ice_step_kind}): ${ice_transition} slippery ice. Crossing ice costs Difficult Terrain movement; a first entry on this turn or a turn starting on ice calls for DC 10 Dexterity save or Prone. The movement is confirmed separately.`});
     } else if (kind==='flame-exposure' && location_id && weather_revision) {
       const obj=weather_flames?.find(o=>o.id===value('flame_object')); const mode=value('flame_mode');
       if(!obj||!mode)return;
@@ -186,7 +193,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
     </> : <form onSubmit={review} className="space-y-2">
       <label className="block">Ruling for {name}
         <select className={field} value={kind} onChange={e => { setKind(e.target.value); setForest(false); setTracking(false); setScale(''); setPaceCheck(''); save.reset(); }}>
-          <option value="door">Ordinary door</option><option value="route">Travel route</option><option value="fall">Declared fall</option><option value="party">Enrolled walking travel party</option>{movement_revision && <option value="movement">Next movement step</option>}{swim_revision && <option value="swim-hour">Declared swimming hour</option>}{altitude_revision && <option value="altitude">Current altitude residence</option>}{burning_revision && !burning_active && !!burning_objects?.length && <option value="burning-contact">Caught fire from known object</option>}{burning_revision && burning_active && burning_ground_available && <option value="burning-ground">Ground for extinguishing</option>}{air_revision&&(air_active_turn||air)&&<option value="air">Air and suffocation exposure</option>}{weather_revision&&<option value="scene-weather">Whole-scene precipitation</option>}{weather_revision&&!!weather_flames?.length&&<option value="flame-exposure">Known flame exposure</option>}
+          <option value="door">Ordinary door</option><option value="route">Travel route</option><option value="fall">Declared fall</option><option value="party">Enrolled walking travel party</option>{movement_revision && <option value="movement">Next movement step</option>}{swim_revision && <option value="swim-hour">Declared swimming hour</option>}{altitude_revision && <option value="altitude">Current altitude residence</option>}{burning_revision && !burning_active && !!burning_objects?.length && <option value="burning-contact">Caught fire from known object</option>}{burning_revision && burning_active && burning_ground_available && <option value="burning-ground">Ground for extinguishing</option>}{air_revision&&(air_active_turn||air)&&<option value="air">Air and suffocation exposure</option>}{weather_revision&&<option value="scene-weather">Whole-scene precipitation</option>}{weather_revision&&!!weather_flames?.length&&<option value="flame-exposure">Known flame exposure</option>}{ice_revision&&<option value="ice-step">Slippery ice step</option>}
         </select>
       </label>
       {kind !== 'fall' && !location_id ? <p>Current location required.</p> : kind === 'route' && !exits.length ? <p>No unambiguous known exits.</p> :
@@ -251,6 +258,12 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
             <label className="block min-h-11"><input required type="checkbox" name="air_access" value="yes" /> Breathing is possible throughout the hour</label>
             <label className="block min-h-11"><input required type="checkbox" name="continuous_swim" value="yes" /> Continuous swimming for the entire hour is adjudicated</label>
           </>}
+          {kind==='ice-step'&&<>
+            <p>{ice_tracked?(ice_occupied?'Confirmed currently on ice.':'Confirmed currently outside ice.'):'No ice occupancy recorded. Only adjudicate entry from dry ground.'}</p>
+            <label className="block">Actual next movement<select className={field} required name="ice_step_kind"><option value="">Choose movement</option><option value="combat-move">Five-foot step</option><option value="combat-approach">Approach</option><option value="combat-retreat">Retreat</option></select></label>
+            <label className="block">Known ice transition<select className={field} required name="ice_transition"><option value="">Choose fact</option>{!ice_occupied&&<option value="enter">Enter ice from dry ground</option>}{ice_occupied&&<option value="stay">Stay on ice</option>}{ice_occupied&&<option value="leave">Leave ice for dry ground</option>}{ice_tracked&&!ice_occupied&&<option value="outside">Stay outside ice</option>}</select></label>
+            <p>No ice is inferred by distance. Each later movement needs a fresh ruling; teleportation and unsupported movement are unavailable while tracked.</p>
+          </>}
           {kind==='flame-exposure'&&<>
             <label className="block">Known burning object<select className={field} required name="flame_object"><option value="">Choose object</option>{weather_flames?.map(o=><option key={o.id} value={o.id}>{o.name}{o.mode?' · '+o.mode:''}</option>)}</select></label>
             <label className="block">Actual exposure<select className={field} required name="flame_mode"><option value="">Choose fact</option><option value="open">Open flame</option><option value="protected">Protected flame</option></select></label>
@@ -284,7 +297,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
             </label>)}
             <p>The current actor must travel. Other characters are not enrolled unless checked. Unknown or unsupported Speeds prevent enrollment.</p>
           </fieldset>}
-          {kind !== 'party' && kind !== 'movement' && kind !== 'swim-hour' && kind !== 'altitude' && kind !== 'burning-contact' && kind !== 'burning-ground' && kind !== 'air' && kind !== 'scene-weather' && kind !== 'flame-exposure' && <label className="block">{kind === 'fall' ? 'Height' : 'Distance'} in feet<input className={field} type="number" name="feet" required min={kind === 'route' ? 1 : 0} step={1} max={Number.MAX_SAFE_INTEGER} /></label>}
+          {kind !== 'party' && kind !== 'movement' && kind !== 'swim-hour' && kind !== 'altitude' && kind !== 'burning-contact' && kind !== 'burning-ground' && kind !== 'air' && kind !== 'scene-weather' && kind !== 'flame-exposure' && kind !== 'ice-step' && <label className="block">{kind === 'fall' ? 'Height' : 'Distance'} in feet<input className={field} type="number" name="feet" required min={kind === 'route' ? 1 : 0} step={1} max={Number.MAX_SAFE_INTEGER} /></label>}
           <button className={button} type="submit">Review ruling</button>
         </div>}
     </form>}

@@ -35,11 +35,11 @@ func confirmCoverageEffect(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 		}
 	}
 	for _, t := range targets {
-		effect := srd521.RangerEffect{Spell: spell.ID, CastID: request.ActionID.String(), CasterID: pc.ID.String(), Potency: srd521.RangerEffectPotency(spell.ID), StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.RangerEffectSeconds(spell.ID)}
+		effect := srd521.NewRangerSpellEffect(spell.ID, request.ActionID.String(), pc.ID.String(), r.TimeAfter, r.Metamagic)
 		if err := storeRangerEffect(ctx, tx, campaignID, t.ID, effect, r.TimeAfter); err != nil {
 			return err
 		}
-		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: coverageEffectOutcome[spell.ID]})
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: timedRangerOutcome(effect, coverageEffectOutcome[spell.ID])})
 	}
 	return nil
 }

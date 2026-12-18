@@ -57,6 +57,7 @@ func FamiliarTypes() []string { return slices.Clone(familiarTypes) }
 // ParseFamiliarChoice reads a cast choice: "bat" is a Bat that stays a Beast,
 // "bat.fey" a Fey Bat, and a "ritual-" prefix casts it as a Ritual.
 func ParseFamiliarChoice(choice string) (form, creatureType string, ritual, ok bool) {
+	choice, _ = strings.CutPrefix(choice, ChainCastPrefix)
 	rest, ritual := strings.CutPrefix(choice, CohortRitualPrefix)
 	form, creatureType, typed := strings.Cut(rest, ".")
 	if !IsFamiliarForm(form) || (typed && !slices.Contains(familiarTypes, creatureType)) {
@@ -251,4 +252,35 @@ func DeliverTouch(spellRange string, distanceFeet int, familiarReaction bool) (T
 		return TouchDelivery{}, fmt.Errorf("the familiar has no Reaction to spend")
 	}
 	return TouchDelivery{Reaction: "familiar"}, nil
+}
+
+const FeaturePactOfTheChain = "pact-of-the-chain"
+const PactOfTheChainSource = prefix + "warlock/invocations/pact-of-the-chain"
+const ChainCastPrefix = "chain-"
+
+func ChainCast(choice string) bool {
+	rest, yes := strings.CutPrefix(choice, ChainCastPrefix)
+	if !yes || strings.HasPrefix(rest, ChainCastPrefix) {
+		return false
+	}
+	_, _, ritual, ok := ParseFamiliarChoice(rest)
+	return ok && !ritual
+}
+
+func chainCastChoices() []SpellChoice {
+	var out []SpellChoice
+	for _, c := range FamiliarChoices() {
+		if !c.Slotless {
+			out = append(out, SpellChoice{ID: ChainCastPrefix + c.ID, Label: "Pact of the Chain: " + c.Label + " (Magic action; no slot)", Slotless: true})
+		}
+	}
+	for _, c := range []SpellChoice{
+		{ID: CohortFamiliarSenses, Label: "See and hear through your familiar (Bonus Action; no cost)", Slotless: true},
+		{ID: CohortFamiliarDismiss, Label: "Dismiss your familiar to a pocket dimension (Magic action; no cost)", Slotless: true},
+		{ID: CohortFamiliarDismissForever, Label: "Dismiss your familiar forever (Magic action; no cost)", Slotless: true},
+		{ID: CohortFamiliarReappear, Label: "Have your dismissed familiar reappear within 30 feet (Magic action; no cost)", Slotless: true},
+	} {
+		out = append(out, c)
+	}
+	return out
 }

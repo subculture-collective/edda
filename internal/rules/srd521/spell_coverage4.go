@@ -170,11 +170,25 @@ type FeatherFallEffect struct {
 	CasterID  string `json:"caster_id"`
 	StartedAt int    `json:"started_at"`
 	ExpiresAt int    `json:"expires_at"`
+	Extended  bool   `json:"extended,omitempty"`
 }
 
 // Live reports an effect whose minute has begun and not ended.
 func (e *FeatherFallEffect) Live(now int) bool {
-	return e != nil && e.CastID != "" && e.CasterID != "" && e.StartedAt >= 0 && e.ExpiresAt-e.StartedAt == FeatherFallSeconds && e.StartedAt <= now && now < e.ExpiresAt
+	if e == nil {
+		return false
+	}
+	duration := FeatherFallSeconds
+	if e.Extended {
+		duration = ExtendedOwnedSpellDuration(FeatherFallSpell)
+	}
+	return e.CastID != "" && e.CasterID != "" && e.StartedAt >= 0 && e.ExpiresAt-e.StartedAt == duration && e.StartedAt <= now && now < e.ExpiresAt
+}
+
+// Covers reports whether this live saved effect covers the declared fall's
+// height at the pinned per-round descent rate.
+func (e *FeatherFallEffect) Covers(heightFeet, now int) bool {
+	return e.Live(now) && heightFeet <= FeatherFallDescentFeet*((e.ExpiresAt-e.StartedAt)/6)
 }
 
 // DecodeFeatherFall strictly reads a character's stored Feather Fall; a missing

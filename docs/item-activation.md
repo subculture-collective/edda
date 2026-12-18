@@ -113,3 +113,35 @@ applies to proficient Rogue tool rolls. The saved receipt reports the check
 against the public printed DC. It grants no crafted item, hidden information
 or automatic change to an object. The Thief object action keeps its own
 trusted target and DC. Craft entries remain under #2121.
+
+
+## Lamp and Tinderbox: bounded exposed-fuel branch
+
+SRD 5.2.1 pp. 98–100: a Lamp produces Bright Light out to 15 feet
+and Dim Light for 30 feet further (outer boundary 45 feet). A flask of Oil
+supplies six cumulative burn hours. In the bounded adapter, the first
+Tinderbox ignition explicitly consumes one carried canonical Oil flask when
+the Lamp is empty; filling it is part of preparing this exposed-fuel
+operation, not a separate time or action rule inferred from the source.
+A subsequent ignition uses only saved remaining fuel. Ignition takes a
+Bonus Action, and extinguishing takes the Utilize action. Extinguishing
+does not reset the budget. The clock, not client minutes or wall time,
+determines remaining fuel and expiry. A spent Lamp needs another actual
+flask before it can light again. No automatic Oil damage is added.
+
+The Lamp is one carried ordinary item, not a spell or a granted light from
+catalogue metadata. Its fuel is stored against the item row. Lamp and Light
+spell are source-distinct; both can illuminate the same otherwise ruled
+space, but neither changes the other's duration or ownership. Loaded
+transport cargo is not carried illumination.
+
+Web character sheet: **Lamp fuel**. TUI: `/lamp LAMP-ID ignite` or
+`/lamp LAMP-ID extinguish`, followed by `/confirm-lamp` or
+`/cancel-lamp`. Both use the shared item-use receipt and same-ID retry.
+
+The owned, carried Lamp path executes #1727, including a Lamp, Oil and
+Tinderbox obtained from a Warlock’s confirmed starting Scholar’s Pack.
+This is only the exposed Lamp-fuel branch of #1730.
+Candle, Lantern, Torch, other exposed fuel, and the separate one-minute
+other-fire operation remain unavailable until their actual source owners
+exist. This does not qualify all of #1730 or Warlock starting equipment #1480.

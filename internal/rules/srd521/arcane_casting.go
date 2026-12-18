@@ -70,7 +70,7 @@ func CreatedSlotCost(level int) (points, minLevel int) {
 
 // FreeCast reports a choice that casts a leveled spell without a slot.
 func FreeCast(choice string) bool {
-	return choice == CohortWhispersGrave || choice == ContactPatronChoice || choice == CohortMastery || choice == CohortSignature || choice == CohortFavoredEnemy || choice == CohortNatural || choice == CohortIntervention || choice == CohortShadows || choice == CohortVigor || choice == CohortOneShadows || choice == CohortDepths || choice == CohortArcanum || isInitiateChoice(choice)
+	return ChainCast(choice) || choice == CohortWhispersGrave || choice == ContactPatronChoice || choice == CohortMastery || choice == CohortSignature || choice == CohortFavoredEnemy || choice == CohortNatural || choice == CohortIntervention || choice == CohortShadows || choice == CohortVigor || choice == CohortOneShadows || choice == CohortDepths || choice == CohortArcanum || isInitiateChoice(choice)
 }
 
 // isArcaneCaster reports a class feature Sorcerer or Wizard with the cast
@@ -199,6 +199,9 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 		class, ok := cohortClassOf(b)
 		return ok && class.id == "ranger" && level >= 2 && b.Casting.SpellCohort.DruidicWarrior && slices.Contains(b.Casting.SpellCohort.Spells, id)
 	}
+	if id == MagicAuraSpell && (!isArcaneCaster(b) || b.Class != "wizard") {
+		return false
+	}
 	if id == CommuneNatureSpell && !((b.Class == "ranger" && level >= 17 && isCohortBuild(b)) || (b.Class == "druid" && level >= 9 && isDruidCaster(b))) {
 		return false
 	}
@@ -233,6 +236,9 @@ func CohortAccessReason(b *Build, spell CohortSpell, choice string, slot int) st
 
 // CohortAccessReasonAt is CohortAccessReason for a caster of this class level.
 func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string, slot int) string {
+	if ChainCast(choice) && (!isWarlockCaster(b) || spell.ID != FindFamiliarSpell || !hasInvocation(b, FeaturePactOfTheChain)) {
+		return "Pact of the Chain requires the chosen invocation and casts only Find Familiar."
+	}
 	if choice == CohortWhispersGrave && (!isWarlockCaster(b) || level < WhispersGraveLevel || spell.ID != SpeakDeadSpell || !hasInvocation(b, FeatureWhispersGrave)) {
 		return "Whispers of the Grave requires Warlock level 7 and the chosen invocation, and casts only Speak with Dead."
 	}

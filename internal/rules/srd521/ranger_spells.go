@@ -133,11 +133,38 @@ type RangerEffect struct {
 	Potency   int    `json:"potency"`
 	StartedAt int    `json:"started_at"`
 	ExpiresAt int    `json:"expires_at"`
+	Extended  bool   `json:"extended,omitempty"`
+}
+
+// ExtendedRangerEffectSeconds is nonzero only for existing spell writers
+// that bind their expiry to the confirmed Extended Spell cast.
+func ExtendedRangerEffectSeconds(spell string) int {
+	switch spell {
+	case MageArmorSpell, DarkvisionSpell, WaterBreathingSpell, WaterWalkSpell,
+		ComprehendLanguagesSpell, SeeInvisibilitySpell, TonguesSpell, TrueSeeingSpell:
+		return min(metamagicDayCap, 2*RangerEffectSeconds(spell))
+	default:
+		return 0
+	}
+}
+
+// NewRangerSpellEffect binds the existing timed effect to the exact cast's
+// approved option; generic effects and item activations keep their duration.
+func NewRangerSpellEffect(spell, cast, caster string, now int, meta *MetamagicPlan) RangerEffect {
+	e := RangerEffect{Spell: spell, CastID: cast, CasterID: caster, Potency: RangerEffectPotency(spell), StartedAt: now, ExpiresAt: now + RangerEffectSeconds(spell)}
+	if duration := ExtendedRangerEffectSeconds(spell); duration > 0 && meta.ExtendsSpell(spell) {
+		e.Extended, e.ExpiresAt = true, now+duration
+	}
+	return e
 }
 
 func (e RangerEffect) valid() bool {
 	r, ok := rangerEffectRules[e.Spell]
-	return ok && e.CastID != "" && e.CasterID != "" && e.Potency == r.Potency && e.StartedAt >= 0 && e.ExpiresAt-e.StartedAt == r.Seconds
+	duration := r.Seconds
+	if e.Extended {
+		duration = ExtendedRangerEffectSeconds(e.Spell)
+	}
+	return ok && duration > 0 && e.CastID != "" && e.CasterID != "" && e.Potency == r.Potency && e.StartedAt >= 0 && e.ExpiresAt-e.StartedAt == duration
 }
 
 // DecodeRangerEffects strictly reads a character's stored effects; missing is

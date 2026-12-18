@@ -22,7 +22,7 @@ func (r *emanationRun) sceneLight(ctx context.Context, encounter *combat.Encount
 			light.Levels[a.ID] = level
 		}
 	}
-	emitter, err := game.ReadLightEmitter(ctx, r.tx, r.campaignID, domain.PlayerCharacter{ID: caster.ID, Stats: caster.Stats}, now, false)
+	emitter, err := game.ReadCarriedIllumination(ctx, r.tx, r.campaignID, domain.PlayerCharacter{ID: caster.ID, Stats: caster.Stats}, now, false)
 	if err != nil {
 		return nil, err
 	}

@@ -28,6 +28,9 @@ func confirmItemActivation(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 		r.AttunedBefore++
 		r.AttunedAfter++
 	}
+	if plan.Lamp != nil {
+		return confirmLamp(ctx, tx, campaignID, pc.ID, plan.Lamp, r)
+	}
 	if plan.Book != nil {
 		return consultBook(ctx, tx, campaignID, pc.ID, plan.Book, sheet, dice, r)
 	}

@@ -30,6 +30,8 @@ type MetamagicCast struct {
 	OwnUnspentTurn bool
 	Spell          CohortSpell
 	PaidSlot       int
+	Transmutation  *DamageTransmutation
+	Choice         string
 	// LeveledSpellThisTurn is true once the caster cast a level 1 or higher
 	// spell on this turn; QuickenedThisTurn is true once it used Quickened Spell
 	// on this turn.
@@ -56,9 +58,11 @@ type MetamagicPlan struct {
 	Incarnate bool `json:"incarnate,omitempty"`
 	// QuickenedLock is true when the plan holds Quickened Spell: the caster
 	// casts no other level 1 or higher spell this turn.
-	QuickenedLock  bool     `json:"quickened_lock,omitempty"`
-	EffectiveLevel int      `json:"effective_level,omitempty"`
-	SourceIDs      []string `json:"source_ids"`
+	QuickenedLock  bool                 `json:"quickened_lock,omitempty"`
+	EffectiveLevel int                  `json:"effective_level,omitempty"`
+	SourceIDs      []string             `json:"source_ids"`
+	Transmutation  *DamageTransmutation `json:"transmutation,omitempty"`
+	SeekingRoll    *SeekingReroll       `json:"seeking_roll,omitempty"`
 }
 
 // hasMetamagic reports a Sorcerer sheet that lists Metamagic. The row is
@@ -101,8 +105,8 @@ func metamagicEligible(option string, cast MetamagicCast) string {
 			return spell.Label + " has no qualified Touch or distance range for Distant Spell."
 		}
 	case "extended-spell":
-		if spell.Concentration < 60 {
-			return spell.Label + " does not last 1 minute or more."
+		if !extendedConcentrationOwned(spell) && ExtendedRangerEffectSeconds(spell.ID) == 0 && ExtendedOwnedSpellDuration(spell.ID) == 0 && !(spell.ID == PrestidigitationSpell && ExtendedPrestidigitationSeconds(cast.Choice) > 0) {
+			return spell.Label + " does not have a supported duration of 1 minute or more."
 		}
 	case "twinned-spell":
 		// These spells share the verified multi-creature Hold reducer.
@@ -114,11 +118,24 @@ func metamagicEligible(option string, cast MetamagicCast) string {
 			HoldTargets(spell.ID, cast.PaidSlot+1) != HoldTargets(spell.ID, cast.PaidSlot)+1 {
 			return spell.Label + " has no qualified higher-level additional creature at this paid slot."
 		}
+	case "transmuted-spell":
+		return transmutedReason(cast)
 	case "subtle-spell":
 	default:
 		return option + " is not played."
 	}
 	return metamagicPlayedOn(option, spell.ID)
+}
+
+// Only these admitted spells have verified duration consumers that read the
+// same saved Concentration instance. Other active writers can have independent
+// encounter timers; a catalogue duration alone must not authorize extension.
+func extendedConcentrationOwned(spell CohortSpell) bool {
+	switch spell.ID {
+	case BlurSpell, FogCloudSpell:
+		return spell.Concentration >= 60
+	}
+	return false
 }
 
 // metamagicLimit is how many ordinary options a casting may take now: one, or
@@ -173,6 +190,11 @@ func PlanMetamagic(b *Build, sheet *CharacterSheet, options []string, cast Metam
 		}
 		if option == plan.Waived {
 			cost = 0
+		}
+		if option == "transmuted-spell" {
+			chosen := *cast.Transmutation
+			plan.Transmutation = &chosen
+			plan.SourceIDs = append(plan.SourceIDs, "srd-5.2.1:mechanic/sorcerer/metamagic/transmuted-spell/change-that-type-to-one-other-listed-type", "srd-5.2.1:mechanic/sorcerer/metamagic/transmuted-spell/sorcery-point-cost")
 		}
 		plan.Charges = append(plan.Charges, MetamagicCharge{Option: option, Points: cost})
 		plan.Total += cost

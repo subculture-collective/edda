@@ -1018,8 +1018,10 @@ export interface SavageWindow {
 }
 /** The player's open choice on its own failed roll: the miss or failure has no effect yet. */
 export interface RollWindow {
- action: 'weapon-attack' | 'hide' | 'escape'; options: string[]; target_id?: string;
- attack?: { weapon: string; outcome: string; total: number; die: number };
+ action: 'weapon-attack' | 'spell-attack' | 'spell-damage' | 'hide' | 'escape'; options: string[]; target_id?: string;
+ seeking?: { cast_id: string; spell_id: string; slot: number; level: number; range_feet: number };
+ empowered?: { cast_id: string; spell_id: string; slot: number; level: number; range_feet: number; limit: number; sides: number };
+ attack?: { weapon: string; outcome: string; total: number; die: number; d20s?: number[]; damage_dice?: number[]; damage_type?: string };
  check?: { total: number; outcome: string; skill?: string };
 }
 export interface Encounter {

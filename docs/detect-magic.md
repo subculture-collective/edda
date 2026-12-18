@@ -53,6 +53,11 @@ is required and non-null; anything else is skipped and never disclosed:
   `metal-1-inch`, `lead-thin-sheet`; a blocker hides the bearer.
 - Bearers beyond 30 feet are not sensed.
 - `origin` is `spell` with a school, or `other` with an empty school.
+  An explicitly nonmagical object can use `origin: "none"` and an empty school.
+  It is normally not sensed. A live False Aura changes only the apparent aura:
+  make an ordinary object appear magical, hide a magical aura, or change a
+  magical aura’s apparent school. It never changes the true fact, range,
+  barrier, visibility, or who knows about the object.
 
 When nothing is sensed, the receipt says that this does not prove that no magic
 is present. Objects without NPC facts, encounter use and other senses remain

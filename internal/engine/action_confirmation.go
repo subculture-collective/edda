@@ -104,6 +104,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	preview := prepared.Preview
 	moving := request.Intent.Kind == combat.EncounterMove || request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat
 	terrainStep := moving && prepared.Encounter != nil && prepared.Encounter.Difficult(pc.ID)
+	wasProne := moving && prepared.Encounter != nil && prepared.Encounter.Active().IsProne()
 	if !preview.Available || preview.ExpectedRevision != request.ExpectedRevision {
 		return nil, ErrActionRefresh
 	}
@@ -234,6 +235,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if preview.Intent.Skill != "" {
 		label = preview.Intent.Skill
 	}
+	var iceReceipts []slipperyIceReceipt
 	var fixtureResolution *srd521.CheckResolution
 	// metabolism is the Uncanny Metabolism an encounter start used.
 	var metabolism *srd521.UncannyMetabolismReceipt
@@ -322,6 +324,22 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if startedActive && request.Intent.Kind != combat.EncounterStart {
 		if err := emanation.syncAreas(ctx, encounter); err != nil {
 			return nil, err
+		}
+	}
+	if encounter != nil && !held && moving && prepared.MovementRuling != nil && prepared.MovementRuling.Ice != "" {
+		if pc.CurrentLocationID == nil {
+			return nil, ErrActionRefresh
+		}
+		due, err := encounter.CompleteIceStep(pc.ID, *pc.CurrentLocationID)
+		if err != nil {
+			return nil, err
+		}
+		if due {
+			r, err := resolveSlipperyIce(ctx, tx, campaignID, encounter, "first-entry", dice)
+			if err != nil {
+				return nil, err
+			}
+			iceReceipts = append(iceReceipts, r)
 		}
 	}
 	// The caster's own step moves the Emanation with it.
@@ -533,8 +551,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		tool = "srd_encounter"
 		label = request.Intent.Kind
 		narrative = "Spent 5 feet of movement without changing distance."
-		if request.Intent.Kind == combat.EncounterMove && encounter.Active().IsProne() {
-			cost := encounter.MoveCost()
+		if request.Intent.Kind == combat.EncounterMove && wasProne {
+			cost := preview.Costs[0].Amount
 			receipt = map[string]any{"rules_version": "srd-5.2.1", "condition": "prone", "movement_spent": cost, "source_ids": preview.SourceIDs}
 			narrative = fmt.Sprintf("Crawled 5 feet for %d feet of movement without changing distance.", cost)
 		}
@@ -543,12 +561,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if !held && terrainStep {
 			cost := preview.Costs[0].Amount
-			if request.Intent.Kind == combat.EncounterMove && !encounter.Active().IsProne() {
+			if request.Intent.Kind == combat.EncounterMove && !wasProne {
 				narrative = fmt.Sprintf("Moved 5 feet through Difficult Terrain for %d feet of movement without changing distance.", cost)
 			} else if request.Intent.Kind != combat.EncounterMove {
 				narrative += fmt.Sprintf(" Spent %d feet of movement in Difficult Terrain.", cost)
 			}
-			if !encounter.Active().IsProne() || request.Intent.Kind != combat.EncounterMove {
+			if !wasProne || request.Intent.Kind != combat.EncounterMove {
 				receipt = map[string]any{"rules_version": "srd-5.2.1", "movement_spent": cost, "source_ids": preview.SourceIDs}
 			}
 		}
@@ -1943,6 +1961,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, err
 			}
 		}
+		if encounter.Status == "active" && !encounter.AlertSwap && newTurn && encounter.Active().Player && encounter.IceStart() {
+			r, err := resolveSlipperyIce(ctx, tx, campaignID, encounter, "turn-start", dice)
+			if err != nil {
+				return nil, err
+			}
+			iceReceipts = append(iceReceipts, r)
+		}
 		if encounter.Status == "active" && !encounter.AlertSwap && newTurn && encounter.Active().Player {
 			if rally, err = heroicRallyOnTurnStart(ctx, tx, campaignID, encounter); err != nil {
 				return nil, err
@@ -1971,6 +1996,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		closed, err := settleDelayed(ctx, tx, campaignID, encounter, dice)
 		if err != nil {
 			return nil, err
+		}
+		if len(iceReceipts) > 0 {
+			payload["slippery_ice"] = iceReceipts
+			for _, r := range iceReceipts {
+				narrative += fmt.Sprintf(" Slippery ice (%s): Dexterity DC 10 %s; Prone: %t.", r.Trigger, r.Check.Outcome, r.Prone)
+			}
 		}
 		narrative += moved
 		payload["encounter"] = encounter

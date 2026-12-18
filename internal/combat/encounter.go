@@ -414,7 +414,12 @@ type TurnBudget struct {
 // Initiative is rolled once. Equal totals put the player first (declared tie choice).
 type Encounter struct {
 	// Actual current location precipitation is re-read from its GM owner.
-	SceneWeather string `json:"-"`
+	SceneWeather                  string       `json:"-"`
+	Ice                           *SlipperyIce `json:"slippery_ice,omitempty"`
+	iceStep                       string
+	iceStepKind                   string
+	iceStepActor, iceStepLocation uuid.UUID
+	iceStepFromMoved              int
 	// ruledStepExtra is an ephemeral, owner-authorized movement surcharge.
 	// It is set from a revalidated next-step ruling before preview or confirm.
 	ruledStepExtra int
@@ -778,6 +783,9 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		e.Budget.Movement -= half
 		e.Active().EndProne()
 	case EncounterMove, EncounterApproach, EncounterRetreat:
+		if ((e.IceTracked() || e.iceStep != "") && e.Active().Player && (e.iceStep == "" || e.iceStepKind != kind)) || (e.IceTracked() && !e.Active().Player && e.dragging()) {
+			return fmt.Errorf("The actual ice occupancy needs a ruled movement step.")
+		}
 		if e.Active().WalkBeforeFlight > 0 && e.Budget.Righted {
 			return fmt.Errorf("Using a special speed after standing isn't supported this turn.")
 		}
@@ -1014,6 +1022,9 @@ func (e *Encounter) Pounce(feet int) error {
 // provokes no Opportunity Attack. Each 5-foot step costs what an ordinary step
 // would, along a clear declared path. It moves all the way or not at all.
 func (e *Encounter) FreeMove(kind string, feet int, feature string) error {
+	if e.IceTracked() {
+		return fmt.Errorf("Free movement needs a separate ice occupancy ruling.")
+	}
 	a := e.Active()
 	if !a.Player || feet < 5 || feet%5 != 0 || (kind != EncounterApproach && kind != EncounterRetreat) {
 		return fmt.Errorf("unsupported move")

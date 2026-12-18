@@ -9,6 +9,9 @@ export function MetamagicCast({ campaignId, actorId, casting, incarnate = false,
   const client = useQueryClient();
   const key = `edda:metamagic:${campaignId}:${actorId}`;
   const [mode, setMode] = useState('subtle-spell');
+  const [fromType, setFromType] = useState('fire');
+  const [toType, setToType] = useState('cold');
+  const transmutedTypes = ['acid', 'cold', 'fire', 'lightning', 'poison', 'thunder'];
   const [spellID, setSpellID] = useState('');
   const [slot, setSlot] = useState(0);
   const [variant, setVariant] = useState('');
@@ -28,7 +31,7 @@ export function MetamagicCast({ campaignId, actorId, casting, incarnate = false,
   const withWaiver = (option: string) => apotheosis && waive === option ? "free-" + option : option;
   const preview = useMutation({ mutationFn: (protectedTargets?: string[]) => previewCharacterAction(campaignId, {
     actor_id: actorId, kind: 'spell-cast',
-    entry_id: spellID + (variant ? ':' + variant : '') + '+' + withWaiver(pair ? 'careful-spell' : mode) + (protectedTargets?.length ? '=' + protectedTargets.join(',') : '') + (pair ? '+' + withWaiver('heightened-spell') + (protectedTargets?.length ? '=' + heightened : '') : ''),
+    entry_id: spellID + (variant ? ':' + variant : '') + '+' + withWaiver(pair ? 'careful-spell' : mode) + (mode === 'transmuted-spell' ? '=' + fromType + '>' + toType : protectedTargets?.length ? '=' + protectedTargets.join(',') : '') + (pair ? '+' + withWaiver('heightened-spell') + (protectedTargets?.length ? '=' + heightened : '') : ''),
     ...(slot ? { slot_level: slot } : {}),
 
   }) });
@@ -64,7 +67,7 @@ export function MetamagicCast({ campaignId, actorId, casting, incarnate = false,
   const button = 'min-h-11 border border-gold px-4 text-gold disabled:opacity-50';
   const max = p?.max_targets && p.max_targets > 1 ? p.max_targets : 1;
   return <section className="mb-3 space-y-2" aria-label="Metamagic casting">
-    <h3>Cast with Subtle Spell</h3>
+    <h3>Metamagic casting</h3>
     {saved && <section role="region" aria-label="Saved Metamagic cast">{saved.narrative}</section>}
     {!pending && !p?.available && <form className="space-y-2" onSubmit={event => {
       event.preventDefault(); setSaved(undefined); setTargets([]); setProtectedIDs([]); setHeightened(""); setHeightenedID(""); confirm.reset(); preview.mutate(undefined);
@@ -89,15 +92,20 @@ export function MetamagicCast({ campaignId, actorId, casting, incarnate = false,
           {spell.slot_levels.map(level => <option key={level} value={level}>Level {level}</option>)}
         </select></label>}
       <label className="block">Metamagic option <select value={mode} onChange={event => { setMode(event.target.value); setWaive(""); setProtectedIDs([]); setHeightened(""); setHeightenedID(""); preview.reset(); }}>
-        <option value="subtle-spell">Subtle Spell</option><option value="distant-spell">Distant Spell</option><option value="careful-spell">Careful Spell</option><option value="quickened-spell">Quickened Spell</option><option value="twinned-spell">Twinned Spell</option><option value="heightened-spell">Heightened Spell</option>
+        <option value="subtle-spell">Subtle Spell</option><option value="distant-spell">Distant Spell</option><option value="careful-spell">Careful Spell</option><option value="quickened-spell">Quickened Spell</option><option value="twinned-spell">Twinned Spell</option><option value="heightened-spell">Heightened Spell</option><option value="transmuted-spell">Transmuted Spell</option><option value="seeking-spell">Seeking Spell (reroll if missed)</option><option value="extended-spell">Extended Spell</option>
         {incarnate && spellID === "burning-hands" && <option value="careful-heightened">Careful + Heightened (Sorcery Incarnate)</option>}
       </select></label>
+      {mode === "seeking-spell" && <p>If your attack misses, replace the originally counted d20. Keep any other die and modifiers. You pay only if a miss is rerolled.</p>}
+      {mode === "transmuted-spell" && <>
+        <label className="block">Original damage type <select value={fromType} onChange={event => {setFromType(event.target.value); preview.reset();}}>{transmutedTypes.map(type => <option key={type} value={type}>{type}</option>)}</select></label>
+        <label className="block">Replacement damage type <select value={toType} onChange={event => {setToType(event.target.value); preview.reset();}}>{transmutedTypes.map(type => <option key={type} value={type}>{type}</option>)}</select></label>
+      </>}
       {apotheosis && <label className="block">Arcane Apotheosis waiver <select aria-label="Arcane Apotheosis waiver" value={waive}
         onChange={event => { setWaive(event.target.value); preview.reset(); }}>
         <option value="">Pay normal Sorcery Points</option>
         {(pair ? ['careful-spell', 'heightened-spell'] : [mode]).map(option => <option key={option} value={option}>{option.replaceAll('-', ' ')}</option>)}
       </select></label>}
-      <button type="submit" className={button} disabled={preview.isPending || !spell || (pair && spellID !== "burning-hands") || (!!spell.choice_required && !variant)}>Preview Metamagic cast</button>
+      <button type="submit" className={button} disabled={preview.isPending || !spell || (mode === "transmuted-spell" && fromType === toType) || (pair && spellID !== "burning-hands") || (!!spell.choice_required && !variant)}>Preview Metamagic cast</button>
     </form>}
     {preview.isError && <p role="alert">Could not preview this cast.</p>}
     {p && !p.available && <p>{p.reason}</p>}

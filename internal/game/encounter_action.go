@@ -79,6 +79,18 @@ func ReadEncounter(ctx context.Context, database statedb.DBTX, campaignID uuid.U
 	if err := BindEncounterWeather(ctx, database, campaignID, encounter); err != nil {
 		return nil, err
 	}
+	if encounter.IceTracked() && encounter.Status == "active" {
+		if !slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool { return a.Player && a.ID == encounter.Ice.Actor }) {
+			return nil, fmt.Errorf("Invalid ice actor occupancy.")
+		}
+		var location *uuid.UUID
+		if err := database.QueryRow(ctx, `SELECT current_location_id FROM player_characters WHERE campaign_id=$1 AND id=$2`, campaignID, encounter.Ice.Actor).Scan(&location); err != nil {
+			return nil, err
+		}
+		if location == nil || *location != encounter.Ice.Location {
+			return nil, fmt.Errorf("Slippery ice occupancy belongs to a different actual scene.")
+		}
+	}
 	return encounter, nil
 }
 
@@ -170,6 +182,21 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				}
 			}
 		}
+	}
+	if result.Preview.Available && encounter.IceTracked() {
+		switch intent.Kind {
+		case combat.EncounterBlinkSteps, combat.EncounterMount, combat.EncounterDragonWings:
+			result.Preview.Available = false
+			result.Preview.Reason = "A separate ice occupancy ruling is required for teleportation, mounts or flight."
+		case srd521.SpellCast:
+			if result.Cohort != nil && result.Cohort.Teleport != nil {
+				result.Preview.Available = false
+				result.Preview.Reason = "Teleportation needs separately adjudicated ice occupancy."
+			}
+		}
+	}
+	if result.Preview.Available && encounter.IceTracked() && intent.Kind == combat.EncounterEndTurn && encounter.Ice.Occupied {
+		result.Preview.Options = append(result.Preview.Options, "If still on known slippery ice, the next own turn start requires DC 10 Dexterity saving throw.")
 	}
 	if result.Preview.Available {
 		w, err := ReadScenePrecipitation(ctx, database, campaign.ID, pc.CurrentLocationID)
@@ -720,7 +747,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return unavailable("No supported encounter is active.")
 		}
 		// The actor's own carried Light (#264) raises declared light at the target.
-		emitter, err := ReadLightEmitter(ctx, database, campaign.ID, pc, result.Clock, lock)
+		emitter, err := ReadCarriedIllumination(ctx, database, campaign.ID, pc, result.Clock, lock)
 		if err != nil {
 			return nil, err
 		}
@@ -1188,7 +1215,15 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return result, nil
 		}
 	case combat.EncounterRollChoice:
-		if prepareRollChoice(pc, intent, encounter, result.Clock, p); !p.Available {
+		if w := encounter.RollWindowOpen(); w != nil && w.Action == combat.RollSpellDamage {
+			if err := prepareEmpoweredDecision(ctx, database, campaign, pc, result, w, encounter, intent, lock); err != nil || !p.Available {
+				return result, err
+			}
+		} else if w != nil && w.Action == combat.RollSpellAttack {
+			if err := prepareSeekingDecision(ctx, database, campaign, pc, result, w, encounter, intent, lock); err != nil || !p.Available {
+				return result, err
+			}
+		} else if prepareRollChoice(pc, intent, encounter, result.Clock, p); !p.Available {
 			return result, nil
 		}
 	case combat.EncounterUnarmed:
@@ -1338,6 +1373,15 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				p.Encounter = nil
 				return unavailable(err.Error())
 			}
+			if ruled != nil && ruled.Ice != "" {
+				valid, err := VerifyIceRulingSource(ctx, database, campaign.ID, ruled)
+				if err != nil {
+					return nil, err
+				}
+				if !valid {
+					return unavailable("The ice transition needs an actual confirmed GM ruling.")
+				}
+			}
 			result.MovementRuling = ruled
 			p.Costs = []ActionCost{{ResourceID: "movement-feet", Amount: encounter.MoveCost()}}
 			p.Options = []string{fmt.Sprintf("Spend %d feet of movement without changing distance.", encounter.MoveCost())}
@@ -1347,6 +1391,15 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			if ruled != nil && ruled.Mode != "walk" {
 				p.Options = []string{fmt.Sprintf("GM-ruled %s: 5 feet costs %d movement; matching Speed: %t.", ruled.Mode, encounter.MoveCost(), matching)}
 				p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/"+map[string]string{"climb": "climbing", "swim": "swimming"}[ruled.Mode])
+			}
+			if ruled != nil && ruled.Ice != "" {
+				p.Options = append(p.Options, "GM-ruled ice transition: "+ruled.Ice+". A DC 10 Dexterity saving throw against Prone is required on first entry per turn or own turn start on ice.")
+				if encounter.IceEntryDue(ruled.Ice) {
+					p.Options = append(p.Options, "This first entry requires the save now.")
+				} else {
+					p.Options = append(p.Options, "No additional ice save this step.")
+				}
+				p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/gameplay-toolbox/slippery-ice")
 			}
 			if encounter.Difficult(pc.ID) {
 				p.Options = append(p.Options, fmt.Sprintf("Difficult Terrain: this 5-foot step costs %d feet of movement in total.", encounter.MoveCost()))

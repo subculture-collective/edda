@@ -88,7 +88,7 @@ func prepareSightPerception(ctx context.Context, database statedb.DBTX, campaign
 	if err != nil {
 		return nil, err
 	}
-	emitter, err := ReadLightEmitter(ctx, database, campaign.ID, pc, clock, lock)
+	emitter, err := ReadCarriedIllumination(ctx, database, campaign.ID, pc, clock, lock)
 	if err != nil {
 		return nil, err
 	}
@@ -129,8 +129,16 @@ func prepareSightPerception(ctx context.Context, database statedb.DBTX, campaign
 		darkvision = ", seen with Darkvision"
 	}
 	if lit {
-		darkvision += fmt.Sprintf(", lit by your Light on %s", emitter.Item)
-		sight.SourceIDs = append(sight.SourceIDs, "srd-5.2.1:content/spells/light")
+		if emitter.Lamp {
+			darkvision += fmt.Sprintf(", lit by your carried %s", emitter.Item)
+			sight.SourceIDs = append(sight.SourceIDs, srd521.EquipmentIdentityForSlug("lamp"))
+			if !strings.HasPrefix(emitter.EffectID, "lamp:") {
+				sight.SourceIDs = append(sight.SourceIDs, "srd-5.2.1:content/spells/light")
+			}
+		} else {
+			darkvision += fmt.Sprintf(", lit by your Light on %s", emitter.Item)
+			sight.SourceIDs = append(sight.SourceIDs, "srd-5.2.1:content/spells/light")
+		}
 	}
 	result.Sight = &sight
 	p.Available = true

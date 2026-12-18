@@ -1,0 +1,54 @@
+package engine
+
+import (
+	"context"
+	"fmt"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+func confirmLamp(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, p *game.LampPlan, r *srd521.ItemReceipt) (*srd521.ItemReceipt, error) {
+	if p.Oil != uuid.Nil {
+		var tag interface{ RowsAffected() int64 }
+		var err error
+		if p.OilQuantity == 1 {
+			tag, err = tx.Exec(ctx, `DELETE FROM items WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND quantity=1`, p.Oil, campaign, actor)
+		} else {
+			tag, err = tx.Exec(ctx, `UPDATE items SET quantity=quantity-1,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND quantity=$4`, p.Oil, campaign, actor, p.OilQuantity)
+		}
+		if err != nil {
+			return nil, err
+		}
+		if tag.RowsAffected() != 1 {
+			return nil, ErrActionRefresh
+		}
+	}
+	if err := setItemProperties(ctx, tx, campaign, actor, p.Lamp, map[string]any{srd521.LampFuelKey: p.After}); err != nil {
+		return nil, err
+	}
+	r.Item = "Lamp"
+	r.Lamp = &srd521.LampReceipt{Before: p.Before, After: p.After, OilFlaskUsed: p.Oil != uuid.Nil}
+	r.SourceIDs = []string{srd521.EquipmentIdentityForSlug("lamp"), srd521.EquipmentIdentityForSlug("oil")}
+	if p.Ignite {
+		r.Action = "bonus"
+		r.SourceIDs = append(r.SourceIDs, srd521.EquipmentIdentityForSlug("tinderbox"))
+		r.Reason = "The Lamp is lit with the Tinderbox (Bonus Action), Bright Light 15 feet and Dim Light 30 further."
+	} else {
+		r.Action = "utilize"
+		r.Reason = "The Lamp is extinguished (Utilize action); unused fuel is retained."
+	}
+	return r, nil
+}
+func (e *Engine) PreviewLamp(ctx context.Context, campaign, id uuid.UUID, ignite bool) (*game.ActionPreview, error) {
+	mode := "extinguish"
+	if ignite {
+		mode = "ignite"
+	}
+	a, err := e.previewActorAction(ctx, campaign, game.ActionIntent{Kind: srd521.ItemUse, EntryID: fmt.Sprintf("%s:lamp-%s", id, mode)})
+	if err != nil {
+		return nil, err
+	}
+	return a.Preview, nil
+}

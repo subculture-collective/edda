@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
@@ -51,6 +52,9 @@ func confirmUtility(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		outcome, _, _, ok := srd521.PrestidigitationOutcome(plan.Choice)
 		if !ok {
 			return ErrActionRefresh
+		}
+		if r.Metamagic.ExtendsSpell(spell.ID) {
+			outcome = strings.Replace(outcome, "1 hour", "2 hours", 1)
 		}
 		result(first, outcome)
 	case srd521.CreateFoodAndWaterSpell:
