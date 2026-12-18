@@ -114,15 +114,6 @@ func metamagicPlayedOn(option, id string) string {
 	return ""
 }
 
-// DistantRange is a spell's range under Distant Spell: a Touch spell (5 feet
-// in the cohort) reaches 30 feet, any longer range doubles.
-func DistantRange(rangeFeet int) int {
-	if rangeFeet == 5 {
-		return 30
-	}
-	return rangeFeet * 2
-}
-
 // MetamagicComponentsFor is the component check of a cast with these picks:
 // Subtle Spell drops the Verbal and Somatic components and a Material one
 // that costs nothing.

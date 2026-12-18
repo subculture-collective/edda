@@ -31,6 +31,9 @@ type toolEngine interface {
 }
 
 func (r *packRequest) command() string {
+	if srd521.IsEquipment(r.Intent.Kind) {
+		return "armor"
+	}
 	if r.Intent.Kind == srd521.MartialAttack {
 		return "weapon-attack"
 	}
@@ -94,7 +97,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 				a.systemSay("No known available weapon target.")
 				return nil, true
 			}
-			a.systemSay("Known weapon targets: " + strings.Join(known, ", ") + ". Run /weapon-attack ITEM-ID TARGET-ID [light|nick] to preview confirmation.")
+			a.systemSay("Known weapon targets: " + strings.Join(known, ", ") + ". Run /weapon-attack ITEM-ID TARGET-ID [light|nick|throw+finesse-strength|throw+finesse-dexterity] to preview confirmation.")
 			return nil, true
 		}
 		for _, target := range m.p.Targets {
@@ -117,7 +120,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		a.turnBusy = false
 		if m.err != nil || m.p == nil || !m.p.Available {
-			if m.p != nil && (m.p.Intent.Kind == srd521.AdvanceLevel || strings.HasSuffix(m.p.Intent.EntryID, ":consult") || strings.Contains(m.p.Intent.EntryID, ":write-")) {
+			if m.p != nil && (srd521.IsEquipment(m.p.Intent.Kind) || m.p.Intent.Kind == srd521.AdvanceLevel || strings.HasSuffix(m.p.Intent.EntryID, ":consult") || strings.Contains(m.p.Intent.EntryID, ":write-")) {
 				a.systemSay(m.p.Reason)
 			} else {
 				a.systemSay("Action unavailable. Refresh and preview again.")
@@ -150,7 +153,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, false
 		}
 		switch f[0] {
-		case "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack":
+		case "/don", "/doff", "/confirm-armor", "/cancel-armor", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack":
 		default:
 			return nil, false
 		}
@@ -174,6 +177,22 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 				}, true
 			}
 			a.systemSay("Use /confirm-" + cmd + " or /cancel-" + cmd + ".")
+			return nil, true
+		}
+		if f[0] == "/don" || f[0] == "/doff" {
+			reader, supported := a.engine.(interface {
+				PreviewArmor(context.Context, uuid.UUID, uuid.UUID, bool) (*game.ActionPreview, error)
+			})
+			if supported && len(f) == 2 {
+				if id, err := uuid.Parse(f[1]); err == nil {
+					a.turnBusy = true
+					return func() tea.Msg {
+						p, err := reader.PreviewArmor(ctx, campaign, id, f[0] == "/doff")
+						return packPreparedMsg{campaign, p, err}
+					}, true
+				}
+			}
+			a.systemSay("Use /don or /doff ARMOR-ID from inventory.")
 			return nil, true
 		}
 		if f[0] == "/consult" {
@@ -215,7 +234,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 				var target uuid.UUID
 				var targetErr error
 				mode := ""
-				if len(f) == 3 && (f[2] == "light" || f[2] == "nick") {
+				if len(f) == 3 && validTerminalWeaponMode(f[2]) {
 					mode = f[2]
 				} else if len(f) >= 3 {
 					target, targetErr = uuid.Parse(f[2])
@@ -226,7 +245,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 				if len(f) == 4 {
 					mode = f[3]
 				}
-				if itemErr == nil && targetErr == nil && item != uuid.Nil && (mode == "" || mode == "light" || mode == "nick") {
+				if itemErr == nil && targetErr == nil && item != uuid.Nil && (mode == "" || validTerminalWeaponMode(mode)) {
 					a.turnBusy = true
 					return func() tea.Msg {
 						p, err := attack.PreviewWeaponAttack(ctx, campaign, item, mode)
@@ -272,4 +291,16 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 		return nil, false
 	}
 	return nil, true
+}
+
+func validTerminalWeaponMode(mode string) bool {
+	for _, part := range strings.Split(mode, "+") {
+		switch part {
+		case "light", "nick", "throw", "finesse-strength", "finesse-dexterity":
+		default:
+			return false
+		}
+	}
+	_, _, ok := srd521.ParseWeaponEntry("item+" + mode)
+	return ok
 }

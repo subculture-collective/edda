@@ -86,8 +86,8 @@ func metamagicEligible(option string, cast MetamagicCast) string {
 			return "You cast a level 1 or higher spell this turn."
 		}
 	case "distant-spell":
-		if spell.RangeFeet < 5 {
-			return spell.Label + " has no range of 5 feet or more."
+		if _, supported := DistantSpellRange(spell, spell.RangeFeet); !supported {
+			return spell.Label + " has no qualified Touch or distance range for Distant Spell."
 		}
 	case "extended-spell":
 		if spell.Concentration < 60 {

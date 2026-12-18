@@ -267,3 +267,42 @@ func TestIntegrationSubtleSpellComponentBoundaries(t *testing.T) {
 		t.Fatalf("receipt: %+v, points %s", receipt, f.sorceryPoints())
 	}
 }
+
+func TestIntegrationDistantSpellTypedRange(t *testing.T) {
+	f := newMetamagicTable(t, []string{"distant-spell", "subtle-spell", "careful-spell", "heightened-spell"}, "ray-of-frost", "shocking-grasp", "blur", "vampiric-touch")
+	const ranged = "ray-of-frost+distant-spell"
+	const touch = "shocking-grasp+distant-spell"
+	distance := func(feet int) {
+		f.exec(`UPDATE npcs SET properties=jsonb_set(properties,'{srd521_spell_target,distance_feet}',to_jsonb($2::int)) WHERE id=$1`, f.target, feet)
+	}
+	f.refused(castIntent("blur+distant-spell", 2), "has no qualified Touch")
+	f.refused(castIntent("vampiric-touch+distant-spell", 3), "has no qualified Touch")
+	distance(121)
+	f.refused(castIntent(ranged, 0), "No eligible known target")
+	distance(120)
+	f.refused(castIntent("ray-of-frost", 0), "No eligible known target")
+	before := campaignSnapshot(t, f.campaign)
+	p := f.cast(ranged, 0)
+	if !p.Available || len(p.Targets) != 1 || p.Targets[0].ID != f.target || !slices.Contains(p.Costs, game.ActionCost{ResourceID: srd521.ResourceSorceryPoints, Amount: 1}) || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("distance preview: %+v", p)
+	}
+	terminal, err := f.engine().PreviewSpellCohort(engine.WithActor(t.Context(), f.actor), f.campaign, ranged, 0)
+	f.must(err)
+	if terminal == nil || !terminal.Available || terminal.ExpectedRevision != p.ExpectedRevision {
+		t.Fatalf("terminal: %+v", terminal)
+	}
+	request := f.request(p, f.target)
+	f.rollsBack(request, []int{15, 3, 3}, actionStages...)
+	request, result := f.races(request, 15, 3, 3)
+	f.replays(request, result)
+	if receipt := receiptAs[srd521.CohortCastReceipt](t, result); receipt.Metamagic == nil || receipt.Metamagic.Total != 1 || f.sorceryPoints() != "9/10" {
+		t.Fatalf("ranged receipt: %+v", receipt)
+	}
+	distance(31)
+	f.refused(castIntent(touch, 0), "No eligible known target")
+	distance(30)
+	f.refused(castIntent("shocking-grasp", 0), "No eligible known target")
+	if p := f.cast(touch, 0); !p.Available || len(p.Targets) != 1 {
+		t.Fatalf("Touch at 30: %+v", p)
+	}
+}

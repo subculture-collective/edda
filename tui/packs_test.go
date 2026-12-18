@@ -233,3 +233,75 @@ func TestTUIConsult(t *testing.T) {
 		t.Fatal("consult retry", m.requests)
 	}
 }
+
+func (m *packMock) PreviewArmor(_ context.Context, _, id uuid.UUID, remove bool) (*game.ActionPreview, error) {
+	return &game.ActionPreview{Available: !remove, ExpectedRevision: "leather", Intent: game.ActionIntent{Kind: srd521.EquipmentEquip, EntryID: id.String()}}, nil
+}
+func TestTUIArmor(t *testing.T) {
+	m := &packMock{}
+	m.fail = true
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 400, Height: 80})
+	a = model.(App)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+
+	id := uuid.New().String()
+	send("/don " + id)
+	send("/cancel-armor")
+	send("/confirm-armor")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	send("/don " + id)
+	send("/confirm-armor")
+	m.fail = false
+	send("/confirm-armor")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].Intent.EntryID != id || a.records.pack != nil {
+		t.Fatal("armor retry", m.requests)
+	}
+}
+
+func TestTUIDaggerExplicitThrow(t *testing.T) {
+	m := &packMock{}
+	m.fail = true
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 400, Height: 80})
+	a = model.(App)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+
+	id := uuid.New().String()
+	target := terminalAttackTarget
+	send("/weapon-attack " + id + " throw+finesse-dexterity")
+	send("/confirm-weapon-attack")
+	send("/weapon-attack " + id + " " + uuid.NewString() + " throw+finesse-dexterity")
+	send("/confirm-weapon-attack")
+	send("/weapon-attack " + id + " " + target.String() + " throw+finesse-dexterity")
+	send("/cancel-weapon-attack")
+	send("/confirm-weapon-attack")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	send("/weapon-attack " + id + " " + target.String() + " throw+finesse-dexterity")
+	send("/confirm-weapon-attack")
+	m.fail = false
+	send("/confirm-weapon-attack")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].Intent.EntryID != id+"+throw+finesse-dexterity" || m.requests[0].TargetID != target || a.records.pack != nil {
+		t.Fatal("attack retry", m.requests)
+	}
+}

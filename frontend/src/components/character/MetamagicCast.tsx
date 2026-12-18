@@ -8,6 +8,7 @@ import type { Spellcasting, TurnResponse } from '../../api/types';
 export function MetamagicCast({ campaignId, actorId, casting }: { campaignId: string; actorId: string; casting: Spellcasting }) {
   const client = useQueryClient();
   const key = `edda:metamagic:${campaignId}:${actorId}`;
+  const [mode, setMode] = useState('subtle-spell');
   const [spellID, setSpellID] = useState('');
   const [slot, setSlot] = useState(0);
   const [variant, setVariant] = useState('');
@@ -21,7 +22,7 @@ export function MetamagicCast({ campaignId, actorId, casting }: { campaignId: st
   const restored = useRef(pending?.action_id);
   const preview = useMutation({ mutationFn: () => previewCharacterAction(campaignId, {
     actor_id: actorId, kind: 'spell-cast',
-    entry_id: spellID + (variant ? ':' + variant : '') + '+subtle-spell',
+    entry_id: spellID + (variant ? ':' + variant : '') + '+' + mode,
     ...(slot ? { slot_level: slot } : {}),
 
   }) });
@@ -33,7 +34,7 @@ export function MetamagicCast({ campaignId, actorId, casting }: { campaignId: st
   const finish = useCallback((result: TurnResponse) => {
     clear();
     setSaved(result);
-    publishConfirmedAction(campaignId, result, 'Cast with Subtle Spell');
+    publishConfirmedAction(campaignId, result, 'Cast with Metamagic');
     void client.invalidateQueries({ queryKey: ['campaign', campaignId] });
   }, [campaignId, clear, client]);
   useEffect(() => {
@@ -79,6 +80,9 @@ export function MetamagicCast({ campaignId, actorId, casting }: { campaignId: st
         <label className="block">Metamagic slot <select value={slot} onChange={event => { setSlot(Number(event.target.value)); preview.reset(); }}>
           {spell.slot_levels.map(level => <option key={level} value={level}>Level {level}</option>)}
         </select></label>}
+      <label className="block">Metamagic option <select value={mode} onChange={event => { setMode(event.target.value); preview.reset(); }}>
+        <option value="subtle-spell">Subtle Spell</option><option value="distant-spell">Distant Spell</option>
+      </select></label>
       <button type="submit" className={button} disabled={preview.isPending || !spell || (!!spell.choice_required && !variant)}>Preview Metamagic cast</button>
     </form>}
     {preview.isError && <p role="alert">Could not preview this cast.</p>}

@@ -430,7 +430,7 @@ func HasFeature(sheet *CharacterSheet, id string) bool {
 func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	f := b.Features
 	table, supported := featureFixtureLevels[b.Class][level]
-	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || (f.Subclass != "" && !((b.Class == "barbarian" && f.Subclass == Berserker) || (b.Class == "bard" && f.Subclass == CollegeOfLore) || (b.Class == "sorcerer" && f.Subclass == DraconicSorcery) || (b.Class == "wizard" && f.Subclass == Evoker) || (b.Class == "ranger" && f.Subclass == Hunter) || (b.Class == "druid" && f.Subclass == CircleOfTheLand) || (b.Class == "warlock" && f.Subclass == FiendPatron) || (b.Class == "rogue" && f.Subclass == Thief) || IsChannelSubclass(b.Class, f.Subclass)) || (f.Subclass != "" && level < subclassLevel)) || (b.Class != "barbarian" && b.Class != "warlock" && (f.ArmorClass < 10 || f.ArmorClass > 30)) || (b.Casting != nil && !isClassCaster(b)) || b.Wizard != nil || (b.Advancement != nil && !advancesAsFeatureFixture(b.Class)) || b.FightingStyle != "" || b.Armor != "none" || (b.Shield && b.Class != "barbarian") || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || (b.Class != "wizard" && b.Class != "ranger" && b.Class != "bard" && b.Class != "rogue" && len(b.Expertise) != 0) {
+	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || (f.Subclass != "" && !((b.Class == "barbarian" && f.Subclass == Berserker) || (b.Class == "bard" && f.Subclass == CollegeOfLore) || (b.Class == "sorcerer" && f.Subclass == DraconicSorcery) || (b.Class == "wizard" && f.Subclass == Evoker) || (b.Class == "ranger" && f.Subclass == Hunter) || (b.Class == "druid" && f.Subclass == CircleOfTheLand) || (b.Class == "warlock" && f.Subclass == FiendPatron) || (b.Class == "rogue" && f.Subclass == Thief) || IsChannelSubclass(b.Class, f.Subclass)) || (f.Subclass != "" && level < subclassLevel)) || (b.Class != "barbarian" && b.Class != "warlock" && (f.ArmorClass < 10 || f.ArmorClass > 30)) || (b.Casting != nil && !isClassCaster(b)) || b.Wizard != nil || (b.Advancement != nil && !advancesAsFeatureFixture(b.Class)) || b.FightingStyle != "" || (b.Armor != "none" && !(b.Armor == "leather-armor" && trainedWarlockLeather(b))) || (b.Shield && b.Class != "barbarian") || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || (b.Class != "wizard" && b.Class != "ranger" && b.Class != "bard" && b.Class != "rogue" && len(b.Expertise) != 0) {
 		return nil, fmt.Errorf("supported class feature projection: the entitled isolated class feature fixture only")
 	}
 	if (b.Class == "wizard") != (f.Spellbook != nil) || (b.Class != "sorcerer" && !sorcererFieldsEmpty(f)) {
@@ -539,10 +539,12 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	if b.Class == "barbarian" {
 		sheet.Defenses["armor-class"] = BarbarianArmorClass(sheet, b.Shield)
 	}
-	// The Warlock wears no armor, so its Armor Class is the unarmored 10 plus
-	// Dexterity, which Mage Armor replaces (Armor of Shadows).
 	if b.Class == "warlock" {
-		sheet.Defenses["armor-class"] = derived(term("Unarmored", 10, "armor/unarmored"), term("dexterity", dexterity, "character/ability-modifiers"))
+		base := term("Unarmored", 10, "armor/unarmored")
+		if b.Armor == "leather-armor" {
+			base = term("Leather Armor", 11, "armor/leather-armor")
+		}
+		sheet.Defenses["armor-class"] = derived(base, term("dexterity", dexterity, "character/ability-modifiers"))
 	}
 	sheet.Defenses["initiative"] = derived(term("dexterity", dexterity, "combat/initiative"))
 	if b.Class == "sorcerer" && hasDraconicFeature(level, f.Subclass, "draconic-resilience") {

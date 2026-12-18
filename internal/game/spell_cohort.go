@@ -1219,7 +1219,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	extended := srd521.PotentRange(sheet, spell, rangeFeet)
 	extended += srd521.EldritchSpearBonus(sheet, spell, rangeFeet)
 	if metamagic.Has("distant-spell") {
-		extended = srd521.DistantRange(extended)
+		extended, _ = srd521.DistantSpellRange(spell, extended)
 	}
 	spell.RangeFeet += extended - rangeFeet
 	rangeFeet = extended
@@ -1343,7 +1343,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case spell.ID == srd521.RevivifySpell:
 		var found, remains []CohortTarget
 		if found, err = characters(cohortNeeds{rangeFeet: rangeFeet}); err == nil {
-			remains, err = readCohortRemains(ctx, database, campaign, pc, 5, lock)
+			remains, err = readCohortRemains(ctx, database, campaign, pc, rangeFeet, lock)
 		}
 		if err != nil {
 			break
@@ -1373,7 +1373,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case spell.ID == srd521.RaiseDeadSpell:
 		var found, remains []CohortTarget
 		if found, err = characters(cohortNeeds{rangeFeet: rangeFeet}); err == nil {
-			remains, err = readCohortRemains(ctx, database, campaign, pc, 5, lock)
+			remains, err = readCohortRemains(ctx, database, campaign, pc, rangeFeet, lock)
 		}
 		if err != nil {
 			break
@@ -1514,7 +1514,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			}
 		}
 	case spell.ID == srd521.GentleReposeSpell:
-		if plan.Targets, err = readCohortRemains(ctx, database, campaign, pc, 5, lock); err != nil {
+		if plan.Targets, err = readCohortRemains(ctx, database, campaign, pc, rangeFeet, lock); err != nil {
 			break
 		}
 		var reason string

@@ -29,6 +29,8 @@ import (
 //	two-hands                   a Versatile weapon gripped in both hands: its two-handed die
 //	throw                       a Thrown weapon thrown at its Thrown range; it leaves the hand
 type WeaponOptions struct {
+	// Finesse chooses the Dagger's physical ability before the roll.
+	Finesse   string
 	NoMastery bool
 	// Divine is Divine Strike's chosen damage type, or "".
 	Divine string
@@ -94,6 +96,8 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 			o.TwoHands = true
 		case "throw":
 			o.Throw = true
+		case "finesse-strength", "finesse-dexterity":
+			o.Finesse = strings.TrimPrefix(part, "finesse-")
 		case "light":
 			o.Light = true
 		case "nick":

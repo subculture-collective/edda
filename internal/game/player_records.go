@@ -111,6 +111,7 @@ func LoadPlayerRecords(ctx context.Context, queries statedb.Querier, database st
 			view := itemToDomain(item)
 			view.CanUnpack, view.ClothingTraits = EquipmentHints(ctx, database, campaign, pc, item)
 			view.CanConsult = BookHint(ctx, database, campaign, pc, item)
+			view.CanChangeLeather = LeatherHint(ctx, database, campaign, pc, item)
 			view.CanWrite = WritingHint(ctx, database, campaign, pc, item)
 			view.ToolTasks = ToolHints(ctx, database, campaign, pc, item)
 			records.Inventory = append(records.Inventory, view)

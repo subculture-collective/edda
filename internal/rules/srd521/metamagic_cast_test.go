@@ -96,7 +96,7 @@ func TestEmpowerIndicesPicksTheLowestDice(t *testing.T) {
 			t.Errorf("%v d%d: %v, want %v", c.rolls, c.sides, got, c.want)
 		}
 	}
-	if DistantRange(5) != 30 || DistantRange(120) != 240 || DistantRange(60) != 120 {
+	if DistantRange(5, true) != 30 || DistantRange(5, false) != 10 || DistantRange(4, false) != 4 || DistantRange(120, false) != 240 || DistantRange(60, false) != 120 {
 		t.Error("Distant Spell range")
 	}
 }
@@ -172,5 +172,24 @@ func TestSorcererChoiceLearnsMetamagic(t *testing.T) {
 	one := arcaneCaster(sorcerer(t, 1, 16), FireBoltSpell)
 	if _, _, err := ApplySorcererChoice(&one.build, 1, "learn-metamagic/careful-spell/subtle-spell"); err == nil {
 		t.Error("Metamagic at level 1")
+	}
+}
+
+func TestDistantSpellUsesPrintedRangeKind(t *testing.T) {
+	for _, tt := range []struct {
+		id         string
+		base, want int
+		allowed    bool
+	}{
+		{ShockingGraspSpell, 5, 30, true},
+		{RayOfFrostSpell, 60, 120, true},
+		{VampiricTouchSpell, 5, 5, false},
+		{BlurSpell, 0, 0, false},
+		{"unsupported-source", 15, 15, false},
+	} {
+		got, ok := DistantSpellRange(CohortSpell{ID: tt.id, RangeFeet: tt.base}, tt.base)
+		if got != tt.want || ok != tt.allowed {
+			t.Errorf("%s: range %d, available=%v", tt.id, got, ok)
+		}
 	}
 }

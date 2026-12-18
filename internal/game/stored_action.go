@@ -101,7 +101,8 @@ type StoredAction struct {
 	PactWeapon bool
 	// Weapon is the attacking weapon's SRD id: the Fighter's longsword or the
 	// isolated Rogue's dagger.
-	Weapon string
+	Weapon      string
+	DrawnDagger bool
 	// Check the Lance after refreshing the encounter's public members.
 	lance        *lanceGrip
 	MountedLance bool
@@ -202,13 +203,14 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	var properties []byte
 	var updated time.Time
 	var stack int
-	rows, err := database.Query(ctx, `SELECT properties,updated_at,quantity FROM items WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND item_type='weapon' AND equipped AND quantity>0`+locking, dbutil.ToPgtype(itemID), dbutil.ToPgtype(campaign.ID), dbutil.ToPgtype(pc.ID))
+	var equipped bool
+	rows, err := database.Query(ctx, `SELECT properties,updated_at,quantity,equipped FROM items WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND item_type='weapon' AND quantity>0 AND (equipped OR ($4 AND properties->>'srd521_id'='dagger'))`+locking, dbutil.ToPgtype(itemID), dbutil.ToPgtype(campaign.ID), dbutil.ToPgtype(pc.ID), options.Throw)
 	if err != nil {
 		return nil, err
 	}
 	found := rows.Next()
 	if found {
-		err = rows.Scan(&properties, &updated, &stack)
+		err = rows.Scan(&properties, &updated, &stack, &equipped)
 	}
 	rows.Close()
 	if err != nil {
@@ -230,6 +232,7 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	// +two-hands and +throw change the weapon this attack rolls.
 	weapon := srd521.AttackWeapon(table, options)
 	result.Weapon = item.ID
+	result.DrawnDagger = !equipped && item.ID == "dagger" && options.Throw
 	result.Targets, err = readMartialTargets(ctx, database, campaign, pc, lock)
 	if err != nil {
 		return nil, err
@@ -239,6 +242,13 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		return nil, err
 	}
 	preview.ExpectedRevision = fmt.Sprintf("martial-v1:%x", sha256.Sum256(encoded))
+	if options.Finesse != "" {
+		data, err := json.Marshal([]string{preview.ExpectedRevision, intent.EntryID})
+		if err != nil {
+			return nil, err
+		}
+		preview.ExpectedRevision = fmt.Sprintf("dagger-finesse-v1:%x", sha256.Sum256(data))
+	}
 	if len(result.Targets) == 0 {
 		return result, nil
 	}
@@ -272,6 +282,26 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	held, err := ReadHeldObjects(ctx, database, campaign.ID, pc.ID, lock)
 	if err != nil {
 		return nil, err
+	}
+	if result.DrawnDagger {
+		encounter, err := ReadEncounter(ctx, database, campaign.ID)
+		if err != nil {
+			return nil, err
+		}
+		if encounter == nil || encounter.Status != "active" || encounter.Active().ID != pc.ID {
+			preview.Reason = "Drawing a Dagger to throw it requires your active encounter turn."
+			return result, nil
+		}
+		grappling := GrapplingHands(encounter, pc.ID)
+		if _, err := FreeHand(held, grappling); err != nil {
+			preview.Reason = "Drawing a Dagger to throw it requires a known free hand."
+			return result, nil
+		}
+		data, err := json.Marshal([]any{preview.ExpectedRevision, held, grappling})
+		if err != nil {
+			return nil, err
+		}
+		preview.ExpectedRevision = fmt.Sprintf("draw-dagger-v1:%x", sha256.Sum256(data))
 	}
 	others, shield := 0, held.BuildShield
 	for _, h := range held.Drop {
@@ -379,6 +409,9 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	preview.Available = true
 	preview.Reason = ""
 	preview.Options = []string{weaponOption(sheet, weapon)}
+	if result.DrawnDagger {
+		preview.Options = append(preview.Options, "Draw the owned Dagger as part of this throw; no separate action.")
+	}
 	preview.Costs = []ActionCost{{ResourceID: "attack-action", Amount: 1}}
 	switch {
 	case options.Nick:

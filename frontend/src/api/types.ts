@@ -396,6 +396,7 @@ export interface QuestResponse {
 
 export interface ItemResponse {
   can_consult?: boolean;
+  can_change_leather?: boolean;
   can_write?: boolean;
   can_unpack?: boolean;
   tool_tasks?: string[];

@@ -1,6 +1,9 @@
 package srd521
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 const EquipmentEquip = "equipment-equip"
 const EquipmentRemove = "equipment-remove"
@@ -33,10 +36,14 @@ type EquipmentReceipt struct {
 	SourceIDs   []string       `json:"source_ids"`
 }
 
+func trainedWarlockLeather(b *Build) bool {
+	return b.Class == "warlock" && slices.Contains(classTraitTable[b.Class].armor, "light") && b.Features != nil && b.Features.Profile == FeatureFixtureProfile && b.Features.Entitled && !b.Shield
+}
+
 // ChangeEquipment mutates only a detached supported build. Inventory/hand
 // validation and atomic persistence belong to the shared game/engine boundary.
 func ChangeEquipment(b *Build, kind, item string, equipped bool, now int) (*EquipmentReceipt, error) {
-	if b == nil || !IsEquipment(kind) || now < 0 || equipped == (kind == EquipmentEquip) || (item != "chain-mail" && item != "shield") {
+	if b == nil || !IsEquipment(kind) || now < 0 || equipped == (kind == EquipmentEquip) || (item != "leather-armor" && item != "chain-mail" && item != "shield") {
 		return nil, fmt.Errorf("unavailable equipment change")
 	}
 	// Taking armor off needs no training, so the isolated Barbarian can remove
@@ -45,7 +52,12 @@ func ChangeEquipment(b *Build, kind, item string, equipped bool, now int) (*Equi
 	if b.Class == "barbarian" && !doffing {
 		return nil, fmt.Errorf("%s", barbarianDonReason)
 	}
-	if b.Class != "fighter" && b.Class != "cleric" && !doffing {
+	leather := item == "leather-armor"
+	if leather {
+		if !trainedWarlockLeather(b) || (equipped && b.Armor != item) || (!equipped && b.Armor != "none") {
+			return nil, fmt.Errorf("Leather Armor requires an entitled Warlock and a single matching suit")
+		}
+	} else if b.Class != "fighter" && b.Class != "cleric" && !doffing {
 		return nil, fmt.Errorf("unsupported armor training")
 	}
 	if item == "chain-mail" && !doffing && (!HeavyArmorTraining(b) || b.Abilities["strength"] < 13) {
@@ -55,17 +67,22 @@ func ChangeEquipment(b *Build, kind, item string, equipped bool, now int) (*Equi
 		return nil, fmt.Errorf("equipment and build disagree")
 	}
 	seconds := 6 // One Utilize action, accounted as one six-second fixture interval outside combat.
-	if item == "chain-mail" {
+	if leather {
+		seconds = 60
+	} else if item == "chain-mail" {
 		seconds = 300
 		if kind == EquipmentEquip {
 			seconds = 600
 		}
 	}
 	r := &EquipmentReceipt{RulesVersion: "srd-5.2.1", Kind: kind, Equipment: item, EquippedBefore: equipped, EquippedAfter: !equipped, TimeBefore: now, TimeAfter: now + seconds, SourceIDs: []string{prefix + "armor/" + item}}
-	if item == "chain-mail" {
+	if leather {
+		r.SourceIDs = append(r.SourceIDs, prefix+"warlock/core-traits")
+	}
+	if leather || item == "chain-mail" {
 		b.Armor = "none"
 		if !equipped {
-			b.Armor = "chain-mail"
+			b.Armor = item
 		}
 	} else {
 		b.Shield = !equipped
