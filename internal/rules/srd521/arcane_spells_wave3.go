@@ -140,7 +140,7 @@ func arcaneWave3Choices(id string) []SpellChoice {
 			{ID: PrivateSanctumStatus, Label: "Review your ward (no action or slot)", Slotless: true},
 		}
 	case MinorIllusionSpell:
-		return []SpellChoice{{ID: MinorIllusionSound, Label: "Sound (GM-ruled point and audible observers)"}}
+		return []SpellChoice{{ID: MinorIllusionSound, Label: "Sound (GM-ruled point and audible observers)"}, {ID: MinorIllusionImage, Label: "Image (static object at most 5 feet in each dimension)"}}
 	case VampiricTouchSpell:
 		return []SpellChoice{{ID: CohortRepeat, Label: "Attack again with your Vampiric Touch (Magic action; no slot)", Slotless: true}}
 	case SunbeamSpell:

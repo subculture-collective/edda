@@ -33,34 +33,38 @@ type explorationEngine interface {
 
 // Each exploration or posture control keeps its own pending request.
 const (
-	doorControl     = "door"
-	travelControl   = "travel"
-	swimControl     = "swim-hour"
-	standControl    = "stand"
-	restControl     = "rest"
-	mountControl    = "mount"
-	dropControl     = "drop-prone"
-	burnControl     = "extinguish-burning"
-	illusionControl = "study-sound"
-	stepControl     = "step"
-	crawlControl    = "crawl"
+	doorControl       = "door"
+	travelControl     = "travel"
+	swimControl       = "swim-hour"
+	standControl      = "stand"
+	restControl       = "rest"
+	mountControl      = "mount"
+	dropControl       = "drop-prone"
+	burnControl       = "extinguish-burning"
+	illusionControl   = "study-sound"
+	imageStudyControl = "study-image"
+	imageTouchControl = "touch-image"
+	stepControl       = "step"
+	crawlControl      = "crawl"
 )
 
 var explorationUsage = map[string]string{
-	illusionControl: "Use /study-sound [owned observer UUID], then /confirm-study-sound or /cancel-study-sound.",
-	swimControl:     "Use /swim-hour to preview the declared continuous swimming interval, then /confirm-swim-hour or /cancel-swim-hour.",
-	burnControl:     "Use /extinguish-burning to preview the adjudicated self-roll; /confirm-extinguish-burning or /cancel-extinguish-burning.",
-	doorControl:     "Use /door to list the doors you know here, /door <number> to preview opening one; then /confirm-door or /cancel-door.",
-	travelControl:   "Use /travel slow|normal|fast for ordinary segments up to one hour, or /travel scaled:slow|scaled:normal|scaled:fast for an enrolled exact minute/hour/day route, or /travel extended:slow|extended:normal|extended:fast for explicit Extended Travel, or /travel special:slow|special:normal|special:fast for a sustained special movement leg. Add the destination number to preview; then /confirm-travel or /cancel-travel.",
-	restControl:     "Use /rest short or /rest long, optionally book=CANTRIP,CANTRIP,CANTRIP:RITUAL,RITUAL, hunter=OPTION, (Short Rest only) arcane-recovery=1,2 or (Long Rest only) weapon-mastery=OLD>NEW. Use /rest hunter OPTION or /rest mastery FIRST SECOND for initial Ranger choices; /rest paladin-mastery FIRST SECOND or /rest fighter-mastery WEAPON WEAPON WEAPON [WEAPON ...] for the exact Fighter count; /rest mastery list shows weapons; use underscores for spaces in weapon names, then /confirm-rest or /cancel-rest.",
-	mountControl:    "Use /mount ride, independent, dismount, move, dash, dodge or disengage, then /confirm-mount or /cancel-mount.",
-	dropControl:     "Use /drop-prone, then /confirm-drop-prone or /cancel-drop-prone.",
-	stepControl:     "Use /step, then /confirm-step or /cancel-step.",
-	crawlControl:    "Use /crawl, then /confirm-crawl or /cancel-crawl.",
-	standControl:    "Use /stand to preview standing from Prone; then /confirm-stand or /cancel-stand.",
+	illusionControl:   "Use /study-sound [owned observer UUID], then /confirm-study-sound or /cancel-study-sound.",
+	imageStudyControl: "Use /study-image [owned observer UUID], then /confirm-study-image or /cancel-study-image.",
+	imageTouchControl: "Use /touch-image [owned observer UUID], then /confirm-touch-image or /cancel-touch-image.",
+	swimControl:       "Use /swim-hour to preview the declared continuous swimming interval, then /confirm-swim-hour or /cancel-swim-hour.",
+	burnControl:       "Use /extinguish-burning to preview the adjudicated self-roll; /confirm-extinguish-burning or /cancel-extinguish-burning.",
+	doorControl:       "Use /door to list the doors you know here, /door <number> to preview opening one; then /confirm-door or /cancel-door.",
+	travelControl:     "Use /travel slow|normal|fast for ordinary segments up to one hour, or /travel scaled:slow|scaled:normal|scaled:fast for an enrolled exact minute/hour/day route, or /travel extended:slow|extended:normal|extended:fast for explicit Extended Travel, or /travel special:slow|special:normal|special:fast for a sustained special movement leg. Add the destination number to preview; then /confirm-travel or /cancel-travel.",
+	restControl:       "Use /rest short or /rest long, optionally book=CANTRIP,CANTRIP,CANTRIP:RITUAL,RITUAL, hunter=OPTION, (Short Rest only) arcane-recovery=1,2 or (Long Rest only) weapon-mastery=OLD>NEW. Use /rest hunter OPTION or /rest mastery FIRST SECOND for initial Ranger choices; /rest paladin-mastery FIRST SECOND or /rest fighter-mastery WEAPON WEAPON WEAPON [WEAPON ...] for the exact Fighter count; /rest mastery list shows weapons; use underscores for spaces in weapon names, then /confirm-rest or /cancel-rest.",
+	mountControl:      "Use /mount ride, independent, dismount, move, dash, dodge or disengage, then /confirm-mount or /cancel-mount.",
+	dropControl:       "Use /drop-prone, then /confirm-drop-prone or /cancel-drop-prone.",
+	stepControl:       "Use /step, then /confirm-step or /cancel-step.",
+	crawlControl:      "Use /crawl, then /confirm-crawl or /cancel-crawl.",
+	standControl:      "Use /stand to preview standing from Prone; then /confirm-stand or /cancel-stand.",
 }
 
-var explorationLabel = map[string]string{illusionControl: "Study audible sound", burnControl: "Extinguish Burning", swimControl: "Swimming hour", restControl: "Rest", mountControl: "Mounted action", doorControl: "Opening the door", travelControl: "Travel", dropControl: "Dropping Prone", stepControl: "Moving", crawlControl: "Crawling", standControl: "Standing up"}
+var explorationLabel = map[string]string{illusionControl: "Study audible sound", imageStudyControl: "Study visible object", imageTouchControl: "Interact with visible object", burnControl: "Extinguish Burning", swimControl: "Swimming hour", restControl: "Rest", mountControl: "Mounted action", doorControl: "Opening the door", travelControl: "Travel", dropControl: "Dropping Prone", stepControl: "Moving", crawlControl: "Crawling", standControl: "Standing up"}
 
 // explorationPreparedMsg answers one preview command. number is the 1-based
 // door or destination chosen; zero lists the choices.
@@ -80,6 +84,10 @@ type explorationConfirmedMsg struct {
 
 func (a *App) explorationRequest(control string) **engine.PreparedAction {
 	switch control {
+	case imageStudyControl:
+		return &a.records.gm.imageStudyRequest
+	case imageTouchControl:
+		return &a.records.gm.imageTouchRequest
 	case illusionControl:
 		return &a.records.gm.illusionRequest
 	case doorControl:
@@ -128,7 +136,7 @@ func (a *App) updateExploration(msg tea.Msg) (tea.Cmd, bool) {
 		if len(fields) == 0 {
 			return nil, false
 		}
-		for _, control := range []string{doorControl, travelControl, standControl, dropControl, crawlControl, stepControl, mountControl, restControl, swimControl, burnControl, illusionControl} {
+		for _, control := range []string{doorControl, travelControl, standControl, dropControl, crawlControl, stepControl, mountControl, restControl, swimControl, burnControl, illusionControl, imageStudyControl, imageTouchControl} {
 			if slices.Contains([]string{"/" + control, "/confirm-" + control, "/cancel-" + control}, fields[0]) {
 				return a.submitExploration(control, fields[0], fields[1:]), true
 			}
@@ -237,7 +245,7 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 		choice, numbers = args[0], nil
 	}
 	var observer uuid.UUID
-	if control == illusionControl {
+	if control == illusionControl || control == imageStudyControl || control == imageTouchControl {
 		if len(args) > 1 {
 			a.systemSay(usage)
 			return nil
@@ -252,7 +260,7 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 		}
 		numbers = nil
 	}
-	posture := control == illusionControl || control == burnControl || control == swimControl || control == restControl || control == mountControl || control == standControl || control == dropControl || control == crawlControl || control == stepControl
+	posture := control == illusionControl || control == imageStudyControl || control == imageTouchControl || control == burnControl || control == swimControl || control == restControl || control == mountControl || control == standControl || control == dropControl || control == crawlControl || control == stepControl
 	if len(numbers) > 1 || (posture && len(numbers) != 0) {
 		a.systemSay(usage)
 		return nil
@@ -289,6 +297,18 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 			prepared.preview, prepared.err = se.PreviewRest(ctx, campaign, choice)
 		case mountControl:
 			prepared.preview, prepared.err = se.PreviewMount(ctx, campaign, choice)
+		case imageStudyControl, imageTouchControl:
+			if svc, ok := a.engine.(interface {
+				PreviewMinorIllusionObject(context.Context, uuid.UUID, uuid.UUID, string) (*game.ActionPreview, error)
+			}); ok {
+				mode := srd521.MinorIllusionImageStudy
+				if control == imageTouchControl {
+					mode = srd521.MinorIllusionTouch
+				}
+				prepared.preview, prepared.err = svc.PreviewMinorIllusionObject(ctx, campaign, observer, mode)
+			} else {
+				prepared.err = errors.New("image observation unavailable")
+			}
 		case illusionControl:
 			if svc, ok := a.engine.(interface {
 				PreviewMinorIllusionStudy(context.Context, uuid.UUID, uuid.UUID) (*game.ActionPreview, error)
@@ -351,7 +371,7 @@ func (a *App) explorationPrepared(msg explorationPreparedMsg) {
 		a.systemSay(strings.Join(preview.Options, " ") + " " + usage)
 		return
 	}
-	if !preview.Available && msg.control == illusionControl && len(preview.Options) > 0 {
+	if !preview.Available && (msg.control == illusionControl || msg.control == imageStudyControl || msg.control == imageTouchControl) && len(preview.Options) > 0 {
 		a.systemSay(strings.Join(preview.Options, " ") + " " + preview.Reason)
 		return
 	}

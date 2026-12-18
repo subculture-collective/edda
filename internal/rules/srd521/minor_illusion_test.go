@@ -44,3 +44,28 @@ func TestMinorIllusionExactSoundSchedule(t *testing.T) {
 		t.Fatal("no clear path")
 	}
 }
+
+func TestMinorIllusionImageScope(t *testing.T) {
+	n := 30
+	yes := true
+	a, b := uuid.New(), uuid.New()
+	d := MinorIllusionRuling{Scene: uuid.New(), Point: "Doorway", Distance: &n, ClearPath: &yes, Observers: []uuid.UUID{a, b}, Image: &MinorIllusionImageRuling{Object: "chest", Dimensions: []int{5, 5, 5}, TouchObservers: []uuid.UUID{a}}}
+	m := MinorIllusionMark{Cast: uuid.New(), Caster: uuid.New(), Start: 100, DC: 17, Ruling: d}
+	if !m.Visible(a, 159) || !m.Touchable(a, 100) || m.Touchable(b, 100) || m.Audible(a, 100) || m.Visible(a, 160) {
+		t.Fatal("visual source boundaries")
+	}
+	d.Image.Dimensions[0] = 6
+	if d.Valid() {
+		t.Fatal("six feet")
+	}
+	d.Image.Dimensions[0] = 5
+	d.Sound = "bell"
+	if d.Valid() {
+		t.Fatal("mixed sound and image")
+	}
+	d.Sound = ""
+	d.Image.Object = "wolf"
+	if d.Valid() {
+		t.Fatal("creature image")
+	}
+}

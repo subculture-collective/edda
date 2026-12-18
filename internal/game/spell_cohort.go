@@ -1364,8 +1364,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 		return result, nil
 	}
-	if spell.ID == srd521.MinorIllusionSpell && (envelope.Build.Class != "sorcerer" || choice != srd521.MinorIllusionSound || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
-		preview.Reason = "Only the isolated Sorcerer sound mode is available. Image and other variants are not qualified."
+	if spell.ID == srd521.MinorIllusionSpell && (envelope.Build.Class != "sorcerer" || (choice != srd521.MinorIllusionSound && choice != srd521.MinorIllusionImage) || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
+		preview.Reason = "Only the isolated Sorcerer sound or static object image modes are available. Other variants are not qualified."
 		return result, nil
 	}
 	if spell.ID == srd521.CommuneNatureSpell && choice == "" {

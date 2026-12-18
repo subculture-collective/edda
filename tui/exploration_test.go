@@ -552,3 +552,38 @@ func TestTUIMinorIllusionStudy(t *testing.T) {
 		t.Fatal("Study retry identity")
 	}
 }
+
+func (m *explorationMock) PreviewMinorIllusionObject(_ context.Context, _ uuid.UUID, actor uuid.UUID, mode string) (*game.ActionPreview, error) {
+	intent := game.ActionIntent{ActorID: actor, Kind: srd521.AbilityCheck, EntryID: mode}
+	if mode == srd521.MinorIllusionTouch {
+		intent.Kind = mode
+		intent.EntryID = ""
+	}
+	return &game.ActionPreview{Available: true, ExpectedRevision: "image-observation", Intent: intent, Options: []string{"A chest is visible."}}, nil
+}
+func TestTUIMinorIllusionImageObservation(t *testing.T) {
+	m := &explorationMock{}
+	u := newExplorationTUI(t, m)
+	actor := uuid.New()
+	u.send("/study-image " + actor.String())
+	p := u.a.records.gm.imageStudyRequest
+	if p == nil || p.Intent.ActorID != actor || p.Intent.EntryID != srd521.MinorIllusionImageStudy {
+		t.Fatalf("Study %+v", p)
+	}
+	u.send("/cancel-study-image")
+	if u.a.records.gm.imageStudyRequest != nil || len(m.requests) != 0 {
+		t.Fatal("cancel Study committed")
+	}
+	u.send("/touch-image " + actor.String())
+	p = u.a.records.gm.imageTouchRequest
+	if p == nil || p.Intent.ActorID != actor || p.Intent.Kind != srd521.MinorIllusionTouch || p.Intent.EntryID != "" {
+		t.Fatalf("contact %+v", p)
+	}
+	m.fail = true
+	u.send("/confirm-touch-image")
+	m.fail = false
+	u.send("/confirm-touch-image")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || u.a.records.gm.imageTouchRequest != nil {
+		t.Fatal("contact retry changed")
+	}
+}

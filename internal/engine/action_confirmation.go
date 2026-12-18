@@ -1835,6 +1835,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		} else if !fixtureResolution.Success() {
 			narrative += " Inspect Tactical Mind to explicitly use or decline; no d10 rolled or Second Wind spent."
 		}
+	} else if prepared.IllusionStudy != nil && prepared.IllusionStudy.Touch {
+		touched, err := confirmIllusionTouch(ctx, tx, campaignID, pc, prepared, request)
+		if err != nil {
+			return nil, err
+		}
+		receipt = touched
+		tool = "srd_illusion_interaction"
+		label = "Interact with a visible object"
+		narrative = touched.OutcomeText
 	} else if prepared.IllusionStudy != nil {
 		check, err := confirmIllusionStudy(ctx, tx, campaignID, pc, sheet, prepared, request, dice)
 		if err != nil {
