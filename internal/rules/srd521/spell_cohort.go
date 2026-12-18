@@ -772,30 +772,30 @@ type DispelCheck struct {
 }
 
 type CohortCastReceipt struct {
-	BefuddlementSave  *BefuddlementSaveReceipt  `json:"befuddlement_save,omitempty"`
-	RulesVersion      string                    `json:"rules_version"`
-	Kind              string                    `json:"kind"`
-	Spell             string                    `json:"spell"`
-	Label             string                    `json:"label"`
-	Choice            string                    `json:"choice,omitempty"`
-	SlotLevel         int                       `json:"slot_level"`
-	SlotsBefore       int                       `json:"slots_before"`
-	SlotsAfter        int                       `json:"slots_after"`
-	TimeBefore        int                       `json:"time_before"`
-	TimeAfter         int                       `json:"time_after"`
-	Before            *Concentration            `json:"before,omitempty"`
-	After             *Concentration            `json:"after,omitempty"`
-	DispelChecks      []DispelCheck             `json:"dispel_checks,omitempty"`
-	Dispelled         []DispelledLink           `json:"dispelled,omitempty"`
-	MinorIllusion     *MinorIllusionCastReceipt `json:"minor_illusion,omitempty"`
-	MajorImage        *MajorImageCastReceipt    `json:"major_image,omitempty"`
-	MisleadDouble     *MisleadDouble            `json:"mislead_double,omitempty"`
-	MisleadBehavior   *MisleadBehavior          `json:"mislead_behavior,omitempty"`
-	MisleadPerception *MisleadPerception        `json:"mislead_perception,omitempty"`
-	SilentImage       *MajorImageCastReceipt    `json:"silent_image,omitempty"`
-	ArcaneSword       *ArcaneSwordMark          `json:"arcane_sword,omitempty"`
-	DisguiseSelf      *MajorImageCastReceipt    `json:"disguise_self,omitempty"`
-	Seeming       *SeemingCastReceipt       `json:"seeming,omitempty"`
+	BefuddlementSave     *BefuddlementSaveReceipt  `json:"befuddlement_save,omitempty"`
+	RulesVersion         string                    `json:"rules_version"`
+	Kind                 string                    `json:"kind"`
+	Spell                string                    `json:"spell"`
+	Label                string                    `json:"label"`
+	Choice               string                    `json:"choice,omitempty"`
+	SlotLevel            int                       `json:"slot_level"`
+	SlotsBefore          int                       `json:"slots_before"`
+	SlotsAfter           int                       `json:"slots_after"`
+	TimeBefore           int                       `json:"time_before"`
+	TimeAfter            int                       `json:"time_after"`
+	Before               *Concentration            `json:"before,omitempty"`
+	After                *Concentration            `json:"after,omitempty"`
+	DispelChecks         []DispelCheck             `json:"dispel_checks,omitempty"`
+	Dispelled            []DispelledLink           `json:"dispelled,omitempty"`
+	MinorIllusion        *MinorIllusionCastReceipt `json:"minor_illusion,omitempty"`
+	MajorImage           *MajorImageCastReceipt    `json:"major_image,omitempty"`
+	MisleadDouble        *MisleadDouble            `json:"mislead_double,omitempty"`
+	MisleadBehavior      *MisleadBehavior          `json:"mislead_behavior,omitempty"`
+	MisleadPerception    *MisleadPerception        `json:"mislead_perception,omitempty"`
+	SilentImage          *MajorImageCastReceipt    `json:"silent_image,omitempty"`
+	ArcaneSword          *ArcaneSwordMark          `json:"arcane_sword,omitempty"`
+	DisguiseSelf         *MajorImageCastReceipt    `json:"disguise_self,omitempty"`
+	Seeming              *SeemingCastReceipt       `json:"seeming,omitempty"`
 	HallucinatoryTerrain *HallucinatoryMark        `json:"hallucinatory_terrain,omitempty"`
 	TerrainPresentation  *TerrainPresentation      `json:"terrain_presentation,omitempty"`
 	// Dice is the one effect roll: Sacred Flame damage or Mass Healing Word.

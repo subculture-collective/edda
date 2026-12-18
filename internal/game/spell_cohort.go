@@ -145,7 +145,7 @@ type CohortPlan struct {
 	EvokerPotentSave bool
 	MajorImageMove   *MajorImageMovePlan
 	DisguiseSelf     *srd521.DisguiseRuling
-	Seeming        []SeemingTargetPlan
+	Seeming          []SeemingTargetPlan
 	// Material is the owned costly component the cast consumes.
 	Material           *CohortMaterial
 	Lore               *srd521.LegendLoreSubject
@@ -165,7 +165,7 @@ type CohortPlan struct {
 	Clairvoyance       *ClairvoyancePlan
 	ArcaneSword        *ArcaneSwordRuling
 	ArcaneSwordMark    *srd521.ArcaneSwordMark
-	Hallucinatory  *HallucinatoryPlan
+	Hallucinatory      *HallucinatoryPlan
 	// Area is the ruled area of an area spell, and Teleport Misty Step's
 	// destination.
 	SunburstOverlap *SunburstOverlap
