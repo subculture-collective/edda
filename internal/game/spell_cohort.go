@@ -44,7 +44,8 @@ type CohortTarget struct {
 	HearingNPC uuid.UUID `json:"-"`
 	// Kind is "self", "character", "creature", "remains", "item", "object" or
 	// "reduction".
-	Kind string
+	Kind          string
+	SphereWilling bool
 	// Holder is the character whose reduction this is; ID names the reduction
 	// and Detail tells it apart.
 	Holder   uuid.UUID
@@ -1273,6 +1274,7 @@ var cohortRules = map[string]string{
 	srd521.VitriolicSphereSpell:           "Each creature in a 20-foot-radius Sphere at a ruled point within 150 feet makes a Dexterity saving throw, taking 10d4 Acid damage now and 5d4 Acid damage at the end of its next turn on a failure, or half of the first damage and nothing later on a success; +2d4 to the first damage for each slot level above 4. The later damage waits only for a creature in the encounter.",
 	srd521.ProtectionFromEvilAndGoodSpell: "A willing creature you touch, concentration up to 10 minutes: Aberrations, Celestials, Elementals, Fey, Fiends and Undead have Disadvantage on attack rolls against it and can't give it the Charmed or Frightened condition. Consumes a flask of Holy Water you own recorded at 25 GP or more. Fixture restriction: yourself and your own characters. Edda has no foe of those types in an encounter yet, so the Disadvantage is read, never rolled, today.",
 	srd521.DispelEvilAndGoodSpell:         "Self, concentration up to 1 minute: Celestials, Elementals, Fey, Fiends and Undead have Disadvantage on attack rolls against you. Its Magic actions that break an enchantment or dismiss a creature are not modelled. Edda has no foe of those types in an encounter yet, so the Disadvantage is read, never rolled, today.",
+	srd521.ResilientSphereSpell:           "Enclose one Large or smaller creature or object within 30 feet. A willing creature or object is enclosed without a roll; an unwilling creature makes a Dexterity save. Concentration up to one minute. Barrier and movement effects are not played.",
 	srd521.PrayerOfHealingSpell:           "A 10 minute casting: up to five of your own characters that stay within 30 feet for the whole casting each regain 2d8 plus your spellcasting modifier Hit Points, plus 1d8 for each slot level above 2, from one shared roll. A character can't benefit again until its own Long Rest completes. Eligible recipients gain the Short Rest benefit and may choose to spend their Hit Dice afterward. Outside encounters only.",
 	srd521.RaiseDeadSpell:                 "A 1 hour casting: a dead creature you touch returns with 1 Hit Point if it died no more than 10 days ago (Gentle Repose days don't count), was not Undead when it died, its spirit is willing and its body keeps every part it needs to live. It neutralizes the poisons the creature died with and closes mortal wounds, restores no missing body part, and leaves a -4 penalty on every D20 Test that each of the creature's completed Long Rests reduces by 1. Consumes a diamond you own recorded at 500 GP or more. Outside encounters only.",
 	srd521.GreaterRestoration:             "A creature you touch loses one chosen effect. Offered here: the Charmed or Petrified condition from every source, one Exhaustion level, or one reduction to its Hit Point maximum, which heals nothing. Fixture restriction: yourself and your own characters. Consumes diamond dust worth 100+ GP.",
@@ -1526,6 +1528,12 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		blocked, err = prepareArcaneSword(ctx, database, campaign, pc, plan, now, lock)
 	case spell.ID == srd521.HallucinatoryTerrainSpell:
 		blocked, err = prepareHallucinatoryTerrain(ctx, database, campaign, pc, plan, now, lock)
+	case spell.ID == srd521.ResilientSphereSpell:
+		if envelope.Build.Class != "wizard" || sheet.Spellcasting == nil || sheet.Spellcasting.Ability != "intelligence" || len(picks) != 0 {
+			blocked = "Resilient Sphere admission is available only to the native isolated Wizard."
+		} else {
+			plan.Targets, err = sphereTargets(ctx, database, campaign, pc, self, lock)
+		}
 	case spell.ID == srd521.PrivateSanctumSpell:
 		blocked, err = preparePrivateSanctum(ctx, database, campaign, pc, plan, intent.SlotLevel, now, lock)
 	case srd521.IsArcaneUtility(spell.ID):

@@ -195,6 +195,20 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 				}
 				fixture.Prestidigitation = srd521.AddPrestidigitation(fixture.Prestidigitation, srd521.PrestidigitationEffect{Extended: extended, CastID: request.ActionID.String(), Kind: plan.Choice, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + seconds}, r.TimeAfter)
 			}
+		case srd521.ResilientSphereSpell:
+			enclosed, err := sphereAdmission(ctx, tx, campaignID, pc, first, encounter, sheet, dice)
+			if err != nil {
+				return nil, err
+			}
+			outcome := "succeeds on its Dexterity save; not enclosed"
+			if enclosed {
+				casting.Concentration.RecipientIDs = []string{first.ID.String()}
+				outcome = "enclosed in the sphere while this Concentration lasts (up to one minute)"
+			} else {
+				// The new cast ends old Concentration even when its target saves.
+				casting.Concentration = nil
+			}
+			r.Results = append(r.Results, srd521.CohortResult{Target: first.Name, TargetID: first.ID.String(), Outcome: outcome})
 		case srd521.LocateCreatureSpell:
 			if kind, nearest := strings.CutPrefix(plan.Choice, "nearest-"); nearest {
 				fixture.Locate = &srd521.LocateSearch{Kind: kind, Creature: true}
@@ -677,6 +691,8 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err := healSpellRecipients(ctx, tx, campaignID, pc, sheet, targets, r, encounter, dice, nil); err != nil {
 			return nil, err
 		}
+	case spell.ID == srd521.ResilientSphereSpell:
+		// Admission and its optional save were bound to the saved concentration above.
 	case spell.ID == srd521.PrayerOfHealingSpell:
 		for id, count := range request.PrayerHitDice {
 			if count <= 0 || count > 20 || !slices.ContainsFunc(targets, func(t game.CohortTarget) bool {

@@ -144,8 +144,10 @@ type CohortSpell struct {
 }
 
 const DispelMagicLow = "dispel-magic"
+const ResilientSphereSpell = "resilient-sphere"
 
 var cohortSpells = []CohortSpell{
+	{ID: ResilientSphereSpell, Label: "Resilient Sphere", Level: 4, Casting: CastingAction, Concentration: 60, RangeFeet: 30, Somatic: true, MaterialText: "a glass sphere"},
 	{ID: MagicAuraSpell, Label: "Arcanist’s Magic Aura", Level: 2, Casting: CastingAction, RangeFeet: 5, Somatic: true, MaterialText: "a small square of silk"},
 	{ID: DispelMagicLow, Label: "Dispel Magic", Level: 3, Casting: CastingAction, Somatic: true, RangeFeet: 120},
 	{ID: SacredFlameSpell, Label: "Sacred Flame", Casting: CastingAction, RangeFeet: 60, Somatic: true},
@@ -560,7 +562,7 @@ func validCohortConcentration(c *Concentration) bool {
 		return c.Choice == "" && len(c.RecipientIDs) <= 1
 	case InvisibilitySpell, GreaterInvisibilitySpell, FlySpell:
 		return c.Choice == "" && len(c.RecipientIDs) >= 1 && len(c.RecipientIDs) <= BuffTargets(c.Spell, 9)
-	case ProtectionFromEvilAndGoodSpell:
+	case ProtectionFromEvilAndGoodSpell, ResilientSphereSpell:
 		return c.Choice == "" && len(c.RecipientIDs) == 1
 	}
 	return c.Choice == "" && len(c.RecipientIDs) == 0

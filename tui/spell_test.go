@@ -1905,3 +1905,36 @@ func TestTUIHallucinatoryWitnessCancelConfirmAndRetry(t *testing.T) {
 		t.Fatalf("source entry or targets changed: %+v", got)
 	}
 }
+
+func TestTUIResilientSphereAdmission(t *testing.T) {
+	jar := uuid.New()
+	m := &spellMock{targets: []game.ActionTarget{{ID: jar, Label: "Known jar"}}}
+	m.fail = true
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
+	a = model.(App)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/spell resilient-sphere slot=4")
+	if !strings.Contains(a.narrativeView().View(), "Known jar") {
+		t.Fatal("known scoped object unavailable")
+	}
+	send("/spell resilient-sphere slot=4 1")
+	send("/cancel-spell")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	send("/spell resilient-sphere slot=4 1")
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || m.requests[0].TargetID != jar || !reflect.DeepEqual(m.requests[0], m.requests[1]) {
+		t.Fatalf("invalid cancel/retry %+v", m.requests)
+	}
+}
