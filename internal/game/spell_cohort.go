@@ -127,6 +127,7 @@ type CohortPlan struct {
 	Material    *CohortMaterial
 	Lore        *srd521.LegendLoreSubject
 	IvoryStrips []CohortMaterial
+	Identify    []IdentifyFinding
 	// Area is the ruled area of an area spell, and Teleport Misty Step's
 	// destination.
 	Area     *CohortArea
@@ -1727,6 +1728,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		worn = []bool{blocked == ""}
 	}
 	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot, plan.BreathType}
+	if plan.Spell.ID == srd521.IdentifySpell {
+		revision = append(revision, plan.Identify)
+	}
 	if plan.Spell.ID == srd521.LegendLoreSpell {
 		revision = append(revision, plan.Lore, plan.IvoryStrips)
 	}

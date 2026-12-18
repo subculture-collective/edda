@@ -24,6 +24,11 @@ func confirmUtility(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
 	}
 	switch spell.ID {
+	case srd521.IdentifySpell:
+		// Final identification is read after the casting clock and existing dawn recharge.
+		if plan.Material == nil || len(plan.Identify) == 0 {
+			return ErrActionRefresh
+		}
 	case srd521.LegendLoreSpell:
 		if plan.Lore == nil || len(plan.IvoryStrips) != srd521.IvoryStripCount {
 			return ErrActionRefresh

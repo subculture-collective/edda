@@ -37,6 +37,7 @@ func init() {
 		srd521.ThaumaturgySpell:        "A Magic action, one option per cast: altered eyes, a booming voice (Advantage on Charisma (Intimidation) checks), fire play or harmless tremors for 1 minute, or an instant invisible hand on an unlocked door or window or a phantom sound. You keep at most three one-minute effects across casts; a fourth is refused until one ends. Outside encounters only.",
 		srd521.CreateFoodAndWaterSpell: "A Magic action: 45 pounds of bland but nourishing food of your choice and 30 gallons of clean water appear in an open space or container you can see within 30 feet, as the GM rules it. Uneaten food spoils after 24 hours, and nothing created is worth money. Edda tracks neither food nor water: the receipt states what appeared. Outside encounters only.",
 		srd521.PurifyFoodAndDrinkSpell: "A Magic action or a Ritual: poison and rot leave the nonmagical food and drink the GM rules to be in a 5-foot-radius Sphere within 10 feet. Magical food and drink, such as a potion, is unaffected, and the Poisoned condition on a creature is not cured. Outside encounters only.",
+		srd521.IdentifySpell:           "Touch one known object continuously throughout a one-minute casting or eleven-minute Ritual. Retain a pearl worth 100+ GP. Only the confirmed private receipt gives source-owned magic properties, attunement, current charges and named live or creating spells.",
 		srd521.LegendLoreSpell:         "Name or describe one person, place or object from your GM-ruled choices. Ten uninterrupted minutes and one spell slot; consume incense worth 250+ GP, retain four separate ivory strips each worth 50+ GP. The GM alone gives accurate lore appropriate to your prior knowledge. Unfamous subjects give no lore.",
 		srd521.CommuneSpell:            "Casting takes 1 minute or is a Ritual. You ask up to three yes-or-no questions of a deity or its servants, and the GM's ruling gives the answers: yes, no, or a short phrase when the answer is unclear. Each casting after the first since a Long Rest has a cumulative 25 percent chance of no answer. Outside encounters only.",
 		srd521.ContinualFlameSpell:     "A flame springs from an object you carry or a carried object you touch, until dispelled: Bright Light in a 20-foot radius and Dim Light 20 feet beyond, no heat, no fuel, covered or hidden but never smothered or quenched. Consumes ruby dust you own recorded at 50 GP or more. Dispelling is not played. Outside encounters only.",
@@ -151,6 +152,8 @@ func prepareUtility(ctx context.Context, database statedb.DBTX, campaign domain.
 		return "", err
 	}
 	switch spell.ID {
+	case srd521.IdentifySpell:
+		return prepareIdentify(ctx, database, campaign, pc, plan, now, lock)
 	case srd521.LegendLoreSpell:
 		ruling := readLoreRuling(pc.Stats, pc.CurrentLocationID)
 		if ruling == nil {

@@ -2113,9 +2113,27 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		if len(recharges) > 0 {
+		if len(recharges) > 0 && !(prepared.Cohort != nil && prepared.Cohort.Spell.ID == srd521.IdentifySpell) {
 			payload["missile_recharges"] = recharges
 		}
+	}
+	if prepared.Cohort != nil && prepared.Cohort.Spell.ID == srd521.IdentifySpell {
+		r, ok := receipt.(*srd521.CohortCastReceipt)
+		if !ok {
+			return nil, ErrActionRefresh
+		}
+		identified, err := game.ReadIdentifyFinding(ctx, tx, campaignID, pc.ID, request.TargetID, r.TimeAfter, true)
+		if err != nil {
+			return nil, err
+		}
+		if identified == nil {
+			return nil, ErrActionRefresh
+		}
+		r.Identified = &identified.Info
+		outcome := identified.Info.Summary()
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: request.TargetID.String(), Target: identified.Info.Name, Outcome: outcome})
+		r.Reason += " " + outcome
+		narrative += " " + outcome
 	}
 	encoded, err := json.Marshal(payload)
 	if err != nil {
@@ -2147,7 +2165,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		return nil, err
 	}
 	historyNarrative, historyCalls := result.Narrative, calls
-	if prepared.Cohort != nil && (prepared.Cohort.Spell.ID == srd521.CommuneNatureSpell || prepared.Cohort.Spell.ID == srd521.LegendLoreSpell) {
+	if prepared.Cohort != nil && (prepared.Cohort.Spell.ID == srd521.CommuneNatureSpell || prepared.Cohort.Spell.ID == srd521.LegendLoreSpell || prepared.Cohort.Spell.ID == srd521.IdentifySpell) {
 		historyNarrative = prepared.Cohort.Spell.Label + " confirmed. Its findings are available only in the private action receipt."
 		historyCalls, err = marshalAppliedToolCalls([]AppliedToolCall{{Tool: tool}})
 		if err != nil {

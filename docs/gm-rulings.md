@@ -273,3 +273,31 @@ at least 50 GP are retained; a bundle priced as one unit does not qualify.
 No private summary or fame appears in the preview, raw character response,
 or public session history. Only the authenticated saved receipt discloses
 the selected result. No public class admission is changed.
+
+### Identify (owned object fixture)
+
+The campaign owner can set the trusted continuous-touch ruling with
+`PUT /campaigns/{campaign-id}/character/identify-touch`:
+`{"actor_id":"<owned caster UUID>","ruling":{"profile":"identify-touch-v1","location_id":"<current location UUID>","items":[{"item_id":"<owned item UUID>","touch_seconds":660,"continuous":true}]}}`.
+This is an explicit authority that the caster can touch the object for the
+whole casting, not an inference from being in the same room. Normal casting
+takes 60 seconds and a Ritual 660 seconds. The source requires an owned
+pearl recorded as worth at least 100 GP; it is retained.
+
+The object adapter reads the real source-linked owned item: the Wands of
+Magic Missiles and Magic Detection, four existing attunement-required
+items, source-identified mundane objects, and live Goodberries created by
+the spell. It reads active object-bound Light, Continual Flame, Magic
+Weapon, and Shillelagh from their saved effect owners. Other magic item
+variants, malformed state, class-feature-bound objects and unknown source
+items remain unavailable: no guessed properties, charge count or source
+effect. Wands report their actual charges at casting completion, after the
+existing dawn recharge owner when applicable.
+Knowing an effect does not grant a new activation, item or character.
+
+Select Identify normally or as a Ritual and the known object in the shared
+web action panel. In the terminal use `/spell identify slot=1` or
+`/spell identify:ritual`, then select the numbered target and confirm.
+The preview names only known objects and costs; the authenticated private
+receipt reports magic properties, Attunement, actual charges, ongoing
+spells and creating spell. Public history contains no such findings.

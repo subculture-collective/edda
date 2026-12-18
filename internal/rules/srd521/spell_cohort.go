@@ -732,10 +732,11 @@ type CohortCastReceipt struct {
 	// spent.
 	Metamagic *MetamagicPlan `json:"metamagic,omitempty"`
 	// SlowCast is the Somatic-failure draw of a Slowed caster's spell.
-	SlowCast  *SlowCastReceipt `json:"slow_cast,omitempty"`
-	Results   []CohortResult   `json:"results"`
-	Reason    string           `json:"reason"`
-	SourceIDs []string         `json:"source_ids"`
+	SlowCast   *SlowCastReceipt  `json:"slow_cast,omitempty"`
+	Identified *IdentifiedObject `json:"identified,omitempty"`
+	Results    []CohortResult    `json:"results"`
+	Reason     string            `json:"reason"`
+	SourceIDs  []string          `json:"source_ids"`
 }
 
 // CohortResult is the cast's outcome for one target.
