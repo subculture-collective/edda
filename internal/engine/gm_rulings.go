@@ -266,6 +266,11 @@ func (e *Engine) RulingScene(ctx context.Context, campaign, owner, actor uuid.UU
 		return nil, ErrRulingNotFound
 	}
 	if actor == uuid.Nil {
+		if selected, named := ActorFromContext(ctx); named {
+			actor = selected
+		}
+	}
+	if actor == uuid.Nil {
 		var err error
 		actor, err = e.currentCharacterID(ctx, campaign)
 		if err != nil {
@@ -290,6 +295,16 @@ func (e *Engine) RulingScene(ctx context.Context, campaign, owner, actor uuid.UU
 	scene.MovementRevision = game.MovementRulingRevision(pc, encounter)
 	if err := scene.LoadExits(ctx, e.baseDB, campaign); err != nil {
 		return nil, err
+	}
+	if scene.Location != nil {
+		scene.Party, err = game.ReadTravelParty(ctx, e.baseDB, campaign, false)
+		if err != nil {
+			return nil, err
+		}
+		scene.PartyChoices, err = game.PartyChoices(ctx, e.baseDB, campaign, owner, *scene.Location)
+		if err != nil {
+			return nil, err
+		}
 	}
 	return scene, nil
 }

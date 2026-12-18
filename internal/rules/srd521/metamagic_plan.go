@@ -23,8 +23,13 @@ import (
 // that play it (metamagicPlayedOn).
 
 // MetamagicCast is the casting a plan modifies.
+const FeatureArcaneApotheosis = "arcane-apotheosis"
+const apotheosisSource = prefix + "sorcerer/arcane-apotheosis"
+
 type MetamagicCast struct {
-	Spell CohortSpell
+	Waive          string
+	OwnUnspentTurn bool
+	Spell          CohortSpell
 	// LeveledSpellThisTurn is true once the caster cast a level 1 or higher
 	// spell on this turn; QuickenedThisTurn is true once it used Quickened Spell
 	// on this turn.
@@ -40,6 +45,7 @@ type MetamagicCharge struct {
 
 // MetamagicPlan is the public account of a priced combination.
 type MetamagicPlan struct {
+	Waived       string            `json:"waived,omitempty"`
 	RulesVersion string            `json:"rules_version"`
 	Spell        string            `json:"spell"`
 	Charges      []MetamagicCharge `json:"charges"`
@@ -128,6 +134,13 @@ func PlanMetamagic(b *Build, sheet *CharacterSheet, options []string, cast Metam
 		return nil, fmt.Errorf("You used Quickened Spell this turn: you can't cast a level 1 or higher spell")
 	}
 	plan := &MetamagicPlan{RulesVersion: "srd-5.2.1", Spell: cast.Spell.ID, Charges: []MetamagicCharge{}, SourceIDs: []string{metamagicSource}}
+	if cast.Waive != "" {
+		if !cast.OwnUnspentTurn || fixtureClassLevel(sheet, "sorcerer") != 20 || !HasFeature(sheet, FeatureArcaneApotheosis) || !InnateSorceryActive(sheet) || !slices.Contains(options, cast.Waive) {
+			return nil, fmt.Errorf("Arcane Apotheosis requires active Innate Sorcery and an unused waiver on your own turn at Sorcerer level 20.")
+		}
+		plan.Waived = cast.Waive
+		plan.SourceIDs = append(plan.SourceIDs, apotheosisSource)
+	}
 	ordinary := 0
 	for i, option := range options {
 		cost, printed := MetamagicCosts[option]
@@ -142,6 +155,9 @@ func PlanMetamagic(b *Build, sheet *CharacterSheet, options []string, cast Metam
 		}
 		if !slices.Contains(metamagicStacks, option) {
 			ordinary++
+		}
+		if option == plan.Waived {
+			cost = 0
 		}
 		plan.Charges = append(plan.Charges, MetamagicCharge{Option: option, Points: cost})
 		plan.Total += cost
@@ -217,4 +233,14 @@ func EmpowerRolls(sheet *CharacterSheet, plan *MetamagicPlan, rolls []int, sides
 		total += r
 	}
 	return &EmpoweredRoll{RulesVersion: "srd-5.2.1", Rerolled: rerolled, Before: slices.Clone(rolls), After: after, Total: total, SourceIDs: []string{metamagicSource}}, nil
+}
+
+// Cost returns the priced points for a selected option, including waivers.
+func (p *MetamagicPlan) Cost(option string) int {
+	for _, c := range p.Charges {
+		if c.Option == option {
+			return c.Points
+		}
+	}
+	return 0
 }

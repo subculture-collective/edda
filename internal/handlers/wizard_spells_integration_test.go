@@ -3,11 +3,14 @@
 package handlers_test
 
 import (
+	"context"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
@@ -202,4 +205,73 @@ func TestIntegrationConjureMinorElementalsEmanationAndConcentration(t *testing.T
 	f.exec(`UPDATE player_characters SET stats=stats#-'{srd521,casting,concentration}' WHERE id=$1`, f.actor)
 	spare := f.alsoEquip("quarterstaff", "Quarterstaff")
 	f.refused(attackIntent(spare, "elemental-fire"), "needs the spell live")
+}
+
+// #1855: the already qualified weapon-hit owner uses the saved actual higher
+// slot. Its damage increases 1d8 per slot above 4, including on a Critical Hit.
+func TestIntegrationConjureMinorElementalsUpcast(t *testing.T) {
+	f := newDruidChoiceTable(t, 9, map[string]any{}, srd521.ConjureMinorElementalsSpell)
+	f.openFoe()
+	staff := f.equip("quarterstaff", "Quarterstaff")
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	f.refused(castIntent(srd521.ConjureMinorElementalsSpell, 6), "slot")
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(castIntent(srd521.ConjureMinorElementalsSpell, 5))
+	if !p.Available || campaignSnapshot(t, f.campaign) != before || !slices.Contains(p.Costs, game.ActionCost{ResourceID: "spell-slot-5", Amount: 1}) {
+		t.Fatalf("preview: %+v", p)
+	}
+	request := f.request(p, f.actor)
+	f.rollsBack(request, nil, actionStages...)
+	request, result := f.races(request)
+	f.replays(request, result)
+	receipt := receiptAs[srd521.CohortCastReceipt](t, result)
+	if receipt.SlotLevel != 5 || f.concentrationOf().Choice != "5" || !strings.Contains(receipt.Results[0].Outcome, "extra 3d8") || f.resources(f.sheet())["spell-slot-5"] != "0/1" {
+		t.Fatalf("upcast %+v %v", receipt, f.resources(f.sheet()))
+	}
+	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterEndTurn}), uuid.Nil), 3)
+	a := attackIntent(staff, "elemental-fire")
+	preview := f.previewIntent(a)
+	terminal, err := f.engine().PreviewWeaponAttack(engine.WithActor(context.Background(), f.actor), f.campaign, staff, "elemental-fire")
+	if err != nil || !terminal.Available || !reflect.DeepEqual(terminal.Intent, preview.Intent) || terminal.ExpectedRevision != preview.ExpectedRevision || !slices.Equal(terminal.Options, preview.Options) || !strings.Contains(strings.Join(preview.Options, " "), "extra 3d8 fire") {
+		t.Fatalf("parity terminal %+v %v browser %+v", terminal, err, preview)
+	}
+	attack := f.request(preview, f.target)
+	hp := f.foeHP()
+	faces := []int{15, 3, 4, 5, 6}
+	f.rollsBack(attack, faces, append(slices.Clone(actionStages[1:]), [2]string{"npcs", "UPDATE"})...)
+	attack, res := f.races(attack, faces...)
+	hit := receiptAs[srd521.AttackReceipt](t, res)
+	if hit.MinorElementals == nil || !slices.Equal(hit.MinorElementals.Dice, []int{4, 5, 6}) || hit.MinorElementals.Taken != 15 || f.foeHP() != hp-hit.Damage-15 {
+		t.Fatalf("upcast damage %+v", hit)
+	}
+	f.replays(attack, res)
+	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterEndTurn}), uuid.Nil), 3)
+	missed := receiptAs[srd521.AttackReceipt](t, f.act(srd521.MartialAttack, staff.String()+"+elemental-cold", f.target, 1))
+	if missed.MinorElementals != nil {
+		t.Fatalf("miss added damage %+v", missed)
+	}
+	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterEndTurn}), uuid.Nil), 3)
+	critical := receiptAs[srd521.AttackReceipt](t, f.act(srd521.MartialAttack, staff.String()+"+elemental-lightning", f.target, 20, 1, 1, 1, 1, 1, 1, 1, 1))
+	if critical.MinorElementals == nil || len(critical.MinorElementals.Dice) != 6 || critical.MinorElementals.Damage != 6 {
+		t.Fatalf("critical %+v", critical)
+	}
+	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterEndTurn}), uuid.Nil), 3)
+	f.trusted(func(_ pgx.Tx, e *combat.Encounter) error { d := 20; e.Space.DistanceFeet = &d; return nil })
+	javelin := f.equip("javelin", "Javelin")
+	far := receiptAs[srd521.AttackReceipt](t, f.act(srd521.MartialAttack, javelin.String()+"+throw+elemental-acid", f.target, 15, 3))
+	if far.MinorElementals != nil {
+		t.Fatalf("outside the emanation: %+v", far)
+	}
+	// A Wizard's permitted higher-slot cast persists the same scale. Its
+	// separate spell attack rider is not part of this qualified weapon path.
+	w := newWizardCastTable(t, srd521.ConjureMinorElementalsSpell)
+	w.act(combat.EncounterStart, "", w.target, 18, 1)
+	wp := w.previewIntent(castIntent(srd521.ConjureMinorElementalsSpell, 6))
+	if !wp.Available || !slices.Contains(wp.Costs, game.ActionCost{ResourceID: "spell-slot-6", Amount: 1}) {
+		t.Fatalf("Wizard higher slot preview: %+v", wp)
+	}
+	wr := receiptAs[srd521.CohortCastReceipt](t, w.roll(w.request(wp, w.actor)))
+	if wr.SlotLevel != 6 || w.concentrationOf().Choice != "6" || !strings.Contains(wr.Results[0].Outcome, "extra 4d8") {
+		t.Fatalf("Wizard higher slot cast: %+v", wr)
+	}
 }

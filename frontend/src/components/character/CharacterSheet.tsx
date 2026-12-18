@@ -1,6 +1,8 @@
+import { HeroicWarrior } from './HeroicWarrior';
 import { ChampionInitiative } from './ChampionInitiative';
 import { HunterChoices } from './HunterChoices';
 import { DeftExplorer } from './DeftExplorer';
+import { ElementalsAttack } from './ElementalsAttack';
 import { DaggerAttack } from './DaggerAttack';
 import { MetamagicCast } from './MetamagicCast';
 import { ArcaneRecovery } from './ArcaneRecovery';
@@ -73,9 +75,12 @@ export function CharacterSheet({ campaignId, className, initialPreview }: Charac
       {character.sheet?.capabilities.some(entry => entry.id === 'pact-of-the-tome' && entry.playable) &&
         <BookOfShadows key={'bookofshadows:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet && activeCampaignId && <MissileWand key={'missilewand:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
+      {character.sheet && activeCampaignId && <ElementalsAttack key={'elementals:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} live={character.sheet.concentration?.spell === 'conjure-minor-elementals'} />}
       {character.sheet && activeCampaignId && <DaggerAttack key={'dagger:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet?.spellcasting && character.sheet.capabilities.some(entry => entry.id === 'metamagic-options') &&
-        <MetamagicCast key={'metamagiccast:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} casting={character.sheet.spellcasting} />}
+        <MetamagicCast key={'metamagic:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} casting={character.sheet.spellcasting} apotheosis={["arcane-apotheosis", "innate-sorcery-active"].every(id => character.sheet!.capabilities.some(entry => entry.id === id))} incarnate={["sorcery-incarnate", "innate-sorcery-active"].every(id => character.sheet!.capabilities.some(entry => entry.id === id))} />}
+      {activeCampaignId && character.sheet?.capabilities.some(c => c.id === 'heroic-warrior' && c.playable) &&
+        <HeroicWarrior key={'heroic-warrior:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {activeCampaignId && character.sheet?.capabilities.some(c => c.id === 'remarkable-athlete' && c.playable) &&
         <ChampionInitiative key={'champion:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet?.scope.startsWith('multiclass-') && activeCampaignId && <MulticlassAdvancement key={'multiclassadvancement:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}

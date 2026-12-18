@@ -43,6 +43,7 @@ import (
 
 // MetamagicPick is one option named on a cast, with the creatures it names.
 type MetamagicPick struct {
+	Waive   bool     `json:"waive,omitempty"`
 	Option  string   `json:"option"`
 	Targets []string `json:"targets,omitempty"`
 }
@@ -55,10 +56,14 @@ func SplitMetamagicEntry(entry string) (string, []MetamagicPick, bool) {
 	picks := []MetamagicPick{}
 	for _, part := range parts[1:] {
 		option, ids, named := strings.Cut(part, "=")
+		option, waive := strings.CutPrefix(option, "free-")
+		if waive && slices.ContainsFunc(picks, func(p MetamagicPick) bool { return p.Waive }) {
+			return "", nil, false
+		}
 		if _, printed := MetamagicCosts[option]; !printed || slices.ContainsFunc(picks, func(p MetamagicPick) bool { return p.Option == option }) {
 			return "", nil, false
 		}
-		pick := MetamagicPick{Option: option}
+		pick := MetamagicPick{Option: option, Waive: waive}
 		if named {
 			if option != "careful-spell" && option != "heightened-spell" {
 				return "", nil, false
@@ -146,7 +151,7 @@ func SpendMetamagicCast(b *Build, sheet *CharacterSheet, options []string, cast 
 	}
 	upfront := plan.Total
 	if slices.Contains(options, "seeking-spell") {
-		upfront -= MetamagicCosts["seeking-spell"]
+		upfront -= plan.Cost("seeking-spell")
 	}
 	b.Features.SorceryPointsSpent += upfront
 	plan.PointsAfter = plan.PointsBefore - upfront
@@ -183,4 +188,13 @@ func EmpowerNote(e *EmpoweredRoll) string {
 		before, after = append(before, fmt.Sprint(e.Before[i])), append(after, fmt.Sprint(e.After[i]))
 	}
 	return fmt.Sprintf(" (Empowered Spell rolls %s again: %s)", strings.Join(before, ", "), strings.Join(after, ", "))
+}
+
+func MetamagicWaiver(picks []MetamagicPick) string {
+	for _, p := range picks {
+		if p.Waive {
+			return p.Option
+		}
+	}
+	return ""
 }

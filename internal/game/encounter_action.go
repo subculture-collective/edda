@@ -167,7 +167,7 @@ func conditionReason(stats []byte, hp int, encounter *combat.Encounter, intent A
 		return "", err
 	}
 	switch intent.Kind {
-	case combat.EncounterEndTurn, combat.EncounterDecline, srd521.DeathSave, srd521.AllyAid, srd521.CounterspellDecline:
+	case combat.EncounterEndTurn, combat.EncounterDecline, srd521.DeathSave, srd521.AllyAid, srd521.CounterspellDecline, srd521.HeroicWarrior:
 		// An ally's aid is the ally's action, not the player's. Declining
 		// always closes a pending cast, even one its caster cannot finish.
 		return "", nil
@@ -278,7 +278,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if intent.Kind == srd521.FlexibleToPoints || intent.Kind == srd521.FlexibleToSlot {
 		return prepareFlexibleCasting(ctx, database, campaign, pc, intent)
 	}
-	if intent.Kind == srd521.TacticalMind || intent.Kind == srd521.HeroicInspiration {
+	if intent.Kind == srd521.TacticalMind || intent.Kind == srd521.HeroicInspiration || intent.Kind == srd521.HeroicWarrior {
 		return prepareStoredActionBase(ctx, database, campaign, pc, intent, lock, false)
 	}
 	base := intent

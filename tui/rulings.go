@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -41,7 +42,7 @@ func (a *App) enableRulings(user uuid.UUID) {
 	}
 }
 
-const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm movement walk|climb|swim not-required|required-unresolved|required-passed"
+const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm movement walk|climb|swim not-required|required-unresolved|required-passed · /gm party NUMBER [NUMBER...] (explicit walking roster)"
 
 func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 	g := &a.records.gm
@@ -56,6 +57,9 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 		text := "GM scene for " + g.scene.Name + ". "
 		for i, x := range g.scene.Exits {
 			text += fmt.Sprintf("%d. %s. ", i+1, x.Name)
+		}
+		for i, x := range g.scene.PartyChoices {
+			text += fmt.Sprintf("Traveller %d. %s. ", i+1, x.Name)
 		}
 		a.systemSay(text + gmHelp)
 		return nil, true
@@ -115,6 +119,36 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 		s := g.scene
 		summary := ""
 		switch {
+		case fields[1] == "party" && len(fields) >= 3 && s.Location != nil:
+			roster := []uuid.UUID{}
+			names := []string{}
+			for _, field := range fields[2:] {
+				i, err := strconv.Atoi(field)
+				if err != nil || i < 1 || i > len(s.PartyChoices) {
+					roster = nil
+					break
+				}
+				roster = append(roster, s.PartyChoices[i-1].ID)
+				names = append(names, s.PartyChoices[i-1].Name)
+			}
+			if !game.ValidPartyIDs(roster) || !slices.Contains(roster, s.Actor) {
+				break
+			}
+			partyService, ok := a.engine.(interface {
+				DeclareTravelParty(context.Context, uuid.UUID, uuid.UUID, engine.TravelPartyDeclaration) (*game.TravelParty, error)
+			})
+			if !ok {
+				break
+			}
+			d := engine.TravelPartyDeclaration{Actor: s.Actor, Location: *s.Location, Members: roster}
+			if s.Party != nil {
+				d.ExpectedRevision = s.Party.Revision
+			}
+			summary = "Enroll " + strings.Join(names, ", ") + " as the only walking travellers; replace any earlier roster"
+			g.pending = func() tea.Msg {
+				_, err := partyService.DeclareTravelParty(ctx, campaign, owner, d)
+				return gmSavedMsg{err}
+			}
 		case fields[1] == "route" && len(fields) >= 6 && len(fields) <= 8 && s.Location != nil:
 			i, err := strconv.Atoi(fields[2])
 			feet, parse := strconv.Atoi(fields[3])

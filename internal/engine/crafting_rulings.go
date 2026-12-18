@@ -27,6 +27,8 @@ type CraftRulingDeclaration struct {
 	Kind      string          `json:"kind"`
 	Value     json.RawMessage `json:"value"`
 	Disclosed bool            `json:"disclosed,omitempty"`
+	Roll      bool            `json:"roll,omitempty"`
+	ActionID  uuid.UUID       `json:"action_id,omitempty"`
 }
 
 // disclosureText is the history line of a disclosed ruling.
@@ -64,6 +66,12 @@ func (e *Engine) RecordCraftRuling(ctx context.Context, campaignID, ownerID uuid
 	}
 	if !slices.Contains(procedure.RulingKinds, d.Kind) {
 		return nil, RulingRefusal{Reason: fmt.Sprintf("The %s procedure takes no %q ruling.", procedure.ID, d.Kind)}
+	}
+	if d.Roll {
+		return e.rollMagicMaterials(ctx, tx, campaignID, ownerID, d, procedure)
+	}
+	if d.ActionID != uuid.Nil {
+		return nil, RulingRefusal{Reason: "action_id is only for a rolled check"}
 	}
 	if _, err := srd521.ParseCraftRuling(d.Kind, d.Value); err != nil {
 		return nil, RulingRefusal{Reason: err.Error()}
@@ -156,7 +164,22 @@ func (e *Engine) CraftRulings(ctx context.Context, campaignID, ownerID uuid.UUID
 		return nil, err
 	}
 	defer done()
-	return game.ReadCraftRulings(ctx, tx, campaignID, false)
+	rulings, err := game.ReadCraftRulings(ctx, tx, campaignID, false)
+	if err != nil {
+		return nil, err
+	}
+	for i := range rulings {
+		check := &game.MagicMaterialCheck{}
+		err = tx.QueryRow(ctx, `SELECT action_id,location_id,settlement,day,percentile,available FROM srd521_magic_material_checks WHERE campaign_id=$1 AND ruling_id=$2`, campaignID, rulings[i].ID).Scan(&check.ActionID, &check.LocationID, &check.Settlement, &check.Day, &check.Percentile, &check.Available)
+		if errors.Is(err, pgx.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		rulings[i].MaterialCheck = check
+	}
+	return rulings, nil
 }
 
 // PreviewCraftAction prepares a project start or one workday of the acting

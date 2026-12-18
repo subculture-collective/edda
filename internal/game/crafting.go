@@ -30,19 +30,30 @@ func CraftProcedures() []srd521.CraftProcedure {
 	return append(srd521.CraftProcedures(), testCraftProcedures...)
 }
 
+// MagicMaterialCheck is a private GM-only receipt for a saved percentile.
+type MagicMaterialCheck struct {
+	ActionID   uuid.UUID `json:"action_id"`
+	LocationID uuid.UUID `json:"location_id"`
+	Settlement string    `json:"settlement"`
+	Day        int       `json:"day"`
+	Percentile int       `json:"percentile"`
+	Available  bool      `json:"available"`
+}
+
 // CraftRuling is one typed GM ruling. It is open until a start attaches it to
 // the project that relied on it.
 type CraftRuling struct {
-	ID          uuid.UUID       `json:"id"`
-	CharacterID uuid.UUID       `json:"actor_id"`
-	Procedure   string          `json:"procedure"`
-	Product     string          `json:"product"`
-	ProjectID   *uuid.UUID      `json:"project_id,omitempty"`
-	Kind        string          `json:"kind"`
-	Value       json.RawMessage `json:"value"`
-	GMUserID    uuid.UUID       `json:"gm_user_id"`
-	Disclosed   bool            `json:"disclosed"`
-	Status      string          `json:"status"`
+	ID            uuid.UUID           `json:"id"`
+	CharacterID   uuid.UUID           `json:"actor_id"`
+	Procedure     string              `json:"procedure"`
+	Product       string              `json:"product"`
+	ProjectID     *uuid.UUID          `json:"project_id,omitempty"`
+	Kind          string              `json:"kind"`
+	Value         json.RawMessage     `json:"value"`
+	GMUserID      uuid.UUID           `json:"gm_user_id"`
+	Disclosed     bool                `json:"disclosed"`
+	Status        string              `json:"status"`
+	MaterialCheck *MagicMaterialCheck `json:"material_check,omitempty"`
 }
 
 const craftRulingColumns = `id,character_id,procedure,product,project_id,kind,value,gm_user_id,disclosed,status`

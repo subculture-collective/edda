@@ -35,7 +35,7 @@ type spellConfirmedMsg struct {
 	err    error
 }
 
-const spellUsage = "Use /spell <spell>[:<option>] [slot=<level>] to list targets, then add their numbers. Careful Spell: append +careful-spell and use protect=1,2 to choose listed recipients; then /confirm-spell or /cancel-spell."
+const spellUsage = "Use /spell <spell>[:<option>] [slot=<level>] to list targets, then add their numbers. Careful Spell: append +careful-spell and use protect=1,2 to choose listed recipients. With active Sorcery Incarnate, append +careful-spell+heightened-spell to burning-hands and add heighten=N. Prefix one option with free- to request Arcane Apotheosis on your own turn; then /confirm-spell or /cancel-spell."
 
 // updateSpell handles the spell cohort commands and their results. It reports
 // whether the message belonged to them.
@@ -101,9 +101,21 @@ func (a *App) submitSpell(fields []string) tea.Cmd {
 	}
 	entry, slot, picks := args[0], 0, []int{}
 	var protected []int
+	heighten := 0
+	bareOptions := strings.ReplaceAll(entry, "+free-", "+")
+	pair := strings.HasSuffix(bareOptions, "+careful-spell+heightened-spell")
 	for _, arg := range args[1:] {
+		if value, choosing := strings.CutPrefix(arg, "heighten="); choosing {
+			n, err := strconv.Atoi(value)
+			if !pair || heighten != 0 || err != nil || n < 1 {
+				a.systemSay(spellUsage)
+				return nil
+			}
+			heighten = n
+			continue
+		}
 		if value, choosing := strings.CutPrefix(arg, "protect="); choosing {
-			if len(protected) > 0 || !strings.HasSuffix(entry, "+careful-spell") {
+			if len(protected) > 0 || (!pair && !strings.HasSuffix(bareOptions, "+careful-spell")) {
 				a.systemSay(spellUsage)
 				return nil
 			}
@@ -139,7 +151,7 @@ func (a *App) submitSpell(fields []string) tea.Cmd {
 		preview, err := se.PreviewSpellCohort(ctx, campaign, entry, slot)
 		if err == nil && preview != nil && len(protected) > 0 {
 			choices := preview.CarefulRecipients
-			if choices == nil || len(protected) > choices.Limit {
+			if choices == nil || len(protected) > choices.Limit || (pair && (heighten < 1 || heighten > len(choices.Targets))) {
 				return spellPreparedMsg{preview, nil, nil}
 			}
 			ids := []string{}
@@ -149,7 +161,15 @@ func (a *App) submitSpell(fields []string) tea.Cmd {
 				}
 				ids = append(ids, choices.Targets[n-1].ID.String())
 			}
-			preview, err = se.PreviewSpellCohort(ctx, campaign, entry+"="+strings.Join(ids, ","), slot)
+			selected := entry + "=" + strings.Join(ids, ",")
+			if pair {
+				suffix := "+heightened-spell"
+				if strings.HasSuffix(entry, "+free-heightened-spell") {
+					suffix = "+free-heightened-spell"
+				}
+				selected = strings.TrimSuffix(entry, suffix) + "=" + strings.Join(ids, ",") + suffix + "=" + choices.Targets[heighten-1].ID.String()
+			}
+			preview, err = se.PreviewSpellCohort(ctx, campaign, selected, slot)
 		}
 
 		return spellPreparedMsg{preview, picks, err}
@@ -164,6 +184,9 @@ func (a *App) spellPrepared(msg spellPreparedMsg) {
 	preview := msg.preview
 	if roster := preview.CarefulRecipients; roster != nil && len(roster.Targets) > 0 {
 		lines := []string{fmt.Sprintf("Careful Spell: protect up to %d visible creatures with protect=1,2.", roster.Limit)}
+		if strings.HasSuffix(strings.ReplaceAll(preview.Intent.EntryID, "+free-", "+"), "+careful-spell+heightened-spell") {
+			lines = append(lines, "Choose one visible creature for Heightened Spell with heighten=N.")
+		}
 		for i, target := range roster.Targets {
 			lines = append(lines, fmt.Sprintf("%d. %s", i+1, target.Label))
 		}

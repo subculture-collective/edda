@@ -266,7 +266,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if encounter != nil && encounter.AlertSwap != (request.Intent.Kind == combat.EncounterAlertSwap) {
 		return nil, ErrActionRefresh
 	}
-	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterAlertSwap && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterHellishRebuke && request.Intent.Kind != combat.EncounterHuntersDefense && request.Intent.Kind != combat.EncounterShield && request.Intent.Kind != combat.EncounterCounterspell && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != combat.EncounterFate && request.Intent.Kind != srd521.EndConcentration && request.Intent.Kind != srd521.TempHPChoice && request.Intent.Kind != srd521.FailedSaveChoice && !srd521.IsCounterspell(request.Intent.Kind) {
+	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterAlertSwap && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterHellishRebuke && request.Intent.Kind != combat.EncounterHuntersDefense && request.Intent.Kind != combat.EncounterShield && request.Intent.Kind != combat.EncounterCounterspell && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != combat.EncounterFate && request.Intent.Kind != srd521.EndConcentration && request.Intent.Kind != srd521.TempHPChoice && request.Intent.Kind != srd521.HeroicWarrior && request.Intent.Kind != srd521.FailedSaveChoice && !srd521.IsCounterspell(request.Intent.Kind) {
 		var spendErr error
 		bonusBefore := encounter.Budget.BonusAction
 		if request.Intent.Kind == srd521.SpellCast {
@@ -1305,6 +1305,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = choice, "srd_creation_choice", "Creation choice"
 		narrative = choice.Reason
+	} else if request.Intent.Kind == srd521.HeroicWarrior {
+		r, err := confirmHeroicWarrior(ctx, tx, campaignID, pc.ID, prepared.HeroicWarrior, request.Intent, encounter)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label, narrative = r, "srd_heroic_warrior", "Heroic Warrior", r.Reason
 	} else if request.Intent.Kind == srd521.HeroicInspiration {
 		held, err := srd521.DecodeHeroicInspiration(pc.Stats)
 		if err != nil || prepared.Heroic == nil {
@@ -1863,6 +1869,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if request.Intent.Kind == combat.EncounterDecline {
 		payload["reaction_cost"] = 0
 	}
+	var heroicWarriorTurn *srd521.TurnIdentity
 	if encounter != nil {
 		// The action may have started or ended the Emanation.
 		if err := emanation.refresh(ctx, encounter); err != nil {
@@ -1880,6 +1887,24 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		delayed, err := settleDelayed(ctx, tx, campaignID, encounter, dice)
 		if err != nil {
 			return nil, err
+		}
+		// This is the new own turn, not an ordinary action in its budget.
+		// The former turn's delayed effects have settled; an open Alert swap
+		// postpones the first turn. Rally runs before any 0 HP Death Save.
+		var rally *srd521.HeroicRallyReceipt
+		newTurn := encounter.Round != initialRound || encounter.Turn != initialTurn ||
+			request.Intent.Kind == combat.EncounterStart || request.Intent.Kind == combat.EncounterAlertSwap
+		if encounter.Status == "active" && !encounter.AlertSwap && newTurn && encounter.Active().Player {
+			if rally, err = heroicRallyOnTurnStart(ctx, tx, campaignID, encounter); err != nil {
+				return nil, err
+			}
+			if rally != nil {
+				payload["heroic_rally"] = rally
+			}
+			if encounter.Active().ID == pc.ID && srd521.HasHeroicWarrior(sheet) {
+				turn := encounter.TurnIdentity()
+				heroicWarriorTurn = &turn
+			}
 		}
 		// A player turn that starts at 0 HP starts with a Death Saving Throw.
 		// A character an older build left without Unconscious gains it first.
@@ -1949,6 +1974,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		narrative += emanation.narrative(true)
 		for _, event := range delayed {
 			narrative += " " + event.Reason
+		}
+		if rally != nil {
+			narrative += " " + rally.Reason
 		}
 		if repair != nil {
 			narrative += " " + repair.Reason
@@ -2097,6 +2125,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if err := tx.QueryRow(ctx, `SELECT COALESCE(MAX(turn_number),0)+1 FROM session_logs WHERE campaign_id=$1`, db.ToPgUUID(campaignID)).Scan(&turn); err != nil {
 		return nil, err
 	}
+	if heroicWarriorTurn != nil && encounter != nil && encounter.Status == "active" {
+		opened, err := openHeroicWarrior(ctx, tx, campaignID, pc.ID, *heroicWarriorTurn, turn)
+		if err != nil {
+			return nil, err
+		}
+		if opened {
+			narrative += " Heroic Warrior is available before your next action."
+		}
+	}
 	result := &TurnResult{ActionID: request.ActionID, TurnNumber: turn, Narrative: narrative, AppliedToolCalls: []AppliedToolCall{{Tool: tool, Result: encoded}}}
 	resultData, err := json.Marshal(result)
 	if err != nil {
@@ -2109,7 +2146,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if _, err := tx.Exec(ctx, `INSERT INTO turn_attempts(id,campaign_id,turn_number,player_input,status,calls,final_narrative,final_result) VALUES($1,$2,$3,$4,'completed',$5,$6,$7)`, db.ToPgUUID(request.ActionID), db.ToPgUUID(campaignID), turn, input, calls, result.Narrative, resultData); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO session_logs(campaign_id,turn_number,player_input,input_type,llm_response,tool_calls) VALUES($1,$2,$3,'game_action',$4,$5)`, db.ToPgUUID(campaignID), turn, "Confirm "+label+" "+preview.Intent.Kind, result.Narrative, calls); err != nil {
+	historyNarrative, historyCalls := result.Narrative, calls
+	if prepared.Cohort != nil && prepared.Cohort.Spell.ID == srd521.CommuneNatureSpell {
+		historyNarrative = "Commune with Nature confirmed. Its findings are available only in the private action receipt."
+		historyCalls, err = marshalAppliedToolCalls([]AppliedToolCall{{Tool: tool}})
+		if err != nil {
+			return nil, err
+		}
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO session_logs(campaign_id,turn_number,player_input,input_type,llm_response,tool_calls) VALUES($1,$2,$3,'game_action',$4,$5)`, db.ToPgUUID(campaignID), turn, "Confirm "+label+" "+preview.Intent.Kind, historyNarrative, historyCalls); err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE campaigns SET updated_at=clock_timestamp() WHERE id=$1`, db.ToPgUUID(campaignID)); err != nil {

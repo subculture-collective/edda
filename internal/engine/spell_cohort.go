@@ -62,7 +62,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	// Metamagic's points are spent with the cast; the preview checked the turn.
 	if m := plan.Metamagic; m != nil {
 		printed, _, _ := srd521.ParseCohortEntry(request.Intent.EntryID)
-		spent, err := srd521.SpendMetamagicCast(&envelope.Build, sheet, srd521.MetamagicOptionNames(m.Picks), srd521.MetamagicCast{Spell: printed})
+		spent, err := srd521.SpendMetamagicCast(&envelope.Build, sheet, srd521.MetamagicOptionNames(m.Picks), srd521.MetamagicCast{Spell: printed, Waive: srd521.MetamagicWaiver(m.Picks), OwnUnspentTurn: encounter != nil && encounter.Status == "active" && encounter.Active().ID == pc.ID && !encounter.Budget.ApotheosisUsed})
 		if err != nil {
 			return nil, ErrActionRefresh
 		}
@@ -715,6 +715,13 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err := chargeSeeking(ctx, tx, campaignID, pc, m, r); err != nil {
 			return nil, err
 		}
+		if m.Plan.Waived != "" && (m.Plan.Waived != "seeking-spell" || m.Seeking) {
+			if encounter == nil || encounter.Active().ID != pc.ID || encounter.Budget.ApotheosisUsed {
+				return nil, ErrActionRefresh
+			}
+			encounter.Budget.ApotheosisUsed = true
+			r.Reason += " Arcane Apotheosis waived " + m.Plan.Waived + "."
+		}
 	}
 	for _, entry := range r.Results {
 		r.Reason += " " + entry.Target + ": " + strings.TrimSuffix(entry.Outcome, ".") + "."
@@ -906,7 +913,7 @@ func confirmDivineSmite(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, ta
 // effects' own writes to the caster stay.
 func chargeSeeking(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, m *game.CohortMetamagic, r *srd521.CohortCastReceipt) error {
 	if m.Seeking {
-		cost := srd521.MetamagicCosts["seeking-spell"]
+		cost := m.Plan.Cost("seeking-spell")
 		tag, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,sorcery_points_spent}',to_jsonb(COALESCE((stats#>>'{srd521,features,sorcery_points_spent}')::int,0)+$1)),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, cost, pc.ID, campaignID)
 		if err != nil {
 			return err

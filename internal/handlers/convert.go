@@ -48,6 +48,7 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	// the sheet's projection of it.
 	delete(stats, "srd521_save_damage")
 	delete(stats, "srd521_resourceful_recipient")
+	delete(stats, srd521.CommuneNatureKey)
 	if creation, ok := stats["srd521_creation"].(map[string]any); ok {
 		delete(creation, "pending_scores")
 		if scores, ok := creation["ability_scores"].(map[string]any); ok {
@@ -235,6 +236,13 @@ func engineResolutionEventsToAPI(applied []engine.AppliedToolCall) []api.Resolut
 			if json.Unmarshal(call.Result, &result) == nil && result.Receipt != nil && result.Receipt.RulesVersion == "srd-5.2.1" && result.Receipt.Kind == srd521.TacticalMind {
 				out = append(out, api.ResolutionEvent{Type: "srd_tactical_mind", Label: "Tactical Mind", Outcome: result.Receipt.Outcome, Details: map[string]any{"receipt": result.Receipt}})
 			}
+		case "srd_heroic_warrior":
+			var result struct {
+				Receipt *srd521.HeroicWarriorReceipt `json:"receipt"`
+			}
+			if json.Unmarshal(call.Result, &result) == nil && result.Receipt != nil && result.Receipt.Kind == srd521.HeroicWarrior && result.Receipt.RulesVersion == "srd-5.2.1" {
+				out = append(out, api.ResolutionEvent{Type: "srd_heroic_warrior", Label: "Heroic Warrior", Outcome: result.Receipt.Reason, Details: map[string]any{"receipt": result.Receipt}})
+			}
 		case "srd_advancement":
 			var result struct {
 				Receipt *srd521.AdvancementReceipt `json:"receipt"`
@@ -411,8 +419,23 @@ func engineResolutionEventsToAPI(applied []engine.AppliedToolCall) []api.Resolut
 				out = appendSpeedEvents(out, emanation.Speeds)
 			}
 		}
+		// Resolving a pending reaction can also hand the turn back to the
+		// Champion. Its action has its own tool name, but the same typed Rally.
+		var result struct {
+			Rally *srd521.HeroicRallyReceipt `json:"heroic_rally"`
+		}
+		if json.Unmarshal(call.Result, &result) == nil {
+			out = appendHeroicRallyEvent(out, result.Rally)
+		}
 	}
 	return out
+}
+
+func appendHeroicRallyEvent(out []api.ResolutionEvent, r *srd521.HeroicRallyReceipt) []api.ResolutionEvent {
+	if r == nil || r.RulesVersion != "srd-5.2.1" || r.Kind != srd521.HeroicRally || !r.Turn.Valid() {
+		return out
+	}
+	return append(out, api.ResolutionEvent{Type: "srd_heroic_rally", Label: "Heroic Rally", Outcome: r.Reason, Details: map[string]any{"receipt": r}})
 }
 
 // appendEncounterEvents adds an encounter action's receipts in the order they
@@ -427,8 +450,9 @@ func appendEncounterEvents(out []api.ResolutionEvent, raw json.RawMessage) []api
 		AfterAttack []int `json:"concentration_after_attack"`
 		// A player turn that starts at 0 HP: the repair of a missing
 		// Unconscious, if due, then the Death Saving Throw.
-		Repair    *srd521.ZeroHPReceipt `json:"unconscious_repair"`
-		DeathSave *srd521.ZeroHPReceipt `json:"death_save"`
+		Repair    *srd521.ZeroHPReceipt      `json:"unconscious_repair"`
+		DeathSave *srd521.ZeroHPReceipt      `json:"death_save"`
+		Rally     *srd521.HeroicRallyReceipt `json:"heroic_rally"`
 		// Delayed damage resolved or closed by this action's turn changes.
 		Delayed []srd521.DelayedDamage `json:"delayed_damage"`
 		emanationEvents
@@ -452,6 +476,7 @@ func appendEncounterEvents(out []api.ResolutionEvent, raw json.RawMessage) []api
 	}
 	out = appendEmanationEvents(out, result.Saves, func(trigger string) bool { return trigger == srd521.TriggerTurnEnd })
 	out = appendDelayedEvents(out, result.Delayed)
+	out = appendHeroicRallyEvent(out, result.Rally)
 	out = appendZeroHPEvents(out, result.Repair, result.DeathSave)
 	return appendEffectEvents(out, result.Effects[saved:]...)
 }

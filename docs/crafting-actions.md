@@ -101,7 +101,7 @@ campaigns. The campaign owner is the GM.
 | Route | Body |
 | --- | --- |
 | `GET /campaigns/{id}/crafting/rulings` | none; every ruling that is not withdrawn, disclosed or not |
-| `POST /campaigns/{id}/crafting/rulings` | `actor_id`, `product`, `kind`, `value`, optional `disclosed` |
+| `POST /campaigns/{id}/crafting/rulings` | `actor_id`, `product`, `kind`, `value`, optional `disclosed`; for a rolled magic-item check omit `value`, use `roll: true` and a stable `action_id` UUID |
 | `POST /campaigns/{id}/crafting/rulings/{ruling}/disclose` | `{}` |
 | `DELETE /campaigns/{id}/crafting/rulings/{ruling}` | none; an open ruling only |
 
@@ -163,3 +163,29 @@ rulings on a project that has already started, and character creation or
 advancement that records these tool proficiencies. Campaign export carries no
 project, workday or ruling. Migration `00055` adds three tables and runs at API
 startup.
+
+
+### GM magic-item raw-material check (SRD p.207)
+
+The existing authenticated GM settlement endpoint
+(`PUT /campaigns/{id}/economy/settlement`, body `location_id`, `class`) records
+the settlement class for a real campaign location. A rolled material check on
+`POST /campaigns/{id}/crafting/rulings` takes the craft product, active crafter,
+kind `raw-material-availability`, `roll: true`, and a fresh UUID `action_id`.
+No client percentile, location, day or availability value is accepted. The
+server reads the crafter's current location and authoritative campaign day in
+the GM ruling transaction. City rolls 1–75 succeed, town/village rolls 1–25
+succeed; an unknown settlement cannot roll.
+
+The saved percentile and private receipt belong only to the GM. Other clients
+receive the existing shared ability to start the project (or unavailable
+reason), never the roll, hidden settlement facts, or undisclosed ruling.
+An ordinary direct boolean ruling remains available without dice, including
+where no settlement is known. The GM can explicitly withdraw an unused
+ruling and record a direct decision to replace it. A failed check cannot be
+rerolled until 7 campaign days have elapsed for that crafter/product, even if
+withdrawn. A successful unused check cannot be rerolled to replace it.
+Retrying the same action UUID returns the saved immutable percentile receipt;
+conflicting terms are rejected. A successful ruling attaches only to the
+matching next project. No percentage or retry delay applies to ordinary
+crafting, brewing Potion of Healing, or Spell Scrolls.

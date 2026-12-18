@@ -216,6 +216,12 @@ func metamagicBlocked(m *CohortMetamagic, plan *CohortPlan, sheet *srd521.Charac
 	if plan.Spell.ID == srd521.PrismaticSpraySpell && m.Has("empowered-spell") {
 		return "Empowered Spell is not played with Prismatic Spray: each creature rolls its own ray and damage."
 	}
+	// Incarnate's client pair is qualified only for a spell with one saving
+	// throw, not for ongoing spells where Heightened must persist.
+	pair := m.Has("careful-spell") && m.Has("heightened-spell")
+	if pair && plan.Spell.ID != srd521.BurningHandsSpell {
+		return "This Careful and Heightened combination is qualified only for Burning Hands."
+	}
 	for _, p := range m.Picks {
 		if p.Option != "careful-spell" && p.Option != "heightened-spell" {
 			continue
@@ -228,10 +234,10 @@ func metamagicBlocked(m *CohortMetamagic, plan *CohortPlan, sheet *srd521.Charac
 		if len(p.Targets) < 1 || len(p.Targets) > limit {
 			return fmt.Sprintf("%s names 1 to %d creatures in the area: %s=<creature id>[,…].", label, limit, p.Option)
 		}
-		if p.Option == "careful-spell" && (careful == nil || slices.ContainsFunc(p.Targets, func(id string) bool {
+		if (p.Option == "careful-spell" || pair) && (careful == nil || slices.ContainsFunc(p.Targets, func(id string) bool {
 			return !slices.ContainsFunc(careful.Targets, func(target CarefulRecipient) bool { return target.ID.String() == id })
 		})) {
-			return "Careful Spell names a creature that is not in the spell's area or is not visible."
+			return label + " names a creature that is not in the spell's area or is not visible."
 		}
 
 		for i, id := range p.Targets {
@@ -259,7 +265,10 @@ func metamagicOptions(m *CohortMetamagic) []string {
 		out = append(out, fmt.Sprintf("Metamagic: %s; %d Sorcery Points, %d left.", strings.Join(charges, ", "), upfront, m.Plan.PointsBefore-upfront))
 	}
 	if m.Has("seeking-spell") {
-		out = append(out, "Seeking Spell: if the attack roll misses, 1 Sorcery Point rolls it again and the new roll is used.")
+		out = append(out, fmt.Sprintf("Seeking Spell: if the attack roll misses, reroll and use the new roll (%d Sorcery Points).", m.Plan.Cost("seeking-spell")))
+	}
+	if m.Plan.Waived != "" {
+		out = append(out, "Arcane Apotheosis waives "+metamagicLabel(m.Plan.Waived)+" once on this turn.")
 	}
 	if m.Has("quickened-spell") {
 		out = append(out, "Quickened Spell: cast as a Bonus Action; you can't cast another level 1 or higher spell this turn.")
@@ -1174,7 +1183,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	preview.Available, preview.Modifier = false, nil
 	preview.Reason = "Choose one of the entitled spells and its option."
 	spell, choice, ok := srd521.ParseCohortEntry(intent.EntryID)
-	if !ok || intent.Ability != "" || intent.Skill != "" || (choice == "" && spell.ChoiceRequired()) {
+	if !ok || intent.Ability != "" || intent.Skill != "" || (choice == "" && spell.ChoiceRequired() && spell.ID != srd521.CommuneNatureSpell) {
 		return result, nil
 	}
 	var envelope struct {
@@ -1192,12 +1201,19 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 		return result, nil
 	}
+	if spell.ID == srd521.CommuneNatureSpell && choice == "" {
+		preview.Reason = "Choose exactly three distinct categories from settlements, portals, creature, water, and one prevalent kind (plant, mineral, or beast). Example: /spell commune-with-nature:settlements,creature,water slot=5; for a Ritual use /spell commune-with-nature:ritual-settlements,creature,water without a slot."
+		return result, nil
+	}
 	casting := envelope.Build.Casting
 	srd521.InitiateCastSheet(sheet, &envelope.Build, intent.EntryID)
 	now, err := ReadSpellClock(ctx, database, campaign.ID)
 	if err != nil {
 		return nil, err
 	}
+	// This is a fresh projection, so attach only the Innate Sorcery effect
+	// active at the same authoritative clock used by confirmation.
+	srd521.ApplyInnateSorcery(&envelope.Build, sheet, now)
 	// Metamagic is priced against the spell as printed and the turn so far.
 	var metamagic *CohortMetamagic
 	picks := srd521.MetamagicPicks(intent.EntryID)
@@ -1207,8 +1223,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			return nil, readErr
 		}
 		active := encounter != nil && encounter.Status == "active"
-		cast := srd521.MetamagicCast{Spell: spell}
+		cast := srd521.MetamagicCast{Spell: spell, Waive: srd521.MetamagicWaiver(picks)}
 		if active {
+			cast.OwnUnspentTurn = encounter.Active().ID == pc.ID && !encounter.Budget.ApotheosisUsed
 			cast.LeveledSpellThisTurn, cast.QuickenedThisTurn = encounter.Budget.LeveledCast || encounter.Budget.SpellSlotSpent, encounter.Budget.Quickened
 		}
 		priced, planErr := srd521.PlanMetamagic(&envelope.Build, sheet, srd521.MetamagicOptionNames(picks), cast)
@@ -1833,7 +1850,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if metamagic != nil {
 		upfront := metamagic.Plan.Total
 		if metamagic.Has("seeking-spell") {
-			upfront -= srd521.MetamagicCosts["seeking-spell"]
+			upfront -= metamagic.Plan.Cost("seeking-spell")
 		}
 		if upfront > 0 {
 			preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.ResourceSorceryPoints, Amount: upfront})

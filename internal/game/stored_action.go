@@ -60,7 +60,8 @@ type StoredAction struct {
 	AlignmentApproved    bool                       `json:"-"`
 	Tactical             *TacticalWindow
 	// Heroic is the open Heroic Inspiration window a use or decline resolves.
-	Heroic *srd521.HeroicWindow
+	Heroic        *srd521.HeroicWindow
+	HeroicWarrior *srd521.HeroicWarriorWindow
 	// FailedSave is the failed declared saving throw a choice settles.
 	FailedSave     *srd521.FailedSave
 	HealingTargets []HealingTarget
@@ -86,6 +87,8 @@ type StoredAction struct {
 	Fall          *DeclaredFall
 	SaveDamage    *DeclaredSaveDamage
 	Travel        []TravelOption
+	TravelParty   *TravelParty        `json:"-"`
+	TravelMembers []TravelPartyMember `json:"-"`
 	// Cohort is the server-only part of a spell cohort cast.
 	Cohort *CohortPlan
 	// MagicWeapon is the live Magic Weapon bonus on the attacking weapon.
@@ -137,6 +140,9 @@ type StoredAction struct {
 func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, lock, zeroHP bool) (*StoredAction, error) {
 	if intent.Kind == srd521.TacticalMind {
 		return prepareTacticalMind(ctx, database, campaign, pc, intent, lock)
+	}
+	if intent.Kind == srd521.HeroicWarrior {
+		return prepareHeroicWarrior(ctx, database, campaign, pc, intent)
 	}
 	if intent.Kind == srd521.HeroicInspiration {
 		return prepareHeroicInspiration(ctx, database, campaign, pc, intent)

@@ -35,6 +35,12 @@ func (r *packRequest) command() string {
 	if srd521.IsEquipment(r.Intent.Kind) {
 		return "armor"
 	}
+	if r.Intent.Kind == srd521.HeroicWarrior {
+		return "heroic-warrior"
+	}
+	if r.Intent.Kind == combat.EncounterEndTurn {
+		return "champion-end-turn"
+	}
 	if r.Intent.Kind == combat.EncounterUnarmed {
 		return "champion-unarmed"
 	}
@@ -93,7 +99,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			a.systemSay(m.p.Reason)
 			return nil, true
 		}
-		command, what, usage := "weapon-attack", "weapon", "/weapon-attack ITEM-ID TARGET-ID [light|nick|throw+finesse-strength|throw+finesse-dexterity]"
+		command, what, usage := "weapon-attack", "weapon", "/weapon-attack ITEM-ID TARGET-ID [light|nick|throw+finesse-strength|throw+finesse-dexterity|elemental-acid|elemental-cold|elemental-fire|elemental-lightning]"
 		if m.p.Intent.Kind == combat.EncounterUnarmed {
 			command, what, usage = "champion-unarmed", "Champion Unarmed Strike", "/champion-unarmed TARGET-ID"
 		}
@@ -134,7 +140,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		a.turnBusy = false
 		if m.err != nil || m.p == nil || !m.p.Available {
-			if m.p != nil && (srd521.IsEquipment(m.p.Intent.Kind) || m.p.Intent.Kind == srd521.AdvanceLevel || strings.HasSuffix(m.p.Intent.EntryID, ":consult") || strings.Contains(m.p.Intent.EntryID, ":write-")) {
+			if m.p != nil && (srd521.IsEquipment(m.p.Intent.Kind) || m.p.Intent.Kind == srd521.AdvanceLevel || m.p.Intent.Kind == combat.EncounterEndTurn || m.p.Intent.Kind == srd521.HeroicWarrior || strings.HasSuffix(m.p.Intent.EntryID, ":consult") || strings.Contains(m.p.Intent.EntryID, ":write-")) {
 				a.systemSay(m.p.Reason)
 			} else {
 				a.systemSay("Action unavailable. Refresh and preview again.")
@@ -167,7 +173,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, false
 		}
 		switch f[0] {
-		case "/don", "/doff", "/confirm-armor", "/cancel-armor", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack", "/champion-initiative", "/confirm-champion-initiative", "/cancel-champion-initiative", "/champion-unarmed", "/confirm-champion-unarmed", "/cancel-champion-unarmed":
+		case "/don", "/doff", "/confirm-armor", "/cancel-armor", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack", "/champion-initiative", "/confirm-champion-initiative", "/cancel-champion-initiative", "/champion-unarmed", "/confirm-champion-unarmed", "/cancel-champion-unarmed", "/champion-end-turn", "/confirm-champion-end-turn", "/cancel-champion-end-turn", "/heroic-warrior", "/confirm-heroic-warrior", "/cancel-heroic-warrior":
 		default:
 			return nil, false
 		}
@@ -242,6 +248,34 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			a.systemSay("Use /write-pages PARCHMENT-ID 1 or /write-pages PARCHMENT-ID 10.")
 			return nil, true
 		}
+		if f[0] == "/heroic-warrior" {
+			reader, supported := a.engine.(interface {
+				PreviewHeroicWarrior(context.Context, uuid.UUID, string) (*game.ActionPreview, error)
+			})
+			if supported && len(f) == 2 && (f[1] == srd521.HeroicWarriorGain || f[1] == srd521.HeroicWarriorDecline) {
+				a.turnBusy = true
+				return func() tea.Msg {
+					p, err := reader.PreviewHeroicWarrior(ctx, campaign, f[1])
+					return packPreparedMsg{campaign, p, err}
+				}, true
+			}
+			a.systemSay("Use /heroic-warrior gain or /heroic-warrior decline immediately at the start of your Champion turn.")
+			return nil, true
+		}
+		if f[0] == "/champion-end-turn" {
+			reader, supported := a.engine.(interface {
+				PreviewChampionEndTurn(context.Context, uuid.UUID) (*game.ActionPreview, error)
+			})
+			if supported && len(f) == 1 {
+				a.turnBusy = true
+				return func() tea.Msg {
+					p, err := reader.PreviewChampionEndTurn(ctx, campaign)
+					return packPreparedMsg{campaign, p, err}
+				}, true
+			}
+			a.systemSay("Use /champion-end-turn on your own qualified Champion turn.")
+			return nil, true
+		}
 		if f[0] == "/champion-initiative" || f[0] == "/champion-unarmed" {
 			reader, supported := a.engine.(interface {
 				PreviewChampionInitiative(context.Context, uuid.UUID) (*game.ActionPreview, error)
@@ -298,7 +332,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 					}, true
 				}
 			}
-			a.systemSay("Use /weapon-attack EQUIPPED-ITEM-ID [KNOWN-TARGET-ID] [light|nick]. Omit the target ID to list eligible targets.")
+			a.systemSay("Use /weapon-attack EQUIPPED-ITEM-ID [KNOWN-TARGET-ID] [light|nick|elemental-fire|elemental-cold|elemental-acid|elemental-lightning]. Omit the target ID to list eligible targets.")
 			return nil, true
 		}
 		if f[0] == "/advance" {
@@ -341,7 +375,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 func validTerminalWeaponMode(mode string) bool {
 	for _, part := range strings.Split(mode, "+") {
 		switch part {
-		case "light", "nick", "throw", "finesse-strength", "finesse-dexterity":
+		case "light", "nick", "throw", "finesse-strength", "finesse-dexterity", "elemental-acid", "elemental-cold", "elemental-fire", "elemental-lightning":
 		default:
 			return false
 		}

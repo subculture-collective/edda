@@ -26,6 +26,7 @@ const (
 
 func init() {
 	for id, text := range map[string]string{
+		srd521.CommuneNatureSpell:    "Choose three facts: settlements, portals, one eligible CR 10+ supernatural creature, one prevalent plant/mineral/Beast kind, or water bodies. Outdoors within 3 miles; natural underground within 300 feet; no facts in constructed areas. Casting takes 1 minute or 11 minutes as a Ritual. Only GM-ruled facts are revealed on confirmation.",
 		srd521.LongstriderSpell:      "Creatures you touch (one for each slot level) gain +10 feet of Speed for 1 hour, without concentration. Casts of this spell don't combine. Fixture restriction: yourself and your own characters.",
 		srd521.BarkskinSpell:         "A Bonus Action: a willing creature you touch has an Armor Class of 17 if its Armor Class is lower, for 1 hour, without concentration. It never lowers a higher Armor Class and adds 17 to nothing. Fixture restriction: yourself and your own characters.",
 		srd521.DarkvisionSpell:       "A willing creature you touch has Darkvision out to 150 feet for 8 hours, replacing any shorter range. Fixture restriction: yourself and your own characters.",
@@ -263,6 +264,11 @@ func prepareRanger(ctx context.Context, database statedb.DBTX, campaign domain.C
 			}
 		}
 		return "", nil
+	case srd521.CommuneNatureSpell:
+		plan.Targets = []CohortTarget{self}
+		answers, reason := readNatureAnswers(pc.Stats, pc.CurrentLocationID, plan.Choice)
+		plan.Answers = answers
+		return reason, nil
 	case srd521.GoodberrySpell:
 		plan.Targets = []CohortTarget{self}
 	case srd521.FindTrapsSpell:

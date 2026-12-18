@@ -46,6 +46,13 @@ func confirmRanger(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
 	}
 	switch spell.ID {
+	case srd521.CommuneNatureSpell:
+		if len(plan.Answers) != 3 && len(plan.Answers) != 1 {
+			return ErrActionRefresh
+		}
+		for _, answer := range plan.Answers {
+			r.Results = append(r.Results, srd521.CohortResult{Target: "Nature", Outcome: answer})
+		}
 	case srd521.LongstriderSpell, srd521.BarkskinSpell, srd521.DarkvisionSpell, srd521.WaterBreathingSpell, srd521.WaterWalkSpell, srd521.NondetectionSpell:
 		if spell.ID == srd521.NondetectionSpell {
 			if err := consumeMaterial(ctx, tx, campaignID, pc.ID, plan.Material); err != nil {

@@ -189,3 +189,63 @@ to ordinary walking (which clears the special-step constraint). Unequal special 
 Prone combinations, and climbing/swimming along target-relative paths
 remain unavailable in this bounded movement slice. Jumps and landing
 geometry are not implemented here.
+
+### Enrolled walking travel party (T01)
+
+From the owner GM scene, select the enrolled walking travel party and explicitly
+choose the co-located characters that will travel together, including the actor
+(up to twelve explicitly identified PCs within this fixture).
+The trusted TUI exposes the same choices as numbered travellers in `/gm`;
+`/gm party 1 2` reviews that exact roster, followed by `/confirm-gm`
+or `/cancel-gm`. The owner can replace the roster (including selecting just
+the actor), but a stale roster revision or moved member must be refreshed.
+No character is inferred from proximity. Only the campaign owner's characters
+may enroll; an absent character stays at their own location.
+
+The supported walking fixture requires a source-derived normal Speed of 30 feet.
+The current Speed is reduced by the persisted Exhaustion ledger; at half of
+normal Speed or less, the entire enrolled roster travels only at Slow pace,
+even on a good road. At higher current Speed the route's existing terrain and
+road cap applies. Speed 0, absent or unsupported base Speed, active encounter,
+pending fall, Prone, constraining conditions, flight, Wild Shape and live
+transient Speed effects fail closed instead of changing the party's pace by
+assumption. This does not add extended travel, vehicles, mounts, other party
+types or sustained alternate Speed rules.
+
+Existing solo #144 travel is unchanged for characters outside any roster.
+Prepare the same Travel action and known route; the confirmation fingerprints
+the explicit roster revision, every enrolled character's saved state, route,
+departure and clock. It moves every enrolled PC, persists individual travel
+time, advances the shared campaign clock once, updates the party position and
+saves the receipt/history in one transaction. No additional player-facing
+eligibility is granted; the party owner declaration is a GM ruling. A stale
+member, roster or departure requires a new preview. Changing the action
+selection or cancelling the GM review is inert. A lost action response can be
+recovered with the existing action ID rather than paying for travel again.
+SRD 5.2.1 pp. 12, 192; explicit roster and scoped fixture are Edda adaptations.
+### Commune with Nature (isolated spell fixture)
+
+The campaign owner can set a private scene ruling with
+`PUT /campaigns/{campaign-id}/character/commune-nature`, supplying
+`{"actor_id":"<owned character UUID>","ruling":{"profile":"commune-nature-v1","location_id":"<current location UUID>","terrain":"outdoors","facts":{...}}}`.
+The terrain is exactly `outdoors` (3 miles/15,840 feet), `natural-underground`
+(300 feet), or `constructed` (no facts). Fact categories are
+`settlements`, `portals`, `creature`, `plant`, `mineral`, `beast`, and
+`water`. Each present category must contain an array: an explicit empty
+array means none within the ruled area, and absence of the category means
+no authoritative knowledge. Each named place has a `text` and measured
+`distance_feet`; the GM chooses at most one creature, additionally recording
+its eligible `creature_type` and integer `cr` of at least 10. Each prevalent
+kind is one `text` describing the GM-ruled most common kind in the area.
+Constructed terrain requires an empty facts map.
+
+No facts appear in the preview or either character's raw response, nor do
+they enter public session history. Select exactly three categories (only
+one prevalent kind) from the prepared spell on the shared web client, or
+use `/spell commune-with-nature:settlements,creature,water slot=5` in the
+terminal, then choose self and confirm. The Ritual variant prefixes the
+choice with `ritual-` and omits the slot. Normal casting takes one minute,
+ritual casting eleven, outside encounters. Only the authenticated saved
+receipt gives the selected facts. A changed location or ruling invalidates
+the previous preview. This is a bounded isolated fixture, not public class
+admission.

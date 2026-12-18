@@ -312,8 +312,9 @@ type TurnBudget struct {
 	LeveledCast bool `json:"leveled_cast,omitempty"`
 	// Quickened says the actor used Quickened Spell this turn: no level 1 or
 	// higher spell follows on it.
-	Quickened bool `json:"quickened,omitempty"`
-	Action    bool `json:"action"`
+	Quickened      bool `json:"quickened,omitempty"`
+	ApotheosisUsed bool `json:"apotheosis_used,omitempty"`
+	Action         bool `json:"action"`
 	// PunchAndGrab says the Grappler's Punch and Grab was used this turn.
 	PunchAndGrab bool `json:"punch_and_grab,omitempty"`
 	// Attacks is how many attacks of the current Attack action remain, from

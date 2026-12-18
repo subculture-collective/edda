@@ -7,6 +7,7 @@ import (
 
 	"testing"
 
+	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"git.subcult.tv/subculture-collective/edda/tui/narrative"
@@ -393,5 +394,125 @@ func TestTUIChampionUnarmed(t *testing.T) {
 	send("/confirm-champion-unarmed")
 	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].TargetID != m.target || a.records.pack != nil {
 		t.Fatal("sealed retry lost")
+	}
+}
+
+type championRallyMock struct{ packMock }
+
+func (m *championRallyMock) PreviewChampionEndTurn(context.Context, uuid.UUID) (*game.ActionPreview, error) {
+	return &game.ActionPreview{Available: true, ExpectedRevision: "rally", Intent: game.ActionIntent{Kind: "combat-end-turn"}, Options: []string{"End your turn"}}, nil
+}
+func (m *championRallyMock) ConfirmAction(ctx context.Context, c uuid.UUID, request engine.PreparedAction) (*engine.TurnResult, error) {
+	result, err := m.packMock.ConfirmAction(ctx, c, request)
+	if err == nil {
+		result.Narrative = "Heroic Rally restores 7 Hit Points at the start of your turn."
+	}
+	return result, err
+}
+
+func TestTUIChampionRallyTurn(t *testing.T) {
+	m := &championRallyMock{}
+	m.fail = true
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 170, Height: 55})
+	a = model.(App)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/champion-end-turn")
+	if !strings.Contains(a.narrativeView().View(), "End your turn") {
+		t.Fatal("end-turn preview missing")
+	}
+	send("/cancel-champion-end-turn")
+	if len(m.requests) != 0 || a.records.pack != nil {
+		t.Fatal("cancel wrote a turn")
+	}
+	send("/champion-end-turn")
+	send("/confirm-champion-end-turn")
+	m.fail = false
+	send("/confirm-champion-end-turn")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.records.pack != nil {
+		t.Fatal("lost receipt retry changed")
+	}
+	if !strings.Contains(a.narrativeView().View(), "Heroic Rally restores 7 Hit Points") {
+		t.Fatal("missing Heroic Rally receipt")
+	}
+}
+
+func TestTerminalElementalsAttackRetry(t *testing.T) {
+	m := &packMock{}
+	m.fail = true
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 400, Height: 80})
+	a = model.(App)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+
+	id := uuid.New().String()
+	target := terminalAttackTarget
+	send("/weapon-attack " + id + " elemental-fire")
+	send("/confirm-weapon-attack")
+	send("/weapon-attack " + id + " " + uuid.NewString() + " elemental-fire")
+	send("/confirm-weapon-attack")
+	send("/weapon-attack " + id + " " + target.String() + " elemental-fire")
+	send("/cancel-weapon-attack")
+	send("/confirm-weapon-attack")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	send("/weapon-attack " + id + " " + target.String() + " elemental-fire")
+	send("/confirm-weapon-attack")
+	m.fail = false
+	send("/confirm-weapon-attack")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].Intent.EntryID != id+"+elemental-fire" || m.requests[0].TargetID != target || a.records.pack != nil {
+		t.Fatal("attack retry", m.requests)
+	}
+}
+
+type heroicWarriorMock struct{ packMock }
+
+func (m *heroicWarriorMock) PreviewHeroicWarrior(_ context.Context, _ uuid.UUID, choice string) (*game.ActionPreview, error) {
+	return &game.ActionPreview{Available: true, ExpectedRevision: "heroic-start", Intent: game.ActionIntent{Kind: srd521.HeroicWarrior, EntryID: choice}, Options: []string{"Heroic Warrior at the start of this turn."}}, nil
+}
+func TestTUIHeroicWarriorChoice(t *testing.T) {
+	m := &heroicWarriorMock{}
+	m.fail = true
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 170, Height: 55})
+	a = model.(App)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/heroic-warrior decline")
+	if a.records.pack == nil || a.records.pack.Intent.EntryID != srd521.HeroicWarriorDecline {
+		t.Fatal("decline preview missing")
+	}
+	send("/cancel-heroic-warrior")
+	if len(m.requests) != 0 || a.records.pack != nil {
+		t.Fatal("cancel committed decline")
+	}
+	send("/heroic-warrior gain")
+	send("/confirm-heroic-warrior")
+	m.fail = false
+	send("/confirm-heroic-warrior")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].Intent.EntryID != srd521.HeroicWarriorGain || a.records.pack != nil {
+		t.Fatal("gain retry changed")
 	}
 }
