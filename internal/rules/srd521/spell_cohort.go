@@ -286,6 +286,14 @@ func ParseCohortEntry(entry string) (CohortSpell, string, bool) {
 	if !ok || (chosen && choice == "") {
 		return CohortSpell{}, "", false
 	}
+	if id == ProtectionFromEnergySpell {
+		if normal, via := strings.CutPrefix(choice, FamiliarTouchChoicePrefix); via {
+			choice = normal
+			if strings.Contains(entry, "+") || choice == "" {
+				return spell, choice, false
+			}
+		}
+	}
 	if choice == "" {
 		return spell, "", true
 	}
@@ -322,7 +330,7 @@ func ParseCohortEntry(entry string) (CohortSpell, string, bool) {
 // component or new effect.
 func FollowUp(choice string) bool {
 	_, contactQuestion := ContactQuestion(choice)
-	return choice == ScriptDismiss || choice == MagicMouthTrigger || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak
+	return choice == PrivateSanctumStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak
 }
 
 // SpellCohortFixture stores the isolated caster's entitlement, its entitled
@@ -760,21 +768,22 @@ type DispelCheck struct {
 }
 
 type CohortCastReceipt struct {
-	BefuddlementSave *BefuddlementSaveReceipt `json:"befuddlement_save,omitempty"`
-	RulesVersion     string                   `json:"rules_version"`
-	Kind             string                   `json:"kind"`
-	Spell            string                   `json:"spell"`
-	Label            string                   `json:"label"`
-	Choice           string                   `json:"choice,omitempty"`
-	SlotLevel        int                      `json:"slot_level"`
-	SlotsBefore      int                      `json:"slots_before"`
-	SlotsAfter       int                      `json:"slots_after"`
-	TimeBefore       int                      `json:"time_before"`
-	TimeAfter        int                      `json:"time_after"`
-	Before           *Concentration           `json:"before,omitempty"`
-	After            *Concentration           `json:"after,omitempty"`
-	DispelChecks     []DispelCheck            `json:"dispel_checks,omitempty"`
-	Dispelled        []DispelledLink          `json:"dispelled,omitempty"`
+	BefuddlementSave *BefuddlementSaveReceipt  `json:"befuddlement_save,omitempty"`
+	RulesVersion     string                    `json:"rules_version"`
+	Kind             string                    `json:"kind"`
+	Spell            string                    `json:"spell"`
+	Label            string                    `json:"label"`
+	Choice           string                    `json:"choice,omitempty"`
+	SlotLevel        int                       `json:"slot_level"`
+	SlotsBefore      int                       `json:"slots_before"`
+	SlotsAfter       int                       `json:"slots_after"`
+	TimeBefore       int                       `json:"time_before"`
+	TimeAfter        int                       `json:"time_after"`
+	Before           *Concentration            `json:"before,omitempty"`
+	After            *Concentration            `json:"after,omitempty"`
+	DispelChecks     []DispelCheck             `json:"dispel_checks,omitempty"`
+	Dispelled        []DispelledLink           `json:"dispelled,omitempty"`
+	MinorIllusion    *MinorIllusionCastReceipt `json:"minor_illusion,omitempty"`
 	// Dice is the one effect roll: Sacred Flame damage or Mass Healing Word.
 	Dice  []int `json:"dice,omitempty"`
 	Total int   `json:"total,omitempty"`
@@ -788,6 +797,7 @@ type CohortCastReceipt struct {
 	Identified     *IdentifiedObject   `json:"identified,omitempty"`
 	Scrying        *ScryingReceipt     `json:"scrying,omitempty"`
 	MouthPlayback  *MagicMouthPlayback `json:"magic_mouth_playback,omitempty"`
+	PrivateSanctum *SanctumWard        `json:"private_sanctum,omitempty"`
 	MagicMouth     *MagicMouthMark     `json:"magic_mouth,omitempty"`
 	InstantSummons *InstantSummonsMark `json:"instant_summons,omitempty"`
 	Glibness       *GlibnessReceipt    `json:"glibness,omitempty"`

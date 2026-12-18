@@ -174,6 +174,9 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 	if id == ScryingSpell && !slices.Contains([]string{"bard", "cleric", "druid", "warlock", "wizard"}, b.Class) {
 		return false
 	}
+	if id == PrivateSanctumSpell && (b.Class != "wizard" || !isArcaneCaster(b)) {
+		return false
+	}
 	if id == MagicMouthSpell && b.Class != "wizard" && b.Class != "bard" {
 		return false
 	}
@@ -275,6 +278,17 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 			return "A Magic Mouth trigger does not spend a spell slot."
 		}
 		return ""
+	}
+	if spell.ID == PrivateSanctumSpell {
+		if choice == PrivateSanctumStatus {
+			if slot != 0 {
+				return "Reviewing your ward spends no slot."
+			}
+			return ""
+		}
+		if choice == PrivateSanctumExpand && slot < 5 {
+			return "Expanding Private Sanctum needs a level 5 or higher paid slot."
+		}
 	}
 	if choice == CohortIntervention {
 		return DivineInterventionReason(b, level, spell, slot)
@@ -423,6 +437,11 @@ func projectArcaneCasting(sheet *CharacterSheet, b *Build, level int) error {
 			}
 		}
 		choices := spell.Choices()
+		if b.Class == "wizard" && prepared && id == ProtectionFromEnergySpell {
+			for _, c := range spell.Choices() {
+				choices = append(choices, SpellChoice{ID: FamiliarTouchChoicePrefix + c.ID, Label: "Deliver through your familiar: " + c.Label})
+			}
+		}
 		if !prepared {
 			choices = slices.DeleteFunc(choices, func(c SpellChoice) bool {
 				return c.ID != CohortRitual && !(id == FindFamiliarSpell && (IsRitualChoice(c.ID) || FamiliarFollowUp(c.ID)))

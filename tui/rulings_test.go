@@ -234,3 +234,34 @@ func TestTUIBackpackMeasurement(t *testing.T) {
 		t.Fatal(m.writes)
 	}
 }
+
+func (m *rulingMock) SetMinorIllusionRuling(_ context.Context, _, owner, actor uuid.UUID, d srd521.MinorIllusionRuling) error {
+	if owner == m.owner && actor == m.actor && d.Scene == m.from && d.Valid() {
+		m.writes = append(m.writes, "minor-illusion")
+	}
+	return nil
+}
+func TestTUIMinorIllusionRuling(t *testing.T) {
+	m := &rulingMock{owner: uuid.New(), actor: uuid.New(), from: uuid.New(), to: uuid.New()}
+	u := newExplorationTUI(t, &m.explorationMock)
+	u.a.engine = m
+	u.a.campaign.CreatedBy = dbutil.ToPgtype(m.owner)
+	u.a.campaign.Status = "active"
+	u.a.campaign.RulesVersion = "srd-5.2.1"
+	u.a.enableRulings(m.owner)
+	u.send("/gm")
+	n := 30
+	yes := true
+	d := srd521.MinorIllusionRuling{Scene: m.from, Point: "Bell", Sound: "Ring", Volume: "loud", Distance: &n, ClearPath: &yes, Pattern: "discrete", Offsets: []int{0, 30}, Observers: []uuid.UUID{m.to}}
+	raw, _ := json.Marshal(d)
+	u.send("/gm illusion " + string(raw))
+	u.send("/cancel-gm")
+	if len(m.writes) != 0 {
+		t.Fatal("cancel authored")
+	}
+	u.send("/gm illusion " + string(raw))
+	u.send("/confirm-gm")
+	if len(m.writes) != 1 || m.writes[0] != "minor-illusion" {
+		t.Fatalf("ruling %+v", m.writes)
+	}
+}

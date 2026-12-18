@@ -862,3 +862,32 @@ without a resolved path is not interpreted as ground movement.
 
 This uses the actual caster’s live Concentration and ends on its loss or at
 its ten-minute expiry. It does not change the extra damage or slot scaling.
+### Private Sanctum: known scene cube
+
+For an entitled Wizard, the GM can stage a known cube through
+`PUT /campaigns/{id}/character/private-sanctum`:
+
+```json
+{"actor_id":"<Wizard UUID>","placement":{"location_id":"<current location UUID>","point_id":"<stable known point UUID>","minimum_corner_feet":[0,0,0],"cube_side_feet":100,"distance_feet":120,"known_point":true,"clear_path":true}}
+```
+
+The axes are the scene frame; the minimum corner is both an actual point on
+the cube boundary and the point whose range the GM confirms. Each side
+extends in the positive direction on its axis. A cube side is 5–100 feet before expansion. Confirmation uses ten minutes and one level-4 or higher slot,
+with Verbal, Somatic and the unpriced, retained lead component or its valid
+substitute. It fixes the cube to that scene for 24 hours from cast completion. Select
+**Expand the cube** when paying a higher slot to add exactly 100 feet to
+each side per slot level above four. The base size is retained without
+this option. A 100-foot base therefore expands to 300 feet with a paid
+level-6 slot.
+
+Casts completed on 365 consecutive campaign dates at the same site and
+on the same cube footprint make that ward last until dispelled. Two casts
+on the same date count once; skipping a date starts a new streak. A different
+footprint at the same point has its own independent record and cannot borrow
+days or replace a permanent ward.
+
+Choose **Review your ward** or use `/spell private-sanctum:ward-status 1`
+to check the most recently placed footprint at the selected point without spending
+campaign time or a slot. The geometry is private to the authorized record;
+creature membership and blocking properties remain separate contracts.

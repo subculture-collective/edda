@@ -25,6 +25,8 @@ func confirmUtility(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
 	}
 	switch spell.ID {
+	case srd521.PrivateSanctumSpell:
+		return confirmPrivateSanctum(ctx, tx, campaignID, pc, plan, first, request, r)
 	case srd521.MagicMouthSpell:
 		return confirmMagicMouth(ctx, tx, campaignID, pc, plan, first, request, r)
 	case srd521.InstantSummonsSpell:

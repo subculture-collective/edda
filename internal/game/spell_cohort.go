@@ -116,6 +116,8 @@ type LocatedObject struct {
 
 // CohortPlan is the server-only part of a prepared cohort cast.
 type CohortPlan struct {
+	FamiliarTouch  *FamiliarTouchPlan
+	Illusion       *srd521.MinorIllusionRuling
 	ArcaneOrb      uuid.UUID
 	SurfaceThought *SurfaceThought
 	Spell          srd521.CohortSpell
@@ -139,6 +141,7 @@ type CohortPlan struct {
 	IvoryStrips    []CohortMaterial
 	Identify       []IdentifyFinding
 	Scrying        *ScryingPlan
+	PrivateSanctum *SanctumPlan
 	MagicMouth     *MagicMouthPlan
 	InstantSummons *InstantSummonsPlan
 	Glibness       *GlibnessPlan
@@ -1019,6 +1022,9 @@ func smiteTargets(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 // current distance.
 func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc domain.PlayerCharacter) {
 	p, plan := result.Preview, result.Cohort
+	if plan.FamiliarTouch != nil {
+		return
+	}
 	if plan.Choice == srd521.MagicMouthTrigger || contactQuestionTarget(result, pc.ID) || deadFollowUpTarget(result) || glibnessFollowUpTarget(result, pc.ID) {
 		return
 	}
@@ -1358,6 +1364,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 		return result, nil
 	}
+	if spell.ID == srd521.MinorIllusionSpell && (envelope.Build.Class != "sorcerer" || choice != srd521.MinorIllusionSound || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
+		preview.Reason = "Only the isolated Sorcerer sound mode is available. Image and other variants are not qualified."
+		return result, nil
+	}
 	if spell.ID == srd521.CommuneNatureSpell && choice == "" {
 		preview.Reason = "Choose exactly three distinct categories from settlements, portals, creature, water, and one prevalent kind (plant, mineral, or beast). Example: /spell commune-with-nature:settlements,creature,water slot=5; for a Ritual use /spell commune-with-nature:ritual-settlements,creature,water without a slot."
 		return result, nil
@@ -1444,6 +1454,12 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			preview.Options = append(preview.Options, "This isolated cast cannot check higher-level effects.")
 		}
 		blocked, err = prepareDispelLow(ctx, database, campaign, pc, plan, self, lock)
+	case srd521.FamiliarTouchEntry(intent.EntryID):
+		if envelope.Build.Class != "wizard" || sheet.Spellcasting == nil || sheet.Spellcasting.Ability != "intelligence" || len(picks) > 0 {
+			blocked = "Familiar touch delivery is qualified only for the native Wizard touch buff."
+		} else {
+			blocked, err = prepareFamiliarTouch(ctx, database, campaign, pc, plan, now, lock)
+		}
 	case srd521.IsCoverage3Spell(spell.ID) || srd521.IsCoverage6SelfSpell(spell.ID):
 		blocked, err = prepareCoverage3(ctx, database, campaign, pc, plan)
 	case srd521.IsCoverage4Spell(spell.ID):
@@ -1455,6 +1471,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 	case srd521.IsBuffSpell(spell.ID):
 		blocked, err = prepareBuff(ctx, database, campaign, pc, plan, intent.SlotLevel, rangeFeet, lock)
+	case spell.ID == srd521.PrivateSanctumSpell:
+		blocked, err = preparePrivateSanctum(ctx, database, campaign, pc, plan, intent.SlotLevel, now, lock)
 	case srd521.IsArcaneUtility(spell.ID):
 		blocked, err = prepareUtility(ctx, database, campaign, pc, plan, casting, rangeFeet, now, lock)
 	case srd521.IsCircleSpell(spell.ID):
@@ -2081,8 +2099,17 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		worn = []bool{blocked == ""}
 	}
 	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot, plan.BreathType}
+	if plan.FamiliarTouch != nil {
+		revision = append(revision, plan.FamiliarTouch)
+	}
 	if plan.Spell.ID == srd521.ScryingSpell {
 		revision = append(revision, plan.Scrying)
+	}
+	if plan.PrivateSanctum != nil {
+		revision = append(revision, plan.PrivateSanctum)
+	}
+	if plan.Spell.ID == srd521.MinorIllusionSpell {
+		revision = append(revision, plan.Illusion)
 	}
 	if plan.Spell.ID == srd521.MagicMouthSpell {
 		revision = append(revision, plan.MagicMouth)
@@ -2175,8 +2202,18 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 	}
 	preview.Options = []string{spell.Label + ": " + rules}
+	if plan.FamiliarTouch != nil {
+		preview.SourceIDs = append(preview.SourceIDs, srd521.FamiliarTouchSource)
+		preview.Options = append(preview.Options, "Deliver this touch through your familiar. Spend its own Reaction, not yours, alongside the normal spell cast.")
+	}
 	if spell.ID == srd521.ScryingSpell && plan.Scrying != nil {
 		preview.Options = append(preview.Options, fmt.Sprintf("Your declared subject: %s. Retain your focus (worth %d GP). Target's roll and facts remain private.", plan.Scrying.Subject.Name, plan.Scrying.Focus.ValueGP))
+	}
+	if plan.PrivateSanctum != nil {
+		preview.Options = append(preview.Options, plan.PrivateSanctum.Cube.Description()+".")
+		if choice == srd521.PrivateSanctumStatus {
+			preview.Options = append(preview.Options, "Review the current duration of your ward. No action or slot.")
+		}
 	}
 	if choice == srd521.MagicMouthTrigger {
 		preview.Options = []string{"Resolve only the authorized current event for the marked object. No new cast or cost. Recitation is private to its authorized witness."}

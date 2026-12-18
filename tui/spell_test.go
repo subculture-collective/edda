@@ -1350,3 +1350,106 @@ func TestTUIMinorElementalsGroundCastCancelConfirmAndRetry(t *testing.T) {
 		t.Fatalf("source entry or targets changed: %+v", got)
 	}
 }
+
+func TestTUIPrivateSanctumCubeCancelConfirmAndRetry(t *testing.T) {
+	self := uuid.New()
+	m := &spellMock{max: 10, targets: []game.ActionTarget{{ID: self, Label: "Self"}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	entry := srd521.PrivateSanctumSpell
+	command := "/spell " + entry + " slot=4 1"
+	send(command)
+	if a.spellRequest == nil || m.entry != entry || m.slot != 4 {
+		t.Fatalf("preview: %s %d", m.entry, m.slot)
+	}
+	send("/cancel-spell")
+	if a.spellRequest != nil || len(m.requests) != 0 {
+		t.Fatal("cancel sent a cast")
+	}
+	send(command)
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.spellRequest != nil {
+		t.Fatalf("retry changed intent or receipt identity: %+v", m.requests)
+	}
+	if got := m.requests[0]; got.Intent.EntryID != entry || got.Intent.SlotLevel != 4 || !reflect.DeepEqual(got.TargetIDs, []uuid.UUID{self}) {
+		t.Fatalf("source entry or targets changed: %+v", got)
+	}
+}
+
+func TestTUIFamiliarTouchSpellRetry(t *testing.T) {
+	ally := uuid.New()
+	m := &spellMock{max: 1, targets: []game.ActionTarget{{ID: ally, Label: "Willing ally"}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	const entry = "protection-from-energy:familiar-touch-fire"
+	send("/spell " + entry + " slot=3 1")
+	if a.spellRequest == nil || m.entry != entry || m.slot != 3 {
+		t.Fatalf("preview %s %d", m.entry, m.slot)
+	}
+	send("/cancel-spell")
+	if a.spellRequest != nil || len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	send("/spell " + entry + " slot=3 1")
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.spellRequest != nil {
+		t.Fatalf("retry %+v", m.requests)
+	}
+}
+
+func TestTUIPrivateSanctumExpansionCancelConfirmAndRetry(t *testing.T) {
+	self := uuid.New()
+	m := &spellMock{max: 10, targets: []game.ActionTarget{{ID: self, Label: "Self"}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	entry := srd521.PrivateSanctumSpell + ":" + srd521.PrivateSanctumExpand
+	command := "/spell " + entry + " slot=6 1"
+	send(command)
+	if a.spellRequest == nil || m.entry != entry || m.slot != 6 {
+		t.Fatalf("preview: %s %d", m.entry, m.slot)
+	}
+	send("/cancel-spell")
+	if a.spellRequest != nil || len(m.requests) != 0 {
+		t.Fatal("cancel sent a cast")
+	}
+	send(command)
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.spellRequest != nil {
+		t.Fatalf("retry changed intent or receipt identity: %+v", m.requests)
+	}
+	if got := m.requests[0]; got.Intent.EntryID != entry || got.Intent.SlotLevel != 6 || !reflect.DeepEqual(got.TargetIDs, []uuid.UUID{self}) {
+		t.Fatalf("source entry or targets changed: %+v", got)
+	}
+}
