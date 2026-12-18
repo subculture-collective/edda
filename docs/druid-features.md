@@ -161,3 +161,18 @@ require `/confirm-druidic` and can be canceled with `/cancel-druidic`.
 
 The author, location, and reader are bound by the server. Generic history and
 other actors' receipts contain neither the message nor who found it.
+
+### Archdruid body age
+
+The isolated level 20 Druid can record one GM-confirmed baseline: current
+actual age, current bodily age, and the campaign’s fixed days per year. The
+server anchors it to the existing saved campaign clock. It does not infer a
+birth date, change the clock, or apply the benefit retroactively. Calendars
+without a fixed year length are outside this fixture.
+
+The character sheet projects actual and bodily age separately. Ten elapsed
+campaign years add ten actual years and one bodily year. Partial spans carry
+forward without rounding early. This adds no immunity, resurrection, or
+change to a character's health or death state. In the terminal, use
+`/body-age` to read it or `/body-age ACTUAL BODY DAYS-PER-YEAR` to prepare
+the immutable baseline; then use `/confirm-body-age` or `/cancel-body-age`.

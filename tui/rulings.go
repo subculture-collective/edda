@@ -29,6 +29,7 @@ type gmControls struct {
 	scene   *game.RulingScene
 	pending tea.Cmd
 	druidic *engine.DruidicRequest
+	age     *engine.BodyAgeRequest
 }
 type gmSceneMsg struct {
 	scene *game.RulingScene
@@ -54,6 +55,9 @@ const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-kn
 
 func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 	if cmd, handled := a.updateDruidic(msg); handled {
+		return cmd, true
+	}
+	if cmd, handled := a.updateBodyAge(msg); handled {
 		return cmd, true
 	}
 	g := &a.records.gm
