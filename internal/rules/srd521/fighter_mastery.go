@@ -7,10 +7,12 @@ import (
 )
 
 const FighterMasteryChoice = "fighter-mastery-choice"
+const PaladinMasteryChoice = "paladin-mastery-choice"
+const PaladinMasterySource = subclassCatalogue + "choice/paladin/weapon-mastery"
 const FighterMasterySource = subclassCatalogue + "choice/fighter/weapon-mastery"
 
 func IsWeaponMasteryChoice(kind string) bool {
-	return kind == RangerMasteryChoice || kind == FighterMasteryChoice
+	return kind == RangerMasteryChoice || kind == FighterMasteryChoice || kind == PaladinMasteryChoice
 }
 
 func FighterMasteryCount(sheet *CharacterSheet) int {
@@ -31,6 +33,15 @@ func FighterMasteryCount(sheet *CharacterSheet) int {
 		return 0
 	}
 }
+
+func PaladinMasteryCount(sheet *CharacterSheet) int {
+	if level := PaladinLevel(sheet); level >= 1 && level <= 20 {
+		return 2
+	}
+	return 0
+}
+
+func PaladinMasteryWeapons() []string { return masteryWeapons("paladin") }
 
 func FighterMasteryWeapons() []string {
 	return masteryWeapons("fighter")
@@ -69,27 +80,31 @@ func SelectMastery(sheet *CharacterSheet, current []string, choiceKind, choice s
 		choiceKind = RangerMasteryChoice
 		if FighterMasteryCount(sheet) != 0 {
 			choiceKind = FighterMasteryChoice
+		} else if PaladinMasteryCount(sheet) != 0 {
+			choiceKind = PaladinMasteryChoice
 		}
 	}
 	if choiceKind == RangerMasteryChoice {
 		next, err = RangerMasterySelection(sheet, current, choice, replacement)
 		return next, RangerMasterySource, err
 	}
-	count := FighterMasteryCount(sheet)
-	if choiceKind != FighterMasteryChoice || count == 0 {
-		return nil, "", fmt.Errorf("Weapon Mastery requires the isolated Fighter's own class level.")
+	count, known, owner, ownerSource := FighterMasteryCount(sheet), FighterMasteryWeapons(), "Fighter", FighterMasterySource
+	if choiceKind == PaladinMasteryChoice {
+		count, known, owner, ownerSource = PaladinMasteryCount(sheet), PaladinMasteryWeapons(), "Paladin", PaladinMasterySource
 	}
-	known := FighterMasteryWeapons()
+	if (choiceKind != FighterMasteryChoice && choiceKind != PaladinMasteryChoice) || count == 0 {
+		return nil, "", fmt.Errorf("Weapon Mastery requires the isolated %s's own class level.", owner)
+	}
 	parts := strings.Split(choice, ">")
 	if !replacement && len(current) == 0 && correctMasteryKinds(parts, known, count) {
-		return parts, FighterMasterySource, nil
+		return parts, ownerSource, nil
 	}
 	if replacement && len(parts) == 2 && correctMasteryKinds(current, known, count) {
 		if i := slices.Index(current, parts[0]); i >= 0 && slices.Contains(known, parts[1]) && !slices.Contains(current, parts[1]) {
 			next := slices.Clone(current)
 			next[i] = parts[1]
-			return next, FighterMasterySource, nil
+			return next, ownerSource, nil
 		}
 	}
-	return nil, "", fmt.Errorf("Choose %d distinct proficient Fighter weapon kinds once, or during a completed Long Rest replace exactly one current kind with a different eligible kind.", count)
+	return nil, "", fmt.Errorf("Choose %d distinct proficient %s weapon kinds once, or during a completed Long Rest replace exactly one current kind with a different eligible kind.", count, owner)
 }

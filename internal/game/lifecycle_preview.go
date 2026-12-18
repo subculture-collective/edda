@@ -52,6 +52,11 @@ func prepareLifecycle(ctx context.Context, campaign domain.Campaign, pc domain.P
 			p.Reason = "Saved Weapon Mastery choices are invalid."
 			return r, nil
 		}
+		if intent.EntryID == "list" && intent.Kind == srd521.PaladinMasteryChoice && srd521.PaladinMasteryCount(sheet) > 0 {
+			p.Reason = "Select two proficient Paladin weapon kinds, or replace one when a Long Rest completes."
+			p.Options = []string{"Available weapon kinds: " + strings.Join(srd521.PaladinMasteryWeapons(), ", ") + ".", "Current mastery: " + strings.Join(choices, ", ") + "."}
+			return r, nil
+		}
 		if intent.EntryID == "list" && intent.Kind == srd521.FighterMasteryChoice && srd521.FighterMasteryCount(sheet) > 0 {
 			p.Reason = fmt.Sprintf("Select %d proficient weapon kinds, or replace one when a Long Rest completes.", srd521.FighterMasteryCount(sheet))
 			p.Options = []string{"Available weapon kinds: " + strings.Join(srd521.FighterMasteryWeapons(), ", ") + ".", "Current mastery: " + strings.Join(choices, ", ") + "."}

@@ -413,3 +413,28 @@ func TestTUIFighterMasteryCommands(t *testing.T) {
 		t.Fatalf("commands: %+v", m.requests)
 	}
 }
+
+func TestTUIPaladinMasteryCommands(t *testing.T) {
+	m := &explorationMock{}
+	u := newExplorationTUI(t, m)
+	u.send("/rest paladin-mastery list")
+	u.shows("Available weapon kinds: Dagger")
+	u.send("/rest paladin-mastery Dagger Longsword")
+	u.send("/cancel-rest")
+	u.send("/confirm-rest")
+	if len(m.requests) != 0 {
+		t.Fatal("cancelled mastery submitted")
+	}
+	u.send("/rest paladin-mastery Dagger Longsword")
+	u.send("/confirm-rest")
+	u.send("/rest long weapon-mastery=Dagger>Greatsword")
+	m.fail = true
+	u.send("/confirm-rest")
+	m.fail = false
+	u.send("/confirm-rest")
+	if len(m.requests) != 3 || m.requests[0].Intent.Kind != srd521.PaladinMasteryChoice ||
+		m.requests[0].Intent.EntryID != "Dagger>Longsword" || m.requests[1].Intent.Kind != srd521.LongRest ||
+		m.requests[1].Intent.EntryID != "+weapon-mastery=Dagger>Greatsword" || !reflect.DeepEqual(m.requests[1], m.requests[2]) {
+		t.Fatalf("initial mastery/Long Rest retry: %+v", m.requests)
+	}
+}

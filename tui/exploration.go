@@ -45,7 +45,7 @@ const (
 var explorationUsage = map[string]string{
 	doorControl:   "Use /door to list the doors you know here, /door <number> to preview opening one; then /confirm-door or /cancel-door.",
 	travelControl: "Use /travel slow, /travel normal or /travel fast to list destinations, then /travel <pace> <number> to preview one hour of travel; then /confirm-travel or /cancel-travel.",
-	restControl:   "Use /rest short or /rest long, optionally book=CANTRIP,CANTRIP,CANTRIP:RITUAL,RITUAL, hunter=OPTION, (Short Rest only) arcane-recovery=1,2 or (Long Rest only) weapon-mastery=OLD>NEW. Use /rest hunter OPTION or /rest mastery FIRST SECOND for initial Ranger choices; /rest fighter-mastery WEAPON WEAPON WEAPON [WEAPON ...] for the exact Fighter count; /rest mastery list shows weapons; use underscores for spaces in weapon names, then /confirm-rest or /cancel-rest.",
+	restControl:   "Use /rest short or /rest long, optionally book=CANTRIP,CANTRIP,CANTRIP:RITUAL,RITUAL, hunter=OPTION, (Short Rest only) arcane-recovery=1,2 or (Long Rest only) weapon-mastery=OLD>NEW. Use /rest hunter OPTION or /rest mastery FIRST SECOND for initial Ranger choices; /rest paladin-mastery FIRST SECOND or /rest fighter-mastery WEAPON WEAPON WEAPON [WEAPON ...] for the exact Fighter count; /rest mastery list shows weapons; use underscores for spaces in weapon names, then /confirm-rest or /cancel-rest.",
 	mountControl:  "Use /mount ride, independent, dismount, move, dash, dodge or disengage, then /confirm-mount or /cancel-mount.",
 	dropControl:   "Use /drop-prone, then /confirm-drop-prone or /cancel-drop-prone.",
 	stepControl:   "Use /step, then /confirm-step or /cancel-step.",
@@ -195,6 +195,8 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 			choice, numbers = srd521.HunterChoice+"+"+args[1], nil
 		} else if len(args) >= 2 && args[0] == "fighter-mastery" && (len(args) == 2 && args[1] == "list" || len(args) >= 4 && len(args) <= 7) {
 			choice, numbers = srd521.FighterMasteryChoice+"+"+strings.Join(args[1:], ">"), nil
+		} else if (len(args) == 2 && args[1] == "list" || len(args) == 3) && args[0] == "paladin-mastery" {
+			choice, numbers = srd521.PaladinMasteryChoice+"+"+strings.Join(args[1:], ">"), nil
 		} else if len(args) == 2 && args[0] == "mastery" && args[1] == "list" {
 			choice, numbers = srd521.RangerMasteryChoice+"+list", nil
 		} else if len(args) == 3 && args[0] == "mastery" {

@@ -5,10 +5,10 @@ import { confirmCharacterAction, publishConfirmedAction, readActionReceipt, type
 import { previewCharacterAction } from '../../api/characters';
 import type { TurnResponse } from '../../api/types';
 
-export function HunterChoices({ campaignId, actorId, choices = [], mastery = false, fighterMasteryCount = 0 }: { campaignId: string; actorId: string; choices?: string[]; mastery?: boolean; fighterMasteryCount?: number }) {
+export function HunterChoices({ campaignId, actorId, choices = [], mastery = false, fighterMasteryCount = 0, paladinMastery = false }: { campaignId: string; actorId: string; choices?: string[]; mastery?: boolean; fighterMasteryCount?: number; paladinMastery?: boolean }) {
   const client = useQueryClient();
   const label = mastery ? "Weapon Mastery" : "Hunter choice";
-  const initial = fighterMasteryCount ? "fighter-mastery-choice" : mastery ? "ranger-mastery-choice" : "hunter-choice";
+  const initial = fighterMasteryCount ? "fighter-mastery-choice" : paladinMastery ? "paladin-mastery-choice" : mastery ? "ranger-mastery-choice" : "hunter-choice";
   const key = `edda:${initial}:${campaignId}:${actorId}`;
   const [mode, setMode] = useState(initial);
   const [option, setOption] = useState('');
@@ -17,7 +17,7 @@ export function HunterChoices({ campaignId, actorId, choices = [], mastery = fal
   const choosingFighter = fighterMasteryCount > 0 && mode === initial;
   const selected = choosingFighter ? Array.from({ length: fighterMasteryCount }, (_, index) => fighterKinds[index]?.trim() ?? '').join('>') : mastery ? option.trim() + '>' + second.trim() : option;
   const invalidDraft = choosingFighter ? selected.split('>').some(name => !name) : !option.trim() || (mastery && !second.trim());
-  const sectionLabel = fighterMasteryCount ? "Fighter Weapon Mastery" : mastery ? "Ranger Weapon Mastery" : "Hunter choices";
+  const sectionLabel = fighterMasteryCount ? "Fighter Weapon Mastery" : paladinMastery ? "Paladin Weapon Mastery" : mastery ? "Ranger Weapon Mastery" : "Hunter choices";
   const [saved, setSaved] = useState<TurnResponse>();
   const [pending, setPending] = useState<PreparedAction | null>(() => {
     try { return JSON.parse(sessionStorage.getItem(key) ?? 'null') as PreparedAction | null; } catch { return null; }
