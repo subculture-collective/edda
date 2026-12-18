@@ -4,6 +4,7 @@ import { PrivateHearingContacts } from './PrivateHearingContacts';
 import { AuthContext } from '../../context/auth';
 import { apiFetch } from '../../api/client';
 import { buildCampaignPath } from '../../api/routes';
+import { BurningHazardControl } from './BurningHazardControl';
 import type { CampaignResponse } from '../../api/types';
 import { DeepWaterSwim } from './DeepWaterSwim';
 import { ScaledTravel } from './ScaledTravel';
@@ -14,6 +15,10 @@ interface Scene {
   location_id: string | null;
   exits: { id: string; name: string }[];
   movement_revision?: string;
+ burning_revision?: string;
+ burning_objects?: { id:string;name:string }[];
+ burning_active?: boolean;
+ burning_ground_available?: boolean;
 
   travel_party?: { revision: string; location_id: string; member_ids: string[] };
   travel_party_choices?: { id: string; name: string }[];
@@ -44,6 +49,7 @@ export function OwnerRulings({ campaign, actor }: { campaign: CampaignResponse; 
     <ScaledTravel key={campaign.id + actor + "extended"} campaignId={campaign.id} actorId={actor} mode="extended" />
     <ScaledTravel key={campaign.id + actor + "special"} campaignId={campaign.id} actorId={actor} mode="special" />
     <DeepWaterSwim key={campaign.id + actor + "swim"} campaignId={campaign.id} actorId={actor} />
+ <BurningHazardControl key={"burning:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>
   </section>;
 }
 
@@ -74,7 +80,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
   });
   if (scene.isPending) return <p role="status">Loading the scene…</p>;
   if (scene.isError || scene.data.actor_id !== actor) return <p role="alert">GM scene unavailable.</p>;
-  const { location_id, exits, name, travel_party, travel_party_choices, movement_revision, swim_revision, altitude_revision, altitude_residence, altitude_acclimated, altitude_residence_days } = scene.data;
+  const { location_id, exits, name, travel_party, travel_party_choices, movement_revision, swim_revision, altitude_revision, altitude_residence, altitude_acclimated, altitude_residence_days, burning_revision, burning_objects, burning_active, burning_ground_available } = scene.data;
   function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
@@ -114,7 +120,15 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
         body: { actor_id: actor, location_id, revision: movement_revision, mode, check },
         summary: `For ${name}, the next 5-foot ${mode} step: check ${check}. The movement is resolved separately.` });
 
-    } else if (kind === 'party' && location_id) {
+    } else if ((kind==='burning-contact'||kind==='burning-ground') && location_id && burning_revision) {
+      const ground=value('burning_ground')==='yes';
+      const object=burning_objects?.find(x=>x.id===value('burning_object'));
+      if (kind==='burning-contact' && (!object||value('burning_contact')!=='yes')) return;
+      if (kind==='burning-ground' && !ground) return;
+      setDraft({method:'POST',path:path('rulings','burning-contact'),
+        body:{actor_id:actor,location_id,revision:burning_revision,ground,...(kind==='burning-contact'&&{object_id:object?.id,contact:true})},
+        summary:kind==='burning-contact'?`Adjudicate ${name} caught fire from ${object?.name}. Burning begins now and deals 1d4 Fire damage at the start of subsequent turns. ${ground?'Safe ground for rolling is confirmed on this turn.':'No safe ground is declared.'}`:`Confirm safe ground for ${name} to roll to extinguish the existing Burning hazard on this turn.`});
+    } else if (kind === 'party'  && location_id) {
       const member_ids = values.getAll('members').map(String);
       if (!member_ids.includes(actor)) member_ids.push(actor);
       const names = (travel_party_choices ?? []).filter(x => member_ids.includes(x.id)).map(x => x.name);
@@ -151,7 +165,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
     </> : <form onSubmit={review} className="space-y-2">
       <label className="block">Ruling for {name}
         <select className={field} value={kind} onChange={e => { setKind(e.target.value); setForest(false); setTracking(false); setScale(''); setPaceCheck(''); save.reset(); }}>
-          <option value="door">Ordinary door</option><option value="route">Travel route</option><option value="fall">Declared fall</option><option value="party">Enrolled walking travel party</option>{movement_revision && <option value="movement">Next movement step</option>}{swim_revision && <option value="swim-hour">Declared swimming hour</option>}{altitude_revision && <option value="altitude">Current altitude residence</option>}
+          <option value="door">Ordinary door</option><option value="route">Travel route</option><option value="fall">Declared fall</option><option value="party">Enrolled walking travel party</option>{movement_revision && <option value="movement">Next movement step</option>}{swim_revision && <option value="swim-hour">Declared swimming hour</option>}{altitude_revision && <option value="altitude">Current altitude residence</option>}{burning_revision && !burning_active && !!burning_objects?.length && <option value="burning-contact">Caught fire from known object</option>}{burning_revision && burning_active && burning_ground_available && <option value="burning-ground">Ground for extinguishing</option>}
         </select>
       </label>
       {kind !== 'fall' && !location_id ? <p>Current location required.</p> : kind === 'route' && !exits.length ? <p>No unambiguous known exits.</p> :
@@ -216,6 +230,11 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
             <label className="block min-h-11"><input required type="checkbox" name="air_access" value="yes" /> Breathing is possible throughout the hour</label>
             <label className="block min-h-11"><input required type="checkbox" name="continuous_swim" value="yes" /> Continuous swimming for the entire hour is adjudicated</label>
           </>}
+          {kind==='burning-contact' && <>
+            <label className="block">Known burning object<select className={field} name="burning_object" required><option value="">Choose object</option>{burning_objects?.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+            <label className="block min-h-11"><input required type="checkbox" name="burning_contact" value="yes"/> Creature caught fire by contact, as adjudicated</label>
+          </>}
+          {(kind==='burning-contact'||kind==='burning-ground')&&burning_ground_available&&<label className="block min-h-11"><input type="checkbox" name="burning_ground" value="yes" required={kind==='burning-ground'}/> Safe ground for rolling is adjudicated at the current position</label>}
           {kind === 'fall' && <label className="block">Landing<select className={field} required name="landing"><option value="">Choose landing</option><option value="solid">Solid ground</option><option value="water">Water</option></select></label>}
           {kind === 'party' && <fieldset>
             <legend>Explicit travellers at this location</legend>
@@ -224,7 +243,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
             </label>)}
             <p>The current actor must travel. Other characters are not enrolled unless checked. Unknown or unsupported Speeds prevent enrollment.</p>
           </fieldset>}
-          {kind !== 'party' && kind !== 'movement' && kind !== 'swim-hour' && kind !== 'altitude' && <label className="block">{kind === 'fall' ? 'Height' : 'Distance'} in feet<input className={field} type="number" name="feet" required min={kind === 'route' ? 1 : 0} step={1} max={Number.MAX_SAFE_INTEGER} /></label>}
+          {kind !== 'party' && kind !== 'movement' && kind !== 'swim-hour' && kind !== 'altitude' && kind !== 'burning-contact' && kind !== 'burning-ground' && <label className="block">{kind === 'fall' ? 'Height' : 'Distance'} in feet<input className={field} type="number" name="feet" required min={kind === 'route' ? 1 : 0} step={1} max={Number.MAX_SAFE_INTEGER} /></label>}
           <button className={button} type="submit">Review ruling</button>
         </div>}
     </form>}

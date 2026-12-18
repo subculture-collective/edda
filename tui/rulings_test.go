@@ -18,6 +18,7 @@ type rulingMock struct {
 	hearingReads           int
 	hearing                []game.HearingContact
 	writes                 []string
+	burning                bool
 }
 
 func (m *rulingMock) RulingScene(_ context.Context, _, owner, _ uuid.UUID) (*game.RulingScene, error) {
@@ -25,7 +26,7 @@ func (m *rulingMock) RulingScene(_ context.Context, _, owner, _ uuid.UUID) (*gam
 		return nil, engine.ErrRulingNotFound
 	}
 	m.reads++
-	return &game.RulingScene{Name: "Mira", Actor: m.actor, Location: &m.from, MovementRevision: "current-step", SwimRevision: "current-swim", AltitudeRevision: "current-altitude", Exits: []game.RulingExit{{ID: m.to, Name: "Wood"}}}, nil
+	return &game.RulingScene{Name: "Mira", Actor: m.actor, Location: &m.from, MovementRevision: "current-step", BurningRevision: "current-fire", BurningObjects: []game.BurningObjectChoice{{ID: m.to, Name: "Known burning crate"}}, BurningActive: m.burning, BurningGroundAvailable: true, SwimRevision: "current-swim", AltitudeRevision: "current-altitude", Exits: []game.RulingExit{{ID: m.to, Name: "Wood"}}}, nil
 }
 func (m *rulingMock) DeclareDoor(_ context.Context, _, owner uuid.UUID, d game.DoorDeclaration) (uuid.UUID, error) {
 	if owner == m.owner && d.Actor == m.actor && d.Location == m.from && d.Name == "Oak gate" && *d.Distance == 5 && !*d.Hidden && !*d.Locked {
@@ -68,11 +69,11 @@ func TestTUIOwnerRulings(t *testing.T) {
 	u.a.enableRulings(m.owner)
 	u.send("/gm")
 	u.shows("1. Wood")
-	for _, bad := range []string{"/gm route 2 1 forest road", "/gm route 1 5280 forest no-road track-known-trail", "/gm route 1 5280 forest no-road search-known-trail 15", "/gm movement swim arbitrary", "/gm swim-hour 101 required-passed", "/gm swim-hour 0 required-passed air", "/gm altitude 10000 guess", "/gm altitude -1 native", "/gm route-altitude 1 5280 forest no-road -1", "/gm fall 5 acid", "/gm door locked 5 Vault", "/gm door closed -1 Oak"} {
+	for _, bad := range []string{"/gm route 2 1 forest road", "/gm route 1 5280 forest no-road track-known-trail", "/gm route 1 5280 forest no-road search-known-trail 15", "/gm movement swim arbitrary", "/gm swim-hour 101 required-passed", "/gm swim-hour 0 required-passed air", "/gm altitude 10000 guess", "/gm altitude -1 native", "/gm route-altitude 1 5280 forest no-road -1", "/gm fall 5 acid", "/gm door locked 5 Vault", "/gm door closed -1 Oak", "/gm fall 5 acid", "/gm door locked 5 Vault", "/gm door closed -1 Oak"} {
 		u.send(bad)
 		u.send("/confirm-gm")
 	}
-	for i, cmd := range []string{"/gm door closed 5 Oak gate", "/gm route 1 5280 forest no-road", "/gm fall 30 solid", "/gm route 1 5280 forest no-road track-known-trail 13", "/gm movement swim required-passed", "/gm swim-hour 101 required-passed air", "/gm altitude 10000 not-native", "/gm route-altitude 1 5280 forest no-road 10000"} {
+	for i, cmd := range []string{"/gm door closed 5 Oak gate", "/gm route 1 5280 forest no-road", "/gm fall 30 solid", "/gm route 1 5280 forest no-road track-known-trail 13", "/gm movement swim required-passed", "/gm swim-hour 101 required-passed air", "/gm altitude 10000 not-native", "/gm route-altitude 1 5280 forest no-road 10000", "/gm burning 1 caught no-ground", "/gm burning-ground"} {
 		u.send("/gm")
 		u.send(cmd)
 		u.shows("Tactical Mind")
@@ -155,4 +156,17 @@ func (m *rulingMock) DeclareAltitude(_ context.Context, _, owner uuid.UUID, d ga
 		m.writes = append(m.writes, "altitude")
 	}
 	return &game.AltitudeResidence{}, nil
+}
+
+func (m *rulingMock) DeclareBurningContact(_ context.Context, _, owner uuid.UUID, d game.BurningContactDeclaration) (*game.BurningHazard, error) {
+	if owner == m.owner && d.Actor == m.actor && d.Location == m.from && d.Revision == "current-fire" && d.Validate() == nil {
+		if !m.burning && d.Object == m.to && !*d.Ground {
+			m.writes = append(m.writes, "burning")
+			m.burning = true
+		}
+		if m.burning && d.Object == uuid.Nil && *d.Ground {
+			m.writes = append(m.writes, "ground")
+		}
+	}
+	return &game.BurningHazard{}, nil
 }

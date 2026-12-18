@@ -11,6 +11,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/google/uuid"
 
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
@@ -39,12 +40,14 @@ const (
 	restControl   = "rest"
 	mountControl  = "mount"
 	dropControl   = "drop-prone"
+	burnControl   = "extinguish-burning"
 	stepControl   = "step"
 	crawlControl  = "crawl"
 )
 
 var explorationUsage = map[string]string{
 	swimControl:   "Use /swim-hour to preview the declared continuous swimming interval, then /confirm-swim-hour or /cancel-swim-hour.",
+	burnControl:   "Use /extinguish-burning to preview the adjudicated self-roll; /confirm-extinguish-burning or /cancel-extinguish-burning.",
 	doorControl:   "Use /door to list the doors you know here, /door <number> to preview opening one; then /confirm-door or /cancel-door.",
 	travelControl: "Use /travel slow|normal|fast for ordinary segments up to one hour, or /travel scaled:slow|scaled:normal|scaled:fast for an enrolled exact minute/hour/day route, or /travel extended:slow|extended:normal|extended:fast for explicit Extended Travel, or /travel special:slow|special:normal|special:fast for a sustained special movement leg. Add the destination number to preview; then /confirm-travel or /cancel-travel.",
 	restControl:   "Use /rest short or /rest long, optionally book=CANTRIP,CANTRIP,CANTRIP:RITUAL,RITUAL, hunter=OPTION, (Short Rest only) arcane-recovery=1,2 or (Long Rest only) weapon-mastery=OLD>NEW. Use /rest hunter OPTION or /rest mastery FIRST SECOND for initial Ranger choices; /rest paladin-mastery FIRST SECOND or /rest fighter-mastery WEAPON WEAPON WEAPON [WEAPON ...] for the exact Fighter count; /rest mastery list shows weapons; use underscores for spaces in weapon names, then /confirm-rest or /cancel-rest.",
@@ -55,7 +58,7 @@ var explorationUsage = map[string]string{
 	standControl:  "Use /stand to preview standing from Prone; then /confirm-stand or /cancel-stand.",
 }
 
-var explorationLabel = map[string]string{swimControl: "Swimming hour", restControl: "Rest", mountControl: "Mounted action", doorControl: "Opening the door", travelControl: "Travel", dropControl: "Dropping Prone", stepControl: "Moving", crawlControl: "Crawling", standControl: "Standing up"}
+var explorationLabel = map[string]string{burnControl: "Extinguish Burning", swimControl: "Swimming hour", restControl: "Rest", mountControl: "Mounted action", doorControl: "Opening the door", travelControl: "Travel", dropControl: "Dropping Prone", stepControl: "Moving", crawlControl: "Crawling", standControl: "Standing up"}
 
 // explorationPreparedMsg answers one preview command. number is the 1-based
 // door or destination chosen; zero lists the choices.
@@ -81,7 +84,7 @@ func (a *App) explorationRequest(control string) **engine.PreparedAction {
 		return &a.travelRequest
 	case mountControl:
 		return &a.mountRequest
-	case dropControl:
+	case burnControl, dropControl:
 		return &a.dropRequest
 	case stepControl, crawlControl:
 		return &a.crawlRequest
@@ -121,7 +124,7 @@ func (a *App) updateExploration(msg tea.Msg) (tea.Cmd, bool) {
 		if len(fields) == 0 {
 			return nil, false
 		}
-		for _, control := range []string{doorControl, travelControl, standControl, dropControl, crawlControl, stepControl, mountControl, restControl, swimControl} {
+		for _, control := range []string{doorControl, travelControl, standControl, dropControl, crawlControl, stepControl, mountControl, restControl, swimControl, burnControl} {
 			if slices.Contains([]string{"/" + control, "/confirm-" + control, "/cancel-" + control}, fields[0]) {
 				return a.submitExploration(control, fields[0], fields[1:]), true
 			}
@@ -142,6 +145,10 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 	}
 	ctx, campaign, usage := a.ctx, dbutil.FromPgtype(a.campaign.ID), explorationUsage[control]
 	pending := a.explorationRequest(control)
+	if *pending != nil && (control == burnControl || control == dropControl) && ((*pending).Intent.Kind == combat.EncounterExtinguish) != (control == burnControl) {
+		a.systemSay("Confirm or cancel the pending Prone or extinguishing action first.")
+		return nil
+	}
 	if *pending != nil && (control == stepControl || control == crawlControl) && ((*pending).Intent.EntryID == "crawl") != (control == crawlControl) {
 		a.systemSay("Confirm or cancel the pending step or crawl first.")
 		return nil
@@ -225,7 +232,7 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 		}
 		choice, numbers = args[0], nil
 	}
-	posture := control == swimControl || control == restControl || control == mountControl || control == standControl || control == dropControl || control == crawlControl || control == stepControl
+	posture := control == burnControl || control == swimControl || control == restControl || control == mountControl || control == standControl || control == dropControl || control == crawlControl || control == stepControl
 	if len(numbers) > 1 || (posture && len(numbers) != 0) {
 		a.systemSay(usage)
 		return nil
@@ -262,6 +269,14 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 			prepared.preview, prepared.err = se.PreviewRest(ctx, campaign, choice)
 		case mountControl:
 			prepared.preview, prepared.err = se.PreviewMount(ctx, campaign, choice)
+		case burnControl:
+			if svc, ok := a.engine.(interface {
+				PreviewExtinguish(context.Context, uuid.UUID) (*game.ActionPreview, error)
+			}); ok {
+				prepared.preview, prepared.err = svc.PreviewExtinguish(ctx, campaign)
+			} else {
+				prepared.err = errors.New("extinguishing unavailable")
+			}
 		case dropControl:
 			prepared.preview, prepared.err = se.PreviewDropProne(ctx, campaign)
 		case stepControl:

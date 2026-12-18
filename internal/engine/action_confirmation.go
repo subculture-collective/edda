@@ -516,6 +516,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = fallReceipt, "srd_fall", "Fall"
 		narrative = fallNarrative(pc.Name, fallReceipt)
+	} else if request.Intent.Kind == combat.EncounterExtinguish {
+		ended, err := confirmExtinguish(ctx, tx, campaignID, pc, encounter)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = ended, "srd_burning_hazard", "Extinguish Burning"
+		narrative = "Spent one action to drop Prone and roll, extinguishing the Burning hazard. Independent fire effects remain."
 	} else if request.Intent.Kind == combat.EncounterEndTurn || request.Intent.Kind == combat.EncounterMove || request.Intent.Kind == combat.EncounterDash || request.Intent.Kind == combat.EncounterDodge || request.Intent.Kind == combat.EncounterHide || request.Intent.Kind == combat.EncounterEscape || request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat || request.Intent.Kind == combat.EncounterMount || request.Intent.Kind == combat.EncounterDropProne || request.Intent.Kind == combat.EncounterStand || request.Intent.Kind == combat.EncounterDisengage {
 		if encounter == nil || encounter.Status != "active" {
 			return nil, ErrActionRefresh
@@ -1922,6 +1929,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		newTurn := encounter.Round != initialRound || encounter.Turn != initialTurn ||
 			request.Intent.Kind == combat.EncounterStart || request.Intent.Kind == combat.EncounterAlertSwap
 		if encounter.Status == "active" && !encounter.AlertSwap && newTurn && encounter.Active().Player {
+			// Covers the initial or swapped-in own turn; the normal area
+			// turn-start hook already settled later turns. LastTick dedups.
+			if err := emanation.burningTurnStart(ctx, encounter); err != nil {
+				return nil, err
+			}
+		}
+		if encounter.Status == "active" && !encounter.AlertSwap && newTurn && encounter.Active().Player {
 			if rally, err = heroicRallyOnTurnStart(ctx, tx, campaignID, encounter); err != nil {
 				return nil, err
 			}
@@ -2051,6 +2065,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if err := emanation.syncAreas(ctx, encounter); err != nil {
 			return nil, err
+		}
+		if len(emanation.burningTicks) > 0 {
+			payload["burning_ticks"] = emanation.burningTicks
 		}
 		if len(emanation.areaSaves) > 0 {
 			payload["spell_area_saves"] = emanation.areaSaves

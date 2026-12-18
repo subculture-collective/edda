@@ -12,17 +12,18 @@ import (
 )
 
 const (
-	EncounterStart     = "combat-start"
-	EncounterEndTurn   = "combat-end-turn"
-	EncounterMove      = "combat-move"
-	EncounterDash      = "combat-dash"
-	EncounterApproach  = "combat-approach"
-	EncounterRetreat   = "combat-retreat"
-	EncounterDropProne = "combat-drop-prone"
-	EncounterStand     = "combat-stand"
-	EncounterDodge     = "combat-dodge"
-	EncounterHide      = "combat-hide"
-	EncounterEscape    = "combat-escape"
+	EncounterStart      = "combat-start"
+	EncounterEndTurn    = "combat-end-turn"
+	EncounterMove       = "combat-move"
+	EncounterDash       = "combat-dash"
+	EncounterApproach   = "combat-approach"
+	EncounterRetreat    = "combat-retreat"
+	EncounterDropProne  = "combat-drop-prone"
+	EncounterExtinguish = "combat-extinguish-burning"
+	EncounterStand      = "combat-stand"
+	EncounterDodge      = "combat-dodge"
+	EncounterHide       = "combat-hide"
+	EncounterEscape     = "combat-escape"
 	// EncounterRage enters or extends the isolated Barbarian's Rage with a
 	// Bonus Action.
 	EncounterRage = "combat-rage"
@@ -714,6 +715,29 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		e.Budget.BonusAction, e.Budget.SteadyAim, e.Budget.SpeedZero, e.Budget.Movement = false, true, true, 0
 	case EncounterMount, "mount-independent", "dismount", "horse-dash", "horse-disengage", "horse-dodge", "horse-move":
 		return e.spendMount(kind)
+	case EncounterExtinguish:
+		if e.Mount != nil || e.Active().WalkBeforeFlight > 0 || e.Budget.SpecialMovement {
+			return fmt.Errorf("Rolling to extinguish requires a grounded creature.")
+		}
+		if !e.Active().IsProne() {
+			speed, _, err := e.walkingBudget()
+			if err != nil {
+				return err
+			}
+			if speed == 0 {
+				return fmt.Errorf("Your Speed is 0, so you can't drop Prone.")
+			}
+		}
+		if err := e.spendAction(true); err != nil {
+			return err
+		}
+		if !e.Active().IsProne() {
+			after, err := e.Active().WithInstance(srd521.ConditionInstance{ID: "burning-prone:" + actor.String(), Condition: srd521.ConditionProne, Source: srd521.BurningHazardSource})
+			if err != nil {
+				return err
+			}
+			e.Active().Conditions = after
+		}
 	case EncounterDropProne:
 		if e.Active().IsProne() {
 			return fmt.Errorf("You are already Prone.")

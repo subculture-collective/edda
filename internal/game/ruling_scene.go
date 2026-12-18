@@ -30,6 +30,10 @@ type RulingScene struct {
 	PartyChoices          []TravelPartyChoice       `json:"travel_party_choices,omitempty"`
 	Exits                 []RulingExit              `json:"exits"`
 	MovementRevision      string                    `json:"movement_revision,omitempty"`
+	BurningRevision        string                `json:"burning_revision,omitempty"`
+	BurningObjects         []BurningObjectChoice `json:"burning_objects,omitempty"`
+	BurningActive          bool                  `json:"burning_active,omitempty"`
+	BurningGroundAvailable bool                  `json:"burning_ground_available,omitempty"`
 }
 type RulingExit struct {
 	ID   uuid.UUID `json:"id"`

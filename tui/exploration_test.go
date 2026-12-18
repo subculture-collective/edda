@@ -493,3 +493,37 @@ func TestTUISwimHourConfirmation(t *testing.T) {
 		t.Fatal("retry mismatch")
 	}
 }
+
+func (m *explorationMock) PreviewExtinguish(context.Context, uuid.UUID) (*game.ActionPreview, error) {
+	m.previews = append(m.previews, "extinguish-burning")
+	return &game.ActionPreview{Available: true, ExpectedRevision: "burning-confirm", Intent: game.ActionIntent{Kind: combat.EncounterExtinguish}, Options: []string{"Spend an action to drop Prone and roll."}}, nil
+}
+func TestTUIExtinguishBurning(t *testing.T) {
+	m := &explorationMock{}
+	u := newExplorationTUI(t, m)
+	u.send("/extinguish-burning 4")
+	if len(m.previews) != 0 {
+		t.Fatal("client damage")
+	}
+	u.send("/extinguish-burning")
+	u.shows("Preview only: Spend an action")
+	u.send("/cancel-drop-prone")
+	if u.a.dropRequest == nil {
+		t.Fatal("cross-control cancel")
+	}
+	u.send("/cancel-extinguish-burning")
+	if u.a.dropRequest != nil || len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	u.send("/extinguish-burning")
+	m.fail = true
+	u.send("/confirm-extinguish-burning")
+	if u.a.dropRequest == nil || len(m.requests) != 1 {
+		t.Fatal("uncertain delivery lost")
+	}
+	m.fail = false
+	u.send("/confirm-extinguish-burning")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].TargetID != uuid.Nil || u.a.dropRequest != nil {
+		t.Fatal("retry mismatch")
+	}
+}

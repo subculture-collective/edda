@@ -324,6 +324,19 @@ func (e *Engine) RulingScene(ctx context.Context, campaign, owner, actor uuid.UU
 		scene.AltitudeResidenceDays = (now - r.Since) / 86400
 	}
 	scene.SwimHistory, _ = game.ReadSwimHistory(pc.Stats)
+	if game.BurningOwnTurn(pc, encounter) {
+		objects, err := game.ReadBurningObjects(ctx, e.baseDB, c, pc, false)
+		if err != nil {
+			return nil, err
+		}
+		hazard, err := game.ReadBurningHazard(pc.Stats)
+		if err == nil {
+			scene.BurningRevision = game.BurningRulingRevision(pc, encounter, objects)
+			scene.BurningObjects = objects
+			scene.BurningActive = hazard != nil
+			scene.BurningGroundAvailable = game.BurningGroundRevision(encounter) != ""
+		}
+	}
 	if err := scene.LoadExits(ctx, e.baseDB, campaign); err != nil {
 		return nil, err
 	}
