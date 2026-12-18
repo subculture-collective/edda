@@ -76,7 +76,7 @@ func TestIntegrationDruidCastsWithWisdomThroughTheCohortPath(t *testing.T) {
 	// Level 5, Wisdom 16 (+3): slots 4, 3 and 2.
 	e := newDruidEnv(t, "Druid casting", druidOptions{level: 5, wisdom: 16}, "cure-wounds", "detect-magic", "aid")
 	sheet := e.sheetOf(e.mira)
-	if sheet.Spellcasting == nil || sheet.Spellcasting.Ability != "wisdom" || len(sheet.Spellcasting.Spells) != 3 || sheet.Proficiency.Value != 3 || !srd521.HasFeature(sheet, srd521.FeatureDruidSpellcasting) {
+	if sheet.Spellcasting == nil || sheet.Spellcasting.Ability != "wisdom" || len(sheet.Spellcasting.Spells) != 4 || sheet.Proficiency.Value != 3 || !srd521.HasFeature(sheet, srd521.FeatureDruidSpellcasting) {
 		t.Fatalf("sheet: %+v", sheet.Spellcasting)
 	}
 	resources := map[string]string{}
@@ -485,4 +485,44 @@ func TestIntegrationNaturalRecoverySlotsOnAShortRest(t *testing.T) {
 	h := newResourceTable(t, "druid", 6, 10)
 	h.spend(map[string]any{"slots_spent": []int{4}})
 	h.refused(rest(1), "Circle of the Land")
+}
+
+func TestIntegrationDruidicAlwaysPreparesSpeakWithAnimals(t *testing.T) {
+	e := newDruidEnv(t, "Druidic", druidOptions{level: 1, wisdom: 16}, "cure-wounds", "detect-magic", "entangle", "fog-cloud")
+	sheet := e.sheetOf(e.mira)
+	if n := len(sheet.Spellcasting.Spells); n != srd521.DruidPreparedCount(1)+1 {
+		t.Fatalf("full prepared list plus Druidic: %d", n)
+	}
+	n := 0
+	for _, s := range sheet.Spellcasting.Spells {
+		if s.ID != srd521.SpeakWithAnimalsSpell {
+			continue
+		}
+		n++
+		if !s.Prepared || !s.Playable || s.SourceID != srd521.DruidicSource {
+			t.Fatalf("spell: %+v", s)
+		}
+	}
+	if n != 1 {
+		t.Fatal("expected one source grant")
+	}
+	e.setClock(1200)
+	p := e.prepare(e.spell(srd521.SpeakWithAnimalsSpell+":ritual", 0))
+	if !p.Available || !slices.Contains(p.SourceIDs, srd521.DruidicSource) {
+		t.Fatalf("ritual preview: %+v", p)
+	}
+	r := e.cast(srd521.SpeakWithAnimalsSpell, 1, e.mira)
+	if r.SlotsBefore-r.SlotsAfter != 1 || !slices.Contains(r.SourceIDs, srd521.DruidicSource) || !e.capability(e.mira, srd521.SpeakWithAnimalsSpell) {
+		t.Fatalf("slot cast: %+v", r)
+	}
+	e.setClock(r.TimeAfter + 600)
+	if e.capability(e.mira, srd521.SpeakWithAnimalsSpell) {
+		t.Fatal("ability beyond duration")
+	}
+	r = e.cast(srd521.SpeakWithAnimalsSpell+":ritual", 0, e.mira)
+	if r.SlotsBefore != r.SlotsAfter || r.TimeAfter-r.TimeBefore != 606 || !slices.Contains(r.SourceIDs, srd521.DruidicSource) {
+		t.Fatalf("ritual cast: %+v", r)
+	}
+	e.exec(`UPDATE player_characters SET stats=stats #- '{srd521,casting}' WHERE id=$1`, e.mira)
+	e.unavailable(srd521.SpeakWithAnimalsSpell, 1, "")
 }

@@ -786,6 +786,9 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 		return nil, fmt.Errorf("spell is not entitled or needs a choice")
 	}
 	r := &CohortCastReceipt{RulesVersion: "srd-5.2.1", Kind: SpellCast, Spell: spell.ID, Label: spell.Label, Choice: choice, SlotsBefore: totalCastSlots(sheet), TimeBefore: now, TimeAfter: now, Before: c.Concentration, Results: []CohortResult{}, SourceIDs: []string{prefix + "spells/" + spell.ID}}
+	if spell.ID == SpeakWithAnimalsSpell && isDruidCaster(b) {
+		r.SourceIDs = append(r.SourceIDs, DruidicSource)
+	}
 	switch {
 	case FollowUp(choice):
 		if slot != 0 {

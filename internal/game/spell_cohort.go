@@ -1874,6 +1874,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	preview.ExpectedRevision = fmt.Sprintf("spell-cohort-v1:%x", sha256.Sum256(encoded))
 	preview.CostStatus = "fixture-only"
 	preview.SourceIDs = []string{"srd-5.2.1:content/spells/" + spell.ID}
+	if spell.ID == srd521.SpeakWithAnimalsSpell && srd521.DruidLevel(sheet) > 0 {
+		preview.SourceIDs = append(preview.SourceIDs, srd521.DruidicSource)
+	}
 	preview.Options = []string{spell.Label + ": " + cohortRules[spell.ID]}
 	if spell.ID == srd521.ScryingSpell && plan.Scrying != nil {
 		preview.Options = append(preview.Options, fmt.Sprintf("Your declared subject: %s. Retain your focus (worth %d GP). Target's roll and facts remain private.", plan.Scrying.Subject.Name, plan.Scrying.Focus.ValueGP))
