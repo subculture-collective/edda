@@ -565,3 +565,12 @@ func TestEldritchMasterRestoresEveryPactSlot(t *testing.T) {
 		t.Fatalf("level 19 rite %+v %v", r, err)
 	}
 }
+
+func TestPactMagicNativeCantripReceiptProvenance(t *testing.T) {
+	g := warlockCaster(resourceBuild(t, "warlock", 1, 16), nil, ChillTouchSpell)
+	b := g.fresh()
+	r, err := BeginCohortCast(&b, g.sheet(), ChillTouchSpell, 0, "pact-cantrip", 100)
+	if err != nil || !slices.Contains(r.SourceIDs, PactMagicSource) || b.Features.PactSlotsSpent != 0 || r.SlotsBefore != r.SlotsAfter {
+		t.Fatalf("native source %+v %v", r, err)
+	}
+}

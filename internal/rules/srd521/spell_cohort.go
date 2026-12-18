@@ -980,6 +980,9 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	case choice == CohortDepths:
 		cost += "; Gift of the Depths at level 3, no spell slot, until a Long Rest"
 		r.SourceIDs = append(r.SourceIDs, giftOfTheDepthsSource)
+	case spell.Level == 0 && isWarlockCaster(b) && slices.Contains(b.Casting.SpellCohort.Spells, spell.ID):
+		cost += "; native Pact Magic cantrip, no spell slot"
+		r.SourceIDs = append(r.SourceIDs, pactMagicSource)
 	case r.SlotLevel > 0 && isWarlockCaster(b):
 		cost += fmt.Sprintf("; one level %d Pact Magic slot", r.SlotLevel)
 		r.SourceIDs = append(r.SourceIDs, pactMagicSource)

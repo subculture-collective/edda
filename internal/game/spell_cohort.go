@@ -1991,6 +1991,11 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		slotMissing = fmt.Sprintf("No level %d spell slot remains.", intent.SlotLevel)
 	default:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: fmt.Sprintf("spell-slot-%d", intent.SlotLevel), Amount: 1})
+		if srd521.WarlockLevel(sheet) > 0 {
+			preview.SourceIDs = append(preview.SourceIDs, srd521.PactMagicSource)
+			preview.Options = append(preview.Options, fmt.Sprintf("One level %d slot from your Pact Magic pool; this is not a Mystic Arcanum use or a generic multiclass slot.", intent.SlotLevel))
+		}
+
 		if srd521.SpellRecallApplies(sheet, intent.SlotLevel) {
 			preview.Options = append(preview.Options, fmt.Sprintf("Boon of Spell Recall: confirming rolls a d4; if it shows %d, the slot is not expended.", intent.SlotLevel))
 		}

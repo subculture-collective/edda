@@ -44,7 +44,9 @@ const (
 	// MysticArcanumLevel is the Warlock level of the first Mystic Arcanum.
 	MysticArcanumLevel = 11
 
-	pactMagicSource        = prefix + "warlock/pact-magic"
+	pactMagicSource = prefix + "warlock/pact-magic"
+	// PactMagicSource names the source of the Warlock’s distinct casting pool.
+	PactMagicSource        = pactMagicSource
 	invocationsSource      = prefix + "warlock/eldritch-invocations"
 	mysticArcanumSource    = prefix + "warlock/mystic-arcanum"
 	agonizingBlastSource   = prefix + "warlock/invocations/agonizing-blast"
