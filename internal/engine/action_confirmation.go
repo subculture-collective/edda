@@ -2147,8 +2147,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		return nil, err
 	}
 	historyNarrative, historyCalls := result.Narrative, calls
-	if prepared.Cohort != nil && prepared.Cohort.Spell.ID == srd521.CommuneNatureSpell {
-		historyNarrative = "Commune with Nature confirmed. Its findings are available only in the private action receipt."
+	if prepared.Cohort != nil && (prepared.Cohort.Spell.ID == srd521.CommuneNatureSpell || prepared.Cohort.Spell.ID == srd521.LegendLoreSpell) {
+		historyNarrative = prepared.Cohort.Spell.Label + " confirmed. Its findings are available only in the private action receipt."
 		historyCalls, err = marshalAppliedToolCalls([]AppliedToolCall{{Tool: tool}})
 		if err != nil {
 			return nil, err

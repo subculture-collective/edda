@@ -124,7 +124,9 @@ type CohortPlan struct {
 	Objects    []LocatedObject
 	Holding    *CoinHolding
 	// Material is the owned costly component the cast consumes.
-	Material *CohortMaterial
+	Material    *CohortMaterial
+	Lore        *srd521.LegendLoreSubject
+	IvoryStrips []CohortMaterial
 	// Area is the ruled area of an area spell, and Teleport Misty Step's
 	// destination.
 	Area     *CohortArea
@@ -1183,7 +1185,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	preview.Available, preview.Modifier = false, nil
 	preview.Reason = "Choose one of the entitled spells and its option."
 	spell, choice, ok := srd521.ParseCohortEntry(intent.EntryID)
-	if !ok || intent.Ability != "" || intent.Skill != "" || (choice == "" && spell.ChoiceRequired() && spell.ID != srd521.CommuneNatureSpell) {
+	if !ok || intent.Ability != "" || intent.Skill != "" || (choice == "" && spell.ChoiceRequired() && spell.ID != srd521.CommuneNatureSpell && spell.ID != srd521.LegendLoreSpell) {
 		return result, nil
 	}
 	var envelope struct {
@@ -1198,6 +1200,15 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		if err == nil && choice == srd521.CohortIntervention {
 			// Divine Intervention says what it needs.
 			preview.Reason = srd521.DivineInterventionReason(&envelope.Build, srd521.CasterClassLevel(sheet), spell, intent.SlotLevel)
+		}
+		return result, nil
+	}
+	if spell.ID == srd521.LegendLoreSpell && choice == "" {
+		preview.Reason = "Choose a subject named or described in your private GM ruling."
+		if r := readLoreRuling(pc.Stats, pc.CurrentLocationID); r != nil {
+			for _, c := range r.Choices() {
+				preview.Reason += " /spell legend-lore:" + c.ID + " slot=5 — " + c.Label + "."
+			}
 		}
 		return result, nil
 	}
@@ -1716,6 +1727,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		worn = []bool{blocked == ""}
 	}
 	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot, plan.BreathType}
+	if plan.Spell.ID == srd521.LegendLoreSpell {
+		revision = append(revision, plan.Lore, plan.IvoryStrips)
+	}
 	if len(plan.Answers) > 0 {
 		revision = append(revision, plan.Answers)
 	}
@@ -1740,6 +1754,12 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	preview.CostStatus = "fixture-only"
 	preview.SourceIDs = []string{"srd-5.2.1:content/spells/" + spell.ID}
 	preview.Options = []string{spell.Label + ": " + cohortRules[spell.ID]}
+	if plan.Lore != nil {
+		preview.Options = append(preview.Options, "Subject: "+plan.Lore.Subject+". Four individually valued ivory strips are retained.")
+		if plan.Lore.Prior != "" {
+			preview.Options = append(preview.Options, "Your prior knowledge: "+plan.Lore.Prior)
+		}
+	}
 	if plan.ArcaneOrb != uuid.Nil {
 		preview.Options = append(preview.Options, "Your held arcane focus Orb supplies the unpriced Material component.")
 		preview.SourceIDs = append(preview.SourceIDs, ArcaneOrbSource)
@@ -1840,7 +1860,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.HolyWaterID, Amount: 1})
 	case srd521.GreaterRestoration, srd521.StoneskinSpell, srd521.NondetectionSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RestorationDustID, Amount: 1})
-	case srd521.DivinationSpell, srd521.FindFamiliarSpell:
+	case srd521.LegendLoreSpell, srd521.DivinationSpell, srd521.FindFamiliarSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.IncenseID, Amount: 1})
 	case srd521.ContinualFlameSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RubyDustID, Amount: 1})

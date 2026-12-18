@@ -171,6 +171,9 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 	if !ok || b == nil || b.Casting == nil || b.Casting.SpellCohort == nil {
 		return false
 	}
+	if id == LegendLoreSpell && !(b.Class == "bard" || b.Class == "cleric" || b.Class == "wizard" || (b.Class == "sorcerer" && level >= 9 && isSorcererCaster(b))) {
+		return false
+	}
 	if id == CommuneNatureSpell && !((b.Class == "ranger" && level >= 17 && isCohortBuild(b)) || (b.Class == "druid" && level >= 9 && isDruidCaster(b))) {
 		return false
 	}

@@ -24,6 +24,14 @@ func confirmUtility(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
 	}
 	switch spell.ID {
+	case srd521.LegendLoreSpell:
+		if plan.Lore == nil || len(plan.IvoryStrips) != srd521.IvoryStripCount {
+			return ErrActionRefresh
+		}
+		if err := consumeMaterial(ctx, tx, campaignID, pc.ID, plan.Material); err != nil {
+			return err
+		}
+		r.Results = append(r.Results, srd521.CohortResult{Target: plan.Lore.Subject, Outcome: plan.Lore.Outcome()})
 	case srd521.PrestidigitationSpell:
 		outcome, _, _, ok := srd521.PrestidigitationOutcome(plan.Choice)
 		if !ok {

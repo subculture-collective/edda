@@ -249,3 +249,27 @@ ritual casting eleven, outside encounters. Only the authenticated saved
 receipt gives the selected facts. A changed location or ruling invalidates
 the previous preview. This is a bounded isolated fixture, not public class
 admission.
+
+### Legend Lore (isolated caster fixture)
+
+The campaign owner can set the private subjects with
+`PUT /campaigns/{campaign-id}/character/legend-lore`:
+`{"actor_id":"<owned caster UUID>","ruling":{"profile":"legend-lore-v1","location_id":"<current location UUID>","subjects":[{"id":"<subject UUID>","subject":"Bronze crown","kind":"object","prior":"It last belonged to a queen","famous":true,"summary":"The accurate GM-ruled lore appropriate to that already-known context"}]}}`.
+A subject is a player-known name or description of a person, place or object.
+The GM explicitly supplies fame and a brief, accurate summary for famous
+subjects; it can be figurative. Prior knowledge is a GM-authorized fact already
+known to this character, not an inferred memory. More detailed prior knowledge
+allows the GM to supply a more precise summary. For an unfamous subject set
+`famous:false` and use an empty summary. The spell then fails with sad
+trombone notes, still spending its slot and consumed incense.
+
+The caster selects one of the ruled names in the shared spell options, or uses
+`/spell legend-lore:subject-<subject UUID> slot=5` in the terminal. Bare
+`/spell legend-lore` shows the authorized names and exact choice syntax.
+Confirm self after reviewing the 10-minute casting and the costs. The existing
+class source and slot tables govern eligibility. Incense worth at least
+250 GP is consumed. Four individually recorded ivory-strip items each worth
+at least 50 GP are retained; a bundle priced as one unit does not qualify.
+No private summary or fame appears in the preview, raw character response,
+or public session history. Only the authenticated saved receipt discloses
+the selected result. No public class admission is changed.

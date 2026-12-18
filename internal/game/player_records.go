@@ -203,6 +203,8 @@ func ProjectCharacterSheet(ctx context.Context, database statedb.DBTX, pc stated
 	if c := sheet.Concentration; c != nil {
 		c.SpellLabel = srd521.ConcentrationLabel(c.Spell)
 	}
+	actorForLore := playerCharacterToDomain(pc)
+	projectLoreChoices(sheet, pc.Stats, actorForLore.CurrentLocationID)
 	sheet.Fall = PendingFall(pc.Stats)
 	sheet.SaveDamage = PendingSaveDamage(pc.Stats)
 	sheet.DeathSaves = ZeroHPState(pc.Stats, int(pc.Hp))

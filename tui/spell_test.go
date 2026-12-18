@@ -367,3 +367,35 @@ func TestTUICommuneNatureRitualConfirmation(t *testing.T) {
 		t.Fatal("retry identity changed")
 	}
 }
+
+func TestTUILegendLoreNamedSubject(t *testing.T) {
+	m := &spellMock{targets: []game.ActionTarget{{ID: uuid.New(), Label: "Mira (self)"}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
+	a = model.(App)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	entry := "legend-lore:subject-" + uuid.NewString()
+	send("/spell " + entry + " slot=5 1")
+	if m.entry != entry || m.slot != 5 || a.spellRequest == nil {
+		t.Fatal("named subject preview")
+	}
+	send("/cancel-spell")
+	if len(m.requests) != 0 || a.spellRequest != nil {
+		t.Fatal("cancel committed")
+	}
+	send("/spell " + entry + " slot=5 1")
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) {
+		t.Fatal("retry identity changed")
+	}
+}
