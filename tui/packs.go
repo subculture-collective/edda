@@ -114,7 +114,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			a.systemSay(m.p.Reason)
 			return nil, true
 		}
-		command, what, usage := "weapon-attack", "weapon", "/weapon-attack ITEM-ID TARGET-ID [light|nick|throw+finesse-strength|throw+finesse-dexterity|elemental-acid|elemental-cold|elemental-fire|elemental-lightning|tactical-push|tactical-sap|tactical-slow]"
+		command, what, usage := "weapon-attack", "weapon", "/weapon-attack ITEM-ID TARGET-ID [light|nick|throw+finesse-strength|throw+finesse-dexterity|elemental-acid|elemental-cold|elemental-fire|elemental-lightning|tactical-push|tactical-sap|tactical-slow|true-strike-normal|true-strike-radiant]"
 		if strings.HasSuffix(m.p.Intent.EntryID, ":give") {
 			command, what, usage = "berry", "Goodberry recipient", "/berry-give BERRY-ID TARGET-ID"
 		}
@@ -450,7 +450,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 					}, true
 				}
 			}
-			a.systemSay("Use /weapon-attack EQUIPPED-ITEM-ID [KNOWN-TARGET-ID] [light|nick|elemental-fire|elemental-cold|elemental-acid|elemental-lightning|tactical-push|tactical-sap|tactical-slow]. Omit the target ID to list eligible targets.")
+			a.systemSay("Use /weapon-attack EQUIPPED-ITEM-ID [KNOWN-TARGET-ID] [light|nick|elemental-fire|elemental-cold|elemental-acid|elemental-lightning|tactical-push|tactical-sap|tactical-slow|true-strike-normal|true-strike-radiant]. Omit the target ID to list eligible targets.")
 			return nil, true
 		}
 		if f[0] == "/advance" {
@@ -493,7 +493,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 func validTerminalWeaponMode(mode string) bool {
 	for _, part := range strings.Split(mode, "+") {
 		switch part {
-		case "light", "nick", "throw", "finesse-strength", "finesse-dexterity", "elemental-acid", "elemental-cold", "elemental-fire", "elemental-lightning", "tactical-push", "tactical-sap", "tactical-slow":
+		case "light", "nick", "throw", "finesse-strength", "finesse-dexterity", "elemental-acid", "elemental-cold", "elemental-fire", "elemental-lightning", "tactical-push", "tactical-sap", "tactical-slow", "two-hands", "true-strike-normal", "true-strike-radiant":
 		default:
 			return false
 		}

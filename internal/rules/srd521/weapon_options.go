@@ -30,6 +30,7 @@ import (
 //	throw                       a Thrown weapon thrown at its Thrown range; it leaves the hand
 type WeaponOptions struct {
 	// Finesse chooses the Dagger's physical ability before the roll.
+	TrueStrike     string
 	Finesse        string
 	NoMastery      bool
 	TacticalMaster string
@@ -91,6 +92,8 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 		}
 		seen[kind] = true
 		switch part {
+		case "true-strike-normal", "true-strike-radiant":
+			o.TrueStrike = strings.TrimPrefix(part, "true-strike-")
 		case "tactical-push", "tactical-sap", "tactical-slow":
 			o.TacticalMaster = strings.TrimPrefix(part, "tactical-")
 		case "no-mastery":
@@ -143,6 +146,13 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 			}
 		default:
 			return "", o, false
+		}
+	}
+	if o.TrueStrike != "" {
+		for _, other := range parts[1:] {
+			if !strings.HasPrefix(other, "true-strike-") && other != "throw" && other != "two-hands" {
+				return "", o, false
+			}
 		}
 	}
 	return parts[0], o, parts[0] != "" && !(o.Light && o.Nick) && !(o.TacticalMaster != "" && (o.NoMastery || o.Nick || o.Cleave != ""))

@@ -1,9 +1,11 @@
 import {TravelMountControl} from './TravelMountControl';
 import { useContext, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { SeemingControl } from './SeemingControl';
 import { DisguiseSelfControl } from './DisguiseSelfControl';
 import { MajorImageControl } from './MajorImageControl';
 import { ScriptReadControl } from './ScriptReadControl';
+import { SunburstOverlapControl } from './SunburstOverlapControl';
 import { IllusionSoundControl } from './IllusionSoundControl';
 import { PrivateHearingContacts } from './PrivateHearingContacts';
 import { AuthContext } from '../../context/auth';
@@ -26,6 +28,9 @@ interface Scene {
   oil_square_id?:string;
   oil_square_lit?:boolean;
   oil_square_choices?:{id:string;name:string}[];
+  flaming_sphere_revision?:string;
+  flaming_sphere_objects?:{id:string;name:string}[];
+  flaming_sphere_targets?:{id:string;name:string}[];
   ice_revision?:string;
   ice_tracked?:boolean;
   ice_occupied?:boolean;
@@ -67,7 +72,8 @@ export function OwnerRulings({ campaign, actor }: { campaign: CampaignResponse; 
   return <section aria-label="GM rulings" className="my-3">
     <button type="button" className={button} aria-expanded={open} onClick={() => setOpen(!open)}>GM rulings</button>
     {open && <RulingForm campaign={campaign.id} actor={actor} />}
-    {open && <ScriptReadControl key={campaign.id+actor} campaignId={campaign.id} actorId={actor}/>}
+    {open && <ScriptReadControl key={"script-read:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>}
+    {open && <SunburstOverlapControl key={"sunburst:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>}
     {open && <NutritionDayControl campaignId={campaign.id} actorId={actor}/>}
     {open && <TravelMountControl campaignId={campaign.id} actorId={actor} />}
     <ScaledTravel key={campaign.id + actor} campaignId={campaign.id} actorId={actor} />
@@ -76,6 +82,7 @@ export function OwnerRulings({ campaign, actor }: { campaign: CampaignResponse; 
     <ScaledTravel key={campaign.id + actor + "special"} campaignId={campaign.id} actorId={actor} mode="special" />
     <DeepWaterSwim key={campaign.id + actor + "swim"} campaignId={campaign.id} actorId={actor} />
  <MajorImageControl key={"major:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>
+ <SeemingControl key={"seeming:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>
  <DisguiseSelfControl key={"disguise:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>
  <MajorImageControl key={"silent:"+campaign.id+actor} campaignId={campaign.id} actorId={actor} source="silent"/>
  <IllusionSoundControl key={"sound:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>
@@ -111,7 +118,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
   });
   if (scene.isPending) return <p role="status">Loading the scene…</p>;
   if (scene.isError || scene.data.actor_id !== actor) return <p role="alert">GM scene unavailable.</p>;
-  const { location_id, exits, name, travel_party, travel_party_choices, movement_revision, swim_revision, altitude_revision, altitude_residence, altitude_acclimated, altitude_residence_days, burning_revision, burning_objects, burning_active, burning_ground_available, air_revision, air_active_turn, air_recovery_available, air, weather_revision, weather_mode, weather_flames, rain_ready, ice_revision, ice_tracked, ice_occupied, oil_square_revision, oil_square_id, oil_square_lit, oil_square_choices } = scene.data;
+  const { location_id, exits, name, travel_party, travel_party_choices, movement_revision, swim_revision, altitude_revision, altitude_residence, altitude_acclimated, altitude_residence_days, burning_revision, burning_objects, burning_active, burning_ground_available, air_revision, air_active_turn, air_recovery_available, air, weather_revision, weather_mode, weather_flames, rain_ready, ice_revision, ice_tracked, ice_occupied, oil_square_revision, oil_square_id, oil_square_lit, oil_square_choices, flaming_sphere_revision, flaming_sphere_objects, flaming_sphere_targets } = scene.data;
   function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
@@ -161,6 +168,10 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
       const distance=Number(value('oil_distance')), next_step=value('oil_membership')==='step', members=values.getAll('oil_member').map(String);
       if(value('oil_distance')===''||distance<0||!Number.isInteger(distance)||!oil_square_id&&distance>5||value('oil_level')!=='yes')return;
       setDraft({method:'POST',path:path('rulings','oil-square'),body:{actor_id:actor,location_id,revision:oil_square_revision,...(oil_square_id&&{square_id:oil_square_id}),distance_feet:distance,size_feet:5,level:true,members,next_step},summary:`Confirm the actual level 5-foot Oil square, ${distance} feet away, ${next_step?'members after the next paid step':'current observed membership'}: ${members.length?members.map(id=>oil_square_choices?.find(c=>c.id===id)?.name).join(', '):'empty square'}.`});
+    } else if(kind==='flaming-sphere'&&location_id&&flaming_sphere_revision){
+      const distance=Number(value('sphere_distance')), contacts=values.getAll('sphere_contact').map(String), light_targets=(flaming_sphere_targets??[]).flatMap(t=>value('sphere_light_'+t.id)===''?[]:[{target_id:t.id,distance_feet:Number(value('sphere_light_'+t.id))}]);
+      if(value('sphere_distance')===''||!Number.isInteger(distance)||distance<0||distance>60||value('sphere_ground')!=='yes'||value('sphere_empty')!=='yes'||value('sphere_clear')!=='yes'||light_targets.some(t=>!Number.isInteger(t.distance_feet)||t.distance_feet<0||t.distance_feet>10000))return;
+      setDraft({method:'POST',path:path('rulings','flaming-sphere'),body:{actor_id:actor,location_id,revision:flaming_sphere_revision,distance_feet:distance,diameter_feet:5,ground:true,unoccupied:true,clear_path:true,contacts,light_targets},summary:'Confirm stationary 5-foot-diameter sphere on actual unoccupied ground '+distance+' feet away with '+contacts.length+' actual touching objects and '+light_targets.length+' explicit sphere-relative light measurements.'});
     } else if (kind==='ice-step'&&location_id&&ice_revision) {
       const ice_transition=value('ice_transition'),ice_step_kind=value('ice_step_kind');
       if(!ice_transition||!ice_step_kind)return;
@@ -223,7 +234,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
     </> : <form onSubmit={review} className="space-y-2">
       <label className="block">Ruling for {name}
         <select className={field} value={kind} onChange={e => { setKind(e.target.value); setForest(false); setTracking(false); setScale(''); setPaceCheck(''); save.reset(); }}>
-          <option value="door">Ordinary door</option><option value="backpack-volume">Measure Backpack item volume</option><option value="route">Travel route</option><option value="fall">Declared fall</option><option value="party">Enrolled walking travel party</option>{movement_revision && <option value="movement">Next movement step</option>}{swim_revision && <option value="swim-hour">Declared swimming hour</option>}{altitude_revision && <option value="altitude">Current altitude residence</option>}{burning_revision && !burning_active && !!burning_objects?.length && <option value="burning-contact">Caught fire from known object</option>}{burning_revision && burning_active && burning_ground_available && <option value="burning-ground">Ground for extinguishing</option>}{air_revision&&(air_active_turn||air)&&<option value="air">Air and suffocation exposure</option>}{weather_revision&&<option value="scene-weather">Whole-scene precipitation</option>}{weather_revision&&!!weather_flames?.length&&<option value="flame-exposure">Known flame exposure</option>}{ice_revision&&<option value="ice-step">Slippery ice step</option>}{oil_square_revision&&<option value="oil-square">Known Oil square</option>}
+          <option value="door">Ordinary door</option><option value="backpack-volume">Measure Backpack item volume</option><option value="route">Travel route</option><option value="fall">Declared fall</option><option value="party">Enrolled walking travel party</option>{movement_revision && <option value="movement">Next movement step</option>}{swim_revision && <option value="swim-hour">Declared swimming hour</option>}{altitude_revision && <option value="altitude">Current altitude residence</option>}{burning_revision && !burning_active && !!burning_objects?.length && <option value="burning-contact">Caught fire from known object</option>}{burning_revision && burning_active && burning_ground_available && <option value="burning-ground">Ground for extinguishing</option>}{air_revision&&(air_active_turn||air)&&<option value="air">Air and suffocation exposure</option>}{weather_revision&&<option value="scene-weather">Whole-scene precipitation</option>}{weather_revision&&!!weather_flames?.length&&<option value="flame-exposure">Known flame exposure</option>}{ice_revision&&<option value="ice-step">Slippery ice step</option>}{oil_square_revision&&<option value="oil-square">Known Oil square</option>}{flaming_sphere_revision&&<option value="flaming-sphere">Flaming Sphere ground placement</option>}
         </select>
       </label>
       {kind !== 'fall' && kind !== 'backpack-volume' && !location_id ? <p>Current location required.</p> : kind === 'route' && !exits.length ? <p>No unambiguous known exits.</p> :
@@ -301,6 +312,17 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
             <p>Choose every creature actually occupying this square; no geometry is inferred.</p>
             {oil_square_choices?.map(c=><label className="block min-h-11" key={c.id}><input type="checkbox" name="oil_member" value={c.id}/> {c.name}</label>)}
           </>}
+          {kind==='flaming-sphere'&&<>
+            <label className="block">Sphere centre distance from caster in feet<input className={field} required name="sphere_distance" type="number" min={0} max={60} step={1}/></label>
+            <p>Exact five-foot diameter, not radius.</p>
+            <label className="block min-h-11"><input type="checkbox" name="sphere_ground" value="yes" required/> The sphere is on actual ground</label>
+            <label className="block min-h-11"><input type="checkbox" name="sphere_empty" value="yes" required/> The ground space is unoccupied</label>
+            <label className="block min-h-11"><input type="checkbox" name="sphere_clear" value="yes" required/> A clear path to the point is adjudicated</label>
+            <p>Choose every actual contacting flammable object; leave unselected if there is no contact.</p>
+            {flaming_sphere_objects?.map(o=><label className="block min-h-11" key={o.id}><input type="checkbox" name="sphere_contact" value={o.id}/> Touches {o.name}</label>)}
+            <p>Measure from the sphere itself, not from the caster. Leave unknown distances blank.</p>
+            {flaming_sphere_targets?.map(t=><label className="block" key={t.id}>Sphere distance to {t.name} in feet<input className={field} type="number" name={'sphere_light_'+t.id} min={0} max={10000} step={1}/></label>)}
+          </>}
           {kind==='ice-step'&&<>
             <p>{ice_tracked?(ice_occupied?'Confirmed currently on ice.':'Confirmed currently outside ice.'):'No ice occupancy recorded. Only adjudicate entry from dry ground.'}</p>
             <label className="block">Actual next movement<select className={field} required name="ice_step_kind"><option value="">Choose movement</option><option value="combat-move">Five-foot step</option><option value="combat-approach">Approach</option><option value="combat-retreat">Retreat</option></select></label>
@@ -340,7 +362,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
             </label>)}
             <p>The current actor must travel. Other characters are not enrolled unless checked. Unknown or unsupported Speeds prevent enrollment.</p>
           </fieldset>}
-          {kind !== 'party' && kind !== 'movement' && kind !== 'swim-hour' && kind !== 'altitude' && kind !== 'backpack-volume' && kind !== 'burning-contact' && kind !== 'burning-ground' && kind !== 'air' && kind !== 'scene-weather' && kind !== 'flame-exposure' && kind !== 'ice-step' && kind !== 'oil-square' && <label className="block">{kind === 'fall' ? 'Height' : 'Distance'} in feet<input className={field} type="number" name="feet" required min={kind === 'route' ? 1 : 0} step={1} max={Number.MAX_SAFE_INTEGER} /></label>}
+          {kind !== 'flaming-sphere' && kind !== 'party' && kind !== 'movement' && kind !== 'swim-hour' && kind !== 'altitude' && kind !== 'backpack-volume' && kind !== 'burning-contact' && kind !== 'burning-ground' && kind !== 'air' && kind !== 'scene-weather' && kind !== 'flame-exposure' && kind !== 'ice-step' && kind !== 'oil-square' && <label className="block">{kind === 'fall' ? 'Height' : 'Distance'} in feet<input className={field} type="number" name="feet" required min={kind === 'route' ? 1 : 0} step={1} max={Number.MAX_SAFE_INTEGER} /></label>}
           <button className={button} type="submit">Review ruling</button>
         </div>}
     </form>}

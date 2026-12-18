@@ -849,6 +849,11 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	if ruled == nil {
 		return ErrActionRefresh
 	}
+	if spell.ID == srd521.SunburstSpell {
+		if err := endSunburstDarkness(ctx, tx, campaignID, pc, plan, encounter, r); err != nil {
+			return err
+		}
+	}
 	var rolls []srd521.DamageRoll
 	if len(area.Damage) > 0 {
 		var err error

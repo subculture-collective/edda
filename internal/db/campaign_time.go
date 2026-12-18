@@ -46,7 +46,10 @@ func AdvanceCampaignTime(ctx context.Context, database DBTX, campaignID uuid.UUI
 	if err = database.QueryRow(ctx, advanceCampaignTimeSQL, ToPgUUID(campaignID), delta).Scan(&day, &hour, &minute); err != nil {
 		return day, hour, minute, err
 	}
-	return day, hour, minute, ExpireAid(ctx, database, campaignID)
+	if err = ExpireAid(ctx, database, campaignID); err != nil {
+		return day, hour, minute, err
+	}
+	return day, hour, minute, ExpireDraconicManifestations(ctx, database, campaignID)
 }
 
 // expireAidSQL ends every applying Aid the campaign clock has passed. Its bonus
@@ -103,4 +106,20 @@ func LockCampaignForClock(ctx context.Context, database DBTX, campaignID uuid.UU
 		return fmt.Errorf("lock campaign: %w", err)
 	}
 	return nil
+}
+
+// ExpireDraconicManifestations removes the exact source creature from play
+// when the authoritative clock or that cast's Concentration ends. It leaves
+// the action's NPC identity available for old receipts, not as a live target.
+func ExpireDraconicManifestations(ctx context.Context, database DBTX, campaign uuid.UUID) error {
+	_, err := database.Exec(ctx, `WITH clock AS (
+ SELECT COALESCE((SELECT (t.day-1)::bigint*86400+t.hour*3600+t.minute*60+t.second FROM campaign_time t WHERE t.campaign_id=$1),28800) AS seconds
+ )
+ UPDATE npcs n SET alive=false,hp=0,location_id=NULL,updated_at=clock_timestamp()
+ FROM clock
+ WHERE n.campaign_id=$1 AND n.alive AND n.properties ? 'srd521_draconic_spirit' AND (
+ n.properties#>'{srd521_draconic_spirit,expires_at}' <= to_jsonb(clock.seconds) OR NOT EXISTS (
+ SELECT 1 FROM player_characters p WHERE p.campaign_id=n.campaign_id AND p.id::text=n.properties#>>'{srd521_draconic_spirit,caster_id}' AND p.hp>0 AND p.status='active'
+ AND p.stats#>>'{srd521,casting,concentration,id}'=n.properties#>>'{srd521_draconic_spirit,cast_id}' AND p.stats#>>'{srd521,casting,concentration,spell}'='summon-dragon'))`, ToPgUUID(campaign))
+	return err
 }

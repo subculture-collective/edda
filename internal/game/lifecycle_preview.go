@@ -133,7 +133,7 @@ func prepareLifecycle(ctx context.Context, campaign domain.Campaign, pc domain.P
 		return r, nil
 	}
 	// Only explicitly qualified class-native concentration links can end here.
-	if srd521.IsClassFeatureFixture(sheet) && intent.Kind == srd521.EndConcentration && sheet.Concentration != nil && (sheet.Concentration.Spell == srd521.ScryingSpell || sheet.Concentration.Spell == srd521.MisleadSpell || sheet.Concentration.Spell == srd521.ClairvoyanceSpell) {
+	if srd521.IsClassFeatureFixture(sheet) && intent.Kind == srd521.EndConcentration && sheet.Concentration != nil && (sheet.Concentration.Spell == srd521.ScryingSpell || sheet.Concentration.Spell == srd521.MisleadSpell || sheet.Concentration.Spell == srd521.ClairvoyanceSpell || sheet.Concentration.Spell == srd521.SummonDragonSpell) {
 		label := srd521.ConcentrationLabel(sheet.Concentration.Spell)
 		if sheet.Concentration.Spell == srd521.ClairvoyanceSpell {
 			label = "Clairvoyance"

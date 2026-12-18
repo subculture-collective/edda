@@ -8,6 +8,7 @@ import { TacticalMasterAttack } from './TacticalMasterAttack';
 import { HunterChoices } from './HunterChoices';
 import { DeftExplorer } from './DeftExplorer';
 import { ElementalsAttack } from './ElementalsAttack';
+import { TrueStrike } from './TrueStrike';
 import { DaggerAttack } from './DaggerAttack';
 import { OilDousePanel } from './OilDousePanel';
 import { MetamagicCast } from './MetamagicCast';
@@ -88,6 +89,8 @@ export function CharacterSheet({ campaignId, className, initialPreview }: Charac
         <BookOfShadows key={'bookofshadows:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet && activeCampaignId && <MissileWand key={'missilewand:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet && activeCampaignId && <ElementalsAttack key={'elementals:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} live={character.sheet.concentration?.spell === 'conjure-minor-elementals'} />}
+      {activeCampaignId && character.sheet?.spellcasting?.spells.some(spell => spell.id === 'true-strike' && spell.playable) &&
+        <TrueStrike key={'true-strike:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet && activeCampaignId && <DaggerAttack key={'dagger:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet && activeCampaignId && <OilDousePanel key={'oil-douse:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {prayer && <PrayerHealing key={"prayer:" + activeCampaignId + ":" + character.id} campaignId={activeCampaignId} actorId={character.id} slots={prayer.slot_levels} />}

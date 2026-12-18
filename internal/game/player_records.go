@@ -254,6 +254,9 @@ func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.Pl
 	if err := projectGlibnessChoices(ctx, database, campaignID, pc.Stats, now, sheet); err != nil {
 		return err
 	}
+	if err := ProjectScryingOrb(ctx, database, campaignID, actor, sheet, now); err != nil {
+		return err
+	}
 	if err := ProjectClairvoyanceOrb(ctx, database, campaignID, actor, sheet, now); err != nil {
 		return err
 	}

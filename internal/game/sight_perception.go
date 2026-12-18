@@ -96,6 +96,13 @@ func prepareSightPerception(ctx context.Context, database statedb.DBTX, campaign
 	if emitter != nil {
 		identity = append(identity, emitter)
 	}
+	sphere, err := ReadFlamingSphereMark(ctx, database, campaign.ID, pc, clock)
+	if err != nil {
+		return nil, err
+	}
+	if sphere != nil {
+		identity = append(identity, sphere)
+	}
 	encoded, err := json.Marshal(identity)
 	if err != nil {
 		return nil, err
@@ -103,6 +110,7 @@ func prepareSightPerception(ctx context.Context, database statedb.DBTX, campaign
 	p.ExpectedRevision = fmt.Sprintf("sight-v1:%x", sha256.Sum256(encoded))
 	p.Targets = []ActionTarget{{ID: target.ID, Label: target.Name, DistanceFeet: target.Space.DistanceFeet}}
 	space, lit := illuminate(target.Space, emitter)
+	space, sphereLit := SphereLightAt(sphere, *target, space)
 	w, err := ReadScenePrecipitation(ctx, database, campaign.ID, pc.CurrentLocationID)
 	if err != nil {
 		return nil, err
@@ -139,6 +147,10 @@ func prepareSightPerception(ctx context.Context, database statedb.DBTX, campaign
 			darkvision += fmt.Sprintf(", lit by your Light on %s", emitter.Item)
 			sight.SourceIDs = append(sight.SourceIDs, "srd-5.2.1:content/spells/light")
 		}
+	}
+	if sphereLit {
+		darkvision += ", lit by the actual stationary Flaming Sphere"
+		sight.SourceIDs = append(sight.SourceIDs, srd521.FlamingSphereSource)
 	}
 	result.Sight = &sight
 	p.Available = true

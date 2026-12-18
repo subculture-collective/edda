@@ -306,6 +306,28 @@ func (e *Engine) RulingScene(ctx context.Context, campaign, owner, actor uuid.UU
 		return nil, ErrRulingNotFound
 	}
 	scene := &game.RulingScene{Actor: actor, Name: pc.Name, Location: pc.CurrentLocationID}
+	sphereObjects, sphereTargets, err := game.FlamingSphereFacts(ctx, e.baseDB, c, pc, false)
+	if err != nil {
+		return nil, err
+	}
+	sphereClock, err := game.ReadSpellClock(ctx, e.baseDB, campaign)
+	if err != nil {
+		return nil, err
+	}
+	sphereEncounter, err := game.ReadEncounter(ctx, e.baseDB, campaign)
+	if err != nil {
+		return nil, err
+	}
+	scene.FlamingSphereRevision = game.FlamingSphereRevision(pc, game.FlamingSpherePose(pc, sphereEncounter, sphereObjects, sphereTargets, sphereClock))
+	if scene.FlamingSphereRevision != "" {
+		for _, o := range sphereObjects {
+			scene.FlamingSphereObjects = append(scene.FlamingSphereObjects, game.RulingExit{ID: o.ID, Name: o.Name})
+		}
+		for _, t := range sphereTargets {
+			scene.FlamingSphereTargets = append(scene.FlamingSphereTargets, game.RulingExit{ID: t.ID, Name: t.Name})
+		}
+	}
+
 	scene.TravelRecord, _ = game.ReadTravelDay(pc.Stats)
 	encounter, err := game.ReadEncounter(ctx, e.baseDB, campaign)
 	if err != nil {
@@ -364,6 +386,11 @@ func (e *Engine) RulingScene(ctx context.Context, campaign, owner, actor uuid.UU
 	now, err := game.ReadSpellClock(ctx, e.baseDB, campaign)
 	if err != nil {
 		return nil, err
+	}
+	if source, _, err := game.SunburstCurrentDarkness(ctx, e.baseDB, campaign, pc, encounter, now); err != nil {
+		return nil, err
+	} else if source != nil {
+		scene.SunburstOverlapRevision, scene.SunburstDarknessSlot = source.Revision, source.Slot
 	}
 	scene.SwimRevision = game.SwimHourRevision(pc, now, encounter)
 	scene.AltitudeRevision = game.AltitudeRevision(pc, now, encounter)

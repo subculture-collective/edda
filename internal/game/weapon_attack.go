@@ -17,7 +17,7 @@ type lanceGrip struct {
 
 // weaponOption describes an attack with w for its preview.
 func weaponOption(sheet *srd521.CharacterSheet, w srd521.Weapon) string {
-	ability := map[string]string{"strength": "Strength", "dexterity": "Dexterity"}[srd521.WeaponAbility(sheet, w)]
+	ability := map[string]string{"strength": "Strength", "dexterity": "Dexterity", "charisma": "Charisma"}[srd521.WeaponAbility(sheet, w)]
 	reach := fmt.Sprintf("melee, reach %d feet", w.ReachFeet())
 	if w.Ranged() {
 		reach = fmt.Sprintf("ranged, %d/%d feet", w.Range.NormalFeet, w.Range.LongFeet)
@@ -34,7 +34,7 @@ func weaponOption(sheet *srd521.CharacterSheet, w srd521.Weapon) string {
 		damage, critical = fmt.Sprintf("%d + %s", w.Damage.Flat, ability), fmt.Sprintf("%d + %s", w.Damage.Flat, ability)
 	}
 	text := fmt.Sprintf("%s, %s, %s: %s %s; critical hit: %s.", w.Name, hands, reach, damage, w.Damage.Type, critical)
-	if w.Has("finesse") {
+	if w.Has("finesse") && ability != "Charisma" {
 		text += " Finesse uses the higher of Strength and Dexterity."
 	}
 	return text

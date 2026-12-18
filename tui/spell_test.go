@@ -1869,3 +1869,210 @@ func TestTUIPrayerHitDiceCancelAndRetry(t *testing.T) {
 		t.Fatalf("retry lost choices: %+v", m.requests)
 	}
 }
+
+func TestTUIHallucinatoryWitnessCancelConfirmAndRetry(t *testing.T) {
+	self := uuid.New()
+	m := &spellMock{max: 10, targets: []game.ActionTarget{{ID: self, Label: "Self"}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	entry := srd521.HallucinatoryTerrainSpell + ":" + srd521.HallucinatoryWitness
+	command := "/spell " + entry + " 1"
+	send(command)
+	if a.spellRequest == nil || m.entry != entry || m.slot != 0 {
+		t.Fatalf("preview: %s %d", m.entry, m.slot)
+	}
+	send("/cancel-spell")
+	if a.spellRequest != nil || len(m.requests) != 0 {
+		t.Fatal("cancel sent a cast")
+	}
+	send(command)
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.spellRequest != nil {
+		t.Fatalf("retry changed intent or receipt identity: %+v", m.requests)
+	}
+	if got := m.requests[0]; got.Intent.EntryID != entry || got.Intent.SlotLevel != 0 || !reflect.DeepEqual(got.TargetIDs, []uuid.UUID{self}) {
+		t.Fatalf("source entry or targets changed: %+v", got)
+	}
+}
+
+func TestTUIResilientSphereAdmission(t *testing.T) {
+	jar := uuid.New()
+	m := &spellMock{targets: []game.ActionTarget{{ID: jar, Label: "Known jar"}}}
+	m.fail = true
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
+	a = model.(App)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/spell resilient-sphere slot=4")
+	if !strings.Contains(a.narrativeView().View(), "Known jar") {
+		t.Fatal("known scoped object unavailable")
+	}
+	send("/spell resilient-sphere slot=4 1")
+	send("/cancel-spell")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	send("/spell resilient-sphere slot=4 1")
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || m.requests[0].TargetID != jar || !reflect.DeepEqual(m.requests[0], m.requests[1]) {
+		t.Fatalf("invalid cancel/retry %+v", m.requests)
+	}
+}
+
+func TestTUIScryingObservationCancelConfirmAndRetry(t *testing.T) {
+	self := uuid.New()
+	m := &spellMock{max: 10, targets: []game.ActionTarget{{ID: self, Label: "Self"}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	entry := srd521.ScryingSpell + ":observe"
+	command := "/spell " + entry + " 1"
+	send(command)
+	if a.spellRequest == nil || m.entry != entry || m.slot != 0 {
+		t.Fatalf("preview: %s %d", m.entry, m.slot)
+	}
+	send("/cancel-spell")
+	if a.spellRequest != nil || len(m.requests) != 0 {
+		t.Fatal("cancel sent a cast")
+	}
+	send(command)
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.spellRequest != nil {
+		t.Fatalf("retry changed intent or receipt identity: %+v", m.requests)
+	}
+	if got := m.requests[0]; got.Intent.EntryID != entry || got.Intent.SlotLevel != 0 || !reflect.DeepEqual(got.TargetIDs, []uuid.UUID{self}) {
+		t.Fatalf("source entry or targets changed: %+v", got)
+	}
+}
+
+func TestTUISunburstOverlapSpellCancelAndRetry(t *testing.T) {
+	area := uuid.New()
+	m := &spellMock{max: 1, targets: []game.ActionTarget{{ID: area, Label: "Ruled Sunburst area"}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/spell sunburst slot=9 1")
+	if a.spellRequest == nil || m.entry != "sunburst" || m.slot != 9 {
+		t.Fatal("preview")
+	}
+	send("/cancel-spell")
+	if a.spellRequest != nil || len(m.requests) != 0 {
+		t.Fatal("cancel sent")
+	}
+	send("/spell sunburst slot=9 1")
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].TargetID != area || a.spellRequest != nil {
+		t.Fatal("retry changed identity")
+	}
+}
+
+func TestTUIScryingFixedLocationCancelConfirmAndRetry(t *testing.T) {
+	self := uuid.New()
+	m := &spellMock{max: 10, targets: []game.ActionTarget{{ID: self, Label: "Self"}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	entry := srd521.ScryingSpell + ":location"
+	command := "/spell " + entry + " slot=5 1"
+	send(command)
+	if a.spellRequest == nil || m.entry != entry || m.slot != 5 {
+		t.Fatalf("preview: %s %d", m.entry, m.slot)
+	}
+	send("/cancel-spell")
+	if a.spellRequest != nil || len(m.requests) != 0 {
+		t.Fatal("cancel sent a cast")
+	}
+	send(command)
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.spellRequest != nil {
+		t.Fatalf("retry changed intent or receipt identity: %+v", m.requests)
+	}
+	if got := m.requests[0]; got.Intent.EntryID != entry || got.Intent.SlotLevel != 5 || !reflect.DeepEqual(got.TargetIDs, []uuid.UUID{self}) {
+	}
+}
+
+func TestTUISummonDragonLevelSixCancelConfirmAndRetry(t *testing.T) {
+	self := uuid.New()
+	m := &spellMock{max: 10, targets: []game.ActionTarget{{ID: self, Label: "Self"}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	entry := srd521.SummonDragonSpell
+	command := "/spell " + entry + " slot=6 1"
+	send(command)
+	if a.spellRequest == nil || m.entry != entry || m.slot != 6 {
+		t.Fatalf("preview: %s %d", m.entry, m.slot)
+	}
+	send("/cancel-spell")
+	if a.spellRequest != nil || len(m.requests) != 0 {
+		t.Fatal("cancel sent a cast")
+	}
+	send(command)
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.spellRequest != nil {
+		t.Fatalf("retry changed intent or receipt identity: %+v", m.requests)
+	}
+	if got := m.requests[0]; got.Intent.EntryID != entry || got.Intent.SlotLevel != 6 || !reflect.DeepEqual(got.TargetIDs, []uuid.UUID{self}) {
+		t.Fatalf("source entry or targets changed: %+v", got)
+	}
+}

@@ -59,6 +59,8 @@ type StoredAction struct {
 	MovementRuling       *MovementRuling       `json:"-"`
 	SceneWeather         *ScenePrecipitation   `json:"-"`
 	OilMembership        *OilSquareRuling
+	SeemingObservation   *SeemingObservationPlan  `json:"-"`
+	SeemingDismiss       *SeemingDismissPlan      `json:"-"`
 	DisguiseObservation  *DisguiseObservationPlan `json:"-"`
 	MissileClock         *MissileClock
 	ResourcefulRecipient uuid.UUID                  `json:"-"`
@@ -279,7 +281,16 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	if err != nil {
 		return nil, err
 	}
-	if srd521.WeaponAttackerClass(sheet) == "" {
+	if options.TrueStrike != "" {
+		if !equipped {
+			preview.Reason = "True Strike must use the equipped weapon in its own attack."
+			return result, nil
+		}
+		if reason := trueStrikeReason(pc.Stats, sheet, pc.Level, weapon, properties); reason != "" {
+			preview.Reason = reason
+			return result, nil
+		}
+	} else if srd521.WeaponAttackerClass(sheet) == "" {
 		preview.Reason = "Weapon attacks need a character whose weapon training Edda knows: the Fighter, or an isolated Barbarian, Cleric, Druid, Fighter, Monk, Paladin, Ranger, Rogue or Warlock."
 		return result, nil
 	}
@@ -341,7 +352,12 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		preview.Reason = reason
 		return result, nil
 	}
-	modifier, err := srd521.WeaponModifier(sheet, weapon)
+	var modifier srd521.Value
+	if options.TrueStrike != "" {
+		modifier, err = srd521.TrueStrikeModifier(sheet, weapon)
+	} else {
+		modifier, err = srd521.WeaponModifier(sheet, weapon)
+	}
 	if err != nil {
 		preview.Reason = err.Error()
 		return result, nil
@@ -437,6 +453,8 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	}
 	preview.Costs = []ActionCost{{ResourceID: "attack-action", Amount: 1}}
 	switch {
+	case options.TrueStrike != "":
+		preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
 	case options.Nick:
 		preview.Costs = nil
 		preview.Options = append(preview.Options, "Nick: the Light property's extra attack, made as part of the Attack action you took this turn, without the Bonus Action. It needs a different Light weapon from the one that attack used, once per turn, and its damage adds no positive ability modifier.")
@@ -449,6 +467,14 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	}
 	preview.CostStatus = "fixture-only"
 	preview.SourceIDs = []string{"srd-5.2.1:content/d20-tests/attack-rolls", weapon.SourceID, "srd-5.2.1:content/damage/critical-hits"}
+	if options.TrueStrike != "" {
+		preview.SourceIDs = append(preview.SourceIDs, srd521.SourceID(srd521.TrueStrikeSpell))
+		if n := srd521.TrueStrikeRadiantDice(pc.Level); n > 0 {
+			preview.Options = append(preview.Options, fmt.Sprintf("On a hit: +%dd6 Radiant damage regardless of the weapon damage type (twice those dice on a critical hit).", n))
+		}
+
+		preview.Options = append(preview.Options, "True Strike: one Magic action; the equipped weapon uses Charisma for its attack and damage. Somatic gestures, no voice, slot, or extra Attack action.")
+	}
 	if note, source := srd521.ChampionCriticalPreview(sheet); note != "" {
 		preview.Options = append(preview.Options, note)
 		preview.SourceIDs = append(preview.SourceIDs, source)

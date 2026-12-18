@@ -60,24 +60,50 @@ func targetArmorClass(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, targ
 // transaction, after the Resistances its properties hold. It returns its Hit
 // Points, the damage it takes and the halving that applied, if any.
 func damageCreature(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, part srd521.DamagePart, encounter *combat.Encounter) (int, int, *srd521.ResistanceReceipt, error) {
+	target, err := readCreatureDamageTarget(ctx, tx, campaignID, creatureID)
+	if err != nil {
+		return 0, 0, nil, err
+	}
+	damage, resisted, err := target.mitigate(ctx, tx, campaignID, creatureID, part, encounter)
+	if err != nil {
+		return 0, 0, nil, err
+	}
+	hp, taken, err := target.commit(ctx, tx, campaignID, creatureID, part.Type, damage, encounter)
+	return hp, taken, resisted, err
+}
+
+type creatureDamageTarget struct {
+	coatingRaw  []byte
+	hp          int
+	resistances []srd521.ResistanceSource
+	foe         *srd521.FoeStatBlock
+	block       *srd521.Monster
+}
+
+func readCreatureDamageTarget(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID) (*creatureDamageTarget, error) {
 	var hp int
 	var stored, target, coatingRaw []byte
 	if err := tx.QueryRow(ctx, `SELECT COALESCE(hp,0),properties->'srd521_resistances',properties->'srd521_target',properties->'srd521_oil_coating' FROM npcs WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, creatureID, campaignID).Scan(&hp, &stored, &target, &coatingRaw); err != nil {
-		return 0, 0, nil, err
+		return nil, err
 	}
 	resistances, err := srd521.DecodeResistances(stored)
 	if err != nil {
-		return 0, 0, nil, err
+		return nil, err
 	}
 	// A roster foe's stat block has its own Immunities, Vulnerabilities and
 	// Resistances.
 	foe, block, err := game.RosterFoe(target)
 	if err != nil {
-		return 0, 0, nil, ErrActionRefresh
+		return nil, ErrActionRefresh
 	}
-	if block != nil {
+	return &creatureDamageTarget{coatingRaw: coatingRaw, hp: hp, resistances: resistances, foe: foe, block: block}, nil
+}
+
+func (t *creatureDamageTarget) mitigate(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, part srd521.DamagePart, encounter *combat.Encounter) (int, *srd521.ResistanceReceipt, error) {
+	resistances := slices.Clone(t.resistances)
+	if t.block != nil {
 		var own []srd521.ResistanceSource
-		part.Amount, own = srd521.StatBlockDamage(*block, part.Type, part.Amount)
+		part.Amount, own = srd521.StatBlockDamage(*t.block, part.Type, part.Amount)
 		resistances = append(resistances, own...)
 	}
 	// A Petrified creature has Resistance to all damage.
@@ -90,49 +116,55 @@ func damageCreature(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.
 		resistances = slices.DeleteFunc(resistances, func(s srd521.ResistanceSource) bool { return srd521.IsPhysicalDamage(s.DamageType) })
 	}
 	damage, resisted, err := srd521.ApplyResistance(resistances, part)
-	if err != nil {
-		return 0, 0, nil, err
-	}
-	if damage == 0 {
-		return hp, 0, resisted, nil
+	if err != nil || damage == 0 {
+		return damage, resisted, err
 	}
 	if part.Type == "fire" {
-		coating, err := srd521.DecodeOilCoating(coatingRaw)
+		coating, err := srd521.DecodeOilCoating(t.coatingRaw)
 		if err != nil {
-			return 0, 0, nil, err
+			return 0, nil, err
 		}
 		now, err := damageClock(ctx, tx, campaignID, encounter)
 		if err != nil {
-			return 0, 0, nil, err
+			return 0, nil, err
 		}
 		if coating.Live(now) {
 			bonus := srd521.OilBonusFire
-			if block != nil {
-				bonus, _ = srd521.StatBlockDamage(*block, part.Type, bonus)
+			if t.block != nil {
+				bonus, _ = srd521.StatBlockDamage(*t.block, part.Type, bonus)
 			}
 			part.Amount += bonus
 			damage, resisted, err = srd521.ApplyResistance(resistances, part)
 			if err != nil {
-				return 0, 0, nil, err
+				return 0, nil, err
 			}
 			resisted = srd521.WithBurningOil(resisted, part.Amount, damage)
 		}
 	}
+	return damage, resisted, nil
+}
+
+func (t *creatureDamageTarget) commit(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, damageType string, damage int, encounter *combat.Encounter) (int, int, error) {
+	hp := t.hp
+	var err error
+	if damage == 0 {
+		return hp, 0, nil
+	}
 	// Undead Fortitude: a Zombie that would drop to 0 Hit Points makes a
 	// Constitution saving throw and may stay at 1.
-	if foe != nil && foe.Slug == srd521.FoeZombie && damage >= hp && hp > 0 {
-		if damage, err = undeadFortitude(ctx, *foe, hp, damage, part.Type, encounter); err != nil {
-			return 0, 0, nil, err
+	if t.foe != nil && t.foe.Slug == srd521.FoeZombie && damage >= hp && hp > 0 {
+		if damage, err = undeadFortitude(ctx, *t.foe, hp, damage, damageType, encounter); err != nil {
+			return 0, 0, err
 		}
 	}
 	before := hp
 	now, err := damageClock(ctx, tx, campaignID, encounter)
 	if err != nil {
-		return 0, 0, nil, err
+		return 0, 0, err
 	}
 	death, err := json.Marshal(srd521.NewDeathRecord(now, srd521.DeathByDamage))
 	if err != nil {
-		return 0, 0, nil, err
+		return 0, 0, err
 	}
 	// Damage that kills the creature also records when, for revival rules.
 	err = tx.QueryRow(ctx, `UPDATE npcs SET hp=GREATEST(0,hp-$1),alive=(hp-$1>0),properties=CASE WHEN alive AND hp-$1<=0 THEN jsonb_set(COALESCE(properties,'{}'::jsonb),'{`+srd521.DeathRecordKey+`}',$4::jsonb) ELSE properties END,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 RETURNING hp`, damage, creatureID, campaignID, death).Scan(&hp)
@@ -153,7 +185,7 @@ func damageCreature(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.
 	if err == nil {
 		err = recordCharmEnded(ctx, tx, campaignID, encounter.EndOnDamage(creatureID))
 	}
-	return hp, damage, resisted, err
+	return hp, damage, err
 }
 
 // confirmAcidArrow rolls the attack, applies the immediate damage, spends the

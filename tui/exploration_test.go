@@ -605,7 +605,13 @@ func TestTUIMajorImageReadOnlyObserver(t *testing.T) {
 
 func (m *explorationMock) PreviewMajorObservation(_ context.Context, _ uuid.UUID, actor uuid.UUID, mode string) (*game.ActionPreview, error) {
 	intent := game.ActionIntent{ActorID: actor, Kind: mode}
-	if mode == srd521.MajorImageStudy || mode == srd521.SilentImageStudy || mode == srd521.DisguiseStudy {
+	if _, ok := srd521.ParseSeemingStudy(mode); ok {
+		intent.Kind = srd521.AbilityCheck
+		intent.EntryID = mode
+	} else if prefix, raw, ok := strings.Cut(mode, ":"); ok && (prefix == srd521.SeemingTouch || prefix == srd521.SeemingDismiss) {
+		intent.Kind = prefix
+		intent.EntryID = raw
+	} else if mode == srd521.MajorImageStudy || mode == srd521.SilentImageStudy || mode == srd521.DisguiseStudy {
 		intent.Kind = srd521.AbilityCheck
 		intent.EntryID = mode
 	}
@@ -699,5 +705,52 @@ func TestTUIDisguiseSelfStudyAndContact(t *testing.T) {
 	u.send("/confirm-touch-disguise-self")
 	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || u.a.records.gm.disguiseTouchRequest != nil {
 		t.Fatal("retry identity")
+	}
+}
+
+func TestTUISeemingReadOnly(t *testing.T) {
+	m := &explorationMock{}
+	u := newExplorationTUI(t, m)
+	actor := uuid.New()
+	u.send("/observe-seeming " + actor.String())
+	u.send("/confirm-observe-seeming")
+	if len(m.requests) != 0 || u.a.records.gm.disguiseStudyRequest != nil {
+		t.Fatal("read-only committed")
+	}
+}
+
+func TestTUISeemingInspectionAndDismissal(t *testing.T) {
+	m := &explorationMock{}
+	u := newExplorationTUI(t, m)
+	observer, recipient, cast := uuid.New(), uuid.New(), uuid.New()
+	u.send("/study-seeming " + observer.String() + " " + recipient.String())
+	p := u.a.records.gm.seemingStudyRequest
+	if p == nil || p.Intent.ActorID != observer || p.Intent.Kind != srd521.AbilityCheck || p.Intent.EntryID != srd521.SeemingStudyEntry(recipient) {
+		t.Fatalf("study %+v", p)
+	}
+	u.send("/cancel-study-seeming")
+	if len(m.requests) != 0 || u.a.records.gm.seemingStudyRequest != nil {
+		t.Fatal("cancel")
+	}
+	u.send("/touch-seeming " + observer.String() + " " + recipient.String())
+	p = u.a.records.gm.seemingTouchRequest
+	if p == nil || p.Intent.ActorID != observer || p.Intent.Kind != srd521.SeemingTouch || p.Intent.EntryID != recipient.String() {
+		t.Fatalf("contact %+v", p)
+	}
+	m.fail = true
+	u.send("/confirm-touch-seeming")
+	m.fail = false
+	u.send("/confirm-touch-seeming")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) {
+		t.Fatal("retry")
+	}
+	u.send("/dismiss-seeming " + cast.String())
+	p = u.a.records.gm.seemingDismissRequest
+	if p == nil || p.Intent.Kind != srd521.SeemingDismiss || p.Intent.EntryID != cast.String() {
+		t.Fatalf("dismiss %+v", p)
+	}
+	u.send("/cancel-dismiss-seeming")
+	if len(m.requests) != 2 || u.a.records.gm.seemingDismissRequest != nil {
+		t.Fatal("dismiss cancel")
 	}
 }
