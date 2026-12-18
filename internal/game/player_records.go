@@ -60,6 +60,7 @@ func PlayerItemProperties(raw []byte) map[string]any {
 	if json.Unmarshal(raw, &fields) != nil {
 		return map[string]any{}
 	}
+	delete(fields, srd521.MagicMouthItemKey)
 	delete(fields, srd521.InstantSummonsObjectKey)
 	delete(fields, srd521.InstantSummonsGemKey)
 	if fields["srd521_id"] == srd521.MissileWandID {

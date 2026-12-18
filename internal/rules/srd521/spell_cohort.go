@@ -746,6 +746,7 @@ type CohortCastReceipt struct {
 	// SlowCast is the Somatic-failure draw of a Slowed caster's spell.
 	SlowCast       *SlowCastReceipt    `json:"slow_cast,omitempty"`
 	Identified     *IdentifiedObject   `json:"identified,omitempty"`
+	MagicMouth     *MagicMouthMark     `json:"magic_mouth,omitempty"`
 	InstantSummons *InstantSummonsMark `json:"instant_summons,omitempty"`
 	Glibness       *GlibnessReceipt    `json:"glibness,omitempty"`
 	Dead           *DeadReceipt        `json:"dead,omitempty"`

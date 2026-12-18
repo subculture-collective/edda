@@ -131,6 +131,16 @@ func ReadIdentifyFinding(ctx context.Context, db statedb.DBTX, campaign, actor, 
 		}
 		r.Ongoing = append(r.Ongoing, "Instant Summons")
 	}
+	if marks, e := srd521.DecodeMagicMouthMarks(raw); e != nil {
+		return nil, nil
+	} else if len(marks) > 0 {
+		for _, m := range marks {
+			if m.Declaration.Object != item || m.StartedAt > now {
+				return nil, nil
+			}
+		}
+		r.Ongoing = append(r.Ongoing, "Magic Mouth")
+	}
 	// Read only the item-bound Light records, never other characters' stats.
 	lights, err := db.Query(ctx, `SELECT stats#>'{srd521,casting,light}' FROM player_characters WHERE campaign_id=$1 AND stats#>>'{srd521,casting,light,item_id}'=$2 ORDER BY id`+suffix, campaign, item.String())
 	if err != nil {

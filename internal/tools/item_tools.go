@@ -426,6 +426,7 @@ func (h *ModifyItemHandler) Handle(ctx context.Context, args map[string]any) (*T
 	// The invisibly inscribed source IDs are server-only even when an ordinary
 	// model item-note update returns the merged public properties.
 	visible := maps.Clone(mergedProperties)
+	delete(visible, srd521.MagicMouthItemKey)
 	delete(visible, srd521.InstantSummonsObjectKey)
 	delete(visible, srd521.InstantSummonsGemKey)
 	formatted := formatItemDescription(item.Name, item.Description, item.ItemType, item.Rarity, visible)

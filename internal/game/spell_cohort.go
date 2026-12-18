@@ -130,6 +130,7 @@ type CohortPlan struct {
 	Lore           *srd521.LegendLoreSubject
 	IvoryStrips    []CohortMaterial
 	Identify       []IdentifyFinding
+	MagicMouth     *MagicMouthPlan
 	InstantSummons *InstantSummonsPlan
 	Glibness       *GlibnessPlan
 	Dead           *DeadPlan
@@ -1825,6 +1826,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		worn = []bool{blocked == ""}
 	}
 	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot, plan.BreathType}
+	if plan.Spell.ID == srd521.MagicMouthSpell {
+		revision = append(revision, plan.MagicMouth)
+	}
 	if plan.Spell.ID == srd521.InstantSummonsSpell {
 		revision = append(revision, plan.InstantSummons)
 	}
@@ -1867,6 +1871,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	preview.CostStatus = "fixture-only"
 	preview.SourceIDs = []string{"srd-5.2.1:content/spells/" + spell.ID}
 	preview.Options = []string{spell.Label + ": " + cohortRules[spell.ID]}
+	if spell.ID == srd521.MagicMouthSpell && plan.MagicMouth != nil {
+		d := plan.MagicMouth.Declaration
+		preview.Options = append(preview.Options, fmt.Sprintf("Confirm your spoken message (%d seconds): %s", d.DeliverySeconds, d.Message), fmt.Sprintf("Your %s trigger: %s; repeat: %t", d.TriggerSense, d.Trigger, *d.Repeat))
+	}
 	if spell.ID == srd521.InstantSummonsSpell && plan.InstantSummons != nil {
 		preview.Options = append(preview.Options, fmt.Sprintf("Retain unused sapphire %s worth %d GP; this physical sapphire cannot be used for any other Instant Summons marking.", plan.InstantSummons.GemName, plan.InstantSummons.Gem.ValueGP))
 	}
@@ -2000,6 +2008,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RestorationDustID, Amount: 1})
 	case srd521.LegendLoreSpell, srd521.DivinationSpell, srd521.FindFamiliarSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.IncenseID, Amount: 1})
+	case srd521.MagicMouthSpell:
+		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.MagicMouthJadeID, Amount: 1})
 	case srd521.ContinualFlameSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RubyDustID, Amount: 1})
 	case srd521.TrueSeeingSpell:
