@@ -138,6 +138,7 @@ type CohortPlan struct {
 	DispelHigher     bool
 	ThoughtAttention *ThoughtAttention
 	EvokerPotentSave bool
+	MajorImageMove *MajorImageMovePlan
 	// Material is the owned costly component the cast consumes.
 	Material           *CohortMaterial
 	Lore               *srd521.LegendLoreSubject
@@ -1379,8 +1380,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 		return result, nil
 	}
-	if spell.ID == srd521.MajorImageSpell && (envelope.Build.Class != "sorcerer" || intent.SlotLevel != 3 || choice != "" || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
-		preview.Reason = "Major Image currently supports only the isolated Sorcerer initial level 3 cast. Movement and slot 4+ persistence remain unavailable."
+	if spell.ID == srd521.MajorImageSpell && (envelope.Build.Class != "sorcerer" || !((choice == "" && intent.SlotLevel == 3) || (choice == srd521.MajorImageMove && intent.SlotLevel == 0)) || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
+		preview.Reason = "Major Image currently supports the isolated Sorcerer initial level 3 cast and its own slotless Magic movement. Slot 4+ persistence remains unavailable."
 		return result, nil
 	}
 	if spell.ID == srd521.MinorIllusionSpell && (envelope.Build.Class != "sorcerer" || (choice != srd521.MinorIllusionSound && choice != srd521.MinorIllusionImage) || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
@@ -2141,7 +2142,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		revision = append(revision, plan.PrivateSanctum)
 	}
 	if plan.Spell.ID == srd521.MajorImageSpell {
-		revision = append(revision, plan.MajorImage)
+		revision = append(revision, plan.MajorImage, plan.MajorImageMove)
 	}
 	if plan.Spell.ID == srd521.MinorIllusionSpell {
 		revision = append(revision, plan.Illusion)
@@ -2340,7 +2341,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			return result, nil
 		}
 		switch choice {
-		case srd521.CohortBreak:
+		case srd521.MajorImageMove, srd521.CohortBreak:
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
 		case srd521.CohortShake:
 			preview.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}

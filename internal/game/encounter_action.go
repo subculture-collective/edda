@@ -351,8 +351,8 @@ func conditionReason(stats []byte, hp int, encounter *combat.Encounter, intent A
 }
 
 func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, lock bool) (*StoredAction, error) {
-	if intent.Kind == srd521.MajorImageObserve {
-		return prepareMajorImageObservation(ctx, database, campaign, pc, intent)
+	if intent.Kind == srd521.MajorImageObserve || intent.Kind == srd521.MajorImageTouch || (intent.Kind == srd521.AbilityCheck && intent.EntryID == srd521.MajorImageStudy) {
+		return prepareMajorImageObservation(ctx, database, campaign, pc, intent, lock)
 	}
 	if intent.Kind == srd521.MinorIllusionTouch || (intent.Kind == srd521.AbilityCheck && (intent.EntryID == srd521.MinorIllusionStudy || intent.EntryID == srd521.MinorIllusionImageStudy)) {
 		return prepareIllusionStudy(ctx, database, campaign, pc, intent, lock)

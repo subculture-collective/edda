@@ -218,3 +218,200 @@ func TestIntegrationMajorImageInitialSensorySource(t *testing.T) {
 		t.Fatal("replacement concentration still observed")
 	}
 }
+
+func TestIntegrationMajorImageMovementAndDiscernment(t *testing.T) {
+	f := newSorcererTable(t, 13)
+	f.entitleCasting([]string{srd521.MajorImageSpell}, nil)
+	build, err := srd521.SupportedBuildForConcept("Human Cleric", "Acolyte")
+	f.must(err)
+	stats, err := build.Stats()
+	f.must(err)
+	newObserver := func(name string) uuid.UUID {
+		var id uuid.UUID
+		f.must(testPool.QueryRow(t.Context(), `INSERT INTO player_characters(campaign_id,user_id,name,stats,hp,max_hp,level,status,abilities,current_location_id) VALUES($1,$2,$3,$4,10,10,1,'active','[]',$5)RETURNING id`, f.campaign, testUserID, name, stats, f.location()).Scan(&id))
+		return id
+	}
+	first, second, unruled := newObserver("Studying observer"), newObserver("Reach observer"), newObserver("Unruled observer")
+	en := f.featureEngine()
+	route := func(user uuid.UUID) http.Handler {
+		q := statedb.New(testPool)
+		logger := log.New(io.Discard)
+		c := &handlers.CampaignHandlers{Queries: q, Logger: logger}
+		a := &handlers.ActionHandlers{Queries: q, Engine: en, Logger: logger}
+		h := &handlers.CharacterHandlers{Queries: q, Pool: testPool, Logger: logger}
+		r := chi.NewRouter()
+		r.Use(auth.NewNoOpMiddleware(user).Authenticate)
+		r.Route("/campaigns/{id}", func(r chi.Router) {
+			rr := c.CampaignRoutes(r)
+			rr.Put("/character/major-image", handlers.AnyRulesWrite, a.SetMajorImageRuling)
+			rr.Put("/character/major-image-move", handlers.AnyRulesWrite, a.SetMajorImageMoveRuling)
+			rr.Get("/character/action-preview", h.PreviewAction)
+			rr.Get("/action", a.GetActionReceipt)
+			rr.Get("/character", h.GetCharacter)
+		})
+		return r
+	}
+	client, foreign := route(testUserID), route(uuid.New())
+	call := func(r http.Handler, method, path, body string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(method, "/campaigns/"+f.campaign.String()+path, strings.NewReader(body)))
+		return w
+	}
+	n := 120
+	yes := true
+	d := srd521.MajorImageRuling{Scene: f.location(), Point: "Old doorway", Distance: &n, ClearPath: &yes, Visible: &yes, Kind: "creature", Dimensions: []int{6, 4, 3}, Appearance: "A robed figure standing still", Sound: "A quiet greeting", Smell: "Cedar", Temperature: "neutral", Observers: []uuid.UUID{first, second}, TouchObservers: []uuid.UUID{second}}
+	author := func() *httptest.ResponseRecorder {
+		return call(client, "PUT", "/character/major-image", encodeJSON(t, map[string]any{"actor_id": f.actor, "ruling": d}))
+	}
+	if rec := author(); rec.Code != 204 {
+		t.Fatalf("initial %d %s", rec.Code, rec.Body)
+	}
+	origin := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.cast("major-image", 3), f.actor)))
+	path := func(id uuid.UUID, mode string) string {
+		base := "/character/action-preview?actor_id=" + id.String()
+		if mode == srd521.MajorImageStudy {
+			return base + "&kind=ability-check&entry_id=" + mode
+		}
+		return base + "&kind=" + mode
+	}
+	preview := func(id uuid.UUID, mode string) *game.ActionPreview {
+		rec := call(client, "GET", path(id, mode), "")
+		if rec.Code != 200 {
+			t.Fatalf("preview %d %s", rec.Code, rec.Body)
+		}
+		var p game.ActionPreview
+		f.must(json.Unmarshal(rec.Body.Bytes(), &p))
+		return &p
+	}
+	if preview(unruled, srd521.MajorImageStudy).Available || preview(first, srd521.MajorImageTouch).Available {
+		t.Fatal("unruled observer or contact")
+	}
+	p := preview(first, srd521.MajorImageStudy)
+	terminal, err := en.PreviewMajorObservation(t.Context(), f.campaign, first, srd521.MajorImageStudy)
+	if err != nil || !terminal.Available || terminal.ExpectedRevision != p.ExpectedRevision {
+		t.Fatalf("Study terminal %+v %v", terminal, err)
+	}
+	bad := receiptAs[srd521.MajorImageStudyReceipt](t, f.roll(f.request(p, uuid.Nil), 1))
+	if bad.Discerned || bad.DC != nil {
+		t.Fatalf("failed %+v", bad)
+	}
+	p = preview(first, srd521.MajorImageStudy)
+	req := f.request(p, uuid.Nil)
+	f.rollsBack(req, []int{20}, actionStages...)
+	req, result := f.races(req, 20)
+	f.replays(req, result)
+	good := receiptAs[srd521.MajorImageStudyReceipt](t, result)
+	if !good.Discerned || good.Cast != origin.MajorImage.Cast || good.DC != nil || good.Skill != "investigation" {
+		t.Fatalf("Study %+v", good)
+	}
+	observed := func(id uuid.UUID) string { return strings.Join(preview(id, srd521.MajorImageObserve).Options, " ") }
+	if view := observed(first); !strings.Contains(view, "see through") || !strings.Contains(view, "sound is faint") || !strings.Contains(view, "smell is faint") || !strings.Contains(view, "temperature is faint") {
+		t.Fatalf("discerning view %s", view)
+	}
+	if view := observed(second); strings.Contains(view, "see through") || !strings.Contains(view, d.Appearance) {
+		t.Fatalf("other observer %s", view)
+	}
+	// Current and destination range are independent; an effect can relocate
+	// to a GM-known point that the caster cannot see, without affecting physics.
+	oldDistance, newDistance := 120, 120
+	no := false
+	dest := d
+	dest.Point = "New alcove"
+	dest.Distance = &newDistance
+	dest.Visible = &no
+	dest.ClearPath = &no
+	dest.Appearance = "The robed figure now walks and gestures"
+	dest.Sound = "The figure says: Good evening"
+	move := srd521.MajorImageMoveRuling{Cast: origin.MajorImage.Cast, FromAction: origin.MajorImage.Cast, PriorPoint: d.Point, CurrentDistance: &oldDistance, Destination: dest}
+	authorize := func(r http.Handler) *httptest.ResponseRecorder {
+		return call(r, "PUT", "/character/major-image-move", encodeJSON(t, map[string]any{"actor_id": f.actor, "ruling": move}))
+	}
+	if rec := authorize(foreign); rec.Code < 400 {
+		t.Fatal("foreign move")
+	}
+	oldDistance = 121
+	if rec := authorize(client); rec.Code < 400 {
+		t.Fatal("old point out of range")
+	}
+	oldDistance = 120
+	newDistance = 121
+	if rec := authorize(client); rec.Code < 400 {
+		t.Fatal("new point out of range")
+	}
+	newDistance = 120
+	move.FromAction = uuid.New()
+	if rec := authorize(client); rec.Code < 400 {
+		t.Fatal("foreign cast revision")
+	}
+	move.FromAction = origin.MajorImage.Cast
+	if rec := authorize(client); rec.Code != 204 {
+		t.Fatalf("move ruling %d %s", rec.Code, rec.Body)
+	}
+	f.refused(castIntent("major-image:move-image", 3), "slotless")
+	for _, field := range []string{"verbal", "somatic", "focus"} {
+		f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,ARRAY['srd521','casting',$2],'false')WHERE id=$1`, f.actor, field)
+	}
+	p = f.cast("major-image:move-image", 0)
+	if len(p.Costs) != 1 || p.Costs[0].ResourceID != "magic-action" {
+		t.Fatalf("move cost %+v", p)
+	}
+	preMoveStudy := f.request(preview(second, srd521.MajorImageStudy), uuid.Nil)
+	mr := f.request(p, f.actor)
+	f.rollsBack(mr, nil, actionStages...)
+	mr, result = f.races(mr)
+	f.replays(mr, result)
+	moved := receiptAs[srd521.CohortCastReceipt](t, result)
+	if moved.MajorImage.Cast != origin.MajorImage.Cast || moved.MajorImage.Latest == nil || *moved.MajorImage.Latest != mr.ActionID || moved.SlotLevel != 0 || moved.SlotsBefore != moved.SlotsAfter || moved.After.ID != origin.After.ID || moved.After.ExpiresAt != origin.After.ExpiresAt {
+		t.Fatalf("move %+v", moved)
+	}
+	f.refused(castIntent("major-image:move-image", 0), "current cast and point")
+	if _, err := en.ConfirmAction(t.Context(), f.campaign, preMoveStudy); err == nil {
+		t.Fatal("stale observer revision")
+	}
+	if view := observed(first); !strings.Contains(view, "see through") || !strings.Contains(view, move.Destination.Point) {
+		t.Fatalf("discerning lost movement %s", view)
+	}
+	if view := observed(second); !strings.Contains(view, move.Destination.Sound) || !strings.Contains(view, move.Destination.Appearance) || strings.Contains(view, "see through") {
+		t.Fatalf("new depiction %s", view)
+	}
+	p = preview(second, srd521.MajorImageTouch)
+	if !p.Available || p.Modifier != nil || p.Costs[0].ResourceID != "object-interaction" {
+		t.Fatalf("contact %+v", p)
+	}
+	req = f.request(p, uuid.Nil)
+	f.rollsBack(req, nil, actionStages...)
+	req, result = f.races(req)
+	f.replays(req, result)
+	touch := receiptAs[srd521.MajorImageTouchReceipt](t, result)
+	if !touch.Discerned || touch.Cast != origin.MajorImage.Cast {
+		t.Fatalf("touch %+v", touch)
+	}
+	if rec := call(client, "GET", "/action?action_id="+req.ActionID.String(), ""); rec.Code != 200 || !strings.Contains(rec.Body.String(), "passes through") {
+		t.Fatalf("private contact %d %s", rec.Code, rec.Body)
+	}
+	if !strings.Contains(observed(second), "see through") || len(preview(unruled, srd521.MajorImageObserve).Options) != 0 {
+		t.Fatal("contact observer isolation")
+	}
+	// A second independently authored move keeps the original cast and both
+	// observer receipts; old current action cannot be reused.
+	move.FromAction = mr.ActionID
+	move.PriorPoint = move.Destination.Point
+	move.Destination.Point = "Third arch"
+	move.Destination.Appearance = "The robed figure bows"
+	move.Destination.Sound = "The figure says good night"
+	if rec := authorize(client); rec.Code != 204 {
+		t.Fatalf("second movement %d %s", rec.Code, rec.Body)
+	}
+	third := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.cast("major-image:move-image", 0), f.actor)))
+	if third.MajorImage.Cast != origin.MajorImage.Cast || !strings.Contains(observed(first), "Third arch") || !strings.Contains(observed(second), "see through") {
+		t.Fatal("latest move provenance or discernment")
+	}
+	// Time and original slot unchanged even after multiple source decisions.
+	if f.slotSpent(3) != 1 || third.After.ExpiresAt != origin.After.ExpiresAt {
+		t.Fatal("slot or duration changed")
+	}
+	f.act(srd521.EndConcentration, "", uuid.Nil)
+	if len(preview(first, srd521.MajorImageObserve).Options) != 0 {
+		t.Fatal("ended movement still visible")
+	}
+}

@@ -1835,6 +1835,23 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		} else if !fixtureResolution.Success() {
 			narrative += " Inspect Tactical Mind to explicitly use or decline; no d10 rolled or Second Wind spent."
 		}
+	} else if prepared.MajorObservation != nil && prepared.MajorObservation.Touch {
+		touched, err := confirmMajorImageTouch(ctx, tx, campaignID, pc, prepared, request)
+		if err != nil {
+			return nil, err
+		}
+		receipt = touched
+		tool = "srd_illusion_interaction"
+		label = "Interact with observed depiction"
+		narrative = touched.OutcomeText
+	} else if prepared.MajorObservation != nil {
+		check, err := confirmMajorImageStudy(ctx, tx, campaignID, pc, sheet, prepared, request, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt = check
+		label = "Study observed depiction"
+		narrative = check.OutcomeText
 	} else if prepared.IllusionStudy != nil && prepared.IllusionStudy.Touch {
 		touched, err := confirmIllusionTouch(ctx, tx, campaignID, pc, prepared, request)
 		if err != nil {
@@ -2373,7 +2390,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 	}
-	if prepared.IllusionStudy != nil || (prepared.Cohort != nil && (prepared.Cohort.Spell.ID == srd521.MinorIllusionSpell || prepared.Cohort.Spell.ID == srd521.MajorImageSpell)) {
+	if prepared.MajorObservation != nil || prepared.IllusionStudy != nil || (prepared.Cohort != nil && (prepared.Cohort.Spell.ID == srd521.MinorIllusionSpell || prepared.Cohort.Spell.ID == srd521.MajorImageSpell)) {
 		historyNarrative = "A private sound action was confirmed."
 		historyCalls, err = marshalAppliedToolCalls([]AppliedToolCall{{Tool: tool, Result: nil}})
 		if err != nil {

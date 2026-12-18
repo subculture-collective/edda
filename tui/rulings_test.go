@@ -296,3 +296,35 @@ func TestTUIMajorImageRuling(t *testing.T) {
 		t.Fatalf("ruling %+v", m.writes)
 	}
 }
+
+func (m *rulingMock) SetMajorImageMoveRuling(_ context.Context, _, owner, actor uuid.UUID, d srd521.MajorImageMoveRuling) error {
+	if owner == m.owner && actor == m.actor && d.Destination.Scene == m.from && d.Destination.ValidMove() {
+		m.writes = append(m.writes, "major-image-move")
+	}
+	return nil
+}
+func TestTUIMajorImageMoveRuling(t *testing.T) {
+	m := &rulingMock{owner: uuid.New(), actor: uuid.New(), from: uuid.New(), to: uuid.New()}
+	u := newExplorationTUI(t, &m.explorationMock)
+	u.a.engine = m
+	u.a.campaign.CreatedBy = dbutil.ToPgtype(m.owner)
+	u.a.campaign.Status = "active"
+	u.a.campaign.RulesVersion = "srd-5.2.1"
+	u.a.enableRulings(m.owner)
+	u.send("/gm")
+	n := 120
+	no := false
+	cast := uuid.New()
+	d := srd521.MajorImageMoveRuling{Cast: cast, FromAction: cast, PriorPoint: "Old point", CurrentDistance: &n, Destination: srd521.MajorImageRuling{Scene: m.from, Point: "New point", Distance: &n, ClearPath: &no, Visible: &no, Kind: "creature", Dimensions: []int{6, 4, 3}, Appearance: "Walking figure", Sound: "Good evening", Smell: "Cedar", Temperature: "neutral", Observers: []uuid.UUID{m.to}}}
+	raw, _ := json.Marshal(d)
+	u.send("/gm major-image-move " + string(raw))
+	u.send("/cancel-gm")
+	if len(m.writes) != 0 {
+		t.Fatal("cancel wrote")
+	}
+	u.send("/gm major-image-move " + string(raw))
+	u.send("/confirm-gm")
+	if len(m.writes) != 1 || m.writes[0] != "major-image-move" {
+		t.Fatalf("ruling %+v", m.writes)
+	}
+}

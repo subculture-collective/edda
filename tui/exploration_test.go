@@ -602,3 +602,38 @@ func TestTUIMajorImageReadOnlyObserver(t *testing.T) {
 		t.Fatal("observer selection or read-only violated")
 	}
 }
+
+func (m *explorationMock) PreviewMajorObservation(_ context.Context, _ uuid.UUID, actor uuid.UUID, mode string) (*game.ActionPreview, error) {
+	intent := game.ActionIntent{ActorID: actor, Kind: mode}
+	if mode == srd521.MajorImageStudy {
+		intent.Kind = srd521.AbilityCheck
+		intent.EntryID = mode
+	}
+	return &game.ActionPreview{Available: true, ExpectedRevision: "major-study", Intent: intent, Options: []string{"The figure is visible."}}, nil
+}
+func TestTUIMajorImageStudyAndContact(t *testing.T) {
+	m := &explorationMock{}
+	u := newExplorationTUI(t, m)
+	actor := uuid.New()
+	u.send("/study-major-image " + actor.String())
+	p := u.a.records.gm.majorStudyRequest
+	if p == nil || p.Intent.ActorID != actor || p.Intent.EntryID != srd521.MajorImageStudy {
+		t.Fatalf("Study %+v", p)
+	}
+	u.send("/cancel-study-major-image")
+	if len(m.requests) != 0 || u.a.records.gm.majorStudyRequest != nil {
+		t.Fatal("cancel committed")
+	}
+	u.send("/touch-major-image " + actor.String())
+	p = u.a.records.gm.majorTouchRequest
+	if p == nil || p.Intent.ActorID != actor || p.Intent.Kind != srd521.MajorImageTouch {
+		t.Fatalf("contact %+v", p)
+	}
+	m.fail = true
+	u.send("/confirm-touch-major-image")
+	m.fail = false
+	u.send("/confirm-touch-major-image")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || u.a.records.gm.majorTouchRequest != nil {
+		t.Fatal("retry identity")
+	}
+}

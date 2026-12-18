@@ -34,3 +34,24 @@ func TestMajorImageInitialExactSource(t *testing.T) {
 		t.Fatal("unseen")
 	}
 }
+
+func TestMajorImageMoveRangeAndSource(t *testing.T) {
+	n := 120
+	yes := true
+	no := false
+	actor := uuid.New()
+	d := MajorImageRuling{Scene: uuid.New(), Point: "Old", Distance: &n, ClearPath: &yes, Visible: &yes, Kind: "creature", Dimensions: []int{6, 4, 3}, Appearance: "A figure", Sound: "Greeting", Smell: "Cedar", Temperature: "neutral", Observers: []uuid.UUID{actor}}
+	m := MajorImageMark{Cast: uuid.New(), Caster: uuid.New(), Start: 100, DC: 17, Ruling: d}
+	dest := d
+	dest.Point = "New"
+	dest.Visible = &no
+	dest.ClearPath = &no
+	move := MajorImageMoveRuling{Cast: m.Cast, FromAction: m.Cast, PriorPoint: d.Point, CurrentDistance: &n, Destination: dest}
+	if !move.ValidFor(m) || dest.Valid() || !dest.ValidMove() {
+		t.Fatal("movement incorrectly requires cast visibility")
+	}
+	n = 121
+	if move.ValidFor(m) {
+		t.Fatal("range")
+	}
+}
