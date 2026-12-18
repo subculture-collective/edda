@@ -10,13 +10,15 @@ interface NutritionPlan {
   zero_streak: number;
   tracked: boolean;
   water_tracked?:boolean;
+  goodberry_covered?:boolean;
+  goodberry_partial?:boolean;
   waterskins?:{id:string;name:string;quantity:number}[];
   last_reason?: string;
   rations: { id:string;name:string;quantity:number }[];
 }
 interface Scene { actor_id:string;location_id:string|null;nutrition?:NutritionPlan }
 interface Declaration {
-  actor_id:string;location_id:string;revision:string;portion_quarters?:number;whole_day:true;
+  actor_id:string;location_id:string;revision:string;portion_quarters?:number;whole_day:true;goodberry_nourished?:true;
   water?:{pints:number;source?:string;available_pints?:number;waterskin_id?:string;fills?:number[];empty_before_after?:true};
   item_id?:string;discard_remaining?:true;
 }
@@ -49,10 +51,11 @@ export function NutritionDayControl({campaignId,actorId}:{campaignId:string;acto
   function review(event:FormEvent<HTMLFormElement>){
     event.preventDefault();
     const data=new FormData(event.currentTarget);
-    const num=Number(portion);
+    const berry=portion==='berry',num=berry?4:Number(portion);
+    if(food&&berry&&!plan.goodberry_covered)return;
     if(data.get('whole_day')!=='yes'||food&&(!portion||num<0||num>4))return;
     const item=plan.rations.find(r=>r.id===data.get('ration'));
-    if(food&&num>0&&!item)return;
+    if(food&&!berry&&num>0&&!item)return;
     if(food&&num>0&&num<4&&data.get('discard')!=='yes')return;
     const pints=Number(water);
     let waterBody:Declaration['water'];
@@ -69,17 +72,19 @@ export function NutritionDayControl({campaignId,actorId}:{campaignId:string;acto
     }
     save.reset();
     setDraft({day:plan.day,seconds:plan.seconds_remaining,body:{actor_id:actorId,location_id:location,revision:plan.revision,whole_day:true,
-      ...(food&&{portion_quarters:num}),...(food&&num>0&&{item_id:item?.id}),...(food&&num>0&&num<4&&{discard_remaining:true}),...(waterBody&&{water:waterBody})}});
+      ...(food&&{portion_quarters:num}),...(food&&berry&&{goodberry_nourished:true}),...(food&&!berry&&num>0&&{item_id:item?.id}),...(food&&num>0&&num<4&&{discard_remaining:true}),...(waterBody&&{water:waterBody})}});
   }
   return <section aria-label="Daily food settlement" className="my-3 space-y-3 text-sm">
     <h3 className="font-semibold">Daily food and water settlement</h3>
     <p>Campaign day {plan.day}. {plan.zero_streak} consecutive completed days without food.</p>
+    {plan.goodberry_covered&&<p>Actual Goodberry nourishment covers this entire day; no ration is required.</p>}
+    {plan.goodberry_partial&&<p>Partial-day Goodberry nourishment is not a known ration fraction. Only an independently full ration can settle that food intake here.</p>}
     {plan.tracked&&<p>The tracked day's food must be settled before advancing past midnight.</p>}
     {plan.water_tracked&&<p>The tracked day’s water must also be settled before advancing past midnight.</p>}
     {plan.last_reason&&<p>Last private {plan.water_tracked?'intake':'food'} receipt: {plan.last_reason}</p>}
     {save.isSuccess&&<p role="status">{save.data.reason}</p>}
     {draft?<div className="space-y-2">
-      <p>{draft.body.portion_quarters!==undefined&&<>Settle all food for day {draft.day}: {draft.body.portion_quarters===0?'no food eaten':`eat ${draft.body.portion_quarters}/4 of one actual day package`}.
+      <p>{draft.body.portion_quarters!==undefined&&<>Settle all food for day {draft.day}: {draft.body.goodberry_nourished?'actual full-day Goodberry nourishment (no ration)':draft.body.portion_quarters===0?'no food eaten':`eat ${draft.body.portion_quarters}/4 of one actual day package`}.
        {draft.body.discard_remaining&&` Discard the remaining ${4-(draft.body.portion_quarters??0)}/4.`} </>}{draft.body.water&&<>Settle all water for day {draft.day}: drank {draft.body.water.pints} of 8 required pints, {draft.body.water.pints<4?'automatic Exhaustion':draft.body.water.pints===8?'unlock dehydration recovery only':'no automatic gain'}. {draft.body.water.source&&`Actual source ${draft.body.water.source}; ${draft.body.water.fills?.join(', ')} pint fills, each fully drunk.`} </>} Advance exactly to next midnight ({draft.seconds} seconds). {draft.body.portion_quarters!==undefined&&<> For food, less than half but more than zero requires DC 10 Constitution. No food for five consecutive days automatically gains one Exhaustion level.</>}</p>
       {save.isError&&<p role="alert">Delivery unconfirmed. Retry this exact confirmation to recover the saved receipt without repeating the intake.</p>}
       <button type="button" className={button} disabled={save.isPending} onClick={()=>save.mutate(draft.body)}>{save.isError?'Retry same confirmation':draft.body.water?'Confirm daily intake':'Confirm food day'}</button>
@@ -89,8 +94,10 @@ export function NutritionDayControl({campaignId,actorId}:{campaignId:string;acto
         {!plan.water_tracked&&<option value="food">Food only</option>}{!plan.tracked&&<option value="water">Water only</option>}<option value="both">Food and water</option>
       </select></label>}
       {food&&<><label className="block">Whole day's food<select className={field} required value={portion} onChange={e=>{setPortion(e.target.value);save.reset()}}>
-        <option value="">Choose actual intake</option><option value="0">No food eaten</option>
-        {!!plan.rations.length&&<><option value="1">Quarter of daily ration</option><option value="2">Half of daily ration</option><option value="3">Three quarters of daily ration</option><option value="4">Full daily ration</option></>}
+        <option value="">Choose actual intake</option>
+        {plan.goodberry_covered?<option value="berry">Full day sustained by actual Goodberry</option>:<>
+        {!plan.goodberry_partial&&<option value="0">No food eaten</option>}
+        {!!plan.rations.length&&<>{!plan.goodberry_partial&&<><option value="1">Quarter of daily ration</option><option value="2">Half of daily ration</option><option value="3">Three quarters of daily ration</option></>}<option value="4">Full daily ration</option></>}</>}
       </select></label>
       {!!portion&&Number(portion)>0&&<label className="block">Known carried day-ration package<select name="ration" required className={field}>
         <option value="">Choose package</option>{plan.rations.map(r=><option key={r.id} value={r.id}>{r.name} ({r.quantity})</option>)}</select></label>}

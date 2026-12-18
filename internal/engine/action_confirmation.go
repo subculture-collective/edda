@@ -149,6 +149,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		} else if request.TargetID != pc.ID && !((request.Intent.Kind == srd521.ConsumableUse || (request.Intent.Kind == srd521.SpellCast && (request.Intent.EntryID == "cure-wounds" || request.Intent.EntryID == "shield-of-faith"))) && prepared.HealingTarget(request.TargetID) != nil) {
 			return nil, ErrActionRefresh
 		}
+	} else if prepared.Item != nil && prepared.Item.Goodberry != nil && prepared.Item.Goodberry.Give {
+		if !slices.ContainsFunc(preview.Targets, func(t game.ActionTarget) bool { return t.ID == request.TargetID && t.UnavailableReason == "" }) {
+			return nil, ErrActionRefresh
+		}
 	} else if request.Intent.Kind == srd521.AllyAid {
 		// The target is the prepared ally who helps, never the player.
 		if prepared.HealingTarget(request.TargetID) == nil {
@@ -2313,6 +2317,33 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			}
 		}
 		historyCalls, err = marshalAppliedToolCalls([]AppliedToolCall{{Tool: tool, Result: state}})
+		if err != nil {
+			return nil, err
+		}
+	}
+	// The public encounter projection must remain intact, but the selected
+	// physical berry UUID belongs only to the holder's private action receipt.
+	if prepared.Item != nil && prepared.Item.Goodberry != nil {
+		private, ok := receipt.(*srd521.ItemReceipt)
+		if !ok || private.Goodberry == nil {
+			return nil, ErrActionRefresh
+		}
+		public := *private
+		public.ItemID = ""
+		var fields map[string]json.RawMessage
+		if err := json.Unmarshal(encoded, &fields); err != nil {
+			return nil, err
+		}
+		raw, err := json.Marshal(&public)
+		if err != nil {
+			return nil, err
+		}
+		fields["receipt"] = raw
+		safe, err := json.Marshal(fields)
+		if err != nil {
+			return nil, err
+		}
+		historyCalls, err = marshalAppliedToolCalls([]AppliedToolCall{{Tool: tool, Result: safe}})
 		if err != nil {
 			return nil, err
 		}

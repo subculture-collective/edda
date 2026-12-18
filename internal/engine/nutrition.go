@@ -88,6 +88,12 @@ func (e *Engine) DeclareNutritionDay(ctx context.Context, campaign, owner uuid.U
 	}
 	r := &game.NutritionReceipt{Kind: "nutrition-day", RulesVersion: "srd-5.2.1", Closure: uuid.New(), Day: plan.Day, TimeBefore: plan.Now, TimeAfter: plan.Day * srd521.NutritionDaySeconds}
 	if d.Quarters != nil {
+		if plan.GoodberryCovered != d.GoodberryNourished {
+			return nil, conflict("Use actual complete Goodberry coverage only when the full day is sustained.")
+		}
+		if plan.GoodberryPartial && *d.Quarters < 4 {
+			return nil, conflict("Partial-day Goodberry coverage is not a known ration fraction; this daily outcome needs adjudication.")
+		}
 		rule, err := srd521.ResolveNutritionDay(plan.ZeroStreak, *d.Quarters)
 		if err != nil {
 			return nil, err
@@ -95,7 +101,11 @@ func (e *Engine) DeclareNutritionDay(ctx context.Context, campaign, owner uuid.U
 		r.Quarters = *d.Quarters
 		r.ZeroStreak = rule.ZeroStreak
 		r.SourceIDs = []string{srd521.MalnutritionSource}
-		if r.Quarters > 0 {
+		if d.GoodberryNourished {
+			r.GoodberryNourished = true
+			r.SourceIDs = append(r.SourceIDs, srd521.SourceID(srd521.GoodberrySpell))
+			r.Reason = fmt.Sprintf("Day %d: wholly sustained by actual consumed Goodberry coverage; no ration spent.", r.Day)
+		} else if r.Quarters > 0 {
 			var ration *game.NutritionRation
 			for i := range plan.Rations {
 				if plan.Rations[i].ID == *d.Item {

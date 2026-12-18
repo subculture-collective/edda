@@ -95,6 +95,12 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		if food := g.scene.Nutrition; food != nil {
 			text += fmt.Sprintf("Daily food: campaign day %d; %d whole days without food. ", food.Day, food.ZeroStreak)
+			if food.GoodberryCovered {
+				text += "Actual Goodberry covers this full day. /gm food berry or /gm water berry PINTS ... if water tracked. "
+			}
+			if food.GoodberryPartial {
+				text += "Partial Goodberry nourishment is not a ration fraction. "
+			}
 			if food.WaterTracked {
 				text += "Daily water also must be settled at midnight. "
 			}
@@ -286,7 +292,14 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 				break
 			}
 			d := game.NutritionDeclaration{Actor: s.Actor, Location: *s.Location, Revision: s.Nutrition.Revision, WholeDay: &yes, Water: &game.WaterDeclaration{Pints: &n}}
-			if fields[2] != "skip" {
+			if fields[2] == "berry" {
+				q := 4
+				d.Quarters = &q
+				d.GoodberryNourished = true
+				if !s.Nutrition.GoodberryCovered {
+					break
+				}
+			} else if fields[2] != "skip" {
 				parts := strings.Split(fields[2], ":")
 				q, err := strconv.Atoi(parts[0])
 				if err != nil || q < 0 || q > 4 {
@@ -353,6 +366,21 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 				break
 			}
 			summary = fmt.Sprintf("Settle day %d: actual food %s; %d of 8 required water pints, source %s measured %d pints, fills %v each fully drunk and waterskin empty afterward. Advance exactly to midnight; below half gains an Exhaustion level, full unlocks dehydration recovery only", s.Nutrition.Day, fields[2], n, d.Water.Source, d.Water.Available, d.Water.Fills)
+			g.pending = func() tea.Msg {
+				r, err := service.DeclareNutritionDay(ctx, campaign, owner, d)
+				return gmFoodSavedMsg{r, err}
+			}
+		case fields[1] == "food" && len(fields) == 3 && fields[2] == "berry" && s.Location != nil && s.Nutrition != nil && s.Nutrition.GoodberryCovered && !s.Nutrition.WaterTracked:
+			yes := true
+			q := 4
+			d := game.NutritionDeclaration{Actor: s.Actor, Location: *s.Location, Revision: s.Nutrition.Revision, Quarters: &q, WholeDay: &yes, GoodberryNourished: true}
+			service, ok := a.engine.(interface {
+				DeclareNutritionDay(context.Context, uuid.UUID, uuid.UUID, game.NutritionDeclaration) (*game.NutritionReceipt, error)
+			})
+			if !ok {
+				break
+			}
+			summary = "Settle full day of actual Goodberry nourishment, no ration spent; advance exactly to midnight."
 			g.pending = func() tea.Msg {
 				r, err := service.DeclareNutritionDay(ctx, campaign, owner, d)
 				return gmFoodSavedMsg{r, err}

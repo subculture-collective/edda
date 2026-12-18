@@ -15,12 +15,16 @@ export function EquipmentPacks(props: InventoryProps) {
     <InventoryAction {...props} mode="consult" />
     <InventoryAction {...props} mode="armor" />
     <InventoryAction {...props} mode="lamp" />
+    <InventoryAction {...props} mode="berry eat" />
+    <InventoryAction {...props} mode="berry give" />
   </>;
 }
 
-function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode: 'unpack' | 'tool check' | 'writing' | 'consult' | 'armor' | 'lamp' }) {
+function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode: 'unpack' | 'tool check' | 'writing' | 'consult' | 'armor' | 'lamp' | 'berry eat' | 'berry give' }) {
   const unpack = mode === 'unpack';
   const [storage, label, action] = {
+    'berry eat':['berry-eat','Eat Goodberry','Eat Goodberry'],
+    'berry give':['berry-give','Give Goodberry','Give Goodberry'],
     unpack: ['pack', 'Equipment packs', 'Unpack equipment'],
     writing: ['writing', 'Writing supplies', 'Write on parchment'],
     armor: ['armor', 'Leather Armor', 'Change armor'],
@@ -36,6 +40,7 @@ function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode:
       const lamp = item.quantity === 1 && (props.srd521_id === 'lamp' || props.srd521_item === 'srd-5.2.1:content/items/lamp/variant/standard');
       return lamp ? ['ignite', 'extinguish'].map(op => ({ entry: item.id + ':lamp-' + op, label: op + ' ' + item.name })) : [];
     }
+    if(mode==='berry eat'||mode==='berry give')return String(item.properties.srd521_id)==='goodberry'&&item.quantity===1?[{entry:item.id+(mode==='berry eat'?':eat':':give'),label:item.name+' ('+item.id.slice(0,8)+')'}]:[];
     if (mode === 'writing') return item.can_write ? (item.quantity >= 10 ? [1, 10] : [1]).map(n => ({
       entry: item.id + ':write-' + n, label: item.name + ' — ' + n + (n === 1 ? ' sheet' : ' sheets'),
     })) : [];
@@ -49,6 +54,7 @@ function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode:
     try { return JSON.parse(sessionStorage.getItem(key) ?? 'null') as PreparedAction | null; } catch { return null; }
   });
   const restored = useRef(pending?.action_id);
+  const [selectedTarget,setSelectedTarget]=useState('');
   const [saved, setSaved] = useState<TurnResponse>();
   const preview = useMutation({ mutationFn: (entry: string) => previewCharacterAction(campaignId, { actor_id: actorId, kind: mode === 'armor' ? (inventory.data?.find(i => i.id === entry)?.equipped ? 'equipment-remove' : 'equipment-equip') : 'item-use', entry_id: entry }) });
   const clear = useCallback(() => {
@@ -84,21 +90,22 @@ function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode:
     {saved && <section role="region" aria-label={`Saved ${mode} result`}>{saved.narrative}</section>}
     {!pending && !p?.available && choices.map(item => <button key={item.entry} type="button" className={button}
       disabled={preview.isPending} onClick={() => {
-        setSaved(undefined); confirm.reset(); preview.mutate(item.entry);
+        setSaved(undefined); setSelectedTarget(''); confirm.reset(); preview.mutate(item.entry);
       }}>Preview {mode} {item.label}</button>)}
     {preview.isError && <p role="alert">Could not preview this item.</p>}
     {p && !p.available && <p>{p.reason}</p>}
     {p?.available && <>
       <p>{p.options.join(' ')}</p>
+      {mode==='berry give'&&<label>Co-located recipient<select aria-label="Co-located recipient" value={selectedTarget} onChange={e=>setSelectedTarget(e.target.value)}><option value="">Choose actual recipient</option>{p.targets.filter(t=>!t.unavailable_reason).map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select></label>}
       <button type="button" className={button} onClick={() => preview.reset()}>Cancel {mode}</button>
     </>}
     {confirm.isError && <p role="alert">{pending ? 'Could not confirm delivery. Retry the same action.' : 'Action changed. Preview again.'}</p>}
     {(pending || p?.available) && <button type="button" className={button}
-      disabled={confirm.isPending}
+      disabled={confirm.isPending||(!pending&&mode==='berry give'&&!selectedTarget)}
       onClick={() => {
         if (pending) { restored.current = undefined; confirm.mutate(pending); return; }
         if (!p) return;
-        const request = { action_id: crypto.randomUUID(), expected_revision: p.expected_revision, intent: p.intent };
+        const request = { action_id: crypto.randomUUID(), expected_revision: p.expected_revision, intent: p.intent, ...(mode==='berry give'&&{target_id:selectedTarget}) };
         setPending(request);
         try { sessionStorage.setItem(key, JSON.stringify(request)); } catch { /* In-memory retry still works. */ }
         preview.reset();

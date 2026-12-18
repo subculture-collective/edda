@@ -133,7 +133,7 @@ func confirmRanger(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 		if err != nil {
 			return err
 		}
-		tag, err := tx.Exec(ctx, `INSERT INTO items(campaign_id,player_character_id,name,description,item_type,rarity,properties,quantity) SELECT $1,$2,'Goodberry','A berry made by the Goodberry spell; it lasts 24 hours.','consumable','common',$3::jsonb,1 FROM generate_series(1,$4::int)`, campaignID, pc.ID, properties, srd521.GoodberryCount)
+		tag, err := tx.Exec(ctx, `WITH created AS (INSERT INTO items(campaign_id,player_character_id,name,description,item_type,rarity,properties,quantity) SELECT $1,$2,'Goodberry','A berry made by the Goodberry spell; it lasts 24 hours.','consumable','common',$3::jsonb,1 FROM generate_series(1,$4::int) RETURNING id) INSERT INTO srd521_goodberry_sources(item_id,campaign_id,cast_id,caster_id,holder_id,created_at,expires_at) SELECT id,$1,$5,$2,$2,$6,$7 FROM created`, campaignID, pc.ID, properties, srd521.GoodberryCount, request.ActionID, r.TimeAfter, r.TimeAfter+srd521.GoodberrySeconds)
 		if err != nil {
 			return err
 		}

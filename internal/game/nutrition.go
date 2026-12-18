@@ -21,14 +21,15 @@ const NutritionKey = "srd521_nutrition"
 const NutritionTool = "gm_nutrition_day"
 
 type NutritionDeclaration struct {
-	Actor    uuid.UUID         `json:"actor_id"`
-	Location uuid.UUID         `json:"location_id"`
-	Revision string            `json:"revision"`
-	Water    *WaterDeclaration `json:"water,omitempty"`
-	Quarters *int              `json:"portion_quarters"`
-	WholeDay *bool             `json:"whole_day"`
-	Discard  *bool             `json:"discard_remaining,omitempty"`
-	Item     *uuid.UUID        `json:"item_id,omitempty"`
+	GoodberryNourished bool              `json:"goodberry_nourished,omitempty"`
+	Actor              uuid.UUID         `json:"actor_id"`
+	Location           uuid.UUID         `json:"location_id"`
+	Revision           string            `json:"revision"`
+	Water              *WaterDeclaration `json:"water,omitempty"`
+	Quarters           *int              `json:"portion_quarters"`
+	WholeDay           *bool             `json:"whole_day"`
+	Discard            *bool             `json:"discard_remaining,omitempty"`
+	Item               *uuid.UUID        `json:"item_id,omitempty"`
 }
 
 func (d NutritionDeclaration) Validate() error {
@@ -41,7 +42,7 @@ func (d NutritionDeclaration) Validate() error {
 		}
 	}
 	if d.Quarters == nil {
-		if d.Item != nil || d.Discard != nil {
+		if d.Item != nil || d.Discard != nil || d.GoodberryNourished {
 			return fmt.Errorf("Food not tracked uses no ration.")
 		}
 		return nil
@@ -49,6 +50,12 @@ func (d NutritionDeclaration) Validate() error {
 	n := *d.Quarters
 	if n < 0 || n > 4 {
 		return fmt.Errorf("Unknown daily food portion.")
+	}
+	if d.GoodberryNourished {
+		if n != 4 || d.Item != nil || d.Discard != nil {
+			return fmt.Errorf("Actual full-day Goodberry nourishment uses no ration.")
+		}
+		return nil
 	}
 	if n == 0 {
 		if d.Item != nil || d.Discard != nil {
@@ -76,23 +83,24 @@ func (d NutritionDeclaration) Hash() string {
 }
 
 type NutritionReceipt struct {
-	Water        *WaterReceipt             `json:"water,omitempty"`
-	Kind         string                    `json:"kind"`
-	RulesVersion string                    `json:"rules_version"`
-	Closure      uuid.UUID                 `json:"closure_id"`
-	Day          int                       `json:"day"`
-	TimeBefore   int                       `json:"time_before"`
-	TimeAfter    int                       `json:"time_after"`
-	Quarters     int                       `json:"portion_quarters"`
-	Discarded    int                       `json:"discarded_quarters"`
-	ZeroStreak   int                       `json:"zero_streak"`
-	RationID     *uuid.UUID                `json:"ration_id,omitempty"`
-	RationSource *uuid.UUID                `json:"ration_source,omitempty"`
-	Check        *srd521.CheckReceipt      `json:"check,omitempty"`
-	Exhaustion   *srd521.ExhaustionReceipt `json:"exhaustion,omitempty"`
-	Unlocked     []string                  `json:"unlocked,omitempty"`
-	SourceIDs    []string                  `json:"source_ids"`
-	Reason       string                    `json:"reason"`
+	GoodberryNourished bool                      `json:"goodberry_nourished,omitempty"`
+	Water              *WaterReceipt             `json:"water,omitempty"`
+	Kind               string                    `json:"kind"`
+	RulesVersion       string                    `json:"rules_version"`
+	Closure            uuid.UUID                 `json:"closure_id"`
+	Day                int                       `json:"day"`
+	TimeBefore         int                       `json:"time_before"`
+	TimeAfter          int                       `json:"time_after"`
+	Quarters           int                       `json:"portion_quarters"`
+	Discarded          int                       `json:"discarded_quarters"`
+	ZeroStreak         int                       `json:"zero_streak"`
+	RationID           *uuid.UUID                `json:"ration_id,omitempty"`
+	RationSource       *uuid.UUID                `json:"ration_source,omitempty"`
+	Check              *srd521.CheckReceipt      `json:"check,omitempty"`
+	Exhaustion         *srd521.ExhaustionReceipt `json:"exhaustion,omitempty"`
+	Unlocked           []string                  `json:"unlocked,omitempty"`
+	SourceIDs          []string                  `json:"source_ids"`
+	Reason             string                    `json:"reason"`
 }
 
 type NutritionDay struct {
@@ -126,7 +134,7 @@ func ReadNutritionHistory(stats []byte) (*NutritionHistory, error) {
 	for i, d := range h.Days {
 		r := d.Receipt
 		rule, err := srd521.ResolveNutritionDay(streak, r.Quarters)
-		if err != nil || d.Hash == "" || r.Kind != "nutrition-day" || r.Closure == uuid.Nil || r.Day != first+i || r.TimeBefore/srd521.NutritionDaySeconds+1 != r.Day || r.TimeAfter != r.Day*srd521.NutritionDaySeconds || r.TimeBefore >= r.TimeAfter || r.ZeroStreak != rule.ZeroStreak || ((r.Quarters > 0) != (r.RationID != nil && r.RationSource != nil)) || r.Quarters > 0 && r.Discarded != 4-r.Quarters || r.Quarters == 0 && r.Discarded != 0 {
+		if err != nil || d.Hash == "" || r.Kind != "nutrition-day" || r.Closure == uuid.Nil || r.Day != first+i || r.TimeBefore/srd521.NutritionDaySeconds+1 != r.Day || r.TimeAfter != r.Day*srd521.NutritionDaySeconds || r.TimeBefore >= r.TimeAfter || r.ZeroStreak != rule.ZeroStreak || ((r.Quarters > 0 && !r.GoodberryNourished) != (r.RationID != nil && r.RationSource != nil)) || (r.GoodberryNourished && (r.Quarters != 4 || r.RationID != nil || r.RationSource != nil)) || r.Quarters > 0 && r.Discarded != 4-r.Quarters || r.Quarters == 0 && r.Discarded != 0 {
 			return nil, fmt.Errorf("Unreadable nutrition day history.")
 		}
 		streak = rule.ZeroStreak
@@ -165,6 +173,8 @@ type NutritionRation struct {
 }
 
 type NutritionPlan struct {
+	GoodberryCovered bool                   `json:"goodberry_covered,omitempty"`
+	GoodberryPartial bool                   `json:"goodberry_partial,omitempty"`
 	WaterTracked     bool                   `json:"water_tracked,omitempty"`
 	Waterskins       []NutritionRation      `json:"waterskins"`
 	WaterHistory     *WaterHistory          `json:"-"`
@@ -386,14 +396,18 @@ func PrepareNutritionPlan(ctx context.Context, db statedb.DBTX, c domain.Campaig
 	if err != nil {
 		return nil, err
 	}
-	p := &NutritionPlan{WaterTracked: water != nil, WaterHistory: water, Waterskins: skins, Day: day, SecondsRemaining: day*86400 - now, ZeroStreak: history.PreviousStreak(), Tracked: history != nil, Rations: rations, Now: now, History: history, Sheet: sheet, Conditions: conditions, Bless: bless}
+	covered, partial, err := GoodberryDayCoverage(ctx, db, c.ID, pc.ID, day)
+	if err != nil {
+		return nil, err
+	}
+	p := &NutritionPlan{GoodberryCovered: covered, GoodberryPartial: partial, WaterTracked: water != nil, WaterHistory: water, Waterskins: skins, Day: day, SecondsRemaining: day*86400 - now, ZeroStreak: history.PreviousStreak(), Tracked: history != nil, Rations: rations, Now: now, History: history, Sheet: sheet, Conditions: conditions, Bless: bless}
 	if water != nil {
 		p.LastReason = water.Days[len(water.Days)-1].Receipt.Reason
 	}
 	if history != nil {
 		p.LastReason = history.Days[len(history.Days)-1].Receipt.Reason
 	}
-	facts := []any{pc, now, history, water, sheet.Saves["constitution"], bless}
+	facts := []any{pc, now, history, water, covered, partial, sheet.Saves["constitution"], bless}
 	for _, r := range append(slices.Clone(rations), skins...) {
 		facts = append(facts, []any{r.ID, r.Name, r.Quantity, r.Source, r.Properties})
 	}
@@ -445,6 +459,15 @@ func VerifyNutritionHistory(ctx context.Context, db statedb.DBTX, campaign, acto
 		return false, err
 	}
 	for _, d := range h.Days {
+		if d.Receipt.GoodberryNourished {
+			covered, _, err := GoodberryDayCoverage(ctx, db, campaign, actor, d.Receipt.Day)
+			if err != nil {
+				return false, err
+			}
+			if !covered {
+				return false, nil
+			}
+		}
 		if proof[d.Receipt.Closure.String()+":"+fmt.Sprint(d.Receipt.Day)] != d.Digest() {
 			return false, nil
 		}
