@@ -105,7 +105,10 @@ func rechargeMissileWands(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, c 
 // PreviewRest prepares the ordinary rest action. Only the server clock can trigger recharge.
 func (e *Engine) PreviewRest(ctx context.Context, campaign uuid.UUID, kind string) (*game.ActionPreview, error) {
 	kind, entry, _ := strings.Cut(kind, "+")
-	if kind == srd521.HunterChoice && entry != "" {
+	if kind == srd521.RangerMasteryChoice || strings.HasPrefix(entry, "weapon-mastery=") {
+		entry = strings.ReplaceAll(entry, "_", " ")
+	}
+	if (kind == srd521.HunterChoice || kind == srd521.RangerMasteryChoice) && entry != "" {
 		p, err := e.previewActorAction(ctx, campaign, game.ActionIntent{Kind: kind, EntryID: entry})
 		if err != nil {
 			return nil, err
@@ -113,7 +116,7 @@ func (e *Engine) PreviewRest(ctx context.Context, campaign uuid.UUID, kind strin
 		return p.Preview, nil
 	}
 
-	if (kind != srd521.ShortRest && kind != srd521.LongRest) || (entry != "" && !strings.HasPrefix(entry, "book=") && !strings.HasPrefix(entry, "hunter=")) {
+	if (kind != srd521.ShortRest && kind != srd521.LongRest) || (entry != "" && !strings.HasPrefix(entry, "book=") && !strings.HasPrefix(entry, "hunter=") && !strings.HasPrefix(entry, "weapon-mastery=")) {
 		return nil, ErrActionRefresh
 	}
 	if entry != "" {

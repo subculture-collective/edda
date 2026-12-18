@@ -46,6 +46,54 @@ func prepareLifecycle(ctx context.Context, campaign domain.Campaign, pc domain.P
 	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
 		return nil, err
 	}
+	if intent.Kind == srd521.RangerMasteryChoice {
+		choices, err := srd521.MasteryChoices(pc.Stats)
+		if err != nil {
+			p.Reason = "Saved Weapon Mastery choices are invalid."
+			return r, nil
+		}
+		if intent.EntryID == "list" && srd521.IsClassFeatureFixture(sheet) && envelope.Build.Class == "ranger" {
+			p.Reason = "Select two proficient weapon kinds, or replace one when a Long Rest completes."
+			p.Options = []string{"Available weapon kinds: " + strings.Join(srd521.RangerMasteryWeapons(), ", ") + ".", "Current mastery: " + strings.Join(choices, ", ") + "."}
+			return r, nil
+		}
+		next, err := srd521.RangerMasterySelection(sheet, choices, intent.EntryID, false)
+		if err != nil {
+			p.Reason = err.Error()
+			return r, nil
+		}
+		p.Available, p.Reason, p.Modifier = true, "", nil
+		p.SourceIDs = []string{srd521.RangerMasterySource}
+		p.CostStatus = "fixture-only"
+		p.Options = []string{"Master " + strings.Join(next, " and ") + ". No rest or other action is spent."}
+		return r, nil
+	}
+	if intent.Kind == srd521.LongRest || intent.Kind == srd521.ShortRest {
+		base, choice, ok := srd521.SplitRangerMasteryRest(intent.EntryID)
+		if !ok || choice != "" && (intent.Kind != srd521.LongRest || strings.HasPrefix(base, "stopped-after-")) {
+			p.Reason = "Weapon Mastery replacement requires a completed Long Rest."
+			return r, nil
+		}
+		if choice != "" {
+			current, err := srd521.MasteryChoices(pc.Stats)
+			if err != nil {
+				p.Reason = "Saved Weapon Mastery choices are invalid."
+				return r, nil
+			}
+			next, err := srd521.RangerMasterySelection(sheet, current, choice, true)
+			if err != nil {
+				p.Reason = err.Error()
+				return r, nil
+			}
+			intent.EntryID = base
+			defer func() {
+				if p.Available {
+					p.Options = append(p.Options, "After the Long Rest, your mastered weapon kinds are "+strings.Join(next, " and ")+".")
+					p.SourceIDs = append(p.SourceIDs, srd521.RangerMasterySource)
+				}
+			}()
+		}
+	}
 	if intent.Kind == srd521.HunterChoice {
 		choice, err := srd521.ApplyHunterChoice(&envelope.Build, sheet, intent.EntryID, false)
 		if err != nil {

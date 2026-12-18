@@ -1502,6 +1502,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = effect, "srd_effect", "Spirit Guardians"
 		narrative = fmt.Sprintf("%s Level %d slots %d to %d.", effect.Reason, request.Intent.SlotLevel, effect.SlotsBefore, effect.SlotsAfter)
+	} else if request.Intent.Kind == srd521.RangerMasteryChoice {
+		change, err := saveRangerMastery(ctx, tx, campaignID, pc, sheet, request.Intent.EntryID, false)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = change, "srd_ranger_mastery", "Ranger Weapon Mastery"
+		narrative = "Mastered weapon kinds: " + strings.Join(change.After, " and ") + "."
 	} else if request.Intent.Kind == srd521.HunterChoice {
 		var envelope struct {
 			Build srd521.Build `json:"srd521"`
@@ -1529,6 +1536,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if request.Intent.Kind == srd521.LongRest && (entry == srd521.ResourcefulRest || entry == srd521.ResourcefulShare) {
 			entry = ""
 		}
+		var mastery string
+		entry, mastery, _ = srd521.SplitRangerMasteryRest(entry)
 		var hunter string
 		entry, hunter, _ = srd521.SplitHunterRest(entry)
 		effect, err := srd521.Lifecycle(&envelope.Build, sheet, request.Intent.Kind, entry, request.ActionID.String(), prepared.Clock, dice)
@@ -1553,6 +1562,18 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, effect.HPAfter); err != nil {
 			return nil, err
+		}
+		if mastery != "" {
+			if effect.Recharge == nil || effect.Recharge.Event != srd521.LongRestCompleted {
+				return nil, ErrActionRefresh
+			}
+			change, err := saveRangerMastery(ctx, tx, campaignID, pc, sheet, mastery, true)
+			if err != nil {
+				return nil, err
+			}
+			effect.Reason += " Mastered weapon kinds: " + strings.Join(change.After, " and ") + "."
+			effect.SourceIDs = append(effect.SourceIDs, change.Source)
+			effect.WeaponMastery = change.After
 		}
 		if effect.Recharge != nil && effect.Recharge.Event == srd521.LongRestCompleted && envelope.Build.FeatSelection.Resourceful() {
 			if err := applyResourceful(ctx, tx, campaignID, pc, prepared.ResourcefulRecipient); err != nil {

@@ -77,6 +77,9 @@ export function CharacterSheet({ campaignId, className, initialPreview }: Charac
         <ChampionInitiative key={'champion:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet?.scope.startsWith('multiclass-') && activeCampaignId && <MulticlassAdvancement key={activeCampaignId + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet?.scope.startsWith('ranger-') && character.sheet.scope.endsWith('-features-isolated-fixture') &&
+        character.sheet.capabilities.some(entry => entry.id === 'weapon-mastery') &&
+        <HunterChoices mastery key={'mastery:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
+      {character.sheet?.scope.startsWith('ranger-') && character.sheet.scope.endsWith('-features-isolated-fixture') &&
         character.sheet.capabilities.some(entry => entry.id === 'hunters-prey') &&
         <HunterChoices key={'hunter:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id}
           choices={['colossus-slayer', 'horde-breaker', ...(character.sheet.capabilities.some(entry => entry.id === 'defensive-tactics') ? ['escape-the-horde', 'multiattack-defense'] : [])]} />}

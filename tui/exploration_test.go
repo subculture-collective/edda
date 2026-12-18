@@ -234,7 +234,10 @@ func (m *explorationMock) ConfirmAction(ctx context.Context, campaign uuid.UUID,
 
 func (m *explorationMock) PreviewRest(_ context.Context, _ uuid.UUID, kind string) (*game.ActionPreview, error) {
 	kind, entry, _ := strings.Cut(kind, "+")
-	if entry != "" && kind != srd521.HunterChoice {
+	if kind == srd521.RangerMasteryChoice && entry == "list" {
+		return &game.ActionPreview{Intent: game.ActionIntent{Kind: kind, EntryID: entry}, Options: []string{"Available weapon kinds: Dagger, Longsword."}}, nil
+	}
+	if entry != "" && kind != srd521.HunterChoice && kind != srd521.RangerMasteryChoice {
 		entry = "+" + entry
 	}
 	return &game.ActionPreview{Available: true, ExpectedRevision: "rest", Intent: game.ActionIntent{Kind: kind, EntryID: entry}}, nil
@@ -340,5 +343,30 @@ func TestTUIHunterChoicesUseSharedConfirmation(t *testing.T) {
 	if len(m.requests) != 3 || m.requests[0].Intent.Kind != srd521.HunterChoice || m.requests[0].Intent.EntryID != "colossus-slayer" ||
 		m.requests[1].Intent.Kind != srd521.ShortRest || m.requests[1].Intent.EntryID != "+hunter=horde-breaker" || !reflect.DeepEqual(m.requests[1], m.requests[2]) {
 		t.Fatalf("initial choice/Short Rest retry: %+v", m.requests)
+	}
+}
+
+func TestTUIRangerMasteryCommands(t *testing.T) {
+	m := &explorationMock{}
+	u := newExplorationTUI(t, m)
+	u.send("/rest mastery list")
+	u.shows("Available weapon kinds: Dagger")
+	u.send("/rest mastery Dagger Longsword")
+	u.send("/cancel-rest")
+	u.send("/confirm-rest")
+	if len(m.requests) != 0 {
+		t.Fatal("cancelled mastery submitted")
+	}
+	u.send("/rest mastery Dagger Longsword")
+	u.send("/confirm-rest")
+	u.send("/rest long weapon-mastery=Dagger>Greatsword")
+	m.fail = true
+	u.send("/confirm-rest")
+	m.fail = false
+	u.send("/confirm-rest")
+	if len(m.requests) != 3 || m.requests[0].Intent.Kind != srd521.RangerMasteryChoice ||
+		m.requests[0].Intent.EntryID != "Dagger>Longsword" || m.requests[1].Intent.Kind != srd521.LongRest ||
+		m.requests[1].Intent.EntryID != "+weapon-mastery=Dagger>Greatsword" || !reflect.DeepEqual(m.requests[1], m.requests[2]) {
+		t.Fatalf("initial mastery/Long Rest retry: %+v", m.requests)
 	}
 }

@@ -646,6 +646,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	projectHuntersPrey(sheet, b.Class, f.Subclass, f.HuntersPrey)
 	projectDefensiveTactics(sheet, b.Class, level, f.Subclass, f.DefensiveTactics)
 	if b.Class == "ranger" {
+		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureWeaponMastery, "Weapon Mastery (choose two weapon kinds)", RangerMasterySource, false})
 		projectFeralSenses(sheet, level)
 	}
 	projectChannelSubclass(sheet, b.Class, level, f)
