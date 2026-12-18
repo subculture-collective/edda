@@ -89,6 +89,11 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 		return err
 	}
 	live := fixture != nil && concentration != nil && concentration.StartedAt <= now && concentration.ExpiresAt > now
+	if live {
+		encounter.SetMinorElementalsGround(concentration)
+	} else {
+		encounter.SetMinorElementalsGround(nil)
+	}
 	// Freedom of Movement is saved on the character, so it is read again here.
 	if free, err := srd521.DecodeFreedomOfMovement(caster.Stats); err == nil {
 		for i := range encounter.Actors {

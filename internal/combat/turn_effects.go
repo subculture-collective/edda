@@ -273,6 +273,9 @@ func (e *Encounter) ExpireTurnEffects() []TurnEffect {
 // EndConcentrationEffects ends the effects bound to a Concentration other than
 // the live cast (empty when none is live), and returns them.
 func (e *Encounter) EndConcentrationEffects(live string) []TurnEffect {
+	if c := e.minorElementalsGround; c != nil && c.ID != live {
+		e.minorElementalsGround = nil
+	}
 	var ended []TurnEffect
 	for _, t := range e.TurnEffects {
 		if t.Concentration && t.ID != live {

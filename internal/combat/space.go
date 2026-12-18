@@ -12,6 +12,9 @@ type Space struct {
 	DistanceFeet *int   `json:"distance_feet"`
 	LineOfSight  *bool  `json:"line_of_sight"`
 	Cover        string `json:"cover"`
+	// GroundPath is an explicit ruling that the caster and moving foe share
+	// an unobstructed ground-level route. Distance alone is not one.
+	GroundPath *bool `json:"ground_path,omitempty"`
 	// Light and Obscurement are optional declared rulings at the target's
 	// space (#145). Legacy facts omit them; Sight then fails closed.
 	Light       string `json:"light,omitempty"`

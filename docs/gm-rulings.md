@@ -848,3 +848,17 @@ records the original words, volume, voice and position. No audio is generated.
 A one-shot implant ends after recitation even when nobody hears it. Repeatable
 implants remain available for distinct qualifying events. Public action history
 never contains the spoken message or the trigger details.
+### Conjure Minor Elementals: ground in the Emanation
+
+For the isolated Druid or Wizard cast, set `ground_path: true` on a known
+foe’s existing trusted encounter space ruling only when an unobstructed
+ground-level route between that foe and the caster is confirmed. The existing
+exact distance is still required. The movement owner charges one extra foot
+per foot walked inside the caster’s 15-foot Emanation, including just the
+inside portion of a step crossing the boundary. Overlapping Difficult Terrain
+does not charge twice. The caster and allies are unaffected, as are creatures
+under Freedom of Movement and paths that are airborne or unknown. Movement
+without a resolved path is not interpreted as ground movement.
+
+This uses the actual caster’s live Concentration and ends on its loss or at
+its ten-minute expiry. It does not change the extra damage or slot scaling.
