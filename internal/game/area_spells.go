@@ -318,7 +318,7 @@ func readCohortObjects(ctx context.Context, database statedb.DBTX, campaign doma
 	if lock {
 		locking = " FOR UPDATE OF n"
 	}
-	rows, err := database.Query(ctx, `SELECT n.id,n.name,n.updated_at,n.properties->'`+objectKey+`',n.properties ? '`+BurningKey+`',n.properties->'`+GlassBottleKey+`' FROM npcs n WHERE n.campaign_id=$1 AND n.location_id=$2 AND n.properties ? '`+objectKey+`' AND ($3::uuid[] IS NULL OR n.id=ANY($3)) AND EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved)) ORDER BY n.id`+locking, campaign.ID, *pc.CurrentLocationID, ids)
+	rows, err := database.Query(ctx, `SELECT n.id,n.name,n.updated_at,n.properties->'`+objectKey+`',n.properties ? '`+BurningKey+`',n.properties->'`+GlassBottleKey+`',n.properties->'`+srd521.OilCoatingKey+`' FROM npcs n WHERE n.campaign_id=$1 AND n.location_id=$2 AND n.properties ? '`+objectKey+`' AND ($3::uuid[] IS NULL OR n.id=ANY($3)) AND EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved)) ORDER BY n.id`+locking, campaign.ID, *pc.CurrentLocationID, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -326,8 +326,8 @@ func readCohortObjects(ctx context.Context, database statedb.DBTX, campaign doma
 	var out []CohortTarget
 	for rows.Next() {
 		t := CohortTarget{Kind: "object"}
-		var glass []byte
-		if err := rows.Scan(&t.ID, &t.Name, &t.UpdatedAt, &t.Raw, &t.Burning, &glass); err != nil {
+		var glass, oil []byte
+		if err := rows.Scan(&t.ID, &t.Name, &t.UpdatedAt, &t.Raw, &t.Burning, &glass, &oil); err != nil {
 			return nil, err
 		}
 		var f ObjectFacts
@@ -341,6 +341,13 @@ func readCohortObjects(ctx context.Context, database statedb.DBTX, campaign doma
 		bottle, ok := readGlassBottle(glass)
 		if !ok || bottle != nil && (bottle.HP == 0 || f.ArmorClass != 13 || f.Magical == nil || *f.Magical || *f.Attended || *f.Flammable) {
 			continue
+		}
+		if bottle != nil {
+			coating, err := srd521.DecodeOilCoating(oil)
+			if err != nil {
+				continue
+			}
+			t.OilCoating = coating
 		}
 		t.Object, t.Distance, t.GlassBottle = &f, *f.Distance, bottle
 		out = append(out, t)

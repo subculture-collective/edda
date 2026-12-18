@@ -168,7 +168,7 @@ public history does not include raw item IDs, names, or measured volumes.
 Use the Character > Backpack contents panel, and the GM “Measure Backpack item
 volume” ruling, or the TUI `/gm backpack-volume ITEM-ID MILLICUFT` and
 `/backpack BAG-ID [ITEM-ID ...]` (then `/confirm-load` or `/cancel-load`).
-### Oil dousing a known creature (partial #1728)
+### Oil dousing a known creature or agreed object (#1728)
 Replace exactly one ordinary Attack-action attack on your encounter turn with
 one owned mundane Oil flask. The confirmed target must be a known positioned
 foe within 20 feet with a saved Dexterity saving throw. DC is 8 plus the
@@ -181,5 +181,15 @@ damage is created for a miss, zero damage, or an expired coating.
 Only an ordinary attack is spent: no Bonus Action, Haste-only attack or
 Pact-weapon-only extra attack. Choose the target in the Oil dousing panel,
 or use `/oil-douse OIL-ID [KNOWN-TARGET-ID]`, then confirm or cancel.
-Overlapping coatings and object targets remain unavailable; #1728 is not
-fully qualified until the actual object Fire-damage owner exists.
+The same confirmed action accepts one actual nearby agreed Tiny fragile
+Glass Bottle with a known clear path. SRD 5.2.1 p. 178 specifies that
+objects without ability scores fail all saves; this source has no score,
+so the DC is recorded and no save die is rolled. The approved AC 13/HP 2
+profile comes from the existing GM declaration. A hit from the existing
+Fire Bolt resolver applies actual Fire damage to this profile and adds
+5 Fire before the coating dries, with no added roll, even if the bottle
+itself is not flammable. A miss or a hit at the exact 60-second boundary
+does not add damage. Destroyed objects are not targetable. Overlapping
+coatings and unqualified objects remain unavailable; no generic object
+geometry, ability score or alternate effect is invented. Oil-space
+dousing (#1729) is separate.

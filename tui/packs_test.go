@@ -650,7 +650,7 @@ func TestTUIGoodberry(t *testing.T) {
 var oilDouseTestTarget = uuid.New()
 
 func (m *packMock) PreviewOilDouse(_ context.Context, _ uuid.UUID, id uuid.UUID) (*game.ActionPreview, error) {
-	return &game.ActionPreview{Available: true, Intent: game.ActionIntent{Kind: srd521.OilDouse, EntryID: id.String()}, ExpectedRevision: "oil", Options: []string{"One attack, DC12 Dex save."}, Targets: []game.ActionTarget{{ID: oilDouseTestTarget, Label: "Known creature"}}}, nil
+	return &game.ActionPreview{Available: true, Intent: game.ActionIntent{Kind: srd521.OilDouse, EntryID: id.String()}, ExpectedRevision: "oil", Options: []string{"One attack, DC12 Dex save."}, Targets: []game.ActionTarget{{ID: oilDouseTestTarget, Label: "Agreed Glass Bottle (object)"}}}, nil
 }
 func TestTUIOilDouseTargetRetry(t *testing.T) {
 	m := &packMock{}

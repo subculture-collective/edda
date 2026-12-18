@@ -17,6 +17,7 @@ import (
 type OilDouseTarget struct {
 	ID      uuid.UUID
 	Facts   *CreatureFacts
+	Object  *CohortTarget
 	Cover   string
 	Coating *srd521.OilCoating
 }
@@ -161,8 +162,23 @@ func prepareOilDouse(ctx context.Context, db statedb.DBTX, campaign domain.Campa
 		plan.Targets = append(plan.Targets, OilDouseTarget{ID: actor.ID, Facts: facts, Cover: space.Cover, Coating: coating})
 		p.Targets = append(p.Targets, ActionTarget{ID: actor.ID, Label: facts.Name, DistanceFeet: space.DistanceFeet})
 	}
+	// The agreed Glass Bottle is a distinct scene object without ability
+	// scores, so the pinned Breaking Objects rule makes the save fail.
+	objects, err := readCohortObjects(ctx, db, campaign, pc, nil, cohortNeeds{rangeFeet: srd521.OilDouseRange}, lock)
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range objects {
+		if t.GlassBottle == nil || t.OilCoating.Live(now) {
+			continue
+		}
+		object := t
+		distance := t.Distance
+		plan.Targets = append(plan.Targets, OilDouseTarget{ID: t.ID, Object: &object, Coating: t.OilCoating})
+		p.Targets = append(p.Targets, ActionTarget{ID: t.ID, Label: t.Name + " (agreed object)", DistanceFeet: &distance})
+	}
 	if len(plan.Targets) == 0 {
-		p.Reason = "No known eligible creature within 20 feet with a saved Dexterity save and clear path; object targets and overlapping Oil are unavailable."
+		p.Reason = "No known eligible creature or agreed object within 20 feet and a clear path; unqualified objects and overlapping Oil are unavailable."
 		return a, nil
 	}
 	a.OilDouse = plan
@@ -172,7 +188,7 @@ func prepareOilDouse(ctx context.Context, db statedb.DBTX, campaign domain.Campa
 	}
 	p.ExpectedRevision = fmt.Sprintf("oil-douse-v1:%x", sha256.Sum256(revision))
 	p.Available, p.Reason = true, ""
-	p.Options = []string{fmt.Sprintf("Replace exactly one attack of the ordinary Attack action with one Oil flask. The known creature within 20 feet makes a Dexterity saving throw DC %d (8 + Dexterity %d + proficiency %d). Failure coats it until the oil dries after 1 minute; qualifying Fire damage before then gains 5 Fire damage. No attack roll or Bonus Action.", plan.DC, dex.Modifier.Value, sheet.Proficiency.Value)}
+	p.Options = []string{fmt.Sprintf("Replace exactly one attack of the ordinary Attack action with one Oil flask. The known creature within 20 feet makes a Dexterity saving throw DC %d (8 + Dexterity %d + proficiency %d). An agreed ordinary object without ability scores automatically fails the save. Failure coats the target until the oil dries after 1 minute; qualifying Fire damage before then gains 5 Fire damage. No attack roll or Bonus Action.", plan.DC, dex.Modifier.Value, sheet.Proficiency.Value)}
 	p.Costs = []ActionCost{{ResourceID: "item:" + id.String(), Amount: 1}, {ResourceID: "attack", Amount: 1}}
 	p.SourceIDs = []string{srd521.OilDouseIdentity, "srd-5.2.1:content/actions/attack", "srd-5.2.1:content/d20-tests/saving-throws"}
 	p.CostStatus = "fixture-only"

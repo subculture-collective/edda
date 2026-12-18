@@ -63,6 +63,7 @@ type CohortTarget struct {
 	Defense     *SpellDefense
 	Object      *ObjectFacts
 	GlassBottle *GlassBottle
+	OilCoating  *srd521.OilCoating
 	Burning     bool
 	// Instance is the condition instance a Lesser Restoration target names.
 	Instance string

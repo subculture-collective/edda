@@ -925,7 +925,7 @@ after that boundary. **Review your illusion’s current phase** reports the
 caster’s saved state without replaying its performance. The game does not
 generate audio or interpret scripts as instructions. Contact-based discovery
 and Study remain separate.
-### Agreed Glass Bottle (bounded Shatter target)
+### Agreed Glass Bottle (bounded Shatter and Fire Bolt target)
 
 The campaign owner can POST `/rulings/glass-bottle` with `actor_id`,
 `location_id`, `object_id` and profile `tiny-fragile-glass-bottle-13-2-v1`.
@@ -936,6 +936,12 @@ not infer material, capacity, liquid contents, or hit points for other glass
 objects. Shatter now damages this exact object persistently and a bottle at
 zero HP no longer appears among spell targets. A second ruling cannot
 replace the profile or reset HP. The damage receipt does not publish GM-only
-object properties. Ordinary Shatter spell confirmation is unchanged; no new
-player-facing object action, filling, spilled-liquid effects, alternate
+object properties. Ordinary Shatter spell confirmation is unchanged; no general
+object action, filling, spilled-liquid effects, alternate
 rolled HP selector, or True Polymorph mode is supplied. #1731 remains open.
+
+The same profile now accepts actual Fire Bolt damage and Oil target
+dousing. It has no ability scores, so Oil uses the pinned automatic
+failed-save rule; the source adds exactly 5 Fire only on actual damage
+before the saved coating expires. Generic world data does not expose raw
+object HP or coating receipts.

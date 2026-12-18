@@ -276,7 +276,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 					}, true
 				}
 			}
-			a.systemSay("Use /oil-douse OIL-ID [KNOWN-TARGET-ID]. Omit target to list eligible creatures.")
+			a.systemSay("Use /oil-douse OIL-ID [KNOWN-TARGET-ID]. Omit target to list eligible creatures and agreed objects.")
 			return nil, true
 		}
 		if f[0] == "/don" || f[0] == "/doff" {

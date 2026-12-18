@@ -677,6 +677,16 @@ func finishResolvedSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.U
 			outcome += "; it sheds Dim Light in a 10-foot radius until the end of your next turn"
 		}
 		if spell.ID == srd521.FireBoltSpell {
+			if t.GlassBottle != nil {
+				resolved, oil, err := applyAgreedGlassBottleDamage(ctx, tx, campaignID, t, []srd521.DamageRoll{{Type: cantrip.Type, Total: attack.Damage, Dice: attack.DamageDice}}, now)
+				if err != nil {
+					return nil, err
+				}
+				if oil {
+					r.SourceIDs = append(r.SourceIDs, srd521.OilDouseIdentity)
+				}
+				outcome += "; " + resolved
+			}
 			ignited, err := ignite(ctx, tx, campaignID, request, []game.CohortTarget{t})
 			if err != nil {
 				return nil, err
@@ -1025,7 +1035,7 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 				}
 				outcome = "takes " + strings.Join(taken, " and ") + " damage"
 				if spell.ID == srd521.ShatterSpell && o.GlassBottle != nil {
-					resolved, err := applyAgreedGlassBottleDamage(ctx, tx, campaignID, o, rolls)
+					resolved, _, err := applyAgreedGlassBottleDamage(ctx, tx, campaignID, o, rolls, r.TimeAfter)
 					if err != nil {
 						return err
 					}

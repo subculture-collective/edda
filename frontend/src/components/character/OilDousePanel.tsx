@@ -31,7 +31,7 @@ export function OilDousePanel({campaignId,actorId}:{campaignId:string;actorId:st
   {preview.isError&&<p role="alert">Could not prepare Oil dousing.</p>}
   {!pending&&p?.available&&<>
    <p>{p.options.join(' ')}</p>
-   <label className="block">Oil target<select value={target} onChange={e=>setTarget(e.target.value)}><option value="">Choose known creature</option>{p.targets.map(t=><option key={t.id} value={t.id} disabled={!!t.unavailable_reason}>{t.label}</option>)}</select></label>
+   <label className="block">Oil target<select value={target} onChange={e=>setTarget(e.target.value)}><option value="">Choose known creature or agreed object</option>{p.targets.map(t=><option key={t.id} value={t.id} disabled={!!t.unavailable_reason}>{t.label}</option>)}</select></label>
    <button type="button" className="min-h-11 text-gold" onClick={()=>{setTarget('');preview.reset()}}>Cancel Oil</button>
    <button type="button" className="min-h-11 text-gold" disabled={!target} onClick={()=>{const r={action_id:crypto.randomUUID(),expected_revision:p.expected_revision,intent:p.intent,target_id:target};setPending(r);try{sessionStorage.setItem(key,JSON.stringify(r))}catch{/* repair retained */}preview.reset();confirm.mutate(r)}}>Confirm Oil</button>
   </>}
