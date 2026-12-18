@@ -427,3 +427,62 @@ func TestTUIScriptReadRuling(t *testing.T) {
 		t.Fatal(m.writes)
 	}
 }
+
+func (m *rulingMock) SetDisguiseSelfRuling(_ context.Context, _, owner, actor uuid.UUID, d srd521.DisguiseRuling) error {
+	if owner == m.owner && actor == m.actor && d.Scene == m.from && d.Valid() {
+		m.writes = append(m.writes, "disguise-self")
+	}
+	return nil
+}
+func TestTUIDisguiseSelfRuling(t *testing.T) {
+	m := &rulingMock{owner: uuid.New(), actor: uuid.New(), from: uuid.New(), to: uuid.New()}
+	u := newExplorationTUI(t, &m.explorationMock)
+	u.a.engine = m
+	u.a.campaign.CreatedBy = dbutil.ToPgtype(m.owner)
+	u.a.campaign.Status = "active"
+	u.a.campaign.RulesVersion = "srd-5.2.1"
+	u.a.enableRulings(m.owner)
+	u.send("/gm")
+	d := srd521.DisguiseRuling{Scene: m.from, Actual: srd521.DisguiseBody{HeightInches: 66, Arrangement: "two-arms-two-legs"}, Apparent: srd521.DisguiseBody{HeightInches: 78, Arrangement: "two-arms-two-legs"}, Appearance: "A merchant", Build: "heavier", Observers: []uuid.UUID{m.to}}
+	raw, _ := json.Marshal(d)
+	u.send("/gm disguise-self " + string(raw))
+	u.send("/cancel-gm")
+	if len(m.writes) != 0 {
+		t.Fatal("cancel wrote")
+	}
+	u.send("/gm disguise-self " + string(raw))
+	u.send("/confirm-gm")
+	if len(m.writes) != 1 || m.writes[0] != "disguise-self" {
+		t.Fatalf("ruling %+v", m.writes)
+	}
+}
+
+func (m *rulingMock) SetDisguiseAudience(_ context.Context, _, owner, actor uuid.UUID, d srd521.DisguiseAudience) error {
+	if owner == m.owner && actor == m.actor && d.Scene == m.from && d.Valid() {
+		m.writes = append(m.writes, "disguise-audience")
+	}
+	return nil
+}
+func TestTUIDisguiseAudienceRuling(t *testing.T) {
+	m := &rulingMock{owner: uuid.New(), actor: uuid.New(), from: uuid.New(), to: uuid.New()}
+	u := newExplorationTUI(t, &m.explorationMock)
+	u.a.engine = m
+	u.a.campaign.CreatedBy = dbutil.ToPgtype(m.owner)
+	u.a.campaign.Status = "active"
+	u.a.campaign.RulesVersion = "srd-5.2.1"
+	u.a.enableRulings(m.owner)
+	u.send("/gm")
+	d := srd521.DisguiseAudience{Cast: uuid.New(), Scene: m.from, Observers: []uuid.UUID{m.to}}
+
+	raw, _ := json.Marshal(d)
+	u.send("/gm disguise-audience " + string(raw))
+	u.send("/cancel-gm")
+	if len(m.writes) != 0 {
+		t.Fatal("cancel wrote")
+	}
+	u.send("/gm disguise-audience " + string(raw))
+	u.send("/confirm-gm")
+	if len(m.writes) != 1 || m.writes[0] != "disguise-audience" {
+		t.Fatalf("ruling %+v", m.writes)
+	}
+}

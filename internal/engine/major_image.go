@@ -68,10 +68,10 @@ func (e *Engine) PreviewMajorImageObservation(ctx context.Context, campaign, act
 }
 func (e *Engine) PreviewMajorObservation(ctx context.Context, campaign, actor uuid.UUID, mode string) (*game.ActionPreview, error) {
 	intent := game.ActionIntent{ActorID: actor, Kind: mode}
-	if mode == srd521.MajorImageStudy || mode == srd521.SilentImageStudy {
+	if mode == srd521.MajorImageStudy || mode == srd521.SilentImageStudy || mode == srd521.DisguiseStudy {
 		intent.Kind = srd521.AbilityCheck
 		intent.EntryID = mode
-	} else if mode != srd521.MajorImageObserve && mode != srd521.MajorImageTouch && mode != srd521.SilentImageObserve && mode != srd521.SilentImageTouch {
+	} else if mode != srd521.MajorImageObserve && mode != srd521.MajorImageTouch && mode != srd521.SilentImageObserve && mode != srd521.SilentImageTouch && mode != srd521.DisguiseObserve && mode != srd521.DisguiseTouch {
 		return nil, ErrActionRefresh
 	}
 	if actor == uuid.Nil {

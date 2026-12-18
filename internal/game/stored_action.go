@@ -59,6 +59,7 @@ type StoredAction struct {
 	MovementRuling       *MovementRuling       `json:"-"`
 	SceneWeather         *ScenePrecipitation   `json:"-"`
 	OilMembership        *OilSquareRuling
+	DisguiseObservation  *DisguiseObservationPlan `json:"-"`
 	MissileClock         *MissileClock
 	ResourcefulRecipient uuid.UUID                  `json:"-"`
 	CampaignBackground   *srd521.CampaignBackground `json:"-"`

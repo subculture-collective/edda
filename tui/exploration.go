@@ -33,25 +33,28 @@ type explorationEngine interface {
 
 // Each exploration or posture control keeps its own pending request.
 const (
-	doorControl          = "door"
-	travelControl        = "travel"
-	swimControl          = "swim-hour"
-	standControl         = "stand"
-	restControl          = "rest"
-	mountControl         = "mount"
-	dropControl          = "drop-prone"
-	burnControl          = "extinguish-burning"
-	illusionControl      = "study-sound"
-	imageStudyControl    = "study-image"
-	imageTouchControl    = "touch-image"
-	majorObserveControl  = "observe-major-image"
-	majorStudyControl    = "study-major-image"
-	majorTouchControl    = "touch-major-image"
-	silentObserveControl = "observe-silent-image"
-	silentStudyControl   = "study-silent-image"
-	silentTouchControl   = "touch-silent-image"
-	stepControl          = "step"
-	crawlControl         = "crawl"
+	doorControl            = "door"
+	travelControl          = "travel"
+	swimControl            = "swim-hour"
+	standControl           = "stand"
+	restControl            = "rest"
+	mountControl           = "mount"
+	dropControl            = "drop-prone"
+	burnControl            = "extinguish-burning"
+	illusionControl        = "study-sound"
+	imageStudyControl      = "study-image"
+	imageTouchControl      = "touch-image"
+	majorObserveControl    = "observe-major-image"
+	majorStudyControl      = "study-major-image"
+	majorTouchControl      = "touch-major-image"
+	disguiseObserveControl = "observe-disguise-self"
+	disguiseStudyControl   = "study-disguise-self"
+	disguiseTouchControl   = "touch-disguise-self"
+	silentObserveControl   = "observe-silent-image"
+	silentStudyControl     = "study-silent-image"
+	silentTouchControl     = "touch-silent-image"
+	stepControl            = "step"
+	crawlControl           = "crawl"
 )
 
 var explorationUsage = map[string]string{
@@ -74,9 +77,12 @@ var explorationUsage = map[string]string{
 	silentObserveControl: "Use /observe-silent-image [owned observer UUID]; read-only.",
 	silentStudyControl:   "Use /study-silent-image [owned observer UUID], then /confirm-study-silent-image or /cancel-study-silent-image.",
 	silentTouchControl:   "Use /touch-silent-image [owned observer UUID], then /confirm-touch-silent-image or /cancel-touch-silent-image.",
+	disguiseObserveControl: "Use /observe-disguise-self [owned observer UUID]; read-only.",
+	disguiseStudyControl:   "Use /study-disguise-self UUID then matching confirm/cancel.",
+	disguiseTouchControl:   "Use /touch-disguise-self UUID then matching confirm/cancel.",
 }
 
-var explorationLabel = map[string]string{silentObserveControl: "Read visual depiction", silentStudyControl: "Study visual depiction", silentTouchControl: "Interact with visual depiction", majorStudyControl: "Study scene depiction", majorTouchControl: "Interact with scene depiction", majorObserveControl: "Read scene depiction", illusionControl: "Study audible sound", imageStudyControl: "Study visible object", imageTouchControl: "Interact with visible object", burnControl: "Extinguish Burning", swimControl: "Swimming hour", restControl: "Rest", mountControl: "Mounted action", doorControl: "Opening the door", travelControl: "Travel", dropControl: "Dropping Prone", stepControl: "Moving", crawlControl: "Crawling", standControl: "Standing up"}
+var explorationLabel = map[string]string{disguiseObserveControl: "Read appearance", disguiseStudyControl: "Study appearance", disguiseTouchControl: "Inspect apparent body", silentObserveControl: "Read visual depiction", silentStudyControl: "Study visual depiction", silentTouchControl: "Interact with visual depiction", majorStudyControl: "Study scene depiction", majorTouchControl: "Interact with scene depiction", majorObserveControl: "Read scene depiction", illusionControl: "Study audible sound", imageStudyControl: "Study visible object", imageTouchControl: "Interact with visible object", burnControl: "Extinguish Burning", swimControl: "Swimming hour", restControl: "Rest", mountControl: "Mounted action", doorControl: "Opening the door", travelControl: "Travel", dropControl: "Dropping Prone", stepControl: "Moving", crawlControl: "Crawling", standControl: "Standing up"}
 
 // explorationPreparedMsg answers one preview command. number is the 1-based
 // door or destination chosen; zero lists the choices.
@@ -96,6 +102,10 @@ type explorationConfirmedMsg struct {
 
 func (a *App) explorationRequest(control string) **engine.PreparedAction {
 	switch control {
+	case disguiseStudyControl, disguiseObserveControl:
+		return &a.records.gm.disguiseStudyRequest
+	case disguiseTouchControl:
+		return &a.records.gm.disguiseTouchRequest
 	case silentStudyControl:
 		return &a.records.gm.silentStudyRequest
 	case silentTouchControl:
@@ -160,7 +170,7 @@ func (a *App) updateExploration(msg tea.Msg) (tea.Cmd, bool) {
 		if len(fields) == 0 {
 			return nil, false
 		}
-		for _, control := range []string{doorControl, travelControl, standControl, dropControl, crawlControl, stepControl, mountControl, restControl, swimControl, burnControl, illusionControl, imageStudyControl, imageTouchControl, majorObserveControl, majorStudyControl, majorTouchControl, silentObserveControl, silentStudyControl, silentTouchControl} {
+		for _, control := range []string{doorControl, travelControl, standControl, dropControl, crawlControl, stepControl, mountControl, restControl, swimControl, burnControl, illusionControl, imageStudyControl, imageTouchControl, majorObserveControl, majorStudyControl, majorTouchControl, silentObserveControl, silentStudyControl, silentTouchControl, disguiseObserveControl, disguiseStudyControl, disguiseTouchControl} {
 			if slices.Contains([]string{"/" + control, "/confirm-" + control, "/cancel-" + control}, fields[0]) {
 				return a.submitExploration(control, fields[0], fields[1:]), true
 			}
@@ -180,7 +190,7 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 		return nil
 	}
 	ctx, campaign, usage := a.ctx, dbutil.FromPgtype(a.campaign.ID), explorationUsage[control]
-	if (control == majorObserveControl || control == silentObserveControl) && command != "/"+control {
+	if (control == majorObserveControl || control == silentObserveControl || control == disguiseObserveControl) && command != "/"+control {
 		a.systemSay(usage)
 		return nil
 	}
@@ -273,7 +283,7 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 		choice, numbers = args[0], nil
 	}
 	var observer uuid.UUID
-	if control == illusionControl || control == imageStudyControl || control == imageTouchControl || control == majorObserveControl || control == majorStudyControl || control == majorTouchControl || control == silentObserveControl || control == silentStudyControl || control == silentTouchControl {
+	if control == illusionControl || control == imageStudyControl || control == imageTouchControl || control == majorObserveControl || control == majorStudyControl || control == majorTouchControl || control == silentObserveControl || control == disguiseObserveControl || control == disguiseStudyControl || control == disguiseTouchControl || control == silentStudyControl || control == silentTouchControl {
 		if len(args) > 1 {
 			a.systemSay(usage)
 			return nil
@@ -288,7 +298,7 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 		}
 		numbers = nil
 	}
-	posture := control == majorObserveControl || control == silentObserveControl || control == silentStudyControl || control == silentTouchControl || control == majorStudyControl || control == majorTouchControl || control == illusionControl || control == imageStudyControl || control == imageTouchControl || control == burnControl || control == swimControl || control == restControl || control == mountControl || control == standControl || control == dropControl || control == crawlControl || control == stepControl
+	posture := control == majorObserveControl || control == silentObserveControl || control == disguiseObserveControl || control == silentStudyControl || control == silentTouchControl || control == disguiseStudyControl || control == disguiseTouchControl || control == majorStudyControl || control == majorTouchControl || control == illusionControl || control == imageStudyControl || control == imageTouchControl || control == burnControl || control == swimControl || control == restControl || control == mountControl || control == standControl || control == dropControl || control == crawlControl || control == stepControl
 	if len(numbers) > 1 || (posture && len(numbers) != 0) {
 		a.systemSay(usage)
 		return nil
@@ -325,6 +335,21 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 			prepared.preview, prepared.err = se.PreviewRest(ctx, campaign, choice)
 		case mountControl:
 			prepared.preview, prepared.err = se.PreviewMount(ctx, campaign, choice)
+		case disguiseObserveControl, disguiseStudyControl, disguiseTouchControl:
+			if svc, ok := a.engine.(interface {
+				PreviewMajorObservation(context.Context, uuid.UUID, uuid.UUID, string) (*game.ActionPreview, error)
+			}); ok {
+				mode := srd521.DisguiseObserve
+				if control == disguiseStudyControl {
+					mode = srd521.DisguiseStudy
+				}
+				if control == disguiseTouchControl {
+					mode = srd521.DisguiseTouch
+				}
+				prepared.preview, prepared.err = svc.PreviewMajorObservation(ctx, campaign, observer, mode)
+			} else {
+				prepared.err = errors.New("Appearance unavailable")
+			}
 		case silentObserveControl, silentStudyControl, silentTouchControl:
 			if svc, ok := a.engine.(interface {
 				PreviewMajorObservation(context.Context, uuid.UUID, uuid.UUID, string) (*game.ActionPreview, error)
@@ -412,7 +437,7 @@ func (a *App) explorationPrepared(msg explorationPreparedMsg) {
 		return
 	}
 	preview := msg.preview
-	if msg.control == majorObserveControl || msg.control == silentObserveControl {
+	if msg.control == majorObserveControl || msg.control == silentObserveControl || msg.control == disguiseObserveControl {
 		a.systemSay(strings.Join(preview.Options, " ") + " " + preview.Reason)
 		return
 	}
@@ -438,7 +463,7 @@ func (a *App) explorationPrepared(msg explorationPreparedMsg) {
 		a.systemSay(strings.Join(preview.Options, " ") + " " + usage)
 		return
 	}
-	if !preview.Available && (msg.control == illusionControl || msg.control == imageStudyControl || msg.control == imageTouchControl || (msg.control == majorObserveControl || msg.control == majorStudyControl || msg.control == majorTouchControl || msg.control == silentStudyControl || msg.control == silentTouchControl)) && len(preview.Options) > 0 {
+	if !preview.Available && (msg.control == illusionControl || msg.control == imageStudyControl || msg.control == imageTouchControl || (msg.control == majorObserveControl || msg.control == majorStudyControl || msg.control == majorTouchControl || msg.control == silentStudyControl || msg.control == silentTouchControl || msg.control == disguiseStudyControl || msg.control == disguiseTouchControl)) && len(preview.Options) > 0 {
 		a.systemSay(strings.Join(preview.Options, " ") + " " + preview.Reason)
 		return
 	}
