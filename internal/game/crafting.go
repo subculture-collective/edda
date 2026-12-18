@@ -114,11 +114,13 @@ func ReadCraftProjects(ctx context.Context, database statedb.DBTX, campaignID, c
 
 // craftParticipant is one character as the ledger reads it.
 type craftParticipant struct {
-	ID     uuid.UUID
-	Name   string
-	Status string
-	HP     int
-	Tool   string
+	ID                       uuid.UUID
+	Name                     string
+	Status                   string
+	HP                       int
+	Tool                     string
+	Stats                    []byte
+	Level, MaxHP, Experience int
 }
 
 func (p craftParticipant) able() bool { return p.Status == "active" && p.HP > 0 }
@@ -130,13 +132,13 @@ func readCraftParticipants(ctx context.Context, database statedb.DBTX, campaignI
 	if lock {
 		locking = " FOR UPDATE"
 	}
-	rows, err := database.Query(ctx, `SELECT id,name,status,hp,COALESCE(stats->'srd521_creation'->>'tool','') FROM player_characters WHERE campaign_id=$1 AND id=ANY($2) ORDER BY id`+locking, campaignID, ids)
+	rows, err := database.Query(ctx, `SELECT id,name,status,hp,COALESCE(stats->'srd521_creation'->>'tool',''),stats,level,max_hp,experience FROM player_characters WHERE campaign_id=$1 AND id=ANY($2) ORDER BY id`+locking, campaignID, ids)
 	if err != nil {
 		return nil, false, err
 	}
 	found, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (craftParticipant, error) {
 		var p craftParticipant
-		err := row.Scan(&p.ID, &p.Name, &p.Status, &p.HP, &p.Tool)
+		err := row.Scan(&p.ID, &p.Name, &p.Status, &p.HP, &p.Tool, &p.Stats, &p.Level, &p.MaxHP, &p.Experience)
 		return p, err
 	})
 	if err != nil {
@@ -155,7 +157,24 @@ func readCraftParticipants(ctx context.Context, database statedb.DBTX, campaignI
 func craftWorkers(participants []craftParticipant) []srd521.CraftWorker {
 	out := []srd521.CraftWorker{}
 	for _, p := range participants {
-		out = append(out, srd521.CraftWorker{ID: p.ID.String(), Name: p.Name, ToolProficiency: p.Tool})
+		w := srd521.CraftWorker{ID: p.ID.String(), Name: p.Name, ToolProficiency: p.Tool}
+		// Use the protected projection as-is. The ledger must not infer a skill
+		// proficiency from a numerical modifier or spell preparation from list data.
+		if sheet, err := srd521.Project(p.Stats, p.Level, p.HP, p.MaxHP, p.Experience); err == nil {
+			for _, term := range sheet.Skills["arcana"].Derivation {
+				if slices.Contains([]string{"srd-5.2.1:content/character/skill-proficiencies", "srd-5.2.1:content/character/expertise", "srd-5.2.1:content/feats/skilled", "srd-5.2.1:content/bard/college-of-lore/bonus-proficiencies", "srd-5.2.1:content/bard/expertise"}, term.SourceID) {
+					w.Arcana = true
+				}
+			}
+			if sheet.Spellcasting != nil && hasClericPreparation(p.Stats) {
+				for _, spell := range sheet.Spellcasting.Spells {
+					if spell.ID == "detect-magic" && spell.Prepared && spell.Playable {
+						w.PreparedDetectMagic = true
+					}
+				}
+			}
+		}
+		out = append(out, w)
 	}
 	return out
 }
@@ -203,9 +222,10 @@ func craftProposal(procedure srd521.CraftProcedure, product string, characterID 
 
 // CraftStartPlan is the project a paid start opens and the rulings it attaches.
 type CraftStartPlan struct {
-	Descriptor srd521.CraftDescriptor
-	StartedDay int
-	Rulings    []CraftRuling
+	Descriptor        srd521.CraftDescriptor
+	StartedDay        int
+	Rulings           []CraftRuling
+	IncorporatedPlate uuid.UUID
 }
 
 const hiddenDaysText = "The GM set the number of workdays and has not disclosed it."
@@ -272,6 +292,25 @@ func (e *economyPreparation) craftStart(ctx context.Context) error {
 		return err
 	}
 	plan := &CraftStartPlan{Descriptor: descriptor, StartedDay: today, Rulings: []CraftRuling{}}
+	if descriptor.Product.Identity == srd521.PlusOnePlateIdentity {
+		e.say("Pay 3500 GP including the base Plate Armor, or name coins netting 2000 GP to incorporate one owned, unequipped Plate Armor made by a completed crafting project.")
+		tender := e.tender()
+		paid, paidErr := tender.Paid.ValueCP()
+		change, changeErr := tender.Change.ValueCP()
+		if paidErr == nil && changeErr == nil && paid-change == srd521.MagicPlateMaterialsCP {
+			plate, reason, err := readCraftedPlate(ctx, e.database, e.campaign.ID, e.pc.ID, e.lock)
+			if err != nil {
+				return err
+			}
+			if reason != "" {
+				return e.refuse(reason)
+			}
+			plan.IncorporatedPlate = plate
+			descriptor.CostCP = srd521.MagicPlateMaterialsCP
+			plan.Descriptor = descriptor
+			e.say("This choice consumes the one owned, unequipped crafted Plate Armor at the start.")
+		}
+	}
 	for _, kind := range descriptor.Rulings {
 		ruling, ok := open[kind]
 		if !ok {
@@ -408,6 +447,11 @@ func prepareCraftWorkday(ctx context.Context, database statedb.DBTX, campaign do
 	if err := project.Ledger().CheckWorkday(choice.Day, choice.Hours, today, busy); err != nil {
 		return refuse("Cannot record: " + err.Error() + ".")
 	}
+	// The current sheet proves current preparation, not preparation on an
+	// earlier day. No historical spell-preparation record is available.
+	if d.Product.Identity == srd521.MagicDetectionWandIdentity && choice.Day != today {
+		return refuse("A Wand of Magic Detection workday must be recorded on the current campaign day: earlier Detect Magic preparation cannot be verified.")
+	}
 	workers, missing, err := readCraftParticipants(ctx, database, campaign.ID, ids, lock)
 	if err != nil {
 		return nil, err
@@ -487,13 +531,13 @@ func ReadSheetCrafting(ctx context.Context, database statedb.DBTX, campaignID uu
 	if err != nil {
 		return nil, err
 	}
-	rows, err := database.Query(ctx, `SELECT id,name,status,hp,COALESCE(stats->'srd521_creation'->>'tool','') FROM player_characters WHERE campaign_id=$1 ORDER BY name,id`, campaignID)
+	rows, err := database.Query(ctx, `SELECT id,name,status,hp,COALESCE(stats->'srd521_creation'->>'tool',''),stats,level,max_hp,experience FROM player_characters WHERE campaign_id=$1 ORDER BY name,id`, campaignID)
 	if err != nil {
 		return nil, err
 	}
 	characters, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (craftParticipant, error) {
 		var p craftParticipant
-		err := row.Scan(&p.ID, &p.Name, &p.Status, &p.HP, &p.Tool)
+		err := row.Scan(&p.ID, &p.Name, &p.Status, &p.HP, &p.Tool, &p.Stats, &p.Level, &p.MaxHP, &p.Experience)
 		return p, err
 	})
 	if err != nil {
@@ -590,4 +634,43 @@ func craftProductName(procedure srd521.CraftProcedure, product string) string {
 func CraftProductName(product string) string {
 	procedure, _ := srd521.CraftProcedureFor(CraftProcedures(), product)
 	return craftProductName(procedure, product)
+}
+
+// Only the actual Cleric preparation owner supplies the wand's prepared spell.
+func hasClericPreparation(stats []byte) bool {
+	var wrapped struct {
+		SRD521 *srd521.Build `json:"srd521"`
+	}
+	return json.Unmarshal(stats, &wrapped) == nil && wrapped.SRD521 != nil && wrapped.SRD521.Class == "cleric" && wrapped.SRD521.Multiclass == nil && wrapped.SRD521.Casting != nil && wrapped.SRD521.Casting.SpellCohort != nil && wrapped.SRD521.Casting.SpellCohort.Profile == srd521.ClericCastProfile && wrapped.SRD521.Casting.SpellCohort.Entitled && slices.Contains(wrapped.SRD521.Casting.SpellCohort.Spells, "detect-magic")
+}
+
+// Read the actual incorporated item from its ledger provenance, not its name
+// or an editable inventory property alone. There can be no ambiguous choice.
+func readCraftedPlate(ctx context.Context, db statedb.DBTX, campaign, actor uuid.UUID, lock bool) (uuid.UUID, string, error) {
+	query := `SELECT i.id FROM items i JOIN srd521_crafting_projects p ON p.item_id=i.id AND p.campaign_id=i.campaign_id
+ WHERE i.campaign_id=$1 AND i.player_character_id=$2 AND i.quantity=1 AND NOT i.equipped
+ AND i.properties->>'srd521_item'=$3 AND p.product=$3 AND p.procedure=$4 AND p.status='completed'
+ AND i.properties->'srd521_acquisition'->>'crafting_receipt'=p.completion_action::text ORDER BY i.id`
+	if lock {
+		query += " FOR UPDATE OF i"
+	}
+	rows, err := db.Query(ctx, query, campaign, actor, srd521.PlateArmorIdentity, srd521.ProcedureNonmagicalCrafting)
+	if err != nil {
+		return uuid.Nil, "", err
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return uuid.Nil, "", err
+	}
+	if len(ids) != 1 {
+		return uuid.Nil, "Incorporation requires exactly one owned, unequipped Plate Armor made by a completed nonmagical crafting project.", nil
+	}
+	transports, err := ReadTransports(ctx, db, campaign, lock)
+	if err != nil {
+		return uuid.Nil, "", err
+	}
+	if carrierOf(transports, ids[0]) != nil {
+		return uuid.Nil, "Unload the crafted Plate Armor before incorporating it.", nil
+	}
+	return ids[0], "", nil
 }
