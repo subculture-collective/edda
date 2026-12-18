@@ -1454,7 +1454,6 @@ func TestTUIPrivateSanctumExpansionCancelConfirmAndRetry(t *testing.T) {
 	}
 }
 
-
 func TestTUIProgrammedIllusionTriggerCancelConfirmAndRetry(t *testing.T) {
 	self := uuid.New()
 	m := &spellMock{max: 10, targets: []game.ActionTarget{{ID: self, Label: "Self"}}}

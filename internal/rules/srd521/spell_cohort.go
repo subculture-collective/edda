@@ -793,19 +793,19 @@ type CohortCastReceipt struct {
 	// spent.
 	Metamagic *MetamagicPlan `json:"metamagic,omitempty"`
 	// SlowCast is the Somatic-failure draw of a Slowed caster's spell.
-	SlowCast       *SlowCastReceipt    `json:"slow_cast,omitempty"`
-	Identified     *IdentifiedObject   `json:"identified,omitempty"`
-	Scrying        *ScryingReceipt     `json:"scrying,omitempty"`
-	MouthPlayback  *MagicMouthPlayback `json:"magic_mouth_playback,omitempty"`
-	PrivateSanctum *SanctumWard        `json:"private_sanctum,omitempty"`
-	MagicMouth     *MagicMouthMark     `json:"magic_mouth,omitempty"`
-	InstantSummons *InstantSummonsMark `json:"instant_summons,omitempty"`
-	Glibness       *GlibnessReceipt    `json:"glibness,omitempty"`
-	Dead           *DeadReceipt        `json:"dead,omitempty"`
-	Contact        *ContactReceipt     `json:"contact,omitempty"`
-	Results        []CohortResult      `json:"results"`
-	Reason         string              `json:"reason"`
-	SourceIDs      []string            `json:"source_ids"`
+	SlowCast           *SlowCastReceipt    `json:"slow_cast,omitempty"`
+	Identified         *IdentifiedObject   `json:"identified,omitempty"`
+	Scrying            *ScryingReceipt     `json:"scrying,omitempty"`
+	MouthPlayback      *MagicMouthPlayback `json:"magic_mouth_playback,omitempty"`
+	PrivateSanctum     *SanctumWard        `json:"private_sanctum,omitempty"`
+	MagicMouth         *MagicMouthMark     `json:"magic_mouth,omitempty"`
+	InstantSummons     *InstantSummonsMark `json:"instant_summons,omitempty"`
+	Glibness           *GlibnessReceipt    `json:"glibness,omitempty"`
+	Dead               *DeadReceipt        `json:"dead,omitempty"`
+	Contact            *ContactReceipt     `json:"contact,omitempty"`
+	Results            []CohortResult      `json:"results"`
+	Reason             string              `json:"reason"`
+	SourceIDs          []string            `json:"source_ids"`
 	ProgrammedIllusion *ProgrammedPlayback `json:"programmed_illusion,omitempty"`
 }
 

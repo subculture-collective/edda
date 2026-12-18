@@ -27,13 +27,13 @@ type gmEngine interface {
 }
 
 type gmControls struct {
-	owner           uuid.UUID
-	scene           *game.RulingScene
-	pending         tea.Cmd
-	druidic         *engine.DruidicRequest
-	age             *engine.BodyAgeRequest
-	beastSpeech     *engine.BeastSpeechRequest
-	illusionRequest *engine.PreparedAction
+	owner             uuid.UUID
+	scene             *game.RulingScene
+	pending           tea.Cmd
+	druidic           *engine.DruidicRequest
+	age               *engine.BodyAgeRequest
+	beastSpeech       *engine.BeastSpeechRequest
+	illusionRequest   *engine.PreparedAction
 	imageStudyRequest *engine.PreparedAction
 	imageTouchRequest *engine.PreparedAction
 }
@@ -228,7 +228,7 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 		} else {
 			a.systemSay("Food day settled. " + m.receipt.Reason + " Use /gm to refresh.")
 		}
-		return nil,true
+		return nil, true
 	case gmMountSavedMsg:
 		a.turnBusy = false
 		if m.err != nil || m.receipt == nil {

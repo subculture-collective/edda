@@ -63,6 +63,7 @@ var campaignWriteRules = map[string]handlers.WriteRule{
 	"PUT /character/familiar-touch":            handlers.AnyRulesWrite,
 	"PUT /character/private-sanctum":           handlers.AnyRulesWrite,
 	"PUT /character/minor-illusion":            handlers.AnyRulesWrite,
+	"PUT /character/programmed-illusion":       handlers.AnyRulesWrite,
 	"PUT /character/commune-nature":            handlers.AnyRulesWrite,
 	"PUT /character/magic-aura-touch":          handlers.AnyRulesWrite,
 	"POST /rulings/travel-party":               handlers.AnyRulesWrite,

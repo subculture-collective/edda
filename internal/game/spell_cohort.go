@@ -136,17 +136,17 @@ type CohortPlan struct {
 	DispelLinks    map[uuid.UUID][]DispelLink
 	DispelHigher   bool
 	// Material is the owned costly component the cast consumes.
-	Material       *CohortMaterial
-	Lore           *srd521.LegendLoreSubject
-	IvoryStrips    []CohortMaterial
-	Identify       []IdentifyFinding
-	Scrying        *ScryingPlan
-	PrivateSanctum *SanctumPlan
-	MagicMouth     *MagicMouthPlan
-	InstantSummons *InstantSummonsPlan
-	Glibness       *GlibnessPlan
-	Dead           *DeadPlan
-	Contact        *ContactPlan
+	Material           *CohortMaterial
+	Lore               *srd521.LegendLoreSubject
+	IvoryStrips        []CohortMaterial
+	Identify           []IdentifyFinding
+	Scrying            *ScryingPlan
+	PrivateSanctum     *SanctumPlan
+	MagicMouth         *MagicMouthPlan
+	InstantSummons     *InstantSummonsPlan
+	Glibness           *GlibnessPlan
+	Dead               *DeadPlan
+	Contact            *ContactPlan
 	ProgrammedIllusion *ProgrammedPlan
 	// Area is the ruled area of an area spell, and Teleport Misty Step's
 	// destination.
