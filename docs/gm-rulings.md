@@ -611,3 +611,30 @@ system, storm duration, open/protected creature fire, or unknown geometry.
 Web: GM rulings → Known flame exposure / Whole-scene precipitation.
 TUI: /gm, /gm flame NUMBER open|protected, /gm weather
 clear|heavy-rain|heavy-snow whole-scene, then /confirm-gm or /cancel-gm.
+
+### Detect Thoughts: private surface reading
+
+The GM may authorize one current thought for an entitled caster in the current
+scene with `PUT /campaigns/{id}/character/surface-thought`:
+
+```json
+{
+  "actor_id": "<caster UUID>",
+  "ruling": {"target_id": "<known living creature UUID>", "text": "The red pennant is the signal."}
+}
+```
+
+The server stamps the scene and current campaign second. Refresh the ruling
+when that second or the thought changes; it never falls back to earlier
+text. The creature must have its own language or telepathy ruling. The
+spell offers visible creatures within 30 feet and, while that exact casting
+is still active, creatures that its own Sense Thoughts actually found.
+Previously sensed targets that are no longer visible appear only by an
+opaque contact. Sense itself still gives no names, directions or thoughts.
+
+Choose **Read a current surface thought** when casting (in the TUI,
+`/spell detect-thoughts:read slot=2 1`) or **Read a current surface thought
+while concentrating** for a Magic action without a slot
+(`/spell detect-thoughts:read-again 1`). Only confirmed private receipts
+contain the text. It is not part of the character response, preview, or
+session history. Deeper probing is not enabled.

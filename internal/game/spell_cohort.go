@@ -116,15 +116,16 @@ type LocatedObject struct {
 
 // CohortPlan is the server-only part of a prepared cohort cast.
 type CohortPlan struct {
-	ArcaneOrb  uuid.UUID
-	Spell      srd521.CohortSpell
-	Choice     string
-	Level      int
-	MaxTargets int
-	Targets    []CohortTarget
-	Findings   []CohortFinding
-	Objects    []LocatedObject
-	Holding    *CoinHolding
+	ArcaneOrb      uuid.UUID
+	SurfaceThought *SurfaceThought
+	Spell          srd521.CohortSpell
+	Choice         string
+	Level          int
+	MaxTargets     int
+	Targets        []CohortTarget
+	Findings       []CohortFinding
+	Objects        []LocatedObject
+	Holding        *CoinHolding
 	// Material is the owned costly component the cast consumes.
 	Material       *CohortMaterial
 	Lore           *srd521.LegendLoreSubject
@@ -1021,7 +1022,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		p.Available, p.Reason = false, srd521.LongCastEncounterReason
 		return
 	}
-	if !slices.Contains(cohortEncounterSpells, plan.Spell.ID) && plan.Choice != srd521.CohortDisperse {
+	if !slices.Contains(cohortEncounterSpells, plan.Spell.ID) && plan.Choice != srd521.CohortDisperse && plan.SurfaceThought == nil {
 		p.Available, p.Reason = false, cohortUnavailableEncounter
 		return
 	}
@@ -1046,6 +1047,19 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 			return circleExcluded(plan, encounter, pc, t, other)
 		}
 		switch plan.Spell.ID {
+		case srd521.DetectThoughtsSpell:
+			// The prepared target is an opaque alias, never a roster UUID.
+			// Look up the exact private creature under the current encounter.
+			if plan.SurfaceThought == nil {
+				return true
+			}
+			thought := plan.SurfaceThought
+			isFoe := slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool { return !a.Player && !a.Ally && a.ID == thought.Target })
+			space := encounter.SpaceOf(thought.Target)
+			if !isFoe || space == nil || space.Validate() != nil || *space.DistanceFeet > 30 {
+				return true
+			}
+			return !thought.Detected && (!*space.LineOfSight || space.Cover == "total" || encounter.Unseen(thought.Target))
 		case srd521.HuntersMarkSpell, srd521.HexSpell:
 			s := encounter.Space
 			return !other || s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover == "total" || encounter.Unseen(t.ID) || *s.DistanceFeet > srd521.CohortRange(plan.Spell, 0)
@@ -1421,9 +1435,30 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			blocked = "Heroism needs an active encounter: its Temporary Hit Points come at the start of your turns, which are tracked only there."
 		}
 	case spell.ID == srd521.DetectThoughtsSpell:
-		// Its Material component is a Copper Piece: any recorded coin pays, and
-		// the spell uses none up.
 		plan.Targets = []CohortTarget{self}
+		if choice == srd521.CohortReadThoughts || choice == srd521.CohortReadThoughtsAgain {
+			c := casting.Concentration
+			follow := choice == srd521.CohortReadThoughtsAgain
+			plan.Targets = nil
+			if follow && (c == nil || c.Spell != spell.ID || c.StartedAt > now || c.ExpiresAt <= now) {
+				blocked = "Detect Thoughts concentration is required."
+				break
+			}
+			var target *CohortTarget
+			plan.SurfaceThought, target, err = ReadSurfaceThought(ctx, database, campaign, pc, c, follow, now, lock)
+			if err != nil {
+				break
+			}
+			if target == nil {
+				blocked = "No current surface thought is available to read."
+				break
+			}
+			plan.Targets = []CohortTarget{*target}
+			if follow {
+				break
+			}
+		}
+		// The copper piece is not consumed.
 		var reason string
 		if plan.Holding, reason, err = ReadCoinHolding(ctx, database, campaign.ID, pc.ID, lock); err == nil {
 			if value, valueErr := holdingValue(plan.Holding); reason != "" || valueErr != nil || value < 1 {
@@ -1733,7 +1768,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		blocked = metamagicBlocked(metamagic, plan, sheet, careful, heightened)
 	}
 
-	if spell.ID == srd521.DetectEvilGoodSpell || spell.ID == srd521.DetectPoisonSpell || spell.ID == srd521.DetectThoughtsSpell {
+	if spell.ID == srd521.DetectEvilGoodSpell || spell.ID == srd521.DetectPoisonSpell || spell.ID == srd521.DetectThoughtsSpell && choice != srd521.CohortReadThoughts && choice != srd521.CohortReadThoughtsAgain {
 		if plan.Findings, err = readSenseFindings(ctx, database, campaign, pc, spell.ID, lock); err != nil {
 			return nil, err
 		}
@@ -1910,6 +1945,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if light != nil {
 		revision = append(revision, light)
 	}
+	if plan.SurfaceThought != nil {
+		revision = append(revision, *plan.SurfaceThought, plan.SurfaceThought.Detected, casting.Concentration)
+	}
 	if plan.ArcaneOrb != uuid.Nil {
 		revision = append(revision, plan.ArcaneOrb)
 	}
@@ -1974,6 +2012,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		case srd521.CohortMove, srd521.CohortFamiliarSenses, srd521.CohortReinvoke:
 			preview.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
 		case srd521.CohortFamiliarDismiss, srd521.CohortFamiliarDismissForever, srd521.CohortFamiliarReappear:
+			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
+		case srd521.CohortReadThoughtsAgain:
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
 		case srd521.CohortSense:
 			// Detect Thoughts senses again with a Magic action; the others are free.

@@ -72,7 +72,7 @@ func TestIntegrationDetectThoughtsSensesPresenceOnly(t *testing.T) {
 	// it are unavailable, and the spell needs a slot of level 2 or more.
 	f.refused(castIntent("detect-thoughts", 2), "Copper Piece")
 	pouch := f.pouch(1)
-	for entry, want := range map[string]string{"detect-thoughts:read": "Choose one of the entitled spells", "detect-thoughts:probe": "Choose one of the entitled spells"} {
+	for entry, want := range map[string]string{"detect-thoughts:read": "No current surface thought", "detect-thoughts:probe": "Choose one of the entitled spells"} {
 		f.refused(castIntent(entry, 2), want)
 	}
 	f.refused(castIntent("detect-thoughts", 1), "level 2")

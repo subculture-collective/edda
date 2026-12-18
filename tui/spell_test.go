@@ -211,7 +211,7 @@ func TestTUIGiftOfTheDepthsCancelConfirmAndRetry(t *testing.T) {
 }
 
 func TestTUIMetamagicCancelAndRetry(t *testing.T) {
-	for _, entry := range []string{"invisibility+subtle-spell", "blur+quickened-spell", "hold-person+twinned-spell"} {
+	for _, entry := range []string{"invisibility+subtle-spell", "blur+quickened-spell", "hold-person+twinned-spell", "detect-thoughts:read"} {
 		t.Run(entry, func(t *testing.T) {
 			self := uuid.New()
 			m := &spellMock{max: 2, targets: []game.ActionTarget{{ID: self, Label: "Self"}}}

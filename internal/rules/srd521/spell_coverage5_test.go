@@ -36,22 +36,22 @@ func TestCoverage5SpellsMatchTheirSourceRecords(t *testing.T) {
 	}
 }
 
-func TestDetectThoughtsOffersSenseThoughtsOnly(t *testing.T) {
+func TestDetectThoughtsOffersSenseAndSurfaceThoughts(t *testing.T) {
 	spell, _ := CohortSpellByID(DetectThoughtsSpell)
 	if spell.ChoiceRequired() {
 		t.Fatal("the first cast needs no choice: it senses")
 	}
 	choices := spell.Choices()
-	if len(choices) != 1 || choices[0].ID != CohortSense || !choices[0].Slotless {
+	if len(choices) != 3 || choices[0].ID != CohortSense || !choices[0].Slotless || choices[1].ID != CohortReadThoughts || choices[1].Slotless || choices[2].ID != CohortReadThoughtsAgain || !choices[2].Slotless {
 		t.Fatalf("choices: %+v", choices)
 	}
-	for _, entry := range []string{"detect-thoughts", "detect-thoughts:sense"} {
+	for _, entry := range []string{"detect-thoughts", "detect-thoughts:sense", "detect-thoughts:read", "detect-thoughts:read-again"} {
 		if _, _, ok := ParseCohortEntry(entry); !ok {
 			t.Errorf("%s is refused", entry)
 		}
 	}
-	// Reading a mind and probing it are unavailable, as is a misspelt option.
-	for _, entry := range []string{"detect-thoughts:read", "detect-thoughts:probe", "detect-thoughts:read-thoughts"} {
+	// Probing a mind is still unavailable, as is a misspelt option.
+	for _, entry := range []string{"detect-thoughts:probe", "detect-thoughts:read-thoughts"} {
 		if _, _, ok := ParseCohortEntry(entry); ok {
 			t.Errorf("%s is accepted", entry)
 		}

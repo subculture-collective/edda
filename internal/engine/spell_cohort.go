@@ -293,6 +293,27 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		}
 		result(first, outcome)
 	case spell.ID == srd521.DetectThoughtsSpell:
+		if plan.SurfaceThought != nil {
+			if len(targets) != 1 || first.ID != plan.SurfaceThought.Alias {
+				return nil, ErrActionRefresh
+			}
+			r.Results = append(r.Results, srd521.CohortResult{Target: "Surface thought", Outcome: plan.SurfaceThought.Text})
+			break
+		}
+		if r.After == nil || r.After.Spell != spell.ID || pc.CurrentLocationID == nil {
+			return nil, ErrActionRefresh
+		}
+		contacts := game.ThoughtContacts{Cast: r.After.ID, Scene: *pc.CurrentLocationID}
+		for _, f := range plan.Findings {
+			contacts.Targets = append(contacts.Targets, f.ID)
+		}
+		raw, err := json.Marshal(contacts)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,ARRAY[$3::text],$4::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, pc.ID, campaignID, game.ThoughtContactsKey, raw); err != nil {
+			return nil, err
+		}
 		// Presence only: no name, place or thought is disclosed.
 		outcome := "no thoughts are sensed within 30 feet; this does not establish that none are present"
 		if n := len(plan.Findings); n == 1 {
