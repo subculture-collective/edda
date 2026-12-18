@@ -57,9 +57,10 @@ type ClassLevel struct {
 // one skill and one Musical Instrument (PDF p. 31); a Ranger or Rogue entry
 // names one class skill (PDF pp. 57 and 61).
 type MulticlassEntry struct {
-	Class      string `json:"class"`
-	Skill      string `json:"skill,omitempty"`
-	Instrument string `json:"instrument,omitempty"`
+	Class      string   `json:"class"`
+	Skill      string   `json:"skill,omitempty"`
+	Instrument string   `json:"instrument,omitempty"`
+	Masteries  []string `json:"masteries,omitempty"`
 }
 
 // multiclassClass is what each admitted class contributes: Hit Die, fixed Hit
@@ -292,6 +293,9 @@ func validateMulticlass(b *Build, level int) ([]ClassLevel, error) {
 		return nil, fmt.Errorf("entering %q is unsupported", enter.Class)
 	}
 	raising := m.raising()
+	if len(enter.Masteries) > 0 && (raising || enter.Class != "barbarian" || ValidateBarbarianMastery(1, enter.Masteries) != nil) {
+		return nil, fmt.Errorf("invalid Barbarian entry mastery choices")
+	}
 	if raising {
 		// Raising a class it has grants no new skill or instrument.
 		if enter.Skill != "" || enter.Instrument != "" {
@@ -346,7 +350,7 @@ func multiclassFeatures(class string, level int) []fixtureFeature {
 			level int
 			fixtureFeature
 		}{
-			{1, rage}, {1, fixtureFeature{FeatureUnarmoredDefense, "Unarmored Defense", "barbarian/unarmored-defense"}}, {2, dangerSense}, {2, reckless}, {3, primal},
+			{1, rage}, {1, fixtureFeature{"weapon-mastery", "Weapon Mastery", "barbarian/weapon-mastery"}}, {1, fixtureFeature{FeatureUnarmoredDefense, "Unarmored Defense", "barbarian/unarmored-defense"}}, {2, dangerSense}, {2, reckless}, {3, primal},
 			{5, fixtureFeature{FeatureExtraAttack, "Extra Attack", "barbarian/extra-attack"}}, {5, fixtureFeature{"fast-movement", "Fast Movement", "barbarian/fast-movement"}}, {7, feralInstinct}, {7, pounce},
 		} {
 			if level >= f.level {
@@ -451,6 +455,11 @@ func projectMulticlassFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP,
 	// and Unarmored Defense come once, however many classes give them.
 	sheet.Capabilities = []Capability{}
 	for _, l := range levels {
+		if l.Class == "barbarian" {
+			uses := rageByLevel[l.Level].uses
+			sheet.RageDamage = rageByLevel[l.Level].damage
+			sheet.Resources = append(sheet.Resources, Resource{FeatureRage, "Rage", uses, uses, rageSource})
+		}
 		if l.Class == "monk" {
 			// Use the Monk row, independently of total-level proficiency. The
 			// isolated multiclass fixture lists features; it does not activate
@@ -471,6 +480,9 @@ func projectMulticlassFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP,
 			}
 		}
 		for _, f := range multiclassFeatures(l.Class, l.Level) {
+			if l.Class == "barbarian" && f.id == "weapon-mastery" && len(b.Multiclass.Enter.Masteries) > 0 {
+				f.label += " (" + strings.Join(b.Multiclass.Enter.Masteries, ", ") + ")"
+			}
 			// Monk features already carry full content or character catalogue IDs.
 			source := f.source
 			if l.Class != "monk" {
@@ -544,6 +556,11 @@ func multiclassTransition(b *Build, sheet *CharacterSheet, level int) (LevelTran
 	class, raising := b.Multiclass.Enter.Class, b.Multiclass.raising()
 	if !raising || len(b.Multiclass.Classes) > 1 {
 		if err := MulticlassEligible(b.Abilities, append(classNames(b.Multiclass.Classes), class)...); err != nil {
+			return LevelTransition{}, err
+		}
+	}
+	if !raising && class == "barbarian" {
+		if err := ValidateBarbarianMastery(1, b.Multiclass.Enter.Masteries); err != nil {
 			return LevelTransition{}, err
 		}
 	}

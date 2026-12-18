@@ -12,11 +12,11 @@ export const className = (scope: string) => capitalized(scope.split('-')[0] || '
 export const advancementDie = (klass: string) => hitDice[klass]?.[0] ?? 10;
 
 /**
- * The isolated Fighter, Bard, Cleric, Druid, Monk, Paladin, Warlock or Rogue fixture below level 20
+ * The isolated Fighter, Barbarian, Bard, Cleric, Druid, Monk, Paladin, Warlock or Rogue fixture below level 20
  * that has earned the next level. The server still decides availability.
  */
 export function advancingFixture(sheet: CharacterSheetProjection) {
-  const match = /^(fighter|bard|cleric|druid|monk|paladin|warlock|rogue)-(\d+)-features-isolated-fixture$/.exec(sheet.scope);
+  const match = /^(fighter|barbarian|bard|cleric|druid|monk|paladin|warlock|rogue)-(\d+)-features-isolated-fixture$/.exec(sheet.scope);
   if (!match) return null;
   const level = Number(match[2]);
   const [die, fixed] = hitDice[match[1]];

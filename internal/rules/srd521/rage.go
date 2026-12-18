@@ -23,12 +23,15 @@ const (
 	RageAdvantage = "Rage"
 )
 
-// rageUses is the Rages column of the Barbarian table for the fixture levels,
-// and rageDamage its Rage Damage column.
-var (
-	rageUses   = map[string]map[int]int{"barbarian": {2: 2, 7: 4, 18: 6}}
-	rageDamage = map[string]map[int]int{"barbarian": {2: 2, 7: 2, 18: 4}}
-)
+// Rage uses and damage bonus by Barbarian level (SRD 5.2.1 p. 28).
+// Index zero represents a character without a Barbarian level.
+var rageByLevel = [...]struct{ uses, damage int }{
+	{},
+	{2, 2}, {2, 2}, {3, 2}, {3, 2}, {3, 2},
+	{4, 2}, {4, 2}, {4, 2}, {4, 3}, {4, 3},
+	{4, 3}, {5, 3}, {5, 3}, {5, 3}, {5, 3},
+	{5, 4}, {6, 4}, {6, 4}, {6, 4}, {6, 4},
+}
 
 // RageResistances are the Resistances an active Rage gives: Bludgeoning,
 // Piercing and Slashing. Damage is halved once however many sources resist it.

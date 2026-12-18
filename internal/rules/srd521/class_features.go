@@ -39,9 +39,10 @@ const (
 // (BarbarianArmorClass), and the Warlock, whose unarmored 10 plus Dexterity
 // is; their stated value is never used.
 type FeatureFixture struct {
-	Profile    string `json:"profile"`
-	Entitled   bool   `json:"isolated_entitlement"`
-	ArmorClass int    `json:"armor_class,omitempty"`
+	BarbarianChoices *BarbarianChoices `json:"barbarian_choices,omitempty"`
+	Profile          string            `json:"profile"`
+	Entitled         bool              `json:"isolated_entitlement"`
+	ArmorClass       int               `json:"armor_class,omitempty"`
 	// RageSpent counts the Barbarian's expended Rage uses.
 	RageSpent int `json:"rage_spent,omitempty"`
 	// LastLongRest is the campaign second the last completed Long Rest
@@ -382,6 +383,11 @@ func classCapabilities(class string, level int) []fixtureFeature {
 // clone copies f with its own slot ledger.
 func (f *FeatureFixture) clone() FeatureFixture {
 	c := *f
+	if f.BarbarianChoices != nil {
+		choices := *f.BarbarianChoices
+		choices.Masteries = slices.Clone(choices.Masteries)
+		c.BarbarianChoices = &choices
+	}
 	c.SlotsSpent = slices.Clone(f.SlotsSpent)
 	c.CreatedSlots = slices.Clone(f.CreatedSlots)
 	c.Spellbook = f.Spellbook.clone()
@@ -438,7 +444,28 @@ func HasFeature(sheet *CharacterSheet, id string) bool {
 func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	f := b.Features
 	table, supported := featureFixtureLevels[b.Class][level]
-	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || (f.Subclass != "" && !((b.Class == "barbarian" && f.Subclass == Berserker) || (b.Class == "bard" && f.Subclass == CollegeOfLore) || (b.Class == "sorcerer" && f.Subclass == DraconicSorcery) || (b.Class == "wizard" && f.Subclass == Evoker) || (b.Class == "ranger" && f.Subclass == Hunter) || (b.Class == "druid" && f.Subclass == CircleOfTheLand) || (b.Class == "warlock" && f.Subclass == FiendPatron) || (b.Class == "rogue" && f.Subclass == Thief) || IsChannelSubclass(b.Class, f.Subclass)) || (f.Subclass != "" && level < subclassLevel)) || (b.Class != "barbarian" && b.Class != "warlock" && (f.ArmorClass < 10 || f.ArmorClass > 30)) || (b.Casting != nil && !isClassCaster(b)) || b.Wizard != nil || (b.Advancement != nil && !advancesAsFeatureFixture(b.Class)) || b.FightingStyle != "" || (b.Armor != "none" && !(b.Armor == "leather-armor" && trainedWarlockLeather(b))) || (b.Shield && b.Class != "barbarian") || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || (b.Class != "wizard" && b.Class != "ranger" && b.Class != "bard" && b.Class != "rogue" && len(b.Expertise) != 0) {
+	if choices := f.BarbarianChoices; choices != nil {
+		if !choices.valid(b, level) {
+			return nil, fmt.Errorf("invalid Barbarian choices for this level")
+		}
+		table, supported = barbarianLevelTable(level), true
+	}
+	validSubclass := f.Subclass == "" || level >= subclassLevel && (b.Class == "barbarian" && f.Subclass == Berserker ||
+		b.Class == "bard" && f.Subclass == CollegeOfLore ||
+		b.Class == "sorcerer" && f.Subclass == DraconicSorcery ||
+		b.Class == "wizard" && f.Subclass == Evoker ||
+		b.Class == "ranger" && f.Subclass == Hunter ||
+		b.Class == "druid" && f.Subclass == CircleOfTheLand ||
+		b.Class == "warlock" && f.Subclass == FiendPatron ||
+		b.Class == "rogue" && f.Subclass == Thief ||
+		IsChannelSubclass(b.Class, f.Subclass))
+	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || !validSubclass ||
+		(b.Class != "barbarian" && b.Class != "warlock" && (f.ArmorClass < 10 || f.ArmorClass > 30)) ||
+		(b.Casting != nil && !isClassCaster(b)) || b.Wizard != nil ||
+		(b.Advancement != nil && f.BarbarianChoices == nil && !advancesAsFeatureFixture(b.Class)) ||
+		b.FightingStyle != "" || (b.Armor != "none" && (b.Armor != "leather-armor" || !trainedWarlockLeather(b))) ||
+		(b.Shield && b.Class != "barbarian") || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil ||
+		(b.Class != "wizard" && b.Class != "ranger" && b.Class != "bard" && b.Class != "rogue" && len(b.Expertise) != 0) {
 		return nil, fmt.Errorf("supported class feature projection: the entitled isolated class feature fixture only")
 	}
 	if (b.Class == "wizard") != (f.Spellbook != nil) || (b.Class != "sorcerer" && !sorcererFieldsEmpty(f)) {
@@ -519,7 +546,11 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	sheet.Proficiency = derived(term(fmt.Sprintf("Level %d proficiency", level), table.proficiency, "character/proficiency"))
 	// A Lore Bard's Bonus Proficiencies are proficiencies like its own skills,
 	// each with its own source.
-	if err := projectAbilities(sheet, withLoreSkills(b), label, b.Class+"/core-traits", table.saves...); err != nil {
+	var raise func(string, int) int
+	if f.BarbarianChoices != nil && level == 20 {
+		raise = primalChampion
+	}
+	if err := projectAbilitiesWith(sheet, withLoreSkills(b), raise, label, b.Class+"/core-traits", table.saves...); err != nil {
 		return nil, err
 	}
 	labelLoreSkills(sheet, b)
@@ -549,7 +580,11 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		return nil, err
 	}
 	sheet.MaxHP = maximum
-	rages := rageUses[b.Class][level]
+	rages := 0
+	if b.Class == "barbarian" {
+		rages = rageByLevel[level].uses
+		sheet.RageDamage = rageByLevel[level].damage
+	}
 	if maxHP != sheet.MaxHP.Value || hp < 0 || hp > maxHP || xp < table.xp || b.HitDice < 0 || b.HitDice > level || f.RageSpent < 0 || f.RageSpent > rages || f.RelentlessUses < 0 || f.RelentlessUses > 0 && (b.Class != "barbarian" || level < 11) || f.PersistentRageUsed && (b.Class != "barbarian" || level < 15) {
 		return nil, fmt.Errorf("invalid class feature fixture vitals or resources")
 	}
@@ -579,7 +614,6 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		sheet.ClimbSpeed = sheet.Speed.Value
 	}
 	sheet.Resources = []Resource{{"hit-dice", fmt.Sprintf("Hit Dice (d%d)", table.hitDie), b.HitDice, level, prefix + "character/hit-dice"}}
-	sheet.RageDamage = rageDamage[b.Class][level]
 	if rages > 0 {
 		sheet.Resources = append(sheet.Resources, Resource{FeatureRage, "Rage", rages - f.RageSpent, rages, rageSource})
 	}
@@ -597,6 +631,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 			playable = (len(b.Expertise) > 0 && len(f.DeftLanguages) == 2) || len(DeftChoiceOptions(b, sheet)) > 0
 		}
 		sheet.Capabilities = append(sheet.Capabilities, Capability{feature.id, feature.label, prefix + feature.source, playable})
+	}
+	if f.BarbarianChoices != nil {
+		projectBarbarianProgression(sheet, f.BarbarianChoices, level, hp)
 	}
 	projectWildShape(sheet, f)
 	// Every fixture level is 3 or more, so a chosen Berserker has Frenzy.

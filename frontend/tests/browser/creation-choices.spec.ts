@@ -47,7 +47,7 @@ for (const width of [1440, 390]) {
     expect(game.actions).toEqual([]);
   });
 
-  test(`takes a starting equipment package once, surviving a lost response and reload, at ${width}px`, async ({ page, game }) => {
+  for (const admit of [false, true]) test(`${admit ? 'admits an isolated Barbarian with equipment' : 'takes a starting equipment package'} once, surviving a lost response and reload, at ${width}px`, async ({ page, game }) => {
     await page.setViewportSize({ width, height: 844 });
     let taken = false;
     let lose = true;
@@ -58,10 +58,15 @@ for (const width of [1440, 390]) {
       { kind: 'starting-equipment', entry_id: 'a', label: 'Package A: Greataxe, Handaxe (4), Explorer\'s Pack, 15 GP' },
       { kind: 'starting-equipment', entry_id: 'b', label: 'Package B: 75 GP' },
     ];
-    await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: { ...character(), hp: 14, max_hp: 14, rules_version: 'srd-5.2.1', sheet: { ...fixture.sheet, scope: 'barbarian-1-creation-choices-isolated-fixture', capabilities: [], ...(taken ? {} : { creation_choices: choices }) } } }));
+    await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: { ...character(), hp: 14, max_hp: 14, rules_version: 'srd-5.2.1', sheet: { ...fixture.sheet, ...(taken && admit ? {
+      scope: 'barbarian-1-features-isolated-fixture',
+      capabilities: [{ id: 'rage', label: 'Rage', playable: true }, { id: 'weapon-mastery', label: 'Weapon Mastery (Greataxe, Handaxe)', playable: true }],
+    } : { scope: 'barbarian-1-creation-choices-isolated-fixture', capabilities: [], ...(taken ? {} : { creation_choices: choices }) }) } } }));
     await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => {
       previews.push(Object.fromEntries(new URL(route.request().url()).searchParams));
-      return route.fulfill({ json: startingEquipmentPreview() });
+      const preview = startingEquipmentPreview();
+      if (admit) preview.options = [...(preview.options ?? []), 'Confirm Barbarian level 1 with a d12 Hit Die, Rage, Unarmored Defense and Weapon Mastery.'];
+      return route.fulfill({ json: preview });
     });
     await page.route('**/api/v1/campaigns/alpha/action?*', route => route.fulfill({ json: saved ? { result: saved } : null }));
     await page.route('**/api/v1/campaigns/alpha/action/confirm', route => {
@@ -81,6 +86,7 @@ for (const width of [1440, 390]) {
     await page.getByRole('button', { name: 'Preview action', exact: true }).click();
     expect(previews.at(-1)).toEqual({ actor_id: 'hero', kind: 'starting-equipment', entry_id: 'a' });
     await expect(page.getByRole('status').getByText(/Greataxe, Handaxe \(4\)/)).toBeVisible();
+    if (admit) await expect(panel).toContainText('Confirm Barbarian level 1');
     // Choosing another action cancels the preview without a confirmation.
     await actions.selectOption('');
     await expect(page.getByRole('button', { name: 'Confirm action', exact: true })).toHaveCount(0);
@@ -94,7 +100,10 @@ for (const width of [1440, 390]) {
     const receipt = panel.getByRole('region', { name: 'Saved creation choice receipt' });
     await expect(receipt).toContainText('Handaxe × 4');
     await expect(receipt).toContainText('15 GP');
-    await expect(panel).toContainText('Its choice is saved');
+    if (admit) {
+      await expect(panel).toContainText('Weapon Mastery (Greataxe, Handaxe)');
+      await expect(actions.locator('option[value="combat-rage"]')).toHaveCount(1);
+    } else await expect(panel).toContainText('Its choice is saved');
     await expect(actions.locator('option[value^="starting-equipment:"]')).toHaveCount(0);
     expect(requests).toHaveLength(1);
     expect(await fitsWidth(page)).toBe(true);

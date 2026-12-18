@@ -44,7 +44,7 @@ func (m *creationChoiceMock) PreviewCreationChoice(_ context.Context, _ uuid.UUI
 func TestTUICreationChoicePreviewConfirmRetryAndCancel(t *testing.T) {
 	m := &creationChoiceMock{choices: []srd521.CreationChoice{
 		{Kind: srd521.ChooseStartingEquipment, EntryID: "a", Label: "Package A: Greataxe"},
-		{Kind: srd521.ChooseStartingEquipment, EntryID: "b", Label: "Package B: 75 GP"},
+		{Kind: srd521.ChooseStartingEquipment, EntryID: "b", Label: "Package B: 75 GP. Confirm Barbarian level 1 with Rage, Unarmored Defense and Weapon Mastery"},
 	}}
 	m.fail = true
 	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
@@ -92,6 +92,7 @@ func TestTUICreationChoicePreviewConfirmRetryAndCancel(t *testing.T) {
 		t.Fatal("cancel kept the request")
 	}
 	send("/choose B")
+	shows("Confirm Barbarian level 1 with Rage")
 	if a.creationChoiceRequest == nil || a.creationChoiceRequest.Intent.EntryID != "b" {
 		t.Fatalf("request: %+v", a.creationChoiceRequest)
 	}

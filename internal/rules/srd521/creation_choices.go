@@ -81,6 +81,11 @@ func (f *CreationChoiceFixture) chosen(class string) string {
 // CreationChoiceFixture is the isolated entitlement and the choice saved on it.
 type CreationChoiceFixture struct {
 	Origin *OriginRecord `json:"origin,omitempty"`
+	// BarbarianAdmission is the class-specific half of the isolated Barbarian
+	// level-one admission. Origin retains score and language history until it
+	// is complete. Confirming equipment is the only transition to a playable
+	// class-feature fixture.
+	BarbarianAdmission *BarbarianAdmission `json:"barbarian_admission,omitempty"`
 	// Trusted fixture state only. Both package options checkpoint the same
 	// pre-existing facts. Neither equipment nor client input supplies grants.
 	PendingGrants    []CreationGrant `json:"pending_grants,omitempty"`
@@ -96,6 +101,66 @@ type CreationChoiceFixture struct {
 	// chose at level 7. A fixture saves only the class's own.
 	BlessedStrikes string `json:"blessed_strikes,omitempty"`
 	ElementalFury  string `json:"elemental_fury,omitempty"`
+}
+
+// BarbarianAdmission holds the choices that must already be lawful before an
+// isolated level-one Barbarian can take starting equipment. It grants no
+// ordinary character-creation access.
+type BarbarianAdmission struct {
+	Origin    BarbarianOrigin `json:"origin"`
+	Masteries []string        `json:"masteries"`
+}
+
+func (f *CreationChoiceFixture) validBarbarianAdmission(b *Build, level int) bool {
+	if f == nil || f.BarbarianAdmission == nil || f.Origin == nil || b == nil ||
+		b.Class != "barbarian" || level != 1 || b.Armor != "none" || b.Shield ||
+		b.Features != nil || b.Barbarian != nil || b.Monk != nil || b.Multiclass != nil ||
+		b.FeatSelection != nil || b.Advancement != nil || b.HitDice != 1 || len(b.Expertise) != 0 ||
+		len(f.PendingGrants) != 0 || len(f.Grants) != 0 {
+		return false
+	}
+	a := f.BarbarianAdmission
+	if a.Origin.Class != "barbarian" || a.Origin.Background != f.Origin.Background || f.EquipmentPackage != "" {
+		return false
+	}
+	p, err := PreviewBarbarianOrigin(a.Origin)
+	if err != nil {
+		return false
+	}
+	actual, expected := slices.Clone(b.Skills), make([]string, 0, len(p.Skills))
+	for _, skill := range p.Skills {
+		expected = append(expected, skill.Skill)
+	}
+	slices.Sort(actual)
+	slices.Sort(expected)
+	return slices.Equal(actual, expected) && ValidateBarbarianMastery(level, a.Masteries) == nil
+}
+
+func (f *CreationChoiceFixture) barbarianOriginComplete(abilities map[string]int) bool {
+	if f == nil || f.BarbarianAdmission == nil || f.Origin == nil {
+		return false
+	}
+	if choices, err := f.Origin.options(); err != nil || len(choices) != 0 {
+		return false
+	}
+	scores, err := f.Origin.FinalScores()
+	return err == nil && maps.Equal(scores, abilities)
+}
+
+// BarbarianFeatureFixture returns the only saved form of a completed isolated
+// Barbarian admission. The equipment confirmation owns this conversion, after
+// it has revalidated the complete origin and mastery choices.
+func (f *CreationChoiceFixture) BarbarianFeatureFixture(b *Build, level int) (*FeatureFixture, error) {
+	if !f.validBarbarianAdmission(b, level) || !f.barbarianOriginComplete(b.Abilities) {
+		return nil, fmt.Errorf("a complete authorized Barbarian origin and mastery selection are required")
+	}
+	return &FeatureFixture{
+		Profile:  FeatureFixtureProfile,
+		Entitled: true,
+		BarbarianChoices: &BarbarianChoices{
+			Masteries: slices.Clone(f.BarbarianAdmission.Masteries),
+		},
+	}, nil
 }
 
 // CreationChoice is one open option a sheet offers.
@@ -226,6 +291,9 @@ func projectCreationChoiceFixture(sheet *CharacterSheet, b *Build, level, hp, ma
 	if !known || kind == "" || f.Profile != CreationChoiceFixtureProfile || !f.Entitled || b.Bard != nil || b.Barbarian != nil || martialOrCasterFields(b) || b.Armor != "none" || len(b.Expertise) > 0 {
 		return nil, unsupported
 	}
+	if f.BarbarianAdmission != nil && !f.validBarbarianAdmission(b, level) {
+		return nil, unsupported
+	}
 	subclass, hasSubclass := classSubclass(b.Class)
 	if f.Tool != "" && (b.Class != "monk" || !slices.Contains(monkTools, f.Tool)) {
 		return nil, unsupported
@@ -261,10 +329,13 @@ func projectCreationChoiceFixture(sheet *CharacterSheet, b *Build, level, hp, ma
 	if err := shared.project(sheet, &projected, level, hp, maxHP, xp); err != nil {
 		return nil, err
 	}
+	if f.BarbarianAdmission != nil && (xp != 0 || hp != sheet.MaxHP.Value) {
+		return nil, unsupported
+	}
 	// Armor Class is not derived: some of these classes replace the unarmored
 	// formula, and a starting package equips nothing.
 	sheet.Scope = fmt.Sprintf("%s-%d%s", b.Class, level, creationChoiceScopeSuffix)
-	if f.Origin != nil {
+	if f.Origin != nil && (f.BarbarianAdmission == nil || !f.barbarianOriginComplete(b.Abilities)) {
 		if level != 1 || b.Class != "barbarian" || f.EquipmentPackage != "" || len(f.PendingGrants) != 0 || len(f.Grants) != 0 {
 			return nil, unsupported
 		}

@@ -75,10 +75,9 @@ var (
 	barbarianTransition = LevelTransition{"barbarian", "Barbarian", 4, 12, 7, []string{prefix + "character/level-advancement", prefix + "barbarian/core-traits", fastMovementSource}, false, false, false, 0}
 )
 
-// classHitDice is each advancing class's Hit Die and fixed Hit Points: the
-// Fighter's d10 or 6, and the Bard's, Cleric's, Druid's, Monk's and Rogue's d8 or 5
-// (PDF pp. 31, 36, 41, 47, 49 and 61).
-var classHitDice = map[string][2]int{"fighter": {10, 6}, "bard": {8, 5}, "cleric": {8, 5}, "druid": {8, 5}, "monk": {8, 5}, "paladin": {10, 6}, "warlock": {8, 5}, "rogue": {8, 5}}
+// classHitDice gives each advancing class's Hit Die and fixed Hit Points
+// (SRD 5.2.1 pp. 28–74).
+var classHitDice = map[string][2]int{"barbarian": {12, 7}, "fighter": {10, 6}, "bard": {8, 5}, "cleric": {8, 5}, "druid": {8, 5}, "monk": {8, 5}, "paladin": {10, 6}, "warlock": {8, 5}, "rogue": {8, 5}}
 
 // AdvancementHitDie is the Hit Die a feature fixture class advances with.
 func AdvancementHitDie(class string) int { return classHitDice[class][0] }
@@ -87,9 +86,8 @@ func AdvancementHitDie(class string) int { return classHitDice[class][0] }
 func ProficiencyBonus(level int) int { return 2 + (level-1)/4 }
 
 // SupportedTransition returns the one transition the projected character may
-// take: the supported Fighter at level 1, the isolated, entitled Barbarian
-// fixture at level 4, or an isolated Fighter, Bard, Cleric, Druid or Monk
-// feature fixture below level 20. Earned XP is checked by Advance.
+// take. The original Fighter and Fast Movement fixtures keep their own
+// transitions. Advance checks earned XP before taking any HP roll.
 func SupportedTransition(b *Build, sheet *CharacterSheet, level int) (LevelTransition, bool) {
 	if b == nil || sheet == nil {
 		return LevelTransition{}, false
@@ -98,6 +96,12 @@ func SupportedTransition(b *Build, sheet *CharacterSheet, level int) (LevelTrans
 		t, err := multiclassTransition(b, sheet, level)
 		if err != nil {
 			return LevelTransition{}, false
+		}
+		if t.Entry && t.Class == "barbarian" {
+			if _, err := validateMulticlass(b, level); err != nil {
+				return LevelTransition{}, false
+			}
+			return barbarianAdvance(t, b)
 		}
 		return monkTransition(t, b, sheet)
 	}
@@ -114,6 +118,9 @@ func SupportedTransition(b *Build, sheet *CharacterSheet, level int) (LevelTrans
 	fixture := (b.Class == "monk" && b.Monk != nil && b.Features == nil) || (b.Class != "monk" && b.Features != nil && b.Monk == nil)
 	if ok && fixture && IsClassFeatureFixture(sheet) && sheet.Scope == fmt.Sprintf("%s-%d%s", b.Class, level, featureScopeSuffix) && level >= 1 && level < 20 {
 		t := LevelTransition{b.Class, featureClassLabels[b.Class], level, hd[0], hd[1], []string{prefix + "character/level-advancement", prefix + b.Class + "/core-traits"}, false, false, false, 0}
+		if b.Class == "barbarian" {
+			return barbarianAdvance(t, b)
+		}
 		return monkTransition(t, b, sheet)
 	}
 	return LevelTransition{}, false
@@ -138,6 +145,20 @@ func Advance(b *Build, sheet *CharacterSheet, level int, choice string, dice Dic
 		}
 	}
 	a := &Advancement{Choice: choice, Die: die, HPGain: max(1, die+sheet.Abilities["constitution"].Modifier.Value)}
+	if t.Class == "barbarian" && !t.Entry && !t.Raise {
+		switch t.ClassLevel {
+		case 3:
+			b.Features.Subclass = Berserker
+			b.Features.BarbarianChoices.Berserker = false
+			b.Skills = append(b.Skills, b.Features.BarbarianChoices.PrimalSkill)
+		case 20:
+			// Reprice the previous 19 levels once, then apply the minimum
+			// to the latest die using the new Constitution modifier.
+			con := sheet.Abilities["constitution"]
+			after := abilityModifier(primalChampion("constitution", con.Score))
+			a.HPGain = level*(after-con.Modifier.Value) + max(1, die+after)
+		}
+	}
 	class := t.Class
 	if t.Legacy {
 		// Saved Fighter 1 to 2 receipts never named the class or level.

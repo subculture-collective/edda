@@ -1,8 +1,9 @@
 # Barbarian Rage, rests and Indomitable Might (#427, #428, #434, #435, #437, #441, #444, #449, #450, #451, #452, #453, #454, #457, #459, #462)
 
-These run on the isolated [class feature fixtures](class-features.md): a level
-2, 7 or 18 Barbarian and a level 7 Monk. No player can reach them, and nothing
-here adds class creation, advancement or production eligibility.
+The original [class feature fixtures](class-features.md) cover Barbarians
+at levels 2, 7 and 18 and a level 7 Monk. The isolated [Barbarian level
+fixtures](character-advancement.md) use the same features as they become
+available. Neither path grants production eligibility.
 
 ## Short Rest (#427)
 
@@ -45,7 +46,8 @@ models no reduced ability scores.
 
 ## Rage (#434)
 
-A Barbarian has 2, 4 or 6 Rage uses at levels 2, 7 and 18. The spent count is
+A Barbarian starts with two Rage uses. The maximum rises to three at level 3,
+four at 6, five at 12 and six at 17. The spent count is
 saved as `stats.srd521.features.rage_spent`.
 
 - **Entry.** On the player's encounter turn, `combat-rage` spends the Bonus
@@ -67,7 +69,7 @@ While the Rage lasts (#435):
   is halved once, through the shared Resistance rule in `applyPlayerDamage`.
   Another source of the same Resistance does not halve it twice.
 - **Rage Damage.** A hit with the Unarmed Strike's damage option, which uses
-  Strength, adds 2 at levels 2 and 7 and 4 at level 18. The attack receipt
+  Strength, adds 2 from level 1, 3 from level 9 and 4 from level 16. The attack receipt
   records it as `rage_damage`.
 - **Advantage** on Strength checks and saving throws. In an encounter the only
   such roll is the Athletics check to escape a grapple.
@@ -134,7 +136,7 @@ turn and outside the player's own turn.
 
 ## Instinctive Pounce (#449)
 
-At level 7 and 18, `combat-rage` with entry `pounce-N` enters the Rage and moves
+From level 7, `combat-rage` with entry `pounce-N` enters the Rage and moves
 N feet toward the foe as part of the same Bonus Action. N is a multiple of 5 up
 to half the player's Speed, counting a Prone crawl at double cost. The move
 spends none of the turn's movement and needs a clear declared path. It is
@@ -260,7 +262,7 @@ negative cases and the receipt.
 
 ## Frenzy (#462)
 
-A level 7 or 18 fixture can carry `features.subclass: "berserker"`. Its first
+A level 3 or higher Barbarian fixture can carry `features.subclass: "berserker"`. Its first
 hit on its own turn with a Strength attack, while it rages and attacks
 recklessly, deals extra damage of the strike's type: as many d6s as its Rage
 Damage (2d6 at level 7, 4d6 at 18), doubled on a Critical Hit. A miss, a later

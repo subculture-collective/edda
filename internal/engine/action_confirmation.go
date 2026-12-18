@@ -1426,11 +1426,20 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, ErrActionRefresh
 		}
-		build, err := json.Marshal(envelope.Build)
+		// Save only the fields owned by this transition. Unknown build and
+		// feature metadata must survive advancement.
+		patch := map[string]any{"advancement": envelope.Build.Advancement, "hit_dice": envelope.Build.HitDice}
+		if advancement.Class == "barbarian" && advancement.ClassLevel == 3 && advancement.Raised == "" {
+			patch["skills"] = envelope.Build.Skills
+			if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats #- '{srd521,features,barbarian_choices,berserker}', '{srd521,features,subclass}', to_jsonb($1::text)) WHERE id=$2 AND campaign_id=$3`, srd521.Berserker, pc.ID, campaignID); err != nil {
+				return nil, err
+			}
+		}
+		build, err := json.Marshal(patch)
 		if err != nil {
 			return nil, err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE player_characters SET level=$1,max_hp=$2,stats=jsonb_set(stats,'{srd521}',$3::jsonb),updated_at=clock_timestamp() WHERE id=$4 AND campaign_id=$5`, advancement.LevelAfter, advancement.MaxHPAfter, build, pc.ID, campaignID); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE player_characters SET level=$1,max_hp=$2,stats=jsonb_set(stats,'{srd521}',(stats->'srd521') || $3::jsonb),updated_at=clock_timestamp() WHERE id=$4 AND campaign_id=$5`, advancement.LevelAfter, advancement.MaxHPAfter, build, pc.ID, campaignID); err != nil {
 			return nil, err
 		}
 		receipt, tool, label = advancement, "srd_advancement", advancement.Label()
@@ -1440,7 +1449,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrative = fmt.Sprintf("%s saved: %s HP choice, d%d value %d, maximum HP %d to %d. Current HP unchanged. Proficiency Bonus +%d from the character level; features follow each class's own level.", label, advancement.Choice, srd521.MulticlassHitDie(advancement.Raised), advancement.Die, advancement.MaxHPBefore, advancement.MaxHPAfter, srd521.ProficiencyBonus(advancement.LevelAfter))
 		} else if advancement.Class == "" {
 			narrative = fmt.Sprintf("Fighter level 2 saved: %s HP choice, d10 value %d, maximum HP %d to %d. Current HP unchanged. Defense and weapon mastery choices retained. Action Surge available on your encounter turn; Tactical Mind supports a saved failed check from the selected Edda Easy Strength (Athletics) DC 10 fixture.", advancement.Choice, advancement.Die, advancement.MaxHPBefore, advancement.MaxHPAfter)
-		} else if advancement.Class == "barbarian" {
+		} else if advancement.Class == "barbarian" && advancement.ClassLevel == 0 {
 			narrative = fmt.Sprintf("%s saved: %s HP choice, d12 value %d, maximum HP %d to %d. Current HP unchanged. Proficiency Bonus +3; Fast Movement derived from the new level.", label, advancement.Choice, advancement.Die, advancement.MaxHPBefore, advancement.MaxHPAfter)
 		} else {
 			narrative = fmt.Sprintf("%s saved: %s HP choice, d%d value %d, maximum HP %d to %d. Current HP unchanged. Proficiency Bonus +%d; features and resources derived from the new level.", label, advancement.Choice, srd521.AdvancementHitDie(advancement.Class), advancement.Die, advancement.MaxHPBefore, advancement.MaxHPAfter, srd521.ProficiencyBonus(advancement.LevelAfter))
