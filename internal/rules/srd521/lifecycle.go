@@ -113,12 +113,13 @@ func Lifecycle(b *Build, sheet *CharacterSheet, kind, entry, actionID string, no
 	if kind == EndConcentration && entry == "" && CanDismissMajorImage(b, sheet, now) {
 		return DismissMajorImage(b, sheet, now), nil
 	}
-	if b != nil && b.Features != nil && b.Casting != nil && b.Casting.Concentration != nil && b.Casting.Concentration.Spell == ScryingSpell && kind == EndConcentration {
+	if b != nil && b.Features != nil && b.Casting != nil && b.Casting.Concentration != nil && (b.Casting.Concentration.Spell == ScryingSpell || b.Casting.Concentration.Spell == MisleadSpell) && kind == EndConcentration {
+		spell := b.Casting.Concentration.Spell
 		if sheet == nil || sheet.HP.Value <= 0 || now < 0 || entry != "" {
-			return nil, fmt.Errorf("no qualified Scrying concentration to end")
+			return nil, fmt.Errorf("no qualified %s concentration to end", ConcentrationLabel(spell))
 		}
 		left, _ := resourceUses(sheet, "spell-slot-5")
-		r := &EffectReceipt{RulesVersion: "srd-5.2.1", Kind: kind, Before: b.Casting.Concentration, TimeBefore: now, TimeAfter: now, SlotsBefore: left, SlotsAfter: left, HPBefore: sheet.HP.Value, HPAfter: sheet.HP.Value, HitDiceBefore: b.HitDice, HitDiceAfter: b.HitDice, SourceIDs: []string{prefix + "rules-glossary/concentration", prefix + "spells/scrying"}, Reason: "Scrying pending concentration ended voluntarily; no action or slot cost."}
+		r := &EffectReceipt{RulesVersion: "srd-5.2.1", Kind: kind, Before: b.Casting.Concentration, TimeBefore: now, TimeAfter: now, SlotsBefore: left, SlotsAfter: left, HPBefore: sheet.HP.Value, HPAfter: sheet.HP.Value, HitDiceBefore: b.HitDice, HitDiceAfter: b.HitDice, SourceIDs: []string{prefix + "rules-glossary/concentration", SourceID(spell)}, Reason: ConcentrationLabel(spell) + " concentration ended voluntarily; no action or slot cost."}
 		b.Casting.Concentration = nil
 		return r, nil
 	}

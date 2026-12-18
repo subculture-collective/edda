@@ -330,7 +330,7 @@ func ParseCohortEntry(entry string) (CohortSpell, string, bool) {
 // component or new effect.
 func FollowUp(choice string) bool {
 	_, contactQuestion := ContactQuestion(choice)
-	return choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == PrivateSanctumStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak
+	return choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == PrivateSanctumStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || choice == MisleadReview || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak
 }
 
 // SpellCohortFixture stores the isolated caster's entitlement, its entitled
@@ -556,6 +556,8 @@ func validCohortConcentration(c *Concentration) bool {
 		return slices.Contains(ProtectionTypes, c.Choice) && len(c.RecipientIDs) == 1
 	case PassWithoutTrace:
 		return c.Choice == "" && len(c.RecipientIDs) >= 1 && len(c.RecipientIDs) <= PassWithoutTraceMaxTargets
+	case MisleadSpell:
+		return c.Choice == "" && len(c.RecipientIDs) <= 1
 	case InvisibilitySpell, GreaterInvisibilitySpell, FlySpell:
 		return c.Choice == "" && len(c.RecipientIDs) >= 1 && len(c.RecipientIDs) <= BuffTargets(c.Spell, 9)
 	case ProtectionFromEvilAndGoodSpell:
@@ -785,6 +787,7 @@ type CohortCastReceipt struct {
 	Dispelled        []DispelledLink           `json:"dispelled,omitempty"`
 	MinorIllusion    *MinorIllusionCastReceipt `json:"minor_illusion,omitempty"`
 	MajorImage    *MajorImageCastReceipt    `json:"major_image,omitempty"`
+	MisleadDouble    *MisleadDouble           `json:"mislead_double,omitempty"`
 	// Dice is the one effect roll: Sacred Flame damage or Mass Healing Word.
 	Dice  []int `json:"dice,omitempty"`
 	Total int   `json:"total,omitempty"`

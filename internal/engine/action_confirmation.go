@@ -1933,8 +1933,16 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	}
 	// Invisibility ends on its target right after it attacks, deals damage or
 	// casts a spell: after this action, which kept its benefit.
-	if tool == "srd_missile_wand" || endsInvisibility(request.Intent) || dealtDamageWithoutRoll(receipt) {
-		if err := endInvisibilityOn(ctx, tx, campaignID, pc.ID, request.ActionID); err != nil {
+	ordinaryReveal := tool == "srd_missile_wand" || endsInvisibility(request.Intent) || dealtDamageWithoutRoll(receipt)
+	var revealSpells []string
+	if ordinaryReveal {
+		revealSpells = append(revealSpells, srd521.InvisibilitySpell)
+	}
+	if revealsMislead(request.Intent, receipt, ordinaryReveal) {
+		revealSpells = append(revealSpells, srd521.MisleadSpell)
+	}
+	if len(revealSpells) != 0 {
+		if err := endInvisibilityOn(ctx, tx, campaignID, pc.ID, request.ActionID, revealSpells); err != nil {
 			return nil, err
 		}
 		if err := game.MarkSpellInvisible(ctx, tx, campaignID, encounter); err != nil {
@@ -2322,12 +2330,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		return nil, err
 	}
 	historyNarrative, historyCalls := result.Narrative, calls
-	if prepared.Cohort != nil && (prepared.Cohort.Spell.ID == srd521.CommuneNatureSpell || prepared.Cohort.Spell.ID == srd521.ProgrammedIllusionSpell || prepared.Cohort.Spell.ID == srd521.PrivateSanctumSpell || prepared.Cohort.Spell.ID == srd521.IllusoryScriptSpell || prepared.Cohort.Spell.ID == srd521.LegendLoreSpell || prepared.Cohort.Spell.ID == srd521.IdentifySpell || prepared.Cohort.Spell.ID == srd521.ContactOtherPlaneSpell || prepared.Cohort.Spell.ID == srd521.SpeakDeadSpell || prepared.Cohort.Spell.ID == srd521.InstantSummonsSpell || prepared.Cohort.Spell.ID == srd521.MagicMouthSpell || prepared.Cohort.Spell.ID == srd521.ScryingSpell || (prepared.Cohort.SurfaceThought != nil || prepared.Cohort.Message != nil || prepared.Cohort.Sending != nil)) {
+	if prepared.Cohort != nil && (prepared.Cohort.Spell.ID == srd521.CommuneNatureSpell || prepared.Cohort.Spell.ID == srd521.MisleadSpell || prepared.Cohort.Spell.ID == srd521.ProgrammedIllusionSpell || prepared.Cohort.Spell.ID == srd521.PrivateSanctumSpell || prepared.Cohort.Spell.ID == srd521.IllusoryScriptSpell || prepared.Cohort.Spell.ID == srd521.LegendLoreSpell || prepared.Cohort.Spell.ID == srd521.IdentifySpell || prepared.Cohort.Spell.ID == srd521.ContactOtherPlaneSpell || prepared.Cohort.Spell.ID == srd521.SpeakDeadSpell || prepared.Cohort.Spell.ID == srd521.InstantSummonsSpell || prepared.Cohort.Spell.ID == srd521.MagicMouthSpell || prepared.Cohort.Spell.ID == srd521.ScryingSpell || (prepared.Cohort.SurfaceThought != nil || prepared.Cohort.Message != nil || prepared.Cohort.Sending != nil)) {
 		historyNarrative = prepared.Cohort.Spell.Label + " confirmed. Its findings are available only in the private action receipt."
 		var state json.RawMessage
 		// The encounter is reloaded from session history. Keep its normal
 		// authoritative budget, not the private spell receipt.
-		if (prepared.Cohort.SurfaceThought != nil || prepared.Cohort.Message != nil || prepared.Cohort.Sending != nil || prepared.Cohort.Choice == srd521.MagicMouthTrigger) && encounter != nil && len(privateSnapshot) == 0 {
+		if (prepared.Cohort.Spell.ID == srd521.MisleadSpell || prepared.Cohort.SurfaceThought != nil || prepared.Cohort.Message != nil || prepared.Cohort.Sending != nil || prepared.Cohort.Choice == srd521.MagicMouthTrigger) && encounter != nil && len(privateSnapshot) == 0 {
 			state, err = json.Marshal(map[string]any{"encounter": encounter})
 			if err != nil {
 				return nil, err

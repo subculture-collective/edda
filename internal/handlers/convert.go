@@ -46,6 +46,8 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	stats := unmarshalJSONMap(pc.Stats)
 	// A declared effect's DC can be unknown to the player: clients read only
 	// the sheet's projection of it.
+	delete(stats, srd521.MisleadSpaceKey)
+	delete(stats, srd521.MisleadDoubleKey)
 	delete(stats, "srd521_save_damage")
 	delete(stats, "srd521_resourceful_recipient")
 	delete(stats, game.BurningHazardKey)

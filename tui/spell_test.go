@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -1530,5 +1531,51 @@ func TestTUIPotentRayMissPreviewCancelRetry(t *testing.T) {
 	send("/confirm-spell")
 	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].TargetID != m.targets[0].ID {
 		t.Fatalf("retry changed the cast: %+v", m.requests)
+	}
+}
+
+func TestTUIMisleadCancelConfirmAndRetry(t *testing.T) {
+	self := uuid.New()
+	m := &spellMock{max: 10, targets: []game.ActionTarget{{ID: self, Label: "Self"}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	for _, mode := range []struct {
+		entry string
+		slot  int
+	}{{srd521.MisleadSpell, 5}, {srd521.MisleadSpell + ":" + srd521.MisleadReview, 0}} {
+		entry := mode.entry
+		command := "/spell " + entry
+		if mode.slot > 0 {
+			command += fmt.Sprintf(" slot=%d", mode.slot)
+		}
+		command += " 1"
+		m.requests = nil
+		send(command)
+		if a.spellRequest == nil || m.entry != entry || m.slot != mode.slot {
+			t.Fatalf("preview: %s %d", m.entry, m.slot)
+		}
+		send("/cancel-spell")
+		if a.spellRequest != nil || len(m.requests) != 0 {
+			t.Fatal("cancel sent a cast")
+		}
+		send(command)
+		m.fail = true
+		send("/confirm-spell")
+		m.fail = false
+		send("/confirm-spell")
+		if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.spellRequest != nil {
+			t.Fatalf("retry changed intent or receipt identity: %+v", m.requests)
+		}
+		if got := m.requests[0]; got.Intent.EntryID != entry || got.Intent.SlotLevel != mode.slot || !reflect.DeepEqual(got.TargetIDs, []uuid.UUID{self}) {
+			t.Fatalf("source entry or targets changed: %+v", got)
+		}
 	}
 }

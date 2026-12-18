@@ -29,6 +29,8 @@ func confirmUtility(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		return confirmPrivateSanctum(ctx, tx, campaignID, pc, plan, first, request, r)
 	case srd521.ProgrammedIllusionSpell:
 		return confirmProgrammedIllusion(ctx, tx, campaignID, pc, plan, first, request, r)
+	case srd521.MisleadSpell:
+		return confirmMislead(ctx, tx, campaignID, pc, plan, first, request, r)
 	case srd521.MagicMouthSpell:
 		return confirmMagicMouth(ctx, tx, campaignID, pc, plan, first, request, r)
 	case srd521.InstantSummonsSpell:

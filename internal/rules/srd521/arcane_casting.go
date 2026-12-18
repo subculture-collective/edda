@@ -171,6 +171,9 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 	if !ok || b == nil || b.Casting == nil || b.Casting.SpellCohort == nil {
 		return false
 	}
+	if id == MisleadSpell && !slices.Contains([]string{"bard", "warlock", "wizard"}, b.Class) {
+		return false
+	}
 	if id == ScryingSpell && !slices.Contains([]string{"bard", "cleric", "druid", "warlock", "wizard"}, b.Class) {
 		return false
 	}
@@ -275,6 +278,12 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 			return DivineInterventionReason(b, level, spell, slot)
 		}
 		return spell.Label + " is not available to this caster."
+	}
+	if spell.ID == MisleadSpell && choice == MisleadReview {
+		if slot != 0 {
+			return "Reviewing your double takes no slot."
+		}
+		return ""
 	}
 	if spell.ID == MagicMouthSpell && choice == MagicMouthTrigger {
 		if slot != 0 {

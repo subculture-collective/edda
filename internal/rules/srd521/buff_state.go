@@ -82,6 +82,8 @@ func InvisibilityEndsEarly(spell string) bool { return spell == InvisibilitySpel
 // InvisibilitySourceOf is the condition source of an Invisibility spell, or "".
 func InvisibilitySourceOf(spell string) string {
 	switch spell {
+	case MisleadSpell:
+		return SourceID(MisleadSpell)
 	case InvisibilitySpell:
 		return InvisibilitySource
 	case GreaterInvisibilitySpell:
