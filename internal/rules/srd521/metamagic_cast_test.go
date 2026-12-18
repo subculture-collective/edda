@@ -119,6 +119,12 @@ func TestSubtleSpellComponents(t *testing.T) {
 	if MetamagicComponentsFor(&g.build, costly, "", subtle) == "" {
 		t.Error("Subtle Spell dropped a costly Material component")
 	}
+	consumed := fireball
+	consumed.MaterialText, consumed.Costly = "sprig, consumed", false
+	if MetamagicComponentsFor(&g.build, consumed, "", subtle) == "" {
+		t.Error("Subtle Spell dropped an unpriced consumed Material component")
+	}
+
 }
 
 // Extended Spell doubles the concentration, up to 24 hours, and marks it for

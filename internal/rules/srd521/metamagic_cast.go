@@ -129,7 +129,7 @@ func DistantRange(rangeFeet int) int {
 func MetamagicComponentsFor(b *Build, spell CohortSpell, choice string, picks []MetamagicPick) string {
 	if HasMetamagic(picks, "subtle-spell") {
 		spell.NoVerbal, spell.Somatic = true, false
-		if !spell.Costly {
+		if need := spell.ComponentNeed(); !need.Costly && !need.Consumed {
 			spell.MaterialText = ""
 		}
 	}

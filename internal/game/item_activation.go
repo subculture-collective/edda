@@ -20,6 +20,7 @@ import (
 // ItemPlan is the server-only part of an item action: the item row, the
 // actor's other attunements and what the use costs.
 type ItemPlan struct {
+	Book         *BookConsultation
 	Writing      *WritingPlan
 	Tool         *srd521.ToolRoll
 	Pack         *srd521.EquipmentPack
@@ -59,7 +60,11 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 	}
 	preview.Available, preview.Modifier = false, nil
 	preview.Reason = "Choose one of your items."
-	rawEntry, count, writing := strings.Cut(intent.EntryID, ":write-")
+	rawEntry, consult := strings.CutSuffix(intent.EntryID, ":consult")
+	if consult && (strings.Contains(rawEntry, ":") || intent != (ActionIntent{ActorID: pc.ID, Kind: srd521.ItemUse, EntryID: intent.EntryID})) {
+		return result, nil
+	}
+	rawEntry, count, writing := strings.Cut(rawEntry, ":write-")
 	if writing && ((count != "1" && count != "10") || strings.Contains(rawEntry, ":") || intent != (ActionIntent{ActorID: pc.ID, Kind: srd521.ItemUse, EntryID: intent.EntryID})) {
 		return result, nil
 	}
@@ -132,6 +137,9 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 			}
 		}
 		if id == itemID {
+			if consult && !OrdinaryBook(properties, kind, rarity, equipped, quantity) {
+				continue
+			}
 			found, plan.Record, plan.Properties, plan.Quantity = true, record, properties, quantity
 			if utilize {
 				toolID = ownedTool(properties, kind, rarity)
@@ -195,6 +203,9 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 	}
 	preview.ExpectedRevision = fmt.Sprintf("item-v1:%x", sha256.Sum256(encoded))
 	result.Item = plan
+	if consult {
+		return prepareBook(ctx, database, campaign, pc, result, sheet, lock)
+	}
 	if writing {
 		plan.Writing.preview(preview)
 		return result, nil

@@ -1,0 +1,111 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { APIError } from '../../api/client';
+import { confirmCharacterAction, publishConfirmedAction, readActionReceipt, type PreparedAction } from '../../api/actions';
+import { previewCharacterAction } from '../../api/characters';
+import type { Spellcasting, TurnResponse } from '../../api/types';
+
+export function MetamagicCast({ campaignId, actorId, casting }: { campaignId: string; actorId: string; casting: Spellcasting }) {
+  const client = useQueryClient();
+  const key = `edda:metamagic:${campaignId}:${actorId}`;
+  const [spellID, setSpellID] = useState('');
+  const [slot, setSlot] = useState(0);
+  const [variant, setVariant] = useState('');
+  const [targets, setTargets] = useState<string[]>([]);
+  const spells = casting.spells.filter(spell => spell.prepared && spell.playable);
+  const spell = spells.find(spell => spell.id === spellID);
+  const [saved, setSaved] = useState<TurnResponse>();
+  const [pending, setPending] = useState<PreparedAction | null>(() => {
+    try { return JSON.parse(sessionStorage.getItem(key) ?? 'null') as PreparedAction | null; } catch { return null; }
+  });
+  const restored = useRef(pending?.action_id);
+  const preview = useMutation({ mutationFn: () => previewCharacterAction(campaignId, {
+    actor_id: actorId, kind: 'spell-cast',
+    entry_id: spellID + (variant ? ':' + variant : '') + '+subtle-spell',
+    ...(slot ? { slot_level: slot } : {}),
+
+  }) });
+  const clear = useCallback(() => {
+    setPending(null);
+    restored.current = undefined;
+    try { sessionStorage.removeItem(key); } catch { /* In-memory retry still works. */ }
+  }, [key, setPending]);
+  const finish = useCallback((result: TurnResponse) => {
+    clear();
+    setSaved(result);
+    publishConfirmedAction(campaignId, result, 'Cast with Subtle Spell');
+    void client.invalidateQueries({ queryKey: ['campaign', campaignId] });
+  }, [campaignId, clear, client]);
+  useEffect(() => {
+    if (!pending || restored.current !== pending.action_id) return;
+    let active = true;
+    void readActionReceipt(campaignId, pending.action_id).then(receipt => {
+      if (active && restored.current === pending.action_id && receipt?.result) finish(receipt.result);
+    }).catch(() => { /* Keep the original request for retry. */ });
+    return () => { active = false; };
+  }, [campaignId, pending, finish]);
+  const confirm = useMutation({
+    mutationFn: (request: PreparedAction) => confirmCharacterAction(campaignId, request),
+    onSuccess: finish,
+    onError: error => {
+      if (error instanceof APIError && error.status === 409 && error.message.includes('refresh')) clear();
+    },
+  });
+  const p = preview.data;
+  const button = 'min-h-11 border border-gold px-4 text-gold disabled:opacity-50';
+  const max = p?.max_targets && p.max_targets > 1 ? p.max_targets : 1;
+  return <section className="mb-3 space-y-2" aria-label="Metamagic casting">
+    <h3>Cast with Subtle Spell</h3>
+    {saved && <section role="region" aria-label="Saved Metamagic cast">{saved.narrative}</section>}
+    {!pending && !p?.available && <form className="space-y-2" onSubmit={event => {
+      event.preventDefault(); setSaved(undefined); setTargets([]); confirm.reset(); preview.mutate();
+    }}>
+      <label className="block">Metamagic spell <select value={spellID} onChange={event => {
+        const selected = spells.find(item => item.id === event.target.value);
+        setSpellID(event.target.value); setVariant(''); setSlot(selected?.slot_levels[0] ?? 0); preview.reset();
+      }}>
+        <option value="">Choose a prepared spell</option>
+        {spells.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+      </select></label>
+      {spell?.choices?.length ? <label className="block">Metamagic spell option <select value={variant} onChange={event => {
+        setVariant(event.target.value);
+        setSlot(spell.choices?.find(option => option.id === event.target.value)?.slotless ? 0 : spell.slot_levels[0] ?? 0);
+        preview.reset();
+      }}>
+        <option value="">{spell.choice_required ? 'Choose an option' : 'Cast normally'}</option>
+        {spell.choices.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+      </select></label> : null}
+      {!!spell?.slot_levels.length && !spell.choices?.some(option => option.id === variant && option.slotless) &&
+        <label className="block">Metamagic slot <select value={slot} onChange={event => { setSlot(Number(event.target.value)); preview.reset(); }}>
+          {spell.slot_levels.map(level => <option key={level} value={level}>Level {level}</option>)}
+        </select></label>}
+      <button type="submit" className={button} disabled={preview.isPending || !spell || (!!spell.choice_required && !variant)}>Preview Metamagic cast</button>
+    </form>}
+    {preview.isError && <p role="alert">Could not preview this cast.</p>}
+    {p && !p.available && <p>{p.reason}</p>}
+    {p?.available && <>
+      <p>{p.options.join(' ')}</p>
+      {p.targets.length > 0 && <fieldset><legend>Metamagic targets</legend>
+        {p.targets.map(target => <label className="block" key={target.id}>
+          <input type={max > 1 ? 'checkbox' : 'radio'} name={key} checked={targets.includes(target.id)}
+            disabled={!!target.unavailable_reason || (!targets.includes(target.id) && max > 1 && targets.length >= max)}
+            onChange={event => setTargets(max === 1 ? [target.id] :
+              event.target.checked ? [...targets, target.id] : targets.filter(id => id !== target.id))} />
+          {target.label}{target.unavailable_reason && ' — ' + target.unavailable_reason}
+        </label>)}
+      </fieldset>}
+      <button type="button" className={button} onClick={() => preview.reset()}>Cancel Metamagic cast</button>
+    </>}
+    {confirm.isError && <p role="alert">{pending ? 'Could not confirm delivery. Retry the same action.' : 'Action changed. Preview again.'}</p>}
+    {(pending || p?.available) && <button type="button" className={button} disabled={confirm.isPending || (!pending && !!p?.targets.length && !targets.length)} onClick={() => {
+      if (pending) { restored.current = undefined; confirm.mutate(pending); return; }
+      if (!p) return;
+      const request = { action_id: crypto.randomUUID(), expected_revision: p.expected_revision, intent: p.intent,
+        ...(max > 1 ? { target_ids: targets } : targets[0] ? { target_id: targets[0] } : {}) };
+      setPending(request);
+      try { sessionStorage.setItem(key, JSON.stringify(request)); } catch { /* In-memory retry still works. */ }
+      preview.reset();
+      confirm.mutate(request);
+    }}>{pending ? 'Retry' : 'Confirm'} Metamagic cast</button>}
+  </section>;
+}

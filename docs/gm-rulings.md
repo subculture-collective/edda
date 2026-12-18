@@ -1,7 +1,7 @@
 # GM rulings
 
 Some SRD 5.2.1 facts are rulings the game master makes, not facts the model
-may invent: the distance, terrain and road of a travel route, a known ordinary door, and a fall. The
+may invent: the distance, terrain and road of a travel route, a known ordinary door, a fall, and the accuracy of a book. The
 campaign owner acts as game master and declares them through the web character sheet, trusted TUI or HTTP routes.
 No model tool writes them.
 
@@ -11,6 +11,24 @@ No model tool writes them.
 | `POST /campaigns/{id}/character/fall` | `actor_id` and the [declared fall](declared-fall.md#declaration) facts without `id` | `player_characters.stats.srd521_fall`, with an `id` the server assigns |
 | `GET /campaigns/{id}/rulings/scene?actor_id={actor}` | none | Read only. Current location and unambiguous known exits for the owner’s active character. |
 | `POST /campaigns/{id}/rulings/doors` | `actor_id`, `location_id`, `name`, `state`, `distance_feet`, `hidden: false`, `locked: false` | One ordinary scene object and its history link. |
+| `POST /campaigns/{id}/character/book-check` | The public facts below | One pending ruling in `player_characters.stats.srd521_book_check` and a history entry. |
+
+## Consulting a book
+
+The campaign owner declares this ruling over HTTP. Supply the character
+and inventory UUIDs in `actor_id` and `item_id`. Choose one carried ordinary
+Book. Set `accurate` and `nonfiction` to true only after verifying both.
+Use the same public identifier for the book's `subject` and the question's
+`topic`, for example `occult-lore`. Set `skill` to `arcana`, `history`,
+`nature` or `religion` and `dc` to an integer from 1 through 30.
+The topic, skill and DC appear in history. A new declaration replaces
+the character's pending ruling and invalidates the previous preview.
+
+Outside combat, select Consult in inventory or use `/consult` with the
+item UUID in the terminal. Previewing or cancelling leaves the ruling
+available. Confirming rolls one Intelligence check with +5 for the
+matching topic (SRD 5.2.1 p. 96). Success and failure both consume the
+ruling. The character keeps the book.
 
 ## Owner controls
 

@@ -19,6 +19,7 @@ const (
 )
 
 type Item struct {
+	CanConsult        bool     `json:"-"`
 	CanWrite          bool     `json:"-"`
 	ToolTasks         []string `json:"-"`
 	CanUnpack         bool     `json:"-"`

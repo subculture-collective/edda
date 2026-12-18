@@ -141,6 +141,7 @@ func campaignActionHTTP(t *testing.T, c *classTable) func(string, string, string
 			routes.Get("/character/inventory", ch.GetCharacterInventory)
 			routes.Get("/history", owner.GetSessionHistory)
 			routes.Put("/missile-wand/dawn", handlers.AnyRulesWrite, ah.SetMissileDawn)
+			routes.Post("/character/book-check", handlers.AnyRulesWrite, ah.DeclareBookCheck)
 			routes.Post("/action/confirm", handlers.AnyRulesWrite, ah.ConfirmAction)
 		})
 		rec := httptest.NewRecorder()
