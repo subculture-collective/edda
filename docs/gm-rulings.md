@@ -533,3 +533,159 @@ owner's private travel record shows actual minutes and weighted charge.
 ## Glibness
 
 A qualified Bard or Warlock Mystic Arcanum grants one hour of Glibness to its own caster. Immediately after the caster's actual confirmed Charisma check, choose `/spell glibness:glibness-replace` or `/spell glibness:glibness-keep`; replacement changes only the kept rolled number to 15, retaining its original dice and all modifiers, and takes no action or slot. No decision is forced. The truth-magic effect remains unqualified.
+
+Instant Summons marks: `PUT /character/instant-summons` is the owner-only source for continuous touch of separate, individually recorded sapphires and exact longest dimensions of the caster's known source-weighed objects. A valid spell (one minute or eleven as a Ritual) binds a unique unused 1,000+ GP sapphire to an object no heavier than 10 pounds or longer than 6 feet; both rows retain private source mark IDs and the gem remains physical, though it cannot mark again. The mark has no scheduled expiry. Recall and held-object disclosure are separate unqualified effects.
+
+### Burning creature hazard (SRD 5.2.1 pp.12, 178)
+
+The existing spell owner can ignite a known, flammable, unattended object.
+On the acting character's own encounter turn, use **Caught fire from known
+object** (or `/gm burning NUMBER caught ground|no-ground`) only when the GM
+has actually adjudicated that the creature caught fire through contact with
+a currently burning object. Only known visible objects with a confirmed
+ignition cast are offered. This records one creature hazard; it rolls no
+damage until that creature's next actual turn start. Each subsequent start
+deals 1d4 Fire damage through the shared HP, Resistance, Concentration and
+zero-HP owner; retries and other actions on that turn do not repeat it.
+
+The GM can certify safe ground at the current position with **Ground for
+extinguishing** (or `/gm burning-ground`). A changed position, turn, or
+unsupported mounted or flying state needs a fresh ground ruling. **Extinguish
+Burning** (or `/extinguish-burning`, then confirm or cancel) spends one
+Action to drop Prone and roll. It ends only this creature's burning hazard,
+not the separate object flame, spell effects such as Searing Smite, or other
+damage sources. Normal standing costs still apply. No generic Fire damage
+implies ignition. This narrow fixture does not infer contact, hidden geometry,
+dousing, submersion, suffocation of flames, or unsupported object/NPC turn
+ownership. The original object/cast provenance stays private.
+
+### Suffocation, non-water airless exposure (SRD 5.2.1 pp.12, 189)
+
+On the acting character's own encounter turn, choose **Air and suffocation
+exposure** (or `/gm air airless-nonwater|choking|breathing`). The GM must
+adjudicate an actual non-water lack of breathable air or actual choking,
+not infer either from terrain or damage. Holding breath lasts
+`max(30, (1 + actual Constitution modifier) × 60)` seconds beginning at
+the current campaign clock. Repetition retains the existing exposure's
+start; choking begins the turn-end penalty immediately and cannot reset
+to a new breath hold without actual resumed breathing.
+
+Ordinary **End turn** previews the remaining breath or the one additional
+Exhaustion level due at the character's own turn end. The encounter's
+existing six-second complete-round clock owns the elapsed time; one
+source-linked receipt is committed at each actual own turn end. Level six
+uses the existing Exhaustion death owner, closes the encounter and ends
+Concentration without inventing damage. A declaration of actual resumed
+breathing removes all and only the currently held suffocation levels,
+preserving independent Exhaustion. In an active encounter with such levels,
+the scoped fixture requires a known ordinary own-turn movement account to
+restore Speed. Any movement already paid remains spent; it never refunds
+movement or reconstructs prior ambiguous Dash or special movement costs. A completed encounter with unresolved exposure needs GM
+adjudication before ordinary non-encounter actions. Underwater respiration,
+changing forms, ambiguous location/air changes and unsupported time/budget
+states are not inferred. The owner scene displays the actual remaining
+breath; raw source state is private.
+
+### Known flame exposure and whole-scene precipitation (SRD 5.2.1, p. 195)
+
+The campaign owner can classify an explicitly known, currently burning
+ordinary object as open or protected, after the server has verified its own
+completed target-specific ignition receipt. The ruling is tied to the actual
+object profile, location, previous ignition and current scene revision. A
+later ignition during heavy rain must have that same valid classification;
+an open flame cannot persist and an unresolved flame is unavailable. No
+flame is inferred from a room name, weather name or narrated fire.
+
+Once all ordinary flame exposure facts are resolved, the owner may explicitly
+adjudicate heavy rain throughout the current known location. Rain extinguishes
+classified open ordinary flames atomically; protected ordinary flames and
+separate magical flames remain. Heavy snow does not extinguish flames. The
+scene is lightly obscured (existing heavier obscurement takes precedence),
+and all Wisdom (Perception) checks have Disadvantage there, including
+non-sight checks; independent Advantage cancels it normally. Clearing heavy
+precipitation does not reignite flames. Unclassified or hidden burning
+objects and unresolved creature-fire exposure prevent adjudicating rain
+without disclosing those sources. This does not infer an outdoor weather
+system, storm duration, open/protected creature fire, or unknown geometry.
+
+Web: GM rulings → Known flame exposure / Whole-scene precipitation.
+TUI: /gm, /gm flame NUMBER open|protected, /gm weather
+clear|heavy-rain|heavy-snow whole-scene, then /confirm-gm or /cancel-gm.
+
+### Detect Thoughts: private surface reading
+
+The GM may authorize one current thought for an entitled caster in the current
+scene with `PUT /campaigns/{id}/character/surface-thought`:
+
+```json
+{
+  "actor_id": "<caster UUID>",
+  "ruling": {"target_id": "<known living creature UUID>", "text": "The red pennant is the signal."}
+}
+```
+
+The server stamps the scene and current campaign second. Refresh the ruling
+when that second or the thought changes; it never falls back to earlier
+text. The creature must have its own language or telepathy ruling. The
+spell offers visible creatures within 30 feet and, while that exact casting
+is still active, creatures that its own Sense Thoughts actually found.
+Previously sensed targets that are no longer visible appear only by an
+opaque contact. Sense itself still gives no names, directions or thoughts.
+
+Choose **Read a current surface thought** when casting (in the TUI,
+`/spell detect-thoughts:read slot=2 1`) or **Read a current surface thought
+while concentrating** for a Magic action without a slot
+(`/spell detect-thoughts:read-again 1`). Only confirmed private receipts
+contain the text. It is not part of the character response, preview, or
+session history. Deeper probing is not enabled.
+
+### Message: private recipient and reply
+
+An entitled Ranger using Druidic Warrior can send Message to a known,
+GM-controlled creature. The GM first declares the current recipient and path
+using `PUT /campaigns/{id}/character/spell-message` with `mode: "path"`,
+`actor_id` (the Ranger), and a `path` object:
+
+```json
+{"recipient_id":"<known NPC UUID>","distance_feet":120,"magical_silence":false,"barrier":"metal","barrier_inches":11,"familiar":true,"known_beyond":true}
+```
+
+The caster stages their own text using the same route with `mode: "draft"`,
+`actor_id`, and `text`. Neither text nor hidden path facts appear in preview.
+Choose **Message** on the sheet or `/spell message 1` in the terminal, then
+confirm. Replacing the path requires a fresh draft. The cast uses a Magic
+action and the usual Somatic and unpriced Material components, not a Verbal
+component or a spell slot.
+
+The GM controls this fixture's sole recipient. For actual delivery and its
+optional response, use `mode: "received"` or `mode: "reply"` with the
+same caster `actor_id`, exact `recipient_id`, and `cast_id` from confirmation;
+a reply also requires `text`. A new reply is refused at or after the sixth
+campaign second, and another recipient cannot access or answer the message.
+No reply is generated. The caster can read an explicitly committed answer
+with **Read the private reply receipt** or `/spell message:read-reply 1`;
+retrieval spends no game action. While not Incapacitated, the caster can
+**Dismiss the current Message** without an action; an undelivered reply
+then becomes unavailable. Neither whisper appears in public history.
+
+### Words of Creation: pair distance
+
+A GM can declare the current distance between two distinct known creatures for
+an entitled level-20 Bard with
+`PUT /campaigns/{id}/character/words-of-creation-pair`:
+
+```json
+{
+  "actor_id": "<Bard UUID>",
+  "ruling": {"first_id": "<creature UUID>", "second_id": "<creature UUID>", "feet": 10}
+}
+```
+
+The declaration is specific to the Bard, current scene, campaign second, and
+current encounter snapshot if any. Both creatures must still be eligible for
+the base Power Word and both visible and within 60 feet of the Bard. If the
+declared distance is 10 feet or less, the preview names the optional pair;
+either spell keeps its usual one action and one slot. A target can still be
+selected alone. Power Word Heal uses its existing eligible player characters
+and does not add another player character to a running encounter. Its
+separate stand-with-Reaction mode remains single-target.

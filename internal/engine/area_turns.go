@@ -443,6 +443,9 @@ func (r *emanationRun) areaTurnEnd(ctx context.Context, encounter *combat.Encoun
 	if err := r.turnEffects(ctx, encounter, combat.TurnEnd); err != nil {
 		return err
 	}
+	if err := r.suffocationTurnEnd(ctx, encounter); err != nil {
+		return err
+	}
 	if activeEncounter(encounter) {
 		for _, i := range encounter.EndTimed() {
 			r.areaNotes = append(r.areaNotes, fmt.Sprintf("The %s condition from %s ends.", i.Condition, srd521.ConcentrationLabel(i.Source[strings.LastIndex(i.Source, "/")+1:])))
@@ -597,6 +600,9 @@ func (r *emanationRun) areaTurnStart(ctx context.Context, encounter *combat.Enco
 		}
 	}
 	if err := r.hasteLethargy(ctx, encounter, true, false); err != nil || !activeEncounter(encounter) {
+		return err
+	}
+	if err := r.burningTurnStart(ctx, encounter); err != nil || !activeEncounter(encounter) {
 		return err
 	}
 	if err := r.turnEffects(ctx, encounter, combat.TurnStart); err != nil || !activeEncounter(encounter) {

@@ -259,13 +259,24 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err := confirmCoverage4(ctx, tx, campaignID, pc, prepared, sheet, targets, encounter, request, r, dice); err != nil {
 			return nil, err
 		}
-	case srd521.IsRangerSpell(spell.ID):
+	case spell.ID != srd521.MessageSpell && srd521.IsRangerSpell(spell.ID):
 		if err := confirmRanger(ctx, tx, campaignID, pc, prepared, sheet, targets, encounter, request, r, dice); err != nil {
 			return nil, err
 		}
 	case srd521.IsBuffSpell(spell.ID):
 		if err := confirmBuff(ctx, tx, campaignID, pc, plan, targets, encounter, request, r, dice); err != nil {
 			return nil, err
+		}
+	case spell.ID == srd521.ScryingSpell:
+		ended, err := confirmScryingSave(ctx, tx, campaignID, pc, plan, request, sheet, r, dice)
+		if err != nil {
+			return nil, err
+		}
+		if ended {
+			casting.Concentration, r.After = nil, nil
+			if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, pc.HP); err != nil {
+				return nil, err
+			}
 		}
 	case srd521.IsArcaneUtility(spell.ID):
 		if err := confirmUtility(ctx, tx, campaignID, pc, plan, targets, request, r, priorCasts, dice); err != nil {
@@ -281,7 +292,61 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			outcome = "adjudicated magic is sensed within 30 feet; study visible auras with a Magic action"
 		}
 		result(first, outcome)
+	case spell.ID == srd521.MessageSpell:
+		if plan.Message == nil {
+			return nil, ErrActionRefresh
+		}
+		stage := *plan.Message
+		if plan.Choice == srd521.MessageReadReply {
+			if stage.Last == nil || !game.ValidWhisper(stage.Last.Reply) {
+				return nil, ErrActionRefresh
+			}
+			r.Results = append(r.Results, srd521.CohortResult{Target: "Private reply", Outcome: stage.Last.Reply})
+			break
+		}
+		if plan.Choice == srd521.MessageDismiss {
+			if stage.Last == nil || r.TimeAfter >= stage.Last.ExpiresAt {
+				return nil, ErrActionRefresh
+			}
+			stage.Last.ExpiresAt = r.TimeAfter
+			if err := saveMessageState(ctx, tx, campaignID, pc.ID, stage); err != nil {
+				return nil, err
+			}
+			r.Results = append(r.Results, srd521.CohortResult{Target: "Private delivery", Outcome: "Message is dismissed; no new reply can be sent."})
+			break
+		}
+
+		if stage.Path == nil || first.ID != stage.Path.Recipient || !game.ValidWhisper(stage.Draft) {
+			return nil, ErrActionRefresh
+		}
+		stage.Last = &game.MessageDelivery{Cast: request.ActionID, Recipient: first.ID, Scene: stage.Path.Scene, SentAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.MessageSeconds, Whisper: stage.Draft}
+		stage.Draft = ""
+		if err := saveMessageState(ctx, tx, campaignID, pc.ID, stage); err != nil {
+			return nil, err
+		}
+		r.Results = append(r.Results, srd521.CohortResult{Target: "Private delivery", Outcome: "Message delivered to the selected recipient; only they can reply within one round."})
 	case spell.ID == srd521.DetectThoughtsSpell:
+		if plan.SurfaceThought != nil {
+			if len(targets) != 1 || first.ID != plan.SurfaceThought.Alias {
+				return nil, ErrActionRefresh
+			}
+			r.Results = append(r.Results, srd521.CohortResult{Target: "Surface thought", Outcome: plan.SurfaceThought.Text})
+			break
+		}
+		if r.After == nil || r.After.Spell != spell.ID || pc.CurrentLocationID == nil {
+			return nil, ErrActionRefresh
+		}
+		contacts := game.ThoughtContacts{Cast: r.After.ID, Scene: *pc.CurrentLocationID}
+		for _, f := range plan.Findings {
+			contacts.Targets = append(contacts.Targets, f.ID)
+		}
+		raw, err := json.Marshal(contacts)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,ARRAY[$3::text],$4::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, pc.ID, campaignID, game.ThoughtContactsKey, raw); err != nil {
+			return nil, err
+		}
 		// Presence only: no name, place or thought is disclosed.
 		outcome := "no thoughts are sensed within 30 feet; this does not establish that none are present"
 		if n := len(plan.Findings); n == 1 {
@@ -447,12 +512,20 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome, HPBefore: &hp, HPAfter: &after})
 		}
 	case spell.ID == srd521.PowerWordHealSpell:
+		if len(targets) > 1 {
+			r.SourceIDs = append(r.SourceIDs, srd521.WordsOfCreationSource)
+		}
 		if err := confirmPowerWordHeal(ctx, tx, campaignID, targets, encounter, request, r, dice); err != nil {
 			return nil, err
 		}
 	case spell.ID == srd521.PowerWordKillSpell:
-		if err := confirmPowerWordKill(ctx, tx, campaignID, first, encounter, r, dice); err != nil {
-			return nil, err
+		if len(targets) > 1 {
+			r.SourceIDs = append(r.SourceIDs, srd521.WordsOfCreationSource)
+		}
+		for _, target := range targets {
+			if err := confirmPowerWordKill(ctx, tx, campaignID, target, encounter, r, dice); err != nil {
+				return nil, err
+			}
 		}
 	case spell.ID == srd521.MassHealingWord || spell.ID == srd521.HealingWordSpell || spell.ID == srd521.MassCureWoundsSpell || spell.ID == srd521.CureWoundsSpell:
 		roll := srd521.MassHealingWordRoll

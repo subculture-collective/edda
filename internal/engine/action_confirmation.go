@@ -419,6 +419,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				narrative = fmt.Sprintf("Initiative rolled for the encounter with %d %s and %d %s.", len(foes)-allies, map[bool]string{true: "foe", false: "foes"}[len(foes)-allies == 1], allies, map[bool]string{true: "ally", false: "allies"}[allies == 1]) + initiativeNote(encounter) + turnOrderNote(encounter)
 			}
 		}
+		if err := game.BindEncounterWeather(ctx, tx, campaignID, encounter); err != nil {
+			return nil, err
+		}
 		if encounter.AlertSwap {
 			narrative += " Alert: before the first turn, swap your Initiative with a willing ally or keep the rolled order."
 		}
@@ -516,6 +519,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = fallReceipt, "srd_fall", "Fall"
 		narrative = fallNarrative(pc.Name, fallReceipt)
+	} else if request.Intent.Kind == combat.EncounterExtinguish {
+		ended, err := confirmExtinguish(ctx, tx, campaignID, pc, encounter)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = ended, "srd_burning_hazard", "Extinguish Burning"
+		narrative = "Spent one action to drop Prone and roll, extinguishing the Burning hazard. Independent fire effects remain."
 	} else if request.Intent.Kind == combat.EncounterEndTurn || request.Intent.Kind == combat.EncounterMove || request.Intent.Kind == combat.EncounterDash || request.Intent.Kind == combat.EncounterDodge || request.Intent.Kind == combat.EncounterHide || request.Intent.Kind == combat.EncounterEscape || request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat || request.Intent.Kind == combat.EncounterMount || request.Intent.Kind == combat.EncounterDropProne || request.Intent.Kind == combat.EncounterStand || request.Intent.Kind == combat.EncounterDisengage {
 		if encounter == nil || encounter.Status != "active" {
 			return nil, ErrActionRefresh
@@ -1808,7 +1818,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: "wisdom", Skill: "perception", Guidance: guidance, Enhanced: enhanced, Disadvantage: prepared.Sight.Circumstance == combat.SightDisadvantage}, srd521.Difficulty{}, dice)
+		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: "wisdom", Skill: "perception", Guidance: guidance, Enhanced: enhanced, Disadvantage: prepared.Sight.Circumstance == combat.SightDisadvantage, Precipitation: prepared.SceneWeather.CheckMode()}, srd521.Difficulty{}, dice)
 		if err != nil {
 			return nil, err
 		}
@@ -1837,7 +1847,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: preview.Intent.Kind, Ability: preview.Intent.Ability, Skill: preview.Intent.Skill, Bless: bless, Guidance: guidance, Enhanced: enhanced, Conditions: &conditions}, srd521.Difficulty{}, dice)
+		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: preview.Intent.Kind, Ability: preview.Intent.Ability, Skill: preview.Intent.Skill, Bless: bless, Guidance: guidance, Enhanced: enhanced, Conditions: &conditions, Precipitation: func() string {
+			if preview.Intent.Kind == srd521.AbilityCheck && preview.Intent.Skill == "perception" {
+				return prepared.SceneWeather.CheckMode()
+			}
+			return ""
+		}()}, srd521.Difficulty{}, dice)
 		if err != nil {
 			return nil, err
 		}
@@ -1921,6 +1936,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		var rally *srd521.HeroicRallyReceipt
 		newTurn := encounter.Round != initialRound || encounter.Turn != initialTurn ||
 			request.Intent.Kind == combat.EncounterStart || request.Intent.Kind == combat.EncounterAlertSwap
+		if encounter.Status == "active" && !encounter.AlertSwap && newTurn && encounter.Active().Player {
+			// Covers the initial or swapped-in own turn; the normal area
+			// turn-start hook already settled later turns. LastTick dedups.
+			if err := emanation.burningTurnStart(ctx, encounter); err != nil {
+				return nil, err
+			}
+		}
 		if encounter.Status == "active" && !encounter.AlertSwap && newTurn && encounter.Active().Player {
 			if rally, err = heroicRallyOnTurnStart(ctx, tx, campaignID, encounter); err != nil {
 				return nil, err
@@ -2051,6 +2073,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if err := emanation.syncAreas(ctx, encounter); err != nil {
 			return nil, err
+		}
+		if len(emanation.suffocationTicks) > 0 {
+			payload["suffocation_ticks"] = emanation.suffocationTicks
+		}
+		if len(emanation.burningTicks) > 0 {
+			payload["burning_ticks"] = emanation.burningTicks
 		}
 		if len(emanation.areaSaves) > 0 {
 			payload["spell_area_saves"] = emanation.areaSaves
@@ -2235,9 +2263,18 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		return nil, err
 	}
 	historyNarrative, historyCalls := result.Narrative, calls
-	if prepared.Cohort != nil && (prepared.Cohort.Spell.ID == srd521.CommuneNatureSpell || prepared.Cohort.Spell.ID == srd521.LegendLoreSpell || prepared.Cohort.Spell.ID == srd521.IdentifySpell || prepared.Cohort.Spell.ID == srd521.ContactOtherPlaneSpell || prepared.Cohort.Spell.ID == srd521.SpeakDeadSpell) {
+	if prepared.Cohort != nil && (prepared.Cohort.Spell.ID == srd521.CommuneNatureSpell || prepared.Cohort.Spell.ID == srd521.LegendLoreSpell || prepared.Cohort.Spell.ID == srd521.IdentifySpell || prepared.Cohort.Spell.ID == srd521.ContactOtherPlaneSpell || prepared.Cohort.Spell.ID == srd521.SpeakDeadSpell || prepared.Cohort.Spell.ID == srd521.InstantSummonsSpell || prepared.Cohort.Spell.ID == srd521.MagicMouthSpell || prepared.Cohort.Spell.ID == srd521.ScryingSpell || (prepared.Cohort.SurfaceThought != nil || prepared.Cohort.Message != nil)) {
 		historyNarrative = prepared.Cohort.Spell.Label + " confirmed. Its findings are available only in the private action receipt."
-		historyCalls, err = marshalAppliedToolCalls([]AppliedToolCall{{Tool: tool}})
+		var state json.RawMessage
+		// The encounter is reloaded from session history. Keep its normal
+		// authoritative budget, not the private spell receipt.
+		if (prepared.Cohort.SurfaceThought != nil || prepared.Cohort.Message != nil) && encounter != nil && len(privateSnapshot) == 0 {
+			state, err = json.Marshal(map[string]any{"encounter": encounter})
+			if err != nil {
+				return nil, err
+			}
+		}
+		historyCalls, err = marshalAppliedToolCalls([]AppliedToolCall{{Tool: tool, Result: state}})
 		if err != nil {
 			return nil, err
 		}

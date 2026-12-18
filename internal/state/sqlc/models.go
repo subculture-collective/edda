@@ -453,6 +453,23 @@ type Srd521CreationTrinket struct {
 	CampaignID    pgtype.UUID
 }
 
+type Srd521DruidicInscription struct {
+	ID         pgtype.UUID
+	CampaignID pgtype.UUID
+	LocationID pgtype.UUID
+	AuthorID   pgtype.UUID
+	Body       string
+	CreatedAt  pgtype.Timestamptz
+}
+
+type Srd521DruidicReceipt struct {
+	CampaignID  pgtype.UUID
+	ActorID     pgtype.UUID
+	ActionID    pgtype.UUID
+	RequestHash []byte
+	Result      []byte
+}
+
 type Srd521EconomyRecord struct {
 	ID          pgtype.UUID
 	CampaignID  pgtype.UUID

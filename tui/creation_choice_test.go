@@ -424,3 +424,41 @@ func TestTUIProtectorsWriteCancelAndEraseRetry(t *testing.T) {
 		t.Fatalf("erase retry changed: %+v %+v", first, second)
 	}
 }
+
+func TestTUIMysticArcanumReplacement(t *testing.T) {
+	entry := "replace-arcanum/true-seeing/circle-of-death"
+	m := &creationChoiceMock{choices: []srd521.CreationChoice{{Kind: srd521.ChooseWarlock, EntryID: entry, Label: "Replace Mystic Arcanum level 6"}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/choose " + entry)
+	if a.creationChoiceRequest == nil {
+		t.Fatal("no preview")
+	}
+	send("/cancel-choice")
+	if a.creationChoiceRequest != nil {
+		t.Fatal("cancel retained request")
+	}
+	send("/choose " + entry)
+	if a.creationChoiceRequest == nil || a.creationChoiceRequest.Intent.EntryID != entry || a.creationChoiceRequest.Intent.Kind != srd521.ChooseWarlock {
+		t.Fatal("wrong request")
+	}
+	id := a.creationChoiceRequest.ActionID
+	m.fail = true
+	send("/confirm-choice")
+	if a.creationChoiceRequest == nil || a.creationChoiceRequest.ActionID != id {
+		t.Fatal("delivery lost identity")
+	}
+	m.fail = false
+	send("/confirm-choice")
+	if a.creationChoiceRequest != nil {
+		t.Fatal("request remained")
+	}
+}

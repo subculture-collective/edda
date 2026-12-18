@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 
 	"github.com/google/uuid"
 
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/llm"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 )
 
 const (
@@ -421,7 +423,13 @@ func (h *ModifyItemHandler) Handle(ctx context.Context, args map[string]any) (*T
 		return nil, fmt.Errorf("update item properties: %w", err)
 	}
 
-	formatted := formatItemDescription(item.Name, item.Description, item.ItemType, item.Rarity, mergedProperties)
+	// The invisibly inscribed source IDs are server-only even when an ordinary
+	// model item-note update returns the merged public properties.
+	visible := maps.Clone(mergedProperties)
+	delete(visible, srd521.MagicMouthItemKey)
+	delete(visible, srd521.InstantSummonsObjectKey)
+	delete(visible, srd521.InstantSummonsGemKey)
+	formatted := formatItemDescription(item.Name, item.Description, item.ItemType, item.Rarity, visible)
 	return &ToolResult{
 		Success: true,
 		Data: map[string]any{
@@ -431,7 +439,7 @@ func (h *ModifyItemHandler) Handle(ctx context.Context, args map[string]any) (*T
 			"description":           item.Description,
 			"item_type":             item.ItemType,
 			"rarity":                item.Rarity,
-			"properties":            mergedProperties,
+			"properties":            visible,
 			"formatted_description": formatted,
 		},
 		Narrative: fmt.Sprintf("Modified item: %s", formatted),

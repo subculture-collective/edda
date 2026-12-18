@@ -17,6 +17,7 @@ const (
 	WordsOfCreationLevel = 20
 
 	wordsOfCreationSource = prefix + "bard/words-of-creation"
+	WordsOfCreationSource = wordsOfCreationSource
 
 	// PowerWordKillThreshold is the most Hit Points a creature can have and
 	// die outright; one with more takes PowerWordKillDice d12s of Psychic damage.

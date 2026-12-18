@@ -171,6 +171,15 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 	if !ok || b == nil || b.Casting == nil || b.Casting.SpellCohort == nil {
 		return false
 	}
+	if id == ScryingSpell && !slices.Contains([]string{"bard", "cleric", "druid", "warlock", "wizard"}, b.Class) {
+		return false
+	}
+	if id == MagicMouthSpell && b.Class != "wizard" && b.Class != "bard" {
+		return false
+	}
+	if id == InstantSummonsSpell && b.Class != "wizard" {
+		return false
+	}
 	if id == GlibnessSpell && b.Class != "bard" && b.Class != "warlock" {
 		return false
 	}
@@ -186,6 +195,10 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 	if id == LegendLoreSpell && !(b.Class == "bard" || b.Class == "cleric" || b.Class == "wizard" || (b.Class == "sorcerer" && level >= 9 && isSorcererCaster(b))) {
 		return false
 	}
+	if id == MessageSpell {
+		class, ok := cohortClassOf(b)
+		return ok && class.id == "ranger" && level >= 2 && b.Casting.SpellCohort.DruidicWarrior && slices.Contains(b.Casting.SpellCohort.Spells, id)
+	}
 	if id == CommuneNatureSpell && !((b.Class == "ranger" && level >= 17 && isCohortBuild(b)) || (b.Class == "druid" && level >= 9 && isDruidCaster(b))) {
 		return false
 	}
@@ -199,7 +212,7 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 		return initiateHolds(b, id)
 	}
 	if !isArcaneCaster(b) {
-		return slices.Contains(b.Casting.SpellCohort.Spells, id) || (isDruidCaster(b) && slices.Contains(druidAlwaysPrepared(b, level), id)) || (isClericCaster(b) && slices.Contains(clericAlwaysPrepared(b, level), id)) || (isBardCaster(b) && slices.Contains(bardAlwaysPrepared(b, level), id))
+		return slices.Contains(b.Casting.SpellCohort.Spells, id) || (isDruidCaster(b) && slices.Contains(druidPreparedGrants(b, level), id)) || (isClericCaster(b) && slices.Contains(clericAlwaysPrepared(b, level), id)) || (isBardCaster(b) && slices.Contains(bardAlwaysPrepared(b, level), id))
 	}
 	// A Draconic Spells spell counts as a Sorcerer spell, listed or not.
 	if _, listed := classListSpell(b.Class, id); !listed && !slices.Contains(sorcererAlwaysPrepared(b, level), id) {
@@ -225,6 +238,12 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 	}
 	if choice == ContactPatronChoice && (!isWarlockCaster(b) || level < ContactPatronLevel || spell.ID != ContactOtherPlaneSpell) {
 		return "Contact Patron requires Warlock level 9 and Contact Other Plane."
+	}
+	if spell.ID == MessageSpell {
+		class, ok := cohortClassOf(b)
+		if !ok || class.id != "ranger" || level < 2 || !b.Casting.SpellCohort.DruidicWarrior {
+			return "Message needs the isolated Ranger Druidic Warrior source."
+		}
 	}
 	if !CohortEntitledFor(b, level, spell, choice) {
 		if choice == CohortIntervention {

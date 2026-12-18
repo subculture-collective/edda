@@ -48,6 +48,8 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	// the sheet's projection of it.
 	delete(stats, "srd521_save_damage")
 	delete(stats, "srd521_resourceful_recipient")
+	delete(stats, game.BurningHazardKey)
+	delete(stats, game.SuffocationKey)
 	delete(stats, srd521.CommuneNatureKey)
 	delete(stats, srd521.LegendLoreKey)
 	delete(stats, srd521.IdentifyTouchKey)
@@ -68,6 +70,14 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	}
 	delete(stats, srd521.GlibnessStateKey)
 	delete(stats, srd521.GlibnessWindowKey)
+	delete(stats, srd521.InstantSummonsRulingKey)
+	delete(stats, srd521.MagicMouthRulingKey)
+	delete(stats, srd521.ScryingRulingKey)
+	delete(stats, srd521.ScryingAttemptsKey)
+	delete(stats, game.SurfaceThoughtKey)
+	delete(stats, game.ThoughtContactsKey)
+	delete(stats, game.MessageStateKey)
+	delete(stats, game.WordsPairKey)
 	if creation, ok := stats["srd521_creation"].(map[string]any); ok {
 		delete(creation, "pending_scores")
 		if scores, ok := creation["ability_scores"].(map[string]any); ok {
@@ -132,6 +142,7 @@ func npcToResponse(n statedb.Npc) api.NPCResponse {
 	// receipt then names the one that did.
 	delete(properties, srd521.ResistancesKey)
 	delete(properties, srd521.SpeakDeadTargetKey)
+	delete(properties, game.FlameExposureKey)
 	return api.NPCResponse{
 		ID:          dbutil.FromPgtype(n.ID).String(),
 		CampaignID:  dbutil.FromPgtype(n.CampaignID).String(),

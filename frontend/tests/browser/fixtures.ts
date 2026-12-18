@@ -36,6 +36,7 @@ export const test = base.extend<{ game: { sockets: WebSocketRoute[]; actions: st
         if (resource === '') body = campaign(id);
         else if (resource === '/history') body = { entries: created ? [] : history(id) };
         else if (resource === '/character') body = character(id);
+        else if (resource === '/character/druidic' && route.request().method() === 'GET' && !new URL(route.request().url()).searchParams.has('action_id')) body = { revision: 'scene', knows_druidic: false };
         else if (resource === '/journal/reminder') body = { known_facts: [] };
         else if (resource === '/action-suggestions') body = { version: 'suggestions-v1:fixture', candidates: [] };
         else if (resource === '/map') body = { locations: [], connections: [] };

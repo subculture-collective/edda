@@ -216,6 +216,8 @@ type FeatureFixture struct {
 	InvocationReplacedAt int `json:"invocation_replaced_at,omitempty"`
 	CantripReplacedAt    int `json:"cantrip_replaced_at,omitempty"`
 	SpellReplacedAt      int `json:"spell_replaced_at,omitempty"`
+	// ArcanumReplacedAt is the last own Warlock level at which a Mystic Arcanum was replaced. Replacing the spell does not restore its spent resource.
+	ArcanumReplacedAt int `json:"arcanum_replaced_at,omitempty"`
 	// PactWeapon is the weapon the Pact of the Blade conjured and bonded
 	// (pact_blade.go).
 	PactWeapon string `json:"pact_weapon,omitempty"`

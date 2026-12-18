@@ -133,6 +133,9 @@ func travelLabel(option TravelOption) string {
 			}
 			label += "; " + modifier + " before other applicable circumstances"
 		}
+		if option.Roll.Precipitation != "" {
+			label += "; " + option.Roll.Precipitation + " imposes Disadvantage"
+		}
 		if option.Roll.Guidance != "" {
 			label += " plus Guidance"
 		}
@@ -403,6 +406,13 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 					}
 					info.sheet = sheet
 				}
+				if check.Skill == "perception" {
+					weather, err := ReadScenePrecipitation(ctx, database, campaign.ID, pc.CurrentLocationID)
+					if err != nil {
+						return nil, err
+					}
+					check.Precipitation = weather.CheckMode()
+				}
 				conditions, err := srd521.DecodeConditions(pc.Stats)
 				if err != nil {
 					return nil, err
@@ -440,6 +450,9 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 				checks[key] = info
 			}
 			option.Roll, option.CheckBonus, option.Reason, option.CheckSheet = info.roll, info.bonus, info.reason, info.sheet
+			if option.Roll != nil && option.Roll.Precipitation != "" {
+				option.Plan.Effects = append(option.Plan.Effects, "Whole-scene "+option.Roll.Precipitation+": Disadvantage on this Perception check")
+			}
 		}
 		if containsTravel(result.Travel, row.ToID) {
 			continue // An ambiguous destination is listed once.

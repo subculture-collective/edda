@@ -28,6 +28,8 @@ type gmControls struct {
 	owner   uuid.UUID
 	scene   *game.RulingScene
 	pending tea.Cmd
+	druidic *engine.DruidicRequest
+	age     *engine.BodyAgeRequest
 }
 type gmSceneMsg struct {
 	scene *game.RulingScene
@@ -41,6 +43,14 @@ type gmHearingsMsg struct {
 type hearingProjection interface {
 	PreviewHearingContacts(context.Context, uuid.UUID) ([]game.HearingContact, error)
 }
+type gmWeatherSavedMsg struct {
+	receipt *engine.WeatherRulingReceipt
+	err     error
+}
+type gmAirSavedMsg struct {
+	receipt *srd521.SuffocationReceipt
+	err     error
+}
 
 func (a *App) enableRulings(user uuid.UUID) {
 	if user != uuid.Nil && user == dbutil.FromPgtype(a.campaign.CreatedBy) && a.campaign.RulesVersion == "srd-5.2.1" && a.campaign.Status == "active" {
@@ -49,9 +59,15 @@ func (a *App) enableRulings(user uuid.UUID) {
 	}
 }
 
-const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm movement walk|climb|swim not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm hearing (private current listener contacts) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION"
+const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm movement walk|climb|swim not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm hearing (private current listener contacts) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene"
 
 func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
+	if cmd, handled := a.updateDruidic(msg); handled {
+		return cmd, true
+	}
+	if cmd, handled := a.updateBodyAge(msg); handled {
+		return cmd, true
+	}
 	g := &a.records.gm
 	switch m := msg.(type) {
 	case gmSceneMsg:
@@ -90,6 +106,21 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 		if r := g.scene.Altitude; r != nil {
 			text += fmt.Sprintf("Current declared elevation %d feet, %d days residence, acclimated: %t. ", r.Feet, g.scene.AltitudeResidenceDays, g.scene.AltitudeAcclimated)
 		}
+		for i, o := range g.scene.BurningObjects {
+			text += fmt.Sprintf("Known burning object %d. %s. ", i+1, o.Name)
+		}
+		if g.scene.BurningActive {
+			text += "You are Burning. "
+		}
+		for i, o := range g.scene.WeatherFlames {
+			text += fmt.Sprintf("Flame %d. %s (%s). ", i+1, o.Name, o.Mode)
+		}
+		if g.scene.WeatherRevision != "" {
+			text += fmt.Sprintf("Whole-scene precipitation %s, rain available: %t. ", g.scene.WeatherMode, g.scene.RainReady)
+		}
+		if air := g.scene.Air; air != nil {
+			text += fmt.Sprintf("Current breathing fact %s: %d seconds remaining of %d. ", air.Mode, air.Remaining, air.BreathSeconds)
+		}
 		a.systemSay(text + gmHelp)
 		return nil, true
 	case gmHearingsMsg:
@@ -107,6 +138,22 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			text += fmt.Sprintf("%d. %s (token %s). ", i+1, c.Label, c.Token)
 		}
 		a.systemSay(text)
+		return nil, true
+	case gmWeatherSavedMsg:
+		a.turnBusy = false
+		if m.err != nil || m.receipt == nil {
+			a.systemSay("Weather ruling not confirmed. Check history and refresh with /gm.")
+		} else {
+			a.systemSay("GM ruling recorded. " + m.receipt.Reason + " Use /gm to refresh.")
+		}
+		return nil, true
+	case gmAirSavedMsg:
+		a.turnBusy = false
+		if m.err != nil || m.receipt == nil {
+			a.systemSay("Breathing ruling not confirmed. Check history and refresh with /gm.")
+		} else {
+			a.systemSay("GM ruling recorded. " + m.receipt.Reason + " Use /gm to refresh.")
+		}
 		return nil, true
 	case gmSavedMsg:
 		a.turnBusy = false
@@ -222,6 +269,81 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			}
 			summary = fmt.Sprintf("Declare one continuous swimming hour at %d feet depth, with breathing throughout and water check %s; exposure is confirmed separately", depth, d.Check)
 			g.pending = func() tea.Msg { _, err := svc.DeclareSwimHour(ctx, campaign, owner, d); return gmSavedMsg{err} }
+		case (fields[1] == "flame" || fields[1] == "weather") && len(fields) == 4 && s.Location != nil && s.WeatherRevision != "":
+			svc, ok := a.engine.(interface {
+				DeclareWeather(context.Context, uuid.UUID, uuid.UUID, game.WeatherDeclaration) (*engine.WeatherRulingReceipt, error)
+			})
+			if !ok {
+				break
+			}
+			d := game.WeatherDeclaration{Actor: s.Actor, Location: *s.Location, Revision: s.WeatherRevision}
+			if fields[1] == "flame" {
+				n, err := strconv.Atoi(fields[2])
+				if err != nil || n < 1 || n > len(s.WeatherFlames) {
+					break
+				}
+				o := s.WeatherFlames[n-1]
+				d.Object = o.ID
+				d.Mode = fields[3]
+				summary = "Adjudicate " + o.Name + " flame exposure: " + d.Mode
+			} else {
+				if fields[3] != "whole-scene" || fields[2] == srd521.HeavyRain && !s.RainReady {
+					break
+				}
+				yes := true
+				d.WholeScene = &yes
+				d.Mode = fields[2]
+				summary = "Adjudicate whole-scene precipitation: " + d.Mode + "; rain only extinguishes open flames"
+			}
+			if d.Validate() != nil {
+				break
+			}
+			g.pending = func() tea.Msg {
+				r, err := svc.DeclareWeather(ctx, campaign, owner, d)
+				return gmWeatherSavedMsg{r, err}
+			}
+		case fields[1] == "air" && len(fields) == 3 && s.Location != nil && s.AirRevision != "":
+			mode := fields[2]
+			d := game.AirDeclaration{Actor: s.Actor, Location: *s.Location, Revision: s.AirRevision, Mode: mode}
+			svc, ok := a.engine.(interface {
+				DeclareAir(context.Context, uuid.UUID, uuid.UUID, game.AirDeclaration) (*srd521.SuffocationReceipt, error)
+			})
+			if !ok || d.Validate() != nil || (mode == srd521.BreathingMode && (!s.AirRecoveryAvailable || s.Air == nil)) || (mode != srd521.BreathingMode && !s.AirActiveTurn) || (mode == srd521.AirlessMode && s.Air != nil && s.Air.Mode == srd521.ChokingMode) {
+				break
+			}
+			summary = fmt.Sprintf("Adjudicate current breathing fact: %s; no player-entered duration or Exhaustion", mode)
+			g.pending = func() tea.Msg {
+				receipt, err := svc.DeclareAir(ctx, campaign, owner, d)
+				return gmAirSavedMsg{receipt, err}
+			}
+		case fields[1] == "burning" && len(fields) == 5 && s.Location != nil && s.BurningRevision != "" && fields[3] == "caught" && (fields[4] == "ground" || fields[4] == "no-ground"):
+			n, err := strconv.Atoi(fields[2])
+			ground := fields[4] == "ground"
+			yes := true
+			if err != nil || n < 1 || n > len(s.BurningObjects) || ground && !s.BurningGroundAvailable || s.BurningActive {
+				break
+			}
+			object := s.BurningObjects[n-1]
+			d := game.BurningContactDeclaration{Actor: s.Actor, Location: *s.Location, Revision: s.BurningRevision, Object: object.ID, Contact: &yes, Ground: &ground}
+			svc, ok := a.engine.(interface {
+				DeclareBurningContact(context.Context, uuid.UUID, uuid.UUID, game.BurningContactDeclaration) (*game.BurningHazard, error)
+			})
+			if !ok || d.Validate() != nil {
+				break
+			}
+			summary = fmt.Sprintf("Adjudicate that %s caught fire from %s; grounded rolling: %t", s.Name, object.Name, ground)
+			g.pending = func() tea.Msg { _, err := svc.DeclareBurningContact(ctx, campaign, owner, d); return gmSavedMsg{err} }
+		case fields[1] == "burning-ground" && len(fields) == 2 && s.Location != nil && s.BurningRevision != "" && s.BurningActive && s.BurningGroundAvailable:
+			yes := true
+			d := game.BurningContactDeclaration{Actor: s.Actor, Location: *s.Location, Revision: s.BurningRevision, Ground: &yes}
+			svc, ok := a.engine.(interface {
+				DeclareBurningContact(context.Context, uuid.UUID, uuid.UUID, game.BurningContactDeclaration) (*game.BurningHazard, error)
+			})
+			if !ok || d.Validate() != nil {
+				break
+			}
+			summary = "Adjudicate safe ground to roll and extinguish the current Burning hazard; no new fire created"
+			g.pending = func() tea.Msg { _, err := svc.DeclareBurningContact(ctx, campaign, owner, d); return gmSavedMsg{err} }
 		case fields[1] == "party" && len(fields) >= 3 && s.Location != nil:
 			roster := []uuid.UUID{}
 			names := []string{}

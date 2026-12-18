@@ -391,7 +391,7 @@ func cloneWarlockBuild(b *Build) *Build {
 // the player composes rather than picks from the menu.
 func ComposedWarlockEntry(entry string) bool {
 	verb, _, ok := strings.Cut(entry, "/")
-	return ok && slices.Contains([]string{"invocation", "replace-invocation", "cantrip", "replace-cantrip", "spell", "replace-spell"}, verb)
+	return ok && slices.Contains([]string{"invocation", "replace-invocation", "cantrip", "replace-cantrip", "spell", "replace-spell", "arcanum", "replace-arcanum"}, verb)
 }
 
 // ApplyWarlockChoice applies one Warlock choice to a copy of b and returns
@@ -408,7 +408,7 @@ func ApplyWarlockChoice(b *Build, level int, entry string) (*Build, *WarlockChoi
 	verb := parts[0]
 	replace := strings.HasPrefix(verb, "replace-")
 	if (replace && len(parts) != 3) || (!replace && len(parts) != 2) || slices.Contains(parts, "") || !ComposedWarlockEntry(entry) {
-		return nil, nil, fmt.Errorf("A Warlock choice is invocation/, cantrip/ or spell/ and its choice, or replace-…/old/new.")
+		return nil, nil, fmt.Errorf("A Warlock choice is invocation/, cantrip/, spell/ or arcanum/ and its choice, or replace-…/old/new.")
 	}
 	next := cloneWarlockBuild(b)
 	f := next.Features
@@ -451,6 +451,36 @@ func ApplyWarlockChoice(b *Build, level int, entry string) (*Build, *WarlockChoi
 			return nil, nil, fmt.Errorf("You already have %s.", chosen)
 		}
 		f.Invocations = append(f.Invocations, chosen)
+	case "arcanum":
+		if !isWarlockCaster(next) || level < MysticArcanumLevel {
+			return nil, nil, fmt.Errorf("Mystic Arcanum needs Warlock level 11 and the cast entitlement.")
+		}
+		chosen := parts[len(parts)-1]
+		listed, ok := WarlockListSpell(chosen)
+		if !ok || listed.Level < 6 || listed.Level > 9 {
+			return nil, nil, fmt.Errorf("%q is not a level 6–9 Warlock spell.", chosen)
+		}
+		if _, ready := CohortSpellByID(chosen); !ready {
+			return nil, nil, fmt.Errorf("%s does not have a qualified spell execution.", listed.Name)
+		}
+		if replace {
+			old := parts[1]
+			i := slices.Index(f.MysticArcanum, old)
+			if i < 0 || old == chosen || listed.Level != 6+i {
+				return nil, nil, fmt.Errorf("Replace one of your Mystic Arcana with a different Warlock spell of the same level.")
+			}
+			if f.ArcanumReplacedAt >= level {
+				return nil, nil, fmt.Errorf("You already replaced one Mystic Arcanum at Warlock level %d.", level)
+			}
+			f.MysticArcanum[i] = chosen
+			f.ArcanumReplacedAt = level
+			removed = fmt.Sprintf("level-%d", MysticArcanumLevel+i*2)
+		} else {
+			if len(f.MysticArcanum) >= arcanumLevels(level) || listed.Level != 6+len(f.MysticArcanum) {
+				return nil, nil, fmt.Errorf("Choose the next Mystic Arcanum tier unlocked at Warlock levels 11, 13, 15 and 17.")
+			}
+			f.MysticArcanum = append(f.MysticArcanum, chosen)
+		}
 	case "cantrip", "spell":
 		if !isWarlockCaster(next) {
 			return nil, nil, fmt.Errorf("Warlock spells need the cast entitlement.")
@@ -546,6 +576,24 @@ func warlockOpenChoices(b *Build, level int) []CreationChoice {
 	if !isWarlockCaster(b) {
 		return out
 	}
+	// High tier choices grant only their Mystic Arcanum source, never prepared
+	// Pact Magic spells. Enumerate the same bounded choices for web and TUI.
+	if level >= MysticArcanumLevel {
+		for _, s := range WarlockSpellList() {
+			if s.Level < 6 || s.Level > 9 {
+				continue
+			}
+			if _, ready := CohortSpellByID(s.ID); !ready {
+				continue
+			}
+			try("arcanum/"+s.ID, fmt.Sprintf("Mystic Arcanum level %d: %s", s.Level, s.Name))
+			i := s.Level - 6
+			if i < len(b.Features.MysticArcanum) {
+				old := b.Features.MysticArcanum[i]
+				try("replace-arcanum/"+old+"/"+s.ID, fmt.Sprintf("Replace level %d Mystic Arcanum: %s → %s", s.Level, old, s.Name))
+			}
+		}
+	}
 	for _, s := range WarlockSpellList() {
 		if _, cohort := CohortSpellByID(s.ID); !cohort {
 			continue
@@ -582,7 +630,9 @@ func ResolveWarlockChoice(b *Build, sheet *CharacterSheet, entry string) (*Creat
 		reason += fmt.Sprintf(" It removes %s; no other source's grant changes.", strings.Join(removed, ", "))
 	}
 	sources := []string{invocationsSource}
-	if !strings.Contains(entry, "invocation") {
+	if strings.HasPrefix(entry, "arcanum/") || strings.HasPrefix(entry, "replace-arcanum/") {
+		sources = []string{mysticArcanumSource}
+	} else if !strings.Contains(entry, "invocation") {
 		sources = []string{pactMagicSource}
 	}
 	return &CreationChoiceReceipt{RulesVersion: "srd-5.2.1", Kind: ChooseWarlock, Class: "warlock", ClassLevel: level, Choice: entry, Name: "Warlock choice", SourceIDs: sources, Reason: reason, Warlock: choice}, next, nil

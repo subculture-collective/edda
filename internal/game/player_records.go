@@ -60,6 +60,9 @@ func PlayerItemProperties(raw []byte) map[string]any {
 	if json.Unmarshal(raw, &fields) != nil {
 		return map[string]any{}
 	}
+	delete(fields, srd521.MagicMouthItemKey)
+	delete(fields, srd521.InstantSummonsObjectKey)
+	delete(fields, srd521.InstantSummonsGemKey)
 	if fields["srd521_id"] == srd521.MissileWandID {
 		delete(fields, srd521.ItemChargesKey)
 		delete(fields, srd521.ItemRechargedKey)
@@ -270,6 +273,21 @@ func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.Pl
 		srd521.ApplyInnateSorcery(envelope.Build, sheet, now)
 		srd521.ApplyDragonWings(envelope.Build, sheet, now)
 		srd521.ProjectHolyNimbus(sheet, envelope.Build, now)
+	}
+	weather, err := ReadScenePrecipitation(ctx, database, campaignID, actor.CurrentLocationID)
+	if err != nil {
+		return err
+	}
+	if weather.Heavy() {
+		sources := []srd521.PerceptionSource{srd521.PrecipitationPerception(weather.Mode)}
+		enhanced, err := EnhanceAbilityCastID(ctx, database, campaignID, actor.ID, "wisdom", now)
+		if err != nil {
+			return err
+		}
+		if enhanced != "" {
+			sources = append(sources, srd521.PerceptionSource{Label: srd521.EnhanceAdvantage, SourceID: srd521.EnhanceSource, Effect: srd521.PerceptionAdvantage})
+		}
+		sheet.PassivePerception = srd521.ProjectPassivePerception(sheet.Skills["perception"], sources...)
 	}
 	if err := ApplyExploration(ctx, database, domain.Campaign{ID: campaignID}, actor, sheet); err != nil {
 		return fmt.Errorf("read exploration choices: %w", err)

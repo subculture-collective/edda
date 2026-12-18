@@ -192,10 +192,12 @@ type emanationRun struct {
 
 	saves []*srd521.EmanationReceipt
 	// areaSaves and areaNotes are what a Circle zone or Sleep forced.
-	areaSaves     []*srd521.AreaSaveReceipt
-	areaNotes     []string
-	speeds        []*srd521.SpeedReceipt
-	concentration []*srd521.EffectReceipt
+	suffocationTicks []*srd521.SuffocationReceipt
+	burningTicks     []*srd521.BurningTickReceipt
+	areaSaves        []*srd521.AreaSaveReceipt
+	areaNotes        []string
+	speeds           []*srd521.SpeedReceipt
+	concentration    []*srd521.EffectReceipt
 	// halved names the cast that halved the active creature's Speed at some
 	// point of the movement now resolving, or is empty.
 	halved string

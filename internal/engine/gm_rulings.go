@@ -312,6 +312,26 @@ func (e *Engine) RulingScene(ctx context.Context, campaign, owner, actor uuid.UU
 		return nil, err
 	}
 	scene.MovementRevision = game.MovementRulingRevision(pc, encounter)
+	if pc.CurrentLocationID != nil {
+		weather, err := game.ReadScenePrecipitation(ctx, e.baseDB, campaign, pc.CurrentLocationID)
+		if err != nil {
+			return nil, err
+		}
+		flames, err := game.ReadFlameChoices(ctx, e.baseDB, c, pc, false)
+		if err != nil {
+			return nil, err
+		}
+		_, ready, err := game.RainFlames(ctx, e.baseDB, campaign, *pc.CurrentLocationID, flames, false)
+		if err != nil {
+			return nil, err
+		}
+		scene.WeatherRevision = game.WeatherRevision(pc, encounter, weather, flames, ready)
+		scene.WeatherFlames = flames
+		scene.RainReady = ready
+		if weather != nil {
+			scene.WeatherMode = weather.Mode
+		}
+	}
 	now, err := game.ReadSpellClock(ctx, e.baseDB, campaign)
 	if err != nil {
 		return nil, err
@@ -324,6 +344,31 @@ func (e *Engine) RulingScene(ctx context.Context, campaign, owner, actor uuid.UU
 		scene.AltitudeResidenceDays = (now - r.Since) / 86400
 	}
 	scene.SwimHistory, _ = game.ReadSwimHistory(pc.Stats)
+	if air, err := game.ReadSuffocation(pc.Stats); err == nil {
+		scene.AirRevision = game.AirRevision(pc, encounter, now)
+		scene.AirActiveTurn = game.AirActiveTurn(pc, encounter)
+		if air != nil && air.StartedAt <= now {
+			scene.Air = &game.SuffocationView{Mode: air.Mode, BreathSeconds: air.BreathSeconds, Remaining: air.Remaining(now)}
+			ledger, err := srd521.DecodeExhaustion(pc.Stats)
+			if err == nil {
+				_, rec := srd521.RemoveExhaustionSource(ledger, srd521.SuffocationSource)
+				scene.AirRecoveryAvailable = len(rec.Removed) == 0 || game.AirRecoveryBudget(encounter)
+			}
+		}
+	}
+	if game.BurningOwnTurn(pc, encounter) {
+		objects, err := game.ReadBurningObjects(ctx, e.baseDB, c, pc, false)
+		if err != nil {
+			return nil, err
+		}
+		hazard, err := game.ReadBurningHazard(pc.Stats)
+		if err == nil {
+			scene.BurningRevision = game.BurningRulingRevision(pc, encounter, objects)
+			scene.BurningObjects = objects
+			scene.BurningActive = hazard != nil
+			scene.BurningGroundAvailable = game.BurningGroundRevision(encounter) != ""
+		}
+	}
 	if err := scene.LoadExits(ctx, e.baseDB, campaign); err != nil {
 		return nil, err
 	}

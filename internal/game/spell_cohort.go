@@ -116,23 +116,29 @@ type LocatedObject struct {
 
 // CohortPlan is the server-only part of a prepared cohort cast.
 type CohortPlan struct {
-	ArcaneOrb  uuid.UUID
-	Spell      srd521.CohortSpell
-	Choice     string
-	Level      int
-	MaxTargets int
-	Targets    []CohortTarget
-	Findings   []CohortFinding
-	Objects    []LocatedObject
-	Holding    *CoinHolding
+	ArcaneOrb      uuid.UUID
+	SurfaceThought *SurfaceThought
+	Spell          srd521.CohortSpell
+	Choice         string
+	Level          int
+	MaxTargets     int
+	Targets        []CohortTarget
+	Findings       []CohortFinding
+	Objects        []LocatedObject
+	Holding        *CoinHolding
+	Message        *MessageState
+	WordsPair      *WordsPair
 	// Material is the owned costly component the cast consumes.
-	Material    *CohortMaterial
-	Lore        *srd521.LegendLoreSubject
-	IvoryStrips []CohortMaterial
-	Identify    []IdentifyFinding
-	Glibness    *GlibnessPlan
-	Dead        *DeadPlan
-	Contact     *ContactPlan
+	Material       *CohortMaterial
+	Lore           *srd521.LegendLoreSubject
+	IvoryStrips    []CohortMaterial
+	Identify       []IdentifyFinding
+	Scrying        *ScryingPlan
+	MagicMouth     *MagicMouthPlan
+	InstantSummons *InstantSummonsPlan
+	Glibness       *GlibnessPlan
+	Dead           *DeadPlan
+	Contact        *ContactPlan
 	// Area is the ruled area of an area spell, and Teleport Misty Step's
 	// destination.
 	Area     *CohortArea
@@ -396,7 +402,7 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 		return nil
 	}
 	// A strong wind disperses a cloud on its own; the caster spends nothing.
-	if s.Cohort.Choice == srd521.CohortDisperse {
+	if s.Cohort.Choice == srd521.CohortDisperse || s.Cohort.Choice == srd521.MessageReadReply || s.Cohort.Choice == srd521.MessageDismiss {
 		return nil
 	}
 	// Letting go of a Flame Blade takes no action.
@@ -931,7 +937,7 @@ var cohortEncounterSpells = []string{srd521.SacredFlameSpell, srd521.MassHealing
 	srd521.ThunderwaveSpell, srd521.SunbeamSpell, srd521.VampiricTouchSpell, srd521.FleshToStoneSpell,
 	srd521.BaneSpell, srd521.RayOfEnfeeblementSpell, srd521.HideousLaughterSpell, srd521.DarknessSpell,
 	srd521.HealingWordSpell, srd521.PowerWordHealSpell, srd521.PowerWordKillSpell, srd521.ViciousMockerySpell,
-	srd521.InflictWoundsSpell, srd521.MoonbeamSpell, srd521.EnlargeReduceSpell}
+	srd521.InflictWoundsSpell, srd521.MoonbeamSpell, srd521.EnlargeReduceSpell, srd521.MessageSpell}
 
 // smiteTargets is the creature the player's open smite window names: the one
 // it just hit. It needs an active encounter and an open window. Divine Smite
@@ -1018,7 +1024,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		p.Available, p.Reason = false, srd521.LongCastEncounterReason
 		return
 	}
-	if !slices.Contains(cohortEncounterSpells, plan.Spell.ID) && plan.Choice != srd521.CohortDisperse {
+	if !slices.Contains(cohortEncounterSpells, plan.Spell.ID) && plan.Choice != srd521.CohortDisperse && plan.SurfaceThought == nil {
 		p.Available, p.Reason = false, cohortUnavailableEncounter
 		return
 	}
@@ -1043,6 +1049,33 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 			return circleExcluded(plan, encounter, pc, t, other)
 		}
 		switch plan.Spell.ID {
+		case srd521.DetectThoughtsSpell:
+			// The prepared target is an opaque alias, never a roster UUID.
+			// Look up the exact private creature under the current encounter.
+			if plan.SurfaceThought == nil {
+				return true
+			}
+			thought := plan.SurfaceThought
+			isFoe := slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool { return !a.Player && !a.Ally && a.ID == thought.Target })
+			space := encounter.SpaceOf(thought.Target)
+			if !isFoe || space == nil || space.Validate() != nil || *space.DistanceFeet > 30 {
+				return true
+			}
+			return !thought.Detected && (!*space.LineOfSight || space.Cover == "total" || encounter.Unseen(thought.Target))
+		case srd521.MessageSpell:
+			if plan.Choice == srd521.MessageReadReply || plan.Choice == srd521.MessageDismiss {
+				if t.ID != pc.ID {
+					return true
+				}
+				if plan.Choice != srd521.MessageDismiss {
+					return false
+				}
+				i := slices.IndexFunc(encounter.Actors, func(a combat.EncounterActor) bool { return a.Player && a.ID == pc.ID })
+				return i < 0 || encounter.Actors[i].IsIncapacitated()
+			}
+			space := encounter.SpaceOf(t.ID)
+			return !other || space == nil || space.Validate() != nil || *space.DistanceFeet != t.Distance || *space.DistanceFeet > 120 ||
+				(plan.Message.Path.Barrier == "open" && space.Cover == "total")
 		case srd521.HuntersMarkSpell, srd521.HexSpell:
 			s := encounter.Space
 			return !other || s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover == "total" || encounter.Unseen(t.ID) || *s.DistanceFeet > srd521.CohortRange(plan.Spell, 0)
@@ -1089,6 +1122,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 }
 
 var cohortRules = map[string]string{
+	srd521.MessageSpell:                   "Send a staged private whisper to one authorized creature within 120 feet. Only that recipient hears it and can reply privately within one round.",
 	srd521.DivineSmiteSpell:               "Bonus Action immediately after you hit a creature with a melee weapon or an Unarmed Strike: it takes 2d8 Radiant damage, 1d8 more if it is a Fiend or Undead, and 1d8 more for each slot level above 1. The hit must be one you just made on this turn, before anything else.",
 	srd521.SearingSmiteSpell:              "Bonus Action immediately after you hit a creature with a melee weapon or an Unarmed Strike, no Concentration, 1 minute: it takes 1d6 Fire damage, and 1d6 more for each slot level above 1. At the start of each of its turns it takes the same Fire damage, then makes a Constitution saving throw; a success ends the spell. Encounter only.",
 	srd521.EnsnaringStrikeSpell:           "Bonus Action immediately after you hit a creature with a weapon attack, melee or ranged, Concentration up to 1 minute: it makes a Strength saving throw, with Advantage if it is Large or larger. Failure: the Restrained condition until the spell ends, and 1d6 Piercing damage at the start of each of its turns, 1d6 more for each slot level above 1. Success: the vines shrivel away and the spell ends. The creature can use an action to make a Strength (Athletics) check against your spell save DC; a success ends the spell. Encounter only.",
@@ -1374,7 +1408,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		blocked, err = prepareCoverage3(ctx, database, campaign, pc, plan)
 	case srd521.IsCoverage4Spell(spell.ID):
 		blocked, err = prepareCoverage4(ctx, database, campaign, pc, plan, casting, now, lock)
-	case srd521.IsRangerSpell(spell.ID):
+	case spell.ID != srd521.MessageSpell && srd521.IsRangerSpell(spell.ID):
 		var handled bool
 		if blocked, handled, err = prepareWave2(ctx, database, campaign, pc, plan, intent.SlotLevel, lock); err == nil && !handled {
 			blocked, err = prepareRanger(ctx, database, campaign, pc, plan, intent.SlotLevel, rangeFeet, lock)
@@ -1417,10 +1451,78 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		} else if encounter == nil || encounter.Status != "active" {
 			blocked = "Heroism needs an active encounter: its Temporary Hit Points come at the start of your turns, which are tracked only there."
 		}
+	case spell.ID == srd521.MessageSpell:
+		stage := ReadMessageState(pc.Stats)
+		if choice == srd521.MessageReadReply {
+			plan.Targets = []CohortTarget{self}
+			if stage.Last == nil || !ValidWhisper(stage.Last.Reply) {
+				blocked = "No private reply has arrived."
+				break
+			}
+			plan.Message = &stage
+			break
+		}
+		if choice == srd521.MessageDismiss {
+			plan.Targets = []CohortTarget{self}
+			if stage.Last == nil || now < stage.Last.SentAt || now >= stage.Last.ExpiresAt {
+				blocked = "No active Message to dismiss."
+				break
+			}
+			conditions, readErr := srd521.DecodeConditions(pc.Stats)
+			if readErr != nil || conditions.IsIncapacitated() {
+				blocked = "Message can be dismissed only while not Incapacitated."
+				break
+			}
+			plan.Message = &stage
+			break
+		}
+
+		if stage.Path == nil || !stage.Path.Passes() || !ValidWhisper(stage.Draft) ||
+			pc.CurrentLocationID == nil || stage.Path.Scene != *pc.CurrentLocationID || stage.Path.At != now {
+			blocked = "No current authorized Message path and draft."
+			break
+		}
+		var known []CohortTarget
+		known, err = readCohortCreatures(ctx, database, campaign, pc, cohortNeeds{anywhere: true}, lock)
+		if err != nil {
+			break
+		}
+		for _, t := range known {
+			if t.ID == stage.Path.Recipient && t.Distance == *stage.Path.Distance && (stage.Path.Barrier != "open" || t.Cover != "total") {
+				plan.Targets = []CohortTarget{t}
+				break
+			}
+		}
+		if len(plan.Targets) == 0 {
+			blocked = "No current authorized Message path and draft."
+			break
+		}
+		plan.Message = &stage
 	case spell.ID == srd521.DetectThoughtsSpell:
-		// Its Material component is a Copper Piece: any recorded coin pays, and
-		// the spell uses none up.
 		plan.Targets = []CohortTarget{self}
+		if choice == srd521.CohortReadThoughts || choice == srd521.CohortReadThoughtsAgain {
+			c := casting.Concentration
+			follow := choice == srd521.CohortReadThoughtsAgain
+			plan.Targets = nil
+			if follow && (c == nil || c.Spell != spell.ID || c.StartedAt > now || c.ExpiresAt <= now) {
+				blocked = "Detect Thoughts concentration is required."
+				break
+			}
+			var target *CohortTarget
+			plan.SurfaceThought, target, err = ReadSurfaceThought(ctx, database, campaign, pc, c, follow, now, lock)
+			if err != nil {
+				break
+			}
+			if target == nil {
+				blocked = "No current surface thought is available to read."
+				break
+			}
+			plan.Targets = []CohortTarget{*target}
+			if follow {
+				break
+			}
+		}
+		// The copper piece is not consumed.
 		var reason string
 		if plan.Holding, reason, err = ReadCoinHolding(ctx, database, campaign.ID, pc.ID, lock); err == nil {
 			if value, valueErr := holdingValue(plan.Holding); reason != "" || valueErr != nil || value < 1 {
@@ -1730,7 +1832,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		blocked = metamagicBlocked(metamagic, plan, sheet, careful, heightened)
 	}
 
-	if spell.ID == srd521.DetectEvilGoodSpell || spell.ID == srd521.DetectPoisonSpell || spell.ID == srd521.DetectThoughtsSpell {
+	if spell.ID == srd521.DetectEvilGoodSpell || spell.ID == srd521.DetectPoisonSpell || spell.ID == srd521.DetectThoughtsSpell && choice != srd521.CohortReadThoughts && choice != srd521.CohortReadThoughtsAgain {
 		if plan.Findings, err = readSenseFindings(ctx, database, campaign, pc, spell.ID, lock); err != nil {
 			return nil, err
 		}
@@ -1764,6 +1866,62 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			return nil, err
 		}
 		blocked, light = srd521.OneWithShadowsReason(level, ruled), []any{level, ruled}
+	}
+	// Actual rain either immediately douses a qualified open flame or
+	// requires its physical exposure classification before a new ignition.
+	// The independent magical flame effects don't enter this path.
+	var rainRevision []any
+	if blocked == "" {
+		if spell.ID == srd521.FireBoltSpell {
+			filtered := plan.Targets[:0]
+			skipped := false
+			for _, t := range plan.Targets {
+				if t.Kind == "object" && t.Object != nil && !t.Burning {
+					known, _, rev, err := RainIgnition(ctx, database, campaign.ID, t)
+					if err != nil {
+						return nil, err
+					}
+					rainRevision = append(rainRevision, rev)
+					if !known {
+						skipped = true
+						continue
+					}
+				}
+				filtered = append(filtered, t)
+			}
+			plan.Targets = filtered
+			if skipped && len(filtered) == 0 {
+				blocked = "Rain requires a known physical flame exposure ruling before igniting this object."
+			}
+		}
+		if area, ok := srd521.AreaSpellByID(spell.ID); ok && area.Ignites && plan.Area != nil {
+			for _, t := range plan.Area.Objects {
+				if t.Burning {
+					continue
+				}
+				known, _, rev, err := RainIgnition(ctx, database, campaign.ID, t)
+				if err != nil {
+					return nil, err
+				}
+				rainRevision = append(rainRevision, rev)
+				if !known {
+					blocked = "Rain requires known physical flame exposure for all ruled ignition objects."
+					break
+				}
+			}
+		}
+	}
+	if srd521.BardLevel(sheet) == srd521.WordsOfCreationLevel && srd521.HasFeature(sheet, srd521.FeatureWordsOfCreation) &&
+		(spell.ID == srd521.PowerWordKillSpell || spell.ID == srd521.PowerWordHealSpell && choice != srd521.PowerWordHealStand) {
+		enc, err := ReadEncounter(ctx, database, campaign.ID)
+		if err != nil {
+			return nil, err
+		}
+		if pair := ReadWordsPair(pc.Stats, pc.CurrentLocationID, now, enc, plan.Targets); pair != nil {
+			plan.WordsPair = pair
+			plan.MaxTargets, plan.Linked, plan.ChainFromFirst = 2, true, true
+			plan.Chain = map[uuid.UUID][]uuid.UUID{pair.First: {pair.Second}, pair.Second: {pair.First}}
+		}
 	}
 	result.Cohort = plan
 	for _, t := range plan.Targets {
@@ -1801,7 +1959,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			label = t.Name + " (your character; dead)"
 		}
 		target := ActionTarget{ID: t.ID, Label: label}
-		if t.Kind == "character" || t.Kind == "creature" || t.Kind == "audible" {
+		if (t.Kind == "character" || t.Kind == "creature" || t.Kind == "audible") && spell.ID != srd521.MessageSpell {
 			distance := t.Distance
 			target.DistanceFeet, target.ReachFeet = &distance, rangeFeet
 		}
@@ -1824,6 +1982,15 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		worn = []bool{blocked == ""}
 	}
 	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot, plan.BreathType}
+	if plan.Spell.ID == srd521.ScryingSpell {
+		revision = append(revision, plan.Scrying)
+	}
+	if plan.Spell.ID == srd521.MagicMouthSpell {
+		revision = append(revision, plan.MagicMouth)
+	}
+	if plan.Spell.ID == srd521.InstantSummonsSpell {
+		revision = append(revision, plan.InstantSummons)
+	}
 	if plan.Spell.ID == srd521.GlibnessSpell {
 		revision = append(revision, plan.Glibness)
 	}
@@ -1842,6 +2009,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if len(plan.Answers) > 0 {
 		revision = append(revision, plan.Answers)
 	}
+	if len(rainRevision) > 0 {
+		revision = append(revision, rainRevision)
+	}
 	if plan.Placement != nil || plan.Provisions != nil {
 		revision = append(revision, plan.Placement, plan.Provisions)
 	}
@@ -1850,6 +2020,15 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	if light != nil {
 		revision = append(revision, light)
+	}
+	if plan.SurfaceThought != nil {
+		revision = append(revision, *plan.SurfaceThought, plan.SurfaceThought.Detected, casting.Concentration)
+	}
+	if plan.Message != nil {
+		revision = append(revision, *plan.Message)
+	}
+	if plan.WordsPair != nil {
+		revision = append(revision, *plan.WordsPair)
 	}
 	if plan.ArcaneOrb != uuid.Nil {
 		revision = append(revision, plan.ArcaneOrb)
@@ -1862,7 +2041,20 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	preview.ExpectedRevision = fmt.Sprintf("spell-cohort-v1:%x", sha256.Sum256(encoded))
 	preview.CostStatus = "fixture-only"
 	preview.SourceIDs = []string{"srd-5.2.1:content/spells/" + spell.ID}
+	if spell.ID == srd521.SpeakWithAnimalsSpell && srd521.DruidLevel(sheet) > 0 {
+		preview.SourceIDs = append(preview.SourceIDs, srd521.DruidicSource)
+	}
 	preview.Options = []string{spell.Label + ": " + cohortRules[spell.ID]}
+	if spell.ID == srd521.ScryingSpell && plan.Scrying != nil {
+		preview.Options = append(preview.Options, fmt.Sprintf("Your declared subject: %s. Retain your focus (worth %d GP). Target's roll and facts remain private.", plan.Scrying.Subject.Name, plan.Scrying.Focus.ValueGP))
+	}
+	if spell.ID == srd521.MagicMouthSpell && plan.MagicMouth != nil {
+		d := plan.MagicMouth.Declaration
+		preview.Options = append(preview.Options, fmt.Sprintf("Confirm your spoken message (%d seconds): %s", d.DeliverySeconds, d.Message), fmt.Sprintf("Your %s trigger: %s; repeat: %t", d.TriggerSense, d.Trigger, *d.Repeat))
+	}
+	if spell.ID == srd521.InstantSummonsSpell && plan.InstantSummons != nil {
+		preview.Options = append(preview.Options, fmt.Sprintf("Retain unused sapphire %s worth %d GP; this physical sapphire cannot be used for any other Instant Summons marking.", plan.InstantSummons.GemName, plan.InstantSummons.Gem.ValueGP))
+	}
 	if spell.ID == srd521.GlibnessSpell && plan.Glibness != nil && plan.Glibness.Window != nil {
 		die, _ := srd521.GlibnessKept(plan.Glibness.Window.Receipt)
 		preview.Options = append(preview.Options, fmt.Sprintf("Original kept d20 %d, total %d; replace with 15 for a total of %d only if you choose it.", die, plan.Glibness.Window.Receipt.Total, plan.Glibness.Window.Receipt.Total-die+15))
@@ -1884,6 +2076,16 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			preview.Options = append(preview.Options, "Your prior knowledge: "+plan.Lore.Prior)
 		}
 	}
+	if plan.WordsPair != nil {
+		var names []string
+		for _, t := range plan.Targets {
+			if t.ID == plan.WordsPair.First || t.ID == plan.WordsPair.Second {
+				names = append(names, t.Name)
+			}
+		}
+		preview.SourceIDs = append(preview.SourceIDs, srd521.WordsOfCreationSource)
+		preview.Options = append(preview.Options, fmt.Sprintf("Words of Creation: optionally select both %s for the same cast. Any other eligible target may still be selected on its own.", strings.Join(names, " and ")))
+	}
 	if plan.ArcaneOrb != uuid.Nil {
 		preview.Options = append(preview.Options, "Your held arcane focus Orb supplies the unpriced Material component.")
 		preview.SourceIDs = append(preview.SourceIDs, ArcaneOrbSource)
@@ -1902,6 +2104,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		case srd521.CohortMove, srd521.CohortFamiliarSenses, srd521.CohortReinvoke:
 			preview.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
 		case srd521.CohortFamiliarDismiss, srd521.CohortFamiliarDismissForever, srd521.CohortFamiliarReappear:
+			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
+		case srd521.CohortReadThoughtsAgain:
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
 		case srd521.CohortSense:
 			// Detect Thoughts senses again with a Magic action; the others are free.
@@ -1976,6 +2180,11 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		slotMissing = fmt.Sprintf("No level %d spell slot remains.", intent.SlotLevel)
 	default:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: fmt.Sprintf("spell-slot-%d", intent.SlotLevel), Amount: 1})
+		if srd521.WarlockLevel(sheet) > 0 {
+			preview.SourceIDs = append(preview.SourceIDs, srd521.PactMagicSource)
+			preview.Options = append(preview.Options, fmt.Sprintf("One level %d slot from your Pact Magic pool; this is not a Mystic Arcanum use or a generic multiclass slot.", intent.SlotLevel))
+		}
+
 		if srd521.SpellRecallApplies(sheet, intent.SlotLevel) {
 			preview.Options = append(preview.Options, fmt.Sprintf("Boon of Spell Recall: confirming rolls a d4; if it shows %d, the slot is not expended.", intent.SlotLevel))
 		}
@@ -1993,6 +2202,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RestorationDustID, Amount: 1})
 	case srd521.LegendLoreSpell, srd521.DivinationSpell, srd521.FindFamiliarSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.IncenseID, Amount: 1})
+	case srd521.MagicMouthSpell:
+		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.MagicMouthJadeID, Amount: 1})
 	case srd521.ContinualFlameSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RubyDustID, Amount: 1})
 	case srd521.TrueSeeingSpell:

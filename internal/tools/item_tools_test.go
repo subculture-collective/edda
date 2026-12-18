@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"errors"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"strings"
 	"testing"
 
@@ -896,3 +897,20 @@ var _ AddItemStore = (*stubAddItemStore)(nil)
 var _ RemoveItemStore = (*stubRemoveItemStore)(nil)
 var _ CreateItemStore = (*stubCreateItemStore)(nil)
 var _ ModifyItemStore = (*stubModifyItemStore)(nil)
+
+func TestModifyItemDoesNotRevealInstantSummonsMarks(t *testing.T) {
+	actor, item := uuid.New(), uuid.New()
+	mark := map[string]any{"cast_id": "private-link"}
+	store := &stubModifyItemStore{items: map[uuid.UUID]*PlayerItem{item: {ID: item, PlayerCharacterID: actor, Name: "Chain", Properties: map[string]any{srd521.InstantSummonsObjectKey: mark, srd521.InstantSummonsGemKey: mark, "weight": 10}}}}
+	got, err := NewModifyItemHandler(store).Handle(WithCurrentPlayerCharacterID(context.Background(), actor), map[string]any{"item_id": item.String(), "properties": map[string]any{"effects": "ordinary note"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if store.lastUpdatedProperties[srd521.InstantSummonsObjectKey] == nil || store.lastUpdatedProperties[srd521.InstantSummonsGemKey] == nil {
+		t.Fatal("private durable mark lost")
+	}
+	visible, ok := got.Data["properties"].(map[string]any)
+	if !ok || visible[srd521.InstantSummonsObjectKey] != nil || visible[srd521.InstantSummonsGemKey] != nil || visible["effects"] != "ordinary note" {
+		t.Fatalf("private mark leaked %+v", visible)
+	}
+}

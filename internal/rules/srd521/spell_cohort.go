@@ -237,6 +237,8 @@ func (s CohortSpell) Choices() []SpellChoice {
 			SpellChoice{CohortFamiliarDismiss, "Dismiss your familiar to a pocket dimension (Magic action; no cost)", true},
 			SpellChoice{CohortFamiliarDismissForever, "Dismiss your familiar forever (Magic action; no cost)", true},
 			SpellChoice{CohortFamiliarReappear, "Have your dismissed familiar reappear within 30 feet (Magic action; no cost)", true})
+	case MessageSpell:
+		out = append(out, SpellChoice{ID: MessageReadReply, Label: "Read the private reply receipt (no action)", Slotless: true}, SpellChoice{ID: MessageDismiss, Label: "Dismiss the current Message (no action)", Slotless: true})
 	case PowerWordHealSpell:
 		out = append(out, SpellChoice{ID: PowerWordHealStand, Label: "Also let a Prone target spend its Reaction to stand up (encounter only)"})
 	case GreaterRestoration:
@@ -304,7 +306,7 @@ func ParseCohortEntry(entry string) (CohortSpell, string, bool) {
 // component or new effect.
 func FollowUp(choice string) bool {
 	_, contactQuestion := ContactQuestion(choice)
-	return GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak
+	return GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak
 }
 
 // SpellCohortFixture stores the isolated caster's entitlement, its entitled
@@ -744,14 +746,17 @@ type CohortCastReceipt struct {
 	// spent.
 	Metamagic *MetamagicPlan `json:"metamagic,omitempty"`
 	// SlowCast is the Somatic-failure draw of a Slowed caster's spell.
-	SlowCast   *SlowCastReceipt  `json:"slow_cast,omitempty"`
-	Identified *IdentifiedObject `json:"identified,omitempty"`
-	Glibness   *GlibnessReceipt  `json:"glibness,omitempty"`
-	Dead       *DeadReceipt      `json:"dead,omitempty"`
-	Contact    *ContactReceipt   `json:"contact,omitempty"`
-	Results    []CohortResult    `json:"results"`
-	Reason     string            `json:"reason"`
-	SourceIDs  []string          `json:"source_ids"`
+	SlowCast       *SlowCastReceipt    `json:"slow_cast,omitempty"`
+	Identified     *IdentifiedObject   `json:"identified,omitempty"`
+	Scrying        *ScryingReceipt     `json:"scrying,omitempty"`
+	MagicMouth     *MagicMouthMark     `json:"magic_mouth,omitempty"`
+	InstantSummons *InstantSummonsMark `json:"instant_summons,omitempty"`
+	Glibness       *GlibnessReceipt    `json:"glibness,omitempty"`
+	Dead           *DeadReceipt        `json:"dead,omitempty"`
+	Contact        *ContactReceipt     `json:"contact,omitempty"`
+	Results        []CohortResult      `json:"results"`
+	Reason         string              `json:"reason"`
+	SourceIDs      []string            `json:"source_ids"`
 }
 
 // CohortResult is the cast's outcome for one target.
@@ -762,6 +767,7 @@ type CohortResult struct {
 	HPBefore   *int   `json:"hp_before,omitempty"`
 	HPAfter    *int   `json:"hp_after,omitempty"`
 	Heightened bool   `json:"heightened,omitempty"`
+	DamageDice []int  `json:"damage_dice,omitempty"`
 }
 
 // BeginCohortCast validates the caster, spends the slot, advances casting time
@@ -783,12 +789,15 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 		return nil, fmt.Errorf("spell is not entitled or needs a choice")
 	}
 	r := &CohortCastReceipt{RulesVersion: "srd-5.2.1", Kind: SpellCast, Spell: spell.ID, Label: spell.Label, Choice: choice, SlotsBefore: totalCastSlots(sheet), TimeBefore: now, TimeAfter: now, Before: c.Concentration, Results: []CohortResult{}, SourceIDs: []string{prefix + "spells/" + spell.ID}}
+	if spell.ID == SpeakWithAnimalsSpell && isDruidCaster(b) {
+		r.SourceIDs = append(r.SourceIDs, DruidicSource)
+	}
 	switch {
 	case FollowUp(choice):
 		if slot != 0 {
 			return nil, fmt.Errorf("no slot is spent")
 		}
-		if (choice == CohortSense || choice == CohortBreak) && (c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.ExpiresAt <= now) {
+		if (choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortBreak) && (c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.ExpiresAt <= now) {
 			return nil, fmt.Errorf("%s concentration required", spell.Label)
 		}
 		if choice == CohortEnd {
@@ -978,6 +987,9 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	case choice == CohortDepths:
 		cost += "; Gift of the Depths at level 3, no spell slot, until a Long Rest"
 		r.SourceIDs = append(r.SourceIDs, giftOfTheDepthsSource)
+	case spell.Level == 0 && isWarlockCaster(b) && slices.Contains(b.Casting.SpellCohort.Spells, spell.ID):
+		cost += "; native Pact Magic cantrip, no spell slot"
+		r.SourceIDs = append(r.SourceIDs, pactMagicSource)
 	case r.SlotLevel > 0 && isWarlockCaster(b):
 		cost += fmt.Sprintf("; one level %d Pact Magic slot", r.SlotLevel)
 		r.SourceIDs = append(r.SourceIDs, pactMagicSource)

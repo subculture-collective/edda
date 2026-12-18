@@ -181,6 +181,18 @@ func druidAlwaysPrepared(b *Build, level int) []string {
 	return CircleLandSpells(b.Features.Land, level)
 }
 
+// DruidicSource identifies the class's always-prepared grant, independently
+// of any Circle spell or ordinary prepared choice.
+const DruidicSource = prefix + "character/feature/druid/druidic"
+
+func druidPreparedGrants(b *Build, level int) []string {
+	circle := druidAlwaysPrepared(b, level)
+	if !isDruidCaster(b) || level < 1 || level > 20 {
+		return circle
+	}
+	return append(slices.Clone(circle), SpeakWithAnimalsSpell)
+}
+
 // validateDruidCasting checks the cast entitlement of a class feature Druid of
 // this level. The slots live in the feature ledger, so the entitlement holds
 // none. The prepared spells are distinct cohort spells on the printed Druid
@@ -196,7 +208,7 @@ func validateDruidCasting(b *Build, level int) error {
 		return fmt.Errorf("invalid Druid cast entitlement")
 	}
 	slots := FullCasterSlots(level)
-	circle := druidAlwaysPrepared(b, level)
+	always := druidPreparedGrants(b, level)
 	cantrips, leveled := 0, 0
 	for i, id := range f.Spells {
 		_, cohort := CohortSpellByID(id)
@@ -204,7 +216,7 @@ func validateDruidCasting(b *Build, level int) error {
 		if !cohort || slices.Contains(f.Spells[:i], id) {
 			return fmt.Errorf("invalid prepared Druid spell %q", id)
 		}
-		if slices.Contains(circle, id) {
+		if slices.Contains(always, id) {
 			continue
 		}
 		if !onList || (listed.Level > 0 && slots[listed.Level-1] == 0) {
@@ -238,7 +250,7 @@ func projectDruidCasting(sheet *CharacterSheet, b *Build, level int) error {
 	}
 	sheet.Spellcasting = &Spellcasting{Ability: "wisdom", Modifier: sheet.Abilities["wisdom"].Modifier, Spells: []Spell{}}
 	slots := FullCasterSlots(level)
-	ids := slices.Concat(b.Casting.SpellCohort.Spells, druidAlwaysPrepared(b, level))
+	ids := slices.Concat(b.Casting.SpellCohort.Spells, druidPreparedGrants(b, level))
 	for i, id := range ids {
 		spell, cohort := CohortSpellByID(id)
 		if !cohort || slices.Contains(ids[:i], id) {
@@ -261,7 +273,11 @@ func projectDruidCasting(sheet *CharacterSheet, b *Build, level int) error {
 		if naturalRecoverySpell(b, level, spell) {
 			choices = append(choices, SpellChoice{ID: CohortNatural, Label: fmt.Sprintf("Natural Recovery: cast at level %d without a slot, once until a Long Rest", spell.Level)})
 		}
-		sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, Spell{ID: id, Label: spell.Label, Known: true, Prepared: true, Playable: true, Components: components, ComponentsAvailable: b.Casting.CohortComponents(spell) == "", SlotLevels: levels, SourceID: prefix + "spells/" + id, Choices: choices, ChoiceRequired: spell.ChoiceRequired()})
+		source := prefix + "spells/" + id
+		if id == SpeakWithAnimalsSpell {
+			source = DruidicSource
+		}
+		sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, Spell{ID: id, Label: spell.Label, Known: true, Prepared: true, Playable: true, Components: components, ComponentsAvailable: b.Casting.CohortComponents(spell) == "", SlotLevels: levels, SourceID: source, Choices: choices, ChoiceRequired: spell.ChoiceRequired()})
 	}
 	for i := range sheet.Capabilities {
 		if c := &sheet.Capabilities[i]; c.ID == FeatureDruidSpellcasting {

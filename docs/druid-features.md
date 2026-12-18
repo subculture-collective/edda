@@ -143,3 +143,36 @@ other qualified feat at 19. A test now pins those grants for the Druid.
   not done here.
 - Nature's Ward's Poisoned immunity applies to condition instances applied
   during an encounter; the other condition paths keep their own rules.
+
+### Druidic inscriptions
+
+An isolated Druid knows Druidic and always prepares **Speak with Animals**.
+That spell does not use one of the Druid's ordinary prepared choices. It can
+use a spell slot or the usual Ritual timing. The spell’s effect is distinct
+from reading Druidic.
+
+In a known current scene outside an encounter, a character who knows Druidic
+can leave a short, hidden message. Other knowers in the same scene can see and
+read it without a check. A character who does not know Druidic can confirm an
+Intelligence (Investigation) search (DC 15); success shows only the presence of
+writing. Edda does not guess whether magic can decipher it. In the terminal
+use `/druidic`, `/druidic write MESSAGE`, or `/druidic search`; the latter two
+require `/confirm-druidic` and can be canceled with `/cancel-druidic`.
+
+The author, location, and reader are bound by the server. Generic history and
+other actors' receipts contain neither the message nor who found it.
+
+### Archdruid body age
+
+The isolated level 20 Druid can record one GM-confirmed baseline: current
+actual age, current bodily age, and the campaign’s fixed days per year. The
+server anchors it to the existing saved campaign clock. It does not infer a
+birth date, change the clock, or apply the benefit retroactively. Calendars
+without a fixed year length are outside this fixture.
+
+The character sheet projects actual and bodily age separately. Ten elapsed
+campaign years add ten actual years and one bodily year. Partial spans carry
+forward without rounding early. This adds no immunity, resurrection, or
+change to a character's health or death state. In the terminal, use
+`/body-age` to read it or `/body-age ACTUAL BODY DAYS-PER-YEAR` to prepare
+the immutable baseline; then use `/confirm-body-age` or `/cancel-body-age`.

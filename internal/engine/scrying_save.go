@@ -1,0 +1,50 @@
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"slices"
+)
+
+func confirmScryingSave(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, request PreparedAction, sheet *srd521.CharacterSheet, r *srd521.CohortCastReceipt, dice srd521.Dice) (bool, error) {
+	p := plan.Scrying
+	if p == nil || p.Focus == nil || p.Subject.Defense == nil || p.Subject.ID != p.Ruling.Target || srd521.ScryingBlocked(p.Attempts, p.Subject.ID, r.TimeBefore) {
+		return false, ErrActionRefresh
+	}
+	mod, ok := p.Ruling.Modifier()
+	if !ok {
+		return false, ErrActionRefresh
+	}
+	// The source's special knowledge and connection modifiers apply to this
+	// creature's real Wisdom save; its dice and total are never player-facing.
+	save, err := (srd521.AreaSave{DC: srd521.SpellSaveDC(sheet), Modifier: p.Subject.Defense.Wisdom + mod, Advantage: p.Subject.Defense.MagicResistance}).Roll(dice)
+	if err != nil {
+		return false, err
+	}
+	a := srd521.ScryingAttempt{CastID: request.ActionID, Target: p.Subject.ID, At: r.TimeAfter, Modifier: mod, Save: save}
+	if !a.Valid() {
+		return false, ErrActionRefresh
+	}
+	raw, err := json.Marshal(append(slices.Clone(p.Attempts), a))
+	if err != nil {
+		return false, err
+	}
+	if err = guarded(ctx, tx, `UPDATE player_characters SET stats=jsonb_set(stats,ARRAY[$3::text],$4::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, pc.ID, campaign, srd521.ScryingAttemptsKey, raw); err != nil {
+		return false, err
+	}
+	receipt := &srd521.ScryingReceipt{Subject: p.Subject.Name}
+	if save.Success {
+		receipt.Outcome = "The subject resists; no effect. You cannot Scry on this subject for 24 hours."
+	} else {
+		receipt.Outcome = "The subject failed its save. Only source admission and pending concentration are recorded; remote observation and sensor control are not qualified."
+		receipt.SensorPending = true
+	}
+	r.Scrying = receipt
+	r.Results = append(r.Results, srd521.CohortResult{Target: receipt.Subject, Outcome: receipt.Outcome})
+	return save.Success, nil
+}

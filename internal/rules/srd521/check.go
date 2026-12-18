@@ -20,6 +20,8 @@ type Check struct {
 	Skill        string
 	Advantage    bool
 	Disadvantage bool
+	// Precipitation is actual whole-scene weather, supplied only by its owner.
+	Precipitation string
 	// Bless names the live Bless cast on the roller. Its d4 applies to saving
 	// throws only; an ability check ignores it.
 	Bless string
@@ -282,6 +284,14 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 			receipt.DisadvantageFrom = []string{reason}
 			receipt.SourceIDs = append(receipt.SourceIDs, prefix+"rules-glossary/restrained")
 		}
+	}
+	if check.Precipitation != "" {
+		if check.Kind != AbilityCheck || check.Ability != "wisdom" || check.Skill != "perception" || !HeavyPrecipitation(check.Precipitation) {
+			return nil, fmt.Errorf("weather applies only to a qualified Wisdom (Perception) check")
+		}
+		check.Disadvantage = true
+		receipt.DisadvantageFrom = append(receipt.DisadvantageFrom, "whole-scene "+check.Precipitation)
+		receipt.SourceIDs = append(receipt.SourceIDs, PrecipitationSource)
 	}
 	count := 1
 	if check.Advantage || check.Disadvantage {

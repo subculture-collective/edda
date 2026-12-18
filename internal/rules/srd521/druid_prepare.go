@@ -42,7 +42,7 @@ func ComposedDruidEntry(entry string) bool {
 }
 
 // druidHeld counts the prepared cantrips and leveled spells a Druid chose
-// itself: the always-prepared circle spells are in neither count.
+// itself: the always-prepared class-feature spells are in neither count.
 func druidHeld(spells, circle []string) (cantrips, leveled int) {
 	for _, id := range spells {
 		if slices.Contains(circle, id) {
@@ -66,6 +66,9 @@ func druidChoosable(id string, level int, circle []string, cantrip bool) error {
 		return fmt.Errorf("%s is not a Druid spell the fixture can cast.", id)
 	}
 	if slices.Contains(circle, id) {
+		if id == SpeakWithAnimalsSpell {
+			return fmt.Errorf("Speak with Animals is always prepared by Druidic.")
+		}
 		return fmt.Errorf("%s is always prepared by your circle.", listed.Name)
 	}
 	if cantrip != (listed.Level == 0) {
@@ -95,7 +98,7 @@ func ApplyDruidChoice(b *Build, level int, entry string) (*Build, *DruidChoice, 
 	}
 	next := cloneWarlockBuild(b)
 	f, held := next.Features, &next.Casting.SpellCohort.Spells
-	circle := druidAlwaysPrepared(b, level)
+	circle := druidPreparedGrants(b, level)
 	cantrips, leveled := druidHeld(*held, circle)
 	choice := &DruidChoice{Entry: entry, Added: []string{}, Removed: []string{}}
 	switch verb {
