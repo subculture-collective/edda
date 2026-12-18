@@ -1,3 +1,4 @@
+import { MetamagicCast } from './MetamagicCast';
 import { BookOfShadows } from './BookOfShadows';
 import { MulticlassAdvancement } from './MulticlassAdvancement';
 import { OwnerRulings } from './OwnerRulings';
@@ -65,6 +66,8 @@ export function CharacterSheet({ campaignId, className, initialPreview }: Charac
       {character.sheet?.capabilities.some(entry => entry.id === 'pact-of-the-tome' && entry.playable) &&
         <BookOfShadows key={activeCampaignId + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet && activeCampaignId && <MissileWand key={activeCampaignId + character.id} campaignId={activeCampaignId} actorId={character.id} />}
+      {character.sheet?.spellcasting && character.sheet.capabilities.some(entry => entry.id === 'metamagic-options') &&
+        <MetamagicCast key={activeCampaignId + character.id} campaignId={activeCampaignId} actorId={character.id} casting={character.sheet.spellcasting} />}
       {character.sheet?.scope.startsWith('multiclass-') && activeCampaignId && <MulticlassAdvancement key={activeCampaignId + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet ? <RulesSheet sheet={character.sheet} campaignId={activeCampaignId} actorId={character.id} initialPreview={initialPreview} /> : <p role="status">{character.sheet_unavailable ?? 'Rules projection unavailable for this build.'}</p>}
     </HudPanel>;

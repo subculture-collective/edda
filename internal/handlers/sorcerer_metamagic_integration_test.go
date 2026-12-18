@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
@@ -237,5 +238,32 @@ func TestIntegrationQuickenedSubtleAndExtended(t *testing.T) {
 	f.refused(castIntent("fire-bolt+quickened-spell", 0), "bonus action already spent")
 	if p := f.cast("fire-bolt", 0); !p.Available {
 		t.Fatalf("a cantrip with the Action after Quickened: %+v", p)
+	}
+}
+
+func TestIntegrationSubtleSpellComponentBoundaries(t *testing.T) {
+	f := newMetamagicTable(t, []string{"subtle-spell", "distant-spell", "careful-spell", "heightened-spell"}, "invisibility", "chromatic-orb", "stoneskin")
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(jsonb_set(jsonb_set(stats,'{srd521,casting,verbal}','false'),'{srd521,casting,somatic}','false'),'{srd521,casting,focus}','false') WHERE id=$1`, f.actor)
+	f.refused(castIntent("chromatic-orb:fire+subtle-spell", 1), "Material component")
+	f.refused(castIntent("stoneskin+subtle-spell", 4), "Material component")
+	f.refused(castIntent("invisibility+subtle-spell", 1), "level 2")
+	f.refused(castIntent("invisibility", 2), "verbal")
+	before := campaignSnapshot(t, f.campaign)
+	p := f.cast("invisibility+subtle-spell", 2)
+	if !p.Available || !slices.Contains(p.Costs, game.ActionCost{ResourceID: srd521.ResourceSorceryPoints, Amount: 1}) || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	terminal, err := f.engine().PreviewSpellCohort(engine.WithActor(t.Context(), f.actor), f.campaign, "invisibility+subtle-spell", 2)
+	f.must(err)
+	if terminal == nil || !terminal.Available || terminal.ExpectedRevision != p.ExpectedRevision {
+		t.Fatalf("terminal preview: %+v", terminal)
+	}
+	request := f.request(p, f.actor)
+	f.rollsBack(request, nil, actionStages...)
+	request, result := f.races(request)
+	f.replays(request, result)
+	receipt := receiptAs[srd521.CohortCastReceipt](t, result)
+	if receipt.Metamagic == nil || receipt.Metamagic.Total != 1 || receipt.After == nil || receipt.After.Spell != "invisibility" || f.sorceryPoints() != "9/10" {
+		t.Fatalf("receipt: %+v, points %s", receipt, f.sorceryPoints())
 	}
 }
