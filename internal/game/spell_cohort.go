@@ -117,6 +117,7 @@ type LocatedObject struct {
 // CohortPlan is the server-only part of a prepared cohort cast.
 type CohortPlan struct {
 	FamiliarTouch  *FamiliarTouchPlan
+	MajorImage     *srd521.MajorImageRuling
 	Illusion       *srd521.MinorIllusionRuling
 	ArcaneOrb      uuid.UUID
 	SurfaceThought *SurfaceThought
@@ -1365,6 +1366,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 		return result, nil
 	}
+	if spell.ID == srd521.MajorImageSpell && (envelope.Build.Class != "sorcerer" || intent.SlotLevel != 3 || choice != "" || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
+		preview.Reason = "Major Image currently supports only the isolated Sorcerer initial level 3 cast. Movement and slot 4+ persistence remain unavailable."
+		return result, nil
+	}
 	if spell.ID == srd521.MinorIllusionSpell && (envelope.Build.Class != "sorcerer" || (choice != srd521.MinorIllusionSound && choice != srd521.MinorIllusionImage) || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
 		preview.Reason = "Only the isolated Sorcerer sound or static object image modes are available. Other variants are not qualified."
 		return result, nil
@@ -2108,6 +2113,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	if plan.PrivateSanctum != nil {
 		revision = append(revision, plan.PrivateSanctum)
+	}
+	if plan.Spell.ID == srd521.MajorImageSpell {
+		revision = append(revision, plan.MajorImage)
 	}
 	if plan.Spell.ID == srd521.MinorIllusionSpell {
 		revision = append(revision, plan.Illusion)

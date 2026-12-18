@@ -123,6 +123,18 @@ func prepareLifecycle(ctx context.Context, campaign domain.Campaign, pc domain.P
 	// Scrying's class-native cast creates a real pending concentration link.
 	// Dismiss only that link through the existing lifecycle transaction; other
 	// class-feature spell lifecycle expansions remain independently qualified.
+	if srd521.IsClassFeatureFixture(sheet) && intent.Kind == srd521.EndConcentration && sheet.Concentration != nil && sheet.Concentration.Spell == srd521.MajorImageSpell {
+		conditions, e := srd521.DecodeConditions(pc.Stats)
+		if intent.EntryID != "" || e != nil || conditions.IsIncapacitated() {
+			p.Reason = "You cannot dismiss Major Image while Incapacitated."
+			return r, nil
+		}
+		p.Available, p.Reason, p.Modifier = true, "", nil
+		p.Options = []string{"End Major Image concentration; no action or slot."}
+		p.SourceIDs = []string{srd521.MajorImageSource, "srd-5.2.1:content/rules-glossary/concentration"}
+		p.CostStatus = "fixture-only"
+		return r, nil
+	}
 	if srd521.IsClassFeatureFixture(sheet) && intent.Kind == srd521.EndConcentration && sheet.Concentration != nil && sheet.Concentration.Spell == srd521.ScryingSpell {
 		conditions, e := srd521.DecodeConditions(pc.Stats)
 		if intent.EntryID != "" || e != nil || conditions.IsIncapacitated() {

@@ -39,6 +39,7 @@ func init() {
 		srd521.PurifyFoodAndDrinkSpell: "A Magic action or a Ritual: poison and rot leave the nonmagical food and drink the GM rules to be in a 5-foot-radius Sphere within 10 feet. Magical food and drink, such as a potion, is unaffected, and the Poisoned condition on a creature is not cured. Outside encounters only.",
 		srd521.ScryingSpell:            "Ten uninterrupted minutes and a slot, retaining a 1,000+ GP focus. A privately GM-authorized known creature on your plane makes a Wisdom save, modified by your knowledge and actual physical connection. A success blocks your recast on that creature for 24 hours. Failure admits only pending concentration; remote observation and sensor movement remain unavailable.",
 		srd521.ProgrammedIllusionSpell: "Place an imperceptible scripted object, creature or phenomenon in a known cube up to 30 feet wide. Retain the 25-GP jade dust. An authenticated visual or audible trigger within 30 feet of the area activates up to five minutes of performance, followed by ten minutes of dormancy.",
+		srd521.MajorImageSpell:         "A level 3 Magic action, V/S/M fleece, one visible clear-path point within 120 feet; 20-foot cube maximum. Concentration up to 10 minutes. Depicts a harmless appearance, sound, smell and temperature, without physical effects or conditions.",
 		srd521.MinorIllusionSpell:      "A Magic action with Somatic and Material components only, no slot. Create one GM-ruled continuous/discrete sound or static object image no larger than 5 feet in each dimension, at a point within 30 feet for up to one minute. A recast replaces the earlier illusion. An image has no sound, light, smell, physical obstruction or damage.",
 		srd521.PrivateSanctumSpell:     "Place a ruled 5–100-foot base cube at an origin within 120 feet. You may add 100 feet to each side per paid slot level above 4. Ten uninterrupted minutes place the ward for 24 hours, or until dispelled after daily casting on the same footprint for 365 consecutive days. Blocking properties are separate.",
 		srd521.MagicMouthSpell:         "Spend one minute or eleven as a Ritual. Speak up to 25 words over at most ten minutes in a GM-attested declaration, choose the visual or audible triggering circumstance, and implant the message in your known visible object within 30 feet. Consume jade dust worth 10+ GP. A separately authorized visual or audible event within 30 feet of the object can trigger playback.",
@@ -162,6 +163,8 @@ func prepareUtility(ctx context.Context, database statedb.DBTX, campaign domain.
 		return "", err
 	}
 	switch spell.ID {
+	case srd521.MajorImageSpell:
+		return prepareMajorImage(ctx, database, campaign, pc, plan)
 	case srd521.MinorIllusionSpell:
 		return prepareMinorIllusion(ctx, database, campaign, pc, plan, lock)
 	case srd521.ProgrammedIllusionSpell:

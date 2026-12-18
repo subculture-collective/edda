@@ -144,6 +144,20 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		result.Preview.Available = false
 		result.Preview.Reason = held
 	}
+	if result.Preview.Available && intent.Kind == srd521.EndConcentration && slices.Contains(result.Preview.SourceIDs, srd521.MajorImageSource) {
+		now, err := ReadSpellClock(ctx, database, campaign.ID)
+		if err != nil {
+			return nil, err
+		}
+		var env struct {
+			Build srd521.Build `json:"srd521"`
+		}
+		sheet, readErr := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+		if json.Unmarshal(pc.Stats, &env) != nil || readErr != nil || !srd521.CanDismissMajorImage(&env.Build, sheet, now) {
+			result.Preview.Available = false
+			result.Preview.Reason = "No current Major Image concentration remains."
+		}
+	}
 	if result.Preview.Available {
 		if result.IsCohortCast() && encounter != nil && encounter.Status == "active" && encounter.Slowed(pc.ID) {
 			cast := result.Cohort
@@ -337,6 +351,9 @@ func conditionReason(stats []byte, hp int, encounter *combat.Encounter, intent A
 }
 
 func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, lock bool) (*StoredAction, error) {
+	if intent.Kind == srd521.MajorImageObserve {
+		return prepareMajorImageObservation(ctx, database, campaign, pc, intent)
+	}
 	if intent.Kind == srd521.MinorIllusionTouch || (intent.Kind == srd521.AbilityCheck && (intent.EntryID == srd521.MinorIllusionStudy || intent.EntryID == srd521.MinorIllusionImageStudy)) {
 		return prepareIllusionStudy(ctx, database, campaign, pc, intent, lock)
 	}

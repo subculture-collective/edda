@@ -265,3 +265,34 @@ func TestTUIMinorIllusionRuling(t *testing.T) {
 		t.Fatalf("ruling %+v", m.writes)
 	}
 }
+
+func (m *rulingMock) SetMajorImageRuling(_ context.Context, _, owner, actor uuid.UUID, d srd521.MajorImageRuling) error {
+	if owner == m.owner && actor == m.actor && d.Scene == m.from && d.Valid() {
+		m.writes = append(m.writes, "major-image")
+	}
+	return nil
+}
+func TestTUIMajorImageRuling(t *testing.T) {
+	m := &rulingMock{owner: uuid.New(), actor: uuid.New(), from: uuid.New(), to: uuid.New()}
+	u := newExplorationTUI(t, &m.explorationMock)
+	u.a.engine = m
+	u.a.campaign.CreatedBy = dbutil.ToPgtype(m.owner)
+	u.a.campaign.Status = "active"
+	u.a.campaign.RulesVersion = "srd-5.2.1"
+	u.a.enableRulings(m.owner)
+	u.send("/gm")
+	n := 120
+	yes := true
+	d := srd521.MajorImageRuling{Scene: m.from, Point: "Arch", Distance: &n, ClearPath: &yes, Visible: &yes, Kind: "phenomenon", Dimensions: []int{20, 20, 20}, Appearance: "Golden blaze", Sound: "Crackle", Smell: "Cedar smoke", Temperature: "warm", Observers: []uuid.UUID{m.to}}
+	raw, _ := json.Marshal(d)
+	u.send("/gm major-image " + string(raw))
+	u.send("/cancel-gm")
+	if len(m.writes) != 0 {
+		t.Fatal("cancel wrote")
+	}
+	u.send("/gm major-image " + string(raw))
+	u.send("/confirm-gm")
+	if len(m.writes) != 1 || m.writes[0] != "major-image" {
+		t.Fatalf("ruling %+v", m.writes)
+	}
+}

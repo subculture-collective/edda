@@ -587,3 +587,18 @@ func TestTUIMinorIllusionImageObservation(t *testing.T) {
 		t.Fatal("contact retry changed")
 	}
 }
+
+func (m *explorationMock) PreviewMajorImageObservation(_ context.Context, _ uuid.UUID, actor uuid.UUID) (*game.ActionPreview, error) {
+	m.previews = append(m.previews, actor.String())
+	return &game.ActionPreview{Intent: game.ActionIntent{ActorID: actor, Kind: srd521.MajorImageObserve}, Reason: "Current sensory observation only.", Options: []string{"A warm golden blaze."}}, nil
+}
+func TestTUIMajorImageReadOnlyObserver(t *testing.T) {
+	m := &explorationMock{}
+	u := newExplorationTUI(t, m)
+	actor := uuid.New()
+	u.send("/observe-major-image " + actor.String())
+	u.send("/confirm-observe-major-image")
+	if !slices.Contains(m.previews, actor.String()) || len(m.requests) != 0 || u.a.records.gm.imageStudyRequest != nil {
+		t.Fatal("observer selection or read-only violated")
+	}
+}

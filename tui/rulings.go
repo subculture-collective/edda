@@ -74,7 +74,7 @@ func (a *App) enableRulings(user uuid.UUID) {
 	}
 }
 
-const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm backpack-volume ITEM-ID MILLIFTCUBED · /gm movement walk|climb|swim not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm hearing (private current listener contacts) · /gm illusion JSON (sound or image declaration; then /confirm-gm) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm food 0 | /gm food 1|2|3 NUMBER discard | /gm food 4 NUMBER · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat"
+const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm backpack-volume ITEM-ID MILLIFTCUBED · /gm movement walk|climb|swim not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm hearing (private current listener contacts) · /gm illusion JSON (sound or image declaration; then /confirm-gm) · /gm major-image JSON (sensory depiction; then /confirm-gm) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm food 0 | /gm food 1|2|3 NUMBER discard | /gm food 4 NUMBER · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat"
 
 func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 	if cmd, handled := a.updateDruidic(msg); handled {
@@ -461,6 +461,19 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 				r, err := service.DeclareNutritionDay(ctx, campaign, owner, d)
 				return gmFoodSavedMsg{r, err}
 			}
+		case fields[1] == "major-image" && len(fields) >= 3 && s.Location != nil:
+			var d srd521.MajorImageRuling
+			raw := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(m.Input), "/gm major-image"))
+			svc, ok := a.engine.(interface {
+				SetMajorImageRuling(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, srd521.MajorImageRuling) error
+			})
+			decoder := json.NewDecoder(strings.NewReader(raw))
+			decoder.DisallowUnknownFields()
+			if decoder.Decode(&d) != nil || decoder.Decode(new(any)) != io.EOF || !ok || d.Scene != *s.Location || !d.Valid() {
+				break
+			}
+			summary = "Record the current sensory depiction declaration; the level 3 spell is confirmed separately"
+			g.pending = func() tea.Msg { return gmSavedMsg{svc.SetMajorImageRuling(ctx, campaign, owner, s.Actor, d)} }
 		case fields[1] == "illusion" && len(fields) >= 3 && s.Location != nil:
 			var d srd521.MinorIllusionRuling
 			raw := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(m.Input), "/gm illusion"))

@@ -110,6 +110,9 @@ func Lifecycle(b *Build, sheet *CharacterSheet, kind, entry, actionID string, no
 	if b != nil && b.Class == "fighter" && b.Features == nil && b.FeatSelection == nil {
 		return RestActionSurge(b, sheet, kind, entry, now)
 	}
+	if kind == EndConcentration && entry == "" && CanDismissMajorImage(b, sheet, now) {
+		return DismissMajorImage(b, sheet, now), nil
+	}
 	if b != nil && b.Features != nil && b.Casting != nil && b.Casting.Concentration != nil && b.Casting.Concentration.Spell == ScryingSpell && kind == EndConcentration {
 		if sheet == nil || sheet.HP.Value <= 0 || now < 0 || entry != "" {
 			return nil, fmt.Errorf("no qualified Scrying concentration to end")
