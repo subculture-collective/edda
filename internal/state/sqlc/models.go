@@ -499,6 +499,18 @@ type Srd521EconomyRecord struct {
 	UpdatedAt   pgtype.Timestamptz
 }
 
+type Srd521GoodberrySource struct {
+	ItemID        pgtype.UUID
+	CampaignID    pgtype.UUID
+	CastID        pgtype.UUID
+	CasterID      pgtype.UUID
+	HolderID      pgtype.UUID
+	CreatedAt     int32
+	ExpiresAt     int32
+	ConsumedAt    pgtype.Int4
+	ConsumeAction pgtype.UUID
+}
+
 type Srd521HearingContact struct {
 	Token             pgtype.UUID
 	CampaignID        pgtype.UUID
