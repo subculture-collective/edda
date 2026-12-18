@@ -34,6 +34,7 @@ export function OwnerRulings({ campaign, actor }: { campaign: CampaignResponse; 
     <button type="button" className={button} aria-expanded={open} onClick={() => setOpen(!open)}>GM rulings</button>
     {open && <RulingForm campaign={campaign.id} actor={actor} />}
     <ScaledTravel key={campaign.id + actor} campaignId={campaign.id} actorId={actor} />
+    <ScaledTravel key={campaign.id + actor + "extended"} campaignId={campaign.id} actorId={actor} mode="extended" />
   </section>;
 }
 

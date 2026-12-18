@@ -372,3 +372,43 @@ and disadvantages combine under the existing one/two-d20 rule, never stack
 extra dice. No unrelated check before or after inherits pace; no ongoing
 check or hidden DC is inferred. Receipt, movement, clock and individual
 travel ledgers commit together, with replay by the same action ID.
+
+### Extended travel by an enrolled walking party (T03)
+
+Use **Extended Travel** in the owner character panel, or
+`/travel extended:normal` (also `extended:fast` or `extended:slow`) with a
+known ordinary route of at most one hour. This explicit choice confirms the
+risk of Exhaustion. The ordinary and full-day scaled paths keep their
+existing eight-hour admission limits; no solo character or unenrolled
+absentee gains a new Extended Travel action.
+
+Each enrolled member's actual travelled seconds are recorded separately
+against the campaign calendar, not merely campaign time since morning. The
+first eight completed travel hours require no Extended Travel save. When
+the individual's ninth hour finishes, roll a Constitution save at DC 11;
+the tenth at DC 12, and each later completed extra hour raises the DC by one
+(PDF p. 192). A partial hour never rolls early. Failure calls the existing
+source-bound Exhaustion owner and adds exactly one level; success adds none.
+The save uses the individual's real sheet, conditions, and supported live
+modifiers at the boundary; pace effects affect ability checks, not this save.
+
+A segment that crosses midnight is split across the actual two calendar
+days. A completed extra hour at midnight belongs to the day it finished;
+the next day's elapsed travel starts from zero. Prior day totals and the
+individual saving throw receipts are archived, so changing pace, splitting a
+journey, reloading or retrying a confirmation cannot duplicate a save.
+Movement, elapsed campaign time, all individual travel ledgers, Exhaustion,
+and the action receipt commit atomically. The public action history displays
+only the actor's own save; the owner can inspect that selected character's
+private ledger in the Extended Travel control or trusted TUI `/gm` scene
+(use `/as NAME /gm` for another owned character). Other enrolled characters'
+rolls, outcomes and IDs are not repeated in the actor's public receipt.
+
+If a possible failure would require a mid-route pace change or stop, the
+whole unsupported route is unavailable before rolling: choose a safe Slow
+pace or a shorter declared segment with an actual endpoint. A creature that
+could reach Speed 0/death from this save likewise requires an interruption
+owner. No intermediate position, landing or split encounter is invented.
+This scoped fixture doesn't extend full-day routes, vehicles, mounts or
+other nonordinary movement. SRD5.2.1 p.192, with private ledger and
+explicit confirmation ownership as Edda adaptations.

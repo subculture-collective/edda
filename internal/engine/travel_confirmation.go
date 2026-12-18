@@ -40,7 +40,7 @@ func confirmTravel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain
 	plan := option.Plan
 	before := day.TravelledOn(prepared.Clock)
 	after := prepared.Clock + plan.Seconds
-	if before+plan.Seconds > srd521.TravelDaySeconds {
+	if prepared.TravelParty == nil && before+plan.Seconds > srd521.TravelDaySeconds {
 		return nil, ErrActionRefresh
 	}
 	var check *srd521.CheckReceipt
@@ -64,13 +64,73 @@ func confirmTravel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain
 		members = []game.TravelPartyMember{{Character: pc, Day: day}}
 	}
 	var expired *srd521.Concentration
+	var ownSaves []srd521.ExtendedTravelSave
+	dayAfter := before + plan.Seconds
 	for _, member := range members {
 		m := member.Character
 		spent := member.Day.TravelledOn(prepared.Clock)
-		if spent+plan.Seconds > srd521.TravelDaySeconds || m.CurrentLocationID == nil || *m.CurrentLocationID != *pc.CurrentLocationID {
+		if m.CurrentLocationID == nil || *m.CurrentLocationID != *pc.CurrentLocationID {
 			return nil, ErrActionRefresh
 		}
-		record, err := json.Marshal(srd521.TravelDay{Day: prepared.Clock/86400 + 1, Seconds: spent + plan.Seconds})
+		next := &srd521.TravelDay{Day: prepared.Clock/86400 + 1, Seconds: spent + plan.Seconds}
+		if prepared.TravelParty == nil {
+			if next.Seconds > srd521.TravelDaySeconds {
+				return nil, ErrActionRefresh
+			}
+			// If a previously enrolled actor leaves the party, retain the
+			// private history rather than overwriting it with a legacy row.
+			if member.Day != nil && (len(member.Day.Previous) > 0 || len(member.Day.Saves) > 0) {
+				var pending []srd521.TravelBoundary
+				next, pending, err = srd521.AdvanceTravel(member.Day, prepared.Clock, plan.Seconds)
+				if err != nil || len(pending) != 0 || next.Validate() != nil {
+					return nil, ErrActionRefresh
+				}
+				dayAfter = next.TravelledOn(after)
+			}
+		} else {
+			var advance *game.TravelAdvance
+			for i := range option.Advances {
+				if option.Advances[i].Actor == m.ID {
+					advance = &option.Advances[i]
+					break
+				}
+			}
+			if advance == nil || advance.Next == nil {
+				return nil, ErrActionRefresh
+			}
+			next = advance.Next
+			for _, pending := range advance.Saves {
+				b := pending.Boundary
+				resolution, err := srd521.ResolveCheck(pending.Sheet, pending.Check, srd521.Difficulty{Value: b.DC, PlayerKnown: true, OutcomeKnown: true}, dice)
+				if err != nil {
+					return nil, err
+				}
+				save := srd521.ExtendedTravelSave{TravelBoundary: b, Check: resolution.PlayerReceipt()}
+				if !resolution.Success() {
+					gain := srd521.ExhaustionLevel{ID: fmt.Sprintf("extended-travel:%s:%d:%d", m.ID, b.Day, b.Hour), Source: srd521.ExtendedTravelSource}
+					save.Exhaustion, err = GainExhaustion(ctx, tx, campaign, m.ID, nil, gain, b.At)
+					if err != nil {
+						return nil, err
+					}
+					if save.Exhaustion.Replay || save.Exhaustion.Died {
+						return nil, ErrActionRefresh
+					}
+				}
+				if err := next.AttachTravelSave(save); err != nil {
+					return nil, err
+				}
+				if m.ID == pc.ID {
+					ownSaves = append(ownSaves, save)
+				}
+			}
+			if err := next.Validate(); err != nil {
+				return nil, err
+			}
+			if m.ID == pc.ID {
+				dayAfter = next.TravelledOn(after)
+			}
+		}
+		record, err := json.Marshal(next)
 		if err != nil {
 			return nil, err
 		}
@@ -112,8 +172,13 @@ func confirmTravel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain
 	if err := saveSpellClock(ctx, tx, campaign, after); err != nil {
 		return nil, err
 	}
-	receipt := &srd521.TravelReceipt{Check: check, RulesVersion: "srd-5.2.1", Kind: srd521.TravelHour, RouteID: option.RouteID.String(), FromID: pc.CurrentLocationID.String(), From: from, ToID: option.ToID.String(), To: option.To, Plan: *plan, TimeBefore: prepared.Clock, TimeAfter: after, DayTravelBefore: before, DayTravelAfter: before + plan.Seconds, SourceIDs: srd521.TravelSourceIDs()}
+	receipt := &srd521.TravelReceipt{Check: check, RulesVersion: "srd-5.2.1", Kind: srd521.TravelHour, RouteID: option.RouteID.String(), FromID: pc.CurrentLocationID.String(), From: from, ToID: option.ToID.String(), To: option.To, Plan: *plan, TimeBefore: prepared.Clock, TimeAfter: after, DayTravelBefore: before, DayTravelAfter: dayAfter, SourceIDs: srd521.TravelSourceIDs()}
 	receipt.Expired = expired
+	receipt.ExtendedTravel = option.Extended
+	receipt.ExtendedSaves = ownSaves
+	if option.Extended {
+		receipt.SourceIDs = append(receipt.SourceIDs, srd521.ExtendedTravelSource)
+	}
 	road := "no road"
 	if plan.GoodRoad {
 		road = "a good road"
@@ -128,8 +193,22 @@ func confirmTravel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain
 			ability = "Dexterity"
 		}
 		receipt.Reason += fmt.Sprintf("%s, %s (%s) %d against DC %d, %s.", plan.CheckLabel, ability, check.Skill, check.Total, plan.CheckDC, check.Outcome)
+	} else if option.Extended {
+		receipt.Reason += "No declared departure check."
 	} else {
 		receipt.Reason += "No checks were made during the segment."
+	}
+	if option.Extended {
+		if len(ownSaves) == 0 {
+			receipt.Reason += " Your travel time did not reach an extra-hour saving throw this segment."
+		}
+		for _, s := range ownSaves {
+			receipt.Reason += fmt.Sprintf(" Your travel hour %d Constitution save: %d against DC %d, %s.", s.Hour, s.Check.Total, s.DC, s.Check.Outcome)
+			if s.Exhaustion != nil {
+				receipt.Reason += fmt.Sprintf(" Exhaustion %d → %d.", s.Exhaustion.Before, s.Exhaustion.After)
+			}
+		}
+		receipt.Reason += " Other enrolled travellers' individual save receipts are private."
 	}
 	if receipt.Expired != nil {
 		receipt.Reason += " " + srd521.ConcentrationLabel(receipt.Expired.Spell) + " expired."

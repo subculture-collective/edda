@@ -211,8 +211,10 @@ func PlanTravel(route TravelRoute, pace string) (*TravelPlan, error) {
 // TravelDay is the server-owned record of travel time on one campaign day,
 // stored at stats.srd521_travel.
 type TravelDay struct {
-	Day     int `json:"day"`
-	Seconds int `json:"seconds"`
+	Previous []TravelPastDay      `json:"previous,omitempty"`
+	Saves    []ExtendedTravelSave `json:"saves,omitempty"`
+	Day      int                  `json:"day"`
+	Seconds  int                  `json:"seconds"`
 }
 
 // TravelledOn returns the travel seconds already recorded on the day of now.
@@ -225,22 +227,24 @@ func (d *TravelDay) TravelledOn(now int) int {
 
 // TravelReceipt is the public, saved account of one travel segment.
 type TravelReceipt struct {
-	Check           *CheckReceipt  `json:"check,omitempty"`
-	RulesVersion    string         `json:"rules_version"`
-	Kind            string         `json:"kind"`
-	Reason          string         `json:"reason"`
-	RouteID         string         `json:"route_id"`
-	FromID          string         `json:"from_id"`
-	From            string         `json:"from"`
-	ToID            string         `json:"to_id"`
-	To              string         `json:"to"`
-	Plan            TravelPlan     `json:"plan"`
-	TimeBefore      int            `json:"time_before"`
-	TimeAfter       int            `json:"time_after"`
-	DayTravelBefore int            `json:"day_travel_before"`
-	DayTravelAfter  int            `json:"day_travel_after"`
-	Expired         *Concentration `json:"expired,omitempty"`
-	SourceIDs       []string       `json:"source_ids"`
+	Check           *CheckReceipt        `json:"check,omitempty"`
+	ExtendedSaves   []ExtendedTravelSave `json:"extended_saves,omitempty"`
+	ExtendedTravel  bool                 `json:"extended_travel,omitempty"`
+	RulesVersion    string               `json:"rules_version"`
+	Kind            string               `json:"kind"`
+	Reason          string               `json:"reason"`
+	RouteID         string               `json:"route_id"`
+	FromID          string               `json:"from_id"`
+	From            string               `json:"from"`
+	ToID            string               `json:"to_id"`
+	To              string               `json:"to"`
+	Plan            TravelPlan           `json:"plan"`
+	TimeBefore      int                  `json:"time_before"`
+	TimeAfter       int                  `json:"time_after"`
+	DayTravelBefore int                  `json:"day_travel_before"`
+	DayTravelAfter  int                  `json:"day_travel_after"`
+	Expired         *Concentration       `json:"expired,omitempty"`
+	SourceIDs       []string             `json:"source_ids"`
 }
 
 // TravelSourceIDs are the pinned sections used by a travel segment.

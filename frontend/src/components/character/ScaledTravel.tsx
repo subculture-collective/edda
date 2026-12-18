@@ -1,15 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { APIError } from '../../api/client';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { APIError, apiFetch } from '../../api/client';
+import { buildCampaignPath } from '../../api/routes';
 import { confirmCharacterAction, publishConfirmedAction, readActionReceipt, type PreparedAction } from '../../api/actions';
 import { previewCharacterAction } from '../../api/characters';
-import type { TurnResponse } from '../../api/types';
+import type { TurnResponse, CheckReceipt } from '../../api/types';
 
 const button = 'min-h-11 rounded border border-gold px-3 text-gold disabled:opacity-50';
 
-export function ScaledTravel({ campaignId, actorId }: { campaignId: string; actorId: string }) {
+interface TravelSave {
+  day: number; hour: number; dc: number; check: CheckReceipt;
+  exhaustion?: { before: number; after: number };
+}
+interface TravelLog {
+  day: number; seconds: number; saves?: TravelSave[];
+  previous?: { day: number; seconds: number; saves?: TravelSave[] }[];
+}
+interface PrivateScene { actor_id: string; travel_record?: TravelLog }
+
+export function ScaledTravel({ campaignId, actorId, mode = 'scaled' }: { campaignId: string; actorId: string; mode?: 'scaled' | 'extended' }) {
+  const extended = mode === 'extended';
+  const label = extended ? 'Extended Travel' : 'Enrolled scaled travel';
+  const actionLabel = extended ? 'extended travel' : 'scaled travel';
   const client = useQueryClient();
-  const key = `edda:scaled-travel:${campaignId}:${actorId}`;
+  const key = `edda:${mode}-travel:${campaignId}:${actorId}`;
   const [pending, setPending] = useState<PreparedAction | null>(() => {
     try { return JSON.parse(sessionStorage.getItem(key) ?? 'null') as PreparedAction | null; } catch { return null; }
   });
@@ -20,7 +34,7 @@ export function ScaledTravel({ campaignId, actorId }: { campaignId: string; acto
   const [pace, setPace] = useState('');
   const [target, setTarget] = useState('');
   const menu = useRef<HTMLSelectElement>(null);
-  const preview = useMutation({ mutationFn: () => previewCharacterAction(campaignId, { actor_id: actorId, kind: 'travel-hour', entry_id: `scaled:${pace}` }) });
+  const preview = useMutation({ mutationFn: () => previewCharacterAction(campaignId, { actor_id: actorId, kind: 'travel-hour', entry_id: `${mode}:${pace}` }) });
   const clear = useCallback(() => {
     setPending(null);
     restored.current = undefined;
@@ -31,9 +45,9 @@ export function ScaledTravel({ campaignId, actorId }: { campaignId: string; acto
     setSaved(result);
     setOpen(true);
     setPace(''); setTarget('');
-    publishConfirmedAction(campaignId, result, 'Confirm scaled travel');
+    publishConfirmedAction(campaignId, result, `Confirm ${actionLabel}`);
     void client.invalidateQueries({ queryKey: ['campaign', campaignId] });
-  }, [campaignId, clear, client]);
+  }, [campaignId, clear, client, actionLabel]);
   useEffect(() => {
     if (!pending || restored.current !== pending.action_id) return;
     let active = true;
@@ -51,13 +65,25 @@ export function ScaledTravel({ campaignId, actorId }: { campaignId: string; acto
     onSettled: () => { sending.current = false; },
   });
   const p = preview.data;
-  return <section className="mt-3 space-y-2" aria-label="Enrolled scaled travel">
-    <button type="button" className={button} aria-expanded={open} onClick={() => setOpen(!open)}>Enrolled scaled travel</button>
+  const privateScene = useQuery({
+    queryKey: ['campaign', campaignId, 'gm-travel-log', actorId],
+    queryFn: () => apiFetch<PrivateScene>(buildCampaignPath(campaignId, 'rulings', 'scene') + '?actor_id=' + encodeURIComponent(actorId)),
+    enabled: extended && open, retry: false, gcTime: 0,
+  });
+  const record = privateScene.data?.actor_id === actorId ? privateScene.data.travel_record : undefined;
+  return <section className="mt-3 space-y-2" aria-label={label}>
+    <button type="button" className={button} aria-expanded={open} onClick={() => setOpen(!open)}>{label}</button>
     {open && <>
-      <p>Use a GM-declared exact minute, hour, or eight-hour travel day for the enrolled walking party. Distances come from the matched route and pace.</p>
+      <p>{extended ? 'Explicitly continue on ordinary enrolled walking routes of at most one hour. Every completed travel hour after eight may require an individual Constitution save: a failure gives one Exhaustion level. Other travellers’ rolls remain private.' : 'Use a GM-declared exact minute, hour, or eight-hour travel day for the enrolled walking party. Distances come from the matched route and pace.'}</p>
+      {extended && record && <details><summary className="min-h-11 cursor-pointer">Your private travel record</summary>
+        {[...(record.previous ?? []), record].map(day => <section key={day.day} className="my-2">
+          <p>Day {day.day}: {Math.floor(day.seconds / 60)} minutes travelled.</p>
+          {day.saves?.map(save => <p key={save.hour}>Hour {save.hour} · Constitution save {save.check.total} against DC {save.dc}: {save.check.outcome}.{save.exhaustion && ` Exhaustion ${save.exhaustion.before} → ${save.exhaustion.after}.`}</p>)}
+        </section>)}
+      </details>}
       {saved && <p role="status">{saved.narrative}</p>}
       {!pending && <>
-        <label className="block">Scaled travel pace
+        <label className="block">{extended ? 'Extended travel pace' : 'Scaled travel pace'}
           <select ref={menu} className="block min-h-11 w-full bg-midnight" value={pace} disabled={preview.isPending} onChange={e => {
             setPace(e.target.value); setTarget(''); preview.reset(); confirm.reset(); setSaved(undefined);
           }}>
@@ -65,20 +91,20 @@ export function ScaledTravel({ campaignId, actorId }: { campaignId: string; acto
             <option value="slow">Slow</option><option value="normal">Normal</option><option value="fast">Fast</option>
           </select>
         </label>
-        <button type="button" className={button} disabled={!pace || preview.isPending} onClick={() => { setTarget(''); confirm.reset(); preview.mutate(); }}>Preview scaled travel</button>
-        {preview.isError && <p role="alert">Could not preview scaled travel.</p>}
+        <button type="button" className={button} disabled={!pace || preview.isPending} onClick={() => { setTarget(''); confirm.reset(); preview.mutate(); }}>Preview {actionLabel}</button>
+        {preview.isError && <p role="alert">Could not preview {actionLabel}.</p>}
         {p && <>
           <p>{p.available ? p.options.join(' ') : p.reason}</p>
-          <ul aria-label="Declared scaled destinations">
+          <ul aria-label={`Declared ${actionLabel} destinations`}>
             {p.targets.map(t => <li key={t.id}>{t.label}{t.unavailable_reason && ` — Unavailable: ${t.unavailable_reason}`}</li>)}
           </ul>
-          {p.available && <label className="block">Scaled destination
+          {p.available && <label className="block">{extended ? 'Extended destination' : 'Scaled destination'}
             <select className="block min-h-11 w-full bg-midnight" value={target} onChange={e => setTarget(e.target.value)}>
               <option value="">Choose destination</option>
               {p.targets.map(t => <option key={t.id} value={t.id} disabled={!!t.unavailable_reason}>{t.label}</option>)}
             </select>
           </label>}
-          <button type="button" className={button} onClick={() => { setTarget(''); preview.reset(); menu.current?.focus(); }}>Cancel scaled travel</button>
+          <button type="button" className={button} onClick={() => { setTarget(''); preview.reset(); menu.current?.focus(); }}>Cancel {actionLabel}</button>
         </>}
       </>}
       {confirm.isError && <p role="alert">{pending ? 'Could not confirm delivery. Retry the same travel action.' : 'Action changed. Preview again.'}</p>}
@@ -92,7 +118,7 @@ export function ScaledTravel({ campaignId, actorId }: { campaignId: string; acto
         try { sessionStorage.setItem(key, JSON.stringify(request)); } catch { /* In-memory retry remains. */ }
         preview.reset();
         confirm.mutate(request);
-      }}>{pending ? 'Retry scaled travel' : 'Confirm scaled travel'}</button>}
+      }}>{pending ? `Retry ${actionLabel}` : `Confirm ${actionLabel}`}</button>}
     </>}
   </section>;
 }

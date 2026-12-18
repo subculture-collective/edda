@@ -61,6 +61,19 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 		for i, x := range g.scene.PartyChoices {
 			text += fmt.Sprintf("Traveller %d. %s. ", i+1, x.Name)
 		}
+		if d := g.scene.TravelRecord; d != nil {
+			days := append(append([]srd521.TravelPastDay(nil), d.Previous...), srd521.TravelPastDay{Day: d.Day, Seconds: d.Seconds, Saves: d.Saves})
+			text += "Your private travel record: "
+			for _, day := range days {
+				text += fmt.Sprintf("Day %d: %d minutes. ", day.Day, day.Seconds/60)
+				for _, save := range day.Saves {
+					text += fmt.Sprintf("Hour %d: Constitution save %d vs DC %d, %s. ", save.Hour, save.Check.Total, save.DC, save.Check.Outcome)
+					if save.Exhaustion != nil {
+						text += fmt.Sprintf("Exhaustion %d -> %d. ", save.Exhaustion.Before, save.Exhaustion.After)
+					}
+				}
+			}
+		}
 		a.systemSay(text + gmHelp)
 		return nil, true
 	case gmSavedMsg:
