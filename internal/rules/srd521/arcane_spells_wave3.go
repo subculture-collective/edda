@@ -134,7 +134,7 @@ func IsRepeatSpell(id string) bool {
 func arcaneWave3Choices(id string) []SpellChoice {
 	switch id {
 	case MisleadSpell:
-		return []SpellChoice{{ID: MisleadReview, Label: "Review your active double (no action or slot)", Slotless: true}}
+		return []SpellChoice{{ID: MisleadReview, Label: "Review your active double (no action or slot)", Slotless: true}, {ID: MisleadMove, Label: "Move or direct your double (Magic action; no slot)", Slotless: true}, {ID: MisleadSense, Label: "See and hear through your double (no action or slot)", Slotless: true}}
 	case MagicMouthSpell:
 		return []SpellChoice{{ID: MagicMouthTrigger, Label: "Resolve an observed trigger (no action or slot)", Slotless: true}}
 	case IllusoryScriptSpell:

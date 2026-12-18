@@ -279,9 +279,9 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 		}
 		return spell.Label + " is not available to this caster."
 	}
-	if spell.ID == MisleadSpell && choice == MisleadReview {
+	if spell.ID == MisleadSpell && MisleadFollowUp(choice) {
 		if slot != 0 {
-			return "Reviewing your double takes no slot."
+			return "Using your double takes no slot."
 		}
 		return ""
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
@@ -66,10 +67,51 @@ func confirmMislead(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domai
 	if target.Kind != "self" || target.ID != pc.ID {
 		return ErrActionRefresh
 	}
-	if p.Choice == srd521.MisleadReview {
+	if srd521.MisleadFollowUp(p.Choice) {
 		d := p.MisleadDouble
 		if d == nil || !d.Live(pc.ID, r.Before, r.TimeAfter) || r.TimeBefore != r.TimeAfter || r.SlotLevel != 0 {
 			return ErrActionRefresh
+		}
+		switch p.Choice {
+		case srd521.MisleadMove:
+			op := p.MisleadOperation
+			if op == nil || op.Route == nil || !op.Route.Valid(*d) || op.Behavior == nil || !op.Behavior.Valid() {
+				return ErrActionRefresh
+			}
+			next := *d
+			next.Point = op.Route.To
+			if err := saveMislead(ctx, tx, campaign, pc.ID, srd521.MisleadDoubleKey, next); err != nil {
+				return err
+			}
+			r.MisleadDouble = &next
+			r.MisleadBehavior = op.Behavior
+			out := fmt.Sprintf("Your double moves %d feet to its authorized point.", *op.Route.Distance)
+			for _, v := range []struct{ name, value string }{{"Gestures", op.Behavior.Gesture}, {"Says", op.Behavior.Speech}, {"Behaves", op.Behavior.Behavior}} {
+				if v.value != "" {
+					out += " " + v.name + ": " + v.value + "."
+				}
+			}
+			r.Results = append(r.Results, srd521.CohortResult{Target: "Your double", Outcome: out})
+			return nil
+		case srd521.MisleadSense:
+			op := p.MisleadOperation
+			if op == nil || op.Perception == nil || !op.Perception.Valid(*d) {
+				return ErrActionRefresh
+			}
+			r.MisleadPerception = op.Perception
+			r.MisleadDouble = d
+			out := "Through your double, no additional sight or sound was reported."
+			if *op.Perception.Visible != "" || *op.Perception.Audible != "" {
+				out = "Through your double:"
+				if *op.Perception.Visible != "" {
+					out += " See: " + *op.Perception.Visible + "."
+				}
+				if *op.Perception.Audible != "" {
+					out += " Hear: " + *op.Perception.Audible + "."
+				}
+			}
+			r.Results = append(r.Results, srd521.CohortResult{Target: "Your double", Outcome: out})
+			return nil
 		}
 		r.MisleadDouble = d
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Your double", Outcome: "The intangible, invulnerable image is still at the space you occupied when casting. It is not a creature."})
@@ -114,4 +156,53 @@ func revealsMislead(intent game.ActionIntent, receipt any, standard bool) bool {
 		}
 	}
 	return standard
+}
+
+// SetMisleadOperation stages either a GM-adjudicated route or vantage, or a
+// separate voluntary performance by the authenticated owner of the caster.
+// The campaign creator must also own this isolated casting character.
+func (e *Engine) SetMisleadOperation(ctx context.Context, campaign, actorOwner, actor uuid.UUID, op game.MisleadOperation) error {
+	tx, done, err := e.beginRuling(ctx, campaign, actorOwner)
+	if err != nil {
+		return err
+	}
+	defer done()
+	_, pc, err := game.ReadActionSnapshot(ctx, tx, campaign, actor, actorOwner, true)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrRulingNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if pc.HP <= 0 || pc.Status != "active" {
+		return ErrRulingNotFound
+	}
+	now, err := game.ReadSpellClock(ctx, tx, campaign)
+	if err != nil {
+		return err
+	}
+	d := game.LookupMislead(pc, now)
+	if d == nil {
+		return ErrRulingNotFound
+	}
+	key := ""
+	switch {
+	case op.Route != nil && op.Behavior == nil && op.Perception == nil && op.Route.Valid(*d):
+		key = srd521.MisleadControlKey
+	case op.Route == nil && op.Behavior != nil && op.Perception == nil && op.Behavior.Valid():
+		key = srd521.MisleadDraftKey
+	case op.Route == nil && op.Behavior == nil && op.Perception != nil && op.Perception.Valid(*d):
+		key = srd521.MisleadSensesKey
+	default:
+		return RulingRefusal{Reason: "Invalid Mislead route, performance draft or perception ruling."}
+	}
+	turn, err := game.MisleadTurn(ctx, tx, campaign)
+	if err != nil {
+		return err
+	}
+	r := game.MisleadOperationRuling{Op: op, Cast: d.Cast, Point: d.Point, Clock: now, Turn: turn}
+	if err := saveMislead(ctx, tx, campaign, actor, key, r); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }

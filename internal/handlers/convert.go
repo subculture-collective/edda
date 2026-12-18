@@ -48,6 +48,9 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	// the sheet's projection of it.
 	delete(stats, srd521.MisleadSpaceKey)
 	delete(stats, srd521.MisleadDoubleKey)
+	delete(stats, srd521.MisleadControlKey)
+	delete(stats, srd521.MisleadDraftKey)
+	delete(stats, srd521.MisleadSensesKey)
 	delete(stats, "srd521_save_damage")
 	delete(stats, "srd521_resourceful_recipient")
 	delete(stats, game.BurningHazardKey)

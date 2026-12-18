@@ -1620,6 +1620,13 @@ func (e *Encounter) PlayerAttackDisadvantage() []string {
 // StandCost is the movement the active actor spends to end its Prone condition.
 func (e *Encounter) StandCost() int { speed, _, _ := e.walkingBudget(); return speed / 2 }
 
+// CurrentWalkingSpeed is the active actor's effective walking Speed, not its
+// remaining Movement or a greater substitute such as Fly Speed.
+func (e *Encounter) CurrentWalkingSpeed() (int, error) {
+	speed, _, err := e.walkingBudget()
+	return speed, err
+}
+
 func (e *Encounter) walkingBudget() (int, int, error) {
 	if e.Budget.SpeedZero {
 		return 0, 0, nil

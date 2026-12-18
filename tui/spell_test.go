@@ -1549,7 +1549,7 @@ func TestTUIMisleadCancelConfirmAndRetry(t *testing.T) {
 	for _, mode := range []struct {
 		entry string
 		slot  int
-	}{{srd521.MisleadSpell, 5}, {srd521.MisleadSpell + ":" + srd521.MisleadReview, 0}} {
+	}{{srd521.MisleadSpell, 5}, {srd521.MisleadSpell + ":" + srd521.MisleadReview, 0}, {srd521.MisleadSpell + ":" + srd521.MisleadMove, 0}, {srd521.MisleadSpell + ":" + srd521.MisleadSense, 0}} {
 		entry := mode.entry
 		command := "/spell " + entry
 		if mode.slot > 0 {

@@ -154,6 +154,7 @@ type CohortPlan struct {
 	ProgrammedIllusion *ProgrammedPlan
 	MisleadRuling      *MisleadRuling
 	MisleadDouble      *srd521.MisleadDouble
+	MisleadOperation *MisleadOperation
 	// Area is the ruled area of an area spell, and Teleport Misty Step's
 	// destination.
 	Area     *CohortArea
@@ -410,7 +411,7 @@ func (s *StoredAction) LeveledCastAttempt(kind string) bool {
 func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, intent ActionIntent) error {
 	// A Rage allows no spellcasting: this is the one validation boundary every
 	// preview and confirmation of a cast passes.
-	if s.IsCohortCast() && s.Cohort.Choice == srd521.MisleadReview {
+	if s.IsCohortCast() && (s.Cohort.Choice == srd521.MisleadReview || s.Cohort.Choice == srd521.MisleadSense) {
 		return nil
 	}
 	if reason := encounter.RageCastReason(); reason != "" {
@@ -2157,7 +2158,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		revision = append(revision, plan.InstantSummons)
 	}
 	if plan.Spell.ID == srd521.MisleadSpell {
-		revision = append(revision, plan.MisleadRuling, plan.MisleadDouble)
+		revision = append(revision, plan.MisleadRuling, plan.MisleadDouble, plan.MisleadOperation)
 	}
 	if plan.Spell.ID == srd521.GlibnessSpell {
 		revision = append(revision, plan.Glibness)
@@ -2341,6 +2342,11 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			return result, nil
 		}
 		switch choice {
+		case srd521.MisleadMove:
+			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
+			if plan.MisleadOperation != nil && plan.MisleadOperation.Route != nil {
+				preview.Options = append(preview.Options, fmt.Sprintf("Direct your double along the authorized %d-foot route and use your staged performance.", *plan.MisleadOperation.Route.Distance))
+			}
 		case srd521.MajorImageMove, srd521.CohortBreak:
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
 		case srd521.CohortShake:
