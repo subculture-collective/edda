@@ -405,7 +405,7 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 						return nil, err
 					}
 					info.sheet = sheet
-		}
+				}
 				if check.Skill == "perception" {
 					weather, err := ReadScenePrecipitation(ctx, database, campaign.ID, pc.CurrentLocationID)
 					if err != nil {

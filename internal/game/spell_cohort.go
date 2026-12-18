@@ -126,8 +126,8 @@ type CohortPlan struct {
 	Findings       []CohortFinding
 	Objects        []LocatedObject
 	Holding        *CoinHolding
-	Message *MessageState
-	WordsPair *WordsPair
+	Message        *MessageState
+	WordsPair      *WordsPair
 	// Material is the owned costly component the cast consumes.
 	Material       *CohortMaterial
 	Lore           *srd521.LegendLoreSubject

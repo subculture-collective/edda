@@ -34,7 +34,7 @@ const actorUsage = "Action commands act as your current (newest) character. Put 
 // actorCommands are the commands that act as a chosen character. Those mapped
 // to true take no arguments: with any, the text would reach the model as a turn.
 var actorCommands = map[string]bool{
-	"/swim-hour":        true,
+	"/swim-hour":          true,
 	"/extinguish-burning": true,
 	"/spirit-guardians":   false, "/guardians": false,
 	"/acid-arrow": false, "/bless": false, "/counterspell": false, "/death-save": false, "/spell": false,
