@@ -1,6 +1,7 @@
 package srd521
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -95,5 +96,81 @@ func TestLaterClassClericFirstLevel(t *testing.T) {
 	}
 	if p, _ := capability(sheet, "prepared-spells-cleric"); !strings.Contains(p.Label, "prepares 6 spells of levels 1 to 2") {
 		t.Fatalf("Cleric 3 preparation: %+v", p)
+	}
+}
+
+// The catalogue is an independent source of expected capacities and grants.
+// It supplies no choices or runtime entitlements.
+func TestClericAdvancementMatchesCatalogue(t *testing.T) {
+	records := map[string]CharacterRecord{}
+	for _, r := range clericCatalogue(t).Records {
+		records[r.ID] = r
+	}
+	for level := 2; level <= 20; level++ {
+		t.Run(fmt.Sprint(level), func(t *testing.T) {
+			from := level - 1
+			f := completeProgressionCleric(t, from)
+			f.xp = clericLevelXP[level] - 1
+			short := f.sheet()
+			if len(short.ClericLevelChoices) != 0 {
+				t.Fatal("offered choices below XP threshold")
+			}
+			f.xp++
+			before := f.sheet()
+			entry := testClericEntries(before.ClericLevelChoices)
+			hp, err := BindAdvancementChoice(&f.build, from, entry)
+			if level == 20 {
+				if err == nil || len(before.ClericLevelChoices) > 0 {
+					t.Fatal("offered level 20 without Wish")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			dice := new(hpAdapterDice)
+			if _, err := Advance(&f.build, short, from, "roll", dice); err == nil || dice.calls != 0 {
+				t.Fatal("rolled without earned XP")
+			}
+			result, err := Advance(&f.build, before, from, hp, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			f.level, f.hp = level, result.MaxHPAfter
+			after := f.sheet()
+			row := records[fmt.Sprintf("%slevel/cleric/%d", clericID, level)]
+			if after.Proficiency.Value != row.Progression.ProficiencyBonus || len(after.ClericLevelChoices) > 0 || !slices.Contains(result.SourceIDs, row.ID) {
+				t.Fatal("missing row source, incorrect proficiency or duplicate advance")
+			}
+			for _, id := range row.Progression.FeatureRefs {
+				if !slices.Contains(result.SourceIDs, id) {
+					t.Errorf("missing source %s", id)
+				}
+			}
+			check := func(key string, got int) {
+				t.Helper()
+				record, ok := records[clericID+key]
+				if !ok {
+					t.Fatalf("no record for %s", key)
+				}
+				want := 0
+				for _, v := range record.ValuesByLevel {
+					if v.Level == level {
+						want = v.Value
+					}
+				}
+				if got != want {
+					t.Errorf("%s: got %d, want %d", key, got, want)
+				}
+			}
+			cantrips, spells := clericHeld(f.build.Casting.SpellCohort.Spells, LifeDomainSpells(level))
+			check("choice/cleric/cantrips", cantrips)
+			check("choice/cleric/prepared-spells", spells)
+			check("resource/cleric/channel-divinity", resourceMax(after, FeatureChannelDivinity))
+			for i := 1; i <= 9; i++ {
+				id := fmt.Sprintf("spell-slot-%d", i)
+				check("resource/cleric/"+id, resourceMax(after, id))
+			}
+		})
 	}
 }

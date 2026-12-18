@@ -21,6 +21,19 @@ function mount(campaignId = 'alpha', actorId = 'hero', initialPreview?: ActionPr
   return render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel key={`${campaignId}:${actorId}`} campaignId={campaignId} actorId={actorId} sheet={sheet} initialPreview={initialPreview} /></QueryClientProvider>);
 }
 
+it('allows a Cleric advance that has no class choices', async () => {
+  const cleric = {
+    ...sheet,
+    scope: 'cleric-11-features-isolated-fixture',
+    progression: { ...sheet.progression, current_xp: 100000, next_level_xp: 100000 },
+  } as CharacterSheetProjection;
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'advance-level', entry_id: 'fixed' } });
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="cleric" actorId="hero" sheet={cleric} /></QueryClientProvider>);
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'advance-level:fixed');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('cleric', { actor_id: 'hero', kind: 'advance-level', entry_id: 'fixed' });
+});
+
 it('uses a supplied text preview until a manual selection deliberately discards it', async () => {
   mount('provided', 'hero', ready);
   expect(await screen.findByText('Preview ready. No action has been performed.')).toBeVisible();

@@ -1470,19 +1470,25 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		// Save only the fields owned by this transition. Unknown build and
 		// feature metadata must survive advancement.
 		patch := map[string]any{"advancement": envelope.Build.Advancement, "hit_dice": envelope.Build.HitDice}
-		if advancement.Entered == "" && advancement.Raised == "" && (advancement.BardChoices != "" || advancement.SorcererChoices != "") {
+		if advancement.Entered == "" && advancement.Raised == "" && (advancement.BardChoices != "" || advancement.ClericChoices != "" || advancement.SorcererChoices != "") {
 			b := &envelope.Build
 			f := b.Features
 			// Merge only the changed choices. Keep the existing concentration,
 			// spent ledger and unknown feature, casting and cohort metadata.
 			var changes map[string]any
-			if advancement.Class == "sorcerer" {
+			switch advancement.Class {
+			case "cleric":
+				changes = map[string]any{
+					"subclass": f.Subclass, "blessed_strikes": f.BlessedStrikes,
+					"cleric_cantrip_replaced_at": f.ClericCantripReplacedAt,
+				}
+			case "sorcerer":
 				changes = map[string]any{
 					"metamagic": f.Metamagic, "elemental_affinity": f.ElementalAffinity,
 					"sorcerer_cantrip_replaced_at": f.SorcererCantripReplacedAt,
 					"sorcerer_spell_replaced_at":   f.SorcererSpellReplacedAt,
 				}
-			} else {
+			case "bard":
 				patch["expertise"] = b.Expertise
 				changes = map[string]any{
 					"subclass": f.Subclass, "lore_skills": f.LoreSkills, "discoveries": f.Discoveries,
@@ -1542,6 +1548,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrative = fmt.Sprintf("%s saved: %s HP choice, d12 value %d, maximum HP %d to %d. Current HP unchanged. Proficiency Bonus +3; Fast Movement derived from the new level.", label, advancement.Choice, advancement.Die, advancement.MaxHPBefore, advancement.MaxHPAfter)
 		} else {
 			narrative = fmt.Sprintf("%s saved: %s HP choice, d%d value %d, maximum HP %d to %d. Current HP unchanged. Proficiency Bonus +%d; features and resources derived from the new level.", label, advancement.Choice, srd521.AdvancementHitDie(advancement.Class), advancement.Die, advancement.MaxHPBefore, advancement.MaxHPAfter, srd521.ProficiencyBonus(advancement.LevelAfter))
+		}
+		if advancement.ClericChoices != "" {
+			narrative += " " + advancement.ClericChoices
 		}
 		if advancement.SorcererChoices != "" {
 			narrative += " " + advancement.SorcererChoices

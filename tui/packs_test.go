@@ -106,6 +106,9 @@ func (m *packMock) PreviewAdvancement(_ context.Context, _ uuid.UUID, choice str
 	if m.advancementClass == "sorcerer" {
 		return &game.ActionPreview{Available: true, ExpectedRevision: "sorcerer-advancement", Options: []string{"Sorcerer 9 to 10. Metamagic."}, Intent: game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: choice}}, nil
 	}
+	if m.advancementClass == "cleric" {
+		return &game.ActionPreview{Available: true, ExpectedRevision: "cleric-advancement", Options: []string{"Cleric 6 to 7. Blessed Strikes."}, Intent: game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: choice}}, nil
+	}
 	if m.advancementClass == "fighter" {
 		return &game.ActionPreview{Available: true, ExpectedRevision: "fighter-advancement", Options: []string{"Fighter 6 to 7", "Replace defense with archery. Additional Fighting Style: two-weapon-fighting."}, Intent: game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: choice}}, nil
 	}
@@ -130,6 +133,10 @@ func TestTUIBardAdvancement(t *testing.T) {
 
 func TestTUISorcererAdvancement(t *testing.T) {
 	testTUIAdvancement(t, "roll+learn-sorcerer-cantrip/true-strike+learn-sorcerer-spell/shield+learn-metamagic/careful-spell/extended-spell+swap-sorcerer-cantrip/fire-bolt/ray-of-frost", "sorcerer-advancement", "sorcerer")
+}
+
+func TestTUIClericAdvancement(t *testing.T) {
+	testTUIAdvancement(t, "roll+blessed-strikes/potent-spellcasting+learn-spell/freedom-of-movement+swap-cantrip/guidance/resistance", "cleric-advancement", "cleric")
 }
 
 func TestTUIMonkAdvancement(t *testing.T) {

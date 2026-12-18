@@ -225,6 +225,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
   const [casterPicks, setCasterPicks] = useState<Record<string, string[]>>({});
   const casterGroups = !selection.startsWith('advance-level:') ? []
     : advancing?.label === 'Sorcerer' ? sheet.sorcerer_level_choices ?? []
+    : advancing?.label === 'Cleric' ? sheet.cleric_level_choices ?? []
     : advancing?.label === 'Bard' ? sheet.bard_level_choices ?? [] : [];
   const casterChoices = casterEntries(casterGroups, casterPicks);
   const [style, setStyle] = useState('keep');

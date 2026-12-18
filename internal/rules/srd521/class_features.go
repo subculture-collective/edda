@@ -779,6 +779,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		if err := projectClericCasting(sheet, b, level); err != nil {
 			return nil, err
 		}
+		projectClericProgression(sheet, b, level, xp)
 	}
 	if isSorcererCaster(b) {
 		projectSorcererProgression(sheet, b, level, xp)

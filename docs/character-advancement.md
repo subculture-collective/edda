@@ -175,10 +175,11 @@ As for the Barbarian, the saved choice keeps the die value and the level it
 gave, and the projection adds the current Constitution modifier once per level.
 Proficiency Bonus, Hit Dice, class resources, capacities and the level's
 features are derived from the new level. Current HP and spent feature uses do
-not change. The Fighter and Bard sections describe the supported level choices.
-Other fixtures leave subclass, spell and feat selection separate. The fixture grants no production class eligibility. The older
-Barbarian fixtures without level choices and the Evasion Monk on the shared
-feature fixture cannot advance.
+not change. The Fighter, Bard and Cleric sections describe their level choices.
+The Cleric fixture without casting still tests HP and resources separately.
+These fixtures grant no production class eligibility. Older Barbarian
+fixtures without level choices and the Evasion Monk on the shared feature
+fixture cannot advance.
 
 These fixtures advance their first class. The web lists both HP choices once
 the character has earned enough XP. The terminal also supports the isolated
@@ -239,6 +240,43 @@ The level and class rules are adapted from SRD 5.2.1 PDF pp. 23–26 and
 31–35. See [attribution](srd-5.2.1-conformance.md). The entitlement, choice
 syntax and one-step fixtures are Edda conventions. These checks do not
 qualify a production Bard or enable higher-level character creation.
+
+## Cleric levels 2 through 19 (#594–#611)
+
+Each isolated Cleric can advance once from the preceding level with enough
+earned XP. The character needs the class feature and Cleric casting
+entitlements, a Divine Order and a complete set of spells and prior choices.
+The level 20 transition still depends on Greater Divine Intervention and
+Wish (#577).
+
+Choose fixed HP (5) or roll a d8 on confirmation. Add Constitution with a
+minimum gain of 1. The character gains one Hit Die and keeps current HP,
+concentration and spent resources. New spell slots and Channel Divinity
+uses follow the Cleric table.
+
+For example, a level 1 Cleric with 300 XP and four prepared spells can
+add Healing Word if it is new. Choose it in the character menu or enter
+`/advance fixed learn-spell/healing-word`. Review the preview and use
+`/confirm-advance` to save it or `/cancel-advance` to discard it.
+
+| When | What to choose |
+| --- | --- |
+| New spell preparation places | One `learn-spell/id` per place |
+| Levels 4 and 10 | One `learn-cantrip/id` |
+| Level 3 | `subclass/life-domain` |
+| Level 7 | `blessed-strikes/divine-strike` or `blessed-strikes/potent-spellcasting` |
+| Any supported transition | Optionally replace one prior cantrip with `swap-cantrip/old/new` |
+
+Life Domain spells become always prepared at levels 3, 5, 7 and 9.
+If the Cleric already prepared one, choose another spell for the place
+it frees. A Thaumaturge keeps the extra cantrip outside the table count.
+Changing the ordinary prepared list still requires a completed Long Rest.
+The [feat selection fixture](feat-selection.md) handles Ability Score
+Improvement and Epic Boon choices separately.
+
+Adapted from [SRD 5.2.1](srd-5.2.1-conformance.md), pp. 23 and 36–40.
+Edda limits these choices to its isolated fixtures and implemented spell
+contracts. Advancement grants no production access.
 
 ## Sorcerer admission and advancement (#1175, #1178, #1200, #1220–#1221, #1223–#1236, #1238–#1239)
 
