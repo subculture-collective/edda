@@ -124,6 +124,7 @@ type StoredAction struct {
 	Counterspell *CounterspellReactor
 	// HolySymbol reports the owned priced Material component of a Bless cast.
 	HolySymbol bool
+	OilDouse   *OilDousePlan `json:"-"`
 	// SelfName names the caster when it is one of its own spell's recipients.
 	SelfName string
 	Economy  *EconomyPlan

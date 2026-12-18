@@ -8,6 +8,7 @@ import { HunterChoices } from './HunterChoices';
 import { DeftExplorer } from './DeftExplorer';
 import { ElementalsAttack } from './ElementalsAttack';
 import { DaggerAttack } from './DaggerAttack';
+import { OilDousePanel } from './OilDousePanel';
 import { MetamagicCast } from './MetamagicCast';
 import { ArcaneRecovery } from './ArcaneRecovery';
 import { BookOfShadows } from './BookOfShadows';
@@ -86,6 +87,7 @@ export function CharacterSheet({ campaignId, className, initialPreview }: Charac
       {character.sheet && activeCampaignId && <MissileWand key={'missilewand:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet && activeCampaignId && <ElementalsAttack key={'elementals:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} live={character.sheet.concentration?.spell === 'conjure-minor-elementals'} />}
       {character.sheet && activeCampaignId && <DaggerAttack key={'dagger:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
+      {character.sheet && activeCampaignId && <OilDousePanel key={'oil-douse:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet?.spellcasting && character.sheet.capabilities.some(entry => entry.id === 'metamagic-options') &&
         <MetamagicCast key={'metamagic:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} casting={character.sheet.spellcasting} apotheosis={["arcane-apotheosis", "innate-sorcery-active"].every(id => character.sheet!.capabilities.some(entry => entry.id === id))} incarnate={["sorcery-incarnate", "innate-sorcery-active"].every(id => character.sheet!.capabilities.some(entry => entry.id === id))} />}
       {activeCampaignId && character.sheet?.capabilities.some(c => c.id === 'heroic-warrior' && c.playable) &&

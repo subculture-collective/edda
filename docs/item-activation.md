@@ -168,3 +168,18 @@ public history does not include raw item IDs, names, or measured volumes.
 Use the Character > Backpack contents panel, and the GM “Measure Backpack item
 volume” ruling, or the TUI `/gm backpack-volume ITEM-ID MILLICUFT` and
 `/backpack BAG-ID [ITEM-ID ...]` (then `/confirm-load` or `/cancel-load`).
+### Oil dousing a known creature (partial #1728)
+Replace exactly one ordinary Attack-action attack on your encounter turn with
+one owned mundane Oil flask. The confirmed target must be a known positioned
+foe within 20 feet with a saved Dexterity saving throw. DC is 8 plus the
+thrower's current Dexterity modifier and proficiency bonus. The target rolls
+the nonspell save, not an attack roll; success spends the flask but applies
+no coating. Failure saves the source's one-minute coating. Actual Fire
+damage before it dries receives the extra 5 Fire damage through the
+creature's existing immunity/resistance and damage transaction; no extra
+damage is created for a miss, zero damage, or an expired coating.
+Only an ordinary attack is spent: no Bonus Action, Haste-only attack or
+Pact-weapon-only extra attack. Choose the target in the Oil dousing panel,
+or use `/oil-douse OIL-ID [KNOWN-TARGET-ID]`, then confirm or cancel.
+Overlapping coatings and object targets remain unavailable; #1728 is not
+fully qualified until the actual object Fire-damage owner exists.

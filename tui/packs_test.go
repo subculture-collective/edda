@@ -646,3 +646,41 @@ func TestTUIGoodberry(t *testing.T) {
 		t.Fatal("eat target or action", m.requests)
 	}
 }
+
+var oilDouseTestTarget = uuid.New()
+
+func (m *packMock) PreviewOilDouse(_ context.Context, _ uuid.UUID, id uuid.UUID) (*game.ActionPreview, error) {
+	return &game.ActionPreview{Available: true, Intent: game.ActionIntent{Kind: srd521.OilDouse, EntryID: id.String()}, ExpectedRevision: "oil", Options: []string{"One attack, DC12 Dex save."}, Targets: []game.ActionTarget{{ID: oilDouseTestTarget, Label: "Known creature"}}}, nil
+}
+func TestTUIOilDouseTargetRetry(t *testing.T) {
+	m := &packMock{}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 400, Height: 80})
+	a = model.(App)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	id := uuid.NewString()
+	send("/oil-douse " + id)
+	if a.records.pack != nil {
+		t.Fatal("listing committed")
+	}
+	send("/oil-douse " + id + " " + oilDouseTestTarget.String())
+	send("/cancel-oil-douse")
+	if len(m.requests) != 0 {
+		t.Fatal(m.requests)
+	}
+	send("/oil-douse " + id + " " + oilDouseTestTarget.String())
+	m.fail = true
+	send("/confirm-oil-douse")
+	m.fail = false
+	send("/confirm-oil-douse")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].Intent.EntryID != id || m.requests[0].TargetID != oilDouseTestTarget {
+		t.Fatal(m.requests)
+	}
+}

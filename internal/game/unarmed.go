@@ -642,6 +642,9 @@ func applyDeflect(pc domain.PlayerCharacter, result *StoredAction, encounter *co
 // with "+bonus", like a Flurry of Blows, spends the Bonus Action, not the
 // Attack action.
 func SpendKind(intent ActionIntent) string {
+	if intent.Kind == srd521.OilDouse {
+		return combat.EncounterForgoAttack
+	}
 	if intent.Kind == combat.EncounterMount {
 		switch intent.EntryID {
 		case "ride":

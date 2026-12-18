@@ -137,6 +137,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		// against the preparation when the effect resolves.
 	} else if len(request.TargetIDs) != 0 {
 		return nil, ErrActionRefresh
+	} else if request.Intent.Kind == srd521.OilDouse {
+		if prepared.OilDouse.Target(request.TargetID) == nil {
+			return nil, ErrActionRefresh
+		}
 	} else if isAcidArrow(request.Intent) {
 		if preparedTarget(prepared, request.TargetID) == nil {
 			return nil, ErrActionRefresh
@@ -1749,6 +1753,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrativeTarget = targetName
 		}
 		narrative = fmt.Sprintf("%s casts Cure Wounds on %s using a level 1 slot: regains %d HP (%d to %d). Magic action recorded; %d level 1 slots remain.", pc.Name, narrativeTarget, cast.Healing, cast.HPBefore, cast.HPAfter, cast.SlotsAfter)
+	} else if request.Intent.Kind == srd521.OilDouse {
+		oil, err := confirmOilDouse(ctx, tx, campaignID, pc, prepared, encounter, request, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = oil, "srd_oil", "Oil dousing"
+		narrative = oil.Reason
 	} else if srd521.IsItemActivation(request.Intent.Kind) {
 		item, err := confirmItemActivation(ctx, tx, campaignID, pc, sheet, prepared, request, dice)
 		if err != nil {

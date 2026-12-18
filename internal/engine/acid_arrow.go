@@ -61,8 +61,8 @@ func targetArmorClass(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, targ
 // Points, the damage it takes and the halving that applied, if any.
 func damageCreature(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, part srd521.DamagePart, encounter *combat.Encounter) (int, int, *srd521.ResistanceReceipt, error) {
 	var hp int
-	var stored, target []byte
-	if err := tx.QueryRow(ctx, `SELECT COALESCE(hp,0),properties->'srd521_resistances',properties->'srd521_target' FROM npcs WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, creatureID, campaignID).Scan(&hp, &stored, &target); err != nil {
+	var stored, target, coatingRaw []byte
+	if err := tx.QueryRow(ctx, `SELECT COALESCE(hp,0),properties->'srd521_resistances',properties->'srd521_target',properties->'srd521_oil_coating' FROM npcs WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, creatureID, campaignID).Scan(&hp, &stored, &target, &coatingRaw); err != nil {
 		return 0, 0, nil, err
 	}
 	resistances, err := srd521.DecodeResistances(stored)
@@ -95,6 +95,28 @@ func damageCreature(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.
 	}
 	if damage == 0 {
 		return hp, 0, resisted, nil
+	}
+	if part.Type == "fire" {
+		coating, err := srd521.DecodeOilCoating(coatingRaw)
+		if err != nil {
+			return 0, 0, nil, err
+		}
+		now, err := damageClock(ctx, tx, campaignID, encounter)
+		if err != nil {
+			return 0, 0, nil, err
+		}
+		if coating.Live(now) {
+			bonus := srd521.OilBonusFire
+			if block != nil {
+				bonus, _ = srd521.StatBlockDamage(*block, part.Type, bonus)
+			}
+			part.Amount += bonus
+			damage, resisted, err = srd521.ApplyResistance(resistances, part)
+			if err != nil {
+				return 0, 0, nil, err
+			}
+			resisted = srd521.WithBurningOil(resisted, part.Amount, damage)
+		}
 	}
 	// Undead Fortitude: a Zombie that would drop to 0 Hit Points makes a
 	// Constitution saving throw and may stay at 1.
