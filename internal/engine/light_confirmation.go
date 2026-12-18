@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"encoding/json"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
@@ -12,7 +13,7 @@ import (
 )
 
 // confirmLight saves one Light cast, cover ruling or dismissal under the caller's locks and
-// transaction. It writes only stats.srd521.casting.light, so concentration,
+// transaction. It writes only the active effect, so concentration,
 // slots and unknown stored fields are unchanged; the receipt and history are
 // written by the caller in the same transaction.
 func confirmLight(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, prepared *game.StoredAction, request PreparedAction) (*srd521.LightReceipt, error) {
@@ -22,22 +23,25 @@ func confirmLight(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
 		return nil, err
 	}
+	// Reuse the spell's dismissal and cover rules on a transient copy.
+	// A scroll never creates a casting record on the Rogue.
+	scroll := envelope.Build.Casting == nil && srd521.IsRogueFixture(sheet)
+	if scroll {
+		envelope.Build.Casting = &srd521.CastingBuild{Light: prepared.Light}
+	}
 	if request.Intent.Kind == srd521.DismissLight {
 		receipt, err := srd521.EndLight(&envelope.Build, prepared.LightItem, prepared.Clock)
 		if err != nil {
 			return nil, ErrActionRefresh
 		}
-		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats #- '{srd521,casting,light}',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, pc.ID, campaign); err != nil {
-			return nil, err
-		}
-		return receipt, nil
+		return receipt, saveLight(ctx, tx, campaign, pc.ID, nil, scroll)
 	}
 	if kind := request.Intent.Kind; kind == srd521.CoverLight || kind == srd521.UncoverLight {
 		receipt, err := srd521.SetLightCovered(&envelope.Build, prepared.LightItem, kind, prepared.Clock)
 		if err != nil {
 			return nil, ErrActionRefresh
 		}
-		return receipt, saveLight(ctx, tx, campaign, pc.ID, receipt.After)
+		return receipt, saveLight(ctx, tx, campaign, pc.ID, receipt.After, scroll)
 	}
 	object := prepared.LightObject(request.TargetID)
 	color, ok := game.LightColor(request.Intent.EntryID)
@@ -51,21 +55,35 @@ func confirmLight(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 	if receipt.Before != nil {
 		receipt.Reason = "Light on " + object.Name + " (" + color + "); your previous Light on " + prepared.LightItem + " ended. Bright light 20 feet and dim light 20 feet further for one hour; Magic action, no slot."
 	}
-	return receipt, saveLight(ctx, tx, campaign, pc.ID, receipt.After)
+	return receipt, saveLight(ctx, tx, campaign, pc.ID, receipt.After, scroll)
 }
 
-func saveLight(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, light *srd521.LightEffect) error {
+func saveLight(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, light *srd521.LightEffect, scroll bool) error {
+	path := []string{"srd521", "casting", "light"}
+	if scroll {
+		path = []string{"srd521_scroll_light"}
+	}
+	if light == nil {
+		_, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats #- $1::text[],updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, path, actor, campaign)
+		return err
+	}
 	effect, err := json.Marshal(light)
 	if err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,casting,light}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, effect, actor, campaign)
+	_, err = tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,$4::text[],$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, effect, actor, campaign, path)
 	return err
 }
 
 // PreviewLight prepares one Light intent for the acting character for the TUI. The stored action also carries the active Light and its object name.
 func (e *Engine) PreviewLight(ctx context.Context, campaignID uuid.UUID, intent game.ActionIntent) (*game.StoredAction, error) {
-	if !game.IsLightIntent(intent) {
+	if intent.Kind == srd521.ItemUse {
+		id, color, ok := strings.Cut(intent.EntryID, ":light-")
+		_, validColor := game.LightColor(game.LightEntryPrefix + color)
+		if !ok || uuid.Validate(id) != nil || !validColor {
+			return nil, ErrActionRefresh
+		}
+	} else if !game.IsLightIntent(intent) {
 		return nil, ErrActionRefresh
 	}
 	return e.previewActorAction(ctx, campaignID, intent)

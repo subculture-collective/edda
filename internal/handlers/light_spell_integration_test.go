@@ -19,6 +19,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 func TestIntegrationLightOnCarriedObject(t *testing.T) {
@@ -60,7 +61,21 @@ func TestIntegrationLightOnCarriedObject(t *testing.T) {
 	item(actor, "Candles", "misc", 5)
 	item(actor, "Potion of Healing", "consumable", 1)
 	held := item(dbutil.FromPgtype(other.ID), "Iona's lantern", "misc", 1)
+	worn := item(dbutil.FromPgtype(other.ID), "Iona's cloak", "armor", 1)
+	_, err = testPool.Exec(ctx, `UPDATE items SET equipped=true WHERE id=$1`, worn)
+	must(err)
+	hiddenStone := item(nil, "Hidden stone", "misc", 1)
 	unattended := item(nil, "Loose stone", "misc", 1)
+	remote := item(nil, "Remote stone", "misc", 1)
+	huge := item(actor, "Huge statue", "misc", 1)
+	_, err = testPool.Exec(ctx, `UPDATE items SET properties=jsonb_build_object('srd521_light_target',jsonb_build_object('profile','light-object-v1','location_id',$1::text,'visible',true,'known',true,'distance_feet',5,'size','medium')) WHERE id=$2`, location, unattended)
+	must(err)
+	_, err = testPool.Exec(ctx, `UPDATE items SET properties=jsonb_build_object('srd521_light_target',jsonb_build_object('profile','light-object-v1','location_id',$1::text,'visible',true,'known',true,'distance_feet',6,'size','medium')) WHERE id=$2`, location, remote)
+	must(err)
+	_, err = testPool.Exec(ctx, `UPDATE items SET properties=(SELECT jsonb_set(properties,'{srd521_light_target,known}','false') FROM items WHERE id=$1) WHERE id=$2`, unattended, hiddenStone)
+	must(err)
+	_, err = testPool.Exec(ctx, `UPDATE items SET properties='{"size":"huge"}' WHERE id=$1`, huge)
+	must(err)
 	var target uuid.UUID
 	must(testPool.QueryRow(ctx, `INSERT INTO npcs(campaign_id,name,hp,location_id)VALUES($1,'Lurker',9,$2)RETURNING id`, campaign, location).Scan(&target))
 	_, err = testPool.Exec(ctx, `INSERT INTO session_logs(campaign_id,turn_number,player_input,input_type,llm_response,npcs_involved)VALUES($1,1,'Arrive','game_action','Something waits.',ARRAY[$2]::uuid[])`, campaign, target)
@@ -154,23 +169,31 @@ func TestIntegrationLightOnCarriedObject(t *testing.T) {
 		t.Fatal("Shield of Faith not saved")
 	}
 
-	// Preview lists only objects the caster carries and is inert.
+	// Preview lists carried and unattended objects, excludes another holder's
+	// objects, and is inert.
 	beforeLight, _, _, _ := saved()
 	count := attempts()
 	p := cast("blue")
-	if !p.Available || len(p.Targets) != 2 || len(p.Costs) != 1 || p.Costs[0].ResourceID != "magic-action" {
+	if !p.Available || len(p.Targets) != 3 || len(p.Costs) != 1 || p.Costs[0].ResourceID != "magic-action" {
 		t.Fatalf("Light preview: %+v", p)
 	}
+	seenUnattended := false
 	for _, option := range p.Targets {
-		if option.ID != torch && option.ID != mace {
+		if option.ID == unattended {
+			seenUnattended = strings.Contains(option.Label, "unattended; touch")
+		}
+		if option.ID != torch && option.ID != mace && option.ID != unattended {
 			t.Fatalf("ineligible object offered: %+v", option)
 		}
+	}
+	if !seenUnattended {
+		t.Fatalf("unattended object missing from Light preview: %+v", p.Targets)
 	}
 	if after, _, _, _ := saved(); after != beforeLight || attempts() != count {
 		t.Fatal("preview changed state")
 	}
-	// Objects held by someone else, unattended objects and the caster are refused.
-	for _, id := range []uuid.UUID{held, unattended, actor, uuid.Nil} {
+	// Objects held by someone else and non-object IDs are refused.
+	for _, id := range []uuid.UUID{held, worn, hiddenStone, remote, huge, actor, uuid.Nil} {
 		if _, _, err := confirm(p, id); !errors.Is(err, engine.ErrActionRefresh) {
 			t.Fatalf("target %s accepted: %v", id, err)
 		}
@@ -374,11 +397,60 @@ func TestIntegrationLightOnCarriedObject(t *testing.T) {
 	}
 	unavailable(prepare(game.ActionIntent{Kind: srd521.DismissLight}), "No active Light")
 
-	// Light is outside encounters only.
+	// An unattended eligible object is a valid touch target. It stays a
+	// source-bound fixture, so it does not project the caster's carried light
+	// into another location.
+	unattendedCast := cast("violet")
+	request, result, err = confirm(unattendedCast, unattended)
+	must(err)
+	if r := receipt(result); r.After == nil || r.After.ItemID != unattended.String() || r.After.Color != "violet" || r.After.ID != request.ActionID.String() {
+		t.Fatalf("unattended Light: %+v", r)
+	}
+
+	// Another caster cannot dismiss an effect, even with the same user.
+	otherID := dbutil.FromPgtype(other.ID)
+	otherDismiss, err := newEngine().PreviewLight(engine.WithActor(ctx, otherID), campaign, game.ActionIntent{Kind: srd521.DismissLight})
+	must(err)
+	unavailable(otherDismiss.Preview, "No active Light")
+	for _, kind := range []string{srd521.CoverLight, srd521.UncoverLight} {
+		_, result, err = confirm(prepare(game.ActionIntent{Kind: kind}), uuid.Nil)
+		must(err)
+		if r := receipt(result); r.Item != "Loose stone" || r.After.Covered != (kind == srd521.CoverLight) {
+			t.Fatalf("unattended cover: %+v", r)
+		}
+	}
+
+	// Casting remains outside encounters only.
 	facts(5)
 	_, err = testPool.Exec(ctx, `UPDATE npcs SET properties=jsonb_set(properties,'{srd521_target,light}','"bright"') WHERE id=$1`, target)
 	must(err)
 	_, _, err = confirm(prepare(game.ActionIntent{Kind: combat.EncounterStart}), target)
 	must(err)
 	unavailable(cast("blue"), "outside encounters")
+	// Dismissal is a no-action ending, so it remains available off turn while
+	// an encounter is active. The common condition gate still rejects an
+	// Incapacitated caster before this path runs.
+	f := &featureTable{spatialFixture: &spatialFixture{t: t, campaign: campaign, actor: actor}}
+	f.trusted(func(_ pgx.Tx, encounter *combat.Encounter) error {
+		for i, a := range encounter.Actors {
+			if !a.Player {
+				encounter.Turn = i
+				break
+			}
+		}
+		return nil
+	})
+	offTurn := f.encounter()
+	if offTurn.Active().Player {
+		t.Fatal("expected the foe's turn")
+	}
+	dismissInEncounter := prepare(game.ActionIntent{Kind: srd521.DismissLight})
+	if !dismissInEncounter.Available {
+		t.Fatalf("off-turn Light dismissal unavailable: %+v", dismissInEncounter)
+	}
+	_, _, err = confirm(dismissInEncounter, uuid.Nil)
+	must(err)
+	if after := f.encounter(); !reflect.DeepEqual(after, offTurn) {
+		t.Fatal("dismissal changed the encounter")
+	}
 }

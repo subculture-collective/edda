@@ -4,6 +4,7 @@ import (
 	"context"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -22,6 +23,7 @@ type explorationMock struct {
 	declared   string
 	prone      bool
 	previews   []string
+	dismissals []game.ActionTarget
 }
 
 func (m *explorationMock) PreviewDoor(_ context.Context, _ uuid.UUID, number int) ([]srd521.SheetDoor, *game.ActionPreview, error) {
@@ -47,6 +49,19 @@ func (m *explorationMock) PreviewStand(context.Context, uuid.UUID) (*game.Action
 		return &game.ActionPreview{Reason: "No supported encounter is active."}, nil
 	}
 	return &game.ActionPreview{Available: true, ExpectedRevision: "stand", Intent: game.ActionIntent{Kind: combat.EncounterStand}, Options: []string{"Stand up from Prone."}}, nil
+}
+
+func (m *explorationMock) PreviewJump(_ context.Context, _ uuid.UUID, feet int) (*game.ActionPreview, error) {
+	m.previews = append(m.previews, "jump")
+	return &game.ActionPreview{Available: true, ExpectedRevision: "jump", Intent: game.ActionIntent{Kind: combat.EncounterJump, EntryID: strconv.Itoa(feet)}, Options: []string{"Jump."}}, nil
+}
+
+func (m *explorationMock) PreviewJumpDismissal(_ context.Context, _ uuid.UUID) (*game.ActionPreview, error) {
+	m.previews = append(m.previews, "jump-dismiss")
+	if len(m.dismissals) == 0 {
+		return &game.ActionPreview{Reason: "No active Jump casts can be dismissed."}, nil
+	}
+	return &game.ActionPreview{Available: true, ExpectedRevision: "jump-dismiss", Intent: game.ActionIntent{Kind: "jump-dismiss"}, Options: []string{"Dismiss Jump."}, Targets: m.dismissals}, nil
 }
 
 type explorationTUI struct {
@@ -116,6 +131,60 @@ func TestTUIDoorListPreviewCancelConfirmAndRetry(t *testing.T) {
 	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].Intent.EntryID != "d1" || m.requests[0].TargetID != uuid.Nil || u.a.doorRequest != nil {
 		t.Fatalf("retry identity: %+v", m.requests)
 	}
+}
+
+func TestTUIJumpPreviewsTheDeclaredDistanceAndRetries(t *testing.T) {
+	m := &explorationMock{}
+	u := newExplorationTUI(t, m)
+	for _, bad := range []string{"/jump", "/jump 0", "/jump 31", "/jump many", "/confirm-jump"} {
+		u.send(bad)
+	}
+	if len(m.previews) != 0 || u.a.crawlRequest != nil {
+		t.Fatalf("bad jump reached engine: %v", m.previews)
+	}
+	u.send("/jump 20")
+	u.shows("Preview only: Jump.")
+	u.send("/confirm-step")
+	u.send("/cancel-crawl")
+	if len(m.requests) != 0 || u.a.crawlRequest == nil {
+		t.Fatal("a different movement command handled Jump")
+	}
+	u.send("/confirm-jump")
+	if len(m.requests) != 1 || m.requests[0].Intent.Kind != combat.EncounterJump || m.requests[0].Intent.EntryID != "20" {
+		t.Fatalf("jump request = %+v", m.requests)
+	}
+}
+
+func TestTUIJumpDismissListsSelectsCancelsAndConfirms(t *testing.T) {
+	first, second := uuid.New(), uuid.New()
+	m := &explorationMock{dismissals: []game.ActionTarget{{ID: first, Label: "Jump cast on Mira"}, {ID: second, Label: "Jump cast on Bram", UnavailableReason: "not your cast"}}}
+	u := newExplorationTUI(t, m)
+	u.send("/jump dismiss")
+	u.shows("1. Jump cast on Mira")
+	u.shows("2. Jump cast on Bram. Unavailable: not your cast")
+	u.send("/jump dismiss 3")
+	u.shows("That Jump cast number is not offered")
+	u.send("/jump dismiss 2")
+	u.shows("Jump cast on Bram. Unavailable: not your cast")
+	if u.a.crawlRequest != nil {
+		t.Fatal("unavailable Jump dismissal became pending")
+	}
+	u.send("/jump dismiss 1")
+	if r := u.a.crawlRequest; r == nil || r.Intent.Kind != "jump-dismiss" || r.TargetID != first {
+		t.Fatalf("dismissal preview = %+v", r)
+	}
+	u.send("/cancel-jump")
+	if u.a.crawlRequest != nil || len(m.requests) != 0 {
+		t.Fatal("cancelled Jump dismissal committed")
+	}
+	u.send("/jump dismiss 1")
+	u.send("/confirm-jump")
+	if len(m.requests) != 1 || m.requests[0].Intent.Kind != "jump-dismiss" || m.requests[0].TargetID != first || u.a.crawlRequest != nil {
+		t.Fatalf("dismissal confirmation = %+v", m.requests)
+	}
+	m.dismissals = nil
+	u.send("/jump dismiss")
+	u.shows("No active Jump casts can be dismissed.")
 }
 
 func TestTUITravelPaceDestinationAndConfirm(t *testing.T) {

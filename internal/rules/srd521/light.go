@@ -5,8 +5,8 @@ import (
 	"slices"
 )
 
-// Light (SRD 5.2.1 p. 144) on one object the caster carries. The values below
-// are pinned to the complete source record by light_test.go.
+// Light (SRD 5.2.1 p. 144) on one eligible object the caster can touch. The
+// values below are pinned to the complete source record by light_test.go.
 const (
 	LightSpell           = "light"
 	DismissLight         = "light-dismiss"
@@ -77,7 +77,7 @@ func lightSpell(c *CastingBuild) Spell {
 }
 
 // CastLight replaces the caster's previous Light, if any, with a new cast on
-// one carried object. It leaves concentration, slots and Hit Dice unchanged.
+// one eligible object. It leaves concentration, slots and Hit Dice unchanged.
 func CastLight(b *Build, sheet *CharacterSheet, itemID, item, color, actionID string, now int) (*LightReceipt, error) {
 	if b == nil || b.Class != "cleric" || b.Casting == nil || b.Casting.Choices == nil || !slices.Contains(b.Casting.Choices.FeatCantrips, "Light") || sheet == nil || sheet.HP.Value <= 0 {
 		return nil, fmt.Errorf("conscious caster who knows Light required")
@@ -85,17 +85,31 @@ func CastLight(b *Build, sheet *CharacterSheet, itemID, item, color, actionID st
 	if !LightComponentsAvailable(b.Casting) || itemID == "" || actionID == "" || now < 0 || !slices.Contains(LightColors, color) {
 		return nil, fmt.Errorf("Light components, object, color or clock unavailable")
 	}
-	r := &LightReceipt{RulesVersion: "srd-5.2.1", Kind: SpellCast, Item: item, Time: now, SourceIDs: []string{prefix + "spells/light", prefix + "feats/magic-initiate"}}
-	if b.Casting.Light.Active(now) {
-		r.Before = b.Casting.Light
+	r := castLight(b.Casting.Light, itemID, item, color, actionID, now, []string{prefix + "spells/light", prefix + "feats/magic-initiate"})
+	b.Casting.Light = r.After
+	return r, nil
+}
+
+// CastScrollLight resolves a successful Use Magic Device reading against
+// the same Light rules without giving the reader a spellcasting build.
+func CastScrollLight(current *LightEffect, itemID, item, color, actionID string, now int) (*LightReceipt, error) {
+	if itemID == "" || actionID == "" || now < 0 || !slices.Contains(LightColors, color) {
+		return nil, fmt.Errorf("invalid object, color or clock for Light")
 	}
-	b.Casting.Light = &LightEffect{ID: actionID, ItemID: itemID, Color: color, StartedAt: now, ExpiresAt: now + LightDurationSeconds, BrightFeet: LightBrightFeet, DimFeet: LightDimFeet}
-	r.After = b.Casting.Light
+	return castLight(current, itemID, item, color, actionID, now, []string{prefix + "spells/light", spellScrollSource}), nil
+}
+
+func castLight(current *LightEffect, itemID, item, color, actionID string, now int, sourceIDs []string) *LightReceipt {
+	r := &LightReceipt{RulesVersion: "srd-5.2.1", Kind: SpellCast, Item: item, Time: now, SourceIDs: sourceIDs}
+	if current.Active(now) {
+		r.Before = current
+	}
+	r.After = &LightEffect{ID: actionID, ItemID: itemID, Color: color, StartedAt: now, ExpiresAt: now + LightDurationSeconds, BrightFeet: LightBrightFeet, DimFeet: LightDimFeet}
 	r.Reason = fmt.Sprintf("Light on %s (%s): bright light 20 feet and dim light 20 feet further for one hour; Magic action, no slot.", item, color)
 	if r.Before != nil {
 		r.Reason += " The previous Light ended."
 	}
-	return r, nil
+	return r
 }
 
 // EndLight voluntarily dismisses the caster's active Light at no cost.
@@ -129,11 +143,11 @@ func SetLightCovered(b *Build, item, kind string, now int) (*LightReceipt, error
 	return r, nil
 }
 
-// The bounded Light fixture: one object the caster carries, cast as the Magic
-// Initiate cantrip. Objects carried by anyone else stay unavailable.
-const lightFixtureScope = "bounded-carried-object-cantrip"
+// The bounded Light fixture: one carried or unattended object, cast as the
+// Magic Initiate cantrip. Objects carried by anyone else stay unavailable.
+const lightFixtureScope = "bounded-touch-eligible-object-cantrip"
 
-var lightFixtureTarget = SpellTarget{Shape: "single", Count: 1, Eligibility: "caster-carried-object-touch"}
+var lightFixtureTarget = SpellTarget{Shape: "single", Count: 1, Eligibility: "caster-carried-or-unattended-object-touch"}
 
 func (s SpellRecord) lightFixtureAvailable() bool {
 	if s.validate() != nil || s.SourceDetails != nil || len(s.Effects) != 1 {
@@ -146,8 +160,8 @@ func (s SpellRecord) lightFixtureAvailable() bool {
 	if !*s.Components.Verbal || *s.Components.Somatic || m == nil || m.Description != "a firefly or phosphorescent moss" || *m.CostCP != 0 || *m.Consumed || *s.Ritual || *s.Concentration || s.Duration != "timed" || s.DurationSeconds != LightDurationSeconds {
 		return false
 	}
-	if e.ID != "light" || e.Mechanic != "light.carried-object-bright-20-dim-20" || e.Timing != "for-duration" || e.DiceCount != 0 || e.DieSides != 0 || e.DamageType != "" || e.Bonus != 0 || *e.AddCastingModifier || *e.HalfInitialOnly {
+	if e.ID != "light" || e.Mechanic != "light.touch-eligible-object-bright-20-dim-20" || e.Timing != "for-duration" || e.DiceCount != 0 || e.DieSides != 0 || e.DamageType != "" || e.Bonus != 0 || *e.AddCastingModifier || *e.HalfInitialOnly {
 		return false
 	}
-	return slices.Equal(s.RequiredMechanics, []string{"cast.magic-initiate-cantrip", "light.carried-object-bright-20-dim-20", "ending.light-recast-or-dismiss", "components.focus-for-material"})
+	return slices.Equal(s.RequiredMechanics, []string{"cast.magic-initiate-cantrip", "light.touch-eligible-object-bright-20-dim-20", "ending.light-recast-or-dismiss", "components.focus-for-material"})
 }

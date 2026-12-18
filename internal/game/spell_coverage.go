@@ -20,7 +20,7 @@ func init() {
 		srd521.TelepathicBondSpell:      "Up to eight willing creatures you can see within 30 feet are linked for 1 hour: each can communicate telepathically with all the others, at any distance on the same plane, whether or not they share a language. It can be cast as a Ritual. Fixture restriction: yourself and your own characters. The sheet lists the effect; only GM-ruled known Beast conversations offer information or Influence.",
 		srd521.MoonbeamSpell:            "A silvery beam of pale light fills a 5-foot-radius, 40-foot-high Cylinder at a ruled point within 120 feet, Dim Light and Lightly Obscured; concentration up to 1 minute. Each creature in it makes a Constitution saving throw, taking 2d10 Radiant damage, or half on a success; +1d10 for each slot level above 2. A creature also saves when it enters first on a turn or ends its turn there, once per turn. **Not played:** moving the beam with a Magic action, and a shape-shifted creature reverting.",
 		srd521.TrueSeeingSpell:          "A willing creature you touch has Truesight out to 120 feet for 1 hour. Consumes mushroom powder worth 25+ GP. Fixture restriction: yourself and your own characters. The sheet lists the effect. In an encounter the shared sight rule reads the Truesight: within 120 feet of the creature it sees Invisible creatures as if they were visible, and sees in Darkness and magical Darkness; Fog and other obscuring zones still hide a creature. Visual illusions, true forms and the Ethereal Plane are not simulated.",
-		srd521.JumpSpell:                "A Bonus Action: a willing creature you touch can, once on each of its turns for 1 minute, jump up to 30 feet by spending 10 feet of movement; one more creature for each slot level above 1. Fixture restriction: yourself and your own characters. The sheet lists the effect; distance is not simulated.",
+		srd521.JumpSpell:                "A Bonus Action: a willing creature you touch can, once on each of its turns for 1 minute, jump up to 30 feet by spending 10 feet of movement; one more creature for each slot level above 1. Fixture restriction: yourself and your own characters. Choose a distance in an encounter. Jump leaves the range to your foe unchanged.",
 	} {
 		cohortRules[id] = text
 	}
@@ -39,7 +39,7 @@ func prepareCoverageEffect(ctx context.Context, database statedb.DBTX, campaign 
 	if spell.ID == srd521.JumpSpell {
 		plan.MaxTargets = srd521.JumpTargets(slot)
 	}
-	found, err := readCohortCharacters(ctx, database, campaign, pc, cohortNeeds{rangeFeet: spell.RangeFeet, willing: true, visible: spell.RangeFeet > 5}, lock)
+	found, err := readCohortCharacters(ctx, database, campaign, pc, cohortNeeds{rangeFeet: spell.RangeFeet, willing: true, visible: spell.RangeFeet > 5, jump: spell.ID == srd521.JumpSpell}, lock)
 	if err != nil {
 		return "", err
 	}

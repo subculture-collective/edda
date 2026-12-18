@@ -41,7 +41,9 @@ row's `equipped` flag means worn (rings, cloak, gauntlets) or held (wand).
   Device's 1d6 keeps the charge on a 6. The confirmation reports whether magic
   is sensed within 30 feet. Not during an encounter.
 - **Ring of Jumping**: the Bonus Action, worn and attuned. It stores the Jump
-  spell's 1-minute effect on the wearer.
+  spell's 1-minute effect on the wearer. During that minute, you can jump
+  up to 30 feet once per turn for 10 feet of movement. Removing the ring
+  prevents another cast and leaves the current effect in place.
 - **Spell Scroll**: plays Detect Magic (level 1) and Aid (level 2, the reader
   only). A Thief reads with Intelligence: level 1 always succeeds, and higher
   levels need an Intelligence (Arcana) check against 10 + the level. Anyone else
@@ -49,6 +51,13 @@ row's `equipped` flag means worn (rings, cloak, gauntlets) or held (wand).
   spellcasting ability for a scroll above their highest slot level. The scroll is
   used up whether the reading succeeds or fails. Other spells are refused before
   any roll. Not during an encounter.
+- **Light scroll**. A Thief with Use Magic Device can read a level 0 Light
+  scroll with Intelligence. The item entry is `<id>:light-<color>`. In the web action menu, choose **Read Spell Scroll
+  (Light)** with an explicit color, preview it, choose one offered object, then
+  confirm or cancel. It casts Light for one hour with no slot or components and
+  consumes the scroll. Reload safely restores the receipt. The source does not
+  grant learned spells, prepared spells or Spellcasting. Cover and dismiss the
+  resulting Light through the existing active-Light controls.
 - **Fast Hands** (`:fast-hands`): a Thief uses the whistle or the wand with the
   Bonus Action instead.
 
@@ -66,10 +75,16 @@ event. The receipt lists the recharges (`item_recharges` or `recharges`).
 - An item's Detect Magic holds no concentration and offers no follow-up study.
 - Clock changes from travel, crafting and other actions don't recharge wands.
 - Signal Whistle range isn't checked against a listener's position.
-- Spell Scrolls cast only Detect Magic and Aid. Other spells need the spell
-  cohort to accept a scroll caster.
-- The web action menu has a "Magic items" group. The terminal has no `/use`
-  command.
+- Spell Scrolls cast only Detect Magic, Aid and the bounded Thief Light fixture.
+  Other spells need the spell cohort to accept a scroll caster.
+
+## Controls
+
+In the web action menu, open **Magic items**. In the terminal, use
+`/item <id>` for the ring, then `/confirm-item` or `/cancel-item`. For a
+Light scroll, use `/scroll-light <id> <color>` to list eligible objects, then
+append the object number. Use `/confirm-light` or `/cancel-light`.
+See [Light](spell-actions.md) for the active effect controls.
 
 ### Wand of Magic Missiles (#2069, #2070)
 

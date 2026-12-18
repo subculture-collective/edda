@@ -2,9 +2,10 @@ import { test, expect, signIn } from './fixtures';
 import { character } from '../fixtures/data';
 import fixture from '../fixtures/srd-check-sheet.json' with { type: 'json' };
 
-for (const width of [1440, 390]) {
-  test(`isolated mixed-class Monk advancement confirms fixed HP at ${width}px`, async ({ page, game }) => {
+for (const width of [1440, 390]) for (const label of ['Monk', 'Rogue']) {
+  test(`isolated mixed-class ${label} advancement confirms fixed HP at ${width}px`, async ({ page, game }) => {
     await page.setViewportSize({ width, height: 844 });
+    const klass = label.toLowerCase();
     let level = 5, confirmations = 0;
     let saved: unknown = null;
     let recoveredID: string | null = null;
@@ -13,7 +14,7 @@ for (const width of [1440, 390]) {
       const params = new URL(route.request().url()).searchParams;
       expect(params.get('kind')).toBe('advance-level');
       expect(['fixed', 'roll']).toContain(params.get('entry_id'));
-      return route.fulfill({ json: { intent: { actor_id: 'hero', kind: 'advance-level', entry_id: 'fixed' }, rules_version: 'srd-5.2.1', expected_revision: 'advancement', available: level === 5, reason: 'Advance once.', targets: [], options: ['Raise Monk from class level 1 to 2 (isolated multiclass fixture).', 'Fixed HP: 5 + Constitution (minimum 1) added to maximum HP.'], costs: [], cost_status: 'fixture-only', source_ids: [] } });
+      return route.fulfill({ json: { intent: { actor_id: 'hero', kind: 'advance-level', entry_id: 'fixed' }, rules_version: 'srd-5.2.1', expected_revision: 'advancement', available: level === 5, reason: 'Advance once.', targets: [], options: [`Raise ${label} from class level 1 to 2 (isolated multiclass fixture).`, 'Fixed HP: 5 + Constitution (minimum 1) added to maximum HP.'], costs: [], cost_status: 'fixture-only', source_ids: [] } });
     });
     await page.route('**/api/v1/campaigns/alpha/action?*', route => {
       if (saved) recoveredID = new URL(route.request().url()).searchParams.get('action_id');
@@ -23,7 +24,7 @@ for (const width of [1440, 390]) {
       const request = route.request().postDataJSON();
       expect(request.intent).toEqual({ actor_id: 'hero', kind: 'advance-level', entry_id: 'fixed' });
       confirmations++; level = 6;
-      saved = { action_id: request.action_id, turn_number: 3, narrative: 'Monk level 2 (character level 6) saved.', combat_active: false, state_changes: [], resolution_events: [{ type: 'srd_advancement', label: 'Monk level 2', outcome: 'advanced', details: { receipt: { rules_version: 'srd-5.2.1', kind: 'advance-level', class: 'monk', raised: 'monk', class_level: 2, level: 6, choice: 'fixed', die: 5, hp_gain: 7, level_before: 5, level_after: 6, max_hp_before: 43, max_hp_after: 50, source_ids: ['srd-5.2.1:content/character/level-advancement'] } } }] };
+      saved = { action_id: request.action_id, turn_number: 3, narrative: `${label} level 2 (character level 6) saved.`, combat_active: false, state_changes: [], resolution_events: [{ type: 'srd_advancement', label: `${label} level 2`, outcome: 'advanced', details: { receipt: { rules_version: 'srd-5.2.1', kind: 'advance-level', class: klass, raised: klass, class_level: 2, level: 6, choice: 'fixed', die: 5, hp_gain: 7, level_before: 5, level_after: 6, max_hp_before: 43, max_hp_after: 50, source_ids: ['srd-5.2.1:content/character/level-advancement'] } } }] };
       return route.abort('failed');
     });
     await signIn(page); await page.goto('/play/alpha');
@@ -38,7 +39,7 @@ for (const width of [1440, 390]) {
     await expect(page.getByText('Could not confirm delivery. Retry the same advancement.')).toBeVisible();
     await page.reload(); await page.getByRole('tab', { name: 'Character', exact: true }).click();
     const receipt = page.getByRole('tabpanel', { name: 'Character', exact: true }).getByLabel('Saved advancement receipt');
-    await expect(receipt).toContainText('Monk');
+    await expect(receipt).toContainText(label);
     await expect(receipt).toContainText('character level 6');
     expect(confirmations).toBe(1);
     expect(recoveredID).toBe((saved as { action_id: string }).action_id);

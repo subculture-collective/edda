@@ -31,6 +31,8 @@ func TestConditionReason(t *testing.T) {
 		"encounter incapacitated react":   {[]byte(`{}`), encounter(srd521.Conditions{Incapacitated: true}, "active"), ActionIntent{Kind: combat.EncounterReact}, "Incapacitated"},
 		"encounter incapacitated move":    {[]byte(`{}`), encounter(srd521.Conditions{Incapacitated: true}, "active"), ActionIntent{Kind: combat.EncounterMove}, ""},
 		"encounter incapacitated decline": {[]byte(`{}`), encounter(srd521.Conditions{Incapacitated: true}, "active"), ActionIntent{Kind: combat.EncounterDecline}, ""},
+		"off-turn dismiss":                {[]byte(`{}`), encounter(srd521.Conditions{}, "active"), ActionIntent{Kind: srd521.DismissLight}, ""},
+		"incapacitated dismiss":           {[]byte(`{}`), encounter(srd521.Conditions{Incapacitated: true}, "active"), ActionIntent{Kind: srd521.DismissLight}, "Incapacitated"},
 		"completed encounter uses stats":  {saved, encounter(srd521.Conditions{}, "completed"), ActionIntent{Kind: srd521.AbilityCheck}, "Unconscious"},
 		"invalid encounter state":         {[]byte(`{}`), encounter(srd521.Conditions{Unconscious: true}, "active"), ActionIntent{Kind: combat.EncounterEndTurn}, "adjudication"},
 		"unknown saved state":             {[]byte(`{"srd521_conditions":{"stunned":true}}`), nil, ActionIntent{Kind: combat.EncounterEndTurn}, "adjudication"},

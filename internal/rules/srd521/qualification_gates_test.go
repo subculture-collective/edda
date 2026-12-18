@@ -319,6 +319,11 @@ func TestQualificationGates(t *testing.T) {
 	for _, g := range m.Gates {
 		want := execution
 		switch g.Issue {
+		case 1095:
+			want = make([]int, 0, 21)
+			for i := range 21 {
+				want = append(want, 1149+i)
+			}
 		case 2041:
 			want = []int{61, 64, 65, 66, 67, 353}
 		case 1451, 2005:
@@ -421,6 +426,50 @@ func TestQualificationGates(t *testing.T) {
 		t.Fatalf("gate #%d does not qualify", issue)
 		return qualificationGate{}
 	}
+	// #1095 must cover each published Rogue row exactly once, including
+	// later entry. A list of 21 valid but unrelated inputs is insufficient.
+	var rogue struct {
+		Published []struct {
+			Issue    int    `json:"issue"`
+			Key      string `json:"key"`
+			Title    string `json:"title"`
+			Blockers []int  `json:"blocked_by_issues"`
+		} `json:"published_issues"`
+	}
+	data, err := fs.ReadFile(repo, "docs/investigations/issue-329-rogue-scope.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(data, &rogue); err != nil {
+		t.Fatal(err)
+	}
+	levels := gate(1095)
+	seen := map[int]bool{}
+	for _, row := range rogue.Published {
+		if row.Issue == levels.Issue {
+			if row.Key != "levels" || row.Title != levels.Title || !slices.Equal(row.Blockers, levels.Inputs) || levels.Consumers != len(row.Blockers) || levels.Tracker != 2158 {
+				t.Fatalf("Rogue gate differs from published levels: %+v", levels)
+			}
+		} else if i := slices.Index(levels.Inputs, row.Issue); i >= 0 {
+			key := fmt.Sprintf("level-%d", i+1)
+			if i == 20 {
+				key = "later-1"
+			}
+			if row.Key != key || row.Title != m.Inputs[strconv.Itoa(row.Issue)].Title {
+				t.Errorf("Rogue row #%d does not match %s", row.Issue, key)
+			}
+		} else {
+			continue
+		}
+		if seen[row.Issue] {
+			t.Errorf("duplicate Rogue row #%d", row.Issue)
+		}
+		seen[row.Issue] = true
+	}
+	if len(seen) != 22 {
+		t.Fatalf("missing Rogue gate or input: %v", seen)
+	}
+
 	scopeGate := func(title string) (string, []string, []string) {
 		for _, sg := range warlock.Gates {
 			if sg.Title == title {

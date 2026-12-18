@@ -331,52 +331,93 @@ func TestIntegrationMulticlassEntry(t *testing.T) {
 // level 6's 14,000 XP and Fighter 4 / Rogue 2 to Rogue 3 total level 7's
 // 23,000; each gains the Rogue's d8 and Proficiency Bonus +3.
 func TestIntegrationMulticlassRaise(t *testing.T) {
-	for _, tc := range []struct {
-		rogue  int
-		choice string
-		faces  []int
-		gain   int
-	}{
-		{1, "fixed", nil, 7},
-		{2, "roll", []int{8}, 10},
-		// #1152: Fighter 4 / Rogue 3 to Rogue 4, total level 8 (34,000 XP).
-		{3, "fixed", nil, 7},
-	} {
-		t.Run(fmt.Sprintf("rogue-%d", tc.rogue), func(t *testing.T) {
+	// Use Fighter 1 for the last three legal raises so the total stays at most 20.
+	for rogue := 1; rogue < 19; rogue++ {
+		t.Run(fmt.Sprintf("rogue-%d", rogue), func(t *testing.T) {
+			fighter := 4
+			if rogue >= 16 {
+				fighter = 1
+			}
+			choice, faces, gain := "fixed", []int(nil), 7
+			if rogue == 2 {
+				choice, faces, gain = "roll", []int{8}, 10
+			}
 			f := newResourceTable(t, "fighter", 1, 13)
-			level, hp := 4+tc.rogue, 12+3*8+tc.rogue*7
+			level, hp := fighter+rogue, 12+(fighter-1)*8+rogue*7
 			stats, err := json.Marshal(map[string]any{"srd521": map[string]any{
 				"class": "fighter", "fighting_style": "", "skills": []string{"athletics", "insight"}, "armor": "none", "shield": false, "second_wind": 0, "hit_dice": level,
 				"abilities":  map[string]int{"strength": 16, "dexterity": 14, "constitution": 14, "intelligence": 10, "wisdom": 13, "charisma": 12},
-				"multiclass": map[string]any{"profile": srd521.MulticlassProfile, "isolated_entitlement": true, "classes": []map[string]any{{"class": "fighter", "level": 4}, {"class": "rogue", "level": tc.rogue}}, "enter": map[string]any{"class": "rogue"}},
+				"multiclass": map[string]any{"profile": srd521.MulticlassProfile, "isolated_entitlement": true, "classes": []map[string]any{{"class": "fighter", "level": fighter}, {"class": "rogue", "level": rogue}}, "enter": map[string]any{"class": "rogue"}},
 			}, "custom": map[string]int{"keep": 7}})
 			f.must(err)
 			f.exec(`UPDATE player_characters SET stats=$2::jsonb,hp=1,max_hp=$3,level=$4,experience=$5 WHERE id=$1`, f.actor, string(stats), hp, level, classLevelXP[level+1]-1)
-			intent := game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: tc.choice}
+			intent := game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: choice}
 			if p := f.previewIntent(intent); p.Available {
 				t.Fatal("raised below the total level's XP")
 			}
 			f.exec(`UPDATE player_characters SET experience=$2 WHERE id=$1`, f.actor, classLevelXP[level+1])
 			before := campaignSnapshot(t, f.campaign)
 			p := f.previewIntent(intent)
-			if !p.Available || len(p.Options) != 2 || campaignSnapshot(t, f.campaign) != before || !strings.Contains(p.Options[0], fmt.Sprintf("Raise Rogue from class level %d to %d", tc.rogue, tc.rogue+1)) {
+			if !p.Available || len(p.Options) != 2 || campaignSnapshot(t, f.campaign) != before || !strings.Contains(p.Options[0], fmt.Sprintf("Raise Rogue from class level %d to %d", rogue, rogue+1)) {
 				t.Fatalf("preview=%+v", p)
 			}
 			request := f.request(p, uuid.Nil)
-			f.rollsBack(request, tc.faces, actionStages...)
-			request, result := f.races(request, tc.faces...)
+			f.rollsBack(request, faces, actionStages...)
+			request, result := f.races(request, faces...)
 			f.replays(request, result)
 			receipt := receiptAs[srd521.AdvancementReceipt](t, result)
-			label := fmt.Sprintf("Rogue level %d (character level %d)", tc.rogue+1, level+1)
-			if receipt.Raised != "rogue" || receipt.HPGain != tc.gain || receipt.LevelAfter != level+1 || !strings.Contains(result.Narrative, label+" saved") || !strings.Contains(result.Narrative, "d8") {
+			label := fmt.Sprintf("Rogue level %d (character level %d)", rogue+1, level+1)
+			if receipt.Raised != "rogue" || receipt.HPGain != gain || receipt.LevelAfter != level+1 || !strings.Contains(result.Narrative, label+" saved") || !strings.Contains(result.Narrative, "d8") {
 				t.Fatalf("receipt=%+v narrative=%q", receipt, result.Narrative)
 			}
 			sheet := f.sheet()
-			if f.hp() != 1 || sheet.MaxHP.Value != hp+tc.gain || sheet.Proficiency.Value != 3 || f.number(`SELECT level FROM player_characters WHERE id=$1`, f.actor) != level+1 || f.number(`SELECT (stats->'custom'->>'keep')::int FROM player_characters WHERE id=$1`, f.actor) != 7 {
+			if f.hp() != 1 || sheet.MaxHP.Value != hp+gain || sheet.Proficiency.Value != 2+level/4 || f.number(`SELECT level FROM player_characters WHERE id=$1`, f.actor) != level+1 || f.number(`SELECT (stats->'custom'->>'keep')::int FROM player_characters WHERE id=$1`, f.actor) != 7 {
 				t.Fatalf("sheet=%+v", sheet)
 			}
 			if p := f.previewIntent(intent); p.Available {
 				t.Fatal("raised twice")
+			}
+		})
+	}
+}
+
+// #1095 qualifies isolated rows. Each fixture can advance once, so exercise
+// each adjacent transition independently, including the final level cap.
+func TestIntegrationRogueLevelRows(t *testing.T) {
+	for level := 1; level <= 20; level++ {
+		t.Run(fmt.Sprint(level), func(t *testing.T) {
+			f := newResourceTable(t, "rogue", level, 10)
+			sheet := f.sheet()
+			if srd521.RogueLevel(sheet) != level || sheet.MaxHP.Value != 10+7*(level-1) || sheet.Proficiency.Value != 2+(level-1)/4 || sheet.Progression.LevelXP != classLevelXP[level] {
+				t.Fatalf("wrong saved Rogue row %d: %+v", level, sheet.Progression)
+			}
+			intent := game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: "fixed"}
+			if level == 20 {
+				if f.previewIntent(intent).Available {
+					t.Fatal("offered level 21")
+				}
+				return
+			}
+			f.exec("UPDATE player_characters SET experience=$2 WHERE id=$1", f.actor, classLevelXP[level+1]-1)
+			if f.previewIntent(intent).Available {
+				t.Fatal("offered advancement one XP early")
+			}
+			f.exec("UPDATE player_characters SET experience=$2 WHERE id=$1", f.actor, classLevelXP[level+1])
+			before := campaignSnapshot(t, f.campaign)
+			p := f.previewIntent(intent)
+			terminal, err := f.featureEngine().PreviewAdvancement(t.Context(), f.campaign, "fixed")
+			f.must(err)
+			if !p.Available || !reflect.DeepEqual(p, terminal) || campaignSnapshot(t, f.campaign) != before {
+				t.Fatalf("inconsistent Rogue preview: web=%+v terminal=%+v", p, terminal)
+			}
+			request := f.request(p, uuid.Nil)
+			f.rollsBack(request, nil, actionStages...)
+			request, result := f.races(request)
+			f.replays(request, result)
+			r := receiptAs[srd521.AdvancementReceipt](t, result)
+			after := f.sheet()
+			if r.Class != "rogue" || r.LevelAfter != level+1 || r.HPGain != 7 || srd521.RogueLevel(after) != level+1 || after.Proficiency.Value != 2+level/4 || after.MaxHP.Value != sheet.MaxHP.Value+7 || f.hp() != sheet.MaxHP.Value || f.previewIntent(intent).Available {
+				t.Fatalf("saved advancement: %+v", r)
 			}
 		})
 	}

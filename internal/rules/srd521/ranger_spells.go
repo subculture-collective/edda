@@ -206,6 +206,12 @@ func governingRangerEffect(effects []RangerEffect, spell, recipient string, now 
 	return effects[i], true
 }
 
+// JumpActive uses the same governing spell instance as the recipient's sheet.
+func JumpActive(effects []RangerEffect, recipient string, now int) bool {
+	_, ok := governingRangerEffect(effects, JumpSpell, recipient, now)
+	return ok
+}
+
 // SheetSense is one sense a character has and where it comes from.
 type SheetSense struct {
 	ID     string `json:"id"`

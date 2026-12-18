@@ -12,7 +12,7 @@
     "license": "CC-BY-4.0",
     "license_url": "https://creativecommons.org/licenses/by/4.0/legalcode",
     "attribution": "This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.",
-    "changes": "SRD spell facts adapted into one structured record: Light restricted to the Magic Initiate cantrip on one object the caster carries. No rules prose."
+    "changes": "SRD spell facts adapted into one structured record: Light restricted to the Magic Initiate cantrip on one carried or unattended eligible object. No rules prose."
   },
   "records": [
     {
@@ -20,7 +20,7 @@
       "name": "Light",
       "source_id": "srd-5.2.1:content/spells/light",
       "source_page": 144,
-      "scope": "bounded-carried-object-cantrip",
+      "scope": "bounded-touch-eligible-object-cantrip",
       "level": 0,
       "school": "evocation",
       "lists": [
@@ -37,7 +37,7 @@
       "target": {
         "shape": "single",
         "count": 1,
-        "eligibility": "caster-carried-object-touch"
+        "eligibility": "caster-carried-or-unattended-object-touch"
       },
       "components": {
         "verbal": true,
@@ -62,7 +62,7 @@
       "effects": [
         {
           "id": "light",
-          "mechanic": "light.carried-object-bright-20-dim-20",
+          "mechanic": "light.touch-eligible-object-bright-20-dim-20",
           "timing": "for-duration",
           "dice_count": 0,
           "die_sides": 0,
@@ -74,7 +74,7 @@
       ],
       "required_mechanics": [
         "cast.magic-initiate-cantrip",
-        "light.carried-object-bright-20-dim-20",
+        "light.touch-eligible-object-bright-20-dim-20",
         "ending.light-recast-or-dismiss",
         "components.focus-for-material"
       ],

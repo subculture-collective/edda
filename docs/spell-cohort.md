@@ -587,7 +587,7 @@ cast adapters.
 | Shillelagh (#1079) | Druid cantrip (Druidic Warrior). A Bonus Action; Verbal, Somatic and mistletoe (a Druidic Focus replaces it); 1 minute, no concentration, no slot. Target: an equipped Club or Quarterstaff you hold. Saved as `srd521_shillelagh` on the weapon (`cast_id`, `caster_id`, `started_at`, `expires_at`). While it is live, the shared weapon attack rolls that weapon with your spellcasting ability in place of Strength, for the attack and the damage, when that modifier is higher; its damage die is a d8, a d10 from total level 5, a d12 from 11 and 2d6 from 17, in place of the weapon's own (a Critical Hit doubles it); and `+shillelagh-force` on the attack entry makes the damage Force instead of the weapon's type. Casting it again moves it to the new weapon; the 60 seconds end it; and a weapon dropped because you became Incapacitated loses it. **Limit:** the effect is lost only by those; putting the weapon away outside that path is not tracked. |
 | Hunter's Mark, move | `hunters-mark:move`: a Bonus Action, no slot and no components. Available only when the marked creature is at 0 Hit Points and the mark is live; the same reason is given for any other case. It marks one visible creature within 90 feet and keeps the cast, its duration and the concentration. |
 
-Not yet resolved: Animal Messenger and Message (free text), Gust of Wind, Jump, Silence, Plant Growth, Meld into Stone, Conjure Animals, Conjure
+Not yet resolved: Animal Messenger and Message (free text), Gust of Wind, Silence, Plant Growth, Meld into Stone, Conjure Animals, Conjure
 Woodland Beings, Dominate Beast, Starry Wisp, Commune with Nature, Goodberry eating and Spike
 Growth damage. They need movement, a map, free text, a turn-by-turn effect or a new item action.
 
@@ -625,9 +625,28 @@ path. Nothing here grants production casting.
 | Inflict Wounds (1, Cleric) | An Action: a creature in touch (within 5 feet) makes a Constitution save, taking 2d10 Necrotic damage, or half on a success; +1d10 for each slot level above 1. It is an area-table entry like Blight, so it can be cast in an encounter at the foe the encounter declares within 5 feet. |
 | Moonbeam (2, Druid) | An Action, Concentration up to 1 minute: a ruled 5-foot-radius Cylinder within 120 feet, Dim Light (Lightly Obscured). A creature in it makes a Constitution save, taking 2d10 Radiant damage, or half on a success; +1d10 for each slot level above 2. It saves again when it enters first on a turn and when it ends its turn there, once per turn, like Insect Plague. **Not played:** moving the beam with a Magic action, and a shape-shifted creature reverting. |
 | Heal (6, Cleric and Druid) | An Action: one creature regains 70 Hit Points, 10 more for each slot level above 6, and its Blinded, Deafened and Poisoned conditions end from every source through the [condition-ending adapter](source-bound-conditions.md). It rolls nothing. Targets are the caster and its owner's other characters, the creatures that have saved conditions; a creature that is not a character is not offered. Outside encounters only. |
-| Comprehend Languages (1), Speak with Animals (1), See Invisibility (2), Tongues (3), Telepathic Bond (5), True Seeing (6), Jump (1) | A stored timed effect on each recipient that the sheet lists as a capability, like Water Breathing: 1 hour, except Speak with Animals (10 minutes) and Jump (1 minute). Comprehend Languages, Speak with Animals and Telepathic Bond can be cast as a Ritual. Self spells take the caster alone; Tongues, True Seeing and Jump take the caster and its owner's other characters in touch, and Telepathic Bond up to eight in sight within 30 feet. Jump touches one more creature for each slot level above 1 and is a Bonus Action. True Seeing consumes mushroom powder worth 25+ GP (`srd521_id: mushroom-powder`, `value_gp`). Outside encounters only. **Not played:** languages, written text, telepathy, sight and jumping. Jump's distance and once-per-turn limit are not enforced, so #1064 stays open. See Invisibility and True Seeing are sight in an encounter: see the [second wave](#second-spell-coverage-wave). |
+| Comprehend Languages (1), Speak with Animals (1), See Invisibility (2), Tongues (3), Telepathic Bond (5), True Seeing (6), Jump (1) | A stored timed effect on each recipient that the sheet lists as a capability, like Water Breathing: 1 hour, except Speak with Animals (10 minutes) and Jump (1 minute). Comprehend Languages, Speak with Animals and Telepathic Bond can be cast as a Ritual. Self spells take the caster alone; Tongues, True Seeing and Jump take the caster and its owner's other characters in touch, and Telepathic Bond up to eight in sight within 30 feet. Jump touches one more creature for each slot level above 1 and is a Bonus Action. True Seeing consumes mushroom powder worth 25+ GP (`srd521_id: mushroom-powder`, `value_gp`). Outside encounters only. **Not played:** languages, written text, telepathy, and sight. See Invisibility and True Seeing are sight in an encounter: see the [second wave](#second-spell-coverage-wave). |
 
-Tests: `spell_coverage_test.go` and `spell_coverage_integration_test.go`.
+**Jump (#1064, #1146)**. Once on each of their own turns, a recipient can
+jump 1 to 30 feet for 10 feet of movement. The encounter records the distance
+moved and leaves the range to the foe unchanged. The [Ring of Jumping](thief.md)
+uses the same movement rule. This fixture excludes mounted jumps, dragging,
+jumping from Prone and movement that needs an ice ruling.
+
+Choose **Dismiss Jump** in the web action menu or use `/jump dismiss` and
+then `/jump dismiss NUMBER` in the terminal. Only the caster can dismiss a
+cast. Dismissal costs no action and is unavailable while Incapacitated.
+One dismissal ends the selected cast on every recipient. Other casts keep
+their own durations.
+
+A trusted `spell-target-v1` ruling can mark willingness private for Jump
+with `willing_hidden: true`. The creature still needs an explicit `willing`
+value and must be known and within touch. A private refusal spends the
+confirmed slot and has no effect on that recipient. The receipt gives no
+reason. Public refusals and missing rulings cannot be selected.
+
+Tests include `spell_coverage_test.go`, `spell_coverage_integration_test.go`
+and `jump_integration_test.go`.
 
 ## Second spell-coverage wave
 
@@ -650,7 +669,7 @@ casts it through the cohort path. Nothing here grants production casting.
 
 **Not done.** Spiritual Weapon needs a Bonus Action repeat variant of the Vampiric Touch path
 and the spellcasting modifier on a spell's damage. Daylight needs the Dispel and overlap rules
-of #355. Jump's distance is movement Edda has no coordinates for (#1064).
+of #355.
 
 Tests: `spell_coverage2_test.go`, `combat/riders_test.go`, `combat/scene_light_test.go` and
 `spell_coverage2_integration_test.go`.

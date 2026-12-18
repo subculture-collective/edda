@@ -80,3 +80,31 @@ func TestElusiveRemovesAdvantageAgainstTheRogue(t *testing.T) {
 		t.Fatalf("Incapacitated: %+v %v", incoming, err)
 	}
 }
+
+// Jump's distance counts as movement for Steady Aim even though the spell
+// always spends ten feet. Neither a second use nor a rejected use may move.
+func TestJumpMovementAndSteadyAim(t *testing.T) {
+	e, actor, _ := meleeEncounter(t, 30)
+	before := e.Budget
+	if e.Spend(actor, EncounterJump) == nil || e.Budget != before {
+		t.Fatal("spent movement without a prepared jump")
+	}
+	e.PrepareJump(20)
+	if err := e.Spend(actor, EncounterJump); err != nil || e.Budget.Moved != 20 || e.Budget.Movement != 20 || !e.Budget.JumpUsed {
+		t.Fatalf("jump: %+v, %v", e.Budget, err)
+	}
+	before = e.Budget
+	e.PrepareJump(1)
+	if e.Spend(actor, EncounterJump) == nil || e.Spend(actor, EncounterSteadyAim) == nil || e.Budget != before {
+		t.Fatal("second jump or Steady Aim after moving")
+	}
+	e.Advance()
+	e.Advance()
+	if e.Budget.JumpUsed || e.Budget.Moved != 0 || e.Spend(actor, EncounterSteadyAim) != nil {
+		t.Fatal("movement carried into the next turn")
+	}
+	e.PrepareJump(20)
+	if e.Spend(actor, EncounterJump) == nil || e.Budget.JumpUsed {
+		t.Fatal("free jump with zero movement")
+	}
+}

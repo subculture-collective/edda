@@ -745,9 +745,206 @@
       "documents": [
         "docs/warlock-features.md"
       ]
+    },
+    "1149": {
+      "title": "Rogue: level 1",
+      "pr": 2344,
+      "outputs": ["First-class Rogue 1 at 0 XP, 10 HP with Constitution 14 and four starting features"],
+      "code": ["internal/rules/srd521/advancement.go:Advance", "internal/game/advancement_preview.go:prepareAdvancement"],
+      "tests": ["internal/rules/srd521/rogue_progression_test.go:TestRogueLevelOneRow"],
+      "integration": ["internal/handlers/advancement_integration_test.go:TestIntegrationRogueLevelRows"],
+      "clients": ["frontend/tests/browser/advancement.spec.ts", "frontend/tests/browser/monk-advancement.spec.ts", "tui/packs_test.go"]
+    },
+    "1150": {
+      "title": "Rogue: level 2",
+      "pr": 2346,
+      "outputs": ["Rogue 1 to 2, class d8 and total-level XP and proficiency"],
+      "code": ["internal/rules/srd521/advancement.go:Advance", "internal/game/advancement_preview.go:prepareAdvancement", "internal/rules/srd521/multiclass.go:multiclassTransition"],
+      "tests": ["internal/rules/srd521/rogue_progression_test.go:TestRogueLevelTwoAndThreeRows"],
+      "integration": ["internal/handlers/advancement_integration_test.go:TestIntegrationRogueLevelRows", "internal/handlers/advancement_integration_test.go:TestIntegrationMulticlassRaise"],
+      "clients": ["frontend/tests/browser/advancement.spec.ts", "frontend/tests/browser/monk-advancement.spec.ts", "tui/packs_test.go"]
+    },
+    "1151": {
+      "title": "Rogue: level 3",
+      "pr": 2346,
+      "outputs": ["Rogue 2 to 3, class d8 and total-level XP and proficiency"],
+      "code": ["internal/rules/srd521/advancement.go:Advance", "internal/game/advancement_preview.go:prepareAdvancement", "internal/rules/srd521/multiclass.go:multiclassTransition"],
+      "tests": ["internal/rules/srd521/rogue_progression_test.go:TestRogueLevelTwoAndThreeRows"],
+      "integration": ["internal/handlers/advancement_integration_test.go:TestIntegrationRogueLevelRows", "internal/handlers/advancement_integration_test.go:TestIntegrationMulticlassRaise"],
+      "clients": ["frontend/tests/browser/advancement.spec.ts", "frontend/tests/browser/monk-advancement.spec.ts", "tui/packs_test.go"]
+    },
+    "1152": {
+      "title": "Rogue: level 4",
+      "pr": 2354,
+      "outputs": ["Rogue 3 to 4, class d8 and total-level XP and proficiency"],
+      "code": ["internal/rules/srd521/advancement.go:Advance", "internal/game/advancement_preview.go:prepareAdvancement", "internal/rules/srd521/multiclass.go:multiclassTransition"],
+      "tests": ["internal/rules/srd521/rogue_progression_test.go:TestRogueLevelRowsFourThroughTwenty"],
+      "integration": ["internal/handlers/advancement_integration_test.go:TestIntegrationRogueLevelRows", "internal/handlers/advancement_integration_test.go:TestIntegrationMulticlassRaise"],
+      "clients": ["frontend/tests/browser/advancement.spec.ts", "frontend/tests/browser/monk-advancement.spec.ts", "tui/packs_test.go"]
+    },
+    "1153": {
+      "title": "Rogue: level 5",
+      "pr": 2354,
+      "outputs": ["Rogue 4 to 5, class d8 and total-level XP and proficiency"],
+      "code": ["internal/rules/srd521/advancement.go:Advance", "internal/game/advancement_preview.go:prepareAdvancement", "internal/rules/srd521/multiclass.go:multiclassTransition"],
+      "tests": ["internal/rules/srd521/rogue_progression_test.go:TestRogueLevelRowsFourThroughTwenty"],
+      "integration": ["internal/handlers/advancement_integration_test.go:TestIntegrationRogueLevelRows", "internal/handlers/advancement_integration_test.go:TestIntegrationMulticlassRaise"],
+      "clients": ["frontend/tests/browser/advancement.spec.ts", "frontend/tests/browser/monk-advancement.spec.ts", "tui/packs_test.go"]
+    },
+    "1154": {
+      "title": "Rogue: level 6",
+      "pr": 2354,
+      "outputs": ["Rogue 5 to 6, class d8 and total-level XP and proficiency"],
+      "code": ["internal/rules/srd521/advancement.go:Advance", "internal/game/advancement_preview.go:prepareAdvancement", "internal/rules/srd521/multiclass.go:multiclassTransition"],
+      "tests": ["internal/rules/srd521/rogue_progression_test.go:TestRogueLevelRowsFourThroughTwenty"],
+      "integration": ["internal/handlers/advancement_integration_test.go:TestIntegrationRogueLevelRows", "internal/handlers/advancement_integration_test.go:TestIntegrationMulticlassRaise"],
+      "clients": ["frontend/tests/browser/advancement.spec.ts", "frontend/tests/browser/monk-advancement.spec.ts", "tui/packs_test.go"]
+    },
+    "1155": {
+      "title": "Rogue: level 7",
+      "pr": 2354,
+      "outputs": ["Rogue 6 to 7, class d8 and total-level XP and proficiency"],
+      "code": ["internal/rules/srd521/advancement.go:Advance", "internal/game/advancement_preview.go:prepareAdvancement", "internal/rules/srd521/multiclass.go:multiclassTransition"],
+      "tests": ["internal/rules/srd521/rogue_progression_test.go:TestRogueLevelRowsFourThroughTwenty"],
+      "integration": ["internal/handlers/advancement_integration_test.go:TestIntegrationRogueLevelRows", "internal/handlers/advancement_integration_test.go:TestIntegrationMulticlassRaise"],
+      "clients": ["frontend/tests/browser/advancement.spec.ts", "frontend/tests/browser/monk-advancement.spec.ts", "tui/packs_test.go"]
+    },
+    "1156": {
+      "title": "Rogue: level 8",
+      "pr": 2354,
+      "outputs": ["Rogue 7 to 8, class d8 and total-level XP and proficiency"],
+      "code": ["internal/rules/srd521/advancement.go:Advance", "internal/game/advancement_preview.go:prepareAdvancement", "internal/rules/srd521/multiclass.go:multiclassTransition"],
+      "tests": ["internal/rules/srd521/rogue_progression_test.go:TestRogueLevelRowsFourThroughTwenty"],
+      "integration": ["internal/handlers/advancement_integration_test.go:TestIntegrationRogueLevelRows", "internal/handlers/advancement_integration_test.go:TestIntegrationMulticlassRaise"],
+      "clients": ["frontend/tests/browser/advancement.spec.ts", "frontend/tests/browser/monk-advancement.spec.ts", "tui/packs_test.go"]
+    },
+    "1157": {
+      "title": "Rogue: level 9",
+      "pr": 2354,
+      "outputs": ["Rogue 8 to 9, class d8 and total-level XP and proficiency"],
+      "code": ["internal/rules/srd521/advancement.go:Advance", "internal/game/advancement_preview.go:prepareAdvancement", "internal/rules/srd521/multiclass.go:multiclassTransition"],
+      "tests": ["internal/rules/srd521/rogue_progression_test.go:TestRogueLevelRowsFourThroughTwenty"],
+      "integration": ["internal/handlers/advancement_integration_test.go:TestIntegrationRogueLevelRows", "internal/handlers/advancement_integration_test.go:TestIntegrationMulticlassRaise"],
+      "clients": ["frontend/tests/browser/advancement.spec.ts", "frontend/tests/browser/monk-advancement.spec.ts", "tui/packs_test.go"]
+    },
+    "1158": {
+      "title": "Rogue: level 10",
+      "pr": 2354,
+      "outputs": ["Rogue 9 to 10, class d8 and total-level XP and proficiency"],
+      "code": ["internal/rules/srd521/advancement.go:Advance", "internal/game/advancement_preview.go:prepareAdvancement", "internal/rules/srd521/multiclass.go:multiclassTransition"],
+      "tests": ["internal/rules/srd521/rogue_progression_test.go:TestRogueLevelRowsFourThroughTwenty"],
+      "integration": ["internal/handlers/advancement_integration_test.go:TestIntegrationRogueLevelRows", "internal/handlers/advancement_integration_test.go:TestIntegrationMulticlassRaise"],
+      "clients": ["frontend/tests/browser/advancement.spec.ts", "frontend/tests/browser/monk-advancement.spec.ts", "tui/packs_test.go"]
+    },
+    "1159": {
+      "title": "Rogue: level 11",
+      "pr": 2354,
+      "outputs": ["Rogue 10 to 11, class d8 and total-level XP and proficiency"],
+      "code": ["internal/rules/srd521/advancement.go:Advance", "internal/game/advancement_preview.go:prepareAdvancement", "internal/rules/srd521/multiclass.go:multiclassTransition"],
+      "tests": ["internal/rules/srd521/rogue_progression_test.go:TestRogueLevelRowsFourThroughTwenty"],
+      "integration": ["internal/handlers/advancement_integration_test.go:TestIntegrationRogueLevelRows", "internal/handlers/advancement_integration_test.go:TestIntegrationMulticlassRaise"],
+      "clients": ["frontend/tests/browser/advancement.spec.ts", "frontend/tests/browser/monk-advancement.spec.ts", "tui/packs_test.go"]
+    },
+    "1160": {
+      "title": "Rogue: level 12",
+      "pr": 2354,
+      "outputs": ["Rogue 11 to 12, class d8 and total-level XP and proficiency"],
+      "code": ["internal/rules/srd521/advancement.go:Advance", "internal/game/advancement_preview.go:prepareAdvancement", "internal/rules/srd521/multiclass.go:multiclassTransition"],
+      "tests": ["internal/rules/srd521/rogue_progression_test.go:TestRogueLevelRowsFourThroughTwenty"],
+      "integration": ["internal/handlers/advancement_integration_test.go:TestIntegrationRogueLevelRows", "internal/handlers/advancement_integration_test.go:TestIntegrationMulticlassRaise"],
+      "clients": ["frontend/tests/browser/advancement.spec.ts", "frontend/tests/browser/monk-advancement.spec.ts", "tui/packs_test.go"]
+    },
+    "1161": {
+      "title": "Rogue: level 13",
+      "pr": 2354,
+      "outputs": ["Rogue 12 to 13, class d8 and total-level XP and proficiency"],
+      "code": ["internal/rules/srd521/advancement.go:Advance", "internal/game/advancement_preview.go:prepareAdvancement", "internal/rules/srd521/multiclass.go:multiclassTransition"],
+      "tests": ["internal/rules/srd521/rogue_progression_test.go:TestRogueLevelRowsFourThroughTwenty"],
+      "integration": ["internal/handlers/advancement_integration_test.go:TestIntegrationRogueLevelRows", "internal/handlers/advancement_integration_test.go:TestIntegrationMulticlassRaise"],
+      "clients": ["frontend/tests/browser/advancement.spec.ts", "frontend/tests/browser/monk-advancement.spec.ts", "tui/packs_test.go"]
+    },
+    "1162": {
+      "title": "Rogue: level 14",
+      "pr": 2354,
+      "outputs": ["Rogue 13 to 14, class d8 and total-level XP and proficiency"],
+      "code": ["internal/rules/srd521/advancement.go:Advance", "internal/game/advancement_preview.go:prepareAdvancement", "internal/rules/srd521/multiclass.go:multiclassTransition"],
+      "tests": ["internal/rules/srd521/rogue_progression_test.go:TestRogueLevelRowsFourThroughTwenty"],
+      "integration": ["internal/handlers/advancement_integration_test.go:TestIntegrationRogueLevelRows", "internal/handlers/advancement_integration_test.go:TestIntegrationMulticlassRaise"],
+      "clients": ["frontend/tests/browser/advancement.spec.ts", "frontend/tests/browser/monk-advancement.spec.ts", "tui/packs_test.go"]
+    },
+    "1163": {
+      "title": "Rogue: level 15",
+      "pr": 2354,
+      "outputs": ["Rogue 14 to 15, class d8 and total-level XP and proficiency"],
+      "code": ["internal/rules/srd521/advancement.go:Advance", "internal/game/advancement_preview.go:prepareAdvancement", "internal/rules/srd521/multiclass.go:multiclassTransition"],
+      "tests": ["internal/rules/srd521/rogue_progression_test.go:TestRogueLevelRowsFourThroughTwenty"],
+      "integration": ["internal/handlers/advancement_integration_test.go:TestIntegrationRogueLevelRows", "internal/handlers/advancement_integration_test.go:TestIntegrationMulticlassRaise"],
+      "clients": ["frontend/tests/browser/advancement.spec.ts", "frontend/tests/browser/monk-advancement.spec.ts", "tui/packs_test.go"]
+    },
+    "1164": {
+      "title": "Rogue: level 16",
+      "pr": 2354,
+      "outputs": ["Rogue 15 to 16, class d8 and total-level XP and proficiency"],
+      "code": ["internal/rules/srd521/advancement.go:Advance", "internal/game/advancement_preview.go:prepareAdvancement", "internal/rules/srd521/multiclass.go:multiclassTransition"],
+      "tests": ["internal/rules/srd521/rogue_progression_test.go:TestRogueLevelRowsFourThroughTwenty"],
+      "integration": ["internal/handlers/advancement_integration_test.go:TestIntegrationRogueLevelRows", "internal/handlers/advancement_integration_test.go:TestIntegrationMulticlassRaise"],
+      "clients": ["frontend/tests/browser/advancement.spec.ts", "frontend/tests/browser/monk-advancement.spec.ts", "tui/packs_test.go"]
+    },
+    "1165": {
+      "title": "Rogue: level 17",
+      "pr": 2354,
+      "outputs": ["Rogue 16 to 17, class d8 and total-level XP and proficiency"],
+      "code": ["internal/rules/srd521/advancement.go:Advance", "internal/game/advancement_preview.go:prepareAdvancement", "internal/rules/srd521/multiclass.go:multiclassTransition"],
+      "tests": ["internal/rules/srd521/rogue_progression_test.go:TestRogueLevelRowsFourThroughTwenty"],
+      "integration": ["internal/handlers/advancement_integration_test.go:TestIntegrationRogueLevelRows", "internal/handlers/advancement_integration_test.go:TestIntegrationMulticlassRaise"],
+      "clients": ["frontend/tests/browser/advancement.spec.ts", "frontend/tests/browser/monk-advancement.spec.ts", "tui/packs_test.go"]
+    },
+    "1166": {
+      "title": "Rogue: level 18",
+      "pr": 2354,
+      "outputs": ["Rogue 17 to 18, class d8 and total-level XP and proficiency"],
+      "code": ["internal/rules/srd521/advancement.go:Advance", "internal/game/advancement_preview.go:prepareAdvancement", "internal/rules/srd521/multiclass.go:multiclassTransition"],
+      "tests": ["internal/rules/srd521/rogue_progression_test.go:TestRogueLevelRowsFourThroughTwenty"],
+      "integration": ["internal/handlers/advancement_integration_test.go:TestIntegrationRogueLevelRows", "internal/handlers/advancement_integration_test.go:TestIntegrationMulticlassRaise"],
+      "clients": ["frontend/tests/browser/advancement.spec.ts", "frontend/tests/browser/monk-advancement.spec.ts", "tui/packs_test.go"]
+    },
+    "1167": {
+      "title": "Rogue: level 19",
+      "pr": 2354,
+      "outputs": ["Rogue 18 to 19, class d8 and total-level XP and proficiency"],
+      "code": ["internal/rules/srd521/advancement.go:Advance", "internal/game/advancement_preview.go:prepareAdvancement", "internal/rules/srd521/multiclass.go:multiclassTransition"],
+      "tests": ["internal/rules/srd521/rogue_progression_test.go:TestRogueLevelRowsFourThroughTwenty"],
+      "integration": ["internal/handlers/advancement_integration_test.go:TestIntegrationRogueLevelRows", "internal/handlers/advancement_integration_test.go:TestIntegrationMulticlassRaise"],
+      "clients": ["frontend/tests/browser/advancement.spec.ts", "frontend/tests/browser/monk-advancement.spec.ts", "tui/packs_test.go"]
+    },
+    "1168": {
+      "title": "Rogue: level 20",
+      "pr": 2354,
+      "outputs": ["Rogue 19 to 20, class d8 and total-level XP and proficiency"],
+      "code": ["internal/rules/srd521/advancement.go:Advance", "internal/game/advancement_preview.go:prepareAdvancement", "internal/rules/srd521/multiclass.go:multiclassTransition"],
+      "tests": ["internal/rules/srd521/rogue_progression_test.go:TestRogueLevelRowsFourThroughTwenty"],
+      "integration": ["internal/handlers/advancement_integration_test.go:TestIntegrationRogueLevelRows"],
+      "clients": ["frontend/tests/browser/advancement.spec.ts", "frontend/tests/browser/monk-advancement.spec.ts", "tui/packs_test.go"]
+    },
+    "1169": {
+      "title": "Rogue: later 1",
+      "pr": 2344,
+      "outputs": ["Fighter 4 enters Rogue 1 at total level 5 with reduced proficiencies"],
+      "code": ["internal/rules/srd521/advancement.go:Advance", "internal/game/advancement_preview.go:prepareAdvancement", "internal/rules/srd521/multiclass.go:multiclassTransition"],
+      "tests": ["internal/rules/srd521/rogue_progression_test.go:TestFighterFourEntersRogueOne"],
+      "integration": ["internal/handlers/advancement_integration_test.go:TestIntegrationMulticlassEntry"],
+      "clients": ["frontend/tests/browser/advancement.spec.ts", "frontend/tests/browser/monk-advancement.spec.ts", "tui/packs_test.go"]
     }
   },
   "gates": [
+    {
+      "issue": 1095,
+      "tracker": 2158,
+      "title": "Qualify finite Rogue levels contracts",
+      "inputs": [1149, 1150, 1151, 1152, 1153, 1154, 1155, 1156, 1157, 1158, 1159, 1160, 1161, 1162, 1163, 1164, 1165, 1166, 1167, 1168, 1169],
+      "consumers": 21,
+      "unblocks": "The isolated level rows required by #1093. Each fixture advances once. Production creation and full class qualification remain unavailable."
+    },
     {
       "issue": 1097,
       "tracker": 2158,
@@ -1246,7 +1443,16 @@
       "tracker": 2158,
       "title": "Qualify finite Rogue features contracts",
       "missing": [
-        "40 of 40 blockers not done: Rogue features #1098-#1136 and #1143"
+        "#1126 needs confirmed Fast Hands object checks with trusted targets.",
+        "#1136 needs a playable second turn with independent action costs in the first round."
+      ]
+    },
+    {
+      "issue": 1096,
+      "tracker": 2158,
+      "title": "Qualify finite Rogue shared contracts",
+      "missing": [
+        "#1138 needs confirmed operations on a trusted lock, trap and pocket. A generic tool check does not bind the object."
       ]
     },
     {

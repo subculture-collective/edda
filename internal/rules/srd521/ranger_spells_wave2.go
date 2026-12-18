@@ -327,7 +327,7 @@ func applyWave2Effects(sheet *CharacterSheet, effects []RangerEffect, recipient 
 	}
 	for _, c := range coverageCapabilities {
 		if _, ok := governingRangerEffect(effects, c.spell, recipient, now); ok {
-			sheet.Capabilities = append(sheet.Capabilities, Capability{ID: c.spell, Label: c.label, SourceID: SourceID(c.spell)})
+			sheet.Capabilities = append(sheet.Capabilities, Capability{ID: c.spell, Label: c.label, SourceID: SourceID(c.spell), Playable: c.spell == JumpSpell})
 		}
 	}
 	applyCoverageSenses(sheet, effects, recipient, now)

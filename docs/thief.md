@@ -1,6 +1,6 @@
-# Thief (#1108, #1126–#1133, #1135, #1136, #1138–#1148)
+# Thief (#1108, #1126–#1136, #1138–#1148)
 
-Part of #2158. SRD 5.2.1 PDF pp. 64, 94, 98-99, 102-103, 216, 223, 238, 244 and 251
+Part of #2158. SRD 5.2.1 PDF pp. 64, 94, 98-99, 102-106, 143-144, 206, 216, 223, 238, 244 and 251
 (adapted, see [the source pin and attribution](srd-5.2.1-conformance.md)). The
 Thief is the Rogue's one subclass, chosen at Rogue level 3. It runs on the
 isolated [Rogue fixture](rogue.md) (`features.subclass: "thief"`) and, as a
@@ -103,15 +103,18 @@ becomes 4d6). It needs a hidden Rogue to mean anything:
   spell on their class list and, above the level they can normally cast, a check
   with their spellcasting ability, whose failure removes the spell. A spell whose
   effect Edda does not play (`EffectQualified` false) is refused before any roll.
-  Edda has no inventory write for a scroll, and the real spell effect is the
-  caller's.
+  The item action saves the spell effect and consumes the scroll together.
 - **Aid scroll** (`ScrollAid`): DC 12, up to three creatures within 30 feet, +5 to
   Hit Point maximum and current Hit Points for 8 hours through the Aid spell's
   own stacking. Four targets or 31 feet are refused before any roll.
 - **Detect Magic scroll** (`ScrollDetectMagic`, `StudyScrollDetectMagic`):
   Intelligence, a concentration of up to 10 minutes, no slot, no Ritual; the study
   discloses only visible sensed subjects.
-- **Light scroll (#1134) is not done**: Edda has no Light spell (#967).
+- **Light scroll (#1134)**. A level 13 or higher Thief chooses a color and
+  touches one eligible object. The scroll supplies the cantrip. The Thief
+  spends no slot, gains no Spellcasting feature and makes no Arcana check.
+  Casting again replaces the previous Light. Incapacitation blocks voluntary
+  dismissal and leaves the light shining until it expires or is covered.
 
 ## Items worn while attuned (#1144–#1147)
 
@@ -125,11 +128,10 @@ becomes 4d6). It needs a hidden Rogue to mean anything:
 - **Ring of Jumping** (#1146): `CastRingOfJumping` casts the Jump spell's own
   1-minute effect on the wearer only, with the Bonus Action, from an owned, worn,
   attuned ring, with no slot, charge or component. Taking the ring off prevents
-  new casts and leaves a cast already made to its expiry. `SpellJumpCost`: one
-  jump a turn, up to 30 feet, for 10 feet of movement however far (20 feet costs
-  10). It stores nothing yet, and the encounter has no jump to spend it on. It
-  rests on the Jump spell (#1064), which the spell-coverage wave (#2341)
-  already put in `main`, though that issue is not ticked.
+  new casts and leaves the current effect in place. On each of the wearer's
+  turns, one jump of 1 to 30 feet costs 10 feet of movement. A 20-foot jump
+  counts as 20 feet moved for Steady Aim. This movement leaves the range to
+  the opponent unchanged.
 
 ## Thief's Reflexes (#1136)
 
@@ -141,10 +143,13 @@ turn is not played.
 
 ## Controls and verification
 
-The only control is Stealth Attack in the web client's weapon attack menu. The
-sheet lists the other features as read only.
+The web weapon attack menu offers Stealth Attack. The [item controls](item-activation.md)
+handle the ring and scroll. With Jump active, choose a distance in the web
+action menu or use `/jump FEET` in the terminal. Review the cost before
+confirming. The other features are read only on the sheet.
 
 Tests: `thief_test.go`, `thief_items_test.go`, `use_magic_device_test.go`,
 `rogue_progression_test.go`, `combat/hide_test.go`, `frontend/tests/ActionPreview.test.tsx`;
 PostgreSQL `TestIntegrationSubclassChoice` (Thief), the class and multiclass
-advancement tables (Rogue) and `TestIntegrationThiefStealthAttackHoldsHideThroughTheTurn`.
+advancement tables (Rogue), `TestIntegrationThiefScrollLight`,
+`TestIntegrationRingJumpMovement` and `TestIntegrationThiefStealthAttackHoldsHideThroughTheTurn`.

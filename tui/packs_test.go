@@ -20,7 +20,15 @@ type packMock struct{ tacticalMock }
 func (m *packMock) PreviewPack(_ context.Context, _, id uuid.UUID) (*game.ActionPreview, error) {
 	return &game.ActionPreview{Available: true, ExpectedRevision: "revision", Intent: game.ActionIntent{Kind: srd521.ItemUse, EntryID: id.String() + ":unpack"}}, nil
 }
-func TestTUIUnpack(t *testing.T) {
+func (m *packMock) PreviewItemUse(_ context.Context, _, id uuid.UUID) (*game.ActionPreview, error) {
+	return &game.ActionPreview{Available: true, ExpectedRevision: "ring", Intent: game.ActionIntent{Kind: srd521.ItemUse, EntryID: id.String()}}, nil
+}
+
+func TestTUIUnpack(t *testing.T)        { testItemConfirmation(t, "unpack", ":unpack") }
+func TestTUIRingOfJumping(t *testing.T) { testItemConfirmation(t, "item", "") }
+
+func testItemConfirmation(t *testing.T, command, suffix string) {
+	t.Helper()
 	m := &packMock{}
 	m.fail = true
 	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
@@ -37,18 +45,18 @@ func TestTUIUnpack(t *testing.T) {
 	}
 
 	id := uuid.New().String()
-	send("/unpack " + id)
-	send("/cancel-unpack")
-	send("/confirm-unpack")
+	send("/" + command + " " + id)
+	send("/cancel-" + command)
+	send("/confirm-" + command)
 	if len(m.requests) != 0 {
 		t.Fatal("cancel committed")
 	}
-	send("/unpack " + id)
-	send("/confirm-unpack")
+	send("/" + command + " " + id)
+	send("/confirm-" + command)
 	m.fail = false
-	send("/confirm-unpack")
-	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].Intent.EntryID != id+":unpack" || a.records.pack != nil {
-		t.Fatal("unpack retry", m.requests)
+	send("/confirm-" + command)
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].Intent.EntryID != id+suffix || a.records.pack != nil {
+		t.Fatal(command+" retry", m.requests)
 	}
 }
 
@@ -88,9 +96,16 @@ func TestTUIUtilize(t *testing.T) {
 }
 
 func (m *packMock) PreviewAdvancement(_ context.Context, _ uuid.UUID, choice string) (*game.ActionPreview, error) {
+	if choice == "roll" {
+		return &game.ActionPreview{Available: true, ExpectedRevision: "rogue-advancement", Options: []string{"Rogue 4 to 5", "Roll d8 HP"}, Intent: game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: choice}}, nil
+	}
 	return &game.ActionPreview{Available: true, ExpectedRevision: "monk-advancement", Options: []string{"Raise Monk from class level 1 to 2"}, Intent: game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: choice}}, nil
 }
-func TestTUIMonkAdvancement(t *testing.T) {
+func TestTUIMonkAdvancement(t *testing.T)  { testTUIAdvancement(t, "fixed", "monk-advancement") }
+func TestTUIRogueAdvancement(t *testing.T) { testTUIAdvancement(t, "roll", "rogue-advancement") }
+
+func testTUIAdvancement(t *testing.T, choice, revision string) {
+	t.Helper()
 	m := &packMock{}
 	m.fail = true
 	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
@@ -106,17 +121,17 @@ func TestTUIMonkAdvancement(t *testing.T) {
 		}
 	}
 
-	send("/advance fixed")
+	send("/advance " + choice)
 	send("/cancel-advance")
 	send("/confirm-advance")
 	if len(m.requests) != 0 {
 		t.Fatal("cancel committed")
 	}
-	send("/advance fixed")
+	send("/advance " + choice)
 	send("/confirm-advance")
 	m.fail = false
 	send("/confirm-advance")
-	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].Intent.EntryID != "fixed" || m.requests[0].Intent.Kind != srd521.AdvanceLevel || a.records.pack != nil {
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].Intent.EntryID != choice || m.requests[0].ExpectedRevision != revision || m.requests[0].Intent.Kind != srd521.AdvanceLevel || a.records.pack != nil {
 		t.Fatal("advancement retry", m.requests)
 	}
 }

@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
-	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
+	"git.subcult.tv/subculture-collective/edda/internal/db"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
@@ -18,18 +18,22 @@ import (
 )
 
 // LightEntryPrefix selects a Light cast: EntryID is this prefix followed by
-// one color from srd521.LightColors. The target is one object the caster carries.
+// one color from srd521.LightColors. The target is one eligible object the
+// caster carries or that is unattended.
 const LightEntryPrefix = "light:"
 
 // lightObjectTypes are the item types that can hold the spell. Consumables
 // and quest items are excluded: their use or removal is not modelled.
 const lightObjectTypes = `('weapon','armor','misc')`
 
-// LightObject is one object the caster carries, revalidated in this snapshot.
+// LightObject is one object the caster can touch in this limited fixture,
+// revalidated in this snapshot. It is either carried by the caster or has no
+// holder. Objects held by anyone else are deliberately absent.
 type LightObject struct {
 	ID        uuid.UUID
 	Name      string
 	UpdatedAt time.Time
+	Carried   bool
 }
 
 // LightObject returns only an object listed in this preparation snapshot.
@@ -52,7 +56,7 @@ func isLightCover(kind string) bool {
 }
 
 // ApplyLight drops an ended Light from the sheet and names the object the
-// caster still carries.
+// caster can still reach.
 func ApplyLight(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, now int, sheet *srd521.CharacterSheet) error {
 	if !sheet.Light.Active(now) {
 		sheet.Light = nil
@@ -62,8 +66,17 @@ func ApplyLight(ctx context.Context, database statedb.DBTX, campaign, actor uuid
 	if err != nil {
 		return nil
 	}
-	sheet.LightItem, _, err = lightItemName(ctx, database, campaign, actor, item, false)
-	return err
+	objects, err := readLightObjects(ctx, database, campaign, actor, false)
+	if err != nil {
+		return err
+	}
+	for _, object := range objects {
+		if object.ID == item {
+			sheet.LightItem = object.Name
+			break
+		}
+	}
+	return nil
 }
 
 // LightColor returns the explicit color named by a Light cast entry.
@@ -84,12 +97,20 @@ type LightEmitter struct {
 
 func readLightEffect(stats []byte) *srd521.LightEffect {
 	var envelope struct {
-		Build srd521.Build `json:"srd521"`
+		Build  srd521.Build        `json:"srd521"`
+		Scroll *srd521.LightEffect `json:"srd521_scroll_light"`
 	}
-	if json.Unmarshal(stats, &envelope) != nil || envelope.Build.Casting == nil || envelope.Build.Casting.Light.Validate() != nil {
+	if json.Unmarshal(stats, &envelope) != nil {
 		return nil
 	}
-	return envelope.Build.Casting.Light
+	if envelope.Build.Casting != nil {
+		if envelope.Build.Casting.Light.Validate() == nil {
+			return envelope.Build.Casting.Light
+		}
+	} else if envelope.Build.Class == "rogue" && envelope.Scroll.Validate() == nil {
+		return envelope.Scroll
+	}
+	return nil
 }
 
 func lightItemName(ctx context.Context, database statedb.DBTX, campaign, actor, item uuid.UUID, lock bool) (string, bool, error) {
@@ -97,7 +118,7 @@ func lightItemName(ctx context.Context, database statedb.DBTX, campaign, actor, 
 	if lock {
 		locking = " FOR UPDATE"
 	}
-	rows, err := database.Query(ctx, `SELECT name FROM items WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND quantity=1 AND item_type IN `+lightObjectTypes+locking, dbutil.ToPgtype(item), dbutil.ToPgtype(campaign), dbutil.ToPgtype(actor))
+	rows, err := database.Query(ctx, `SELECT name FROM items WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND quantity=1 AND item_type IN `+lightObjectTypes+locking, db.ToPgUUID(item), db.ToPgUUID(campaign), db.ToPgUUID(actor))
 	if err != nil {
 		return "", false, err
 	}
@@ -151,8 +172,8 @@ func prepareLight(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		return result, nil
 	}
 	p.Available, p.Modifier = false, nil
-	p.Reason = "Choose Light with an explicit color on one object you carry."
-	if intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
+	p.Reason = "Choose Light with an explicit color on one object you carry or that is unattended."
+	if intent != (ActionIntent{ActorID: pc.ID, Kind: intent.Kind, EntryID: intent.EntryID}) {
 		return result, nil
 	}
 	if result.Clock, err = ReadSpellClock(ctx, database, campaign.ID); err != nil {
@@ -163,56 +184,48 @@ func prepareLight(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		return nil, err
 	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	if err != nil || sheet.Spellcasting == nil {
+	if err != nil {
 		return result, nil
 	}
 	var spell *srd521.Spell
-	for i := range sheet.Spellcasting.Spells {
-		if sheet.Spellcasting.Spells[i].ID == srd521.LightSpell {
-			spell = &sheet.Spellcasting.Spells[i]
+	if sheet.Spellcasting != nil {
+		for i := range sheet.Spellcasting.Spells {
+			if sheet.Spellcasting.Spells[i].ID == srd521.LightSpell {
+				spell = &sheet.Spellcasting.Spells[i]
+			}
 		}
-	}
-	if spell == nil {
-		p.Reason = "This caster does not know Light."
-		return result, nil
 	}
 	current := readLightEffect(pc.Stats)
 	if !current.Active(result.Clock) {
 		current = nil
 	}
-	currentItem, carried := "", false
-	if current != nil {
-		if id, err := uuid.Parse(current.ItemID); err == nil {
-			name, ok, err := lightItemName(ctx, database, campaign.ID, pc.ID, id, lock)
-			if err != nil {
-				return nil, err
-			}
-			if ok {
-				currentItem, carried = name, true
-			}
-		}
-		if currentItem == "" {
-			currentItem = "an object you no longer carry"
-		}
-	}
-	result.Light, result.LightItem = current, currentItem
-	if intent.Kind == srd521.SpellCast {
+	if intent.Kind == srd521.SpellCast || current != nil {
 		result.LightObjects, err = readLightObjects(ctx, database, campaign.ID, pc.ID, lock)
 		if err != nil {
 			return nil, err
 		}
 	}
+	currentItem, reachable := "", false
+	if current != nil {
+		currentItem = "an object you no longer carry"
+		if id, err := uuid.Parse(current.ItemID); err == nil {
+			if object := result.LightObject(id); object != nil {
+				currentItem, reachable = object.Name, true
+			}
+		}
+	}
+	result.Light, result.LightItem = current, currentItem
 	encoded, err := json.Marshal([]any{p.ExpectedRevision, result.Clock, encounter, current, currentItem, result.LightObjects})
 	if err != nil {
 		return nil, err
 	}
 	p.ExpectedRevision = fmt.Sprintf("light-v1:%x", sha256.Sum256(encoded))
-	if encounter != nil && encounter.Status == "active" {
+	if encounter != nil && encounter.Status == "active" && intent.Kind != srd521.DismissLight {
 		p.Reason = "Light is supported outside encounters."
 		return result, nil
 	}
 	p.CostStatus = "fixture-only"
-	p.SourceIDs = []string{"srd-5.2.1:content/spells/light", "srd-5.2.1:content/feats/magic-initiate"}
+	p.SourceIDs = []string{"srd-5.2.1:content/spells/light"}
 	if isLightCover(intent.Kind) {
 		if intent.EntryID != "" {
 			return result, nil
@@ -221,8 +234,8 @@ func prepareLight(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		switch {
 		case current == nil:
 			p.Reason = "No active Light to cover or uncover."
-		case !carried:
-			p.Reason = "Only the holder can cover or uncover the lit object; you no longer carry it."
+		case !reachable:
+			p.Reason = "You no longer carry the object and cannot reach it unattended."
 		case current.Covered && covered:
 			p.Reason = "Your Light is already covered."
 		case !current.Covered && !covered:
@@ -254,23 +267,26 @@ func prepareLight(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		p.Reason = "Choose an explicit Light color: " + strings.Join(srd521.LightColors, ", ") + "."
 		return result, nil
 	}
+	if spell == nil {
+		p.Reason = "This caster does not know Light."
+		return result, nil
+	}
 	if !spell.ComponentsAvailable {
 		p.Reason = "Light requires its verbal component and a focus for its material component."
 		return result, nil
 	}
 	if len(result.LightObjects) == 0 {
-		p.Reason = "Light needs one object you carry. Objects held by anyone else are unavailable."
+		p.Reason = "Light needs one eligible object you carry or that is unattended. Objects held by anyone else are unavailable."
 		return result, nil
 	}
-	for _, object := range result.LightObjects {
-		p.Targets = append(p.Targets, ActionTarget{ID: object.ID, Label: object.Name + " (carried; touch)"})
-	}
-	option := fmt.Sprintf("Light (Magic Initiate cantrip); Magic action; verbal component and Holy Symbol focus; no slot. Touch one object you carry: %s bright light in a 20-foot radius and dim light 20 feet further for one hour (%d campaign seconds), or until you cast it again or dismiss it.", color, srd521.LightDurationSeconds)
+	p.Targets = lightTargets(result.LightObjects)
+	option := fmt.Sprintf("Light (Magic Initiate cantrip); Magic action; verbal component and Holy Symbol focus; no slot. Touch one object you carry or that is unattended: %s bright light in a 20-foot radius and dim light 20 feet further for one hour (%d campaign seconds), or until you cast it again or dismiss it.", color, srd521.LightDurationSeconds)
 	if current != nil {
 		option += fmt.Sprintf(" Ends your current Light on %s.", currentItem)
 	}
 	p.Options = []string{option}
 	p.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
+	p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/feats/magic-initiate")
 	p.Available, p.Reason = true, ""
 	return result, nil
 }
@@ -280,7 +296,23 @@ func readLightObjects(ctx context.Context, database statedb.DBTX, campaign, acto
 	if lock {
 		locking = " FOR UPDATE"
 	}
-	rows, err := database.Query(ctx, `SELECT id,name,updated_at FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity=1 AND item_type IN `+lightObjectTypes+` ORDER BY id`+locking, dbutil.ToPgtype(campaign), dbutil.ToPgtype(actor))
+	// Unattended objects require a trusted, player-visible touch ruling. Do not
+	// offer arbitrary unowned campaign items, whose location, size or existence
+	// may be private. Carried objects remain a local inventory fact.
+	rows, err := database.Query(ctx, `SELECT i.id,i.name,i.updated_at,COALESCE(i.player_character_id=$2,false)
+		FROM items i JOIN player_characters a ON a.id=$2 AND a.campaign_id=$1
+		WHERE i.campaign_id=$1 AND i.quantity=1 AND i.item_type IN `+lightObjectTypes+`
+		AND COALESCE(lower(i.properties->>'size'),'medium') IN ('tiny','small','medium','large') AND (
+			i.player_character_id=$2 OR (
+				i.player_character_id IS NULL
+				AND i.properties->'srd521_light_target'->>'profile'='light-object-v1'
+				AND i.properties->'srd521_light_target'->>'location_id'=a.current_location_id::text
+				AND i.properties->'srd521_light_target' @> '{"visible":true,"known":true}'::jsonb
+				AND jsonb_typeof(i.properties->'srd521_light_target'->'distance_feet')='number'
+				AND i.properties->'srd521_light_target'->>'distance_feet' IN ('0','1','2','3','4','5')
+				AND lower(i.properties->'srd521_light_target'->>'size') IN ('tiny','small','medium','large')
+			)
+		) ORDER BY i.id`+locking, db.ToPgUUID(campaign), db.ToPgUUID(actor))
 	if err != nil {
 		return nil, err
 	}
@@ -288,10 +320,22 @@ func readLightObjects(ctx context.Context, database statedb.DBTX, campaign, acto
 	objects := []LightObject{}
 	for rows.Next() {
 		var object LightObject
-		if err := rows.Scan(&object.ID, &object.Name, &object.UpdatedAt); err != nil {
+		if err := rows.Scan(&object.ID, &object.Name, &object.UpdatedAt, &object.Carried); err != nil {
 			return nil, err
 		}
 		objects = append(objects, object)
 	}
 	return objects, rows.Err()
+}
+
+func lightTargets(objects []LightObject) []ActionTarget {
+	targets := make([]ActionTarget, 0, len(objects))
+	for _, object := range objects {
+		state := "unattended"
+		if object.Carried {
+			state = "carried"
+		}
+		targets = append(targets, ActionTarget{ID: object.ID, Label: object.Name + " (" + state + "; touch)"})
+	}
+	return targets
 }

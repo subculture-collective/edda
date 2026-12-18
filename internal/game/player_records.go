@@ -276,6 +276,9 @@ func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.Pl
 	if err := ApplyFaithAC(ctx, database, campaignID, actor.ID, now, sheet); err != nil {
 		return fmt.Errorf("apply Shield of Faith: %w", err)
 	}
+	if srd521.IsRogueFixture(sheet) {
+		sheet.Light = readLightEffect(pc.Stats)
+	}
 	if err := ApplyLight(ctx, database, campaignID, actor.ID, now, sheet); err != nil {
 		return fmt.Errorf("apply Light: %w", err)
 	}

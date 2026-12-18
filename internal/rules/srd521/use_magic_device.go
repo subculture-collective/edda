@@ -87,7 +87,7 @@ func SpendCharges(sheet *CharacterSheet, cost int, dice Dice) (ChargeSpend, erro
 		return ChargeSpend{}, fmt.Errorf("a property that expends charges costs at least 1")
 	}
 	spend := ChargeSpend{Cost: cost, Spent: cost}
-	if !thiefHas(sheet, FeatureUseMagicDevice) {
+	if !HasUseMagicDevice(sheet) {
 		return spend, nil
 	}
 	if dice == nil {
@@ -126,10 +126,15 @@ type ScrollRequest struct {
 	Interrupted bool
 }
 
+// HasUseMagicDevice checks the passive feature, which has no activation of its own.
+func HasUseMagicDevice(sheet *CharacterSheet) bool {
+	return thiefHas(sheet, FeatureUseMagicDevice)
+}
+
 // ScrollReason names why the scroll can't be read now, or "". Every refusal
 // comes before a die is rolled or a scroll is consumed.
 func ScrollReason(sheet *CharacterSheet, req ScrollRequest) string {
-	thief := thiefHas(sheet, FeatureUseMagicDevice)
+	thief := HasUseMagicDevice(sheet)
 	switch {
 	case !req.Owned || req.ID != SpellScrollID:
 		return "That is not your Spell Scroll."
@@ -179,7 +184,7 @@ func UseScroll(sheet *CharacterSheet, req ScrollRequest, dice Dice) (*ScrollRece
 	if reason := ScrollReason(sheet, req); reason != "" {
 		return nil, fmt.Errorf("%s", reason)
 	}
-	thief := thiefHas(sheet, FeatureUseMagicDevice)
+	thief := HasUseMagicDevice(sheet)
 	r := &ScrollReceipt{Spell: req.Spell, Level: req.Level, SaveDC: ScrollSaveDC(req.Level), AttackBonus: ScrollAttackBonus(req.Level), SourceIDs: []string{spellScrollSource, prefix + "spells/" + req.Spell}, ThiefReading: thief}
 	if req.Interrupted {
 		r.Outcome = ScrollInterrupted
