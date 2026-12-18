@@ -235,6 +235,13 @@ func engineResolutionEventsToAPI(applied []engine.AppliedToolCall) []api.Resolut
 			if json.Unmarshal(call.Result, &result) == nil && result.Receipt != nil && result.Receipt.RulesVersion == "srd-5.2.1" && result.Receipt.Kind == srd521.TacticalMind {
 				out = append(out, api.ResolutionEvent{Type: "srd_tactical_mind", Label: "Tactical Mind", Outcome: result.Receipt.Outcome, Details: map[string]any{"receipt": result.Receipt}})
 			}
+		case "srd_heroic_warrior":
+			var result struct {
+				Receipt *srd521.HeroicWarriorReceipt `json:"receipt"`
+			}
+			if json.Unmarshal(call.Result, &result) == nil && result.Receipt != nil && result.Receipt.Kind == srd521.HeroicWarrior && result.Receipt.RulesVersion == "srd-5.2.1" {
+				out = append(out, api.ResolutionEvent{Type: "srd_heroic_warrior", Label: "Heroic Warrior", Outcome: result.Receipt.Reason, Details: map[string]any{"receipt": result.Receipt}})
+			}
 		case "srd_advancement":
 			var result struct {
 				Receipt *srd521.AdvancementReceipt `json:"receipt"`

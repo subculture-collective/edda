@@ -369,7 +369,7 @@ func TestChampionFixtureSourceBoundaries(t *testing.T) {
 			t.Fatalf("Champion %d: %+v, %v", row.level, s, err)
 		}
 		for _, capability := range s.Capabilities {
-			if capability.Playable != (capability.ID == RemarkableAthlete || capability.ID == ImprovedCritical || capability.ID == SuperiorCritical || capability.ID == HeroicRally) || !strings.Contains(capability.SourceID, "/fighter/champion") {
+			if capability.Playable != (capability.ID == RemarkableAthlete || capability.ID == ImprovedCritical || capability.ID == SuperiorCritical || capability.ID == HeroicRally || capability.ID == HeroicWarrior) || !strings.Contains(capability.SourceID, "/fighter/champion") {
 				t.Fatalf("Champion %d source-only capability: %+v", row.level, capability)
 			}
 		}

@@ -266,7 +266,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if encounter != nil && encounter.AlertSwap != (request.Intent.Kind == combat.EncounterAlertSwap) {
 		return nil, ErrActionRefresh
 	}
-	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterAlertSwap && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterHellishRebuke && request.Intent.Kind != combat.EncounterHuntersDefense && request.Intent.Kind != combat.EncounterShield && request.Intent.Kind != combat.EncounterCounterspell && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != combat.EncounterFate && request.Intent.Kind != srd521.EndConcentration && request.Intent.Kind != srd521.TempHPChoice && request.Intent.Kind != srd521.FailedSaveChoice && !srd521.IsCounterspell(request.Intent.Kind) {
+	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterAlertSwap && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterHellishRebuke && request.Intent.Kind != combat.EncounterHuntersDefense && request.Intent.Kind != combat.EncounterShield && request.Intent.Kind != combat.EncounterCounterspell && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != combat.EncounterFate && request.Intent.Kind != srd521.EndConcentration && request.Intent.Kind != srd521.TempHPChoice && request.Intent.Kind != srd521.HeroicWarrior && request.Intent.Kind != srd521.FailedSaveChoice && !srd521.IsCounterspell(request.Intent.Kind) {
 		var spendErr error
 		bonusBefore := encounter.Budget.BonusAction
 		if request.Intent.Kind == srd521.SpellCast {
@@ -1305,6 +1305,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = choice, "srd_creation_choice", "Creation choice"
 		narrative = choice.Reason
+	} else if request.Intent.Kind == srd521.HeroicWarrior {
+		r, err := confirmHeroicWarrior(ctx, tx, campaignID, pc.ID, prepared.HeroicWarrior, request.Intent, encounter)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label, narrative = r, "srd_heroic_warrior", "Heroic Warrior", r.Reason
 	} else if request.Intent.Kind == srd521.HeroicInspiration {
 		held, err := srd521.DecodeHeroicInspiration(pc.Stats)
 		if err != nil || prepared.Heroic == nil {
@@ -1863,6 +1869,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if request.Intent.Kind == combat.EncounterDecline {
 		payload["reaction_cost"] = 0
 	}
+	var heroicWarriorTurn *srd521.TurnIdentity
 	if encounter != nil {
 		// The action may have started or ended the Emanation.
 		if err := emanation.refresh(ctx, encounter); err != nil {
@@ -1893,6 +1900,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			}
 			if rally != nil {
 				payload["heroic_rally"] = rally
+			}
+			if encounter.Active().ID == pc.ID && srd521.HasHeroicWarrior(sheet) {
+				turn := encounter.TurnIdentity()
+				heroicWarriorTurn = &turn
 			}
 		}
 		// A player turn that starts at 0 HP starts with a Death Saving Throw.
@@ -2113,6 +2124,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	var turn int
 	if err := tx.QueryRow(ctx, `SELECT COALESCE(MAX(turn_number),0)+1 FROM session_logs WHERE campaign_id=$1`, db.ToPgUUID(campaignID)).Scan(&turn); err != nil {
 		return nil, err
+	}
+	if heroicWarriorTurn != nil && encounter != nil && encounter.Status == "active" {
+		opened, err := openHeroicWarrior(ctx, tx, campaignID, pc.ID, *heroicWarriorTurn, turn)
+		if err != nil {
+			return nil, err
+		}
+		if opened {
+			narrative += " Heroic Warrior is available before your next action."
+		}
 	}
 	result := &TurnResult{ActionID: request.ActionID, TurnNumber: turn, Narrative: narrative, AppliedToolCalls: []AppliedToolCall{{Tool: tool, Result: encoded}}}
 	resultData, err := json.Marshal(result)

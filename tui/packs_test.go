@@ -480,3 +480,39 @@ func TestTerminalElementalsAttackRetry(t *testing.T) {
 		t.Fatal("attack retry", m.requests)
 	}
 }
+
+type heroicWarriorMock struct{ packMock }
+
+func (m *heroicWarriorMock) PreviewHeroicWarrior(_ context.Context, _ uuid.UUID, choice string) (*game.ActionPreview, error) {
+	return &game.ActionPreview{Available: true, ExpectedRevision: "heroic-start", Intent: game.ActionIntent{Kind: srd521.HeroicWarrior, EntryID: choice}, Options: []string{"Heroic Warrior at the start of this turn."}}, nil
+}
+func TestTUIHeroicWarriorChoice(t *testing.T) {
+	m := &heroicWarriorMock{}
+	m.fail = true
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 170, Height: 55})
+	a = model.(App)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/heroic-warrior decline")
+	if a.records.pack == nil || a.records.pack.Intent.EntryID != srd521.HeroicWarriorDecline {
+		t.Fatal("decline preview missing")
+	}
+	send("/cancel-heroic-warrior")
+	if len(m.requests) != 0 || a.records.pack != nil {
+		t.Fatal("cancel committed decline")
+	}
+	send("/heroic-warrior gain")
+	send("/confirm-heroic-warrior")
+	m.fail = false
+	send("/confirm-heroic-warrior")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].Intent.EntryID != srd521.HeroicWarriorGain || a.records.pack != nil {
+		t.Fatal("gain retry changed")
+	}
+}
