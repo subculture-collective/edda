@@ -22,6 +22,7 @@ export function TravelReceipt({ receipt }: { readonly receipt: ExtendedReceipt }
     <p>Campaign time {formatCampaignSeconds(receipt.time_before)} → {formatCampaignSeconds(receipt.time_after)}. {dayChanged ? `Departure day travel ${duration(receipt.day_travel_before)}; arrival day travel ${duration(receipt.day_travel_after)}.` : `Travel today ${duration(receipt.day_travel_before)} → ${duration(receipt.day_travel_after)}.`}</p>
     <p>Pace effect while travelling: {plan.effects.join('; ')}.</p>
     {receipt.check ? <><p>{plan.check_label}</p><CheckReceipt receipt={receipt.check} /></> : <p>{receipt.extended_travel ? 'No declared departure check.' : 'No checks were made during the segment.'}</p>}
+    {receipt.foraging && <p>{receipt.foraging.rations_granted > 0 ? `Foraging granted ${receipt.foraging.rations_granted} ration units.` : 'No ration yield found.'}</p>}
     {receipt.extended_travel && <section aria-label="Your Extended Travel saves">
       {!receipt.extended_saves?.length && <p>Your travel did not reach an extra-hour saving throw this segment.</p>}
       {receipt.extended_saves?.map(save => <div key={`${save.day}:${save.hour}`}>

@@ -24,6 +24,10 @@ func confirmUtility(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
 	}
 	switch spell.ID {
+	case srd521.GlibnessSpell:
+		return confirmGlibness(ctx, tx, campaignID, pc, plan, request, r)
+	case srd521.SpeakDeadSpell:
+		return confirmSpeakDead(ctx, tx, campaignID, pc, plan, first, request, r)
 	case srd521.ContactOtherPlaneSpell:
 		return confirmContactOtherPlane(ctx, tx, campaignID, pc, plan, request, r, dice)
 	case srd521.IdentifySpell:

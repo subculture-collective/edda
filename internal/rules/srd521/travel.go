@@ -87,19 +87,23 @@ const feetPerMile = 5280
 // TravelRoute is the declared fact set for one connection. Nothing is inferred
 // from the connection's travel_time prose.
 type TravelRoute struct {
-	SpecialHours *int             `json:"special_hours,omitempty"`
-	Scale        string           `json:"scale,omitempty"`
-	PaceCheck    *TravelPaceCheck `json:"pace_check,omitempty"`
-	ForestCheck  string           `json:"forest_check,omitempty"`
-	TrackingDC   *int             `json:"tracking_dc,omitempty"`
-	Profile      string           `json:"profile"`
-	DistanceFeet *int             `json:"distance_feet"`
-	Terrain      string           `json:"terrain"`
-	GoodRoad     *bool            `json:"good_road"`
+	AltitudeFeet      *int             `json:"altitude_feet,omitempty"`
+	SpecialHours      *int             `json:"special_hours,omitempty"`
+	Scale             string           `json:"scale,omitempty"`
+	PaceCheck         *TravelPaceCheck `json:"pace_check,omitempty"`
+	ForestCheck       string           `json:"forest_check,omitempty"`
+	TrackingDC        *int             `json:"tracking_dc,omitempty"`
+	Profile           string           `json:"profile"`
+	DistanceFeet      *int             `json:"distance_feet"`
+	Terrain           string           `json:"terrain"`
+	GoodRoad          *bool            `json:"good_road"`
+	ForageRations     *int             `json:"forage_rations,omitempty"`
+	ForageDeclaration string           `json:"forage_declaration,omitempty"`
 }
 
 // TravelPlan is the derived, inspectable result of one route at one pace.
 type TravelPlan struct {
+	AltitudeFeet     *int     `json:"altitude_feet,omitempty"`
 	SpecialHours     int      `json:"special_hours,omitempty"`
 	SpecialSpeed     int      `json:"special_speed,omitempty"`
 	SpecialMPH       float64  `json:"special_mph,omitempty"`
@@ -127,6 +131,9 @@ func (e TravelUnresolved) Error() string { return e.Reason }
 // PlanTravel derives one segment, failing closed on undeclared or unknown
 // facts and on routes that one hour at the chosen pace cannot cover.
 func PlanTravel(route TravelRoute, pace string) (*TravelPlan, error) {
+	if (route.ForageRations != nil || route.ForageDeclaration != "") && route.ForestCheck != "foraging" {
+		return nil, TravelUnresolved{"A foraging yield belongs only to a declared Forest Foraging check."}
+	}
 	if route.SpecialHours != nil {
 		return nil, TravelUnresolved{"This route requires qualified special movement."}
 	}
@@ -181,6 +188,11 @@ func PlanTravel(route TravelRoute, pace string) (*TravelPlan, error) {
 			return nil, TravelUnresolved{"Unsupported forest check declaration."}
 		}
 		switch route.ForestCheck {
+		case "foraging":
+			if route.ForageRations == nil || *route.ForageRations < 1 || *route.ForageRations > 2147483647 || route.Scale != "" || route.PaceCheck != nil || route.TrackingDC != nil {
+				return nil, TravelUnresolved{"Foraging requires an explicit positive number of ration units on an ordinary forest route."}
+			}
+			plan.CheckLabel, plan.CheckSkill, plan.CheckDC = "Foraging", "survival", 10
 		case "navigation":
 			plan.CheckLabel, plan.CheckSkill, plan.CheckDC = "Navigation", "survival", 15
 		case "search-known-trail":
@@ -219,10 +231,11 @@ func PlanTravel(route TravelRoute, pace string) (*TravelPlan, error) {
 // TravelDay is the server-owned record of travel time on one campaign day,
 // stored at stats.srd521_travel.
 type TravelDay struct {
-	Previous []TravelPastDay      `json:"previous,omitempty"`
-	Saves    []ExtendedTravelSave `json:"saves,omitempty"`
-	Day      int                  `json:"day"`
-	Seconds  int                  `json:"seconds"`
+	AltitudeSeconds int                  `json:"altitude_seconds,omitempty"`
+	Previous        []TravelPastDay      `json:"previous,omitempty"`
+	Saves           []ExtendedTravelSave `json:"saves,omitempty"`
+	Day             int                  `json:"day"`
+	Seconds         int                  `json:"seconds"`
 }
 
 // TravelledOn returns the travel seconds already recorded on the day of now.
@@ -233,26 +246,39 @@ func (d *TravelDay) TravelledOn(now int) int {
 	return d.Seconds
 }
 
+// BurdenOn is the travel duration charged to the daily limit; Seconds retains
+// the actual movement duration independently of environmental strain.
+func (d *TravelDay) BurdenOn(now int) int {
+	if d == nil || d.Day != now/86400+1 {
+		return 0
+	}
+	return d.Seconds + d.AltitudeSeconds
+}
+
 // TravelReceipt is the public, saved account of one travel segment.
 type TravelReceipt struct {
-	Check           *CheckReceipt        `json:"check,omitempty"`
-	ExtendedSaves   []ExtendedTravelSave `json:"extended_saves,omitempty"`
-	ExtendedTravel  bool                 `json:"extended_travel,omitempty"`
-	RulesVersion    string               `json:"rules_version"`
-	Kind            string               `json:"kind"`
-	Reason          string               `json:"reason"`
-	RouteID         string               `json:"route_id"`
-	FromID          string               `json:"from_id"`
-	From            string               `json:"from"`
-	ToID            string               `json:"to_id"`
-	To              string               `json:"to"`
-	Plan            TravelPlan           `json:"plan"`
-	TimeBefore      int                  `json:"time_before"`
-	TimeAfter       int                  `json:"time_after"`
-	DayTravelBefore int                  `json:"day_travel_before"`
-	DayTravelAfter  int                  `json:"day_travel_after"`
-	Expired         *Concentration       `json:"expired,omitempty"`
-	SourceIDs       []string             `json:"source_ids"`
+	DayBurdenBefore    int                  `json:"day_burden_before,omitempty"`
+	DayBurdenAfter     int                  `json:"day_burden_after,omitempty"`
+	AltitudeMultiplier int                  `json:"altitude_multiplier,omitempty"`
+	Check              *CheckReceipt        `json:"check,omitempty"`
+	ExtendedSaves      []ExtendedTravelSave `json:"extended_saves,omitempty"`
+	ExtendedTravel     bool                 `json:"extended_travel,omitempty"`
+	RulesVersion       string               `json:"rules_version"`
+	Kind               string               `json:"kind"`
+	Reason             string               `json:"reason"`
+	RouteID            string               `json:"route_id"`
+	FromID             string               `json:"from_id"`
+	From               string               `json:"from"`
+	ToID               string               `json:"to_id"`
+	To                 string               `json:"to"`
+	Plan               TravelPlan           `json:"plan"`
+	TimeBefore         int                  `json:"time_before"`
+	TimeAfter          int                  `json:"time_after"`
+	DayTravelBefore    int                  `json:"day_travel_before"`
+	DayTravelAfter     int                  `json:"day_travel_after"`
+	Expired            *Concentration       `json:"expired,omitempty"`
+	SourceIDs          []string             `json:"source_ids"`
+	Foraging           *ForageReceipt       `json:"foraging,omitempty"`
 }
 
 // TravelSourceIDs are the pinned sections used by a travel segment.

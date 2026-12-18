@@ -196,6 +196,9 @@ func warlockTome(b *Build) (TomeChoice, bool) {
 // Prepared Spells count: the Book of Shadows' spells and the Fiend Spells.
 func warlockAlwaysPrepared(b *Build, level int) []string {
 	var out []string
+	if isWarlockCaster(b) && level >= ContactPatronLevel {
+		out = append(out, ContactOtherPlaneSpell)
+	}
 	if t, ok := warlockTome(b); ok {
 		out = append(append(out, t.Cantrips...), t.Rituals...)
 	}
@@ -251,6 +254,9 @@ func WarlockGrants(b *Build, level int) []WarlockGrant {
 				add(GrantLevel, instance, "capacity", fmt.Sprintf("%s-%d", column.id, column.col[l-1]), levelSource)
 			}
 		}
+		if l == ContactPatronLevel && isWarlockCaster(b) {
+			add(GrantLevel, instance, "spell", ContactOtherPlaneSpell, ContactPatronSource)
+		}
 		// Each Mystic Arcanum spell belongs to the level that gave it.
 		if i := (l - MysticArcanumLevel) / 2; l >= MysticArcanumLevel && l%2 == 1 && i < len(f.MysticArcanum) {
 			add(GrantLevel, instance, "spell", f.MysticArcanum[i], mysticArcanumSource)
@@ -275,7 +281,7 @@ func WarlockGrants(b *Build, level int) []WarlockGrant {
 			add(GrantInvocation, instance, "cantrip-rider", choice, source)
 		case FeatureArmorOfShadows:
 			add(GrantInvocation, instance, "spell", MageArmorSpell, source)
-		case FeatureEldritchSpear, FeatureRepelling, FeatureFiendishVigor, FeatureLifedrinker:
+		case FeatureWhispersGrave, FeatureEldritchSpear, FeatureRepelling, FeatureFiendishVigor, FeatureLifedrinker:
 			moreInvocationGrants(func(kind, id string) { add(GrantInvocation, instance, kind, id, source) }, invocation)
 		case FeaturePactOfTheTome:
 			t, _ := parseTome(invocation)
@@ -521,7 +527,7 @@ func warlockOpenChoices(b *Build, level int) []CreationChoice {
 	if len(b.Features.Invocations) < InvocationCount(level) {
 		try("invocation/"+FeatureArmorOfShadows, "Eldritch Invocation: Armor of Shadows")
 		try("invocation/"+FeaturePactOfTheBlade, "Eldritch Invocation: Pact of the Blade")
-		for _, id := range []string{FeatureEldritchMind, FeatureDevilsSight, FeatureFiendishVigor, FeatureThirsting, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths, FeatureGiftOfTheProtectors} {
+		for _, id := range []string{FeatureWhispersGrave, FeatureEldritchMind, FeatureDevilsSight, FeatureFiendishVigor, FeatureThirsting, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths, FeatureGiftOfTheProtectors} {
 			try("invocation/"+id, "Eldritch Invocation: "+invocationName(id))
 		}
 		for _, damageType := range LifedrinkerTypes {

@@ -188,6 +188,7 @@ func warlockCapabilities(level int, add func(int, string, string, string)) {
 	add(1, FeatureEldritchInvocations, "Eldritch Invocations (chosen invocations are listed below)", invocationsSource)
 	add(1, FeaturePactMagic, "Pact Magic (Charisma; slots of one level, back on a Short or Long Rest; casts when entitled)", pactMagicSource)
 	add(MagicalCunningLevel, FeatureMagicalCunning, "Magical Cunning (1-minute rite; once per Long Rest)", magicalCunningSource)
+	add(ContactPatronLevel, FeatureContactPatron, "Contact Patron (always-prepared Contact Other Plane; one patron-only free casting per Long Rest)", ContactPatronSource)
 	add(MysticArcanumLevel, FeatureMysticArcanum, "Mystic Arcanum (one spell of each level 6 to 9 without a slot, once per Long Rest)", mysticArcanumSource)
 	add(EldritchMasterLevel, FeatureEldritchMaster, "Eldritch Master (Magical Cunning restores all your expended Pact Magic slots)", eldritchMasterSource)
 }
@@ -201,6 +202,9 @@ func warlockResources(level, charisma int, f *FeatureFixture, add func(string, s
 	add(fmt.Sprintf("spell-slot-%d", slot), fmt.Sprintf("Pact Magic slots (level %d)", slot), pactMagicSource, PactSlots(level), &f.PactSlotsSpent, recoversAll, recoversAll)
 	if level >= MagicalCunningLevel {
 		add(FeatureMagicalCunning, "Magical Cunning (once per Long Rest)", magicalCunningSource, 1, &f.MagicalCunningSpent, recoversNothing, recoversAll)
+	}
+	if level >= ContactPatronLevel {
+		add(FeatureContactPatron, "Contact Patron (once per Long Rest)", ContactPatronSource, 1, &f.ContactPatronSpent, recoversNothing, recoversAll)
 	}
 	for i, id := range f.MysticArcanum {
 		spellLevel := 6 + i
@@ -253,7 +257,7 @@ func arcanumLevels(level int) int {
 
 // warlockFieldsEmpty reports a fixture with no Warlock field set.
 func warlockFieldsEmpty(f *FeatureFixture) bool {
-	return f.PactSlotsSpent == 0 && f.Resilience == "" && f.OwnLuckSpent == 0 && f.HurlSpent == 0 && f.MagicalCunningSpent == 0 && len(f.Invocations) == 0 && len(f.MysticArcanum) == 0 && f.ArcanumSixSpent == 0 && f.ArcanumSevenSpent == 0 && f.ArcanumEightSpent == 0 && f.ArcanumNineSpent == 0 && f.InvocationReplacedAt == 0 && f.CantripReplacedAt == 0 && f.SpellReplacedAt == 0 && f.PactWeapon == "" && f.DepthsSpent == 0 && f.ProtectorsSpent == 0 && f.BookGone == 0 && len(f.BookNames) == 0
+	return f.ContactPatronSpent == 0 && f.PactSlotsSpent == 0 && f.Resilience == "" && f.OwnLuckSpent == 0 && f.HurlSpent == 0 && f.MagicalCunningSpent == 0 && len(f.Invocations) == 0 && len(f.MysticArcanum) == 0 && f.ArcanumSixSpent == 0 && f.ArcanumSevenSpent == 0 && f.ArcanumEightSpent == 0 && f.ArcanumNineSpent == 0 && f.InvocationReplacedAt == 0 && f.CantripReplacedAt == 0 && f.SpellReplacedAt == 0 && f.PactWeapon == "" && f.DepthsSpent == 0 && f.ProtectorsSpent == 0 && f.BookGone == 0 && len(f.BookNames) == 0
 }
 
 // validateWarlockFeatures checks a Warlock's saved invocations and Mystic
@@ -268,6 +272,9 @@ func validateWarlockFeatures(b *Build, level int) error {
 			return fmt.Errorf("invalid class feature fixture resources")
 		}
 		return nil
+	}
+	if f.ContactPatronSpent < 0 || f.ContactPatronSpent > 1 || (level < ContactPatronLevel && f.ContactPatronSpent != 0) {
+		return fmt.Errorf("invalid Contact Patron resource")
 	}
 	for _, at := range []int{f.InvocationReplacedAt, f.CantripReplacedAt, f.SpellReplacedAt} {
 		if at < 0 || at > level {
@@ -381,7 +388,7 @@ func projectWarlockFeatures(sheet *CharacterSheet, level int, f *FeatureFixture)
 			sheet.Capabilities = append(sheet.Capabilities, Capability{invocation, "Agonizing Blast (" + label + ": add your Charisma modifier to its damage rolls)", agonizingBlastSource, true})
 		case FeatureArmorOfShadows:
 			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Armor of Shadows (cast Mage Armor on yourself without a slot)", armorOfShadowsSource, true})
-		case FeatureEldritchMind, FeatureEldritchSpear, FeatureFiendishVigor, FeatureDevilsSight, FeatureRepelling, FeatureThirsting, FeatureLifedrinker, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths:
+		case FeatureWhispersGrave, FeatureEldritchMind, FeatureEldritchSpear, FeatureFiendishVigor, FeatureDevilsSight, FeatureRepelling, FeatureThirsting, FeatureLifedrinker, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths:
 			projectMoreInvocation(sheet, invocation)
 		case FeatureGiftOfTheProtectors:
 			label := fmt.Sprintf("Gift of the Protectors (a page of your Book of Shadows holds up to %d names; the first named creature reduced to 0 HP but not killed outright drops to 1 HP instead, once until a Long Rest; %d now written)", BookCapacity(sheet), len(f.BookNames))
@@ -423,6 +430,9 @@ func validateWarlockCasting(b *Build, level int) error {
 		if !cohort || !onList || slices.Contains(f.Spells[:i], id) || listed.Level > PactSlotLevel(level) {
 			return fmt.Errorf("invalid prepared Warlock spell %q", id)
 		}
+		if id == ContactOtherPlaneSpell && level >= ContactPatronLevel {
+			continue
+		}
 		if listed.Level == 0 {
 			cantrips++
 		} else {
@@ -455,6 +465,9 @@ func warlockCastIDs(b *Build, level int) []string {
 	if hasInvocation(b, FeatureOneWithShadows) {
 		ids = append(ids, InvisibilitySpell)
 	}
+	if hasInvocation(b, FeatureWhispersGrave) && level >= WhispersGraveLevel {
+		ids = append(ids, SpeakDeadSpell)
+	}
 	if hasInvocation(b, FeatureGiftOfTheDepths) {
 		ids = append(ids, WaterBreathingSpell)
 	}
@@ -474,6 +487,21 @@ func WarlockAccessReason(b *Build, level int, spell CohortSpell, choice string, 
 	prepared := warlockHasPrepared(b, level, spell.ID)
 	arcanum := slices.Index(b.Features.MysticArcanum, spell.ID)
 	switch {
+	case choice == CohortWhispersGrave:
+		if spell.ID != SpeakDeadSpell || level < WhispersGraveLevel || !hasInvocation(b, FeatureWhispersGrave) {
+			return "Whispers of the Grave requires Warlock level 7 and the chosen invocation, and casts only Speak with Dead."
+		}
+		if slot != 0 {
+			return "Whispers of the Grave spends no spell slot."
+		}
+	case spell.ID == GlibnessSpell && GlibnessFollowUp(choice):
+		if arcanum < 0 || slot != 0 {
+			return "Glibness must be your Mystic Arcanum and its live choice spends no slot."
+		}
+	case spell.ID == SpeakDeadSpell && DeadFollowUp(choice):
+		if level < WhispersGraveLevel || !hasInvocation(b, FeatureWhispersGrave) || slot != 0 {
+			return "Whispers of the Grave needs the invocation and no slot for its live question session."
+		}
 	case choice == CohortShadows:
 		if spell.ID != MageArmorSpell || !hasInvocation(b, FeatureArmorOfShadows) {
 			return "Armor of Shadows casts only Mage Armor, for a Warlock that chose it."
@@ -494,6 +522,16 @@ func WarlockAccessReason(b *Build, level int, spell CohortSpell, choice string, 
 		}
 		if slot != spell.Level {
 			return "One with Shadows casts Invisibility at level 2 without a slot."
+		}
+	case choice == ContactPatronChoice:
+		if spell.ID != ContactOtherPlaneSpell || level < ContactPatronLevel {
+			return "Contact Patron requires Warlock level 9 and Contact Other Plane."
+		}
+		if slot != 0 && slot != spell.Level {
+			return "Contact Patron casts Contact Other Plane at level 5 without a slot."
+		}
+		if b.Features.ContactPatronSpent > 0 {
+			return "Contact Patron was used since your last Long Rest."
 		}
 	case choice == CohortDepths:
 		if spell.ID != WaterBreathingSpell || !hasInvocation(b, FeatureGiftOfTheDepths) {
@@ -523,6 +561,8 @@ func WarlockAccessReason(b *Build, level int, spell CohortSpell, choice string, 
 		return "Fiendish Vigor casts False Life without a slot; choose that casting."
 	case !prepared && spell.ID == InvisibilitySpell && !slices.Contains(b.Features.MysticArcanum, spell.ID):
 		return "One with Shadows casts Invisibility without a slot; choose that casting."
+	case spell.ID == SpeakDeadSpell && !prepared:
+		return "Choose Whispers of the Grave to cast Speak with Dead, without a spell slot."
 	case !prepared && spell.ID == WaterBreathingSpell && !slices.Contains(b.Features.MysticArcanum, spell.ID):
 		return "Gift of the Depths casts Water Breathing without a slot; choose that casting."
 	case !prepared:
@@ -534,6 +574,9 @@ func WarlockAccessReason(b *Build, level int, spell CohortSpell, choice string, 
 // warlockChoices are the free castings a Warlock adds to a spell's choices.
 func warlockChoices(b *Build, spell CohortSpell) []SpellChoice {
 	var out []SpellChoice
+	if spell.ID == SpeakDeadSpell && hasInvocation(b, FeatureWhispersGrave) {
+		out = append(out, SpellChoice{ID: CohortWhispersGrave, Label: "Whispers of the Grave: cast Speak with Dead without a spell slot", Slotless: true})
+	}
 	if spell.ID == MageArmorSpell && hasInvocation(b, FeatureArmorOfShadows) {
 		out = append(out, SpellChoice{ID: CohortShadows, Label: "Armor of Shadows: cast on yourself at level 1 without a slot"})
 	}
@@ -583,12 +626,25 @@ func projectWarlockCasting(sheet *CharacterSheet, b *Build, level int) error {
 			components = append(components, "material ("+spell.MaterialText+")")
 		}
 		choices := warlockChoices(b, spell)
+		if id == ContactOtherPlaneSpell && level >= ContactPatronLevel {
+			choices = append(choices, SpellChoice{ID: ContactPatronChoice, Label: "Contact Patron: contact your own patron without a slot (successful save; once per Long Rest)", Slotless: true})
+		}
 		if prepared {
 			choices = append(spell.Choices(), choices...)
 		}
-		sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, Spell{ID: id, Label: spell.Label, Known: true, Prepared: prepared, Playable: true, Components: components, ComponentsAvailable: CohortBuildComponents(b, spell) == "", SlotLevels: levels, SourceID: prefix + "spells/" + id, Choices: choices, ChoiceRequired: spell.ChoiceRequired() || !prepared})
+		sourceID := prefix + "spells/" + id
+		if id == SpeakDeadSpell && hasInvocation(b, FeatureWhispersGrave) {
+			sourceID = WhispersGraveSource
+		}
+		if id == ContactOtherPlaneSpell && level >= ContactPatronLevel {
+			sourceID = ContactPatronSource
+		}
+		sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, Spell{ID: id, Label: spell.Label, Known: true, Prepared: prepared, Playable: true, Components: components, ComponentsAvailable: CohortBuildComponents(b, spell) == "", SlotLevels: levels, SourceID: sourceID, Choices: choices, ChoiceRequired: spell.ChoiceRequired() || !prepared})
 	}
 	for i := range sheet.Capabilities {
+		if c := &sheet.Capabilities[i]; c.ID == FeatureContactPatron {
+			c.Playable = true
+		}
 		if c := &sheet.Capabilities[i]; c.ID == FeaturePactMagic {
 			c.Label, c.Playable = fmt.Sprintf("Pact Magic (Charisma; %d level %d slots, back on a Short or Long Rest; the entitled cohort spells are playable)", PactSlots(level), slot), true
 		}

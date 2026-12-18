@@ -468,3 +468,68 @@ A GM can record that one active character hears a living creature in their exact
 - `DELETE /campaigns/{id}/rulings/hearing/{token}?listener_id={actor}` revokes only that listener's token. Changed campaign, actor, target or active encounter revisions invalidate the previous token; a GM must re-declare the current fact. Deafened or Unconscious listeners see no contacts.
 
 The record is private and no model/player intent writes it. Only Vicious Mockery consumes the token; ordinary target enumeration and other spell permissions are unchanged.
+
+## Warlock Contact Patron (level 9)
+
+The owner can specify an actor's private patron identity via `patron_id` in the Contact Other Plane ruling. It must match the authorized `entity_id` to use `/spell contact-other-plane:patron`; this completes a one-minute cast, automatically succeeds on the save, and spends one Contact Patron use (not a Pact Magic slot). Ordinary casts still roll the save. A completed Long Rest restores the special use. The spell remains prepared from the class feature independently of chosen spell capacity.
+
+## Speak with Dead
+
+`PUT /character/speak-with-dead` privately authorizes a known, recorded corpse for the eligible caster. Use a corpse ID and recorded death time, mouth and death creature type, languages known in life, and GM-authored intelligible questions. Lifetime knowledge permits brief, cryptic or repetitive responses (untruthful only when antagonistic/recognized as enemy); unknown post-death or future facts return no knowledge. A real cast spends a slot and targets known remains within 10 feet; ten days between targetings are enforced on the corpse across casters. Ask up to five questions in ten minutes via `/spell speak-with-dead:dead-ask-<uuid>`. The effect never revives or returns a soul. Dismiss with `/spell speak-with-dead:dead-dismiss`.
+
+A Warlock of own class level 7 or higher can explicitly choose **Whispers of the Grave**. Use `/spell speak-with-dead:whispers` (no slot parameter). It uses the same recorded corpse and lifetime question owner, including all components and the ten-day targeting rule; it does not prepare a Pact Magic spell or grant any undead control.
+
+## Deep-water continuous swimming (SRD 5.2.1 p.195)
+
+Declare a single out-of-combat swimming interval in the current scene via
+**Declared swimming hour** or `/gm swim-hour DEPTH not-required|required-unresolved|required-passed air`.
+The GM must know the depth, explicitly adjudicate continuous swimming and
+breathing throughout the hour, and resolve any required water movement check.
+A ruling alone neither advances time nor rolls. A changed scene or clock
+requires a fresh ruling. Use **Swimming hour** or `/swim-hour`, then
+`/confirm-swim-hour` (or cancel) to resolve exactly one hour and advance the
+campaign clock atomically with its receipt. At 100 feet or less no deep-water
+save is due. Beyond 100 feet a DC 10 Constitution saving throw is required
+unless the actor's actual projected Swim Speed covers the entire interval.
+Failure grants one Exhaustion level from the existing Exhaustion owner.
+Roving and Gift of the Depths must be actually projected; Freedom of
+Movement must be live throughout the hour. A partial or expired effect does
+not exempt the hour. The actor's source-linked receipt and prior intervals are
+private and available from the owner scene; public history records only that
+a declared hour completed. This narrow fixture does not infer depth, distance,
+underwater geometry, breathing capacity, a movement check result, combat
+swimming, other hazards, or potentially lethal rescue/interruptions.
+
+### High-altitude residence and travel (SRD 5.2.1 p.195)
+
+Record **Current altitude residence** (or `/gm altitude FEET native|not-native`)
+for every explicitly enrolled traveller at their actual location. Native status
+is a GM-authorized fact, never inferred from species or location. This ruling
+starts at the current campaign clock; repeating identical uninterrupted facts
+retains its source and start. It cannot backdate acclimation. A movement to a
+different location invalidates residence unless an actual confirmed route has
+certified the same elevation across the whole leg and both endpoints.
+
+Declare an ordinary route with known elevation throughout (or
+`/gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION`). No elevation
+is inferred from terrain names. At 10,000 feet and higher, unacclimated travel
+charges two hours against the daily travel limit for each actual hour; below
+10,000 feet the normal rate applies. After 30 actual days at that elevation
+the charge returns to normal, except above 20,000 feet where the traveller
+must also be native to the elevation. The wall clock always advances only by
+the actual route duration. Each traveller's ledger and weighted Extended
+Travel boundaries are independent, and absent characters remain behind.
+Known altitude cannot be bypassed by omitting the route's elevation.
+
+This scoped fixture admits ordinary same-elevation routes with matching
+residence declarations and current-position proof, not unknown elevation
+changes, scaled/special altitude travel, or inferred native status. Split a
+leg at an acclimation boundary or where two additional effective hours would
+require multiple in-transit saves and possible interruption. Use the ordinary
+travel preview or Extended Travel for a qualifying extra-hour boundary.
+The owner scene reports complete residence days and acclimation, and the
+owner's private travel record shows actual minutes and weighted charge.
+
+## Glibness
+
+A qualified Bard or Warlock Mystic Arcanum grants one hour of Glibness to its own caster. Immediately after the caster's actual confirmed Charisma check, choose `/spell glibness:glibness-replace` or `/spell glibness:glibness-keep`; replacement changes only the kept rolled number to 15, retaining its original dice and all modifiers, and takes no action or slot. No decision is forced. The truth-magic effect remains unqualified.

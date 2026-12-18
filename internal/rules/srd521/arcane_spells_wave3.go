@@ -85,6 +85,8 @@ const DivinationAnswerMax = 200
 
 // arcaneWave3Spells are the third wave's casting contracts.
 var arcaneWave3Spells = []CohortSpell{
+	{ID: GlibnessSpell, Label: "Glibness", Level: 8, Casting: CastingAction},
+	{ID: SpeakDeadSpell, Label: "Speak with Dead", Level: 3, Casting: CastingAction, RangeFeet: 10, Somatic: true, MaterialText: "burning incense"},
 	{ID: ContactOtherPlaneSpell, Label: "Contact Other Plane", Level: 5, Casting: CastingMinute, Ritual: true},
 	{ID: IdentifySpell, Label: "Identify", Level: 1, Casting: CastingMinute, Ritual: true, Somatic: true, Costly: true, MaterialText: "a pearl worth 100+ GP, retained"},
 	{ID: LegendLoreSpell, Label: "Legend Lore", Level: 5, Casting: CastingTenMinutes, Somatic: true, Costly: true, MaterialText: "incense worth 250+ GP, consumed; four ivory strips worth 50+ GP each, retained"},
@@ -102,7 +104,7 @@ var arcaneWave3Spells = []CohortSpell{
 // answer or a small saved effect, not damage or a condition.
 func IsArcaneUtility(id string) bool {
 	switch id {
-	case ContactOtherPlaneSpell, IdentifySpell, LegendLoreSpell, PrestidigitationSpell, AugurySpell, DivinationSpell, ContinualFlameSpell:
+	case GlibnessSpell, SpeakDeadSpell, ContactOtherPlaneSpell, IdentifySpell, LegendLoreSpell, PrestidigitationSpell, AugurySpell, DivinationSpell, ContinualFlameSpell:
 		return true
 	}
 	return IsPaladinWave3Utility(id)

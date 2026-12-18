@@ -240,6 +240,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	// heroicCheck is an ordinary sheet check whose d20 Heroic Inspiration may
 	// reroll immediately.
 	var heroicCheck *srd521.CheckReceipt
+	var glibnessCheck *srd521.CheckReceipt
+	glibnessID := request.ActionID
 	var receipt any
 	// superior is Superior Inspiration's recovery on this Initiative roll.
 	var superior *srd521.SuperiorInspirationReceipt
@@ -1325,6 +1327,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 		receipt, tool, label = r, "srd_heroic_inspiration", "Heroic Inspiration"
+		glibnessCheck = &r.Final
+		if id, e := uuid.Parse(r.CheckID); e == nil {
+			glibnessID = id
+		}
 		if r.Choice == srd521.HeroicDecline {
 			narrative = fmt.Sprintf("Heroic Inspiration declined: the d20 stays %d (total %d). Nothing spent.", r.OriginalDie, r.Final.Total)
 		} else {
@@ -1447,6 +1453,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = door, "srd_door", "Open door"
 		narrative = door.Reason
+	} else if request.Intent.Kind == srd521.DeepWaterSwimHour {
+		swim, err := confirmSwimHour(ctx, tx, campaignID, pc, prepared, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = swim, "srd_deep_water", "Swim hour"
+		narrative = swim.Reason
 	} else if request.Intent.Kind == srd521.TravelHour {
 		travel, err := confirmTravel(ctx, tx, campaignID, pc, prepared, request, sheet, dice)
 		if err != nil {
@@ -1831,6 +1844,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		check := resolution.PlayerReceipt()
 		receipt = check
 		heroicCheck = &check
+		glibnessCheck = &check
 		narrative = fmt.Sprintf("%s %s recorded: total %d. The outcome requires adjudication; no scene effect or time cost has been applied.", label, preview.Intent.Kind, check.Total)
 		if check.AutomaticFailure != "" {
 			narrative = fmt.Sprintf("%s %s recorded with no roll: %s. No scene effect or time cost has been applied.", label, preview.Intent.Kind, check.AutomaticFailure)
@@ -1843,6 +1857,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if check.Guidance != nil {
 			narrative += fmt.Sprintf(" Guidance added %d (1d4).", check.Guidance.Die)
+		}
+		if _, ok := srd521.GlibnessKept(check); ok && game.ReadGlibness(pc.Stats, prepared.Clock) != nil {
+			narrative += " Glibness: choose to keep or replace this roll before another action."
 		}
 	}
 	// A pending Cure Wounds spends time now but records its cast on resolution.
@@ -2218,9 +2235,18 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		return nil, err
 	}
 	historyNarrative, historyCalls := result.Narrative, calls
-	if prepared.Cohort != nil && (prepared.Cohort.Spell.ID == srd521.CommuneNatureSpell || prepared.Cohort.Spell.ID == srd521.LegendLoreSpell || prepared.Cohort.Spell.ID == srd521.IdentifySpell || prepared.Cohort.Spell.ID == srd521.ContactOtherPlaneSpell) {
+	if prepared.Cohort != nil && (prepared.Cohort.Spell.ID == srd521.CommuneNatureSpell || prepared.Cohort.Spell.ID == srd521.LegendLoreSpell || prepared.Cohort.Spell.ID == srd521.IdentifySpell || prepared.Cohort.Spell.ID == srd521.ContactOtherPlaneSpell || prepared.Cohort.Spell.ID == srd521.SpeakDeadSpell) {
 		historyNarrative = prepared.Cohort.Spell.Label + " confirmed. Its findings are available only in the private action receipt."
 		historyCalls, err = marshalAppliedToolCalls([]AppliedToolCall{{Tool: tool}})
+		if err != nil {
+			return nil, err
+		}
+	}
+	if request.Intent.Kind == srd521.DeepWaterSwimHour {
+		historyNarrative = "A declared continuous swimming hour was completed."
+		// The actor's own private receipt remains in turn_attempts and their
+		// authoritative ledger, not in the public history.
+		historyCalls, err = marshalAppliedToolCalls([]AppliedToolCall{{Tool: "srd_deep_water", Result: json.RawMessage(`{}`)}})
 		if err != nil {
 			return nil, err
 		}
@@ -2235,6 +2261,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	}
 	if _, err := tx.Exec(ctx, `UPDATE campaigns SET updated_at=clock_timestamp() WHERE id=$1`, db.ToPgUUID(campaignID)); err != nil {
 		return nil, err
+	}
+	if glibnessCheck != nil && pc.UserID != uuid.Nil && pc.UserID == campaign.CreatedBy {
+		if err := openGlibnessCheck(ctx, tx, campaignID, pc, glibnessID, turn, *glibnessCheck); err != nil {
+			return nil, err
+		}
 	}
 	if heroicCheck != nil && pc.UserID != uuid.Nil && pc.UserID == campaign.CreatedBy {
 		role := srd521.HeroicAbilityCheck

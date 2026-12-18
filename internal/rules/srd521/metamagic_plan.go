@@ -73,7 +73,11 @@ func metamagicEligible(option string, cast MetamagicCast) string {
 	area, hasArea := AreaSpellByID(spell.ID)
 	_, attacks := AttackSpellByID(spell.ID)
 	switch option {
-	case "careful-spell", "heightened-spell":
+	case "heightened-spell":
+		if !HeightenedAreaSpell(spell.ID) && !IsHoldSpell(spell.ID) {
+			return "heightened-spell is not played on this spell's complete save lifecycle."
+		}
+	case "careful-spell":
 		if !hasArea || area.Ability == "" {
 			return spell.Label + " forces no saving throw."
 		}

@@ -40,8 +40,9 @@ func confirmTravel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain
 	}
 	plan := option.Plan
 	before := day.TravelledOn(prepared.Clock)
+	burdenBefore := day.BurdenOn(prepared.Clock)
 	after := prepared.Clock + plan.Seconds
-	if prepared.TravelParty == nil && before+plan.Seconds > srd521.TravelDaySeconds {
+	if prepared.TravelParty == nil && burdenBefore+plan.Seconds > srd521.TravelDaySeconds {
 		return nil, ErrActionRefresh
 	}
 	var check *srd521.CheckReceipt
@@ -56,6 +57,29 @@ func confirmTravel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain
 		public := resolution.PlayerReceipt()
 		check = &public
 	}
+	var forageReceipt *srd521.ForageReceipt
+	if option.Forage != nil {
+		if check == nil {
+			return nil, ErrActionRefresh
+		}
+		// Both outcomes exhaust this GM-declared opportunity. A fresh GM
+		// declaration gets a fresh id. All changes share the travel tx.
+		tag, err := tx.Exec(ctx, `UPDATE location_connections SET srd521_route=srd521_route-'forest_check'-'forage_rations'-'forage_declaration' WHERE id=$1 AND campaign_id=$2 AND srd521_route->>'forage_declaration'=$3`, option.RouteID, campaign, option.Forage.Declaration.String())
+		if err != nil {
+			return nil, err
+		}
+		if tag.RowsAffected() != 1 {
+			return nil, ErrActionRefresh
+		}
+		forageReceipt = &srd521.ForageReceipt{}
+		if check.Outcome == "success" {
+			_, err := tx.Exec(ctx, `INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,quantity,properties)VALUES($1,$2,'Rations','misc','common',$3,jsonb_build_object('srd521_id','rations','srd521_acquisition',jsonb_build_object('kind','foraging','receipt',$4::text)))`, campaign, pc.ID, option.Forage.Rations, request.ActionID.String())
+			if err != nil {
+				return nil, err
+			}
+			forageReceipt.RationsGranted = option.Forage.Rations
+		}
+	}
 	var from string
 	if err := tx.QueryRow(ctx, `SELECT name FROM locations WHERE id=$1 AND campaign_id=$2`, *pc.CurrentLocationID, campaign).Scan(&from); err != nil {
 		return nil, err
@@ -67,6 +91,8 @@ func confirmTravel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain
 	var expired *srd521.Concentration
 	var ownSaves []srd521.ExtendedTravelSave
 	dayAfter := before + plan.Seconds
+	burdenAfter := burdenBefore + plan.Seconds
+	ownAltitudeMultiplier := 0
 	for _, member := range members {
 		m := member.Character
 		spent := member.Day.TravelledOn(prepared.Clock)
@@ -74,19 +100,21 @@ func confirmTravel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain
 			return nil, ErrActionRefresh
 		}
 		next := &srd521.TravelDay{Day: prepared.Clock/86400 + 1, Seconds: spent + plan.Seconds}
+		var altitude *game.AltitudeResidence
 		if prepared.TravelParty == nil {
 			if next.Seconds > srd521.TravelDaySeconds {
 				return nil, ErrActionRefresh
 			}
 			// If a previously enrolled actor leaves the party, retain the
 			// private history rather than overwriting it with a legacy row.
-			if member.Day != nil && (len(member.Day.Previous) > 0 || len(member.Day.Saves) > 0) {
+			if member.Day != nil && (len(member.Day.Previous) > 0 || len(member.Day.Saves) > 0 || member.Day.AltitudeSeconds > 0) {
 				var pending []srd521.TravelBoundary
 				next, pending, err = srd521.AdvanceTravel(member.Day, prepared.Clock, plan.Seconds)
 				if err != nil || len(pending) != 0 || next.Validate() != nil {
 					return nil, ErrActionRefresh
 				}
 				dayAfter = next.TravelledOn(after)
+				burdenAfter = next.BurdenOn(after)
 			}
 		} else {
 			var advance *game.TravelAdvance
@@ -100,6 +128,10 @@ func confirmTravel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain
 				return nil, ErrActionRefresh
 			}
 			next = advance.Next
+			altitude = advance.Altitude
+			if m.ID == pc.ID && altitude != nil {
+				ownAltitudeMultiplier = advance.Multiplier
+			}
 			for _, pending := range advance.Saves {
 				b := pending.Boundary
 				resolution, err := srd521.ResolveCheck(pending.Sheet, pending.Check, srd521.Difficulty{Value: b.DC, PlayerKnown: true, OutcomeKnown: true}, dice)
@@ -129,6 +161,7 @@ func confirmTravel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain
 			}
 			if m.ID == pc.ID {
 				dayAfter = next.TravelledOn(after)
+				burdenAfter = next.BurdenOn(after)
 			}
 		}
 		record, err := json.Marshal(next)
@@ -141,6 +174,19 @@ func confirmTravel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain
 		}
 		if tag.RowsAffected() != 1 {
 			return nil, ErrActionRefresh
+		}
+		if altitude != nil {
+			// The location trigger cleared the prior record. Only this
+			// actual same-altitude route may carry its continuous proof.
+			arrival := *altitude
+			arrival.Location = option.ToID
+			raw, err := json.Marshal(arrival)
+			if err != nil {
+				return nil, err
+			}
+			if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_altitude_residence}',$1::jsonb) WHERE id=$2 AND campaign_id=$3 AND current_location_id=$4`, raw, m.ID, campaign, option.ToID); err != nil {
+				return nil, err
+			}
 		}
 		var envelope struct {
 			Build srd521.Build `json:"srd521"`
@@ -174,7 +220,17 @@ func confirmTravel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain
 		return nil, err
 	}
 	receipt := &srd521.TravelReceipt{Check: check, RulesVersion: "srd-5.2.1", Kind: srd521.TravelHour, RouteID: option.RouteID.String(), FromID: pc.CurrentLocationID.String(), From: from, ToID: option.ToID.String(), To: option.To, Plan: *plan, TimeBefore: prepared.Clock, TimeAfter: after, DayTravelBefore: before, DayTravelAfter: dayAfter, SourceIDs: srd521.TravelSourceIDs()}
+	receipt.Foraging = forageReceipt
 	receipt.Expired = expired
+	if plan.AltitudeFeet != nil {
+		receipt.AltitudeMultiplier = ownAltitudeMultiplier
+		receipt.DayBurdenBefore = burdenBefore
+		receipt.DayBurdenAfter = burdenAfter
+		receipt.SourceIDs = append(receipt.SourceIDs, srd521.HighAltitudeSource)
+	} else if day != nil && day.AltitudeSeconds > 0 {
+		receipt.DayBurdenBefore = burdenBefore
+		receipt.DayBurdenAfter = burdenAfter
+	}
 	if plan.SpecialHours != 0 {
 		receipt.SourceIDs = append(receipt.SourceIDs, srd521.SpecialTravelSource, srd521.RidingHorseID, "srd-5.2.1:character/feature/druid/wild-shape")
 		if plan.TerrainException {
@@ -186,11 +242,17 @@ func confirmTravel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain
 	if option.Extended {
 		receipt.SourceIDs = append(receipt.SourceIDs, srd521.ExtendedTravelSource)
 	}
+	if forageReceipt != nil {
+		receipt.SourceIDs = append(receipt.SourceIDs, srd521.PCCarrySource, srd521.EquipmentIdentityForSlug("rations"))
+	}
 	road := "no road"
 	if plan.GoodRoad {
 		road = "a good road"
 	}
 	receipt.Reason = fmt.Sprintf("Travelled %.2f miles from %s to %s at a %s pace (%s terrain, %s): %d min %02d s; campaign time advanced once. Pace effect while travelling: %s. ", float64(plan.DistanceFeet)/5280, from, option.To, plan.Pace, plan.Terrain, road, plan.Seconds/60, plan.Seconds%60, strings.Join(plan.Effects, "; "))
+	if receipt.AltitudeMultiplier > 0 {
+		receipt.Reason += fmt.Sprintf("Declared elevation %d feet: your altitude burden was %d times actual travel duration (%d minutes charged). ", *plan.AltitudeFeet, receipt.AltitudeMultiplier, plan.Seconds*receipt.AltitudeMultiplier/60)
+	}
 	if plan.SpecialHours != 0 {
 		receipt.Reason += fmt.Sprintf("Sustained Speed %d feet, %.1f mph normal rate; exact %d-hour leg. ", plan.SpecialSpeed, plan.SpecialMPH, plan.SpecialHours)
 		if plan.TerrainException {
@@ -230,6 +292,13 @@ func confirmTravel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain
 	}
 	if receipt.Expired != nil {
 		receipt.Reason += " " + srd521.ConcentrationLabel(receipt.Expired.Spell) + " expired."
+	}
+	if forageReceipt != nil {
+		if forageReceipt.RationsGranted > 0 {
+			receipt.Reason += fmt.Sprintf(" Foraging granted %d ration units.", forageReceipt.RationsGranted)
+		} else {
+			receipt.Reason += " No ration yield found."
+		}
 	}
 	return receipt, nil
 }

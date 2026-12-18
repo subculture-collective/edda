@@ -460,26 +460,44 @@ func (r *emanationRun) holdRepeat(ctx context.Context, encounter *combat.Encount
 	if err != nil {
 		return err
 	}
-	saver, err := saverFor(ctx, r.tx, r.campaignID, h.CasterID, caster.Location, creature, "wisdom", "none", h.DC, encounter)
-	if err != nil {
-		return err
-	}
-	ok, err := saver.Save.Resolve(r.dice)
-	if err != nil {
-		return err
-	}
-	name := actorName(encounter, creature)
 	spell := srd521.HoldPersonSpell
 	if h.Spell != "" {
 		spell = h.Spell
 	}
+	actor := encounterActor(encounter, creature)
+	instance := combat.HoldInstanceOf(spell, h.CastID)
+	if caster.ID != h.CasterID || caster.Build.Casting == nil || caster.Build.Casting.Concentration == nil ||
+		caster.Build.Casting.Concentration.ID != h.CastID || caster.Build.Casting.Concentration.Spell != spell ||
+		actor == nil || !slices.ContainsFunc(actor.Instances, func(i srd521.ConditionInstance) bool {
+		return i.ID == instance.ID && i.Source == instance.Source && i.Condition == instance.Condition
+	}) {
+		encounter.EndHold(creature)
+		return nil
+	}
+	saver, err := saverFor(ctx, r.tx, r.campaignID, h.CasterID, caster.Location, creature, "wisdom", "none", h.DC, encounter)
+	if err != nil {
+		return err
+	}
+	heightened := h.Heightened == creature.String()
+	saver.Save.Disadvantage = saver.Save.Disadvantage || heightened
+	save, err := saver.Save.Roll(r.dice)
+	if err != nil {
+		return err
+	}
+	name := actorName(encounter, creature)
 	label := h.Label()
-	receipt := &srd521.AreaSaveReceipt{RulesVersion: "srd-5.2.1", CastID: h.CastID, Spell: spell, CreatureID: creature.String(), Creature: name, Trigger: "repeat", Success: ok, SourceIDs: []string{srd521.SourceID(spell)}}
-	if ok {
+	receipt := &srd521.AreaSaveReceipt{RulesVersion: "srd-5.2.1", CastID: h.CastID, Spell: spell, CreatureID: creature.String(), Creature: name, Trigger: "repeat", Success: save.Success, Dice: save.Dice, SourceIDs: []string{srd521.SourceID(spell)}}
+	if heightened {
+		receipt.SourceIDs = append(receipt.SourceIDs, srd521.HeightenedSpellSource)
+	}
+	if save.Success {
 		encounter.EndHold(creature)
 		receipt.Reason = fmt.Sprintf("%s succeeds on the repeated Wisdom save: %s ends on it.", name, label)
 	} else {
 		receipt.Reason = fmt.Sprintf("%s fails the repeated Wisdom save and stays Paralyzed.", name)
+	}
+	if heightened {
+		receipt.Reason += " Heightened Spell imposed Disadvantage."
 	}
 	r.areaSaves = append(r.areaSaves, receipt)
 	return nil

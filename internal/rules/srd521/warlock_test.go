@@ -92,7 +92,14 @@ func TestWarlockTableAndPactMagicSlots(t *testing.T) {
 		got := resourceMap(sheet)
 		slot := "spell-slot-" + itoa(PactSlotLevel(level))
 		// Magical Cunning's once-per-Long-Rest use joins at level 2.
-		if got[slot] != itoa(PactSlots(level))+"/"+itoa(PactSlots(level)) || len(got) != min(level, 2) || (level >= 2 && got[FeatureMagicalCunning] != "1/1") {
+		wantResources := min(level, 2)
+		if level >= ContactPatronLevel {
+			wantResources++
+			if got[FeatureContactPatron] != "1/1" {
+				t.Fatalf("level %d Contact Patron resource %v", level, got)
+			}
+		}
+		if got[slot] != itoa(PactSlots(level))+"/"+itoa(PactSlots(level)) || len(got) != wantResources || (level >= 2 && got[FeatureMagicalCunning] != "1/1") {
 			t.Fatalf("level %d resources %v", level, got)
 		}
 		if !slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == FeaturePactMagic && !c.Playable }) {

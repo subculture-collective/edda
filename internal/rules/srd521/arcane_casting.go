@@ -70,7 +70,7 @@ func CreatedSlotCost(level int) (points, minLevel int) {
 
 // FreeCast reports a choice that casts a leveled spell without a slot.
 func FreeCast(choice string) bool {
-	return choice == CohortMastery || choice == CohortSignature || choice == CohortFavoredEnemy || choice == CohortNatural || choice == CohortIntervention || choice == CohortShadows || choice == CohortVigor || choice == CohortOneShadows || choice == CohortDepths || choice == CohortArcanum || isInitiateChoice(choice)
+	return choice == CohortWhispersGrave || choice == ContactPatronChoice || choice == CohortMastery || choice == CohortSignature || choice == CohortFavoredEnemy || choice == CohortNatural || choice == CohortIntervention || choice == CohortShadows || choice == CohortVigor || choice == CohortOneShadows || choice == CohortDepths || choice == CohortArcanum || isInitiateChoice(choice)
 }
 
 // isArcaneCaster reports a class feature Sorcerer or Wizard with the cast
@@ -171,6 +171,12 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 	if !ok || b == nil || b.Casting == nil || b.Casting.SpellCohort == nil {
 		return false
 	}
+	if id == GlibnessSpell && b.Class != "bard" && b.Class != "warlock" {
+		return false
+	}
+	if id == SpeakDeadSpell && b.Class != "wizard" && b.Class != "cleric" && b.Class != "bard" && !(isWarlockCaster(b) && level >= WhispersGraveLevel && hasInvocation(b, FeatureWhispersGrave)) {
+		return false
+	}
 	if id == ContactOtherPlaneSpell && b.Class != "wizard" && b.Class != "warlock" {
 		return false
 	}
@@ -214,6 +220,12 @@ func CohortAccessReason(b *Build, spell CohortSpell, choice string, slot int) st
 
 // CohortAccessReasonAt is CohortAccessReason for a caster of this class level.
 func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string, slot int) string {
+	if choice == CohortWhispersGrave && (!isWarlockCaster(b) || level < WhispersGraveLevel || spell.ID != SpeakDeadSpell || !hasInvocation(b, FeatureWhispersGrave)) {
+		return "Whispers of the Grave requires Warlock level 7 and the chosen invocation, and casts only Speak with Dead."
+	}
+	if choice == ContactPatronChoice && (!isWarlockCaster(b) || level < ContactPatronLevel || spell.ID != ContactOtherPlaneSpell) {
+		return "Contact Patron requires Warlock level 9 and Contact Other Plane."
+	}
 	if !CohortEntitledFor(b, level, spell, choice) {
 		if choice == CohortIntervention {
 			return DivineInterventionReason(b, level, spell, slot)

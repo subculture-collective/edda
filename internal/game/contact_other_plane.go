@@ -79,6 +79,12 @@ func prepareContact(pc domain.PlayerCharacter, plan *CohortPlan, now int) (strin
 		return "Contact Other Plane needs a GM-authorized other-planar entity.", nil
 	}
 	plan.Contact = &ContactPlan{Ruling: ruling}
+	if plan.Choice == srd521.ContactPatronChoice {
+		if !ruling.OwnPatron() {
+			return "The GM-authorized contacted entity is not your own patron.", nil
+		}
+		return "", nil
+	}
 	if id, question := srd521.ContactQuestion(plan.Choice); question {
 		w := ReadContactWindow(pc.Stats)
 		if w == nil || !w.Live(now) || w.EntityID != ruling.EntityID {

@@ -130,6 +130,8 @@ type CohortPlan struct {
 	Lore        *srd521.LegendLoreSubject
 	IvoryStrips []CohortMaterial
 	Identify    []IdentifyFinding
+	Glibness    *GlibnessPlan
+	Dead        *DeadPlan
 	Contact     *ContactPlan
 	// Area is the ruled area of an area spell, and Teleport Misty Step's
 	// destination.
@@ -214,9 +216,12 @@ func metamagicLabel(option string) string {
 	return strings.Join(words, " ")
 }
 
+// HeightenedHoldTargetReason requests an explicit offered target before confirmation.
+const HeightenedHoldTargetReason = "Heightened Spell names one offered Hold creature."
+
 // metamagicBlocked names what the area's creatures leave missing for Careful
 // and Heightened Spell, or "".
-func metamagicBlocked(m *CohortMetamagic, plan *CohortPlan, sheet *srd521.CharacterSheet, careful *CarefulRecipients) string {
+func metamagicBlocked(m *CohortMetamagic, plan *CohortPlan, sheet *srd521.CharacterSheet, careful, heightened *CarefulRecipients) string {
 	// Each creature rolls its own ray and damage, so there is no one roll to
 	// roll again.
 	if plan.Spell.ID == srd521.PrismaticSpraySpell && m.Has("empowered-spell") {
@@ -237,6 +242,14 @@ func metamagicBlocked(m *CohortMetamagic, plan *CohortPlan, sheet *srd521.Charac
 			limit = srd521.MetamagicCharismaLimit(sheet)
 		}
 		label := metamagicLabel(p.Option)
+		if p.Option == "heightened-spell" && srd521.IsHoldSpell(plan.Spell.ID) {
+			if len(p.Targets) != 1 || !slices.ContainsFunc(plan.Targets, func(t CohortTarget) bool {
+				return t.Kind == "creature" && t.ID.String() == p.Targets[0]
+			}) {
+				return HeightenedHoldTargetReason
+			}
+			continue
+		}
 		if len(p.Targets) < 1 || len(p.Targets) > limit {
 			return fmt.Sprintf("%s names 1 to %d creatures in the area: %s=<creature id>[,…].", label, limit, p.Option)
 		}
@@ -246,6 +259,11 @@ func metamagicBlocked(m *CohortMetamagic, plan *CohortPlan, sheet *srd521.Charac
 			return label + " names a creature that is not in the spell's area or is not visible."
 		}
 
+		if p.Option == "heightened-spell" && (heightened == nil || !slices.ContainsFunc(heightened.Targets, func(t CarefulRecipient) bool {
+			return t.ID.String() == p.Targets[0]
+		})) {
+			return "Heightened Spell names a creature that is not in the spell's area or is not visible."
+		}
 		for i, id := range p.Targets {
 			if plan.Area == nil || slices.Contains(p.Targets[:i], id) || !slices.ContainsFunc(plan.Area.Creatures, func(t CohortTarget) bool { return t.ID.String() == id }) {
 				return label + " names a creature that is not in the spell's area."
@@ -374,7 +392,7 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	if !s.IsCohortCast() {
 		return encounter.SpendSpell(actor, intent.EntryID == "shield-of-faith")
 	}
-	if contactQuestionTarget(s, actor) {
+	if contactQuestionTarget(s, actor) || deadFollowUpTarget(s) || glibnessFollowUpTarget(s, actor) {
 		return nil
 	}
 	// A strong wind disperses a cloud on its own; the caster spends nothing.
@@ -432,6 +450,10 @@ func (p *CohortPlan) Select(single uuid.UUID, several []uuid.UUID) ([]CohortTarg
 			return nil, false
 		}
 		out = append(out, p.Targets[index])
+	}
+	if p.Metamagic.Has("heightened-spell") && srd521.IsHoldSpell(p.Spell.ID) &&
+		!slices.ContainsFunc(out, func(t CohortTarget) bool { return p.Metamagic.Names("heightened-spell", t.ID) }) {
+		return nil, false
 	}
 	// Improved Blessed Strikes for another creature: the cantrip's target,
 	// then one character that gets the Temporary Hit Points.
@@ -972,7 +994,24 @@ func smiteTargets(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 // current distance.
 func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc domain.PlayerCharacter) {
 	p, plan := result.Preview, result.Cohort
-	if contactQuestionTarget(result, pc.ID) {
+	if contactQuestionTarget(result, pc.ID) || deadFollowUpTarget(result) || glibnessFollowUpTarget(result, pc.ID) {
+		return
+	}
+	if plan.Spell.ID == srd521.GlibnessSpell {
+		return
+	}
+	if plan.Spell.ID == srd521.SpeakDeadSpell {
+		plan.Targets = slices.DeleteFunc(plan.Targets, func(t CohortTarget) bool {
+			s := encounter.SpaceOf(t.ID)
+			return s == nil || s.Validate() != nil || s.Cover == "total" || *s.DistanceFeet > 10
+		})
+		p.Targets = slices.DeleteFunc(p.Targets, func(t ActionTarget) bool {
+			return !slices.ContainsFunc(plan.Targets, func(x CohortTarget) bool { return x.ID == t.ID })
+		})
+		if len(plan.Targets) == 0 {
+			p.Available = false
+			p.Reason = "No qualified known corpse in encounter range."
+		}
 		return
 	}
 	if timing, err := plan.Spell.CastTiming(plan.Choice, 0); err == nil && timing.MagicActionTurns > 0 {
@@ -1212,6 +1251,34 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			preview.Reason = srd521.DivineInterventionReason(&envelope.Build, srd521.CasterClassLevel(sheet), spell, intent.SlotLevel)
 		}
 		return result, nil
+	}
+	if spell.ID == srd521.GlibnessSpell && choice == "" && intent.SlotLevel == 0 {
+		now, err := ReadSpellClock(ctx, database, campaign.ID)
+		if err != nil {
+			return nil, err
+		}
+		turn, err := readGlibnessTurn(ctx, database, campaign.ID)
+		if err != nil {
+			return nil, err
+		}
+		if choices := GlibnessChoices(pc.Stats, now, turn); len(choices) > 0 {
+			preview.Reason = "Choose a Glibness option:"
+			for _, c := range choices {
+				preview.Reason += " /spell glibness:" + c.ID + " — " + c.Label
+			}
+			return result, nil
+		}
+	}
+	if spell.ID == srd521.SpeakDeadSpell && choice == "" && intent.SlotLevel == 0 {
+		if now, err := ReadSpellClock(ctx, database, campaign.ID); err != nil {
+			return nil, err
+		} else if choices := DeadChoices(pc.Stats, now); len(choices) > 0 {
+			preview.Reason = "Choose a live Speak with Dead question:"
+			for _, c := range choices {
+				preview.Reason += " /spell speak-with-dead:" + c.ID + " — " + c.Label + "."
+			}
+			return result, nil
+		}
 	}
 	if spell.ID == srd521.ContactOtherPlaneSpell && choice == "" && intent.SlotLevel == 0 {
 		if now, err := ReadSpellClock(ctx, database, campaign.ID); err != nil {
@@ -1643,15 +1710,24 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if err != nil {
 		return nil, err
 	}
-	var careful *CarefulRecipients
-	if metamagic.Has("careful-spell") && blocked == "" {
-		careful, err = publicCarefulRecipients(ctx, database, campaign, pc, plan.Area, sheet, lock)
+	var careful, heightened *CarefulRecipients
+	if blocked == "" && (metamagic.Has("careful-spell") || metamagic.Has("heightened-spell") && plan.Area != nil) {
+		public, err := publicCarefulRecipients(ctx, database, campaign, pc, plan.Area, sheet, lock)
 		if err != nil {
 			return nil, err
 		}
+		if metamagic.Has("careful-spell") {
+			careful = public
+		}
+		if metamagic.Has("heightened-spell") && plan.Area != nil {
+			heightened = &CarefulRecipients{Limit: 1, Targets: slices.Clone(public.Targets)}
+			if slices.ContainsFunc(plan.Area.Creatures, func(t CohortTarget) bool { return t.ID == pc.ID }) {
+				heightened.Targets = append(heightened.Targets, CarefulRecipient{ID: pc.ID, Label: pc.Name + " (self)"})
+			}
+		}
 	}
 	if metamagic != nil && blocked == "" {
-		blocked = metamagicBlocked(metamagic, plan, sheet, careful)
+		blocked = metamagicBlocked(metamagic, plan, sheet, careful, heightened)
 	}
 
 	if spell.ID == srd521.DetectEvilGoodSpell || spell.ID == srd521.DetectPoisonSpell || spell.ID == srd521.DetectThoughtsSpell {
@@ -1701,7 +1777,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			label += " (known creature)"
 		case "remains":
 			label += " (remains; touch)"
-			if spell.ID == srd521.AnimateDeadSpell {
+			if spell.ID == srd521.AnimateDeadSpell || spell.ID == srd521.SpeakDeadSpell {
 				label = t.Name + " (remains)"
 			}
 		case "summon":
@@ -1729,7 +1805,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			distance := t.Distance
 			target.DistanceFeet, target.ReachFeet = &distance, rangeFeet
 		}
-		if metamagic.Has("careful-spell") && t.Kind == "area" {
+		if (metamagic.Has("careful-spell") || metamagic.Has("heightened-spell")) && t.Kind == "area" {
 			target.Label = "Ruled area"
 		}
 
@@ -1748,6 +1824,12 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		worn = []bool{blocked == ""}
 	}
 	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot, plan.BreathType}
+	if plan.Spell.ID == srd521.GlibnessSpell {
+		revision = append(revision, plan.Glibness)
+	}
+	if plan.Spell.ID == srd521.SpeakDeadSpell {
+		revision = append(revision, plan.Dead)
+	}
 	if plan.Spell.ID == srd521.ContactOtherPlaneSpell {
 		revision = append(revision, plan.Contact)
 	}
@@ -1764,7 +1846,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		revision = append(revision, plan.Placement, plan.Provisions)
 	}
 	if metamagic != nil {
-		revision = append(revision, metamagic.Plan, metamagic.Picks, careful)
+		revision = append(revision, metamagic.Plan, metamagic.Picks, careful, heightened)
 	}
 	if light != nil {
 		revision = append(revision, light)
@@ -1781,6 +1863,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	preview.CostStatus = "fixture-only"
 	preview.SourceIDs = []string{"srd-5.2.1:content/spells/" + spell.ID}
 	preview.Options = []string{spell.Label + ": " + cohortRules[spell.ID]}
+	if spell.ID == srd521.GlibnessSpell && plan.Glibness != nil && plan.Glibness.Window != nil {
+		die, _ := srd521.GlibnessKept(plan.Glibness.Window.Receipt)
+		preview.Options = append(preview.Options, fmt.Sprintf("Original kept d20 %d, total %d; replace with 15 for a total of %d only if you choose it.", die, plan.Glibness.Window.Receipt.Total, plan.Glibness.Window.Receipt.Total-die+15))
+	}
 	if spell.ID == srd521.ContactOtherPlaneSpell {
 		if plan.Contact != nil && plan.Contact.Dismiss {
 			preview.Options = append(preview.Options, "Dismiss the live contact; no action or spell slot.")
@@ -1859,7 +1945,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		if intent.SlotLevel != 0 {
 			slotMissing = "This casting spends no slot."
 		}
-	case intent.SlotLevel < spell.Level || intent.SlotLevel > 9:
+	case choice != srd521.ContactPatronChoice && choice != srd521.CohortWhispersGrave && (intent.SlotLevel < spell.Level || intent.SlotLevel > 9):
 		slotMissing = fmt.Sprintf("%s needs a level %d or higher slot.", spell.Label, spell.Level)
 	case choice == srd521.CohortSignature:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: "signature-spells", Amount: 1})
@@ -1874,6 +1960,13 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case choice == srd521.CohortArcanum:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: fmt.Sprintf("mystic-arcanum-%d", spell.Level), Amount: 1})
 	case choice == srd521.CohortShadows || choice == srd521.CohortVigor || choice == srd521.CohortOneShadows:
+	case choice == srd521.CohortWhispersGrave:
+		preview.SourceIDs = append(preview.SourceIDs, srd521.WhispersGraveSource)
+		preview.Options = append(preview.Options, "Whispers of the Grave casts Speak with Dead without a spell slot. No separate undead control or action is created.")
+	case choice == srd521.ContactPatronChoice:
+		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.FeatureContactPatron, Amount: 1})
+		preview.SourceIDs = append(preview.SourceIDs, srd521.ContactPatronSource)
+		preview.Options = append(preview.Options, "Contact your own GM-authorized patron; no spell slot and automatic success on the Intelligence saving throw.")
 	case choice == srd521.CohortDepths:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.FeatureGiftOfTheDepths, Amount: 1})
 	case isInitiateFree(choice):
@@ -1942,6 +2035,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			preview.CarefulRecipients = careful
 		}
 
+		if heightened != nil && len(heightened.Targets) > 0 &&
+			slices.ContainsFunc(metamagic.Picks, func(p srd521.MetamagicPick) bool { return p.Option == "heightened-spell" && len(p.Targets) == 0 }) {
+			preview.HeightenedRecipients = heightened
+		}
 		preview.Reason = blocked
 	case len(plan.Targets) == 0:
 		preview.Reason = "No eligible known target."

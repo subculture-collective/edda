@@ -211,6 +211,15 @@ func projectClericCasting(sheet *CharacterSheet, b *Build, level int) error {
 	slots := FullCasterSlots(level)
 	ids := slices.Concat(b.Casting.SpellCohort.Spells, clericAlwaysPrepared(b, level))
 	for i, id := range ids {
+		// The Life Domain prepares Bless even though its separately entitled
+		// legacy effect owner is not available to class-feature Clerics.
+		// Keep this visible preparation distinct from cast admission.
+		if id == BlessSpell && slices.Contains(clericAlwaysPrepared(b, level), id) {
+			spell := blessSpell(b.Casting)
+			spell.Playable, spell.ComponentsAvailable, spell.SlotLevels = false, false, []int{}
+			sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, spell)
+			continue
+		}
 		spell, cohort := CohortSpellByID(id)
 		if !cohort || slices.Contains(ids[:i], id) {
 			continue

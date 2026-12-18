@@ -37,6 +37,8 @@ func init() {
 		srd521.ThaumaturgySpell:        "A Magic action, one option per cast: altered eyes, a booming voice (Advantage on Charisma (Intimidation) checks), fire play or harmless tremors for 1 minute, or an instant invisible hand on an unlocked door or window or a phantom sound. You keep at most three one-minute effects across casts; a fourth is refused until one ends. Outside encounters only.",
 		srd521.CreateFoodAndWaterSpell: "A Magic action: 45 pounds of bland but nourishing food of your choice and 30 gallons of clean water appear in an open space or container you can see within 30 feet, as the GM rules it. Uneaten food spoils after 24 hours, and nothing created is worth money. Edda tracks neither food nor water: the receipt states what appeared. Outside encounters only.",
 		srd521.PurifyFoodAndDrinkSpell: "A Magic action or a Ritual: poison and rot leave the nonmagical food and drink the GM rules to be in a 5-foot-radius Sphere within 10 feet. Magical food and drink, such as a potion, is unaffected, and the Poisoned condition on a creature is not cured. Outside encounters only.",
+		srd521.GlibnessSpell:           "A Magic action, Verbal only, grants one hour of Glibness on yourself. After each own Charisma check, optionally replace the kept rolled number with 15, not the total. No truth-magic protocol is qualified.",
+		srd521.SpeakDeadSpell:          "A Magic action grants a corpse within 10 feet the semblance of life for ten minutes, not its soul. Ask up to five private GM-authorized questions in languages it knew in life; no new, post-death, or future knowledge. Mouth and death type required; targeting within ten days causes failure.",
 		srd521.ContactOtherPlaneSpell:  "Spend one minute or eleven as a Ritual, then make a DC 15 Intelligence saving throw. On success, ask up to five GM-authorized questions within the next minute, no extra slot. On failure, take 6d6 Psychic damage and become Incapacitated until your completed Long Rest or Greater Restoration. Only the private receipt discloses an answer.",
 		srd521.IdentifySpell:           "Touch one known object continuously throughout a one-minute casting or eleven-minute Ritual. Retain a pearl worth 100+ GP. Only the confirmed private receipt gives source-owned magic properties, attunement, current charges and named live or creating spells.",
 		srd521.LegendLoreSpell:         "Name or describe one person, place or object from your GM-ruled choices. Ten uninterrupted minutes and one spell slot; consume incense worth 250+ GP, retain four separate ivory strips each worth 50+ GP. The GM alone gives accurate lore appropriate to your prior knowledge. Unfamous subjects give no lore.",
@@ -153,6 +155,10 @@ func prepareUtility(ctx context.Context, database statedb.DBTX, campaign domain.
 		return "", err
 	}
 	switch spell.ID {
+	case srd521.GlibnessSpell:
+		return prepareGlibness(ctx, database, campaign, pc, plan, now)
+	case srd521.SpeakDeadSpell:
+		return prepareSpeakDead(ctx, database, campaign, pc, plan, now, lock)
 	case srd521.ContactOtherPlaneSpell:
 		return prepareContact(pc, plan, now)
 	case srd521.IdentifySpell:

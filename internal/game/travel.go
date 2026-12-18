@@ -21,6 +21,7 @@ import (
 // TravelOption is one known destination reached by one connection from the
 // actor's location, with the plan derived from its declared route facts.
 type TravelOption struct {
+	Forage     *ForagePlan `json:"-"`
 	Roll       *srd521.Check
 	CheckBonus int
 	CheckSheet *srd521.CharacterSheet `json:"-"`
@@ -101,6 +102,9 @@ func travelLabel(option TravelOption) string {
 	if option.Reason == "" {
 		label += fmt.Sprintf("; %s at a %s pace", travelDuration(plan.Seconds), plan.Pace)
 	}
+	if plan.AltitudeFeet != nil {
+		label += fmt.Sprintf("; declared elevation %d feet", *plan.AltitudeFeet)
+	}
 	if plan.Scale != "" {
 		label += fmt.Sprintf("; exact %s scale", plan.Scale)
 	}
@@ -109,6 +113,9 @@ func travelLabel(option TravelOption) string {
 		if plan.TerrainException {
 			label += "; full-leg Difficult Terrain exception"
 		}
+	}
+	if option.Forage != nil {
+		label += fmt.Sprintf(". Declared foraging yield: %d ration units if successful, within known carrying capacity.", option.Forage.Rations)
 	}
 	if option.Roll != nil {
 		ability := "Wisdom"
@@ -270,7 +277,7 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 		p.Reason = "This character's travel record is unreadable."
 		return result, nil
 	}
-	travelled := day.TravelledOn(result.Clock)
+	travelled := day.BurdenOn(result.Clock)
 	// All routes share one actor and departure time. Read each skill's
 	// current modifiers once, even when many exits require the same check.
 	type forestPreview struct {
@@ -320,6 +327,9 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 					err = fmt.Errorf("An enrolled traveller is at half Speed or less; only a Slow pace is available.")
 				}
 			}
+			if plan != nil {
+				plan.AltitudeFeet = route.AltitudeFeet
+			}
 			option.Plan = plan
 			if err != nil {
 				option.Reason = err.Error()
@@ -327,9 +337,18 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 				if errors.As(err, &unresolved) {
 					option.Plan = nil
 				}
-			} else if result.TravelParty == nil && travelled+plan.Seconds > srd521.TravelDaySeconds {
-				option.Reason = fmt.Sprintf("Travel beyond 8 hours a day requires Extended Travel saving throws, which are not supported; %s travelled today.", travelDuration(travelled))
+			} else if result.TravelParty == nil {
+				r, readErr := ReadAltitudeResidence(pc.Stats)
+				if readErr != nil || r != nil && r.Feet >= srd521.HighAltitudeFeet || plan.AltitudeFeet != nil {
+					option.Reason = "Explicit altitude travel requires an enrolled walking party and current matching altitude declarations."
+				} else if travelled+plan.Seconds > srd521.TravelDaySeconds {
+					option.Reason = fmt.Sprintf("Travel beyond 8 hours a day requires Extended Travel saving throws, which are not supported; %s charged today.", travelDuration(travelled))
+				}
 			}
+
+		}
+		if option.Reason == "" && option.Plan.AltitudeFeet != nil && (special || scaled) {
+			option.Reason = "This altitude fixture supports explicitly declared ordinary routes only; split into ordinary legs."
 		}
 		if option.Reason == "" && len(result.TravelMembers) > 0 {
 			advances, fingerprint, reason, err := prepareTravelAdvances(ctx, database, campaign, result.TravelMembers, result.Clock, option.Plan, extended)
@@ -339,14 +358,35 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 			option.Extended = extended
 			option.Advances = advances
 			option.Reason = reason
-			if reason == "" && extended {
+			if reason == "" && (extended || option.Plan.AltitudeFeet != nil) {
 				p.ExpectedRevision = fmt.Sprintf("extended-travel-v1:%x", sha256.Sum256(append([]byte(p.ExpectedRevision+"|"), fingerprint...)))
 			}
 		}
 
+		if option.Reason == "" && route.ForestCheck == "foraging" {
+			if extended || special || scaled {
+				option.Reason = "Foraging uses an ordinary declared route, not extended or special travel."
+			} else {
+				forage, reason, err := prepareForage(ctx, database, pc, route, result.Clock+option.Plan.Seconds, lock)
+				if err != nil {
+					return nil, err
+				}
+				option.Forage, option.Reason = forage, reason
+				if forage != nil {
+					encoded, err := json.Marshal([]any{p.ExpectedRevision, forage})
+					if err != nil {
+						return nil, err
+					}
+					p.ExpectedRevision = fmt.Sprintf("foraging-v1:%x", sha256.Sum256(encoded))
+				}
+			}
+		}
 		if option.Reason == "" && option.Plan.CheckSkill != "" {
 			skill := option.Plan.CheckSkill
 			key := skill
+			if option.Forage != nil {
+				key = "foraging:" + skill
+			}
 			if option.Plan.Scale != "" {
 				key = "scaled:" + skill
 			}
@@ -357,7 +397,7 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 					return nil, err
 				}
 				check := option.Plan.TravelRoll()
-				if option.Plan.Scale != "" {
+				if option.Plan.Scale != "" || option.Forage != nil {
 					if err := ApplyRangerSpellEffects(ctx, database, campaign.ID, pc.ID, result.Clock, sheet); err != nil {
 						return nil, err
 					}
@@ -387,7 +427,7 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 				} else {
 					info.roll = &check
 					info.bonus = modifier.Value
-					if option.Plan.Scale != "" {
+					if option.Plan.Scale != "" || option.Forage != nil {
 						raw, err := json.Marshal([]any{p.ExpectedRevision, check.Guidance, check.Enhanced, modifier})
 						if err != nil {
 							return nil, err
@@ -405,7 +445,7 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 			continue // An ambiguous destination is listed once.
 		}
 		result.Travel = append(result.Travel, option)
-		p.Targets = append(p.Targets, ActionTarget{ID: option.ToID, Label: travelLabel(option) + option.extendedLabel(pc.ID), UnavailableReason: option.Reason})
+		p.Targets = append(p.Targets, ActionTarget{ID: option.ToID, Label: travelLabel(option) + option.altitudeLabel(pc.ID) + option.extendedLabel(pc.ID), UnavailableReason: option.Reason})
 		if option.Reason == "" {
 			p.Available = true
 		}
@@ -431,7 +471,7 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 		return result, nil
 	}
 	p.Reason = ""
-	p.Options = []string{fmt.Sprintf("Travel one segment of at most one hour at a %s pace (%d miles an hour). Pace effect while travelling: %s. No checks are made during the segment; navigation, weather, food and water, forced march and random encounters are not modelled.", pace, srd521.TravelMilesPerHour(pace), strings.Join(srd521.TravelPaceEffects(pace), "; "))}
+	p.Options = []string{fmt.Sprintf("Travel one segment of at most one hour at a %s pace (%d miles an hour). Pace effect while travelling: %s. No unruled checks or environmental effects are inferred; qualified declared altitude changes only the daily burden.", pace, srd521.TravelMilesPerHour(pace), strings.Join(srd521.TravelPaceEffects(pace), "; "))}
 	if len(checks) > 0 {
 		p.Options[0] = fmt.Sprintf("Travel at a %s pace. Roll only the selected route’s declared check at departure. The result is recorded for the GM. Either outcome takes you to the known destination. %s.", pace, strings.Join(srd521.TravelPaceEffects(pace), ". "))
 	}
@@ -439,7 +479,7 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 		p.Options[0] = "Travel on a declared whole-hour leg using every enrolled member's actual sustained Riding Horse Wild Shape walking Speed. The source must cover the entire interval. A full-interval Freedom of Movement may remove the terrain cap; no flight or temporary Speed boost is inferred. Normal miles per hour are Speed divided by ten; Fast and Slow fractions are rounded down in miles for the declared hours. " + strings.Join(srd521.TravelPaceEffects(pace), "; ") + "."
 	}
 	if extended {
-		p.Options[0] = "Confirm this ordinary route of at most one hour as Extended Travel. Every enrolled traveller's actual daily time is tracked separately. A completed hour beyond eight triggers an individual Constitution saving throw; failure adds one level of Exhaustion. Other travellers' saves are private. " + strings.Join(srd521.TravelPaceEffects(pace), "; ") + "."
+		p.Options[0] = "Confirm this ordinary route of at most one hour as Extended Travel. Every enrolled traveller's actual daily time and qualified altitude burden are tracked separately. A completed hour beyond eight triggers an individual Constitution saving throw; failure adds one level of Exhaustion. Other travellers' saves are private. " + strings.Join(srd521.TravelPaceEffects(pace), "; ") + "."
 	}
 	if scaled {
 		p.Options[0] = "Choose a known route at the declared minute, hour or day scale. One exact printed distance is covered at its matching pace. Any declared check occurs at departure during this travel only; no pace effect applies to unrelated checks. " + strings.Join(srd521.TravelPaceEffects(pace), "; ") + "."
@@ -449,6 +489,16 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 	}
 	p.CostStatus = "fixture-only"
 	p.SourceIDs = srd521.TravelSourceIDs()
+	if slices.ContainsFunc(result.Travel, func(o TravelOption) bool { return o.Forage != nil && o.Reason == "" }) {
+		p.Options = append(p.Options, "The selected Forest Foraging declaration is a one-use DC 10 opportunity. Only success grants its exact ration yield; either outcome consumes the declaration and completes travel. Capacity is checked before any roll.")
+		p.SourceIDs = append(p.SourceIDs, srd521.PCCarrySource, srd521.EquipmentIdentityForSlug("rations"))
+	}
+	for _, o := range result.Travel {
+		if o.Reason == "" && o.Plan != nil && o.Plan.AltitudeFeet != nil {
+			p.SourceIDs = append(p.SourceIDs, srd521.HighAltitudeSource)
+			break
+		}
+	}
 	if special {
 		p.SourceIDs = append(p.SourceIDs, srd521.SpecialTravelSource, srd521.RidingHorseID, "srd-5.2.1:character/feature/druid/wild-shape")
 	}
@@ -460,7 +510,13 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 func decodeTravelRoute(data []byte, route *srd521.TravelRoute) error {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
-	return decoder.Decode(route)
+	if err := decoder.Decode(route); err != nil {
+		return err
+	}
+	if route.AltitudeFeet != nil && *route.AltitudeFeet < 0 {
+		return fmt.Errorf("invalid altitude")
+	}
+	return nil
 }
 
 func containsTravel(options []TravelOption, id uuid.UUID) bool {
@@ -482,6 +538,17 @@ func ParseTravelRoute(data []byte) (srd521.TravelRoute, error) {
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&route); err != nil || decoder.Decode(new(any)) != io.EOF {
 		return route, errors.New("Route facts include unknown or malformed fields, such as mounts or vehicles, which are not supported.")
+	}
+	if route.ForageDeclaration != "" {
+		return route, errors.New("The server assigns a foraging declaration id.")
+	}
+	if route.AltitudeFeet != nil {
+		if *route.AltitudeFeet < 0 {
+			return route, errors.New("Route elevation must be a known nonnegative altitude.")
+		}
+		if route.Scale != "" || route.SpecialHours != nil {
+			return route, errors.New("Explicit altitude uses ordinary route legs, not scaled or special routes.")
+		}
 	}
 	if route.SpecialHours != nil {
 		return route, srd521.ValidateSpecialRoute(route)

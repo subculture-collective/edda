@@ -97,6 +97,8 @@ type HoldEffect struct {
 	CasterID uuid.UUID   `json:"caster_id"`
 	DC       int         `json:"dc"`
 	Targets  []uuid.UUID `json:"targets"`
+	// Heightened is the one held creature affected by this cast's Metamagic.
+	Heightened string `json:"heightened,omitempty"`
 }
 
 // HoldInstance is the Paralyzed instance Hold Person gives one creature.
@@ -124,6 +126,9 @@ func (e *Encounter) StartHold(target uuid.UUID, effect HoldEffect) {
 		effect.Targets = nil
 		e.Hold = &effect
 	}
+	if effect.Heightened == target.String() {
+		e.Hold.Heightened = effect.Heightened
+	}
 	if !slices.Contains(e.Hold.Targets, target) {
 		e.Hold.Targets = append(e.Hold.Targets, target)
 	}
@@ -140,6 +145,9 @@ func (e *Encounter) EndHold(target uuid.UUID) bool {
 		a.Conditions, _ = a.Without(func(i srd521.ConditionInstance) bool {
 			return i.ID == HoldInstanceOf(holdSpell(e.Hold), e.Hold.CastID).ID
 		})
+	}
+	if e.Hold.Heightened == target.String() {
+		e.Hold.Heightened = ""
 	}
 	e.Hold.Targets = slices.DeleteFunc(e.Hold.Targets, func(id uuid.UUID) bool { return id == target })
 	if len(e.Hold.Targets) == 0 {

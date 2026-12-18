@@ -199,3 +199,36 @@ for (const width of [1440, 390]) {
     await fits(page);
   });
 }
+
+for (const width of [1440,390]) {
+  test(`forest foraging uses declared yield and saved receipt at ${width}px`,async ({page,game})=>{
+    void game;
+    await page.setViewportSize({width,height:844});
+    const accepted={id:'wood',label:'Wood: 1.00 miles. Declared foraging yield: 2 ration units if successful, within known carrying capacity. Foraging, Wisdom (survival) +1 against DC 10'};
+    const {requests}=await serve(page,{
+      sheet:()=>({travel_paces:['slow','normal','fast']}),
+      preview:()=>({targets:[accepted,{id:'peak',label:'Peak',unavailable_reason:'The declared yield exceeds the character’s known carrying capacity.'}],options:['Travel one segment.']}),
+      confirm:()=>({narrative:'Travelled to Wood. Foraging granted 2 ration units.',lost:true,resolution_events:[{type:'srd_travel',label:'Travel',outcome:'arrived at Wood',details:{receipt:{
+        rules_version:'srd-5.2.1',kind:'travel-hour',reason:'Travelled.',route_id:'r1',from:'Gate',from_id:'gate',to:'Wood',to_id:'wood',
+        plan:{check_label:'Foraging',check_dc:10,check_skill:'survival',pace:'normal',maximum_pace:'normal',distance_feet:5280,terrain:'forest',good_road:false,seconds:1200,effects:[]},
+        check:{rules_version:'srd-5.2.1',kind:'ability-check',ability:'wisdom',skill:'survival',mode:'ordinary',dice:[{sides:20,value:9,kept:true}],modifier:{value:1,derivation:[]},total:10,dc:10,outcome:'success',source_ids:['travel']},
+        foraging:{rations_granted:2},time_before:3600,time_after:4800,day_travel_before:0,day_travel_after:1200,source_ids:['travel']
+      }}}]}),
+    });
+    await signIn(page);await page.goto('/play/alpha');await openSheet(page);
+    await page.getByLabel('Character action').selectOption('travel-hour:normal');
+    await previewAction(page);
+    await expect(page.getByLabel('Travel destinations')).toContainText('Declared foraging yield: 2 ration units');
+    await expect(page.getByLabel('Travel destinations')).toContainText('exceeds the character’s known carrying capacity');
+    const destination=page.getByRole('combobox',{name:/^Destination/});
+    await expect(destination.locator('option[value="peak"]')).toBeDisabled();
+    await destination.selectOption('wood');
+    await confirmButton(page).click();
+    await expect(page.getByRole('alert')).toContainText('Could not confirm delivery');
+    expect(Object.keys(requests[0]).sort()).toEqual(['action_id','expected_revision','intent','target_id']);
+    await page.reload();await openSheet(page);
+    await expect(sheetPanel(page).getByLabel('Saved travel receipt')).toContainText('Foraging granted 2 ration units.');
+    expect(requests).toHaveLength(1);
+    await fits(page);
+  });
+}

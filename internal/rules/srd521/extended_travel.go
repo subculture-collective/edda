@@ -28,20 +28,21 @@ type ExtendedTravelSave struct {
 
 // TravelPastDay keeps each prior day's total and individual source receipts.
 type TravelPastDay struct {
-	Day     int                  `json:"day"`
-	Seconds int                  `json:"seconds"`
-	Saves   []ExtendedTravelSave `json:"saves,omitempty"`
+	AltitudeSeconds int                  `json:"altitude_seconds,omitempty"`
+	Day             int                  `json:"day"`
+	Seconds         int                  `json:"seconds"`
+	Saves           []ExtendedTravelSave `json:"saves,omitempty"`
 }
 
 func validTravelDay(d TravelPastDay) bool {
-	if d.Day < 1 || d.Seconds < 0 || d.Seconds > TravelCalendarSeconds ||
-		len(d.Saves) != max(0, d.Seconds/3600-8) {
+	if d.Day < 1 || d.Seconds < 0 || d.Seconds > TravelCalendarSeconds || d.AltitudeSeconds < 0 || d.AltitudeSeconds > d.Seconds ||
+		len(d.Saves) != max(0, (d.Seconds+d.AltitudeSeconds)/3600-8) {
 		return false
 	}
 	previous := 0
 	for i, s := range d.Saves {
 		hour := 9 + i
-		if s.Day != d.Day || s.Hour != hour || s.DC != 10+hour-8 || s.At < (d.Day-1)*TravelCalendarSeconds+s.Hour*3600 || s.At > d.Day*TravelCalendarSeconds || (i > 0 && s.At <= previous) ||
+		if s.Day != d.Day || s.Hour != hour || s.DC != 10+hour-8 || s.At < (d.Day-1)*TravelCalendarSeconds+max(s.Hour*1800, s.Hour*3600-d.AltitudeSeconds) || s.At > d.Day*TravelCalendarSeconds || (i > 0 && s.At <= previous) ||
 			s.Check.RulesVersion != "srd-5.2.1" || s.Check.Kind != SavingThrow || s.Check.Ability != "constitution" || s.Check.DC == nil || *s.Check.DC != s.DC {
 			return false
 		}
@@ -74,14 +75,14 @@ func (d *TravelDay) Validate() error {
 		}
 		last = old.Day
 	}
-	if !validTravelDay(TravelPastDay{Day: d.Day, Seconds: d.Seconds, Saves: d.Saves}) {
+	if !validTravelDay(TravelPastDay{Day: d.Day, Seconds: d.Seconds, AltitudeSeconds: d.AltitudeSeconds, Saves: d.Saves}) {
 		return fmt.Errorf("invalid travel record")
 	}
 	return nil
 }
 
 func (d TravelDay) archive() TravelPastDay {
-	return TravelPastDay{Day: d.Day, Seconds: d.Seconds, Saves: slices.Clone(d.Saves)}
+	return TravelPastDay{Day: d.Day, Seconds: d.Seconds, AltitudeSeconds: d.AltitudeSeconds, Saves: slices.Clone(d.Saves)}
 }
 
 // AdvanceTravel splits an actual segment by calendar day, retaining the
@@ -89,7 +90,13 @@ func (d TravelDay) archive() TravelPastDay {
 // hour after eight. This prepares a new ledger; its future save receipts must
 // be attached and validated before persistence. It never mutates the input.
 func AdvanceTravel(d *TravelDay, now, seconds int) (*TravelDay, []TravelBoundary, error) {
-	if now < 0 || seconds <= 0 || seconds > TravelDaySeconds || d.Validate() != nil {
+	return AdvanceAltitudeTravel(d, now, seconds, 1)
+}
+
+// AdvanceAltitudeTravel charges an actual high-altitude interval at the
+// source multiplier, retaining separate real time and effective burden.
+func AdvanceAltitudeTravel(d *TravelDay, now, seconds, multiplier int) (*TravelDay, []TravelBoundary, error) {
+	if now < 0 || seconds <= 0 || seconds > TravelDaySeconds || (multiplier != 1 && multiplier != 2) || d.Validate() != nil {
 		return nil, nil, fmt.Errorf("invalid travel interval")
 	}
 	day := now/TravelCalendarSeconds + 1
@@ -105,6 +112,7 @@ func AdvanceTravel(d *TravelDay, now, seconds int) (*TravelDay, []TravelBoundary
 			next.Previous = append(next.Previous, next.archive())
 			next.Day = day
 			next.Seconds = 0
+			next.AltitudeSeconds = 0
 			next.Saves = nil
 		}
 	}
@@ -113,19 +121,25 @@ func AdvanceTravel(d *TravelDay, now, seconds int) (*TravelDay, []TravelBoundary
 		chunk := min(seconds, TravelCalendarSeconds-now%TravelCalendarSeconds)
 		before := next.Seconds
 		after := before + chunk
+		burdenBefore := before + next.AltitudeSeconds
+		burdenAfter := burdenBefore + chunk*multiplier
 		if after > TravelCalendarSeconds || after > now%TravelCalendarSeconds+chunk {
 			return nil, nil, fmt.Errorf("travel ledger exceeds possible elapsed day time")
 		}
-		for hour := max(9, before/3600+1); hour <= after/3600; hour++ {
-			boundaries = append(boundaries, TravelBoundary{Day: next.Day, Hour: hour, At: now + hour*3600 - before, DC: 10 + hour - 8})
+		for hour := max(9, burdenBefore/3600+1); hour <= burdenAfter/3600; hour++ {
+			boundaries = append(boundaries, TravelBoundary{Day: next.Day, Hour: hour, At: now + (hour*3600-burdenBefore+multiplier-1)/multiplier, DC: 10 + hour - 8})
 		}
 		next.Seconds = after
+		if multiplier == 2 {
+			next.AltitudeSeconds += chunk
+		}
 		now += chunk
 		seconds -= chunk
 		if now%TravelCalendarSeconds == 0 {
 			next.Previous = append(next.Previous, next.archive())
 			next.Day++
 			next.Seconds = 0
+			next.AltitudeSeconds = 0
 			next.Saves = nil
 		}
 	}
@@ -146,11 +160,11 @@ func (d *TravelDay) AttachTravelSave(save ExtendedTravelSave) error {
 		return nil
 	}
 	if d.Day == save.Day {
-		return attach(d.Seconds, &d.Saves)
+		return attach(d.Seconds+d.AltitudeSeconds, &d.Saves)
 	}
 	for i := range d.Previous {
 		if d.Previous[i].Day == save.Day {
-			return attach(d.Previous[i].Seconds, &d.Previous[i].Saves)
+			return attach(d.Previous[i].Seconds+d.Previous[i].AltitudeSeconds, &d.Previous[i].Saves)
 		}
 	}
 	return fmt.Errorf("travel receipt day unavailable")

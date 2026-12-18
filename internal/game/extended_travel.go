@@ -18,9 +18,11 @@ type PreparedTravelSave struct {
 	Modifier srd521.Value
 }
 type TravelAdvance struct {
-	Actor uuid.UUID
-	Next  *srd521.TravelDay
-	Saves []PreparedTravelSave
+	Actor      uuid.UUID
+	Altitude   *AltitudeResidence
+	Multiplier int
+	Next       *srd521.TravelDay
+	Saves      []PreparedTravelSave
 }
 
 func prepareTravelAdvances(ctx context.Context, db statedb.DBTX, campaign domain.Campaign, members []TravelPartyMember, now int, plan *srd521.TravelPlan, extended bool) ([]TravelAdvance, []byte, string, error) {
@@ -29,14 +31,21 @@ func prepareTravelAdvances(ctx context.Context, db statedb.DBTX, campaign domain
 	var advances []TravelAdvance
 	var fingerprints []any
 	for _, m := range members {
-		next, boundaries, err := srd521.AdvanceTravel(m.Day, now, plan.Seconds)
+		mult, residence, reason, err := travelAltitude(ctx, db, campaign.ID, m.Character, plan, now)
+		if err != nil {
+			return nil, nil, "", err
+		}
+		if reason != "" {
+			return nil, nil, reason, nil
+		}
+		next, boundaries, err := srd521.AdvanceAltitudeTravel(m.Day, now, plan.Seconds, mult)
 		if err != nil {
 			return nil, nil, "An enrolled traveller has an inconsistent travel record.", nil
 		}
 		if !extended {
-			over := next.Day >= startDay && next.Day <= endDay && next.Seconds > srd521.TravelDaySeconds
+			over := next.Day >= startDay && next.Day <= endDay && next.Seconds+next.AltitudeSeconds > srd521.TravelDaySeconds
 			for _, old := range next.Previous {
-				if old.Day >= startDay && old.Day <= endDay && old.Seconds > srd521.TravelDaySeconds {
+				if old.Day >= startDay && old.Day <= endDay && old.Seconds+old.AltitudeSeconds > srd521.TravelDaySeconds {
 					over = true
 				}
 			}
@@ -48,7 +57,7 @@ func prepareTravelAdvances(ctx context.Context, db statedb.DBTX, campaign domain
 				return nil, nil, reason, nil
 			}
 		}
-		advance := TravelAdvance{Actor: m.Character.ID, Next: next}
+		advance := TravelAdvance{Actor: m.Character.ID, Next: next, Altitude: residence, Multiplier: mult}
 		for _, boundary := range boundaries {
 			// For a <=1h segment at most one extended hour can finish. A
 			// potential speed-zero/death or mid-route pace switch needs a
@@ -78,6 +87,9 @@ func prepareTravelAdvances(ctx context.Context, db statedb.DBTX, campaign domain
 			fingerprints = append(fingerprints, []any{p.ID, boundary, check.Bless, modifier})
 		}
 		advances = append(advances, advance)
+		if plan.AltitudeFeet != nil {
+			fingerprints = append(fingerprints, []any{m.Character.ID, residence, mult, next})
+		}
 	}
 	raw, err := json.Marshal(fingerprints)
 	if err != nil {
@@ -97,4 +109,16 @@ func (option TravelOption) extendedLabel(actor uuid.UUID) string {
 		}
 	}
 	return "; your next completed travel hour does not require an Extended Travel save"
+}
+
+func (option TravelOption) altitudeLabel(actor uuid.UUID) string {
+	if option.Plan == nil || option.Plan.AltitudeFeet == nil || option.Reason != "" {
+		return ""
+	}
+	for _, a := range option.Advances {
+		if a.Actor == actor {
+			return fmt.Sprintf("; your altitude travel burden %d× actual time (%s charged)", a.Multiplier, travelDuration(option.Plan.Seconds*a.Multiplier))
+		}
+	}
+	return ""
 }

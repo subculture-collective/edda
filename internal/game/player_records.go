@@ -245,6 +245,10 @@ func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.Pl
 		return fmt.Errorf("read spell clock: %w", err)
 	}
 	projectContactChoices(pc.Stats, now, sheet)
+	projectDeadChoices(pc.Stats, now, sheet)
+	if err := projectGlibnessChoices(ctx, database, campaignID, pc.Stats, now, sheet); err != nil {
+		return err
+	}
 	// A Wild Shape form's Armor Class is the base Shield of Faith adds to.
 	var shaped struct {
 		Build *srd521.Build `json:"srd521"`
