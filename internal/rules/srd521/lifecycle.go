@@ -113,12 +113,12 @@ func Lifecycle(b *Build, sheet *CharacterSheet, kind, entry, actionID string, no
 	if kind == EndConcentration && entry == "" && (CanDismissMajorImage(b, sheet, now) || CanDismissSilentImage(b, sheet, now)) {
 		return DismissMajorImage(b, sheet, now), nil
 	}
-	if b != nil && b.Features != nil && b.Casting != nil && b.Casting.Concentration != nil && (b.Casting.Concentration.Spell == ScryingSpell || b.Casting.Concentration.Spell == MisleadSpell || b.Casting.Concentration.Spell == ClairvoyanceSpell) && kind == EndConcentration {
+	if b != nil && b.Features != nil && b.Casting != nil && b.Casting.Concentration != nil && (b.Casting.Concentration.Spell == ScryingSpell || b.Casting.Concentration.Spell == MisleadSpell || b.Casting.Concentration.Spell == ClairvoyanceSpell || b.Casting.Concentration.Spell == SummonDragonSpell) && kind == EndConcentration {
 		spell := b.Casting.Concentration.Spell
 		if sheet == nil || sheet.HP.Value <= 0 || now < 0 || entry != "" {
 			return nil, fmt.Errorf("no qualified %s concentration to end", ConcentrationLabel(spell))
 		}
-		level := "5"
+		level := fmt.Sprint(max(5,b.Casting.Concentration.CastSlotLevel))
 		if spell == ClairvoyanceSpell {
 			level = "3"
 		}

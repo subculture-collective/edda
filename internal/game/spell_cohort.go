@@ -153,6 +153,7 @@ type CohortPlan struct {
 	IvoryStrips        []CohortMaterial
 	Identify           []IdentifyFinding
 	Scrying            *ScryingPlan
+	SummonDragon       *DragonPlacementDraft
 	PrivateSanctum     *SanctumPlan
 	MagicMouth         *MagicMouthPlan
 	InstantSummons     *InstantSummonsPlan
@@ -1458,6 +1459,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	// Metamagic is priced against the spell as printed and the turn so far.
 	var metamagic *CohortMetamagic
 	picks := srd521.MetamagicPicks(intent.EntryID)
+	if spell.ID == srd521.SummonDragonSpell && len(picks) > 0 {
+		preview.Reason = "Metamagic is not qualified for this Summon Dragon manifestation."
+		return result, nil
+	}
 	if len(picks) > 0 {
 		encounter, readErr := ReadEncounter(ctx, database, campaign.ID)
 		if readErr != nil {
@@ -1550,6 +1555,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		} else {
 			plan.Targets, err = sphereTargets(ctx, database, campaign, pc, self, lock)
 		}
+	case spell.ID == srd521.SummonDragonSpell:
+		blocked, err = prepareSummonDragon(ctx, database, campaign, pc, plan, now, lock)
 	case spell.ID == srd521.PrivateSanctumSpell:
 		blocked, err = preparePrivateSanctum(ctx, database, campaign, pc, plan, intent.SlotLevel, now, lock)
 	case spell.ID == srd521.FlamingSphereSpell:
@@ -2227,6 +2234,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if plan.Hallucinatory != nil {
 		revision = append(revision, plan.Hallucinatory)
 	}
+	if plan.SummonDragon != nil {
+		revision = append(revision, plan.SummonDragon)
+	}
 	if plan.PrivateSanctum != nil {
 		revision = append(revision, plan.PrivateSanctum)
 	}
@@ -2367,6 +2377,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Options = []string{fmt.Sprintf("Scrying: ten uninterrupted minutes and a slot, retaining your %d GP focus. A stationary invisible, intangible sensor appears at an authorized previously seen location; no creature save.", plan.Scrying.Focus.ValueGP)}
 	} else if spell.ID == srd521.ScryingSpell && plan.Scrying != nil {
 		preview.Options = append(preview.Options, fmt.Sprintf("Your declared subject: %s. Retain your focus (worth %d GP). Target's roll and facts remain private.", plan.Scrying.Subject.Name, plan.Scrying.Focus.ValueGP))
+	}
+	if plan.SummonDragon != nil {
+		preview.Options = append(preview.Options, "Manifest one Large Draconic Spirit for up to one hour with Concentration. Retain your 500+ GP dragon-engraved object. Combat and commands are unavailable.")
 	}
 	if spell.ID == srd521.ProgrammedIllusionSpell && plan.ProgrammedIllusion != nil {
 		if srd521.FollowUp(choice) {

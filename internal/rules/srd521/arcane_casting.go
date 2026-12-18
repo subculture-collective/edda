@@ -186,6 +186,9 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 	if id == TrueStrikeSpell && (!isSorcererCaster(b) || level < 1 || level > 20) {
 		return false
 	}
+	if id == SummonDragonSpell && (b.Class != "sorcerer" || !isSorcererCaster(b) || level < 9 || !slices.Contains(sorcererAlwaysPrepared(b, level), id)) {
+		return false
+	}
 	if id == ScryingSpell && !slices.Contains([]string{"bard", "cleric", "druid", "warlock", "wizard"}, b.Class) {
 		return false
 	}

@@ -150,6 +150,7 @@ const TrueStrikeSpell = "true-strike"
 var cohortSpells = []CohortSpell{
 	{ID: ResilientSphereSpell, Label: "Resilient Sphere", Level: 4, Casting: CastingAction, Concentration: 60, RangeFeet: 30, Somatic: true, MaterialText: "a glass sphere"},
 	{ID: TrueStrikeSpell, Label: "True Strike", Casting: CastingAction, Somatic: true, NoVerbal: true, MaterialText: "the proficient weapon used in the attack, worth at least 1 CP", Costly: true},
+	{ID: SummonDragonSpell, Label: "Summon Dragon", Level: 5, Casting: CastingAction, RangeFeet: 60, Concentration: SummonDragonSeconds, Somatic: true, Costly: true, MaterialText: "a dragon-engraved object worth 500+ GP (retained)"},
 	{ID: MagicAuraSpell, Label: "Arcanist’s Magic Aura", Level: 2, Casting: CastingAction, RangeFeet: 5, Somatic: true, MaterialText: "a small square of silk"},
 	{ID: DispelMagicLow, Label: "Dispel Magic", Level: 3, Casting: CastingAction, Somatic: true, RangeFeet: 120},
 	{ID: SacredFlameSpell, Label: "Sacred Flame", Casting: CastingAction, RangeFeet: 60, Somatic: true},
@@ -1000,7 +1001,7 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	if spell.Concentrates(slot) {
 		c.Concentration = &Concentration{ID: actionID, Spell: spell.ID, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + spell.ConcentrationFor(slot)}
 		// Extended Spell doubles the duration, to 24 hours at most.
-		if spell.ID == GreaterInvisibilitySpell || spell.ID == StoneskinSpell {
+		if spell.ID == GreaterInvisibilitySpell || spell.ID == StoneskinSpell || spell.ID == SummonDragonSpell {
 			c.Concentration.CastSlotLevel = r.SlotLevel
 		}
 		if HasMetamagic(picks, "extended-spell") {

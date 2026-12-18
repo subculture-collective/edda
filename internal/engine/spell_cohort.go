@@ -278,6 +278,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err := confirmFamiliar(ctx, tx, campaignID, pc, plan, request, r); err != nil {
 			return nil, err
 		}
+	case spell.ID == srd521.SummonDragonSpell:
+		if err := confirmSummonDragon(ctx, tx, campaignID, pc, plan, first, request, r, sheet); err != nil {
+			return nil, err
+		}
 	case spell.ID == srd521.AnimateDeadSpell:
 		if err := confirmAnimateDead(ctx, tx, campaignID, pc, plan, targets, request, r); err != nil {
 			return nil, err
