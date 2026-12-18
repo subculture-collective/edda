@@ -129,6 +129,7 @@ type CohortPlan struct {
 	Message        *MessageState
 	WordsPair      *WordsPair
 	MagicAura      *MagicAuraPlan
+	Sending    *SendingState
 	// Material is the owned costly component the cast consumes.
 	Material       *CohortMaterial
 	Lore           *srd521.LegendLoreSubject
@@ -949,7 +950,7 @@ var cohortEncounterSpells = []string{srd521.SacredFlameSpell, srd521.MassHealing
 	srd521.ThunderwaveSpell, srd521.SunbeamSpell, srd521.VampiricTouchSpell, srd521.FleshToStoneSpell,
 	srd521.BaneSpell, srd521.RayOfEnfeeblementSpell, srd521.HideousLaughterSpell, srd521.DarknessSpell,
 	srd521.HealingWordSpell, srd521.PowerWordHealSpell, srd521.PowerWordKillSpell, srd521.ViciousMockerySpell,
-	srd521.InflictWoundsSpell, srd521.MoonbeamSpell, srd521.EnlargeReduceSpell, srd521.MessageSpell}
+	srd521.InflictWoundsSpell, srd521.MoonbeamSpell, srd521.EnlargeReduceSpell, srd521.MessageSpell, srd521.SendingSpell}
 
 // smiteTargets is the creature the player's open smite window names: the one
 // it just hit. It needs an active encounter and an open window. Divine Smite
@@ -1074,6 +1075,8 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 				return true
 			}
 			return !thought.Detected && (!*space.LineOfSight || space.Cover == "total" || encounter.Unseen(thought.Target))
+		case srd521.SendingSpell:
+			return false // Same-plane Sending is independent of encounter distance and visibility.
 		case srd521.MessageSpell:
 			if plan.Choice == srd521.MessageReadReply || plan.Choice == srd521.MessageDismiss {
 				if t.ID != pc.ID {
@@ -1134,6 +1137,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 }
 
 var cohortRules = map[string]string{
+	srd521.SendingSpell:                   "Send up to 25 words privately to an authorized same-plane creature you have met or that a firsthand witness described. The recipient understands and can reply immediately.",
 	srd521.MessageSpell:                   "Send a staged private whisper to one authorized creature within 120 feet. Only that recipient hears it and can reply privately within one round.",
 	srd521.MagicAuraSpell:                 "Touch a willing creature or an object not worn or carried. The illusion lasts 24 hours, or until dispelled after applying it to the same target on 30 consecutive campaign days.",
 	srd521.DivineSmiteSpell:               "Bonus Action immediately after you hit a creature with a melee weapon or an Unarmed Strike: it takes 2d8 Radiant damage, 1d8 more if it is a Fiend or Undead, and 1d8 more for each slot level above 1. The hit must be one you just made on this turn, before anything else.",
@@ -1467,6 +1471,45 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		} else if encounter == nil || encounter.Status != "active" {
 			blocked = "Heroism needs an active encounter: its Temporary Hit Points come at the start of your turns, which are tracked only there."
 		}
+	case spell.ID == srd521.SendingSpell:
+		stage := ReadSending(pc.Stats)
+		if choice == srd521.MessageReadReply {
+			if stage.Last == nil || !ValidSending(stage.Last.Reply) {
+				blocked = "No private Sending reply has arrived."
+				break
+			}
+			plan.Targets = []CohortTarget{self}
+			plan.Sending = &stage
+			break
+		}
+		c := stage.Contact
+		if c == nil || !c.Valid() || !ValidSending(stage.Draft) || pc.CurrentLocationID == nil || c.Scene != *pc.CurrentLocationID || c.At != now {
+			blocked = "No current authorized Sending contact and draft."
+			break
+		}
+		var target *CohortTarget
+		var scene uuid.UUID
+		target, scene, err = SendingKnownCreature(ctx, database, campaign.ID, pc.ID, c.Recipient, lock)
+		if err != nil {
+			break
+		}
+		if target == nil || scene != c.To {
+			blocked = "No current authorized Sending contact and draft."
+			break
+		}
+		if c.Witness != uuid.Nil {
+			var witness *CohortTarget
+			witness, _, err = SendingKnownCreature(ctx, database, campaign.ID, pc.ID, c.Witness, lock)
+			if err != nil {
+				break
+			}
+			if witness == nil {
+				blocked = "No current authorized Sending contact and draft."
+				break
+			}
+		}
+		plan.Targets = []CohortTarget{*target}
+		plan.Sending = &stage
 	case spell.ID == srd521.MessageSpell:
 		stage := ReadMessageState(pc.Stats)
 		if choice == srd521.MessageReadReply {
@@ -2056,6 +2099,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	if plan.SurfaceThought != nil {
 		revision = append(revision, *plan.SurfaceThought, plan.SurfaceThought.Detected, casting.Concentration)
+	}
+	if plan.Sending != nil {
+		revision = append(revision, *plan.Sending)
 	}
 	if plan.Message != nil {
 		revision = append(revision, *plan.Message)

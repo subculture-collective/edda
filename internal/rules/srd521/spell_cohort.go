@@ -156,6 +156,7 @@ var cohortSpells = []CohortSpell{
 	{ID: LocateObjectSpell, Label: "Locate Object", Level: 2, Casting: CastingAction, Concentration: 600, RangeFeet: LocateObjectRangeFeet, Somatic: true, MaterialText: "a forked twig"},
 	{ID: MagicWeaponSpell, Label: "Magic Weapon", Level: 2, Casting: CastingBonusAction, RangeFeet: 5, Somatic: true},
 	{ID: WardingBondSpell, Label: "Warding Bond", Level: 2, Casting: CastingAction, RangeFeet: 5, Somatic: true, MaterialText: "a pair of platinum rings worth 50+ GP each, worn by you and the target", Costly: true},
+	{ID: SendingSpell, Label: "Sending", Level: 3, Casting: CastingAction, Somatic: true, MaterialText: "a copper wire"},
 	{ID: GuidanceSpell, Label: "Guidance", Casting: CastingAction, Concentration: 60, RangeFeet: 5, Somatic: true},
 	{ID: MendingSpell, Label: "Mending", Casting: CastingMinute, RangeFeet: 5, Somatic: true, MaterialText: "two lodestones"},
 	{ID: ResistanceSpell, Label: "Resistance", Casting: CastingAction, Concentration: 60, RangeFeet: 5, Somatic: true},
@@ -240,6 +241,8 @@ func (s CohortSpell) Choices() []SpellChoice {
 			SpellChoice{CohortFamiliarDismiss, "Dismiss your familiar to a pocket dimension (Magic action; no cost)", true},
 			SpellChoice{CohortFamiliarDismissForever, "Dismiss your familiar forever (Magic action; no cost)", true},
 			SpellChoice{CohortFamiliarReappear, "Have your dismissed familiar reappear within 30 feet (Magic action; no cost)", true})
+	case SendingSpell:
+		out = append(out, SpellChoice{ID: MessageReadReply, Label: "Read the private reply receipt (no action)", Slotless: true})
 	case MessageSpell:
 		out = append(out, SpellChoice{ID: MessageReadReply, Label: "Read the private reply receipt (no action)", Slotless: true}, SpellChoice{ID: MessageDismiss, Label: "Dismiss the current Message (no action)", Slotless: true})
 	case PowerWordHealSpell:

@@ -195,6 +195,9 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 	if id == LegendLoreSpell && !(b.Class == "bard" || b.Class == "cleric" || b.Class == "wizard" || (b.Class == "sorcerer" && level >= 9 && isSorcererCaster(b))) {
 		return false
 	}
+	if id == SendingSpell && (!isArcaneCaster(b) || b.Class != "wizard") {
+		return false
+	}
 	if id == MessageSpell {
 		class, ok := cohortClassOf(b)
 		return ok && class.id == "ranger" && level >= 2 && b.Casting.SpellCohort.DruidicWarrior && slices.Contains(b.Casting.SpellCohort.Spells, id)

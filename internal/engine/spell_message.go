@@ -14,11 +14,15 @@ import (
 )
 
 func saveMessageState(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, s game.MessageState) error {
-	raw, err := json.Marshal(s)
+	return saveSpellEnvelope(ctx, tx, campaign, actor, game.MessageStateKey, s)
+}
+
+func saveSpellEnvelope(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, key string, value any) error {
+	raw, err := json.Marshal(value)
 	if err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,ARRAY[$3::text],$4::jsonb),updated_at=clock_timestamp() WHERE campaign_id=$1 AND id=$2`, campaign, actor, game.MessageStateKey, raw)
+	_, err = tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,ARRAY[$3::text],$4::jsonb),updated_at=clock_timestamp() WHERE campaign_id=$1 AND id=$2`, campaign, actor, key, raw)
 	return err
 }
 

@@ -782,3 +782,32 @@ is not supported for an active tracked food chronology.
 Web: GM rulings → Daily food settlement. TUI: /gm food 0,
 /gm food 1|2|3 NUMBER discard, or /gm food 4 NUMBER; then /confirm-gm
 or /cancel-gm. Refresh /gm for the last private receipt.
+### Sending: known contact and private reply
+
+An entitled Wizard can use `PUT /campaigns/{id}/character/spell-sending`
+to stage a contact, then a draft. The campaign owner supplies the trusted
+contact, including whether the recipient is on the same plane and would
+recognize the Wizard. For a creature the Wizard met, use:
+
+```json
+{"actor_id":"<Wizard UUID>","mode":"contact","contact":{"recipient_id":"<known NPC UUID>","met":true,"same_plane":true,"recognizes_sender":true}}
+```
+
+For a described creature set `met: false` and name a known NPC in
+`firsthand_witness_id`, with `witness_met: true` and
+`witness_described: true`. This records the GM's adjudication that the witness
+met the creature and described it to this Wizard. A draft uses
+`{"actor_id":"<Wizard UUID>","mode":"draft","text":"Up to 25 words."}`.
+The ordinary spell preview and confirm (or `/spell sending slot=3 1`) commits
+one cast. Distance, shared language, visibility, and physical barriers don't
+gate this same-plane mode. Different-plane rolls and target blocking are
+separate effects and remain unavailable here.
+
+The GM, acting as the exact NPC recipient, may read with `mode: "received"`
+and the cast and recipient UUIDs. That receipt names the sender only if the
+recipient recognizes them. To reply immediately, use the same IDs and
+`mode: "reply"` with explicit `text`. An intervening confirmed action or
+elapsed campaign second closes the reply window. No reply is generated on the
+NPC's behalf. The Wizard uses the spell's **Read the private reply** option or
+`/spell sending:read-reply 1`; reading spends no action or slot. Neither text
+appears in public history or the public character record.
