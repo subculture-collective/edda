@@ -1180,7 +1180,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	preview.Available, preview.Modifier = false, nil
 	preview.Reason = "Choose one of the entitled spells and its option."
 	spell, choice, ok := srd521.ParseCohortEntry(intent.EntryID)
-	if !ok || intent.Ability != "" || intent.Skill != "" || (choice == "" && spell.ChoiceRequired()) {
+	if !ok || intent.Ability != "" || intent.Skill != "" || (choice == "" && spell.ChoiceRequired() && spell.ID != srd521.CommuneNatureSpell) {
 		return result, nil
 	}
 	var envelope struct {
@@ -1196,6 +1196,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			// Divine Intervention says what it needs.
 			preview.Reason = srd521.DivineInterventionReason(&envelope.Build, srd521.CasterClassLevel(sheet), spell, intent.SlotLevel)
 		}
+		return result, nil
+	}
+	if spell.ID == srd521.CommuneNatureSpell && choice == "" {
+		preview.Reason = "Choose exactly three distinct categories from settlements, portals, creature, water, and one prevalent kind (plant, mineral, or beast). Example: /spell commune-with-nature:settlements,creature,water slot=5; for a Ritual use /spell commune-with-nature:ritual-settlements,creature,water without a slot."
 		return result, nil
 	}
 	casting := envelope.Build.Casting
