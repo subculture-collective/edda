@@ -51,19 +51,19 @@ const (
 
 var explorationUsage = map[string]string{
 	majorObserveControl: "Use /observe-major-image [owned observer UUID]; read-only.",
-	illusionControl:   "Use /study-sound [owned observer UUID], then /confirm-study-sound or /cancel-study-sound.",
-	imageStudyControl: "Use /study-image [owned observer UUID], then /confirm-study-image or /cancel-study-image.",
-	imageTouchControl: "Use /touch-image [owned observer UUID], then /confirm-touch-image or /cancel-touch-image.",
-	swimControl:       "Use /swim-hour to preview the declared continuous swimming interval, then /confirm-swim-hour or /cancel-swim-hour.",
-	burnControl:       "Use /extinguish-burning to preview the adjudicated self-roll; /confirm-extinguish-burning or /cancel-extinguish-burning.",
-	doorControl:       "Use /door to list the doors you know here, /door <number> to preview opening one; then /confirm-door or /cancel-door.",
-	travelControl:     "Use /travel slow|normal|fast for ordinary segments up to one hour, or /travel scaled:slow|scaled:normal|scaled:fast for an enrolled exact minute/hour/day route, or /travel extended:slow|extended:normal|extended:fast for explicit Extended Travel, or /travel special:slow|special:normal|special:fast for a sustained special movement leg, or /travel mounted:slow|mounted:normal|mounted:fast for a whole-hour increased mounted route. Add the destination number to preview; then /confirm-travel or /cancel-travel.",
-	restControl:       "Use /rest short or /rest long, optionally book=CANTRIP,CANTRIP,CANTRIP:RITUAL,RITUAL, hunter=OPTION, (Short Rest only) arcane-recovery=1,2 or (Long Rest only) weapon-mastery=OLD>NEW. Use /rest hunter OPTION or /rest mastery FIRST SECOND for initial Ranger choices; /rest paladin-mastery FIRST SECOND or /rest fighter-mastery WEAPON WEAPON WEAPON [WEAPON ...] for the exact Fighter count; /rest mastery list shows weapons; use underscores for spaces in weapon names, then /confirm-rest or /cancel-rest.",
-	mountControl:      "Use /mount ride, independent, dismount, move, dash, dodge or disengage, then /confirm-mount or /cancel-mount.",
-	dropControl:       "Use /drop-prone, then /confirm-drop-prone or /cancel-drop-prone.",
-	stepControl:       "Use /step, then /confirm-step or /cancel-step.",
-	crawlControl:      "Use /crawl, then /confirm-crawl or /cancel-crawl.",
-	standControl:      "Use /stand to preview standing from Prone; then /confirm-stand or /cancel-stand.",
+	illusionControl:     "Use /study-sound [owned observer UUID], then /confirm-study-sound or /cancel-study-sound.",
+	imageStudyControl:   "Use /study-image [owned observer UUID], then /confirm-study-image or /cancel-study-image.",
+	imageTouchControl:   "Use /touch-image [owned observer UUID], then /confirm-touch-image or /cancel-touch-image.",
+	swimControl:         "Use /swim-hour to preview the declared continuous swimming interval, then /confirm-swim-hour or /cancel-swim-hour.",
+	burnControl:         "Use /extinguish-burning to preview the adjudicated self-roll; /confirm-extinguish-burning or /cancel-extinguish-burning.",
+	doorControl:         "Use /door to list the doors you know here, /door <number> to preview opening one; then /confirm-door or /cancel-door.",
+	travelControl:       "Use /travel slow|normal|fast for ordinary segments up to one hour, or /travel scaled:slow|scaled:normal|scaled:fast for an enrolled exact minute/hour/day route, or /travel extended:slow|extended:normal|extended:fast for explicit Extended Travel, or /travel special:slow|special:normal|special:fast for a sustained special movement leg, or /travel mounted:slow|mounted:normal|mounted:fast for a whole-hour increased mounted route. Add the destination number to preview; then /confirm-travel or /cancel-travel.",
+	restControl:         "Use /rest short or /rest long, optionally book=CANTRIP,CANTRIP,CANTRIP:RITUAL,RITUAL, hunter=OPTION, (Short Rest only) arcane-recovery=1,2 or (Long Rest only) weapon-mastery=OLD>NEW. Use /rest hunter OPTION or /rest mastery FIRST SECOND for initial Ranger choices; /rest paladin-mastery FIRST SECOND or /rest fighter-mastery WEAPON WEAPON WEAPON [WEAPON ...] for the exact Fighter count; /rest mastery list shows weapons; use underscores for spaces in weapon names, then /confirm-rest or /cancel-rest.",
+	mountControl:        "Use /mount ride, independent, dismount, move, dash, dodge or disengage, then /confirm-mount or /cancel-mount.",
+	dropControl:         "Use /drop-prone, then /confirm-drop-prone or /cancel-drop-prone.",
+	stepControl:         "Use /step, then /confirm-step or /cancel-step.",
+	crawlControl:        "Use /crawl, then /confirm-crawl or /cancel-crawl.",
+	standControl:        "Use /stand to preview standing from Prone; then /confirm-stand or /cancel-stand.",
 }
 
 var explorationLabel = map[string]string{majorObserveControl: "Read scene depiction", illusionControl: "Study audible sound", imageStudyControl: "Study visible object", imageTouchControl: "Interact with visible object", burnControl: "Extinguish Burning", swimControl: "Swimming hour", restControl: "Rest", mountControl: "Mounted action", doorControl: "Opening the door", travelControl: "Travel", dropControl: "Dropping Prone", stepControl: "Moving", crawlControl: "Crawling", standControl: "Standing up"}

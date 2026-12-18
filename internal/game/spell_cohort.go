@@ -116,26 +116,26 @@ type LocatedObject struct {
 
 // CohortPlan is the server-only part of a prepared cohort cast.
 type CohortPlan struct {
-	FamiliarTouch  *FamiliarTouchPlan
-	MajorImage     *srd521.MajorImageRuling
-	Illusion       *srd521.MinorIllusionRuling
-	ArcaneOrb      uuid.UUID
-	SurfaceThought *SurfaceThought
-	Spell          srd521.CohortSpell
-	Choice         string
-	Level          int
-	MaxTargets     int
-	Targets        []CohortTarget
-	Findings       []CohortFinding
-	Objects        []LocatedObject
-	Holding        *CoinHolding
-	Message        *MessageState
-	WordsPair      *WordsPair
-	MagicAura      *MagicAuraPlan
-	Sending        *SendingState
-	Script         *ScriptPlan
-	DispelLinks    map[uuid.UUID][]DispelLink
-	DispelHigher   bool
+	FamiliarTouch    *FamiliarTouchPlan
+	MajorImage       *srd521.MajorImageRuling
+	Illusion         *srd521.MinorIllusionRuling
+	ArcaneOrb        uuid.UUID
+	SurfaceThought   *SurfaceThought
+	Spell            srd521.CohortSpell
+	Choice           string
+	Level            int
+	MaxTargets       int
+	Targets          []CohortTarget
+	Findings         []CohortFinding
+	Objects          []LocatedObject
+	Holding          *CoinHolding
+	Message          *MessageState
+	WordsPair        *WordsPair
+	MagicAura        *MagicAuraPlan
+	Sending          *SendingState
+	Script           *ScriptPlan
+	DispelLinks      map[uuid.UUID][]DispelLink
+	DispelHigher     bool
 	ThoughtAttention *ThoughtAttention
 	// Material is the owned costly component the cast consumes.
 	Material           *CohortMaterial
@@ -150,8 +150,8 @@ type CohortPlan struct {
 	Dead               *DeadPlan
 	Contact            *ContactPlan
 	ProgrammedIllusion *ProgrammedPlan
-	MisleadRuling  *MisleadRuling
-	MisleadDouble  *srd521.MisleadDouble
+	MisleadRuling      *MisleadRuling
+	MisleadDouble      *srd521.MisleadDouble
 	// Area is the ruled area of an area spell, and Teleport Misty Step's
 	// destination.
 	Area     *CohortArea

@@ -1491,7 +1491,6 @@ func TestTUIProgrammedIllusionTriggerCancelConfirmAndRetry(t *testing.T) {
 	}
 }
 
-
 type potentAttackMock struct{ spellMock }
 
 func (m *potentAttackMock) PreviewSpellCohort(ctx context.Context, campaign uuid.UUID, entry string, slot int) (*game.ActionPreview, error) {
