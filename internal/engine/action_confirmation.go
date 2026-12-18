@@ -553,6 +553,21 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				narrative = lead + npcTurnNarrative([]*srd521.AttackReceipt{opportunity}, opportunityEffects, after) + " " + narrative
 			}
 		}
+		if !held && moving && prepared.MovementRuling != nil {
+			if prepared.MovementRuling.Mode == "walk" {
+				if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats-'srd521_movement_step',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, pc.ID, campaignID); err != nil {
+					return nil, err
+				}
+			} else {
+				// The saved encounter movement revision now consumes the special
+				// step. Retain the old ruling to fail closed rather than assume
+				// the next step is ordinary walking. The GM may declare walk.
+
+				cost := preview.Costs[0].Amount
+				narrative = fmt.Sprintf("Moved 5 feet by %s for %d feet of movement.", prepared.MovementRuling.Mode, cost)
+				receipt = map[string]any{"rules_version": "srd-5.2.1", "movement_mode": prepared.MovementRuling.Mode, "movement_spent": cost, "source_ids": preview.SourceIDs}
+			}
+		}
 		if request.Intent.Kind == combat.EncounterDisengage {
 			narrative = "Disengage: your movement provokes no Opportunity Attacks for the rest of this turn."
 			switch request.Intent.EntryID {

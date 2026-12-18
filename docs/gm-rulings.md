@@ -163,3 +163,29 @@ feat choices. Public character creation does not supply this fixture.
 
 Rules adapted from SRD 5.2.1 pp. 19, 83 and 192–193 under CC BY 4.0.
 See [attribution and adaptation notice](srd-5.2.1-conformance.md).
+
+## Climbing and swimming
+
+During the active character's encounter turn, the GM scene returns an opaque
+movement revision. Declare the next ordinary five-foot step with
+`POST /campaigns/{id}/rulings/movement-step`: `actor_id`, `location_id`,
+`revision` from that scene, `mode` (`walk`, `climb` or `swim`), and
+`check` (`not-required`, `required-unresolved` or `required-passed`).
+Only the GM may confirm that a required check has already been successfully
+adjudicated. This ruling neither rolls a check nor grants movement, and
+unresolved checks block the next step. The scene's actor, encounter state
+and movement revision must still match at declaration and action preview.
+
+In the web GM form choose **Next movement step**; in the TUI use
+`/gm movement climb required-passed` (or the appropriate mode and check),
+review and confirm as for the other rulings. Preview the existing ordinary
+movement action (TUI `/step`), which shows the source-bound total cost before
+confirmation. A climb or swim without a matching Speed costs an extra foot
+per foot, plus Difficult Terrain when present. A matching Speed equal to
+walking Speed uses ordinary movement costs. The successful action consumes
+the ruling by changing its encounter fingerprint and records its receipt
+atomically. A subsequent step requires a fresh ruling, including a return
+to ordinary walking (which clears the special-step constraint). Unequal special speed budgets, active flight, mount,
+Prone combinations, and climbing/swimming along target-relative paths
+remain unavailable in this bounded movement slice. Jumps and landing
+geometry are not implemented here.

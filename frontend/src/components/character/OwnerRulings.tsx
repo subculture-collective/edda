@@ -10,6 +10,7 @@ interface Scene {
   name: string;
   location_id: string | null;
   exits: { id: string; name: string }[];
+  movement_revision?: string;
 }
 interface Draft {
   path: string;
@@ -56,7 +57,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
   });
   if (scene.isPending) return <p role="status">Loading the scene…</p>;
   if (scene.isError || scene.data.actor_id !== actor) return <p role="alert">GM scene unavailable.</p>;
-  const { location_id, exits, name } = scene.data;
+  const { location_id, exits, name, movement_revision } = scene.data;
   function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
@@ -83,6 +84,11 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
         body: { profile: 'travel-route-v1', distance_feet: feet, terrain, good_road: road,
           ...(check && { forest_check: check }), ...(check === 'track-known-trail' && { tracking_dc: dc }) },
         summary: `Set the route to ${to.name} to ${feet} feet of ${terrain}, ${road ? 'with' : 'without'} a good road. ${checkSummary}` });
+    } else if (kind === 'movement' && location_id && movement_revision) {
+      const mode = value('mode'), check = value('movement_check');
+      setDraft({ method: 'POST', path: path('rulings', 'movement-step'),
+        body: { actor_id: actor, location_id, revision: movement_revision, mode, check },
+        summary: `For ${name}, the next 5-foot ${mode} step: check ${check}. The movement is resolved separately.` });
     } else if (kind === 'fall') {
       setDraft({ method: 'POST', path: path('character', 'fall'),
         body: { actor_id: actor, height_feet: feet, landing, flying: false, onto_creature: false, fall_prevention: false },
@@ -102,7 +108,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
     </> : <form onSubmit={review} className="space-y-2">
       <label className="block">Ruling for {name}
         <select className={field} value={kind} onChange={e => { setKind(e.target.value); setForest(false); setTracking(false); save.reset(); }}>
-          <option value="door">Ordinary door</option><option value="route">Travel route</option><option value="fall">Declared fall</option>
+          <option value="door">Ordinary door</option><option value="route">Travel route</option><option value="fall">Declared fall</option>{movement_revision && <option value="movement">Next movement step</option>}
         </select>
       </label>
       {kind !== 'fall' && !location_id ? <p>Current location required.</p> : kind === 'route' && !exits.length ? <p>No unambiguous known exits.</p> :
@@ -126,8 +132,12 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
             {forest && tracking && <label className="block">Public tracking DC (1–30)<input className={field} required type="number" min={1} max={30} step={1} name="tracking_dc" /></label>}
             <label className="block">Good road<select className={field} required name="road"><option value="">Choose road quality</option><option value="yes">Yes</option><option value="no">No</option></select></label>
           </>}
+          {kind === 'movement' && <>
+            <label className="block">Mode<select className={field} required name="mode"><option>walk</option><option>climb</option><option>swim</option></select></label>
+            <label className="block">Surface or water check<select className={field} required name="movement_check"><option value="">Choose ruling</option><option value="not-required">Not required</option><option value="required-unresolved">Required, not resolved</option><option value="required-passed">Required and successfully adjudicated</option></select></label>
+          </>}
           {kind === 'fall' && <label className="block">Landing<select className={field} required name="landing"><option value="">Choose landing</option><option value="solid">Solid ground</option><option value="water">Water</option></select></label>}
-          <label className="block">{kind === 'fall' ? 'Height' : 'Distance'} in feet<input className={field} type="number" name="feet" required min={kind === 'route' ? 1 : 0} step={1} max={Number.MAX_SAFE_INTEGER} /></label>
+          {kind !== 'movement' && <label className="block">{kind === 'fall' ? 'Height' : 'Distance'} in feet<input className={field} type="number" name="feet" required min={kind === 'route' ? 1 : 0} step={1} max={Number.MAX_SAFE_INTEGER} /></label>}
           <button className={button} type="submit">Review ruling</button>
         </div>}
     </form>}

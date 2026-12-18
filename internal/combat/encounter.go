@@ -409,6 +409,10 @@ type TurnBudget struct {
 // Encounter is the supported two-actor fixture, separate from legacy combat.
 // Initiative is rolled once. Equal totals put the player first (declared tie choice).
 type Encounter struct {
+	// ruledStepExtra is an ephemeral, owner-authorized movement surcharge.
+	// It is set from a revalidated next-step ruling before preview or confirm.
+	ruledStepExtra int
+
 	Mount  *MountedTurn          `json:"mounted_turn,omitempty"`
 	Bandit *srd521.BanditProfile `json:"bandit,omitempty"`
 	Beast  *srd521.BeastProfile  `json:"beast,omitempty"`
@@ -1521,7 +1525,7 @@ func (e *Encounter) MoveCost() int {
 }
 
 func (e *Encounter) moveCost() (int, error) {
-	cost := 5
+	cost := 5 + e.ruledStepExtra
 	if e.Active().IsProne() {
 		cost += 5
 	}

@@ -195,6 +195,7 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 						campaign.Get("/locations/{lid}", worldH.GetLocation)
 						campaign.Get("/rulings/scene", actionH.RulingScene)
 						campaign.Post("/rulings/doors", handlers.AnyRulesWrite, actionH.DeclareDoor)
+						campaign.Post("/rulings/movement-step", handlers.AnyRulesWrite, actionH.DeclareMovementStep)
 						campaign.Put("/locations/{lid}/routes/{to}", handlers.AnyRulesWrite, actionH.DeclareRoute)
 						campaign.Get("/npcs/encountered", worldH.ListEncounteredNPCs)
 						campaign.Get("/npcs", worldH.ListNPCs)

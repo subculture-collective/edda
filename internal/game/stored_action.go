@@ -53,6 +53,7 @@ type MartialTarget struct {
 // StoredAction adds persisted equipment and legal fixture targets to preparation.
 // Only its Preview is public. Targets deliberately exclude arbitrary NPC stats.
 type StoredAction struct {
+	MovementRuling       *MovementRuling `json:"-"`
 	MissileClock         *MissileClock
 	ResourcefulRecipient uuid.UUID                  `json:"-"`
 	CampaignBackground   *srd521.CampaignBackground `json:"-"`

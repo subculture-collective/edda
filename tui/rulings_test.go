@@ -23,7 +23,7 @@ func (m *rulingMock) RulingScene(_ context.Context, _, owner, _ uuid.UUID) (*gam
 		return nil, engine.ErrRulingNotFound
 	}
 	m.reads++
-	return &game.RulingScene{Name: "Mira", Actor: m.actor, Location: &m.from, Exits: []game.RulingExit{{ID: m.to, Name: "Wood"}}}, nil
+	return &game.RulingScene{Name: "Mira", Actor: m.actor, Location: &m.from, MovementRevision: "current-step", Exits: []game.RulingExit{{ID: m.to, Name: "Wood"}}}, nil
 }
 func (m *rulingMock) DeclareDoor(_ context.Context, _, owner uuid.UUID, d game.DoorDeclaration) (uuid.UUID, error) {
 	if owner == m.owner && d.Actor == m.actor && d.Location == m.from && d.Name == "Oak gate" && *d.Distance == 5 && !*d.Hidden && !*d.Locked {
@@ -44,6 +44,13 @@ func (m *rulingMock) DeclareFall(_ context.Context, _, owner, actor uuid.UUID, d
 	}
 	return &d, nil
 }
+func (m *rulingMock) DeclareMovementStep(_ context.Context, _, owner uuid.UUID, d game.MovementRuling) error {
+	if owner == m.owner && d.Actor == m.actor && d.Location == m.from && d.Revision == "current-step" && d.Mode == "swim" && d.Check == "required-passed" {
+		m.writes = append(m.writes, "movement")
+	}
+	return nil
+}
+
 func TestTUIOwnerRulings(t *testing.T) {
 	m := &rulingMock{owner: uuid.New(), actor: uuid.New(), from: uuid.New(), to: uuid.New()}
 	u := newExplorationTUI(t, &m.explorationMock)
@@ -59,11 +66,11 @@ func TestTUIOwnerRulings(t *testing.T) {
 	u.a.enableRulings(m.owner)
 	u.send("/gm")
 	u.shows("1. Wood")
-	for _, bad := range []string{"/gm route 2 1 forest road", "/gm route 1 5280 forest no-road track-known-trail", "/gm route 1 5280 forest no-road search-known-trail 15", "/gm fall 5 acid", "/gm door locked 5 Vault", "/gm door closed -1 Oak"} {
+	for _, bad := range []string{"/gm route 2 1 forest road", "/gm route 1 5280 forest no-road track-known-trail", "/gm route 1 5280 forest no-road search-known-trail 15", "/gm movement swim arbitrary", "/gm fall 5 acid", "/gm door locked 5 Vault", "/gm door closed -1 Oak"} {
 		u.send(bad)
 		u.send("/confirm-gm")
 	}
-	for i, cmd := range []string{"/gm door closed 5 Oak gate", "/gm route 1 5280 forest no-road", "/gm fall 30 solid", "/gm route 1 5280 forest no-road track-known-trail 13"} {
+	for i, cmd := range []string{"/gm door closed 5 Oak gate", "/gm route 1 5280 forest no-road", "/gm fall 30 solid", "/gm route 1 5280 forest no-road track-known-trail 13", "/gm movement swim required-passed"} {
 		u.send("/gm")
 		u.send(cmd)
 		u.shows("Tactical Mind")
@@ -81,5 +88,29 @@ func TestTUIOwnerRulings(t *testing.T) {
 		if len(m.writes) != i+1 {
 			t.Fatal(cmd, m.writes)
 		}
+	}
+}
+
+func (m *rulingMock) PreviewStep(context.Context, uuid.UUID) (*game.ActionPreview, error) {
+	return &game.ActionPreview{Available: true, ExpectedRevision: "ruled-step", Intent: game.ActionIntent{Kind: "combat-move"}, Options: []string{"GM-ruled swim: 5 feet costs 10 movement; matching Speed: false."}}, nil
+}
+
+func TestTUIRuledMovementReceipt(t *testing.T) {
+	m := &rulingMock{owner: uuid.New(), actor: uuid.New(), from: uuid.New(), to: uuid.New()}
+	u := newExplorationTUI(t, &m.explorationMock)
+	u.a.engine = m
+	u.send("/step")
+	u.shows("GM-ruled swim")
+	u.send("/cancel-step")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel spent movement")
+	}
+	u.send("/step")
+	m.fail = true
+	u.send("/confirm-step")
+	m.fail = false
+	u.send("/confirm-step")
+	if len(m.requests) != 2 || m.requests[0].ActionID != m.requests[1].ActionID || m.requests[0].ExpectedRevision != "ruled-step" {
+		t.Fatal("movement retry did not preserve the exact action")
 	}
 }

@@ -241,3 +241,27 @@ func (h *ActionHandlers) DeclareDoor(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 201, map[string]uuid.UUID{"id": id})
 }
+
+// DeclareMovementStep records owner-authorized surface and check facts.
+func (h *ActionHandlers) DeclareMovementStep(w http.ResponseWriter, r *http.Request) {
+	campaign, user, gm, ok := h.rulingRequest(w, r)
+	if !ok {
+		return
+	}
+	service, ok := gm.(interface {
+		DeclareMovementStep(context.Context, uuid.UUID, uuid.UUID, game.MovementRuling) error
+	})
+	if !ok {
+		writeError(w, 503, "GM rulings unavailable")
+		return
+	}
+	var d game.MovementRuling
+	if !decodeRuling(w, r, &d) {
+		return
+	}
+	if err := service.DeclareMovementStep(r.Context(), campaign, user, d); err != nil {
+		h.writeRulingError(w, err, "movement scene not found")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

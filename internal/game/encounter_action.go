@@ -377,7 +377,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			// Posture needs only the actor's costs and options. The encounter
 			// contains private positions, conditions and speeds even after Public.
 			movement := intent.Kind == combat.EncounterMove || intent.Kind == combat.EncounterApproach || intent.Kind == combat.EncounterRetreat
-			posture := intent.Kind == combat.EncounterMount || intent.Kind == combat.EncounterDropProne || intent.Kind == combat.EncounterStand || intent.Kind == combat.EncounterMove && intent.EntryID == "crawl"
+			posture := result.MovementRuling != nil || intent.Kind == combat.EncounterMount || intent.Kind == combat.EncounterDropProne || intent.Kind == combat.EncounterStand || intent.Kind == combat.EncounterMove && intent.EntryID == "crawl"
 			for _, actor := range p.Encounter.Actors {
 				if movement && actor.ID == pc.ID && (actor.IsProne() || p.Encounter.Difficult(pc.ID)) {
 					posture = true
@@ -1215,10 +1215,20 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/monk/self-restoration", "srd-5.2.1:content/rules-glossary/"+intent.EntryID)
 		}
 		if intent.Kind == combat.EncounterMove || intent.Kind == combat.EncounterApproach || intent.Kind == combat.EncounterRetreat {
+			ruled, matching, err := ApplyMovementRuling(pc, encounter, intent)
+			if err != nil {
+				p.Encounter = nil
+				return unavailable(err.Error())
+			}
+			result.MovementRuling = ruled
 			p.Costs = []ActionCost{{ResourceID: "movement-feet", Amount: encounter.MoveCost()}}
 			p.Options = []string{fmt.Sprintf("Spend %d feet of movement without changing distance.", encounter.MoveCost())}
 			if intent.Kind != combat.EncounterMove {
 				p.Options = []string{"Change the declared exact distance by 5 feet on a clear path."}
+			}
+			if ruled != nil && ruled.Mode != "walk" {
+				p.Options = []string{fmt.Sprintf("GM-ruled %s: 5 feet costs %d movement; matching Speed: %t.", ruled.Mode, encounter.MoveCost(), matching)}
+				p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/"+map[string]string{"climb": "climbing", "swim": "swimming"}[ruled.Mode])
 			}
 			if encounter.Difficult(pc.ID) {
 				p.Options = append(p.Options, fmt.Sprintf("Difficult Terrain: this 5-foot step costs %d feet of movement in total.", encounter.MoveCost()))
