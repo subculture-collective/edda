@@ -306,3 +306,66 @@ func TestIntegrationDistantSpellTypedRange(t *testing.T) {
 		t.Fatalf("Touch at 30: %+v", p)
 	}
 }
+
+func TestIntegrationCarefulSpellProjectsOnlyVisibleRecipients(t *testing.T) {
+	f := newMetamagicTable(t, []string{"careful-spell", "subtle-spell", "distant-spell", "heightened-spell"}, "burning-hands")
+	const bare = "burning-hands+careful-spell"
+	add := func(name string) uuid.UUID {
+		var id uuid.UUID
+		f.must(testPool.QueryRow(t.Context(), `INSERT INTO npcs(campaign_id,name,hp,alive,location_id,properties)
+			VALUES($1,$2,60,true,$3,'{}') RETURNING id`, f.campaign, name, f.location()).Scan(&id))
+		f.exec(`INSERT INTO session_logs(campaign_id,turn_number,player_input,input_type,llm_response,npcs_involved)
+			SELECT $1::uuid,MAX(turn_number)+1,'Arrive','game_action','A creature waits.',$2::uuid[] FROM session_logs WHERE campaign_id=$1`, f.campaign, []uuid.UUID{id})
+		f.spellRuled(id)
+		return id
+	}
+	second, third, unseen := add("Second"), add("Third"), add("Unseen member")
+	f.exec(`UPDATE npcs SET properties=jsonb_set(properties,'{srd521_spell_target,line_of_sight}','false') WHERE id=$1`, unseen)
+	area := func(ids ...uuid.UUID) {
+		f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_spell_areas,burning-hands,creature_ids}',$2::jsonb) WHERE id=$1`, f.actor, encodeJSON(t, ids))
+	}
+	area(f.target, second, third, unseen)
+	before := campaignSnapshot(t, f.campaign)
+	p := f.cast(bare, 1)
+	if p.Available || p.CarefulRecipients == nil || p.CarefulRecipients.Limit != 3 || len(p.CarefulRecipients.Targets) != 3 || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	for _, candidate := range p.CarefulRecipients.Targets {
+		if candidate.ID == unseen || candidate.Label == "Unseen member" {
+			t.Fatalf("invisible target disclosed: %+v", candidate)
+		}
+	}
+	for _, target := range p.Targets {
+		if strings.Contains(target.Label, "Unseen member") {
+			t.Fatalf("invisible target disclosed in area label: %+v", target)
+		}
+	}
+	f.refused(castIntent(bare+"="+unseen.String(), 1), "not visible")
+	f.refused(castIntent(bare+"="+strings.Join([]string{f.target.String(), second.String(), third.String(), unseen.String()}, ","), 1), "names 1 to 3")
+	area(f.target, second, third)
+	entry := bare + "=" + strings.Join([]string{f.target.String(), second.String(), third.String()}, ",")
+	terminal, err := f.engine().PreviewSpellCohort(engine.WithActor(t.Context(), f.actor), f.campaign, entry, 1)
+	f.must(err)
+	if terminal == nil || !terminal.Available {
+		t.Fatalf("terminal final: %+v", terminal)
+	}
+	request := f.request(terminal, f.actor)
+	f.exec(`UPDATE npcs SET properties=jsonb_set(properties,'{srd521_spell_target,line_of_sight}','false') WHERE id=$1`, second)
+	if _, err = f.engine().ConfirmAction(t.Context(), f.campaign, request); err == nil {
+		t.Fatal("stale sight was accepted")
+	}
+	f.exec(`UPDATE npcs SET properties=jsonb_set(properties,'{srd521_spell_target,line_of_sight}','true') WHERE id=$1`, second)
+	request = f.request(f.cast(entry, 1), f.actor)
+	f.rollsBack(request, []int{2, 2, 2}, actionStages...)
+	request, result := f.races(request, 2, 2, 2)
+	f.replays(request, result)
+	r := receiptAs[srd521.CohortCastReceipt](t, result)
+	if len(r.Results) != 3 || r.Metamagic == nil || r.Metamagic.Total != 1 || f.sorceryPoints() != "9/10" || r.SlotsAfter != r.SlotsBefore-1 {
+		t.Fatalf("receipt: %+v", r)
+	}
+	for _, affected := range r.Results {
+		if !strings.Contains(affected.Outcome, "Careful Spell): no damage") {
+			t.Fatalf("not protected: %+v", affected)
+		}
+	}
+}

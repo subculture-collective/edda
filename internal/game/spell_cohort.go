@@ -210,7 +210,7 @@ func metamagicLabel(option string) string {
 
 // metamagicBlocked names what the area's creatures leave missing for Careful
 // and Heightened Spell, or "".
-func metamagicBlocked(m *CohortMetamagic, plan *CohortPlan, sheet *srd521.CharacterSheet) string {
+func metamagicBlocked(m *CohortMetamagic, plan *CohortPlan, sheet *srd521.CharacterSheet, careful *CarefulRecipients) string {
 	// Each creature rolls its own ray and damage, so there is no one roll to
 	// roll again.
 	if plan.Spell.ID == srd521.PrismaticSpraySpell && m.Has("empowered-spell") {
@@ -228,6 +228,12 @@ func metamagicBlocked(m *CohortMetamagic, plan *CohortPlan, sheet *srd521.Charac
 		if len(p.Targets) < 1 || len(p.Targets) > limit {
 			return fmt.Sprintf("%s names 1 to %d creatures in the area: %s=<creature id>[,…].", label, limit, p.Option)
 		}
+		if p.Option == "careful-spell" && (careful == nil || slices.ContainsFunc(p.Targets, func(id string) bool {
+			return !slices.ContainsFunc(careful.Targets, func(target CarefulRecipient) bool { return target.ID.String() == id })
+		})) {
+			return "Careful Spell names a creature that is not in the spell's area or is not visible."
+		}
+
 		for i, id := range p.Targets {
 			if plan.Area == nil || slices.Contains(p.Targets[:i], id) || !slices.ContainsFunc(plan.Area.Creatures, func(t CohortTarget) bool { return t.ID.String() == id }) {
 				return label + " names a creature that is not in the spell's area."
@@ -1588,9 +1594,17 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if err != nil {
 		return nil, err
 	}
-	if metamagic != nil && blocked == "" {
-		blocked = metamagicBlocked(metamagic, plan, sheet)
+	var careful *CarefulRecipients
+	if metamagic.Has("careful-spell") && blocked == "" {
+		careful, err = publicCarefulRecipients(ctx, database, campaign, pc, plan.Area, sheet, lock)
+		if err != nil {
+			return nil, err
+		}
 	}
+	if metamagic != nil && blocked == "" {
+		blocked = metamagicBlocked(metamagic, plan, sheet, careful)
+	}
+
 	if spell.ID == srd521.DetectEvilGoodSpell || spell.ID == srd521.DetectPoisonSpell || spell.ID == srd521.DetectThoughtsSpell {
 		if plan.Findings, err = readSenseFindings(ctx, database, campaign, pc, spell.ID, lock); err != nil {
 			return nil, err
@@ -1666,6 +1680,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			distance := t.Distance
 			target.DistanceFeet, target.ReachFeet = &distance, rangeFeet
 		}
+		if metamagic.Has("careful-spell") && t.Kind == "area" {
+			target.Label = "Ruled area"
+		}
+
 		preview.Targets = append(preview.Targets, target)
 	}
 	if plan.MaxTargets > 1 {
@@ -1688,7 +1706,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		revision = append(revision, plan.Placement, plan.Provisions)
 	}
 	if metamagic != nil {
-		revision = append(revision, metamagic.Plan, metamagic.Picks)
+		revision = append(revision, metamagic.Plan, metamagic.Picks, careful)
 	}
 	if light != nil {
 		revision = append(revision, light)
@@ -1821,6 +1839,18 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.ResourceSorceryPoints, Amount: upfront})
 		}
 		preview.Options = append(preview.Options, metamagicOptions(metamagic)...)
+		if careful != nil {
+			var protected []string
+			for _, target := range careful.Targets {
+				if metamagic.Names("careful-spell", target.ID) {
+					protected = append(protected, target.Label)
+				}
+			}
+			if len(protected) > 0 {
+				preview.Options = append(preview.Options, "Careful Spell protects: "+strings.Join(protected, ", ")+".")
+			}
+		}
+
 		preview.SourceIDs = append(preview.SourceIDs, metamagic.Plan.SourceIDs...)
 	}
 	switch {
@@ -1829,6 +1859,11 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case slotMissing != "":
 		preview.Reason = slotMissing
 	case blocked != "":
+		if careful != nil && len(careful.Targets) > 0 &&
+			slices.ContainsFunc(metamagic.Picks, func(p srd521.MetamagicPick) bool { return p.Option == "careful-spell" && len(p.Targets) == 0 }) {
+			preview.CarefulRecipients = careful
+		}
+
 		preview.Reason = blocked
 	case len(plan.Targets) == 0:
 		preview.Reason = "No eligible known target."

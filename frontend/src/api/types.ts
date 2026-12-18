@@ -840,6 +840,7 @@ export interface ActionIntent {
   craft?: CraftSelection;
 }
 export interface ActionPreview {
+  careful_recipients?: { limit: number; targets: { id: string; label: string }[] };
   encounter?: Encounter;
   intent: ActionIntent;
   rules_version: string;

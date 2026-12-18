@@ -35,7 +35,7 @@ type spellConfirmedMsg struct {
 	err    error
 }
 
-const spellUsage = "Use /spell <spell>[:<option>] [slot=<level>] to list targets, then add their numbers; then /confirm-spell or /cancel-spell."
+const spellUsage = "Use /spell <spell>[:<option>] [slot=<level>] to list targets, then add their numbers. Careful Spell: append +careful-spell and use protect=1,2 to choose listed recipients; then /confirm-spell or /cancel-spell."
 
 // updateSpell handles the spell cohort commands and their results. It reports
 // whether the message belonged to them.
@@ -100,7 +100,24 @@ func (a *App) submitSpell(fields []string) tea.Cmd {
 		return nil
 	}
 	entry, slot, picks := args[0], 0, []int{}
+	var protected []int
 	for _, arg := range args[1:] {
+		if value, choosing := strings.CutPrefix(arg, "protect="); choosing {
+			if len(protected) > 0 || !strings.HasSuffix(entry, "+careful-spell") {
+				a.systemSay(spellUsage)
+				return nil
+			}
+			for _, raw := range strings.Split(value, ",") {
+				n, err := strconv.Atoi(raw)
+				if err != nil || n < 1 || slices.Contains(protected, n) {
+					a.systemSay(spellUsage)
+					return nil
+				}
+				protected = append(protected, n)
+			}
+			continue
+		}
+
 		value, isSlot := strings.CutPrefix(arg, "slot=")
 		number, err := strconv.Atoi(value)
 		if err != nil || number < 1 || (isSlot && (slot != 0 || number > 9)) || (!isSlot && !strings.HasPrefix(entry, "wand:") && slices.Contains(picks, number)) {
@@ -120,6 +137,21 @@ func (a *App) submitSpell(fields []string) tea.Cmd {
 	a.turnBusy = true
 	return func() tea.Msg {
 		preview, err := se.PreviewSpellCohort(ctx, campaign, entry, slot)
+		if err == nil && preview != nil && len(protected) > 0 {
+			choices := preview.CarefulRecipients
+			if choices == nil || len(protected) > choices.Limit {
+				return spellPreparedMsg{preview, nil, nil}
+			}
+			ids := []string{}
+			for _, n := range protected {
+				if n > len(choices.Targets) {
+					return spellPreparedMsg{preview, nil, nil}
+				}
+				ids = append(ids, choices.Targets[n-1].ID.String())
+			}
+			preview, err = se.PreviewSpellCohort(ctx, campaign, entry+"="+strings.Join(ids, ","), slot)
+		}
+
 		return spellPreparedMsg{preview, picks, err}
 	}
 }
@@ -130,6 +162,15 @@ func (a *App) spellPrepared(msg spellPreparedMsg) {
 		return
 	}
 	preview := msg.preview
+	if roster := preview.CarefulRecipients; roster != nil && len(roster.Targets) > 0 {
+		lines := []string{fmt.Sprintf("Careful Spell: protect up to %d visible creatures with protect=1,2.", roster.Limit)}
+		for i, target := range roster.Targets {
+			lines = append(lines, fmt.Sprintf("%d. %s", i+1, target.Label))
+		}
+		a.systemSay(strings.Join(lines, "\n") + "\nNothing spent.")
+		return
+	}
+
 	if !preview.Available {
 		a.systemSay(preview.Reason)
 		return

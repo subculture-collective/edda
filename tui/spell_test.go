@@ -19,10 +19,15 @@ type spellMock struct {
 	max     int
 	entry   string
 	slot    int
+	careful *game.CarefulRecipients
 }
 
 func (m *spellMock) PreviewSpellCohort(_ context.Context, _ uuid.UUID, entry string, slot int) (*game.ActionPreview, error) {
 	m.entry, m.slot = entry, slot
+	if m.careful != nil && strings.HasSuffix(entry, "+careful-spell") {
+		return &game.ActionPreview{Reason: "Choose visible creatures.", CarefulRecipients: m.careful}, nil
+	}
+
 	if strings.HasPrefix(entry, "wand:") {
 		return &game.ActionPreview{Available: true, ExpectedRevision: "wand", Intent: game.ActionIntent{Kind: srd521.ItemUse, EntryID: strings.Split(entry, ":")[1] + ":missiles-1"}, Targets: m.targets, MaxTargets: 3}, nil
 	}
@@ -197,5 +202,47 @@ func TestTUISubtleSpellCancelAndRetry(t *testing.T) {
 	}
 	if r := m.requests[0]; r.Intent.EntryID != entry || r.Intent.SlotLevel != 2 || !reflect.DeepEqual(r.TargetIDs, []uuid.UUID{self}) {
 		t.Fatalf("cast intent: %+v", r)
+	}
+}
+
+func TestTUICarefulSpellUsesVisibleRosterAndRetries(t *testing.T) {
+	ally, area := uuid.New(), uuid.New()
+	m := &spellMock{targets: []game.ActionTarget{{ID: area, Label: "Ruled area"}}, careful: &game.CarefulRecipients{Limit: 1, Targets: []game.CarefulRecipient{{ID: ally, Label: "Visible ally"}}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
+	a = model.(App)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	const bare = "/spell burning-hands+careful-spell slot=1"
+	send(bare)
+	if a.spellRequest != nil || !strings.Contains(a.narrativeView().View(), "Visible ally") {
+		t.Fatal("discovery failed or prepared commit")
+	}
+	send(bare + " protect=2 1")
+	if a.spellRequest != nil {
+		t.Fatal("unknown selection was prepared")
+	}
+	send(bare + " protect=1 1")
+	if a.spellRequest == nil || a.spellRequest.TargetID != area || a.spellRequest.Intent.EntryID != "burning-hands+careful-spell="+ally.String() {
+		t.Fatalf("mapped action: %+v", a.spellRequest)
+	}
+	send("/cancel-spell")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	send(bare + " protect=1 1")
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.spellRequest != nil {
+		t.Fatalf("retry: %+v", m.requests)
 	}
 }
