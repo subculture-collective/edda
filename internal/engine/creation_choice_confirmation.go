@@ -29,6 +29,35 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
 		return nil, err
 	}
+	if receipt.Kind == srd521.ChooseRangerDeft {
+		sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		again, next, err := srd521.ResolveRangerDeftChoice(&envelope.Build, sheet, receipt.Choice)
+		if err != nil || again.Reason != receipt.Reason {
+			return nil, ErrActionRefresh
+		}
+		expertise, err := json.Marshal(next.Expertise)
+		if err != nil {
+			return nil, err
+		}
+		languages, err := json.Marshal(next.Features.DeftLanguages)
+		if err != nil {
+			return nil, err
+		}
+		var updated []byte
+		err = tx.QueryRow(ctx, `UPDATE player_characters SET stats=jsonb_set(jsonb_set(stats,'{srd521,expertise}',$3::jsonb),'{srd521,features,deft_languages}',$4::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 RETURNING stats`, pc.ID, campaignID, expertise, languages).Scan(&updated)
+		if err != nil {
+			return nil, err
+		}
+		if _, err = srd521.Project(updated, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err != nil {
+			return nil, ErrActionRefresh
+		}
+		again.Choice = ""
+		again.Reason = "Deft Explorer choices recorded."
+		return again, nil
+	}
 	if receipt.Kind == srd521.ChooseWarlock {
 		return confirmWarlockChoice(ctx, tx, campaignID, pc, receipt)
 	}
@@ -211,6 +240,13 @@ func (e *Engine) PreviewCreationChoice(ctx context.Context, campaignID uuid.UUID
 	if err != nil {
 		return nil, err
 	}
+	if strings.HasPrefix(entry, "deft-explorer/") {
+		prepared, err := game.PrepareStoredAction(ctx, e.baseDB, campaign, pc, game.ActionIntent{ActorID: pc.ID, Kind: srd521.ChooseRangerDeft, EntryID: entry}, false)
+		if err != nil {
+			return nil, err
+		}
+		return prepared.Preview, nil
+	}
 	// Only this named action family uses the choice confirmation UI. The
 	// regular book preview checks ownership, permission, and page state.
 	if bookEntry, ok := strings.CutPrefix(entry, "protectors/"); ok {
@@ -310,5 +346,17 @@ func (e *Engine) OriginResults(ctx context.Context, campaignID uuid.UUID) ([]str
 	if campaign.Status != domain.CampaignStatusActive || campaign.RulesVersion != domain.RulesVersionSRD521 || err != nil || pc.Status != "active" {
 		return nil, nil
 	}
-	return srd521.PrivateOriginResults(pc.Stats), nil
+	records := srd521.PrivateOriginResults(pc.Stats)
+	var envelope struct {
+		Build *srd521.Build `json:"srd521"`
+	}
+	if json.Unmarshal(pc.Stats, &envelope) == nil {
+		sheet, e := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+		if e == nil {
+			if options := srd521.DeftChoiceOptions(envelope.Build, sheet); len(options) > 0 {
+				records = append(records, "Deft Explorer: /choose deft-explorer/SKILL/LANGUAGE/LANGUAGE (omit skill/ prefix); options: "+strings.Join(options, ", "))
+			}
+		}
+	}
+	return records, nil
 }

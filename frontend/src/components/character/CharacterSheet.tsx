@@ -1,5 +1,6 @@
 import { ChampionInitiative } from './ChampionInitiative';
 import { HunterChoices } from './HunterChoices';
+import { DeftExplorer } from './DeftExplorer';
 import { DaggerAttack } from './DaggerAttack';
 import { MetamagicCast } from './MetamagicCast';
 import { BookOfShadows } from './BookOfShadows';
@@ -79,6 +80,8 @@ export function CharacterSheet({ campaignId, className, initialPreview }: Charac
         character.sheet.capabilities.some(entry => entry.id === 'hunters-prey') &&
         <HunterChoices key={'hunter:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id}
           choices={['colossus-slayer', 'horde-breaker', ...(character.sheet.capabilities.some(entry => entry.id === 'defensive-tactics') ? ['escape-the-horde', 'multiattack-defense'] : [])]} />}
+      {character.sheet?.scope.startsWith('ranger-') && character.sheet.capabilities.some(entry => entry.id === 'deft-explorer') &&
+        <DeftExplorer key={'deft:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet ? <RulesSheet sheet={character.sheet} campaignId={activeCampaignId} actorId={character.id} initialPreview={initialPreview} /> : <p role="status">{character.sheet_unavailable ?? 'Rules projection unavailable for this build.'}</p>}
     </HudPanel>;
   }
