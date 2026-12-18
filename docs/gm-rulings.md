@@ -891,3 +891,37 @@ Choose **Review your ward** or use `/spell private-sanctum:ward-status 1`
 to check the most recently placed footprint at the selected point without spending
 campaign time or a slot. The geometry is private to the authorized record;
 creature membership and blocking properties remain separate contracts.
+
+### Programmed Illusion: script and observed performance
+
+Use the authenticated `PUT /campaigns/{id}/character/programmed-illusion`
+with the caster’s `actor_id` and a `declaration` to authorize a known
+unobstructed scene cube and one fixed script:
+
+```json
+{"actor_id":"<caster UUID>","declaration":{"site":{"location_id":"<current scene>","point_id":"<known origin>","minimum_corner_feet":[0,0,0],"side_feet":30},"known_point":true,"clear_path":true,"distance_feet":120,"phenomenon":"creature","appearance":"A brass raven","behavior":"It warns everyone away from the door","sounds":"A quiet chiming voice","performance_seconds":300,"trigger_sense":"audible","trigger_description":"A silver bell ringing"}}
+```
+
+Choose `object`, `creature`, or `other-visible-phenomenon`. A script can run
+up to 300 seconds; use empty `sounds` for a silent performance. The caster
+confirms with the ordinary spell preview or `/spell programmed-illusion
+slot=6 1`. It retains separate owned jade dust worth at least 25 GP. The
+script is imperceptible until activated.
+
+The GM uses the same route with an `observation` instead of a declaration
+when a real event matches the saved trigger:
+
+```json
+{"actor_id":"<caster UUID>","observation":{"event_id":"<unique actual event>","cast_id":"<implant action UUID>","point_id":"<known origin>","sense":"audible","distance_from_area_feet":30,"perceptible_from_area":true,"matches_trigger":true,"witness_sees_performance":true,"witness_hears_performance":true}}
+```
+
+Distance is from the **area**, not the caster. A staged event never creates
+a sound or sight on its own. Choose **Resolve an observed trigger** or
+`/spell programmed-illusion:observe-illusion-trigger 1` with no slot or
+action. Activation records the authorized witness’s actual observations in
+the private receipt. When the scripted duration ends, nothing is visible or
+audible for ten minutes; a distinct qualifying event can activate it again
+after that boundary. **Review your illusion’s current phase** reports the
+caster’s saved state without replaying its performance. The game does not
+generate audio or interpret scripts as instructions. Contact-based discovery
+and Study remain separate.

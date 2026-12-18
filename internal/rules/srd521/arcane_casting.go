@@ -177,6 +177,9 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 	if id == PrivateSanctumSpell && (b.Class != "wizard" || !isArcaneCaster(b)) {
 		return false
 	}
+	if id == ProgrammedIllusionSpell && b.Class != "bard" && b.Class != "wizard" {
+		return false
+	}
 	if id == MagicMouthSpell && b.Class != "wizard" && b.Class != "bard" {
 		return false
 	}
@@ -289,6 +292,12 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 		if choice == PrivateSanctumExpand && slot < 5 {
 			return "Expanding Private Sanctum needs a level 5 or higher paid slot."
 		}
+	}
+	if spell.ID == ProgrammedIllusionSpell && (choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus) {
+		if slot != 0 {
+			return "Programmed Illusion playback and review spend no slot."
+		}
+		return ""
 	}
 	if choice == CohortIntervention {
 		return DivineInterventionReason(b, level, spell, slot)

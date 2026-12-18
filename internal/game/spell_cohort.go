@@ -147,6 +147,7 @@ type CohortPlan struct {
 	Glibness       *GlibnessPlan
 	Dead           *DeadPlan
 	Contact        *ContactPlan
+	ProgrammedIllusion *ProgrammedPlan
 	// Area is the ruled area of an area spell, and Teleport Misty Step's
 	// destination.
 	Area     *CohortArea
@@ -2111,6 +2112,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if plan.Spell.ID == srd521.MinorIllusionSpell {
 		revision = append(revision, plan.Illusion)
 	}
+	if plan.ProgrammedIllusion != nil {
+		revision = append(revision, plan.ProgrammedIllusion)
+	}
 	if plan.Spell.ID == srd521.MagicMouthSpell {
 		revision = append(revision, plan.MagicMouth)
 	}
@@ -2208,6 +2212,13 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	if spell.ID == srd521.ScryingSpell && plan.Scrying != nil {
 		preview.Options = append(preview.Options, fmt.Sprintf("Your declared subject: %s. Retain your focus (worth %d GP). Target's roll and facts remain private.", plan.Scrying.Subject.Name, plan.Scrying.Focus.ValueGP))
+	}
+	if spell.ID == srd521.ProgrammedIllusionSpell && plan.ProgrammedIllusion != nil {
+		if srd521.FollowUp(choice) {
+			preview.Options = []string{"Review or resolve the authorized illusion event. No action, spell slot or material is spent."}
+		} else {
+			preview.Options = append(preview.Options, fmt.Sprintf("Keep the jade dust (worth %d GP).", plan.Material.ValueGP))
+		}
 	}
 	if plan.PrivateSanctum != nil {
 		preview.Options = append(preview.Options, plan.PrivateSanctum.Cube.Description()+".")

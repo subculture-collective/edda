@@ -88,6 +88,7 @@ var arcaneWave3Spells = []CohortSpell{
 	{ID: MinorIllusionSpell, Label: "Minor Illusion", Casting: CastingAction, RangeFeet: 30, Somatic: true, NoVerbal: true, MaterialText: "a bit of fleece"},
 	{ID: ScryingSpell, Label: "Scrying", Level: 5, Casting: CastingTenMinutes, Somatic: true, Costly: true, Concentration: 600, MaterialText: "a focus worth 1,000+ GP, retained"},
 	{ID: PrivateSanctumSpell, Label: "Private Sanctum", Level: 4, Casting: CastingTenMinutes, RangeFeet: PrivateSanctumReach, Somatic: true, MaterialText: "a thin sheet of lead"},
+	{ID: ProgrammedIllusionSpell, Label: "Programmed Illusion", Level: 6, Casting: CastingAction, RangeFeet: ProgrammedIllusionRange, Somatic: true, Costly: true, MaterialText: "jade dust worth 25+ GP, retained"},
 	{ID: MagicMouthSpell, Label: "Magic Mouth", Level: 2, Casting: CastingMinute, Ritual: true, RangeFeet: 30, Somatic: true, Costly: true, MaterialText: "jade dust worth 10+ GP, consumed"},
 	{ID: InstantSummonsSpell, Label: "Instant Summons", Level: 6, Casting: CastingMinute, Ritual: true, Somatic: true, Costly: true, MaterialText: "a separate sapphire worth 1,000+ GP, retained"},
 	{ID: GlibnessSpell, Label: "Glibness", Level: 8, Casting: CastingAction},
@@ -110,7 +111,7 @@ var arcaneWave3Spells = []CohortSpell{
 // answer or a small saved effect, not damage or a condition.
 func IsArcaneUtility(id string) bool {
 	switch id {
-	case MinorIllusionSpell, PrivateSanctumSpell, IllusoryScriptSpell, ScryingSpell, MagicMouthSpell, InstantSummonsSpell, GlibnessSpell, SpeakDeadSpell, ContactOtherPlaneSpell, IdentifySpell, LegendLoreSpell, PrestidigitationSpell, AugurySpell, DivinationSpell, ContinualFlameSpell:
+	case ProgrammedIllusionSpell, MinorIllusionSpell, PrivateSanctumSpell, IllusoryScriptSpell, ScryingSpell, MagicMouthSpell, InstantSummonsSpell, GlibnessSpell, SpeakDeadSpell, ContactOtherPlaneSpell, IdentifySpell, LegendLoreSpell, PrestidigitationSpell, AugurySpell, DivinationSpell, ContinualFlameSpell:
 		return true
 	}
 	return IsPaladinWave3Utility(id)
@@ -141,6 +142,8 @@ func arcaneWave3Choices(id string) []SpellChoice {
 		}
 	case MinorIllusionSpell:
 		return []SpellChoice{{ID: MinorIllusionSound, Label: "Sound (GM-ruled point and audible observers)"}, {ID: MinorIllusionImage, Label: "Image (static object at most 5 feet in each dimension)"}}
+	case ProgrammedIllusionSpell:
+		return []SpellChoice{{ID: ProgrammedIllusionTrigger, Label: "Resolve an observed trigger (no action or slot)", Slotless: true}, {ID: ProgrammedIllusionStatus, Label: "Review your illusion’s current phase (no action or slot)", Slotless: true}}
 	case VampiricTouchSpell:
 		return []SpellChoice{{ID: CohortRepeat, Label: "Attack again with your Vampiric Touch (Magic action; no slot)", Slotless: true}}
 	case SunbeamSpell:
