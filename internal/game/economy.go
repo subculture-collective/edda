@@ -608,6 +608,10 @@ func (e *economyPreparation) sale(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	holdings, err := readAmmoHoldings(ctx, e.database, e.campaign.ID, e.pc.ID)
+	if err != nil {
+		return err
+	}
 	sales := []EconomySale{}
 	for _, item := range items {
 		identity := readItemIdentity(item.Properties)
@@ -621,6 +625,8 @@ func (e *economyPreparation) sale(ctx context.Context) error {
 		}
 		item.Reason = ""
 		switch carrier := carrierOf(transports, item.ItemID); {
+		case AmmoHoldingReason(item.Properties, item.ItemID, holdings) != "":
+			item.Reason = AmmoHoldingReason(item.Properties, item.ItemID, holdings)
 		case identity.Unreadable:
 			item.Reason = "Its acquisition record cannot be read."
 		case identity.Crafted:

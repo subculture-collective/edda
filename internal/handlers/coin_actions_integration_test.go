@@ -1015,9 +1015,13 @@ func TestIntegrationPurchasedAmmunitionPieces(t *testing.T) {
 		return nil
 	})
 	last := combatTable.act(srd521.MartialAttack, crossbow.String(), combatTable.target, 10, 4)
-	if combatTable.encounter().Status == "active" || !strings.Contains(last.Narrative, "half the ammunition") {
+	if combatTable.encounter().Status == "active" {
 		t.Fatalf("the fight goes on: %s", last.Narrative)
 	}
+	if n, _, spent := combatTable.itemState(bolts); n != 17 || spent != 3 {
+		t.Fatal(n, spent)
+	}
+	combatTable.act(srd521.AmmoRecoverAction, "", uuid.Nil)
 	if n, _, spent := combatTable.itemState(bolts); n != 18 || spent != 0 {
 		t.Fatal(n, spent)
 	}

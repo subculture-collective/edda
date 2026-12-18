@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { APIError } from '../../api/client';
 import { confirmCharacterAction, publishConfirmedAction, readActionReceipt, type PreparedAction } from '../../api/actions';
 import { getCampaignCharacterInventory, previewCharacterAction } from '../../api/characters';
-import type { TurnResponse } from '../../api/types';
+import type { ItemResponse, TurnResponse } from '../../api/types';
 
 type InventoryProps = { campaignId: string; actorId: string };
 
@@ -21,10 +21,12 @@ export function EquipmentPacks(props: InventoryProps) {
     <InventoryAction {...props} mode="oil pour" />
     <InventoryAction {...props} mode="oil ignite" />
     <InventoryAction {...props} mode="tinderbox fire" />
+    <InventoryAction {...props} mode="ammo store" />
+    <InventoryAction {...props} mode="ammo recovery" />
   </>;
 }
 
-function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode: 'unpack' | 'tool check' | 'writing' | 'consult' | 'armor' | 'lamp' | 'berry eat' | 'berry give' | 'crush summons' | 'oil pour' | 'oil ignite' | 'tinderbox fire' }) {
+function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode: 'unpack' | 'tool check' | 'writing' | 'consult' | 'armor' | 'lamp' | 'berry eat' | 'berry give' | 'crush summons' | 'oil pour' | 'oil ignite' | 'tinderbox fire' | 'ammo store' | 'ammo recovery' }) {
   const unpack = mode === 'unpack';
   const [storage, label, action] = {
     'berry eat':['berry-eat','Eat Goodberry','Eat Goodberry'],
@@ -33,6 +35,8 @@ function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode:
     'oil pour':['oil-space-pour','Pour ground Oil','Pour ground Oil'],
     'oil ignite':['oil-space-ignite','Light ground Oil','Light ground Oil'],
     'tinderbox fire':['tinderbox-fire','Light known fire','Light known fire'],
+    'ammo store': ['ammo-store', 'Ammunition stores', 'Store ammunition'],
+    'ammo recovery': ['ammo-recover', 'Battlefield ammunition', 'Recover ammunition'],
     unpack: ['pack', 'Equipment packs', 'Unpack equipment'],
     writing: ['writing', 'Writing supplies', 'Write on parchment'],
     armor: ['armor', 'Leather Armor', 'Change armor'],
@@ -42,7 +46,14 @@ function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode:
   }[mode];
   const client = useQueryClient();
   const inventory = useQuery({ queryKey: ['campaign', campaignId, 'inventory'], queryFn: () => getCampaignCharacterInventory(campaignId) });
-  const choices = inventory.data?.filter(item => item.player_character_id === actorId).flatMap(item => {
+  const owned = inventory.data?.filter(item => item.player_character_id === actorId) ?? [];
+  const choices = mode === 'ammo recovery' ? (owned.some(item => typeof item.properties.srd521_ammo_encounter === 'string') ? [{ entry: '', label: 'from last battlefield (one minute)' }] : []) : owned.flatMap(item => {
+    if (mode === 'ammo store') {
+      const slug = itemSlug(item);
+      if (slug !== 'arrows' && slug !== 'bolts') return [];
+      if (typeof item.properties.srd521_ammo_store === 'string') return [{ entry: item.id + ':remove', label: 'Remove ' + item.name + ' from store' }];
+      return owned.filter(store => store.quantity === 1 && itemSlug(store) === (slug === 'arrows' ? 'quiver' : 'case-crossbow-bolt')).map(store => ({ entry: item.id + ':' + store.id, label: item.name + ' into ' + store.name }));
+    }
     if (mode === 'crush summons') return item.can_crush_summons ? [{entry:item.id+':crush-summons',label:item.name}] : [];
     if(mode==='tinderbox fire')return item.quantity>0&&(item.properties.srd521_id==='tinderbox'||item.properties.srd521_item==='srd-5.2.1:content/items/tinderbox/variant/standard')?[{entry:item.id+':tinderbox-fire',label:item.name}]:[];
     if(mode==='oil pour'||mode==='oil ignite'){
@@ -72,7 +83,7 @@ function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode:
   const restored = useRef(pending?.action_id);
   const [selectedTarget,setSelectedTarget]=useState('');
   const [saved, setSaved] = useState<TurnResponse>();
-  const preview = useMutation({ mutationFn: (entry: string) => previewCharacterAction(campaignId, { actor_id: actorId, kind: mode === 'armor' ? (inventory.data?.find(i => i.id === entry)?.equipped ? 'equipment-remove' : 'equipment-equip') : 'item-use', entry_id: entry }) });
+  const preview = useMutation({ mutationFn: (entry: string) => previewCharacterAction(campaignId, { actor_id: actorId, kind: mode === 'ammo store' ? 'ammo-store' : mode === 'ammo recovery' ? 'ammo-recover' : mode === 'armor' ? (inventory.data?.find(i => i.id === entry)?.equipped ? 'equipment-remove' : 'equipment-equip') : 'item-use', entry_id: entry }) });
   const clear = useCallback(() => {
     setPending(null);
     restored.current = undefined;
@@ -128,4 +139,13 @@ function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode:
         confirm.mutate(request);
       }}>{pending ? 'Retry' : 'Confirm'} {mode}</button>}
   </section>;
+}
+
+function itemSlug(item: ItemResponse) {
+  const p = item.properties;
+  if (typeof p.srd521_id === 'string' && p.srd521_item === undefined) return p.srd521_id.split('/').at(-1);
+  if (typeof p.srd521_item === 'string') {
+    if (p.srd521_item.includes('/ammunition/') && p.srd521_ammunition_unit !== 'piece') return undefined;
+    return p.srd521_item.split('/').at(-1);
+  }
 }

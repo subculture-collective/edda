@@ -407,6 +407,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if intent.Kind == srd521.MinorIllusionTouch || (intent.Kind == srd521.AbilityCheck && (intent.EntryID == srd521.MinorIllusionStudy || intent.EntryID == srd521.MinorIllusionImageStudy)) {
 		return prepareIllusionStudy(ctx, database, campaign, pc, intent, lock)
 	}
+	if intent.Kind == srd521.AmmoStoreAction || intent.Kind == srd521.AmmoRecoverAction {
+		return prepareAmmoAction(ctx, database, campaign, pc, intent, lock)
+	}
 	if intent.Kind == srd521.AbilityCheck && intent.EntryID == EasyAthleticsEntry {
 		return prepareEasyAthletics(ctx, database, campaign, pc, intent)
 	}

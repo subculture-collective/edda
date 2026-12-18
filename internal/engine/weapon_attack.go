@@ -127,7 +127,7 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		encounter.PeerlessSpent = true
 	}
 	attack.TargetID, attack.Target = target.ID.String(), target.Name
-	if err := spendWeaponGear(ctx, tx, campaignID, pc.ID, item, weapon, prepared, active); err != nil {
+	if err := spendWeaponGear(ctx, tx, campaignID, pc, item, weapon, prepared, encounter, active); err != nil {
 		return nil, "", err
 	}
 	// A Loading weapon has fired its one shot of this Attack action.
@@ -821,9 +821,10 @@ func resolveSavageChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 
 // spendWeaponGear takes the gear the attack used: a thrown weapon leaves the
 // hand for the rest of the encounter (outside one it is picked up at once), and
-// a weapon with ammunition spends one piece, which an encounter's end partly
-// gives back. The preview read the stacks under the same lock.
-func spendWeaponGear(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, item string, weapon srd521.Weapon, prepared *game.StoredAction, active bool) error {
+// a weapon with ammunition spends one piece, eligible for a later
+// one-minute battlefield search. The preview read the stacks under the same lock.
+func spendWeaponGear(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, item string, weapon srd521.Weapon, prepared *game.StoredAction, encounter *combat.Encounter, active bool) error {
+	actorID := pc.ID
 	if weapon.Thrown && active {
 		id, err := uuid.Parse(item)
 		if err != nil {
@@ -838,7 +839,21 @@ func spendWeaponGear(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UU
 		}
 	}
 	if ammo := prepared.Ammo; ammo != nil {
-		tag, err := tx.Exec(ctx, `UPDATE items SET quantity=quantity-1,properties=CASE WHEN $5 THEN jsonb_set(properties,'{`+game.ExpendedKey+`}',to_jsonb(COALESCE((properties->>'`+game.ExpendedKey+`')::int,0)+1)) ELSE properties END,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND quantity=$4 AND quantity>0`, ammo.ItemID, campaignID, actorID, ammo.Quantity, active)
+		var tag interface{ RowsAffected() int64 }
+		var err error
+		if active {
+			if encounter == nil || encounter.ID == uuid.Nil || pc.CurrentLocationID == nil {
+				return ErrActionRefresh
+			}
+			// A pre-upgrade unbound spend count completes in legacy mode; new
+			// expenditures always name their encounter and actual battlefield.
+			tag, err = tx.Exec(ctx, `UPDATE items SET quantity=quantity-1,properties=CASE
+    WHEN properties ? '`+game.ExpendedKey+`' AND NOT properties ? '`+srd521.AmmoEncounterKey+`' THEN jsonb_set(properties,'{`+game.ExpendedKey+`}',to_jsonb((properties->>'`+game.ExpendedKey+`')::int+1))
+    ELSE properties||jsonb_build_object('`+game.ExpendedKey+`',CASE WHEN properties->>'`+srd521.AmmoEncounterKey+`'=$5 THEN COALESCE((properties->>'`+game.ExpendedKey+`')::int,0)+1 ELSE 1 END,'`+srd521.AmmoEncounterKey+`',$5::text,'`+srd521.AmmoLocationKey+`',$6::text) END, updated_at=clock_timestamp()
+    WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND quantity=$4 AND quantity>0 AND (COALESCE(properties->>'`+srd521.AmmoEncounterKey+`','')<>$5 OR properties->>'`+srd521.AmmoLocationKey+`'=$6)`, ammo.ItemID, campaignID, actorID, ammo.Quantity, encounter.ID.String(), pc.CurrentLocationID.String())
+		} else {
+			tag, err = tx.Exec(ctx, `UPDATE items SET quantity=quantity-1,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND quantity=$4 AND quantity>0`, ammo.ItemID, campaignID, actorID, ammo.Quantity)
+		}
 		if err != nil {
 			return err
 		}
@@ -849,10 +864,16 @@ func spendWeaponGear(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UU
 	return nil
 }
 
-// recoverWeaponGear ends what an encounter took: every thrown weapon is picked
-// up and half of each stack's expended ammunition, rounded down, is found. It
-// says whether anything came back.
-func recoverWeaponGear(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID) (bool, error) {
-	tag, err := tx.Exec(ctx, `UPDATE items SET quantity=quantity+COALESCE((properties->>'`+game.ExpendedKey+`')::int,0)/2,properties=properties-'`+game.ExpendedKey+`'-'`+game.ThrownKey+`',updated_at=clock_timestamp() WHERE campaign_id=$1 AND player_character_id=$2 AND (properties ? '`+game.ExpendedKey+`' OR properties ? '`+game.ThrownKey+`')`, campaignID, actorID)
+// recoverWeaponGear returns thrown weapons to each participant and preserves
+// only the explicitly legacy unbound expenditure behavior. New ammunition is
+// recovered by the authorized one-minute battlefield search.
+func recoverWeaponGear(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter) (bool, error) {
+	var actors []uuid.UUID
+	for _, a := range encounter.Actors {
+		if a.Player {
+			actors = append(actors, a.ID)
+		}
+	}
+	tag, err := tx.Exec(ctx, `UPDATE items SET quantity=quantity+CASE WHEN NOT properties ? '`+srd521.AmmoEncounterKey+`' THEN COALESCE((properties->>'`+game.ExpendedKey+`')::int,0)/2 ELSE 0 END,properties=CASE WHEN NOT properties ? '`+srd521.AmmoEncounterKey+`' THEN properties-'`+game.ExpendedKey+`'-'`+game.ThrownKey+`' ELSE properties-'`+game.ThrownKey+`' END,updated_at=clock_timestamp() WHERE campaign_id=$1 AND player_character_id=ANY($2::uuid[]) AND (properties ? '`+game.ThrownKey+`' OR (properties ? '`+game.ExpendedKey+`' AND NOT properties ? '`+srd521.AmmoEncounterKey+`'))`, campaignID, actors)
 	return tag.RowsAffected() > 0, err
 }

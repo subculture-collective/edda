@@ -330,6 +330,10 @@ func prepareTransport(ctx context.Context, database statedb.DBTX, campaign domai
 	if err != nil {
 		return nil, err
 	}
+	holdings, err := readAmmoHoldings(ctx, database, campaign.ID, pc.ID)
+	if err != nil {
+		return nil, err
+	}
 	cargo, weights := []CargoEntry{}, []srd521.Pounds{}
 	for _, id := range items {
 		i := slices.IndexFunc(gear, func(g gearRecord) bool { return g.ID == id })
@@ -338,6 +342,9 @@ func prepareTransport(ctx context.Context, database statedb.DBTX, campaign domai
 		}
 		if other := carrierOf(all, id); other != nil && other.ID != target.ID {
 			return refuse(fmt.Sprintf("%s is already loaded on %s.", gear[i].Name, other.Title()))
+		}
+		if reason := AmmoHoldingReason(gear[i].Properties, id, holdings); reason != "" {
+			return refuse(reason)
 		}
 		packed, err := packedOwner(gear, id)
 		if err != nil {

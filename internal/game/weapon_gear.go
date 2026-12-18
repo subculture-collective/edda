@@ -3,20 +3,18 @@ package game
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
+	"slices"
 
-	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 )
 
 // The gear a weapon attack uses (SRD 5.2.1 PDF pp. 91 and 94: Ammunition,
 // Loading and Thrown; adapted, see Attribution). A thrown weapon is out of the
 // hand and a spent piece of ammunition is gone until the encounter ends, when
-// the thrown weapon is picked up and half the pieces are found again.
+// the thrown weapon is picked up; new ammunition requires a one-minute battlefield search.
 const (
 	// ThrownKey counts the weapons of a stack thrown in the current encounter.
 	ThrownKey = "srd521_thrown"
@@ -43,6 +41,7 @@ type AmmoPlan struct {
 	ItemID   uuid.UUID
 	Name     string
 	Quantity int
+	StoreID  uuid.UUID
 }
 
 // readAmmunition finds the stack of w's ammunition the attacker carries. The
@@ -52,27 +51,25 @@ func readAmmunition(ctx context.Context, database statedb.DBTX, campaignID, acto
 	if ids == nil {
 		return nil, "", nil
 	}
-	locking := ""
-	if lock {
-		locking = " FOR UPDATE"
-	}
-	// Starting equipment uses the short slug. Background packages save the
-	// exact variant. Both count pieces. Historical purchases count bundles;
-	// only new purchases with an explicit unit count pieces.
-	purchased := make([]string, 0, len(ids))
-	for _, slug := range ids {
-		ids = append(ids, "ammunition/variant/"+slug)
-		purchased = append(purchased, srd521.AmmunitionVariantPrefix+slug)
-	}
-	var plan AmmoPlan
-	err := database.QueryRow(ctx, `SELECT id,name,quantity FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND ((properties->>'srd521_id'=ANY($3) AND NOT (properties ? 'srd521_item')) OR (properties->>'srd521_item'=ANY($4) AND properties->>'`+AmmunitionUnitKey+`'='piece' AND properties#>>'{srd521_acquisition,kind}'='purchase')) AND item_type='misc' AND rarity='common' AND quantity>0 ORDER BY quantity DESC,id LIMIT 1`+locking, dbutil.ToPgtype(campaignID), dbutil.ToPgtype(actorID), ids, purchased).Scan(&plan.ItemID, &plan.Name, &plan.Quantity)
+	rows, err := readAmmoRows(ctx, database, campaignID, actorID, lock)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, fmt.Sprintf("The %s needs %s ammunition, and you have none.", w.Name, w.Ammunition), nil
-		}
 		return nil, "", err
 	}
-	return &plan, "", nil
+	var best *ammoRow
+	for i := range rows {
+		r := &rows[i]
+		if r.Qty <= 0 || r.Malformed || r.Cargo || !slices.Contains(ids, r.Slug) || !ammoStoreFits(rows, *r, r.Store) {
+			continue
+		}
+		if best == nil || r.Qty > best.Qty {
+			best = r
+		}
+	}
+	if best == nil {
+		return nil, fmt.Sprintf("The %s needs %s ammunition, and you have none.", w.Name, w.Ammunition), nil
+	}
+	plan := &AmmoPlan{ItemID: best.ID, Name: best.Name, Quantity: best.Qty, StoreID: best.Store}
+	return plan, "", nil
 }
 
 // weaponGearNotes says what the attack's gear choices do, for the preview.
@@ -85,7 +82,7 @@ func weaponGearNotes(w srd521.Weapon, ammo *AmmoPlan) []string {
 		notes = append(notes, fmt.Sprintf("Thrown: a ranged attack at %d/%d feet with the %s's usual ability. In an encounter it stays out of your hand until the encounter ends; outside one you pick it up at once.", w.Range.NormalFeet, w.Range.LongFeet, w.Name))
 	}
 	if ammo != nil {
-		notes = append(notes, fmt.Sprintf("Ammunition: one piece of your %s is spent (you have %d). After an encounter you find half the pieces spent in it again.", ammo.Name, ammo.Quantity))
+		notes = append(notes, fmt.Sprintf("Ammunition: one piece of your %s is spent (you have %d). After the encounter, one minute of battlefield search can recover half of your spent pieces.", ammo.Name, ammo.Quantity))
 	}
 	if w.Has("loading") {
 		notes = append(notes, fmt.Sprintf("Loading: the %s fires one shot per action, Bonus Action or Reaction, whatever the number of attacks.", w.Name))

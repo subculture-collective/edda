@@ -1387,6 +1387,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, err
 			}
 		}
+	} else if request.Intent.Kind == srd521.AmmoStoreAction || request.Intent.Kind == srd521.AmmoRecoverAction {
+		receipt, narrative, err = confirmAmmoAction(ctx, tx, campaignID, pc.ID, prepared, dice)
+		if err != nil {
+			return nil, err
+		}
+		tool, label = "srd_ammunition", "Ammunition"
 	} else if srd521.IsEquipment(request.Intent.Kind) {
 		if prepared.Equipment == nil || prepared.Build == nil {
 			return nil, ErrActionRefresh
@@ -2522,14 +2528,22 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrative += save.Note()
 		}
 	}
-	// The end of the encounter hands back thrown weapons and some ammunition.
+	// A different authoritative encounter ends the previous opportunity to
+	// search, even on rows its participants never spend again.
+	if encounter != nil && encounter.ID != uuid.Nil {
+		if _, err := tx.Exec(ctx, `UPDATE items SET properties=properties-'`+game.ExpendedKey+`'-'`+srd521.AmmoEncounterKey+`'-'`+srd521.AmmoLocationKey+`',updated_at=clock_timestamp() WHERE campaign_id=$1 AND properties ? '`+srd521.AmmoEncounterKey+`' AND properties->>'`+srd521.AmmoEncounterKey+`'<>$2`, campaignID, encounter.ID.String()); err != nil {
+			return nil, err
+		}
+	}
+	// The end of the encounter hands back thrown weapons and legacy ammunition.
+
 	if startedActive && encounter != nil && encounter.Status != "active" {
-		recovered, err := recoverWeaponGear(ctx, tx, campaignID, pc.ID)
+		recovered, err := recoverWeaponGear(ctx, tx, campaignID, encounter)
 		if err != nil {
 			return nil, err
 		}
 		if recovered {
-			narrative += " You pick up your thrown weapons and find half the ammunition you spent."
+			narrative += " You pick up your thrown weapons and recover any legacy unbound ammunition."
 		}
 	}
 	if prepared.MissileClock != nil {
