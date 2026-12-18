@@ -469,6 +469,10 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	preview.SourceIDs = []string{"srd-5.2.1:content/d20-tests/attack-rolls", weapon.SourceID, "srd-5.2.1:content/damage/critical-hits"}
 	if options.TrueStrike != "" {
 		preview.SourceIDs = append(preview.SourceIDs, srd521.SourceID(srd521.TrueStrikeSpell))
+		if n := srd521.TrueStrikeRadiantDice(pc.Level); n > 0 {
+			preview.Options = append(preview.Options, fmt.Sprintf("On a hit: +%dd6 Radiant damage regardless of the weapon damage type (twice those dice on a critical hit).", n))
+		}
+
 		preview.Options = append(preview.Options, "True Strike: one Magic action; the equipped weapon uses Charisma for its attack and damage. Somatic gestures, no voice, slot, or extra Attack action.")
 	}
 	if note, source := srd521.ChampionCriticalPreview(sheet); note != "" {

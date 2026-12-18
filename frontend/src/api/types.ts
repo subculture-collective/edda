@@ -917,6 +917,7 @@ export interface AttackReceipt {
  sneak_attack?: ExtraDamagePart;
  /** Separate damage parts, not included in damage. */
  radiant_strikes?: ExtraDamagePart;
+ true_strike?: ExtraDamagePart;
  enlarge?: ExtraDamagePart;
  minor_elementals?: ExtraDamagePart;
  divine_strike?: ExtraDamagePart;

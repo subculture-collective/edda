@@ -89,7 +89,7 @@ export function CharacterSheet({ campaignId, className, initialPreview }: Charac
         <BookOfShadows key={'bookofshadows:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet && activeCampaignId && <MissileWand key={'missilewand:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet && activeCampaignId && <ElementalsAttack key={'elementals:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} live={character.sheet.concentration?.spell === 'conjure-minor-elementals'} />}
-      {activeCampaignId && character.level <= 4 && character.sheet?.spellcasting?.spells.some(spell => spell.id === 'true-strike' && spell.playable) &&
+      {activeCampaignId && character.sheet?.spellcasting?.spells.some(spell => spell.id === 'true-strike' && spell.playable) &&
         <TrueStrike key={'true-strike:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet && activeCampaignId && <DaggerAttack key={'dagger:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet && activeCampaignId && <OilDousePanel key={'oil-douse:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}

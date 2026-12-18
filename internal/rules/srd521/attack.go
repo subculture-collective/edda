@@ -40,6 +40,7 @@ type AttackReceipt struct {
 	// RadiantStrikes is the Paladin's extra Radiant damage: a separate damage
 	// part, not included in Damage.
 	RadiantStrikes *ExtraDamage `json:"radiant_strikes,omitempty"`
+	TrueStrike     *ExtraDamage `json:"true_strike,omitempty"`
 	// Enlarge is the extra 1d4 an enlarged weapon or Unarmed Strike dealt on a
 	// hit (spell_coverage5.go), in the attack's own damage type.
 	Enlarge *ExtraDamage `json:"enlarge,omitempty"`

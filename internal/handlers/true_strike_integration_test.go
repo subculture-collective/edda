@@ -4,6 +4,7 @@ package handlers_test
 
 import (
 	"slices"
+	"strconv"
 	"testing"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
@@ -57,4 +58,63 @@ func TestIntegrationTrueStrikeWeapon(t *testing.T) {
 		t.Fatalf("Magic cast incorrectly qualified Attack action economy: %+v", budget)
 	}
 	f.refused(attackIntent(sling, "true-strike-normal"), "")
+}
+
+func TestIntegrationTrueStrikeTotalLevelAndTypedDamage(t *testing.T) {
+	for _, tc := range []struct {
+		level, count  int
+		choice        string
+		base, radiant int
+	}{
+		{4, 0, "normal", 5, 0},
+		{5, 1, "normal", 5, 1},
+		{11, 2, "radiant", 2, 2},
+		{17, 3, "normal", 5, 2},
+	} {
+		t.Run(strconv.Itoa(tc.level), func(t *testing.T) {
+			f := newSorcererChoiceTable(t, tc.level, map[string]any{}, srd521.TrueStrikeSpell)
+			f.openFoe()
+			f.exec(`UPDATE npcs SET hp=100 WHERE id=$1`, f.target)
+			f.resist("radiant-hide", "radiant")
+			item := f.equip("handaxe", "Handaxe")
+			intent := attackIntent(item, "true-strike-"+tc.choice)
+			miss := receiptAs[srd521.AttackReceipt](t, f.roll(f.request(f.previewIntent(intent), f.target), 1))
+			if miss.TrueStrike != nil || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != 100 {
+				t.Fatalf("miss caused rider: %+v", miss)
+			}
+			faces := []int{15, 2}
+			if tc.count >= 1 {
+				faces = append(faces, 3)
+			}
+			for i := 1; i < tc.count; i++ {
+				faces = append(faces, 1)
+			}
+			// Level 11 uses two odd buckets before grouping: base 5, bonus 3.
+			if tc.level == 11 {
+				faces[2], faces[3] = 2, 1
+			}
+			req := f.request(f.previewIntent(intent), f.target)
+			if tc.level == 5 {
+				f.rollsBack(req, faces, [2]string{"npcs", "UPDATE"}, [2]string{"session_logs", "INSERT"})
+				stored, res := f.races(req, faces...)
+				f.replays(stored, res)
+				hit := receiptAs[srd521.AttackReceipt](t, res)
+				verifyTrueStrikeDamage(t, hit, tc.count, tc.base, tc.radiant)
+			} else {
+				hit := receiptAs[srd521.AttackReceipt](t, f.roll(req, faces...))
+				verifyTrueStrikeDamage(t, hit, tc.count, tc.base, tc.radiant)
+			}
+			if hp := f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target); hp != 100-tc.base-tc.radiant {
+				t.Fatalf("HP=%d", hp)
+			}
+		})
+	}
+}
+
+func verifyTrueStrikeDamage(t *testing.T, hit srd521.AttackReceipt, count, base, extra int) {
+	t.Helper()
+	if hit.Damage != base || count == 0 && hit.TrueStrike != nil || count > 0 && (hit.TrueStrike == nil ||
+		len(hit.TrueStrike.Dice) != count || hit.TrueStrike.DamageType != "radiant" || hit.TrueStrike.Taken != extra) {
+		t.Fatalf("typed hit %+v", hit)
+	}
 }

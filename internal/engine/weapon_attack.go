@@ -324,11 +324,27 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	if err := applyColossusSlayer(sheet, encounter, target, attack, dice); err != nil {
 		return nil, "", err
 	}
-	hp, taken, resisted, err := damageCreature(withCriticalHit(ctx, attack.Outcome == "critical-hit"), tx, campaignID, target.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, encounter)
-	if err != nil {
-		return nil, "", err
+	var hp int
+	var err error
+	if options.TrueStrike != "" {
+		attack.TrueStrike, err = srd521.TrueStrikeRadiant(pc.Level, attack.Outcome, dice)
+		if err != nil {
+			return nil, "", err
+		}
 	}
-	attack.Damage, attack.Resistance = taken, resisted
+	if attack.TrueStrike != nil {
+		hp, err = damageTrueStrike(ctx, tx, campaignID, target.ID, attack, encounter)
+		if err != nil {
+			return nil, "", err
+		}
+	} else {
+		nextHP, taken, resisted, err := damageCreature(withCriticalHit(ctx, attack.Outcome == "critical-hit"), tx, campaignID, target.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, encounter)
+		if err != nil {
+			return nil, "", err
+		}
+		hp, attack.Damage, attack.Resistance = nextHP, taken, resisted
+	}
+
 	for _, part := range []*srd521.ExtraDamage{attack.RadiantStrikes, attack.Enlarge, attack.MinorElementals, attack.ColossusSlayer, attack.DivineStrike, attack.PrimalStrike, attack.Lifedrinker, attack.EldritchSmite, attack.Overwhelming} {
 		if part != nil && hp > 0 {
 			if hp, part.Taken, part.Resistance, err = damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: part.DamageType, Amount: part.Damage}, encounter); err != nil {
@@ -392,6 +408,9 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	}
 	if sneak := attack.SneakAttack; sneak != nil {
 		text += fmt.Sprintf(" Sneak Attack added %d (%dd6); it is spent for this turn.", sneak.Damage, len(sneak.Dice))
+	}
+	if rider := attack.TrueStrike; rider != nil {
+		text += fmt.Sprintf(" True Strike adds %d (%s) Radiant damage; it takes %d.", rider.Damage, joinFaces(rider.Dice), rider.Taken)
 	}
 	if rs := attack.RadiantStrikes; rs != nil {
 		text += fmt.Sprintf(" Radiant Strikes adds %d (%s) Radiant damage; it takes %d.", rs.Damage, joinFaces(rs.Dice), rs.Taken)
@@ -519,7 +538,7 @@ func applyMastery(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 			m.Effect = "Push: the declared path is blocked, so the creature does not move."
 		}
 	case mastery == srd521.MasterySlow, mastery == srd521.MasteryVex:
-		if attack.Damage+partTaken(attack.RadiantStrikes)+partTaken(attack.Enlarge)+partTaken(attack.MinorElementals)+partTaken(attack.ColossusSlayer)+partTaken(attack.DivineStrike)+partTaken(attack.PrimalStrike) <= 0 {
+		if attack.Damage+partTaken(attack.TrueStrike)+partTaken(attack.RadiantStrikes)+partTaken(attack.Enlarge)+partTaken(attack.MinorElementals)+partTaken(attack.ColossusSlayer)+partTaken(attack.DivineStrike)+partTaken(attack.PrimalStrike) <= 0 {
 			m.Effect = name + " needs the hit to deal damage."
 			break
 		}

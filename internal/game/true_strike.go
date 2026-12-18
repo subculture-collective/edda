@@ -11,8 +11,8 @@ func trueStrikeReason(stats []byte, sheet *srd521.CharacterSheet, level int, w s
 		Build srd521.Build `json:"srd521"`
 	}
 	if json.Unmarshal(stats, &source) != nil || source.Build.Class != "sorcerer" ||
-		level < 1 || level > 4 || !srd521.CohortEntitledAt(&source.Build, srd521.CasterClassLevel(sheet), srd521.TrueStrikeSpell) {
-		return "Choose True Strike on the isolated Sorcerer; its higher-level scaling is not played."
+		level < 1 || level > 20 || !srd521.CohortEntitledAt(&source.Build, srd521.CasterClassLevel(sheet), srd521.TrueStrikeSpell) {
+		return "Choose True Strike on the isolated Sorcerer."
 	}
 	if !source.Build.Casting.Somatic {
 		return "True Strike requires Somatic gestures, not Verbal components."
