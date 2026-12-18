@@ -2083,7 +2083,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if spell.ID == srd521.SpeakWithAnimalsSpell && srd521.DruidLevel(sheet) > 0 {
 		preview.SourceIDs = append(preview.SourceIDs, srd521.DruidicSource)
 	}
-		rules := cohortRules[spell.ID]
+	rules := cohortRules[spell.ID]
 	if srd521.ChainCast(choice) {
 		rules = strings.Replace(rules, "Casting takes 1 hour, or 1 hour 10 minutes as a Ritual with no slot, and consumes", "Pact of the Chain takes a Magic action without a spell slot and consumes", 1)
 	}
