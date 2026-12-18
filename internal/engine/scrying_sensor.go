@@ -12,7 +12,7 @@ import (
 
 func confirmScryingObservation(plan *game.CohortPlan, r *srd521.CohortCastReceipt) error {
 	p := plan.Scrying
-	if p == nil || p.Sensor == nil || p.View == nil || r.After == nil || r.After.ID != p.Sensor.Sensor.Cast.String() || !p.Sensor.PlaneKnown || p.Sensor.Blocked || p.View.At != r.TimeAfter {
+	if p == nil || p.Sensor == nil || p.View == nil || r.After == nil || r.After.ID != p.Sensor.CastID().String() || !p.Sensor.PlaneKnown || p.Sensor.Blocked || p.View.At != r.TimeAfter {
 		return ErrActionRefresh
 	}
 	if p.View.Seeing != "" {
@@ -53,7 +53,7 @@ func (e *Engine) SetScryingView(ctx context.Context, campaign, owner, actor uuid
 	if err != nil {
 		return err
 	}
-	if p == nil || p.Blocked || p.Sensor.Cast != r.Cast || p.CasterLocation != r.CasterLocation || p.TargetLocation != r.TargetLocation {
+	if p == nil || p.Blocked || p.CastID() != r.Cast || p.CasterLocation != r.CasterLocation || p.TargetLocation != r.TargetLocation {
 		return ErrRulingNotFound
 	}
 	raw, err := json.Marshal(srd521.ScryingView{ScryingViewRuling: r, At: now, TargetRevision: p.TargetRevision})
@@ -92,7 +92,7 @@ func (e *Engine) SetScryingOrb(ctx context.Context, campaign, owner, actor uuid.
 	if err != nil {
 		return err
 	}
-	if p == nil || !p.PlaneKnown || p.Blocked || p.Sensor.Cast != r.Cast || p.TargetLocation != r.Location {
+	if p == nil || !p.PlaneKnown || p.Blocked || p.CastID() != r.Cast || p.TargetLocation != r.Location {
 		return ErrRulingNotFound
 	}
 	raw, err := json.Marshal(srd521.ScryingOrbAccess{ClairvoyanceOrbAccess: srd521.ClairvoyanceOrbAccess{ClairvoyanceOrbRuling: r, At: now}, TargetRevision: p.TargetRevision})

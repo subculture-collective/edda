@@ -2346,6 +2346,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 
 	if spell.ID == srd521.ScryingSpell && plan.Scrying != nil && plan.Scrying.Sensor != nil {
 		preview.Options = []string{"See and hear through your live Scrying sensor using only current GM-authorized observations. No new cast or slot."}
+	} else if spell.ID == srd521.ScryingSpell && plan.Scrying != nil && plan.Scrying.Fixed != nil {
+		preview.Options = []string{fmt.Sprintf("Scrying: ten uninterrupted minutes and a slot, retaining your %d GP focus. A stationary invisible, intangible sensor appears at an authorized previously seen location; no creature save.", plan.Scrying.Focus.ValueGP)}
 	} else if spell.ID == srd521.ScryingSpell && plan.Scrying != nil {
 		preview.Options = append(preview.Options, fmt.Sprintf("Your declared subject: %s. Retain your focus (worth %d GP). Target's roll and facts remain private.", plan.Scrying.Subject.Name, plan.Scrying.Focus.ValueGP))
 	}

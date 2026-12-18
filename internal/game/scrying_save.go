@@ -26,6 +26,7 @@ type ScryingPlan struct {
 	Attempts      []srd521.ScryingAttempt
 	Sensor        *LiveScryingSensor
 	View          *srd521.ScryingView
+	Fixed         *ScryingLocationPlan
 }
 
 // ReadScryingTarget reads only a real previously known creature, independent
@@ -104,6 +105,30 @@ func prepareScrying(ctx context.Context, db statedb.DBTX, campaign domain.Campai
 		if g.ID == r.ConnectionItem {
 			p.ConnectionRaw = g.Properties
 		}
+
+	}
+	if r.ConnectionItem != uuid.Nil && len(p.ConnectionRaw) == 0 {
+		return reason, nil
+	}
+	p.Focus = scryingFocus(gear)
+	if p.Focus == nil {
+		return "Scrying needs an owned focus worth 1,000+ GP, retained.", nil
+	}
+	plan.Scrying = p
+	plan.Material = p.Focus
+	return "", nil
+}
+
+func scryingFocus(gear []gearRecord) *CohortMaterial {
+	var focus *CohortMaterial
+	for _, g := range gear {
+		if g.Quantity != 1 {
+			continue
+		}
+		id := readItemIdentity(g.Properties)
+		if id.Unreadable || id.CoinRecord || id.Barding != "" {
+			continue
+		}
 		var fields map[string]json.RawMessage
 		if json.Unmarshal(g.Properties, &fields) != nil {
 			continue
@@ -113,17 +138,9 @@ func prepareScrying(ctx context.Context, db statedb.DBTX, campaign domain.Campai
 		if json.Unmarshal(fields["srd521_id"], &identity) != nil || !srd521.ScryingFocusIdentity(identity) || json.Unmarshal(fields["value_gp"], &value) != nil || value < 1000 {
 			continue
 		}
-		if p.Focus == nil || value < p.Focus.ValueGP {
-			p.Focus = &CohortMaterial{ID: g.ID, Quantity: 1, ValueGP: value}
+		if focus == nil || value < focus.ValueGP {
+			focus = &CohortMaterial{ID: g.ID, Quantity: 1, ValueGP: value}
 		}
 	}
-	if r.ConnectionItem != uuid.Nil && len(p.ConnectionRaw) == 0 {
-		return reason, nil
-	}
-	if p.Focus == nil {
-		return "Scrying needs an owned focus worth 1,000+ GP, retained.", nil
-	}
-	plan.Scrying = p
-	plan.Material = p.Focus
-	return "", nil
+	return focus
 }

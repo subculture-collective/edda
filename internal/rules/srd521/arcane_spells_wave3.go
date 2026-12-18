@@ -142,7 +142,7 @@ func arcaneWave3Choices(id string) []SpellChoice {
 	case MisleadSpell:
 		return []SpellChoice{{ID: MisleadReview, Label: "Review your active double (no action or slot)", Slotless: true}, {ID: MisleadMove, Label: "Move or direct your double (Magic action; no slot)", Slotless: true}, {ID: MisleadSense, Label: "See and hear through your double (no action or slot)", Slotless: true}}
 	case ScryingSpell:
-		return []SpellChoice{{ID: ScryingObserve, Label: "See and hear through your live sensor (no action or slot)", Slotless: true}}
+		return []SpellChoice{{ID: ScryingLocationChoice, Label: "Cast on a previously seen location (fixed sensor, no save)"}, {ID: ScryingObserve, Label: "See and hear through your live sensor (no action or slot)", Slotless: true}}
 	case ClairvoyanceSpell:
 		return []SpellChoice{{ID: ClairvoyanceSeeing, Label: "Seeing (retained 100+ GP glass eye)"}, {ID: ClairvoyanceHearing, Label: "Hearing (retained 100+ GP jeweled horn)"}, {ID: ClairvoyancePerceive, Label: "Perceive through the selected sense (no action or slot)", Slotless: true}, {ID: ClairvoyanceSwitch, Label: "Switch sense (Bonus Action; no slot)", Slotless: true}}
 	case ArcaneSwordSpell:

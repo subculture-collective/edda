@@ -179,3 +179,56 @@ type ScryingOrbAccess struct {
 	ClairvoyanceOrbAccess
 	TargetRevision time.Time `json:"target_revision"`
 }
+
+const (
+	ScryingLocationChoice    = "location"
+	ScryingLocationRulingKey = "srd521_scrying_location_ruling"
+	ScryingLocationSensorKey = "srd521_scrying_location_sensor"
+)
+
+type ScryingLocationRuling struct {
+	Profile        string    `json:"profile"`
+	CasterLocation uuid.UUID `json:"caster_location_id"`
+	Location       uuid.UUID `json:"location_id"`
+	Seen           *bool     `json:"seen_before"`
+	SamePlane      *bool     `json:"same_plane"`
+}
+
+func (r ScryingLocationRuling) Valid(casterLocation uuid.UUID) bool {
+	return r.Profile == "scrying-seen-location-v1" && casterLocation != uuid.Nil && r.CasterLocation == casterLocation && r.Location != uuid.Nil && r.Seen != nil && *r.Seen && r.SamePlane != nil && *r.SamePlane
+}
+
+// ScryingLocationSensor is distinct from the creature's failed-save source.
+// Its authorized seen location is permanently fixed for this one cast.
+type ScryingLocationSensor struct {
+	Cast                  uuid.UUID `json:"cast_id"`
+	Caster                uuid.UUID `json:"caster_id"`
+	InitialCasterLocation uuid.UUID `json:"initial_caster_location_id"`
+	Location              uuid.UUID `json:"location_id"`
+	StartedAt             int       `json:"started_at"`
+	ExpiresAt             int       `json:"expires_at"`
+}
+
+func (s ScryingLocationSensor) Valid() bool {
+	return s.Cast != uuid.Nil && s.Caster != uuid.Nil && s.InitialCasterLocation != uuid.Nil && s.Location != uuid.Nil && s.StartedAt >= 0 && s.ExpiresAt-s.StartedAt == 600
+}
+func (s ScryingLocationSensor) Live(caster uuid.UUID, c *Concentration, now int) bool {
+	return s.Valid() && s.Caster == caster && c != nil && c.Spell == ScryingSpell && c.ID == s.Cast.String() && c.StartedAt == s.StartedAt && c.ExpiresAt == s.ExpiresAt && now >= s.StartedAt && now < s.ExpiresAt
+}
+func DecodeScryingLocationSensor(raw []byte, caster uuid.UUID, c *Concentration, now int) (*ScryingLocationSensor, error) {
+	var s ScryingLocationSensor
+	found, err := strictKey(raw, ScryingLocationSensorKey, &s)
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, nil
+	}
+	if !s.Valid() {
+		return nil, fmt.Errorf("invalid fixed Scrying location sensor")
+	}
+	if !s.Live(caster, c, now) {
+		return nil, nil
+	}
+	return &s, nil
+}

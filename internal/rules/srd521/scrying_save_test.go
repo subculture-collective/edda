@@ -46,3 +46,28 @@ func TestScryingSensorFailedSaveBinding(t *testing.T) {
 		t.Fatal("successful save accepted")
 	}
 }
+
+func TestScryingFixedLocationSource(t *testing.T) {
+	cast, caster, from, to := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	yes, no := true, false
+	r := ScryingLocationRuling{Profile: "scrying-seen-location-v1", CasterLocation: from, Location: to, Seen: &yes, SamePlane: &yes}
+	if !r.Valid(from) {
+		t.Fatal("seen location")
+	}
+	r.Seen = &no
+	if r.Valid(from) {
+		t.Fatal("heard-only")
+	}
+	s := ScryingLocationSensor{Cast: cast, Caster: caster, InitialCasterLocation: from, Location: to, StartedAt: 600, ExpiresAt: 1200}
+	c := &Concentration{ID: cast.String(), Spell: ScryingSpell, StartedAt: 600, ExpiresAt: 1200}
+	raw, _ := json.Marshal(map[string]any{ScryingLocationSensorKey: s})
+	if got, err := DecodeScryingLocationSensor(raw, caster, c, 1199); err != nil || got == nil || got.Location != to {
+		t.Fatalf("sensor %+v %v", got, err)
+	}
+	if got, err := DecodeScryingLocationSensor(raw, caster, c, 1200); err != nil || got != nil {
+		t.Fatal("expired")
+	}
+	if FollowUp(ScryingLocationChoice) {
+		t.Fatal("fixed sensor is a new paid cast, not a follow-up")
+	}
+}

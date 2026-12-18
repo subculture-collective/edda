@@ -184,6 +184,9 @@ func prepareUtility(ctx context.Context, database statedb.DBTX, campaign domain.
 		}
 		return prepareClairvoyance(ctx, database, campaign, pc, plan, now, lock)
 	case srd521.ScryingSpell:
+		if choice == srd521.ScryingLocationChoice {
+			return prepareScryingLocation(ctx, database, campaign, pc, plan, now, lock)
+		}
 		if choice == srd521.ScryingObserve {
 			return prepareScryingObservation(ctx, database, campaign, pc, plan, now, lock)
 		}
