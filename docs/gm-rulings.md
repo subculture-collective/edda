@@ -558,3 +558,30 @@ damage sources. Normal standing costs still apply. No generic Fire damage
 implies ignition. This narrow fixture does not infer contact, hidden geometry,
 dousing, submersion, suffocation of flames, or unsupported object/NPC turn
 ownership. The original object/cast provenance stays private.
+
+### Suffocation, non-water airless exposure (SRD 5.2.1 pp.12, 189)
+
+On the acting character's own encounter turn, choose **Air and suffocation
+exposure** (or `/gm air airless-nonwater|choking|breathing`). The GM must
+adjudicate an actual non-water lack of breathable air or actual choking,
+not infer either from terrain or damage. Holding breath lasts
+`max(30, (1 + actual Constitution modifier) × 60)` seconds beginning at
+the current campaign clock. Repetition retains the existing exposure's
+start; choking begins the turn-end penalty immediately and cannot reset
+to a new breath hold without actual resumed breathing.
+
+Ordinary **End turn** previews the remaining breath or the one additional
+Exhaustion level due at the character's own turn end. The encounter's
+existing six-second complete-round clock owns the elapsed time; one
+source-linked receipt is committed at each actual own turn end. Level six
+uses the existing Exhaustion death owner, closes the encounter and ends
+Concentration without inventing damage. A declaration of actual resumed
+breathing removes all and only the currently held suffocation levels,
+preserving independent Exhaustion. In an active encounter with such levels,
+the scoped fixture requires a known ordinary own-turn movement account to
+restore Speed. Any movement already paid remains spent; it never refunds
+movement or reconstructs prior ambiguous Dash or special movement costs. A completed encounter with unresolved exposure needs GM
+adjudication before ordinary non-encounter actions. Underwater respiration,
+changing forms, ambiguous location/air changes and unsupported time/budget
+states are not inferred. The owner scene displays the actual remaining
+breath; raw source state is private.

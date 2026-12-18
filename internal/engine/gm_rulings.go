@@ -324,6 +324,18 @@ func (e *Engine) RulingScene(ctx context.Context, campaign, owner, actor uuid.UU
 		scene.AltitudeResidenceDays = (now - r.Since) / 86400
 	}
 	scene.SwimHistory, _ = game.ReadSwimHistory(pc.Stats)
+	if air, err := game.ReadSuffocation(pc.Stats); err == nil {
+		scene.AirRevision = game.AirRevision(pc, encounter, now)
+		scene.AirActiveTurn = game.AirActiveTurn(pc, encounter)
+		if air != nil && air.StartedAt <= now {
+			scene.Air = &game.SuffocationView{Mode: air.Mode, BreathSeconds: air.BreathSeconds, Remaining: air.Remaining(now)}
+			ledger, err := srd521.DecodeExhaustion(pc.Stats)
+			if err == nil {
+				_, rec := srd521.RemoveExhaustionSource(ledger, srd521.SuffocationSource)
+				scene.AirRecoveryAvailable = len(rec.Removed) == 0 || game.AirRecoveryBudget(encounter)
+			}
+		}
+	}
 	if game.BurningOwnTurn(pc, encounter) {
 		objects, err := game.ReadBurningObjects(ctx, e.baseDB, c, pc, false)
 		if err != nil {

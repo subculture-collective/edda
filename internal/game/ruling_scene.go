@@ -16,24 +16,28 @@ import (
 // RulingScene contains only the actor's scene and unambiguous known exits.
 // No undeclared route facts or hidden destination names are returned.
 type RulingScene struct {
-	AltitudeRevision      string                    `json:"altitude_revision,omitempty"`
-	Altitude              *AltitudeResidence        `json:"altitude_residence,omitempty"`
-	AltitudeAcclimated    bool                      `json:"altitude_acclimated,omitempty"`
-	AltitudeResidenceDays int                       `json:"altitude_residence_days,omitempty"`
-	SwimRevision          string                    `json:"swim_revision,omitempty"`
-	SwimHistory           []srd521.DeepWaterReceipt `json:"swim_history,omitempty"`
-	TravelRecord          *srd521.TravelDay         `json:"travel_record,omitempty"`
-	Actor                 uuid.UUID                 `json:"actor_id"`
-	Name                  string                    `json:"name"`
-	Location              *uuid.UUID                `json:"location_id"`
-	Party                 *TravelParty              `json:"travel_party,omitempty"`
-	PartyChoices          []TravelPartyChoice       `json:"travel_party_choices,omitempty"`
-	Exits                 []RulingExit              `json:"exits"`
-	MovementRevision      string                    `json:"movement_revision,omitempty"`
-	BurningRevision        string                `json:"burning_revision,omitempty"`
-	BurningObjects         []BurningObjectChoice `json:"burning_objects,omitempty"`
-	BurningActive          bool                  `json:"burning_active,omitempty"`
-	BurningGroundAvailable bool                  `json:"burning_ground_available,omitempty"`
+	AltitudeRevision       string                    `json:"altitude_revision,omitempty"`
+	Altitude               *AltitudeResidence        `json:"altitude_residence,omitempty"`
+	AltitudeAcclimated     bool                      `json:"altitude_acclimated,omitempty"`
+	AltitudeResidenceDays  int                       `json:"altitude_residence_days,omitempty"`
+	SwimRevision           string                    `json:"swim_revision,omitempty"`
+	SwimHistory            []srd521.DeepWaterReceipt `json:"swim_history,omitempty"`
+	TravelRecord           *srd521.TravelDay         `json:"travel_record,omitempty"`
+	Actor                  uuid.UUID                 `json:"actor_id"`
+	Name                   string                    `json:"name"`
+	Location               *uuid.UUID                `json:"location_id"`
+	Party                  *TravelParty              `json:"travel_party,omitempty"`
+	PartyChoices           []TravelPartyChoice       `json:"travel_party_choices,omitempty"`
+	Exits                  []RulingExit              `json:"exits"`
+	MovementRevision       string                    `json:"movement_revision,omitempty"`
+	AirRevision            string                    `json:"air_revision,omitempty"`
+	AirActiveTurn          bool                      `json:"air_active_turn,omitempty"`
+	AirRecoveryAvailable   bool                      `json:"air_recovery_available,omitempty"`
+	Air                    *SuffocationView          `json:"air,omitempty"`
+	BurningRevision        string                    `json:"burning_revision,omitempty"`
+	BurningObjects         []BurningObjectChoice     `json:"burning_objects,omitempty"`
+	BurningActive          bool                      `json:"burning_active,omitempty"`
+	BurningGroundAvailable bool                      `json:"burning_ground_available,omitempty"`
 }
 type RulingExit struct {
 	ID   uuid.UUID `json:"id"`

@@ -16,6 +16,10 @@ interface Scene {
   exits: { id: string; name: string }[];
   movement_revision?: string;
  burning_revision?: string;
+ air_revision?: string;
+ air_active_turn?: boolean;
+ air_recovery_available?: boolean;
+ air?: {mode:string;breath_seconds:number;remaining_seconds:number};
  burning_objects?: { id:string;name:string }[];
  burning_active?: boolean;
  burning_ground_available?: boolean;
@@ -69,7 +73,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
     retry: false, gcTime: 0,
   });
   const save = useMutation({
-    mutationFn: (d: Draft) => apiFetch(d.path, { method: d.method, body: d.body }),
+    mutationFn: (d: Draft) => apiFetch<{kind?:string;reason?:string}|null>(d.path, { method: d.method, body: d.body }),
     retry: false,
     onSettled: () => {
       sending.current = false;
@@ -80,7 +84,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
   });
   if (scene.isPending) return <p role="status">Loading the scene…</p>;
   if (scene.isError || scene.data.actor_id !== actor) return <p role="alert">GM scene unavailable.</p>;
-  const { location_id, exits, name, travel_party, travel_party_choices, movement_revision, swim_revision, altitude_revision, altitude_residence, altitude_acclimated, altitude_residence_days, burning_revision, burning_objects, burning_active, burning_ground_available } = scene.data;
+  const { location_id, exits, name, travel_party, travel_party_choices, movement_revision, swim_revision, altitude_revision, altitude_residence, altitude_acclimated, altitude_residence_days, burning_revision, burning_objects, burning_active, burning_ground_available, air_revision, air_active_turn, air_recovery_available, air } = scene.data;
   function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
@@ -120,7 +124,12 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
         body: { actor_id: actor, location_id, revision: movement_revision, mode, check },
         summary: `For ${name}, the next 5-foot ${mode} step: check ${check}. The movement is resolved separately.` });
 
-    } else if ((kind==='burning-contact'||kind==='burning-ground') && location_id && burning_revision) {
+    } else if (kind==='air' && location_id && air_revision) {
+      const mode=value('air_mode');
+      if (!mode) return;
+      setDraft({method:'POST',path:path('rulings','air'),body:{actor_id:actor,location_id,revision:air_revision,mode},
+        summary:mode==='breathing'?`Adjudicate ${name} can breathe again. Remove only Exhaustion gained from suffocation.`:mode==='choking'?`Adjudicate actual choking for ${name}; each own turn end gains one Exhaustion level until breathing resumes.`:`Adjudicate ${name} has no breathable air in a non-water environment; the actual Constitution modifier determines the breath limit and the campaign turn clock determines when suffocation begins. Repeating the ruling never resets the breath hold.`});
+    } else if ((kind==='burning-contact' ||kind==='burning-ground') && location_id && burning_revision) {
       const ground=value('burning_ground')==='yes';
       const object=burning_objects?.find(x=>x.id===value('burning_object'));
       if (kind==='burning-contact' && (!object||value('burning_contact')!=='yes')) return;
@@ -153,7 +162,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
     }
   }
   return <div className="mt-3 space-y-3 text-sm">
-    {save.isSuccess && <p role="status">Ruling recorded.</p>}
+    {save.isSuccess && <p role="status">Ruling recorded.{save.data?.kind==='air-ruling'&&save.data.reason&&' '+save.data.reason}</p>}
     {save.isError && <p role="alert">Ruling unconfirmed. Check history before trying again.</p>}
     {draft ? <>
       <p className="wrap-anywhere">{draft.summary}</p>
@@ -165,7 +174,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
     </> : <form onSubmit={review} className="space-y-2">
       <label className="block">Ruling for {name}
         <select className={field} value={kind} onChange={e => { setKind(e.target.value); setForest(false); setTracking(false); setScale(''); setPaceCheck(''); save.reset(); }}>
-          <option value="door">Ordinary door</option><option value="route">Travel route</option><option value="fall">Declared fall</option><option value="party">Enrolled walking travel party</option>{movement_revision && <option value="movement">Next movement step</option>}{swim_revision && <option value="swim-hour">Declared swimming hour</option>}{altitude_revision && <option value="altitude">Current altitude residence</option>}{burning_revision && !burning_active && !!burning_objects?.length && <option value="burning-contact">Caught fire from known object</option>}{burning_revision && burning_active && burning_ground_available && <option value="burning-ground">Ground for extinguishing</option>}
+          <option value="door">Ordinary door</option><option value="route">Travel route</option><option value="fall">Declared fall</option><option value="party">Enrolled walking travel party</option>{movement_revision && <option value="movement">Next movement step</option>}{swim_revision && <option value="swim-hour">Declared swimming hour</option>}{altitude_revision && <option value="altitude">Current altitude residence</option>}{burning_revision && !burning_active && !!burning_objects?.length && <option value="burning-contact">Caught fire from known object</option>}{burning_revision && burning_active && burning_ground_available && <option value="burning-ground">Ground for extinguishing</option>}{air_revision&&(air_active_turn||air)&&<option value="air">Air and suffocation exposure</option>}
         </select>
       </label>
       {kind !== 'fall' && !location_id ? <p>Current location required.</p> : kind === 'route' && !exits.length ? <p>No unambiguous known exits.</p> :
@@ -230,6 +239,16 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
             <label className="block min-h-11"><input required type="checkbox" name="air_access" value="yes" /> Breathing is possible throughout the hour</label>
             <label className="block min-h-11"><input required type="checkbox" name="continuous_swim" value="yes" /> Continuous swimming for the entire hour is adjudicated</label>
           </>}
+          {kind==='air'&&<>
+            {air&&<p>Current state: {air.mode==='choking'?'choking':'non-water airless'}; {air.remaining_seconds} seconds of breath remain (limit {air.breath_seconds}).</p>}
+            <label className="block">Actual breathing fact<select className={field} required name="air_mode">
+              <option value="">Choose adjudicated fact</option>
+              {air_active_turn&&air?.mode!=='choking'&&<option value="airless-nonwater">No breathable air, non-water</option>}
+              {air_active_turn&&<option value="choking">Choking</option>}
+              {air&&air_recovery_available&&<option value="breathing">Breathing resumed</option>}
+            </select></label>
+            {air&&!air_recovery_available&&<p>Breathing recovery needs a known ordinary movement account before restoring Exhaustion-derived Speed; unresolved Dash costs cannot be refunded.</p>}
+          </>}
           {kind==='burning-contact' && <>
             <label className="block">Known burning object<select className={field} name="burning_object" required><option value="">Choose object</option>{burning_objects?.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
             <label className="block min-h-11"><input required type="checkbox" name="burning_contact" value="yes"/> Creature caught fire by contact, as adjudicated</label>
@@ -243,7 +262,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
             </label>)}
             <p>The current actor must travel. Other characters are not enrolled unless checked. Unknown or unsupported Speeds prevent enrollment.</p>
           </fieldset>}
-          {kind !== 'party' && kind !== 'movement' && kind !== 'swim-hour' && kind !== 'altitude' && kind !== 'burning-contact' && kind !== 'burning-ground' && <label className="block">{kind === 'fall' ? 'Height' : 'Distance'} in feet<input className={field} type="number" name="feet" required min={kind === 'route' ? 1 : 0} step={1} max={Number.MAX_SAFE_INTEGER} /></label>}
+          {kind !== 'party' && kind !== 'movement' && kind !== 'swim-hour' && kind !== 'altitude' && kind !== 'burning-contact' && kind !== 'burning-ground' && kind !== 'air' && <label className="block">{kind === 'fall' ? 'Height' : 'Distance'} in feet<input className={field} type="number" name="feet" required min={kind === 'route' ? 1 : 0} step={1} max={Number.MAX_SAFE_INTEGER} /></label>}
           <button className={button} type="submit">Review ruling</button>
         </div>}
     </form>}

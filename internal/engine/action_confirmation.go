@@ -2066,6 +2066,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err := emanation.syncAreas(ctx, encounter); err != nil {
 			return nil, err
 		}
+		if len(emanation.suffocationTicks) > 0 {
+			payload["suffocation_ticks"] = emanation.suffocationTicks
+		}
 		if len(emanation.burningTicks) > 0 {
 			payload["burning_ticks"] = emanation.burningTicks
 		}

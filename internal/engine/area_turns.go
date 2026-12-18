@@ -443,6 +443,9 @@ func (r *emanationRun) areaTurnEnd(ctx context.Context, encounter *combat.Encoun
 	if err := r.turnEffects(ctx, encounter, combat.TurnEnd); err != nil {
 		return err
 	}
+	if err := r.suffocationTurnEnd(ctx, encounter); err != nil {
+		return err
+	}
 	if activeEncounter(encounter) {
 		for _, i := range encounter.EndTimed() {
 			r.areaNotes = append(r.areaNotes, fmt.Sprintf("The %s condition from %s ends.", i.Condition, srd521.ConcentrationLabel(i.Source[strings.LastIndex(i.Source, "/")+1:])))

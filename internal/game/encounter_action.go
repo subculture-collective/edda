@@ -133,6 +133,42 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				result.Preview.Options = append(result.Preview.Options, fmt.Sprintf("Slow: this spell has a Somatic component; a d100 of %d or less makes the cast fail without refunding its costs.", srd521.SlowSomaticFailurePercent))
 			}
 		}
+		air, airErr := ReadSuffocation(pc.Stats)
+		if airErr != nil {
+			result.Preview.Available = false
+			result.Preview.Reason = "Suffocation history unavailable."
+		}
+		if air != nil {
+			if (encounter == nil || encounter.Status != "active") && intent.Kind != combat.EncounterStart {
+				result.Preview.Available = false
+				result.Preview.Reason = "The current no-air exposure needs GM breathing adjudication before non-encounter actions."
+			}
+			if intent.Kind == combat.EncounterEndTurn {
+				now, err := ReadSpellClock(ctx, database, campaign.ID)
+				if err != nil {
+					return nil, err
+				}
+				if pc.CurrentLocationID == nil || *pc.CurrentLocationID != air.Location || air.StartedAt > now {
+					result.Preview.Available = false
+					result.Preview.Reason = "Refresh the current breathing scene before ending this turn."
+				} else {
+					mod, err := AirConstitution(pc, now)
+					if err != nil || air.Remaining(now) > 0 && air.Mode == srd521.AirlessMode && mod != air.Mod {
+						result.Preview.Available = false
+						result.Preview.Reason = "Refresh changed breathing capacity before ending this turn."
+					}
+				}
+				if result.Preview.Available {
+					if srd521.SuffocationDue(air.Mode, air.StartedAt, air.BreathSeconds, now) {
+						result.Preview.Options = append(result.Preview.Options, "Suffocating: gain one Exhaustion level at this own turn end.")
+					} else {
+						result.Preview.Options = append(result.Preview.Options, fmt.Sprintf("Holding breath: %d seconds remain at this own turn end.", air.Remaining(now)))
+					}
+				}
+			}
+		}
+	}
+	if result.Preview.Available {
 		if err := bindMissileClock(ctx, database, campaign.ID, result, lock); err != nil {
 			return nil, err
 		}

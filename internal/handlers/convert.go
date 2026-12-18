@@ -49,6 +49,7 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, "srd521_save_damage")
 	delete(stats, "srd521_resourceful_recipient")
 	delete(stats, game.BurningHazardKey)
+	delete(stats, game.SuffocationKey)
 	delete(stats, srd521.CommuneNatureKey)
 	delete(stats, srd521.LegendLoreKey)
 	delete(stats, srd521.IdentifyTouchKey)
