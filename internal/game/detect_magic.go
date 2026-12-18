@@ -109,30 +109,49 @@ func readDetectMagicSubjects(ctx context.Context, database statedb.DBTX, campaig
 	if lock {
 		locking = " FOR UPDATE OF n"
 	}
-	rows, err := database.Query(ctx, `SELECT n.id,n.name,n.properties->'srd521_magic' FROM npcs n WHERE n.campaign_id=$1 AND n.location_id=$2 AND n.properties ? 'srd521_magic' AND EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved)) ORDER BY n.id`+locking, campaign.ID, *pc.CurrentLocationID)
+	now, err := ReadSpellClock(ctx, database, campaign.ID)
+	if err != nil {
+		return nil, "", err
+	}
+	rows, err := database.Query(ctx, `SELECT n.id,n.name,n.properties->'srd521_magic', n.properties->'srd521_magic_aura' FROM npcs n WHERE n.campaign_id=$1 AND n.location_id=$2 AND n.properties ? 'srd521_magic' AND EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved)) ORDER BY n.id`+locking, campaign.ID, *pc.CurrentLocationID)
 	if err != nil {
 		return nil, "", err
 	}
 	defer rows.Close()
-	seen := []string{}
 	for rows.Next() {
 		var id uuid.UUID
 		var name string
-		var raw []byte
-		if err := rows.Scan(&id, &name, &raw); err != nil {
+		var raw, auras []byte
+		if err := rows.Scan(&id, &name, &raw, &auras); err != nil {
 			return nil, "", err
 		}
-		seen = append(seen, id.String(), name, string(raw))
 		facts, ok := srd521.ParseDetectMagicFacts(raw)
 		if !ok || facts.LocationID != pc.CurrentLocationID.String() || !slices.Contains(facts.ActorIDs, pc.ID.String()) {
 			continue
 		}
-		subjects = append(subjects, srd521.DetectMagicSubject{ID: id.String(), Label: name, Facts: facts})
+		if facts.Bearer == "object" {
+			var effects map[string]srd521.MagicAura
+			var newest srd521.MagicAura
+			if json.Unmarshal(auras, &effects) == nil {
+				for source, candidate := range effects {
+					_, sourceErr := uuid.Parse(source)
+					_, castErr := uuid.Parse(candidate.Cast)
+					if sourceErr == nil && castErr == nil && candidate.Mode == "false-aura" && candidate.Live(now) &&
+						srd521.ValidFalseAura(candidate.FalseAura) && (newest.Cast == "" || candidate.LastAt > newest.LastAt ||
+						candidate.LastAt == newest.LastAt && candidate.Cast > newest.Cast) {
+						newest = candidate
+					}
+				}
+			}
+			facts = srd521.ApplyFalseAura(facts, newest, now)
+		}
+		subject := srd521.DetectMagicSubject{ID: id.String(), Label: name, Facts: facts}
+		subjects = append(subjects, subject)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, "", err
 	}
-	data, err := json.Marshal(seen)
+	data, err := json.Marshal(subjects)
 	if err != nil {
 		return nil, "", err
 	}

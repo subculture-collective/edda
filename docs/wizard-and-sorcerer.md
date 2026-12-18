@@ -241,11 +241,19 @@ SRD prints:
 | Careful Spell | the area spells the area resolver rolls (`metamagicAreaSpells`) | up to the Charisma modifier (at least 1) of the creatures in the area succeed on the save without a roll and take no damage |
 | Distant Spell | any spell with a range of 5 feet or more | the range doubles; a Touch spell (5 feet) reaches 30 feet |
 | Empowered Spell | those area spells and the spell attacks the attack resolver rolls (`metamagicAttackSpells`) | the lowest damage dice below the die's average, up to the Charisma modifier, are rolled again once per cast and the new rolls kept |
-| Extended Spell | a concentration spell | the concentration lasts twice as long (24 hours at most) and its saves have Advantage |
+| Extended Spell | a supported cast lasting at least 1 minute | doubles its duration (24 hours at most); every save to maintain that cast’s Concentration has Advantage |
 | Heightened Spell | those area spells | the named creature saves with Disadvantage |
 | Quickened Spell | an Action spell, in an active encounter | it costs the Bonus Action; no level 1 or higher spell follows that turn (`budget.quickened`), and none may come before it |
 | Seeking Spell | those spell attacks | a missed attack roll is rolled again, once, and the new roll used; its 1 point is spent only then |
 | Subtle Spell | any spell | no Verbal, Somatic or Material component, except a costly Material one |
+
+Extended Spell uses the same server preview in the web Metamagic selector and
+the TUI (for example, `/spell fog-cloud+extended-spell slot=1 1`). Tested
+Concentration support is Blur and Fog Cloud. Other supported writers are Mage
+Armor, Darkvision, Water Breathing, Water Walk, Comprehend Languages, See
+Invisibility, Tongues, True Seeing, Magic Weapon, Feather Fall, tracked
+encounter Grease, and the hour-long Prestidigitation modes. Unverified spell
+writers and shorter or instantaneous modes are rejected.
 
 **Refused:** Transmuted and Twinned Spell (the cast path has no damage-type swap or
 second target); Careful, Heightened, Empowered and Seeking Spell on spells other

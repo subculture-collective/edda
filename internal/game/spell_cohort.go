@@ -128,6 +128,7 @@ type CohortPlan struct {
 	Holding        *CoinHolding
 	Message        *MessageState
 	WordsPair      *WordsPair
+	MagicAura      *MagicAuraPlan
 	// Material is the owned costly component the cast consumes.
 	Material       *CohortMaterial
 	Lore           *srd521.LegendLoreSubject
@@ -294,8 +295,11 @@ func metamagicOptions(m *CohortMetamagic) []string {
 	if len(charges) > 0 {
 		out = append(out, fmt.Sprintf("Metamagic: %s; %d Sorcery Points, %d left.", strings.Join(charges, ", "), upfront, m.Plan.PointsBefore-upfront))
 	}
+	if m.Plan.Transmutation != nil {
+		out = append(out, fmt.Sprintf("Transmuted Spell: changes %s damage to %s only.", m.Plan.Transmutation.From, m.Plan.Transmutation.To))
+	}
 	if m.Has("seeking-spell") {
-		out = append(out, fmt.Sprintf("Seeking Spell: if the attack roll misses, reroll and use the new roll (%d Sorcery Points).", m.Plan.Cost("seeking-spell")))
+		out = append(out, fmt.Sprintf("Seeking Spell: if the attack roll misses, replace the originally counted d20 with the new roll, retaining any other die and modifiers (%d Sorcery Points).", m.Plan.Cost("seeking-spell")))
 	}
 	if m.Plan.Waived != "" {
 		out = append(out, "Arcane Apotheosis waives "+metamagicLabel(m.Plan.Waived)+" once on this turn.")
@@ -702,6 +706,7 @@ type MagicWeaponEffect struct {
 	Bonus     int       `json:"bonus"`
 	StartedAt int       `json:"started_at"`
 	ExpiresAt int       `json:"expires_at"`
+	Extended  bool      `json:"extended,omitempty"`
 }
 
 // MagicWeaponBonus is the bonus of a weapon's live Magic Weapon, or 0.
@@ -710,6 +715,13 @@ func MagicWeaponBonus(properties []byte, now int) int {
 		Effect *MagicWeaponEffect `json:"srd521_magic_weapon"`
 	}
 	if json.Unmarshal(properties, &stored) != nil || stored.Effect == nil || stored.Effect.Bonus < 1 || stored.Effect.Bonus > 3 || stored.Effect.StartedAt > now || stored.Effect.ExpiresAt <= now {
+		return 0
+	}
+	duration := srd521.MagicWeaponDurationSeconds
+	if stored.Effect.Extended {
+		duration = srd521.ExtendedOwnedSpellDuration(srd521.MagicWeaponSpell)
+	}
+	if stored.Effect.ExpiresAt-stored.Effect.StartedAt != duration {
 		return 0
 	}
 	return stored.Effect.Bonus
@@ -1123,6 +1135,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 
 var cohortRules = map[string]string{
 	srd521.MessageSpell:                   "Send a staged private whisper to one authorized creature within 120 feet. Only that recipient hears it and can reply privately within one round.",
+	srd521.MagicAuraSpell:                 "Touch a willing creature or an object not worn or carried. The illusion lasts 24 hours, or until dispelled after applying it to the same target on 30 consecutive campaign days.",
 	srd521.DivineSmiteSpell:               "Bonus Action immediately after you hit a creature with a melee weapon or an Unarmed Strike: it takes 2d8 Radiant damage, 1d8 more if it is a Fiend or Undead, and 1d8 more for each slot level above 1. The hit must be one you just made on this turn, before anything else.",
 	srd521.SearingSmiteSpell:              "Bonus Action immediately after you hit a creature with a melee weapon or an Unarmed Strike, no Concentration, 1 minute: it takes 1d6 Fire damage, and 1d6 more for each slot level above 1. At the start of each of its turns it takes the same Fire damage, then makes a Constitution saving throw; a success ends the spell. Encounter only.",
 	srd521.EnsnaringStrikeSpell:           "Bonus Action immediately after you hit a creature with a weapon attack, melee or ranged, Concentration up to 1 minute: it makes a Strength saving throw, with Advantage if it is Large or larger. Failure: the Restrained condition until the spell ends, and 1d6 Piercing damage at the start of each of its turns, 1d6 more for each slot level above 1. Success: the vines shrivel away and the spell ends. The creature can use an action to make a Strength (Athletics) check against your spell save DC; a success ends the spell. Encounter only.",
@@ -1356,7 +1369,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			return nil, readErr
 		}
 		active := encounter != nil && encounter.Status == "active"
-		cast := srd521.MetamagicCast{Spell: spell, PaidSlot: intent.SlotLevel, Waive: srd521.MetamagicWaiver(picks)}
+		cast := srd521.MetamagicCast{Spell: spell, Choice: choice, PaidSlot: intent.SlotLevel, Waive: srd521.MetamagicWaiver(picks), Transmutation: srd521.MetamagicTransmutation(picks)}
 		if active {
 			cast.OwnUnspentTurn = encounter.Active().ID == pc.ID && !encounter.Budget.ApotheosisUsed
 			cast.LeveledSpellThisTurn, cast.QuickenedThisTurn = encounter.Budget.LeveledCast || encounter.Budget.SpellSlotSpent, encounter.Budget.Quickened
@@ -1368,6 +1381,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			return result, nil
 		case planErr != nil:
 			preview.Reason = strings.ToUpper(planErr.Error()[:1]) + planErr.Error()[1:] + "."
+			return result, nil
+		case srd521.HasMetamagic(picks, "extended-spell") && spell.ID == srd521.GreaseSpell && !active:
+			preview.Reason = "Extended Spell on Grease requires an encounter that tracks the Ground zone duration."
 			return result, nil
 		case srd521.HasMetamagic(picks, "quickened-spell") && !active:
 			preview.Reason = "Quickened Spell changes the casting time, which only an active encounter tracks."
@@ -1498,6 +1514,22 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			break
 		}
 		plan.Message = &stage
+	case spell.ID == srd521.MagicAuraSpell:
+		var target *CohortTarget
+		plan.MagicAura, target, err = ReadMagicAuraTarget(ctx, database, campaign, pc, self, now, lock)
+		if err != nil {
+			break
+		}
+		if target == nil {
+			blocked = "No authorized touch for a willing creature or an unattended object."
+			break
+		}
+		if plan.MagicAura.Mode == "false-aura" && !srd521.ValidFalseAura(choice) || plan.MagicAura.Mode == "mask" && choice != "" {
+			blocked = "Choose how the touched object should appear (or no object option for a creature)."
+			break
+		}
+		plan.MagicAura.FalseAura = choice
+		plan.Targets = []CohortTarget{*target}
 	case spell.ID == srd521.DetectThoughtsSpell:
 		plan.Targets = []CohortTarget{self}
 		if choice == srd521.CohortReadThoughts || choice == srd521.CohortReadThoughtsAgain {
@@ -1853,8 +1885,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			blocked = "Locate Creature concentration is required."
 		}
 	}
+	var magicRevision string
 	if spell.ID == srd521.DetectMagicID {
-		if result.Magic, _, err = readDetectMagicSubjects(ctx, database, campaign, pc, lock); err != nil {
+		if result.Magic, magicRevision, err = readDetectMagicSubjects(ctx, database, campaign, pc, lock); err != nil {
 			return nil, err
 		}
 	}
@@ -2030,6 +2063,12 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if plan.WordsPair != nil {
 		revision = append(revision, *plan.WordsPair)
 	}
+	if magicRevision != "" {
+		revision = append(revision, magicRevision)
+	}
+	if plan.MagicAura != nil {
+		revision = append(revision, *plan.MagicAura)
+	}
 	if plan.ArcaneOrb != uuid.Nil {
 		revision = append(revision, plan.ArcaneOrb)
 	}
@@ -2044,7 +2083,23 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if spell.ID == srd521.SpeakWithAnimalsSpell && srd521.DruidLevel(sheet) > 0 {
 		preview.SourceIDs = append(preview.SourceIDs, srd521.DruidicSource)
 	}
-	preview.Options = []string{spell.Label + ": " + cohortRules[spell.ID]}
+	rules := cohortRules[spell.ID]
+	if srd521.ChainCast(choice) {
+		rules = strings.Replace(rules, "Casting takes 1 hour, or 1 hour 10 minutes as a Ritual with no slot, and consumes", "Pact of the Chain takes a Magic action without a spell slot and consumes", 1)
+	}
+	if metamagic != nil && metamagic.Plan.ExtendsSpell(spell.ID) {
+		switch spell.ID {
+		case srd521.MagicWeaponSpell:
+			rules = strings.Replace(rules, "1 hour", "2 hours", 1)
+		case srd521.GreaseSpell:
+			rules = strings.Replace(rules, "1 minute", "2 minutes", 1)
+		case srd521.PrestidigitationSpell:
+			rules = strings.Replace(rules, "1 hour", "2 hours", 1)
+		case srd521.FeatherFallSpell:
+			rules = strings.NewReplacer("1 minute", "2 minutes", "the minute", "the two minutes", "600 feet", "1,200 feet").Replace(rules)
+		}
+	}
+	preview.Options = []string{spell.Label + ": " + rules}
 	if spell.ID == srd521.ScryingSpell && plan.Scrying != nil {
 		preview.Options = append(preview.Options, fmt.Sprintf("Your declared subject: %s. Retain your focus (worth %d GP). Target's roll and facts remain private.", plan.Scrying.Subject.Name, plan.Scrying.Focus.ValueGP))
 	}
@@ -2058,6 +2113,17 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if spell.ID == srd521.GlibnessSpell && plan.Glibness != nil && plan.Glibness.Window != nil {
 		die, _ := srd521.GlibnessKept(plan.Glibness.Window.Receipt)
 		preview.Options = append(preview.Options, fmt.Sprintf("Original kept d20 %d, total %d; replace with 15 for a total of %d only if you choose it.", die, plan.Glibness.Window.Receipt.Total, plan.Glibness.Window.Receipt.Total-die+15))
+	}
+	if plan.MagicAura != nil && plan.MagicAura.Prior != nil {
+		prior := plan.MagicAura.Prior
+		switch {
+		case prior.Permanent:
+			preview.Options = append(preview.Options, "Your previous Magic Aura on this target lasts until dispelled.")
+		case prior.Live(now):
+			preview.Options = append(preview.Options, "Your previous Magic Aura on this target is still active.")
+		default:
+			preview.Options = append(preview.Options, "Your previous Magic Aura on this target has expired.")
+		}
 	}
 	if spell.ID == srd521.ContactOtherPlaneSpell {
 		if plan.Contact != nil && plan.Contact.Dismiss {
@@ -2085,6 +2151,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 		preview.SourceIDs = append(preview.SourceIDs, srd521.WordsOfCreationSource)
 		preview.Options = append(preview.Options, fmt.Sprintf("Words of Creation: optionally select both %s for the same cast. Any other eligible target may still be selected on its own.", strings.Join(names, " and ")))
+	}
+	if metamagic != nil && metamagic.Plan.ExtendsSpell(spell.ID) && spell.Concentrates(intent.SlotLevel) {
+		preview.Options = append(preview.Options, "Extended Spell doubles this cast's Concentration duration and gives Advantage on every save to maintain it.")
 	}
 	if plan.ArcaneOrb != uuid.Nil {
 		preview.Options = append(preview.Options, "Your held arcane focus Orb supplies the unpriced Material component.")
@@ -2149,7 +2218,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		if intent.SlotLevel != 0 {
 			slotMissing = "This casting spends no slot."
 		}
-	case choice != srd521.ContactPatronChoice && choice != srd521.CohortWhispersGrave && (intent.SlotLevel < spell.Level || intent.SlotLevel > 9):
+	case !srd521.ChainCast(choice) && choice != srd521.ContactPatronChoice && choice != srd521.CohortWhispersGrave && (intent.SlotLevel < spell.Level || intent.SlotLevel > 9):
 		slotMissing = fmt.Sprintf("%s needs a level %d or higher slot.", spell.Label, spell.Level)
 	case choice == srd521.CohortSignature:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: "signature-spells", Amount: 1})
@@ -2164,6 +2233,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case choice == srd521.CohortArcanum:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: fmt.Sprintf("mystic-arcanum-%d", spell.Level), Amount: 1})
 	case choice == srd521.CohortShadows || choice == srd521.CohortVigor || choice == srd521.CohortOneShadows:
+	case srd521.ChainCast(choice):
+		preview.SourceIDs = append(preview.SourceIDs, srd521.PactOfTheChainSource)
+		preview.Options = append(preview.Options, "Pact of the Chain: Magic action, no spell slot; consumes burning incense worth 10+ GP. Special familiar forms and attack exchanges are unavailable.")
 	case choice == srd521.CohortWhispersGrave:
 		preview.SourceIDs = append(preview.SourceIDs, srd521.WhispersGraveSource)
 		preview.Options = append(preview.Options, "Whispers of the Grave casts Speak with Dead without a spell slot. No separate undead control or action is created.")

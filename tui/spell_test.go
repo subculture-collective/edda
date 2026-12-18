@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"git.subcult.tv/subculture-collective/edda/tui/narrative"
@@ -211,7 +212,7 @@ func TestTUIGiftOfTheDepthsCancelConfirmAndRetry(t *testing.T) {
 }
 
 func TestTUIMetamagicCancelAndRetry(t *testing.T) {
-	for _, entry := range []string{"invisibility+subtle-spell", "blur+quickened-spell", "hold-person+twinned-spell", "detect-thoughts:read"} {
+	for _, entry := range []string{"invisibility+subtle-spell", "blur+quickened-spell", "hold-person+twinned-spell", "detect-thoughts:read", "fog-cloud+extended-spell"} {
 		t.Run(entry, func(t *testing.T) {
 			self := uuid.New()
 			m := &spellMock{max: 2, targets: []game.ActionTarget{{ID: self, Label: "Self"}}}
@@ -954,5 +955,209 @@ func TestTUIWordsOfCreationPairCancelAndRetry(t *testing.T) {
 	send("/confirm-spell")
 	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || !reflect.DeepEqual(m.requests[0].TargetIDs, []uuid.UUID{first, second}) || m.requests[0].Intent.SlotLevel != 9 {
 		t.Fatalf("pair/recovery %+v", m.requests)
+	}
+}
+
+func TestTUITransmutedSpellChoiceCancelAndRetry(t *testing.T) {
+	m := &spellMock{targets: []game.ActionTarget{{ID: uuid.New(), Label: "Mira"}}, max: 1}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
+	a = model.(App)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	entry := "fireball+transmuted-spell=fire>cold"
+	send("/spell " + entry + " slot=3 1")
+	if m.entry != entry || m.slot != 3 || a.spellRequest == nil {
+		t.Fatalf("cast preview %s %d", m.entry, m.slot)
+	}
+	send("/cancel-spell")
+	if a.spellRequest != nil || len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	send("/spell " + entry + " slot=3 1")
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].Intent.EntryID != entry || m.requests[0].Intent.SlotLevel != 3 {
+		t.Fatal("transmuted choice changed during retry")
+	}
+}
+
+func TestTUISeekingConditionalEntryAndRetry(t *testing.T) {
+	m := &spellMock{targets: []game.ActionTarget{{ID: uuid.New(), Label: "Known foe"}}, max: 1}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
+	a = model.(App)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	entry := "fire-bolt+seeking-spell"
+	send("/spell " + entry + " 1")
+	if m.entry != entry || m.slot != 0 || a.spellRequest == nil {
+		t.Fatalf("Seeking preview %s %d", m.entry, m.slot)
+	}
+	send("/cancel-spell")
+	if a.spellRequest != nil || len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	send("/spell " + entry + " 1")
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].Intent.EntryID != entry {
+		t.Fatal("conditional choice changed during retry")
+	}
+}
+
+type seekingDecisionMock struct {
+	spellMock
+	choice string
+}
+
+func (m *seekingDecisionMock) PreviewSeekingDecision(_ context.Context, _ uuid.UUID, choice string) (*game.ActionPreview, error) {
+	m.choice = choice
+	return &game.ActionPreview{Available: true, ExpectedRevision: "held-spell", Intent: game.ActionIntent{Kind: combat.EncounterRollChoice, EntryID: choice}, Options: []string{"Seeking choice"}}, nil
+}
+func TestTUISeekingPostMissChoiceAndDecline(t *testing.T) {
+	m := &seekingDecisionMock{}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
+	a = model.(App)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/seeking-reroll first")
+	if m.choice != srd521.SeekingFirst || a.spellRequest == nil || a.spellRequest.TargetID != uuid.Nil {
+		t.Fatalf("choice %s request %+v", m.choice, a.spellRequest)
+	}
+	send("/cancel-spell")
+	if a.spellRequest != nil || len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	send("/seeking-decline")
+	if m.choice != srd521.RollAccept || a.spellRequest == nil {
+		t.Fatal("decline not prepared")
+	}
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].Intent.Kind != combat.EncounterRollChoice || m.requests[0].Intent.EntryID != srd521.RollAccept {
+		t.Fatal("decline retry changed")
+	}
+}
+
+func TestTUIEmpoweredPostDamageChoiceAndDecline(t *testing.T) {
+	m := &seekingDecisionMock{}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
+	a = model.(App)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/empowered-reroll 1,2")
+	if m.choice != "empowered-spell:1,2" || a.spellRequest == nil || a.spellRequest.TargetID != uuid.Nil {
+		t.Fatalf("choice %s request %+v", m.choice, a.spellRequest)
+	}
+	send("/cancel-spell")
+	if a.spellRequest != nil || len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	send("/empowered-decline")
+	if m.choice != srd521.EmpoweredAccept || a.spellRequest == nil {
+		t.Fatal("decline not prepared")
+	}
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].Intent.Kind != combat.EncounterRollChoice || m.requests[0].Intent.EntryID != srd521.EmpoweredAccept {
+		t.Fatal("decline retry changed")
+	}
+}
+
+func TestTUIMagicAuraTouchCancelAndRetry(t *testing.T) {
+	jar := uuid.New()
+	m := &spellMock{targets: []game.ActionTarget{{ID: jar, Label: "Rain jar (object)"}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/spell arcanists-magic-aura:appear-transmutation slot=2 1")
+	send("/cancel-spell")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	send("/spell arcanists-magic-aura:appear-transmutation slot=2 1")
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].TargetID != jar || m.requests[0].Intent.SlotLevel != 2 || m.requests[0].Intent.EntryID != "arcanists-magic-aura:appear-transmutation" {
+		t.Fatalf("magic aura recovery %+v", m.requests)
+	}
+}
+
+func TestTUIChainCastCancelConfirmAndRetry(t *testing.T) {
+	self := uuid.New()
+	m := &spellMock{max: 10, targets: []game.ActionTarget{{ID: self, Label: "Self"}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	entry := srd521.FindFamiliarSpell + ":chain-bat.fey"
+	command := "/spell " + entry + " 1"
+	send(command)
+	if a.spellRequest == nil || m.entry != entry || m.slot != 0 {
+		t.Fatalf("preview: %s %d", m.entry, m.slot)
+	}
+	send("/cancel-spell")
+	if a.spellRequest != nil || len(m.requests) != 0 {
+		t.Fatal("cancel sent a cast")
+	}
+	send(command)
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.spellRequest != nil {
+		t.Fatalf("retry changed intent or receipt identity: %+v", m.requests)
+	}
+	if got := m.requests[0]; got.Intent.EntryID != entry || got.Intent.SlotLevel != 0 || !reflect.DeepEqual(got.TargetIDs, []uuid.UUID{self}) {
+		t.Fatalf("source entry or targets changed: %+v", got)
 	}
 }

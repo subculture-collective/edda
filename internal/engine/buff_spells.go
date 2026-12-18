@@ -170,11 +170,11 @@ func confirmBuff(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			if !srd521.WearsNoArmor(t.Raw) {
 				return ErrActionRefresh
 			}
-			effect := srd521.RangerEffect{Spell: srd521.MageArmorSpell, CastID: request.ActionID.String(), CasterID: pc.ID.String(), Potency: srd521.RangerEffectPotency(srd521.MageArmorSpell), StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.RangerEffectSeconds(srd521.MageArmorSpell)}
+			effect := srd521.NewRangerSpellEffect(srd521.MageArmorSpell, request.ActionID.String(), pc.ID.String(), r.TimeAfter, r.Metamagic)
 			if err := storeRangerEffect(ctx, tx, campaignID, t.ID, effect, r.TimeAfter); err != nil {
 				return err
 			}
-			result(t, "has a base Armor Class of 13 plus its Dexterity modifier for 8 hours, until it dons armor")
+			result(t, timedRangerOutcome(effect, "has a base Armor Class of 13 plus its Dexterity modifier for 8 hours, until it dons armor"))
 		}
 	case srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell:
 		for _, t := range targets {

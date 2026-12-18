@@ -45,7 +45,8 @@ type Fall struct {
 	// needs the same Reaction.
 	SlowFall int
 	// FeatherFall is a live Feather Fall: the faller lands without damage.
-	FeatherFall bool
+	FeatherFall         bool
+	ExtendedFeatherFall bool
 }
 
 // FallReceipt is the player-visible, inspectable result of one fall.
@@ -88,7 +89,11 @@ func ResolveFall(f Fall, dice Dice) (*FallReceipt, error) {
 	if f.FeatherFall {
 		// The faller descends 60 feet each round and lands before the spell
 		// ends: no falling damage, so no dice and no Prone from the fall.
-		if f.Halved || f.SlowFall > 0 || !FeatherFallCovers(f.HeightFeet) {
+		maxFeet := FeatherFallMaxFeet
+		if f.ExtendedFeatherFall {
+			maxFeet = FeatherFallDescentFeet * (ExtendedOwnedSpellDuration(FeatherFallSpell) / 6)
+		}
+		if f.Halved || f.SlowFall > 0 || f.HeightFeet > maxFeet {
 			return nil, fmt.Errorf("unsupported fall")
 		}
 		r.FeatherFall, r.HPAfter, r.ProneAfter = true, f.HP, f.ProneBefore

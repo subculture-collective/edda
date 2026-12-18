@@ -14,21 +14,28 @@ export function EquipmentPacks(props: InventoryProps) {
     <InventoryAction {...props} mode="writing" />
     <InventoryAction {...props} mode="consult" />
     <InventoryAction {...props} mode="armor" />
+    <InventoryAction {...props} mode="lamp" />
   </>;
 }
 
-function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode: 'unpack' | 'tool check' | 'writing' | 'consult' | 'armor' }) {
+function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode: 'unpack' | 'tool check' | 'writing' | 'consult' | 'armor' | 'lamp' }) {
   const unpack = mode === 'unpack';
   const [storage, label, action] = {
     unpack: ['pack', 'Equipment packs', 'Unpack equipment'],
     writing: ['writing', 'Writing supplies', 'Write on parchment'],
     armor: ['armor', 'Leather Armor', 'Change armor'],
+    lamp: ['lamp', 'Lamp fuel', 'Lamp fuel'],
     consult: ['consult', 'Book checks', 'Consult book'],
     'tool check': ['tool', 'Tool checks', 'Roll tool check'],
   }[mode];
   const client = useQueryClient();
   const inventory = useQuery({ queryKey: ['campaign', campaignId, 'inventory'], queryFn: () => getCampaignCharacterInventory(campaignId) });
   const choices = inventory.data?.filter(item => item.player_character_id === actorId).flatMap(item => {
+    if (mode === 'lamp') {
+      const props = item.properties;
+      const lamp = item.quantity === 1 && (props.srd521_id === 'lamp' || props.srd521_item === 'srd-5.2.1:content/items/lamp/variant/standard');
+      return lamp ? ['ignite', 'extinguish'].map(op => ({ entry: item.id + ':lamp-' + op, label: op + ' ' + item.name })) : [];
+    }
     if (mode === 'writing') return item.can_write ? (item.quantity >= 10 ? [1, 10] : [1]).map(n => ({
       entry: item.id + ':write-' + n, label: item.name + ' — ' + n + (n === 1 ? ' sheet' : ' sheets'),
     })) : [];

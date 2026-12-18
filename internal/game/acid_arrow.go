@@ -130,7 +130,7 @@ func applyAcidArrowTarget(ctx context.Context, database statedb.DBTX, campaign d
 	}
 	// Declared light must also let the caster see the target.
 	if spatial == nil && target.Space.Light != "" {
-		emitter, err := ReadLightEmitter(ctx, database, campaign.ID, pc, result.Clock, lock)
+		emitter, err := ReadCarriedIllumination(ctx, database, campaign.ID, pc, result.Clock, lock)
 		if err != nil {
 			return err
 		}

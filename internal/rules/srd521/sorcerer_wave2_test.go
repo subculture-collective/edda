@@ -186,7 +186,11 @@ func TestMetamagicQuickenedLockAndUnplayedOptions(t *testing.T) {
 		t.Errorf("Quickened on a Bonus Action spell: %+v", p)
 	}
 	for _, option := range []string{"twinned-spell", "transmuted-spell"} {
-		if p, err := PlanMetamagic(&g.build, sheet, []string{option}, fireball); err == nil || !strings.Contains(err.Error(), "not played") {
+		reason := "not played"
+		if option == "transmuted-spell" {
+			reason = "Choose two different listed damage types"
+		}
+		if p, err := PlanMetamagic(&g.build, sheet, []string{option}, fireball); err == nil || !strings.Contains(err.Error(), reason) {
 			t.Errorf("%s: %+v %v", option, p, err)
 		}
 	}

@@ -68,8 +68,8 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	}
 	// Metamagic's points are spent with the cast; the preview checked the turn.
 	if m := plan.Metamagic; m != nil {
-		printed, _, _ := srd521.ParseCohortEntry(request.Intent.EntryID)
-		spent, err := srd521.SpendMetamagicCast(&envelope.Build, sheet, srd521.MetamagicOptionNames(m.Picks), srd521.MetamagicCast{Spell: printed, PaidSlot: request.Intent.SlotLevel, Waive: srd521.MetamagicWaiver(m.Picks), OwnUnspentTurn: encounter != nil && encounter.Status == "active" && encounter.Active().ID == pc.ID && !encounter.Budget.ApotheosisUsed})
+		printed, mode, _ := srd521.ParseCohortEntry(request.Intent.EntryID)
+		spent, err := srd521.SpendMetamagicCast(&envelope.Build, sheet, srd521.MetamagicOptionNames(m.Picks), srd521.MetamagicCast{Spell: printed, Choice: mode, PaidSlot: request.Intent.SlotLevel, Waive: srd521.MetamagicWaiver(m.Picks), Transmutation: srd521.MetamagicTransmutation(m.Picks), OwnUnspentTurn: encounter != nil && encounter.Status == "active" && encounter.Active().ID == pc.ID && !encounter.Budget.ApotheosisUsed})
 		if err != nil {
 			return nil, ErrActionRefresh
 		}
@@ -171,7 +171,11 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 				if room != "" {
 					return nil, ErrActionRefresh
 				}
-				fixture.Prestidigitation = srd521.AddPrestidigitation(fixture.Prestidigitation, srd521.PrestidigitationEffect{CastID: request.ActionID.String(), Kind: plan.Choice, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + seconds}, r.TimeAfter)
+				extended := r.Metamagic.ExtendsSpell(spell.ID) && spell.ID == srd521.PrestidigitationSpell
+				if extended {
+					seconds = srd521.ExtendedPrestidigitationSeconds(plan.Choice)
+				}
+				fixture.Prestidigitation = srd521.AddPrestidigitation(fixture.Prestidigitation, srd521.PrestidigitationEffect{Extended: extended, CastID: request.ActionID.String(), Kind: plan.Choice, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + seconds}, r.TimeAfter)
 			}
 		case srd521.PrayerOfHealingSpell:
 			// The caster, when it is one of its own recipients, gets the Short
@@ -325,6 +329,31 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, err
 		}
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Private delivery", Outcome: "Message delivered to the selected recipient; only they can reply within one round."})
+	case spell.ID == srd521.MagicAuraSpell:
+		if plan.MagicAura == nil || first.ID != plan.MagicAura.Touch.Target {
+			return nil, ErrActionRefresh
+		}
+		next, err := srd521.RenewMagicAura(plan.MagicAura.Prior, request.ActionID.String(), plan.MagicAura.Mode, r.TimeAfter)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		next.FalseAura, next.Order = plan.MagicAura.FalseAura, plan.MagicAura.Order
+		raw, err := json.Marshal(next)
+		if err != nil {
+			return nil, err
+		}
+		update := `UPDATE npcs SET properties=jsonb_set(properties,ARRAY[$3::text],COALESCE(properties->$3,'{}'::jsonb)||jsonb_build_object($4::text,$5::jsonb)),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`
+		if plan.MagicAura.Player {
+			update = `UPDATE player_characters SET stats=jsonb_set(stats,ARRAY[$3::text],COALESCE(stats->$3,'{}'::jsonb)||jsonb_build_object($4::text,$5::jsonb)),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`
+		}
+		if err := exec(update, first.ID, campaignID, game.MagicAuraKey, pc.ID.String(), raw); err != nil {
+			return nil, err
+		}
+		outcome := fmt.Sprintf("carries the illusion for 24 hours (consecutive casting day %d of %d)", next.Days, srd521.MagicAuraDays)
+		if next.Permanent {
+			outcome = "carries the illusion until dispelled"
+		}
+		result(first, outcome)
 	case spell.ID == srd521.DetectThoughtsSpell:
 		if plan.SurfaceThought != nil {
 			if len(targets) != 1 || first.ID != plan.SurfaceThought.Alias {
@@ -757,14 +786,23 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, err
 		}
 		bonus := srd521.MagicWeaponBonus(r.SlotLevel)
-		effect, err := json.Marshal(game.MagicWeaponEffect{CastID: request.ActionID.String(), CasterID: pc.ID, Bonus: bonus, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.MagicWeaponDurationSeconds})
+		duration := srd521.MagicWeaponDurationSeconds
+		extended := r.Metamagic.ExtendsSpell(srd521.MagicWeaponSpell)
+		if extended {
+			duration = srd521.ExtendedOwnedSpellDuration(srd521.MagicWeaponSpell)
+		}
+		effect, err := json.Marshal(game.MagicWeaponEffect{Extended: extended, CastID: request.ActionID.String(), CasterID: pc.ID, Bonus: bonus, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + duration})
 		if err != nil {
 			return nil, err
 		}
 		if err := exec(`UPDATE items SET properties=jsonb_set(properties,'{srd521_magic_weapon}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, effect, first.ID, campaignID); err != nil {
 			return nil, err
 		}
-		result(first, fmt.Sprintf("is a magic weapon with +%d to attack and damage rolls for 1 hour", bonus))
+		until := "1 hour"
+		if extended {
+			until = "2 hours"
+		}
+		result(first, fmt.Sprintf("is a magic weapon with +%d to attack and damage rolls for %s", bonus, until))
 	case spell.ID == srd521.WardingBondSpell:
 		result(first, "gains +1 AC and saving throws and Resistance to all damage while within 60 feet, for 1 hour; you take the same damage")
 	case spell.ID == srd521.GuidanceSpell:

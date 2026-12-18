@@ -401,7 +401,7 @@ func (e *Encounter) Difficult(id uuid.UUID) bool {
 	if a := e.actor(id); a != nil && a.FreeMovement {
 		return false
 	}
-	return slices.ContainsFunc(e.Zones(), func(z *SpellZone) bool { return z.Rule().Difficult && slices.Contains(z.Members, id) }) || (e.Hail != nil && slices.Contains(e.Hail.Members, id))
+	return e.IceDifficult(id) || slices.ContainsFunc(e.Zones(), func(z *SpellZone) bool { return z.Rule().Difficult && slices.Contains(z.Members, id) }) || (e.Hail != nil && slices.Contains(e.Hail.Members, id))
 }
 
 // EndHail ends Ice Storm's terrain once the end of the caster's next turn has
@@ -484,6 +484,9 @@ func (e *Encounter) EndFriendshipOnDamage(id uuid.UUID) bool {
 // Teleport moves the player to a space whose distance from the other actor is
 // feet, without provoking anything, and ends grapples that no longer reach.
 func (e *Encounter) Teleport(feet int) error {
+	if e.IceTracked() {
+		return fmt.Errorf("Teleportation needs separately adjudicated ice occupancy.")
+	}
 	if e.Space == nil || e.Space.DistanceFeet == nil {
 		return fmt.Errorf("Clarify spatial facts before teleporting.")
 	}

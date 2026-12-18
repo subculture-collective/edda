@@ -51,7 +51,7 @@ func PlayerLight(ctx context.Context, database statedb.DBTX, campaignID, actorID
 	if !ok || !named {
 		return "", false, nil
 	}
-	emitter, err := ReadLightEmitter(ctx, database, campaignID, domain.PlayerCharacter{ID: actorID, Stats: stats}, now, false)
+	emitter, err := ReadCarriedIllumination(ctx, database, campaignID, domain.PlayerCharacter{ID: actorID, Stats: stats}, now, false)
 	if err != nil {
 		return "", false, err
 	}

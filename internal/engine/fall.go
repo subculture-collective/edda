@@ -138,15 +138,15 @@ func resolveDeclaredFall(ctx context.Context, tx pgx.Tx, campaignID, actorID uui
 		water = &receipt
 	}
 	// A live Feather Fall lands the faller before its minute ends.
-	feather := false
-	if effect, err := srd521.DecodeFeatherFall(stats); err == nil && effect != nil && srd521.FeatherFallCovers(*fall.HeightFeet) {
+	feather, extended := false, false
+	if effect, err := srd521.DecodeFeatherFall(stats); err == nil && effect != nil {
 		now, err := game.ReadSpellClock(ctx, tx, campaignID)
 		if err != nil {
 			return nil, err
 		}
-		feather = effect.Live(now)
+		feather, extended = effect.Covers(*fall.HeightFeet, now), effect.Extended
 	}
-	r, err := srd521.ResolveFall(srd521.Fall{HeightFeet: *fall.HeightFeet, Landing: fall.Landing, Halved: halved, HP: hp, ProneBefore: conditions.IsProne(), Resistances: sheet.Resistances, SlowFall: reduction, FeatherFall: feather}, dice)
+	r, err := srd521.ResolveFall(srd521.Fall{HeightFeet: *fall.HeightFeet, Landing: fall.Landing, Halved: halved, HP: hp, ProneBefore: conditions.IsProne(), Resistances: sheet.Resistances, SlowFall: reduction, FeatherFall: feather, ExtendedFeatherFall: extended}, dice)
 	if err != nil {
 		return nil, err
 	}

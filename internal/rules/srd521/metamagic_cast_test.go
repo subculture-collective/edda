@@ -193,3 +193,37 @@ func TestDistantSpellUsesPrintedRangeKind(t *testing.T) {
 		}
 	}
 }
+
+func TestExtendedCastAdvantageOnEachMaintenanceSaveOnly(t *testing.T) {
+	g := arcaneCaster(sorcerer(t, 5, 16), BlurSpell)
+	g.build.Features.Metamagic = []string{"extended-spell", "quickened-spell"}
+	r, err := BeginCohortCast(&g.build, g.sheet(), BlurSpell+"+extended-spell", 2, "extended", 100)
+	if err != nil || r.After == nil {
+		t.Fatalf("cast %+v %v", r, err)
+	}
+	sheet := g.sheet()
+	rolls := &queueDice{values: []int{0, 19, 0, 19}}
+	saves, err := ResolveConcentrationEvents(&g.build, sheet, []ConcentrationEvent{damage("a", 1, 15), damage("b", 1, 14)}, 105, rolls)
+	if err != nil || len(saves) != 2 || rolls.calls != 4 {
+		t.Fatalf("maintenance %+v, %v, dice %d", saves, err, rolls.calls)
+	}
+	for _, s := range saves {
+		if s.Before.ID != "extended" || len(s.Check.Dice) != 2 || s.Check.Outcome != "success" {
+			t.Fatalf("save %+v", s)
+		}
+	}
+	other := &queueDice{values: []int{19}}
+	check, err := ResolveCheck(sheet, Check{Kind: SavingThrow, Ability: "constitution"}, Difficulty{Value: 10, PlayerKnown: true, OutcomeKnown: true}, other)
+	if err != nil || len(check.PlayerReceipt().Dice) != 1 || other.calls != 1 {
+		t.Fatalf("normal save %+v, %v", check, err)
+	}
+	r, err = BeginCohortCast(&g.build, g.sheet(), BlurSpell, 2, "plain", 106)
+	if err != nil || r.After == nil {
+		t.Fatalf("cast %+v %v", r, err)
+	}
+	other = &queueDice{values: []int{19}}
+	saves, err = ResolveConcentrationEvents(&g.build, g.sheet(), []ConcentrationEvent{damage("c", 1, 13)}, 107, other)
+	if err != nil || len(saves) != 1 || other.calls != 1 || saves[0].Before.ID != "plain" || len(saves[0].Check.Dice) != 1 {
+		t.Fatalf("replacement %+v, %v", saves, err)
+	}
+}

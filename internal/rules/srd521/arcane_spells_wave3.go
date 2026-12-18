@@ -180,17 +180,32 @@ func PrestidigitationOutcome(choice string) (outcome string, lasting bool, secon
 	return "", false, 0, false
 }
 
+// ExtendedPrestidigitationSeconds qualifies only the four actual hour-long
+// Prestidigitation modes. Shared Thaumaturgy and shorter options are excluded.
+func ExtendedPrestidigitationSeconds(choice string) int {
+	switch choice {
+	case PrestiChill, PrestiWarm, PrestiFlavor, PrestiMarkSign:
+		_, _, seconds, _ := PrestidigitationOutcome(choice)
+		return min(metamagicDayCap, 2*seconds)
+	}
+	return 0
+}
+
 // PrestidigitationEffect is one noninstantaneous effect the caster keeps.
 type PrestidigitationEffect struct {
 	CastID    string `json:"cast_id"`
 	Kind      string `json:"kind"`
 	StartedAt int    `json:"started_at"`
 	ExpiresAt int    `json:"expires_at"`
+	Extended  bool   `json:"extended,omitempty"`
 }
 
 func (e PrestidigitationEffect) valid() bool {
 	_, lasting, seconds, ok := PrestidigitationOutcome(e.Kind)
-	return e.CastID != "" && ok && lasting && e.StartedAt >= 0 && e.ExpiresAt-e.StartedAt == seconds
+	if e.Extended {
+		seconds = ExtendedPrestidigitationSeconds(e.Kind)
+	}
+	return e.CastID != "" && ok && lasting && seconds > 0 && e.StartedAt >= 0 && e.ExpiresAt-e.StartedAt == seconds
 }
 
 // LivePrestidigitation lists the effects still live at campaign second now.

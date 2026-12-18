@@ -325,6 +325,11 @@ func invocationReason(b *Build, level int, invocation string) string {
 		if cantrip == "" {
 			return ""
 		}
+	case FeaturePactOfTheChain:
+		if invocation == FeaturePactOfTheChain && isWarlockCaster(b) {
+			return ""
+		}
+		return "Pact of the Chain needs Pact Magic and takes no invocation subchoice."
 	case FeaturePactOfTheTome:
 		t, _ := parseTome(invocation)
 		return tomeReason(b, t)
@@ -398,6 +403,8 @@ func projectWarlockFeatures(sheet *CharacterSheet, level int, f *FeatureFixture)
 		case FeatureGiftOfTheProtectors:
 			label := fmt.Sprintf("Gift of the Protectors (a page of your Book of Shadows holds up to %d names; the first named creature reduced to 0 HP but not killed outright drops to 1 HP instead, once until a Long Rest; %d now written)", BookCapacity(sheet), len(f.BookNames))
 			sheet.Capabilities = append(sheet.Capabilities, Capability{id, label, giftOfTheProtectorsSource, true})
+		case FeaturePactOfTheChain:
+			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Pact of the Chain (cast Find Familiar as a Magic action without a spell slot; consumed incense required)", PactOfTheChainSource, true})
 		case FeaturePactOfTheTome:
 			t, _ := parseTome(invocation)
 			label := "Pact of the Tome (Book of Shadows, a Spellcasting Focus; prepared: " + strings.Join(append(slices.Clone(t.Cantrips), t.Rituals...), ", ") + ")"
@@ -461,6 +468,9 @@ func validateWarlockCasting(b *Build, level int) error {
 // through Armor of Shadows and its Mystic Arcanum spells.
 func warlockCastIDs(b *Build, level int) []string {
 	ids := append(slices.Clone(b.Casting.SpellCohort.Spells), warlockAlwaysPrepared(b, level)...)
+	if hasInvocation(b, FeaturePactOfTheChain) {
+		ids = append(ids, FindFamiliarSpell)
+	}
 	if hasInvocation(b, FeatureArmorOfShadows) {
 		ids = append(ids, MageArmorSpell)
 	}
@@ -492,6 +502,16 @@ func WarlockAccessReason(b *Build, level int, spell CohortSpell, choice string, 
 	prepared := warlockHasPrepared(b, level, spell.ID)
 	arcanum := slices.Index(b.Features.MysticArcanum, spell.ID)
 	switch {
+	case ChainCast(choice):
+		if spell.ID != FindFamiliarSpell || !hasInvocation(b, FeaturePactOfTheChain) || slot != 0 {
+			return "Pact of the Chain casts only Find Familiar as a Magic action with no spell slot."
+		}
+	case spell.ID == FindFamiliarSpell && FamiliarFollowUp(choice) && hasInvocation(b, FeaturePactOfTheChain):
+		if slot != 0 {
+			return "Familiar follow-up spends no slot."
+		}
+	case spell.ID == FindFamiliarSpell && !prepared:
+		return "Choose Pact of the Chain to cast Find Familiar without a spell slot."
 	case choice == CohortWhispersGrave:
 		if spell.ID != SpeakDeadSpell || level < WhispersGraveLevel || !hasInvocation(b, FeatureWhispersGrave) {
 			return "Whispers of the Grave requires Warlock level 7 and the chosen invocation, and casts only Speak with Dead."
@@ -579,6 +599,9 @@ func WarlockAccessReason(b *Build, level int, spell CohortSpell, choice string, 
 // warlockChoices are the free castings a Warlock adds to a spell's choices.
 func warlockChoices(b *Build, spell CohortSpell) []SpellChoice {
 	var out []SpellChoice
+	if spell.ID == FindFamiliarSpell && hasInvocation(b, FeaturePactOfTheChain) {
+		out = append(out, chainCastChoices()...)
+	}
 	if spell.ID == SpeakDeadSpell && hasInvocation(b, FeatureWhispersGrave) {
 		out = append(out, SpellChoice{ID: CohortWhispersGrave, Label: "Whispers of the Grave: cast Speak with Dead without a spell slot", Slotless: true})
 	}
@@ -635,9 +658,15 @@ func projectWarlockCasting(sheet *CharacterSheet, b *Build, level int) error {
 			choices = append(choices, SpellChoice{ID: ContactPatronChoice, Label: "Contact Patron: contact your own patron without a slot (successful save; once per Long Rest)", Slotless: true})
 		}
 		if prepared {
+			if id == FindFamiliarSpell {
+				choices = slices.DeleteFunc(choices, func(c SpellChoice) bool { return FamiliarFollowUp(c.ID) })
+			}
 			choices = append(spell.Choices(), choices...)
 		}
 		sourceID := prefix + "spells/" + id
+		if id == FindFamiliarSpell && hasInvocation(b, FeaturePactOfTheChain) {
+			sourceID = PactOfTheChainSource
+		}
 		if id == SpeakDeadSpell && hasInvocation(b, FeatureWhispersGrave) {
 			sourceID = WhispersGraveSource
 		}

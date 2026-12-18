@@ -279,12 +279,12 @@ func HasDeclaredFall(stats []byte) bool {
 // ended and that lands the declared fall before it does.
 func liveFeatherFall(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, fall *DeclaredFall) (bool, error) {
 	effect, err := srd521.DecodeFeatherFall(pc.Stats)
-	if err != nil || effect == nil || fall.HeightFeet == nil || !srd521.FeatherFallCovers(*fall.HeightFeet) {
+	if err != nil || effect == nil || fall.HeightFeet == nil {
 		return false, nil
 	}
 	now, err := ReadSpellClock(ctx, database, campaign.ID)
 	if err != nil {
 		return false, err
 	}
-	return effect.Live(now), nil
+	return effect.Covers(*fall.HeightFeet, now), nil
 }

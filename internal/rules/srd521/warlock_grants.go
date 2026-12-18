@@ -279,6 +279,8 @@ func WarlockGrants(b *Build, level int) []WarlockGrant {
 		switch id {
 		case FeatureAgonizingBlast:
 			add(GrantInvocation, instance, "cantrip-rider", choice, source)
+		case FeaturePactOfTheChain:
+			add(GrantInvocation, instance, "spell", FindFamiliarSpell, PactOfTheChainSource)
 		case FeatureArmorOfShadows:
 			add(GrantInvocation, instance, "spell", MageArmorSpell, source)
 		case FeatureWhispersGrave, FeatureEldritchSpear, FeatureRepelling, FeatureFiendishVigor, FeatureLifedrinker:
@@ -557,6 +559,7 @@ func warlockOpenChoices(b *Build, level int) []CreationChoice {
 	if len(b.Features.Invocations) < InvocationCount(level) {
 		try("invocation/"+FeatureArmorOfShadows, "Eldritch Invocation: Armor of Shadows")
 		try("invocation/"+FeaturePactOfTheBlade, "Eldritch Invocation: Pact of the Blade")
+		try("invocation/"+FeaturePactOfTheChain, "Eldritch Invocation: Pact of the Chain")
 		for _, id := range []string{FeatureWhispersGrave, FeatureEldritchMind, FeatureDevilsSight, FeatureFiendishVigor, FeatureThirsting, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths, FeatureGiftOfTheProtectors} {
 			try("invocation/"+id, "Eldritch Invocation: "+invocationName(id))
 		}

@@ -71,8 +71,7 @@ func ParseDetectMagicFacts(raw []byte) (DetectMagicFacts, bool) {
 	if facts.Barrier != "none" && !slices.Contains(detectMagicBarriers, facts.Barrier) {
 		return facts, false
 	}
-	schools := strings.Fields("abjuration conjuration divination enchantment evocation illusion necromancy transmutation")
-	if (facts.Origin != "spell" || !slices.Contains(schools, facts.School)) && (facts.Origin != "other" || facts.School != "") {
+	if (facts.Origin != "spell" || !slices.Contains(auraSchools, facts.School)) && (facts.Origin != "other" || facts.School != "") && (facts.Bearer != "object" || facts.Origin != "none" || facts.School != "") {
 		return facts, false
 	}
 	return facts, true
@@ -118,7 +117,7 @@ type DetectMagicReceipt struct {
 func SensedDetectMagic(subjects []DetectMagicSubject) []DetectMagicSubject {
 	out := []DetectMagicSubject{}
 	for _, s := range subjects {
-		if s.Facts.Barrier == "none" && *s.Facts.DistanceFeet <= DetectMagicRadiusFeet {
+		if s.Facts.Origin != "none" && s.Facts.Barrier == "none" && *s.Facts.DistanceFeet <= DetectMagicRadiusFeet {
 			out = append(out, s)
 		}
 	}

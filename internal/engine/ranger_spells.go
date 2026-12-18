@@ -14,6 +14,22 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// timedRangerOutcome reports the saved expiry rather than the base spell
+// duration when the cast was extended.
+func timedRangerOutcome(effect srd521.RangerEffect, outcome string) string {
+	if !effect.Extended {
+		return outcome
+	}
+	base, actual := srd521.RangerEffectSeconds(effect.Spell), effect.ExpiresAt-effect.StartedAt
+	hourText := func(seconds int) string {
+		if seconds == 3600 {
+			return "for 1 hour"
+		}
+		return fmt.Sprintf("for %d hours", seconds/3600)
+	}
+	return strings.Replace(outcome, hourText(base), hourText(actual), 1)
+}
+
 // storeRangerEffect saves one cast's Longstrider, Barkskin or Darkvision on a
 // character, in the cast's transaction. Casts of one spell never combine: the
 // stored list keeps each on its own clock and the sheet reads the one that
@@ -60,7 +76,7 @@ func confirmRanger(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 			}
 		}
 		for _, t := range targets {
-			effect := srd521.RangerEffect{Spell: spell.ID, CastID: request.ActionID.String(), CasterID: pc.ID.String(), Potency: srd521.RangerEffectPotency(spell.ID), StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.RangerEffectSeconds(spell.ID)}
+			effect := srd521.NewRangerSpellEffect(spell.ID, request.ActionID.String(), pc.ID.String(), r.TimeAfter, r.Metamagic)
 			if err := storeRangerEffect(ctx, tx, campaignID, t.ID, effect, r.TimeAfter); err != nil {
 				return err
 			}
@@ -70,13 +86,13 @@ func confirmRanger(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 			case srd521.BarkskinSpell:
 				result(t, "has an Armor Class of 17 if it is lower, for 1 hour")
 			case srd521.WaterBreathingSpell:
-				result(t, "can breathe underwater for 24 hours and keeps its normal respiration")
+				result(t, timedRangerOutcome(effect, "can breathe underwater for 24 hours and keeps its normal respiration"))
 			case srd521.WaterWalkSpell:
-				result(t, "can move across liquid surfaces as if they were harmless solid ground for 1 hour; a Bonus Action passes from a surface into the liquid and back, and lava's heat still hurts")
+				result(t, timedRangerOutcome(effect, "can move across liquid surfaces as if they were harmless solid ground for 1 hour; a Bonus Action passes from a surface into the liquid and back, and lava's heat still hurts"))
 			case srd521.NondetectionSpell:
 				result(t, "can't be targeted by Divination magic or perceived through magical scrying sensors for 8 hours. Diamond dust consumed")
 			default:
-				result(t, "has Darkvision out to 150 feet for 8 hours")
+				result(t, timedRangerOutcome(effect, "has Darkvision out to 150 feet for 8 hours"))
 			}
 		}
 	case srd521.ComprehendLanguagesSpell, srd521.SpeakWithAnimalsSpell, srd521.SeeInvisibilitySpell, srd521.TonguesSpell, srd521.TrueSeeingSpell, srd521.JumpSpell, srd521.TelepathicBondSpell:

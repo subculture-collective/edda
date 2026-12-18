@@ -74,6 +74,7 @@ func LightColor(entryID string) (string, bool) {
 
 // LightEmitter is the observer's active Light on an object they still carry.
 type LightEmitter struct {
+	Lamp       bool   `json:"lamp,omitempty"`
 	EffectID   string `json:"effect_id"`
 	ItemID     string `json:"item_id"`
 	Item       string `json:"item"`

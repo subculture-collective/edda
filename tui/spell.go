@@ -11,11 +11,17 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/google/uuid"
 
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"git.subcult.tv/subculture-collective/edda/tui/narrative"
 )
+
+type seekingDecisionEngine interface {
+	PreviewSeekingDecision(context.Context, uuid.UUID, string) (*game.ActionPreview, error)
+}
 
 type spellEngine interface {
 	PreviewSpellCohort(context.Context, uuid.UUID, string, int) (*game.ActionPreview, error)
@@ -60,7 +66,7 @@ func (a *App) updateSpell(msg tea.Msg) (tea.Cmd, bool) {
 		return nil, true
 	case narrative.SubmitMsg:
 		fields := strings.Fields(msg.Input)
-		if len(fields) == 0 || !slices.Contains([]string{"/spell", "/confirm-spell", "/cancel-spell"}, fields[0]) {
+		if len(fields) == 0 || !slices.Contains([]string{"/spell", "/confirm-spell", "/cancel-spell", "/seeking-reroll", "/seeking-decline", "/empowered-reroll", "/empowered-decline"}, fields[0]) {
 			return nil, false
 		}
 		return a.submitSpell(fields), true
@@ -78,6 +84,50 @@ func (a *App) submitSpell(fields []string) tea.Cmd {
 	}
 	ctx, campaign := a.ctx, dbutil.FromPgtype(a.campaign.ID)
 	command, args := fields[0], fields[1:]
+	if command == "/empowered-reroll" || command == "/empowered-decline" {
+		source, ok := a.engine.(seekingDecisionEngine)
+		if !ok {
+			a.systemSay("Empowered Spell choices are unavailable.")
+			return nil
+		}
+		choice := srd521.EmpoweredAccept
+		if command == "/empowered-reroll" && len(args) == 1 {
+			choice = srd521.EmpoweredDecision + ":" + args[0]
+		} else if command != "/empowered-decline" || len(args) != 0 {
+			a.systemSay("Use /empowered-reroll 1,2 (distinct damage die numbers in ascending order) or /empowered-decline.")
+			return nil
+		}
+		a.spellRequest = nil
+		a.turnBusy = true
+		return func() tea.Msg {
+			p, err := source.PreviewSeekingDecision(ctx, campaign, choice)
+			return spellPreparedMsg{preview: p, err: err}
+		}
+	}
+	if command == "/seeking-reroll" || command == "/seeking-decline" {
+		source, ok := a.engine.(seekingDecisionEngine)
+		if !ok {
+			a.systemSay("Seeking Spell choices are unavailable.")
+			return nil
+		}
+		choice := srd521.SeekingDecision
+		if command == "/seeking-decline" && len(args) == 0 {
+			choice = srd521.RollAccept
+		} else if command == "/seeking-reroll" && len(args) == 1 && args[0] == "first" {
+			choice = srd521.SeekingFirst
+		} else if command == "/seeking-reroll" && len(args) == 1 && args[0] == "second" {
+			choice = srd521.SeekingSecond
+		} else if command != "/seeking-reroll" || len(args) != 0 {
+			a.systemSay("Use /seeking-reroll [first|second] or /seeking-decline.")
+			return nil
+		}
+		a.spellRequest = nil
+		a.turnBusy = true
+		return func() tea.Msg {
+			p, err := source.PreviewSeekingDecision(ctx, campaign, choice)
+			return spellPreparedMsg{preview: p, err: err}
+		}
+	}
 	if command != "/spell" {
 		switch {
 		case len(args) != 0 || (command == "/confirm-spell" && a.spellRequest == nil):
@@ -224,6 +274,11 @@ func (a *App) spellPrepared(msg spellPreparedMsg) {
 			return
 		}
 		a.systemSay(preview.Reason)
+		return
+	}
+	if preview.Intent.Kind == combat.EncounterRollChoice && len(preview.Targets) == 0 {
+		a.spellRequest = &engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: preview.ExpectedRevision, Intent: preview.Intent}
+		a.systemSay("Preview only: " + strings.Join(preview.Options, " ") + ". /confirm-spell to commit; /cancel-spell to dismiss.")
 		return
 	}
 	limit := max(1, preview.MaxTargets)

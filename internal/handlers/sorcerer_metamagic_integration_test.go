@@ -3,14 +3,17 @@
 package handlers_test
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -100,14 +103,14 @@ func TestIntegrationSeekingAndEmpoweredFireBolt(t *testing.T) {
 	if !strings.Contains(outcome, "Seeking Spell rolls the miss, d20 2, again") || !strings.Contains(outcome, "Empowered Spell rolls 1 again: 7") || !strings.HasPrefix(outcome, "hit (d20 12") {
 		t.Fatalf("outcome: %s", outcome)
 	}
-	if m := receipt.Metamagic; m == nil || m.PointsBefore != 10 || m.PointsAfter != 8 || f.ledger().SorceryPointsSpent != 2 || f.sorceryPoints() != "8/10" {
+	if m := receipt.Metamagic; m == nil || m.SeekingRoll == nil || m.SeekingRoll.NewFace != 12 || m.SeekingRoll.BeforeDie != 2 || m.PointsBefore != 10 || m.PointsAfter != 8 || f.ledger().SorceryPointsSpent != 2 || f.sorceryPoints() != "8/10" {
 		t.Fatalf("points: %+v ledger %d", receipt.Metamagic, f.ledger().SorceryPointsSpent)
 	}
 	f.replays(request, result)
 
 	// A hit needs no Seeking Spell, so it costs nothing.
 	hit := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.cast("fire-bolt+seeking-spell", 0), f.target), 15, 4, 4))
-	if hit.Metamagic == nil || hit.Metamagic.PointsAfter != 8 || f.sorceryPoints() != "8/10" || !strings.Contains(hit.Reason, "Seeking Spell was not needed") {
+	if hit.Metamagic == nil || hit.Metamagic.SeekingRoll != nil || hit.Metamagic.PointsAfter != 8 || f.sorceryPoints() != "8/10" || !strings.Contains(hit.Reason, "Seeking Spell was not needed") {
 		t.Fatalf("hit: %+v", hit)
 	}
 
@@ -465,5 +468,294 @@ func TestIntegrationArcaneApotheosisOwnTurnWaiver(t *testing.T) {
 	f.act(combat.EncounterEndTurn, "", uuid.Nil, 1)
 	if p := f.cast(quick, 0); !p.Available || f.encounter().Budget.ApotheosisUsed {
 		t.Fatalf("next turn waiver: %+v", p)
+	}
+}
+
+func TestIntegrationTransmutedSpellChangesOnlyDamageTypeAndPaysPoint(t *testing.T) {
+	f := newMetamagicTable(t, []string{"transmuted-spell", "seeking-spell", "distant-spell", "quickened-spell"}, "burning-hands", "fire-bolt", "ice-storm", "magic-missile")
+	f.exec(`UPDATE npcs SET hp=200 WHERE id=$1`, f.target)
+	f.resist("cold-hide", "cold")
+	area := map[string]any{"profile": "spell-area-v1", "location_id": f.location(), "hidden": false, "distance_feet": 5, "clear_path": true, "size_feet": 20, "creature_ids": []uuid.UUID{f.target}, "half_cover_ids": []uuid.UUID{}, "three_quarters_cover_ids": []uuid.UUID{}, "object_ids": []uuid.UUID{}}
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_spell_areas,ice-storm}',$2::jsonb) WHERE id=$1`, f.actor, encodeJSON(t, area))
+	for _, bad := range []struct {
+		entry  string
+		slot   int
+		reason string
+	}{
+		{"fire-bolt+transmuted-spell=fire>fire", 0, "Choose one of the entitled spells"},
+		{"fire-bolt+transmuted-spell=fire>force", 0, "Choose one of the entitled spells"},
+		{"fire-bolt+transmuted-spell=acid>cold", 0, "does not deal"},
+		{"ice-storm+transmuted-spell=bludgeoning>cold", 4, "Choose one of the entitled spells"},
+		{"magic-missile+transmuted-spell=fire>cold", 1, "unavailable"},
+		{"fire-bolt+free-transmuted-spell=fire>cold", 0, "Arcane Apotheosis"},
+	} {
+		f.refused(castIntent(bad.entry, bad.slot), bad.reason)
+	}
+	entry := "burning-hands+transmuted-spell=fire>cold"
+	hp := func() int { return f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) }
+	before := campaignSnapshot(t, f.campaign)
+	p := f.cast(entry, 1)
+	if !p.Available || !containsCost(p.Costs, srd521.ResourceSorceryPoints, 1) || !strings.Contains(strings.Join(p.Options, " "), "changes fire damage to cold only") || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("preview %+v", p)
+	}
+	req := f.request(p, f.actor)
+	faces := []int{4, 4, 4, 3}
+	f.rollsBack(req, faces, actionStages...)
+	req, result := f.races(req, faces...)
+	receipt := receiptAs[srd521.CohortCastReceipt](t, result)
+	if receipt.Metamagic == nil || receipt.Metamagic.Transmutation == nil || receipt.Metamagic.Transmutation.From != "fire" || receipt.Metamagic.Transmutation.To != "cold" || receipt.Metamagic.PointsAfter != 9 || receipt.Total != 12 || hp() != 194 || f.sorceryPoints() != "9/10" || !strings.Contains(receipt.Results[0].Outcome, "12 cold") {
+		t.Fatalf("receipt %+v hp %d", receipt, hp())
+	}
+	f.replays(req, result)
+	// A direct attack goes through the same type conversion before resistance.
+	attack := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.cast("fire-bolt+transmuted-spell=fire>cold", 0), f.target), 15, 4, 4))
+	if attack.Total != 8 || hp() != 190 || f.sorceryPoints() != "8/10" || !strings.Contains(attack.Results[0].Outcome, "4 cold") {
+		t.Fatalf("attack %+v hp %d", attack, hp())
+	}
+	// Mixed Ice Storm: its Bludgeoning part is not converted along with Cold.
+	storm := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.cast("ice-storm+transmuted-spell=cold>fire", 4), f.actor), 4, 4, 3, 3, 3, 3, 3))
+	if storm.Total != 20 || hp() != 170 || f.sorceryPoints() != "7/10" || !strings.Contains(storm.Results[0].Outcome, "8 bludgeoning and 12 fire") {
+		t.Fatalf("mixed %+v hp %d", storm, hp())
+	}
+	f.spend(map[string]any{"sorcery_points_spent": 10})
+	f.refused(castIntent("fire-bolt+transmuted-spell=fire>cold", 0), "cost 1 Sorcery Points and you have 0")
+}
+
+func TestIntegrationSeekingPreservesActualBlessAndAdvantage(t *testing.T) {
+	f := newMetamagicTable(t, []string{"seeking-spell", "empowered-spell", "distant-spell", "quickened-spell"}, "shocking-grasp")
+	ctx := context.Background()
+	// Another actual isolated Cleric casts Bless onto the Sorcerer. The
+	// priced component, target fact, normal spell slot and concentration owner
+	// are exactly the same as the ordinary Bless fixture.
+	cleric, err := srd521.SupportedBuildForConcept("Human Cleric", "Acolyte")
+	f.must(err)
+	stats, err := cleric.Stats()
+	f.must(err)
+	pc, err := statedb.New(testPool).CreatePlayerCharacter(ctx, statedb.CreatePlayerCharacterParams{CampaignID: dbutil.ToPgtype(f.campaign), UserID: dbutil.ToPgtype(testUserID), Name: "Blessed ally", Stats: stats, Hp: 10, MaxHp: 10, Level: 1, Status: "active", Abilities: []byte("[]")})
+	f.must(err)
+	caster := dbutil.FromPgtype(pc.ID)
+	f.exec(`UPDATE player_characters SET current_location_id=$2,stats=jsonb_set(stats,'{srd521,casting,isolated_bless}','true') WHERE id=$1`, caster, f.location())
+	f.exec(`INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,equipped,properties) VALUES($1,$2,'Holy Symbol','misc','common',false,'{"srd521_id":"holy-symbol","value_gp":5}')`, f.campaign, caster)
+	facts := map[string]any{"profile": "bless-isolated-v1", "actor_ids": []uuid.UUID{caster}, "location_id": f.location(), "hidden": false, "distance_feet": 5, "line_of_sight": true, "cover": "none"}
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_bless}',$2::jsonb) WHERE id=$1`, f.actor, encodeJSON(t, facts))
+	campaign, actor, err := game.ReadActionSnapshot(ctx, testPool, f.campaign, caster, testUserID, false)
+	f.must(err)
+	bless, err := game.PrepareStoredAction(ctx, testPool, campaign, actor, game.ActionIntent{ActorID: caster, Kind: srd521.SpellCast, EntryID: srd521.BlessSpell, SlotLevel: 1}, false)
+	f.must(err)
+	if !bless.Preview.Available || !slices.ContainsFunc(bless.Preview.Targets, func(t game.ActionTarget) bool { return t.ID == f.actor }) {
+		t.Fatalf("Bless preview %+v", bless.Preview)
+	}
+	f.roll(engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: bless.Preview.ExpectedRevision, Intent: bless.Preview.Intent, TargetIDs: []uuid.UUID{f.actor}})
+	if effect, err := game.ReadBlessEffect(ctx, testPool, f.campaign, f.actor, f.clock()); err != nil || effect == nil || effect.CasterID != caster {
+		t.Fatalf("Bless effect %+v %v", effect, err)
+	}
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	f.act(combat.EncounterInnateSorcery, "", uuid.Nil)
+	p := f.cast("shocking-grasp+seeking-spell", 0)
+	if !p.Available {
+		t.Fatalf("Seeking preview %+v", p)
+	}
+	req := f.request(p, f.target)
+	// Innate Advantage: 2,3, Bless 2 (=12, miss); replace only retained d20
+	// with 12. Keep Bless 2 and the first die. Damage 4+4 once.
+	faces := []int{2, 3, 2, 12, 4, 4}
+	f.rollsBack(req, faces, actionStages...)
+	req, result := f.races(req, faces...)
+	receipt := receiptAs[srd521.CohortCastReceipt](t, result)
+	if receipt.Metamagic == nil || receipt.Metamagic.SeekingRoll == nil {
+		t.Fatalf("no Seeking receipt %+v", receipt)
+	}
+	r := receipt.Metamagic.SeekingRoll
+	if !slices.Equal(r.Before, []int{2, 3}) || !slices.Equal(r.After, []int{2, 12}) || r.Bless != 2 || r.NewFace != 12 || r.BeforeTotal != 12 || r.AfterTotal != 21 || receipt.Total != 8 || receipt.Metamagic.PointsAfter != 9 || f.ledger().SorceryPointsSpent != 1 {
+		t.Fatalf("receipt %+v roll %+v", receipt, r)
+	}
+	f.replays(req, result)
+}
+
+func TestIntegrationSeekingDisadvantageOneReplacement(t *testing.T) {
+	f := newMetamagicTable(t, []string{"seeking-spell", "empowered-spell", "distant-spell", "quickened-spell"}, "fire-bolt")
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	// Ranged attack at five feet has Disadvantage; 2 and 18 retain 2 (miss).
+	// Replace only 2 with 12, retain 18. The lower 12 hits, then 2d10 damage.
+	p := f.cast("fire-bolt+seeking-spell", 0)
+	receipt := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(p, f.target), 2, 18, 12, 4, 4))
+	if receipt.Metamagic == nil || receipt.Metamagic.SeekingRoll == nil {
+		t.Fatalf("no Seeking roll %+v", receipt)
+	}
+	r := receipt.Metamagic.SeekingRoll
+	if !slices.Equal(r.Before, []int{2, 18}) || !slices.Equal(r.After, []int{12, 18}) || r.Counted != 12 || receipt.Total != 8 || f.sorceryPoints() != "9/10" {
+		t.Fatalf("disadvantage %+v roll %+v", receipt, r)
+	}
+}
+
+func TestIntegrationSeekingWorseReplacementStands(t *testing.T) {
+	f := newMetamagicTable(t, []string{"seeking-spell", "empowered-spell", "distant-spell", "quickened-spell"}, "fire-bolt")
+	before := f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target)
+	p := f.cast("fire-bolt+seeking-spell", 0)
+	req := f.request(p, f.target)
+	req, result := f.races(req, 5, 1)
+	receipt := receiptAs[srd521.CohortCastReceipt](t, result)
+	if receipt.Metamagic == nil || receipt.Metamagic.SeekingRoll == nil || receipt.Metamagic.SeekingRoll.BeforeDie != 5 || receipt.Metamagic.SeekingRoll.NewFace != 1 || receipt.Metamagic.SeekingRoll.Counted != 1 || receipt.Total != 0 || len(receipt.Dice) != 0 || f.sorceryPoints() != "9/10" || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != before {
+		t.Fatalf("miss receipt %+v", receipt)
+	}
+	f.replays(req, result)
+}
+
+func TestIntegrationSeekingPostMissDecision(t *testing.T) {
+	for _, decision := range []string{srd521.RollAccept, srd521.SeekingFirst, srd521.SeekingSecond} {
+		t.Run(decision, func(t *testing.T) {
+			f := newMetamagicTable(t, []string{"seeking-spell", "subtle-spell", "distant-spell", "quickened-spell"}, "ray-of-sickness")
+			f.exec(`UPDATE npcs SET hp=100 WHERE id=$1`, f.target)
+			f.act(combat.EncounterStart, "", f.target, 18, 1)
+			before := campaignSnapshot(t, f.campaign)
+			p := f.cast("ray-of-sickness+subtle-spell", 1)
+			if !p.Available || campaignSnapshot(t, f.campaign) != before {
+				t.Fatalf("cast preview %+v", p)
+			}
+			original := f.request(p, f.target)
+			f.rollsBack(original, []int{2, 18}, actionStages...)
+			original, castResult := f.races(original, 2, 18)
+			cast := receiptAs[srd521.CohortCastReceipt](t, castResult)
+			if cast.SlotLevel != 1 || cast.SlotsAfter != cast.SlotsBefore-1 || cast.Total != 0 || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != 100 || f.ledger().SorceryPointsSpent != 1 || len(f.ledger().SlotsSpent) != 1 || f.ledger().SlotsSpent[0] != 1 {
+				t.Fatalf("held cast %+v ledger %+v", cast, f.ledger())
+			}
+			window := f.encounter().RollWindowOpen()
+			if window == nil || window.Seeking == nil || window.Seeking.CastID != original.ActionID.String() || window.Seeking.Slot != 1 || !slices.Equal(window.Attack.D20s, []int{2, 18}) || !slices.Equal(window.Options, []string{srd521.SeekingFirst, srd521.SeekingSecond, srd521.RollAccept}) {
+				t.Fatalf("window %+v", window)
+			}
+			f.replays(original, castResult)
+			f.refused(game.ActionIntent{Kind: combat.EncounterEndTurn}, combat.RollWaitingReason)
+			choice := game.ActionIntent{Kind: combat.EncounterRollChoice, EntryID: decision}
+			before = campaignSnapshot(t, f.campaign)
+			p = f.previewIntent(choice)
+			if !p.Available || campaignSnapshot(t, f.campaign) != before {
+				t.Fatalf("decision preview %+v", p)
+			}
+			if decision != srd521.RollAccept && !containsCost(p.Costs, srd521.ResourceSorceryPoints, 1) {
+				t.Fatalf("cost %+v", p.Costs)
+			}
+			req := f.request(p, uuid.Nil)
+			faces := []int{}
+			switch decision {
+			case srd521.SeekingFirst:
+				faces = []int{12, 4, 4}
+			case srd521.SeekingSecond:
+				faces = []int{20}
+			}
+			f.rollsBack(req, faces, actionStages[1:]...)
+			req, result := f.races(req, faces...)
+			r := receiptAs[engine.SeekingDecisionReceipt](t, result)
+			if r.CastID != original.ActionID.String() || r.Choice != decision || f.encounter().RollWindowOpen() != nil || f.ledger().SlotsSpent[0] != 1 {
+				t.Fatalf("decision %+v", r)
+			}
+			if decision == srd521.SeekingFirst {
+				if r.Reroll == nil || !slices.Equal(r.Reroll.After, []int{12, 18}) || r.Attack.Damage != 8 || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != 92 || f.ledger().SorceryPointsSpent != 2 || !f.encounter().FocusFoe().Has(srd521.ConditionPoisoned) {
+					t.Fatalf("rerolled %+v ledger %+v", r, f.ledger())
+				}
+			} else if decision == srd521.SeekingSecond {
+				if r.Reroll == nil || !slices.Equal(r.Reroll.After, []int{2, 20}) || r.Attack.Outcome != "miss" || f.ledger().SorceryPointsSpent != 2 || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != 100 {
+					t.Fatalf("second die %+v", r)
+				}
+			} else if r.Reroll != nil || f.ledger().SorceryPointsSpent != 1 || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != 100 {
+				t.Fatalf("decline %+v", r)
+			}
+			f.replays(req, result)
+			f.refused(choice, "No failed roll")
+		})
+	}
+}
+
+func TestIntegrationSeekingPostMissHiddenTargetCanOnlyDecline(t *testing.T) {
+	f := newMetamagicTable(t, []string{"seeking-spell", "subtle-spell", "distant-spell", "quickened-spell"}, "fire-bolt")
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	f.roll(f.request(f.cast("fire-bolt", 0), f.target), 2, 18)
+	choice := game.ActionIntent{Kind: combat.EncounterRollChoice, EntryID: srd521.SeekingFirst}
+	p := f.previewIntent(choice)
+	if !p.Available {
+		t.Fatalf("choice %+v", p)
+	}
+	request := f.request(p, uuid.Nil)
+	f.exec(`UPDATE npcs SET properties=jsonb_set(properties,'{srd521_spell_target,hidden}','true') WHERE id=$1`, f.target)
+	f.refused(choice, "original known target is no longer available")
+	before := campaignSnapshot(t, f.campaign)
+	if _, err := f.featureEngine().ConfirmAction(context.Background(), f.campaign, request); err == nil || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("stale hidden decision accepted %v", err)
+	}
+	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterRollChoice, EntryID: srd521.RollAccept}), uuid.Nil))
+	if f.encounter().RollWindowOpen() != nil || f.ledger().SorceryPointsSpent != 0 {
+		t.Fatal("decline failed")
+	}
+}
+
+func TestIntegrationEmpoweredPostDamageDecision(t *testing.T) {
+	for _, choice := range []string{srd521.EmpoweredAccept, "empowered-spell:1,2"} {
+		t.Run(choice, func(t *testing.T) {
+			f := newMetamagicTable(t, []string{"empowered-spell", "subtle-spell", "distant-spell", "quickened-spell"}, "ray-of-sickness")
+			f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,abilities,charisma}','14') WHERE id=$1`, f.actor)
+			f.exec(`UPDATE npcs SET hp=100 WHERE id=$1`, f.target)
+			f.act(combat.EncounterStart, "", f.target, 18, 1)
+			if f.sheet().Abilities["charisma"].Modifier.Value != 2 {
+				t.Fatal("fixture must have CHA modifier +2")
+			}
+			before := campaignSnapshot(t, f.campaign)
+			p := f.cast("ray-of-sickness+subtle-spell", 2)
+			if !p.Available || campaignSnapshot(t, f.campaign) != before {
+				t.Fatalf("cast preview %+v", p)
+			}
+			original := f.request(p, f.target)
+			faces := []int{18, 16, 8, 7, 3}
+			f.rollsBack(original, faces, actionStages...)
+			original, result := f.races(original, faces...)
+			cast := receiptAs[srd521.CohortCastReceipt](t, result)
+			if cast.SlotsAfter != cast.SlotsBefore-1 || cast.Total != 0 || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != 100 || f.ledger().SorceryPointsSpent != 1 || len(f.ledger().SlotsSpent) < 2 || f.ledger().SlotsSpent[1] != 1 {
+				t.Fatalf("held cast %+v ledger %+v", cast, f.ledger())
+			}
+			w := f.encounter().RollWindowOpen()
+			if w == nil || w.Empowered == nil || w.Empowered.CastID != original.ActionID.String() || w.Empowered.Limit != 2 || w.Empowered.Sides != 8 || !slices.Equal(w.Attack.DamageDice, []int{8, 7, 3}) || w.Attack.DamageType != "poison" || f.encounter().FocusFoe().Has(srd521.ConditionPoisoned) {
+				t.Fatalf("held %+v", w)
+			}
+			f.replays(original, result)
+			f.refused(game.ActionIntent{Kind: combat.EncounterEndTurn}, combat.RollWaitingReason)
+			for _, bad := range []string{"empowered-spell:1,2,3", "empowered-spell:1,1", "empowered-spell:4", "empowered-spell:0", "empowered-spell:2,1", "seeking-first", srd521.RollAccept} {
+				f.refused(game.ActionIntent{Kind: combat.EncounterRollChoice, EntryID: bad}, "distinct original damage dice")
+			}
+			intent := game.ActionIntent{Kind: combat.EncounterRollChoice, EntryID: choice}
+			before = campaignSnapshot(t, f.campaign)
+			p = f.previewIntent(intent)
+			if !p.Available || campaignSnapshot(t, f.campaign) != before || (choice != srd521.EmpoweredAccept && !containsCost(p.Costs, srd521.ResourceSorceryPoints, 1)) {
+				t.Fatalf("preview %+v", p)
+			}
+			req := f.request(p, uuid.Nil)
+			// A target revision changes after preparing, then is restored before retry.
+			f.exec(`UPDATE npcs SET properties=jsonb_set(properties,'{srd521_spell_target,hidden}','true') WHERE id=$1`, f.target)
+			f.refused(intent, "original known target is no longer available")
+			stale := campaignSnapshot(t, f.campaign)
+			if _, err := f.featureEngine().ConfirmAction(context.Background(), f.campaign, req); err == nil || campaignSnapshot(t, f.campaign) != stale {
+				t.Fatalf("stale decision accepted: %v", err)
+			}
+			f.exec(`UPDATE npcs SET properties=jsonb_set(properties,'{srd521_spell_target,hidden}','false') WHERE id=$1`, f.target)
+			req = f.request(f.previewIntent(intent), uuid.Nil)
+			faces = nil
+			wantDamage, wantSpent := 18, 1
+			if choice != srd521.EmpoweredAccept {
+				faces = []int{1, 2}
+				wantDamage, wantSpent = 6, 2
+			}
+			f.rollsBack(req, faces, actionStages[1:]...)
+			req, result = f.races(req, faces...)
+			r := receiptAs[engine.EmpoweredDecisionReceipt](t, result)
+			if r.CastID != original.ActionID.String() || r.Choice != choice || r.Attack.Damage != wantDamage || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != 100-wantDamage || f.ledger().SorceryPointsSpent != wantSpent || f.ledger().SlotsSpent[1] != 1 || f.encounter().RollWindowOpen() != nil || !f.encounter().FocusFoe().Has(srd521.ConditionPoisoned) {
+				t.Fatalf("settlement %+v ledger %+v", r, f.ledger())
+			}
+			if choice != srd521.EmpoweredAccept {
+				if r.Reroll == nil || !slices.Equal(r.Reroll.Before, []int{8, 7, 3}) || !slices.Equal(r.Reroll.After, []int{1, 2, 3}) || r.PointsBefore != 9 || r.PointsAfter != 8 {
+					t.Fatalf("must use replacements %+v", r)
+				}
+			} else if r.Reroll != nil || r.PointsBefore != 9 || r.PointsAfter != 9 {
+				t.Fatalf("decline %+v", r)
+			}
+			f.replays(req, result)
+			f.refused(intent, "No failed roll")
+		})
 	}
 }

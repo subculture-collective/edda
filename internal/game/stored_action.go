@@ -92,7 +92,8 @@ type StoredAction struct {
 	TravelParty   *TravelParty        `json:"-"`
 	TravelMembers []TravelPartyMember `json:"-"`
 	// Cohort is the server-only part of a spell cohort cast.
-	Cohort *CohortPlan
+	Cohort        *CohortPlan
+	SeekingTarget *CohortTarget `json:"-"`
 	// MagicWeapon is the live Magic Weapon bonus on the attacking weapon.
 	MagicWeapon int
 	// SacredWeapon is the live Sacred Weapon bonus to its attack rolls.
@@ -172,6 +173,9 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 			return prepareBless(ctx, database, campaign, pc, intent, lock)
 		}
 		return prepareStoredSpell(ctx, database, campaign, pc, intent, lock)
+	}
+	if intent.Kind == srd521.ItemUse && strings.Contains(intent.EntryID, ":lamp-") {
+		return prepareLamp(ctx, database, campaign, pc, intent, lock)
 	}
 	if srd521.IsItemActivation(intent.Kind) {
 		return prepareItemActivation(ctx, database, campaign, pc, intent, lock)

@@ -138,7 +138,11 @@ func slicesContainsInstance(a *combat.EncounterActor, id, source string) bool {
 // when the grease appears. A creature that fails falls Prone; one the
 // encounter doesn't track has no condition to keep, so the receipt says so.
 func applyGrease(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, area srd521.AreaSpell, ruled *game.CohortArea, encounter *combat.Encounter, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
-	r.Results = append(r.Results, srd521.CohortResult{Target: "Grease", Outcome: "nonflammable grease covers the ruled 10-foot square of ground, Difficult Terrain, for 1 minute; a creature that enters first on a turn or ends its turn there saves or falls Prone; ruled in it: " + ruled.Names()})
+	duration := "1 minute"
+	if r.Metamagic.ExtendsSpell(srd521.GreaseSpell) {
+		duration = "2 minutes"
+	}
+	r.Results = append(r.Results, srd521.CohortResult{Target: "Grease", Outcome: "nonflammable grease covers the ruled 10-foot square of ground, Difficult Terrain, for " + duration + "; a creature that enters first on a turn or ends its turn there saves or falls Prone; ruled in it: " + ruled.Names()})
 	for _, t := range ruled.Creatures {
 		a := encounterActor(encounter, t.ID)
 		if a != nil && a.IsProne() {
@@ -214,7 +218,12 @@ func confirmFeatherFall(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	if len(targets) < 1 || len(targets) > srd521.FeatherFallTargets {
 		return ErrActionRefresh
 	}
-	effect, err := json.Marshal(srd521.FeatherFallEffect{CastID: request.ActionID.String(), CasterID: pc.ID.String(), StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.FeatherFallSeconds})
+	duration := srd521.FeatherFallSeconds
+	extended := r.Metamagic.ExtendsSpell(srd521.FeatherFallSpell)
+	if extended {
+		duration = srd521.ExtendedOwnedSpellDuration(srd521.FeatherFallSpell)
+	}
+	effect, err := json.Marshal(srd521.FeatherFallEffect{Extended: extended, CastID: request.ActionID.String(), CasterID: pc.ID.String(), StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + duration})
 	if err != nil {
 		return err
 	}
@@ -229,7 +238,7 @@ func confirmFeatherFall(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if tag.RowsAffected() != 1 {
 			return ErrActionRefresh
 		}
-		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: fmt.Sprintf("descends %d feet each round for 1 minute: if it lands before the minute ends it takes no falling damage and doesn't fall Prone, and the spell ends for it", srd521.FeatherFallDescentFeet)})
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: fmt.Sprintf("descends %d feet each round for up to %d seconds: if it lands before the spell ends it takes no falling damage and doesn't fall Prone, and the spell ends for it", srd521.FeatherFallDescentFeet, duration)})
 	}
 	return nil
 }

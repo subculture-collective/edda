@@ -51,6 +51,8 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, game.BurningHazardKey)
 	delete(stats, game.SuffocationKey)
 	delete(stats, srd521.CommuneNatureKey)
+	delete(stats, game.MagicAuraKey)
+	delete(stats, game.MagicAuraTouchKey)
 	delete(stats, srd521.LegendLoreKey)
 	delete(stats, srd521.IdentifyTouchKey)
 	delete(stats, srd521.ContactRulingKey)
@@ -143,6 +145,7 @@ func npcToResponse(n statedb.Npc) api.NPCResponse {
 	delete(properties, srd521.ResistancesKey)
 	delete(properties, srd521.SpeakDeadTargetKey)
 	delete(properties, game.FlameExposureKey)
+	delete(properties, game.MagicAuraKey)
 	return api.NPCResponse{
 		ID:          dbutil.FromPgtype(n.ID).String(),
 		CampaignID:  dbutil.FromPgtype(n.CampaignID).String(),

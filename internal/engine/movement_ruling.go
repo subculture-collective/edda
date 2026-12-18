@@ -18,6 +18,9 @@ func (e *Engine) DeclareMovementStep(ctx context.Context, campaign, owner uuid.U
 	if owner == uuid.Nil {
 		return ErrRulingNotFound
 	}
+	if r.IceID != nil {
+		return RulingRefusal{Reason: "An ice ruling ID is server owned."}
+	}
 	if err := r.Validate(); err != nil {
 		return RulingRefusal{Reason: err.Error()}
 	}
@@ -37,8 +40,29 @@ func (e *Engine) DeclareMovementStep(ctx context.Context, campaign, owner uuid.U
 	if err != nil {
 		return err
 	}
-	if c.Status != domain.CampaignStatusActive || pc.Status != "active" || pc.CurrentLocationID == nil || *pc.CurrentLocationID != r.Location || game.MovementRulingRevision(pc, encounter) != r.Revision {
+	current, err := game.ReadMovementRuling(pc.Stats)
+	if err != nil {
+		return err
+	}
+	iceRule := r.Ice != "" || encounter.IceTracked() || current != nil && current.Ice != ""
+	if c.Status != domain.CampaignStatusActive || pc.Status != "active" || pc.CurrentLocationID == nil || *pc.CurrentLocationID != r.Location || func() bool {
+		if iceRule {
+			return game.IceDeclarationRevision(pc, encounter) != r.Revision
+		}
+		return game.MovementRulingRevision(pc, encounter) != r.Revision
+	}() {
 		return RulingRefusal{Reason: "Refresh the current movement scene before ruling.", Conflict: true}
+	}
+	if iceRule {
+		if r.Ice == "" {
+			return RulingRefusal{Reason: "Explicit ice transition required."}
+		}
+		if err := encounter.IceStep(pc.ID, *pc.CurrentLocationID, r.Ice, r.IceStepKind); err != nil {
+			return RulingRefusal{Reason: err.Error()}
+		}
+		r.Revision = game.MovementRulingRevision(pc, encounter)
+		id := uuid.New()
+		r.IceID = &id
 	}
 	raw, err := json.Marshal(r)
 	if err != nil {
@@ -47,5 +71,9 @@ func (e *Engine) DeclareMovementStep(ctx context.Context, campaign, owner uuid.U
 	if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_movement_step}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, raw, pc.ID, campaign); err != nil {
 		return err
 	}
-	return recordRuling(ctx, tx, campaign, "gm_declare_movement_step", r, fmt.Sprintf("GM ruling: next %s step, check %s.", r.Mode, r.Check))
+	text := fmt.Sprintf("GM ruling: next %s step, check %s.", r.Mode, r.Check)
+	if r.Ice != "" {
+		text += fmt.Sprintf(" Known ice %s, actual next action %s.", r.Ice, r.IceStepKind)
+	}
+	return recordRuling(ctx, tx, campaign, "gm_declare_movement_step", r, text)
 }

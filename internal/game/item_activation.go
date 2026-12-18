@@ -20,6 +20,7 @@ import (
 // ItemPlan is the server-only part of an item action: the item row, the
 // actor's other attunements and what the use costs.
 type ItemPlan struct {
+	Lamp         *LampPlan
 	Book         *BookConsultation
 	Writing      *WritingPlan
 	Tool         *srd521.ToolRoll
@@ -407,7 +408,7 @@ func (s *StoredAction) SpendKind(intent ActionIntent) string {
 		return srd521.ItemUseBonus
 	}
 	// A Utilize may be paid for with Haste's extra action.
-	if s.Item != nil && intent.Kind == srd521.ItemUse && srd521.ItemActivation(s.Item.Record.ID) == srd521.ActionUtilize {
+	if s.Item != nil && intent.Kind == srd521.ItemUse && (s.Item.Lamp != nil || srd521.ItemActivation(s.Item.Record.ID) == srd521.ActionUtilize) {
 		return combat.EncounterUtilize
 	}
 	return SpendKind(intent)

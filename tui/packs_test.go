@@ -553,3 +553,40 @@ func TestTUITacticalMasterWeapons(t *testing.T) {
 		t.Fatal("substitution retry changed")
 	}
 }
+
+func (m *packMock) PreviewLamp(_ context.Context, _, id uuid.UUID, ignite bool) (*game.ActionPreview, error) {
+	mode := "extinguish"
+	if ignite {
+		mode = "ignite"
+	}
+	return &game.ActionPreview{Available: true, ExpectedRevision: "lamp", Intent: game.ActionIntent{Kind: srd521.ItemUse, EntryID: id.String() + ":lamp-" + mode}}, nil
+}
+func TestTUILamp(t *testing.T) {
+	m := &packMock{}
+	m.fail = true
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 400, Height: 80})
+	a = model.(App)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	id := uuid.New().String()
+	send("/lamp " + id + " ignite")
+	send("/cancel-lamp")
+	send("/confirm-lamp")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	send("/lamp " + id + " ignite")
+	send("/confirm-lamp")
+	m.fail = false
+	send("/confirm-lamp")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].Intent.EntryID != id+":lamp-ignite" || a.records.pack != nil {
+		t.Fatal("lamp retry", m.requests)
+	}
+}

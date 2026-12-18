@@ -144,6 +144,7 @@ type CohortSpell struct {
 }
 
 var cohortSpells = []CohortSpell{
+	{ID: MagicAuraSpell, Label: "Arcanist’s Magic Aura", Level: 2, Casting: CastingAction, RangeFeet: 5, Somatic: true, MaterialText: "a small square of silk"},
 	{ID: SacredFlameSpell, Label: "Sacred Flame", Casting: CastingAction, RangeFeet: 60, Somatic: true},
 	{ID: SpareTheDyingSpell, Label: "Spare the Dying", Casting: CastingAction, RangeFeet: 15, Somatic: true},
 	{ID: AidSpell, Label: "Aid", Level: 2, Casting: CastingAction, RangeFeet: 30, Somatic: true, MaterialText: "a strip of white cloth", MaxTargets: 3},
@@ -211,6 +212,8 @@ func (s CohortSpell) Choices() []SpellChoice {
 		out = append(out, SpellChoice{CohortRitual, "Cast as a Ritual (10 minutes longer; no slot)", true})
 	}
 	switch s.ID {
+	case MagicAuraSpell:
+		out = append(out, FalseAuraChoices()...)
 	case DetectEvilGoodSpell, DetectPoisonSpell:
 		out = append(out, SpellChoice{CohortSense, "Sense again while concentrating (no cost)", true})
 	case LocateCreatureSpell:
@@ -294,6 +297,13 @@ func ParseCohortEntry(entry string) (CohortSpell, string, bool) {
 	if id == LegendLoreSpell {
 		_, valid := LegendLoreChoice(choice)
 		return spell, choice, valid
+	}
+	if ChainCast(choice) {
+		if id != FindFamiliarSpell {
+			return spell, choice, false
+		}
+		spell.Casting = CastingAction
+		return spell, choice, true
 	}
 	// The caster's own access decides a free casting (CohortAccessReason).
 	if FreeCast(choice) {
@@ -895,6 +905,8 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 		r.SlotLevel = slot
 	case choice == CohortShadows || choice == CohortVigor || choice == CohortOneShadows:
 		r.SlotLevel = slot
+	case ChainCast(choice):
+		r.SlotLevel = spell.Level
 	case choice == CohortWhispersGrave:
 		r.SlotLevel = spell.Level
 	case choice == ContactPatronChoice:
@@ -978,6 +990,9 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	case choice == CohortOneShadows:
 		cost += "; One with Shadows, on yourself in Dim Light or Darkness, no spell slot"
 		r.SourceIDs = append(r.SourceIDs, oneWithShadowsSource)
+	case ChainCast(choice):
+		cost += "; Pact of the Chain, no spell slot"
+		r.SourceIDs = append(r.SourceIDs, PactOfTheChainSource)
 	case choice == CohortWhispersGrave:
 		cost += "; Whispers of the Grave, no spell slot"
 		r.SourceIDs = append(r.SourceIDs, WhispersGraveSource)

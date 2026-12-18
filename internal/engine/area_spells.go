@@ -457,6 +457,7 @@ func spellAttackFacts(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc d
 		if ranged {
 			facts.Disadvantage = game.AcidArrowDisadvantage(encounter)
 		}
+		facts.AttackerBane = encounter.BaneOn(pc.ID)
 	} else {
 		conditions, err := srd521.DecodeConditions(pc.Stats)
 		if err != nil {
@@ -475,6 +476,46 @@ func spellAttackFacts(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc d
 
 // confirmSpellAttack rolls one spell attack cantrip and applies its damage and
 // rider on a hit.
+func spellAttackArmorClass(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, t game.CohortTarget, encounter *combat.Encounter, now int) (int, error) {
+	actor := encounterActor(encounter, t.ID)
+	var ac, cover int
+	switch {
+	case t.Kind == "object" && t.Object != nil:
+		ac, cover = t.Object.ArmorClass, combat.Space{Cover: t.Object.Cover}.CoverBonus()
+	case t.Kind == "creature" && t.Defense != nil:
+		ac, cover = t.Defense.ArmorClass, combat.Space{Cover: t.Cover}.CoverBonus()
+		if actor != nil {
+			cover = encounter.Space.CoverBonus()
+			if encounter.Bandit != nil {
+				m, _, err := encounter.Bandit.Record()
+				if err != nil {
+					return 0, ErrActionRefresh
+				}
+				ac = m.AC
+			}
+			if encounter.Beast != nil {
+				m, err := encounter.Beast.Pinned()
+				if err != nil {
+					return 0, ErrActionRefresh
+				}
+				ac = m.AC
+			}
+		}
+		faith, err := game.ReadFaithEffect(ctx, tx, campaignID, t.ID, now)
+		if err != nil {
+			return 0, err
+		}
+		if faith != nil {
+			ac += 2
+		}
+		// Slow takes 2 off its Armor Class.
+		ac -= encounter.ArmorPenalty(t.ID)
+	default:
+		return 0, ErrActionRefresh
+	}
+	return ac + cover, nil
+}
+
 func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, plan *game.CohortPlan, t game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dice srd521.Dice) ([]int, error) {
 	spell := plan.Spell
 	cantrip, _ := srd521.AttackSpellByID(spell.ID)
@@ -495,40 +536,9 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, ErrActionRefresh
 		}
 	}
-	var ac, cover int
-	switch {
-	case t.Kind == "object" && t.Object != nil:
-		ac, cover = t.Object.ArmorClass, combat.Space{Cover: t.Object.Cover}.CoverBonus()
-	case t.Kind == "creature" && t.Defense != nil:
-		ac, cover = t.Defense.ArmorClass, combat.Space{Cover: t.Cover}.CoverBonus()
-		if actor != nil {
-			cover = encounter.Space.CoverBonus()
-			if encounter.Bandit != nil {
-				m, _, err := encounter.Bandit.Record()
-				if err != nil {
-					return nil, ErrActionRefresh
-				}
-				ac = m.AC
-			}
-			if encounter.Beast != nil {
-				m, err := encounter.Beast.Pinned()
-				if err != nil {
-					return nil, ErrActionRefresh
-				}
-				ac = m.AC
-			}
-		}
-		faith, err := game.ReadFaithEffect(ctx, tx, campaignID, t.ID, now)
-		if err != nil {
-			return nil, err
-		}
-		if faith != nil {
-			ac += 2
-		}
-		// Slow takes 2 off its Armor Class.
-		ac -= encounter.ArmorPenalty(t.ID)
-	default:
-		return nil, ErrActionRefresh
+	ac, err := spellAttackArmorClass(ctx, tx, campaignID, t, encounter, now)
+	if err != nil {
+		return nil, err
 	}
 	facts, sources, err := spellAttackFacts(ctx, tx, campaignID, pc, t, cantrip.Ranged, encounter, now)
 	if err != nil {
@@ -539,17 +549,21 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	if plan.Choice == srd521.CohortRepeat {
 		slot = plan.RepeatSlot
 	}
-	attack, err := srd521.ResolveChoiceSpellAttack(sheet, spell, plan.Level, slot, damageType, ac+cover, facts, dice)
+	attack, err := srd521.ResolveChoiceSpellAttack(sheet, spell, plan.Level, slot, damageType, ac, facts, dice)
 	if err != nil {
 		return nil, err
 	}
 	// Seeking Spell rolls a missed attack again, once, and keeps the new roll.
 	metamagicNote := ""
 	if m := plan.Metamagic; attack.Outcome == "miss" && m.Has("seeking-spell") && !m.Seeking {
-		m.Seeking, metamagicNote = true, fmt.Sprintf(" (Seeking Spell rolls the miss, d20 %d, again)", attack.Die)
-		if attack, err = srd521.ResolveChoiceSpellAttack(sheet, spell, plan.Level, slot, damageType, ac+cover, facts, dice); err != nil {
+		metamagicNote = fmt.Sprintf(" (Seeking Spell rolls the miss, d20 %d, again)", attack.Die)
+		var reroll *srd521.SeekingReroll
+		if attack, reroll, err = srd521.ResolveSeekingSpellAttack(sheet, spell, plan.Level, slot, ac, facts, attack, m.Plan, dice); err != nil {
 			return nil, err
 		}
+		m.Seeking, m.Plan.SeekingRoll = true, reroll
+		m.Plan.SourceIDs = append(m.Plan.SourceIDs, srd521.SeekingRerollSource, srd521.SeekingNewFaceSource)
+		r.SourceIDs = append(r.SourceIDs, srd521.SeekingRerollSource, srd521.SeekingNewFaceSource)
 	}
 	// Empowered Spell rolls the lowest damage dice of the first hit again.
 	if m := plan.Metamagic; attack.Outcome != "miss" && m.Has("empowered-spell") && !m.Empowered {
@@ -564,6 +578,10 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			metamagicNote += srd521.EmpowerNote(e)
 		}
 	}
+	if m := plan.Metamagic; m != nil {
+		cantrip.Type = srd521.TransmutedDamageType(m.Plan, cantrip.Type)
+		attack.DamageType = cantrip.Type
+	}
 	attack.SourceIDs = append(attack.SourceIDs, sources...)
 	if encounter != nil && encounter.Status == "active" {
 		// A spell attack roll spends an Advantage rider that lasts for one
@@ -571,6 +589,20 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		encounter.SpendAdvantageAgainst(t.ID, pc.ID)
 		encounter.EndHide(srd521.HideEndAttack)
 	}
+	if attack.Outcome == "miss" && openSeekingWindow(pc, sheet, plan, t, encounter, request, attack, facts) {
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: fmt.Sprintf("miss (d20 %d, total %d). Seeking Spell awaits your choice; no damage or reroll yet. /seeking-reroll [first|second] or /seeking-decline", attack.Die, attack.Total)})
+		return nil, nil
+	}
+	if openEmpoweredWindow(pc, sheet, plan, t, encounter, request, attack, now) {
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: fmt.Sprintf("%s: original %s damage dice %v await your choice; no damage has applied. /empowered-reroll 1,2 or /empowered-decline", attack.Outcome, attack.DamageType, attack.DamageDice)})
+		return nil, nil
+	}
+	return finishResolvedSpellAttack(ctx, tx, campaignID, pc, sheet, plan, t, encounter, request, r, attack, cantrip, now, metamagicNote, dice)
+}
+
+func finishResolvedSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, plan *game.CohortPlan, t game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, attack *srd521.AttackReceipt, cantrip srd521.AttackSpell, now int, metamagicNote string, dice srd521.Dice) ([]int, error) {
+	spell := plan.Spell
+	actor := encounterActor(encounter, t.ID)
 	r.Dice, r.Total = append(r.Dice, attack.DamageDice...), r.Total+attack.Damage
 	outcome := fmt.Sprintf("%s (d20 %d, total %d)", attack.Outcome, attack.Die, attack.Total) + metamagicNote
 	if note := attack.RollNote(); note != "" {
@@ -779,6 +811,11 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		}
 		if err := empowerArea(plan, area, rolls, r, dice); err != nil {
 			return err
+		}
+		if m := plan.Metamagic; m != nil {
+			for i := range rolls {
+				rolls[i].Type = srd521.TransmutedDamageType(m.Plan, rolls[i].Type)
+			}
 		}
 		for _, roll := range rolls {
 			r.Dice = append(r.Dice, roll.Dice...)
@@ -1015,6 +1052,8 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		span := srd521.GreaseSeconds
 		if spell.ID == srd521.ZoneOfTruthSpell {
 			span = srd521.ZoneOfTruthSeconds
+		} else if r.Metamagic.ExtendsSpell(srd521.GreaseSpell) {
+			span = srd521.ExtendedOwnedSpellDuration(srd521.GreaseSpell)
 		}
 		rounds := span / 6
 		zone := &combat.SpellZone{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, Slot: r.SlotLevel, Members: members, Saved: map[string]string{}, Round: encounter.Round, Turn: encounter.Turn, DC: dc, EndsRound: encounter.Round + rounds, EndsTurn: encounter.Turn, Bound: truthBound}

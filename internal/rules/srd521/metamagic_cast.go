@@ -39,13 +39,14 @@ import (
 // Careful, Heightened and Empowered Spell are played on the area spells the
 // shared area resolver rolls (metamagicAreaSpells), Seeking and Empowered
 // Spell on the spell attacks the shared attack resolver rolls
-// (metamagicAttackSpells). Transmuted Spell stays unplayed.
+// (metamagicAttackSpells). Transmuted Spell uses an explicit from>to damage choice on qualified damage owners; Twinned Spell stays unplayed.
 
 // MetamagicPick is one option named on a cast, with the creatures it names.
 type MetamagicPick struct {
-	Waive   bool     `json:"waive,omitempty"`
-	Option  string   `json:"option"`
-	Targets []string `json:"targets,omitempty"`
+	Waive         bool                 `json:"waive,omitempty"`
+	Option        string               `json:"option"`
+	Targets       []string             `json:"targets,omitempty"`
+	Transmutation *DamageTransmutation `json:"transmutation,omitempty"`
 }
 
 // SplitMetamagicEntry splits the Metamagic options off a cast entry. An entry
@@ -64,7 +65,12 @@ func SplitMetamagicEntry(entry string) (string, []MetamagicPick, bool) {
 			return "", nil, false
 		}
 		pick := MetamagicPick{Option: option, Waive: waive}
-		if named {
+		if option == "transmuted-spell" {
+			var valid bool
+			if pick.Transmutation, valid = parseTransmutation(ids); !named || !valid {
+				return "", nil, false
+			}
+		} else if named {
 			if option != "careful-spell" && option != "heightened-spell" {
 				return "", nil, false
 			}
@@ -148,6 +154,25 @@ func MetamagicComponentsFor(b *Build, spell CohortSpell, choice string, picks []
 // metamagicDayCap is Extended Spell's longest duration: 24 hours.
 const metamagicDayCap = 24 * 60 * 60
 
+// ExtendedOwnedSpellDuration returns the exact duration for the distinct
+// timed item and reaction writers. It never guesses from the spell list.
+func ExtendedOwnedSpellDuration(spell string) int {
+	switch spell {
+	case MagicWeaponSpell:
+		return min(metamagicDayCap, 2*MagicWeaponDurationSeconds)
+	case FeatherFallSpell:
+		return min(metamagicDayCap, 2*FeatherFallSeconds)
+	case GreaseSpell:
+		return min(metamagicDayCap, 2*GreaseSeconds)
+	}
+	return 0
+}
+
+// ExtendsSpell is true even when Arcane Apotheosis waived the point cost.
+func (p *MetamagicPlan) ExtendsSpell(spell string) bool {
+	return p != nil && p.Spell == spell && slices.ContainsFunc(p.Charges, func(c MetamagicCharge) bool { return c.Option == "extended-spell" })
+}
+
 // MetamagicCharismaLimit is how many creatures Careful Spell protects and how
 // many dice Empowered Spell rolls again: the Charisma modifier, at least 1.
 func MetamagicCharismaLimit(sheet *CharacterSheet) int {
@@ -210,4 +235,13 @@ func MetamagicWaiver(picks []MetamagicPick) string {
 		}
 	}
 	return ""
+}
+
+func MetamagicTransmutation(picks []MetamagicPick) *DamageTransmutation {
+	for _, p := range picks {
+		if p.Option == "transmuted-spell" {
+			return p.Transmutation
+		}
+	}
+	return nil
 }

@@ -689,3 +689,56 @@ either spell keeps its usual one action and one slot. A target can still be
 selected alone. Power Word Heal uses its existing eligible player characters
 and does not add another player character to a running encounter. Its
 separate stand-with-Reaction mode remains single-target.
+
+### Arcanist’s Magic Aura: touch and duration
+
+For an entitled Wizard, the GM may declare actual touch of one known target
+with `PUT /campaigns/{id}/character/magic-aura-touch`:
+
+```json
+{"actor_id":"<Wizard UUID>","ruling":{"target_id":"<known target UUID>","kind":"object","touch":true}}
+```
+
+Use `kind: "creature"` for a willing creature. An object must have its
+existing world-object ruling and be neither worn nor carried. The touch
+authorization applies to the current caster, scene and campaign second; range
+alone does not authorize touch. The Wizard confirms the spell through the
+ordinary spell preview. In the TUI use `/spell arcanists-magic-aura slot=2 1`
+for a creature, or add the exact object choice after the spell ID, for example
+`/spell arcanists-magic-aura:appear-transmutation slot=2 1`.
+
+The cast records the appropriate illusion source for 24 hours. Only the
+same caster affecting the same target on 30 consecutive campaign days makes
+it last until dispelled. Same-day recasts do not advance the count, and a
+skipped day resets it. The preview can report the caster’s own previous
+effect active, expired, or lasting until dispelled. False Aura changes only
+[Detect Magic’s](detect-magic.md) apparent result for a known object; the Mask
+creature-type reader is separate.
+
+### Slippery ice step (SRD 5.2.1, p. 195)
+
+For the ordinary grounded two-actor encounter, the owner can explicitly
+adjudicate the next five-foot movement as entering ice from dry ground.
+The ruling identifies the exact current actor, encounter, location and
+movement action (step, approach or retreat), not a guessed map coordinate.
+Once entered, every later movement must be explicitly ruled as staying,
+leaving, entering again or staying outside. Where the step is on or enters
+ice it costs Difficult Terrain, once even when another terrain cause
+overlaps. A leaving step is charged for the ice traversed from its
+confirmed occupied space. Prone crawling retains its separate movement cost.
+
+The actual paid step entering ice for the first time during a turn calls for
+a DC 10 Dexterity saving throw; failure applies Prone. Further entry in the
+same turn does not duplicate it. A later own turn beginning on confirmed
+ice independently requires the save, whether or not the creature is already
+Prone. Outcomes and occupancy commit with the existing encounter and action
+receipt, and replay never rerolls. A preview or unspent step cannot advance
+occupancy. This fixture does not infer ice from weather or identify hidden
+paths. Flight, teleportation, mounts, dragged movement and other unsupported
+position changes cannot silently change the tracked player's occupancy; no
+thin ice thickness, load, breakage, or general occupancy map is claimed.
+
+Web: GM rulings → Slippery ice step, choose exact movement and transition,
+review and confirm the ruling, then separately preview and confirm movement.
+TUI: /gm ice enter|stay|leave|outside step|approach|retreat,
+/confirm-gm, then the corresponding movement action.
