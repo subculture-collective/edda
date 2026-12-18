@@ -454,7 +454,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		p.Targets = []ActionTarget{{ID: pc.ID, Label: pc.Name + " (self; touch)"}}
 		p.Options = []string{"Cure Wounds; self only in the two-actor encounter; verbal and somatic components; 2d8 + Wisdom capped at maximum HP; one level 1 slot; Magic action."}
 	}
-	if active && intent.Kind == srd521.SpellCast && intent.EntryID == srd521.BlessSpell && len(p.Targets) > 0 {
+	if active && intent.Kind == srd521.SpellCast && (intent.EntryID == srd521.BlessSpell || intent.EntryID == srd521.PaladinBlessEntry) && len(p.Targets) > 0 {
 		result.HealingTargets = nil
 		p.Targets = p.Targets[:1]
 		p.Options = append(p.Options, "Only yourself in the two-actor encounter.")

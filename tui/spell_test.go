@@ -496,3 +496,39 @@ func TestTUIContactOtherPlaneQuestion(t *testing.T) {
 		t.Fatal("retry identity changed")
 	}
 }
+
+func TestTUIPaladinBlessUsesFourRecipientIDs(t *testing.T) {
+	m := &spellMock{max: 4}
+	for _, label := range []string{"Self", "Known one", "Known two", "Known three", "Known four"} {
+		m.targets = append(m.targets, game.ActionTarget{ID: uuid.New(), Label: label})
+	}
+	model, _ := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil).Update(tea.WindowSizeMsg{Width: 200, Height: 60})
+	a := model.(App)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	const cmd = "/spell paladin-bless slot=2 1 2 3 4"
+	send("/spell paladin-bless slot=2 1 2 3 4 5")
+	if a.spellRequest != nil {
+		t.Fatal("five-recipient choice bound")
+	}
+	send(cmd)
+	send("/cancel-spell")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	send(cmd)
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) ||
+		m.requests[0].Intent.EntryID != srd521.PaladinBlessEntry || m.requests[0].Intent.SlotLevel != 2 || len(m.requests[0].TargetIDs) != 4 {
+		t.Fatalf("Bless retry: %+v", m.requests)
+	}
+}

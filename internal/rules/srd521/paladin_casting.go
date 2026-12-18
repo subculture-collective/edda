@@ -17,6 +17,7 @@ import (
 // PaladinCastProfile beside the class feature fixture, naming the prepared
 // spells.
 const (
+	PaladinBlessEntry  = "paladin-bless"
 	PaladinCastProfile = "paladin-cast-isolated-v1"
 )
 
@@ -57,14 +58,14 @@ func validatePaladinCasting(b *Build, level int) error {
 	for i, id := range f.Spells {
 		_, cohort := CohortSpellByID(id)
 		listed, onList := PaladinListSpell(id)
-		if !cohort || !onList || slices.Contains(f.Spells[:i], id) || slots[listed.Level-1] == 0 {
+		if (!cohort && id != BlessSpell) || !onList || slices.Contains(f.Spells[:i], id) || slots[listed.Level-1] == 0 {
 			return fmt.Errorf("invalid prepared Paladin spell %q", id)
 		}
 	}
 	if len(f.Spells) > PaladinPreparedCount(level) {
 		return fmt.Errorf("too many prepared Paladin spells")
 	}
-	if c.Concentration != nil && !validCohortConcentration(c.Concentration) {
+	if c.Concentration != nil && !validCohortConcentration(c.Concentration) && !validPaladinBless(c.Concentration, level, f.Spells) {
 		return fmt.Errorf("invalid saved concentration")
 	}
 	return nil
@@ -81,6 +82,19 @@ func projectPaladinCasting(sheet *CharacterSheet, b *Build, level int) error {
 	sheet.Spellcasting = &Spellcasting{Ability: "charisma", Modifier: sheet.Abilities["charisma"].Modifier, Spells: []Spell{}}
 	slots := RangerSlots(level)
 	for _, id := range b.Casting.SpellCohort.Spells {
+		if id == BlessSpell {
+			prepared := blessSpell(b.Casting)
+			prepared.ID = PaladinBlessEntry
+			prepared.SlotLevels = nil
+			for l, n := range slots {
+				if n > 0 {
+					prepared.SlotLevels = append(prepared.SlotLevels, l+1)
+				}
+			}
+			sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, prepared)
+			continue
+		}
+
 		spell, _ := CohortSpellByID(id)
 		levels := []int{}
 		for l := max(1, spell.Level); spell.Level > 0 && l <= 9; l++ {
@@ -104,4 +118,17 @@ func projectPaladinCasting(sheet *CharacterSheet, b *Build, level int) error {
 	}
 	sheet.Concentration = b.Casting.Concentration
 	return nil
+}
+
+// PaladinBlessEligible is an exact class-feature spell entitlement; no
+// fighter/Cleric capability or mere catalogue entry authorizes it.
+func PaladinBlessEligible(b *Build, sheet *CharacterSheet) bool {
+	return isPaladinCaster(b) && PaladinLevel(sheet) > 0 && b.Casting.SpellCohort.Profile == PaladinCastProfile &&
+		b.Casting.SpellCohort.Entitled && slices.Contains(b.Casting.SpellCohort.Spells, BlessSpell)
+}
+
+func validPaladinBless(c *Concentration, level int, prepared []string) bool {
+	return c.Spell == BlessSpell && c.ID != "" && c.BlessSlot >= 1 && c.BlessSlot <= 5 && RangerSlots(level)[c.BlessSlot-1] > 0 &&
+		slices.Contains(prepared, BlessSpell) && c.StartedAt >= 0 && c.ExpiresAt-c.StartedAt == BlessDurationSeconds &&
+		c.RecipientID == "" && c.Choice == "" && !c.Extended && validBlessCount(c.RecipientIDs, c.BlessSlot+2)
 }

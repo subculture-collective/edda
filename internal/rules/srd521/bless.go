@@ -71,8 +71,10 @@ func blessSpell(c *CastingBuild) Spell {
 }
 
 // validBlessRecipients requires one to three distinct, non-empty recipients.
-func validBlessRecipients(ids []string) bool {
-	if len(ids) < 1 || len(ids) > BlessMaxRecipients {
+func validBlessRecipients(ids []string) bool { return validBlessCount(ids, BlessMaxRecipients) }
+
+func validBlessCount(ids []string, maximum int) bool {
+	if len(ids) < 1 || len(ids) > maximum {
 		return false
 	}
 	for i, id := range ids {
@@ -87,6 +89,7 @@ func validBlessRecipients(ids []string) bool {
 // from the server's revalidated targets; HolySymbol is the server's ruling that
 // the caster owns the priced Material component.
 type BlessCast struct {
+	SlotLevel    int
 	ActionID     string
 	RecipientIDs []string
 	Recipients   []string
@@ -99,21 +102,39 @@ type BlessCast struct {
 // transaction and replaces the caster's earlier Concentration. It rolls
 // nothing: each d4 is rolled by the roll it changes.
 func CastBless(b *Build, sheet *CharacterSheet, cast BlessCast) (*EffectReceipt, error) {
-	if !BlessEligible(b) || sheet == nil || sheet.Spellcasting == nil || sheet.HP.Value <= 0 || cast.Now < 0 || cast.ActionID == "" {
+	slot := max(1, cast.SlotLevel)
+	paladin := PaladinBlessEligible(b, sheet)
+	if (!BlessEligible(b) && !paladin) || sheet == nil || sheet.Spellcasting == nil || sheet.HP.Value <= 0 || cast.Now < 0 || cast.ActionID == "" {
 		return nil, fmt.Errorf("Bless is not available to this caster")
 	}
-	if !validBlessRecipients(cast.RecipientIDs) || len(cast.Recipients) != len(cast.RecipientIDs) {
-		return nil, fmt.Errorf("Bless takes one to three distinct recipients")
+	limit := BlessMaxRecipients
+	available := b.Casting.Slots
+	source := prefix + "cleric/spellcasting"
+	if paladin {
+		if slot < 1 || slot > 5 || RangerSlots(PaladinLevel(sheet))[slot-1] == 0 {
+			return nil, fmt.Errorf("Bless requires a slot of your Paladin class")
+		}
+		limit, available, source = slot+2, CastSlotsLeft(sheet, slot), prefix+"paladin/spellcasting"
+	} else if slot != 1 {
+		return nil, fmt.Errorf("the Cleric fixture casts Bless at level 1")
+	}
+	if !validBlessCount(cast.RecipientIDs, limit) || len(cast.Recipients) != len(cast.RecipientIDs) {
+		return nil, fmt.Errorf("Bless takes one to %d distinct recipients", limit)
 	}
 	c := b.Casting
-	if !c.Verbal || !c.Somatic || !cast.HolySymbol || c.Slots <= 0 {
+	if !c.Verbal || !c.Somatic || !cast.HolySymbol || available <= 0 {
 		return nil, fmt.Errorf("Bless components or slot unavailable")
 	}
-	r := &EffectReceipt{RulesVersion: "srd-5.2.1", Kind: SpellCast, Before: c.Concentration, TimeBefore: cast.Now, TimeAfter: cast.Now, SlotsBefore: c.Slots, SlotsAfter: c.Slots - 1, HPBefore: sheet.HP.Value, HPAfter: sheet.HP.Value, HitDiceBefore: b.HitDice, HitDiceAfter: b.HitDice,
-		SourceIDs: []string{blessSource, prefix + "rules-glossary/concentration", prefix + "cleric/spellcasting"}}
+	r := &EffectReceipt{RulesVersion: "srd-5.2.1", Kind: SpellCast, Before: c.Concentration, TimeBefore: cast.Now, TimeAfter: cast.Now, SlotsBefore: available, SlotsAfter: available - 1, HPBefore: sheet.HP.Value, HPAfter: sheet.HP.Value, HitDiceBefore: b.HitDice, HitDiceAfter: b.HitDice,
+		SourceIDs: []string{blessSource, prefix + "rules-glossary/concentration", source}}
 	c.Concentration = &Concentration{ID: cast.ActionID, Spell: BlessSpell, RecipientIDs: slices.Clone(cast.RecipientIDs), StartedAt: cast.Now, ExpiresAt: cast.Now + BlessDurationSeconds}
-	c.Slots--
+	if paladin {
+		spendFeatureSlot(b.Features, slot)
+		c.Concentration.BlessSlot = slot
+	} else {
+		c.Slots--
+	}
 	r.After = c.Concentration
-	r.Reason = fmt.Sprintf("Bless on %s: each adds 1d4 to attack rolls and saving throws for up to 60 seconds. One level 1 slot and Magic action; the Holy Symbol is not consumed.", strings.Join(cast.Recipients, ", "))
+	r.Reason = fmt.Sprintf("Bless on %s: each adds 1d4 to attack rolls and saving throws for up to 60 seconds. One level %d slot and Magic action; the Holy Symbol is not consumed.", strings.Join(cast.Recipients, ", "), slot)
 	return r, nil
 }

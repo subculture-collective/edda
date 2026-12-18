@@ -16,6 +16,22 @@ func saveCaster(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, b *sr
 	// A class feature fixture's or the isolated Monk's rest saves its Hit Dice
 	// and feature uses, and an entitled Sorcerer or Wizard its casting state.
 	if b.Features != nil || b.Monk != nil {
+		if b.Class == "paladin" && b.Casting != nil {
+			c := b.Casting.Concentration
+			current := ""
+			if c != nil {
+				current = c.ID
+			}
+			if _, err := tx.Exec(ctx, `DELETE FROM concentration_recipients r USING concentration_casts c WHERE r.cast_id=c.id AND c.campaign_id=$1 AND c.caster_id=$2 AND c.spell='bless' AND c.id::text<>$3`, campaign, actor, current); err != nil {
+				return err
+			}
+			if c != nil && c.Spell == srd521.BlessSpell {
+				if err := saveLinkedConcentration(ctx, tx, campaign, actor, c); err != nil {
+					return err
+				}
+			}
+		}
+
 		saved := map[string]any{"hit_dice": b.HitDice, "features": b.Features}
 		if b.Casting != nil {
 			saved["casting"] = b.Casting
@@ -65,13 +81,8 @@ func saveCaster(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, b *sr
 	// Faith links its one recipient; other concentration stays on the caster's
 	// stats.
 	if c := b.Casting.Concentration; c != nil && (c.Spell == srd521.BlessSpell || c.Spell == srd521.SpiritGuardians) {
-		if _, err := tx.Exec(ctx, `INSERT INTO concentration_casts(id,campaign_id,caster_id,started_at,expires_at,spell) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(id) DO NOTHING`, c.ID, campaign, actor, c.StartedAt, c.ExpiresAt, c.Spell); err != nil {
+		if err := saveLinkedConcentration(ctx, tx, campaign, actor, c); err != nil {
 			return err
-		}
-		for _, recipient := range c.RecipientIDs {
-			if _, err := tx.Exec(ctx, `INSERT INTO concentration_recipients(cast_id,recipient_id) VALUES($1,$2) ON CONFLICT(cast_id,recipient_id) DO NOTHING`, c.ID, recipient); err != nil {
-				return err
-			}
 		}
 	}
 	if c := b.Casting.Concentration; c != nil && c.Spell == "shield-of-faith" && (c.RecipientID != "" || validCastID(c.ID)) {
@@ -141,6 +152,18 @@ func applyResourceful(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, actor 
 	}
 	if tag.RowsAffected() != 1 {
 		return ErrActionRefresh
+	}
+	return nil
+}
+
+func saveLinkedConcentration(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, c *srd521.Concentration) error {
+	if _, err := tx.Exec(ctx, `INSERT INTO concentration_casts(id,campaign_id,caster_id,started_at,expires_at,spell) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(id) DO NOTHING`, c.ID, campaign, actor, c.StartedAt, c.ExpiresAt, c.Spell); err != nil {
+		return err
+	}
+	for _, recipient := range c.RecipientIDs {
+		if _, err := tx.Exec(ctx, `INSERT INTO concentration_recipients(cast_id,recipient_id) VALUES($1,$2) ON CONFLICT(cast_id,recipient_id) DO NOTHING`, c.ID, recipient); err != nil {
+			return err
+		}
 	}
 	return nil
 }
