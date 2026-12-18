@@ -76,6 +76,7 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, srd521.ScryingAttemptsKey)
 	delete(stats, game.SurfaceThoughtKey)
 	delete(stats, game.ThoughtContactsKey)
+	delete(stats, game.MessageStateKey)
 	if creation, ok := stats["srd521_creation"].(map[string]any); ok {
 		delete(creation, "pending_scores")
 		if scores, ok := creation["ability_scores"].(map[string]any); ok {

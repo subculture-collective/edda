@@ -638,3 +638,32 @@ while concentrating** for a Magic action without a slot
 (`/spell detect-thoughts:read-again 1`). Only confirmed private receipts
 contain the text. It is not part of the character response, preview, or
 session history. Deeper probing is not enabled.
+
+### Message: private recipient and reply
+
+An entitled Ranger using Druidic Warrior can send Message to a known,
+GM-controlled creature. The GM first declares the current recipient and path
+using `PUT /campaigns/{id}/character/spell-message` with `mode: "path"`,
+`actor_id` (the Ranger), and a `path` object:
+
+```json
+{"recipient_id":"<known NPC UUID>","distance_feet":120,"magical_silence":false,"barrier":"metal","barrier_inches":11,"familiar":true,"known_beyond":true}
+```
+
+The caster stages their own text using the same route with `mode: "draft"`,
+`actor_id`, and `text`. Neither text nor hidden path facts appear in preview.
+Choose **Message** on the sheet or `/spell message 1` in the terminal, then
+confirm. Replacing the path requires a fresh draft. The cast uses a Magic
+action and the usual Somatic and unpriced Material components, not a Verbal
+component or a spell slot.
+
+The GM controls this fixture's sole recipient. For actual delivery and its
+optional response, use `mode: "received"` or `mode: "reply"` with the
+same caster `actor_id`, exact `recipient_id`, and `cast_id` from confirmation;
+a reply also requires `text`. A new reply is refused at or after the sixth
+campaign second, and another recipient cannot access or answer the message.
+No reply is generated. The caster can read an explicitly committed answer
+with **Read the private reply receipt** or `/spell message:read-reply 1`;
+retrieval spends no game action. While not Incapacitated, the caster can
+**Dismiss the current Message** without an action; an undelivered reply
+then becomes unavailable. Neither whisper appears in public history.

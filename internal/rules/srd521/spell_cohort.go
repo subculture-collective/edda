@@ -237,6 +237,8 @@ func (s CohortSpell) Choices() []SpellChoice {
 			SpellChoice{CohortFamiliarDismiss, "Dismiss your familiar to a pocket dimension (Magic action; no cost)", true},
 			SpellChoice{CohortFamiliarDismissForever, "Dismiss your familiar forever (Magic action; no cost)", true},
 			SpellChoice{CohortFamiliarReappear, "Have your dismissed familiar reappear within 30 feet (Magic action; no cost)", true})
+	case MessageSpell:
+		out = append(out, SpellChoice{ID: MessageReadReply, Label: "Read the private reply receipt (no action)", Slotless: true}, SpellChoice{ID: MessageDismiss, Label: "Dismiss the current Message (no action)", Slotless: true})
 	case PowerWordHealSpell:
 		out = append(out, SpellChoice{ID: PowerWordHealStand, Label: "Also let a Prone target spend its Reaction to stand up (encounter only)"})
 	case GreaterRestoration:
@@ -304,7 +306,7 @@ func ParseCohortEntry(entry string) (CohortSpell, string, bool) {
 // component or new effect.
 func FollowUp(choice string) bool {
 	_, contactQuestion := ContactQuestion(choice)
-	return GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAction || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak
+	return GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak
 }
 
 // SpellCohortFixture stores the isolated caster's entitlement, its entitled

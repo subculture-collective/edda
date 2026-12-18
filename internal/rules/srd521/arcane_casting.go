@@ -195,6 +195,10 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 	if id == LegendLoreSpell && !(b.Class == "bard" || b.Class == "cleric" || b.Class == "wizard" || (b.Class == "sorcerer" && level >= 9 && isSorcererCaster(b))) {
 		return false
 	}
+	if id == MessageSpell {
+		class, ok := cohortClassOf(b)
+		return ok && class.id == "ranger" && level >= 2 && b.Casting.SpellCohort.DruidicWarrior && slices.Contains(b.Casting.SpellCohort.Spells, id)
+	}
 	if id == CommuneNatureSpell && !((b.Class == "ranger" && level >= 17 && isCohortBuild(b)) || (b.Class == "druid" && level >= 9 && isDruidCaster(b))) {
 		return false
 	}
@@ -234,6 +238,12 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 	}
 	if choice == ContactPatronChoice && (!isWarlockCaster(b) || level < ContactPatronLevel || spell.ID != ContactOtherPlaneSpell) {
 		return "Contact Patron requires Warlock level 9 and Contact Other Plane."
+	}
+	if spell.ID == MessageSpell {
+		class, ok := cohortClassOf(b)
+		if !ok || class.id != "ranger" || level < 2 || !b.Casting.SpellCohort.DruidicWarrior {
+			return "Message needs the isolated Ranger Druidic Warrior source."
+		}
 	}
 	if !CohortEntitledFor(b, level, spell, choice) {
 		if choice == CohortIntervention {

@@ -259,7 +259,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err := confirmCoverage4(ctx, tx, campaignID, pc, prepared, sheet, targets, encounter, request, r, dice); err != nil {
 			return nil, err
 		}
-	case srd521.IsRangerSpell(spell.ID):
+	case spell.ID != srd521.MessageSpell && srd521.IsRangerSpell(spell.ID):
 		if err := confirmRanger(ctx, tx, campaignID, pc, prepared, sheet, targets, encounter, request, r, dice); err != nil {
 			return nil, err
 		}
@@ -292,6 +292,39 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			outcome = "adjudicated magic is sensed within 30 feet; study visible auras with a Magic action"
 		}
 		result(first, outcome)
+	case spell.ID == srd521.MessageSpell:
+		if plan.Message == nil {
+			return nil, ErrActionRefresh
+		}
+		stage := *plan.Message
+		if plan.Choice == srd521.MessageReadReply {
+			if stage.Last == nil || !game.ValidWhisper(stage.Last.Reply) {
+				return nil, ErrActionRefresh
+			}
+			r.Results = append(r.Results, srd521.CohortResult{Target: "Private reply", Outcome: stage.Last.Reply})
+			break
+		}
+		if plan.Choice == srd521.MessageDismiss {
+			if stage.Last == nil || r.TimeAfter >= stage.Last.ExpiresAt {
+				return nil, ErrActionRefresh
+			}
+			stage.Last.ExpiresAt = r.TimeAfter
+			if err := saveMessageState(ctx, tx, campaignID, pc.ID, stage); err != nil {
+				return nil, err
+			}
+			r.Results = append(r.Results, srd521.CohortResult{Target: "Private delivery", Outcome: "Message is dismissed; no new reply can be sent."})
+			break
+		}
+
+		if stage.Path == nil || first.ID != stage.Path.Recipient || !game.ValidWhisper(stage.Draft) {
+			return nil, ErrActionRefresh
+		}
+		stage.Last = &game.MessageDelivery{Cast: request.ActionID, Recipient: first.ID, Scene: stage.Path.Scene, SentAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.MessageSeconds, Whisper: stage.Draft}
+		stage.Draft = ""
+		if err := saveMessageState(ctx, tx, campaignID, pc.ID, stage); err != nil {
+			return nil, err
+		}
+		r.Results = append(r.Results, srd521.CohortResult{Target: "Private delivery", Outcome: "Message delivered to the selected recipient; only they can reply within one round."})
 	case spell.ID == srd521.DetectThoughtsSpell:
 		if plan.SurfaceThought != nil {
 			if len(targets) != 1 || first.ID != plan.SurfaceThought.Alias {
