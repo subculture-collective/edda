@@ -143,7 +143,7 @@ type CohortPlan struct {
 	ThoughtAttention *ThoughtAttention
 	EvokerPotentSave bool
 	MajorImageMove   *MajorImageMovePlan
-	DisguiseSelf   *srd521.DisguiseRuling
+	DisguiseSelf     *srd521.DisguiseRuling
 	// Material is the owned costly component the cast consumes.
 	Material           *CohortMaterial
 	Lore               *srd521.LegendLoreSubject
