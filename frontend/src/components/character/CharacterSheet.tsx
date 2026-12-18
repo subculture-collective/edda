@@ -1,6 +1,7 @@
 import { ChampionInitiative } from './ChampionInitiative';
 import { HunterChoices } from './HunterChoices';
 import { DeftExplorer } from './DeftExplorer';
+import { ElementalsAttack } from './ElementalsAttack';
 import { DaggerAttack } from './DaggerAttack';
 import { MetamagicCast } from './MetamagicCast';
 import { ArcaneRecovery } from './ArcaneRecovery';
@@ -73,6 +74,7 @@ export function CharacterSheet({ campaignId, className, initialPreview }: Charac
       {character.sheet?.capabilities.some(entry => entry.id === 'pact-of-the-tome' && entry.playable) &&
         <BookOfShadows key={'bookofshadows:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet && activeCampaignId && <MissileWand key={'missilewand:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
+      {character.sheet && activeCampaignId && <ElementalsAttack key={'elementals:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} live={character.sheet.concentration?.spell === 'conjure-minor-elementals'} />}
       {character.sheet && activeCampaignId && <DaggerAttack key={'dagger:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet?.spellcasting && character.sheet.capabilities.some(entry => entry.id === 'metamagic-options') &&
         <MetamagicCast key={'metamagiccast:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} casting={character.sheet.spellcasting} />}

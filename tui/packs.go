@@ -96,7 +96,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			a.systemSay(m.p.Reason)
 			return nil, true
 		}
-		command, what, usage := "weapon-attack", "weapon", "/weapon-attack ITEM-ID TARGET-ID [light|nick|throw+finesse-strength|throw+finesse-dexterity]"
+		command, what, usage := "weapon-attack", "weapon", "/weapon-attack ITEM-ID TARGET-ID [light|nick|throw+finesse-strength|throw+finesse-dexterity|elemental-acid|elemental-cold|elemental-fire|elemental-lightning]"
 		if m.p.Intent.Kind == combat.EncounterUnarmed {
 			command, what, usage = "champion-unarmed", "Champion Unarmed Strike", "/champion-unarmed TARGET-ID"
 		}
@@ -315,7 +315,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 					}, true
 				}
 			}
-			a.systemSay("Use /weapon-attack EQUIPPED-ITEM-ID [KNOWN-TARGET-ID] [light|nick]. Omit the target ID to list eligible targets.")
+			a.systemSay("Use /weapon-attack EQUIPPED-ITEM-ID [KNOWN-TARGET-ID] [light|nick|elemental-fire|elemental-cold|elemental-acid|elemental-lightning]. Omit the target ID to list eligible targets.")
 			return nil, true
 		}
 		if f[0] == "/advance" {
@@ -358,7 +358,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 func validTerminalWeaponMode(mode string) bool {
 	for _, part := range strings.Split(mode, "+") {
 		switch part {
-		case "light", "nick", "throw", "finesse-strength", "finesse-dexterity":
+		case "light", "nick", "throw", "finesse-strength", "finesse-dexterity", "elemental-acid", "elemental-cold", "elemental-fire", "elemental-lightning":
 		default:
 			return false
 		}

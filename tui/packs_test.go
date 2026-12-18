@@ -443,3 +443,40 @@ func TestTUIChampionRallyTurn(t *testing.T) {
 		t.Fatal("missing Heroic Rally receipt")
 	}
 }
+
+func TestTerminalElementalsAttackRetry(t *testing.T) {
+	m := &packMock{}
+	m.fail = true
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 400, Height: 80})
+	a = model.(App)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+
+	id := uuid.New().String()
+	target := terminalAttackTarget
+	send("/weapon-attack " + id + " elemental-fire")
+	send("/confirm-weapon-attack")
+	send("/weapon-attack " + id + " " + uuid.NewString() + " elemental-fire")
+	send("/confirm-weapon-attack")
+	send("/weapon-attack " + id + " " + target.String() + " elemental-fire")
+	send("/cancel-weapon-attack")
+	send("/confirm-weapon-attack")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	send("/weapon-attack " + id + " " + target.String() + " elemental-fire")
+	send("/confirm-weapon-attack")
+	m.fail = false
+	send("/confirm-weapon-attack")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].Intent.EntryID != id+"+elemental-fire" || m.requests[0].TargetID != target || a.records.pack != nil {
+		t.Fatal("attack retry", m.requests)
+	}
+}
