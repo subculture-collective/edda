@@ -70,11 +70,14 @@ func prepareAdvancement(ctx context.Context, campaign domain.Campaign, pc domain
 			summary += " Feat selection requires the separate feat fixture."
 		}
 		p.Options = []string{summary}
-	} else if t.Class == "sorcerer" && (t.Entry || t.Raise) {
+	} else if t.Class == "sorcerer" && t.Raise {
 		p.Options = []string{fmt.Sprintf("Sorcerer level %d (isolated multiclass fixture). Character level %d to %d, Proficiency Bonus +%d to +%d, %d total XP required. Gain one d6 Hit Die. Keep current HP, equipment and proficiencies. %s", t.ClassLevel, t.From, t.From+1, srd521.ProficiencyBonus(t.From), srd521.ProficiencyBonus(t.From+1), t.XP(), t.SorcererMulticlassSummary(&envelope.Build))}
 	} else if t.Entry {
 		grants := srd521.MulticlassEntryGrants(&envelope.Build)
 		p.Options = []string{fmt.Sprintf("Enter %s at class level 1 (isolated multiclass fixture); character level %d to %d, Proficiency Bonus +%d to +%d. Gain one d%d Hit Die; keep current HP. Later-class proficiencies: %s. %s level 1 features only; no saving throws, other skills, tools, starting equipment or healing.", t.Label, t.From, t.From+1, srd521.ProficiencyBonus(t.From), srd521.ProficiencyBonus(t.From+1), t.Die, grants, t.Label)}
+		if t.Class == "sorcerer" {
+			p.Options[0] += fmt.Sprintf(" %d total XP required. %s", t.XP(), t.SorcererMulticlassSummary(&envelope.Build))
+		}
 		if t.Class == "bard" {
 			p.Options[0] += " " + t.BardEntrySummary(&envelope.Build)
 		}

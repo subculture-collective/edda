@@ -129,45 +129,12 @@ func TestIntegrationSorcererProgressionReplacements(t *testing.T) {
 	}
 }
 
-func TestIntegrationSorcererMulticlassAdvancement(t *testing.T) {
-	for _, from := range []int{4, 5} {
-		f := newResourceTable(t, "fighter", 1, 13)
-		entry := srd521.MulticlassEntry{Class: "sorcerer", SorcererCantrips: []string{"fire-bolt", "chill-touch", "acid-splash", "ray-of-frost"}, SorcererSpells: []string{"burning-hands", "magic-missile"}}
-		classes := []srd521.ClassLevel{{Class: "fighter", Level: 4}}
-		if from == 5 {
-			classes = append(classes, srd521.ClassLevel{Class: "sorcerer", Level: 1})
-			entry.SorcererSpells = append(entry.SorcererSpells, "shield", "sleep")
-			entry.Metamagic = []string{"subtle-spell", "extended-spell"}
-		}
-		b := srd521.Build{Class: "fighter", Armor: "none", HitDice: from, Skills: []string{"athletics", "insight"},
-			Abilities:  map[string]int{"strength": 16, "dexterity": 14, "constitution": 14, "intelligence": 10, "wisdom": 13, "charisma": 13},
-			Multiclass: &srd521.MulticlassFixture{Profile: srd521.MulticlassProfile, Entitled: true, Classes: classes, Enter: entry}}
-		hp := 36 + (from-4)*6
-		f.exec(`UPDATE player_characters SET stats=$2::jsonb,hp=1,max_hp=$3,level=$4,experience=$5 WHERE id=$1`, f.actor, encodeJSON(t, map[string]any{"srd521": b}), hp, from, classLevelXP[from+1]-1)
-		intent := game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: "fixed"}
-		if f.previewIntent(intent).Available {
-			t.Fatal("wrong XP threshold")
-		}
-		for _, c := range f.sheet().Capabilities {
-			if c.ID == srd521.FeatureMetamagic || c.ID == "prepared-spell-sorcerer-shield" {
-				t.Fatal("pending selections granted before confirmation")
-			}
-		}
-		f.exec(`UPDATE player_characters SET experience=$2 WHERE id=$1`, f.actor, classLevelXP[from+1])
-		p := f.previewIntent(intent)
-		terminal, err := f.featureEngine().PreviewAdvancement(t.Context(), f.campaign, "fixed")
-		f.must(err)
-		if !p.Available || !terminal.Available || !slices.Equal(p.Options, terminal.Options) || !strings.Contains(p.Options[0], "Fire Bolt") {
-			t.Fatalf("missing multiclass preview: %+v", p)
-		}
-		req := f.request(p, uuid.Nil)
-		f.rollsBack(req, nil, actionStages...)
-		req, result := f.races(req)
-		f.replays(req, result)
-		r := receiptAs[srd521.AdvancementReceipt](t, result)
-		sheet := f.sheet()
-		if r.ClassLevel != from-3 || r.SorcererChoices == "" || !strings.Contains(p.Options[0], r.SorcererChoices) || sheet.MaxHP.Value != hp+6 || f.hp() != 1 || sheet.Proficiency.Value != 3 || f.previewIntent(intent).Available {
-			t.Fatalf("wrong multiclass receipt: %+v", r)
-		}
+// The Sorcerer row is independent of the total level or any combined slots.
+func sorcererMulticlassChoices(classLevel int) srd521.MulticlassEntry {
+	entry := srd521.MulticlassEntry{Class: "sorcerer", SorcererCantrips: []string{"fire-bolt", "chill-touch", "acid-splash", "ray-of-frost"}, SorcererSpells: []string{"burning-hands", "magic-missile"}}
+	if classLevel == 2 {
+		entry.SorcererSpells = append(entry.SorcererSpells, "shield", "sleep")
+		entry.Metamagic = []string{"subtle-spell", "extended-spell"}
 	}
+	return entry
 }

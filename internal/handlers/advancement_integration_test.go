@@ -287,6 +287,10 @@ func TestIntegrationMulticlassEntry(t *testing.T) {
 				enter["bard_cantrips"] = []string{srd521.TrueStrikeSpell, srd521.ViciousMockerySpell}
 				enter["bard_spells"] = []string{srd521.CharmPersonSpell, srd521.ComprehendLanguagesSpell, srd521.CureWoundsSpell, srd521.HealingWordSpell}
 			}
+			if tc.enter == "sorcerer" {
+				choices := sorcererMulticlassChoices(1)
+				enter["sorcerer_cantrips"], enter["sorcerer_spells"] = choices.SorcererCantrips, choices.SorcererSpells
+			}
 			if tc.enter == "rogue" {
 				enter["skill"] = "perception"
 			}
