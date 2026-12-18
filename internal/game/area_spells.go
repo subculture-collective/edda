@@ -780,6 +780,13 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		if srd521.CreatureSave(spell.ID) && !sees {
 			plan.Targets = nil
 		}
+		if spell.ID == srd521.ViciousMockerySpell {
+			contacts, err := privateMockeryTargets(ctx, database, campaign, pc, rangeFeet, lock)
+			if err != nil {
+				return "", err
+			}
+			plan.Targets = append(plan.Targets, contacts...)
+		}
 	case hasArea:
 		if restrains(spell.ID) {
 			encounter, err := ReadEncounter(ctx, database, campaign.ID)
@@ -890,6 +897,10 @@ func circleEncounterLimit(plan *CohortPlan, encounter *combat.Encounter, pc doma
 func circleExcluded(plan *CohortPlan, encounter *combat.Encounter, pc domain.PlayerCharacter, t CohortTarget, other bool) bool {
 	spell := plan.Spell
 	_, attacks := srd521.AttackSpellByID(spell.ID)
+	if t.HearingNPC != uuid.Nil {
+		space := encounter.SpaceOf(t.HearingNPC)
+		return spell.ID != srd521.ViciousMockerySpell || !encounter.Living(t.HearingNPC) || space == nil || space.Validate() != nil || space.Cover == "total" || *space.DistanceFeet > 60
+	}
 	switch {
 	case plan.Choice == srd521.CohortShake || plan.Choice == srd521.CohortDisperse:
 		return t.ID != pc.ID

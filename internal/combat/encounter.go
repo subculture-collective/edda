@@ -278,6 +278,8 @@ type EncounterActor struct {
 func (e *Encounter) Public() *Encounter {
 	copy := *e
 	copy.NPCTactic = ""
+	copy.Mocked = slices.DeleteFunc(slices.Clone(e.Mocked), func(id uuid.UUID) bool { return slices.Contains(e.PrivateMocked, id) })
+	copy.PrivateMocked = nil
 	copy.Mount = nil
 	copy.Actors = append([]EncounterActor(nil), e.Actors...)
 	for i := range copy.Actors {
@@ -443,6 +445,8 @@ type Encounter struct {
 	// next attack roll. A creature's first attack roll consumes it; otherwise it
 	// ends with that creature's next turn.
 	Mocked []uuid.UUID `json:"mocked,omitempty"`
+	// PrivateMocked binds pending hearing-only Vicious Mockery riders; do not serialize it to a public projection.
+	PrivateMocked []uuid.UUID `json:"private_mocked,omitempty"`
 	// PeerlessSpent says the Boon of Combat Prowess turned a miss into a hit:
 	// it returns when the player's own turn starts.
 	PeerlessSpent bool `json:"peerless_spent,omitempty"`
@@ -894,7 +898,8 @@ func (e *Encounter) Advance() {
 	e.expireStudied()
 	e.expireVex()
 	// Vicious Mockery ends at the end of the mocked creature's turn.
-	e.Mocked = slices.DeleteFunc(e.Mocked, func(id uuid.UUID) bool { return id == e.Active().ID })
+	e.Mocked = slices.DeleteFunc(slices.Clone(e.Mocked), func(id uuid.UUID) bool { return id == e.Active().ID })
+	e.PrivateMocked = slices.DeleteFunc(slices.Clone(e.PrivateMocked), func(id uuid.UUID) bool { return id == e.Active().ID })
 	if a := e.Active(); a.Player && a.Rage.EndsAfterTurn(e.Round) {
 		reason := "it was not extended on your turn"
 		if e.Round >= a.Rage.LastRound() {
@@ -1461,6 +1466,14 @@ func (e *Encounter) Mock(target uuid.UUID) {
 	if !slices.Contains(e.Mocked, target) {
 		e.Mocked = append(e.Mocked, target)
 	}
+	// A later visible source is no longer a private association.
+	e.PrivateMocked = slices.DeleteFunc(slices.Clone(e.PrivateMocked), func(id uuid.UUID) bool { return id == target })
+}
+
+// MockPrivate marks this current source as a hearing-only private binding.
+func (e *Encounter) MockPrivate(target uuid.UUID) {
+	e.Mock(target)
+	e.PrivateMocked = append(e.PrivateMocked, target)
 }
 
 // TakeMock consumes the Vicious Mockery on attacker and returns its
@@ -1470,7 +1483,8 @@ func (e *Encounter) TakeMock(attacker uuid.UUID) string {
 	if i < 0 {
 		return ""
 	}
-	e.Mocked = slices.Delete(e.Mocked, i, i+1)
+	e.Mocked = slices.Delete(slices.Clone(e.Mocked), i, i+1)
+	e.PrivateMocked = slices.DeleteFunc(slices.Clone(e.PrivateMocked), func(id uuid.UUID) bool { return id == attacker })
 	return srd521.ViciousMockeryDisadvantage
 }
 
@@ -1481,7 +1495,7 @@ func (e *Encounter) NPCAttackDisadvantage() []string {
 	if e.Sapped != nil && *e.Sapped == e.Active().ID {
 		reasons = append(reasons, srd521.SapDisadvantage)
 	}
-	if slices.Contains(e.Mocked, e.Active().ID) {
+	if slices.Contains(e.Mocked, e.Active().ID) && !slices.Contains(e.PrivateMocked, e.Active().ID) {
 		reasons = append(reasons, srd521.ViciousMockeryDisadvantage)
 	}
 	for _, a := range e.Actors {

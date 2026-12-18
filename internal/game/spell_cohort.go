@@ -39,6 +39,8 @@ const (
 // CohortTarget is one server-only offered target of a cohort cast.
 type CohortTarget struct {
 	ID uuid.UUID
+	// HearingNPC is a server-only binding of the offered opaque token.
+	HearingNPC uuid.UUID `json:"-"`
 	// Kind is "self", "character", "creature", "remains", "item", "object" or
 	// "reduction".
 	Kind string
@@ -1723,7 +1725,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			label = t.Name + " (your character; dead)"
 		}
 		target := ActionTarget{ID: t.ID, Label: label}
-		if t.Kind == "character" || t.Kind == "creature" {
+		if t.Kind == "character" || t.Kind == "creature" || t.Kind == "audible" {
 			distance := t.Distance
 			target.DistanceFeet, target.ReachFeet = &distance, rangeFeet
 		}

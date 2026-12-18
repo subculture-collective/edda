@@ -51,6 +51,10 @@ func saverFor(ctx context.Context, tx pgx.Tx, campaignID, caster uuid.UUID, loca
 	if err != nil {
 		return nil, err
 	}
+	return saverForFacts(ctx, tx, campaignID, caster, id, ability, cover, dc, encounter, facts)
+}
+
+func saverForFacts(ctx context.Context, tx pgx.Tx, campaignID, caster, id uuid.UUID, ability, cover string, dc int, encounter *combat.Encounter, facts *game.CreatureFacts) (*areaSaver, error) {
 	bless, err := rollBlessCast(ctx, tx, campaignID, id, encounter)
 	if err != nil {
 		return nil, err
@@ -352,7 +356,18 @@ func confirmCreatureSave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	if err != nil {
 		return err
 	}
-	saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, t.ID, area.Ability, "none", dc, encounter)
+	id := t.ID
+	private := t.HearingNPC != uuid.Nil
+	var saver *areaSaver
+	if private {
+		id = t.HearingNPC
+		if spell.ID != srd521.ViciousMockerySpell || t.Defense == nil || !activeEncounter(encounter) || !encounter.Living(id) {
+			return ErrActionRefresh
+		}
+		saver, err = saverForFacts(ctx, tx, campaignID, pc.ID, id, area.Ability, "none", dc, encounter, &game.CreatureFacts{ID: id, Name: "Audible contact", Defense: t.Defense})
+	} else {
+		saver, err = saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, id, area.Ability, "none", dc, encounter)
+	}
 	if err != nil || saver.Character || saver.Defense == nil {
 		return cmpErr(err)
 	}
@@ -365,7 +380,7 @@ func confirmCreatureSave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	r.Dice, r.Total = rolls[0].Dice, rolls[0].Total
 	amount := area.SaveDamage(rolls[0].Total, ok)
 	parts := []srd521.DamagePart{{Type: rolls[0].Type, Amount: amount}}
-	h, err := damageAreaTarget(ctx, tx, campaignID, t.ID, false, parts, spell.ID+"-"+request.ActionID.String(), encounter, dice)
+	h, err := damageAreaTarget(ctx, tx, campaignID, id, false, parts, spell.ID+"-"+request.ActionID.String(), encounter, dice)
 	if err != nil {
 		return err
 	}
@@ -392,8 +407,12 @@ func confirmCreatureSave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	if spell.ID == srd521.ViciousMockerySpell && !ok && amount > 0 {
 		// Without an encounter no turn order is tracked, so the Disadvantage
 		// has nothing to attach to.
-		if encounterActor(encounter, t.ID) != nil {
-			encounter.Mock(t.ID)
+		if encounterActor(encounter, id) != nil {
+			if private {
+				encounter.MockPrivate(id)
+			} else {
+				encounter.Mock(id)
+			}
 			outcome += "; its next attack roll before the end of its next turn has Disadvantage"
 		} else {
 			outcome += "; its next attack roll has Disadvantage until the end of its next turn (no turn order is tracked for it here)"
@@ -401,6 +420,16 @@ func confirmCreatureSave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	}
 	if spell.ID == srd521.MindSpikeSpell && !ok {
 		outcome += "; you always know its location while you concentrate, as long as the two of you are on the same plane, and it can't become hidden from you or gain the benefit of the Invisible condition against you"
+	}
+	if private {
+		// No target identifier, actual taken damage, HP or private defense
+		// is returned. The caster's rolled dice and rule outcome are theirs.
+		outcome = word + ": no damage"
+		if !ok {
+			outcome = word + ": Psychic damage resolved; its next attack roll before the end of its next turn has Disadvantage"
+		}
+		r.Results = append(r.Results, srd521.CohortResult{Target: "Audible contact", Outcome: outcome})
+		return nil
 	}
 	r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
 	return nil

@@ -532,3 +532,37 @@ func TestTUIPaladinBlessUsesFourRecipientIDs(t *testing.T) {
 		t.Fatalf("Bless retry: %+v", m.requests)
 	}
 }
+
+func TestTUIPrivateViciousMockeryToken(t *testing.T) {
+	token := uuid.New()
+	m := &spellMock{targets: []game.ActionTarget{{ID: token, Label: "Audible contact (5 ft)"}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/spell vicious-mockery 2")
+	if a.spellRequest != nil {
+		t.Fatal("unoffered contact selected")
+	}
+	send("/spell vicious-mockery 1")
+	if a.spellRequest == nil || m.entry != "vicious-mockery" || m.slot != 0 {
+		t.Fatal("missing private preview")
+	}
+	send("/cancel-spell")
+	if len(m.requests) != 0 || a.spellRequest != nil {
+		t.Fatal("private cancel committed")
+	}
+	send("/spell vicious-mockery 1")
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].TargetID != token || a.spellRequest != nil {
+		t.Fatal("private token changed on retry")
+	}
+}

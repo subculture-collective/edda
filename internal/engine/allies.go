@@ -88,6 +88,10 @@ func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *
 		}
 		incoming := srd521.IncomingAttack{Advantage: conditions.Advantage, Disadvantage: conditions.Disadvantage, CriticalOnHit: conditions.CriticalOnHit, Sundering: encounter.TakeSundering(target, attacker)}
 		incoming.Advantage = append(incoming.Advantage, encounter.AdvantageAgainst(target, attacker).Labels...)
+		mock := encounter.TakeMock(attacker)
+		if mock != "" {
+			incoming.Disadvantage = append(incoming.Disadvantage, mock)
+		}
 		encounter.SpendAdvantageAgainst(target, attacker)
 		if encounter.Haunted(attacker) {
 			incoming.Disadvantage = append(incoming.Disadvantage, srd521.PhantasmalDisadvantage)
@@ -137,6 +141,9 @@ func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *
 			return nil, err
 		}
 		attack.SourceIDs = append(attack.SourceIDs, conditions.SourceIDs...)
+		if mock != "" {
+			attack.SourceIDs = append(attack.SourceIDs, srd521.ViciousMockerySource)
+		}
 		attack.TargetID, attack.Target = target.String(), t.Name
 		if attack.Condition == "prone-applied" {
 			t.Prone = true

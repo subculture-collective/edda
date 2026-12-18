@@ -14,15 +14,31 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // ReadEncounter restores the latest durable fixture, including completed state.
 // The indexed campaign history query has no recent-turn cutoff.
 func ReadEncounter(ctx context.Context, database statedb.DBTX, campaignID uuid.UUID) (*combat.Encounter, error) {
 	var data []byte
-	err := database.QueryRow(ctx, `SELECT COALESCE((SELECT call->'Result'->'encounter' FROM session_logs l CROSS JOIN LATERAL jsonb_array_elements(COALESCE(l.tool_calls,'[]'::jsonb)) WITH ORDINALITY AS t(call,position) WHERE l.campaign_id=$1 AND call->'Result' ? 'encounter' ORDER BY l.turn_number DESC,position DESC LIMIT 1),'null'::jsonb)`, dbutil.ToPgtype(campaignID)).Scan(&data)
+	var actor pgtype.UUID
+	var valid bool
+	err := database.QueryRow(ctx, `WITH public_latest AS (
+ SELECT call->'Result'->'encounter' AS data,NULL::uuid AS actor_id,true AS authoritative,l.turn_number,position
+ FROM session_logs l CROSS JOIN LATERAL jsonb_array_elements(COALESCE(l.tool_calls,'[]'::jsonb)) WITH ORDINALITY AS t(call,position)
+ WHERE l.campaign_id=$1 AND call->'Result' ? 'encounter' ORDER BY l.turn_number DESC,position DESC LIMIT 1
+ ), private_latest AS (
+ SELECT s.state AS data,s.actor_id,EXISTS(SELECT 1 FROM turn_attempts a JOIN player_characters p ON p.id=s.actor_id AND p.campaign_id=s.campaign_id JOIN campaigns c ON c.id=s.campaign_id WHERE a.id=s.action_id AND a.campaign_id=s.campaign_id AND a.turn_number=s.turn_number AND a.status='completed' AND p.user_id=c.created_by) AS authoritative,s.turn_number,9223372036854775807::bigint AS position
+ FROM srd521_private_encounter_snapshots s WHERE s.campaign_id=$1 ORDER BY s.turn_number DESC LIMIT 1
+ ), latest AS (
+ SELECT data,actor_id,authoritative FROM (SELECT * FROM public_latest UNION ALL SELECT * FROM private_latest) states ORDER BY turn_number DESC,position DESC LIMIT 1
+ )
+ SELECT COALESCE((SELECT data FROM latest),'null'::jsonb),(SELECT actor_id FROM latest),COALESCE((SELECT authoritative FROM latest),true)`, dbutil.ToPgtype(campaignID)).Scan(&data, &actor, &valid)
 	if err != nil {
 		return nil, err
+	}
+	if !valid {
+		return nil, fmt.Errorf("invalid private encounter snapshot")
 	}
 	var encounter *combat.Encounter
 	if err := json.Unmarshal(data, &encounter); err != nil {
@@ -33,6 +49,17 @@ func ReadEncounter(ctx context.Context, database statedb.DBTX, campaignID uuid.U
 		for _, a := range encounter.Actors {
 			if a.Player {
 				players++
+			}
+		}
+		if actor.Valid && !slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool { return a.Player && a.ID == dbutil.FromPgtype(actor) }) {
+			return nil, fmt.Errorf("invalid private encounter owner")
+		}
+		if len(encounter.PrivateMocked) > 0 && !actor.Valid {
+			return nil, fmt.Errorf("private encounter association in public state")
+		}
+		for _, id := range encounter.PrivateMocked {
+			if !slices.Contains(encounter.Mocked, id) || !slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool { return a.ID == id && !a.Player }) {
+				return nil, fmt.Errorf("invalid private encounter association")
 			}
 		}
 		if len(encounter.Actors) < 2 || players != 1 || encounter.Turn < 0 || encounter.Turn >= len(encounter.Actors) || encounter.Round < 1 {
@@ -395,7 +422,8 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			}
 			// Lance grip needs the private mount relation only on the server.
 			// Its player-facing preview already lists legal targets and reach.
-			if posture || (result.lance != nil && p.Encounter.Mount != nil) {
+			privateHearing := result.Cohort != nil && slices.ContainsFunc(result.Cohort.Targets, func(t CohortTarget) bool { return t.HearingNPC != uuid.Nil })
+			if privateHearing || posture || (result.lance != nil && p.Encounter.Mount != nil) {
 				p.Encounter = nil
 				return
 			}

@@ -148,3 +148,46 @@ func HearingContactChoices(ctx context.Context, database statedb.DBTX, campaign 
 	}
 	return out, nil
 }
+
+// privateMockeryTargets offers only current unheard-by-sight encounter foes.
+// The token is the public ID; the actual NPC ID and save facts remain inside
+// the locked preparation. A non-encounter target has no tracked next turn.
+func privateMockeryTargets(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, rangeFeet int, lock bool) ([]CohortTarget, error) {
+	enc, err := ReadEncounter(ctx, database, campaign.ID)
+	if err != nil {
+		return nil, err
+	}
+	if enc == nil || enc.Status != "active" {
+		return nil, nil
+	}
+	contacts, err := ReadPrivateHearingTargets(ctx, database, campaign, pc, lock)
+	if err != nil {
+		return nil, err
+	}
+	var out []CohortTarget
+	for _, c := range contacts {
+		if !enc.Living(c.NPCID) || enc.PlayerSees(c.NPCID) || c.Contact.DistanceFeet > rangeFeet {
+			continue
+		}
+		// Current encounter attacks can reveal ordinary known opponents, not
+		// introduce a private-contact NPC into shared encounter history.
+		var known bool
+		if err := database.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM session_logs WHERE campaign_id=$1 AND $2=ANY(npcs_involved))`, campaign.ID, c.NPCID).Scan(&known); err != nil {
+			return nil, err
+		}
+		if !known {
+			continue
+		}
+		private := CohortTarget{ID: c.NPCID, Kind: "creature", Name: c.Contact.Label, Distance: c.Contact.DistanceFeet}
+		valid, err := attachDefense(ctx, database, campaign.ID, &private, lock)
+		if err != nil {
+			return nil, err
+		}
+		if !valid {
+			continue
+		}
+		private.ID, private.HearingNPC, private.Kind = c.Contact.Token, c.NPCID, "audible"
+		out = append(out, private)
+	}
+	return out, nil
+}

@@ -493,6 +493,14 @@ type Srd521MagicMaterialCheck struct {
 	Disclosed   bool
 }
 
+type Srd521PrivateEncounterSnapshot struct {
+	CampaignID pgtype.UUID
+	TurnNumber int32
+	ActionID   pgtype.UUID
+	ActorID    pgtype.UUID
+	State      []byte
+}
+
 type Srd521Transport struct {
 	ID          pgtype.UUID
 	CampaignID  pgtype.UUID

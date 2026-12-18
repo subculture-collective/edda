@@ -458,12 +458,13 @@ Preview is inert; confirmation fingerprints the source, current member
 state, route and arrival clock. Individual ledgers, shared clock and group
 location commit exactly once with the receipt. Source expiry before arrival
 fails closed without recalculating a guessed intermediate path.
-## Private hearing contacts (prerequisite only)
 
-A GM can record that one active character hears a living creature in their exact current scene. Unlike an ordinary scene ruling, this fact does **not** identify the creature in campaign history. It is a listener-scoped, current observation, not a general target permission. It supports a future Vicious Mockery hearing consumer (#1645); that spell's heard-only targeting remains unavailable until a consumer can keep the private binding out of public receipts, narration, and target lookup.
+## Private hearing contacts and Vicious Mockery
+
+A GM can record that one active character hears a living creature in their exact current scene. Unlike an ordinary scene ruling, this fact does **not** identify the creature in campaign history. It is a listener-scoped, current observation, not a general target permission. Vicious Mockery can consume a current heard-only contact for a separately known encounter foe whose turns are tracked (#1645). An unknown or non-encounter creature is not offered by the spell because the private target's next attack and turn ending cannot otherwise be resolved. Its actual Wisdom save, damage and next-attack rider resolve normally, while the cast's public receipt omits the target's identity, the private token and private damage details. Pending private encounter state is restored separately from public history.
 
 - `POST /campaigns/{id}/rulings/hearing` (campaign owner) takes `listener_id`, `location_id`, `npc_id`, `distance_feet` (0–60), and explicit `clear_sound_path: true`. The listener must belong to the owner and both living actors must currently occupy that scene. In an encounter its exact declared distance and cover must agree; Total Cover is unsupported. No NPC identity or name is returned. Exact duplicate delivery returns the same random contact token.
 - `GET /campaigns/{id}/character/hearing-contacts?listener_id={actor}` returns only that actor's current contact tokens, generic labels and ruled distances, with `Cache-Control: no-store`. It does not return a target NPC identifier. The trusted terminal's `/gm hearing` reads the same projection for its selected actor. The owner-only web GM panel has a separate Private hearing contacts section; declarations show a generic review before confirmation and can be canceled or revoked.
 - `DELETE /campaigns/{id}/rulings/hearing/{token}?listener_id={actor}` revokes only that listener's token. Changed campaign, actor, target or active encounter revisions invalidate the previous token; a GM must re-declare the current fact. Deafened or Unconscious listeners see no contacts.
 
-The record is private and no model/player intent writes it. No general target enumeration or spell permission is added.
+The record is private and no model/player intent writes it. Only Vicious Mockery consumes the token; ordinary target enumeration and other spell permissions are unchanged.
