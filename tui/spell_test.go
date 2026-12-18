@@ -104,6 +104,24 @@ func TestTUISpellSelectCancelConfirmAndRetry(t *testing.T) {
 		t.Fatal("wand retry")
 	}
 	m.requests = m.requests[:2]
+	// Find Familiar reform keeps the exact ritual form, no slot, and one target.
+	m.max = 0
+	send("/spell find-familiar:ritual-owl 1")
+	if m.entry != "find-familiar:ritual-owl" || m.slot != 0 || a.spellRequest == nil {
+		t.Fatal("missing slotless Owl reform preview")
+	}
+	send("/cancel-spell")
+	if len(m.requests) != 2 {
+		t.Fatal("familiar cancel committed")
+	}
+	send("/spell find-familiar:ritual-owl 1")
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 4 || !reflect.DeepEqual(m.requests[2], m.requests[3]) || m.requests[2].TargetID != m.targets[0].ID {
+		t.Fatal("familiar reform retry changed")
+	}
 	// A single-target spell sends one target.
 	m.max = 0
 	send("/spell guidance:athletics 2")

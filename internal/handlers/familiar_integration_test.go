@@ -125,12 +125,17 @@ func TestIntegrationFindFamiliarCastAndReform(t *testing.T) {
 	}
 	f.refused(familiarIntent(srd521.FindFamiliarSpell+":ritual-owl", 1), "no slot")
 	slots = srd521.CastSlotsLeft(f.sheet(), 1)
-	adopted := f.confirmCast(ritual)
+	reformRequest := f.request(ritual, ritual.Targets[0].ID)
+	f.rollsBack(reformRequest, nil, append(actionStages, [2]string{"npcs", "UPDATE"}, [2]string{"items", "UPDATE"})...)
+	reformRequest, reformResult := f.races(reformRequest)
+	adopted := receiptAs[srd521.CohortCastReceipt](t, reformResult)
+	f.replays(reformRequest, reformResult)
+	f.replays(request, result)
 	if !strings.Contains(adopted.Results[0].Outcome, "adopts the new form: appears as a Owl") || adopted.TimeAfter-adopted.TimeBefore != 4200 || adopted.SlotLevel != 0 || srd521.CastSlotsLeft(f.sheet(), 1) != slots {
 		t.Fatalf("ritual receipt: %+v", adopted)
 	}
 	reformed := f.summonOf(id)
-	if f.familiars() != 1 || f.familiarID() != id || reformed.Kind != "owl" || reformed.Type != "" || reformed.CastID == summon.CastID || reformed.Version == summon.Version || !strings.Contains(f.text(`SELECT name FROM npcs WHERE id=$1`, id), "(Owl)") {
+	if f.familiars() != 1 || f.familiarID() != id || reformed.Kind != "owl" || reformed.CasterID != f.actor.String() || reformed.Type != "" || reformed.CastID == summon.CastID || reformed.Version == summon.Version || !strings.Contains(f.text(`SELECT name FROM npcs WHERE id=$1`, id), "(Owl)") {
 		t.Fatalf("reform: %+v", reformed)
 	}
 }
