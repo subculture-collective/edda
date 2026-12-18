@@ -2,10 +2,11 @@ package engine
 
 import (
 	"context"
+	"slices"
+
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
-	"slices"
 )
 
 func (e *Engine) PreviewAdvancement(ctx context.Context, campaign uuid.UUID, choice string) (*game.ActionPreview, error) {
@@ -13,9 +14,11 @@ func (e *Engine) PreviewAdvancement(ctx context.Context, campaign uuid.UUID, cho
 	if err != nil {
 		return nil, err
 	}
-	if p.Preview.Available && !slices.Contains(p.Preview.SourceIDs, "srd-5.2.1:content/character/multiclassing") {
+	sources := p.Preview.SourceIDs
+	if p.Preview.Available && !slices.Contains(sources, "srd-5.2.1:content/character/multiclassing") &&
+		!slices.Contains(sources, "srd-5.2.1:content/rogue/core-traits") {
 		p.Preview.Available, p.Preview.Options, p.Preview.SourceIDs = false, nil, nil
-		p.Preview.Reason = "This terminal command supports only isolated multiclass advancement."
+		p.Preview.Reason = "This terminal command supports only isolated Rogue or multiclass advancement."
 	}
 	return p.Preview, nil
 }

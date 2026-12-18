@@ -46,6 +46,9 @@ type CohortTarget struct {
 	// "reduction".
 	Kind          string
 	SphereWilling bool
+	// JumpInvalid records an authoritative refusal that the caster cannot
+	// know before spending the slot. Raw binds it to the preview revision.
+	JumpInvalid bool `json:"-"`
 	// Holder is the character whose reduction this is; ID names the reduction
 	// and Detail tells it apart.
 	Holder   uuid.UUID
@@ -565,6 +568,7 @@ func parseSpellTarget(raw []byte, caster uuid.UUID, location *uuid.UUID, creatur
 type cohortNeeds struct {
 	rangeFeet        int
 	visible, willing bool
+	jump             bool
 	// anywhere skips the caster's range, sight and cover: an area ruled around
 	// a point decides membership instead.
 	anywhere bool
@@ -599,7 +603,11 @@ func readCohortCharacters(ctx context.Context, database statedb.DBTX, campaign d
 		if json.Unmarshal(t.Raw, &stored) != nil {
 			continue
 		}
-		f, ok := parseSpellTarget(stored[spellTargetKey], pc.ID, pc.CurrentLocationID, false)
+		raw := stored[spellTargetKey]
+		f, ok := parseSpellTarget(raw, pc.ID, pc.CurrentLocationID, false)
+		if !ok && needs.jump {
+			f, t.JumpInvalid, ok = privateJumpTarget(raw, pc.ID, pc.CurrentLocationID)
+		}
 		if !ok || !needs.allows(f) {
 			continue
 		}

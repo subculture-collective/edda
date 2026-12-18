@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -41,13 +42,14 @@ type ItemPlan struct {
 	// Encounter says the use is open in an active encounter.
 	Encounter bool
 	// Scroll is a Spell Scroll's reading.
-	Scroll *srd521.ScrollRequest
+	Scroll     *srd521.ScrollRequest
+	LightColor string
 	// Aid is the reader's own stored Aid, for an Aid scroll.
 	Aid *srd521.AidEffect
 }
 
 // scrollSpells are the Spell Scroll spells whose effect an item action plays.
-var scrollSpells = map[string]int{srd521.DetectMagicID: 1, srd521.AidSpell: srd521.AidScrollLevel}
+var scrollSpells = map[string]int{srd521.DetectMagicID: 1, srd521.AidSpell: srd521.AidScrollLevel, srd521.LightSpell: 0}
 
 // prepareItemActivation previews using, attuning to or ending attunement to
 // one owned item. It reads and fingerprints every item of the actor, rolls
@@ -100,6 +102,7 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 			return result, nil
 		}
 	}
+	itemEntry, lightColor, lightChoice := strings.Cut(itemEntry, ":light-")
 	entry, fastHands, ok := srd521.ParseItemEntry(itemEntry)
 	if !ok || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || (fastHands && intent.Kind != srd521.ItemUse) {
 		return result, nil
@@ -118,7 +121,7 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 		return nil, err
 	}
 	var seen []any
-	plan := &ItemPlan{ItemID: itemID, FastHands: fastHands}
+	plan := &ItemPlan{ItemID: itemID, FastHands: fastHands, LightColor: lightColor}
 	var supplies []writingItem
 	if writing {
 		if rawEntry != itemID.String() {
@@ -183,6 +186,27 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 		return result, nil
 	}
 	item := plan.Record
+	lightScroll := item.ID == srd521.SpellScrollID && item.Scroll != nil && item.Scroll.Spell == srd521.LightSpell
+	if lightChoice && (!lightScroll || intent != (ActionIntent{ActorID: pc.ID, Kind: srd521.ItemUse, EntryID: itemID.String() + ":light-" + lightColor})) {
+		return result, nil
+	}
+	if lightScroll && intent.Kind == srd521.ItemUse {
+		if !srd521.HasUseMagicDevice(sheet) {
+			preview.Reason = "Reading Light requires the Thief's Use Magic Device feature."
+			return result, nil
+		}
+		if !slices.Contains(srd521.LightColors, lightColor) {
+			preview.Reason = "Choose a Light color: " + strings.Join(srd521.LightColors, ", ") + "."
+			return result, nil
+		}
+		result.Light = readLightEffect(pc.Stats)
+		objects, err := readLightObjects(ctx, database, campaign.ID, pc.ID, lock)
+		if err != nil {
+			return nil, err
+		}
+		result.LightObjects = slices.DeleteFunc(objects, func(o LightObject) bool { return o.ID == itemID })
+		seen = append(seen, intent.EntryID, result.LightObjects, result.Light)
+	}
 	magic := item.ID == srd521.WandOfMagicDetectionID || (item.Scroll != nil && item.Scroll.Spell == srd521.DetectMagicID)
 	revision := "no-detect-magic"
 	if magic && intent.Kind == srd521.ItemUse {
@@ -339,7 +363,7 @@ func prepareItemUse(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, pla
 			return reason
 		}
 		p.Options = []string{fmt.Sprintf("Wand of Magic Detection: expend 1 of its %d charges to cast Detect Magic (no slot, no components): sense magic within 30 feet for up to 10 minutes. It regains 1d3 charges each dawn.", *item.Charges)}
-		if srd521.HasFeature(sheet, srd521.FeatureUseMagicDevice) {
+		if srd521.HasUseMagicDevice(sheet) {
 			p.Options = append(p.Options, "Use Magic Device: roll 1d6; on a 6 the charge is not expended.")
 		}
 		p.Options = append(p.Options, itemDetectMagicNote)
@@ -393,9 +417,9 @@ func prepareScroll(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, plan
 	p.SourceIDs = []string{"srd-5.2.1:content/items/spell-scroll", "srd-5.2.1:content/spells/" + req.Spell}
 	note := fmt.Sprintf("Read the Spell Scroll of %s (level %d): no slot or Material component; save DC %d, attack bonus +%d. The scroll is used up when the spell is cast.", req.Spell, req.Level, srd521.ScrollSaveDC(req.Level), srd521.ScrollAttackBonus(req.Level))
 	switch {
-	case srd521.HasFeature(sheet, srd521.FeatureUseMagicDevice) && srd521.ThiefScrollCheckDC(req.Level) > 0:
+	case srd521.HasUseMagicDevice(sheet) && srd521.ThiefScrollCheckDC(req.Level) > 0:
 		note += fmt.Sprintf(" Use Magic Device: Intelligence (Arcana) check, DC %d; on a failure the scroll disintegrates.", srd521.ThiefScrollCheckDC(req.Level))
-	case srd521.HasFeature(sheet, srd521.FeatureUseMagicDevice):
+	case srd521.HasUseMagicDevice(sheet):
 		note += " Use Magic Device: you read it with Intelligence."
 	case req.Level > req.NormalMax:
 		note += fmt.Sprintf(" It is above the level you can cast: %s check, DC %d; on a failure the spell vanishes from the scroll.", srd521.AbilityLabel(req.Ability), 10+req.Level)
@@ -411,6 +435,16 @@ func prepareScroll(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, plan
 		}
 		plan.Aid = stored
 		p.Options = append(p.Options, "Aid: your Hit Point maximum and current Hit Points rise by 5 for 8 hours. Fixture restriction: yourself only.")
+	case srd521.LightSpell:
+		if len(result.LightObjects) == 0 {
+			return "Light needs one eligible carried or unattended object within touch."
+		}
+		p.Targets = lightTargets(result.LightObjects)
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rogue/thief/use-magic-device")
+		p.Options = append(p.Options, fmt.Sprintf("Touch one object to cast %s Light for one hour with no slot or components. Bright light extends 20 feet and dim light 20 feet further.", plan.LightColor))
+		if result.Light.Active(result.Clock) {
+			p.Options = append(p.Options, "This ends your previous Light.")
+		}
 	}
 	return ""
 }

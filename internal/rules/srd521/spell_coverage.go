@@ -8,8 +8,8 @@ import "slices"
 // Constitution save table entry; Heal heals one character and ends three
 // conditions; the rest give a character a timed effect the sheet lists as a
 // capability (Comprehend Languages, Speak with Animals, See Invisibility,
-// Tongues, True Seeing and Jump), like Water Breathing: nothing about language,
-// sight or distance is simulated. They are cohort spells: a caster whose printed
+// Tongues, True Seeing and Jump). The encounter uses Jump for movement and
+// the sight effects for visibility. A caster whose printed
 // list names one casts it through the spell cohort path. Nothing here grants
 // production casting.
 const (

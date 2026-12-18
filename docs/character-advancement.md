@@ -201,6 +201,16 @@ modifier change counts for every level without healing. Fixed 6 and a d10 are
 refused on the saved record. The isolated multiclass entry admits the Rogue (see
 above).
 
+For an entitled Rogue, choose fixed or rolled HP on the web sheet or use
+`/advance fixed` or `/advance roll` in the terminal. Review the preview,
+then use `/confirm-advance` or `/cancel-advance`. Retrying confirmation
+uses the same action ID.
+
+The level checks for #1095 cover all 20 single-class rows, entry into Rogue
+after Fighter 4, and every legal later Rogue raise through character level 20.
+Each row starts from a fresh fixture. The checks do not grant Rogue creation
+or allow repeated advances on a single fixture.
+
 ## Warlock
 
 The same `advance-level` transaction takes an isolated Warlock [class feature

@@ -213,3 +213,31 @@ func huntersMarkDamage(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, she
 	hp, taken, _, err := damageCreature(ctx, tx, campaignID, target, srd521.DamagePart{Type: rider.DamageType, Amount: extra.Damage}, encounter)
 	return &markHit{Extra: extra, Rider: rider, HP: hp, Taken: taken}, err
 }
+
+// PreviewJumpDismissal lists the acting character's own ongoing casts.
+func (e *Engine) PreviewJumpDismissal(ctx context.Context, campaign uuid.UUID) (*game.ActionPreview, error) {
+	prepared, err := e.previewActorAction(ctx, campaign, game.ActionIntent{Kind: game.DismissJump})
+	if err != nil {
+		return nil, err
+	}
+	return prepared.Preview, nil
+}
+
+// The preparation locked every affected character. Remove only this cast,
+// retaining other spells and overlapping casts in their original order.
+func dismissJump(ctx context.Context, tx pgx.Tx, campaign, caster, cast uuid.UUID, recipients []uuid.UUID) error {
+	for _, recipient := range recipients {
+		tag, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{`+srd521.RangerEffectsKey+`}',
+    (SELECT COALESCE(jsonb_agg(effect ORDER BY n),'[]'::jsonb)
+     FROM jsonb_array_elements(stats->'`+srd521.RangerEffectsKey+`') WITH ORDINALITY AS effects(effect,n)
+     WHERE NOT effect @> jsonb_build_object('spell','jump','caster_id',$1::text,'cast_id',$2::text))),
+    updated_at=clock_timestamp() WHERE campaign_id=$3 AND id=$4`, caster.String(), cast.String(), campaign, recipient)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() != 1 {
+			return ErrActionRefresh
+		}
+	}
+	return nil
+}

@@ -177,7 +177,9 @@ func TestCoverageEffectsAreListedForTheirDuration(t *testing.T) {
 		listed := func(recipient string, now int) bool {
 			sheet := &CharacterSheet{}
 			ApplyRangerEffects(sheet, []RangerEffect{effect}, recipient, now)
-			return slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == spell && c.SourceID == SourceID(spell) && c.Label != "" })
+			return slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool {
+				return c.ID == spell && c.SourceID == SourceID(spell) && c.Label != "" && c.Playable == (spell == JumpSpell)
+			})
 		}
 		// It is listed from the cast to the end of its span.
 		if !listed("me", 100) || !listed("me", 100+seconds-1) || listed("me", 100+seconds) || listed("me", 99) {

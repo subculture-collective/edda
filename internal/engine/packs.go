@@ -19,6 +19,16 @@ func (e *Engine) PreviewPack(ctx context.Context, campaign, id uuid.UUID) (*game
 	return prepared.Preview, nil
 }
 
+// PreviewItemUse prepares one owned item's ordinary use, including a Ring of
+// Jumping. Item-specific eligibility remains in the shared action path.
+func (e *Engine) PreviewItemUse(ctx context.Context, campaign, id uuid.UUID) (*game.ActionPreview, error) {
+	prepared, err := e.previewActorAction(ctx, campaign, game.ActionIntent{Kind: srd521.ItemUse, EntryID: id.String()})
+	if err != nil {
+		return nil, err
+	}
+	return prepared.Preview, nil
+}
+
 func unpackEquipment(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, plan *game.ItemPlan, request PreparedAction, r *srd521.ItemReceipt) (*srd521.ItemReceipt, error) {
 	p := plan.Pack
 	if request.Intent.Kind != srd521.ItemUse || request.Intent.EntryID != plan.ItemID.String()+":unpack" || plan.Quantity < 1 {

@@ -139,7 +139,7 @@ func confirmItemActivation(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 		r.SourceIDs = []string{"srd-5.2.1:content/items/ring-of-jumping", "srd-5.2.1:content/spells/jump"}
 		r.Reason = fmt.Sprintf("%s casts Jump from the Ring of Jumping: for 1 minute, once on each turn, a jump of up to 30 feet for 10 feet of movement.", pc.Name)
 	case item.ID == srd521.SpellScrollID && plan.Scroll != nil:
-		if err := readScroll(ctx, tx, campaignID, pc, sheet, prepared, actionID, now, r, dice); err != nil {
+		if err := readScroll(ctx, tx, campaignID, pc, sheet, prepared, request, now, r, dice); err != nil {
 			return nil, err
 		}
 	default:
@@ -161,9 +161,10 @@ func sensedText(sensed bool) string {
 
 // readScroll reads a Detect Magic or Aid scroll and consumes it when the
 // reading used it up.
-func readScroll(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, prepared *game.StoredAction, actionID string, now int, r *srd521.ItemReceipt, dice srd521.Dice) error {
+func readScroll(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, prepared *game.StoredAction, request PreparedAction, now int, r *srd521.ItemReceipt, dice srd521.Dice) error {
 	plan := prepared.Item
 	req := *plan.Scroll
+	actionID := request.ActionID.String()
 	var scroll *srd521.ScrollReceipt
 	switch req.Spell {
 	case srd521.DetectMagicID:
@@ -192,6 +193,26 @@ func readScroll(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.
 			}
 			r.Aid = &grant
 		}
+	case srd521.LightSpell:
+		out, err := srd521.UseScroll(sheet, req, dice)
+		if err != nil {
+			return ErrActionRefresh
+		}
+		scroll = out
+		if out.Cast {
+			object := prepared.LightObject(request.TargetID)
+			if object == nil {
+				return ErrActionRefresh
+			}
+			light, err := srd521.CastScrollLight(prepared.Light, object.ID.String(), object.Name, plan.LightColor, actionID, now)
+			if err != nil {
+				return ErrActionRefresh
+			}
+			if err := saveLight(ctx, tx, campaignID, pc.ID, light.After, true); err != nil {
+				return err
+			}
+			r.Light = light
+		}
 	default:
 		return ErrActionRefresh
 	}
@@ -213,6 +234,9 @@ func readScroll(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.
 		}
 		if r.Aid != nil {
 			r.Reason += fmt.Sprintf(" Hit Point maximum %d to %d, current %d to %d, for 8 hours.", pc.MaxHP, r.Aid.MaxAfter, r.Aid.HPBefore, r.Aid.HPAfter)
+		}
+		if r.Light != nil {
+			r.Reason += fmt.Sprintf(" Light shines from %s for one hour.", r.Light.Item)
 		}
 	case srd521.ScrollDisintegrate:
 		r.Reason = fmt.Sprintf("%s fails to read the Spell Scroll of %s; it disintegrates with no effect.", pc.Name, req.Spell)

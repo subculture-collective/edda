@@ -58,6 +58,7 @@ const (
 	silentStudyControl     = "study-silent-image"
 	silentTouchControl     = "touch-silent-image"
 	stepControl            = "step"
+	jumpControl            = "jump"
 	crawlControl           = "crawl"
 )
 
@@ -80,6 +81,7 @@ var explorationUsage = map[string]string{
 	mountControl:           "Use /mount ride, independent, dismount, move, dash, dodge or disengage, then /confirm-mount or /cancel-mount.",
 	dropControl:            "Use /drop-prone, then /confirm-drop-prone or /cancel-drop-prone.",
 	stepControl:            "Use /step, then /confirm-step or /cancel-step.",
+	jumpControl:            "Use /jump FEET (1 through 30), or /jump dismiss to list active Jump casts and /jump dismiss NUMBER to preview dismissing one; then /confirm-jump or /cancel-jump.",
 	crawlControl:           "Use /crawl, then /confirm-crawl or /cancel-crawl.",
 	standControl:           "Use /stand to preview standing from Prone; then /confirm-stand or /cancel-stand.",
 	silentObserveControl:   "Use /observe-silent-image [owned observer UUID]; read-only.",
@@ -90,7 +92,7 @@ var explorationUsage = map[string]string{
 	disguiseTouchControl:   "Use /touch-disguise-self UUID then matching confirm/cancel.",
 }
 
-var explorationLabel = map[string]string{seemingStudyControl: "Study one appearance", seemingTouchControl: "Physically inspect one body", seemingDismissControl: "Dismiss Seeming", seemingObserveControl: "Read current bodily appearances", disguiseObserveControl: "Read appearance", disguiseStudyControl: "Study appearance", disguiseTouchControl: "Inspect apparent body", silentObserveControl: "Read visual depiction", silentStudyControl: "Study visual depiction", silentTouchControl: "Interact with visual depiction", majorStudyControl: "Study scene depiction", majorTouchControl: "Interact with scene depiction", majorObserveControl: "Read scene depiction", illusionControl: "Study audible sound", imageStudyControl: "Study visible object", imageTouchControl: "Interact with visible object", burnControl: "Extinguish Burning", swimControl: "Swimming hour", restControl: "Rest", mountControl: "Mounted action", doorControl: "Opening the door", travelControl: "Travel", dropControl: "Dropping Prone", stepControl: "Moving", crawlControl: "Crawling", standControl: "Standing up"}
+var explorationLabel = map[string]string{seemingStudyControl: "Study one appearance", seemingTouchControl: "Physically inspect one body", seemingDismissControl: "Dismiss Seeming", seemingObserveControl: "Read current bodily appearances", disguiseObserveControl: "Read appearance", disguiseStudyControl: "Study appearance", disguiseTouchControl: "Inspect apparent body", silentObserveControl: "Read visual depiction", silentStudyControl: "Study visual depiction", silentTouchControl: "Interact with visual depiction", majorStudyControl: "Study scene depiction", majorTouchControl: "Interact with scene depiction", majorObserveControl: "Read scene depiction", illusionControl: "Study audible sound", imageStudyControl: "Study visible object", imageTouchControl: "Interact with visible object", burnControl: "Extinguish Burning", swimControl: "Swimming hour", restControl: "Rest", mountControl: "Mounted action", doorControl: "Opening the door", travelControl: "Travel", dropControl: "Dropping Prone", stepControl: "Moving", jumpControl: "Jump", crawlControl: "Crawling", standControl: "Standing up"}
 
 // explorationPreparedMsg answers one preview command. number is the 1-based
 // door or destination chosen; zero lists the choices.
@@ -146,7 +148,7 @@ func (a *App) explorationRequest(control string) **engine.PreparedAction {
 		return &a.mountRequest
 	case burnControl, dropControl:
 		return &a.dropRequest
-	case stepControl, crawlControl:
+	case stepControl, crawlControl, jumpControl:
 		return &a.crawlRequest
 	}
 	return &a.standRequest
@@ -184,7 +186,7 @@ func (a *App) updateExploration(msg tea.Msg) (tea.Cmd, bool) {
 		if len(fields) == 0 {
 			return nil, false
 		}
-		for _, control := range []string{doorControl, travelControl, standControl, dropControl, crawlControl, stepControl, mountControl, restControl, swimControl, burnControl, illusionControl, imageStudyControl, imageTouchControl, majorObserveControl, majorStudyControl, majorTouchControl, silentObserveControl, silentStudyControl, silentTouchControl, disguiseObserveControl, disguiseStudyControl, disguiseTouchControl, seemingObserveControl, seemingStudyControl, seemingTouchControl, seemingDismissControl} {
+		for _, control := range []string{doorControl, travelControl, standControl, dropControl, crawlControl, stepControl, jumpControl, mountControl, restControl, swimControl, burnControl, illusionControl, imageStudyControl, imageTouchControl, majorObserveControl, majorStudyControl, majorTouchControl, silentObserveControl, silentStudyControl, silentTouchControl, disguiseObserveControl, disguiseStudyControl, disguiseTouchControl, seemingObserveControl, seemingStudyControl, seemingTouchControl, seemingDismissControl} {
 			if slices.Contains([]string{"/" + control, "/confirm-" + control, "/cancel-" + control}, fields[0]) {
 				return a.submitExploration(control, fields[0], fields[1:]), true
 			}
@@ -213,9 +215,13 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 		a.systemSay("Confirm or cancel the pending Prone or extinguishing action first.")
 		return nil
 	}
-	if *pending != nil && (control == stepControl || control == crawlControl) && ((*pending).Intent.EntryID == "crawl") != (control == crawlControl) {
-		a.systemSay("Confirm or cancel the pending step or crawl first.")
-		return nil
+	if *pending != nil && (control == stepControl || control == crawlControl || control == jumpControl) {
+		intent := (*pending).Intent
+		jump := intent.Kind == combat.EncounterJump || intent.Kind == game.DismissJump
+		if jump != (control == jumpControl) || (intent.EntryID == "crawl") != (control == crawlControl) {
+			a.systemSay("Confirm or cancel the pending movement choice first.")
+			return nil
+		}
 	}
 	// Rest and travel both advance the campaign clock. Resolve the first
 	// pending journey or rest before starting or confirming the other.
@@ -339,7 +345,25 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 		choice = cast.String()
 		numbers = nil
 	}
-	posture := control == seemingStudyControl || control == seemingTouchControl || control == seemingDismissControl || control == majorObserveControl || control == silentObserveControl || control == disguiseObserveControl || control == seemingObserveControl || control == silentStudyControl || control == silentTouchControl || control == disguiseStudyControl || control == disguiseTouchControl || control == majorStudyControl || control == majorTouchControl || control == illusionControl || control == imageStudyControl || control == imageTouchControl || control == burnControl || control == swimControl || control == restControl || control == mountControl || control == standControl || control == dropControl || control == crawlControl || control == stepControl
+	jumpFeet := 0
+	jumpDismiss := false
+	if control == jumpControl {
+		if len(args) > 0 && args[0] == "dismiss" {
+			jumpDismiss, numbers = true, args[1:]
+		} else if len(args) != 1 {
+			a.systemSay(usage)
+			return nil
+		} else {
+			var err error
+			jumpFeet, err = strconv.Atoi(args[0])
+			if err != nil || jumpFeet < 1 || jumpFeet > 30 {
+				a.systemSay(usage)
+				return nil
+			}
+			numbers = nil
+		}
+	}
+	posture := control == seemingStudyControl || control == seemingTouchControl || control == seemingDismissControl || control == majorObserveControl || control == silentObserveControl || control == disguiseObserveControl || control == seemingObserveControl || control == silentStudyControl || control == silentTouchControl || control == disguiseStudyControl || control == disguiseTouchControl || control == majorStudyControl || control == majorTouchControl || control == illusionControl || control == imageStudyControl || control == imageTouchControl || control == burnControl || control == swimControl || control == restControl || control == mountControl || control == standControl || control == dropControl || control == crawlControl || control == stepControl || (control == jumpControl && !jumpDismiss)
 	if len(numbers) > 1 || (posture && len(numbers) != 0) {
 		a.systemSay(usage)
 		return nil
@@ -474,6 +498,22 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 			prepared.preview, prepared.err = se.PreviewDropProne(ctx, campaign)
 		case stepControl:
 			prepared.preview, prepared.err = se.PreviewStep(ctx, campaign)
+		case jumpControl:
+			if jumpDismiss {
+				if service, ok := a.engine.(interface {
+					PreviewJumpDismissal(context.Context, uuid.UUID) (*game.ActionPreview, error)
+				}); ok {
+					prepared.preview, prepared.err = service.PreviewJumpDismissal(ctx, campaign)
+				} else {
+					prepared.err = errors.New("jump dismissal unavailable")
+				}
+			} else if service, ok := a.engine.(interface {
+				PreviewJump(context.Context, uuid.UUID, int) (*game.ActionPreview, error)
+			}); ok {
+				prepared.preview, prepared.err = service.PreviewJump(ctx, campaign, jumpFeet)
+			} else {
+				prepared.err = errors.New("jump unavailable")
+			}
 		case crawlControl:
 			prepared.preview, prepared.err = se.PreviewCrawl(ctx, campaign)
 		default:
@@ -485,12 +525,13 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 
 func (a *App) explorationPrepared(msg explorationPreparedMsg) {
 	usage := explorationUsage[msg.control]
+	label := explorationLabel[msg.control]
 	if msg.err == nil && msg.control == doorControl && msg.preview == nil {
 		a.systemSay(doorList(msg.doors, msg.number) + " " + usage)
 		return
 	}
 	if msg.err != nil || msg.preview == nil {
-		a.systemSay(explorationLabel[msg.control] + " is unavailable for this campaign's character.")
+		a.systemSay(label + " is unavailable for this campaign's character.")
 		return
 	}
 	preview := msg.preview
@@ -500,13 +541,17 @@ func (a *App) explorationPrepared(msg explorationPreparedMsg) {
 	}
 	var target uuid.UUID
 	destination := ""
-	if msg.control == travelControl {
+	if msg.control == travelControl || (msg.control == jumpControl && preview.Intent.Kind == game.DismissJump) {
 		if msg.number == 0 {
 			a.systemSay(destinationList(preview) + usage)
 			return
 		}
 		if msg.number > len(preview.Targets) {
-			a.systemSay("That destination number is not offered; list the destinations again with /travel <pace>.")
+			if msg.control == jumpControl {
+				a.systemSay("That Jump cast number is not offered; list the casts again with /jump dismiss.")
+			} else {
+				a.systemSay("That destination number is not offered; list the destinations again with /travel <pace>.")
+			}
 			return
 		}
 		chosen := preview.Targets[msg.number-1]
@@ -514,7 +559,12 @@ func (a *App) explorationPrepared(msg explorationPreparedMsg) {
 			a.systemSay(chosen.Label + ". Unavailable: " + chosen.UnavailableReason)
 			return
 		}
-		target, destination = chosen.ID, " Destination: "+chosen.Label+"."
+		target = chosen.ID
+		if msg.control == travelControl {
+			destination = " Destination: " + chosen.Label + "."
+		} else {
+			destination = " " + chosen.Label + "."
+		}
 	}
 	if !preview.Available && msg.control == restControl && srd521.IsWeaponMasteryChoice(preview.Intent.Kind) && preview.Intent.EntryID == "list" && len(preview.Options) > 0 {
 		a.systemSay(strings.Join(preview.Options, " ") + " " + usage)

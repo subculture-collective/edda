@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
@@ -74,6 +75,19 @@ func (e *Engine) PreviewStep(ctx context.Context, campaignID uuid.UUID) (*game.A
 		return nil, ErrActionRefresh
 	}
 	prepared, err := e.previewActorAction(ctx, campaignID, game.ActionIntent{Kind: combat.EncounterMove})
+	if err != nil {
+		return nil, err
+	}
+	return prepared.Preview, nil
+}
+
+// PreviewJump uses the durable encounter action and leaves all Jump effect
+// eligibility and movement accounting to the authoritative rules path.
+func (e *Engine) PreviewJump(ctx context.Context, campaignID uuid.UUID, feet int) (*game.ActionPreview, error) {
+	if e.baseDB == nil {
+		return nil, ErrActionRefresh
+	}
+	prepared, err := e.previewActorAction(ctx, campaignID, game.ActionIntent{Kind: combat.EncounterJump, EntryID: strconv.Itoa(feet)})
 	if err != nil {
 		return nil, err
 	}

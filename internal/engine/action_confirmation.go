@@ -104,8 +104,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		return nil, err
 	}
 	preview := prepared.Preview
-	moving := request.Intent.Kind == combat.EncounterMove || request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat
-	terrainStep := moving && prepared.Encounter != nil && prepared.Encounter.Difficult(pc.ID)
+	moving := request.Intent.Kind == combat.EncounterMove || request.Intent.Kind == combat.EncounterJump || request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat
+	terrainStep := moving && request.Intent.Kind != combat.EncounterJump && prepared.Encounter != nil && prepared.Encounter.Difficult(pc.ID)
 	wasProne := moving && prepared.Encounter != nil && prepared.Encounter.Active().IsProne()
 	if !preview.Available || preview.ExpectedRevision != request.ExpectedRevision {
 		return nil, ErrActionRefresh
@@ -156,6 +156,14 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, ErrActionRefresh
 			}
 		} else if request.TargetID != pc.ID && !((request.Intent.Kind == srd521.ConsumableUse || (request.Intent.Kind == srd521.SpellCast && (request.Intent.EntryID == "cure-wounds" || request.Intent.EntryID == "shield-of-faith"))) && prepared.HealingTarget(request.TargetID) != nil) {
+			return nil, ErrActionRefresh
+		}
+	} else if request.Intent.Kind == game.DismissJump {
+		if len(prepared.JumpCasts[request.TargetID]) == 0 {
+			return nil, ErrActionRefresh
+		}
+	} else if prepared.Item != nil && prepared.Item.Scroll != nil && prepared.Item.Scroll.Spell == srd521.LightSpell {
+		if prepared.LightObject(request.TargetID) == nil {
 			return nil, ErrActionRefresh
 		}
 	} else if prepared.Item != nil && prepared.Item.Goodberry != nil && prepared.Item.Goodberry.Give {
@@ -561,13 +569,17 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = ended, "srd_burning_hazard", "Extinguish Burning"
 		narrative = "Spent one action to drop Prone and roll, extinguishing the Burning hazard. Independent fire effects remain."
-	} else if request.Intent.Kind == combat.EncounterEndTurn || request.Intent.Kind == combat.EncounterMove || request.Intent.Kind == combat.EncounterDash || request.Intent.Kind == combat.EncounterDodge || request.Intent.Kind == combat.EncounterHide || request.Intent.Kind == combat.EncounterEscape || request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat || request.Intent.Kind == combat.EncounterMount || request.Intent.Kind == combat.EncounterDropProne || request.Intent.Kind == combat.EncounterStand || request.Intent.Kind == combat.EncounterDisengage {
+	} else if request.Intent.Kind == combat.EncounterEndTurn || request.Intent.Kind == combat.EncounterMove || request.Intent.Kind == combat.EncounterJump || request.Intent.Kind == combat.EncounterDash || request.Intent.Kind == combat.EncounterDodge || request.Intent.Kind == combat.EncounterHide || request.Intent.Kind == combat.EncounterEscape || request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat || request.Intent.Kind == combat.EncounterMount || request.Intent.Kind == combat.EncounterDropProne || request.Intent.Kind == combat.EncounterStand || request.Intent.Kind == combat.EncounterDisengage {
 		if encounter == nil || encounter.Status != "active" {
 			return nil, ErrActionRefresh
 		}
 		tool = "srd_encounter"
 		label = request.Intent.Kind
 		narrative = "Spent 5 feet of movement without changing distance."
+		if request.Intent.Kind == combat.EncounterJump {
+			narrative = fmt.Sprintf("Jumped %s feet, spending %d feet of movement.", request.Intent.EntryID, srd521.JumpMovementFeet)
+			receipt = map[string]any{"rules_version": "srd-5.2.1", "jump_feet": request.Intent.EntryID, "movement_spent": srd521.JumpMovementFeet, "source_ids": preview.SourceIDs}
+		}
 		if request.Intent.Kind == combat.EncounterMove && wasProne {
 			cost := preview.Costs[0].Amount
 			receipt = map[string]any{"rules_version": "srd-5.2.1", "condition": "prone", "movement_spent": cost, "source_ids": preview.SourceIDs}
@@ -1523,6 +1535,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = travel, "srd_travel", "Travel"
 		narrative = travel.Reason
+	} else if request.Intent.Kind == game.DismissJump {
+		if err := dismissJump(ctx, tx, campaignID, pc.ID, request.TargetID, prepared.JumpCasts[request.TargetID]); err != nil {
+			return nil, err
+		}
+		tool, label, narrative = "srd_jump", "Dismiss Jump", "Dismissed Jump for all recipients without spending an action."
+		receipt = map[string]any{"rules_version": "srd-5.2.1", "kind": game.DismissJump, "cast_id": request.TargetID, "source_ids": preview.SourceIDs}
 	} else if game.IsLightIntent(request.Intent) {
 		light, err := confirmLight(ctx, tx, campaignID, pc, sheet, prepared, request)
 		if err != nil {

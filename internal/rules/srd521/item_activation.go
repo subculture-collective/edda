@@ -73,17 +73,23 @@ type ItemRecord struct {
 // false for properties it cannot read.
 func DecodeItemRecord(instance string, properties []byte, owned, equipped bool) (ItemRecord, bool) {
 	var p struct {
-		ID        string       `json:"srd521_id"`
-		Attuned   bool         `json:"srd521_attuned"`
-		Charges   *int         `json:"srd521_charges"`
-		Recharged []string     `json:"srd521_recharged"`
-		Cursed    bool         `json:"srd521_cursed"`
-		Scroll    *ScrollFacts `json:"srd521_scroll"`
+		ID        string   `json:"srd521_id"`
+		Attuned   bool     `json:"srd521_attuned"`
+		Charges   *int     `json:"srd521_charges"`
+		Recharged []string `json:"srd521_recharged"`
+		Cursed    bool     `json:"srd521_cursed"`
+		Scroll    *struct {
+			Spell string `json:"spell"`
+			Level *int   `json:"level"`
+		} `json:"srd521_scroll"`
 	}
 	if json.Unmarshal(properties, &p) != nil {
 		return ItemRecord{}, false
 	}
-	r := ItemRecord{ItemFacts: ItemFacts{Instance: instance, ID: p.ID, Owned: owned, Attuned: p.Attuned, Charges: p.Charges, Recharged: p.Recharged}, Cursed: p.Cursed, Scroll: p.Scroll}
+	r := ItemRecord{ItemFacts: ItemFacts{Instance: instance, ID: p.ID, Owned: owned, Attuned: p.Attuned, Charges: p.Charges, Recharged: p.Recharged}, Cursed: p.Cursed}
+	if p.Scroll != nil && p.Scroll.Level != nil {
+		r.Scroll = &ScrollFacts{Spell: p.Scroll.Spell, Level: *p.Scroll.Level}
+	}
 	// Equipped alone cannot tell whether an object is held or worn. Only
 	// assign the position required by an existing item activation or benefit.
 	if equipped && owned {
@@ -238,6 +244,7 @@ type ItemReceipt struct {
 	// MagicSensed says whether a Detect Magic from the item senses magic.
 	MagicSensed *bool         `json:"magic_sensed,omitempty"`
 	Aid         *AidGrant     `json:"aid,omitempty"`
+	Light       *LightReceipt `json:"light,omitempty"`
 	Jump        *RangerEffect `json:"jump,omitempty"`
 	// Recharges are the wand charges dawn gave back while the hour passed.
 	Recharges []ItemRecharge `json:"recharges,omitempty"`

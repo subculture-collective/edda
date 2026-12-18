@@ -12,9 +12,12 @@ import (
 )
 
 const (
-	EncounterStart      = "combat-start"
-	EncounterEndTurn    = "combat-end-turn"
-	EncounterMove       = "combat-move"
+	EncounterStart   = "combat-start"
+	EncounterEndTurn = "combat-end-turn"
+	EncounterMove    = "combat-move"
+	// EncounterJump spends the fixed 10 feet required by an active Jump spell.
+	// Its entry is the declared distance, from 1 through 30 feet.
+	EncounterJump       = "combat-jump"
 	EncounterDash       = "combat-dash"
 	EncounterApproach   = "combat-approach"
 	EncounterRetreat    = "combat-retreat"
@@ -330,6 +333,8 @@ type TurnBudget struct {
 	Movement int `json:"movement"`
 	// Moved is the distance in feet stepped this turn.
 	Moved int `json:"moved,omitempty"`
+	// JumpUsed records Jump's one jump on each of the affected creature's turns.
+	JumpUsed bool `json:"jump_used,omitempty"`
 	// FoeAttack is the roster foe's attack its turn picked, kept so a turn
 	// that waits for the player's Reaction resumes with the same attack.
 	FoeAttack string `json:"foe_attack,omitempty"`
@@ -426,6 +431,8 @@ type Encounter struct {
 	// ruledStepExtra is an ephemeral, owner-authorized movement surcharge.
 	// It is set from a revalidated next-step ruling before preview or confirm.
 	ruledStepExtra int
+	// jumpFeet comes from this action's live spell check. Never save it for reuse.
+	jumpFeet int
 
 	Mount  *MountedTurn          `json:"mounted_turn,omitempty"`
 	Bandit *srd521.BanditProfile `json:"bandit,omitempty"`
@@ -606,7 +613,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 	if e.Status != "active" || e.Active().ID != actor || (e.Active().HP <= 0 && kind != EncounterEndTurn) {
 		return fmt.Errorf("not this actor's turn")
 	}
-	move := kind == EncounterMove || kind == EncounterApproach || kind == EncounterRetreat || kind == EncounterStand || kind == EncounterDropProne
+	move := kind == EncounterMove || kind == EncounterJump || kind == EncounterApproach || kind == EncounterRetreat || kind == EncounterStand || kind == EncounterDropProne
 	if reason := e.Active().UnavailableReason(move); reason != "" && kind != EncounterEndTurn {
 		return fmt.Errorf("%s", reason)
 	}
@@ -787,7 +794,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		e.Budget.Righted = true
 		e.Budget.Movement -= half
 		e.Active().EndProne()
-	case EncounterMove, EncounterApproach, EncounterRetreat:
+	case EncounterMove, EncounterJump, EncounterApproach, EncounterRetreat:
 		if ((e.IceTracked() || e.iceStep != "") && e.Active().Player && (e.iceStep == "" || e.iceStepKind != kind)) || (e.IceTracked() && !e.Active().Player && e.dragging()) {
 			return fmt.Errorf("The actual ice occupancy needs a ruled movement step.")
 		}
@@ -819,7 +826,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		}
 		// A grappler drags the creature it grapples along, so the distance
 		// between them does not change.
-		if kind != EncounterMove && !e.dragging() {
+		if kind != EncounterMove && kind != EncounterJump && !e.dragging() {
 			if e.Space == nil {
 				return fmt.Errorf("Clarify spatial facts before moving.")
 			}
@@ -833,7 +840,13 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		if e.Active().WalkBeforeFlight > 0 {
 			e.Budget.SpecialMovement = true
 		}
-		e.Budget.Moved += 5
+		if kind == EncounterJump {
+			e.Budget.Moved += e.jumpFeet
+			e.Budget.JumpUsed = true
+			e.jumpFeet = 0
+		} else {
+			e.Budget.Moved += 5
+		}
 	case srd521.WildResurgenceUse:
 		// Once on each of the Druid's turns, with no action.
 		if e.Budget.ResurgenceUsed {
@@ -1589,7 +1602,22 @@ func (e *Encounter) MoveCost() int {
 
 func (e *Encounter) moveCost() (int, error) { return e.moveCostFor("") }
 
+// PrepareJump binds this action's declared distance to the affected
+// creature. Jump moves without changing the declared range to a foe.
+func (e *Encounter) PrepareJump(feet int) {
+	e.jumpFeet = feet
+}
+
 func (e *Encounter) moveCostFor(kind string) (int, error) {
+	if kind == EncounterJump {
+		if e.Active().IsProne() {
+			return 0, fmt.Errorf("stand up before jumping")
+		}
+		if e.dragging() || e.RidingHorse(e.Active().ID) {
+			return 0, fmt.Errorf("cannot jump while mounted or dragging another creature")
+		}
+		return srd521.SpellJumpCost(e.jumpFeet, e.Budget.JumpUsed, e.Budget.Movement)
+	}
 	cost := 5 + e.ruledStepExtra
 	if e.Active().IsProne() {
 		cost += 5

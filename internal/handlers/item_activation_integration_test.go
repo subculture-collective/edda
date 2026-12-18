@@ -3,6 +3,7 @@
 package handlers_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -228,4 +229,76 @@ func TestIntegrationSpellScrolls(t *testing.T) {
 	g.refused(game.ActionIntent{Kind: srd521.ItemUse, EntryID: other.String()}, "class's spell list")
 	// Fast Hands does not read a scroll.
 	f.refused(game.ActionIntent{Kind: srd521.ItemUse, EntryID: fireball.String() + ":fast-hands"}, "Utilize or Magic")
+}
+
+// #1134: the Thief's Use Magic Device casts Light from a level-zero Spell
+// Scroll. The scroll provides the spell, so the Rogue does not gain learned
+// spells, prepared spells, or a Spellcasting feature.
+func TestIntegrationThiefScrollLight(t *testing.T) {
+	f := newThiefTable(t, 13, true)
+	const facts = `{"srd521_id":"spell-scroll","srd521_scroll":{"spell":"light","level":0}}`
+	scroll := f.item("Spell Scroll (Light)", facts, false)
+	torch := f.item("Torch", `{}`, false)
+	big := f.item("Statue", `{"size":"huge"}`, false)
+	missing := f.item("Unknown scroll", `{"srd521_id":"spell-scroll","srd521_scroll":{"spell":"light"}}`, false)
+	g := newThiefTable(t, 12, true)
+	foreign := g.item("Spell Scroll (Light)", facts, false)
+	g.refused(game.ActionIntent{Kind: srd521.ItemUse, EntryID: foreign.String() + ":light-blue"}, "Use Magic Device")
+	f.refused(game.ActionIntent{Kind: srd521.ItemUse, EntryID: foreign.String() + ":light-blue"}, "not one of your items")
+	for _, entry := range []string{scroll.String(), scroll.String() + ":light-invalid", scroll.String() + ":light-blue:fast-hands", scroll.String() + ":light-blue:ritual", torch.String() + ":light-blue", missing.String() + ":light-blue"} {
+		f.refused(game.ActionIntent{Kind: srd521.ItemUse, EntryID: entry}, "")
+	}
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(game.ActionIntent{Kind: srd521.ItemUse, EntryID: scroll.String() + ":light-blue"})
+	if !p.Available || len(p.Targets) == 0 || p.Targets[0].ID == uuid.Nil || !strings.Contains(strings.Join(p.Options, " "), "no slot or components") || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("scroll Light preview: %+v", p)
+	}
+	if !slices.ContainsFunc(p.Targets, func(target game.ActionTarget) bool { return target.ID == torch }) {
+		t.Fatalf("Torch missing from Light targets: %+v", p.Targets)
+	}
+	// The preview does not grant a generic spellcasting sheet entry.
+	if sheet := f.sheet(); sheet.Spellcasting != nil {
+		t.Fatal("scroll Light granted the Rogue spellcasting")
+	}
+	f.refused(game.ActionIntent{Kind: srd521.ItemUse, EntryID: scroll.String() + ":light-blue", SlotLevel: 1}, "Choose one of your items")
+
+	for _, id := range []uuid.UUID{uuid.Nil, f.actor, scroll, big, foreign} {
+		if _, err := f.featureEngine().ConfirmAction(t.Context(), f.campaign, f.request(p, id)); err == nil || campaignSnapshot(t, f.campaign) != before {
+			t.Fatal("ineligible Light target accepted or wrote state")
+		}
+	}
+	request := f.request(p, torch)
+	f.rollsBack(request, nil, append(itemStages, [2]string{"player_characters", "UPDATE"})...)
+	request, result := f.races(request)
+	f.replays(request, result)
+	got := receiptAs[srd521.ItemReceipt](t, result)
+	if got.Scroll == nil || got.Scroll.CastAbility != "intelligence" || got.Scroll.Check != nil || !got.Scroll.Cast || !got.Scroll.Consumed || got.Light == nil || got.Light.After == nil || got.Light.After.Color != "blue" || got.Light.After.ItemID != torch.String() || got.Light.After.ID != request.ActionID.String() || f.number(`SELECT quantity FROM items WHERE id=$1`, scroll) != 0 {
+		t.Fatalf("scroll Light receipt: %+v", got)
+	}
+	if !slices.Contains(got.SourceIDs, "srd-5.2.1:content/items/spell-scroll") || !slices.Contains(got.SourceIDs, "srd-5.2.1:content/spells/light") {
+		t.Fatalf("scroll Light sources: %+v", got.SourceIDs)
+	}
+	if s := f.sheet(); s.Spellcasting != nil || s.Light == nil || *s.Light != *got.Light.After || s.LightItem != "Torch" {
+		t.Fatalf("reloaded light: %+v, item %q", s.Light, s.LightItem)
+	}
+	f.conditions(`{"incapacitated":true}`)
+	f.refused(game.ActionIntent{Kind: srd521.DismissLight}, "Incapacitated")
+	if s := f.sheet(); s.Light == nil || *s.Light != *got.Light.After {
+		t.Fatal("Incapacitated ended Light")
+	}
+	f.conditions(`{}`)
+	f.act(srd521.CoverLight, "", uuid.Nil)
+	if s := f.sheet(); s.Light == nil || !s.Light.Covered || s.Spellcasting != nil {
+		t.Fatal("cover did not survive reload")
+	}
+	f.act(srd521.UncoverLight, "", uuid.Nil)
+	dismiss := f.previewIntent(game.ActionIntent{Kind: srd521.DismissLight})
+	if !dismiss.Available || len(dismiss.Costs) != 0 {
+		t.Fatalf("dismissal: %+v", dismiss)
+	}
+	request, result = f.races(f.request(dismiss, uuid.Nil))
+	f.replays(request, result)
+	if s := f.sheet(); s.Light != nil || s.Spellcasting != nil {
+		t.Fatal("dismissal left light or spellcasting")
+	}
 }

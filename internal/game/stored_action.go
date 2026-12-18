@@ -89,6 +89,7 @@ type StoredAction struct {
 	Magic         []srd521.DetectMagicSubject
 	Concentration *srd521.Concentration
 	LightObjects  []LightObject
+	JumpCasts     map[uuid.UUID][]uuid.UUID `json:"-"`
 	Light         *srd521.LightEffect
 	LightItem     string
 	Door          *KnownDoor

@@ -157,11 +157,12 @@ locally with SHA-256
 The [CC-BY-4.0 attribution and adaptation notice](srd-5.2.1-conformance.md)
 continue to apply.
 
-## Light on a carried object (#264)
+## Light on an eligible object (#264)
 
 The Acolyte Cleric's Magic Initiate cantrip Light is castable on one object the
-caster carries. It is the only catalogued spell made available here; every
-other source record, including the complete Light record, stays unavailable.
+caster carries or one unattended object with a trusted touch ruling. It is the
+only catalogued spell made available here; every other source record, including
+the complete Light record, stays unavailable.
 
 - **Intent.** `spell-cast` with `entry_id: "light:<color>"`, no slot level and
   `target_id` set to one of the offered objects. Colors are `white`, `yellow`,
@@ -169,12 +170,16 @@ other source record, including the complete Light record, stays unavailable.
   choose any color, and a fixed list keeps free text out of saved rulings.
   `light-dismiss` with no entry or target ends the current Light.
 - **Objects.** The preview offers the caster's own items with quantity 1 and
-  type `weapon`, `armor` or `misc`. The caster is the willing holder. Objects
-  carried by anyone else, unattended objects, stacks, consumables and quest
-  items are not offered, and confirmation refuses them.
+  type `weapon`, `armor` or `misc`. It can also offer a Tiny through Large
+  unattended object only when the trusted ruling records the caster's current
+  location, visibility, player knowledge and touch distance of five feet or
+  less. Objects carried by anyone else, unruled or remote unattended objects,
+  Huge objects, stacks, consumables and quest items are not offered, and
+  confirmation refuses them.
 - **Costs and components.** A Magic action and no slot. Verbal component; the
-  recorded Holy Symbol focus stands in for the firefly or moss. Light is
-  supported outside encounters only.
+  recorded Holy Symbol focus stands in for the firefly or moss. Casting is
+  supported outside encounters only. Dismissal remains a no-action option in
+  an encounter when the caster is not Incapacitated.
 - **State.** `stats.srd521.casting.light` holds the cast's action ID, item ID,
   color, `started_at`, `expires_at` (exactly 3600 campaign seconds later), the
   20-foot bright and 20-foot further dim radii and, while covered, `covered`.
@@ -187,16 +192,16 @@ other source record, including the complete Light record, stays unavailable.
   effect stops applying at that second.
 - **Covering.** SRD p. 144 says covering the object with something opaque
   blocks the light. `light-cover` and `light-uncover`, with no entry or target,
-  record the holder's declaration for the one lit object. Both need an active
-  Light on an object the caster still carries, and neither changes its expiry.
+  record the caster's declaration for the one lit object. Both need an active
+  Light on a carried or reachable unattended object. Neither changes its expiry.
   Edda does not decide what counts as opaque and tracks no action cost for the
   declaration. A new cast starts uncovered.
 - **Sight.** While the effect lasts, is uncovered and the caster still carries
   the object, sight-based Perception and attack sight checks raise the target's
   declared light by distance (see
   [narrative combat turns](narrative-combat-turns.md)).
-  Light carried by others and magical darkness are not modelled; they need a
-  declared light ruling.
+  Unattended objects and objects carried by others need a separate light
+  ruling because the fixture has no distance from those objects to the target.
 
 Preparation is read-only. Confirmation re-prepares under the campaign lock,
 locks the item rows and writes the effect, the `srd_light` receipt and history
@@ -211,8 +216,8 @@ across a wait and a Short Rest, dismissal and the encounter boundary.
 ### Player controls
 
 The sheet marks Light playable. The SRD sheet's `light` and `light_item` fields
-show the active effect and the carried object's name. `light` is omitted once
-the effect expires; `light_item` is omitted when the caster no longer carries
+show the active effect and the selected object's name. `light` is omitted once
+the effect expires; `light_item` is omitted when the caster can no longer reach
 the object.
 
 - **Web.** Choose Light under Spells, pick a color, preview, pick the lit object
@@ -221,7 +226,11 @@ the object.
   cover. `frontend/tests/browser/light.spec.ts` runs the flow at 1440 and 390
   pixels against API doubles, including a lost cast response.
 - **TUI.** `/light` shows the active Light and its expiry. `/light <color>`
-  lists the carried objects and `/light <color> <number>` previews the cast.
+  lists the eligible objects and `/light <color> <number>` previews the cast.
+  A Thief with Use Magic Device can use `/scroll-light <item-id> <color>`
+  to list targets and add the object number to preview reading the scroll.
+  The scroll saves its effect in `stats.srd521_scroll_light` so the Rogue
+  needs no spellcasting record.
   `/cover-light`, `/uncover-light` and `/dismiss-light` preview those changes.
   `/confirm-light` commits and retries with the same action ID;
   `/cancel-light` drops the preview. The commands act for the campaign owner's
