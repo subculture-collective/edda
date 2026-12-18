@@ -61,11 +61,11 @@ type CohortTarget struct {
 	Cover string
 	// Defense is a creature's trusted Armor Class and save facts, read only
 	// by the spells that need them. Object holds an object's facts.
-	Defense     *SpellDefense
-	Object      *ObjectFacts
-	GlassBottle *GlassBottle
-	OilCoating  *srd521.OilCoating
-	Burning     bool
+	Defense      *SpellDefense
+	Object       *ObjectFacts
+	GlassBottle  *GlassBottle
+	OilCoating   *srd521.OilCoating
+	Burning      bool
 	ScriptDispel *ScriptDispel
 	// Instance is the condition instance a Lesser Restoration target names.
 	Instance string
@@ -161,7 +161,7 @@ type CohortPlan struct {
 	MisleadOperation   *MisleadOperation
 	Clairvoyance       *ClairvoyancePlan
 	ArcaneSword        *ArcaneSwordRuling
-	ArcaneSwordMark *srd521.ArcaneSwordMark
+	ArcaneSwordMark    *srd521.ArcaneSwordMark
 	// Area is the ruled area of an area spell, and Teleport Misty Step's
 	// destination.
 	Area     *CohortArea

@@ -74,6 +74,8 @@ var campaignWriteRules = map[string]handlers.WriteRule{
 	"PUT /character/clairvoyance":              handlers.AnyRulesWrite,
 	"POST /rulings/glass-bottle":               handlers.AnyRulesWrite,
 	"POST /rulings/summons-handoff":            handlers.AnyRulesWrite,
+	"PUT /character/clairvoyance-view":         handlers.AnyRulesWrite,
+	"PUT /character/clairvoyance-orb":          handlers.AnyRulesWrite,
 	"PUT /character/commune-nature":            handlers.AnyRulesWrite,
 	"PUT /character/magic-aura-touch":          handlers.AnyRulesWrite,
 	"POST /rulings/travel-party":               handlers.AnyRulesWrite,
