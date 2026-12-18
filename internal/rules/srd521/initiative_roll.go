@@ -37,8 +37,36 @@ func InitiativeCircumstances(sheet *CharacterSheet, conditions Conditions) (adva
 // RollInitiativeDie rolls the d20 once for the encounter and returns the kept
 // value. The receipt is nil for an ordinary roll.
 func RollInitiativeDie(advantage, disadvantage []string, dice Dice) (int, *InitiativeRoll, error) {
+	die, rolled, mode, err := rollNaturalD20(advantage, disadvantage, dice)
+	if err != nil {
+		if dice == nil {
+			return 0, nil, err
+		}
+		return 0, nil, fmt.Errorf("invalid initiative dice")
+	}
+	if len(advantage) == 0 && len(disadvantage) == 0 {
+		return die, nil, nil
+	}
+	sources := []string{prefix + "combat/initiative", prefix + "d20-tests/advantage-disadvantage"}
+	for _, label := range advantage {
+		if label == FeralInstinctAdvantage {
+			sources = append(sources, feralInstinctSource)
+		}
+		if label == RemarkableAthleteAdvantage {
+			sources = append(sources, RemarkableAthleteSource)
+		}
+	}
+	if len(disadvantage) > 0 {
+		sources = append(sources, incapacitatedSource)
+	}
+	return die, &InitiativeRoll{Mode: mode, Dice: rolled, Advantage: advantage, Disadvantage: disadvantage, SourceIDs: sources}, nil
+}
+
+// rollNaturalD20 keeps one face under the standard D20 Test cancellation
+// rule. Only supported callers identify the source of each circumstance.
+func rollNaturalD20(advantage, disadvantage []string, dice Dice) (int, []CheckDie, string, error) {
 	if dice == nil {
-		return 0, nil, fmt.Errorf("dice source required")
+		return 0, nil, "", fmt.Errorf("dice source required")
 	}
 	mode := "ordinary"
 	switch {
@@ -56,7 +84,7 @@ func RollInitiativeDie(advantage, disadvantage []string, dice Dice) (int, *Initi
 	for i := range count {
 		value := dice.Intn(20) + 1
 		if value < 1 || value > 20 {
-			return 0, nil, fmt.Errorf("invalid initiative dice")
+			return 0, nil, "", fmt.Errorf("invalid d20")
 		}
 		rolled = append(rolled, CheckDie{Sides: 20, Value: value})
 		if (mode == "advantage" && value > rolled[kept].Value) || (mode == "disadvantage" && value < rolled[kept].Value) {
@@ -64,20 +92,5 @@ func RollInitiativeDie(advantage, disadvantage []string, dice Dice) (int, *Initi
 		}
 	}
 	rolled[kept].Kept = true
-	if len(advantage) == 0 && len(disadvantage) == 0 {
-		return rolled[kept].Value, nil, nil
-	}
-	sources := []string{prefix + "combat/initiative", prefix + "d20-tests/advantage-disadvantage"}
-	for _, label := range advantage {
-		if label == FeralInstinctAdvantage {
-			sources = append(sources, feralInstinctSource)
-		}
-		if label == RemarkableAthleteAdvantage {
-			sources = append(sources, RemarkableAthleteSource)
-		}
-	}
-	if len(disadvantage) > 0 {
-		sources = append(sources, incapacitatedSource)
-	}
-	return rolled[kept].Value, &InitiativeRoll{Mode: mode, Dice: rolled, Advantage: advantage, Disadvantage: disadvantage, SourceIDs: sources}, nil
+	return rolled[kept].Value, rolled, mode, nil
 }

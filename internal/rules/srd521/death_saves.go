@@ -77,24 +77,28 @@ func DecodeDeathSaves(stats []byte) (DeathSaves, error) {
 // 0 HP, death by massive damage, damage taken at 0 HP, a Death Saving Throw or
 // a Stable character's recovery. Die is the d20 (or the d4 hours of recovery).
 type ZeroHPReceipt struct {
-	RulesVersion  string            `json:"rules_version"`
-	Event         string            `json:"event"`
-	Reason        string            `json:"reason"`
-	Damage        int               `json:"damage,omitempty"`
-	Critical      bool              `json:"critical,omitempty"`
-	Remaining     int               `json:"remaining,omitempty"`
-	Die           int               `json:"die,omitempty"`
-	Outcome       string            `json:"outcome,omitempty"`
-	HPBefore      int               `json:"hp_before"`
-	HPAfter       int               `json:"hp_after"`
-	MaxHP         int               `json:"max_hp"`
-	Before        DeathSaves        `json:"before"`
-	After         DeathSaves        `json:"after"`
-	TimeBefore    int               `json:"time_before,omitempty"`
-	TimeAfter     int               `json:"time_after,omitempty"`
-	Condition     *ConditionReceipt `json:"condition,omitempty"`
-	SourceIDs     []string          `json:"source_ids"`
-	RecoveryHours int               `json:"recovery_hours,omitempty"`
+	RulesVersion     string            `json:"rules_version"`
+	Event            string            `json:"event"`
+	Reason           string            `json:"reason"`
+	Damage           int               `json:"damage,omitempty"`
+	Critical         bool              `json:"critical,omitempty"`
+	Remaining        int               `json:"remaining,omitempty"`
+	Die              int               `json:"die,omitempty"`
+	DeathSaveDice    []CheckDie        `json:"death_save_dice,omitempty"`
+	DeathSaveMode    string            `json:"death_save_mode,omitempty"`
+	AdvantageFrom    []string          `json:"advantage_from,omitempty"`
+	DisadvantageFrom []string          `json:"disadvantage_from,omitempty"`
+	Outcome          string            `json:"outcome,omitempty"`
+	HPBefore         int               `json:"hp_before"`
+	HPAfter          int               `json:"hp_after"`
+	MaxHP            int               `json:"max_hp"`
+	Before           DeathSaves        `json:"before"`
+	After            DeathSaves        `json:"after"`
+	TimeBefore       int               `json:"time_before,omitempty"`
+	TimeAfter        int               `json:"time_after,omitempty"`
+	Condition        *ConditionReceipt `json:"condition,omitempty"`
+	SourceIDs        []string          `json:"source_ids"`
+	RecoveryHours    int               `json:"recovery_hours,omitempty"`
 	// Help from another creature (ally-stabilize, ally-healing): who helped,
 	// the Wisdom (Medicine) check, the potion, and the Death Saving Throw that
 	// starts the player's next turn when the help leaves it dying.
@@ -202,18 +206,38 @@ func ResolveDeathSave(saves DeathSaves, maxHP int, dice Dice) (*ZeroHPReceipt, e
 // and a natural 20 keep their effects.
 // bonus is any fixed saving throw bonus, such as Warding Bond's.
 func ResolveBlessedDeathSave(saves DeathSaves, maxHP int, bless string, dice Dice, bonus ...Term) (*ZeroHPReceipt, error) {
+	return resolveDeathSave(saves, maxHP, bless, dice, false, nil, bonus...)
+}
+
+// ResolveChampionDeathSave consumes only the sheet's qualified Defy Death
+// capability. A die role without a Heroic Inspiration adapter stays that way.
+func ResolveChampionDeathSave(sheet *CharacterSheet, saves DeathSaves, maxHP int, bless string, dice Dice, bonus ...Term) (*ZeroHPReceipt, error) {
+	return resolveDeathSave(saves, maxHP, bless, dice, HasDefyDeath(sheet), nil, bonus...)
+}
+
+func resolveDeathSave(saves DeathSaves, maxHP int, bless string, dice Dice, defy bool, disadvantage []string, bonus ...Term) (*ZeroHPReceipt, error) {
 	if err := saves.Validate(); err != nil {
 		return nil, err
 	}
 	if saves.Dead || saves.Stable || maxHP < 1 || dice == nil {
 		return nil, fmt.Errorf("no Death Saving Throw is due")
 	}
-	roll := dice.Intn(20)
-	if roll < 0 || roll >= 20 {
-		return nil, fmt.Errorf("invalid d20")
+	var advantage []string
+	if defy {
+		advantage = []string{"Defy Death"}
 	}
-	r := &ZeroHPReceipt{RulesVersion: "srd-5.2.1", Event: ZeroHPDeathSave, Die: roll + 1, MaxHP: maxHP, Before: saves, After: saves, SourceIDs: []string{prefix + "damage/death-saving-throws", prefix + "rules-glossary/death-saving-throw"}}
-	var err error
+	natural, rolledDice, mode, err := rollNaturalD20(advantage, disadvantage, dice)
+	if err != nil {
+		return nil, err
+	}
+	r := &ZeroHPReceipt{RulesVersion: "srd-5.2.1", Event: ZeroHPDeathSave, Die: natural, MaxHP: maxHP, Before: saves, After: saves, SourceIDs: []string{prefix + "damage/death-saving-throws", prefix + "rules-glossary/death-saving-throw"}}
+	if defy || len(disadvantage) > 0 {
+		r.DeathSaveDice, r.DeathSaveMode, r.AdvantageFrom, r.DisadvantageFrom = rolledDice, mode, advantage, disadvantage
+		r.SourceIDs = append(r.SourceIDs, prefix+"d20-tests/advantage-disadvantage")
+	}
+	if defy {
+		r.SourceIDs = append(r.SourceIDs, DefyDeathSource)
+	}
 	if r.Bless, err = rollBless(bless, dice); err != nil {
 		return nil, err
 	}
@@ -229,9 +253,12 @@ func ResolveBlessedDeathSave(saves DeathSaves, maxHP int, bless string, dice Dic
 		r.Total = total
 	}
 	switch {
-	case r.Die == 20:
+	case r.Die == 20 || (defy && r.Die >= 18):
 		r.Outcome, r.HPAfter, r.After = "regain-1-hp", 1, DeathSaves{}
 		r.Reason = "Death Saving Throw: natural 20. Regains 1 HP; Unconscious ends and Prone remains."
+		if defy {
+			r.Reason = fmt.Sprintf("Defy Death: kept natural %d on the Death Saving Throw. Regains 1 HP; Unconscious ends and Prone remains.", r.Die) + deathSaveDiceNote(r)
+		}
 		return r, nil
 	case r.Die == 1:
 		r.Outcome = "two-failures"
@@ -260,6 +287,9 @@ func ResolveBlessedDeathSave(saves DeathSaves, maxHP int, bless string, dice Dic
 		r.Reason += ". Three successes: Stable at 0 HP, still Unconscious; no more Death Saving Throws."
 	default:
 		r.Reason += " (" + r.After.counts() + ")."
+	}
+	if defy {
+		r.Reason += deathSaveDiceNote(r)
 	}
 	return r, nil
 }

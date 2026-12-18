@@ -149,6 +149,10 @@ func prepareDeathSave(ctx context.Context, database statedb.DBTX, campaign domai
 	} else {
 		p.Options = []string{fmt.Sprintf("Death Saving Throw: d20, no modifier. 10 or higher succeeds; a 1 counts as two failures; a 20 regains 1 HP. Three successes make you Stable; three failures kill you. Now %d successes, %d failures. Campaign time advances one 6-second round.", saves.Successes, saves.Failures)}
 		p.SourceIDs = []string{"srd-5.2.1:content/damage/death-saving-throws", "srd-5.2.1:content/rules-glossary/death-saving-throw"}
+		if sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil && srd521.HasDefyDeath(sheet) {
+			p.Options = []string{fmt.Sprintf("Defy Death: advantage on this Death Saving Throw; a natural 18–20 on the kept die regains 1 HP. Natural 1 counts as two failures. 10 or higher succeeds. Three successes make you Stable; three failures kill you. Now %d successes, %d failures. Campaign time advances one 6-second round.", saves.Successes, saves.Failures)}
+			p.SourceIDs = append(p.SourceIDs, srd521.DefyDeathSource)
+		}
 	}
 	p.Available = true
 	p.Reason = ""

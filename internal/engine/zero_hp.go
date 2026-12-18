@@ -387,9 +387,9 @@ func relentlessRage(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUI
 // Regaining 1 HP ends Unconscious and clears the counts; in an encounter the
 // player's turn budget restarts with its Speed. Death completes the encounter.
 func rollDeathSave(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, encounter *combat.Encounter, dice srd521.Dice) (*srd521.ZeroHPReceipt, error) {
-	var hp, maxHP int
+	var hp, maxHP, level, xp int
 	var stats []byte
-	if err := tx.QueryRow(ctx, `SELECT hp,max_hp,stats FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, actorID, campaignID).Scan(&hp, &maxHP, &stats); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT hp,max_hp,stats,level,experience FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, actorID, campaignID).Scan(&hp, &maxHP, &stats, &level, &xp); err != nil {
 		return nil, err
 	}
 	saves, err := srd521.DecodeDeathSaves(stats)
@@ -425,7 +425,10 @@ func rollDeathSave(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID
 		if bonus, err = wardingBondSaveBonus(ctx, tx, campaignID, actorID, encounter); err != nil {
 			return nil, err
 		}
-		r, err = srd521.ResolveBlessedDeathSave(saves, maxHP, bless, dice, bonus...)
+		// Legacy unsupported builds can still roll the existing Death Save;
+		// only an exact source projection can add Champion's feature.
+		sheet, _ := srd521.Project(stats, level, hp, maxHP, xp)
+		r, err = srd521.ResolveChampionDeathSave(sheet, saves, maxHP, bless, dice, bonus...)
 	}
 	if err != nil {
 		return nil, err
