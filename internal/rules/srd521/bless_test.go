@@ -116,7 +116,7 @@ func TestCastBless(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := &Concentration{ID: "cast-1", Spell: BlessSpell, RecipientIDs: []string{"self", "bram", "guard"}, StartedAt: 100, ExpiresAt: 160}
+	want := &Concentration{ID: "cast-1", Spell: BlessSpell, CastSlotLevel: 1, RecipientIDs: []string{"self", "bram", "guard"}, StartedAt: 100, ExpiresAt: 160}
 	if !reflect.DeepEqual(r.After, want) || r.Before == nil || r.Before.ID != "faith" || r.SlotsBefore != 1 || r.SlotsAfter != 0 || b.Casting.Slots != 0 || !strings.Contains(r.Reason, "Mira, Bram, Guard") {
 		t.Fatalf("receipt: %+v", r)
 	}
@@ -134,7 +134,7 @@ func TestCastBless(t *testing.T) {
 
 func TestSavedBlessShape(t *testing.T) {
 	for name, c := range map[string]Concentration{
-		"duration":   {ID: "c", Spell: BlessSpell, RecipientIDs: []string{"a"}, StartedAt: 0, ExpiresAt: 600},
+		"duration":   {ID: "c", Spell: BlessSpell, CastSlotLevel: 1, RecipientIDs: []string{"a"}, StartedAt: 0, ExpiresAt: 600},
 		"recipients": {ID: "c", Spell: BlessSpell, StartedAt: 0, ExpiresAt: 60},
 		"faith link": {ID: "c", Spell: BlessSpell, RecipientID: "a", RecipientIDs: []string{"a"}, StartedAt: 0, ExpiresAt: 60},
 		"faith list": {ID: "c", Spell: "shield-of-faith", RecipientIDs: []string{"a"}, StartedAt: 0, ExpiresAt: 600},

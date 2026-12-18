@@ -127,7 +127,7 @@ func CastBless(b *Build, sheet *CharacterSheet, cast BlessCast) (*EffectReceipt,
 	}
 	r := &EffectReceipt{RulesVersion: "srd-5.2.1", Kind: SpellCast, Before: c.Concentration, TimeBefore: cast.Now, TimeAfter: cast.Now, SlotsBefore: available, SlotsAfter: available - 1, HPBefore: sheet.HP.Value, HPAfter: sheet.HP.Value, HitDiceBefore: b.HitDice, HitDiceAfter: b.HitDice,
 		SourceIDs: []string{blessSource, prefix + "rules-glossary/concentration", source}}
-	c.Concentration = &Concentration{ID: cast.ActionID, Spell: BlessSpell, RecipientIDs: slices.Clone(cast.RecipientIDs), StartedAt: cast.Now, ExpiresAt: cast.Now + BlessDurationSeconds}
+	c.Concentration = &Concentration{ID: cast.ActionID, Spell: BlessSpell, CastSlotLevel: slot, RecipientIDs: slices.Clone(cast.RecipientIDs), StartedAt: cast.Now, ExpiresAt: cast.Now + BlessDurationSeconds}
 	if paladin {
 		spendFeatureSlot(b.Features, slot)
 		c.Concentration.BlessSlot = slot

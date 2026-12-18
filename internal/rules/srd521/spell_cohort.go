@@ -143,8 +143,11 @@ type CohortSpell struct {
 	NoVerbal bool
 }
 
+const DispelMagicLow = "dispel-magic"
+
 var cohortSpells = []CohortSpell{
 	{ID: MagicAuraSpell, Label: "Arcanist’s Magic Aura", Level: 2, Casting: CastingAction, RangeFeet: 5, Somatic: true, MaterialText: "a small square of silk"},
+	{ID: DispelMagicLow, Label: "Dispel Magic", Level: 3, Casting: CastingAction, Somatic: true, RangeFeet: 120},
 	{ID: SacredFlameSpell, Label: "Sacred Flame", Casting: CastingAction, RangeFeet: 60, Somatic: true},
 	{ID: SpareTheDyingSpell, Label: "Spare the Dying", Casting: CastingAction, RangeFeet: 15, Somatic: true},
 	{ID: AidSpell, Label: "Aid", Level: 2, Casting: CastingAction, RangeFeet: 30, Somatic: true, MaterialText: "a strip of white cloth", MaxTargets: 3},
@@ -744,6 +747,12 @@ type BefuddlementSaveReceipt struct {
 	Success   bool  `json:"success"`
 	Automatic bool  `json:"automatic,omitempty"`
 }
+type DispelledLink struct {
+	CastID      string `json:"cast_id"`
+	Spell       string `json:"spell"`
+	RecipientID string `json:"recipient_id"`
+}
+
 type CohortCastReceipt struct {
 	BefuddlementSave *BefuddlementSaveReceipt `json:"befuddlement_save,omitempty"`
 	RulesVersion     string                   `json:"rules_version"`
@@ -758,6 +767,7 @@ type CohortCastReceipt struct {
 	TimeAfter        int                      `json:"time_after"`
 	Before           *Concentration           `json:"before,omitempty"`
 	After            *Concentration           `json:"after,omitempty"`
+	Dispelled    []DispelledLink `json:"dispelled,omitempty"`
 	// Dice is the one effect roll: Sacred Flame damage or Mass Healing Word.
 	Dice  []int `json:"dice,omitempty"`
 	Total int   `json:"total,omitempty"`

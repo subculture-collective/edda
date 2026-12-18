@@ -219,6 +219,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Casting", Outcome: fmt.Sprintf("Slow: your gestures are too slow (d100 %d, %d or less fails); the spell fails and nothing is refunded", slow.Percent, srd521.SlowSomaticFailurePercent)})
 	case plan.Choice == srd521.CohortEnd:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Warding Bond", Outcome: "dismissed"})
+	case spell.ID == srd521.DispelMagicLow:
+		if err := confirmDispelLow(ctx, tx, campaignID, first, plan.DispelLinks[first.ID], r); err != nil {
+			return nil, err
+		}
 	case spell.ID == srd521.EnsnaringStrikeSpell:
 		dc := srd521.SpellSaveDC(sheet)
 		ended, err := confirmEnsnaringStrike(ctx, tx, campaignID, pc, first, encounter, request, r, dc, dice)

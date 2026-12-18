@@ -224,6 +224,10 @@ func CohortEntitledFor(b *Build, level int, spell CohortSpell, choice string) bo
 	if spell.ID == IllusoryScriptSpell && choice == ScriptDismiss {
 		return b != nil && b.Casting != nil && b.Casting.SpellCohort != nil && (b.Class == "bard" || b.Class == "warlock" || b.Class == "wizard")
 	}
+	if spell.ID == DispelMagicLow {
+		return level == 5 && choice == "" && isClericCaster(b) &&
+			b.Casting.SpellCohort.Profile == ClericCastProfile && CohortEntitledAt(b, level, spell.ID)
+	}
 	if choice == CohortIntervention {
 		_, cohort := CohortSpellByID(spell.ID)
 		return cohort && b != nil && b.Casting != nil && b.Casting.SpellCohort != nil && divineInterventionSpell(b, level, spell)

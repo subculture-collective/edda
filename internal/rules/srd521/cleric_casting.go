@@ -230,6 +230,12 @@ func projectClericCasting(sheet *CharacterSheet, b *Build, level int) error {
 				levels = append(levels, l)
 			}
 		}
+		if id == DispelMagicLow {
+			if level != 5 {
+				continue // The narrow isolated fixture does not grant later eligibility.
+			}
+			levels = slices.DeleteFunc(levels, func(slot int) bool { return slot != 3 })
+		}
 		components := []string{"verbal"}
 		if spell.Somatic {
 			components = append(components, "somatic")
