@@ -223,3 +223,29 @@ member, roster or departure requires a new preview. Changing the action
 selection or cancelling the GM review is inert. A lost action response can be
 recovered with the existing action ID rather than paying for travel again.
 SRD 5.2.1 pp. 12, 192; explicit roster and scoped fixture are Edda adaptations.
+### Commune with Nature (isolated spell fixture)
+
+The campaign owner can set a private scene ruling with
+`PUT /campaigns/{campaign-id}/character/commune-nature`, supplying
+`{"actor_id":"<owned character UUID>","ruling":{"profile":"commune-nature-v1","location_id":"<current location UUID>","terrain":"outdoors","facts":{...}}}`.
+The terrain is exactly `outdoors` (3 miles/15,840 feet), `natural-underground`
+(300 feet), or `constructed` (no facts). Fact categories are
+`settlements`, `portals`, `creature`, `plant`, `mineral`, `beast`, and
+`water`. Each present category must contain an array: an explicit empty
+array means none within the ruled area, and absence of the category means
+no authoritative knowledge. Each named place has a `text` and measured
+`distance_feet`; the GM chooses at most one creature, additionally recording
+its eligible `creature_type` and integer `cr` of at least 10. Each prevalent
+kind is one `text` describing the GM-ruled most common kind in the area.
+Constructed terrain requires an empty facts map.
+
+No facts appear in the preview or either character's raw response, nor do
+they enter public session history. Select exactly three categories (only
+one prevalent kind) from the prepared spell on the shared web client, or
+use `/spell commune-with-nature:settlements,creature,water slot=5` in the
+terminal, then choose self and confirm. The Ritual variant prefixes the
+choice with `ritual-` and omits the slot. Normal casting takes one minute,
+ritual casting eleven, outside encounters. Only the authenticated saved
+receipt gives the selected facts. A changed location or ruling invalidates
+the previous preview. This is a bounded isolated fixture, not public class
+admission.

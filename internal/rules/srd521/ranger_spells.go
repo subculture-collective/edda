@@ -56,6 +56,7 @@ const (
 
 // rangerCohortSpells are the Ranger spells outside the area/attack path.
 var rangerCohortSpells = []CohortSpell{
+	{ID: CommuneNatureSpell, Label: "Commune with Nature", Level: 5, Casting: CastingMinute, Ritual: true, Somatic: true},
 	{ID: LongstriderSpell, Label: "Longstrider", Level: 1, Casting: CastingAction, RangeFeet: 5, Somatic: true, MaterialText: "a pinch of dirt"},
 	{ID: GoodberrySpell, Label: "Goodberry", Level: 1, Casting: CastingAction, Somatic: true, MaterialText: "a sprig of mistletoe"},
 	{ID: HuntersMarkSpell, Label: "Hunter's Mark", Level: 1, Casting: CastingBonusAction, Concentration: 3600, RangeFeet: 90},
@@ -70,6 +71,8 @@ var rangerCohortSpells = []CohortSpell{
 // rangerChoices are the Ranger spells' explicit options.
 func rangerChoices(id string) []SpellChoice {
 	switch id {
+	case CommuneNatureSpell:
+		return NatureChoices()
 	case EnhanceAbilitySpell:
 		var out []SpellChoice
 		for _, ability := range EnhanceAbilities {

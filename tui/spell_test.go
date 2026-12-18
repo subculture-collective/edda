@@ -292,3 +292,35 @@ func TestTUIIncarnateChoosesTwoVisibilityScopedRecipients(t *testing.T) {
 		t.Fatalf("retry: %+v", m.requests)
 	}
 }
+
+func TestTUICommuneNatureRitualConfirmation(t *testing.T) {
+	m := &spellMock{targets: []game.ActionTarget{{ID: uuid.New(), Label: "Mira (self)"}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
+	a = model.(App)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	const entry = "commune-with-nature:ritual-settlements,creature,water"
+	send("/spell " + entry + " 1")
+	if m.entry != entry || m.slot != 0 || a.spellRequest == nil {
+		t.Fatal("ritual choice not prepared")
+	}
+	send("/cancel-spell")
+	if len(m.requests) != 0 || a.spellRequest != nil {
+		t.Fatal("cancel committed")
+	}
+	send("/spell " + entry + " 1")
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) {
+		t.Fatal("retry identity changed")
+	}
+}

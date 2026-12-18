@@ -48,6 +48,7 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	// the sheet's projection of it.
 	delete(stats, "srd521_save_damage")
 	delete(stats, "srd521_resourceful_recipient")
+	delete(stats, srd521.CommuneNatureKey)
 	if creation, ok := stats["srd521_creation"].(map[string]any); ok {
 		delete(creation, "pending_scores")
 		if scores, ok := creation["ability_scores"].(map[string]any); ok {
