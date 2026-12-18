@@ -1283,3 +1283,34 @@ func TestTUIIllusoryScriptRitualCancelAndRetry(t *testing.T) {
 		t.Fatal("retry changed identity")
 	}
 }
+
+func TestTUIBefuddlementArcanumSelectCancelRetry(t *testing.T) {
+	m := &spellMock{targets: []game.ActionTarget{{ID: uuid.New(), Label: "Known Cultist Fanatic"}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
+	a = model.(App)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/spell befuddlement:arcanum slot=8 1")
+	if m.entry != "befuddlement:arcanum" || m.slot != 8 || a.spellRequest == nil || a.spellRequest.TargetID != m.targets[0].ID {
+		t.Fatalf("selection %+v", a.spellRequest)
+	}
+	send("/cancel-spell")
+	if a.spellRequest != nil || len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	send("/spell befuddlement:arcanum slot=8 1")
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.spellRequest != nil {
+		t.Fatal("retry identity changed")
+	}
+}

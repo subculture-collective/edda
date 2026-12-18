@@ -65,6 +65,9 @@ func foeTurnPreview(pc domain.PlayerCharacter, encounter *combat.Encounter) ([]s
 	}
 	distance := *turn.Space.DistanceFeet
 	options := []string{}
+	if turn.Active().BefuddlementCast != "" && turn.PlayerSeesFoe() && !turn.Unseen(turn.Active().ID) {
+		options = append(options, "Befuddlement prevents this foe's spellcasting; its ordinary actions remain available.")
+	}
 	if closed > 0 {
 		options = append(options, fmt.Sprintf("The %s first moves %d feet toward %s, ending %d feet away.", m.Name, closed, pc.Name, distance))
 	}
@@ -192,6 +195,8 @@ func withStatBlock(d *SpellDefense, target []byte) error {
 	kind := srd521.CreatureTypeOf(block.Type)
 	humanoid, beast, construct := kind == "humanoid", kind == "beast", kind == "construct"
 	strength, charisma := block.Abilities["str"].Save, block.Abilities["cha"].Save
+	intelligence := block.Abilities["int"].Save
+	d.Intelligence = &intelligence
 	d.ArmorClass, d.Constitution, d.Wisdom = block.AC, block.Abilities["con"].Save, block.Abilities["wis"].Save
 	d.Strength, d.Charisma = &strength, &charisma
 	d.Humanoid, d.Beast, d.Construct = &humanoid, &beast, &construct

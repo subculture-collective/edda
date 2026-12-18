@@ -26,6 +26,12 @@ func foeCasts(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *c
 	if encounter.Foe == nil || foe.ID != encounter.FocusFoe().ID {
 		return false, nil
 	}
+	if err := game.SyncBefuddlement(ctx, tx, campaignID, encounter, true); err != nil {
+		return false, err
+	}
+	if foe.BefuddlementCast != "" {
+		return false, nil
+	}
 	var spell string
 	switch {
 	case encounter.Budget.BonusAction && srd521.FoeCastsHealingWord(*encounter.Foe, foe.HP, foe.MaxHP, foe.UseSpent(srd521.FoeHealingWord)):
@@ -86,6 +92,12 @@ func counterspellReady(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, enc
 func settleFoeSpell(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, spell string, dc int, dice srd521.Dice) (*srd521.FoeSpellReceipt, error) {
 	foe := encounter.Active()
 	if encounter.Foe == nil {
+		return nil, ErrActionRefresh
+	}
+	if err := game.SyncBefuddlement(ctx, tx, campaignID, encounter, true); err != nil {
+		return nil, err
+	}
+	if foe.BefuddlementCast != "" {
 		return nil, ErrActionRefresh
 	}
 	if spell == srd521.HoldPersonSpell {

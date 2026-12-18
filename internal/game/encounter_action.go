@@ -91,6 +91,9 @@ func ReadEncounter(ctx context.Context, database statedb.DBTX, campaignID uuid.U
 			return nil, fmt.Errorf("Slippery ice occupancy belongs to a different actual scene.")
 		}
 	}
+	if err := SyncBefuddlement(ctx, database, campaignID, encounter, false); err != nil {
+		return nil, err
+	}
 	return encounter, nil
 }
 
@@ -550,7 +553,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	result.Encounter = encounter
 	p.Encounter = encounter
 	if encounter != nil {
-		encoded, err := json.Marshal([]any{p.ExpectedRevision, encounter})
+		encoded, err := json.Marshal([]any{p.ExpectedRevision, encounter, BefuddlementRevision(encounter)})
 		if err != nil {
 			return nil, err
 		}
@@ -1588,7 +1591,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		if err := encounter.Space.Validate(); err != nil {
 			return unavailable(err.Error())
 		}
-		if encounter.Bandit == nil && encounter.Beast == nil {
+		if encounter.Bandit == nil && encounter.Beast == nil && encounter.Foe == nil {
 			// The ordinary fixture NPC does not move: without a legal melee
 			// attack, it passes its turn.
 			turn := npcTurn(encounter)

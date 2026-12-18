@@ -737,19 +737,27 @@ func RevivalElapsed(diedAt, now int, reposes []ReposeInterval) int {
 // CohortCastReceipt is the saved, public account of one cohort cast or its
 // follow-up. It never holds another creature's saving throw modifier or DC, and
 // holds Hit Points only for the player's own characters.
+// BefuddlementSaveReceipt holds only the rolled save dice and outcome, not
+// the target's hidden save modifier, total, or private defense facts.
+type BefuddlementSaveReceipt struct {
+	Dice      []int `json:"dice,omitempty"`
+	Success   bool  `json:"success"`
+	Automatic bool  `json:"automatic,omitempty"`
+}
 type CohortCastReceipt struct {
-	RulesVersion string         `json:"rules_version"`
-	Kind         string         `json:"kind"`
-	Spell        string         `json:"spell"`
-	Label        string         `json:"label"`
-	Choice       string         `json:"choice,omitempty"`
-	SlotLevel    int            `json:"slot_level"`
-	SlotsBefore  int            `json:"slots_before"`
-	SlotsAfter   int            `json:"slots_after"`
-	TimeBefore   int            `json:"time_before"`
-	TimeAfter    int            `json:"time_after"`
-	Before       *Concentration `json:"before,omitempty"`
-	After        *Concentration `json:"after,omitempty"`
+	BefuddlementSave *BefuddlementSaveReceipt `json:"befuddlement_save,omitempty"`
+	RulesVersion     string                   `json:"rules_version"`
+	Kind             string                   `json:"kind"`
+	Spell            string                   `json:"spell"`
+	Label            string                   `json:"label"`
+	Choice           string                   `json:"choice,omitempty"`
+	SlotLevel        int                      `json:"slot_level"`
+	SlotsBefore      int                      `json:"slots_before"`
+	SlotsAfter       int                      `json:"slots_after"`
+	TimeBefore       int                      `json:"time_before"`
+	TimeAfter        int                      `json:"time_after"`
+	Before           *Concentration           `json:"before,omitempty"`
+	After            *Concentration           `json:"after,omitempty"`
 	// Dice is the one effect roll: Sacred Flame damage or Mass Healing Word.
 	Dice  []int `json:"dice,omitempty"`
 	Total int   `json:"total,omitempty"`

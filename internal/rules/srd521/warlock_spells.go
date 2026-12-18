@@ -22,10 +22,12 @@ const (
 	// throw, taking 3d8 Psychic damage, or half on a success, +1d8 for each slot
 	// level above 2. On a failure you also always know its location while you
 	// concentrate and it is on your plane (PDF p. 149).
-	MindSpikeSpell = "mind-spike"
+	MindSpikeSpell    = "mind-spike"
+	BefuddlementSpell = "befuddlement"
 )
 
 func init() {
+	areaSpells[BefuddlementSpell] = AreaSpell{Shape: "creature", Ability: "intelligence", Damage: []DamageDice{{"psychic", 10, 12}}, HalfOnSave: true, Fixed: true}
 	areaSpells[MindSpikeSpell] = AreaSpell{Shape: "creature", Ability: "wisdom", Damage: []DamageDice{{"psychic", 3, 8}}, HalfOnSave: true}
 }
 
@@ -37,6 +39,7 @@ var warlockCohortSpells = []CohortSpell{
 // warlockAreaSpells are the Warlock tracker's saving throw spells, cast through
 // the shared area path.
 var warlockAreaSpells = []CohortSpell{
+	{ID: BefuddlementSpell, Label: "Befuddlement", Level: 8, Casting: CastingAction, RangeFeet: 150, Somatic: true, MaterialText: "a key ring with no keys"},
 	{ID: MindSpikeSpell, Label: "Mind Spike", Level: 2, Casting: CastingAction, Concentration: 3600, RangeFeet: 120, Somatic: true, NoVerbal: true},
 	{ID: BaneSpell, Label: "Bane", Level: 1, Casting: CastingAction, Concentration: 60, RangeFeet: 30, Somatic: true, MaterialText: "a drop of blood"},
 	{ID: RayOfEnfeeblementSpell, Label: "Ray of Enfeeblement", Level: 2, Casting: CastingAction, Concentration: 60, RangeFeet: 60, Somatic: true},

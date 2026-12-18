@@ -179,6 +179,8 @@ type EncounterActor struct {
 	// the caster's Concentration each time the encounter is read and never
 	// saved, so it ends with that Concentration.
 	SpellInvisible string `json:"-"`
+	// BefuddlementCast is re-read from the NPC source ledger, never exposed on public encounter state.
+	BefuddlementCast string `json:"-"`
 	// Smite is the player's open Divine Smite window (smite.go).
 	Smite *SmiteWindow `json:"smite,omitempty"`
 	// Savage is the player's open Savage Attacker choice (savage.go): a hit's

@@ -76,6 +76,8 @@ func saverForFacts(ctx context.Context, tx pgx.Tx, campaignID, caster, id uuid.U
 			s.Save.Modifier = *facts.Defense.Strength
 		case ability == "charisma" && facts.Defense != nil && facts.Defense.Charisma != nil:
 			s.Save.Modifier = *facts.Defense.Charisma
+		case ability == "intelligence" && facts.Defense != nil && facts.Defense.Intelligence != nil:
+			s.Save.Modifier = *facts.Defense.Intelligence
 		default:
 			return nil, ErrActionRefresh
 		}
@@ -373,9 +375,13 @@ func confirmCreatureSave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	}
 	plant := spell.ID == srd521.BlightSpell && saver.Defense.Plant
 	saver.Save.AutoFail = saver.Save.AutoFail || plant
-	ok, err := saver.Save.Resolve(dice)
+	save, err := saver.Save.Roll(dice)
 	if err != nil {
 		return err
+	}
+	ok := save.Success
+	if spell.ID == srd521.BefuddlementSpell {
+		r.BefuddlementSave = &srd521.BefuddlementSaveReceipt{Dice: save.Dice, Success: save.Success, Automatic: save.Auto}
 	}
 	r.Dice, r.Total = rolls[0].Dice, rolls[0].Total
 	amount := area.SaveDamage(rolls[0].Total, ok)
@@ -416,6 +422,16 @@ func confirmCreatureSave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 			outcome += "; its next attack roll before the end of its next turn has Disadvantage"
 		} else {
 			outcome += "; its next attack roll has Disadvantage until the end of its next turn (no turn order is tracked for it here)"
+		}
+	}
+	if spell.ID == srd521.BefuddlementSpell {
+		if !ok {
+			if err := saveBefuddlement(ctx, tx, campaignID, pc.ID, t.ID, request.ActionID, encounter); err != nil {
+				return err
+			}
+			outcome += "; cannot cast spells or take the Magic action. Ordinary actions remain available."
+		} else {
+			outcome += "; no new Magic restriction"
 		}
 	}
 	if spell.ID == srd521.MindSpikeSpell && !ok {
