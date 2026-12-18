@@ -117,6 +117,7 @@ type LocatedObject struct {
 // CohortPlan is the server-only part of a prepared cohort cast.
 type CohortPlan struct {
 	FamiliarTouch  *FamiliarTouchPlan
+	Illusion       *srd521.MinorIllusionRuling
 	ArcaneOrb      uuid.UUID
 	SurfaceThought *SurfaceThought
 	Spell          srd521.CohortSpell
@@ -1363,6 +1364,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 		return result, nil
 	}
+	if spell.ID == srd521.MinorIllusionSpell && (envelope.Build.Class != "sorcerer" || choice != srd521.MinorIllusionSound || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
+		preview.Reason = "Only the isolated Sorcerer sound mode is available. Image and other variants are not qualified."
+		return result, nil
+	}
 	if spell.ID == srd521.CommuneNatureSpell && choice == "" {
 		preview.Reason = "Choose exactly three distinct categories from settlements, portals, creature, water, and one prevalent kind (plant, mineral, or beast). Example: /spell commune-with-nature:settlements,creature,water slot=5; for a Ritual use /spell commune-with-nature:ritual-settlements,creature,water without a slot."
 		return result, nil
@@ -2100,6 +2105,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	if plan.PrivateSanctum != nil {
 		revision = append(revision, plan.PrivateSanctum)
+	}
+	if plan.Spell.ID == srd521.MinorIllusionSpell {
+		revision = append(revision, plan.Illusion)
 	}
 	if plan.Spell.ID == srd521.MagicMouthSpell {
 		revision = append(revision, plan.MagicMouth)

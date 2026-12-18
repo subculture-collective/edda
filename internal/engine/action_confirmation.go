@@ -1835,6 +1835,14 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		} else if !fixtureResolution.Success() {
 			narrative += " Inspect Tactical Mind to explicitly use or decline; no d10 rolled or Second Wind spent."
 		}
+	} else if prepared.IllusionStudy != nil {
+		check, err := confirmIllusionStudy(ctx, tx, campaignID, pc, sheet, prepared, request, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt = check
+		label = "Study an audible sound"
+		narrative = "You study the sound. " + check.OutcomeText
 	} else if _, ok := game.SightPerceptionTarget(request.Intent.EntryID); ok && request.Intent.Kind == srd521.AbilityCheck {
 		if prepared.Sight == nil || len(preview.Targets) != 1 {
 			return nil, ErrActionRefresh
@@ -2344,6 +2352,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 		historyCalls, err = marshalAppliedToolCalls([]AppliedToolCall{{Tool: tool, Result: safe}})
+		if err != nil {return nil,err}
+	}
+	if prepared.IllusionStudy != nil || (prepared.Cohort != nil && prepared.Cohort.Spell.ID == srd521.MinorIllusionSpell) {
+		historyNarrative = "A private sound action was confirmed."
+		historyCalls, err = marshalAppliedToolCalls([]AppliedToolCall{{Tool: tool, Result: nil}})
 		if err != nil {
 			return nil, err
 		}

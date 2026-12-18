@@ -1,5 +1,6 @@
 import { useContext, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { IllusionSoundControl } from './IllusionSoundControl';
 import { PrivateHearingContacts } from './PrivateHearingContacts';
 import { AuthContext } from '../../context/auth';
 import { apiFetch } from '../../api/client';
@@ -63,6 +64,7 @@ export function OwnerRulings({ campaign, actor }: { campaign: CampaignResponse; 
     <ScaledTravel key={campaign.id + actor + "extended"} campaignId={campaign.id} actorId={actor} mode="extended" />
     <ScaledTravel key={campaign.id + actor + "special"} campaignId={campaign.id} actorId={actor} mode="special" />
     <DeepWaterSwim key={campaign.id + actor + "swim"} campaignId={campaign.id} actorId={actor} />
+ <IllusionSoundControl key={"sound:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>
  <BurningHazardControl key={"burning:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>
   </section>;
 }

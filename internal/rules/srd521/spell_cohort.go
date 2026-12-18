@@ -783,6 +783,7 @@ type CohortCastReceipt struct {
 	After            *Concentration           `json:"after,omitempty"`
 	DispelChecks     []DispelCheck            `json:"dispel_checks,omitempty"`
 	Dispelled        []DispelledLink          `json:"dispelled,omitempty"`
+	MinorIllusion *MinorIllusionCastReceipt `json:"minor_illusion,omitempty"`
 	// Dice is the one effect roll: Sacred Flame damage or Mass Healing Word.
 	Dice  []int `json:"dice,omitempty"`
 	Total int   `json:"total,omitempty"`

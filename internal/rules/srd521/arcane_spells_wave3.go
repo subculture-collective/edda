@@ -85,6 +85,7 @@ const DivinationAnswerMax = 200
 
 // arcaneWave3Spells are the third wave's casting contracts.
 var arcaneWave3Spells = []CohortSpell{
+	{ID: MinorIllusionSpell, Label: "Minor Illusion", Casting: CastingAction, RangeFeet: 30, Somatic: true, NoVerbal: true, MaterialText: "a bit of fleece"},
 	{ID: ScryingSpell, Label: "Scrying", Level: 5, Casting: CastingTenMinutes, Somatic: true, Costly: true, Concentration: 600, MaterialText: "a focus worth 1,000+ GP, retained"},
 	{ID: PrivateSanctumSpell, Label: "Private Sanctum", Level: 4, Casting: CastingTenMinutes, RangeFeet: PrivateSanctumReach, Somatic: true, MaterialText: "a thin sheet of lead"},
 	{ID: MagicMouthSpell, Label: "Magic Mouth", Level: 2, Casting: CastingMinute, Ritual: true, RangeFeet: 30, Somatic: true, Costly: true, MaterialText: "jade dust worth 10+ GP, consumed"},
@@ -109,7 +110,7 @@ var arcaneWave3Spells = []CohortSpell{
 // answer or a small saved effect, not damage or a condition.
 func IsArcaneUtility(id string) bool {
 	switch id {
-	case PrivateSanctumSpell, IllusoryScriptSpell, ScryingSpell, MagicMouthSpell, InstantSummonsSpell, GlibnessSpell, SpeakDeadSpell, ContactOtherPlaneSpell, IdentifySpell, LegendLoreSpell, PrestidigitationSpell, AugurySpell, DivinationSpell, ContinualFlameSpell:
+	case MinorIllusionSpell, PrivateSanctumSpell, IllusoryScriptSpell, ScryingSpell, MagicMouthSpell, InstantSummonsSpell, GlibnessSpell, SpeakDeadSpell, ContactOtherPlaneSpell, IdentifySpell, LegendLoreSpell, PrestidigitationSpell, AugurySpell, DivinationSpell, ContinualFlameSpell:
 		return true
 	}
 	return IsPaladinWave3Utility(id)
@@ -135,6 +136,8 @@ func arcaneWave3Choices(id string) []SpellChoice {
 		return []SpellChoice{{ID: ScriptDismiss, Label: "Dismiss a live script you wrote; no action or slot", Slotless: true}}
 	case PrivateSanctumSpell:
 		return []SpellChoice{{ID: PrivateSanctumStatus, Label: "Review your ward (no action or slot)", Slotless: true}}
+	case MinorIllusionSpell:
+		return []SpellChoice{{ID: MinorIllusionSound, Label: "Sound (GM-ruled point and audible observers)"}}
 	case VampiricTouchSpell:
 		return []SpellChoice{{ID: CohortRepeat, Label: "Attack again with your Vampiric Touch (Magic action; no slot)", Slotless: true}}
 	case SunbeamSpell:
@@ -150,7 +153,9 @@ func arcaneWave3Choices(id string) []SpellChoice {
 }
 
 // arcaneWave3ChoiceRequired reports a spell that cannot be cast without a choice.
-func arcaneWave3ChoiceRequired(id string) bool { return id == PrestidigitationSpell }
+func arcaneWave3ChoiceRequired(id string) bool {
+	return id == PrestidigitationSpell || id == MinorIllusionSpell
+}
 
 type prestidigitationOption struct {
 	id, label string

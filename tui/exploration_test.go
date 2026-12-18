@@ -527,3 +527,28 @@ func TestTUIExtinguishBurning(t *testing.T) {
 		t.Fatal("retry mismatch")
 	}
 }
+
+func (m *explorationMock) PreviewMinorIllusionStudy(_ context.Context, _ uuid.UUID, actor uuid.UUID) (*game.ActionPreview, error) {
+	return &game.ActionPreview{Available: true, ExpectedRevision: "sound-study", Intent: game.ActionIntent{ActorID: actor, Kind: srd521.AbilityCheck, EntryID: srd521.MinorIllusionStudy}, Options: []string{"You hear a discrete bell; one Study action."}}, nil
+}
+func TestTUIMinorIllusionStudy(t *testing.T) {
+	m := &explorationMock{}
+	u := newExplorationTUI(t, m)
+	actor := uuid.New()
+	u.send("/study-sound " + actor.String())
+	if p := u.a.records.gm.illusionRequest; p == nil || p.Intent.ActorID != actor || p.Intent.EntryID != srd521.MinorIllusionStudy {
+		t.Fatalf("study selection %+v", p)
+	}
+	u.send("/cancel-study-sound")
+	if u.a.records.gm.illusionRequest != nil || len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	u.send("/study-sound " + actor.String())
+	m.fail = true
+	u.send("/confirm-study-sound")
+	m.fail = false
+	u.send("/confirm-study-sound")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || u.a.records.gm.illusionRequest != nil {
+		t.Fatal("Study retry identity")
+	}
+}
