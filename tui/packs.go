@@ -274,7 +274,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 					}, true
 				}
 			}
-			a.systemSay("Use /lamp LAMP-ID ignite or extinguish.")
+			a.systemSay("Use /lamp ITEM-ID ignite (Lamp, Candle or Torch), or /lamp LAMP-ID extinguish.")
 			return nil, true
 		}
 		if f[0] == "/berry-eat" || f[0] == "/berry-give" {

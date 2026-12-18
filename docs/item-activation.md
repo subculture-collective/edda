@@ -157,9 +157,16 @@ Web character sheet: **Lamp fuel**. TUI: `/lamp LAMP-ID ignite` or
 The owned, carried Lamp path executes #1727, including a Lamp, Oil and
 Tinderbox obtained from a Warlock’s confirmed starting Scholar’s Pack.
 This is only the exposed Lamp-fuel branch of #1730.
-Candle, Lantern, Torch, other exposed fuel, and the separate one-minute
+Lantern, other exposed fuel, and the separate one-minute
 other-fire operation remain unavailable until their actual source owners
 exist. This does not qualify all of #1730 or Warlock starting equipment #1480.
+
+The same Tinderbox route supports an owned, exposed single Candle or Torch.
+Both burn once for one hour without Oil. A Candle sheds Bright Light for
+5 feet and Dim Light for 5 feet farther; a Torch sheds Bright Light for 20
+feet and Dim Light for 20 feet farther. A spent item cannot be reignited,
+and these ignition commands do not add Torch attacks, snuffing, lantern
+modes, or a timed attempt to light other fires. #1730 remains incomplete.
 
 ### Backpack capacity (#1725, SRD 5.2.1 p. 96)
 Pack a single owned Backpack using the entire selected set of inventory
@@ -212,3 +219,4 @@ dousing (#1729) is separate.
 ### Ground Oil (bounded encounter fixture)
 
 A GM records one known level 5-foot square within 5 feet and its actual occupant set. Pouring an owned flask uses Utilize and consumes one flask; it does not light itself. A fresh current-square ruling and carried Tinderbox allow a separate Bonus Action ignition. Damage is fixed 5 Fire (normal damage handling) on actual entry or creature turn end, at most once per creature per actual turn. The source remains active through the igniter's end of turn two rounds later; the 12-second round-clock boundary at the start of that turn does not extinguish it early. Exposed flame extinguishes in heavy rain. A known stationary foe's own turn end is processed, and each ordinary paid PC step needs a new authoritative membership ruling. No coordinates, NPC repositioning, multi-actor geometry, or out-of-encounter occupancy are inferred. Unsupported movement and overlapping area owners fail closed.
+

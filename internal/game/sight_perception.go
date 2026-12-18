@@ -147,7 +147,7 @@ func prepareSightPerception(ctx context.Context, database statedb.DBTX, campaign
 	if lit {
 		if emitter.Lamp {
 			darkvision += fmt.Sprintf(", lit by your carried %s", emitter.Item)
-			sight.SourceIDs = append(sight.SourceIDs, srd521.EquipmentIdentityForSlug("lamp"))
+			sight.SourceIDs = append(sight.SourceIDs, emitter.CarriedSources...)
 			if !strings.HasPrefix(emitter.EffectID, "lamp:") {
 				sight.SourceIDs = append(sight.SourceIDs, "srd-5.2.1:content/spells/light")
 			}

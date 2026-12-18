@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -203,5 +204,48 @@ func TestIntegrationWarlockStartingLampConsumesUnpackedOil(t *testing.T) {
 	c.must(testPool.QueryRow(t.Context(), `SELECT COALESCE(sum((properties->>'srd521_gold')::int),0) FROM items WHERE campaign_id=$1 AND player_character_id=$2`, c.campaign, c.actor).Scan(&gold))
 	if gold != 15 {
 		t.Fatalf("using granted Lamp charged coins: %d", gold)
+	}
+}
+
+func TestIntegrationTinderboxExposedCandleAndTorch(t *testing.T) {
+	for _, tc := range []struct {
+		id          string
+		bright, dim int
+	}{{"candle", 5, 5}, {"torch", 20, 20}} {
+		t.Run(tc.id, func(t *testing.T) {
+			c := newClassTable(t, "fighter1.json", 1, 12, 0, nil)
+			c.exec(`INSERT INTO campaign_time(campaign_id,day,hour,minute,second) VALUES($1,1,8,0,0) ON CONFLICT(campaign_id) DO UPDATE SET day=1,hour=8,minute=0,second=0`, c.campaign)
+			item := c.item("Source flame", "misc", `{"srd521_id":"`+tc.id+`"}`, false)
+			intent := lampIntent(item, true)
+			if p := c.prepare(intent); p.Available || !strings.Contains(p.Reason, "Tinderbox") {
+				t.Fatal(p)
+			}
+			c.item("Tinderbox", "misc", `{"srd521_id":"tinderbox"}`, false)
+			read := func(now int) *game.LightEmitter {
+				_, pc, err := game.ReadActionSnapshot(t.Context(), testPool, c.campaign, c.actor, testUserID, false)
+				c.must(err)
+				emitter, err := game.ReadCarriedIllumination(t.Context(), testPool, c.campaign, pc, now, false)
+				c.must(err)
+				return emitter
+			}
+			req := c.request(intent, uuid.Nil)
+			if read(28800) != nil {
+				t.Fatal("preview lit flame")
+			}
+			c.rollsBack(req, nil, [2]string{"items", "UPDATE"}, [2]string{"session_logs", "INSERT"})
+			a := receiptAs[srd521.ItemReceipt](t, c.confirm(req))
+			b := receiptAs[srd521.ItemReceipt](t, c.confirm(req))
+			if a.Lamp == nil || b.Lamp == nil || a.Lamp.After.Remaining != 3600 || b.Lamp.After.Remaining != 3600 || a.Lamp.OilFlaskUsed || a.Action != "bonus" {
+				t.Fatalf("non-atomic ignition: %+v %+v", a, b)
+			}
+			emitter := read(32399)
+			if emitter == nil || emitter.BrightFeet != tc.bright || emitter.DimFeet != tc.dim || !slices.Contains(emitter.CarriedSources, srd521.EquipmentIdentityForSlug(tc.id)) || read(32400) != nil {
+				t.Fatalf("wrong light or one-hour boundary: %+v", emitter)
+			}
+			c.exec("UPDATE campaign_time SET hour=9 WHERE campaign_id=$1", c.campaign)
+			if c.prepare(intent).Available || c.prepare(lampIntent(item, false)).Available {
+				t.Fatal("spent fuel reset or unsupported snuffing")
+			}
+		})
 	}
 }

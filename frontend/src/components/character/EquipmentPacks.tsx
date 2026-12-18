@@ -48,8 +48,10 @@ function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode:
     }
     if (mode === 'lamp') {
       const props = item.properties;
-      const lamp = item.quantity === 1 && (props.srd521_id === 'lamp' || props.srd521_item === 'srd-5.2.1:content/items/lamp/variant/standard');
-      return lamp ? ['ignite', 'extinguish'].map(op => ({ entry: item.id + ':lamp-' + op, label: op + ' ' + item.name })) : [];
+      const fuel = ['lamp', 'candle', 'torch'].find(id => props.srd521_id === id || props.srd521_item === 'srd-5.2.1:content/items/' + id + '/variant/standard');
+      if (!fuel || item.quantity !== 1) return [];
+      const ops = fuel === 'lamp' ? ['ignite', 'extinguish'] : ['ignite'];
+      return ops.map(op => ({ entry: item.id + ':lamp-' + op, label: op + ' ' + item.name }));
     }
     if(mode==='berry eat'||mode==='berry give')return String(item.properties.srd521_id)==='goodberry'&&item.quantity===1?[{entry:item.id+(mode==='berry eat'?':eat':':give'),label:item.name+' ('+item.id.slice(0,8)+')'}]:[];
     if (mode === 'writing') return item.can_write ? (item.quantity >= 10 ? [1, 10] : [1]).map(n => ({
