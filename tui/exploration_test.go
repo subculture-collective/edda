@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"git.subcult.tv/subculture-collective/edda/tui/narrative"
@@ -223,6 +224,14 @@ func TestTUIMount(t *testing.T) {
 	}
 }
 
+func (m *explorationMock) ConfirmAction(ctx context.Context, campaign uuid.UUID, request engine.PreparedAction) (*engine.TurnResult, error) {
+	result, err := m.tacticalMock.ConfirmAction(ctx, campaign, request)
+	if err == nil && request.Intent.Kind == srd521.ShortRest {
+		result.Narrative = "Short Rest finished. Exhaustion level 2 to 1."
+	}
+	return result, err
+}
+
 func (m *explorationMock) PreviewRest(_ context.Context, _ uuid.UUID, kind string) (*game.ActionPreview, error) {
 	kind, entry, _ := strings.Cut(kind, "+")
 	if entry != "" {
@@ -253,6 +262,7 @@ func TestTUIRest(t *testing.T) {
 	if len(m.requests) != 2 || m.requests[0].Intent.Kind != srd521.ShortRest || !reflect.DeepEqual(m.requests[0], m.requests[1]) {
 		t.Fatal("rest retry")
 	}
+	u.shows("Exhaustion level 2 to 1")
 }
 
 func TestTUIForestCheckConfirmation(t *testing.T) {
