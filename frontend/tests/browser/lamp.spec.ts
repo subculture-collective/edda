@@ -3,7 +3,7 @@ import { character } from '../fixtures/data';
 import { startingEquipmentPreview } from '../fixtures/actions';
 import fixture from '../fixtures/srd-check-sheet.json' with { type: 'json' };
 
-for (const [slug, label] of [["lamp", "Lamp"], ["candle", "Candle"], ["torch", "Torch"]]) for (const width of [1440, 390]) {
+for (const [slug, label] of [["lamp", "Lamp"], ["candle", "Candle"], ["torch", "Torch"], ["hooded-lantern","Hooded Lantern"]]) for (const width of [1440, 390]) {
   test(`${label} ignition cancel and reconnect at ${width}px`, async ({ page, game }) => {
     void game;
     await page.setViewportSize({ width, height: 844 });
@@ -18,6 +18,7 @@ for (const [slug, label] of [["lamp", "Lamp"], ["candle", "Candle"], ["torch", "
     } }));
     await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => {
       const query = new URL(route.request().url()).searchParams;
+      if(query.get('entry_id')!==intent.entry_id) return route.fulfill({json:{available:false,reason:'Other preview unavailable in fixture'}});
       expect(query.get('kind')).toBe(intent.kind);
       expect(query.get('entry_id')).toBe(intent.entry_id);
       return route.fulfill({ json: { ...startingEquipmentPreview(), intent, targets: [], options: [`Light the exposed ${label} fuel with the Tinderbox as a Bonus Action.`], costs: [], source_ids: [] } });

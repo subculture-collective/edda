@@ -34,9 +34,12 @@ type carriedFlame struct {
 
 var carriedFlames = []carriedFlame{
 	{"lamp", "Lamp", srd521.LampBrightFeet, srd521.LampDimFeet},
+	{"hooded-lantern", "Hooded Lantern", 30, 30},
 	{"candle", "Candle", 5, 5},
 	{"torch", "Torch", 20, 20},
 }
+
+func oilFuel(slug string) bool { return slug == "lamp" || slug == "hooded-lantern" }
 
 func carriedFlameFor(identity string) (carriedFlame, bool) {
 	for _, source := range carriedFlames {
@@ -62,7 +65,7 @@ func lampIdentity(props []byte, kind, rarity string) (string, srd521.LampFuel, b
 		case "srd521_id", "srd521_item", "srd521_acquisition":
 		case srd521.LampFuelKey:
 			flame, known := carriedFlameFor(id.Identity)
-			if !known || !decodeLampFuel(v, &fuel) || (flame.Slug != "lamp" && (fuel.Remaining != 3600 || fuel.LitAt == nil)) {
+			if !known || !decodeLampFuel(v, &fuel) || (!oilFuel(flame.Slug) && (fuel.Remaining != 3600 || fuel.LitAt == nil)) {
 				return "", fuel, false
 			}
 		default:
@@ -94,7 +97,7 @@ func readLampInventory(ctx context.Context, db statedb.DBTX, campaign, actor uui
 	if lock {
 		suffix = " FOR UPDATE"
 	}
-	rows, err := db.Query(ctx, `SELECT id,properties,item_type,rarity,quantity,equipped FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND (properties->>'srd521_id' IN ('lamp','oil','tinderbox','candle','torch') OR properties->>'srd521_item' IN ($3,$4,$5,$6,$7)) ORDER BY id`+suffix, campaign, actor, srd521.EquipmentIdentityForSlug("lamp"), srd521.EquipmentIdentityForSlug("oil"), srd521.EquipmentIdentityForSlug("tinderbox"), srd521.EquipmentIdentityForSlug("candle"), srd521.EquipmentIdentityForSlug("torch"))
+	rows, err := db.Query(ctx, `SELECT id,properties,item_type,rarity,quantity,equipped FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND (properties->>'srd521_id' IN ('lamp','oil','tinderbox','candle','torch','hooded-lantern') OR properties->>'srd521_item' IN ($3,$4,$5,$6,$7,$8)) ORDER BY id`+suffix, campaign, actor, srd521.EquipmentIdentityForSlug("lamp"), srd521.EquipmentIdentityForSlug("oil"), srd521.EquipmentIdentityForSlug("tinderbox"), srd521.EquipmentIdentityForSlug("candle"), srd521.EquipmentIdentityForSlug("torch"), srd521.EquipmentIdentityForSlug("hooded-lantern"))
 	if err != nil {
 		return nil, err
 	}
@@ -143,7 +146,7 @@ func prepareLamp(ctx context.Context, db statedb.DBTX, campaign domain.Campaign,
 		return a, nil
 	}
 	p.Available, p.Modifier = false, nil
-	p.Reason = "Choose one source-identified carried Lamp, Candle, or Torch and a supported fuel action."
+	p.Reason = "Choose one source-identified carried Lamp, Hooded Lantern, Candle, or Torch and a supported fuel action."
 	id, ignite, ok := lampEntry(intent.EntryID)
 	if !ok || intent != (ActionIntent{ActorID: pc.ID, Kind: srd521.ItemUse, EntryID: intent.EntryID}) {
 		return a, nil
@@ -187,19 +190,19 @@ func prepareLamp(ctx context.Context, db statedb.DBTX, campaign domain.Campaign,
 		p.Reason = "Ignition needs a carried Tinderbox."
 		return a, nil
 	}
-	if selected.Slug != "lamp" && (!ignite || plan.Before.LitAt != nil) {
+	if !oilFuel(selected.Slug) && (!ignite || plan.Before.LitAt != nil) {
 		p.Reason = "Only unused exposed Candle or Torch fuel can be ignited here; no separate snuffing or refuelling operation is available."
 		return a, nil
 	}
-	needOil := selected.Slug == "lamp" && ignite && !burning && remaining == 0
+	needOil := oilFuel(selected.Slug) && ignite && !burning && remaining == 0
 	if needOil && plan.Oil == uuid.Nil {
-		p.Reason = "The lamp needs one flask of Oil."
+		p.Reason = "The selected Lamp or Lantern needs one flask of Oil."
 		return a, nil
 	}
 	if !needOil {
 		plan.Oil, plan.OilQuantity = uuid.Nil, 0
 	}
-	if selected.Slug == "lamp" {
+	if oilFuel(selected.Slug) {
 		plan.After, err = srd521.ChangeLampFuel(plan.Before, now, ignite, needOil)
 	} else {
 		plan.After = srd521.LampFuel{Remaining: 3600, LitAt: &now}
@@ -208,9 +211,12 @@ func prepareLamp(ctx context.Context, db statedb.DBTX, campaign domain.Campaign,
 		p.Reason = err.Error()
 		return a, nil
 	}
-	p.SourceIDs = []string{srd521.EquipmentIdentityForSlug("lamp"), srd521.EquipmentIdentityForSlug("oil")}
+	p.SourceIDs = []string{srd521.EquipmentIdentityForSlug(selected.Slug)}
+	if oilFuel(selected.Slug) {
+		p.SourceIDs = append(p.SourceIDs, srd521.EquipmentIdentityForSlug("oil"))
+	}
 	action := "utilize-action"
-	text := fmt.Sprintf("Extinguish the Lamp with the Utilize action. It retains %d seconds of fuel.", plan.After.Remaining)
+	text := fmt.Sprintf("Extinguish the %s with the Utilize action. It retains %d seconds of fuel.", selected.Label, plan.After.Remaining)
 	if ignite {
 		action = "bonus-action"
 		p.SourceIDs = append(p.SourceIDs, srd521.EquipmentIdentityForSlug("tinderbox"))

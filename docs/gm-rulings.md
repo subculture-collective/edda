@@ -976,3 +976,6 @@ The `/rulings/oil-square` owner route (TUI `/gm oil-square FEET current|step [cr
 
 ### Stationary Flaming Sphere placement
 The owner route `/rulings/flaming-sphere` and terminal `/gm flaming-sphere FEET [contact=NUMBER] [light=NUMBER:FEET]` require an adjudicated unoccupied ground space with a clear path within 60 feet, exactly five-foot diameter. Select only actual touching flammable unworn/uncarried objects. Each optional light distance is measured from the sphere itself to a known target; unknown or conflicting geometry is not inferred. The rule itself is inert until the caster confirms their qualified spell. The isolated placement does not grant movement, forced movement, creature damage, or combat ending events.
+
+### Ready Tinderbox fire fuel
+Use the GM “Known ready fire fuel” ruling or `/gm tinderbox-fire NUMBER exposed|prepared-unexposed`. Choose a known nearby ordinary flammable object only after confirming its actual ready fuel. Confirming the rule does not ignite it. The actor separately previews and confirms `/tinderbox-fire TINDERBOX-ID`; the server derives the action timing from the latest verified rule, never from a client-selected instant ignition. Hidden, distant, attended, magical, already burning, and unqualified objects remain unavailable.

@@ -25,6 +25,8 @@ interface Scene {
   location_id: string | null;
   exits: { id: string; name: string }[];
   movement_revision?: string;
+  tinderbox_fire_revision?:string;
+  tinderbox_fire_choices?:{id:string;name:string}[];
   oil_square_revision?:string;
   oil_square_id?:string;
   oil_square_lit?:boolean;
@@ -120,7 +122,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
   });
   if (scene.isPending) return <p role="status">Loading the scene…</p>;
   if (scene.isError || scene.data.actor_id !== actor) return <p role="alert">GM scene unavailable.</p>;
-  const { location_id, exits, name, travel_party, travel_party_choices, movement_revision, swim_revision, altitude_revision, altitude_residence, altitude_acclimated, altitude_residence_days, burning_revision, burning_objects, burning_active, burning_ground_available, air_revision, air_active_turn, air_recovery_available, air, weather_revision, weather_mode, weather_flames, rain_ready, ice_revision, ice_tracked, ice_occupied, oil_square_revision, oil_square_id, oil_square_lit, oil_square_choices, flaming_sphere_revision, flaming_sphere_objects, flaming_sphere_targets } = scene.data;
+  const { location_id, exits, name, travel_party, travel_party_choices, movement_revision, swim_revision, altitude_revision, altitude_residence, altitude_acclimated, altitude_residence_days, burning_revision, burning_objects, burning_active, burning_ground_available, air_revision, air_active_turn, air_recovery_available, air, weather_revision, weather_mode, weather_flames, rain_ready, ice_revision, ice_tracked, ice_occupied, oil_square_revision, oil_square_id, oil_square_lit, oil_square_choices, flaming_sphere_revision, flaming_sphere_objects, flaming_sphere_targets, tinderbox_fire_revision, tinderbox_fire_choices } = scene.data;
   function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
@@ -168,6 +170,10 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
           ? `For ${name}, cross 10 feet of ${mode === 'acrobatic-wall' ? 'wall' : 'liquid'} and end on safe ground. Check ${check}. The player confirms movement separately.`
           : `For ${name}, the next 5-foot ${mode} step: check ${check}. The movement is resolved separately.` });
 
+    } else if(kind==='tinderbox-fire'&&location_id&&tinderbox_fire_revision){
+      const object=tinderbox_fire_choices?.find(o=>o.id===value('fire_target')), fuel=value('ready_fuel');
+      if(!object||!fuel||value('fuel_confirmed')!=='yes')return;
+      setDraft({method:'POST',path:path('rulings','tinderbox-fire'),body:{actor_id:actor,location_id,revision:tinderbox_fire_revision,target_id:object.id,fuel},summary:'Confirm actual ready '+fuel+' fuel at '+object.name+'. Ignition must be confirmed separately with the carried Tinderbox.'});
     } else if(kind==='oil-square'&&location_id&&oil_square_revision){
       const distance=Number(value('oil_distance')), next_step=value('oil_membership')==='step', members=values.getAll('oil_member').map(String);
       if(value('oil_distance')===''||distance<0||!Number.isInteger(distance)||!oil_square_id&&distance>5||value('oil_level')!=='yes')return;
@@ -242,7 +248,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
     </> : <form onSubmit={review} className="space-y-2">
       <label className="block">Ruling for {name}
         <select className={field} value={kind} onChange={e => { setKind(e.target.value); setForest(false); setTracking(false); setScale(''); setPaceCheck(''); save.reset(); }}>
-          <option value="door">Ordinary door</option><option value="backpack-volume">Measure Backpack item volume</option><option value="route">Travel route</option><option value="fall">Declared fall</option><option value="party">Enrolled walking travel party</option>{movement_revision && <option value="movement">Next movement step</option>}{swim_revision && <option value="swim-hour">Declared swimming hour</option>}{altitude_revision && <option value="altitude">Current altitude residence</option>}{burning_revision && !burning_active && !!burning_objects?.length && <option value="burning-contact">Caught fire from known object</option>}{burning_revision && burning_active && burning_ground_available && <option value="burning-ground">Ground for extinguishing</option>}{air_revision&&(air_active_turn||air)&&<option value="air">Air and suffocation exposure</option>}{weather_revision&&<option value="scene-weather">Whole-scene precipitation</option>}{weather_revision&&!!weather_flames?.length&&<option value="flame-exposure">Known flame exposure</option>}{ice_revision&&<option value="ice-step">Slippery ice step</option>}{oil_square_revision&&<option value="oil-square">Known Oil square</option>}{flaming_sphere_revision&&<option value="flaming-sphere">Flaming Sphere ground placement</option>}
+          <option value="door">Ordinary door</option><option value="backpack-volume">Measure Backpack item volume</option><option value="route">Travel route</option><option value="fall">Declared fall</option><option value="party">Enrolled walking travel party</option>{movement_revision && <option value="movement">Next movement step</option>}{swim_revision && <option value="swim-hour">Declared swimming hour</option>}{altitude_revision && <option value="altitude">Current altitude residence</option>}{burning_revision && !burning_active && !!burning_objects?.length && <option value="burning-contact">Caught fire from known object</option>}{burning_revision && burning_active && burning_ground_available && <option value="burning-ground">Ground for extinguishing</option>}{air_revision&&(air_active_turn||air)&&<option value="air">Air and suffocation exposure</option>}{weather_revision&&<option value="scene-weather">Whole-scene precipitation</option>}{weather_revision&&!!weather_flames?.length&&<option value="flame-exposure">Known flame exposure</option>}{ice_revision&&<option value="ice-step">Slippery ice step</option>}{oil_square_revision&&<option value="oil-square">Known Oil square</option>}{flaming_sphere_revision&&<option value="flaming-sphere">Flaming Sphere ground placement</option>}{tinderbox_fire_revision&&<option value="tinderbox-fire">Known ready fire fuel</option>}
         </select>
       </label>
       {kind !== 'fall' && kind !== 'backpack-volume' && !location_id ? <p>Current location required.</p> : kind === 'route' && !exits.length ? <p>No unambiguous known exits.</p> :
@@ -312,6 +318,11 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
             <label className="block min-h-11"><input required type="checkbox" name="air_access" value="yes" /> Breathing is possible throughout the hour</label>
             <label className="block min-h-11"><input required type="checkbox" name="continuous_swim" value="yes" /> Continuous swimming for the entire hour is adjudicated</label>
           </>}
+          {kind==='tinderbox-fire'&&<>
+            <label className="block">Known fire object<select className={field} required name="fire_target"><option value="">Choose actual object</option>{tinderbox_fire_choices?.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
+            <label className="block">Actual ready fuel<select className={field} required name="ready_fuel"><option value="">Choose fact</option><option value="exposed">Exposed fuel (Bonus Action)</option><option value="prepared-unexposed">Other prepared fire (one minute)</option></select></label>
+            <label className="block min-h-11"><input type="checkbox" name="fuel_confirmed" value="yes" required/> This exact object has actual ready ordinary fuel</label>
+          </>}
           {kind==='oil-square'&&<>
             <p>{oil_square_id?(oil_square_lit?'Existing burning square.':'Existing unlit square.'):'Choose one actual level five-foot square; the declaration does not pour Oil.'}</p>
             <label className="block">Known square distance in feet<input className={field} required name="oil_distance" type="number" min={0} max={oil_square_id?1000:5} step={1}/></label>
@@ -371,7 +382,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
             </label>)}
             <p>The current actor must travel. Other characters are not enrolled unless checked. Unknown or unsupported Speeds prevent enrollment.</p>
           </fieldset>}
-          {kind !== 'flaming-sphere' && kind !== 'party' && kind !== 'movement' && kind !== 'swim-hour' && kind !== 'altitude' && kind !== 'backpack-volume' && kind !== 'burning-contact' && kind !== 'burning-ground' && kind !== 'air' && kind !== 'scene-weather' && kind !== 'flame-exposure' && kind !== 'ice-step' && kind !== 'oil-square' && <label className="block">{kind === 'fall' ? 'Height' : 'Distance'} in feet<input className={field} type="number" name="feet" required min={kind === 'route' ? 1 : 0} step={1} max={Number.MAX_SAFE_INTEGER} /></label>}
+          {kind !== 'flaming-sphere' && kind !== 'party' && kind !== 'movement' && kind !== 'swim-hour' && kind !== 'altitude' && kind !== 'backpack-volume' && kind !== 'burning-contact' && kind !== 'burning-ground' && kind !== 'air' && kind !== 'scene-weather' && kind !== 'flame-exposure' && kind !== 'ice-step' && kind !== 'oil-square' && kind !== 'tinderbox-fire' && <label className="block">{kind === 'fall' ? 'Height' : 'Distance'} in feet<input className={field} type="number" name="feet" required min={kind === 'route' ? 1 : 0} step={1} max={Number.MAX_SAFE_INTEGER} /></label>}
           <button className={button} type="submit">Review ruling</button>
         </div>}
     </form>}

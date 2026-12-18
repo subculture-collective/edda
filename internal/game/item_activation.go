@@ -21,19 +21,20 @@ import (
 // ItemPlan is the server-only part of an item action: the item row, the
 // actor's other attunements and what the use costs.
 type ItemPlan struct {
-	HeldSummons  *HeldSummonsPlan
-	OilSquare    *OilSquarePlan
-	Lamp         *LampPlan
-	Goodberry    *GoodberryPlan
-	Book         *BookConsultation
-	Writing      *WritingPlan
-	Tool         *srd521.ToolRoll
-	Pack         *srd521.EquipmentPack
-	MissileLevel int
-	ItemID       uuid.UUID
-	Record       srd521.ItemRecord
-	Properties   []byte
-	Quantity     int
+	TinderboxFire *TinderboxFirePlan
+	HeldSummons   *HeldSummonsPlan
+	OilSquare     *OilSquarePlan
+	Lamp          *LampPlan
+	Goodberry     *GoodberryPlan
+	Book          *BookConsultation
+	Writing       *WritingPlan
+	Tool          *srd521.ToolRoll
+	Pack          *srd521.EquipmentPack
+	MissileLevel  int
+	ItemID        uuid.UUID
+	Record        srd521.ItemRecord
+	Properties    []byte
+	Quantity      int
 	// Attuned are the actor's attunements to its other items.
 	Attuned []srd521.Attunement
 	// Bonus says the use takes the Bonus Action; FastHands that the Thief's
@@ -68,6 +69,9 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 	preview.Reason = "Choose one of your items."
 	if gem, found := strings.CutSuffix(intent.EntryID, InstantSummonsCrushSuffix); found {
 		return prepareHeldSummons(ctx, database, campaign, pc, intent, result, gem, lock)
+	}
+	if strings.HasSuffix(intent.EntryID, TinderboxFireSuffix) {
+		return prepareTinderboxFire(ctx, database, campaign, pc, intent, result, lock)
 	}
 	if strings.HasSuffix(intent.EntryID, srd521.OilSquarePour) || strings.HasSuffix(intent.EntryID, srd521.OilSquareIgnite) {
 		return prepareOilSquare(ctx, database, campaign, pc, intent, result, lock)

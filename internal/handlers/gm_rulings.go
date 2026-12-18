@@ -334,3 +334,26 @@ func (h *ActionHandlers) DeclareFlamingSphere(w http.ResponseWriter, r *http.Req
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
+func (h *ActionHandlers) DeclareTinderboxFire(w http.ResponseWriter, r *http.Request) {
+	campaign, user, gm, ok := h.rulingRequest(w, r)
+	if !ok {
+		return
+	}
+	service, ok := gm.(interface {
+		DeclareTinderboxFire(context.Context, uuid.UUID, uuid.UUID, game.TinderboxFireRuling) error
+	})
+	if !ok {
+		writeError(w, 503, "GM rulings unavailable")
+		return
+	}
+	var d game.TinderboxFireRuling
+	if !decodeRuling(w, r, &d) {
+		return
+	}
+	if err := service.DeclareTinderboxFire(r.Context(), campaign, user, d); err != nil {
+		h.writeRulingError(w, err, "Known fire scene not found")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
