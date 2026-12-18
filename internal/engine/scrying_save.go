@@ -43,6 +43,25 @@ func confirmScryingSave(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc d
 	} else {
 		receipt.Outcome = "The subject failed its save. Only source admission and pending concentration are recorded; remote observation and sensor control are not qualified."
 		receipt.SensorPending = true
+		if p.Ruling.SensorDistance != nil {
+			if r.After == nil {
+				return false, ErrActionRefresh
+			}
+			s := srd521.ScryingSensor{Cast: request.ActionID, Caster: pc.ID, Target: p.Subject.ID, InitialCasterLocation: p.Ruling.CasterLocation, InitialTargetLocation: p.Subject.Location, RelativeDistance: *p.Ruling.SensorDistance, StartedAt: r.After.StartedAt, ExpiresAt: r.After.ExpiresAt}
+			if !s.Live(pc.ID, r.After, r.TimeAfter) {
+				return false, ErrActionRefresh
+			}
+			raw, err := json.Marshal(s)
+			if err != nil {
+				return false, err
+			}
+			if err := guarded(ctx, tx, `UPDATE player_characters SET stats=jsonb_set(stats,ARRAY[$3::text],$4::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, pc.ID, campaign, srd521.ScryingSensorKey, raw); err != nil {
+				return false, err
+			}
+			receipt.SensorPending = false
+			receipt.SensorActive = true
+			receipt.Outcome = "The subject failed its save. An invisible, intangible sensor appears within 10 feet of the subject and follows it while you concentrate. Current authorized observations are private."
+		}
 	}
 	r.Scrying = receipt
 	r.Results = append(r.Results, srd521.CohortResult{Target: receipt.Subject, Outcome: receipt.Outcome})

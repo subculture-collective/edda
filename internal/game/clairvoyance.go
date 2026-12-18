@@ -247,17 +247,33 @@ func ProjectClairvoyanceOrb(ctx context.Context, db statedb.DBTX, campaign uuid.
 	if observer.CurrentLocationID == nil || observer.Status != "active" || observer.HP <= 0 {
 		return nil
 	}
-	conditions, err := srd521.DecodeConditions(observer.Stats)
-	if err != nil || conditions.IsUnconscious() || conditions.Has(srd521.ConditionBlinded) {
-		return nil
-	}
 	var access srd521.ClairvoyanceOrbAccess
 	if !readContact(observer.Stats, srd521.ClairvoyanceOrbKey, &access) || !access.Valid(*observer.CurrentLocationID) || access.At != now || !*access.ClearPath || access.Obscurement == "heavy" {
 		return nil
 	}
+	canSee, err := qualifiedOrbSight(ctx, db, campaign, observer, access, now)
+	if err != nil || !canSee {
+		return err
+	}
+	sensor, err := ReadLiveClairvoyance(ctx, db, campaign, access.Caster, now, false)
+	if err != nil || sensor == nil {
+		return err
+	}
+	if sensor.Cast != access.Cast || sensor.Destination != access.Location {
+		return nil
+	}
+	sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: "clairvoyance-visible-orb", Label: "You see a luminous orb about the size of the caster's fist.", SourceID: srd521.SourceID(srd521.ClairvoyanceSpell), Playable: false})
+	return nil
+}
+
+func qualifiedOrbSight(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, observer domain.PlayerCharacter, access srd521.ClairvoyanceOrbAccess, now int) (bool, error) {
+	conditions, err := srd521.DecodeConditions(observer.Stats)
+	if err != nil || conditions.IsUnconscious() || conditions.Has(srd521.ConditionBlinded) {
+		return false, nil
+	}
 	effects, err := srd521.DecodeRangerEffects(observer.Stats)
 	if err != nil {
-		return nil
+		return false, nil
 	}
 	see, trueSight := srd521.ClairvoyanceOrbSenses(effects, observer.ID.String(), *access.Distance, now)
 	observed := func(effect *srd521.RangerEffect) (bool, error) {
@@ -270,24 +286,17 @@ func ProjectClairvoyanceOrb(ctx context.Context, db statedb.DBTX, campaign uuid.
 	}
 	canSee, err := observed(trueSight)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if !canSee && access.Light != "dark" {
 		canSee, err = observed(see)
 		if err != nil {
-			return err
+			return false, err
 		}
 	}
 	if !canSee {
-		return nil
+		return false, nil
 	}
-	sensor, err := ReadLiveClairvoyance(ctx, db, campaign, access.Caster, now, false)
-	if err != nil || sensor == nil {
-		return err
-	}
-	if sensor.Cast != access.Cast || sensor.Destination != access.Location {
-		return nil
-	}
-	sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: "clairvoyance-visible-orb", Label: "You see a luminous orb about the size of the caster's fist.", SourceID: srd521.SourceID(srd521.ClairvoyanceSpell), Playable: false})
-	return nil
+
+	return true, nil
 }

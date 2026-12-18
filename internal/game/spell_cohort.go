@@ -431,7 +431,7 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	if !s.IsCohortCast() {
 		return encounter.SpendSpell(actor, intent.EntryID == "shield-of-faith")
 	}
-	if s.Cohort.Choice == srd521.ClairvoyancePerceive || s.Cohort.Choice == srd521.MagicMouthTrigger || contactQuestionTarget(s, actor) || deadFollowUpTarget(s) || glibnessFollowUpTarget(s, actor) {
+	if s.Cohort.Choice == srd521.ScryingObserve || s.Cohort.Choice == srd521.ClairvoyancePerceive || s.Cohort.Choice == srd521.MagicMouthTrigger || contactQuestionTarget(s, actor) || deadFollowUpTarget(s) || glibnessFollowUpTarget(s, actor) {
 		return nil
 	}
 	// A strong wind disperses a cloud on its own; the caster spends nothing.
@@ -1068,6 +1068,9 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 			p.Available = false
 			p.Reason = "No qualified known corpse in encounter range."
 		}
+		return
+	}
+	if plan.Spell.ID == srd521.ScryingSpell && plan.Choice == srd521.ScryingObserve {
 		return
 	}
 	if plan.Spell.ID == srd521.ClairvoyanceSpell && srd521.ClairvoyanceFollowUp(plan.Choice) {
@@ -2327,7 +2330,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.SourceIDs = append(preview.SourceIDs, srd521.EvokerPotentAttackSource)
 	}
 
-	if spell.ID == srd521.ScryingSpell && plan.Scrying != nil {
+	if spell.ID == srd521.ScryingSpell && plan.Scrying != nil && plan.Scrying.Sensor != nil {
+		preview.Options = []string{"See and hear through your live Scrying sensor using only current GM-authorized observations. No new cast or slot."}
+	} else if spell.ID == srd521.ScryingSpell && plan.Scrying != nil {
 		preview.Options = append(preview.Options, fmt.Sprintf("Your declared subject: %s. Retain your focus (worth %d GP). Target's roll and facts remain private.", plan.Scrying.Subject.Name, plan.Scrying.Focus.ValueGP))
 	}
 	if spell.ID == srd521.ProgrammedIllusionSpell && plan.ProgrammedIllusion != nil {

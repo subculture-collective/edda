@@ -24,6 +24,8 @@ type ScryingPlan struct {
 	Focus         *CohortMaterial
 	ConnectionRaw []byte
 	Attempts      []srd521.ScryingAttempt
+	Sensor        *LiveScryingSensor
+	View          *srd521.ScryingView
 }
 
 // ReadScryingTarget reads only a real previously known creature, independent
@@ -64,6 +66,15 @@ func prepareScrying(ctx context.Context, db statedb.DBTX, campaign domain.Campai
 	}
 	if subject == nil {
 		return reason, nil
+	}
+	if r.SensorDistance != nil {
+		ward, err := clairvoyanceWardUnknown(ctx, db, campaign.ID, r.TargetLocation, now+600, lock)
+		if err != nil {
+			return "", err
+		}
+		if ward {
+			return reason, nil
+		}
 	}
 	attempts, err := srd521.DecodeScryingAttempts(pc.Stats)
 	if err != nil {

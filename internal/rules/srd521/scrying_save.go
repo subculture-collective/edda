@@ -4,6 +4,9 @@ import (
 	"fmt"
 	"github.com/google/uuid"
 	"slices"
+	"strings"
+	"time"
+	"unicode"
 )
 
 const ScryingSpell = "scrying"
@@ -22,6 +25,7 @@ type ScryingRuling struct {
 	Knowledge      string    `json:"knowledge"`
 	Connection     string    `json:"connection"`
 	ConnectionItem uuid.UUID `json:"connection_item_id"`
+	SensorDistance *int      `json:"sensor_distance_feet,omitempty"`
 }
 
 func (r ScryingRuling) Modifier() (int, bool) {
@@ -34,7 +38,7 @@ func (r ScryingRuling) Modifier() (int, bool) {
 }
 func (r ScryingRuling) Validate(location uuid.UUID) error {
 	_, ok := r.Modifier()
-	if r.Profile != "scrying-subject-v1" || location == uuid.Nil || r.CasterLocation != location || r.Target == uuid.Nil || r.TargetLocation == uuid.Nil || r.SamePlane == nil || !ok {
+	if r.Profile != "scrying-subject-v1" || location == uuid.Nil || r.CasterLocation != location || r.Target == uuid.Nil || r.TargetLocation == uuid.Nil || r.SamePlane == nil || !ok || r.SensorDistance != nil && (*r.SensorDistance < 0 || *r.SensorDistance > 10) {
 		return fmt.Errorf("invalid Scrying subject facts")
 	}
 	return nil
@@ -95,4 +99,83 @@ type ScryingReceipt struct {
 	Subject       string `json:"subject"`
 	Outcome       string `json:"outcome"`
 	SensorPending bool   `json:"sensor_pending,omitempty"`
+	SensorActive  bool   `json:"sensor_active,omitempty"`
+}
+
+const (
+	ScryingSensorKey = "srd521_scrying_sensor"
+	ScryingViewKey   = "srd521_scrying_view"
+	ScryingOrbKey    = "srd521_scrying_orb"
+	ScryingObserve   = "observe"
+)
+
+type ScryingSensor struct {
+	Cast                  uuid.UUID `json:"cast_id"`
+	Caster                uuid.UUID `json:"caster_id"`
+	Target                uuid.UUID `json:"target_id"`
+	InitialCasterLocation uuid.UUID `json:"initial_caster_location_id"`
+	InitialTargetLocation uuid.UUID `json:"initial_target_location_id"`
+	RelativeDistance      int       `json:"relative_distance_feet"`
+	StartedAt             int       `json:"started_at"`
+	ExpiresAt             int       `json:"expires_at"`
+}
+
+func (s ScryingSensor) Valid() bool {
+	return s.Cast != uuid.Nil && s.Caster != uuid.Nil && s.Target != uuid.Nil && s.InitialCasterLocation != uuid.Nil && s.InitialTargetLocation != uuid.Nil && s.RelativeDistance >= 0 && s.RelativeDistance <= 10 && s.StartedAt >= 0 && s.ExpiresAt-s.StartedAt == 600
+}
+func (s ScryingSensor) Live(caster uuid.UUID, c *Concentration, now int) bool {
+	return s.Valid() && caster == s.Caster && c != nil && c.Spell == ScryingSpell && c.ID == s.Cast.String() && c.StartedAt == s.StartedAt && c.ExpiresAt == s.ExpiresAt && now >= s.StartedAt && now < s.ExpiresAt
+}
+func DecodeScryingSensor(raw []byte, caster uuid.UUID, c *Concentration, now int) (*ScryingSensor, error) {
+	var s ScryingSensor
+	found, err := strictKey(raw, ScryingSensorKey, &s)
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, nil
+	}
+	if !s.Valid() {
+		return nil, fmt.Errorf("invalid Scrying sensor")
+	}
+	if !s.Live(caster, c, now) {
+		return nil, nil
+	}
+	attempts, err := DecodeScryingAttempts(raw)
+	if err != nil {
+		return nil, err
+	}
+	for _, a := range attempts {
+		if a.CastID == s.Cast && a.Target == s.Target && a.At == s.StartedAt && !a.Save.Success {
+			return &s, nil
+		}
+	}
+	return nil, fmt.Errorf("Scrying sensor has no failed-save source")
+}
+
+type ScryingViewRuling struct {
+	Cast           uuid.UUID `json:"cast_id"`
+	CasterLocation uuid.UUID `json:"caster_location_id"`
+	TargetLocation uuid.UUID `json:"target_location_id"`
+	SamePlane      *bool     `json:"same_plane"`
+	Seeing         string    `json:"seeing,omitempty"`
+	Hearing        string    `json:"hearing,omitempty"`
+}
+
+func (v ScryingViewRuling) Valid() bool {
+	valid := func(s string) bool {
+		return s == strings.TrimSpace(s) && len([]rune(s)) <= 500 && !strings.ContainsFunc(s, unicode.IsControl)
+	}
+	return v.Cast != uuid.Nil && v.CasterLocation != uuid.Nil && v.TargetLocation != uuid.Nil && v.SamePlane != nil && *v.SamePlane && valid(v.Seeing) && valid(v.Hearing) && (v.Seeing != "" || v.Hearing != "")
+}
+
+type ScryingView struct {
+	ScryingViewRuling
+	At             int       `json:"at"`
+	TargetRevision time.Time `json:"target_revision"`
+}
+
+type ScryingOrbAccess struct {
+	ClairvoyanceOrbAccess
+	TargetRevision time.Time `json:"target_revision"`
 }

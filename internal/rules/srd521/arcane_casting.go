@@ -306,6 +306,12 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 		}
 		return ""
 	}
+	if spell.ID == ScryingSpell && choice == ScryingObserve {
+		if slot != 0 {
+			return "Observing through your live Scrying sensor spends no spell slot."
+		}
+		return ""
+	}
 	if spell.ID == MagicMouthSpell && choice == MagicMouthTrigger {
 		if slot != 0 {
 			return "A Magic Mouth trigger does not spend a spell slot."
