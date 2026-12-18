@@ -46,6 +46,69 @@ for (const width of [1440, 390]) {
     expect(builds[0].character_profile.rules_choices).toEqual({ origin: 'Human', class: 'Cleric', background: 'Acolyte', equipment: 'a' });
     expect(game.actions).toEqual([]);
   });
+  test(`shows the complete Bard admission before confirmation at ${width}px`, async ({ page, game }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const choices = [
+      { kind: 'starting-equipment', entry_id: 'a', label: "Package A: Leather Armor, Daggers (2), Flute, Entertainer's Pack, 19 GP. Bard class skills: deception, performance, persuasion; musical instruments: lute, lyre, viol; spells: mending, prestidigitation, charm-person, cure-wounds, detect-magic, heroism" },
+      { kind: 'starting-equipment', entry_id: 'b', label: 'Package B: 90 GP. Bard class skills: deception, performance, persuasion; musical instruments: lute, lyre, viol; spells: mending, prestidigitation, charm-person, cure-wounds, detect-magic, heroism' },
+    ];
+    const previews: Record<string, string>[] = [];
+    let taken = false;
+    const source_ids = ['srd-5.2.1:character/choice/bard/starting-equipment'];
+    const reason = 'Bard level 1 admission confirmed with a d8 Hit Die, Bardic Inspiration and Spellcasting.';
+    let confirmations = 0;
+    let saved: unknown = null;
+    await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: { ...character(), rules_version: 'srd-5.2.1', sheet: { ...fixture.sheet, scope: taken ? 'bard-1-features-isolated-fixture' : 'bard-1-creation-choices-isolated-fixture', class_label: 'Bard', capabilities: [], ...(taken ? {} : { creation_choices: choices }) } } }));
+    await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => {
+      previews.push(Object.fromEntries(new URL(route.request().url()).searchParams));
+      return route.fulfill({ json: { ...startingEquipmentPreview(), source_ids, options: ['Confirm Bard level 1 with Bardic Inspiration and Spellcasting.', choices[0].label] } });
+    });
+    await page.route('**/api/v1/campaigns/alpha/action?*', route => route.fulfill({ json: saved ? { result: saved } : null }));
+    await page.route('**/api/v1/campaigns/alpha/action/confirm', route => {
+      const request = route.request().postDataJSON();
+      taken = true;
+      expect(request.intent).toEqual({ actor_id: 'hero', kind: 'starting-equipment', entry_id: 'a' });
+      confirmations++;
+      saved = {
+        action_id: request.action_id, turn_number: 3, narrative: reason, combat_active: false, state_changes: [],
+        resolution_events: [{ type: 'srd_creation_choice', label: 'Creation choice', outcome: 'Bard starting equipment package A',
+          details: { receipt: {
+            rules_version: 'srd-5.2.1', kind: 'starting-equipment', class: 'bard', class_level: 1, choice: 'a',
+            name: 'Bard starting equipment package A', reason, source_ids, gold_pieces: 19,
+            items: [
+              { id: 'leather-armor', name: 'Leather Armor', item_type: 'armor', quantity: 1 },
+              { id: 'dagger', name: 'Dagger', item_type: 'weapon', quantity: 2 },
+              { id: 'flute', name: 'Flute', item_type: 'tool', quantity: 1 },
+              { id: 'entertainers-pack', name: "Entertainer's Pack", item_type: 'misc', quantity: 1 },
+            ],
+          } },
+        }],
+      };
+      return route.abort('failed');
+    });
+    await signIn(page); await page.goto('/play/alpha'); await page.getByRole('tab', { name: 'Character', exact: true }).click();
+    const actions = page.getByLabel('Character action');
+    await actions.selectOption('starting-equipment:a');
+    await page.getByRole('button', { name: 'Preview action', exact: true }).click();
+    await expect.poll(() => previews.at(-1)).toEqual({ actor_id: 'hero', kind: 'starting-equipment', entry_id: 'a' });
+    await expect(page.getByRole('status')).toContainText('Bard level 1 with Bardic Inspiration and Spellcasting');
+    await expect(page.getByRole('status')).toContainText('lute, lyre, viol');
+    await actions.selectOption('');
+    await expect(page.getByRole('button', { name: 'Confirm action', exact: true })).toHaveCount(0);
+    await actions.selectOption('starting-equipment:a');
+    await page.getByRole('button', { name: 'Preview action', exact: true }).click();
+    await page.getByRole('button', { name: 'Confirm action', exact: true }).press('Enter');
+    await expect(page.getByRole('alert').filter({ hasText: 'Could not confirm delivery' })).toBeVisible();
+    await page.reload(); await page.getByRole('tab', { name: 'Character', exact: true }).click();
+    const receipt = page.getByRole('region', { name: 'Saved creation choice receipt' });
+    await expect(receipt).toContainText(reason);
+    await expect(receipt).toContainText('Dagger × 2');
+    await expect(receipt).toContainText('19 GP');
+    await expect(page.getByLabel('Character action').locator('option[value="starting-equipment:a"]')).toHaveCount(0);
+    expect(confirmations).toBe(1);
+    expect(await fitsWidth(page)).toBe(true);
+    expect(game.actions).toEqual([]);
+  });
 
   for (const admit of [false, true]) test(`${admit ? 'admits an isolated Barbarian with equipment' : 'takes a starting equipment package'} once, surviving a lost response and reload, at ${width}px`, async ({ page, game }) => {
     await page.setViewportSize({ width, height: 844 });

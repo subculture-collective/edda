@@ -2,9 +2,9 @@
 
 Part of #2161, and of #2154 for Vicious Mockery (#1645). These run on the
 isolated [class feature fixtures](class-features.md): an entitled Bard of any
-level from 1 to 20, built as in [class resources](class-resources.md). No player
-can reach one, and nothing here adds class creation, production multiclass entry
-or other production eligibility. Source facts are adapted from SRD 5.2.1 PDF
+level from 1 to 20, built as in [class resources](class-resources.md). The [advancement transaction](character-advancement.md)
+handles isolated first-class admission, level choices and later-class entry.
+Production Bard qualification remains open under #501. Source facts are adapted from SRD 5.2.1 PDF
 pp. 31-33, 35, 97-106, 154, 156 and 171.
 
 ## Spellcasting (#502, #503)
@@ -108,16 +108,18 @@ All four are Bard-list spells with a Verbal component only.
   order exists, so the receipt states the Disadvantage but nothing carries it. A
   creature the Bard can only hear is not offered: Edda records no hearing.
 
+## Related features
+
+[Countercharm](countercharm.md) uses a Reaction after a recorded failed
+save against an effect that applies Charmed or Frightened. It spends no
+Bardic Inspiration. [Bard skill choices](bard-skills.md) cover Expertise
+and the College of Lore proficiencies. The [feat fixture](feat-selection.md)
+handles the four Ability Score Improvement choices and the level 19 Epic Boon.
+
 ## Not covered
 
-- **Countercharm (#522)** is listed as a row but not playable. No Charmed or
-  Frightened effect forces a save on a Bard or an ally yet.
-- **Peerless Skill (#525)** and the held-die use on an ability check or attack
-  (#512): ordinary checks and attacks give no window after the roll
-  ([Bardic Inspiration](bardic-inspiration.md#not-covered)).
-- **Dissonant Whispers**, and the other listed spells with no cohort effect.
-- Bard feats, Epic Boon, first-class and level-transition items (#501, #508,
-  #520, #527, #529-#549): they need the advancement transaction.
+- Dissonant Whispers and other listed spells without a cohort effect.
+- Production Bard and College of Lore eligibility (#501).
 
 ## Verification
 

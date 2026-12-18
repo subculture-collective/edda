@@ -534,14 +534,13 @@ func TestBardCapabilityRows(t *testing.T) {
 			}
 		}
 	}
-	// Countercharm has no playable trigger yet; Magical Secrets and
-	// Spellcasting play only with the entitlement.
+	// Only Magical Secrets and Spellcasting need the casting entitlement.
 	sheet := resourceBuild(t, "bard", 10, 16).sheet()
-	if HasFeature(sheet, FeatureCountercharm) || HasFeature(sheet, FeatureMagicalSecrets) || HasFeature(sheet, FeatureBardSpellcasting) {
-		t.Error("an unentitled Bard has a playable casting row")
+	if !HasFeature(sheet, FeatureCountercharm) || HasFeature(sheet, FeatureMagicalSecrets) || HasFeature(sheet, FeatureBardSpellcasting) {
+		t.Error("unexpected Bard feature availability without a casting entitlement")
 	}
 	sheet = bardCaster(resourceBuild(t, "bard", 10, 16), CureWoundsSpell).sheet()
-	if HasFeature(sheet, FeatureCountercharm) || !HasFeature(sheet, FeatureMagicalSecrets) || !HasFeature(sheet, FeatureBardSpellcasting) {
+	if !HasFeature(sheet, FeatureCountercharm) || !HasFeature(sheet, FeatureMagicalSecrets) || !HasFeature(sheet, FeatureBardSpellcasting) {
 		t.Error("the entitled Bard's casting rows")
 	}
 }

@@ -284,6 +284,8 @@ func TestIntegrationMulticlassEntry(t *testing.T) {
 			}
 			if tc.enter == "bard" {
 				enter["skill"], enter["instrument"] = "perception", "lute"
+				enter["bard_cantrips"] = []string{srd521.TrueStrikeSpell, srd521.ViciousMockerySpell}
+				enter["bard_spells"] = []string{srd521.CharmPersonSpell, srd521.ComprehendLanguagesSpell, srd521.CureWoundsSpell, srd521.HealingWordSpell}
 			}
 			if tc.enter == "rogue" {
 				enter["skill"] = "perception"
@@ -331,6 +333,25 @@ func TestIntegrationMulticlassEntry(t *testing.T) {
 				f.must(testPool.QueryRow(t.Context(), `SELECT stats FROM player_characters WHERE id=$1`, f.actor).Scan(&stats))
 				if mastery, err := srd521.WeaponMastery(sheet, stats, "greatsword"); err != nil || mastery != srd521.MasteryGraze {
 					t.Fatalf("Fighter mastery=%q err=%v", mastery, err)
+				}
+			}
+			if tc.enter == "bard" {
+				if !strings.Contains(receipt.BardChoices, "Vicious Mockery") || !strings.Contains(receipt.BardChoices, "Healing Word") || !strings.Contains(result.Narrative, receipt.BardChoices) {
+					t.Fatal("Bard entry lost the selected cantrips or spells on reload")
+				}
+				for _, id := range []string{srd521.TrueStrikeSpell, srd521.ViciousMockerySpell, srd521.CharmPersonSpell, srd521.ComprehendLanguagesSpell, srd521.CureWoundsSpell, srd521.HealingWordSpell} {
+					found := false
+					for _, c := range sheet.Capabilities {
+						if c.ID == "prepared-spell-bard-"+id {
+							found = true
+							if c.Playable {
+								t.Fatalf("Bard entry spell %s became playable", id)
+							}
+						}
+					}
+					if !found {
+						t.Fatalf("Bard entry spell %s missing after reload", id)
+					}
 				}
 			}
 			if f.hp() != 1 || sheet.MaxHP.Value != tc.hp+tc.gain || sheet.Proficiency.Value != srd521.ProficiencyBonus(tc.level+1) || !srd521.IsMulticlassFixture(sheet) || f.number(`SELECT level FROM player_characters WHERE id=$1`, f.actor) != tc.level+1 || f.number(`SELECT (stats->'custom'->>'keep')::int FROM player_characters WHERE id=$1`, f.actor) != 7 {

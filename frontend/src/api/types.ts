@@ -305,6 +305,7 @@ export interface CharacterSheetProjection {
   max_hp: DerivedValue;
   defenses: Record<string, DerivedValue>;
   resources: { id: string; label: string; current: number; maximum: number; source_id: string }[];
+  bard_level_choices?: BardLevelChoice[];
   fighter_mastery_options?: string[];
   capabilities: { id: string; label: string; source_id: string; playable: boolean }[];
   progression: { current_xp: number; level_xp: number; next_level_xp: number; source_id: string };
@@ -1047,7 +1048,15 @@ export interface Encounter {
  budget: { attacks?: number; surge_action?: boolean; surge_used?: boolean; spell_slot_spent?: boolean; action: boolean; bonus_action: boolean; movement: number; moved?: number };
 }
 
-export interface AdvancementReceipt { fighter_choices?: string; rules_version: string; kind: string; class?: string; level?: number; entered?: string; choice: string; die: number; hp_gain: number; level_before: number; level_after: number; max_hp_before: number; max_hp_after: number; source_ids: string[]; }
+export interface BardLevelChoice {
+  verb: string;
+  label: string;
+  count: number;
+  options: string[];
+  replace?: string[];
+}
+
+export interface AdvancementReceipt { bard_choices?: string; fighter_choices?: string; rules_version: string; kind: string; class?: string; level?: number; entered?: string; choice: string; die: number; hp_gain: number; level_before: number; level_after: number; max_hp_before: number; max_hp_after: number; source_ids: string[]; }
 
 export interface EquipmentReceipt {
  rules_version: string; kind: string; item_id: string; equipment: string;

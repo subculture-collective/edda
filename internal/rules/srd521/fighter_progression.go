@@ -183,13 +183,16 @@ func (t LevelTransition) FighterSummary(b *Build) string {
 	return text
 }
 
-// BindAdvancementChoice stages a player's Fighter choices on the request's
+// BindAdvancementChoice stages a player's Bard or Fighter choices on the request's
 // private build. Both preview and confirmation decode the same intent.
-// Bare HP choices keep the fixture's reviewed choices, including on retries.
+// Bare HP choices keep the Fighter fixture's reviewed choices on retries.
 func BindAdvancementChoice(b *Build, level int, entry string) (string, error) {
 	parts := strings.Split(entry, "+")
 	if parts[0] != "fixed" && parts[0] != "roll" {
 		return "", fmt.Errorf("choose fixed or rolled HP")
+	}
+	if isBardCaster(b) {
+		return parts[0], bindBardStep(b, level, parts[1:])
 	}
 	if len(parts) == 1 {
 		if b != nil && b.Class == "fighter" && b.Features != nil && b.Features.FighterChoices != nil && b.Advancement == nil && level >= 1 && level < 20 {

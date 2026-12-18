@@ -6,7 +6,7 @@ import (
 )
 
 // First-class traits and creation proficiency provenance (SRD 5.2.1 PDF pp.
-// 19-23, 28, 36-37, 41-42, 47, 49 and 83-87; adapted, see Attribution). It
+// 19-23, 28, 31, 36-37, 41-42, 47, 49 and 83-87; adapted, see Attribution). It
 // validates one complete first-class combination and records where each
 // proficiency comes from. It previews only: nothing stores a character,
 // grants class eligibility, applies a species, feat, cantrip or check effect,
@@ -27,7 +27,7 @@ const (
 var BarbarianClassSkills = classTraitTable["barbarian"].skills
 
 // classSkillChoices is the number of class skills most classes here choose; the
-// Ranger chooses three (PDF p. 57).
+// Bard and Ranger choose three (PDF p. 57).
 const classSkillChoices = 2
 
 // classSkillCount is how many class skills a first-class character of the class
@@ -61,6 +61,8 @@ type classOrder struct {
 }
 
 var classTraitTable = map[string]classTraits{
+	"bard": {hitDie: 8, saves: []string{"dexterity", "charisma"}, weapons: []string{"simple"}, armor: []string{"light"},
+		skills: []string{"acrobatics", "animal-handling", "arcana", "athletics", "deception", "history", "insight", "intimidation", "investigation", "medicine", "nature", "perception", "performance", "persuasion", "religion", "sleight-of-hand", "stealth", "survival"}, skillChoices: 3},
 	"barbarian": {hitDie: 12, saves: []string{"strength", "constitution"}, weapons: []string{"simple", "martial"}, armor: []string{"light", "medium", "shields"},
 		skills: []string{"animal-handling", "athletics", "intimidation", "nature", "perception", "survival"}},
 	"fighter": {hitDie: 10, saves: []string{"strength", "constitution"}, weapons: []string{"simple", "martial"}, armor: []string{"light", "medium", "heavy", "shields"},
@@ -180,7 +182,7 @@ func PreviewBarbarianOrigin(o BarbarianOrigin) (*BarbarianProvenance, error) {
 func PreviewClassOrigin(o ClassOrigin) (*ClassProvenance, error) {
 	traits, ok := classTraitTable[o.Class]
 	if !ok {
-		return nil, fmt.Errorf("unsupported class: Barbarian, Cleric, Druid, Fighter, Monk, Paladin, Ranger, Rogue or Warlock only")
+		return nil, fmt.Errorf("unsupported class: Barbarian, Bard, Cleric, Druid, Fighter, Monk, Paladin, Ranger, Rogue or Warlock only")
 	}
 	bg, ok := originBackgrounds[o.Background]
 	if o.Species != "human" || !ok {

@@ -145,6 +145,10 @@ func WeaponAttackerClass(sheet *CharacterSheet) string {
 	case sheet.Spellcasting == nil && !IsClassFixture(sheet):
 		class = "fighter"
 	}
+	// Older Bard fixtures carry individual features without first-class training.
+	if class == "bard" && !slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == bardTraining }) {
+		return ""
+	}
 	if _, ok := classTraitTable[class]; !ok {
 		return ""
 	}

@@ -3,9 +3,10 @@
 SRD 5.2.1 PDF pp. 32 and 35; adapted, see [SRD 5.2.1
 conformance](srd-5.2.1-conformance.md).
 
-Both run on the isolated Bard class feature fixture (`class-features-isolated-v1`),
-which no player can reach. Like the Ranger's Expertise, they are rules and unit
-tests only: no action, web control or TUI command records them yet.
+The [Bard advancement preview](character-advancement.md#bard-levels-1-through-20-508-529549)
+offers these choices on the isolated Bard class feature fixture with casting.
+The web and terminal use the same confirmation. The saved receipt names the
+skills and their source feature. A cancelled preview grants no proficiency.
 
 ## Expertise (#515)
 
@@ -31,8 +32,3 @@ term, so the Proficiency Bonus is added once and its source is named. A Lore
 skill counts as proficient for Expertise. A projection refuses Lore skills
 without the College of Lore or level 3, a count other than three, a skill
 already among the Bard's own, and Lore skills on another class.
-
-## Not covered
-
-A confirmed action that records either choice, with its preview, receipt and
-history, and the web and TUI controls for it.

@@ -117,6 +117,7 @@ for (const width of [1440, 390]) for (const label of ['Cleric', 'Rogue']) {
 
 for (const { label, fixed, die } of [
   { label: 'Monk', fixed: 5, die: 8 },
+  { label: 'Bard', fixed: 5, die: 8 },
   { label: 'Fighter', fixed: 6, die: 10 },
   { label: 'Barbarian', fixed: 7, die: 12 },
 ]) for (const width of [1440, 390]) {

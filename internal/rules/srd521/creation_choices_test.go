@@ -37,9 +37,9 @@ func TestStartingEquipmentMatchesCatalogue(t *testing.T) {
 		}
 		for _, option := range record.Options {
 			id := path.Base(option.Key)
-			// The Monk's package A holds the one tool the Monk is proficient in.
+			// The Monk's and Bard's package A hold a chosen tool or instrument.
 			tool := ""
-			if class == "monk" && id == EquipmentPackageA {
+			if (class == "monk" || class == "bard") && id == EquipmentPackageA {
 				tool = "lute"
 			}
 			pack, ok := StartingEquipmentFor(class, id, tool)
@@ -58,7 +58,11 @@ func TestStartingEquipmentMatchesCatalogue(t *testing.T) {
 			}
 			for _, item := range pack.Items {
 				if item.ID == tool && tool != "" {
-					item.ID = "chosen-proficient-tool"
+					if class == "bard" {
+						item.ID = "musical-instruments"
+					} else {
+						item.ID = "chosen-proficient-tool"
+					}
 				}
 				got[item.ID] = item.Quantity
 			}
@@ -460,5 +464,61 @@ func TestChampionFixtureSourceBoundaries(t *testing.T) {
 		if s, err := projectCreation(b, creationVitals{bad.level, 12 + 8*(bad.level-1), experienceByLevel[bad.level-1]}); err == nil {
 			t.Fatalf("forged Champion state %+v projected %+v", bad, s)
 		}
+	}
+}
+
+func TestBardLevelOneAdmission(t *testing.T) {
+	history := []LanguageStep{{Language: "Dwarvish"}, {Language: "Elvish"}}
+	languages, complete, err := CreationLanguages(history)
+	if err != nil || !complete {
+		t.Fatal(err, complete)
+	}
+	origin := OriginRecord{Version: "5.2.1", Background: "soldier", Alignment: "Neutral", Method: "standard", Assigned: []int{15, 14, 13, 12, 10, 8}, Adjustment: map[string]int{"strength": 2, "dexterity": 1}, History: history, Languages: languages}
+	b := creationBuild("bard")
+	b.Abilities, err = origin.FinalScores()
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &BardAdmission{
+		Origin:      ClassOrigin{Class: "bard", Species: "human", Background: "soldier", SpeciesSkill: "insight", ClassSkills: []string{"investigation", "history", "performance"}},
+		Instruments: []string{"lute", "lyre", "viol"},
+		Spells:      []string{MendingSpell, PrestidigitationSpell, CureWoundsSpell, DetectMagicID, SleepSpell, ThunderwaveSpell},
+	}
+	f := b.CreationChoices
+	f.Origin, f.BardAdmission = &origin, a
+	provenance, err := PreviewClassOrigin(a.Origin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.Skills = nil
+	for _, skill := range provenance.Skills {
+		b.Skills = append(b.Skills, skill.Skill)
+	}
+	v := creationVitals{level: 1, hp: 8 + abilityModifier(b.Abilities["constitution"])}
+	// Taking gold does not require a fourth instrument.
+	sheet, err := projectCreation(b, v)
+	if err != nil || len(sheet.CreationChoices) != 1 || sheet.CreationChoices[0].EntryID != EquipmentPackageB {
+		t.Fatalf("gold choice: %v", err)
+	}
+	f.Tool, a.Instrument = "flute", "flute"
+	sheet, err = projectCreation(b, v)
+	if err != nil || len(sheet.CreationChoices) != 2 {
+		t.Fatalf("starting packages: %v", err)
+	}
+	features, casting, err := f.BardFeatureFixture(&b, 1)
+	if err != nil || !features.Entitled || !slices.Equal(casting.SpellCohort.Spells, a.Spells) {
+		t.Fatal("admission", err)
+	}
+	for _, field := range []*string{&a.Instruments[0], &a.Origin.ClassSkills[0], &a.Spells[0]} {
+		original := *field
+		*field = "unknown"
+		if f.validBardAdmission(&b, 1) {
+			t.Fatal("unknown selection accepted", original)
+		}
+		*field = original
+	}
+	a.Origin.ClassSkills[0] = "insight"
+	if f.validBardAdmission(&b, 1) {
+		t.Fatal("granted a species skill twice")
 	}
 }

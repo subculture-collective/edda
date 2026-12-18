@@ -175,8 +175,8 @@ As for the Barbarian, the saved choice keeps the die value and the level it
 gave, and the projection adds the current Constitution modifier once per level.
 Proficiency Bonus, Hit Dice, class resources, capacities and the level's
 features are derived from the new level. Current HP and spent feature uses do
-not change. Apart from the Fighter choices above, this step makes no subclass,
-spell or feat selections. The fixture grants no production class eligibility. The older
+not change. The Fighter and Bard sections describe the supported level choices.
+Other fixtures leave subclass, spell and feat selection separate. The fixture grants no production class eligibility. The older
 Barbarian fixtures without level choices and the Evasion Monk on the shared
 feature fixture cannot advance.
 
@@ -189,6 +189,56 @@ Rules tests cover each class, both choices, the Constitution change, missing XP
 and choices, level 20, forged levels and invalid saved choices. Isolated
 PostgreSQL tests cover each class with rollback at every write, two racing
 confirmations, replay and refusal to advance again.
+
+## Bard levels 1 through 20 (#508, #529–#549)
+
+The isolated Bard admission records three class skills, three musical
+instrument proficiencies, two cantrips and four level 1 spells. The player
+confirms starting equipment before gaining the d8 Hit Die, Spellcasting and
+Bardic Inspiration. Higher-level fixtures each exercise one transition. A
+saved advancement cannot be spent again. The older feature-only fixtures
+without casting still support the HP and resource checks in #507.
+
+An entitled caster needs the complete prior row and enough XP for the next
+one. Choose fixed HP or a d8 roll in the character menu. Select each required
+skill and spell before previewing the change. A replacement is optional and
+must remove a spell from the previous level. The preview lists changes to
+spell slots, class features and the selected spells. Confirmation records
+the HP calculation and choices together. Current HP, concentration, spent
+slots and spent Bardic Inspiration carry over.
+
+The terminal takes the same choices after `/advance fixed` or `/advance roll`.
+For example, a Bard who knows Arcana and History can preview level 2 with
+`/advance fixed expertise/arcana/history learn-bard-spell/heroism` if Heroism
+is new. Use `/cancel-advance` to discard the preview or `/confirm-advance` to
+save it.
+
+| When | Required selections |
+| --- | --- |
+| 2 and 9 | `expertise/skill/skill` for two proficient skills without Expertise |
+| 3 | `college-of-lore/skill/skill/skill` for three new skills |
+| 4 and 10 | `learn-bard-cantrip/id` for a new Bard cantrip |
+| 6 | Two `learn-discovery/id` choices from the Cleric, Druid or Wizard lists |
+| Whenever the prepared count increases | One `learn-bard-spell/id` per open place. Magical Secrets expands the eligible lists at level 10. |
+| 20 | Power Word Heal and Power Word Kill become always prepared. Fill any places they vacate in addition to the new place. |
+
+Use the [Bard spell choices](bard-features.md) to replace at most one
+cantrip, one prepared spell and one previously selected discovery per level.
+The separate [feat selection fixture](feat-selection.md) handles Ability
+Score Improvement and Epic Boon choices. [Countercharm](countercharm.md)
+requires its own saved failed save.
+
+Entering Bard as a later class requires one new skill, one instrument and
+the Bard level 1 spell selections. The character gains Light armor training
+and Bard level 1 features. Starting equipment and saving throw proficiencies
+stay with the first class. The multiclass sheet lists the six selected spells
+without enabling casting. Combined slots never increase the level or count
+of the Bard selections.
+
+The level and class rules are adapted from SRD 5.2.1 PDF pp. 23–26 and
+31–35. See [attribution](srd-5.2.1-conformance.md). The entitlement, choice
+syntax and one-step fixtures are Edda conventions. These checks do not
+qualify a production Bard or enable higher-level character creation.
 
 ## Monk levels 3 through 20 (#825–#842)
 
@@ -256,7 +306,7 @@ fixture has no spellbook and does not cast (#2005).
   levels and half the Paladin and Ranger levels (rounded up) give the caster
   level on the Multiclass Spellcaster table. Warlock levels add nothing. Each
   class prepares from its own table at its own level, never from the combined
-  slots; Edda has the Sorcerer, Ranger, Paladin, Wizard and Cleric Prepared Spells columns.
+  slots; Edda has the Bard, Sorcerer, Ranger, Paladin, Wizard and Cleric Prepared Spells columns.
   `srd521.MulticlassSlotCast` is the rule for Pact Magic with Spellcasting
   (#1482): a Pact Magic slot casts a spell prepared through a Spellcasting class,
   and a Spellcasting slot casts a prepared Warlock spell, each with a slot of at

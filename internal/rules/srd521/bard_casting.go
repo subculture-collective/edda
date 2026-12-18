@@ -210,6 +210,9 @@ func bardSecretsCap(level int) int {
 // replacement level or Magical Discoveries spell the Bard can't have reached.
 func validateBardFields(b *Build, level int) error {
 	f := b.Features
+	if len(f.BardInstruments) > 0 && (!isBardCaster(b) || !correctMasteryKinds(f.BardInstruments, bardInstruments, 3)) {
+		return fmt.Errorf("invalid Bard instrument proficiencies")
+	}
 	if b.Class != "bard" {
 		if f.BardCantripReplacedAt != 0 || f.BardSpellReplacedAt != 0 || f.BardDiscoveryReplacedAt != 0 || len(f.Discoveries) != 0 {
 			return fmt.Errorf("invalid class feature fixture resources")
@@ -352,12 +355,10 @@ func projectBardCasting(sheet *CharacterSheet, b *Build, level int) error {
 	return nil
 }
 
-// bardCastingCapabilities adds the Bard fixture's casting rows. Countercharm is
-// listed, but no Charmed or Frightened effect forces a save on a Bard or an
-// ally in Edda yet, so it stays unplayable.
+// bardCastingCapabilities adds the Bard fixture's casting rows.
 func bardCastingCapabilities(level int, add func(int, string, string, string)) {
 	add(1, FeatureBardSpellcasting, "Spellcasting (Charisma; slots, and casts when entitled)", bardSpellcastingSource)
-	add(countercharmLevel, FeatureCountercharm, "Countercharm (Reaction; no trigger is playable yet)", countercharmSource)
+	add(countercharmLevel, FeatureCountercharm, "Countercharm (Reaction; reroll a failed Charmed or Frightened save within 30 feet with Advantage)", countercharmSource)
 	add(MagicalSecretsLevel, FeatureMagicalSecrets, "Magical Secrets (new prepared spells and replacements from the Bard, Cleric, Druid and Wizard lists)", magicalSecretsSource)
 	add(WordsOfCreationLevel, FeatureWordsOfCreation, "Words of Creation (Power Word Heal and Power Word Kill always prepared)", wordsOfCreationSource)
 }

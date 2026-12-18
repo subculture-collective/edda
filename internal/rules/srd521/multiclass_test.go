@@ -27,6 +27,8 @@ func multiclassBuild(enter string, classes ...ClassLevel) Build {
 	}
 	if enter == "bard" {
 		b.Multiclass.Enter.Skill, b.Multiclass.Enter.Instrument = "perception", "lute"
+		b.Multiclass.Enter.BardCantrips = []string{TrueStrikeSpell, ViciousMockerySpell}
+		b.Multiclass.Enter.BardSpells = []string{CharmPersonSpell, ComprehendLanguagesSpell, CureWoundsSpell, HealingWordSpell}
 	}
 	if enter == "ranger" || enter == "rogue" {
 		b.Multiclass.Enter.Skill = "perception"
@@ -122,8 +124,9 @@ func TestMulticlassEntry(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, ok := SupportedTransition(&b, sheet, level); !ok {
-				t.Fatal("entry unavailable")
+			transition, ok := SupportedTransition(&b, sheet, level)
+			if !ok || transition.Class != tc.enter || transition.ClassLevel != 1 || !transition.Entry || transition.Raise {
+				t.Fatalf("entry transition=%+v available=%v", transition, ok)
 			}
 			dice := &lifecycleDice{value: tc.roll}
 			r, err := Advance(&b, sheet, level, tc.choice, dice)
@@ -164,11 +167,41 @@ func TestMulticlassEntry(t *testing.T) {
 			if tc.enter == "bard" && after.Skills["perception"].Value != after.Abilities["wisdom"].Modifier.Value+after.Proficiency.Value {
 				t.Fatalf("bard skill=%+v", after.Skills["perception"])
 			}
+			if tc.enter == "bard" {
+				if resourceMax(after, FeatureBardicInspiration) != BardicInspirationUses(after.Abilities["charisma"].Modifier.Value) {
+					t.Fatal("incorrect Bardic Inspiration capacity")
+				}
+				for _, id := range slices.Concat(b.Multiclass.Enter.BardCantrips, b.Multiclass.Enter.BardSpells) {
+					if c, ok := capability(after, "prepared-spell-bard-"+id); !ok || c.Playable {
+						t.Fatalf("bard preparation %s=%+v", id, c)
+					}
+				}
+				if got := r.BardChoices; !strings.Contains(got, "Vicious Mockery") || !strings.Contains(got, "Healing Word") {
+					t.Fatalf("bard summary=%q", got)
+				}
+			}
 			if _, ok := SupportedTransition(&b, after, level+1); ok {
 				t.Fatal("entered twice")
 			}
 			if _, err := Advance(&b, after, level+1, tc.choice, dice); err == nil {
 				t.Fatal("advanced twice")
+			}
+		})
+	}
+}
+
+func TestMulticlassBardEntryRequiresItsOwnPreparation(t *testing.T) {
+	for name, change := range map[string]func(*MulticlassEntry){
+		"missing cantrip":   func(e *MulticlassEntry) { e.BardCantrips = e.BardCantrips[:1] },
+		"duplicate spell":   func(e *MulticlassEntry) { e.BardSpells[3] = e.BardSpells[0] },
+		"off-list spell":    func(e *MulticlassEntry) { e.BardSpells[0] = BlessSpell },
+		"wrong spell level": func(e *MulticlassEntry) { e.BardSpells[0] = HeroismSpell; e.BardCantrips[0] = CureWoundsSpell },
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := multiclassBuild("bard", ClassLevel{"fighter", 2})
+			change(&b.Multiclass.Enter)
+			if _, err := projectMulticlass(b, 2, 20, clericLevelXP[3]); err == nil {
+				t.Fatal("invalid Bard preparation projected")
 			}
 		})
 	}
@@ -506,7 +539,7 @@ func TestMulticlassSpellSlotsAndPreparation(t *testing.T) {
 	for _, tc := range []struct {
 		class            string
 		level, n, levelN int
-	}{{"sorcerer", 3, 6, 2}, {"ranger", 4, 5, 1}, {"sorcerer", 1, 2, 1}} {
+	}{{"bard", 1, 4, 1}, {"bard", 9, 14, 5}, {"sorcerer", 3, 6, 2}, {"ranger", 4, 5, 1}, {"sorcerer", 1, 2, 1}} {
 		n, highest, err := MulticlassPreparation(tc.class, tc.level)
 		if err != nil || n != tc.n || highest != tc.levelN {
 			t.Fatalf("%s %d: %d %d %v", tc.class, tc.level, n, highest, err)
