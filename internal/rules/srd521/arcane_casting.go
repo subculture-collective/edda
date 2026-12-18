@@ -174,6 +174,9 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 	if id == MisleadSpell && !slices.Contains([]string{"bard", "warlock", "wizard"}, b.Class) {
 		return false
 	}
+	if id == ClairvoyanceSpell && !slices.Contains([]string{"bard", "cleric", "sorcerer", "wizard"}, b.Class) {
+		return false
+	}
 	if id == ScryingSpell && !slices.Contains([]string{"bard", "cleric", "druid", "warlock", "wizard"}, b.Class) {
 		return false
 	}

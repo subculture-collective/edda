@@ -157,6 +157,7 @@ type CohortPlan struct {
 	MisleadRuling      *MisleadRuling
 	MisleadDouble      *srd521.MisleadDouble
 	MisleadOperation   *MisleadOperation
+	Clairvoyance   *ClairvoyancePlan
 	// Area is the ruled area of an area spell, and Teleport Misty Step's
 	// destination.
 	Area     *CohortArea
@@ -2144,6 +2145,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	if plan.Spell.ID == srd521.ScryingSpell {
 		revision = append(revision, plan.Scrying)
+	}
+	if plan.Clairvoyance != nil {
+		revision = append(revision, plan.Clairvoyance)
 	}
 	if plan.PrivateSanctum != nil {
 		revision = append(revision, plan.PrivateSanctum)

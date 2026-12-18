@@ -183,6 +183,7 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 						campaign.Put("/character/silent-image", handlers.AnyRulesWrite, actionH.SetSilentImageRuling)
 						campaign.Put("/character/silent-image-move", handlers.AnyRulesWrite, actionH.SetSilentImageMoveRuling)
 						campaign.Put("/character/scrying", handlers.AnyRulesWrite, actionH.SetScryingRuling)
+						campaign.Put("/character/clairvoyance", handlers.AnyRulesWrite, actionH.SetClairvoyanceRuling)
 						campaign.Get("/character/druidic", actionH.Druidic)
 						campaign.Post("/character/druidic", handlers.AnyRulesWrite, actionH.Druidic)
 						campaign.Get("/character/body-age", actionH.BodyAge)

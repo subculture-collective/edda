@@ -294,6 +294,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err := confirmBuff(ctx, tx, campaignID, pc, plan, targets, encounter, request, r, dice); err != nil {
 			return nil, err
 		}
+	case spell.ID == srd521.ClairvoyanceSpell:
+		if err := confirmClairvoyance(ctx, tx, campaignID, pc, plan, request, r); err != nil {
+			return nil, err
+		}
 	case spell.ID == srd521.ScryingSpell:
 		ended, err := confirmScryingSave(ctx, tx, campaignID, pc, plan, request, sheet, r, dice)
 		if err != nil {
