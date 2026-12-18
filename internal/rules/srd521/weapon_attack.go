@@ -30,6 +30,7 @@ type Weapon struct {
 	BothHands, Thrown bool
 	mountedGrip       bool
 	chosenAbility     string
+	trueStrike        bool
 }
 
 // Has reports a weapon property, such as "finesse".
@@ -175,6 +176,9 @@ func WeaponProficient(class string, w ItemWeapon) bool {
 // weapon, Strength for a melee one, and the higher of the two with Finesse (a
 // tie uses Dexterity).
 func WeaponAbility(sheet *CharacterSheet, w Weapon) string {
+	if w.trueStrike && sheet != nil && sheet.Spellcasting != nil {
+		return sheet.Spellcasting.Ability
+	}
 	if w.chosenAbility != "" {
 		return w.chosenAbility
 	}
@@ -221,6 +225,13 @@ func weaponModifierWith(sheet *CharacterSheet, w Weapon, ability string) (Value,
 // pact weapon, whose bond gives proficiency with it.
 func weaponModifierFor(sheet *CharacterSheet, w Weapon, ability string, pact bool) (Value, error) {
 	class := WeaponAttackerClass(sheet)
+	if w.trueStrike {
+		if !TrueStrikeTraining(sheet, w) || ability != sheet.Spellcasting.Ability {
+			return Value{}, fmt.Errorf("True Strike needs trained weapon use and your spellcasting ability")
+		}
+		return derived(term(abilityLabels[ability], sheet.Abilities[ability].Modifier.Value, "character/ability-modifiers"),
+			Term{Label: "Sorcerer simple weapon proficiency", Value: sheet.Proficiency.Value, SourceID: prefix + "sorcerer/core-traits"}), nil
+	}
 	if class == "" {
 		return Value{}, fmt.Errorf("this character's weapon training is unknown")
 	}
@@ -345,6 +356,12 @@ func WeaponBaseLabel(label string) string {
 // die (PDF p. 91), and +throw throws a Thrown weapon at its Thrown range. A
 // choice the weapon can't make leaves it unchanged; WeaponChoiceReason says why.
 func AttackWeapon(w Weapon, o WeaponOptions) Weapon {
+	if o.TrueStrike != "" {
+		w.trueStrike = true
+		if o.TrueStrike == "radiant" {
+			w.Damage.Type = "radiant"
+		}
+	}
 	if o.Finesse != "" && WeaponChoiceReason(w, o) == "" {
 		w.chosenAbility = o.Finesse
 	}

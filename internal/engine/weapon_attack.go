@@ -104,7 +104,7 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	resolve := srd521.ResolveWeaponAttack
 	if extra {
 		resolve = srd521.ResolveLightAttack
-	} else if own && request.Intent.Kind == srd521.MartialAttack && weapon.Has("light") {
+	} else if own && options.TrueStrike == "" && request.Intent.Kind == srd521.MartialAttack && weapon.Has("light") {
 		encounter.Budget.LightWeapon = item
 	}
 	// Peerless Aim is asked for with the attack and spent only by a miss.
@@ -113,6 +113,10 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 			return nil, "", ErrActionRefresh
 		}
 		facts.PeerlessAim = true
+	}
+	if options.TrueStrike != "" {
+		facts.SpellAbility = sheet.Spellcasting.Ability
+		factSources = append(factSources, srd521.SourceID(srd521.TrueStrikeSpell))
 	}
 	attack, err := resolve(sheet, weapon, ac, facts, dice)
 	if err != nil {
@@ -127,7 +131,7 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		return nil, "", err
 	}
 	// A Loading weapon has fired its one shot of this Attack action.
-	if active && weapon.Has("loading") && !extra {
+	if active && weapon.Has("loading") && !extra && options.TrueStrike == "" {
 		encounter.Budget.LoadingFired = true
 	}
 	// A miss on the player's own turn waits when a feature can act on it

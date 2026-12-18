@@ -145,9 +145,11 @@ type CohortSpell struct {
 
 const DispelMagicLow = "dispel-magic"
 const ResilientSphereSpell = "resilient-sphere"
+const TrueStrikeSpell = "true-strike"
 
 var cohortSpells = []CohortSpell{
 	{ID: ResilientSphereSpell, Label: "Resilient Sphere", Level: 4, Casting: CastingAction, Concentration: 60, RangeFeet: 30, Somatic: true, MaterialText: "a glass sphere"},
+	{ID: TrueStrikeSpell, Label: "True Strike", Casting: CastingAction, Somatic: true, NoVerbal: true, MaterialText: "the proficient weapon used in the attack, worth at least 1 CP", Costly: true},
 	{ID: MagicAuraSpell, Label: "Arcanist’s Magic Aura", Level: 2, Casting: CastingAction, RangeFeet: 5, Somatic: true, MaterialText: "a small square of silk"},
 	{ID: DispelMagicLow, Label: "Dispel Magic", Level: 3, Casting: CastingAction, Somatic: true, RangeFeet: 120},
 	{ID: SacredFlameSpell, Label: "Sacred Flame", Casting: CastingAction, RangeFeet: 60, Somatic: true},

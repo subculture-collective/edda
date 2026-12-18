@@ -513,6 +513,12 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return result, nil
 		}
 	}
+	if _, o, ok := srd521.ParseWeaponEntry(intent.EntryID); ok && o.TrueStrike != "" &&
+		intent.Kind != srd521.MartialAttack {
+		p.Available = false
+		p.Reason = "True Strike requires your normal Magic action; slowed casting and Reactions are unavailable."
+		return result, nil
+	}
 	if result.DrawnDagger && intent.Kind != srd521.MartialAttack {
 		p.Available, p.Reason = false, "Drawing a Dagger to throw it requires your Attack turn, not a Reaction."
 	}
@@ -598,6 +604,13 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	}
 	unavailable := func(reason string) (*StoredAction, error) { p.Available = false; p.Reason = reason; return result, nil }
 	active := encounter != nil && encounter.Status == "active"
+	if _, o, ok := srd521.ParseWeaponEntry(intent.EntryID); ok && o.TrueStrike != "" &&
+		active && encounter.Slowed(pc.ID) {
+		p.Available = false
+		p.Reason = "True Strike with slowed Somatic casting is unavailable."
+		return result, nil
+	}
+
 	if active && (intent.Kind == srd521.HunterChoice || srd521.IsWeaponMasteryChoice(intent.Kind)) {
 		p.Encounter = nil
 		return unavailable("Make an initial class feature choice outside an encounter.")

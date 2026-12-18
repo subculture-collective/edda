@@ -1103,6 +1103,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		tool = "srd_attack"
 		label = srd521.WeaponBaseLabel(attack.Weapon)
 		narrative = text + " One fixture Attack action recorded."
+		if _, options, _ := srd521.ParseWeaponEntry(request.Intent.EntryID); options.TrueStrike != "" {
+			label = "True Strike"
+			narrative = text + " True Strike: one Magic action, no Attack action."
+		}
 		if kind := game.SpendKind(request.Intent); kind == combat.EncounterLightAttack || kind == combat.EncounterNickAttack {
 			narrative = text
 		}

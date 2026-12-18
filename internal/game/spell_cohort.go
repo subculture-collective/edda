@@ -1339,6 +1339,12 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	preview.Available, preview.Modifier = false, nil
 	preview.Reason = "Choose one of the entitled spells and its option."
 	spell, choice, ok := srd521.ParseCohortEntry(intent.EntryID)
+	if spell.ID == srd521.TrueStrikeSpell {
+		preview.Available = false
+		preview.Reason = "To cast True Strike, choose the equipped weapon and damage type in the True Strike weapon controls."
+		return &StoredAction{Preview: preview}, nil
+	}
+
 	if !ok || intent.Ability != "" || intent.Skill != "" || (choice == "" && spell.ChoiceRequired() && spell.ID != srd521.CommuneNatureSpell && spell.ID != srd521.LegendLoreSpell) {
 		return result, nil
 	}
