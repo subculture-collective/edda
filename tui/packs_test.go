@@ -351,3 +351,47 @@ func TestTUIChampionInitiative(t *testing.T) {
 		t.Fatal("sealed retry lost")
 	}
 }
+
+type championUnarmedMock struct {
+	packMock
+	target uuid.UUID
+}
+
+func (m *championUnarmedMock) PreviewChampionUnarmed(context.Context, uuid.UUID) (*game.ActionPreview, error) {
+	return &game.ActionPreview{Available: true, ExpectedRevision: "champion", Intent: game.ActionIntent{Kind: "combat-unarmed-strike", EntryID: "damage"}, Options: []string{"Superior Critical"}, Targets: []game.ActionTarget{{ID: m.target, Label: "Known rival"}, {ID: uuid.New(), Label: "Ineligible rival", UnavailableReason: "No line of sight"}}}, nil
+}
+func TestTUIChampionUnarmed(t *testing.T) {
+	m := &championUnarmedMock{target: uuid.New()}
+	m.fail = true
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 170, Height: 40})
+	a = model.(App)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/champion-unarmed")
+	view := a.narrativeView().View()
+	if !strings.Contains(view, "Known rival") || strings.Contains(view, "Ineligible rival") {
+		t.Fatal(view)
+	}
+	send("/champion-unarmed " + m.target.String())
+	if !strings.Contains(a.narrativeView().View(), "Superior Critical") {
+		t.Fatal("preview missing")
+	}
+	send("/cancel-champion-unarmed")
+	if len(m.requests) != 0 || a.records.pack != nil {
+		t.Fatal("cancel committed")
+	}
+	send("/champion-unarmed " + m.target.String())
+	send("/confirm-champion-unarmed")
+	m.fail = false
+	send("/confirm-champion-unarmed")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].TargetID != m.target || a.records.pack != nil {
+		t.Fatal("sealed retry lost")
+	}
+}

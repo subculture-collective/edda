@@ -463,6 +463,13 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		p.Options = append(p.Options, fmt.Sprintf("Punch and Grab (Grappler, once per turn): if this hits, it also uses the Grapple option. The target chooses a Strength or Dexterity saving throw against DC %d; on a failure it is Grappled by your %s hand.", dc, hand))
 		p.SourceIDs = append(p.SourceIDs, srd521.GrapplerSource, "srd-5.2.1:content/rules-glossary/grappled")
 	}
+	if damage {
+		if note, source := srd521.ChampionCriticalPreview(sheet); note != "" {
+			p.Options = append(p.Options, note)
+			p.SourceIDs = append(p.SourceIDs, source)
+		}
+	}
+
 	if choice.Dexterity {
 		p.Options = append(p.Options, "Martial Arts: Dexterity replaces Strength for this strike's attack roll, damage and saving throw DC.")
 	}

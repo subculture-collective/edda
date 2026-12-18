@@ -427,6 +427,10 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	}
 	preview.CostStatus = "fixture-only"
 	preview.SourceIDs = []string{"srd-5.2.1:content/d20-tests/attack-rolls", weapon.SourceID, "srd-5.2.1:content/damage/critical-hits"}
+	if note, source := srd521.ChampionCriticalPreview(sheet); note != "" {
+		preview.Options = append(preview.Options, note)
+		preview.SourceIDs = append(preview.SourceIDs, source)
+	}
 	if heavy := srd521.HeavyDisadvantage(sheet, weapon); heavy != "" {
 		preview.Options = append(preview.Options, "Disadvantage: "+heavy+".")
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/weapons/properties/heavy")

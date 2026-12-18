@@ -310,7 +310,7 @@ func projectCreationChoiceFixture(sheet *CharacterSheet, b *Build, level, hp, ma
 	if f.Subclass != "" {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{subclass.ID, subclass.Name, subclass.SourceID(), false})
 		for _, feature := range subclass.FeaturesAt(level) {
-			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, feature.Name, subclass.FeatureSourceID(feature.ID), subclass.ID == "champion" && feature.ID == RemarkableAthlete})
+			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, feature.Name, subclass.FeatureSourceID(feature.ID), subclass.ID == "champion" && (feature.ID == RemarkableAthlete || feature.ID == ImprovedCritical || feature.ID == SuperiorCritical)})
 		}
 	}
 	return sheet, nil

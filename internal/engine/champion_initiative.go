@@ -27,3 +27,22 @@ func (e *Engine) PreviewChampionInitiative(ctx context.Context, campaignID uuid.
 	}
 	return p.Preview, nil
 }
+
+// PreviewChampionUnarmed prepares the qualified damage strike. Grapple and
+// Shove are different options and never produce a critical attack roll.
+func (e *Engine) PreviewChampionUnarmed(ctx context.Context, campaignID uuid.UUID) (*game.ActionPreview, error) {
+	c, pc, err := e.actingSnapshot(ctx, campaignID)
+	if err != nil {
+		return nil, err
+	}
+	intent := game.ActionIntent{ActorID: pc.ID, Kind: combat.EncounterUnarmed, EntryID: "damage"}
+	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	if err != nil || srd521.ChampionCriticalMinimum(sheet) == 20 {
+		return &game.ActionPreview{Intent: intent, Reason: "Champion Unarmed Strike is unavailable: no qualified Champion is acting."}, nil
+	}
+	p, err := game.PrepareStoredAction(ctx, e.baseDB, c, pc, intent, false)
+	if err != nil {
+		return nil, err
+	}
+	return p.Preview, nil
+}

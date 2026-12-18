@@ -35,6 +35,9 @@ func (r *packRequest) command() string {
 	if srd521.IsEquipment(r.Intent.Kind) {
 		return "armor"
 	}
+	if r.Intent.Kind == combat.EncounterUnarmed {
+		return "champion-unarmed"
+	}
 	if r.Intent.Kind == combat.EncounterStart {
 		return "champion-initiative"
 	}
@@ -91,6 +94,9 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, true
 		}
 		command, what, usage := "weapon-attack", "weapon", "/weapon-attack ITEM-ID TARGET-ID [light|nick|throw+finesse-strength|throw+finesse-dexterity]"
+		if m.p.Intent.Kind == combat.EncounterUnarmed {
+			command, what, usage = "champion-unarmed", "Champion Unarmed Strike", "/champion-unarmed TARGET-ID"
+		}
 		if m.p.Intent.Kind == combat.EncounterStart {
 			command, what, usage = "champion-initiative", "Champion Initiative", "/champion-initiative TARGET-ID"
 		}
@@ -161,7 +167,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, false
 		}
 		switch f[0] {
-		case "/don", "/doff", "/confirm-armor", "/cancel-armor", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack", "/champion-initiative", "/confirm-champion-initiative", "/cancel-champion-initiative":
+		case "/don", "/doff", "/confirm-armor", "/cancel-armor", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack", "/champion-initiative", "/confirm-champion-initiative", "/cancel-champion-initiative", "/champion-unarmed", "/confirm-champion-unarmed", "/cancel-champion-unarmed":
 		default:
 			return nil, false
 		}
@@ -236,22 +242,34 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			a.systemSay("Use /write-pages PARCHMENT-ID 1 or /write-pages PARCHMENT-ID 10.")
 			return nil, true
 		}
-		if f[0] == "/champion-initiative" {
+		if f[0] == "/champion-initiative" || f[0] == "/champion-unarmed" {
 			reader, supported := a.engine.(interface {
 				PreviewChampionInitiative(context.Context, uuid.UUID) (*game.ActionPreview, error)
 			})
+			var prepare func(context.Context, uuid.UUID) (*game.ActionPreview, error)
+			if f[0] == "/champion-unarmed" {
+				other, ok := a.engine.(interface {
+					PreviewChampionUnarmed(context.Context, uuid.UUID) (*game.ActionPreview, error)
+				})
+				supported = ok
+				if ok {
+					prepare = other.PreviewChampionUnarmed
+				}
+			} else if supported {
+				prepare = reader.PreviewChampionInitiative
+			}
 			var target uuid.UUID
 			var err error
 			if len(f) == 2 {
 				target, err = uuid.Parse(f[1])
 			}
 			if !supported || len(f) > 2 || err != nil || (len(f) == 2 && target == uuid.Nil) {
-				a.systemSay("Use /champion-initiative [KNOWN-TARGET-ID] to list or select a qualified target.")
+				a.systemSay("Use " + f[0] + " [KNOWN-TARGET-ID] to list or select a qualified target.")
 				return nil, true
 			}
 			a.turnBusy = true
 			return func() tea.Msg {
-				p, err := reader.PreviewChampionInitiative(ctx, campaign)
+				p, err := prepare(ctx, campaign)
 				return weaponAttackPreparedMsg{packPreparedMsg{campaign, p, err}, target}
 			}, true
 		}
