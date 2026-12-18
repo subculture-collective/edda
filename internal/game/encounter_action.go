@@ -330,6 +330,12 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 	}
 	p := result.Preview
+	if intent.Kind == combat.EncounterStart {
+		if _, o, ok := srd521.ParseWeaponEntry(intent.EntryID); ok && o.TacticalMaster != "" {
+			p.Intent, p.Available, p.Reason = intent, false, "Tactical Master replaces mastery on a weapon attack, not on Initiative."
+			return result, nil
+		}
+	}
 	if result.DrawnDagger && intent.Kind != srd521.MartialAttack {
 		p.Available, p.Reason = false, "Drawing a Dagger to throw it requires your Attack turn, not a Reaction."
 	}

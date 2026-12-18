@@ -30,8 +30,9 @@ import (
 //	throw                       a Thrown weapon thrown at its Thrown range; it leaves the hand
 type WeaponOptions struct {
 	// Finesse chooses the Dagger's physical ability before the roll.
-	Finesse   string
-	NoMastery bool
+	Finesse        string
+	NoMastery      bool
+	TacticalMaster string
 	// Divine is Divine Strike's chosen damage type, or "".
 	Divine string
 	// Primal is Primal Strike's chosen damage type, or "".
@@ -90,6 +91,8 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 		}
 		seen[kind] = true
 		switch part {
+		case "tactical-push", "tactical-sap", "tactical-slow":
+			o.TacticalMaster = strings.TrimPrefix(part, "tactical-")
 		case "no-mastery":
 			o.NoMastery = true
 		case "two-hands":
@@ -142,7 +145,7 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 			return "", o, false
 		}
 	}
-	return parts[0], o, parts[0] != "" && !(o.Light && o.Nick)
+	return parts[0], o, parts[0] != "" && !(o.Light && o.Nick) && !(o.TacticalMaster != "" && (o.NoMastery || o.Nick || o.Cleave != ""))
 }
 
 // Divine Strike (SRD 5.2.1 PDF p. 38, Blessed Strikes; adapted, see

@@ -649,6 +649,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	}
 	projectHuntersPrey(sheet, b.Class, f.Subclass, f.HuntersPrey)
 	projectDefensiveTactics(sheet, b.Class, level, f.Subclass, f.DefensiveTactics)
+	if CanTacticalMaster(sheet) {
+		sheet.Capabilities = append(sheet.Capabilities, Capability{TacticalMaster, "Tactical Master (replace mastery for this attack)", TacticalMasterSource, true})
+	}
 	if count := FighterMasteryCount(sheet); count > 0 {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureWeaponMastery, fmt.Sprintf("Weapon Mastery (choose %d Fighter weapon kinds)", count), FighterMasterySource, false})
 	}

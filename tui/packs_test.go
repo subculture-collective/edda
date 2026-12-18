@@ -516,3 +516,40 @@ func TestTUIHeroicWarriorChoice(t *testing.T) {
 		t.Fatal("gain retry changed")
 	}
 }
+
+func TestTUITacticalMasterWeapons(t *testing.T) {
+	m := &packMock{}
+	m.fail = true
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 140, Height: 60})
+	a = model.(App)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	item := uuid.NewString()
+	send("/weapon-attack " + item + " tactical-sap")
+	if a.records.pack != nil {
+		t.Fatal("target list bound a request")
+	}
+	target := terminalAttackTarget
+	send("/weapon-attack " + item + " " + target.String() + " tactical-sap")
+	if a.records.pack == nil || !strings.HasSuffix(a.records.pack.Intent.EntryID, "+tactical-sap") {
+		t.Fatalf("option: %+v", a.records.pack)
+	}
+	send("/cancel-weapon-attack")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	send("/weapon-attack " + item + " " + target.String() + " tactical-sap")
+	send("/confirm-weapon-attack")
+	m.fail = false
+	send("/confirm-weapon-attack")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.records.pack != nil {
+		t.Fatal("substitution retry changed")
+	}
+}
