@@ -35,7 +35,7 @@ type spellConfirmedMsg struct {
 	err    error
 }
 
-const spellUsage = "Use /spell <spell>[:<option>] [slot=<level>] to list targets, then add their numbers. Careful Spell: append +careful-spell and use protect=1,2 to choose listed recipients. With active Sorcery Incarnate, append +careful-spell+heightened-spell to burning-hands and add heighten=N. Prefix one option with free- to request Arcane Apotheosis on your own turn; then /confirm-spell or /cancel-spell."
+const spellUsage = "Use /spell <spell>[:<option>] [slot=<level>] to list targets, then add their numbers. Careful Spell: append +careful-spell and use protect=1,2 to choose listed recipients. With active Sorcery Incarnate, append +careful-spell+heightened-spell to burning-hands and add heighten=N. Prefix one option with free- to request Arcane Apotheosis on your own turn. Heightened Hold: append +heightened-spell and use heighten=1; then /confirm-spell or /cancel-spell."
 
 // updateSpell handles the spell cohort commands and their results. It reports
 // whether the message belonged to them.
@@ -104,14 +104,19 @@ func (a *App) submitSpell(fields []string) tea.Cmd {
 	heighten := 0
 	bareOptions := strings.ReplaceAll(entry, "+free-", "+")
 	pair := strings.HasSuffix(bareOptions, "+careful-spell+heightened-spell")
+	heightened := 0
 	for _, arg := range args[1:] {
 		if value, choosing := strings.CutPrefix(arg, "heighten="); choosing {
 			n, err := strconv.Atoi(value)
-			if !pair || heighten != 0 || err != nil || n < 1 {
+			if !strings.HasSuffix(bareOptions, "+heightened-spell") || heighten != 0 || heightened != 0 || err != nil || n < 1 {
 				a.systemSay(spellUsage)
 				return nil
 			}
-			heighten = n
+			if pair {
+				heighten = n
+			} else {
+				heightened = n
+			}
 			continue
 		}
 		if value, choosing := strings.CutPrefix(arg, "protect="); choosing {
@@ -172,6 +177,13 @@ func (a *App) submitSpell(fields []string) tea.Cmd {
 			preview, err = se.PreviewSpellCohort(ctx, campaign, selected, slot)
 		}
 
+		if err == nil && preview != nil && heightened > 0 {
+			if h := preview.HeightenedRecipients; h != nil && heightened <= len(h.Targets) {
+				preview, err = se.PreviewSpellCohort(ctx, campaign, entry+"="+h.Targets[heightened-1].ID.String(), slot)
+			} else if preview.Reason == game.HeightenedHoldTargetReason && heightened <= len(preview.Targets) {
+				preview, err = se.PreviewSpellCohort(ctx, campaign, entry+"="+preview.Targets[heightened-1].ID.String(), slot)
+			}
+		}
 		return spellPreparedMsg{preview, picks, err}
 	}
 }
@@ -194,7 +206,23 @@ func (a *App) spellPrepared(msg spellPreparedMsg) {
 		return
 	}
 
+	if roster := preview.HeightenedRecipients; roster != nil && len(roster.Targets) > 0 {
+		lines := []string{"Heightened Spell: choose one visible creature with heighten=1."}
+		for i, target := range roster.Targets {
+			lines = append(lines, fmt.Sprintf("%d. %s", i+1, target.Label))
+		}
+		a.systemSay(strings.Join(lines, "\n") + "\nNothing spent.")
+		return
+	}
 	if !preview.Available {
+		if preview.Reason == game.HeightenedHoldTargetReason && len(preview.Targets) > 0 {
+			lines := []string{"Choose one offered creature with heighten=1, then list the numbered targets after slot=."}
+			for i, target := range preview.Targets {
+				lines = append(lines, fmt.Sprintf("%d. %s", i+1, target.Label))
+			}
+			a.systemSay(strings.Join(lines, "\n") + "\nNothing spent.")
+			return
+		}
 		a.systemSay(preview.Reason)
 		return
 	}

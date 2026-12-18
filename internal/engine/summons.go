@@ -94,7 +94,7 @@ func confirmAnimateDead(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		hp := m.HP.Average
 		// The dead creature's own rulings describe what it was; the creature
 		// it becomes has only its stat block and its caster's ruling.
-		if tag, err := tx.Exec(ctx, `UPDATE npcs SET alive=true,hp=$1,name=$2,properties=(properties-'srd521_remains'-'`+srd521.DeathRecordKey+`'-'srd521_gentle_repose'-'`+srd521.AnimateRemainsKey+`'-'`+srd521.ResistancesKey+`'-'srd521_wisdom_save'-'srd521_physical_saves'-'srd521_spell_target')||jsonb_build_object('`+srd521.SummonKey+`',$3::jsonb,'srd521_target',$4::jsonb),updated_at=clock_timestamp() WHERE id=$5 AND campaign_id=$6 AND NOT alive`, hp, name, bond, facts, t.ID, campaignID); err != nil || tag.RowsAffected() != 1 {
+		if tag, err := tx.Exec(ctx, `UPDATE npcs SET alive=true,hp=$1,name=$2,properties=(properties-'srd521_remains'-'`+srd521.DeathRecordKey+`'-'srd521_gentle_repose'-'`+srd521.SpeakDeadTargetKey+`'-'`+srd521.AnimateRemainsKey+`'-'`+srd521.ResistancesKey+`'-'srd521_wisdom_save'-'srd521_physical_saves'-'srd521_spell_target')||jsonb_build_object('`+srd521.SummonKey+`',$3::jsonb,'srd521_target',$4::jsonb),updated_at=clock_timestamp() WHERE id=$5 AND campaign_id=$6 AND NOT alive`, hp, name, bond, facts, t.ID, campaignID); err != nil || tag.RowsAffected() != 1 {
 			return refreshOr(err)
 		}
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: fmt.Sprintf("rises as a %s with %d Hit Points, under your control for 24 hours", m.Name, hp), HPAfter: &hp})

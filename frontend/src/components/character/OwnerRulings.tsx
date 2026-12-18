@@ -5,6 +5,7 @@ import { AuthContext } from '../../context/auth';
 import { apiFetch } from '../../api/client';
 import { buildCampaignPath } from '../../api/routes';
 import type { CampaignResponse } from '../../api/types';
+import { DeepWaterSwim } from './DeepWaterSwim';
 import { ScaledTravel } from './ScaledTravel';
 
 interface Scene {
@@ -16,6 +17,11 @@ interface Scene {
 
   travel_party?: { revision: string; location_id: string; member_ids: string[] };
   travel_party_choices?: { id: string; name: string }[];
+  swim_revision?: string;
+ altitude_revision?: string;
+ altitude_residence?: { feet:number; native:boolean };
+ altitude_acclimated?: boolean;
+ altitude_residence_days?: number;
 }
 interface Draft {
   path: string;
@@ -37,6 +43,7 @@ export function OwnerRulings({ campaign, actor }: { campaign: CampaignResponse; 
     <ScaledTravel key={campaign.id + actor} campaignId={campaign.id} actorId={actor} />
     <ScaledTravel key={campaign.id + actor + "extended"} campaignId={campaign.id} actorId={actor} mode="extended" />
     <ScaledTravel key={campaign.id + actor + "special"} campaignId={campaign.id} actorId={actor} mode="special" />
+    <DeepWaterSwim key={campaign.id + actor + "swim"} campaignId={campaign.id} actorId={actor} />
   </section>;
 }
 
@@ -67,7 +74,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
   });
   if (scene.isPending) return <p role="status">Loading the scene…</p>;
   if (scene.isError || scene.data.actor_id !== actor) return <p role="alert">GM scene unavailable.</p>;
-  const { location_id, exits, name, movement_revision, travel_party, travel_party_choices } = scene.data;
+  const { location_id, exits, name, travel_party, travel_party_choices, movement_revision, swim_revision, altitude_revision, altitude_residence, altitude_acclimated, altitude_residence_days } = scene.data;
   function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
@@ -83,6 +90,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
     const dc = Number(value('tracking_dc'));
     const exactScale = value('scale');
     const specialHours = Number(value('special_hours'));
+ const elevation=value('route_altitude');
     const special = exactScale === 'special';
     const paceSkill = value('pace_skill');
     const paceDC = Number(value('pace_dc'));
@@ -98,8 +106,8 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
       setDraft({ method: 'PUT', path: path('locations', location_id, 'routes', to.id),
         body: { profile: 'travel-route-v1', distance_feet: feet, terrain, good_road: road,
           ...(check && { forest_check: check }), ...(check === 'track-known-trail' && { tracking_dc: dc }),
-          ...(special && { special_hours: specialHours }), ...(exactScale && !special && { scale: exactScale }), ...(exactScale && !special && paceSkill && { pace_check: { skill: paceSkill, dc: paceDC } }) },
-        summary: `Set the route to ${to.name} to ${feet} feet of ${terrain}, ${road ? 'with' : 'without'} a good road. ${special ? `Special movement: exact ${specialHours}-hour leg; actual sustained source and terrain effects required.` : exactScale ? `Exact ${exactScale} scale; enrolled walking party only. ${paceSkill ? `Departure ${paceSkill} check at DC ${paceDC}.` : 'No route check.'}` : checkSummary}` });
+          ...(elevation!=='' && !exactScale && { altitude_feet: Number(elevation) }), ...(special && { special_hours: specialHours }), ...(exactScale && !special && { scale: exactScale }), ...(exactScale && !special && paceSkill && { pace_check: { skill: paceSkill, dc: paceDC } }) },
+        summary: `Set the route to ${to.name} to ${feet} feet of ${terrain}, ${road ? 'with' : 'without'} a good road.  ${elevation!=='' && !exactScale ? `Entire route and both endpoints at ${elevation} feet altitude. ` : ''}${special ? `Special movement: exact ${specialHours}-hour leg; actual sustained source and terrain effects required.` : exactScale ? `Exact ${exactScale} scale; enrolled walking party only. ${paceSkill ? `Departure ${paceSkill} check at DC ${paceDC}.` : 'No route check.'}` : checkSummary}` });
     } else if (kind === 'movement' && location_id && movement_revision) {
       const mode = value('mode'), check = value('movement_check');
       setDraft({ method: 'POST', path: path('rulings', 'movement-step'),
@@ -114,6 +122,16 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
         body: { actor_id: actor, location_id, member_ids,
           expected_revision: travel_party?.revision ?? '00000000-0000-0000-0000-000000000000' },
         summary: `Enroll ${names.join(', ')} as the walking travel party. Only these characters will move together; others stay behind. This replaces any earlier roster.` });
+    } else if (kind === 'altitude' && location_id && altitude_revision) {
+      const feet=Number(value('altitude_feet')), native=value('altitude_native')==='yes';
+      if (!Number.isSafeInteger(feet)||feet<0||!value('altitude_native')) return;
+      setDraft({method:'POST',path:path('rulings','altitude'),body:{actor_id:actor,location_id,revision:altitude_revision,feet,native},summary:`Record ${name}'s current residence at ${feet} feet; ${native?'native':'not native'} to this elevation. Residence begins at the current campaign time unless the identical continuous fact was already proven.`});
+    } else if (kind === 'swim-hour'  && location_id && swim_revision) {
+      const depth = Number(value('water_depth')), check = value('water_check');
+      if (!Number.isSafeInteger(depth) || depth <= 0 || value('air_access') !== 'yes' || value('continuous_swim') !== 'yes') return;
+      setDraft({ method: 'POST', path: path('rulings', 'swim-hour'),
+        body: { actor_id: actor, location_id, revision: swim_revision, depth_feet: depth, air_access: true, continuous_swim: true, water_check: check },
+        summary: `Declare for ${name} one continuous swimming hour at ${depth} feet of water depth, with breathing throughout; movement check ${check}. Resolve exposure separately.` });
     } else if (kind === 'fall') {
       setDraft({ method: 'POST', path: path('character', 'fall'),
         body: { actor_id: actor, height_feet: feet, landing, flying: false, onto_creature: false, fall_prevention: false },
@@ -133,7 +151,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
     </> : <form onSubmit={review} className="space-y-2">
       <label className="block">Ruling for {name}
         <select className={field} value={kind} onChange={e => { setKind(e.target.value); setForest(false); setTracking(false); setScale(''); setPaceCheck(''); save.reset(); }}>
-          <option value="door">Ordinary door</option><option value="route">Travel route</option><option value="fall">Declared fall</option>{movement_revision && <option value="movement">Next movement step</option>}<option value="party">Enrolled walking travel party</option>
+          <option value="door">Ordinary door</option><option value="route">Travel route</option><option value="fall">Declared fall</option><option value="party">Enrolled walking travel party</option>{movement_revision && <option value="movement">Next movement step</option>}{swim_revision && <option value="swim-hour">Declared swimming hour</option>}{altitude_revision && <option value="altitude">Current altitude residence</option>}
         </select>
       </label>
       {kind !== 'fall' && !location_id ? <p>Current location required.</p> : kind === 'route' && !exits.length ? <p>No unambiguous known exits.</p> :
@@ -144,6 +162,10 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
             <label className="block">Door state<select className={field} required name="state"><option value="">Choose state</option><option>closed</option><option>open</option></select></label>
           </>}
           {kind === 'route' && <>
+            {!scale && <>
+              <label className="block">Known whole-route elevation in feet (optional)<input className={field} name="route_altitude" type="number" min={0} step={1} max={Number.MAX_SAFE_INTEGER}/></label>
+              <p>Only declare elevation when it is known throughout the whole ordinary route and at both endpoints. Every enrolled traveller needs a matching altitude residence declaration.</p>
+            </>}
             <label className="block">Destination<select className={field} required name="exit"><option value="">Choose destination</option>{exits.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
             <label className="block">Terrain<select className={field} required name="terrain" onChange={e => { setForest(e.target.value === 'forest'); setTracking(false); }}><option value="">Choose terrain</option>{terrains.map(t => <option key={t}>{t}</option>)}</select></label>
             <label className="block">Route scale
@@ -183,6 +205,17 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
             <label className="block">Mode<select className={field} required name="mode"><option>walk</option><option>climb</option><option>swim</option></select></label>
             <label className="block">Surface or water check<select className={field} required name="movement_check"><option value="">Choose ruling</option><option value="not-required">Not required</option><option value="required-unresolved">Required, not resolved</option><option value="required-passed">Required and successfully adjudicated</option></select></label>
           </>}
+          {kind === 'altitude' && <>
+            {altitude_residence && <p>Current declared elevation {altitude_residence.feet} feet; {altitude_residence_days ?? 0} complete residence days. {altitude_acclimated?'Acclimated.':'Not acclimated.'}</p>}
+            <label className="block">Current elevation in feet<input className={field} required name="altitude_feet" type="number" min={0} step={1} max={Number.MAX_SAFE_INTEGER}/></label>
+            <label className="block">Native to this elevation<select className={field} required name="altitude_native"><option value="">Choose known fact</option><option value="yes">Yes</option><option value="no">No</option></select></label>
+          </>}
+          {kind === 'swim-hour' && <>
+            <label className="block">Water depth in feet<input className={field} required name="water_depth" type="number" min={1} step={1} max={Number.MAX_SAFE_INTEGER} /></label>
+            <label className="block">Water movement check<select className={field} required name="water_check"><option value="">Choose ruling</option><option value="not-required">Not required</option><option value="required-unresolved">Required, not resolved</option><option value="required-passed">Required and successfully adjudicated</option></select></label>
+            <label className="block min-h-11"><input required type="checkbox" name="air_access" value="yes" /> Breathing is possible throughout the hour</label>
+            <label className="block min-h-11"><input required type="checkbox" name="continuous_swim" value="yes" /> Continuous swimming for the entire hour is adjudicated</label>
+          </>}
           {kind === 'fall' && <label className="block">Landing<select className={field} required name="landing"><option value="">Choose landing</option><option value="solid">Solid ground</option><option value="water">Water</option></select></label>}
           {kind === 'party' && <fieldset>
             <legend>Explicit travellers at this location</legend>
@@ -191,7 +224,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
             </label>)}
             <p>The current actor must travel. Other characters are not enrolled unless checked. Unknown or unsupported Speeds prevent enrollment.</p>
           </fieldset>}
-          {kind !== 'movement' && kind !== 'party' && <label className="block">{kind === 'fall' ? 'Height' : 'Distance'} in feet<input className={field} type="number" name="feet" required min={kind === 'route' ? 1 : 0} step={1} max={Number.MAX_SAFE_INTEGER} /></label>}
+          {kind !== 'party' && kind !== 'movement' && kind !== 'swim-hour' && kind !== 'altitude' && <label className="block">{kind === 'fall' ? 'Height' : 'Distance'} in feet<input className={field} type="number" name="feet" required min={kind === 'route' ? 1 : 0} step={1} max={Number.MAX_SAFE_INTEGER} /></label>}
           <button className={button} type="submit">Review ruling</button>
         </div>}
     </form>}

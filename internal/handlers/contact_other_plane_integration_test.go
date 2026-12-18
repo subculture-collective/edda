@@ -19,6 +19,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -267,7 +268,7 @@ func TestIntegrationContactOtherPlaneOrdinaryWarlock(t *testing.T) {
 	q := srd521.ContactQuestionRuling{ID: uuid.New(), Question: "Is it open?", Answer: "Yes"}
 	r := srd521.ContactRuling{Profile: srd521.ContactRulingProfile, EntityID: uuid.New(), EntityKind: "knowledgeable-entity", OtherPlane: &yes, Questions: []srd521.ContactQuestionRuling{q}}
 	f.must(en.SetContactRuling(ctx, f.campaign, testUserID, f.actor, r))
-	f.refused(castIntent("contact-other-plane:patron", 0), "Choose")
+	f.refused(castIntent("contact-other-plane:patron", 5), "not your own patron")
 	cast := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.previewIntent(castIntent("contact-other-plane", 5)), f.actor), 20))
 	if cast.Contact == nil || cast.Contact.Window == nil || cast.SlotsBefore != cast.SlotsAfter+1 || f.ledger().PactSlotsSpent != 1 {
 		t.Fatalf("ordinary Pact slot %+v", cast)
@@ -303,4 +304,74 @@ func TestIntegrationContactOtherPlaneOrdinaryWarlock(t *testing.T) {
 		t.Fatal("dismiss spent encounter budget")
 	}
 	f.refused(castIntent("contact-other-plane:ask-"+q.ID.String(), 0), "No live")
+}
+
+func TestIntegrationContactPatron(t *testing.T) {
+	f := newWarlockTable(t, 9, map[string]any{"pact_slots_spent": 2}, "eldritch-blast")
+	ctx := context.Background()
+	en := f.featureEngine()
+	sheet := f.sheet()
+	if !srd521.HasFeature(sheet, srd521.FeatureContactPatron) || !slices.ContainsFunc(sheet.Spellcasting.Spells, func(s srd521.Spell) bool {
+		return s.ID == srd521.ContactOtherPlaneSpell && s.Prepared && s.SourceID == srd521.ContactPatronSource
+	}) {
+		t.Fatalf("missing always-prepared grant: %+v", sheet.Spellcasting)
+	}
+	if slices.Contains(f.savedBuild().Casting.SpellCohort.Spells, srd521.ContactOtherPlaneSpell) {
+		t.Fatal("always-prepared spell consumed a preparation")
+	}
+	yes := true
+	own, other := uuid.New(), uuid.New()
+	q := srd521.ContactQuestionRuling{ID: uuid.New(), Question: "Is the gate open?", Answer: "Yes"}
+	r := srd521.ContactRuling{Profile: srd521.ContactRulingProfile, EntityID: other, EntityKind: "knowledgeable-entity", OtherPlane: &yes, PatronID: &own, Questions: []srd521.ContactQuestionRuling{q}}
+	cast := castIntent("contact-other-plane:patron", 0)
+	f.must(en.SetContactRuling(ctx, f.campaign, testUserID, f.actor, r))
+	f.refused(cast, "not your own patron")
+	r.EntityID = own
+	f.must(en.SetContactRuling(ctx, f.campaign, testUserID, f.actor, r))
+	p := f.previewIntent(cast)
+	if !p.Available || !slices.ContainsFunc(p.Costs, func(c game.ActionCost) bool { return c.ResourceID == srd521.FeatureContactPatron && c.Amount == 1 }) || !slices.Contains(p.SourceIDs, srd521.ContactPatronSource) {
+		t.Fatalf("patron preview %+v", p)
+	}
+	f.refused(castIntent("contact-other-plane:patron", 6), "level 5")
+	f.refused(castIntent("contact-other-plane", 5), "No level 5")
+	req := f.request(p, f.actor)
+	f.rollsBack(req, nil, actionStages...)
+	req, turn := f.races(req)
+	receipt := receiptAs[srd521.CohortCastReceipt](t, turn)
+	if receipt.Contact == nil || !receipt.Contact.PatronAutomaticSuccess || receipt.Contact.Save != nil || receipt.Contact.PatronUses == nil || receipt.Contact.PatronUses.Before != 1 || receipt.Contact.PatronUses.After != 0 || receipt.Contact.Window == nil || receipt.SlotsBefore != 0 || receipt.SlotsAfter != 0 || receipt.TimeAfter-receipt.TimeBefore != 60 || !slices.Contains(receipt.SourceIDs, srd521.ContactPatronSource) || f.ledger().ContactPatronSpent != 1 || f.ledger().PactSlotsSpent != 2 {
+		t.Fatalf("free patron receipt %+v", receipt)
+	}
+	if replay, err := en.ConfirmAction(ctx, f.campaign, req); err != nil || !sameTurnResult(turn, replay) {
+		t.Fatal("patron replay")
+	}
+	f.refused(cast, "since your last Long Rest")
+	result := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.previewIntent(castIntent("contact-other-plane:ask-"+q.ID.String(), 0)), f.actor)))
+	if result.Contact == nil || result.Contact.Answer != "Yes" {
+		t.Fatalf("patron answer %+v", result)
+	}
+	// Ordinary Ritual contacts the same entity but rolls the real save and can fail.
+	ordinary := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.previewIntent(castIntent("contact-other-plane:ritual", 0)), f.actor), 1, 1, 1, 1, 1, 1, 1))
+	if ordinary.Contact == nil || ordinary.Contact.PatronAutomaticSuccess || ordinary.Contact.Save == nil || ordinary.Contact.Save.Outcome != "failure" || ordinary.Contact.RawDamage != 6 || f.ledger().ContactPatronSpent != 1 {
+		t.Fatalf("ordinary ritual %+v", ordinary)
+	}
+	short := f.previewIntent(game.ActionIntent{Kind: srd521.ShortRest})
+	if !short.Available {
+		t.Fatalf("short rest %+v", short)
+	}
+	f.roll(f.request(short, uuid.Nil))
+	if f.ledger().ContactPatronSpent != 1 {
+		t.Fatal("Short Rest recovered Contact Patron")
+	}
+	long := f.previewIntent(game.ActionIntent{Kind: srd521.LongRest})
+	if !long.Available {
+		t.Fatalf("long rest %+v", long)
+	}
+	f.roll(f.request(long, uuid.Nil))
+	if f.ledger().ContactPatronSpent != 0 {
+		t.Fatal("completed Long Rest didn't recover Contact Patron")
+	}
+	f.roll(f.request(f.previewIntent(cast), f.actor))
+	if f.ledger().ContactPatronSpent != 1 {
+		t.Fatal("second day's use wasn't consumed")
+	}
 }

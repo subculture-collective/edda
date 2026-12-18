@@ -38,12 +38,19 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, ErrActionRefresh
 		}
 	}
+	if envelope.Build.Casting == nil || envelope.Build.Casting.SpellCohort == nil {
+		return nil, ErrActionRefresh
+	}
 	// The locked preparation authorized this particular held Orb for this
 	// cast only. Never save its equipment position as a fixture focus bit.
 	usedOrb := plan.ArcaneOrb != uuid.Nil
 	if usedOrb {
 		envelope.Build.Casting.Focus = true
 	}
+	// Beginning a concentration cast stages auxiliary spell state as well as
+	// paying its costs. A failed Somatic cast leaves those earlier effects live.
+	priorArea := envelope.Build.Casting.SpellCohort.Area
+	priorLocate := envelope.Build.Casting.SpellCohort.Locate
 	r, err := srd521.BeginCohortCast(&envelope.Build, sheet, request.Intent.EntryID, request.Intent.SlotLevel, request.ActionID.String(), prepared.Clock)
 	if usedOrb {
 		envelope.Build.Casting.Focus = false
@@ -73,6 +80,26 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	fixture := casting.SpellCohort
 	first := targets[0]
 	spell, follow := plan.Spell, srd521.FollowUp(plan.Choice)
+	// A Slowed caster's spell with a Somatic component fails 25 percent of the
+	// time: its gestures are too slow. The slot, action and components are
+	// spent either way; a failed spell starts and ends nothing.
+	var slow *srd521.SlowCastReceipt
+	if spell.NeedsComponents(plan.Choice) && activeEncounter(encounter) && encounter.Slowed(pc.ID) {
+		rolled, err := srd521.RollSlowCast(spell.Somatic && !plan.Metamagic.Has("subtle-spell"), dice)
+		if err != nil {
+			return nil, err
+		}
+		slow, r.SlowCast = &rolled, &rolled
+		r.SourceIDs = append(r.SourceIDs, rolled.SourceIDs...)
+		if rolled.Failed {
+			casting.Concentration, fixture.Area, fixture.Locate = r.Before, priorArea, priorLocate
+			if plan.Material != nil && spell.ComponentNeed().Consumed {
+				if err := consumeMaterial(ctx, tx, campaignID, pc.ID, plan.Material); err != nil {
+					return nil, err
+				}
+			}
+		}
+	}
 	// priorCasts is how many times an Augury or Divination was cast since the
 	// caster's last Long Rest, before this casting.
 	priorCasts := 0
@@ -81,8 +108,9 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	if plan.Choice == srd521.CohortMove {
 		casting.Concentration.RecipientIDs = []string{first.ID.String()}
 	}
-	// These parts of the cast live in the caster's own saved state.
-	if !follow {
+	// A failed casting cannot establish, replace, or remove any spell effect.
+	// These parts of a successful cast live in the caster's own saved state.
+	if !follow && (slow == nil || !slow.Failed) {
 		switch spell.ID {
 		case srd521.GuidanceSpell, srd521.ResistanceSpell:
 			casting.Concentration.RecipientIDs = []string{first.ID.String()}
@@ -166,21 +194,6 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			} else {
 				fixture.Locate = &srd521.LocateSearch{ObjectID: first.ID.String()}
 			}
-		}
-	}
-	// A Slowed caster's spell with a Somatic component fails 25 percent of the
-	// time: its gestures are too slow. The slot, action and components are
-	// spent either way; a failed spell starts and ends nothing.
-	var slow *srd521.SlowCastReceipt
-	if !follow && activeEncounter(encounter) && encounter.Slowed(pc.ID) {
-		rolled, err := srd521.RollSlowCast(spell.Somatic && !plan.Metamagic.Has("subtle-spell"), dice)
-		if err != nil {
-			return nil, err
-		}
-		slow, r.SlowCast = &rolled, &rolled
-		r.SourceIDs = append(r.SourceIDs, rolled.SourceIDs...)
-		if rolled.Failed {
-			casting.Concentration = r.Before
 		}
 	}
 	if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, pc.HP); err != nil {
@@ -495,7 +508,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		}
 		raising := spell.ID == srd521.RaiseDeadSpell
 		consumed := "revives with 1 Hit Point; no missing body part is restored. One diamond consumed"
-		cleared := `-'srd521_death'-'srd521_gentle_repose'`
+		cleared := `-'srd521_death'-'srd521_gentle_repose'-'` + srd521.SpeakDeadTargetKey + `'`
 		if raising {
 			consumed = "returns to life with 1 Hit Point; its mortal wounds close, the poisons it died with are neutralized and no missing body part is restored. One diamond consumed"
 			cleared += `-'` + srd521.ResurrectionKey + `'`
@@ -731,6 +744,9 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			encounter.Budget.ApotheosisUsed = true
 			r.Reason += " Arcane Apotheosis waived " + m.Plan.Waived + "."
 		}
+	}
+	if slow != nil && slow.Somatic && !slow.Failed {
+		r.Reason += fmt.Sprintf(" Slow: d100 %d; the cast goes through.", slow.Percent)
 	}
 	for _, entry := range r.Results {
 		r.Reason += " " + entry.Target + ": " + strings.TrimSuffix(entry.Outcome, ".") + "."

@@ -17,6 +17,7 @@ export function MetamagicCast({ campaignId, actorId, casting, incarnate = false,
   const [heightened, setHeightened] = useState("");
   const pair = mode === "careful-heightened";
   const [protectedIDs, setProtectedIDs] = useState<string[]>([]);
+  const [heightenedID, setHeightenedID] = useState('');
   const spells = casting.spells.filter(spell => spell.prepared && spell.playable);
   const spell = spells.find(spell => spell.id === spellID);
   const [saved, setSaved] = useState<TurnResponse>();
@@ -58,13 +59,15 @@ export function MetamagicCast({ campaignId, actorId, casting, incarnate = false,
     },
   });
   const p = preview.data;
+  const holds = spellID === "hold-person" || spellID === "hold-monster";
+  const heightenable = p?.heightened_recipients?.targets ?? (p?.reason === 'Heightened Spell names one offered Hold creature.' ? p.targets : []);
   const button = 'min-h-11 border border-gold px-4 text-gold disabled:opacity-50';
   const max = p?.max_targets && p.max_targets > 1 ? p.max_targets : 1;
   return <section className="mb-3 space-y-2" aria-label="Metamagic casting">
     <h3>Cast with Subtle Spell</h3>
     {saved && <section role="region" aria-label="Saved Metamagic cast">{saved.narrative}</section>}
     {!pending && !p?.available && <form className="space-y-2" onSubmit={event => {
-      event.preventDefault(); setSaved(undefined); setTargets([]); setProtectedIDs([]); setHeightened(""); confirm.reset(); preview.mutate(undefined);
+      event.preventDefault(); setSaved(undefined); setTargets([]); setProtectedIDs([]); setHeightened(""); setHeightenedID(""); confirm.reset(); preview.mutate(undefined);
     }}>
       <label className="block">Metamagic spell <select value={spellID} onChange={event => {
         const selected = spells.find(item => item.id === event.target.value);
@@ -85,8 +88,8 @@ export function MetamagicCast({ campaignId, actorId, casting, incarnate = false,
         <label className="block">Metamagic slot <select value={slot} onChange={event => { setSlot(Number(event.target.value)); preview.reset(); }}>
           {spell.slot_levels.map(level => <option key={level} value={level}>Level {level}</option>)}
         </select></label>}
-      <label className="block">Metamagic option <select value={mode} onChange={event => { setMode(event.target.value); setWaive(""); setProtectedIDs([]); setHeightened(""); preview.reset(); }}>
-        <option value="subtle-spell">Subtle Spell</option><option value="distant-spell">Distant Spell</option><option value="careful-spell">Careful Spell</option><option value="quickened-spell">Quickened Spell</option><option value="twinned-spell">Twinned Spell</option>
+      <label className="block">Metamagic option <select value={mode} onChange={event => { setMode(event.target.value); setWaive(""); setProtectedIDs([]); setHeightened(""); setHeightenedID(""); preview.reset(); }}>
+        <option value="subtle-spell">Subtle Spell</option><option value="distant-spell">Distant Spell</option><option value="careful-spell">Careful Spell</option><option value="quickened-spell">Quickened Spell</option><option value="twinned-spell">Twinned Spell</option><option value="heightened-spell">Heightened Spell</option>
         {incarnate && spellID === "burning-hands" && <option value="careful-heightened">Careful + Heightened (Sorcery Incarnate)</option>}
       </select></label>
       {apotheosis && <label className="block">Arcane Apotheosis waiver <select aria-label="Arcane Apotheosis waiver" value={waive}
@@ -114,6 +117,16 @@ export function MetamagicCast({ campaignId, actorId, casting, incarnate = false,
       <button type="button" className={button} disabled={preview.isPending || !protectedIDs.length || (pair && !heightened)}
         onClick={() => preview.mutate(protectedIDs)}>Preview protected cast</button>
     </>}
+    {mode === 'heightened-spell' && !pending && !p?.available && heightenable.length > 0 && <>
+      <fieldset><legend>Creature to heighten against</legend>
+        {heightenable.map(target => <label key={target.id} className="block">
+          <input type="radio" name={key + ':heightened'} checked={heightenedID === target.id}
+            onChange={() => setHeightenedID(target.id)} />{target.label}
+        </label>)}
+      </fieldset>
+      <button type="button" className={button} disabled={preview.isPending || !heightenedID}
+        onClick={() => { setTargets(holds ? [heightenedID] : []); preview.mutate([heightenedID]); }}>Preview heightened cast</button>
+    </>}
     {p?.available && <>
       <p>{p.options.join(' ')}</p>
       {p.targets.length > 0 && <fieldset><legend>Metamagic targets</legend>
@@ -128,7 +141,7 @@ export function MetamagicCast({ campaignId, actorId, casting, incarnate = false,
       <button type="button" className={button} onClick={() => preview.reset()}>Cancel Metamagic cast</button>
     </>}
     {confirm.isError && <p role="alert">{pending ? 'Could not confirm delivery. Retry the same action.' : 'Action changed. Preview again.'}</p>}
-    {(pending || p?.available) && <button type="button" className={button} disabled={confirm.isPending || (!pending && !!p?.targets.length && !targets.length)} onClick={() => {
+    {(pending || p?.available) && <button type="button" className={button} disabled={confirm.isPending || (!pending && !!p?.targets.length && (!targets.length || (mode === 'heightened-spell' && holds && !targets.includes(heightenedID))))} onClick={() => {
       if (pending) { restored.current = undefined; confirm.mutate(pending); return; }
       if (!p) return;
       const request = { action_id: crypto.randomUUID(), expected_revision: p.expected_revision, intent: p.intent,

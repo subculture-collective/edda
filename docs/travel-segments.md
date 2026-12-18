@@ -118,3 +118,27 @@ in the receipt, as a wait or rest does.
 Forced march and Extended Travel, mounts, vehicles, flying or special
 movement, slower travelers in a group, getting lost, foraging, weather, food and
 water, and random encounters. The legacy `move_player` tool is unchanged.
+
+### Forest foraging (T09, SRD 5.2.1 pp. 89, 99, 178, 192)
+
+The GM may declare `"forest_check":"foraging","forage_rations":2` on an
+ordinary known forest route. The terrain provides DC 10, not a yield amount.
+The quantity is the GM's explicit authorization of travel-ready Rations, each
+weighed from the pinned two-pound equipment row. No other food/water,
+malnutrition ledger or arbitrary object weight is inferred.
+
+Preparation uses the actor's actual Strength and trusted size at arrival,
+including the existing live Enlarge source. Capacity uses the p.178 creature
+table, not animal pack capacity. The qualified Human Fighter/Cleric origin
+must have reconciled worn armor and every carried row's canonical weight.
+Coins use 50 pieces per pound; stale, multiply assigned or foreign cargo,
+unknown item identity/contents or unavailable size fails closed. A verified
+cargo assignment is excluded from the actor's load, not otherwise credited
+as extra actor capacity. General inventory pickup rules are unchanged.
+
+The server assigns a private declaration id; the operation consumes the
+one opportunity on either roll outcome, clearing only the forage fields and
+retaining the route. On success it grants precisely the declared quantity
+once in the same transaction as route, location, clock and receipt.
+Web and terminal select the ordinary Travel action and inspect the declared
+DC and yield; the client sends neither a quantity nor a die.

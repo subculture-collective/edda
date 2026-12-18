@@ -34,6 +34,7 @@ type explorationEngine interface {
 const (
 	doorControl   = "door"
 	travelControl = "travel"
+	swimControl   = "swim-hour"
 	standControl  = "stand"
 	restControl   = "rest"
 	mountControl  = "mount"
@@ -43,6 +44,7 @@ const (
 )
 
 var explorationUsage = map[string]string{
+	swimControl:   "Use /swim-hour to preview the declared continuous swimming interval, then /confirm-swim-hour or /cancel-swim-hour.",
 	doorControl:   "Use /door to list the doors you know here, /door <number> to preview opening one; then /confirm-door or /cancel-door.",
 	travelControl: "Use /travel slow|normal|fast for ordinary segments up to one hour, or /travel scaled:slow|scaled:normal|scaled:fast for an enrolled exact minute/hour/day route, or /travel extended:slow|extended:normal|extended:fast for explicit Extended Travel, or /travel special:slow|special:normal|special:fast for a sustained special movement leg. Add the destination number to preview; then /confirm-travel or /cancel-travel.",
 	restControl:   "Use /rest short or /rest long, optionally book=CANTRIP,CANTRIP,CANTRIP:RITUAL,RITUAL, hunter=OPTION, (Short Rest only) arcane-recovery=1,2 or (Long Rest only) weapon-mastery=OLD>NEW. Use /rest hunter OPTION or /rest mastery FIRST SECOND for initial Ranger choices; /rest paladin-mastery FIRST SECOND or /rest fighter-mastery WEAPON WEAPON WEAPON [WEAPON ...] for the exact Fighter count; /rest mastery list shows weapons; use underscores for spaces in weapon names, then /confirm-rest or /cancel-rest.",
@@ -53,7 +55,7 @@ var explorationUsage = map[string]string{
 	standControl:  "Use /stand to preview standing from Prone; then /confirm-stand or /cancel-stand.",
 }
 
-var explorationLabel = map[string]string{restControl: "Rest", mountControl: "Mounted action", doorControl: "Opening the door", travelControl: "Travel", dropControl: "Dropping Prone", stepControl: "Moving", crawlControl: "Crawling", standControl: "Standing up"}
+var explorationLabel = map[string]string{swimControl: "Swimming hour", restControl: "Rest", mountControl: "Mounted action", doorControl: "Opening the door", travelControl: "Travel", dropControl: "Dropping Prone", stepControl: "Moving", crawlControl: "Crawling", standControl: "Standing up"}
 
 // explorationPreparedMsg answers one preview command. number is the 1-based
 // door or destination chosen; zero lists the choices.
@@ -75,7 +77,7 @@ func (a *App) explorationRequest(control string) **engine.PreparedAction {
 	switch control {
 	case doorControl:
 		return &a.doorRequest
-	case travelControl, restControl:
+	case travelControl, restControl, swimControl:
 		return &a.travelRequest
 	case mountControl:
 		return &a.mountRequest
@@ -119,7 +121,7 @@ func (a *App) updateExploration(msg tea.Msg) (tea.Cmd, bool) {
 		if len(fields) == 0 {
 			return nil, false
 		}
-		for _, control := range []string{doorControl, travelControl, standControl, dropControl, crawlControl, stepControl, mountControl, restControl} {
+		for _, control := range []string{doorControl, travelControl, standControl, dropControl, crawlControl, stepControl, mountControl, restControl, swimControl} {
 			if slices.Contains([]string{"/" + control, "/confirm-" + control, "/cancel-" + control}, fields[0]) {
 				return a.submitExploration(control, fields[0], fields[1:]), true
 			}
@@ -146,11 +148,15 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 	}
 	// Rest and travel both advance the campaign clock. Resolve the first
 	// pending journey or rest before starting or confirming the other.
-	if *pending != nil && (control == travelControl || control == restControl) {
+	if *pending != nil && (control == travelControl || control == restControl || control == swimControl) {
 		kind := (*pending).Intent.Kind
 		rest := kind == srd521.LongRest || kind == srd521.ShortRest || kind == srd521.HunterChoice || srd521.IsWeaponMasteryChoice(kind)
-		if rest != (control == restControl) {
-			a.systemSay("Confirm or cancel the pending rest or travel first.")
+		if rest != (control == restControl) || (kind == srd521.DeepWaterSwimHour) != (control == swimControl) {
+			if kind == srd521.DeepWaterSwimHour {
+				a.systemSay("Confirm or cancel the pending swimming hour first.")
+			} else {
+				a.systemSay("Confirm or cancel the pending rest or travel first.")
+			}
 			return nil
 		}
 	}
@@ -219,7 +225,7 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 		}
 		choice, numbers = args[0], nil
 	}
-	posture := control == restControl || control == mountControl || control == standControl || control == dropControl || control == crawlControl || control == stepControl
+	posture := control == swimControl || control == restControl || control == mountControl || control == standControl || control == dropControl || control == crawlControl || control == stepControl
 	if len(numbers) > 1 || (posture && len(numbers) != 0) {
 		a.systemSay(usage)
 		return nil
@@ -244,6 +250,14 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 			prepared.doors, prepared.preview, prepared.err = se.PreviewDoor(ctx, campaign, prepared.number)
 		case travelControl:
 			prepared.preview, prepared.err = se.PreviewTravel(ctx, campaign, pace)
+		case swimControl:
+			if service, ok := a.engine.(interface {
+				PreviewSwimHour(context.Context, uuid.UUID) (*game.ActionPreview, error)
+			}); ok {
+				prepared.preview, prepared.err = service.PreviewSwimHour(ctx, campaign)
+			} else {
+				prepared.err = errors.New("swimming hour unavailable")
+			}
 		case restControl:
 			prepared.preview, prepared.err = se.PreviewRest(ctx, campaign, choice)
 		case mountControl:

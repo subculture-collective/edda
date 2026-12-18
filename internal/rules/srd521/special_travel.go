@@ -13,7 +13,7 @@ const SpecialTravelSource = prefix + "gameplay-toolbox/special-movement"
 func ValidateSpecialRoute(route TravelRoute) error {
 	if route.Profile != TravelRouteProfile || route.DistanceFeet == nil || *route.DistanceFeet <= 0 || route.GoodRoad == nil ||
 		route.SpecialHours == nil || *route.SpecialHours < 1 || *route.SpecialHours > 8 ||
-		route.Scale != "" || route.PaceCheck != nil || route.ForestCheck != "" || route.TrackingDC != nil {
+		route.Scale != "" || route.PaceCheck != nil || route.ForestCheck != "" || route.TrackingDC != nil || route.ForageRations != nil || route.ForageDeclaration != "" {
 		return TravelUnresolved{"Special movement route needs an exact positive distance, ordinary terrain, good-road fact and one to eight whole travel hours, with no other route scale/check."}
 	}
 	if _, ok := travelMaximumPace[route.Terrain]; !ok {

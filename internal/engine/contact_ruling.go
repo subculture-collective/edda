@@ -39,7 +39,7 @@ func (e *Engine) SetContactRuling(ctx context.Context, campaign, owner, actor uu
 	if json.Unmarshal(pc.Stats, &envelope) != nil || !srd521.CohortEntitledAt(&envelope.Build, srd521.CasterClassLevel(sheet), srd521.ContactOtherPlaneSpell) {
 		return ErrRulingNotFound
 	}
-	if r.Validate() != nil {
+	if r.Validate() != nil || (r.PatronID != nil && srd521.WarlockLevel(sheet) < srd521.ContactPatronLevel) {
 		return RulingRefusal{Reason: "Invalid Contact Other Plane ruling."}
 	}
 	raw, err := json.Marshal(r)

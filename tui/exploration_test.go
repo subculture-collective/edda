@@ -438,3 +438,58 @@ func TestTUIPaladinMasteryCommands(t *testing.T) {
 		t.Fatalf("initial mastery/Long Rest retry: %+v", m.requests)
 	}
 }
+
+func TestTUIForestForagingDeclaredYield(t *testing.T) {
+	m := &explorationMock{wood: uuid.New(), peak: uuid.New(), declared: ". Declared foraging yield: 2 ration units, Wisdom (survival) +1 against DC 10"}
+	u := newExplorationTUI(t, m)
+	u.send("/travel normal")
+	u.shows("Declared foraging yield: 2 ration units")
+	u.send("/travel normal 1")
+	u.shows("DC 10")
+	u.send("/cancel-travel")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	u.send("/travel normal 1")
+	m.fail = true
+	u.send("/confirm-travel")
+	m.fail = false
+	u.send("/confirm-travel")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].TargetID != m.wood {
+		t.Fatal(m.requests)
+	}
+}
+
+func (m *explorationMock) PreviewSwimHour(context.Context, uuid.UUID) (*game.ActionPreview, error) {
+	m.previews = append(m.previews, "swim-hour")
+	return &game.ActionPreview{Available: true, ExpectedRevision: "swim", Intent: game.ActionIntent{Kind: srd521.DeepWaterSwimHour}, Options: []string{"One hour at 101 feet depth."}}, nil
+}
+func TestTUISwimHourConfirmation(t *testing.T) {
+	m := &explorationMock{}
+	u := newExplorationTUI(t, m)
+	u.send("/swim-hour 101")
+	if len(m.previews) != 0 {
+		t.Fatal("client depth")
+	}
+	u.send("/swim-hour")
+	u.shows("Preview only: One hour at 101 feet depth.")
+	u.send("/cancel-travel")
+	if u.a.travelRequest == nil {
+		t.Fatal("cross-control cancel")
+	}
+	u.send("/cancel-swim-hour")
+	if u.a.travelRequest != nil || len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	u.send("/swim-hour")
+	m.fail = true
+	u.send("/confirm-swim-hour")
+	if u.a.travelRequest == nil || len(m.requests) != 1 {
+		t.Fatal("uncertain delivery lost")
+	}
+	m.fail = false
+	u.send("/confirm-swim-hour")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].TargetID != uuid.Nil || u.a.travelRequest != nil {
+		t.Fatal("retry mismatch")
+	}
+}

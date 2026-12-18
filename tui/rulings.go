@@ -49,7 +49,7 @@ func (a *App) enableRulings(user uuid.UUID) {
 	}
 }
 
-const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm movement walk|climb|swim not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm hearing (private current listener contacts)"
+const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm movement walk|climb|swim not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm hearing (private current listener contacts) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION"
 
 func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 	g := &a.records.gm
@@ -69,10 +69,13 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			text += fmt.Sprintf("Traveller %d. %s. ", i+1, x.Name)
 		}
 		if d := g.scene.TravelRecord; d != nil {
-			days := append(append([]srd521.TravelPastDay(nil), d.Previous...), srd521.TravelPastDay{Day: d.Day, Seconds: d.Seconds, Saves: d.Saves})
+			days := append(append([]srd521.TravelPastDay(nil), d.Previous...), srd521.TravelPastDay{Day: d.Day, Seconds: d.Seconds, Saves: d.Saves, AltitudeSeconds: d.AltitudeSeconds})
 			text += "Your private travel record: "
 			for _, day := range days {
 				text += fmt.Sprintf("Day %d: %d minutes. ", day.Day, day.Seconds/60)
+				if day.AltitudeSeconds > 0 {
+					text += fmt.Sprintf("%d minutes charged. ", (day.Seconds+day.AltitudeSeconds)/60)
+				}
 				for _, save := range day.Saves {
 					text += fmt.Sprintf("Hour %d: Constitution save %d vs DC %d, %s. ", save.Hour, save.Check.Total, save.DC, save.Check.Outcome)
 					if save.Exhaustion != nil {
@@ -80,6 +83,12 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 					}
 				}
 			}
+		}
+		for _, receipt := range g.scene.SwimHistory {
+			text += "Private swimming history: " + receipt.Reason + " "
+		}
+		if r := g.scene.Altitude; r != nil {
+			text += fmt.Sprintf("Current declared elevation %d feet, %d days residence, acclimated: %t. ", r.Feet, g.scene.AltitudeResidenceDays, g.scene.AltitudeAcclimated)
 		}
 		a.systemSay(text + gmHelp)
 		return nil, true
@@ -167,6 +176,52 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 		s := g.scene
 		summary := ""
 		switch {
+		case fields[1] == "altitude" && len(fields) == 4 && s.Location != nil && s.AltitudeRevision != "" && (fields[3] == "native" || fields[3] == "not-native"):
+			feet, err := strconv.Atoi(fields[2])
+			native := fields[3] == "native"
+			d := game.AltitudeDeclaration{Actor: s.Actor, Location: *s.Location, Revision: s.AltitudeRevision, Feet: &feet, Native: &native}
+			svc, ok := a.engine.(interface {
+				DeclareAltitude(context.Context, uuid.UUID, uuid.UUID, game.AltitudeDeclaration) (*game.AltitudeResidence, error)
+			})
+			if err != nil || d.Validate() != nil || !ok {
+				break
+			}
+			summary = fmt.Sprintf("Record current residence at %d feet, %s to this elevation; current time only", feet, fields[3])
+			g.pending = func() tea.Msg { _, err := svc.DeclareAltitude(ctx, campaign, owner, d); return gmSavedMsg{err} }
+		case fields[1] == "route-altitude" && len(fields) == 7 && s.Location != nil:
+			i, err := strconv.Atoi(fields[2])
+			feet, parse := strconv.Atoi(fields[3])
+			elev, elevErr := strconv.Atoi(fields[6])
+			if err != nil || parse != nil || elevErr != nil || i < 1 || i > len(s.Exits) || (fields[5] != "road" && fields[5] != "no-road") {
+				break
+			}
+			road := fields[5] == "road"
+			route := srd521.TravelRoute{Profile: srd521.TravelRouteProfile, DistanceFeet: &feet, Terrain: fields[4], GoodRoad: &road, AltitudeFeet: &elev}
+			raw, _ := json.Marshal(route)
+			if _, err := game.ParseTravelRoute(raw); err != nil {
+				break
+			}
+			dest := s.Exits[i-1]
+			summary = fmt.Sprintf("Route to %s, %d feet of %s, elevation %d feet throughout including endpoints", dest.Name, feet, fields[4], elev)
+			g.pending = func() tea.Msg {
+				_, err := service.DeclareRoute(ctx, campaign, owner, *s.Location, dest.ID, raw)
+				return gmSavedMsg{err}
+			}
+		case fields[1] == "swim-hour" && len(fields) == 5 && s.Location != nil && s.SwimRevision != "" && fields[4] == "air":
+			depth, err := strconv.Atoi(fields[2])
+			yes := true
+			d := game.SwimHourDeclaration{Actor: s.Actor, Location: *s.Location, Revision: s.SwimRevision, Depth: &depth, Air: &yes, Continuous: &yes, Check: fields[3]}
+			if err != nil || d.Validate() != nil {
+				break
+			}
+			svc, ok := a.engine.(interface {
+				DeclareSwimHour(context.Context, uuid.UUID, uuid.UUID, game.SwimHourDeclaration) (*game.SwimHourRuling, error)
+			})
+			if !ok {
+				break
+			}
+			summary = fmt.Sprintf("Declare one continuous swimming hour at %d feet depth, with breathing throughout and water check %s; exposure is confirmed separately", depth, d.Check)
+			g.pending = func() tea.Msg { _, err := svc.DeclareSwimHour(ctx, campaign, owner, d); return gmSavedMsg{err} }
 		case fields[1] == "party" && len(fields) >= 3 && s.Location != nil:
 			roster := []uuid.UUID{}
 			names := []string{}

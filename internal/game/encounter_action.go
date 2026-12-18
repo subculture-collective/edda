@@ -127,6 +127,12 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		result.Preview.Reason = held
 	}
 	if result.Preview.Available {
+		if result.IsCohortCast() && encounter != nil && encounter.Status == "active" && encounter.Slowed(pc.ID) {
+			cast := result.Cohort
+			if cast.Spell.Somatic && cast.Spell.NeedsComponents(cast.Choice) && !cast.Metamagic.Has("subtle-spell") {
+				result.Preview.Options = append(result.Preview.Options, fmt.Sprintf("Slow: this spell has a Somatic component; a d100 of %d or less makes the cast fail without refunding its costs.", srd521.SlowSomaticFailurePercent))
+			}
+		}
 		if err := bindMissileClock(ctx, database, campaign.ID, result, lock); err != nil {
 			return nil, err
 		}
@@ -135,6 +141,18 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 		if err := applyCohortNote(ctx, database, campaign.ID, pc.ID, result.Preview); err != nil {
 			return nil, err
+		}
+		p := result.Preview
+		if p.Intent.Kind == srd521.AbilityCheck && p.Intent.Ability == "charisma" {
+			if effect := ReadGlibness(pc.Stats, result.Clock); effect != nil {
+				encoded, err := json.Marshal([]any{p.ExpectedRevision, effect, result.Clock})
+				if err != nil {
+					return nil, err
+				}
+				p.ExpectedRevision = fmt.Sprintf("glibness-v1:%x", sha256.Sum256(encoded))
+				p.Options = append(p.Options, "Glibness: after confirming this Charisma check you may choose to keep its rolled number or replace it with 15. The original modifiers stay.")
+				p.SourceIDs = append(p.SourceIDs, srd521.GlibnessSource)
+			}
 		}
 	}
 	return result, nil
@@ -275,6 +293,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		if encounter == nil || encounter.Status != "active" {
 			return prepareProneStand(ctx, campaign, pc, intent)
 		}
+	}
+	if intent.Kind == srd521.DeepWaterSwimHour {
+		return prepareSwimHour(ctx, database, campaign, pc, intent)
 	}
 	if intent.Kind == srd521.TravelHour {
 		return prepareTravel(ctx, database, campaign, pc, intent, lock)

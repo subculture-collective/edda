@@ -15,6 +15,10 @@ const ContactDC = 15
 const ContactWindowSeconds = 60
 const ContactMaxQuestions = 5
 const ContactDismiss = "dismiss-contact"
+const ContactPatronChoice = "patron"
+const FeatureContactPatron = "contact-patron"
+const ContactPatronLevel = 9
+const ContactPatronSource = prefix + "warlock/contact-patron"
 
 type ContactQuestionRuling struct {
 	ID             uuid.UUID `json:"id"`
@@ -23,9 +27,11 @@ type ContactQuestionRuling struct {
 	MisleadingWord bool      `json:"misleading_word,omitempty"`
 }
 type ContactRuling struct {
-	Profile    string                  `json:"profile"`
-	EntityID   uuid.UUID               `json:"entity_id"`
-	EntityKind string                  `json:"entity_kind"`
+	Profile    string    `json:"profile"`
+	EntityID   uuid.UUID `json:"entity_id"`
+	EntityKind string    `json:"entity_kind"`
+	// PatronID is the actor's patron identity explicitly bound by the campaign GM, not the player.
+	PatronID   *uuid.UUID              `json:"patron_id,omitempty"`
 	OtherPlane *bool                   `json:"other_plane"`
 	Questions  []ContactQuestionRuling `json:"questions"`
 }
@@ -38,6 +44,9 @@ func ContactQuestion(choice string) (uuid.UUID, bool) {
 func (r ContactRuling) Validate() error {
 	if r.Profile != ContactRulingProfile || r.EntityID == uuid.Nil || r.OtherPlane == nil || !*r.OtherPlane || r.Questions == nil || len(r.Questions) > 20 {
 		return fmt.Errorf("invalid contact ruling")
+	}
+	if r.PatronID != nil && *r.PatronID == uuid.Nil {
+		return fmt.Errorf("invalid patron identity")
 	}
 	switch r.EntityKind {
 	case "demigod", "long-dead-sage", "knowledgeable-entity":
@@ -53,6 +62,9 @@ func (r ContactRuling) Validate() error {
 		seen[q.ID] = true
 	}
 	return nil
+}
+func (r ContactRuling) OwnPatron() bool {
+	return r.PatronID != nil && *r.PatronID == r.EntityID && r.Validate() == nil
 }
 func (r ContactRuling) Select(id uuid.UUID) (ContactQuestionRuling, bool) {
 	for _, q := range r.Questions {
@@ -93,19 +105,21 @@ func (w ContactWindow) PlayerView() *ContactWindowView {
 }
 
 type ContactReceipt struct {
-	Save           *CheckReceipt             `json:"save,omitempty"`
-	DamageDice     []int                     `json:"damage_dice,omitempty"`
-	RawDamage      int                       `json:"raw_damage,omitempty"`
-	Damage         int                       `json:"damage,omitempty"`
-	TempHPAbsorbed int                       `json:"temp_hp_absorbed,omitempty"`
-	Resistance     *ResistanceReceipt        `json:"resistance,omitempty"`
-	ZeroHP         *ZeroHPReceipt            `json:"zero_hp,omitempty"`
-	HPBefore       *int                      `json:"hp_before,omitempty"`
-	HPAfter        *int                      `json:"hp_after,omitempty"`
-	Incapacitated  *ConditionInstanceReceipt `json:"incapacitated,omitempty"`
-	Window         *ContactWindowView        `json:"window,omitempty"`
-	Question       string                    `json:"question,omitempty"`
-	Answer         string                    `json:"answer,omitempty"`
+	PatronAutomaticSuccess bool                      `json:"patron_automatic_success,omitempty"`
+	PatronUses             *UsesChange               `json:"patron_uses,omitempty"`
+	Save                   *CheckReceipt             `json:"save,omitempty"`
+	DamageDice             []int                     `json:"damage_dice,omitempty"`
+	RawDamage              int                       `json:"raw_damage,omitempty"`
+	Damage                 int                       `json:"damage,omitempty"`
+	TempHPAbsorbed         int                       `json:"temp_hp_absorbed,omitempty"`
+	Resistance             *ResistanceReceipt        `json:"resistance,omitempty"`
+	ZeroHP                 *ZeroHPReceipt            `json:"zero_hp,omitempty"`
+	HPBefore               *int                      `json:"hp_before,omitempty"`
+	HPAfter                *int                      `json:"hp_after,omitempty"`
+	Incapacitated          *ConditionInstanceReceipt `json:"incapacitated,omitempty"`
+	Window                 *ContactWindowView        `json:"window,omitempty"`
+	Question               string                    `json:"question,omitempty"`
+	Answer                 string                    `json:"answer,omitempty"`
 }
 
 func RollContactDamage(dice Dice) ([]int, int, error) {

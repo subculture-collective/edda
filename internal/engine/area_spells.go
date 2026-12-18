@@ -298,7 +298,7 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 	case spell.ID == srd521.AnimalFriendshipSpell:
 		return confirmAnimalFriendship(ctx, tx, campaignID, pc, targets, encounter, request, r, dc, dice)
 	case srd521.IsHoldSpell(spell.ID):
-		return confirmHoldPerson(ctx, tx, campaignID, pc, spell.ID, targets, encounter, request, r, dc, dice)
+		return confirmHoldPerson(ctx, tx, campaignID, pc, spell.ID, targets, encounter, request, r, dc, dice, plan.Metamagic)
 	case spell.ID == srd521.FreedomOfMovementSpell:
 		for _, t := range targets {
 			effect, err := json.Marshal(srd521.FreedomOfMovementEffect{CastID: request.ActionID.String(), CasterID: pc.ID.String(), StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.FreedomOfMovementSeconds})
@@ -1131,7 +1131,7 @@ func endConcentrationEffects(e *combat.Encounter) {
 
 // confirmHoldPerson rolls each chosen Humanoid's Wisdom save. A creature that
 // fails is Paralyzed through the shared condition adapter, unless it is immune.
-func confirmHoldPerson(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, spellID string, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
+func confirmHoldPerson(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, spellID string, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice, metamagic *game.CohortMetamagic) error {
 	if !activeEncounter(encounter) {
 		return ErrActionRefresh
 	}
@@ -1144,25 +1144,30 @@ func confirmHoldPerson(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 		if spellID == srd521.HoldPersonSpell {
 			validity = srd521.StatedValidity(t.Defense.Humanoid)
 		}
+		heightened := metamagic.Names("heightened-spell", t.ID)
+		if heightened {
+			r.SourceIDs = append(r.SourceIDs, srd521.HeightenedSpellSource)
+		}
 		switch validity {
 		case srd521.TargetUnverified:
 			return ErrActionRefresh
 		case srd521.TargetInvalid:
 			// The slot stays spent. Hold Person does nothing on a success, so
 			// the creature appears to succeed; no save is rolled.
-			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: srd521.InvalidTargetOutcome(saveWord(true, "wisdom")+": it is not held", true)})
+			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: srd521.InvalidTargetOutcome(saveWord(true, "wisdom")+": it is not held", true), Heightened: heightened})
 			continue
 		}
 		saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, t.ID, "wisdom", "none", dc, encounter)
 		if err != nil || saver.Defense == nil {
 			return cmpErr(err)
 		}
+		saver.Save.Disadvantage = saver.Save.Disadvantage || heightened
 		ok, err := saver.Save.Resolve(dice)
 		if err != nil {
 			return err
 		}
 		if ok {
-			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: saveWord(true, "wisdom") + ": it is not held"})
+			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: saveWord(true, "wisdom") + ": it is not held", Heightened: heightened})
 			continue
 		}
 		applied, err := ApplyConditionInstance(ctx, tx, campaignID, t.ID, encounter, combat.HoldInstanceOf(spellID, request.ActionID.String()), dice)
@@ -1174,13 +1179,16 @@ func confirmHoldPerson(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			outcome += ": it is immune to the Paralyzed condition"
 		} else {
 			hold := combat.HoldEffect{CastID: request.ActionID.String(), CasterID: pc.ID, DC: dc}
+			if heightened {
+				hold.Heightened = t.ID.String()
+			}
 			if spellID != srd521.HoldPersonSpell {
 				hold.Spell = spellID
 			}
 			encounter.StartHold(t.ID, hold)
 			outcome += ": it has the Paralyzed condition, and saves again at the end of each of its turns"
 		}
-		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome, Heightened: heightened})
 	}
 	return nil
 }

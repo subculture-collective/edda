@@ -72,22 +72,34 @@ func confirmContactOtherPlane(ctx context.Context, tx pgx.Tx, campaign uuid.UUID
 	if err != nil {
 		return ErrActionRefresh
 	}
-	held, err := srd521.DecodeHeldInspiration(row.Stats)
-	heroic, heroicErr := srd521.DecodeHeroicInspiration(row.Stats)
-	if err != nil || heroicErr != nil || heroic || len(srd521.FailedSaveOptions(sheet, held, r.TimeAfter)) > 0 {
-		return ErrActionRefresh
+	automatic := plan.Choice == srd521.ContactPatronChoice
+	var roll srd521.CheckReceipt
+	success := automatic
+	if automatic {
+		if !plan.Contact.Ruling.OwnPatron() || srd521.WarlockLevel(sheet) < srd521.ContactPatronLevel {
+			return ErrActionRefresh
+		}
+		contact.PatronAutomaticSuccess = true
+		contact.PatronUses = &srd521.UsesChange{Before: 1, After: 0}
+	} else {
+		held, err := srd521.DecodeHeldInspiration(row.Stats)
+		heroic, heroicErr := srd521.DecodeHeroicInspiration(row.Stats)
+		if err != nil || heroicErr != nil || heroic || len(srd521.FailedSaveOptions(sheet, held, r.TimeAfter)) > 0 {
+			return ErrActionRefresh
+		}
+		bless, err := game.BlessCastID(ctx, tx, campaign, pc.ID, r.TimeAfter)
+		if err != nil {
+			return err
+		}
+		save, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.SavingThrow, Ability: "intelligence", Bless: bless, Conditions: &conditions}, srd521.Difficulty{Value: srd521.ContactDC, PlayerKnown: true, OutcomeKnown: true}, dice)
+		if err != nil {
+			return err
+		}
+		roll = save.PlayerReceipt()
+		contact.Save = &roll
+		success = save.Success()
 	}
-	bless, err := game.BlessCastID(ctx, tx, campaign, pc.ID, r.TimeAfter)
-	if err != nil {
-		return err
-	}
-	save, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.SavingThrow, Ability: "intelligence", Bless: bless, Conditions: &conditions}, srd521.Difficulty{Value: srd521.ContactDC, PlayerKnown: true, OutcomeKnown: true}, dice)
-	if err != nil {
-		return err
-	}
-	roll := save.PlayerReceipt()
-	contact.Save = &roll
-	if save.Success() {
+	if success {
 		w := srd521.ContactWindow{CastID: request.ActionID, EntityID: plan.Contact.Ruling.EntityID, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.ContactWindowSeconds}
 		raw, err := json.Marshal(w)
 		if err != nil {
@@ -97,7 +109,11 @@ func confirmContactOtherPlane(ctx context.Context, tx pgx.Tx, campaign uuid.UUID
 			return err
 		}
 		contact.Window = w.PlayerView()
-		r.Results = append(r.Results, srd521.CohortResult{Target: pc.Name, Outcome: fmt.Sprintf("Intelligence save %d succeeds; you can ask up to five questions before campaign second %d.", roll.Total, w.ExpiresAt)})
+		if automatic {
+			r.Results = append(r.Results, srd521.CohortResult{Target: pc.Name, Outcome: fmt.Sprintf("Contact Patron: the Intelligence saving throw automatically succeeds; one Contact Patron use spent, no spell slot; five questions before campaign second %d.", w.ExpiresAt)})
+		} else {
+			r.Results = append(r.Results, srd521.CohortResult{Target: pc.Name, Outcome: fmt.Sprintf("Intelligence save %d succeeds; you can ask up to five questions before campaign second %d.", roll.Total, w.ExpiresAt)})
+		}
 		for _, q := range plan.Contact.Ruling.Questions {
 			r.Results = append(r.Results, srd521.CohortResult{Target: "Ask", Outcome: "/spell contact-other-plane:ask-" + q.ID.String() + " — " + q.Question})
 		}

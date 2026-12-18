@@ -141,6 +141,9 @@ func (e *Engine) DeclareRoute(ctx context.Context, campaignID, ownerID, fromID, 
 	case len(ids) > 1:
 		return nil, RulingRefusal{Reason: "More than one connection leads there; the route is ambiguous.", Conflict: true}
 	}
+	if route.ForestCheck == "foraging" {
+		route.ForageDeclaration = uuid.NewString()
+	}
 	encoded, err := json.Marshal(route)
 	if err != nil {
 		return nil, err
@@ -164,7 +167,16 @@ func (e *Engine) DeclareRoute(ctx context.Context, campaignID, ownerID, fromID, 
 		plan, _ := srd521.PlanTravel(route, srd521.PaceSlow)
 		text += fmt.Sprintf(" Public check: %s (%s), DC %d.", plan.CheckLabel, plan.CheckSkill, plan.CheckDC)
 	}
-	if err := recordRuling(ctx, tx, campaignID, "gm_declare_route", ruling, text); err != nil {
+	var history any = ruling
+	if route.ForestCheck == "foraging" {
+		// The declaration can be on a hidden route. The existing route owner
+		// stores its private facts in the connection, not the public history.
+		history = struct {
+			Check string `json:"check"`
+		}{"foraging"}
+		text = "GM ruling: a forest foraging opportunity was recorded."
+	}
+	if err := recordRuling(ctx, tx, campaignID, "gm_declare_route", history, text); err != nil {
 		return nil, err
 	}
 	return ruling, nil
@@ -300,6 +312,18 @@ func (e *Engine) RulingScene(ctx context.Context, campaign, owner, actor uuid.UU
 		return nil, err
 	}
 	scene.MovementRevision = game.MovementRulingRevision(pc, encounter)
+	now, err := game.ReadSpellClock(ctx, e.baseDB, campaign)
+	if err != nil {
+		return nil, err
+	}
+	scene.SwimRevision = game.SwimHourRevision(pc, now, encounter)
+	scene.AltitudeRevision = game.AltitudeRevision(pc, now, encounter)
+	if r, err := game.ReadAltitudeResidence(pc.Stats); err == nil && r != nil && pc.CurrentLocationID != nil && r.Location == *pc.CurrentLocationID && r.Since <= now {
+		scene.Altitude = r
+		scene.AltitudeAcclimated = r.Acclimated(now)
+		scene.AltitudeResidenceDays = (now - r.Since) / 86400
+	}
+	scene.SwimHistory, _ = game.ReadSwimHistory(pc.Stats)
 	if err := scene.LoadExits(ctx, e.baseDB, campaign); err != nil {
 		return nil, err
 	}

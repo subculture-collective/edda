@@ -13,8 +13,8 @@ interface TravelSave {
   exhaustion?: { before: number; after: number };
 }
 interface TravelLog {
-  day: number; seconds: number; saves?: TravelSave[];
-  previous?: { day: number; seconds: number; saves?: TravelSave[] }[];
+  day: number; seconds: number; altitude_seconds?: number; saves?: TravelSave[];
+  previous?: { day: number; seconds: number; altitude_seconds?: number; saves?: TravelSave[] }[];
 }
 interface PrivateScene { actor_id: string; travel_record?: TravelLog }
 
@@ -78,7 +78,7 @@ export function ScaledTravel({ campaignId, actorId, mode = 'scaled' }: { campaig
       <p>{extended ? 'Explicitly continue on ordinary enrolled walking routes of at most one hour. Every completed travel hour after eight may require an individual Constitution save: a failure gives one Exhaustion level. Other travellers’ rolls remain private.' : special ? 'Use an explicitly declared whole-hour leg and a sustained qualifying walking form on every enrolled member. Speed, expiry and the full-interval terrain exception are resolved on the server.' : 'Use a GM-declared exact minute, hour, or eight-hour travel day for the enrolled walking party. Distances come from the matched route and pace.'}</p>
       {extended && record && <details><summary className="min-h-11 cursor-pointer">Your private travel record</summary>
         {[...(record.previous ?? []), record].map(day => <section key={day.day} className="my-2">
-          <p>Day {day.day}: {Math.floor(day.seconds / 60)} minutes travelled.</p>
+          <p>Day {day.day}: {Math.floor(day.seconds / 60)} minutes travelled.{!!day.altitude_seconds && ` ${Math.floor((day.seconds+day.altitude_seconds)/60)} minutes charged for daily travel limit.`}</p>
           {day.saves?.map(save => <p key={save.hour}>Hour {save.hour} · Constitution save {save.check.total} against DC {save.dc}: {save.check.outcome}.{save.exhaustion && ` Exhaustion ${save.exhaustion.before} → ${save.exhaustion.after}.`}</p>)}
         </section>)}
       </details>}

@@ -392,3 +392,34 @@ func TestWitchSightTruesight(t *testing.T) {
 		}
 	}
 }
+
+func TestWarlockWhispersGraveExactSource(t *testing.T) {
+	for _, level := range []int{6, 7} {
+		g := warlockCaster(resourceBuild(t, "warlock", level, 16), nil, EldritchBlastSpell)
+		b, grant, err := ApplyWarlockChoice(&g.build, level, "invocation/"+FeatureWhispersGrave)
+		if (err == nil) != (level == 7) {
+			t.Fatalf("level %d: %v", level, err)
+		}
+		if level < 7 {
+			continue
+		}
+		if !slices.ContainsFunc(grant.Added, func(g WarlockGrant) bool { return g.ID == SpeakDeadSpell && g.SourceID == WhispersGraveSource }) {
+			t.Fatalf("grant %+v", grant)
+		}
+		g.build = *b
+		g.build.Features.PactSlotsSpent = PactSlots(level)
+		sheet := g.sheet()
+		cast := SpeakDeadSpell + ":" + CohortWhispersGrave
+		detached := g.fresh()
+		r, err := BeginCohortCast(&detached, sheet, cast, 0, "whispers", 0)
+		if err != nil || r.SlotsBefore != 0 || r.SlotsAfter != 0 || r.SlotLevel != 3 || !slices.Contains(r.SourceIDs, WhispersGraveSource) {
+			t.Fatalf("source cast %+v %v", r, err)
+		}
+		if _, err := BeginCohortCast(&detached, sheet, SpeakDeadSpell, 4, "ordinary", 0); err == nil {
+			t.Fatal("ordinary Pact casting admitted")
+		}
+		if _, _, err := ApplyWarlockChoice(&g.build, level, "invocation/"+FeatureWhispersGrave); err == nil {
+			t.Fatal("repeatable invocation")
+		}
+	}
+}

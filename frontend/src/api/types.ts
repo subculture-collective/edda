@@ -114,6 +114,7 @@ export interface CohortCastReceipt {
   slots_before: number; slots_after: number; time_before: number; time_after: number;
   before?: Concentration; after?: Concentration; dice?: number[]; total?: number;
   results: { target_id?: string; target: string; outcome: string; hp_before?: number; hp_after?: number }[];
+  slow_cast?: { somatic: boolean; percent?: number; failed: boolean; cost_spent: boolean; source_ids: string[] };
   reason: string; source_ids: string[];
 }
 // spell_label is the spell's name. An older API omits it.
@@ -179,6 +180,7 @@ export interface TravelPlan {
  miles_per_hour: number; seconds: number; effects: string[];
 }
 export interface TravelReceipt {
+ foraging?: { rations_granted: number };
  check?: CheckReceipt;
  rules_version: string; kind: string; reason: string; route_id: string; from_id: string; from: string; to_id: string; to: string;
  plan: TravelPlan; time_before: number; time_after: number; day_travel_before: number; day_travel_after: number;
@@ -841,6 +843,7 @@ export interface ActionIntent {
   craft?: CraftSelection;
 }
 export interface ActionPreview {
+  heightened_recipients?: { limit: number; targets: { id: string; label: string }[] };
   careful_recipients?: { limit: number; targets: { id: string; label: string }[] };
   encounter?: Encounter;
   intent: ActionIntent;

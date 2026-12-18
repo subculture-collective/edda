@@ -106,12 +106,25 @@ var metamagicAreaSpells = []string{"acid-splash", BurningHandsSpell, "circle-of-
 // rolls, where Seeking and Empowered Spell apply.
 var metamagicAttackSpells = []string{"chill-touch", ChromaticOrbSpell, FireBoltSpell, "poison-spray", "ray-of-frost", "ray-of-sickness", ScorchingRaySpell, "shocking-grasp", SorcerousBurstSpell, "vampiric-touch"}
 
+// HeightenedAreaSpell lists immediate effects with no later saves against the
+// same cast. Repeat-save spells need a separate source-owned implementation.
+func HeightenedAreaSpell(id string) bool {
+	switch id {
+	case "acid-splash", BurningHandsSpell, "circle-of-death", ConeOfColdSpell, FireballSpell,
+		"fire-storm", "ice-storm", "lightning-bolt", "meteor-swarm", ShatterSpell, ThunderwaveSpell, VitriolicSphereSpell:
+		return true
+	}
+	return false
+}
+
+const HeightenedSpellSource = prefix + "sorcerer/metamagic/heightened-spell"
+
 // metamagicPlayedOn names why the cast path does not play option on the
 // spell, or "".
 func metamagicPlayedOn(option, id string) string {
 	area, attack := slices.Contains(metamagicAreaSpells, id), slices.Contains(metamagicAttackSpells, id)
 	switch {
-	case (option == "careful-spell" || option == "heightened-spell") && !area,
+	case option == "careful-spell" && !area,
 		option == "empowered-spell" && !area && !attack,
 		option == "seeking-spell" && !attack:
 		return option + " is not played on this spell's cast yet."

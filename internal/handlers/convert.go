@@ -53,12 +53,21 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, srd521.IdentifyTouchKey)
 	delete(stats, srd521.ContactRulingKey)
 	delete(stats, srd521.ContactWindowKey)
+	delete(stats, srd521.SpeakDeadRulingsKey)
+	delete(stats, srd521.SpeakDeadWindowsKey)
+	delete(stats, srd521.SpeakDeadTargetKey)
+	delete(stats, game.SwimHourKey)
+	delete(stats, game.SwimHistoryKey)
+	delete(stats, game.AltitudeResidenceKey)
 	// Individual extended travel rolls and prior day ledgers are private
 	// to the acting character, not generic character or public world state.
 	if travel, ok := stats["srd521_travel"].(map[string]any); ok {
 		delete(travel, "saves")
 		delete(travel, "previous")
+		delete(travel, "altitude_seconds")
 	}
+	delete(stats, srd521.GlibnessStateKey)
+	delete(stats, srd521.GlibnessWindowKey)
 	if creation, ok := stats["srd521_creation"].(map[string]any); ok {
 		delete(creation, "pending_scores")
 		if scores, ok := creation["ability_scores"].(map[string]any); ok {
@@ -122,6 +131,7 @@ func npcToResponse(n statedb.Npc) api.NPCResponse {
 	// A creature's Resistances are not disclosed before they apply; the damage
 	// receipt then names the one that did.
 	delete(properties, srd521.ResistancesKey)
+	delete(properties, srd521.SpeakDeadTargetKey)
 	return api.NPCResponse{
 		ID:          dbutil.FromPgtype(n.ID).String(),
 		CampaignID:  dbutil.FromPgtype(n.CampaignID).String(),
