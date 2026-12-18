@@ -717,3 +717,42 @@ func TestTUICrushSummonsCancelAndRetry(t *testing.T) {
 		t.Fatalf("changed replay: %+v", m.requests)
 	}
 }
+
+func (m *packMock) PreviewOilSquare(_ context.Context, _, id uuid.UUID, ignite bool) (*game.ActionPreview, error) {
+	suffix := srd521.OilSquarePour
+	if ignite {
+		suffix = srd521.OilSquareIgnite
+	}
+	return &game.ActionPreview{Available: true, ExpectedRevision: "square", Intent: game.ActionIntent{Kind: srd521.ItemUse, EntryID: id.String() + suffix}, Options: []string{"Actual ruled square"}}, nil
+}
+func TestTUIOilSquare(t *testing.T) {
+	m := &packMock{}
+	m.fail = true
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 400, Height: 80})
+	a = model.(App)
+	send := func(input string) {
+		t.Helper()
+		var cmd tea.Cmd
+		model, cmd = a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	id := uuid.NewString()
+	send("/oil-space " + id + " pour")
+	send("/cancel-oil-space")
+	send("/confirm-oil-space")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel")
+	}
+	send("/oil-space " + id + " ignite")
+	send("/confirm-oil-space")
+	m.fail = false
+	send("/confirm-oil-space")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].Intent.EntryID != id+srd521.OilSquareIgnite {
+		t.Fatal(m.requests)
+	}
+}

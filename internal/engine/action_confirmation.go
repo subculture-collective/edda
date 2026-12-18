@@ -325,8 +325,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	}
 	// resume continues an NPC action that waited on the player's Reaction.
 	var resume *npcResume
-	emanation := &emanationRun{tx: tx, campaignID: campaignID, actionID: request.ActionID, dice: dice}
+	emanation := &emanationRun{tx: tx, campaignID: campaignID, actionID: request.ActionID, dice: dice, oilMembership: prepared.OilMembership}
 	initialRound, initialTurn := 0, 0
+	oilDistance, oilMoved := -1, -1
+	if encounter != nil && encounter.OilSquare != nil && encounter.Space != nil && encounter.Space.DistanceFeet != nil {
+		oilDistance, oilMoved = *encounter.Space.DistanceFeet, encounter.Budget.Moved
+	}
 	if encounter != nil {
 		initialRound, initialTurn = encounter.Round, encounter.Turn
 		encounter.SetClock(prepared.Clock)
@@ -2176,6 +2180,17 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if len(emanation.suffocationTicks) > 0 {
 			payload["suffocation_ticks"] = emanation.suffocationTicks
+		}
+		if activeEncounter(encounter) && encounter.OilSquare != nil {
+			if !encounter.OilSquareFixture() || oilDistance >= 0 && (encounter.Space.DistanceFeet == nil || *encounter.Space.DistanceFeet != oilDistance || encounter.Round == initialRound && encounter.Turn == initialTurn && request.Intent.Kind != combat.EncounterMove && encounter.Budget.Moved != oilMoved) {
+				return nil, fmt.Errorf("Oil square movement requires a new actual occupancy ruling")
+			}
+		}
+		if len(emanation.oilTicks) > 0 {
+			payload["oil_square_damage"] = emanation.oilTicks
+			for _, tick := range emanation.oilTicks {
+				narrative += " " + tick.Reason
+			}
 		}
 		if len(emanation.burningTicks) > 0 {
 			payload["burning_ticks"] = emanation.burningTicks

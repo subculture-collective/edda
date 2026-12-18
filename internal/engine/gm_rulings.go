@@ -315,6 +315,18 @@ func (e *Engine) RulingScene(ctx context.Context, campaign, owner, actor uuid.UU
 	if err != nil {
 		return nil, err
 	}
+	scene.OilSquareRevision = game.OilSquareRevision(pc, encounter)
+	if scene.OilSquareRevision != "" {
+		if encounter.OilSquare != nil {
+			scene.OilSquareID = &encounter.OilSquare.ID
+			scene.OilSquareLit = encounter.OilSquare.Ignited
+		}
+		for _, a := range encounter.Actors {
+			if a.Player || !encounter.Unseen(a.ID) {
+				scene.OilSquareChoices = append(scene.OilSquareChoices, game.RulingExit{ID: a.ID, Name: a.Name})
+			}
+		}
+	}
 	scene.MovementRevision = game.MovementRulingRevision(pc, encounter)
 	scene.IceRevision = game.IceDeclarationRevision(pc, encounter)
 	if current, err := game.ReadMovementRuling(pc.Stats); err == nil && current != nil && current.Ice != "" {

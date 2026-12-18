@@ -265,3 +265,26 @@ func (h *ActionHandlers) DeclareMovementStep(w http.ResponseWriter, r *http.Requ
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
+func (h *ActionHandlers) DeclareOilSquare(w http.ResponseWriter, r *http.Request) {
+	campaign, user, gm, ok := h.rulingRequest(w, r)
+	if !ok {
+		return
+	}
+	service, ok := gm.(interface {
+		DeclareOilSquare(context.Context, uuid.UUID, uuid.UUID, game.OilSquareRuling) error
+	})
+	if !ok {
+		writeError(w, 503, "GM rulings unavailable")
+		return
+	}
+	var d game.OilSquareRuling
+	if !decodeRuling(w, r, &d) {
+		return
+	}
+	if err := service.DeclareOilSquare(r.Context(), campaign, user, d); err != nil {
+		h.writeRulingError(w, err, "Oil square scene not found")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

@@ -193,3 +193,7 @@ does not add damage. Destroyed objects are not targetable. Overlapping
 coatings and unqualified objects remain unavailable; no generic object
 geometry, ability score or alternate effect is invented. Oil-space
 dousing (#1729) is separate.
+
+### Ground Oil (bounded encounter fixture)
+
+A GM records one known level 5-foot square within 5 feet and its actual occupant set. Pouring an owned flask uses Utilize and consumes one flask; it does not light itself. A fresh current-square ruling and carried Tinderbox allow a separate Bonus Action ignition. Damage is fixed 5 Fire (normal damage handling) on actual entry or creature turn end, at most once per creature per actual turn. The source remains active through the igniter's end of turn two rounds later; the 12-second round-clock boundary at the start of that turn does not extinguish it early. Exposed flame extinguishes in heavy rain. A known stationary foe's own turn end is processed, and each ordinary paid PC step needs a new authoritative membership ruling. No coordinates, NPC repositioning, multi-actor geometry, or out-of-encounter occupancy are inferred. Unsupported movement and overlapping area owners fail closed.

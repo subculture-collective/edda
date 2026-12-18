@@ -961,3 +961,6 @@ and privately reports the actual other character and current saved location
 without moving the item. The spell mark ends and unrelated inscriptions stay.
 This bounded branch does not infer NPC inventory, cargo, unknown carriers,
 unheld stashes, in-encounter disclosure, or the separate recall effect.
+### Known level Oil square
+
+The `/rulings/oil-square` owner route (TUI `/gm oil-square FEET current|step [creature IDs]`) binds the adjudicated five-foot level square to its current location, encounter revision, and actual known membership. The declaration never consumes or ignites Oil. Initial membership is current, later declarations identify the same square; a next-step ruling may change only the walking actor's membership, never invent NPC movement. Changing current observed burning membership settles on an actual end-turn action. The server binds each ruling to its own private receipt, rejects forged/stale/replayed writes, and exposes known names only.

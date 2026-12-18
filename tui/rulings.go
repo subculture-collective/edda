@@ -78,7 +78,7 @@ func (a *App) enableRulings(user uuid.UUID) {
 	}
 }
 
-const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm backpack-volume ITEM-ID MILLIFTCUBED · /gm movement walk|climb|swim not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm script-read ITEM-ID FEET readable|unreadable clear|blocked known-effect|unknown-effect · /gm hearing (private current listener contacts) · /gm illusion JSON (sound or image declaration; then /confirm-gm) · /gm major-image JSON (sensory depiction; then /confirm-gm) · /gm major-image-move JSON (current live move; then /confirm-gm) · /gm silent-image or /gm silent-image-move JSON (visual-only source; then /confirm-gm) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm food 0 | /gm food 1|2|3 NUMBER discard | /gm food 4 NUMBER · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat"
+const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm backpack-volume ITEM-ID MILLIFTCUBED · /gm movement walk|climb|swim not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm script-read ITEM-ID FEET readable|unreadable clear|blocked known-effect|unknown-effect · /gm hearing (private current listener contacts) · /gm illusion JSON (sound or image declaration; then /confirm-gm) · /gm major-image JSON (sensory depiction; then /confirm-gm) · /gm major-image-move JSON (current live move; then /confirm-gm) · /gm silent-image or /gm silent-image-move JSON (visual-only source; then /confirm-gm) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm food 0 | /gm food 1|2|3 NUMBER discard | /gm food 4 NUMBER · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat · /gm oil-square FEET current|step [creature IDs]"
 
 func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 	if cmd, handled := a.updateDruidic(msg); handled {
@@ -181,6 +181,12 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		for i, o := range g.scene.WeatherFlames {
 			text += fmt.Sprintf("Flame %d. %s (%s). ", i+1, o.Name, o.Mode)
+		}
+		if g.scene.OilSquareRevision != "" {
+			text += "Known Oil square: use /gm oil-square FEET current|step [creature IDs]. "
+			for _, c := range g.scene.OilSquareChoices {
+				text += fmt.Sprintf("%s (%s). ", c.Name, c.ID)
+			}
 		}
 		if g.scene.IceRevision != "" {
 			text += fmt.Sprintf("Ice occupancy tracked: %t, currently on ice: %t. ", g.scene.IceTracked, g.scene.IceOccupied)
@@ -825,6 +831,37 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			}
 			summary = fmt.Sprintf("Known unlocked door %s, %s, %d feet away", d.Name, d.State, feet)
 			g.pending = func() tea.Msg { _, err := service.DeclareDoor(ctx, campaign, owner, d); return gmSavedMsg{err} }
+		case fields[1] == "oil-square" && len(fields) >= 4 && s.Location != nil && s.OilSquareRevision != "":
+			service, ok := service.(interface {
+				DeclareOilSquare(context.Context, uuid.UUID, uuid.UUID, game.OilSquareRuling) error
+			})
+			if !ok {
+				break
+			}
+			feet, err := strconv.Atoi(fields[2])
+			if err != nil || fields[3] != "current" && fields[3] != "step" {
+				break
+			}
+			members := []uuid.UUID{}
+			valid := true
+			for _, arg := range fields[4:] {
+				id, err := uuid.Parse(arg)
+				if err != nil {
+					valid = false
+					break
+				}
+				members = append(members, id)
+			}
+			if !valid {
+				break
+			}
+			level := true
+			d := game.OilSquareRuling{Actor: s.Actor, Location: *s.Location, Revision: s.OilSquareRevision, Square: s.OilSquareID, Distance: &feet, Level: &level, Size: 5, Members: members, Step: fields[3] == "step"}
+			if d.Validate() != nil {
+				break
+			}
+			summary = fmt.Sprintf("Confirm actual level 5-foot Oil square, %d feet, %s membership of %d known creatures", feet, fields[3], len(members))
+			g.pending = func() tea.Msg { return gmSavedMsg{service.DeclareOilSquare(ctx, campaign, owner, d)} }
 		case fields[1] == "ice" && len(fields) == 4 && s.Location != nil && s.IceRevision != "":
 			movement, ok := service.(interface {
 				DeclareMovementStep(context.Context, uuid.UUID, uuid.UUID, game.MovementRuling) error

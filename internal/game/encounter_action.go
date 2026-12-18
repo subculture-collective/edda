@@ -112,6 +112,11 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return nil, err
 		}
 	}
+	if result.Preview.Available {
+		if err := bindOilSquare(ctx, database, campaign.ID, pc, encounter, result, intent); err != nil {
+			return nil, err
+		}
+	}
 	championInitiative := false
 	if intent.Kind == combat.EncounterStart && intent.EntryID == "" {
 		sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)

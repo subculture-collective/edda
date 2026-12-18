@@ -417,6 +417,7 @@ type TurnBudget struct {
 type Encounter struct {
 	// Actual current location precipitation is re-read from its GM owner.
 	SceneWeather                  string       `json:"-"`
+	OilSquare                     *OilSquare   `json:"oil_square,omitempty"`
 	Ice                           *SlipperyIce `json:"slippery_ice,omitempty"`
 	iceStep                       string
 	iceStepKind                   string

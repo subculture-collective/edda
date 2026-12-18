@@ -186,6 +186,8 @@ func ApplyEmanationTrigger(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 // emanationRun resolves Spirit Guardians through one confirmation and collects
 // what it committed.
 type emanationRun struct {
+	oilMembership        *game.OilSquareRuling
+	oilTicks             []srd521.OilSquareDamageReceipt
 	tx                   pgx.Tx
 	campaignID, actionID uuid.UUID
 	dice                 srd521.Dice
@@ -245,6 +247,9 @@ func (r *emanationRun) resolve(ctx context.Context, encounter *combat.Encounter,
 // stepped follows one committed 5-foot step: it records the new membership
 // and forces the save of each creature the step brought inside.
 func (r *emanationRun) stepped(ctx context.Context, encounter *combat.Encounter, kind string) error {
+	if activeEncounter(encounter) && encounter.OilSquare != nil && !encounter.Active().Player {
+		return fmt.Errorf("Oil square needs an authoritative NPC movement ruling")
+	}
 	if encounter.Emanation == nil {
 		return nil
 	}

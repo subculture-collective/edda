@@ -17,6 +17,10 @@ import (
 // No undeclared route facts or hidden destination names are returned.
 type RulingScene struct {
 	TravelMount            *MountPlan                `json:"travel_mount,omitempty"`
+	OilSquareRevision      string                    `json:"oil_square_revision,omitempty"`
+	OilSquareID            *uuid.UUID                `json:"oil_square_id,omitempty"`
+	OilSquareLit           bool                      `json:"oil_square_lit,omitempty"`
+	OilSquareChoices       []RulingExit              `json:"oil_square_choices,omitempty"`
 	AltitudeRevision       string                    `json:"altitude_revision,omitempty"`
 	Altitude               *AltitudeResidence        `json:"altitude_residence,omitempty"`
 	AltitudeAcclimated     bool                      `json:"altitude_acclimated,omitempty"`
