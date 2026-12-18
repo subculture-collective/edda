@@ -186,7 +186,7 @@ func TestCreationChoiceResolvesOnceAndGrantsAtOrBelowClassLevel(t *testing.T) {
 				t.Fatalf("%s took %s", subclass.Class, other.ID)
 			}
 		}
-		for _, bad := range [][2]string{{ChooseSubclass, ""}, {ChooseSubclass, "champion"}, {ChooseStartingEquipment, "a"}, {ChooseStartingEquipment, subclass.ID}} {
+		for _, bad := range [][2]string{{ChooseSubclass, ""}, {ChooseSubclass, "battle-master"}, {ChooseStartingEquipment, "a"}, {ChooseStartingEquipment, subclass.ID}} {
 			if _, err := ResolveCreationChoice(sheet, subclass.Class, 3, bad[0], bad[1]); err == nil {
 				t.Fatalf("%s resolved %v", subclass.Class, bad)
 			}
@@ -207,7 +207,9 @@ func TestCreationChoiceResolvesOnceAndGrantsAtOrBelowClassLevel(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(after.CreationChoices) != 0 || len(after.Capabilities) != len(want)+1 || slices.ContainsFunc(after.Capabilities, func(c Capability) bool { return c.Playable }) {
+		if len(after.CreationChoices) != 0 || len(after.Capabilities) != len(want)+1 || slices.ContainsFunc(after.Capabilities, func(c Capability) bool {
+			return c.Playable != (subclass.ID == "champion" && (c.ID == ImprovedCritical || c.ID == RemarkableAthlete))
+		}) {
 			t.Fatalf("%s: %+v", subclass.ID, after.Capabilities)
 		}
 		if _, err := ResolveCreationChoice(after, subclass.Class, 3, ChooseSubclass, subclass.ID); err == nil {
@@ -280,7 +282,7 @@ func TestCreationChoiceFixtureRejectsUnsupportedBuilds(t *testing.T) {
 		"later equipment":           {"druid", 3, func(b *Build, _ *creationVitals) { b.CreationChoices.EquipmentPackage = "a" }},
 		"unknown saved package":     {"wizard", 1, func(b *Build, _ *creationVitals) { b.CreationChoices.EquipmentPackage = "c" }},
 		"unknown Fighter package":   {"fighter", 1, func(b *Build, _ *creationVitals) { b.CreationChoices.EquipmentPackage = "d" }},
-		"Fighter at level 3":        {"fighter", 3, func(*Build, *creationVitals) {}},
+		"unsupported Fighter path":  {"fighter", 3, func(b *Build, _ *creationVitals) { b.CreationChoices.Subclass = "battle-master" }},
 		"cleric equipment":          {"cleric", 1, func(*Build, *creationVitals) {}},
 		"bard equipment":            {"bard", 1, func(*Build, *creationVitals) {}},
 		"unsupported class":         {"wizard", 1, func(b *Build, _ *creationVitals) { b.Class = "monk" }},

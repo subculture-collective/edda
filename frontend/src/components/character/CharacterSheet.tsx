@@ -66,19 +66,19 @@ export function CharacterSheet({ campaignId, className, initialPreview }: Charac
   if (character.rules_version === 'srd-5.2.1') {
     return <HudPanel title={character.name} accent="vitals" className={className}>
       <p className="mb-3 text-sm text-pewter">{character.description} · HP {character.hp} / {character.max_hp}</p>
-      {character.status === "active" && campaign?.campaign?.id === activeCampaignId && <OwnerRulings key={activeCampaignId + character.id} campaign={campaign.campaign} actor={character.id} />}
+      {character.status === "active" && campaign?.campaign?.id === activeCampaignId && <OwnerRulings key={'ownerrulings:' + activeCampaignId + ':' + character.id} campaign={campaign.campaign} actor={character.id} />}
       {character.sheet && activeCampaignId && <EquipmentPacks key={"pack" + activeCampaignId + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet?.capabilities.some(entry => entry.id === 'arcane-recovery' && entry.playable) &&
         <ArcaneRecovery key={'arcane-recovery:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet?.capabilities.some(entry => entry.id === 'pact-of-the-tome' && entry.playable) &&
-        <BookOfShadows key={activeCampaignId + character.id} campaignId={activeCampaignId} actorId={character.id} />}
-      {character.sheet && activeCampaignId && <MissileWand key={activeCampaignId + character.id} campaignId={activeCampaignId} actorId={character.id} />}
+        <BookOfShadows key={'bookofshadows:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
+      {character.sheet && activeCampaignId && <MissileWand key={'missilewand:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet && activeCampaignId && <DaggerAttack key={'dagger:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet?.spellcasting && character.sheet.capabilities.some(entry => entry.id === 'metamagic-options') &&
-        <MetamagicCast key={activeCampaignId + character.id} campaignId={activeCampaignId} actorId={character.id} casting={character.sheet.spellcasting} />}
+        <MetamagicCast key={'metamagiccast:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} casting={character.sheet.spellcasting} />}
       {activeCampaignId && character.sheet?.capabilities.some(c => c.id === 'remarkable-athlete' && c.playable) &&
         <ChampionInitiative key={'champion:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
-      {character.sheet?.scope.startsWith('multiclass-') && activeCampaignId && <MulticlassAdvancement key={activeCampaignId + character.id} campaignId={activeCampaignId} actorId={character.id} />}
+      {character.sheet?.scope.startsWith('multiclass-') && activeCampaignId && <MulticlassAdvancement key={'multiclassadvancement:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet?.scope.startsWith('ranger-') && character.sheet.scope.endsWith('-features-isolated-fixture') &&
         character.sheet.capabilities.some(entry => entry.id === 'weapon-mastery') &&
         <HunterChoices mastery key={'mastery:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
