@@ -90,6 +90,7 @@ var arcaneWave3Spells = []CohortSpell{
 	{ID: InstantSummonsSpell, Label: "Instant Summons", Level: 6, Casting: CastingMinute, Ritual: true, Somatic: true, Costly: true, MaterialText: "a separate sapphire worth 1,000+ GP, retained"},
 	{ID: GlibnessSpell, Label: "Glibness", Level: 8, Casting: CastingAction},
 	{ID: SpeakDeadSpell, Label: "Speak with Dead", Level: 3, Casting: CastingAction, RangeFeet: 10, Somatic: true, MaterialText: "burning incense"},
+	{ID: IllusoryScriptSpell, Label: "Illusory Script", Level: 1, Casting: CastingMinute, Ritual: true, Somatic: true, NoVerbal: true, Costly: true, MaterialText: "ink worth 10+ GP, consumed"},
 	{ID: ContactOtherPlaneSpell, Label: "Contact Other Plane", Level: 5, Casting: CastingMinute, Ritual: true},
 	{ID: IdentifySpell, Label: "Identify", Level: 1, Casting: CastingMinute, Ritual: true, Somatic: true, Costly: true, MaterialText: "a pearl worth 100+ GP, retained"},
 	{ID: LegendLoreSpell, Label: "Legend Lore", Level: 5, Casting: CastingTenMinutes, Somatic: true, Costly: true, MaterialText: "incense worth 250+ GP, consumed; four ivory strips worth 50+ GP each, retained"},
@@ -107,7 +108,7 @@ var arcaneWave3Spells = []CohortSpell{
 // answer or a small saved effect, not damage or a condition.
 func IsArcaneUtility(id string) bool {
 	switch id {
-	case ScryingSpell, MagicMouthSpell, InstantSummonsSpell, GlibnessSpell, SpeakDeadSpell, ContactOtherPlaneSpell, IdentifySpell, LegendLoreSpell, PrestidigitationSpell, AugurySpell, DivinationSpell, ContinualFlameSpell:
+	case IllusoryScriptSpell, ScryingSpell, MagicMouthSpell, InstantSummonsSpell, GlibnessSpell, SpeakDeadSpell, ContactOtherPlaneSpell, IdentifySpell, LegendLoreSpell, PrestidigitationSpell, AugurySpell, DivinationSpell, ContinualFlameSpell:
 		return true
 	}
 	return IsPaladinWave3Utility(id)
@@ -127,6 +128,10 @@ func IsRepeatSpell(id string) bool {
 // arcaneWave3Choices are the third wave's explicit options.
 func arcaneWave3Choices(id string) []SpellChoice {
 	switch id {
+	case MagicMouthSpell:
+		return []SpellChoice{{ID: MagicMouthTrigger, Label: "Resolve an observed trigger (no action or slot)", Slotless: true}}
+	case IllusoryScriptSpell:
+		return []SpellChoice{{ID: ScriptDismiss, Label: "Dismiss a live script you wrote; no action or slot", Slotless: true}}
 	case VampiricTouchSpell:
 		return []SpellChoice{{ID: CohortRepeat, Label: "Attack again with your Vampiric Touch (Magic action; no slot)", Slotless: true}}
 	case SunbeamSpell:

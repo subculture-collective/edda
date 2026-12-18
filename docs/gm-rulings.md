@@ -782,3 +782,83 @@ is not supported for an active tracked food chronology.
 Web: GM rulings → Daily food settlement. TUI: /gm food 0,
 /gm food 1|2|3 NUMBER discard, or /gm food 4 NUMBER; then /confirm-gm
 or /cancel-gm. Refresh /gm for the last private receipt.
+### Sending: known contact and private reply
+
+An entitled Wizard can use `PUT /campaigns/{id}/character/spell-sending`
+to stage a contact, then a draft. The campaign owner supplies the trusted
+contact, including whether the recipient is on the same plane and would
+recognize the Wizard. For a creature the Wizard met, use:
+
+```json
+{"actor_id":"<Wizard UUID>","mode":"contact","contact":{"recipient_id":"<known NPC UUID>","met":true,"same_plane":true,"recognizes_sender":true}}
+```
+
+For a described creature set `met: false` and name a known NPC in
+`firsthand_witness_id`, with `witness_met: true` and
+`witness_described: true`. This records the GM's adjudication that the witness
+met the creature and described it to this Wizard. A draft uses
+`{"actor_id":"<Wizard UUID>","mode":"draft","text":"Up to 25 words."}`.
+The ordinary spell preview and confirm (or `/spell sending slot=3 1`) commits
+one cast. Distance, shared language, visibility, and physical barriers don't
+gate Sending. An explicit different-plane contact rolls one d20: on a 1 the
+paid cast does not deliver, and only the caster’s private receipt reports the
+failure. Same-plane contact never makes this roll.
+
+The GM, acting as the exact NPC recipient, may read with `mode: "received"`
+and the cast and recipient UUIDs. That receipt names the sender only if the
+recipient recognizes them. To reply immediately, use the same IDs and
+`mode: "reply"` with explicit `text`. An intervening confirmed action or
+elapsed campaign second closes the reply window. No reply is generated on the
+NPC's behalf. The same recipient can use `mode: "block"` with the exact cast
+and recipient IDs immediately upon successful delivery. This blocks Sending
+from that caster to that recipient for exactly eight hours. A repeated block
+request for the same delivery never restarts the clock. The block is not
+shown in preview; if a subsequent cast is confirmed while blocked, it still
+spends its slot and privately reports that the sender is blocked. It does not
+deliver or roll for a different-plane failure. The Wizard uses the spell's **Read the private reply** option or
+`/spell sending:read-reply 1`; reading spends no action or slot. Neither text
+appears in public history or the public character record.
+### Magic Mouth: observed triggers
+
+A Magic Mouth implant can replay its existing spoken words after a confirmed
+event. When authoring the original declaration, include
+`"playback":{"spoken_volume":"a low speaking voice","mouth_like":true}`
+to record the GM-attested volume and whether the object has a mouth-like
+feature. Playback retains the original caster’s voice and this exact volume.
+Older implants without these facts stay unavailable for playback.
+
+When the actual visual or audible event occurs, the GM can stage it with
+`PUT /campaigns/{id}/character/magic-mouth-trigger`:
+
+```json
+{"actor_id":"<caster and current object holder UUID>","observation":{"event_id":"<unique occurrence UUID>","cast_id":"<implant action UUID>","object_id":"<marked item UUID>","sense":"audible","object_distance_feet":30,"perceived_from_object":true,"matches_trigger":true,"witness_heard":true}}
+```
+
+Distance is from the **marked object**, not the caster. The GM attests that
+the event actually occurred, was perceptible from the object in the stated
+sense, and matched the implant’s existing trigger text. That text isn’t run as
+an instruction or used to invent an event. An observation is scoped to the
+current scene, campaign second and turn. The same occurrence cannot retrigger
+the same implant. An unmatched, out-of-range, or stale event leaves it intact.
+
+To record playback, select **Resolve an observed trigger** in the spell menu
+or use `/spell magic-mouth:observe-trigger 1`. This spends no action, slot,
+material, or campaign time. If the witness heard it, their private receipt
+records the original words, volume, voice and position. No audio is generated.
+A one-shot implant ends after recitation even when nobody hears it. Repeatable
+implants remain available for distinct qualifying events. Public action history
+never contains the spoken message or the trigger details.
+### Conjure Minor Elementals: ground in the Emanation
+
+For the isolated Druid or Wizard cast, set `ground_path: true` on a known
+foe’s existing trusted encounter space ruling only when an unobstructed
+ground-level route between that foe and the caster is confirmed. The existing
+exact distance is still required. The movement owner charges one extra foot
+per foot walked inside the caster’s 15-foot Emanation, including just the
+inside portion of a step crossing the boundary. Overlapping Difficult Terrain
+does not charge twice. The caster and allies are unaffected, as are creatures
+under Freedom of Movement and paths that are airborne or unknown. Movement
+without a resolved path is not interpreted as ground movement.
+
+This uses the actual caster’s live Concentration and ends on its loss or at
+its ten-minute expiry. It does not change the extra damage or slot scaling.

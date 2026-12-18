@@ -590,3 +590,59 @@ func TestTUILamp(t *testing.T) {
 		t.Fatal("lamp retry", m.requests)
 	}
 }
+
+type berryMock struct {
+	packMock
+	recipient uuid.UUID
+}
+
+func (m *berryMock) PreviewGoodberry(_ context.Context, _, id uuid.UUID, give bool) (*game.ActionPreview, error) {
+	entry := id.String() + ":eat"
+	var targets []game.ActionTarget
+	if give {
+		entry = id.String() + ":give"
+		targets = []game.ActionTarget{{ID: m.recipient, Label: "Known recipient"}}
+	}
+	return &game.ActionPreview{Available: true, ExpectedRevision: "berry-live", Intent: game.ActionIntent{Kind: srd521.ItemUse, EntryID: entry}, Targets: targets, Options: []string{"Actual Goodberry"}}, nil
+}
+func TestTUIGoodberry(t *testing.T) {
+	m := &berryMock{recipient: uuid.New()}
+	m.fail = true
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 400, Height: 80})
+	a = model.(App)
+	send := func(input string) {
+		t.Helper()
+		var cmd tea.Cmd
+		model, cmd = a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	id := uuid.New().String()
+	send("/berry-give " + id)
+	send("/confirm-berry")
+	if len(m.requests) != 0 {
+		t.Fatal("give listed target but confirmed")
+	}
+	send("/berry-give " + id + " " + m.recipient.String())
+	send("/cancel-berry")
+	send("/confirm-berry")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel gave item")
+	}
+	send("/berry-give " + id + " " + m.recipient.String())
+	send("/confirm-berry")
+	m.fail = false
+	send("/confirm-berry")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].TargetID != m.recipient || m.requests[0].Intent.EntryID != id+":give" {
+		t.Fatal("give retry", m.requests)
+	}
+	send("/berry-eat " + id)
+	send("/confirm-berry")
+	if len(m.requests) != 3 || m.requests[2].Intent.EntryID != id+":eat" || m.requests[2].TargetID != uuid.Nil {
+		t.Fatal("eat target or action", m.requests)
+	}
+}

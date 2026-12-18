@@ -61,8 +61,10 @@ func PlayerItemProperties(raw []byte) map[string]any {
 		return map[string]any{}
 	}
 	delete(fields, srd521.MagicMouthItemKey)
+	delete(fields, srd521.MagicMouthEventsKey)
 	delete(fields, srd521.InstantSummonsObjectKey)
 	delete(fields, srd521.InstantSummonsGemKey)
+	delete(fields, srd521.ScriptItemKey)
 	if fields["srd521_id"] == srd521.MissileWandID {
 		delete(fields, srd521.ItemChargesKey)
 		delete(fields, srd521.ItemRechargedKey)
@@ -250,6 +252,12 @@ func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.Pl
 	projectContactChoices(pc.Stats, now, sheet)
 	projectDeadChoices(pc.Stats, now, sheet)
 	if err := projectGlibnessChoices(ctx, database, campaignID, pc.Stats, now, sheet); err != nil {
+		return err
+	}
+	if err := ProjectScriptRead(ctx, database, domain.Campaign{ID: campaignID}, actor, sheet, now); err != nil {
+		return err
+	}
+	if err := ProjectScriptDismiss(ctx, database, domain.Campaign{ID: campaignID}, actor, sheet, now); err != nil {
 		return err
 	}
 	// A Wild Shape form's Armor Class is the base Shield of Faith adds to.

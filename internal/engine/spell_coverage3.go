@@ -50,7 +50,8 @@ func confirmCoverage3(pc domain.PlayerCharacter, plan *game.CohortPlan, targets 
 		// slot level) and are read on each weapon attack; a new Concentration
 		// ends the effects of the earlier one.
 		endConcentrationEffects(encounter)
-		outcome = fmt.Sprintf("is circled by elemental spirits in a 15-foot Emanation for up to 10 minutes while you concentrate: a weapon attack you make that hits a creature in it deals an extra %dd8 Acid, Cold, Fire or Lightning damage, the type chosen with the attack", srd521.MinorElementalsDice(r.SlotLevel))
+		encounter.SetMinorElementalsGround(r.After)
+		outcome = fmt.Sprintf("is circled by elemental spirits in a 15-foot Emanation for up to 10 minutes while you concentrate: a weapon attack you make that hits a creature in it deals an extra %dd8 Acid, Cold, Fire or Lightning damage, the type chosen with the attack; enemies pay Difficult Terrain for the ground inside the Emanation on a ruled ground path", srd521.MinorElementalsDice(r.SlotLevel))
 	default:
 		return ErrActionRefresh
 	}

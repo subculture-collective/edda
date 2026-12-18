@@ -32,6 +32,9 @@ type toolEngine interface {
 }
 
 func (r *packRequest) command() string {
+	if strings.HasSuffix(r.Intent.EntryID, ":eat") || strings.HasSuffix(r.Intent.EntryID, ":give") {
+		return "berry"
+	}
 	if srd521.IsEquipment(r.Intent.Kind) {
 		return "armor"
 	}
@@ -103,6 +106,9 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, true
 		}
 		command, what, usage := "weapon-attack", "weapon", "/weapon-attack ITEM-ID TARGET-ID [light|nick|throw+finesse-strength|throw+finesse-dexterity|elemental-acid|elemental-cold|elemental-fire|elemental-lightning|tactical-push|tactical-sap|tactical-slow]"
+		if strings.HasSuffix(m.p.Intent.EntryID, ":give") {
+			command, what, usage = "berry", "Goodberry recipient", "/berry-give BERRY-ID TARGET-ID"
+		}
 		if m.p.Intent.Kind == combat.EncounterUnarmed {
 			command, what, usage = "champion-unarmed", "Champion Unarmed Strike", "/champion-unarmed TARGET-ID"
 		}
@@ -143,7 +149,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		a.turnBusy = false
 		if m.err != nil || m.p == nil || !m.p.Available {
-			if m.p != nil && (srd521.IsEquipment(m.p.Intent.Kind) || m.p.Intent.Kind == srd521.AdvanceLevel || m.p.Intent.Kind == combat.EncounterEndTurn || m.p.Intent.Kind == srd521.HeroicWarrior || strings.HasSuffix(m.p.Intent.EntryID, ":consult") || strings.Contains(m.p.Intent.EntryID, ":write-") || strings.Contains(m.p.Intent.EntryID, ":lamp-")) {
+			if m.p != nil && (srd521.IsEquipment(m.p.Intent.Kind) || m.p.Intent.Kind == srd521.AdvanceLevel || m.p.Intent.Kind == combat.EncounterEndTurn || m.p.Intent.Kind == srd521.HeroicWarrior || strings.HasSuffix(m.p.Intent.EntryID, ":consult") || strings.Contains(m.p.Intent.EntryID, ":write-") || strings.HasSuffix(m.p.Intent.EntryID, ":eat") || strings.HasSuffix(m.p.Intent.EntryID, ":give") || strings.Contains(m.p.Intent.EntryID, ":lamp-")) {
 				a.systemSay(m.p.Reason)
 			} else {
 				a.systemSay("Action unavailable. Refresh and preview again.")
@@ -176,7 +182,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, false
 		}
 		switch f[0] {
-		case "/lamp", "/confirm-lamp", "/cancel-lamp", "/don", "/doff", "/confirm-armor", "/cancel-armor", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack", "/champion-initiative", "/confirm-champion-initiative", "/cancel-champion-initiative", "/champion-unarmed", "/confirm-champion-unarmed", "/cancel-champion-unarmed", "/champion-end-turn", "/confirm-champion-end-turn", "/cancel-champion-end-turn", "/heroic-warrior", "/confirm-heroic-warrior", "/cancel-heroic-warrior":
+		case "/berry-eat", "/berry-give", "/confirm-berry", "/cancel-berry", "/lamp", "/confirm-lamp", "/cancel-lamp", "/don", "/doff", "/confirm-armor", "/cancel-armor", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack", "/champion-initiative", "/confirm-champion-initiative", "/cancel-champion-initiative", "/champion-unarmed", "/confirm-champion-unarmed", "/cancel-champion-unarmed", "/champion-end-turn", "/confirm-champion-end-turn", "/cancel-champion-end-turn", "/heroic-warrior", "/confirm-heroic-warrior", "/cancel-heroic-warrior":
 		default:
 			return nil, false
 		}
@@ -216,6 +222,31 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 				}
 			}
 			a.systemSay("Use /lamp LAMP-ID ignite or extinguish.")
+			return nil, true
+		}
+		if f[0] == "/berry-eat" || f[0] == "/berry-give" {
+			reader, ok := a.engine.(interface {
+				PreviewGoodberry(context.Context, uuid.UUID, uuid.UUID, bool) (*game.ActionPreview, error)
+			})
+			give := f[0] == "/berry-give"
+			if ok && (len(f) == 2 || give && len(f) == 3) {
+				id, err := uuid.Parse(f[1])
+				target := uuid.Nil
+				if err == nil && len(f) == 3 {
+					target, err = uuid.Parse(f[2])
+				}
+				if err == nil {
+					a.turnBusy = true
+					return func() tea.Msg {
+						p, err := reader.PreviewGoodberry(ctx, campaign, id, give)
+						if give {
+							return weaponAttackPreparedMsg{packPreparedMsg{campaign, p, err}, target}
+						}
+						return packPreparedMsg{campaign, p, err}
+					}, true
+				}
+			}
+			a.systemSay("Use /berry-eat BERRY-ID or /berry-give BERRY-ID [TARGET-ID].")
 			return nil, true
 		}
 		if f[0] == "/don" || f[0] == "/doff" {

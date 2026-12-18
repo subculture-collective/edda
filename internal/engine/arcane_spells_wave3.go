@@ -33,6 +33,8 @@ func confirmUtility(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		return confirmGlibness(ctx, tx, campaignID, pc, plan, request, r)
 	case srd521.SpeakDeadSpell:
 		return confirmSpeakDead(ctx, tx, campaignID, pc, plan, first, request, r)
+	case srd521.IllusoryScriptSpell:
+		return confirmScript(ctx, tx, campaignID, pc, plan, first, request, r)
 	case srd521.ContactOtherPlaneSpell:
 		return confirmContactOtherPlane(ctx, tx, campaignID, pc, plan, request, r, dice)
 	case srd521.IdentifySpell:

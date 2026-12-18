@@ -219,6 +219,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Casting", Outcome: fmt.Sprintf("Slow: your gestures are too slow (d100 %d, %d or less fails); the spell fails and nothing is refunded", slow.Percent, srd521.SlowSomaticFailurePercent)})
 	case plan.Choice == srd521.CohortEnd:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Warding Bond", Outcome: "dismissed"})
+	case spell.ID == srd521.DispelMagicLow:
+		if err := confirmDispelLow(ctx, tx, campaignID, first, plan.DispelLinks[first.ID], plan.DispelHigher, sheet, r, dice); err != nil {
+			return nil, err
+		}
 	case spell.ID == srd521.EnsnaringStrikeSpell:
 		dc := srd521.SpellSaveDC(sheet)
 		ended, err := confirmEnsnaringStrike(ctx, tx, campaignID, pc, first, encounter, request, r, dc, dice)
@@ -296,6 +300,57 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			outcome = "adjudicated magic is sensed within 30 feet; study visible auras with a Magic action"
 		}
 		result(first, outcome)
+	case spell.ID == srd521.SendingSpell:
+		if plan.Sending == nil {
+			return nil, ErrActionRefresh
+		}
+		stage := *plan.Sending
+		if plan.Choice == srd521.MessageReadReply {
+			if stage.Last == nil || !game.ValidSending(stage.Last.Reply) {
+				return nil, ErrActionRefresh
+			}
+			r.Results = append(r.Results, srd521.CohortResult{Target: "Private reply", Outcome: stage.Last.Reply})
+			break
+		}
+		if stage.Contact == nil || !stage.Contact.Valid() || first.ID != stage.Contact.Recipient || !game.ValidSending(stage.Draft) {
+			return nil, ErrActionRefresh
+		}
+		if stage.Blocks[first.ID].Active(r.TimeAfter) {
+			stage.Draft = ""
+			if err := saveSpellEnvelope(ctx, tx, campaignID, pc.ID, game.SendingStateKey, stage); err != nil {
+				return nil, err
+			}
+			r.Results = append(r.Results, srd521.CohortResult{Target: "Private delivery", Outcome: "Sending failed. The recipient has blocked your Sending spells."})
+			break
+		}
+		face, arrives, err := srd521.SendingArrival(*stage.Contact.SamePlane, dice)
+		if err != nil {
+			return nil, err
+		}
+		if face != 0 {
+			r.Dice, r.Total = []int{face}, face
+		}
+		if !arrives {
+			stage.Draft = ""
+			if err := saveSpellEnvelope(ctx, tx, campaignID, pc.ID, game.SendingStateKey, stage); err != nil {
+				return nil, err
+			}
+			r.Results = append(r.Results, srd521.CohortResult{Target: "Private delivery", Outcome: "Sending did not reach the recipient."})
+			break
+		}
+		var lastTurn int
+		if err := tx.QueryRow(ctx, `SELECT COALESCE(MAX(turn_number),0) FROM session_logs WHERE campaign_id=$1`, campaignID).Scan(&lastTurn); err != nil {
+			return nil, err
+		}
+		stage.Last = &game.SendingDelivery{Turn: lastTurn + 1, MessageDelivery: game.MessageDelivery{Cast: request.ActionID, Recipient: first.ID, Scene: stage.Contact.Scene, SentAt: r.TimeAfter, ExpiresAt: r.TimeAfter + 1, Whisper: stage.Draft}, To: stage.Contact.To}
+		if *stage.Contact.Recognizes {
+			stage.Last.PerceivedSender = pc.Name
+		}
+		stage.Draft = ""
+		if err := saveSpellEnvelope(ctx, tx, campaignID, pc.ID, game.SendingStateKey, stage); err != nil {
+			return nil, err
+		}
+		r.Results = append(r.Results, srd521.CohortResult{Target: "Private delivery", Outcome: "Sending delivered. The creature understands and can answer immediately."})
 	case spell.ID == srd521.MessageSpell:
 		if plan.Message == nil {
 			return nil, ErrActionRefresh

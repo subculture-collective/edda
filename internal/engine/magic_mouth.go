@@ -13,6 +13,9 @@ import (
 )
 
 func confirmMagicMouth(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, first game.CohortTarget, request PreparedAction, r *srd521.CohortCastReceipt) error {
+	if plan.Choice == srd521.MagicMouthTrigger {
+		return confirmMagicMouthTrigger(ctx, tx, campaign, pc, plan, first, r)
+	}
 	p := plan.MagicMouth
 	if p == nil || first.Kind != "item" || first.ID != p.Declaration.Object || plan.Material == nil || plan.Material.ID == first.ID {
 		return ErrActionRefresh
@@ -32,6 +35,6 @@ func confirmMagicMouth(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc do
 		return err
 	}
 	r.MagicMouth = &mark
-	r.Results = append(r.Results, srd521.CohortResult{Target: first.Name, Outcome: fmt.Sprintf("Your message (%d seconds) is implanted until dispelled: %s. Your %s trigger: %s. Repeat: %t. Jade dust is consumed. Trigger observation and playback are not qualified.", p.Declaration.DeliverySeconds, p.Declaration.Message, p.Declaration.TriggerSense, p.Declaration.Trigger, *p.Declaration.Repeat)})
+	r.Results = append(r.Results, srd521.CohortResult{Target: first.Name, Outcome: fmt.Sprintf("Your message (%d seconds) is implanted until dispelled: %s. Your %s trigger: %s. Repeat: %t. Jade dust is consumed. Playback requires an authorized observation of the trigger.", p.Declaration.DeliverySeconds, p.Declaration.Message, p.Declaration.TriggerSense, p.Declaration.Trigger, *p.Declaration.Repeat)})
 	return nil
 }

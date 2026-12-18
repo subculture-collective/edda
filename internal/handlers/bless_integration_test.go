@@ -521,7 +521,7 @@ func TestIntegrationPaladinBlessOwnSlotAndFourRecipients(t *testing.T) {
 	f.rollsBack(req, nil, append(append([][2]string{}, actionStages...), [2]string{"concentration_recipients", "INSERT"})...)
 	req, result := f.races(req)
 	r := receiptAs[srd521.EffectReceipt](t, result)
-	if r.After == nil || r.After.BlessSlot != 2 || len(r.After.RecipientIDs) != 4 || f.ledger().SlotsSpent[1] != 1 ||
+	if r.After == nil || r.After.BlessSlot != 2 || r.After.CastSlotLevel != 2 || len(r.After.RecipientIDs) != 4 || f.ledger().SlotsSpent[1] != 1 ||
 		f.number(`SELECT count(*) FROM concentration_recipients WHERE cast_id=$1`, req.ActionID) != 4 {
 		t.Fatalf("actual cast: %+v", r)
 	}
@@ -538,7 +538,7 @@ func TestIntegrationPaladinBlessOwnSlotAndFourRecipients(t *testing.T) {
 	}
 	// Reprojection must retain the Paladin's own cast without a Cleric Casting.Choices fixture.
 	sheet := f.sheet()
-	if sheet.Concentration == nil || sheet.Concentration.BlessSlot != 2 {
+	if sheet.Concentration == nil || sheet.Concentration.BlessSlot != 2 || sheet.Concentration.CastSlotLevel != 2 {
 		t.Fatalf("reload: %+v", sheet.Concentration)
 	}
 }

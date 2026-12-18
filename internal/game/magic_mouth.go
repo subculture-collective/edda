@@ -10,9 +10,13 @@ import (
 type MagicMouthPlan struct {
 	Declaration srd521.MagicMouthDeclaration
 	Marks       []srd521.MagicMouthMark
+	Trigger     *MagicMouthTriggered
 }
 
 func prepareMagicMouth(ctx context.Context, db statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan, lock bool) (string, error) {
+	if plan.Choice == srd521.MagicMouthTrigger {
+		return prepareMagicMouthTrigger(ctx, db, campaign, pc, plan, lock)
+	}
 	const reason = "Magic Mouth needs your GM-attested spoken declaration for a single known visible object within 30 feet, not worn or carried by another creature."
 	if pc.CurrentLocationID == nil {
 		return reason, nil

@@ -143,8 +143,11 @@ type CohortSpell struct {
 	NoVerbal bool
 }
 
+const DispelMagicLow = "dispel-magic"
+
 var cohortSpells = []CohortSpell{
 	{ID: MagicAuraSpell, Label: "Arcanist’s Magic Aura", Level: 2, Casting: CastingAction, RangeFeet: 5, Somatic: true, MaterialText: "a small square of silk"},
+	{ID: DispelMagicLow, Label: "Dispel Magic", Level: 3, Casting: CastingAction, Somatic: true, RangeFeet: 120},
 	{ID: SacredFlameSpell, Label: "Sacred Flame", Casting: CastingAction, RangeFeet: 60, Somatic: true},
 	{ID: SpareTheDyingSpell, Label: "Spare the Dying", Casting: CastingAction, RangeFeet: 15, Somatic: true},
 	{ID: AidSpell, Label: "Aid", Level: 2, Casting: CastingAction, RangeFeet: 30, Somatic: true, MaterialText: "a strip of white cloth", MaxTargets: 3},
@@ -156,6 +159,7 @@ var cohortSpells = []CohortSpell{
 	{ID: LocateObjectSpell, Label: "Locate Object", Level: 2, Casting: CastingAction, Concentration: 600, RangeFeet: LocateObjectRangeFeet, Somatic: true, MaterialText: "a forked twig"},
 	{ID: MagicWeaponSpell, Label: "Magic Weapon", Level: 2, Casting: CastingBonusAction, RangeFeet: 5, Somatic: true},
 	{ID: WardingBondSpell, Label: "Warding Bond", Level: 2, Casting: CastingAction, RangeFeet: 5, Somatic: true, MaterialText: "a pair of platinum rings worth 50+ GP each, worn by you and the target", Costly: true},
+	{ID: SendingSpell, Label: "Sending", Level: 3, Casting: CastingAction, Somatic: true, MaterialText: "a copper wire"},
 	{ID: GuidanceSpell, Label: "Guidance", Casting: CastingAction, Concentration: 60, RangeFeet: 5, Somatic: true},
 	{ID: MendingSpell, Label: "Mending", Casting: CastingMinute, RangeFeet: 5, Somatic: true, MaterialText: "two lodestones"},
 	{ID: ResistanceSpell, Label: "Resistance", Casting: CastingAction, Concentration: 60, RangeFeet: 5, Somatic: true},
@@ -240,6 +244,8 @@ func (s CohortSpell) Choices() []SpellChoice {
 			SpellChoice{CohortFamiliarDismiss, "Dismiss your familiar to a pocket dimension (Magic action; no cost)", true},
 			SpellChoice{CohortFamiliarDismissForever, "Dismiss your familiar forever (Magic action; no cost)", true},
 			SpellChoice{CohortFamiliarReappear, "Have your dismissed familiar reappear within 30 feet (Magic action; no cost)", true})
+	case SendingSpell:
+		out = append(out, SpellChoice{ID: MessageReadReply, Label: "Read the private reply receipt (no action)", Slotless: true})
 	case MessageSpell:
 		out = append(out, SpellChoice{ID: MessageReadReply, Label: "Read the private reply receipt (no action)", Slotless: true}, SpellChoice{ID: MessageDismiss, Label: "Dismiss the current Message (no action)", Slotless: true})
 	case PowerWordHealSpell:
@@ -316,7 +322,7 @@ func ParseCohortEntry(entry string) (CohortSpell, string, bool) {
 // component or new effect.
 func FollowUp(choice string) bool {
 	_, contactQuestion := ContactQuestion(choice)
-	return GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak
+	return choice == ScriptDismiss || choice == MagicMouthTrigger || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak
 }
 
 // SpellCohortFixture stores the isolated caster's entitlement, its entitled
@@ -734,19 +740,41 @@ func RevivalElapsed(diedAt, now int, reposes []ReposeInterval) int {
 // CohortCastReceipt is the saved, public account of one cohort cast or its
 // follow-up. It never holds another creature's saving throw modifier or DC, and
 // holds Hit Points only for the player's own characters.
+// BefuddlementSaveReceipt holds only the rolled save dice and outcome, not
+// the target's hidden save modifier, total, or private defense facts.
+type BefuddlementSaveReceipt struct {
+	Dice      []int `json:"dice,omitempty"`
+	Success   bool  `json:"success"`
+	Automatic bool  `json:"automatic,omitempty"`
+}
+type DispelledLink struct {
+	CastID      string `json:"cast_id"`
+	Spell       string `json:"spell"`
+	RecipientID string `json:"recipient_id"`
+}
+
+type DispelCheck struct {
+	CastID string       `json:"cast_id"`
+	Spell  string       `json:"spell"`
+	Check  CheckReceipt `json:"check"`
+}
+
 type CohortCastReceipt struct {
-	RulesVersion string         `json:"rules_version"`
-	Kind         string         `json:"kind"`
-	Spell        string         `json:"spell"`
-	Label        string         `json:"label"`
-	Choice       string         `json:"choice,omitempty"`
-	SlotLevel    int            `json:"slot_level"`
-	SlotsBefore  int            `json:"slots_before"`
-	SlotsAfter   int            `json:"slots_after"`
-	TimeBefore   int            `json:"time_before"`
-	TimeAfter    int            `json:"time_after"`
-	Before       *Concentration `json:"before,omitempty"`
-	After        *Concentration `json:"after,omitempty"`
+	BefuddlementSave *BefuddlementSaveReceipt `json:"befuddlement_save,omitempty"`
+	RulesVersion     string                   `json:"rules_version"`
+	Kind             string                   `json:"kind"`
+	Spell            string                   `json:"spell"`
+	Label            string                   `json:"label"`
+	Choice           string                   `json:"choice,omitempty"`
+	SlotLevel        int                      `json:"slot_level"`
+	SlotsBefore      int                      `json:"slots_before"`
+	SlotsAfter       int                      `json:"slots_after"`
+	TimeBefore       int                      `json:"time_before"`
+	TimeAfter        int                      `json:"time_after"`
+	Before           *Concentration           `json:"before,omitempty"`
+	After            *Concentration           `json:"after,omitempty"`
+	DispelChecks     []DispelCheck            `json:"dispel_checks,omitempty"`
+	Dispelled        []DispelledLink          `json:"dispelled,omitempty"`
 	// Dice is the one effect roll: Sacred Flame damage or Mass Healing Word.
 	Dice  []int `json:"dice,omitempty"`
 	Total int   `json:"total,omitempty"`
@@ -759,6 +787,7 @@ type CohortCastReceipt struct {
 	SlowCast       *SlowCastReceipt    `json:"slow_cast,omitempty"`
 	Identified     *IdentifiedObject   `json:"identified,omitempty"`
 	Scrying        *ScryingReceipt     `json:"scrying,omitempty"`
+	MouthPlayback  *MagicMouthPlayback `json:"magic_mouth_playback,omitempty"`
 	MagicMouth     *MagicMouthMark     `json:"magic_mouth,omitempty"`
 	InstantSummons *InstantSummonsMark `json:"instant_summons,omitempty"`
 	Glibness       *GlibnessReceipt    `json:"glibness,omitempty"`
@@ -795,7 +824,7 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	if HasMetamagic(picks, "quickened-spell") {
 		spell.Casting = CastingBonusAction
 	}
-	if (choice == "" && spell.ChoiceRequired()) || CohortAccessReasonAt(b, CasterClassLevel(sheet), spell, choice, slot) != "" {
+	if (choice == "" && spell.ChoiceRequired()) || CohortAccessReasonAt(b, CohortCastingLevel(sheet, spell), spell, choice, slot) != "" {
 		return nil, fmt.Errorf("spell is not entitled or needs a choice")
 	}
 	r := &CohortCastReceipt{RulesVersion: "srd-5.2.1", Kind: SpellCast, Spell: spell.ID, Label: spell.Label, Choice: choice, SlotsBefore: totalCastSlots(sheet), TimeBefore: now, TimeAfter: now, Before: c.Concentration, Results: []CohortResult{}, SourceIDs: []string{prefix + "spells/" + spell.ID}}
@@ -936,6 +965,9 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	if spell.Concentrates(slot) {
 		c.Concentration = &Concentration{ID: actionID, Spell: spell.ID, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + spell.ConcentrationFor(slot)}
 		// Extended Spell doubles the duration, to 24 hours at most.
+		if spell.ID == GreaterInvisibilitySpell || spell.ID == StoneskinSpell {
+			c.Concentration.CastSlotLevel = r.SlotLevel
+		}
 		if HasMetamagic(picks, "extended-spell") {
 			c.Concentration.ExpiresAt = r.TimeAfter + min(metamagicDayCap, 2*spell.ConcentrationFor(slot))
 			c.Concentration.Extended = true

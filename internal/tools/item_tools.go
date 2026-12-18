@@ -429,6 +429,8 @@ func (h *ModifyItemHandler) Handle(ctx context.Context, args map[string]any) (*T
 	delete(visible, srd521.MagicMouthItemKey)
 	delete(visible, srd521.InstantSummonsObjectKey)
 	delete(visible, srd521.InstantSummonsGemKey)
+	delete(visible, srd521.ScriptItemKey)
+	delete(visible, srd521.MagicMouthEventsKey)
 	formatted := formatItemDescription(item.Name, item.Description, item.ItemType, item.Rarity, visible)
 	return &ToolResult{
 		Success: true,

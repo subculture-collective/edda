@@ -1,0 +1,70 @@
+package engine
+
+import (
+	"context"
+	"fmt"
+	"slices"
+
+	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+func confirmDispelLow(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target game.CohortTarget, links []game.DispelLink, higher bool, sheet *srd521.CharacterSheet, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
+	if !game.DispelLinksSupported(links, higher) || target.Kind == "object" {
+		return ErrActionRefresh
+	}
+	for _, link := range links {
+		c := link.Effect
+		if c.CastSlotLevel > r.SlotLevel {
+			result, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: sheet.Spellcasting.Ability},
+				srd521.Difficulty{Value: 10 + c.CastSlotLevel, OutcomeKnown: true}, dice)
+			if err != nil {
+				return err
+			}
+			check := result.PlayerReceipt()
+			r.DispelChecks = append(r.DispelChecks, srd521.DispelCheck{CastID: c.ID, Spell: c.Spell, Check: check})
+			source, _ := srd521.CohortSpellByID(c.Spell)
+			r.Results = append(r.Results, srd521.CohortResult{TargetID: target.ID.String(), Target: source.Label,
+				Outcome: fmt.Sprintf("%s check total %d: %s", abilityLabel(check.Ability), check.Total, check.Outcome)})
+			if !result.Success() {
+				continue
+			}
+		}
+		if link.Linked {
+			tag, err := tx.Exec(ctx, `DELETE FROM concentration_recipients WHERE cast_id=$1 AND recipient_id=$2`, c.ID, target.ID)
+			if err != nil {
+				return err
+			}
+			if tag.RowsAffected() != 1 {
+				return ErrActionRefresh
+			}
+		}
+		// Both the normalized link and the caster's saved list must lose the
+		// recipient. Otherwise the next normal saveCaster would resurrect it.
+		remaining := slices.DeleteFunc(slices.Clone(c.RecipientIDs), func(id string) bool { return id == target.ID.String() })
+		query := `UPDATE player_characters SET stats=stats#-'{srd521,casting,concentration}',updated_at=clock_timestamp() WHERE campaign_id=$1 AND id=$2 AND stats#>>'{srd521,casting,concentration,id}'=$3`
+		args := []any{campaign, link.Caster, c.ID}
+		if len(remaining) > 0 {
+			query, args = `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,casting,concentration,recipient_ids}',to_jsonb($4::text[])),updated_at=clock_timestamp() WHERE campaign_id=$1 AND id=$2 AND stats#>>'{srd521,casting,concentration,id}'=$3`, append(args, remaining)
+		}
+		tag, err := tx.Exec(ctx, query, args...)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() != 1 {
+			return ErrActionRefresh
+		}
+		r.SourceIDs = append(r.SourceIDs, srd521.SourceID(c.Spell))
+		r.Dispelled = append(r.Dispelled, srd521.DispelledLink{CastID: c.ID, Spell: c.Spell, RecipientID: target.ID.String()})
+	}
+	word := "no eligible linked spell ended"
+	if len(r.DispelChecks) > 0 {
+		word = fmt.Sprintf("%d spell effects ended on this target after %d separate ability checks", len(r.Dispelled), len(r.DispelChecks))
+	} else if len(r.Dispelled) > 0 {
+		word = fmt.Sprintf("%d spell effects ended on this target", len(r.Dispelled))
+	}
+	r.Results = append(r.Results, srd521.CohortResult{TargetID: target.ID.String(), Target: target.Name, Outcome: word})
+	return nil
+}

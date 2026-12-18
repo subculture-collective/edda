@@ -129,6 +129,10 @@ type CohortPlan struct {
 	Message        *MessageState
 	WordsPair      *WordsPair
 	MagicAura      *MagicAuraPlan
+	Sending        *SendingState
+	Script         *ScriptPlan
+	DispelLinks    map[uuid.UUID][]DispelLink
+	DispelHigher   bool
 	// Material is the owned costly component the cast consumes.
 	Material       *CohortMaterial
 	Lore           *srd521.LegendLoreSubject
@@ -402,7 +406,7 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	if !s.IsCohortCast() {
 		return encounter.SpendSpell(actor, intent.EntryID == "shield-of-faith")
 	}
-	if contactQuestionTarget(s, actor) || deadFollowUpTarget(s) || glibnessFollowUpTarget(s, actor) {
+	if s.Cohort.Choice == srd521.MagicMouthTrigger || contactQuestionTarget(s, actor) || deadFollowUpTarget(s) || glibnessFollowUpTarget(s, actor) {
 		return nil
 	}
 	// A strong wind disperses a cloud on its own; the caster spends nothing.
@@ -463,6 +467,9 @@ func (p *CohortPlan) Select(single uuid.UUID, several []uuid.UUID) ([]CohortTarg
 	}
 	if p.Metamagic.Has("heightened-spell") && srd521.IsHoldSpell(p.Spell.ID) &&
 		!slices.ContainsFunc(out, func(t CohortTarget) bool { return p.Metamagic.Names("heightened-spell", t.ID) }) {
+		return nil, false
+	}
+	if p.Spell.ID == srd521.DispelMagicLow && !DispelLinksSupported(p.DispelLinks[out[0].ID], p.DispelHigher) {
 		return nil, false
 	}
 	// Improved Blessed Strikes for another creature: the cantrip's target,
@@ -947,9 +954,9 @@ var cohortEncounterSpells = []string{srd521.SacredFlameSpell, srd521.MassHealing
 	srd521.PowerWordStunSpell, srd521.ScorchingRaySpell, srd521.ShatterSpell, srd521.SorcerousBurstSpell, srd521.SunburstSpell, srd521.VitriolicSphereSpell,
 	srd521.MindSpikeSpell, srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.ProtectionFromPoisonSpell, srd521.ProtectionFromEvilAndGoodSpell, srd521.DispelEvilAndGoodSpell,
 	srd521.ThunderwaveSpell, srd521.SunbeamSpell, srd521.VampiricTouchSpell, srd521.FleshToStoneSpell,
-	srd521.BaneSpell, srd521.RayOfEnfeeblementSpell, srd521.HideousLaughterSpell, srd521.DarknessSpell,
+	srd521.BefuddlementSpell, srd521.BaneSpell, srd521.RayOfEnfeeblementSpell, srd521.HideousLaughterSpell, srd521.DarknessSpell,
 	srd521.HealingWordSpell, srd521.PowerWordHealSpell, srd521.PowerWordKillSpell, srd521.ViciousMockerySpell,
-	srd521.InflictWoundsSpell, srd521.MoonbeamSpell, srd521.EnlargeReduceSpell, srd521.MessageSpell}
+	srd521.InflictWoundsSpell, srd521.MoonbeamSpell, srd521.EnlargeReduceSpell, srd521.MessageSpell, srd521.SendingSpell, srd521.DispelMagicLow}
 
 // smiteTargets is the creature the player's open smite window names: the one
 // it just hit. It needs an active encounter and an open window. Divine Smite
@@ -1012,7 +1019,7 @@ func smiteTargets(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 // current distance.
 func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc domain.PlayerCharacter) {
 	p, plan := result.Preview, result.Cohort
-	if contactQuestionTarget(result, pc.ID) || deadFollowUpTarget(result) || glibnessFollowUpTarget(result, pc.ID) {
+	if plan.Choice == srd521.MagicMouthTrigger || contactQuestionTarget(result, pc.ID) || deadFollowUpTarget(result) || glibnessFollowUpTarget(result, pc.ID) {
 		return
 	}
 	if plan.Spell.ID == srd521.GlibnessSpell {
@@ -1074,6 +1081,8 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 				return true
 			}
 			return !thought.Detected && (!*space.LineOfSight || space.Cover == "total" || encounter.Unseen(thought.Target))
+		case srd521.SendingSpell:
+			return false // Same-plane Sending is independent of encounter distance and visibility.
 		case srd521.MessageSpell:
 			if plan.Choice == srd521.MessageReadReply || plan.Choice == srd521.MessageDismiss {
 				if t.ID != pc.ID {
@@ -1134,6 +1143,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 }
 
 var cohortRules = map[string]string{
+	srd521.SendingSpell:                   "Send up to 25 words privately to a creature you have met or that a firsthand witness described. The recipient understands and can reply immediately. Different-plane delivery can fail (5%); you learn if it does.",
 	srd521.MessageSpell:                   "Send a staged private whisper to one authorized creature within 120 feet. Only that recipient hears it and can reply privately within one round.",
 	srd521.MagicAuraSpell:                 "Touch a willing creature or an object not worn or carried. The illusion lasts 24 hours, or until dispelled after applying it to the same target on 30 consecutive campaign days.",
 	srd521.DivineSmiteSpell:               "Bonus Action immediately after you hit a creature with a melee weapon or an Unarmed Strike: it takes 2d8 Radiant damage, 1d8 more if it is a Fiend or Undead, and 1d8 more for each slot level above 1. The hit must be one you just made on this turn, before anything else.",
@@ -1167,6 +1177,7 @@ var cohortRules = map[string]string{
 	srd521.GuidanceSpell:                  "A willing creature you touch adds 1d4 to every ability check using the chosen skill; concentration up to 1 minute. Fixture restriction: yourself and your own characters.",
 	srd521.MendingSpell:                   "Repair one break or tear no larger than 1 foot in any dimension in an object you touch. It restores no magic and revives nothing. Casting takes 1 minute.",
 	srd521.ResistanceSpell:                "A willing creature you touch reduces damage of the chosen type by 1d4, once per turn; concentration up to 1 minute. Fixture restriction: yourself and your own characters.",
+	srd521.DispelMagicLow:                 "One known creature within 120 feet and clear path. The Magic action and selected slot are spent even if no linked spell ends. Object and area targeting are unavailable.",
 	srd521.FindFamiliarSpell:              "Casting takes 1 hour, or 1 hour 10 minutes as a Ritual with no slot, and consumes burning incense worth 10+ GP. Choose a form: one of the pinned Challenge Rating 0 Beasts, or a Celestial, Fey or Fiend that looks like it. The familiar appears in an unoccupied space within 10 feet that the GM has ruled, acts independently on its own turn in your encounters and obeys your commands, and can't attack. You and it communicate telepathically within 100 feet; a Bonus Action shares its senses until the start of your next turn. At 0 Hit Points it disappears until you cast this spell again. A Magic action dismisses it to a pocket dimension or forever, and brings a dismissed one back within 30 feet. You have only one familiar: casting again adopts a new form.",
 	srd521.AnimateDeadSpell:               "Casting takes 1 minute. Choose a pile of bones or a corpse of a Medium or Small Humanoid within 10 feet: it becomes a Skeleton (bones) or a Zombie (corpse) under your control for 24 hours, and joins your encounters on your side. On your turn, a Bonus Action commands every one of them within 60 feet: attack, or dodge; with no command each takes the Dodge action. Reassert: cast on up to four of your creatures before your control ends to keep it another 24 hours. Each slot level above 3 adds two creatures. Remains under Gentle Repose can't become Undead.",
 	srd521.CureWoundsSpell:                "A creature you touch regains 2d8 + Wisdom, plus 2d8 for each slot level above 1.",
@@ -1291,11 +1302,11 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		return nil, err
 	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	if err != nil || !srd521.IsSpellCohortFixture(sheet) || pc.UserID != campaign.CreatedBy || !srd521.CohortEntitledFor(&envelope.Build, srd521.CasterClassLevel(sheet), spell, choice) {
+	if err != nil || !srd521.IsSpellCohortFixture(sheet) || pc.UserID != campaign.CreatedBy || !srd521.CohortEntitledFor(&envelope.Build, srd521.CohortCastingLevel(sheet, spell), spell, choice) {
 		preview.Reason = spell.Label + " is not available to this caster."
 		if err == nil && choice == srd521.CohortIntervention {
 			// Divine Intervention says what it needs.
-			preview.Reason = srd521.DivineInterventionReason(&envelope.Build, srd521.CasterClassLevel(sheet), spell, intent.SlotLevel)
+			preview.Reason = srd521.DivineInterventionReason(&envelope.Build, srd521.CohortCastingLevel(sheet, spell), spell, intent.SlotLevel)
 		}
 		return result, nil
 	}
@@ -1352,6 +1363,11 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		return result, nil
 	}
 	casting := envelope.Build.Casting
+	dispelHigher := srd521.PaladinLevel(sheet) == 13 && casting.SpellCohort.Profile == srd521.PaladinCastProfile
+	if spell.ID == srd521.DispelMagicLow && (intent.SlotLevel != 3 && !(dispelHigher && intent.SlotLevel == 4) || len(srd521.MetamagicPicks(intent.EntryID)) != 0) {
+		preview.Reason = "Choose a slot authorized for this isolated Dispel Magic casting."
+		return result, nil
+	}
 	srd521.InitiateCastSheet(sheet, &envelope.Build, intent.EntryID)
 	now, err := ReadSpellClock(ctx, database, campaign.ID)
 	if err != nil {
@@ -1420,6 +1436,14 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	// blocked names a missing prerequisite other than a target.
 	blocked := ""
 	switch {
+	case spell.ID == srd521.DispelMagicLow:
+		plan.DispelHigher = dispelHigher
+		if dispelHigher {
+			preview.Options = append(preview.Options, "Spell effects at or below the selected slot end automatically. Each higher supported spell needs a separate Charisma check.")
+		} else {
+			preview.Options = append(preview.Options, "This isolated cast cannot check higher-level effects.")
+		}
+		blocked, err = prepareDispelLow(ctx, database, campaign, pc, plan, self, lock)
 	case srd521.IsCoverage3Spell(spell.ID) || srd521.IsCoverage6SelfSpell(spell.ID):
 		blocked, err = prepareCoverage3(ctx, database, campaign, pc, plan)
 	case srd521.IsCoverage4Spell(spell.ID):
@@ -1467,6 +1491,45 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		} else if encounter == nil || encounter.Status != "active" {
 			blocked = "Heroism needs an active encounter: its Temporary Hit Points come at the start of your turns, which are tracked only there."
 		}
+	case spell.ID == srd521.SendingSpell:
+		stage := ReadSending(pc.Stats)
+		if choice == srd521.MessageReadReply {
+			if stage.Last == nil || !ValidSending(stage.Last.Reply) {
+				blocked = "No private Sending reply has arrived."
+				break
+			}
+			plan.Targets = []CohortTarget{self}
+			plan.Sending = &stage
+			break
+		}
+		c := stage.Contact
+		if c == nil || !c.Valid() || !ValidSending(stage.Draft) || pc.CurrentLocationID == nil || c.Scene != *pc.CurrentLocationID || c.At != now {
+			blocked = "No current authorized Sending contact and draft."
+			break
+		}
+		var target *CohortTarget
+		var scene uuid.UUID
+		target, scene, err = SendingKnownCreature(ctx, database, campaign.ID, pc.ID, c.Recipient, lock)
+		if err != nil {
+			break
+		}
+		if target == nil || scene != c.To {
+			blocked = "No current authorized Sending contact and draft."
+			break
+		}
+		if c.Witness != uuid.Nil {
+			var witness *CohortTarget
+			witness, _, err = SendingKnownCreature(ctx, database, campaign.ID, pc.ID, c.Witness, lock)
+			if err != nil {
+				break
+			}
+			if witness == nil {
+				blocked = "No current authorized Sending contact and draft."
+				break
+			}
+		}
+		plan.Targets = []CohortTarget{*target}
+		plan.Sending = &stage
 	case spell.ID == srd521.MessageSpell:
 		stage := ReadMessageState(pc.Stats)
 		if choice == srd521.MessageReadReply {
@@ -1992,6 +2055,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			label = t.Name + " (your character; dead)"
 		}
 		target := ActionTarget{ID: t.ID, Label: label}
+		if plan.Spell.ID == srd521.DispelMagicLow && !DispelLinksSupported(plan.DispelLinks[t.ID], plan.DispelHigher) {
+			target.UnavailableReason = "This fixture cannot resolve all spell effects on that target."
+		}
 		if (t.Kind == "character" || t.Kind == "creature" || t.Kind == "audible") && spell.ID != srd521.MessageSpell {
 			distance := t.Distance
 			target.DistanceFeet, target.ReachFeet = &distance, rangeFeet
@@ -2030,6 +2096,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if plan.Spell.ID == srd521.SpeakDeadSpell {
 		revision = append(revision, plan.Dead)
 	}
+	if plan.Spell.ID == srd521.IllusoryScriptSpell {
+		revision = append(revision, plan.Script)
+	}
 	if plan.Spell.ID == srd521.ContactOtherPlaneSpell {
 		revision = append(revision, plan.Contact)
 	}
@@ -2057,6 +2126,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if plan.SurfaceThought != nil {
 		revision = append(revision, *plan.SurfaceThought, plan.SurfaceThought.Detected, casting.Concentration)
 	}
+	if plan.Sending != nil {
+		revision = append(revision, *plan.Sending)
+	}
 	if plan.Message != nil {
 		revision = append(revision, *plan.Message)
 	}
@@ -2068,6 +2140,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	if plan.MagicAura != nil {
 		revision = append(revision, *plan.MagicAura)
+	}
+	if plan.DispelLinks != nil {
+		revision = append(revision, plan.DispelLinks, plan.DispelHigher)
 	}
 	if plan.ArcaneOrb != uuid.Nil {
 		revision = append(revision, plan.ArcaneOrb)
@@ -2103,7 +2178,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if spell.ID == srd521.ScryingSpell && plan.Scrying != nil {
 		preview.Options = append(preview.Options, fmt.Sprintf("Your declared subject: %s. Retain your focus (worth %d GP). Target's roll and facts remain private.", plan.Scrying.Subject.Name, plan.Scrying.Focus.ValueGP))
 	}
-	if spell.ID == srd521.MagicMouthSpell && plan.MagicMouth != nil {
+	if choice == srd521.MagicMouthTrigger {
+		preview.Options = []string{"Resolve only the authorized current event for the marked object. No new cast or cost. Recitation is private to its authorized witness."}
+	} else if spell.ID == srd521.MagicMouthSpell && plan.MagicMouth != nil {
 		d := plan.MagicMouth.Declaration
 		preview.Options = append(preview.Options, fmt.Sprintf("Confirm your spoken message (%d seconds): %s", d.DeliverySeconds, d.Message), fmt.Sprintf("Your %s trigger: %s; repeat: %t", d.TriggerSense, d.Trigger, *d.Repeat))
 	}
@@ -2124,6 +2201,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		default:
 			preview.Options = append(preview.Options, "Your previous Magic Aura on this target has expired.")
 		}
+	}
+	if spell.ID == srd521.IllusoryScriptSpell && plan.Script != nil && plan.Script.Declaration != nil {
+		preview.Options = append(preview.Options, "Confirm your declared original text: "+plan.Script.Declaration.Original, fmt.Sprintf("Reader designation fixed: %d; alternate mode: %s", len(plan.Script.Declaration.Readers), plan.Script.Declaration.Mode))
 	}
 	if spell.ID == srd521.ContactOtherPlaneSpell {
 		if plan.Contact != nil && plan.Contact.Dismiss {
@@ -2262,7 +2342,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 	}
 	// Preparation, a Ritual from the spellbook and the free castings.
-	if reason := srd521.CohortAccessReasonAt(&envelope.Build, srd521.CasterClassLevel(sheet), spell, choice, intent.SlotLevel); slotMissing == "" && reason != "" {
+	if reason := srd521.CohortAccessReasonAt(&envelope.Build, srd521.CohortCastingLevel(sheet, spell), spell, choice, intent.SlotLevel); slotMissing == "" && reason != "" {
 		slotMissing = reason
 	}
 	switch spell.ID {
@@ -2276,6 +2356,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.IncenseID, Amount: 1})
 	case srd521.MagicMouthSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.MagicMouthJadeID, Amount: 1})
+	case srd521.IllusoryScriptSpell:
+		preview.Costs = append(preview.Costs, ActionCost{ResourceID: "ink", Amount: 1})
 	case srd521.ContinualFlameSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RubyDustID, Amount: 1})
 	case srd521.TrueSeeingSpell:

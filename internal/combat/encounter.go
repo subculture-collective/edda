@@ -179,6 +179,8 @@ type EncounterActor struct {
 	// the caster's Concentration each time the encounter is read and never
 	// saved, so it ends with that Concentration.
 	SpellInvisible string `json:"-"`
+	// BefuddlementCast is re-read from the NPC source ledger, never exposed on public encounter state.
+	BefuddlementCast string `json:"-"`
 	// Smite is the player's open Divine Smite window (smite.go).
 	Smite *SmiteWindow `json:"smite,omitempty"`
 	// Savage is the player's open Savage Attacker choice (savage.go): a hit's
@@ -497,6 +499,8 @@ type Encounter struct {
 
 	// clock and clockRound are set by SetClock and never saved.
 	clock, clockRound int
+	// Derived from the player’s live concentration, never from an older encounter snapshot.
+	minorElementalsGround *srd521.Concentration
 	// onStep observes approach steps and is never saved.
 	onStep func() error
 	// stood names the NPC that stood up from Prone when its last turn started
@@ -794,7 +798,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 				return fmt.Errorf("%s", reason)
 			}
 		}
-		cost, err := e.moveCost()
+		cost, err := e.moveCostFor(kind)
 		if err != nil {
 			return err
 		}
@@ -1576,13 +1580,17 @@ func (e *Encounter) MoveCost() int {
 	return cost
 }
 
-func (e *Encounter) moveCost() (int, error) {
+func (e *Encounter) moveCost() (int, error) { return e.moveCostFor("") }
+
+func (e *Encounter) moveCostFor(kind string) (int, error) {
 	cost := 5 + e.ruledStepExtra
 	if e.Active().IsProne() {
 		cost += 5
 	}
 	if e.Difficult(e.Active().ID) {
 		cost += 5
+	} else {
+		cost += e.minorElementalsGroundFeet(kind)
 	}
 	if e.dragging() {
 		drag := srd521.GrappleDragExtra

@@ -21,6 +21,7 @@ import (
 // actor's other attunements and what the use costs.
 type ItemPlan struct {
 	Lamp         *LampPlan
+	Goodberry    *GoodberryPlan
 	Book         *BookConsultation
 	Writing      *WritingPlan
 	Tool         *srd521.ToolRoll
@@ -61,6 +62,11 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 	}
 	preview.Available, preview.Modifier = false, nil
 	preview.Reason = "Choose one of your items."
+	rawBerry, giveBerry := strings.CutSuffix(intent.EntryID, ":give")
+	rawBerry, eatBerry := strings.CutSuffix(rawBerry, ":eat")
+	if giveBerry || eatBerry {
+		return prepareGoodberry(ctx, database, campaign, pc, intent, result, rawBerry, giveBerry, lock)
+	}
 	rawEntry, consult := strings.CutSuffix(intent.EntryID, ":consult")
 	if consult && (strings.Contains(rawEntry, ":") || intent != (ActionIntent{ActorID: pc.ID, Kind: srd521.ItemUse, EntryID: intent.EntryID})) {
 		return result, nil

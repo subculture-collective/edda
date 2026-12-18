@@ -15,9 +15,10 @@ type Concentration struct {
 	BlessSlot   int    `json:"bless_slot,omitempty"`
 	RecipientID string `json:"recipient_id,omitempty"`
 	// RecipientIDs are the one to three creatures one Bless cast affects.
-	RecipientIDs []string `json:"recipient_ids,omitempty"`
-	ID           string   `json:"id"`
-	Spell        string   `json:"spell"`
+	RecipientIDs  []string `json:"recipient_ids,omitempty"`
+	ID            string   `json:"id"`
+	Spell         string   `json:"spell"`
+	CastSlotLevel int      `json:"cast_slot_level,omitempty"`
 	// SpellLabel is the spell's name, set only on data sent to clients.
 	// Saved state leaves it empty.
 	SpellLabel string `json:"spell_label,omitempty"`
@@ -144,7 +145,7 @@ func Lifecycle(b *Build, sheet *CharacterSheet, kind, entry, actionID string, no
 		if entry != "shield-of-faith" || !c.ShieldPrepared || !c.Focus || !c.Verbal || !c.Somatic || c.Slots <= 0 || actionID == "" {
 			return nil, fmt.Errorf("Shield of Faith or slot unavailable")
 		}
-		c.Concentration = &Concentration{ID: actionID, Spell: "shield-of-faith", StartedAt: now, ExpiresAt: now + 600}
+		c.Concentration = &Concentration{ID: actionID, Spell: "shield-of-faith", CastSlotLevel: 1, StartedAt: now, ExpiresAt: now + 600}
 		c.Slots--
 		r.Reason = "Shield of Faith on self; +2 AC; one level 1 slot and Bonus Action."
 		r.SourceIDs = append(r.SourceIDs, prefix+"spells/shield-of-faith", prefix+"cleric/spellcasting")

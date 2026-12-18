@@ -56,6 +56,8 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, srd521.LegendLoreKey)
 	delete(stats, srd521.IdentifyTouchKey)
 	delete(stats, srd521.ContactRulingKey)
+	delete(stats, srd521.ScriptRulingKey)
+	delete(stats, srd521.ScriptReadKey)
 	delete(stats, srd521.ContactWindowKey)
 	delete(stats, srd521.SpeakDeadRulingsKey)
 	delete(stats, srd521.SpeakDeadWindowsKey)
@@ -76,12 +78,14 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, srd521.GlibnessWindowKey)
 	delete(stats, srd521.InstantSummonsRulingKey)
 	delete(stats, srd521.MagicMouthRulingKey)
+	delete(stats, srd521.MagicMouthObserveKey)
 	delete(stats, srd521.ScryingRulingKey)
 	delete(stats, srd521.ScryingAttemptsKey)
 	delete(stats, game.SurfaceThoughtKey)
 	delete(stats, game.ThoughtContactsKey)
 	delete(stats, game.MessageStateKey)
 	delete(stats, game.WordsPairKey)
+	delete(stats, game.SendingStateKey)
 	if creation, ok := stats["srd521_creation"].(map[string]any); ok {
 		delete(creation, "pending_scores")
 		if scores, ok := creation["ability_scores"].(map[string]any); ok {
