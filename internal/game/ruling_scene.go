@@ -45,6 +45,7 @@ type RulingScene struct {
 	IceRevision            string                    `json:"ice_revision,omitempty"`
 	IceTracked             bool                      `json:"ice_tracked,omitempty"`
 	IceOccupied            bool                      `json:"ice_occupied,omitempty"`
+	Nutrition             *NutritionPlan            `json:"nutrition,omitempty"`
 }
 type RulingExit struct {
 	ID   uuid.UUID `json:"id"`

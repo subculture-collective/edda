@@ -742,3 +742,43 @@ Web: GM rulings → Slippery ice step, choose exact movement and transition,
 review and confirm the ruling, then separately preview and confirm movement.
 TUI: /gm ice enter|stay|leave|outside step|approach|retreat,
 /confirm-gm, then the corresponding movement action.
+
+### Complete tracked food day (SRD 5.2.1, p. 185)
+
+One explicitly tracked living Small or Medium player actor in a known
+scene outside encounters can settle the current actual campaign day. The
+GM declares all food eaten for that day and stable size, then reviews and
+confirms. An actual day-ration package from a completed equipment-pack
+unpack must name its generated inventory stack and owner in the unpack
+receipt. The owner chooses none, quarter, half, three quarters or a full
+day package. A partial package must explicitly discard the remainder;
+exactly one owned package is consumed, without deriving edible weight
+from gross carrying weight. Older unbound or merely named Rations,
+unqualified foraged/purchased amounts and inaccessible cargo are not
+eligible for this particular owner.
+
+The day closes at the next actual midnight. A positive amount below half
+requires a DC 10 Constitution saving throw; exactly half needs no save.
+No food on the first four consecutive days needs no save or gain. The
+fifth and every subsequent zero-food day gain one Exhaustion level, and
+any positive food resets the consecutive-zero count. Each malnutrition
+level is non-removable until the creature eats the full required daily
+amount. A full day package unlocks only those source levels; it does
+not itself remove them. An actual completed Long Rest or other existing
+qualified recovery event may then remove one normally.
+
+The private history, actual item consumption, save/Exhaustion, immutable
+owner proof, and clock commit in one transaction. Resending the exact
+same declaration returns the saved private receipt. A tracked day cannot
+be skipped by any calendar writer, including an ordinary action that
+would cross midnight; settle the day's actual food first. Ordinary in-day
+actions and untracked campaigns are unaffected. Unresolved clocks,
+ambiguous other tracked actors, unsupported size changes and encounter
+time are not guessed. This bounded owner does not infer food for absent
+creatures, automatically consume provisions, simulate fractional remnant
+inventory, or authorize prior-day backfills. Explicit history/clock reset
+is not supported for an active tracked food chronology.
+
+Web: GM rulings → Daily food settlement. TUI: /gm food 0,
+/gm food 1|2|3 NUMBER discard, or /gm food 4 NUMBER; then /confirm-gm
+or /cancel-gm. Refresh /gm for the last private receipt.

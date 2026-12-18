@@ -37,6 +37,10 @@ type gmSceneMsg struct {
 	err   error
 }
 type gmSavedMsg struct{ err error }
+type gmFoodSavedMsg struct {
+	receipt *game.NutritionReceipt
+	err     error
+}
 type gmHearingsMsg struct {
 	contacts []game.HearingContact
 	err      error
@@ -60,7 +64,7 @@ func (a *App) enableRulings(user uuid.UUID) {
 	}
 }
 
-const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm backpack-volume ITEM-ID MILLIFTCUBED · /gm movement walk|climb|swim not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm hearing (private current listener contacts) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat"
+const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm backpack-volume ITEM-ID MILLIFTCUBED · /gm movement walk|climb|swim not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm hearing (private current listener contacts) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm food 0 | /gm food 1|2|3 NUMBER discard | /gm food 4 NUMBER · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat"
 
 func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 	if cmd, handled := a.updateDruidic(msg); handled {
@@ -84,6 +88,15 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		for i, x := range g.scene.PartyChoices {
 			text += fmt.Sprintf("Traveller %d. %s. ", i+1, x.Name)
+		}
+		if food := g.scene.Nutrition; food != nil {
+			text += fmt.Sprintf("Daily food: campaign day %d; %d whole days without food. ", food.Day, food.ZeroStreak)
+			if food.LastReason != "" {
+				text += "Last private food receipt: " + food.LastReason + " "
+			}
+			for i, r := range food.Rations {
+				text += fmt.Sprintf("Ration %d: %s (%d day packages). ", i+1, r.Name, r.Quantity)
+			}
 		}
 		if d := g.scene.TravelRecord; d != nil {
 			days := append(append([]srd521.TravelPastDay(nil), d.Previous...), srd521.TravelPastDay{Day: d.Day, Seconds: d.Seconds, Saves: d.Saves, AltitudeSeconds: d.AltitudeSeconds})
@@ -157,6 +170,14 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			a.systemSay("Breathing ruling not confirmed. Check history and refresh with /gm.")
 		} else {
 			a.systemSay("GM ruling recorded. " + m.receipt.Reason + " Use /gm to refresh.")
+		}
+		return nil, true
+	case gmFoodSavedMsg:
+		a.turnBusy = false
+		if m.err != nil || m.receipt == nil {
+			a.systemSay("Food day unconfirmed. Refresh /gm and check the last private food receipt before trying again.")
+		} else {
+			a.systemSay("Food day settled. " + m.receipt.Reason + " Use /gm to refresh.")
 		}
 		return nil, true
 	case gmSavedMsg:
@@ -241,6 +262,47 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 				return gmSavedMsg{reader.DeclareBackpackVolume(ctx, campaign, owner, s.Actor, id, volume)}
 			}
 
+		case fields[1] == "food" && len(fields) >= 3 && len(fields) <= 5 && s.Location != nil && s.Nutrition != nil:
+			n, err := strconv.Atoi(fields[2])
+			if err != nil || n < 0 || n > 4 {
+				break
+			}
+			yes := true
+			d := game.NutritionDeclaration{Actor: s.Actor, Location: *s.Location, Revision: s.Nutrition.Revision, Quarters: &n, WholeDay: &yes}
+			if n == 0 {
+				if len(fields) != 3 {
+					break
+				}
+			} else {
+				if len(fields) < 4 {
+					break
+				}
+				i, err := strconv.Atoi(fields[3])
+				if err != nil || i < 1 || i > len(s.Nutrition.Rations) {
+					break
+				}
+				id := s.Nutrition.Rations[i-1].ID
+				d.Item = &id
+				if n < 4 {
+					if len(fields) != 5 || fields[4] != "discard" {
+						break
+					}
+					d.Discard = &yes
+				} else if len(fields) != 4 {
+					break
+				}
+			}
+			service, ok := a.engine.(interface {
+				DeclareNutritionDay(context.Context, uuid.UUID, uuid.UUID, game.NutritionDeclaration) (*game.NutritionReceipt, error)
+			})
+			if !ok || d.Validate() != nil {
+				break
+			}
+			summary = fmt.Sprintf("Settle all actual food on day %d, stable known Small/Medium actor, eat %d/4 of a daily ration, next midnight in %d seconds. Any partial package remainder is explicitly discarded; below half is DC 10 Constitution", s.Nutrition.Day, n, s.Nutrition.SecondsRemaining)
+			g.pending = func() tea.Msg {
+				r, err := service.DeclareNutritionDay(ctx, campaign, owner, d)
+				return gmFoodSavedMsg{r, err}
+			}
 		case fields[1] == "altitude" && len(fields) == 4 && s.Location != nil && s.AltitudeRevision != "" && (fields[3] == "native" || fields[3] == "not-native"):
 			feet, err := strconv.Atoi(fields[2])
 			native := fields[3] == "native"

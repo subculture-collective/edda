@@ -8,6 +8,7 @@ import { buildCampaignPath } from '../../api/routes';
 import { BurningHazardControl } from './BurningHazardControl';
 import type { CampaignResponse } from '../../api/types';
 import { DeepWaterSwim } from './DeepWaterSwim';
+import { NutritionDayControl } from './NutritionDayControl';
 import { ScaledTravel } from './ScaledTravel';
 
 interface Scene {
@@ -57,6 +58,7 @@ export function OwnerRulings({ campaign, actor }: { campaign: CampaignResponse; 
   return <section aria-label="GM rulings" className="my-3">
     <button type="button" className={button} aria-expanded={open} onClick={() => setOpen(!open)}>GM rulings</button>
     {open && <RulingForm campaign={campaign.id} actor={actor} />}
+    {open && <NutritionDayControl campaignId={campaign.id} actorId={actor}/>}
     <ScaledTravel key={campaign.id + actor} campaignId={campaign.id} actorId={actor} />
     <ScaledTravel key={campaign.id + actor + "extended"} campaignId={campaign.id} actorId={actor} mode="extended" />
     <ScaledTravel key={campaign.id + actor + "special"} campaignId={campaign.id} actorId={actor} mode="special" />

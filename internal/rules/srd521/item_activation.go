@@ -219,6 +219,7 @@ type ItemReceipt struct {
 	Kind         string         `json:"kind"`
 	ItemID       string         `json:"item_id"`
 	Item         string         `json:"item"`
+	RationStack  *UnpackedRationStack `json:"ration_stack,omitempty"`
 	// Action is the action the use took: utilize, magic, bonus or short-rest.
 	Action     string `json:"action"`
 	FastHands  bool   `json:"fast_hands,omitempty"`
