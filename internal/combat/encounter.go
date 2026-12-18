@@ -308,6 +308,8 @@ type TurnBudget struct {
 	SurgeAction    bool `json:"surge_action,omitempty"`
 	SurgeUsed      bool `json:"surge_used,omitempty"`
 	SpellSlotSpent bool `json:"spell_slot_spent,omitempty"`
+	// LeveledCast records an actual level 1+ cast, including slot-free items.
+	LeveledCast bool `json:"leveled_cast,omitempty"`
 	// Quickened says the actor used Quickened Spell this turn: no level 1 or
 	// higher spell follows on it.
 	Quickened bool `json:"quickened,omitempty"`

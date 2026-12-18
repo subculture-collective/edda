@@ -187,7 +187,7 @@ func TestIntegrationItemsInAnEncounter(t *testing.T) {
 	// The Wolf's bite misses (d20 2).
 	f.act(combat.EncounterEndTurn, "", uuid.Nil, 2)
 	r = receiptAs[srd521.ItemReceipt](t, f.act(srd521.ItemUse, jumping.String(), uuid.Nil))
-	if r.Jump == nil || r.Jump.Spell != srd521.JumpSpell || r.Jump.ExpiresAt-r.Jump.StartedAt != 60 || f.encounter().Budget.BonusAction {
+	if !f.encounter().Budget.LeveledCast || f.encounter().Budget.SpellSlotSpent || r.Jump == nil || r.Jump.Spell != srd521.JumpSpell || r.Jump.ExpiresAt-r.Jump.StartedAt != 60 || f.encounter().Budget.BonusAction {
 		t.Fatalf("ring: %+v", r)
 	}
 	if !strings.Contains(f.characterBody(), "Jump: once on each of its turns") {

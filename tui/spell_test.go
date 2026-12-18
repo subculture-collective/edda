@@ -19,10 +19,15 @@ type spellMock struct {
 	max     int
 	entry   string
 	slot    int
+	careful *game.CarefulRecipients
 }
 
 func (m *spellMock) PreviewSpellCohort(_ context.Context, _ uuid.UUID, entry string, slot int) (*game.ActionPreview, error) {
 	m.entry, m.slot = entry, slot
+	if m.careful != nil && strings.HasSuffix(entry, "+careful-spell") {
+		return &game.ActionPreview{Reason: "Choose visible creatures.", CarefulRecipients: m.careful}, nil
+	}
+
 	if strings.HasPrefix(entry, "wand:") {
 		return &game.ActionPreview{Available: true, ExpectedRevision: "wand", Intent: game.ActionIntent{Kind: srd521.ItemUse, EntryID: strings.Split(entry, ":")[1] + ":missiles-1"}, Targets: m.targets, MaxTargets: 3}, nil
 	}
@@ -104,6 +109,24 @@ func TestTUISpellSelectCancelConfirmAndRetry(t *testing.T) {
 		t.Fatal("wand retry")
 	}
 	m.requests = m.requests[:2]
+	// Find Familiar reform keeps the exact ritual form, no slot, and one target.
+	m.max = 0
+	send("/spell find-familiar:ritual-owl 1")
+	if m.entry != "find-familiar:ritual-owl" || m.slot != 0 || a.spellRequest == nil {
+		t.Fatal("missing slotless Owl reform preview")
+	}
+	send("/cancel-spell")
+	if len(m.requests) != 2 {
+		t.Fatal("familiar cancel committed")
+	}
+	send("/spell find-familiar:ritual-owl 1")
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 4 || !reflect.DeepEqual(m.requests[2], m.requests[3]) || m.requests[2].TargetID != m.targets[0].ID {
+		t.Fatal("familiar reform retry changed")
+	}
 	// A single-target spell sends one target.
 	m.max = 0
 	send("/spell guidance:athletics 2")
@@ -149,10 +172,49 @@ func TestTUIGiftOfTheDepthsCancelConfirmAndRetry(t *testing.T) {
 	}
 }
 
-func TestTUISubtleSpellCancelAndRetry(t *testing.T) {
-	self := uuid.New()
-	m := &spellMock{max: 2, targets: []game.ActionTarget{{ID: self, Label: "Self"}}}
+func TestTUIMetamagicCancelAndRetry(t *testing.T) {
+	for _, entry := range []string{"invisibility+subtle-spell", "blur+quickened-spell"} {
+		t.Run(entry, func(t *testing.T) {
+			self := uuid.New()
+			m := &spellMock{max: 2, targets: []game.ActionTarget{{ID: self, Label: "Self"}}}
+			a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+			send := func(input string) {
+				t.Helper()
+				model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+				a = model.(App)
+				if cmd != nil {
+					model, _ = a.Update(cmd())
+					a = model.(App)
+				}
+			}
+
+			cmd := "/spell " + entry + " slot=2 1"
+			send(cmd)
+			send("/cancel-spell")
+			if len(m.requests) != 0 || a.spellRequest != nil {
+				t.Fatal("cancel committed cast")
+			}
+			send(cmd)
+			m.fail = true
+			send("/confirm-spell")
+			m.fail = false
+			send("/confirm-spell")
+			if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.spellRequest != nil {
+				t.Fatalf("retry changed action: %+v", m.requests)
+			}
+			if r := m.requests[0]; r.Intent.EntryID != entry || r.Intent.SlotLevel != 2 || !reflect.DeepEqual(r.TargetIDs, []uuid.UUID{self}) {
+				t.Fatalf("cast intent: %+v", r)
+			}
+		})
+	}
+}
+
+func TestTUICarefulSpellUsesVisibleRosterAndRetries(t *testing.T) {
+	ally, area := uuid.New(), uuid.New()
+	m := &spellMock{targets: []game.ActionTarget{{ID: area, Label: "Ruled area"}}, careful: &game.CarefulRecipients{Limit: 1, Targets: []game.CarefulRecipient{{ID: ally, Label: "Visible ally"}}}}
 	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
+	a = model.(App)
 	send := func(input string) {
 		t.Helper()
 		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
@@ -162,22 +224,29 @@ func TestTUISubtleSpellCancelAndRetry(t *testing.T) {
 			a = model.(App)
 		}
 	}
-	const entry = "invisibility+subtle-spell"
-	const cmd = "/spell " + entry + " slot=2 1"
-	send(cmd)
-	send("/cancel-spell")
-	if len(m.requests) != 0 || a.spellRequest != nil {
-		t.Fatal("cancel committed cast")
+	const bare = "/spell burning-hands+careful-spell slot=1"
+	send(bare)
+	if a.spellRequest != nil || !strings.Contains(a.narrativeView().View(), "Visible ally") {
+		t.Fatal("discovery failed or prepared commit")
 	}
-	send(cmd)
+	send(bare + " protect=2 1")
+	if a.spellRequest != nil {
+		t.Fatal("unknown selection was prepared")
+	}
+	send(bare + " protect=1 1")
+	if a.spellRequest == nil || a.spellRequest.TargetID != area || a.spellRequest.Intent.EntryID != "burning-hands+careful-spell="+ally.String() {
+		t.Fatalf("mapped action: %+v", a.spellRequest)
+	}
+	send("/cancel-spell")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	send(bare + " protect=1 1")
 	m.fail = true
 	send("/confirm-spell")
 	m.fail = false
 	send("/confirm-spell")
 	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.spellRequest != nil {
-		t.Fatalf("retry changed action: %+v", m.requests)
-	}
-	if r := m.requests[0]; r.Intent.EntryID != entry || r.Intent.SlotLevel != 2 || !reflect.DeepEqual(r.TargetIDs, []uuid.UUID{self}) {
-		t.Fatalf("cast intent: %+v", r)
+		t.Fatalf("retry: %+v", m.requests)
 	}
 }

@@ -13,6 +13,7 @@ export function MetamagicCast({ campaignId, actorId, casting }: { campaignId: st
   const [slot, setSlot] = useState(0);
   const [variant, setVariant] = useState('');
   const [targets, setTargets] = useState<string[]>([]);
+  const [protectedIDs, setProtectedIDs] = useState<string[]>([]);
   const spells = casting.spells.filter(spell => spell.prepared && spell.playable);
   const spell = spells.find(spell => spell.id === spellID);
   const [saved, setSaved] = useState<TurnResponse>();
@@ -20,9 +21,9 @@ export function MetamagicCast({ campaignId, actorId, casting }: { campaignId: st
     try { return JSON.parse(sessionStorage.getItem(key) ?? 'null') as PreparedAction | null; } catch { return null; }
   });
   const restored = useRef(pending?.action_id);
-  const preview = useMutation({ mutationFn: () => previewCharacterAction(campaignId, {
+  const preview = useMutation({ mutationFn: (protectedTargets?: string[]) => previewCharacterAction(campaignId, {
     actor_id: actorId, kind: 'spell-cast',
-    entry_id: spellID + (variant ? ':' + variant : '') + '+' + mode,
+    entry_id: spellID + (variant ? ':' + variant : '') + '+' + mode + (protectedTargets?.length ? '=' + protectedTargets.join(',') : ''),
     ...(slot ? { slot_level: slot } : {}),
 
   }) });
@@ -59,7 +60,7 @@ export function MetamagicCast({ campaignId, actorId, casting }: { campaignId: st
     <h3>Cast with Subtle Spell</h3>
     {saved && <section role="region" aria-label="Saved Metamagic cast">{saved.narrative}</section>}
     {!pending && !p?.available && <form className="space-y-2" onSubmit={event => {
-      event.preventDefault(); setSaved(undefined); setTargets([]); confirm.reset(); preview.mutate();
+      event.preventDefault(); setSaved(undefined); setTargets([]); setProtectedIDs([]); confirm.reset(); preview.mutate(undefined);
     }}>
       <label className="block">Metamagic spell <select value={spellID} onChange={event => {
         const selected = spells.find(item => item.id === event.target.value);
@@ -80,13 +81,25 @@ export function MetamagicCast({ campaignId, actorId, casting }: { campaignId: st
         <label className="block">Metamagic slot <select value={slot} onChange={event => { setSlot(Number(event.target.value)); preview.reset(); }}>
           {spell.slot_levels.map(level => <option key={level} value={level}>Level {level}</option>)}
         </select></label>}
-      <label className="block">Metamagic option <select value={mode} onChange={event => { setMode(event.target.value); preview.reset(); }}>
-        <option value="subtle-spell">Subtle Spell</option><option value="distant-spell">Distant Spell</option>
+      <label className="block">Metamagic option <select value={mode} onChange={event => { setMode(event.target.value); setProtectedIDs([]); preview.reset(); }}>
+        <option value="subtle-spell">Subtle Spell</option><option value="distant-spell">Distant Spell</option><option value="careful-spell">Careful Spell</option><option value="quickened-spell">Quickened Spell</option>
       </select></label>
       <button type="submit" className={button} disabled={preview.isPending || !spell || (!!spell.choice_required && !variant)}>Preview Metamagic cast</button>
     </form>}
     {preview.isError && <p role="alert">Could not preview this cast.</p>}
     {p && !p.available && <p>{p.reason}</p>}
+    {mode === 'careful-spell' && !pending && !p?.available && !!p?.careful_recipients?.targets.length && <>
+      <fieldset><legend>Protect up to {p.careful_recipients.limit} visible creatures</legend>
+        {p.careful_recipients.targets.map(target => <label key={target.id} className="block">
+          <input type="checkbox" checked={protectedIDs.includes(target.id)}
+            disabled={!protectedIDs.includes(target.id) && protectedIDs.length >= p.careful_recipients!.limit}
+            onChange={event => setProtectedIDs(event.target.checked ? [...protectedIDs, target.id] : protectedIDs.filter(id => id !== target.id))} />
+          {target.label}
+        </label>)}
+      </fieldset>
+      <button type="button" className={button} disabled={preview.isPending || !protectedIDs.length}
+        onClick={() => preview.mutate(protectedIDs)}>Preview protected cast</button>
+    </>}
     {p?.available && <>
       <p>{p.options.join(' ')}</p>
       {p.targets.length > 0 && <fieldset><legend>Metamagic targets</legend>

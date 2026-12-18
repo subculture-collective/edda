@@ -75,11 +75,12 @@ type ActionPreview struct {
 	Modifier         *srd521.Value       `json:"modifier,omitempty"`
 	Targets          []ActionTarget      `json:"targets"`
 	// MaxTargets is set when a cast takes several of the offered targets.
-	MaxTargets int          `json:"max_targets,omitempty"`
-	Options    []string     `json:"options"`
-	Costs      []ActionCost `json:"costs"`
-	CostStatus string       `json:"cost_status"`
-	SourceIDs  []string     `json:"source_ids"`
+	MaxTargets        int                `json:"max_targets,omitempty"`
+	CarefulRecipients *CarefulRecipients `json:"careful_recipients,omitempty"`
+	Options           []string           `json:"options"`
+	Costs             []ActionCost       `json:"costs"`
+	CostStatus        string             `json:"cost_status"`
+	SourceIDs         []string           `json:"source_ids"`
 }
 
 // PrepareCharacterAction describes the supported sheet checks from one trusted

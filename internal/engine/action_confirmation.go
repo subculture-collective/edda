@@ -1752,6 +1752,14 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrative += fmt.Sprintf(" Guidance added %d (1d4).", check.Guidance.Die)
 		}
 	}
+	// A pending Cure Wounds spends time now but records its cast on resolution.
+	if encounter != nil && encounter.Status == "active" && encounter.Active().ID == pc.ID && prepared.LeveledCastAttempt(request.Intent.Kind) {
+		pendingCast := prepared.Counterspell != nil && request.TargetID == pc.ID && request.Intent.Kind == srd521.SpellCast
+		item, _ := receipt.(*srd521.ItemReceipt)
+		if !pendingCast && (prepared.Item == nil || prepared.Item.Scroll == nil || (item != nil && item.Scroll != nil && item.Scroll.Cast)) {
+			encounter.Budget.LeveledCast = true
+		}
+	}
 	// Invisibility ends on its target right after it attacks, deals damage or
 	// casts a spell: after this action, which kept its benefit.
 	if tool == "srd_missile_wand" || endsInvisibility(request.Intent) || dealtDamageWithoutRoll(receipt) {
