@@ -57,11 +57,12 @@ type EconomyPlan struct {
 
 // ItemGrant is the one inventory record a purchase creates.
 type ItemGrant struct {
-	Identity string
-	Base     string
-	Name     string
-	ItemType string
-	Rarity   string
+	AmmunitionPieces int
+	Identity         string
+	Base             string
+	Name             string
+	ItemType         string
+	Rarity           string
 }
 
 // RepairPlan is the vessel, as prepared, and its state after one repair.
@@ -513,7 +514,12 @@ func (e *economyPreparation) purchase(ctx context.Context) error {
 		}
 		grant = ItemGrant{Identity: listing.Identity, Name: listing.Name, ItemType: listing.ItemType(), Rarity: "common"}
 		price = listing.PriceCP
-		e.say("Buy %s at its listed price of %s. Buying it enables no property, mastery or effect.", grant.Name, srd521.FormatCoinValue(price))
+		_, grant.AmmunitionPieces = srd521.AmmunitionBundle(listing.Identity)
+		if grant.AmmunitionPieces > 0 {
+			e.say("Buy one listed bundle of %s (%d pieces) for %s.", grant.Name, grant.AmmunitionPieces, srd521.FormatCoinValue(price))
+		} else {
+			e.say("Buy %s at its listed price of %s. Buying it enables no property, mastery or effect.", grant.Name, srd521.FormatCoinValue(price))
+		}
 	}
 	if ok, err := e.pay(ctx, price); err != nil || !ok {
 		return err
@@ -521,7 +527,7 @@ func (e *economyPreparation) purchase(ctx context.Context) error {
 	e.preview.SourceIDs = append(e.preview.SourceIDs, grant.Identity)
 	e.plan.Grant = &grant
 	e.plan.Consume, e.plan.Records = []uuid.UUID{record.ID}, records
-	e.plan.Receipt.Item, e.plan.Receipt.Quantity = grant.Name, 1
+	e.plan.Receipt.Item, e.plan.Receipt.Quantity = grant.Name, max(1, grant.AmmunitionPieces)
 	e.plan.Receipt.SourceIDs = []string{srd521.CoinSourceID, grant.Identity}
 	if magic != nil {
 		// The public history never states a GM-set price.
@@ -531,6 +537,9 @@ func (e *economyPreparation) purchase(ctx context.Context) error {
 	}
 	e.plan.Receipt.Reason = "Bought at the listed price."
 	e.plan.Narrative = fmt.Sprintf("%s bought %s at its listed price of %s.", e.pc.Name, grant.Name, srd521.FormatCoinValue(price))
+	if grant.AmmunitionPieces > 0 {
+		e.plan.Narrative = fmt.Sprintf("%s bought one %s bundle (%d pieces) for %s.", e.pc.Name, grant.Name, grant.AmmunitionPieces, srd521.FormatCoinValue(price))
+	}
 	return nil
 }
 
@@ -616,6 +625,8 @@ func (e *economyPreparation) sale(ctx context.Context) error {
 			item.Reason = "Its acquisition record cannot be read."
 		case identity.Crafted:
 			item.Reason = "Its acquisition record names a crafting receipt; the sale of a crafted item is unavailable."
+		case identity.AmmunitionPieces:
+			item.Reason = "These are individual ammunition pieces, not a listed bundle for sale."
 		case identity.CoinRecord:
 			item.Reason = "The coin record cannot be sold."
 		case equipped:
@@ -695,6 +706,8 @@ func (e *economyPreparation) ownedItems(ctx context.Context) ([]EconomySale, err
 
 // ItemIdentity is what an item record says about trading it.
 type ItemIdentity struct {
+	// AmmunitionPieces marks a purchased bundle converted into individual pieces.
+	AmmunitionPieces bool
 	// Identity is the catalogue variant ID of a bought item, or of an item a
 	// creation build saved under its SRD slug.
 	Identity string
@@ -726,7 +739,8 @@ func readItemIdentity(properties []byte) ItemIdentity {
 	_, built := members["srd521_id"]
 	_, barding := members["srd521_barding"]
 	out.Equipment = bought || built || barding
-	out.Bought = bought
+	out.AmmunitionPieces = bought && string(members[AmmunitionUnitKey]) == `"piece"`
+	out.Bought = bought && !out.AmmunitionPieces
 	switch {
 	case bought:
 		out.Identity = identity

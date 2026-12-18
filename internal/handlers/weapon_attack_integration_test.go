@@ -416,3 +416,25 @@ func TestIntegrationLoadingWeaponSpendsAmmunitionAndFindsHalfAfterTheFight(t *te
 		t.Fatalf("after the fight: quantity %d expended %d", quantity, expended)
 	}
 }
+
+func TestIntegrationWeaponBackgroundArrows(t *testing.T) {
+	f := newResourceTable(t, "fighter", 5, 10)
+	f.monkWolfFoe(30)
+	f.exec("UPDATE npcs SET hp=100 WHERE id=$1", f.target)
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	bow := f.equip("shortbow", "Shortbow")
+	f.ammunition("ammunition/variant/bolts", "Arrows", 20)
+	f.refused(attackIntent(bow), "needs arrow ammunition")
+	arrows := f.ammunition("ammunition/variant/arrows", "Arrows", 20)
+	p := f.previewIntent(attackIntent(bow))
+	if !p.Available {
+		t.Fatal(p.Reason)
+	}
+	req := f.request(p, f.target)
+	f.rollsBack(req, []int{10, 4}, [2]string{"items", "UPDATE"}, [2]string{"session_logs", "INSERT"})
+	winner, result := f.races(req, 10, 4)
+	f.replays(winner, result)
+	if n, _, spent := f.itemState(arrows); n != 19 || spent != 1 {
+		t.Fatal(n, spent)
+	}
+}

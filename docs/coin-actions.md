@@ -119,6 +119,12 @@ without the amount.
   `/lifestyle`, `/provision`, `/buy` or `/sell`, followed by `/confirm-coins`
   or `/cancel-coins`. Write coins as `2pp 5gp change 1sp`.
 
+A mundane ammunition offer buys one source-listed bundle. The preview and
+receipt show its piece count, and its inventory stack holds that many usable
+pieces. Older purchase rows keep their original bundle unit. Loose pieces
+don't sell at the bundle price, and a quiver or case isn't automatically
+filled by a purchase.
+
 ## Service offers
 
 For a willing hireling the GM opens a charge at the payer’s current location.

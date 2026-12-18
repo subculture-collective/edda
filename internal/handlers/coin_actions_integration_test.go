@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"git.subcult.tv/subculture-collective/edda/internal/auth"
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/config"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
@@ -27,6 +28,7 @@ import (
 	"github.com/charmbracelet/log"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 // coinFixture is one owned SRD campaign with a character at a market, its coin
@@ -937,4 +939,89 @@ func TestIntegrationEquipmentPurchaseAndSale(t *testing.T) {
 	}
 	f.wantHolding(srd521.Coins{GP: 62})
 	f.omits(f.history(), "Ruby", "50 GP", "5000", "holding", "price_cp", valuable.String(), gem.String())
+}
+
+func TestIntegrationPurchasedAmmunitionPieces(t *testing.T) {
+	combatTable := newResourceTable(t, "fighter", 5, 10)
+	f := &coinFixture{t: t, ctx: context.Background(), campaign: combatTable.campaign, actor: combatTable.actor}
+	f.must(testPool.QueryRow(f.ctx, `SELECT current_location_id FROM player_characters WHERE id=$1`, f.actor).Scan(&f.market))
+	f.pouch = f.item("Coin pouch", "misc", `{"srd521_gold":20,"srd521_cp":10}`, false, 1)
+	f.bindCoinRoutes()
+	var bolts uuid.UUID
+	for _, ammo := range []struct {
+		slug, paid string
+		pieces     int
+	}{
+		{"arrows", "1gp", 20}, {"bolts", "1gp", 20}, {"bullets-firearm", "3gp", 10}, {"bullets-sling", "4cp", 20}, {"needles", "1gp", 50},
+	} {
+		identity := srd521.AmmunitionVariantPrefix + ammo.slug
+		offer := f.rule("offers", `{"location_id":%q,"direction":"sells","identity":%q}`, f.market, identity)
+		query := coinQuery(srd521.TradeBuy, offer.String(), "paid", ammo.paid)
+		before := f.snapshot()
+		p := f.ready(query)
+		if !strings.Contains(strings.Join(p.Options, " "), fmt.Sprintf("(%d pieces)", ammo.pieces)) || f.snapshot() != before {
+			t.Fatalf("purchase preview changed state or omitted quantity: %+v", p)
+		}
+		req := f.request(p, uuid.Nil)
+		if ammo.slug == "bolts" {
+			f.rollsBack(req, "UPDATE items", "UPDATE srd521_economy_records", "INSERT items", "INSERT srd521_coin_receipts", "INSERT session_logs")
+		}
+		first := f.confirm(req)
+		if !strings.Contains(first.Narrative, fmt.Sprintf("(%d pieces)", ammo.pieces)) {
+			t.Fatalf("receipt omitted quantity: %q", first.Narrative)
+		}
+		done := f.snapshot()
+		replayed := f.confirm(req)
+		if first.Narrative != replayed.Narrative || f.snapshot() != done {
+			t.Fatal("purchase replay changed the purchase")
+		}
+		var item uuid.UUID
+		var quantity int
+		f.must(testPool.QueryRow(f.ctx, `SELECT id,quantity FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND properties->>'srd521_item'=$3 AND properties->>'srd521_ammunition_unit'='piece' AND properties#>>'{srd521_acquisition,receipt}'=$4`, f.campaign, f.actor, identity, req.ActionID.String()).Scan(&item, &quantity))
+		if quantity != ammo.pieces {
+			t.Fatalf("%s: got %d pieces want %d", ammo.slug, quantity, ammo.pieces)
+		}
+		if ammo.slug == "bolts" {
+			bolts = item
+		}
+	}
+	f.wantHolding(srd521.Coins{GP: 14, CP: 6})
+
+	// A legacy purchase of a listed bundle has no piece marker. Its row
+	// must not become ammunition or be affected by spending or recovery.
+	legacy := f.item("Legacy bundles", "misc", `{"srd521_item":"srd-5.2.1:content/items/ammunition/variant/bolts","srd521_acquisition":{"kind":"purchase"}}`, false, 90)
+	combatTable.monkWolfFoe(30)
+	combatTable.exec(`UPDATE npcs SET hp=100 WHERE id=$1`, combatTable.target)
+	combatTable.act(combat.EncounterStart, "", combatTable.target, 18, 1)
+	crossbow := combatTable.equip("light-crossbow", "Light Crossbow")
+	p := combatTable.previewIntent(attackIntent(crossbow))
+	if !p.Available {
+		t.Fatal(p.Reason)
+	}
+	req := combatTable.request(p, combatTable.target)
+	combatTable.rollsBack(req, []int{10, 4}, [2]string{"items", "UPDATE"}, [2]string{"session_logs", "INSERT"})
+	winner, result := combatTable.races(req, 10, 4)
+	combatTable.replays(winner, result)
+	if n, _, spent := combatTable.itemState(bolts); n != 19 || spent != 1 {
+		t.Fatal(n, spent)
+	}
+	combatTable.act(combat.EncounterEndTurn, "", uuid.Nil, 1)
+	combatTable.act(srd521.MartialAttack, crossbow.String(), combatTable.target, 10, 4)
+	combatTable.act(combat.EncounterEndTurn, "", uuid.Nil, 1)
+	combatTable.exec(`UPDATE npcs SET hp=3 WHERE id=$1`, combatTable.target)
+	combatTable.trusted(func(_ pgx.Tx, e *combat.Encounter) error {
+		distance := 30
+		e.Space.DistanceFeet = &distance
+		return nil
+	})
+	last := combatTable.act(srd521.MartialAttack, crossbow.String(), combatTable.target, 10, 4)
+	if combatTable.encounter().Status == "active" || !strings.Contains(last.Narrative, "half the ammunition") {
+		t.Fatalf("the fight goes on: %s", last.Narrative)
+	}
+	if n, _, spent := combatTable.itemState(bolts); n != 18 || spent != 0 {
+		t.Fatal(n, spent)
+	}
+	if n, _, spent := combatTable.itemState(legacy); n != 90 || spent != 0 {
+		t.Fatal(n, spent)
+	}
 }

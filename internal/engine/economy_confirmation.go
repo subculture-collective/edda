@@ -78,6 +78,10 @@ func confirmEconomy(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			"srd521_item":        plan.Grant.Identity,
 			"srd521_acquisition": map[string]any{"kind": "purchase", "receipt": request.ActionID, "price_cp": plan.PriceCP},
 		}
+		if plan.Grant.AmmunitionPieces > 0 {
+			members[game.AmmunitionUnitKey] = "piece"
+			operands["ammunition_pieces"] = plan.Grant.AmmunitionPieces
+		}
 		if plan.Grant.Base != "" {
 			members["srd521_base"] = plan.Grant.Base
 		}
@@ -86,7 +90,7 @@ func confirmEconomy(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			return nil, err
 		}
 		var itemID uuid.UUID
-		if err := tx.QueryRow(ctx, `INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,equipped,quantity,properties) VALUES($1,$2,$3,$4,$5,false,1,$6) RETURNING id`, campaignID, actorID, plan.Grant.Name, plan.Grant.ItemType, plan.Grant.Rarity, properties).Scan(&itemID); err != nil {
+		if err := tx.QueryRow(ctx, `INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,equipped,quantity,properties) VALUES($1,$2,$3,$4,$5,false,$6,$7) RETURNING id`, campaignID, actorID, plan.Grant.Name, plan.Grant.ItemType, plan.Grant.Rarity, max(1, plan.Grant.AmmunitionPieces), properties).Scan(&itemID); err != nil {
 			return nil, fmt.Errorf("grant bought item: %w", err)
 		}
 		operands["granted_item_id"] = itemID

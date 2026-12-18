@@ -35,6 +35,9 @@ func ThrownAway(properties []byte) int {
 	return max(p.Thrown, 0)
 }
 
+// AmmunitionUnitKey distinguishes exact purchased pieces from old bundle rows.
+const AmmunitionUnitKey = "srd521_ammunition_unit"
+
 // AmmoPlan is the stack of ammunition an attack draws a piece from.
 type AmmoPlan struct {
 	ItemID   uuid.UUID
@@ -53,8 +56,16 @@ func readAmmunition(ctx context.Context, database statedb.DBTX, campaignID, acto
 	if lock {
 		locking = " FOR UPDATE"
 	}
+	// Starting equipment uses the short slug. Background packages save the
+	// exact variant. Both count pieces. Historical purchases count bundles;
+	// only new purchases with an explicit unit count pieces.
+	purchased := make([]string, 0, len(ids))
+	for _, slug := range ids {
+		ids = append(ids, "ammunition/variant/"+slug)
+		purchased = append(purchased, srd521.AmmunitionVariantPrefix+slug)
+	}
 	var plan AmmoPlan
-	err := database.QueryRow(ctx, `SELECT id,name,quantity FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND properties->>'srd521_id'=ANY($3) AND quantity>0 ORDER BY quantity DESC,id LIMIT 1`+locking, dbutil.ToPgtype(campaignID), dbutil.ToPgtype(actorID), ids).Scan(&plan.ItemID, &plan.Name, &plan.Quantity)
+	err := database.QueryRow(ctx, `SELECT id,name,quantity FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND ((properties->>'srd521_id'=ANY($3) AND NOT (properties ? 'srd521_item')) OR (properties->>'srd521_item'=ANY($4) AND properties->>'`+AmmunitionUnitKey+`'='piece' AND properties#>>'{srd521_acquisition,kind}'='purchase')) AND item_type='misc' AND rarity='common' AND quantity>0 ORDER BY quantity DESC,id LIMIT 1`+locking, dbutil.ToPgtype(campaignID), dbutil.ToPgtype(actorID), ids, purchased).Scan(&plan.ItemID, &plan.Name, &plan.Quantity)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, fmt.Sprintf("The %s needs %s ammunition, and you have none.", w.Name, w.Ammunition), nil
