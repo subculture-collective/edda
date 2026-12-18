@@ -21,20 +21,35 @@ const NutritionKey = "srd521_nutrition"
 const NutritionTool = "gm_nutrition_day"
 
 type NutritionDeclaration struct {
-	Actor    uuid.UUID  `json:"actor_id"`
-	Location uuid.UUID  `json:"location_id"`
-	Revision string     `json:"revision"`
-	Quarters *int       `json:"portion_quarters"`
-	WholeDay *bool      `json:"whole_day"`
-	Discard  *bool      `json:"discard_remaining,omitempty"`
-	Item     *uuid.UUID `json:"item_id,omitempty"`
+	Actor    uuid.UUID         `json:"actor_id"`
+	Location uuid.UUID         `json:"location_id"`
+	Revision string            `json:"revision"`
+	Water    *WaterDeclaration `json:"water,omitempty"`
+	Quarters *int              `json:"portion_quarters"`
+	WholeDay *bool             `json:"whole_day"`
+	Discard  *bool             `json:"discard_remaining,omitempty"`
+	Item     *uuid.UUID        `json:"item_id,omitempty"`
 }
 
 func (d NutritionDeclaration) Validate() error {
-	if d.Actor == uuid.Nil || d.Location == uuid.Nil || d.Revision == "" || d.Quarters == nil || *d.Quarters < 0 || *d.Quarters > 4 || d.WholeDay == nil || !*d.WholeDay {
+	if d.Actor == uuid.Nil || d.Location == uuid.Nil || d.Revision == "" || (d.Quarters == nil && d.Water == nil) || d.WholeDay == nil || !*d.WholeDay {
 		return fmt.Errorf("Explicitly declare one complete day of actual intake.")
 	}
+	if d.Water != nil {
+		if err := d.Water.Validate(); err != nil {
+			return err
+		}
+	}
+	if d.Quarters == nil {
+		if d.Item != nil || d.Discard != nil {
+			return fmt.Errorf("Food not tracked uses no ration.")
+		}
+		return nil
+	}
 	n := *d.Quarters
+	if n < 0 || n > 4 {
+		return fmt.Errorf("Unknown daily food portion.")
+	}
 	if n == 0 {
 		if d.Item != nil || d.Discard != nil {
 			return fmt.Errorf("No food eaten uses no ration.")
@@ -61,6 +76,7 @@ func (d NutritionDeclaration) Hash() string {
 }
 
 type NutritionReceipt struct {
+	Water        *WaterReceipt             `json:"water,omitempty"`
 	Kind         string                    `json:"kind"`
 	RulesVersion string                    `json:"rules_version"`
 	Closure      uuid.UUID                 `json:"closure_id"`
@@ -149,6 +165,9 @@ type NutritionRation struct {
 }
 
 type NutritionPlan struct {
+	WaterTracked     bool                   `json:"water_tracked,omitempty"`
+	Waterskins       []NutritionRation      `json:"waterskins"`
+	WaterHistory     *WaterHistory          `json:"-"`
 	Revision         string                 `json:"revision"`
 	Day              int                    `json:"day"`
 	SecondsRemaining int                    `json:"seconds_remaining"`
@@ -179,11 +198,15 @@ func NutritionClock(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, lo
 }
 
 func readNutritionRations(ctx context.Context, db statedb.DBTX, campaign, actor uuid.UUID, lock bool) ([]NutritionRation, error) {
+	return readNutritionItems(ctx, db, campaign, actor, lock, "rations", "day")
+}
+
+func readNutritionItems(ctx context.Context, db statedb.DBTX, campaign, actor uuid.UUID, lock bool, slug, unit string) ([]NutritionRation, error) {
 	suffix := ""
 	if lock {
 		suffix = " FOR UPDATE"
 	}
-	rows, err := db.Query(ctx, `SELECT id,name,quantity,properties FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND item_type='misc' AND rarity='common' AND NOT equipped AND quantity>0 AND properties->>'srd521_id'='rations' ORDER BY id`+suffix, campaign, actor)
+	rows, err := db.Query(ctx, `SELECT id,name,quantity,properties FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND item_type='misc' AND rarity='common' AND NOT equipped AND quantity>0 AND properties->>'srd521_id'=$3 ORDER BY id`+suffix, campaign, actor, slug)
 	if err != nil {
 		return nil, err
 	}
@@ -218,7 +241,7 @@ func readNutritionRations(ctx context.Context, db statedb.DBTX, campaign, actor 
 			Receipt uuid.UUID `json:"receipt"`
 			Unit    string    `json:"unit"`
 		}
-		if json.Unmarshal(r.Properties, &props) != nil || !exactFields(props.Acquisition, "kind", "receipt", "unit") || json.Unmarshal(props.Acquisition, &acq) != nil || acq.Kind != "unpack" || acq.Unit != "day" || acq.Receipt == uuid.Nil {
+		if json.Unmarshal(r.Properties, &props) != nil || !exactFields(props.Acquisition, "kind", "receipt", "unit") || json.Unmarshal(props.Acquisition, &acq) != nil || acq.Kind != "unpack" || acq.Unit != unit || acq.Receipt == uuid.Nil {
 			continue
 		}
 		var calls []byte
@@ -243,11 +266,17 @@ func readNutritionRations(ctx context.Context, db statedb.DBTX, campaign, actor 
 			}
 			receipt := payload.Receipt
 			stack := receipt.RationStack
+			if slug == "waterskin" {
+				stack = receipt.WaterskinStack
+				if r.Quantity != 1 {
+					continue
+				}
+			}
 			if receipt.Kind != srd521.ItemUse || receipt.Action != "unpack" || receipt.RulesVersion != "srd-5.2.1" || receipt.Unpacked == nil || stack == nil || stack.ItemID != r.ID.String() || stack.OwnerID != actor.String() || stack.Quantity < r.Quantity {
 				continue
 			}
 			for _, part := range receipt.Unpacked.Contents {
-				if part.Item == "rations" && part.Unit == "day" && part.Quantity == stack.Quantity {
+				if part.Item == slug && part.Unit == unit && part.Quantity == stack.Quantity {
 					verified = true
 				}
 			}
@@ -291,8 +320,21 @@ func PrepareNutritionPlan(ctx context.Context, db statedb.DBTX, c domain.Campaig
 			return nil, nil
 		}
 	}
+	water, err := ReadWaterHistory(pc.Stats)
+	if err != nil || water != nil && (water.Actor != pc.ID || water.LastDay != day-1) {
+		return nil, nil
+	}
+	if water != nil {
+		ok, err := VerifyNutritionHistory(ctx, db, c.ID, pc.ID, &water.NutritionHistory)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			return nil, nil
+		}
+	}
 	var other bool
-	if err := db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM player_characters WHERE campaign_id=$1 AND id<>$2 AND status='active' AND stats ? 'srd521_nutrition' AND COALESCE(stats#>>'{srd521_death_saves,dead}','false')<>'true')`, c.ID, pc.ID).Scan(&other); err != nil {
+	if err := db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM player_characters WHERE campaign_id=$1 AND id<>$2 AND status='active' AND (stats ? 'srd521_nutrition' OR stats ? 'srd521_water') AND COALESCE(stats#>>'{srd521_death_saves,dead}','false')<>'true')`, c.ID, pc.ID).Scan(&other); err != nil {
 		return nil, err
 	}
 	if other {
@@ -346,12 +388,19 @@ func PrepareNutritionPlan(ctx context.Context, db statedb.DBTX, c domain.Campaig
 	if err != nil {
 		return nil, err
 	}
-	p := &NutritionPlan{Day: day, SecondsRemaining: day*86400 - now, ZeroStreak: history.PreviousStreak(), Tracked: history != nil, Rations: rations, Now: now, History: history, Sheet: sheet, Conditions: conditions, Bless: bless}
+	skins, err := readNutritionItems(ctx, db, c.ID, pc.ID, lock, "waterskin", "item")
+	if err != nil {
+		return nil, err
+	}
+	p := &NutritionPlan{WaterTracked: water != nil, WaterHistory: water, Waterskins: skins, Day: day, SecondsRemaining: day*86400 - now, ZeroStreak: history.PreviousStreak(), Tracked: history != nil, Rations: rations, Now: now, History: history, Sheet: sheet, Conditions: conditions, Bless: bless}
+	if water != nil {
+		p.LastReason = water.Days[len(water.Days)-1].Receipt.Reason
+	}
 	if history != nil {
 		p.LastReason = history.Days[len(history.Days)-1].Receipt.Reason
 	}
-	facts := []any{pc, now, history, sheet.Saves["constitution"], bless}
-	for _, r := range rations {
+	facts := []any{pc, now, history, water, sheet.Saves["constitution"], bless}
+	for _, r := range append(slices.Clone(rations), skins...) {
 		facts = append(facts, []any{r.ID, r.Name, r.Quantity, r.Source, r.Properties})
 	}
 	raw, err := json.Marshal(facts)

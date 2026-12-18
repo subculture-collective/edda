@@ -44,6 +44,9 @@ func unpackEquipment(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, 
 		if err = tx.QueryRow(ctx, `INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,properties,equipped,quantity) VALUES($1,$2,$3,'misc','common',$4,false,$5) RETURNING id`, campaign, actor, child.Name, properties, child.Quantity).Scan(&id); err != nil {
 			return nil, err
 		}
+		if child.Item == "waterskin" && child.Unit == "item" && child.Quantity == 1 {
+			r.WaterskinStack = &srd521.UnpackedRationStack{ItemID: id.String(), OwnerID: actor.String(), Quantity: 1}
+		}
 		if child.Item == "rations" && child.Unit == "day" {
 			r.RationStack = &srd521.UnpackedRationStack{ItemID: id.String(), OwnerID: actor.String(), Quantity: child.Quantity}
 		}

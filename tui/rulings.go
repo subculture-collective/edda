@@ -91,8 +91,21 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		if food := g.scene.Nutrition; food != nil {
 			text += fmt.Sprintf("Daily food: campaign day %d; %d whole days without food. ", food.Day, food.ZeroStreak)
+			if food.WaterTracked {
+				text += "Daily water also must be settled at midnight. "
+			}
+			for i, skin := range food.Waterskins {
+				text += fmt.Sprintf("Waterskin %d: %s. ", i+1, skin.Name)
+			}
+			if food.Waterskins != nil || food.WaterTracked {
+				text += "/gm water FOOD PINTS [SKIN SOURCE AVAILABLE FILLS empty], where FOOD is skip, 0, or QUARTERS:RATION (partial disposal explicit as QUARTERS:RATION:discard); FILLS are comma-separated actual pints. "
+			}
 			if food.LastReason != "" {
-				text += "Last private food receipt: " + food.LastReason + " "
+				if food.WaterTracked {
+					text += "Last private intake receipt: " + food.LastReason + " "
+				} else {
+					text += "Last private food receipt: " + food.LastReason + " "
+				}
 			}
 			for i, r := range food.Rations {
 				text += fmt.Sprintf("Ration %d: %s (%d day packages). ", i+1, r.Name, r.Quantity)
@@ -262,7 +275,85 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 				return gmSavedMsg{reader.DeclareBackpackVolume(ctx, campaign, owner, s.Actor, id, volume)}
 			}
 
-		case fields[1] == "food" && len(fields) >= 3 && len(fields) <= 5 && s.Location != nil && s.Nutrition != nil:
+		case fields[1] == "water" && (len(fields) == 4 || len(fields) == 9) && s.Location != nil && s.Nutrition != nil:
+			yes := true
+			n, err := strconv.Atoi(fields[3])
+			if err != nil {
+				break
+			}
+			d := game.NutritionDeclaration{Actor: s.Actor, Location: *s.Location, Revision: s.Nutrition.Revision, WholeDay: &yes, Water: &game.WaterDeclaration{Pints: &n}}
+			if fields[2] != "skip" {
+				parts := strings.Split(fields[2], ":")
+				q, err := strconv.Atoi(parts[0])
+				if err != nil || q < 0 || q > 4 {
+					break
+				}
+				d.Quarters = &q
+				if q == 0 {
+					if len(parts) != 1 {
+						break
+					}
+				} else {
+					if len(parts) < 2 {
+						break
+					}
+					i, err := strconv.Atoi(parts[1])
+					if err != nil || i < 1 || i > len(s.Nutrition.Rations) {
+						break
+					}
+					id := s.Nutrition.Rations[i-1].ID
+					d.Item = &id
+					if q < 4 {
+						if len(parts) != 3 || parts[2] != "discard" {
+							break
+						}
+						d.Discard = &yes
+					} else if len(parts) != 2 {
+						break
+					}
+				}
+			}
+			if n == 0 {
+				if len(fields) != 4 {
+					break
+				}
+			} else {
+				if len(fields) != 9 || fields[8] != "empty" {
+					break
+				}
+				i, err := strconv.Atoi(fields[4])
+				if err != nil || i < 1 || i > len(s.Nutrition.Waterskins) {
+					break
+				}
+				id := s.Nutrition.Waterskins[i-1].ID
+				d.Water.Waterskin = &id
+				d.Water.Source = fields[5]
+				a, err := strconv.Atoi(fields[6])
+				if err != nil {
+					break
+				}
+				d.Water.Available = a
+				d.Water.Empty = &yes
+				for _, piece := range strings.Split(fields[7], ",") {
+					k, err := strconv.Atoi(piece)
+					if err != nil {
+						k = -1
+					}
+					d.Water.Fills = append(d.Water.Fills, k)
+				}
+			}
+			service, ok := a.engine.(interface {
+				DeclareNutritionDay(context.Context, uuid.UUID, uuid.UUID, game.NutritionDeclaration) (*game.NutritionReceipt, error)
+			})
+			if !ok || d.Validate() != nil || s.Nutrition.Tracked && d.Quarters == nil {
+				break
+			}
+			summary = fmt.Sprintf("Settle day %d: actual food %s; %d of 8 required water pints, source %s measured %d pints, fills %v each fully drunk and waterskin empty afterward. Advance exactly to midnight; below half gains an Exhaustion level, full unlocks dehydration recovery only", s.Nutrition.Day, fields[2], n, d.Water.Source, d.Water.Available, d.Water.Fills)
+			g.pending = func() tea.Msg {
+				r, err := service.DeclareNutritionDay(ctx, campaign, owner, d)
+				return gmFoodSavedMsg{r, err}
+			}
+		case fields[1] == "food" && len(fields) >= 3 && len(fields) <= 5 && s.Location != nil && s.Nutrition != nil && !s.Nutrition.WaterTracked:
 			n, err := strconv.Atoi(fields[2])
 			if err != nil || n < 0 || n > 4 {
 				break

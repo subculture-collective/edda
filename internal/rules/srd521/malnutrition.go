@@ -7,6 +7,7 @@ import "fmt"
 // The portion is an explicitly consumed fraction, never inferred from gross
 // item weight.
 const MalnutritionSource = prefix + "rules-glossary/malnutrition"
+const DehydrationSource = prefix + "rules-glossary/dehydration"
 const MalnutritionDC = 10
 const NutritionDaySeconds = 86400
 
@@ -36,13 +37,21 @@ func ResolveNutritionDay(previous, quarters int) (NutritionDayRule, error) {
 // UnlockMalnutrition does not remove any level; the normal recovery owner
 // may remove a now-removable level later. Other sources stay unchanged.
 func UnlockMalnutrition(before Exhaustion) (Exhaustion, []string, error) {
+	return unlockNutritionSource(before, MalnutritionSource)
+}
+
+func UnlockDehydration(before Exhaustion) (Exhaustion, []string, error) {
+	return unlockNutritionSource(before, DehydrationSource)
+}
+
+func unlockNutritionSource(before Exhaustion, source string) (Exhaustion, []string, error) {
 	if err := before.Validate(); err != nil {
 		return before, nil, err
 	}
 	after := Exhaustion{Levels: append([]ExhaustionLevel(nil), before.Levels...)}
 	ids := []string{}
 	for i, l := range after.Levels {
-		if l.Source == MalnutritionSource && l.NonRemovable {
+		if l.Source == source && l.NonRemovable {
 			after.Levels[i].NonRemovable = false
 			ids = append(ids, l.ID)
 		}
