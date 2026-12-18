@@ -135,7 +135,10 @@ func arcaneWave3Choices(id string) []SpellChoice {
 	case IllusoryScriptSpell:
 		return []SpellChoice{{ID: ScriptDismiss, Label: "Dismiss a live script you wrote; no action or slot", Slotless: true}}
 	case PrivateSanctumSpell:
-		return []SpellChoice{{ID: PrivateSanctumStatus, Label: "Review your ward (no action or slot)", Slotless: true}}
+		return []SpellChoice{
+			{ID: PrivateSanctumExpand, Label: "Expand the cube by 100 feet per paid slot level above 4"},
+			{ID: PrivateSanctumStatus, Label: "Review your ward (no action or slot)", Slotless: true},
+		}
 	case MinorIllusionSpell:
 		return []SpellChoice{{ID: MinorIllusionSound, Label: "Sound (GM-ruled point and audible observers)"}}
 	case VampiricTouchSpell:

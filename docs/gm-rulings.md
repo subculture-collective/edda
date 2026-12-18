@@ -873,13 +873,21 @@ For an entitled Wizard, the GM can stage a known cube through
 
 The axes are the scene frame; the minimum corner is both an actual point on
 the cube boundary and the point whose range the GM confirms. Each side
-extends in the positive direction on its axis. A cube side is 5–100 feet for
-this level-4 placement. Confirmation uses ten minutes and one level-4 slot,
+extends in the positive direction on its axis. A cube side is 5–100 feet before expansion. Confirmation uses ten minutes and one level-4 or higher slot,
 with Verbal, Somatic and the unpriced, retained lead component or its valid
-substitute. It fixes the cube to that scene for 24 hours from cast completion.
+substitute. It fixes the cube to that scene for 24 hours from cast completion. Select
+**Expand the cube** when paying a higher slot to add exactly 100 feet to
+each side per slot level above four. The base size is retained without
+this option. A 100-foot base therefore expands to 300 feet with a paid
+level-6 slot.
+
+Casts completed on 365 consecutive campaign dates at the same site and
+on the same cube footprint make that ward last until dispelled. Two casts
+on the same date count once; skipping a date starts a new streak. A different
+footprint at the same point has its own independent record and cannot borrow
+days or replace a permanent ward.
 
 Choose **Review your ward** or use `/spell private-sanctum:ward-status 1`
-to check the previously placed ward for the selected point without spending
+to check the most recently placed footprint at the selected point without spending
 campaign time or a slot. The geometry is private to the authorized record;
-creature membership, blocking properties, larger upcast cubes and permanence
-are separate contracts and remain unavailable here.
+creature membership and blocking properties remain separate contracts.

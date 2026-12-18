@@ -1471,6 +1471,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 	case srd521.IsBuffSpell(spell.ID):
 		blocked, err = prepareBuff(ctx, database, campaign, pc, plan, intent.SlotLevel, rangeFeet, lock)
+	case spell.ID == srd521.PrivateSanctumSpell:
+		blocked, err = preparePrivateSanctum(ctx, database, campaign, pc, plan, intent.SlotLevel, now, lock)
 	case srd521.IsArcaneUtility(spell.ID):
 		blocked, err = prepareUtility(ctx, database, campaign, pc, plan, casting, rangeFeet, now, lock)
 	case srd521.IsCircleSpell(spell.ID):
@@ -2208,7 +2210,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Options = append(preview.Options, fmt.Sprintf("Your declared subject: %s. Retain your focus (worth %d GP). Target's roll and facts remain private.", plan.Scrying.Subject.Name, plan.Scrying.Focus.ValueGP))
 	}
 	if plan.PrivateSanctum != nil {
-		preview.Options = append(preview.Options, plan.PrivateSanctum.Placement.SanctumCube.Description()+".")
+		preview.Options = append(preview.Options, plan.PrivateSanctum.Cube.Description()+".")
 		if choice == srd521.PrivateSanctumStatus {
 			preview.Options = append(preview.Options, "Review the current duration of your ward. No action or slot.")
 		}

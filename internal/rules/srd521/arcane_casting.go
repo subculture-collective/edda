@@ -286,8 +286,8 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 			}
 			return ""
 		}
-		if slot != 4 {
-			return "Private Sanctum placement needs a level 4 slot; higher-slot dimensions are not supported."
+		if choice == PrivateSanctumExpand && slot < 5 {
+			return "Expanding Private Sanctum needs a level 5 or higher paid slot."
 		}
 	}
 	if choice == CohortIntervention {

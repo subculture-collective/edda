@@ -67,20 +67,22 @@ func confirmPrivateSanctum(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, p
 		ward := *p.Prior
 		r.PrivateSanctum = &ward
 		outcome := "Your known Private Sanctum has expired."
-		if ward.Live(r.TimeAfter) {
+		if ward.Live(r.TimeAfter) && ward.Permanent {
+			outcome = fmt.Sprintf("Your %s lasts until dispelled.", ward.Cube.Description())
+		} else if ward.Live(r.TimeAfter) {
 			outcome = fmt.Sprintf("Your %s is active until campaign second %d.", ward.Cube.Description(), ward.ExpiresAt)
 		}
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Known cube", Outcome: outcome})
 		return nil
 	}
-	if request.Intent.SlotLevel != 4 || p.Placement.At != r.TimeBefore || r.TimeAfter-r.TimeBefore != 600 {
+	if request.Intent.SlotLevel != r.SlotLevel || p.Placement.At != r.TimeBefore || r.TimeAfter-r.TimeBefore != 600 {
 		return ErrActionRefresh
 	}
-	ward := srd521.SanctumWard{Cast: request.ActionID, Caster: pc.ID, Cube: p.Placement.SanctumCube, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.PrivateSanctumSeconds}
-	if !ward.Valid() {
+	ward, err := srd521.RenewSanctumWard(p.Prior, request.ActionID, pc.ID, p.Placement.SanctumCube, r.SlotLevel, plan.Choice == srd521.PrivateSanctumExpand, r.TimeAfter)
+	if err != nil || !ward.Cube.SamePoint(p.Cube) || ward.Cube.Side != p.Cube.Side {
 		return ErrActionRefresh
 	}
-	p.Wards[ward.Cube.Point] = ward
+	p.Wards[ward.Cube.Footprint()] = ward
 	raw, err := json.Marshal(p.Wards)
 	if err != nil {
 		return err
@@ -89,6 +91,10 @@ func confirmPrivateSanctum(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, p
 		return err
 	}
 	r.PrivateSanctum = &ward
-	r.Results = append(r.Results, srd521.CohortResult{Target: "Known cube", Outcome: fmt.Sprintf("Private Sanctum places your %s for 24 hours. The ward’s blocking properties are not applied in this fixture.", ward.Cube.Description())})
+	duration := fmt.Sprintf("for 24 hours, with %d consecutive casting days", ward.Days)
+	if ward.Permanent {
+		duration = "until dispelled"
+	}
+	r.Results = append(r.Results, srd521.CohortResult{Target: "Known cube", Outcome: fmt.Sprintf("Private Sanctum places your %s %s. The ward’s blocking properties are not applied in this fixture.", ward.Cube.Description(), duration)})
 	return nil
 }

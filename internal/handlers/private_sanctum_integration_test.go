@@ -77,7 +77,7 @@ func TestIntegrationPrivateSanctumBoundedCube(t *testing.T) {
 	spell := srd521.PrivateSanctumSpell
 	f.refused(castIntent(spell, 4), "No known Private Sanctum cube")
 	stage(placement)
-	f.refused(castIntent(spell, 5), "level 4 slot")
+	f.refused(castIntent(spell+":"+srd521.PrivateSanctumExpand, 4), "level 5 or higher paid slot")
 	for _, c := range []struct{ field, reason string }{{"verbal", "verbal"}, {"somatic", "somatic"}, {"focus", "Material"}} {
 		f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,ARRAY['srd521','casting',$2::text],'false') WHERE id=$1`, f.actor, c.field)
 		f.refused(castIntent(spell, 4), c.reason)
@@ -153,5 +153,90 @@ func TestIntegrationPrivateSanctumBoundedCube(t *testing.T) {
 		if (h == client) != strings.Contains(got.Body.String(), "37251") {
 			t.Fatalf("receipt privacy %d %s", got.Code, got.Body)
 		}
+	}
+}
+
+func TestIntegrationPrivateSanctumPermanenceAndExpansion(t *testing.T) {
+	f := newWizardCastTable(t, srd521.PrivateSanctumSpell)
+	en := f.featureEngine()
+	yes := true
+	distance := 120
+	placement := game.SanctumPlacementInput{SanctumCube: srd521.SanctumCube{Location: f.location(), Point: uuid.New(), Corner: []int{-50, -110, 13}, Side: 100}, Distance: &distance, Known: &yes, ClearPath: &yes}
+	spell := srd521.PrivateSanctumSpell
+	expand := spell + ":" + srd521.PrivateSanctumExpand
+	stage := func() {
+		t.Helper()
+		f.must(en.SetPrivateSanctumPlacement(t.Context(), f.campaign, testUserID, f.actor, placement))
+	}
+	finish := func(entry string, slot int, check bool) *srd521.SanctumWard {
+		t.Helper()
+		stage()
+		p := f.cast(entry, slot)
+		if !p.Available {
+			t.Fatalf("cast %s %d %+v", entry, slot, p)
+		}
+		req := f.request(p, placement.Point)
+		var r srd521.CohortCastReceipt
+		if check {
+			f.rollsBack(req, nil, actionStages...)
+			saved, result := f.races(req)
+			f.replays(saved, result)
+			r = receiptAs[srd521.CohortCastReceipt](t, result)
+		} else {
+			r = receiptAs[srd521.CohortCastReceipt](t, f.roll(req))
+		}
+		if r.PrivateSanctum == nil || r.SlotLevel != slot || r.PrivateSanctum.PaidSlot != slot || r.SlotsBefore-r.SlotsAfter != 1 || r.TimeAfter-r.TimeBefore != 600 {
+			t.Fatalf("cast receipt %+v", r)
+		}
+		return r.PrivateSanctum
+	}
+	beginDay := func(day int) {
+		f.exec(`INSERT INTO campaign_time(campaign_id,day,hour,minute,second)VALUES($1,$2,8,0,0) ON CONFLICT(campaign_id) DO UPDATE SET day=EXCLUDED.day,hour=8,minute=0,second=0`, f.campaign, day)
+		f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: srd521.LongRest}), uuid.Nil))
+	}
+	stage()
+	f.refused(castIntent(expand, 4), "level 5 or higher paid slot")
+	if p := f.cast(expand, 6); !p.Available || !strings.Contains(strings.Join(p.Options, " "), "300-foot cube") || !slices.Contains(p.Costs, game.ActionCost{ResourceID: "spell-slot-6", Amount: 1}) {
+		t.Fatalf("upcast preview %+v", p)
+	}
+	large := finish(expand, 6, true)
+	if large.Cube.Side != 300 || !large.Expanded || !slices.Equal(large.Cube.Opposite(), []int{250, 190, 313}) || large.Days != 1 {
+		t.Fatalf("upcast %+v", large)
+	}
+	for k := 0; k < 2; k++ {
+		if w := finish(spell, 4, false); w.Cube.Side != 100 || w.Days != 1 || w.Permanent {
+			t.Fatalf("same day counted twice %+v", w)
+		}
+	}
+	beginDay(2)
+	if w := finish(spell, 5, false); w.Cube.Side != 100 || w.Expanded || w.Days != 2 {
+		t.Fatalf("optional expansion or next day %+v", w)
+	}
+	beginDay(4)
+	if w := finish(spell, 4, false); w.Days != 1 {
+		t.Fatalf("skipped day retained a streak %+v", w)
+	}
+	var final *srd521.SanctumWard
+	for day := 2; day <= srd521.PrivateSanctumPermanentDays; day++ {
+		beginDay(day + 3)
+		final = finish(spell, 4, day == srd521.PrivateSanctumPermanentDays)
+		if final.Days != day || final.Permanent != (day == 365) || !final.Live(f.clock()) || final.Permanent && final.ExpiresAt != 0 {
+			t.Fatalf("day %d %+v", day, final)
+		}
+	}
+	beginDay(999)
+	status := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.cast(spell+":"+srd521.PrivateSanctumStatus, 0), placement.Point)))
+	if status.PrivateSanctum.Cast != final.Cast || !status.PrivateSanctum.Live(f.clock()) || !strings.Contains(status.Reason, "lasts until dispelled") {
+		t.Fatalf("later status %+v", status)
+	}
+	// The prior separately paid 300-foot footprint was never extended by the
+	// 365 casts of the 100-foot footprint.
+	var stats []byte
+	f.must(testPool.QueryRow(t.Context(), `SELECT stats FROM player_characters WHERE campaign_id=$1 AND id=$2`, f.campaign, f.actor).Scan(&stats))
+	raw, err := game.ReadSanctumWards(stats)
+	f.must(err)
+	sibling, ok := raw[large.Cube.Footprint()]
+	if !ok || sibling.Days != 1 || sibling.Cast != large.Cast || sibling.Live(f.clock()) {
+		t.Fatalf("unrelated upcast altered %+v", sibling)
 	}
 }
