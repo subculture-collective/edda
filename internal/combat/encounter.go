@@ -284,6 +284,13 @@ type EncounterActor struct {
 func (e *Encounter) Public() *Encounter {
 	copy := *e
 	copy.NPCTactic = ""
+	if e.CriticalMove != nil && e.CriticalMove.Withdrawal && e.Reaction != nil {
+		// The Reaction is spent. Its trigger only survives to resume the
+		// foe's withdrawal once the Champion has moved or declined.
+		reaction := *e.Reaction
+		reaction.Pending = nil
+		copy.Reaction = &reaction
+	}
 	copy.Mocked = slices.DeleteFunc(slices.Clone(e.Mocked), func(id uuid.UUID) bool { return slices.Contains(e.PrivateMocked, id) })
 	copy.PrivateMocked = nil
 	copy.Mount = nil
@@ -503,6 +510,9 @@ type Encounter struct {
 	// AlertSwap is Alert's Initiative Swap window, open between rolling
 	// Initiative and the first turn (alert.go).
 	AlertSwap bool `json:"alert_swap,omitempty"`
+	// CriticalMove is the immediate no-action window a Champion receives after
+	// scoring a Critical Hit with Remarkable Athlete.
+	CriticalMove *ChampionCriticalMoveWindow `json:"champion_critical_move,omitempty"`
 	// Focus is the foe whose facts are Space, Bandit, Beast, Foe and NPCTactic;
 	// Target is the foe the player last aimed at. Both stay empty with one
 	// foe (foes.go).

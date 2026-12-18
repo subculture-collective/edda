@@ -28,12 +28,13 @@ type AdvancementReceipt struct {
 	Class        string `json:"class,omitempty"`
 	Advancement
 	// ClassLevel is the raised class's new level.
-	ClassLevel  int      `json:"class_level,omitempty"`
-	LevelBefore int      `json:"level_before"`
-	LevelAfter  int      `json:"level_after"`
-	MaxHPBefore int      `json:"max_hp_before"`
-	MaxHPAfter  int      `json:"max_hp_after"`
-	SourceIDs   []string `json:"source_ids"`
+	ClassLevel     int      `json:"class_level,omitempty"`
+	FighterChoices string   `json:"fighter_choices,omitempty"`
+	LevelBefore    int      `json:"level_before"`
+	LevelAfter     int      `json:"level_after"`
+	MaxHPBefore    int      `json:"max_hp_before"`
+	MaxHPAfter     int      `json:"max_hp_after"`
+	SourceIDs      []string `json:"source_ids"`
 }
 
 // Label names the level gained, such as "Fighter level 2".
@@ -97,9 +98,12 @@ func SupportedTransition(b *Build, sheet *CharacterSheet, level int) (LevelTrans
 		if err != nil {
 			return LevelTransition{}, false
 		}
-		if t.Entry && t.Class == "barbarian" {
+		if t.Entry && (t.Class == "barbarian" || t.Class == "fighter") {
 			if _, err := validateMulticlass(b, level); err != nil {
 				return LevelTransition{}, false
+			}
+			if t.Class == "fighter" {
+				return fighterAdvance(t, b)
 			}
 			return barbarianAdvance(t, b)
 		}
@@ -118,6 +122,9 @@ func SupportedTransition(b *Build, sheet *CharacterSheet, level int) (LevelTrans
 	fixture := (b.Class == "monk" && b.Monk != nil && b.Features == nil) || (b.Class != "monk" && b.Features != nil && b.Monk == nil)
 	if ok && fixture && IsClassFeatureFixture(sheet) && sheet.Scope == fmt.Sprintf("%s-%d%s", b.Class, level, featureScopeSuffix) && level >= 1 && level < 20 {
 		t := LevelTransition{b.Class, featureClassLabels[b.Class], level, hd[0], hd[1], []string{prefix + "character/level-advancement", prefix + b.Class + "/core-traits"}, false, false, false, 0}
+		if b.Class == "fighter" && b.Features.FighterChoices != nil {
+			return fighterAdvance(t, b)
+		}
 		if b.Class == "barbarian" {
 			return barbarianAdvance(t, b)
 		}
@@ -145,6 +152,25 @@ func Advance(b *Build, sheet *CharacterSheet, level int, choice string, dice Dic
 		}
 	}
 	a := &Advancement{Choice: choice, Die: die, HPGain: max(1, die+sheet.Abilities["constitution"].Modifier.Value)}
+	var fighterChoices string
+	if t.Class == "fighter" && t.Entry {
+		fighterChoices = t.FighterSummary(b)
+	} else if t.Class == "fighter" && !t.Raise && t.ClassLevel > 0 {
+		fighterChoices = t.FighterSummary(b)
+		f := b.Features
+		c := f.FighterChoices
+		if err := ApplyFighterStyleAdvance(c, level, f.Subclass); err != nil {
+			return nil, err
+		}
+		if c.Champion {
+			f.Subclass = "champion"
+			c.Champion = false
+		}
+		if c.NextMastery != "" {
+			c.Masteries = append(c.Masteries, c.NextMastery)
+			c.NextMastery = ""
+		}
+	}
 	if t.Class == "barbarian" && !t.Entry && !t.Raise {
 		switch t.ClassLevel {
 		case 3:
@@ -174,7 +200,7 @@ func Advance(b *Build, sheet *CharacterSheet, level int, choice string, dice Dic
 	}
 	b.Advancement = a
 	b.HitDice++
-	return &AdvancementReceipt{RulesVersion: "srd-5.2.1", Kind: AdvanceLevel, Class: class, Advancement: *a, ClassLevel: t.ClassLevel, LevelBefore: level, LevelAfter: level + 1, MaxHPBefore: sheet.MaxHP.Value, MaxHPAfter: sheet.MaxHP.Value + a.HPGain, SourceIDs: t.sources}, nil
+	return &AdvancementReceipt{RulesVersion: "srd-5.2.1", Kind: AdvanceLevel, Class: class, FighterChoices: fighterChoices, Advancement: *a, ClassLevel: t.ClassLevel, LevelBefore: level, LevelAfter: level + 1, MaxHPBefore: sheet.MaxHP.Value, MaxHPAfter: sheet.MaxHP.Value + a.HPGain, SourceIDs: t.sources}, nil
 }
 
 // AdvanceFighter applies the Fighter 1 to 2 transition.

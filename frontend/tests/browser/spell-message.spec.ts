@@ -26,10 +26,10 @@ for (const width of [1440,390]) {
   await page.getByLabel('Character action').selectOption('spell-cast:message');
   await page.getByLabel('Spell option').selectOption(other);
   await page.getByRole('button',{name:'Preview action',exact:true}).click();
-  expect(entry).toBe('message');
+  await expect.poll(() => entry).toBe('message');
   await page.getByLabel('Spell option').selectOption(subject);
   await page.getByRole('button',{name:'Preview action',exact:true}).click();
-  expect(entry).toBe('message:'+subject);
+  await expect.poll(() => entry).toBe('message:'+subject);
   expect(confirms).toBe(0);expect(game.actions).toEqual([]);
   await expect(page.getByText('I heard you at the west stair.')).toHaveCount(0);
   await page.getByLabel('Spell target').selectOption('hero');

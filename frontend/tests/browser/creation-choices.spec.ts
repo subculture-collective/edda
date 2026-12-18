@@ -109,6 +109,68 @@ for (const width of [1440, 390]) {
     expect(await fitsWidth(page)).toBe(true);
     expect(game.actions).toEqual([]);
   });
+  test(`confirms Fighter admission and recovers the starting gold at ${width}px`, async ({ page, game }) => {
+    await page.setViewportSize({ width, height: 844 });
+    let saved: unknown = null;
+    let confirmations = 0;
+    const choices = [
+      { kind: 'starting-equipment', entry_id: 'a', label: "Package A: Chain Mail, Greatsword, Flail, Javelin (8), Dungeoneer's Pack, 4 GP" },
+      { kind: 'starting-equipment', entry_id: 'b', label: "Package B: Studded Leather Armor, Scimitar, Shortsword, Longbow, Arrows (20), Quiver, Dungeoneer's Pack, 11 GP" },
+      { kind: 'starting-equipment', entry_id: 'c', label: 'Package C: 155 GP' },
+    ];
+    await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: { ...character(), hp: 11, max_hp: 11, rules_version: 'srd-5.2.1', sheet: {
+      ...fixture.sheet, scope: saved ? 'fighter-1-features-isolated-fixture' : 'fighter-1-creation-choices-isolated-fixture',
+      capabilities: saved ? [{ id: 'weapon-mastery', label: 'Weapon Mastery (Greataxe, Handaxe, Longsword)', playable: true }] : [],
+      creation_choices: saved ? [] : choices,
+    } } }));
+    await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => {
+      const entry = new URL(route.request().url()).searchParams.get('entry_id');
+      const pack = choices.find(c => c.entry_id === entry);
+      expect(pack).toBeDefined();
+      return route.fulfill({ json: {
+        ...startingEquipmentPreview(), intent: { actor_id: 'hero', kind: 'starting-equipment', entry_id: entry },
+        options: [`${pack?.label}. Confirm Fighter level 1 with a d10 Hit Die, Defense, Second Wind and Weapon Mastery for Greataxe, Handaxe and Longsword.`],
+      } });
+    });
+    await page.route('**/api/v1/campaigns/alpha/action?*', route => route.fulfill({ json: saved ? { result: saved } : null }));
+    await page.route('**/api/v1/campaigns/alpha/action/confirm', route => {
+      const request = route.request().postDataJSON();
+      expect(request.intent).toEqual({ actor_id: 'hero', kind: 'starting-equipment', entry_id: 'c' });
+      confirmations++;
+      const receipt = {
+        rules_version: 'srd-5.2.1', kind: 'starting-equipment', class: 'fighter', class_level: 1, choice: 'c',
+        name: 'Fighter starting equipment package C', gold_pieces: 155, source_ids: ['srd-5.2.1:character/level/fighter/1'],
+        reason: 'Fighter level 1 admission confirmed.',
+      };
+      saved = { ...startingEquipmentResult(request.action_id), narrative: receipt.reason, resolution_events: [
+        { type: 'srd_creation_choice', label: 'Creation choice', outcome: receipt.name, details: { receipt } },
+      ] };
+      return route.abort('failed');
+    });
+    await signIn(page); await page.goto('/play/alpha'); await page.getByRole('tab', { name: 'Character', exact: true }).click();
+    const panel = page.getByRole('tabpanel', { name: 'Character', exact: true });
+    const actions = page.getByLabel('Character action');
+    await expect(panel).toContainText('Level 1 Fighter fixture');
+    await actions.selectOption('starting-equipment:b');
+    await page.getByRole('button', { name: 'Preview action', exact: true }).click();
+    await expect(page.getByRole('status')).toContainText('Confirm Fighter level 1');
+    await expect(page.getByRole('status')).toContainText('Weapon Mastery for Greataxe, Handaxe and Longsword');
+    await actions.selectOption('starting-equipment:c');
+    await expect(page.getByRole('button', { name: 'Confirm action', exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Preview action', exact: true }).click();
+    await expect(page.getByRole('status')).toContainText('155 GP');
+    expect(confirmations).toBe(0);
+    await page.getByRole('button', { name: 'Confirm action', exact: true }).press('Enter');
+    await expect(page.getByRole('alert').filter({ hasText: 'Could not confirm delivery' })).toBeVisible();
+    await page.reload(); await page.getByRole('tab', { name: 'Character', exact: true }).click();
+    await expect(panel.getByRole('region', { name: 'Saved creation choice receipt' })).toContainText('155 GP');
+    await expect(panel).toContainText('Weapon Mastery (Greataxe, Handaxe, Longsword)');
+    await expect(actions.locator('option[value^="starting-equipment:"]')).toHaveCount(0);
+    expect(confirmations).toBe(1);
+    expect(game.actions).toEqual([]);
+    expect(await fitsWidth(page)).toBe(true);
+  });
+
   test(`selects Champion once, surviving a lost response and reload, at ${width}px`, async ({ page, game }) => {
     await page.setViewportSize({ width, height: 844 });
     let taken = false;

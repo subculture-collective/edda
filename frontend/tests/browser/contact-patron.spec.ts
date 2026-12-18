@@ -21,7 +21,8 @@ for (const width of [1440,390]) {
   await page.getByLabel('Character action').selectOption('spell-cast:contact-other-plane');
   await expect(page.getByLabel('Spell slot level')).toBeVisible();
   await page.getByLabel('Spell option').selectOption('patron');await expect(page.getByLabel('Spell slot level')).toHaveCount(0);
-  await page.getByRole('button',{name:'Preview action',exact:true}).click();expect(entry).toBe('contact-other-plane:patron');expect(slot).toBe('');
+  await page.getByRole('button',{name:'Preview action',exact:true}).click();
+  await expect.poll(() => entry).toBe('contact-other-plane:patron');expect(slot).toBe('');
   expect(confirms).toBe(0);expect(game.actions).toEqual([]);
   await page.getByLabel('Spell target').selectOption('hero');await page.getByRole('button',{name:'Confirm action',exact:true}).click();
   await expect(page.getByRole('alert')).toContainText('Could not confirm delivery');

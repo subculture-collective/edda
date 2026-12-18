@@ -2,7 +2,6 @@ package srd521
 
 import (
 	"slices"
-	"strings"
 )
 
 const (
@@ -14,7 +13,7 @@ const (
 // HasRemarkableAthlete recognizes the executable source capability of an
 // entitled Fighter Champion projection, never a class name or total level.
 func HasRemarkableAthlete(sheet *CharacterSheet) bool {
-	return IsCreationChoiceFixture(sheet) && strings.HasPrefix(sheet.Scope, "fighter-") &&
+	return IsChampionFixture(sheet) &&
 		slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool {
 			return c.ID == RemarkableAthlete && c.SourceID == RemarkableAthleteSource && c.Playable
 		})

@@ -26,10 +26,10 @@ for (const width of [1440,390]) {
   await page.getByLabel('Character action').selectOption('spell-cast:legend-lore');
   await page.getByLabel('Spell option').selectOption(other);
   await page.getByRole('button',{name:'Preview action',exact:true}).click();
-  expect(entry).toBe('legend-lore:'+other);
+  await expect.poll(() => entry).toBe('legend-lore:'+other);
   await page.getByLabel('Spell option').selectOption(subject);
   await page.getByRole('button',{name:'Preview action',exact:true}).click();
-  expect(entry).toBe('legend-lore:'+subject);
+  await expect.poll(() => entry).toBe('legend-lore:'+subject);
   expect(confirms).toBe(0);expect(game.actions).toEqual([]);
   await expect(page.getByText('Private origin revealed')).toHaveCount(0);
   await page.getByLabel('Spell target').selectOption('hero');

@@ -86,6 +86,10 @@ type CreationChoiceFixture struct {
 	// is complete. Confirming equipment is the only transition to a playable
 	// class-feature fixture.
 	BarbarianAdmission *BarbarianAdmission `json:"barbarian_admission,omitempty"`
+	// FighterAdmission is the class-specific half of the isolated Fighter
+	// level-one admission. It remains fixture-only until starting equipment is
+	// confirmed and the feature fixture is saved.
+	FighterAdmission *FighterAdmission `json:"fighter_admission,omitempty"`
 	// Trusted fixture state only. Both package options checkpoint the same
 	// pre-existing facts. Neither equipment nor client input supplies grants.
 	PendingGrants    []CreationGrant `json:"pending_grants,omitempty"`
@@ -111,19 +115,23 @@ type BarbarianAdmission struct {
 	Masteries []string        `json:"masteries"`
 }
 
-func (f *CreationChoiceFixture) validBarbarianAdmission(b *Build, level int) bool {
-	if f == nil || f.BarbarianAdmission == nil || f.Origin == nil || b == nil ||
-		b.Class != "barbarian" || level != 1 || b.Armor != "none" || b.Shield ||
-		b.Features != nil || b.Barbarian != nil || b.Monk != nil || b.Multiclass != nil ||
-		b.FeatSelection != nil || b.Advancement != nil || b.HitDice != 1 || len(b.Expertise) != 0 ||
-		len(f.PendingGrants) != 0 || len(f.Grants) != 0 {
+// FighterAdmission holds the verified origin, Fighting Style, and Weapon
+// Mastery choices for the one supported Human Soldier Fighter fixture.
+type FighterAdmission struct {
+	Origin    ClassOrigin `json:"origin"`
+	Style     string      `json:"style"`
+	Masteries []string    `json:"masteries"`
+}
+
+func (f *CreationChoiceFixture) validAdmissionOrigin(b *Build, level int, origin ClassOrigin) bool {
+	if f.Origin == nil || b == nil || b.Class != origin.Class || level != 1 ||
+		b.Armor != "none" || b.Shield || b.Features != nil || b.Barbarian != nil || b.Monk != nil ||
+		b.Multiclass != nil || b.FeatSelection != nil || b.Advancement != nil || b.HitDice != 1 ||
+		len(b.Expertise) != 0 || len(f.PendingGrants) != 0 || len(f.Grants) != 0 ||
+		origin.Background != f.Origin.Background || f.EquipmentPackage != "" {
 		return false
 	}
-	a := f.BarbarianAdmission
-	if a.Origin.Class != "barbarian" || a.Origin.Background != f.Origin.Background || f.EquipmentPackage != "" {
-		return false
-	}
-	p, err := PreviewBarbarianOrigin(a.Origin)
+	p, err := PreviewClassOrigin(origin)
 	if err != nil {
 		return false
 	}
@@ -133,11 +141,31 @@ func (f *CreationChoiceFixture) validBarbarianAdmission(b *Build, level int) boo
 	}
 	slices.Sort(actual)
 	slices.Sort(expected)
-	return slices.Equal(actual, expected) && ValidateBarbarianMastery(level, a.Masteries) == nil
+	return slices.Equal(actual, expected)
 }
 
-func (f *CreationChoiceFixture) barbarianOriginComplete(abilities map[string]int) bool {
-	if f == nil || f.BarbarianAdmission == nil || f.Origin == nil {
+func (f *CreationChoiceFixture) validFighterAdmission(b *Build, level int) bool {
+	if f == nil || f.FighterAdmission == nil || f.BarbarianAdmission != nil {
+		return false
+	}
+	a := f.FighterAdmission
+	choices := FighterChoices{Style: a.Style, Masteries: a.Masteries}
+	return a.Origin.Class == "fighter" && a.Origin.Species == "human" && a.Origin.Background == "soldier" &&
+		f.validAdmissionOrigin(b, level, a.Origin) && ValidateFighterChoices(&choices, level, "") == nil &&
+		correctMasteryKinds(choices.Masteries, FighterMasteryWeapons(), 3)
+}
+
+func (f *CreationChoiceFixture) validBarbarianAdmission(b *Build, level int) bool {
+	if f == nil || f.BarbarianAdmission == nil || f.FighterAdmission != nil {
+		return false
+	}
+	a := f.BarbarianAdmission
+	return a.Origin.Class == "barbarian" && f.validAdmissionOrigin(b, level, a.Origin) &&
+		ValidateBarbarianMastery(level, a.Masteries) == nil
+}
+
+func (f *CreationChoiceFixture) admissionOriginComplete(abilities map[string]int) bool {
+	if f == nil || (f.BarbarianAdmission == nil && f.FighterAdmission == nil) || f.Origin == nil {
 		return false
 	}
 	if choices, err := f.Origin.options(); err != nil || len(choices) != 0 {
@@ -151,7 +179,7 @@ func (f *CreationChoiceFixture) barbarianOriginComplete(abilities map[string]int
 // Barbarian admission. The equipment confirmation owns this conversion, after
 // it has revalidated the complete origin and mastery choices.
 func (f *CreationChoiceFixture) BarbarianFeatureFixture(b *Build, level int) (*FeatureFixture, error) {
-	if !f.validBarbarianAdmission(b, level) || !f.barbarianOriginComplete(b.Abilities) {
+	if !f.validBarbarianAdmission(b, level) || !f.admissionOriginComplete(b.Abilities) {
 		return nil, fmt.Errorf("a complete authorized Barbarian origin and mastery selection are required")
 	}
 	return &FeatureFixture{
@@ -159,6 +187,23 @@ func (f *CreationChoiceFixture) BarbarianFeatureFixture(b *Build, level int) (*F
 		Entitled: true,
 		BarbarianChoices: &BarbarianChoices{
 			Masteries: slices.Clone(f.BarbarianAdmission.Masteries),
+		},
+	}, nil
+}
+
+// FighterFeatureFixture returns the only saved form of a completed isolated
+// Fighter admission. Starting equipment confirmation owns this conversion.
+func (f *CreationChoiceFixture) FighterFeatureFixture(b *Build, level int) (*FeatureFixture, error) {
+	if !f.validFighterAdmission(b, level) || !f.admissionOriginComplete(b.Abilities) {
+		return nil, fmt.Errorf("a complete authorized Fighter origin, Fighting Style, and mastery selection are required")
+	}
+	a := f.FighterAdmission
+	return &FeatureFixture{
+		Profile:  FeatureFixtureProfile,
+		Entitled: true,
+		FighterChoices: &FighterChoices{
+			Style:     a.Style,
+			Masteries: slices.Clone(a.Masteries),
 		},
 	}, nil
 }
@@ -294,6 +339,9 @@ func projectCreationChoiceFixture(sheet *CharacterSheet, b *Build, level, hp, ma
 	if f.BarbarianAdmission != nil && !f.validBarbarianAdmission(b, level) {
 		return nil, unsupported
 	}
+	if f.FighterAdmission != nil && !f.validFighterAdmission(b, level) {
+		return nil, unsupported
+	}
 	subclass, hasSubclass := classSubclass(b.Class)
 	if f.Tool != "" && (b.Class != "monk" || !slices.Contains(monkTools, f.Tool)) {
 		return nil, unsupported
@@ -329,14 +377,14 @@ func projectCreationChoiceFixture(sheet *CharacterSheet, b *Build, level, hp, ma
 	if err := shared.project(sheet, &projected, level, hp, maxHP, xp); err != nil {
 		return nil, err
 	}
-	if f.BarbarianAdmission != nil && (xp != 0 || hp != sheet.MaxHP.Value) {
+	if (f.BarbarianAdmission != nil || f.FighterAdmission != nil) && (xp != 0 || hp != sheet.MaxHP.Value) {
 		return nil, unsupported
 	}
 	// Armor Class is not derived: some of these classes replace the unarmored
 	// formula, and a starting package equips nothing.
 	sheet.Scope = fmt.Sprintf("%s-%d%s", b.Class, level, creationChoiceScopeSuffix)
-	if f.Origin != nil && (f.BarbarianAdmission == nil || !f.barbarianOriginComplete(b.Abilities)) {
-		if level != 1 || b.Class != "barbarian" || f.EquipmentPackage != "" || len(f.PendingGrants) != 0 || len(f.Grants) != 0 {
+	if f.Origin != nil && ((f.BarbarianAdmission == nil && f.FighterAdmission == nil) || !f.admissionOriginComplete(b.Abilities)) {
+		if level != 1 || (b.Class != "barbarian" && f.FighterAdmission == nil) || f.EquipmentPackage != "" || len(f.PendingGrants) != 0 || len(f.Grants) != 0 {
 			return nil, unsupported
 		}
 		if len(f.Origin.Adjustment) > 0 {
@@ -379,16 +427,20 @@ func projectCreationChoiceFixture(sheet *CharacterSheet, b *Build, level, hp, ma
 		}
 	}
 	if f.Subclass != "" {
-		sheet.Capabilities = append(sheet.Capabilities, Capability{subclass.ID, subclass.Name, subclass.SourceID(), false})
-		for _, feature := range subclass.FeaturesAt(level) {
-			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, feature.Name, subclass.FeatureSourceID(feature.ID), subclass.ID == "champion" && (feature.ID == RemarkableAthlete || feature.ID == ImprovedCritical || feature.ID == SuperiorCritical || feature.ID == HeroicWarrior)})
-			if subclass.ID == "champion" && feature.ID == "survivor" {
-				sheet.Capabilities = append(sheet.Capabilities, Capability{HeroicRally, "Heroic Rally", heroicRallySource, true})
-				sheet.Capabilities = append(sheet.Capabilities, Capability{DefyDeath, "Defy Death", DefyDeathSource, true})
-			}
-		}
+		projectSubclassFeatures(sheet, subclass, level)
 	}
 	return sheet, nil
+}
+
+func projectSubclassFeatures(sheet *CharacterSheet, subclass Subclass, level int) {
+	sheet.Capabilities = append(sheet.Capabilities, Capability{subclass.ID, subclass.Name, subclass.SourceID(), false})
+	for _, feature := range subclass.FeaturesAt(level) {
+		sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, feature.Name, subclass.FeatureSourceID(feature.ID), subclass.ID == "champion" && (feature.ID == RemarkableAthlete || feature.ID == ImprovedCritical || feature.ID == SuperiorCritical || feature.ID == HeroicWarrior)})
+		if subclass.ID == "champion" && feature.ID == "survivor" {
+			sheet.Capabilities = append(sheet.Capabilities, Capability{HeroicRally, "Heroic Rally", heroicRallySource, true})
+			sheet.Capabilities = append(sheet.Capabilities, Capability{DefyDeath, "Defy Death", DefyDeathSource, true})
+		}
+	}
 }
 
 // CreationChoiceReceipt is the player-safe record of one confirmed choice.

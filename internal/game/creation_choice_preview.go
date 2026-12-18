@@ -193,7 +193,7 @@ func prepareCreationChoice(ctx context.Context, database statedb.DBTX, campaign 
 	if err != nil {
 		return result, nil
 	}
-	if intent.Kind == srd521.ChooseStartingEquipment && receipt.Class == "barbarian" {
+	if intent.Kind == srd521.ChooseStartingEquipment && (receipt.Class == "barbarian" || receipt.Class == "fighter") {
 		var envelope struct {
 			Build srd521.Build `json:"srd521"`
 		}
@@ -203,6 +203,10 @@ func prepareCreationChoice(ctx context.Context, database statedb.DBTX, campaign 
 		if f := envelope.Build.CreationChoices; f != nil && f.BarbarianAdmission != nil {
 			receipt.Reason += " Confirm Barbarian level 1 with a d12 Hit Die, two Rage uses, Unarmored Defense and Weapon Mastery for " + strings.Join(f.BarbarianAdmission.Masteries, " and ") + "."
 			receipt.SourceIDs = append(receipt.SourceIDs, "srd-5.2.1:character/level/barbarian/1")
+		}
+		if f := envelope.Build.CreationChoices; f != nil && f.FighterAdmission != nil {
+			receipt.Reason += " Confirm Fighter level 1 with a d10 Hit Die, " + f.FighterAdmission.Style + ", Second Wind and Weapon Mastery for " + strings.Join(f.FighterAdmission.Masteries, " and ") + "."
+			receipt.SourceIDs = append(receipt.SourceIDs, "srd-5.2.1:character/level/fighter/1")
 		}
 	}
 	if intent.Kind == srd521.ChooseOrigin {

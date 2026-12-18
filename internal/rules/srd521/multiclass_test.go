@@ -19,6 +19,9 @@ func multiclassBuild(enter string, classes ...ClassLevel) Build {
 	}
 	b := Build{Class: classes[0].Class, Abilities: multiclassAbilities(), Skills: []string{"athletics", "insight"}, Armor: "none", HitDice: level,
 		Multiclass: &MulticlassFixture{Profile: MulticlassProfile, Entitled: true, Classes: classes, Enter: MulticlassEntry{Class: enter}}}
+	if enter == "fighter" && !b.Multiclass.raising() {
+		b.Multiclass.Enter.FighterChoices = &FighterChoices{Style: "defense", Masteries: []string{"Greatsword", "Flail", "Javelin"}}
+	}
 	if enter == "barbarian" && !b.Multiclass.raising() {
 		b.Multiclass.Enter.Masteries = []string{"Greataxe", "Handaxe"}
 	}

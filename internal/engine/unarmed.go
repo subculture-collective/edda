@@ -284,6 +284,7 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		if choice.Reckless {
 			r.Effect += " You attack recklessly: until your next turn starts, your Strength attack rolls and attack rolls against you have Advantage."
 		}
+		r.Effect += offerChampionMove(encounter, sheet, request, target.ID, r.Attack, &r.SourceIDs)
 		return r, nil
 	}
 	if err := targetSave(ctx, tx, campaignID, sheet, target, foe, encounter, choice, r, dice); err != nil {

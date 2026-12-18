@@ -145,8 +145,10 @@ type CharacterSheet struct {
 	Defenses       map[string]Value `json:"defenses"`
 	Resources      []Resource       `json:"resources"`
 	Capabilities   []Capability     `json:"capabilities"`
-	Progression    Progression      `json:"progression"`
-	Spellcasting   *Spellcasting    `json:"spellcasting,omitempty"`
+	// FighterMasteryOptions lists unselected kinds only at a mastery increase.
+	FighterMasteryOptions []string      `json:"fighter_mastery_options,omitempty"`
+	Progression           Progression   `json:"progression"`
+	Spellcasting          *Spellcasting `json:"spellcasting,omitempty"`
 	// Spellbook is the isolated Wizard's saved spells, shown to its owner.
 	Spellbook *SheetSpellbook `json:"spellbook,omitempty"`
 	// CreationChoices are the options of a one-time choice still open.

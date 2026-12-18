@@ -57,10 +57,11 @@ type ClassLevel struct {
 // one skill and one Musical Instrument (PDF p. 31); a Ranger or Rogue entry
 // names one class skill (PDF pp. 57 and 61).
 type MulticlassEntry struct {
-	Class      string   `json:"class"`
-	Skill      string   `json:"skill,omitempty"`
-	Instrument string   `json:"instrument,omitempty"`
-	Masteries  []string `json:"masteries,omitempty"`
+	Class          string          `json:"class"`
+	Skill          string          `json:"skill,omitempty"`
+	Instrument     string          `json:"instrument,omitempty"`
+	FighterChoices *FighterChoices `json:"fighter_choices,omitempty"`
+	Masteries      []string        `json:"masteries,omitempty"`
 }
 
 // multiclassClass is what each admitted class contributes: Hit Die, fixed Hit
@@ -293,6 +294,9 @@ func validateMulticlass(b *Build, level int) ([]ClassLevel, error) {
 		return nil, fmt.Errorf("entering %q is unsupported", enter.Class)
 	}
 	raising := m.raising()
+	if enter.FighterChoices != nil && (raising || enter.Class != "fighter" || !validFighterEntry(enter.FighterChoices)) {
+		return nil, fmt.Errorf("invalid Fighter entry choices")
+	}
 	if len(enter.Masteries) > 0 && (raising || enter.Class != "barbarian" || ValidateBarbarianMastery(1, enter.Masteries) != nil) {
 		return nil, fmt.Errorf("invalid Barbarian entry mastery choices")
 	}
@@ -455,6 +459,16 @@ func projectMulticlassFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP,
 	// and Unarmored Defense come once, however many classes give them.
 	sheet.Capabilities = []Capability{}
 	for _, l := range levels {
+		if c := b.Multiclass.Enter.FighterChoices; l.Class == "fighter" && c != nil {
+			sheet.Resources = append(sheet.Resources, Resource{FeatureSecondWind, "Second Wind", 2, 2, secondWindSource})
+			sheet.Capabilities = append(sheet.Capabilities, FighterStyleCapabilities(c, 1, "")...)
+			label := "Fighter Weapon Mastery (" + strings.Join(c.Masteries, ", ") + ")"
+			if i := slices.IndexFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == FeatureWeaponMastery }); i >= 0 {
+				sheet.Capabilities[i].Label += " · " + label
+			} else {
+				sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureWeaponMastery, label, FighterMasterySource, false})
+			}
+		}
 		if l.Class == "barbarian" {
 			uses := rageByLevel[l.Level].uses
 			sheet.RageDamage = rageByLevel[l.Level].damage
@@ -558,6 +572,9 @@ func multiclassTransition(b *Build, sheet *CharacterSheet, level int) (LevelTran
 		if err := MulticlassEligible(b.Abilities, append(classNames(b.Multiclass.Classes), class)...); err != nil {
 			return LevelTransition{}, err
 		}
+	}
+	if !raising && class == "fighter" && !validFighterEntry(b.Multiclass.Enter.FighterChoices) {
+		return LevelTransition{}, fmt.Errorf("entering Fighter requires one Fighting Style and three distinct mastery weapons")
 	}
 	if !raising && class == "barbarian" {
 		if err := ValidateBarbarianMastery(1, b.Multiclass.Enter.Masteries); err != nil {

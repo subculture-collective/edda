@@ -21,10 +21,12 @@ for (const width of [1440,390]) {
   });
   await signIn(page);await page.goto('/play/alpha');await page.getByRole('tab',{name:'Character',exact:true}).click();
   await page.getByLabel('Character action').selectOption('spell-cast:magic-mouth');
-  await page.getByRole('button',{name:'Preview action',exact:true}).click();expect(entry).toBe('magic-mouth');expect(slot).toBe('2');
+  await page.getByRole('button',{name:'Preview action',exact:true}).click();
+  await expect.poll(() => entry).toBe('magic-mouth');expect(slot).toBe('2');
   await page.getByLabel('Spell option').selectOption('observe-trigger');
   await expect(page.getByLabel('Spell slot level')).toHaveCount(0);
-  await page.getByRole('button',{name:'Preview action',exact:true}).click();expect(entry).toBe('magic-mouth:observe-trigger');expect(slot).toBe('');
+  await page.getByRole('button',{name:'Preview action',exact:true}).click();
+  await expect.poll(() => entry).toBe('magic-mouth:observe-trigger');expect(slot).toBe('');
   await expect(page.getByText('At the object’s mouth: private signal.')).toHaveCount(0);expect(confirms).toBe(0);expect(game.actions).toEqual([]);
   await page.getByLabel('Spell target').selectOption('chain');await page.getByLabel('Spell target').selectOption('');
   await expect(page.getByRole('button',{name:'Confirm action',exact:true})).toBeDisabled();

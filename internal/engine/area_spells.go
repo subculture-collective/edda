@@ -628,6 +628,7 @@ func finishResolvedSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.U
 	actor := encounterActor(encounter, t.ID)
 	r.Dice, r.Total = append(r.Dice, attack.DamageDice...), r.Total+attack.Damage
 	outcome := fmt.Sprintf("%s (d20 %d, total %d)", attack.Outcome, attack.Die, attack.Total) + metamagicNote
+	outcome += offerChampionMove(encounter, sheet, request, t.ID, attack, &r.SourceIDs)
 	if note := attack.RollNote(); note != "" {
 		outcome += " " + note
 	}

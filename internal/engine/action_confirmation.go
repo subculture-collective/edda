@@ -291,7 +291,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if encounter != nil && encounter.AlertSwap != (request.Intent.Kind == combat.EncounterAlertSwap) {
 		return nil, ErrActionRefresh
 	}
-	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterAlertSwap && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterHellishRebuke && request.Intent.Kind != combat.EncounterHuntersDefense && request.Intent.Kind != combat.EncounterShield && request.Intent.Kind != combat.EncounterCounterspell && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != combat.EncounterFate && request.Intent.Kind != srd521.EndConcentration && request.Intent.Kind != srd521.SeemingDismiss && request.Intent.Kind != srd521.TempHPChoice && request.Intent.Kind != srd521.HeroicWarrior && request.Intent.Kind != srd521.FailedSaveChoice && !srd521.IsCounterspell(request.Intent.Kind) {
+	if encounter != nil && request.Intent.Kind != combat.EncounterChampionCriticalMove {
+		encounter.ClearChampionCriticalMove(request.ActionID)
+	}
+	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterChampionCriticalMove && request.Intent.Kind != combat.EncounterAlertSwap && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterHellishRebuke && request.Intent.Kind != combat.EncounterHuntersDefense && request.Intent.Kind != combat.EncounterShield && request.Intent.Kind != combat.EncounterCounterspell && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != combat.EncounterFate && request.Intent.Kind != srd521.EndConcentration && request.Intent.Kind != srd521.SeemingDismiss && request.Intent.Kind != srd521.TempHPChoice && request.Intent.Kind != srd521.HeroicWarrior && request.Intent.Kind != srd521.FailedSaveChoice && !srd521.IsCounterspell(request.Intent.Kind) {
 		var spendErr error
 		bonusBefore := encounter.Budget.BonusAction
 		if request.Intent.Kind == srd521.SpellCast {
@@ -1054,6 +1057,31 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = font, "srd_encounter", "Font of Inspiration"
 		narrative = fmt.Sprintf("Font of Inspiration, no action: a level %d spell slot expended (%d left) and a Bardic Inspiration use regained (%d now). It is not a spell, so no cast is counted.", font.SlotLevel, font.SlotsAfter, font.UsesAfter)
+	} else if request.Intent.Kind == combat.EncounterChampionCriticalMove {
+		if encounter == nil || encounter.CriticalMove == nil || !srd521.HasRemarkableAthlete(sheet) {
+			return nil, ErrActionRefresh
+		}
+		trigger, withdrawal := encounter.CriticalMove.ActionID, encounter.CriticalMove.Withdrawal
+		feet, direction, err := encounter.ConsumeChampionCriticalMove(request.Intent.EntryID)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		receipt = map[string]any{"rules_version": "srd-5.2.1", "feature": srd521.RemarkableAthlete, "feet": feet, "direction": direction, "trigger_action_id": trigger.String(), "source_ids": []string{srd521.ChampionCriticalMoveSource}}
+		tool, label = "srd_encounter", "Remarkable Athlete"
+		if feet == 0 {
+			narrative = "Remarkable Athlete is declined. Your Critical Hit movement window closes."
+		} else {
+			if direction == srd521.TacticalShiftAway {
+				direction = "away from"
+			}
+			narrative = fmt.Sprintf("Remarkable Athlete: immediately after your Critical Hit, you move %d feet %s your foe without provoking Opportunity Attacks. Your movement remains %d feet.", feet, direction, encounter.Budget.Movement)
+		}
+		if withdrawal {
+			if err := emanation.finishWithdrawal(ctx, encounter); err != nil {
+				return nil, err
+			}
+			narrative += " The foe's withdrawal resumes."
+		}
 	} else if request.Intent.Kind == srd521.ActionSurge {
 		var envelope struct {
 			Build srd521.Build `json:"srd521"`
@@ -1128,11 +1156,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			attack.SourceIDs = append(attack.SourceIDs, srd521.RetaliationSource)
 			resume = &npcResume{index: damaged.Index}
 			encounter.Reaction.Pending = nil
-		} else if request.Intent.Kind == combat.EncounterReact {
+		} else if request.Intent.Kind == combat.EncounterReact && encounter.CriticalMove == nil {
 			narrative = "Opportunity attack. " + text + " One reaction spent; it recovers at the start of your next turn."
 			if err := emanation.finishWithdrawal(ctx, encounter); err != nil {
 				return nil, err
 			}
+		} else if request.Intent.Kind == combat.EncounterReact {
+			narrative = "Opportunity attack. " + text + " Remarkable Athlete now pauses the withdrawal for its immediate Critical Hit movement choice."
 		}
 	} else if request.Intent.Kind == combat.EncounterDamageChoice {
 		// The player's Savage Attacker choice: the chosen roll becomes the
@@ -1422,13 +1452,31 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
 			return nil, err
 		}
-		advancement, err := srd521.Advance(&envelope.Build, sheet, pc.Level, request.Intent.EntryID, dice)
+		hp, err := srd521.BindAdvancementChoice(&envelope.Build, pc.Level, request.Intent.EntryID)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		advancement, err := srd521.Advance(&envelope.Build, sheet, pc.Level, hp, dice)
 		if err != nil {
 			return nil, ErrActionRefresh
 		}
 		// Save only the fields owned by this transition. Unknown build and
 		// feature metadata must survive advancement.
 		patch := map[string]any{"advancement": envelope.Build.Advancement, "hit_dice": envelope.Build.HitDice}
+		if f := envelope.Build.Features; f != nil && f.FighterChoices != nil {
+			choices, err := json.Marshal(f.FighterChoices)
+			if err != nil {
+				return nil, err
+			}
+			// Remove the staged decisions while preserving unrelated feature metadata.
+			if err := guarded(ctx, tx, `UPDATE player_characters SET stats=jsonb_set(
+				CASE WHEN $1::text='' THEN stats ELSE jsonb_set(stats,'{srd521,features,subclass}',to_jsonb($1::text)) END,
+				'{srd521,features,fighter_choices}',
+				((stats#>'{srd521,features,fighter_choices}') - 'champion' - 'replacement' - 'next_mastery') || $2::jsonb)
+				WHERE id=$3 AND campaign_id=$4`, f.Subclass, choices, pc.ID, campaignID); err != nil {
+				return nil, err
+			}
+		}
 		if advancement.Class == "barbarian" && advancement.ClassLevel == 3 && advancement.Raised == "" {
 			patch["skills"] = envelope.Build.Skills
 			if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats #- '{srd521,features,barbarian_choices,berserker}', '{srd521,features,subclass}', to_jsonb($1::text)) WHERE id=$2 AND campaign_id=$3`, srd521.Berserker, pc.ID, campaignID); err != nil {
@@ -1453,6 +1501,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrative = fmt.Sprintf("%s saved: %s HP choice, d12 value %d, maximum HP %d to %d. Current HP unchanged. Proficiency Bonus +3; Fast Movement derived from the new level.", label, advancement.Choice, advancement.Die, advancement.MaxHPBefore, advancement.MaxHPAfter)
 		} else {
 			narrative = fmt.Sprintf("%s saved: %s HP choice, d%d value %d, maximum HP %d to %d. Current HP unchanged. Proficiency Bonus +%d; features and resources derived from the new level.", label, advancement.Choice, srd521.AdvancementHitDie(advancement.Class), advancement.Die, advancement.MaxHPBefore, advancement.MaxHPAfter, srd521.ProficiencyBonus(advancement.LevelAfter))
+		}
+		if advancement.FighterChoices != "" {
+			narrative += " " + advancement.FighterChoices
 		}
 	} else if prepared.Item != nil && prepared.Item.MissileLevel > 0 {
 		wand, err := confirmMissileWand(ctx, tx, campaignID, pc, prepared, sheet, cohortTargets, encounter, request, dice)
@@ -1563,7 +1614,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 		receipt, tool, label = cast, "srd_acid_arrow", "Acid Arrow"
-		narrative = acidArrowNarrative(pc.Name, cast)
+		narrative = acidArrowNarrative(pc.Name, cast) + offerChampionMove(encounter, sheet, request, request.TargetID, &cast.Attack, &cast.Attack.SourceIDs)
 	} else if isBless {
 		var envelope struct {
 			Build srd521.Build `json:"srd521"`
@@ -2309,7 +2360,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				cast = " is casting Hold Person on you."
 			}
 			narrative += " " + encounter.Active().Name + cast + " Cast Counterspell or decline it; the spell has not taken effect and no reaction or slot is spent."
-		} else if encounter.Reaction.Pending != nil {
+		} else if encounter.Reaction.Pending != nil && encounter.CriticalMove == nil {
 			narrative += " A visible foe is about to leave your reach. Choose an opportunity attack or decline; no reaction has been spent."
 		}
 		narrative += fmt.Sprintf(" Round %d; %s. Action: %t; bonus action: %t; movement: %d feet; encounter %s.", encounter.Round, encounter.Active().Name, encounter.Budget.Action, encounter.Budget.BonusAction, encounter.Budget.Movement, encounter.Status)
