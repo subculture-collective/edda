@@ -21,17 +21,19 @@ type DispelLink struct {
 	Observed  bool
 }
 
-func DispelLinksSupported(links []DispelLink) bool {
+func DispelLinksSupported(links []DispelLink, higher bool) bool {
 	return !slices.ContainsFunc(links, func(l DispelLink) bool {
 		_, err := uuid.Parse(l.Effect.ID)
-		if err != nil || !l.Linked || !l.Observed || l.Effect.CastSlotLevel < 1 || l.Effect.CastSlotLevel > 3 {
+		if err != nil || !l.Observed || l.Effect.CastSlotLevel < 1 || l.Effect.CastSlotLevel > 9 || (!higher && l.Effect.CastSlotLevel > 3) {
 			return true
 		}
 		switch l.Effect.Spell {
 		case srd521.BlessSpell:
-			return !slices.Contains(l.Effect.RecipientIDs, l.Recipient.String())
+			return !l.Linked || !slices.Contains(l.Effect.RecipientIDs, l.Recipient.String())
+		case srd521.GreaterInvisibilitySpell, srd521.StoneskinSpell:
+			return !higher || l.Effect.CastSlotLevel < 4 || !slices.Contains(l.Effect.RecipientIDs, l.Recipient.String())
 		case "shield-of-faith":
-			return l.Effect.RecipientID != l.Recipient.String() && (l.Effect.RecipientID != "" || l.Recipient != l.Caster)
+			return !l.Linked || l.Effect.RecipientID != l.Recipient.String() && (l.Effect.RecipientID != "" || l.Recipient != l.Caster)
 		default:
 			return true
 		}
@@ -70,7 +72,7 @@ func prepareDispelLow(ctx context.Context, db statedb.DBTX, campaign domain.Camp
 	for _, target := range plan.Targets {
 		rows, err := db.Query(ctx, `SELECT p.id,s.effect, r.cast_id IS NOT NULL,
 			EXISTS(SELECT 1 FROM turn_attempts a JOIN session_logs h ON h.campaign_id=a.campaign_id AND h.turn_number=a.turn_number
-				WHERE a.id=c.id AND a.campaign_id=c.campaign_id AND a.status='completed')
+				WHERE a.id::text=s.effect->>'id' AND a.campaign_id=p.campaign_id AND a.status='completed')
 			FROM player_characters p
 			CROSS JOIN LATERAL (SELECT p.stats#>'{srd521,casting,concentration}' AS effect) s
 			LEFT JOIN concentration_casts c ON c.campaign_id=p.campaign_id AND c.caster_id=p.id

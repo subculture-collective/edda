@@ -753,6 +753,12 @@ type DispelledLink struct {
 	RecipientID string `json:"recipient_id"`
 }
 
+type DispelCheck struct {
+	CastID string       `json:"cast_id"`
+	Spell  string       `json:"spell"`
+	Check  CheckReceipt `json:"check"`
+}
+
 type CohortCastReceipt struct {
 	BefuddlementSave *BefuddlementSaveReceipt `json:"befuddlement_save,omitempty"`
 	RulesVersion     string                   `json:"rules_version"`
@@ -767,6 +773,7 @@ type CohortCastReceipt struct {
 	TimeAfter        int                      `json:"time_after"`
 	Before           *Concentration           `json:"before,omitempty"`
 	After            *Concentration           `json:"after,omitempty"`
+	DispelChecks []DispelCheck   `json:"dispel_checks,omitempty"`
 	Dispelled    []DispelledLink `json:"dispelled,omitempty"`
 	// Dice is the one effect roll: Sacred Flame damage or Mass Healing Word.
 	Dice  []int `json:"dice,omitempty"`
@@ -817,7 +824,7 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	if HasMetamagic(picks, "quickened-spell") {
 		spell.Casting = CastingBonusAction
 	}
-	if (choice == "" && spell.ChoiceRequired()) || CohortAccessReasonAt(b, CasterClassLevel(sheet), spell, choice, slot) != "" {
+	if (choice == "" && spell.ChoiceRequired()) || CohortAccessReasonAt(b, CohortCastingLevel(sheet, spell), spell, choice, slot) != "" {
 		return nil, fmt.Errorf("spell is not entitled or needs a choice")
 	}
 	r := &CohortCastReceipt{RulesVersion: "srd-5.2.1", Kind: SpellCast, Spell: spell.ID, Label: spell.Label, Choice: choice, SlotsBefore: totalCastSlots(sheet), TimeBefore: now, TimeAfter: now, Before: c.Concentration, Results: []CohortResult{}, SourceIDs: []string{prefix + "spells/" + spell.ID}}
@@ -958,6 +965,9 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	if spell.Concentrates(slot) {
 		c.Concentration = &Concentration{ID: actionID, Spell: spell.ID, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + spell.ConcentrationFor(slot)}
 		// Extended Spell doubles the duration, to 24 hours at most.
+		if spell.ID == GreaterInvisibilitySpell || spell.ID == StoneskinSpell {
+			c.Concentration.CastSlotLevel = r.SlotLevel
+		}
 		if HasMetamagic(picks, "extended-spell") {
 			c.Concentration.ExpiresAt = r.TimeAfter + min(metamagicDayCap, 2*spell.ConcentrationFor(slot))
 			c.Concentration.Extended = true

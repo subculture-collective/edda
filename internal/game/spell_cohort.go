@@ -132,6 +132,7 @@ type CohortPlan struct {
 	Sending    *SendingState
 	Script     *ScriptPlan
 	DispelLinks map[uuid.UUID][]DispelLink
+	DispelHigher bool
 	// Material is the owned costly component the cast consumes.
 	Material       *CohortMaterial
 	Lore           *srd521.LegendLoreSubject
@@ -468,7 +469,7 @@ func (p *CohortPlan) Select(single uuid.UUID, several []uuid.UUID) ([]CohortTarg
 		!slices.ContainsFunc(out, func(t CohortTarget) bool { return p.Metamagic.Names("heightened-spell", t.ID) }) {
 		return nil, false
 	}
-	if p.Spell.ID == srd521.DispelMagicLow && !DispelLinksSupported(p.DispelLinks[out[0].ID]) {
+	if p.Spell.ID == srd521.DispelMagicLow && !DispelLinksSupported(p.DispelLinks[out[0].ID], p.DispelHigher) {
 		return nil, false
 	}
 	// Improved Blessed Strikes for another creature: the cantrip's target,
@@ -1176,7 +1177,7 @@ var cohortRules = map[string]string{
 	srd521.GuidanceSpell:                  "A willing creature you touch adds 1d4 to every ability check using the chosen skill; concentration up to 1 minute. Fixture restriction: yourself and your own characters.",
 	srd521.MendingSpell:                   "Repair one break or tear no larger than 1 foot in any dimension in an object you touch. It restores no magic and revives nothing. Casting takes 1 minute.",
 	srd521.ResistanceSpell:                "A willing creature you touch reduces damage of the chosen type by 1d4, once per turn; concentration up to 1 minute. Fixture restriction: yourself and your own characters.",
-	srd521.DispelMagicLow:                 "One known creature within 120 feet and clear path. Ends its qualifying linked spells without a roll. The Magic action and level 3 slot are spent even if no spell ends. Higher levels, objects and areas are outside this isolated fixture.",
+	srd521.DispelMagicLow:                 "One known creature within 120 feet and clear path. The Magic action and selected slot are spent even if no linked spell ends. Object and area targeting are unavailable.",
 	srd521.FindFamiliarSpell:              "Casting takes 1 hour, or 1 hour 10 minutes as a Ritual with no slot, and consumes burning incense worth 10+ GP. Choose a form: one of the pinned Challenge Rating 0 Beasts, or a Celestial, Fey or Fiend that looks like it. The familiar appears in an unoccupied space within 10 feet that the GM has ruled, acts independently on its own turn in your encounters and obeys your commands, and can't attack. You and it communicate telepathically within 100 feet; a Bonus Action shares its senses until the start of your next turn. At 0 Hit Points it disappears until you cast this spell again. A Magic action dismisses it to a pocket dimension or forever, and brings a dismissed one back within 30 feet. You have only one familiar: casting again adopts a new form.",
 	srd521.AnimateDeadSpell:               "Casting takes 1 minute. Choose a pile of bones or a corpse of a Medium or Small Humanoid within 10 feet: it becomes a Skeleton (bones) or a Zombie (corpse) under your control for 24 hours, and joins your encounters on your side. On your turn, a Bonus Action commands every one of them within 60 feet: attack, or dodge; with no command each takes the Dodge action. Reassert: cast on up to four of your creatures before your control ends to keep it another 24 hours. Each slot level above 3 adds two creatures. Remains under Gentle Repose can't become Undead.",
 	srd521.CureWoundsSpell:                "A creature you touch regains 2d8 + Wisdom, plus 2d8 for each slot level above 1.",
@@ -1301,11 +1302,11 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		return nil, err
 	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	if err != nil || !srd521.IsSpellCohortFixture(sheet) || pc.UserID != campaign.CreatedBy || !srd521.CohortEntitledFor(&envelope.Build, srd521.CasterClassLevel(sheet), spell, choice) {
+	if err != nil || !srd521.IsSpellCohortFixture(sheet) || pc.UserID != campaign.CreatedBy || !srd521.CohortEntitledFor(&envelope.Build, srd521.CohortCastingLevel(sheet, spell), spell, choice) {
 		preview.Reason = spell.Label + " is not available to this caster."
 		if err == nil && choice == srd521.CohortIntervention {
 			// Divine Intervention says what it needs.
-			preview.Reason = srd521.DivineInterventionReason(&envelope.Build, srd521.CasterClassLevel(sheet), spell, intent.SlotLevel)
+			preview.Reason = srd521.DivineInterventionReason(&envelope.Build, srd521.CohortCastingLevel(sheet, spell), spell, intent.SlotLevel)
 		}
 		return result, nil
 	}
@@ -1362,9 +1363,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		return result, nil
 	}
 	casting := envelope.Build.Casting
-	if spell.ID == srd521.DispelMagicLow && (srd521.ClericLevel(sheet) != 5 ||
-		casting.SpellCohort.Profile != srd521.ClericCastProfile || intent.SlotLevel != 3 || len(srd521.MetamagicPicks(intent.EntryID)) != 0) {
-		preview.Reason = "This isolated Dispel Magic requires Cleric level 5 and one level 3 slot."
+	dispelHigher := srd521.PaladinLevel(sheet) == 13 && casting.SpellCohort.Profile == srd521.PaladinCastProfile
+	if spell.ID == srd521.DispelMagicLow && (intent.SlotLevel != 3 && !(dispelHigher && intent.SlotLevel == 4) || len(srd521.MetamagicPicks(intent.EntryID)) != 0) {
+		preview.Reason = "Choose a slot authorized for this isolated Dispel Magic casting."
 		return result, nil
 	}
 	srd521.InitiateCastSheet(sheet, &envelope.Build, intent.EntryID)
@@ -1436,6 +1437,12 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	blocked := ""
 	switch {
 	case spell.ID == srd521.DispelMagicLow:
+		plan.DispelHigher = dispelHigher
+		if dispelHigher {
+			preview.Options = append(preview.Options, "Spell effects at or below the selected slot end automatically. Each higher supported spell needs a separate Charisma check.")
+		} else {
+			preview.Options = append(preview.Options, "This isolated cast cannot check higher-level effects.")
+		}
 		blocked, err = prepareDispelLow(ctx, database, campaign, pc, plan, self, lock)
 	case srd521.IsCoverage3Spell(spell.ID) || srd521.IsCoverage6SelfSpell(spell.ID):
 		blocked, err = prepareCoverage3(ctx, database, campaign, pc, plan)
@@ -2048,7 +2055,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			label = t.Name + " (your character; dead)"
 		}
 		target := ActionTarget{ID: t.ID, Label: label}
-		if plan.Spell.ID == srd521.DispelMagicLow && !DispelLinksSupported(plan.DispelLinks[t.ID]) {
+		if plan.Spell.ID == srd521.DispelMagicLow && !DispelLinksSupported(plan.DispelLinks[t.ID], plan.DispelHigher) {
 			target.UnavailableReason = "This fixture cannot resolve all spell effects on that target."
 		}
 		if (t.Kind == "character" || t.Kind == "creature" || t.Kind == "audible") && spell.ID != srd521.MessageSpell {
@@ -2135,7 +2142,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		revision = append(revision, *plan.MagicAura)
 	}
 	if plan.DispelLinks != nil {
-		revision = append(revision, plan.DispelLinks)
+		revision = append(revision, plan.DispelLinks, plan.DispelHigher)
 	}
 	if plan.ArcaneOrb != uuid.Nil {
 		revision = append(revision, plan.ArcaneOrb)
@@ -2335,7 +2342,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 	}
 	// Preparation, a Ritual from the spellbook and the free castings.
-	if reason := srd521.CohortAccessReasonAt(&envelope.Build, srd521.CasterClassLevel(sheet), spell, choice, intent.SlotLevel); slotMissing == "" && reason != "" {
+	if reason := srd521.CohortAccessReasonAt(&envelope.Build, srd521.CohortCastingLevel(sheet, spell), spell, choice, intent.SlotLevel); slotMissing == "" && reason != "" {
 		slotMissing = reason
 	}
 	switch spell.ID {

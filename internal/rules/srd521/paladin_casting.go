@@ -102,6 +102,9 @@ func projectPaladinCasting(sheet *CharacterSheet, b *Build, level int) error {
 				levels = append(levels, l)
 			}
 		}
+		if id == DispelMagicLow && level != 13 {
+			continue
+		}
 		components := verbalComponents(spell)
 		if spell.Somatic {
 			components = append(components, "somatic")
