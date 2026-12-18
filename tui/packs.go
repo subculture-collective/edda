@@ -97,7 +97,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 				a.systemSay("No known available weapon target.")
 				return nil, true
 			}
-			a.systemSay("Known weapon targets: " + strings.Join(known, ", ") + ". Run /weapon-attack ITEM-ID TARGET-ID [light|nick] to preview confirmation.")
+			a.systemSay("Known weapon targets: " + strings.Join(known, ", ") + ". Run /weapon-attack ITEM-ID TARGET-ID [light|nick|throw+finesse-strength|throw+finesse-dexterity] to preview confirmation.")
 			return nil, true
 		}
 		for _, target := range m.p.Targets {
@@ -234,7 +234,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 				var target uuid.UUID
 				var targetErr error
 				mode := ""
-				if len(f) == 3 && (f[2] == "light" || f[2] == "nick") {
+				if len(f) == 3 && validTerminalWeaponMode(f[2]) {
 					mode = f[2]
 				} else if len(f) >= 3 {
 					target, targetErr = uuid.Parse(f[2])
@@ -245,7 +245,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 				if len(f) == 4 {
 					mode = f[3]
 				}
-				if itemErr == nil && targetErr == nil && item != uuid.Nil && (mode == "" || mode == "light" || mode == "nick") {
+				if itemErr == nil && targetErr == nil && item != uuid.Nil && (mode == "" || validTerminalWeaponMode(mode)) {
 					a.turnBusy = true
 					return func() tea.Msg {
 						p, err := attack.PreviewWeaponAttack(ctx, campaign, item, mode)
@@ -291,4 +291,16 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 		return nil, false
 	}
 	return nil, true
+}
+
+func validTerminalWeaponMode(mode string) bool {
+	for _, part := range strings.Split(mode, "+") {
+		switch part {
+		case "light", "nick", "throw", "finesse-strength", "finesse-dexterity":
+		default:
+			return false
+		}
+	}
+	_, _, ok := srd521.ParseWeaponEntry("item+" + mode)
+	return ok
 }

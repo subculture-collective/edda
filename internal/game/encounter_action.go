@@ -315,6 +315,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 	}
 	p := result.Preview
+	if result.DrawnDagger && intent.Kind != srd521.MartialAttack {
+		p.Available, p.Reason = false, "Drawing a Dagger to throw it requires your Attack turn, not a Reaction."
+	}
 	if p.Available && (intent.Kind == srd521.SpellCast || intent.Kind == srd521.DetectMagicStudy || srd521.IsLifecycle(intent.Kind) || srd521.IsEquipment(intent.Kind) || intent.Kind == srd521.MartialAttack || strings.HasPrefix(intent.Kind, "combat-")) {
 		effects, err := faithRevision(ctx, database, campaign.ID, lock)
 		if err != nil {

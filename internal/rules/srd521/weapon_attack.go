@@ -29,6 +29,7 @@ type Weapon struct {
 	// from the table.
 	BothHands, Thrown bool
 	mountedGrip       bool
+	chosenAbility     string
 }
 
 // Has reports a weapon property, such as "finesse".
@@ -172,6 +173,9 @@ func WeaponProficient(class string, w ItemWeapon) bool {
 // weapon, Strength for a melee one, and the higher of the two with Finesse (a
 // tie uses Dexterity).
 func WeaponAbility(sheet *CharacterSheet, w Weapon) string {
+	if w.chosenAbility != "" {
+		return w.chosenAbility
+	}
 	switch {
 	case w.Has("finesse"):
 		return finesseAbility(sheet)
@@ -194,6 +198,9 @@ func WeaponModifier(sheet *CharacterSheet, w Weapon) (Value, error) {
 func attackAbility(sheet *CharacterSheet, w Weapon, facts IncomingAttack) string {
 	if facts.SpellAbility != "" {
 		return facts.SpellAbility
+	}
+	if w.chosenAbility != "" {
+		return w.chosenAbility
 	}
 	if facts.PactWeapon {
 		if ability := PactWeaponAbility(sheet, w); ability != "" {
@@ -336,6 +343,9 @@ func WeaponBaseLabel(label string) string {
 // die (PDF p. 91), and +throw throws a Thrown weapon at its Thrown range. A
 // choice the weapon can't make leaves it unchanged; WeaponChoiceReason says why.
 func AttackWeapon(w Weapon, o WeaponOptions) Weapon {
+	if o.Finesse != "" && WeaponChoiceReason(w, o) == "" {
+		w.chosenAbility = o.Finesse
+	}
 	if o.TwoHands && WeaponChoiceReason(w, o) == "" {
 		w.Damage.Dice, w.Damage.Sides, w.BothHands = w.VersatileDamage.Dice, w.VersatileDamage.Sides, true
 	}
@@ -348,6 +358,8 @@ func AttackWeapon(w Weapon, o WeaponOptions) Weapon {
 // WeaponChoiceReason names why w can't be gripped or thrown as o asks, or "".
 func WeaponChoiceReason(w Weapon, o WeaponOptions) string {
 	switch {
+	case o.Finesse != "" && (w.ID != "dagger" || !w.Has("finesse") || (o.Finesse != "strength" && o.Finesse != "dexterity")):
+		return "An explicit physical ability is supported only for a Dagger."
 	case o.TwoHands && o.Throw:
 		return "Choose to throw the weapon or to grip it in two hands, not both."
 	case o.TwoHands && (!w.Has("versatile") || w.VersatileDamage.Dice < 1):
