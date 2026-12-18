@@ -108,7 +108,8 @@ func confirmPowerWordKill(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 	if err != nil {
 		return err
 	}
-	r.Dice, r.Total = rolls, total
+	entry.DamageDice = rolls
+	r.Dice, r.Total = append(r.Dice, rolls...), r.Total+total
 	h, err := damageAreaTarget(ctx, tx, campaignID, t.ID, false, []srd521.DamagePart{{Type: "psychic", Amount: total}}, srd521.PowerWordKillSpell, encounter, dice)
 	if err != nil {
 		return err

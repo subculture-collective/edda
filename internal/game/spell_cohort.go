@@ -127,6 +127,7 @@ type CohortPlan struct {
 	Objects        []LocatedObject
 	Holding        *CoinHolding
 	Message *MessageState
+	WordsPair *WordsPair
 	// Material is the owned costly component the cast consumes.
 	Material       *CohortMaterial
 	Lore           *srd521.LegendLoreSubject
@@ -1910,6 +1911,18 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			}
 		}
 	}
+	if srd521.BardLevel(sheet) == srd521.WordsOfCreationLevel && srd521.HasFeature(sheet, srd521.FeatureWordsOfCreation) &&
+		(spell.ID == srd521.PowerWordKillSpell || spell.ID == srd521.PowerWordHealSpell && choice != srd521.PowerWordHealStand) {
+		enc, err := ReadEncounter(ctx, database, campaign.ID)
+		if err != nil {
+			return nil, err
+		}
+		if pair := ReadWordsPair(pc.Stats, pc.CurrentLocationID, now, enc, plan.Targets); pair != nil {
+			plan.WordsPair = pair
+			plan.MaxTargets, plan.Linked, plan.ChainFromFirst = 2, true, true
+			plan.Chain = map[uuid.UUID][]uuid.UUID{pair.First: {pair.Second}, pair.Second: {pair.First}}
+		}
+	}
 	result.Cohort = plan
 	for _, t := range plan.Targets {
 		label := t.Name
@@ -2014,6 +2027,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if plan.Message != nil {
 		revision = append(revision, *plan.Message)
 	}
+	if plan.WordsPair != nil {
+		revision = append(revision, *plan.WordsPair)
+	}
 	if plan.ArcaneOrb != uuid.Nil {
 		revision = append(revision, plan.ArcaneOrb)
 	}
@@ -2059,6 +2075,16 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		if plan.Lore.Prior != "" {
 			preview.Options = append(preview.Options, "Your prior knowledge: "+plan.Lore.Prior)
 		}
+	}
+	if plan.WordsPair != nil {
+		var names []string
+		for _, t := range plan.Targets {
+			if t.ID == plan.WordsPair.First || t.ID == plan.WordsPair.Second {
+				names = append(names, t.Name)
+			}
+		}
+		preview.SourceIDs = append(preview.SourceIDs, srd521.WordsOfCreationSource)
+		preview.Options = append(preview.Options, fmt.Sprintf("Words of Creation: optionally select both %s for the same cast. Any other eligible target may still be selected on its own.", strings.Join(names, " and ")))
 	}
 	if plan.ArcaneOrb != uuid.Nil {
 		preview.Options = append(preview.Options, "Your held arcane focus Orb supplies the unpriced Material component.")

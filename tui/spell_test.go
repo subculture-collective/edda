@@ -929,3 +929,30 @@ func TestTUIMessagePrivateReplyRetry(t *testing.T) {
 		t.Fatalf("private reply %+v", m.requests)
 	}
 }
+
+func TestTUIWordsOfCreationPairCancelAndRetry(t *testing.T) {
+	first, second := uuid.New(), uuid.New()
+	m := &spellMock{max: 2, targets: []game.ActionTarget{{ID: first, Label: "Mira"}, {ID: second, Label: "Bram"}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/spell power-word-heal slot=9 1 2")
+	send("/cancel-spell")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	send("/spell power-word-heal slot=9 1 2")
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || !reflect.DeepEqual(m.requests[0].TargetIDs, []uuid.UUID{first, second}) || m.requests[0].Intent.SlotLevel != 9 {
+		t.Fatalf("pair/recovery %+v", m.requests)
+	}
+}

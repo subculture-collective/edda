@@ -767,6 +767,7 @@ type CohortResult struct {
 	HPBefore   *int   `json:"hp_before,omitempty"`
 	HPAfter    *int   `json:"hp_after,omitempty"`
 	Heightened bool   `json:"heightened,omitempty"`
+	DamageDice []int  `json:"damage_dice,omitempty"`
 }
 
 // BeginCohortCast validates the caster, spends the slot, advances casting time

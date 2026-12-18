@@ -667,3 +667,25 @@ with **Read the private reply receipt** or `/spell message:read-reply 1`;
 retrieval spends no game action. While not Incapacitated, the caster can
 **Dismiss the current Message** without an action; an undelivered reply
 then becomes unavailable. Neither whisper appears in public history.
+
+### Words of Creation: pair distance
+
+A GM can declare the current distance between two distinct known creatures for
+an entitled level-20 Bard with
+`PUT /campaigns/{id}/character/words-of-creation-pair`:
+
+```json
+{
+  "actor_id": "<Bard UUID>",
+  "ruling": {"first_id": "<creature UUID>", "second_id": "<creature UUID>", "feet": 10}
+}
+```
+
+The declaration is specific to the Bard, current scene, campaign second, and
+current encounter snapshot if any. Both creatures must still be eligible for
+the base Power Word and both visible and within 60 feet of the Bard. If the
+declared distance is 10 feet or less, the preview names the optional pair;
+either spell keeps its usual one action and one slot. A target can still be
+selected alone. Power Word Heal uses its existing eligible player characters
+and does not add another player character to a running encounter. Its
+separate stand-with-Reaction mode remains single-target.

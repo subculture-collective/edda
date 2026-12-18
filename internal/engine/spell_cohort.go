@@ -512,12 +512,20 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome, HPBefore: &hp, HPAfter: &after})
 		}
 	case spell.ID == srd521.PowerWordHealSpell:
+		if len(targets) > 1 {
+			r.SourceIDs = append(r.SourceIDs, srd521.WordsOfCreationSource)
+		}
 		if err := confirmPowerWordHeal(ctx, tx, campaignID, targets, encounter, request, r, dice); err != nil {
 			return nil, err
 		}
 	case spell.ID == srd521.PowerWordKillSpell:
-		if err := confirmPowerWordKill(ctx, tx, campaignID, first, encounter, r, dice); err != nil {
-			return nil, err
+		if len(targets) > 1 {
+			r.SourceIDs = append(r.SourceIDs, srd521.WordsOfCreationSource)
+		}
+		for _, target := range targets {
+			if err := confirmPowerWordKill(ctx, tx, campaignID, target, encounter, r, dice); err != nil {
+				return nil, err
+			}
 		}
 	case spell.ID == srd521.MassHealingWord || spell.ID == srd521.HealingWordSpell || spell.ID == srd521.MassCureWoundsSpell || spell.ID == srd521.CureWoundsSpell:
 		roll := srd521.MassHealingWordRoll
