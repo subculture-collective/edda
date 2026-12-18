@@ -437,6 +437,11 @@ func projectArcaneCasting(sheet *CharacterSheet, b *Build, level int) error {
 			}
 		}
 		choices := spell.Choices()
+		if b.Class == "wizard" && prepared && id == ProtectionFromEnergySpell {
+			for _, c := range spell.Choices() {
+				choices = append(choices, SpellChoice{ID: FamiliarTouchChoicePrefix + c.ID, Label: "Deliver through your familiar: " + c.Label})
+			}
+		}
 		if !prepared {
 			choices = slices.DeleteFunc(choices, func(c SpellChoice) bool {
 				return c.ID != CohortRitual && !(id == FindFamiliarSpell && (IsRitualChoice(c.ID) || FamiliarFollowUp(c.ID)))

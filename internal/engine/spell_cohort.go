@@ -58,6 +58,25 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	if err != nil || len(targets) == 0 {
 		return nil, ErrActionRefresh
 	}
+	if plan.FamiliarTouch != nil {
+		if encounter == nil || encounter.Status != "active" {
+			return nil, ErrActionRefresh
+		}
+		f := plan.FamiliarTouch
+		spent := false
+		for i := range encounter.Actors {
+			a := &encounter.Actors[i]
+			if a.ID == f.Ruling.Familiar && a.Ally && a.HP > 0 && a.Foe != nil && a.Foe.Summon != nil && a.Foe.Summon.Familiar() && a.Foe.Summon.CasterID == pc.ID.String() && !a.ReactionSpent && !a.IsIncapacitated() {
+				a.ReactionSpent = true
+				spent = true
+			}
+		}
+		if !spent {
+			return nil, ErrActionRefresh
+		}
+		r.SourceIDs = append(r.SourceIDs, srd521.FamiliarTouchSource)
+		r.Reason += " Your familiar spent its own Reaction to deliver the touch."
+	}
 	if usedOrb {
 		r.SourceIDs = append(r.SourceIDs, game.ArcaneOrbSource)
 	}

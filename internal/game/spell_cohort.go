@@ -116,6 +116,7 @@ type LocatedObject struct {
 
 // CohortPlan is the server-only part of a prepared cohort cast.
 type CohortPlan struct {
+	FamiliarTouch  *FamiliarTouchPlan
 	ArcaneOrb      uuid.UUID
 	SurfaceThought *SurfaceThought
 	Spell          srd521.CohortSpell
@@ -1020,6 +1021,9 @@ func smiteTargets(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 // current distance.
 func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc domain.PlayerCharacter) {
 	p, plan := result.Preview, result.Cohort
+	if plan.FamiliarTouch != nil {
+		return
+	}
 	if plan.Choice == srd521.MagicMouthTrigger || contactQuestionTarget(result, pc.ID) || deadFollowUpTarget(result) || glibnessFollowUpTarget(result, pc.ID) {
 		return
 	}
@@ -1445,6 +1449,12 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			preview.Options = append(preview.Options, "This isolated cast cannot check higher-level effects.")
 		}
 		blocked, err = prepareDispelLow(ctx, database, campaign, pc, plan, self, lock)
+	case srd521.FamiliarTouchEntry(intent.EntryID):
+		if envelope.Build.Class != "wizard" || sheet.Spellcasting == nil || sheet.Spellcasting.Ability != "intelligence" || len(picks) > 0 {
+			blocked = "Familiar touch delivery is qualified only for the native Wizard touch buff."
+		} else {
+			blocked, err = prepareFamiliarTouch(ctx, database, campaign, pc, plan, now, lock)
+		}
 	case srd521.IsCoverage3Spell(spell.ID) || srd521.IsCoverage6SelfSpell(spell.ID):
 		blocked, err = prepareCoverage3(ctx, database, campaign, pc, plan)
 	case srd521.IsCoverage4Spell(spell.ID):
@@ -2082,6 +2092,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		worn = []bool{blocked == ""}
 	}
 	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot, plan.BreathType}
+	if plan.FamiliarTouch != nil {
+		revision = append(revision, plan.FamiliarTouch)
+	}
 	if plan.Spell.ID == srd521.ScryingSpell {
 		revision = append(revision, plan.Scrying)
 	}
@@ -2179,6 +2192,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 	}
 	preview.Options = []string{spell.Label + ": " + rules}
+	if plan.FamiliarTouch != nil {
+		preview.SourceIDs = append(preview.SourceIDs, srd521.FamiliarTouchSource)
+		preview.Options = append(preview.Options, "Deliver this touch through your familiar. Spend its own Reaction, not yours, alongside the normal spell cast.")
+	}
 	if spell.ID == srd521.ScryingSpell && plan.Scrying != nil {
 		preview.Options = append(preview.Options, fmt.Sprintf("Your declared subject: %s. Retain your focus (worth %d GP). Target's roll and facts remain private.", plan.Scrying.Subject.Name, plan.Scrying.Focus.ValueGP))
 	}

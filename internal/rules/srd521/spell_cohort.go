@@ -286,6 +286,14 @@ func ParseCohortEntry(entry string) (CohortSpell, string, bool) {
 	if !ok || (chosen && choice == "") {
 		return CohortSpell{}, "", false
 	}
+	if id == ProtectionFromEnergySpell {
+		if normal, via := strings.CutPrefix(choice, FamiliarTouchChoicePrefix); via {
+			choice = normal
+			if strings.Contains(entry, "+") || choice == "" {
+				return spell, choice, false
+			}
+		}
+	}
 	if choice == "" {
 		return spell, "", true
 	}
