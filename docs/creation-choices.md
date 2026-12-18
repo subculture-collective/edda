@@ -131,6 +131,22 @@ and activates the isolated Bard feature and casting records. The
 initial spells. Cancelling leaves the fixture unchanged. A retry returns
 the saved receipt without granting another package.
 
+## Sorcerer first-class admission (#1175, #1220)
+
+The level 1 Sorcerer fixture retains the Human origin's background skills and
+Skillful choice, then selects two distinct class skills. It records four
+distinct Sorcerer cantrips and two distinct level 1 Sorcerer spells. Every
+spell must be on the printed Sorcerer list and have an implemented casting
+contract.
+
+Package A grants a Spear, two Daggers, an Arcane Focus (crystal), a
+Dungeoneer's Pack and 28 GP. Package B grants 50 GP. Neither package equips
+an item automatically. Confirmation rechecks the saved origin and spell
+selection, grants one package and activates the isolated Sorcerer feature and
+casting records. The `srd521_sorcerer_admission` record retains the origin,
+skills and initial spells. Cancelling changes nothing and a retry returns the
+saved receipt without adding another package.
+
 ## Paladin starting equipment (#853)
 
 The Paladin's package A (PDF p. 53) is Chain Mail, a Shield, a Longsword, 6

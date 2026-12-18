@@ -13,7 +13,7 @@ import (
 // Build is an explicit read-only fixture contract, not a character creator.
 // Stored beneath stats.srd521, it never interprets legacy free-form stats.
 type Build struct {
-	bardStep            *bardStep
+	casterStep          *casterStep
 	ActionSurgeSpent    bool           `json:"action_surge_spent,omitempty"`
 	LastFighterLongRest *int           `json:"last_fighter_long_rest,omitempty"`
 	Advancement         *Advancement   `json:"advancement,omitempty"`
@@ -140,13 +140,14 @@ type CharacterSheet struct {
 	// are in, from Monk level 17.
 	QuiveringPalm *QuiveringPalm `json:"quivering_palm,omitempty"`
 	// UntrainedArmor says why Strength and Dexterity tests are unavailable.
-	UntrainedArmor   string            `json:"untrained_armor,omitempty"`
-	HP               Value             `json:"hp"`
-	MaxHP            Value             `json:"max_hp"`
-	Defenses         map[string]Value  `json:"defenses"`
-	Resources        []Resource        `json:"resources"`
-	Capabilities     []Capability      `json:"capabilities"`
-	BardLevelChoices []BardLevelChoice `json:"bard_level_choices,omitempty"`
+	UntrainedArmor       string              `json:"untrained_armor,omitempty"`
+	HP                   Value               `json:"hp"`
+	MaxHP                Value               `json:"max_hp"`
+	Defenses             map[string]Value    `json:"defenses"`
+	Resources            []Resource          `json:"resources"`
+	Capabilities         []Capability        `json:"capabilities"`
+	SorcererLevelChoices []CasterLevelChoice `json:"sorcerer_level_choices,omitempty"`
+	BardLevelChoices     []CasterLevelChoice `json:"bard_level_choices,omitempty"`
 	// FighterMasteryOptions lists unselected kinds only at a mastery increase.
 	FighterMasteryOptions []string      `json:"fighter_mastery_options,omitempty"`
 	Progression           Progression   `json:"progression"`

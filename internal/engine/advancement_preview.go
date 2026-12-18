@@ -17,12 +17,13 @@ func (e *Engine) PreviewAdvancement(ctx context.Context, campaign uuid.UUID, cho
 	sources := p.Preview.SourceIDs
 	if p.Preview.Available && !slices.Contains(sources, "srd-5.2.1:content/character/multiclassing") &&
 		!slices.Contains(sources, "srd-5.2.1:content/bard/core-traits") &&
+		!slices.Contains(sources, "srd-5.2.1:content/sorcerer/core-traits") &&
 		!slices.Contains(sources, "srd-5.2.1:content/fighter/core-traits") &&
 		!slices.Contains(sources, "srd-5.2.1:content/monk/core-traits") &&
 		!slices.Contains(sources, "srd-5.2.1:content/barbarian/core-traits") &&
 		!slices.Contains(sources, "srd-5.2.1:content/rogue/core-traits") {
 		p.Preview.Available, p.Preview.Options, p.Preview.SourceIDs = false, nil, nil
-		p.Preview.Reason = "This terminal command supports only isolated Barbarian, Bard, Fighter, Monk, Rogue or multiclass advancement."
+		p.Preview.Reason = "This terminal command supports only isolated Barbarian, Bard, Fighter, Monk, Rogue, Sorcerer or multiclass advancement."
 	}
 	return p.Preview, nil
 }

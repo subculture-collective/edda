@@ -94,6 +94,8 @@ type FeatureFixture struct {
 	// is the Draconic Sorcerer's chosen damage type, and DragonWingsSpent and
 	// DragonWingsUntil are the wings' spent use and the campaign second they end
 	// (sorcerer_features.go).
+	SorcererTraining  bool     `json:"sorcerer_training,omitempty"`
+	DraconicHP        bool     `json:"draconic_hp,omitempty"`
 	Metamagic         []string `json:"metamagic,omitempty"`
 	RestorationSpent  int      `json:"restoration_spent,omitempty"`
 	ElementalAffinity string   `json:"elemental_affinity,omitempty"`
@@ -431,7 +433,7 @@ var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildSh
 // advancesAsFeatureFixture reports a class whose feature fixture may carry one
 // saved advancement (advancement.go).
 func advancesAsFeatureFixture(class string) bool {
-	return class == "fighter" || class == "bard" || class == "cleric" || class == "druid" || class == "paladin" || class == "warlock" || class == "rogue"
+	return class == "sorcerer" || class == "fighter" || class == "bard" || class == "cleric" || class == "druid" || class == "paladin" || class == "warlock" || class == "rogue"
 }
 
 // IsClassFeatureFixture reports a sheet projected from one of these fixtures.
@@ -504,6 +506,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		return nil, fmt.Errorf("invalid class feature fixture resources")
 	}
 	if b.Class == "sorcerer" {
+		if b.Advancement != nil && (!supportedSorcererLevel(level) || !completeSorcererRow(b, level) || b.Advancement.Entered != "" || b.Advancement.Raised != "") {
+			return nil, fmt.Errorf("invalid saved Sorcerer advancement")
+		}
 		if err := validateSorcererFeatures(level, f); err != nil {
 			return nil, err
 		}
@@ -774,6 +779,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		if err := projectClericCasting(sheet, b, level); err != nil {
 			return nil, err
 		}
+	}
+	if isSorcererCaster(b) {
+		projectSorcererProgression(sheet, b, level, xp)
 	}
 	if isBardCaster(b) {
 		if err := projectBardCasting(sheet, b, level); err != nil {

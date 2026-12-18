@@ -1,0 +1,71 @@
+import { test, expect, signIn } from './fixtures';
+import { character } from '../fixtures/data';
+import fixture from '../fixtures/srd-check-sheet.json' with { type: 'json' };
+
+for (const width of [1440, 390]) {
+  test(`Sorcerer learns Metamagic, replaces a spell and recovers the receipt at ${width}px`, async ({ page, game }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const intent = { actor_id: 'hero', kind: 'advance-level', entry_id: 'roll+learn-sorcerer-cantrip/true-strike+learn-sorcerer-spell/shield+learn-metamagic/careful-spell/extended-spell+swap-sorcerer-cantrip/fire-bolt/ray-of-frost' };
+    const summary = 'New cantrip — true strike. New prepared spell — shield. New Metamagic option — careful spell, extended spell. Replace a cantrip — fire bolt, ray of frost. Draconic Resilience adds 1 extra maximum HP.';
+    let saved: unknown = null;
+    let confirmations = 0;
+    await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: {
+      ...character(), level: saved ? 10 : 9, rules_version: 'srd-5.2.1',
+      sheet: {
+        ...fixture.sheet, scope: `sorcerer-${saved ? 10 : 9}-features-isolated-fixture`,
+        sorcerer_level_choices: saved ? [] : [
+          { verb: 'learn-sorcerer-cantrip', label: 'New cantrip', count: 1, options: ['true-strike'] },
+          { verb: 'learn-sorcerer-spell', label: 'New prepared spell', count: 1, options: ['shield', 'magic-missile'] },
+          { verb: 'learn-metamagic', label: 'New Metamagic option', count: 2, options: ['careful-spell', 'extended-spell'] },
+          { verb: 'swap-sorcerer-cantrip', label: 'Replace a cantrip', count: 1, replace: ['fire-bolt'], options: ['ray-of-frost'] },
+        ],
+        progression: { ...fixture.sheet.progression, current_xp: 64000, next_level_xp: saved ? 85000 : 64000 },
+      },
+    } }));
+    await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => {
+      expect(new URL(route.request().url()).searchParams.get('entry_id')).toBe(intent.entry_id);
+      return route.fulfill({ json: { intent, rules_version: 'srd-5.2.1', expected_revision: 'sorcerer-9', available: true, targets: [], options: [summary, 'Roll d6 HP.'], costs: [], cost_status: 'fixture-only', source_ids: [] } });
+    });
+    await page.route('**/api/v1/campaigns/alpha/action?*', route => route.fulfill({ json: saved ? { result: saved } : null }));
+    await page.route('**/api/v1/campaigns/alpha/action/confirm', route => {
+      const request = route.request().postDataJSON();
+      expect(request.intent).toEqual(intent);
+      confirmations++;
+      const receipt = { rules_version: 'srd-5.2.1', kind: 'advance-level', class: 'sorcerer', sorcerer_choices: summary, level: 10, choice: 'roll', die: 4, hp_gain: 6, level_before: 9, level_after: 10, max_hp_before: 48, max_hp_after: 55, source_ids: [] };
+      saved = { action_id: request.action_id, turn_number: 3, narrative: 'Sorcerer level 10 saved.', combat_active: false, state_changes: [], resolution_events: [{ type: 'srd_advancement', label: 'Sorcerer level 10', outcome: 'advanced', details: { receipt } }] };
+      return route.abort('failed');
+    });
+    await signIn(page); await page.goto('/play/alpha');
+    await page.getByRole('tab', { name: 'Character', exact: true }).click();
+    const preview = page.getByRole('button', { name: 'Preview action', exact: true });
+    await page.getByLabel('Character action').selectOption('advance-level:roll');
+    await expect(preview).toBeDisabled();
+    await page.getByLabel('New cantrip').selectOption('true-strike');
+    await page.getByLabel('New prepared spell').selectOption('shield');
+    await page.getByLabel('New Metamagic option 1').selectOption('careful-spell');
+    await expect(preview).toBeDisabled();
+    await page.getByLabel('New Metamagic option 2').selectOption('extended-spell');
+    await expect(preview).toBeEnabled();
+    await page.getByLabel('Replace a cantrip').selectOption('fire-bolt');
+    await expect(preview).toBeDisabled();
+    await page.getByLabel('Replacement for fire bolt').selectOption('ray-of-frost');
+    await preview.click();
+    await expect(page.getByText(summary)).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.getByRole('button', { name: 'Cancel advancement' }).click();
+    await page.getByLabel('Character action').selectOption('advance-level:roll');
+    await page.getByLabel('New cantrip').selectOption('true-strike');
+    await page.getByLabel('New prepared spell').selectOption('shield');
+    await page.getByLabel('New Metamagic option 1').selectOption('careful-spell');
+    await page.getByLabel('New Metamagic option 2').selectOption('extended-spell');
+    await page.getByLabel('Replace a cantrip').selectOption('fire-bolt');
+    await page.getByLabel('Replacement for fire bolt').selectOption('ray-of-frost');
+    await preview.click();
+    await page.getByRole('button', { name: 'Confirm action', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText('Could not confirm delivery');
+    await page.reload(); await page.getByRole('tab', { name: 'Character', exact: true }).click();
+    await expect(page.getByRole('tabpanel', { name: 'Character', exact: true }).getByLabel('Saved advancement receipt')).toContainText(summary);
+    await expect.poll(() => confirmations).toBe(1);
+    expect(game.actions).toEqual([]);
+  });
+}

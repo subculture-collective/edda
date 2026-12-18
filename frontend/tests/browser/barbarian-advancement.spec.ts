@@ -36,23 +36,25 @@ for (const width of [1440, 390]) {
   });
 }
 
-for (const width of [1440, 390]) for (const label of ['Fighter', 'Barbarian', 'Bard']) {
+for (const width of [1440, 390]) for (const label of ['Fighter', 'Barbarian', 'Bard', 'Sorcerer']) {
   test(`mixed entry into ${label} retries and reloads at ${width}px`, async ({ page, game }) => {
     await page.setViewportSize({ width, height: 844 });
     const klass = label.toLowerCase();
     const fighter = klass === 'fighter';
     const bard = klass === 'bard';
-    const details = fighter ? 'Fighting Style: Archery. Second Wind: 2 uses. Master Greatsword, Flail, Javelin.' : bard ? 'Bard cantrips: True Strike, Vicious Mockery. Prepared level-one spells: Charm Person, Comprehend Languages, Cure Wounds, Healing Word. Bard features: Bardic Inspiration and Spellcasting. Later-class proficiencies: light-armor, perception skill, lute.' : '';
+    const sorcerer = klass === 'sorcerer';
+    const fixed = fighter ? 6 : sorcerer ? 4 : 5;
+    const details = sorcerer ? 'Sorcerer cantrips: Fire Bolt, Chill Touch, Acid Splash, Ray of Frost. Prepared spells: Burning Hands, Magic Missile. Sorcerer features are listed without enabling casting.' : fighter ? 'Fighting Style: Archery. Second Wind: 2 uses. Master Greatsword, Flail, Javelin.' : bard ? 'Bard cantrips: True Strike, Vicious Mockery. Prepared level-one spells: Charm Person, Comprehend Languages, Cure Wounds, Healing Word. Bard features: Bardic Inspiration and Spellcasting. Later-class proficiencies: light-armor, perception skill, lute.' : '';
     const source = `srd-5.2.1:content/${klass}/core-traits`;
     let saved: unknown = null;
     let confirmations = 0;
     await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: { ...character(), rules_version: 'srd-5.2.1', level: 4, sheet: { ...fixture.sheet, scope: 'multiclass-4-isolated-fixture', progression: { ...fixture.sheet.progression, current_xp: 6500, next_level_xp: 6500 } } } }));
-    await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => route.fulfill({ json: { intent: { actor_id: 'hero', kind: 'advance-level', entry_id: 'fixed' }, rules_version: 'srd-5.2.1', expected_revision: `${klass}-entry`, available: confirmations === 0, reason: 'Advance once.', targets: [], options: [`Enter ${label} at class level 1 (mixed fixture). ${details}`, `Fixed HP: ${fighter ? 6 : 5} + Constitution (minimum 1) added to maximum HP.`], costs: [], cost_status: 'fixture-only', source_ids: [source] } }));
+    await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => route.fulfill({ json: { intent: { actor_id: 'hero', kind: 'advance-level', entry_id: 'fixed' }, rules_version: 'srd-5.2.1', expected_revision: `${klass}-entry`, available: confirmations === 0, reason: 'Advance once.', targets: [], options: [`Enter ${label} at class level 1 (mixed fixture). ${details}`, `Fixed HP: ${fixed} + Constitution (minimum 1) added to maximum HP.`], costs: [], cost_status: 'fixture-only', source_ids: [source] } }));
     await page.route('**/api/v1/campaigns/alpha/action?*', route => route.fulfill({ json: saved ? { result: saved } : null }));
     await page.route('**/api/v1/campaigns/alpha/action/confirm', route => {
       const request = route.request().postDataJSON();
       confirmations++;
-      saved = { action_id: request.action_id, turn_number: 3, narrative: `${label} level 1 (character level 5) saved. ${details}`, combat_active: false, state_changes: [], resolution_events: [{ type: 'srd_advancement', label: `${label} level 1`, outcome: 'advanced', details: { receipt: { rules_version: 'srd-5.2.1', kind: 'advance-level', class: klass, entered: klass, fighter_choices: fighter ? details : '', bard_choices: bard ? details : '', class_level: 1, level_before: 4, level_after: 5, choice: 'fixed', die: fighter ? 6 : 8, hp_gain: fighter ? 8 : 7, source_ids: [source] } } }] };
+      saved = { action_id: request.action_id, turn_number: 3, narrative: `${label} level 1 (character level 5) saved. ${details}`, combat_active: false, state_changes: [], resolution_events: [{ type: 'srd_advancement', label: `${label} level 1`, outcome: 'advanced', details: { receipt: { rules_version: 'srd-5.2.1', kind: 'advance-level', class: klass, entered: klass, fighter_choices: fighter ? details : '', bard_choices: bard ? details : '', sorcerer_choices: sorcerer ? details : '', class_level: 1, level_before: 4, level_after: 5, choice: 'fixed', die: fixed, hp_gain: fixed + 2, source_ids: [source] } } }] };
       return route.abort('failed');
     });
     await signIn(page); await page.goto('/play/alpha');
@@ -66,7 +68,7 @@ for (const width of [1440, 390]) for (const label of ['Fighter', 'Barbarian', 'B
     await expect(page.getByText('Could not confirm delivery. Retry the same advancement.')).toBeVisible();
     await page.reload(); await page.getByRole('tab', { name: 'Character', exact: true }).click();
     await expect(page.getByRole('tabpanel', { name: 'Character', exact: true }).getByLabel('Saved advancement receipt')).toContainText(`${label} level 1`);
-    if (fighter || bard) await expect(page.getByRole('tabpanel', { name: 'Character', exact: true }).getByLabel('Saved advancement receipt')).toContainText(details);
+    if (details) await expect(page.getByRole('tabpanel', { name: 'Character', exact: true }).getByLabel('Saved advancement receipt')).toContainText(details);
     expect(confirmations).toBe(1);
     expect(game.actions).toEqual([]);
   });

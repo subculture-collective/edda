@@ -85,6 +85,8 @@ var classTraitTable = map[string]classTraits{
 	// (RogueWeaponProficient).
 	"rogue": {hitDie: 8, saves: []string{"dexterity", "intelligence"}, weapons: []string{"simple", "martial-finesse-or-light"}, armor: []string{"light"}, tools: []string{"thieves-tools"},
 		skills: []string{"acrobatics", "athletics", "deception", "insight", "intimidation", "investigation", "perception", "persuasion", "sleight-of-hand", "stealth"}, skillChoices: 4},
+	"sorcerer": {hitDie: 6, saves: []string{"constitution", "charisma"}, weapons: []string{"simple"}, armor: []string{},
+		skills: []string{"arcana", "deception", "insight", "intimidation", "persuasion", "religion"}},
 }
 
 // monkTools are the Monk's tool options: one type of Artisan's Tools or one
@@ -182,7 +184,7 @@ func PreviewBarbarianOrigin(o BarbarianOrigin) (*BarbarianProvenance, error) {
 func PreviewClassOrigin(o ClassOrigin) (*ClassProvenance, error) {
 	traits, ok := classTraitTable[o.Class]
 	if !ok {
-		return nil, fmt.Errorf("unsupported class: Barbarian, Bard, Cleric, Druid, Fighter, Monk, Paladin, Ranger, Rogue or Warlock only")
+		return nil, fmt.Errorf("unsupported class: Barbarian, Bard, Cleric, Druid, Fighter, Monk, Paladin, Ranger, Rogue, Sorcerer or Warlock only")
 	}
 	bg, ok := originBackgrounds[o.Background]
 	if o.Species != "human" || !ok {

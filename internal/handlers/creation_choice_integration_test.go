@@ -272,6 +272,9 @@ func TestIntegrationSubclassChoice(t *testing.T) {
 		if !slices.Equal(receipt.GrantIDs, grants) || len(characterItems(t, c.campaign)) != 0 {
 			t.Fatalf("%s: %+v", class, receipt)
 		}
+		if sheet := c.sheet(); class == "sorcerer" && (sheet.MaxHP.Value != want.hp+3 || sheet.HP.Value != want.hp || !strings.Contains(receipt.Reason, "3 maximum HP")) {
+			t.Fatalf("Draconic Resilience: %+v %+v", sheet.MaxHP, sheet.HP)
+		}
 		if sheet := c.sheet(); len(sheet.Capabilities) != len(grants)+1 {
 			t.Fatalf("%s capabilities: %+v", class, sheet.Capabilities)
 		}

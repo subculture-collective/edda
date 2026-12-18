@@ -496,7 +496,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 					return packPreparedMsg{campaign, p, err}
 				}, true
 			}
-			a.systemSay("Use /advance fixed or /advance roll. Bards add expertise/skill/skill or college-of-lore/skill/skill/skill when due, then learn-bard-cantrip/id, learn-bard-spell/id or learn-discovery/id for each new spell. For optional replacements use swap-bard-cantrip/old/new, swap-bard-spell/old/new or swap-discovery/old/new. Fighters may add keep, archery, defense, great-weapon-fighting or two-weapon-fighting. Then add champion for level 3, a new mastery weapon for levels 4, 10 or 16 (use underscores for spaces), or a second style for level 7.")
+			a.systemSay("Use /advance fixed or /advance roll. Bards add expertise/skill/skill or college-of-lore/skill/skill/skill when due, then learn-bard-cantrip/id, learn-bard-spell/id or learn-discovery/id for each new spell. Sorcerers add learn-sorcerer-cantrip/id, learn-sorcerer-spell/id, learn-metamagic/first/second or affinity/fire when due. For optional replacements use swap-bard-cantrip/old/new, swap-bard-spell/old/new, swap-discovery/old/new, swap-sorcerer-cantrip/old/new, swap-sorcerer-spell/old/new or swap-metamagic/old/new. Fighters may add keep, archery, defense, great-weapon-fighting or two-weapon-fighting. Then add champion for level 3, a new mastery weapon for levels 4, 10 or 16 (use underscores for spaces), or a second style for level 7.")
 			return nil, true
 		}
 		if f[0] == "/utilize" && len(f) == 3 {

@@ -72,6 +72,15 @@ func (f classFixture) maxHP(b *Build, level, constitution int) (Value, error) {
 		}
 		terms = append(terms, saved)
 	}
+	// Older isolated subclass records predate the HP grant. Only projections
+	// that recorded Draconic Resilience include it (SRD 5.2.1 p. 69).
+	if (b.CreationChoices != nil && b.CreationChoices.DraconicHP) || (b.Features != nil && b.Features.DraconicHP) {
+		subclass, _ := classSubclass("sorcerer")
+		if f.class != "sorcerer" || level < subclassLevel || (b.CreationChoices != nil && b.CreationChoices.Subclass != subclass.ID) || (b.Features != nil && b.Features.Subclass != subclass.ID) {
+			return Value{}, fmt.Errorf("invalid Draconic Resilience grant")
+		}
+		terms = append(terms, Term{"Draconic Resilience", level, subclass.FeatureSourceID("draconic-resilience")})
+	}
 	return derived(terms...), nil
 }
 

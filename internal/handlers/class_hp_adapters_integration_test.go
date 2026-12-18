@@ -37,6 +37,9 @@ func TestIntegrationClassHPAdapters(t *testing.T) {
 			t.Run(fmt.Sprintf("%s/%s", tc.class, tc.choice), func(t *testing.T) {
 				f := newResourceTable(t, "fighter", 1, 13)
 				b := srd521.Build{Class: "fighter", Skills: []string{"athletics", "insight"}, Armor: "none", HitDice: tc.level, Abilities: map[string]int{"strength": 16, "dexterity": 14, "constitution": 14, "intelligence": 13, "wisdom": 13, "charisma": 13}, Multiclass: &srd521.MulticlassFixture{Profile: srd521.MulticlassProfile, Entitled: true, Classes: tc.classes, Enter: srd521.MulticlassEntry{Class: tc.class, Skill: tc.skill}}}
+				if tc.class == "sorcerer" {
+					b.Multiclass.Enter = sorcererMulticlassChoices(tc.level - 3)
+				}
 				stats, err := json.Marshal(map[string]any{"srd521": b})
 				f.must(err)
 				f.exec(`UPDATE player_characters SET stats=$2::jsonb,hp=1,max_hp=$3,level=$4,experience=$5 WHERE id=$1`, f.actor, string(stats), tc.hp, tc.level, tc.xp-1)
@@ -45,6 +48,13 @@ func TestIntegrationClassHPAdapters(t *testing.T) {
 					t.Fatal("advanced below the post-transition total XP threshold")
 				}
 				f.exec(`UPDATE player_characters SET experience=$2 WHERE id=$1`, f.actor, tc.xp)
+				if tc.class == "sorcerer" {
+					for _, c := range f.sheet().Capabilities {
+						if c.ID == srd521.FeatureMetamagic || c.ID == "prepared-spell-sorcerer-shield" {
+							t.Fatal("pending selections granted before confirmation")
+						}
+					}
+				}
 				before := campaignSnapshot(t, f.campaign)
 				p := f.previewIntent(intent)
 				terminal, err := f.featureEngine().PreviewAdvancement(context.Background(), f.campaign, tc.choice)
@@ -79,6 +89,14 @@ func TestIntegrationClassHPAdapters(t *testing.T) {
 				}
 				r := receiptAs[srd521.AdvancementReceipt](t, result)
 				after := f.sheet()
+				if tc.class == "sorcerer" {
+					if !strings.Contains(p.Options[0], fmt.Sprintf("%d total XP required", tc.xp)) || (r.ClassLevel == 1 && !strings.Contains(p.Options[0], "Later-class proficiencies: none")) {
+						t.Fatal("missing Sorcerer XP or proficiency information")
+					}
+					if !strings.Contains(r.SorcererChoices, "Fire Bolt") || !strings.Contains(p.Options[0], r.SorcererChoices) || !strings.Contains(result.Narrative, r.SorcererChoices) || (r.ClassLevel == 2 && !strings.Contains(r.SorcererChoices, "subtle-spell")) {
+						t.Fatal("missing confirmed Sorcerer selections")
+					}
+				}
 				if r.Class != tc.class || r.ClassLevel != tc.level-3 || r.LevelAfter != tc.level+1 || r.Die != tc.face || r.HPGain != tc.face+2 || r.Choice != tc.choice || after.Proficiency.Value != 3 || after.MaxHP.Value != tc.hp+tc.face+2 || f.hp() != 1 || !strings.Contains(result.Narrative, fmt.Sprintf("d%d value %d", tc.die, tc.face)) {
 					t.Fatalf("receipt %+v, narrative %s", r, result.Narrative)
 				}

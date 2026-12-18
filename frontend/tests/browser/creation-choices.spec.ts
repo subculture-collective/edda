@@ -46,22 +46,29 @@ for (const width of [1440, 390]) {
     expect(builds[0].character_profile.rules_choices).toEqual({ origin: 'Human', class: 'Cleric', background: 'Acolyte', equipment: 'a' });
     expect(game.actions).toEqual([]);
   });
-  test(`shows the complete Bard admission before confirmation at ${width}px`, async ({ page, game }) => {
+  for (const caster of ['Bard', 'Sorcerer']) test(`shows the complete ${caster} admission before confirmation at ${width}px`, async ({ page, game }) => {
     await page.setViewportSize({ width, height: 844 });
-    const choices = [
+    const klass = caster.toLowerCase();
+    const sorcerer = caster === 'Sorcerer';
+    const features = sorcerer ? 'Innate Sorcery' : 'Bardic Inspiration';
+    const gold = sorcerer ? 28 : 19;
+    const choices = sorcerer ? [
+      { kind: 'starting-equipment', entry_id: 'a', label: "Package A: Spear, Daggers (2), Arcane Focus (crystal), Dungeoneer's Pack, 28 GP. Sorcerer class skills: arcana, persuasion; spells: fire-bolt, ray-of-frost, shocking-grasp, acid-splash, charm-person, shield" },
+      { kind: 'starting-equipment', entry_id: 'b', label: 'Package B: 50 GP. Sorcerer class skills: arcana, persuasion; spells: fire-bolt, ray-of-frost, shocking-grasp, acid-splash, charm-person, shield' },
+    ] : [
       { kind: 'starting-equipment', entry_id: 'a', label: "Package A: Leather Armor, Daggers (2), Flute, Entertainer's Pack, 19 GP. Bard class skills: deception, performance, persuasion; musical instruments: lute, lyre, viol; spells: mending, prestidigitation, charm-person, cure-wounds, detect-magic, heroism" },
       { kind: 'starting-equipment', entry_id: 'b', label: 'Package B: 90 GP. Bard class skills: deception, performance, persuasion; musical instruments: lute, lyre, viol; spells: mending, prestidigitation, charm-person, cure-wounds, detect-magic, heroism' },
     ];
     const previews: Record<string, string>[] = [];
     let taken = false;
-    const source_ids = ['srd-5.2.1:character/choice/bard/starting-equipment'];
-    const reason = 'Bard level 1 admission confirmed with a d8 Hit Die, Bardic Inspiration and Spellcasting.';
+    const source_ids = [`srd-5.2.1:character/choice/${klass}/starting-equipment`];
+    const reason = `${caster} level 1 admission confirmed with a d${sorcerer ? 6 : 8} Hit Die, ${features} and Spellcasting.`;
     let confirmations = 0;
     let saved: unknown = null;
-    await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: { ...character(), rules_version: 'srd-5.2.1', sheet: { ...fixture.sheet, scope: taken ? 'bard-1-features-isolated-fixture' : 'bard-1-creation-choices-isolated-fixture', class_label: 'Bard', capabilities: [], ...(taken ? {} : { creation_choices: choices }) } } }));
+    await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: { ...character(), rules_version: 'srd-5.2.1', sheet: { ...fixture.sheet, scope: `${klass}-1-${taken ? 'features' : 'creation-choices'}-isolated-fixture`, class_label: caster, capabilities: [], ...(taken ? {} : { creation_choices: choices }) } } }));
     await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => {
       previews.push(Object.fromEntries(new URL(route.request().url()).searchParams));
-      return route.fulfill({ json: { ...startingEquipmentPreview(), source_ids, options: ['Confirm Bard level 1 with Bardic Inspiration and Spellcasting.', choices[0].label] } });
+      return route.fulfill({ json: { ...startingEquipmentPreview(), source_ids, options: [`Confirm ${caster} level 1 with ${features} and Spellcasting.`, choices[0].label] } });
     });
     await page.route('**/api/v1/campaigns/alpha/action?*', route => route.fulfill({ json: saved ? { result: saved } : null }));
     await page.route('**/api/v1/campaigns/alpha/action/confirm', route => {
@@ -71,11 +78,16 @@ for (const width of [1440, 390]) {
       confirmations++;
       saved = {
         action_id: request.action_id, turn_number: 3, narrative: reason, combat_active: false, state_changes: [],
-        resolution_events: [{ type: 'srd_creation_choice', label: 'Creation choice', outcome: 'Bard starting equipment package A',
+        resolution_events: [{ type: 'srd_creation_choice', label: 'Creation choice', outcome: `${caster} starting equipment package A`,
           details: { receipt: {
-            rules_version: 'srd-5.2.1', kind: 'starting-equipment', class: 'bard', class_level: 1, choice: 'a',
-            name: 'Bard starting equipment package A', reason, source_ids, gold_pieces: 19,
-            items: [
+            rules_version: 'srd-5.2.1', kind: 'starting-equipment', class: klass, class_level: 1, choice: 'a',
+            name: `${caster} starting equipment package A`, reason, source_ids, gold_pieces: gold,
+            items: sorcerer ? [
+              { id: 'spear', name: 'Spear', item_type: 'weapon', quantity: 1 },
+              { id: 'dagger', name: 'Dagger', item_type: 'weapon', quantity: 2 },
+              { id: 'arcane-focus-crystal', name: 'Arcane Focus (crystal)', item_type: 'misc', quantity: 1 },
+              { id: 'dungeoneers-pack', name: "Dungeoneer's Pack", item_type: 'misc', quantity: 1 },
+            ] : [
               { id: 'leather-armor', name: 'Leather Armor', item_type: 'armor', quantity: 1 },
               { id: 'dagger', name: 'Dagger', item_type: 'weapon', quantity: 2 },
               { id: 'flute', name: 'Flute', item_type: 'tool', quantity: 1 },
@@ -91,8 +103,8 @@ for (const width of [1440, 390]) {
     await actions.selectOption('starting-equipment:a');
     await page.getByRole('button', { name: 'Preview action', exact: true }).click();
     await expect.poll(() => previews.at(-1)).toEqual({ actor_id: 'hero', kind: 'starting-equipment', entry_id: 'a' });
-    await expect(page.getByRole('status')).toContainText('Bard level 1 with Bardic Inspiration and Spellcasting');
-    await expect(page.getByRole('status')).toContainText('lute, lyre, viol');
+    await expect(page.getByRole('status')).toContainText(`${caster} level 1 with ${features} and Spellcasting`);
+    await expect(page.getByRole('status')).toContainText(sorcerer ? 'charm-person, shield' : 'lute, lyre, viol');
     await actions.selectOption('');
     await expect(page.getByRole('button', { name: 'Confirm action', exact: true })).toHaveCount(0);
     await actions.selectOption('starting-equipment:a');
@@ -103,7 +115,7 @@ for (const width of [1440, 390]) {
     const receipt = page.getByRole('region', { name: 'Saved creation choice receipt' });
     await expect(receipt).toContainText(reason);
     await expect(receipt).toContainText('Dagger × 2');
-    await expect(receipt).toContainText('19 GP');
+    await expect(receipt).toContainText(`${gold} GP`);
     await expect(page.getByLabel('Character action').locator('option[value="starting-equipment:a"]')).toHaveCount(0);
     expect(confirmations).toBe(1);
     expect(await fitsWidth(page)).toBe(true);
@@ -234,7 +246,10 @@ for (const width of [1440, 390]) {
     expect(await fitsWidth(page)).toBe(true);
   });
 
-  test(`selects Champion once, surviving a lost response and reload, at ${width}px`, async ({ page, game }) => {
+  for (const subclass of [
+    { id: 'champion', name: 'Champion', klass: 'Fighter', grant: 'improved-critical', reason: 'Champion selected' },
+    { id: 'draconic-sorcery', name: 'Draconic Sorcery', klass: 'Sorcerer', grant: 'draconic-resilience', reason: 'Draconic Resilience adds 3 maximum HP without healing.' },
+  ]) test(`selects ${subclass.name} once, surviving a lost response and reload, at ${width}px`, async ({ page, game }) => {
     await page.setViewportSize({ width, height: 844 });
     let taken = false;
     let lose = true;
@@ -242,43 +257,43 @@ for (const width of [1440, 390]) {
     const previews: Record<string, string>[] = [];
     const requests: { action_id: string; intent: object }[] = [];
     const choices = [
-      { kind: 'choose-subclass', entry_id: 'champion', label: 'Champion' },
+      { kind: 'choose-subclass', entry_id: subclass.id, label: subclass.name },
     ];
-    await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: { ...character(), hp: 14, max_hp: 14, rules_version: 'srd-5.2.1', sheet: { ...fixture.sheet, scope: 'fighter-3-creation-choices-isolated-fixture', capabilities: [], ...(taken ? {} : { creation_choices: choices }) } } }));
+    await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: { ...character(), hp: 14, max_hp: subclass.klass === 'Fighter' ? 28 : taken ? 23 : 20, rules_version: 'srd-5.2.1', sheet: { ...fixture.sheet, scope: `${subclass.klass.toLowerCase()}-3-creation-choices-isolated-fixture`, capabilities: [], ...(taken ? {} : { creation_choices: choices }) } } }));
     await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => {
       previews.push(Object.fromEntries(new URL(route.request().url()).searchParams));
-      return route.fulfill({ json: { ...startingEquipmentPreview(), intent: { actor_id: 'hero', kind: 'choose-subclass', entry_id: 'champion' }, options: ['Choose Champion.'] } });
+      return route.fulfill({ json: { ...startingEquipmentPreview(), intent: { actor_id: 'hero', kind: 'choose-subclass', entry_id: subclass.id }, options: [subclass.reason] } });
     });
     await page.route('**/api/v1/campaigns/alpha/action?*', route => route.fulfill({ json: saved ? { result: saved } : null }));
     await page.route('**/api/v1/campaigns/alpha/action/confirm', route => {
       const request = route.request().postDataJSON();
       requests.push(request);
       taken = true;
-      saved = { ...startingEquipmentResult(request.action_id), resolution_events: [{ type: 'srd_creation_choice', label: 'Champion', outcome: 'Champion selected', details: { receipt: { rules_version: 'srd-5.2.1', kind: 'choose-subclass', class: 'fighter', class_level: 3, choice: 'champion', name: 'Champion', grant_ids: ['srd-5.2.1:character/feature/fighter/champion/improved-critical'], source_ids: [], reason: 'Champion selected' } } }] };
+      saved = { ...startingEquipmentResult(request.action_id), resolution_events: [{ type: 'srd_creation_choice', label: subclass.name, outcome: subclass.reason, details: { receipt: { rules_version: 'srd-5.2.1', kind: 'choose-subclass', class: subclass.klass.toLowerCase(), class_level: 3, choice: subclass.id, name: subclass.name, grant_ids: [`srd-5.2.1:character/feature/${subclass.klass.toLowerCase()}/${subclass.id}/${subclass.grant}`], source_ids: [], reason: subclass.reason } } }] };
       if (lose) { lose = false; return route.abort('failed'); }
       return route.fulfill({ json: saved });
     });
     await signIn(page); await page.goto('/play/alpha'); await page.getByRole('tab', { name: 'Character', exact: true }).click();
     const panel = page.getByRole('tabpanel', { name: 'Character', exact: true });
-    await expect(panel).toContainText('Level 3 Fighter fixture');
+    await expect(panel).toContainText(`Level 3 ${subclass.klass} fixture`);
     await expect(panel).toContainText('Preview and confirm the open choice');
     const actions = page.getByLabel('Character action');
-    await actions.selectOption('choose-subclass:champion');
+    await actions.selectOption(`choose-subclass:${subclass.id}`);
     await page.getByRole('button', { name: 'Preview action', exact: true }).click();
-    expect(previews.at(-1)).toEqual({ actor_id: 'hero', kind: 'choose-subclass', entry_id: 'champion' });
-    await expect(page.getByRole('status').getByText(/Champion/)).toBeVisible();
+    expect(previews.at(-1)).toEqual({ actor_id: 'hero', kind: 'choose-subclass', entry_id: subclass.id });
+    await expect(page.getByRole('status').getByText(subclass.reason)).toBeVisible();
     // Choosing another action cancels the preview without a confirmation.
     await actions.selectOption('');
     await expect(page.getByRole('button', { name: 'Confirm action', exact: true })).toHaveCount(0);
     expect(requests).toEqual([]);
-    await actions.selectOption('choose-subclass:champion');
+    await actions.selectOption(`choose-subclass:${subclass.id}`);
     await page.getByRole('button', { name: 'Preview action', exact: true }).click();
     await page.getByRole('button', { name: 'Confirm action', exact: true }).press('Enter');
     await expect(page.getByRole('alert').filter({ hasText: 'Could not confirm delivery' })).toBeVisible();
     // The reload recovers the saved receipt without granting again.
     await page.reload(); await page.getByRole('tab', { name: 'Character', exact: true }).click();
     const receipt = panel.getByRole('region', { name: 'Saved creation choice receipt' });
-    await expect(receipt).toContainText('Champion');
+    await expect(receipt).toContainText(subclass.reason);
     await expect(panel).toContainText('Its choice is saved');
     await expect(actions.locator('option[value^="choose-subclass:"]')).toHaveCount(0);
     expect(requests).toHaveLength(1);
