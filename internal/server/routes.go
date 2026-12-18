@@ -171,6 +171,7 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 						campaign.Put("/character/speak-with-dead", handlers.AnyRulesWrite, actionH.SetSpeakDeadRuling)
 						campaign.Put("/character/instant-summons", handlers.AnyRulesWrite, actionH.SetInstantSummonsRuling)
 						campaign.Put("/character/magic-mouth", handlers.AnyRulesWrite, actionH.SetMagicMouthRuling)
+						campaign.Put("/character/magic-mouth-trigger", handlers.AnyRulesWrite, actionH.SetMagicMouthObservation)
 						campaign.Put("/character/scrying", handlers.AnyRulesWrite, actionH.SetScryingRuling)
 						campaign.Get("/character/druidic", actionH.Druidic)
 						campaign.Post("/character/druidic", handlers.AnyRulesWrite, actionH.Druidic)

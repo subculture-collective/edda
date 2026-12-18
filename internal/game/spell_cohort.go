@@ -403,7 +403,7 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	if !s.IsCohortCast() {
 		return encounter.SpendSpell(actor, intent.EntryID == "shield-of-faith")
 	}
-	if contactQuestionTarget(s, actor) || deadFollowUpTarget(s) || glibnessFollowUpTarget(s, actor) {
+	if s.Cohort.Choice == srd521.MagicMouthTrigger || contactQuestionTarget(s, actor) || deadFollowUpTarget(s) || glibnessFollowUpTarget(s, actor) {
 		return nil
 	}
 	// A strong wind disperses a cloud on its own; the caster spends nothing.
@@ -1013,7 +1013,7 @@ func smiteTargets(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 // current distance.
 func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc domain.PlayerCharacter) {
 	p, plan := result.Preview, result.Cohort
-	if contactQuestionTarget(result, pc.ID) || deadFollowUpTarget(result) || glibnessFollowUpTarget(result, pc.ID) {
+	if plan.Choice == srd521.MagicMouthTrigger || contactQuestionTarget(result, pc.ID) || deadFollowUpTarget(result) || glibnessFollowUpTarget(result, pc.ID) {
 		return
 	}
 	if plan.Spell.ID == srd521.GlibnessSpell {
@@ -2149,7 +2149,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if spell.ID == srd521.ScryingSpell && plan.Scrying != nil {
 		preview.Options = append(preview.Options, fmt.Sprintf("Your declared subject: %s. Retain your focus (worth %d GP). Target's roll and facts remain private.", plan.Scrying.Subject.Name, plan.Scrying.Focus.ValueGP))
 	}
-	if spell.ID == srd521.MagicMouthSpell && plan.MagicMouth != nil {
+	if choice == srd521.MagicMouthTrigger {
+		preview.Options = []string{"Resolve only the authorized current event for the marked object. No new cast or cost. Recitation is private to its authorized witness."}
+	} else if spell.ID == srd521.MagicMouthSpell && plan.MagicMouth != nil {
 		d := plan.MagicMouth.Declaration
 		preview.Options = append(preview.Options, fmt.Sprintf("Confirm your spoken message (%d seconds): %s", d.DeliverySeconds, d.Message), fmt.Sprintf("Your %s trigger: %s; repeat: %t", d.TriggerSense, d.Trigger, *d.Repeat))
 	}

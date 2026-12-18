@@ -319,7 +319,7 @@ func ParseCohortEntry(entry string) (CohortSpell, string, bool) {
 // component or new effect.
 func FollowUp(choice string) bool {
 	_, contactQuestion := ContactQuestion(choice)
-	return GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak
+	return choice == MagicMouthTrigger || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak
 }
 
 // SpellCohortFixture stores the isolated caster's entitlement, its entitled
@@ -762,6 +762,7 @@ type CohortCastReceipt struct {
 	SlowCast       *SlowCastReceipt    `json:"slow_cast,omitempty"`
 	Identified     *IdentifiedObject   `json:"identified,omitempty"`
 	Scrying        *ScryingReceipt     `json:"scrying,omitempty"`
+	MouthPlayback  *MagicMouthPlayback `json:"magic_mouth_playback,omitempty"`
 	MagicMouth     *MagicMouthMark     `json:"magic_mouth,omitempty"`
 	InstantSummons *InstantSummonsMark `json:"instant_summons,omitempty"`
 	Glibness       *GlibnessReceipt    `json:"glibness,omitempty"`

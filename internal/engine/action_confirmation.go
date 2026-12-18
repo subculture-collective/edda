@@ -2306,7 +2306,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		var state json.RawMessage
 		// The encounter is reloaded from session history. Keep its normal
 		// authoritative budget, not the private spell receipt.
-		if (prepared.Cohort.SurfaceThought != nil || prepared.Cohort.Message != nil || prepared.Cohort.Sending != nil) && encounter != nil && len(privateSnapshot) == 0 {
+		if (prepared.Cohort.SurfaceThought != nil || prepared.Cohort.Message != nil || prepared.Cohort.Sending != nil || prepared.Cohort.Choice == srd521.MagicMouthTrigger) && encounter != nil && len(privateSnapshot) == 0 {
 			state, err = json.Marshal(map[string]any{"encounter": encounter})
 			if err != nil {
 				return nil, err

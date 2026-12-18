@@ -127,6 +127,8 @@ func IsRepeatSpell(id string) bool {
 // arcaneWave3Choices are the third wave's explicit options.
 func arcaneWave3Choices(id string) []SpellChoice {
 	switch id {
+	case MagicMouthSpell:
+		return []SpellChoice{{ID: MagicMouthTrigger, Label: "Resolve an observed trigger (no action or slot)", Slotless: true}}
 	case VampiricTouchSpell:
 		return []SpellChoice{{ID: CohortRepeat, Label: "Attack again with your Vampiric Touch (Magic action; no slot)", Slotless: true}}
 	case SunbeamSpell:

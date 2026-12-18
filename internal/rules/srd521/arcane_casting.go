@@ -260,6 +260,12 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 		}
 		return spell.Label + " is not available to this caster."
 	}
+	if spell.ID == MagicMouthSpell && choice == MagicMouthTrigger {
+		if slot != 0 {
+			return "A Magic Mouth trigger does not spend a spell slot."
+		}
+		return ""
+	}
 	if choice == CohortIntervention {
 		return DivineInterventionReason(b, level, spell, slot)
 	}

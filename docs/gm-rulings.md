@@ -818,3 +818,33 @@ spends its slot and privately reports that the sender is blocked. It does not
 deliver or roll for a different-plane failure. The Wizard uses the spell's **Read the private reply** option or
 `/spell sending:read-reply 1`; reading spends no action or slot. Neither text
 appears in public history or the public character record.
+### Magic Mouth: observed triggers
+
+A Magic Mouth implant can replay its existing spoken words after a confirmed
+event. When authoring the original declaration, include
+`"playback":{"spoken_volume":"a low speaking voice","mouth_like":true}`
+to record the GM-attested volume and whether the object has a mouth-like
+feature. Playback retains the original caster’s voice and this exact volume.
+Older implants without these facts stay unavailable for playback.
+
+When the actual visual or audible event occurs, the GM can stage it with
+`PUT /campaigns/{id}/character/magic-mouth-trigger`:
+
+```json
+{"actor_id":"<caster and current object holder UUID>","observation":{"event_id":"<unique occurrence UUID>","cast_id":"<implant action UUID>","object_id":"<marked item UUID>","sense":"audible","object_distance_feet":30,"perceived_from_object":true,"matches_trigger":true,"witness_heard":true}}
+```
+
+Distance is from the **marked object**, not the caster. The GM attests that
+the event actually occurred, was perceptible from the object in the stated
+sense, and matched the implant’s existing trigger text. That text isn’t run as
+an instruction or used to invent an event. An observation is scoped to the
+current scene, campaign second and turn. The same occurrence cannot retrigger
+the same implant. An unmatched, out-of-range, or stale event leaves it intact.
+
+To record playback, select **Resolve an observed trigger** in the spell menu
+or use `/spell magic-mouth:observe-trigger 1`. This spends no action, slot,
+material, or campaign time. If the witness heard it, their private receipt
+records the original words, volume, voice and position. No audio is generated.
+A one-shot implant ends after recitation even when nobody hears it. Repeatable
+implants remain available for distinct qualifying events. Public action history
+never contains the spoken message or the trigger details.
