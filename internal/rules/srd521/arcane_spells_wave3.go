@@ -90,6 +90,7 @@ var arcaneWave3Spells = []CohortSpell{
 	{ID: MinorIllusionSpell, Label: "Minor Illusion", Casting: CastingAction, RangeFeet: 30, Somatic: true, NoVerbal: true, MaterialText: "a bit of fleece"},
 	{ID: MisleadSpell, Label: "Mislead", Level: 5, Casting: CastingAction, NoVerbal: true, Somatic: true, Concentration: 3600},
 	{ID: ClairvoyanceSpell, Label: "Clairvoyance", Level: 3, Casting: CastingTenMinutes, RangeFeet: ClairvoyanceRangeFeet, Somatic: true, Costly: true, Concentration: ClairvoyanceSeconds, MaterialText: "a jeweled horn or glass eye worth 100+ GP, retained"},
+	{ID: ArcaneSwordSpell, Label: "Arcane Sword", Level: 7, Casting: CastingAction, RangeFeet: ArcaneSwordRange, Somatic: true, Costly: true, Concentration: 60, MaterialText: "a miniature sword worth 250+ GP, retained"},
 	{ID: ScryingSpell, Label: "Scrying", Level: 5, Casting: CastingTenMinutes, Somatic: true, Costly: true, Concentration: 600, MaterialText: "a focus worth 1,000+ GP, retained"},
 	{ID: PrivateSanctumSpell, Label: "Private Sanctum", Level: 4, Casting: CastingTenMinutes, RangeFeet: PrivateSanctumReach, Somatic: true, MaterialText: "a thin sheet of lead"},
 	{ID: ProgrammedIllusionSpell, Label: "Programmed Illusion", Level: 6, Casting: CastingAction, RangeFeet: ProgrammedIllusionRange, Somatic: true, Costly: true, MaterialText: "jade dust worth 25+ GP, retained"},

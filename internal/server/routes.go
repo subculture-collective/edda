@@ -173,6 +173,7 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 						campaign.Put("/character/instant-summons", handlers.AnyRulesWrite, actionH.SetInstantSummonsRuling)
 						campaign.Put("/character/mislead-operation", handlers.AnyRulesWrite, actionH.SetMisleadOperation)
 						campaign.Put("/character/mislead-space", handlers.AnyRulesWrite, actionH.SetMisleadSpace)
+						campaign.Put("/character/arcane-sword", handlers.AnyRulesWrite, actionH.SetArcaneSwordRuling)
 						campaign.Put("/character/magic-mouth", handlers.AnyRulesWrite, actionH.SetMagicMouthRuling)
 						campaign.Put("/character/magic-mouth-trigger", handlers.AnyRulesWrite, actionH.SetMagicMouthObservation)
 						campaign.Put("/character/private-sanctum", handlers.AnyRulesWrite, actionH.SetPrivateSanctumPlacement)

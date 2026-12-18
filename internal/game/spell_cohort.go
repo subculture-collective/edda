@@ -158,6 +158,7 @@ type CohortPlan struct {
 	MisleadDouble      *srd521.MisleadDouble
 	MisleadOperation   *MisleadOperation
 	Clairvoyance   *ClairvoyancePlan
+	ArcaneSword    *ArcaneSwordRuling
 	// Area is the ruled area of an area spell, and Teleport Misty Step's
 	// destination.
 	Area     *CohortArea
@@ -1169,6 +1170,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 }
 
 var cohortRules = map[string]string{
+	srd521.ArcaneSwordSpell:               "A spectral sword hovers at an authorized point within 90 feet while you concentrate, up to 1 minute. Its first melee spell attack reaches 5 feet from the sword, for 4d12 plus your spellcasting modifier Force on a hit. Retain the 250+ GP miniature sword; repeat and movement are unavailable.",
 	srd521.SendingSpell:                   "Send up to 25 words privately to a creature you have met or that a firsthand witness described. The recipient understands and can reply immediately. Different-plane delivery can fail (5%); you learn if it does.",
 	srd521.MessageSpell:                   "Send a staged private whisper to one authorized creature within 120 feet. Only that recipient hears it and can reply privately within one round.",
 	srd521.MagicAuraSpell:                 "Touch a willing creature or an object not worn or carried. The illusion lasts 24 hours, or until dispelled after applying it to the same target on 30 consecutive campaign days.",
@@ -1499,6 +1501,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 	case srd521.IsBuffSpell(spell.ID):
 		blocked, err = prepareBuff(ctx, database, campaign, pc, plan, intent.SlotLevel, rangeFeet, lock)
+	case spell.ID == srd521.ArcaneSwordSpell:
+		blocked, err = prepareArcaneSword(ctx, database, campaign, pc, plan, now, lock)
 	case spell.ID == srd521.PrivateSanctumSpell:
 		blocked, err = preparePrivateSanctum(ctx, database, campaign, pc, plan, intent.SlotLevel, now, lock)
 	case srd521.IsArcaneUtility(spell.ID):
@@ -2148,6 +2152,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	if plan.Clairvoyance != nil {
 		revision = append(revision, plan.Clairvoyance)
+	}
+	if plan.ArcaneSword != nil {
+		revision = append(revision, plan.ArcaneSword)
 	}
 	if plan.PrivateSanctum != nil {
 		revision = append(revision, plan.PrivateSanctum)

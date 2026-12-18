@@ -317,6 +317,13 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err := confirmMinorIllusion(ctx, tx, campaignID, pc, plan, request, sheet, r); err != nil {
 			return nil, err
 		}
+	case spell.ID == srd521.ArcaneSwordSpell:
+		if activeEncounter(encounter) {
+			return nil, ErrActionRefresh
+		}
+		if err := confirmArcaneSword(ctx, tx, campaignID, pc, sheet, plan, first, request, r, dice); err != nil {
+			return nil, err
+		}
 	case srd521.IsArcaneUtility(spell.ID):
 		if err := confirmUtility(ctx, tx, campaignID, pc, plan, targets, request, r, priorCasts, dice); err != nil {
 			return nil, err

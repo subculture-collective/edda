@@ -497,6 +497,7 @@ var attackSpells = map[string]AttackSpell{
 	// Vampiric Touch is a melee spell attack; it heals the caster by half the
 	// Necrotic damage dealt.
 	VampiricTouchSpell: {Sides: 6, Type: "necrotic", Ranged: false, Dice: 3},
+	ArcaneSwordSpell:   {Sides: 12, Type: "force", Dice: 4, Fixed: true, AddModifier: true},
 }
 
 // AttackSpellByID returns an attack cantrip's contract.
